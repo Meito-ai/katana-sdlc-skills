@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 
-// The text of review-change (MEI-216, AC1-AC12). The ledger script's own spec is ledger.spec.js; the
+// The text of review-change (MEI-216, AC1-AC12; MEI-218, AC1-AC6 and AC10). The ledger script's own spec is ledger.spec.js; the
 // atomic contract spec (test/skills/atomic-contract.spec.js) covers AC16.
 
 const DIR = new URL('../../src/skills/sdlc/atomic/review-change/', import.meta.url);
@@ -110,6 +110,45 @@ describe('review-change ledger', () => {
 
   test('a new finding leaves the implementer\'s columns blank', () => {
     assert.match(section('6. Ledger'), /`status: none`, an empty `reason`, `verdict: open` and `round: 1`/);
+  });
+});
+
+describe('review-change re-review (MEI-218)', () => {
+  test('AC1: with since, reviews only the changes after it, plus the ledger', () => {
+    assert.match(section('Re-review'), /Reviewers read `git diff <since>\.\.HEAD` and the ledger/);
+    assert.match(section('2. Gather'), /the diff command is `git diff <since>\.\.HEAD`/);
+  });
+
+  test('AC2: with since, never reports a finding already in the ledger', () => {
+    assert.match(section('Re-review'), /A finding already in the ledger, open or closed, is never reported again/);
+    assert.match(section('4. Validate'), /restates a finding already in the ledger[^.]*dropped/);
+  });
+
+  test('AC3: with since, names the class of a bug rather than one line', () => {
+    assert.match(section('Re-review'), /names the \*class\* of a bug, not one line of it/);
+  });
+
+  test('AC4: a fixed finding closes only if the diff shows the fix', () => {
+    assert.match(section('Re-review'), /`fixed`: closed only if the diff since `since` shows the fix/);
+  });
+
+  test('AC5: an answered finding closes only if the validator accepts the reason', () => {
+    assert.match(section('Re-review'), /`answered`: closed only if the validator accepts the `Reason`/);
+  });
+
+  test('AC6: a finding with no status stays open', () => {
+    assert.match(section('Re-review'), /`none`: stays open/);
+  });
+
+  test('AC10: blocks with "since is not in history" when since is not an ancestor of HEAD', () => {
+    const step = section('1. Preconditions');
+    assert.match(step, /git merge-base --is-ancestor <since> HEAD` fails[^.]*: `blocked: since is not in history`/);
+    assert.match(section('Results'), /`since is not in history`/);
+  });
+
+  test('the ledger is checked against the previous one, so a review round cannot rewrite the implementer\'s columns', () => {
+    assert.match(section('6. Ledger'), /ledger\.mjs check --before <ledger> --after [^ ]+ --by review/);
+    assert.match(TEXT, /\*\*`ledger`\*\* \(optional, but `since` needs it\)/);
   });
 });
 

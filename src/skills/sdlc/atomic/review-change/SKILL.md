@@ -1,6 +1,6 @@
 ---
 name: review-change
-description: "Review a committed change in one round on four axes (Spec, Standards, Correctness, Security), each by a fresh-context sub-agent, with every finding confirmed by a fresh-context validator before it is reported. Labels findings Important, Nit or Pre-existing, marks the ones that need a choice, and writes a findings ledger. Use when a branch needs a review, or as the review step of an unattended run."
+description: "Review a committed change in one round on four axes (Spec, Standards, Correctness, Security), each by a fresh-context sub-agent, with every finding confirmed by a fresh-context validator before it is reported. Labels findings Important, Nit or Pre-existing, marks the ones that need a choice, and writes a findings ledger. With a `since` commit and the implementer's answered ledger, re-reviews only what changed, closes the findings that were fixed or soundly answered and never repeats one. Use when a branch needs a review or a re-review, or as the review step of an unattended run."
 ---
 
 # Review Change
@@ -10,7 +10,10 @@ severity, whether its fix needs a choice, its file and line, and its evidence. T
 **ledger** in the run directory. The skill reads the repo and writes the ledger. It never edits code,
 never fixes a finding and never asks anyone anything.
 
-One run is one round, with no limit of its own: whoever calls it decides how many rounds to run.
+One run is one round, with no limit of its own: whoever calls it decides how many rounds to run. The
+first round reviews the whole diff. Every later round is a **re-review**: the caller passes the commit
+the previous round ran on (`since`) and the ledger the implementer has answered, and the skill reviews
+only what changed after that commit, closes the findings that were dealt with and never repeats one.
 
 Adapted from three upstream reviews, each under its own licence (kept beside this file):
 
@@ -33,6 +36,11 @@ The material was changed.
   merge-base to the current commit.
 - **`verification`** (required): the path of the verification report `verify-change` wrote for this
   commit. It must be stamped with the commit under review.
+- **`since`** (optional): the commit the previous round ran on. Passing it makes this run a re-review
+  (see [Re-review](#re-review)); without it the run is the first round.
+- **`ledger`** (optional, but `since` needs it): the path of the ledger the previous round wrote, with the
+  implementer's `Status` and `Reason` filled in. The skill never writes to it; it writes its own ledger
+  into the run directory.
 - **`issue`** (optional): the path of a file holding the issue, with its acceptance criteria.
 - **`prd`** (optional): the path of a file holding the PRD of the issue's epic.
 - **`adrs`** (optional): the paths of the ADRs, the accepted ones and those proposed on the branch. The
@@ -57,6 +65,8 @@ The skill ends with exactly one result, as the last line of its reply.
   - `uncommitted changes`: the working tree is not clean.
   - `no changes`: the diff is empty or `base` does not resolve.
   - `verification is stale`: the verification report was not stamped with the current commit.
+  - `since is not in history`: `since` is not an ancestor of the current commit.
+  - `malformed ledger`: `since` was passed and the script rejects the `ledger`.
 
 ## Steps
 
@@ -64,24 +74,32 @@ The skill ends with exactly one result, as the last line of its reply.
 
 In this order, ending the run at the first that fails:
 
-1. A required input is missing: `blocked: missing <input>`.
+1. A required input is missing: `blocked: missing <input>`.  A `since` without a `ledger` is `blocked: missing ledger`.
 2. The harness cannot start sub-agents: `blocked: needs sub-agents`. Review without fresh contexts is
    not the same review, so the skill never falls back to reviewing in its own context.
 3. `git status --porcelain` lists anything, tracked or untracked, apart from the run directory itself:
    `blocked: uncommitted changes`.
 4. `git rev-parse <base>` fails, or `git diff <base>...HEAD` is empty: `blocked: no changes`.
-5. The stamp check fails: `blocked: verification is stale`.
+5. `since` was passed and `git merge-base --is-ancestor <since> HEAD` fails, or `since` does not
+   resolve: `blocked: since is not in history`. Nothing is reviewed against a commit the branch does not
+   contain.
+6. `since` was passed and `ledger.mjs parse` rejects the `ledger`: `blocked: malformed ledger`.
+7. The stamp check fails: `blocked: verification is stale`.
 
    ```bash
    node <skill-dir>/scripts/ledger.mjs stamp --report <verification> --commit "$(git rev-parse HEAD)"
    ```
 
-Done when the five preconditions passed. The commit the review ran on is `git rev-parse HEAD`.
+Done when the preconditions passed. The commit the review ran on is `git rev-parse HEAD`.
 
 ### 2. Gather
 
 Read the verification report and every path in `issue`, `prd`, `adrs` and `standards`. Note the diff
 command, `git log <base>..HEAD --oneline` and the changed files.
+
+With `since`, the diff command is `git diff <since>..HEAD`, and the changed files are those it lists.
+The round of this run is the highest `Round` in the parsed `ledger` plus one. When `since` is `HEAD` the
+diff is empty: nothing new is reviewed and the run only settles the ledger.
 
 When neither `issue` nor `prd` was passed, the **Spec axis is skipped**: no Spec reviewer runs, and the
 reply says `Spec: skipped, no spec was passed`. The other three axes run as usual.
@@ -95,6 +113,9 @@ output.
 
 **Every reviewer and every validator is told, verbatim:** "Never call a review, a code-review skill or
 any review command, and never start further agents. Do the work yourself, with your own tools."
+
+With `since`, each reviewer also gets the ledger's findings (ID, location, summary), the rules of
+[Re-review](#re-review) and nothing of what the implementer wrote in `Status` or `Reason`.
 
 Each reviewer returns candidate findings, each with: file and line, a summary, evidence (a quote of the
 code, and of the spec line or rule it cites), and whether its fix needs a choice the criteria, the
@@ -168,6 +189,10 @@ final; there is no vote.
 
 Done when every candidate is `confirmed` or `rejected`.
 
+With `since`, a candidate that restates a finding already in the ledger, open or closed, is dropped
+before validation: the reviewer does not report it, and a validator that finds one rejects it. Each
+validator is also given the ledger's findings.
+
 ### 5. Triage
 
 For each confirmed finding:
@@ -194,7 +219,8 @@ they come from; the reply says how many were dropped.
 ### 6. Ledger
 
 Give the surviving findings the IDs `F1`, `F2`, ... in the order Spec, Standards, Correctness,
-Security. Write them as JSON to `<run-dir>/review-change/findings.json`, one object per finding:
+Security. With `since`, the new findings continue after the highest ID in the ledger, and the ledger
+written is the previous one with this round's changes applied (see [Re-review](#re-review)). Write them as JSON to `<run-dir>/review-change/findings.json`, one object per finding:
 
 ```json
 { "id": "F1", "axis": "Correctness", "severity": "Important", "decisionNeeded": false,
@@ -210,15 +236,59 @@ node <skill-dir>/scripts/ledger.mjs render --input <run-dir>/review-change/findi
 node <skill-dir>/scripts/ledger.mjs parse --input <run-dir>/review-change/ledger.md
 ```
 
-When the script fails, fix the finding it names and run it again. The skill ends `done` only with a
+With `since`, also check that this round changed only what a review owns:
+
+```bash
+node <skill-dir>/scripts/ledger.mjs check --before <ledger> --after <run-dir>/review-change/ledger.md --by review
+```
+
+When a script fails, fix the finding it names and run it again. The skill ends `done` only with a
 ledger the script parses.
 
 ### 7. Report
 
 Reply with the four axes **side by side**, each under its own heading in the order Spec, Standards,
 Correctness, Security: the findings of that axis, or `no findings`, or `skipped, no spec was passed`.
-Never merge the axes, never rank one against another and never name a winner across them. End with one
+With `since`, add one line saying how many findings this round closed and how many stay open. Never merge the axes, never rank one against another and never name a winner across them. End with one
 line per axis giving its count and its worst finding, then `done: <run-dir>/review-change/ledger.md`.
+
+## Re-review
+
+Applies only when `since` is passed. The run reviews what changed after `since`, and settles the
+findings the previous round left.
+
+**Scope.** Reviewers read `git diff <since>..HEAD` and the ledger, nothing else of the earlier code
+except what they must open to judge a changed line. A line the earlier rounds already reviewed and the
+implementer did not touch is not reviewed again.
+
+**No repeats.** A finding already in the ledger, open or closed, is never reported again, even when
+worded differently.
+
+**Name the class.** A reviewer names the *class* of a bug, not one line of it: "the loop bound is
+unchecked wherever a list is indexed", with the other places in the changes since `since` that share it.
+One finding then covers every instance, so the implementer fixes the class in one round rather than one
+line per round.
+
+**Settling the ledger.** Every finding already in the ledger is judged by its status, by a fresh-context
+validator each, started with the new-candidate validators and told the rule above. Unlike the
+reviewers, these validators are given the finding's `Status` and `Reason`, since they judge them:
+
+- `fixed`: closed only if the diff since `since` shows the fix. The validator reads the changed code at
+  `HEAD` and answers `confirmed` only when the code at the finding's location, or wherever the fix
+  moved it, no longer has the defect. A claim with no matching change stays open.
+- `answered`: closed only if the validator accepts the `Reason`: it holds against the code, the spec and
+  the standards. A reason that restates the claim, or that the code contradicts, stays open.
+- `none`: stays open. A finding the implementer left without a status is not closed by silence.
+- `escalated`: stays open. It is for whoever handles it outside this review.
+- A finding already `closed` stays closed.
+
+A finding that closes gets `Verdict: closed` and `Round:` this round; one that stays open keeps its
+round. The `Status` and `Reason` columns are copied unchanged, since the implementer owns them, and no
+finding is ever removed. `ledger.mjs check --by review` fails the run's ledger when either rule is
+broken, and when a finding closes without a `fixed` or `answered` status, reopens, or changes round with
+no verdict change; the same command with `--by implementer` is what the caller runs on the implementer's edit.
+
+New findings from this round's diff join the ledger as in a first round, with `Round:` this round.
 
 ## Ledger
 
@@ -243,5 +313,5 @@ line per axis giving its count and its worst finding, then `done: <run-dir>/revi
 - Round: <the round that set the verdict>
 ```
 
-`Status` and `Reason` are the implementer's; `Verdict` and `Round` are the reviewer's. This skill writes
-the first round, where the implementer's columns are blank.
+`Status` and `Reason` are the implementer's; `Verdict` and `Round` are the reviewer's. A first round
+writes the implementer's columns blank; a re-review copies them as it found them.
