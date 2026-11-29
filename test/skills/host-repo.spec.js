@@ -21,7 +21,7 @@ const KNOWLEDGE_BASE_READERS = [
 const TRACKER_LINE_USERS = [
   'sdlc/flows/bug-intake',
   'sdlc/flows/build-up-spec',
-  'sdlc/flows/wsjf',
+  'sdlc/flows/slice-spec',
 ];
 
 /** The paragraph (or list item and its continuation lines) holding `needle`. */

@@ -57,7 +57,7 @@ devDependencies:
     - ./src/skills/sdlc/flows/branch-shutdown
     - ./src/skills/sdlc/atomic/visual-pr
     - ./src/skills/sdlc/atomic/outcome-framing
-    - ./src/skills/sdlc/flows/wsjf
+    - ./src/skills/sdlc/atomic/wsjf
     - ./src/skills/sdlc/flows/build-up-spec
     - ./src/skills/sdlc/flows/slice-spec
     - ./src/skills/sdlc/flows/bug-intake

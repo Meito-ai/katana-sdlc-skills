@@ -82,23 +82,6 @@ describe('build-up-spec asks in two places', () => {
   });
 });
 
-describe('the skills build-up-spec drafts with', () => {
-  const WSJF = read('wsjf/SKILL.md');
-  const callers = WSJF.slice(WSJF.indexOf('\n## For calling skills'));
-
-  test('wsjf hands cold-start anchors back with a drafted target, in the compact form', () => {
-    assert.match(WSJF, /Skip the round for it,\s+and for the cold-start anchors/);
-    assert.match(callers, /WSJF 8\.1 \(1st of 4\) · BV 13/);
-    assert.match(callers, /Anchors \(new, written back on publish\)/);
-    assert.match(callers, /with `upsert` on the anchor's current description/);
-  });
-
-  test('wsjf flags weak anchors and a provisional rank', () => {
-    assert.match(WSJF, /\*\*weak\s+anchor\*\*/);
-    assert.match(callers, /provisional: weak anchors/);
-  });
-});
-
 describe('slice-spec', () => {
   test('stops on an epic labelled needs-design and names build-up-spec as the next step', () => {
     const gather = step(SLICE_SPEC, '1. Gather the epic');

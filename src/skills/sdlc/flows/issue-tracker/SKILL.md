@@ -5,7 +5,7 @@ description: "The tracker contract the katana SDLC skills read and write backlog
 
 # Issue tracker
 
-The katana SDLC skills (`build-up-spec`, `slice-spec`, `bug-intake`, `wsjf`, `implement-issue`) never
+The katana SDLC skills (`build-up-spec`, `slice-spec`, `bug-intake`, `implement-issue`) never
 name a tracker. Every tracker read and write they make is an **operation** of this contract, and an
 **adapter** performs it on the repo's tracker: a shipped one in [`trackers/`](trackers), or a file the
 host repo keeps. Where the tracker cannot do an operation natively, the adapter applies the operation's

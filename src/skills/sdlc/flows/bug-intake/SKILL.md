@@ -108,13 +108,17 @@ Draft the issue from the template:
   `(guard)` for neighbouring behaviour that step 2 found at risk.
 - **Out of scope**: other defects noticed on the way, and any redesign beyond the fix.
 - **Sources**: the report, each source read, and the reproduction (what was run, and when).
-- **WSJF**: invoke `wsjf` on the draft with its severity and reach, telling it the item is still
-  being drafted so that it returns the block without asking the user. For a **Critical** bug, also
-  tell the user it should be fixed now rather than wait for its rank.
+- **WSJF**: first **fetch the reference items** through `issue-tracker`: the open issues in the
+  `WSJF scope:` line's scope (read where [Tracker lines](../issue-tracker/SKILL.md#tracker-lines) says
+  it lives; with no line, the `Backlog:` target), with their descriptions (**Search**). Write them to
+  `<run-dir>/wsjf/references.json` and the draft to `targets.json`, and invoke `wsjf`, which scores it
+  from its `Severity:` line and reach, with the level `issue`, today's date and the run directory, a fresh `mktemp -d` directory for
+  this run. `blocked: missing reference items` means the scope holds no open issue: say so, and leave
+  the section without a score. `wsjf` never reads or writes the tracker. For a **Critical** bug, also tell the user it
+  should be fixed now rather than wait for its rank.
 
-Confirm the draft with the user in a single round, showing the WSJF score as `wsjf`'s
-[For calling skills](../wsjf/SKILL.md#for-calling-skills) says: each input with its rationale, and the
-rank. An edit to a WSJF input goes back to `wsjf`.
+Confirm the draft with the user in a single round, showing the WSJF score from `result.json`, in the form `wsjf`'s "Showing a result" section gives, with the problems it listed. An edit to a
+WSJF input goes back to `wsjf` through its `overrides` input.
 
 Done when the user has accepted the draft, the severity has a level, every criterion sits under a
 seam, and the WSJF section is filled.
@@ -160,6 +164,8 @@ reporter's) has a question, and the user has seen the issue and the notes.
 
    When `AGENTS.md` / `CLAUDE.md` or the knowledge base maps these labels to other names, use those.
    Leave the tracker's priority field unchanged: the WSJF block is the ranking.
+   Write the WSJF block `wsjf` returned into the issue's description, and each cold-start anchor's block
+   into the anchor's current description (**Update an item**), with `wsjf`'s `upsert` script.
 3. **Preview** exactly what will be written: the title, the body, the labels, the related and duplicate
    links with every text fallback the adapter applies to them, the triage notes, the target, and, for
    an item updated in place, what changes. Where the adapter declares a body limit, warn when the body

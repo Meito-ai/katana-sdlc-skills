@@ -51,7 +51,7 @@ describe('bug-intake', () => {
 });
 
 describe('wsjf', () => {
-  const wsjf = read('sdlc/flows/wsjf/SKILL.md');
+  const wsjf = read('sdlc/atomic/wsjf/SKILL.md');
 
   test('scores a bug fix as an issue, from its severity', () => {
     assert.match(section(wsjf, '## What gets scored'), /\*\*bug fix\*\*/);

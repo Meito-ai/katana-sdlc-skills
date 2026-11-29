@@ -199,10 +199,16 @@ Done when the epic has a framed title and card, or the issue's parent is settled
 
 ## 7. Score WSJF
 
-- **An epic, or an issue that passes `wsjf`'s value test**: invoke `wsjf` on the draft, and tell it
-  the item is still being drafted so that it returns the block instead of writing it, without asking
-  the user: step 8's preview is where the score is checked. This also applies to an item refined in
-  place, because step 8 rewrites its description.
+- **An epic, or an issue that passes `wsjf`'s value test**: score the draft with `wsjf`, which never
+  reads or writes the tracker. First **fetch the reference items** through `issue-tracker`: the
+  `WSJF scope:` line (read where [Tracker lines](../issue-tracker/SKILL.md#tracker-lines) says it
+  lives), and the open items at the draft's level in that scope, with their descriptions (**Search**).
+  With no line, use the item's target. Write them to `<run-dir>/wsjf/references.json`, the draft (id or
+  a key, title, description) to `targets.json`, and invoke `wsjf` with the level, today's date and the
+  run directory, a fresh `mktemp -d` directory for this run. Its `done` names `result.json`; step 8's preview is
+  where the score is checked. This also applies to an item refined in place, because step 8 rewrites its
+  description. `blocked: missing reference items` means the scope holds no open item: report it and
+  leave the item without a score.
 - **A task**: no score. Its `## WSJF` section reads `Inherits <epic>'s priority.`
 
 Done when the item has a WSJF block, with each input's rationale and the rank, or the inherits line.
@@ -257,10 +263,11 @@ Done when the item has a WSJF block, with each input's rationale and the rank, o
    or the issue body; the labels, parent, related and duplicate links, and every text fallback the
    adapter applies to them; the target; any PRD amendment; and, for an item refined in place, what
    changes and what stays. Where the adapter declares a body limit, warn when a body exceeds it. Last,
-   the WSJF score in the compact form `wsjf`'s [For calling skills](../wsjf/SKILL.md#for-calling-skills)
-   gives. Ask once: _publish / edit_. An edit goes back to the step that owns it, without a round of
-   its own: the framing to `outcome-framing` (an answer to its question goes into an `answers` file, and
-   `outcome-framing` runs again; a second `decision needed` is put in the next preview), a requirement or seam to step 5, a WSJF input to `wsjf`.
+   the WSJF score from `result.json`, in the form `wsjf`'s "Showing a result" section gives, with the problems it listed. Ask
+   once: _publish / edit_. An edit goes back to the step that owns it, without a round of its own: the
+   framing to `outcome-framing` (an answer to its question goes into an `answers` file, and
+   `outcome-framing` runs again; a second `decision needed` is put in the next preview), a requirement or
+   seam to step 5, a WSJF input to `wsjf` through its `overrides` input.
    Then show what changed, and ask again.
 5. **Write.** Only after the answer to the preview is _publish_: the framed card, like everything else,
    reaches the tracker here and nowhere earlier.
@@ -270,7 +277,9 @@ Done when the item has a WSJF block, with each input's rationale and the rank, o
      removed), parent and related items, leaving the state at the tracker's default.
    - For an epic, attach the PRD (**Epic PRD**), and point the card's `Spec:` line at it.
    - For an amendment, patch the parent PRD's `## Requirements` (**Epic PRD**).
-   - For each cold-start anchor, write its WSJF block as `wsjf`'s For calling skills says.
+   - Write the WSJF block `wsjf` returned into the item's description, and for each cold-start anchor
+     write its block into the anchor's current description (**Update an item**), with `wsjf`'s `upsert`
+     script.
    - While no tracker tool is reachable: hand back the card and PRD, or the issue, as text.
 6. **Hand off.** An item labelled `needs-design` is not ready to slice or build: end the run with the
    command the engineer runs next, `/build-up-spec <item id>`. Otherwise, for an epic, ask

@@ -16,7 +16,7 @@ it and sets its `ref:` to the release you pinned for setup. Or edit the paths by
 | `sdlc/code-review/visual-pr` | `sdlc/atomic/visual-pr` |
 | `sdlc/feature-management/outcome-framing` | `sdlc/atomic/outcome-framing` |
 | `sdlc/feature-management/issue-tracker` | `sdlc/flows/issue-tracker` |
-| `sdlc/feature-management/wsjf` | `sdlc/flows/wsjf` |
+| `sdlc/feature-management/wsjf` | `sdlc/atomic/wsjf` |
 | `sdlc/feature-management/build-up-spec` | `sdlc/flows/build-up-spec` |
 | `sdlc/feature-management/slice-spec` | `sdlc/flows/slice-spec` |
 | `sdlc/feature-management/bug-intake` | `sdlc/flows/bug-intake` |
