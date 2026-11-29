@@ -85,3 +85,14 @@ describe('address-findings ledger script', () => {
     );
   });
 });
+
+describe('address-findings validate', () => {
+  test('passes a ledger with open findings and fails a malformed one', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'address-'));
+    await writeFile(join(dir, 'ok.md'), LEDGER);
+    await writeFile(join(dir, 'bad.md'), LEDGER.replace('- Axis: Correctness\n', ''));
+    const ok = await run('node', [CLI, 'validate', '--ledger', join(dir, 'ok.md')]);
+    assert.match(ok.stdout, /ok: 3 finding/);
+    await assert.rejects(run('node', [CLI, 'validate', '--ledger', join(dir, 'bad.md')]), (e) => e.code === 1 && /F1: missing Axis/.test(e.stderr));
+  });
+});

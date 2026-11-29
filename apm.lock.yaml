@@ -13,10 +13,10 @@ dependencies:
   - .claude/skills/address-findings/SKILL.md
   - .claude/skills/address-findings/scripts/address.mjs
   deployed_file_hashes:
-    .agents/skills/address-findings/SKILL.md: sha256:33cb90538b134a8ba8b64ed1d50e8c5cd41e42a728e0299687c7a3102c2e7301
-    .agents/skills/address-findings/scripts/address.mjs: sha256:ad46850c75cc9fb52907e18244c4421a20ae2a8b1dd00767b2ad5d0764db760f
-    .claude/skills/address-findings/SKILL.md: sha256:33cb90538b134a8ba8b64ed1d50e8c5cd41e42a728e0299687c7a3102c2e7301
-    .claude/skills/address-findings/scripts/address.mjs: sha256:ad46850c75cc9fb52907e18244c4421a20ae2a8b1dd00767b2ad5d0764db760f
+    .agents/skills/address-findings/SKILL.md: sha256:82c9bf78035083bf155dc70caaf10ffc7c9a3fe528fe482d502b57ba6858a63c
+    .agents/skills/address-findings/scripts/address.mjs: sha256:8bf78fe303aa762c4a307f11e366b525cfbf23febe599baad133a54036ee9051
+    .claude/skills/address-findings/SKILL.md: sha256:82c9bf78035083bf155dc70caaf10ffc7c9a3fe528fe482d502b57ba6858a63c
+    .claude/skills/address-findings/scripts/address.mjs: sha256:8bf78fe303aa762c4a307f11e366b525cfbf23febe599baad133a54036ee9051
   source: local
   local_path: ./src/skills/sdlc/atomic/address-findings
   is_dev: true
@@ -302,9 +302,9 @@ dependencies:
   - .claude/skills/setup-katana-skills/SKILL.md
   - .claude/skills/setup-katana-skills/agents-block.md
   deployed_file_hashes:
-    .agents/skills/setup-katana-skills/SKILL.md: sha256:800b7968d7fa9b83befd9091ee34b20cbde1732a9bf547ddc1c66c3c33412977
+    .agents/skills/setup-katana-skills/SKILL.md: sha256:6a4cc5b9a22fbe47fab4efe6483a6a0be0ae0ce7eec86d45c0a861b6cbe1c410
     .agents/skills/setup-katana-skills/agents-block.md: sha256:9a62686fc33588d8a4de660a1ebaba6a586219a3f4833f68e2cab30c068db9cc
-    .claude/skills/setup-katana-skills/SKILL.md: sha256:800b7968d7fa9b83befd9091ee34b20cbde1732a9bf547ddc1c66c3c33412977
+    .claude/skills/setup-katana-skills/SKILL.md: sha256:6a4cc5b9a22fbe47fab4efe6483a6a0be0ae0ce7eec86d45c0a861b6cbe1c410
     .claude/skills/setup-katana-skills/agents-block.md: sha256:9a62686fc33588d8a4de660a1ebaba6a586219a3f4833f68e2cab30c068db9cc
   source: local
   local_path: ./src/skills/setup-katana-skills
@@ -599,7 +599,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/address-findings
   active_owner: ./src/skills/sdlc/atomic/address-findings
-  content_hash: sha256:33cb90538b134a8ba8b64ed1d50e8c5cd41e42a728e0299687c7a3102c2e7301
+  content_hash: sha256:82c9bf78035083bf155dc70caaf10ffc7c9a3fe528fe482d502b57ba6858a63c
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/address-findings/scripts/address.mjs
@@ -608,7 +608,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/address-findings
   active_owner: ./src/skills/sdlc/atomic/address-findings
-  content_hash: sha256:ad46850c75cc9fb52907e18244c4421a20ae2a8b1dd00767b2ad5d0764db760f
+  content_hash: sha256:8bf78fe303aa762c4a307f11e366b525cfbf23febe599baad133a54036ee9051
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/bare-clone-workflow
@@ -1346,7 +1346,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:800b7968d7fa9b83befd9091ee34b20cbde1732a9bf547ddc1c66c3c33412977
+  content_hash: sha256:6a4cc5b9a22fbe47fab4efe6483a6a0be0ae0ce7eec86d45c0a861b6cbe1c410
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/setup-katana-skills/agents-block.md
@@ -1607,7 +1607,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/address-findings
   active_owner: ./src/skills/sdlc/atomic/address-findings
-  content_hash: sha256:33cb90538b134a8ba8b64ed1d50e8c5cd41e42a728e0299687c7a3102c2e7301
+  content_hash: sha256:82c9bf78035083bf155dc70caaf10ffc7c9a3fe528fe482d502b57ba6858a63c
 - kind: project-relative
   target: claude
   value: .claude/skills/address-findings/scripts/address.mjs
@@ -1616,7 +1616,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/address-findings
   active_owner: ./src/skills/sdlc/atomic/address-findings
-  content_hash: sha256:ad46850c75cc9fb52907e18244c4421a20ae2a8b1dd00767b2ad5d0764db760f
+  content_hash: sha256:8bf78fe303aa762c4a307f11e366b525cfbf23febe599baad133a54036ee9051
 - kind: project-relative
   target: claude
   value: .claude/skills/bare-clone-workflow
@@ -2354,7 +2354,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:800b7968d7fa9b83befd9091ee34b20cbde1732a9bf547ddc1c66c3c33412977
+  content_hash: sha256:6a4cc5b9a22fbe47fab4efe6483a6a0be0ae0ce7eec86d45c0a861b6cbe1c410
 - kind: project-relative
   target: claude
   value: .claude/skills/setup-katana-skills/agents-block.md

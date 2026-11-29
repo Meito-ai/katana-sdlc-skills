@@ -21,6 +21,8 @@ review round.
   skill reads it and never edits it in place.
 - **`issue`** (optional): the path of a file holding the issue, with its acceptance criteria.
 - **`adrs`** (optional): the paths of the ADRs, the accepted ones and those proposed on the branch.
+- **`checks`** (optional): the commands that check the code a fix touches. With none, a fix is committed
+  without a check and the reason says so.
 - **`standards`** (optional): the paths of the repo's standards files, such as `CODING_STANDARDS.md`
   and the rules in `AGENTS.md`.
 
@@ -50,8 +52,8 @@ In this order, ending the run at the first that fails:
    `blocked: missing ledger`.
 2. `git status --porcelain` lists anything, tracked or untracked, apart from the run directory itself:
    `blocked: uncommitted changes`.
-3. The ledger does not parse: `blocked: malformed ledger`, naming the finding. Check it by running step 4
-   on an empty update list, which fails on a malformed block.
+3. The ledger does not parse: `blocked: malformed ledger`, naming the finding. Check it with
+   `node <skill-dir>/scripts/address.mjs validate --ledger <ledger>`, which fails on a malformed block.
 
 Done when the three preconditions passed.
 
@@ -60,7 +62,7 @@ Done when the three preconditions passed.
 Read the ledger, and every path in `issue`, `adrs` and `standards`. The **open findings** are those whose
 `Verdict` is `open`, whatever their `Status`: a finding the reviewer reopened is addressed again. A
 finding whose verdict is `closed` is left alone. A ledger with no open finding is already addressed, and
-the run ends `done` with a copy of it.
+the run ends `done` after writing it to the output path with step 4 and an empty update list.
 
 ### 3. Address
 
@@ -71,7 +73,7 @@ Take the open findings one at a time, in ledger order. Give each exactly one out
    would recommend. Change no code for it.
 2. **Fix: `fixed`.** When the finding is right and its fix is dictated by the issue's acceptance criteria,
    an ADR or a standard, fix it. Make the smallest change that removes the cause the finding names, run
-   the repo's own check for the touched code, and commit it, one commit per finding, with the finding ID
+   the `checks` commands on the touched code, and commit it, one commit per finding, with the finding ID
    in the message. The reason starts with the commit's short sha: `<sha> <what changed>`.
 3. **Answer: `answered`.** When the finding is wrong, already handled or out of this change's scope, make
    no change. The reason states why in one line and cites the code, the criterion or the rule that
@@ -81,7 +83,7 @@ Take the open findings one at a time, in ledger order. Give each exactly one out
    goes for a fix that cannot be made without changing code the finding does not name.
 
 Never change a finding's severity, axis, location, summary or evidence, and never weaken a finding to
-`answered` to avoid work. A fix that breaks a check is not a fix: undo it and escalate.
+`answered` to avoid work. A fix that breaks a `checks` command is not a fix: undo it and escalate.
 
 Done when every open finding has an outcome and every `fixed` one has a commit.
 
@@ -115,6 +117,6 @@ answered and escalated, and name the escalated ones, since they need a person's 
 
 ## Ledger
 
-The ledger is the one `review-change` defines: one fixed block per finding. This skill writes only the
+This skill reads the ledger `review-change` writes, so it is used with that skill installed. The ledger is the one `review-change` defines: one fixed block per finding. This skill writes only the
 **Status** (`none`, `fixed`, `answered` or `escalated`) and **Reason** fields. The **Verdict** and
 **Round** fields are the reviewer's, and the output ledger carries them exactly as the input had them.

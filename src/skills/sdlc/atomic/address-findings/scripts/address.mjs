@@ -113,6 +113,8 @@ export function assertVerdictsUnchanged(before, after) {
 }
 
 const USAGE = `Usage:
+  address.mjs validate --ledger <ledger.md>
+      fail, naming the finding, unless the ledger parses
   address.mjs apply --ledger <ledger.md> --updates <updates.json> --output <ledger.md>
       write the ledger with each update's Status and Reason set; fail unless every open finding has one`;
 
@@ -128,6 +130,11 @@ function parseOptions(args) {
 export async function main(argv) {
   const [command, ...rest] = argv;
   const options = parseOptions(rest);
+  if (command === 'validate') {
+    if (!options.ledger) throw new Error(USAGE);
+    const blocks = parseBlocks(await readFile(options.ledger, 'utf8'));
+    return `ok: ${blocks.length} finding(s)`;
+  }
   if (command !== 'apply' || !options.ledger || !options.updates || !options.output) throw new Error(USAGE);
 
   const before = await readFile(options.ledger, 'utf8');
