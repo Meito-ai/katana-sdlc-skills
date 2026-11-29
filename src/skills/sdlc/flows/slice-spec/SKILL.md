@@ -164,9 +164,7 @@ every task has the inherits line.
 Show every ticket in full, in dependency order (blockers first), each with its labels:
 `ready-for-agent`, or `needs-info` when a placeholder is still left in its criteria. When `AGENTS.md`
 / `CLAUDE.md` or the knowledge base maps these labels to other names, use those. Below the tickets,
-show the scored ones ranked, from `result.json`, as one line per target, `WSJF <wsjf> (<rank> of <of>) · BV <bv> · RR/OE <rroe> · TC <tc> · Size <size>`, then
-each input's one-line rationale; `, provisional` after the rank when `provisional`; and, when `anchors`
-is not empty, an `Anchors (new, written back on publish)` line of each anchor's id and WSJF, with the problems it listed. Ask once: _publish all / edit N_. An edit to a WSJF input goes
+show the scored ones ranked, from `result.json`, in the form `wsjf`'s "Showing a result" section gives, with the problems it listed. Ask once: _publish all / edit N_. An edit to a WSJF input goes
 back to `wsjf` through its `overrides` input.
 
 Publish in dependency order, so that every blocker already has an identifier when the tickets it

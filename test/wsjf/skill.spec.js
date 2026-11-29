@@ -40,6 +40,13 @@ describe('wsjf takes its inputs and returns its result', () => {
     assert.match(WSJF, /an input that is absent or an empty list/);
   });
 
+  test('gives callers one form for showing a result', () => {
+    const form = WSJF.slice(WSJF.indexOf('## Showing a result'), WSJF.indexOf('## Writing a block'));
+    assert.match(form, /WSJF 8\.1 \(1st of 4\) · BV 13/);
+    assert.match(form, /Anchors \(new, written back on publish\)/);
+    assert.match(form, /provisional/);
+  });
+
   test('never fetches or writes the backlog', () => {
     assert.match(WSJF, /never reads or writes a backlog/);
   });
@@ -63,7 +70,7 @@ describe('the flows that call wsjf', () => {
 
     test(`${name} shows the score from result.json in its preview and sends an edit back through overrides`, () => {
       assert.match(text, /from `result\.json`/);
-      assert.match(text, /`WSJF <wsjf> \(<rank> of <of>\)/);
+      assert.match(text, /"Showing a result" section/);
       assert.match(text, /`overrides`/);
     });
   }

@@ -182,6 +182,23 @@ Write `<run-dir>/wsjf/result.json`:
 `anchors` is empty when there was no cold start. `provisional` is true when a weak anchor, or no scored
 reference, put the ranks in doubt. Return `done: <run-dir>/wsjf/result.json`.
 
+## Showing a result
+
+A caller that shows the scores uses this form, so every preview reads the same. One entry per target, from
+`result.json`:
+
+```
+WSJF 8.1 (1st of 4) · BV 13 · RR/OE 8 · TC 5 · Size 13
+- BV 13: <its rationale>
+- RR/OE 8: <its rationale>
+- TC 5: <its rationale>
+- Size 13: <its rationale>
+Anchors (new, written back on publish): ENG-7 3.2 · ENG-9 2.0 · ENG-4 2.0
+```
+
+The `Anchors` line appears once, when `anchors` is not empty, with each anchor's id and WSJF. A rank reads
+`(1st of 4, provisional)` when `provisional` is true. The problems follow, each with its item's id.
+
 ## Writing a block into a description
 
 A caller puts a block into an item's description with the script, on the description as it stands: it

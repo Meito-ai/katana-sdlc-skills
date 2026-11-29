@@ -117,9 +117,7 @@ Draft the issue from the template:
   the section without a score. `wsjf` never reads or writes the tracker. For a **Critical** bug, also tell the user it
   should be fixed now rather than wait for its rank.
 
-Confirm the draft with the user in a single round, showing the WSJF score from `result.json`, as one line per target, `WSJF <wsjf> (<rank> of <of>) · BV <bv> · RR/OE <rroe> · TC <tc> · Size <size>`, then
-each input's one-line rationale; `, provisional` after the rank when `provisional`; and, when `anchors`
-is not empty, an `Anchors (new, written back on publish)` line of each anchor's id and WSJF, with the problems it listed. An edit to a
+Confirm the draft with the user in a single round, showing the WSJF score from `result.json`, in the form `wsjf`'s "Showing a result" section gives, with the problems it listed. An edit to a
 WSJF input goes back to `wsjf` through its `overrides` input.
 
 Done when the user has accepted the draft, the severity has a level, every criterion sits under a
