@@ -61,8 +61,22 @@ describe('the design step drafts a formal model', () => {
     assert.match(design, /counterexample[^.]*show[^.]*gate[^.]*revise the design[^.]*before approval/i);
   });
 
-  test('AC8: a missing Formal model: line is asked for at the gate and recorded', () => {
-    assert.match(design, /no `Formal model:` line[^.]*ask for the tool at the gate[^.]*record/i);
+  test('AC8: a missing Formal model: line gets a proposed tool, confirmed at the gate and recorded', () => {
+    assert.match(design, /no `Formal model:` line[^.]*propose a tool[^.]*recommendation[^]*confirm it or name another at the gate[^]*record the line/i);
+  });
+});
+
+describe('implement-issue states the model plainly', () => {
+  const design = step(IMPLEMENT, '6. Settle the design');
+
+  test('each invariant is one plain sentence with its harm, tied to code', () => {
+    assert.match(design, /one plain sentence with the harm/);
+    assert.match(design, /tie each part of the model to the code/);
+  });
+
+  test('a counterexample is told in the code\'s words, and the gate shows the scope', () => {
+    assert.match(design, /steps in the code's words/);
+    assert.match(design, /scope \(the bounds and assumptions, and what it leaves out/);
   });
 });
 
@@ -81,11 +95,17 @@ describe('build-up-spec drafts a formal model', () => {
     assert.match(preview, /counterexample/i);
   });
 
-  test('AC8: a missing line is asked for in the preview and recorded', () => {
-    assert.match(preview, /no `Formal model:` line[^.]*ask for the tool[^.]*record/i);
+  test('AC8: a missing line gets a proposed tool, confirmed in the preview and recorded', () => {
+    assert.match(preview, /no `Formal model:` line[^.]*propose a tool[^]*confirms or names another[^]*record the line/i);
   });
 
   test('a design-deferred run drafts no model', () => {
     assert.match(requirements, /Design deferred[^]*no formal model/i);
+  });
+
+  test('states each invariant plainly, with scope and a counterexample in the code\'s words', () => {
+    assert.match(requirements, /one plain sentence with the harm/);
+    assert.match(requirements, /steps in the code's words/);
+    assert.match(preview, /scope \(bounds, assumptions, what it leaves out\)/);
   });
 });

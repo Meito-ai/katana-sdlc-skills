@@ -138,16 +138,20 @@ in for `## Key interfaces`, `## Further notes` for `## Rollout`, and its new cri
 
 **A formal model.** When the design involves concurrency, distributed state, a protocol or a state
 machine whose invariants tests can't cover well, draft a formal model in the tool the `Formal model:`
-line names, and check the model before the gate. Then:
+line names, and check the model before the gate. State each invariant as one plain sentence with the
+harm it prevents, and tie each part of the model to the code a reviewer can open. Then:
 
 - The check passes: add an acceptance criterion for each invariant, in EARS and as the next `AC`
   numbers, each covered by a property test at the issue's seam.
-- The check finds a counterexample: show it at the gate and revise the design before approval; the
-  gate does not close on a model that fails.
-- There is no `Formal model:` line: sketch the invariants in prose, ask for the tool at the gate, draft
-  and check the model in it before approval, and record the line as step 4 records `Checks:`.
+- The check finds a counterexample: tell it as a short sequence of steps in the code's words, show it at
+  the gate, and revise the design before approval; the gate does not close on a model that fails.
+- There is no `Formal model:` line: sketch the invariants in prose and propose a tool for the question,
+  with the reason and a recommendation (a model checker for steps in a bad order, a verifier or generated
+  inputs for the code's own behaviour). Ask the user to confirm it or name another at the gate, draft and
+  check the model in it before approval, and record the line as step 4 records `Checks:`.
 
-The gate shows the model, the check's result and the criteria they add.
+The gate shows the model, the check's result, its scope (the bounds and assumptions, and what it leaves
+out: a pass covers the model, not the system) and the criteria they add.
 
 Present each open choice with its options and a recommendation. Leave the knowledge-base docs for
 step 9.
