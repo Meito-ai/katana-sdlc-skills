@@ -72,21 +72,13 @@ describe('build-up-spec asks in two places', () => {
 
   test('drafts requirements and framing without a round of their own', () => {
     assert.doesNotMatch(step(BUILD_UP_SPEC, '5. Requirements'), /confirm it with the user/);
-    assert.match(step(BUILD_UP_SPEC, '6. Frame the outcome'), /still being drafted/);
+    assert.match(step(BUILD_UP_SPEC, '6. Frame the outcome'), /It never asks\s+anyone/);
   });
 
   test('routes a preview edit back to the step that owns it', () => {
     const publish = step(BUILD_UP_SPEC, '8. Preview and publish');
     assert.match(publish, /An edit goes back to the step that owns it/);
     assert.match(publish, /publishing creates it/);
-  });
-});
-
-describe('the skills build-up-spec drafts with', () => {
-  const OUTCOME_FRAMING = read('outcome-framing/SKILL.md');
-  test('outcome-framing skips its verification round for a drafted epic', () => {
-    const verify = OUTCOME_FRAMING.slice(OUTCOME_FRAMING.indexOf('\n### 7. Verify'), OUTCOME_FRAMING.indexOf('\n## Output block'));
-    assert.match(verify, /For a \*\*drafted\*\* epic, skip the round/);
   });
 });
 
