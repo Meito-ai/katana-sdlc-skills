@@ -1,0 +1,165 @@
+#!/usr/bin/env node
+
+// The bookkeeping half of the review-change skill: renders the findings ledger as markdown, parses
+// it back (failing on a malformed block and naming the finding), and checks that the verification
+// report was stamped with the commit under review. The findings themselves are judged by the
+// reviewers and validators the skill starts; nothing here reviews anything.
+
+import { readFile } from 'node:fs/promises';
+import process from 'node:process';
+import { fileURLToPath } from 'node:url';
+
+export const LEDGER_MARKER = '<!-- katana:review-ledger:v1 -->';
+
+export const AXES = ['Spec', 'Standards', 'Correctness', 'Security'];
+export const SEVERITIES = ['Important', 'Nit', 'Pre-existing'];
+export const STATUSES = ['none', 'fixed', 'answered', 'escalated'];
+export const VERDICTS = ['open', 'closed'];
+
+// One field per line, in this order. `key` is the property on a finding.
+const FIELDS = [
+  { key: 'axis', label: 'Axis' },
+  { key: 'severity', label: 'Severity' },
+  { key: 'decisionNeeded', label: 'Decision needed' },
+  { key: 'location', label: 'Location' },
+  { key: 'summary', label: 'Summary' },
+  { key: 'evidence', label: 'Evidence' },
+  { key: 'status', label: 'Status' },
+  { key: 'reason', label: 'Reason', optional: true },
+  { key: 'verdict', label: 'Verdict' },
+  { key: 'round', label: 'Round' },
+];
+
+const LOCATION = /^\S+:\d+(?:-\d+)?$/;
+const oneLine = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
+
+function check(id, label, ok, expectation) {
+  if (!ok) throw new Error(`${id}: ${label} must be ${expectation}`);
+}
+
+/** Throws, naming the finding, unless every field of `finding` is in its fixed shape. */
+export function assertFinding(finding) {
+  const id = finding.id || 'a finding';
+  check(id, 'ID', /^F\d+$/.test(finding.id ?? ''), 'F followed by a number');
+  check(id, 'Axis', AXES.includes(finding.axis), `one of ${AXES.join(', ')}`);
+  check(id, 'Severity', SEVERITIES.includes(finding.severity), `one of ${SEVERITIES.join(', ')}`);
+  check(id, 'Decision needed', typeof finding.decisionNeeded === 'boolean', 'yes or no');
+  check(id, 'Location', LOCATION.test(finding.location ?? ''), 'path:line or path:start-end');
+  check(id, 'Summary', oneLine(finding.summary) !== '', 'not empty');
+  check(id, 'Evidence', oneLine(finding.evidence) !== '', 'not empty');
+  check(id, 'Status', STATUSES.includes(finding.status), `one of ${STATUSES.join(', ')}`);
+  check(id, 'Verdict', VERDICTS.includes(finding.verdict), `one of ${VERDICTS.join(', ')}`);
+  check(id, 'Round', Number.isInteger(finding.round) && finding.round >= 1, 'a whole number from 1');
+}
+
+function renderValue(key, value) {
+  if (key === 'decisionNeeded') return value ? 'yes' : 'no';
+  return oneLine(value);
+}
+
+/** The ledger as markdown: the marker, then one fixed block per finding. */
+export function renderLedger(findings) {
+  findings.forEach(assertFinding);
+  const blocks = findings.map((finding) =>
+    [`## ${finding.id}`, ...FIELDS.map(({ key, label }) => `- ${label}: ${renderValue(key, finding[key])}`.trimEnd())].join('\n'),
+  );
+  return [`# Review ledger`, LEDGER_MARKER, ...blocks].join('\n\n') + '\n';
+}
+
+function parseValue(key, text) {
+  if (key === 'decisionNeeded') return text === 'yes' ? true : text === 'no' ? false : text;
+  if (key === 'round') return /^\d+$/.test(text) ? Number(text) : text;
+  return text;
+}
+
+/** The findings in a ledger. Throws on a missing marker or a malformed block, naming the finding. */
+export function parseLedger(markdown) {
+  const lines = markdown.split(/\r?\n/);
+  if (!lines.some((line) => line.trim() === LEDGER_MARKER)) throw new Error('not a review ledger: marker missing');
+
+  const blocks = [];
+  for (const line of lines) {
+    if (/^## /.test(line)) blocks.push({ id: line.slice(3).trim(), lines: [] });
+    else if (blocks.length > 0 && line.trim() !== '') blocks[blocks.length - 1].lines.push(line);
+  }
+
+  const seen = new Set();
+  return blocks.map((block, index) => {
+    if (block.id === '') throw new Error(`block ${index + 1}: no ID`);
+    if (seen.has(block.id)) throw new Error(`${block.id}: appears twice`);
+    seen.add(block.id);
+
+    const values = new Map();
+    for (const line of block.lines) {
+      const field = /^- ([^:]+):(.*)$/.exec(line);
+      if (!field) throw new Error(`${block.id}: "${line.trim()}" is not a field`);
+      values.set(field[1].trim(), field[2].trim());
+    }
+
+    const unknown = [...values.keys()].find((label) => !FIELDS.some((field) => field.label === label));
+    if (unknown !== undefined) throw new Error(`${block.id}: unknown field ${unknown}`);
+
+    const finding = { id: block.id };
+    for (const { key, label, optional } of FIELDS) {
+      if (!values.has(label) && !optional) throw new Error(`${block.id}: missing ${label}`);
+      finding[key] = parseValue(key, values.get(label) ?? '');
+    }
+    assertFinding(finding);
+    return finding;
+  });
+}
+
+/** Whether the report's `Commit:` line names `commit`. A report with no such line is stale too. */
+export function checkStamp(report, commit) {
+  const reported = /^Commit:[ \t]*(\S+)/m.exec(report)?.[1];
+  if (reported === undefined) return { ok: false, message: 'verification report has no Commit line: stale' };
+  if (reported.toLowerCase() !== commit.trim().toLowerCase()) {
+    return { ok: false, reported, message: `verification is stale: report ran on ${reported}, current commit is ${commit.trim()}` };
+  }
+  return { ok: true, reported };
+}
+
+function parseOptions(args) {
+  const options = {};
+  for (let i = 0; i < args.length; i += 2) {
+    if (!args[i].startsWith('--') || args[i + 1] === undefined) throw new Error(USAGE);
+    options[args[i].slice(2)] = args[i + 1];
+  }
+  return options;
+}
+
+const USAGE = `Usage:
+  ledger.mjs render --input <findings.json>      write the ledger markdown to stdout
+  ledger.mjs parse  --input <ledger.md>          write the findings as JSON; fail on a malformed block
+  ledger.mjs stamp  --report <report.md> --commit <sha>   fail unless the report ran on that commit`;
+
+export async function main(argv) {
+  const [command, ...rest] = argv;
+  const options = parseOptions(rest);
+
+  if (command === 'render') {
+    if (!options.input) throw new Error('render needs --input <findings.json>');
+    return renderLedger(JSON.parse(await readFile(options.input, 'utf8'))).trimEnd();
+  }
+  if (command === 'parse') {
+    if (!options.input) throw new Error('parse needs --input <ledger.md>');
+    return JSON.stringify(parseLedger(await readFile(options.input, 'utf8')), null, 2);
+  }
+  if (command === 'stamp') {
+    if (!options.report || !options.commit) throw new Error('stamp needs --report <report.md> --commit <sha>');
+    const result = checkStamp(await readFile(options.report, 'utf8'), options.commit);
+    if (!result.ok) throw new Error(result.message);
+    return `ok: report ran on ${result.reported}`;
+  }
+  throw new Error(USAGE);
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  main(process.argv.slice(2)).then(
+    (output) => console.log(output),
+    (error) => {
+      console.error(error.message);
+      process.exit(1);
+    },
+  );
+}
