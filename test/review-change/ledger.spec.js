@@ -97,6 +97,10 @@ describe('malformed ledgers', () => {
     assert.throws(() => parseLedger('## F1\n- Axis: Spec\n'), /not a review ledger/);
   });
 
+  test('AC14: rejects a field the block does not define', () => {
+    assert.throws(() => broken((md) => md.replace('- Axis: Spec', '- Axis: Spec\n- Mood: tired')), /F2: unknown field Mood/);
+  });
+
   test('AC14: rejects a line in a block that is not a field', () => {
     assert.throws(() => broken((md) => md.replace('- Axis: Spec', 'Axis Spec')), /F2: .*not a field/);
   });

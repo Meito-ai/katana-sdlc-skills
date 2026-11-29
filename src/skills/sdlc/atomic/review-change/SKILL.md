@@ -35,7 +35,8 @@ The material was changed.
   commit. It must be stamped with the commit under review.
 - **`issue`** (optional): the path of a file holding the issue, with its acceptance criteria.
 - **`prd`** (optional): the path of a file holding the PRD of the issue's epic.
-- **`adrs`** (optional): the paths of the ADRs, the accepted ones and those proposed on the branch.
+- **`adrs`** (optional): the paths of the ADRs, the accepted ones and those proposed on the branch. The
+  caller passes only those two kinds; the skill treats every path it is given as a standard.
 - **`standards`** (optional): the paths of the repo's standards files, such as `CODING_STANDARDS.md`,
   `CONTRIBUTING.md` and the rules in `AGENTS.md`.
 
@@ -184,7 +185,8 @@ For each confirmed finding:
 3. **Mark decision-needed** when its fix needs a choice that the issue's acceptance criteria, the
    accepted ADRs and the standards do not settle: two fixes that differ in behaviour, an interface or a
    trade-off nobody decided. A finding whose fix the criteria, an ADR or a standard dictates is not
-   decision-needed.
+   decision-needed. With no spec passed there are no criteria to settle it, so the ADRs and the
+   standards alone decide.
 
 Then keep the five most useful `Nit`s and drop the rest. The limit is five per round, whichever axes
 they come from; the reply says how many were dropped.

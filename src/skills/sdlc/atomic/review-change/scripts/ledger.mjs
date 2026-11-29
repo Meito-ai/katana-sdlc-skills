@@ -96,6 +96,9 @@ export function parseLedger(markdown) {
       values.set(field[1].trim(), field[2].trim());
     }
 
+    const unknown = [...values.keys()].find((label) => !FIELDS.some((field) => field.label === label));
+    if (unknown !== undefined) throw new Error(`${block.id}: unknown field ${unknown}`);
+
     const finding = { id: block.id };
     for (const { key, label, optional } of FIELDS) {
       if (!values.has(label) && !optional) throw new Error(`${block.id}: missing ${label}`);

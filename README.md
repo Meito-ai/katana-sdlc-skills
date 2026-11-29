@@ -135,7 +135,8 @@ flowchart TD
     build --> review[code-review]:::upstream
     review --> docs(Knowledge-base docs brought up to date):::record
     docs --> pr[visual-pr]
-    verify[verify-change] --> reviewChange[review-change]
+    verify[verify-change]
+    reviewChange[review-change]
   end
 
   backlog -->|ready-for-agent| ready
