@@ -8,6 +8,7 @@
 // The ledger format is review-change's (`<!-- katana:review-ledger:v1 -->`, one block per finding).
 
 import { readFile, writeFile } from 'node:fs/promises';
+import { text } from 'node:stream/consumers';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
@@ -115,8 +116,9 @@ export function assertVerdictsUnchanged(before, after) {
 const USAGE = `Usage:
   address.mjs validate --ledger <ledger.md>
       fail, naming the finding, unless the ledger parses
-  address.mjs apply --ledger <ledger.md> --updates <updates.json> --output <ledger.md>
-      write the ledger with each update's Status and Reason set; fail unless every open finding has one`;
+  address.mjs apply --ledger <ledger.md> --output <ledger.md> < updates.json
+      read the updates as JSON on stdin; write the ledger with each update's Status and Reason set;
+      fail unless every open finding has one`;
 
 function parseOptions(args) {
   const options = {};
@@ -135,10 +137,10 @@ export async function main(argv) {
     const blocks = parseBlocks(await readFile(options.ledger, 'utf8'));
     return `ok: ${blocks.length} finding(s)`;
   }
-  if (command !== 'apply' || !options.ledger || !options.updates || !options.output) throw new Error(USAGE);
+  if (command !== 'apply' || !options.ledger || !options.output) throw new Error(USAGE);
 
   const before = await readFile(options.ledger, 'utf8');
-  const after = addressLedger(before, JSON.parse(await readFile(options.updates, 'utf8')));
+  const after = addressLedger(before, JSON.parse(await text(process.stdin)));
   assertVerdictsUnchanged(before, after);
   await writeFile(options.output, after);
   return `ok: ${options.output}`;

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,6 +13,16 @@ import { parseLedger, renderLedger } from '../../src/skills/sdlc/atomic/review-c
 
 const CLI = new URL('../../src/skills/sdlc/atomic/address-findings/scripts/address.mjs', import.meta.url).pathname;
 const run = promisify(execFile);
+
+// Runs the CLI with `input` on stdin; rejects with the exit code and stderr on failure.
+const runWithStdin = (args, input) =>
+  new Promise((resolve, reject) => {
+    const child = spawn('node', [CLI, ...args]);
+    let stderr = '';
+    child.stderr.on('data', (chunk) => (stderr += chunk));
+    child.on('close', (code) => (code === 0 ? resolve() : reject({ code, stderr })));
+    child.stdin.end(input);
+  });
 
 const finding = (id, extra = {}) => ({
   id,
@@ -74,13 +84,11 @@ describe('address-findings ledger script', () => {
   test('the CLI writes the ledger, or exits 1 naming the finding', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'address-'));
     await writeFile(join(dir, 'in.md'), LEDGER);
-    await writeFile(join(dir, 'u.json'), JSON.stringify(UPDATES));
-    await run('node', [CLI, 'apply', '--ledger', join(dir, 'in.md'), '--updates', join(dir, 'u.json'), '--output', join(dir, 'out.md')]);
+    await runWithStdin(['apply', '--ledger', join(dir, 'in.md'), '--output', join(dir, 'out.md')], JSON.stringify(UPDATES));
     assert.match(await readFile(join(dir, 'out.md'), 'utf8'), /- Status: escalated/);
 
-    await writeFile(join(dir, 'u.json'), JSON.stringify(UPDATES.slice(0, 1)));
     await assert.rejects(
-      run('node', [CLI, 'apply', '--ledger', join(dir, 'in.md'), '--updates', join(dir, 'u.json'), '--output', join(dir, 'x.md')]),
+      runWithStdin(['apply', '--ledger', join(dir, 'in.md'), '--output', join(dir, 'x.md')], JSON.stringify(UPDATES.slice(0, 1))),
       (error) => error.code === 1 && /F2/.test(error.stderr),
     );
   });

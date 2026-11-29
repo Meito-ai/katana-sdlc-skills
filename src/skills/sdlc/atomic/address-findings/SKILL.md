@@ -89,7 +89,8 @@ Done when every open finding has an outcome and every `fixed` one has a commit.
 
 ### 4. Record
 
-Write the outcomes as JSON to `<run-dir>/address-findings/updates.json`, one object per open finding:
+Write the outcomes as JSON, one object per open finding. They are passed to the script on stdin and
+are not saved to a file:
 
 ```json
 [
@@ -98,15 +99,17 @@ Write the outcomes as JSON to `<run-dir>/address-findings/updates.json`, one obj
 ]
 ```
 
-Then write the ledger:
+Write the ledger by piping them in:
 
 ```bash
-node <skill-dir>/scripts/address.mjs apply --ledger <ledger> --updates <run-dir>/address-findings/updates.json --output <run-dir>/address-findings/ledger.md
+node <skill-dir>/scripts/address.mjs apply --ledger <ledger> --output <run-dir>/address-findings/ledger.md <<'JSON'
+[ ...the outcomes... ]
+JSON
 ```
 
 The script sets Status and Reason and nothing else. It fails, naming the finding, when an open finding
 has no outcome, a reason is empty, a `fixed` reason does not start with a commit, a decision-needed
-finding is not `escalated`, or an update names a finding that is not open. When it fails, fix the update
+finding is not `escalated`, or an update names a finding that is not open. When it fails, fix the outcome
 it names and run it again. The skill ends `done` only with a ledger the script wrote.
 
 ### 5. Report

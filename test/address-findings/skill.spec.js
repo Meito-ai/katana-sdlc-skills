@@ -22,7 +22,7 @@ describe('address-findings', () => {
     assert.match(step, /Give each exactly one outcome/);
     for (const status of ['fixed', 'answered', 'escalated']) assert.match(step, new RegExp(`\`${status}\``));
     assert.match(step, /The reason starts with the commit's short sha/);
-    assert.match(section('4. Record'), /address\.mjs apply --ledger <ledger>/);
+    assert.match(section('4. Record'), /address\.mjs apply --ledger <ledger> --output/);
   });
 
   test('AC2: a decision-needed finding is recorded as escalated', () => {

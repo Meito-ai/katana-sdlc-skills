@@ -13,10 +13,10 @@ dependencies:
   - .claude/skills/address-findings/SKILL.md
   - .claude/skills/address-findings/scripts/address.mjs
   deployed_file_hashes:
-    .agents/skills/address-findings/SKILL.md: sha256:82c9bf78035083bf155dc70caaf10ffc7c9a3fe528fe482d502b57ba6858a63c
-    .agents/skills/address-findings/scripts/address.mjs: sha256:8bf78fe303aa762c4a307f11e366b525cfbf23febe599baad133a54036ee9051
-    .claude/skills/address-findings/SKILL.md: sha256:82c9bf78035083bf155dc70caaf10ffc7c9a3fe528fe482d502b57ba6858a63c
-    .claude/skills/address-findings/scripts/address.mjs: sha256:8bf78fe303aa762c4a307f11e366b525cfbf23febe599baad133a54036ee9051
+    .agents/skills/address-findings/SKILL.md: sha256:b872f18362014d6c253155ed108a4b523de66bcc2e8ce9a6bdf976e15b096468
+    .agents/skills/address-findings/scripts/address.mjs: sha256:b9892a62074dede33e7107047deff96733d566663a6ab364b10ca52846cc6d71
+    .claude/skills/address-findings/SKILL.md: sha256:b872f18362014d6c253155ed108a4b523de66bcc2e8ce9a6bdf976e15b096468
+    .claude/skills/address-findings/scripts/address.mjs: sha256:b9892a62074dede33e7107047deff96733d566663a6ab364b10ca52846cc6d71
   source: local
   local_path: ./src/skills/sdlc/atomic/address-findings
   is_dev: true
@@ -599,7 +599,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/address-findings
   active_owner: ./src/skills/sdlc/atomic/address-findings
-  content_hash: sha256:82c9bf78035083bf155dc70caaf10ffc7c9a3fe528fe482d502b57ba6858a63c
+  content_hash: sha256:b872f18362014d6c253155ed108a4b523de66bcc2e8ce9a6bdf976e15b096468
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/address-findings/scripts/address.mjs
@@ -608,7 +608,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/address-findings
   active_owner: ./src/skills/sdlc/atomic/address-findings
-  content_hash: sha256:8bf78fe303aa762c4a307f11e366b525cfbf23febe599baad133a54036ee9051
+  content_hash: sha256:b9892a62074dede33e7107047deff96733d566663a6ab364b10ca52846cc6d71
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/bare-clone-workflow
@@ -1607,7 +1607,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/address-findings
   active_owner: ./src/skills/sdlc/atomic/address-findings
-  content_hash: sha256:82c9bf78035083bf155dc70caaf10ffc7c9a3fe528fe482d502b57ba6858a63c
+  content_hash: sha256:b872f18362014d6c253155ed108a4b523de66bcc2e8ce9a6bdf976e15b096468
 - kind: project-relative
   target: claude
   value: .claude/skills/address-findings/scripts/address.mjs
@@ -1616,7 +1616,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/address-findings
   active_owner: ./src/skills/sdlc/atomic/address-findings
-  content_hash: sha256:8bf78fe303aa762c4a307f11e366b525cfbf23febe599baad133a54036ee9051
+  content_hash: sha256:b9892a62074dede33e7107047deff96733d566663a6ab364b10ca52846cc6d71
 - kind: project-relative
   target: claude
   value: .claude/skills/bare-clone-workflow
