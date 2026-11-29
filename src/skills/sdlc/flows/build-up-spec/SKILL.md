@@ -125,6 +125,9 @@ Besides whatever the problem itself raises, its design tree must reach these bra
   records it in `Implementation decisions`, an issue in `## What to build`.
 - **Interfaces**: the modules, types and contracts the change touches. When design is deferred, skip
   this branch: the engineer grills it when refining the item.
+- **Formal model**, when the change involves concurrency, distributed state, a protocol or a state
+  machine whose invariants tests can't cover well and design is not deferred: ask once, as a numbered
+  question with a recommendation, _generate a formal model?_ Never ask which tool.
 - **Level**, asked last: propose epic or issue, with the reason. The test is: _can one fresh agent
   session finish it end to end and verify it?_
   - It's an epic if it has more than one slice that can be demoed on its own, needs decisions across
@@ -153,7 +156,15 @@ Draft all of the following from what grilling settled. The user checks it in ste
   there, reusing its parent PRD's seams when it has one.
 - **Implementation decisions** (epics only): the modules, interfaces, schema and contracts decided
   while grilling.
-- **Design deferred**: draft no seams, implementation decisions or key interfaces. Write
+- **A formal model**, when the change involves concurrency, distributed state, a protocol or a state
+  machine whose invariants tests can't cover well, and the user said yes to grilling's question
+  _generate a formal model?_ (step 4): draft it in the tool the `Formal model:` line names, else TLA+,
+  without asking about the tool, and check it before the preview. State each invariant as one plain
+  sentence with the harm it prevents, and tie each part of the model to the code a reviewer can open. A
+  passing check adds a requirement for each invariant, covered by a property test at its seam. A
+  counterexample, told as a short sequence of steps in the code's words, is shown in the preview, and
+  the design revised before the user publishes.
+- **Design deferred**: draft no formal model, seams, implementation decisions or key interfaces. Write
   `[add testing seams]` under `## Testing seams`, `[add implementation decisions]` under an epic PRD's
   `## Implementation decisions`, and `[add key interfaces]` under an issue's `## Key interfaces`.
   These are the **design placeholders**: they mark the sections an engineer fills, so use them for
@@ -231,8 +242,8 @@ Done when the item has a WSJF block, with each input's rationale and the rank, o
      names as `--map ready-for-agent=<label>,needs-design=<label>,…`.
    - Leave the tracker's own priority field unchanged: the WSJF block is the ranking.
 4. **Preview.** This is the one check of the finished item. Open with what needs the user's judgement:
-   the corrections grounding made, `outcome-framing`'s `Changed` list, the open placeholders, and the
-   labels offered for creation. Then show exactly what will be written: the title; the card and PRD,
+   the corrections grounding made, the formal model with its check's result and scope (bounds, assumptions, what it leaves out) or its
+   counterexample, `outcome-framing`'s `Changed` list, the open placeholders, and the labels offered for creation. Then show exactly what will be written: the title; the card and PRD,
    or the issue body; the labels, parent, related and duplicate links, and every text fallback the
    adapter applies to them; the target; any PRD amendment; and, for an item refined in place, what
    changes and what stays. Where the adapter declares a body limit, warn when a body exceeds it. Last,

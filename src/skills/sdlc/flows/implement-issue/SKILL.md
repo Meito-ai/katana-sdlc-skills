@@ -94,12 +94,20 @@ Done when the working tree is on a branch that belongs to the issue.
 - **Checks**: the typecheck, single-test-file and full-suite commands, from `AGENTS.md` / `CLAUDE.md` or
   the block's `Checks:` line. Otherwise infer them from the manifests, confirm them with the user once,
   and record them as that line.
+- **E2E and mutation**: the end-to-end test command and the mutation-testing command, from
+  `AGENTS.md` / `CLAUDE.md` or the block's `E2E:` and `Mutation:` lines. Otherwise infer them the way
+  `Checks:` is inferred, confirm them with the user once together with the checks, and record each as its
+  line. A repo with no e2e or mutation tool records `none` on that line.
+- **Formal model**: the block's `Formal model:` line, when there is one, names the modelling tool in
+  place of the default, TLA+. Never infer it, never ask for it, never record it: a user who wants another
+  tool writes the line.
 
-To **record** the `Checks:` line, write it under `### Implementation` in the block in `AGENTS.md`, and
+To **record** the `Checks:`, `E2E:` and `Mutation:` lines, write each under `### Implementation` in the block in `AGENTS.md`, and
 in `CLAUDE.md` when it exists and never references `AGENTS.md`, creating the block where it is missing.
-Commit it on its own: `chore: record <line> in the katana block`.
+Commit them on their own: `chore: record <line> in the katana block`.
 
-Done when the knowledge base is located or noted as absent, and the checks are known.
+Done when the knowledge base is located or noted as absent, and the checks, e2e and mutation commands
+are known or recorded as `none`.
 
 ## 5. Triage the design
 
@@ -128,6 +136,22 @@ Draft each part where it will live, in `codebase-design`'s vocabulary:
 
 An epic built as the issue drafts all of it into its PRD, in place: `## Implementation decisions` stands
 in for `## Key interfaces`, `## Further notes` for `## Rollout`, and its new criteria are `R` numbers.
+
+**A formal model.** When the design involves concurrency, distributed state, a protocol or a state
+machine whose invariants tests can't cover well, stop and ask once, before drafting anything: _generate a
+formal model of this design?_, with the trigger named in the code's words, what a model would check and
+a recommendation. On a no, carry on without one. On a yes, draft the model in the tool the `Formal model:`
+line names, else TLA+, without asking about the tool, and check the model before the gate. State each
+invariant as one plain sentence with the harm it prevents, and tie each part of the model to the code a
+reviewer can open. Then:
+
+- The check passes: add an acceptance criterion for each invariant, in EARS and as the next `AC`
+  numbers, each covered by a property test at the issue's seam.
+- The check finds a counterexample: tell it as a short sequence of steps in the code's words, show it at
+  the gate, and revise the design before approval; the gate does not close on a model that fails.
+
+The gate shows the model, the check's result, its scope (the bounds and assumptions, and what it leaves
+out: a pass covers the model, not the system) and the criteria they add.
 
 Present each open choice with its options and a recommendation. Leave the knowledge-base docs for
 step 9.
@@ -236,4 +260,4 @@ An accepted ADR is never edited; a new one supersedes it.
 
 ## Stops
 
-Stop only where this skill says so. Invoking this skill asks for the push and the PR.
+Stop only where this skill says so: the gate, the question before a formal model, a back-to-the-gate. Invoking this skill asks for the push and the PR.
