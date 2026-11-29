@@ -1,6 +1,6 @@
 ---
 name: wsjf
-description: "Score and rank work by WSJF (Weighted Shortest Job First): cost of delay, (user/business value + risk reduction/opportunity enablement) x time criticality, divided by job size, each scored on a Fibonacci scale relative to already-scored items. Use when asked for the WSJF or cost of delay of an epic or an issue (product, tech, compliance or bug fix), to prioritise or rank a backlog, or what to work on next."
+description: "Score and rank work by WSJF (Weighted Shortest Job First): cost of delay, (user/business value + risk reduction/opportunity enablement) x time criticality, divided by job size, each scored on a Fibonacci scale relative to already-scored items. Use when scoring or ranking an epic or an issue (product, tech, compliance or bug fix) against given reference items, as a step in a flow."
 ---
 
 # WSJF
@@ -194,6 +194,17 @@ Anchors (new, written back on publish): ENG-7 3.2 · ENG-9 2.0 · ENG-4 2.0
 
 with the `Anchors` line dropped when there was no cold start. A provisional rank reads
 `(1st of 4, provisional: weak anchors ENG-4, ENG-9)`. Return `done: <run-dir>/wsjf/result.json`.
+
+## Writing a block into a description
+
+A caller puts a block into an item's description with the script, on the description as it stands: it
+replaces the `## WSJF` section in place, or appends it, and leaves every other line as it was.
+
+```bash
+node <skill-dir>/scripts/wsjf.mjs upsert --description <current.md> --bv N --rroe N --tc N --size N --scored <today>
+```
+
+The inputs are the target's or anchor's from `result.json`.
 
 ## Rubric
 

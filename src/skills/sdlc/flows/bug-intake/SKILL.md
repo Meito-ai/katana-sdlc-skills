@@ -112,8 +112,9 @@ Draft the issue from the template:
   `WSJF scope:` line's scope (read where [Tracker lines](../issue-tracker/SKILL.md#tracker-lines) says
   it lives; with no line, the `Backlog:` target), with their descriptions (**Search**). Write them to
   `<run-dir>/wsjf/references.json` and the draft to `targets.json`, and invoke `wsjf`, which scores it
-  from its `Severity:` line and reach, with the level `issue`, today's date and the run directory, a scratch directory for
-  this run. `wsjf` never reads or writes the tracker. For a **Critical** bug, also tell the user it
+  from its `Severity:` line and reach, with the level `issue`, today's date and the run directory, a fresh `mktemp -d` directory for
+  this run. `blocked: missing reference items` means the scope holds no open issue: say so, and leave
+  the section without a score. `wsjf` never reads or writes the tracker. For a **Critical** bug, also tell the user it
   should be fixed now rather than wait for its rank.
 
 Confirm the draft with the user in a single round, showing the WSJF score as `wsjf` returns it in

@@ -196,7 +196,7 @@ Done when the epic has a framed title and card, or the issue's parent is settled
   lives), and the open items at the draft's level in that scope, with their descriptions (**Search**).
   With no line, use the item's target. Write them to `<run-dir>/wsjf/references.json`, the draft (id or
   a key, title, description) to `targets.json`, and invoke `wsjf` with the level, today's date and the
-  run directory, a scratch directory for this run. Its `done` names `result.json`; step 8's preview is
+  run directory, a fresh `mktemp -d` directory for this run. Its `done` names `result.json`; step 8's preview is
   where the score is checked. This also applies to an item refined in place, because step 8 rewrites its
   description. `blocked: missing reference items` means the scope holds no open item: report it and
   leave the item without a score.

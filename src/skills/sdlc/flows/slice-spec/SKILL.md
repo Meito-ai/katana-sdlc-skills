@@ -148,8 +148,9 @@ value?_
   [Tracker lines](../issue-tracker/SKILL.md#tracker-lines) says it lives; with no line, the epic's
   target), with their descriptions (**Search**). Write them to `<run-dir>/wsjf/references.json` and all
   the passing tickets to `targets.json`, and invoke `wsjf` once, with the level `issue`, today's date
-  and the run directory, a scratch directory for this run. The tickets are not in the tracker yet, and
-  `wsjf` never reads or writes it: step 7's preview is where the scores are checked.
+  and the run directory, a fresh `mktemp -d` directory for this run. The tickets are not in the tracker yet, and
+  `wsjf` never reads or writes it: step 7's preview is where the scores are checked. `blocked: missing reference items`
+  means the scope holds no open issue: say so, and publish the tickets without a score.
 - **Tasks** (prefactoring, expand and migrate batches, walking skeletons): write
   `Inherits <epic>'s priority.` in the `## WSJF` section.
 
