@@ -38,7 +38,7 @@ The material was changed.
   commit. It must be stamped with the commit under review.
 - **`since`** (optional): the commit the previous round ran on. Passing it makes this run a re-review
   (see [Re-review](#re-review)); without it the run is the first round.
-- **`ledger`** (required with `since`): the path of the ledger the previous round wrote, with the
+- **`ledger`** (optional, but `since` needs it): the path of the ledger the previous round wrote, with the
   implementer's `Status` and `Reason` filled in. The skill never writes to it; it writes its own ledger
   into the run directory.
 - **`issue`** (optional): the path of a file holding the issue, with its acceptance criteria.
@@ -66,6 +66,7 @@ The skill ends with exactly one result, as the last line of its reply.
   - `no changes`: the diff is empty or `base` does not resolve.
   - `verification is stale`: the verification report was not stamped with the current commit.
   - `since is not in history`: `since` is not an ancestor of the current commit.
+  - `malformed ledger`: `since` was passed and the script rejects the `ledger`.
 
 ## Steps
 
@@ -73,7 +74,7 @@ The skill ends with exactly one result, as the last line of its reply.
 
 In this order, ending the run at the first that fails:
 
-1. A required input is missing: `blocked: missing <input>`. `ledger` is required when `since` is passed.
+1. A required input is missing: `blocked: missing <input>`.  A `since` without a `ledger` is `blocked: missing ledger`.
 2. The harness cannot start sub-agents: `blocked: needs sub-agents`. Review without fresh contexts is
    not the same review, so the skill never falls back to reviewing in its own context.
 3. `git status --porcelain` lists anything, tracked or untracked, apart from the run directory itself:
@@ -82,7 +83,8 @@ In this order, ending the run at the first that fails:
 5. `since` was passed and `git merge-base --is-ancestor <since> HEAD` fails, or `since` does not
    resolve: `blocked: since is not in history`. Nothing is reviewed against a commit the branch does not
    contain.
-6. The stamp check fails: `blocked: verification is stale`.
+6. `since` was passed and `ledger.mjs parse` rejects the `ledger`: `blocked: malformed ledger`.
+7. The stamp check fails: `blocked: verification is stale`.
 
    ```bash
    node <skill-dir>/scripts/ledger.mjs stamp --report <verification> --commit "$(git rev-parse HEAD)"
@@ -96,8 +98,8 @@ Read the verification report and every path in `issue`, `prd`, `adrs` and `stand
 command, `git log <base>..HEAD --oneline` and the changed files.
 
 With `since`, the diff command is `git diff <since>..HEAD`, and the changed files are those it lists.
-Parse the `ledger` with `ledger.mjs parse`; the round of this run is the highest `Round` in it plus one.
-A ledger the script rejects ends the run as `blocked: missing ledger`.
+The round of this run is the highest `Round` in the parsed `ledger` plus one. When `since` is `HEAD` the
+diff is empty: nothing new is reviewed and the run only settles the ledger.
 
 When neither `issue` nor `prd` was passed, the **Spec axis is skipped**: no Spec reviewer runs, and the
 reply says `Spec: skipped, no spec was passed`. The other three axes run as usual.
@@ -268,7 +270,8 @@ One finding then covers every instance, so the implementer fixes the class in on
 line per round.
 
 **Settling the ledger.** Every finding already in the ledger is judged by its status, by a fresh-context
-validator each, started with the new-candidate validators and told the rule above:
+validator each, started with the new-candidate validators and told the rule above. Unlike the
+reviewers, these validators are given the finding's `Status` and `Reason`, since they judge them:
 
 - `fixed`: closed only if the diff since `since` shows the fix. The validator reads the changed code at
   `HEAD` and answers `confirmed` only when the code at the finding's location, or wherever the fix
@@ -282,7 +285,8 @@ validator each, started with the new-candidate validators and told the rule abov
 A finding that closes gets `Verdict: closed` and `Round:` this round; one that stays open keeps its
 round. The `Status` and `Reason` columns are copied unchanged, since the implementer owns them, and no
 finding is ever removed. `ledger.mjs check --by review` fails the run's ledger when either rule is
-broken; the same command with `--by implementer` is what the caller runs on the implementer's edit.
+broken, and when a finding closes without a `fixed` or `answered` status, reopens, or changes round with
+no verdict change; the same command with `--by implementer` is what the caller runs on the implementer's edit.
 
 New findings from this round's diff join the ledger as in a first round, with `Round:` this round.
 

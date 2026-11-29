@@ -146,6 +146,19 @@ export function checkLedgerChange(before, after, by) {
       }
     }
   }
+  if (by === 'review') {
+    for (const old of before) {
+      const next = later.get(old.id);
+      if (!next) continue;
+      if (old.verdict === 'closed' && next.verdict === 'open') problems.push(`${old.id}: reopened, which review may not do`);
+      if (old.verdict === 'open' && next.verdict === 'closed' && !['fixed', 'answered'].includes(old.status)) {
+        problems.push(`${old.id}: closed with status ${old.status}, which review may not do`);
+      }
+      if (old.verdict === next.verdict && old.round !== next.round) {
+        problems.push(`${old.id}: Round changed with no verdict change, which review may not do`);
+      }
+    }
+  }
   if (by === 'implementer') {
     const known = new Set(before.map((finding) => finding.id));
     for (const finding of after) if (!known.has(finding.id)) problems.push(`${finding.id}: added, which implementer may not do`);

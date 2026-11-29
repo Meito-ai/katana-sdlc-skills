@@ -148,7 +148,7 @@ describe('review-change re-review (MEI-218)', () => {
 
   test('the ledger is checked against the previous one, so a review round cannot rewrite the implementer\'s columns', () => {
     assert.match(section('6. Ledger'), /ledger\.mjs check --before <ledger> --after [^ ]+ --by review/);
-    assert.match(TEXT, /\*\*`ledger`\*\* \(required with `since`\)/);
+    assert.match(TEXT, /\*\*`ledger`\*\* \(optional, but `since` needs it\)/);
   });
 });
 

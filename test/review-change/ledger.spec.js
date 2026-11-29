@@ -195,10 +195,18 @@ describe('checkLedgerChange', () => {
   });
 
   test('a review round may change a verdict and its round, but not the implementer\'s status or reason', () => {
-    assert.equal(checkLedgerChange(before, edit('F1', { verdict: 'closed', round: 2 }), 'review').ok, true);
+    const fixed = edit('F1', { status: 'fixed', reason: 'ok' });
+    assert.equal(checkLedgerChange(fixed, edit('F1', { verdict: 'closed', round: 2 }, fixed), 'review').ok, true);
     const result = checkLedgerChange(before, edit('F1', { status: 'fixed', reason: 'x' }), 'review');
     assert.match(result.problems.join('\n'), /F1: Status changed/);
     assert.match(result.problems.join('\n'), /F1: Reason changed/);
+  });
+
+  test('a review round may not close a finding with no status or reopen one, nor bump a round alone', () => {
+    assert.match(checkLedgerChange(before, edit('F2', { verdict: 'closed', round: 2 }), 'review').problems.join(), /F2: closed with status none/);
+    const closedBefore = [{ ...FINDINGS[1] }];
+    assert.match(checkLedgerChange(closedBefore, edit('F2', { verdict: 'open' }, closedBefore), 'review').problems.join(), /F2: reopened/);
+    assert.match(checkLedgerChange(before, edit('F1', { round: 2 }), 'review').problems.join(), /F1: Round changed with no verdict change/);
   });
 
   test('--by must be review or implementer', () => {
