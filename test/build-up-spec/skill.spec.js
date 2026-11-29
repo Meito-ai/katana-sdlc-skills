@@ -72,7 +72,7 @@ describe('build-up-spec asks in two places', () => {
 
   test('drafts requirements and framing without a round of their own', () => {
     assert.doesNotMatch(step(BUILD_UP_SPEC, '5. Requirements'), /confirm it with the user/);
-    assert.match(step(BUILD_UP_SPEC, '6. Frame the outcome'), /still being drafted/);
+    assert.match(step(BUILD_UP_SPEC, '6. Frame the outcome'), /It never asks\s+anyone/);
   });
 
   test('routes a preview edit back to the step that owns it', () => {
@@ -83,14 +83,8 @@ describe('build-up-spec asks in two places', () => {
 });
 
 describe('the skills build-up-spec drafts with', () => {
-  const OUTCOME_FRAMING = read('outcome-framing/SKILL.md');
   const WSJF = read('wsjf/SKILL.md');
   const callers = WSJF.slice(WSJF.indexOf('\n## For calling skills'));
-
-  test('outcome-framing skips its verification round for a drafted epic', () => {
-    const verify = OUTCOME_FRAMING.slice(OUTCOME_FRAMING.indexOf('\n### 7. Verify'), OUTCOME_FRAMING.indexOf('\n## Output block'));
-    assert.match(verify, /For a \*\*drafted\*\* epic, skip the round/);
-  });
 
   test('wsjf hands cold-start anchors back with a drafted target, in the compact form', () => {
     assert.match(WSJF, /Skip the round for it,\s+and for the cold-start anchors/);

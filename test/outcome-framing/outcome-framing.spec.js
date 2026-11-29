@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { describe, test } from 'node:test';
+
+// outcome-framing is atomic (MEI-212): it returns its result and never asks. build-up-spec is the
+// one place the framing is approved and written. These checks keep each rule in the text that owns it.
+
+const SKILLS = new URL('../../src/skills/sdlc/', import.meta.url);
+const read = (path) => readFileSync(new URL(path, SKILLS), 'utf8');
+
+/** A `## <title>` or `### <title>` section, up to the next heading of the same or a higher level. */
+function section(markdown, heading) {
+  const start = markdown.indexOf(`\n${heading}\n`);
+  assert.notEqual(start, -1, `no "${heading}" section`);
+  const level = heading.match(/^#+/)[0].length;
+  const rest = markdown.slice(start + 1);
+  const next = new RegExp(`\\n#{1,${level}} `).exec(rest.slice(heading.length));
+  return next ? rest.slice(0, heading.length + next.index) : rest;
+}
+
+const FRAMING = read('atomic/outcome-framing/SKILL.md');
+const BUILD_UP_SPEC = read('flows/build-up-spec/SKILL.md');
+const STEP_6 = section(BUILD_UP_SPEC, '## 6. Frame the outcome');
+const STEP_8 = section(BUILD_UP_SPEC, '## 8. Preview and publish');
+
+describe('outcome-framing', () => {
+  test('AC1: returns the framed title and card with the list of what changed', () => {
+    assert.match(section(FRAMING, '## Results'), /`done`[^\n]*framed\.md[\s\S]*framed title and card with the list of what changed/);
+    assert.match(section(FRAMING, '## Output block'), /Title:[\s\S]*Description:[\s\S]*Changed:/);
+  });
+
+  test('AC2: an unsettled type-tree node is a decision needed with its question and two candidate types', () => {
+    const type = section(FRAMING, '### 1. Type');
+    assert.match(type, /return `decision needed` with that node's question and\s+its two candidate types/);
+  });
+
+  test('AC3: a missing beneficiary is a decision needed asking what the epic unlocks', () => {
+    assert.match(section(FRAMING, '### 1. Type'), /Return `decision needed` asking what\s+the epic unlocks/);
+  });
+
+  test('takes answers to earlier questions, and has no verification round', () => {
+    assert.match(section(FRAMING, '## Inputs'), /\*\*`answers`\*\* \(optional\)/);
+    assert.doesNotMatch(FRAMING, /### 7\. Verify/);
+  });
+});
+
+describe('build-up-spec framing an epic', () => {
+  test('AC4: puts outcome-framing\'s question in its preview and runs it again with the answer', () => {
+    assert.match(STEP_6, /`decision needed`[\s\S]*step 8's preview/);
+    assert.match(STEP_8, /when it returned `decision needed`, that\s+question with its options and recommendation/);
+    assert.match(STEP_8, /answer to its question goes into an `answers` file,\s+and\s+`outcome-framing` runs again/);
+  });
+
+  test('AC5: writes the framed card only after the publish answer', () => {
+    const write = STEP_8.slice(STEP_8.indexOf('5. **Write.**'));
+    assert.match(write, /^5\. \*\*Write\.\*\* Only after the answer to the preview is _publish_/);
+    assert.ok(STEP_8.indexOf('**Preview.**') < STEP_8.indexOf('5. **Write.**'));
+  });
+});

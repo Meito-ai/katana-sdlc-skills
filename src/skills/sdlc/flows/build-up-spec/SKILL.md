@@ -179,10 +179,19 @@ decisions and key interfaces.
 
 ## 6. Frame the outcome
 
-- **Epic**: invoke `outcome-framing` with the draft card (see [templates](templates.md)), and tell
-  it the epic is still being drafted, so that it returns its output block without a verification
-  round of its own: step 8's preview is where the framing is checked. Take the title and description
-  it returns. If the user rejects the rewrite in the preview, keep the draft, placeholders included.
+- **Epic**: write the draft card (see [templates](templates.md)) to a scratch directory chosen for this run (`<run-dir>`, never inside the repo) as
+  `epic.md`, title first, and run `outcome-framing` with that file as `epic` and the directory as
+  `run-dir`. It never asks
+  anyone, so it returns one of three results:
+  - `done: <path>`: take the title and description from the output block in that file.
+  - `decision needed`: do not ask the user here. Keep the question, its options and its
+    recommendation for step 8's preview. So the preview has a framing to show, run `outcome-framing`
+    again with an `answers` file holding the recommended option, take that output block, and mark it
+    provisional.
+  - `blocked: <reason>`: stop and report the reason.
+
+  Step 8's preview is where the framing is checked. If the user rejects the rewrite there, keep the
+  draft, placeholders included.
 - **Issue**: `outcome-framing` only frames epics, so settle the parent instead: the epic chosen while
   grilling, or none. A task always has a parent.
 
@@ -243,15 +252,18 @@ Done when the item has a WSJF block, with each input's rationale and the rank, o
    - Leave the tracker's own priority field unchanged: the WSJF block is the ranking.
 4. **Preview.** This is the one check of the finished item. Open with what needs the user's judgement:
    the corrections grounding made, the formal model with its check's result and scope (bounds, assumptions, what it leaves out) or its
-   counterexample, `outcome-framing`'s `Changed` list, the open placeholders, and the labels offered for creation. Then show exactly what will be written: the title; the card and PRD,
+   counterexample, `outcome-framing`'s `Changed` list (and, when it returned `decision needed`, that
+   question with its options and recommendation, the framing shown as provisional), the open placeholders, and the labels offered for creation. Then show exactly what will be written: the title; the card and PRD,
    or the issue body; the labels, parent, related and duplicate links, and every text fallback the
    adapter applies to them; the target; any PRD amendment; and, for an item refined in place, what
    changes and what stays. Where the adapter declares a body limit, warn when a body exceeds it. Last,
    the WSJF score in the compact form `wsjf`'s [For calling skills](../wsjf/SKILL.md#for-calling-skills)
    gives. Ask once: _publish / edit_. An edit goes back to the step that owns it, without a round of
-   its own: the framing to `outcome-framing`, a requirement or seam to step 5, a WSJF input to `wsjf`.
+   its own: the framing to `outcome-framing` (an answer to its question goes into an `answers` file, and
+   `outcome-framing` runs again; a second `decision needed` is put in the next preview), a requirement or seam to step 5, a WSJF input to `wsjf`.
    Then show what changed, and ask again.
-5. **Write.**
+5. **Write.** Only after the answer to the preview is _publish_: the framed card, like everything else,
+   reaches the tracker here and nowhere earlier.
    - For an item refined in place, first post its original title and description as a comment
      (**Comment**: `Original before build-up-spec, <date>`).
    - **Create an item** or **Update an item**: title, body, target, labels (`add` added, `remove`

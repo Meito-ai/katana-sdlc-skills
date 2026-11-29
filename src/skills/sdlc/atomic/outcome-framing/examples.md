@@ -144,3 +144,31 @@ Changed:  skipped - Activity, a task-sized issue. Does this belong in an epic, a
           one about payment reliability)
 Open:     none
 ```
+
+## Decision needed: the epic does not settle a node
+
+**Before:** `Cut checkout latency`
+> Checkout p95 is 3.1s. Move the cart service to the new runtime.
+
+Nothing says whether shoppers would feel the change or only the team gains from it, so node 2 of the
+type tree is open. The skill writes nothing and returns:
+
+```
+decision needed: Would shoppers notice the change in checkout latency?
+Options: product | tech
+Recommendation: product - a 3.1s p95 is a delay a shopper waits through
+```
+
+The caller runs the skill again with `Would shoppers notice the change in checkout latency? ->
+product` in `answers`, and gets an output block.
+
+## Decision needed: no beneficiary
+
+**Before:** `Platform hygiene`
+> Misc cleanups.
+
+```
+decision needed: What does this epic unlock, and for whom?
+Options: product | tech | compliance
+Recommendation: tech - cleanups no user or regulation asks for
+```
