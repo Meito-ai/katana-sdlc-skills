@@ -143,9 +143,13 @@ by at least one of its criteria, and each criterion sits under a seam.
 Apply `wsjf`'s value test to each ticket: _if this shipped alone, would someone gain measurable
 value?_
 
-- **Tickets that pass**: invoke `wsjf` once with all of them as targets. The tickets are not in the
-  tracker yet, so `wsjf` hands each block back to this skill without asking the user: step 7's
-  preview is where the scores are checked.
+- **Tickets that pass**: first **fetch the reference items** through `issue-tracker`: the open issues
+  in the `WSJF scope:` line's scope (read where
+  [Tracker lines](../issue-tracker/SKILL.md#tracker-lines) says it lives; with no line, the epic's
+  target), with their descriptions (**Search**). Write them to `<run-dir>/wsjf/references.json` and all
+  the passing tickets to `targets.json`, and invoke `wsjf` once, with the level `issue`, today's date
+  and the run directory, a scratch directory for this run. The tickets are not in the tracker yet, and
+  `wsjf` never reads or writes it: step 7's preview is where the scores are checked.
 - **Tasks** (prefactoring, expand and migrate batches, walking skeletons): write
   `Inherits <epic>'s priority.` in the `## WSJF` section.
 
@@ -159,17 +163,20 @@ every task has the inherits line.
 Show every ticket in full, in dependency order (blockers first), each with its labels:
 `ready-for-agent`, or `needs-info` when a placeholder is still left in its criteria. When `AGENTS.md`
 / `CLAUDE.md` or the knowledge base maps these labels to other names, use those. Below the tickets,
-show the scored ones ranked, as `wsjf`'s [For calling skills](../wsjf/SKILL.md#for-calling-skills)
-says: each input with its rationale, and the rank. Ask once: _publish all / edit N_. An edit to a
-WSJF input goes back to `wsjf`.
+show the scored ones ranked, as `wsjf` returns them in `preview.md`: each input with its rationale, and
+the rank, with the problems it listed. Ask once: _publish all / edit N_. An edit to a WSJF input goes
+back to `wsjf` through its `overrides` input.
 
 Publish in dependency order, so that every blocker already has an identifier when the tickets it
 blocks are created:
 
 - **Create an item** for each ticket, in the epic's target, with the epic as its parent, the
-  blockers' ids as blocked by, and the labels, leaving the state at the tracker's default. The preview
+  blockers' ids as blocked by, and the labels, leaving the state at the tracker's default. Each
+  ticket's description carries the WSJF block `wsjf` returned for it. The preview
   shows every text fallback the adapter applies (`Part of`, `Blocked by:` lines), and warns where a
   body exceeds the adapter's body limit.
+- **Cold-start anchors**: write each anchor's WSJF block into the anchor's current description
+  (**Update an item**), with `wsjf`'s `upsert` script.
 - **While no tracker tool is reachable**: hand back every ticket as text, with its `Blocked by:` line.
 
 Then report: each ticket's link in order; the **frontier** (**Frontier**), meaning the tickets with no

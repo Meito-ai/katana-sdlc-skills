@@ -84,24 +84,9 @@ describe('build-up-spec asks in two places', () => {
 
 describe('the skills build-up-spec drafts with', () => {
   const OUTCOME_FRAMING = read('outcome-framing/SKILL.md');
-  const WSJF = read('wsjf/SKILL.md');
-  const callers = WSJF.slice(WSJF.indexOf('\n## For calling skills'));
-
   test('outcome-framing skips its verification round for a drafted epic', () => {
     const verify = OUTCOME_FRAMING.slice(OUTCOME_FRAMING.indexOf('\n### 7. Verify'), OUTCOME_FRAMING.indexOf('\n## Output block'));
     assert.match(verify, /For a \*\*drafted\*\* epic, skip the round/);
-  });
-
-  test('wsjf hands cold-start anchors back with a drafted target, in the compact form', () => {
-    assert.match(WSJF, /Skip the round for it,\s+and for the cold-start anchors/);
-    assert.match(callers, /WSJF 8\.1 \(1st of 4\) · BV 13/);
-    assert.match(callers, /Anchors \(new, written back on publish\)/);
-    assert.match(callers, /with `upsert` on the anchor's current description/);
-  });
-
-  test('wsjf flags weak anchors and a provisional rank', () => {
-    assert.match(WSJF, /\*\*weak\s+anchor\*\*/);
-    assert.match(callers, /provisional: weak anchors/);
   });
 });
 

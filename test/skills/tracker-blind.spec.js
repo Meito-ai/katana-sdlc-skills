@@ -11,7 +11,6 @@ const SDLC_SKILLS = [
   'sdlc/flows/build-up-spec',
   'sdlc/flows/slice-spec',
   'sdlc/flows/bug-intake',
-  'sdlc/flows/wsjf',
   'sdlc/flows/implement-issue',
 ];
 

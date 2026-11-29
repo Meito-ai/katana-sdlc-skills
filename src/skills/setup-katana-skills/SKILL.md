@@ -26,7 +26,7 @@ The skills this setup manages, all from `Meito-ai/katana-sdlc-skills` at `src/sk
 | `visual-pr` | `sdlc/atomic/visual-pr` | the PR description rule | `origin` is on GitHub |
 | `outcome-framing` | `sdlc/flows/outcome-framing` | none: invoked on demand or by `build-up-spec` | always |
 | `issue-tracker` | `sdlc/flows/issue-tracker` | the tracker line, and where the tracker lines live | always |
-| `wsjf` | `sdlc/flows/wsjf` | the default comparison scope; needs `issue-tracker` | always |
+| `wsjf` | `sdlc/atomic/wsjf` | the default comparison scope, which the flows that call it read; never touches the tracker itself | always |
 | `build-up-spec` | `sdlc/flows/build-up-spec` | the knowledge base and backlog lines; needs `outcome-framing`, `wsjf`, `slice-spec`, `issue-tracker`, and `grilling` from `mattpocock/skills` | always |
 | `slice-spec` | `sdlc/flows/slice-spec` | the knowledge base line; needs `wsjf` and `issue-tracker` | always |
 | `bug-intake` | `sdlc/flows/bug-intake` | the knowledge base and backlog lines; needs `slice-spec`, `wsjf` and `issue-tracker` | always |
@@ -45,7 +45,7 @@ longer exists at the new tags:
 | `sdlc/code-review/visual-pr` | `sdlc/atomic/visual-pr` |
 | `sdlc/feature-management/outcome-framing` | `sdlc/flows/outcome-framing` |
 | `sdlc/feature-management/issue-tracker` | `sdlc/flows/issue-tracker` |
-| `sdlc/feature-management/wsjf` | `sdlc/flows/wsjf` |
+| `sdlc/feature-management/wsjf` | `sdlc/atomic/wsjf` |
 | `sdlc/feature-management/build-up-spec` | `sdlc/flows/build-up-spec` |
 | `sdlc/feature-management/slice-spec` | `sdlc/flows/slice-spec` |
 | `sdlc/feature-management/bug-intake` | `sdlc/flows/bug-intake` |
@@ -144,7 +144,7 @@ recommended answer so the user can accept it in a word. Skip a question explorat
    removes it. When `visual-pr` is picked but `node` or `gh` failed its check, say which and ask
    whether to install it anyway. Picking `build-up-spec` also picks `outcome-framing`, `wsjf` and
    `slice-spec`; picking `slice-spec` also picks `wsjf`. Picking `bug-intake` also picks `slice-spec`
-   and `wsjf`. Picking any of `build-up-spec`, `slice-spec`, `bug-intake`, `wsjf` and
+   and `wsjf`. Picking any of `build-up-spec`, `slice-spec`, `bug-intake` and
    `implement-issue` also picks `issue-tracker`. A skill that a picked skill needs stays picked: when
    the user unselects one, name the skill that needs it. When a picked skill has a same-name local skill, name it and recommend
    removing it: two skills with one name cannot both deploy.
@@ -188,7 +188,7 @@ recommended answer so the user can accept it in a word. Skip a question explorat
    `Tracker lines: local, see <file>`. The user may keep them in the block instead.
 10. **WSJF scope** (`wsjf` picked). Propose the default comparison scope from the tracker signals: a
    target in the tracker (the adapter's **List targets**). The user may leave it unset; the skill then
-   asks on each run, and the scope line is dropped.
+   falls back to the target of the item it scores, and the scope line is dropped.
 11. **Knowledge base** (`build-up-spec`, `slice-spec`, `bug-intake` or `implement-issue` picked, and no
    `Knowledge base` line yet). Propose what `AGENTS.md` / `CLAUDE.md` says, else the `docs/` directory
    exploration found. With neither, there is no line: the skills carry on without a knowledge base and
