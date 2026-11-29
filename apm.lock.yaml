@@ -74,11 +74,11 @@ dependencies:
   - .claude/skills/build-up-spec/scripts/labels.mjs
   - .claude/skills/build-up-spec/templates.md
   deployed_file_hashes:
-    .agents/skills/build-up-spec/SKILL.md: sha256:9dc32fe060fe4c78e77a7d68fa1bdbd488e0cf0d5c6f6fc8679c636a4828e155
+    .agents/skills/build-up-spec/SKILL.md: sha256:dc40a622017165df2d50a246d83f575d7e24c7d9ff06ff8a1109bd6902633351
     .agents/skills/build-up-spec/apm.yml: sha256:b0259adeb4e7dd13ce2c87c3e9762854fb356eded718b56084a094468bdfc5b1
     .agents/skills/build-up-spec/scripts/labels.mjs: sha256:7f07cdbe323fc5543fcdc854af0586da97350407f570fe487e7f3981ba38789e
     .agents/skills/build-up-spec/templates.md: sha256:3eabd6801d61ab77b3f847741cbefab130288491613d1cf6e2267fbd2f9a9e25
-    .claude/skills/build-up-spec/SKILL.md: sha256:9dc32fe060fe4c78e77a7d68fa1bdbd488e0cf0d5c6f6fc8679c636a4828e155
+    .claude/skills/build-up-spec/SKILL.md: sha256:dc40a622017165df2d50a246d83f575d7e24c7d9ff06ff8a1109bd6902633351
     .claude/skills/build-up-spec/apm.yml: sha256:b0259adeb4e7dd13ce2c87c3e9762854fb356eded718b56084a094468bdfc5b1
     .claude/skills/build-up-spec/scripts/labels.mjs: sha256:7f07cdbe323fc5543fcdc854af0586da97350407f570fe487e7f3981ba38789e
     .claude/skills/build-up-spec/templates.md: sha256:3eabd6801d61ab77b3f847741cbefab130288491613d1cf6e2267fbd2f9a9e25
@@ -153,12 +153,12 @@ dependencies:
   - .claude/skills/outcome-framing/SKILL.md
   - .claude/skills/outcome-framing/examples.md
   deployed_file_hashes:
-    .agents/skills/outcome-framing/SKILL.md: sha256:e1ee675f495b3724fc09073fc21d9e2c223a79d704f321b6d4c50eee895ac597
-    .agents/skills/outcome-framing/examples.md: sha256:e69e9035629cc1cfbe5f1d0b11568c126b003d148e04a10e1af19a000bab5b72
-    .claude/skills/outcome-framing/SKILL.md: sha256:e1ee675f495b3724fc09073fc21d9e2c223a79d704f321b6d4c50eee895ac597
-    .claude/skills/outcome-framing/examples.md: sha256:e69e9035629cc1cfbe5f1d0b11568c126b003d148e04a10e1af19a000bab5b72
+    .agents/skills/outcome-framing/SKILL.md: sha256:da836201799a84b01984fb43be079206d339f5830926520a41bdfa6b99220646
+    .agents/skills/outcome-framing/examples.md: sha256:469527b44f8d23b2f3d966536b80a35f73a28daca7cbe8b59b97cd84c468e838
+    .claude/skills/outcome-framing/SKILL.md: sha256:da836201799a84b01984fb43be079206d339f5830926520a41bdfa6b99220646
+    .claude/skills/outcome-framing/examples.md: sha256:469527b44f8d23b2f3d966536b80a35f73a28daca7cbe8b59b97cd84c468e838
   source: local
-  local_path: ./src/skills/sdlc/flows/outcome-framing
+  local_path: ./src/skills/sdlc/atomic/outcome-framing
   is_dev: true
 - repo_url: _local/paas-pulumi-infra-setup
   name: paas-pulumi-infra-setup
@@ -252,9 +252,9 @@ dependencies:
   - .claude/skills/setup-katana-skills/SKILL.md
   - .claude/skills/setup-katana-skills/agents-block.md
   deployed_file_hashes:
-    .agents/skills/setup-katana-skills/SKILL.md: sha256:452d0072e451087e0242e0f32363128a10aee6d96d1f7e58c8be907b39a1b687
+    .agents/skills/setup-katana-skills/SKILL.md: sha256:b8eb4eeca813b99bddd376c2a69f6c3c4801e512fc083e9672fb0e4255f39011
     .agents/skills/setup-katana-skills/agents-block.md: sha256:9a62686fc33588d8a4de660a1ebaba6a586219a3f4833f68e2cab30c068db9cc
-    .claude/skills/setup-katana-skills/SKILL.md: sha256:452d0072e451087e0242e0f32363128a10aee6d96d1f7e58c8be907b39a1b687
+    .claude/skills/setup-katana-skills/SKILL.md: sha256:b8eb4eeca813b99bddd376c2a69f6c3c4801e512fc083e9672fb0e4255f39011
     .claude/skills/setup-katana-skills/agents-block.md: sha256:9a62686fc33588d8a4de660a1ebaba6a586219a3f4833f68e2cab30c068db9cc
   source: local
   local_path: ./src/skills/setup-katana-skills
@@ -615,7 +615,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/build-up-spec
   active_owner: ./src/skills/sdlc/flows/build-up-spec
-  content_hash: sha256:9dc32fe060fe4c78e77a7d68fa1bdbd488e0cf0d5c6f6fc8679c636a4828e155
+  content_hash: sha256:dc40a622017165df2d50a246d83f575d7e24c7d9ff06ff8a1109bd6902633351
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/build-up-spec/apm.yml
@@ -901,8 +901,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./src/skills/sdlc/flows/outcome-framing
-  active_owner: ./src/skills/sdlc/flows/outcome-framing
+  - ./src/skills/sdlc/atomic/outcome-framing
+  active_owner: ./src/skills/sdlc/atomic/outcome-framing
   content_hash: null
 - kind: project-relative
   target: agent-skills
@@ -910,18 +910,18 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./src/skills/sdlc/flows/outcome-framing
-  active_owner: ./src/skills/sdlc/flows/outcome-framing
-  content_hash: sha256:e1ee675f495b3724fc09073fc21d9e2c223a79d704f321b6d4c50eee895ac597
+  - ./src/skills/sdlc/atomic/outcome-framing
+  active_owner: ./src/skills/sdlc/atomic/outcome-framing
+  content_hash: sha256:da836201799a84b01984fb43be079206d339f5830926520a41bdfa6b99220646
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/outcome-framing/examples.md
   runtime: null
   scope: project
   owners:
-  - ./src/skills/sdlc/flows/outcome-framing
-  active_owner: ./src/skills/sdlc/flows/outcome-framing
-  content_hash: sha256:e69e9035629cc1cfbe5f1d0b11568c126b003d148e04a10e1af19a000bab5b72
+  - ./src/skills/sdlc/atomic/outcome-framing
+  active_owner: ./src/skills/sdlc/atomic/outcome-framing
+  content_hash: sha256:469527b44f8d23b2f3d966536b80a35f73a28daca7cbe8b59b97cd84c468e838
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/paas-pulumi-infra-setup
@@ -1200,7 +1200,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:452d0072e451087e0242e0f32363128a10aee6d96d1f7e58c8be907b39a1b687
+  content_hash: sha256:b8eb4eeca813b99bddd376c2a69f6c3c4801e512fc083e9672fb0e4255f39011
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/setup-katana-skills/agents-block.md
@@ -1524,7 +1524,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/build-up-spec
   active_owner: ./src/skills/sdlc/flows/build-up-spec
-  content_hash: sha256:9dc32fe060fe4c78e77a7d68fa1bdbd488e0cf0d5c6f6fc8679c636a4828e155
+  content_hash: sha256:dc40a622017165df2d50a246d83f575d7e24c7d9ff06ff8a1109bd6902633351
 - kind: project-relative
   target: claude
   value: .claude/skills/build-up-spec/apm.yml
@@ -1810,8 +1810,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./src/skills/sdlc/flows/outcome-framing
-  active_owner: ./src/skills/sdlc/flows/outcome-framing
+  - ./src/skills/sdlc/atomic/outcome-framing
+  active_owner: ./src/skills/sdlc/atomic/outcome-framing
   content_hash: null
 - kind: project-relative
   target: claude
@@ -1819,18 +1819,18 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./src/skills/sdlc/flows/outcome-framing
-  active_owner: ./src/skills/sdlc/flows/outcome-framing
-  content_hash: sha256:e1ee675f495b3724fc09073fc21d9e2c223a79d704f321b6d4c50eee895ac597
+  - ./src/skills/sdlc/atomic/outcome-framing
+  active_owner: ./src/skills/sdlc/atomic/outcome-framing
+  content_hash: sha256:da836201799a84b01984fb43be079206d339f5830926520a41bdfa6b99220646
 - kind: project-relative
   target: claude
   value: .claude/skills/outcome-framing/examples.md
   runtime: null
   scope: project
   owners:
-  - ./src/skills/sdlc/flows/outcome-framing
-  active_owner: ./src/skills/sdlc/flows/outcome-framing
-  content_hash: sha256:e69e9035629cc1cfbe5f1d0b11568c126b003d148e04a10e1af19a000bab5b72
+  - ./src/skills/sdlc/atomic/outcome-framing
+  active_owner: ./src/skills/sdlc/atomic/outcome-framing
+  content_hash: sha256:469527b44f8d23b2f3d966536b80a35f73a28daca7cbe8b59b97cd84c468e838
 - kind: project-relative
   target: claude
   value: .claude/skills/paas-pulumi-infra-setup
@@ -2109,7 +2109,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:452d0072e451087e0242e0f32363128a10aee6d96d1f7e58c8be907b39a1b687
+  content_hash: sha256:b8eb4eeca813b99bddd376c2a69f6c3c4801e512fc083e9672fb0e4255f39011
 - kind: project-relative
   target: claude
   value: .claude/skills/setup-katana-skills/agents-block.md

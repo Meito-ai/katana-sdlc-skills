@@ -1,26 +1,59 @@
 ---
 name: outcome-framing
-description: "Refine an epic into outcome framing: classify it as product, tech or compliance and on the Input-Activity-Output-Outcome-Impact ladder, flag prescriptive language, and rewrite its title and description around a measurable result (a KPI, a DORA metric, a fitness function, or a met obligation), then confirm the rewrite with the user. Use when writing, refining or reviewing an epic, initiative or project, or when asked how the team will know it succeeded."
+description: "Refine an epic into outcome framing: classify it as product, tech or compliance and on the Input-Activity-Output-Outcome-Impact ladder, flag prescriptive language, and rewrite its title and description around a measurable result (a KPI, a DORA metric, a fitness function, or a met obligation). Returns the framed title and card with its list of changes, or a decision it needs from the caller. Use when writing, refining or reviewing an epic, initiative or project, or when asked how the team will know it succeeded."
 ---
 
 # Outcome Framing
 
-Refine epics so the team can answer **"how will we know this succeeded?"** before work begins. Each
-epic gets a **type**, a rung on the value **ladder**, a rewritten title and description anchored to a
-**success measure**, and one round of user verification.
+Refine epics so the team can answer **"how will we know this succeeded?"** before work begins. The
+epic gets a **type**, a rung on the value **ladder**, and a rewritten title and description anchored to
+a **success measure**.
 
-The skill reads and returns text; writing to a tracker belongs to whatever invoked it. Another skill
-may call it: after verification it gets back an [output block](#output-block) for every epic the
-user accepted, plus every skipped item. A caller that is still **drafting** the epic, and will show
-it to the user in its own preview, says so: step 7 is then skipped (see there).
+The skill reads text and returns text, and never asks anyone anything. Writing the result anywhere,
+and having a person approve it, belong to whatever called it. When the epic leaves a question open,
+the skill returns it as a `decision needed`; the caller gets the answer and runs the skill again.
+
+## Inputs
+
+- **`run-dir`** (required): the directory the caller passes for this skill's files. The skill writes
+  `<run-dir>/outcome-framing/framed.md` and nowhere else.
+- **`epic`** (required): the path of a file holding the epic's title on its first line and its
+  description after it. One epic per run.
+- **`answers`** (optional): the path of a file with one `<question> -> <answer>` line for each
+  `decision needed` an earlier run returned. A question answered there is not returned again, and the
+  answer decides the node.
+
+A missing or unreadable required input ends the run as `blocked: missing <input>`. The skill never
+infers one.
+
+## Results
+
+The skill ends with exactly one result, as the last lines of its reply.
+
+- `done`: `done: <run-dir>/outcome-framing/framed.md`. The file holds the [output block](#output-block):
+  the framed title and card with the list of what changed.
+- `decision needed`: when the epic does not settle a question the framing depends on. Nothing is
+  written. The reply gives the question, its options and a recommendation:
+
+  ```
+  decision needed: <question>
+  Options: <option A> | <option B>
+  Recommendation: <option> - <why>
+  ```
+
+  Only two questions exist: a node of the [type tree](#1-type) the epic does not answer, and what the
+  epic unlocks when it states no beneficiary. One question per run, the first in tree order; the
+  caller runs the skill again with the answer in `answers`, and the next question, if any, comes back
+  the same way.
+- `blocked`: `blocked: <reason>`: `missing epic`, `missing run-dir`, or an `epic` file that is empty.
 
 ## Scope
 
-Frame **epics and anything above them**: initiatives, Linear projects, Jira epics, GitHub parent
-issues. Below that level the work is legitimately task-shaped: an issue states a task in plain words
-(Linear's _write issues, not user stories_), a bug or an operational task is Activity by nature. For
-those, classify, ask _"does this belong in an epic, and which one?"_, skip them, and leave their
-wording alone.
+Frame **epics and anything above them**: initiatives, projects, parent issues. Below that level the
+work is legitimately task-shaped: an issue states a task in plain words, a bug or an operational task
+is Activity by nature. For those, classify, skip them, and leave their wording alone: the output
+block's `Changed` line carries the question _"does this belong in an epic, and which one?"_ for the
+caller to pass on.
 
 Write the rewrite in the epic's own language. The smell lists below are English examples: detect a
 smell by its meaning.
@@ -38,21 +71,22 @@ Walk the decision tree top-down; the first yes decides:
 3. **Tech**: _does the team or the system gain something measurable?_ A DORA metric or an
    [architectural characteristic](#architectural-characteristics) improves. Yes → Tech. Security
    hardening and cost reduction land here.
-4. **None of the above**: the epic states no beneficiary at all. Ask the user what it unlocks, and
-   classify the answer.
+4. **None of the above**: the epic states no beneficiary at all. Return `decision needed` asking what
+   the epic unlocks, with the three types as its options, and classify the answer.
 
 End-of-life work splits on what the date does: if something stops working or a contract forbids it
 after the date → Compliance; if it only stops receiving patches → Tech (security).
 
 When the epic does not tell you a node's answer (is that contract clause binding? would users feel
-this latency?), ask the user that node's question, naming the two candidate types; never guess.
+this latency?) and `answers` does not either, return `decision needed` with that node's question and
+its two candidate types; never guess.
 
 A **mixed** epic (users get faster checkout _and_ the team gets independent deploys) answers yes at
 more than one node: the first yes is its primary type, and each later yes adds a secondary success
 measure.
 Suggest splitting it into two epics only when the halves could ship independently.
 
-Done when every item has a type with a one-line rationale.
+Done when the epic has a type with a one-line rationale.
 
 ### 2. Level
 
@@ -73,10 +107,10 @@ Outcome needs someone gaining an ability, Impact needs the org gaining a measura
 A **time-boxed container** (a quarter or sprint in the title: `FY27Q1 …`, `Q3 platform work`) is
 Activity whatever it names inside: it holds work rather than delivering anything.
 
-An Activity epic (spike, discovery, UAT) prompts _"what decision or capability does this unlock?"_;
-the answer is the parent outcome, and the rewrite frames that.
+An Activity epic (spike, discovery, UAT) is framed by what it unlocks, the decision or capability the
+epic names; when it names none, the Goal is the placeholder `[add goal]`.
 
-Done when every item has a level as written, the level the rewrite reaches, and a one-line rationale
+Done when the epic has a level as written, the level the rewrite reaches, and a one-line rationale
 (reported under `Changed`).
 
 ### 3. Smells
@@ -110,7 +144,7 @@ An epic already at Outcome or Impact keeps its framing: acknowledge it and sharp
 ### 5. Success measures
 
 Every epic leaves with at least one measure. Each measure uses only facts found in the epic or given
-by the user; every gap becomes a placeholder the team fills (`[add KPI]`, `[add baseline]`,
+in `answers`; every gap becomes a placeholder the team fills (`[add KPI]`, `[add baseline]`,
 `[add target]`, `[add service]`, `[add fitness function]`, `[add obligation]`, `[add deadline]`,
 `[add evidence]`).
 
@@ -126,7 +160,7 @@ by the user; every gap becomes a placeholder the team fills (`[add KPI]`, `[add 
 - **Compliance**: the **obligation** (regulation, contract clause or finding, cited), the
   **deadline**, and the **evidence** an auditor will check.
 
-Done when every epic has a measure and every unknown in it is a placeholder.
+Done when the epic has a measure and every unknown in it is a placeholder.
 
 ### 6. Description
 
@@ -149,8 +183,8 @@ Rewrite the description into these sections, in order:
 The original's delivery content all survives into `Scope`: what will be built is legitimate
 description material, only the title is outcome-first. Where the original contradicts the new framing
 (its stated goal is "ship the dashboard"), keep the text and list the contradiction under `Changed`.
-When nothing in the original supplies a `Goal`, write the placeholder `[add goal]` and put the
-question _"what decision or capability does this unlock?"_ to the user in step 7.
+When nothing in the original supplies a `Goal`, write the placeholder `[add goal]` and list it under
+`Open`.
 
 Write `Out of scope` when the original has one, or when the rewrite leaves a boundary a reader could
 miss: the unsplit half of a mixed epic, work the original mentions that the goal does not need. Omit
@@ -159,33 +193,22 @@ the section otherwise.
 The success measures are the epic's definition of done: the epic is done when they are met, not when
 the scope ships.
 
-An existing `## WSJF` section (the `wsjf` skill's score) is carried through byte-for-byte as the last
-section. When the rewrite changed the type or the success measures, add `WSJF may be stale: re-score`
-to `Changed`, since BV and RR/OE rest on them.
+A section the original carries after its success measures, such as a score block a caller added, is
+carried through byte-for-byte as the last section. When the rewrite changed the type or the success
+measures, add `Score may be stale: re-score` to `Changed`, since a score rests on them.
 
-### 7. Verify
+### 7. Return
 
-One round of verification for the whole input. Show every output block, then ask once:
+Write the [output block](#output-block) to `<run-dir>/outcome-framing/framed.md` and end with
+`done: <path>`. Nothing is shown for approval and nothing is written anywhere else: the caller shows
+the block with its `Changed` list and its open placeholders to whoever approves it, and writes it.
+An edit the caller wants goes back as a new epic file, and the skill runs again.
 
-- one epic: _accept / edit / reject_;
-- several: _accept all / edit N / reject N_.
-
-Name the open placeholders in the question: accepting leaves them open, deliberately. After an edit,
-re-check only the edited text for smells, a missing measure, and new placeholders; report what you
-find in one line, without a second round. An edited block counts as accepted; a rejected block is
-dropped from what you return.
-
-For a **drafted** epic, skip the round: return its output block unverified. The caller shows it in
-its own preview, with the `Changed` list and the open placeholders, and publishing it there accepts
-it. An edit made there comes back here, and is re-checked as above; a rejection keeps the caller's
-draft.
-
-Done when the user has accepted, edited or rejected every block, or every block of a drafted epic is
-returned.
+Done when the file is written, or a `decision needed` or `blocked` result is returned.
 
 ## Output block
 
-One per item, in this shape, so a calling skill can read it:
+One, in this shape, so a calling skill can read it:
 
 ```
 ### <original title>
@@ -198,7 +221,7 @@ Changed:  <short list: level shift with its rationale, sections added, contradic
 Open:     <unresolved placeholders> | none
 ```
 
-The ladder level from step 2 is shown to the user under `Changed` (`Output -> Outcome: names a
+The ladder level from step 2 is reported under `Changed` (`Output -> Outcome: names a
 feature, not a capability`). A skipped item has `Changed: skipped - <the "belongs in an epic?"
 question>`, and its original title and description untouched.
 
