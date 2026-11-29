@@ -63,7 +63,7 @@ In this order, ending the run at the first that fails:
 
 Then read the commit with `git rev-parse HEAD`. It is the commit every result in the report refers to.
 
-Done when the commit is known and the three lines above passed.
+Done when the commit is known and the three preconditions passed.
 
 ### 2. Checks
 
