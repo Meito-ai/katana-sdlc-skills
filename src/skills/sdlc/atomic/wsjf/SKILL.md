@@ -31,34 +31,41 @@ and writes the result back where the items live.
 Every input is explicit. A missing required input ends the skill with `blocked: missing <input>`; the
 skill never infers it and never asks for it.
 
-- **`run-dir`** (required): the directory the caller passes for this skill's files. The skill writes
-  `<run-dir>/wsjf/result.json` and the scratch file `<run-dir>/wsjf/ranked.json`, and nothing else.
-- **`targets`** (required): `<run-dir>/wsjf/targets.json`, `[{ "id", "title", "description" }]`: the items
+- **`targets`** (required): the path of a JSON file, `[{ "id", "title", "description" }]`: the items
   to score. An item not stored anywhere yet carries a key of the caller's choosing as its `id`. Several
   targets are scored in one run, against each other as well as the reference set.
 - **`level`** (required): `epic` or `issue`. A ranking compares like with like: epics with epics, issues
   with issues, every issue type in one set. One run never mixes the two levels.
-- **`reference-items`** (required): `<run-dir>/wsjf/references.json`, `[{ "id", "title", "description" }]`:
+- **`reference-items`** (required): the path of a JSON file, `[{ "id", "title", "description" }]`:
   the open items at that level in the caller's scope. Those whose description carries a `## WSJF` block
   are the scored references; the others are candidates for anchors. Done items are the caller's to
   leave out: their delay has stopped costing anything.
 - **`today`** (required): the date as `YYYY-MM-DD`. The skill reads no clock, so a rerun scores the same.
-- **`overrides`** (optional): `<run-dir>/wsjf/overrides.json`, `{ "<id>": { "bv"?, "rroe"?, "tc"?, "size"? } }`:
+- **`overrides`** (optional): the path of a JSON file, `{ "<id>": { "bv"?, "rroe"?, "tc"?, "size"? } }`:
   inputs a person set after seeing an earlier result. An overridden input is used as given, with the
   rationale `set by the caller`, and the rest of the item is scored around it.
+
+## Outputs
+
+- **`output`** (required): the path the result is written to, chosen by the caller.
+
+The skill writes its port only when it ends `done`, and overwrites a file already at its path. After any
+other result, the port's path is as the caller left it. It writes no other file: data between its own
+steps goes to the script on stdin.
 
 ## Results
 
 The skill ends with exactly one result, on its last line.
 
-- `done`: `done: <run-dir>/wsjf/result.json`. The file holds, for each target, the four inputs with a
-  rationale each, CoD, WSJF, rank and block; the problems found; and the proposed anchors.
+- `done`: `done: <output>`. The file holds, for each target, the four inputs with a rationale each, CoD,
+  WSJF, rank and block; the problems found; and the proposed anchors.
 - `decision needed`: never returned. A choice that has no answer in the inputs (which anchors to
   propose, which reference an input is judged against) is made by the rules below and named in the
   result, so the caller's person can overrule it with `overrides`.
 - `blocked`: `blocked: <reason>`:
-  - `blocked: missing run-dir`, `missing targets`, `missing level`, `missing today`, or
+  - `blocked: missing targets`, `missing level`, `missing today`, `missing output`, or
     `missing reference items` for an input that is absent or an empty list.
+  - `blocked: output overwrites <input>` when `output` is the path of one of the input files.
   - `blocked: <input> is malformed: <why>` for a file that is not the shape above, a `level` that is not
     `epic` or `issue`, or a target the value test fails (see [What gets scored](#what-gets-scored)).
 
@@ -97,14 +104,15 @@ The script reads only the four inputs and the date, and recomputes CoD and WSJF 
 ### 1. Check the inputs
 
 A missing required input, an empty `reference-items`, or a malformed file ends the run with the matching
-`blocked` result. Nothing is scored before every input is present.
+`blocked` result. When `output` is the path of `targets`, `reference-items` or `overrides`, the run
+ends `blocked: output overwrites <input>`. Nothing is scored before every input is present.
 
 ### 2. Reference set
 
 Run the references through the script:
 
 ```bash
-node <skill-dir>/scripts/wsjf.mjs rank --input <run-dir>/wsjf/references.json --today <today> --format json
+node <skill-dir>/scripts/wsjf.mjs rank --input <reference-items> --today <today> --format json
 ```
 
 It returns the scored references ranked, the unscored ones, and the malformed blocks. List in the
@@ -148,10 +156,13 @@ Every input of every target has a value and a rationale before step 5.
 
 ### 5. Rank
 
-Add the targets with their scores and `"target": true` to the references JSON, and run `rank` again:
+Add the targets with their scores and `"target": true` to the references JSON, and run `rank` again by
+piping it in. It is passed on stdin and not saved to a file:
 
 ```bash
-node <skill-dir>/scripts/wsjf.mjs rank --input <run-dir>/wsjf/ranked.json --today <today> --format json
+node <skill-dir>/scripts/wsjf.mjs rank --today <today> --format json <<'JSON'
+[ ...the references and the scored targets... ]
+JSON
 ```
 
 Ties go to the smaller Size, then the higher TC. Build each target's block, and each anchor's:
@@ -162,7 +173,7 @@ node <skill-dir>/scripts/wsjf.mjs block --bv N --rroe N --tc N --size N --scored
 
 ### 6. Write the result
 
-Write `<run-dir>/wsjf/result.json`:
+Write the result to `output`:
 
 ```json
 {
@@ -180,12 +191,12 @@ Write `<run-dir>/wsjf/result.json`:
 ```
 
 `anchors` is empty when there was no cold start. `provisional` is true when a weak anchor, or no scored
-reference, put the ranks in doubt. Return `done: <run-dir>/wsjf/result.json`.
+reference, put the ranks in doubt. Return `done: <output>`.
 
 ## Showing a result
 
 A caller that shows the scores uses this form, so every preview reads the same. One entry per target, from
-`result.json`:
+the result file:
 
 ```
 WSJF 8.1 (1st of 4) · BV 13 · RR/OE 8 · TC 5 · Size 13
@@ -208,7 +219,7 @@ replaces the `## WSJF` section in place, or appends it, and leaves every other l
 node <skill-dir>/scripts/wsjf.mjs upsert --description <current.md> --bv N --rroe N --tc N --size N --scored <today>
 ```
 
-The inputs are the target's or anchor's from `result.json`.
+The inputs are the target's or anchor's from the result file.
 
 ## Rubric
 

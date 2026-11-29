@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 
-// The text of review-change (MEI-216, AC1-AC12; MEI-218, AC1-AC6 and AC10). The ledger script's own spec is ledger.spec.js; the
-// atomic contract spec (test/skills/atomic-contract.spec.js) covers AC16.
+// The text of review-change (MEI-216, AC1-AC12; MEI-218, AC1-AC6 and AC10; MEI-225, AC3-AC8 and AC10). The ledger script's
+// own spec is ledger.spec.js; the atomic contract spec (test/skills/atomic-contract.spec.js) covers AC16.
 
 const DIR = new URL('../../src/skills/sdlc/atomic/review-change/', import.meta.url);
 const TEXT = readFileSync(new URL('SKILL.md', DIR), 'utf8').replace(/\s+/g, ' ');
@@ -100,12 +100,11 @@ describe('review-change findings', () => {
 });
 
 describe('review-change ledger', () => {
-  test('AC12: writes the ledger to the run directory, one fixed block per finding, through the script', () => {
+  test('AC12: writes the ledger to its output, one fixed block per finding, through the script', () => {
     const step = section('6. Ledger');
-    assert.match(step, /ledger\.mjs render --input <run-dir>\/review-change\/findings\.json > <run-dir>\/review-change\/ledger\.md/);
-    assert.match(step, /ledger\.mjs parse/);
+    assert.match(step, /ledger\.mjs render --output <output> <<'JSON'/);
+    assert.match(step, /ledger\.mjs parse --input <output>/);
     assert.match(section('Ledger'), /one fixed block per finding/);
-    assert.match(section('Results'), /`done`: `done: <run-dir>\/review-change\/ledger\.md`/);
   });
 
   test('a new finding leaves the implementer\'s columns blank', () => {
@@ -147,7 +146,7 @@ describe('review-change re-review (MEI-218)', () => {
   });
 
   test('the ledger is checked against the previous one, so a review round cannot rewrite the implementer\'s columns', () => {
-    assert.match(section('6. Ledger'), /ledger\.mjs check --before <ledger> --after [^ ]+ --by review/);
+    assert.match(section('6. Ledger'), /ledger\.mjs check --before <ledger> --after <output> --by review/);
     assert.match(TEXT, /\*\*`ledger`\*\* \(optional, but `since` needs it\)/);
   });
 });
@@ -160,5 +159,37 @@ describe('review-change credits', () => {
     }
     assert.match(readFileSync(new URL('LICENSE-anthropic-code-review', DIR), 'utf8'), /Apache License\s+Version 2\.0/);
     assert.match(TEXT, /The material was changed\./);
+  });
+});
+
+describe('review-change gives its ledger through a port (MEI-225)', () => {
+  test('AC1: the ledger goes to the required output port', () => {
+    assert.match(section('Outputs'), /\*\*`output`\*\* \(required\): the path the ledger is written to/);
+    assert.match(section('1. Preconditions'), /`blocked: missing <input>`/);
+  });
+
+  test('AC3, AC4: writes its port only when it ends done, overwriting what is there', () => {
+    const outputs = section('Outputs');
+    assert.match(outputs, /writes its port only when it ends `done`, and overwrites a file already at its path/);
+    assert.match(outputs, /After any other result, the port's path is as the caller left it/);
+  });
+
+  test('AC5: an output that is one of its inputs is blocked', () => {
+    assert.match(section('1. Preconditions'), /`output` is the path of one of the inputs[^.]*: `blocked: output overwrites <input>`/);
+    assert.match(section('Results'), /`output overwrites <input>`/);
+  });
+
+  test('AC6: leaves no file between its steps: the findings go to the script on stdin', () => {
+    assert.match(section('6. Ledger'), /passed to the script on stdin and are not saved to a file/);
+    assert.doesNotMatch(TEXT, /findings\.json|scratch/);
+  });
+
+  test('AC8: done names the output', () => {
+    assert.match(section('Results'), /`done`: `done: <output>`/);
+    assert.match(section('7. Report'), /then `done: <output>`/);
+  });
+
+  test('AC10: the clean-tree check ignores the paths passed to it', () => {
+    assert.match(section('1. Preconditions'), /apart from the paths passed to the skill and anything inside a passed directory: `blocked: uncommitted changes`/);
   });
 });

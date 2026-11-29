@@ -4,14 +4,12 @@
 // once the PR exists and HEAD is pushed. The content is composed by the
 // visual-pr skill; this only guards the contract and owns the block mechanics.
 //
-// Reads <run-dir>/visual-pr/content.md and writes nothing but the PR description.
+// Reads the content on stdin and writes nothing but the PR description: no file.
 // Ends with one result: `done: <PR url>` on stdout, or `blocked: <reason>` on stderr
 // when a precondition the caller owns does not hold. Any other error is a defect in
 // the content (fix it and rerun) or in the environment, and carries no prefix.
 
 import { spawn } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import process from 'node:process';
 import { buildBlock } from './contract.mjs';
 import { assertHeadMatchesPullRequest, upsertBlock } from './description.mjs';
@@ -53,6 +51,9 @@ function run(command, args, input) {
   });
 }
 
+const USAGE = 'Usage: cli.mjs write [--pr <number>] < content.md';
+const OPTIONS = ['pr'];
+
 function parseArguments(values) {
   const [command, ...rest] = values;
   const optionValues = rest[0] === '--' ? rest.slice(1) : rest;
@@ -64,6 +65,7 @@ function parseArguments(values) {
     if (!name?.startsWith('--') || value === undefined) {
       throw new Error(`Invalid argument near ${name ?? 'end of command'}`);
     }
+    if (!OPTIONS.includes(name.slice(2))) throw new Error(USAGE);
     options[name.slice(2)] = value;
   }
 
@@ -88,16 +90,17 @@ async function readPullRequest(prNumber) {
   }
 }
 
-async function readContent(runDir) {
-  const path = join(runDir, 'visual-pr', 'content.md');
-  try {
-    return await readFile(path, 'utf8');
-  } catch (error) {
-    if (error.code === 'ENOENT') {
-      throw new Blocked(`missing ${path}`);
-    }
-    throw error;
+// A terminal on stdin means nothing was piped in: reading it would wait for typing.
+async function readContent() {
+  let content = '';
+  if (!process.stdin.isTTY) {
+    process.stdin.setEncoding('utf8');
+    for await (const chunk of process.stdin) content += chunk;
   }
+  if (content.trim() === '') {
+    throw new Blocked('missing content (pipe it on stdin)');
+  }
+  return content;
 }
 
 function guarded(check) {
@@ -109,10 +112,7 @@ function guarded(check) {
 }
 
 async function runWrite(options) {
-  if (!options['run-dir']) {
-    throw new Blocked('missing run-dir');
-  }
-  const content = await readContent(options['run-dir']);
+  const content = await readContent();
 
   const pullRequest = await readPullRequest(options.pr);
   const localSha = await readLocalHeadSha();
@@ -130,7 +130,7 @@ async function main() {
   if (command === 'write') {
     return runWrite(options);
   }
-  throw new Error('Usage: cli.mjs write --run-dir <dir> [--pr <number>]');
+  throw new Error(USAGE);
 }
 
 main().catch((error) => {

@@ -6,7 +6,8 @@ description: "Verify a committed change: run the repo's checks, mutation testing
 # Verify Change
 
 Run the repo's own checks against one commit and write down what happened: the **commit**, each
-**check result**, the **surviving mutants** and, when evidence is on, each criterion's **evidence or gap**.
+**check result**, the **surviving mutants** and, when the caller passes an evidence directory, each
+criterion's **evidence or gap**.
 The report is a record, not a verdict: a failing check, a surviving mutant and a missing piece of
 evidence are all recorded, and the run still ends `done`. Whoever reads the report decides what they mean.
 
@@ -15,17 +16,26 @@ never asks anyone anything.
 
 ## Inputs
 
-- **`run-dir`** (required): the directory the caller passes for this skill's files. The skill writes
-  `<run-dir>/verify-change/` and nothing else: the report and the evidence files.
 - **`criteria`** (required): the path of a file holding the issue's acceptance criteria, one per list
   item, each starting with its id (`AC1`, `AC2`, ...). It decides which criteria need evidence; the
   checks and the mutation run do not read it.
-- **`evidence`** (optional): `on` or `off`; `off` when absent. Only `on` collects e2e evidence.
 - **`base`** (optional): the ref the change is measured from, to find the changed code for mutation
   testing. The repo's default branch when absent.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`. The skill never
 infers one.
+
+## Outputs
+
+- **`output`** (required): the path the report is written to, chosen by the caller.
+- **`evidence`** (optional): a directory for the e2e evidence. Passing it turns evidence on; without it,
+  no evidence is collected.
+
+The skill writes its ports only when it ends `done`, and overwrites a file already at a port's path. Into
+`evidence` it writes one file per criterion, creating the directory when it is missing, overwriting a
+file of the same name and leaving the others. It never blocks on what the directory already holds: the
+report names each file this run wrote. After any other result, every port's path is as the caller left
+it. It writes no other file.
 
 ## The repo's commands
 
@@ -39,12 +49,13 @@ They come from the katana block in `AGENTS.md` / `CLAUDE.md`, under `### Impleme
 
 The skill ends with exactly one result, as the last line of its reply.
 
-- `done`: `done: <run-dir>/verify-change/report.md`. The report holds the [report](#report), whatever
-  the checks, the mutants and the evidence turned out to be.
+- `done`: `done: <output>`. The report holds the [report](#report), whatever the checks, the mutants
+  and the evidence turned out to be.
 - `decision needed`: never. Every choice the skill meets is settled by an input or by a line of the
   katana block, and what it cannot settle ends the run as `blocked`.
 - `blocked`: `blocked: <reason>`:
-  - `missing <input>`: a required input is absent or unreadable.
+  - `missing <input>`: a required input, or `output`, is absent or unreadable.
+  - `output overwrites <input>`: `output` or `evidence` is the path of one of the inputs.
   - `missing Checks line`: the katana block has no `Checks:` line.
   - `uncommitted changes`: the working tree is not clean.
 
@@ -54,16 +65,19 @@ The skill ends with exactly one result, as the last line of its reply.
 
 In this order, ending the run at the first that fails:
 
-1. A required input is missing: `blocked: missing <input>`.
-2. The katana block has no `Checks:` line, or the line is empty: `blocked: missing Checks line`. The
+1. A required input is missing: `blocked: missing <input>`. With no `output`, that is
+   `blocked: missing output`.
+2. `output` or `evidence` is the path of one of the inputs (`criteria`): `blocked: output overwrites <input>`.
+3. The katana block has no `Checks:` line, or the line is empty: `blocked: missing Checks line`. The
    skill never infers the checks from the manifests.
-3. `git status --porcelain` lists anything, tracked or untracked, apart from the run directory itself:
-   `blocked: uncommitted changes`. A report stamped with a commit says nothing about files the commit
-   does not hold.
+4. `git status --porcelain` lists anything, tracked or untracked, apart from the paths passed to the
+   skill and anything inside a passed directory: `blocked: uncommitted changes`. A report stamped with
+   a commit says nothing about files the commit does not hold. A caller may keep its files in the
+   worktree.
 
 Then read the commit with `git rev-parse HEAD`. It is the commit every result in the report refers to.
 
-Done when the commit is known and the three preconditions passed.
+Done when the commit is known and the four preconditions passed.
 
 ### 2. Checks
 
@@ -74,8 +88,9 @@ the command, its exit code and the last lines of its output (enough to see why i
 A command that fails, times out or does not exist is a recorded result, never a reason to stop: the
 run ends `done`.
 
-After the last command, run `git status --porcelain` again. When a check changed files, record them in
-the report as `Checks left changes`, and leave them alone: the report is still about `HEAD`.
+After the last command, run `git status --porcelain` again. When a check changed files, apart from the
+paths passed to the skill and anything inside a passed directory, record them in the report as
+`Checks left changes`, and leave them alone: the report is still about `HEAD`.
 
 Done when every command has a result.
 
@@ -95,7 +110,7 @@ Done when the report can list the surviving mutants, or says why it cannot.
 
 ### 4. Evidence
 
-Skip this step when `evidence` is not `on`; the report says `Evidence: off`.
+Skip this step when no `evidence` directory was passed; the report says `Evidence: off`.
 
 Go through the criteria. A criterion is **user-visible** when a person using the running app can see
 it hold or fail: a page, a message, a flow, an output a person reads. A criterion about internals, a
@@ -103,7 +118,8 @@ build, a log line or a data shape is not, and needs no evidence; list it as `not
 
 For each user-visible criterion, collect one piece of e2e evidence: drive the running app through the
 criterion and save what shows it, such as a screenshot or the output of the run, as
-`<run-dir>/verify-change/evidence/<criterion id>.<ext>`.
+`<evidence>/<criterion id>.<ext>`, creating the directory when it is missing. The report lists each
+file's path as written, so a file in the directory that the report does not list is not from this run.
 
 - **With a tool:** when the harness has a browser tool or a computer-use tool, use it. It is the way to
   see the app as a person does.
@@ -121,8 +137,7 @@ Done when every criterion is `evidence`, `gap` or `not user-visible`.
 
 ### 5. Report
 
-Write the [report](#report) to `<run-dir>/verify-change/report.md` and end with
-`done: <path>`.
+Write the [report](#report) to `output` and end with `done: <output>`.
 
 ## Report
 
@@ -147,10 +162,10 @@ Surviving mutants: none | not recorded
 <file>:<line> <the mutation>    (one per surviving mutant)
 
 ## Evidence
-Evidence: off | on
+Evidence: off | <evidence>
 | Criterion | Result | Where |
 |---|---|---|
-| AC1 | evidence | `evidence/AC1.png` |
+| AC1 | evidence | `<evidence>/AC1.png` |
 | AC2 | gap | <the reason> |
 | AC3 | not user-visible | |
 ```

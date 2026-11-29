@@ -6,8 +6,9 @@
 // rounds only in the columns its author owns. The findings themselves are judged by the
 // reviewers and validators the skill starts; nothing here reviews anything.
 
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import process from 'node:process';
+import { text } from 'node:stream/consumers';
 import { fileURLToPath } from 'node:url';
 
 export const LEDGER_MARKER = '<!-- katana:review-ledger:v1 -->';
@@ -176,7 +177,8 @@ function parseOptions(args) {
 }
 
 const USAGE = `Usage:
-  ledger.mjs render --input <findings.json>      write the ledger markdown to stdout
+  ledger.mjs render --output <ledger.md> < findings.json
+                                                 read the findings as JSON on stdin; write the ledger only when every one is valid
   ledger.mjs parse  --input <ledger.md>          write the findings as JSON; fail on a malformed block
   ledger.mjs stamp  --report <report.md> --commit <sha>   fail unless the report ran on that commit
   ledger.mjs check  --before <ledger.md> --after <ledger.md> --by review|implementer
@@ -187,8 +189,9 @@ export async function main(argv) {
   const options = parseOptions(rest);
 
   if (command === 'render') {
-    if (!options.input) throw new Error('render needs --input <findings.json>');
-    return renderLedger(JSON.parse(await readFile(options.input, 'utf8'))).trimEnd();
+    if (!options.output) throw new Error('render needs --output <ledger.md>, with the findings on stdin');
+    await writeFile(options.output, renderLedger(JSON.parse(await text(process.stdin))));
+    return `ok: ${options.output}`;
   }
   if (command === 'parse') {
     if (!options.input) throw new Error('parse needs --input <ledger.md>');

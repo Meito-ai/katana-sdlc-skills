@@ -13,6 +13,6 @@ Nothing calls it yet; call it directly or from your own orchestrator.
   needs a choice nobody settled is marked decision-needed. Style-only findings are dropped.
 - **Refuses stale input**: `blocked: verification is stale` when the `verify-change` report was not
   stamped with the current commit.
-- **Ledger** (`<run-dir>/review-change/ledger.md`): one fixed block per finding, read and written by a
-  bundled dependency-free script.
+- **Ledger**, written to the `output` path you pass and never to the previous round's ledger: one fixed
+  block per finding, read and written by a bundled dependency-free script.
 - **Setup:** `/setup-katana-skills` offers it. Rerun it to install `review-change`.

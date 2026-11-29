@@ -66,6 +66,20 @@ function wordingIn(text, patterns, { allowNegation = false } = {}) {
   return found;
 }
 
+/** A run directory, by its input name or in words (AC5). A port replaces it, so no skill mentions one. */
+const RUN_DIRECTORY = /\brun-dir\b|\brun director(?:y|ies)\b/i;
+
+/** The first line of an input or a port says whether the caller must pass it (AC4). */
+const MARKED = /\*\*(?:required|optional)\*\*|\((?:required|optional)\)|\b(?:required|optional)\b/i;
+
+/** An Outputs section with no list item says the skill has no port (AC4). */
+const NO_PORTS = /\b(?:none|no (?:port|output)s?)\b/i;
+
+/** The list items of a section body, each with its continuation lines. */
+function listItems(body) {
+  return body.split(/\n(?=[-*] )/).filter((item) => /^[-*] /.test(item));
+}
+
 /** The body of the `## <title>` section, or undefined. */
 function section(text, title) {
   const heading = new RegExp(`^## ${title}[ \\t]*$`, 'm').exec(text);
@@ -85,6 +99,7 @@ export function atomicViolations(text, { flows = flowNames } = {}) {
   add('AC2 names the tracker', wordingIn(prose, TRACKER_WORDING));
   add('AC3 reads one harness directory only', wordingIn(prose, [HARNESS_DIRECTORIES]));
   add('AC3 calls a skill by slash command', wordingIn(prose, [SLASH_COMMAND]));
+  add('AC5 names a run directory', wordingIn(prose, [RUN_DIRECTORY]));
   add(
     'AC3 calls a flow',
     flows.flatMap((flow) => wordingIn(prose, [new RegExp(`(?<![\\w-])${flow}(?![\\w-])`, 'i')])),
@@ -94,11 +109,26 @@ export function atomicViolations(text, { flows = flowNames } = {}) {
   if (inputs === undefined) {
     problems.push({ rule: 'AC4 lacks an Inputs section', wording: '## Inputs' });
   } else {
-    const items = inputs.split(/\n(?=[-*] )/).filter((item) => /^[-*] /.test(item));
+    const items = listItems(inputs);
     if (items.length === 0) problems.push({ rule: 'AC4 Inputs lists no input', wording: '## Inputs' });
     for (const item of items) {
-      if (!/\*\*(?:required|optional)\*\*|\((?:required|optional)\)|\b(?:required|optional)\b/i.test(item.split('\n')[0])) {
+      if (!MARKED.test(item.split('\n')[0])) {
         problems.push({ rule: 'AC4 an input is not marked required or optional', wording: item.split('\n')[0] });
+      }
+    }
+  }
+
+  const outputs = section(prose, 'Outputs');
+  if (outputs === undefined) {
+    problems.push({ rule: 'AC4 lacks an Outputs section', wording: '## Outputs' });
+  } else {
+    const ports = listItems(outputs);
+    if (ports.length === 0 && !NO_PORTS.test(outputs)) {
+      problems.push({ rule: 'AC4 Outputs lists no port and does not say there is none', wording: '## Outputs' });
+    }
+    for (const port of ports) {
+      if (!MARKED.test(port.split('\n')[0])) {
+        problems.push({ rule: 'AC4 a port is not marked required or optional', wording: port.split('\n')[0] });
       }
     }
   }
@@ -134,8 +164,11 @@ const GOOD = [
   '',
   '## Inputs',
   '',
-  '- `run-dir` (required): where outputs go.',
   '- `pr` (optional): the PR number.',
+  '',
+  '## Outputs',
+  '',
+  '- `output` (required): the path the result goes to.',
   '',
   '## Results',
   '',
@@ -197,7 +230,29 @@ describe('the atomic contract spec', () => {
 
   test('AC4: fails without an Inputs section, or with an input not marked required or optional', () => {
     assert.ok(rules(GOOD.replace('## Inputs', '## Arguments')).includes('AC4 lacks an Inputs section'));
-    assert.ok(rules(GOOD.replace('(required)', '')).includes('AC4 an input is not marked required or optional'));
+    assert.ok(rules(GOOD.replace('`pr` (optional)', '`pr`')).includes('AC4 an input is not marked required or optional'));
+  });
+
+  test('AC4: fails without an Outputs section, or with a port not marked required or optional', () => {
+    assert.ok(rules(GOOD.replace('## Outputs', '## Writes')).includes('AC4 lacks an Outputs section'));
+    assert.ok(rules(GOOD.replace('`output` (required)', '`output`')).includes('AC4 a port is not marked required or optional'));
+  });
+
+  test('AC4: passes an Outputs section that says the skill has none, and fails an empty one', () => {
+    const none = GOOD.replace('- `output` (required): the path the result goes to.', 'None: the job is the PR description.');
+    assert.deepEqual(rules(none), []);
+    const empty = GOOD.replace('- `output` (required): the path the result goes to.', 'Ports go here.');
+    assert.ok(rules(empty).includes('AC4 Outputs lists no port and does not say there is none'));
+  });
+
+  test('AC5: fails on a run directory, negated or not', () => {
+    for (const line of [
+      'Write into `<run-dir>/example/`.',
+      'It takes no `run-dir`.',
+      'It never writes outside the run directory.',
+    ]) {
+      assert.ok(rules(withBody(line)).includes('AC5 names a run directory'), `passed: ${line}`);
+    }
   });
 
   test('AC4: fails without a Results section naming every result', () => {

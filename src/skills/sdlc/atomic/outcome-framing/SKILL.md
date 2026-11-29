@@ -15,8 +15,6 @@ the skill returns it as a `decision needed`; the caller gets the answer and runs
 
 ## Inputs
 
-- **`run-dir`** (required): the directory the caller passes for this skill's files. The skill writes
-  `<run-dir>/outcome-framing/framed.md` and nowhere else.
 - **`epic`** (required): the path of a file holding the epic's title on its first line and its
   description after it. One epic per run.
 - **`answers`** (optional): the path of a file with one `<question> -> <answer>` line for each
@@ -26,11 +24,18 @@ the skill returns it as a `decision needed`; the caller gets the answer and runs
 A missing or unreadable required input ends the run as `blocked: missing <input>`. The skill never
 infers one.
 
+## Outputs
+
+- **`output`** (required): the path the output block is written to, chosen by the caller.
+
+The skill writes its port only when it ends `done`, and overwrites a file already at its path. After any
+other result, the port's path is as the caller left it. It writes no other file.
+
 ## Results
 
 The skill ends with exactly one result, as the last lines of its reply.
 
-- `done`: `done: <run-dir>/outcome-framing/framed.md`. The file holds the [output block](#output-block):
+- `done`: `done: <output>`. The file holds the [output block](#output-block):
   the framed title and card with the list of what changed.
 - `decision needed`: when the epic does not settle a question the framing depends on. Nothing is
   written. The reply gives the question, its options and a recommendation:
@@ -45,7 +50,8 @@ The skill ends with exactly one result, as the last lines of its reply.
   epic unlocks when it states no beneficiary. One question per run, the first in tree order; the
   caller runs the skill again with the answer in `answers`, and the next question, if any, comes back
   the same way.
-- `blocked`: `blocked: <reason>`: `missing epic`, `missing run-dir`, or an `epic` file that is empty.
+- `blocked`: `blocked: <reason>`: `missing epic`, `missing output`, an `epic` file that is empty, or
+  `output overwrites <input>` when `output` is the path of `epic` or `answers`.
 
 ## Scope
 
@@ -199,8 +205,8 @@ measures, add `Score may be stale: re-score` to `Changed`, since a score rests o
 
 ### 7. Return
 
-Write the [output block](#output-block) to `<run-dir>/outcome-framing/framed.md` and end with
-`done: <path>`. Nothing is shown for approval and nothing is written anywhere else: the caller shows
+Write the [output block](#output-block) to `output` and end with
+`done: <output>`. Nothing is shown for approval and nothing is written anywhere else: the caller shows
 the block with its `Changed` list and its open placeholders to whoever approves it, and writes it.
 An edit the caller wants goes back as a new epic file, and the skill runs again.
 

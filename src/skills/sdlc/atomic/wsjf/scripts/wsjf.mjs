@@ -6,6 +6,7 @@
 // the agent running the skill; nothing here estimates anything.
 
 import { readFile } from 'node:fs/promises';
+import { text } from 'node:stream/consumers';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
@@ -182,7 +183,8 @@ function scoresFrom(options) {
 }
 
 const USAGE = `Usage:
-  wsjf.mjs rank   --input <items.json> [--today YYYY-MM-DD] [--format markdown|json]
+  wsjf.mjs rank   [--input <items.json>] [--today YYYY-MM-DD] [--format markdown|json]
+                  without --input, reads the items as JSON on stdin
   wsjf.mjs block  --bv N --rroe N --tc N --size N [--scored YYYY-MM-DD]
   wsjf.mjs upsert --description <file> --bv N --rroe N --tc N --size N [--scored YYYY-MM-DD]`;
 
@@ -191,8 +193,7 @@ export async function main(argv) {
   const options = parseOptions(rest);
 
   if (command === 'rank') {
-    if (!options.input) throw new Error('rank needs --input <items.json>');
-    const items = JSON.parse(await readFile(options.input, 'utf8'));
+    const items = JSON.parse(options.input ? await readFile(options.input, 'utf8') : await text(process.stdin));
     const result = rankItems(items, options.today ? { today: options.today } : {});
     return options.format === 'json' ? JSON.stringify(result, null, 2) : renderRanking(result);
   }

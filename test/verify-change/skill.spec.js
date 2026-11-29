@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 
-// The text of verify-change (MEI-214, AC1-AC10). The atomic contract spec
-// (test/skills/atomic-contract.spec.js) covers AC11.
+// The text of verify-change (MEI-214, AC1-AC10; MEI-225, AC3-AC5, AC8, AC10 and AC13). The atomic contract spec
+// (test/skills/atomic-contract.spec.js) covers MEI-214 AC11.
 
 const SKILL = new URL('../../src/skills/sdlc/atomic/verify-change/SKILL.md', import.meta.url);
 const TEXT = readFileSync(SKILL, 'utf8').replace(/\s+/g, ' ');
@@ -75,8 +75,48 @@ describe('verify-change evidence', () => {
     assert.match(section('4. Evidence'), /Missing evidence does not change the result\. The run still ends `done`/);
   });
 
-  test('evidence stays off unless the caller switches it on', () => {
-    assert.match(TEXT, /`off` when absent/);
-    assert.match(section('4. Evidence'), /Skip this step when `evidence` is not `on`/);
+  test('evidence stays off unless the caller passes an evidence directory', () => {
+    assert.match(section('4. Evidence'), /Skip this step when no `evidence` directory was passed; the report says `Evidence: off`/);
+    assert.doesNotMatch(TEXT, /`on` or `off`|`evidence` is not `on`/);
+  });
+});
+
+describe('verify-change gives its report and evidence through ports (MEI-225)', () => {
+  test('AC1: the report goes to the required output port, the evidence to an optional directory port', () => {
+    const outputs = section('Outputs');
+    assert.match(outputs, /\*\*`output`\*\* \(required\): the path the report is written to/);
+    assert.match(outputs, /\*\*`evidence`\*\* \(optional\): a directory for the e2e evidence\. Passing it turns evidence on/);
+  });
+
+  test('AC3, AC4: writes its ports only when it ends done, overwriting what is there and leaving other files', () => {
+    const outputs = section('Outputs');
+    assert.match(outputs, /writes its ports only when it ends `done`, and overwrites a file already at a port's path/);
+    assert.match(outputs, /overwriting a file of the same name and leaving the others/);
+    assert.match(outputs, /After any other result, every port's path is as the caller left it/);
+  });
+
+  test('AC5: a port that is one of its inputs is blocked', () => {
+    assert.match(section('1. Preconditions'), /`output` or `evidence` is the path of one of the inputs[^.]*: `blocked: output overwrites <input>`/);
+    assert.match(section('Results'), /`output overwrites <input>`/);
+  });
+
+  test('AC8: done names the output', () => {
+    assert.match(section('Results'), /`done`: `done: <output>`/);
+    assert.match(section('5. Report'), /end with `done: <output>`/);
+  });
+
+  test('AC10: both clean-tree checks ignore the paths passed to it', () => {
+    assert.match(section('1. Preconditions'), /apart from the paths passed to the skill and anything inside a passed directory: `blocked: uncommitted changes`/);
+    assert.match(section('2. Checks'), /apart from the paths passed to the skill and anything inside a passed directory/);
+  });
+
+  test('AC13: writes each piece of evidence as <AC id>.<ext> in the evidence directory, and the report lists each path', () => {
+    const step = section('4. Evidence');
+    assert.match(step, /`<evidence>\/<criterion id>\.<ext>`, creating the directory when it is missing/);
+    assert.match(step, /The report lists each file's path as written/);
+    // The report template holds headings of its own, so read on from `## Report` to the end.
+    const report = TEXT.slice(TEXT.indexOf('## Report'));
+    assert.match(report, /Evidence: off \| <evidence>/);
+    assert.match(report, /\| AC1 \| evidence \| `<evidence>\/AC1\.png` \|/);
   });
 });
