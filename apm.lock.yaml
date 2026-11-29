@@ -252,9 +252,9 @@ dependencies:
   - .claude/skills/setup-katana-skills/SKILL.md
   - .claude/skills/setup-katana-skills/agents-block.md
   deployed_file_hashes:
-    .agents/skills/setup-katana-skills/SKILL.md: sha256:bcae860d7718503af8522bafb629ae1298d3342af11847b2137a71a59005fa8c
+    .agents/skills/setup-katana-skills/SKILL.md: sha256:45edeb5ffeeb3d8ac69625b337f6d46bb4553e3a94baf3ec380c9fb888dc2972
     .agents/skills/setup-katana-skills/agents-block.md: sha256:9a62686fc33588d8a4de660a1ebaba6a586219a3f4833f68e2cab30c068db9cc
-    .claude/skills/setup-katana-skills/SKILL.md: sha256:bcae860d7718503af8522bafb629ae1298d3342af11847b2137a71a59005fa8c
+    .claude/skills/setup-katana-skills/SKILL.md: sha256:45edeb5ffeeb3d8ac69625b337f6d46bb4553e3a94baf3ec380c9fb888dc2972
     .claude/skills/setup-katana-skills/agents-block.md: sha256:9a62686fc33588d8a4de660a1ebaba6a586219a3f4833f68e2cab30c068db9cc
   source: local
   local_path: ./src/skills/setup-katana-skills
@@ -285,6 +285,21 @@ dependencies:
     .claude/skills/slice-spec/issue-template.md: sha256:dfa9d1f05fd85fce43d35d3f58d3b7bd9a17a9a5c468e5c940626f8465adbc18
   source: local
   local_path: ./src/skills/sdlc/flows/slice-spec
+  is_dev: true
+- repo_url: _local/verify-change
+  name: verify-change
+  version: unknown
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/verify-change
+  - .agents/skills/verify-change/SKILL.md
+  - .claude/skills/verify-change
+  - .claude/skills/verify-change/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/verify-change/SKILL.md: sha256:1c1598be9e40b473e792ecdf43ecdf0bf645b335b9deb870747a3b0dcb360fc2
+    .claude/skills/verify-change/SKILL.md: sha256:1c1598be9e40b473e792ecdf43ecdf0bf645b335b9deb870747a3b0dcb360fc2
+  source: local
+  local_path: ./src/skills/sdlc/atomic/verify-change
   is_dev: true
 - repo_url: _local/visual-pr
   name: visual-pr
@@ -1200,7 +1215,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:bcae860d7718503af8522bafb629ae1298d3342af11847b2137a71a59005fa8c
+  content_hash: sha256:45edeb5ffeeb3d8ac69625b337f6d46bb4553e3a94baf3ec380c9fb888dc2972
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/setup-katana-skills/agents-block.md
@@ -1300,6 +1315,24 @@ deployments:
   - mattpocock/skills
   active_owner: mattpocock/skills
   content_hash: sha256:859f9e592c188fda4fc7277dd180e4ce9c7a2e13f6efe1f6f29eccc9d28c106a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/verify-change
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/verify-change
+  active_owner: ./src/skills/sdlc/atomic/verify-change
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/verify-change/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/verify-change
+  active_owner: ./src/skills/sdlc/atomic/verify-change
+  content_hash: sha256:1c1598be9e40b473e792ecdf43ecdf0bf645b335b9deb870747a3b0dcb360fc2
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/visual-pr
@@ -2109,7 +2142,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:bcae860d7718503af8522bafb629ae1298d3342af11847b2137a71a59005fa8c
+  content_hash: sha256:45edeb5ffeeb3d8ac69625b337f6d46bb4553e3a94baf3ec380c9fb888dc2972
 - kind: project-relative
   target: claude
   value: .claude/skills/setup-katana-skills/agents-block.md
@@ -2209,6 +2242,24 @@ deployments:
   - mattpocock/skills
   active_owner: mattpocock/skills
   content_hash: sha256:859f9e592c188fda4fc7277dd180e4ce9c7a2e13f6efe1f6f29eccc9d28c106a
+- kind: project-relative
+  target: claude
+  value: .claude/skills/verify-change
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/verify-change
+  active_owner: ./src/skills/sdlc/atomic/verify-change
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/verify-change/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/verify-change
+  active_owner: ./src/skills/sdlc/atomic/verify-change
+  content_hash: sha256:1c1598be9e40b473e792ecdf43ecdf0bf645b335b9deb870747a3b0dcb360fc2
 - kind: project-relative
   target: claude
   value: .claude/skills/visual-pr

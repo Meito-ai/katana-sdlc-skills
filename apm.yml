@@ -58,6 +58,7 @@ devDependencies:
     - ./src/skills/sdlc/atomic/visual-pr
     - ./src/skills/sdlc/atomic/outcome-framing
     - ./src/skills/sdlc/atomic/wsjf
+    - ./src/skills/sdlc/atomic/verify-change
     - ./src/skills/sdlc/flows/build-up-spec
     - ./src/skills/sdlc/flows/slice-spec
     - ./src/skills/sdlc/flows/bug-intake
