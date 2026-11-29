@@ -28,6 +28,7 @@ The skills this setup manages, all from `Meito-ai/katana-sdlc-skills` at `src/sk
 | `issue-tracker` | `sdlc/flows/issue-tracker` | the tracker line, and where the tracker lines live | always |
 | `wsjf` | `sdlc/atomic/wsjf` | the default comparison scope, which the flows that call it read; never touches the tracker itself | always |
 | `verify-change` | `sdlc/atomic/verify-change` | the checks, e2e and mutation lines it reads from the block | always |
+| `review-change` | `sdlc/atomic/review-change` | none: it takes the standards and ADR paths as inputs from its caller | always |
 | `build-up-spec` | `sdlc/flows/build-up-spec` | the knowledge base and backlog lines; needs `outcome-framing`, `wsjf`, `slice-spec`, `issue-tracker`, and `grilling` from `mattpocock/skills` | always |
 | `slice-spec` | `sdlc/flows/slice-spec` | the knowledge base line; needs `wsjf` and `issue-tracker` | always |
 | `bug-intake` | `sdlc/flows/bug-intake` | the knowledge base and backlog lines; needs `slice-spec`, `wsjf` and `issue-tracker` | always |

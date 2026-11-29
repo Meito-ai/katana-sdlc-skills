@@ -240,6 +240,37 @@ dependencies:
   local_path: ./src/skills/paas/paas-pulumi-infra-setup
   is_dev: true
   declared_license: MIT
+- repo_url: _local/review-change
+  name: review-change
+  version: unknown
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/review-change
+  - .agents/skills/review-change/LICENSE-anthropic-code-review
+  - .agents/skills/review-change/LICENSE-anthropic-security-review
+  - .agents/skills/review-change/LICENSE-mattpocock-skills
+  - .agents/skills/review-change/SKILL.md
+  - .agents/skills/review-change/scripts/ledger.mjs
+  - .claude/skills/review-change
+  - .claude/skills/review-change/LICENSE-anthropic-code-review
+  - .claude/skills/review-change/LICENSE-anthropic-security-review
+  - .claude/skills/review-change/LICENSE-mattpocock-skills
+  - .claude/skills/review-change/SKILL.md
+  - .claude/skills/review-change/scripts/ledger.mjs
+  deployed_file_hashes:
+    .agents/skills/review-change/LICENSE-anthropic-code-review: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+    .agents/skills/review-change/LICENSE-anthropic-security-review: sha256:a9ac868c004c4cce26430b3117767b46397ba4fa25026b1e5ea6694b463baf4b
+    .agents/skills/review-change/LICENSE-mattpocock-skills: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+    .agents/skills/review-change/SKILL.md: sha256:6c0deea65338b744e5e5e8b5bff966fdbcfeca097e14776218c961ffef6f859b
+    .agents/skills/review-change/scripts/ledger.mjs: sha256:a2a2409dec19cde9478c1ce0a318edc46e14d4b11d7907cfb79309a9331e4137
+    .claude/skills/review-change/LICENSE-anthropic-code-review: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+    .claude/skills/review-change/LICENSE-anthropic-security-review: sha256:a9ac868c004c4cce26430b3117767b46397ba4fa25026b1e5ea6694b463baf4b
+    .claude/skills/review-change/LICENSE-mattpocock-skills: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+    .claude/skills/review-change/SKILL.md: sha256:6c0deea65338b744e5e5e8b5bff966fdbcfeca097e14776218c961ffef6f859b
+    .claude/skills/review-change/scripts/ledger.mjs: sha256:a2a2409dec19cde9478c1ce0a318edc46e14d4b11d7907cfb79309a9331e4137
+  source: local
+  local_path: ./src/skills/sdlc/atomic/review-change
+  is_dev: true
 - repo_url: _local/setup-katana-skills
   name: setup-katana-skills
   version: unknown
@@ -252,9 +283,9 @@ dependencies:
   - .claude/skills/setup-katana-skills/SKILL.md
   - .claude/skills/setup-katana-skills/agents-block.md
   deployed_file_hashes:
-    .agents/skills/setup-katana-skills/SKILL.md: sha256:45edeb5ffeeb3d8ac69625b337f6d46bb4553e3a94baf3ec380c9fb888dc2972
+    .agents/skills/setup-katana-skills/SKILL.md: sha256:454c4cdf36a50d6a0f8217c78dfe56a133da9760e4c561850dc1c488a6bf4e81
     .agents/skills/setup-katana-skills/agents-block.md: sha256:9a62686fc33588d8a4de660a1ebaba6a586219a3f4833f68e2cab30c068db9cc
-    .claude/skills/setup-katana-skills/SKILL.md: sha256:45edeb5ffeeb3d8ac69625b337f6d46bb4553e3a94baf3ec380c9fb888dc2972
+    .claude/skills/setup-katana-skills/SKILL.md: sha256:454c4cdf36a50d6a0f8217c78dfe56a133da9760e4c561850dc1c488a6bf4e81
     .claude/skills/setup-katana-skills/agents-block.md: sha256:9a62686fc33588d8a4de660a1ebaba6a586219a3f4833f68e2cab30c068db9cc
   source: local
   local_path: ./src/skills/setup-katana-skills
@@ -1200,6 +1231,60 @@ deployments:
   content_hash: sha256:eb7058582acbe0cc874468704d977d9832afc5a914581fa6b859a6c2552cb95e
 - kind: project-relative
   target: agent-skills
+  value: .agents/skills/review-change
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/review-change
+  active_owner: ./src/skills/sdlc/atomic/review-change
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/review-change/LICENSE-anthropic-code-review
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/review-change
+  active_owner: ./src/skills/sdlc/atomic/review-change
+  content_hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/review-change/LICENSE-anthropic-security-review
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/review-change
+  active_owner: ./src/skills/sdlc/atomic/review-change
+  content_hash: sha256:a9ac868c004c4cce26430b3117767b46397ba4fa25026b1e5ea6694b463baf4b
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/review-change/LICENSE-mattpocock-skills
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/review-change
+  active_owner: ./src/skills/sdlc/atomic/review-change
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/review-change/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/review-change
+  active_owner: ./src/skills/sdlc/atomic/review-change
+  content_hash: sha256:6c0deea65338b744e5e5e8b5bff966fdbcfeca097e14776218c961ffef6f859b
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/review-change/scripts/ledger.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/review-change
+  active_owner: ./src/skills/sdlc/atomic/review-change
+  content_hash: sha256:a2a2409dec19cde9478c1ce0a318edc46e14d4b11d7907cfb79309a9331e4137
+- kind: project-relative
+  target: agent-skills
   value: .agents/skills/setup-katana-skills
   runtime: null
   scope: project
@@ -1215,7 +1300,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:45edeb5ffeeb3d8ac69625b337f6d46bb4553e3a94baf3ec380c9fb888dc2972
+  content_hash: sha256:454c4cdf36a50d6a0f8217c78dfe56a133da9760e4c561850dc1c488a6bf4e81
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/setup-katana-skills/agents-block.md
@@ -2127,6 +2212,60 @@ deployments:
   content_hash: sha256:eb7058582acbe0cc874468704d977d9832afc5a914581fa6b859a6c2552cb95e
 - kind: project-relative
   target: claude
+  value: .claude/skills/review-change
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/review-change
+  active_owner: ./src/skills/sdlc/atomic/review-change
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/review-change/LICENSE-anthropic-code-review
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/review-change
+  active_owner: ./src/skills/sdlc/atomic/review-change
+  content_hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+- kind: project-relative
+  target: claude
+  value: .claude/skills/review-change/LICENSE-anthropic-security-review
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/review-change
+  active_owner: ./src/skills/sdlc/atomic/review-change
+  content_hash: sha256:a9ac868c004c4cce26430b3117767b46397ba4fa25026b1e5ea6694b463baf4b
+- kind: project-relative
+  target: claude
+  value: .claude/skills/review-change/LICENSE-mattpocock-skills
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/review-change
+  active_owner: ./src/skills/sdlc/atomic/review-change
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: claude
+  value: .claude/skills/review-change/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/review-change
+  active_owner: ./src/skills/sdlc/atomic/review-change
+  content_hash: sha256:6c0deea65338b744e5e5e8b5bff966fdbcfeca097e14776218c961ffef6f859b
+- kind: project-relative
+  target: claude
+  value: .claude/skills/review-change/scripts/ledger.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/review-change
+  active_owner: ./src/skills/sdlc/atomic/review-change
+  content_hash: sha256:a2a2409dec19cde9478c1ce0a318edc46e14d4b11d7907cfb79309a9331e4137
+- kind: project-relative
+  target: claude
   value: .claude/skills/setup-katana-skills
   runtime: null
   scope: project
@@ -2142,7 +2281,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:45edeb5ffeeb3d8ac69625b337f6d46bb4553e3a94baf3ec380c9fb888dc2972
+  content_hash: sha256:454c4cdf36a50d6a0f8217c78dfe56a133da9760e4c561850dc1c488a6bf4e81
 - kind: project-relative
   target: claude
   value: .claude/skills/setup-katana-skills/agents-block.md
