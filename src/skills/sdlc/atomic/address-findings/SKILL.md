@@ -45,7 +45,8 @@ The skill ends with exactly one result, as the last line of its reply.
 - `decision needed`: never. A finding marked decision-needed is recorded as `escalated`, and the run
   still ends `done`; whoever calls the skill takes the escalated findings to a person.
 - `blocked`: `blocked: <reason>`:
-  - `missing <input>`: a required input, or `output`, is absent or unreadable, such as `missing ledger`.
+  - `missing <input>`: a required input is absent or unreadable, or no `output` was passed, such as
+    `missing ledger`.
   - `output overwrites <input>`: `output` is the path of one of the inputs.
   - `malformed ledger`: the ledger does not parse; the reason names the finding.
   - `uncommitted changes`: the working tree is not clean.

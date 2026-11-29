@@ -165,6 +165,34 @@ describe('ledger.mjs CLI', () => {
     assert.equal(await readFile(ledger, 'utf8'), 'an older ledger\n');
   });
 
+  test('MEI-225 AC6: render with nothing on stdin fails, naming what it needs, and writes nothing', async () => {
+    const ledger = await file('ledger.md', 'an older ledger\n');
+    await assert.rejects(runWithStdin(['render', '--output', ledger], ''), (error) => {
+      assert.match(error.stderr, /render needs the findings as JSON on stdin/);
+      return true;
+    });
+    assert.equal(await readFile(ledger, 'utf8'), 'an older ledger\n');
+  });
+
+  test('MEI-225 AC4: render --before writes a re-review ledger that changed only what a review owns', async () => {
+    const before = await file('before.md', renderLedger([{ ...FINDINGS[0], status: 'fixed', reason: 'abc1234 reads the last item' }]));
+    const output = join(await mkdtemp(join(tmpdir(), 'ledger-')), 'ledger.md');
+    const closed = [{ ...FINDINGS[0], status: 'fixed', reason: 'abc1234 reads the last item', verdict: 'closed', round: 2 }];
+    await runWithStdin(['render', '--output', output, '--before', before], JSON.stringify(closed));
+    assert.equal(await readFile(output, 'utf8'), renderLedger(closed));
+  });
+
+  test('MEI-225 AC4: render --before leaves --output as it was when the round changed what a review does not own', async () => {
+    const before = await file('before.md', renderLedger([FINDINGS[0]]));
+    const output = await file('ledger.md', 'an older ledger\n');
+    const rewritten = [{ ...FINDINGS[0], status: 'answered', reason: 'not a bug' }];
+    await assert.rejects(runWithStdin(['render', '--output', output, '--before', before], JSON.stringify(rewritten)), (error) => {
+      assert.match(error.stderr, /F1: Status changed from "none" to "answered", which review may not do/);
+      return true;
+    });
+    assert.equal(await readFile(output, 'utf8'), 'an older ledger\n');
+  });
+
   test('MEI-225 AC6: render takes no input file', async () => {
     const input = await file('findings.json', JSON.stringify(FINDINGS));
     await assert.rejects(run('node', [CLI, 'render', '--input', input]), (error) => {

@@ -186,8 +186,8 @@ decisions and key interfaces.
   - `done: <path>`: take the title and description from the output block in that file.
   - `decision needed`: do not ask the user here. Keep the question, its options and its
     recommendation for step 8's preview. So the preview has a framing to show, run `outcome-framing`
-    again with an `answers` file holding the recommended option, take that output block, and mark it
-    provisional.
+    again with the same `epic` and `output` and an `answers` file in that directory holding the
+    recommended option, take that output block, and mark it provisional.
   - `blocked: <reason>`: stop and report the reason.
 
   Step 8's preview is where the framing is checked. If the user rejects the rewrite there, keep the

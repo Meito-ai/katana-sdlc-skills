@@ -145,8 +145,9 @@ describe('review-change re-review (MEI-218)', () => {
     assert.match(section('Results'), /`since is not in history`/);
   });
 
-  test('the ledger is checked against the previous one, so a review round cannot rewrite the implementer\'s columns', () => {
-    assert.match(section('6. Ledger'), /ledger\.mjs check --before <ledger> --after <output> --by review/);
+  test('the ledger is checked against the previous one before it is written, so a review round cannot rewrite the implementer\'s columns', () => {
+    assert.match(section('6. Ledger'), /ledger\.mjs render --output <output> --before <ledger> <<'JSON'/);
+    assert.match(section('6. Ledger'), /refuses to write `output` when this round changed a column a review does not own/);
     assert.match(TEXT, /\*\*`ledger`\*\* \(optional, but `since` needs it\)/);
   });
 });
@@ -163,9 +164,9 @@ describe('review-change credits', () => {
 });
 
 describe('review-change gives its ledger through a port (MEI-225)', () => {
-  test('AC1: the ledger goes to the required output port', () => {
+  test('AC1: the ledger goes to the required output port, and only a missing one blocks', () => {
     assert.match(section('Outputs'), /\*\*`output`\*\* \(required\): the path the ledger is written to/);
-    assert.match(section('1. Preconditions'), /`blocked: missing <input>`/);
+    assert.match(section('Results'), /a required input is absent or unreadable, or no `output` was passed/);
   });
 
   test('AC3, AC4: writes its port only when it ends done, overwriting what is there', () => {

@@ -42,8 +42,9 @@ describe('address-findings', () => {
 });
 
 describe('address-findings gives its ledger through a port (MEI-225)', () => {
-  test('AC1: the addressed ledger goes to the required output port', () => {
+  test('AC1: the addressed ledger goes to the required output port, and only a missing one blocks', () => {
     assert.match(section('Outputs'), /\*\*`output`\*\* \(required\): the path the addressed ledger is written to/);
+    assert.match(section('Results'), /a required input is absent or unreadable, or no `output` was passed/);
   });
 
   test('AC3, AC4: writes its port only when it ends done, overwriting what is there', () => {

@@ -177,8 +177,9 @@ function parseOptions(args) {
 }
 
 const USAGE = `Usage:
-  ledger.mjs render --output <ledger.md> < findings.json
+  ledger.mjs render --output <ledger.md> [--before <ledger.md>] < findings.json
                                                  read the findings as JSON on stdin; write the ledger only when every one is valid
+                                                 and, with --before, only when it changed no more than a review owns
   ledger.mjs parse  --input <ledger.md>          write the findings as JSON; fail on a malformed block
   ledger.mjs stamp  --report <report.md> --commit <sha>   fail unless the report ran on that commit
   ledger.mjs check  --before <ledger.md> --after <ledger.md> --by review|implementer
@@ -190,7 +191,15 @@ export async function main(argv) {
 
   if (command === 'render') {
     if (!options.output) throw new Error('render needs --output <ledger.md>, with the findings on stdin');
-    await writeFile(options.output, renderLedger(JSON.parse(await text(process.stdin))));
+    // A terminal on stdin means nothing was piped in: reading it would wait for typing.
+    const input = process.stdin.isTTY ? '' : await text(process.stdin);
+    if (input.trim() === '') throw new Error('render needs the findings as JSON on stdin');
+    const ledger = renderLedger(JSON.parse(input));
+    if (options.before) {
+      const result = checkLedgerChange(parseLedger(await readFile(options.before, 'utf8')), parseLedger(ledger), 'review');
+      if (!result.ok) throw new Error(result.problems.join('\n'));
+    }
+    await writeFile(options.output, ledger);
     return `ok: ${options.output}`;
   }
   if (command === 'parse') {

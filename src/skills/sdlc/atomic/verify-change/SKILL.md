@@ -54,7 +54,7 @@ The skill ends with exactly one result, as the last line of its reply.
 - `decision needed`: never. Every choice the skill meets is settled by an input or by a line of the
   katana block, and what it cannot settle ends the run as `blocked`.
 - `blocked`: `blocked: <reason>`:
-  - `missing <input>`: a required input, or `output`, is absent or unreadable.
+  - `missing <input>`: a required input is absent or unreadable, or no `output` was passed.
   - `output overwrites <input>`: `output` or `evidence` is the path of one of the inputs.
   - `missing Checks line`: the katana block has no `Checks:` line.
   - `uncommitted changes`: the working tree is not clean.

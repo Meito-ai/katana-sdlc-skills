@@ -201,6 +201,14 @@ describe('cli', () => {
     );
   });
 
+  test('MEI-225 AC6: rank with no --input and nothing on stdin fails, naming what it needs', async () => {
+    await assert.rejects(runWithStdin(['rank'], ''), (error) => {
+      assert.equal(error.code, 1);
+      assert.match(error.stderr, /rank needs --input <items\.json> or the items as JSON on stdin/);
+      return true;
+    });
+  });
+
   test('upsert writes the block into a description file', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'wsjf-'));
     const file = join(dir, 'description.md');

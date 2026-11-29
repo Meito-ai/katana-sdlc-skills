@@ -66,6 +66,7 @@ describe('outcome-framing gives its output block through a port (MEI-225)', () =
 
   test('AC15: build-up-spec passes the epic as a path, binds output, and passes no run directory', () => {
     assert.match(STEP_6, /run `outcome-framing` with that file as `epic` and\s+`framed\.md` in the same directory as `output`/);
+    assert.match(STEP_6, /run `outcome-framing`\s+again with the same `epic` and `output` and an `answers` file/);
     assert.doesNotMatch(STEP_6, /run-dir|run directory/);
   });
 });

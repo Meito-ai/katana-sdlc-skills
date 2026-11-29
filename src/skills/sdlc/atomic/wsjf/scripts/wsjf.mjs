@@ -193,7 +193,10 @@ export async function main(argv) {
   const options = parseOptions(rest);
 
   if (command === 'rank') {
-    const items = JSON.parse(options.input ? await readFile(options.input, 'utf8') : await text(process.stdin));
+    // A terminal on stdin means nothing was piped in: reading it would wait for typing.
+    const input = options.input ? await readFile(options.input, 'utf8') : process.stdin.isTTY ? '' : await text(process.stdin);
+    if (input.trim() === '') throw new Error('rank needs --input <items.json> or the items as JSON on stdin');
+    const items = JSON.parse(input);
     const result = rankItems(items, options.today ? { today: options.today } : {});
     return options.format === 'json' ? JSON.stringify(result, null, 2) : renderRanking(result);
   }

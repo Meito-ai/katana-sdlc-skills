@@ -66,7 +66,7 @@ The skill ends with exactly one result, as the last line of its reply.
 - `decision needed`: never. A finding whose fix needs a choice is marked decision-needed in the ledger,
   and the run still ends `done`; whoever calls the skill takes those findings to a person.
 - `blocked`: `blocked: <reason>`:
-  - `missing <input>`: a required input, or `output`, is absent or unreadable.
+  - `missing <input>`: a required input is absent or unreadable, or no `output` was passed.
   - `output overwrites <input>`: `output` is the path of one of the inputs.
   - `needs sub-agents`: the harness cannot start sub-agents.
   - `uncommitted changes`: the working tree is not clean.
@@ -251,16 +251,19 @@ JSON
 node <skill-dir>/scripts/ledger.mjs parse --input <output>
 ```
 
-The script writes `output` only when every finding is in its fixed shape.
-
-With `since`, also check that this round changed only what a review owns:
+With `since`, pass the previous ledger too, so the script checks that this round changed only what a
+review owns:
 
 ```bash
-node <skill-dir>/scripts/ledger.mjs check --before <ledger> --after <output> --by review
+node <skill-dir>/scripts/ledger.mjs render --output <output> --before <ledger> <<'JSON'
+[ ...the findings... ]
+JSON
 ```
 
-When a script fails, fix the finding it names and run it again. The skill ends `done` only with a
-ledger the script parses.
+The script writes `output` only when every finding is in its fixed shape, and with `--before` it
+refuses to write `output` when this round changed a column a review does not own. So `output` is never
+left half-done. When the script fails, fix the finding it names and run it again. The skill ends
+`done` only with a ledger the script wrote.
 
 ### 7. Report
 
@@ -301,9 +304,9 @@ reviewers, these validators are given the finding's `Status` and `Reason`, since
 
 A finding that closes gets `Verdict: closed` and `Round:` this round; one that stays open keeps its
 round. The `Status` and `Reason` columns are copied unchanged, since the implementer owns them, and no
-finding is ever removed. `ledger.mjs check --by review` fails the run's ledger when either rule is
+finding is ever removed. `ledger.mjs render --before` refuses the run's ledger when either rule is
 broken, and when a finding closes without a `fixed` or `answered` status, reopens, or changes round with
-no verdict change; the same command with `--by implementer` is what the caller runs on the implementer's edit.
+no verdict change; `ledger.mjs check --by implementer` is what the caller runs on the implementer's edit.
 
 New findings from this round's diff join the ledger as in a first round, with `Round:` this round.
 

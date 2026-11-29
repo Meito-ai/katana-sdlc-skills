@@ -86,6 +86,7 @@ describe('verify-change gives its report and evidence through ports (MEI-225)', 
     const outputs = section('Outputs');
     assert.match(outputs, /\*\*`output`\*\* \(required\): the path the report is written to/);
     assert.match(outputs, /\*\*`evidence`\*\* \(optional\): a directory for the e2e evidence\. Passing it turns evidence on/);
+    assert.match(section('Results'), /a required input is absent or unreadable, or no `output` was passed/);
   });
 
   test('AC3, AC4: writes its ports only when it ends done, overwriting what is there and leaving other files', () => {

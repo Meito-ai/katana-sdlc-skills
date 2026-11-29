@@ -126,6 +126,9 @@ export function atomicViolations(text, { flows = flowNames } = {}) {
     if (ports.length === 0 && !NO_PORTS.test(outputs)) {
       problems.push({ rule: 'AC4 Outputs lists no port and does not say there is none', wording: '## Outputs' });
     }
+    if (ports.length > 0 && !ports.some((port) => /^[-*] (?:\*\*)?`output`/.test(port))) {
+      problems.push({ rule: 'AC4 no port is named `output`', wording: '## Outputs' });
+    }
     for (const port of ports) {
       if (!MARKED.test(port.split('\n')[0])) {
         problems.push({ rule: 'AC4 a port is not marked required or optional', wording: port.split('\n')[0] });
@@ -236,6 +239,10 @@ describe('the atomic contract spec', () => {
   test('AC4: fails without an Outputs section, or with a port not marked required or optional', () => {
     assert.ok(rules(GOOD.replace('## Outputs', '## Writes')).includes('AC4 lacks an Outputs section'));
     assert.ok(rules(GOOD.replace('`output` (required)', '`output`')).includes('AC4 a port is not marked required or optional'));
+  });
+
+  test('AC4: fails when no port is the main one, named output', () => {
+    assert.ok(rules(GOOD.replace('`output` (required)', '`report` (required)')).includes('AC4 no port is named `output`'));
   });
 
   test('AC4: passes an Outputs section that says the skill has none, and fails an empty one', () => {
