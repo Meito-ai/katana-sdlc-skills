@@ -35,8 +35,9 @@ describe('implement-issue reads the repo facts', () => {
     assert.match(facts, /no e2e or mutation tool[^.]*`none`/i);
   });
 
-  test('never infers the Formal model: line, which is recorded at the gate', () => {
-    assert.match(facts, /`Formal model:`[^.]*gate/);
+  test('never infers, asks for or records the Formal model: line; TLA+ is the default', () => {
+    assert.match(facts, /`Formal model:` line[^]*TLA\+/);
+    assert.match(facts, /Never infer it, never ask for it, never record it/);
   });
 });
 
@@ -45,7 +46,14 @@ describe('the design step drafts a formal model', () => {
 
   test('AC3: implement-issue drafts one in the tool the Formal model: line names', () => {
     assert.match(design, TRIGGER);
-    assert.match(design, /tool the `Formal model:` line names/);
+    assert.match(design, /tool the `Formal model:` line names, else TLA\+/);
+  });
+
+  test('asks once before drafting whether to generate one, and never about the tool', () => {
+    assert.match(design, /ask once, before drafting anything: _generate a formal model of this design\?_/);
+    assert.match(design, /On a no, carry on without one/);
+    assert.match(design, /without asking about the tool/);
+    assert.match(step(IMPLEMENT, 'Stops'), /question before a formal model/);
   });
 
   test('AC5: checks the model before the gate and shows the result there', () => {
@@ -61,8 +69,9 @@ describe('the design step drafts a formal model', () => {
     assert.match(design, /counterexample[^.]*show[^.]*gate[^.]*revise the design[^.]*before approval/i);
   });
 
-  test('AC8: a missing Formal model: line gets a proposed tool, confirmed at the gate and recorded', () => {
-    assert.match(design, /no `Formal model:` line[^.]*propose a tool[^.]*recommendation[^]*confirm it or name another at the gate[^]*record the line/i);
+  test('AC8 (revised): no Formal model: line means TLA+, with no question about the tool', () => {
+    assert.match(design, /else TLA\+, without asking about the tool/);
+    assert.doesNotMatch(design, /propose a tool|ask for the tool/i);
   });
 });
 
@@ -95,8 +104,11 @@ describe('build-up-spec drafts a formal model', () => {
     assert.match(preview, /counterexample/i);
   });
 
-  test('AC8: a missing line gets a proposed tool, confirmed in the preview and recorded', () => {
-    assert.match(preview, /no `Formal model:` line[^.]*propose a tool[^]*confirms or names another[^]*record the line/i);
+  test('asks once in grilling whether to generate one, and never which tool', () => {
+    const grill = step(BUILD_UP_SPEC, '4. Grill');
+    assert.match(grill, /\*\*Formal model\*\*[^]*_generate a formal model\?_ Never ask which tool/);
+    assert.match(requirements, /said yes to grilling's question/);
+    assert.match(requirements, /else TLA\+, without asking about the tool/);
   });
 
   test('a design-deferred run drafts no model', () => {

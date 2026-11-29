@@ -98,8 +98,9 @@ Done when the working tree is on a branch that belongs to the issue.
   `AGENTS.md` / `CLAUDE.md` or the block's `E2E:` and `Mutation:` lines. Otherwise infer them the way
   `Checks:` is inferred, confirm them with the user once together with the checks, and record each as its
   line. A repo with no e2e or mutation tool records `none` on that line.
-- **Formal model**: the modelling tool, from the block's `Formal model:` line, never inferred; step 6
-  records it at the gate when a design needs a model.
+- **Formal model**: the block's `Formal model:` line, when there is one, names the modelling tool in
+  place of the default, TLA+. Never infer it, never ask for it, never record it: a user who wants another
+  tool writes the line.
 
 To **record** the `Checks:`, `E2E:` and `Mutation:` lines, write each under `### Implementation` in the block in `AGENTS.md`, and
 in `CLAUDE.md` when it exists and never references `AGENTS.md`, creating the block where it is missing.
@@ -137,18 +138,17 @@ An epic built as the issue drafts all of it into its PRD, in place: `## Implemen
 in for `## Key interfaces`, `## Further notes` for `## Rollout`, and its new criteria are `R` numbers.
 
 **A formal model.** When the design involves concurrency, distributed state, a protocol or a state
-machine whose invariants tests can't cover well, draft a formal model in the tool the `Formal model:`
-line names, and check the model before the gate. State each invariant as one plain sentence with the
-harm it prevents, and tie each part of the model to the code a reviewer can open. Then:
+machine whose invariants tests can't cover well, stop and ask once, before drafting anything: _generate a
+formal model of this design?_, with the trigger named in the code's words, what a model would check and
+a recommendation. On a no, carry on without one. On a yes, draft the model in the tool the `Formal model:`
+line names, else TLA+, without asking about the tool, and check the model before the gate. State each
+invariant as one plain sentence with the harm it prevents, and tie each part of the model to the code a
+reviewer can open. Then:
 
 - The check passes: add an acceptance criterion for each invariant, in EARS and as the next `AC`
   numbers, each covered by a property test at the issue's seam.
 - The check finds a counterexample: tell it as a short sequence of steps in the code's words, show it at
   the gate, and revise the design before approval; the gate does not close on a model that fails.
-- There is no `Formal model:` line: sketch the invariants in prose and propose a tool for the question,
-  with the reason and a recommendation (a model checker for steps in a bad order, a verifier or generated
-  inputs for the code's own behaviour). Ask the user to confirm it or name another at the gate, draft and
-  check the model in it before approval, and record the line as step 4 records `Checks:`.
 
 The gate shows the model, the check's result, its scope (the bounds and assumptions, and what it leaves
 out: a pass covers the model, not the system) and the criteria they add.
@@ -260,4 +260,4 @@ An accepted ADR is never edited; a new one supersedes it.
 
 ## Stops
 
-Stop only where this skill says so. Invoking this skill asks for the push and the PR.
+Stop only where this skill says so: the gate, the question before a formal model, a back-to-the-gate. Invoking this skill asks for the push and the PR.

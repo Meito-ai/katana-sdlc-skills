@@ -118,7 +118,8 @@ Read the repo's actual state; assume nothing.
   the typecheck, a single test file and the full suite. If not, the manifests and tool configs that
   define them (package scripts, `Makefile` targets). An existing `Checks` line in the block wins.
   Existing `E2E`, `Mutation` and `Formal model` lines carry over as they are: `implement-issue` records
-  the first two on its first run, and the third at a design gate, so setup never proposes them.
+  the first two on its first run, and `Formal model` is only ever written by a user who wants a tool
+  other than the TLA+ default, so setup never proposes them.
 - **Upstream pins**: the upstreams the chosen skills declare in their own `apm.yml`: `build-up-spec`
   declares `mattpocock/skills` (`productivity/grilling`), `implement-issue` declares `mattpocock/skills`
   (`engineering/tdd`, `engineering/code-review`, `engineering/codebase-design`,
