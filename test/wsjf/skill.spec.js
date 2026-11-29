@@ -61,8 +61,9 @@ describe('the flows that call wsjf', () => {
       assert.match(text, /WSJF block `wsjf` returned/);
     });
 
-    test(`${name} shows the score in its preview and sends an edit back through overrides`, () => {
-      assert.match(text, /`preview\.md`/);
+    test(`${name} shows the score from result.json in its preview and sends an edit back through overrides`, () => {
+      assert.match(text, /from `result\.json`/);
+      assert.match(text, /`WSJF <wsjf> \(<rank> of <of>\)/);
       assert.match(text, /`overrides`/);
     });
   }

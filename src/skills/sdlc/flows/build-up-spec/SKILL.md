@@ -263,7 +263,9 @@ Done when the item has a WSJF block, with each input's rationale and the rank, o
    or the issue body; the labels, parent, related and duplicate links, and every text fallback the
    adapter applies to them; the target; any PRD amendment; and, for an item refined in place, what
    changes and what stays. Where the adapter declares a body limit, warn when a body exceeds it. Last,
-   the WSJF score as `wsjf` returns it in `preview.md`, with the problems it listed in `result.json`. Ask
+   the WSJF score from `result.json`, as one line per target, `WSJF <wsjf> (<rank> of <of>) · BV <bv> · RR/OE <rroe> · TC <tc> · Size <size>`, then
+   each input's one-line rationale; `, provisional` after the rank when `provisional`; and, when `anchors`
+   is not empty, an `Anchors (new, written back on publish)` line of each anchor's id and WSJF, with the problems it listed. Ask
    once: _publish / edit_. An edit goes back to the step that owns it, without a round of its own: the
    framing to `outcome-framing` (an answer to its question goes into an `answers` file, and
    `outcome-framing` runs again; a second `decision needed` is put in the next preview), a requirement or

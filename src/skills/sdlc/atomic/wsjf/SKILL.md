@@ -32,7 +32,7 @@ Every input is explicit. A missing required input ends the skill with `blocked: 
 skill never infers it and never asks for it.
 
 - **`run-dir`** (required): the directory the caller passes for this skill's files. The skill writes
-  `<run-dir>/wsjf/result.json`, `<run-dir>/wsjf/preview.md` and the scratch file `<run-dir>/wsjf/ranked.json`, and nothing else.
+  `<run-dir>/wsjf/result.json` and the scratch file `<run-dir>/wsjf/ranked.json`, and nothing else.
 - **`targets`** (required): `<run-dir>/wsjf/targets.json`, `[{ "id", "title", "description" }]`: the items
   to score. An item not stored anywhere yet carries a key of the caller's choosing as its `id`. Several
   targets are scored in one run, against each other as well as the reference set.
@@ -52,8 +52,7 @@ skill never infers it and never asks for it.
 The skill ends with exactly one result, on its last line.
 
 - `done`: `done: <run-dir>/wsjf/result.json`. The file holds, for each target, the four inputs with a
-  rationale each, CoD, WSJF, rank and block; the problems found; and the proposed anchors. The same
-  scores, in the compact form callers show, are in `<run-dir>/wsjf/preview.md`.
+  rationale each, CoD, WSJF, rank and block; the problems found; and the proposed anchors.
 - `decision needed`: never returned. A choice that has no answer in the inputs (which anchors to
   propose, which reference an input is judged against) is made by the rules below and named in the
   result, so the caller's person can overrule it with `overrides`.
@@ -180,20 +179,8 @@ Write `<run-dir>/wsjf/result.json`:
 }
 ```
 
-`anchors` is empty when there was no cold start. Then write `<run-dir>/wsjf/preview.md`: for each
-target, the compact form callers show,
-
-```
-WSJF 8.1 (1st of 4) · BV 13 · RR/OE 8 · TC 5 · Size 13
-- BV 13: <one line, naming the reference it is anchored on>
-- RR/OE 8: <one line>
-- TC 5: <one line>
-- Size 13: <one line>
-Anchors (new, written back on publish): ENG-7 3.2 · ENG-9 2.0 · ENG-4 2.0
-```
-
-with the `Anchors` line dropped when there was no cold start. A provisional rank reads
-`(1st of 4, provisional: weak anchors ENG-4, ENG-9)`. Return `done: <run-dir>/wsjf/result.json`.
+`anchors` is empty when there was no cold start. `provisional` is true when a weak anchor, or no scored
+reference, put the ranks in doubt. Return `done: <run-dir>/wsjf/result.json`.
 
 ## Writing a block into a description
 
