@@ -7,13 +7,14 @@ import { describe, test } from 'node:test';
 import { promisify } from 'node:util';
 
 import {
+  checkLedgerChange,
   checkStamp,
   LEDGER_MARKER,
   parseLedger,
   renderLedger,
 } from '../../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs';
 
-// review-change's ledger script (MEI-216, AC13-AC15).
+// review-change's ledger script (MEI-216, AC13-AC15; MEI-218, AC7-AC9).
 
 const CLI = new URL('../../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs', import.meta.url).pathname;
 const run = promisify(execFile);
@@ -154,6 +155,69 @@ describe('ledger.mjs CLI', () => {
     await run('node', [CLI, 'stamp', '--report', report, '--commit', 'a'.repeat(40)]);
     await assert.rejects(run('node', [CLI, 'stamp', '--report', report, '--commit', 'c'.repeat(40)]), (error) => {
       assert.match(error.stderr, /stale/);
+      return true;
+    });
+  });
+});
+
+describe('checkLedgerChange', () => {
+  const before = [FINDINGS[0], { ...FINDINGS[1], status: 'none', reason: '', verdict: 'open', round: 1 }];
+  const edit = (id, patch, list = before) => list.map((f) => (f.id === id ? { ...f, ...patch } : f));
+
+  test('AC9: passes when only the implementer\'s status and reason changed, by implementer', () => {
+    const after = edit('F1', { status: 'fixed', reason: 'Loop bound corrected.' });
+    assert.deepEqual(checkLedgerChange(before, after, 'implementer'), { ok: true, problems: [] });
+  });
+
+  test('AC7: fails, naming the finding, when a verdict changed by implementer', () => {
+    const result = checkLedgerChange(before, edit('F1', { status: 'fixed', verdict: 'closed' }), 'implementer');
+    assert.equal(result.ok, false);
+    assert.match(result.problems.join('\n'), /F1: Verdict changed/);
+  });
+
+  test('AC7: fails when the implementer changes the round or a reviewer\'s field', () => {
+    assert.match(checkLedgerChange(before, edit('F1', { round: 2 }), 'implementer').problems.join(), /F1: Round changed/);
+    assert.match(checkLedgerChange(before, edit('F2', { severity: 'Important' }), 'implementer').problems.join(), /F2: Severity changed/);
+  });
+
+  test('AC8: fails, naming the finding, when it is missing from the newer ledger', () => {
+    for (const by of ['implementer', 'review']) {
+      const result = checkLedgerChange(before, [before[0]], by);
+      assert.equal(result.ok, false);
+      assert.match(result.problems.join('\n'), /F2: missing from the newer ledger/);
+    }
+  });
+
+  test('a finding added by the implementer fails; a review round may add one', () => {
+    const added = [...before, { ...FINDINGS[0], id: 'F3' }];
+    assert.match(checkLedgerChange(before, added, 'implementer').problems.join(), /F3: added/);
+    assert.equal(checkLedgerChange(before, added, 'review').ok, true);
+  });
+
+  test('a review round may change a verdict and its round, but not the implementer\'s status or reason', () => {
+    assert.equal(checkLedgerChange(before, edit('F1', { verdict: 'closed', round: 2 }), 'review').ok, true);
+    const result = checkLedgerChange(before, edit('F1', { status: 'fixed', reason: 'x' }), 'review');
+    assert.match(result.problems.join('\n'), /F1: Status changed/);
+    assert.match(result.problems.join('\n'), /F1: Reason changed/);
+  });
+
+  test('--by must be review or implementer', () => {
+    assert.throws(() => checkLedgerChange(before, before, 'robot'), /--by must be review or implementer/);
+  });
+
+  test('CLI: check exits zero when clean and non-zero naming the finding', async () => {
+    const write = async (name, findings) => {
+      const dir = await mkdtemp(join(tmpdir(), 'ledger-'));
+      const path = join(dir, name);
+      await writeFile(path, renderLedger(findings));
+      return path;
+    };
+    const b = await write('before.md', before);
+    const good = await write('good.md', edit('F1', { status: 'fixed', reason: 'ok' }));
+    const bad = await write('bad.md', edit('F1', { verdict: 'closed' }));
+    await run('node', [CLI, 'check', '--before', b, '--after', good, '--by', 'implementer']);
+    await assert.rejects(run('node', [CLI, 'check', '--before', b, '--after', bad, '--by', 'implementer']), (error) => {
+      assert.match(error.stderr, /F1: Verdict changed/);
       return true;
     });
   });

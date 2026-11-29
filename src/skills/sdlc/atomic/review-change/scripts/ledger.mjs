@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 
 // The bookkeeping half of the review-change skill: renders the findings ledger as markdown, parses
-// it back (failing on a malformed block and naming the finding), and checks that the verification
-// report was stamped with the commit under review. The findings themselves are judged by the
+// it back (failing on a malformed block and naming the finding), checks that the verification
+// report was stamped with the commit under review, and checks that a ledger changed between two
+// rounds only in the columns its author owns. The findings themselves are judged by the
 // reviewers and validators the skill starts; nothing here reviews anything.
 
 import { readFile } from 'node:fs/promises';
@@ -119,6 +120,39 @@ export function checkStamp(report, commit) {
   return { ok: true, reported };
 }
 
+// Who may change which field between two versions of a ledger. The implementer owns the status and
+// the reason; the review owns the verdict and the round, and may add findings. Everything else is
+// fixed once written, and no finding is ever removed: a closed one stays, with its verdict.
+const OWNED = {
+  implementer: ['status', 'reason'],
+  review: ['verdict', 'round'],
+};
+
+/** Compares two versions of a ledger. `by` is `review` or `implementer`; returns every problem found. */
+export function checkLedgerChange(before, after, by) {
+  if (!Object.hasOwn(OWNED, by)) throw new Error('--by must be review or implementer');
+  const problems = [];
+  const later = new Map(after.map((finding) => [finding.id, finding]));
+
+  for (const old of before) {
+    const next = later.get(old.id);
+    if (!next) {
+      problems.push(`${old.id}: missing from the newer ledger`);
+      continue;
+    }
+    for (const { key, label } of FIELDS) {
+      if (!OWNED[by].includes(key) && old[key] !== next[key]) {
+        problems.push(`${old.id}: ${label} changed from "${old[key]}" to "${next[key]}", which ${by} may not do`);
+      }
+    }
+  }
+  if (by === 'implementer') {
+    const known = new Set(before.map((finding) => finding.id));
+    for (const finding of after) if (!known.has(finding.id)) problems.push(`${finding.id}: added, which implementer may not do`);
+  }
+  return { ok: problems.length === 0, problems };
+}
+
 function parseOptions(args) {
   const options = {};
   for (let i = 0; i < args.length; i += 2) {
@@ -131,7 +165,9 @@ function parseOptions(args) {
 const USAGE = `Usage:
   ledger.mjs render --input <findings.json>      write the ledger markdown to stdout
   ledger.mjs parse  --input <ledger.md>          write the findings as JSON; fail on a malformed block
-  ledger.mjs stamp  --report <report.md> --commit <sha>   fail unless the report ran on that commit`;
+  ledger.mjs stamp  --report <report.md> --commit <sha>   fail unless the report ran on that commit
+  ledger.mjs check  --before <ledger.md> --after <ledger.md> --by review|implementer
+                                                 fail, naming each finding, when a field changed that --by does not own`;
 
 export async function main(argv) {
   const [command, ...rest] = argv;
@@ -150,6 +186,16 @@ export async function main(argv) {
     const result = checkStamp(await readFile(options.report, 'utf8'), options.commit);
     if (!result.ok) throw new Error(result.message);
     return `ok: report ran on ${result.reported}`;
+  }
+  if (command === 'check') {
+    if (!options.before || !options.after || !options.by) {
+      throw new Error('check needs --before <ledger.md> --after <ledger.md> --by review|implementer');
+    }
+    const before = parseLedger(await readFile(options.before, 'utf8'));
+    const after = parseLedger(await readFile(options.after, 'utf8'));
+    const result = checkLedgerChange(before, after, options.by);
+    if (!result.ok) throw new Error(result.problems.join('\n'));
+    return `ok: only ${OWNED[options.by].join(' and ')} changed`;
   }
   throw new Error(USAGE);
 }
