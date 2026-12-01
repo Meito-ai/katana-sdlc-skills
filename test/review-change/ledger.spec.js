@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { execFile, spawn } from 'node:child_process';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
@@ -18,6 +18,16 @@ import {
 
 const CLI = new URL('../../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs', import.meta.url).pathname;
 const run = promisify(execFile);
+
+// Runs the CLI with `input` on stdin; rejects with the exit code and stderr on failure.
+const runWithStdin = (args, input) =>
+  new Promise((resolve, reject) => {
+    const child = spawn('node', [CLI, ...args]);
+    let stderr = '';
+    child.stderr.on('data', (chunk) => (stderr += chunk));
+    child.on('close', (code) => (code === 0 ? resolve() : reject({ code, stderr })));
+    child.stdin.end(input);
+  });
 
 const FINDINGS = [
   {
@@ -133,12 +143,62 @@ describe('ledger.mjs CLI', () => {
     return path;
   }
 
-  test('render then parse round-trips through files', async () => {
-    const input = await file('findings.json', JSON.stringify(FINDINGS));
-    const { stdout: markdown } = await run('node', [CLI, 'render', '--input', input]);
-    const ledger = await file('ledger.md', markdown);
+  test('MEI-225 AC6: render reads the findings on stdin and writes the ledger to --output, which parse reads back', async () => {
+    const ledger = join(await mkdtemp(join(tmpdir(), 'ledger-')), 'ledger.md');
+    await runWithStdin(['render', '--output', ledger], JSON.stringify(FINDINGS));
     const { stdout } = await run('node', [CLI, 'parse', '--input', ledger]);
     assert.deepEqual(JSON.parse(stdout), FINDINGS);
+  });
+
+  test('MEI-225 AC3: render overwrites a file already at --output', async () => {
+    const ledger = await file('ledger.md', 'an older ledger\n');
+    await runWithStdin(['render', '--output', ledger], JSON.stringify(FINDINGS));
+    assert.equal(await readFile(ledger, 'utf8'), renderLedger(FINDINGS));
+  });
+
+  test('MEI-225 AC4: render leaves --output as it was when a finding is malformed', async () => {
+    const ledger = await file('ledger.md', 'an older ledger\n');
+    await assert.rejects(runWithStdin(['render', '--output', ledger], JSON.stringify([{ ...FINDINGS[0], severity: 'Huge' }])), (error) => {
+      assert.match(error.stderr, /F1: Severity must be one of/);
+      return true;
+    });
+    assert.equal(await readFile(ledger, 'utf8'), 'an older ledger\n');
+  });
+
+  test('MEI-225 AC6: render with nothing on stdin fails, naming what it needs, and writes nothing', async () => {
+    const ledger = await file('ledger.md', 'an older ledger\n');
+    await assert.rejects(runWithStdin(['render', '--output', ledger], ''), (error) => {
+      assert.match(error.stderr, /render needs the findings as JSON on stdin/);
+      return true;
+    });
+    assert.equal(await readFile(ledger, 'utf8'), 'an older ledger\n');
+  });
+
+  test('MEI-225 AC4: render --before writes a re-review ledger that changed only what a review owns', async () => {
+    const before = await file('before.md', renderLedger([{ ...FINDINGS[0], status: 'fixed', reason: 'abc1234 reads the last item' }]));
+    const output = join(await mkdtemp(join(tmpdir(), 'ledger-')), 'ledger.md');
+    const closed = [{ ...FINDINGS[0], status: 'fixed', reason: 'abc1234 reads the last item', verdict: 'closed', round: 2 }];
+    await runWithStdin(['render', '--output', output, '--before', before], JSON.stringify(closed));
+    assert.equal(await readFile(output, 'utf8'), renderLedger(closed));
+  });
+
+  test('MEI-225 AC4: render --before leaves --output as it was when the round changed what a review does not own', async () => {
+    const before = await file('before.md', renderLedger([FINDINGS[0]]));
+    const output = await file('ledger.md', 'an older ledger\n');
+    const rewritten = [{ ...FINDINGS[0], status: 'answered', reason: 'not a bug' }];
+    await assert.rejects(runWithStdin(['render', '--output', output, '--before', before], JSON.stringify(rewritten)), (error) => {
+      assert.match(error.stderr, /F1: Status changed from "none" to "answered", which review may not do/);
+      return true;
+    });
+    assert.equal(await readFile(output, 'utf8'), 'an older ledger\n');
+  });
+
+  test('MEI-225 AC6: render takes no input file', async () => {
+    const input = await file('findings.json', JSON.stringify(FINDINGS));
+    await assert.rejects(run('node', [CLI, 'render', '--input', input]), (error) => {
+      assert.match(error.stderr, /render needs --output <ledger\.md>, with the findings on stdin/);
+      return true;
+    });
   });
 
   test('parse exits non-zero naming the malformed finding', async () => {

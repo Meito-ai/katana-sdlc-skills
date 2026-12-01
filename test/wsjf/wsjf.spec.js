@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -18,6 +18,18 @@ import {
 
 const CLI_PATH = new URL('../../src/skills/sdlc/atomic/wsjf/scripts/wsjf.mjs', import.meta.url).pathname;
 const run = promisify(execFile);
+
+// Runs the CLI with `input` on stdin; resolves with stdout, rejects with the exit code and stderr.
+const runWithStdin = (args, input) =>
+  new Promise((resolve, reject) => {
+    const child = spawn('node', [CLI_PATH, ...args]);
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (chunk) => (stdout += chunk));
+    child.stderr.on('data', (chunk) => (stderr += chunk));
+    child.on('close', (code) => (code === 0 ? resolve(stdout) : reject({ code, stderr })));
+    child.stdin.end(input);
+  });
 
 const SCORES = { bv: 8, rroe: 3, tc: 5, size: 5, scored: '2026-10-24' };
 
@@ -173,6 +185,28 @@ describe('cli', () => {
     const { stdout } = await run('node', [CLI_PATH, 'rank', '--input', input, '--today', '2026-10-24']);
     assert.match(stdout, /\| 1 \| \*\*ENG-2 New epic\*\* \| 13 \| 5 \| 8 \| 144 \| 8 \| 18\.0 \| 2026-10-24 \| target \|/);
     assert.match(stdout, /\| 2 \| ENG-1 Reference \|/);
+  });
+
+  test('MEI-225 AC6: rank reads the items on stdin when no --input is passed', async () => {
+    const stdout = await runWithStdin(
+      ['rank', '--today', '2026-10-24', '--format', 'json'],
+      JSON.stringify([
+        { id: 'ENG-1', title: 'Reference', description: renderWsjfBlock(SCORES) },
+        { id: 'ENG-2', title: 'New epic', target: true, bv: 13, rroe: 5, tc: 8, size: 8 },
+      ]),
+    );
+    assert.deepEqual(
+      JSON.parse(stdout).ranked.map(({ id, rank }) => [id, rank]),
+      [['ENG-2', 1], ['ENG-1', 2]],
+    );
+  });
+
+  test('MEI-225 AC6: rank with no --input and nothing on stdin fails, naming what it needs', async () => {
+    await assert.rejects(runWithStdin(['rank'], ''), (error) => {
+      assert.equal(error.code, 1);
+      assert.match(error.stderr, /rank needs --input <items\.json> or the items as JSON on stdin/);
+      return true;
+    });
   });
 
   test('upsert writes the block into a description file', async () => {

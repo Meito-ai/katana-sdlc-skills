@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
@@ -71,15 +71,8 @@ async function createFixture({ body = '', localHead = HEAD_SHA, prHead = HEAD_SH
     JSON.stringify({ body, headRefOid: prHead, number: 42, url: 'https://github.com/example/repo/pull/42' }),
   );
 
-  const runDir = join(directory, 'run');
-  const contentPath = join(runDir, 'visual-pr', 'content.md');
-  await mkdir(join(runDir, 'visual-pr'), { recursive: true });
-  await writeFile(contentPath, CONTENT);
-
   return {
-    contentPath,
     directory,
-    runDir,
     env: {
       ...process.env,
       FAKE_IO: directory,
@@ -89,15 +82,15 @@ async function createFixture({ body = '', localHead = HEAD_SHA, prHead = HEAD_SH
   };
 }
 
-function runCli(args, env) {
-  return spawnSync(process.execPath, [CLI_PATH, ...args], { encoding: 'utf8', env });
+function runCli(args, env, input = CONTENT) {
+  return spawnSync(process.execPath, [CLI_PATH, ...args], { encoding: 'utf8', env, input });
 }
 
 describe('write', () => {
   test('puts a stamped block above the author text of a description without one', async () => {
     const fixture = await createFixture({ body: 'Closes #12.' });
 
-    const result = runCli(['write', '--run-dir', fixture.runDir], fixture.env);
+    const result = runCli(['write'], fixture.env);
 
     assert.equal(result.status, 0, result.stderr);
     const edited = await readFile(join(fixture.directory, 'edited.md'), 'utf8');
@@ -112,7 +105,7 @@ describe('write', () => {
     const body = `Author intro.\n\n${BLOCK_START}\nstale\n${BLOCK_END}\n\nAuthor outro.`;
     const fixture = await createFixture({ body });
 
-    const result = runCli(['write', '--run-dir', fixture.runDir], fixture.env);
+    const result = runCli(['write'], fixture.env);
 
     assert.equal(result.status, 0, result.stderr);
     const edited = await readFile(join(fixture.directory, 'edited.md'), 'utf8');
@@ -125,7 +118,7 @@ describe('write', () => {
   test('refuses to stamp a sha the PR head does not carry', async () => {
     const fixture = await createFixture({ localHead: 'f'.repeat(40) });
 
-    const result = runCli(['write', '--run-dir', fixture.runDir], fixture.env);
+    const result = runCli(['write'], fixture.env);
 
     assert.equal(result.status, 1);
     assert.match(result.stderr, /^visual-pr: blocked: local HEAD fffffff is not the PR head a1b2c3d — push first\./);
@@ -133,39 +126,38 @@ describe('write', () => {
 
   test('reports a contract violation without editing the description', async () => {
     const fixture = await createFixture();
-    await writeFile(fixture.contentPath, CONTENT.replace('**Door:** two-way', '**Door:** maybe'));
 
-    const result = runCli(['write', '--run-dir', fixture.runDir], fixture.env);
+    const result = runCli(['write'], fixture.env, CONTENT.replace('**Door:** two-way', '**Door:** maybe'));
 
     assert.equal(result.status, 1);
     assert.match(result.stderr, /^visual-pr: ## Merge Danger needs a line \*\*Door:\*\*/);
     await assert.rejects(readFile(join(fixture.directory, 'edited.md'), 'utf8'), { code: 'ENOENT' });
   });
 
-  test('returns blocked: missing run-dir when no run directory is passed', async () => {
+  test('reads the content on stdin, and returns blocked: missing content when there is none', async () => {
     const fixture = await createFixture();
 
-    const result = runCli(['write'], fixture.env);
+    const result = runCli(['write'], fixture.env, '');
 
     assert.equal(result.status, 1);
-    assert.equal(result.stderr, 'visual-pr: blocked: missing run-dir\n');
+    assert.equal(result.stderr, 'visual-pr: blocked: missing content (pipe it on stdin)\n');
+    await assert.rejects(readFile(join(fixture.directory, 'edited.md'), 'utf8'), { code: 'ENOENT' });
   });
 
-  test('returns blocked: missing the content when the run directory holds none', async () => {
+  test('takes no run directory', async () => {
     const fixture = await createFixture();
-    await rm(fixture.contentPath);
 
-    const result = runCli(['write', '--run-dir', fixture.runDir], fixture.env);
+    const result = runCli(['write', '--run-dir', fixture.directory], fixture.env);
 
     assert.equal(result.status, 1);
-    assert.equal(result.stderr, `visual-pr: blocked: missing ${fixture.contentPath}\n`);
+    assert.match(result.stderr, /^visual-pr: Usage: cli\.mjs write \[--pr <number>\] < content\.md/);
   });
 
   test('returns blocked: missing pull request when the branch has none', async () => {
     const fixture = await createFixture();
     await writeFile(join(fixture.directory, 'no-pr'), '');
 
-    const result = runCli(['write', '--run-dir', fixture.runDir], fixture.env);
+    const result = runCli(['write'], fixture.env);
 
     assert.equal(result.status, 1);
     assert.equal(result.stderr, 'visual-pr: blocked: missing pull request (none for the current branch; pass --pr <number>)\n');
@@ -174,7 +166,7 @@ describe('write', () => {
   test('returns blocked with the reason when a marker is broken, and edits nothing', async () => {
     const fixture = await createFixture({ body: `Intro.\n\n${BLOCK_START}\nno end marker` });
 
-    const result = runCli(['write', '--run-dir', fixture.runDir], fixture.env);
+    const result = runCli(['write'], fixture.env);
 
     assert.equal(result.status, 1);
     assert.match(result.stderr, /^visual-pr: blocked: The description has 1 start and 0 end visual-pr markers; expected one of each\./);
@@ -185,7 +177,7 @@ describe('write', () => {
     const fixture = await createFixture({ body: 'Closes #12.' });
     const before = await readdir(fixture.directory, { recursive: true });
 
-    const result = runCli(['write', '--run-dir', fixture.runDir], fixture.env);
+    const result = runCli(['write'], fixture.env);
 
     assert.equal(result.status, 0, result.stderr);
     const added = (await readdir(fixture.directory, { recursive: true })).filter((file) => !before.includes(file));
@@ -197,7 +189,7 @@ describe('write', () => {
   test('accepts a package-manager argument separator', async () => {
     const fixture = await createFixture();
 
-    const result = runCli(['write', '--', '--run-dir', fixture.runDir], fixture.env);
+    const result = runCli(['write', '--', '--pr', '42'], fixture.env);
 
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /^done: https:\/\/github\.com\/example\/repo\/pull\/42 \(created the visual-pr block\)\n$/);
@@ -209,6 +201,6 @@ describe('write', () => {
     const result = runCli(['post'], fixture.env);
 
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /^visual-pr: Usage: cli\.mjs write --run-dir <dir>/);
+    assert.match(result.stderr, /^visual-pr: Usage: cli\.mjs write \[--pr <number>\] < content\.md/);
   });
 });

@@ -25,7 +25,7 @@ const STEP_8 = section(BUILD_UP_SPEC, '## 8. Preview and publish');
 
 describe('outcome-framing', () => {
   test('AC1: returns the framed title and card with the list of what changed', () => {
-    assert.match(section(FRAMING, '## Results'), /`done`[^\n]*framed\.md[\s\S]*framed title and card with the list of what changed/);
+    assert.match(section(FRAMING, '## Results'), /`done`: `done: <output>`[\s\S]*framed title and card with the list of what changed/);
     assert.match(section(FRAMING, '## Output block'), /Title:[\s\S]*Description:[\s\S]*Changed:/);
   });
 
@@ -41,6 +41,33 @@ describe('outcome-framing', () => {
   test('takes answers to earlier questions, and has no verification round', () => {
     assert.match(section(FRAMING, '## Inputs'), /\*\*`answers`\*\* \(optional\)/);
     assert.doesNotMatch(FRAMING, /### 7\. Verify/);
+  });
+});
+
+describe('outcome-framing gives its output block through a port (MEI-225)', () => {
+  const outputs = section(FRAMING, '## Outputs').replace(/\s+/g, ' ');
+
+  test('AC1: the output block goes to the required output port', () => {
+    assert.match(outputs, /\*\*`output`\*\* \(required\): the path the output block is written to/);
+  });
+
+  test('AC3, AC4: writes its port only when it ends done, overwriting what is there', () => {
+    assert.match(outputs, /writes its port only when it ends `done`, and overwrites a file already at its path/);
+    assert.match(outputs, /After any other result, the port's path is as the caller left it/);
+  });
+
+  test('AC5: an output that is one of its inputs is blocked', () => {
+    assert.match(section(FRAMING, '## Results'), /`output overwrites <input>` when `output` is the path of `epic` or `answers`/);
+  });
+
+  test('AC8: done names the output', () => {
+    assert.match(section(FRAMING, '### 7. Return'), /Write the \[output block\]\(#output-block\) to `output` and end with\s+`done: <output>`/);
+  });
+
+  test('AC15: build-up-spec passes the epic as a path, binds output, and passes no run directory', () => {
+    assert.match(STEP_6, /run `outcome-framing` with that file as `epic` and\s+`framed\.md` in the same directory as `output`/);
+    assert.match(STEP_6, /run `outcome-framing`\s+again with the same `epic` and `output` and an `answers` file/);
+    assert.doesNotMatch(STEP_6, /run-dir|run directory/);
   });
 });
 

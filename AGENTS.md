@@ -222,10 +222,20 @@ metadata. A skill moves to `atomic/` only when it meets the contract below; `npm
 An atomic skill:
 
 - **Takes every input explicitly**, in an `## Inputs` section: one list item per input, each marked
-  **required** or **optional**. It never infers a missing required input, never asks for it, and ends
-  `blocked: missing <input>`. Whatever a tracker would supply arrives as a file in the run directory.
+  **required** or **optional**. A file is a path the caller chooses, a scalar is a value, several files
+  are a list of paths. It never infers a missing required input, never asks for it, and ends
+  `blocked: missing <input>`. Whatever a tracker would supply arrives as a file at a path the caller
+  passes.
+- **Gives every output through a port**, in an `## Outputs` section: one list item per port, each marked
+  **required** or **optional**, the main one named `output`. The caller passes a path for each port,
+  and the skill writes those paths and nothing else, apart from the side effect its job names (a commit,
+  a PR description). A port may be a directory: the skill writes its files into it, overwriting any of
+  the same name, and leaves the rest alone. It writes its ports only when it ends `done`, overwrites a
+  file already there, and ends `blocked: output overwrites <input>` when a port is one of its inputs. A
+  skill with no port says so. It leaves no scratch file: data between its own steps goes to its scripts
+  on stdin, and a skill that checks the working tree ignores the paths passed to it.
 - **Ends with exactly one result**, named in a `## Results` section:
-  - `done`, with the paths of its outputs (or the URL its job produces);
+  - `done: <main output path>`, or `done: <the URL its job produces>`;
   - `decision needed`, with a question, its options and a recommendation;
   - `blocked`, with a reason.
 
@@ -235,14 +245,12 @@ An atomic skill:
   harness's directory only (`.claude/skills/…`, `.codex/…`). It may call other atomic skills. When
   someone calls it directly, the calling agent shows them its `decision needed` and runs it again with
   their answer. Gates, loops and round limits belong to the flow or orchestrator that calls it.
-- **Writes only into the run directory its caller passes**, apart from the side effect its job names,
-  such as a commit or a PR description. The caller chooses the run directory, so the skill takes it as a
-  required input and never picks a location of its own.
 
 `test/skills/atomic-contract.spec.js` reads the text of every skill in `atomic/` and fails, naming the
 skill and the wording, on a question or gate, a tracker mention, a flow call, a slash command, a
-harness-only path, or a missing Inputs or Results section. Words that negate the wording ("never asks
-the user") pass. `visual-pr` is the reference: its CLI returns `done: <PR url>` or `blocked: <reason>`.
+harness-only path, a missing Inputs, Outputs or Results section, or a run directory. Words that negate
+the wording ("never asks the user") pass, except for a run directory, which fails either way. `visual-pr`
+is the reference: its CLI returns `done: <PR url>` or `blocked: <reason>`.
 
 ### Keeping the README in step
 

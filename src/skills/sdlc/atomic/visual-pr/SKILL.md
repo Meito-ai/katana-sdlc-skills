@@ -24,12 +24,14 @@ of `mattpocock/skills` v1.3.1: the sections and the merge-danger vocabulary come
 
 ## Inputs
 
-- **`run-dir`** (required): the directory the caller passes for this skill's files. The skill writes its
-  content to `<run-dir>/visual-pr/content.md` and nowhere else.
 - **`pr`** (optional): the PR number. Without it, the PR of the current branch.
 
 The PR must already exist and local `HEAD` must be pushed to it: the stamp names the commit the content
 was derived from, and the CLI refuses to write otherwise. The skill never opens a PR and never pushes.
+
+## Outputs
+
+None: its job is the block in the PR description, and it writes no file.
 
 ## Results
 
@@ -37,9 +39,8 @@ The skill ends with exactly one result, the CLI's last line.
 
 - `done`: `done: <PR url>`. The block is written for the current head.
 - `decision needed`: never returned. The content follows from the diff, so there is no choice to hand back.
-- `blocked`: `blocked: <reason>`, from the CLI: `missing run-dir`, `missing pull request`, a head that
-  is not the PR head, or a broken marker. Return the CLI's reason as it is. A `missing <input>` is
-  returned the same way when the caller omits a required input.
+- `blocked`: `blocked: <reason>`, from the CLI: `missing content`, `missing pull request`, a head that
+  is not the PR head, or a broken marker. Return the CLI's reason as it is.
 
 A content error (a missing section, a cap, a Mermaid typo) is not `blocked`: the CLI prints what to fix,
 and the skill fixes the content and runs it again.
@@ -55,24 +56,25 @@ and the skill fixes the content and runs it again.
 
 `<skill-dir>` below is the directory holding this `SKILL.md`, wherever the harness installed it.
 
-1. **Check the inputs.** A missing `run-dir` is `blocked: missing run-dir`.
-2. **Read the change**: the diff against the merge-base and the commits. On a refresh, also read the
+1. **Read the change**: the diff against the merge-base and the commits. On a refresh, also read the
    current block (`gh pr view --json body`).
-3. **Write the content** (below) to `<run-dir>/visual-pr/content.md`.
-4. **Write the block**:
+2. **Compose the content** (below).
+3. **Write the block** by piping the content to the CLI. It is passed on stdin and never saved to a file:
 
    ```bash
-   node <skill-dir>/scripts/cli.mjs write --run-dir <run-dir>
+   node <skill-dir>/scripts/cli.mjs write <<'MARKDOWN'
+   ...the content...
+   MARKDOWN
    ```
 
    Add `--pr <number>` when `pr` was passed.
-5. **Return the result**: the CLI's `done: <PR url>` or `blocked: <reason>`.
+4. **Return the result**: the CLI's `done: <PR url>` or `blocked: <reason>`.
 
-**Refresh** after every push to the PR: steps 2 to 4 again. Derive Summary and Evidence afresh from the
+**Refresh** after every push to the PR: steps 1 to 3 again. Derive Summary and Evidence afresh from the
 whole diff. Carry Merge Danger over unless the new commits change the door or the blast radius.
 
-**Side effects.** The only thing this skill writes outside the run directory is the PR description, and
-inside it only the block. It makes no commit, no push and no other call that changes the PR.
+**Side effects.** The only thing this skill writes is the PR description, and inside it only the block.
+It writes no file, and makes no commit, no push and no other call that changes the PR.
 
 In Claude Code, `scripts/hook.mjs` is a `PostToolUse` hook on `Bash` that catches a missed refresh:
 after a `gh pr create` or `git push`, it tells the agent when the PR's stamp is not `HEAD`.

@@ -7,8 +7,8 @@ description: "Review a committed change in one round on four axes (Spec, Standar
 
 Review one commit range in one round and write down what was found: for each **finding**, its axis, its
 severity, whether its fix needs a choice, its file and line, and its evidence. The findings go into a
-**ledger** in the run directory. The skill reads the repo and writes the ledger. It never edits code,
-never fixes a finding and never asks anyone anything.
+**ledger**, at the path its caller passes. The skill reads the repo and writes the ledger. It never edits
+code, never fixes a finding and never asks anyone anything.
 
 One run is one round, with no limit of its own: whoever calls it decides how many rounds to run. The
 first round reviews the whole diff. Every later round is a **re-review**: the caller passes the commit
@@ -30,8 +30,6 @@ The material was changed.
 
 ## Inputs
 
-- **`run-dir`** (required): the directory the caller passes for this skill's files. The skill writes
-  `<run-dir>/review-change/` and nothing else.
 - **`base`** (required): the ref the change is measured from. The diff is `git diff <base>...HEAD`, the
   merge-base to the current commit.
 - **`verification`** (required): the path of the verification report `verify-change` wrote for this
@@ -40,7 +38,7 @@ The material was changed.
   (see [Re-review](#re-review)); without it the run is the first round.
 - **`ledger`** (optional, but `since` needs it): the path of the ledger the previous round wrote, with the
   implementer's `Status` and `Reason` filled in. The skill never writes to it; it writes its own ledger
-  into the run directory.
+  to `output`.
 - **`issue`** (optional): the path of a file holding the issue, with its acceptance criteria.
 - **`prd`** (optional): the path of a file holding the PRD of the issue's epic.
 - **`adrs`** (optional): the paths of the ADRs, the accepted ones and those proposed on the branch. The
@@ -51,16 +49,25 @@ The material was changed.
 The **spec** is the `issue` and the `prd` together. A missing or unreadable required input ends the run
 as `blocked: missing <input>`. The skill never infers one and never searches the repo for a spec.
 
+## Outputs
+
+- **`output`** (required): the path the ledger is written to, chosen by the caller. It is never the
+  `ledger` input: the next round checks the two versions against each other.
+
+The skill writes its port only when it ends `done`, and overwrites a file already at its path. After any
+other result, the port's path is as the caller left it. It writes no other file.
+
 ## Results
 
 The skill ends with exactly one result, as the last line of its reply.
 
-- `done`: `done: <run-dir>/review-change/ledger.md`. The reply reports the four axes side by side first.
+- `done`: `done: <output>`. The reply reports the four axes side by side first.
   A change with no finding is `done` too: the ledger then holds no block.
 - `decision needed`: never. A finding whose fix needs a choice is marked decision-needed in the ledger,
   and the run still ends `done`; whoever calls the skill takes those findings to a person.
 - `blocked`: `blocked: <reason>`:
-  - `missing <input>`: a required input is absent or unreadable.
+  - `missing <input>`: a required input is absent or unreadable, or no `output` was passed.
+  - `output overwrites <input>`: `output` is the path of one of the inputs.
   - `needs sub-agents`: the harness cannot start sub-agents.
   - `uncommitted changes`: the working tree is not clean.
   - `no changes`: the diff is empty or `base` does not resolve.
@@ -74,17 +81,21 @@ The skill ends with exactly one result, as the last line of its reply.
 
 In this order, ending the run at the first that fails:
 
-1. A required input is missing: `blocked: missing <input>`.  A `since` without a `ledger` is `blocked: missing ledger`.
-2. The harness cannot start sub-agents: `blocked: needs sub-agents`. Review without fresh contexts is
+1. A required input is missing: `blocked: missing <input>`. A `since` without a `ledger` is
+   `blocked: missing ledger`, and no `output` is `blocked: missing output`.
+2. `output` is the path of one of the inputs (`verification`, `ledger`, or a path in `issue`, `prd`,
+   `adrs` or `standards`): `blocked: output overwrites <input>`.
+3. The harness cannot start sub-agents: `blocked: needs sub-agents`. Review without fresh contexts is
    not the same review, so the skill never falls back to reviewing in its own context.
-3. `git status --porcelain` lists anything, tracked or untracked, apart from the run directory itself:
-   `blocked: uncommitted changes`.
-4. `git rev-parse <base>` fails, or `git diff <base>...HEAD` is empty: `blocked: no changes`.
-5. `since` was passed and `git merge-base --is-ancestor <since> HEAD` fails, or `since` does not
+4. `git status --porcelain` lists anything, tracked or untracked, apart from the paths passed to the
+   skill and anything inside a passed directory: `blocked: uncommitted changes`. A caller may keep its
+   files in the worktree.
+5. `git rev-parse <base>` fails, or `git diff <base>...HEAD` is empty: `blocked: no changes`.
+6. `since` was passed and `git merge-base --is-ancestor <since> HEAD` fails, or `since` does not
    resolve: `blocked: since is not in history`. Nothing is reviewed against a commit the branch does not
    contain.
-6. `since` was passed and `ledger.mjs parse` rejects the `ledger`: `blocked: malformed ledger`.
-7. The stamp check fails: `blocked: verification is stale`.
+7. `since` was passed and `ledger.mjs parse` rejects the `ledger`: `blocked: malformed ledger`.
+8. The stamp check fails: `blocked: verification is stale`.
 
    ```bash
    node <skill-dir>/scripts/ledger.mjs stamp --report <verification> --commit "$(git rev-parse HEAD)"
@@ -220,7 +231,8 @@ they come from; the reply says how many were dropped.
 
 Give the surviving findings the IDs `F1`, `F2`, ... in the order Spec, Standards, Correctness,
 Security. With `since`, the new findings continue after the highest ID in the ledger, and the ledger
-written is the previous one with this round's changes applied (see [Re-review](#re-review)). Write them as JSON to `<run-dir>/review-change/findings.json`, one object per finding:
+written is the previous one with this round's changes applied (see [Re-review](#re-review)). Write them
+as JSON, one object per finding. They are passed to the script on stdin and are not saved to a file:
 
 ```json
 { "id": "F1", "axis": "Correctness", "severity": "Important", "decisionNeeded": false,
@@ -229,28 +241,36 @@ written is the previous one with this round's changes applied (see [Re-review](#
 ```
 
 A new finding has `status: none`, an empty `reason`, `verdict: open` and `round: 1`: the implementer's
-columns are blank and the reviewer has not closed anything. Render the ledger and read it back:
+columns are blank and the reviewer has not closed anything. Render the ledger to `output` by piping
+the findings in, then read it back:
 
 ```bash
-node <skill-dir>/scripts/ledger.mjs render --input <run-dir>/review-change/findings.json > <run-dir>/review-change/ledger.md
-node <skill-dir>/scripts/ledger.mjs parse --input <run-dir>/review-change/ledger.md
+node <skill-dir>/scripts/ledger.mjs render --output <output> <<'JSON'
+[ ...the findings... ]
+JSON
+node <skill-dir>/scripts/ledger.mjs parse --input <output>
 ```
 
-With `since`, also check that this round changed only what a review owns:
+With `since`, pass the previous ledger too, so the script checks that this round changed only what a
+review owns:
 
 ```bash
-node <skill-dir>/scripts/ledger.mjs check --before <ledger> --after <run-dir>/review-change/ledger.md --by review
+node <skill-dir>/scripts/ledger.mjs render --output <output> --before <ledger> <<'JSON'
+[ ...the findings... ]
+JSON
 ```
 
-When a script fails, fix the finding it names and run it again. The skill ends `done` only with a
-ledger the script parses.
+The script writes `output` only when every finding is in its fixed shape, and with `--before` it
+refuses to write `output` when this round changed a column a review does not own. So `output` is never
+left half-done. When the script fails, fix the finding it names and run it again. The skill ends
+`done` only with a ledger the script wrote.
 
 ### 7. Report
 
 Reply with the four axes **side by side**, each under its own heading in the order Spec, Standards,
 Correctness, Security: the findings of that axis, or `no findings`, or `skipped, no spec was passed`.
 With `since`, add one line saying how many findings this round closed and how many stay open. Never merge the axes, never rank one against another and never name a winner across them. End with one
-line per axis giving its count and its worst finding, then `done: <run-dir>/review-change/ledger.md`.
+line per axis giving its count and its worst finding, then `done: <output>`.
 
 ## Re-review
 
@@ -284,15 +304,15 @@ reviewers, these validators are given the finding's `Status` and `Reason`, since
 
 A finding that closes gets `Verdict: closed` and `Round:` this round; one that stays open keeps its
 round. The `Status` and `Reason` columns are copied unchanged, since the implementer owns them, and no
-finding is ever removed. `ledger.mjs check --by review` fails the run's ledger when either rule is
+finding is ever removed. `ledger.mjs render --before` refuses the run's ledger when either rule is
 broken, and when a finding closes without a `fixed` or `answered` status, reopens, or changes round with
-no verdict change; the same command with `--by implementer` is what the caller runs on the implementer's edit.
+no verdict change; `ledger.mjs check --by implementer` is what the caller runs on the implementer's edit.
 
 New findings from this round's diff join the ledger as in a first round, with `Round:` this round.
 
 ## Ledger
 
-`<run-dir>/review-change/ledger.md` is markdown with one fixed block per finding, and
+The ledger is markdown with one fixed block per finding, and
 [`scripts/ledger.mjs`](scripts/ledger.mjs) is the only thing that writes or reads it:
 
 ```

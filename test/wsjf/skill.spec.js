@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 
-// The text of wsjf and of the three flows that call it (MEI-213, AC1-AC6). The atomic contract spec
-// (test/skills/atomic-contract.spec.js) covers AC7; wsjf.spec.js covers the script (AC8).
+// The text of wsjf and of the three flows that call it (MEI-213, AC1-AC6; MEI-225, AC3-AC8 and AC15). The atomic
+// contract spec (test/skills/atomic-contract.spec.js) covers MEI-213 AC7; wsjf.spec.js covers the script (MEI-213 AC8).
 
 const SKILLS = new URL('../../src/skills/sdlc/', import.meta.url);
 const read = (path) => readFileSync(new URL(path, SKILLS), 'utf8');
@@ -52,6 +52,46 @@ describe('wsjf takes its inputs and returns its result', () => {
   });
 });
 
+describe('wsjf takes its inputs as paths and gives its result through a port (MEI-225)', () => {
+  const inputs = WSJF.slice(WSJF.indexOf('## Inputs'), WSJF.indexOf('## Outputs'));
+  const outputs = WSJF.slice(WSJF.indexOf('## Outputs'), WSJF.indexOf('## Results'));
+  const results = WSJF.slice(WSJF.indexOf('## Results'), WSJF.indexOf('## What gets scored'));
+
+  test('AC7: targets, reference items and overrides are paths the caller passes', () => {
+    for (const input of ['targets', 'reference-items', 'overrides']) {
+      assert.match(inputs, new RegExp(`\\*\\*\`${input}\`\\*\\* \\((?:required|optional)\\): the path of a JSON file`), `${input} is not a path`);
+    }
+  });
+
+  test('AC1: the result goes to the required output port', () => {
+    assert.match(outputs, /\*\*`output`\*\* \(required\): the path the result is written to/);
+  });
+
+  test('AC3, AC4: writes its port only when it ends done, overwriting what is there', () => {
+    assert.match(outputs, /writes its port only when it ends `done`, and overwrites a file already at its path/);
+    assert.match(outputs, /After any other result, the port's path is as the caller left it/);
+  });
+
+  test('AC5: an output that is one of its inputs is blocked', () => {
+    const step = WSJF.slice(WSJF.indexOf('### 1. Check the inputs'), WSJF.indexOf('### 2. Reference set'));
+    assert.match(step, /When `output` is the path of `targets`, `reference-items` or `overrides`, the run ends `blocked: output overwrites <input>`/);
+    assert.match(results, /`blocked: output overwrites <input>`/);
+  });
+
+  test('AC6: leaves no file between its steps: the ranked items go to the script on stdin', () => {
+    const rank = WSJF.slice(WSJF.indexOf('### 5. Rank'), WSJF.indexOf('### 6. Write the result'));
+    assert.match(rank, /wsjf\.mjs rank --today <today> --format json <<'JSON'/);
+    assert.match(rank, /passed on stdin and not saved to a file/);
+    assert.match(WSJF, /wsjf\.mjs rank --input <reference-items> --today <today> --format json/);
+    assert.doesNotMatch(WSJF, /ranked\.json|scratch/);
+  });
+
+  test('AC8: done names the output', () => {
+    assert.match(results, /`done`: `done: <output>`/);
+    assert.match(WSJF, /Return `done: <output>`/);
+  });
+});
+
 describe('the flows that call wsjf', () => {
   for (const name of CALLERS) {
     const text = flat(`flows/${name}/SKILL.md`);
@@ -66,6 +106,12 @@ describe('the flows that call wsjf', () => {
       assert.match(text, /anchor's current description/);
       assert.match(text, /\*\*Update an item\*\*\)[^.]*`upsert`/);
       assert.match(text, /WSJF block `wsjf` returned/);
+    });
+
+    test(`MEI-225 AC15: ${name} passes wsjf its inputs as paths, binds output, and passes no run directory`, () => {
+      assert.match(text, /invoke `wsjf`[^.]*with those files as `reference-items` and `targets`/);
+      assert.match(text, /`result\.json` in the same directory as `output`/);
+      assert.doesNotMatch(text, /run-dir|run directory/);
     });
 
     test(`${name} shows the score from result.json in its preview and sends an edit back through overrides`, () => {

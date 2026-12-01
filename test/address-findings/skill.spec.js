@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 
-// The text of address-findings (MEI-217, AC1-AC4). The ledger script's own spec is address.spec.js; the
-// atomic contract spec (test/skills/atomic-contract.spec.js) covers AC5.
+// The text of address-findings (MEI-217, AC1-AC4; MEI-225, AC3-AC5, AC8, AC10 and AC14). The ledger script's own spec is
+// address.spec.js; the atomic contract spec (test/skills/atomic-contract.spec.js) covers MEI-217 AC5.
 
 const DIR = new URL('../../src/skills/sdlc/atomic/address-findings/', import.meta.url);
 const TEXT = readFileSync(new URL('SKILL.md', DIR), 'utf8').replace(/\s+/g, ' ');
@@ -22,7 +22,7 @@ describe('address-findings', () => {
     assert.match(step, /Give each exactly one outcome/);
     for (const status of ['fixed', 'answered', 'escalated']) assert.match(step, new RegExp(`\`${status}\``));
     assert.match(step, /The reason starts with the commit's short sha/);
-    assert.match(section('4. Record'), /address\.mjs apply --ledger <ledger> --output/);
+    assert.match(section('4. Record'), /address\.mjs apply --ledger <ledger> --output <output> <<'JSON'/);
   });
 
   test('AC2: a decision-needed finding is recorded as escalated', () => {
@@ -38,5 +38,37 @@ describe('address-findings', () => {
   test('AC4: no ledger ends blocked: missing ledger', () => {
     const step = section('1. Preconditions');
     assert.match(step, /With no ledger passed, that is `blocked: missing ledger`/);
+  });
+});
+
+describe('address-findings gives its ledger through a port (MEI-225)', () => {
+  test('AC1: the addressed ledger goes to the required output port, and only a missing one blocks', () => {
+    assert.match(section('Outputs'), /\*\*`output`\*\* \(required\): the path the addressed ledger is written to/);
+    assert.match(section('Results'), /a required input is absent or unreadable, or no `output` was passed/);
+  });
+
+  test('AC3, AC4: writes its port only when it ends done, overwriting what is there', () => {
+    const outputs = section('Outputs');
+    assert.match(outputs, /writes its port only when it ends `done`, and overwrites a file already at its path/);
+    assert.match(outputs, /After any other result, the port's path is as the caller left it/);
+  });
+
+  test('AC5: an output that is one of its inputs is blocked', () => {
+    assert.match(section('1. Preconditions'), /`output` is the path of one of the inputs[^.]*: `blocked: output overwrites <input>`/);
+    assert.match(section('Results'), /`output overwrites <input>`/);
+  });
+
+  test('AC8: done names the output', () => {
+    assert.match(section('Results'), /`done`: `done: <output>`/);
+    assert.match(section('5. Report'), /Then `done: <output>`/);
+  });
+
+  test('AC10: the clean-tree check ignores the paths passed to it', () => {
+    assert.match(section('1. Preconditions'), /apart from the paths passed to the skill and anything inside a passed directory: `blocked: uncommitted changes`/);
+  });
+
+  test('AC14: a fix commit stages only the files that fix changed', () => {
+    assert.match(section('3. Address'), /stage only the files the fix changed, by name/i);
+    assert.match(section('3. Address'), /never `git add -A`, `git add \.` or `git commit -a`/);
   });
 });

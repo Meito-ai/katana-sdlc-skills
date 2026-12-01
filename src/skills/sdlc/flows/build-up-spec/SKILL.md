@@ -179,15 +179,15 @@ decisions and key interfaces.
 
 ## 6. Frame the outcome
 
-- **Epic**: write the draft card (see [templates](templates.md)) to a scratch directory chosen for this run (`<run-dir>`, never inside the repo) as
-  `epic.md`, title first, and run `outcome-framing` with that file as `epic` and the directory as
-  `run-dir`. It never asks
-  anyone, so it returns one of three results:
+- **Epic**: write the draft card (see [templates](templates.md)) to a fresh `mktemp -d` directory for
+  this run, never inside the repo, as `epic.md`, title first, and run `outcome-framing` with that file as `epic` and
+  `framed.md` in the same directory as `output`. It never asks anyone, so it returns one of three
+  results:
   - `done: <path>`: take the title and description from the output block in that file.
   - `decision needed`: do not ask the user here. Keep the question, its options and its
     recommendation for step 8's preview. So the preview has a framing to show, run `outcome-framing`
-    again with an `answers` file holding the recommended option, take that output block, and mark it
-    provisional.
+    again with the same `epic` and `output` and an `answers` file in that directory holding the
+    recommended option, take that output block, and mark it provisional.
   - `blocked: <reason>`: stop and report the reason.
 
   Step 8's preview is where the framing is checked. If the user rejects the rewrite there, keep the
@@ -203,10 +203,11 @@ Done when the epic has a framed title and card, or the issue's parent is settled
   reads or writes the tracker. First **fetch the reference items** through `issue-tracker`: the
   `WSJF scope:` line (read where [Tracker lines](../issue-tracker/SKILL.md#tracker-lines) says it
   lives), and the open items at the draft's level in that scope, with their descriptions (**Search**).
-  With no line, use the item's target. Write them to `<run-dir>/wsjf/references.json`, the draft (id or
-  a key, title, description) to `targets.json`, and invoke `wsjf` with the level, today's date and the
-  run directory, a fresh `mktemp -d` directory for this run. Its `done` names `result.json`; step 8's preview is
-  where the score is checked. This also applies to an item refined in place, because step 8 rewrites its
+  With no line, use the item's target. Write them to `references.json` and the draft (id or a key,
+  title, description) to `targets.json`, in a fresh `mktemp -d` directory for this run, and invoke `wsjf`
+  with those files as `reference-items` and `targets`, the level, today's date, and `result.json` in
+  the same directory as `output`. Its `done` names `result.json`; step 8's preview is where the score is
+  checked. This also applies to an item refined in place, because step 8 rewrites its
   description. `blocked: missing reference items` means the scope holds no open item: report it and
   leave the item without a score.
 - **A task**: no score. Its `## WSJF` section reads `Inherits <epic>'s priority.`
