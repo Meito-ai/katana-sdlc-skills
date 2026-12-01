@@ -37,8 +37,8 @@ describe('visual-pr gives no output but the PR block', () => {
 describe('the flow that calls visual-pr', () => {
   const caller = readFileSync(new URL('../../src/skills/sdlc/flows/implement-issue/SKILL.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
 
-  test('AC15: implement-issue writes the description with visual-pr and passes it no run directory', () => {
-    assert.match(caller, /write its description with `visual-pr` when installed/);
+  test('AC15: implement-issue runs visual-pr on the PR it opened and passes it no run directory', () => {
+    assert.match(caller, /when `visual-pr` is installed, run `visual-pr` with `pr` set to the PR's number/);
     assert.doesNotMatch(caller, /run-dir|run directory/);
   });
 });

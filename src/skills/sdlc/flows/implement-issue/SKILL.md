@@ -1,10 +1,10 @@
 ---
 name: implement-issue
-description: "Take one issue to an open PR: triage whether its design is settled, settle it behind an approval gate when it is not, build test-first at the issue's testing seams, review, bring the docs up to date, and open the PR. Use when asked to implement or pick up an issue or an epic, or to make a trivial change described in text."
+description: "Take one issue to an open PR: triage whether its design is settled, settle it behind an approval gate when it is not, build test-first at the issue's testing seams, bring the docs up to date, verify and review the change in up to three rounds of fixes, and open the PR with the findings left open and the evidence. Use when asked to implement or pick up an issue or an epic, or to make a trivial change described in text."
 metadata:
   adapted-from: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/engineering/implement"
   adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"
-  requires: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/engineering: tdd, code-review, codebase-design, diagnosing-bugs"
+  requires: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/engineering: tdd, codebase-design, diagnosing-bugs"
 ---
 
 # Implement issue
@@ -14,20 +14,25 @@ Take one **issue** to an open PR. The issue is the contract, in the template `bu
 agreed seams, and its criteria are what the build makes true.
 
 Adapted from `implement` of `mattpocock/skills` v1.3.2 ([licence](LICENSE-mattpocock-skills)): the
-issue fetch, `tdd` at agreed seams, the check cadence, `code-review` and the commit.
+issue fetch, `tdd` at agreed seams, the check cadence and the commit.
 
 ## Requirements
 
-- **`tdd`, `code-review`, `codebase-design` and `diagnosing-bugs`** from `mattpocock/skills` >= v1.3.2.
+- **`tdd`, `codebase-design` and `diagnosing-bugs`** from `mattpocock/skills` >= v1.3.2.
   This skill's `apm.yml` declares them, but a repo that already pins `mattpocock/skills` keeps its own
   pin and subset, silently. So before step 1, check that each is deployed (`.claude/skills/<name>/` or
   `.agents/skills/<name>/`); when one is missing, stop and name the `engineering/<name>` path to add to
   the `mattpocock/skills` entry in `apm.yml`.
+- **`verify-change`, `review-change` and `address-findings`**, the atomic katana skills that verify the
+  change and review it in rounds (steps 10 and 11). Before step 1, check that each is deployed
+  (`.claude/skills/<name>/` or `.agents/skills/<name>/`); when one is missing, stop and name it, with
+  `/setup-katana-skills` to install it. None of them asks anyone: each ends with one result, which this
+  skill routes on, and writes only the paths this skill passes it (see [Run state](#run-state)).
 - **`issue-tracker`**, the katana skill every tracker read and write goes through: its contract's
   operations are named below in bold (**Fetch an item**, **Frontier**, …), and the tracker's adapter is
   resolved as it says before the first one. While no tracker tool is reachable, the issue arrives and
   the design leaves as text.
-- **`glab`**, on a GitLab `origin`, to open the merge request (step 10). Without it, step 10 hands
+- **`glab`**, on a GitLab `origin`, to open the merge request (step 12). Without it, step 12 hands
   back the branch to paste.
 - **When installed:** `bare-clone-workflow` for a bare-clone layout, `visual-pr` for the PR
   description, and `slice-spec` for its EARS rules (`ears.md`). `/setup-katana-skills` installs them.
@@ -162,7 +167,7 @@ until the user approves. On approval, post the original description as a comment
 `Original before implement-issue, <date>`), write the new one (**Update an item**), replace
 `needs-design` with `ready-for-agent` as `build-up-spec` does (an epic only loses `needs-design`), patch
 an amended PRD (**Epic PRD**), and mark the ADRs accepted. While no tracker tool is reachable, hand the
-issue text back; step 10 carries the design into the PR.
+issue text back; step 12 carries the design into the PR.
 
 Done when the user has approved, and every write has succeeded or been handed back.
 
@@ -186,21 +191,75 @@ typecheck and single test files as you go, the full suite at the end, and commit
 **Back to the gate** when the build needs a seam the issue doesn't list, contradicts an approved
 decision, or needs a new one: stop, present only that change as step 6 does, and write it on approval.
 
-Then invoke `code-review` against the merge-base with the base, passing the issue (and any PRD) as the
-spec, in a scratch file outside the repo. Fix or answer every finding.
-
 Done when every criterion except `Repo DoD` passes a test at its seam, the repo's definition of done
-holds, the checks pass (on a shared integration branch, apart from what the ticket leaves to the final
-integrate-and-verify ticket), and every finding is fixed or answered.
+holds, and the checks pass (on a shared integration branch, apart from what the ticket leaves to the
+final integrate-and-verify ticket).
 
 ## 9. Bring the docs up to date
 
 Update each existing knowledge-base doc whose contract, concept or procedure the change altered, so that
-it describes the built code, and commit it.
+it describes the built code, and commit it. The docs come before verification, so that the review reads
+them too.
 
 Done when no doc the change made stale is left.
 
-## 10. Open the PR
+## 10. Verify
+
+Write `<run>/issue.md`, `<run>/criteria.md` and, under an epic, `<run>/prd.md` from the issue as it now
+stands, with any design approved at step 6. Then run `verify-change` with `criteria` set to
+`<run>/criteria.md`, `base` to the issue's base, `output` at `<run>/verification.md` and `evidence` at
+`<run>/evidence/`: passing `evidence` turns e2e evidence on.
+
+- `done: <path>`: read the report. A failing check goes back to step 8: fix it, commit, and run this
+  step again, so review never reads code that fails its checks (on a shared integration branch, apart
+  from the failures the ticket leaves to the final integrate-and-verify ticket).
+- `blocked: <reason>`: stop and report the reason.
+
+Done when a report stamped with `HEAD` shows the checks passing.
+
+## 11. Review
+
+Review in rounds until no Important finding is left open, three fix rounds at most. Every result of
+`review-change`, `address-findings` and `verify-change` in this step routes the same way:
+`blocked: <reason>`: stop and report the reason. `done: <path>`: go on, reading a ledger with
+`node <review-change dir>/scripts/ledger.mjs parse --input <path>`, where `<review-change dir>` is where
+`review-change` is deployed.
+
+**Round 0.** Run `review-change` with `base` set to the issue's base, `verification` to
+`<run>/verification.md`, `issue` to `<run>/issue.md`, `prd` to `<run>/prd.md` when there is one, `adrs`
+to the accepted ADRs and those proposed on the branch, `standards` to the repo's standards files
+(`AGENTS.md` / `CLAUDE.md`, and the coding standards and definition of done they or the knowledge base
+name), and `output` at `<run>/review-0.md`. Note the commit it reviewed.
+
+**Decision-needed findings.** A finding marked decision-needed goes to step 6's gate as soon as a round
+reports it, as a back to the gate: the choice its fix needs, the options and a recommendation. On
+approval, write the decision and build it (step 8) before the next round. The finding itself stays open
+(`address-findings` records it `escalated`), so the PR lists it with the choice that was made.
+
+**Fix rounds.** While an Important finding that is not decision-needed stays open, run a fix round, at
+most three. Round `<n>`, from 1:
+1. `address-findings` with `ledger` set to `<run>/review-<n-1>.md`, `issue`, `adrs` and `standards` as
+   in round 0, `checks` set to the `Checks:` commands, and `output` at `<run>/addressed-<n>.md`. Then
+   confirm it changed only the implementer's columns with
+   `node <review-change dir>/scripts/ledger.mjs check --before <run>/review-<n-1>.md --after <run>/addressed-<n>.md --by implementer`;
+   a failure stops the run, naming what the script names.
+2. `verify-change` as in step 10 but without `evidence`, with `output` at `<run>/verification.md`.
+3. `review-change` as in round 0, with `since` set to the commit the previous round reviewed, `ledger`
+   to `<run>/addressed-<n>.md`, and `output` at `<run>/review-<n>.md`.
+
+**Still open after round 3.** When Important findings stay open after the third round, take them to
+step 6's gate as _reconsider the approach_: each finding with its status and reason, what the rounds
+tried, and a recommendation between another approach and opening the PR with them listed. Another
+approach, once approved, is built as a back to the gate and gets three more rounds on the same ledger.
+
+**Final verification.** When the rounds end and `HEAD` has moved since the last report with evidence,
+run `verify-change` as in step 10, with `output` at `<run>/verification.md` and `evidence` at
+`<run>/evidence/`, so the PR shows evidence for the code it merges.
+
+Done when no Important finding stays open apart from decision-needed ones, or the user chose at the gate
+to open the PR with them, and `<run>/verification.md` holds evidence and is stamped with `HEAD`.
+
+## 12. Open the PR
 
 Push. The **code host** is `origin`'s host; it need not be the tracker. The description's author text
 fills the repo's PR template and carries the item's **closing reference**, the link text the adapter
@@ -208,10 +267,20 @@ gives for that code host (**PR link**: `Closes #<n>`, `Closes <ID>`, …), the *
 (`Design: settled in <issue>` or `Design: approved at pickup in <issue>`) and, while no tracker tool is
 reachable, the approved design. Where the adapter puts the link in the title too, the title carries
 it as the adapter says. Where the adapter says merging on that code host cannot close the item, the
-description ends with `Close <id> on merge`.
+description ends with `Close <id> on merge`. The author text also carries:
 
-- **GitHub**: open the PR against the base, and write its description with `visual-pr` when installed,
-  else with `gh pr create`.
+- **Open findings**: every finding of the last ledger whose verdict is `open`, with its ID, severity,
+  axis, location and summary, and its status and reason (an escalated one with the choice made at the
+  gate). With none, say so.
+- **Verification**: from the final report, `<run>/verification.md`: the checks and their results, the
+  surviving mutants, and for each criterion its evidence or its gap with the reason. The evidence files
+  stay in the run folder, so say what each one shows, and attach it where the code host allows.
+
+The author text is the same on every code host, with or without `visual-pr`.
+
+- **GitHub**: open the PR against the base with `gh pr create`, then, when `visual-pr` is installed, run
+  `visual-pr` with `pr` set to the PR's number. `done: <PR url>`: report that URL. `blocked: <reason>`:
+  stop and report the reason, leaving the PR open as it is.
 - **GitLab**: open a merge request against the base with
   `glab mr create --target-branch <base> --title <title> --description <description> --yes`. When it
   fails, report the failing command and its output, then hand back the branch, its base and the
@@ -227,10 +296,18 @@ Done when the PR or merge request is open (or the branch reported) and its descr
 
 A **trivial** change is a typo, formatting, a comment, a dependency bump, or a docs-only edit that
 touches no behaviour, contract, state, observability or architecture. Take steps 3 and 4 with a branch
-that has no key, make the change, run the checks, invoke `code-review` with no spec (the Standards axis
-only), and open the PR as in step 10 with `Trivial: <what changed, and why it touches no behaviour>` in
-place of the closing reference and the triage line. When it turns out to touch behaviour, stop and name
-`/build-up-spec` or `/bug-intake`.
+that has no key, make the change and commit it. Then verify and review it once:
+
+- Run `verify-change` without `evidence`, with `criteria` set to `<run>/criteria.md` holding no
+  criterion, and `output` at `<run>/verification.md`. A failing check is fixed and verified again.
+- Run one round of `review-change` as step 11's round 0 does but without `issue` or `prd`, so it skips
+  the Spec axis, with `output` at `<run>/review-0.md`.
+
+A `blocked: <reason>` from either stops the run with the reason. When an Important finding is open after
+that round, the change was not trivial: stop and name `/build-up-spec` or `/bug-intake`. Otherwise open
+the PR as in step 12, with `Trivial: <what changed, and why it touches no behaviour>` in place of the
+closing reference and the triage line. When the change turns out to touch behaviour before then, stop
+the same way.
 
 ## Resuming
 
@@ -239,7 +316,30 @@ stopped. Triage again against the issue as it now stands: a design approved at t
 (while no tracker tool was reachable, into the open PR), so it reads `Design: settled`; the triage line
 still says `approved at pickup` when an `Original before implement-issue` comment or the open PR shows
 the gate ran. Committed ADRs count as approved, the full suite shows which criteria still fail, and an
-open PR is refreshed.
+open PR is refreshed. The run folder holds the review rounds so far: the highest `<run>/review-<n>.md`
+is the last round, and the next one continues from it rather than starting the count again.
+
+## Run state
+
+The atomic skills write only the paths this skill binds to their ports, and every one of those paths
+lies in the **run folder**: `<run>` is `<git-dir>/katana/<branch>/`, where `<git-dir>` is what
+`git rev-parse --git-dir` prints and `<branch>` is the current branch's name, a `/` in it nesting. Create
+it with `mkdir -p` before the first binding. Never bind a port inside the working tree: git never tracks
+the git directory and `git status` never shows it, while `verify-change`, `review-change` and
+`address-findings` each stop on a working tree with changes.
+
+The folder outlives the session, so a resumed run finds its rounds there. In a bare-clone worktree the
+git directory is the worktree's own, and removing the worktree removes it. In a plain clone every branch
+shares one `.git`, so the branch name keeps one issue's state apart from the next, and `branch-shutdown`
+removes the branch's folder when it deletes the branch.
+
+What it holds:
+
+- `issue.md`, `prd.md` and `criteria.md`: the issue as it now stands, its epic's PRD when there is one,
+  and its acceptance criteria, one list item each starting with its id. Written in step 10.
+- `verification.md` and `evidence/`: the latest verification report, and the e2e evidence.
+- `review-<n>.md` and `addressed-<n>.md`: the ledger review round `<n>` wrote, and that ledger with the
+  implementer's statuses, written by fix round `<n>`. Round 0 is the first review.
 
 ## ADRs
 
@@ -259,4 +359,6 @@ An accepted ADR is never edited; a new one supersedes it.
 
 ## Stops
 
-Stop only where this skill says so: the gate, the question before a formal model, a back-to-the-gate. Invoking this skill asks for the push and the PR.
+Stop only where this skill says so: the gate, the question before a formal model, a back-to-the-gate
+(a decision-needed finding, or _reconsider the approach_ after the third fix round), a missing atomic
+skill, and a `blocked` result from one. Invoking this skill asks for the push and the PR.

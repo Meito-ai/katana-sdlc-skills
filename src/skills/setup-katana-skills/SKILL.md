@@ -33,7 +33,7 @@ The skills this setup manages, all from `Meito-ai/katana-sdlc-skills` at `src/sk
 | `build-up-spec` | `sdlc/flows/build-up-spec` | the knowledge base and backlog lines; needs `outcome-framing`, `wsjf`, `slice-spec`, `issue-tracker`, and `grilling` from `mattpocock/skills` | always |
 | `slice-spec` | `sdlc/flows/slice-spec` | the knowledge base line; needs `wsjf` and `issue-tracker` | always |
 | `bug-intake` | `sdlc/flows/bug-intake` | the knowledge base and backlog lines; needs `slice-spec`, `wsjf` and `issue-tracker` | always |
-| `implement-issue` | `sdlc/flows/implement-issue` | the knowledge base, checks, e2e, mutation and formal model lines; needs `issue-tracker`, and `tdd`, `code-review`, `codebase-design` and `diagnosing-bugs` from `mattpocock/skills`; uses `bare-clone-workflow` and `visual-pr` when installed | always |
+| `implement-issue` | `sdlc/flows/implement-issue` | the knowledge base, checks, e2e, mutation and formal model lines; needs `verify-change`, `review-change`, `address-findings` and `issue-tracker`, and `tdd`, `codebase-design` and `diagnosing-bugs` from `mattpocock/skills`; uses `bare-clone-workflow` and `visual-pr` when installed | always |
 | `paas-pulumi-infra-setup` | `paas/paas-pulumi-infra-setup` | none: a one-time, user-run scaffold that writes its own pointer line when run | always |
 
 ### Moved paths
@@ -125,7 +125,7 @@ Read the repo's actual state; assume nothing.
   other than the TLA+ default, so setup never proposes them.
 - **Upstream pins**: the upstreams the chosen skills declare in their own `apm.yml`: `build-up-spec`
   declares `mattpocock/skills` (`productivity/grilling`), `implement-issue` declares `mattpocock/skills`
-  (`engineering/tdd`, `engineering/code-review`, `engineering/codebase-design`,
+  (`engineering/tdd`, `engineering/codebase-design`,
   `engineering/diagnosing-bugs`), `paas-pulumi-infra-setup` declares `pulumi/agent-skills`. For each,
   the `apm.yml` entries of that upstream, in either form:
   - one `git: <upstream>` entry, its `ref:` and its `skills:` list. Its subset silently wins over the
@@ -147,7 +147,8 @@ recommended answer so the user can accept it in a word. Skip a question explorat
    removes it. When `visual-pr` is picked but `node` or `gh` failed its check, say which and ask
    whether to install it anyway. Picking `build-up-spec` also picks `outcome-framing`, `wsjf` and
    `slice-spec`; picking `slice-spec` also picks `wsjf`. Picking `bug-intake` also picks `slice-spec`
-   and `wsjf`. Picking any of `build-up-spec`, `slice-spec`, `bug-intake` and
+   and `wsjf`. Picking `implement-issue` also picks `verify-change`, `review-change` and
+   `address-findings`; picking `address-findings` also picks `review-change`. Picking any of `build-up-spec`, `slice-spec`, `bug-intake` and
    `implement-issue` also picks `issue-tracker`. A skill that a picked skill needs stays picked: when
    the user unselects one, name the skill that needs it. When a picked skill has a same-name local skill, name it and recommend
    removing it: two skills with one name cannot both deploy.
@@ -269,7 +270,8 @@ same residue changes as before the conversion, and the verify command passed the
    hold every path the chosen skills declare: add the missing paths to the entry's `skills:` list, or,
    with no entry, create one at the declared `ref:` (`"^1.3.2"`). apm keeps one subset per upstream,
    and a direct entry wins over the skills' own declarations; without one, two skills that declare
-   different paths lose one set silently.
+   different paths lose one set silently. This never removes a path the entry already holds: the consumer
+   may use it for its own work, as with an `engineering/code-review` an older `implement-issue` needed.
 6. Run `apm install`. When it stops on a content-hash mismatch for an upstream whose entries this run
    changed, delete that upstream's entries from `apm.lock.yaml` and rerun. Leave the rest of the graph
    at its locked versions, which `apm install --update` would re-resolve.

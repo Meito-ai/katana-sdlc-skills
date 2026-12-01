@@ -53,8 +53,8 @@ dependencies:
   - .claude/skills/branch-shutdown
   - .claude/skills/branch-shutdown/SKILL.md
   deployed_file_hashes:
-    .agents/skills/branch-shutdown/SKILL.md: sha256:04e5c0fb7071a0e3ff26b387a1cdd179c7db6d555b12345f03738a55eba3f6a7
-    .claude/skills/branch-shutdown/SKILL.md: sha256:04e5c0fb7071a0e3ff26b387a1cdd179c7db6d555b12345f03738a55eba3f6a7
+    .agents/skills/branch-shutdown/SKILL.md: sha256:1d811853002190d1f0d7fd6a6f41587d003769284d58475456b3113edda66727
+    .claude/skills/branch-shutdown/SKILL.md: sha256:1d811853002190d1f0d7fd6a6f41587d003769284d58475456b3113edda66727
   source: local
   local_path: ./src/skills/sdlc/flows/branch-shutdown
   is_dev: true
@@ -120,11 +120,11 @@ dependencies:
   - .claude/skills/implement-issue/apm.yml
   deployed_file_hashes:
     .agents/skills/implement-issue/LICENSE-mattpocock-skills: sha256:7633a2c99f37753b7aa18119e604743f2bbbeb838b719d530e6e9565eb3c99f5
-    .agents/skills/implement-issue/SKILL.md: sha256:ca2690c07b671485bd4d97d8d42f0e921d1c4437005aaa2f067b9cc487017cc5
-    .agents/skills/implement-issue/apm.yml: sha256:2bb82de7f9ab75913c82ece7d7b5d4419819fd159f24dd18b7cd0fafb99c1176
+    .agents/skills/implement-issue/SKILL.md: sha256:06c6b08fab172c84337af24a55cc0f3f80a4bce4e23fc438ace31b3bf948b073
+    .agents/skills/implement-issue/apm.yml: sha256:6c9af7b209fd47ba950df5490b2fdeb3ab4fc218ed0cae088c4509c124303342
     .claude/skills/implement-issue/LICENSE-mattpocock-skills: sha256:7633a2c99f37753b7aa18119e604743f2bbbeb838b719d530e6e9565eb3c99f5
-    .claude/skills/implement-issue/SKILL.md: sha256:ca2690c07b671485bd4d97d8d42f0e921d1c4437005aaa2f067b9cc487017cc5
-    .claude/skills/implement-issue/apm.yml: sha256:2bb82de7f9ab75913c82ece7d7b5d4419819fd159f24dd18b7cd0fafb99c1176
+    .claude/skills/implement-issue/SKILL.md: sha256:06c6b08fab172c84337af24a55cc0f3f80a4bce4e23fc438ace31b3bf948b073
+    .claude/skills/implement-issue/apm.yml: sha256:6c9af7b209fd47ba950df5490b2fdeb3ab4fc218ed0cae088c4509c124303342
   source: local
   local_path: ./src/skills/sdlc/flows/implement-issue
   is_dev: true
@@ -302,9 +302,9 @@ dependencies:
   - .claude/skills/setup-katana-skills/SKILL.md
   - .claude/skills/setup-katana-skills/agents-block.md
   deployed_file_hashes:
-    .agents/skills/setup-katana-skills/SKILL.md: sha256:6a4cc5b9a22fbe47fab4efe6483a6a0be0ae0ce7eec86d45c0a861b6cbe1c410
+    .agents/skills/setup-katana-skills/SKILL.md: sha256:74639041535b9dd4a765d274f0ea609872606cc492c349e9f07bc751761bcc7c
     .agents/skills/setup-katana-skills/agents-block.md: sha256:9a62686fc33588d8a4de660a1ebaba6a586219a3f4833f68e2cab30c068db9cc
-    .claude/skills/setup-katana-skills/SKILL.md: sha256:6a4cc5b9a22fbe47fab4efe6483a6a0be0ae0ce7eec86d45c0a861b6cbe1c410
+    .claude/skills/setup-katana-skills/SKILL.md: sha256:74639041535b9dd4a765d274f0ea609872606cc492c349e9f07bc751761bcc7c
     .claude/skills/setup-katana-skills/agents-block.md: sha256:9a62686fc33588d8a4de660a1ebaba6a586219a3f4833f68e2cab30c068db9cc
   source: local
   local_path: ./src/skills/setup-katana-skills
@@ -662,7 +662,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/branch-shutdown
   active_owner: ./src/skills/sdlc/flows/branch-shutdown
-  content_hash: sha256:04e5c0fb7071a0e3ff26b387a1cdd179c7db6d555b12345f03738a55eba3f6a7
+  content_hash: sha256:1d811853002190d1f0d7fd6a6f41587d003769284d58475456b3113edda66727
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/bug-intake
@@ -923,7 +923,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/implement-issue
   active_owner: ./src/skills/sdlc/flows/implement-issue
-  content_hash: sha256:ca2690c07b671485bd4d97d8d42f0e921d1c4437005aaa2f067b9cc487017cc5
+  content_hash: sha256:06c6b08fab172c84337af24a55cc0f3f80a4bce4e23fc438ace31b3bf948b073
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/implement-issue/apm.yml
@@ -932,7 +932,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/implement-issue
   active_owner: ./src/skills/sdlc/flows/implement-issue
-  content_hash: sha256:2bb82de7f9ab75913c82ece7d7b5d4419819fd159f24dd18b7cd0fafb99c1176
+  content_hash: sha256:6c9af7b209fd47ba950df5490b2fdeb3ab4fc218ed0cae088c4509c124303342
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/issue-tracker
@@ -1346,7 +1346,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:6a4cc5b9a22fbe47fab4efe6483a6a0be0ae0ce7eec86d45c0a861b6cbe1c410
+  content_hash: sha256:74639041535b9dd4a765d274f0ea609872606cc492c349e9f07bc751761bcc7c
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/setup-katana-skills/agents-block.md
@@ -1670,7 +1670,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/branch-shutdown
   active_owner: ./src/skills/sdlc/flows/branch-shutdown
-  content_hash: sha256:04e5c0fb7071a0e3ff26b387a1cdd179c7db6d555b12345f03738a55eba3f6a7
+  content_hash: sha256:1d811853002190d1f0d7fd6a6f41587d003769284d58475456b3113edda66727
 - kind: project-relative
   target: claude
   value: .claude/skills/bug-intake
@@ -1931,7 +1931,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/implement-issue
   active_owner: ./src/skills/sdlc/flows/implement-issue
-  content_hash: sha256:ca2690c07b671485bd4d97d8d42f0e921d1c4437005aaa2f067b9cc487017cc5
+  content_hash: sha256:06c6b08fab172c84337af24a55cc0f3f80a4bce4e23fc438ace31b3bf948b073
 - kind: project-relative
   target: claude
   value: .claude/skills/implement-issue/apm.yml
@@ -1940,7 +1940,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/implement-issue
   active_owner: ./src/skills/sdlc/flows/implement-issue
-  content_hash: sha256:2bb82de7f9ab75913c82ece7d7b5d4419819fd159f24dd18b7cd0fafb99c1176
+  content_hash: sha256:6c9af7b209fd47ba950df5490b2fdeb3ab4fc218ed0cae088c4509c124303342
 - kind: project-relative
   target: claude
   value: .claude/skills/issue-tracker
@@ -2354,7 +2354,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:6a4cc5b9a22fbe47fab4efe6483a6a0be0ae0ce7eec86d45c0a861b6cbe1c410
+  content_hash: sha256:74639041535b9dd4a765d274f0ea609872606cc492c349e9f07bc751761bcc7c
 - kind: project-relative
   target: claude
   value: .claude/skills/setup-katana-skills/agents-block.md
