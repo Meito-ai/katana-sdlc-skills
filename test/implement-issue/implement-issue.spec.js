@@ -124,6 +124,26 @@ describe('the review rounds', () => {
     assert.match(decisions, /marked decision-needed goes to step 6's gate/);
   });
 
+  test('AC5: a decision built after the gate gets a fix round, so it is reviewed and the finding escalated', () => {
+    const rounds = part('11. Review', 'Fix rounds.');
+    assert.match(rounds, /or a decision approved at the gate has been built since the last review/);
+    assert.match(part('11. Review', 'Decision-needed findings.'), /next fix round's `address-findings` records it `escalated`/);
+  });
+
+  test('AC3: the final verification is skipped only when the report already holds evidence at HEAD', () => {
+    assert.match(part('11. Review', 'Final verification.'), /Skip it only when `<run>\/verification\.md` already holds evidence and is stamped with `HEAD`/);
+  });
+
+  test('a failing check in a round goes back to the build, and the round\'s review covers the fix', () => {
+    assert.match(review, /failing check goes back to step 8[^.]*round's `review-change` then reviews the fix/);
+  });
+
+  test('each round records the commit it reviewed, so since survives a resumed session', () => {
+    assert.match(part('11. Review', 'Round 0.'), /Write the commit it reviewed to `<run>\/review-0\.commit`/);
+    assert.match(part('11. Review', 'Fix rounds.'), /read from `<run>\/review-<n-1>\.commit`/);
+    assert.match(section('Resuming'), /`<run>\/review-<n>\.commit`/);
+  });
+
   test('AC14: a blocked review-change stops the run with its reason', () => {
     assert.match(review, /`blocked: <reason>`[^.]*stop[^.]*report the reason/);
   });
@@ -146,6 +166,10 @@ describe('the PR', () => {
     assert.match(github, /`gh pr create`[^.]*then[^.]*`visual-pr` with `pr` set to/);
     assert.match(github, /`done: <PR url>`[^.]*report/);
     assert.match(github, /`blocked: <reason>`[^.]*stop[^.]*report the reason/);
+  });
+
+  test('passes visual-pr no run directory', () => {
+    assert.doesNotMatch(SKILL, /run-dir|run directory/);
   });
 
   test('AC16: the findings and the evidence are in the author text on every code host', () => {
@@ -190,12 +214,12 @@ describe('the README', () => {
   });
 });
 
-describe('run state', () => {
-  const runState = section('Run state');
+describe('the run folder', () => {
+  const runState = section('Run folder');
 
   test('AC8: the run folder is <git-dir>/katana/<branch>/, from git rev-parse --git-dir', () => {
     assert.match(runState, /`<run>` is `<git-dir>\/katana\/<branch>\/`/);
-    assert.match(runState, /`git rev-parse --git-dir`/);
+    assert.match(runState, /`git rev-parse --path-format=absolute --git-dir`/);
   });
 
   test('AC8: every port the run binds is inside the run folder', () => {

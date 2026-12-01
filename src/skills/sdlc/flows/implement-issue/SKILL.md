@@ -1,6 +1,6 @@
 ---
 name: implement-issue
-description: "Take one issue to an open PR: triage whether its design is settled, settle it behind an approval gate when it is not, build test-first at the issue's testing seams, bring the docs up to date, verify and review the change in up to three rounds of fixes, and open the PR with the findings left open and the evidence. Use when asked to implement or pick up an issue or an epic, or to make a trivial change described in text."
+description: "Take one issue to an open PR: triage whether its design is settled, settle it behind an approval gate when it is not, build test-first at the issue's testing seams, bring the docs up to date, verify and review the change, and open the PR. Use when asked to implement or pick up an issue or an epic, or to make a trivial change described in text."
 metadata:
   adapted-from: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/engineering/implement"
   adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"
@@ -27,7 +27,7 @@ issue fetch, `tdd` at agreed seams, the check cadence and the commit.
   change and review it in rounds (steps 10 and 11). Before step 1, check that each is deployed
   (`.claude/skills/<name>/` or `.agents/skills/<name>/`); when one is missing, stop and name it, with
   `/setup-katana-skills` to install it. None of them asks anyone: each ends with one result, which this
-  skill routes on, and writes only the paths this skill passes it (see [Run state](#run-state)).
+  skill routes on, and writes into the [run folder](#run-folder).
 - **`issue-tracker`**, the katana skill every tracker read and write goes through: its contract's
   operations are named below in bold (**Fetch an item**, **Frontier**, …), and the tracker's adapter is
   resolved as it says before the first one. While no tracker tool is reachable, the issue arrives and
@@ -211,8 +211,8 @@ stands, with any design approved at step 6. Then run `verify-change` with `crite
 `<run>/evidence/`: passing `evidence` turns e2e evidence on.
 
 - `done: <path>`: read the report. A failing check goes back to step 8: fix it, commit, and run this
-  step again, so review never reads code that fails its checks (on a shared integration branch, apart
-  from the failures the ticket leaves to the final integrate-and-verify ticket).
+  step again, so review never reads code that fails its checks, apart from what step 8 allows on a
+  shared integration branch.
 - `blocked: <reason>`: stop and report the reason.
 
 Done when a report stamped with `HEAD` shows the checks passing.
@@ -221,40 +221,43 @@ Done when a report stamped with `HEAD` shows the checks passing.
 
 Review in rounds until no Important finding is left open, three fix rounds at most. Every result of
 `review-change`, `address-findings` and `verify-change` in this step routes the same way:
-`blocked: <reason>`: stop and report the reason. `done: <path>`: go on, reading a ledger with
-`node <review-change dir>/scripts/ledger.mjs parse --input <path>`, where `<review-change dir>` is where
-`review-change` is deployed.
+`blocked: <reason>`: stop and report the reason. `done: <path>`: go on. A verification report with a
+failing check goes back to step 8 as in step 10, and the round's `review-change` then reviews the fix.
+Read a ledger with `node <review-change dir>/scripts/ledger.mjs parse --input <path>`, where
+`<review-change dir>` is where `review-change` is deployed.
 
 **Round 0.** Run `review-change` with `base` set to the issue's base, `verification` to
 `<run>/verification.md`, `issue` to `<run>/issue.md`, `prd` to `<run>/prd.md` when there is one, `adrs`
 to the accepted ADRs and those proposed on the branch, `standards` to the repo's standards files
 (`AGENTS.md` / `CLAUDE.md`, and the coding standards and definition of done they or the knowledge base
-name), and `output` at `<run>/review-0.md`. Note the commit it reviewed.
+name), and `output` at `<run>/review-0.md`. Write the commit it reviewed to `<run>/review-0.commit`.
 
 **Decision-needed findings.** A finding marked decision-needed goes to step 6's gate as soon as a round
 reports it, as a back to the gate: the choice its fix needs, the options and a recommendation. On
-approval, write the decision and build it (step 8) before the next round. The finding itself stays open
-(`address-findings` records it `escalated`), so the PR lists it with the choice that was made.
+approval, write the decision and build it (step 8). The finding itself stays open: the next fix round's
+`address-findings` records it `escalated`, and the PR lists it with the choice that was made.
 
-**Fix rounds.** While an Important finding that is not decision-needed stays open, run a fix round, at
-most three. Round `<n>`, from 1:
+**Fix rounds.** While an Important finding that is not decision-needed stays open, or a decision approved
+at the gate has been built since the last review, run a fix round, at most three. Round `<n>`, from 1:
 1. `address-findings` with `ledger` set to `<run>/review-<n-1>.md`, `issue`, `adrs` and `standards` as
    in round 0, `checks` set to the `Checks:` commands, and `output` at `<run>/addressed-<n>.md`. Then
    confirm it changed only the implementer's columns with
    `node <review-change dir>/scripts/ledger.mjs check --before <run>/review-<n-1>.md --after <run>/addressed-<n>.md --by implementer`;
    a failure stops the run, naming what the script names.
 2. `verify-change` as in step 10 but without `evidence`, with `output` at `<run>/verification.md`.
-3. `review-change` as in round 0, with `since` set to the commit the previous round reviewed, `ledger`
-   to `<run>/addressed-<n>.md`, and `output` at `<run>/review-<n>.md`.
+3. `review-change` as in round 0, with `since` set to the commit the previous round reviewed, read from
+   `<run>/review-<n-1>.commit`, `ledger` to `<run>/addressed-<n>.md`, and `output` at
+   `<run>/review-<n>.md`. Write the commit it reviewed to `<run>/review-<n>.commit`.
 
 **Still open after round 3.** When Important findings stay open after the third round, take them to
 step 6's gate as _reconsider the approach_: each finding with its status and reason, what the rounds
 tried, and a recommendation between another approach and opening the PR with them listed. Another
 approach, once approved, is built as a back to the gate and gets three more rounds on the same ledger.
 
-**Final verification.** When the rounds end and `HEAD` has moved since the last report with evidence,
-run `verify-change` as in step 10, with `output` at `<run>/verification.md` and `evidence` at
-`<run>/evidence/`, so the PR shows evidence for the code it merges.
+**Final verification.** When the rounds end, run `verify-change` as in step 10, with `output` at
+`<run>/verification.md` and `evidence` at `<run>/evidence/`, so the PR shows evidence for the code it
+merges. Skip it only when `<run>/verification.md` already holds evidence and is stamped with `HEAD`, as
+when no fix round ran.
 
 Done when no Important finding stays open apart from decision-needed ones, or the user chose at the gate
 to open the PR with them, and `<run>/verification.md` holds evidence and is stamped with `HEAD`.
@@ -299,9 +302,10 @@ touches no behaviour, contract, state, observability or architecture. Take steps
 that has no key, make the change and commit it. Then verify and review it once:
 
 - Run `verify-change` without `evidence`, with `criteria` set to `<run>/criteria.md` holding no
-  criterion, and `output` at `<run>/verification.md`. A failing check is fixed and verified again.
+  criterion, `base` to the branch's base, and `output` at `<run>/verification.md`. A failing check is
+  fixed, committed and verified again.
 - Run one round of `review-change` as step 11's round 0 does but without `issue` or `prd`, so it skips
-  the Spec axis, with `output` at `<run>/review-0.md`.
+  the Spec axis, with `base` set to the branch's base and `output` at `<run>/review-0.md`.
 
 A `blocked: <reason>` from either stops the run with the reason. When an Important finding is open after
 that round, the change was not trivial: stop and name `/build-up-spec` or `/bug-intake`. Otherwise open
@@ -317,14 +321,15 @@ stopped. Triage again against the issue as it now stands: a design approved at t
 still says `approved at pickup` when an `Original before implement-issue` comment or the open PR shows
 the gate ran. Committed ADRs count as approved, the full suite shows which criteria still fail, and an
 open PR is refreshed. The run folder holds the review rounds so far: the highest `<run>/review-<n>.md`
-is the last round, and the next one continues from it rather than starting the count again.
+is the last round and `<run>/review-<n>.commit` the commit it reviewed, and the next round continues from
+them rather than starting the count again.
 
-## Run state
+## Run folder
 
 The atomic skills write only the paths this skill binds to their ports, and every one of those paths
 lies in the **run folder**: `<run>` is `<git-dir>/katana/<branch>/`, where `<git-dir>` is what
-`git rev-parse --git-dir` prints and `<branch>` is the current branch's name, a `/` in it nesting. Create
-it with `mkdir -p` before the first binding. Never bind a port inside the working tree: git never tracks
+`git rev-parse --path-format=absolute --git-dir` prints and `<branch>` is the current branch's name, a
+`/` in it nesting. Create it with `mkdir -p` before the first binding. Never bind a port inside the working tree: git never tracks
 the git directory and `git status` never shows it, while `verify-change`, `review-change` and
 `address-findings` each stop on a working tree with changes.
 
@@ -338,8 +343,10 @@ What it holds:
 - `issue.md`, `prd.md` and `criteria.md`: the issue as it now stands, its epic's PRD when there is one,
   and its acceptance criteria, one list item each starting with its id. Written in step 10.
 - `verification.md` and `evidence/`: the latest verification report, and the e2e evidence.
-- `review-<n>.md` and `addressed-<n>.md`: the ledger review round `<n>` wrote, and that ledger with the
-  implementer's statuses, written by fix round `<n>`. Round 0 is the first review.
+- `review-<n>.md` and `review-<n>.commit`: the ledger review round `<n>` wrote, and the commit it
+  reviewed. Round 0 is the first review.
+- `addressed-<n>.md`: the previous round's ledger with the implementer's statuses, written by fix round
+  `<n>`.
 
 ## ADRs
 

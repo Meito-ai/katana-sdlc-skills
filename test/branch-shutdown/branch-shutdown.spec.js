@@ -20,9 +20,9 @@ describe('a plain clone', () => {
 
   test('AC18: removes <git-dir>/katana/<branch>/, and any parent left empty, once the branch is deleted', () => {
     assert.match(plain, /`<git-dir>\/katana\/<branch>\/`/);
-    assert.match(plain, /`git rev-parse --git-dir`/);
+    assert.match(plain, /`git rev-parse --path-format=absolute --git-dir`/);
     assert.match(plain, /parent[^.]*left empty/);
-    assert.ok(plain.indexOf('3e') < plain.indexOf('katana'), 'the run state is removed before 3e deletes the branch');
+    assert.ok(plain.indexOf('3e') < plain.indexOf('katana'), 'the run state must be removed only after 3e deletes the branch');
   });
 
   test('names it as katana run state, without naming the flow that writes it', () => {

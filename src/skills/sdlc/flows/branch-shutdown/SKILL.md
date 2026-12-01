@@ -255,7 +255,8 @@ Then run 3e, remove the branch's run state as below, then 3f, 3g and Step 4.
 **Run state.** Every branch of a plain clone shares one `.git`, so what katana flows keep for a branch
 outlives it. Once 3e has deleted the branch, remove `<git-dir>/katana/<branch>/`, where katana flows
 keep a branch's run state, and each parent folder, up to and including `katana/`, left empty by that.
-`<git-dir>` is what `git rev-parse --git-dir` prints, and a `/` in the branch name nests:
+`<git-dir>` is what `git rev-parse --path-format=absolute --git-dir` prints, and a `/` in the branch
+name nests:
 
 ```bash
 GIT_DIR_ABS="$(git rev-parse --path-format=absolute --git-dir)"

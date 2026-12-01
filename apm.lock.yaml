@@ -53,8 +53,8 @@ dependencies:
   - .claude/skills/branch-shutdown
   - .claude/skills/branch-shutdown/SKILL.md
   deployed_file_hashes:
-    .agents/skills/branch-shutdown/SKILL.md: sha256:1d811853002190d1f0d7fd6a6f41587d003769284d58475456b3113edda66727
-    .claude/skills/branch-shutdown/SKILL.md: sha256:1d811853002190d1f0d7fd6a6f41587d003769284d58475456b3113edda66727
+    .agents/skills/branch-shutdown/SKILL.md: sha256:ece4004b7786aa7aa8c75cf174f90efe3d35b4ef991fb7833733975b91715f72
+    .claude/skills/branch-shutdown/SKILL.md: sha256:ece4004b7786aa7aa8c75cf174f90efe3d35b4ef991fb7833733975b91715f72
   source: local
   local_path: ./src/skills/sdlc/flows/branch-shutdown
   is_dev: true
@@ -119,11 +119,11 @@ dependencies:
   - .claude/skills/implement-issue/SKILL.md
   - .claude/skills/implement-issue/apm.yml
   deployed_file_hashes:
-    .agents/skills/implement-issue/LICENSE-mattpocock-skills: sha256:7633a2c99f37753b7aa18119e604743f2bbbeb838b719d530e6e9565eb3c99f5
-    .agents/skills/implement-issue/SKILL.md: sha256:06c6b08fab172c84337af24a55cc0f3f80a4bce4e23fc438ace31b3bf948b073
+    .agents/skills/implement-issue/LICENSE-mattpocock-skills: sha256:58cf781419ac292ba7345d6ad8e3a54a3a24309d98ac6cd52dc77b4d853d295f
+    .agents/skills/implement-issue/SKILL.md: sha256:ccb78e3533d511ba0d1123dc5d94086f976b30058a391246ac09336660f1aca2
     .agents/skills/implement-issue/apm.yml: sha256:6c9af7b209fd47ba950df5490b2fdeb3ab4fc218ed0cae088c4509c124303342
-    .claude/skills/implement-issue/LICENSE-mattpocock-skills: sha256:7633a2c99f37753b7aa18119e604743f2bbbeb838b719d530e6e9565eb3c99f5
-    .claude/skills/implement-issue/SKILL.md: sha256:06c6b08fab172c84337af24a55cc0f3f80a4bce4e23fc438ace31b3bf948b073
+    .claude/skills/implement-issue/LICENSE-mattpocock-skills: sha256:58cf781419ac292ba7345d6ad8e3a54a3a24309d98ac6cd52dc77b4d853d295f
+    .claude/skills/implement-issue/SKILL.md: sha256:ccb78e3533d511ba0d1123dc5d94086f976b30058a391246ac09336660f1aca2
     .claude/skills/implement-issue/apm.yml: sha256:6c9af7b209fd47ba950df5490b2fdeb3ab4fc218ed0cae088c4509c124303342
   source: local
   local_path: ./src/skills/sdlc/flows/implement-issue
@@ -662,7 +662,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/branch-shutdown
   active_owner: ./src/skills/sdlc/flows/branch-shutdown
-  content_hash: sha256:1d811853002190d1f0d7fd6a6f41587d003769284d58475456b3113edda66727
+  content_hash: sha256:ece4004b7786aa7aa8c75cf174f90efe3d35b4ef991fb7833733975b91715f72
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/bug-intake
@@ -914,7 +914,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/implement-issue
   active_owner: ./src/skills/sdlc/flows/implement-issue
-  content_hash: sha256:7633a2c99f37753b7aa18119e604743f2bbbeb838b719d530e6e9565eb3c99f5
+  content_hash: sha256:58cf781419ac292ba7345d6ad8e3a54a3a24309d98ac6cd52dc77b4d853d295f
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/implement-issue/SKILL.md
@@ -923,7 +923,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/implement-issue
   active_owner: ./src/skills/sdlc/flows/implement-issue
-  content_hash: sha256:06c6b08fab172c84337af24a55cc0f3f80a4bce4e23fc438ace31b3bf948b073
+  content_hash: sha256:ccb78e3533d511ba0d1123dc5d94086f976b30058a391246ac09336660f1aca2
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/implement-issue/apm.yml
@@ -1670,7 +1670,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/branch-shutdown
   active_owner: ./src/skills/sdlc/flows/branch-shutdown
-  content_hash: sha256:1d811853002190d1f0d7fd6a6f41587d003769284d58475456b3113edda66727
+  content_hash: sha256:ece4004b7786aa7aa8c75cf174f90efe3d35b4ef991fb7833733975b91715f72
 - kind: project-relative
   target: claude
   value: .claude/skills/bug-intake
@@ -1922,7 +1922,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/implement-issue
   active_owner: ./src/skills/sdlc/flows/implement-issue
-  content_hash: sha256:7633a2c99f37753b7aa18119e604743f2bbbeb838b719d530e6e9565eb3c99f5
+  content_hash: sha256:58cf781419ac292ba7345d6ad8e3a54a3a24309d98ac6cd52dc77b4d853d295f
 - kind: project-relative
   target: claude
   value: .claude/skills/implement-issue/SKILL.md
@@ -1931,7 +1931,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/implement-issue
   active_owner: ./src/skills/sdlc/flows/implement-issue
-  content_hash: sha256:06c6b08fab172c84337af24a55cc0f3f80a4bce4e23fc438ace31b3bf948b073
+  content_hash: sha256:ccb78e3533d511ba0d1123dc5d94086f976b30058a391246ac09336660f1aca2
 - kind: project-relative
   target: claude
   value: .claude/skills/implement-issue/apm.yml
