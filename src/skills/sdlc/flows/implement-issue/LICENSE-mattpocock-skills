@@ -1,5 +1,5 @@
 The steps in SKILL.md that fetch the issue, run `tdd` at agreed seams, keep the check
-cadence, run `code-review` and commit are adapted from the `implement` skill of
+cadence and commit are adapted from the `implement` skill of
 https://github.com/mattpocock/skills at v1.3.2, under this licence:
 
 MIT License

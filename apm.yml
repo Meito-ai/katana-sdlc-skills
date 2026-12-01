@@ -75,9 +75,10 @@ devDependencies:
     #
     # This direct entry wins over every published skill's own declaration of
     # mattpocock/skills, so it must list each path any of them declares
-    # (build-up-spec: grilling; implement-issue: tdd, code-review,
-    # codebase-design, diagnosing-bugs). A path missing here is silently not
-    # deployed.
+    # (build-up-spec: grilling; implement-issue: tdd, codebase-design,
+    # diagnosing-bugs). A path missing here is silently not deployed.
+    # engineering/code-review is no published skill's dependency: it is here
+    # only for reviewing changes to this repo.
     - git: mattpocock/skills
       ref: "^1.3.2"
       skills:

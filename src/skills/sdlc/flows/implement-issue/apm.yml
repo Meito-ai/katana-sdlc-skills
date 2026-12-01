@@ -8,9 +8,10 @@ description: Take one issue to an open PR, settling its design behind a gate whe
 license: MIT
 
 # Only the upstream skills the run invokes are declared. The katana skills it
-# uses when installed (bare-clone-workflow, visual-pr) are deliberately absent:
+# calls (verify-change, review-change, address-findings, and
+# bare-clone-workflow and visual-pr when installed) are deliberately absent:
 # a transitive git copy of a katana skill replaces the local self-reference in
-# this repo (see AGENTS.md). build-up-spec declares a different subset of the
+# this repo (see AGENTS.md), so setup-katana-skills installs them instead. build-up-spec declares a different subset of the
 # same repo, and apm keeps only one subset per repo, so setup-katana-skills
 # writes the consumer one direct entry holding the union. SKILL.md states the
 # requirement in prose as well, because a consumer's own pin wins silently.
@@ -20,6 +21,5 @@ dependencies:
       ref: "^1.3.2"
       skills:
         - engineering/tdd
-        - engineering/code-review
         - engineering/codebase-design
         - engineering/diagnosing-bugs
