@@ -109,13 +109,14 @@ describe('the flows that call wsjf', () => {
     });
 
     test(`MEI-225 AC15: ${name} passes wsjf its inputs as paths, binds output, and passes no run directory`, () => {
-      assert.match(text, /invoke `wsjf`[^.]*with those files as `reference-items` and `targets`/);
-      assert.match(text, /`result\.json` in the same directory as `output`/);
+      assert.match(text, /run `wsjf`[^.]*with those files as `reference-items` and `targets`/);
+      // MEI-226: the files sit in the flow's run folder, a temporary directory removed when the run ends.
+      assert.match(text, /`<run>\/result\.json` as `output`/);
       assert.doesNotMatch(text, /run-dir|run directory/);
     });
 
     test(`${name} shows the score from result.json in its preview and sends an edit back through overrides`, () => {
-      assert.match(text, /from `result\.json`/);
+      assert.match(text, /from `<run>\/result\.json`/);
       assert.match(text, /"Showing a result" section/);
       assert.match(text, /`overrides`/);
     });

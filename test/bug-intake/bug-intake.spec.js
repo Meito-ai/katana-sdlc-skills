@@ -39,14 +39,50 @@ describe('bug-intake', () => {
     assert.match(skill, /\]\(LICENSE-mattpocock-skills\)/);
   });
 
-  test('places a bug on the Critical, High, Medium, Low severity scale and hands it to wsjf', () => {
-    const scale = section(skill, '## Severity');
-    assert.ok(scale, 'no Severity section');
-    assert.deepEqual(tableLevels(scale), SEVERITY_LEVELS);
-    const specify = section(skill, '## 4. Specify the fix');
-    assert.match(specify, /`Severity:`/, 'step 4 writes no Severity line');
-    assert.match(specify, /invoke `wsjf`[^.]*severity/i, 'step 4 does not hand the severity to wsjf');
-    assert.ok(!specify.includes('story test'), 'step 4 still argues the story test');
+  test('places a bug on the Critical, High, Medium, Low severity scale of draft-issue and hands it to wsjf', () => {
+    assert.deepEqual(tableLevels(read('sdlc/atomic/draft-issue/severity.md')), SEVERITY_LEVELS);
+    const specify = section(skill, '## 5. Specify the fix');
+    assert.match(specify, /`Severity:`/, 'step 5 writes no Severity line');
+    assert.match(specify, /run `wsjf`[^.]*severity/i, 'step 5 does not hand the severity to wsjf');
+    assert.ok(!specify.includes('story test'), 'step 5 still argues the story test');
+  });
+});
+
+// MEI-226: the atomic skills each step runs, the run folder and the decisions file (R5 to R9, R37).
+describe('bug-intake runs the atomic skills', () => {
+  test('R37: each step runs its atomic skill', () => {
+    for (const [heading, name] of [
+      ['## 2. Restate', 'restate-input'],
+      ['## 3. Survey the area', 'survey-area'],
+      ['## 4. Reproduce', 'reproduce-bug'],
+      ['## 5. Specify the fix', 'draft-issue'],
+      ['## 5. Specify the fix', 'wsjf'],
+      ['## 6. Ask the reporter', 'draft-issue'],
+    ]) {
+      assert.match(section(skill, heading), new RegExp(`run\\s+\`${name}\``, 'i'), `${heading} does not run ${name}`);
+    }
+  });
+
+  test('R5, R12: a feature given as a bug stops on restate-input\'s blocked result', () => {
+    assert.match(section(skill, '## 2. Restate'), /`blocked: not a bug`[^.]*\. Stop and point the user to `build-up-spec`/);
+  });
+
+  test('R5, R18: a severity that fits two levels arrives as draft-issue\'s decision, for the user to pick', () => {
+    assert.match(section(skill, '## 5. Specify the fix'), /`decision needed`: the observed behaviour fits two severity levels\. Let the user pick/);
+  });
+
+  test('R6, R7: the run folder is temporary, outside the working tree, and removed at every end', () => {
+    const folder = section(skill, '## Run folder');
+    assert.match(folder, /Every port of the atomic skills this run calls is bound inside the \*\*run folder\*\*/);
+    assert.match(folder, /Remove it \(`rm -rf <run>`\) at every end of the run[^.]*closing the report as a duplicate or as working/);
+  });
+
+  test('R9: every answer a gate settles goes to the decisions file', () => {
+    assert.match(section(skill, '## Run folder'), /`<question> -> <answer> \(<who answered>\)`/);
+  });
+
+  test('resuming reads the triage notes and the replies into the decisions file, then runs again from survey-area', () => {
+    assert.match(section(skill, '## Resuming'), /into the decisions file[^]*run the steps again from step 3/);
   });
 });
 
@@ -84,7 +120,7 @@ describe('setup-katana-skills', () => {
 
   test('picking bug-intake also picks the skills it needs', () => {
     const prose = read('setup-katana-skills/SKILL.md').replace(/\s+/g, ' ');
-    assert.match(prose, /Picking `bug-intake` also picks `slice-spec` and `wsjf`/);
+    assert.match(prose, /Picking `bug-intake` also picks `restate-input`, `survey-area`, `reproduce-bug`, `draft-issue` and `wsjf`/);
   });
 
   test('wires bug-intake into the Katana skills block', () => {

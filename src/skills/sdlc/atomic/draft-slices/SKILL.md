@@ -1,0 +1,115 @@
+---
+name: draft-slices
+description: "Break an epic into tracer-bullet vertical slices sized for one fresh agent session: for each slice its blocking edges, the requirements it covers, the seams its tests attach at and whether it passes the WSJF value test, then the coverage table and every requirement left uncovered. Handles wide refactors as expand-migrate-contract. Use when an epic needs a breakdown into issues, or as the slicing step of an unattended run."
+---
+
+# Draft slices
+
+Break an epic into **slices**: tracer-bullet vertical slices, each one a future issue. Each slice
+declares the slices that **block** it and lists the epic's requirements it **covers**. The breakdown is
+cheap on purpose: it names each slice and what it delivers, and leaves the tickets themselves to
+`draft-issue`, so a change to the structure never redrafts a whole ticket.
+
+The skill reads files and writes one. It never asks anyone anything: whoever calls it puts the
+breakdown in front of a person, and passes their edits back in `decisions`.
+
+The slicing rules come from the `to-tickets` skill of `mattpocock/skills` v1.3.1 and are kept as they
+were ([licence](LICENSE-mattpocock-skills)). The additions are requirement coverage, seams and the value
+test.
+
+## Inputs
+
+- **`card`** (required): the path of the epic's card.
+- **`prd`** (optional): the path of the epic's PRD. Without it, the skill drafts a numbered list of
+  requirements from the card, used only to check coverage, and says so at the top of the breakdown.
+- **`children`** (optional): the path of a file holding the epic's existing children, each with its
+  title and description. They count towards coverage and are never proposed again.
+- **`area-notes`** (optional): the path of the area notes `survey-area` wrote: the code, the
+  vocabulary, the recorded decisions and the prefactoring.
+- **`decisions`** (optional): the path of the run's decisions file, one line per settled answer:
+  `<question> -> <answer> (<who answered>)`. Edits to an earlier breakdown (merge, split, a blocking
+  edge, a requirement left uncovered with its reason) are applied as given.
+
+A missing or unreadable required input ends the run as `blocked: missing <input>`. The skill never
+infers one.
+
+## Outputs
+
+- **`output`** (required): the path the [breakdown](#breakdown) is written to.
+
+The skill writes its port only when it ends `done`, and overwrites a file already at its path. After any
+other result, the port's path is as the caller left it. It writes no other file.
+
+## Results
+
+The skill ends with exactly one result, as the last line of its reply.
+
+- `done`: `done: <output>`, uncovered requirements included: each is listed for the caller's person to
+  cover or leave uncovered.
+- `decision needed`: never. A choice the inputs leave open (a seam no listed one reaches, a requirement
+  no slice covers) is marked in the breakdown, where the caller's person settles it.
+- `blocked`: `blocked: <reason>`: `missing <input>`, or `output overwrites <input>` when `output` is
+  the path of one of the inputs.
+
+## Steps
+
+### 1. Read
+
+Read the card, the PRD's `## Requirements` (`R1`, `R2`, …) and `## Testing seams`, the children and
+what each already covers, the area notes and the decisions. Slice titles use the glossary's vocabulary
+and respect the recorded decisions.
+
+### 2. Slice
+
+Break the work into **tracer bullet** slices.
+
+<vertical-slice-rules>
+
+- Each slice cuts a narrow but COMPLETE path through every layer (schema, API, UI, tests): vertical, NOT a horizontal slice of one layer
+- A completed slice is demoable or verifiable on its own
+- Each slice is sized to fit in a single fresh context window
+- Any prefactoring should be done first
+
+</vertical-slice-rules>
+
+Give each slice its **blocking edges**: the other slices that must complete before it can start. A slice
+with no blockers can start immediately.
+
+**Wide refactors are the exception to vertical slicing.** A **wide refactor** is one mechanical change
+(rename a column, retype a shared symbol) whose **blast radius** fans across the whole codebase, so a
+single edit breaks thousands of call sites at once and no vertical slice can land green. Don't force it
+into a tracer bullet; sequence it as **expand–contract**. First expand: add the new form beside the old
+so nothing breaks. Then migrate the call sites over in batches sized by blast radius (per package, per
+directory), each batch its own slice blocked by the expand, keeping CI green batch to batch because the
+old form still exists. Finally contract: delete the old form once no caller remains, in a slice blocked
+by every migrate batch. When even the batches can't stay green alone, keep the sequence but let them
+share an integration branch that all block a final integrate-and-verify slice; green is promised only
+there.
+
+### 3. Coverage, seams and value
+
+- **Covers**: the requirements each slice implements. A prefactoring or expand slice covers none: it
+  blocks the slices that do. Every requirement is covered by at least one slice, new or existing, unless
+  `decisions` leaves it uncovered with a reason.
+- **Seams**: where each slice's tests attach: the PRD's, taking the highest one that reaches the slice's
+  behaviour. Propose a new seam only when no listed seam reaches it, and say why.
+- **Value test**: `wsjf`'s value test, _if this shipped alone, would someone gain measurable value?_ A
+  slice that fails it (prefactoring, an expand or migrate batch, a walking skeleton) is a **task**.
+
+### 4. Write
+
+Write the [breakdown](#breakdown) to `output`. Then `done: <output>`.
+
+## Breakdown
+
+A numbered list of the slices, blockers first. For each:
+
+- **Title**: a short descriptive name.
+- **Blocked by**: the slices that must complete first, or `none`.
+- **Covers**: the requirements it implements, or `none (prefactoring)`.
+- **Seams**: where its tests attach, each new seam marked `(new)` with why no listed seam reaches it.
+- **What it delivers**: the end-to-end behaviour it makes work, the thing to demo when it is done.
+- **Value test**: `passes`, or `task`.
+
+Below the list, the coverage table (each requirement, and the slices and existing children that cover
+it), then every requirement left uncovered, marked: an open question, or the reason `decisions` gave.

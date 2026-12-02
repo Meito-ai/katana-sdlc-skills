@@ -1,0 +1,21 @@
+# Per-skill manifest: consumers install this skill by its subpath, and a
+# subpath install reads THIS file, not the repo root's.
+#
+# `version:` is kept equal to package.json by scripts/sync-apm-version.js.
+name: build-issue
+version: 0.3.0
+description: Build an issue test-first at its agreed testing seams
+license: MIT
+
+# Only the upstream skills the build invokes are declared. Other published
+# skills declare other subsets of the same repo, and apm keeps only one subset
+# per repo, so setup-katana-skills writes the consumer one direct entry holding
+# the union. SKILL.md states the requirement in prose as well, because a
+# consumer's own pin wins silently.
+dependencies:
+  apm:
+    - git: mattpocock/skills
+      ref: "^1.3.2"
+      skills:
+        - engineering/tdd
+        - engineering/diagnosing-bugs

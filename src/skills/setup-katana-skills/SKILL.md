@@ -30,10 +30,24 @@ The skills this setup manages, all from `Meito-ai/katana-sdlc-skills` at `src/sk
 | `verify-change` | `sdlc/atomic/verify-change` | the checks, e2e and mutation lines it reads from the block | always |
 | `review-change` | `sdlc/atomic/review-change` | none: it takes the standards and ADR paths as inputs from its caller | always |
 | `address-findings` | `sdlc/atomic/address-findings` | none: it takes the ledger, the checks and the standards and ADR paths as inputs from its caller; reads `review-change`'s ledger | always |
-| `build-up-spec` | `sdlc/flows/build-up-spec` | the knowledge base and backlog lines; needs `outcome-framing`, `wsjf`, `slice-spec`, `issue-tracker`, and `grilling` from `mattpocock/skills` | always |
-| `slice-spec` | `sdlc/flows/slice-spec` | the knowledge base line; needs `wsjf` and `issue-tracker` | always |
-| `bug-intake` | `sdlc/flows/bug-intake` | the knowledge base and backlog lines; needs `slice-spec`, `wsjf` and `issue-tracker` | always |
-| `implement-issue` | `sdlc/flows/implement-issue` | the knowledge base, checks, e2e, mutation and formal model lines; needs `verify-change`, `review-change`, `address-findings` and `issue-tracker`, and `tdd`, `codebase-design` and `diagnosing-bugs` from `mattpocock/skills`; uses `bare-clone-workflow` and `visual-pr` when installed | always |
+| `check-ready` | `sdlc/atomic/check-ready` | none: it takes the item, its PRD and its blockers as inputs from its caller | always |
+| `triage-design` | `sdlc/atomic/triage-design` | none: it takes the issue, the PRD and the ADRs as inputs from its caller | always |
+| `draft-design` | `sdlc/atomic/draft-design` | none: it takes the `Formal model:` line as an input from its caller; needs `formal-model`, and `codebase-design` from `mattpocock/skills` | always |
+| `formal-model` | `sdlc/atomic/formal-model` | none: it takes the `Formal model:` line as an input from its caller | always |
+| `record-adrs` | `sdlc/atomic/record-adrs` | none: it takes the file naming the repo's ADR conventions as an input from its caller | always |
+| `build-issue` | `sdlc/atomic/build-issue` | none: it takes the checks as an input from its caller; needs `tdd` and `diagnosing-bugs` from `mattpocock/skills` | always |
+| `update-docs` | `sdlc/atomic/update-docs` | none: it takes the knowledge base as an input from its caller | always |
+| `open-pr` | `sdlc/atomic/open-pr` | none: it takes the ledger, the verification report and the closing reference as inputs from its caller; needs `review-change`, and uses `visual-pr` when installed | always |
+| `survey-area` | `sdlc/atomic/survey-area` | none: it takes the knowledge base as an input from its caller | always |
+| `restate-input` | `sdlc/atomic/restate-input` | none: invoked by `build-up-spec` and `bug-intake` | always |
+| `reproduce-bug` | `sdlc/atomic/reproduce-bug` | none: invoked by `bug-intake` | always |
+| `draft-prd` | `sdlc/atomic/draft-prd` | none: it takes the labels and the deferral as inputs from its caller; needs `draft-design` | always |
+| `draft-issue` | `sdlc/atomic/draft-issue` | none: it takes the labels and the deferral as inputs from its caller; needs `draft-design` | always |
+| `draft-slices` | `sdlc/atomic/draft-slices` | none: invoked by `slice-spec` | always |
+| `build-up-spec` | `sdlc/flows/build-up-spec` | the knowledge base and backlog lines; needs `survey-area`, `restate-input`, `draft-prd`, `draft-issue`, `outcome-framing`, `wsjf`, `slice-spec`, `issue-tracker`, and `grilling` from `mattpocock/skills` | always |
+| `slice-spec` | `sdlc/flows/slice-spec` | the knowledge base line; needs `survey-area`, `draft-slices`, `draft-issue`, `wsjf` and `issue-tracker` | always |
+| `bug-intake` | `sdlc/flows/bug-intake` | the knowledge base and backlog lines; needs `restate-input`, `survey-area`, `reproduce-bug`, `draft-issue`, `wsjf` and `issue-tracker` | always |
+| `implement-issue` | `sdlc/flows/implement-issue` | the knowledge base, checks, e2e, mutation and formal model lines; needs `check-ready`, `triage-design`, `draft-design`, `record-adrs`, `build-issue`, `update-docs`, `verify-change`, `review-change`, `address-findings`, `open-pr` and `issue-tracker`; uses `bare-clone-workflow` and `visual-pr` when installed | always |
 | `paas-pulumi-infra-setup` | `paas/paas-pulumi-infra-setup` | none: a one-time, user-run scaffold that writes its own pointer line when run | always |
 
 ### Moved paths
@@ -124,9 +138,9 @@ Read the repo's actual state; assume nothing.
   the first two on its first run, and `Formal model` is only ever written by a user who wants a tool
   other than the TLA+ default, so setup never proposes them.
 - **Upstream pins**: the upstreams the chosen skills declare in their own `apm.yml`: `build-up-spec`
-  declares `mattpocock/skills` (`productivity/grilling`), `implement-issue` declares `mattpocock/skills`
-  (`engineering/tdd`, `engineering/codebase-design`,
-  `engineering/diagnosing-bugs`), `paas-pulumi-infra-setup` declares `pulumi/agent-skills`. For each,
+  declares `mattpocock/skills` (`productivity/grilling`), `build-issue` declares `mattpocock/skills`
+  (`engineering/tdd`, `engineering/diagnosing-bugs`), `draft-design` declares `mattpocock/skills`
+  (`engineering/codebase-design`), `paas-pulumi-infra-setup` declares `pulumi/agent-skills`. For each,
   the `apm.yml` entries of that upstream, in either form:
   - one `git: <upstream>` entry, its `ref:` and its `skills:` list. Its subset silently wins over the
     declared ones, so it must include every path the chosen skills declare.
@@ -145,10 +159,14 @@ recommended answer so the user can accept it in a word. Skip a question explorat
    the plan covers the rewrite. List the skills with their state (installed / not installed / unavailable, with the
    reason). Installed skills are pre-selected. The user picks any subset; unselecting an installed skill
    removes it. When `visual-pr` is picked but `node` or `gh` failed its check, say which and ask
-   whether to install it anyway. Picking `build-up-spec` also picks `outcome-framing`, `wsjf` and
-   `slice-spec`; picking `slice-spec` also picks `wsjf`. Picking `bug-intake` also picks `slice-spec`
-   and `wsjf`. Picking `implement-issue` also picks `verify-change`, `review-change` and
-   `address-findings`; picking `address-findings` also picks `review-change`. Picking any of `build-up-spec`, `slice-spec`, `bug-intake` and
+   whether to install it anyway. Picking `build-up-spec` also picks `survey-area`,
+   `restate-input`, `draft-prd`, `draft-issue`, `outcome-framing`, `wsjf` and `slice-spec`. Picking
+   `slice-spec` also picks `survey-area`, `draft-slices`, `draft-issue` and `wsjf`. Picking `bug-intake`
+   also picks `restate-input`, `survey-area`, `reproduce-bug`, `draft-issue` and `wsjf`. Picking
+   `implement-issue` also picks `check-ready`, `triage-design`, `draft-design`, `record-adrs`,
+   `build-issue`, `update-docs`, `verify-change`, `review-change`, `address-findings` and `open-pr`.
+   Picking `draft-prd` or `draft-issue` also picks `draft-design`; picking `draft-design` also picks
+   `formal-model`; picking `address-findings` or `open-pr` also picks `review-change`. Picking any of `build-up-spec`, `slice-spec`, `bug-intake` and
    `implement-issue` also picks `issue-tracker`. A skill that a picked skill needs stays picked: when
    the user unselects one, name the skill that needs it. When a picked skill has a same-name local skill, name it and recommend
    removing it: two skills with one name cannot both deploy.
