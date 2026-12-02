@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Keeps the README's skills table and SDLC flow diagram in step with
- * src/skills/. The prose is written by an agent, not generated here: this
+ * Keeps the README's skills table, atomic contract table and SDLC flow diagram
+ * in step with src/skills/. The prose is written by an agent, not generated here: this
  * script only finds what an agent must (re)write, and stamps rows once it has.
  *
  * Checks:
@@ -13,6 +13,11 @@
  *     `description:` and the `dependencies:` of the skill's own apm.yml. Not
  *     `version:`, which every release bumps.
  *  3. Every skill under src/skills/sdlc/ appears in the flow diagram.
+ *  4. Every atomic skill has a row in the contract table, every contract row
+ *     links to an atomic skill, and each row names every input and port its
+ *     skill's `## Inputs` and `## Outputs` list.
+ *  5. Every atomic skill a flow's `## Requirements` names is drawn inside
+ *     that flow's subgraph, nested subgraphs (a loop) included.
  *
  * Run with --stamp to write the current stamps into the rows that exist (after
  * the rows have been rewritten, or judged still accurate). Without it, checks
@@ -25,10 +30,13 @@ import { pathToFileURL } from "node:url";
 
 export const SKILLS_ROOT = "src/skills";
 export const SDLC_ROOT = "src/skills/sdlc";
+export const ATOMIC_ROOT = "src/skills/sdlc/atomic";
 export const TABLE_START = "<!-- skills-table:start -->";
 export const TABLE_END = "<!-- skills-table:end -->";
 export const FLOW_START = "<!-- sdlc-flow:start -->";
 export const FLOW_END = "<!-- sdlc-flow:end -->";
+export const CONTRACTS_START = "<!-- atomic-contracts:start -->";
+export const CONTRACTS_END = "<!-- atomic-contracts:end -->";
 
 // A row: "| [`name`](./src/skills/<path>) <!-- stamp: <hex> --> | ... |".
 const ROW = /^\|\s*\[`([^`]+)`\]\(\.\/(src\/skills\/[^)\s]+?)\/?\)\s*(?:<!--\s*stamp:\s*([^\s>]*)\s*-->)?\s*\|/;
@@ -71,9 +79,68 @@ function dependenciesOf(apmYml) {
   return out.join("\n");
 }
 
+/** The body of a skill's `## <title>` section, up to the next `## ` heading, or "" when it has none. */
+function skillSection(skillMd, title) {
+  const heading = new RegExp(`^## ${title}[ \\t]*$`, "m").exec(skillMd);
+  if (!heading) return "";
+  const rest = skillMd.slice(heading.index + heading[0].length);
+  const next = /^## /m.exec(rest);
+  return next ? rest.slice(0, next.index) : rest;
+}
+
+/**
+ * The inputs and ports an atomic skill declares: the backticked names that open each list item of its
+ * `## Inputs` and `## Outputs` sections, before the item's marking or its colon.
+ */
+export function declaredPorts(skillMd) {
+  const names = [];
+  for (const title of ["Inputs", "Outputs"]) {
+    for (const line of skillSection(skillMd, title).split("\n")) {
+      if (!/^[-*] /.test(line)) continue;
+      const head = line.split(/\s\(|:/)[0];
+      names.push(...[...head.matchAll(/`([^`]+)`/g)].map((match) => match[1]));
+    }
+  }
+  return names;
+}
+
+/** The skills of `atomicNames` a flow's `## Requirements` section names, in the order given. */
+export function requiredAtomic(skillMd, atomicNames) {
+  const named = new Set([...skillSection(skillMd, "Requirements").matchAll(/`([^`]+)`/g)].map((match) => match[1]));
+  return atomicNames.filter((name) => named.has(name));
+}
+
 function readSkill(path) {
   const apm = join(path, "apm.yml");
   return skillHash(readFileSync(join(path, "SKILL.md"), "utf8"), existsSync(apm) ? readFileSync(apm, "utf8") : null);
+}
+
+/** Whether `text` names a skill by its whole name. Skill names need no regex escaping. */
+function namedIn(text, name) {
+  return new RegExp(`(^|[^\\w-])${name}([^\\w-]|$)`, "m").test(text);
+}
+
+/**
+ * Each Mermaid subgraph's body, by its label (`subgraph id [label]`), up to its own `end`: the
+ * subgraphs nested inside it are part of its body.
+ */
+function subgraphsOf(diagram) {
+  const bodies = new Map();
+  const open = [];
+  for (const line of diagram.split("\n")) {
+    const start = line.match(/^\s*subgraph\s+\S+\s*\[([^\]]+)\]/);
+    if (start) {
+      open.push({ label: start[1].trim(), lines: [] });
+      continue;
+    }
+    if (/^\s*end\s*$/.test(line) && open.length) {
+      const done = open.pop();
+      bodies.set(done.label, done.lines.join("\n"));
+      continue;
+    }
+    for (const graph of open) graph.lines.push(line);
+  }
+  return bodies;
 }
 
 function section(readme, start, end) {
@@ -86,13 +153,26 @@ function section(readme, start, end) {
  * Compares a README against the skills. `skills` maps each skill path to its
  * hash. Returns the problems, grouped so a caller can phrase each kind.
  */
-export function checkReadme(readme, skills) {
-  const problems = { markers: [], missing: [], orphaned: [], unstamped: [], stale: [], notInFlow: [] };
+export function checkReadme(readme, skills, { ports = {}, requires = {} } = {}) {
+  const problems = {
+    markers: [],
+    missing: [],
+    orphaned: [],
+    unstamped: [],
+    stale: [],
+    notInFlow: [],
+    noContract: [],
+    orphanedContract: [],
+    contractDrift: [],
+    notInSubgraph: [],
+  };
 
   const table = section(readme, TABLE_START, TABLE_END);
   const flow = section(readme, FLOW_START, FLOW_END);
+  const contracts = section(readme, CONTRACTS_START, CONTRACTS_END);
   if (!table) problems.markers.push(`${TABLE_START} … ${TABLE_END}`);
   if (!flow) problems.markers.push(`${FLOW_START} … ${FLOW_END}`);
+  if (!contracts) problems.markers.push(`${CONTRACTS_START} … ${CONTRACTS_END}`);
 
   if (table) {
     const rows = new Map();
@@ -116,8 +196,43 @@ export function checkReadme(readme, skills) {
     for (const path of Object.keys(skills)) {
       // Skill names are lower-case letters, digits and hyphens, so they need no escaping.
       const name = path.split("/").pop();
-      const inFlow = new RegExp(`(^|[^\\w-])${name}([^\\w-]|$)`).test(diagram);
+      const inFlow = namedIn(diagram, name);
       if (path.startsWith(`${SDLC_ROOT}/`) && !inFlow) problems.notInFlow.push(path);
+    }
+
+    const subgraphs = subgraphsOf(diagram);
+    for (const [flowName, atomic] of Object.entries(requires)) {
+      if (!atomic.length) continue;
+      const body = subgraphs.get(flowName);
+      if (body === undefined) {
+        problems.notInSubgraph.push(`${flowName}: no subgraph`);
+        continue;
+      }
+      const left = atomic.filter((name) => !namedIn(body, name));
+      if (left.length) problems.notInSubgraph.push(`${flowName}: ${left.map((name) => `\`${name}\``).join(", ")}`);
+    }
+  }
+
+  if (contracts) {
+    const rows = [];
+    for (const line of readme.slice(contracts.from, contracts.to).split("\n")) {
+      const row = line.match(ROW);
+      if (row) rows.push({ path: row[2], name: row[1], line });
+    }
+    const isAtomic = (path) => path.startsWith(`${ATOMIC_ROOT}/`) && path in skills;
+    const matching = rows.filter((row) => isAtomic(row.path) && row.name === row.path.split("/").pop());
+    for (const path of Object.keys(skills)) {
+      if (isAtomic(path) && !matching.some((row) => row.path === path)) problems.noContract.push(path);
+    }
+    for (const row of rows) {
+      const { path } = row;
+      if (!matching.includes(row)) {
+        problems.orphanedContract.push(path);
+        continue;
+      }
+      const named = new Set([...row.line.matchAll(/`([^`]+)`/g)].map((match) => match[1]));
+      const left = (ports[path] ?? []).filter((port) => !named.has(port));
+      if (left.length) problems.contractDrift.push(`${path}: ${left.map((port) => `\`${port}\``).join(", ")}`);
     }
   }
 
@@ -157,11 +272,43 @@ export function describe(problems) {
     lines.push(`${path}: changed since its README row was written. Rewrite the row, or keep it if it is still accurate.`);
   }
   for (const path of problems.notInFlow) lines.push(`${path}: not in the README's SDLC flow diagram. Add it.`);
+  for (const path of problems.noContract) {
+    lines.push(`${path}: no row in the README's atomic contract table. Write its inputs, outputs and results.`);
+  }
+  for (const path of problems.orphanedContract) {
+    lines.push(`${path}: the README contract row links to no atomic skill of that name. Fix or remove it.`);
+  }
+  for (const left of problems.notInSubgraph) {
+    if (left.endsWith(": no subgraph")) {
+      const flowName = left.slice(0, -": no subgraph".length);
+      lines.push(`${flowName}: runs atomic skills but is not drawn as a subgraph in the README's SDLC flow diagram. Draw it.`);
+    } else {
+      lines.push(`${left}: required by the flow but not drawn inside its subgraph in the README's SDLC flow diagram. Add them.`);
+    }
+  }
+  for (const drift of problems.contractDrift) {
+    lines.push(`${drift}: declared by the skill but missing from its README contract row. Add them.`);
+  }
   return lines;
 }
 
 export function currentSkills() {
   return Object.fromEntries(findSkills().map((path) => [path, readSkill(path)]));
+}
+
+/** What the README check reads from each skill beyond its hash: atomic skills' ports, flows' requirements. */
+export function currentContracts(paths = findSkills()) {
+  const atomic = paths.filter((path) => path.startsWith(`${ATOMIC_ROOT}/`));
+  const atomicNames = atomic.map((path) => path.split("/").pop());
+  const text = (path) => readFileSync(join(path, "SKILL.md"), "utf8");
+  return {
+    ports: Object.fromEntries(atomic.map((path) => [path, declaredPorts(text(path))])),
+    requires: Object.fromEntries(
+      paths
+        .filter((path) => path.startsWith(`${SDLC_ROOT}/flows/`))
+        .map((path) => [path.split("/").pop(), requiredAtomic(text(path), atomicNames)]),
+    ),
+  };
 }
 
 function main() {
@@ -174,7 +321,7 @@ function main() {
     readme = stamped;
   }
 
-  const problems = checkReadme(readme, skills);
+  const problems = checkReadme(readme, skills, currentContracts());
   if (!hasProblems(problems)) {
     console.log(`ok README.md covers ${Object.keys(skills).length} skill(s), every row stamped`);
     return;

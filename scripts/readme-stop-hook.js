@@ -14,7 +14,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import process from "node:process";
 
-import { checkReadme, currentSkills, describe, hasProblems, SDLC_ROOT, SKILLS_ROOT } from "./sync-readme.js";
+import { checkReadme, currentContracts, currentSkills, describe, hasProblems, SDLC_ROOT, SKILLS_ROOT } from "./sync-readme.js";
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
 
@@ -53,7 +53,7 @@ function main() {
 
   if (!changedFiles().some((file) => file.startsWith(`${SKILLS_ROOT}/`) || file === "README.md")) return;
 
-  const problems = checkReadme(readFileSync("README.md", "utf8"), currentSkills());
+  const problems = checkReadme(readFileSync("README.md", "utf8"), currentSkills(), currentContracts());
   if (hasProblems(problems)) process.stdout.write(`${JSON.stringify({ decision: "block", reason: message(problems) })}\n`);
 }
 

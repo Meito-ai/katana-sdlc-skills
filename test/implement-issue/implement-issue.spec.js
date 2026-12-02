@@ -241,7 +241,7 @@ describe('the README', () => {
 
   test('AC20: the diagram wires the atomic skills into the flow, not as loose nodes', () => {
     for (const name of ATOMIC) {
-      const node = diagram.match(new RegExp(`(\\w+)\\[${name}\\]`))?.[1];
+      const node = diagram.match(new RegExp(`(\\w+)\\[${name}(?:\\]|,)`))?.[1];
       assert.ok(node, `no ${name} node`);
       assert.match(diagram, new RegExp(`(-->|-\\.->)[^\\n]*\\b${node}\\b|\\b${node}\\b[^\\n]*(-->|-\\.->)`), `${name} has no edge`);
     }
