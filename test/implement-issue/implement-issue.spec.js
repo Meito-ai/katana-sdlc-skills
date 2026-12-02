@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 
 // implement-issue's verify -> review -> address loop is prose the agent follows. These checks keep each
@@ -7,7 +7,6 @@ import { describe, test } from 'node:test';
 
 const SKILL_DIR = new URL('../../src/skills/sdlc/flows/implement-issue/', import.meta.url);
 const SKILL = readFileSync(new URL('SKILL.md', SKILL_DIR), 'utf8');
-const APM = readFileSync(new URL('apm.yml', SKILL_DIR), 'utf8');
 
 const flat = (text) => text.replace(/\s+/g, ' ');
 
@@ -21,13 +20,34 @@ function section(title) {
 
 const ATOMIC = ['verify-change', 'review-change', 'address-findings'];
 
+// MEI-226 R35: the step each atomic skill replaces.
+const CALLS = [
+  ['2. Check it is ready', 'check-ready'],
+  ['5. Triage the design', 'triage-design'],
+  ['6. Settle the design', 'draft-design'],
+  ['7. Record the ADRs', 'record-adrs'],
+  ['8. Build', 'build-issue'],
+  ['9. Bring the docs up to date', 'update-docs'],
+  ['12. Open the PR', 'open-pr'],
+];
+
 describe('requirements', () => {
   const requirements = section('Requirements');
 
   test('AC11: does not require Pocock\'s code-review', () => {
     const lines = (text) => text.split('\n').filter((line) => line.includes('code-review'));
     assert.deepEqual(lines(SKILL), [], 'SKILL.md still names code-review');
-    assert.deepEqual(lines(APM), [], 'apm.yml still declares code-review');
+  });
+
+  test('MEI-226 R40: declares no upstream skill of its own; build-issue and draft-design do', () => {
+    assert.ok(!existsSync(new URL('apm.yml', SKILL_DIR)), 'implement-issue still has an apm.yml');
+    assert.match(requirements, /invokes no upstream skill itself: `build-issue` brings `tdd` and `diagnosing-bugs`, and `draft-design` brings `codebase-design`/);
+  });
+
+  test('MEI-226 R41: checks every atomic skill it calls before step 1', () => {
+    const item = requirements.split(' - ').find((entry) => entry.includes('`check-ready`'));
+    for (const name of CALLS.map(([, name]) => name)) assert.ok(item.includes(`\`${name}\``), `the requirement does not name ${name}`);
+    assert.match(item, /Before step 1, check that each is deployed/);
   });
 
   test('AC12: names the atomic skills it uses, and stops naming one that is not installed', () => {
@@ -149,31 +169,45 @@ describe('the review rounds', () => {
   });
 });
 
+describe('the atomic skills in place of the steps (MEI-226)', () => {
+  for (const [title, name] of CALLS) {
+    test(`R35: step ${title} runs ${name}`, () => {
+      assert.match(section(title), new RegExp(`run \`${name}\``, 'i'));
+    });
+  }
+
+  test('R35: a build that needs a decision goes back to the gate', () => {
+    assert.match(section('8. Build'), /`decision needed`: \*\*back to the gate\*\*/);
+  });
+
+  test('R23: the formal-model question comes from draft-design and is asked once', () => {
+    assert.match(section('6. Settle the design'), /`decision needed`: its one question is _generate a formal model of this design\?_ Ask the user once/);
+  });
+
+  test('steps 1 and 2 bind their ports in a pickup folder outside the working tree, removed after step 2', () => {
+    assert.match(section('1. Read the input'), /\*\*pickup folder\*\*: a fresh temporary directory outside the working tree/);
+    assert.match(section('2. Check it is ready'), /Remove the pickup folder when the step ends/);
+  });
+});
+
 describe('the PR', () => {
   const pr = section('12. Open the PR');
 
-  test('AC6: the description lists every finding not closed', () => {
-    assert.match(pr, /\*\*Open findings\*\*[^.]*every finding of the last ledger whose verdict is `open`/);
+  test('AC6, AC7: open-pr gets the last ledger and the final verification report', () => {
+    assert.match(pr, /`ledger` to the highest `<run>\/review-<n>\.md`/);
+    assert.match(pr, /`verification` to `<run>\/verification\.md`/);
   });
 
-  test('AC7: the description carries the final report\'s evidence and gaps', () => {
-    assert.match(pr, /\*\*Verification\*\*[^.]*final report/);
-    assert.match(pr, /evidence[^.]*gap[^.]*reason/);
+  test('AC15: a blocked visual-pr stops the run with its reason, leaving the PR open', () => {
+    assert.match(pr, /`blocked: visual-pr: <reason>`: stop and report the reason, leaving the PR open/);
   });
 
-  test('AC15: visual-pr runs on the opened PR; its done URL is reported and a blocked result stops the run', () => {
-    const github = pr.slice(pr.indexOf('**GitHub**'), pr.indexOf('**GitLab**'));
-    assert.match(github, /`gh pr create`[^.]*then[^.]*`visual-pr` with `pr` set to/);
-    assert.match(github, /`done: <PR url>`[^.]*report/);
-    assert.match(github, /`blocked: <reason>`[^.]*stop[^.]*report the reason/);
+  test('R34: any other blocked hands back the branch, its base and the description', () => {
+    assert.match(pr, /hand back the branch, its base and the description at `<run>\/description\.md`/);
   });
 
   test('passes visual-pr no run directory', () => {
     assert.doesNotMatch(SKILL, /run-dir|run directory/);
-  });
-
-  test('AC16: the findings and the evidence are in the author text on every code host', () => {
-    assert.match(pr, /same on every code host, with or without `visual-pr`/);
   });
 });
 

@@ -1,14 +1,18 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { promisify } from 'node:util';
 
-import { planLabels } from '../../src/skills/sdlc/flows/build-up-spec/scripts/labels.mjs';
+import { planLabels } from '../../src/skills/sdlc/atomic/draft-issue/scripts/labels.mjs';
 
-const CLI_PATH = new URL('../../src/skills/sdlc/flows/build-up-spec/scripts/labels.mjs', import.meta.url).pathname;
+// The label rules build-up-spec, bug-intake and slice-spec apply (MEI-226, R20). The script ships in
+// draft-issue and in draft-prd, so each skill installs whole on its own; the two copies stay identical.
+const SCRIPT = new URL('../../src/skills/sdlc/atomic/draft-issue/scripts/labels.mjs', import.meta.url);
+const CLI_PATH = SCRIPT.pathname;
 const run = promisify(execFile);
 
 const TEAM = ['Epic', 'ready-for-agent', 'needs-info', 'needs-design', 'Tech'];
@@ -166,6 +170,37 @@ describe('planLabels refining a needs-design item', () => {
   });
 });
 
+describe('the rules bug-intake and slice-spec add (MEI-226, R20)', () => {
+  test('a bug takes the team\'s bug label as its type, and offers to create it when missing', () => {
+    assert.deepEqual(planLabels({ level: 'issue', type: 'bug', text: ISSUE, available: [...TEAM, 'Bug'] }), {
+      add: ['ready-for-agent', 'Bug'],
+      remove: [],
+      missing: [],
+    });
+    assert.deepEqual(planLabels({ level: 'issue', type: 'bug', text: ISSUE, available: TEAM }).missing, ['bug']);
+  });
+
+  test('an issue whose criteria are filled moves from needs-info to ready-for-agent', () => {
+    const plan = planLabels({ level: 'issue', text: ISSUE, current: ['needs-info'], available: TEAM });
+    assert.deepEqual(plan, { add: ['ready-for-agent'], remove: ['needs-info'], missing: [] });
+  });
+
+  test('an issue that needs info again loses ready-for-agent', () => {
+    const text = ISSUE.replace('shall see it.', 'shall see it within [add bound].');
+    const plan = planLabels({ level: 'issue', text, current: ['ready-for-agent'], available: TEAM });
+    assert.deepEqual(plan, { add: ['needs-info'], remove: ['ready-for-agent'], missing: [] });
+  });
+
+  test('a slice with no type gets only its readiness label', () => {
+    assert.deepEqual(planLabels({ level: 'issue', text: ISSUE, available: TEAM }).add, ['ready-for-agent']);
+  });
+
+  test('draft-prd ships the same script', () => {
+    const copy = new URL('../../src/skills/sdlc/atomic/draft-prd/scripts/labels.mjs', import.meta.url);
+    assert.equal(readFileSync(copy, 'utf8'), readFileSync(SCRIPT, 'utf8'));
+  });
+});
+
 describe('cli', () => {
   async function textFile(text) {
     const file = join(await mkdtemp(join(tmpdir(), 'labels-')), 'item.md');
@@ -185,6 +220,14 @@ describe('cli', () => {
       remove: ['ready-for-agent'],
       missing: ['needs-design'],
     });
+  });
+
+  test('reads the text from stdin with --text -, so a caller writes no scratch file', async () => {
+    const child = execFile('node', [CLI_PATH, 'plan', '--level', 'issue', '--text', '-', '--available', 'ready-for-agent']);
+    child.stdin.end(ISSUE);
+    let stdout = '';
+    for await (const chunk of child.stdout) stdout += chunk;
+    assert.deepEqual(JSON.parse(stdout), { add: ['ready-for-agent'], remove: [], missing: [] });
   });
 
   test('--epic-label no drops Epic', async () => {

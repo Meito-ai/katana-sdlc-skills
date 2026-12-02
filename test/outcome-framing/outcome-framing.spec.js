@@ -65,8 +65,8 @@ describe('outcome-framing gives its output block through a port (MEI-225)', () =
   });
 
   test('AC15: build-up-spec passes the epic as a path, binds output, and passes no run directory', () => {
-    assert.match(STEP_6, /run `outcome-framing` with that file as `epic` and\s+`framed\.md` in the same directory as `output`/);
-    assert.match(STEP_6, /run `outcome-framing`\s+again with the same `epic` and `output` and an `answers` file/);
+    assert.match(STEP_6, /run `outcome-framing` with `<run>\/epic\.md` as `epic` and `<run>\/framed\.md` as `output`/);
+    assert.match(STEP_6, /run `outcome-framing`\s+again with the same `epic` and `output` and `<run>\/answers`/);
     assert.doesNotMatch(STEP_6, /run-dir|run directory/);
   });
 });
@@ -75,7 +75,7 @@ describe('build-up-spec framing an epic', () => {
   test('AC4: puts outcome-framing\'s question in its preview and runs it again with the answer', () => {
     assert.match(STEP_6, /`decision needed`[\s\S]*step 8's preview/);
     assert.match(STEP_8, /when it returned `decision needed`, that\s+question with its options and recommendation/);
-    assert.match(STEP_8, /answer to its question goes into an `answers` file,\s+and\s+`outcome-framing` runs again/);
+    assert.match(STEP_8, /answer to its question goes into `<run>\/answers`,\s+and\s+`outcome-framing` runs again/);
   });
 
   test('AC5: writes the framed card only after the publish answer', () => {

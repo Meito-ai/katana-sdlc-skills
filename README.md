@@ -89,29 +89,41 @@ a merged PR and a retired branch. Each box is a skill, holding its steps:
 <!-- sdlc-flow:start -->
 ```mermaid
 flowchart TD
-  idea([Idea, backlog item or nothing]) --> grill
-  report([Bug report]) --> repro
+  idea([Idea, backlog item or nothing]) --> specSurvey
+  report([Bug report]) --> bugRestate
 
   subgraph spec [build-up-spec]
-    grill[grilling]:::upstream -->|epic| framing[outcome-framing]
+    specSurvey[survey-area] --> specRestate[restate-input]
+    specRestate --> grill[grilling]:::upstream
+    grill -->|epic| draftPrd[draft-prd]
+    draftPrd --> framing[outcome-framing]
     framing --> specWsjf[wsjf]
-    grill -->|issue| specWsjf
+    grill -->|issue| specDraftIssue[draft-issue]
+    specDraftIssue --> specWsjf
     specWsjf --> specPublish{👤 Publish? One preview: grounding fixes, framing, WSJF}:::human
   end
 
   subgraph bug [bug-intake]
-    repro{{Reproduced?}}:::check -->|yes| bugWsjf[wsjf]
+    bugRestate[restate-input] --> bugSurvey[survey-area]
+    bugSurvey --> reproduce[reproduce-bug]
+    reproduce --> repro{{Reproduced?}}:::check
+    repro -->|yes| bugDraft[draft-issue]
+    bugDraft --> bugWsjf[wsjf]
     bugWsjf --> bugDraftOk{👤 Accept the fix and its WSJF?}:::human
     bugDraftOk --> bugPublish{👤 Publish?}:::human
-    repro -->|no: triage notes for the reporter| bugPublish
+    repro -->|no: triage notes for the reporter| bugUnconfirmed[draft-issue]
+    bugUnconfirmed --> bugPublish
   end
 
   specPublish -->|needs-design| redesign([An engineer reruns build-up-spec on it])
   bugPublish -->|needs-info| reporter([bug-intake resumes once the reporter answers])
 
   subgraph slice [slice-spec]
-    designed{{Design agreed?}}:::check -->|yes| breakdown{👤 Approve the breakdown?}:::human
-    breakdown --> sliceWsjf[wsjf]
+    designed{{Design agreed?}}:::check -->|yes| sliceSurvey[survey-area]
+    sliceSurvey --> draftSlices[draft-slices]
+    draftSlices --> breakdown{👤 Approve the breakdown?}:::human
+    breakdown --> sliceDraft[draft-issue]
+    sliceDraft --> sliceWsjf[wsjf]
     sliceWsjf --> slicePublish{👤 Publish all? Preview shows the WSJF reasons}:::human
   end
 
@@ -124,26 +136,33 @@ flowchart TD
   slicePublish -->|ready-for-agent or needs-info| trackerSkill
 
   subgraph impl [implement-issue]
-    ready{{Ready to build?}}:::check -->|yes| triage{{Design settled?}}:::check
+    checkReady[check-ready] --> ready{{Ready to build?}}:::check
+    ready -->|yes| triageDesign[triage-design]
     ready -.->|bare-clone layout| worktree[bare-clone-workflow]
-    worktree -.->|new session there| triage
-    triage -->|no| designOk{👤 Approve the design?}:::human
+    worktree -.->|new session there| triageDesign
+    triageDesign --> triage{{Design settled?}}:::check
+    triage -->|no| draftDesign[draft-design]
+    draftDesign -.->|formal model wanted| formalModel[formal-model]
+    draftDesign --> designOk{👤 Approve the design?}:::human
     designOk --> writeDesign(Design written to the issue and PRD):::record
-    writeDesign --> adrs(ADRs committed before any code):::record
+    writeDesign --> adrs(record-adrs: ADRs committed before any code):::record
     triage -->|yes| adrs
-    adrs --> build[tdd, or diagnosing-bugs for a bug]:::upstream
-    build --> docs(Knowledge-base docs brought up to date):::record
+    adrs --> build[build-issue]
+    build -.-> buildUpstream[tdd, or diagnosing-bugs for a bug]:::upstream
+    build --> docs(update-docs: knowledge-base docs brought up to date):::record
     docs --> verify[verify-change]
     verify --> reviewChange[review-change]
     reviewChange --> important{{Important finding open?}}:::check
-    important -->|no| pr[visual-pr]
+    important -->|no| openPr[open-pr]
     important -->|yes: up to 3 rounds| addressFindings[address-findings]
-    addressFindings -->|verified and reviewed again| pr
+    addressFindings -->|verified and reviewed again| openPr
     addressFindings -->|still open after round 3| regate([Back to implement-issue's 👤 design gate])
     reviewChange -->|a finding needs a choice| regate
+    build -->|a decision the design does not hold| regate
+    openPr --> pr[visual-pr]
   end
 
-  backlog -->|ready-for-agent| ready
+  backlog -->|ready-for-agent| checkReady
   ready -->|open blocker or needs-info| intake([Stops, naming the intake skill to rerun])
 
   pr --> merge{👤 Review and merge}:::human
@@ -178,10 +197,24 @@ Each skill lives at [`src/skills/`](./src/skills).
 | [`verify-change`](./src/skills/sdlc/atomic/verify-change) <!-- stamp: ba0e1fbd74f0 --> | Atomic: takes the issue's acceptance criteria and the path to write its report to, and runs the commands on the `Checks:` line of your katana block against a clean, committed tree. Runs the `Mutation:` command on the changed code when the block records one and lists the surviving mutants; given an evidence directory, collects e2e evidence there for each criterion a user can see, with the harness's browser or computer-use tool or else the `E2E:` command, and records a gap with its reason for any it cannot. Writes a report stamped with the commit it ran on. Ends `done` even when a check fails or evidence is missing, since the report is the record, or `blocked` with `missing Checks line` or `uncommitted changes`. |
 | [`review-change`](./src/skills/sdlc/atomic/review-change) <!-- stamp: feae4709fda3 --> | Atomic: takes the base ref, the verification report, the path to write its ledger to and, when you have them, the issue, its PRD, the ADRs and the standards files, and reviews one round of a committed change on four axes: Spec, Standards, Correctness and Security. Each axis is a fresh-context sub-agent, each finding is confirmed by its own fresh-context validator, style-only findings are dropped, and every finding is labelled Important, Nit (five at most) or Pre-existing, with the ones whose fix needs a choice marked decision-needed. Writes a findings ledger with a bundled dependency-free script. With `since` and the implementer's answered ledger it re-reviews only what changed and closes only findings that hold up. Ends `done` with the ledger, or `blocked` with `needs sub-agents`, `since is not in history`, `verification is stale`, `uncommitted changes`, `no changes` or `missing <input>`. Adapted from `code-review` in `mattpocock/skills` (MIT) and the `code-review` plugin (Apache-2.0) and `security-review` (MIT) of Anthropic. |
 | [`address-findings`](./src/skills/sdlc/atomic/address-findings) <!-- stamp: 4dfba340daff --> | Atomic: takes a review ledger, the path to write the addressed ledger to and, when you have them, the issue, the ADRs and the standards files, and gives each open finding a fix commit or an `answered` or `escalated` status with a reason. A finding marked decision-needed is always escalated, and no verdict is ever changed: only the reviewer closes a finding. Writes the addressed ledger with a bundled dependency-free script, and commits only the files each fix changed. Ends `done` with the ledger, or `blocked` with `missing ledger`, `malformed ledger` or `uncommitted changes`. Needs `review-change`. |
-| [`build-up-spec`](./src/skills/sdlc/flows/build-up-spec) <!-- stamp: 5d9037239df5 --> | User-invoked (`/build-up-spec`). Turns an idea, a raw backlog item or nothing at all into an **epic** (an issue card plus an attached PRD) or an **issue** one agent session can finish. Explores the repo, searches the tracker for duplicates, grills you on the scope, writes EARS requirements (with a checked formal model, if you want one, for concurrent or stateful designs), then hands off to `outcome-framing` and `wsjf` before publishing. Every fact is sourced or left as a placeholder. A product owner can defer the design to the engineer: the item is then published `needs-design` until an engineer refines it. Installs `grilling` from `mattpocock/skills` with it, and needs `outcome-framing`, `wsjf`, `slice-spec` and `issue-tracker`. |
-| [`slice-spec`](./src/skills/sdlc/flows/slice-spec) <!-- stamp: 155de9ae2c62 --> | Slices an epic into tracer-bullet issues sized for one fresh agent session, each covering requirements from the epic's PRD, with EARS acceptance criteria, blocking links, and WSJF for the slices that deliver value on their own. Refuses an epic still labelled `needs-design`. Adapted from `to-tickets` in `mattpocock/skills`. Needs `wsjf` and `issue-tracker`. |
-| [`bug-intake`](./src/skills/sdlc/flows/bug-intake) <!-- stamp: 208ebb0f8397 --> | User-invoked (`/bug-intake`). Turns a bug report (free text, a tracker item or a URL) into an issue one agent session can fix: checks for duplicates and behaviour that already works, reproduces the bug, rates its severity, and publishes the confirmed reproduction, the fixed behaviour, the seam the failing test attaches at and EARS criteria, labelled `ready-for-agent`. When the report can't be reproduced it labels the issue `needs-info` and posts triage notes for the reporter, which a later run resumes from. Root-cause diagnosis stays with the implementer. Adapted from `triage` in `mattpocock/skills`. Needs `slice-spec`, `wsjf` and `issue-tracker`. |
-| [`implement-issue`](./src/skills/sdlc/flows/implement-issue) <!-- stamp: 8060dd25da59 --> | Takes one issue to an open PR, stopping while a blocker is open or the criteria hold a placeholder. When the design is not settled, it drafts the key interfaces, testing seams, ADRs and, for concurrency, distributed state, a protocol or a state machine, a checked formal model (TLA+ by default, after asking), and writes nothing until you approve them. It records the repo's `Checks:`, `E2E:` and `Mutation:` commands, builds test-first at the issue's testing seams, updates the stale docs, then verifies the change with evidence and reviews it in up to three rounds of fixes, bringing a finding that needs a choice, or outlasts the third round, back to your gate. It opens the PR (a merge request on GitLab) listing the findings left open and the evidence, and takes a trivial change described in text with the checks and one review round. Adapted from `implement` in `mattpocock/skills`. Needs `verify-change`, `review-change`, `address-findings` and `issue-tracker`. Installs `tdd`, `codebase-design` and `diagnosing-bugs` from `mattpocock/skills` with it; uses `bare-clone-workflow`, `visual-pr` and `slice-spec` when installed. |
+| [`check-ready`](./src/skills/sdlc/atomic/check-ready) <!-- stamp: af67cfda0344 --> | Atomic: takes an item (an issue, an epic, or free text), its PRD and its blockers' states, and decides whether it can be built now. Ends `done` with a report whose first line is `ready: issue`, `ready: epic-as-issue` or `ready: trivial`, or `blocked` with where the item belongs instead (`slice first`, `needs spec`, `needs reproduction`) or what it is missing: an open blocker, a placeholder in the criteria, `needs-info`, or an unconfirmed current behaviour. Takes a list of blockers to ignore when you stack on one. |
+| [`triage-design`](./src/skills/sdlc/atomic/triage-design) <!-- stamp: 536c7c4eb37a --> | Atomic: takes an issue, its PRD and the ADRs, reads the code down to each testing seam, and ends `done` with one verdict, `Design: settled` or `Design: needed`, and its reason: a design placeholder, a seam that reaches no criterion, or a new decision of significant impact. |
+| [`draft-design`](./src/skills/sdlc/atomic/draft-design) <!-- stamp: 4796bb95ab43 --> | Atomic: takes an issue, a PRD, a slice or a decisions file, and drafts its design in deep-module vocabulary: the key interfaces (an epic's implementation decisions), the testing seams, any rollout steps, new criteria in EARS and the ADRs to propose, with every open choice listed with its options and a recommendation for your gate. Ends `done` with the draft; its one `decision needed` is whether to generate a formal model, asked only for concurrency, distributed state, a protocol or a state machine. Needs `formal-model`. Installs `codebase-design` from `mattpocock/skills` with it. |
+| [`formal-model`](./src/skills/sdlc/atomic/formal-model) <!-- stamp: 61fab03b5143 --> | Atomic: drafts and checks a formal model of a design, in TLA+ unless your katana block's `Formal model:` line names another tool, and reports each invariant as one plain sentence with the harm it prevents, the check's scope, any counterexample as steps in the code's words, and an acceptance criterion per invariant for a property test. Ends `done` whether the check passes or not, or `blocked` when the tool's checker is not installed. |
+| [`record-adrs`](./src/skills/sdlc/atomic/record-adrs) <!-- stamp: 4f91bacc1470 --> | Atomic: takes the file naming your repo's ADR conventions and the approved ADR drafts, and commits them before any code, with an accepted ADR backfilled for each decision of significant impact the issue implements that no ADR records yet (Spotify's criteria when your repo has none). Ends `done` with the list. |
+| [`build-issue`](./src/skills/sdlc/atomic/build-issue) <!-- stamp: 48f44a27f2f8 --> | Atomic: takes an issue and your checks, pins each guard criterion, then builds test-first at the issue's testing seams with `tdd` (with `diagnosing-bugs` first for a bug), answering their questions from the issue and its approved design, and commits in small steps. Ends `done` with a report mapping each criterion to its test, or `decision needed` when the build needs a seam the issue doesn't list, contradicts an approved decision, or needs a new one. Adapted from `implement` in `mattpocock/skills`. Installs `tdd` and `diagnosing-bugs` from `mattpocock/skills` with it. |
+| [`update-docs`](./src/skills/sdlc/atomic/update-docs) <!-- stamp: d29cdd502f27 --> | Atomic: takes your knowledge base and the base ref, updates each existing doc whose contract, concept or procedure the change altered so it describes the built code, and commits them. Ends `done` with the list. |
+| [`open-pr`](./src/skills/sdlc/atomic/open-pr) <!-- stamp: c543b6370295 --> | Atomic: pushes the branch and opens or refreshes its PR (a merge request on GitLab), with a description that fills your PR template and carries the closing reference, the triage line, every finding the last review ledger left open, and the final verification's evidence and gaps; runs `visual-pr` on a GitHub PR. Ends `done` with the URL, or `blocked` with the description written for you to paste when the code host is another one or its CLI is missing or fails. Needs `review-change`. |
+| [`survey-area`](./src/skills/sdlc/atomic/survey-area) <!-- stamp: 7781f6616885 --> | Atomic: takes an item and your knowledge base, and writes area notes: the glossary terms, recorded decisions, definition of done and release rules it touches, the code and tests read, the prefactoring that would make the change easy and, given an expected behaviour, the code or tests that already produce it. Adapted from `triage` in `mattpocock/skills`. |
+| [`restate-input`](./src/skills/sdlc/atomic/restate-input) <!-- stamp: 66e4e34c3763 --> | Atomic: restates an idea as who has the problem, what happens today, why it matters and its type (product, tech or compliance), or a bug report as its steps, expected and actual behaviour and environment, every statement sourced or a placeholder. Ends `blocked: not a feature` or `blocked: not a bug` for input of the other kind. Adapted from `triage` in `mattpocock/skills`. |
+| [`reproduce-bug`](./src/skills/sdlc/atomic/reproduce-bug) <!-- stamp: eb24bcc48a70 --> | Atomic: follows a restated bug report the cheapest way that exercises the reported path, and writes a report whose first line is the outcome: confirmed (with the observed against the expected behaviour and the code path), insufficient detail, or failed. When not confirmed it also writes triage notes for the reporter: what was tried, what is established, and one question per missing fact. Leaves no scratch file behind. Adapted from `triage` in `mattpocock/skills`. |
+| [`draft-prd`](./src/skills/sdlc/atomic/draft-prd) <!-- stamp: 6895f60a928a --> | Atomic: drafts an epic's card and PRD from a decisions file, the area notes and the sources: EARS requirements, the design through `draft-design` (or the design placeholders when the design is deferred), and the labels to add, remove and offer, with every statement grounded against its source. Holds the card and PRD templates. Needs `draft-design`. |
+| [`draft-issue`](./src/skills/sdlc/atomic/draft-issue) <!-- stamp: 7de6982fcee1 --> | Atomic: drafts one issue from a decisions file, a bug's reproduction report or one approved slice: EARS criteria citing the requirements they cover, the design sections through `draft-design` (or the design placeholders), a bug's severity, and the labels plan, with every statement grounded against its source. Returns `decision needed` when a bug fits two severity levels. Holds the issue template, the EARS rules and the severity table. Needs `draft-design`. |
+| [`draft-slices`](./src/skills/sdlc/atomic/draft-slices) <!-- stamp: dd552739c364 --> | Atomic: breaks an epic into tracer-bullet vertical slices sized for one fresh agent session, each with its blocking edges, the requirements it covers, its seams and whether it passes the WSJF value test, then the coverage table and every requirement left uncovered. Sequences wide refactors as expand-migrate-contract. Adapted from `to-tickets` in `mattpocock/skills`. |
+| [`build-up-spec`](./src/skills/sdlc/flows/build-up-spec) <!-- stamp: 1ff4dcfe468a --> | User-invoked (`/build-up-spec`). Turns an idea, a raw backlog item or nothing at all into an **epic** (an issue card plus an attached PRD) or an **issue** one agent session can finish. Surveys the repo, searches the tracker for duplicates, grills you on the scope, then drafts the item with EARS requirements (and a checked formal model, if you want one, for concurrent or stateful designs), frames the outcome and scores WSJF before one preview, each drafting step an atomic skill with its files in a temporary folder removed when the run ends. Every fact is sourced or left as a placeholder. A product owner can defer the design to the engineer: the item is then published `needs-design` until an engineer refines it. Installs `grilling` from `mattpocock/skills` with it, and needs `survey-area`, `restate-input`, `draft-prd`, `draft-issue`, `outcome-framing`, `wsjf`, `slice-spec` and `issue-tracker`. |
+| [`slice-spec`](./src/skills/sdlc/flows/slice-spec) <!-- stamp: d225a3ecc014 --> | Slices an epic into tracer-bullet issues sized for one fresh agent session, each covering requirements from the epic's PRD, with EARS acceptance criteria, blocking links, and WSJF for the slices that deliver value on their own. Quizzes you on the breakdown before any ticket is drafted, and refuses an epic still labelled `needs-design`. Adapted from `to-tickets` in `mattpocock/skills`. Needs `survey-area`, `draft-slices`, `draft-issue`, `wsjf` and `issue-tracker`. |
+| [`bug-intake`](./src/skills/sdlc/flows/bug-intake) <!-- stamp: 0954423db081 --> | User-invoked (`/bug-intake`). Turns a bug report (free text, a tracker item or a URL) into an issue one agent session can fix: checks for duplicates and behaviour that already works, reproduces the bug, rates its severity, and publishes the confirmed reproduction, the fixed behaviour, the seam the failing test attaches at and EARS criteria, labelled `ready-for-agent`. When the report can't be reproduced it labels the issue `needs-info` and posts triage notes for the reporter, which a later run resumes from. Root-cause diagnosis stays with the implementer. Adapted from `triage` in `mattpocock/skills`. Needs `restate-input`, `survey-area`, `reproduce-bug`, `draft-issue`, `wsjf` and `issue-tracker`. |
+| [`implement-issue`](./src/skills/sdlc/flows/implement-issue) <!-- stamp: c7914e8bfe8a --> | Takes one issue to an open PR, each step an atomic skill: `check-ready` stops it while a blocker is open or the criteria hold a placeholder, `triage-design` decides whether its design is settled, and when it is not, `draft-design` drafts the key interfaces, testing seams, ADRs and, for concurrency, distributed state, a protocol or a state machine, a checked formal model (TLA+ by default, after asking), and nothing is written until you approve. It records the repo's `Checks:`, `E2E:` and `Mutation:` commands, builds test-first with `build-issue`, updates the stale docs, then verifies the change with evidence and reviews it in up to three rounds of fixes, bringing a finding that needs a choice, or outlasts the third round, back to your gate. `open-pr` opens the PR (a merge request on GitLab) listing the findings left open and the evidence. It takes a trivial change described in text with the checks and one review round. Adapted from `implement` in `mattpocock/skills`. Needs `check-ready`, `triage-design`, `draft-design`, `record-adrs`, `build-issue`, `update-docs`, `verify-change`, `review-change`, `address-findings`, `open-pr` and `issue-tracker`; uses `bare-clone-workflow` and `visual-pr` when installed. |
 | [`paas-pulumi-infra-setup`](./src/skills/paas/paas-pulumi-infra-setup) <!-- stamp: 21308088a679 --> | User-invoked (`/paas-pulumi-infra-setup`). Interviews you and scaffolds the infra layer of a home-grown PaaS with Pulumi in TypeScript: server groups, private network, firewalls and static IPs on one of ten providers, with stacks, unit tests, an optional CI workflow and a runbook. Node.js repos; never deploys. Installs `pulumi-overview`, `pulumi-best-practices` and `pulumi-component` from `pulumi/agent-skills` with it. |
 | [`setup-katana-skills`](./src/skills/setup-katana-skills) <!-- stamp: 1a20eb2833f5 --> | User-invoked (`/setup-katana-skills`). Picks which of the above this repo uses, installs them with apm, and wires each into `AGENTS.md` / `CLAUDE.md`: the tracker (checked before it is recorded), the knowledge base and the checks. Picking `bare-clone-workflow` also converts the clone to the bare-clone layout, after asking. |
 <!-- skills-table:end -->

@@ -61,6 +61,20 @@ devDependencies:
     - ./src/skills/sdlc/atomic/verify-change
     - ./src/skills/sdlc/atomic/review-change
     - ./src/skills/sdlc/atomic/address-findings
+    - ./src/skills/sdlc/atomic/check-ready
+    - ./src/skills/sdlc/atomic/triage-design
+    - ./src/skills/sdlc/atomic/draft-design
+    - ./src/skills/sdlc/atomic/formal-model
+    - ./src/skills/sdlc/atomic/record-adrs
+    - ./src/skills/sdlc/atomic/build-issue
+    - ./src/skills/sdlc/atomic/update-docs
+    - ./src/skills/sdlc/atomic/open-pr
+    - ./src/skills/sdlc/atomic/survey-area
+    - ./src/skills/sdlc/atomic/restate-input
+    - ./src/skills/sdlc/atomic/reproduce-bug
+    - ./src/skills/sdlc/atomic/draft-prd
+    - ./src/skills/sdlc/atomic/draft-issue
+    - ./src/skills/sdlc/atomic/draft-slices
     - ./src/skills/sdlc/flows/build-up-spec
     - ./src/skills/sdlc/flows/slice-spec
     - ./src/skills/sdlc/flows/bug-intake
@@ -75,8 +89,8 @@ devDependencies:
     #
     # This direct entry wins over every published skill's own declaration of
     # mattpocock/skills, so it must list each path any of them declares
-    # (build-up-spec: grilling; implement-issue: tdd, codebase-design,
-    # diagnosing-bugs). A path missing here is silently not deployed.
+    # (build-up-spec: grilling; build-issue: tdd, diagnosing-bugs; draft-design:
+    # codebase-design). A path missing here is silently not deployed.
     # engineering/code-review is no published skill's dependency: it is here
     # only for reviewing changes to this repo.
     - git: mattpocock/skills
@@ -90,7 +104,8 @@ devDependencies:
         - productivity/grill-me
         # Reviewing changes to this repo.
         - engineering/code-review
+        # Declared by draft-design.
         - engineering/codebase-design
-        # Declared by implement-issue.
+        # Declared by build-issue.
         - engineering/tdd
         - engineering/diagnosing-bugs

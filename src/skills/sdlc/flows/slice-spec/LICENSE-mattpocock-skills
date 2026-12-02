@@ -1,5 +1,4 @@
-The slicing rules in SKILL.md (vertical slices, blocking edges, the wide-refactor
-exception and the quiz) are adapted from the `to-tickets` skill of
+The quiz in SKILL.md is adapted from the `to-tickets` skill of
 https://github.com/mattpocock/skills at v1.3.1, under this licence:
 
 MIT License

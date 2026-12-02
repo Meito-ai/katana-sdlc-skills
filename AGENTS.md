@@ -178,9 +178,9 @@ which CI checks.
   it keeps one and silently drops the rest — no error, no warning. A direct entry beats a transitive
   one (verified with apm 0.32.0), so the fix is a direct entry holding the union of every subset.
   Here, that is the root entry: it lists every `mattpocock/skills` path a published skill declares
-  (`build-up-spec`'s and `implement-issue`'s), and a skill that declares a new path adds it there. In
-  a consumer, `setup-katana-skills` writes that union entry, since `build-up-spec` and
-  `implement-issue` declare different subsets of the same repo.
+  (`build-up-spec`'s, `build-issue`'s and `draft-design`'s), and a skill that declares a new path adds
+  it there. In a consumer, `setup-katana-skills` writes that union entry, since those skills declare
+  different subsets of the same repo.
 - **A consumer's own pin wins, silently.** If a consumer already depends on `mattpocock/skills` at
   an older ref, that ref is what gets installed; our `^1.3.2` is ignored with no diagnostic. So
   every published skill must **also state its upstream requirement in prose in its own `SKILL.md`**
@@ -231,7 +231,10 @@ An atomic skill:
   and the skill writes those paths and nothing else, apart from the side effect its job names (a commit,
   a PR description). A port may be a directory: the skill writes its files into it, overwriting any of
   the same name, and leaves the rest alone. It writes its ports only when it ends `done`, overwrites a
-  file already there, and ends `blocked: output overwrites <input>` when a port is one of its inputs. A
+  file already there, and ends `blocked: output overwrites <input>` when a port is one of its inputs.
+  The one exception is a skill whose job's side effect could not happen, such as `open-pr` when no PR
+  can be opened: it may write its `output` on that `blocked` so the caller can hand it back, and says so
+  in its Outputs. A
   skill with no port says so. It leaves no scratch file: data between its own steps goes to its scripts
   on stdin, and a skill that checks the working tree ignores the paths passed to it.
 - **Ends with exactly one result**, named in a `## Results` section:

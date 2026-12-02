@@ -1,5 +1,4 @@
-The steps in SKILL.md that fetch the issue, run `tdd` at agreed seams, keep the check
-cadence and commit are adapted from the `implement` skill of
+The issue fetch in SKILL.md is adapted from the `implement` skill of
 https://github.com/mattpocock/skills at v1.3.2, under this licence:
 
 MIT License

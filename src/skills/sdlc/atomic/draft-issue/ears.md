@@ -1,9 +1,8 @@
 # EARS requirements
 
 How to write requirements and acceptance criteria in **EARS** (Easy Approach to Requirements Syntax,
-Alistair Mavin: <https://alistairmavin.com/ears/>). `slice-spec` writes every ticket's criteria this
-way. `build-up-spec` uses the same rules for an epic's requirements and for an issue's criteria, and
-`bug-intake` for a bug's criteria.
+Alistair Mavin: <https://alistairmavin.com/ears/>). `draft-issue` writes every issue's criteria this
+way, a bug's included, and `draft-prd` an epic's requirements.
 
 ## Patterns
 

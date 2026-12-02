@@ -4,9 +4,9 @@ An epic is published as two parts. The **card** is the epic issue's description:
 what `wsjf` scores. The **PRD** is the spec that agents slice and build from. Each fact lives in
 **one** of the two, and each part links to the other. Neither repeats what the other says.
 
-The card is the epic's description. The PRD goes where the adapter's **Epic PRD** operation puts it
-(see `issue-tracker`): a document attached to the epic, or, as its text fallback, the same body after
-the card under a `# Spec` heading. While no tracker tool is reachable, both are text to paste.
+The card is the epic's description. Where the PRD lives is the publisher's choice: a document
+attached to the epic, or the same body after the card under a `# Spec` heading. Handed back as text,
+both are text to paste.
 
 Both use the repo's glossary vocabulary, and contain no file paths and no code snippets. The exception
 is a snippet from a prototype that pins a decision more precisely than prose (a state machine, a
@@ -34,7 +34,8 @@ Spec: [<epic title>](<PRD link>). Read it before slicing or implementing.
 <the wsjf block>
 ```
 
-The draft handed to `outcome-framing` (step 6) is the card without its first line or its WSJF block.
+`draft-prd` writes the card without its first line or its WSJF block: the draft `outcome-framing`
+frames.
 What comes back (a title and the four sections) is assembled into the card: the `Spec:` line, then
 the description `outcome-framing` returned, then the `## WSJF` block. Where the PRD is a `# Spec`
 section, the card's `Spec:` line and the PRD's `Card:` line are both dropped, since the two parts share
@@ -63,15 +64,15 @@ Card: <epic issue link>
 <anything else a builder needs; drop the section when there is nothing>
 
 ## Sources
-- <the document, URL, ADR or tracker item each fact came from>
+- <the document, URL, ADR, backlog item or decision each fact came from>
 ```
 
-Requirements follow `slice-spec`'s [EARS rules](../slice-spec/ears.md), IDs included. Goal, scope
+Requirements follow `draft-issue`'s [EARS rules](../draft-issue/ears.md), IDs included. Goal, scope
 boundaries and success measures stay on the card.
 
 In a design-deferred run, `## Implementation decisions` holds only `[add implementation decisions]`
 and `## Testing seams` only `[add testing seams]`, until an engineer refines the epic.
 
-An existing PRD changes in place. An amendment from a single issue (step 5) appends the next free
+An existing PRD changes in place. An amendment from a single issue appends the next free
 `R` number to `## Requirements`. Nothing is renumbered, and nothing is deleted: a requirement that is
 dropped stays struck through, with its reason.
