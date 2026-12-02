@@ -262,8 +262,9 @@ is the reference: its CLI returns `done: <PR url>` or `blocked: <reason>`.
 It reports a skill with no row, a row with no skill, a row whose skill changed since the row was
 written, an atomic skill with no contract row, a contract row missing an input or port its skill
 declares, an SDLC skill missing from the diagram, and an atomic skill a flow's `## Requirements` names
-that is not drawn inside that flow's subgraph. CI runs `npm run readme:check`. The Stop hook in `.claude/settings.json` runs the same check
-when the branch touches `src/skills/` or `README.md`, and blocks until it passes.
+that is not drawn inside that flow's subgraph. CI runs `npm run readme:check`. The Stop hook in
+`.claude/settings.json` runs the same check when the branch touches `src/skills/` or `README.md`, and
+blocks until it passes.
 
 Each row ends its first cell with a stamp (`<!-- stamp: … -->`) hashing the skill's frontmatter
 `description:` and the `dependencies:` of its own `apm.yml`; a change to either makes the row stale.

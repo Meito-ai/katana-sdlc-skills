@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 
-import { CONTRACTS_END, CONTRACTS_START } from '../../scripts/sync-readme.js';
+import { CONTRACTS_END, CONTRACTS_START, FLOW_END, FLOW_START } from '../../scripts/sync-readme.js';
 
 // What the README promises a reader choosing how to use katana. Which rows the contract table holds,
 // and which skills the flow diagram draws, is `npm run readme:check`'s job (scripts/sync-readme.js).
@@ -52,7 +52,7 @@ describe('README: two ways to use katana', () => {
 
 describe('README: the SDLC flow', () => {
   test("draws implement-issue's review loop: fix rounds of address-findings, verify-change and review-change", () => {
-    const diagram = README.slice(README.indexOf('<!-- sdlc-flow:start -->'), README.indexOf('<!-- sdlc-flow:end -->'));
+    const diagram = README.slice(README.indexOf(FLOW_START), README.indexOf(FLOW_END));
     const round = /^\s*subgraph \S+ \[([^\]]*)\]\n([\s\S]*?)^\s*end$/m.exec(
       diagram.slice(diagram.indexOf('subgraph impl [implement-issue]') + 1),
     );
@@ -63,12 +63,13 @@ describe('README: the SDLC flow', () => {
 });
 
 describe('README: names no consumer', () => {
-  // The repo's own coordinates name its owner; nothing else in the README names a team, product or
-  // orchestrator that uses katana, or one of their tracker keys.
+  // The repo's own coordinates name its owner; nothing else in the README names it as a consumer, or
+  // one of its tracker keys. Other consumers are not listed here, so this public file does not name
+  // them either.
   const prose = README.replaceAll('Meito-ai/katana-sdlc-skills', '');
 
-  test('names no consuming team, orchestrator or tracker key', () => {
-    for (const consumer of [/meito/i, /\bwarp\b/i, /\bblueprints?\b/i, /\bMEI-\d+/]) {
+  test("names no consuming team or its tracker keys", () => {
+    for (const consumer of [/meito/i, /\bMEI-\d+/]) {
       assert.doesNotMatch(prose, consumer);
     }
   });

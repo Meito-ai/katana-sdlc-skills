@@ -186,7 +186,8 @@ describe('checkReadme: the flows drawn as subgraphs', () => {
 
   test('reports a flow that requires atomic skills but is not drawn as a subgraph', () => {
     const problems = checkReadme(readme({ rows, flow: 'flowchart TD\n  a[implement-issue] --> b[wsjf]' }), skills, { requires });
-    assert.deepEqual(problems.notInSubgraph, ['implement-issue: no subgraph']);
+    assert.deepEqual(problems.noSubgraph, ['implement-issue']);
+    assert.deepEqual(problems.notInSubgraph, []);
   });
 });
 

@@ -98,7 +98,7 @@ export function declaredPorts(skillMd) {
     for (const line of skillSection(skillMd, title).split("\n")) {
       if (!/^[-*] /.test(line)) continue;
       const head = line.split(/\s\(|:/)[0];
-      names.push(...[...head.matchAll(/`([^`]+)`/g)].map((match) => match[1]));
+      names.push(...backticked(head));
     }
   }
   return names;
@@ -106,7 +106,7 @@ export function declaredPorts(skillMd) {
 
 /** The skills of `atomicNames` a flow's `## Requirements` section names, in the order given. */
 export function requiredAtomic(skillMd, atomicNames) {
-  const named = new Set([...skillSection(skillMd, "Requirements").matchAll(/`([^`]+)`/g)].map((match) => match[1]));
+  const named = new Set(backticked(skillSection(skillMd, "Requirements")));
   return atomicNames.filter((name) => named.has(name));
 }
 
@@ -114,6 +114,12 @@ function readSkill(path) {
   const apm = join(path, "apm.yml");
   return skillHash(readFileSync(join(path, "SKILL.md"), "utf8"), existsSync(apm) ? readFileSync(apm, "utf8") : null);
 }
+
+/** A skill's name: the last segment of its path. */
+const nameOf = (path) => path.split("/").pop();
+
+/** Every backticked span of `text`, without its backticks. */
+const backticked = (text) => [...text.matchAll(/`([^`]+)`/g)].map((match) => match[1]);
 
 /** Whether `text` names a skill by its whole name. Skill names need no regex escaping. */
 function namedIn(text, name) {
@@ -134,8 +140,8 @@ function subgraphsOf(diagram) {
       continue;
     }
     if (/^\s*end\s*$/.test(line) && open.length) {
-      const done = open.pop();
-      bodies.set(done.label, done.lines.join("\n"));
+      const closed = open.pop();
+      bodies.set(closed.label, closed.lines.join("\n"));
       continue;
     }
     for (const graph of open) graph.lines.push(line);
@@ -164,6 +170,7 @@ export function checkReadme(readme, skills, { ports = {}, requires = {} } = {}) 
     noContract: [],
     orphanedContract: [],
     contractDrift: [],
+    noSubgraph: [],
     notInSubgraph: [],
   };
 
@@ -187,7 +194,7 @@ export function checkReadme(readme, skills, { ports = {}, requires = {} } = {}) 
       else if (row.stamp !== hash) problems.stale.push(path);
     }
     for (const [path, row] of rows) {
-      if (!(path in skills) || row.name !== path.split("/").pop()) problems.orphaned.push(path);
+      if (!(path in skills) || row.name !== nameOf(path)) problems.orphaned.push(path);
     }
   }
 
@@ -195,7 +202,7 @@ export function checkReadme(readme, skills, { ports = {}, requires = {} } = {}) 
     const diagram = readme.slice(flow.from, flow.to);
     for (const path of Object.keys(skills)) {
       // Skill names are lower-case letters, digits and hyphens, so they need no escaping.
-      const name = path.split("/").pop();
+      const name = nameOf(path);
       const inFlow = namedIn(diagram, name);
       if (path.startsWith(`${SDLC_ROOT}/`) && !inFlow) problems.notInFlow.push(path);
     }
@@ -205,11 +212,11 @@ export function checkReadme(readme, skills, { ports = {}, requires = {} } = {}) 
       if (!atomic.length) continue;
       const body = subgraphs.get(flowName);
       if (body === undefined) {
-        problems.notInSubgraph.push(`${flowName}: no subgraph`);
+        problems.noSubgraph.push(flowName);
         continue;
       }
-      const left = atomic.filter((name) => !namedIn(body, name));
-      if (left.length) problems.notInSubgraph.push(`${flowName}: ${left.map((name) => `\`${name}\``).join(", ")}`);
+      const missing = atomic.filter((name) => !namedIn(body, name));
+      if (missing.length) problems.notInSubgraph.push(`${flowName}: ${missing.map((name) => `\`${name}\``).join(", ")}`);
     }
   }
 
@@ -220,7 +227,7 @@ export function checkReadme(readme, skills, { ports = {}, requires = {} } = {}) 
       if (row) rows.push({ path: row[2], name: row[1], line });
     }
     const isAtomic = (path) => path.startsWith(`${ATOMIC_ROOT}/`) && path in skills;
-    const matching = rows.filter((row) => isAtomic(row.path) && row.name === row.path.split("/").pop());
+    const matching = rows.filter((row) => isAtomic(row.path) && row.name === nameOf(row.path));
     for (const path of Object.keys(skills)) {
       if (isAtomic(path) && !matching.some((row) => row.path === path)) problems.noContract.push(path);
     }
@@ -230,9 +237,9 @@ export function checkReadme(readme, skills, { ports = {}, requires = {} } = {}) 
         problems.orphanedContract.push(path);
         continue;
       }
-      const named = new Set([...row.line.matchAll(/`([^`]+)`/g)].map((match) => match[1]));
-      const left = (ports[path] ?? []).filter((port) => !named.has(port));
-      if (left.length) problems.contractDrift.push(`${path}: ${left.map((port) => `\`${port}\``).join(", ")}`);
+      const named = new Set(backticked(row.line));
+      const missing = (ports[path] ?? []).filter((port) => !named.has(port));
+      if (missing.length) problems.contractDrift.push(`${path}: ${missing.map((port) => `\`${port}\``).join(", ")}`);
     }
   }
 
@@ -278,13 +285,11 @@ export function describe(problems) {
   for (const path of problems.orphanedContract) {
     lines.push(`${path}: the README contract row links to no atomic skill of that name. Fix or remove it.`);
   }
-  for (const left of problems.notInSubgraph) {
-    if (left.endsWith(": no subgraph")) {
-      const flowName = left.slice(0, -": no subgraph".length);
-      lines.push(`${flowName}: runs atomic skills but is not drawn as a subgraph in the README's SDLC flow diagram. Draw it.`);
-    } else {
-      lines.push(`${left}: required by the flow but not drawn inside its subgraph in the README's SDLC flow diagram. Add them.`);
-    }
+  for (const flowName of problems.noSubgraph) {
+    lines.push(`${flowName}: runs atomic skills but is not drawn as a subgraph in the README's SDLC flow diagram. Draw it.`);
+  }
+  for (const missing of problems.notInSubgraph) {
+    lines.push(`${missing}: required by the flow but not drawn inside its subgraph in the README's SDLC flow diagram. Add them.`);
   }
   for (const drift of problems.contractDrift) {
     lines.push(`${drift}: declared by the skill but missing from its README contract row. Add them.`);
@@ -299,14 +304,14 @@ export function currentSkills() {
 /** What the README check reads from each skill beyond its hash: atomic skills' ports, flows' requirements. */
 export function currentContracts(paths = findSkills()) {
   const atomic = paths.filter((path) => path.startsWith(`${ATOMIC_ROOT}/`));
-  const atomicNames = atomic.map((path) => path.split("/").pop());
+  const atomicNames = atomic.map(nameOf);
   const text = (path) => readFileSync(join(path, "SKILL.md"), "utf8");
   return {
     ports: Object.fromEntries(atomic.map((path) => [path, declaredPorts(text(path))])),
     requires: Object.fromEntries(
       paths
         .filter((path) => path.startsWith(`${SDLC_ROOT}/flows/`))
-        .map((path) => [path.split("/").pop(), requiredAtomic(text(path), atomicNames)]),
+        .map((path) => [nameOf(path), requiredAtomic(text(path), atomicNames)]),
     ),
   };
 }

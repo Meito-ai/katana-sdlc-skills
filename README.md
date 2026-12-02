@@ -96,7 +96,7 @@ round limits in its own definition. Each one keeps the same contract:
   a PR description. It writes its ports only when it ends `done`, and ends
   `blocked: output overwrites <input>` when a port is one of its inputs. So you decide what is kept and
   where, and you can put the ports outside the working tree.
-- **Results**: the last line of its reply is exactly one of `done: <its output path or URL>`,
+- **Results**: its reply ends with exactly one of `done: <its output path or URL>`,
   `decision needed` (a question, its options and a recommendation: take it to a person, then run the
   skill again with the answer), or `blocked: <reason>`. Route on it.
 
@@ -118,20 +118,20 @@ results.
 | [`draft-prd`](./src/skills/sdlc/atomic/draft-prd) | **`decisions`**; `area-notes`, `restatement`, `sources`, `current-card`, `current-prd`, `adrs`, `deferred`, `formal-model`, `type`, `epic-label`, `current-labels`, `available-labels`, `label-map` | **`output`**: the card; **`prd`**: the PRD; `design` (a directory), `labels`, `report` | `done: <output>` · `decision needed`: the formal-model question · `blocked: missing design`, `draft-design: <reason>` |
 | [`draft-issue`](./src/skills/sdlc/atomic/draft-issue) | **`decisions`**; `area-notes`, `restatement`, `reproduction`, `triage-notes`, `slice`, `prd`, `links`, `current`, `sources`, `adrs`, `deferred`, `formal-model`, `type`, `current-labels`, `available-labels`, `label-map` | **`output`**: the issue; `design` (a directory), `labels`, `report` | `done: <output>` · `decision needed`: a bug between two severities, or the formal-model question · `blocked: missing design`, `reproduction and slice both passed`, `draft-design: <reason>` |
 | [`draft-slices`](./src/skills/sdlc/atomic/draft-slices) | **`card`**; `prd`, `children`, `area-notes`, `decisions` | **`output`**: the breakdown and its coverage | `done: <output>` |
-| [`draft-design`](./src/skills/sdlc/atomic/draft-design) | **`item`**; `level`, `prd`, `area-notes`, `adrs`, `formal-model`, `tool` | **`output`**: the design draft, open choices included; `model` (a directory) | `done: <output>` · `decision needed`: whether to generate a formal model · `blocked: missing model`, `formal-model: <reason>` |
+| [`draft-design`](./src/skills/sdlc/atomic/draft-design) | **`item`**; `level`, `prd`, `area-notes`, `adrs`, `formal-model`, `tool` | **`output`**: the design draft, open choices included; `model` (a directory) | `done: <output>` · `decision needed`: whether to generate a formal model · `blocked: missing model`, `missing codebase-design`, `missing formal-model`, `formal-model: <reason>` |
 | [`formal-model`](./src/skills/sdlc/atomic/formal-model) | **`item`**; `area-notes`, `tool` | **`output`**: the report; **`model`** (a directory): the model's files | `done: <output>`, whether the check passes or not · `blocked: no checker for <tool>` |
 | [`outcome-framing`](./src/skills/sdlc/atomic/outcome-framing) | **`epic`**; `answers` | **`output`**: the framed title and card, with what changed | `done: <output>` · `decision needed`: a type or a beneficiary the epic leaves open · `blocked`: an empty `epic` |
 | [`wsjf`](./src/skills/sdlc/atomic/wsjf) | **`targets`**, **`level`**, **`reference-items`**, **`today`**; `overrides` | **`output`**: each target's scores, rank and block, and the problems found | `done: <output>` · `blocked: missing reference items`, `<input> is malformed: <why>` |
 | [`check-ready`](./src/skills/sdlc/atomic/check-ready) | **`item`**; `prd`, `blockers`, `ignore-blockers`, `label-map` | **`output`**: the readiness report | `done: <output>`, its first line `ready: issue`, `ready: epic-as-issue` or `ready: trivial` · `blocked: slice first`, `needs spec`, `needs reproduction`, `open blocker <id>`, `placeholder in criteria`, `needs-info`, `unconfirmed current behaviour` |
 | [`triage-design`](./src/skills/sdlc/atomic/triage-design) | **`issue`**; `prd`, `adrs`, `label-map` | **`output`**: `Design: settled` or `Design: needed`, with the reason | `done: <output>` |
 | [`record-adrs`](./src/skills/sdlc/atomic/record-adrs) | **`conventions`**; `approved`, `issue`, `prd` | **`output`**: the ADRs committed, or `none` | `done: <output>` · `blocked: uncommitted changes` |
-| [`build-issue`](./src/skills/sdlc/atomic/build-issue) | **`issue`**, **`checks`**; `prd`, `design`, `adrs`, `verification`, `decisions` | **`output`**: the build report, each criterion with its test | `done: <output>` · `decision needed`: a seam, a decision or a contradiction the design does not hold · `blocked: uncommitted changes`, `checks fail: <check>` |
+| [`build-issue`](./src/skills/sdlc/atomic/build-issue) | **`issue`**, **`checks`**; `prd`, `design`, `adrs`, `verification`, `decisions` | **`output`**: the build report, each criterion with its test | `done: <output>` · `decision needed`: a seam, a decision or a contradiction the design does not hold · `blocked: missing <skill>`, `uncommitted changes`, `checks fail: <check>` |
 | [`update-docs`](./src/skills/sdlc/atomic/update-docs) | **`knowledge-base`**, **`base`**; `issue` | **`output`**: the docs updated, or `none` | `done: <output>` · `blocked: uncommitted changes` |
 | [`verify-change`](./src/skills/sdlc/atomic/verify-change) | **`criteria`**; `base` | **`output`**: the report, stamped with its commit; `evidence` (a directory): passing it turns e2e evidence on | `done: <output>`, even when a check fails · `blocked: missing Checks line`, `uncommitted changes` |
 | [`review-change`](./src/skills/sdlc/atomic/review-change) | **`base`**, **`verification`**; `since`, `ledger`, `issue`, `prd`, `adrs`, `standards` | **`output`**: the findings ledger | `done: <output>` · `blocked: needs sub-agents`, `verification is stale`, `since is not in history`, `uncommitted changes`, `no changes`, `malformed ledger` |
 | [`address-findings`](./src/skills/sdlc/atomic/address-findings) | **`ledger`**; `issue`, `adrs`, `checks`, `standards` | **`output`**: the addressed ledger | `done: <output>` · `blocked: malformed ledger`, `uncommitted changes` |
-| [`open-pr`](./src/skills/sdlc/atomic/open-pr) | **`base`**, **`title`**, **`ledger`**, **`verification`**; `closing-reference`, `triage-line`, `design`, `footer`, `evidence` | **`output`**: the description, written on `blocked` too when no PR could be opened | `done: <PR url>` · `blocked: no PR on <host>`, `missing gh`, `missing glab`, `<command> failed`, `visual-pr: <reason>` |
-| [`visual-pr`](./src/skills/sdlc/atomic/visual-pr) | `pr` | None: its job is the block in the PR description | `done: <PR url>` · `blocked`: missing content, no PR, a head that is not the PR head, or a broken marker |
+| [`open-pr`](./src/skills/sdlc/atomic/open-pr) | **`base`**, **`title`**, **`ledger`**, **`verification`**; `closing-reference`, `triage-line`, `design`, `footer`, `evidence` | **`output`**: the description, written on `blocked` too when no PR could be opened | `done: <PR url>` · `blocked: no PR on <host>`, `missing gh`, `missing glab`, `<command> failed: <output>`, `missing review-change`, `visual-pr: <reason>` |
+| [`visual-pr`](./src/skills/sdlc/atomic/visual-pr) | `pr` | None: its job is the block in the PR description | `done: <PR url>` · `blocked: missing content`, `missing pull request`, a head that is not the PR head, or a broken marker |
 <!-- atomic-contracts:end -->
 
 ## How the skills fit together
@@ -223,10 +223,10 @@ flowchart TD
       reverify --> rereview[review-change, since the last round]
     end
     important -->|yes| addressFindings
-    rereview --> stillOpen{{Still open after round 3?}}:::check
+    rereview --> stillOpen{{Important finding still open?}}:::check
     stillOpen -->|no| finalVerify[verify-change, with evidence]
     finalVerify --> openPr
-    stillOpen -->|yes: reconsider the approach| regate([Back to implement-issue's 👤 design gate])
+    stillOpen -->|yes, after round 3: reconsider the approach| regate([Back to implement-issue's 👤 design gate])
     reviewChange -->|a finding needs a choice, in any round| regate
     build -->|a decision the design does not hold| regate
     openPr --> pr[visual-pr]
