@@ -96,7 +96,7 @@ behind. Route on the report's first line:
 - `Reproduction: confirmed`: go to step 5.
 - `Reproduction: insufficient detail`: go to step 6.
 - `Reproduction: failed`: the user picks step 6 (ask for the condition that differs) or stopping (for a
-  tracker item, offer to post what was tried, as a **Comment**).
+  tracker item, offer to post what was tried, as a **Comment**). Append the pick to the decisions file.
 - `blocked: <reason>`: stop and report the reason.
 
 When the user supplies the missing detail now, append it to the decisions file and run `reproduce-bug`
@@ -129,8 +129,8 @@ today's date, and `<run>/result.json` as `output`. `blocked: missing reference i
 holds no open issue: say so, and leave the section without a score. `wsjf` never reads or writes the
 tracker. For a **Critical** bug, also tell the user it should be fixed now rather than wait for its rank.
 
-Confirm the draft with the user in a single round, showing the corrections from `<run>/report.md` and
-the WSJF score from `<run>/result.json`, in the form `wsjf`'s "Showing a result" section gives, with the
+Confirm the draft with the user in a single round, showing the corrections from `<run>/report.md`, the
+open choices of `<run>/design/design.md` with their options and recommendations, and the WSJF score from `<run>/result.json`, in the form `wsjf`'s "Showing a result" section gives, with the
 problems it listed. An edit is appended to the decisions file and goes back to `draft-issue`; an edit to
 a WSJF input goes back to `wsjf` through its `overrides` input.
 
@@ -153,8 +153,8 @@ reporter's) has a question, and the user has seen the issue and the notes.
 1. **Target**: the `Backlog:` line (read where [Tracker lines](../issue-tracker/SKILL.md#tracker-lines)
    says it lives), a target in the tracker, which the user may change for this issue. With no line, ask,
    listing the targets (**List targets**). Record a new or changed default as `issue-tracker`'s
-   [Tracker lines](../issue-tracker/SKILL.md#tracker-lines) says. A changed target runs `draft-issue`
-   again with that target's labels.
+   [Tracker lines](../issue-tracker/SKILL.md#tracker-lines) says. Append the target to the decisions
+   file; a changed target runs `draft-issue` again with that target's labels.
 2. **Labels.** From the plan in `<run>/labels.json`, added to whatever the item already carries:
    - `ready-for-agent` after step 5, or `needs-info` after step 6. Moving to `ready-for-agent`
      removes `needs-info`.

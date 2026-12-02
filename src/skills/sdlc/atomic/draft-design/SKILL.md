@@ -42,11 +42,12 @@ infers one.
 ## Outputs
 
 - **`output`** (required): the path the [design draft](#design-draft) is written to.
-- **`model`** (optional): a directory for `formal-model`'s report (`report.md`) and the model's files.
-  Required when `formal-model` is `yes`.
+- **`model`** (optional): a directory for the draft `formal-model` checks (`design.md`), its report
+  (`report.md`) and the model's files. Required when `formal-model` is `yes`.
 
 The skill writes its ports only when it ends `done`, and overwrites a file already at a port's path.
-After any other result, every port's path is as the caller left it. It writes no other file.
+After any other result, every port's path is as the caller left it: anything written into `model`
+during the run is removed. It writes no other file.
 
 ## Results
 
@@ -85,20 +86,11 @@ that is one of the inputs; `formal-model: yes` without `model`; `codebase-design
 Read `item`, `prd` and the ADRs, then the code down to each place the item's behaviour lives, starting
 from the area notes. Note the seams that exist today and the tests at them: they are the prior art.
 
-### 3. Formal model
+### 3. Formal model question
 
 Decide whether the design involves concurrency, distributed state, a protocol or a state machine whose
 invariants tests can't cover well. When it does and `formal-model` was not passed, end with the
 `decision needed` above. With `formal-model: no`, or with no trigger, draft no model.
-
-With `formal-model: yes`, run `formal-model` with `item`, `area-notes`, `tool` when passed, `output` at
-`<model>/report.md` and `model` at `<model>`. Its result routes the run:
-
-- `done` with a passing check: its criteria join the draft's new criteria.
-- `done` with a counterexample: revise the design so that the sequence can no longer happen, and run
-  `formal-model` again on the revision. A counterexample left after one revision goes into the draft as
-  an open choice, with the revision tried, so the gate never closes on a model that fails unseen.
-- `blocked: <reason>`: end the run `blocked: formal-model: <reason>`.
 
 ### 4. Draft
 
@@ -117,7 +109,20 @@ In `codebase-design`'s vocabulary, draft each part of the [design draft](#design
   or an accepted answer no ADR records yet. Use the repo's ADR format when the ADRs passed show one.
 - **Open choices**: each decision the inputs do not settle, with its options and a recommendation.
 
-### 5. Write
+### 5. Formal model
+
+Only with `formal-model: yes`. Write the draft to `<model>/design.md`, and run `formal-model` with `item`
+set to it, `area-notes`, `tool` when passed, `output` at `<model>/report.md` and `model` at `<model>`.
+Its result routes the run:
+
+- `done` with a passing check: its criteria join the draft's new criteria.
+- `done` with a counterexample: revise the draft so that the sequence can no longer happen, rewrite
+  `<model>/design.md`, and run `formal-model` again on the revision. A counterexample left after one
+  revision goes into the draft as an open choice, with the revision tried, so the gate never closes on a
+  model that fails unseen.
+- `blocked: <reason>`: end the run `blocked: formal-model: <reason>`.
+
+### 6. Write
 
 Write the draft to `output`. Then `done: <output>`.
 

@@ -62,12 +62,7 @@ The skill ends with exactly one result, as the last line of its reply.
 
 ## Steps
 
-### 1. Push
-
-Push the branch: `git push -u origin HEAD`. The **code host** is `origin`'s host, from
-`git remote get-url origin`.
-
-### 2. Description
+### 1. Description
 
 Compose the description: the author text fills the repo's PR template (`.github/pull_request_template.md`,
 `.github/PULL_REQUEST_TEMPLATE/`, `.gitlab/merge_request_templates/Default.md`) where one exists, and
@@ -83,6 +78,11 @@ carries:
 - the `footer`, last.
 
 The author text is the same on every code host, with or without `visual-pr`. Write it to `output`.
+
+### 2. Push
+
+Push the branch: `git push -u origin HEAD`. The **code host** is `origin`'s host, from
+`git remote get-url origin`.
 
 ### 3. Open
 

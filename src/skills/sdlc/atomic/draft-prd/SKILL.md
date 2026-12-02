@@ -17,7 +17,8 @@ and writes files; it never publishes anything and never asks anyone anything.
 
 - **`decisions`** (required): the path of the run's decisions file, one line per settled answer:
   `<question> -> <answer> (<who answered>)`. A line answering a question this skill returned earlier
-  settles it.
+  settles it. When a question has several lines, the last one holds; a `(provisional)` line holds only
+  until a person answers.
 - **`area-notes`** (optional): the path of the area notes `survey-area` wrote.
 - **`restatement`** (optional): the path of the restatement `restate-input` wrote.
 - **`sources`** (optional): the paths of the documents the facts come from.

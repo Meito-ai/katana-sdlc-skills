@@ -62,7 +62,8 @@ Run `check-ready` with `item`, `prd` and `blockers` from the pickup folder, `ign
 blockers the user chose to stack on, `label-map` from the names `AGENTS.md` / `CLAUDE.md` or the
 knowledge base map the katana labels to, and `output` at `<pickup>/ready.md`. Route on its result:
 
-- `done`: the report's first line says how. `ready: issue` and `ready: epic-as-issue` go on: an epic
+- `done`: the report's first line says how. `ready: issue` and `ready: epic-as-issue` go on; for an
+  epic, tell the user the report's reason why one fresh session can finish it. An epic
   built as the issue takes its PRD's requirements as its criteria and its seams as its testing seams, its
   PR closes the epic, and the card's success measures are judged after release. `ready: trivial` follows
   [Trivial changes](#trivial-changes).
@@ -210,8 +211,8 @@ stands, with any design approved at step 6. Then run `verify-change` with `crite
 `<run>/criteria.md`, `base` to the issue's base, `output` at `<run>/verification.md` and `evidence` at
 `<run>/evidence/`: passing `evidence` turns e2e evidence on.
 
-- `done: <path>`: read the report. A failing check goes back to step 8: fix it, commit, and run this
-  step again, so review never reads code that fails its checks, apart from what step 8 allows on a
+- `done: <path>`: read the report. A failing check goes back to step 8: run `build-issue` again with
+  `verification` set to the report, then run this step again, so review never reads code that fails its checks, apart from what step 8 allows on a
   shared integration branch.
 - `blocked: <reason>`: stop and report the reason.
 

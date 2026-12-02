@@ -145,7 +145,8 @@ every task has the inherits line.
 Show every ticket in full, from `<run>/tickets/`, in dependency order (blockers first), each with the
 labels its plan in `<run>/labels/` adds: `ready-for-agent`, or `needs-info` when a placeholder is still
 left in its criteria, under the names `AGENTS.md` / `CLAUDE.md` or the knowledge base map them to. Show
-the corrections each `<run>/reports/` file lists. Below the tickets,
+the corrections each `<run>/reports/` file lists, and the open choices of each
+`<run>/design/<n>/design.md` with their options and recommendations. Below the tickets,
 show the scored ones ranked, from `<run>/result.json`, in the form `wsjf`'s "Showing a result" section gives, with the problems it listed. Ask once: _publish all / edit N_. An edit is appended to the decisions
 file and goes back to `draft-issue` for that ticket; an edit to a WSJF input goes back to `wsjf` through
 its `overrides` input.
@@ -177,7 +178,8 @@ directory outside the working tree, created in step 1 with
 tickets live in the tracker once published.
 
 Remove it (`rm -rf <run>`) at every end of the run, a handed-on folder included: after publishing,
-after handing the tickets back as text, and at any stop, the `needs-design` stop included. A run
+after handing the tickets back as text, and at any stop once the folder exists, a handed-on folder at
+the `needs-design` stop included. A run
 abandoned mid-conversation leaves its folder to the operating system.
 
 The **decisions file**, `<run>/decisions.md`, holds every answer a gate settles, one line each:

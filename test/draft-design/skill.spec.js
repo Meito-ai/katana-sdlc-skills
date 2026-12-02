@@ -25,8 +25,9 @@ describe('draft-design', () => {
     assert.match(results, /the only `decision needed` this skill returns/);
   });
 
-  test('R24: with formal-model yes, runs formal-model', () => {
-    assert.match(section('Formal model'), /With `formal-model: yes`, run `formal-model`/);
+  test('R24: with formal-model yes, runs formal-model on the drafted design', () => {
+    assert.match(text, /Only with `formal-model: yes`\. Write the draft to `<model>\/design\.md`, and run `formal-model` with `item` set to it/);
+    assert.ok(text.indexOf('### 4. Draft') < text.indexOf('### 5. Formal model'), 'the model is checked before the design is drafted');
   });
 
   test('R40: declares codebase-design in its own manifest and says so in prose', () => {

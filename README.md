@@ -111,14 +111,16 @@ flowchart TD
     bugDraft --> bugWsjf[wsjf]
     bugWsjf --> bugDraftOk{👤 Accept the fix and its WSJF?}:::human
     bugDraftOk --> bugPublish{👤 Publish?}:::human
-    repro -->|no: triage notes for the reporter| bugPublish
+    repro -->|no: triage notes for the reporter| bugUnconfirmed[draft-issue]
+    bugUnconfirmed --> bugPublish
   end
 
   specPublish -->|needs-design| redesign([An engineer reruns build-up-spec on it])
   bugPublish -->|needs-info| reporter([bug-intake resumes once the reporter answers])
 
   subgraph slice [slice-spec]
-    designed{{Design agreed?}}:::check -->|yes| draftSlices[draft-slices]
+    designed{{Design agreed?}}:::check -->|yes| sliceSurvey[survey-area]
+    sliceSurvey --> draftSlices[draft-slices]
     draftSlices --> breakdown{👤 Approve the breakdown?}:::human
     breakdown --> sliceDraft[draft-issue]
     sliceDraft --> sliceWsjf[wsjf]

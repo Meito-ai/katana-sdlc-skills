@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 
-// The label rules build-up-spec, bug-intake and slice-spec apply to the items
-// they publish: which labels an item gets, which it loses, and which the team
+// The label rules for a drafted epic or issue: which labels an item gets, which it loses, and which the team
 // lacks, worked out from the item's level, whether its design was deferred, its
 // type, and the text about to be published. draft-issue and draft-prd each ship
 // an identical copy, so either skill installs whole on its own.
@@ -10,7 +9,7 @@ import { readFile } from 'node:fs/promises';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
-// `[add bound]`, or `\[add bound\]` once a tracker has escaped the brackets.
+// `[add bound]`, or `\[add bound\]` once a publisher has escaped the brackets.
 const PLACEHOLDER = /\\?\[add [^\]\n]*?\\?\]/i;
 
 // The labels a run offers to create when the team lacks them. A missing
@@ -33,7 +32,7 @@ function section(text, heading) {
  * `product`, `tech`, `compliance` or `bug`, or absent for a slice; `text` is everything about to be
  * published (an issue's body, or an epic's card and PRD). `map` renames the
  * canonical labels to the strings a repo's triage-labels.md maps them to.
- * `epicLabel` is false for a tracker whose adapter marks an epic by its type
+ * `epicLabel` is false for a backlog that marks an epic by its type
  * rather than by the `Epic` label. Every comparison ignores case, and a label
  * the team has keeps its spelling.
  */

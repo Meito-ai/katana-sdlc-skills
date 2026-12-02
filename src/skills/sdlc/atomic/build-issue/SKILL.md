@@ -32,6 +32,8 @@ agreed seams, the check cadence and the commits.
 - **`prd`** (optional): the path of its epic's PRD.
 - **`design`** (optional): the path of a design approved for this change that is not in the issue yet.
 - **`adrs`** (optional): the paths of the accepted ADRs.
+- **`verification`** (optional): the path of a verification report whose failing checks the build
+  fixes first.
 - **`decisions`** (optional): the path of a file of answers to questions this skill returned earlier,
   one line each: `<question> -> <answer> (<who answered>)`.
 

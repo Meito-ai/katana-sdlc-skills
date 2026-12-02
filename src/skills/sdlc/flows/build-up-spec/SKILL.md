@@ -181,7 +181,7 @@ every statement before it ends. Route on its result:
 - `done`: the draft is ready for the preview.
 - `decision needed`: do not ask the user here. Keep the question, its options and its recommendation
   for step 8's preview. So the preview has a draft to show, append the recommended option to the
-  decisions file marked `(provisional)`, run the skill again, and mark the draft provisional.
+  decisions file as `<question> -> <option> (provisional)`, run the skill again, and mark the draft provisional.
 - `blocked: <reason>`: stop and report the reason.
 
 An issue under an epic that cites a requirement the PRD lacks gets the PRD's next free `R` number, listed
@@ -242,8 +242,8 @@ Done when the item has a WSJF block, with each input's rationale and the rank, o
    - Each `missing` label (only ever `Epic`, `needs-design` or a type label) is offered in the preview,
      which says that publishing creates it (**Labels**). Publishing creates the offered labels the user
      did not strike; a struck label is left off the item.
-   - When the user files the item in another target, list that target's labels and run the drafting
-     skill again with them.
+   - When the user files the item in another target, append it to the decisions file, list that
+     target's labels and run the drafting skill again with them.
    - Leave the tracker's own priority field unchanged: the WSJF block is the ranking.
 4. **Preview.** This is the one check of the finished item. Open with what needs the user's judgement:
    the corrections grounding made, the open choices of `<run>/design/design.md`, the formal model with

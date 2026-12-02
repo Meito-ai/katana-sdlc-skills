@@ -71,7 +71,7 @@ describe('the atomic skills hold the model', () => {
 
   test('draft-design asks for a model only on a trigger, and runs formal-model on a yes', () => {
     assert.match(DRAFT_DESIGN.replace(/\s+/g, ' '), TRIGGER);
-    assert.match(DRAFT_DESIGN, /With `formal-model: yes`, run `formal-model`/);
+    assert.match(DRAFT_DESIGN.replace(/\s+/g, ' '), /Only with `formal-model: yes`\. Write the draft to `<model>\/design\.md`, and run `formal-model`/);
   });
 
   test('formal-model drafts in the named tool, else TLA+', () => {
