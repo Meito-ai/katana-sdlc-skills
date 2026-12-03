@@ -8,13 +8,14 @@ import { describe, test } from 'node:test';
 const SCRIPT_PATH = new URL('../../scripts/validate-skills.js', import.meta.url).pathname;
 
 /** A repo holding one skill at each of `paths` (under src/skills/), all self-referenced. */
-function createRepo(paths) {
+function createRepo(paths, { description = 'A skill.', body = '', siblings = {} } = {}) {
   const repo = mkdtempSync(join(tmpdir(), 'validate-skills-'));
   const refs = [];
   for (const path of paths) {
     const dir = join(repo, 'src/skills', path);
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, 'SKILL.md'), `---\nname: ${path.split('/').pop()}\ndescription: A skill.\n---\n`);
+    writeFileSync(join(dir, 'SKILL.md'), `---\nname: ${path.split('/').pop()}\ndescription: ${description}\n---\n${body}`);
+    for (const [file, text] of Object.entries(siblings)) writeFileSync(join(dir, file), text);
     refs.push(`    - ./src/skills/${path}`);
   }
   writeFileSync(
@@ -48,5 +49,38 @@ describe('the SDLC layout rule', () => {
   test('leaves skills outside sdlc/ where they are', () => {
     const result = validate(createRepo(['paas/p', 'setup']));
     assert.equal(result.status, 0, result.stderr);
+  });
+});
+
+const words = (n) => Array.from({ length: n }, (_, i) => `w${i}`).join(' ');
+
+describe('the word budget', () => {
+  test('accepts a description of 35 words', () => {
+    const result = validate(createRepo(['a'], { description: words(35) }));
+    assert.equal(result.status, 0, result.stderr);
+  });
+
+  test('fails a description over 35 words, naming the skill and the count', () => {
+    const result = validate(createRepo(['a'], { description: words(36) }));
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /src\/skills\/a\/SKILL\.md description is 36 words \(budget: 35\)/);
+  });
+
+  test('warns on a SKILL.md body over 1,500 words, without failing', () => {
+    const result = validate(createRepo(['a'], { body: `# A\n\n${words(1501)}\n` }));
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stderr, /src\/skills\/a\/SKILL\.md body is 1503 words \(budget: 1500\)/);
+  });
+
+  test('says nothing about a body of 1,500 words', () => {
+    const result = validate(createRepo(['a'], { body: words(1500) }));
+    assert.equal(result.status, 0, result.stderr);
+    assert.doesNotMatch(result.stderr, /budget/);
+  });
+
+  test('gives sibling files no budget', () => {
+    const result = validate(createRepo(['a'], { siblings: { 'reference.md': words(5000) } }));
+    assert.equal(result.status, 0, result.stderr);
+    assert.doesNotMatch(result.stderr, /budget/);
   });
 });

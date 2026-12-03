@@ -1,6 +1,6 @@
 ---
 name: setup-katana-skills
-description: "Pick which katana skills this repo uses, install them with apm, and wire each one into the repo's agent instructions so it works in this repo's SDLC: its tracker, knowledge base and checks. Converts the clone to the bare-clone layout when bare-clone-workflow is picked."
+description: "Pick the katana skills this repo uses, install them with apm, and wire each into the repo's agent instructions: its tracker, knowledge base and checks. Converts to the bare-clone layout when bare-clone-workflow is picked."
 disable-model-invocation: true
 ---
 
@@ -26,7 +26,7 @@ The skills this setup manages, all from `Meito-ai/katana-sdlc-skills` at `src/sk
 | `visual-pr` | `sdlc/atomic/visual-pr` | the PR description rule | `origin` is on GitHub |
 | `outcome-framing` | `sdlc/atomic/outcome-framing` | none: invoked on demand or by `build-up-spec` | always |
 | `issue-tracker` | `sdlc/flows/issue-tracker` | the tracker line, and where the tracker lines live | always |
-| `wsjf` | `sdlc/atomic/wsjf` | the default comparison scope, which the flows that call it read; never touches the tracker itself | always |
+| `wsjf` | `sdlc/atomic/wsjf` | the default comparison scope, which the flows that call it read; it works only on the files they pass it | always |
 | `verify-change` | `sdlc/atomic/verify-change` | the checks, e2e and mutation lines it reads from the block | always |
 | `review-change` | `sdlc/atomic/review-change` | none: it takes the standards and ADR paths as inputs from its caller | always |
 | `address-findings` | `sdlc/atomic/address-findings` | none: it takes the ledger, the checks and the standards and ADR paths as inputs from its caller; reads `review-change`'s ledger | always |
@@ -136,7 +136,7 @@ Read the repo's actual state; assume nothing.
   define them (package scripts, `Makefile` targets). An existing `Checks` line in the block wins.
   Existing `E2E`, `Mutation` and `Formal model` lines carry over as they are: `implement-issue` records
   the first two on its first run, and `Formal model` is only ever written by a user who wants a tool
-  other than the TLA+ default, so setup never proposes them.
+  other than the TLA+ default, so setup leaves all three to them.
 - **Upstream pins**: the upstreams the chosen skills declare in their own `apm.yml`: `build-up-spec`
   declares `mattpocock/skills` (`productivity/grilling`), `build-issue` declares `mattpocock/skills`
   (`engineering/tdd`, `engineering/diagnosing-bugs`), `draft-design` declares `mattpocock/skills`
@@ -288,7 +288,7 @@ same residue changes as before the conversion, and the verify command passed the
    hold every path the chosen skills declare: add the missing paths to the entry's `skills:` list, or,
    with no entry, create one at the declared `ref:` (`"^1.3.2"`). apm keeps one subset per upstream,
    and a direct entry wins over the skills' own declarations; without one, two skills that declare
-   different paths lose one set silently. This never removes a path the entry already holds: the consumer
+   different paths lose one set silently. Every path the entry already holds stays: the consumer
    may use it for its own work, as with an `engineering/code-review` an older `implement-issue` needed.
 6. Run `apm install`. When it stops on a content-hash mismatch for an upstream whose entries this run
    changed, delete that upstream's entries from `apm.lock.yaml` and rerun. Leave the rest of the graph
@@ -311,8 +311,8 @@ skill's name holds the katana copy, and both step 7 checks pass.
 **Pick the files.** `AGENTS.md` always carries the block; create it when missing. `CLAUDE.md` carries
 it too only when the file exists and never references `AGENTS.md`: Claude Code reads `CLAUDE.md`
 alone, and other agents read `AGENTS.md` alone. A `CLAUDE.md` that references `AGENTS.md` (an
-`@AGENTS.md` import or a plain mention) already leads the agent to the block, so leave it untouched, except to delete a block an earlier run left in it. Never
-create `CLAUDE.md`.
+`@AGENTS.md` import or a plain mention) already leads the agent to the block, so leave it untouched, except to delete a block an earlier run left in it. A
+missing `CLAUDE.md` stays missing.
 
 **Write the block** into each picked file, between the `<!-- katana-skills:start -->` and
 `<!-- katana-skills:end -->` markers: replace an existing block in place, or append a new one at the

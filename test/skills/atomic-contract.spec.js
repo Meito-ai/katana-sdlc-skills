@@ -75,6 +75,23 @@ const MARKED = /\*\*(?:required|optional)\*\*|\((?:required|optional)\)|\b(?:req
 /** An Outputs section with no list item says the skill has no port (AC4). */
 const NO_PORTS = /\b(?:none|no (?:port|output)s?)\b/i;
 
+/** The port rule every atomic skill with a port states, word for word, in its Outputs. */
+export const PORTS_SENTENCE = 'Writes its ports only on `done`, overwriting any file there, and no other file.';
+
+/** The result rule every atomic skill states, word for word, in its Results. */
+export const RESULT_SENTENCE = 'Ends with exactly one result, as the last line of its reply.';
+
+/** A restatement of either rule in a skill's own words: what the shared sentences replace. */
+const RESTATED_PORTS = /\bwrites? its ports? only\b|\bonly when it ends `done`/i;
+const RESTATED_RESULT = /\bexactly one result\b/i;
+
+/** Whether `body`, whitespace collapsed, holds `sentence` once and no other wording of the same rule. */
+function statesOnly(body, sentence, restated) {
+  const flat = body.replace(/\s+/g, ' ');
+  const parts = flat.split(sentence);
+  return parts.length === 2 && !parts.some((part) => restated.test(part));
+}
+
 /** The list items of a section body, each with its continuation lines. */
 function listItems(body) {
   return body.split(/\n(?=[-*] )/).filter((item) => /^[-*] /.test(item));
@@ -134,6 +151,9 @@ export function atomicViolations(text, { flows = flowNames } = {}) {
         problems.push({ rule: 'AC4 a port is not marked required or optional', wording: port.split('\n')[0] });
       }
     }
+    if (ports.length > 0 && !statesOnly(outputs, PORTS_SENTENCE, RESTATED_PORTS)) {
+      problems.push({ rule: 'AC4 Outputs does not state the shared port sentence as it is', wording: PORTS_SENTENCE });
+    }
   }
 
   const results = section(prose, 'Results');
@@ -144,6 +164,9 @@ export function atomicViolations(text, { flows = flowNames } = {}) {
       if (!results.includes(`\`${result}\``)) {
         problems.push({ rule: `AC4 Results does not name \`${result}\``, wording: '## Results' });
       }
+    }
+    if (!statesOnly(results, RESULT_SENTENCE, RESTATED_RESULT)) {
+      problems.push({ rule: 'AC4 Results does not state the shared result sentence as it is', wording: RESULT_SENTENCE });
     }
   }
 
@@ -173,7 +196,11 @@ const GOOD = [
   '',
   '- `output` (required): the path the result goes to.',
   '',
+  PORTS_SENTENCE,
+  '',
   '## Results',
+  '',
+  RESULT_SENTENCE,
   '',
   '- `done`: with output paths.',
   '- `decision needed`: a question, options and a recommendation.',
@@ -246,9 +273,9 @@ describe('the atomic contract spec', () => {
   });
 
   test('AC4: passes an Outputs section that says the skill has none, and fails an empty one', () => {
-    const none = GOOD.replace('- `output` (required): the path the result goes to.', 'None: the job is the PR description.');
+    const none = GOOD.replace('- `output` (required): the path the result goes to.', 'None: the job is the PR description.').replace(PORTS_SENTENCE, '');
     assert.deepEqual(rules(none), []);
-    const empty = GOOD.replace('- `output` (required): the path the result goes to.', 'Ports go here.');
+    const empty = GOOD.replace('- `output` (required): the path the result goes to.', 'Ports go here.').replace(PORTS_SENTENCE, '');
     assert.ok(rules(empty).includes('AC4 Outputs lists no port and does not say there is none'));
   });
 
@@ -266,6 +293,27 @@ describe('the atomic contract spec', () => {
     assert.ok(rules(GOOD.replace('## Results', '## Output')).includes('AC4 lacks a Results section'));
     assert.ok(rules(GOOD.replace('`blocked`', 'stuck')).includes('AC4 Results does not name `blocked`'));
     assert.ok(rules(GOOD.replace('`decision needed`', 'unsure')).includes('AC4 Results does not name `decision needed`'));
+  });
+
+  test('AC4: fails, naming the rule, when a skill with a port lacks or alters the shared port sentence', () => {
+    const rule = 'AC4 Outputs does not state the shared port sentence as it is';
+    assert.ok(rules(GOOD.replace(PORTS_SENTENCE, '')).includes(rule));
+    assert.ok(rules(GOOD.replace(PORTS_SENTENCE, PORTS_SENTENCE.replace('any file', 'a file'))).includes(rule));
+    assert.ok(rules(GOOD.replace(PORTS_SENTENCE, PORTS_SENTENCE.replace(' `done`', '\n`done`'))).every((r) => r !== rule));
+    const restated = GOOD.replace(PORTS_SENTENCE, `${PORTS_SENTENCE} The skill writes its port only when it ends \`done\`.`);
+    assert.ok(rules(restated).includes(rule));
+  });
+
+  test('AC4: lets a skill add its own exception after the shared port sentence', () => {
+    const exception = GOOD.replace(PORTS_SENTENCE, `${PORTS_SENTENCE} It also writes \`output\` when it ends \`blocked\` for want of a PR.`);
+    assert.deepEqual(rules(exception), []);
+  });
+
+  test('AC4: fails, naming the rule, when Results lacks or alters the shared result sentence', () => {
+    const rule = 'AC4 Results does not state the shared result sentence as it is';
+    assert.ok(rules(GOOD.replace(RESULT_SENTENCE, '')).includes(rule));
+    assert.ok(rules(GOOD.replace(RESULT_SENTENCE, RESULT_SENTENCE.replace('last line', 'last lines'))).includes(rule));
+    assert.ok(rules(GOOD.replace(RESULT_SENTENCE, 'The skill ends with exactly one result, as the last line of its reply.')).includes(rule));
   });
 });
 

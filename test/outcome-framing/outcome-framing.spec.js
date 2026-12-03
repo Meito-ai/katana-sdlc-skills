@@ -52,8 +52,7 @@ describe('outcome-framing gives its output block through a port (MEI-225)', () =
   });
 
   test('AC3, AC4: writes its port only when it ends done, overwriting what is there', () => {
-    assert.match(outputs, /writes its port only when it ends `done`, and overwrites a file already at its path/);
-    assert.match(outputs, /After any other result, the port's path is as the caller left it/);
+    assert.match(outputs, /Writes its ports only on `done`, overwriting any file there, and no other file\./);
   });
 
   test('AC5: an output that is one of its inputs is blocked', () => {

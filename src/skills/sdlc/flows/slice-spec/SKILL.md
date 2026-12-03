@@ -13,12 +13,9 @@ Break an epic into **tickets**: tracer-bullet vertical slices. Each ticket decla
 card and PRD stay exactly as they are.
 
 This skill is the flow: it reads and writes the tracker, quizzes the user on the breakdown, holds the
-preview and routes on each step's result. The work between is done by atomic katana skills, which never
-ask anyone anything: `survey-area`, `draft-slices`, `draft-issue` and `wsjf`. Files carry everything
+preview and routes on each step's result. The work between is done by atomic katana skills, which leave
+every question to this flow: `survey-area`, `draft-slices`, `draft-issue` and `wsjf`. Files carry everything
 between them, in the [run folder](#run-folder).
-
-The quiz comes from the `to-tickets` skill of `mattpocock/skills` v1.3.1 and is kept as it was
-([licence](LICENSE-mattpocock-skills)); the slicing rules it came with now live in `draft-slices`.
 
 ## Requirements
 
@@ -50,7 +47,7 @@ the [run folder](#run-folder). Then write:
   list `draft-slices` drafts from the card, used only to check coverage in this run. Tell the user the
   list was drafted, and leave `Spec:` and `Covers:` off the tickets.
 - **Existing children**: each with its title and description, to `<run>/children.md`. They count towards
-  coverage and are never proposed again.
+  coverage, and the breakdown proposes only new tickets beside them.
 
 Done when the epic is known not to need design, and its card, PRD and children are in the run folder.
 
@@ -130,7 +127,7 @@ someone gain measurable value?_
   target), with their descriptions (**Search**). Write them to `<run>/references.json` and all the
   passing tickets to `<run>/targets.json`, and run `wsjf` once, with those files as `reference-items`
   and `targets`, the level `issue`, today's date, and `<run>/result.json` as `output`. The tickets are not in the tracker yet, and
-  `wsjf` never reads or writes it: step 7's preview is where the scores are checked. `blocked: missing reference items`
+  `wsjf` works only on the files passed to it: step 7's preview is where the scores are checked. `blocked: missing reference items`
   means the scope holds no open issue: say so, and publish the tickets without a score.
 - **Tasks** (prefactoring, expand and migrate batches, walking skeletons): `draft-issue` wrote
   `Inherits <epic>'s priority.` in their `## WSJF` section.

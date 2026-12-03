@@ -8,8 +8,8 @@ description: "Draft and check a formal model (TLA+ by default) of a design invol
 Model the part of a design whose invariants tests can't cover well (concurrency, distributed state, a
 protocol, a state machine), check the model, and report what it shows in words a reviewer reads without
 knowing the modelling language. The model is a means: what the caller takes away is the invariants, the
-check's result and scope, and the criteria the invariants add. The skill never asks anyone anything and
-never asks which tool: the `tool` input names it, and TLA+ without one.
+check's result and scope, and the criteria the invariants add. The `tool` input names the
+modelling tool, and TLA+ without one.
 
 ## Inputs
 
@@ -20,8 +20,7 @@ never asks which tool: the `tool` input names it, and TLA+ without one.
 - **`tool`** (optional): the value of the `Formal model:` line in the repo's katana block, naming the
   modelling tool. TLA+ when absent.
 
-A missing or unreadable required input ends the run as `blocked: missing <input>`. The skill never
-infers one.
+A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
 ## Outputs
 
@@ -29,17 +28,16 @@ infers one.
 - **`model`** (required): a directory for the model's files: the specification and the checker's
   configuration, written there and nowhere else, so the checker's own output stays inside it too.
 
-The skill writes its ports only when it ends `done`, and overwrites a file already at a port's path,
-leaving the directory's other files alone. After any other result, every port's path is as the caller
-left it. It writes no other file.
+Writes its ports only on `done`, overwriting any file there, and no other file. In `model` it leaves the
+directory's other files as they are.
 
 ## Results
 
-The skill ends with exactly one result, as the last line of its reply.
+Ends with exactly one result, as the last line of its reply.
 
 - `done`: `done: <output>`, whether the check passed or found a counterexample: the report is the
   record, and the caller decides what a counterexample means for the design.
-- `decision needed`: never. The tool comes from `tool` or the TLA+ default, and the bounds are chosen by
+- `decision needed`: none. The tool comes from `tool` or the TLA+ default, and the bounds are chosen by
   the rules below and stated in the report's scope.
 - `blocked`: `blocked: <reason>`:
   - `missing <input>`: a required input is absent or unreadable, or no `output` or `model` was passed.
@@ -80,8 +78,8 @@ Write the [report](#report) to `output`. Then `done: <output>`.
   it.
 - **Result**: `pass`, or `counterexample`.
 - **Counterexample**, when there is one: the trace told as a short sequence of steps in the code's words
-  ("Worker A claims job 7; the lease expires; worker B claims job 7; A commits"), never as the checker's
-  state dump.
+  ("Worker A claims job 7; the lease expires; worker B claims job 7; A commits"), rather than as the
+  checker's state dump.
 - **Scope**: the bounds and assumptions, and what it leaves out. A pass covers the model, not the
   system.
 - **Criteria**: an acceptance criterion for each invariant, in EARS, to be covered by a property test at

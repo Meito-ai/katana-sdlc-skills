@@ -26,10 +26,10 @@ describe('review-change reviews on four axes', () => {
     }
   });
 
-  test('AC2: the axes are reported side by side, never ranked', () => {
+  test('AC2: the axes are reported side by side, unranked', () => {
     const step = section('7. Report');
     assert.match(step, /four axes \*\*side by side\*\*/);
-    assert.match(step, /never rank one against another/);
+    assert.match(step, /with no ranking or winner across axes/);
   });
 
   test('AC3: the Standards reviewer checks accepted ADRs and those proposed on the branch as standards', () => {
@@ -95,7 +95,7 @@ describe('review-change findings', () => {
   test('AC9: marks a finding decision-needed when the criteria, ADRs and standards do not settle its fix', () => {
     const step = section('5. Triage');
     assert.match(step, /Mark decision-needed\*\* when its fix needs a choice that the issue's acceptance criteria, the accepted ADRs and the standards do not settle/);
-    assert.match(section('Results'), /`decision needed`: never/);
+    assert.match(section('Results'), /`decision needed`: none/);
   });
 });
 
@@ -119,7 +119,7 @@ describe('review-change re-review (MEI-218)', () => {
   });
 
   test('AC2: with since, never reports a finding already in the ledger', () => {
-    assert.match(section('Re-review'), /A finding already in the ledger, open or closed, is never reported again/);
+    assert.match(section('Re-review'), /A finding already in the ledger, open or closed, stands as the ledger has it: this round reports only findings the ledger does not hold/);
     assert.match(section('4. Validate'), /restates a finding already in the ledger[^.]*dropped/);
   });
 
@@ -171,8 +171,7 @@ describe('review-change gives its ledger through a port (MEI-225)', () => {
 
   test('AC3, AC4: writes its port only when it ends done, overwriting what is there', () => {
     const outputs = section('Outputs');
-    assert.match(outputs, /writes its port only when it ends `done`, and overwrites a file already at its path/);
-    assert.match(outputs, /After any other result, the port's path is as the caller left it/);
+    assert.match(outputs, /Writes its ports only on `done`, overwriting any file there, and no other file\./);
   });
 
   test('AC5: an output that is one of its inputs is blocked', () => {

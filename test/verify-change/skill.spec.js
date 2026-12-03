@@ -36,7 +36,7 @@ describe('verify-change runs the repo checks', () => {
 
   test('AC4: a failing check is recorded and the run still ends done', () => {
     const step = section('2. Checks');
-    assert.match(step, /A command that fails[^.]*is a recorded result, never a reason to stop: the run ends `done`/);
+    assert.match(step, /A command that fails[^.]*is a recorded result, and the run goes on to end `done`/);
   });
 
   test('AC5: blocks on uncommitted changes', () => {
@@ -68,7 +68,7 @@ describe('verify-change evidence', () => {
   test('AC9: records a gap and its reason for a criterion without evidence', () => {
     const step = section('4. Evidence');
     assert.match(step, /Record it as a \*\*gap\*\*, with the reason/);
-    assert.match(step, /has evidence or a gap/);
+    assert.match(step, /every user-visible criterion is in the report, with evidence or a gap/);
   });
 
   test('AC10: missing evidence still ends done', () => {
@@ -91,9 +91,8 @@ describe('verify-change gives its report and evidence through ports (MEI-225)', 
 
   test('AC3, AC4: writes its ports only when it ends done, overwriting what is there and leaving other files', () => {
     const outputs = section('Outputs');
-    assert.match(outputs, /writes its ports only when it ends `done`, and overwrites a file already at a port's path/);
+    assert.match(outputs, /Writes its ports only on `done`, overwriting any file there, and no other file\./);
     assert.match(outputs, /overwriting a file of the same name and leaving the others/);
-    assert.match(outputs, /After any other result, every port's path is as the caller left it/);
   });
 
   test('AC5: a port that is one of its inputs is blocked', () => {

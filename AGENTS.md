@@ -142,8 +142,9 @@ anything under `src/skills/`, run `apm install` and commit the lockfile change w
 `apm install --frozen` rewrites the lockfile and fails on the dirty tree.
 
 `scripts/validate-skills.js` fails CI on a missing or stale self-reference, on a frontmatter `name:`
-that does not match its directory, on non-ASCII frontmatter, and on a missing or oversized
-`description:`. Run it locally with `npm run validate-skills`.
+that does not match its directory, on non-ASCII frontmatter, and on a missing `description:` or one over
+35 words. It warns on a `SKILL.md` body over 1,500 words: move material only one branch of the skill
+needs into a sibling file, which has no budget. Run it locally with `npm run validate-skills`.
 
 ### Scripts shipped inside a skill
 
@@ -212,6 +213,11 @@ in the skill's own directory (`name`, `version` equal to `package.json`, `descri
 `devDependencies:` — it exists only so the skill loads locally.) If it calls another katana skill,
 say so in its `SKILL.md` and in `setup-katana-skills`, never in its `apm.yml` (see the traps above).
 
+A skill adapted from another one credits it in frontmatter `metadata` (`adapted-from`, the source's URL;
+`adapted-license`, the licence and the `LICENSE-*` file beside the skill), and the `LICENSE-*` file opens
+with what was adapted. The body leaves credits out: the agent reads it on every run. The body states the
+behaviour it wants. A "never" is kept for a hard guardrail only, paired with what to do instead.
+
 ### Atomic skills
 
 Skills are filed by kind. **`src/skills/sdlc/atomic/<name>`** holds the skills that do one step and can
@@ -234,15 +240,24 @@ An atomic skill:
   file already there, and ends `blocked: output overwrites <input>` when a port is one of its inputs.
   The one exception is a skill whose job's side effect could not happen, such as `open-pr` when no PR
   can be opened: it may write its `output` on that `blocked` so the caller can hand it back, and says so
-  in its Outputs. A
-  skill with no port says so. It leaves no scratch file: data between its own steps goes to its scripts
+  in its Outputs. A skill with a port states this rule in exactly these words, followed by at most one
+  sentence for its own exception:
+
+  > Writes its ports only on `done`, overwriting any file there, and no other file.
+
+  A skill with no port says so. It leaves no scratch file: data between its own steps goes to its scripts
   on stdin, and a skill that checks the working tree ignores the paths passed to it.
 - **Ends with exactly one result**, named in a `## Results` section:
   - `done: <main output path>`, or `done: <the URL its job produces>`;
   - `decision needed`, with a question, its options and a recommendation;
   - `blocked`, with a reason.
 
-  A skill that can never need a decision says so under `decision needed` rather than leaving it out.
+  It states this rule in exactly these words:
+
+  > Ends with exactly one result, as the last line of its reply.
+
+  A skill that can never need a decision writes `decision needed`: none, with the reason, rather than
+  leaving it out.
 - **Never**: asks the user, waits for approval or asks for confirmation; names `issue-tracker`, the
   tracker or one of its operations; calls a flow; calls a skill by slash command; reads skills from one
   harness's directory only (`.claude/skills/…`, `.codex/…`). It may call other atomic skills. When
@@ -251,7 +266,8 @@ An atomic skill:
 
 `test/skills/atomic-contract.spec.js` reads the text of every skill in `atomic/` and fails, naming the
 skill and the wording, on a question or gate, a tracker mention, a flow call, a slash command, a
-harness-only path, a missing Inputs, Outputs or Results section, or a run directory. Words that negate
+harness-only path, a missing Inputs, Outputs or Results section, a missing or reworded shared sentence,
+or a run directory. Words that negate
 the wording ("never asks the user") pass, except for a run directory, which fails either way. `visual-pr`
 is the reference: its CLI returns `done: <PR url>` or `blocked: <reason>`.
 
@@ -276,7 +292,7 @@ After writing a row, or judging a stale one still accurate, run `npm run readme:
   produces, and where it stops for the user. Two to four sentences.
 - Then `` Needs `<skill>` `` for the katana skills it calls, and
   `` Installs `<skill>` from `<owner/repo>` with it `` for the upstream skills its `apm.yml` declares.
-- Credit the skill it is adapted from, linked when the `SKILL.md` links it.
+- Credit the skill it is adapted from, as its frontmatter `adapted-from` names it.
 - No trigger phrasing ("Use when …"): that is the `description:`'s job.
 
 #### The atomic contract table

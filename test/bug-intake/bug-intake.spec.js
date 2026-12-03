@@ -36,7 +36,7 @@ describe('bug-intake', () => {
     assert.match(licence, /`triage` skill of\s+https:\/\/github\.com\/mattpocock\/skills/);
     assert.match(licence, /MIT License/);
     assert.match(licence, /Copyright \(c\) 2026 Matt Pocock/);
-    assert.match(skill, /\]\(LICENSE-mattpocock-skills\)/);
+    assert.match(skill, /adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"/);
   });
 
   test('places a bug on the Critical, High, Medium, Low severity scale of draft-issue and hands it to wsjf', () => {

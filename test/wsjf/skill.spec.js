@@ -47,8 +47,8 @@ describe('wsjf takes its inputs and returns its result', () => {
     assert.match(form, /provisional/);
   });
 
-  test('never fetches or writes the backlog', () => {
-    assert.match(WSJF, /never reads or writes a backlog/);
+  test('works only on the files it is given, not the backlog', () => {
+    assert.match(WSJF, /scores and ranks the files it is given\. Its caller passes the items in as files/);
   });
 });
 
@@ -68,8 +68,7 @@ describe('wsjf takes its inputs as paths and gives its result through a port (ME
   });
 
   test('AC3, AC4: writes its port only when it ends done, overwriting what is there', () => {
-    assert.match(outputs, /writes its port only when it ends `done`, and overwrites a file already at its path/);
-    assert.match(outputs, /After any other result, the port's path is as the caller left it/);
+    assert.match(outputs, /Writes its ports only on `done`, overwriting any file there, and no other file\./);
   });
 
   test('AC5: an output that is one of its inputs is blocked', () => {

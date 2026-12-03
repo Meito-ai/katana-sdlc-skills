@@ -81,8 +81,8 @@ describe('build-up-spec asks in two places', () => {
 
   test('drafts requirements and framing without a round of their own', () => {
     assert.doesNotMatch(step(BUILD_UP_SPEC, '5. Draft the item'), /confirm it with the user/);
-    assert.match(step(BUILD_UP_SPEC, '5. Draft the item'), /`decision needed`: do not ask the user here/);
-    assert.match(step(BUILD_UP_SPEC, '6. Frame the outcome'), /It never asks\s+anyone/);
+    assert.match(step(BUILD_UP_SPEC, '5. Draft the item'), /`decision needed`: keep the question, its options and its recommendation for step 8's preview/);
+    assert.match(step(BUILD_UP_SPEC, '6. Frame the outcome'), /`decision needed`: keep the question, its options and its recommendation for\s+step 8's preview/);
   });
 
   test('routes a preview edit back to the step that owns it', () => {

@@ -32,6 +32,6 @@ describe('restate-input', () => {
   });
 
   test('R43: keeps the credit for the bug restatement', () => {
-    assert.match(text, /\]\(LICENSE-mattpocock-skills\)/);
+    assert.match(text, /adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"/);
   });
 });

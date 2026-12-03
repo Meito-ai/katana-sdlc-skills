@@ -26,12 +26,12 @@ describe('address-findings', () => {
   });
 
   test('AC2: a decision-needed finding is recorded as escalated', () => {
-    assert.match(section('3. Address'), /`Decision needed: yes` is never fixed and never answered\. Record it as `escalated`/);
-    assert.match(section('Results'), /`decision needed`: never/);
+    assert.match(section('3. Address'), /`Decision needed: yes` is escalated, whatever\s+else it holds\. Record it as `escalated`/);
+    assert.match(section('Results'), /`decision needed`: none/);
   });
 
   test('AC3: leaves every verdict unchanged', () => {
-    assert.match(TEXT, /It never touches a verdict or a round/);
+    assert.match(TEXT, /Verdicts and rounds stay as the reviewer wrote them/);
     assert.match(section('Ledger'), /`Verdict` and `Round`|\*\*Verdict\*\* and \*\*Round\*\* fields are the reviewer's/);
   });
 
@@ -49,8 +49,7 @@ describe('address-findings gives its ledger through a port (MEI-225)', () => {
 
   test('AC3, AC4: writes its port only when it ends done, overwriting what is there', () => {
     const outputs = section('Outputs');
-    assert.match(outputs, /writes its port only when it ends `done`, and overwrites a file already at its path/);
-    assert.match(outputs, /After any other result, the port's path is as the caller left it/);
+    assert.match(outputs, /Writes its ports only on `done`, overwriting any file there, and no other file\./);
   });
 
   test('AC5: an output that is one of its inputs is blocked', () => {
@@ -68,7 +67,7 @@ describe('address-findings gives its ledger through a port (MEI-225)', () => {
   });
 
   test('AC14: a fix commit stages only the files that fix changed', () => {
-    assert.match(section('3. Address'), /stage only the files the fix changed, by name/i);
-    assert.match(section('3. Address'), /never `git add -A`, `git add \.` or `git commit -a`/);
+    assert.match(section('3. Address'), /stage the files the fix changed by name \(`git add <file>\.\.\.`\)/i);
+    assert.match(section('3. Address'), /a path passed to the skill, which may sit in the worktree, stays out of the commit/);
   });
 });

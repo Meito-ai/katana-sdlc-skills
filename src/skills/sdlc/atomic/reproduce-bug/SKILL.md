@@ -1,17 +1,17 @@
 ---
 name: reproduce-bug
 description: "Reproduce a restated bug report the cheapest way that exercises the reported path, and report confirmed, insufficient detail or failed with its evidence. Use when a bug report needs reproducing."
+metadata:
+  adapted-from: "https://github.com/mattpocock/skills/tree/f3fc5632/skills/engineering/triage"
+  adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"
 ---
 
 # Reproduce bug
 
 Follow a bug report's steps and say what happened. Reproduction ends at **where** the wrong behaviour
-shows: **why** it happens is the implementer's question. The skill never edits the repo's code, never
-commits, and never asks anyone anything: what it cannot establish becomes a question in the triage
-notes, for whoever calls it to put to the reporter.
-
-The three reproduction outcomes and the triage notes are adapted from the `triage` skill of
-`mattpocock/skills` at `f3fc5632` ([licence](LICENSE-mattpocock-skills)).
+shows: **why** it happens is the implementer's question. The skill leaves the repo's code and history as
+they are: what it cannot establish becomes a question in the triage notes, for whoever calls it to put
+to the reporter.
 
 ## Inputs
 
@@ -24,8 +24,7 @@ The three reproduction outcomes and the triage notes are adapted from the `triag
   facts an earlier round of triage notes established stay established.
 - **`reporter`** (optional): the reporter's handle, for the triage notes.
 
-A missing or unreadable required input ends the run as `blocked: missing <input>`. The skill never
-infers one.
+A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
 ## Outputs
 
@@ -33,17 +32,16 @@ infers one.
 - **`triage-notes`** (required): the path the [triage notes](#triage-notes) are written to, written only
   when the outcome is not `confirmed`.
 
-The skill writes its ports only when it ends `done`, and overwrites a file already at a port's path.
-After any other result, every port's path is as the caller left it. Its scratch work goes in a
-temporary directory outside the repo (`mktemp -d`), and it removes every scratch file it created before
+Writes its ports only on `done`, overwriting any file there, and no other file. Its scratch work goes in
+a temporary directory outside the repo (`mktemp -d`), and it removes every scratch file it created before
 it ends, whatever the result.
 
 ## Results
 
-The skill ends with exactly one result, as the last line of its reply.
+Ends with exactly one result, as the last line of its reply.
 
 - `done`: `done: <output>`, whatever the outcome. The report's first line names it.
-- `decision needed`: never. Whether to ask the reporter or stop after a failed reproduction is the
+- `decision needed`: none. Whether to ask the reporter or stop after a failed reproduction is the
   caller's choice; the report and the notes give it what it needs.
 - `blocked`: `blocked: <reason>`: `missing <input>` (with no `output` or `triage-notes`, that port), or
   `output overwrites <input>` when a port is the path of one of the inputs.
@@ -100,6 +98,6 @@ Below the evidence, what was run and when, for the issue's sources.
 ```
 
 "Established" carries everything settled so far, earlier rounds included, so the work isn't lost. Each
-question names the missing fact and how to get it ("Which version does `app --version` print?"), never
-"please provide more info". After a failed reproduction, there is a question for every condition that
+question names the missing fact and how to get it ("Which version does `app --version` print?"), rather
+than "please provide more info". After a failed reproduction, there is a question for every condition that
 may differ from the reporter's.

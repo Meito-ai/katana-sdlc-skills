@@ -1,6 +1,6 @@
 ---
 name: build-up-spec
-description: "Shape an idea, a raw backlog item or nothing at all into an epic with a PRD or an agent-sized issue: survey the area, grill, draft EARS requirements, frame the outcome, score WSJF, and publish it to the tracker, each drafting step an atomic katana skill. A product owner can defer the design to the engineer who refines it later."
+description: "Shape an idea, a backlog item or nothing into an epic with a PRD or an agent-sized issue: survey, grill, draft EARS requirements, frame the outcome, score WSJF, publish. The design can be deferred."
 disable-model-invocation: true
 metadata:
   requires: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/productivity/grilling"
@@ -21,8 +21,8 @@ the user provided, or the user's own answer. A gap becomes a **placeholder** (`[
 `[add bound]`, …) for the team to fill in.
 
 This skill is the flow: it reads and writes the tracker, grills the user, holds the preview and routes
-on each step's result. The work between is done by atomic katana skills, which never ask anyone
-anything: `survey-area`, `restate-input`, `draft-prd` or `draft-issue`, `outcome-framing` and `wsjf`.
+on each step's result. The work between is done by atomic katana skills, which leave every
+question to this flow: `survey-area`, `restate-input`, `draft-prd` or `draft-issue`, `outcome-framing` and `wsjf`.
 Files carry everything between them, in the [run folder](#run-folder).
 
 The user is asked in two places: grilling's rounds (step 4), where every decision is a numbered
@@ -143,7 +143,7 @@ Besides whatever the problem itself raises, its design tree must reach these bra
   this branch: the engineer grills it when refining the item.
 - **Formal model**, when the change involves concurrency, distributed state, a protocol or a state
   machine whose invariants tests can't cover well and design is not deferred: ask once, as a numbered
-  question with a recommendation, _generate a formal model?_ Never ask which tool.
+  question with a recommendation, _generate a formal model?_ The tool is `draft-design`'s default, TLA+.
 - **Level**, asked last: propose epic or issue, with the reason. The test is: _can one fresh agent
   session finish it end to end and verify it?_
   - It's an epic if it has more than one slice that can be demoed on its own, needs decisions across
@@ -179,8 +179,7 @@ sections through `draft-design` (or the design placeholders when deferred), the 
 every statement before it ends. Route on its result:
 
 - `done`: the draft is ready for the preview.
-- `decision needed`: do not ask the user here. Keep the question, its options and its recommendation
-  for step 8's preview. So the preview has a draft to show, append the recommended option to the
+- `decision needed`: keep the question, its options and its recommendation for step 8's preview. So the preview has a draft to show, append the recommended option to the
   decisions file as `<question> -> <option> (provisional)`, run the skill again, and mark the draft provisional.
 - `blocked: <reason>`: stop and report the reason.
 
@@ -192,10 +191,10 @@ Done when the drafting skill ended `done`.
 ## 6. Frame the outcome
 
 - **Epic**: run `outcome-framing` with `<run>/epic.md` as `epic` and `<run>/framed.md` as `output`.
-  It never asks anyone, so it returns one of three results:
+  It returns one of three results:
   - `done: <path>`: take the title and description from the output block in that file.
-  - `decision needed`: do not ask the user here. Keep the question, its options and its
-    recommendation for step 8's preview. So the preview has a framing to show, run `outcome-framing`
+  - `decision needed`: keep the question, its options and its recommendation for
+    step 8's preview. So the preview has a framing to show, run `outcome-framing`
     again with the same `epic` and `output` and `<run>/answers` holding the recommended option, take
     that output block, and mark it provisional.
   - `blocked: <reason>`: stop and report the reason.
@@ -210,8 +209,8 @@ Done when the epic has a framed title and card, or the issue's parent is settled
 
 ## 7. Score WSJF
 
-- **An epic, or an issue that passes `wsjf`'s value test**: score the draft with `wsjf`, which never
-  reads or writes the tracker. First **fetch the reference items** through `issue-tracker`: the
+- **An epic, or an issue that passes `wsjf`'s value test**: score the draft with `wsjf`, which works
+  only on the files passed to it. First **fetch the reference items** through `issue-tracker`: the
   `WSJF scope:` line (read where [Tracker lines](../issue-tracker/SKILL.md#tracker-lines) says it
   lives), and the open items at the draft's level in that scope, with their descriptions (**Search**).
   With no line, use the item's target. Write them to `<run>/references.json` and the draft (id or a key,
@@ -237,8 +236,8 @@ Done when the item has a WSJF block, with each input's rationale and the rank, o
    - When the user changes the default, update the line.
    - Record it as `issue-tracker`'s [Tracker lines](../issue-tracker/SKILL.md#tracker-lines) says.
 3. **Labels.** Read the plan the drafting skill wrote to `<run>/labels.json`: the labels to `add`, the
-   labels to `remove`, and the added labels the target is `missing`. A design-deferred item gets
-   `needs-design` and never `ready-for-agent`; an epic never gets `ready-for-agent`.
+   labels to `remove`, and the added labels the target is `missing`. `ready-for-agent` goes only on
+   an issue whose design is not deferred; a design-deferred item gets `needs-design` instead.
    - Each `missing` label (only ever `Epic`, `needs-design` or a type label) is offered in the preview,
      which says that publishing creates it (**Labels**). Publishing creates the offered labels the user
      did not strike; a struck label is left off the item.

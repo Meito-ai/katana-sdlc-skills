@@ -20,12 +20,12 @@ describe('survey-area', () => {
     assert.match(text, /by domain concept, not just the item's wording, and records where it looked/);
   });
 
-  test('writes the notes to its output port and never needs a decision', () => {
+  test('writes the notes to its output port and needs no decision', () => {
     assert.match(section('Outputs'), /\*\*`output`\*\* \(required\): the path the area notes are written to/);
-    assert.match(section('Results'), /`decision needed`: never/);
+    assert.match(section('Results'), /`decision needed`: none/);
   });
 
   test('R43: keeps the credit for the already-works search', () => {
-    assert.match(text, /\]\(LICENSE-mattpocock-skills\)/);
+    assert.match(text, /adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"/);
   });
 });

@@ -10,8 +10,8 @@ metadata:
 Draft the **design** an issue or an epic is built from, as one file whoever calls the skill can put
 behind a gate: what changes at which interface, where the tests attach, what has to happen once on
 rollout, which criteria the design adds, which decisions need an ADR, and what is still open. The skill
-reads the code and writes the draft. It never writes the issue, never commits, and never asks anyone
-anything: each open choice goes into the draft with its options and a recommendation.
+reads the code and writes the draft, leaving the issue and the history to its caller: each open choice
+goes into the draft with its options and a recommendation.
 
 ## Requirements
 
@@ -36,8 +36,7 @@ anything: each open choice goes into the draft with its options and a recommenda
   question this skill can return.
 - **`tool`** (optional): the value of the `Formal model:` line, passed on to `formal-model`.
 
-A missing or unreadable required input ends the run as `blocked: missing <input>`. The skill never
-infers one.
+A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
 ## Outputs
 
@@ -45,13 +44,12 @@ infers one.
 - **`model`** (optional): a directory for the draft `formal-model` checks (`design.md`), its report
   (`report.md`) and the model's files. Required when `formal-model` is `yes`.
 
-The skill writes its ports only when it ends `done`, and overwrites a file already at a port's path.
-After any other result, every port's path is as the caller left it: anything written into `model`
-during the run is removed. It writes no other file.
+Writes its ports only on `done`, overwriting any file there, and no other file. A run that ends otherwise
+removes whatever it wrote into `model`.
 
 ## Results
 
-The skill ends with exactly one result, as the last lines of its reply.
+Ends with exactly one result, as the last line of its reply.
 
 - `done`: `done: <output>`, the design draft, open choices included.
 - `decision needed`: when the design involves concurrency, distributed state, a protocol or a state
@@ -65,8 +63,8 @@ The skill ends with exactly one result, as the last lines of its reply.
   Recommendation: <option> - <why>
   ```
 
-  The caller runs the skill again with `formal-model` set to the answer. The skill never asks which
-  tool: that is the `tool` input, and TLA+ without one.
+  The caller runs the skill again with `formal-model` set to the answer. The modelling tool is the
+  `tool` input, and TLA+ without one.
 - `blocked`: `blocked: <reason>`:
   - `missing <input>`: a required input is absent or unreadable, or no `output` was passed.
   - `missing model`: `formal-model` is `yes` and no `model` was passed.
@@ -118,8 +116,8 @@ Its result routes the run:
 - `done` with a passing check: its criteria join the draft's new criteria.
 - `done` with a counterexample: revise the draft so that the sequence can no longer happen, rewrite
   `<model>/design.md`, and run `formal-model` again on the revision. A counterexample left after one
-  revision goes into the draft as an open choice, with the revision tried, so the gate never closes on a
-  model that fails unseen.
+  revision goes into the draft as an open choice, with the revision tried, so the gate sees every model
+  that fails.
 - `blocked: <reason>`: end the run `blocked: formal-model: <reason>`.
 
 ### 6. Write

@@ -35,9 +35,9 @@ describe('implement-issue reads the repo facts', () => {
     assert.match(facts, /no e2e or mutation tool[^.]*`none`/i);
   });
 
-  test('never infers, asks for or records the Formal model: line; TLA+ is the default', () => {
+  test('only a user writes the Formal model: line; TLA+ is the default', () => {
     assert.match(facts, /`Formal model:` line[^]*TLA\+/);
-    assert.match(facts, /Never infer it, never ask for it, never record it/);
+    assert.match(facts, /Only a user who wants another tool writes this line; the flow reads it as\s+it is/);
   });
 });
 
@@ -52,9 +52,9 @@ describe('implement-issue settles a formal model at its gate', () => {
     assert.match(design, /`tool` to the `Formal model:`\s+line/);
   });
 
-  test('asks once, when draft-design returns its question, and never about the tool', () => {
+  test('asks once, when draft-design returns its question, and takes the tool from the block', () => {
     assert.match(design, /_generate a formal model of this design\?_ Ask the user once/);
-    assert.match(design, /never about the tool/);
+    assert.match(design, /the\s+tool comes from the `Formal model:` line/);
     assert.match(design, /again with `formal-model` set to the answer/);
     assert.match(step(IMPLEMENT, 'Stops'), /question before a formal model/);
   });
@@ -92,9 +92,9 @@ describe('build-up-spec settles a formal model in grilling', () => {
     assert.match(preview, /counterexample/i);
   });
 
-  test('asks once in grilling whether to generate one, and never which tool', () => {
+  test('asks once in grilling whether to generate one, leaving the tool to draft-design', () => {
     const grill = step(BUILD_UP_SPEC, '4. Grill');
-    assert.match(grill, /\*\*Formal model\*\*[^]*_generate a formal model\?_ Never ask which tool/);
+    assert.match(grill, /\*\*Formal model\*\*[^]*_generate a formal model\?_ The tool is `draft-design`'s default, TLA\+/);
   });
 
   test('a design-deferred run drafts no model', () => {
