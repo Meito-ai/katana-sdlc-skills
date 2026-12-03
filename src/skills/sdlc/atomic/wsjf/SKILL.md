@@ -1,6 +1,6 @@
 ---
 name: wsjf
-description: "Score and rank work by WSJF (Weighted Shortest Job First): cost of delay, (user/business value + risk reduction/opportunity enablement) x time criticality, divided by job size, each scored on a Fibonacci scale relative to already-scored items. Use when scoring or ranking an epic or an issue (product, tech, compliance or bug fix) against given reference items, as a step in a flow."
+description: "Score and rank work by WSJF (Weighted Shortest Job First): cost of delay over job size. Use when scoring or ranking an epic or an issue against reference items."
 ---
 
 # WSJF

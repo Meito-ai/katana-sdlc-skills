@@ -1,6 +1,6 @@
 ---
 name: address-findings
-description: "Address the open findings of a review ledger: each gets a fix commit, or an answered or escalated status with a reason, and a finding marked decision-needed is escalated. Never changes a verdict; only the reviewer closes a finding. Use when a review round left open findings, or as the revise step of an unattended run."
+description: "Address the open findings of a review ledger: a fix commit, or an answered or escalated status with a reason, for each. Use when a review round left findings open."
 ---
 
 # Address Findings

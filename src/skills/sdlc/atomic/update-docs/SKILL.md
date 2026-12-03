@@ -1,6 +1,6 @@
 ---
 name: update-docs
-description: "Bring a repo's knowledge base up to date with a committed change: update each existing doc whose contract, concept or procedure the change altered so that it describes the built code, commit the updates, and return the list. Use after building a change and before verifying it, or as the docs step of an unattended run."
+description: "Bring a repo's knowledge base up to date with a committed change: update each doc whose contract, concept or procedure it altered, and commit. Use after building a change, before verifying it."
 ---
 
 # Update docs

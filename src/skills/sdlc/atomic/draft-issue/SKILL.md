@@ -1,6 +1,6 @@
 ---
 name: draft-issue
-description: "Draft one agent-sized issue in the katana issue template, from a decisions file, a bug's reproduction report or one approved slice of an epic: EARS acceptance criteria citing the requirements they cover, the design sections, a bug's severity, the labels to apply, and every statement grounded against its source. Use when an issue, a bug fix or a slice needs its ticket written, or as the drafting step of an unattended run."
+description: "Draft one agent-sized issue in the katana template, with EARS acceptance criteria grounded against its source. Use when a decisions file, a bug's reproduction report or an approved epic slice needs its ticket."
 ---
 
 # Draft issue

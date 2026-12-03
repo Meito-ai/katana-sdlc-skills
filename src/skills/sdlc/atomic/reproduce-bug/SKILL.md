@@ -1,6 +1,6 @@
 ---
 name: reproduce-bug
-description: "Reproduce a restated bug report the cheapest way that still exercises the reported path, and report one outcome with its evidence: confirmed (the observed against the expected behaviour, and the code path), insufficient detail or failed, with triage notes for the reporter when it is not confirmed. Leaves no scratch file behind. Use when a bug report needs reproducing, or as the reproduction step of an unattended run."
+description: "Reproduce a restated bug report the cheapest way that exercises the reported path, and report confirmed, insufficient detail or failed with its evidence. Use when a bug report needs reproducing."
 ---
 
 # Reproduce bug

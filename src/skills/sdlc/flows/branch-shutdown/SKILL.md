@@ -1,6 +1,6 @@
 ---
 name: branch-shutdown
-description: "Retire a merged or abandoned git branch: remove its worktree, then delete the branch locally and on the remote. Use when the user says a branch is merged, or asks to clean up, remove, delete or shut down a branch. Fetches from the remote first and deletes nothing until it has proven the work survives on the default branch, so squash-merged branches pass and branches carrying unique commits stop the run."
+description: "Retire a merged or abandoned git branch, worktree and remote included, once its work is proven to survive on the default branch. Use when a branch is merged or should be deleted."
 ---
 
 # Branch Shutdown

@@ -1,6 +1,6 @@
 ---
 name: implement-issue
-description: "Take one issue to an open PR: check it is ready, triage whether its design is settled, settle it behind an approval gate when it is not, build test-first at the issue's testing seams, bring the docs up to date, verify and review the change, and open the PR, each step an atomic katana skill. Use when asked to implement or pick up an issue or an epic, or to make a trivial change described in text."
+description: "Take one issue to an open PR, built test-first, verified and reviewed. Use when asked to implement or pick up an issue or an epic, or to make a trivial change."
 metadata:
   adapted-from: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/engineering/implement"
   adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"

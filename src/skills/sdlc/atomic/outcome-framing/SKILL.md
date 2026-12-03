@@ -1,6 +1,6 @@
 ---
 name: outcome-framing
-description: "Refine an epic into outcome framing: classify it as product, tech or compliance and on the Input-Activity-Output-Outcome-Impact ladder, flag prescriptive language, and rewrite its title and description around a measurable result (a KPI, a DORA metric, a fitness function, or a met obligation). Returns the framed title and card with its list of changes, or a decision it needs from the caller. Use when writing, refining or reviewing an epic, initiative or project, or when asked how the team will know it succeeded."
+description: "Refine an epic into outcome framing: classify it on the Input-to-Impact ladder and rewrite it around a measurable result. Use when writing or reviewing an epic, or asked how success is measured."
 ---
 
 # Outcome Framing

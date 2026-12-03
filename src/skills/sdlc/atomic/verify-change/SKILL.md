@@ -1,6 +1,6 @@
 ---
 name: verify-change
-description: "Verify a committed change: run the repo's checks, mutation testing on the changed code when the repo records a command for it, and, when asked, collect e2e evidence for each acceptance criterion a user can see. Writes a verification report stamped with the commit it ran on. Use when a branch needs proof that it passes the repo's checks, or as the verification step of an unattended run."
+description: "Verify a committed change: run the repo's checks and any recorded mutation testing, collect e2e evidence when asked, and write a stamped report. Use when a branch needs proof it passes its checks."
 ---
 
 # Verify Change
