@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
+import { withSiblings } from '../helpers/skill-text.js';
 
 const SKILLS = new URL('../../src/skills/', import.meta.url);
 const read = (path) => readFileSync(new URL(path, SKILLS), 'utf8');
@@ -55,7 +56,7 @@ describe('the knowledge base', () => {
   test('setup-katana-skills writes the line from AGENTS.md / CLAUDE.md or docs/', () => {
     const question = read('setup-katana-skills/SKILL.md')
       .split(/\n(?=\d+\. \*\*)/)
-      .find((item) => item.startsWith('11. **Knowledge base**'));
+      .find((item) => /^\d+\. \*\*Knowledge base\*\*/.test(item));
     assert.ok(question, 'setup has no Knowledge base question');
     assert.match(question.replace(/\s+/g, ' '), /`AGENTS\.md` \/ `CLAUDE\.md`[^.]*`docs\/`/);
     assert.doesNotMatch(question, /asks/);
@@ -81,7 +82,7 @@ describe('tracker lines in a public repo', () => {
   });
 
   test('setup-katana-skills checks visibility and offers a local file that git ignores', () => {
-    const setup = prose('setup-katana-skills/SKILL.md');
+    const setup = withSiblings('setup-katana-skills').replace(/\s+/g, ' ');
     assert.match(setup, /gh repo view --json visibility/);
     assert.match(setup, /glab repo view/);
     assert.match(setup, /`CLAUDE\.local\.md`/);

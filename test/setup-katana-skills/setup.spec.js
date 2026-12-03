@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
+import { withSiblings } from '../helpers/skill-text.js';
 
 // What setup-katana-skills installs for implement-issue (MEI-219): the atomic skills it calls, and
 // no longer Pocock's code-review.
 
 const SKILLS = new URL('../../src/skills/', import.meta.url);
 const SKILL = readFileSync(new URL('setup-katana-skills/SKILL.md', SKILLS), 'utf8');
+// The skill table, the pick rules and each skill's branch live in sibling files SKILL.md points to (MEI-230).
+const ALL = withSiblings('setup-katana-skills');
+const sibling = (file) => {
+  assert.ok(SKILL.includes(`](${file})`), `SKILL.md does not point to ${file}`);
+  return flat(readFileSync(new URL(`setup-katana-skills/${file}`, SKILLS), 'utf8'));
+};
 const flat = (text) => text.replace(/\s+/g, ' ');
 
 /** A `## <title>` step, up to the next `## ` heading, whitespace collapsed. */
@@ -17,12 +24,13 @@ function step(title) {
   return flat(SKILL.slice(start, end === -1 ? undefined : end));
 }
 
-const ROW = SKILL.split('\n').find((line) => line.startsWith('| `implement-issue` |'));
+const ROW = ALL.split('\n').find((line) => line.startsWith('| `implement-issue` |'));
 const ATOMIC = ['verify-change', 'review-change', 'address-findings'];
 
 describe('setup-katana-skills for implement-issue', () => {
   test('AC13: picking implement-issue also picks verify-change, review-change and address-findings', () => {
-    const choose = step('2. Present and choose');
+    assert.match(step('2. Present and choose'), /A pick brings the skills it needs, as \[skills\.md\]\(skills\.md\) says/);
+    const choose = sibling('skills.md');
     assert.match(choose, /Picking `implement-issue` also picks [^.]*`verify-change`, `review-change`, `address-findings`/);
   });
 
@@ -33,20 +41,21 @@ describe('setup-katana-skills for implement-issue', () => {
 
   test('AC19: code-review is no longer an upstream path a published skill declares', () => {
     assert.ok(!ROW.includes('code-review'), 'the row still names code-review');
-    const pins = flat(SKILL).match(/`build-issue` declares `mattpocock\/skills` \(([^)]*)\)/);
+    const pins = flat(ALL).match(/`build-issue` declares `mattpocock\/skills` \(([^)]*)\)/);
     assert.ok(pins, 'the upstream pins do not say what build-issue declares');
     assert.doesNotMatch(pins[1], /code-review/);
     assert.match(pins[1], /`engineering\/tdd`/);
   });
 
   test('AC19: the union entry keeps a path the consumer already has', () => {
-    assert.match(step('5. Install'), /Every path the entry already holds stays/);
+    assert.match(step('5. Install'), /upstream pins/);
+    assert.match(sibling('upstream-pins.md'), /Every path the entry already holds stays/);
   });
 });
 
 // MEI-226 R42: the fourteen atomic skills the flows now call, installed with the flows that call them.
 describe('setup-katana-skills for the split flows', () => {
-  const choose = step('2. Present and choose');
+  const choose = sibling('skills.md');
   const CALLED = {
     'build-up-spec': ['survey-area', 'restate-input', 'draft-prd', 'draft-issue', 'outcome-framing', 'wsjf', 'slice-spec'],
     'slice-spec': ['survey-area', 'draft-slices', 'draft-issue', 'wsjf'],
@@ -56,7 +65,7 @@ describe('setup-katana-skills for the split flows', () => {
 
   test('every atomic skill has a row at a path that holds it', () => {
     for (const name of readdirSync(new URL('sdlc/atomic/', SKILLS))) {
-      assert.match(SKILL, new RegExp(`\\| \`${name}\` \\| \`sdlc/atomic/${name}\``), `no row for ${name}`);
+      assert.match(ALL, new RegExp(`\\| \`${name}\` \\| \`sdlc/atomic/${name}\``), `no row for ${name}`);
       assert.ok(existsSync(new URL(`sdlc/atomic/${name}/SKILL.md`, SKILLS)), `${name} has no SKILL.md`);
     }
   });

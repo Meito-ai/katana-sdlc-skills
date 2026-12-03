@@ -271,6 +271,27 @@ or a run directory. Words that negate the wording ("never asks the user") pass, 
 directory, which fails either way. `visual-pr`
 is the reference: its CLI returns `done: <PR url>` or `blocked: <reason>`.
 
+### Flow skills
+
+A flow that calls atomic skills states two rules once, in a `## Bindings and routing` section, and its
+steps state only what differs from them. They are these words, shared by every such flow:
+
+> Unless a step names another path, every input and port binds by name: a file to `<run>/<name>.md`
+> (`.json` where the skill asks for JSON), a directory to `<run>/<name>/`, and `output` to
+> `<run>/<skill>.md`. A skill run once per round or per ticket adds `-<n>` to each of its ports, as in
+> `<run>/review-change-<n>.md`. An optional input is passed when its file exists, an optional port only
+> when the step names it, and every path is still passed explicitly.
+
+> A step lists only the results it routes itself: otherwise `done` goes on to the next step, and any
+> `blocked: <reason>` stops the run and reports it.
+
+An input that reads another skill's output (`area-notes` reading `<run>/survey-area.md`) is named once,
+beside the rule. What only some runs reach (an epic, a trivial change, a plain clone, a picked skill's
+wiring) lives in a sibling file, behind a pointer that names when to read it, so every flow's body,
+`setup-katana-skills` included, stays within the 1,500-word budget. `test/skills/flow-conventions.spec.js`
+fails on a missing or reworded rule, a step that restates one, a body over budget, a sibling no pointer
+reaches, or a file list in a `## Run folder` section.
+
 ### Keeping the README in step
 
 `README.md` carries one row per skill, one contract row per atomic skill and, for the skills under

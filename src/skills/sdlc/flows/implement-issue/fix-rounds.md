@@ -1,0 +1,25 @@
+# Fix rounds
+
+Read this when a review round leaves an Important finding open, or reports one marked decision-needed.
+[SKILL.md](SKILL.md)'s bindings and routing apply. A verification report with a failing check goes back
+to step 8 as in step 10, and the round's `review-change` then reviews the fix.
+
+**Decision-needed findings.** A finding marked decision-needed goes to step 6's gate as soon as a round
+reports it, as a back to the gate ([design-gate.md](design-gate.md)). The finding itself stays open: the
+next fix round's `address-findings` records it `escalated`, and the PR lists it with the choice that was
+made.
+
+**Fix rounds.** While an Important finding that is not decision-needed stays open, or a decision approved
+at the gate has been built since the last review, run a fix round, at most three. Round `<n>`, from 1:
+
+1. `address-findings` with `ledger` set to `<run>/review-change-<n-1>.md`. Then confirm it changed only
+   the implementer's columns with
+   `node <review-change dir>/scripts/ledger.mjs check --before <run>/review-change-<n-1>.md --after <run>/address-findings-<n>.md --by implementer`;
+   a failure stops the run, naming what the script names.
+2. `verify-change` as in step 10 but without `evidence`.
+3. `review-change` as in round 0, with `since` set to the commit the previous round reviewed, read from
+   `<run>/review-change-<n-1>.commit`, and `ledger` to `<run>/address-findings-<n>.md`. Write the
+   commit it reviewed to `<run>/review-change-<n>.commit`.
+
+**Still open after round 3.** When Important findings stay open after the third round, take them to
+step 6's gate as _reconsider the approach_ ([design-gate.md](design-gate.md#reconsider-the-approach)).

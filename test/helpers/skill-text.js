@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
 const SKILLS = new URL('../../src/skills/', import.meta.url);
 
@@ -8,6 +8,20 @@ export const exists = (path) => existsSync(new URL(path, SKILLS));
 
 /** The raw text of `src/skills/<path>`. */
 export const read = (path) => readFileSync(new URL(path, SKILLS), 'utf8');
+
+/**
+ * A skill's SKILL.md followed by the Markdown files beside it, raw: the whole text an agent can reach,
+ * for a check on what the skill says wherever it says it (MEI-230 moved branch-only material into
+ * sibling files).
+ */
+export const withSiblings = (path) =>
+  [
+    read(`${path}/SKILL.md`),
+    ...readdirSync(new URL(`${path}/`, SKILLS))
+      .filter((file) => file.endsWith('.md') && file !== 'SKILL.md')
+      .sort()
+      .map((file) => read(`${path}/${file}`)),
+  ].join('\n\n');
 
 /**
  * A skill's SKILL.md, whitespace collapsed, with `section(title)`: the `## <title>` or `### <title>`

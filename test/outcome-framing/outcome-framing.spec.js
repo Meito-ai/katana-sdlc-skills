@@ -22,6 +22,11 @@ const FRAMING = read('atomic/outcome-framing/SKILL.md');
 const BUILD_UP_SPEC = read('flows/build-up-spec/SKILL.md');
 const STEP_6 = section(BUILD_UP_SPEC, '## 6. Frame the outcome');
 const STEP_8 = section(BUILD_UP_SPEC, '## 8. Preview and publish');
+// The epic-only path and the preview's edits live in sibling files build-up-spec points to (MEI-230).
+const sibling = (file) => {
+  assert.ok(BUILD_UP_SPEC.includes(`](${file})`), `build-up-spec does not point to ${file}`);
+  return read(`flows/build-up-spec/${file}`).replace(/\s+/g, ' ');
+};
 
 describe('outcome-framing', () => {
   test('AC1: returns the framed title and card with the list of what changed', () => {
@@ -64,22 +69,25 @@ describe('outcome-framing gives its output block through a port (MEI-225)', () =
   });
 
   test('AC15: build-up-spec passes the epic as a path, binds output, and passes no run directory', () => {
-    assert.match(STEP_6, /run `outcome-framing` with `<run>\/epic\.md` as `epic` and `<run>\/framed\.md` as `output`/);
-    assert.match(STEP_6, /run `outcome-framing`\s+again with the same `epic` and `output` and `<run>\/answers`/);
-    assert.doesNotMatch(STEP_6, /run-dir|run directory/);
+    // `output` and `answers` bind by name: `<run>/outcome-framing.md` and `<run>/answers.md`.
+    assert.match(STEP_6, /run `outcome-framing` as \[epic\.md\]\(epic\.md\) says/);
+    const epic = sibling('epic.md');
+    assert.match(epic, /Run `outcome-framing` with `epic` set to `<run>\/draft-prd\.md`/);
+    assert.match(epic, /run `outcome-framing` again with `answers` holding the recommended option/);
+    assert.doesNotMatch(epic, /run-dir|run directory/);
   });
 });
 
 describe('build-up-spec framing an epic', () => {
   test('AC4: puts outcome-framing\'s question in its preview and runs it again with the answer', () => {
-    assert.match(STEP_6, /`decision needed`[\s\S]*step 8's preview/);
-    assert.match(STEP_8, /when it returned `decision needed`, that\s+question with its options and recommendation/);
-    assert.match(STEP_8, /answer to its question goes into `<run>\/answers`,\s+and\s+`outcome-framing` runs again/);
+    assert.match(sibling('epic.md'), /`decision needed`[\s\S]*step 8's preview/);
+    assert.match(sibling('preview.md'), /each `decision needed` a skill returned, with its options and recommendation/);
+    assert.match(sibling('edits.md'), /An answer to its question goes into `<run>\/answers\.md`, and `outcome-framing` runs again/);
   });
 
   test('AC5: writes the framed card only after the publish answer', () => {
-    const write = STEP_8.slice(STEP_8.indexOf('5. **Write.**'));
-    assert.match(write, /^5\. \*\*Write\.\*\* Only after the answer to the preview is _publish_/);
-    assert.ok(STEP_8.indexOf('**Preview.**') < STEP_8.indexOf('5. **Write.**'));
+    const write = STEP_8.slice(STEP_8.indexOf('2. **Write.**'));
+    assert.match(write, /^2\. \*\*Write\.\*\* Only after _publish_ does anything reach the tracker/);
+    assert.ok(STEP_8.indexOf('**preview**') < STEP_8.indexOf('2. **Write.**'));
   });
 });

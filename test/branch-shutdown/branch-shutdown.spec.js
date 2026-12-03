@@ -16,7 +16,12 @@ function section(title) {
 }
 
 describe('a plain clone', () => {
-  const plain = section('Plain clones');
+  // The plain-clone teardown is a branch only some runs reach: a sibling file the SKILL.md points to (MEI-230).
+  const plain = readFileSync(new URL('../../src/skills/sdlc/flows/branch-shutdown/plain-clones.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+
+  test('the SKILL.md sends a plain clone to plain-clones.md for its teardown', () => {
+    assert.match(section('Step 1: Preconditions'), /plain clone: its teardown follows \[plain-clones\.md\]\(plain-clones\.md\)/);
+  });
 
   test('AC18: removes <git-dir>/katana/<branch>/, and any parent left empty, once the branch is deleted', () => {
     assert.match(plain, /`<git-dir>\/katana\/<branch>\/`/);
