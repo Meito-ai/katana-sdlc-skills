@@ -3,7 +3,7 @@
 #
 # `version:` is kept equal to package.json by scripts/sync-apm-version.js.
 name: build-issue
-version: 0.3.0
+version: 0.4.0
 description: Build an issue test-first at its agreed testing seams
 license: MIT
 
