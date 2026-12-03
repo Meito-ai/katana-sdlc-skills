@@ -88,12 +88,8 @@ factory.
   it settles the design, builds test-first, updates the docs, verifies the change and reviews it in up
   to three rounds of fixes. 👤 You approve a design that was not settled, and any choice a review finding
   needs.
-- **[`branch-shutdown`](./src/skills/sdlc/flows/branch-shutdown)** retires a branch after the merge,
-  once it has proven the work survives on the default branch. 👤 You confirm the teardown.
 - **[`issue-tracker`](./src/skills/sdlc/flows/issue-tracker)** is how every flow reads and writes your
   tracker: Linear, GitHub, Jira, GitLab or one of your own.
-- **[`bare-clone-workflow`](./src/skills/sdlc/flows/bare-clone-workflow)** keeps one worktree per
-  branch; `implement-issue` uses it when your clone has that layout.
 
 ```mermaid
 flowchart TD
@@ -104,18 +100,32 @@ flowchart TD
   slice -->|issues| tracker
   bug -->|issue| tracker
   tracker -->|ready-for-agent| impl[implement-issue]
-  impl -.->|bare-clone layout| worktree[bare-clone-workflow]
+  impl -.->|bare-clone layout| worktree[bare-clone-workflow]:::local
   impl -->|PR| merge{👤 Review and merge}:::human
-  merge --> shutdown[branch-shutdown]
+  merge --> shutdown[branch-shutdown]:::local
   shutdown --> done([Worktree and branches removed])
 
   classDef human fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#422006
+  classDef local fill:#e5e7eb,stroke:#6b7280,color:#111827
 ```
+
+Grey boxes are the [branch-management flows](#branch-management-for-local-work), for local work only.
 
 Install them with `setup-katana-skills` ([Install](#install)): it also installs the atomic skills each
 flow runs, and writes the wiring the flows read, such as your tracker and your checks. Then call a flow
 in your agent, such as `/implement-issue <issue>`. [The whole picture](#the-whole-picture) draws every
 step inside each flow, with the atomic skills it runs.
+
+#### Branch management, for local work
+
+Two flows look after the branches and worktrees on your machine rather than an item. You run them
+yourself, and their confirmations guard against losing work. They work installed alone or as a pair.
+
+- **[`bare-clone-workflow`](./src/skills/sdlc/flows/bare-clone-workflow)** keeps one worktree per
+  branch in a bare-clone layout: it clones into the layout, converts an existing clone and adds
+  worktrees. `implement-issue` uses it when your clone has that layout.
+- **[`branch-shutdown`](./src/skills/sdlc/flows/branch-shutdown)** retires a branch after the merge,
+  once it has proven the work survives on the default branch. 👤 You confirm the teardown.
 
 ### Atomic skills, in your own orchestrator
 
@@ -135,7 +145,8 @@ round limits in its own definition. Each one keeps the same contract:
   `decision needed` (a question, its options and a recommendation: take it to a person, then run the
   skill again with the answer), or `blocked: <reason>`. Route on it.
 
-`verify-change` reads its commands from your repo's katana block (`Checks:`, and `Mutation:` and
+`bare-clone-workflow` and `branch-shutdown` have no place here: an orchestrator creates and retires its
+own branches and workspaces. `verify-change` reads its commands from your repo's katana block (`Checks:`, and `Mutation:` and
 `E2E:` when present), which `setup-katana-skills` writes. A skill that runs another (its row in
 [Skills](#skills) says `Needs`) expects that one installed too. Called directly in your agent, an atomic
 skill still works: the agent shows you its `decision needed` and runs it again with your answer.

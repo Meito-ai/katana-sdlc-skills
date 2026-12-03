@@ -43,6 +43,18 @@ describe('README: two ways to use katana', () => {
     }
   });
 
+  test('sets the branch-management skills apart, as local work an orchestrator does not need', () => {
+    const flows = section(ways, 'Flows, run locally', 3);
+    const branches = section(flows, 'Branch management, for local work', 4);
+    for (const name of ['bare-clone-workflow', 'branch-shutdown']) {
+      assert.match(branches, new RegExp(`^- \\*\\*\\[\`${name}\`\\]`, 'm'), `${name} is not under branch management`);
+      const before = flows.slice(0, flows.indexOf('#### Branch management'));
+      assert.doesNotMatch(before, new RegExp(`^- \\*\\*\\[\`${name}\`\\]`, 'm'), `${name} is also listed with the item flows`);
+    }
+    const atomic = flat(section(ways, 'Atomic skills, in your own orchestrator', 3));
+    assert.match(atomic, /`bare-clone-workflow` and `branch-shutdown`/);
+  });
+
   test('describes the atomic skills in your own orchestrator, which keeps the gates, loops and limits', () => {
     const atomic = flat(section(ways, 'Atomic skills, in your own orchestrator', 3));
     assert.match(atomic, /`atomic\/`/);
