@@ -1,6 +1,6 @@
 ---
 name: triage-design
-description: "Triage whether an issue's design is settled: read the code down to each testing seam and return Design: settled or Design: needed, with its reason. Use before building an issue."
+description: "Triage whether an issue's design is settled before it is built, returning Design: settled or Design: needed with its reason. Use when an issue's design may be unsettled."
 ---
 
 # Triage design

@@ -1,6 +1,6 @@
 ---
 name: record-adrs
-description: "Commit the architecture decision records an issue needs before any code: its approved ADR drafts, and one for each significant decision no ADR records yet. Use before building an issue."
+description: "Commit the architecture decision records an issue needs: its approved ADR drafts, and one for each significant decision no ADR records yet. Use before an issue's code is written."
 ---
 
 # Record ADRs

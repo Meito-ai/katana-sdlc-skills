@@ -1,8 +1,22 @@
 # Template: the `## Katana skills` block
 
 Written by step 6 of [SKILL.md](SKILL.md). Keep the markers, the heading and the intro line, and the
-subsections of the chosen skills only (`### Issue tracker` belongs to `issue-tracker`). Keep a chosen
-skill's subsection even when no line is left under it: the skills record their lines there.
+subsections of the chosen skills only. Keep a chosen skill's subsection even when no line is left under
+it: the skills record their lines there.
+
+| Subsection | Kept when one of these is chosen |
+|---|---|
+| `### Worktrees` | `bare-clone-workflow` |
+| `### Branch shutdown` | `branch-shutdown` |
+| `### Issue tracker` | `issue-tracker` |
+| `### WSJF` | `wsjf` |
+| `### Backlog items` | `build-up-spec`, `slice-spec`, `bug-intake` |
+| `### Implementation` | `implement-issue`, `verify-change` |
+| `### PR descriptions` | `visual-pr` |
+
+A line that only names a model-invoked skill does not belong here: its description already does that.
+The `/build-up-spec` and `/bug-intake` lines stay because those skills are user-invoked, so the block
+is the agent's only pointer to them.
 
 Fill every `{{...}}` (a `<...>` is literal text; keep it). Drop a line marked `[if ...]` when its
 condition is false, and strip the marker when it is true.

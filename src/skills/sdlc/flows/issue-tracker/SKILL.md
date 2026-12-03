@@ -1,6 +1,6 @@
 ---
 name: issue-tracker
-description: "The tracker contract katana skills read and write backlog items through. Use when a katana skill reads or writes a tracker item or a tracker line, or when asked which tracker a repo uses."
+description: "The tracker contract katana skills read and write through. Use when a skill reads or writes a tracker item or a Tracker, Backlog or WSJF scope line, or asked which tracker a repo uses."
 ---
 
 # Issue tracker

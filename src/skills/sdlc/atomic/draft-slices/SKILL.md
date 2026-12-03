@@ -1,6 +1,6 @@
 ---
 name: draft-slices
-description: "Break an epic into tracer-bullet vertical slices sized for one fresh agent session, with blocking edges and requirement coverage. Use when an epic's breakdown needs drafting without publishing it."
+description: "Break an epic into tracer-bullet vertical slices sized for one fresh agent session, with blocking edges and requirement coverage. Use when an epic's breakdown is wanted as a draft."
 ---
 
 # Draft slices

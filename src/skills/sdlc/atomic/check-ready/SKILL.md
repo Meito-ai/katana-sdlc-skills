@@ -1,6 +1,6 @@
 ---
 name: check-ready
-description: "Check whether a backlog item is ready to build: an issue, an epic one session can build, or a trivial change described in text. Use before building an item."
+description: "Check whether a backlog item is ready to build: an issue, an epic one session can build, or a trivial change described in text. Use when asked whether an item is ready."
 ---
 
 # Check ready
