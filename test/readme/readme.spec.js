@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 
 import { CONTRACTS_END, CONTRACTS_START, FLOW_END, FLOW_START } from '../../scripts/sync-readme.js';
@@ -29,6 +29,18 @@ describe('README: two ways to use katana', () => {
     assert.match(flows, /`flows\/`/);
     assert.match(flows, /\bgates?\b/);
     assert.match(flows, /setup-katana-skills/);
+  });
+
+  test('outlines every flow skill, with a high-level diagram that leaves the atomic skills out', () => {
+    const flows = section(ways, 'Flows, run locally', 3);
+    for (const name of readdirSync(new URL('../../src/skills/sdlc/flows/', import.meta.url))) {
+      assert.match(flows, new RegExp(`^- \\*\\*\\[\`${name}\`\\]`, 'm'), `"Flows, run locally" does not outline ${name}`);
+    }
+    const diagram = /```mermaid\n([\s\S]*?)```/.exec(flows)?.[1];
+    assert.ok(diagram, '"Flows, run locally" has no diagram');
+    for (const name of readdirSync(new URL('../../src/skills/sdlc/atomic/', import.meta.url))) {
+      assert.doesNotMatch(diagram, new RegExp(`(^|[^\\w-])${name}([^\\w-]|$)`), `the high-level diagram names ${name}`);
+    }
   });
 
   test('describes the atomic skills in your own orchestrator, which keeps the gates, loops and limits', () => {

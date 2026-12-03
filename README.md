@@ -73,14 +73,49 @@ of your own.
 
 The skills under `flows/` take an item from an idea or a bug report to a merged PR and a retired branch,
 on your machine. Each one chains atomic skills with gates and loops, and stops at a gate to ask you
-wherever a decision is yours: publishing an item, approving a design, opening a PR with findings left
-open, tearing down a branch. With your repo's own process doc on top, they make a lightweight local
+wherever a decision is yours. With your repo's own process doc on top, they make a lightweight local
 factory.
+
+- **[`build-up-spec`](./src/skills/sdlc/flows/build-up-spec)** turns an idea, a raw backlog item or
+  nothing at all into an epic (a card and its PRD) or an issue one agent session can finish. 👤 You
+  answer its questions on the scope and approve one preview before it publishes.
+- **[`bug-intake`](./src/skills/sdlc/flows/bug-intake)** turns a bug report into a reproduced issue,
+  or labels it `needs-info` with triage notes for the reporter. 👤 You accept the fix and approve the
+  publish.
+- **[`slice-spec`](./src/skills/sdlc/flows/slice-spec)** breaks an epic into issues one agent session
+  can finish. 👤 You approve the breakdown, then the publish.
+- **[`implement-issue`](./src/skills/sdlc/flows/implement-issue)** takes one ready issue to an open PR:
+  it settles the design, builds test-first, updates the docs, verifies the change and reviews it in up
+  to three rounds of fixes. 👤 You approve a design that was not settled, and any choice a review finding
+  needs.
+- **[`branch-shutdown`](./src/skills/sdlc/flows/branch-shutdown)** retires a branch after the merge,
+  once it has proven the work survives on the default branch. 👤 You confirm the teardown.
+- **[`issue-tracker`](./src/skills/sdlc/flows/issue-tracker)** is how every flow reads and writes your
+  tracker: Linear, GitHub, Jira, GitLab or one of your own.
+- **[`bare-clone-workflow`](./src/skills/sdlc/flows/bare-clone-workflow)** keeps one worktree per
+  branch; `implement-issue` uses it when your clone has that layout.
+
+```mermaid
+flowchart TD
+  idea([Idea, backlog item or nothing]) --> spec[build-up-spec]
+  report([Bug report]) --> bug[bug-intake]
+  spec -->|epic| slice[slice-spec]
+  spec -->|issue| tracker[(Tracker, through issue-tracker)]
+  slice -->|issues| tracker
+  bug -->|issue| tracker
+  tracker -->|ready-for-agent| impl[implement-issue]
+  impl -.->|bare-clone layout| worktree[bare-clone-workflow]
+  impl -->|PR| merge{👤 Review and merge}:::human
+  merge --> shutdown[branch-shutdown]
+  shutdown --> done([Worktree and branches removed])
+
+  classDef human fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#422006
+```
 
 Install them with `setup-katana-skills` ([Install](#install)): it also installs the atomic skills each
 flow runs, and writes the wiring the flows read, such as your tracker and your checks. Then call a flow
-in your agent, such as `/implement-issue <issue>`. [How the skills fit together](#how-the-skills-fit-together)
-draws the whole flow.
+in your agent, such as `/implement-issue <issue>`. [The whole picture](#the-whole-picture) draws every
+step inside each flow, with the atomic skills it runs.
 
 ### Atomic skills, in your own orchestrator
 
@@ -134,10 +169,11 @@ results.
 | [`visual-pr`](./src/skills/sdlc/atomic/visual-pr) | `pr` | None: its job is the block in the PR description | `done: <PR url>` · `blocked: missing content`, `missing pull request`, a head that is not the PR head, or a broken marker |
 <!-- atomic-contracts:end -->
 
-## How the skills fit together
+## The whole picture
 
-The skills under [`src/skills/sdlc/`](./src/skills/sdlc) form one flow, from an idea or a bug report to
-a merged PR and a retired branch. Each box is a skill, holding its steps:
+The flow above, with every step inside each flow skill: the atomic skills it runs, its gates and its
+loops, from an idea or a bug report to a merged PR and a retired branch. Each box is a skill, holding its
+steps:
 
 - **👤 Amber diamonds** are the human gates: the flow waits for your approval there.
 - **Blue hexagons** are checks the skill makes itself; it routes the item or stops.
