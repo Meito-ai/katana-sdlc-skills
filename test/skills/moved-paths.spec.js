@@ -34,16 +34,24 @@ describe('setup-katana-skills moved paths', () => {
   });
 });
 
+/**
+ * The release notes: the pending changesets and, once `changeset version` has consumed them (the
+ * Version Packages PR and every commit after the release), `CHANGELOG.md`.
+ */
+function releaseNotes() {
+  const dir = new URL('../../.changeset/', import.meta.url);
+  const pending = readdirSync(dir)
+    .filter((f) => f.endsWith('.md') && f !== 'README.md')
+    .map((f) => readFileSync(new URL(f, dir), 'utf8'));
+  return [...pending, readFileSync(new URL('../../CHANGELOG.md', import.meta.url), 'utf8')];
+}
+
 describe('the release that moves the skills', () => {
-  test('carries a changeset whose table maps each old path to its new one', () => {
-    const dir = new URL('../../.changeset/', import.meta.url);
-    const changeset = readdirSync(dir)
-      .filter((f) => f.endsWith('.md') && f !== 'README.md')
-      .map((f) => readFileSync(new URL(f, dir), 'utf8'))
-      .find((t) => t.includes('sdlc/branch-management/'));
-    assert.ok(changeset, 'no changeset carries the old-to-new path table');
+  test('its release notes carry a table mapping each old path to its new one', () => {
+    const notes = releaseNotes().find((t) => t.includes('sdlc/branch-management/'));
+    assert.ok(notes, 'neither a changeset nor CHANGELOG.md carries the old-to-new path table');
     for (const { from, to } of oldToNewPaths) {
-      assert.match(changeset, new RegExp(`\\| \`${from}\` \\| \`${to}\` \\|`));
+      assert.match(notes, new RegExp(`\\| \`${from}\` \\| \`${to}\` \\|`));
     }
   });
 });
