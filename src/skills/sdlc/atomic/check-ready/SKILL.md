@@ -7,8 +7,8 @@ description: "Check whether a backlog item is ready to build: an issue, an epic 
 
 Decide whether one item can be built now, and how: as an **issue**, as an **epic built as an issue**,
 or as a **trivial** change. Anything else ends `blocked`, naming either where the item belongs instead
-or what it is missing. The skill reads files and writes one report. It never asks anyone anything, and
-never fills in what is missing: completing an item is intake's work.
+or what it is missing. The skill reads files and writes one report. It names what is missing and leaves
+completing the item to intake.
 
 ## Inputs
 
@@ -22,25 +22,23 @@ never fills in what is missing: completing an item is intake's work.
 - **`label-map`** (optional): `<katana name>=<label>,…`, when the repo names `needs-info` and
   `needs-design` otherwise.
 
-A missing or unreadable required input ends the run as `blocked: missing <input>`. The skill never
-infers one.
+A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
 ## Outputs
 
 - **`output`** (required): the path the readiness report is written to.
 
-The skill writes its port only when it ends `done`, and overwrites a file already at its path. After any
-other result, the port's path is as the caller left it. It writes no other file.
+Writes its ports only on `done`, overwriting any file there, and no other file.
 
 ## Results
 
-The skill ends with exactly one result, as the last line of its reply.
+Ends with exactly one result, as the last line of its reply.
 
 - `done`: `done: <output>`. The report's first line is `ready: issue`, `ready: epic-as-issue` or
   `ready: trivial`. Then `Bug: yes` or `Bug: no` (a `Severity:` line or a `bug` label), and the reason
   in one line: for an epic, why one session can finish it; for a trivial change, why it touches no
   behaviour.
-- `decision needed`: never. Each judgment is made by the rules below and stated as the report's reason
+- `decision needed`: none. Each judgment is made by the rules below and stated as the report's reason
   or the blocked reason.
 - `blocked`: `blocked: <reason>`, one of:
   - `blocked: slice first`: an epic one fresh session cannot finish.
@@ -59,7 +57,7 @@ The skill ends with exactly one result, as the last line of its reply.
 ### 1. Kind
 
 Sort the item: an **issue** (the template's sections), an **epic with no children** (the `Epic` label
-or an attached PRD), or **free text**. An issue is never trivial.
+or an attached PRD), or **free text**. Only free text can be trivial.
 
 ### 2. Trivial text
 

@@ -1,3 +1,7 @@
+The bug reviewer, the per-finding validation and the false-positive list in SKILL.md are adapted
+from the `code-review` plugin of https://github.com/anthropics/claude-plugins-official, under this
+licence. The material was changed.
+
 
                                  Apache License
                            Version 2.0, January 2004

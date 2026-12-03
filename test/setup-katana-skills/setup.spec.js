@@ -40,7 +40,7 @@ describe('setup-katana-skills for implement-issue', () => {
   });
 
   test('AC19: the union entry keeps a path the consumer already has', () => {
-    assert.match(step('5. Install'), /never removes a path the entry already holds/);
+    assert.match(step('5. Install'), /Every path the entry already holds stays/);
   });
 });
 

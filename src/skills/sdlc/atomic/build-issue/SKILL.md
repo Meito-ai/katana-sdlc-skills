@@ -11,11 +11,8 @@ metadata:
 
 Make an issue's acceptance criteria true, test-first, at the seams the issue agreed. The issue is the
 contract: its testing seams are where the tests attach, and its criteria are what the build makes
-true. The skill writes code and tests and commits them. It never changes the design: what the design
-does not hold comes back as a decision.
-
-Adapted from `implement` of `mattpocock/skills` v1.3.2 ([licence](LICENSE-mattpocock-skills)): `tdd` at
-agreed seams, the check cadence and the commits.
+true. The skill writes code and tests and commits them, within the design: what the design does not
+hold comes back as a `decision needed`.
 
 ## Requirements
 
@@ -37,19 +34,18 @@ agreed seams, the check cadence and the commits.
 - **`decisions`** (optional): the path of a file of answers to questions this skill returned earlier,
   one line each: `<question> -> <answer> (<who answered>)`.
 
-A missing or unreadable required input ends the run as `blocked: missing <input>`. The skill never
-infers one.
+A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
 ## Outputs
 
 - **`output`** (required): the path the [build report](#build-report) is written to.
 
-The skill writes its port only when it ends `done`, and overwrites a file already at its path. After any
-other result, the port's path is as the caller left it. Apart from its commits, it writes no other file.
+Writes its ports only on `done`, overwriting any file there, and no other file. The code and tests it
+builds go into commits.
 
 ## Results
 
-The skill ends with exactly one result, as the last lines of its reply.
+Ends with exactly one result, as the last line of its reply.
 
 - `done`: `done: <output>`, when every criterion except `Repo DoD` passes a test at its seam and the
   checks pass.

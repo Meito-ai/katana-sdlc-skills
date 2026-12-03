@@ -1,32 +1,23 @@
 ---
 name: review-change
 description: "Review a committed change in one round, each finding confirmed by a fresh-context validator, and write a findings ledger. Use when a branch needs a review or a re-review."
+metadata:
+  adapted-from: "https://github.com/mattpocock/skills (code-review skill); https://github.com/anthropics/claude-plugins-official (code-review plugin); https://github.com/anthropics/claude-code-security-review (security-review)"
+  adapted-license: "MIT, Matt Pocock, see LICENSE-mattpocock-skills; Apache-2.0, Anthropic, see LICENSE-anthropic-code-review; MIT, Anthropic, see LICENSE-anthropic-security-review. The material was changed."
 ---
 
 # Review Change
 
 Review one commit range in one round and write down what was found: for each **finding**, its axis, its
 severity, whether its fix needs a choice, its file and line, and its evidence. The findings go into a
-**ledger**, at the path its caller passes. The skill reads the repo and writes the ledger. It never edits
-code, never fixes a finding and never asks anyone anything.
+**ledger**, at the path its caller passes. The skill reads the repo and writes the ledger, and
+leaves fixing the findings to the implementer.
 
 One run is one round, with no limit of its own: whoever calls it decides how many rounds to run. The
 first round reviews the whole diff. Every later round is a **re-review**: the caller passes the commit
 the previous round ran on (`since`) and the ledger the implementer has answered, and the skill reviews
-only what changed after that commit, closes the findings that were dealt with and never repeats one.
-
-Adapted from three upstream reviews, each under its own licence (kept beside this file):
-
-- the two-axis design, the smell baseline and the rule never to rank across axes, from `code-review` in
-  [`mattpocock/skills`](https://github.com/mattpocock/skills) (MIT, `LICENSE-mattpocock-skills`);
-- the bug reviewer, the per-finding validation and the false-positive list, from the `code-review` plugin
-  of [`anthropics/claude-plugins-official`](https://github.com/anthropics/claude-plugins-official)
-  (Apache-2.0, `LICENSE-anthropic-code-review`);
-- the security categories, hard exclusions and confidence bar, from `security-review` in
-  [`anthropics/claude-code-security-review`](https://github.com/anthropics/claude-code-security-review)
-  (MIT, `LICENSE-anthropic-security-review`).
-
-The material was changed.
+only what changed after that commit, closes the findings that were dealt with and reports each finding
+once.
 
 ## Inputs
 
@@ -37,8 +28,8 @@ The material was changed.
 - **`since`** (optional): the commit the previous round ran on. Passing it makes this run a re-review
   (see [Re-review](#re-review)); without it the run is the first round.
 - **`ledger`** (optional, but `since` needs it): the path of the ledger the previous round wrote, with the
-  implementer's `Status` and `Reason` filled in. The skill never writes to it; it writes its own ledger
-  to `output`.
+  implementer's `Status` and `Reason` filled in. The skill reads it and writes its own
+  ledger to `output`.
 - **`issue`** (optional): the path of a file holding the issue, with its acceptance criteria.
 - **`prd`** (optional): the path of a file holding the PRD of the issue's epic.
 - **`adrs`** (optional): the paths of the ADRs, the accepted ones and those proposed on the branch. The
@@ -47,23 +38,22 @@ The material was changed.
   `CONTRIBUTING.md` and the rules in `AGENTS.md`.
 
 The **spec** is the `issue` and the `prd` together. A missing or unreadable required input ends the run
-as `blocked: missing <input>`. The skill never infers one and never searches the repo for a spec.
+as `blocked: missing <input>`. The spec comes from these inputs alone.
 
 ## Outputs
 
-- **`output`** (required): the path the ledger is written to, chosen by the caller. It is never the
-  `ledger` input: the next round checks the two versions against each other.
+- **`output`** (required): the path the ledger is written to, chosen by the caller. It is a path other
+  than the `ledger` input: the next round checks the two versions against each other.
 
-The skill writes its port only when it ends `done`, and overwrites a file already at its path. After any
-other result, the port's path is as the caller left it. It writes no other file.
+Writes its ports only on `done`, overwriting any file there, and no other file.
 
 ## Results
 
-The skill ends with exactly one result, as the last line of its reply.
+Ends with exactly one result, as the last line of its reply.
 
 - `done`: `done: <output>`. The reply reports the four axes side by side first.
   A change with no finding is `done` too: the ledger then holds no block.
-- `decision needed`: never. A finding whose fix needs a choice is marked decision-needed in the ledger,
+- `decision needed`: none. A finding whose fix needs a choice is marked decision-needed in the ledger,
   and the run still ends `done`; whoever calls the skill takes those findings to a person.
 - `blocked`: `blocked: <reason>`:
   - `missing <input>`: a required input is absent or unreadable, or no `output` was passed.
@@ -86,7 +76,8 @@ In this order, ending the run at the first that fails:
 2. `output` is the path of one of the inputs (`verification`, `ledger`, or a path in `issue`, `prd`,
    `adrs` or `standards`): `blocked: output overwrites <input>`.
 3. The harness cannot start sub-agents: `blocked: needs sub-agents`. Review without fresh contexts is
-   not the same review, so the skill never falls back to reviewing in its own context.
+   not the same review, so the skill never falls back to reviewing in its own context: it ends
+   `blocked` instead.
 4. `git status --porcelain` lists anything, tracked or untracked, apart from the paths passed to the
    skill and anything inside a passed directory: `blocked: uncommitted changes`. A caller may keep its
    files in the worktree.
@@ -118,9 +109,9 @@ reply says `Spec: skipped, no spec was passed`. The other three axes run as usua
 ### 3. Review
 
 Start one sub-agent per axis, all in the same turn and in the foreground, each with a fresh context. A
-reviewer gets only what its brief names: the diff command, its inputs and the rules below. It never gets
-the implementer's reasoning, the commit messages' claims about what the code does, or another axis's
-output.
+reviewer gets only what its brief names: the diff command, its inputs and the rules below. The
+implementer's reasoning, the commit messages' claims about what the code does and another axis's output
+stay out of it.
 
 **Every reviewer and every validator is told, verbatim:** "Never call a review, a code-review skill or
 any review command, and never start further agents. Do the work yourself, with your own tools."
@@ -130,7 +121,7 @@ With `since`, each reviewer also gets the ledger's findings (ID, location, summa
 
 Each reviewer returns candidate findings, each with: file and line, a summary, evidence (a quote of the
 code, and of the spec line or rule it cites), and whether its fix needs a choice the criteria, the
-accepted ADRs and the standards do not settle. A reviewer reports nothing it cannot cite.
+accepted ADRs and the standards do not settle. A reviewer reports only what it can cite.
 
 **Spec reviewer.** Inputs: the spec and the verification report. Report: requirements missing or only
 partly built; behaviour in the diff nobody asked for; requirements that look built but are built wrong.
@@ -145,8 +136,8 @@ and the rule. Skip anything the repo's own tooling enforces.
 On top of what the repo documents, this axis carries the **smell baseline**, a fixed set of Fowler code
 smells (_Refactoring_, ch.3) that applies even when a repo documents nothing. Two rules bind it: a
 documented repo standard always wins, so where one endorses something the baseline would flag the smell
-is suppressed; and each smell is a judgement call, labelled as one ("possible Feature Envy"), never a
-hard violation. Paste the baseline into the reviewer's brief in full, because it has no other access:
+is suppressed; and each smell is a judgement call, labelled as one ("possible Feature Envy"), rather than
+a hard violation. Paste the baseline into the reviewer's brief in full, because it has no other access:
 
 - **Mysterious Name**: a name that doesn't reveal what it does or holds.
 - **Duplicated Code**: the same logic shape in more than one hunk or file of the change.
@@ -177,21 +168,22 @@ exploit path and at least 80% confidence; better to miss a theoretical one than 
 Examine input validation (SQL, command, template, NoSQL and XXE injection, path traversal),
 authentication and authorization (bypass, privilege escalation, session and JWT flaws), cryptography and
 secrets (hardcoded keys, weak algorithms, certificate-validation bypasses), code execution (unsafe
-deserialization, `eval`, XSS) and data exposure (sensitive data logged or leaked through an API).
-Hard exclusions, never reported: denial of service and resource exhaustion; secrets stored on disk that
-are otherwise secured; rate limiting; missing hardening that is not a concrete vulnerability; theoretical
-race and timing issues; outdated third-party libraries; memory-safety issues in memory-safe languages;
-files used only by tests; log spoofing; input validation on non-security fields with no proven impact.
+deserialization, `eval`, XSS) and data exposure (sensitive data logged or leaked through an API). Hard
+exclusions, left out of every report: denial of service and resource exhaustion; secrets stored on disk
+that are otherwise secured; rate limiting; missing hardening that is not a concrete vulnerability;
+theoretical race and timing issues; outdated third-party libraries; memory-safety issues in memory-safe
+languages; files used only by tests; log spoofing; input validation on non-security fields with no proven
+impact.
 
 Done when every started reviewer has returned.
 
 ### 4. Validate
 
-Start one validator per candidate finding, all in the same turn, each with a fresh context, each told
-the rule above. A validator gets the one candidate, its file and line, and the spec line or rule it
-cites, never the reviewer's other candidates or its reasoning. It checks the claim against the file at
-`HEAD`: the code at that line says what the finding says it does, and the cited spec line or rule says
-what the finding says it does. It answers `confirmed` or `rejected` with one line of why, and for a
+Start one validator per candidate finding, all in the same turn, each with a fresh context, each told the
+rule above. A validator gets the one candidate, its file and line, and the spec line or rule it cites;
+the reviewer's other candidates and its reasoning stay out of its brief. It checks the claim against the
+file at `HEAD`: the code at that line says what the finding says it does, and the cited spec line or rule
+says what the finding says it does. It answers `confirmed` or `rejected` with one line of why, and for a
 confirmed finding it says whether the line was touched by the diff.
 
 A finding is reported only when its validator confirmed it. A rejected candidate is dropped and appears
@@ -209,15 +201,15 @@ validator is also given the ledger's findings.
 For each confirmed finding:
 
 1. **Drop style and cleanup.** A finding that is only about style, naming, formatting, structure or
-   cleanup is dropped, unless a documented standard (a file from `standards`, an ADR, a rule of the
-   repo) requires it and the finding cites it. A smell from the baseline is a judgement call, never a
+   cleanup is dropped, unless a documented standard (a file from `standards`, an ADR, a rule of the repo)
+   requires it and the finding cites it. A smell from the baseline is a judgement call, rather than a
    documented standard: it is dropped unless its validator named a concrete harm in this change, such as
    duplicated logic that has already drifted apart. A smell that stays is at most a `Nit`.
 2. **Label it** with exactly one severity:
    - `Important`: a bug a user will hit, a requirement missing or built wrong, a breach of a documented
      standard or an accepted ADR, or an exploitable vulnerability. It blocks the change.
    - `Nit`: real and small, and the change is acceptable without it.
-   - `Pre-existing`: real, but on lines the change did not touch. It is reported and never blocks.
+   - `Pre-existing`: real, but on lines the change did not touch. It is reported for information only.
 3. **Mark decision-needed** when its fix needs a choice that the issue's acceptance criteria, the
    accepted ADRs and the standards do not settle: two fixes that differ in behaviour, an interface or a
    trade-off nobody decided. A finding whose fix the criteria, an ADR or a standard dictates is not
@@ -260,17 +252,18 @@ node <skill-dir>/scripts/ledger.mjs render --output <output> --before <ledger> <
 JSON
 ```
 
-The script writes `output` only when every finding is in its fixed shape, and with `--before` it
-refuses to write `output` when this round changed a column a review does not own. So `output` is never
-left half-done. When the script fails, fix the finding it names and run it again. The skill ends
-`done` only with a ledger the script wrote.
+The script writes `output` only when every finding is in its fixed shape, and with `--before` it refuses
+to write `output` when this round changed a column a review does not own. So `output` is either complete
+or as the caller left it. When the script fails, fix the finding it names and run it again. The skill
+ends `done` only with a ledger the script wrote.
 
 ### 7. Report
 
 Reply with the four axes **side by side**, each under its own heading in the order Spec, Standards,
 Correctness, Security: the findings of that axis, or `no findings`, or `skipped, no spec was passed`.
-With `since`, add one line saying how many findings this round closed and how many stay open. Never merge the axes, never rank one against another and never name a winner across them. End with one
-line per axis giving its count and its worst finding, then `done: <output>`.
+With `since`, add one line saying how many findings this round closed and how many stay open. Keep each
+axis to its own findings, with no ranking or winner across axes. End with one line per axis giving its
+count and its worst finding, then `done: <output>`.
 
 ## Re-review
 
@@ -281,8 +274,8 @@ findings the previous round left.
 except what they must open to judge a changed line. A line the earlier rounds already reviewed and the
 implementer did not touch is not reviewed again.
 
-**No repeats.** A finding already in the ledger, open or closed, is never reported again, even when
-worded differently.
+**Each finding once.** A finding already in the ledger, open or closed, stands as the ledger has it: this
+round reports only findings the ledger does not hold, however it would word them.
 
 **Name the class.** A reviewer names the *class* of a bug, not one line of it: "the loop bound is
 unchecked wherever a list is indexed", with the other places in the changes since `since` that share it.

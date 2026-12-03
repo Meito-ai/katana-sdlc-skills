@@ -9,7 +9,7 @@ Refine epics so the team can answer **"how will we know this succeeded?"** befor
 epic gets a **type**, a rung on the value **ladder**, and a rewritten title and description anchored to
 a **success measure**.
 
-The skill reads text and returns text, and never asks anyone anything. Writing the result anywhere,
+The skill reads text and returns text. Writing the result anywhere,
 and having a person approve it, belong to whatever called it. When the epic leaves a question open,
 the skill returns it as a `decision needed`; the caller gets the answer and runs the skill again.
 
@@ -21,19 +21,17 @@ the skill returns it as a `decision needed`; the caller gets the answer and runs
   `decision needed` an earlier run returned. A question answered there is not returned again, and the
   answer decides the node.
 
-A missing or unreadable required input ends the run as `blocked: missing <input>`. The skill never
-infers one.
+A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
 ## Outputs
 
 - **`output`** (required): the path the output block is written to, chosen by the caller.
 
-The skill writes its port only when it ends `done`, and overwrites a file already at its path. After any
-other result, the port's path is as the caller left it. It writes no other file.
+Writes its ports only on `done`, overwriting any file there, and no other file.
 
 ## Results
 
-The skill ends with exactly one result, as the last lines of its reply.
+Ends with exactly one result, as the last line of its reply.
 
 - `done`: `done: <output>`. The file holds the [output block](#output-block):
   the framed title and card with the list of what changed.
@@ -85,7 +83,7 @@ after the date → Compliance; if it only stops receiving patches → Tech (secu
 
 When the epic does not tell you a node's answer (is that contract clause binding? would users feel
 this latency?) and `answers` does not either, return `decision needed` with that node's question and
-its two candidate types; never guess.
+its two candidate types, rather than a guess.
 
 A **mixed** epic (users get faster checkout _and_ the team gets independent deploys) answers yes at
 more than one node: the first yes is its primary type, and each later yes adds a secondary success

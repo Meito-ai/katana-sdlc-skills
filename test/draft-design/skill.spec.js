@@ -35,7 +35,7 @@ describe('draft-design', () => {
     assert.match(section('Requirements'), /`codebase-design`[^.]*`mattpocock\/skills` >= v1\.3\.2/);
   });
 
-  test('never asks about the tool', () => {
-    assert.match(text, /never asks which tool/);
+  test('takes the tool from its input, rather than asking', () => {
+    assert.match(text, /The modelling tool is the `tool` input, and TLA\+ without one/);
   });
 });

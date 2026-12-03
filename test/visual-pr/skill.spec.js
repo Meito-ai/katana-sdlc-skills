@@ -24,7 +24,7 @@ describe('visual-pr gives no output but the PR block', () => {
 
   test('AC12: pipes the content to the CLI on stdin and leaves no file', () => {
     assert.match(section('Workflow'), /node <skill-dir>\/scripts\/cli\.mjs write <<'MARKDOWN'/);
-    assert.match(section('Workflow'), /never saved to a file/);
+    assert.match(section('Workflow'), /passed on stdin, with no file in between/);
     assert.doesNotMatch(TEXT, /content\.md/);
   });
 

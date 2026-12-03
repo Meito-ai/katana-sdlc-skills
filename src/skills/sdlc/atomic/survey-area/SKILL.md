@@ -1,6 +1,9 @@
 ---
 name: survey-area
 description: "Survey the code and knowledge base a backlog item touches, and write area notes, including the prefactoring that would ease the change. Use before drafting, slicing or reproducing an item."
+metadata:
+  adapted-from: "https://github.com/mattpocock/skills/tree/f3fc5632/skills/engineering/triage"
+  adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"
 ---
 
 # Survey area
@@ -10,10 +13,7 @@ the words the knowledge base uses, the decisions already recorded, the code and 
 what would make the change easy. Drafting an issue, slicing an epic and reproducing a bug all start from
 these notes, so each reads the area once.
 
-The skill reads and writes one file. It never edits the repo and never asks anyone anything.
-
-The already-works search is adapted from the `triage` skill of `mattpocock/skills` at `f3fc5632`
-([licence](LICENSE-mattpocock-skills)).
+The skill reads the repo and writes one file: the notes.
 
 ## Inputs
 
@@ -24,23 +24,21 @@ The already-works search is adapted from the `triage` skill of `mattpocock/skill
 - **`expected`** (optional): the path of a file holding the behaviour a bug report expects. With it,
   the skill searches for code or tests that already produce it.
 
-A missing or unreadable required input ends the run as `blocked: missing <input>`. The skill never
-infers one.
+A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
 ## Outputs
 
 - **`output`** (required): the path the area notes are written to, in the shape of
   [Area notes](#area-notes).
 
-The skill writes its port only when it ends `done`, and overwrites a file already at its path. After any
-other result, the port's path is as the caller left it. It writes no other file.
+Writes its ports only on `done`, overwriting any file there, and no other file.
 
 ## Results
 
-The skill ends with exactly one result, as the last line of its reply.
+Ends with exactly one result, as the last line of its reply.
 
 - `done`: `done: <output>`.
-- `decision needed`: never. What the area holds is a fact to find, not a choice.
+- `decision needed`: none. What the area holds is a fact to find, not a choice.
 - `blocked`: `blocked: <reason>`: `missing <input>`, an `item` file that is empty, or
   `output overwrites <input>` when `output` is the path of one of the inputs.
 

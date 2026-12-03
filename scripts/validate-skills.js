@@ -24,13 +24,22 @@
  *     transitive git copy replaces the local self-reference on `apm install`
  *     ("last installed wins", in either entry order), so the published
  *     version of the sibling would overwrite the one being edited.
+ *  6. The word budget: a `description:` over 35 words is an error, a SKILL.md
+ *     body over 1,500 words a warning. The description is in every agent's
+ *     context all the time; the body is read on every run. Sibling files are
+ *     read only when the body points to them, so they have no budget.
  */
 import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
 const ROOT = "src/skills";
 const APM_YML = "apm.yml";
+const DESCRIPTION_WORDS = 35;
+const BODY_WORDS = 1500;
 const errors = [];
+const warnings = [];
+
+const wordCount = (text) => text.split(/\s+/).filter(Boolean).length;
 
 if (!existsSync(ROOT)) {
   console.error(`x ${ROOT} does not exist.`);
@@ -66,7 +75,8 @@ if (!thisRepo) errors.push(`${APM_YML} has no "repository:" URL to check sibling
 for (const dir of skillDirs) {
   const name = dir.split(sep).pop();
   const skillMd = join(dir, "SKILL.md");
-  const fm = readFileSync(skillMd, "utf8").match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  const text = readFileSync(skillMd, "utf8");
+  const fm = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
 
   if (!fm) {
     errors.push(`${skillMd} has no YAML frontmatter block`);
@@ -86,6 +96,15 @@ for (const dir of skillDirs) {
   if (!description) errors.push(`${skillMd} frontmatter has no "description:" field`);
   else if (description.length > 1024) {
     errors.push(`${skillMd} description is ${description.length} chars (apm limit: 1024)`);
+  }
+  const descriptionWords = description ? wordCount(description) : 0;
+  if (descriptionWords > DESCRIPTION_WORDS) {
+    errors.push(`${skillMd} description is ${descriptionWords} words (budget: ${DESCRIPTION_WORDS})`);
+  }
+
+  const body = wordCount(text.slice(fm[0].length));
+  if (body > BODY_WORDS) {
+    warnings.push(`${skillMd} body is ${body} words (budget: ${BODY_WORDS}); move branch-only material to a sibling file`);
   }
 
   const skillApm = join(dir, APM_YML);
@@ -127,6 +146,8 @@ for (const ref of selfRefs) {
     errors.push(`${APM_YML} references ./${ref} but ${ref}/SKILL.md does not exist`);
   }
 }
+
+for (const w of warnings) console.error(`! ${w}`);
 
 if (errors.length > 0) {
   console.error(`x ${errors.length} problem(s):\n`);

@@ -11,8 +11,7 @@ criterion's **evidence or gap**.
 The report is a record, not a verdict: a failing check, a surviving mutant and a missing piece of
 evidence are all recorded, and the run still ends `done`. Whoever reads the report decides what they mean.
 
-The skill reads the repo and writes one report. It never edits code, never fixes a failing check and
-never asks anyone anything.
+The skill reads the repo and writes one report. A failing check is recorded, for whoever fixes it.
 
 ## Inputs
 
@@ -22,8 +21,7 @@ never asks anyone anything.
 - **`base`** (optional): the ref the change is measured from, to find the changed code for mutation
   testing. The repo's default branch when absent.
 
-A missing or unreadable required input ends the run as `blocked: missing <input>`. The skill never
-infers one.
+A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
 ## Outputs
 
@@ -31,11 +29,9 @@ infers one.
 - **`evidence`** (optional): a directory for the e2e evidence. Passing it turns evidence on; without it,
   no evidence is collected.
 
-The skill writes its ports only when it ends `done`, and overwrites a file already at a port's path. Into
-`evidence` it writes one file per criterion, creating the directory when it is missing, overwriting a
-file of the same name and leaving the others. It never blocks on what the directory already holds: the
-report names each file this run wrote. After any other result, every port's path is as the caller left
-it. It writes no other file.
+Writes its ports only on `done`, overwriting any file there, and no other file. Into `evidence` it writes
+one file per criterion, creating the directory when it is missing, overwriting a file of the same name
+and leaving the others, whatever the directory already holds; the report names each file this run wrote.
 
 ## The repo's commands
 
@@ -47,11 +43,11 @@ They come from the katana block in `AGENTS.md` / `CLAUDE.md`, under `### Impleme
 
 ## Results
 
-The skill ends with exactly one result, as the last line of its reply.
+Ends with exactly one result, as the last line of its reply.
 
 - `done`: `done: <output>`. The report holds the [report](#report), whatever the checks, the mutants
   and the evidence turned out to be.
-- `decision needed`: never. Every choice the skill meets is settled by an input or by a line of the
+- `decision needed`: none. Every choice the skill meets is settled by an input or by a line of the
   katana block, and what it cannot settle ends the run as `blocked`.
 - `blocked`: `blocked: <reason>`:
   - `missing <input>`: a required input is absent or unreadable, or no `output` was passed.
@@ -69,7 +65,7 @@ In this order, ending the run at the first that fails:
    `blocked: missing output`.
 2. `output` or `evidence` is the path of one of the inputs (`criteria`): `blocked: output overwrites <input>`.
 3. The katana block has no `Checks:` line, or the line is empty: `blocked: missing Checks line`. The
-   skill never infers the checks from the manifests.
+   checks come from that line alone, whatever the manifests hold.
 4. `git status --porcelain` lists anything, tracked or untracked, apart from the paths passed to the
    skill and anything inside a passed directory: `blocked: uncommitted changes`. A report stamped with
    a commit says nothing about files the commit does not hold. A caller may keep its files in the
@@ -85,8 +81,8 @@ Run each command on the `Checks:` line, in the order written, from the repo root
 the end even when an earlier one failed, so the report shows every failure at once. For each, record
 the command, its exit code and the last lines of its output (enough to see why it failed).
 
-A command that fails, times out or does not exist is a recorded result, never a reason to stop: the
-run ends `done`.
+A command that fails, times out or does not exist is a recorded result, and the run goes on to end
+`done`.
 
 After the last command, run `git status --porcelain` again. When a check changed files, apart from the
 paths passed to the skill and anything inside a passed directory, record them in the report as
@@ -128,8 +124,8 @@ file's path as written, so a file in the directory that the report does not list
 
 A criterion gets **no evidence** when the app cannot be started, the tool cannot reach what the
 criterion describes, there is no tool and no `E2E:` line, or the command's output does not show the
-criterion. Record it as a **gap**, with the reason. Never write evidence the run did not observe, and
-never leave a user-visible criterion out of the report: it has evidence or a gap.
+criterion. Record it as a **gap**, with the reason. Evidence is only what the run observed, and every
+user-visible criterion is in the report, with evidence or a gap.
 
 Missing evidence does not change the result. The run still ends `done`, gaps and all.
 

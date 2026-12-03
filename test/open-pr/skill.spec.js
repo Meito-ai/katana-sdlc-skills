@@ -40,7 +40,7 @@ describe('open-pr', () => {
     const results = section('Results');
     assert.match(results, /`blocked: no PR on <host>`/);
     assert.match(results, /`blocked: <command> failed: <output>`/);
-    assert.match(section('Outputs'), /also when it ends `blocked` because no PR could be opened/);
+    assert.match(section('Outputs'), /also writes `output` when it ends `blocked` because no PR could be opened/);
   });
 
   test('passes visual-pr no run directory', () => {

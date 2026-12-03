@@ -14,28 +14,27 @@ description: "Score and rank work by WSJF (Weighted Shortest Job First): cost of
 | **TC**: Time Criticality | how fast does the value decay with delay? | must happen sooner |
 | **Size** | how much effort? | bigger job |
 
-Cost of Delay is the value lost while the job waits: a feature that would earn 10K a month, shipped
-six months late, cost 60K. This skill estimates that loss **relatively**: every input is a Fibonacci
-value `1 · 2 · 3 · 5 · 8 · 13 · 20` judged against the other items in a **reference set**, never in
+Cost of Delay is the value lost while the job waits: a feature that would earn 10K a month, shipped six
+months late, cost 60K. This skill estimates that loss **relatively**: every input is a Fibonacci value `1
+· 2 · 3 · 5 · 8 · 13 · 20` judged against the other items in a **reference set**, rather than in
 isolation. Value and urgency multiply, so a job with no value has no cost of delay however urgent it
 looks.
 
 The agent judges the four inputs; [`scripts/wsjf.mjs`](scripts/wsjf.mjs) does every calculation,
-validation, ranking and block edit. Never compute a CoD, a WSJF or a rank in prose.
+validation, ranking and block edit: every CoD, WSJF and rank comes from the script.
 
-This skill scores and ranks; it never reads or writes a backlog. Its caller passes the items in as files
+This skill scores and ranks the files it is given. Its caller passes the items in as files
 and writes the result back where the items live.
 
 ## Inputs
 
-Every input is explicit. A missing required input ends the skill with `blocked: missing <input>`; the
-skill never infers it and never asks for it.
+Every input is explicit. A missing required input ends the skill with `blocked: missing <input>`.
 
 - **`targets`** (required): the path of a JSON file, `[{ "id", "title", "description" }]`: the items
   to score. An item not stored anywhere yet carries a key of the caller's choosing as its `id`. Several
   targets are scored in one run, against each other as well as the reference set.
 - **`level`** (required): `epic` or `issue`. A ranking compares like with like: epics with epics, issues
-  with issues, every issue type in one set. One run never mixes the two levels.
+  with issues, every issue type in one set. One run scores one level.
 - **`reference-items`** (required): the path of a JSON file, `[{ "id", "title", "description" }]`:
   the open items at that level in the caller's scope. Those whose description carries a `## WSJF` block
   are the scored references; the others are candidates for anchors. Done items are the caller's to
@@ -49,17 +48,16 @@ skill never infers it and never asks for it.
 
 - **`output`** (required): the path the result is written to, chosen by the caller.
 
-The skill writes its port only when it ends `done`, and overwrites a file already at its path. After any
-other result, the port's path is as the caller left it. It writes no other file: data between its own
+Writes its ports only on `done`, overwriting any file there, and no other file. Data between its own
 steps goes to the script on stdin.
 
 ## Results
 
-The skill ends with exactly one result, on its last line.
+Ends with exactly one result, as the last line of its reply.
 
 - `done`: `done: <output>`. The file holds, for each target, the four inputs with a rationale each, CoD,
   WSJF, rank and block; the problems found; and the proposed anchors.
-- `decision needed`: never returned. A choice that has no answer in the inputs (which anchors to
+- `decision needed`: none. A choice that has no answer in the inputs (which anchors to
   propose, which reference an input is judged against) is made by the rules below and named in the
   result, so the caller's person can overrule it with `overrides`.
 - `blocked`: `blocked: <reason>`:
@@ -122,7 +120,7 @@ result's `problems`, each with the item's id:
 - a **stale** reference, scored over 90 days before `today`;
 - a **past-dated** reference: a description that names a fixed date earlier than `today`.
 
-Never re-score a reference. A stale one is listed so that the caller can rank the backlog afresh.
+A reference keeps its scores. A stale one is listed so that the caller can rank the backlog afresh.
 
 ### 3. Cold start
 
@@ -146,7 +144,7 @@ rationale per input that names its reference.
 - Use the item's [type hints](#type-hints): product, tech or compliance, read from its description (a
   stated type, or the KPI, metric or obligation it names). A bug fix takes the [Bug](#bug) hint instead.
 - **Size** is relative effort on the same scale. An estimate in the description (points, days) places
-  the item among the references; it is never copied over as a number.
+  the item among the references, rather than being copied over as a number.
 - **1 is the floor**, and several items may share it. A target clearly smaller than the current 1 in
   a column scores 1; say so in its rationale, and list in the problems that a re-score of the backlog
   would spread the scale.

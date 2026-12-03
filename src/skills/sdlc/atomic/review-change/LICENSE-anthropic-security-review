@@ -1,3 +1,7 @@
+The security categories, the hard exclusions and the confidence bar in SKILL.md are adapted from
+the `security-review` command of https://github.com/anthropics/claude-code-security-review, under
+this licence. The material was changed.
+
 MIT License
 
 Copyright (c) 2025 Anthropic

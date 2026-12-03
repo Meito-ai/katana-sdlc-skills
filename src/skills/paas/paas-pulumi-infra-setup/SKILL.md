@@ -1,6 +1,6 @@
 ---
 name: paas-pulumi-infra-setup
-description: "Interview the user and scaffold the infrastructure layer of a home-grown PaaS with Pulumi in TypeScript: server groups, private network, firewalls and static IPs on one of ten cloud providers, with stacks, unit tests, an optional CI workflow and a runbook. New setups in Node.js repos only; never deploys."
+description: "Interview the user, then scaffold a home-grown PaaS's infrastructure layer with Pulumi in TypeScript: server groups, private network, firewalls and static IPs on one of ten clouds, with stacks, tests and a runbook. Never deploys."
 disable-model-invocation: true
 ---
 

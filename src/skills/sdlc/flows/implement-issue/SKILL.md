@@ -14,10 +14,8 @@ makes true.
 
 This skill is the flow: it fetches and writes the issue, picks the branch, reads the repo facts, holds the
 design gate and the review loop, and routes on each step's result. Every other step is an atomic katana
-skill, which never asks anyone anything and ends with one result: `done`, `decision needed` or `blocked`.
-
-The issue fetch is adapted from `implement` of `mattpocock/skills` v1.3.2
-([licence](LICENSE-mattpocock-skills)).
+skill, which leaves every question to this flow and ends with one result: `done`, `decision needed` or
+`blocked`.
 
 ## Requirements
 
@@ -116,8 +114,8 @@ Done when the working tree is on a branch that belongs to the issue.
   `Checks:` is inferred, confirm them with the user once together with the checks, and record each as its
   line. A repo with no e2e or mutation tool records `none` on that line.
 - **Formal model**: the block's `Formal model:` line, when there is one, names the modelling tool in
-  place of the default, TLA+. Never infer it, never ask for it, never record it: a user who wants another
-  tool writes the line.
+  place of the default, TLA+. Only a user who wants another tool writes this line; the flow reads it as
+  it is.
 
 To **record** the `Checks:`, `E2E:` and `Mutation:` lines, write each under `### Implementation` in the block in `AGENTS.md`, and
 in `CLAUDE.md` when it exists and never references `AGENTS.md`, creating the block where it is missing.
@@ -144,16 +142,17 @@ Run `draft-design` with `item` set to `<run>/issue.md`, `level` to `epic` for an
 line when there is one, `output` at `<run>/design.md` and `model` at `<run>/model/`. Route on its result:
 
 - `decision needed`: its one question is _generate a formal model of this design?_ Ask the user once,
-  with the trigger it names in the code's words, what a model would check and its recommendation, and
-  never about the tool. Run `draft-design` again with `formal-model` set to the answer.
+  with the trigger it names in the code's words, what a model would check and its recommendation; the
+  tool comes from the `Formal model:` line. Run `draft-design` again with `formal-model` set to the
+  answer.
 - `blocked: <reason>`: stop and report the reason.
 - `done`: the draft is ready for the gate.
 
 **The gate.** Present the draft with every open choice, its options and its recommendation. With a formal
 model, present the model, the check's result, its scope (the bounds and assumptions, and what it leaves
 out: a pass covers the model, not the system) and the criteria they add. A counterexample left in the
-draft is shown at the gate and the design revised before approval: the gate never closes on a model that
-fails. Show every text fallback the adapter applies to what will be written and warn where a body
+draft is shown at the gate and the design revised before approval: the gate closes only on a model that
+passes. Show every text fallback the adapter applies to what will be written and warn where a body
 exceeds its body limit, and stop: nothing is written or committed until the user approves.
 
 On approval, write each part where it will live: `## Key interfaces`, `## Testing seams`, `## Rollout`
@@ -212,8 +211,8 @@ stands, with any design approved at step 6. Then run `verify-change` with `crite
 `<run>/evidence/`: passing `evidence` turns e2e evidence on.
 
 - `done: <path>`: read the report. A failing check goes back to step 8: run `build-issue` again with
-  `verification` set to the report, then run this step again, so review never reads code that fails its checks, apart from what step 8 allows on a
-  shared integration branch.
+  `verification` set to the report, then run this step again, so review reads only code that passes its
+  checks, apart from what step 8 allows on a shared integration branch.
 - `blocked: <reason>`: stop and report the reason.
 
 Done when a report stamped with `HEAD` shows the checks passing.
@@ -312,13 +311,13 @@ them rather than starting the count again.
 
 ## Run folder
 
-The atomic skills write only the paths this skill binds to their ports, and every one of those paths
-lies in the **run folder**: `<run>` is `<git-dir>/katana/<branch>/`, where `<git-dir>` is what
-`git rev-parse --path-format=absolute --git-dir` prints and `<branch>` is the current branch's name, a
-`/` in it nesting. Create it with `mkdir -p` before the first binding. Never bind a port inside the working tree: git never tracks
-the git directory and `git status` never shows it, while `verify-change`, `review-change` and
-`address-findings` each stop on a working tree with changes. Steps 1 and 2 use the pickup folder instead,
-since the branch does not exist yet.
+The atomic skills write only the paths this skill binds to their ports, and every one of those paths lies
+in the **run folder**: `<run>` is `<git-dir>/katana/<branch>/`, where `<git-dir>` is what `git rev-parse
+--path-format=absolute --git-dir` prints and `<branch>` is the current branch's name, a `/` in it
+nesting. Create it with `mkdir -p` before the first binding. Bind every port there, outside the working
+tree: git does not track the git directory and `git status` does not show it, while `verify-change`,
+`review-change` and `address-findings` each stop on a working tree with changes. Steps 1 and 2 use the
+pickup folder instead, since the branch does not exist yet.
 
 The folder outlives the session, so a resumed run finds its rounds there. In a bare-clone worktree the
 git directory is the worktree's own, and removing the worktree removes it. In a plain clone every branch

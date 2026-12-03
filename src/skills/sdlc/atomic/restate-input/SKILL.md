@@ -1,6 +1,9 @@
 ---
 name: restate-input
 description: "Restate raw input as a sourced problem: an idea's who, what and why, or a bug's steps and expected and actual behaviour. Use before shaping an idea or a bug report."
+metadata:
+  adapted-from: "https://github.com/mattpocock/skills/tree/f3fc5632/skills/engineering/triage"
+  adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"
 ---
 
 # Restate input
@@ -10,11 +13,8 @@ content, laid out so the next step can check it line by line. Every statement is
 input, a source passed in or the area notes, or is a **placeholder** (`[add baseline]`,
 `[add version]`, …) for a gap. The restatement adds no fact of its own.
 
-The skill reads files and writes one. It never asks anyone anything: whoever calls it shows the
-restatement to the person who can strike a wrong line.
-
-The restatement of a bug report as steps, expected, actual and environment is adapted from the `triage`
-skill of `mattpocock/skills` at `f3fc5632` ([licence](LICENSE-mattpocock-skills)).
+The skill reads files and writes one. Whoever calls it shows the restatement to the person who can
+strike a wrong line.
 
 ## Inputs
 
@@ -25,22 +25,20 @@ skill of `mattpocock/skills` at `f3fc5632` ([licence](LICENSE-mattpocock-skills)
   support thread, a page the caller fetched). Their facts count as sourced.
 - **`area-notes`** (optional): the path of the area notes `survey-area` wrote.
 
-A missing or unreadable required input ends the run as `blocked: missing <input>`. The skill never
-infers one.
+A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
 ## Outputs
 
 - **`output`** (required): the path the restatement is written to.
 
-The skill writes its port only when it ends `done`, and overwrites a file already at its path. After any
-other result, the port's path is as the caller left it. It writes no other file.
+Writes its ports only on `done`, overwriting any file there, and no other file.
 
 ## Results
 
-The skill ends with exactly one result, as the last line of its reply.
+Ends with exactly one result, as the last line of its reply.
 
 - `done`: `done: <output>`.
-- `decision needed`: never. A fact the input leaves open becomes a placeholder, and a type the input
+- `decision needed`: none. A fact the input leaves open becomes a placeholder, and a type the input
   does not settle is written as open, with its question, for the caller to settle with its person.
 - `blocked`: `blocked: <reason>`:
   - `blocked: not a feature`: `kind` is `idea` but the input reports something broken: something that worked, or

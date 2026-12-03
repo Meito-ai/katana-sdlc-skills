@@ -7,7 +7,7 @@ description: "Push a branch and open or refresh its PR or GitLab merge request, 
 
 Put a finished branch in front of reviewers: push it, write a description that says what closes, how
 the design was settled, which findings are still open and what the verification showed, and open the
-PR, or refresh the one already open. The skill never merges and never asks anyone anything.
+PR, or refresh the one already open. The skill never merges: the PR waits for its reviewers.
 
 ## Requirements
 
@@ -32,24 +32,22 @@ PR, or refresh the one already open. The skill never merges and never asks anyon
 - **`footer`** (optional): lines to end the description with, such as `Close <id> on merge`.
 - **`evidence`** (optional): the directory of the e2e evidence the verification report names.
 
-A missing or unreadable required input ends the run as `blocked: missing <input>`. The skill never
-infers one.
+A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
 ## Outputs
 
-- **`output`** (required): the path the description is written to: the description as sent when the
-  skill ends `done`, and also when it ends `blocked` because no PR could be opened, so the caller can
-  hand it back to paste. This is the one exception to writing a port only on `done`.
+- **`output`** (required): the path the description is written to, as sent.
 
-It overwrites a file already at its path. After any other result, the port's path is as the caller left
-it. Apart from the push and the PR, it writes no other file.
+Writes its ports only on `done`, overwriting any file there, and no other file. It also writes `output`
+when it ends `blocked` because no PR could be opened, so the caller can hand the description back to
+paste.
 
 ## Results
 
-The skill ends with exactly one result, as the last line of its reply.
+Ends with exactly one result, as the last line of its reply.
 
 - `done`: `done: <PR or merge request url>`.
-- `decision needed`: never. Every part of the description comes from an input.
+- `decision needed`: none. Every part of the description comes from an input.
 - `blocked`: `blocked: <reason>`:
   - `blocked: no PR on <host>`: `origin` is neither on GitHub nor on GitLab. The description is at
     `output`.

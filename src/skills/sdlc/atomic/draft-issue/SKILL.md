@@ -15,7 +15,7 @@ from one of three things:
 
 Every statement is **sourced**: from the decisions file, the area notes, the reproduction, the parent
 PRD or a source passed in. A gap becomes a **placeholder** (`[add bound]`, `[add version]`, …). The skill
-reads files and writes files; it never publishes anything and never asks anyone anything.
+reads files and writes files, and its caller publishes them.
 
 ## Inputs
 
@@ -30,7 +30,7 @@ reads files and writes files; it never publishes anything and never asks anyone 
 - **`triage-notes`** (optional): the path of the triage notes `reproduce-bug` wrote. Passed with a
   report that is not `confirmed`, it makes the draft the **unconfirmed** form.
 - **`slice`** (optional): the path of a file holding one approved slice of `draft-slices`' breakdown.
-  Never passed together with `reproduction`.
+  A run passes at most one of `slice` and `reproduction`.
 - **`prd`** (optional): the path of the parent epic's PRD.
 - **`links`** (optional): the issue's first line as the caller has it, `Epic: <epic link> · Spec: <PRD
   link>`. The skill appends `· Covers: …`.
@@ -48,8 +48,7 @@ reads files and writes files; it never publishes anything and never asks anyone 
   plans the labels.
 - **`label-map`** (optional): `<katana name>=<label>,…`, when the repo names these labels otherwise.
 
-A missing or unreadable required input ends the run as `blocked: missing <input>`. The skill never
-infers one.
+A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
 ## Outputs
 
@@ -63,14 +62,12 @@ infers one.
 - **`report`** (optional): the path of what the caller shows beside the draft: the corrections
   grounding made, the placeholders left open, and any PRD amendment.
 
-The skill writes its ports only when it ends `done`, and overwrites a file already at a port's path.
-After any other result, every port's path is as the caller left it: anything `draft-design` wrote into
-`design` during the run is removed. It writes no other file: the body goes to the labels script on
-stdin.
+Writes its ports only on `done`, overwriting any file there, and no other file. The body always reaches the
+labels script on stdin, and a run that ends otherwise removes whatever `draft-design` wrote into `design`.
 
 ## Results
 
-The skill ends with exactly one result, as the last lines of its reply.
+Ends with exactly one result, as the last line of its reply.
 
 - `done`: `done: <output>`.
 - `decision needed`: nothing is written. The reply gives the question, its options and a

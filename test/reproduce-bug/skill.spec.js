@@ -29,12 +29,12 @@ describe('reproduce-bug', () => {
     assert.match(text, /removes every scratch file it created before it ends/);
   });
 
-  test('done whatever the outcome; never a decision', () => {
+  test('done whatever the outcome; no decision', () => {
     assert.match(section('Results'), /`done`: `done: <output>`, whatever the outcome/);
-    assert.match(section('Results'), /`decision needed`: never/);
+    assert.match(section('Results'), /`decision needed`: none/);
   });
 
   test('R43: keeps the credit for the outcomes and the triage notes', () => {
-    assert.match(text, /\]\(LICENSE-mattpocock-skills\)/);
+    assert.match(text, /adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"/);
   });
 });

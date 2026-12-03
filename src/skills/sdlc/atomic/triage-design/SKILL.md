@@ -7,7 +7,7 @@ description: "Triage whether an issue's design is settled before it is built, re
 
 Decide whether an issue can be built as written, or needs its design settled first. The verdict and its
 reason go into the PR, where a reviewer can challenge them. The skill reads files and the code, and
-writes one verdict. It never drafts the design and never asks anyone anything.
+writes one verdict, leaving the design itself to `draft-design`.
 
 ## Inputs
 
@@ -16,22 +16,20 @@ writes one verdict. It never drafts the design and never asks anyone anything.
 - **`adrs`** (optional): the paths of the accepted ADRs.
 - **`label-map`** (optional): `<katana name>=<label>,…`, when the repo names `needs-design` otherwise.
 
-A missing or unreadable required input ends the run as `blocked: missing <input>`. The skill never
-infers one.
+A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
 ## Outputs
 
 - **`output`** (required): the path the verdict is written to.
 
-The skill writes its port only when it ends `done`, and overwrites a file already at its path. After any
-other result, the port's path is as the caller left it. It writes no other file.
+Writes its ports only on `done`, overwriting any file there, and no other file.
 
 ## Results
 
-The skill ends with exactly one result, as the last line of its reply.
+Ends with exactly one result, as the last line of its reply.
 
 - `done`: `done: <output>`. The file's first line is the verdict, and the reason follows.
-- `decision needed`: never. A design that needs a decision is `Design: needed`, and the decision is the
+- `decision needed`: none. A design that needs a decision is `Design: needed`, and the decision is the
   design's to settle.
 - `blocked`: `blocked: <reason>`: `missing <input>`, or `output overwrites <input>` when `output` is the
   path of one of the inputs.

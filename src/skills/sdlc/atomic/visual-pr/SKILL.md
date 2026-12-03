@@ -18,16 +18,13 @@ replaces the block in place, leaves every line outside it untouched, and **rejec
 `scripts/contract.mjs` (sections, caps, Mermaid). Read the error and fix the content rather than working
 around it.
 
-Inspired by the [`pr` skill](https://github.com/mattpocock/skills/tree/v1.3.1/skills/engineering/pr)
-of `mattpocock/skills` v1.3.1: the sections and the merge-danger vocabulary come from it
-([licence](LICENSE-mattpocock-skills)). The block, the stamp, the refresh and the contract are additions.
-
 ## Inputs
 
 - **`pr`** (optional): the PR number. Without it, the PR of the current branch.
 
 The PR must already exist and local `HEAD` must be pushed to it: the stamp names the commit the content
-was derived from, and the CLI refuses to write otherwise. The skill never opens a PR and never pushes.
+was derived from, and the CLI refuses to write otherwise. Opening the PR and pushing belong to the
+caller.
 
 ## Outputs
 
@@ -35,10 +32,11 @@ None: its job is the block in the PR description, and it writes no file.
 
 ## Results
 
-The skill ends with exactly one result, the CLI's last line.
+Ends with exactly one result, as the last line of its reply. That line is the CLI's last line, returned
+as it is.
 
 - `done`: `done: <PR url>`. The block is written for the current head.
-- `decision needed`: never returned. The content follows from the diff, so there is no choice to hand back.
+- `decision needed`: none. The content follows from the diff, so there is no choice to hand back.
 - `blocked`: `blocked: <reason>`, from the CLI: `missing content`, `missing pull request`, a head that
   is not the PR head, or a broken marker. Return the CLI's reason as it is.
 
@@ -59,7 +57,7 @@ and the skill fixes the content and runs it again.
 1. **Read the change**: the diff against the merge-base and the commits. On a refresh, also read the
    current block (`gh pr view --json body`).
 2. **Compose the content** (below).
-3. **Write the block** by piping the content to the CLI. It is passed on stdin and never saved to a file:
+3. **Write the block** by piping the content to the CLI. It is passed on stdin, with no file in between:
 
    ```bash
    node <skill-dir>/scripts/cli.mjs write <<'MARKDOWN'

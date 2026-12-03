@@ -265,8 +265,8 @@ describe('the run folder', () => {
   });
 
   test('AC17: no port is bound inside the working tree, so git status never shows one', () => {
-    assert.match(runState, /Never bind a port inside the working tree/);
-    assert.match(runState, /`git status` never shows/);
+    assert.match(runState, /Bind every port there, outside the working tree/);
+    assert.match(runState, /`git status` does not show it/);
   });
 
   test('a plain clone keeps issues apart by branch, and branch-shutdown removes the folder', () => {

@@ -7,8 +7,8 @@ description: "Address the open findings of a review ledger: a fix commit, or an 
 
 Take the open findings of a **ledger** (the one `review-change` writes) and give each of them an outcome:
 a fix commit, or an `answered` or `escalated` status with a reason. The skill writes the implementer's
-two columns, Status and Reason. It never touches a verdict or a round: closing a finding is the reviewer's
-job, in the next round, and it never asks anyone anything.
+two columns, Status and Reason. Verdicts and rounds stay as the reviewer wrote them: closing a finding is
+the reviewer's job, in the next round.
 
 One run is one pass over the ledger. Whoever calls the skill decides what happens next, such as another
 review round.
@@ -16,7 +16,7 @@ review round.
 ## Inputs
 
 - **`ledger`** (required): the path of the findings ledger, in the format `review-change` writes. The
-  skill reads it and never edits it in place.
+  skill reads it and writes its answers to `output`.
 - **`issue`** (optional): the path of a file holding the issue, with its acceptance criteria.
 - **`adrs`** (optional): the paths of the ADRs, the accepted ones and those proposed on the branch.
 - **`checks`** (optional): the commands that check the code a fix touches. With none, a fix is committed
@@ -24,25 +24,24 @@ review round.
 - **`standards`** (optional): the paths of the repo's standards files, such as `CODING_STANDARDS.md`
   and the rules in `AGENTS.md`.
 
-A missing or unreadable required input ends the run as `blocked: missing <input>`. The skill never infers
-one and never searches the repo for a ledger.
+A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
 ## Outputs
 
-- **`output`** (required): the path the addressed ledger is written to, chosen by the caller. It is
-  never the `ledger` input: the reviewer's next round checks the two versions against each other.
+- **`output`** (required): the path the addressed ledger is written to, chosen by the caller. It is a
+  path other than the `ledger` input: the reviewer's next round checks the two versions against each
+  other.
 
-The skill writes its port only when it ends `done`, and overwrites a file already at its path. After any
-other result, the port's path is as the caller left it. Apart from its fix commits, it writes no other
-file.
+Writes its ports only on `done`, overwriting any file there, and no other file. The fixes themselves go
+into commits.
 
 ## Results
 
-The skill ends with exactly one result, as the last line of its reply.
+Ends with exactly one result, as the last line of its reply.
 
 - `done`: `done: <output>`, the ledger with every open finding addressed. The reply lists, per finding,
   its outcome and reason.
-- `decision needed`: never. A finding marked decision-needed is recorded as `escalated`, and the run
+- `decision needed`: none. A finding marked decision-needed is recorded as `escalated`, and the run
   still ends `done`; whoever calls the skill takes the escalated findings to a person.
 - `blocked`: `blocked: <reason>`:
   - `missing <input>`: a required input is absent or unreadable, or no `output` was passed, such as
@@ -80,15 +79,15 @@ the run ends `done` after writing it to `output` with step 4 and an empty update
 
 Take the open findings one at a time, in ledger order. Give each exactly one outcome.
 
-1. **Decision-needed: `escalated`.** A finding marked `Decision needed: yes` is never fixed and never
-   answered. Record it as `escalated` and state the choice in the reason: the options, and the one you
+1. **Decision-needed: `escalated`.** A finding marked `Decision needed: yes` is escalated, whatever else
+   it holds. Record it as `escalated` and state the choice in the reason: the options, and the one you
    would recommend. Change no code for it.
-2. **Fix: `fixed`.** When the finding is right and its fix is dictated by the issue's acceptance criteria,
-   an ADR or a standard, fix it. Make the smallest change that removes the cause the finding names, run
-   the `checks` commands on the touched code, and commit it, one commit per finding, with the finding ID
-   in the message. Stage only the files the fix changed, by name (`git add <file>...`), and never
-   `git add -A`, `git add .` or `git commit -a`: a path passed to the skill may sit in the worktree, and
-   it is never committed. The reason starts with the commit's short sha: `<sha> <what changed>`.
+2. **Fix: `fixed`.** When the finding is right and its fix is dictated by the issue's acceptance
+   criteria, an ADR or a standard, fix it. Make the smallest change that removes the cause the finding
+   names, run the `checks` commands on the touched code, and commit it, one commit per finding, with the
+   finding ID in the message. Stage the files the fix changed by name (`git add <file>...`), so that a
+   path passed to the skill, which may sit in the worktree, stays out of the commit. The reason starts
+   with the commit's short sha: `<sha> <what changed>`.
 3. **Answer: `answered`.** When the finding is wrong, already handled or out of this change's scope, make
    no change. The reason states why in one line and cites the code, the criterion or the rule that
    shows it.
@@ -96,8 +95,9 @@ Take the open findings one at a time, in ledger order. Give each exactly one out
    ADRs and the standards do not settle, record it as `escalated` with the options, as in 1. The same
    goes for a fix that cannot be made without changing code the finding does not name.
 
-Never change a finding's severity, axis, location, summary or evidence, and never weaken a finding to
-`answered` to avoid work. A fix that breaks a `checks` command is not a fix: undo it and escalate.
+A finding's severity, axis, location, summary and evidence stay as the reviewer wrote them. Answer a
+finding only on the grounds in 3, never to avoid work: a finding that needs work is fixed or escalated.
+A fix that breaks a `checks` command is not a fix: undo it and escalate.
 
 Done when every open finding has an outcome and every `fixed` one has a commit.
 
