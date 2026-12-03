@@ -1,6 +1,6 @@
 # The tracker
 
-Read this when `issue-tracker` is picked or installed, or `wsjf` is picked.
+Read this when `issue-tracker` or `wsjf` is picked or installed.
 
 The trackers `issue-tracker` ships an adapter for, each at `trackers/<name>.md` in that skill's
 directory:

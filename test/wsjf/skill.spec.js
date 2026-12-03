@@ -115,7 +115,7 @@ describe('the flows that call wsjf', () => {
     test(`MEI-225 AC15: ${name} passes wsjf its inputs as paths, binds output, and passes no run directory`, () => {
       // MEI-230: `reference-items`, `targets` and `output` bind by name, to files in the flow's run folder.
       assert.match(text, /`<run>\/reference-items\.json`[^.]*`<run>\/targets\.json`[^.]*run `wsjf`/);
-      assert.match(text, /a file to `<run>\/<name>\.md` \(`\.json` where the skill asks for JSON\)[^.]*`output` to `<run>\/<skill>\.md`/);
+      assert.match(text, /`output` to `<run>\/<skill>\.md`, ending `\.json` for a JSON file/);
       assert.doesNotMatch(text, /run-dir|run directory/);
     });
 

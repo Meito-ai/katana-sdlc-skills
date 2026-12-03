@@ -4,8 +4,8 @@ Read this when the input is a tracker item, or grilling's first round picks an e
 instead. The run rewrites that item rather than creating a copy: it keeps its identity.
 
 **Read it** in step 1 (**Fetch an item**): its title, description, comments, labels, parent, children
-and PRD. Write its text to `<run>/current.md` and, for an epic, also its card to
-`<run>/current-card.md` and its PRD to `<run>/current-prd.md`. Step 5's drafting skill redrafts it from
+and PRD. Write its text to `<run>/current.md` and its card to `<run>/current-card.md`
+(the same text, for `draft-prd` should it become an epic), and its PRD to `<run>/current-prd.md`. Step 5's drafting skill redrafts it from
 them.
 
 **What stays.** Comments, assignee, state, cycle and existing relations stay as they are. Labels are only

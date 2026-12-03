@@ -18,8 +18,8 @@ request or an improvement is `build-up-spec`'s work: say so, and point the user 
 Every statement is **sourced** (the report, the reproduction, the code, the knowledge base, or the
 user's answer); a gap becomes a **placeholder** (`[add version]`, …).
 
-This skill is the flow: it holds the tracker and the gates where the user strikes, picks and accepts;
-atomic katana skills do the work between, and leave every question to it.
+This skill is the flow: it holds the tracker and the gates; atomic katana skills do the work between,
+and leave every question to it.
 
 ## Requirements
 
@@ -33,10 +33,10 @@ atomic katana skills do the work between, and leave every question to it.
 
 ## Bindings and routing
 
-Every port lies in the [run folder](#run-folder), `<run>`. Unless a step names another path, every input and port binds by name: a file to `<run>/<name>.md` (`.json` where the skill asks for JSON), a directory to `<run>/<name>/`, and `output` to `<run>/<skill>.md`. A skill run once per round or per ticket adds `-<n>` to each of its ports, as in `<run>/review-change-<n>.md`. An optional input is passed when its file exists, an optional port only when the step names it, and every path is still passed explicitly.
+Every port lies in the [run folder](#run-folder), `<run>`. Unless a step names another path, every input and port binds by name: a file to `<run>/<name>.md`, a directory to `<run>/<name>/`, and `output` to `<run>/<skill>.md`, ending `.json` for a JSON file. A skill run once per round or per ticket adds `-<n>` to each of its ports, as in `<run>/review-change-<n>.md`. An optional input is passed when its file exists, an optional port only when the step names it, and every path is still passed explicitly.
 
 Wherever passed, `restatement` is `<run>/restate-input.md`, `area-notes` `<run>/survey-area.md`,
-`reproduction` `<run>/reproduce-bug.md`, `sources` the sources from step 1, and `label-map` the names
+`reproduction` `<run>/reproduce-bug.md`, `sources` step 1's sources, `knowledge-base` step 3's, and `label-map` the names
 `AGENTS.md` / `CLAUDE.md` or the knowledge base give these labels.
 
 A step lists only the results it routes itself: otherwise `done` goes on to the next step, and any `blocked: <reason>` stops the run and reports it.
@@ -76,7 +76,8 @@ without one and say so in the preview.
 Write the restatement's expected behaviour to `<run>/expected.md`, and run `survey-area` with `item` set
 to `<run>/restate-input.md`. Then search the tracker's open issues for **duplicates** by the report's key terms
 (**Search**, in the `Backlog:` line's target, or across every target), leaving out the item this run
-updates. Let the user pick on every match, as [matches.md](matches.md) says.
+updates. A duplicate, or code `survey-area`'s `## Already works` names, goes to the user as
+[matches.md](matches.md) says.
 
 Done when `survey-area` ended `done`, and the user has decided on every match.
 

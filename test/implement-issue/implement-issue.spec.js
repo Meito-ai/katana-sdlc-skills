@@ -126,6 +126,8 @@ describe('the review rounds', () => {
     assert.ok(order.every((at) => at >= 0), 'a round misses a skill');
     assert.deepEqual([...order].sort((a, b) => a - b), order, 'a round runs its skills out of order');
     assert.match(rounds, /without `evidence`/);
+    // A fix round's verification is read by step 8 and the round's review: it must not take a `-<n>` path.
+    assert.match(rounds, /`verify-change` as in step 10 but without `evidence`, writing over `<run>\/verify-change\.md` \(no `-<n>`\)/);
     assert.ok(!collectsEvidence(rounds), 'a fix round collects evidence');
     assert.match(rounds, /`since` set to the commit the previous round reviewed/);
   });
@@ -211,7 +213,7 @@ describe('the PR', () => {
   });
 
   test('AC15: a blocked visual-pr stops the run with its reason, leaving the PR open', () => {
-    assert.match(pr, /`blocked: visual-pr: <reason>`: the PR is open; leave it as it is/);
+    assert.match(pr, /`blocked: visual-pr: <reason>`: report it and stop, leaving the PR open as it is/);
     assert.ok(flat(SKILL).includes(ROUTING), 'no routing default to stop the run');
   });
 

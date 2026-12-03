@@ -130,7 +130,8 @@ from their step. **ORPHANS** stops until a resolution in [orphans.md](orphans.md
 
 ## Step 3: Teardown
 
-Per branch that passed, in this order. `<dir>` is the worktree directory, which may differ from the
+Per branch that passed, in this order. A plain clone skips 3a to 3d, as
+[plain-clones.md](plain-clones.md) says. `<dir>` is the worktree directory, which may differ from the
 branch name.
 
 ### 3a. Show what the worktree removal destroys

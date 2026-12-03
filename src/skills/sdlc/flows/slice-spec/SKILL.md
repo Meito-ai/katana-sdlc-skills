@@ -25,9 +25,10 @@ between, and leave every question to it.
 
 ## Bindings and routing
 
-Every port lies in the [run folder](#run-folder), `<run>`. Unless a step names another path, every input and port binds by name: a file to `<run>/<name>.md` (`.json` where the skill asks for JSON), a directory to `<run>/<name>/`, and `output` to `<run>/<skill>.md`. A skill run once per round or per ticket adds `-<n>` to each of its ports, as in `<run>/review-change-<n>.md`. An optional input is passed when its file exists, an optional port only when the step names it, and every path is still passed explicitly.
+Every port lies in the [run folder](#run-folder), `<run>`. Unless a step names another path, every input and port binds by name: a file to `<run>/<name>.md`, a directory to `<run>/<name>/`, and `output` to `<run>/<skill>.md`, ending `.json` for a JSON file. A skill run once per round or per ticket adds `-<n>` to each of its ports, as in `<run>/review-change-<n>.md`. An optional input is passed when its file exists, an optional port only when the step names it, and every path is still passed explicitly.
 
-Wherever passed, `area-notes` is `<run>/survey-area.md`, and `label-map` the names `AGENTS.md` /
+Wherever passed, `area-notes` is `<run>/survey-area.md`, `knowledge-base` the one step 2 found, and
+`label-map` the names `AGENTS.md` /
 `CLAUDE.md` or the knowledge base give the katana labels.
 
 A step lists only the results it routes itself: otherwise `done` goes on to the next step, and any `blocked: <reason>` stops the run and reports it.
@@ -47,8 +48,9 @@ the knowledge base maps it to) has a design that no engineer has agreed yet. Sto
 slice, say so, and name the next step: `/build-up-spec <epic id>`, run by the engineer who fills in the
 design.
 
-Take over the run folder `build-up-spec` handed on, with its area notes and decisions file, or create
-the [run folder](#run-folder). Then write:
+Take over the run folder `build-up-spec` handed on, with its area notes and decisions file, first
+removing what only that run used (`current.md`, `restate-input.md`, `overrides.json`, `sources/`), or
+create the [run folder](#run-folder). Then write:
 
 - **The card**: the epic's description, with its comments, to `<run>/card.md` (**Fetch an item**).
 - **The PRD**: wherever the adapter keeps it (**Epic PRD**), to `<run>/prd.md`: a document attached to
@@ -82,8 +84,7 @@ Present the breakdown from `<run>/draft-slices.md` as a numbered list. For each 
 - **Seams**: where its tests attach, with each new seam marked `(new)`
 - **What it delivers**: the end-to-end behaviour it makes work, to demo when done
 
-Below the list, show the coverage table (each requirement, and the tickets that cover it), with any
-uncovered requirement marked.
+Below the list, show the coverage table (each requirement and its tickets), marking any uncovered one.
 
 Ask the user:
 
@@ -105,8 +106,7 @@ explicitly left uncovered.
 For each approved ticket, write its entry of the breakdown to `<run>/slice-<n>.md`, and run `draft-issue`
 with `slice` set to it, `links` to `Epic: <epic link> · Spec: <PRD link>` (only `Epic:` without a PRD),
 `formal-model` to `no` (the epic's design is agreed), `current-labels` empty, `available-labels` to the
-epic's target's labels (**Labels**), the ports `design`, `labels` and `report`, and no `current` or
-`restatement`, even when a handed-on folder holds them. Each acceptance criterion cites a requirement the
+epic's target's labels (**Labels**), and the ports `design`, `labels` and `report`. Each acceptance criterion cites a requirement the
 ticket covers (`AC2 (R5)`), is false at the commit the implementer starts from, and sits under a seam
 approved in step 4.
 

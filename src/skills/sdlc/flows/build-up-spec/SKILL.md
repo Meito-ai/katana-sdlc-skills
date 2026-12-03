@@ -31,10 +31,10 @@ scope. Say so, and point the user to `bug-intake` (`/bug-intake <report>`).
 
 ## Bindings and routing
 
-Every port lies in the [run folder](#run-folder), `<run>`. Unless a step names another path, every input and port binds by name: a file to `<run>/<name>.md` (`.json` where the skill asks for JSON), a directory to `<run>/<name>/`, and `output` to `<run>/<skill>.md`. A skill run once per round or per ticket adds `-<n>` to each of its ports, as in `<run>/review-change-<n>.md`. An optional input is passed when its file exists, an optional port only when the step names it, and every path is still passed explicitly.
+Every port lies in the [run folder](#run-folder), `<run>`. Unless a step names another path, every input and port binds by name: a file to `<run>/<name>.md`, a directory to `<run>/<name>/`, and `output` to `<run>/<skill>.md`, ending `.json` for a JSON file. A skill run once per round or per ticket adds `-<n>` to each of its ports, as in `<run>/review-change-<n>.md`. An optional input is passed when its file exists, an optional port only when the step names it, and every path is still passed explicitly.
 
 Wherever passed, `area-notes` is `<run>/survey-area.md`, `restatement` `<run>/restate-input.md`,
-`sources` step 1's sources, and `label-map` the names `AGENTS.md` / `CLAUDE.md` or the knowledge base
+`sources` step 1's sources, `knowledge-base` the one step 2 located, and `label-map` the names `AGENTS.md` / `CLAUDE.md` or the knowledge base
 give the katana labels.
 
 A step lists only the results it routes itself: otherwise `done` goes on to the next step, and any `blocked: <reason>` stops the run and reports it.
@@ -49,7 +49,7 @@ and create the run folder.
 Sort what the user gave into `<run>/input.md`:
 
 - **Free text**: the idea to enrich.
-- **Nothing**: skip steps 2 and 3; grilling opens on the problem itself.
+- **Nothing**: skip `survey-area` and step 3; grilling opens on the problem itself.
 - **A tracker item** (an identifier or a URL): the run refines it in place: read
   [refining.md](refining.md).
 - **A URL or a file**: a source. Save a URL's page under `<run>/sources/`; a file stays where it is.
@@ -65,8 +65,8 @@ Locate the **knowledge base**: the `Knowledge base:` line in the `## Katana skil
 `AGENTS.md` / `CLAUDE.md` says it lives, else a `docs/` directory. With none of them, carry on
 without one and say so in the preview.
 
-Run `survey-area` with `item` set to `<run>/input.md`, in this session: `slice-spec` may run next on the
-same notes.
+Run `survey-area` with `item` set to `<run>/input.md`, in this session: `slice-spec` may reuse its
+notes.
 
 Search the tracker (**Search**, in the `Backlog:` line's target or every target) for **duplicates** by
 the item's key terms, and for open epics that could be its parent. A match is a question for

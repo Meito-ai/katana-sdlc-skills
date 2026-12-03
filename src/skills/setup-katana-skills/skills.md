@@ -35,13 +35,13 @@ Read this in step 1. Every skill comes from `Meito-ai/katana-sdlc-skills` at `sr
 
 ## What a pick brings with it
 
-Picking `build-up-spec` also picks `survey-area`,
-   `restate-input`, `draft-prd`, `draft-issue`, `outcome-framing`, `wsjf` and `slice-spec`. Picking
-   `slice-spec` also picks `survey-area`, `draft-slices`, `draft-issue` and `wsjf`. Picking `bug-intake`
-   also picks `restate-input`, `survey-area`, `reproduce-bug`, `draft-issue` and `wsjf`. Picking
-   `implement-issue` also picks `check-ready`, `triage-design`, `draft-design`, `record-adrs`,
-   `build-issue`, `update-docs`, `verify-change`, `review-change`, `address-findings` and `open-pr`.
-   Picking `draft-prd` or `draft-issue` also picks `draft-design`; picking `draft-design` also picks
-   `formal-model`; picking `address-findings` or `open-pr` also picks `review-change`. Picking any of `build-up-spec`, `slice-spec`, `bug-intake` and
-   `implement-issue` also picks `issue-tracker`. A skill that a picked skill needs stays picked: when the user unselects one, name the skill
-that needs it.
+Picking `build-up-spec` also picks `survey-area`, `restate-input`, `draft-prd`, `draft-issue`,
+`outcome-framing`, `wsjf` and `slice-spec`. Picking `slice-spec` also picks `survey-area`,
+`draft-slices`, `draft-issue` and `wsjf`. Picking `bug-intake` also picks `restate-input`, `survey-area`,
+`reproduce-bug`, `draft-issue` and `wsjf`. Picking `implement-issue` also picks `check-ready`,
+`triage-design`, `draft-design`, `record-adrs`, `build-issue`, `update-docs`, `verify-change`,
+`review-change`, `address-findings` and `open-pr`. Picking `draft-prd` or `draft-issue` also picks
+`draft-design`; picking `draft-design` also picks `formal-model`; picking `address-findings` or `open-pr`
+also picks `review-change`. Picking any of `build-up-spec`, `slice-spec`, `bug-intake` and
+`implement-issue` also picks `issue-tracker`. A skill that a picked skill needs stays picked: when the
+user unselects one, name the skill that needs it.

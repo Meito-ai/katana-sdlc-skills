@@ -8,42 +8,41 @@ metadata:
 
 # Implement issue
 
-Take one **issue** to an open PR. The issue is the contract, in the template `draft-issue` writes, from a
-tracker or pasted as text: its testing seams are the agreed seams, its criteria what the build makes true.
+Take one **issue**, fetched or pasted in `draft-issue`'s template, to an open PR. It is the contract: its
+seams are the testing seams, its criteria what the build makes true.
 
-This skill is the flow: it holds the tracker, the branch, the design gate and the review loop. Every
-other step is an atomic katana skill, which leaves every question to this flow.
+Every step but the tracker, the branch, the gate and the review loop is an atomic katana skill, which
+leaves every question to this flow.
 
 ## Requirements
 
 - **`check-ready`, `triage-design`, `draft-design`, `formal-model`, `record-adrs`, `build-issue`,
-  `update-docs`, `verify-change`, `review-change`, `address-findings` and `open-pr`**, the atomic skills
-  the steps run. Before step 1, check that each is deployed (`.claude/skills/<name>/` or
+  `update-docs`, `verify-change`, `review-change`, `address-findings` and `open-pr`**, the steps' atomic
+  skills. Before step 1, check that each is deployed (`.claude/skills/<name>/` or
   `.agents/skills/<name>/`); when one is missing, stop and name it, with `/setup-katana-skills` to
   install it.
 - **`issue-tracker`**: every tracker read and write is an operation of its contract, named below in bold,
   with the adapter resolved as it says before the first. While no tracker tool is reachable, the issue
   arrives and the design leaves as text.
-- **When installed:** `bare-clone-workflow` for a bare-clone layout; `visual-pr`, for `open-pr` on
-  GitHub.
+- **When installed:** `bare-clone-workflow`; `visual-pr` for `open-pr`.
 
 This skill invokes no upstream skill itself: `build-issue` brings `tdd` and `diagnosing-bugs`, and
 `draft-design` brings `codebase-design`, each declared in its own `apm.yml`.
 
 ## Bindings and routing
 
-Every port lies in the [run folder](#run-folder), `<run>`. Unless a step names another path, every input and port binds by name: a file to `<run>/<name>.md` (`.json` where the skill asks for JSON), a directory to `<run>/<name>/`, and `output` to `<run>/<skill>.md`. A skill run once per round or per ticket adds `-<n>` to each of its ports, as in `<run>/review-change-<n>.md`. An optional input is passed when its file exists, an optional port only when the step names it, and every path is still passed explicitly.
+Every port lies in the [run folder](#run-folder), `<run>`. Unless a step names another path, every input and port binds by name: a file to `<run>/<name>.md`, a directory to `<run>/<name>/`, and `output` to `<run>/<skill>.md`, ending `.json` for a JSON file. A skill run once per round or per ticket adds `-<n>` to each of its ports, as in `<run>/review-change-<n>.md`. An optional input is passed when its file exists, an optional port only when the step names it, and every path is still passed explicitly.
 
 Other inputs take one value throughout, and are left out without one: `base` the issue's base; `checks`
 the `Checks:` commands; `adrs` the accepted ADRs, plus those proposed on the branch for `review-change`
-and `address-findings`; `standards` `AGENTS.md` / `CLAUDE.md` and the coding standards and definition of
-done they or the knowledge base name; `label-map` the names they give the katana labels;
+and `address-findings`; `standards` `AGENTS.md` / `CLAUDE.md` and the standards and definition of
+done they name; `label-map` the names they give the katana labels;
 `knowledge-base` step 4's; `tool` the `Formal model:` line.
 
 A step lists only the results it routes itself: otherwise `done` goes on to the next step, and any `blocked: <reason>` stops the run and reports it.
 
-Besides a `blocked` result, the run stops only at [the design gate](design-gate.md) and on a missing
-atomic skill. Invoking this skill asks for the push and the PR.
+Besides `blocked`, the run stops only at [the design gate](design-gate.md) and on a missing atomic skill;
+invoking it asks for the push and the PR.
 
 ## 1. Read the input
 
@@ -73,16 +72,19 @@ Remove the pickup folder when the step ends.
 
 ## 3. Get onto the issue's branch
 
-One issue, one branch, one PR, from the **base**: the default branch, the blocker's branch when stacking
+One issue, one branch, one PR. It starts from the **base**: the default branch, the blocker's branch when stacking
 on it, or the shared integration branch a ticket names. The current branch **belongs** to the issue when
 its name carries the issue's key, or the user says so; with commits ahead of the base, read
 [resuming.md](resuming.md). Otherwise:
 
 - **Bare-clone layout** (a `### Worktrees` subsection in the katana block, or a first
   `git worktree list` line ending in `(bare)`): add the issue's worktree from the base with
-  `bare-clone-workflow`, report its path, and stop. The issue continues in a session started there.
-- **Any other clone**: with a clean tree (uncommitted katana block lines aside: step 4 commits them),
-  `git switch -c <branch> <base>` from an up-to-date base. Otherwise stop, naming the changed files.
+  `bare-clone-workflow`, report its path, and stop: the issue continues in a session there.
+- **Any other clone**: with a clean tree, `git switch -c <branch> <base>` from an up-to-date base.
+  Otherwise stop, naming the changed files.
+
+Uncommitted katana block lines don't count: they come along (copied into a new worktree), and step 4
+commits them.
 
 Name it by the convention `AGENTS.md` / `CLAUDE.md` states, or `<prefix>-<key>-<slug>`: `fix` for a
 bug, `tech`, `doc`, else `feat`; the key in lower case unless the adapter's **PR link** reads it from the
@@ -92,7 +94,7 @@ branch name.
 
 - **Knowledge base**: the `Knowledge base:` line in the `## Katana skills` block, else where
   `AGENTS.md` / `CLAUDE.md` says it lives, else a `docs/` directory. With none of them, carry on
-  without one and say so in the PR. Read what the issue touches.
+  without one and say so in the PR.
 - **Checks, e2e and mutation**: the block's `Checks:` (typecheck, single test file, full suite), `E2E:`
   and `Mutation:` lines, or the commands `AGENTS.md` / `CLAUDE.md` name. When one is missing, record it
   as [repo-facts.md](repo-facts.md) says.
@@ -101,7 +103,7 @@ branch name.
 ## 5. Triage the design
 
 Write `<run>/issue.md` from the issue as it now stands and, under an epic, `<run>/prd.md`. Run
-`triage-design`. Its first line is the verdict, which goes into the PR as the triage line.
+`triage-design`. Its first line, the verdict, goes into the PR as the triage line.
 
 - `Design: settled`: go to step 7.
 - `Design: needed`: go to step 6.
@@ -145,12 +147,13 @@ Write `<run>/issue.md`, `<run>/criteria.md` and, under an epic, `<run>/prd.md` a
 - `done`: a failing check goes back to step 8: run `build-issue` again with `verification` set to
   `<run>/verify-change.md`, then this step again.
 
+Done when a report stamped with `HEAD` shows the checks passing.
+
 ## 11. Review
 
 **Round 0.** Run `review-change` with `verification` set to `<run>/verify-change.md`. Write the commit it
 reviewed to `<run>/review-change-0.commit`. Read a ledger with
-`node <review-change dir>/scripts/ledger.mjs parse --input <path>`, `<review-change dir>` being where
-`review-change` is deployed.
+`node <review-change dir>/scripts/ledger.mjs parse --input <path>` (its deployed directory).
 
 **Fix rounds.** While an Important finding stays open, or a decision approved at the gate has been
 built since the last review, run up to three [fix rounds](fix-rounds.md), which also route a finding
@@ -160,7 +163,7 @@ marked decision-needed.
 evidence and is stamped with `HEAD`, as when no fix round ran.
 
 Done when no Important finding stays open but decision-needed ones, or the user chose at the gate to
-open the PR with them.
+open the PR with them, and `<run>/verify-change.md` holds evidence stamped with `HEAD`.
 
 ## 12. Open the PR
 
@@ -172,9 +175,11 @@ link**); `ledger` to the highest `<run>/review-change-<n>.md`; `verification` to
 `Close <id> on merge` where merging cannot close the item. Route on its result:
 
 - `done: <url>`: report that URL.
-- `blocked: visual-pr: <reason>`: the PR is open; leave it as it is.
+- `blocked: visual-pr: <reason>`: report it and stop, leaving the PR open as it is.
 - Any other `blocked`: also hand back the branch, its base and the description at `<run>/open-pr.md`
   to paste.
+
+Done when the PR is open (or the branch handed back) and its description matches `HEAD`.
 
 ## Run folder
 

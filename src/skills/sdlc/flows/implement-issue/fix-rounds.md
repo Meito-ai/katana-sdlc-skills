@@ -1,7 +1,8 @@
 # Fix rounds
 
 Read this when a review round leaves an Important finding open, or reports one marked decision-needed.
-[SKILL.md](SKILL.md)'s bindings and routing apply. A verification report with a failing check goes back
+[SKILL.md](SKILL.md)'s bindings and routing apply; `<review-change dir>` is where `review-change` is
+deployed. A verification report with a failing check goes back
 to step 8 as in step 10, and the round's `review-change` then reviews the fix.
 
 **Decision-needed findings.** A finding marked decision-needed goes to step 6's gate as soon as a round
@@ -16,7 +17,8 @@ at the gate has been built since the last review, run a fix round, at most three
    the implementer's columns with
    `node <review-change dir>/scripts/ledger.mjs check --before <run>/review-change-<n-1>.md --after <run>/address-findings-<n>.md --by implementer`;
    a failure stops the run, naming what the script names.
-2. `verify-change` as in step 10 but without `evidence`.
+2. `verify-change` as in step 10 but without `evidence`, writing over `<run>/verify-change.md` (no
+   `-<n>`), which step 8 and this round's review read.
 3. `review-change` as in round 0, with `since` set to the commit the previous round reviewed, read from
    `<run>/review-change-<n-1>.commit`, and `ledger` to `<run>/address-findings-<n>.md`. Write the
    commit it reviewed to `<run>/review-change-<n>.commit`.

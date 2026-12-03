@@ -53,6 +53,14 @@ describe('the knowledge base', () => {
     }
   });
 
+  test('a reader passes the knowledge base it located on to the skills that take it', () => {
+    // MEI-230: inputs bind by name to the run folder, which never holds the knowledge base, so each
+    // flow names the value beside the binding rule.
+    for (const { name, text } of KNOWLEDGE_BASE_READERS) {
+      assert.match(text.replace(/\s+/g, ' '), /`knowledge-base` (the one step \d+ (located|found)|step \d+'s)/, `${name} never passes knowledge-base`);
+    }
+  });
+
   test('setup-katana-skills writes the line from AGENTS.md / CLAUDE.md or docs/', () => {
     const question = read('setup-katana-skills/SKILL.md')
       .split(/\n(?=\d+\. \*\*)/)

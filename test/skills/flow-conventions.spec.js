@@ -30,7 +30,7 @@ const siblings = (path) =>
 
 /** The shared sentences, word for word. */
 export const BINDING = [
-  'Unless a step names another path, every input and port binds by name: a file to `<run>/<name>.md` (`.json` where the skill asks for JSON), a directory to `<run>/<name>/`, and `output` to `<run>/<skill>.md`.',
+  'Unless a step names another path, every input and port binds by name: a file to `<run>/<name>.md`, a directory to `<run>/<name>/`, and `output` to `<run>/<skill>.md`, ending `.json` for a JSON file.',
   'A skill run once per round or per ticket adds `-<n>` to each of its ports, as in `<run>/review-change-<n>.md`.',
   'An optional input is passed when its file exists, an optional port only when the step names it, and every path is still passed explicitly.',
 ];
