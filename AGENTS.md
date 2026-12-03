@@ -201,7 +201,7 @@ $EDITOR src/skills/<category>/<name>/SKILL.md   # frontmatter `name:` MUST equal
 $EDITOR apm.yml                                 # add: - ./src/skills/<category>/<name>
 npm run validate-skills
 apm install                                     # deploys it locally so you can use it
-$EDITOR README.md                               # its row, and its place in the flow if under sdlc/
+$EDITOR README.md                               # its row, its contract row if atomic, its place in the flow
 npm run readme:stamp
 npm run changeset                               # describe the change for the changelog
 ```
@@ -257,11 +257,12 @@ is the reference: its CLI returns `done: <PR url>` or `blocked: <reason>`.
 
 ### Keeping the README in step
 
-`README.md` carries one row per skill and, for the skills under `src/skills/sdlc/`, a flow diagram.
-Agents write both; `scripts/sync-readme.js` only checks them. It reports a skill with no row, a row
-with no skill, a row whose skill changed since the row was written, and an SDLC skill missing from the
-diagram. CI runs `npm run readme:check`. The Stop hook in `.claude/settings.json` runs the same check
-when the branch touches `src/skills/` or `README.md`, and blocks until it passes.
+`README.md` carries one row per skill, one contract row per atomic skill and, for the skills under
+`src/skills/sdlc/`, a flow diagram. Agents write all three; `scripts/sync-readme.js` only checks them.
+It reports a skill with no row, a row with no skill, a row whose skill changed since the row was
+written, an atomic skill with no contract row, a contract row with no atomic skill, and an SDLC skill
+missing from the diagram. CI runs `npm run readme:check`. The Stop hook in `.claude/settings.json`
+runs the same check when the branch touches `src/skills/` or `README.md`, and blocks until it passes.
 
 Each row ends its first cell with a stamp (`<!-- stamp: … -->`) hashing the skill's frontmatter
 `description:` and the `dependencies:` of its own `apm.yml`; a change to either makes the row stale.
@@ -278,6 +279,18 @@ After writing a row, or judging a stale one still accurate, run `npm run readme:
 - Credit the skill it is adapted from, linked when the `SKILL.md` links it.
 - No trigger phrasing ("Use when …"): that is the `description:`'s job.
 
+#### The atomic contract table
+
+Under "Two ways to use katana", between `<!-- atomic-contracts:start -->` and
+`<!-- atomic-contracts:end -->`: one row per skill in `src/skills/sdlc/atomic/`, columns Skill, Inputs,
+Outputs, Results, read from its `## Inputs`, `## Outputs` and `## Results`.
+
+- The first cell links the name, `` [`<name>`](./src/skills/<path>) ``, with no stamp.
+- Inputs and Outputs name every input and port in backticks, the required ones in bold. A port gets a
+  few words on what it holds.
+- Results gives `done: <output>` (or the URL), any `decision needed` with its question, and the
+  `blocked` reasons other than `missing <input>` and `output overwrites <input>`.
+
 #### The SDLC flow
 
 A Mermaid flowchart, top to bottom. Every skill under `src/skills/sdlc/` appears in it; the upstream
@@ -287,6 +300,7 @@ flow waits on people outside any skill (the PR review), in the shape of its kind
 | Shape | Meaning |
 |---|---|
 | subgraph | a katana skill that moves the item along, with its gates inside |
+| subgraph inside a skill's subgraph | a loop: its steps repeat, up to the limit its label gives |
 | rectangle | a katana skill another one invokes |
 | dashed rectangle | an upstream skill the flow invokes |
 | diamond, `👤 ` label, `:::human` (amber) | a human gate: the flow waits for a person's approval |

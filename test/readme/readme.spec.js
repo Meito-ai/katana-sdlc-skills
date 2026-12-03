@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { describe, test } from 'node:test';
+
+import { CONTRACTS_END, CONTRACTS_START, FLOW_END, FLOW_START } from '../../scripts/sync-readme.js';
+
+// What the README promises a reader choosing how to use katana. Which rows the contract table holds,
+// and which skills the flow diagram draws, is `npm run readme:check`'s job (scripts/sync-readme.js).
+
+const README = readFileSync(new URL('../../README.md', import.meta.url), 'utf8');
+
+/** The body of the `<level> <title>` heading, up to the next heading of that level or higher. */
+function section(text, title, level = 2) {
+  const hashes = '#'.repeat(level);
+  const heading = new RegExp(`^${hashes} ${title}[ \\t]*$`, 'm').exec(text);
+  assert.ok(heading, `README.md has no "${hashes} ${title}" section`);
+  const rest = text.slice(heading.index + heading[0].length);
+  const next = new RegExp(`^#{1,${level}} `, 'm').exec(rest);
+  return next ? rest.slice(0, next.index) : rest;
+}
+
+const flat = (text) => text.replace(/\s+/g, ' ');
+
+describe('README: two ways to use katana', () => {
+  const ways = section(README, 'Two ways to use katana');
+
+  test('describes the flows, run locally, where the gates ask you', () => {
+    const flows = flat(section(ways, 'Flows, run locally', 3));
+    assert.match(flows, /`flows\/`/);
+    assert.match(flows, /\bgates?\b/);
+    assert.match(flows, /setup-katana-skills/);
+  });
+
+  test('outlines every flow skill, with a high-level diagram that leaves the atomic skills out', () => {
+    const flows = section(ways, 'Flows, run locally', 3);
+    for (const name of readdirSync(new URL('../../src/skills/sdlc/flows/', import.meta.url))) {
+      assert.match(flows, new RegExp(`^- \\*\\*\\[\`${name}\`\\]`, 'm'), `"Flows, run locally" does not outline ${name}`);
+    }
+    const diagram = /```mermaid\n([\s\S]*?)```/.exec(flows)?.[1];
+    assert.ok(diagram, '"Flows, run locally" has no diagram');
+    for (const name of readdirSync(new URL('../../src/skills/sdlc/atomic/', import.meta.url))) {
+      assert.doesNotMatch(diagram, new RegExp(`(^|[^\\w-])${name}([^\\w-]|$)`), `the high-level diagram names ${name}`);
+    }
+  });
+
+  test('sets the branch-management skills apart, as local work an orchestrator does not need', () => {
+    const flows = section(ways, 'Flows, run locally', 3);
+    const branches = section(flows, 'Branch management, for local work', 4);
+    for (const name of ['bare-clone-workflow', 'branch-shutdown']) {
+      assert.match(branches, new RegExp(`^- \\*\\*\\[\`${name}\`\\]`, 'm'), `${name} is not under branch management`);
+      const before = flows.slice(0, flows.indexOf('#### Branch management'));
+      assert.doesNotMatch(before, new RegExp(`^- \\*\\*\\[\`${name}\`\\]`, 'm'), `${name} is also listed with the item flows`);
+    }
+    const atomic = flat(section(ways, 'Atomic skills, in your own orchestrator', 3));
+    assert.match(atomic, /`bare-clone-workflow` and `branch-shutdown`/);
+  });
+
+  test('describes the atomic skills in your own orchestrator, which keeps the gates, loops and limits', () => {
+    const atomic = flat(section(ways, 'Atomic skills, in your own orchestrator', 3));
+    assert.match(atomic, /`atomic\/`/);
+    assert.match(atomic, /orchestrator/);
+    assert.match(atomic, /gates, loops and round limits/);
+    assert.match(atomic, /`done`.*`decision needed`.*`blocked`/);
+    assert.match(atomic, /\bports?\b/);
+  });
+
+  test('gives each atomic skill its inputs, outputs and results in one table, inside the section', () => {
+    const start = ways.indexOf(CONTRACTS_START);
+    const end = ways.indexOf(CONTRACTS_END);
+    assert.ok(start >= 0 && end > start, 'the contract table markers sit inside "Two ways to use katana"');
+    const table = ways.slice(start, end).split('\n').filter((line) => line.startsWith('|'));
+    assert.equal(table[0], '| Skill | Inputs | Outputs | Results |');
+    for (const row of table.slice(2)) assert.match(row, /`done/, `a contract row names no done result: ${row}`);
+  });
+});
+
+describe('README: the SDLC flow', () => {
+  test("draws implement-issue's review loop: fix rounds of address-findings, verify-change and review-change", () => {
+    const diagram = README.slice(README.indexOf(FLOW_START), README.indexOf(FLOW_END));
+    const round = /^\s*subgraph \S+ \[([^\]]*)\]\n([\s\S]*?)^\s*end$/m.exec(
+      diagram.slice(diagram.indexOf('subgraph impl [implement-issue]') + 1),
+    );
+    assert.ok(round, 'implement-issue holds a nested subgraph for its fix rounds');
+    assert.match(round[1], /up to 3/);
+    for (const name of ['address-findings', 'verify-change', 'review-change']) assert.match(round[2], new RegExp(name));
+  });
+});
+
+describe('README: names no consumer', () => {
+  // The repo's own coordinates name its owner; nothing else in the README names it as a consumer, or
+  // one of its tracker keys. Other consumers are not listed here, so this public file does not name
+  // them either.
+  const prose = README.replaceAll('Meito-ai/katana-sdlc-skills', '');
+
+  test("names no consuming team or its tracker keys", () => {
+    for (const consumer of [/meito/i, /\bMEI-\d+/]) {
+      assert.doesNotMatch(prose, consumer);
+    }
+  });
+});

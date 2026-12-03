@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
-import { FLOW_END, FLOW_START, TABLE_END, TABLE_START, skillHash } from '../../scripts/sync-readme.js';
+import { CONTRACTS_END, CONTRACTS_START, FLOW_END, FLOW_START, TABLE_END, TABLE_START, skillHash } from '../../scripts/sync-readme.js';
 
 const HOOK_PATH = new URL('../../scripts/readme-stop-hook.js', import.meta.url).pathname;
 const SKILL_MD = (name) => `---\nname: ${name}\ndescription: "Does ${name}."\n---\n`;
@@ -26,6 +26,10 @@ function createRepo() {
   writeSkill(repo, 'src/skills/sdlc/wsjf');
   const stamp = skillHash(SKILL_MD('wsjf'), null);
   const readme = [
+    CONTRACTS_START,
+    '| Skill | Inputs | Outputs | Results |',
+    '|---|---|---|---|',
+    CONTRACTS_END,
     FLOW_START,
     'flowchart TD\n  a[wsjf]',
     FLOW_END,
@@ -67,6 +71,20 @@ describe('readme stop hook', () => {
     assert.match(output.reason, /not in the README's SDLC flow diagram/);
     assert.match(output.reason, /place and gates of: slice-spec/);
     assert.match(output.reason, /npm run readme:stamp/);
+  });
+
+  test('blocks when an atomic skill has no row in the contract table', () => {
+    const { repo } = createRepo();
+    writeSkill(repo, 'src/skills/sdlc/atomic/survey-area');
+    const stamp = skillHash(SKILL_MD('survey-area'), null);
+    const readme = execFileSync('cat', ['README.md'], { cwd: repo, encoding: 'utf8' })
+      .replace('a[wsjf]', 'a[wsjf] --> b[survey-area]')
+      .replace(TABLE_END, `| [\`survey-area\`](./src/skills/sdlc/atomic/survey-area) <!-- stamp: ${stamp} --> | Surveys. |\n${TABLE_END}`);
+    writeFileSync(join(repo, 'README.md'), readme);
+
+    const output = runHook(repo);
+    assert.equal(output.decision, 'block');
+    assert.match(output.reason, /survey-area: no row in the README's atomic contract table/);
   });
 
   test('blocks for a committed change as well as an uncommitted one', () => {

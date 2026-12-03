@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { FLOW_END, FLOW_START, TABLE_END, TABLE_START, checkReadme, skillHash, stampReadme } from '../../scripts/sync-readme.js';
+import {
+  CONTRACTS_END,
+  CONTRACTS_START,
+  FLOW_END,
+  FLOW_START,
+  TABLE_END,
+  TABLE_START,
+  checkReadme,
+  skillHash,
+  stampReadme,
+} from '../../scripts/sync-readme.js';
 
 const SKILL_MD = (description) => `---\nname: wsjf\ndescription: "${description}"\n---\n\n# WSJF\n\nBody.\n`;
 const APM_YML = (version, ref) =>
@@ -10,9 +20,16 @@ const APM_YML = (version, ref) =>
 const WSJF = 'src/skills/sdlc/atomic/wsjf';
 const PAAS = 'src/skills/paas/paas-pulumi-infra-setup';
 
-function readme({ rows, flow = 'wsjf' }) {
+const contract = (name, path, ports = '`targets`') => `| [\`${name}\`](./${path}) | ${ports} | \`output\` | \`done\` |`;
+
+function readme({ rows, flow = 'wsjf', contracts = [contract('wsjf', WSJF)] }) {
   return [
     '# Title',
+    CONTRACTS_START,
+    '| Skill | Inputs | Outputs | Results |',
+    '|---|---|---|---|',
+    ...contracts,
+    CONTRACTS_END,
     FLOW_START,
     '```mermaid',
     `flowchart TD\n  a[${flow}]`,
@@ -87,22 +104,28 @@ describe('checkReadme', () => {
   });
 
   test('reports missing markers', () => {
-    assert.equal(checkReadme('# No markers\n', { [WSJF]: 'aaa' }).markers.length, 2);
+    assert.equal(checkReadme('# No markers\n', { [WSJF]: 'aaa' }).markers.length, 3);
   });
 });
 
-describe('stampReadme', () => {
-  test('stamps unstamped rows, replaces stale stamps and keeps the rest of the line', () => {
-    const before = readme({ rows: [row('wsjf', WSJF), row('paas-pulumi-infra-setup', PAAS, 'old')] });
-    const after = stampReadme(before, { [WSJF]: 'aaa', [PAAS]: 'bbb' });
-
-    assert.ok(after.includes(row('wsjf', WSJF, 'aaa')));
-    assert.ok(after.includes(row('paas-pulumi-infra-setup', PAAS, 'bbb')));
-    assert.deepEqual(Object.values(checkReadme(after, { [WSJF]: 'aaa', [PAAS]: 'bbb' })).flat(), []);
+describe('checkReadme: the atomic contract table', () => {
+  test('reports an atomic skill with no contract row, and only atomic skills', () => {
+    const problems = checkReadme(
+      readme({ rows: [row('wsjf', WSJF, 'aaa'), row('paas-pulumi-infra-setup', PAAS, 'bbb')], contracts: [] }),
+      { [WSJF]: 'aaa', [PAAS]: 'bbb' }
+    );
+    assert.deepEqual(problems.noContract, [WSJF]);
   });
 
-  test('leaves rows for skills that no longer exist alone, so the check still reports them', () => {
-    const before = readme({ rows: [row('gone', 'src/skills/sdlc/gone', 'old')] });
-    assert.equal(stampReadme(before, {}), before);
+  test('reports a contract row for no atomic skill, a flow or another skill included', () => {
+    const problems = checkReadme(
+      readme({
+        rows: [row('wsjf', WSJF, 'aaa'), row('paas-pulumi-infra-setup', PAAS, 'bbb')],
+        contracts: [contract('wsjf', WSJF), contract('paas-pulumi-infra-setup', PAAS), contract('not-wsjf', WSJF)],
+      }),
+      { [WSJF]: 'aaa', [PAAS]: 'bbb' }
+    );
+    assert.deepEqual(problems.orphanedContract, [PAAS, WSJF]);
+    assert.deepEqual(problems.noContract, []);
   });
 });

@@ -63,27 +63,134 @@ skills you want explicitly.
 - Commit your `apm.lock.yaml` and run `apm install --frozen` in CI, so a new upstream tag can never
   enter a build without a visible lockfile diff.
 
-## Atomic skills and flows
+## Two ways to use katana
 
-The skills under `src/skills/sdlc/` come in two kinds, and the folder says which:
+The skills under `src/skills/sdlc/` come in two kinds, and the folder says which: `flows/` and
+`atomic/`. Which you use depends on who holds the gates: you, in your agent session, or an orchestrator
+of your own.
 
-- **`atomic/`** skills do one step. They never ask you anything, never touch your tracker and never
-  call a flow. They take every input explicitly and end with exactly one result: `done` (with the
-  paths or URL they produced), `decision needed` (a question, options and a recommendation) or
-  `blocked` (a reason, such as `blocked: missing <input>`). Call one directly and the agent shows you
-  its `decision needed` and runs it again with your answer. An orchestrator of your own can chain them
-  unattended, keeping its gates and loops in its own definition. Today: `visual-pr`, `wsjf`, `verify-change`, `review-change` and `address-findings`.
-- **`flows/`** skills combine steps with gates and loops, and ask you where a decision is yours.
+### Flows, run locally
 
-## How the skills fit together
+The skills under `flows/` take an item from an idea or a bug report to a merged PR and a retired branch,
+on your machine. Each one chains atomic skills with gates and loops, and stops at a gate to ask you
+wherever a decision is yours. With your repo's own process doc on top, they make a lightweight local
+factory.
 
-The skills under [`src/skills/sdlc/`](./src/skills/sdlc) form one flow, from an idea or a bug report to
-a merged PR and a retired branch. Each box is a skill, holding its steps:
+- **[`build-up-spec`](./src/skills/sdlc/flows/build-up-spec)** turns an idea, a raw backlog item or
+  nothing at all into an epic (a card and its PRD) or an issue one agent session can finish. 👤 You
+  answer its questions on the scope and approve one preview before it publishes.
+- **[`bug-intake`](./src/skills/sdlc/flows/bug-intake)** turns a bug report into a reproduced issue,
+  or labels it `needs-info` with triage notes for the reporter. 👤 You accept the fix and approve the
+  publish.
+- **[`slice-spec`](./src/skills/sdlc/flows/slice-spec)** breaks an epic into issues one agent session
+  can finish. 👤 You approve the breakdown, then the publish.
+- **[`implement-issue`](./src/skills/sdlc/flows/implement-issue)** takes one ready issue to an open PR:
+  it settles the design, builds test-first, updates the docs, verifies the change and reviews it in up
+  to three rounds of fixes. 👤 You approve a design that was not settled, and any choice a review finding
+  needs.
+- **[`issue-tracker`](./src/skills/sdlc/flows/issue-tracker)** is how every flow reads and writes your
+  tracker: Linear, GitHub, Jira, GitLab or one of your own.
+
+```mermaid
+flowchart TD
+  idea([Idea, backlog item or nothing]) --> spec[build-up-spec]
+  report([Bug report]) --> bug[bug-intake]
+  spec -->|epic| slice[slice-spec]
+  spec -->|issue| tracker[(Tracker, through issue-tracker)]
+  slice -->|issues| tracker
+  bug -->|issue| tracker
+  tracker -->|ready-for-agent| impl[implement-issue]
+  impl -.->|bare-clone layout| worktree[bare-clone-workflow]:::local
+  impl -->|PR| merge{👤 Review and merge}:::human
+  merge --> shutdown[branch-shutdown]:::local
+  shutdown --> done([Worktree and branches removed])
+
+  classDef human fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#422006
+  classDef local fill:#e5e7eb,stroke:#6b7280,color:#111827
+```
+
+Grey boxes are the [branch-management flows](#branch-management-for-local-work), for local work only.
+
+Install them with `setup-katana-skills` ([Install](#install)): it also installs the atomic skills each
+flow runs, and writes the wiring the flows read, such as your tracker and your checks. Then call a flow
+in your agent, such as `/implement-issue <issue>`. [The whole picture](#the-whole-picture) draws every
+step inside each flow, with the atomic skills it runs.
+
+#### Branch management, for local work
+
+Two flows look after the branches and worktrees on your machine rather than an item. You run them
+yourself, and their confirmations guard against losing work. They work installed alone or as a pair.
+
+- **[`bare-clone-workflow`](./src/skills/sdlc/flows/bare-clone-workflow)** keeps one worktree per
+  branch in a bare-clone layout: it clones into the layout, converts an existing clone and adds
+  worktrees. `implement-issue` uses it when your clone has that layout.
+- **[`branch-shutdown`](./src/skills/sdlc/flows/branch-shutdown)** retires a branch after the merge,
+  once it has proven the work survives on the default branch. 👤 You confirm the teardown.
+
+### Atomic skills, in your own orchestrator
+
+The skills under `atomic/` each do one step and run unattended: they never ask anyone anything, never
+touch your tracker and never call a flow. Your orchestrator chains them, and keeps the gates, loops and
+round limits in its own definition. Each one keeps the same contract:
+
+- **Inputs** are explicit. A file is a path you choose, a scalar is a value, several files are a list of
+  paths. Whatever your tracker holds (the issue, the PRD, the items `wsjf` ranks against) you fetch and
+  pass as a file. A missing required input ends `blocked: missing <input>`.
+- **Outputs** go through ports. You pass a path for each port, the main one named `output`, and the
+  skill writes those paths and nothing else, apart from the side effect its job names: a commit, a push,
+  a PR description. It writes its ports only when it ends `done`, and ends
+  `blocked: output overwrites <input>` when a port is one of its inputs. So you decide what is kept and
+  where, and you can put the ports outside the working tree.
+- **Results**: its reply ends with exactly one of `done: <its output path or URL>`,
+  `decision needed` (a question, its options and a recommendation: take it to a person, then run the
+  skill again with the answer), or `blocked: <reason>`. Route on it.
+
+`bare-clone-workflow` and `branch-shutdown` have no place here: an orchestrator creates and retires its
+own branches and workspaces. `verify-change` reads its commands from your repo's katana block (`Checks:`, and `Mutation:` and
+`E2E:` when present), which `setup-katana-skills` writes. A skill that runs another (its row in
+[Skills](#skills) says `Needs`) expects that one installed too. Called directly in your agent, an atomic
+skill still works: the agent shows you its `decision needed` and runs it again with your answer.
+
+**Bold** inputs and ports are required, the rest optional. Every skill can also end
+`blocked: missing <input>` and `blocked: output overwrites <input>`; the Results column gives its other
+results.
+
+<!-- atomic-contracts:start -->
+| Skill | Inputs | Outputs | Results |
+|---|---|---|---|
+| [`restate-input`](./src/skills/sdlc/atomic/restate-input) | **`input`**, **`kind`** (`idea` or `bug`); `sources`, `area-notes` | **`output`**: the restatement | `done: <output>` · `blocked: not a feature`, `not a bug`, `kind is malformed` |
+| [`survey-area`](./src/skills/sdlc/atomic/survey-area) | **`item`**; `knowledge-base`, `expected` | **`output`**: the area notes | `done: <output>` · `blocked`: an empty `item` |
+| [`reproduce-bug`](./src/skills/sdlc/atomic/reproduce-bug) | **`restatement`**; `area-notes`, `decisions`, `reporter` | **`output`**: the report, its first line the outcome; **`triage-notes`**: written when the bug is not confirmed | `done: <output>`, whatever the outcome |
+| [`draft-prd`](./src/skills/sdlc/atomic/draft-prd) | **`decisions`**; `area-notes`, `restatement`, `sources`, `current-card`, `current-prd`, `adrs`, `deferred`, `formal-model`, `type`, `epic-label`, `current-labels`, `available-labels`, `label-map` | **`output`**: the card; **`prd`**: the PRD; `design` (a directory), `labels`, `report` | `done: <output>` · `decision needed`: the formal-model question · `blocked: missing design`, `draft-design: <reason>` |
+| [`draft-issue`](./src/skills/sdlc/atomic/draft-issue) | **`decisions`**; `area-notes`, `restatement`, `reproduction`, `triage-notes`, `slice`, `prd`, `links`, `current`, `sources`, `adrs`, `deferred`, `formal-model`, `type`, `current-labels`, `available-labels`, `label-map` | **`output`**: the issue; `design` (a directory), `labels`, `report` | `done: <output>` · `decision needed`: a bug between two severities, or the formal-model question · `blocked: missing design`, `reproduction and slice both passed`, `draft-design: <reason>` |
+| [`draft-slices`](./src/skills/sdlc/atomic/draft-slices) | **`card`**; `prd`, `children`, `area-notes`, `decisions` | **`output`**: the breakdown and its coverage | `done: <output>` |
+| [`draft-design`](./src/skills/sdlc/atomic/draft-design) | **`item`**; `level`, `prd`, `area-notes`, `adrs`, `formal-model`, `tool` | **`output`**: the design draft, open choices included; `model` (a directory) | `done: <output>` · `decision needed`: whether to generate a formal model · `blocked: missing model`, `missing codebase-design`, `missing formal-model`, `formal-model: <reason>` |
+| [`formal-model`](./src/skills/sdlc/atomic/formal-model) | **`item`**; `area-notes`, `tool` | **`output`**: the report; **`model`** (a directory): the model's files | `done: <output>`, whether the check passes or not · `blocked: no checker for <tool>` |
+| [`outcome-framing`](./src/skills/sdlc/atomic/outcome-framing) | **`epic`**; `answers` | **`output`**: the framed title and card, with what changed | `done: <output>` · `decision needed`: a type or a beneficiary the epic leaves open · `blocked`: an empty `epic` |
+| [`wsjf`](./src/skills/sdlc/atomic/wsjf) | **`targets`**, **`level`**, **`reference-items`**, **`today`**; `overrides` | **`output`**: each target's scores, rank and block, and the problems found | `done: <output>` · `blocked: missing reference items`, `<input> is malformed: <why>` |
+| [`check-ready`](./src/skills/sdlc/atomic/check-ready) | **`item`**; `prd`, `blockers`, `ignore-blockers`, `label-map` | **`output`**: the readiness report | `done: <output>`, its first line `ready: issue`, `ready: epic-as-issue` or `ready: trivial` · `blocked: slice first`, `needs spec`, `needs reproduction`, `open blocker <id>`, `placeholder in criteria`, `needs-info`, `unconfirmed current behaviour` |
+| [`triage-design`](./src/skills/sdlc/atomic/triage-design) | **`issue`**; `prd`, `adrs`, `label-map` | **`output`**: `Design: settled` or `Design: needed`, with the reason | `done: <output>` |
+| [`record-adrs`](./src/skills/sdlc/atomic/record-adrs) | **`conventions`**; `approved`, `issue`, `prd` | **`output`**: the ADRs committed, or `none` | `done: <output>` · `blocked: uncommitted changes` |
+| [`build-issue`](./src/skills/sdlc/atomic/build-issue) | **`issue`**, **`checks`**; `prd`, `design`, `adrs`, `verification`, `decisions` | **`output`**: the build report, each criterion with its test | `done: <output>` · `decision needed`: a seam, a decision or a contradiction the design does not hold · `blocked: missing <skill>`, `uncommitted changes`, `checks fail: <check>` |
+| [`update-docs`](./src/skills/sdlc/atomic/update-docs) | **`knowledge-base`**, **`base`**; `issue` | **`output`**: the docs updated, or `none` | `done: <output>` · `blocked: uncommitted changes` |
+| [`verify-change`](./src/skills/sdlc/atomic/verify-change) | **`criteria`**; `base` | **`output`**: the report, stamped with its commit; `evidence` (a directory): passing it turns e2e evidence on | `done: <output>`, even when a check fails · `blocked: missing Checks line`, `uncommitted changes` |
+| [`review-change`](./src/skills/sdlc/atomic/review-change) | **`base`**, **`verification`**; `since`, `ledger`, `issue`, `prd`, `adrs`, `standards` | **`output`**: the findings ledger | `done: <output>` · `blocked: needs sub-agents`, `verification is stale`, `since is not in history`, `uncommitted changes`, `no changes`, `malformed ledger` |
+| [`address-findings`](./src/skills/sdlc/atomic/address-findings) | **`ledger`**; `issue`, `adrs`, `checks`, `standards` | **`output`**: the addressed ledger | `done: <output>` · `blocked: malformed ledger`, `uncommitted changes` |
+| [`open-pr`](./src/skills/sdlc/atomic/open-pr) | **`base`**, **`title`**, **`ledger`**, **`verification`**; `closing-reference`, `triage-line`, `design`, `footer`, `evidence` | **`output`**: the description, written on `blocked` too when no PR could be opened | `done: <PR url>` · `blocked: no PR on <host>`, `missing gh`, `missing glab`, `<command> failed: <output>`, `missing review-change`, `visual-pr: <reason>` |
+| [`visual-pr`](./src/skills/sdlc/atomic/visual-pr) | `pr` | None: its job is the block in the PR description | `done: <PR url>` · `blocked: missing content`, `missing pull request`, a head that is not the PR head, or a broken marker |
+<!-- atomic-contracts:end -->
+
+## The whole picture
+
+The flow above, with every step inside each flow skill: the atomic skills it runs, its gates and its
+loops, from an idea or a bug report to a merged PR and a retired branch. Each box is a skill, holding its
+steps:
 
 - **👤 Amber diamonds** are the human gates: the flow waits for your approval there.
 - **Blue hexagons** are checks the skill makes itself; it routes the item or stops.
 - **Green boxes** are what the skill records: the design, ADRs and docs.
 - **Dashed boxes** are upstream skills the flow invokes.
+- **A box inside a skill's box** is a loop: its steps repeat, up to the limit its label gives.
 - **Edge labels** are the tracker labels an item carries along that edge.
 
 <!-- sdlc-flow:start -->
@@ -150,14 +257,20 @@ flowchart TD
     adrs --> build[build-issue]
     build -.-> buildUpstream[tdd, or diagnosing-bugs for a bug]:::upstream
     build --> docs(update-docs: knowledge-base docs brought up to date):::record
-    docs --> verify[verify-change]
+    docs --> verify[verify-change, with evidence]
     verify --> reviewChange[review-change]
     reviewChange --> important{{Important finding open?}}:::check
     important -->|no| openPr[open-pr]
-    important -->|yes: up to 3 rounds| addressFindings[address-findings]
-    addressFindings -->|verified and reviewed again| openPr
-    addressFindings -->|still open after round 3| regate([Back to implement-issue's 👤 design gate])
-    reviewChange -->|a finding needs a choice| regate
+    subgraph rounds [Fix round: repeats up to 3 times while an Important finding is open]
+      addressFindings[address-findings] --> reverify[verify-change, without evidence]
+      reverify --> rereview[review-change, since the last round]
+    end
+    important -->|yes| addressFindings
+    rereview --> stillOpen{{Important finding still open?}}:::check
+    stillOpen -->|no| finalVerify[verify-change, with evidence]
+    finalVerify --> openPr
+    stillOpen -->|yes, after round 3: reconsider the approach| regate([Back to implement-issue's 👤 design gate])
+    reviewChange -->|a finding needs a choice, in any round| regate
     build -->|a decision the design does not hold| regate
     openPr --> pr[visual-pr]
   end
@@ -239,7 +352,7 @@ $EDITOR src/skills/<category>/<name>/SKILL.md
 $EDITOR apm.yml             # add: - ./src/skills/<category>/<name>   (so it loads locally)
 npm run validate-skills     # catches frontmatter + wiring mistakes CI would reject
 apm install                 # deploy locally and try it
-$EDITOR README.md           # its row, and its place in the flow if under sdlc/
+$EDITOR README.md           # its row, its contract row if atomic, its place in the flow
 npm run readme:stamp        # the check CI and the Stop hook run
 npm run changeset           # describe the change
 ```
