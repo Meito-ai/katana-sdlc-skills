@@ -1,5 +1,186 @@
 # katana-sdlc-skills
 
+## 0.4.0
+
+### Minor Changes
+
+- [#27](https://github.com/Meito-ai/katana-sdlc-skills/pull/27) - `visual-pr` is now an **atomic skill**, and the atomic contract is written down in `AGENTS.md`: an atomic
+  skill never asks you anything, never touches the tracker and never calls a flow, takes every input
+  explicitly, writes only the output paths you pass it (its **ports**), and ends with one result: `done`,
+  `decision needed` or `blocked`. CI fails when a skill in `src/skills/sdlc/atomic/` breaks it.
+  
+  - **New path:** `sdlc/atomic/visual-pr` (was `sdlc/flows/visual-pr`, and `sdlc/code-review/visual-pr`
+    before that). **Rerun `/setup-katana-skills`**, or edit the path in your `apm.yml` by hand.
+  - **New invocation:** `node <skill-dir>/scripts/cli.mjs write [--pr <number>]` reads the content on
+    stdin and writes no file. The `--body <file>` option is gone.
+  - **The PR must already exist.** `visual-pr` no longer opens one; open it, then write its description.
+  - **Results:** the CLI prints `done: <PR url>`, or `blocked: <reason>` for missing content, a missing PR,
+    a head that is not pushed, or a broken marker. Repair what it names and run it again.
+
+- [#36](https://github.com/Meito-ai/katana-sdlc-skills/pull/36) - `implement-issue` now verifies and reviews the change with katana's own atomic skills instead of
+  `code-review` from `mattpocock/skills`.
+  
+  - **The order is build, docs, verify, review.** `verify-change` runs your `Checks:` (with `Mutation:`
+    and e2e evidence when recorded), then `review-change` reviews on Spec, Standards, Correctness and
+    Security. While Important findings stay open, up to three rounds of `address-findings`, verify and
+    re-review follow, then a final verification with evidence.
+  - **It comes back to you at the design gate** when a finding needs a choice, and when Important
+    findings outlast the third round, as _reconsider the approach_.
+  - **The PR lists every finding left open**, and the final report's evidence and gaps, on every code
+    host. On GitHub, `visual-pr` runs on the PR once it is open.
+  - **A trivial change** gets the checks and one review round without the Spec axis. An Important
+    finding left open stops it and names `/build-up-spec` or `/bug-intake`.
+  - **The ledgers and reports live in `<git-dir>/katana/<branch>/`**, never in the working tree.
+  
+  **What you must do:** re-run `/setup-katana-skills`, which installs `verify-change`, `review-change`
+  and `address-findings`. Until they are installed, `implement-issue` stops on its first step and names
+  the missing one. `engineering/code-review` is no longer installed for it; an entry you already have
+  stays.
+
+- [#25](https://github.com/Meito-ai/katana-sdlc-skills/pull/25) - `setup-katana-skills` now rewrites old paths: every SDLC skill moved into `src/skills/sdlc/flows/` and the area folders are gone. The paas skills
+  and `setup-katana-skills` keep their paths. The old paths do not exist at this release, so an `apm.yml`
+  entry that pins one fails to install.
+  
+  **Rerun `/setup-katana-skills`.** It lists each entry at an old path with its new one, then rewrites
+  it and sets its `ref:` to the release you pinned for setup. Or edit the paths by hand:
+  
+  | Old path | New path |
+  |---|---|
+  | `sdlc/branch-management/bare-clone-workflow` | `sdlc/flows/bare-clone-workflow` |
+  | `sdlc/branch-management/branch-shutdown` | `sdlc/flows/branch-shutdown` |
+  | `sdlc/code-review/visual-pr` | `sdlc/atomic/visual-pr` |
+  | `sdlc/feature-management/outcome-framing` | `sdlc/atomic/outcome-framing` |
+  | `sdlc/feature-management/issue-tracker` | `sdlc/flows/issue-tracker` |
+  | `sdlc/feature-management/wsjf` | `sdlc/atomic/wsjf` |
+  | `sdlc/feature-management/build-up-spec` | `sdlc/flows/build-up-spec` |
+  | `sdlc/feature-management/slice-spec` | `sdlc/flows/slice-spec` |
+  | `sdlc/feature-management/bug-intake` | `sdlc/flows/bug-intake` |
+  | `sdlc/implementation/implement-issue` | `sdlc/flows/implement-issue` |
+
+- [#29](https://github.com/Meito-ai/katana-sdlc-skills/pull/29) - `outcome-framing` is now an **atomic skill**: it never asks you anything, and `build-up-spec` is the one
+  place the framing is approved and written.
+  
+  - **New path:** `sdlc/atomic/outcome-framing` (was `sdlc/flows/outcome-framing`). **Rerun
+    `/setup-katana-skills`**, or edit the path in your `apm.yml` by hand.
+  - **New invocation:** it takes `epic` (a file with the epic's title and description) and `output` (the
+    path to write to), and optionally `answers`. It writes the framed title and card with the list of what
+    changed to `output`, and only when it ends `done`.
+  - **Results:** `done: <output>`, `blocked: <reason>`, or `decision needed` with a question, its options
+    and a recommendation. It returns `decision needed` when the epic does not settle a node of the type
+    tree, or states no beneficiary. Its verification round is gone.
+  - **In `build-up-spec`:** a `decision needed` is shown in the preview with the framing as provisional.
+    Your answer runs `outcome-framing` again, and nothing reaches the tracker before you publish.
+
+- [#37](https://github.com/Meito-ai/katana-sdlc-skills/pull/37) - `implement-issue`, `build-up-spec`, `bug-intake` and `slice-spec` now run every step through an atomic
+  skill, so an orchestrator can run each step on its own, unattended. The gates you see stay the same.
+  
+  - **Fourteen new atomic skills**: `check-ready`, `triage-design`, `draft-design`, `formal-model`,
+    `record-adrs`, `build-issue`, `update-docs` and `open-pr` for `implement-issue`; `survey-area`,
+    `restate-input`, `reproduce-bug`, `draft-prd`, `draft-issue` and `draft-slices` for the intake flows.
+    Each takes its inputs as files, writes its outputs to the paths it is given, and ends `done`,
+    `decision needed` or `blocked`.
+  - **The templates moved**: the issue template, the EARS rules and the severity table now live in
+    `draft-issue`, and the card and PRD templates in `draft-prd`.
+  - **Upstream skills moved with the work**: `build-issue` now installs `tdd` and `diagnosing-bugs`, and
+    `draft-design` installs `codebase-design`. `implement-issue` declares no upstream skill of its own.
+  - **Three things look different**: the intake flows keep their files in a temporary folder that is
+    removed when the run ends; a bug whose severity fits two levels arrives at the gate as a choice; and
+    a bug given to `build-up-spec`, or a feature given to `bug-intake`, is turned away by `restate-input`.
+  
+  **What you must do:** re-run `/setup-katana-skills`, which installs the atomic skills each flow now
+  calls and keeps one `mattpocock/skills` entry holding every path they declare. Until then, each flow
+  stops before its first step and names the atomic skills that are missing.
+
+- [#30](https://github.com/Meito-ai/katana-sdlc-skills/pull/30) - `wsjf` is now an **atomic skill**: it never reads or writes your backlog, and never asks you anything.
+  `build-up-spec`, `slice-spec` and `bug-intake` fetch the reference items for it, show its scores in their
+  preview and write the blocks back after their gate.
+  
+  - **New path:** `sdlc/atomic/wsjf` (was `sdlc/feature-management/wsjf`). **Rerun `/setup-katana-skills`**, or edit the
+    path in your `apm.yml` by hand.
+  - **New inputs:** the paths of the `targets` and `reference-items` files, the `level` (`epic` or
+    `issue`), today's date, and `output`, the path to write the result to. An `overrides` file carries
+    inputs you changed after seeing a score.
+  - **Results:** `done: <output>`, the result file holding each target's inputs with rationales, rank and
+    block, the problems it found (malformed, stale or past-dated references) and, on a cold start, proposed
+    anchors with their scores. Or `blocked: missing reference items` when none is passed.
+  - **Standalone `/wsjf` no longer writes scores back.** Backlog scores are written only by the three flows
+    above.
+
+### Patch Changes
+
+- [#33](https://github.com/Meito-ai/katana-sdlc-skills/pull/33) - `address-findings` is a new atomic skill: it gives each open finding of a `review-change` ledger a fix commit, or
+  an `answered` or `escalated` status with a reason. Nothing calls it yet; call it directly or from your
+  own orchestrator.
+  
+  - **Decision-needed findings are escalated**, never fixed or answered, with the options and a recommendation.
+  - **Verdicts are never touched**: only the reviewer closes a finding. A bundled dependency-free script
+    writes the Status and Reason columns and refuses anything else.
+  - **Writes the addressed ledger to the `output` path you pass**, never over the ledger it read, and
+    stages only the files each fix changed.
+  - **No ledger** means `blocked: missing ledger`.
+  - **Needs `review-change`**, whose ledger it reads.
+
+- [#36](https://github.com/Meito-ai/katana-sdlc-skills/pull/36) - `branch-shutdown` now removes a retired branch's katana run state in a plain clone:
+  `<git-dir>/katana/<branch>/`, where `implement-issue` keeps its review ledgers and verification
+  reports, and any parent folder that leaves empty. In a bare clone, removing the worktree already
+  removes it.
+
+- [#28](https://github.com/Meito-ai/katana-sdlc-skills/pull/28) - `implement-issue` and `build-up-spec` now record and use three more lines of the `## Katana skills` block.
+  
+  - `implement-issue` records `E2E:` and `Mutation:` beside `Checks:`, confirming them with you once. A repo with no such tool gets `none`.
+  - When a design involves concurrency, distributed state, a protocol or a state machine whose invariants tests can't cover well, both skills ask you once whether to generate a formal model. On a yes they draft it in TLA+ (or the tool a `Formal model:` line names) and check it before the gate. A passing check adds an acceptance criterion per invariant, covered by a property test; a counterexample is told as steps in the code's words, shown at the gate, and the design revised before approval.
+  - The gate states each invariant as one plain sentence with the harm it prevents, and shows the check's scope: bounds, assumptions and what it leaves out.
+  - You are never asked which tool to use. Write a `Formal model:` line to replace the TLA+ default.
+
+- [#34](https://github.com/Meito-ai/katana-sdlc-skills/pull/34) - `review-change` can now re-review. Pass `since` (the commit the previous round ran on) and `ledger`
+  (the previous ledger, with the implementer's `Status` and `Reason` filled in).
+  
+  - **Only what changed**: it reviews `git diff <since>..HEAD` plus the ledger, never reports a finding
+    already in it, and names the class of a bug rather than one line.
+  - **Closes only what holds up**: a `fixed` finding closes only if the diff shows the fix, an `answered`
+    one only if a validator accepts the reason. A finding with no status, or `escalated`, stays open.
+  - **`blocked: since is not in history`** when `since` is not an ancestor of the current commit, and
+    `blocked: missing ledger` when `since` comes without one, and `blocked: malformed ledger` when the script rejects it.
+  - **New ledger check**: `ledger.mjs check --before <ledger> --after <ledger> --by review|implementer`
+    fails, naming the finding, when a verdict, a round or any other column its author does not own
+    changed, or when a finding went missing. Run it with `--by implementer` on the implementer's edit.
+
+- [#32](https://github.com/Meito-ai/katana-sdlc-skills/pull/32) - New atomic skill `review-change`: reviews a committed change in one round and writes a findings ledger.
+  Nothing calls it yet; call it directly or from your own orchestrator.
+  
+  - **Four axes**, side by side: Spec, Standards (including the accepted ADRs and those proposed on the
+    branch), Correctness and Security. Each runs in its own fresh-context sub-agent, and every finding is
+    confirmed by a fresh-context validator before it is reported. No sub-agents means
+    `blocked: needs sub-agents`.
+  - **Labels**: each finding is Important, Nit (five at most) or Pre-existing, and a finding whose fix
+    needs a choice nobody settled is marked decision-needed. Style-only findings are dropped.
+  - **Refuses stale input**: `blocked: verification is stale` when the `verify-change` report was not
+    stamped with the current commit.
+  - **Ledger**, written to the `output` path you pass and never to the previous round's ledger: one fixed
+    block per finding, read and written by a bundled dependency-free script.
+  - **Setup:** `/setup-katana-skills` offers it. Rerun it to install `review-change`.
+
+- [#36](https://github.com/Meito-ai/katana-sdlc-skills/pull/36) - `setup-katana-skills` now installs what the new `implement-issue` calls.
+  
+  - Picking `implement-issue` also installs `verify-change`, `review-change` and `address-findings`.
+  - Picking `address-findings` on its own also installs `review-change`, whose ledger it reads.
+  - It no longer adds `engineering/code-review` to your `mattpocock/skills` entry.
+  - It never removes a path your `mattpocock/skills` entry already holds, so a `code-review` you use
+    yourself stays.
+
+- [#31](https://github.com/Meito-ai/katana-sdlc-skills/pull/31) - New atomic skill `verify-change`: runs the repo's checks against a committed branch and writes a
+  verification report stamped with the commit it ran on. Nothing calls it yet; call it directly or from
+  your own orchestrator.
+  
+  - **Reads** the `Checks:`, `Mutation:` and `E2E:` lines of your katana block. It ends
+    `blocked: missing Checks line` without a `Checks:` line, and `blocked: uncommitted changes` on a dirty tree.
+  - **Report**, written to the `output` path you pass: the commit, each check's result, the surviving
+    mutants when a `Mutation:` command is recorded, and, when you pass an `evidence` directory, each
+    user-visible criterion's e2e evidence, saved there as `<AC id>.<ext>`, or its gap and the reason.
+  - **Ends `done`** whatever the report holds: a failing check, a surviving mutant or a missing piece of
+    evidence is recorded, not a stop.
+  - **Setup:** `/setup-katana-skills` offers it. Rerun it to install `verify-change`.
+
 ## 0.3.0
 
 ### Minor Changes
