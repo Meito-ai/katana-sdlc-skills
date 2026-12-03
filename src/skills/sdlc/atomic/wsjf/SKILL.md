@@ -14,10 +14,10 @@ description: "Score and rank work by WSJF (Weighted Shortest Job First): cost of
 | **TC**: Time Criticality | how fast does the value decay with delay? | must happen sooner |
 | **Size** | how much effort? | bigger job |
 
-Cost of Delay is the value lost while the job waits: a feature that would earn 10K a month, shipped
-six months late, cost 60K. This skill estimates that loss **relatively**: every input is a Fibonacci
-value `1 · 2 · 3 · 5 · 8 · 13 · 20` judged against the other items in a **reference set**, rather
-than in isolation. Value and urgency multiply, so a job with no value has no cost of delay however urgent it
+Cost of Delay is the value lost while the job waits: a feature that would earn 10K a month, shipped six
+months late, cost 60K. This skill estimates that loss **relatively**: every input is a Fibonacci value `1
+· 2 · 3 · 5 · 8 · 13 · 20` judged against the other items in a **reference set**, rather than in
+isolation. Value and urgency multiply, so a job with no value has no cost of delay however urgent it
 looks.
 
 The agent judges the four inputs; [`scripts/wsjf.mjs`](scripts/wsjf.mjs) does every calculation,

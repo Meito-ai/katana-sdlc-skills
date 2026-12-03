@@ -67,9 +67,9 @@ describe('the word budget', () => {
   });
 
   test('warns on a SKILL.md body over 1,500 words, without failing', () => {
-    const result = validate(createRepo(['a'], { body: `# A\n\n${words(1501)}\n` }));
+    const result = validate(createRepo(['a'], { body: `${words(1501)}\n` }));
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stderr, /src\/skills\/a\/SKILL\.md body is 1503 words \(budget: 1500\)/);
+    assert.match(result.stderr, /src\/skills\/a\/SKILL\.md body is 1501 words \(budget: 1500\)/);
   });
 
   test('says nothing about a body of 1,500 words', () => {

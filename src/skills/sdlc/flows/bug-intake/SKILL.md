@@ -20,8 +20,9 @@ knowledge base, or the user's own answer. A gap becomes a **placeholder** (`[add
 
 This skill is the flow: it reads and writes the tracker, holds the gates where the user strikes, picks
 and accepts, resumes from triage notes and routes on each step's result. The work between is done by
-atomic katana skills, which leave every question to this flow: `restate-input`, `survey-area`, `reproduce-bug`,
-`draft-issue` and `wsjf`. Files carry everything between them, in the [run folder](#run-folder).
+atomic katana skills, which leave every question to this flow: `restate-input`, `survey-area`,
+`reproduce-bug`, `draft-issue` and `wsjf`. Files carry everything between them, in the [run
+folder](#run-folder).
 
 ## Requirements
 
@@ -120,14 +121,14 @@ seam the failing test attaches at and the criteria, and grounds every statement.
 - `blocked: <reason>`: stop and report the reason.
 - `done`: score it.
 
-**WSJF.** First **fetch the reference items** through `issue-tracker`: the open issues in the
-`WSJF scope:` line's scope (read where [Tracker lines](../issue-tracker/SKILL.md#tracker-lines) says it
-lives; with no line, the `Backlog:` target), with their descriptions (**Search**). Write them to
+**WSJF.** First **fetch the reference items** through `issue-tracker`: the open issues in the `WSJF
+scope:` line's scope (read where [Tracker lines](../issue-tracker/SKILL.md#tracker-lines) says it lives;
+with no line, the `Backlog:` target), with their descriptions (**Search**). Write them to
 `<run>/references.json` and the draft to `<run>/targets.json`, and run `wsjf`, which scores it from its
 `Severity:` line and reach, with those files as `reference-items` and `targets`, the level `issue`,
 today's date, and `<run>/result.json` as `output`. `blocked: missing reference items` means the scope
-holds no open issue: say so, and leave the section without a score. `wsjf` works only on the files
-passed to it. For a **Critical** bug, also tell the user it should be fixed now rather than wait for its rank.
+holds no open issue: say so, and leave the section without a score. `wsjf` works only on the files passed
+to it. For a **Critical** bug, also tell the user it should be fixed now rather than wait for its rank.
 
 Confirm the draft with the user in a single round, showing the corrections from `<run>/report.md`, the
 open choices of `<run>/design/design.md` with their options and recommendations, and the WSJF score from `<run>/result.json`, in the form `wsjf`'s "Showing a result" section gives, with the

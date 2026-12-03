@@ -97,8 +97,9 @@ for (const dir of skillDirs) {
   else if (description.length > 1024) {
     errors.push(`${skillMd} description is ${description.length} chars (apm limit: 1024)`);
   }
-  if (description && wordCount(description) > DESCRIPTION_WORDS) {
-    errors.push(`${skillMd} description is ${wordCount(description)} words (budget: ${DESCRIPTION_WORDS})`);
+  const descriptionWords = description ? wordCount(description) : 0;
+  if (descriptionWords > DESCRIPTION_WORDS) {
+    errors.push(`${skillMd} description is ${descriptionWords} words (budget: ${DESCRIPTION_WORDS})`);
   }
 
   const body = wordCount(text.slice(fm[0].length));

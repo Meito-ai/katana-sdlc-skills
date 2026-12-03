@@ -99,5 +99,5 @@ Below the evidence, what was run and when, for the issue's sources.
 
 "Established" carries everything settled so far, earlier rounds included, so the work isn't lost. Each
 question names the missing fact and how to get it ("Which version does `app --version` print?"), rather
-than "please provide more info". After a failed reproduction, there is a question for every condition that
-may differ from the reporter's.
+than "please provide more info". After a failed reproduction, there is a question for every condition
+that may differ from the reporter's.

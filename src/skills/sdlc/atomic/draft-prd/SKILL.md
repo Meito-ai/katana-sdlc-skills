@@ -52,8 +52,8 @@ A missing or unreadable required input ends the run as `blocked: missing <input>
 - **`report`** (optional): the path of what the caller shows beside the draft: the corrections
   grounding made and the placeholders left open.
 
-Writes its ports only on `done`, overwriting any file there, and no other file. A run that ends otherwise
-removes whatever `draft-design` wrote into `design`, and the text reaches the labels script on stdin.
+Writes its ports only on `done`, overwriting any file there, and no other file. The text always reaches the
+labels script on stdin, and a run that ends otherwise removes whatever `draft-design` wrote into `design`.
 
 ## Results
 
@@ -119,8 +119,9 @@ TEXT
 ```
 
 It prints `add`, `remove` and `missing`: `Epic` (unless `epic-label` is `no`), `needs-design` when the
-design is deferred, and the type label. `ready-for-agent` stays off an epic, since an agent polling for it
-would try to build the whole epic in one run. A run that is not deferred removes a `needs-design` already there.
+design is deferred, and the type label. `ready-for-agent` stays off an epic, since an agent polling for
+it would try to build the whole epic in one run. A run that is not deferred removes a `needs-design`
+already there.
 
 ### 6. Ground
 

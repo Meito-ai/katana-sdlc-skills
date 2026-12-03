@@ -30,7 +30,7 @@ reads files and writes files, and its caller publishes them.
 - **`triage-notes`** (optional): the path of the triage notes `reproduce-bug` wrote. Passed with a
   report that is not `confirmed`, it makes the draft the **unconfirmed** form.
 - **`slice`** (optional): the path of a file holding one approved slice of `draft-slices`' breakdown.
-  An alternative to `reproduction`: a run takes one or the other.
+  A run passes at most one of `slice` and `reproduction`.
 - **`prd`** (optional): the path of the parent epic's PRD.
 - **`links`** (optional): the issue's first line as the caller has it, `Epic: <epic link> · Spec: <PRD
   link>`. The skill appends `· Covers: …`.
@@ -62,8 +62,8 @@ A missing or unreadable required input ends the run as `blocked: missing <input>
 - **`report`** (optional): the path of what the caller shows beside the draft: the corrections
   grounding made, the placeholders left open, and any PRD amendment.
 
-Writes its ports only on `done`, overwriting any file there, and no other file. A run that ends otherwise
-removes whatever `draft-design` wrote into `design`, and the body reaches the labels script on stdin.
+Writes its ports only on `done`, overwriting any file there, and no other file. The body always reaches the
+labels script on stdin, and a run that ends otherwise removes whatever `draft-design` wrote into `design`.
 
 ## Results
 

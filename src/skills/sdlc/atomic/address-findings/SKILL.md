@@ -28,8 +28,9 @@ A missing or unreadable required input ends the run as `blocked: missing <input>
 
 ## Outputs
 
-- **`output`** (required): the path the addressed ledger is written to, chosen by the caller. It is
-  a path other than the `ledger` input: the reviewer's next round checks the two versions against each other.
+- **`output`** (required): the path the addressed ledger is written to, chosen by the caller. It is a
+  path other than the `ledger` input: the reviewer's next round checks the two versions against each
+  other.
 
 Writes its ports only on `done`, overwriting any file there, and no other file. The fixes themselves go
 into commits.
@@ -78,14 +79,15 @@ the run ends `done` after writing it to `output` with step 4 and an empty update
 
 Take the open findings one at a time, in ledger order. Give each exactly one outcome.
 
-1. **Decision-needed: `escalated`.** A finding marked `Decision needed: yes` is escalated, whatever
-   else it holds. Record it as `escalated` and state the choice in the reason: the options, and the one you
+1. **Decision-needed: `escalated`.** A finding marked `Decision needed: yes` is escalated, whatever else
+   it holds. Record it as `escalated` and state the choice in the reason: the options, and the one you
    would recommend. Change no code for it.
-2. **Fix: `fixed`.** When the finding is right and its fix is dictated by the issue's acceptance criteria,
-   an ADR or a standard, fix it. Make the smallest change that removes the cause the finding names, run
-   the `checks` commands on the touched code, and commit it, one commit per finding, with the finding ID
-   in the message. Stage the files the fix changed by name (`git add <file>...`), so that a path
-   passed to the skill, which may sit in the worktree, stays out of the commit. The reason starts with the commit's short sha: `<sha> <what changed>`.
+2. **Fix: `fixed`.** When the finding is right and its fix is dictated by the issue's acceptance
+   criteria, an ADR or a standard, fix it. Make the smallest change that removes the cause the finding
+   names, run the `checks` commands on the touched code, and commit it, one commit per finding, with the
+   finding ID in the message. Stage the files the fix changed by name (`git add <file>...`), so that a
+   path passed to the skill, which may sit in the worktree, stays out of the commit. The reason starts
+   with the commit's short sha: `<sha> <what changed>`.
 3. **Answer: `answered`.** When the finding is wrong, already handled or out of this change's scope, make
    no change. The reason states why in one line and cites the code, the criterion or the rule that
    shows it.

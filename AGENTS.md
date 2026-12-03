@@ -267,8 +267,8 @@ An atomic skill:
 `test/skills/atomic-contract.spec.js` reads the text of every skill in `atomic/` and fails, naming the
 skill and the wording, on a question or gate, a tracker mention, a flow call, a slash command, a
 harness-only path, a missing Inputs, Outputs or Results section, a missing or reworded shared sentence,
-or a run directory. Words that negate
-the wording ("never asks the user") pass, except for a run directory, which fails either way. `visual-pr`
+or a run directory. Words that negate the wording ("never asks the user") pass, except for a run
+directory, which fails either way. `visual-pr`
 is the reference: its CLI returns `done: <PR url>` or `blocked: <reason>`.
 
 ### Keeping the README in step

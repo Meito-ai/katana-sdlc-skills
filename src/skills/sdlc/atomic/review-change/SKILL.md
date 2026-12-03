@@ -16,7 +16,8 @@ leaves fixing the findings to the implementer.
 One run is one round, with no limit of its own: whoever calls it decides how many rounds to run. The
 first round reviews the whole diff. Every later round is a **re-review**: the caller passes the commit
 the previous round ran on (`since`) and the ledger the implementer has answered, and the skill reviews
-only what changed after that commit, closes the findings that were dealt with and reports each finding once.
+only what changed after that commit, closes the findings that were dealt with and reports each finding
+once.
 
 ## Inputs
 
@@ -135,8 +136,8 @@ and the rule. Skip anything the repo's own tooling enforces.
 On top of what the repo documents, this axis carries the **smell baseline**, a fixed set of Fowler code
 smells (_Refactoring_, ch.3) that applies even when a repo documents nothing. Two rules bind it: a
 documented repo standard always wins, so where one endorses something the baseline would flag the smell
-is suppressed; and each smell is a judgement call, labelled as one ("possible Feature Envy"), rather
-than a hard violation. Paste the baseline into the reviewer's brief in full, because it has no other access:
+is suppressed; and each smell is a judgement call, labelled as one ("possible Feature Envy"), rather than
+a hard violation. Paste the baseline into the reviewer's brief in full, because it has no other access:
 
 - **Mysterious Name**: a name that doesn't reveal what it does or holds.
 - **Duplicated Code**: the same logic shape in more than one hunk or file of the change.
@@ -167,21 +168,22 @@ exploit path and at least 80% confidence; better to miss a theoretical one than 
 Examine input validation (SQL, command, template, NoSQL and XXE injection, path traversal),
 authentication and authorization (bypass, privilege escalation, session and JWT flaws), cryptography and
 secrets (hardcoded keys, weak algorithms, certificate-validation bypasses), code execution (unsafe
-deserialization, `eval`, XSS) and data exposure (sensitive data logged or leaked through an API).
-Hard exclusions, left out of every report: denial of service and resource exhaustion; secrets stored on disk that
-are otherwise secured; rate limiting; missing hardening that is not a concrete vulnerability; theoretical
-race and timing issues; outdated third-party libraries; memory-safety issues in memory-safe languages;
-files used only by tests; log spoofing; input validation on non-security fields with no proven impact.
+deserialization, `eval`, XSS) and data exposure (sensitive data logged or leaked through an API). Hard
+exclusions, left out of every report: denial of service and resource exhaustion; secrets stored on disk
+that are otherwise secured; rate limiting; missing hardening that is not a concrete vulnerability;
+theoretical race and timing issues; outdated third-party libraries; memory-safety issues in memory-safe
+languages; files used only by tests; log spoofing; input validation on non-security fields with no proven
+impact.
 
 Done when every started reviewer has returned.
 
 ### 4. Validate
 
-Start one validator per candidate finding, all in the same turn, each with a fresh context, each told
-the rule above. A validator gets the one candidate, its file and line, and the spec line or rule it
-cites; the reviewer's other candidates and its reasoning stay out of its brief. It checks the claim against the file at
-`HEAD`: the code at that line says what the finding says it does, and the cited spec line or rule says
-what the finding says it does. It answers `confirmed` or `rejected` with one line of why, and for a
+Start one validator per candidate finding, all in the same turn, each with a fresh context, each told the
+rule above. A validator gets the one candidate, its file and line, and the spec line or rule it cites;
+the reviewer's other candidates and its reasoning stay out of its brief. It checks the claim against the
+file at `HEAD`: the code at that line says what the finding says it does, and the cited spec line or rule
+says what the finding says it does. It answers `confirmed` or `rejected` with one line of why, and for a
 confirmed finding it says whether the line was touched by the diff.
 
 A finding is reported only when its validator confirmed it. A rejected candidate is dropped and appears
@@ -199,9 +201,9 @@ validator is also given the ledger's findings.
 For each confirmed finding:
 
 1. **Drop style and cleanup.** A finding that is only about style, naming, formatting, structure or
-   cleanup is dropped, unless a documented standard (a file from `standards`, an ADR, a rule of the
-   repo) requires it and the finding cites it. A smell from the baseline is a judgement call, rather than
-   a documented standard: it is dropped unless its validator named a concrete harm in this change, such as
+   cleanup is dropped, unless a documented standard (a file from `standards`, an ADR, a rule of the repo)
+   requires it and the finding cites it. A smell from the baseline is a judgement call, rather than a
+   documented standard: it is dropped unless its validator named a concrete harm in this change, such as
    duplicated logic that has already drifted apart. A smell that stays is at most a `Nit`.
 2. **Label it** with exactly one severity:
    - `Important`: a bug a user will hit, a requirement missing or built wrong, a breach of a documented
@@ -250,17 +252,18 @@ node <skill-dir>/scripts/ledger.mjs render --output <output> --before <ledger> <
 JSON
 ```
 
-The script writes `output` only when every finding is in its fixed shape, and with `--before` it
-refuses to write `output` when this round changed a column a review does not own. So `output` is either
-complete or as the caller left it. When the script fails, fix the finding it names and run it again. The skill ends
-`done` only with a ledger the script wrote.
+The script writes `output` only when every finding is in its fixed shape, and with `--before` it refuses
+to write `output` when this round changed a column a review does not own. So `output` is either complete
+or as the caller left it. When the script fails, fix the finding it names and run it again. The skill
+ends `done` only with a ledger the script wrote.
 
 ### 7. Report
 
 Reply with the four axes **side by side**, each under its own heading in the order Spec, Standards,
 Correctness, Security: the findings of that axis, or `no findings`, or `skipped, no spec was passed`.
 With `since`, add one line saying how many findings this round closed and how many stay open. Keep each
-axis to its own findings, with no ranking or winner across axes. End with one line per axis giving its count and its worst finding, then `done: <output>`.
+axis to its own findings, with no ranking or winner across axes. End with one line per axis giving its
+count and its worst finding, then `done: <output>`.
 
 ## Re-review
 

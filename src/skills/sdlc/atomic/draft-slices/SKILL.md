@@ -21,8 +21,8 @@ passes their edits back in `decisions`.
 - **`card`** (required): the path of the epic's card.
 - **`prd`** (optional): the path of the epic's PRD. Without it, the skill drafts a numbered list of
   requirements from the card, used only to check coverage, and says so at the top of the breakdown.
-- **`children`** (optional): the path of a file holding the epic's existing children, each with its
-  title and description. They count towards coverage, and the breakdown proposes only new slices beside them.
+- **`children`** (optional): the path of a file holding the epic's existing children, each with its title
+  and description. They count towards coverage, and the breakdown proposes only new slices beside them.
 - **`area-notes`** (optional): the path of the area notes `survey-area` wrote: the code, the
   vocabulary, the recorded decisions and the prefactoring.
 - **`decisions`** (optional): the path of the run's decisions file, one line per settled answer:

@@ -23,7 +23,8 @@ around it.
 - **`pr`** (optional): the PR number. Without it, the PR of the current branch.
 
 The PR must already exist and local `HEAD` must be pushed to it: the stamp names the commit the content
-was derived from, and the CLI refuses to write otherwise. Opening the PR and pushing belong to the caller.
+was derived from, and the CLI refuses to write otherwise. Opening the PR and pushing belong to the
+caller.
 
 ## Outputs
 

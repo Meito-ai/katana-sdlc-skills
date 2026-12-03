@@ -308,11 +308,11 @@ skill's name holds the katana copy, and both step 7 checks pass.
 
 ## 6. Wire
 
-**Pick the files.** `AGENTS.md` always carries the block; create it when missing. `CLAUDE.md` carries
-it too only when the file exists and never references `AGENTS.md`: Claude Code reads `CLAUDE.md`
-alone, and other agents read `AGENTS.md` alone. A `CLAUDE.md` that references `AGENTS.md` (an
-`@AGENTS.md` import or a plain mention) already leads the agent to the block, so leave it untouched, except to delete a block an earlier run left in it. A
-missing `CLAUDE.md` stays missing.
+**Pick the files.** `AGENTS.md` always carries the block; create it when missing. `CLAUDE.md` carries it
+too only when the file exists and never references `AGENTS.md`: Claude Code reads `CLAUDE.md` alone, and
+other agents read `AGENTS.md` alone. A `CLAUDE.md` that references `AGENTS.md` (an `@AGENTS.md` import or
+a plain mention) already leads the agent to the block, so leave it untouched, except to delete a block an
+earlier run left in it. A missing `CLAUDE.md` stays missing.
 
 **Write the block** into each picked file, between the `<!-- katana-skills:start -->` and
 `<!-- katana-skills:end -->` markers: replace an existing block in place, or append a new one at the

@@ -46,8 +46,8 @@ Ends with exactly one result, as the last line of its reply.
 1. Commit each ADR in `approved`, in the repo's format and directory, with status accepted.
 2. With a PRD, commit an accepted ADR for each implementation decision of significant impact that the
    issue implements and no ADR records yet: a backfill.
-3. Stage the ADR files by name, `git add <path>` for each, so nothing else in the worktree is committed. One
-   commit, `docs: record ADRs for <issue>`.
+3. Stage the ADR files by name, `git add <path>` for each, so nothing else in the worktree is committed.
+   One commit, `docs: record ADRs for <issue>`.
 
 ### 2. Write
 

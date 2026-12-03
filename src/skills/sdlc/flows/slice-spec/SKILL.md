@@ -14,8 +14,8 @@ card and PRD stay exactly as they are.
 
 This skill is the flow: it reads and writes the tracker, quizzes the user on the breakdown, holds the
 preview and routes on each step's result. The work between is done by atomic katana skills, which leave
-every question to this flow: `survey-area`, `draft-slices`, `draft-issue` and `wsjf`. Files carry everything
-between them, in the [run folder](#run-folder).
+every question to this flow: `survey-area`, `draft-slices`, `draft-issue` and `wsjf`. Files carry
+everything between them, in the [run folder](#run-folder).
 
 ## Requirements
 
@@ -121,14 +121,14 @@ criteria, and each criterion sits under a seam.
 Apply `wsjf`'s value test to each ticket, as the breakdown records it: _if this shipped alone, would
 someone gain measurable value?_
 
-- **Tickets that pass**: first **fetch the reference items** through `issue-tracker`: the open issues
-  in the `WSJF scope:` line's scope (read where
-  [Tracker lines](../issue-tracker/SKILL.md#tracker-lines) says it lives; with no line, the epic's
-  target), with their descriptions (**Search**). Write them to `<run>/references.json` and all the
-  passing tickets to `<run>/targets.json`, and run `wsjf` once, with those files as `reference-items`
-  and `targets`, the level `issue`, today's date, and `<run>/result.json` as `output`. The tickets are not in the tracker yet, and
-  `wsjf` works only on the files passed to it: step 7's preview is where the scores are checked. `blocked: missing reference items`
-  means the scope holds no open issue: say so, and publish the tickets without a score.
+- **Tickets that pass**: first **fetch the reference items** through `issue-tracker`: the open issues in
+  the `WSJF scope:` line's scope (read where [Tracker lines](../issue-tracker/SKILL.md#tracker-lines)
+  says it lives; with no line, the epic's target), with their descriptions (**Search**). Write them to
+  `<run>/references.json` and all the passing tickets to `<run>/targets.json`, and run `wsjf` once, with
+  those files as `reference-items` and `targets`, the level `issue`, today's date, and
+  `<run>/result.json` as `output`. The tickets are not in the tracker yet, and `wsjf` works only on the
+  files passed to it: step 7's preview is where the scores are checked. `blocked: missing reference
+  items` means the scope holds no open issue: say so, and publish the tickets without a score.
 - **Tasks** (prefactoring, expand and migrate batches, walking skeletons): `draft-issue` wrote
   `Inherits <epic>'s priority.` in their `## WSJF` section.
 

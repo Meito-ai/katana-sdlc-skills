@@ -143,7 +143,8 @@ line when there is one, `output` at `<run>/design.md` and `model` at `<run>/mode
 
 - `decision needed`: its one question is _generate a formal model of this design?_ Ask the user once,
   with the trigger it names in the code's words, what a model would check and its recommendation; the
-  tool comes from the `Formal model:` line. Run `draft-design` again with `formal-model` set to the answer.
+  tool comes from the `Formal model:` line. Run `draft-design` again with `formal-model` set to the
+  answer.
 - `blocked: <reason>`: stop and report the reason.
 - `done`: the draft is ready for the gate.
 
@@ -210,8 +211,8 @@ stands, with any design approved at step 6. Then run `verify-change` with `crite
 `<run>/evidence/`: passing `evidence` turns e2e evidence on.
 
 - `done: <path>`: read the report. A failing check goes back to step 8: run `build-issue` again with
-  `verification` set to the report, then run this step again, so review reads only code that passes its checks, apart from what step 8 allows on a
-  shared integration branch.
+  `verification` set to the report, then run this step again, so review reads only code that passes its
+  checks, apart from what step 8 allows on a shared integration branch.
 - `blocked: <reason>`: stop and report the reason.
 
 Done when a report stamped with `HEAD` shows the checks passing.
@@ -310,13 +311,13 @@ them rather than starting the count again.
 
 ## Run folder
 
-The atomic skills write only the paths this skill binds to their ports, and every one of those paths
-lies in the **run folder**: `<run>` is `<git-dir>/katana/<branch>/`, where `<git-dir>` is what
-`git rev-parse --path-format=absolute --git-dir` prints and `<branch>` is the current branch's name, a
-`/` in it nesting. Create it with `mkdir -p` before the first binding. Bind every port there, outside the working tree: git does
-not track the git directory and `git status` does not show it, while `verify-change`, `review-change` and
-`address-findings` each stop on a working tree with changes. Steps 1 and 2 use the pickup folder instead,
-since the branch does not exist yet.
+The atomic skills write only the paths this skill binds to their ports, and every one of those paths lies
+in the **run folder**: `<run>` is `<git-dir>/katana/<branch>/`, where `<git-dir>` is what `git rev-parse
+--path-format=absolute --git-dir` prints and `<branch>` is the current branch's name, a `/` in it
+nesting. Create it with `mkdir -p` before the first binding. Bind every port there, outside the working
+tree: git does not track the git directory and `git status` does not show it, while `verify-change`,
+`review-change` and `address-findings` each stop on a working tree with changes. Steps 1 and 2 use the
+pickup folder instead, since the branch does not exist yet.
 
 The folder outlives the session, so a resumed run finds its rounds there. In a bare-clone worktree the
 git directory is the worktree's own, and removing the worktree removes it. In a plain clone every branch
