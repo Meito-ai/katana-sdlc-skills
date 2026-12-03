@@ -1,6 +1,6 @@
 ---
 name: formal-model
-description: "Draft and check a formal model of a design that involves concurrency, distributed state, a protocol or a state machine: in TLA+ unless the repo names another tool, each invariant as one plain sentence with the harm it prevents, the check's scope, any counterexample told as steps in the code's words, and an acceptance criterion per invariant for a property test. Use when a design needs its invariants checked, or as the modelling step of an unattended run."
+description: "Draft and check a formal model (TLA+ by default) of a design involving concurrency, distributed state, a protocol or a state machine. Use when a design needs its invariants checked."
 ---
 
 # Formal model

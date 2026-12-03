@@ -1,6 +1,6 @@
 ---
 name: record-adrs
-description: "Commit the architecture decision records an issue needs before any code: the approved ADR drafts, and an accepted ADR for each implementation decision of significant impact the issue implements that no ADR records yet, in the repo's own ADR format. Returns the list. Use before building an issue, or as the ADR step of an unattended run."
+description: "Commit the architecture decision records an issue needs: its approved ADR drafts, and one for each significant decision no ADR records yet. Use before an issue's code is written."
 ---
 
 # Record ADRs

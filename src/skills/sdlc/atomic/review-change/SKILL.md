@@ -1,6 +1,6 @@
 ---
 name: review-change
-description: "Review a committed change in one round on four axes (Spec, Standards, Correctness, Security), each by a fresh-context sub-agent, with every finding confirmed by a fresh-context validator before it is reported. Labels findings Important, Nit or Pre-existing, marks the ones that need a choice, and writes a findings ledger. With a `since` commit and the implementer's answered ledger, re-reviews only what changed, closes the findings that were fixed or soundly answered and never repeats one. Use when a branch needs a review or a re-review, or as the review step of an unattended run."
+description: "Review a committed change in one round, each finding confirmed by a fresh-context validator, and write a findings ledger. Use when a branch needs a review or a re-review."
 ---
 
 # Review Change

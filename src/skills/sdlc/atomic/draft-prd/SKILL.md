@@ -1,6 +1,6 @@
 ---
 name: draft-prd
-description: "Draft an epic as its card and its PRD, from a decisions file, the area notes and the sources: EARS requirements, the implementation decisions and testing seams, the labels to apply, and every statement grounded against its source. Use when an epic needs its card and spec written, or as the drafting step of an unattended run."
+description: "Draft an epic's card and PRD: EARS requirements, implementation decisions and testing seams, every statement grounded against its source. Use when an epic needs its card and spec written."
 ---
 
 # Draft PRD

@@ -1,6 +1,6 @@
 ---
 name: draft-slices
-description: "Break an epic into tracer-bullet vertical slices sized for one fresh agent session: for each slice its blocking edges, the requirements it covers, the seams its tests attach at and whether it passes the WSJF value test, then the coverage table and every requirement left uncovered. Handles wide refactors as expand-migrate-contract. Use when an epic needs a breakdown into issues, or as the slicing step of an unattended run."
+description: "Break an epic into tracer-bullet vertical slices sized for one fresh agent session, with blocking edges and requirement coverage. Use when an epic's breakdown is wanted as a draft."
 ---
 
 # Draft slices

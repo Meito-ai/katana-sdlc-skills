@@ -1,6 +1,6 @@
 ---
 name: bare-clone-workflow
-description: "Git bare-clone worktree layout: a container directory holding .bare, with one sibling worktree directory per branch and no primary checkout. Use when cloning a repository into this layout, converting an existing clone to it, adding a worktree to an existing container, or when the user says bare clone or bare worktree. Retiring a branch is the branch-shutdown skill instead."
+description: "Git bare-clone worktree layout: a container holding .bare, one sibling worktree per branch. Use when cloning into it, converting a clone to it, or adding a worktree for a new branch."
 ---
 
 # Bare-Clone Worktree Workflow

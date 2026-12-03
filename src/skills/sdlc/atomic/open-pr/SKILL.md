@@ -1,6 +1,6 @@
 ---
 name: open-pr
-description: "Push a branch and open or refresh its PR (a merge request on GitLab): compose the description from the closing reference, the triage line, the findings left open in the last review ledger and the final verification report, fill the repo's PR template, and run visual-pr on a GitHub PR. Returns the URL, or hands back the description when no PR can be opened. Use when a verified and reviewed branch is ready for review, or as the PR step of an unattended run."
+description: "Push a branch and open or refresh its PR or GitLab merge request, describing it from the review ledger and verification report. Use when a verified, reviewed branch is ready for review."
 ---
 
 # Open PR

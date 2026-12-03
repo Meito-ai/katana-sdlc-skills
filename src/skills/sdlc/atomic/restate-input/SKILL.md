@@ -1,6 +1,6 @@
 ---
 name: restate-input
-description: "Restate raw input as a sourced problem: an idea as who has the problem, what happens today, why it matters and its type (product, tech or compliance); a bug report as its steps, expected and actual behaviour and environment. Every statement is sourced or a placeholder, and input of the wrong kind is refused. Use before shaping an idea or a bug report, or as the intake step of an unattended run."
+description: "Restate raw input as a sourced problem: an idea's who, what and why, or a bug's steps and expected and actual behaviour. Use before shaping an idea or a bug report."
 ---
 
 # Restate input

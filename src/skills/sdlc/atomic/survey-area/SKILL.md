@@ -1,6 +1,6 @@
 ---
 name: survey-area
-description: "Survey the area of the codebase and the knowledge base that a backlog item touches, and write area notes: the glossary terms, recorded decisions and definition of done it meets, the code and tests read, the prefactoring that would make the change easy, and, given an expected behaviour, the code or tests that already produce it. Use before drafting, slicing or reproducing an item, or as the exploration step of an unattended run."
+description: "Survey the code and knowledge base a backlog item touches, and write area notes, including the prefactoring that would ease the change. Use before drafting, slicing or reproducing an item."
 ---
 
 # Survey area

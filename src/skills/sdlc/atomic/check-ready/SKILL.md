@@ -1,6 +1,6 @@
 ---
 name: check-ready
-description: "Check whether a backlog item is ready to build: an issue with no open blocker and complete criteria, an epic one session can build as an issue, or a trivial change described in text. Ends done with a readiness report, or blocked naming what routes the item elsewhere or what is missing. Use before building an item, or as the readiness gate of an unattended run."
+description: "Check whether a backlog item is ready to build: an issue, an epic one session can build, or a trivial change described in text. Use when asked whether an item is ready."
 ---
 
 # Check ready

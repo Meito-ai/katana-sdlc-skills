@@ -1,6 +1,6 @@
 ---
 name: build-issue
-description: "Build an issue test-first at its agreed testing seams: pin each guard criterion, run tdd at the seams (diagnosing-bugs first for a bug), answer their questions from the issue and its approved design, commit in small steps, and report each criterion with the test that covers it. Returns a decision when the build needs a seam, a choice or a change the design does not hold. Use when an issue is ready to build, or as the build step of an unattended run."
+description: "Build an issue test-first at its agreed testing seams, and report each acceptance criterion with the test that covers it. Use when an issue is ready to build."
 metadata:
   adapted-from: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/engineering/implement"
   adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"
