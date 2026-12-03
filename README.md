@@ -160,8 +160,6 @@ flowchart TD
     framing --> specWsjf[wsjf]
     grill -->|issue| specDraftIssue[draft-issue]
     specDraftIssue --> specWsjf
-    draftPrd -.-> specDesign[draft-design, with formal-model when wanted]
-    specDraftIssue -.-> specDesign
     specWsjf --> specPublish{👤 Publish? One preview: grounding fixes, framing, WSJF}:::human
   end
 
@@ -171,7 +169,6 @@ flowchart TD
     reproduce --> repro{{Reproduced?}}:::check
     repro -->|yes| bugDraft[draft-issue]
     bugDraft --> bugWsjf[wsjf]
-    bugDraft -.-> bugDesign[draft-design, with formal-model when wanted]
     bugWsjf --> bugDraftOk{👤 Accept the fix and its WSJF?}:::human
     bugDraftOk --> bugPublish{👤 Publish?}:::human
     repro -->|no: triage notes for the reporter| bugUnconfirmed[draft-issue]
@@ -186,7 +183,6 @@ flowchart TD
     sliceSurvey --> draftSlices[draft-slices]
     draftSlices --> breakdown{👤 Approve the breakdown?}:::human
     breakdown --> sliceDraft[draft-issue]
-    sliceDraft -.-> sliceDesign[draft-design, with formal-model when wanted]
     sliceDraft --> sliceWsjf[wsjf]
     sliceWsjf --> slicePublish{👤 Publish all? Preview shows the WSJF reasons}:::human
   end

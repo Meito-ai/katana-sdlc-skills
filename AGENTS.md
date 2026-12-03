@@ -260,11 +260,9 @@ is the reference: its CLI returns `done: <PR url>` or `blocked: <reason>`.
 `README.md` carries one row per skill, one contract row per atomic skill and, for the skills under
 `src/skills/sdlc/`, a flow diagram. Agents write all three; `scripts/sync-readme.js` only checks them.
 It reports a skill with no row, a row with no skill, a row whose skill changed since the row was
-written, an atomic skill with no contract row, a contract row missing an input or port its skill
-declares, an SDLC skill missing from the diagram, and an atomic skill a flow's `## Requirements` names
-that is not drawn inside that flow's subgraph. CI runs `npm run readme:check`. The Stop hook in
-`.claude/settings.json` runs the same check when the branch touches `src/skills/` or `README.md`, and
-blocks until it passes.
+written, an atomic skill with no contract row, a contract row with no atomic skill, and an SDLC skill
+missing from the diagram. CI runs `npm run readme:check`. The Stop hook in `.claude/settings.json`
+runs the same check when the branch touches `src/skills/` or `README.md`, and blocks until it passes.
 
 Each row ends its first cell with a stamp (`<!-- stamp: … -->`) hashing the skill's frontmatter
 `description:` and the `dependencies:` of its own `apm.yml`; a change to either makes the row stale.
@@ -288,8 +286,8 @@ Under "Two ways to use katana", between `<!-- atomic-contracts:start -->` and
 Outputs, Results, read from its `## Inputs`, `## Outputs` and `## Results`.
 
 - The first cell links the name, `` [`<name>`](./src/skills/<path>) ``, with no stamp.
-- Inputs and Outputs name every input and port in backticks, the required ones in bold; the check fails
-  on one left out. A port gets a few words on what it holds.
+- Inputs and Outputs name every input and port in backticks, the required ones in bold. A port gets a
+  few words on what it holds.
 - Results gives `done: <output>` (or the URL), any `decision needed` with its question, and the
   `blocked` reasons other than `missing <input>` and `output overwrites <input>`.
 

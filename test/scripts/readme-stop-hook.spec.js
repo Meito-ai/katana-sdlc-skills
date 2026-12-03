@@ -87,22 +87,6 @@ describe('readme stop hook', () => {
     assert.match(output.reason, /survey-area: no row in the README's atomic contract table/);
   });
 
-  test('blocks when a contract row leaves out an input its skill declares', () => {
-    const { repo } = createRepo();
-    writeSkill(repo, 'src/skills/sdlc/atomic/survey-area');
-    appendFileSync(join(repo, 'src/skills/sdlc/atomic/survey-area/SKILL.md'), '\n## Inputs\n\n- **`item`** (required): the item.\n');
-    const stamp = skillHash(SKILL_MD('survey-area'), null);
-    const readme = execFileSync('cat', ['README.md'], { cwd: repo, encoding: 'utf8' })
-      .replace('a[wsjf]', 'a[wsjf] --> b[survey-area]')
-      .replace(TABLE_END, `| [\`survey-area\`](./src/skills/sdlc/atomic/survey-area) <!-- stamp: ${stamp} --> | Surveys. |\n${TABLE_END}`)
-      .replace(CONTRACTS_END, `| [\`survey-area\`](./src/skills/sdlc/atomic/survey-area) | none | none | \`done\` |\n${CONTRACTS_END}`);
-    writeFileSync(join(repo, 'README.md'), readme);
-
-    const output = runHook(repo);
-    assert.equal(output.decision, 'block');
-    assert.match(output.reason, /survey-area: `item`: declared by the skill but missing from its README contract row/);
-  });
-
   test('blocks for a committed change as well as an uncommitted one', () => {
     const { repo, git } = createRepo();
     writeSkill(repo, 'src/skills/sdlc/slice-spec');

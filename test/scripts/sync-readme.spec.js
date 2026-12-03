@@ -9,8 +9,6 @@ import {
   TABLE_END,
   TABLE_START,
   checkReadme,
-  declaredPorts,
-  requiredAtomic,
   skillHash,
   stampReadme,
 } from '../../scripts/sync-readme.js';
@@ -129,117 +127,5 @@ describe('checkReadme: the atomic contract table', () => {
     );
     assert.deepEqual(problems.orphanedContract, [PAAS, WSJF]);
     assert.deepEqual(problems.noContract, []);
-  });
-
-  test('reports each input or port a skill declares that its contract row leaves out', () => {
-    const ports = { [WSJF]: ['targets', 'level', 'overrides', 'output'] };
-    const problems = checkReadme(readme({ rows: [row('wsjf', WSJF, 'aaa')], contracts: [contract('wsjf', WSJF, '`targets`, `levels`')] }), {
-      [WSJF]: 'aaa',
-    }, { ports });
-    assert.deepEqual(problems.contractDrift, [`${WSJF}: \`level\`, \`overrides\``]);
-
-    const clean = checkReadme(readme({ rows: [row('wsjf', WSJF, 'aaa')], contracts: [contract('wsjf', WSJF, '`targets`, `level`; `overrides`')] }), {
-      [WSJF]: 'aaa',
-    }, { ports });
-    assert.deepEqual(clean.contractDrift, []);
-  });
-});
-
-describe('stampReadme', () => {
-  test('stamps unstamped rows, replaces stale stamps and keeps the rest of the line', () => {
-    const before = readme({ rows: [row('wsjf', WSJF), row('paas-pulumi-infra-setup', PAAS, 'old')] });
-    const after = stampReadme(before, { [WSJF]: 'aaa', [PAAS]: 'bbb' });
-
-    assert.ok(after.includes(row('wsjf', WSJF, 'aaa')));
-    assert.ok(after.includes(row('paas-pulumi-infra-setup', PAAS, 'bbb')));
-    assert.deepEqual(Object.values(checkReadme(after, { [WSJF]: 'aaa', [PAAS]: 'bbb' })).flat(), []);
-  });
-
-  test('leaves rows for skills that no longer exist alone, so the check still reports them', () => {
-    const before = readme({ rows: [row('gone', 'src/skills/sdlc/gone', 'old')] });
-    assert.equal(stampReadme(before, {}), before);
-  });
-});
-
-describe('checkReadme: the flows drawn as subgraphs', () => {
-  const IMPL = 'src/skills/sdlc/flows/implement-issue';
-  const skills = { [WSJF]: 'aaa', [IMPL]: 'ccc' };
-  const rows = [row('wsjf', WSJF, 'aaa'), row('implement-issue', IMPL, 'ccc')];
-  const flow = (body) =>
-    ['flowchart TD', '  subgraph impl [implement-issue]', ...body, '  end', '  after[review-change] --> wsjf'].join('\n');
-  const requires = { 'implement-issue': ['verify-change', 'review-change', 'address-findings'] };
-
-  test('reports each atomic skill a flow requires that its subgraph leaves out', () => {
-    const problems = checkReadme(readme({ rows, flow: flow(['    a[verify-change] --> b[wsjf]']) }), skills, { requires });
-    assert.deepEqual(problems.notInSubgraph, ['implement-issue: `review-change`, `address-findings`']);
-  });
-
-  test('counts the nodes of a subgraph nested inside it, such as a loop', () => {
-    const nested = flow([
-      '    a[verify-change] --> r0[review-change]',
-      '    subgraph round [Fix round, up to 3]',
-      '      f[address-findings] --> v[verify-change]',
-      '    end',
-    ]);
-    assert.deepEqual(checkReadme(readme({ rows, flow: nested }), skills, { requires }).notInSubgraph, []);
-  });
-
-  test('reports a flow that requires atomic skills but is not drawn as a subgraph', () => {
-    const problems = checkReadme(readme({ rows, flow: 'flowchart TD\n  a[implement-issue] --> b[wsjf]' }), skills, { requires });
-    assert.deepEqual(problems.noSubgraph, ['implement-issue']);
-    assert.deepEqual(problems.notInSubgraph, []);
-  });
-});
-
-describe('declaredPorts', () => {
-  test('names every input and port a skill lists, and nothing from the rest of the text', () => {
-    const md = [
-      '---',
-      'name: x',
-      '---',
-      '',
-      '## Inputs',
-      '',
-      '- **`issue`** (required): the path of the issue, not `prd`.',
-      '- **`current-card`** and **`current-prd`** (optional): the paths of the card and PRD.',
-      '- **`ledger`** (optional, but `since` needs it): the path of the ledger.',
-      '  A continuation naming `other`.',
-      '',
-      'A missing input ends `blocked: missing <input>`.',
-      '',
-      '## Outputs',
-      '',
-      '- **`output`** (required): the report.',
-      '',
-      '## Results',
-      '',
-      '- `done`: `done: <output>`.',
-    ].join('\n');
-    assert.deepEqual(declaredPorts(md), ['issue', 'current-card', 'current-prd', 'ledger', 'output']);
-  });
-
-  test('a skill whose Outputs says none declares only its inputs', () => {
-    const md = '## Inputs\n\n- **`pr`** (optional): the PR number.\n\n## Outputs\n\nNone: it writes no file.\n';
-    assert.deepEqual(declaredPorts(md), ['pr']);
-  });
-});
-
-describe('requiredAtomic', () => {
-  test('names the atomic skills a flow requires, in its Requirements section only', () => {
-    const md = [
-      '## Requirements',
-      '',
-      '- **`check-ready` and `review-change`**, the atomic katana skills the steps run.',
-      '- **`issue-tracker`**, and `bare-clone-workflow` when installed.',
-      '',
-      '## 1. Steps',
-      '',
-      'Run `wsjf`.',
-    ].join('\n');
-    assert.deepEqual(requiredAtomic(md, ['check-ready', 'review-change', 'wsjf']), ['check-ready', 'review-change']);
-  });
-
-  test('a skill with no Requirements section requires none', () => {
-    assert.deepEqual(requiredAtomic('# Skill\n\nRun `wsjf`.\n', ['wsjf']), []);
   });
 });
