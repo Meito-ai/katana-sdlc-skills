@@ -44,39 +44,44 @@ describe('verify-change runs the repo checks', () => {
   });
 });
 
+// MEI-231: the mutation and evidence steps, each reached by only some runs, live in sibling files.
+const sibling = (file) => readFileSync(new URL(file, SKILL), 'utf8').replace(/\s+/g, ' ');
+const MUTATION = sibling('mutation.md');
+const EVIDENCE = sibling('evidence.md');
+
 describe('verify-change mutation testing', () => {
   test('AC6: runs the Mutation command on the changed code and lists surviving mutants', () => {
     const step = section('3. Mutation');
-    assert.match(step, /Skip this step when the katana block has no `Mutation:` line/);
-    assert.match(step, /Run the `Mutation:` command on them/);
-    assert.match(step, /surviving mutants/);
+    assert.match(step, /Skip this step when the katana block has no `Mutation:` line[^#]*\[mutation\.md\]\(mutation\.md\)/);
+    assert.match(MUTATION, /Run the `Mutation:` command on them/);
+    assert.match(MUTATION, /surviving mutants/);
     assert.match(TEXT, /Surviving mutants: none \| not recorded/);
   });
 });
 
 describe('verify-change evidence', () => {
   test('AC7: collects evidence per user-visible criterion with the harness browser or computer-use tool', () => {
-    const step = section('4. Evidence');
+    const step = EVIDENCE;
     assert.match(step, /For each user-visible criterion, collect one piece of e2e evidence/);
     assert.match(step, /browser tool or a computer-use tool, use it/);
   });
 
   test('AC8: falls back to the E2E command when the harness has no such tool', () => {
-    assert.match(section('4. Evidence'), /Without one:[^.]*run the `E2E:` command/);
+    assert.match(EVIDENCE, /Without one:[^.]*run the `E2E:` command/);
   });
 
   test('AC9: records a gap and its reason for a criterion without evidence', () => {
-    const step = section('4. Evidence');
+    const step = EVIDENCE;
     assert.match(step, /Record it as a \*\*gap\*\*, with the reason/);
     assert.match(step, /every user-visible criterion is in the report, with evidence or a gap/);
   });
 
   test('AC10: missing evidence still ends done', () => {
-    assert.match(section('4. Evidence'), /Missing evidence does not change the result\. The run still ends `done`/);
+    assert.match(EVIDENCE, /Missing evidence does not change the result\. The run still ends `done`/);
   });
 
   test('evidence stays off unless the caller passes an evidence directory', () => {
-    assert.match(section('4. Evidence'), /Skip this step when no `evidence` directory was passed; the report says `Evidence: off`/);
+    assert.match(section('4. Evidence'), /Skip this step when no `evidence` directory was passed; the report says `Evidence: off`\. Otherwise follow \[evidence\.md\]\(evidence\.md\)/);
     assert.doesNotMatch(TEXT, /`on` or `off`|`evidence` is not `on`/);
   });
 });
@@ -111,7 +116,7 @@ describe('verify-change gives its report and evidence through ports (MEI-225)', 
   });
 
   test('AC13: writes each piece of evidence as <AC id>.<ext> in the evidence directory, and the report lists each path', () => {
-    const step = section('4. Evidence');
+    const step = EVIDENCE;
     assert.match(step, /`<evidence>\/<criterion id>\.<ext>`, creating the directory when it is missing/);
     assert.match(step, /The report lists each file's path as written/);
     // The report template holds headings of its own, so read on from `## Report` to the end.

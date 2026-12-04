@@ -14,17 +14,17 @@ description: "Score and rank work by WSJF (Weighted Shortest Job First): cost of
 | **TC**: Time Criticality | how fast does the value decay with delay? | must happen sooner |
 | **Size** | how much effort? | bigger job |
 
-Cost of Delay is the value lost while the job waits: a feature that would earn 10K a month, shipped six
-months late, cost 60K. This skill estimates that loss **relatively**: every input is a Fibonacci value `1
-· 2 · 3 · 5 · 8 · 13 · 20` judged against the other items in a **reference set**, rather than in
-isolation. Value and urgency multiply, so a job with no value has no cost of delay however urgent it
-looks.
+Cost of Delay is the value lost while the job waits. This skill estimates that loss **relatively**: every
+input is a Fibonacci value `1 · 2 · 3 · 5 · 8 · 13 · 20` judged against the other items in a **reference
+set**, rather than in isolation. Value and urgency multiply, so a job with no value has no cost of delay
+however urgent it looks.
 
 The agent judges the four inputs; [`scripts/wsjf.mjs`](scripts/wsjf.mjs) does every calculation,
 validation, ranking and block edit: every CoD, WSJF and rank comes from the script.
 
 This skill scores and ranks the files it is given. Its caller passes the items in as files
-and writes the result back where the items live.
+and writes the result back where the items live, showing it and writing each block as
+[callers.md](callers.md) says.
 
 ## Inputs
 
@@ -73,8 +73,8 @@ Anything that delivers value on its own:
 
 - **Epics.** An epic is a project or a parent item, as the caller defines it.
 - **Issues** that pass the **value test**: _"if this shipped alone, would someone gain measurable
-  value?"_ Any type passes: product, tech or compliance work (see [Type hints](#type-hints)), or a
-  **bug fix**, which makes behaviour that is broken today work again (see [Bug](#bug)).
+  value?"_ Any type passes: product, tech or compliance work (see [type-hints.md](type-hints.md)), or a
+  **bug fix**, which makes behaviour that is broken today work again (see its [Bug](type-hints.md#bug) hint).
 - **Tasks** fail the value test: they deliver value only as part of their epic, so they get no score
   and inherit its priority. A target that fails the test is `blocked: targets is malformed: <id> is a
   task`, so the caller sorts tasks out before it calls.
@@ -103,7 +103,7 @@ The script reads only the four inputs and the date, and recomputes CoD and WSJF 
 
 A missing required input, an empty `reference-items`, or a malformed file ends the run with the matching
 `blocked` result. When `output` is the path of `targets`, `reference-items` or `overrides`, the run
-ends `blocked: output overwrites <input>`. Nothing is scored before every input is present.
+ends `blocked: output overwrites <input>`.
 
 ### 2. Reference set
 
@@ -124,25 +124,18 @@ A reference keeps its scores. A stale one is listed so that the caller can rank 
 
 ### 3. Cold start
 
-Fewer than 3 scored references: propose **anchors** before scoring the targets. Pick 3 to 5 of the
-unscored references that span the range (the smallest, the largest, one in between), or all of them when
-fewer remain. Score them as in step 4, setting **the smallest item in each column to 1**. The anchors
-come back in the result with their scores, rationales and blocks, and become the reference set for every
-later run.
-
-An anchor whose description states no goal or scope (a list of links, a title alone) is a **weak
-anchor**: name it in the problems, and mark every rank in this run **provisional**. When no candidates
-remain and no reference is scored, score the targets against each other, with the smallest in each
-column at 1, and mark the ranks provisional.
+Fewer than 3 scored references: propose **anchors** before scoring the targets, as
+[cold-start.md](cold-start.md) says.
 
 ### 4. Score
 
 For each of BV, RR/OE, TC and Size, pick a Fibonacci value **anchored on a reference** ("BV 8: about
-the value of ENG-12, more than ENG-7") and checked against the [rubric](#rubric). Write a one-line
+the value of ENG-12, more than ENG-7") and checked against the bands in [rubric.md](rubric.md). Write a one-line
 rationale per input that names its reference.
 
-- Use the item's [type hints](#type-hints): product, tech or compliance, read from its description (a
-  stated type, or the KPI, metric or obligation it names). A bug fix takes the [Bug](#bug) hint instead.
+- Use the hints for the item's type in [type-hints.md](type-hints.md): product, tech or compliance, read
+  from its description (a stated type, or the KPI, metric or obligation it names), or the Bug hint for a
+  bug fix.
 - **Size** is relative effort on the same scale. An estimate in the description (points, days) places
   the item among the references, rather than being copied over as a number.
 - **1 is the floor**, and several items may share it. A target clearly smaller than the current 1 in
@@ -190,94 +183,3 @@ Write the result to `output`:
 
 `anchors` is empty when there was no cold start. `provisional` is true when a weak anchor, or no scored
 reference, put the ranks in doubt. Return `done: <output>`.
-
-## Showing a result
-
-A caller that shows the scores uses this form, so every preview reads the same. One entry per target, from
-the result file:
-
-```
-WSJF 8.1 (1st of 4) · BV 13 · RR/OE 8 · TC 5 · Size 13
-- BV 13: <its rationale>
-- RR/OE 8: <its rationale>
-- TC 5: <its rationale>
-- Size 13: <its rationale>
-Anchors (new, written back on publish): ENG-7 3.2 · ENG-9 2.0 · ENG-4 2.0
-```
-
-The `Anchors` line appears once, when `anchors` is not empty, with each anchor's id and WSJF. A rank reads
-`(1st of 4, provisional)` when `provisional` is true. The problems follow, each with its item's id.
-
-## Writing a block into a description
-
-A caller puts a block into an item's description with the script, on the description as it stands: it
-replaces the `## WSJF` section in place, or appends it, and leaves every other line as it was.
-
-```bash
-node <skill-dir>/scripts/wsjf.mjs upsert --description <current.md> --bv N --rroe N --tc N --size N --scored <today>
-```
-
-The inputs are the target's or anchor's from the result file.
-
-## Rubric
-
-The references keep the scale relative; the bands keep each rationale checkable. Each band boundary
-is an observable question, asked of the item's description.
-
-**BV**: who gains, and which KPI moves?
-
-| Band | Observable |
-|---|---|
-| 1–2 | a few users or an internal convenience; no KPI moves measurably |
-| 3–5 | one segment notices; a secondary KPI moves |
-| 8–13 | a core workflow for most users, or a primary KPI (revenue, retention, conversion) moves |
-| 20 | the largest value in the set: a primary KPI moves across the whole customer base |
-
-**RR/OE**: what goes wrong without it, and what can start once it is done?
-
-| Band | Observable |
-|---|---|
-| 1–2 | removes no known risk and unlocks nothing |
-| 3–5 | reduces a risk that has a workaround, or unlocks one later item |
-| 8–13 | removes a risk of incident, outage or penalty with no workaround, or unlocks several items |
-| 20 | other epics cannot start without it, or it removes an existential risk (data loss, licence to operate) |
-
-**TC**: does delay only postpone the value, or destroy some of it? Place the item on one of the four
-urgency profiles first:
-
-| Urgency profile | Observable | TC |
-|---|---|---|
-| Long life cycle, peak unaffected by delay | the value arrives later but in full | 1–3 |
-| Long life cycle, peak affected by delay | competitors or churn take part of the value while it waits | 3–8 |
-| Short life cycle, peak affected by delay | a market window or season closes | 8–20 |
-| Fixed date | a contract, regulation or event date; the value collapses after it | by slack: ample 3–5, tight 8–13, at risk now 20 |
-
-## Type hints
-
-Where the value of each kind of epic or issue tends to sit:
-
-- **Product**: BV carries most of it; take it from the item's KPI.
-- **Tech**: BV is usually low; the value is **RR/OE**. A lower change fail rate or failed deployment
-  recovery time is risk reduction; better deployability or testability is opportunity enablement.
-  Score it there, so tech epics and tech issues do not lose the ranking for having no user-facing value.
-- **Compliance**: the penalty or exposure avoided is **RR**; **TC** is the fixed-date profile, from
-  the deadline.
-
-### Bug
-
-A bug fix is scored from the `Severity:` line in its description: a level, Critical, High, Medium or
-Low, set from the reproduction, with the bug's reach. Without the line, score the item as an issue from
-its reach and list the missing line among the problems.
-
-| Severity | RR/OE |
-|---|---|
-| **Critical** | 13–20 |
-| **High** | 8–13 |
-| **Medium** | 3–5 |
-| **Low** | 1–2 |
-
-- **RR/OE** carries the severity: the broken behaviour is the risk the fix removes.
-- **BV** is the reach: who hits the bug and how often, in the BV bands.
-- **TC**: a bug users hit today loses value every day it waits, so at least 3–8 (peak affected by
-  delay). A fix due by an SLA or a contract takes the fixed-date profile. A latent bug nobody hits yet
-  scores 1–3.

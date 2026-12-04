@@ -15,6 +15,9 @@ const flow = (name) =>
     .map((file) => read(`flows/${name}/${file}`))].join('\n').replace(/\s+/g, ' ');
 
 const WSJF = flat('atomic/wsjf/SKILL.md');
+// MEI-231: the cold start, the rubric, the type hints and the callers' forms live in sibling files.
+const COLD_START = flat('atomic/wsjf/cold-start.md');
+const CALLERS_FORMS = flat('atomic/wsjf/callers.md');
 const CALLERS = ['build-up-spec', 'bug-intake', 'slice-spec'];
 
 describe('wsjf takes its inputs and returns its result', () => {
@@ -36,8 +39,8 @@ describe('wsjf takes its inputs and returns its result', () => {
 
   test('AC3: proposes anchors with their scores when fewer than 3 references are scored', () => {
     const step = WSJF.slice(WSJF.indexOf('### 3. Cold start'), WSJF.indexOf('### 4. Score'));
-    assert.match(step, /Fewer than 3 scored references: propose \*\*anchors\*\*/);
-    assert.match(step, /come back in the result with their scores/);
+    assert.match(step, /Fewer than 3 scored references: propose \*\*anchors\*\*[^.]*\[cold-start\.md\]\(cold-start\.md\)/);
+    assert.match(COLD_START, /come back in the result with their scores/);
   });
 
   test('AC4: returns blocked: missing reference items when none is passed', () => {
@@ -46,7 +49,8 @@ describe('wsjf takes its inputs and returns its result', () => {
   });
 
   test('gives callers one form for showing a result', () => {
-    const form = WSJF.slice(WSJF.indexOf('## Showing a result'), WSJF.indexOf('## Writing a block'));
+    assert.match(WSJF, /\[callers\.md\]\(callers\.md\)/);
+    const form = CALLERS_FORMS.slice(CALLERS_FORMS.indexOf('## Showing a result'), CALLERS_FORMS.indexOf('## Writing a block'));
     assert.match(form, /WSJF 8\.1 \(1st of 4\) · BV 13/);
     assert.match(form, /Anchors \(new, written back on publish\)/);
     assert.match(form, /provisional/);

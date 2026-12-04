@@ -3,6 +3,29 @@
 One per branch of [SKILL.md](SKILL.md). Each shows the input, then the output block. Numbers in a
 rewrite come from the input; everything else is a placeholder.
 
+## Product: a feature named as an implementation
+
+**Before:** `Daily Budget Threshold Implementation` (no description)
+
+```
+### Daily Budget Threshold Implementation
+Type:     product - media planners would notice; nothing external mandates it
+Smells:   Implementation
+Title:    Media planners will be able to set daily spend caps per flight, resulting in fewer budget overruns.
+Description:
+## Goal
+Planners can cap daily spend per flight themselves instead of asking ops to intervene.
+
+## Scope
+[add scope]
+
+## Success measures / DoD
+- Flights exceeding their daily budget: [add baseline] -> [add target]
+Changed:  Output -> Outcome: names a feature to implement, not a capability gained; added Goal and
+          Success measures; no original description to carry into Scope
+Open:     [add baseline], [add target], [add scope]
+```
+
 ## Tech: vague refactor
 
 **Before:** `Refactor deploy pipeline`

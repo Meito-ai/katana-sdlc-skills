@@ -24,8 +24,8 @@
  *     transitive git copy replaces the local self-reference on `apm install`
  *     ("last installed wins", in either entry order), so the published
  *     version of the sibling would overwrite the one being edited.
- *  6. The word budget: a `description:` over 35 words is an error, a SKILL.md
- *     body over 1,500 words a warning. The description is in every agent's
+ *  6. The word budget: a `description:` over 35 words, or a SKILL.md body
+ *     over 1,500 words, is an error. The description is in every agent's
  *     context all the time; the body is read on every run. Sibling files are
  *     read only when the body points to them, so they have no budget.
  */
@@ -37,7 +37,6 @@ const APM_YML = "apm.yml";
 const DESCRIPTION_WORDS = 35;
 const BODY_WORDS = 1500;
 const errors = [];
-const warnings = [];
 
 const wordCount = (text) => text.split(/\s+/).filter(Boolean).length;
 
@@ -104,7 +103,7 @@ for (const dir of skillDirs) {
 
   const body = wordCount(text.slice(fm[0].length));
   if (body > BODY_WORDS) {
-    warnings.push(`${skillMd} body is ${body} words (budget: ${BODY_WORDS}); move branch-only material to a sibling file`);
+    errors.push(`${skillMd} body is ${body} words (budget: ${BODY_WORDS}); move branch-only material to a sibling file`);
   }
 
   const skillApm = join(dir, APM_YML);
@@ -146,8 +145,6 @@ for (const ref of selfRefs) {
     errors.push(`${APM_YML} references ./${ref} but ${ref}/SKILL.md does not exist`);
   }
 }
-
-for (const w of warnings) console.error(`! ${w}`);
 
 if (errors.length > 0) {
   console.error(`x ${errors.length} problem(s):\n`);
