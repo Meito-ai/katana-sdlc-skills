@@ -135,8 +135,8 @@ with the labels its plan in `<run>/labels-<n>.json` adds: `ready-for-agent`, or 
 placeholder is still left in its criteria. Show the corrections each `<run>/report-<n>.md` lists, and
 the open choices of each `<run>/design-<n>/design.md` with their options and recommendations. Below the
 tickets, show the scored ones ranked, from `<run>/wsjf.json`, in the form `wsjf`'s "Showing a result"
-section gives, with the problems it listed. Ask once: _publish all / edit N_. An edit is appended to the
-decisions file and goes back to `draft-issue` for that ticket; an edit to a WSJF input goes back to
+section (`callers.md`) gives, with the problems it listed. Ask once: _publish all / edit N_. An edit is
+appended to the decisions file and goes back to `draft-issue` for that ticket; an edit to a WSJF input goes back to
 `wsjf` through its `overrides` input.
 
 Publish in dependency order, so that every blocker already has an identifier when the tickets it

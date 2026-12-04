@@ -1,7 +1,15 @@
 # Re-review
 
 Read when `since` is passed. The run reviews only what changed after `since`, and settles the findings the
-previous round left. Each section below changes the step it names.
+previous round left. Each section below changes the step of `SKILL.md` it names.
+
+## 1. Preconditions
+
+In this order, as precondition 6, ending the run at the first that fails:
+
+1. `git merge-base --is-ancestor <since> HEAD` fails, or `since` does not resolve:
+   `blocked: since is not in history`.
+2. `ledger.mjs parse` rejects the `ledger`: `blocked: malformed ledger`.
 
 ## 2. Gather
 
@@ -33,7 +41,7 @@ the reviewer does not report it, and a validator that finds one rejects it. Each
 the ledger's findings.
 
 **Settling the ledger.** Every finding already in the ledger is judged by its status, by a fresh-context
-validator each, started with the new-candidate validators and told the same verbatim rule. Unlike the
+validator each, started with the new-candidate validators and told the verbatim rule of step 3. Unlike the
 reviewers, these validators are given the finding's `Status` and `Reason`, since they judge them:
 
 - `fixed`: closed only if the diff since `since` shows the fix. The validator reads the changed code at

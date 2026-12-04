@@ -61,12 +61,9 @@ In this order, ending the run at the first that fails:
 2. `output` is the path of one of the inputs (`ledger`, or a path in `issue`, `adrs` or `standards`):
    `blocked: output overwrites <input>`.
 3. `git status --porcelain` lists anything, tracked or untracked, apart from the paths passed to the
-   skill and anything inside a passed directory: `blocked: uncommitted changes`. A caller may keep its
-   files in the worktree.
+   skill and anything inside a passed directory: `blocked: uncommitted changes`.
 4. The ledger does not parse: `blocked: malformed ledger`, naming the finding. Check it with
    `node <skill-dir>/scripts/address.mjs validate --ledger <ledger>`, which fails on a malformed block.
-
-Done when the four preconditions passed.
 
 ### 2. Read
 

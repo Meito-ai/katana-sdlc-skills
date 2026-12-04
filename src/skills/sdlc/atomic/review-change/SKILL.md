@@ -11,10 +11,9 @@ metadata:
 Review one commit range on four axes and write each confirmed **finding** into a **ledger** at the path
 its caller passes. Fixing the findings is the implementer's job.
 
-One run is one round; whoever calls it decides how many rounds to run. The first round reviews the
-whole diff. A later round is a **re-review**: the caller passes the commit the previous round ran on
-(`since`) and the ledger the implementer has answered. When `since` is passed, read
-[re-review.md](re-review.md) before step 2: it changes steps 2, 3, 4, 6 and 7.
+One run is one round, and its caller decides how many to run. A later round is a **re-review**: the
+caller passes the commit the previous round ran on (`since`) and the ledger the implementer has answered.
+When `since` is passed, read [re-review.md](re-review.md) before step 1: it changes steps 1 to 4, 6 and 7.
 
 ## Inputs
 
@@ -76,10 +75,8 @@ In this order, ending the run at the first that fails:
 4. `git status --porcelain` lists anything, tracked or untracked, apart from the paths passed to the
    skill and anything inside a passed directory: `blocked: uncommitted changes`.
 5. `git rev-parse <base>` fails, or `git diff <base>...HEAD` is empty: `blocked: no changes`.
-6. `since` was passed and `git merge-base --is-ancestor <since> HEAD` fails, or `since` does not
-   resolve: `blocked: since is not in history`.
-7. `since` was passed and `ledger.mjs parse` rejects the `ledger`: `blocked: malformed ledger`.
-8. The stamp check fails: `blocked: verification is stale`.
+6. `since` was passed: the two checks of [re-review.md](re-review.md), in its order.
+7. The stamp check fails: `blocked: verification is stale`.
 
    ```bash
    node <skill-dir>/scripts/ledger.mjs stamp --report <verification> --commit "$(git rev-parse HEAD)"
@@ -96,8 +93,9 @@ reply says `Spec: skipped, no spec was passed`.
 ### 3. Review
 
 Start one sub-agent per axis, all in the same turn and in the foreground, each with a fresh context. A
-reviewer gets only what its brief names: the diff command, its inputs, the rule below, and the path
-`<skill-dir>/reviewers.md` with its axis's heading. It reads the opening section of
+reviewer gets only what its brief names: the diff command, its inputs, the rule below, and the absolute
+path `<skill-dir>/reviewers.md` (`<skill-dir>` is the directory holding this `SKILL.md`) with its axis's
+heading. It reads the opening section of
 [reviewers.md](reviewers.md) and its axis's section: what to report, and in what shape. The implementer's
 reasoning, the commit messages' claims about what the code does and another axis's output stay out of it.
 
@@ -109,17 +107,21 @@ any review command, and never start further agents. Do the work yourself, with y
 - **Correctness reviewer.** Inputs: the diff and the verification report.
 - **Security reviewer.** Inputs: the diff.
 
+Done when every started reviewer has returned.
+
 ### 4. Validate
 
 Start one validator per candidate finding, all in the same turn, each with a fresh context, each told the
 rule above. A validator gets the one candidate, its file and line, and the spec line or rule it cites;
 the reviewer's other candidates and its reasoning stay out of its brief. It checks the claim against the
-file at `HEAD`: the code at that line says what the finding says it does, and the cited spec line or rule
-says what the finding says it does. It answers `confirmed` or `rejected` with one line of why, and for a
-confirmed finding it says whether the line was touched by the diff.
+file at `HEAD`: the code at that line, and the spec line or rule it cites, say what the finding says. It
+answers `confirmed` or `rejected` with one line of why, and for a confirmed finding it says whether the
+line was touched by the diff.
 
 A finding is reported only when its validator confirmed it, and a rejected candidate appears nowhere.
 One validator's word is final; there is no vote.
+
+Done when every candidate is `confirmed` or `rejected`.
 
 ### 5. Triage
 
@@ -163,8 +165,9 @@ JSON
 node <skill-dir>/scripts/ledger.mjs parse --input <output>
 ```
 
-The script writes `output` only when every finding is in its fixed shape. The skill ends `done` only with a ledger the script wrote. The markdown it
-writes, one fixed block per finding, is shown in [ledger.md](ledger.md), for reading a ledger by eye.
+The script writes `output` only when every finding is in its fixed shape; when it fails, fix the finding
+it names and run it again. The skill ends `done` only with a ledger the script wrote, whose markdown form
+is in [ledger.md](ledger.md).
 
 ### 7. Report
 

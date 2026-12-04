@@ -40,7 +40,7 @@ describe('review-change reviews on four axes', () => {
   });
 
   test('each reviewer reads only its own axis\'s brief from reviewers.md', () => {
-    assert.match(section('3. Review'), /`<skill-dir>\/reviewers\.md` with its axis's heading/);
+    assert.match(section('3. Review'), /`<skill-dir>\/reviewers\.md` \(`<skill-dir>` is the directory holding this `SKILL\.md`\) with its axis's heading/);
     for (const axis of ['Spec', 'Standards', 'Correctness', 'Security']) assert.match(REVIEWERS, new RegExp(`## ${axis} `));
   });
 
@@ -120,6 +120,10 @@ describe('review-change ledger', () => {
     assert.match(section('6. Ledger'), /\[ledger\.md\]\(ledger\.md\)/);
   });
 
+  test('a ledger the script rejects is fixed and rendered again', () => {
+    assert.match(section('6. Ledger'), /when it fails, fix the finding\s?it names and run it again/);
+  });
+
   test('a new finding leaves the implementer\'s columns blank', () => {
     assert.match(section('6. Ledger'), /`status: none`, an empty `reason`, `verdict: open` and `round: 1`/);
   });
@@ -158,8 +162,10 @@ describe('review-change re-review (MEI-218)', () => {
   });
 
   test('AC10: blocks with "since is not in history" when since is not an ancestor of HEAD', () => {
-    const step = section('1. Preconditions');
+    assert.match(section('1. Preconditions'), /`since` was passed: the two checks of \[re-review\.md\]\(re-review\.md\), in its order/);
+    const step = sectionOf(RE_REVIEW, '1. Preconditions');
     assert.match(step, /git merge-base --is-ancestor <since> HEAD` fails[^.]*: `blocked: since is not in history`/);
+    assert.match(step, /`ledger\.mjs parse` rejects the `ledger`: `blocked: malformed ledger`/);
     assert.match(section('Results'), /`since is not in history`/);
   });
 

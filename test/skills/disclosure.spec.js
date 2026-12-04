@@ -3,7 +3,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { describe, test } from 'node:test';
 
 // MEI-231: every skill keeps what only some runs reach in sibling files, each reached by a pointer from its
-// SKILL.md, so every body fits the word budget. flow-conventions.spec.js holds the flows to the same rule.
+// SKILL.md, so every body fits the word budget. flow-conventions.spec.js holds the flows to the same rule, so
+// they are left out here.
 
 const SKILLS = new URL('../../src/skills/', import.meta.url);
 
@@ -25,8 +26,11 @@ const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const siblings = (path) =>
   readdirSync(new URL(`${path}/`, SKILLS)).filter((file) => file.endsWith('.md') && file !== 'SKILL.md');
 
-describe('every skill', () => {
-  for (const path of skillDirs()) {
+/** The flows, which flow-conventions.spec.js checks. */
+const FLOW = (path) => path.startsWith('sdlc/flows/') || path === 'setup-katana-skills';
+
+describe('every skill that is not a flow', () => {
+  for (const path of skillDirs().filter((path) => !FLOW(path))) {
     const skill = read(`${path}/SKILL.md`);
 
     test(`${path}'s body fits the 1,500-word budget (AC2)`, () => {

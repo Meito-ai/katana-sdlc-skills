@@ -22,7 +22,7 @@ or `refresh`, and commits nothing: the user reviews and commits the result.
 - **A Node.js repo** managed with apm.
 - **Pulumi CLI** only for Hostinger (its SDK is generated) and for the optional `stack init` /
   `preview` in step 7.
-- **Web access**, to retrieve what the cards leave out (step 2), plus the provider's credentials or
+- **Web access**, to retrieve what the cards leave out ([catalog.md](catalog.md)), plus the provider's credentials or
   CLI where the card's catalog needs them.
 - **Pulumi MCP server**, optional: when connected, its registry tools are the quickest schema lookup.
 
@@ -135,8 +135,8 @@ Done when the user approves the plan. Write only what it lists.
    program through it), plus the test runner's packages only when the repo lacks them. Package
    mode: the infra `package.json`. Folder mode: the host's `devDependencies`. Run the repo's install
    command.
-3. **Bridged provider** (Hostinger): generate its SDK in `<infra-dir>` as the card says, and gitignore
-   `sdks/`.
+3. **Bridged provider** (Hostinger): generate its SDK in `<infra-dir>` as the card says, and add
+   `sdks/` to `<infra-dir>/.gitignore`.
 
 Done when every chosen skill is deployed under `.claude/skills/` or `.agents/skills/`, and the card's
 package resolves from `<infra-dir>`.

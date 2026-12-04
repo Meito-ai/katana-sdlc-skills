@@ -11,4 +11,3 @@ An anchor whose description states no goal or scope (a list of links, a title al
 anchor**: name it in the problems, and mark every rank in this run **provisional**. When no candidates
 remain and no reference is scored, score the targets against each other, with the smallest in each
 column at 1, and mark the ranks provisional.
-
