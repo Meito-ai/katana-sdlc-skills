@@ -1,5 +1,35 @@
 # katana-sdlc-skills
 
+## 0.4.2
+
+### Patch Changes
+
+- [#42](https://github.com/Meito-ai/katana-sdlc-skills/pull/42) - `review-change`, `survey-area`, `reproduce-bug`, `restate-input`, `draft-slices`, `build-issue`,
+  `visual-pr`, `bug-intake`, `slice-spec` and `implement-issue` keep their "adapted from" and licence
+  credits in frontmatter `metadata` and the `LICENSE-*` files beside them, instead of in the skill body
+  an agent reads on every run.
+  
+  Nothing to do: your next `apm install` picks them up.
+
+- [#42](https://github.com/Meito-ai/katana-sdlc-skills/pull/42) - `address-findings`, `build-issue`, `check-ready`, `open-pr`, `review-change`, `wsjf` and the other atomic
+  skills now state their port rule and their result rule in the same words, each followed by at most
+  one sentence for the skill's own exception, such as `open-pr` writing its description when no PR can
+  be opened. The rules themselves are unchanged.
+  
+  Nothing to do: your next `apm install` picks them up.
+
+- [#42](https://github.com/Meito-ai/katana-sdlc-skills/pull/42) - `bug-intake`, `build-up-spec`, `setup-katana-skills` and `paas-pulumi-infra-setup` have shorter
+  descriptions, at most 35 words each, so they fit the word budget that every katana skill now meets.
+  
+  Nothing to do: your next `apm install` picks them up.
+
+- [#42](https://github.com/Meito-ai/katana-sdlc-skills/pull/42) - `review-change`, `address-findings`, `verify-change`, `wsjf`, `implement-issue` and the other skills
+  this release touches now say what to do rather than what to avoid. A "never" is kept only for a hard
+  guardrail, with what to do instead, such as `review-change` reviewing only in fresh contexts or `open-pr`
+  leaving the merge to reviewers. Behaviour is unchanged.
+  
+  Nothing to do: your next `apm install` picks them up.
+
 ## 0.4.1
 
 ### Patch Changes
