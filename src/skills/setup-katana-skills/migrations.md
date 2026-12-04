@@ -1,0 +1,41 @@
+# Moved paths and local skills
+
+Read this when `apm.yml` pins a katana skill at an old path, or a local skill has a katana skill's name.
+
+## Moved paths
+
+Skills once published under an area folder. A consumer's `apm.yml` may still pin the old path, which no
+longer exists at the new tags:
+
+| Old `<path>` | New `<path>` |
+|---|---|
+| `sdlc/branch-management/bare-clone-workflow` | `sdlc/flows/bare-clone-workflow` |
+| `sdlc/branch-management/branch-shutdown` | `sdlc/flows/branch-shutdown` |
+| `sdlc/code-review/visual-pr` | `sdlc/atomic/visual-pr` |
+| `sdlc/feature-management/outcome-framing` | `sdlc/atomic/outcome-framing` |
+| `sdlc/feature-management/issue-tracker` | `sdlc/flows/issue-tracker` |
+| `sdlc/feature-management/wsjf` | `sdlc/atomic/wsjf` |
+| `sdlc/feature-management/build-up-spec` | `sdlc/flows/build-up-spec` |
+| `sdlc/feature-management/slice-spec` | `sdlc/flows/slice-spec` |
+| `sdlc/feature-management/bug-intake` | `sdlc/flows/bug-intake` |
+| `sdlc/implementation/implement-issue` | `sdlc/flows/implement-issue` |
+
+An entry whose `<path>` is in this table is installed all the same: it is the skill, at its old path.
+
+- **Step 2**: list each such entry first, before anything is written: `<old path>` -> `<new path>`,
+  with its `ref:` as it stands. The user's yes to the plan covers the rewrite.
+- **Step 5**: Rewrite each entry at an old path to its new path, and give it setup's ref: the new path
+  does not exist at the tag the old entry pins.
+
+## Local skills
+
+`apm.yml` entries `./<path>` (e.g. `./.apm/skills/branch-shutdown`) and directories under
+`.apm/skills/`, whose skill name equals a katana skill's name. apm deploys `.apm/skills/` from the
+project root even without an entry.
+
+- **Step 2**: when a picked skill has a same-name local skill, name it and recommend removing it: two
+  skills with one name cannot both deploy.
+- **Step 5**: for each local skill the user agreed to remove, delete its directory, its `apm.yml` entry,
+  and its deployed output (`.claude/skills/<name>/`, `.agents/skills/<name>/`). The output is generated
+  by apm, but apm keeps files it no longer owns as user-edited, so the katana copy would never land.
+  First confirm the output is gitignored (`git check-ignore`); when it is tracked, stop and ask.

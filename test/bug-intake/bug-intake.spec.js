@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import { withSiblings } from '../helpers/skill-text.js';
 import { describe, test } from 'node:test';
 
 const SKILLS = new URL('../../src/skills/', import.meta.url);
@@ -78,11 +79,12 @@ describe('bug-intake runs the atomic skills', () => {
   });
 
   test('R9: every answer a gate settles goes to the decisions file', () => {
-    assert.match(section(skill, '## Run folder'), /`<question> -> <answer> \(<who answered>\)`/);
+    assert.match(section(skill, '## Bindings and routing'), /\*\*decisions file\*\*, `<run>\/decisions\.md`, holds every answer a gate settles[^]*`<question> -> <answer> \(<who answered>\)`/);
   });
 
   test('resuming reads the triage notes and the replies into the decisions file, then runs again from survey-area', () => {
-    assert.match(section(skill, '## Resuming'), /into the decisions file[^]*run the steps again from step 3/);
+    assert.match(section(skill, '## 1. Read the input'), /`## Triage notes` comments, read\s+\[resuming\.md\]\(resuming\.md\)/);
+    assert.match(read(`${BUG_INTAKE}resuming.md`), /into the decisions file[^]*run the steps again from step 3/);
   });
 });
 
@@ -109,7 +111,7 @@ describe('build-up-spec', () => {
 
 describe('setup-katana-skills', () => {
   test('lists bug-intake at a path that holds the skill', () => {
-    const row = read('setup-katana-skills/SKILL.md')
+    const row = withSiblings('setup-katana-skills')
       .split('\n')
       .find((line) => line.startsWith('| `bug-intake` |'));
     assert.ok(row, 'no bug-intake row in the skill table');
@@ -119,7 +121,7 @@ describe('setup-katana-skills', () => {
   });
 
   test('picking bug-intake also picks the skills it needs', () => {
-    const prose = read('setup-katana-skills/SKILL.md').replace(/\s+/g, ' ');
+    const prose = withSiblings('setup-katana-skills').replace(/\s+/g, ' ');
     assert.match(prose, /Picking `bug-intake` also picks `restate-input`, `survey-area`, `reproduce-bug`, `draft-issue` and `wsjf`/);
   });
 

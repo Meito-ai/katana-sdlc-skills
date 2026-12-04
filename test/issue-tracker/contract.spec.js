@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
+import { withSiblings } from '../helpers/skill-text.js';
 import { describe, test } from 'node:test';
 
 // The adapters are prose an agent follows, so these checks pin their shape:
@@ -101,7 +102,7 @@ describe('the issue-tracker contract', () => {
 
 describe('setup-katana-skills', () => {
   test('offers one row per shipped tracker', () => {
-    const setup = read(new URL('setup-katana-skills/SKILL.md', SKILLS));
+    const setup = withSiblings('setup-katana-skills');
     const offered = [...setup.matchAll(/^\| `(\w+)` \| `trackers\/\1\.md` \|/gm)].map(([, name]) => name).sort();
     assert.deepEqual(offered, SHIPPED);
   });

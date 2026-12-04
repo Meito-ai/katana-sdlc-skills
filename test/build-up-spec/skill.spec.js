@@ -20,11 +20,18 @@ function step(markdown, title) {
 }
 
 const BUILD_UP_SPEC = read('build-up-spec/SKILL.md');
+const flat = (text) => text.replace(/\s+/g, ' ');
+/** A sibling file build-up-spec points to for a branch only some runs reach (MEI-230). */
+const sibling = (file) => {
+  assert.ok(BUILD_UP_SPEC.includes(`](${file})`), `build-up-spec does not point to ${file}`);
+  return flat(read(`build-up-spec/${file}`));
+};
 const SLICE_SPEC = read('slice-spec/SKILL.md');
 
 describe('build-up-spec with design deferred', () => {
   test('passes the deferral to the drafting skill, which writes every design placeholder', () => {
-    assert.match(step(BUILD_UP_SPEC, '5. Draft the item'), /`deferred` set to `yes` in a design-deferred run/);
+    assert.match(flat(step(BUILD_UP_SPEC, '5. Draft the item')), /`deferred` set to `yes` in a design-deferred run/);
+    assert.match(sibling('deferred.md'), /passes `deferred` set to `yes`/);
     const drafted = readAtomic('draft-prd/SKILL.md') + readAtomic('draft-issue/SKILL.md');
     for (const placeholder of DESIGN_PLACEHOLDERS) assert.ok(drafted.includes(`\`${placeholder}\``), placeholder);
   });
@@ -35,19 +42,22 @@ describe('build-up-spec with design deferred', () => {
 
   test('decides the deferral while reading the input', () => {
     assert.match(step(BUILD_UP_SPEC, '1. Read the input'), /design-deferred/i);
+    assert.match(sibling('deferred.md'), /\*\*Asked in grilling's first round\*\*/);
   });
 
   test('labels the item with the drafting skill\'s labels.mjs plan, passing the deferral on', () => {
     for (const skill of ['draft-prd', 'draft-issue']) {
       assert.match(readAtomic(`${skill}/SKILL.md`), /scripts\/labels\.mjs plan[^`]*--deferred <yes\|no>/, skill);
     }
-    assert.match(step(BUILD_UP_SPEC, '5. Draft the item'), /`labels` at `<run>\/labels\.json`/);
-    assert.match(step(BUILD_UP_SPEC, '8. Preview and publish'), /Read the plan the drafting skill wrote to `<run>\/labels\.json`/);
+    // `labels` binds by name, to `<run>/labels.json`; step 8's preview reads the plan from there.
+    assert.match(flat(step(BUILD_UP_SPEC, '5. Draft the item')), /the ports `design` \(unless deferred\), `labels` and `report`/);
+    assert.match(sibling('preview.md'), /Read the plan the drafting skill wrote to `<run>\/labels\.json`/);
   });
 
   test('stops a needs-design item before offering to slice it', () => {
     const publish = step(BUILD_UP_SPEC, '8. Preview and publish');
-    assert.ok(publish.indexOf('`/build-up-spec <item id>`') < publish.indexOf('slice it now?'));
+    assert.match(flat(publish), /An item labelled `needs-design` ends the run with the command the engineer runs next, `\/build-up-spec <item id>`\. An epic is offered to `slice-spec`/);
+    assert.match(sibling('epic.md'), /Unless the epic is labelled `needs-design`, ask _"slice it now\?"_/);
   });
 });
 
@@ -62,10 +72,11 @@ describe('build-up-spec grounding and rollout', () => {
     for (const skill of ['draft-prd', 'draft-issue']) {
       assert.match(readAtomic(`${skill}/SKILL.md`), /### 6\. Ground/, `${skill} does not ground`);
     }
-    const publish = step(BUILD_UP_SPEC, '8. Preview and publish');
-    assert.match(publish, /1\. \*\*Ground\.\*\*/);
-    assert.ok(publish.indexOf('**Ground.**') < publish.indexOf('**Preview.**'));
-    assert.match(publish, /\*\*Preview\.\*\*[\s\S]*corrections\s+grounding made/);
+    assert.match(flat(step(BUILD_UP_SPEC, '8. Preview and publish')), /1\. \*\*Ground, target and label\*\* the item, and \*\*preview\*\* it, as \[preview\.md\]/);
+    const preview = sibling('preview.md');
+    assert.match(preview, /1\. \*\*Ground\.\*\*/);
+    assert.ok(preview.indexOf('**Ground.**') < preview.indexOf('## What it shows'));
+    assert.match(preview, /## What it shows Open with what needs the user's judgement: - the corrections grounding made/);
   });
 });
 
@@ -82,13 +93,15 @@ describe('build-up-spec asks in two places', () => {
   test('drafts requirements and framing without a round of their own', () => {
     assert.doesNotMatch(step(BUILD_UP_SPEC, '5. Draft the item'), /confirm it with the user/);
     assert.match(step(BUILD_UP_SPEC, '5. Draft the item'), /`decision needed`: keep the question, its options and its recommendation for step 8's preview/);
-    assert.match(step(BUILD_UP_SPEC, '6. Frame the outcome'), /`decision needed`: keep the question, its options and its recommendation for\s+step 8's preview/);
+    assert.match(step(BUILD_UP_SPEC, '6. Frame the outcome'), /run `outcome-framing` as \[epic\.md\]\(epic\.md\) says/);
+    assert.match(sibling('epic.md'), /`decision needed`: keep the question, its options and its recommendation for step 8's preview/);
   });
 
   test('routes a preview edit back to the step that owns it', () => {
-    const publish = step(BUILD_UP_SPEC, '8. Preview and publish');
-    assert.match(publish, /An edit goes back to the step that owns it/);
-    assert.match(publish, /publishing creates it/);
+    const publish = flat(step(BUILD_UP_SPEC, '8. Preview and publish'));
+    assert.match(publish, /An edit goes back to the step that owns it, as \[edits\.md\]/);
+    assert.match(sibling('edits.md'), /An edit goes back to the step that owns it, without a round of its own/);
+    assert.match(sibling('preview.md'), /publishing creates it/);
   });
 });
 
@@ -122,7 +135,7 @@ describe('build-up-spec runs the atomic skills', () => {
   });
 
   test('R8: hands the run folder to slice-spec on a yes to slicing', () => {
-    assert.match(step(BUILD_UP_SPEC, '8. Preview and publish'), /handing it the run folder/);
+    assert.match(sibling('epic.md'), /A yes invokes `slice-spec` on it in this conversation, handing it the run folder/);
   });
 
   test('R9: grilling appends every settled answer to the decisions file', () => {
@@ -134,7 +147,7 @@ describe('build-up-spec runs the atomic skills', () => {
     for (const name of ['survey-area', 'restate-input', 'draft-prd', 'draft-issue', 'draft-design', 'formal-model', 'outcome-framing', 'wsjf']) {
       assert.ok(requirements.includes(`\`${name}\``), name);
     }
-    assert.match(step(BUILD_UP_SPEC, '1. Read the input'), /stops before its first step/);
+    assert.match(flat(step(BUILD_UP_SPEC, '1. Read the input')), /stops before its first step/);
   });
 });
 

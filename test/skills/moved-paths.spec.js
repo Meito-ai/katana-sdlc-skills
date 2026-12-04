@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, test } from 'node:test';
+import { withSiblings } from '../helpers/skill-text.js';
 
 const SKILLS = new URL('../../src/skills/', import.meta.url);
-const setup = readFileSync(new URL('setup-katana-skills/SKILL.md', SKILLS), 'utf8');
+const setup = withSiblings('setup-katana-skills');
 
 /** `old -> new` pairs from the "Moved paths" table. */
 const oldToNewPaths = [...setup.matchAll(/^\| `(sdlc\/[^`]+)` \| `(sdlc\/[^`]+)` \|$/gm)].map(([, from, to]) => ({ from, to }));

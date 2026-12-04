@@ -30,8 +30,8 @@ CONTAINER="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
 git worktree list
 ```
 
-A single-line `git worktree list` with a `<repo>/.git` common dir is a plain clone. Follow
-[Plain clones](#plain-clones) for the teardown phase; the gate below is identical.
+A single-line `git worktree list` with a `<repo>/.git` common dir is a plain clone: its teardown
+follows [plain-clones.md](plain-clones.md); the gate below is identical.
 
 **Find the default branch**, in this order, stopping at the first that answers:
 
@@ -126,29 +126,12 @@ Take the first answer:
 
 Print one line per branch: name, verdict, and for MERGED or SQUASHED the PR number or merge commit.
 **MERGED** and **SQUASHED** proceed to teardown. **DIVERGED** and **OPEN** stop, with the resolution
-from their step. **ORPHANS** stops until Step 2f completes.
-
-### 2f. ORPHANS: what is being discarded
-
-Show exactly what disappears:
-
-```bash
-git log --oneline origin/<default-branch>..<branch>
-git diff --name-only origin/<default-branch>...<branch>
-git rev-parse <branch>        # record this SHA in the conversation: it is the recovery handle
-```
-
-Then offer three resolutions and let the user pick one:
-
-1. **Merge it, or open a PR** — preferred. Re-run the gate afterwards.
-2. **Move the valuable commits elsewhere** (cherry-pick onto another branch), then re-run the gate.
-3. **Discard deliberately** — the user names each listed file and confirms it is meant to go. Name
-   the files individually; a general go-ahead does not authorize this. Only this resolution
-   authorizes `git branch -D` in Step 3e.
+from their step. **ORPHANS** stops until a resolution in [orphans.md](orphans.md) is done.
 
 ## Step 3: Teardown
 
-Per branch that passed, in this order. `<dir>` is the worktree directory, which may differ from the
+Per branch that passed, in this order. A plain clone skips 3a to 3d, as
+[plain-clones.md](plain-clones.md) says. `<dir>` is the worktree directory, which may differ from the
 branch name.
 
 ### 3a. Show what the worktree removal destroys
@@ -202,7 +185,8 @@ git -C "$CONTAINER" branch -d <branch>
 `-d` refuses an unmerged branch, which is a second line of defence behind the gate. **A refusal here
 means the gate's verdict and git's view disagree** — re-run Step 2d rather than reaching for `-D`.
 
-`-D` is authorized by exactly one thing: resolution 3 of Step 2f, with the discarded files named.
+`-D` is authorized by exactly one thing: resolution 3 of [orphans.md](orphans.md), with the discarded
+files named.
 Record `git rev-parse <branch>` before deleting, so the work is recoverable from the dangling pool.
 
 ### 3f. Delete the remote branch and its tracking ref
@@ -234,40 +218,6 @@ git branch -a              # no local branch and no origin/<branch> for any reti
 
 Check the workspace file holds no entry for the retired branches. Report what was deleted, and
 restate any verdict that stopped short, so a DIVERGED or OPEN branch is not mistaken for done.
-
-## Plain clones
-
-A plain clone has one working tree and no container. Steps 3a to 3d do not apply, and neither does
-the default-branch-worktree precondition. The gate is unchanged and carries the value.
-
-`git branch -d` refuses to delete the branch that is checked out, so switch first. **This is the one
-place switching branches is correct** — a plain clone has no sibling worktrees for another session to
-hold. Require a clean working tree before switching, since a switch with local changes carries them
-onto the default branch:
-
-```bash
-git status --porcelain              # must be empty
-git switch <default-branch>
-```
-
-Then run 3e, remove the branch's run state as below, then 3f, 3g and Step 4.
-
-**Run state.** Every branch of a plain clone shares one `.git`, so what katana flows keep for a branch
-outlives it. Once 3e has deleted the branch, remove `<git-dir>/katana/<branch>/`, where katana flows
-keep a branch's run state, and each parent folder, up to and including `katana/`, left empty by that.
-`<git-dir>` is what `git rev-parse --path-format=absolute --git-dir` prints, and a `/` in the branch
-name nests:
-
-```bash
-GIT_DIR_ABS="$(git rev-parse --path-format=absolute --git-dir)"
-RUN="$GIT_DIR_ABS/katana/<branch>"
-rm -rf "$RUN"                      # absent is fine
-D="$(dirname "$RUN")"
-while [ "$D" != "$GIT_DIR_ABS" ] && rmdir "$D" 2>/dev/null; do D="$(dirname "$D")"; done
-```
-
-In a bare clone there is nothing to do: `git worktree remove` removes the worktree's own git directory,
-and the run state with it.
 
 ## Pairing
 

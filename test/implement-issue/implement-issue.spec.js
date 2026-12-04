@@ -7,6 +7,11 @@ import { describe, test } from 'node:test';
 
 const SKILL_DIR = new URL('../../src/skills/sdlc/flows/implement-issue/', import.meta.url);
 const SKILL = readFileSync(new URL('SKILL.md', SKILL_DIR), 'utf8');
+/** A sibling file the SKILL.md points to for a branch only some runs reach (MEI-230). */
+const sibling = (file) => {
+  assert.ok(SKILL.includes(`](${file}`), `SKILL.md does not point to ${file}`);
+  return readFileSync(new URL(file, SKILL_DIR), 'utf8');
+};
 
 const flat = (text) => text.replace(/\s+/g, ' ');
 
@@ -59,8 +64,9 @@ describe('requirements', () => {
   });
 });
 
-/** Every port binding in a section: `<port>` at `<path>`. */
-const bindings = (text) => [...text.matchAll(/`(output|evidence)` at `([^`]+)`/g)].map(([, port, path]) => ({ port, path }));
+/** Whether a section turns e2e evidence on: it passes `evidence`, bound by name (MEI-230). */
+const collectsEvidence = (text) => /with `evidence`/.test(text.replace(/without `evidence`/g, ''));
+const ROUTING = 'any `blocked: <reason>` stops the run and reports it';
 
 describe('verify, then review', () => {
   test('AC1: the docs update, then verify-change, then review-change, then the PR', () => {
@@ -73,15 +79,16 @@ describe('verify, then review', () => {
   test('AC1: the first verification collects evidence', () => {
     const verify = section('10. Verify');
     assert.match(verify, /`verify-change`/);
-    assert.ok(bindings(verify).some(({ port }) => port === 'evidence'), 'step 10 does not turn evidence on');
+    assert.ok(collectsEvidence(verify), 'step 10 does not turn evidence on');
   });
 
   test('the build no longer reviews; review is step 11\'s', () => {
     assert.doesNotMatch(section('8. Build'), /review|finding/i);
   });
 
-  test('AC14: a blocked verify-change stops the run with its reason', () => {
-    assert.match(section('10. Verify'), /`blocked: <reason>`[^.]*stop[^.]*report the reason/);
+  test('AC14: a blocked verify-change stops the run with its reason, by the routing default', () => {
+    assert.ok(flat(SKILL).includes(ROUTING), 'no routing default');
+    assert.doesNotMatch(section('10. Verify'), /`blocked/, 'step 10 routes blocked itself');
   });
 
   test('a failing check goes back to the build before review', () => {
@@ -89,11 +96,13 @@ describe('verify, then review', () => {
   });
 });
 
-/** The part of a step that opens with `**<label>**`, up to the next bold-labelled paragraph. */
+/** The part of a step, or of a sibling file, that opens with `**<label>**`, up to the next bold-labelled paragraph. */
 function part(title, label) {
-  const start = SKILL.indexOf(`\n## ${title}`);
-  const end = SKILL.indexOf('\n## ', start + 1);
-  const text = SKILL.slice(start, end);
+  const file = title.endsWith('.md');
+  const source = file ? sibling(title) : SKILL;
+  const start = file ? 0 : SKILL.indexOf(`\n## ${title}`);
+  const end = file ? -1 : SKILL.indexOf('\n## ', start + 1);
+  const text = source.slice(start, end === -1 ? undefined : end);
   const at = text.indexOf(`\n**${label}**`);
   assert.notEqual(at, -1, `step "${title}" has no "**${label}**" part`);
   const next = text.indexOf('\n\n**', at + 1);
@@ -102,27 +111,30 @@ function part(title, label) {
 
 describe('the review rounds', () => {
   const review = section('11. Review');
+  const rounds = flat(sibling('fix-rounds.md'));
 
   test('AC1: the first review runs before any fix round', () => {
     const first = part('11. Review', 'Round 0.');
     assert.match(first, /`review-change`/);
-    assert.ok(review.indexOf('`review-change`') < review.indexOf('`address-findings`'));
+    assert.match(part('11. Review', 'Fix rounds.'), /\[fix rounds\]\(fix-rounds\.md\)/, 'round 0 does not lead to the fix rounds');
   });
 
   test('AC2: while Important findings stay open, up to three rounds of address, verify without evidence, review since', () => {
-    const rounds = part('11. Review', 'Fix rounds.');
+    const rounds = part('fix-rounds.md', 'Fix rounds.');
     assert.match(rounds, /While an Important finding[^.]*open[^.]*at most three/);
     const order = ['`address-findings`', '`verify-change`', '`review-change`'].map((name) => rounds.indexOf(name));
     assert.ok(order.every((at) => at >= 0), 'a round misses a skill');
     assert.deepEqual([...order].sort((a, b) => a - b), order, 'a round runs its skills out of order');
     assert.match(rounds, /without `evidence`/);
-    assert.ok(!bindings(rounds).some(({ port }) => port === 'evidence'), 'a fix round collects evidence');
+    // A fix round's verification is read by step 8 and the round's review: it must not take a `-<n>` path.
+    assert.match(rounds, /`verify-change` as in step 10 but without `evidence`, writing over `<run>\/verify-change\.md` \(no `-<n>`\)/);
+    assert.ok(!collectsEvidence(rounds), 'a fix round collects evidence');
     assert.match(rounds, /`since` set to the commit the previous round reviewed/);
   });
 
   test('a fix round passes the Checks: commands and checks the implementer changed only its columns', () => {
-    const rounds = part('11. Review', 'Fix rounds.');
-    assert.match(rounds, /`checks` set to the `Checks:` commands/);
+    const rounds = part('fix-rounds.md', 'Fix rounds.');
+    assert.match(flat(SKILL), /`checks` the `Checks:` commands/, 'checks is not bound to the Checks: commands');
     assert.match(rounds, /ledger\.mjs check --before [^ ]+ --after [^ ]+ --by implementer/);
   });
 
@@ -130,42 +142,43 @@ describe('the review rounds', () => {
     const final = part('11. Review', 'Final verification.');
     assert.match(final, /When the rounds end/);
     assert.match(final, /`verify-change`/);
-    assert.ok(bindings(final).some(({ port }) => port === 'evidence'), 'the final verification collects no evidence');
+    assert.ok(collectsEvidence(final), 'the final verification collects no evidence');
   });
 
   test('AC4: Important findings open after round 3 go to the design gate as "reconsider the approach"', () => {
-    const after = part('11. Review', 'Still open after round 3.');
+    const after = part('fix-rounds.md', 'Still open after round 3.');
     assert.match(after, /Important findings stay open after the third round/);
     assert.match(after, /step 6's gate as _reconsider the approach_/);
   });
 
   test('AC5: a decision-needed finding goes to the design gate', () => {
-    const decisions = part('11. Review', 'Decision-needed findings.');
+    const decisions = part('fix-rounds.md', 'Decision-needed findings.');
     assert.match(decisions, /marked decision-needed goes to step 6's gate/);
   });
 
   test('AC5: a decision built after the gate gets a fix round, so it is reviewed and the finding escalated', () => {
-    const rounds = part('11. Review', 'Fix rounds.');
-    assert.match(rounds, /or a decision approved at the gate has been built since the last review/);
-    assert.match(part('11. Review', 'Decision-needed findings.'), /next fix round's `address-findings` records it `escalated`/);
+    assert.match(part('11. Review', 'Fix rounds.'), /or a decision approved at the gate has been built since the last review/);
+    assert.match(part('fix-rounds.md', 'Fix rounds.'), /or a decision approved at the gate has been built since the last review/);
+    assert.match(part('fix-rounds.md', 'Decision-needed findings.'), /next fix round's `address-findings` records it `escalated`/);
   });
 
   test('AC3: the final verification is skipped only when the report already holds evidence at HEAD', () => {
-    assert.match(part('11. Review', 'Final verification.'), /Skip it only when `<run>\/verification\.md` already holds evidence and is stamped with `HEAD`/);
+    assert.match(part('11. Review', 'Final verification.'), /Skip it only when `<run>\/verify-change\.md` already holds evidence and is stamped with `HEAD`/);
   });
 
   test('a failing check in a round goes back to the build, and the round\'s review covers the fix', () => {
-    assert.match(review, /failing check goes back to step 8[^.]*round's `review-change` then reviews the fix/);
+    assert.match(rounds, /failing check goes back to step 8[^.]*round's `review-change` then reviews the fix/);
   });
 
   test('each round records the commit it reviewed, so since survives a resumed session', () => {
-    assert.match(part('11. Review', 'Round 0.'), /Write the commit it reviewed to `<run>\/review-0\.commit`/);
-    assert.match(part('11. Review', 'Fix rounds.'), /read from `<run>\/review-<n-1>\.commit`/);
-    assert.match(section('Resuming'), /`<run>\/review-<n>\.commit`/);
+    assert.match(part('11. Review', 'Round 0.'), /Write the commit it reviewed to `<run>\/review-change-0\.commit`/);
+    assert.match(part('fix-rounds.md', 'Fix rounds.'), /read from `<run>\/review-change-<n-1>\.commit`/);
+    assert.match(flat(sibling('resuming.md')), /`<run>\/review-change-<n>\.commit`/);
   });
 
-  test('AC14: a blocked review-change stops the run with its reason', () => {
-    assert.match(review, /`blocked: <reason>`[^.]*stop[^.]*report the reason/);
+  test('AC14: a blocked review-change stops the run with its reason, by the routing default', () => {
+    assert.ok(flat(SKILL).includes(ROUTING), 'no routing default');
+    for (const text of [review, rounds]) assert.doesNotMatch(text, /`blocked/, 'the review routes blocked itself');
   });
 });
 
@@ -181,7 +194,8 @@ describe('the atomic skills in place of the steps (MEI-226)', () => {
   });
 
   test('R23: the formal-model question comes from draft-design and is asked once', () => {
-    assert.match(section('6. Settle the design'), /`decision needed`: its one question is _generate a formal model of this design\?_ Ask the user once/);
+    assert.match(section('6. Settle the design'), /`decision needed`: ask its formal-model question as \[the design gate\]\(design-gate\.md\) says/);
+    assert.match(flat(sibling('design-gate.md')), /`decision needed`, its one question is _generate a formal model of this design\?_ Ask the user once/);
   });
 
   test('steps 1 and 2 bind their ports in a pickup folder outside the working tree, removed after step 2', () => {
@@ -194,16 +208,17 @@ describe('the PR', () => {
   const pr = section('12. Open the PR');
 
   test('AC6, AC7: open-pr gets the last ledger and the final verification report', () => {
-    assert.match(pr, /`ledger` to the highest `<run>\/review-<n>\.md`/);
-    assert.match(pr, /`verification` to `<run>\/verification\.md`/);
+    assert.match(pr, /`ledger` to the highest `<run>\/review-change-<n>\.md`/);
+    assert.match(pr, /`verification` to `<run>\/verify-change\.md`/);
   });
 
   test('AC15: a blocked visual-pr stops the run with its reason, leaving the PR open', () => {
-    assert.match(pr, /`blocked: visual-pr: <reason>`: stop and report the reason, leaving the PR open/);
+    assert.match(pr, /`blocked: visual-pr: <reason>`: report it and stop, leaving the PR open as it is/);
+    assert.ok(flat(SKILL).includes(ROUTING), 'no routing default to stop the run');
   });
 
   test('R34: any other blocked hands back the branch, its base and the description', () => {
-    assert.match(pr, /hand back the branch, its base and the description at `<run>\/description\.md`/);
+    assert.match(pr, /hand back the branch, its base and the description at `<run>\/open-pr\.md`/);
   });
 
   test('passes visual-pr no run directory', () => {
@@ -212,11 +227,11 @@ describe('the PR', () => {
 });
 
 describe('a trivial change', () => {
-  const trivial = section('Trivial changes');
+  const trivial = flat(sibling('trivial.md'));
 
   test('AC9: verify-change without evidence, then one review-change round without the Spec axis', () => {
     assert.match(trivial, /`verify-change`[^.]*without `evidence`/);
-    assert.ok(!bindings(trivial).some(({ port }) => port === 'evidence'), 'the trivial path collects evidence');
+    assert.ok(!collectsEvidence(trivial), 'the trivial path collects evidence');
     assert.match(trivial, /one round of `review-change`[^.]*without `issue` or `prd`[^.]*Spec axis/);
     assert.ok(!trivial.includes('`address-findings`'), 'the trivial path runs a fix round');
   });
@@ -257,10 +272,12 @@ describe('the run folder', () => {
   });
 
   test('AC8: every port the run binds is inside the run folder', () => {
-    for (const title of ['10. Verify', '11. Review', 'Trivial changes']) {
-      const found = bindings(section(title));
-      assert.ok(found.length > 0, `${title} binds no port`);
-      for (const { port, path } of found) assert.match(path, /^<run>\//, `${title} binds ${port} outside <run>: ${path}`);
+    assert.match(flat(SKILL), /Every port lies in the \[run folder\]\(#run-folder\), `<run>`/);
+    const files = ['design-gate.md', 'fix-rounds.md', 'trivial.md', 'resuming.md', 'epics.md', 'not-ready.md', 'repo-facts.md'];
+    for (const [file, text] of [['SKILL.md', SKILL], ...files.map((file) => [file, sibling(file)])]) {
+      for (const [binding, path] of text.matchAll(/`[a-z-]+` (?:set to|at|to) `([^`]+\/[^`]*)`/g)) {
+        assert.match(path, /^<(run|pickup)>\//, `${file} binds outside <run>: ${binding}`);
+      }
     }
   });
 
@@ -271,6 +288,6 @@ describe('the run folder', () => {
 
   test('a plain clone keeps issues apart by branch, and branch-shutdown removes the folder', () => {
     assert.match(runState, /plain clone[^.]*one `\.git`/);
-    assert.match(runState, /`branch-shutdown` removes/);
+    assert.match(runState, /`branch-shutdown` removes it/);
   });
 });

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 
 // The text of wsjf and of the three flows that call it (MEI-213, AC1-AC6; MEI-225, AC3-AC8 and AC15). The atomic
@@ -8,6 +8,11 @@ import { describe, test } from 'node:test';
 const SKILLS = new URL('../../src/skills/sdlc/', import.meta.url);
 const read = (path) => readFileSync(new URL(path, SKILLS), 'utf8');
 const flat = (path) => read(path).replace(/\s+/g, ' ');
+/** A flow's SKILL.md with the sibling files it points to (MEI-230), whitespace collapsed. */
+const flow = (name) =>
+  [read(`flows/${name}/SKILL.md`), ...readdirSync(new URL(`flows/${name}/`, SKILLS))
+    .filter((file) => file.endsWith('.md') && file !== 'SKILL.md')
+    .map((file) => read(`flows/${name}/${file}`))].join('\n').replace(/\s+/g, ' ');
 
 const WSJF = flat('atomic/wsjf/SKILL.md');
 const CALLERS = ['build-up-spec', 'bug-intake', 'slice-spec'];
@@ -93,12 +98,12 @@ describe('wsjf takes its inputs as paths and gives its result through a port (ME
 
 describe('the flows that call wsjf', () => {
   for (const name of CALLERS) {
-    const text = flat(`flows/${name}/SKILL.md`);
+    const text = flow(name);
 
     test(`AC5: ${name} fetches the reference items through issue-tracker first`, () => {
       assert.match(text, /\*\*fetch the reference items\*\* through `issue-tracker`/);
       assert.match(text, /\(\*\*Search\*\*\)/);
-      assert.match(text, /references\.json/);
+      assert.match(text, /Write them to `<run>\/reference-items\.json`/);
     });
 
     test(`AC6: ${name} writes each target's and each anchor's block back`, () => {
@@ -108,14 +113,14 @@ describe('the flows that call wsjf', () => {
     });
 
     test(`MEI-225 AC15: ${name} passes wsjf its inputs as paths, binds output, and passes no run directory`, () => {
-      assert.match(text, /run `wsjf`[^.]*with those files as `reference-items` and `targets`/);
-      // MEI-226: the files sit in the flow's run folder, a temporary directory removed when the run ends.
-      assert.match(text, /`<run>\/result\.json` as `output`/);
+      // MEI-230: `reference-items`, `targets` and `output` bind by name, to files in the flow's run folder.
+      assert.match(text, /`<run>\/reference-items\.json`[^.]*`<run>\/targets\.json`[^.]*run `wsjf`/);
+      assert.match(text, /`output` to `<run>\/<skill>\.md`, ending `\.json` for a JSON file/);
       assert.doesNotMatch(text, /run-dir|run directory/);
     });
 
-    test(`${name} shows the score from result.json in its preview and sends an edit back through overrides`, () => {
-      assert.match(text, /from `<run>\/result\.json`/);
+    test(`${name} shows the score from wsjf.json in its preview and sends an edit back through overrides`, () => {
+      assert.match(text, /from `<run>\/wsjf\.json`/);
       assert.match(text, /"Showing a result" section/);
       assert.match(text, /`overrides`/);
     });
