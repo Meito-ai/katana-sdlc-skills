@@ -114,7 +114,31 @@ const marketplace = `${JSON.stringify(
   2
 )}\n`;
 
-if (!CHECK) {
+if (CHECK) {
+  const committed = existsSync(MARKETPLACE) ? readFileSync(MARKETPLACE, "utf8") : null;
+  let listed = [];
+  try {
+    listed = JSON.parse(committed ?? "{}").plugins ?? [];
+  } catch {
+    // Unparseable: reported as stale below.
+  }
+  const listedNames = new Set(listed.map((plugin) => plugin.name));
+  const skillNames = new Set(plugins.map((plugin) => plugin.name));
+
+  if (committed === null) {
+    console.error(`✗ ${MARKETPLACE} is missing.`);
+    drifted = true;
+  } else if (committed !== marketplace) {
+    for (const { name } of plugins.filter((plugin) => !listedNames.has(plugin.name))) {
+      console.error(`✗ ${name} has no entry in ${MARKETPLACE}.`);
+    }
+    for (const { name } of listed.filter((plugin) => !skillNames.has(plugin.name))) {
+      console.error(`✗ ${MARKETPLACE} lists ${name}, which is no skill under ${SKILLS_ROOT}/.`);
+    }
+    console.error(`✗ ${MARKETPLACE} is stale: it differs from what package.json ${version} and ${SKILLS_ROOT}/ give.`);
+    drifted = true;
+  }
+} else {
   mkdirSync(dirname(MARKETPLACE), { recursive: true });
   writeFileSync(MARKETPLACE, marketplace);
   console.log(`✓ ${MARKETPLACE} lists ${plugins.length} skills at v${version}`);

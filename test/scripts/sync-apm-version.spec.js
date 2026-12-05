@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
@@ -118,5 +118,27 @@ describe('sync-apm-version marketplace', () => {
         },
       ],
     });
+  });
+
+  test('--check names a skill with no entry and writes nothing', () => {
+    const repo = createRepo('0.4.7');
+    run(repo);
+    addSkill(repo, 'sdlc/atomic/open-pr');
+    const before = read(repo, MARKETPLACE);
+    const result = run(repo, '--check');
+
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /open-pr has no entry in \.claude-plugin\/marketplace\.json/);
+    assert.equal(read(repo, MARKETPLACE), before);
+  });
+
+  test('--check names an entry whose skill no longer exists', () => {
+    const repo = createRepo('0.4.7');
+    run(repo);
+    rmSync(join(repo, 'src/skills/branch-shutdown'), { recursive: true });
+    const result = run(repo, '--check');
+
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /\.claude-plugin\/marketplace\.json lists branch-shutdown, which is no skill under src\/skills/);
   });
 });
