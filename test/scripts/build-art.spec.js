@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
-import { crc32, inflateSync } from 'node:zlib';
+import { crc32, deflateSync, inflateSync } from 'node:zlib';
 
 import { composeSocial, encodePng, parseArt, rasterize, renderSvg, renderText } from '../../scripts/build-art.js';
 
@@ -74,6 +74,15 @@ function readPng(buffer) {
     at += 12 + length;
   }
   return chunks;
+}
+
+function chunk(type, data) {
+  const head = Buffer.alloc(8);
+  head.writeUInt32BE(data.length);
+  head.write(type, 4, 'latin1');
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])));
+  return Buffer.concat([head, data, crc]);
 }
 
 describe('encodePng', () => {
@@ -193,6 +202,20 @@ describe('build-art CLI', () => {
     assert.match(result.stderr, /docs\/assets\/logo\.svg/);
     assert.doesNotMatch(result.stderr, /banner\.svg/);
     assert.match(readFileSync(join(repo, 'docs/assets/logo.svg'), 'utf8'), /<rect x="1" y="0" width="2"/);
+  });
+
+  test('--check compares the PNG by its pixels, so another zlib build does not fail it', () => {
+    const repo = createRepo();
+    run(repo);
+    const path = join(repo, 'docs/assets/social-preview.png');
+    const recompressed = readPng(readFileSync(path)).map(({ type, data }) =>
+      chunk(type, type === 'IDAT' ? deflateSync(inflateSync(data), { level: 1 }) : data)
+    );
+    const png = Buffer.concat([readFileSync(path).subarray(0, 8), ...recompressed]);
+    assert.notDeepEqual(png, readFileSync(path));
+    writeFileSync(path, png);
+
+    assert.equal(run(repo, '--check').status, 0);
   });
 
   test('--check names an output that was never built', () => {
