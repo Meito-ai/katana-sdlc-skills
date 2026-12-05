@@ -94,7 +94,8 @@ action generates its description and rewrites it on every push to `main`.
 This repo is both an APM **producer** and an APM **consumer**:
 
 - **Producer** — the skills under `src/skills/` are what this repo ships. Consumers install them by
-  pinning a git tag; the repo is public, so that install needs no credentials.
+  name from the `katana` apm marketplace, each pinned to an exact git tag; the repo is public, so that
+  install needs no credentials.
 - **Consumer** — `devDependencies` in `apm.yml` are the upstream skills agents use *while working
   here*.
 
@@ -109,10 +110,11 @@ apm --version          # must report 0.32.x
 apm self-update        # or: brew upgrade apm
 ```
 
-> **Note on consumers:** a consumer on apm **< 0.16.0** cannot resolve a `ref:` range, so it must
-> pin an exact tag. Old CLIs (verified with 0.14.2) also silently strip newer lockfile fields on
-> write (the `deployments` ownership ledger, `declared_license`, `resolved_tag`, …), so `apm install`
-> there churns the lockfile until the consumer moves to 0.32.x.
+> **Note on consumers:** consumers pin an exact tag, never a range: a marketplace install rejects
+> one. The marketplace install is verified with apm 0.32.0. Old CLIs (verified with 0.14.2) also
+> silently strip newer lockfile fields on write (the `deployments` ownership ledger,
+> `declared_license`, `resolved_tag`, …), so `apm install` there churns the lockfile until the
+> consumer moves to 0.32.x.
 
 ### Layout
 
@@ -120,9 +122,9 @@ Authored skills live at **`src/skills/<name>/SKILL.md`**. Nesting under a catego
 allowed (`src/skills/<category>/<name>/SKILL.md`). A skill needs no `apm.yml` of its own — apm
 synthesises the metadata — unless it declares upstream dependencies (see below).
 
-Consumers install each skill **by its subpath** at a tag, which is what allows the source to live in
-an obvious place rather than in apm's own `.apm/skills/`. The tradeoff is that a consumer writes one
-line per skill instead of one line for the whole repo: a repo-root reference only auto-discovers
+Consumers install each skill **by its subpath** at a tag (a marketplace entry names that subpath),
+which is what allows the source to live in an obvious place rather than in apm's own `.apm/skills/`.
+The tradeoff is one install per skill instead of one for the whole repo: a repo-root reference only auto-discovers
 `.apm/skills/<name>/` once `apm.yml` carries a dependencies key, and this repo's does.
 
 **Every skill needs a self-reference** under `devDependencies` in the root `apm.yml`:
@@ -202,6 +204,7 @@ $EDITOR src/skills/<category>/<name>/SKILL.md   # frontmatter `name:` MUST equal
 $EDITOR apm.yml                                 # add: - ./src/skills/<category>/<name>
 npm run validate-skills
 apm install                                     # deploys it locally so you can use it
+node scripts/sync-apm-version.js                # adds it to .claude-plugin/marketplace.json
 $EDITOR README.md                               # its entry, and its place in the flow
 npm run readme:stamp
 npm run changeset                               # describe the change for the changelog
@@ -369,9 +372,8 @@ PR, so it is the release note. The `0.2.0` entries in `CHANGELOG.md` are the ref
 - Leave out refactors, CI and repo tooling unless they change what a consumer gets.
 - More than two points: use a list.
 
-Choose the bump from what a consumer's pin does. Consumers pin a caret range on a minor, `^0.Y.0`,
-which in 0.x admits only that minor's patches: a patch reaches them on their next `apm install`, a
-minor waits until they edit their pin.
+Choose the bump from what upgrading costs a consumer. Consumers pin an exact tag, so no release
+reaches them until they reinstall; the bump tells them whether that reinstall asks anything of them.
 
 | Bump | When |
 |---|---|
@@ -390,8 +392,9 @@ Releases are automated by `.github/workflows/release.yml` (`changesets/action`).
 
 1. After each merge to `main`, the workflow opens or refreshes one **Version Packages** PR from
    `changeset-release/main`. Its commit is `npm run version`: bump `package.json` and every
-   `apm.yml`, move the install examples' `ref:` pins (README, AGENTS.md, the skills' Markdown) to the
-   new tag, write `CHANGELOG.md`, and `apm install` so the self-references hash the new version.
+   `apm.yml`, move the install examples' `ref:` and `#vX.Y.Z` pins (README, AGENTS.md, the skills'
+   Markdown) to the new tag, regenerate the marketplace file at the new tag, write `CHANGELOG.md`,
+   and `apm install` so the self-references hash the new version.
 2. **Merge the Version PR when you want to release.** The workflow then tags the merge commit
    `vX.Y.Z` (annotated) and creates the GitHub Release, whose body is that version's
    `CHANGELOG.md` section.
@@ -411,7 +414,9 @@ and may change in a patch.
 `GITHUB_TOKEN="$(gh auth token)" npm run version` (changelog-github looks up each changeset's PR),
 commit, open and merge the PR, then in the `main` worktree `git pull --ff-only` and
 `git tag -a vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`. Tag `main` only **after** the merge: tagging
-the branch commit orphans the tag the moment a squash merge rewrites that commit.
+the branch commit orphans the tag the moment a squash merge rewrites that commit. Tag promptly: until
+the tag exists, every marketplace install fails, because consumers read the marketplace file from
+`main` and it already names the new tag.
 
 A ruleset blocks updating or deleting any `v*` tag, admins included: consumers pin tags, so a moved
 tag would silently change what they install. A wrong tag is fixed by releasing the next version, never
@@ -419,17 +424,41 @@ by re-tagging.
 
 ### How consumers install this repo
 
-One entry per skill, referencing its subpath:
+By name, from the `katana` marketplace; the registration is per machine, so `apm.yml` never records
+it and a teammate's plain `apm install` needs none:
+
+```bash
+apm marketplace add Meito-ai/katana-sdlc-skills --name katana
+apm install setup-katana-skills@katana
+apm install branch-shutdown@katana
+```
+
+Each install writes an exact-tag pin to the consumer's `apm.yml`:
+
+```yaml
+- git: https://github.com/Meito-ai/katana-sdlc-skills
+  path: src/skills/setup-katana-skills
+  ref: vX.Y.Z
+```
+
+Without the marketplace, by subpath, in either form:
+
+```bash
+apm install "Meito-ai/katana-sdlc-skills/src/skills/setup-katana-skills#v0.4.7"
+```
 
 ```yaml
 # consumer apm.yml
 dependencies:
   apm:
-    - git: Meito-ai/katana-sdlc-skills/src/skills/sdlc/flows/bare-clone-workflow
-      ref: v0.4.7                    # or "^0.4.0" on apm >= 0.16
     - git: Meito-ai/katana-sdlc-skills/src/skills/sdlc/flows/branch-shutdown
       ref: v0.4.7
 ```
+
+`setup-katana-skills` recognises all three forms. The marketplace is the generated file
+`.claude-plugin/marketplace.json`: one entry per skill under `src/skills/`, named by its frontmatter
+`name:`, at `v<package.json version>`. `scripts/sync-apm-version.js` writes it, and its `--check` (CI's
+`npm run check-version`) fails on a stale file or a skill with no entry.
 
 A bare repo-root reference deploys **nothing**: apm only auto-discovers `.apm/skills/<name>/` for a
 package whose `apm.yml` has dependencies, and this repo authors under `src/skills/` instead.
@@ -451,6 +480,7 @@ itself cannot say: always-on rules and facts about the host repo.
 | `.agents/`, `.claude/skills/` | **gitignored** | apm-generated; reproducible via `apm install --frozen` |
 | `apm_modules/`, `node_modules/` | **gitignored** | caches |
 | `docs/assets/src/` | **tracked** | authored pixel-art sources: a palette header, then one character per cell |
+| `.claude-plugin/marketplace.json` | **tracked, generated** | `node scripts/sync-apm-version.js` writes it from `src/skills/` and `package.json`; CI's `check-version` fails a hand edit |
 | `docs/assets/*.svg`, `*.png` | **tracked, generated** | `npm run art:build` writes them from `docs/assets/src/`; CI's `art:check` fails a hand edit. `social-preview.png` is uploaded by hand under Settings → General |
 
 `AGENTS.md` and `CLAUDE.md` stay **hand-authored**. `apm install` never writes them (only
