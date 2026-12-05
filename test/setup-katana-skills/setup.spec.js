@@ -166,4 +166,10 @@ describe('setup-katana-skills reads every apm.yml entry form (MEI-239)', () => {
     assert.match(install, /in the same form as setup's own entry \(\[skills\.md\]\(skills\.md\)\), with setup's ref verbatim/);
     assert.ok(!install.includes('```yaml'), 'step 5 still prints one fixed entry form');
   });
+
+  test('the moved-path migration matches and rewrites an old path in any of the three forms', () => {
+    const moved = sibling('migrations.md');
+    assert.match(moved, /An entry in any of the three forms in `skills\.md` whose `<path>` is in this table/);
+    assert.match(moved, /keeping the entry's form: the `<path>` in its `git:` value, its `path:` value or its string/);
+  });
 });
