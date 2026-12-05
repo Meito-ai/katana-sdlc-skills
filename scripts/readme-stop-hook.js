@@ -2,7 +2,7 @@
 /**
  * Claude Code Stop hook. When this branch touches src/skills/ or README.md and
  * the README is out of step with the skills (scripts/sync-readme.js), it
- * blocks the stop and tells the agent which rows to write and which skills to
+ * blocks the stop and tells the agent which entries to write and which skills to
  * re-check in the flow diagram.
  *
  * Branches that touch neither stay silent even when the README is stale: CI
@@ -36,7 +36,7 @@ function message(problems) {
     "README.md is out of step with the skills:",
     ...describe(problems).map((line) => `- ${line}`),
     "",
-    'Write each row from its SKILL.md, following "README skill rows" in AGENTS.md.',
+    'Write each entry from its SKILL.md, following "README entries" in AGENTS.md.',
     ...(recheck.length > 0
       ? [`Then check that the SDLC flow diagram still shows the place and gates of: ${recheck.map((p) => p.split("/").pop()).join(", ")}.`]
       : []),

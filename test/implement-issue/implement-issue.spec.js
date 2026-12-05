@@ -243,12 +243,12 @@ describe('a trivial change', () => {
 
 describe('the README', () => {
   const README = readFileSync(new URL('../../README.md', import.meta.url), 'utf8');
-  const row = README.split('\n').find((line) => line.startsWith('| [`implement-issue`]'));
+  const row = /^- \*\*\[`implement-issue`\][\s\S]*?(?=\n- \*\*\[|\n\n)/m.exec(README)?.[0];
   const start = README.indexOf('subgraph impl [implement-issue]');
   const diagram = README.slice(start, README.indexOf('\n  end', start));
 
-  test('AC20: the row and the diagram name the atomic skills in place of code-review', () => {
-    for (const [where, text] of [['row', row], ['diagram', diagram]]) {
+  test('AC20: the flows outline entry and the diagram name the atomic skills in place of code-review', () => {
+    for (const [where, text] of [['entry', row], ['diagram', diagram]]) {
       assert.ok(text && !text.includes('code-review'), `the ${where} still names code-review`);
       for (const name of ATOMIC) assert.ok(text.includes(name), `the ${where} does not name ${name}`);
     }
