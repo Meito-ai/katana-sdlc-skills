@@ -122,7 +122,8 @@ describe('README: each skill in one place', () => {
       if (!adapted) continue;
       const entry = entryOf(path, name);
       for (const [, owner, repo] of adapted.matchAll(/github\.com\/([\w-]+)\/([\w.-]+)/g)) {
-        const credited = entry.includes(`${owner}/${repo}`) || entry.toLowerCase().includes(owner.replace(/s$/, ''));
+        // Anthropic's skills are credited by name: their repos are not what a reader looks for.
+        const credited = entry.includes(`${owner}/${repo}`) || (owner === 'anthropics' && entry.includes('Anthropic'));
         assert.ok(credited, `${name}'s entry does not credit ${owner}/${repo}`);
       }
     }
