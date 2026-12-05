@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
-import { parseRemote, scanRepos } from '../../src/skills/setup-home-repo/scripts/inventory.mjs';
+import { parseRemote, scanRepos } from '../../src/skills/setup-factory-repo/scripts/inventory.mjs';
 
 // A real git call, used to build fixtures and as the default runner the script exercises them with.
 function git(cwd, ...args) {
@@ -35,7 +35,7 @@ function initRepo(dir, { remote } = {}) {
 }
 
 function tempRoot() {
-  return mkdtempSync(join(tmpdir(), 'home-repo-inventory-'));
+  return mkdtempSync(join(tmpdir(), 'factory-repo-inventory-'));
 }
 
 describe('parseRemote', () => {

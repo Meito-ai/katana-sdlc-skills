@@ -4,9 +4,9 @@
 # installed a skill by subpath, while a dependency declared here did.
 #
 # `version:` is kept equal to package.json by scripts/sync-apm-version.js.
-name: setup-home-repo
+name: setup-factory-repo
 version: 0.4.5
-description: Inventory a team's repos and build or refresh a Home Repo for them
+description: Inventory a team's repos and build or refresh a factory repo for them
 license: MIT
 
 # Every decision in this skill goes through grilling; SKILL.md states the same requirement in prose,

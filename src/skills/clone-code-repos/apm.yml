@@ -4,9 +4,9 @@
 # installed a skill by subpath, while a dependency declared here did.
 #
 # `version:` is kept equal to package.json by scripts/sync-apm-version.js.
-name: clone-home-repos
+name: clone-code-repos
 version: 0.4.5
-description: Clone or place every repo a Home Repo points at beside it
+description: Clone or place every repo a factory repo points at beside it
 license: MIT
 
 # The plan in step 2 goes through grilling; SKILL.md states the same requirement in prose, because a

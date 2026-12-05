@@ -1,10 +1,10 @@
 ---
-name: setup-home-repo
-description: "Build or refresh a Home Repo: inventory a team's repos, settle decisions, show one plan for approval, then move shared skills and docs in, remove the copies from each child repo, and commit locally."
+name: setup-factory-repo
+description: "Build or refresh a factory repo: inventory a team's repos, settle decisions, show one plan for approval, then move shared skills and docs in, remove the copies from each child repo, and commit locally."
 disable-model-invocation: true
 ---
 
-# Setup Home Repo
+# Setup Factory Repo
 
 One repo holding the skills, `AGENTS.md` and shared docs a team's agents need everywhere, with
 pointers to every other repo. Run this from the folder that holds a team's repos. Nothing is
@@ -12,6 +12,10 @@ pushed, and nothing is written before the user approves the plan.
 
 Install this skill user-scope (`apm install -g`), not into a project's own `apm.yml`: it runs from a
 folder that holds repos, not from inside one.
+
+Implements the "Home Repo" pattern from
+[aihero.dev/the-home-repo-pattern](https://www.aihero.dev/the-home-repo-pattern), under this repo's
+own name for it: a factory repo.
 
 ## Requirements
 
@@ -24,8 +28,8 @@ folder that holds repos, not from inside one.
 
 ## Pointer format
 
-The Home Repo's `AGENTS.md` carries one managed block, between `<!-- home-repo:start -->` and
-`<!-- home-repo:end -->`: a `## Other Repos` heading, then one pointer line per chosen repo -- or,
+The factory repo's `AGENTS.md` carries one managed block, between `<!-- factory-repo:start -->` and
+`<!-- factory-repo:end -->`: a `## Other Repos` heading, then one pointer line per chosen repo -- or,
 past about 20 repos, one `## Other Repos` heading per area file under `docs/repos/`, linked from the
 block instead -- then a `## Working in another repo` section.
 
@@ -43,21 +47,21 @@ commit in the last 90 days (say "likely stale").
 node <skill-dir>/scripts/inventory.mjs <folder>
 ```
 
-Read [existing-home-repo.md](existing-home-repo.md) first when the folder already holds a repo named
-`<org>-factory`, a repo tagged `home-repo` in its own `apm.yml` `keywords:`, or when this run is a
-rerun on one: it changes what "new" means below.
+Read [existing-factory-repo.md](existing-factory-repo.md) first when the folder already holds a repo
+named `<org>-factory`, a repo tagged `factory-repo` in its own `apm.yml` `keywords:`, or when this
+run is a rerun on one: it changes what "new" means below.
 
 Settle, through `grilling`, in this order, leading with the recommendation:
 
 1. **Repos in or out.** List every entry the script found, with its remote, visibility, last commit
    date and layout. Recommend all in.
-2. **The Home Repo's name, and new or adopted.** Default `<org>-factory`, `<org>` the chosen repos'
-   majority remote owner, lowercased. No majority: ask. A repo [existing-home-repo.md](existing-home-repo.md)
-   flagged: offer to adopt it.
+2. **The factory repo's name, and new or adopted.** Default `<org>-factory`, `<org>` the chosen
+   repos' majority remote owner, lowercased. No majority: ask. A repo
+   [existing-factory-repo.md](existing-factory-repo.md) flagged: offer to adopt it.
 3. **Personal or shared with a team.**
 4. **Harnesses.** The apm `targets:` this team runs (`agent-skills` plus one per harness picked).
 
-Done when every listed repo has an in/out answer, and the Home Repo has a name, a new-or-adopted
+Done when every listed repo has an in/out answer, and the factory repo has a name, a new-or-adopted
 answer, an owner and its targets.
 
 ## 2. Inventory the material
@@ -75,7 +79,7 @@ Sort each item into exactly one bucket:
 - **repo-specific** -- a hook, script or CI step in that repo reads it by path; it never moves, even
   if a near-identical copy exists elsewhere;
 - **installed** -- it came from a package manager or marketplace, not authored in the repo; it stays
-  where it is and is declared in the Home Repo's manifest instead (see
+  where it is and is declared in the factory repo's manifest instead (see
   [apm-manifest.md](apm-manifest.md)).
 
 Done when every found item has exactly one bucket, and every duplicate has its newest copy marked.
@@ -85,35 +89,36 @@ Done when every found item has exactly one bucket, and every duplicate has its n
 Show, and let the user edit before anything is written:
 
 - one table, every item with its current location and its destination (shared and duplicate items:
-  the Home Repo, one copy; repo-specific: stays; installed: stays installed, declared in the
+  the factory repo, one copy; repo-specific: stays; installed: stays installed, declared in the
   manifest);
 - the lines each child repo loses: the moved item itself, and any line in that repo's own
   `AGENTS.md` / `CLAUDE.md` that pointed at it;
-- the user-level items to remove once the Home Repo holds them;
+- the user-level items to remove once the factory repo holds them;
 - the apm manifest changes, from [apm-manifest.md](apm-manifest.md), with any pin conflict settled
   as its own decision;
-- the full `AGENTS.md` the Home Repo will get, from [agents-md-template.md](agents-md-template.md),
+- the full `AGENTS.md` the factory repo will get, from [agents-md-template.md](agents-md-template.md),
   split into area files past about 20 chosen repos, as [area-pointers.md](area-pointers.md) says.
 
 Done when the user approves the table and the `AGENTS.md` text. Nothing is written before this.
 
 ## 4. Apply it
 
-1. **The Home Repo.** `git init` (or work in the adopted repo); write `apm.yml` (the targets from
+1. **The factory repo.** `git init` (or work in the adopted repo); write `apm.yml` (the targets from
    step 1, the manifest from [apm-manifest.md](apm-manifest.md)) and the agreed `AGENTS.md`;
    `CLAUDE.md` holding only `@AGENTS.md`; moved skills land whole, folder and all, in apm's local
    skill folder; moved docs land under `docs/`; run `apm install`; commit locally.
 2. **Each child repo**, one at a time: a new worktree on a new branch (that repo's own naming
-   convention from its `AGENTS.md`, else `home-repo-move`) that deletes the moved items and the
+   convention from its `AGENTS.md`, else `factory-repo-move`) that deletes the moved items and the
    lines that pointed at them, drops their apm entries and reruns `apm install` when the repo uses
    apm; commit locally on that branch. The repo's current checkout is never touched.
-3. **User-level removals.** Only after the Home Repo's commit, and only the rows the user approved:
-   remove each user-level authored copy. Leave anything a package manager or marketplace installed.
+3. **User-level removals.** Only after the factory repo's commit, and only the rows the user
+   approved: remove each user-level authored copy. Leave anything a package manager or marketplace
+   installed.
 4. **Never**: push, create a remote, or open a PR. Print the command to create one:
    `gh repo create <org>/<name> --private`.
 
-Done when the Home Repo holds one local commit, every child repo's removal is committed on its own
-branch, and no remote was touched.
+Done when the factory repo holds one local commit, every child repo's removal is committed on its
+own branch, and no remote was touched.
 
 ## 5. Report
 

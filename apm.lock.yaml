@@ -180,28 +180,28 @@ dependencies:
   source: local
   local_path: ./src/skills/sdlc/atomic/check-ready
   is_dev: true
-- repo_url: _local/clone-home-repos
-  name: clone-home-repos
+- repo_url: _local/clone-code-repos
+  name: clone-code-repos
   version: 0.4.5
   package_type: hybrid
   deployed_files:
-  - .agents/skills/clone-home-repos
-  - .agents/skills/clone-home-repos/SKILL.md
-  - .agents/skills/clone-home-repos/apm.yml
-  - .agents/skills/clone-home-repos/scripts/inventory.mjs
-  - .claude/skills/clone-home-repos
-  - .claude/skills/clone-home-repos/SKILL.md
-  - .claude/skills/clone-home-repos/apm.yml
-  - .claude/skills/clone-home-repos/scripts/inventory.mjs
+  - .agents/skills/clone-code-repos
+  - .agents/skills/clone-code-repos/SKILL.md
+  - .agents/skills/clone-code-repos/apm.yml
+  - .agents/skills/clone-code-repos/scripts/inventory.mjs
+  - .claude/skills/clone-code-repos
+  - .claude/skills/clone-code-repos/SKILL.md
+  - .claude/skills/clone-code-repos/apm.yml
+  - .claude/skills/clone-code-repos/scripts/inventory.mjs
   deployed_file_hashes:
-    .agents/skills/clone-home-repos/SKILL.md: sha256:28e4d9977ac57b85e879742f2fed754c7a4798f45c3e20ff1db25e8e080d5a7a
-    .agents/skills/clone-home-repos/apm.yml: sha256:665e0b27a089eccc9ef046893b0526826c85ea362111b11dec48380d416b73b3
-    .agents/skills/clone-home-repos/scripts/inventory.mjs: sha256:f9b7a7ab1f5f6f465d2f2878cfcd0429dda127d132e9cfe87eb5f7712ec7ad0c
-    .claude/skills/clone-home-repos/SKILL.md: sha256:28e4d9977ac57b85e879742f2fed754c7a4798f45c3e20ff1db25e8e080d5a7a
-    .claude/skills/clone-home-repos/apm.yml: sha256:665e0b27a089eccc9ef046893b0526826c85ea362111b11dec48380d416b73b3
-    .claude/skills/clone-home-repos/scripts/inventory.mjs: sha256:f9b7a7ab1f5f6f465d2f2878cfcd0429dda127d132e9cfe87eb5f7712ec7ad0c
+    .agents/skills/clone-code-repos/SKILL.md: sha256:3eb6532dbd83262742d04ace21a5b227cec66c85977d0be4fd2a56de3417a674
+    .agents/skills/clone-code-repos/apm.yml: sha256:c4cd895127d329b82811bd5d8c21dba25d55de3ea86dfb5c7c18833c4b300c0d
+    .agents/skills/clone-code-repos/scripts/inventory.mjs: sha256:e8c3519687e7d12e1403ea579617bfd74c781c5e0091e8628866166a1841a442
+    .claude/skills/clone-code-repos/SKILL.md: sha256:3eb6532dbd83262742d04ace21a5b227cec66c85977d0be4fd2a56de3417a674
+    .claude/skills/clone-code-repos/apm.yml: sha256:c4cd895127d329b82811bd5d8c21dba25d55de3ea86dfb5c7c18833c4b300c0d
+    .claude/skills/clone-code-repos/scripts/inventory.mjs: sha256:e8c3519687e7d12e1403ea579617bfd74c781c5e0091e8628866166a1841a442
   source: local
-  local_path: ./src/skills/clone-home-repos
+  local_path: ./src/skills/clone-code-repos
   is_dev: true
   declared_license: MIT
 - repo_url: _local/draft-design
@@ -632,44 +632,44 @@ dependencies:
   source: local
   local_path: ./src/skills/sdlc/atomic/review-change
   is_dev: true
-- repo_url: _local/setup-home-repo
-  name: setup-home-repo
+- repo_url: _local/setup-factory-repo
+  name: setup-factory-repo
   version: 0.4.5
   package_type: hybrid
   deployed_files:
-  - .agents/skills/setup-home-repo
-  - .agents/skills/setup-home-repo/SKILL.md
-  - .agents/skills/setup-home-repo/agents-md-template.md
-  - .agents/skills/setup-home-repo/apm-manifest.md
-  - .agents/skills/setup-home-repo/apm.yml
-  - .agents/skills/setup-home-repo/area-pointers.md
-  - .agents/skills/setup-home-repo/existing-home-repo.md
-  - .agents/skills/setup-home-repo/scripts/inventory.mjs
-  - .claude/skills/setup-home-repo
-  - .claude/skills/setup-home-repo/SKILL.md
-  - .claude/skills/setup-home-repo/agents-md-template.md
-  - .claude/skills/setup-home-repo/apm-manifest.md
-  - .claude/skills/setup-home-repo/apm.yml
-  - .claude/skills/setup-home-repo/area-pointers.md
-  - .claude/skills/setup-home-repo/existing-home-repo.md
-  - .claude/skills/setup-home-repo/scripts/inventory.mjs
+  - .agents/skills/setup-factory-repo
+  - .agents/skills/setup-factory-repo/SKILL.md
+  - .agents/skills/setup-factory-repo/agents-md-template.md
+  - .agents/skills/setup-factory-repo/apm-manifest.md
+  - .agents/skills/setup-factory-repo/apm.yml
+  - .agents/skills/setup-factory-repo/area-pointers.md
+  - .agents/skills/setup-factory-repo/existing-factory-repo.md
+  - .agents/skills/setup-factory-repo/scripts/inventory.mjs
+  - .claude/skills/setup-factory-repo
+  - .claude/skills/setup-factory-repo/SKILL.md
+  - .claude/skills/setup-factory-repo/agents-md-template.md
+  - .claude/skills/setup-factory-repo/apm-manifest.md
+  - .claude/skills/setup-factory-repo/apm.yml
+  - .claude/skills/setup-factory-repo/area-pointers.md
+  - .claude/skills/setup-factory-repo/existing-factory-repo.md
+  - .claude/skills/setup-factory-repo/scripts/inventory.mjs
   deployed_file_hashes:
-    .agents/skills/setup-home-repo/SKILL.md: sha256:c8797a4a383e7970ef4d464a66b1692c21aea6dd70348e8cdecb25040f372b47
-    .agents/skills/setup-home-repo/agents-md-template.md: sha256:7590d41cf416972d04194fcf56125b86f6e8380540f107db75bf5b497d70a0fd
-    .agents/skills/setup-home-repo/apm-manifest.md: sha256:f5200b720139f83c28431f743a2fa642ef3b07bca79c92ac352c48e055a7bb17
-    .agents/skills/setup-home-repo/apm.yml: sha256:1f2fea2217f9c6e82cc3ac9a342b0dec7a1a92005fb28da3832a40588f9b732a
-    .agents/skills/setup-home-repo/area-pointers.md: sha256:a67835a9ed638291b015a3d23500e873eda7ca1780d9d62590c9a93c1499ecf2
-    .agents/skills/setup-home-repo/existing-home-repo.md: sha256:54d1ac293799f15919bc44bdd6645cdec0eea0b2a376ca92fe0d2b0692994095
-    .agents/skills/setup-home-repo/scripts/inventory.mjs: sha256:f9b7a7ab1f5f6f465d2f2878cfcd0429dda127d132e9cfe87eb5f7712ec7ad0c
-    .claude/skills/setup-home-repo/SKILL.md: sha256:c8797a4a383e7970ef4d464a66b1692c21aea6dd70348e8cdecb25040f372b47
-    .claude/skills/setup-home-repo/agents-md-template.md: sha256:7590d41cf416972d04194fcf56125b86f6e8380540f107db75bf5b497d70a0fd
-    .claude/skills/setup-home-repo/apm-manifest.md: sha256:f5200b720139f83c28431f743a2fa642ef3b07bca79c92ac352c48e055a7bb17
-    .claude/skills/setup-home-repo/apm.yml: sha256:1f2fea2217f9c6e82cc3ac9a342b0dec7a1a92005fb28da3832a40588f9b732a
-    .claude/skills/setup-home-repo/area-pointers.md: sha256:a67835a9ed638291b015a3d23500e873eda7ca1780d9d62590c9a93c1499ecf2
-    .claude/skills/setup-home-repo/existing-home-repo.md: sha256:54d1ac293799f15919bc44bdd6645cdec0eea0b2a376ca92fe0d2b0692994095
-    .claude/skills/setup-home-repo/scripts/inventory.mjs: sha256:f9b7a7ab1f5f6f465d2f2878cfcd0429dda127d132e9cfe87eb5f7712ec7ad0c
+    .agents/skills/setup-factory-repo/SKILL.md: sha256:3e6da482ae03196d4c3a0a38173c685bce784d6ae485e11b763b6845bb567ff6
+    .agents/skills/setup-factory-repo/agents-md-template.md: sha256:624ba6066c9648f5c6807b20040502e5d7faad4d3b332909df474747ff04c6fe
+    .agents/skills/setup-factory-repo/apm-manifest.md: sha256:d6210d814904528e54bda846188a6cddae26332e06c1a4f97a0810aeb4063827
+    .agents/skills/setup-factory-repo/apm.yml: sha256:2829dfc15755a056d36446ae170ec6864f3d4caf06980c45d975b7f2754e364b
+    .agents/skills/setup-factory-repo/area-pointers.md: sha256:69370b44e465e8c9e24457766d84f8b35a00c73a928c72250528a439a778ba5b
+    .agents/skills/setup-factory-repo/existing-factory-repo.md: sha256:84a98bb24d68359e64c3d4a04d7a4f64cefbdfc99f3b3c90e69fbf702f5b979e
+    .agents/skills/setup-factory-repo/scripts/inventory.mjs: sha256:e8c3519687e7d12e1403ea579617bfd74c781c5e0091e8628866166a1841a442
+    .claude/skills/setup-factory-repo/SKILL.md: sha256:3e6da482ae03196d4c3a0a38173c685bce784d6ae485e11b763b6845bb567ff6
+    .claude/skills/setup-factory-repo/agents-md-template.md: sha256:624ba6066c9648f5c6807b20040502e5d7faad4d3b332909df474747ff04c6fe
+    .claude/skills/setup-factory-repo/apm-manifest.md: sha256:d6210d814904528e54bda846188a6cddae26332e06c1a4f97a0810aeb4063827
+    .claude/skills/setup-factory-repo/apm.yml: sha256:2829dfc15755a056d36446ae170ec6864f3d4caf06980c45d975b7f2754e364b
+    .claude/skills/setup-factory-repo/area-pointers.md: sha256:69370b44e465e8c9e24457766d84f8b35a00c73a928c72250528a439a778ba5b
+    .claude/skills/setup-factory-repo/existing-factory-repo.md: sha256:84a98bb24d68359e64c3d4a04d7a4f64cefbdfc99f3b3c90e69fbf702f5b979e
+    .claude/skills/setup-factory-repo/scripts/inventory.mjs: sha256:e8c3519687e7d12e1403ea579617bfd74c781c5e0091e8628866166a1841a442
   source: local
-  local_path: ./src/skills/setup-home-repo
+  local_path: ./src/skills/setup-factory-repo
   is_dev: true
   declared_license: MIT
 - repo_url: _local/setup-katana-skills
@@ -1351,40 +1351,40 @@ deployments:
   content_hash: sha256:9f1aebff1d001a61d6f011787cda6273bdb272459d2365aef9de5fc1295529a0
 - kind: project-relative
   target: agent-skills
-  value: .agents/skills/clone-home-repos
+  value: .agents/skills/clone-code-repos
   runtime: null
   scope: project
   owners:
-  - ./src/skills/clone-home-repos
-  active_owner: ./src/skills/clone-home-repos
+  - ./src/skills/clone-code-repos
+  active_owner: ./src/skills/clone-code-repos
   content_hash: null
 - kind: project-relative
   target: agent-skills
-  value: .agents/skills/clone-home-repos/SKILL.md
+  value: .agents/skills/clone-code-repos/SKILL.md
   runtime: null
   scope: project
   owners:
-  - ./src/skills/clone-home-repos
-  active_owner: ./src/skills/clone-home-repos
-  content_hash: sha256:28e4d9977ac57b85e879742f2fed754c7a4798f45c3e20ff1db25e8e080d5a7a
+  - ./src/skills/clone-code-repos
+  active_owner: ./src/skills/clone-code-repos
+  content_hash: sha256:3eb6532dbd83262742d04ace21a5b227cec66c85977d0be4fd2a56de3417a674
 - kind: project-relative
   target: agent-skills
-  value: .agents/skills/clone-home-repos/apm.yml
+  value: .agents/skills/clone-code-repos/apm.yml
   runtime: null
   scope: project
   owners:
-  - ./src/skills/clone-home-repos
-  active_owner: ./src/skills/clone-home-repos
-  content_hash: sha256:665e0b27a089eccc9ef046893b0526826c85ea362111b11dec48380d416b73b3
+  - ./src/skills/clone-code-repos
+  active_owner: ./src/skills/clone-code-repos
+  content_hash: sha256:c4cd895127d329b82811bd5d8c21dba25d55de3ea86dfb5c7c18833c4b300c0d
 - kind: project-relative
   target: agent-skills
-  value: .agents/skills/clone-home-repos/scripts/inventory.mjs
+  value: .agents/skills/clone-code-repos/scripts/inventory.mjs
   runtime: null
   scope: project
   owners:
-  - ./src/skills/clone-home-repos
-  active_owner: ./src/skills/clone-home-repos
-  content_hash: sha256:f9b7a7ab1f5f6f465d2f2878cfcd0429dda127d132e9cfe87eb5f7712ec7ad0c
+  - ./src/skills/clone-code-repos
+  active_owner: ./src/skills/clone-code-repos
+  content_hash: sha256:e8c3519687e7d12e1403ea579617bfd74c781c5e0091e8628866166a1841a442
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/code-review
@@ -2386,76 +2386,76 @@ deployments:
   content_hash: sha256:769978eeb37c31c2111419f5fb833d7fdba28edef639471e47f361bb5555b2ad
 - kind: project-relative
   target: agent-skills
-  value: .agents/skills/setup-home-repo
+  value: .agents/skills/setup-factory-repo
   runtime: null
   scope: project
   owners:
-  - ./src/skills/setup-home-repo
-  active_owner: ./src/skills/setup-home-repo
+  - ./src/skills/setup-factory-repo
+  active_owner: ./src/skills/setup-factory-repo
   content_hash: null
 - kind: project-relative
   target: agent-skills
-  value: .agents/skills/setup-home-repo/SKILL.md
+  value: .agents/skills/setup-factory-repo/SKILL.md
   runtime: null
   scope: project
   owners:
-  - ./src/skills/setup-home-repo
-  active_owner: ./src/skills/setup-home-repo
-  content_hash: sha256:c8797a4a383e7970ef4d464a66b1692c21aea6dd70348e8cdecb25040f372b47
+  - ./src/skills/setup-factory-repo
+  active_owner: ./src/skills/setup-factory-repo
+  content_hash: sha256:3e6da482ae03196d4c3a0a38173c685bce784d6ae485e11b763b6845bb567ff6
 - kind: project-relative
   target: agent-skills
-  value: .agents/skills/setup-home-repo/agents-md-template.md
+  value: .agents/skills/setup-factory-repo/agents-md-template.md
   runtime: null
   scope: project
   owners:
-  - ./src/skills/setup-home-repo
-  active_owner: ./src/skills/setup-home-repo
-  content_hash: sha256:7590d41cf416972d04194fcf56125b86f6e8380540f107db75bf5b497d70a0fd
+  - ./src/skills/setup-factory-repo
+  active_owner: ./src/skills/setup-factory-repo
+  content_hash: sha256:624ba6066c9648f5c6807b20040502e5d7faad4d3b332909df474747ff04c6fe
 - kind: project-relative
   target: agent-skills
-  value: .agents/skills/setup-home-repo/apm-manifest.md
+  value: .agents/skills/setup-factory-repo/apm-manifest.md
   runtime: null
   scope: project
   owners:
-  - ./src/skills/setup-home-repo
-  active_owner: ./src/skills/setup-home-repo
-  content_hash: sha256:f5200b720139f83c28431f743a2fa642ef3b07bca79c92ac352c48e055a7bb17
+  - ./src/skills/setup-factory-repo
+  active_owner: ./src/skills/setup-factory-repo
+  content_hash: sha256:d6210d814904528e54bda846188a6cddae26332e06c1a4f97a0810aeb4063827
 - kind: project-relative
   target: agent-skills
-  value: .agents/skills/setup-home-repo/apm.yml
+  value: .agents/skills/setup-factory-repo/apm.yml
   runtime: null
   scope: project
   owners:
-  - ./src/skills/setup-home-repo
-  active_owner: ./src/skills/setup-home-repo
-  content_hash: sha256:1f2fea2217f9c6e82cc3ac9a342b0dec7a1a92005fb28da3832a40588f9b732a
+  - ./src/skills/setup-factory-repo
+  active_owner: ./src/skills/setup-factory-repo
+  content_hash: sha256:2829dfc15755a056d36446ae170ec6864f3d4caf06980c45d975b7f2754e364b
 - kind: project-relative
   target: agent-skills
-  value: .agents/skills/setup-home-repo/area-pointers.md
+  value: .agents/skills/setup-factory-repo/area-pointers.md
   runtime: null
   scope: project
   owners:
-  - ./src/skills/setup-home-repo
-  active_owner: ./src/skills/setup-home-repo
-  content_hash: sha256:a67835a9ed638291b015a3d23500e873eda7ca1780d9d62590c9a93c1499ecf2
+  - ./src/skills/setup-factory-repo
+  active_owner: ./src/skills/setup-factory-repo
+  content_hash: sha256:69370b44e465e8c9e24457766d84f8b35a00c73a928c72250528a439a778ba5b
 - kind: project-relative
   target: agent-skills
-  value: .agents/skills/setup-home-repo/existing-home-repo.md
+  value: .agents/skills/setup-factory-repo/existing-factory-repo.md
   runtime: null
   scope: project
   owners:
-  - ./src/skills/setup-home-repo
-  active_owner: ./src/skills/setup-home-repo
-  content_hash: sha256:54d1ac293799f15919bc44bdd6645cdec0eea0b2a376ca92fe0d2b0692994095
+  - ./src/skills/setup-factory-repo
+  active_owner: ./src/skills/setup-factory-repo
+  content_hash: sha256:84a98bb24d68359e64c3d4a04d7a4f64cefbdfc99f3b3c90e69fbf702f5b979e
 - kind: project-relative
   target: agent-skills
-  value: .agents/skills/setup-home-repo/scripts/inventory.mjs
+  value: .agents/skills/setup-factory-repo/scripts/inventory.mjs
   runtime: null
   scope: project
   owners:
-  - ./src/skills/setup-home-repo
-  active_owner: ./src/skills/setup-home-repo
-  content_hash: sha256:f9b7a7ab1f5f6f465d2f2878cfcd0429dda127d132e9cfe87eb5f7712ec7ad0c
+  - ./src/skills/setup-factory-repo
+  active_owner: ./src/skills/setup-factory-repo
+  content_hash: sha256:e8c3519687e7d12e1403ea579617bfd74c781c5e0091e8628866166a1841a442
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/setup-katana-skills
@@ -3178,40 +3178,40 @@ deployments:
   content_hash: sha256:9f1aebff1d001a61d6f011787cda6273bdb272459d2365aef9de5fc1295529a0
 - kind: project-relative
   target: claude
-  value: .claude/skills/clone-home-repos
+  value: .claude/skills/clone-code-repos
   runtime: null
   scope: project
   owners:
-  - ./src/skills/clone-home-repos
-  active_owner: ./src/skills/clone-home-repos
+  - ./src/skills/clone-code-repos
+  active_owner: ./src/skills/clone-code-repos
   content_hash: null
 - kind: project-relative
   target: claude
-  value: .claude/skills/clone-home-repos/SKILL.md
+  value: .claude/skills/clone-code-repos/SKILL.md
   runtime: null
   scope: project
   owners:
-  - ./src/skills/clone-home-repos
-  active_owner: ./src/skills/clone-home-repos
-  content_hash: sha256:28e4d9977ac57b85e879742f2fed754c7a4798f45c3e20ff1db25e8e080d5a7a
+  - ./src/skills/clone-code-repos
+  active_owner: ./src/skills/clone-code-repos
+  content_hash: sha256:3eb6532dbd83262742d04ace21a5b227cec66c85977d0be4fd2a56de3417a674
 - kind: project-relative
   target: claude
-  value: .claude/skills/clone-home-repos/apm.yml
+  value: .claude/skills/clone-code-repos/apm.yml
   runtime: null
   scope: project
   owners:
-  - ./src/skills/clone-home-repos
-  active_owner: ./src/skills/clone-home-repos
-  content_hash: sha256:665e0b27a089eccc9ef046893b0526826c85ea362111b11dec48380d416b73b3
+  - ./src/skills/clone-code-repos
+  active_owner: ./src/skills/clone-code-repos
+  content_hash: sha256:c4cd895127d329b82811bd5d8c21dba25d55de3ea86dfb5c7c18833c4b300c0d
 - kind: project-relative
   target: claude
-  value: .claude/skills/clone-home-repos/scripts/inventory.mjs
+  value: .claude/skills/clone-code-repos/scripts/inventory.mjs
   runtime: null
   scope: project
   owners:
-  - ./src/skills/clone-home-repos
-  active_owner: ./src/skills/clone-home-repos
-  content_hash: sha256:f9b7a7ab1f5f6f465d2f2878cfcd0429dda127d132e9cfe87eb5f7712ec7ad0c
+  - ./src/skills/clone-code-repos
+  active_owner: ./src/skills/clone-code-repos
+  content_hash: sha256:e8c3519687e7d12e1403ea579617bfd74c781c5e0091e8628866166a1841a442
 - kind: project-relative
   target: claude
   value: .claude/skills/code-review
@@ -4213,76 +4213,76 @@ deployments:
   content_hash: sha256:769978eeb37c31c2111419f5fb833d7fdba28edef639471e47f361bb5555b2ad
 - kind: project-relative
   target: claude
-  value: .claude/skills/setup-home-repo
+  value: .claude/skills/setup-factory-repo
   runtime: null
   scope: project
   owners:
-  - ./src/skills/setup-home-repo
-  active_owner: ./src/skills/setup-home-repo
+  - ./src/skills/setup-factory-repo
+  active_owner: ./src/skills/setup-factory-repo
   content_hash: null
 - kind: project-relative
   target: claude
-  value: .claude/skills/setup-home-repo/SKILL.md
+  value: .claude/skills/setup-factory-repo/SKILL.md
   runtime: null
   scope: project
   owners:
-  - ./src/skills/setup-home-repo
-  active_owner: ./src/skills/setup-home-repo
-  content_hash: sha256:c8797a4a383e7970ef4d464a66b1692c21aea6dd70348e8cdecb25040f372b47
+  - ./src/skills/setup-factory-repo
+  active_owner: ./src/skills/setup-factory-repo
+  content_hash: sha256:3e6da482ae03196d4c3a0a38173c685bce784d6ae485e11b763b6845bb567ff6
 - kind: project-relative
   target: claude
-  value: .claude/skills/setup-home-repo/agents-md-template.md
+  value: .claude/skills/setup-factory-repo/agents-md-template.md
   runtime: null
   scope: project
   owners:
-  - ./src/skills/setup-home-repo
-  active_owner: ./src/skills/setup-home-repo
-  content_hash: sha256:7590d41cf416972d04194fcf56125b86f6e8380540f107db75bf5b497d70a0fd
+  - ./src/skills/setup-factory-repo
+  active_owner: ./src/skills/setup-factory-repo
+  content_hash: sha256:624ba6066c9648f5c6807b20040502e5d7faad4d3b332909df474747ff04c6fe
 - kind: project-relative
   target: claude
-  value: .claude/skills/setup-home-repo/apm-manifest.md
+  value: .claude/skills/setup-factory-repo/apm-manifest.md
   runtime: null
   scope: project
   owners:
-  - ./src/skills/setup-home-repo
-  active_owner: ./src/skills/setup-home-repo
-  content_hash: sha256:f5200b720139f83c28431f743a2fa642ef3b07bca79c92ac352c48e055a7bb17
+  - ./src/skills/setup-factory-repo
+  active_owner: ./src/skills/setup-factory-repo
+  content_hash: sha256:d6210d814904528e54bda846188a6cddae26332e06c1a4f97a0810aeb4063827
 - kind: project-relative
   target: claude
-  value: .claude/skills/setup-home-repo/apm.yml
+  value: .claude/skills/setup-factory-repo/apm.yml
   runtime: null
   scope: project
   owners:
-  - ./src/skills/setup-home-repo
-  active_owner: ./src/skills/setup-home-repo
-  content_hash: sha256:1f2fea2217f9c6e82cc3ac9a342b0dec7a1a92005fb28da3832a40588f9b732a
+  - ./src/skills/setup-factory-repo
+  active_owner: ./src/skills/setup-factory-repo
+  content_hash: sha256:2829dfc15755a056d36446ae170ec6864f3d4caf06980c45d975b7f2754e364b
 - kind: project-relative
   target: claude
-  value: .claude/skills/setup-home-repo/area-pointers.md
+  value: .claude/skills/setup-factory-repo/area-pointers.md
   runtime: null
   scope: project
   owners:
-  - ./src/skills/setup-home-repo
-  active_owner: ./src/skills/setup-home-repo
-  content_hash: sha256:a67835a9ed638291b015a3d23500e873eda7ca1780d9d62590c9a93c1499ecf2
+  - ./src/skills/setup-factory-repo
+  active_owner: ./src/skills/setup-factory-repo
+  content_hash: sha256:69370b44e465e8c9e24457766d84f8b35a00c73a928c72250528a439a778ba5b
 - kind: project-relative
   target: claude
-  value: .claude/skills/setup-home-repo/existing-home-repo.md
+  value: .claude/skills/setup-factory-repo/existing-factory-repo.md
   runtime: null
   scope: project
   owners:
-  - ./src/skills/setup-home-repo
-  active_owner: ./src/skills/setup-home-repo
-  content_hash: sha256:54d1ac293799f15919bc44bdd6645cdec0eea0b2a376ca92fe0d2b0692994095
+  - ./src/skills/setup-factory-repo
+  active_owner: ./src/skills/setup-factory-repo
+  content_hash: sha256:84a98bb24d68359e64c3d4a04d7a4f64cefbdfc99f3b3c90e69fbf702f5b979e
 - kind: project-relative
   target: claude
-  value: .claude/skills/setup-home-repo/scripts/inventory.mjs
+  value: .claude/skills/setup-factory-repo/scripts/inventory.mjs
   runtime: null
   scope: project
   owners:
-  - ./src/skills/setup-home-repo
-  active_owner: ./src/skills/setup-home-repo
-  content_hash: sha256:f9b7a7ab1f5f6f465d2f2878cfcd0429dda127d132e9cfe87eb5f7712ec7ad0c
+  - ./src/skills/setup-factory-repo
+  active_owner: ./src/skills/setup-factory-repo
+  content_hash: sha256:e8c3519687e7d12e1403ea579617bfd74c781c5e0091e8628866166a1841a442
 - kind: project-relative
   target: claude
   value: .claude/skills/setup-katana-skills

@@ -14,14 +14,14 @@ that already sorts them sensibly. Each area gets one file, `docs/repos/<area>.md
 ## The managed block then holds
 
 ```markdown
-<!-- home-repo:start -->
+<!-- factory-repo:start -->
 ## Other Repos
 
 By area: [payments](docs/repos/payments.md), [platform](docs/repos/platform.md), ...
 
 ## Working in another repo
 ...
-<!-- home-repo:end -->
+<!-- factory-repo:end -->
 ```
 
 The `## Working in another repo` section stays in `AGENTS.md` itself either way: it is short and

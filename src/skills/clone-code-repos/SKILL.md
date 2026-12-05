@@ -1,13 +1,17 @@
 ---
-name: clone-home-repos
-description: "Run from a freshly cloned Home Repo: read its repo pointers and place every repo beside it, cloning missing ones and offering to move or re-clone any found elsewhere. Never pulls, pushes or deletes."
+name: clone-code-repos
+description: "Run from a freshly cloned factory repo: read its repo pointers and place every repo beside it, cloning missing ones and offering to move or re-clone any found elsewhere. Never pulls, pushes or deletes."
 disable-model-invocation: true
 ---
 
-# Clone Home Repos
+# Clone Code Repos
 
-Gets a new teammate's machine in shape to use a Home Repo: every repo it points at ends up beside
-it, at the relative path its pointers expect. Run this from inside the cloned Home Repo.
+Gets a new teammate's machine in shape to use a factory repo: every repo it points at ends up beside
+it, at the relative path its pointers expect. Run this from inside the cloned factory repo.
+
+Implements the "Home Repo" pattern from
+[aihero.dev/the-home-repo-pattern](https://www.aihero.dev/the-home-repo-pattern), under this repo's
+own name for it: a factory repo.
 
 ## Requirements
 
@@ -19,8 +23,8 @@ it, at the relative path its pointers expect. Run this from inside the cloned Ho
 
 ## Pointer format
 
-The Home Repo's `AGENTS.md` carries one managed block, between `<!-- home-repo:start -->` and
-`<!-- home-repo:end -->`: a `## Other Repos` heading, then one pointer line per chosen repo -- or,
+The factory repo's `AGENTS.md` carries one managed block, between `<!-- factory-repo:start -->` and
+`<!-- factory-repo:end -->`: a `## Other Repos` heading, then one pointer line per chosen repo -- or,
 past about 20 repos, one `## Other Repos` heading per area file under `docs/repos/`, linked from the
 block instead -- then a `## Working in another repo` section.
 
@@ -43,9 +47,9 @@ pointer lines the same way. For each pointer line, note the name, the relative p
 node <skill-dir>/scripts/inventory.mjs ..
 ```
 
-reports every git repo already beside the Home Repo, the same way `setup-home-repo` does. Match
-each pointer to a scan entry by remote URL, not by path, so a repo already cloned under a different
-directory name is still found.
+reports every git repo already beside the factory repo, the same way `setup-factory-repo` does.
+Match each pointer to a scan entry by remote URL, not by path, so a repo already cloned under a
+different directory name is still found.
 
 For each pointer, settle which of these holds:
 
@@ -88,4 +92,4 @@ Done when every approved pointer has run its action.
 
 - Every pointer's outcome: already OK, cloned, moved (with `worktree repair`'s result), freshly
   cloned beside an old copy, skipped (with the reason), or a remote mismatch.
-- Paths now beside the Home Repo and ready to use.
+- Paths now beside the factory repo and ready to use.

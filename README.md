@@ -317,18 +317,18 @@ Four skills sit outside the SDLC flow.
   Pulumi in TypeScript: server groups, private network, firewalls and static IPs on one of ten providers,
   with stacks, unit tests, an optional CI workflow and a runbook. Node.js repos; never deploys. Installs
   `pulumi-overview`, `pulumi-best-practices` and `pulumi-component` from `pulumi/agent-skills` with it.
-- **[`setup-home-repo`](./src/skills/setup-home-repo)** <!-- stamp: f8b85bd6c735 --> User-invoked
-  (`/setup-home-repo`). Run from the folder holding a team's repos: inventories them, settles every
-  decision through `grilling`, then moves shared skills and docs into one Home Repo, removing the
+- **[`setup-factory-repo`](./src/skills/setup-factory-repo)** <!-- stamp: 5cbfd39c4d2f --> User-invoked
+  (`/setup-factory-repo`). Run from the folder holding a team's repos: inventories them, settles every
+  decision through `grilling`, then moves shared skills and docs into one factory repo, removing the
   copies from each child repo on its own branch and committing both locally. Never pushes. Implements
-  the Home Repo pattern from [aihero.dev/the-home-repo-pattern](https://www.aihero.dev/the-home-repo-pattern).
-  Installs `grilling` from `mattpocock/skills` with it.
-- **[`clone-home-repos`](./src/skills/clone-home-repos)** <!-- stamp: 5fdb31423dd7 --> User-invoked
-  (`/clone-home-repos`). Run from a freshly cloned Home Repo: reads its repo pointers and places every
-  repo beside it, cloning the missing ones and offering to move or re-clone any found elsewhere. Never
-  pulls, pushes or deletes. Implements the Home Repo pattern from
-  [aihero.dev/the-home-repo-pattern](https://www.aihero.dev/the-home-repo-pattern). Installs `grilling`
-  from `mattpocock/skills` with it.
+  the "Home Repo" pattern from [aihero.dev/the-home-repo-pattern](https://www.aihero.dev/the-home-repo-pattern),
+  under this repo's own name for it. Installs `grilling` from `mattpocock/skills` with it.
+- **[`clone-code-repos`](./src/skills/clone-code-repos)** <!-- stamp: 8d944aacaba2 --> User-invoked
+  (`/clone-code-repos`). Run from a freshly cloned factory repo: reads its repo pointers and places
+  every repo beside it, cloning the missing ones and offering to move or re-clone any found elsewhere.
+  Never pulls, pushes or deletes. Implements the "Home Repo" pattern from
+  [aihero.dev/the-home-repo-pattern](https://www.aihero.dev/the-home-repo-pattern), under this repo's
+  own name for it. Installs `grilling` from `mattpocock/skills` with it.
 <!-- other-skills:end -->
 
 > Some skills declare upstream dependencies (e.g. on

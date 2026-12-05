@@ -82,8 +82,8 @@ devDependencies:
     - ./src/skills/sdlc/flows/implement-issue
     - ./src/skills/setup-katana-skills
     - ./src/skills/paas/paas-pulumi-infra-setup
-    - ./src/skills/setup-home-repo
-    - ./src/skills/clone-home-repos
+    - ./src/skills/setup-factory-repo
+    - ./src/skills/clone-code-repos
 
     # Pinned by semver range; the resolved tag + commit land in apm.lock.yaml,
     # which is committed. CI runs `apm install --frozen`, so a new upstream tag
