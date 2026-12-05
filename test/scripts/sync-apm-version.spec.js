@@ -92,6 +92,28 @@ describe('sync-apm-version install examples', () => {
   });
 });
 
+describe('sync-apm-version manifest versions', () => {
+  test('--check reports an apm.yml whose version drifts from package.json, and writes nothing', () => {
+    const repo = createRepo('0.4.7');
+    run(repo);
+    writeFileSync(join(repo, 'apm.yml'), 'name: katana-sdlc-skills\nversion: 0.4.6\n');
+    const result = run(repo, '--check');
+
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /version drift: package\.json is 0\.4\.7, apm\.yml is 0\.4\.6/);
+    assert.equal(read(repo, 'apm.yml'), 'name: katana-sdlc-skills\nversion: 0.4.6\n');
+  });
+
+  test('write mode moves a drifted apm.yml to package.json\'s version', () => {
+    const repo = createRepo('0.4.7');
+    writeFileSync(join(repo, 'apm.yml'), 'name: katana-sdlc-skills\nversion: 0.4.6\n');
+    assert.equal(run(repo).status, 0);
+
+    assert.equal(read(repo, 'apm.yml'), 'name: katana-sdlc-skills\nversion: 0.4.7\n');
+    assert.equal(run(repo, '--check').status, 0);
+  });
+});
+
 const MARKETPLACE = '.claude-plugin/marketplace.json';
 const marketplace = (repo) => JSON.parse(read(repo, MARKETPLACE));
 
