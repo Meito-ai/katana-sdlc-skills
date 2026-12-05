@@ -5,7 +5,7 @@
 #
 # `version:` is kept equal to package.json by scripts/sync-apm-version.js.
 name: setup-home-repo
-version: 0.4.4
+version: 0.4.5
 description: Inventory a team's repos and build or refresh a Home Repo for them
 license: MIT
 
