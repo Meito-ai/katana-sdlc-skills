@@ -32,6 +32,8 @@ Read this in step 1. Every skill comes from `Meito-ai/katana-sdlc-skills` at `sr
 | `bug-intake` | `sdlc/flows/bug-intake` | the knowledge base and backlog lines; needs `restate-input`, `survey-area`, `reproduce-bug`, `draft-issue`, `wsjf` and `issue-tracker` | always |
 | `implement-issue` | `sdlc/flows/implement-issue` | the knowledge base, checks, e2e, mutation and formal model lines; needs `check-ready`, `triage-design`, `draft-design`, `record-adrs`, `build-issue`, `update-docs`, `verify-change`, `review-change`, `address-findings`, `open-pr` and `issue-tracker`; uses `bare-clone-workflow` and `visual-pr` when installed | always |
 | `paas-pulumi-infra-setup` | `paas/paas-pulumi-infra-setup` | none: a one-time, user-run scaffold that writes its own pointer line when run | always |
+| `setup-factory-repo` | `setup-factory-repo` | none: a user-run skill that writes the factory repo's `AGENTS.md` block and its own `apm.yml` entries; needs `grilling` from `mattpocock/skills` | `AGENTS.md` has a `<!-- factory-repo:start -->` block; anywhere else it is installed user-scope (`apm install -g`), since it runs from the folder holding the repos |
+| `clone-code-repos` | `clone-code-repos` | none: the factory repo's `AGENTS.md` already tells a newcomer to run it; needs `grilling` from `mattpocock/skills` | `AGENTS.md` has a `<!-- factory-repo:start -->` block |
 
 ## What a pick brings with it
 
@@ -42,6 +44,7 @@ Picking `build-up-spec` also picks `survey-area`, `restate-input`, `draft-prd`, 
 `triage-design`, `draft-design`, `record-adrs`, `build-issue`, `update-docs`, `verify-change`,
 `review-change`, `address-findings` and `open-pr`. Picking `draft-prd` or `draft-issue` also picks
 `draft-design`; picking `draft-design` also picks `formal-model`; picking `address-findings` or `open-pr`
-also picks `review-change`. Picking any of `build-up-spec`, `slice-spec`, `bug-intake` and
+also picks `review-change`. Picking `setup-factory-repo` also picks `clone-code-repos`, as the
+factory repo's manifest declares both. Picking any of `build-up-spec`, `slice-spec`, `bug-intake` and
 `implement-issue` also picks `issue-tracker`. A skill that a picked skill needs stays picked: when the
 user unselects one, name the skill that needs it.

@@ -99,3 +99,41 @@ describe('setup report lists missing labels (MEI-196 AC2)', () => {
     assert.match(readFileSync(new URL('SKILL.md', dir), 'utf8').replace(/\s+/g, ' '), /the labels the chosen skills apply that the tracker lacks/);
   });
 });
+
+// Every skill this repo publishes is one setup can offer: a skill missing from the table is one no
+// consumer's /setup-katana-skills ever installs (setup-factory-repo and clone-code-repos were).
+describe('setup-katana-skills offers every published skill', () => {
+  /** Every `<path>` under src/skills/ that holds a SKILL.md. */
+  const published = (dir = '') =>
+    readdirSync(new URL(dir, SKILLS), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .flatMap((entry) => {
+        const path = `${dir}${entry.name}/`;
+        return existsSync(new URL(`${path}SKILL.md`, SKILLS)) ? [path.slice(0, -1)] : published(path);
+      });
+
+  test('every published skill but setup itself has a row at the path that holds it', () => {
+    const table = sibling('skills.md');
+    for (const path of published()) {
+      const name = path.split('/').pop();
+      if (name === 'setup-katana-skills') continue;
+      assert.ok(table.includes(`| \`${name}\` | \`${path}\` |`), `no row for ${name} at ${path}`);
+    }
+  });
+
+  test('the factory repo skills are available only in a factory repo', () => {
+    const table = sibling('skills.md');
+    for (const name of ['setup-factory-repo', 'clone-code-repos']) {
+      const row = table.match(new RegExp(`\\| \`${name}\` \\|[^|]*\\|[^|]*\\| ([^|]*) \\|`))?.[1];
+      assert.ok(row, `no row for ${name}`);
+      assert.match(row, /factory-repo:start/, `${name} is not limited to a factory repo`);
+    }
+  });
+
+  test('the upstream pins name what the factory repo skills declare', () => {
+    const pins = sibling('upstream-pins.md');
+    for (const name of ['setup-factory-repo', 'clone-code-repos']) {
+      assert.match(pins, new RegExp(`\`${name}\`[^.]*declares? \`mattpocock/skills\` \\(\`productivity/grilling\`\\)`), name);
+    }
+  });
+});
