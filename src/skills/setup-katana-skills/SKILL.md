@@ -52,7 +52,8 @@ Read the repo's actual state; assume nothing.
   clone, so there is nothing to convert.
 - **Agent instructions**: `AGENTS.md`, `CLAUDE.md`, whether `CLAUDE.md` references `AGENTS.md` (an
   `@AGENTS.md` import or a plain mention), and an existing `<!-- katana-skills:start -->` block in
-  either file from an earlier run.
+  either file from an earlier run. Without a `<!-- factory-repo:start -->` block in `AGENTS.md`, the repo
+  is no factory repo, so `setup-factory-repo` and `clone-code-repos` are unavailable.
 - **Knowledge base** (for `build-up-spec`, `slice-spec`, `bug-intake` and `implement-issue`): an
   existing `Knowledge base` line in the block wins; else what `AGENTS.md` / `CLAUDE.md` says about
   where the repo's docs live (glossary, decision records, a definition of done); else a `docs/`
@@ -148,6 +149,7 @@ references `AGENTS.md`, the block has a subsection for exactly the chosen skills
   whether the lock was regenerated.
 - Nothing is committed; the user reviews and commits.
 - `paas-pulumi-infra-setup` installed: run `/paas-pulumi-infra-setup` to scaffold the infrastructure.
+- `clone-code-repos` installed: run `/clone-code-repos` to place every repo beside the factory repo.
 - `build-up-spec` installed: run `/build-up-spec` to shape an epic or an issue.
 - `bug-intake` installed: run `/bug-intake` to turn a bug report into an issue.
 - `implement-issue` installed: run `/implement-issue <issue>`, or ask the agent to pick an issue up.

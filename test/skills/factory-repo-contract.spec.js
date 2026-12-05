@@ -23,6 +23,17 @@ describe('the factory repo skills stay in sync', () => {
     assert.equal(clone, setup, 'clone-code-repos/scripts/inventory.mjs has drifted from setup-factory-repo\'s copy');
   });
 
+  test('agree on where a first run and a rerun of setup-factory-repo start', () => {
+    const flat = (path) => read(path).replace(/\s+/g, ' ');
+    const skill = flat('setup-factory-repo/SKILL.md');
+    assert.match(skill, /first run starts from the folder that holds a team's repos/);
+    assert.match(skill, /rerun starts from inside the factory repo/);
+    assert.match(flat('setup-factory-repo/existing-factory-repo.md'), /A rerun starts from inside the factory repo/);
+    assert.match(flat('setup-factory-repo/apm-manifest.md'), /every rerun of either happens from inside the factory repo/);
+    // A user-scope install is for the first run only: the factory repo's manifest declares the skill after it.
+    assert.doesNotMatch(skill, /not from inside one/);
+  });
+
   test('state the pointer format and markers identically', () => {
     const setup = section(read('setup-factory-repo/SKILL.md'), 'Pointer format');
     const clone = section(read('clone-code-repos/SKILL.md'), 'Pointer format');

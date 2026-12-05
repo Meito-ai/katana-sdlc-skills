@@ -7,11 +7,13 @@ disable-model-invocation: true
 # Setup Factory Repo
 
 One repo holding the skills, `AGENTS.md` and shared docs a team's agents need everywhere, with
-pointers to every other repo. Run this from the folder that holds a team's repos. Nothing is
-pushed, and nothing is written before the user approves the plan.
+pointers to every other repo. The first run starts from the folder that holds a team's repos; a
+rerun starts from inside the factory repo. Nothing is pushed, and nothing is written before the user
+approves the plan.
 
-Install this skill user-scope (`apm install -g`), not into a project's own `apm.yml`: it runs from a
-folder that holds repos, not from inside one.
+For the first run, install this skill user-scope (`apm install -g`): no repo exists yet whose
+`apm.yml` could hold it. The factory repo's manifest then declares it ([apm-manifest.md](apm-manifest.md)),
+so a rerun, or a teammate, uses that copy. No child repo's `apm.yml` declares it.
 
 Implements the "Home Repo" pattern from
 [aihero.dev/the-home-repo-pattern](https://www.aihero.dev/the-home-repo-pattern), under this repo's
@@ -46,6 +48,8 @@ commit in the last 90 days (say "likely stale").
 ```bash
 node <skill-dir>/scripts/inventory.mjs <folder>
 ```
+
+`<folder>` is the current folder on a first run, and `..` on a rerun from inside the factory repo.
 
 Read [existing-factory-repo.md](existing-factory-repo.md) first when the folder already holds a repo
 named `<org>-factory`, a repo tagged `factory-repo` in its own `apm.yml` `keywords:`, or when this
@@ -127,4 +131,5 @@ own branch, and no remote was touched.
   in place, a pin conflict resolved).
 - The `gh repo create` command from step 4, for the user to run.
 - Nothing is pushed: the user reviews and pushes every branch.
-- Rerunning this skill later refreshes the pointers and moves in anything newly shared.
+- Rerunning this skill later, from inside the factory repo, refreshes the pointers and moves in
+  anything newly shared.

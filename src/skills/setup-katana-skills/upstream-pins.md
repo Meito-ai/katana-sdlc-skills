@@ -1,15 +1,17 @@
 # Upstream pins and the lock
 
 Read this when a picked skill declares an upstream in its own `apm.yml` (`build-up-spec`,
-`build-issue`, `draft-design` or `paas-pulumi-infra-setup`), or when a step 5 check fails.
+`build-issue`, `draft-design`, `paas-pulumi-infra-setup`, `setup-factory-repo` or `clone-code-repos`),
+or when a step 5 check fails.
 
 ## Step 1: explore
 
 The upstreams the chosen skills declare in their own `apm.yml`: `build-up-spec` declares
 `mattpocock/skills` (`productivity/grilling`), `build-issue` declares `mattpocock/skills`
 (`engineering/tdd`, `engineering/diagnosing-bugs`), `draft-design` declares `mattpocock/skills`
-(`engineering/codebase-design`), `paas-pulumi-infra-setup` declares `pulumi/agent-skills`. For each,
-the `apm.yml` entries of that upstream, in either form:
+(`engineering/codebase-design`), `setup-factory-repo` and `clone-code-repos` each declare
+`mattpocock/skills` (`productivity/grilling`), `paas-pulumi-infra-setup` declares `pulumi/agent-skills`.
+For each, the `apm.yml` entries of that upstream, in either form:
 
 - one `git: <upstream>` entry, its `ref:` and its `skills:` list. Its subset silently wins over the
   declared ones, so it must include every path the chosen skills declare.
