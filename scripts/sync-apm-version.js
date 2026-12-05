@@ -148,7 +148,11 @@ if (CHECK) {
 }
 
 const [major, minor] = version.split(".");
-const ownEntry = new RegExp(`git:\\s*["']?${repo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:[/"'\\s]|$)`);
+const escapedRepo = repo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const ownEntry = new RegExp(`git:\\s*["']?${escapedRepo}(?:[/"'\\s]|$)`);
+// The one-line form, `apm install "<repo>/<subpath>#vX.Y.Z"`: only this repo's
+// pin moves, wherever on the line it sits.
+const ownOneLine = new RegExp(`(?<![\\w./-])(${escapedRepo}(?:/[^\\s"'#]*)?)#v\\d+\\.\\d+\\.\\d+\\b`, "g");
 
 /** Every .md file under dir, at any depth. */
 function findMarkdown(dir) {
@@ -165,19 +169,20 @@ for (const doc of ["README.md", "AGENTS.md", ...findMarkdown(SKILLS_ROOT)].filte
   let changed = false;
 
   lines.forEach((line, i) => {
+    let pinned = line.replace(ownOneLine, `$1#v${version}`);
     if (/^\s*ref:/.test(line) && ownEntry.test(previous)) {
-      const pinned = line
+      pinned = pinned
         .replace(/\bv\d+\.\d+\.\d+\b/g, `v${version}`)
         .replace(/\^\d+\.\d+\.\d+\b/g, `^${major}.${minor}.0`);
-      if (pinned !== line) {
-        if (CHECK) {
-          console.error(`✗ pin drift: ${doc}:${i + 1} reads "${line.trim()}", package.json is ${version}.`);
-          drifted = true;
-        } else {
-          lines[i] = pinned;
-          changed = true;
-          console.log(`✓ ${doc}:${i + 1} -> "${pinned.trim()}"`);
-        }
+    }
+    if (pinned !== line) {
+      if (CHECK) {
+        console.error(`✗ pin drift: ${doc}:${i + 1} reads "${line.trim()}", package.json is ${version}.`);
+        drifted = true;
+      } else {
+        lines[i] = pinned;
+        changed = true;
+        console.log(`✓ ${doc}:${i + 1} -> "${pinned.trim()}"`);
       }
     }
     if (line.trim()) previous = line;

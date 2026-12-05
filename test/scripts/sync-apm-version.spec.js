@@ -168,3 +168,37 @@ describe('sync-apm-version marketplace', () => {
     assert.equal(marketplace(repo).plugins[0].source.ref, 'v0.4.8');
   });
 });
+
+const ONE_LINE_EXAMPLE = `Without a marketplace:
+
+\`\`\`bash
+apm install "Meito-ai/katana-sdlc-skills/src/skills/setup-katana-skills#v0.4.6"
+apm install "mattpocock/skills/skills/engineering/grilling#v1.3.2"
+\`\`\`
+
+Tag #v0.4.6 was the last before the marketplace.
+`;
+
+describe('sync-apm-version one-line install examples', () => {
+  test('a release moves this repo\'s #v pin, and never another repo\'s or prose', () => {
+    const repo = createRepo('0.4.7');
+    writeFileSync(join(repo, 'AGENTS.md'), ONE_LINE_EXAMPLE);
+    assert.equal(run(repo).status, 0);
+
+    const agents = read(repo, 'AGENTS.md');
+    assert.match(agents, /apm install "Meito-ai\/katana-sdlc-skills\/src\/skills\/setup-katana-skills#v0\.4\.7"/);
+    assert.match(agents, /apm install "mattpocock\/skills\/skills\/engineering\/grilling#v1\.3\.2"/);
+    assert.match(agents, /Tag #v0\.4\.6 was the last/);
+  });
+
+  test('--check reports a stale #v pin with its line and writes nothing', () => {
+    const repo = createRepo('0.4.7');
+    run(repo);
+    writeFileSync(join(repo, 'AGENTS.md'), ONE_LINE_EXAMPLE);
+    const result = run(repo, '--check');
+
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /AGENTS\.md:4 reads "apm install "Meito-ai\/katana-sdlc-skills\/src\/skills\/setup-katana-skills#v0\.4\.6""/);
+    assert.equal(read(repo, 'AGENTS.md'), ONE_LINE_EXAMPLE);
+  });
+});
