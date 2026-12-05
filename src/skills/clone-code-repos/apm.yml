@@ -5,7 +5,7 @@
 #
 # `version:` is kept equal to package.json by scripts/sync-apm-version.js.
 name: clone-code-repos
-version: 0.4.5
+version: 0.4.6
 description: Clone or place every repo a factory repo points at beside it
 license: MIT
 
