@@ -12,9 +12,8 @@ import { fileURLToPath } from 'node:url';
 // `[add bound]`, or `\[add bound\]` once a publisher has escaped the brackets.
 const PLACEHOLDER = /\\?\[add [^\]\n]*?\\?\]/i;
 
-// The labels a run offers to create when the team lacks them. A missing
-// ready-for-agent or needs-info is left to the team, as it always was.
-const OFFERED = new Set(['epic', 'needs-design', 'product', 'tech', 'compliance', 'bug']);
+// The labels a run offers to create when the team lacks them: every label it applies.
+const OFFERED = new Set(['epic', 'needs-design', 'needs-info', 'ready-for-agent', 'product', 'tech', 'compliance', 'bug']);
 
 /** The body of a `## <heading>` section, up to the next heading of level 1 or 2. */
 function section(text, heading) {

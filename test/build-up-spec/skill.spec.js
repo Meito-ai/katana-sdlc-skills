@@ -182,3 +182,17 @@ describe('slice-spec', () => {
     assert.match(step(SLICE_SPEC, 'Run folder'), /Remove it \(`rm -rf <run>`\) at every end of the run, a handed-on folder included/);
   });
 });
+
+describe('offering every label the skills apply (MEI-196)', () => {
+  test('build-up-spec offers any missing label, ready-for-agent and needs-info included', () => {
+    assert.match(sibling('preview.md'), /`ready-for-agent` and `needs-info` included\) is offered in the preview/);
+  });
+
+  test('slice-spec offers each missing label and publish creates it', () => {
+    assert.match(flat(step(SLICE_SPEC, '7. Preview and publish')), /A `missing` label follows \[labels\.md\]\(labels\.md\)/);
+    const labels = flat(read('slice-spec/labels.md'));
+    assert.match(labels, /`ready-for-agent` and `needs-info` included/);
+    assert.match(labels, /offer once to create each missing label/);
+    assert.match(labels, /creates the offered labels the user did not strike/);
+  });
+});

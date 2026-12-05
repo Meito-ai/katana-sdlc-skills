@@ -14,8 +14,8 @@ Read this at step 8. The preview is the one check of the finished item.
    grilling's first round, and record it as the `Backlog:` line; when the user changes the default,
    update the line. Record it as that section says.
 3. **Labels.** Read the plan the drafting skill wrote to `<run>/labels.json`: the labels to `add`, the
-   labels to `remove`, and the added labels the target is `missing`. Each `missing` label (only ever
-   `Epic`, `needs-design` or a type label) is offered in the preview, which says that publishing creates
+   labels to `remove`, and the added labels the target is `missing`. Each `missing` label (any label
+   the item is about to get, `ready-for-agent` and `needs-info` included) is offered in the preview, which says that publishing creates
    it (**Labels**). Publishing creates the offered labels the user did not strike; a struck label is
    left off the item. Leave the tracker's own priority field unchanged: the WSJF block is the ranking.
 
