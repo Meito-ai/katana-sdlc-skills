@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/assets/banner.svg" width="640" alt="Pixel samurai slicing through AI slop"></p>
+
 # katana-sdlc-skills
 
 Skills to power up your repo with AI-driven SDLC.
