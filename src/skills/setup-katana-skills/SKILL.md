@@ -41,9 +41,9 @@ Read the repo's actual state; assume nothing.
 - **Remote and default branch**: `git remote -v`, `git symbolic-ref --short refs/remotes/origin/HEAD`.
   A non-GitHub `origin` makes `visual-pr` unavailable.
 - **apm**: `apm.yml` must exist; without it, stop and say this setup supports apm-managed repos only.
-  `apm --version` must be >= 0.16 for a semver `ref:` range.
+  `apm --version` must report 0.32.0 or later; older, ask the user to run `apm self-update`.
 - **Setup's own pin**: its `apm.yml` entry, in any of the three entry forms in [skills.md](skills.md),
-  and its ref. Every skill this run adds copies that entry's form and ref. No such entry: ask for the ref.
+  and its ref. Every entry this run writes takes that ref. No such entry: ask for the ref.
 - **Installed katana skills**: `apm.yml` entries for a katana `<path>`, in any of the three forms, and
   deployed copies in `.claude/skills/<name>/` or `.agents/skills/<name>/`. These arrive pre-selected.
 - **Local skills**: `apm.yml` entries `./<path>` and directories under `.apm/skills/` whose name is a
@@ -92,8 +92,8 @@ recommended answer so the user can accept it in a word. Skip a question explorat
 
 Show the user, and let them edit before anything is written:
 
-- the `apm.yml` entries to add and remove, including each per-path conversion and each local skill to
-  remove (with its directory);
+- the `apm.yml` entries to add, upgrade and remove, including each per-path conversion and each local
+  skill to remove (with its directory);
 - the `## Katana skills` block, from [agents-block.md](agents-block.md), keeping only the subsections
   of the chosen skills, placeholders filled;
 - what the branch files add to the draft.
@@ -104,10 +104,9 @@ Only when the user said yes to the conversion: follow [bare-clone.md](bare-clone
 
 ## 5. Install
 
-1. Add each newly chosen skill to `apm.yml` under `dependencies.apm`, next to the setup entry, in the
-   same form as setup's own entry ([skills.md](skills.md)), with setup's ref verbatim. Leave an
-   already-installed skill's entry as it is.
-2. Remove each unselected skill with `apm uninstall Meito-ai/katana-sdlc-skills/src/skills/<path>`.
+1. Write the katana entries under `dependencies.apm` as [skills.md](skills.md) says: add each newly
+   chosen skill, move every installed katana entry to setup's ref, and remove each unselected skill.
+2. Confirm `apm.yml` holds no entry for a removed skill.
 3. Take the branch files' install steps: local skills, moved paths and upstream pins.
 4. Run `apm install`.
 5. **Verify**: `apm install --frozen` exits 0, and `apm.lock.yaml` holds exactly one package per
@@ -152,5 +151,5 @@ references `AGENTS.md`, the block has a subsection for exactly the chosen skills
 - `implement-issue` installed: run `/implement-issue <issue>`, or ask the agent to pick an issue up.
 - What the branch files add to the report: the tracker, the labels the chosen skills apply that the
   tracker lacks, and after a conversion the new worktree path.
-- Re-running `/setup-katana-skills` adds or removes skills and rewrites the block in place, so edits
-  belong outside the markers.
+- Re-running `/setup-katana-skills` adds or removes skills, moves every katana entry to setup's ref,
+  and rewrites the block in place, so edits belong outside the markers.
