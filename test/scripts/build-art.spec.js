@@ -113,6 +113,18 @@ describe('renderText', () => {
     ]);
   });
 
+  test('has the capitals of the banner\'s "AI SLOP" tag', () => {
+    assert.deepEqual(renderText('AIS'), [
+      '.###...###...####',
+      '#...#...#...#....',
+      '#...#...#...#....',
+      '#####...#....###.',
+      '#...#...#.......#',
+      '#...#...#.......#',
+      '#...#..###..####.',
+    ]);
+  });
+
   test('rejects a character the font has no glyph for', () => {
     assert.throws(() => renderText('a!'), /no glyph for "!"/);
   });
