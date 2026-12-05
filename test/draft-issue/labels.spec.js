@@ -58,8 +58,18 @@ describe('planLabels', () => {
     assert.deepEqual(planLabels({ level: 'issue', text, available: TEAM }).add, ['ready-for-agent']);
   });
 
-  test('offers to create neither ready-for-agent nor needs-info', () => {
-    assert.deepEqual(planLabels({ level: 'issue', text: ISSUE, available: [] }).missing, []);
+  test('offers to create ready-for-agent when the team lacks it', () => {
+    assert.deepEqual(planLabels({ level: 'issue', text: ISSUE, available: [] }).missing, ['ready-for-agent']);
+  });
+
+  test('offers to create needs-info when the team lacks it', () => {
+    const text = ISSUE.replace('the planner shall see it.', 'the planner shall see [add bound].');
+    assert.deepEqual(planLabels({ level: 'issue', text, available: ['ready-for-agent'] }).missing, ['needs-info']);
+  });
+
+  test('offers a mapped ready-for-agent under the repo\'s spelling', () => {
+    const plan = planLabels({ level: 'issue', text: ISSUE, available: [], map: { 'ready-for-agent': 'agent-ready' } });
+    assert.deepEqual(plan.missing, ['agent-ready']);
   });
 });
 

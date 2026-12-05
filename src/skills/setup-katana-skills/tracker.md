@@ -66,4 +66,8 @@ and git ignores the local file.
 ## Step 7: report
 
 The tracker, whether its check passed or the user accepted it unverified, and where the tracker lines
-live.
+live. Then the labels the chosen skills apply that the tracker lacks: read the target's labels (the
+adapter's **Labels**), and list each of `Epic`, `needs-design`, `needs-info`, `ready-for-agent` and the
+type labels `product`, `tech`, `compliance` and `bug` that a chosen skill applies and the target does not
+hold, under the name the repo's label map gives it. Only report them: each skill offers to create its own
+label when it first applies it.

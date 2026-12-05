@@ -139,8 +139,7 @@ section (`callers.md`) gives, with the problems it listed. Ask once: _publish al
 appended to the decisions file and goes back to `draft-issue` for that ticket; an edit to a WSJF input goes back to
 `wsjf` through its `overrides` input.
 
-Publish in dependency order, so that every blocker already has an identifier when the tickets it
-blocks are created:
+A `missing` label follows [labels.md](labels.md). Publish in dependency order, blockers first:
 
 - **Create an item** for each ticket, in the epic's target, with the epic as its parent, the
   blockers' ids as blocked by, and the labels, leaving the state at the tracker's default. Each

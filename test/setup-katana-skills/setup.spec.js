@@ -89,3 +89,13 @@ describe('setup-katana-skills for the split flows', () => {
     }
   });
 });
+
+describe('setup report lists missing labels (MEI-196 AC2)', () => {
+  test('names the labels the chosen skills apply that the tracker lacks', () => {
+    const dir = new URL('../../src/skills/setup-katana-skills/', import.meta.url);
+    const tracker = readFileSync(new URL('tracker.md', dir), 'utf8').replace(/\s+/g, ' ');
+    assert.match(tracker, /labels the chosen skills apply that the tracker lacks/);
+    for (const label of ['Epic', 'needs-design', 'needs-info', 'ready-for-agent']) assert.ok(tracker.includes(`\`${label}\``), label);
+    assert.match(readFileSync(new URL('SKILL.md', dir), 'utf8').replace(/\s+/g, ' '), /the labels the chosen skills apply that the tracker lacks/);
+  });
+});

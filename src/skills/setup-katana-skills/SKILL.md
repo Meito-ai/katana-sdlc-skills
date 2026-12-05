@@ -151,6 +151,7 @@ references `AGENTS.md`, the block has a subsection for exactly the chosen skills
 - `build-up-spec` installed: run `/build-up-spec` to shape an epic or an issue.
 - `bug-intake` installed: run `/bug-intake` to turn a bug report into an issue.
 - `implement-issue` installed: run `/implement-issue <issue>`, or ask the agent to pick an issue up.
-- What the branch files add to the report: the tracker, and after a conversion the new worktree path.
+- What the branch files add to the report: the tracker, the labels the chosen skills apply that the
+  tracker lacks, and after a conversion the new worktree path.
 - Re-running `/setup-katana-skills` adds or removes skills and rewrites the block in place, so edits
   belong outside the markers.
