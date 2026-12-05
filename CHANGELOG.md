@@ -1,5 +1,13 @@
 # katana-sdlc-skills
 
+## 0.4.7
+
+### Patch Changes
+
+- [#54](https://github.com/Meito-ai/katana-sdlc-skills/pull/54) - `setup-factory-repo` now says where each run starts. The first run starts from the folder that holds your repos, with the skill installed user-scope (`apm install -g`). Every rerun starts from inside the factory repo, whose own `apm.yml` declares the skill. Before, its instructions also said never to run it from inside a repo.
+
+- [#54](https://github.com/Meito-ai/katana-sdlc-skills/pull/54) - `setup-katana-skills` now knows `setup-factory-repo` and `clone-code-repos`. In a factory repo (an `AGENTS.md` with a `<!-- factory-repo:start -->` block) it now lists both, keeps them on a re-run and can remove them. Anywhere else it lists them as unavailable: install `setup-factory-repo` user-scope (`apm install -g`) and run it from the folder that holds your repos.
+
 ## 0.4.6
 
 ### Patch Changes
