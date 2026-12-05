@@ -160,4 +160,10 @@ describe('setup-katana-skills reads every apm.yml entry form (MEI-239)', () => {
     assert.match(explore, /Setup's own pin[^-]*in any of the three entry forms in \[skills\.md\]\(skills\.md\)/);
     assert.match(explore, /Installed katana skills[^-]*in any of the three forms/);
   });
+
+  test('step 5 adds each skill in setup\'s own form, with setup\'s ref verbatim', () => {
+    const install = step('5. Install');
+    assert.match(install, /in the same form as setup's own entry \(\[skills\.md\]\(skills\.md\)\), with setup's ref verbatim/);
+    assert.ok(!install.includes('```yaml'), 'step 5 still prints one fixed entry form');
+  });
 });

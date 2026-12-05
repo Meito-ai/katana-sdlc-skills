@@ -104,12 +104,9 @@ Only when the user said yes to the conversion: follow [bare-clone.md](bare-clone
 
 ## 5. Install
 
-1. Add each newly chosen skill to `apm.yml` under `dependencies.apm`, next to the setup entry:
-   ```yaml
-   - git: Meito-ai/katana-sdlc-skills/src/skills/<path>
-     ref: <setup's ref, verbatim>
-   ```
-   Leave the ref of an already-installed skill as it is.
+1. Add each newly chosen skill to `apm.yml` under `dependencies.apm`, next to the setup entry, in the
+   same form as setup's own entry ([skills.md](skills.md)), with setup's ref verbatim. Leave an
+   already-installed skill's entry as it is.
 2. Remove each unselected skill with `apm uninstall Meito-ai/katana-sdlc-skills/src/skills/<path>`.
 3. Take the branch files' install steps: local skills, moved paths and upstream pins.
 4. Run `apm install`.
