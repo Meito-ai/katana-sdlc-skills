@@ -12,10 +12,13 @@
  * It also keeps the install examples that pin this repo (README.md, AGENTS.md,
  * the skills' Markdown) on the version being released.
  *
+ * And it writes the apm marketplace, .claude-plugin/marketplace.json: one entry
+ * per published skill, pinned to the tag being released.
+ *
  * Run with --check to verify instead of write (used in CI).
  */
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 const CHECK = process.argv.includes("--check");
 const SKILLS_ROOT = "src/skills";
@@ -72,6 +75,51 @@ if (!repo) {
   console.error(`package.json has no GitHub repository.url to find this repo's install examples by.`);
   process.exit(1);
 }
+
+// The apm marketplace consumers register with `apm marketplace add <repo>`:
+// one entry per folder under src/skills/ holding a SKILL.md, named by its
+// frontmatter `name:`. No sha: v* tags are immutable, and the Version PR
+// writes this file before its tag exists.
+const MARKETPLACE = ".claude-plugin/marketplace.json";
+const [owner] = repo.split("/");
+
+/** Every directory under dir holding a SKILL.md, at any depth. */
+function findSkillDirs(dir) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).flatMap((entry) => {
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) return findSkillDirs(full);
+    return entry === "SKILL.md" ? [dir] : [];
+  });
+}
+
+const plugins = findSkillDirs(SKILLS_ROOT)
+  .map((dir) => {
+    const frontmatter = readFileSync(join(dir, "SKILL.md"), "utf8").match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1];
+    const name = frontmatter?.match(/^name:[ \t]*["']?([^"'\n]+?)["']?[ \t]*$/m)?.[1];
+    if (!name) {
+      console.error(`${dir}/SKILL.md has no frontmatter "name:" to list it in the marketplace by.`);
+      process.exit(1);
+    }
+    return {
+      name,
+      source: { source: "git-subdir", url: repo, path: dir.split(/[\\/]/).join("/"), ref: `v${version}` },
+    };
+  })
+  .sort((a, b) => a.name.localeCompare(b.name));
+
+const marketplace = `${JSON.stringify(
+  { name: "katana", owner: { name: owner, url: `https://github.com/${owner}` }, plugins },
+  null,
+  2
+)}\n`;
+
+if (!CHECK) {
+  mkdirSync(dirname(MARKETPLACE), { recursive: true });
+  writeFileSync(MARKETPLACE, marketplace);
+  console.log(`✓ ${MARKETPLACE} lists ${plugins.length} skills at v${version}`);
+}
+
 const [major, minor] = version.split(".");
 const ownEntry = new RegExp(`git:\\s*["']?${repo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:[/"'\\s]|$)`);
 

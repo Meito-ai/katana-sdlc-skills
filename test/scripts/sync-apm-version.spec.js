@@ -18,7 +18,11 @@ dependencies:
 CI pins \`v0.32.0\`.
 `;
 
-const SKILL_EXAMPLE = `    - git: Meito-ai/katana-sdlc-skills/src/skills/sdlc/flows/branch-shutdown
+const SKILL_EXAMPLE = `---
+name: branch-shutdown
+description: Retire a branch.
+---
+    - git: Meito-ai/katana-sdlc-skills/src/skills/sdlc/flows/branch-shutdown
 
       ref: "^0.2.0"
 `;
@@ -33,7 +37,14 @@ function createRepo(version) {
   writeFileSync(join(repo, 'README.md'), INSTALL_EXAMPLE);
   mkdirSync(join(repo, 'src/skills/branch-shutdown'), { recursive: true });
   writeFileSync(join(repo, 'src/skills/branch-shutdown/SKILL.md'), SKILL_EXAMPLE);
+  addSkill(repo, 'sdlc/flows/bare-clone-workflow');
   return repo;
+}
+
+function addSkill(repo, path) {
+  const name = path.split('/').at(-1);
+  mkdirSync(join(repo, 'src/skills', path), { recursive: true });
+  writeFileSync(join(repo, 'src/skills', path, 'SKILL.md'), `---\nname: ${name}\ndescription: A skill.\n---\nBody.\n`);
 }
 
 const run = (repo, ...args) => spawnSync('node', [SCRIPT_PATH, ...args], { cwd: repo, encoding: 'utf8' });
@@ -72,5 +83,40 @@ describe('sync-apm-version install examples', () => {
     const repo = createRepo('0.3.0');
     run(repo);
     assert.equal(run(repo, '--check').status, 0);
+  });
+});
+
+const MARKETPLACE = '.claude-plugin/marketplace.json';
+const marketplace = (repo) => JSON.parse(read(repo, MARKETPLACE));
+
+describe('sync-apm-version marketplace', () => {
+  test('write mode lists every published skill at the release tag, with no sha', () => {
+    const repo = createRepo('0.4.7');
+    assert.equal(run(repo).status, 0);
+
+    assert.deepEqual(marketplace(repo), {
+      name: 'katana',
+      owner: { name: 'Meito-ai', url: 'https://github.com/Meito-ai' },
+      plugins: [
+        {
+          name: 'bare-clone-workflow',
+          source: {
+            source: 'git-subdir',
+            url: 'Meito-ai/katana-sdlc-skills',
+            path: 'src/skills/sdlc/flows/bare-clone-workflow',
+            ref: 'v0.4.7',
+          },
+        },
+        {
+          name: 'branch-shutdown',
+          source: {
+            source: 'git-subdir',
+            url: 'Meito-ai/katana-sdlc-skills',
+            path: 'src/skills/branch-shutdown',
+            ref: 'v0.4.7',
+          },
+        },
+      ],
+    });
   });
 });
