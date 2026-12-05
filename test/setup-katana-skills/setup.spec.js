@@ -137,3 +137,39 @@ describe('setup-katana-skills offers every published skill', () => {
     }
   });
 });
+
+// MEI-239: a marketplace install (`apm install setup-katana-skills@katana`) writes setup's own entry as
+// `git: <repo url>` + `path:` + `ref:`, and the one-line install writes a plain string. Setup reads its
+// pin and the installed skills in any of the three forms, without asking for a ref.
+describe('setup-katana-skills reads every apm.yml entry form (MEI-239)', () => {
+  const FORMS = [
+    'git: Meito-ai/katana-sdlc-skills/src/skills/<path>',
+    'git: https://github.com/Meito-ai/katana-sdlc-skills',
+    'path: src/skills/<path>',
+    'Meito-ai/katana-sdlc-skills/src/skills/<path>#<ref>',
+  ];
+
+  test('the skill table names the three entry forms', () => {
+    const table = sibling('skills.md');
+    for (const form of FORMS) assert.ok(table.includes(`\`${form}\``), `skills.md does not name ${form}`);
+    assert.match(table, /shorthand `git: Meito-ai\/katana-sdlc-skills`/);
+  });
+
+  test('step 1 finds setup\'s pin and the installed skills in any of the three forms', () => {
+    const explore = step('1. Explore');
+    assert.match(explore, /Setup's own pin[^-]*in any of the three entry forms in \[skills\.md\]\(skills\.md\)/);
+    assert.match(explore, /Installed katana skills[^-]*in any of the three forms/);
+  });
+
+  test('step 5 adds each skill in setup\'s own form, with setup\'s ref verbatim', () => {
+    const install = step('5. Install');
+    assert.match(install, /in the same form as setup's own entry \(\[skills\.md\]\(skills\.md\)\), with setup's ref verbatim/);
+    assert.ok(!install.includes('```yaml'), 'step 5 still prints one fixed entry form');
+  });
+
+  test('the moved-path migration matches and rewrites an old path in any of the three forms', () => {
+    const moved = sibling('migrations.md');
+    assert.match(moved, /An entry in any of the three forms in `skills\.md` whose `<path>` is in this table/);
+    assert.match(moved, /keeping the entry's form: the `<path>` in its `git:` value, its `path:` value or its string/);
+  });
+});

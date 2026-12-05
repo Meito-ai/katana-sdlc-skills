@@ -42,9 +42,9 @@ Read the repo's actual state; assume nothing.
   A non-GitHub `origin` makes `visual-pr` unavailable.
 - **apm**: `apm.yml` must exist; without it, stop and say this setup supports apm-managed repos only.
   `apm --version` must be >= 0.16 for a semver `ref:` range.
-- **Setup's own pin**: the `apm.yml` entry for `Meito-ai/katana-sdlc-skills/src/skills/setup-katana-skills`
-  and its `ref:` string. Every skill this run adds gets that exact string. No such entry: ask for the ref.
-- **Installed katana skills**: `apm.yml` entries under `Meito-ai/katana-sdlc-skills/src/skills/`, and
+- **Setup's own pin**: its `apm.yml` entry, in any of the three entry forms in [skills.md](skills.md),
+  and its ref. Every skill this run adds copies that entry's form and ref. No such entry: ask for the ref.
+- **Installed katana skills**: `apm.yml` entries for a katana `<path>`, in any of the three forms, and
   deployed copies in `.claude/skills/<name>/` or `.agents/skills/<name>/`. These arrive pre-selected.
 - **Local skills**: `apm.yml` entries `./<path>` and directories under `.apm/skills/` whose name is a
   katana skill's ([migrations.md](migrations.md)).
@@ -104,12 +104,9 @@ Only when the user said yes to the conversion: follow [bare-clone.md](bare-clone
 
 ## 5. Install
 
-1. Add each newly chosen skill to `apm.yml` under `dependencies.apm`, next to the setup entry:
-   ```yaml
-   - git: Meito-ai/katana-sdlc-skills/src/skills/<path>
-     ref: <setup's ref, verbatim>
-   ```
-   Leave the ref of an already-installed skill as it is.
+1. Add each newly chosen skill to `apm.yml` under `dependencies.apm`, next to the setup entry, in the
+   same form as setup's own entry ([skills.md](skills.md)), with setup's ref verbatim. Leave an
+   already-installed skill's entry as it is.
 2. Remove each unselected skill with `apm uninstall Meito-ai/katana-sdlc-skills/src/skills/<path>`.
 3. Take the branch files' install steps: local skills, moved paths and upstream pins.
 4. Run `apm install`.
