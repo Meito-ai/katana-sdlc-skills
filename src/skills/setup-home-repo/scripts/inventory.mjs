@@ -2,7 +2,8 @@
 
 // Reports every git repo under a directory that holds a team's repos, as JSON on stdout. Read-only:
 // it never writes a file. Dependency-free on purpose, since it runs inside the consumer's tree.
-// Byte-identical to clone-home-repos/scripts/inventory.mjs -- see home-repo-contract.spec.js.
+// This file is identical in both setup-home-repo/scripts/ and clone-home-repos/scripts/ --
+// see test/skills/home-repo-contract.spec.js, which fails if the two copies drift apart.
 //
 // Usage: node inventory.mjs [root]   (defaults to the current directory)
 

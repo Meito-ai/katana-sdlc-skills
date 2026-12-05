@@ -80,7 +80,8 @@ describe('scanRepos', () => {
     git(container, 'worktree', 'add', '-q', './main', 'main');
     git(container, 'worktree', 'add', '-q', '-b', 'feat-x', './feat-x', 'main');
 
-    const entries = scanRepos(root, { run }).filter((entry) => !entry.path.endsWith('/.seed'));
+    // `.seed` is a dotdir, so scanRepos never descends into it; it never appears in the results.
+    const entries = scanRepos(root, { run });
 
     assert.equal(entries.length, 1);
     assert.equal(entries[0].layout, 'bare-clone');
