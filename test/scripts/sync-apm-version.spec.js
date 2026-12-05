@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
@@ -18,7 +18,11 @@ dependencies:
 CI pins \`v0.32.0\`.
 `;
 
-const SKILL_EXAMPLE = `    - git: Meito-ai/katana-sdlc-skills/src/skills/sdlc/flows/branch-shutdown
+const SKILL_EXAMPLE = `---
+name: branch-shutdown
+description: Retire a branch.
+---
+    - git: Meito-ai/katana-sdlc-skills/src/skills/sdlc/flows/branch-shutdown
 
       ref: "^0.2.0"
 `;
@@ -33,7 +37,20 @@ function createRepo(version) {
   writeFileSync(join(repo, 'README.md'), INSTALL_EXAMPLE);
   mkdirSync(join(repo, 'src/skills/branch-shutdown'), { recursive: true });
   writeFileSync(join(repo, 'src/skills/branch-shutdown/SKILL.md'), SKILL_EXAMPLE);
+  addSkill(repo, 'sdlc/flows/bare-clone-workflow');
   return repo;
+}
+
+function addSkill(repo, path) {
+  const name = path.split('/').at(-1);
+  mkdirSync(join(repo, 'src/skills', path), { recursive: true });
+  writeFileSync(join(repo, 'src/skills', path, 'SKILL.md'), `---\nname: ${name}\ndescription: "A skill: ${name}."\n---\nBody.\n`);
+}
+
+function bump(repo, version) {
+  const pkg = JSON.parse(read(repo, 'package.json'));
+  writeFileSync(join(repo, 'package.json'), JSON.stringify({ ...pkg, version }));
+  writeFileSync(join(repo, 'apm.yml'), `name: katana-sdlc-skills\nversion: ${version}\n`);
 }
 
 const run = (repo, ...args) => spawnSync('node', [SCRIPT_PATH, ...args], { cwd: repo, encoding: 'utf8' });
@@ -72,5 +89,149 @@ describe('sync-apm-version install examples', () => {
     const repo = createRepo('0.3.0');
     run(repo);
     assert.equal(run(repo, '--check').status, 0);
+  });
+});
+
+describe('sync-apm-version manifest versions', () => {
+  test('--check reports an apm.yml whose version drifts from package.json, and writes nothing', () => {
+    const repo = createRepo('0.4.7');
+    run(repo);
+    writeFileSync(join(repo, 'apm.yml'), 'name: katana-sdlc-skills\nversion: 0.4.6\n');
+    const result = run(repo, '--check');
+
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /version drift: package\.json is 0\.4\.7, apm\.yml is 0\.4\.6/);
+    assert.equal(read(repo, 'apm.yml'), 'name: katana-sdlc-skills\nversion: 0.4.6\n');
+  });
+
+  test('write mode moves a drifted apm.yml to package.json\'s version', () => {
+    const repo = createRepo('0.4.7');
+    writeFileSync(join(repo, 'apm.yml'), 'name: katana-sdlc-skills\nversion: 0.4.6\n');
+    assert.equal(run(repo).status, 0);
+
+    assert.equal(read(repo, 'apm.yml'), 'name: katana-sdlc-skills\nversion: 0.4.7\n');
+    assert.equal(run(repo, '--check').status, 0);
+  });
+});
+
+const MARKETPLACE = '.claude-plugin/marketplace.json';
+const marketplace = (repo) => JSON.parse(read(repo, MARKETPLACE));
+
+describe('sync-apm-version marketplace', () => {
+  test('write mode lists every published skill at the release tag, with no sha', () => {
+    const repo = createRepo('0.4.7');
+    assert.equal(run(repo).status, 0);
+
+    assert.deepEqual(marketplace(repo), {
+      name: 'katana',
+      owner: { name: 'Meito-ai', url: 'https://github.com/Meito-ai' },
+      plugins: [
+        {
+          name: 'bare-clone-workflow',
+          description: 'A skill: bare-clone-workflow.',
+          source: {
+            source: 'git-subdir',
+            url: 'Meito-ai/katana-sdlc-skills',
+            path: 'src/skills/sdlc/flows/bare-clone-workflow',
+            ref: 'v0.4.7',
+          },
+        },
+        {
+          name: 'branch-shutdown',
+          description: 'Retire a branch.',
+          source: {
+            source: 'git-subdir',
+            url: 'Meito-ai/katana-sdlc-skills',
+            path: 'src/skills/branch-shutdown',
+            ref: 'v0.4.7',
+          },
+        },
+      ],
+    });
+  });
+
+  test('a skill below another skill, or under a dot-directory, is not listed', () => {
+    const repo = createRepo('0.4.7');
+    addSkill(repo, 'sdlc/flows/bare-clone-workflow/examples/nested');
+    addSkill(repo, '.drafts/unpublished');
+    assert.equal(run(repo).status, 0);
+
+    assert.deepEqual(marketplace(repo).plugins.map((plugin) => plugin.name), ['bare-clone-workflow', 'branch-shutdown']);
+  });
+
+  test('--check names a skill with no entry and writes nothing', () => {
+    const repo = createRepo('0.4.7');
+    run(repo);
+    addSkill(repo, 'sdlc/atomic/open-pr');
+    const before = read(repo, MARKETPLACE);
+    const result = run(repo, '--check');
+
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /open-pr has no entry in \.claude-plugin\/marketplace\.json/);
+    assert.equal(read(repo, MARKETPLACE), before);
+  });
+
+  test('--check names an entry whose skill no longer exists', () => {
+    const repo = createRepo('0.4.7');
+    run(repo);
+    rmSync(join(repo, 'src/skills/branch-shutdown'), { recursive: true });
+    const result = run(repo, '--check');
+
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /\.claude-plugin\/marketplace\.json lists branch-shutdown, which is no skill under src\/skills/);
+  });
+
+  test('--check fails on a stale ref after a version bump', () => {
+    const repo = createRepo('0.4.7');
+    run(repo);
+    bump(repo, '0.4.8');
+    const result = run(repo, '--check');
+
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /branch-shutdown pins v0\.4\.7 in \.claude-plugin\/marketplace\.json, package\.json is 0\.4\.8/);
+  });
+
+  test('--check passes once the marketplace is written', () => {
+    const repo = createRepo('0.4.7');
+    run(repo);
+    bump(repo, '0.4.8');
+    run(repo);
+
+    assert.equal(run(repo, '--check').status, 0);
+    assert.equal(marketplace(repo).plugins[0].source.ref, 'v0.4.8');
+  });
+});
+
+const ONE_LINE_EXAMPLE = `Without a marketplace:
+
+\`\`\`bash
+apm install "Meito-ai/katana-sdlc-skills/src/skills/setup-katana-skills#v0.4.6"
+apm install "mattpocock/skills/skills/engineering/grilling#v1.3.2"
+\`\`\`
+
+Tag #v0.4.6 was the last before the marketplace.
+`;
+
+describe('sync-apm-version one-line install examples', () => {
+  test('a release moves this repo\'s #v pin, and never another repo\'s or prose', () => {
+    const repo = createRepo('0.4.7');
+    writeFileSync(join(repo, 'AGENTS.md'), ONE_LINE_EXAMPLE);
+    assert.equal(run(repo).status, 0);
+
+    const agents = read(repo, 'AGENTS.md');
+    assert.match(agents, /apm install "Meito-ai\/katana-sdlc-skills\/src\/skills\/setup-katana-skills#v0\.4\.7"/);
+    assert.match(agents, /apm install "mattpocock\/skills\/skills\/engineering\/grilling#v1\.3\.2"/);
+    assert.match(agents, /Tag #v0\.4\.6 was the last/);
+  });
+
+  test('--check reports a stale #v pin with its line and writes nothing', () => {
+    const repo = createRepo('0.4.7');
+    run(repo);
+    writeFileSync(join(repo, 'AGENTS.md'), ONE_LINE_EXAMPLE);
+    const result = run(repo, '--check');
+
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /AGENTS\.md:4 reads "apm install "Meito-ai\/katana-sdlc-skills\/src\/skills\/setup-katana-skills#v0\.4\.6""/);
+    assert.equal(read(repo, 'AGENTS.md'), ONE_LINE_EXAMPLE);
   });
 });

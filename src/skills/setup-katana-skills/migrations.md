@@ -20,12 +20,14 @@ longer exists at the new tags:
 | `sdlc/feature-management/bug-intake` | `sdlc/flows/bug-intake` |
 | `sdlc/implementation/implement-issue` | `sdlc/flows/implement-issue` |
 
-An entry whose `<path>` is in this table is installed all the same: it is the skill, at its old path.
+An entry in any of the three forms in `skills.md` whose `<path>` is in this table is installed all the
+same: it is the skill, at its old path.
 
 - **Step 2**: list each such entry first, before anything is written: `<old path>` -> `<new path>`,
-  with its `ref:` as it stands. The user's yes to the plan covers the rewrite.
-- **Step 5**: Rewrite each entry at an old path to its new path, and give it setup's ref: the new path
-  does not exist at the tag the old entry pins.
+  with its ref as it stands. The user's yes to the plan covers the rewrite.
+- **Step 5**: Rewrite each entry at an old path to its new path, keeping the entry's form: the `<path>`
+  in its `git:` value, its `path:` value or its string. Its ref moves to setup's with every other entry,
+  and must: the new path does not exist at the tag the old entry pins.
 
 ## Local skills
 

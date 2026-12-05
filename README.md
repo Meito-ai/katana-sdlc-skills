@@ -9,25 +9,30 @@ Agent skills, distributed with [APM](https://github.com/microsoft/apm) so consum
 
 ## Install
 
-Each skill is installed on its own by its subpath, so you cherry-pick what you want. Most skills also
-need **wiring** into your repo's `AGENTS.md` / `CLAUDE.md` before agents use them; `setup-katana-skills`
+katana is an [apm marketplace](https://microsoft.github.io/apm/consumer/installing-from-marketplaces/):
+you install each skill on its own, by name, so you cherry-pick what you want. Most skills also need
+**wiring** into your repo's `AGENTS.md` / `CLAUDE.md` before agents use them; `setup-katana-skills`
 does both.
 
 ### Recommended: let setup pick, install and wire
 
-Add the setup skill to your `apm.yml`, install, then run it:
+1. Install apm: see its [Get started](https://github.com/microsoft/apm#get-started).
+2. Register the katana marketplace:
 
-```yaml
-dependencies:
-  apm:
-    - git: Meito-ai/katana-sdlc-skills/src/skills/setup-katana-skills
-      ref: v0.4.7        # or "^0.4.0" on apm >= 0.16.0
-```
+   ```bash
+   apm marketplace add Meito-ai/katana-sdlc-skills --name katana
+   ```
 
-```bash
-apm install
-# then, in Claude Code:  /setup-katana-skills
-```
+3. Install the setup skill. This creates `apm.yml` if your repo has none:
+
+   ```bash
+   apm install setup-katana-skills@katana
+   ```
+
+   In a repo with no harness folder yet (no `.claude/`, …), apm stops with "No harness detected":
+   add `--target claude`, or your harness.
+
+4. In Claude Code, run `/setup-katana-skills`.
 
 It detects the katana skills you already have, offers the rest, installs your picks at the same `ref`,
 and writes one `## Katana skills` block into `AGENTS.md`, and into `CLAUDE.md` unless it references
@@ -35,33 +40,58 @@ and writes one `## Katana skills` block into `AGENTS.md`, and into `CLAUDE.md` u
 `bare-clone-workflow` also converts your clone to the bare-clone layout (after asking). Nothing is
 committed. Re-run it to add or remove skills.
 
+Without registering the marketplace, one line installs the setup skill at a release tag:
+
+```bash
+apm install "Meito-ai/katana-sdlc-skills/src/skills/setup-katana-skills#v0.4.7"
+```
+
 ### By hand
 
-Reference each skill you want by its subpath:
+Install each skill you want by name:
+
+```bash
+apm install bare-clone-workflow@katana
+apm install branch-shutdown@katana
+```
+
+`apm marketplace browse katana` lists every skill katana offers. Then run `/setup-katana-skills` to
+wire them, or write the wiring yourself.
+
+Skills deploy to `.agents/skills/` and, if you target `claude`, `.claude/skills/`.
+
+To edit `apm.yml` yourself instead, reference each skill by its subpath at a release tag:
 
 ```yaml
 dependencies:
   apm:
-    - git: Meito-ai/katana-sdlc-skills/src/skills/sdlc/flows/bare-clone-workflow
-      ref: v0.4.7
     - git: Meito-ai/katana-sdlc-skills/src/skills/sdlc/flows/branch-shutdown
       ref: v0.4.7
 ```
 
+A whole-repo install (`apm install Meito-ai/katana-sdlc-skills`) installs **nothing**: pick the
+skills you want explicitly.
+
+### Teammates and upgrades
+
+Every install pins an exact release tag in `apm.yml`. The marketplace registration lives on your
+machine, not in `apm.yml`, so a teammate who clones your repo runs a plain `apm install` and needs
+nothing else.
+
+To move to the newest release:
+
 ```bash
-apm install
+apm marketplace update katana
+apm install setup-katana-skills@katana
 ```
 
-Then run `/setup-katana-skills` to wire them, or write the wiring yourself.
-
-Skills deploy to `.agents/skills/` and, if you target `claude`, `.claude/skills/`.
-
-A bare repo-root reference (`- git: Meito-ai/katana-sdlc-skills`) installs **nothing** — pick the
-skills you want explicitly.
+Then run `/setup-katana-skills` again: it moves every other katana skill to the same tag, keeping each
+`apm.yml` entry's form. To upgrade one skill alone, `apm install <skill>@katana` rewrites its entry at the
+newest tag.
 
 ### Requirements
 
-- **apm >= 0.16.0** to use a semver `ref:` range; **0.32.x** recommended and what CI verifies.
+- **apm 0.32.x**, what CI verifies and what the marketplace install was verified with.
 - Commit your `apm.lock.yaml` and run `apm install --frozen` in CI, so a new upstream tag can never
   enter a build without a visible lockfile diff.
 

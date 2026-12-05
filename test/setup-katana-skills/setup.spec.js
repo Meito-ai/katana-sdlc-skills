@@ -137,3 +137,68 @@ describe('setup-katana-skills offers every published skill', () => {
     }
   });
 });
+
+// MEI-239: a marketplace install (`apm install setup-katana-skills@katana`) writes setup's own entry as
+// `git: <repo url>` + `path:` + `ref:`, and the one-line install writes a plain string. Setup reads its
+// pin and the installed skills in any of the three forms, without asking for a ref.
+describe('setup-katana-skills reads every apm.yml entry form (MEI-239)', () => {
+  const FORMS = [
+    'git: Meito-ai/katana-sdlc-skills/src/skills/<path>',
+    'git: https://github.com/Meito-ai/katana-sdlc-skills',
+    'path: src/skills/<path>',
+    'Meito-ai/katana-sdlc-skills/src/skills/<path>#<ref>',
+  ];
+
+  test('the skill table names the three entry forms', () => {
+    const table = sibling('skills.md');
+    for (const form of FORMS) assert.ok(table.includes(`\`${form}\``), `skills.md does not name ${form}`);
+    assert.match(table, /shorthand `git: Meito-ai\/katana-sdlc-skills`/);
+  });
+
+  test('step 1 finds setup\'s pin and the installed skills in any of the three forms', () => {
+    const explore = step('1. Explore');
+    assert.match(explore, /Setup's own pin[^-]*in any of the three entry forms in \[skills\.md\]\(skills\.md\)/);
+    assert.match(explore, /Installed katana skills[^-]*in any of the three forms/);
+  });
+
+  test('step 5 adds each skill in setup\'s own form, with setup\'s ref verbatim', () => {
+    const install = step('5. Install');
+    assert.match(install, /\[skills\.md\]\(skills\.md\)/);
+    assert.match(sibling('skills.md'), /\*\*Add\*\* each newly chosen skill next to setup's entry, in its form, at its ref verbatim/);
+    assert.ok(!install.includes('```yaml'), 'step 5 still prints one fixed entry form');
+  });
+
+  // Verified with apm 0.32.0: `apm uninstall <repo>/src/skills/<path>` removes a form-2 entry (full URL
+  // or shorthand `git:`, with `path:`) and a form-3 string, not only a form-1 entry.
+  test('step 5 removes an unselected skill\'s entry in any of the three forms', () => {
+    assert.match(step('5. Install'), /remove each unselected skill/);
+    assert.match(
+      sibling('skills.md'),
+      /\*\*Remove\*\* an unselected skill with `apm uninstall Meito-ai\/katana-sdlc-skills\/src\/skills\/<path>`[^.]*the `<path>` its entry pins[^.]*\. That one identifier removes the entry in any of the three forms/
+    );
+  });
+
+  // Story 11: after `apm install setup-katana-skills@katana` moves setup's own entry to a new tag,
+  // rerunning /setup-katana-skills moves every other katana entry there.
+  test('a rerun upgrades every installed katana entry to setup\'s ref, keeping its form', () => {
+    const install = step('5. Install');
+    assert.match(install, /move every installed katana entry to setup's ref/);
+    assert.doesNotMatch(install, /Leave an already-installed skill's entry as it is/);
+    assert.match(sibling('skills.md'), /\*\*Upgrade\*\* every installed katana entry to setup's ref, in the form it already has/);
+    assert.match(step('3. Draft'), /entries to add, upgrade and remove/);
+    assert.match(step('7. Report'), /Re-running `\/setup-katana-skills` [^.]*moves every katana entry to setup's ref/);
+  });
+
+  test('step 1 asks for the apm the entry forms are verified with, not a range resolver', () => {
+    const explore = step('1. Explore');
+    assert.doesNotMatch(explore, /semver `ref:` range/);
+    assert.match(explore, /`apm --version` must report 0\.32\.0 or later/);
+    assert.match(sibling('skills.md'), /pinned to a semver range[\s\S]*?needs apm >= 0\.16 to resolve/);
+  });
+
+  test('the moved-path migration matches and rewrites an old path in any of the three forms', () => {
+    const moved = sibling('migrations.md');
+    assert.match(moved, /An entry in any of the three forms in `skills\.md` whose `<path>` is in this table/);
+    assert.match(moved, /keeping the entry's form: the `<path>` in its `git:` value, its `path:` value or its string/);
+  });
+});

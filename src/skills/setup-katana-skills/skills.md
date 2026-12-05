@@ -47,3 +47,32 @@ Picking `build-up-spec` also picks `survey-area`, `restate-input`, `draft-prd`, 
 also picks `review-change`. Picking any of `build-up-spec`, `slice-spec`, `bug-intake` and
 `implement-issue` also picks `issue-tracker`. A skill that a picked skill needs stays picked: when the
 user unselects one, name the skill that needs it.
+
+## Entry forms
+
+An `apm.yml` entry under `dependencies.apm` pins a katana skill at `src/skills/<path>` in one of three
+forms. Each is the same pin to apm:
+
+1. `git: Meito-ai/katana-sdlc-skills/src/skills/<path>` with `ref: <ref>`.
+2. `git: https://github.com/Meito-ai/katana-sdlc-skills` (or the shorthand
+   `git: Meito-ai/katana-sdlc-skills`) with `path: src/skills/<path>` and `ref: <ref>`. This is what
+   `apm install <skill>@katana` writes.
+3. The plain string `Meito-ai/katana-sdlc-skills/src/skills/<path>#<ref>`. This is what a one-line
+   `apm install "Meito-ai/katana-sdlc-skills/src/skills/<path>#<ref>"` writes.
+
+## Writing entries
+
+Setup's own entry, `<path>` `setup-katana-skills`, sets the ref of every entry the run writes. With no
+such entry, write form 2 with the full URL, at the ref the user gives.
+
+- **Add** each newly chosen skill next to setup's entry, in its form, at its ref verbatim: copy its
+  `git:` value too, changing only `<path>`.
+- **Upgrade** every installed katana entry to setup's ref, in the form it already has: its `ref:`, or
+  the `#<ref>` of its string. This is the upgrade path: `apm install setup-katana-skills@katana` moves
+  setup's own entry to the newest tag, and a rerun of setup moves the rest.
+- **Remove** an unselected skill with `apm uninstall Meito-ai/katana-sdlc-skills/src/skills/<path>`,
+  using the `<path>` its entry pins, an old one included. That one identifier removes the entry in any of
+  the three forms, and the skill's deployed copy with it.
+
+An entry pinned to a semver range (`ref: "^0.2.0"`, as setups before the marketplace wrote) needs apm
+>= 0.16 to resolve; the upgrade replaces the range with setup's ref.

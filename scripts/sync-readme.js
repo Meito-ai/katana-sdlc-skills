@@ -72,9 +72,14 @@ export function findSkills(root = SKILLS_ROOT) {
   return out.sort();
 }
 
+/** A SKILL.md's frontmatter block, without its `---` fences ("" when it has none). */
+export function frontmatterOf(skillMd) {
+  return skillMd.match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? "";
+}
+
 /** The hash an entry is stamped with, from a skill's SKILL.md text and its apm.yml text (or null). */
 export function skillHash(skillMd, apmYml) {
-  const frontmatter = skillMd.match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? "";
+  const frontmatter = frontmatterOf(skillMd);
   const description = frontmatter.match(/^description:[ \t]*(.*)$/m)?.[1].trim() ?? "";
   return createHash("sha256")
     .update(`${description}\n${dependenciesOf(apmYml ?? "")}`)
