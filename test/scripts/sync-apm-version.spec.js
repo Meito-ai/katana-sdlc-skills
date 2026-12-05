@@ -47,6 +47,12 @@ function addSkill(repo, path) {
   writeFileSync(join(repo, 'src/skills', path, 'SKILL.md'), `---\nname: ${name}\ndescription: A skill.\n---\nBody.\n`);
 }
 
+function bump(repo, version) {
+  const pkg = JSON.parse(read(repo, 'package.json'));
+  writeFileSync(join(repo, 'package.json'), JSON.stringify({ ...pkg, version }));
+  writeFileSync(join(repo, 'apm.yml'), `name: katana-sdlc-skills\nversion: ${version}\n`);
+}
+
 const run = (repo, ...args) => spawnSync('node', [SCRIPT_PATH, ...args], { cwd: repo, encoding: 'utf8' });
 const read = (repo, path) => readFileSync(join(repo, path), 'utf8');
 
@@ -140,5 +146,25 @@ describe('sync-apm-version marketplace', () => {
 
     assert.equal(result.status, 1);
     assert.match(result.stderr, /\.claude-plugin\/marketplace\.json lists branch-shutdown, which is no skill under src\/skills/);
+  });
+
+  test('--check fails on a stale ref after a version bump', () => {
+    const repo = createRepo('0.4.7');
+    run(repo);
+    bump(repo, '0.4.8');
+    const result = run(repo, '--check');
+
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /branch-shutdown pins v0\.4\.7 in \.claude-plugin\/marketplace\.json, package\.json is 0\.4\.8/);
+  });
+
+  test('--check passes once the marketplace is written', () => {
+    const repo = createRepo('0.4.7');
+    run(repo);
+    bump(repo, '0.4.8');
+    run(repo);
+
+    assert.equal(run(repo, '--check').status, 0);
+    assert.equal(marketplace(repo).plugins[0].source.ref, 'v0.4.8');
   });
 });

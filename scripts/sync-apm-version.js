@@ -135,6 +135,9 @@ if (CHECK) {
     for (const { name } of listed.filter((plugin) => !skillNames.has(plugin.name))) {
       console.error(`✗ ${MARKETPLACE} lists ${name}, which is no skill under ${SKILLS_ROOT}/.`);
     }
+    for (const { name, source } of listed.filter((plugin) => plugin.source?.ref !== `v${version}`)) {
+      console.error(`✗ ${name} pins ${source?.ref} in ${MARKETPLACE}, package.json is ${version}.`);
+    }
     console.error(`✗ ${MARKETPLACE} is stale: it differs from what package.json ${version} and ${SKILLS_ROOT}/ give.`);
     drifted = true;
   }
