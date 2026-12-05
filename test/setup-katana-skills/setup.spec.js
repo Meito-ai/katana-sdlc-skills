@@ -137,3 +137,27 @@ describe('setup-katana-skills offers every published skill', () => {
     }
   });
 });
+
+// MEI-239: a marketplace install (`apm install setup-katana-skills@katana`) writes setup's own entry as
+// `git: <repo url>` + `path:` + `ref:`, and the one-line install writes a plain string. Setup reads its
+// pin and the installed skills in any of the three forms, without asking for a ref.
+describe('setup-katana-skills reads every apm.yml entry form (MEI-239)', () => {
+  const FORMS = [
+    'git: Meito-ai/katana-sdlc-skills/src/skills/<path>',
+    'git: https://github.com/Meito-ai/katana-sdlc-skills',
+    'path: src/skills/<path>',
+    'Meito-ai/katana-sdlc-skills/src/skills/<path>#<ref>',
+  ];
+
+  test('the skill table names the three entry forms', () => {
+    const table = sibling('skills.md');
+    for (const form of FORMS) assert.ok(table.includes(`\`${form}\``), `skills.md does not name ${form}`);
+    assert.match(table, /shorthand `git: Meito-ai\/katana-sdlc-skills`/);
+  });
+
+  test('step 1 finds setup\'s pin and the installed skills in any of the three forms', () => {
+    const explore = step('1. Explore');
+    assert.match(explore, /Setup's own pin[^-]*in any of the three entry forms in \[skills\.md\]\(skills\.md\)/);
+    assert.match(explore, /Installed katana skills[^-]*in any of the three forms/);
+  });
+});
