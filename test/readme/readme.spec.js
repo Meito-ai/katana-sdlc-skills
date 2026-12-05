@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 
 import { CONTRACTS_END, CONTRACTS_START, FLOW_END, FLOW_START } from '../../scripts/sync-readme.js';
@@ -69,7 +69,7 @@ describe('README: two ways to use katana', () => {
     const end = ways.indexOf(CONTRACTS_END);
     assert.ok(start >= 0 && end > start, 'the contract table markers sit inside "Two ways to use katana"');
     const table = ways.slice(start, end).split('\n').filter((line) => line.startsWith('|'));
-    assert.equal(table[0], '| Skill | Inputs | Outputs | Results |');
+    assert.equal(table[0], '| Skill | Inputs | Outputs | Results | Needs, installs and credit |');
     for (const row of table.slice(2)) assert.match(row, /`done/, `a contract row names no done result: ${row}`);
   });
 });
@@ -83,6 +83,64 @@ describe('README: the SDLC flow', () => {
     assert.ok(round, 'implement-issue holds a nested subgraph for its fix rounds');
     assert.match(round[1], /up to 3/);
     for (const name of ['address-findings', 'verify-change', 'review-change']) assert.match(round[2], new RegExp(name));
+  });
+});
+
+// Every skill under src/skills/, as [path, name].
+const SKILLS = [];
+(function walk(dir) {
+  for (const entry of readdirSync(new URL(`../../${dir}/`, import.meta.url), { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const path = `${dir}/${entry.name}`;
+    if (existsSync(new URL(`../../${path}/SKILL.md`, import.meta.url))) SKILLS.push([path, entry.name]);
+    else walk(path);
+  }
+})('src/skills');
+
+/** A skill's entry: from its linked name to the end of its list item or table row. */
+function entryOf(path, name) {
+  const link = `[\`${name}\`](./${path})`;
+  const at = README.indexOf(link);
+  assert.ok(at >= 0, `README.md has no entry for ${name}`);
+  return flat(README.slice(at).match(/^[\s\S]*?(?=\n- \*\*\[|\n\n|\n<!--|\n\||$)/)[0]);
+}
+
+describe('README: each skill in one place', () => {
+  test('describes each skill once: in the flows outline, the atomic contract table or "Other skills"', () => {
+    assert.doesNotMatch(README, /skills-table/, 'the Skills table is gone');
+    assert.doesNotMatch(README, /^## Skills$/m);
+    for (const [path, name] of SKILLS) {
+      const links = README.split(`](./${path})`).length - 1;
+      assert.equal(links, 1, `${name} is linked ${links} times; it has one entry`);
+    }
+  });
+
+  test('credits the project each skill is adapted from', () => {
+    for (const [path, name] of SKILLS) {
+      const skill = readFileSync(new URL(`../../${path}/SKILL.md`, import.meta.url), 'utf8');
+      const adapted = /^\s+adapted-from: "(.*)"$/m.exec(skill)?.[1];
+      if (!adapted) continue;
+      const entry = entryOf(path, name);
+      for (const [, owner, repo] of adapted.matchAll(/github\.com\/([\w-]+)\/([\w.-]+)/g)) {
+        const credited = entry.includes(`${owner}/${repo}`) || entry.toLowerCase().includes(owner.replace(/s$/, ''));
+        assert.ok(credited, `${name}'s entry does not credit ${owner}/${repo}`);
+      }
+    }
+  });
+
+  test('names the upstream skills each skill installs', () => {
+    for (const [path, name] of SKILLS) {
+      const apm = new URL(`../../${path}/apm.yml`, import.meta.url);
+      if (!existsSync(apm)) continue;
+      const deps = readFileSync(apm, 'utf8').split(/^dependencies:/m)[1] ?? '';
+      const entry = entryOf(path, name);
+      for (const [, repo, skills] of deps.matchAll(/git:\s*(\S+)[\s\S]*?skills:((?:\s*-\s*\S+)+)/g)) {
+        assert.ok(entry.includes(repo), `${name}'s entry does not name ${repo}`);
+        for (const [, skill] of skills.matchAll(/-\s*(?:[\w-]+\/)?([\w-]+)/g)) {
+          assert.ok(entry.includes(`\`${skill}\``), `${name}'s entry does not name the upstream skill ${skill}`);
+        }
+      }
+    }
   });
 });
 

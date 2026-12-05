@@ -4,10 +4,12 @@ import { describe, test } from 'node:test';
 import {
   CONTRACTS_END,
   CONTRACTS_START,
+  FLOWS_END,
+  FLOWS_START,
   FLOW_END,
   FLOW_START,
-  TABLE_END,
-  TABLE_START,
+  OTHER_END,
+  OTHER_START,
   checkReadme,
   skillHash,
   stampReadme,
@@ -18,13 +20,22 @@ const APM_YML = (version, ref) =>
   `# A comment\nname: thing\nversion: ${version}\ndependencies:\n  apm:\n    - git: owner/repo\n      ref: "${ref}"  # why\n`;
 
 const WSJF = 'src/skills/sdlc/atomic/wsjf';
+const BUILD = 'src/skills/sdlc/flows/build-up-spec';
 const PAAS = 'src/skills/paas/paas-pulumi-infra-setup';
 
-const contract = (name, path, ports = '`targets`') => `| [\`${name}\`](./${path}) | ${ports} | \`output\` | \`done\` |`;
+const stampOf = (stamp) => (stamp ? ` <!-- stamp: ${stamp} -->` : '');
+const contract = (name, path, stamp, ports = '`targets`') =>
+  `| [\`${name}\`](./${path})${stampOf(stamp)} | ${ports} | \`output\` | \`done\` |`;
+const flowItem = (name, path, stamp) => `- **[\`${name}\`](./${path})**${stampOf(stamp)} Does things.`;
+const otherItem = (name, path, stamp) => `- **[\`${name}\`](./${path})**${stampOf(stamp)} Does other things.`;
 
-function readme({ rows, flow = 'wsjf', contracts = [contract('wsjf', WSJF)] }) {
+// A README with every place a skill is described: flows outline, contract table, Other skills.
+function readme({ flows = [], contracts = [], others = [], diagram = 'wsjf' }) {
   return [
     '# Title',
+    FLOWS_START,
+    ...flows,
+    FLOWS_END,
     CONTRACTS_START,
     '| Skill | Inputs | Outputs | Results |',
     '|---|---|---|---|',
@@ -32,19 +43,23 @@ function readme({ rows, flow = 'wsjf', contracts = [contract('wsjf', WSJF)] }) {
     CONTRACTS_END,
     FLOW_START,
     '```mermaid',
-    `flowchart TD\n  a[${flow}]`,
+    `flowchart TD\n  a[${diagram}]`,
     '```',
     FLOW_END,
-    TABLE_START,
-    '| Skill | What it does |',
-    '|---|---|',
-    ...rows,
-    TABLE_END,
+    OTHER_START,
+    ...others,
+    OTHER_END,
     '',
   ].join('\n');
 }
 
-const row = (name, path, stamp) => `| [\`${name}\`](./${path})${stamp ? ` <!-- stamp: ${stamp} -->` : ''} | Does things. |`;
+const INSYNC = {
+  flows: [flowItem('build-up-spec', BUILD, 'fff')],
+  contracts: [contract('wsjf', WSJF, 'aaa')],
+  others: [otherItem('paas-pulumi-infra-setup', PAAS, 'bbb')],
+  diagram: 'wsjf build-up-spec',
+};
+const SKILLS = { [BUILD]: 'fff', [WSJF]: 'aaa', [PAAS]: 'bbb' };
 
 describe('skillHash', () => {
   test('changes with the description and with the dependencies', () => {
@@ -69,63 +84,88 @@ describe('skillHash', () => {
 });
 
 describe('checkReadme', () => {
-  test('a stamped row for every skill and every SDLC skill in the flow is clean', () => {
-    const problems = checkReadme(readme({ rows: [row('wsjf', WSJF, 'aaa'), row('paas-pulumi-infra-setup', PAAS, 'bbb')] }), {
-      [WSJF]: 'aaa',
-      [PAAS]: 'bbb',
-    });
-    assert.deepEqual(Object.values(problems).flat(), []);
+  test('a stamped entry in the right place for every skill, and every SDLC skill in the diagram, is clean', () => {
+    assert.deepEqual(Object.values(checkReadme(readme(INSYNC), SKILLS)).flat(), []);
   });
 
-  test('reports a skill with no row, a row with no skill, and a row naming another skill', () => {
+  test('names a skill with no entry in the place its kind belongs, flow, atomic or other', () => {
+    const problems = checkReadme(readme({ ...INSYNC, flows: [], contracts: [], others: [] }), SKILLS);
+    assert.deepEqual(problems.missing.sort(), [PAAS, WSJF, BUILD].sort());
+  });
+
+  test('an entry in the wrong place does not count: the skill is missing there and the entry is orphaned', () => {
     const problems = checkReadme(
-      readme({ rows: [row('gone', 'src/skills/sdlc/gone', 'aaa'), row('not-paas', PAAS, 'bbb')] }),
-      { [WSJF]: 'aaa', [PAAS]: 'bbb' }
+      readme({ ...INSYNC, contracts: [], others: [otherItem('wsjf', WSJF, 'aaa'), otherItem('paas-pulumi-infra-setup', PAAS, 'bbb')] }),
+      SKILLS
     );
     assert.deepEqual(problems.missing, [WSJF]);
-    assert.deepEqual(problems.orphaned.sort(), [PAAS, 'src/skills/sdlc/gone']);
+    assert.deepEqual(problems.orphaned, [WSJF]);
   });
 
-  test('tells an unstamped row from a stale one', () => {
-    const problems = checkReadme(readme({ rows: [row('wsjf', WSJF), row('paas-pulumi-infra-setup', PAAS, 'old')] }), {
-      [WSJF]: 'aaa',
-      [PAAS]: 'bbb',
-    });
+  test('reports an entry linking to no skill, and an entry naming another skill', () => {
+    const problems = checkReadme(
+      readme({
+        ...INSYNC,
+        flows: [...INSYNC.flows, flowItem('gone', 'src/skills/sdlc/flows/gone', 'aaa')],
+        others: [otherItem('not-paas', PAAS, 'bbb')],
+      }),
+      SKILLS
+    );
+    assert.deepEqual(problems.orphaned.sort(), [PAAS, 'src/skills/sdlc/flows/gone'].sort());
+    assert.deepEqual(problems.missing, [PAAS]);
+  });
+
+  test('reports a skill described in more than one place', () => {
+    const problems = checkReadme(
+      readme({ ...INSYNC, others: [...INSYNC.others, otherItem('paas-pulumi-infra-setup', PAAS, 'bbb')] }),
+      SKILLS
+    );
+    assert.deepEqual(problems.duplicate, [PAAS]);
+  });
+
+  test('tells an unstamped entry from a stale one, in each of the three places', () => {
+    const problems = checkReadme(
+      readme({
+        flows: [flowItem('build-up-spec', BUILD, 'old')],
+        contracts: [contract('wsjf', WSJF)],
+        others: [otherItem('paas-pulumi-infra-setup', PAAS, 'old')],
+        diagram: 'wsjf build-up-spec',
+      }),
+      SKILLS
+    );
     assert.deepEqual(problems.unstamped, [WSJF]);
-    assert.deepEqual(problems.stale, [PAAS]);
+    assert.deepEqual(problems.stale.sort(), [BUILD, PAAS].sort());
   });
 
-  test('requires SDLC skills in the flow by whole name, and only those', () => {
-    const problems = checkReadme(readme({ rows: [row('wsjf', WSJF, 'aaa')], flow: 'wsjf-ranker' }), { [WSJF]: 'aaa' });
+  test('requires SDLC skills in the diagram by whole name, and only those', () => {
+    const problems = checkReadme(readme({ ...INSYNC, diagram: 'wsjf-ranker build-up-spec' }), SKILLS);
     assert.deepEqual(problems.notInFlow, [WSJF]);
-
-    const paasOnly = checkReadme(readme({ rows: [row('paas-pulumi-infra-setup', PAAS, 'bbb')], flow: 'x' }), { [PAAS]: 'bbb' });
-    assert.deepEqual(paasOnly.notInFlow, []);
+    assert.ok(!problems.notInFlow.includes(PAAS));
   });
 
   test('reports missing markers', () => {
-    assert.equal(checkReadme('# No markers\n', { [WSJF]: 'aaa' }).markers.length, 3);
+    assert.equal(checkReadme('# No markers\n', SKILLS).markers.length, 4);
   });
 });
 
-describe('checkReadme: the atomic contract table', () => {
-  test('reports an atomic skill with no contract row, and only atomic skills', () => {
-    const problems = checkReadme(
-      readme({ rows: [row('wsjf', WSJF, 'aaa'), row('paas-pulumi-infra-setup', PAAS, 'bbb')], contracts: [] }),
-      { [WSJF]: 'aaa', [PAAS]: 'bbb' }
-    );
-    assert.deepEqual(problems.noContract, [WSJF]);
+describe('stampReadme', () => {
+  const STALE = {
+    flows: [flowItem('build-up-spec', BUILD, 'old')],
+    contracts: [contract('wsjf', WSJF)],
+    others: [otherItem('paas-pulumi-infra-setup', PAAS, 'old'), '- A note that links no skill.'],
+    diagram: 'wsjf build-up-spec',
+  };
+
+  test('stamps every entry with its skill\'s current hash, in each of the three places', () => {
+    const stamped = stampReadme(readme(STALE), SKILLS);
+    assert.deepEqual(Object.values(checkReadme(stamped, SKILLS)).flat(), []);
+    assert.match(stamped, /^- \*\*\[`build-up-spec`\]\(\.\/src\/skills\/sdlc\/flows\/build-up-spec\)\*\* <!-- stamp: fff --> Does things\.$/m);
+    assert.match(stamped, /^\| \[`wsjf`\]\(\.\/src\/skills\/sdlc\/atomic\/wsjf\) <!-- stamp: aaa --> \| `targets` \|/m);
   });
 
-  test('reports a contract row for no atomic skill, a flow or another skill included', () => {
-    const problems = checkReadme(
-      readme({
-        rows: [row('wsjf', WSJF, 'aaa'), row('paas-pulumi-infra-setup', PAAS, 'bbb')],
-        contracts: [contract('wsjf', WSJF), contract('paas-pulumi-infra-setup', PAAS), contract('not-wsjf', WSJF)],
-      }),
-      { [WSJF]: 'aaa', [PAAS]: 'bbb' }
-    );
-    assert.deepEqual(problems.orphanedContract, [PAAS, WSJF]);
-    assert.deepEqual(problems.noContract, []);
+  test('leaves every other line as it was, and is idempotent', () => {
+    const stamped = stampReadme(readme(STALE), SKILLS);
+    assert.match(stamped, /^- A note that links no skill\.$/m);
+    assert.equal(stampReadme(stamped, SKILLS), stamped);
   });
 });

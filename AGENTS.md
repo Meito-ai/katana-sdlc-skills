@@ -202,7 +202,7 @@ $EDITOR src/skills/<category>/<name>/SKILL.md   # frontmatter `name:` MUST equal
 $EDITOR apm.yml                                 # add: - ./src/skills/<category>/<name>
 npm run validate-skills
 apm install                                     # deploys it locally so you can use it
-$EDITOR README.md                               # its row, its contract row if atomic, its place in the flow
+$EDITOR README.md                               # its entry, and its place in the flow
 npm run readme:stamp
 npm run changeset                               # describe the change for the changelog
 ```
@@ -293,39 +293,44 @@ reaches, or a file list in a `## Run folder` section.
 
 ### Keeping the README in step
 
-`README.md` carries one row per skill, one contract row per atomic skill and, for the skills under
-`src/skills/sdlc/`, a flow diagram. Agents write all three; `scripts/sync-readme.js` only checks them.
-It reports a skill with no row, a row with no skill, a row whose skill changed since the row was
-written, an atomic skill with no contract row, a contract row with no atomic skill, and an SDLC skill
-missing from the diagram. CI runs `npm run readme:check`. The Stop hook in `.claude/settings.json`
-runs the same check when the branch touches `src/skills/` or `README.md`, and blocks until it passes.
+`README.md` describes each skill in exactly one place, by its kind, and carries a flow diagram for the
+skills under `src/skills/sdlc/`. Agents write the entries and the diagram; `scripts/sync-readme.js` only
+checks them. It reports a skill with no entry, an entry that links no skill of its place, a skill with
+two entries, an entry whose skill changed since it was written, and an SDLC skill missing from the
+diagram. CI runs `npm run readme:check`. The Stop hook in `.claude/settings.json` runs the same check
+when the branch touches `src/skills/` or `README.md`, and blocks until it passes.
 
-Each row ends its first cell with a stamp (`<!-- stamp: … -->`) hashing the skill's frontmatter
-`description:` and the `dependencies:` of its own `apm.yml`; a change to either makes the row stale.
-After writing a row, or judging a stale one still accurate, run `npm run readme:stamp`.
+| Skill | Its entry | Between the markers |
+|---|---|---|
+| under `src/skills/sdlc/flows/` | a list item in "Flows, run locally" | `<!-- flows:start -->` and `<!-- flows:end -->` |
+| under `src/skills/sdlc/atomic/` | a row of the atomic contract table, under "Two ways to use katana" | `<!-- atomic-contracts:start -->` and `<!-- atomic-contracts:end -->` |
+| any other | a list item under "Other skills" | `<!-- other-skills:start -->` and `<!-- other-skills:end -->` |
 
-#### README skill rows
+#### README entries
 
-- The first cell links the name, `` [`<name>`](./src/skills/<path>) ``, followed by the stamp.
-- A skill with `disable-model-invocation: true` starts `` User-invoked (`/<name>`). ``
-- Then what it does for the person installing it, from its `SKILL.md`: what it takes, what it
-  produces, and where it stops for the user. Two to four sentences.
-- Then `` Needs `<skill>` `` for the katana skills it calls, and
-  `` Installs `<skill>` from `<owner/repo>` with it `` for the upstream skills its `apm.yml` declares.
-- Credit the skill it is adapted from, as its frontmatter `adapted-from` names it.
-- No trigger phrasing ("Use when …"): that is the `description:`'s job.
-
-#### The atomic contract table
-
-Under "Two ways to use katana", between `<!-- atomic-contracts:start -->` and
-`<!-- atomic-contracts:end -->`: one row per skill in `src/skills/sdlc/atomic/`, columns Skill, Inputs,
-Outputs, Results, read from its `## Inputs`, `## Outputs` and `## Results`.
-
-- The first cell links the name, `` [`<name>`](./src/skills/<path>) ``, with no stamp.
-- Inputs and Outputs name every input and port in backticks, the required ones in bold. A port gets a
-  few words on what it holds.
-- Results gives `done: <output>` (or the URL), any `decision needed` with its question, and the
-  `blocked` reasons other than `missing <input>` and `output overwrites <input>`.
+- **The name and its stamp.** The entry opens with the linked name, `` [`<name>`](./src/skills/<path>) ``,
+  followed by the stamp: `` - **[`<name>`](…)** <!-- stamp: … --> `` in a list, and
+  `` | [`<name>`](…) <!-- stamp: … --> | `` as the first cell of a table row. The stamp hashes the
+  skill's frontmatter `description:` and the `dependencies:` of its own `apm.yml`; a change to either
+  makes the entry stale. After writing an entry, or judging a stale one still accurate, run
+  `npm run readme:stamp`, which stamps every entry.
+- **A list item** (flows, other skills) starts `` User-invoked (`/<name>`). `` for a skill with
+  `disable-model-invocation: true`. Then what it does for the person installing it, from its `SKILL.md`:
+  what it takes, what it produces, and where it stops for the user. Two to four sentences. No trigger
+  phrasing ("Use when …"): that is the `description:`'s job.
+- **A contract row** (atomic) reads its `## Inputs`, `## Outputs` and `## Results`, in the columns Skill,
+  Inputs, Outputs, Results and Needs, installs and credit.
+  - Inputs and Outputs name every input and port in backticks, the required ones in bold. A port gets a
+    few words on what it holds.
+  - Results gives `done: <output>` (or the URL), any `decision needed` with its question, and the
+    `blocked` reasons other than `missing <input>` and `output overwrites <input>`.
+- **Every entry** then says, in its list item or its last column:
+  `` Needs `<skill>` `` for the katana skills it calls, and
+  `` Installs `<skill>` from `<owner/repo>` with it `` for the upstream skills its `apm.yml` declares,
+  each named. A contract row with neither and no credit says `None`.
+- **Credit** the project the skill is adapted from, as its frontmatter `adapted-from` names it, with its
+  licence. `test/readme/readme.spec.js` fails on an entry that credits no source or names no upstream
+  skill.
 
 #### The SDLC flow
 
