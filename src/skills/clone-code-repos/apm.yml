@@ -1,0 +1,19 @@
+# Per-skill manifest: consumers install this skill by its subpath, and a
+# subpath install reads THIS file, not the repo root's. Verified with apm
+# 0.32.0: the root apm.yml's `dependencies:` did not reach a consumer that
+# installed a skill by subpath, while a dependency declared here did.
+#
+# `version:` is kept equal to package.json by scripts/sync-apm-version.js.
+name: clone-code-repos
+version: 0.4.5
+description: Clone or place every repo a factory repo points at beside it
+license: MIT
+
+# The plan in step 2 goes through grilling; SKILL.md states the same requirement in prose, because a
+# consumer's own pin of mattpocock/skills wins silently.
+dependencies:
+  apm:
+    - git: mattpocock/skills
+      ref: "^1.3.2"
+      skills:
+        - productivity/grilling
