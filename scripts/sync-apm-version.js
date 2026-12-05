@@ -12,10 +12,13 @@
  * It also keeps the install examples that pin this repo (README.md, AGENTS.md,
  * the skills' Markdown) on the version being released.
  *
+ * And it writes the apm marketplace, .claude-plugin/marketplace.json: one entry
+ * per published skill, pinned to the tag being released.
+ *
  * Run with --check to verify instead of write (used in CI).
  */
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 const CHECK = process.argv.includes("--check");
 const SKILLS_ROOT = "src/skills";
@@ -72,8 +75,84 @@ if (!repo) {
   console.error(`package.json has no GitHub repository.url to find this repo's install examples by.`);
   process.exit(1);
 }
+
+// The apm marketplace consumers register with `apm marketplace add <repo>`:
+// one entry per folder under src/skills/ holding a SKILL.md, named by its
+// frontmatter `name:`. No sha: v* tags are immutable, and the Version PR
+// writes this file before its tag exists.
+const MARKETPLACE = ".claude-plugin/marketplace.json";
+const [owner] = repo.split("/");
+
+/** Every directory under dir holding a SKILL.md, at any depth. */
+function findSkillDirs(dir) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).flatMap((entry) => {
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) return findSkillDirs(full);
+    return entry === "SKILL.md" ? [dir] : [];
+  });
+}
+
+const plugins = findSkillDirs(SKILLS_ROOT)
+  .map((dir) => {
+    const frontmatter = readFileSync(join(dir, "SKILL.md"), "utf8").match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1];
+    const name = frontmatter?.match(/^name:[ \t]*["']?([^"'\n]+?)["']?[ \t]*$/m)?.[1];
+    if (!name) {
+      console.error(`${dir}/SKILL.md has no frontmatter "name:" to list it in the marketplace by.`);
+      process.exit(1);
+    }
+    return {
+      name,
+      source: { source: "git-subdir", url: repo, path: dir.split(/[\\/]/).join("/"), ref: `v${version}` },
+    };
+  })
+  .sort((a, b) => a.name.localeCompare(b.name));
+
+const marketplace = `${JSON.stringify(
+  { name: "katana", owner: { name: owner, url: `https://github.com/${owner}` }, plugins },
+  null,
+  2
+)}\n`;
+
+if (CHECK) {
+  const committed = existsSync(MARKETPLACE) ? readFileSync(MARKETPLACE, "utf8") : null;
+  let listed = [];
+  try {
+    listed = JSON.parse(committed ?? "{}").plugins ?? [];
+  } catch {
+    // Unparseable: reported as stale below.
+  }
+  const listedNames = new Set(listed.map((plugin) => plugin.name));
+  const skillNames = new Set(plugins.map((plugin) => plugin.name));
+
+  if (committed === null) {
+    console.error(`✗ ${MARKETPLACE} is missing.`);
+    drifted = true;
+  } else if (committed !== marketplace) {
+    for (const { name } of plugins.filter((plugin) => !listedNames.has(plugin.name))) {
+      console.error(`✗ ${name} has no entry in ${MARKETPLACE}.`);
+    }
+    for (const { name } of listed.filter((plugin) => !skillNames.has(plugin.name))) {
+      console.error(`✗ ${MARKETPLACE} lists ${name}, which is no skill under ${SKILLS_ROOT}/.`);
+    }
+    for (const { name, source } of listed.filter((plugin) => plugin.source?.ref !== `v${version}`)) {
+      console.error(`✗ ${name} pins ${source?.ref} in ${MARKETPLACE}, package.json is ${version}.`);
+    }
+    console.error(`✗ ${MARKETPLACE} is stale: it differs from what package.json ${version} and ${SKILLS_ROOT}/ give.`);
+    drifted = true;
+  }
+} else {
+  mkdirSync(dirname(MARKETPLACE), { recursive: true });
+  writeFileSync(MARKETPLACE, marketplace);
+  console.log(`✓ ${MARKETPLACE} lists ${plugins.length} skills at v${version}`);
+}
+
 const [major, minor] = version.split(".");
-const ownEntry = new RegExp(`git:\\s*["']?${repo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:[/"'\\s]|$)`);
+const escapedRepo = repo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const ownEntry = new RegExp(`git:\\s*["']?${escapedRepo}(?:[/"'\\s]|$)`);
+// The one-line form, `apm install "<repo>/<subpath>#vX.Y.Z"`: only this repo's
+// pin moves, wherever on the line it sits.
+const ownOneLine = new RegExp(`(?<![\\w./-])(${escapedRepo}(?:/[^\\s"'#]*)?)#v\\d+\\.\\d+\\.\\d+\\b`, "g");
 
 /** Every .md file under dir, at any depth. */
 function findMarkdown(dir) {
@@ -90,19 +169,20 @@ for (const doc of ["README.md", "AGENTS.md", ...findMarkdown(SKILLS_ROOT)].filte
   let changed = false;
 
   lines.forEach((line, i) => {
+    let pinned = line.replace(ownOneLine, `$1#v${version}`);
     if (/^\s*ref:/.test(line) && ownEntry.test(previous)) {
-      const pinned = line
+      pinned = pinned
         .replace(/\bv\d+\.\d+\.\d+\b/g, `v${version}`)
         .replace(/\^\d+\.\d+\.\d+\b/g, `^${major}.${minor}.0`);
-      if (pinned !== line) {
-        if (CHECK) {
-          console.error(`✗ pin drift: ${doc}:${i + 1} reads "${line.trim()}", package.json is ${version}.`);
-          drifted = true;
-        } else {
-          lines[i] = pinned;
-          changed = true;
-          console.log(`✓ ${doc}:${i + 1} -> "${pinned.trim()}"`);
-        }
+    }
+    if (pinned !== line) {
+      if (CHECK) {
+        console.error(`✗ pin drift: ${doc}:${i + 1} reads "${line.trim()}", package.json is ${version}.`);
+        drifted = true;
+      } else {
+        lines[i] = pinned;
+        changed = true;
+        console.log(`✓ ${doc}:${i + 1} -> "${pinned.trim()}"`);
       }
     }
     if (line.trim()) previous = line;
