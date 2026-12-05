@@ -78,9 +78,16 @@ Every install pins an exact release tag in `apm.yml`. The marketplace registrati
 machine, not in `apm.yml`, so a teammate who clones your repo runs a plain `apm install` and needs
 nothing else.
 
-To move to the newest release, run `apm marketplace update katana`, then rerun
-`apm install <skill>@katana` for each katana skill you have. Upgrade `setup-katana-skills` first:
-the skills it adds later come at its own tag.
+To move to the newest release:
+
+```bash
+apm marketplace update katana
+apm install setup-katana-skills@katana
+```
+
+Then run `/setup-katana-skills` again: it moves every other katana skill to the same tag, keeping each
+`apm.yml` entry's form. To upgrade one skill alone, `apm install <skill>@katana` rewrites its entry at the
+newest tag.
 
 ### Requirements
 
