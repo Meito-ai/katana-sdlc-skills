@@ -1,5 +1,18 @@
 # katana-sdlc-skills
 
+## 0.4.8
+
+### Patch Changes
+
+- [#56](https://github.com/Meito-ai/katana-sdlc-skills/pull/56) - katana is now an apm marketplace, so you install it without editing `apm.yml`:
+  
+  - Register it once with `apm marketplace add Meito-ai/katana-sdlc-skills --name katana`, then install any skill by name: `apm install setup-katana-skills@katana`. `apm marketplace browse katana` lists them all, each with its description.
+  - Without the marketplace, one line does the same: `apm install "Meito-ai/katana-sdlc-skills/src/skills/<path>#<tag>"`.
+  
+  Every install pins an exact release tag. Existing `apm.yml` entries keep working; you need to change nothing. To upgrade, run `apm marketplace update katana` and `apm install setup-katana-skills@katana`, then rerun `/setup-katana-skills`.
+
+- [#56](https://github.com/Meito-ai/katana-sdlc-skills/pull/56) - `setup-katana-skills` now reads katana entries in all three forms an install writes (marketplace, one-line and `git:` subpath), adds the skills you pick in the same form as its own entry, and removes them in any form. Rerunning it is the upgrade path: it moves every installed katana skill to the tag it is pinned at itself, keeping each entry's form, so after `apm install setup-katana-skills@katana` one `/setup-katana-skills` brings the rest along. It now asks for apm 0.32.0 or later.
+
 ## 0.4.7
 
 ### Patch Changes
