@@ -122,11 +122,11 @@ describe('setup-katana-skills offers every published skill', () => {
   });
 
   test('the factory repo skills are available only in a factory repo', () => {
-    const table = sibling('skills.md');
     for (const name of ['setup-factory-repo', 'clone-code-repos']) {
-      const row = table.match(new RegExp(`\\| \`${name}\` \\|[^|]*\\|[^|]*\\| ([^|]*) \\|`))?.[1];
+      const row = ALL.split('\n').find((line) => line.startsWith(`| \`${name}\` |`));
       assert.ok(row, `no row for ${name}`);
-      assert.match(row, /factory-repo:start/, `${name} is not limited to a factory repo`);
+      const available = row.split(' | ').at(-1);
+      assert.match(available, /factory-repo:start/, `${name} is not limited to a factory repo`);
     }
   });
 

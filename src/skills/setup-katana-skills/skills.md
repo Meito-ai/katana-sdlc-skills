@@ -44,7 +44,6 @@ Picking `build-up-spec` also picks `survey-area`, `restate-input`, `draft-prd`, 
 `triage-design`, `draft-design`, `record-adrs`, `build-issue`, `update-docs`, `verify-change`,
 `review-change`, `address-findings` and `open-pr`. Picking `draft-prd` or `draft-issue` also picks
 `draft-design`; picking `draft-design` also picks `formal-model`; picking `address-findings` or `open-pr`
-also picks `review-change`. Picking `setup-factory-repo` also picks `clone-code-repos`, as the
-factory repo's manifest declares both. Picking any of `build-up-spec`, `slice-spec`, `bug-intake` and
+also picks `review-change`. Picking any of `build-up-spec`, `slice-spec`, `bug-intake` and
 `implement-issue` also picks `issue-tracker`. A skill that a picked skill needs stays picked: when the
 user unselects one, name the skill that needs it.
