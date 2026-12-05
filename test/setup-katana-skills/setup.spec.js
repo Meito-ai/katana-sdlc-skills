@@ -163,8 +163,37 @@ describe('setup-katana-skills reads every apm.yml entry form (MEI-239)', () => {
 
   test('step 5 adds each skill in setup\'s own form, with setup\'s ref verbatim', () => {
     const install = step('5. Install');
-    assert.match(install, /in the same form as setup's own entry \(\[skills\.md\]\(skills\.md\)\), with setup's ref verbatim/);
+    assert.match(install, /\[skills\.md\]\(skills\.md\)/);
+    assert.match(sibling('skills.md'), /\*\*Add\*\* each newly chosen skill next to setup's entry, in its form, at its ref verbatim/);
     assert.ok(!install.includes('```yaml'), 'step 5 still prints one fixed entry form');
+  });
+
+  // Verified with apm 0.32.0: `apm uninstall <repo>/src/skills/<path>` removes a form-2 entry (full URL
+  // or shorthand `git:`, with `path:`) and a form-3 string, not only a form-1 entry.
+  test('step 5 removes an unselected skill\'s entry in any of the three forms', () => {
+    assert.match(step('5. Install'), /remove each unselected skill/);
+    assert.match(
+      sibling('skills.md'),
+      /\*\*Remove\*\* an unselected skill with `apm uninstall Meito-ai\/katana-sdlc-skills\/src\/skills\/<path>`[^.]*the `<path>` its entry pins[^.]*\. That one identifier removes the entry in any of the three forms/
+    );
+  });
+
+  // Story 11: after `apm install setup-katana-skills@katana` moves setup's own entry to a new tag,
+  // rerunning /setup-katana-skills moves every other katana entry there.
+  test('a rerun upgrades every installed katana entry to setup\'s ref, keeping its form', () => {
+    const install = step('5. Install');
+    assert.match(install, /move every installed katana entry to setup's ref/);
+    assert.doesNotMatch(install, /Leave an already-installed skill's entry as it is/);
+    assert.match(sibling('skills.md'), /\*\*Upgrade\*\* every installed katana entry to setup's ref, in the form it already has/);
+    assert.match(step('3. Draft'), /entries to add, upgrade and remove/);
+    assert.match(step('7. Report'), /Re-running `\/setup-katana-skills` [^.]*moves every katana entry to setup's ref/);
+  });
+
+  test('step 1 asks for the apm the entry forms are verified with, not a range resolver', () => {
+    const explore = step('1. Explore');
+    assert.doesNotMatch(explore, /semver `ref:` range/);
+    assert.match(explore, /`apm --version` must report 0\.32\.0 or later/);
+    assert.match(sibling('skills.md'), /pinned to a semver range[\s\S]*?needs apm >= 0\.16 to resolve/);
   });
 
   test('the moved-path migration matches and rewrites an old path in any of the three forms', () => {

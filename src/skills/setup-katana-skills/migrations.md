@@ -26,8 +26,8 @@ same: it is the skill, at its old path.
 - **Step 2**: list each such entry first, before anything is written: `<old path>` -> `<new path>`,
   with its ref as it stands. The user's yes to the plan covers the rewrite.
 - **Step 5**: Rewrite each entry at an old path to its new path, keeping the entry's form: the `<path>`
-  in its `git:` value, its `path:` value or its string. Give it setup's ref, verbatim: the new path does
-  not exist at the tag the old entry pins.
+  in its `git:` value, its `path:` value or its string. Its ref moves to setup's with every other entry,
+  and must: the new path does not exist at the tag the old entry pins.
 
 ## Local skills
 

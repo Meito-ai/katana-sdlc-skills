@@ -60,6 +60,19 @@ forms. Each is the same pin to apm:
 3. The plain string `Meito-ai/katana-sdlc-skills/src/skills/<path>#<ref>`. This is what a one-line
    `apm install "Meito-ai/katana-sdlc-skills/src/skills/<path>#<ref>"` writes.
 
-Setup's own entry, `<path>` `setup-katana-skills`, decides the form of every entry the run writes: copy
-its form, its `git:` value and its ref verbatim, changing only `<path>`. With no such entry, write form 2
-with the full URL, at the ref the user gives.
+## Writing entries
+
+Setup's own entry, `<path>` `setup-katana-skills`, sets the ref of every entry the run writes. With no
+such entry, write form 2 with the full URL, at the ref the user gives.
+
+- **Add** each newly chosen skill next to setup's entry, in its form, at its ref verbatim: copy its
+  `git:` value too, changing only `<path>`.
+- **Upgrade** every installed katana entry to setup's ref, in the form it already has: its `ref:`, or
+  the `#<ref>` of its string. This is the upgrade path: `apm install setup-katana-skills@katana` moves
+  setup's own entry to the newest tag, and a rerun of setup moves the rest.
+- **Remove** an unselected skill with `apm uninstall Meito-ai/katana-sdlc-skills/src/skills/<path>`,
+  using the `<path>` its entry pins, an old one included. That one identifier removes the entry in any of
+  the three forms, and the skill's deployed copy with it.
+
+An entry pinned to a semver range (`ref: "^0.2.0"`, as setups before the marketplace wrote) needs apm
+>= 0.16 to resolve; the upgrade replaces the range with setup's ref.

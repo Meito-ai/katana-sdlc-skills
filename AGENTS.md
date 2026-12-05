@@ -124,8 +124,8 @@ synthesises the metadata — unless it declares upstream dependencies (see below
 
 Consumers install each skill **by its subpath** at a tag (a marketplace entry names that subpath),
 which is what allows the source to live in an obvious place rather than in apm's own `.apm/skills/`.
-The tradeoff is one install per skill instead of one for the whole repo: a repo-root reference only auto-discovers
-`.apm/skills/<name>/` once `apm.yml` carries a dependencies key, and this repo's does.
+The tradeoff is one install per skill instead of one for the whole repo: a repo-root reference only
+auto-discovers `.apm/skills/<name>/` once `apm.yml` carries a dependencies key, and this repo's does.
 
 **Every skill needs a self-reference** under `devDependencies` in the root `apm.yml`:
 

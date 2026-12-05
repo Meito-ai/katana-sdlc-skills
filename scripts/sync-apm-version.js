@@ -19,6 +19,7 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { findSkills, frontmatterOf } from "./sync-readme.js";
 
 const CHECK = process.argv.includes("--check");
 const SKILLS_ROOT = "src/skills";
@@ -83,27 +84,24 @@ if (!repo) {
 const MARKETPLACE = ".claude-plugin/marketplace.json";
 const [owner] = repo.split("/");
 
-/** Every directory under dir holding a SKILL.md, at any depth. */
-function findSkillDirs(dir) {
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir).flatMap((entry) => {
-    const full = join(dir, entry);
-    if (statSync(full).isDirectory()) return findSkillDirs(full);
-    return entry === "SKILL.md" ? [dir] : [];
-  });
-}
+/** A top-level frontmatter scalar, without the quotes around it. */
+const field = (frontmatter, key) =>
+  frontmatter.match(new RegExp(`^${key}:[ \\t]*(["']?)(.*?)\\1[ \\t]*$`, "m"))?.[2];
 
-const plugins = findSkillDirs(SKILLS_ROOT)
+const plugins = findSkills(SKILLS_ROOT)
   .map((dir) => {
-    const frontmatter = readFileSync(join(dir, "SKILL.md"), "utf8").match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1];
-    const name = frontmatter?.match(/^name:[ \t]*["']?([^"'\n]+?)["']?[ \t]*$/m)?.[1];
+    const frontmatter = frontmatterOf(readFileSync(join(dir, "SKILL.md"), "utf8"));
+    const name = field(frontmatter, "name");
     if (!name) {
       console.error(`${dir}/SKILL.md has no frontmatter "name:" to list it in the marketplace by.`);
       process.exit(1);
     }
+    // What `apm marketplace browse` shows beside the name.
+    const description = field(frontmatter, "description");
     return {
       name,
-      source: { source: "git-subdir", url: repo, path: dir.split(/[\\/]/).join("/"), ref: `v${version}` },
+      ...(description && { description }),
+      source: { source: "git-subdir", url: repo, path: dir, ref: `v${version}` },
     };
   })
   .sort((a, b) => a.name.localeCompare(b.name));
