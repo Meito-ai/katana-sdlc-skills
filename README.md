@@ -21,7 +21,7 @@ Add the setup skill to your `apm.yml`, install, then run it:
 dependencies:
   apm:
     - git: Meito-ai/katana-sdlc-skills/src/skills/setup-katana-skills
-      ref: v0.4.5        # or "^0.4.0" on apm >= 0.16.0
+      ref: v0.4.6        # or "^0.4.0" on apm >= 0.16.0
 ```
 
 ```bash
@@ -43,9 +43,9 @@ Reference each skill you want by its subpath:
 dependencies:
   apm:
     - git: Meito-ai/katana-sdlc-skills/src/skills/sdlc/flows/bare-clone-workflow
-      ref: v0.4.5
+      ref: v0.4.6
     - git: Meito-ai/katana-sdlc-skills/src/skills/sdlc/flows/branch-shutdown
-      ref: v0.4.5
+      ref: v0.4.6
 ```
 
 ```bash
