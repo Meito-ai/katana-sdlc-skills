@@ -38,7 +38,7 @@ parent, related and duplicate links, with every text fallback the adapter applie
 any PRD amendment; and, for an item refined in place, what changes and what stays. Where the adapter
 declares a body limit, warn when a body exceeds it.
 
-Last, the WSJF score from `<run>/wsjf.json`, in the form `wsjf`'s "Showing a result" section gives,
-with the problems it listed.
+Last, the WSJF score from `<run>/wsjf.json`, in the form `wsjf`'s "Showing a result" section
+(`callers.md`) gives, with the problems it listed.
 
 Ask once: _publish / edit_. An edit follows [edits.md](edits.md).

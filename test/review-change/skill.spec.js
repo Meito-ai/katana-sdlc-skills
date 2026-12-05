@@ -3,19 +3,26 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 
 // The text of review-change (MEI-216, AC1-AC12; MEI-218, AC1-AC6 and AC10; MEI-225, AC3-AC8 and AC10). The ledger script's
-// own spec is ledger.spec.js; the atomic contract spec (test/skills/atomic-contract.spec.js) covers AC16.
+// own spec is ledger.spec.js; the atomic contract spec (test/skills/atomic-contract.spec.js) covers AC16. MEI-231 moved
+// the re-review rules, the reviewer briefs and the ledger format into sibling files.
 
 const DIR = new URL('../../src/skills/sdlc/atomic/review-change/', import.meta.url);
-const TEXT = readFileSync(new URL('SKILL.md', DIR), 'utf8').replace(/\s+/g, ' ');
+const flat = (file) => readFileSync(new URL(file, DIR), 'utf8').replace(/\s+/g, ' ');
+const TEXT = flat('SKILL.md');
+const RE_REVIEW = flat('re-review.md');
+const REVIEWERS = flat('reviewers.md');
+const LEDGER = flat('ledger.md');
 
-/** The body of the `### <title>` or `## <title>` section, up to the next heading. */
-function section(title) {
-  const start = TEXT.search(new RegExp(`#{2,3} ${title}`));
+/** The body of the `### <title>` or `## <title>` section of `text`, up to the next heading. */
+function sectionOf(text, title) {
+  const start = text.search(new RegExp(`#{2,3} ${title}`));
   assert.notEqual(start, -1, `no section "${title}"`);
-  const rest = TEXT.slice(start + title.length + 4);
+  const rest = text.slice(start + title.length + 4);
   const next = rest.search(/ #{2,3} /);
   return next === -1 ? rest : rest.slice(0, next);
 }
+
+const section = (title) => sectionOf(TEXT, title);
 
 describe('review-change reviews on four axes', () => {
   test('AC1: one fresh-context sub-agent per axis, started together', () => {
@@ -32,12 +39,17 @@ describe('review-change reviews on four axes', () => {
     assert.match(step, /with no ranking or winner across axes/);
   });
 
+  test('each reviewer reads only its own axis\'s brief from reviewers.md', () => {
+    assert.match(section('3. Review'), /`<skill-dir>\/reviewers\.md` \(`<skill-dir>` is the directory holding this `SKILL\.md`\) with its axis's heading/);
+    for (const axis of ['Spec', 'Standards', 'Correctness', 'Security']) assert.match(REVIEWERS, new RegExp(`## ${axis} `));
+  });
+
   test('AC3: the Standards reviewer checks accepted ADRs and those proposed on the branch as standards', () => {
-    assert.match(section('3. Review'), /The accepted ADRs, and those proposed on the branch, are standards/);
+    assert.match(sectionOf(REVIEWERS, 'Standards'), /The accepted ADRs, and those proposed on the branch, are standards/);
   });
 
   test('the smell baseline is a set of judgement calls that a repo standard overrides', () => {
-    const step = section('3. Review');
+    const step = sectionOf(REVIEWERS, 'Standards');
     assert.match(step, /a documented repo standard always wins/);
     assert.match(step, /each smell is a judgement call/);
     assert.match(step, /\*\*Shotgun Surgery\*\*/);
@@ -104,7 +116,12 @@ describe('review-change ledger', () => {
     const step = section('6. Ledger');
     assert.match(step, /ledger\.mjs render --output <output> <<'JSON'/);
     assert.match(step, /ledger\.mjs parse --input <output>/);
-    assert.match(section('Ledger'), /one fixed block per finding/);
+    assert.match(LEDGER, /one fixed block per finding/);
+    assert.match(section('6. Ledger'), /\[ledger\.md\]\(ledger\.md\)/);
+  });
+
+  test('a ledger the script rejects is fixed and rendered again', () => {
+    assert.match(section('6. Ledger'), /when it fails, fix the finding\s?it names and run it again/);
   });
 
   test('a new finding leaves the implementer\'s columns blank', () => {
@@ -113,41 +130,49 @@ describe('review-change ledger', () => {
 });
 
 describe('review-change re-review (MEI-218)', () => {
+  test('MEI-231 AC1: the re-review rules are read only when since is passed', () => {
+    assert.match(TEXT, /When `since` is passed, read \[re-review\.md\]\(re-review\.md\)/);
+    assert.match(RE_REVIEW, /^# Re-review Read when `since` is passed\./);
+  });
+
   test('AC1: with since, reviews only the changes after it, plus the ledger', () => {
-    assert.match(section('Re-review'), /Reviewers read `git diff <since>\.\.HEAD` and the ledger/);
-    assert.match(section('2. Gather'), /the diff command is `git diff <since>\.\.HEAD`/);
+    assert.match(sectionOf(RE_REVIEW, '3. Review'), /Reviewers read `git diff <since>\.\.HEAD` and the ledger/);
+    assert.match(sectionOf(RE_REVIEW, '2. Gather'), /The diff command is `git diff <since>\.\.HEAD`/);
   });
 
   test('AC2: with since, never reports a finding already in the ledger', () => {
-    assert.match(section('Re-review'), /A finding already in the ledger, open or closed, stands as the ledger has it: this round reports only findings the ledger does not hold/);
-    assert.match(section('4. Validate'), /restates a finding already in the ledger[^.]*dropped/);
+    assert.match(sectionOf(RE_REVIEW, '3. Review'), /A finding already in the ledger, open or closed, stands as the ledger has it: this round reports only findings the ledger does not hold/);
+    assert.match(sectionOf(RE_REVIEW, '4. Validate'), /restates a finding already in the ledger[^.]*dropped/);
   });
 
   test('AC3: with since, names the class of a bug rather than one line', () => {
-    assert.match(section('Re-review'), /names the \*class\* of a bug, not one line of it/);
+    assert.match(RE_REVIEW, /names the \*class\* of a bug, not one line of it/);
   });
 
   test('AC4: a fixed finding closes only if the diff shows the fix', () => {
-    assert.match(section('Re-review'), /`fixed`: closed only if the diff since `since` shows the fix/);
+    assert.match(sectionOf(RE_REVIEW, '4. Validate'), /`fixed`: closed only if the diff since `since` shows the fix/);
   });
 
   test('AC5: an answered finding closes only if the validator accepts the reason', () => {
-    assert.match(section('Re-review'), /`answered`: closed only if the validator accepts the `Reason`/);
+    assert.match(sectionOf(RE_REVIEW, '4. Validate'), /`answered`: closed only if the validator accepts the `Reason`/);
   });
 
   test('AC6: a finding with no status stays open', () => {
-    assert.match(section('Re-review'), /`none`: stays open/);
+    assert.match(sectionOf(RE_REVIEW, '4. Validate'), /`none`: stays open/);
   });
 
   test('AC10: blocks with "since is not in history" when since is not an ancestor of HEAD', () => {
-    const step = section('1. Preconditions');
+    assert.match(section('1. Preconditions'), /`since` was passed: the two checks of \[re-review\.md\]\(re-review\.md\), in its order/);
+    const step = sectionOf(RE_REVIEW, '1. Preconditions');
     assert.match(step, /git merge-base --is-ancestor <since> HEAD` fails[^.]*: `blocked: since is not in history`/);
+    assert.match(step, /`ledger\.mjs parse` rejects the `ledger`: `blocked: malformed ledger`/);
     assert.match(section('Results'), /`since is not in history`/);
   });
 
   test('the ledger is checked against the previous one before it is written, so a review round cannot rewrite the implementer\'s columns', () => {
-    assert.match(section('6. Ledger'), /ledger\.mjs render --output <output> --before <ledger> <<'JSON'/);
-    assert.match(section('6. Ledger'), /refuses to write `output` when this round changed a column a review does not own/);
+    const step = sectionOf(RE_REVIEW, '6. Ledger');
+    assert.match(step, /ledger\.mjs render --output <output> --before <ledger> <<'JSON'/);
+    assert.match(step, /refuses to write `output` when this round changed a column a review does not own/);
     assert.match(TEXT, /\*\*`ledger`\*\* \(optional, but `since` needs it\)/);
   });
 });

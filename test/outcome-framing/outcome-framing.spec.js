@@ -43,6 +43,15 @@ describe('outcome-framing', () => {
     assert.match(section(FRAMING, '### 1. Type'), /Return `decision needed` asking what\s+the epic unlocks/);
   });
 
+  test('MEI-231 AC1: keeps each type\'s smells, title rule and measure in its own file, read for the epic\'s type', () => {
+    assert.match(section(FRAMING, '### 3. Smells'), /Read the file of the epic's type, and of each secondary type of a mixed epic/);
+    for (const type of ['product', 'tech', 'compliance']) {
+      assert.ok(FRAMING.includes(`[${type}.md](${type}.md)`), `no pointer to ${type}.md`);
+      const file = read(`atomic/outcome-framing/${type}.md`);
+      for (const heading of ['## 3. Smells', '## 4. Title', '## 5. Success measures']) assert.ok(file.includes(`\n${heading}\n`), `${type}.md has no ${heading}`);
+    }
+  });
+
   test('takes answers to earlier questions, and has no verification round', () => {
     assert.match(section(FRAMING, '## Inputs'), /\*\*`answers`\*\* \(optional\)/);
     assert.doesNotMatch(FRAMING, /### 7\. Verify/);

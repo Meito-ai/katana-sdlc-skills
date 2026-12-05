@@ -2,7 +2,7 @@
 
 The provider-neutral shape of every program this skill writes. The chosen provider's card
 (`providers/<provider>.md`) fills each `card:` slot below with that provider's resources, and the
-live catalog (SKILL.md, step 2) each `catalog:` slot; everything else is written as shown. When the
+live catalog ([catalog.md](catalog.md)) each `catalog:` slot; everything else is written as shown. When the
 card and this file disagree, the card wins for its provider.
 
 Placeholders: `<infra-dir>` is the directory chosen in the interview, `<project>` the Pulumi project

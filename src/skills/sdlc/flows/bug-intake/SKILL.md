@@ -115,7 +115,8 @@ its rank.
 
 Confirm the draft with the user in a single round, showing the corrections from `<run>/report.md`, the
 open choices of `<run>/design/design.md` with their options and recommendations, and the WSJF score from
-`<run>/wsjf.json`, in the form `wsjf`'s "Showing a result" section gives, with the problems it listed.
+`<run>/wsjf.json`, in the form `wsjf`'s "Showing a result" section (`callers.md`) gives, with the
+problems it listed.
 An edit is appended to the decisions file and goes back to `draft-issue`; an edit to a WSJF input goes
 back to `wsjf` through its `overrides` input.
 

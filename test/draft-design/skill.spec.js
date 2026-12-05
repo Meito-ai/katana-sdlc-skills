@@ -26,7 +26,9 @@ describe('draft-design', () => {
   });
 
   test('R24: with formal-model yes, runs formal-model on the drafted design', () => {
-    assert.match(text, /Only with `formal-model: yes`\. Write the draft to `<model>\/design\.md`, and run `formal-model` with `item` set to it/);
+    // MEI-231: the formal-model step, reached only with `formal-model: yes`, lives in model.md.
+    assert.match(text, /### 5\. Formal model Only with `formal-model: yes`: follow \[model\.md\]\(model\.md\)/);
+    assert.match(read(`${DIR}/model.md`).replace(/\s+/g, ' '), /Write the draft to `<model>\/design\.md`, and run `formal-model` with `item` set to it/);
     assert.ok(text.indexOf('### 4. Draft') < text.indexOf('### 5. Formal model'), 'the model is checked before the design is drafted');
   });
 

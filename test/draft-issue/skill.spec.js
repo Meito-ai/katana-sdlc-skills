@@ -23,6 +23,15 @@ describe('draft-issue', () => {
     assert.match(text, /\[EARS rules\]\(ears\.md\)/);
   });
 
+  test('MEI-231 AC1: keeps the bug-only rules in bug.md, read when a reproduction was passed', () => {
+    assert.match(section('Read'), /For a bug, read \[bug\.md\]\(bug\.md\)/);
+    const bug = read(`${DIR}/bug.md`);
+    assert.match(bug, /^# Bug\n\nRead when `reproduction` was passed\./);
+    for (const rule of ['`Severity:` line', 'confirmed bug', 'unconfirmed bug', '`(guard)`', 'highest public interface']) {
+      assert.ok(bug.includes(rule), `bug.md does not hold: ${rule}`);
+    }
+  });
+
   test('R17: grounds every statement against its source before it ends', () => {
     assert.match(section('Ground'), /Re-read each statement of the draft against its source/);
   });

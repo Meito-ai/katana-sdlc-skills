@@ -93,7 +93,8 @@ describe('wsjf', () => {
 
   test('scores a bug fix as an issue, from its severity', () => {
     assert.match(section(wsjf, '## What gets scored'), /\*\*bug fix\*\*/);
-    const bug = section(wsjf, '### Bug');
+    // MEI-231: the type hints, the bug's among them, live in a sibling file.
+    const bug = section(read('sdlc/atomic/wsjf/type-hints.md'), '## Bug');
     assert.ok(bug, 'no Bug type hint');
     assert.deepEqual(tableLevels(bug), SEVERITY_LEVELS);
   });

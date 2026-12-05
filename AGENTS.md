@@ -143,8 +143,8 @@ anything under `src/skills/`, run `apm install` and commit the lockfile change w
 
 `scripts/validate-skills.js` fails CI on a missing or stale self-reference, on a frontmatter `name:`
 that does not match its directory, on non-ASCII frontmatter, and on a missing `description:` or one over
-35 words. It warns on a `SKILL.md` body over 1,500 words: move material only one branch of the skill
-needs into a sibling file, which has no budget. Run it locally with `npm run validate-skills`.
+35 words, and on a `SKILL.md` body over 1,500 words: move material only one branch of the skill needs
+into a sibling file, which has no budget, behind a pointer that names when to read it. Run it locally with `npm run validate-skills`.
 
 ### Scripts shipped inside a skill
 

@@ -103,12 +103,7 @@ missing while design is not deferred; a port that is one of the inputs; both `re
 Read every input. The issue is a **bug** when `reproduction` was passed, a **slice** when `slice` was,
 and a **single issue** otherwise. A slice's requirements, seams, blocking edges and value test come
 from the slice; a single issue's and a bug's scope comes from `decisions`, the restatement and the
-reproduction.
-
-For a bug, settle the `Severity:` line first, from the [severity table](severity.md) and the observed
-behaviour: the level with its reach and a one-line rationale. When the observed behaviour fits two
-levels and `decisions` does not settle it, end with `decision needed`. An unconfirmed bug takes the
-level the report describes, or `[add severity]`.
+reproduction. For a bug, read [bug.md](bug.md) now: it adds to this step and the next two.
 
 ### 3. Body
 
@@ -116,24 +111,17 @@ Fill each section of the [issue template](issue-template.md), following its sect
 
 - **First line**: `links` with `· Covers: <the requirements>`, for an issue under an epic.
 - **Title** and **What to build**: the end-to-end behaviour from the user's point of view, in the
-  glossary's vocabulary (from the area notes). A bug's is the fixed behaviour.
+  glossary's vocabulary (from the area notes).
 - **Current behaviour**: what happens today that makes each criterion false.
-  - A **confirmed bug**: the `Severity:` line, then the reproduction's steps, the observed and the
-    expected behaviour, and the code path, named by its interfaces.
-  - An **unconfirmed bug**: the `Severity:` line, then the restated report under a heading line
-    `Unconfirmed:`. Every criterion that depends on a fact the triage notes ask for keeps its
-    placeholder.
 - **Acceptance criteria**: `AC1`, `AC2`, … under the [EARS rules](ears.md), each false today. One
   derived from a requirement cites it (`AC2 (R5)`), and every requirement the issue covers is cited by at
   least one. Behaviour the parent PRD does not describe yet takes the PRD's next free `R` number, listed
-  in `report` as an amendment. A bug adds a `(guard)` for neighbouring behaviour the area notes show at
-  risk; a prefactoring slice states, as guards, the behaviour that must stay the same, plus the
-  observable change that unblocks the next slice. Add the `Repo DoD` line when the area notes name a
-  definition of done.
-- **Out of scope**: the adjacent work a reader might assume, the slices of the breakdown that cover the
-  rest, and for a bug other defects noticed on the way and any redesign beyond the fix.
-- **Sources**: on an issue without an epic, each source and decision a fact came from, and for a bug
-  the reproduction: what was run, and when.
+  in `report` as an amendment. A prefactoring slice states, as guards, the behaviour that must stay the
+  same, plus the observable change that unblocks the next slice. Add the `Repo DoD` line when the area
+  notes name a definition of done.
+- **Out of scope**: the adjacent work a reader might assume, and the slices of the breakdown that cover
+  the rest.
+- **Sources**: on an issue without an epic, each source and decision a fact came from.
 - **WSJF**: `Inherits <epic>'s priority.` for a slice the breakdown marks as a task. Otherwise left
   empty, for the `wsjf` block the caller adds.
 
@@ -146,7 +134,6 @@ Fill each section of the [issue template](issue-template.md), following its sect
   `<design>/design.md` and `model` at `<design>/model/`. Its result routes the run:
   - `done`: take its key interfaces, testing seams, rollout and new criteria into the body. A slice's
     approved seams are binding: a seam the draft adds beyond them stays an open choice in the draft.
-    A bug's seam is the highest public interface that reaches the wrong behaviour.
   - `decision needed`: end the run with it, as it is.
   - `blocked: <reason>`: end the run `blocked: draft-design: <reason>`.
 

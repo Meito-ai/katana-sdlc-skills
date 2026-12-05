@@ -92,44 +92,13 @@ Done when every command has a result.
 
 ### 3. Mutation
 
-Skip this step when the katana block has no `Mutation:` line; the report says `Mutation: not recorded`.
-
-Otherwise find the changed code: the files that differ between `base` and `HEAD`, with
-`git diff --name-only <base>...HEAD`. Run the `Mutation:` command on them: substitute the paths for a
-`{files}` placeholder in the command, or append them when it has none. Collect the **surviving mutants**
-the command reports, each with its file, line and the mutation, and keep only those in the changed code.
-
-A mutation command that fails to run is recorded the way a failing check is: its exit code and output,
-and no mutants listed. Zero survivors is a result too: the report says `Surviving mutants: none`.
-
-Done when the report can list the surviving mutants, or says why it cannot.
+Skip this step when the katana block has no `Mutation:` line; the report says `Mutation: not recorded`. Otherwise follow
+[mutation.md](mutation.md).
 
 ### 4. Evidence
 
-Skip this step when no `evidence` directory was passed; the report says `Evidence: off`.
-
-Go through the criteria. A criterion is **user-visible** when a person using the running app can see
-it hold or fail: a page, a message, a flow, an output a person reads. A criterion about internals, a
-build, a log line or a data shape is not, and needs no evidence; list it as `not user-visible`.
-
-For each user-visible criterion, collect one piece of e2e evidence: drive the running app through the
-criterion and save what shows it, such as a screenshot or the output of the run, as
-`<evidence>/<criterion id>.<ext>`, creating the directory when it is missing. The report lists each
-file's path as written, so a file in the directory that the report does not list is not from this run.
-
-- **With a tool:** when the harness has a browser tool or a computer-use tool, use it. It is the way to
-  see the app as a person does.
-- **Without one:** run the `E2E:` command and save its output as the evidence. When it covers several
-  criteria, the same output is the evidence for each, and the report says which part shows which.
-
-A criterion gets **no evidence** when the app cannot be started, the tool cannot reach what the
-criterion describes, there is no tool and no `E2E:` line, or the command's output does not show the
-criterion. Record it as a **gap**, with the reason. Evidence is only what the run observed, and every
-user-visible criterion is in the report, with evidence or a gap.
-
-Missing evidence does not change the result. The run still ends `done`, gaps and all.
-
-Done when every criterion is `evidence`, `gap` or `not user-visible`.
+Skip this step when no `evidence` directory was passed; the report says `Evidence: off`. Otherwise follow
+[evidence.md](evidence.md).
 
 ### 5. Report
 
