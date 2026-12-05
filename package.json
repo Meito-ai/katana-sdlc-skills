@@ -16,6 +16,8 @@
     "validate-skills": "node scripts/validate-skills.js",
     "readme:check": "node scripts/sync-readme.js",
     "readme:stamp": "node scripts/sync-readme.js --stamp",
+    "art:build": "node scripts/build-art.js",
+    "art:check": "node scripts/build-art.js --check",
     "test": "node --test \"test/**/*.spec.js\""
   },
   "devDependencies": {

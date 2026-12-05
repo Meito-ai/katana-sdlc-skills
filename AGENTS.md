@@ -450,6 +450,8 @@ itself cannot say: always-on rules and facts about the host repo.
 | `apm.yml`, `apm.lock.yaml` | **tracked** | the manifest and its resolved pins |
 | `.agents/`, `.claude/skills/` | **gitignored** | apm-generated; reproducible via `apm install --frozen` |
 | `apm_modules/`, `node_modules/` | **gitignored** | caches |
+| `docs/assets/src/` | **tracked** | authored pixel-art sources: a palette header, then one character per cell |
+| `docs/assets/*.svg`, `*.png` | **tracked, generated** | `npm run art:build` writes them from `docs/assets/src/`; CI's `art:check` fails a hand edit. `social-preview.png` is uploaded by hand under Settings → General |
 
 `AGENTS.md` and `CLAUDE.md` stay **hand-authored**. `apm install` never writes them (only
 `apm compile` does, and this repo does not run it) — confirmed for both configured targets.

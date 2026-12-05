@@ -86,5 +86,7 @@ jobs:
       - run: node scripts/validate-skills.js
       # Every skill has a README row, stamped since it last changed; see AGENTS.md.
       - run: node scripts/sync-readme.js
+      # docs/assets/ is built from docs/assets/src/; see scripts/build-art.js.
+      - run: node scripts/build-art.js --check
       # Specs for the scripts that ship inside skills (e.g. visual-pr).
       - run: npm test
