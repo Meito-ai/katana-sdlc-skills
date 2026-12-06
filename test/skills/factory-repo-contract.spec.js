@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 
 // MEI-238: setup-factory-repo writes the pointers clone-code-repos reads, and both ship their own
@@ -69,11 +69,16 @@ describe('the factory repo skills stay in sync', () => {
     assert.doesNotMatch(format, /only where this repo differs/);
   });
 
-  test('declare grilling by its folder path, so a user-wide install deploys it', () => {
+  // MEI-243: a user-wide `grilling` from another manager made apm refuse the install, so each skill
+  // carries its own interview protocol, credited, and declares no upstream.
+  test('carry their own interview protocol instead of declaring grilling', () => {
     for (const skill of ['setup-factory-repo', 'clone-code-repos']) {
-      const manifest = read(`${skill}/apm.yml`);
-      assert.match(manifest, /- git: mattpocock\/skills\/skills\/productivity\/grilling\n\s+ref: "\^1\.3\.2"/, skill);
-      assert.doesNotMatch(manifest, /^\s+skills:/m, `${skill} still selects grilling with a skills: list`);
+      assert.ok(!existsSync(new URL(`${skill}/apm.yml`, SKILLS)), `${skill} still has an apm.yml`);
+      assert.doesNotMatch(read(`${skill}/SKILL.md`), /through `grilling`|`grilling` skill/, skill);
+      assert.match(read(`${skill}/SKILL.md`), /\[interview\.md\]\(interview\.md\)/, skill);
+      assert.match(read(`${skill}/interview.md`), /frontier/, skill);
+      assert.match(read(`${skill}/SKILL.md`), /adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"/, skill);
+      assert.match(read(`${skill}/LICENSE-mattpocock-skills`), /^The round-based interview protocol/, skill);
     }
   });
 

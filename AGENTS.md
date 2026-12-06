@@ -201,7 +201,9 @@ which CI checks.
   a whole plugin, such as `mattpocock/skills` ("Parked native plugin mattpocock/skills: Claude loads
   whole plugins, so its skills: selection cannot be honored"), and installs the skill without it. A
   repo install is unaffected. So a skill meant to be installed user-wide declares its upstream skill
-  by folder path, as `setup-factory-repo` and `clone-code-repos` declare `grilling`.
+  by folder path, or inlines the part it needs: `setup-factory-repo` and `clone-code-repos` carry
+  their own `interview.md`, adapted from `grilling`, because a user-wide `grilling` installed by
+  another manager makes apm refuse the install ("conflicts with unmanaged file").
 - **A consumer's own pin wins, silently.** If a consumer already depends on `mattpocock/skills` at
   an older ref, that ref is what gets installed; our `^1.3.2` is ignored with no diagnostic
   (verified again with apm 0.39.4: a consumer's `v1.3.0` beat `build-up-spec`'s `^1.3.2`). So

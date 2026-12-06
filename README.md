@@ -28,7 +28,7 @@ same shape.
 
 1. Install apm and register the katana marketplace, as in steps 1 and 2 of
    [Recommended](#recommended-let-setup-pick-install-and-wire), then install the setup skill
-   user-wide. It brings `grilling` with it:
+   user-wide:
 
    ```bash
    apm install -g setup-factory-repo@katana --target claude
@@ -36,21 +36,6 @@ same shape.
 
    Never install it inside the team folder: that folder is no repo, and the install would leave
    `apm.yml`, `apm_modules/` and a lockfile in it.
-
-   **If apm refuses with `conflicts with unmanaged file '.claude/skills/grilling/SKILL.md'`**, another
-   skill manager already put `grilling` in your user-wide skills folder (the `skills` CLI links
-   `~/.claude/skills/grilling` to its own copy). apm cannot reuse a copy it does not own, and
-   `--force` does not get around it: it stops at `Skill destination … is a symlink -- refusing to
-   deploy`. Remove that copy, then install again, so apm owns `grilling` at the version katana pins:
-
-   ```bash
-   npx skills remove -g grilling    # or delete the ~/.claude/skills/grilling link
-   apm install -g setup-factory-repo@katana --target claude
-   ```
-
-   `clone-code-repos` declares `grilling` the same way, so the same note applies to a user-wide
-   `apm install -g clone-code-repos@katana`. A per-repo install writes into the repo's own skills
-   folder and never clashes with this.
 2. Check that your `gh` account can see the org's repos (`gh auth status`). Otherwise the inventory
    shows every repo's visibility as `unknown`.
 3. Optional: create an empty `<org>-factory` repo on GitHub and clone it into the team folder. The
@@ -424,19 +409,21 @@ Four skills sit outside the SDLC flow.
   Pulumi in TypeScript: server groups, private network, firewalls and static IPs on one of ten providers,
   with stacks, unit tests, an optional CI workflow and a runbook. Node.js repos; never deploys. Installs
   `pulumi-overview`, `pulumi-best-practices` and `pulumi-component` from `pulumi/agent-skills` with it.
-- **[`setup-factory-repo`](./src/skills/setup-factory-repo)** <!-- stamp: 771a46253545 --> User-invoked
+- **[`setup-factory-repo`](./src/skills/setup-factory-repo)** <!-- stamp: c2f61493ae1a --> User-invoked
   (`/setup-factory-repo`). Run first from the folder holding a team's repos, then from inside the
-  factory repo: inventories them, settles every decision through `grilling`, then moves shared skills
+  factory repo: inventories them, settles every decision with you in numbered rounds, then moves shared skills
   and docs into one factory repo, removing the copies from each child repo on its own branch and
   committing both locally. Never pushes. Implements
   the "Home Repo" pattern from [aihero.dev/the-home-repo-pattern](https://www.aihero.dev/the-home-repo-pattern),
-  under this repo's own name for it. Installs `grilling` from `mattpocock/skills` with it.
-- **[`clone-code-repos`](./src/skills/clone-code-repos)** <!-- stamp: 76230ce80c52 --> User-invoked
+  under this repo's own name for it. Its question rounds are adapted from `grilling` in
+  [`mattpocock/skills`](https://github.com/mattpocock/skills) (MIT). Needs nothing else installed.
+- **[`clone-code-repos`](./src/skills/clone-code-repos)** <!-- stamp: d71464e947ec --> User-invoked
   (`/clone-code-repos`). Run from a freshly cloned factory repo: reads its repo pointers and places
   every repo beside it, cloning the missing ones and offering to move or re-clone any found elsewhere.
   Never pulls, pushes or deletes. Implements the "Home Repo" pattern from
   [aihero.dev/the-home-repo-pattern](https://www.aihero.dev/the-home-repo-pattern), under this repo's
-  own name for it. Installs `grilling` from `mattpocock/skills` with it.
+  own name for it. Its question rounds are adapted from `grilling` in
+  [`mattpocock/skills`](https://github.com/mattpocock/skills) (MIT). Needs nothing else installed.
 <!-- other-skills:end -->
 
 > Some skills declare upstream dependencies (e.g. on

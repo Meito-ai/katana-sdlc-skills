@@ -2,6 +2,9 @@
 name: setup-factory-repo
 description: "Build or refresh a factory repo: inventory a team's repos, settle decisions, show one plan for approval, then move shared skills and docs in, remove the copies from each child repo, and commit locally."
 disable-model-invocation: true
+metadata:
+  adapted-from: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/productivity/grilling"
+  adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"
 ---
 
 # Setup Factory Repo
@@ -22,10 +25,6 @@ own name for it: a factory repo.
 ## Requirements
 
 - **apm >= 0.32.0.**
-- **The `grilling` skill** from `mattpocock/skills` **>= v1.3.2**, for every decision below. This
-  skill's own `apm.yml` declares it by its folder path, which a user-wide install deploys too, but a
-  repo that also pins `mattpocock/skills` may deploy its own copy over it, silently -- check it is
-  deployed before step 1.
 - **git**, required. **`gh`**, optional: without it, a repo's visibility stays `unknown` and its
   default branch is read from `git symbolic-ref` instead.
 
@@ -67,7 +66,7 @@ Read [existing-factory-repo.md](existing-factory-repo.md) first when the folder 
 named `<org>-factory`, a repo tagged `factory-repo` in its own `apm.yml` `keywords:`, or when this
 run is a rerun on one: it changes what "new" means below.
 
-Settle, through `grilling`, in this order, leading with the recommendation:
+Settle, in rounds as [interview.md](interview.md) describes, in this order, leading with the recommendation:
 
 1. **Repos in or out.** List every entry the script found, with its remote, visibility, last commit
    date and layout. Recommend all in.
