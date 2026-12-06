@@ -12,7 +12,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/atomic/address-findings",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -22,7 +22,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/flows/bare-clone-workflow",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -32,7 +32,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/flows/branch-shutdown",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -42,7 +42,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/flows/bug-intake",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -52,7 +52,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/atomic/build-issue",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -62,7 +62,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/flows/build-up-spec",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -72,7 +72,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/atomic/check-ready",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -82,7 +82,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/clone-code-repos",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -92,7 +92,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/atomic/draft-design",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -102,7 +102,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/atomic/draft-issue",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -112,7 +112,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/atomic/draft-prd",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -122,7 +122,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/atomic/draft-slices",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -132,7 +132,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/atomic/formal-model",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -142,7 +142,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/flows/implement-issue",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -152,7 +152,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/flows/issue-tracker",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -162,7 +162,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/atomic/open-pr",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -172,7 +172,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/atomic/outcome-framing",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -182,7 +182,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/paas/paas-pulumi-infra-setup",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -192,7 +192,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/atomic/record-adrs",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -202,7 +202,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/atomic/reproduce-bug",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -212,7 +212,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/atomic/restate-input",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -222,7 +222,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/atomic/review-change",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -232,7 +232,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/setup-factory-repo",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -242,7 +242,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/setup-katana-skills",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -252,7 +252,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/flows/slice-spec",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -262,7 +262,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/atomic/survey-area",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -272,7 +272,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/atomic/triage-design",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -282,7 +282,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/atomic/update-docs",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -292,7 +292,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/atomic/verify-change",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -302,7 +302,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/atomic/visual-pr",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     },
     {
@@ -312,7 +312,7 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/atomic/wsjf",
-        "ref": "v0.4.7"
+        "ref": "v0.4.8"
       }
     }
   ]
