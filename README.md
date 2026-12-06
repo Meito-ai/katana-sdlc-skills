@@ -88,7 +88,7 @@ committed. Re-run it to add or remove skills.
 Without registering the marketplace, one line installs the setup skill at a release tag:
 
 ```bash
-apm install "Meito-ai/katana-sdlc-skills/src/skills/setup-katana-skills#v0.4.10"
+apm install "Meito-ai/katana-sdlc-skills/src/skills/setup-katana-skills#v0.4.11"
 ```
 
 ### By hand
@@ -111,7 +111,7 @@ To edit `apm.yml` yourself instead, reference each skill by its subpath at a rel
 dependencies:
   apm:
     - git: Meito-ai/katana-sdlc-skills/src/skills/sdlc/flows/branch-shutdown
-      ref: v0.4.10
+      ref: v0.4.11
 ```
 
 A whole-repo install (`apm install Meito-ai/katana-sdlc-skills`) installs **nothing**: pick the
