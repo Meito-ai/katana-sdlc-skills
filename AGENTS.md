@@ -106,7 +106,8 @@ before apm **0.16.0**, so an older CLI fails outright. `apm.lock.yaml` is `lockf
 written by 0.39.4: on 0.39.x, `apm install --frozen` rejects the older v2 lockfile ("has no locked
 content hash" on every local skill), and apm says to commit a v4 lockfile only once CI runs 0.37 or
 later. CI pins `v0.39.4` in `.github/actions/setup-apm/action.yml`, which the release workflow uses
-too; keep them in step.
+too; keep them in step. With `CI` set and a lockfile present, a plain `apm install` on 0.39.x runs as
+`--frozen`, so a CI step that must update the lockfile passes `--no-frozen`.
 
 ```bash
 apm --version          # must report 0.39.x
@@ -412,7 +413,9 @@ Releases are automated by `.github/workflows/release.yml` (`changesets/action`).
    `changeset-release/main`. Its commit is `npm run version`: bump `package.json` and every
    `apm.yml`, move the install examples' `ref:` and `#vX.Y.Z` pins (README, AGENTS.md, the skills'
    Markdown) to the new tag, regenerate the marketplace file at the new tag, write `CHANGELOG.md`,
-   and `apm install` so the self-references hash the new version.
+   and `apm install --no-frozen` so the self-references hash the new version. The flag matters: with
+   `CI` set and a lockfile present, apm 0.39.x installs as `--frozen`, which refuses the bumped
+   skills.
 2. **Merge the Version PR when you want to release.** The workflow then tags the merge commit
    `vX.Y.Z` (annotated) and creates the GitHub Release, whose body is that version's
    `CHANGELOG.md` section.
