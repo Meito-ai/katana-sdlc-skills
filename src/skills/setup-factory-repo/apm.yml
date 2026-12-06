@@ -5,7 +5,7 @@
 #
 # `version:` is kept equal to package.json by scripts/sync-apm-version.js.
 name: setup-factory-repo
-version: 0.4.9
+version: 0.4.10
 description: Inventory a team's repos and build or refresh a factory repo for them
 license: MIT
 

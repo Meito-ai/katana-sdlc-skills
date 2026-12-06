@@ -1,5 +1,25 @@
 # katana-sdlc-skills
 
+## 0.4.10
+
+### Patch Changes
+
+- [#60](https://github.com/Meito-ai/katana-sdlc-skills/pull/60) - `clone-code-repos` now gets a teammate's machine into the team's shape from any clone of the factory repo:
+  
+  - It clones and moves repos into the team folder, the folder that holds the factory repo, from a plain clone or any worktree of a bare-clone one. Before, run from a worktree, it scanned and cloned inside the factory repo's own container.
+  - It clones in the bare-clone layout every repo whose pointer carries `Bare-clone layout.`
+  - It recognises a repo you already cloned through an SSH alias as the same repo, and offers a move instead of a duplicate clone.
+  - A user-wide install now brings `grilling` too.
+
+- [#60](https://github.com/Meito-ai/katana-sdlc-skills/pull/60) - `setup-factory-repo` now works end to end on apm 0.39:
+  
+  - `apm install -g setup-factory-repo@katana` installs `grilling` with it. On apm 0.39 a user-wide install skipped it, so the interview could not run on a clean machine.
+  - Every bare-clone repo's pointer carries `Bare-clone layout.`, not only where a repo differs from the rest, so a teammate's `/clone-code-repos` recreates the layout.
+  - The managed block says `../<dir>` is relative to the factory repo itself, its container in the bare-clone layout, and a rerun works from any worktree of it.
+  - Pointers carry the real remote, such as `git@github.com:<org>/<repo>.git`, even when you reach GitHub through an SSH alias with an `insteadOf` rule. An alias no rule explains becomes a question in step 1 instead of being copied.
+  
+  Rerun `/setup-factory-repo` from inside your factory repo to rewrite its pointers.
+
 ## 0.4.9
 
 ### Patch Changes
