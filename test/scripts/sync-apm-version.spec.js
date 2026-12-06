@@ -129,6 +129,7 @@ describe('sync-apm-version marketplace', () => {
         {
           name: 'bare-clone-workflow',
           description: 'A skill: bare-clone-workflow.',
+          version: '0.4.7',
           source: {
             source: 'git-subdir',
             url: 'Meito-ai/katana-sdlc-skills',
@@ -139,6 +140,7 @@ describe('sync-apm-version marketplace', () => {
         {
           name: 'branch-shutdown',
           description: 'Retire a branch.',
+          version: '0.4.7',
           source: {
             source: 'git-subdir',
             url: 'Meito-ai/katana-sdlc-skills',
@@ -189,6 +191,21 @@ describe('sync-apm-version marketplace', () => {
 
     assert.equal(result.status, 1);
     assert.match(result.stderr, /branch-shutdown pins v0\.4\.7 in \.claude-plugin\/marketplace\.json, package\.json is 0\.4\.8/);
+    assert.match(result.stderr, /branch-shutdown declares version 0\.4\.7 in \.claude-plugin\/marketplace\.json, package\.json is 0\.4\.8/);
+  });
+
+  // apm keys its ref-swap pin on (plugin, version): an entry with no version,
+  // or one that stays put while the ref moves, is refused as a ref swap.
+  test('--check names an entry with no version', () => {
+    const repo = createRepo('0.4.7');
+    run(repo);
+    const listed = marketplace(repo);
+    delete listed.plugins[1].version;
+    writeFileSync(join(repo, MARKETPLACE), `${JSON.stringify(listed, null, 2)}\n`);
+    const result = run(repo, '--check');
+
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /branch-shutdown declares no version in \.claude-plugin\/marketplace\.json, package\.json is 0\.4\.7/);
   });
 
   test('--check passes once the marketplace is written', () => {
@@ -198,7 +215,10 @@ describe('sync-apm-version marketplace', () => {
     run(repo);
 
     assert.equal(run(repo, '--check').status, 0);
-    assert.equal(marketplace(repo).plugins[0].source.ref, 'v0.4.8');
+    for (const plugin of marketplace(repo).plugins) {
+      assert.equal(plugin.version, '0.4.8');
+      assert.equal(plugin.source.ref, `v${plugin.version}`);
+    }
   });
 });
 
