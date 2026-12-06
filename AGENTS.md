@@ -201,7 +201,9 @@ which CI checks.
   a whole plugin, such as `mattpocock/skills` ("Parked native plugin mattpocock/skills: Claude loads
   whole plugins, so its skills: selection cannot be honored"), and installs the skill without it. A
   repo install is unaffected. So a skill meant to be installed user-wide declares its upstream skill
-  by folder path, as `setup-factory-repo` and `clone-code-repos` declare `grilling`.
+  by folder path, or inlines the part it needs: `setup-factory-repo` and `clone-code-repos` carry
+  their own `interview.md`, adapted from `grilling`, because a user-wide `grilling` installed by
+  another manager makes apm refuse the install ("conflicts with unmanaged file").
 - **A consumer's own pin wins, silently.** If a consumer already depends on `mattpocock/skills` at
   an older ref, that ref is what gets installed; our `^1.3.2` is ignored with no diagnostic
   (verified again with apm 0.39.4: a consumer's `v1.3.0` beat `build-up-spec`'s `^1.3.2`). So
@@ -214,6 +216,26 @@ which CI checks.
   the *published* version over the one you are editing. A skill that calls a sibling says so in its
   `SKILL.md`, `setup-katana-skills` installs both, and `scripts/validate-skills.js` rejects the
   declaration.
+
+### Why the factory skills carry a copy of `grilling`
+
+`setup-factory-repo` and `clone-code-repos` each ship an `interview.md`: the rounds protocol of
+`grilling` (`mattpocock/skills` v1.3.2, MIT), adapted and credited in their frontmatter and
+`LICENSE-mattpocock-skills`. They used to declare `grilling` instead, and that failed where it matters
+most: a lead installs `setup-factory-repo` **user-wide**, and when another skill manager (the `skills`
+CLI) already linked `~/.claude/skills/grilling`, apm refuses the install ("conflicts with unmanaged
+file"). apm 0.39.4 has no reuse-if-present or optional dependency, `--force` does not get past the
+symlink, and the conflict happens before any katana skill can run. Dropping the declaration without a
+copy would leave a skill that stops at its first decision.
+
+The other options cost more. A shared katana `interview` skill is a dependency on a sibling, which an
+`apm.yml` may not declare (see the trap above), so the lead would install two skills by hand. Telling
+the user to delete their `grilling` edits a machine we do not own.
+
+The price is two copies that must stay equal, which `test/skills/factory-repo-contract.spec.js`
+enforces, and upstream changes to `grilling` no longer arrive on their own: to take one, edit both
+`interview.md` files and bump the version in `adapted-from`. Skills installed per repo or declared by
+`build-up-spec` still use upstream `grilling`; this applies only to the two user-wide skills.
 
 ### Adding a skill
 

@@ -2,6 +2,9 @@
 name: clone-code-repos
 description: "Run from a freshly cloned factory repo: read its repo pointers and place every repo beside it, cloning missing ones and offering to move or re-clone any found elsewhere. Never pulls, pushes or deletes."
 disable-model-invocation: true
+metadata:
+  adapted-from: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/productivity/grilling"
+  adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"
 ---
 
 # Clone Code Repos
@@ -17,9 +20,6 @@ own name for it: a factory repo.
 ## Requirements
 
 - **apm >= 0.32.0.**
-- **The `grilling` skill** from `mattpocock/skills` **>= v1.3.2**, for the plan in step 2. This
-  skill's own `apm.yml` declares it by its folder path, but a repo that also pins `mattpocock/skills`
-  may deploy its own copy over it, silently -- check it is deployed before step 1.
 - **git**, required.
 
 ## Pointer format
@@ -75,7 +75,7 @@ Done when every pointer has one of these four answers.
 
 ## 2. Agree the plan
 
-Through `grilling`, for every "to be cloned" pointer: show the path it will be cloned to, in the team
+In rounds, as [interview.md](interview.md) describes, for every "to be cloned" pointer: show the path it will be cloned to, in the team
 folder (the bare-clone layout when the pointer carries `Bare-clone layout.`, else a plain `git clone`),
 and the remote.
 
