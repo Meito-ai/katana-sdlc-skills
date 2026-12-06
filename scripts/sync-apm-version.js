@@ -80,7 +80,9 @@ if (!repo) {
 // The apm marketplace consumers register with `apm marketplace add <repo>`:
 // one entry per folder under src/skills/ holding a SKILL.md, named by its
 // frontmatter `name:`. No sha: v* tags are immutable, and the Version PR
-// writes this file before its tag exists.
+// writes this file before its tag exists. Each entry declares `version:`
+// because apm keys its ref-swap pin on (plugin, version): without it, every
+// release moves the ref under the same key and apm refuses the install.
 const MARKETPLACE = ".claude-plugin/marketplace.json";
 const [owner] = repo.split("/");
 
@@ -101,6 +103,7 @@ const plugins = findSkills(SKILLS_ROOT)
     return {
       name,
       ...(description && { description }),
+      version,
       source: { source: "git-subdir", url: repo, path: dir, ref: `v${version}` },
     };
   })
@@ -135,6 +138,10 @@ if (CHECK) {
     }
     for (const { name, source } of listed.filter((plugin) => plugin.source?.ref !== `v${version}`)) {
       console.error(`✗ ${name} pins ${source?.ref} in ${MARKETPLACE}, package.json is ${version}.`);
+    }
+    for (const plugin of listed.filter((plugin) => plugin.version !== version)) {
+      const declared = plugin.version === undefined ? "no version" : `version ${plugin.version}`;
+      console.error(`✗ ${plugin.name} declares ${declared} in ${MARKETPLACE}, package.json is ${version}.`);
     }
     console.error(`✗ ${MARKETPLACE} is stale: it differs from what package.json ${version} and ${SKILLS_ROOT}/ give.`);
     drifted = true;
