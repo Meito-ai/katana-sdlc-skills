@@ -91,7 +91,8 @@ newest tag.
 
 ### Requirements
 
-- **apm 0.32.x**, what CI verifies and what the marketplace install was verified with.
+- **apm 0.39.x**, what CI verifies and what the marketplace install was verified with. The skills
+  themselves ask for apm 0.32.0 or later.
 - Commit your `apm.lock.yaml` and run `apm install --frozen` in CI, so a new upstream tag can never
   enter a build without a visible lockfile diff.
 
