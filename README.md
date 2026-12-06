@@ -14,6 +14,66 @@ you install each skill on its own, by name, so you cherry-pick what you want. Mo
 **wiring** into your repo's `AGENTS.md` / `CLAUDE.md` before agents use them; `setup-katana-skills`
 does both.
 
+### Starting a team: the factory repo
+
+Setting up a **team's repos**? Start here. Setting up **one repo**? Skip to
+[Recommended: let setup pick, install and wire](#recommended-let-setup-pick-install-and-wire).
+
+A factory repo holds the skills, `AGENTS.md` and shared docs a team's agents need in every repo, with
+a pointer to each of the team's repos. It lives in the **team folder**, the folder that holds those
+repos. `setup-factory-repo` builds it, and `clone-code-repos` gets each teammate's machine into the
+same shape.
+
+**The lead, once:**
+
+1. Install apm and register the katana marketplace, as in steps 1 and 2 of
+   [Recommended](#recommended-let-setup-pick-install-and-wire), then install the setup skill
+   user-wide. It brings `grilling` with it:
+
+   ```bash
+   apm install -g setup-factory-repo@katana --target claude
+   ```
+
+   Never install it inside the team folder: that folder is no repo, and the install would leave
+   `apm.yml`, `apm_modules/` and a lockfile in it.
+
+   **If apm refuses with `conflicts with unmanaged file '.claude/skills/grilling/SKILL.md'`**, another
+   skill manager already put `grilling` in your user-wide skills folder (the `skills` CLI links
+   `~/.claude/skills/grilling` to its own copy). apm cannot reuse a copy it does not own, and
+   `--force` does not get around it: it stops at `Skill destination … is a symlink -- refusing to
+   deploy`. Remove that copy, then install again, so apm owns `grilling` at the version katana pins:
+
+   ```bash
+   npx skills remove -g grilling    # or delete the ~/.claude/skills/grilling link
+   apm install -g setup-factory-repo@katana --target claude
+   ```
+
+   `clone-code-repos` declares `grilling` the same way, so the same note applies to a user-wide
+   `apm install -g clone-code-repos@katana`. A per-repo install writes into the repo's own skills
+   folder and never clashes with this.
+2. Check that your `gh` account can see the org's repos (`gh auth status`). Otherwise the inventory
+   shows every repo's visibility as `unknown`.
+3. Optional: create an empty `<org>-factory` repo on GitHub and clone it into the team folder. The
+   skill then takes over that repo and its remote instead of starting a new one.
+4. From the team folder, run `/setup-factory-repo`. It inventories the repos, settles each decision
+   with you and shows one plan. Nothing is written before you approve it.
+5. It only commits locally: the factory repo, and one cleanup branch in each repo it removed copies
+   from. Push the factory repo and each cleanup branch yourself. With no remote yet, it prints the
+   `gh repo create` command to run first.
+
+**Each teammate:**
+
+1. Clone the factory repo into the team folder, plainly or in the bare-clone layout. Either gives
+   the same result.
+2. Inside it, run `apm install`.
+3. Run `/clone-code-repos`. It clones every repo the factory repo points at into the team folder, in
+   the bare-clone layout where the pointer says so, and offers to move a copy you already have
+   elsewhere.
+
+**Later changes:** rerun `/setup-factory-repo` from inside the factory repo, from any clone or
+worktree of it. Its own `apm.yml` declares the skill, so there is nothing to reinstall user-wide. The
+rerun refreshes the pointers and moves in anything newly shared.
+
 ### Recommended: let setup pick, install and wire
 
 1. Install apm: see its [Get started](https://github.com/microsoft/apm#get-started).
@@ -386,44 +446,7 @@ Four skills sit outside the SDLC flow.
 
 ### Factory repo: one home for a team's repos
 
-A factory repo holds the skills, `AGENTS.md` and shared docs a team's agents need in every repo, with
-a pointer to each of the team's repos. It lives in the **team folder**, the folder that holds those
-repos. `setup-factory-repo` builds it, and `clone-code-repos` gets each teammate's machine into the
-same shape.
-
-**The lead, once:**
-
-1. Register the katana marketplace, as in [Install](#install), and install the setup skill
-   user-wide. It brings `grilling` with it:
-
-   ```bash
-   apm install -g setup-factory-repo@katana --target claude
-   ```
-
-   Never install it inside the team folder: that folder is no repo, and the install would leave
-   `apm.yml`, `apm_modules/` and a lockfile in it.
-2. Check that your `gh` account can see the org's repos (`gh auth status`). Otherwise the inventory
-   shows every repo's visibility as `unknown`.
-3. Optional: create an empty `<org>-factory` repo on GitHub and clone it into the team folder. The
-   skill then takes over that repo and its remote instead of starting a new one.
-4. From the team folder, run `/setup-factory-repo`. It inventories the repos, settles each decision
-   with you and shows one plan. Nothing is written before you approve it.
-5. It only commits locally: the factory repo, and one cleanup branch in each repo it removed copies
-   from. Push the factory repo and each cleanup branch yourself. With no remote yet, it prints the
-   `gh repo create` command to run first.
-
-**Each teammate:**
-
-1. Clone the factory repo into the team folder, plainly or in the bare-clone layout. Either gives
-   the same result.
-2. Inside it, run `apm install`.
-3. Run `/clone-code-repos`. It clones every repo the factory repo points at into the team folder, in
-   the bare-clone layout where the pointer says so, and offers to move a copy you already have
-   elsewhere.
-
-**Later changes:** rerun `/setup-factory-repo` from inside the factory repo, from any clone or
-worktree of it. Its own `apm.yml` declares the skill, so there is nothing to reinstall user-wide. The
-rerun refreshes the pointers and moves in anything newly shared.
+Moved to [Install](#starting-a-team-the-factory-repo).
 
 ## Contributing
 
