@@ -7,7 +7,7 @@ inputs:
     # repo's apm.yml uses `ref:` semver ranges, which do not exist before apm
     # 0.16.0.
     description: apm release tag to install
-    default: v0.32.0
+    default: v0.39.4
 
 runs:
   using: composite

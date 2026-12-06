@@ -33,8 +33,9 @@ jobs:
       - name: Cache apm_modules
         # _local/ holds copies of this repo's own skills, so caching it saves
         # nothing, and a stale copy is harmful: restored via restore-keys after
-        # a version bump, it makes `apm install --frozen` (0.32.0) record the
-        # old version in apm.lock.yaml before refreshing the copy -- verified.
+        # a version bump, it made `apm install --frozen` record the old version
+        # in apm.lock.yaml before refreshing the copy (verified with 0.32.0;
+        # the exclusion costs nothing, so it stays on 0.39.x).
         #
         # actions/cache globs with implicitDescendants off: `apm_modules` alone
         # names one directory that tar packs whole, so the exclusion must sit
