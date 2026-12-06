@@ -53,14 +53,18 @@ describe('the factory repo skills stay in sync', () => {
     for (const skill of ['setup-factory-repo', 'clone-code-repos']) {
       assert.ok(section(read(`${skill}/SKILL.md`), 'Pointer format').includes(BASE), `${skill}'s pointer format lacks the base sentence`);
     }
-    const template = read('setup-factory-repo/agents-md-template.md').replace(/\s+/g, ' ');
-    const block = template.slice(template.indexOf('<!-- factory-repo:start -->'), template.indexOf('<!-- factory-repo:end -->'));
-    assert.ok(block.includes(BASE), 'the AGENTS.md template\'s managed block lacks the base sentence');
+    // The managed block holds it, whether it lists pointers itself or links area files instead.
+    for (const file of ['agents-md-template.md', 'area-pointers.md']) {
+      const text = read(`setup-factory-repo/${file}`).replace(/\s+/g, ' ');
+      const block = text.slice(text.indexOf('<!-- factory-repo:start -->'), text.indexOf('<!-- factory-repo:end -->'));
+      assert.ok(block.includes(BASE), `${file}'s managed block lacks the base sentence`);
+    }
   });
 
   test('put the layout hint on every bare-clone pointer, not only where a repo differs', () => {
     const format = section(read('setup-factory-repo/SKILL.md'), 'Pointer format');
-    assert.match(format, /Every bare-clone repo's pointer ends `Bare-clone layout\.`/);
+    assert.match(format, /Every bare-clone repo's pointer carries the sentence `Bare-clone layout\.`/);
+    assert.match(format, /`Likely stale\.`, in either order/);
     assert.match(format, /A pointer without it means a plain clone/);
     assert.doesNotMatch(format, /only where this repo differs/);
   });

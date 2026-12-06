@@ -48,8 +48,9 @@ that sentence too, under `## Other Repos`.
 `<remote>` is the inventory's `remote`, which names the real host: the user's `insteadOf` rewrites
 undone, never an SSH alias only one machine resolves.
 
-Every bare-clone repo's pointer ends `Bare-clone layout.` A pointer without it means a plain clone.
-A repo with no commit in the last 90 days also ends `Likely stale.`
+Every bare-clone repo's pointer carries the sentence `Bare-clone layout.` after the pointer line's
+own text. A pointer without it means a plain clone. A repo with no commit in the last 90 days also
+carries `Likely stale.`, in either order.
 
 ## 1. Inventory the repos
 
@@ -57,8 +58,8 @@ A repo with no commit in the last 90 days also ends `Likely stale.`
 node <skill-dir>/scripts/inventory.mjs .
 ```
 
-Run it from the folder holding the team's repos on a first run, and from any clone or worktree of
-the factory repo on a rerun: it scans the team folder it finds from there, and prints it as
+Run it from the folder holding the team's repos on a first run, and from the root of any clone or
+worktree of the factory repo on a rerun: it scans the team folder it finds from there, and prints it as
 `teamFolder` beside the `repos` it found. Each repo's `remote` names the real host; `rawRemote` is
 the URL as git reports it on this machine.
 

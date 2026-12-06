@@ -41,8 +41,9 @@ that sentence too, under `## Other Repos`.
 `<remote>` is the inventory's `remote`, which names the real host: the user's `insteadOf` rewrites
 undone, never an SSH alias only one machine resolves.
 
-Every bare-clone repo's pointer ends `Bare-clone layout.` A pointer without it means a plain clone.
-A repo with no commit in the last 90 days also ends `Likely stale.`
+Every bare-clone repo's pointer carries the sentence `Bare-clone layout.` after the pointer line's
+own text. A pointer without it means a plain clone. A repo with no commit in the last 90 days also
+carries `Likely stale.`, in either order.
 
 ## 1. Read the pointers and the disk
 
@@ -55,7 +56,7 @@ sentence.
 node <skill-dir>/scripts/inventory.mjs .
 ```
 
-prints the team folder, the folder that holds the factory repo (its container in the bare-clone
+run from the root of the factory repo's clone or worktree, prints the team folder, the folder that holds the factory repo (its container in the bare-clone
 layout), as `teamFolder`, and every git repo in it as `repos`, the same way `setup-factory-repo` does.
 A pointer's path is `<teamFolder>/<dir>`, whichever worktree this runs from. Match each pointer to a
 scan entry by its `remote`, which the script writes back to the real host, not by path, so a repo
@@ -75,7 +76,7 @@ Done when every pointer has one of these four answers.
 ## 2. Agree the plan
 
 Through `grilling`, for every "to be cloned" pointer: show the path it will be cloned to, in the team
-folder (the bare-clone layout when the pointer ends `Bare-clone layout.`, else a plain `git clone`),
+folder (the bare-clone layout when the pointer carries `Bare-clone layout.`, else a plain `git clone`),
 and the remote.
 
 For every "found elsewhere" pointer: recommend **move** when that clone has unpushed commits or
@@ -87,7 +88,7 @@ before this.
 
 ## 3. Apply it
 
-- **Clone**: `git clone <remote> <path>`; when the pointer ends `Bare-clone layout.`, instead
+- **Clone**: `git clone <remote> <path>`; when the pointer carries `Bare-clone layout.`, instead
   create `<path>` holding a `.bare/` bare clone, a `.git` file pointing `gitdir: ./.bare`, and one
   worktree for the remote's default branch.
 - **Move**: move the directory to the pointer's path in the team folder; a bare-clone container gets

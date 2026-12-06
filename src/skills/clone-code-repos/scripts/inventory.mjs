@@ -107,12 +107,22 @@ function insteadOfRules(dir, run) {
 }
 
 /**
+ * True when an `insteadOf` original names a host: `scheme://...`, or scp-like `user@host:` or
+ * `host.tld:`. A shorthand such as `gh:` names none, so reversing into it would make a URL that
+ * works only where that rule is configured.
+ */
+function namesHost(original) {
+  return /^[a-z][a-z0-9+.-]*:\/\//i.test(original) || /^(?:[^@:/]+@[^:/]+|[^@:/]*\.[^@:/]*):/.test(original);
+}
+
+/**
  * Undoes the user's `insteadOf` rewrites: the longest rule base the URL starts with is replaced by
- * its original, preferring a `git@github.com:` original when several map to the same base.
+ * its original, preferring a `git@github.com:` original when several map to the same base. Rules
+ * whose original names no host are left out.
  */
 export function canonicalRemote(url, rules) {
   if (!url) return null;
-  const matching = rules.filter((rule) => url.startsWith(rule.base));
+  const matching = rules.filter((rule) => url.startsWith(rule.base) && namesHost(rule.original));
   if (matching.length === 0) return url;
   const longest = Math.max(...matching.map((rule) => rule.base.length));
   const candidates = matching.filter((rule) => rule.base.length === longest);
@@ -164,16 +174,17 @@ function describeRepo(dir, run) {
 /**
  * The folder holding a team's repos, found from `startDir`: a plain clone's parent, or, from a
  * bare-clone container or any of its worktrees, the container's parent. A `startDir` that is no
- * repo root (no `.git` of its own) is the team folder itself, as on a first run.
+ * repo root (no `.git` of its own) is the team folder itself, as on a first run: a repo's
+ * subdirectory is never walked up from, since a team folder may sit inside an unrelated repo.
  */
 export function teamFolder(startDir, { run = defaultRun } = {}) {
   const start = realpathSync(resolve(startDir));
   if (!existsSync(join(start, '.git'))) return start;
-  const common = run('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], start);
-  if (!common) return start;
+  const commonDir = run('git', ['rev-parse', '--git-common-dir'], start);
+  if (!commonDir) return start;
   // `<container>/.bare` in the bare-clone layout, `<repo>/.git` in a plain clone: either way the repo
   // is the common dir's parent, and the team folder is the repo's parent.
-  return dirname(dirname(realpathSync(common)));
+  return dirname(dirname(realpathSync(resolve(start, commonDir))));
 }
 
 export function scanRepos(rootDir, { run = defaultRun } = {}) {

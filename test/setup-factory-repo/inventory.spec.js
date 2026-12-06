@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, test } from 'node:test';
+import { afterEach, describe, test } from 'node:test';
 
 import { parseRemote, scanRepos, teamFolder } from '../../src/skills/setup-factory-repo/scripts/inventory.mjs';
 
@@ -33,6 +33,10 @@ function run(command, args, cwd) {
   if (result.status !== 0) return null;
   return result.stdout.trim();
 }
+
+afterEach(() => {
+  for (const host of Object.keys(SSH_HOSTS)) delete SSH_HOSTS[host];
+});
 
 function withGlobalConfig(text, body) {
   writeFileSync(GLOBAL_CONFIG, text);
@@ -177,6 +181,16 @@ describe('remotes carry the real host', () => {
 
     assert.equal(entry.remote, 'git@github-home:acme/widget.git');
     assert.equal(entry.unresolvedAlias, true);
+  });
+
+  test('a shorthand rule (`gh:`) is never reversed into, so a canonical remote stays canonical', () => {
+    const root = tempRoot();
+    initRepo(join(root, 'widget'), { remote: 'git@github.com:acme/widget.git' });
+
+    const [entry] = withGlobalConfig('[url "git@github.com:"]\n\tinsteadOf = gh:\n', () => scanRepos(root, { run }));
+
+    assert.equal(entry.remote, 'git@github.com:acme/widget.git');
+    assert.equal(entry.unresolvedAlias, false);
   });
 
   test('a canonical remote no rule matches is reported unchanged and unflagged', () => {
