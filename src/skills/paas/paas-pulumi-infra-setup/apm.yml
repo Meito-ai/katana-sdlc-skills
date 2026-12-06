@@ -1,6 +1,6 @@
 # Per-skill manifest: consumers install this skill by its subpath, and a
 # subpath install reads THIS file, not the repo root's. Verified with apm
-# 0.32.0: the root apm.yml's `dependencies:` did not reach a consumer that
+# 0.32.0 and again with 0.39.4: the root apm.yml's `dependencies:` did not reach a consumer that
 # installed a skill by subpath, while a dependency declared here did.
 #
 # `version:` is kept equal to package.json by scripts/sync-apm-version.js.

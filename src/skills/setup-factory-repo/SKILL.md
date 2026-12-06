@@ -23,8 +23,9 @@ own name for it: a factory repo.
 
 - **apm >= 0.32.0.**
 - **The `grilling` skill** from `mattpocock/skills` **>= v1.3.2**, for every decision below. This
-  skill's own `apm.yml` declares it, but a repo that already pins `mattpocock/skills` keeps its own
-  pin and subset, silently -- check it is deployed before step 1.
+  skill's own `apm.yml` declares it by its folder path, which a user-wide install deploys too, but a
+  repo that also pins `mattpocock/skills` may deploy its own copy over it, silently -- check it is
+  deployed before step 1.
 - **git**, required. **`gh`**, optional: without it, a repo's visibility stays `unknown` and its
   default branch is read from `git symbolic-ref` instead.
 
@@ -39,17 +40,28 @@ Each pointer line is:
 
     <name> (<what it is>): ../<dir>. Clone from <remote> if missing.
 
-`<dir>` is the repo's directory name, or `<owner>-<name>` when two chosen repos share a name. Add
-one more sentence only where this repo differs from the rest: a bare-clone layout (name it), or no
-commit in the last 90 days (say "likely stale").
+`../<dir>` is relative to the factory repo itself, which is its container in the bare-clone layout,
+never one of its worktrees: every repo sits beside it, in the team folder. The managed block states
+that sentence too, under `## Other Repos`.
+
+`<dir>` is the repo's directory name, or `<owner>-<name>` when two chosen repos share a name.
+`<remote>` is the inventory's `remote`, which names the real host: the user's `insteadOf` rewrites
+undone, never an SSH alias only one machine resolves.
+
+Every bare-clone repo's pointer carries the sentence `Bare-clone layout.` after the pointer line's
+own text. A pointer without it means a plain clone. A repo with no commit in the last 90 days also
+carries `Likely stale.`, in either order.
 
 ## 1. Inventory the repos
 
 ```bash
-node <skill-dir>/scripts/inventory.mjs <folder>
+node <skill-dir>/scripts/inventory.mjs .
 ```
 
-`<folder>` is the current folder on a first run, and `..` on a rerun from inside the factory repo.
+Run it from the folder holding the team's repos on a first run, and from the root of any clone or
+worktree of the factory repo on a rerun: it scans the team folder it finds from there, and prints it as
+`teamFolder` beside the `repos` it found. Each repo's `remote` names the real host; `rawRemote` is
+the URL as git reports it on this machine.
 
 Read [existing-factory-repo.md](existing-factory-repo.md) first when the folder already holds a repo
 named `<org>-factory`, a repo tagged `factory-repo` in its own `apm.yml` `keywords:`, or when this
@@ -59,13 +71,18 @@ Settle, through `grilling`, in this order, leading with the recommendation:
 
 1. **Repos in or out.** List every entry the script found, with its remote, visibility, last commit
    date and layout. Recommend all in.
-2. **The factory repo's name, and new or adopted.** Default `<org>-factory`, `<org>` the chosen
+2. **A remote for every unresolved alias.** A chosen entry with `unresolvedAlias: true` has an SSH
+   host only this machine's `~/.ssh/config` resolves, and no `insteadOf` rule maps it back, so its
+   `remote` would fail for a teammate. Ask for the remote to write; recommend the same `owner/name`
+   on the public host that alias stands for (`git@github.com:<owner>/<name>.git`).
+3. **The factory repo's name, and new or adopted.** Default `<org>-factory`, `<org>` the chosen
    repos' majority remote owner, lowercased. No majority: ask. A repo
    [existing-factory-repo.md](existing-factory-repo.md) flagged: offer to adopt it.
-3. **Personal or shared with a team.**
-4. **Harnesses.** The apm `targets:` this team runs (`agent-skills` plus one per harness picked).
+4. **Personal or shared with a team.**
+5. **Harnesses.** The apm `targets:` this team runs (`agent-skills` plus one per harness picked).
 
-Done when every listed repo has an in/out answer, and the factory repo has a name, a new-or-adopted
+Done when every listed repo has an in/out answer, every unresolved alias a remote, and the factory
+repo has a name, a new-or-adopted
 answer, an owner and its targets.
 
 ## 2. Inventory the material

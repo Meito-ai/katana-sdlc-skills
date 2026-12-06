@@ -1,15 +1,16 @@
 # APM manifest for katana-sdlc-skills.
 #
 # This repo plays two roles at once, and the shape below is the only one that
-# supports both (every claim here was verified against apm 0.32.0 -- see
-# AGENTS.md "APM design constraints" for the experiments):
+# supports both (every claim here was verified against apm 0.32.0 and again
+# against 0.39.4 -- see AGENTS.md "Skills and dependencies (APM)"):
 #
 #   Producer -- the skills under src/skills/ are published to consumers
 #               who reference each one by subpath at a git tag.
 #   Consumer -- the dependencies below are the skills agents use *here*.
 #
-# Requires apm >= 0.16.0 for the `ref:` semver ranges below; pinned to 0.32.0
-# in CI. `apm --version` must report 0.32.x before running `apm install`.
+# Requires apm >= 0.16.0 for the `ref:` semver ranges below, and 0.39.x for
+# apm.lock.yaml (lockfile v4); pinned to 0.39.4 in CI. `apm --version` must
+# report 0.39.x before running `apm install`.
 name: katana-sdlc-skills
 version: 0.4.9
 description: Skills to power up your repo with AI-driven SDLC
@@ -37,15 +38,17 @@ targets:
 #
 # Upstream skills that a PUBLISHED skill invokes do not go here at all:
 # consumers install each skill by subpath, and a subpath install reads the
-# apm.yml in that skill's directory, not this one (verified with apm 0.32.0).
+# apm.yml in that skill's directory, not this one (verified with apm 0.32.0
+# and 0.39.4).
 # Such a skill carries its own apm.yml with a `dependencies:` key, e.g.
 # src/skills/paas/paas-pulumi-infra-setup/apm.yml, and its SKILL.md states the
 # requirement in prose as well -- a consumer's own pin of the same upstream
 # repo silently wins the version resolution, with no warning from apm.
 #
 # HARD RULE: never declare the same upstream repo twice with different subsets
-# in one install graph (here and in a skill's apm.yml included). apm dedupes by
-# repo and silently drops one subset -- no error, no warning.
+# in one install graph (here and in a skill's apm.yml included). apm 0.32
+# dedupes by repo and silently drops one subset -- no error, no warning. 0.39.4
+# merges them, but consumers may still run 0.32.
 # ---------------------------------------------------------------------------
 devDependencies:
   apm:
@@ -89,10 +92,13 @@ devDependencies:
     # which is committed. CI runs `apm install --frozen`, so a new upstream tag
     # can never enter a build without a lockfile diff in the PR.
     #
-    # This direct entry wins over every published skill's own declaration of
-    # mattpocock/skills, so it must list each path any of them declares
-    # (build-up-spec: grilling; build-issue: tdd, diagnosing-bugs; draft-design:
-    # codebase-design). A path missing here is silently not deployed.
+    # This direct entry wins over every published skill's own `skills:`
+    # selection on mattpocock/skills, so it must list each path any of them
+    # selects (build-up-spec: grilling; build-issue: tdd, diagnosing-bugs;
+    # draft-design: codebase-design). A path missing here is silently not
+    # deployed on apm 0.32. setup-factory-repo and clone-code-repos declare
+    # grilling by folder path instead, a separate package this entry need not
+    # list (see AGENTS.md's traps).
     # engineering/code-review is no published skill's dependency: it is here
     # only for reviewing changes to this repo.
     - git: mattpocock/skills

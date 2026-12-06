@@ -15,7 +15,7 @@ dependencies:
     - git: mattpocock/skills
       ref: "^1.3.2"
 \`\`\`
-CI pins \`v0.32.0\`.
+CI pins \`v0.39.4\`.
 `;
 
 const SKILL_EXAMPLE = `---
@@ -72,7 +72,7 @@ describe('sync-apm-version install examples', () => {
     const readme = read(repo, 'README.md');
     assert.match(readme, /ref: v0\.3\.0 {8}# or "\^0\.3\.0" on apm/);
     assert.match(readme, /ref: "\^1\.3\.2"/);
-    assert.match(readme, /CI pins `v0\.32\.0`/);
+    assert.match(readme, /CI pins `v0\.39\.4`/);
     assert.match(read(repo, 'src/skills/branch-shutdown/SKILL.md'), /ref: "\^0\.3\.0"/);
   });
 

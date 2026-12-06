@@ -4,6 +4,12 @@ import { describe, test } from 'node:test';
 
 // MEI-238: setup-factory-repo writes the pointers clone-code-repos reads, and both ship their own
 // copy of the inventory script. A spec, not just a human reviewer, must catch the two drifting apart.
+// MEI-242: what `../<dir>` is relative to, the layout hint on every bare-clone pointer, and grilling
+// declared so a user-wide install deploys it too.
+
+// The one sentence that fixes `../<dir>`'s base, so a worktree of a bare-clone factory repo resolves it
+// to the team folder rather than inside its own container.
+const BASE = '`../<dir>` is relative to the factory repo itself, which is its container in the bare-clone layout, never one of its worktrees: every repo sits beside it, in the team folder.';
 
 const SKILLS = new URL('../../src/skills/', import.meta.url);
 const read = (path) => readFileSync(new URL(path, SKILLS), 'utf8');
@@ -42,4 +48,44 @@ describe('the factory repo skills stay in sync', () => {
     assert.match(setup, /<!-- factory-repo:end -->/);
     assert.match(setup, /<name> \(<what it is>\): \.\.\/<dir>\. Clone from <remote> if missing\./);
   });
+
+  test('state what `../<dir>` is relative to, in the pointer format and inside the managed block', () => {
+    for (const skill of ['setup-factory-repo', 'clone-code-repos']) {
+      assert.ok(section(read(`${skill}/SKILL.md`), 'Pointer format').includes(BASE), `${skill}'s pointer format lacks the base sentence`);
+    }
+    // The managed block holds it, whether it lists pointers itself or links area files instead.
+    for (const file of ['agents-md-template.md', 'area-pointers.md']) {
+      const text = read(`setup-factory-repo/${file}`).replace(/\s+/g, ' ');
+      const block = text.slice(text.indexOf('<!-- factory-repo:start -->'), text.indexOf('<!-- factory-repo:end -->'));
+      assert.ok(block.includes(BASE), `${file}'s managed block lacks the base sentence`);
+    }
+  });
+
+  test('put the layout hint on every bare-clone pointer, not only where a repo differs', () => {
+    const format = section(read('setup-factory-repo/SKILL.md'), 'Pointer format');
+    assert.match(format, /Every bare-clone repo's pointer carries the sentence `Bare-clone layout\.`/);
+    assert.match(format, /`Likely stale\.`, in either order/);
+    assert.match(format, /A pointer without it means a plain clone/);
+    assert.doesNotMatch(format, /only where this repo differs/);
+  });
+
+  test('declare grilling by its folder path, so a user-wide install deploys it', () => {
+    for (const skill of ['setup-factory-repo', 'clone-code-repos']) {
+      const manifest = read(`${skill}/apm.yml`);
+      assert.match(manifest, /- git: mattpocock\/skills\/skills\/productivity\/grilling\n\s+ref: "\^1\.3\.2"/, skill);
+      assert.doesNotMatch(manifest, /^\s+skills:/m, `${skill} still selects grilling with a skills: list`);
+    }
+  });
+
+  test('scan the team folder and match pointers by the remote written back to its real host', () => {
+    const setup = read('setup-factory-repo/SKILL.md').replace(/\s+/g, ' ');
+    const clone = read('clone-code-repos/SKILL.md').replace(/\s+/g, ' ');
+    for (const text of [setup, clone]) {
+      assert.match(text, /node <skill-dir>\/scripts\/inventory\.mjs \./);
+      assert.doesNotMatch(text, /inventory\.mjs \.\./);
+    }
+    assert.match(setup, /`unresolvedAlias: true`/);
+    assert.match(clone, /Match each pointer to a scan entry by its `remote`/);
+  });
 });
+

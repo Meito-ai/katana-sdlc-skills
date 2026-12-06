@@ -7,7 +7,7 @@
  * directory is allowed). Consumers install each one by its subpath at a tag,
  * which is why the source can live here rather than in apm's .apm/skills/.
  *
- * Checks, all measured against apm 0.32.0:
+ * Checks, all measured against apm 0.32.0 (1 and 5 again against 0.39.4):
  *
  *  1. Frontmatter `name:` must equal the skill's directory name, and the
  *     frontmatter must be ASCII-only. apm enforces both; a mismatch changes

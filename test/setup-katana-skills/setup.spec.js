@@ -130,11 +130,12 @@ describe('setup-katana-skills offers every published skill', () => {
     }
   });
 
-  test('the upstream pins name what the factory repo skills declare', () => {
+  // MEI-242: they declare grilling by its folder path, which a user-wide install deploys, so the union
+  // entry need not list it for them.
+  test('the upstream pins name what the factory repo skills declare, and keep them out of the union', () => {
     const pins = sibling('upstream-pins.md');
-    for (const name of ['setup-factory-repo', 'clone-code-repos']) {
-      assert.match(pins, new RegExp(`\`${name}\`[^.]*declares? \`mattpocock/skills\` \\(\`productivity/grilling\`\\)`), name);
-    }
+    assert.match(pins, /`setup-factory-repo` and `clone-code-repos` each declare `grilling` by its folder path, `mattpocock\/skills\/skills\/productivity\/grilling`/);
+    assert.match(pins, /A folder-path declaration needs no path in the union entry/);
   });
 });
 

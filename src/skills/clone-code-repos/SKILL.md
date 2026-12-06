@@ -7,7 +7,8 @@ disable-model-invocation: true
 # Clone Code Repos
 
 Gets a new teammate's machine in shape to use a factory repo: every repo it points at ends up beside
-it, at the relative path its pointers expect. Run this from inside the cloned factory repo.
+it, in the team folder, at the relative path its pointers expect. Run this from inside the cloned
+factory repo: a plain clone, or any worktree of a bare-clone one.
 
 Implements the "Home Repo" pattern from
 [aihero.dev/the-home-repo-pattern](https://www.aihero.dev/the-home-repo-pattern), under this repo's
@@ -17,8 +18,8 @@ own name for it: a factory repo.
 
 - **apm >= 0.32.0.**
 - **The `grilling` skill** from `mattpocock/skills` **>= v1.3.2**, for the plan in step 2. This
-  skill's own `apm.yml` declares it, but a repo that already pins `mattpocock/skills` keeps its own
-  pin and subset, silently -- check it is deployed before step 1.
+  skill's own `apm.yml` declares it by its folder path, but a repo that also pins `mattpocock/skills`
+  may deploy its own copy over it, silently -- check it is deployed before step 1.
 - **git**, required.
 
 ## Pointer format
@@ -32,24 +33,34 @@ Each pointer line is:
 
     <name> (<what it is>): ../<dir>. Clone from <remote> if missing.
 
-`<dir>` is the repo's directory name, or `<owner>-<name>` when two chosen repos share a name. Add
-one more sentence only where this repo differs from the rest: a bare-clone layout (name it), or no
-commit in the last 90 days (say "likely stale").
+`../<dir>` is relative to the factory repo itself, which is its container in the bare-clone layout,
+never one of its worktrees: every repo sits beside it, in the team folder. The managed block states
+that sentence too, under `## Other Repos`.
+
+`<dir>` is the repo's directory name, or `<owner>-<name>` when two chosen repos share a name.
+`<remote>` is the inventory's `remote`, which names the real host: the user's `insteadOf` rewrites
+undone, never an SSH alias only one machine resolves.
+
+Every bare-clone repo's pointer carries the sentence `Bare-clone layout.` after the pointer line's
+own text. A pointer without it means a plain clone. A repo with no commit in the last 90 days also
+carries `Likely stale.`, in either order.
 
 ## 1. Read the pointers and the disk
 
 Read `AGENTS.md`'s managed block. A link in `## Other Repos` instead of pointer lines means the
 block was split into area files (`docs/repos/<area>.md`): read every linked file too, and treat its
-pointer lines the same way. For each pointer line, note the name, the relative path (`..` plus
-`<dir>`), the remote and any hint sentence.
+pointer lines the same way. For each pointer line, note the name, `<dir>`, the remote and any hint
+sentence.
 
 ```bash
-node <skill-dir>/scripts/inventory.mjs ..
+node <skill-dir>/scripts/inventory.mjs .
 ```
 
-reports every git repo already beside the factory repo, the same way `setup-factory-repo` does.
-Match each pointer to a scan entry by remote URL, not by path, so a repo already cloned under a
-different directory name is still found.
+run from the root of the factory repo's clone or worktree, prints the team folder, the folder that holds the factory repo (its container in the bare-clone
+layout), as `teamFolder`, and every git repo in it as `repos`, the same way `setup-factory-repo` does.
+A pointer's path is `<teamFolder>/<dir>`, whichever worktree this runs from. Match each pointer to a
+scan entry by its `remote`, which the script writes back to the real host, not by path, so a repo
+already cloned under a different directory name, or through an SSH alias, is still found.
 
 For each pointer, settle which of these holds:
 
@@ -64,8 +75,9 @@ Done when every pointer has one of these four answers.
 
 ## 2. Agree the plan
 
-Through `grilling`, for every "to be cloned" pointer: show the path it will be cloned to (a plain
-`git clone`, or the bare-clone layout when the pointer's hint names it) and the remote.
+Through `grilling`, for every "to be cloned" pointer: show the path it will be cloned to, in the team
+folder (the bare-clone layout when the pointer carries `Bare-clone layout.`, else a plain `git clone`),
+and the remote.
 
 For every "found elsewhere" pointer: recommend **move** when that clone has unpushed commits or
 uncommitted changes (one is enough), else recommend **fresh clone**. Offer **skip** always. Show the
@@ -76,10 +88,10 @@ before this.
 
 ## 3. Apply it
 
-- **Clone**: `git clone <remote> <path>`; when the pointer's hint names the bare-clone layout, instead
+- **Clone**: `git clone <remote> <path>`; when the pointer carries `Bare-clone layout.`, instead
   create `<path>` holding a `.bare/` bare clone, a `.git` file pointing `gitdir: ./.bare`, and one
   worktree for the remote's default branch.
-- **Move**: move the directory to the pointer's path; a bare-clone container gets
+- **Move**: move the directory to the pointer's path in the team folder; a bare-clone container gets
   `git worktree repair` run inside it afterwards, so its worktrees' links to the moved `.bare` still
   resolve.
 - **Fresh clone**: clone as above; the old path is left exactly as it was, for the user to deal with.
@@ -92,4 +104,4 @@ Done when every approved pointer has run its action.
 
 - Every pointer's outcome: already OK, cloned, moved (with `worktree repair`'s result), freshly
   cloned beside an old copy, skipped (with the reason), or a remote mismatch.
-- Paths now beside the factory repo and ready to use.
+- Paths now in the team folder, beside the factory repo, and ready to use.

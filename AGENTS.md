@@ -99,22 +99,26 @@ This repo is both an APM **producer** and an APM **consumer**:
 - **Consumer** — `devDependencies` in `apm.yml` are the upstream skills agents use *while working
   here*.
 
-### Requires apm >= 0.32.0
+### Requires apm 0.39.x
 
 `apm.yml` pins upstream by **semver range** (`ref: "^1.3.2"`). The range resolver does not exist
-before apm **0.16.0**, so an older CLI fails outright. CI pins `v0.32.0` in
-`.github/actions/setup-apm/action.yml`; keep them in step.
+before apm **0.16.0**, so an older CLI fails outright. `apm.lock.yaml` is `lockfile_version "4"`,
+written by 0.39.4: on 0.39.x, `apm install --frozen` rejects the older v2 lockfile ("has no locked
+content hash" on every local skill), and apm says to commit a v4 lockfile only once CI runs 0.37 or
+later. CI pins `v0.39.4` in `.github/actions/setup-apm/action.yml`, which the release workflow uses
+too; keep them in step.
 
 ```bash
-apm --version          # must report 0.32.x
+apm --version          # must report 0.39.x
 apm self-update        # or: brew upgrade apm
 ```
 
 > **Note on consumers:** consumers pin an exact tag, never a range: a marketplace install rejects
-> one. The marketplace install is verified with apm 0.32.0. Old CLIs (verified with 0.14.2) also
+> one. The marketplace install is verified with apm 0.32.0 and again with 0.39.4, and the published
+> skills still ask for apm >= 0.32.0. Old CLIs (verified with 0.14.2) also
 > silently strip newer lockfile fields on write (the `deployments` ownership ledger,
 > `declared_license`, `resolved_tag`, …), so `apm install` there churns the lockfile until the
-> consumer moves to 0.32.x.
+> consumer moves to 0.32.x or later.
 
 ### Layout
 
@@ -168,30 +172,44 @@ including repos with no `package.json` at all). Two rules follow:
 
 Consumers install a skill **by its subpath**, and a subpath install reads the `apm.yml` in that
 directory, never the root one: the root `dependencies:` do not reach them (verified with apm 0.32.0
-on a local-path subpath install; a per-skill `apm.yml` did carry its dependencies). So the moment a
+and again with 0.39.4, on a local-path subpath install; a per-skill `apm.yml` did carry its
+dependencies). So the moment a
 published skill delegates to an upstream skill, give that skill its own `apm.yml` declaring it —
 `src/skills/paas/paas-pulumi-infra-setup/apm.yml` is the example — or the consumer receives a skill
 that cannot work. Its `version:` is kept equal to `package.json` by `scripts/sync-apm-version.js`,
 which CI checks.
 
-**Three traps:**
+**Four traps:**
 
-- **One upstream repo, one subset.** apm dedupes by repo, so when an install graph declares the same
-  upstream with different subsets (the root `devDependencies:` and each skill's `apm.yml` included),
-  it keeps one and silently drops the rest — no error, no warning. A direct entry beats a transitive
-  one (verified with apm 0.32.0), so the fix is a direct entry holding the union of every subset.
-  Here, that is the root entry: it lists every `mattpocock/skills` path a published skill declares
-  (`build-up-spec`'s, `build-issue`'s and `draft-design`'s), and a skill that declares a new path adds
-  it there. In a consumer, `setup-katana-skills` writes that union entry, since those skills declare
-  different subsets of the same repo.
+- **One upstream repo, one subset, on apm 0.32.** apm 0.32.0 dedupes by repo, so when an install
+  graph declares the same upstream with different subsets (the root `devDependencies:` and each
+  skill's `apm.yml` included), it keeps one and silently drops the rest — no error, no warning. A
+  direct entry beats a transitive one (verified with apm 0.32.0), so the fix is a direct entry
+  holding the union of every subset. apm 0.39.4 merges the subsets instead, direct or transitive
+  (verified: the lockfile's `skill_subset` holds the union), but consumers may still run 0.32, so the
+  union stays. Here, that is the root entry: it lists every `mattpocock/skills` path a published skill
+  selects (`build-up-spec`'s, `build-issue`'s and `draft-design`'s), and a skill that selects a new
+  path adds it there. In a consumer, `setup-katana-skills` writes that union entry, since those skills
+  select different subsets of the same repo. A skill that declares an upstream skill **by folder
+  path** (`git: mattpocock/skills/skills/productivity/grilling`) is a separate package, not a subset,
+  and needs no path in the union (verified with apm 0.32.0 and 0.39.4, beside a union that omits it). Beside a selection of the same skill, apm deploys it twice and warns
+  `1 skill replaced by a different package (last installed wins)`; when both resolve the same tag the
+  two copies are identical (verified with apm 0.39.4).
+- **A user-wide install parks a `skills:` selection on a native plugin.** With apm 0.39.4 and the
+  `claude` target, `apm install -g` skips a dependency that selects skills from a repo Claude loads as
+  a whole plugin, such as `mattpocock/skills` ("Parked native plugin mattpocock/skills: Claude loads
+  whole plugins, so its skills: selection cannot be honored"), and installs the skill without it. A
+  repo install is unaffected. So a skill meant to be installed user-wide declares its upstream skill
+  by folder path, as `setup-factory-repo` and `clone-code-repos` declare `grilling`.
 - **A consumer's own pin wins, silently.** If a consumer already depends on `mattpocock/skills` at
-  an older ref, that ref is what gets installed; our `^1.3.2` is ignored with no diagnostic. So
+  an older ref, that ref is what gets installed; our `^1.3.2` is ignored with no diagnostic
+  (verified again with apm 0.39.4: a consumer's `v1.3.0` beat `build-up-spec`'s `^1.3.2`). So
   every published skill must **also state its upstream requirement in prose in its own `SKILL.md`**
   (e.g. "Requires the `grilling` skill from `mattpocock/skills` >= v1.3.2"). The declaration
   automates the happy path; the prose is what makes the degraded path legible.
 - **A skill's `apm.yml` never declares another katana skill.** In this repo, a git copy pulled in
   transitively replaces the local self-reference (`1 skill replaced by a different package (last
-  installed wins)`, in either entry order; verified with apm 0.32.0). `apm install` would then deploy
+  installed wins)`, in either entry order; verified with apm 0.32.0 and again with 0.39.4). `apm install` would then deploy
   the *published* version over the one you are editing. A skill that calls a sibling says so in its
   `SKILL.md`, `setup-katana-skills` installs both, and `scripts/validate-skills.js` rejects the
   declaration.

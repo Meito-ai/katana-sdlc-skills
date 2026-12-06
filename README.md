@@ -2,7 +2,7 @@
 
 # katana-sdlc-skills
 
-Skills to power up your repo with AI-driven SDLC.
+AI-driven SDLC skills that keep your codebase clean and free of AI slop.
 
 Agent skills, distributed with [APM](https://github.com/microsoft/apm) so consuming repos get
 **pinned, reproducible, reviewable** versions instead of copy-pasted markdown.
@@ -72,26 +72,43 @@ dependencies:
 A whole-repo install (`apm install Meito-ai/katana-sdlc-skills`) installs **nothing**: pick the
 skills you want explicitly.
 
-### Teammates and upgrades
+### Teammates
 
 Every install pins an exact release tag in `apm.yml`. The marketplace registration lives on your
 machine, not in `apm.yml`, so a teammate who clones your repo runs a plain `apm install` and needs
 nothing else.
 
-To move to the newest release:
+### Upgrade katana
 
-```bash
-apm marketplace update katana
-apm install setup-katana-skills@katana
-```
+1. Refresh the marketplace:
 
-Then run `/setup-katana-skills` again: it moves every other katana skill to the same tag, keeping each
-`apm.yml` entry's form. To upgrade one skill alone, `apm install <skill>@katana` rewrites its entry at the
-newest tag.
+   ```bash
+   apm marketplace update katana
+   ```
+
+   apm caches the marketplace file for up to an hour. Without this step the install below picks the
+   tag it cached, or stops with "ref changed … may indicate a ref swap attack".
+
+2. Install the newest setup skill:
+
+   ```bash
+   apm install setup-katana-skills@katana
+   ```
+
+3. Run `/setup-katana-skills` again: it moves every other katana skill to the same tag, keeping each
+   `apm.yml` entry's form.
+4. Review the diff, then commit `apm.yml` and `apm.lock.yaml` together, so teammates and CI get the
+   same pins.
+
+Still "ref changed" after the refresh: add `--accept-ref-change` to the install in step 2, which accepts
+the new release once.
+
+To upgrade one skill alone, `apm install <skill>@katana` rewrites its entry at the newest tag.
 
 ### Requirements
 
-- **apm 0.32.x**, what CI verifies and what the marketplace install was verified with.
+- **apm 0.39.x**, what CI verifies and what the marketplace install was verified with. The skills
+  themselves ask for apm 0.32.0 or later.
 - Commit your `apm.lock.yaml` and run `apm install --frozen` in CI, so a new upstream tag can never
   enter a build without a visible lockfile diff.
 
@@ -347,14 +364,14 @@ Four skills sit outside the SDLC flow.
   Pulumi in TypeScript: server groups, private network, firewalls and static IPs on one of ten providers,
   with stacks, unit tests, an optional CI workflow and a runbook. Node.js repos; never deploys. Installs
   `pulumi-overview`, `pulumi-best-practices` and `pulumi-component` from `pulumi/agent-skills` with it.
-- **[`setup-factory-repo`](./src/skills/setup-factory-repo)** <!-- stamp: 5cbfd39c4d2f --> User-invoked
+- **[`setup-factory-repo`](./src/skills/setup-factory-repo)** <!-- stamp: 771a46253545 --> User-invoked
   (`/setup-factory-repo`). Run first from the folder holding a team's repos, then from inside the
   factory repo: inventories them, settles every decision through `grilling`, then moves shared skills
   and docs into one factory repo, removing the copies from each child repo on its own branch and
   committing both locally. Never pushes. Implements
   the "Home Repo" pattern from [aihero.dev/the-home-repo-pattern](https://www.aihero.dev/the-home-repo-pattern),
   under this repo's own name for it. Installs `grilling` from `mattpocock/skills` with it.
-- **[`clone-code-repos`](./src/skills/clone-code-repos)** <!-- stamp: 8d944aacaba2 --> User-invoked
+- **[`clone-code-repos`](./src/skills/clone-code-repos)** <!-- stamp: 76230ce80c52 --> User-invoked
   (`/clone-code-repos`). Run from a freshly cloned factory repo: reads its repo pointers and places
   every repo beside it, cloning the missing ones and offering to move or re-clone any found elsewhere.
   Never pulls, pushes or deletes. Implements the "Home Repo" pattern from
@@ -366,6 +383,47 @@ Four skills sit outside the SDLC flow.
 > [`mattpocock/skills`](https://github.com/mattpocock/skills)). APM installs those transitively, but
 > **a pin you already have for the same upstream repo wins silently** — so each skill also states
 > its requirement in prose at the top of its own `SKILL.md`. Read it if a skill misbehaves.
+
+### Factory repo: one home for a team's repos
+
+A factory repo holds the skills, `AGENTS.md` and shared docs a team's agents need in every repo, with
+a pointer to each of the team's repos. It lives in the **team folder**, the folder that holds those
+repos. `setup-factory-repo` builds it, and `clone-code-repos` gets each teammate's machine into the
+same shape.
+
+**The lead, once:**
+
+1. Register the katana marketplace, as in [Install](#install), and install the setup skill
+   user-wide. It brings `grilling` with it:
+
+   ```bash
+   apm install -g setup-factory-repo@katana --target claude
+   ```
+
+   Never install it inside the team folder: that folder is no repo, and the install would leave
+   `apm.yml`, `apm_modules/` and a lockfile in it.
+2. Check that your `gh` account can see the org's repos (`gh auth status`). Otherwise the inventory
+   shows every repo's visibility as `unknown`.
+3. Optional: create an empty `<org>-factory` repo on GitHub and clone it into the team folder. The
+   skill then takes over that repo and its remote instead of starting a new one.
+4. From the team folder, run `/setup-factory-repo`. It inventories the repos, settles each decision
+   with you and shows one plan. Nothing is written before you approve it.
+5. It only commits locally: the factory repo, and one cleanup branch in each repo it removed copies
+   from. Push the factory repo and each cleanup branch yourself. With no remote yet, it prints the
+   `gh repo create` command to run first.
+
+**Each teammate:**
+
+1. Clone the factory repo into the team folder, plainly or in the bare-clone layout. Either gives
+   the same result.
+2. Inside it, run `apm install`.
+3. Run `/clone-code-repos`. It clones every repo the factory repo points at into the team folder, in
+   the bare-clone layout where the pointer says so, and offers to move a copy you already have
+   elsewhere.
+
+**Later changes:** rerun `/setup-factory-repo` from inside the factory repo, from any clone or
+worktree of it. Its own `apm.yml` declares the skill, so there is nothing to reinstall user-wide. The
+rerun refreshes the pointers and moves in anything newly shared.
 
 ## Contributing
 
