@@ -217,6 +217,26 @@ which CI checks.
   `SKILL.md`, `setup-katana-skills` installs both, and `scripts/validate-skills.js` rejects the
   declaration.
 
+### Why the factory skills carry a copy of `grilling`
+
+`setup-factory-repo` and `clone-code-repos` each ship an `interview.md`: the rounds protocol of
+`grilling` (`mattpocock/skills` v1.3.2, MIT), adapted and credited in their frontmatter and
+`LICENSE-mattpocock-skills`. They used to declare `grilling` instead, and that failed where it matters
+most: a lead installs `setup-factory-repo` **user-wide**, and when another skill manager (the `skills`
+CLI) already linked `~/.claude/skills/grilling`, apm refuses the install ("conflicts with unmanaged
+file"). apm 0.39.4 has no reuse-if-present or optional dependency, `--force` does not get past the
+symlink, and the conflict happens before any katana skill can run. Dropping the declaration without a
+copy would leave a skill that stops at its first decision.
+
+The other options cost more. A shared katana `interview` skill is a dependency on a sibling, which an
+`apm.yml` may not declare (see the trap above), so the lead would install two skills by hand. Telling
+the user to delete their `grilling` edits a machine we do not own.
+
+The price is two copies that must stay equal, which `test/skills/factory-repo-contract.spec.js`
+enforces, and upstream changes to `grilling` no longer arrive on their own: to take one, edit both
+`interview.md` files and bump the version in `adapted-from`. Skills installed per repo or declared by
+`build-up-spec` still use upstream `grilling`; this applies only to the two user-wide skills.
+
 ### Adding a skill
 
 ```bash

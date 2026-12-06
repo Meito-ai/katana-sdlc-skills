@@ -82,6 +82,16 @@ describe('the factory repo skills stay in sync', () => {
     }
   });
 
+  test('keep the two interview.md copies and their licence identical', () => {
+    for (const file of ['interview.md']) {
+      assert.equal(read(`setup-factory-repo/${file}`), read(`clone-code-repos/${file}`), file);
+    }
+    assert.equal(
+      read('setup-factory-repo/LICENSE-mattpocock-skills'),
+      read('clone-code-repos/LICENSE-mattpocock-skills'),
+    );
+  });
+
   test('scan the team folder and match pointers by the remote written back to its real host', () => {
     const setup = read('setup-factory-repo/SKILL.md').replace(/\s+/g, ' ');
     const clone = read('clone-code-repos/SKILL.md').replace(/\s+/g, ' ');
