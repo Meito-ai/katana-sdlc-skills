@@ -49,8 +49,9 @@ jobs:
 
       - run: npm ci
 
-      # `npm run version` ends in `apm install`: the self-references hash the
-      # new version into apm.lock.yaml.
+      # `npm run version` ends in `apm install --no-frozen`: the self-references
+      # hash the new version into apm.lock.yaml. Without the flag, apm 0.39.x
+      # sees CI set and installs as --frozen, which refuses the bumped skills.
       - uses: ./.github/actions/setup-apm
 
       - uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2

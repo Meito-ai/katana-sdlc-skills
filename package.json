@@ -11,7 +11,7 @@
   "license": "MIT",
   "scripts": {
     "changeset": "changeset",
-    "version": "changeset version && node scripts/sync-apm-version.js && apm install",
+    "version": "changeset version && node scripts/sync-apm-version.js && apm install --no-frozen",
     "check-version": "node scripts/sync-apm-version.js --check",
     "validate-skills": "node scripts/validate-skills.js",
     "readme:check": "node scripts/sync-readme.js",
