@@ -444,7 +444,7 @@ Each install writes an exact-tag pin to the consumer's `apm.yml`:
 Without the marketplace, by subpath, in either form:
 
 ```bash
-apm install "Meito-ai/katana-sdlc-skills/src/skills/setup-katana-skills#v0.4.8"
+apm install "Meito-ai/katana-sdlc-skills/src/skills/setup-katana-skills#v0.4.9"
 ```
 
 ```yaml
@@ -452,7 +452,7 @@ apm install "Meito-ai/katana-sdlc-skills/src/skills/setup-katana-skills#v0.4.8"
 dependencies:
   apm:
     - git: Meito-ai/katana-sdlc-skills/src/skills/sdlc/flows/branch-shutdown
-      ref: v0.4.8
+      ref: v0.4.9
 ```
 
 `setup-katana-skills` recognises all three forms. The marketplace is the generated file
