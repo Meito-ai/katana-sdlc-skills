@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 
-// Reports every git repo under a directory that holds a team's repos, as JSON on stdout. Read-only:
-// it never writes a file. Dependency-free on purpose, since it runs inside the consumer's tree.
+// Reports every git repo in a team's folder, as JSON on stdout, each remote written back to its real
+// host. Read-only: it never writes a file. Dependency-free on purpose, since it runs inside the consumer's tree.
 // This file is identical in both setup-factory-repo/scripts/ and clone-code-repos/scripts/ --
 // see test/skills/factory-repo-contract.spec.js, which fails if the two copies drift apart.
 //
-// Usage: node inventory.mjs [root]   (defaults to the current directory)
+// Usage: node inventory.mjs [dir]   (defaults to the current directory)
+// Scans the team folder found from <dir> (see teamFolder) and prints { teamFolder, repos }.
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { basename, join, resolve, sep } from 'node:path';
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 
@@ -95,20 +96,84 @@ export function parseRemote(url) {
   return { owner: match[1], name: match[2] };
 }
 
+/** The `url.<base>.insteadOf <original>` rules git applies in `dir`, as `{ base, original }` pairs. */
+function insteadOfRules(dir, run) {
+  const lines = run('git', ['config', '--get-regexp', '^url\\..*\\.insteadof$'], dir) ?? '';
+  return lines
+    .split('\n')
+    .map((line) => line.match(/^url\.(.+)\.insteadof\s+(.+)$/i))
+    .filter(Boolean)
+    .map(([, base, original]) => ({ base, original: original.trim() }));
+}
+
+/**
+ * Undoes the user's `insteadOf` rewrites: the longest rule base the URL starts with is replaced by
+ * its original, preferring a `git@github.com:` original when several map to the same base.
+ */
+export function canonicalRemote(url, rules) {
+  if (!url) return null;
+  const matching = rules.filter((rule) => url.startsWith(rule.base));
+  if (matching.length === 0) return url;
+  const longest = Math.max(...matching.map((rule) => rule.base.length));
+  const candidates = matching.filter((rule) => rule.base.length === longest);
+  const chosen = candidates.find((rule) => rule.original.startsWith('git@github.com:')) ?? candidates[0];
+  return chosen.original + url.slice(chosen.base.length);
+}
+
+// Hosts that resolve as written, so a remote on one is never an alias.
+const PUBLIC_GIT_HOSTS = new Set(['github.com', 'gitlab.com', 'bitbucket.org', 'codeberg.org', 'ssh.dev.azure.com']);
+
+/** The host of an SSH remote (`[user@]host:path` or `ssh://[user@]host[:port]/path`); null for any other. */
+function sshHost(url) {
+  const ssh = url.match(/^ssh:\/\/(?:[^@/]+@)?([^:/]+)/);
+  if (ssh) return ssh[1];
+  if (url.includes('://')) return null;
+  return url.match(/^(?:[^@:/]+@)?([^:/]+):/)?.[1] ?? null;
+}
+
+/**
+ * True when an SSH remote's host is a name only the user's ~/.ssh/config gives meaning to: `ssh -G`
+ * resolves it to a different hostname, or cannot say. Such a URL works on this machine alone.
+ */
+function isUnresolvedAlias(url, run) {
+  const host = url ? sshHost(url) : null;
+  if (!host || PUBLIC_GIT_HOSTS.has(host.toLowerCase())) return false;
+  const resolved = (run('ssh', ['-G', host], process.cwd()) ?? '').match(/^hostname\s+(\S+)/m)?.[1];
+  return resolved?.toLowerCase() !== host.toLowerCase();
+}
+
 function describeRepo(dir, run) {
   const bare = isBareContainer(dir);
-  const remote = run('git', ['remote', 'get-url', 'origin'], dir);
+  const rawRemote = run('git', ['remote', 'get-url', 'origin'], dir);
+  const remote = canonicalRemote(rawRemote, insteadOfRules(dir, run));
   const parsed = parseRemote(remote);
   return {
     path: toPosix(dir),
     name: parsed?.name ?? basename(dir),
     owner: parsed?.owner ?? null,
     remote: remote ?? null,
+    rawRemote: rawRemote ?? null,
+    unresolvedAlias: isUnresolvedAlias(remote, run),
     visibility: 'unknown',
     lastCommitDate: run('git', ['log', '-1', '--format=%cI'], dir),
     layout: bare ? 'bare-clone' : 'plain',
     worktrees: bare ? worktreeNames(dir, run) : null,
   };
+}
+
+/**
+ * The folder holding a team's repos, found from `startDir`: a plain clone's parent, or, from a
+ * bare-clone container or any of its worktrees, the container's parent. A `startDir` that is no
+ * repo root (no `.git` of its own) is the team folder itself, as on a first run.
+ */
+export function teamFolder(startDir, { run = defaultRun } = {}) {
+  const start = realpathSync(resolve(startDir));
+  if (!existsSync(join(start, '.git'))) return start;
+  const common = run('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], start);
+  if (!common) return start;
+  // `<container>/.bare` in the bare-clone layout, `<repo>/.git` in a plain clone: either way the repo
+  // is the common dir's parent, and the team folder is the repo's parent.
+  return dirname(dirname(realpathSync(common)));
 }
 
 export function scanRepos(rootDir, { run = defaultRun } = {}) {
@@ -127,5 +192,6 @@ export function scanRepos(rootDir, { run = defaultRun } = {}) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  process.stdout.write(`${JSON.stringify(scanRepos(process.argv[2] ?? process.cwd()), null, 2)}\n`);
+  const folder = teamFolder(process.argv[2] ?? process.cwd());
+  process.stdout.write(`${JSON.stringify({ teamFolder: toPosix(folder), repos: scanRepos(folder) }, null, 2)}\n`);
 }

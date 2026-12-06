@@ -16,6 +16,9 @@ never reference it back>
 <!-- factory-repo:start -->
 ## Other Repos
 
+`../<dir>` is relative to the factory repo itself, which is its container in the bare-clone layout,
+never one of its worktrees: every repo sits beside it, in the team folder.
+
 <name> (<what it is>): ../<dir>. Clone from <remote> if missing.
 <one line per chosen repo, in the format Pointer format in SKILL.md gives -- or, past about 20 repos,
 one link per area file instead, as area-pointers.md says>

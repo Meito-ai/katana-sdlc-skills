@@ -17,6 +17,9 @@ that already sorts them sensibly. Each area gets one file, `docs/repos/<area>.md
 <!-- factory-repo:start -->
 ## Other Repos
 
+`../<dir>` is relative to the factory repo itself, which is its container in the bare-clone layout,
+never one of its worktrees: every repo sits beside it, in the team folder.
+
 By area: [payments](docs/repos/payments.md), [platform](docs/repos/platform.md), ...
 
 ## Working in another repo

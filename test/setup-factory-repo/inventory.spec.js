@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
-import { parseRemote, scanRepos } from '../../src/skills/setup-factory-repo/scripts/inventory.mjs';
+import { parseRemote, scanRepos, teamFolder } from '../../src/skills/setup-factory-repo/scripts/inventory.mjs';
+
+// Every git call the script makes reads this file as its global config, never the host's own, whose
+// url.*.insteadOf rules would otherwise rewrite the fixtures' remotes. A test that needs a rule writes it here.
+const GLOBAL_CONFIG = join(mkdtempSync(join(tmpdir(), 'factory-repo-gitconfig-')), 'gitconfig');
+writeFileSync(GLOBAL_CONFIG, '');
 
 // A real git call, used to build fixtures and as the default runner the script exercises them with.
 function git(cwd, ...args) {
@@ -14,13 +19,28 @@ function git(cwd, ...args) {
   return result.stdout.trim();
 }
 
-// defaultRun delegates to real git for everything, but forces `gh` to behave as if it were absent,
-// so visibility is deterministically 'unknown' regardless of the sandbox's own gh install/auth state.
+// Real git for everything, under GLOBAL_CONFIG. `gh` behaves as if absent, so visibility is always
+// 'unknown'. `ssh -G <host>` answers from SSH_HOSTS (host -> the hostname ~/.ssh/config resolves it
+// to), else as a host no ssh config entry renames, so the host machine's ~/.ssh/config never leaks in.
+const SSH_HOSTS = {};
 function run(command, args, cwd) {
   if (command === 'gh') return null;
-  const result = spawnSync(command, args, { cwd, encoding: 'utf8' });
+  if (command === 'ssh') {
+    const host = args.at(-1);
+    return `user git\nhostname ${SSH_HOSTS[host] ?? host}\nport 22`;
+  }
+  const result = spawnSync(command, args, { cwd, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: GLOBAL_CONFIG } });
   if (result.status !== 0) return null;
   return result.stdout.trim();
+}
+
+function withGlobalConfig(text, body) {
+  writeFileSync(GLOBAL_CONFIG, text);
+  try {
+    return body();
+  } finally {
+    writeFileSync(GLOBAL_CONFIG, '');
+  }
 }
 
 function initRepo(dir, { remote } = {}) {
@@ -32,6 +52,22 @@ function initRepo(dir, { remote } = {}) {
   git(dir, 'add', 'README.md');
   git(dir, 'commit', '-q', '-m', 'init');
   if (remote) git(dir, 'remote', 'add', 'origin', remote);
+}
+
+/** A bare-clone container `<root>/<name>`: `.bare/`, a `.git` file pointing at it, a `main` worktree. */
+function initBareContainer(root, name) {
+  const seed = join(root, `.seed-${name}`);
+  initRepo(seed, { remote: `git@github.com:acme/${name}.git` });
+  git(seed, 'branch', '-m', 'main');
+
+  const container = join(root, name);
+  mkdirSync(container, { recursive: true });
+  git(root, 'clone', '--bare', '-q', seed, join(container, '.bare'));
+  writeFileSync(join(container, '.git'), 'gitdir: ./.bare\n');
+  // `clone` points origin at the seed's local path; repoint it to the real remote under test.
+  git(container, 'remote', 'set-url', 'origin', `git@github.com:acme/${name}.git`);
+  git(container, 'worktree', 'add', '-q', './main', 'main');
+  return container;
 }
 
 function tempRoot() {
@@ -67,20 +103,10 @@ describe('scanRepos', () => {
 
   test('merges a bare-clone container\'s worktrees into one entry', () => {
     const root = tempRoot();
-    const seed = join(root, '.seed');
-    initRepo(seed, { remote: 'git@github.com:acme/team-factory.git' });
-    git(seed, 'branch', '-m', 'main');
+    initBareContainer(root, 'team-factory');
+    git(join(root, 'team-factory'), 'worktree', 'add', '-q', '-b', 'feat-x', './feat-x', 'main');
 
-    const container = join(root, 'team-factory');
-    mkdirSync(container, { recursive: true });
-    git(root, 'clone', '--bare', '-q', seed, join(container, '.bare'));
-    writeFileSync(join(container, '.git'), 'gitdir: ./.bare\n');
-    // `clone` points origin at the seed's local path; repoint it to the real remote under test.
-    git(container, 'remote', 'set-url', 'origin', 'git@github.com:acme/team-factory.git');
-    git(container, 'worktree', 'add', '-q', './main', 'main');
-    git(container, 'worktree', 'add', '-q', '-b', 'feat-x', './feat-x', 'main');
-
-    // `.seed` is a dotdir, so scanRepos never descends into it; it never appears in the results.
+    // The `.seed-*` dotdir is never descended into, so it never appears in the results.
     const entries = scanRepos(root, { run });
 
     assert.equal(entries.length, 1);
@@ -128,3 +154,69 @@ describe('scanRepos', () => {
     assert.equal(entries[0].visibility, 'unknown');
   });
 });
+
+describe('remotes carry the real host', () => {
+  test('a remote an insteadOf rule rewrote to an SSH alias is reported with its original host', () => {
+    const root = tempRoot();
+    initRepo(join(root, 'widget'), { remote: 'git@github.com:acme/widget.git' });
+    SSH_HOSTS['github-work'] = 'github.com';
+
+    const [entry] = withGlobalConfig('[url "git@github-work:acme/"]\n\tinsteadOf = git@github.com:acme/\n', () => scanRepos(root, { run }));
+
+    assert.equal(entry.remote, 'git@github.com:acme/widget.git');
+    assert.equal(entry.rawRemote, 'git@github-work:acme/widget.git');
+    assert.equal(entry.unresolvedAlias, false);
+  });
+
+  test('an SSH host alias no insteadOf rule maps back is flagged, its URL left as it is', () => {
+    const root = tempRoot();
+    initRepo(join(root, 'widget'), { remote: 'git@github-home:acme/widget.git' });
+    SSH_HOSTS['github-home'] = 'github.com';
+
+    const [entry] = scanRepos(root, { run });
+
+    assert.equal(entry.remote, 'git@github-home:acme/widget.git');
+    assert.equal(entry.unresolvedAlias, true);
+  });
+
+  test('a canonical remote no rule matches is reported unchanged and unflagged', () => {
+    const root = tempRoot();
+    initRepo(join(root, 'widget'), { remote: 'git@github.com:acme/widget.git' });
+
+    const [entry] = withGlobalConfig('[url "git@github-work:other/"]\n\tinsteadOf = git@github.com:other/\n', () => scanRepos(root, { run }));
+
+    assert.equal(entry.remote, 'git@github.com:acme/widget.git');
+    assert.equal(entry.rawRemote, 'git@github.com:acme/widget.git');
+    assert.equal(entry.unresolvedAlias, false);
+  });
+
+  test('a self-hosted SSH host that resolves as written is not flagged', () => {
+    const root = tempRoot();
+    initRepo(join(root, 'widget'), { remote: 'git@git.example.internal:team/widget.git' });
+
+    const [entry] = scanRepos(root, { run });
+
+    assert.equal(entry.unresolvedAlias, false);
+  });
+});
+
+describe('teamFolder', () => {
+  test('a plain clone, a bare-clone container and its worktree all resolve to the folder holding them', () => {
+    const root = tempRoot();
+    initRepo(join(root, 'widget'));
+    const container = initBareContainer(root, 'team-factory');
+    const expected = realpathSync(root);
+
+    assert.equal(teamFolder(join(root, 'widget'), { run }), expected);
+    assert.equal(teamFolder(container, { run }), expected);
+    assert.equal(teamFolder(join(container, 'main'), { run }), expected);
+  });
+
+  test('a folder that is no repo is the team folder itself', () => {
+    const root = tempRoot();
+    initRepo(join(root, 'widget'));
+
+    assert.equal(teamFolder(root, { run }), realpathSync(root));
+  });
+});
+

@@ -1,6 +1,6 @@
 # Per-skill manifest: consumers install this skill by its subpath, and a
 # subpath install reads THIS file, not the repo root's. Verified with apm
-# 0.32.0: the root apm.yml's `dependencies:` did not reach a consumer that
+# 0.32.0 and again with 0.39.4: the root apm.yml's `dependencies:` did not reach a consumer that
 # installed a skill by subpath, while a dependency declared here did.
 #
 # `version:` is kept equal to package.json by scripts/sync-apm-version.js.
@@ -9,11 +9,11 @@ version: 0.4.9
 description: Clone or place every repo a factory repo points at beside it
 license: MIT
 
-# The plan in step 2 goes through grilling; SKILL.md states the same requirement in prose, because a
-# consumer's own pin of mattpocock/skills wins silently.
+# The plan in step 2 goes through grilling; SKILL.md states the same requirement in prose.
+# Declared by folder path, not as a `skills:` selection on mattpocock/skills: apm 0.39.4 parks a
+# selection on that native plugin in a user-wide install with the claude target, so `apm install -g`
+# deployed this skill without grilling. A folder-path entry deploys it user-wide and per repo alike.
 dependencies:
   apm:
-    - git: mattpocock/skills
+    - git: mattpocock/skills/skills/productivity/grilling
       ref: "^1.3.2"
-      skills:
-        - productivity/grilling
