@@ -1,5 +1,20 @@
 # katana-sdlc-skills
 
+## 0.5.0
+
+### Minor Changes
+
+- [#65](https://github.com/Meito-ai/katana-sdlc-skills/pull/65) - `outcome-framing`, `draft-design`, `draft-prd` and `draft-issue` now return a `decision needed` as three lines, with the result line last, and take every answer through `decisions`. An orchestrator reads the result from the last line of the reply and hands each answer back the same way.
+  
+  - The reply ends with `Options: <A> | <B>`, then `Recommendation: <option> - <why>`, then `decision needed: <question>`. Before, `draft-issue` and `outcome-framing` opened the block with `decision needed:` and ended it with `Recommendation:`, and `draft-prd` passed `draft-design`'s on as it was.
+  - `outcome-framing`: the `answers` input is removed. Pass `decisions`, a file of `<question> -> <answer> (<who answered>)` lines, where the last line for a question holds.
+  - `draft-design`, `draft-prd` and `draft-issue`: the `formal-model` input is removed. Answer the formal-model question with a `decisions` line such as `Generate a formal model of this design? -> no (the epic's design is agreed)`. `draft-prd` and `draft-issue` hand their `decisions` on to `draft-design`.
+  - `build-up-spec`, `implement-issue`, `slice-spec` and `bug-intake` pass answers this way, so they keep working unchanged for you.
+  
+  If you call these skills from your own orchestrator, stop passing `answers` and `formal-model`: append the answer to your `decisions` file and run the skill again.
+
+- [#65](https://github.com/Meito-ai/katana-sdlc-skills/pull/65) - `build-issue` now reads an answer from its `decisions` input instead of waiting for an edit to the issue, and ends a `decision needed` with `Options:`, `Recommendation:`, then `decision needed: <question>`, the result line last. If you call it from your own orchestrator, append the answer to your `decisions` file (`<question> -> <answer> (<who answered>)`, the last line for a question holding) and run it again, rather than editing the issue.
+
 ## 0.4.11
 
 ### Patch Changes
