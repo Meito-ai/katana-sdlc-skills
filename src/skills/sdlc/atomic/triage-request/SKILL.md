@@ -12,8 +12,8 @@ Decide what an incoming request is and where it goes next: an `answer`, a `bug`,
 `slice`, an item that is `ready` to build, or a `duplicate` of work already there. The route is one line
 for the caller to route on.
 
-The skill reads files and the code, and writes one file. Rejecting work is a person's call, so no route
-means `wontfix`. It judges the `candidates` it is handed, and says when it got none.
+The skill reads files and the code, and writes one file. There is no `wontfix` route: rejecting work is
+a person's call. It judges the `candidates` it is handed, and says when it got none.
 
 ## Inputs
 
@@ -75,8 +75,8 @@ Ends with exactly one result, as the last line of its reply.
 
 ### 1. Read
 
-Read every input and judge the [facts](#facts). With `area-notes`, search the code and tests it names
-for behaviour the request asks for or expects, by domain concept, and record where you looked.
+Read every input and judge the [facts](#facts). Search the code and tests for behaviour the request asks
+for or expects, by domain concept, starting from `area-notes` when passed, and record where you looked.
 
 ### 2. Route
 
@@ -99,8 +99,8 @@ Each fact carries its source: the input, the area notes, the code, a candidate, 
 - **Kind**, for a change: `broken` (something that worked, or should work, and doesn't), `new` (a
   feature or an improvement), or unclear.
   - A `report` is broken, unless the report itself asks for a change.
-  - For a `tracker` item, the kind comes from its body, and a `bug` label is supporting evidence. When
-    the body and the label disagree, the kind is unclear.
+  - When `origin` is `tracker`, the kind comes from the item's body, and a `bug` label is supporting
+    evidence. When the body and the label disagree, the kind is unclear.
   - When `readiness` is `ready: …`, its `Bug:` line gives the kind.
 - **Same work**: a candidate that tracks the same work, judged by domain concept, not by wording. The
   item under triage is never its own candidate, and one that `decisions` rules out

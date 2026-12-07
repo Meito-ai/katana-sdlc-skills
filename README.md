@@ -381,7 +381,9 @@ steps:
 flowchart TD
   idea([Idea, backlog item or nothing]) --> specSurvey
   report([Bug report]) --> bugRestate
-  request([Any request]) --> triageRequest[triage-request]
+  request([Any request]) --> triageSurvey[survey-area]
+  triageSurvey --> triageCheck[check-ready]
+  triageCheck --> triageRequest[triage-request]
   triageRequest --> route{{Route?}}:::check
   route -->|bug| bugRestate
   route -->|feature| specSurvey
