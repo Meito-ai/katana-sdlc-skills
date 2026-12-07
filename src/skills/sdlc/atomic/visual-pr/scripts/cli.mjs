@@ -129,7 +129,7 @@ async function runWriteFile(options, content) {
   });
   const block = buildBlock({ content, sha: await readLocalHeadSha() });
   const { action, body } = guarded(() => upsertBlock(description, block));
-  await writeFile(options.output, `${body}\n`).catch((error) => {
+  await writeFile(options.output, `${body.trimEnd()}\n`).catch((error) => {
     throw new Blocked(`cannot write ${options.output}: ${error.message}`);
   });
 
