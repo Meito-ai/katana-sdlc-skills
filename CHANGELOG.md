@@ -1,5 +1,24 @@
 # katana-sdlc-skills
 
+## 0.6.0
+
+### Minor Changes
+
+- [#67](https://github.com/Meito-ai/katana-sdlc-skills/pull/67) - - `review-change`: the ledger it writes opens with an `Outcome:` line under its marker, computed by the script: `decision needed` when an open finding needs a decision, otherwise `revision needed` when an open `Important` finding remains, otherwise `accepted`. Route on that line instead of deriving it from each finding.
+  - `review-change` and `address-findings` now end `blocked: malformed ledger` when the `Outcome:` line disagrees with the findings. A ledger written before this release has no such line and is still accepted; `address-findings` adds it to the ledger it writes.
+  - `open-pr`: new optional input `describe-only` (`yes` or `no`, default `no`). With `yes` it writes the description to `output`, pushes nothing, opens no PR and ends `done: <output>`, on a machine without `gh` or `glab`.
+  - `visual-pr`: new optional port `output`. With it the block goes into that file, stamped with local `HEAD`, and no PR is read or changed; the CLI is `write --output <path>`. Without it, nothing changes.
+  
+  If you read a ledger yourself, `Outcome:` now sits between the marker and the first `## F` block.
+
+### Patch Changes
+
+- [#69](https://github.com/Meito-ai/katana-sdlc-skills/pull/69) - `check-ready`, `triage-design` and the skills that read `decisions` now give the same result on a copy a tracker stored as on the original, and stop on a `decisions` file they cannot read.
+  
+  - `check-ready`, `triage-design`: a placeholder counts with or without backslash escapes, so `\[add bound\]` (how a tracker may store `[add bound]`) ends `check-ready` as `blocked: placeholder in criteria`.
+  - `draft-prd`, `draft-issue`, `draft-slices`, `draft-design`, `reproduce-bug`, `build-issue`, `outcome-framing`: `decisions` is read as published Markdown. One wrapping code fence is removed and a backslash before a punctuation mark is ignored.
+  - The same skills end `blocked: decisions is malformed` when a non-blank line of `decisions` is not `<question> -> <answer> (<who answered>)`. Before, they read such a line as best they could. A file written as `<question> -> <answer> (<who answered>)` lines, one per line, is unaffected.
+
 ## 0.5.0
 
 ### Minor Changes
