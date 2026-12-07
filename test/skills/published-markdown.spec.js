@@ -7,7 +7,7 @@ import { skill } from '../helpers/skill-text.js';
 // MEI-250: what a tracker does to Markdown (escaped brackets, a fenced file) must not change what a skill reads.
 
 /** The skills that read `decisions` (AC2, AC3). */
-const READERS = ['draft-prd', 'draft-issue', 'draft-slices', 'draft-design', 'reproduce-bug', 'build-issue', 'outcome-framing'];
+const READERS = ['check-ready', 'draft-prd', 'draft-issue', 'draft-slices', 'draft-design', 'reproduce-bug', 'build-issue', 'outcome-framing'];
 
 /** The rule every reader states, word for word, in its `decisions` input. */
 const READ_SENTENCE =
