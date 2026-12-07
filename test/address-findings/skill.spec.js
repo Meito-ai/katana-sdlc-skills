@@ -41,6 +41,17 @@ describe('address-findings', () => {
   });
 });
 
+describe('address-findings and the ledger outcome (MEI-248)', () => {
+  test('AC2: an outcome line that disagrees with the findings is `blocked: malformed ledger`', () => {
+    assert.match(section('Results'), /`malformed ledger`[^.]*`Outcome:` line disagrees with its findings/);
+    assert.match(section('1. Preconditions'), /`Outcome:` line that disagrees with the findings/);
+  });
+
+  test('the output carries the outcome line, which addressing does not change', () => {
+    assert.match(section('Ledger'), /`Outcome:` line stays what the reviewer's findings give/);
+  });
+});
+
 describe('address-findings gives its ledger through a port (MEI-225)', () => {
   test('AC1: the addressed ledger goes to the required output port, and only a missing one blocks', () => {
     assert.match(section('Outputs'), /\*\*`output`\*\* \(required\): the path the addressed ledger is written to/);

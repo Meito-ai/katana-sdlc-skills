@@ -4,12 +4,14 @@
 // once the PR exists and HEAD is pushed. The content is composed by the
 // visual-pr skill; this only guards the contract and owns the block mechanics.
 //
-// Reads the content on stdin and writes nothing but the PR description: no file.
-// Ends with one result: `done: <PR url>` on stdout, or `blocked: <reason>` on stderr
+// Reads the content on stdin. `write` edits the PR description and nothing else; `write --output <path>`
+// puts the block into that file instead, stamped with local HEAD, and touches no PR (no `gh` runs).
+// Ends with one result: `done: <PR url>` (or `done: <path>`) on stdout, or `blocked: <reason>` on stderr
 // when a precondition the caller owns does not hold. Any other error is a defect in
 // the content (fix it and rerun) or in the environment, and carries no prefix.
 
 import { spawn } from 'node:child_process';
+import { readFile, writeFile } from 'node:fs/promises';
 import process from 'node:process';
 import { buildBlock } from './contract.mjs';
 import { assertHeadMatchesPullRequest, upsertBlock } from './description.mjs';
@@ -51,8 +53,8 @@ function run(command, args, input) {
   });
 }
 
-const USAGE = 'Usage: cli.mjs write [--pr <number>] < content.md';
-const OPTIONS = ['pr'];
+const USAGE = 'Usage: cli.mjs write [--pr <number> | --output <path>] < content.md';
+const OPTIONS = ['pr', 'output'];
 
 function parseArguments(values) {
   const [command, ...rest] = values;
@@ -111,8 +113,35 @@ function guarded(check) {
   }
 }
 
+// A file that does not exist yet holds an empty description; any other read error stops the run.
+async function readDescription(path) {
+  try {
+    return await readFile(path, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return '';
+    throw error;
+  }
+}
+
+async function runWriteFile(options, content) {
+  const description = await readDescription(options.output).catch((error) => {
+    throw new Blocked(`cannot read ${options.output}: ${error.message}`);
+  });
+  const block = buildBlock({ content, sha: await readLocalHeadSha() });
+  const { action, body } = guarded(() => upsertBlock(description, block));
+  await writeFile(options.output, `${body.trimEnd()}\n`).catch((error) => {
+    throw new Blocked(`cannot write ${options.output}: ${error.message}`);
+  });
+
+  process.stdout.write(`done: ${options.output} (${action} the visual-pr block)\n`);
+}
+
 async function runWrite(options) {
+  if (options.output !== undefined && options.pr !== undefined) {
+    throw new Error(`--output and --pr cannot be combined. ${USAGE}`);
+  }
   const content = await readContent();
+  if (options.output !== undefined) return runWriteFile(options, content);
 
   const pullRequest = await readPullRequest(options.pr);
   const localSha = await readLocalHeadSha();

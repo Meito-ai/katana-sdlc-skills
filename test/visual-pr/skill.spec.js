@@ -18,11 +18,20 @@ function section(title) {
 }
 
 describe('visual-pr gives no output but the PR block', () => {
-  test('AC1: says it has no port, because its job is the PR block', () => {
-    assert.match(section('Outputs'), /None\b[^.]*PR description/);
+  test('MEI-248 AC5: its one port is the optional `output`, a description file, and no PR is read or changed with it', () => {
+    const outputs = section('Outputs');
+    assert.match(outputs, /\*\*`output`\*\* \(optional\): the path of a description file/);
+    assert.match(outputs, /the skill reads and changes no PR/);
+    assert.match(outputs, /The stamp names local `HEAD`/);
+    assert.match(section('Workflow'), /`--output <output>` when `output` was passed/);
   });
 
-  test('AC12: pipes the content to the CLI on stdin and leaves no file', () => {
+  test('MEI-248 AC5: with `output` the block goes into the file and the author text around it stays', () => {
+    assert.match(section('Outputs'), /keeps every line outside the block/);
+    assert.match(section('Requirements'), /With `output`, no `gh` is needed/);
+  });
+
+  test('AC12: pipes the content to the CLI on stdin, with no file between the content and the CLI', () => {
     assert.match(section('Workflow'), /node <skill-dir>\/scripts\/cli\.mjs write <<'MARKDOWN'/);
     assert.match(section('Workflow'), /passed on stdin, with no file in between/);
     assert.doesNotMatch(TEXT, /content\.md/);
@@ -30,6 +39,7 @@ describe('visual-pr gives no output but the PR block', () => {
 
   test('AC8: done names the URL the job produces, and a missing content is blocked', () => {
     assert.match(section('Results'), /`done`: `done: <PR url>`/);
+    assert.match(section('Results'), /with `output`, `done: <output>`/);
     assert.match(section('Results'), /`missing content`/);
   });
 });

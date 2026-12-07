@@ -47,7 +47,8 @@ Writes its ports only on `done`, overwriting any file there, and no other file.
 Ends with exactly one result, as the last line of its reply.
 
 - `done`: `done: <output>`. The reply reports the four axes side by side first.
-  A change with no finding is `done` too: the ledger then holds no block.
+  A change with no finding is `done` too: the ledger holds no block. Route on its `Outcome:` line
+  ([ledger.md](ledger.md)).
 - `decision needed`: none. A finding whose fix needs a choice is marked decision-needed in the ledger,
   and the run still ends `done`; whoever calls the skill takes those findings to a person.
 - `blocked`: `blocked: <reason>`:
@@ -58,7 +59,8 @@ Ends with exactly one result, as the last line of its reply.
   - `no changes`: the diff is empty or `base` does not resolve.
   - `verification is stale`: the verification report was not stamped with the current commit.
   - `since is not in history`: `since` is not an ancestor of the current commit.
-  - `malformed ledger`: `since` was passed and the script rejects the `ledger`.
+  - `malformed ledger`: `since` was passed and the script rejects the `ledger`, or its `Outcome:` line
+    disagrees with its findings.
 
 ## Steps
 

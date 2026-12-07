@@ -6,8 +6,8 @@ import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { promisify } from 'node:util';
 
-import { addressLedger, assertVerdictsUnchanged } from '../../src/skills/sdlc/atomic/address-findings/scripts/address.mjs';
-import { parseLedger, renderLedger } from '../../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs';
+import { addressLedger, assertVerdictsUnchanged, outcomeOf, parseBlocks } from '../../src/skills/sdlc/atomic/address-findings/scripts/address.mjs';
+import { computeOutcome, parseLedger, renderLedger } from '../../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs';
 
 // address-findings' ledger script (MEI-217, AC1-AC3).
 
@@ -91,6 +91,51 @@ describe('address-findings ledger script', () => {
       runWithStdin(['apply', '--ledger', join(dir, 'in.md'), '--output', join(dir, 'x.md')], JSON.stringify(UPDATES.slice(0, 1))),
       (error) => error.code === 1 && /F2/.test(error.stderr),
     );
+  });
+});
+
+describe('the ledger outcome (MEI-248, AC2, AC3)', () => {
+  test('AC2: a ledger whose outcome line disagrees with its findings is rejected, by apply and by validate', async () => {
+    const wrong = LEDGER.replace('Outcome: decision needed', 'Outcome: accepted');
+    assert.notEqual(wrong, LEDGER);
+    assert.throws(() => parseBlocks(wrong), /Outcome: accepted does not match the findings, which give decision needed/);
+    assert.throws(() => addressLedger(wrong, UPDATES), /does not match the findings/);
+
+    const dir = await mkdtemp(join(tmpdir(), 'address-'));
+    await writeFile(join(dir, 'wrong.md'), wrong);
+    await assert.rejects(run('node', [CLI, 'validate', '--ledger', join(dir, 'wrong.md')]), (e) => e.code === 1 && /does not match/.test(e.stderr));
+  });
+
+  test('AC2: an outcome off the list or given twice is rejected', () => {
+    assert.throws(() => parseBlocks(LEDGER.replace('decision needed', 'maybe')), /Outcome must be one of/);
+    assert.throws(() => parseBlocks(LEDGER.replace('Outcome: decision needed', 'Outcome: decision needed\nOutcome: decision needed')), /Outcome appears twice/);
+  });
+
+  test('the addressed ledger keeps the outcome line, and review-change parses it', () => {
+    const out = addressLedger(LEDGER, UPDATES);
+    assert.match(out, /<!-- katana:review-ledger:v1 -->\n\nOutcome: decision needed\n/);
+    assert.equal(parseLedger(out).length, 3);
+  });
+
+  test('AC3: a ledger written before the outcome line is still addressed, and comes out with the line', () => {
+    const legacy = LEDGER.replace(/^Outcome: .*\n\n/m, '');
+    assert.ok(!legacy.includes('Outcome:'));
+    const out = addressLedger(legacy, UPDATES);
+    assert.match(out, /\nOutcome: decision needed\n/);
+    assert.equal(parseLedger(out).length, 3);
+  });
+
+  test('both scripts compute the same outcome, whatever the findings', () => {
+    const cases = [
+      [],
+      [finding('F1', { severity: 'Nit' })],
+      [finding('F1')],
+      [finding('F1', { severity: 'Nit', decisionNeeded: true })],
+      [finding('F1', { decisionNeeded: true, verdict: 'closed', status: 'fixed', reason: 'abc1234 x' })],
+    ];
+    for (const findings of cases) {
+      assert.equal(outcomeOf(parseBlocks(renderLedger(findings))), computeOutcome(findings));
+    }
   });
 });
 

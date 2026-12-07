@@ -20,22 +20,27 @@ around it.
 
 ## Inputs
 
-- **`pr`** (optional): the PR number. Without it, the PR of the current branch.
+- **`pr`** (optional): the PR number. Without it, the PR of the current branch. Not passed with `output`.
 
-The PR must already exist and local `HEAD` must be pushed to it: the stamp names the commit the content
-was derived from, and the CLI refuses to write otherwise. Opening the PR and pushing belong to the
-caller.
+Without `output`, the PR must already exist and local `HEAD` must be pushed to it: the stamp names the
+commit the content was derived from, and the CLI refuses to write otherwise. Opening the PR and pushing
+belong to the caller.
 
 ## Outputs
 
-None: its job is the block in the PR description, and it writes no file.
+- **`output`** (optional): the path of a description file. With it, the block goes into that file and
+  the skill reads and changes no PR. The stamp names local `HEAD`. Without it, the skill has no port: its
+  job is the block in the PR description.
+
+Writes its ports only on `done`, overwriting any file there, and no other file. A description already at
+`output` keeps every line outside the block, which is replaced in place, or added above them.
 
 ## Results
 
 Ends with exactly one result, as the last line of its reply. That line is the CLI's last line, returned
 as it is.
 
-- `done`: `done: <PR url>`. The block is written for the current head.
+- `done`: `done: <PR url>`, the block written for the current head; with `output`, `done: <output>`.
 - `decision needed`: none. The content follows from the diff, so there is no choice to hand back.
 - `blocked`: `blocked: <reason>`, from the CLI: `missing content`, `missing pull request`, a head that
   is not the PR head, or a broken marker. Return the CLI's reason as it is.
@@ -45,8 +50,8 @@ and the skill fixes the content and runs it again.
 
 ## Requirements
 
-- **GitHub only.** The CLI talks to the PR through `gh`, which must be installed and authenticated
-  (`gh auth status`).
+- **GitHub only**, when it writes to a PR. The CLI talks to the PR through `gh`, which must be installed
+  and authenticated (`gh auth status`). With `output`, no `gh` is needed.
 - **Node.js >= 20 on the machine.** The scripts are dependency-free `.mjs` files, so the host repo does
   not need to be a Node project.
 
@@ -65,14 +70,16 @@ and the skill fixes the content and runs it again.
    MARKDOWN
    ```
 
-   Add `--pr <number>` when `pr` was passed.
-4. **Return the result**: the CLI's `done: <PR url>` or `blocked: <reason>`.
+   Add `--pr <number>` when `pr` was passed, or `--output <output>` when `output` was passed.
+4. **Return the result**: the CLI's `done: <PR url>` (`done: <output>` with `output`) or
+   `blocked: <reason>`.
 
 **Refresh** after every push to the PR: steps 1 to 3 again. Derive Summary and Evidence afresh from the
 whole diff. Carry Merge Danger over unless the new commits change the door or the blast radius.
 
-**Side effects.** The only thing this skill writes is the PR description, and inside it only the block.
-It writes no file, and makes no commit, no push and no other call that changes the PR.
+**Side effects.** The only thing this skill writes is the description, and inside it only the block: the
+PR's, or the file at `output`. It writes no other file, and makes no commit, no push and no other call
+that changes the PR.
 
 In Claude Code, `scripts/hook.mjs` is a `PostToolUse` hook on `Bash` that catches a missed refresh:
 after a `gh pr create` or `git push`, it tells the agent when the PR's stamp is not `HEAD`.

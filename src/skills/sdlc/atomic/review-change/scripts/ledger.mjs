@@ -17,6 +17,7 @@ export const AXES = ['Spec', 'Standards', 'Correctness', 'Security'];
 export const SEVERITIES = ['Important', 'Nit', 'Pre-existing'];
 export const STATUSES = ['none', 'fixed', 'answered', 'escalated'];
 export const VERDICTS = ['open', 'closed'];
+export const OUTCOMES = ['accepted', 'revision needed', 'decision needed'];
 
 // One field per line, in this order. `key` is the property on a finding.
 const FIELDS = [
@@ -59,13 +60,24 @@ function renderValue(key, value) {
   return oneLine(value);
 }
 
-/** The ledger as markdown: the marker, then one fixed block per finding. */
+/**
+ * The line a stage routes on: `decision needed` when an open finding needs a decision, otherwise
+ * `revision needed` when an open Important finding remains, otherwise `accepted`.
+ */
+export function computeOutcome(findings) {
+  const open = findings.filter((finding) => finding.verdict === 'open');
+  if (open.some((finding) => finding.decisionNeeded)) return 'decision needed';
+  if (open.some((finding) => finding.severity === 'Important')) return 'revision needed';
+  return 'accepted';
+}
+
+/** The ledger as markdown: the marker, the outcome line, then one fixed block per finding. */
 export function renderLedger(findings) {
   findings.forEach(assertFinding);
   const blocks = findings.map((finding) =>
     [`## ${finding.id}`, ...FIELDS.map(({ key, label }) => `- ${label}: ${renderValue(key, finding[key])}`.trimEnd())].join('\n'),
   );
-  return [`# Review ledger`, LEDGER_MARKER, ...blocks].join('\n\n') + '\n';
+  return [`# Review ledger`, LEDGER_MARKER, `Outcome: ${computeOutcome(findings)}`, ...blocks].join('\n\n') + '\n';
 }
 
 function parseValue(key, text) {
@@ -74,7 +86,24 @@ function parseValue(key, text) {
   return text;
 }
 
-/** The findings in a ledger. Throws on a missing marker or a malformed block, naming the finding. */
+/**
+ * The outcome line written above the first block, or null for a ledger written before the line existed.
+ * Throws on a value off the list or a second line.
+ */
+function readOutcome(lines) {
+  const firstBlock = lines.findIndex((line) => /^## /.test(line));
+  const preamble = firstBlock === -1 ? lines : lines.slice(0, firstBlock);
+  const found = preamble.filter((line) => /^Outcome:/.test(line)).map((line) => line.slice('Outcome:'.length).trim());
+  if (found.length > 1) throw new Error('Outcome appears twice');
+  if (found.length === 0) return null;
+  if (!OUTCOMES.includes(found[0])) throw new Error(`Outcome must be one of ${OUTCOMES.join(', ')}`);
+  return found[0];
+}
+
+/**
+ * The findings in a ledger. Throws on a missing marker, a malformed block (naming the finding) or an
+ * outcome line that disagrees with the findings. A ledger with no outcome line is accepted.
+ */
 export function parseLedger(markdown) {
   const lines = markdown.split(/\r?\n/);
   if (!lines.some((line) => line.trim() === LEDGER_MARKER)) throw new Error('not a review ledger: marker missing');
@@ -85,8 +114,10 @@ export function parseLedger(markdown) {
     else if (blocks.length > 0 && line.trim() !== '') blocks[blocks.length - 1].lines.push(line);
   }
 
+  const outcome = readOutcome(lines);
+
   const seen = new Set();
-  return blocks.map((block, index) => {
+  const findings = blocks.map((block, index) => {
     if (block.id === '') throw new Error(`block ${index + 1}: no ID`);
     if (seen.has(block.id)) throw new Error(`${block.id}: appears twice`);
     seen.add(block.id);
@@ -109,6 +140,12 @@ export function parseLedger(markdown) {
     assertFinding(finding);
     return finding;
   });
+
+  const computed = computeOutcome(findings);
+  if (outcome !== null && outcome !== computed) {
+    throw new Error(`Outcome: ${outcome} does not match the findings, which give ${computed}`);
+  }
+  return findings;
 }
 
 /** Whether the report's `Commit:` line names `commit`. A report with no such line is stale too. */
