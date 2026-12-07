@@ -303,6 +303,17 @@
       }
     },
     {
+      "name": "triage-request",
+      "description": "Route an incoming request, free text, an automated error report or a backlog item, to answer, bug, feature, slice, ready or duplicate. Use when a request needs sorting before any work on it starts.",
+      "version": "0.6.0",
+      "source": {
+        "source": "git-subdir",
+        "url": "Meito-ai/katana-sdlc-skills",
+        "path": "src/skills/sdlc/atomic/triage-request",
+        "ref": "v0.6.0"
+      }
+    },
+    {
       "name": "update-docs",
       "description": "Bring a repo's knowledge base up to date with a committed change: update each doc whose contract, concept or procedure it altered, and commit. Use after building a change, before verifying it.",
       "version": "0.6.0",

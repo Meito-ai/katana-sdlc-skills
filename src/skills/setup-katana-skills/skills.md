@@ -15,6 +15,7 @@ Read this in step 1. Every skill comes from `Meito-ai/katana-sdlc-skills` at `sr
 | `address-findings` | `sdlc/atomic/address-findings` | none: it takes the ledger, the checks and the standards and ADR paths as inputs from its caller; reads `review-change`'s ledger | always |
 | `check-ready` | `sdlc/atomic/check-ready` | none: it takes the item, its PRD, its blockers and, for a bug, its decisions, area notes and reproduction as inputs from its caller | always |
 | `triage-design` | `sdlc/atomic/triage-design` | none: it takes the issue, the PRD and the ADRs as inputs from its caller | always |
+| `triage-request` | `sdlc/atomic/triage-request` | none: it takes the request, its origin and the candidates, readiness and area notes as inputs from its caller | always |
 | `draft-design` | `sdlc/atomic/draft-design` | none: it takes the `Formal model:` line as an input from its caller; needs `formal-model`, and `codebase-design` from `mattpocock/skills` | always |
 | `formal-model` | `sdlc/atomic/formal-model` | none: it takes the `Formal model:` line as an input from its caller | always |
 | `record-adrs` | `sdlc/atomic/record-adrs` | none: it takes the file naming the repo's ADR conventions as an input from its caller | always |
