@@ -1,15 +1,16 @@
 # Matches
 
 Read this when step 3 finds a duplicate, or `survey-area`'s `## Already works` names code or a test
-that already produces the expected behaviour.
+that already produces the expected behaviour. Nobody is asked.
 
-Show every match, with where `survey-area` looked, and let the user pick; append each pick to the
-decisions file.
+- A **duplicate** is an open issue that tracks the same bug, judged by the domain concept, not by the
+  wording. In this order:
+  1. Comment on the original with the report's text (**Comment**).
+  2. For a tracker item, close the report as the original's duplicate (**Close as duplicate**), which
+     records the relation. A report left open is triaged again by each later run, and each pass adds a
+     comment. Free text has nothing to close.
+  3. Stop, reporting the links of the original and of the closed report.
 
-- For a **duplicate**: **refine it** (it becomes the item updated in place), **link it** as related
-  (written in step 7), **mark the report as its duplicate**, or **carry on**. Marking ends the run: for
-  a tracker item, preview it and, on the user's yes, close the report as a duplicate (**Close as
-  duplicate**).
-- For behaviour that **already works**: **close the report as working**, or **carry on**, since the
-  report may describe a case the match misses. Closing ends the run: for a tracker item, preview a
-  comment naming the passing test or code path, and post it on the user's yes (**Comment**).
+  To refine the original instead, run this flow on its id.
+- **Already works**: no stop and no write. Carry on to the reproduction, which settles it: `confirmed`
+  means the report holds despite the match, and `failed` names the match in the spec gate's question.

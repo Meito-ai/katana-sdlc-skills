@@ -175,10 +175,13 @@ factory.
   nothing at all into an epic (a card and its PRD) or an issue one agent session can finish. 👤 You
   answer its questions on the scope and approve one preview before it publishes.
   Installs `grilling` from `mattpocock/skills` with it. Needs `survey-area`, `restate-input`, `draft-prd`, `draft-issue`, `outcome-framing`, `wsjf`, `slice-spec` and `issue-tracker`.
-- **[`bug-intake`](./src/skills/sdlc/flows/bug-intake)** <!-- stamp: ccfbf0849d8e --> User-invoked (`/bug-intake`). Turns a bug report into a reproduced issue,
-  or labels it `needs-info` with triage notes for the reporter. 👤 You accept the fix and approve the
-  publish.
-  Adapted from `triage` in `mattpocock/skills` (MIT). Needs `restate-input`, `survey-area`, `reproduce-bug`, `draft-issue`, `wsjf` and `issue-tracker`.
+- **[`bug-intake`](./src/skills/sdlc/flows/bug-intake)** <!-- stamp: f337b9821f24 --> User-invoked (`/bug-intake`). Turns a bug report into a reproduced issue,
+  or labels it `needs-info` with triage notes for the reporter. It publishes without asking while the
+  bug is clear, and writes to the tracker on its own: a duplicate gets a comment on the original and a
+  tracker report is closed. 👤 You are asked only at the spec gate, which opens when a draft rests on
+  a provisional answer, an unsourced expected behaviour, a placeholder or a failed reproduction, or when
+  no `Backlog:` line names the target.
+  Adapted from `triage` in `mattpocock/skills` (MIT). Installs `grilling` from `mattpocock/skills` with it. Needs `restate-input`, `survey-area`, `reproduce-bug`, `draft-issue`, `wsjf`, `check-ready` and `issue-tracker`.
 - **[`slice-spec`](./src/skills/sdlc/flows/slice-spec)** <!-- stamp: 7fadf3510f98 --> breaks an epic into issues one agent session
   can finish. 👤 You approve the breakdown, then the publish.
   Adapted from `to-tickets` in `mattpocock/skills` (MIT). Needs `survey-area`, `draft-slices`, `draft-issue`, `wsjf` and `issue-tracker`.
@@ -407,16 +410,21 @@ flowchart TD
     bugRestate[restate-input] --> bugSurvey[survey-area]
     bugSurvey --> reproduce[reproduce-bug]
     reproduce --> repro{{Reproduced?}}:::check
-    repro -->|yes| bugDraft[draft-issue]
+    bugSurvey -->|duplicate: comment on the original, close the report| duplicate([Run stops: the original and the closed report are linked])
+    repro -->|confirmed| bugDraft[draft-issue]
     bugDraft --> bugWsjf[wsjf]
-    bugWsjf --> bugDraftOk{👤 Accept the fix and its WSJF?}:::human
-    bugDraftOk --> bugPublish{👤 Publish?}:::human
-    repro -->|no: triage notes for the reporter| bugUnconfirmed[draft-issue]
-    bugUnconfirmed --> bugPublish
+    bugWsjf --> bugCheck[check-ready]
+    bugCheck --> specReview{{Spec review?}}:::check
+    specReview -->|required, placeholder or unconfirmed| bugGrill[grilling]:::upstream
+    bugGrill --> bugGate{👤 Spec gate: preview and publish?}:::human
+    repro -->|insufficient detail| bugUnconfirmed[draft-issue]
+    repro -->|failed| bugUnconfirmed
+    bugUnconfirmed -->|failed: ask the reporter or stop| bugGrill
   end
 
   specPublish -->|needs-design| redesign([An engineer reruns build-up-spec on it])
-  bugPublish -->|needs-info| reporter([bug-intake resumes once the reporter answers])
+  bugUnconfirmed -->|insufficient detail: needs-info| reporter([bug-intake resumes once the reporter answers])
+  bugGate -->|needs-info| reporter
 
   subgraph slice [slice-spec]
     designed{{Design agreed?}}:::check -->|yes| sliceSurvey[survey-area]
@@ -432,7 +440,9 @@ flowchart TD
 
   trackerSkill[issue-tracker] --> backlog[(Tracker: Linear, GitHub, Jira, GitLab or your own)]
   specPublish -->|issue: ready-for-agent or needs-info| trackerSkill
-  bugPublish -->|ready-for-agent| trackerSkill
+  specReview -->|not required: ready-for-agent| trackerSkill
+  bugUnconfirmed -->|insufficient detail: needs-info| trackerSkill
+  bugGate -->|ready-for-agent or needs-info| trackerSkill
   slicePublish -->|ready-for-agent or needs-info| trackerSkill
 
   subgraph impl [implement-issue]
