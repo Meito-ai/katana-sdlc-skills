@@ -60,6 +60,7 @@ describe('setup-katana-skills for the split flows', () => {
     'build-up-spec': ['survey-area', 'restate-input', 'draft-prd', 'draft-issue', 'outcome-framing', 'wsjf', 'slice-spec'],
     'slice-spec': ['survey-area', 'draft-slices', 'draft-issue', 'wsjf'],
     'bug-intake': ['restate-input', 'survey-area', 'reproduce-bug', 'draft-issue', 'wsjf', 'check-ready'],
+    intake: ['survey-area', 'check-ready', 'triage-request', 'bug-intake', 'build-up-spec', 'slice-spec', 'implement-issue'],
     'implement-issue': ['check-ready', 'triage-design', 'draft-design', 'record-adrs', 'build-issue', 'update-docs', 'open-pr'],
   };
 

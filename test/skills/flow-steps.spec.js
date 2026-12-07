@@ -9,7 +9,7 @@ import { describe, test } from 'node:test';
 
 const SKILLS = new URL('../../src/skills/sdlc/', import.meta.url);
 const ATOMIC = readdirSync(new URL('atomic/', SKILLS));
-const FLOWS = ['implement-issue', 'build-up-spec', 'bug-intake', 'slice-spec'];
+const FLOWS = ['implement-issue', 'build-up-spec', 'bug-intake', 'slice-spec', 'intake'];
 
 /** A step's title says which part of a flow's own job it is. */
 const OWNED = [

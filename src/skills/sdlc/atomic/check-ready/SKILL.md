@@ -9,7 +9,7 @@ Decide whether one item can be built now, and how: as an **issue**, as an **epic
 or as a **trivial** change. Anything else ends `blocked`, naming either where the item belongs instead
 or what it is missing. For a bug, it also says whether a person must review the spec before it is
 published, and why. The skill reads files and writes one report. It names what is missing and leaves
-completing the item to intake.
+completing the item to its caller.
 
 ## Inputs
 

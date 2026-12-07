@@ -10,12 +10,12 @@ it: the skills record their lines there.
 | `### Branch shutdown` | `branch-shutdown` |
 | `### Issue tracker` | `issue-tracker` |
 | `### WSJF` | `wsjf` |
-| `### Backlog items` | `build-up-spec`, `slice-spec`, `bug-intake` |
+| `### Backlog items` | `build-up-spec`, `slice-spec`, `bug-intake`, `intake` |
 | `### Implementation` | `implement-issue`, `verify-change` |
 | `### PR descriptions` | `visual-pr` |
 
 A line that only names a model-invoked skill does not belong here: its description already does that.
-The `/build-up-spec` and `/bug-intake` lines stay because those skills are user-invoked, so the block
+The `/build-up-spec`, `/bug-intake` and `/intake` lines stay because those skills are user-invoked, so the block
 is the agent's only pointer to them.
 
 Fill every `{{...}}` (a `<...>` is literal text; keep it). Drop a line marked `[if ...]` when its
@@ -61,6 +61,7 @@ Retire a branch only with the `branch-shutdown` skill, run from the `{{default-b
 
 [if build-up-spec] Shape new epics and issues with `/build-up-spec`.
 [if bug-intake] Turn a bug report into an agent-sized issue with `/bug-intake`. It publishes a clear bug without asking, and closes a duplicate report.
+[if intake] Route any incoming request with `/intake`.
 [if knowledge base] Knowledge base: {{knowledge-base}}.
 [if backlog, and tracker lines in the block] Backlog: {{backlog}}.
 

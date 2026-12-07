@@ -10,6 +10,7 @@ const prose = (path) => read(path).replace(/\s+/g, ' ');
 // The skills that read the host repo's knowledge base.
 const KNOWLEDGE_BASE_READERS = [
   'sdlc/flows/bug-intake',
+  'sdlc/flows/intake',
   'sdlc/flows/build-up-spec',
   'sdlc/flows/slice-spec',
   'sdlc/flows/implement-issue',
@@ -21,6 +22,7 @@ const KNOWLEDGE_BASE_READERS = [
 // The skills that read or write a Backlog: or WSJF scope: line, a tracker line.
 const TRACKER_LINE_USERS = [
   'sdlc/flows/bug-intake',
+  'sdlc/flows/intake',
   'sdlc/flows/build-up-spec',
   'sdlc/flows/slice-spec',
 ];

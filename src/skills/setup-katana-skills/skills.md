@@ -31,6 +31,7 @@ Read this in step 1. Every skill comes from `Meito-ai/katana-sdlc-skills` at `sr
 | `build-up-spec` | `sdlc/flows/build-up-spec` | the knowledge base and backlog lines; needs `survey-area`, `restate-input`, `draft-prd`, `draft-issue`, `outcome-framing`, `wsjf`, `slice-spec`, `issue-tracker`, and `grilling` from `mattpocock/skills` | always |
 | `slice-spec` | `sdlc/flows/slice-spec` | the knowledge base line; needs `survey-area`, `draft-slices`, `draft-issue`, `wsjf` and `issue-tracker` | always |
 | `bug-intake` | `sdlc/flows/bug-intake` | the knowledge base and backlog lines; needs `restate-input`, `survey-area`, `reproduce-bug`, `draft-issue`, `wsjf`, `check-ready`, `issue-tracker`, and `grilling` from `mattpocock/skills` | always |
+| `intake` | `sdlc/flows/intake` | the knowledge base and backlog lines; needs `survey-area`, `check-ready`, `triage-request`, `issue-tracker`, and the flows it hands off to: `bug-intake`, `build-up-spec`, `slice-spec` and `implement-issue` | always |
 | `implement-issue` | `sdlc/flows/implement-issue` | the knowledge base, checks, e2e, mutation and formal model lines; needs `check-ready`, `triage-design`, `draft-design`, `record-adrs`, `build-issue`, `update-docs`, `verify-change`, `review-change`, `address-findings`, `open-pr` and `issue-tracker`; uses `bare-clone-workflow` and `visual-pr` when installed | always |
 | `paas-pulumi-infra-setup` | `paas/paas-pulumi-infra-setup` | none: a one-time, user-run scaffold that writes its own pointer line when run | always |
 | `setup-factory-repo` | `setup-factory-repo` | none: a user-run skill that writes the factory repo's `AGENTS.md` block and its own `apm.yml` entries | `AGENTS.md` has a `<!-- factory-repo:start -->` block; anywhere else it is installed user-scope (`apm install -g`), since its first run starts from the folder holding the repos |
@@ -41,11 +42,12 @@ Read this in step 1. Every skill comes from `Meito-ai/katana-sdlc-skills` at `sr
 Picking `build-up-spec` also picks `survey-area`, `restate-input`, `draft-prd`, `draft-issue`,
 `outcome-framing`, `wsjf` and `slice-spec`. Picking `slice-spec` also picks `survey-area`,
 `draft-slices`, `draft-issue` and `wsjf`. Picking `bug-intake` also picks `restate-input`, `survey-area`,
-`reproduce-bug`, `draft-issue`, `wsjf` and `check-ready`. Picking `implement-issue` also picks `check-ready`,
+`reproduce-bug`, `draft-issue`, `wsjf` and `check-ready`. Picking `intake` also picks `survey-area`, `check-ready`, `triage-request`, `bug-intake`, `build-up-spec`,
+`slice-spec` and `implement-issue`, and so what those pick. Picking `implement-issue` also picks `check-ready`,
 `triage-design`, `draft-design`, `record-adrs`, `build-issue`, `update-docs`, `verify-change`,
 `review-change`, `address-findings` and `open-pr`. Picking `draft-prd` or `draft-issue` also picks
 `draft-design`; picking `draft-design` also picks `formal-model`; picking `address-findings` or `open-pr`
-also picks `review-change`. Picking any of `build-up-spec`, `slice-spec`, `bug-intake` and
+also picks `review-change`. Picking any of `build-up-spec`, `slice-spec`, `bug-intake`, `intake` and
 `implement-issue` also picks `issue-tracker`. A skill that a picked skill needs stays picked: when the
 user unselects one, name the skill that needs it.
 
