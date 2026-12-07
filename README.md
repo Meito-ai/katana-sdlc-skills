@@ -249,8 +249,14 @@ round limits in its own definition. Each one keeps the same contract:
   `<question> -> <answer> (<who answered>)` line, then run the skill again), or `blocked: <reason>`.
   Route on it.
 
-`bare-clone-workflow` and `branch-shutdown` have no place here: an orchestrator creates and retires its
-own branches and workspaces. `verify-change` reads its commands from your repo's katana block (`Checks:`, and `Mutation:` and
+The table below is the **factory set**: the skills an orchestrator may load. Every other skill stays
+local-only, because it asks you something or sets up your machine: the flows (`build-up-spec`,
+`bug-intake`, `slice-spec`, `implement-issue`, `issue-tracker`), the branch management
+(`bare-clone-workflow`, `branch-shutdown`), the setup skills (`setup-katana-skills`,
+`setup-factory-repo`, `clone-code-repos`) and `paas-pulumi-infra-setup`. `bare-clone-workflow` and
+`branch-shutdown` have no place in an orchestrator: it creates and retires its own branches and
+workspaces. [Calling atomic skills from another orchestrator](#calling-atomic-skills-from-another-orchestrator)
+says how to bind them. `verify-change` reads its commands from your repo's katana block (`Checks:`, and `Mutation:` and
 `E2E:` when present), which `setup-katana-skills` writes. A skill that runs another (its row below says `Needs`) expects that one installed too. Called directly in your agent, an atomic
 skill still works: the agent shows you its `decision needed` and runs it again with your answer.
 
@@ -282,6 +288,79 @@ results.
 | [`open-pr`](./src/skills/sdlc/atomic/open-pr) <!-- stamp: 9906965d2a20 --> | **`base`**, **`title`**, **`ledger`**, **`verification`**; `closing-reference`, `triage-line`, `design`, `footer`, `evidence`, `describe-only` (`yes` writes the description and opens no PR) | **`output`**: the description, written on `blocked` too when no PR could be opened | `done: <PR url>` (`done: <output>` with `describe-only`) · `blocked: no PR on <host>`, `missing gh`, `missing glab` (not with `describe-only`), `<command> failed: <output>`, `missing review-change`, `visual-pr: <reason>` | Needs `review-change`; runs `visual-pr` on a GitHub PR |
 | [`visual-pr`](./src/skills/sdlc/atomic/visual-pr) <!-- stamp: 62af2a4cb5e3 --> | `pr` | `output`: a description file the block goes into, with no PR read or changed | `done: <PR url>` (`done: <output>` with `output`) · `blocked: missing content`, `missing pull request`, a head that is not the PR head, or a broken marker | Inspired by the [`pr` skill](https://github.com/mattpocock/skills/tree/v1.3.1/skills/engineering/pr) in `mattpocock/skills` (MIT). GitHub only; needs `gh` (not with `output`) and Node.js >= 20 on the machine, but not a Node repo. A bundled Claude Code hook flags a description left stale by a push |
 <!-- atomic-contracts:end -->
+
+### Calling atomic skills from another orchestrator
+
+An orchestrator is whatever runs the skills and holds the gates: one of your own runners, or a pipeline of
+stages. A **stage** here is a stretch of its chain between two gates. These rules bind the factory set
+to any of them, and name none.
+
+- **Binding.** Pick a run folder `<run>` outside the working tree, such as
+  `$TMPDIR/katana/<work item key>/`. Unless you name another path, every input and port binds by name: a
+  file to `<run>/<name>.md`, a directory to `<run>/<name>/`, and `output` to `<run>/<skill>.md`, ending
+  `.json` for a JSON file. A skill run once per round or per ticket adds `-<n>` to each of its ports, as in
+  `<run>/review-change-<n>.md`. Pass an optional input when its file exists, an optional port only when
+  you want it, and every path explicitly. An input that reads another skill's output takes that skill's
+  file: `area-notes` is `<run>/survey-area.md`. Fetch whatever your tracker holds and write it unchanged to
+  its file.
+- **Reading the result.** The last line of the reply, and nothing above it: exactly one of
+  `done: <output path or URL>`, `decision needed: <question>` or `blocked: <reason>`. Report that line
+  unchanged. On `decision needed`, the `Options:` and `Recommendation:` lines just above it are what a
+  person needs to answer.
+- **Routes.** `done` goes on to the next step. `decision needed` goes to a gate, where a person answers,
+  and then the same skill runs again. `blocked` stops the run and reports its reason.
+- **Answers.** Add each answer to the skill's `decisions` file as one
+  `<question> -> <answer> (<who answered>)` line, naming the person who answered. The last line for a
+  question holds, and a `(provisional)` line holds only until a person answers. No other input carries an
+  answer. A line of another shape ends the skill `blocked: decisions is malformed`.
+- **What crosses a stage.** A file left in a stage's run folder is not a saved result, so publish what
+  people read and regenerate the rest. Routing values (the result line, `check-ready`'s first line,
+  `triage-design`'s verdict) cross as your stage's outputs, not as files.
+  - The issue, with its card, PRD and approved design: as the tracker stores it.
+  - The decisions file: one fenced block, with or without a language tag, in one issue comment, edited in
+    place.
+  - A reproduction report: an issue comment.
+  - The findings ledger: one PR comment, verbatim, edited each round.
+
+  A tracker may escape Markdown, and the skills that read these accept a backslash before a punctuation
+  mark. An output that comes back wrapped, cut or reformatted ends the skill `blocked: <input> is
+  malformed`. The restatement, area notes, formal-model report, verification report and build report
+  cross nowhere: re-entry regenerates them.
+- **Re-entry.** After a gate, restart the stage's chain from the top. Fetch the inputs and the published
+  decisions file again, skip each skill whose output is still in the run folder, and run the rest. A skill
+  that ended `decision needed` wrote no port, so it runs again with the answer. Code comes back with the
+  branch.
+- **Also.** To describe a change without touching its PR, pass `describe-only: yes` to `open-pr` (or
+  `output` to `visual-pr`): the description goes to its `output` port and the PR stays unchanged, with no
+  `gh` or `glab` needed. Post it with your own forge tools. `review-change` ends `done` however the review
+  went; route on the `Outcome:` line its ledger opens with: `accepted`, `revision needed` (run
+  `address-findings`, verify, review again) or `decision needed` (a gate for the findings that need a
+  choice).
+
+#### Worked example: a Warp build stage
+
+A Warp factory's blueprint stage builds an issue and verifies it. Katana ships no blueprint: the stage
+prompt, its routes and the skill reference files live in the factory repo, which installs the factory set
+with `setup-katana-skills`. Each run starts in a fresh container.
+
+1. **Enter.** Set `<run>` to `$TMPDIR/katana/<work item key>/`. Through Warp's integration skills, fetch the
+   issue into `<run>/issue.md` and the decisions comment into `<run>/decisions.md`, both unchanged.
+2. **Chain.** Run `build-issue`, then `verify-change`, binding their files as above. `build-issue`
+   commits to the branch, and the stage pushes it.
+3. **Report.** The stage reports `result`, the result line of the skill that ended the chain, unchanged,
+   and `detail`, the options and the recommendation of a `decision needed`.
+4. **Route.** `done` goes to the next stage, review. `decision needed` goes to a gate: the foreman puts
+   the question to a person, the stage appends the answer to `<run>/decisions.md` with their handle as
+   who answered, publishes the file to the issue comment in place, and the same stage runs again.
+   `blocked` goes to `end`, and the foreman reports the reason.
+5. **Re-enter.** The stage restarts at step 1 and, in a fresh container, finds no run folder: it fetches
+   the issue and the published decisions again, and `build-issue` resumes from its answer. Within the
+   worker's idle window the folder may survive, and each skill whose output is still there is skipped.
+
+The review stage after it posts the ledger as one PR comment and maps its `Outcome:` to Warp's review
+verdict: `accepted`, `revision_needed` for `revision needed`, and `human_decision_needed` for
+`decision needed`. The stage asks `open-pr` for the description only and opens or updates the PR with
+Warp's GitHub tools.
 
 ## The whole picture
 
