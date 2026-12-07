@@ -38,15 +38,15 @@ dependencies:
   - .claude/skills/bare-clone-workflow/reference.md
   - .claude/skills/bare-clone-workflow/scripts/bare-clone-init.sh
   deployed_file_hashes:
-    .agents/skills/bare-clone-workflow/SKILL.md: sha256:f46cdf5f3c3730df30c807a82f7d0393b23f62df6382902dee0c92d7bbec0091
+    .agents/skills/bare-clone-workflow/SKILL.md: sha256:52d6a0f689f48957428fd052776670e9d5256592a83d01a056da4eb2e6fa40c7
     .agents/skills/bare-clone-workflow/reference.md: sha256:c97530c3ab2c69a6f34df9daa1fddfe2762f77c21b482ab725ca385744d48a39
     .agents/skills/bare-clone-workflow/scripts/bare-clone-init.sh: sha256:fad95e80c4976e6c100a45b966d3efb9e121c0e0febcf13d6b052772ecb726d7
-    .claude/skills/bare-clone-workflow/SKILL.md: sha256:f46cdf5f3c3730df30c807a82f7d0393b23f62df6382902dee0c92d7bbec0091
+    .claude/skills/bare-clone-workflow/SKILL.md: sha256:52d6a0f689f48957428fd052776670e9d5256592a83d01a056da4eb2e6fa40c7
     .claude/skills/bare-clone-workflow/reference.md: sha256:c97530c3ab2c69a6f34df9daa1fddfe2762f77c21b482ab725ca385744d48a39
     .claude/skills/bare-clone-workflow/scripts/bare-clone-init.sh: sha256:fad95e80c4976e6c100a45b966d3efb9e121c0e0febcf13d6b052772ecb726d7
   source: local
   local_path: ./src/skills/sdlc/flows/bare-clone-workflow
-  content_hash: sha256:0a462a163fac24a505637214df3a07a928ccf995ba758f9616d7d75c21236ea8
+  content_hash: sha256:0ef56ab72851c744f45a6823352988e6926ab93a407c906eb5813fe1348cc2eb
   is_dev: true
 - repo_url: _local/branch-shutdown
   name: branch-shutdown
@@ -62,19 +62,19 @@ dependencies:
   - .claude/skills/branch-shutdown/orphans.md
   - .claude/skills/branch-shutdown/plain-clones.md
   deployed_file_hashes:
-    .agents/skills/branch-shutdown/SKILL.md: sha256:9e07f1dac480fb234b1caac08843e3d7cade3e568a8081f9e63fa2afbc9f4f74
+    .agents/skills/branch-shutdown/SKILL.md: sha256:34f35bee43693bdf361730159c14062e655ecba7814666bb49435f753a447662
     .agents/skills/branch-shutdown/orphans.md: sha256:5dee0f1b79d325417670b3ae38bd39088f5b51adbe3e04e415eb4f0c731dc58f
     .agents/skills/branch-shutdown/plain-clones.md: sha256:8f79cab0aa219478ea5a97bc5841c5adc1b1c23be1c5a717d1bb48be2f1e55aa
-    .claude/skills/branch-shutdown/SKILL.md: sha256:9e07f1dac480fb234b1caac08843e3d7cade3e568a8081f9e63fa2afbc9f4f74
+    .claude/skills/branch-shutdown/SKILL.md: sha256:34f35bee43693bdf361730159c14062e655ecba7814666bb49435f753a447662
     .claude/skills/branch-shutdown/orphans.md: sha256:5dee0f1b79d325417670b3ae38bd39088f5b51adbe3e04e415eb4f0c731dc58f
     .claude/skills/branch-shutdown/plain-clones.md: sha256:8f79cab0aa219478ea5a97bc5841c5adc1b1c23be1c5a717d1bb48be2f1e55aa
   source: local
   local_path: ./src/skills/sdlc/flows/branch-shutdown
-  content_hash: sha256:6b4d363380e9364a2fbbd20f676ae4ac946228e25ec2f9b5600cfdcf16e0566b
+  content_hash: sha256:4573acc15859132b5f6eda2e671b5ac00d45838003e2123e63927c886094950f
   is_dev: true
 - repo_url: _local/bug-intake
   name: bug-intake
-  version: 0.7.0
+  version: 0.8.0
   package_type: hybrid
   deployed_files:
   - .agents/skills/bug-intake
@@ -98,7 +98,7 @@ dependencies:
   deployed_file_hashes:
     .agents/skills/bug-intake/LICENSE-mattpocock-skills: sha256:ea3c7bfcebe8c501f7c03c9f732c6a7b89a6e499362c0f370a5cc5edff64c1c7
     .agents/skills/bug-intake/SKILL.md: sha256:809d7cea5b726ec8408f4bbf65954e79127ea4bf751460d5e98a011ff441b812
-    .agents/skills/bug-intake/apm.yml: sha256:5d34d83e3d628a3dd4deca69a4096b546a95a8b7feb266b6ff215bb7cd8eaa05
+    .agents/skills/bug-intake/apm.yml: sha256:cf61bce3e379a06e9c2e4ad20ebee518e55d76c389b0b9179682dced18bfcfb2
     .agents/skills/bug-intake/matches.md: sha256:2b5b6aa883ae31625577fffd5ab2d1e7eea3906fbf8291aba5a48874d73fa55e
     .agents/skills/bug-intake/publish.md: sha256:07a7138674e866251d59e43bca0975470d7698db9093ed749d0730d317ae6329
     .agents/skills/bug-intake/resuming.md: sha256:aa874a5c22137e2d9e719694e1704ee0f86126f60372843ca96c23800ed92579
@@ -106,7 +106,7 @@ dependencies:
     .agents/skills/bug-intake/unconfirmed.md: sha256:3ef0998ac0e6f6b5440ae0d167f1e8d133ae5512135edbe51076434369a2e546
     .claude/skills/bug-intake/LICENSE-mattpocock-skills: sha256:ea3c7bfcebe8c501f7c03c9f732c6a7b89a6e499362c0f370a5cc5edff64c1c7
     .claude/skills/bug-intake/SKILL.md: sha256:809d7cea5b726ec8408f4bbf65954e79127ea4bf751460d5e98a011ff441b812
-    .claude/skills/bug-intake/apm.yml: sha256:5d34d83e3d628a3dd4deca69a4096b546a95a8b7feb266b6ff215bb7cd8eaa05
+    .claude/skills/bug-intake/apm.yml: sha256:cf61bce3e379a06e9c2e4ad20ebee518e55d76c389b0b9179682dced18bfcfb2
     .claude/skills/bug-intake/matches.md: sha256:2b5b6aa883ae31625577fffd5ab2d1e7eea3906fbf8291aba5a48874d73fa55e
     .claude/skills/bug-intake/publish.md: sha256:07a7138674e866251d59e43bca0975470d7698db9093ed749d0730d317ae6329
     .claude/skills/bug-intake/resuming.md: sha256:aa874a5c22137e2d9e719694e1704ee0f86126f60372843ca96c23800ed92579
@@ -114,12 +114,12 @@ dependencies:
     .claude/skills/bug-intake/unconfirmed.md: sha256:3ef0998ac0e6f6b5440ae0d167f1e8d133ae5512135edbe51076434369a2e546
   source: local
   local_path: ./src/skills/sdlc/flows/bug-intake
-  content_hash: sha256:337f3afcc6e913b49786415eee843bcf922b7cc8346428d72240c8a7dafe099a
+  content_hash: sha256:4ede47894075c4fb03e16c0cfbea1bb980dbeb8da638a734ff8064fde8a98930
   is_dev: true
   declared_license: MIT
 - repo_url: _local/build-issue
   name: build-issue
-  version: 0.7.0
+  version: 0.8.0
   package_type: hybrid
   deployed_files:
   - .agents/skills/build-issue
@@ -133,18 +133,18 @@ dependencies:
   deployed_file_hashes:
     .agents/skills/build-issue/LICENSE-mattpocock-skills: sha256:9c60bb827641eda51e8a00b8a86d9175105814b80a70a52f626cfec92faf6b75
     .agents/skills/build-issue/SKILL.md: sha256:81133432f194a2b501bf2bf0e331697f2e0f23ef5281de1e81ae67247862cc52
-    .agents/skills/build-issue/apm.yml: sha256:9cca1517f5560ac79e7ff23cfef868afce4ad47b52d1a83cc3eaeff4bfc24c72
+    .agents/skills/build-issue/apm.yml: sha256:d9edfc9b753749c9ef8307965bd50407b0d2096c3e746c817214b7f7ecf5cc7c
     .claude/skills/build-issue/LICENSE-mattpocock-skills: sha256:9c60bb827641eda51e8a00b8a86d9175105814b80a70a52f626cfec92faf6b75
     .claude/skills/build-issue/SKILL.md: sha256:81133432f194a2b501bf2bf0e331697f2e0f23ef5281de1e81ae67247862cc52
-    .claude/skills/build-issue/apm.yml: sha256:9cca1517f5560ac79e7ff23cfef868afce4ad47b52d1a83cc3eaeff4bfc24c72
+    .claude/skills/build-issue/apm.yml: sha256:d9edfc9b753749c9ef8307965bd50407b0d2096c3e746c817214b7f7ecf5cc7c
   source: local
   local_path: ./src/skills/sdlc/atomic/build-issue
-  content_hash: sha256:e4f377faaea0c9838472768e1acf50b78641def21b4e9c1bacebfbe4abff67d3
+  content_hash: sha256:61ecee6d01560c86d5b0d5608b5eb2759f17abca80e04efba4338951fda42622
   is_dev: true
   declared_license: MIT
 - repo_url: _local/build-up-spec
   name: build-up-spec
-  version: 0.7.0
+  version: 0.8.0
   package_type: hybrid
   deployed_files:
   - .agents/skills/build-up-spec
@@ -167,7 +167,7 @@ dependencies:
   - .claude/skills/build-up-spec/refining.md
   deployed_file_hashes:
     .agents/skills/build-up-spec/SKILL.md: sha256:c64a1f3d85b58974a53c95753f40e6096eef2dd5d162c5942d50a9ae8c7036e9
-    .agents/skills/build-up-spec/apm.yml: sha256:b5212fe5f6179fea9227de4e7ff892e7e4c47e771c1f1e5ae716dc7d451fe560
+    .agents/skills/build-up-spec/apm.yml: sha256:7f1ee8e4e0362a86f21e543bc8dcc564c9df4ba7669f584de51fb55bdfdf5686
     .agents/skills/build-up-spec/deferred.md: sha256:75a14bac52e3647e03f076d2158eb6c7103cd636dc9f8c33a6350333a3f8f851
     .agents/skills/build-up-spec/duplicates.md: sha256:5b45e36589f8c65eb3680534946f4bed18dc3f18362b638c99b75a708eb29fa0
     .agents/skills/build-up-spec/edits.md: sha256:8bc640a3e4f402e9347cda4843617bb5457c22516a6c55a89e8f6a5c7c1c12bd
@@ -175,7 +175,7 @@ dependencies:
     .agents/skills/build-up-spec/preview.md: sha256:db59f90aa96ab78ff380cc80e7e32fdfef57cb553f78ed98dd698b5a89eba319
     .agents/skills/build-up-spec/refining.md: sha256:4252a9cb1e2f46b577d208b461536f216c27fdb13ff74c933cd8535f1879815d
     .claude/skills/build-up-spec/SKILL.md: sha256:c64a1f3d85b58974a53c95753f40e6096eef2dd5d162c5942d50a9ae8c7036e9
-    .claude/skills/build-up-spec/apm.yml: sha256:b5212fe5f6179fea9227de4e7ff892e7e4c47e771c1f1e5ae716dc7d451fe560
+    .claude/skills/build-up-spec/apm.yml: sha256:7f1ee8e4e0362a86f21e543bc8dcc564c9df4ba7669f584de51fb55bdfdf5686
     .claude/skills/build-up-spec/deferred.md: sha256:75a14bac52e3647e03f076d2158eb6c7103cd636dc9f8c33a6350333a3f8f851
     .claude/skills/build-up-spec/duplicates.md: sha256:5b45e36589f8c65eb3680534946f4bed18dc3f18362b638c99b75a708eb29fa0
     .claude/skills/build-up-spec/edits.md: sha256:8bc640a3e4f402e9347cda4843617bb5457c22516a6c55a89e8f6a5c7c1c12bd
@@ -184,7 +184,7 @@ dependencies:
     .claude/skills/build-up-spec/refining.md: sha256:4252a9cb1e2f46b577d208b461536f216c27fdb13ff74c933cd8535f1879815d
   source: local
   local_path: ./src/skills/sdlc/flows/build-up-spec
-  content_hash: sha256:c1ef0d4caca903f9d23b83c2a1f578255be8a14f8fc6212a6b424bb024487e4c
+  content_hash: sha256:78dc19489bbcd2ef64e4f63c33f5b20f39e87d9dd8c07217e4b62bc58034eee0
   is_dev: true
   declared_license: MIT
 - repo_url: _local/check-ready
@@ -233,7 +233,7 @@ dependencies:
   is_dev: true
 - repo_url: _local/draft-design
   name: draft-design
-  version: 0.7.0
+  version: 0.8.0
   package_type: hybrid
   deployed_files:
   - .agents/skills/draft-design
@@ -246,14 +246,14 @@ dependencies:
   - .claude/skills/draft-design/model.md
   deployed_file_hashes:
     .agents/skills/draft-design/SKILL.md: sha256:dc7169346312f70339155718abc322aa88754a018a8effcb479fd80940f65dee
-    .agents/skills/draft-design/apm.yml: sha256:431660c48fa870bf39dcabb783b0354cdac324e81d4079ce752f3d4f8e09b748
+    .agents/skills/draft-design/apm.yml: sha256:fe33dea3287b230af9f3d8fa54ecce9611acdd6cd022029b1101c80bd49a6772
     .agents/skills/draft-design/model.md: sha256:01b1f50acff1a95e6d4082d1056093871cbe3d0d6a553c800ebef3aae9029533
     .claude/skills/draft-design/SKILL.md: sha256:dc7169346312f70339155718abc322aa88754a018a8effcb479fd80940f65dee
-    .claude/skills/draft-design/apm.yml: sha256:431660c48fa870bf39dcabb783b0354cdac324e81d4079ce752f3d4f8e09b748
+    .claude/skills/draft-design/apm.yml: sha256:fe33dea3287b230af9f3d8fa54ecce9611acdd6cd022029b1101c80bd49a6772
     .claude/skills/draft-design/model.md: sha256:01b1f50acff1a95e6d4082d1056093871cbe3d0d6a553c800ebef3aae9029533
   source: local
   local_path: ./src/skills/sdlc/atomic/draft-design
-  content_hash: sha256:1ba872e013c876f6463712711fe3b3649708b444603ec0e5419ccef4d7b8d587
+  content_hash: sha256:e21a454f7e3f881fa2c7c6acedf1b87e1ce32eaa803fa14d24374d022ed026a4
   is_dev: true
   declared_license: MIT
 - repo_url: _local/draft-issue
@@ -486,7 +486,7 @@ dependencies:
   is_dev: true
 - repo_url: _local/paas-pulumi-infra-setup
   name: paas-pulumi-infra-setup
-  version: 0.7.0
+  version: 0.8.0
   package_type: hybrid
   deployed_files:
   - .agents/skills/paas-pulumi-infra-setup
@@ -533,7 +533,7 @@ dependencies:
   - .claude/skills/paas-pulumi-infra-setup/templates/runbook.md
   deployed_file_hashes:
     .agents/skills/paas-pulumi-infra-setup/SKILL.md: sha256:d71f3d7a8a3bafc5fd37ae22082f3673d2103ce46de1a7d939451e809213e38c
-    .agents/skills/paas-pulumi-infra-setup/apm.yml: sha256:21e76bafeb90176734b04cee30c887917e256edd5cdf8e1405caac0647caf189
+    .agents/skills/paas-pulumi-infra-setup/apm.yml: sha256:729b8d0225b114581468442a9617c2ac93ca5fcce8eca97beb56e8d90fe46a02
     .agents/skills/paas-pulumi-infra-setup/catalog.md: sha256:668c05ab037414f68c13d3a6d16e553ec1a312acf00725a58ffba9120ed77bf4
     .agents/skills/paas-pulumi-infra-setup/ci.md: sha256:e338b48d6fc759ceb02f1f124e978e331a748354dc57fa5d74e2d3ae539ee887
     .agents/skills/paas-pulumi-infra-setup/providers/alibaba.md: sha256:2d16a3b9001ce38de2dba8aeae2f99f50ac605835d2a01f5479addb7dcd33b07
@@ -553,7 +553,7 @@ dependencies:
     .agents/skills/paas-pulumi-infra-setup/templates/mcp-entry.yml: sha256:3eaf58d9159e9548594ce0cede5c2c4727d611364c4e5a686730a2c68f15f896
     .agents/skills/paas-pulumi-infra-setup/templates/runbook.md: sha256:4b89d745d7ff2728f3638b2f0939566905d0487f8901c0425fe0d316acfea78f
     .claude/skills/paas-pulumi-infra-setup/SKILL.md: sha256:d71f3d7a8a3bafc5fd37ae22082f3673d2103ce46de1a7d939451e809213e38c
-    .claude/skills/paas-pulumi-infra-setup/apm.yml: sha256:21e76bafeb90176734b04cee30c887917e256edd5cdf8e1405caac0647caf189
+    .claude/skills/paas-pulumi-infra-setup/apm.yml: sha256:729b8d0225b114581468442a9617c2ac93ca5fcce8eca97beb56e8d90fe46a02
     .claude/skills/paas-pulumi-infra-setup/catalog.md: sha256:668c05ab037414f68c13d3a6d16e553ec1a312acf00725a58ffba9120ed77bf4
     .claude/skills/paas-pulumi-infra-setup/ci.md: sha256:e338b48d6fc759ceb02f1f124e978e331a748354dc57fa5d74e2d3ae539ee887
     .claude/skills/paas-pulumi-infra-setup/providers/alibaba.md: sha256:2d16a3b9001ce38de2dba8aeae2f99f50ac605835d2a01f5479addb7dcd33b07
@@ -574,7 +574,7 @@ dependencies:
     .claude/skills/paas-pulumi-infra-setup/templates/runbook.md: sha256:4b89d745d7ff2728f3638b2f0939566905d0487f8901c0425fe0d316acfea78f
   source: local
   local_path: ./src/skills/paas/paas-pulumi-infra-setup
-  content_hash: sha256:572c29c4b1d757d76d122c44a49fc8e9376ff208ce656b21b57f6b14a72794a0
+  content_hash: sha256:05836f8265ecb8463fd1490d00c384a5f57968b304b6be238f9ce5b48daea237
   is_dev: true
   declared_license: MIT
 - repo_url: _local/record-adrs
@@ -1533,7 +1533,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/bare-clone-workflow
   active_owner: ./src/skills/sdlc/flows/bare-clone-workflow
-  content_hash: sha256:f46cdf5f3c3730df30c807a82f7d0393b23f62df6382902dee0c92d7bbec0091
+  content_hash: sha256:52d6a0f689f48957428fd052776670e9d5256592a83d01a056da4eb2e6fa40c7
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/bare-clone-workflow/reference.md
@@ -1569,7 +1569,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/branch-shutdown
   active_owner: ./src/skills/sdlc/flows/branch-shutdown
-  content_hash: sha256:9e07f1dac480fb234b1caac08843e3d7cade3e568a8081f9e63fa2afbc9f4f74
+  content_hash: sha256:34f35bee43693bdf361730159c14062e655ecba7814666bb49435f753a447662
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/branch-shutdown/orphans.md
@@ -1623,7 +1623,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/bug-intake
   active_owner: ./src/skills/sdlc/flows/bug-intake
-  content_hash: sha256:5d34d83e3d628a3dd4deca69a4096b546a95a8b7feb266b6ff215bb7cd8eaa05
+  content_hash: sha256:cf61bce3e379a06e9c2e4ad20ebee518e55d76c389b0b9179682dced18bfcfb2
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/bug-intake/matches.md
@@ -1704,7 +1704,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/build-issue
   active_owner: ./src/skills/sdlc/atomic/build-issue
-  content_hash: sha256:9cca1517f5560ac79e7ff23cfef868afce4ad47b52d1a83cc3eaeff4bfc24c72
+  content_hash: sha256:d9edfc9b753749c9ef8307965bd50407b0d2096c3e746c817214b7f7ecf5cc7c
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/build-up-spec
@@ -1731,7 +1731,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/build-up-spec
   active_owner: ./src/skills/sdlc/flows/build-up-spec
-  content_hash: sha256:b5212fe5f6179fea9227de4e7ff892e7e4c47e771c1f1e5ae716dc7d451fe560
+  content_hash: sha256:7f1ee8e4e0362a86f21e543bc8dcc564c9df4ba7669f584de51fb55bdfdf5686
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/build-up-spec/deferred.md
@@ -2010,7 +2010,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/draft-design
   active_owner: ./src/skills/sdlc/atomic/draft-design
-  content_hash: sha256:431660c48fa870bf39dcabb783b0354cdac324e81d4079ce752f3d4f8e09b748
+  content_hash: sha256:fe33dea3287b230af9f3d8fa54ecce9611acdd6cd022029b1101c80bd49a6772
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/draft-design/model.md
@@ -2487,7 +2487,7 @@ deployments:
   owners:
   - ./src/skills/paas/paas-pulumi-infra-setup
   active_owner: ./src/skills/paas/paas-pulumi-infra-setup
-  content_hash: sha256:21e76bafeb90176734b04cee30c887917e256edd5cdf8e1405caac0647caf189
+  content_hash: sha256:729b8d0225b114581468442a9617c2ac93ca5fcce8eca97beb56e8d90fe46a02
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/paas-pulumi-infra-setup/catalog.md
@@ -3531,7 +3531,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/bare-clone-workflow
   active_owner: ./src/skills/sdlc/flows/bare-clone-workflow
-  content_hash: sha256:f46cdf5f3c3730df30c807a82f7d0393b23f62df6382902dee0c92d7bbec0091
+  content_hash: sha256:52d6a0f689f48957428fd052776670e9d5256592a83d01a056da4eb2e6fa40c7
 - kind: project-relative
   target: claude
   value: .claude/skills/bare-clone-workflow/reference.md
@@ -3567,7 +3567,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/branch-shutdown
   active_owner: ./src/skills/sdlc/flows/branch-shutdown
-  content_hash: sha256:9e07f1dac480fb234b1caac08843e3d7cade3e568a8081f9e63fa2afbc9f4f74
+  content_hash: sha256:34f35bee43693bdf361730159c14062e655ecba7814666bb49435f753a447662
 - kind: project-relative
   target: claude
   value: .claude/skills/branch-shutdown/orphans.md
@@ -3621,7 +3621,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/bug-intake
   active_owner: ./src/skills/sdlc/flows/bug-intake
-  content_hash: sha256:5d34d83e3d628a3dd4deca69a4096b546a95a8b7feb266b6ff215bb7cd8eaa05
+  content_hash: sha256:cf61bce3e379a06e9c2e4ad20ebee518e55d76c389b0b9179682dced18bfcfb2
 - kind: project-relative
   target: claude
   value: .claude/skills/bug-intake/matches.md
@@ -3702,7 +3702,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/build-issue
   active_owner: ./src/skills/sdlc/atomic/build-issue
-  content_hash: sha256:9cca1517f5560ac79e7ff23cfef868afce4ad47b52d1a83cc3eaeff4bfc24c72
+  content_hash: sha256:d9edfc9b753749c9ef8307965bd50407b0d2096c3e746c817214b7f7ecf5cc7c
 - kind: project-relative
   target: claude
   value: .claude/skills/build-up-spec
@@ -3729,7 +3729,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/build-up-spec
   active_owner: ./src/skills/sdlc/flows/build-up-spec
-  content_hash: sha256:b5212fe5f6179fea9227de4e7ff892e7e4c47e771c1f1e5ae716dc7d451fe560
+  content_hash: sha256:7f1ee8e4e0362a86f21e543bc8dcc564c9df4ba7669f584de51fb55bdfdf5686
 - kind: project-relative
   target: claude
   value: .claude/skills/build-up-spec/deferred.md
@@ -4008,7 +4008,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/draft-design
   active_owner: ./src/skills/sdlc/atomic/draft-design
-  content_hash: sha256:431660c48fa870bf39dcabb783b0354cdac324e81d4079ce752f3d4f8e09b748
+  content_hash: sha256:fe33dea3287b230af9f3d8fa54ecce9611acdd6cd022029b1101c80bd49a6772
 - kind: project-relative
   target: claude
   value: .claude/skills/draft-design/model.md
@@ -4485,7 +4485,7 @@ deployments:
   owners:
   - ./src/skills/paas/paas-pulumi-infra-setup
   active_owner: ./src/skills/paas/paas-pulumi-infra-setup
-  content_hash: sha256:21e76bafeb90176734b04cee30c887917e256edd5cdf8e1405caac0647caf189
+  content_hash: sha256:729b8d0225b114581468442a9617c2ac93ca5fcce8eca97beb56e8d90fe46a02
 - kind: project-relative
   target: claude
   value: .claude/skills/paas-pulumi-infra-setup/catalog.md
