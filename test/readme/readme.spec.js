@@ -74,6 +74,69 @@ describe('README: two ways to use katana', () => {
   });
 });
 
+describe('README: the factory set', () => {
+  const atomic = flat(section(section(README, 'Two ways to use katana'), 'Atomic skills, in your own orchestrator', 3));
+
+  // Every skill under src/skills/ that is not atomic.
+  const localOnly = [];
+  (function walk(dir) {
+    for (const entry of readdirSync(new URL(`../../${dir}/`, import.meta.url), { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const path = `${dir}/${entry.name}`;
+      if (path === 'src/skills/sdlc/atomic') continue;
+      if (existsSync(new URL(`../../${path}/SKILL.md`, import.meta.url))) localOnly.push(entry.name);
+      else walk(path);
+    }
+  })('src/skills');
+
+  test('marks the atomic contract table as the factory set', () => {
+    assert.match(atomic, /\*\*factory set\*\*/);
+    assert.ok(atomic.indexOf('**factory set**') < atomic.indexOf(CONTRACTS_START), 'the factory set is named before the table');
+  });
+
+  test('names each skill that stays local-only', () => {
+    const intro = atomic.slice(0, atomic.indexOf(CONTRACTS_START));
+    assert.match(intro, /local-only/);
+    for (const name of localOnly) assert.ok(intro.includes(`\`${name}\``), `the factory set passage does not name ${name} as local-only`);
+  });
+});
+
+describe('README: calling atomic skills from another orchestrator', () => {
+  const ways = section(README, 'Two ways to use katana');
+  const calling = section(ways, 'Calling atomic skills from another orchestrator', 3);
+  const example = section(calling, 'Worked example: a Warp build stage', 4);
+  const rules = flat(calling.slice(0, calling.indexOf('#### Worked example')));
+
+  test('follows the contract table', () => {
+    assert.ok(ways.indexOf('### Calling atomic skills from another orchestrator') > ways.indexOf(CONTRACTS_END));
+  });
+
+  test('states how to bind files, read the result, route, pass answers back, publish and re-enter', () => {
+    assert.match(rules, /\*\*Binding\.\*\*.*<run>.*outside the working tree/);
+    assert.match(rules, /\*\*Reading the result\.\*\*.*last line/);
+    assert.match(rules, /\*\*Routes\.\*\*.*`done`.*`decision needed`.*`blocked`/);
+    assert.match(rules, /\*\*Answers\.\*\*.*`decisions`.*<question> -> <answer> \(<who answered>\)/);
+    assert.match(rules, /\*\*What crosses a stage\.\*\*/);
+    assert.match(rules, /\*\*Re-entry\.\*\*.*from the top.*skip/);
+    assert.match(rules, /\*\*Also\.\*\*.*describe-only.*`Outcome:`/);
+  });
+
+  test('gives the published form of each output that crosses a stage', () => {
+    const crosses = flat(/\*\*What crosses a stage\.\*\*[\s\S]*?(?=\n- \*\*|$)/.exec(calling)?.[0] ?? '');
+    for (const form of [/issue/, /decisions file.*one fenced block.*one issue comment/, /reproduction report.*issue comment/, /ledger.*one PR comment/]) {
+      assert.match(crosses, form);
+    }
+  });
+
+  test('names no orchestrator in its rules, and works a Warp stage through with its gate and routes', () => {
+    assert.doesNotMatch(rules, /warp|blueprint|foreman/i);
+    const stage = flat(example);
+    assert.match(stage, /Warp/);
+    assert.match(stage, /gate/);
+    for (const result of ['`done`', '`decision needed`', '`blocked`']) assert.ok(stage.includes(result), `the stage does not route ${result}`);
+  });
+});
+
 describe('README: the SDLC flow', () => {
   test("draws implement-issue's review loop: fix rounds of address-findings, verify-change and review-change", () => {
     const diagram = README.slice(README.indexOf(FLOW_START), README.indexOf(FLOW_END));
