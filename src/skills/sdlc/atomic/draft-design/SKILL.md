@@ -37,6 +37,9 @@ goes into the draft with its options and a recommendation.
   `(provisional)` line holds only until a person answers. The one question this skill returns,
   `Generate a formal model of this design?`, is settled by a line whose answer is `yes` or `no`: the
   **model answer**.
+  Reads it as published Markdown: one wrapping code fence is removed and a backslash before a punctuation
+  mark is ignored. A non-blank line that is not `<question> -> <answer> (<who answered>)` ends the run
+  `blocked: decisions is malformed`.
 - **`tool`** (optional): the value of the `Formal model:` line, passed on to `formal-model`.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
@@ -73,6 +76,7 @@ Ends with exactly one result, as the last line of its reply.
   - `missing model`: the model answer is `yes` and no `model` was passed.
   - `missing codebase-design` or `missing formal-model`: a skill it needs is not deployed.
   - `output overwrites <input>`: a port is the path of one of the inputs.
+  - `decisions is malformed`: a line of `decisions` is not an answer line.
   - `formal-model: <reason>`: `formal-model` ended `blocked`.
 
 ## Steps

@@ -19,6 +19,9 @@ and writes files, and its caller publishes them.
   `<question> -> <answer> (<who answered>)`. A line answering a question this skill returned earlier
   settles it. When a question has several lines, the last one holds; a `(provisional)` line holds only
   until a person answers.
+  Reads it as published Markdown: one wrapping code fence is removed and a backslash before a punctuation
+  mark is ignored. A non-blank line that is not `<question> -> <answer> (<who answered>)` ends the run
+  `blocked: decisions is malformed`.
 - **`area-notes`** (optional): the path of the area notes `survey-area` wrote.
 - **`restatement`** (optional): the path of the restatement `restate-input` wrote.
 - **`sources`** (optional): the paths of the documents the facts come from.
@@ -72,6 +75,7 @@ Ends with exactly one result, as the last line of its reply.
   - `missing <input>`: a required input is absent or unreadable, or no `output` or `prd` was passed.
   - `missing design`: `deferred` is not `yes` and no `design` was passed.
   - `output overwrites <input>`: a port is the path of one of the inputs.
+  - `decisions is malformed`: a line of `decisions` is not an answer line.
   - `draft-design: <reason>`: `draft-design` ended `blocked`.
 
 ## Steps

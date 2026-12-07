@@ -28,6 +28,9 @@ passes their edits back in `decisions`.
 - **`decisions`** (optional): the path of the run's decisions file, one line per settled answer:
   `<question> -> <answer> (<who answered>)`. Edits to an earlier breakdown (merge, split, a blocking
   edge, a requirement left uncovered with its reason) are applied as given.
+  Reads it as published Markdown: one wrapping code fence is removed and a backslash before a punctuation
+  mark is ignored. A non-blank line that is not `<question> -> <answer> (<who answered>)` ends the run
+  `blocked: decisions is malformed`.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
@@ -45,8 +48,8 @@ Ends with exactly one result, as the last line of its reply.
   cover or leave uncovered.
 - `decision needed`: none. A choice the inputs leave open (a seam no listed one reaches, a requirement
   no slice covers) is marked in the breakdown, where the caller's person settles it.
-- `blocked`: `blocked: <reason>`: `missing <input>`, or `output overwrites <input>` when `output` is
-  the path of one of the inputs.
+- `blocked`: `blocked: <reason>`: `missing <input>`, `decisions is malformed`, or `output overwrites <input>` when
+  `output` is the path of one of the inputs.
 
 ## Steps
 
