@@ -50,6 +50,7 @@ describe('check-ready', () => {
     const review = section('Spec review');
     assert.match(review, /`expected behaviour unsourced`/);
     assert.match(review, /neither the report, the docs nor the tests/);
+    assert.match(review, /The item's drafted sections do not back themselves/);
   });
 
   test('MEI-254 AC4: with no reason holding, review is not required', () => {
@@ -58,7 +59,7 @@ describe('check-ready', () => {
 
   test('MEI-254 AC5: an item that is not a bug gets no Spec review: line', () => {
     assert.match(section('Results'), /After `Bug: yes` only, `Spec review:/);
-    assert.match(section('Spec review'), /^### 6\. Spec review Only for a bug/);
+    assert.match(section('Spec review'), /Only after `Bug: yes`\./);
   });
 
   test('MEI-254 AC7: the README contract row names the new inputs and the Spec review: line', () => {

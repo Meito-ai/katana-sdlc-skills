@@ -188,11 +188,11 @@ dependencies:
   - .claude/skills/check-ready
   - .claude/skills/check-ready/SKILL.md
   deployed_file_hashes:
-    .agents/skills/check-ready/SKILL.md: sha256:cf4e4f9052e1a481431d8d82f4d43fa1f85653cd9ae76f82692027e45c520818
-    .claude/skills/check-ready/SKILL.md: sha256:cf4e4f9052e1a481431d8d82f4d43fa1f85653cd9ae76f82692027e45c520818
+    .agents/skills/check-ready/SKILL.md: sha256:29d84ad4e5189e6e4795d11131fccdb817013378eca3d26506d59f77d36c4834
+    .claude/skills/check-ready/SKILL.md: sha256:29d84ad4e5189e6e4795d11131fccdb817013378eca3d26506d59f77d36c4834
   source: local
   local_path: ./src/skills/sdlc/atomic/check-ready
-  content_hash: sha256:7ca36d3b6745d9b38297a1fba2e66ef0b2b1aded456ac2ef5423e5eb5eb500a0
+  content_hash: sha256:2fd895eac17a6a1936e4cc2d83b07f5953ddd81f46e4edfd9b1b625bc3af77b4
   is_dev: true
 - repo_url: _local/clone-code-repos
   name: clone-code-repos
@@ -1756,7 +1756,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/check-ready
   active_owner: ./src/skills/sdlc/atomic/check-ready
-  content_hash: sha256:cf4e4f9052e1a481431d8d82f4d43fa1f85653cd9ae76f82692027e45c520818
+  content_hash: sha256:29d84ad4e5189e6e4795d11131fccdb817013378eca3d26506d59f77d36c4834
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/clone-code-repos
@@ -3709,7 +3709,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/check-ready
   active_owner: ./src/skills/sdlc/atomic/check-ready
-  content_hash: sha256:cf4e4f9052e1a481431d8d82f4d43fa1f85653cd9ae76f82692027e45c520818
+  content_hash: sha256:29d84ad4e5189e6e4795d11131fccdb817013378eca3d26506d59f77d36c4834
 - kind: project-relative
   target: claude
   value: .claude/skills/clone-code-repos

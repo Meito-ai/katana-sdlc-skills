@@ -29,8 +29,8 @@ completing the item to intake.
   and a backslash before a punctuation mark is ignored. A non-blank line that is not `<question> ->
   <answer> (<who answered>)`, where `(provisional)` may stand for who answered, ends the run `blocked:
   decisions is malformed`.
-- **`area-notes`** (optional): the path of the area notes `survey-area` wrote: the docs and tests in
-  the bug's area.
+- **`area-notes`** (optional): the path of the area notes `survey-area` wrote: the knowledge base,
+  code and tests in the area.
 - **`reproduction`** (optional): the path of the reproduction report `reproduce-bug` wrote.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
@@ -102,16 +102,17 @@ backslash escapes: published Markdown stores `[add bound]` as `\[add bound\]`, a
 
 ### 6. Spec review
 
-Only for a bug: an item with a `Severity:` line or a `bug` label. Spec review is **required** for each
-reason that holds, named in the parentheses and separated by `; `:
+Only after `Bug: yes`. Spec review is **required** for each reason that holds, named in the parentheses
+and separated by `; `:
 
 - `provisional: <question>`, for each question in `decisions` whose last line is `(provisional)`: a
   recommendation no person has confirmed yet.
 - `expected behaviour unsourced`, when the behaviour the fix is held to is backed by neither the report,
-  the docs nor the tests. The report is the item's own account of the bug and its `## Sources`, and the
-  expected output in `reproduction`. The docs and the tests are what `area-notes` read: a glossary
-  term, a recorded decision, a test or an already-works match that states that behaviour. A
-  `(provisional)` answer backs nothing.
+  the docs nor the tests. The report is the reporter's own words: the report the item quotes or its
+  `## Sources` cites, and the expected output in `reproduction`. The item's drafted sections do not back
+  themselves. The docs and the tests are what `area-notes` read: a glossary term, a recorded decision,
+  a test or an already-works match that states that behaviour; without `area-notes`, only the report
+  can back it. A `(provisional)` answer backs nothing.
 
 When no reason holds, `Spec review: not required`.
 
