@@ -32,8 +32,11 @@ goes into the draft with its options and a recommendation.
 - **`area-notes`** (optional): the path of the area notes `survey-area` wrote: where reading the code
   starts.
 - **`adrs`** (optional): the paths of the accepted ADRs, and those proposed on the branch.
-- **`formal-model`** (optional): `yes` or `no`: whether to generate a formal model. Settles the one
-  question this skill can return.
+- **`decisions`** (optional): the path of the run's decisions file, one line per settled answer:
+  `<question> -> <answer> (<who answered>)`. When a question has several lines, the last one holds; a
+  `(provisional)` line holds only until a person answers. The one question this skill returns,
+  `Generate a formal model of this design?`, is settled by a line whose answer is `yes` or `no`: the
+  **model answer**.
 - **`tool`** (optional): the value of the `Formal model:` line, passed on to `formal-model`.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
@@ -42,7 +45,7 @@ A missing or unreadable required input ends the run as `blocked: missing <input>
 
 - **`output`** (required): the path the [design draft](#design-draft) is written to.
 - **`model`** (optional): a directory for the draft `formal-model` checks (`design.md`), its report
-  (`report.md`) and the model's files. Required when `formal-model` is `yes`.
+  (`report.md`) and the model's files. Required when the model answer is `yes`.
 
 Writes its ports only on `done`, overwriting any file there, and no other file. A run that ends otherwise
 removes whatever it wrote into `model`.
@@ -53,21 +56,21 @@ Ends with exactly one result, as the last line of its reply.
 
 - `done`: `done: <output>`, the design draft, open choices included.
 - `decision needed`: when the design involves concurrency, distributed state, a protocol or a state
-  machine whose invariants tests can't cover well, and no `formal-model` input was passed. This is the
+  machine whose invariants tests can't cover well, and `decisions` holds no model answer. This is the
   only `decision needed` this skill returns, and it comes before anything is drafted. Nothing is
   written. The reply names the trigger in the code's words and what a model would check:
 
   ```
-  decision needed: Generate a formal model of this design? <the trigger, and what a model would check>
   Options: yes | no
   Recommendation: <option> - <why>
+  decision needed: Generate a formal model of this design? <the trigger, and what a model would check>
   ```
 
-  The caller runs the skill again with `formal-model` set to the answer. The modelling tool is the
-  `tool` input, and TLA+ without one.
+  The caller adds the answer to `decisions` and runs the skill again. The modelling tool is the `tool`
+  input, and TLA+ without one.
 - `blocked`: `blocked: <reason>`:
   - `missing <input>`: a required input is absent or unreadable, or no `output` was passed.
-  - `missing model`: `formal-model` is `yes` and no `model` was passed.
+  - `missing model`: the model answer is `yes` and no `model` was passed.
   - `missing codebase-design` or `missing formal-model`: a skill it needs is not deployed.
   - `output overwrites <input>`: a port is the path of one of the inputs.
   - `formal-model: <reason>`: `formal-model` ended `blocked`.
@@ -77,7 +80,7 @@ Ends with exactly one result, as the last line of its reply.
 ### 1. Preconditions
 
 In this order, ending the run at the first that fails: a missing required input or `output`; a port
-that is one of the inputs; `formal-model: yes` without `model`; `codebase-design` not deployed.
+that is one of the inputs; a model answer of `yes` without `model`; `codebase-design` not deployed.
 
 ### 2. Read
 
@@ -87,8 +90,8 @@ from the area notes. Note the seams that exist today and the tests at them: they
 ### 3. Formal model question
 
 Decide whether the design involves concurrency, distributed state, a protocol or a state machine whose
-invariants tests can't cover well. When it does and `formal-model` was not passed, end with the
-`decision needed` above. With `formal-model: no`, or with no trigger, draft no model.
+invariants tests can't cover well. When it does and `decisions` holds no model answer, end with the
+`decision needed` above. With a model answer of `no`, or with no trigger, draft no model.
 
 ### 4. Draft
 
@@ -109,7 +112,7 @@ In `codebase-design`'s vocabulary, draft each part of the [design draft](#design
 
 ### 5. Formal model
 
-Only with `formal-model: yes`: follow [model.md](model.md).
+Only with a model answer of `yes`: follow [model.md](model.md).
 
 ### 6. Write
 

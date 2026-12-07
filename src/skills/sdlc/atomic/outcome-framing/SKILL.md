@@ -16,9 +16,10 @@ belong to whatever called it.
 
 - **`epic`** (required): the path of a file holding the epic's title on its first line and its
   description after it. One epic per run.
-- **`answers`** (optional): the path of a file with one `<question> -> <answer>` line for each
-  `decision needed` an earlier run returned. A question answered there is not returned again, and the
-  answer decides the node.
+- **`decisions`** (optional): the path of the run's decisions file, one line per settled answer:
+  `<question> -> <answer> (<who answered>)`. A line answering a question this skill returned earlier
+  settles it, and decides the node. When a question has several lines, the last one holds; a `(provisional)` line holds only
+  until a person answers.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
@@ -38,17 +39,17 @@ Ends with exactly one result, as the last line of its reply.
   written. The reply gives the question, its options and a recommendation:
 
   ```
-  decision needed: <question>
   Options: <option A> | <option B>
   Recommendation: <option> - <why>
+  decision needed: <question>
   ```
 
   Only two questions exist: a node of the [type tree](#1-type) the epic does not answer, and what the
   epic unlocks when it states no beneficiary. One question per run, the first in tree order; the
-  caller runs the skill again with the answer in `answers`, and the next question, if any, comes back
-  the same way.
+  caller adds the answer to `decisions` and runs the skill again, and the next question, if any,
+  comes back the same way.
 - `blocked`: `blocked: <reason>`: `missing epic`, `missing output`, an `epic` file that is empty, or
-  `output overwrites <input>` when `output` is the path of `epic` or `answers`.
+  `output overwrites <input>` when `output` is the path of `epic` or `decisions`.
 
 ## Scope
 
@@ -80,7 +81,7 @@ End-of-life work splits on what the date does: if something stops working or a c
 after the date → Compliance; if it only stops receiving patches → Tech (security).
 
 When the epic does not tell you a node's answer (is that contract clause binding? would users feel
-this latency?) and `answers` does not either, return `decision needed` with that node's question and
+this latency?) and `decisions` does not either, return `decision needed` with that node's question and
 its two candidate types, rather than a guess.
 
 A **mixed** epic (users get faster checkout _and_ the team gets independent deploys) answers yes at
@@ -128,7 +129,7 @@ keeps its framing: acknowledge it and sharpen the measure.
 ### 5. Success measures
 
 Every epic leaves with at least one measure, in the shape the type's file gives. Each measure uses only
-facts found in the epic or given in `answers`; every gap becomes a placeholder the team fills
+facts found in the epic or given in `decisions`; every gap becomes a placeholder the team fills
 (`[add KPI]`, `[add baseline]`, `[add target]`, `[add service]`, `[add fitness function]`,
 `[add obligation]`, `[add deadline]`, `[add evidence]`).
 

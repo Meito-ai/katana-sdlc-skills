@@ -40,7 +40,6 @@ reads files and writes files, and its caller publishes them.
 - **`adrs`** (optional): the paths of the accepted ADRs.
 - **`deferred`** (optional): `yes` when the design is left to the engineer who refines the issue
   later; `no` by default.
-- **`formal-model`** (optional): `yes` or `no`, passed on to `draft-design`.
 - **`type`** (optional): `product`, `tech`, `compliance` or `bug`, for the type label. A bug is always
   `bug`; a slice has none.
 - **`current-labels`** (optional): the issue's labels now, comma-separated. Empty for a new issue.
@@ -74,9 +73,9 @@ Ends with exactly one result, as the last line of its reply.
   recommendation:
 
   ```
-  decision needed: <question>
   Options: <option A> | <option B>
   Recommendation: <option> - <why>
+  decision needed: <question>
   ```
 
   Two questions exist. A bug whose observed behaviour fits two [severity](severity.md) levels: the
@@ -130,7 +129,7 @@ Fill each section of the [issue template](issue-template.md), following its sect
 - **Deferred**: `## Key interfaces` holds only `[add key interfaces]` and `## Testing seams` only
   `[add testing seams]`. Draft no formal model.
 - Otherwise, run `draft-design` with `item` set to the slice, the reproduction or `decisions` (whichever
-  the issue is drafted from), `prd`, `area-notes`, `adrs`, `formal-model` when passed, `output` at
+  the issue is drafted from), `prd`, `area-notes`, `adrs`, `decisions`, `output` at
   `<design>/design.md` and `model` at `<design>/model/`. Its result routes the run:
   - `done`: take its key interfaces, testing seams, rollout and new criteria into the body. A slice's
     approved seams are binding: a seam the draft adds beyond them stays an open choice in the draft.
