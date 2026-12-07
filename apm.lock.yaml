@@ -81,28 +81,32 @@ dependencies:
   - .agents/skills/bug-intake/LICENSE-mattpocock-skills
   - .agents/skills/bug-intake/SKILL.md
   - .agents/skills/bug-intake/matches.md
+  - .agents/skills/bug-intake/publish.md
   - .agents/skills/bug-intake/resuming.md
   - .agents/skills/bug-intake/unconfirmed.md
   - .claude/skills/bug-intake
   - .claude/skills/bug-intake/LICENSE-mattpocock-skills
   - .claude/skills/bug-intake/SKILL.md
   - .claude/skills/bug-intake/matches.md
+  - .claude/skills/bug-intake/publish.md
   - .claude/skills/bug-intake/resuming.md
   - .claude/skills/bug-intake/unconfirmed.md
   deployed_file_hashes:
     .agents/skills/bug-intake/LICENSE-mattpocock-skills: sha256:ea3c7bfcebe8c501f7c03c9f732c6a7b89a6e499362c0f370a5cc5edff64c1c7
-    .agents/skills/bug-intake/SKILL.md: sha256:32e2a5e8fbc458eb6d0272fc2eb736ecf5a62a0152c4f9abc76c248be46dfa38
+    .agents/skills/bug-intake/SKILL.md: sha256:a010e5acad396e08dd714eec0ae5fa73154872e4d23e533b431d75c6ecf72b81
     .agents/skills/bug-intake/matches.md: sha256:9fcecf3eeb50d3187fc0b22742d5626dcf9852a37b7199b5664359ff19947a51
+    .agents/skills/bug-intake/publish.md: sha256:07a7138674e866251d59e43bca0975470d7698db9093ed749d0730d317ae6329
     .agents/skills/bug-intake/resuming.md: sha256:d630160fade48ec39f8ca13b9d0c6630fcbe0881bf3d49e5e02bc0a48f489eac
     .agents/skills/bug-intake/unconfirmed.md: sha256:680d0c653cf37e44f9d438461c4d0d09b5d0f93de9b1e097d40be5afd2d6a695
     .claude/skills/bug-intake/LICENSE-mattpocock-skills: sha256:ea3c7bfcebe8c501f7c03c9f732c6a7b89a6e499362c0f370a5cc5edff64c1c7
-    .claude/skills/bug-intake/SKILL.md: sha256:32e2a5e8fbc458eb6d0272fc2eb736ecf5a62a0152c4f9abc76c248be46dfa38
+    .claude/skills/bug-intake/SKILL.md: sha256:a010e5acad396e08dd714eec0ae5fa73154872e4d23e533b431d75c6ecf72b81
     .claude/skills/bug-intake/matches.md: sha256:9fcecf3eeb50d3187fc0b22742d5626dcf9852a37b7199b5664359ff19947a51
+    .claude/skills/bug-intake/publish.md: sha256:07a7138674e866251d59e43bca0975470d7698db9093ed749d0730d317ae6329
     .claude/skills/bug-intake/resuming.md: sha256:d630160fade48ec39f8ca13b9d0c6630fcbe0881bf3d49e5e02bc0a48f489eac
     .claude/skills/bug-intake/unconfirmed.md: sha256:680d0c653cf37e44f9d438461c4d0d09b5d0f93de9b1e097d40be5afd2d6a695
   source: local
   local_path: ./src/skills/sdlc/flows/bug-intake
-  content_hash: sha256:8fb3d1c5c625af901b10443f0a730faf80080b1ca8c28c814ce54fa762b837be
+  content_hash: sha256:51413e851238444b86e3ae331e684ade4b12fd9815249b42b5a7d9ac7008d199
   is_dev: true
 - repo_url: _local/build-issue
   name: build-issue
@@ -1577,7 +1581,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/bug-intake
   active_owner: ./src/skills/sdlc/flows/bug-intake
-  content_hash: sha256:32e2a5e8fbc458eb6d0272fc2eb736ecf5a62a0152c4f9abc76c248be46dfa38
+  content_hash: sha256:a010e5acad396e08dd714eec0ae5fa73154872e4d23e533b431d75c6ecf72b81
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/bug-intake/matches.md
@@ -1587,6 +1591,15 @@ deployments:
   - ./src/skills/sdlc/flows/bug-intake
   active_owner: ./src/skills/sdlc/flows/bug-intake
   content_hash: sha256:9fcecf3eeb50d3187fc0b22742d5626dcf9852a37b7199b5664359ff19947a51
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/bug-intake/publish.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/flows/bug-intake
+  active_owner: ./src/skills/sdlc/flows/bug-intake
+  content_hash: sha256:07a7138674e866251d59e43bca0975470d7698db9093ed749d0730d317ae6329
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/bug-intake/resuming.md
@@ -3512,7 +3525,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/bug-intake
   active_owner: ./src/skills/sdlc/flows/bug-intake
-  content_hash: sha256:32e2a5e8fbc458eb6d0272fc2eb736ecf5a62a0152c4f9abc76c248be46dfa38
+  content_hash: sha256:a010e5acad396e08dd714eec0ae5fa73154872e4d23e533b431d75c6ecf72b81
 - kind: project-relative
   target: claude
   value: .claude/skills/bug-intake/matches.md
@@ -3522,6 +3535,15 @@ deployments:
   - ./src/skills/sdlc/flows/bug-intake
   active_owner: ./src/skills/sdlc/flows/bug-intake
   content_hash: sha256:9fcecf3eeb50d3187fc0b22742d5626dcf9852a37b7199b5664359ff19947a51
+- kind: project-relative
+  target: claude
+  value: .claude/skills/bug-intake/publish.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/flows/bug-intake
+  active_owner: ./src/skills/sdlc/flows/bug-intake
+  content_hash: sha256:07a7138674e866251d59e43bca0975470d7698db9093ed749d0730d317ae6329
 - kind: project-relative
   target: claude
   value: .claude/skills/bug-intake/resuming.md
