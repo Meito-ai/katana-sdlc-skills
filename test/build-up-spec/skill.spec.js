@@ -120,8 +120,8 @@ describe('build-up-spec runs the atomic skills', () => {
     }
   });
 
-  test('R5, R12: a bug given as an idea is handed off on restate-input\'s blocked result', () => {
-    assert.match(step(BUILD_UP_SPEC, '3. Restate'), /`blocked: not a feature`: the input reports a bug\. Hand it off, as \[handoff\.md\]/);
+  test('R5, R12: a bug given as an idea stops on restate-input\'s blocked result', () => {
+    assert.match(step(BUILD_UP_SPEC, '3. Restate'), /`blocked: not a feature`: the input reports a bug\. Stop and point the user to `bug-intake`/);
   });
 
   test('R6: the run folder is a fresh temporary directory outside the working tree, holding every port', () => {

@@ -14,7 +14,7 @@ Turn a **bug report** (something that worked, or should work, and doesn't) into 
 agent session can fix and verify, in `draft-issue`'s [issue template](../draft-issue/issue-template.md)
 with criteria under its [EARS rules](../draft-issue/ears.md). Intake ends at the **reproduction**: the
 root cause and the fix belong to the implementer (`diagnosing-bugs`, when installed). A feature
-request or an improvement is `build-up-spec`'s work: the run hands it over, as [handoff.md](handoff.md) says.
+request or an improvement is `build-up-spec`'s work: say so, and point the user to it.
 
 Every statement is **sourced** (the report, the reproduction, the code, the knowledge base, or the
 user's answer); a gap becomes a **placeholder** (`[add version]`, …).
@@ -53,7 +53,7 @@ picks, the reporter's replies on a resumed run. Every statement drafted from it 
 
 ## 1. Read the input
 
-Create the [run folder](#run-folder), or take the one a caller passes, as [handoff.md](handoff.md) says, and
+Create the [run folder](#run-folder), or take the one a caller passes, as [run-folder.md](run-folder.md) says, and
 write what the user gave to `<run>/input.md`:
 
 - **Free text**: the report.
@@ -70,7 +70,8 @@ write what the user gave to `<run>/input.md`:
 Run `restate-input` with `kind` set to `bug`. Route on its result:
 
 - `done`: go on. The spec gate shows the restatement, if it opens.
-- `blocked: not a bug`: the report asks for a feature. Hand it off, as [handoff.md](handoff.md) says.
+- `blocked: not a bug`: the report asks for a feature. Stop and point the user to `build-up-spec`, as
+  above.
 
 ## 3. Survey the area
 
@@ -167,5 +168,5 @@ temporary directory outside the working tree, created in step 1 with
 triage notes live in the tracker once posted, and resuming reads the tracker.
 
 Remove it (`rm -rf <run>`) at every end of the run: after publishing, after handing the issue back as
-text, after closing the report as a duplicate, and at any stop, unless `build-up-spec` takes it over at a hand-off. A run abandoned
+text, after closing the report as a duplicate, and at any stop. A run abandoned
 mid-conversation leaves its folder to the operating system.

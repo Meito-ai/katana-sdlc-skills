@@ -18,7 +18,7 @@ This skill is the flow; atomic katana skills do the work between its gates. The 
 preview (step 8); elsewhere only a stop and the hand-off speak.
 
 One run shapes one feature: product, tech or compliance work. A bug (something broken) is out of
-scope: the run hands it to `bug-intake`, as [handoff.md](handoff.md) says.
+scope. Say so, and point the user to `bug-intake` (`/bug-intake <report>`).
 
 ## Requirements
 
@@ -44,7 +44,7 @@ A step lists only the results it routes itself: otherwise `done` goes on to the 
 Check that every skill above is deployed (`.claude/skills/<name>/` or `.agents/skills/<name>/`), and
 name any missing one with the line that installs it, so a partly upgraded install stops before its first
 step. Resolve the tracker's adapter as `issue-tracker` says,
-and create the run folder, or take the one a caller passes, as [handoff.md](handoff.md) says.
+and create the run folder, or take the one a caller passes, as [run-folder.md](run-folder.md) says.
 
 Sort what the user gave into `<run>/input.md`:
 
@@ -81,7 +81,7 @@ Run `restate-input` with `kind` set to `idea`. Route on its result:
 - `done`: grilling's first round opens with this list: the problem, its type with its rationale, each
   fact with its source and each gap as a placeholder, for the user to strike. A type written `open` is a
   question for that round.
-- `blocked: not a feature`: the input reports a bug. Hand it off, as [handoff.md](handoff.md) says.
+- `blocked: not a feature`: the input reports a bug. Stop and point the user to `bug-intake`, as above.
 
 ## 4. Grill
 
@@ -150,6 +150,5 @@ temporary directory outside the working tree, created in step 1 with
 `mktemp -d "${TMPDIR:-/tmp}/katana-build-up-spec.XXXXXX"`. Nothing in it outlives the run.
 
 Remove it (`rm -rf <run>`) at every end of the run: after publishing, after handing the item back as
-text, after closing it as a duplicate, and at any stop, unless `slice-spec` takes it over at the hand-off, or
-`bug-intake` at a hand-off to it.
+text, after closing it as a duplicate, and at any stop, unless `slice-spec` takes it over at the hand-off.
 A run abandoned mid-conversation leaves its folder to the operating system.
