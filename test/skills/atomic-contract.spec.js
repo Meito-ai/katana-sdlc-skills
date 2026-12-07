@@ -72,6 +72,12 @@ const RUN_DIRECTORY = /\brun-dir\b|\brun director(?:y|ies)\b/i;
 /** The first line of an input or a port says whether the caller must pass it (AC4). */
 const MARKED = /\*\*(?:required|optional)\*\*|\((?:required|optional)\)|\b(?:required|optional)\b/i;
 
+/** Warp, and the concepts only Warp has (rule AC6). katana's own term "factory repo" is none of them. */
+const WARP_WORDING = [/\bwarp\b/i, /\bfactory\.yaml\b/i, /\bforeman\b/i, /\bblueprints?\b/i];
+
+/** Inputs that carry an answer to a `decision needed`: `decisions` replaces them (rule AC4). */
+const ANSWER_INPUT_NAMES = ['answers', 'formal-model'];
+
 /** An Outputs section with no list item says the skill has no port (AC4). */
 const NO_PORTS = /\b(?:none|no (?:port|output)s?)\b/i;
 
@@ -95,6 +101,24 @@ function statesOnly(body, sentence, restated) {
 /** The list items of a section body, each with its continuation lines. */
 function listItems(body) {
   return body.split(/\n(?=[-*] )/).filter((item) => /^[-*] /.test(item));
+}
+
+/** The name an input or a port is listed under, from the first backticked word of its list item. */
+function itemName(item) {
+  return /^[-*]\s*(?:\*\*)?`([^`]+)`/.exec(item)?.[1];
+}
+
+/** Whether a Results section lists a `decision needed` the skill can actually end with. */
+function canAsk(results) {
+  const item = listItems(results).find((entry) => /^[-*] `decision needed`/.test(entry));
+  return item !== undefined && !/^[-*] `decision needed`:\s*none\b/i.test(item);
+}
+
+/** The lines of every fenced block in `text` that holds a `decision needed:` line, trimmed and non-empty. */
+function decisionBlocks(text) {
+  return [...text.matchAll(/```[^\n]*\n([\s\S]*?)```/g)]
+    .map(([, body]) => body.split('\n').map((line) => line.trim()).filter(Boolean))
+    .filter((lines) => lines.some((line) => line.startsWith('decision needed:')));
 }
 
 /** The body of the `## <title>` section, or undefined. */
@@ -121,6 +145,18 @@ export function atomicViolations(text, { flows = flowNames } = {}) {
     'AC3 calls a flow',
     flows.flatMap((flow) => wordingIn(prose, [new RegExp(`(?<![\\w-])${flow}(?![\\w-])`, 'i')])),
   );
+
+  add('AC6 names Warp or a Warp-only concept', wordingIn(prose, WARP_WORDING));
+
+  for (const lines of decisionBlocks(prose)) {
+    const at = (prefix) => lines.findIndex((line) => line.startsWith(prefix));
+    const [options, recommendation, question] = [at('Options:'), at('Recommendation:'), at('decision needed:')];
+    if (question !== lines.length - 1) {
+      problems.push({ rule: 'AC2 a decision needed block does not end with its decision needed: line', wording: lines[lines.length - 1] });
+    } else if (options === -1 || recommendation === -1 || !(options < recommendation && recommendation < question)) {
+      problems.push({ rule: 'AC1 a decision needed block lacks Options:, Recommendation: and decision needed: in that order', wording: lines.join(' / ') });
+    }
+  }
 
   const inputs = section(prose, 'Inputs');
   if (inputs === undefined) {
@@ -160,6 +196,20 @@ export function atomicViolations(text, { flows = flowNames } = {}) {
   if (results === undefined) {
     problems.push({ rule: 'AC4 lacks a Results section', wording: '## Results' });
   } else {
+    if (canAsk(results)) {
+      if (decisionBlocks(results).length === 0) {
+        problems.push({ rule: 'AC1 can end decision needed but shows no Options:, Recommendation:, decision needed: block', wording: '## Results' });
+      }
+      const items = inputs === undefined ? [] : listItems(inputs);
+      if (!items.some((item) => itemName(item) === 'decisions')) {
+        problems.push({ rule: 'AC4 can end decision needed but lacks a decisions input', wording: '## Inputs' });
+      }
+      for (const item of items.filter((entry) => itemName(entry) !== 'decisions')) {
+        if (ANSWER_INPUT_NAMES.includes(itemName(item))) {
+          problems.push({ rule: 'AC4 takes an answer through an input other than decisions', wording: item.split('\n')[0] });
+        }
+      }
+    }
     for (const result of ['done', 'decision needed', 'blocked']) {
       if (!results.includes(`\`${result}\``)) {
         problems.push({ rule: `AC4 Results does not name \`${result}\``, wording: '## Results' });
@@ -203,10 +253,28 @@ const GOOD = [
   RESULT_SENTENCE,
   '',
   '- `done`: with output paths.',
-  '- `decision needed`: a question, options and a recommendation.',
+  '- `decision needed`: none. Every choice is settled by an input.',
   '- `blocked`: a reason.',
   '',
 ].join('\n');
+
+/** A skill that can end `decision needed`: it reads `decisions` and shows its block, result line last. */
+const ASKS = GOOD.replace(
+  '- `pr` (optional): the PR number.',
+  '- `pr` (optional): the PR number.\n- `decisions` (optional): the path of a file of `<question> -> <answer> (<who answered>)` lines; the last line for a question holds.',
+).replace(
+  '- `decision needed`: none. Every choice is settled by an input.',
+  [
+    '- `decision needed`: the PR is ambiguous.',
+    '',
+    '  ```',
+    '  Options: #1 | #2',
+    '  Recommendation: #1 - it is the newer',
+    '  decision needed: Which PR?',
+    '  ```',
+    '',
+  ].join('\n'),
+);
 
 const rules = (text) => atomicViolations(text, { flows: ['implement-issue', 'wsjf'] }).map(({ rule }) => rule);
 const withBody = (extra) => GOOD.replace('# Example\n', `# Example\n\n${extra}\n`);
@@ -314,6 +382,57 @@ describe('the atomic contract spec', () => {
     assert.ok(rules(GOOD.replace(RESULT_SENTENCE, '')).includes(rule));
     assert.ok(rules(GOOD.replace(RESULT_SENTENCE, RESULT_SENTENCE.replace('last line', 'last lines'))).includes(rule));
     assert.ok(rules(GOOD.replace(RESULT_SENTENCE, 'The skill ends with exactly one result, as the last line of its reply.')).includes(rule));
+  });
+
+  test('AC1: passes a skill whose decision needed block is Options, Recommendation, then the result line', () => {
+    assert.deepEqual(atomicViolations(ASKS, { flows: [] }), []);
+  });
+
+  test('AC1: fails when a block lacks Options or Recommendation or has them out of order', () => {
+    const rule = 'AC1 a decision needed block lacks Options:, Recommendation: and decision needed: in that order';
+    assert.ok(rules(ASKS.replace('  Options: #1 | #2\n', '')).includes(rule));
+    assert.ok(rules(ASKS.replace('  Recommendation: #1 - it is the newer\n', '')).includes(rule));
+    const swapped = ASKS.replace('  Options: #1 | #2\n  Recommendation: #1 - it is the newer', '  Recommendation: #1 - it is the newer\n  Options: #1 | #2');
+    assert.ok(rules(swapped).includes(rule));
+  });
+
+  test('AC1: fails a skill that can end decision needed and shows no block', () => {
+    const noBlock = ASKS.replace(/\n {2}```[\s\S]*?```\n/, '\n');
+    assert.ok(rules(noBlock).includes('AC1 can end decision needed but shows no Options:, Recommendation:, decision needed: block'));
+  });
+
+  test('AC2: fails, naming the rule, when the block does not end with its decision needed: line', () => {
+    const rule = 'AC2 a decision needed block does not end with its decision needed: line';
+    const opening = ASKS.replace('  Options: #1 | #2\n  Recommendation: #1 - it is the newer\n  decision needed: Which PR?', '  decision needed: Which PR?\n  Options: #1 | #2\n  Recommendation: #1 - it is the newer');
+    assert.ok(rules(opening).includes(rule));
+    assert.ok(rules(ASKS.replace('decision needed: Which PR?', 'decision needed: Which PR?\n  Pick one.')).includes(rule));
+    assert.ok(!rules(ASKS).includes(rule));
+  });
+
+  test('AC4: fails, naming the rule, when a skill that can end decision needed lacks a decisions input', () => {
+    const rule = 'AC4 can end decision needed but lacks a decisions input';
+    assert.ok(rules(ASKS.replace('`decisions` (optional)', '`context` (optional)')).includes(rule));
+    assert.ok(!rules(GOOD).includes(rule));
+  });
+
+  test('AC4: fails, naming the rule, when a skill takes an answer through answers or formal-model', () => {
+    const rule = 'AC4 takes an answer through an input other than decisions';
+    for (const name of ['answers', 'formal-model']) {
+      const extra = ASKS.replace('## Outputs', `- \`${name}\` (optional): an answer to the question.\n\n## Outputs`);
+      assert.ok(rules(extra).includes(rule), `passed: ${name}`);
+    }
+    assert.ok(!rules(ASKS).includes(rule));
+  });
+
+  test('AC4: a skill whose decision needed is none needs no decisions input', () => {
+    assert.deepEqual(rules(GOOD), []);
+  });
+
+  test('AC6: fails on Warp, factory.yaml, foreman or blueprint, and passes katana\'s "factory repo"', () => {
+    for (const line of ['Warp runs the stage.', 'Read `factory.yaml` first.', 'The foreman calls it.', 'Follow the blueprint.', 'It never names a Warp stage.']) {
+      assert.ok(rules(withBody(line)).includes('AC6 names Warp or a Warp-only concept'), `passed: ${line}`);
+    }
+    assert.deepEqual(rules(withBody('The factory repo holds the shared skills.')), []);
   });
 });
 
