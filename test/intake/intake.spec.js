@@ -41,9 +41,12 @@ describe('AC1: a route hands off without asking', () => {
 });
 
 describe('AC2: the next flow receives the run folder and reuses what still applies', () => {
-  test('hands the run folder and decisions file over, reusing an output only for the same inputs', () => {
-    assert.match(SKILL, /handing it the run folder, its decisions file included/);
-    assert.match(SKILL, /reuses an output already in the folder only when its skill would run with the same inputs, and runs the skill again otherwise/);
+  test('bug-intake and build-up-spec take the run folder, reusing an output only for the same inputs', () => {
+    assert.match(SKILL, /`bug-intake` and `build-up-spec` take the run folder, its decisions file included, and reuse an output\s+already in it only when its skill would run with the same inputs/);
+  });
+
+  test('slice-spec and implement-issue keep their own run folders and start from the item', () => {
+    assert.match(SKILL, /`slice-spec` and `implement-issue` keep\s+their own run folders: they start from the item/);
   });
 
   test('writes current.md for a tracker item, as the flows that refine it in place read', () => {
@@ -109,7 +112,7 @@ describe('AC7: Change needed yes writes the provisional answer, adds the finding
 describe('AC8: a routing loop stops with its question', () => {
   test('an answer step that already ran, or a question already answered, ends blocked: routing loop', () => {
     assert.match(SKILL, /if `decisions` already answers that question, stop with `blocked: routing loop`\s+and name the question/);
-    assert.match(SKILL, /When it has already run in this run, stop with `blocked: routing loop`, naming `Does the requester want an answer or a change\?`/);
+    assert.match(SKILL, /When `<run>\/answer\.md` exists, the step has already run: stop with `blocked: routing\s+loop`, naming `Does the requester want an answer or a change\?`/);
   });
 });
 

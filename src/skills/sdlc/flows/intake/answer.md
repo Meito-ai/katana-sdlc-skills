@@ -19,7 +19,8 @@ Answer one bounded question about this repo, in your reply, with cited findings.
 
 ## Boundaries
 
-- Read-only. Write to no repo, tracker or chat, open no PR or issue, and start no other agent.
+- Read-only. Write to no repo, tracker or chat, open no PR or issue, and start no other agent: give the
+  answer in your reply.
 - Do not implement, and do not grow an answer into a change, however small it looks.
 
 ## End the reply

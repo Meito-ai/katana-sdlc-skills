@@ -11,7 +11,7 @@ metadata:
 
 Hand it any request: free text, an error or bug report, or a tracker item. It decides what the request
 is and runs the flow that fits, so nobody has to pick one. It is the local prototype of a factory's
-intake stage: the same chain, and the same `Route:`, `Goal:` and `Next:` lines.
+intake stage: the same chain, with `triage-request` writing the same `Route:`, `Goal:` and `Next:` lines.
 
 This skill is the flow; atomic katana skills do the work, and leave every question to it. It asks a
 person nothing. A question a skill returns is answered with its recommendation, written to the decisions
@@ -23,7 +23,7 @@ tracker writes are the ones for a duplicate.
 - **`survey-area`, `check-ready` and `triage-request`**, the atomic skills the steps run, and
   **`issue-tracker`**, whose [contract](../issue-tracker/SKILL.md) operations are named below in bold.
   Before step 1, check that each is deployed (`.claude/skills/<name>/` or `.agents/skills/<name>/`);
-  when one is missing, stop and name it, with `/setup-katana-skills` to install it.
+  when one is missing, stop with `blocked: <name> not installed` and `/setup-katana-skills` to install it.
 - **`bug-intake`, `build-up-spec`, `slice-spec` and `implement-issue`**, the flows it hands off to. The
   route decides which one is needed, so step 3 checks that one.
 
@@ -97,18 +97,18 @@ Hand off by route, asking nothing:
 A route that names a flow needs it deployed: when it is not, stop with `blocked: <flow> not installed`
 and the line that installs it, `apm install <flow>@katana`.
 
-**A flow.** Run it in this conversation on the item (its identifier, or the text of `<run>/input.md`),
-handing it the run folder, its decisions file included. The flow reuses an output already in the folder
-only when its skill would run with the same inputs, and runs the skill again otherwise. The run ends
-when the flow does.
+**A flow.** Run it in this conversation on the item (its identifier, or the text of `<run>/input.md`).
+`bug-intake` and `build-up-spec` take the run folder, its decisions file included, and reuse an output
+already in it only when its skill would run with the same inputs. `slice-spec` and `implement-issue` keep
+their own run folders: they start from the item. The run ends when the flow does.
 
-**The answer step.** When it has already run in this run, stop with `blocked: routing loop`, naming
-`Does the requester want an answer or a change?`. Otherwise follow [answer.md](answer.md) and give the
-answer in the reply. Route on its last line:
+**The answer step.** When `<run>/answer.md` exists, the step has already run: stop with `blocked: routing
+loop`, naming `Does the requester want an answer or a change?`. Otherwise follow [answer.md](answer.md),
+write the answer to `<run>/answer.md`, and give it in the reply. Route on its last line:
 
 - `Change needed: no`: the run ends with the answer. A tracker item stays open and uncommented.
 - `Change needed: yes`: append `Does the requester want an answer or a change? -> change (provisional)`
-  to the decisions file, add the answer's findings to `<run>/input.md` under `## Findings`, as a source,
+  to the decisions file, add `<run>/answer.md`'s findings to `<run>/input.md` under `## Findings`, as a source,
   and run `triage-request` again, as step 2 says.
 
 **A duplicate.** `Duplicate of:` names a candidate or a code location. Nobody is asked. For a candidate,

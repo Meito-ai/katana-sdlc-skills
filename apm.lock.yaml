@@ -427,14 +427,14 @@ dependencies:
   - .claude/skills/intake/answer.md
   deployed_file_hashes:
     .agents/skills/intake/LICENSE-warp-factory-examples: sha256:f60affcd96e7e4ca2a23bb8574bfd1cf65081ba279caddd33856ab24b2f24c0c
-    .agents/skills/intake/SKILL.md: sha256:f1ffd59583680879f94ee9dd39207c8936d9b641a8c7ecf1bdd7240c301e0aea
-    .agents/skills/intake/answer.md: sha256:8b4fa853833591c1bbc2866f6a9f047ae86e5c7de3dab164088f4b0c6bb5315a
+    .agents/skills/intake/SKILL.md: sha256:b5e9c06772f12a7ee41d2b388648ce76dc17b47eca09b0fd2c59e8e548a23954
+    .agents/skills/intake/answer.md: sha256:c965d0c142446e84fa5893e0d9aa4be956d0a9313e84145a4cb4e1e05acaa955
     .claude/skills/intake/LICENSE-warp-factory-examples: sha256:f60affcd96e7e4ca2a23bb8574bfd1cf65081ba279caddd33856ab24b2f24c0c
-    .claude/skills/intake/SKILL.md: sha256:f1ffd59583680879f94ee9dd39207c8936d9b641a8c7ecf1bdd7240c301e0aea
-    .claude/skills/intake/answer.md: sha256:8b4fa853833591c1bbc2866f6a9f047ae86e5c7de3dab164088f4b0c6bb5315a
+    .claude/skills/intake/SKILL.md: sha256:b5e9c06772f12a7ee41d2b388648ce76dc17b47eca09b0fd2c59e8e548a23954
+    .claude/skills/intake/answer.md: sha256:c965d0c142446e84fa5893e0d9aa4be956d0a9313e84145a4cb4e1e05acaa955
   source: local
   local_path: ./src/skills/sdlc/flows/intake
-  content_hash: sha256:3caa9dcb38936a5bb95f9c7f6ee061c917581624012ba290ca8c682bd0281753
+  content_hash: sha256:aed9fcbeceb3ab309d1edb6189c7aad246ceb79322ea31b122b80ffe313292d6
   is_dev: true
 - repo_url: _local/issue-tracker
   name: issue-tracker
@@ -2415,7 +2415,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/intake
   active_owner: ./src/skills/sdlc/flows/intake
-  content_hash: sha256:f1ffd59583680879f94ee9dd39207c8936d9b641a8c7ecf1bdd7240c301e0aea
+  content_hash: sha256:b5e9c06772f12a7ee41d2b388648ce76dc17b47eca09b0fd2c59e8e548a23954
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/intake/answer.md
@@ -2424,7 +2424,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/intake
   active_owner: ./src/skills/sdlc/flows/intake
-  content_hash: sha256:8b4fa853833591c1bbc2866f6a9f047ae86e5c7de3dab164088f4b0c6bb5315a
+  content_hash: sha256:c965d0c142446e84fa5893e0d9aa4be956d0a9313e84145a4cb4e1e05acaa955
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/issue-tracker
@@ -4476,7 +4476,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/intake
   active_owner: ./src/skills/sdlc/flows/intake
-  content_hash: sha256:f1ffd59583680879f94ee9dd39207c8936d9b641a8c7ecf1bdd7240c301e0aea
+  content_hash: sha256:b5e9c06772f12a7ee41d2b388648ce76dc17b47eca09b0fd2c59e8e548a23954
 - kind: project-relative
   target: claude
   value: .claude/skills/intake/answer.md
@@ -4485,7 +4485,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/intake
   active_owner: ./src/skills/sdlc/flows/intake
-  content_hash: sha256:8b4fa853833591c1bbc2866f6a9f047ae86e5c7de3dab164088f4b0c6bb5315a
+  content_hash: sha256:c965d0c142446e84fa5893e0d9aa4be956d0a9313e84145a4cb4e1e05acaa955
 - kind: project-relative
   target: claude
   value: .claude/skills/issue-tracker
