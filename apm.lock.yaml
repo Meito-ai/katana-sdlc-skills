@@ -740,7 +740,7 @@ dependencies:
     .agents/skills/setup-katana-skills/agents-block.md: sha256:497c83809c93badfe510946b506a5948ece81406364641d7383f24469828d764
     .agents/skills/setup-katana-skills/bare-clone.md: sha256:fa85203eaf23df1d5a3af15b1103990783bf4969229a8f1f64ef35de594b94c3
     .agents/skills/setup-katana-skills/migrations.md: sha256:c52969dc2043c89087249767434cd8c7026496adc2ba4a1b01ab6b7c8e81fe02
-    .agents/skills/setup-katana-skills/skills.md: sha256:ad3c192deb011ffb5ad9c93d3c9285c02d56c9c009e4d35fa4ec475eb7f08737
+    .agents/skills/setup-katana-skills/skills.md: sha256:aba20e9a8b6d32a4001d11edb461439f87ecc1c3543a242b7c2c637e6fc6cd5a
     .agents/skills/setup-katana-skills/tracker.md: sha256:fea03c8e449ff469b9b8403360b849742d571b157adba50159e351144c544637
     .agents/skills/setup-katana-skills/upstream-pins.md: sha256:56db210c11439a511f758a09794752e5dcc02b891c6c3f44b9f04d0c7f2546c5
     .agents/skills/setup-katana-skills/visual-pr.md: sha256:36f800a42c0fb45c15d5014417b3e3591189b67565c6c427ad96c873d4092859
@@ -748,13 +748,13 @@ dependencies:
     .claude/skills/setup-katana-skills/agents-block.md: sha256:497c83809c93badfe510946b506a5948ece81406364641d7383f24469828d764
     .claude/skills/setup-katana-skills/bare-clone.md: sha256:fa85203eaf23df1d5a3af15b1103990783bf4969229a8f1f64ef35de594b94c3
     .claude/skills/setup-katana-skills/migrations.md: sha256:c52969dc2043c89087249767434cd8c7026496adc2ba4a1b01ab6b7c8e81fe02
-    .claude/skills/setup-katana-skills/skills.md: sha256:ad3c192deb011ffb5ad9c93d3c9285c02d56c9c009e4d35fa4ec475eb7f08737
+    .claude/skills/setup-katana-skills/skills.md: sha256:aba20e9a8b6d32a4001d11edb461439f87ecc1c3543a242b7c2c637e6fc6cd5a
     .claude/skills/setup-katana-skills/tracker.md: sha256:fea03c8e449ff469b9b8403360b849742d571b157adba50159e351144c544637
     .claude/skills/setup-katana-skills/upstream-pins.md: sha256:56db210c11439a511f758a09794752e5dcc02b891c6c3f44b9f04d0c7f2546c5
     .claude/skills/setup-katana-skills/visual-pr.md: sha256:36f800a42c0fb45c15d5014417b3e3591189b67565c6c427ad96c873d4092859
   source: local
   local_path: ./src/skills/setup-katana-skills
-  content_hash: sha256:c6f744b83f5820649e7da3945efc4a8d8c3c00d304ceb095c8d9d47a737ca2ca
+  content_hash: sha256:78c3eb5d3afcdf07b2eca7e4928e0a0a5183e9cbcd43c386690b815cd738db55
   is_dev: true
 - repo_url: _local/slice-spec
   name: slice-spec
@@ -819,6 +819,26 @@ dependencies:
   source: local
   local_path: ./src/skills/sdlc/atomic/triage-design
   content_hash: sha256:35ddb0b3c40af8a614352ec7740c9d7b6c0c602aabcbc1f951fa53625d237dbe
+  is_dev: true
+- repo_url: _local/triage-request
+  name: triage-request
+  version: unknown
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/triage-request
+  - .agents/skills/triage-request/LICENSE-mattpocock-skills
+  - .agents/skills/triage-request/SKILL.md
+  - .claude/skills/triage-request
+  - .claude/skills/triage-request/LICENSE-mattpocock-skills
+  - .claude/skills/triage-request/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/triage-request/LICENSE-mattpocock-skills: sha256:d43c9290f231ed81d8ea34a18822dc480f70dc276e32a1ea6bd4a1868cca262e
+    .agents/skills/triage-request/SKILL.md: sha256:9a4994346b122abb8f7f4f3ca6ec1b31ba03835a9cb83c4e5862d32648061c51
+    .claude/skills/triage-request/LICENSE-mattpocock-skills: sha256:d43c9290f231ed81d8ea34a18822dc480f70dc276e32a1ea6bd4a1868cca262e
+    .claude/skills/triage-request/SKILL.md: sha256:9a4994346b122abb8f7f4f3ca6ec1b31ba03835a9cb83c4e5862d32648061c51
+  source: local
+  local_path: ./src/skills/sdlc/atomic/triage-request
+  content_hash: sha256:5542c177612b00c4e69257919c90eae291ba1374f94430bc63ecfdde4cecdd57
   is_dev: true
 - repo_url: _local/update-docs
   name: update-docs
@@ -3016,7 +3036,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:ad3c192deb011ffb5ad9c93d3c9285c02d56c9c009e4d35fa4ec475eb7f08737
+  content_hash: sha256:aba20e9a8b6d32a4001d11edb461439f87ecc1c3543a242b7c2c637e6fc6cd5a
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/setup-katana-skills/tracker.md
@@ -3188,6 +3208,33 @@ deployments:
   - ./src/skills/sdlc/atomic/triage-design
   active_owner: ./src/skills/sdlc/atomic/triage-design
   content_hash: sha256:8b1bf981695837463af8dee4099c6bc3d65ddf08120d5032c58123ed47e193c5
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/triage-request
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/triage-request
+  active_owner: ./src/skills/sdlc/atomic/triage-request
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/triage-request/LICENSE-mattpocock-skills
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/triage-request
+  active_owner: ./src/skills/sdlc/atomic/triage-request
+  content_hash: sha256:d43c9290f231ed81d8ea34a18822dc480f70dc276e32a1ea6bd4a1868cca262e
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/triage-request/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/triage-request
+  active_owner: ./src/skills/sdlc/atomic/triage-request
+  content_hash: sha256:9a4994346b122abb8f7f4f3ca6ec1b31ba03835a9cb83c4e5862d32648061c51
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/update-docs
@@ -4969,7 +5016,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:ad3c192deb011ffb5ad9c93d3c9285c02d56c9c009e4d35fa4ec475eb7f08737
+  content_hash: sha256:aba20e9a8b6d32a4001d11edb461439f87ecc1c3543a242b7c2c637e6fc6cd5a
 - kind: project-relative
   target: claude
   value: .claude/skills/setup-katana-skills/tracker.md
@@ -5141,6 +5188,33 @@ deployments:
   - ./src/skills/sdlc/atomic/triage-design
   active_owner: ./src/skills/sdlc/atomic/triage-design
   content_hash: sha256:8b1bf981695837463af8dee4099c6bc3d65ddf08120d5032c58123ed47e193c5
+- kind: project-relative
+  target: claude
+  value: .claude/skills/triage-request
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/triage-request
+  active_owner: ./src/skills/sdlc/atomic/triage-request
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/triage-request/LICENSE-mattpocock-skills
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/triage-request
+  active_owner: ./src/skills/sdlc/atomic/triage-request
+  content_hash: sha256:d43c9290f231ed81d8ea34a18822dc480f70dc276e32a1ea6bd4a1868cca262e
+- kind: project-relative
+  target: claude
+  value: .claude/skills/triage-request/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/triage-request
+  active_owner: ./src/skills/sdlc/atomic/triage-request
+  content_hash: sha256:9a4994346b122abb8f7f4f3ca6ec1b31ba03835a9cb83c4e5862d32648061c51
 - kind: project-relative
   target: claude
   value: .claude/skills/update-docs
