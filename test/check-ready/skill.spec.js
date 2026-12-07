@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 
 import { skill } from '../helpers/skill-text.js';
@@ -24,6 +25,49 @@ describe('check-ready', () => {
   test('R27: does not block on a blocker it is told to ignore', () => {
     assert.match(section('Inputs'), /\*\*`ignore-blockers`\*\* \(optional\)/);
     assert.match(section('Blockers'), /except those in `ignore-blockers`/);
+  });
+
+  test('MEI-254 AC1: a bug ready to build carries a Spec review: line, after the Bug: line', () => {
+    const results = section('Results');
+    const bug = results.indexOf('`Bug: yes`');
+    for (const line of ['Spec review: required (<reasons>)', 'Spec review: not required']) {
+      const at = results.indexOf(`\`${line}\``);
+      assert.ok(at > bug && bug !== -1, `no ${line} after the Bug: line`);
+    }
+  });
+
+  test('MEI-254 AC2: a provisional answer in decisions makes review required, named as a reason', () => {
+    assert.match(section('Inputs'), /\*\*`decisions`\*\* \(optional\)/);
+    const review = section('Spec review');
+    assert.match(review, /whose last line is `\(provisional\)`/);
+    assert.match(review, /`provisional: <question>`/);
+  });
+
+  test('MEI-254 AC3: an expected behaviour that neither the report, the docs nor the tests back makes review required', () => {
+    for (const input of ['area-notes', 'reproduction']) {
+      assert.match(section('Inputs'), new RegExp(`\\*\\*\`${input}\`\\*\\* \\(optional\\)`));
+    }
+    const review = section('Spec review');
+    assert.match(review, /`expected behaviour unsourced`/);
+    assert.match(review, /neither the report, the docs nor the tests/);
+    assert.match(review, /The item's drafted sections do not back themselves/);
+  });
+
+  test('MEI-254 AC4: with no reason holding, review is not required', () => {
+    assert.match(section('Spec review'), /When no reason holds, `Spec review: not required`/);
+  });
+
+  test('MEI-254 AC5: an item that is not a bug gets no Spec review: line', () => {
+    assert.match(section('Results'), /After `Bug: yes` only, `Spec review:/);
+    assert.match(section('Spec review'), /Only after `Bug: yes`\./);
+  });
+
+  test('MEI-254 AC7: the README contract row names the new inputs and the Spec review: line', () => {
+    const row = readFileSync(new URL('../../README.md', import.meta.url), 'utf8')
+      .split('\n')
+      .find((line) => line.startsWith('| [`check-ready`]'));
+    for (const input of ['decisions', 'area-notes', 'reproduction']) assert.ok(row.includes(`\`${input}\``), `no ${input}`);
+    assert.ok(row.includes('`Spec review: required (<reasons>)`') && row.includes('`not required`'), 'no Spec review: line');
   });
 
   test('makes the two routing judgments: trivial text, and an epic one session can build', () => {

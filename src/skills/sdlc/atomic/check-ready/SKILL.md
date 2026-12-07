@@ -7,7 +7,8 @@ description: "Check whether a backlog item is ready to build: an issue, an epic 
 
 Decide whether one item can be built now, and how: as an **issue**, as an **epic built as an issue**,
 or as a **trivial** change. Anything else ends `blocked`, naming either where the item belongs instead
-or what it is missing. The skill reads files and writes one report. It names what is missing and leaves
+or what it is missing. For a bug, it also says whether a person must review the spec before it is
+published, and why. The skill reads files and writes one report. It names what is missing and leaves
 completing the item to intake.
 
 ## Inputs
@@ -21,6 +22,16 @@ completing the item to intake.
   blocker whose branch the change stacks on.
 - **`label-map`** (optional): `<katana name>=<label>,â€¦`, when the repo names `needs-info` and
   `needs-design` otherwise.
+- **`decisions`** (optional): the path of the run's decisions file, one line per settled answer:
+  `<question> -> <answer> (<who answered>)`. When a question has several lines, the last one holds; a
+  `(provisional)` line holds only until a person answers.
+  Reads it as published Markdown: one wrapping code fence, with or without a language tag, is removed
+  and a backslash before a punctuation mark is ignored. A non-blank line that is not `<question> ->
+  <answer> (<who answered>)`, where `(provisional)` may stand for who answered, ends the run `blocked:
+  decisions is malformed`.
+- **`area-notes`** (optional): the path of the area notes `survey-area` wrote: the knowledge base,
+  code and tests in the area.
+- **`reproduction`** (optional): the path of the reproduction report `reproduce-bug` wrote.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
@@ -35,9 +46,10 @@ Writes its ports only on `done`, overwriting any file there, and no other file.
 Ends with exactly one result, as the last line of its reply.
 
 - `done`: `done: <output>`. The report's first line is `ready: issue`, `ready: epic-as-issue` or
-  `ready: trivial`. Then `Bug: yes` or `Bug: no` (a `Severity:` line or a `bug` label), and the reason
-  in one line: for an epic, why one session can finish it; for a trivial change, why it touches no
-  behaviour.
+  `ready: trivial`. Then `Bug: yes` or `Bug: no` (a `Severity:` line or a `bug` label). After
+  `Bug: yes` only, `Spec review: required (<reasons>)` or `Spec review: not required`: whether a person
+  reviews the spec before it is published ([step 6](#6-spec-review)). Then the reason in one line: for
+  an epic, why one session can finish it; for a trivial change, why it touches no behaviour.
 - `decision needed`: none. Each judgment is made by the rules below and stated as the report's reason
   or the blocked reason.
 - `blocked`: `blocked: <reason>`, one of:
@@ -50,6 +62,7 @@ Ends with exactly one result, as the last line of its reply.
     `## Requirements`).
   - `blocked: needs-info`: the item carries the `needs-info` label.
   - `blocked: unconfirmed current behaviour`: its `## Current behaviour` is headed `Unconfirmed:`.
+  - `blocked: decisions is malformed`: a line of `decisions` is not an answer line.
   - `blocked: missing <input>`, or `output overwrites <input>` when `output` is one of the inputs.
 
 ## Steps
@@ -87,6 +100,22 @@ first that fails ends the run with its blocked reason. A placeholder is `[add â€
 backslash escapes: published Markdown stores `[add bound]` as `\[add bound\]`, and both block. Design placeholders and
 `needs-design` on an issue do not block: settling the design comes after readiness.
 
-### 6. Write
+### 6. Spec review
+
+Only after `Bug: yes`. Spec review is **required** for each reason that holds, named in the parentheses
+and separated by `; `:
+
+- `provisional: <question>`, for each question in `decisions` whose last line is `(provisional)`: a
+  recommendation no person has confirmed yet.
+- `expected behaviour unsourced`, when the behaviour the fix is held to is backed by neither the report,
+  the docs nor the tests. The report is the reporter's own words: the report the item quotes or its
+  `## Sources` cites, and the expected output in `reproduction`. The item's drafted sections do not back
+  themselves. The docs and the tests are what `area-notes` read: a glossary term, a recorded decision,
+  a test or an already-works match that states that behaviour; without `area-notes`, only the report
+  can back it. A `(provisional)` answer backs nothing.
+
+When no reason holds, `Spec review: not required`.
+
+### 7. Write
 
 Write the report to `output`. Then `done: <output>`.

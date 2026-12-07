@@ -13,7 +13,7 @@ Read this in step 1. Every skill comes from `Meito-ai/katana-sdlc-skills` at `sr
 | `verify-change` | `sdlc/atomic/verify-change` | the checks, e2e and mutation lines it reads from the block | always |
 | `review-change` | `sdlc/atomic/review-change` | none: it takes the standards and ADR paths as inputs from its caller | always |
 | `address-findings` | `sdlc/atomic/address-findings` | none: it takes the ledger, the checks and the standards and ADR paths as inputs from its caller; reads `review-change`'s ledger | always |
-| `check-ready` | `sdlc/atomic/check-ready` | none: it takes the item, its PRD and its blockers as inputs from its caller | always |
+| `check-ready` | `sdlc/atomic/check-ready` | none: it takes the item, its PRD, its blockers and, for a bug, its decisions, area notes and reproduction as inputs from its caller | always |
 | `triage-design` | `sdlc/atomic/triage-design` | none: it takes the issue, the PRD and the ADRs as inputs from its caller | always |
 | `draft-design` | `sdlc/atomic/draft-design` | none: it takes the `Formal model:` line as an input from its caller; needs `formal-model`, and `codebase-design` from `mattpocock/skills` | always |
 | `formal-model` | `sdlc/atomic/formal-model` | none: it takes the `Formal model:` line as an input from its caller | always |
