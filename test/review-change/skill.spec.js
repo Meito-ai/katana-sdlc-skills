@@ -177,6 +177,23 @@ describe('review-change re-review (MEI-218)', () => {
   });
 });
 
+describe('review-change gives a ledger a stage can route on (MEI-248)', () => {
+  test('AC1: the ledger opens with the outcome line, under the marker', () => {
+    assert.match(LEDGER, /<!-- katana:review-ledger:v1 --> Outcome: accepted \| revision needed \| decision needed ## F1/);
+    assert.match(LEDGER, /`decision needed` when an open finding is marked `Decision needed: yes`, otherwise `revision needed` when an open `Important` finding remains, otherwise `accepted`/);
+    assert.match(section('Results'), /Route on its `Outcome:` line/);
+  });
+
+  test('AC2: an outcome that disagrees with the findings is `blocked: malformed ledger`', () => {
+    assert.match(section('Results'), /`malformed ledger`[^.]*`Outcome:` line disagrees with its findings/);
+    assert.match(sectionOf(RE_REVIEW, '1. Preconditions'), /rejects a malformed block, and an `Outcome:` line that disagrees with the findings/);
+  });
+
+  test('AC3: a ledger written before the outcome line is accepted', () => {
+    assert.match(LEDGER, /a ledger written before the line existed has none, and `parse` accepts it/);
+  });
+});
+
 describe('review-change credits', () => {
   test('keeps the licence file of each upstream it adapts, and says the material was changed', () => {
     for (const file of ['LICENSE-mattpocock-skills', 'LICENSE-anthropic-code-review', 'LICENSE-anthropic-security-review']) {

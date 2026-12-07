@@ -46,4 +46,39 @@ describe('open-pr', () => {
   test('passes visual-pr no run directory', () => {
     assert.doesNotMatch(text, /run-dir|run directory/);
   });
+
+  test('MEI-248 AC4: `describe-only` is an optional input, yes or no, default no', () => {
+    const item = section('Inputs').split(/\n?- \*\*/).find((entry) => entry.startsWith('`describe-only`'));
+    assert.ok(item, 'no describe-only input');
+    assert.match(item, /\(optional\)/);
+    assert.match(item, /`yes` or `no`/);
+    assert.match(item, /default `no`/);
+  });
+
+  test('MEI-248 AC4: with describe-only yes it writes the description to `output`, opens no PR and ends done: <output>', () => {
+    const describeOnly = section('Describe only');
+    assert.match(describeOnly, /`describe-only` is `yes`/);
+    assert.match(describeOnly, /opens no PR or merge request/);
+    assert.match(describeOnly, /pushes nothing/);
+    assert.match(describeOnly, /`done: <output>`/);
+    assert.match(section('Results'), /`done: <output>` when `describe-only` is `yes`/);
+  });
+
+  test('MEI-248 AC4: the description block comes from visual-pr writing to `output`, when it is installed', () => {
+    assert.match(section('Describe only'), /`visual-pr` with `output` set to this skill's `output`/);
+  });
+
+  test('MEI-248 AC6: with describe-only yes it needs neither gh nor glab, and the code host plays no part', () => {
+    const describeOnly = section('Describe only');
+    assert.match(describeOnly, /needs neither `gh` nor `glab`/);
+    assert.match(describeOnly, /the code host plays no part/);
+    assert.match(section('Requirements'), /\*\*`gh`\*\* on GitHub, \*\*`glab`\*\* on GitLab, unless `describe-only` is `yes`/);
+    assert.match(section('Results'), /`blocked: missing gh`[^.]*and `describe-only` is not `yes`/);
+  });
+
+  test('MEI-248: step 2 and 3 apply only without describe-only', () => {
+    assert.match(section('Push'), /runs without `describe-only`/);
+    assert.match(section('Open'), /runs without `describe-only`/);
+  });
 });
+

@@ -7,15 +7,16 @@ description: "Push a branch and open or refresh its PR or GitLab merge request, 
 
 Put a finished branch in front of reviewers: push it, write a description that says what closes, how
 the design was settled, which findings are still open and what the verification showed, and open the
-PR, or refresh the one already open. The skill never merges: the PR waits for its reviewers.
+PR, or refresh the one already open. The skill never merges: the PR waits for its reviewers. With
+`describe-only`, it writes the description and stops there, for a caller that posts it itself.
 
 ## Requirements
 
 - **`review-change`**, whose ledger script reads `ledger`: run
   `node <review-change dir>/scripts/ledger.mjs parse --input <ledger>`, where `<review-change dir>` is
   where `review-change` is deployed. When it is not deployed, end `blocked: missing review-change`.
-- **`visual-pr`**, when installed, writes a GitHub PR's description block.
-- **`gh`** on GitHub, **`glab`** on GitLab.
+- **`visual-pr`**, when installed, writes the description's visual block.
+- **`gh`** on GitHub, **`glab`** on GitLab, unless `describe-only` is `yes`.
 
 ## Inputs
 
@@ -31,6 +32,8 @@ PR, or refresh the one already open. The skill never merges: the PR waits for it
   description.
 - **`footer`** (optional): lines to end the description with, such as `Close <id> on merge`.
 - **`evidence`** (optional): the directory of the e2e evidence the verification report names.
+- **`describe-only`** (optional): `yes` or `no`, default `no`. With `yes`, the skill writes the
+  description to `output` and opens no PR.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
@@ -46,16 +49,17 @@ paste.
 
 Ends with exactly one result, as the last line of its reply.
 
-- `done`: `done: <PR or merge request url>`.
+- `done`: `done: <PR or merge request url>`, or `done: <output>` when `describe-only` is `yes`.
 - `decision needed`: none. Every part of the description comes from an input.
 - `blocked`: `blocked: <reason>`:
   - `blocked: no PR on <host>`: `origin` is neither on GitHub nor on GitLab. The description is at
     `output`.
-  - `blocked: missing gh` or `blocked: missing glab`: the code host's CLI is not installed. The
-    description is at `output`.
+  - `blocked: missing gh` or `blocked: missing glab`: the code host's CLI is not installed, and
+    `describe-only` is not `yes`. The description is at `output`.
   - `blocked: <command> failed: <output>`: the push, or the CLI that opens the PR, failed. The
     description is at `output`.
-  - `blocked: visual-pr: <reason>`: `visual-pr` ended `blocked`. The PR stays open as it is.
+  - `blocked: visual-pr: <reason>`: `visual-pr` ended `blocked`. The PR stays open as it is. With
+    `describe-only`, `output` holds the description without the block.
   - `blocked: missing <input>`, `missing review-change`, or `output overwrites <input>`.
 
 ## Steps
@@ -77,14 +81,21 @@ carries:
 
 The author text is the same on every code host, with or without `visual-pr`. Write it to `output`.
 
-### 2. Push
+### 2. Describe only
 
-Push the branch: `git push -u origin HEAD`. The **code host** is `origin`'s host, from
+When `describe-only` is `yes`, run `visual-pr` with `output` set to this skill's `output`, when it is
+installed: it adds its block above the description just written. A `blocked: <reason>` from it ends the
+run `blocked: visual-pr: <reason>`. Then `done: <output>`. The skill opens no PR or merge request,
+pushes nothing, needs neither `gh` nor `glab`, and the code host plays no part. Steps 3 and 4 do not run.
+
+### 3. Push
+
+This step runs without `describe-only`. Push the branch: `git push -u origin HEAD`. The **code host** is `origin`'s host, from
 `git remote get-url origin`.
 
-### 3. Open
+### 4. Open
 
-Refresh an open PR or merge request rather than opening another.
+This step runs without `describe-only`. Refresh an open PR or merge request rather than opening another.
 
 - **GitHub**: open the PR against `base` with `gh pr create` (`--base <base> --title <title>
   --body-file <output>`, or `gh pr edit` for an open one), then run `visual-pr` with `pr` set to the PR's

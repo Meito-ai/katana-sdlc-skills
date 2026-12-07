@@ -47,7 +47,8 @@ Ends with exactly one result, as the last line of its reply.
   - `missing <input>`: a required input is absent or unreadable, or no `output` was passed, such as
     `missing ledger`.
   - `output overwrites <input>`: `output` is the path of one of the inputs.
-  - `malformed ledger`: the ledger does not parse; the reason names the finding.
+  - `malformed ledger`: the ledger does not parse, or its `Outcome:` line disagrees with its findings;
+    the reason names the finding or the line.
   - `uncommitted changes`: the working tree is not clean.
 
 ## Steps
@@ -63,7 +64,8 @@ In this order, ending the run at the first that fails:
 3. `git status --porcelain` lists anything, tracked or untracked, apart from the paths passed to the
    skill and anything inside a passed directory: `blocked: uncommitted changes`.
 4. The ledger does not parse: `blocked: malformed ledger`, naming the finding. Check it with
-   `node <skill-dir>/scripts/address.mjs validate --ledger <ledger>`, which fails on a malformed block.
+   `node <skill-dir>/scripts/address.mjs validate --ledger <ledger>`, which fails on a malformed block
+   and on an `Outcome:` line that disagrees with the findings.
 
 ### 2. Read
 
@@ -134,3 +136,5 @@ answered and escalated, and name the escalated ones, since they need a person's 
 This skill reads the ledger `review-change` writes, so it is used with that skill installed. The ledger is the one `review-change` defines: one fixed block per finding. This skill writes only the
 **Status** (`none`, `fixed`, `answered` or `escalated`) and **Reason** fields. The **Verdict** and
 **Round** fields are the reviewer's, and the output ledger carries them exactly as the input had them.
+Addressing a finding does not close it, so the ledger's `Outcome:` line stays what the reviewer's
+findings give; the output carries it, and a ledger written before that line existed gets it.

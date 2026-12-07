@@ -9,6 +9,7 @@ import { promisify } from 'node:util';
 import {
   checkLedgerChange,
   checkStamp,
+  computeOutcome,
   LEDGER_MARKER,
   parseLedger,
   renderLedger,
@@ -78,6 +79,73 @@ describe('renderLedger / parseLedger', () => {
   test('a multi-line value is folded to one line so the block stays parseable', () => {
     const [round] = parseLedger(renderLedger([{ ...FINDINGS[0], evidence: 'line one\nline two' }]));
     assert.equal(round.evidence, 'line one line two');
+  });
+});
+
+describe('the ledger outcome (MEI-248, AC1-AC3)', () => {
+  const finding = (patch) => ({ ...FINDINGS[0], ...patch });
+  const outcomeLine = (markdown) => /^Outcome: (.*)$/m.exec(markdown)?.[1];
+
+  test('AC1: a ledger with an open finding that needs a decision is `decision needed`', () => {
+    assert.equal(computeOutcome([finding({ decisionNeeded: true, severity: 'Nit' }), finding({ id: 'F2' })]), 'decision needed');
+  });
+
+  test('AC1: otherwise an open Important finding makes it `revision needed`', () => {
+    assert.equal(computeOutcome([finding({})]), 'revision needed');
+  });
+
+  test('AC1: otherwise it is `accepted`: no findings, only closed ones, or only open Nits and Pre-existing', () => {
+    assert.equal(computeOutcome([]), 'accepted');
+    assert.equal(computeOutcome([finding({ verdict: 'closed', decisionNeeded: true })]), 'accepted');
+    assert.equal(computeOutcome([finding({ severity: 'Nit' }), finding({ id: 'F2', severity: 'Pre-existing' })]), 'accepted');
+  });
+
+  test('AC1: render puts the outcome line under the marker, before the first finding', () => {
+    for (const [findings, outcome] of [
+      [[], 'accepted'],
+      [[finding({})], 'revision needed'],
+      [FINDINGS, 'revision needed'],
+      [[finding({ decisionNeeded: true })], 'decision needed'],
+    ]) {
+      const markdown = renderLedger(findings);
+      assert.equal(outcomeLine(markdown), outcome);
+      assert.ok(markdown.includes(`${LEDGER_MARKER}\n\nOutcome: ${outcome}\n`));
+      const firstBlock = markdown.indexOf('## F');
+      assert.ok(firstBlock === -1 || markdown.indexOf('Outcome:') < firstBlock);
+    }
+  });
+
+  test('AC1: the CLI writes the outcome line too', async () => {
+    const ledger = join(await mkdtemp(join(tmpdir(), 'ledger-')), 'ledger.md');
+    await runWithStdin(['render', '--output', ledger], JSON.stringify([finding({ decisionNeeded: true })]));
+    assert.equal(outcomeLine(await readFile(ledger, 'utf8')), 'decision needed');
+  });
+
+  test('AC2: parse rejects an outcome line that disagrees with the findings, naming both', () => {
+    const markdown = renderLedger([finding({})]).replace('Outcome: revision needed', 'Outcome: accepted');
+    assert.throws(() => parseLedger(markdown), /Outcome: accepted does not match the findings, which give revision needed/);
+  });
+
+  test('AC2: parse rejects an outcome off the list and a second outcome line', () => {
+    const markdown = renderLedger([finding({})]);
+    assert.throws(() => parseLedger(markdown.replace('revision needed', 'maybe')), /Outcome must be one of/);
+    assert.throws(() => parseLedger(markdown.replace('Outcome: revision needed', 'Outcome: revision needed\nOutcome: revision needed')), /Outcome appears twice/);
+  });
+
+  test('AC2: the CLI parse exits non-zero on a mismatch', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'ledger-'));
+    const ledger = join(dir, 'ledger.md');
+    await writeFile(ledger, renderLedger([finding({})]).replace('revision needed', 'accepted'));
+    await assert.rejects(run('node', [CLI, 'parse', '--input', ledger]), (error) => {
+      assert.match(error.stderr, /does not match the findings/);
+      return true;
+    });
+  });
+
+  test('AC3: parse accepts a ledger written before this change, with no outcome line', () => {
+    const legacy = renderLedger(FINDINGS).replace(/^Outcome: .*\n\n/m, '');
+    assert.ok(!legacy.includes('Outcome:'));
+    assert.deepEqual(parseLedger(legacy), FINDINGS);
   });
 });
 

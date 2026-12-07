@@ -9,7 +9,8 @@ In this order, as precondition 6, ending the run at the first that fails:
 
 1. `git merge-base --is-ancestor <since> HEAD` fails, or `since` does not resolve:
    `blocked: since is not in history`.
-2. `ledger.mjs parse` rejects the `ledger`: `blocked: malformed ledger`.
+2. `ledger.mjs parse` rejects the `ledger`: `blocked: malformed ledger`. It rejects a malformed block, and an
+   `Outcome:` line that disagrees with the findings.
 
 ## 2. Gather
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmod, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
@@ -150,7 +150,7 @@ describe('write', () => {
     const result = runCli(['write', '--run-dir', fixture.directory], fixture.env);
 
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /^visual-pr: Usage: cli\.mjs write \[--pr <number>\] < content\.md/);
+    assert.match(result.stderr, /^visual-pr: Usage: cli\.mjs write \[--pr <number> \| --output <path>\] < content\.md/);
   });
 
   test('returns blocked: missing pull request when the branch has none', async () => {
@@ -201,6 +201,88 @@ describe('write', () => {
     const result = runCli(['post'], fixture.env);
 
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /^visual-pr: Usage: cli\.mjs write \[--pr <number>\] < content\.md/);
+    assert.match(result.stderr, /^visual-pr: Usage: cli\.mjs write \[--pr <number> \| --output <path>\] < content\.md/);
+  });
+});
+
+// MEI-248, AC5: with --output the CLI writes the description to a file, and leaves every PR alone.
+describe('write --output', () => {
+  const outputIn = async (fixture, initial) => {
+    const path = join(fixture.directory, 'description.md');
+    if (initial !== undefined) await writeFile(path, initial);
+    return path;
+  };
+
+  test('AC5: writes the stamped block to the path, naming the local HEAD, and calls no gh', async () => {
+    const fixture = await createFixture({ localHead: 'b'.repeat(40), prHead: HEAD_SHA });
+    const path = await outputIn(fixture);
+
+    const result = runCli(['write', '--output', path], fixture.env);
+
+    assert.equal(result.status, 0, result.stderr);
+    const written = await readFile(path, 'utf8');
+    assert.ok(written.startsWith(`${BLOCK_START}\n## Summary`));
+    assert.ok(written.endsWith(BLOCK_END));
+    assert.match(written, /visual-pr for `bbbbbbb`/);
+    assert.equal(result.stdout, `done: ${path} (created the visual-pr block)\n`);
+    await assert.rejects(readFile(join(fixture.directory, 'gh-calls.txt'), 'utf8'), { code: 'ENOENT' });
+    await assert.rejects(readFile(join(fixture.directory, 'edited.md'), 'utf8'), { code: 'ENOENT' });
+  });
+
+  test('AC5: works with no gh on PATH at all', async () => {
+    const fixture = await createFixture();
+    await rm(join(fixture.directory, 'gh'));
+    const path = await outputIn(fixture);
+    const env = { ...fixture.env, PATH: `${fixture.directory}:/usr/bin:/bin` };
+
+    const result = runCli(['write', '--output', path], env);
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(await readFile(path, 'utf8'), new RegExp(BLOCK_START));
+  });
+
+  test('AC5: puts the block above the author text already in the file, and refreshes it in place', async () => {
+    const fixture = await createFixture();
+    const path = await outputIn(fixture, 'Closes #12.');
+
+    assert.equal(runCli(['write', '--output', path], fixture.env).status, 0);
+    const first = await readFile(path, 'utf8');
+    assert.ok(first.endsWith(`${BLOCK_END}\n\nCloses #12.`));
+
+    const again = runCli(['write', '--output', path], fixture.env);
+    assert.equal(again.status, 0, again.stderr);
+    assert.equal(await readFile(path, 'utf8'), first);
+    assert.match(again.stdout, /\(updated the visual-pr block\)\n$/);
+  });
+
+  test('AC5: a contract violation or missing content leaves the file as it was', async () => {
+    const fixture = await createFixture();
+    const path = await outputIn(fixture, 'Closes #12.');
+
+    const broken = runCli(['write', '--output', path], fixture.env, CONTENT.replace('**Door:** two-way', '**Door:** maybe'));
+    assert.equal(broken.status, 1);
+    const empty = runCli(['write', '--output', path], fixture.env, '');
+    assert.match(empty.stderr, /blocked: missing content/);
+    assert.equal(await readFile(path, 'utf8'), 'Closes #12.');
+  });
+
+  test('AC5: a broken marker in the file blocks, and leaves it as it was', async () => {
+    const fixture = await createFixture();
+    const path = await outputIn(fixture, `${BLOCK_START}\nno end marker`);
+
+    const result = runCli(['write', '--output', path], fixture.env);
+
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /^visual-pr: blocked: The description has 1 start and 0 end visual-pr markers/);
+    assert.equal(await readFile(path, 'utf8'), `${BLOCK_START}\nno end marker`);
+  });
+
+  test('AC5: --output and --pr together are a usage error', async () => {
+    const fixture = await createFixture();
+
+    const result = runCli(['write', '--output', await outputIn(fixture), '--pr', '42'], fixture.env);
+
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /^visual-pr: .*--output .*--pr/);
   });
 });

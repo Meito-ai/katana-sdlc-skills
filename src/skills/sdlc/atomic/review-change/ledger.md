@@ -8,6 +8,8 @@ the only thing that writes or reads it:
 
 <!-- katana:review-ledger:v1 -->
 
+Outcome: accepted | revision needed | decision needed
+
 ## F1
 - Axis: Spec | Standards | Correctness | Security
 - Severity: Important | Nit | Pre-existing
@@ -20,6 +22,12 @@ the only thing that writes or reads it:
 - Verdict: open | closed
 - Round: <the round that set the verdict>
 ```
+
+`Outcome` is the one line a caller routes on, and the script computes it from the findings: `decision
+needed` when an open finding is marked `Decision needed: yes`, otherwise `revision needed` when an open
+`Important` finding remains, otherwise `accepted`. A finding is open when its `Verdict` is `open`. `parse`
+recomputes the outcome and rejects a line that disagrees; a ledger written before the line existed has
+none, and `parse` accepts it.
 
 `Status` and `Reason` are the implementer's; `Verdict` and `Round` are the reviewer's. A first round
 writes the implementer's columns blank; a re-review copies them as it found them.

@@ -14,6 +14,9 @@ import { fileURLToPath } from 'node:url';
 
 export const LEDGER_MARKER = '<!-- katana:review-ledger:v1 -->';
 export const OUTCOMES = ['fixed', 'answered', 'escalated'];
+// The ledger's own outcome line, which review-change computes and a stage routes on. This skill ships
+// without review-change, so the rule is repeated here; test/address-findings keeps the two equal.
+export const LEDGER_OUTCOMES = ['accepted', 'revision needed', 'decision needed'];
 
 const LABELS = [
   ['axis', 'Axis'],
@@ -56,14 +59,35 @@ export function parseBlocks(markdown) {
     const unknown = [...block.fields.keys()].find((label) => !LABELS.some(([, known]) => known === label));
     if (unknown !== undefined) throw new Error(`${block.id}: unknown field ${unknown}`);
   }
+  assertOutcome(lines, blocks);
   return blocks;
+}
+
+/** `decision needed` when an open finding needs a decision, else `revision needed` when an open Important one remains, else `accepted`. */
+export function outcomeOf(blocks) {
+  const open = blocks.filter((block) => block.fields.get('Verdict') === 'open');
+  if (open.some((block) => block.fields.get('Decision needed') === 'yes')) return 'decision needed';
+  if (open.some((block) => block.fields.get('Severity') === 'Important')) return 'revision needed';
+  return 'accepted';
+}
+
+/** Throws unless the ledger's outcome line, when it has one, agrees with its findings. */
+function assertOutcome(lines, blocks) {
+  const firstBlock = lines.findIndex((line) => /^## /.test(line));
+  const preamble = firstBlock === -1 ? lines : lines.slice(0, firstBlock);
+  const found = preamble.filter((line) => /^Outcome:/.test(line)).map((line) => line.slice('Outcome:'.length).trim());
+  if (found.length > 1) throw new Error('Outcome appears twice');
+  if (found.length === 0) return;
+  if (!LEDGER_OUTCOMES.includes(found[0])) throw new Error(`Outcome must be one of ${LEDGER_OUTCOMES.join(', ')}`);
+  const computed = outcomeOf(blocks);
+  if (found[0] !== computed) throw new Error(`Outcome: ${found[0]} does not match the findings, which give ${computed}`);
 }
 
 function renderBlocks(blocks) {
   const rendered = blocks.map((block) =>
     [`## ${block.id}`, ...LABELS.map(([, label]) => `- ${label}: ${block.fields.get(label) ?? ''}`.trimEnd())].join('\n'),
   );
-  return ['# Review ledger', LEDGER_MARKER, ...rendered].join('\n\n') + '\n';
+  return ['# Review ledger', LEDGER_MARKER, `Outcome: ${outcomeOf(blocks)}`, ...rendered].join('\n\n') + '\n';
 }
 
 /**
