@@ -76,9 +76,8 @@ describe('open-pr', () => {
     assert.match(section('Results'), /`blocked: missing gh`[^.]*and `describe-only` is not `yes`/);
   });
 
-  test('MEI-248: step 2 and 3 apply only without describe-only', () => {
-    assert.match(section('Push'), /runs without `describe-only`/);
-    assert.match(section('Open'), /runs without `describe-only`/);
+  test('MEI-248: describe-only ends the run before the push and the open', () => {
+    assert.match(section('Describe only'), /Steps 3 and 4 do not run/);
   });
 });
 

@@ -124,10 +124,14 @@ async function readDescription(path) {
 }
 
 async function runWriteFile(options, content) {
-  const description = await readDescription(options.output);
+  const description = await readDescription(options.output).catch((error) => {
+    throw new Blocked(`cannot read ${options.output}: ${error.message}`);
+  });
   const block = buildBlock({ content, sha: await readLocalHeadSha() });
   const { action, body } = guarded(() => upsertBlock(description, block));
-  await writeFile(options.output, body);
+  await writeFile(options.output, `${body}\n`).catch((error) => {
+    throw new Blocked(`cannot write ${options.output}: ${error.message}`);
+  });
 
   process.stdout.write(`done: ${options.output} (${action} the visual-pr block)\n`);
 }

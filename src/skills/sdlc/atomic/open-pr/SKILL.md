@@ -42,7 +42,7 @@ A missing or unreadable required input ends the run as `blocked: missing <input>
 - **`output`** (required): the path the description is written to, as sent.
 
 Writes its ports only on `done`, overwriting any file there, and no other file. It also writes `output`
-when it ends `blocked` because no PR could be opened, so the caller can hand the description back to
+when it ends `blocked` because no PR could be opened, or because `visual-pr` ended `blocked` with `describe-only`, so the caller can hand the description back to
 paste.
 
 ## Results
@@ -90,12 +90,12 @@ pushes nothing, needs neither `gh` nor `glab`, and the code host plays no part. 
 
 ### 3. Push
 
-This step runs without `describe-only`. Push the branch: `git push -u origin HEAD`. The **code host** is `origin`'s host, from
+Push the branch: `git push -u origin HEAD`. The **code host** is `origin`'s host, from
 `git remote get-url origin`.
 
 ### 4. Open
 
-This step runs without `describe-only`. Refresh an open PR or merge request rather than opening another.
+Refresh an open PR or merge request rather than opening another.
 
 - **GitHub**: open the PR against `base` with `gh pr create` (`--base <base> --title <title>
   --body-file <output>`, or `gh pr edit` for an open one), then run `visual-pr` with `pr` set to the PR's

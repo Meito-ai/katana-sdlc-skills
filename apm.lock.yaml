@@ -433,11 +433,11 @@ dependencies:
   - .claude/skills/open-pr
   - .claude/skills/open-pr/SKILL.md
   deployed_file_hashes:
-    .agents/skills/open-pr/SKILL.md: sha256:1cc1eb617609115b1c4ebb49395453431cafb18681d14f1fb5701ece9ecdb63b
-    .claude/skills/open-pr/SKILL.md: sha256:1cc1eb617609115b1c4ebb49395453431cafb18681d14f1fb5701ece9ecdb63b
+    .agents/skills/open-pr/SKILL.md: sha256:b85dc23d943df1373156aac80626ea3e2f2ed4441ce9eeafd47bca040fe58b1c
+    .claude/skills/open-pr/SKILL.md: sha256:b85dc23d943df1373156aac80626ea3e2f2ed4441ce9eeafd47bca040fe58b1c
   source: local
   local_path: ./src/skills/sdlc/atomic/open-pr
-  content_hash: sha256:a646d3f4902f9b6f6e165ea0b5699b6c1d230d067304bbb3cfcc3afd3e52df1d
+  content_hash: sha256:d408b73a318b0db9ae8ad9de08f899a18dfc4d6412b3ec9c3b7decb49b245725
   is_dev: true
 - repo_url: _local/outcome-framing
   name: outcome-framing
@@ -878,19 +878,19 @@ dependencies:
   deployed_file_hashes:
     .agents/skills/visual-pr/LICENSE-mattpocock-skills: sha256:99bcfdfc48355a918bd3137f3300c220705f1c947d755143feb2855d99152ade
     .agents/skills/visual-pr/SKILL.md: sha256:4ca851ac5da7e841de2596a2253a0f4854e5127580dc08281ba880909afee6f8
-    .agents/skills/visual-pr/scripts/cli.mjs: sha256:9f018960f8744d7e69414a4f34880c73b9fbcd3c06559322effb4ada748406d1
+    .agents/skills/visual-pr/scripts/cli.mjs: sha256:29089388c11a57f0f409fa5c1a1d5957a69a441ea90ad3ffbaf1c26022b18a49
     .agents/skills/visual-pr/scripts/contract.mjs: sha256:e8655948b097e92cbcf68f728dd866906abe89d60a7ed2444041a6b9e329021b
     .agents/skills/visual-pr/scripts/description.mjs: sha256:cfc1d7ca26feb604a09da606b1bbcd6bae3978d9fcd4ab2d01e96d4d0163804c
     .agents/skills/visual-pr/scripts/hook.mjs: sha256:182b03af9f166a9cad3efdb1eb122eaa57c4dae3ff20a4fec9f30e90ddf43429
     .claude/skills/visual-pr/LICENSE-mattpocock-skills: sha256:99bcfdfc48355a918bd3137f3300c220705f1c947d755143feb2855d99152ade
     .claude/skills/visual-pr/SKILL.md: sha256:4ca851ac5da7e841de2596a2253a0f4854e5127580dc08281ba880909afee6f8
-    .claude/skills/visual-pr/scripts/cli.mjs: sha256:9f018960f8744d7e69414a4f34880c73b9fbcd3c06559322effb4ada748406d1
+    .claude/skills/visual-pr/scripts/cli.mjs: sha256:29089388c11a57f0f409fa5c1a1d5957a69a441ea90ad3ffbaf1c26022b18a49
     .claude/skills/visual-pr/scripts/contract.mjs: sha256:e8655948b097e92cbcf68f728dd866906abe89d60a7ed2444041a6b9e329021b
     .claude/skills/visual-pr/scripts/description.mjs: sha256:cfc1d7ca26feb604a09da606b1bbcd6bae3978d9fcd4ab2d01e96d4d0163804c
     .claude/skills/visual-pr/scripts/hook.mjs: sha256:182b03af9f166a9cad3efdb1eb122eaa57c4dae3ff20a4fec9f30e90ddf43429
   source: local
   local_path: ./src/skills/sdlc/atomic/visual-pr
-  content_hash: sha256:ddc31e34f19abe561ec92885ffd1e695e97bfe519c7dda2d4b521d1e3190109a
+  content_hash: sha256:6072a407c751b7631479f36c1e30e52ad9ba9e39bf7d6f0fd65e88a12c85d3fb
   is_dev: true
 - repo_url: _local/wsjf
   name: wsjf
@@ -2346,7 +2346,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/open-pr
   active_owner: ./src/skills/sdlc/atomic/open-pr
-  content_hash: sha256:1cc1eb617609115b1c4ebb49395453431cafb18681d14f1fb5701ece9ecdb63b
+  content_hash: sha256:b85dc23d943df1373156aac80626ea3e2f2ed4441ce9eeafd47bca040fe58b1c
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/outcome-framing
@@ -3264,7 +3264,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/visual-pr
   active_owner: ./src/skills/sdlc/atomic/visual-pr
-  content_hash: sha256:9f018960f8744d7e69414a4f34880c73b9fbcd3c06559322effb4ada748406d1
+  content_hash: sha256:29089388c11a57f0f409fa5c1a1d5957a69a441ea90ad3ffbaf1c26022b18a49
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/visual-pr/scripts/contract.mjs
@@ -4290,7 +4290,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/open-pr
   active_owner: ./src/skills/sdlc/atomic/open-pr
-  content_hash: sha256:1cc1eb617609115b1c4ebb49395453431cafb18681d14f1fb5701ece9ecdb63b
+  content_hash: sha256:b85dc23d943df1373156aac80626ea3e2f2ed4441ce9eeafd47bca040fe58b1c
 - kind: project-relative
   target: claude
   value: .claude/skills/outcome-framing
@@ -5208,7 +5208,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/visual-pr
   active_owner: ./src/skills/sdlc/atomic/visual-pr
-  content_hash: sha256:9f018960f8744d7e69414a4f34880c73b9fbcd3c06559322effb4ada748406d1
+  content_hash: sha256:29089388c11a57f0f409fa5c1a1d5957a69a441ea90ad3ffbaf1c26022b18a49
 - kind: project-relative
   target: claude
   value: .claude/skills/visual-pr/scripts/contract.mjs

@@ -222,7 +222,7 @@ describe('write --output', () => {
     assert.equal(result.status, 0, result.stderr);
     const written = await readFile(path, 'utf8');
     assert.ok(written.startsWith(`${BLOCK_START}\n## Summary`));
-    assert.ok(written.endsWith(BLOCK_END));
+    assert.ok(written.endsWith(`${BLOCK_END}\n`));
     assert.match(written, /visual-pr for `bbbbbbb`/);
     assert.equal(result.stdout, `done: ${path} (created the visual-pr block)\n`);
     await assert.rejects(readFile(join(fixture.directory, 'gh-calls.txt'), 'utf8'), { code: 'ENOENT' });
@@ -247,7 +247,7 @@ describe('write --output', () => {
 
     assert.equal(runCli(['write', '--output', path], fixture.env).status, 0);
     const first = await readFile(path, 'utf8');
-    assert.ok(first.endsWith(`${BLOCK_END}\n\nCloses #12.`));
+    assert.ok(first.endsWith(`${BLOCK_END}\n\nCloses #12.\n`));
 
     const again = runCli(['write', '--output', path], fixture.env);
     assert.equal(again.status, 0, again.stderr);
@@ -275,6 +275,15 @@ describe('write --output', () => {
     assert.equal(result.status, 1);
     assert.match(result.stderr, /^visual-pr: blocked: The description has 1 start and 0 end visual-pr markers/);
     assert.equal(await readFile(path, 'utf8'), `${BLOCK_START}\nno end marker`);
+  });
+
+  test('AC5: a path that cannot be written is `blocked`, so a caller can route on it', async () => {
+    const fixture = await createFixture();
+
+    const result = runCli(['write', '--output', join(fixture.directory, 'missing-dir', 'description.md')], fixture.env);
+
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /^visual-pr: blocked: cannot write .*description\.md: ENOENT/);
   });
 
   test('AC5: --output and --pr together are a usage error', async () => {
