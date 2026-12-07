@@ -66,6 +66,7 @@ devDependencies:
     - ./src/skills/sdlc/atomic/address-findings
     - ./src/skills/sdlc/atomic/check-ready
     - ./src/skills/sdlc/atomic/triage-design
+    - ./src/skills/sdlc/atomic/triage-request
     - ./src/skills/sdlc/atomic/draft-design
     - ./src/skills/sdlc/atomic/formal-model
     - ./src/skills/sdlc/atomic/record-adrs

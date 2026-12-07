@@ -316,7 +316,8 @@ An atomic skill:
   foreman, blueprint); katana's own term, "factory repo", is fine. It serves any orchestrator by its
   interface.
 - **Never**: asks the user, waits for approval or asks for confirmation; names `issue-tracker`, the
-  tracker or one of its operations; calls a flow; calls a skill by slash command; reads skills from one
+  tracker or one of its operations (two tokens are allowed because a contract fixes them: `tracker` as a
+  value of an `origin` input, and a `Tracker search:` output line); calls a flow; calls a skill by slash command; reads skills from one
   harness's directory only (`.claude/skills/…`, `.codex/…`). It may call other atomic skills. When
   someone calls it directly, the calling agent shows them its `decision needed` and runs it again with
   their answer. Gates, loops and round limits belong to the flow or orchestrator that calls it.

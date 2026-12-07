@@ -279,6 +279,7 @@ results.
 | [`wsjf`](./src/skills/sdlc/atomic/wsjf) <!-- stamp: fc5941e470c0 --> | **`targets`**, **`level`**, **`reference-items`**, **`today`**; `overrides` | **`output`**: each target's scores, rank and block, and the problems found | `done: <output>` · `blocked: missing reference items`, `<input> is malformed: <why>` | None |
 | [`check-ready`](./src/skills/sdlc/atomic/check-ready) <!-- stamp: 307277cd268a --> | **`item`**; `prd`, `blockers`, `ignore-blockers`, `label-map`, `decisions`, `area-notes`, `reproduction` | **`output`**: the readiness report | `done: <output>`, its first line `ready: issue`, `ready: epic-as-issue` or `ready: trivial`; for a bug, then `Spec review: required (<reasons>)` or `not required` · `blocked: slice first`, `needs spec`, `needs reproduction`, `open blocker <id>`, `placeholder in criteria`, `needs-info`, `unconfirmed current behaviour`, `decisions is malformed` | None |
 | [`triage-design`](./src/skills/sdlc/atomic/triage-design) <!-- stamp: 8fa0e162adc1 --> | **`issue`**; `prd`, `adrs`, `label-map` | **`output`**: `Design: settled` or `Design: needed`, with the reason | `done: <output>` | None |
+| [`triage-request`](./src/skills/sdlc/atomic/triage-request) <!-- stamp: 0e8f2363821e --> | **`input`**, **`origin`** (`text`, `report` or `tracker`); `candidates`, `readiness`, `area-notes`, `decisions` | **`output`**: the `Route:`, `Goal:`, `Next:`, `Kind:`, `Duplicate of:`, `Readiness:` and `Tracker search:` lines, then the evidence, naming the decision-table row that decided | `done: <output>`, its first line `Route: answer`, `bug`, `feature`, `slice`, `ready` or `duplicate` · `decision needed`: whether the requester wants an answer or a change, or whether the request is a bug or a feature · `blocked: origin is malformed`, `decisions is malformed`, `item is closed`, `no open child`, `open blocker <id>` | Adapted from `triage` in `mattpocock/skills` (MIT) |
 | [`record-adrs`](./src/skills/sdlc/atomic/record-adrs) <!-- stamp: a8d46cc7693d --> | **`conventions`**; `approved`, `issue`, `prd` | **`output`**: the ADRs committed, or `none` | `done: <output>` · `blocked: uncommitted changes` | None |
 | [`build-issue`](./src/skills/sdlc/atomic/build-issue) <!-- stamp: ef74f9abe955 --> | **`issue`**, **`checks`**; `prd`, `design`, `adrs`, `verification`, `decisions` | **`output`**: the build report, each criterion with its test | `done: <output>` · `decision needed`: a seam, a decision or a contradiction the design does not hold · `blocked: missing <skill>`, `decisions is malformed`, `uncommitted changes`, `checks fail: <check>` | Adapted from `implement` in `mattpocock/skills` (MIT). Installs `tdd` and `diagnosing-bugs` from `mattpocock/skills` with it |
 | [`update-docs`](./src/skills/sdlc/atomic/update-docs) <!-- stamp: a6074b37965d --> | **`knowledge-base`**, **`base`**; `issue` | **`output`**: the docs updated, or `none` | `done: <output>` · `blocked: uncommitted changes` | None |
@@ -380,6 +381,14 @@ steps:
 flowchart TD
   idea([Idea, backlog item or nothing]) --> specSurvey
   report([Bug report]) --> bugRestate
+  request([Any request]) --> triageRequest[triage-request]
+  triageRequest --> route{{Route?}}:::check
+  route -->|bug| bugRestate
+  route -->|feature| specSurvey
+  route -->|slice| designed
+  route -->|ready| checkReady
+  route -->|answer| answered([Answered, nothing built])
+  route -->|duplicate| duplicated([Linked to the original, nothing new made])
 
   subgraph spec [build-up-spec]
     specSurvey[survey-area] --> specRestate[restate-input]

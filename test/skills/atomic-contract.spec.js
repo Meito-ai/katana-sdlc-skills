@@ -41,6 +41,13 @@ const HARNESS_DIRECTORIES = /(?:^|[^\w])\.(?:claude|codex|cursor|gemini|windsurf
 /** A slash command such as `/wsjf` or `/code-review` (AC3). Paths hold a second slash and pass. */
 const SLASH_COMMAND = /(?:^|[\s(`])\/[a-z][a-z0-9-]*(?=[\s`).,;:!?]|$)/m;
 
+/**
+ * The two tokens an atomic skill may use though they hold the word: `tracker` as a value of an `origin`
+ * input (it says where a request came from, and reaches no tracker), and the `Tracker search` line of an
+ * output that reports whether a search happened. Every other use of the word still fails (AC2).
+ */
+const ALLOWED_TRACKER_TOKENS = /`tracker`|\bTracker search\b/g;
+
 const NEGATION = /\b(?:never|not|no|without|nor|neither|cannot|can't|won't|doesn't|don't)\b/i;
 
 /** The sentence of `text` holding index `at`. */
@@ -157,7 +164,7 @@ export function atomicViolations(text, { flows = flowNames } = {}) {
   const add = (rule, found) => found.forEach((wording) => problems.push({ rule, wording }));
 
   add('AC1 asks the user, waits for approval or asks for confirmation', wordingIn(prose, HUMAN_WORDING, { allowNegation: true }));
-  add('AC2 names the tracker', wordingIn(prose, TRACKER_WORDING));
+  add('AC2 names the tracker', wordingIn(prose.replace(ALLOWED_TRACKER_TOKENS, ''), TRACKER_WORDING));
   add('AC3 reads one harness directory only', wordingIn(prose, [HARNESS_DIRECTORIES]));
   add('AC3 calls a skill by slash command', wordingIn(prose, [SLASH_COMMAND]));
   add('AC5 names a run directory', wordingIn(prose, [RUN_DIRECTORY]));
@@ -332,6 +339,13 @@ describe('the atomic contract spec', () => {
 
   test('AC2: fails on issue-tracker or a tracker operation', () => {
     for (const line of ['Read the issue with `issue-tracker`.', 'Post to the tracker.', 'Run the epic PRD operation.']) {
+      assert.ok(rules(withBody(line)).some((rule) => rule.startsWith('AC2')), `passed: ${line}`);
+    }
+  });
+
+  test('AC2: allows the `tracker` value of an origin input and the Tracker search line, and nothing else', () => {
+    assert.deepEqual(rules(withBody('`origin` is `text`, `report` or `tracker`.\n\nTracker search: <N candidates judged | not done>')), []);
+    for (const line of ['Search the tracker for matches.', 'Read the `tracker` for matches.\n\nPost to the tracker.', 'The trackers differ.']) {
       assert.ok(rules(withBody(line)).some((rule) => rule.startsWith('AC2')), `passed: ${line}`);
     }
   });
