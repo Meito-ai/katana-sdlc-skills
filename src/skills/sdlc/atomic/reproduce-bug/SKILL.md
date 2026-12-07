@@ -22,9 +22,10 @@ to the reporter.
 - **`decisions`** (optional): the path of the run's decisions file, one line per settled answer:
   `<question> -> <answer> (<who answered>)`. Details supplied since the report count as sourced, and
   facts an earlier round of triage notes established stay established.
-  Reads it as published Markdown: one wrapping code fence is removed and a backslash before a punctuation
-  mark is ignored. A non-blank line that is not `<question> -> <answer> (<who answered>)` ends the run
-  `blocked: decisions is malformed`.
+  Reads it as published Markdown: one wrapping code fence, with or without a language tag, is removed
+  and a backslash before a punctuation mark is ignored. A non-blank line that is not `<question> ->
+  <answer> (<who answered>)`, where `(provisional)` may stand for who answered, ends the run `blocked:
+  decisions is malformed`.
 - **`reporter`** (optional): the reporter's handle, for the triage notes.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.

@@ -19,9 +19,10 @@ and writes files, and its caller publishes them.
   `<question> -> <answer> (<who answered>)`. A line answering a question this skill returned earlier
   settles it. When a question has several lines, the last one holds; a `(provisional)` line holds only
   until a person answers.
-  Reads it as published Markdown: one wrapping code fence is removed and a backslash before a punctuation
-  mark is ignored. A non-blank line that is not `<question> -> <answer> (<who answered>)` ends the run
-  `blocked: decisions is malformed`.
+  Reads it as published Markdown: one wrapping code fence, with or without a language tag, is removed
+  and a backslash before a punctuation mark is ignored. A non-blank line that is not `<question> ->
+  <answer> (<who answered>)`, where `(provisional)` may stand for who answered, ends the run `blocked:
+  decisions is malformed`.
 - **`area-notes`** (optional): the path of the area notes `survey-area` wrote.
 - **`restatement`** (optional): the path of the restatement `restate-input` wrote.
 - **`sources`** (optional): the paths of the documents the facts come from.

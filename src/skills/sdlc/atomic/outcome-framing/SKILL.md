@@ -20,9 +20,10 @@ belong to whatever called it.
   `<question> -> <answer> (<who answered>)`. A line answering a question this skill returned earlier
   settles it, and decides the node. When a question has several lines, the last one holds; a `(provisional)` line holds only
   until a person answers.
-  Reads it as published Markdown: one wrapping code fence is removed and a backslash before a punctuation
-  mark is ignored. A non-blank line that is not `<question> -> <answer> (<who answered>)` ends the run
-  `blocked: decisions is malformed`.
+  Reads it as published Markdown: one wrapping code fence, with or without a language tag, is removed
+  and a backslash before a punctuation mark is ignored. A non-blank line that is not `<question> ->
+  <answer> (<who answered>)`, where `(provisional)` may stand for who answered, ends the run `blocked:
+  decisions is malformed`.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
@@ -51,8 +52,8 @@ Ends with exactly one result, as the last line of its reply.
   epic unlocks when it states no beneficiary. One question per run, the first in tree order; the
   caller adds the answer to `decisions` and runs the skill again, and the next question, if any,
   comes back the same way.
-- `blocked`: `blocked: <reason>`: `missing epic`, `missing output`, an `epic` file that is empty, `decisions is malformed`, or
-  `output overwrites <input>` when `output` is the path of `epic` or `decisions`.
+- `blocked`: `blocked: <reason>`: `missing epic`, `missing output`, an `epic` file that is empty,
+  `decisions is malformed`, or `output overwrites <input>` when `output` is the path of `epic` or `decisions`.
 
 ## Scope
 

@@ -10,9 +10,9 @@ import { skill } from '../helpers/skill-text.js';
 const READERS = ['draft-prd', 'draft-issue', 'draft-slices', 'draft-design', 'reproduce-bug', 'build-issue', 'outcome-framing'];
 
 /** The rule every reader states, word for word, in its `decisions` input. */
-export const READ_SENTENCE =
-  'Reads it as published Markdown: one wrapping code fence is removed and a backslash before a punctuation mark is ignored. ' +
-  'A non-blank line that is not `<question> -> <answer> (<who answered>)` ends the run `blocked: decisions is malformed`.';
+const READ_SENTENCE =
+  'Reads it as published Markdown: one wrapping code fence, with or without a language tag, is removed and a backslash before a punctuation mark is ignored. ' +
+  'A non-blank line that is not `<question> -> <answer> (<who answered>)`, where `(provisional)` may stand for who answered, ends the run `blocked: decisions is malformed`.';
 
 /** The `decisions` item of a skill's Inputs, up to the next item. */
 function decisionsItem(path) {

@@ -35,9 +35,10 @@ hold comes back as a `decision needed`.
   `<question> -> <answer> (<who answered>)`. A line answering a question this skill returned earlier
   settles it. When a question has several lines, the last one holds; a `(provisional)` line holds only
   until a person answers.
-  Reads it as published Markdown: one wrapping code fence is removed and a backslash before a punctuation
-  mark is ignored. A non-blank line that is not `<question> -> <answer> (<who answered>)` ends the run
-  `blocked: decisions is malformed`.
+  Reads it as published Markdown: one wrapping code fence, with or without a language tag, is removed
+  and a backslash before a punctuation mark is ignored. A non-blank line that is not `<question> ->
+  <answer> (<who answered>)`, where `(provisional)` may stand for who answered, ends the run `blocked:
+  decisions is malformed`.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
 

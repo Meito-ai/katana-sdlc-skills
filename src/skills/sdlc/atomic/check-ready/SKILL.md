@@ -84,9 +84,8 @@ the run `blocked: open blocker <id>`.
 The criteria are complete when there is no placeholder under `## Acceptance criteria` (an epic's
 `## Requirements`), no `needs-info` label, and no `## Current behaviour` headed `Unconfirmed:`. The
 first that fails ends the run with its blocked reason. A placeholder is `[add …]`, with or without
-backslash escapes: published Markdown stores `[add bound]` as `\[add bound\]`, and both block.
-Design placeholders and `needs-design` on an
-issue do not block: settling the design comes after readiness.
+backslash escapes: published Markdown stores `[add bound]` as `\[add bound\]`, and both block. Design placeholders and
+`needs-design` on an issue do not block: settling the design comes after readiness.
 
 ### 6. Write
 
