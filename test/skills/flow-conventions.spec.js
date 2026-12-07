@@ -9,7 +9,7 @@ const SKILLS = new URL('../../src/skills/', import.meta.url);
 const ATOMIC = readdirSync(new URL('sdlc/atomic/', SKILLS));
 
 /** The flows that call atomic skills, and so bind ports and route results. */
-const CALLERS = ['implement-issue', 'build-up-spec', 'bug-intake', 'slice-spec'].map((name) => `sdlc/flows/${name}`);
+const CALLERS = ['implement-issue', 'build-up-spec', 'bug-intake', 'slice-spec', 'intake'].map((name) => `sdlc/flows/${name}`);
 
 /** Every flow, and setup-katana-skills, a flow outside the sdlc folder. */
 const FLOWS = [

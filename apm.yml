@@ -82,6 +82,7 @@ devDependencies:
     - ./src/skills/sdlc/flows/build-up-spec
     - ./src/skills/sdlc/flows/slice-spec
     - ./src/skills/sdlc/flows/bug-intake
+    - ./src/skills/sdlc/flows/intake
     - ./src/skills/sdlc/flows/issue-tracker
     - ./src/skills/sdlc/flows/implement-issue
     - ./src/skills/setup-katana-skills

@@ -160,6 +160,17 @@
       }
     },
     {
+      "name": "intake",
+      "description": "Route any request, free text, an error report or a tracker item, to the right flow: answer it, shape a bug or a feature, slice an epic, or build a ready issue.",
+      "version": "0.8.0",
+      "source": {
+        "source": "git-subdir",
+        "url": "Meito-ai/katana-sdlc-skills",
+        "path": "src/skills/sdlc/flows/intake",
+        "ref": "v0.8.0"
+      }
+    },
+    {
       "name": "issue-tracker",
       "description": "The tracker contract katana skills read and write through. Use when a skill reads or writes a tracker item or a Tracker, Backlog or WSJF scope line, or asked which tracker a repo uses.",
       "version": "0.9.0",

@@ -54,7 +54,7 @@ Read the repo's actual state; assume nothing.
   `@AGENTS.md` import or a plain mention), and an existing `<!-- katana-skills:start -->` block in
   either file from an earlier run. Without a `<!-- factory-repo:start -->` block in `AGENTS.md`, the repo
   is no factory repo, so `setup-factory-repo` and `clone-code-repos` are unavailable.
-- **Knowledge base** (for `build-up-spec`, `slice-spec`, `bug-intake` and `implement-issue`): an
+- **Knowledge base** (for `build-up-spec`, `slice-spec`, `bug-intake`, `intake` and `implement-issue`): an
   existing `Knowledge base` line in the block wins; else what `AGENTS.md` / `CLAUDE.md` says about
   where the repo's docs live (glossary, decision records, a definition of done); else a `docs/`
   directory.
@@ -77,11 +77,11 @@ recommended answer so the user can accept it in a word. Skip a question explorat
    reason). Installed skills are pre-selected. The user picks any subset; unselecting an installed
    skill removes it. A pick brings the skills it needs, as [skills.md](skills.md) says.
 2. **The branch files' questions**, for the skills now picked.
-3. **Knowledge base** (`build-up-spec`, `slice-spec`, `bug-intake` or `implement-issue` picked, and no
+3. **Knowledge base** (`build-up-spec`, `slice-spec`, `bug-intake`, `intake` or `implement-issue` picked, and no
    `Knowledge base` line yet). Propose what `AGENTS.md` / `CLAUDE.md` says, else the `docs/` directory
    exploration found. With neither, there is no line: the skills carry on without a knowledge base and
    say so.
-4. **Backlog** (`build-up-spec` or `bug-intake` picked). Propose where new epics and issues are
+4. **Backlog** (`build-up-spec`, `bug-intake` or `intake` picked). Propose where new epics and issues are
    filed: a target in the tracker. The user may leave it unset; each skill then asks on its first run
    and records the line itself.
 5. **Checks** (`implement-issue` picked, and `AGENTS.md` / `CLAUDE.md` does not already name them).
@@ -148,6 +148,7 @@ references `AGENTS.md`, the block has a subsection for exactly the chosen skills
 - `clone-code-repos` installed: run `/clone-code-repos` to place every repo beside the factory repo.
 - `build-up-spec` installed: run `/build-up-spec` to shape an epic or an issue.
 - `bug-intake` installed: run `/bug-intake` to turn a bug report into an issue.
+- `intake` installed: run `/intake <request>` to have any request routed to the right flow.
 - `implement-issue` installed: run `/implement-issue <issue>`, or ask the agent to pick an issue up.
 - What the branch files add to the report: the tracker, the labels the chosen skills apply that the
   tracker lacks, and after a conversion the new worktree path.

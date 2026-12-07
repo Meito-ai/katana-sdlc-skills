@@ -171,6 +171,13 @@ wherever a decision is yours. With your repo's own process doc on top, they make
 factory.
 
 <!-- flows:start -->
+- **[`intake`](./src/skills/sdlc/flows/intake)** <!-- stamp: e9e67eccdf4c --> User-invoked (`/intake`). Takes any request, free text,
+  an error report or a tracker item, and runs the flow that fits it, so nobody has to pick one: `bug-intake`
+  for something broken, `build-up-spec` for an idea, `slice-spec` for an agreed epic, `implement-issue` for a
+  ready issue. It answers a question itself, read-only and with citations, and a duplicate gets a comment on
+  the original, with a tracker request closed as its duplicate. No gate of its own: a question a skill raises
+  is answered with its recommendation, marked provisional, for the next flow's gate to show you.
+  Adapted from the `research` stage of `warpdotdev/warp-factory-examples` (MIT). Needs `survey-area`, `check-ready`, `triage-request`, `bug-intake`, `build-up-spec`, `slice-spec`, `implement-issue` and `issue-tracker`.
 - **[`build-up-spec`](./src/skills/sdlc/flows/build-up-spec)** <!-- stamp: ee6b95d2ebef --> User-invoked (`/build-up-spec`). Turns an idea, a raw backlog item or
   nothing at all into an epic (a card and its PRD) or an issue one agent session can finish. 👤 You
   answer its questions on the scope and approve one preview before it publishes. It closes a duplicate
@@ -197,8 +204,14 @@ factory.
 
 ```mermaid
 flowchart TD
+  request([Any request]) --> intake[intake]
   idea([Idea, backlog item or nothing]) --> spec[build-up-spec]
   report([Bug report]) --> bug[bug-intake]
+  intake -->|bug| bug
+  intake -->|feature| spec
+  intake -->|slice| slice
+  intake -->|ready| impl
+  intake -->|answer or duplicate| answered([Answered, or linked to the original])
   spec -->|epic| slice[slice-spec]
   spec -->|issue| tracker[(Tracker, through issue-tracker)]
   slice -->|issues| tracker
@@ -255,7 +268,7 @@ round limits in its own definition. Each one keeps the same contract:
   Route on it.
 
 The table below is the **factory set**: the skills an orchestrator may load. Every other skill stays
-local-only, because it asks you something or sets up your machine: the flows (`build-up-spec`,
+local-only, because it asks you something or sets up your machine: the flows (`intake`, `build-up-spec`,
 `bug-intake`, `slice-spec`, `implement-issue`, `issue-tracker`), the branch management
 (`bare-clone-workflow`, `branch-shutdown`), the setup skills (`setup-katana-skills`,
 `setup-factory-repo`, `clone-code-repos`) and `paas-pulumi-infra-setup`. `bare-clone-workflow` and
@@ -386,16 +399,23 @@ steps:
 flowchart TD
   idea([Idea, backlog item or nothing]) --> specSurvey
   report([Bug report]) --> bugRestate
-  request([Any request]) --> triageSurvey[survey-area]
-  triageSurvey --> triageCheck[check-ready]
-  triageCheck --> triageRequest[triage-request]
-  triageRequest --> route{{Route?}}:::check
+  request([Any request]) --> triageSurvey
+
+  subgraph intake [intake]
+    triageSurvey[survey-area] --> triageCheck[check-ready]
+    triageCheck --> triageRequest[triage-request]
+    triageRequest --> route{{Route?}}:::check
+    route -->|answer| answerStep[Answer step: read-only, cited]
+    answerStep --> changeNeeded{{Change needed?}}:::check
+    route -->|duplicate: comment on the original, close the input| duplicated([Run stops: the original and the closed input are linked])
+  end
+
+  changeNeeded -->|no| answered([Answered, nothing built])
+  changeNeeded -->|yes: once, with the findings| retriage([triage-request runs again])
   route -->|bug| bugRestate
   route -->|feature| specSurvey
   route -->|slice| designed
   route -->|ready| checkReady
-  route -->|answer| answered([Answered, nothing built])
-  route -->|duplicate| duplicated([Linked to the original, nothing new made])
 
   subgraph spec [build-up-spec]
     specSurvey[survey-area] --> specRestate[restate-input]
