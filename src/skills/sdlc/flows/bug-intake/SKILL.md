@@ -14,7 +14,7 @@ Turn a **bug report** (something that worked, or should work, and doesn't) into 
 agent session can fix and verify, in `draft-issue`'s [issue template](../draft-issue/issue-template.md)
 with criteria under its [EARS rules](../draft-issue/ears.md). Intake ends at the **reproduction**: the
 root cause and the fix belong to the implementer (`diagnosing-bugs`, when installed). A feature
-request or an improvement is `build-up-spec`'s work: say so, and point the user to it.
+request or an improvement is `build-up-spec`'s work: the run hands it over, as [handoff.md](handoff.md) says.
 
 Every statement is **sourced** (the report, the reproduction, the code, the knowledge base, or the
 user's answer); a gap becomes a **placeholder** (`[add version]`, …).
@@ -53,7 +53,8 @@ picks, the reporter's replies on a resumed run. Every statement drafted from it 
 
 ## 1. Read the input
 
-Create the [run folder](#run-folder), and write what the user gave to `<run>/input.md`:
+Create the [run folder](#run-folder), or take the one a caller passes, as [handoff.md](handoff.md) says, and
+write what the user gave to `<run>/input.md`:
 
 - **Free text**: the report.
 - **A tracker item** (an identifier or a URL): the report, which this run **updates in place**. Fetch
@@ -69,8 +70,7 @@ Create the [run folder](#run-folder), and write what the user gave to `<run>/inp
 Run `restate-input` with `kind` set to `bug`. Route on its result:
 
 - `done`: go on. The spec gate shows the restatement, if it opens.
-- `blocked: not a bug`: the report asks for a feature. Stop and point the user to `build-up-spec`, as
-  above.
+- `blocked: not a bug`: the report asks for a feature. Hand it off, as [handoff.md](handoff.md) says.
 
 ## 3. Survey the area
 
@@ -79,7 +79,7 @@ Locate the **knowledge base**: the `Knowledge base:` line in the `## Katana skil
 without one and say so in the report.
 
 Write the restatement's expected behaviour to `<run>/expected.md`, and run `survey-area` with `item` set
-to `<run>/restate-input.md`. Then search the tracker's open issues for **duplicates** by the report's key terms
+to `<run>/restate-input.md`, even when the folder holds notes, as `expected` is a new input to them. Then search the tracker's open issues for **duplicates** by the report's key terms
 (**Search**, in the `Backlog:` line's target, or across every target), leaving out the item this run
 updates. A duplicate, or code `survey-area`'s `## Already works` names, is handled as
 [matches.md](matches.md) says.
@@ -167,5 +167,5 @@ temporary directory outside the working tree, created in step 1 with
 triage notes live in the tracker once posted, and resuming reads the tracker.
 
 Remove it (`rm -rf <run>`) at every end of the run: after publishing, after handing the issue back as
-text, after closing the report as a duplicate, and at any stop. A run abandoned
+text, after closing the report as a duplicate, and at any stop, unless `build-up-spec` takes it over at a hand-off. A run abandoned
 mid-conversation leaves its folder to the operating system.

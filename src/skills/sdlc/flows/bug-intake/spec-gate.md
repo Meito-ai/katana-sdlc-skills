@@ -1,11 +1,15 @@
 # The spec gate
 
-Read this when step 5's check opens the gate, when a reproduction `failed` (step 4), or when step 7
-finds no `Backlog:` line. It is the one place this flow stops for a person. [SKILL.md](SKILL.md)'s
+Read this when step 5's check opens the gate, when a reproduction `failed` (step 4), when step 7
+finds no `Backlog:` line, or when a handed-over run is still the wrong kind ([handoff.md](handoff.md)).
+It is the one place this flow stops for a person. [SKILL.md](SKILL.md)'s
 bindings and routing apply.
 
 Run `grilling` in rounds, on the draft. After `insufficient detail` with no `Backlog:` line, the gate asks
 the target and nothing else, then goes to the preview.
+
+A handed-over run that is still the wrong kind has a round one of that one question alone: no
+restatement, no redraft and no preview.
 
 ## Round one
 

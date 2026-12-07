@@ -18,7 +18,7 @@ This skill is the flow; atomic katana skills do the work between its gates. The 
 preview (step 8); elsewhere only a stop and the hand-off speak.
 
 One run shapes one feature: product, tech or compliance work. A bug (something broken) is out of
-scope. Say so, and point the user to `bug-intake` (`/bug-intake <report>`).
+scope: the run hands it to `bug-intake`, as [handoff.md](handoff.md) says.
 
 ## Requirements
 
@@ -44,7 +44,7 @@ A step lists only the results it routes itself: otherwise `done` goes on to the 
 Check that every skill above is deployed (`.claude/skills/<name>/` or `.agents/skills/<name>/`), and
 name any missing one with the line that installs it, so a partly upgraded install stops before its first
 step. Resolve the tracker's adapter as `issue-tracker` says,
-and create the run folder.
+and create the run folder, or take the one a caller passes, as [handoff.md](handoff.md) says.
 
 Sort what the user gave into `<run>/input.md`:
 
@@ -69,8 +69,9 @@ Run `survey-area` with `item` set to `<run>/input.md`, in this session: `slice-s
 notes.
 
 Search the tracker (**Search**, in the `Backlog:` line's target or every target) for **duplicates** by
-the item's key terms, and for open epics that could be its parent. A match is a question for
-grilling's first round, as [duplicates.md](duplicates.md) says. With no `Backlog:` line, where to file
+the item's key terms, and for open epics that could be its parent. An item that tracks the same work
+ends the run; any other match is a question for grilling's first round, as [duplicates.md](duplicates.md)
+says. With no `Backlog:` line, where to file
 the item is one too, listing the targets (**List targets**).
 
 ## 3. Restate
@@ -80,7 +81,7 @@ Run `restate-input` with `kind` set to `idea`. Route on its result:
 - `done`: grilling's first round opens with this list: the problem, its type with its rationale, each
   fact with its source and each gap as a placeholder, for the user to strike. A type written `open` is a
   question for that round.
-- `blocked: not a feature`: the input reports a bug. Stop and point the user to `bug-intake`, as above.
+- `blocked: not a feature`: the input reports a bug. Hand it off, as [handoff.md](handoff.md) says.
 
 ## 4. Grill
 
@@ -91,20 +92,8 @@ Append every answer the user settles, in every round, to the run's **decisions f
 `<run>/decisions.md`: one line each, `<question> -> <answer> (<who answered>)`. The drafting skills
 draft from it, and cite it as the source.
 
-The design tree must reach these branches:
-
-- **Beneficiary and measure**: who gains, which KPI, DORA metric, fitness function or obligation
-  moves, and from what baseline.
-- **Scope boundary**: what the user turns down goes in `Out of scope`.
-- **Rollout**: what existing users must change, install, migrate or rerun once this ships, and what
-  breaks until they do, settled against the release or compatibility rules the knowledge base states.
-- **Interfaces**: the modules, types and contracts touched. When design is deferred, skip it.
-- **Formal model**, for concurrency, distributed state, a protocol or a state machine tests can't
-  cover well: ask once, in these words: `Generate a formal model of this design?` The tool is
-  `draft-design`'s default, TLA+.
-- **Level**, asked last: _can one fresh agent session finish it end to end and verify it?_ More than
-  one slice that demos alone, decisions across several seams, or more work than a session holds make an
-  epic. An issue that fails `wsjf`'s value test is a **task**, and needs a parent epic.
+The design tree must reach each branch [branches.md](branches.md) lists, the level last. An issue that
+fails `wsjf`'s value test is a **task**, and needs a parent epic.
 
 Done when grilling's frontier is empty and the user has confirmed the level.
 
@@ -161,5 +150,6 @@ temporary directory outside the working tree, created in step 1 with
 `mktemp -d "${TMPDIR:-/tmp}/katana-build-up-spec.XXXXXX"`. Nothing in it outlives the run.
 
 Remove it (`rm -rf <run>`) at every end of the run: after publishing, after handing the item back as
-text, after marking it a duplicate, and at any stop, unless `slice-spec` takes it over at the hand-off.
+text, after closing it as a duplicate, and at any stop, unless `slice-spec` takes it over at the hand-off, or
+`bug-intake` at a hand-off to it.
 A run abandoned mid-conversation leaves its folder to the operating system.

@@ -37,7 +37,7 @@ describe('build-up-spec with design deferred', () => {
   });
 
   test('skips the Interfaces branch while grilling', () => {
-    assert.match(step(BUILD_UP_SPEC, '4. Grill'), /\*\*Interfaces\*\*[^\n]*design is deferred[^\n]*skip/i);
+    assert.match(sibling('branches.md'), /\*\*Interfaces\*\*[^\n]*design is deferred[^\n]*skip/i);
   });
 
   test('decides the deferral while reading the input', () => {
@@ -65,7 +65,7 @@ describe('build-up-spec with design deferred', () => {
 // base's bump table, and a new skill consumers would not receive.
 describe('build-up-spec grounding and rollout', () => {
   test('grills a Rollout branch that settles the release impact', () => {
-    assert.match(step(BUILD_UP_SPEC, '4. Grill'), /\*\*Rollout\*\*[\s\S]*release\s+or\s+compatibility\s+rules/);
+    assert.match(sibling('branches.md'), /\*\*Rollout\*\*[\s\S]*release\s+or\s+compatibility\s+rules/);
   });
 
   test('grounds every statement before the preview, and the preview shows the corrections', () => {
@@ -120,8 +120,8 @@ describe('build-up-spec runs the atomic skills', () => {
     }
   });
 
-  test('R5, R12: a bug given as an idea stops on restate-input\'s blocked result', () => {
-    assert.match(step(BUILD_UP_SPEC, '3. Restate'), /`blocked: not a feature`: the input reports a bug\. Stop and point the user to `bug-intake`/);
+  test('R5, R12: a bug given as an idea is handed off on restate-input\'s blocked result', () => {
+    assert.match(step(BUILD_UP_SPEC, '3. Restate'), /`blocked: not a feature`: the input reports a bug\. Hand it off, as \[handoff\.md\]/);
   });
 
   test('R6: the run folder is a fresh temporary directory outside the working tree, holding every port', () => {

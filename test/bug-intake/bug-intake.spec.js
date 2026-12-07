@@ -64,8 +64,8 @@ describe('bug-intake runs the atomic skills', () => {
     }
   });
 
-  test('R5, R12: a feature given as a bug stops on restate-input\'s blocked result', () => {
-    assert.match(section(skill, '## 2. Restate'), /`blocked: not a bug`[^.]*\. Stop and point the user to `build-up-spec`/);
+  test('R5, R12: a feature given as a bug is handed off on restate-input\'s blocked result', () => {
+    assert.match(section(skill, '## 2. Restate'), /`blocked: not a bug`[^.]*\. Hand it off, as \[handoff\.md\]/);
   });
 
   test('MEI-256 AC8: a decision needed from draft-issue is answered with its recommendation, provisional, and no confirm round follows', () => {
