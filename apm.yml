@@ -95,7 +95,7 @@ devDependencies:
     #
     # This direct entry wins over every published skill's own `skills:`
     # selection on mattpocock/skills, so it must list each path any of them
-    # selects (build-up-spec: grilling; build-issue: tdd, diagnosing-bugs;
+    # selects (build-up-spec, bug-intake: grilling; build-issue: tdd, diagnosing-bugs;
     # draft-design: codebase-design). A path missing here is silently not
     # deployed on apm 0.32. setup-factory-repo and clone-code-repos declare
     # grilling by folder path instead, a separate package this entry need not

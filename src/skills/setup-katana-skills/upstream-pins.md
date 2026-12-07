@@ -1,12 +1,13 @@
 # Upstream pins and the lock
 
 Read this when a picked skill declares an upstream in its own `apm.yml` (`build-up-spec`,
-`build-issue`, `draft-design` or `paas-pulumi-infra-setup`), or when a step 5 check fails.
+`bug-intake`, `build-issue`, `draft-design` or `paas-pulumi-infra-setup`), or when a step 5 check fails.
 
 ## Step 1: explore
 
 The upstreams the chosen skills declare in their own `apm.yml`: `build-up-spec` declares
-`mattpocock/skills` (`productivity/grilling`), `build-issue` declares `mattpocock/skills`
+`mattpocock/skills` (`productivity/grilling`), `bug-intake` declares `mattpocock/skills`
+(`productivity/grilling`), `build-issue` declares `mattpocock/skills`
 (`engineering/tdd`, `engineering/diagnosing-bugs`), `draft-design` declares `mattpocock/skills`
 (`engineering/codebase-design`), `paas-pulumi-infra-setup` declares `pulumi/agent-skills`.
 For each, the `apm.yml` entries of that upstream,

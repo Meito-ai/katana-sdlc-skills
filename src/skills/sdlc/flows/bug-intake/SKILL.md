@@ -1,10 +1,11 @@
 ---
 name: bug-intake
-description: "Turn a bug report into an agent-sized issue: check for duplicates, reproduce it, rate its severity, ask the reporter for what is missing, and publish EARS criteria with the seam the failing test attaches at."
+description: "Turn a bug report into an agent-sized issue: find duplicates, reproduce it, rate its severity, publish EARS criteria with their test seam. Stops for a person only when the bug is unclear."
 disable-model-invocation: true
 metadata:
   adapted-from: "https://github.com/mattpocock/skills/tree/f3fc5632/skills/engineering/triage"
   adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"
+  requires: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/productivity/grilling"
 ---
 
 # Bug intake
@@ -18,13 +19,18 @@ request or an improvement is `build-up-spec`'s work: say so, and point the user 
 Every statement is **sourced** (the report, the reproduction, the code, the knowledge base, or the
 user's answer); a gap becomes a **placeholder** (`[add version]`, …).
 
-This skill is the flow: it holds the tracker and the gates; atomic katana skills do the work between,
-and leave every question to it.
+This skill is the flow: it holds the tracker and the gate; atomic katana skills do the work between,
+and leave every question to it. It asks a person nothing while the bug is clear. Only the **spec gate**
+([spec-gate.md](spec-gate.md)) stops for one, and it opens when something is unclear (step 5). Every
+other question a skill returns is answered with its recommendation, written to the decisions file as
+`<question> -> <option> (provisional)`.
 
 ## Requirements
 
-- **`restate-input`, `survey-area`, `reproduce-bug`, `draft-issue`, `draft-design`, `formal-model` and
-  `wsjf`**, the atomic skills the steps run. Before step 1, check that each is deployed
+- **`grilling`** from `mattpocock/skills` >= v1.3.2, which the spec gate runs. This skill's `apm.yml`
+  declares it, but a repo that already pins `mattpocock/skills` keeps its own pin and subset, silently.
+- **`restate-input`, `survey-area`, `reproduce-bug`, `draft-issue`, `draft-design`, `formal-model`,
+  `wsjf` and `check-ready`**, the atomic skills the steps run. Before step 1, check that each is deployed
   (`.claude/skills/<name>/` or `.agents/skills/<name>/`); if any is missing, stop and name it, with the
   line that installs it.
 - **`issue-tracker`**: every tracker read and write is an operation of its
@@ -41,9 +47,9 @@ Wherever passed, `restatement` is `<run>/restate-input.md`, `area-notes` `<run>/
 
 A step lists only the results it routes itself: otherwise `done` goes on to the next step, and any `blocked: <reason>` stops the run and reports it.
 
-The **decisions file**, `<run>/decisions.md`, holds every answer a gate settles, one line each:
-`<question> -> <answer> (<who answered>)`: the user's strikes and picks, a severity, the reporter's
-replies on a resumed run. Every statement drafted from it cites it as its source.
+The **decisions file**, `<run>/decisions.md`, holds every answer, one line each:
+`<question> -> <answer> (<who answered>)`: a provisional recommendation, the spec gate's strikes and
+picks, the reporter's replies on a resumed run. Every statement drafted from it cites it as its source.
 
 ## 1. Read the input
 
@@ -62,8 +68,7 @@ Create the [run folder](#run-folder), and write what the user gave to `<run>/inp
 
 Run `restate-input` with `kind` set to `bug`. Route on its result:
 
-- `done`: show the restatement (**steps**, **expected**, **actual** and **environment**, each sourced or
-  a placeholder) to the user to strike anything wrong. Append each strike to the decisions file.
+- `done`: go on. The spec gate shows the restatement, if it opens.
 - `blocked: not a bug`: the report asks for a feature. Stop and point the user to `build-up-spec`, as
   above.
 
@@ -71,15 +76,15 @@ Run `restate-input` with `kind` set to `bug`. Route on its result:
 
 Locate the **knowledge base**: the `Knowledge base:` line in the `## Katana skills` block, else where
 `AGENTS.md` / `CLAUDE.md` says it lives, else a `docs/` directory. With none of them, carry on
-without one and say so in the preview.
+without one and say so in the report.
 
 Write the restatement's expected behaviour to `<run>/expected.md`, and run `survey-area` with `item` set
 to `<run>/restate-input.md`. Then search the tracker's open issues for **duplicates** by the report's key terms
 (**Search**, in the `Backlog:` line's target, or across every target), leaving out the item this run
-updates. A duplicate, or code `survey-area`'s `## Already works` names, goes to the user as
+updates. A duplicate, or code `survey-area`'s `## Already works` names, is handled as
 [matches.md](matches.md) says.
 
-Done when `survey-area` ended `done`, and the user has decided on every match.
+Done when `survey-area` ended `done`, and every match is handled.
 
 ## 4. Reproduce
 
@@ -88,10 +93,7 @@ the report's first line:
 
 - `Reproduction: confirmed`: go to step 5.
 - `Reproduction: insufficient detail`: go to step 6.
-- `Reproduction: failed`: the user picks step 6 or stopping, as [unconfirmed.md](unconfirmed.md) says.
-
-When the user supplies the missing detail now, append it to the decisions file and run `reproduce-bug`
-again.
+- `Reproduction: failed`: go to step 6, then open the spec gate, as [unconfirmed.md](unconfirmed.md) says.
 
 ## 5. Specify the fix
 
@@ -101,8 +103,8 @@ the item's labels, `available-labels` to the target's, the ports `design`, `labe
 `triage-notes`. It rates the severity from its
 [severity table](../draft-issue/severity.md) and grounds every statement. Route on its result:
 
-- `decision needed`: the observed behaviour fits two severity levels. Let the user pick between the two
-  it names, append the answer to the decisions file, and run `draft-issue` again.
+- `decision needed`: take the recommended option, append `<question> -> <option> (provisional)` to the
+  decisions file, and run `draft-issue` again.
 - `done`: score it.
 
 **WSJF.** First **fetch the reference items** through `issue-tracker`: the open issues in the `WSJF
@@ -111,50 +113,51 @@ with no line, the `Backlog:` target), with their descriptions (**Search**). Writ
 `<run>/reference-items.json` and the draft to `<run>/targets.json`, and run `wsjf`, which scores it from
 its `Severity:` line and reach, with the level `issue` and today's date.
 `blocked: missing reference items` means the scope holds no open issue: say so, and leave the section
-without a score. For a **Critical** bug, also tell the user it should be fixed now rather than wait for
-its rank.
+without a score. A **Critical** bug is reported first in the reply, with "fix now": it should not wait
+for its rank.
 
-Confirm the draft with the user in a single round, showing the corrections from `<run>/report.md`, the
-open choices of `<run>/design/design.md` with their options and recommendations, and the WSJF score from
-`<run>/wsjf.json`, in the form `wsjf`'s "Showing a result" section (`callers.md`) gives, with the
-problems it listed.
-An edit is appended to the decisions file and goes back to `draft-issue`; an edit to a WSJF input goes
-back to `wsjf` through its `overrides` input.
+**Check.** Run `check-ready` with `item` set to `<run>/draft-issue.md`, and `decisions`, `area-notes` and
+`reproduction`. Route on its result:
 
-Done when the user has accepted the draft, the severity has a level, every criterion sits under a
-seam, and the WSJF section is filled.
+- `done` with `Spec review: not required`: step 7, and nothing is asked.
+- `done` with `Spec review: required (<reasons>)`, `blocked: placeholder in criteria` or
+  `blocked: unconfirmed current behaviour`: open the spec gate, as [spec-gate.md](spec-gate.md) says.
+
+Done when the severity has a level, every criterion sits under a seam, the WSJF section is filled, and
+`check-ready` has routed the draft.
 
 ## 6. Ask the reporter
 
-Run `draft-issue` in its unconfirmed form, as [unconfirmed.md](unconfirmed.md) says. Show the user the
-issue and the triage notes `reproduce-bug` wrote.
+Run `draft-issue` in its unconfirmed form, as [unconfirmed.md](unconfirmed.md) says. After
+`insufficient detail`, go on to step 7 without a stop. After `failed`, open the spec gate.
 
 Done when every missing fact (after a failed reproduction, every condition that may differ from the
-reporter's) has a question, and the user has seen the issue and the notes.
+reporter's) has a question in the triage notes `reproduce-bug` wrote.
 
 ## 7. Preview and publish
 
+With the spec gate closed, nothing is asked or previewed: write.
+
 1. **Target**: the `Backlog:` line's target (read where
-   [Tracker lines](../issue-tracker/SKILL.md#tracker-lines) says it lives), which the user may change.
-   With no line, ask, listing the targets (**List targets**). Record a new or changed default as that
-   section says. Append the target to the decisions
-   file; a changed target runs `draft-issue` again with that target's labels.
+   [Tracker lines](../issue-tracker/SKILL.md#tracker-lines) says it lives). With no line the gate is
+   open, and asks. Record a new or changed default as that section says. Append the target to the
+   decisions file; a changed target runs `draft-issue` again with that target's labels.
 2. **Labels.** From the plan in `<run>/labels.json`, added to whatever the item already carries:
    - `ready-for-agent` after step 5, or `needs-info` after step 6. Moving to `ready-for-agent`
      removes `needs-info`.
-   - The target's `bug` type label: its label named `bug` (any case). When the plan lists it as
-     `missing`, offer once to create it (**Labels**), on the user's yes only.
+   - The target's `bug` type label: its label named `bug` (any case). A label the plan lists as
+     `missing` is left off and reported; an open gate offers to create it (**Labels**), on the user's
+     yes only.
 
    Leave the tracker's priority field alone: the WSJF block ranks. Write the WSJF block `wsjf` returned into the issue's description, and each cold-start anchor's block
    into the anchor's current description (**Update an item**), with `wsjf`'s `upsert` script.
-3. **Preview** exactly what will be written: the title, the body, the labels, the related and duplicate
-   links with every text fallback the adapter applies to them, the triage notes, the target, and, for
-   an item updated in place, what changes. Where the adapter declares a body limit, warn when the body
-   exceeds it. Ask once: _publish / edit_.
+3. **Preview**, only when the gate is open: its last round, as [spec-gate.md](spec-gate.md) says. Ask
+   once: _publish / edit_.
 4. **Write**, as [publish.md](publish.md) says.
 
-Done when every write has succeeded and its link has been reported, or the text has been handed back.
-After step 6, also report the command that resumes once the reporter answers: `/bug-intake <issue id>`.
+Done when every write has succeeded and its link has been reported, or the text has been handed back,
+with any label left off. After step 6, also report the command that resumes once the reporter answers:
+`/bug-intake <issue id>`.
 
 ## Run folder
 
@@ -164,5 +167,5 @@ temporary directory outside the working tree, created in step 1 with
 triage notes live in the tracker once posted, and resuming reads the tracker.
 
 Remove it (`rm -rf <run>`) at every end of the run: after publishing, after handing the issue back as
-text, after closing the report as a duplicate or as working, and at any stop. A run abandoned
+text, after closing the report as a duplicate, and at any stop. A run abandoned
 mid-conversation leaves its folder to the operating system.
