@@ -302,6 +302,19 @@ An atomic skill:
 
   A skill that can never need a decision writes `decision needed`: none, with the reason, rather than
   leaving it out.
+- **Shows a `decision needed` as one block, its result line last.** A skill that can end `decision
+  needed` ends the reply with three lines, in this order: `Options: <A> | <B>`,
+  `Recommendation: <option> - <why>`, `decision needed: <question>`. The caller reads the result from
+  that last line and takes the question and its options from the lines above it.
+- **Takes every answer through `decisions`.** A skill that can end `decision needed` has a `decisions`
+  input (a file of `<question> -> <answer> (<who answered>)` lines, the last line for a question
+  holding) and reads answers from it alone: no `answers`, `formal-model` or other input carries one,
+  and an answer is never an edit to a tracker item. The caller adds the answer to its `decisions`
+  file and runs the skill again. A flow that settles a question itself writes a line for it, such as
+  `Generate a formal model of this design? -> no (the epic's design is agreed)`.
+- **Names no orchestrator.** It mentions neither Warp nor what only Warp has (`factory.yaml`,
+  foreman, blueprint); katana's own term, "factory repo", is fine. It serves any orchestrator by its
+  interface.
 - **Never**: asks the user, waits for approval or asks for confirmation; names `issue-tracker`, the
   tracker or one of its operations; calls a flow; calls a skill by slash command; reads skills from one
   harness's directory only (`.claude/skills/…`, `.codex/…`). It may call other atomic skills. When
@@ -311,8 +324,11 @@ An atomic skill:
 `test/skills/atomic-contract.spec.js` reads the text of every skill in `atomic/` and fails, naming the
 skill and the wording, on a question or gate, a tracker mention, a flow call, a slash command, a
 harness-only path, a missing Inputs, Outputs or Results section, a missing or reworded shared sentence,
-or a run directory. Words that negate the wording ("never asks the user") pass, except for a run
-directory, which fails either way. `visual-pr`
+a run directory, a `decision needed` block that does not end with its `decision needed:` line after
+`Options:` and `Recommendation:`, a skill that can end `decision needed` with no `decisions` input (or
+one that does not say the last line holds) or with another input carrying an answer, and a name of Warp
+or a Warp-only concept. Words that negate the wording ("never asks the user") pass, except for a run
+directory and a Warp name, which fail either way. `visual-pr`
 is the reference: its CLI returns `done: <PR url>` or `blocked: <reason>`.
 
 ### Flow skills
@@ -333,7 +349,9 @@ beside the rule. What only some runs reach (an epic, a trivial change, a plain c
 wiring) lives in a sibling file, behind a pointer that names when to read it, so every flow's body,
 `setup-katana-skills` included, stays within the 1,500-word budget. `test/skills/flow-conventions.spec.js`
 fails on a missing or reworded rule, a step that restates one, a body over budget, a sibling no pointer
-reaches, or a file list in a `## Run folder` section.
+reaches, or a file list in a `## Run folder` section. A flow hands an atomic skill every answer, a
+preset one included, as a line of its `decisions` input; the same spec fails a flow that passes `answers`
+or `formal-model`.
 
 ### Keeping the README in step
 
