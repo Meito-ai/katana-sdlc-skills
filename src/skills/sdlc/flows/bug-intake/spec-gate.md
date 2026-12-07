@@ -4,7 +4,8 @@ Read this when step 5's check opens the gate, when a reproduction `failed` (step
 finds no `Backlog:` line. It is the one place this flow stops for a person. [SKILL.md](SKILL.md)'s
 bindings and routing apply.
 
-Run `grilling` in rounds, on the draft.
+Run `grilling` in rounds, on the draft. After `insufficient detail` with no `Backlog:` line, the gate asks
+the target and nothing else, then goes to the preview.
 
 ## Round one
 
@@ -27,8 +28,8 @@ Append each answer to the decisions file. A line for a question replaces its `(p
 ## Redraft
 
 After _stop_, end the run; for a tracker item, offer to post what was tried (**Comment**), on the
-user's yes only. Otherwise run `draft-issue` again as step 5 says, and `wsjf` again, so the draft carries
-the answers. After _ask the reporter_, the draft is step 6's unconfirmed form.
+user's yes only. Otherwise run `draft-issue` again as step 5 says, and `wsjf` again when step 5 scored the draft, so the draft
+carries the answers. After _ask the reporter_, the draft is step 6's unconfirmed form.
 
 ## Preview
 
@@ -38,8 +39,8 @@ The last round. Open with what needs the user's judgement:
 - the open choices of `<run>/design/design.md`, each with its options and recommendation;
 - the WSJF score from `<run>/wsjf.json`, in the form `wsjf`'s "Showing a result" section
   (`callers.md`) gives, with the problems it listed;
-- the labels the plan lists as `missing`, offered for creation: publishing creates the ones the user
-  did not strike (**Labels**).
+- the labels the plan lists as `missing`, each offered for creation: publishing creates only the ones
+  the user says yes to (**Labels**).
 
 Then show exactly what will be written: the title, the body, the labels, the related and duplicate
 links with every text fallback the adapter applies to them, the triage notes, the target (which the

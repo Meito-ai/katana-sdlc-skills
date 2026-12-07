@@ -12,5 +12,5 @@ that already produces the expected behaviour. Nobody is asked.
   3. Stop, reporting the links of the original and of the closed report.
 
   To refine the original instead, run this flow on its id.
-- **Already works**: no stop and no write. Carry on to the reproduction, which settles it: `confirmed`
+- **Already works**: no stop and no write; the match stays in the area notes, which `reproduce-bug` reads. Carry on to the reproduction, which settles it: `confirmed`
   means the report holds despite the match, and `failed` names the match in the spec gate's question.

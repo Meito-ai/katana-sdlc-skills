@@ -76,7 +76,7 @@ Run `restate-input` with `kind` set to `bug`. Route on its result:
 
 Locate the **knowledge base**: the `Knowledge base:` line in the `## Katana skills` block, else where
 `AGENTS.md` / `CLAUDE.md` says it lives, else a `docs/` directory. With none of them, carry on
-without one and say so in the preview.
+without one and say so in the report.
 
 Write the restatement's expected behaviour to `<run>/expected.md`, and run `survey-area` with `item` set
 to `<run>/restate-input.md`. Then search the tracker's open issues for **duplicates** by the report's key terms

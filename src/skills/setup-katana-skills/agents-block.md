@@ -60,7 +60,7 @@ Retire a branch only with the `branch-shutdown` skill, run from the `{{default-b
 ### Backlog items
 
 [if build-up-spec] Shape new epics and issues with `/build-up-spec`.
-[if bug-intake] Turn a bug report into an agent-sized issue with `/bug-intake`.
+[if bug-intake] Turn a bug report into an agent-sized issue with `/bug-intake`. It publishes a clear bug without asking, and closes a duplicate report.
 [if knowledge base] Knowledge base: {{knowledge-base}}.
 [if backlog, and tracker lines in the block] Backlog: {{backlog}}.
 

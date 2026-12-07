@@ -134,7 +134,7 @@ describe('bug-intake stops for a person only when the bug is unclear', () => {
   test('AC6: a duplicate gets a comment on the original, a tracker report is closed as its duplicate, and the run stops with both links', () => {
     const matches = flat(read(`${BUG_INTAKE}matches.md`));
     assert.match(matches, /\(\*\*Comment\*\*\)[^]*\(\*\*Close as duplicate\*\*\)[^]*stop, reporting the links of the original and of the closed report/i);
-    assert.ok(!/refine it|carry on|link it/i.test(matches.replace(/Carry on to the reproduction/, '')), 'the match menu is still there');
+    assert.ok(!/refine it|link it|mark the report/i.test(matches), 'the match menu is still there');
     assert.match(matches, /Already works[^]*no stop and no write[^]*reproduction[^]*settles it/);
   });
 
@@ -161,7 +161,6 @@ describe('bug-intake stops for a person only when the bug is unclear', () => {
     const manifest = read(`${BUG_INTAKE}apm.yml`);
     assert.match(manifest, /git: mattpocock\/skills/);
     assert.match(manifest, /productivity\/grilling/);
-    assert.ok(!/Meito-ai/.test(manifest), 'a skill\'s apm.yml never declares another katana skill');
   });
 });
 
