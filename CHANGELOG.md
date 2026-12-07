@@ -1,5 +1,26 @@
 # katana-sdlc-skills
 
+## 0.7.0
+
+### Minor Changes
+
+- [#71](https://github.com/Meito-ai/katana-sdlc-skills/pull/71) - `check-ready` now says whether a bug's spec needs a person's review before it is published.
+  
+  - On a bug it judges ready, the report carries a `Spec review:` line after the `Bug:` line: `Spec review: required (<reasons>)` or `Spec review: not required`. An item that is not a bug gets no such line, and the report's first line is unchanged.
+  - Review is required when `decisions` holds a question whose last answer is `(provisional)`, or when the expected behaviour is backed by neither the report, the docs nor the tests.
+  - New optional inputs: `decisions`, `area-notes` (from `survey-area`) and `reproduction` (from `reproduce-bug`). Pass them to get a judgment from more than the item alone.
+  - A `decisions` file with a line that is not `<question> -> <answer> (<who answered>)` ends `blocked: decisions is malformed`.
+  
+  If you parse the report, read the reason from the line after `Spec review:` (or after `Bug:` when the item is not a bug) rather than from the third line.
+
+### Patch Changes
+
+- [#73](https://github.com/Meito-ai/katana-sdlc-skills/pull/73) - `triage-request` is a new skill that decides what an incoming request is and where it goes next. It takes free text, an automated error or bug report, or a backlog item, and writes one route: `answer`, `bug`, `feature`, `slice`, `ready` or `duplicate`, with `Goal:`, `Next:` and `Kind:` lines that an orchestrator can route on.
+  
+  - It is an atomic skill in the factory set: run it after `survey-area` and `check-ready`, passing `input` and `origin` (`text`, `report` or `tracker`), and optionally `candidates`, `readiness`, `area-notes` and `decisions`.
+  - A goal or kind it cannot settle ends `decision needed` with a fixed question; add the answer to `decisions` and run it again. It ends `blocked` on a malformed `origin` or `decisions` file, a closed item, an epic with no open child, or an open blocker.
+  - `setup-katana-skills` offers it. Nothing else changes: no existing skill calls it yet.
+
 ## 0.6.0
 
 ### Minor Changes
