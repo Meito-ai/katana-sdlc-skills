@@ -47,7 +47,8 @@ State one [verdict](#verdict) with its reason.
 ## Verdict
 
 - **`Design: settled`**: no design placeholder (`[add key interfaces]`, `[add testing seams]`,
-  `[add implementation decisions]`) or `needs-design` label is left; every seam reaches its criteria, and
+  `[add implementation decisions]`, with or without backslash escapes, as published) or
+  `needs-design` label is left; every seam reaches its criteria, and
   exists in today's code or is defined by `## Key interfaces` (an epic's `## Implementation decisions`);
   and the build needs no new decision of significant impact: no new pattern, library or module boundary,
   and no reversal of an accepted ADR.

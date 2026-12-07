@@ -35,6 +35,10 @@ hold comes back as a `decision needed`.
   `<question> -> <answer> (<who answered>)`. A line answering a question this skill returned earlier
   settles it. When a question has several lines, the last one holds; a `(provisional)` line holds only
   until a person answers.
+  Reads it as published Markdown: one wrapping code fence, with or without a language tag, is removed
+  and a backslash before a punctuation mark is ignored. A non-blank line that is not `<question> ->
+  <answer> (<who answered>)`, where `(provisional)` may stand for who answered, ends the run `blocked:
+  decisions is malformed`.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
@@ -66,6 +70,7 @@ Ends with exactly one result, as the last line of its reply.
 - `blocked`: `blocked: <reason>`:
   - `missing <input>` or `missing <skill>`.
   - `output overwrites <input>`: `output` is one of the inputs.
+  - `decisions is malformed`: a line of `decisions` is not an answer line.
   - `uncommitted changes`: the working tree holds changes apart from the paths passed to the skill.
   - `checks fail: <check>`: a check still fails after the build, and the failure is outside the issue's
     criteria, such as a broken test the change did not touch.

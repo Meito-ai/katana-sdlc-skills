@@ -20,6 +20,10 @@ belong to whatever called it.
   `<question> -> <answer> (<who answered>)`. A line answering a question this skill returned earlier
   settles it, and decides the node. When a question has several lines, the last one holds; a `(provisional)` line holds only
   until a person answers.
+  Reads it as published Markdown: one wrapping code fence, with or without a language tag, is removed
+  and a backslash before a punctuation mark is ignored. A non-blank line that is not `<question> ->
+  <answer> (<who answered>)`, where `(provisional)` may stand for who answered, ends the run `blocked:
+  decisions is malformed`.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
@@ -48,8 +52,8 @@ Ends with exactly one result, as the last line of its reply.
   epic unlocks when it states no beneficiary. One question per run, the first in tree order; the
   caller adds the answer to `decisions` and runs the skill again, and the next question, if any,
   comes back the same way.
-- `blocked`: `blocked: <reason>`: `missing epic`, `missing output`, an `epic` file that is empty, or
-  `output overwrites <input>` when `output` is the path of `epic` or `decisions`.
+- `blocked`: `blocked: <reason>`: `missing epic`, `missing output`, an `epic` file that is empty,
+  `decisions is malformed`, or `output overwrites <input>` when `output` is the path of `epic` or `decisions`.
 
 ## Scope
 
@@ -105,11 +109,7 @@ Place the epic on the ladder as written, then aim the rewrite at Outcome or Impa
 A business metric with an improvement verb ("increase audience 15→50%") is **Impact**, not Outcome:
 Outcome needs someone gaining an ability, Impact needs the org gaining a measurable result.
 
-A **time-boxed container** (a quarter or sprint in the title: `FY27Q1 …`, `Q3 platform work`) is
-Activity whatever it names inside: it holds work rather than delivering anything.
-
-An Activity epic (spike, discovery, UAT) is framed by what it unlocks, the decision or capability the
-epic names; when it names none, the Goal is the placeholder `[add goal]`.
+For a time-boxed container or an Activity epic, read [special-cases.md](special-cases.md#activity).
 
 Done when the epic has a level as written, the level the rewrite reaches, and a one-line rationale
 (reported under `Changed`).
@@ -165,9 +165,8 @@ the section otherwise.
 The success measures are the epic's definition of done: the epic is done when they are met, not when
 the scope ships.
 
-A section the original carries after its success measures, such as a score block a caller added, is
-carried through byte-for-byte as the last section. When the rewrite changed the type or the success
-measures, add `Score may be stale: re-score` to `Changed`, since a score rests on them.
+When the original carries a section after its success measures, read
+[special-cases.md](special-cases.md#carried-sections).
 
 ### 7. Return
 
