@@ -37,7 +37,7 @@ describe('build-up-spec with design deferred', () => {
   });
 
   test('skips the Interfaces branch while grilling', () => {
-    assert.match(step(BUILD_UP_SPEC, '4. Grill'), /\*\*Interfaces\*\*[^\n]*design is deferred[^\n]*skip/i);
+    assert.match(sibling('branches.md'), /\*\*Interfaces\*\*[^\n]*design is deferred[^\n]*skip/i);
   });
 
   test('decides the deferral while reading the input', () => {
@@ -65,7 +65,7 @@ describe('build-up-spec with design deferred', () => {
 // base's bump table, and a new skill consumers would not receive.
 describe('build-up-spec grounding and rollout', () => {
   test('grills a Rollout branch that settles the release impact', () => {
-    assert.match(step(BUILD_UP_SPEC, '4. Grill'), /\*\*Rollout\*\*[\s\S]*release\s+or\s+compatibility\s+rules/);
+    assert.match(sibling('branches.md'), /\*\*Rollout\*\*[\s\S]*release\s+or\s+compatibility\s+rules/);
   });
 
   test('grounds every statement before the preview, and the preview shows the corrections', () => {

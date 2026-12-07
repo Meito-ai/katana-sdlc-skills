@@ -91,7 +91,7 @@ describe('build-up-spec settles a formal model in grilling', () => {
   const draft = step(BUILD_UP_SPEC, '5. Draft the item');
 
   test('AC4: records grilling\'s answer as a decisions line, for the drafting skill to read', () => {
-    const grill = step(BUILD_UP_SPEC, '4. Grill');
+    const grill = flat(read('sdlc/flows/build-up-spec/branches.md'));
     assert.match(grill, /ask once, in these words: `Generate a formal model of this design\?`/);
     assert.doesNotMatch(draft, /`formal-model` set to/);
   });
@@ -102,7 +102,7 @@ describe('build-up-spec settles a formal model in grilling', () => {
   });
 
   test('asks once in grilling whether to generate one, leaving the tool to draft-design', () => {
-    const grill = step(BUILD_UP_SPEC, '4. Grill');
+    const grill = read('sdlc/flows/build-up-spec/branches.md');
     assert.match(grill.replace(/\s+/g, ' '), /\*\*Formal model\*\*[^]*ask once, in these words: `Generate a formal model of this design\?` The tool is `draft-design`'s default, TLA\+/);
   });
 

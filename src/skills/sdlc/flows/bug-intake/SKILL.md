@@ -53,7 +53,8 @@ picks, the reporter's replies on a resumed run. Every statement drafted from it 
 
 ## 1. Read the input
 
-Create the [run folder](#run-folder), and write what the user gave to `<run>/input.md`:
+Create the [run folder](#run-folder), or take the one a caller passes, as [run-folder.md](run-folder.md) says, and
+write what the user gave to `<run>/input.md`:
 
 - **Free text**: the report.
 - **A tracker item** (an identifier or a URL): the report, which this run **updates in place**. Fetch
@@ -79,7 +80,7 @@ Locate the **knowledge base**: the `Knowledge base:` line in the `## Katana skil
 without one and say so in the report.
 
 Write the restatement's expected behaviour to `<run>/expected.md`, and run `survey-area` with `item` set
-to `<run>/restate-input.md`. Then search the tracker's open issues for **duplicates** by the report's key terms
+to `<run>/restate-input.md`, even when the folder holds notes, as `expected` is a new input to them. Then search the tracker's open issues for **duplicates** by the report's key terms
 (**Search**, in the `Backlog:` line's target, or across every target), leaving out the item this run
 updates. A duplicate, or code `survey-area`'s `## Already works` names, is handled as
 [matches.md](matches.md) says.
