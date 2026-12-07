@@ -13,7 +13,7 @@ Turn a **bug report** (something that worked, or should work, and doesn't) into 
 agent session can fix and verify, in `draft-issue`'s [issue template](../draft-issue/issue-template.md)
 with criteria under its [EARS rules](../draft-issue/ears.md). Intake ends at the **reproduction**: the
 root cause and the fix belong to the implementer (`diagnosing-bugs`, when installed). A feature
-request or an improvement is `build-up-spec`'s work: say so, and point the user to it.
+request or an improvement is `build-up-spec`'s work: say so, and point to it.
 
 Every statement is **sourced** (the report, the reproduction, the code, the knowledge base, or the
 user's answer); a gap becomes a **placeholder** (`[add version]`, …).
@@ -43,7 +43,7 @@ A step lists only the results it routes itself: otherwise `done` goes on to the 
 
 The **decisions file**, `<run>/decisions.md`, holds every answer a gate settles, one line each:
 `<question> -> <answer> (<who answered>)`: the user's strikes and picks, a severity, the reporter's
-replies on a resumed run. Every statement drafted from it cites it as its source.
+replies on a resumed run. Drafted statements cite it as their source.
 
 ## 1. Read the input
 
@@ -90,13 +90,13 @@ the report's first line:
 - `Reproduction: insufficient detail`: go to step 6.
 - `Reproduction: failed`: the user picks step 6 or stopping, as [unconfirmed.md](unconfirmed.md) says.
 
-When the user supplies the missing detail now, append it to the decisions file and run `reproduce-bug`
-again.
+Detail the user supplies now is appended to the decisions file, and `reproduce-bug` runs again.
 
 ## 5. Specify the fix
 
-List the target's labels (**Labels**), then run `draft-issue` with `type` set to `bug`, `formal-model`
-to `no`, `current-labels` to the item's labels, `available-labels` to the target's, the ports
+List the target's labels (**Labels**), append `Generate a formal model of this design? -> no (a fix keeps
+the design)` to the decisions file, then run `draft-issue` with `type` set to `bug`,
+`current-labels` to the item's labels, `available-labels` to the target's, the ports
 `design`, `labels` and `report`, and no `triage-notes`. It rates the severity from its
 [severity table](../draft-issue/severity.md) and grounds every statement. Route on its result:
 
@@ -115,8 +115,7 @@ its rank.
 
 Confirm the draft with the user in a single round, showing the corrections from `<run>/report.md`, the
 open choices of `<run>/design/design.md` with their options and recommendations, and the WSJF score from
-`<run>/wsjf.json`, in the form `wsjf`'s "Showing a result" section (`callers.md`) gives, with the
-problems it listed.
+`<run>/wsjf.json`, in the form `wsjf`'s "Showing a result" section gives, with the problems it listed.
 An edit is appended to the decisions file and goes back to `draft-issue`; an edit to a WSJF input goes
 back to `wsjf` through its `overrides` input.
 
@@ -148,8 +147,7 @@ reporter's) has a question, and the user has seen the issue and the notes.
    into the anchor's current description (**Update an item**), with `wsjf`'s `upsert` script.
 3. **Preview** exactly what will be written: the title, the body, the labels, the related and duplicate
    links with every text fallback the adapter applies to them, the triage notes, the target, and, for
-   an item updated in place, what changes. Where the adapter declares a body limit, warn when the body
-   exceeds it. Ask once: _publish / edit_.
+   an item updated in place, what changes. Warn when the body exceeds the adapter's body limit. Ask once: _publish / edit_.
 4. **Write.**
    - For an item updated in place, first post its original title and description as a comment
      (**Comment**: `Original before bug-intake, <date>`).
@@ -168,6 +166,6 @@ temporary directory outside the working tree, created in step 1 with
 `mktemp -d "${TMPDIR:-/tmp}/katana-bug-intake.XXXXXX"`. Nothing in it needs to outlive the run: the
 triage notes live in the tracker once posted, and resuming reads the tracker.
 
-Remove it (`rm -rf <run>`) at every end of the run: after publishing, after handing the issue back as
-text, after closing the report as a duplicate or as working, and at any stop. A run abandoned
+Remove it (`rm -rf <run>`) at every end of the run: after publishing, handing the issue back as
+text, closing the report as a duplicate or as working, and any stop. A run abandoned
 mid-conversation leaves its folder to the operating system.

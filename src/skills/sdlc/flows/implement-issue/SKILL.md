@@ -113,8 +113,8 @@ Write `<run>/issue.md` from the issue as it now stands and, under an epic, `<run
 Run `draft-design` with `item` set to `<run>/issue.md`, `level` to `epic` for an epic built as the
 issue, and `model`. Route on its result:
 
-- `decision needed`: ask its formal-model question as [the design gate](design-gate.md) says, and run
-  `draft-design` again with `formal-model` set to the answer.
+- `decision needed`: ask its formal-model question as [the design gate](design-gate.md) says, record
+  the answer there, and run `draft-design` again.
 - `done`: hold [the design gate](design-gate.md).
 
 Done when the gate has closed.

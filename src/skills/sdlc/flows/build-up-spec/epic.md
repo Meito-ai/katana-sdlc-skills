@@ -16,8 +16,8 @@ Run `outcome-framing` with `epic` set to `<run>/draft-prd.md`. Route on its resu
 
 - `done`: take the title and description from the output block it wrote.
 - `decision needed`: keep the question, its options and its recommendation for step 8's preview. So the
-  preview has a framing to show, run `outcome-framing` again with `answers` holding the recommended
-  option, and mark that framing provisional.
+  preview has a framing to show, append the recommended option to the decisions file as `<question> ->
+  <option> (provisional)`, run `outcome-framing` again, and mark that framing provisional.
 
 Assemble the card as `draft-prd`'s [templates](../draft-prd/templates.md) say: the `Spec:` line, then
 the framed description, then the `## WSJF` block. If the user rejects the rewrite at the preview, keep

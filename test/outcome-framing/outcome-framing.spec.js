@@ -52,8 +52,8 @@ describe('outcome-framing', () => {
     }
   });
 
-  test('takes answers to earlier questions, and has no verification round', () => {
-    assert.match(section(FRAMING, '## Inputs'), /\*\*`answers`\*\* \(optional\)/);
+  test('reads answers to earlier questions from decisions, and has no verification round', () => {
+    assert.match(section(FRAMING, '## Inputs'), /\*\*`decisions`\*\* \(optional\)/);
     assert.doesNotMatch(FRAMING, /### 7\. Verify/);
   });
 });
@@ -70,7 +70,7 @@ describe('outcome-framing gives its output block through a port (MEI-225)', () =
   });
 
   test('AC5: an output that is one of its inputs is blocked', () => {
-    assert.match(section(FRAMING, '## Results'), /`output overwrites <input>` when `output` is the path of `epic` or `answers`/);
+    assert.match(section(FRAMING, '## Results'), /`output overwrites <input>` when `output` is the path of `epic` or `decisions`/);
   });
 
   test('AC8: done names the output', () => {
@@ -78,11 +78,11 @@ describe('outcome-framing gives its output block through a port (MEI-225)', () =
   });
 
   test('AC15: build-up-spec passes the epic as a path, binds output, and passes no run directory', () => {
-    // `output` and `answers` bind by name: `<run>/outcome-framing.md` and `<run>/answers.md`.
+    // `output` and `decisions` bind by name: `<run>/outcome-framing.md` and `<run>/decisions.md`.
     assert.match(STEP_6, /run `outcome-framing` as \[epic\.md\]\(epic\.md\) says/);
     const epic = sibling('epic.md');
     assert.match(epic, /Run `outcome-framing` with `epic` set to `<run>\/draft-prd\.md`/);
-    assert.match(epic, /run `outcome-framing` again with `answers` holding the recommended option/);
+    assert.match(epic, /append the recommended option to the decisions file as `<question> -> <option> \(provisional\)`, run `outcome-framing` again/);
     assert.doesNotMatch(epic, /run-dir|run directory/);
   });
 });
@@ -91,7 +91,7 @@ describe('build-up-spec framing an epic', () => {
   test('AC4: puts outcome-framing\'s question in its preview and runs it again with the answer', () => {
     assert.match(sibling('epic.md'), /`decision needed`[\s\S]*step 8's preview/);
     assert.match(sibling('preview.md'), /each `decision needed` a skill returned, with its options and recommendation/);
-    assert.match(sibling('edits.md'), /An answer to its question goes into `<run>\/answers\.md`, and `outcome-framing` runs again/);
+    assert.match(sibling('edits.md'), /An answer to its question is appended to the decisions file like any edit, and `outcome-framing` runs again/);
   });
 
   test('AC5: writes the framed card only after the publish answer', () => {

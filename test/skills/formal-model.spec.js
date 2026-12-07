@@ -60,7 +60,8 @@ describe('implement-issue settles a formal model at its gate', () => {
   test('asks once, when draft-design returns its question, and takes the tool from the block', () => {
     assert.match(DESIGN_GATE, /_generate a formal model of this design\?_ Ask the user once/);
     assert.match(DESIGN_GATE, /the tool comes from the `Formal model:` line/);
-    assert.match(design, /again with `formal-model` set to the answer/);
+    assert.match(DESIGN_GATE, /as `Generate a formal model of this design\? -> <yes\|no> \(<who answered>\)`/);
+    assert.match(design, /record the answer there, and run `draft-design` again/);
     assert.match(step(IMPLEMENT, 'Bindings and routing'), /the run stops only at \[the design gate\]\(design-gate\.md\)/);
   });
 
@@ -77,7 +78,7 @@ describe('the atomic skills hold the model', () => {
 
   test('draft-design asks for a model only on a trigger, and runs formal-model on a yes', () => {
     assert.match(DRAFT_DESIGN.replace(/\s+/g, ' '), TRIGGER);
-    assert.match(DRAFT_DESIGN, /Only with `formal-model: yes`: follow \[model\.md\]\(model\.md\)/);
+    assert.match(DRAFT_DESIGN, /Only with a model answer of `yes`: follow \[model\.md\]\(model\.md\)/);
     assert.match(read('sdlc/atomic/draft-design/model.md').replace(/\s+/g, ' '), /Write the draft to `<model>\/design\.md`, and run `formal-model`/);
   });
 
@@ -89,8 +90,10 @@ describe('the atomic skills hold the model', () => {
 describe('build-up-spec settles a formal model in grilling', () => {
   const draft = step(BUILD_UP_SPEC, '5. Draft the item');
 
-  test('AC4: passes grilling\'s answer to the drafting skill', () => {
-    assert.match(draft, /`formal-model` set to grilling's answer/);
+  test('AC4: records grilling\'s answer as a decisions line, for the drafting skill to read', () => {
+    const grill = step(BUILD_UP_SPEC, '4. Grill');
+    assert.match(grill, /ask once, in these words: `Generate a formal model of this design\?`/);
+    assert.doesNotMatch(draft, /`formal-model` set to/);
   });
 
   test('AC5, AC7: the preview shows the check result and scope, and a counterexample revises the design', () => {
@@ -100,7 +103,7 @@ describe('build-up-spec settles a formal model in grilling', () => {
 
   test('asks once in grilling whether to generate one, leaving the tool to draft-design', () => {
     const grill = step(BUILD_UP_SPEC, '4. Grill');
-    assert.match(grill, /\*\*Formal model\*\*[^]*_generate a formal model\?_ The tool is `draft-design`'s default, TLA\+/);
+    assert.match(grill.replace(/\s+/g, ' '), /\*\*Formal model\*\*[^]*ask once, in these words: `Generate a formal model of this design\?` The tool is `draft-design`'s default, TLA\+/);
   });
 
   test('a design-deferred run drafts no model', () => {

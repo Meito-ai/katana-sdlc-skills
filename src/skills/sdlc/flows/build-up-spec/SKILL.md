@@ -100,7 +100,8 @@ The design tree must reach these branches:
   breaks until they do, settled against the release or compatibility rules the knowledge base states.
 - **Interfaces**: the modules, types and contracts touched. When design is deferred, skip it.
 - **Formal model**, for concurrency, distributed state, a protocol or a state machine tests can't
-  cover well: ask once, _generate a formal model?_ The tool is `draft-design`'s default, TLA+.
+  cover well: ask once, in these words: `Generate a formal model of this design?` The tool is
+  `draft-design`'s default, TLA+.
 - **Level**, asked last: _can one fresh agent session finish it end to end and verify it?_ More than
   one slice that demos alone, decisions across several seams, or more work than a session holds make an
   epic. An issue that fails `wsjf`'s value test is a **task**, and needs a parent epic.
@@ -112,7 +113,7 @@ Done when grilling's frontier is empty and the user has confirmed the level.
 List the target's labels (**Labels**). For an **epic**, run `draft-prd` as [epic.md](epic.md) says; for
 an **issue**, run `draft-issue`, with `links` set to the parent's first line when grilling chose one, and
 that parent's PRD (**Epic PRD**) written to `<run>/prd.md`. Pass `deferred` set to `yes` in a
-design-deferred run, `formal-model` set to grilling's answer, `type` from the restatement,
+design-deferred run, `type` from the restatement,
 `current-labels` to the item's labels, `available-labels` to the target's, and the ports `design`
 (unless deferred), `labels` and `report`. Route on its result:
 
