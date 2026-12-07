@@ -95,9 +95,10 @@ again.
 
 ## 5. Specify the fix
 
-List the target's labels (**Labels**), then run `draft-issue` with `type` set to `bug`, `formal-model`
-to `no`, `current-labels` to the item's labels, `available-labels` to the target's, the ports
-`design`, `labels` and `report`, and no `triage-notes`. It rates the severity from its
+List the target's labels (**Labels**), append `Generate a formal model of this design? -> no (a fix keeps
+the design)` to the decisions file, then run `draft-issue` with `type` set to `bug`, `current-labels` to
+the item's labels, `available-labels` to the target's, the ports `design`, `labels` and `report`, and no
+`triage-notes`. It rates the severity from its
 [severity table](../draft-issue/severity.md) and grounds every statement. Route on its result:
 
 - `decision needed`: the observed behaviour fits two severity levels. Let the user pick between the two
@@ -150,13 +151,7 @@ reporter's) has a question, and the user has seen the issue and the notes.
    links with every text fallback the adapter applies to them, the triage notes, the target, and, for
    an item updated in place, what changes. Where the adapter declares a body limit, warn when the body
    exceeds it. Ask once: _publish / edit_.
-4. **Write.**
-   - For an item updated in place, first post its original title and description as a comment
-     (**Comment**: `Original before bug-intake, <date>`).
-   - **Create an item** or **Update an item**: title, body, target, labels and related items, leaving
-     the state at the tracker's default.
-   - Post the triage notes from `<run>/triage-notes.md` (**Comment**).
-   - While no tracker tool is reachable: hand back the issue and the notes as text.
+4. **Write**, as [publish.md](publish.md) says.
 
 Done when every write has succeeded and its link has been reported, or the text has been handed back.
 After step 6, also report the command that resumes once the reporter answers: `/bug-intake <issue id>`.

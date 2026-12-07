@@ -1,6 +1,6 @@
 # Formal model
 
-Read in step 5 of `SKILL.md`, only with `formal-model: yes`.
+Read in step 5 of `SKILL.md`, only with a model answer of `yes`.
 
 Write the draft to `<model>/design.md`, and run `formal-model` with `item`
 set to it, `area-notes`, `tool` when passed, `output` at `<model>/report.md` and `model` at `<model>`.

@@ -18,16 +18,16 @@ describe('draft-design', () => {
     assert.match(draft, /each with its options and a recommendation/);
   });
 
-  test('R23: with a formal-model trigger and no formal-model input, the one decision it returns', () => {
+  test('R23: with a formal-model trigger and no model answer in decisions, the one decision it returns', () => {
     const results = section('Results');
     assert.match(results, /concurrency, distributed state, a protocol or a state machine/);
-    assert.match(results, /no `formal-model` input/);
+    assert.match(results, /`decisions` holds no model answer/);
     assert.match(results, /the only `decision needed` this skill returns/);
   });
 
-  test('R24: with formal-model yes, runs formal-model on the drafted design', () => {
-    // MEI-231: the formal-model step, reached only with `formal-model: yes`, lives in model.md.
-    assert.match(text, /### 5\. Formal model Only with `formal-model: yes`: follow \[model\.md\]\(model\.md\)/);
+  test('R24: with a model answer of yes, runs formal-model on the drafted design', () => {
+    // MEI-231: the formal-model step, reached only with a model answer of `yes`, lives in model.md.
+    assert.match(text, /### 5\. Formal model Only with a model answer of `yes`: follow \[model\.md\]\(model\.md\)/);
     assert.match(read(`${DIR}/model.md`).replace(/\s+/g, ' '), /Write the draft to `<model>\/design\.md`, and run `formal-model` with `item` set to it/);
     assert.ok(text.indexOf('### 4. Draft') < text.indexOf('### 5. Formal model'), 'the model is checked before the design is drafted');
   });

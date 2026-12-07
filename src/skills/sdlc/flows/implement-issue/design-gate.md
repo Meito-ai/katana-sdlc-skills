@@ -7,8 +7,9 @@ stay open after the third fix round. [SKILL.md](SKILL.md)'s bindings and routing
 
 On `draft-design`'s `decision needed`, its one question is _generate a formal model of this design?_
 Ask the user once, with the trigger it names in the code's words, what a model would check and its
-recommendation; the tool comes from the `Formal model:` line. The answer goes back to `draft-design` as
-`formal-model`.
+recommendation; the tool comes from the `Formal model:` line. Append the answer to the **decisions
+file**, `<run>/decisions.md`, as `Generate a formal model of this design? -> <yes|no> (<who answered>)`,
+and run `draft-design` again: it reads the answer there.
 
 ## The gate
 
@@ -36,7 +37,8 @@ The gate closes when the user has approved, and every write has succeeded or bee
 A `decision needed` from `build-issue` (step 8), or a finding marked decision-needed (step 11), comes
 here with only the choice it needs: present that choice, its options and a recommendation as the gate
 does, and write it on approval as the gate writes a design. Append the answer to the **decisions file**,
-`<run>/decisions.md`, one line each: `<question> -> <answer> (<who answered>)`. Then build it at step 8.
+`<run>/decisions.md`, one line each: `<question> -> <answer> (<who answered>)`. Then build it at step 8:
+`build-issue` reads the answer there.
 
 ## Reconsider the approach
 

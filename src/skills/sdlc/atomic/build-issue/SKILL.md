@@ -31,8 +31,10 @@ hold comes back as a `decision needed`.
 - **`adrs`** (optional): the paths of the accepted ADRs.
 - **`verification`** (optional): the path of a verification report whose failing checks the build
   fixes first.
-- **`decisions`** (optional): the path of a file of answers to questions this skill returned earlier,
-  one line each: `<question> -> <answer> (<who answered>)`.
+- **`decisions`** (optional): the path of the run's decisions file, one line per settled answer:
+  `<question> -> <answer> (<who answered>)`. A line answering a question this skill returned earlier
+  settles it. When a question has several lines, the last one holds; a `(provisional)` line holds only
+  until a person answers.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
@@ -54,13 +56,13 @@ Ends with exactly one result, as the last line of its reply.
   and a recommendation:
 
   ```
-  decision needed: <the change the build needs, and why>
   Options: <option A> | <option B>
   Recommendation: <option> - <why>
+  decision needed: <the change the build needs, and why>
   ```
 
-  The caller gets the change approved, writes it into the issue, and runs the skill again; the build
-  resumes from its commits.
+  The caller adds the answer to `decisions`, and runs the skill again; the build resumes from its
+  commits. An answer never arrives as an edit to the issue.
 - `blocked`: `blocked: <reason>`:
   - `missing <input>` or `missing <skill>`.
   - `output overwrites <input>`: `output` is one of the inputs.
@@ -86,7 +88,7 @@ Pin each `(guard)` criterion first, with a test that passes today and must keep 
   needs agreed, so it starts without that question.
 
 Whenever `tdd` or `diagnosing-bugs` raises a question, answer it from the inputs: the issue, the design,
-the PRD, the ADRs and `decisions`. A question the inputs do not settle ends the run with a
+the PRD, the ADRs and `decisions`, where the last line for a question holds. A question the inputs do not settle ends the run with a
 `decision needed`, as do a seam the issue doesn't list, a contradiction of an approved decision, and a
 new decision. Run the typecheck and single test files as you go, the full suite at the end, and commit
 in small steps, staging the files by name.

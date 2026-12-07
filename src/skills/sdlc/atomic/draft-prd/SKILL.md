@@ -27,7 +27,6 @@ and writes files, and its caller publishes them.
 - **`adrs`** (optional): the paths of the accepted ADRs.
 - **`deferred`** (optional): `yes` when the design is left to the engineer who refines the epic later;
   `no` by default.
-- **`formal-model`** (optional): `yes` or `no`, passed on to `draft-design`.
 - **`type`** (optional): `product`, `tech` or `compliance`, for the type label.
 - **`epic-label`** (optional): `no` when epics are marked by their type rather than by the `Epic`
   label; `yes` by default.
@@ -63,6 +62,12 @@ Ends with exactly one result, as the last line of its reply.
 - `decision needed`: only the formal-model question `draft-design` returns, passed on as it is, with its
   options and recommendation. Nothing is written. The caller adds the answer to `decisions` and runs the
   skill again.
+
+  ```
+  Options: yes | no
+  Recommendation: <option> - <why>
+  decision needed: Generate a formal model of this design? <the trigger, and what a model would check>
+  ```
 - `blocked`: `blocked: <reason>`:
   - `missing <input>`: a required input is absent or unreadable, or no `output` or `prd` was passed.
   - `missing design`: `deferred` is not `yes` and no `design` was passed.
@@ -99,7 +104,7 @@ Fill the PRD from the [templates](templates.md):
 - **Deferred**: `## Implementation decisions` holds only `[add implementation decisions]` and
   `## Testing seams` only `[add testing seams]`. Draft no formal model.
 - Otherwise, run `draft-design` with `item` set to `decisions` (where the requirements come from),
-  `prd` set to `current-prd` when passed, `area-notes`, `adrs`, `formal-model` when passed, `output`
+  `prd` set to `current-prd` when passed, `area-notes`, `adrs`, `decisions`, `output`
   at `<design>/design.md` and `model` at `<design>/model/`. Its result routes the run:
   - `done`: take its implementation decisions, testing seams and new requirements (as the next free `R`
     numbers) into the PRD, and its rollout into `## Further notes`.

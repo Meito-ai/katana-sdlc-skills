@@ -59,7 +59,29 @@ export function restatedRouting(text) {
   ].map(([match]) => match);
 }
 
+/**
+ * Answers a flow hands an atomic skill through an input other than `decisions` (MEI-247 AC7): the
+ * `answers` input or file, and the `formal-model` input. The skill `formal-model` is still called by name.
+ */
+export function passedAnswers(text) {
+  const flatText = flat(text);
+  return [
+    ...flatText.matchAll(/`answers`|<run>\/answers\b|\banswers\.md\b/g),
+    ...flatText.matchAll(/`formal-model`\s+(?:set to|to|at|when passed|holding|of|=)\b[^.;]*/g),
+    ...flatText.matchAll(/`formal-model:\s*(?:yes|no)`|\bformal-model:\s*(?:yes|no)\b/g),
+  ].map(([match]) => match);
+}
+
 describe('the convention checks', () => {
+  test('flag an answer passed as answers or formal-model, and pass the skill called by name', () => {
+    assert.deepEqual(passedAnswers('run `outcome-framing` with `answers` holding the pick'), ['`answers`']);
+    assert.deepEqual(passedAnswers('write it to `<run>/answers.md`'), ['<run>/answers']);
+    assert.deepEqual(passedAnswers('run `draft-design` with `formal-model` set to the answer'), ['`formal-model` set to the answer']);
+    assert.deepEqual(passedAnswers('`item` set to `<run>/issue.md`, `formal-model` to `no`'), ['`formal-model` to `no`']);
+    assert.deepEqual(passedAnswers('run `formal-model` on the draft; picking `draft-design` picks `formal-model`'), []);
+    assert.deepEqual(passedAnswers('append the answer as `Generate a formal model of this design? -> no (agreed)` to `decisions`'), []);
+  });
+
   test('flag a binding the rule already gives, and pass one that differs', () => {
     assert.deepEqual(restatedBindings('Run `x` with `issue` set to `<run>/issue.md`.'), ['`issue` set to `<run>/issue.md`']);
     assert.deepEqual(restatedBindings('`output` at `<run>/review-change-<n>.md`'), ['`output` at `<run>/review-change-<n>.md`']);
@@ -89,6 +111,17 @@ describe('a flow that calls atomic skills', () => {
     test(`${path} states the routing default once, and no step repeats it (AC2)`, () => {
       assert.equal(count(skill, ROUTING), 1, `${path} does not state the routing default once`);
       for (const { file, text } of texts) assert.deepEqual(restatedRouting(text), [], `${path}/${file}`);
+    });
+  }
+});
+
+describe('a flow that calls atomic skills passes answers only through decisions (AC7)', () => {
+  for (const path of CALLERS) {
+    test(`${path} passes no answers or formal-model input`, () => {
+      const found = [{ file: 'SKILL.md', text: read(`${path}/SKILL.md`) }, ...siblings(path)].flatMap(({ file, text }) =>
+        passedAnswers(text).map((match) => `${path}/${file}: ${match}`),
+      );
+      assert.deepEqual(found, []);
     });
   }
 });
