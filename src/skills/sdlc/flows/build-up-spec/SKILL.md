@@ -25,8 +25,8 @@ scope. Say so, and point the user to `bug-intake` (`/bug-intake <report>`).
 - **`grilling`** from `mattpocock/skills` >= v1.3.2. This skill's `apm.yml` declares it, but a repo
   that already pins `mattpocock/skills` keeps its own pin and subset, silently.
 - **`survey-area`, `restate-input`, `draft-prd`, `draft-issue`, `draft-design`, `formal-model`,
-  `outcome-framing` and `wsjf`**, the atomic skills the steps run, and **`slice-spec` and
-  `issue-tracker`**, which this one hands off to and reads and writes the tracker through: each tracker
+  `outcome-framing` and `wsjf`**, the atomic skills the steps run, and **`slice-spec`,
+  `bug-intake` and `issue-tracker`**, which this one hands off to and reads and writes the tracker through: each tracker
   operation of its [contract](../issue-tracker/SKILL.md) is named below in bold.
 
 ## Bindings and routing

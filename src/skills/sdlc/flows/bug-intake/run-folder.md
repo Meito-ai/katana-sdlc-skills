@@ -20,13 +20,14 @@ A `(corrected by restate-input)` line in the decisions file, written by `build-u
 
 ## When `restate-input` reports `blocked: not a bug`
 
-The request is a feature. Read the last line of the decisions file for
+The request is a feature. Read the decisions file's last line for the question
 `Does this report something broken or ask for something new?`:
 
 - No line or a `(provisional)` line: triage's own judgment, which nobody settled. Append
   `Does this report something broken or ask for something new? -> feature (corrected by restate-input)`
   and hand the request to `build-up-spec` in this conversation, with the same run folder. The flow it
-  hands to removes the folder, so this run removes nothing.
+  hands to removes the folder, so this run removes nothing; when `build-up-spec` is not installed, end
+  `blocked: build-up-spec not installed` and remove the folder.
 - Any other line: a person settled it, or this run already corrected it: end `blocked: kind disagrees`,
   naming the question, its answer and the kind `restate-input` reports.
 

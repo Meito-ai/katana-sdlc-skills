@@ -185,7 +185,7 @@ factory.
   answer its questions on the scope and approve one preview before it publishes. It closes a duplicate
   as `bug-intake` does, and takes a run folder from a caller, reusing only what the same inputs would give.
   A published epic that needs no design goes straight to `slice-spec`, without a question.
-  Installs `grilling` from `mattpocock/skills` with it. Needs `survey-area`, `restate-input`, `draft-prd`, `draft-issue`, `outcome-framing`, `wsjf`, `slice-spec` and `issue-tracker`.
+  Installs `grilling` from `mattpocock/skills` with it. Needs `survey-area`, `restate-input`, `draft-prd`, `draft-issue`, `outcome-framing`, `wsjf`, `slice-spec`, `bug-intake` and `issue-tracker`.
 - **[`bug-intake`](./src/skills/sdlc/flows/bug-intake)** <!-- stamp: f337b9821f24 --> User-invoked (`/bug-intake`). Turns a bug report into a reproduced issue,
   or labels it `needs-info` with triage notes for the reporter. It publishes without asking while the
   bug is clear, and writes to the tracker on its own: a duplicate gets a comment on the original and a
@@ -193,7 +193,7 @@ factory.
   a provisional answer, an unsourced expected behaviour, a placeholder or a failed reproduction, or when
   no `Backlog:` line names the target. It takes a run folder from a caller, reusing only what the same
   inputs would give.
-  Adapted from `triage` in `mattpocock/skills` (MIT). Installs `grilling` from `mattpocock/skills` with it. Needs `restate-input`, `survey-area`, `reproduce-bug`, `draft-issue`, `wsjf`, `check-ready` and `issue-tracker`.
+  Adapted from `triage` in `mattpocock/skills` (MIT). Installs `grilling` from `mattpocock/skills` with it. Needs `restate-input`, `survey-area`, `reproduce-bug`, `draft-issue`, `wsjf`, `check-ready`, `build-up-spec` and `issue-tracker`.
 - **[`slice-spec`](./src/skills/sdlc/flows/slice-spec)** <!-- stamp: 7fadf3510f98 --> breaks an epic into issues one agent session
   can finish. 👤 You approve the breakdown, and it publishes without asking again.
   Adapted from `to-tickets` in `mattpocock/skills` (MIT). Needs `survey-area`, `draft-slices`, `draft-issue`, `wsjf` and `issue-tracker`.

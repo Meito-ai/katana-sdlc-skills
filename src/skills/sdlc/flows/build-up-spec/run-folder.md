@@ -20,13 +20,14 @@ gives `bug`.
 
 ## When `restate-input` reports `blocked: not a feature`
 
-The request reports a bug. Read the last line of the decisions file for
+The request reports a bug. Read the decisions file's last line for the question
 `Does this report something broken or ask for something new?`:
 
 - No line or a `(provisional)` line: triage's own judgment, which nobody settled. Append
   `Does this report something broken or ask for something new? -> bug (corrected by restate-input)`
   and hand the request to `bug-intake` in this conversation, with the same run folder. The flow it
-  hands to removes the folder, so this run removes nothing.
+  hands to removes the folder, so this run removes nothing; when `bug-intake` is not installed, end
+  `blocked: bug-intake not installed` and remove the folder.
 - Any other line: a person settled it, or this run already corrected it: end `blocked: kind disagrees`,
   naming the question, its answer and the kind `restate-input` reports.
 

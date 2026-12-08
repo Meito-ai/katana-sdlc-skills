@@ -39,8 +39,8 @@ quiz's edits.
 
 ## 1. Gather the epic
 
-Work from the epic reference the user gave, or the epic published earlier in this conversation, already
-in context. Fetch nothing twice. Resolve the tracker's adapter as `issue-tracker`
+Work from the epic reference the user gave, the epic `intake` handed on, or the epic published earlier in
+this conversation, already in context. Fetch nothing twice. Resolve the tracker's adapter as `issue-tracker`
 says, unless this conversation already has.
 
 Read the epic's labels first. An epic labelled `needs-tech-design` (or the name `AGENTS.md` / `CLAUDE.md` or
@@ -107,7 +107,7 @@ file. For each approved ticket, write its entry of the breakdown to `<run>/slice
 `draft-issue` with `slice` set to it, `links` to `Epic: <epic link> · Spec: <PRD link>` (only `Epic:`
 without a PRD link), `current-labels` empty, `available-labels` to the
 epic's target's labels (**Labels**), and the ports `design`, `labels` and `report`. Each acceptance criterion cites a requirement the
-ticket covers (`AC2 (R5)`), is false at the commit the implementer starts from, and sits under a
+ticket covers (`AC2 (R5)`), is false at the commit the implementer starts from, and sits under an
 approved seam.
 
 Done when every approved ticket has a draft, each requirement it covers is cited by a criterion, and each
@@ -132,22 +132,20 @@ Blocking edges decide what can start; WSJF orders only the unblocked tickets.
 
 Nothing is previewed or asked. Publish in dependency order, blockers first. Each ticket takes the labels
 its plan in `<run>/labels-<n>.json` adds, except that a ticket whose criteria keep a placeholder, or
-whose `<run>/design-<n>/design.md` lists an open choice (a provisional design choice), is published
+whose `<run>/design-<n>/design.md` lists an open choice (a provisional design choice: recommended, not settled), is published
 `needs-info` instead of `ready-for-agent`. A `missing` label follows [labels.md](labels.md).
 
 - **Create an item** for each ticket, in the epic's target, with the epic as its parent, the
   blockers' ids as blocked by, and the labels, leaving the state at the tracker's default. Each
-  ticket's description carries the WSJF block `wsjf` returned for it, and the adapter's text fallbacks
-  (`Part of`, `Blocked by:` lines) apply.
+  ticket's description carries the WSJF block `wsjf` returned for it,.
 - **Cold-start anchors**: write each anchor's WSJF block into the anchor's current description
   (**Update an item**), with `wsjf`'s `upsert` script.
 - **While no tracker tool is reachable**: hand back every ticket as text, with its `Blocked by:` line.
 
-Then report each ticket's link in order, the **frontier** (**Frontier**): the tickets with no open
+Then report each ticket's link, the **frontier** (**Frontier**): the tickets with no open
 blocker. Then list:
 
-- the `needs-info` tickets, each with the placeholders or open choices that made it so, with their
-  options and recommendations;
+- the `needs-info` tickets, each with the placeholders or open choices that made it so;
 - the corrections each `<run>/report-<n>.md` lists;
 - the scored tickets ranked, from `<run>/wsjf.json`, in the form `wsjf`'s "Showing a result" section
   (`callers.md`) gives, with the problems it listed;

@@ -111,7 +111,7 @@ describe('AC7: a ticket with a placeholder or a provisional design choice is pub
   const publish = section(SLICE, '7. Publish');
 
   test('labels it needs-info instead of ready-for-agent', () => {
-    assert.match(publish, /criteria keep a placeholder, or whose `<run>\/design-<n>\/design\.md` lists an open choice \(a provisional design choice\), is published `needs-info` instead of `ready-for-agent`/);
+    assert.match(publish, /criteria keep a placeholder, or whose `<run>\/design-<n>\/design\.md` lists an open choice \(a provisional design choice: recommended, not settled\), is published `needs-info` instead of `ready-for-agent`/);
   });
 
   test('the end report lists the needs-info tickets, the grounding corrections and the WSJF ranking', () => {
