@@ -106,7 +106,7 @@ explicitly left uncovered.
 Append `Generate a formal model of this design? -> no (the epic's design is agreed)` to the decisions
 file. For each approved ticket, write its entry of the breakdown to `<run>/slice-<n>.md`, and run
 `draft-issue` with `slice` set to it, `links` to `Epic: <epic link> · Spec: <PRD link>` (only `Epic:`
-without a PRD), `current-labels` empty, `available-labels` to the
+without a PRD link), `current-labels` empty, `available-labels` to the
 epic's target's labels (**Labels**), and the ports `design`, `labels` and `report`. Each acceptance criterion cites a requirement the
 ticket covers (`AC2 (R5)`), is false at the commit the implementer starts from, and sits under a seam
 approved in step 4.

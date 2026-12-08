@@ -19,8 +19,8 @@ Run `outcome-framing` with `epic` set to `<run>/draft-prd.md`. Route on its resu
   preview has a framing to show, append the recommended option to the decisions file as `<question> ->
   <option> (provisional)`, run `outcome-framing` again, and mark that framing provisional.
 
-Assemble the card as `draft-prd`'s [templates](../draft-prd/templates.md) say: the `Spec:` line, then
-the framed description, then the `## WSJF` block. If the user rejects the rewrite at the preview, keep
+Assemble the card as `draft-prd`'s [templates](../draft-prd/templates.md) say: the `Spec:` line (left out
+where the PRD shares the body), then the framed description, then the `## WSJF` block. If the user rejects the rewrite at the preview, keep
 the draft, placeholders included.
 
 ## Step 8: write and hand off

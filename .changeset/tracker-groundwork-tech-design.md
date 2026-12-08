@@ -2,7 +2,7 @@
 "katana-sdlc-skills": minor
 ---
 
-Tracker groundwork for routing requests through katana.
+`issue-tracker` and `setup-katana-skills` gain the tracker groundwork that routing requests through katana builds on:
 
 - The label `needs-design` is now `needs-tech-design`, with no alias. `draft-issue`, `draft-prd`, `check-ready`, `triage-design`, `build-up-spec`, `slice-spec` and `implement-issue` read and offer the new name; rename the label in your tracker, or map it in your label map.
 - `issue-tracker` has a twelfth operation, **Move an item**: it sets the tracker state that a `States:` line maps a katana state to, and leaves the state unchanged, saying so, when nothing maps. Every adapter (Linear, GitHub, GitLab, Jira) documents its native move. No flow calls it yet.

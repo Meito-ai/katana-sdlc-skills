@@ -24,7 +24,7 @@ hold a placeholder).
 - **Issue → epic**, when grilling finds more work than one session can hold: mark it an epic the way
   the adapter's `## Epics` says, attach a PRD, and rewrite the description as a card. Existing children
   stay, and `slice-spec` counts them towards coverage before it proposes new slices.
-- **Epic → issue**, only when it has no children: its PRD stays attached, with its first line changed
+- **Epic → issue**, only when it has no children: its PRD stays (attached, or the `# Spec` section), with its first line changed
   to `Superseded: folded into <issue link> on <date>`. Nothing is deleted.
 - An existing epic without a PRD gets one.
 

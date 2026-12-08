@@ -180,9 +180,9 @@ dependencies:
     .agents/skills/build-up-spec/deferred.md: sha256:9d34bfe26e2b5a390055ed2e62f65f8d8c2849f3fb1f1c333b106180a88ec103
     .agents/skills/build-up-spec/duplicates.md: sha256:89ac0ab3ee1f27bd940469255e93552400da040588f88b940c6582b715d00f6d
     .agents/skills/build-up-spec/edits.md: sha256:8bc640a3e4f402e9347cda4843617bb5457c22516a6c55a89e8f6a5c7c1c12bd
-    .agents/skills/build-up-spec/epic.md: sha256:f14165359edb7e81d6c2ffd8d42a9289dddb651c6e743ca686b3e078f5c87e3f
+    .agents/skills/build-up-spec/epic.md: sha256:290d12f23fd0801c7e56fc5be4c5a53e1195f1799ff8134bdabffd16a6e8a8b7
     .agents/skills/build-up-spec/preview.md: sha256:db59f90aa96ab78ff380cc80e7e32fdfef57cb553f78ed98dd698b5a89eba319
-    .agents/skills/build-up-spec/refining.md: sha256:9ad0cafe8956da7eea694925fc27da0e90c9e399c975f6f3be5699faa74e567a
+    .agents/skills/build-up-spec/refining.md: sha256:0cf257ac3135c866539ecfb93ff8d75bfa721fb5c2e62b52728640b1a1ddee51
     .agents/skills/build-up-spec/run-folder.md: sha256:485fdead3d65ebee112430e5602e06b9ca483885197a1a73ab645af25cf2352f
     .claude/skills/build-up-spec/SKILL.md: sha256:4fbb5e12ea33e47234606e6793c3a8a80f49b36482a9daa9d26ae86289ae15dd
     .claude/skills/build-up-spec/apm.yml: sha256:c4622cc6a5a11e9a630d2e2e79d56b8671efcf8c79ab944bc363b723c1a3d3f4
@@ -190,13 +190,13 @@ dependencies:
     .claude/skills/build-up-spec/deferred.md: sha256:9d34bfe26e2b5a390055ed2e62f65f8d8c2849f3fb1f1c333b106180a88ec103
     .claude/skills/build-up-spec/duplicates.md: sha256:89ac0ab3ee1f27bd940469255e93552400da040588f88b940c6582b715d00f6d
     .claude/skills/build-up-spec/edits.md: sha256:8bc640a3e4f402e9347cda4843617bb5457c22516a6c55a89e8f6a5c7c1c12bd
-    .claude/skills/build-up-spec/epic.md: sha256:f14165359edb7e81d6c2ffd8d42a9289dddb651c6e743ca686b3e078f5c87e3f
+    .claude/skills/build-up-spec/epic.md: sha256:290d12f23fd0801c7e56fc5be4c5a53e1195f1799ff8134bdabffd16a6e8a8b7
     .claude/skills/build-up-spec/preview.md: sha256:db59f90aa96ab78ff380cc80e7e32fdfef57cb553f78ed98dd698b5a89eba319
-    .claude/skills/build-up-spec/refining.md: sha256:9ad0cafe8956da7eea694925fc27da0e90c9e399c975f6f3be5699faa74e567a
+    .claude/skills/build-up-spec/refining.md: sha256:0cf257ac3135c866539ecfb93ff8d75bfa721fb5c2e62b52728640b1a1ddee51
     .claude/skills/build-up-spec/run-folder.md: sha256:485fdead3d65ebee112430e5602e06b9ca483885197a1a73ab645af25cf2352f
   source: local
   local_path: ./src/skills/sdlc/flows/build-up-spec
-  content_hash: sha256:8f7d26b8aab27c8a16648ebb3c8501aac2a041e73f33eb0d0ad11ec63d56eb82
+  content_hash: sha256:a1bd3dca6e7c529f7c4b45d3a6fe76719e92dfbf4e6a59b0e004af19e3901116
   is_dev: true
   declared_license: MIT
 - repo_url: _local/check-ready
@@ -818,16 +818,16 @@ dependencies:
   - .claude/skills/slice-spec/no-prd.md
   deployed_file_hashes:
     .agents/skills/slice-spec/LICENSE-mattpocock-skills: sha256:1f18f5dc649ad0fb39f20af63413865148251dfdce221d2f6cde1b8ac231ff71
-    .agents/skills/slice-spec/SKILL.md: sha256:6e750eec9ee9b9a8d0977632602a36c3259bf7973e1497093b19c1113af6e4a7
+    .agents/skills/slice-spec/SKILL.md: sha256:d39706d0443980eb5037e599f1e8a5596a684d5a0690477329a1321398c93d20
     .agents/skills/slice-spec/labels.md: sha256:315bd3f305c8bb46201df119d62ffc0356b226699d1aef02a2ba41da76683669
     .agents/skills/slice-spec/no-prd.md: sha256:6cb01538694bc2067f2c641c94766e4cd9247a19be8013cd90f2b4dd4e4dc117
     .claude/skills/slice-spec/LICENSE-mattpocock-skills: sha256:1f18f5dc649ad0fb39f20af63413865148251dfdce221d2f6cde1b8ac231ff71
-    .claude/skills/slice-spec/SKILL.md: sha256:6e750eec9ee9b9a8d0977632602a36c3259bf7973e1497093b19c1113af6e4a7
+    .claude/skills/slice-spec/SKILL.md: sha256:d39706d0443980eb5037e599f1e8a5596a684d5a0690477329a1321398c93d20
     .claude/skills/slice-spec/labels.md: sha256:315bd3f305c8bb46201df119d62ffc0356b226699d1aef02a2ba41da76683669
     .claude/skills/slice-spec/no-prd.md: sha256:6cb01538694bc2067f2c641c94766e4cd9247a19be8013cd90f2b4dd4e4dc117
   source: local
   local_path: ./src/skills/sdlc/flows/slice-spec
-  content_hash: sha256:56f1e51b2501a130d11b47d642cbb1241543866998e2965f180665cb70daf654
+  content_hash: sha256:5e7fc635e1eb6075fe3916775d355559988a53d78ef12bfa2efed2ef41824a8b
   is_dev: true
 - repo_url: _local/survey-area
   name: survey-area
@@ -1821,7 +1821,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/build-up-spec
   active_owner: ./src/skills/sdlc/flows/build-up-spec
-  content_hash: sha256:f14165359edb7e81d6c2ffd8d42a9289dddb651c6e743ca686b3e078f5c87e3f
+  content_hash: sha256:290d12f23fd0801c7e56fc5be4c5a53e1195f1799ff8134bdabffd16a6e8a8b7
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/build-up-spec/preview.md
@@ -1839,7 +1839,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/build-up-spec
   active_owner: ./src/skills/sdlc/flows/build-up-spec
-  content_hash: sha256:9ad0cafe8956da7eea694925fc27da0e90c9e399c975f6f3be5699faa74e567a
+  content_hash: sha256:0cf257ac3135c866539ecfb93ff8d75bfa721fb5c2e62b52728640b1a1ddee51
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/build-up-spec/run-folder.md
@@ -3216,7 +3216,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/slice-spec
   active_owner: ./src/skills/sdlc/flows/slice-spec
-  content_hash: sha256:6e750eec9ee9b9a8d0977632602a36c3259bf7973e1497093b19c1113af6e4a7
+  content_hash: sha256:d39706d0443980eb5037e599f1e8a5596a684d5a0690477329a1321398c93d20
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/slice-spec/labels.md
@@ -3882,7 +3882,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/build-up-spec
   active_owner: ./src/skills/sdlc/flows/build-up-spec
-  content_hash: sha256:f14165359edb7e81d6c2ffd8d42a9289dddb651c6e743ca686b3e078f5c87e3f
+  content_hash: sha256:290d12f23fd0801c7e56fc5be4c5a53e1195f1799ff8134bdabffd16a6e8a8b7
 - kind: project-relative
   target: claude
   value: .claude/skills/build-up-spec/preview.md
@@ -3900,7 +3900,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/build-up-spec
   active_owner: ./src/skills/sdlc/flows/build-up-spec
-  content_hash: sha256:9ad0cafe8956da7eea694925fc27da0e90c9e399c975f6f3be5699faa74e567a
+  content_hash: sha256:0cf257ac3135c866539ecfb93ff8d75bfa721fb5c2e62b52728640b1a1ddee51
 - kind: project-relative
   target: claude
   value: .claude/skills/build-up-spec/run-folder.md
@@ -5277,7 +5277,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/slice-spec
   active_owner: ./src/skills/sdlc/flows/slice-spec
-  content_hash: sha256:6e750eec9ee9b9a8d0977632602a36c3259bf7973e1497093b19c1113af6e4a7
+  content_hash: sha256:d39706d0443980eb5037e599f1e8a5596a684d5a0690477329a1321398c93d20
 - kind: project-relative
   target: claude
   value: .claude/skills/slice-spec/labels.md
