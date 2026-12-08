@@ -37,8 +37,16 @@ directory:
     in the shape of the `## Adapter file` section of `issue-tracker`'s `SKILL.md`, every operation
     filled from the description or marked `**Fallback.**`, at a path the user confirms
     (such as `docs/agents/tracker.md`). The `Tracker:` line holds that path.
+- **States** (`issue-tracker` picked, a tracker chosen). Read the tracker's workflow states, and propose
+  a mapping from each katana state it has a state for: `needs-info`, `needs-spec`, `needs-tech-design`,
+  `needs-ui-design`, `ready` and `wontfix`. Record it as `States: <katana state>=<tracker state>, …`.
+  A katana state with no tracker state is left out, and a tracker with no workflow states records no
+  line: a move then leaves the state unchanged. On GitHub, a mapped state names a Projects status field
+  as `<field>/<option>`.
+- **Triage owner**. Ask who to tag on an issue the system files, and record `Triage owner: <handle>`.
+  With no answer, record no line.
 - **Tracker lines** (the repo is public, or its visibility is unknown, and the lines are not local
-  yet). Recommend keeping `Tracker:`, `Backlog:` and `WSJF scope:` out of committed files, in a local
+  yet). Recommend keeping the tracker lines (`Tracker:`, `Backlog:`, `WSJF scope:`, `States:`, `Triage owner:`) out of committed files, in a local
   file that agents load and git ignores: `CLAUDE.local.md`, or in a bare-clone layout the container's
   `CLAUDE.md`, outside every worktree. The committed block then names only where they live:
   `Tracker lines: local, see <file>`. The user may keep them in the block instead.
@@ -54,7 +62,7 @@ repo's tracker adapter, when the tracker is "other".
 ## Step 6: wire
 
 **Write the tracker lines' local file** when the user chose one: its own `## Katana skills` block,
-between the same markers, holding only the `Tracker:`, `Backlog:` and `WSJF scope:` lines under the
+between the same markers, holding only the `Tracker:`, `Backlog:`, `WSJF scope:`, `States:` and `Triage owner:` lines under the
 subsections they sit in. Then check it with `git check-ignore <file>`; when git does not ignore it, add
 it to `.gitignore` (a bare-clone container's `CLAUDE.md` is outside every worktree and needs nothing).
 
@@ -67,7 +75,7 @@ and git ignores the local file.
 
 The tracker, whether its check passed or the user accepted it unverified, and where the tracker lines
 live. Then the labels the chosen skills apply that the tracker lacks: read the target's labels (the
-adapter's **Labels**), and list each of `Epic`, `needs-design`, `needs-info`, `ready-for-agent` and the
+adapter's **Labels**), and list each of `Epic`, `needs-tech-design`, `needs-info`, `ready-for-agent` and the
 type labels `product`, `tech`, `compliance` and `bug` that a chosen skill applies and the target does not
 hold, under the name the repo's label map gives it. Only report them: each skill offers to create its own
 label when it first applies it.

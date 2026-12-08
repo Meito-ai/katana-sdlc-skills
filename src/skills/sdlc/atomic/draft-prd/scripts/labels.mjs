@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const PLACEHOLDER = /\\?\[add [^\]\n]*?\\?\]/i;
 
 // The labels a run offers to create when the team lacks them: every label it applies.
-const OFFERED = new Set(['epic', 'needs-design', 'needs-info', 'ready-for-agent', 'product', 'tech', 'compliance', 'bug']);
+const OFFERED = new Set(['epic', 'needs-tech-design', 'needs-info', 'ready-for-agent', 'product', 'tech', 'compliance', 'bug']);
 
 /** The body of a `## <heading>` section, up to the next heading of level 1 or 2. */
 function section(text, heading) {
@@ -42,7 +42,7 @@ export function planLabels({ level, deferred = false, epicLabel = true, type, te
 
   const wanted = [];
   if (!isIssue && epicLabel) wanted.push('Epic');
-  if (deferred) wanted.push('needs-design');
+  if (deferred) wanted.push('needs-tech-design');
   if (needsInfo) wanted.push('needs-info');
   if (isIssue && !deferred && !needsInfo) wanted.push('ready-for-agent');
   if (type) wanted.push(type);
@@ -52,10 +52,10 @@ export function planLabels({ level, deferred = false, epicLabel = true, type, te
   const added = wanted.filter((label) => !findIn(current, label));
 
   // Labels are otherwise only ever added. These go because they contradict the
-  // item's state: needs-design and ready-for-agent never sit together, and
+  // item's state: needs-tech-design and ready-for-agent never sit together, and
   // neither do needs-info and ready-for-agent.
   const contradicted = [
-    findIn(current, deferred ? 'ready-for-agent' : 'needs-design'),
+    findIn(current, deferred ? 'ready-for-agent' : 'needs-tech-design'),
     isIssue && findIn(current, needsInfo ? 'ready-for-agent' : 'needs-info'),
   ].filter((label, index, all) => label && all.indexOf(label) === index);
 

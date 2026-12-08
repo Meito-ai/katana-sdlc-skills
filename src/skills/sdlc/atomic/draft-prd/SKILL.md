@@ -128,9 +128,9 @@ node <skill-dir>/scripts/labels.mjs plan --level epic --deferred <yes|no> --epic
 TEXT
 ```
 
-It prints `add`, `remove` and `missing`: `Epic` (unless `epic-label` is `no`), `needs-design` when the
+It prints `add`, `remove` and `missing`: `Epic` (unless `epic-label` is `no`), `needs-tech-design` when the
 design is deferred, and the type label. `ready-for-agent` stays off an epic, since an agent polling for
-it would try to build the whole epic in one run. A run that is not deferred removes a `needs-design`
+it would try to build the whole epic in one run. A run that is not deferred removes a `needs-tech-design`
 already there.
 
 ### 6. Ground

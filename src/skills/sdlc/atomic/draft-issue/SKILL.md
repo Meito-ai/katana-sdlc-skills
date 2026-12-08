@@ -155,7 +155,7 @@ BODY
 ```
 
 It prints `add`, `remove` and `missing`: `ready-for-agent`, or `needs-info` while a placeholder is
-left in the criteria; `needs-design` instead of `ready-for-agent` when the design is deferred; the
+left in the criteria; `needs-tech-design` instead of `ready-for-agent` when the design is deferred; the
 type label; and every added label the target lacks, as `missing`, for the caller to offer for creation.
 Each replaces the label that contradicts it.
 

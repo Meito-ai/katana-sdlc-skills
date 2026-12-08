@@ -89,3 +89,10 @@ status category is not Done.
 (`<KEY>: <title>`) links a GitHub PR or a GitLab merge request, once the site has the GitHub for Jira
 app or GitLab's Jira integration. Merging closes the item on neither code host by default, so the
 item is closed by hand after the merge.
+
+## 12. Move an item
+
+**Native, with fallback:** `getTransitionsForJiraIssue` lists the transitions open to the issue; call
+`transitionJiraIssue` with the one whose target status is the tracker state the `States:` line maps the
+katana state to. A mapped status no transition reaches from the current one, or no mapping, leaves the
+state unchanged and says so.

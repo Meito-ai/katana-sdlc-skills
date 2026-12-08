@@ -19,15 +19,16 @@ Run `outcome-framing` with `epic` set to `<run>/draft-prd.md`. Route on its resu
   preview has a framing to show, append the recommended option to the decisions file as `<question> ->
   <option> (provisional)`, run `outcome-framing` again, and mark that framing provisional.
 
-Assemble the card as `draft-prd`'s [templates](../draft-prd/templates.md) say: the `Spec:` line, then
-the framed description, then the `## WSJF` block. If the user rejects the rewrite at the preview, keep
+Assemble the card as `draft-prd`'s [templates](../draft-prd/templates.md) say: the `Spec:` line (left out
+where the PRD shares the body), then the framed description, then the `## WSJF` block. If the user rejects the rewrite at the preview, keep
 the draft, placeholders included.
 
 ## Step 8: write and hand off
 
-On _publish_, attach the PRD (**Epic PRD**) and point the card's `Spec:` line at it.
+On _publish_, attach the PRD (**Epic PRD**). Where the adapter keeps it as a document, point the card's `Spec:`
+line at it.
 
-Unless the epic is labelled `needs-design`, ask _"slice it now?"_. A yes invokes `slice-spec` on it in
+Unless the epic is labelled `needs-tech-design`, ask _"slice it now?"_. A yes invokes `slice-spec` on it in
 this conversation, handing it the run folder: `slice-spec` reuses its area notes and decisions file, and
 removes the folder when it ends. A no ends the run with the command to run later:
 `/slice-spec <epic id>`.

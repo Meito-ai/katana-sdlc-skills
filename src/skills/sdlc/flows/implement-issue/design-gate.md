@@ -26,7 +26,7 @@ added to the issue's `Covers:`. An epic built as the issue takes them into its P
 `## Implementation decisions` for `## Key interfaces`, `## Further notes` for `## Rollout`, and `R`
 numbers for its criteria. Post the original description as a comment (**Comment**:
 `Original before implement-issue, <date>`), write the new one (**Update an item**), replace
-`needs-design` with `ready-for-agent` as `build-up-spec` does (an epic only loses `needs-design`), and
+`needs-tech-design` with `ready-for-agent` as `build-up-spec` does (an epic only loses `needs-tech-design`), and
 patch an amended PRD (**Epic PRD**). While no tracker tool is reachable, hand the issue text back; step
 12 carries the design into the PR. Then rewrite `<run>/issue.md` and `<run>/prd.md` as they now stand.
 

@@ -11,7 +11,7 @@ Call `whoami`. It returns the signed-in user and the workspace.
 Epic label: yes
 
 An epic is an issue labelled `Epic`. Its slices are sub-issues (`parentId`), and its blockers are
-native blocking relations. The PRD is a document attached to the epic.
+native blocking relations. The PRD is a `# Spec` section in the epic's body.
 
 ## 1. List targets
 
@@ -20,7 +20,7 @@ native blocking relations. The PRD is a document attached to the epic.
 ## 2. Fetch an item
 
 **Native.** `get_issue` with `includeRelations: true` (blocked by, blocks, related, duplicate of) and
-`fields` including `parentId`, `labels`, `status`, `documents`. Comments come from `list_comments`
+`fields` including `parentId`, `labels`, `status`. Comments come from `list_comments`
 with `issueId`: `get_issue` returns none. Children: `list_issues` with `parentId`.
 
 ## 3. Search
@@ -53,9 +53,11 @@ part of it (each anchor must match the current body exactly once); `addLabels` a
 
 ## 8. Epic PRD
 
-**Native.** Attach: `save_document` with `title`, `content` and `issue: <epic id>`, then point the
-card's `Spec:` line at the document's URL (an [update](../SKILL.md#5-update-an-item)). Read: `get_issue`
-with `fields: ["documents"]`, then `get_document`. Patch: `save_document` with `id` and `patch`.
+**Native.** The PRD is a `# Spec` section in the epic's body, after the card, with no `Spec:` or `Card:`
+line, since both share one body, and no document is attached. Attach: write it in the epic's
+`description` (`save_issue`, [create](../SKILL.md#4-create-an-item) or
+[update](../SKILL.md#5-update-an-item)). Read: `get_issue`, then the body's `# Spec` section. Patch:
+`save_issue` with `id` and `patch`, anchored inside that section.
 
 ## 9. Close as duplicate
 
@@ -75,3 +77,9 @@ the state check is yours.
 PR's description (or title), or in a GitLab merge request's description. Merging closes the item on
 GitHub, and on GitLab 15.6 or later (a self-managed instance must be reachable from Linear). A PR that
 only contributes: `Refs <ID>`.
+
+## 12. Move an item
+
+**Native, with fallback:** read the tracker state the `States:` line maps the katana state to, check it
+against `list_issue_statuses` with `team`, and call `save_issue` with `id` and `state` set to it. A
+mapped state the team lacks, or no mapping, leaves the state unchanged and says so.

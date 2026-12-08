@@ -14,7 +14,7 @@ writes one verdict, leaving the design itself to `draft-design`.
 - **`issue`** (required): the path of the issue (an epic built as an issue counts), as it now stands.
 - **`prd`** (optional): the path of its epic's PRD, or the epic's own.
 - **`adrs`** (optional): the paths of the accepted ADRs.
-- **`label-map`** (optional): `<katana name>=<label>,…`, when the repo names `needs-design` otherwise.
+- **`label-map`** (optional): `<katana name>=<label>,…`, when the repo names `needs-tech-design` otherwise.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
@@ -48,7 +48,7 @@ State one [verdict](#verdict) with its reason.
 
 - **`Design: settled`**: no design placeholder (`[add key interfaces]`, `[add testing seams]`,
   `[add implementation decisions]`, with or without backslash escapes, as published) or
-  `needs-design` label is left; every seam reaches its criteria, and
+  `needs-tech-design` label is left; every seam reaches its criteria, and
   exists in today's code or is defined by `## Key interfaces` (an epic's `## Implementation decisions`);
   and the build needs no new decision of significant impact: no new pattern, library or module boundary,
   and no reversal of an accepted ADR.

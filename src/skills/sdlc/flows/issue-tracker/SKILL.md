@@ -34,22 +34,26 @@ Done when the adapter is read and its check has passed or failed.
 
 ## Tracker lines
 
-The **tracker lines** are `Tracker:`, `Backlog:` and `WSJF scope:`. A skill records one when the user
-chooses a value or changes a default:
+The **tracker lines** are `Tracker:`, `Backlog:`, `WSJF scope:`, `States:` and `Triage owner:`. A skill
+records one when the user chooses a value or changes a default:
 
 - **A local file.** When the block reads `Tracker lines: local, see <file>`, read and write every
   tracker line in that file's own `## Katana skills` block, under the same subsections, and none in
   the committed block.
 - **The block.** Otherwise they go in the `## Katana skills` block of `AGENTS.md`, and of `CLAUDE.md`
   when it exists and never references `AGENTS.md`, creating the block (markers, heading and
-  subsection) where it is missing. `Tracker:` goes under `### Issue tracker`, `Backlog:` under
-  `### Backlog items`, `WSJF scope:` under `### WSJF`.
+  subsection) where it is missing. `Tracker:`, `States:` and `Triage owner:` go under `### Issue tracker`,
+  `Backlog:` under `### Backlog items`, `WSJF scope:` under `### WSJF`.
 - **A public repo.** Before writing a tracker line into a committed file, ask the code host whether the
   repo is public (`gh repo view --json visibility`, `glab repo view`). When it is, or the code host
   can't say, stop and ask where to write it: a local file that agents load and git ignores (such as
   `CLAUDE.local.md`, or a bare-clone container's `CLAUDE.md`), or the committed file after all. For a
   local file, write the lines there and `Tracker lines: local, see <file>` under `### Issue tracker`
   in the block.
+
+`States: <katana state>=<tracker state>, …` maps katana's states (`needs-info`, `needs-spec`,
+`needs-tech-design`, `needs-ui-design`, `ready`, `wontfix`) to the tracker's workflow states, and
+`Triage owner: <handle>` names who to tag on an issue the system files.
 
 Leave the change uncommitted.
 
@@ -130,6 +134,13 @@ a team, project or repo, written the way the `Backlog:` line writes it.
 - **Fallback**: where the code host cannot close the item, the caller ends the description with
   `Close <id> on merge`.
 
+### 12. Move an item
+
+- **In**: an id and a katana state. **Out**: the new state. The adapter sets the tracker state the
+  `States:` line maps the katana state to.
+- **Fallback**: no workflow states, or no mapping for the katana state, moves nothing and says so to
+  the calling flow, which carries on with the state unchanged.
+
 ## Body limit
 
 An adapter may declare `Body limit: <n> characters`. Before a preview, the calling skill counts each
@@ -164,12 +175,14 @@ Epic label: <yes|no>
 …
 ## 11. PR link
 **Native, with fallback:** <the calls; then what falls back, and how>
+## 12. Move an item
+**Native, with fallback:** <the calls; what leaves the state unchanged>
 ```
 
 - `Body limit:` is optional.
 - `Epic label: no` when the tracker marks an epic by its type, so `build-up-spec` leaves the `Epic`
   label off it.
-- Each of the eleven operation headings, numbered as above, opens with `**Native.**`,
+- Each of the twelve operation headings, numbered as above, opens with `**Native.**`,
   `**Fallback.**` or `**Native, with fallback:**`.
 
 A new shipped tracker is one adapter file here and one row in `setup-katana-skills`'s tracker table.

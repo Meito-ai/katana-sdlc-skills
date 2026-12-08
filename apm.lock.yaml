@@ -174,29 +174,29 @@ dependencies:
   - .claude/skills/build-up-spec/refining.md
   - .claude/skills/build-up-spec/run-folder.md
   deployed_file_hashes:
-    .agents/skills/build-up-spec/SKILL.md: sha256:c5c07170104435c817470037608b05d1cf945f82ff85387d9fa82f05a3197e08
+    .agents/skills/build-up-spec/SKILL.md: sha256:4fbb5e12ea33e47234606e6793c3a8a80f49b36482a9daa9d26ae86289ae15dd
     .agents/skills/build-up-spec/apm.yml: sha256:c4622cc6a5a11e9a630d2e2e79d56b8671efcf8c79ab944bc363b723c1a3d3f4
     .agents/skills/build-up-spec/branches.md: sha256:ada18acf0cd4d7c78093428a41bf3c28bb3810bb1b821fe76b3fbf7ae8f20576
-    .agents/skills/build-up-spec/deferred.md: sha256:75a14bac52e3647e03f076d2158eb6c7103cd636dc9f8c33a6350333a3f8f851
+    .agents/skills/build-up-spec/deferred.md: sha256:9d34bfe26e2b5a390055ed2e62f65f8d8c2849f3fb1f1c333b106180a88ec103
     .agents/skills/build-up-spec/duplicates.md: sha256:89ac0ab3ee1f27bd940469255e93552400da040588f88b940c6582b715d00f6d
     .agents/skills/build-up-spec/edits.md: sha256:8bc640a3e4f402e9347cda4843617bb5457c22516a6c55a89e8f6a5c7c1c12bd
-    .agents/skills/build-up-spec/epic.md: sha256:8639ff118e46b963ae15f8cdb3c656a760a221e35b10cdb245ec8b7f419c6d24
+    .agents/skills/build-up-spec/epic.md: sha256:290d12f23fd0801c7e56fc5be4c5a53e1195f1799ff8134bdabffd16a6e8a8b7
     .agents/skills/build-up-spec/preview.md: sha256:db59f90aa96ab78ff380cc80e7e32fdfef57cb553f78ed98dd698b5a89eba319
-    .agents/skills/build-up-spec/refining.md: sha256:4252a9cb1e2f46b577d208b461536f216c27fdb13ff74c933cd8535f1879815d
+    .agents/skills/build-up-spec/refining.md: sha256:0cf257ac3135c866539ecfb93ff8d75bfa721fb5c2e62b52728640b1a1ddee51
     .agents/skills/build-up-spec/run-folder.md: sha256:485fdead3d65ebee112430e5602e06b9ca483885197a1a73ab645af25cf2352f
-    .claude/skills/build-up-spec/SKILL.md: sha256:c5c07170104435c817470037608b05d1cf945f82ff85387d9fa82f05a3197e08
+    .claude/skills/build-up-spec/SKILL.md: sha256:4fbb5e12ea33e47234606e6793c3a8a80f49b36482a9daa9d26ae86289ae15dd
     .claude/skills/build-up-spec/apm.yml: sha256:c4622cc6a5a11e9a630d2e2e79d56b8671efcf8c79ab944bc363b723c1a3d3f4
     .claude/skills/build-up-spec/branches.md: sha256:ada18acf0cd4d7c78093428a41bf3c28bb3810bb1b821fe76b3fbf7ae8f20576
-    .claude/skills/build-up-spec/deferred.md: sha256:75a14bac52e3647e03f076d2158eb6c7103cd636dc9f8c33a6350333a3f8f851
+    .claude/skills/build-up-spec/deferred.md: sha256:9d34bfe26e2b5a390055ed2e62f65f8d8c2849f3fb1f1c333b106180a88ec103
     .claude/skills/build-up-spec/duplicates.md: sha256:89ac0ab3ee1f27bd940469255e93552400da040588f88b940c6582b715d00f6d
     .claude/skills/build-up-spec/edits.md: sha256:8bc640a3e4f402e9347cda4843617bb5457c22516a6c55a89e8f6a5c7c1c12bd
-    .claude/skills/build-up-spec/epic.md: sha256:8639ff118e46b963ae15f8cdb3c656a760a221e35b10cdb245ec8b7f419c6d24
+    .claude/skills/build-up-spec/epic.md: sha256:290d12f23fd0801c7e56fc5be4c5a53e1195f1799ff8134bdabffd16a6e8a8b7
     .claude/skills/build-up-spec/preview.md: sha256:db59f90aa96ab78ff380cc80e7e32fdfef57cb553f78ed98dd698b5a89eba319
-    .claude/skills/build-up-spec/refining.md: sha256:4252a9cb1e2f46b577d208b461536f216c27fdb13ff74c933cd8535f1879815d
+    .claude/skills/build-up-spec/refining.md: sha256:0cf257ac3135c866539ecfb93ff8d75bfa721fb5c2e62b52728640b1a1ddee51
     .claude/skills/build-up-spec/run-folder.md: sha256:485fdead3d65ebee112430e5602e06b9ca483885197a1a73ab645af25cf2352f
   source: local
   local_path: ./src/skills/sdlc/flows/build-up-spec
-  content_hash: sha256:4d4f6da3a4dfba69f97668d793b33ef3f77bcbdc685d094d5ca14a151ec207a8
+  content_hash: sha256:a1bd3dca6e7c529f7c4b45d3a6fe76719e92dfbf4e6a59b0e004af19e3901116
   is_dev: true
   declared_license: MIT
 - repo_url: _local/check-ready
@@ -209,11 +209,11 @@ dependencies:
   - .claude/skills/check-ready
   - .claude/skills/check-ready/SKILL.md
   deployed_file_hashes:
-    .agents/skills/check-ready/SKILL.md: sha256:50ada277f0c1c477493603610c997236feb79145b5e32fae98c558c46ad6635a
-    .claude/skills/check-ready/SKILL.md: sha256:50ada277f0c1c477493603610c997236feb79145b5e32fae98c558c46ad6635a
+    .agents/skills/check-ready/SKILL.md: sha256:7062f23d88cb3427e9913ef16ebe626e67ec0914aff2361f1e888876bf4fb296
+    .claude/skills/check-ready/SKILL.md: sha256:7062f23d88cb3427e9913ef16ebe626e67ec0914aff2361f1e888876bf4fb296
   source: local
   local_path: ./src/skills/sdlc/atomic/check-ready
-  content_hash: sha256:820c0de978e995a856823a4a8740956f49785bc588425ddaeb36d4a95fd150dd
+  content_hash: sha256:ed552220c29374a7993a8502838418af947b51e9789ec6f829d655b4df8d0226
   is_dev: true
 - repo_url: _local/clone-code-repos
   name: clone-code-repos
@@ -288,21 +288,21 @@ dependencies:
   - .claude/skills/draft-issue/scripts/labels.mjs
   - .claude/skills/draft-issue/severity.md
   deployed_file_hashes:
-    .agents/skills/draft-issue/SKILL.md: sha256:258cd13c05260b10ee408350340b39e2b9c7de9e3eccea89914ee71c3a84cad5
+    .agents/skills/draft-issue/SKILL.md: sha256:fc8bd499bf336a258cc629604d3bf2dc5e8047e3231f0587a68011062ce1d4e9
     .agents/skills/draft-issue/bug.md: sha256:b1883f46d5605e0eb246afc91213cb82c911beefe3eb063d3281df6b701f8c04
     .agents/skills/draft-issue/ears.md: sha256:b0bf3547b67cc9a28f078cdbfeaecaa9b3f5d5356f82b166435e689982464d38
     .agents/skills/draft-issue/issue-template.md: sha256:c847dd7d95fabd9f995213035e6b034d5f5cee67cc48c09da4625e48ce4c7996
-    .agents/skills/draft-issue/scripts/labels.mjs: sha256:9997d90bfd82f75856925fc09a404167117b3c62a7f13e6c4f14cdb1c0df8e6c
+    .agents/skills/draft-issue/scripts/labels.mjs: sha256:b41cb1a67814cd601979bf274cd8292caf82534c2868c5c0f6e3cf4e34dabb40
     .agents/skills/draft-issue/severity.md: sha256:c674268fd5032fcce218a00de3e85cbd7a5a7cb540cd7bcf7208a39569fc535a
-    .claude/skills/draft-issue/SKILL.md: sha256:258cd13c05260b10ee408350340b39e2b9c7de9e3eccea89914ee71c3a84cad5
+    .claude/skills/draft-issue/SKILL.md: sha256:fc8bd499bf336a258cc629604d3bf2dc5e8047e3231f0587a68011062ce1d4e9
     .claude/skills/draft-issue/bug.md: sha256:b1883f46d5605e0eb246afc91213cb82c911beefe3eb063d3281df6b701f8c04
     .claude/skills/draft-issue/ears.md: sha256:b0bf3547b67cc9a28f078cdbfeaecaa9b3f5d5356f82b166435e689982464d38
     .claude/skills/draft-issue/issue-template.md: sha256:c847dd7d95fabd9f995213035e6b034d5f5cee67cc48c09da4625e48ce4c7996
-    .claude/skills/draft-issue/scripts/labels.mjs: sha256:9997d90bfd82f75856925fc09a404167117b3c62a7f13e6c4f14cdb1c0df8e6c
+    .claude/skills/draft-issue/scripts/labels.mjs: sha256:b41cb1a67814cd601979bf274cd8292caf82534c2868c5c0f6e3cf4e34dabb40
     .claude/skills/draft-issue/severity.md: sha256:c674268fd5032fcce218a00de3e85cbd7a5a7cb540cd7bcf7208a39569fc535a
   source: local
   local_path: ./src/skills/sdlc/atomic/draft-issue
-  content_hash: sha256:a7c283f80d21a9d043960f8ce52aa2db30902c8cf6f015d8ed88b04fb6c6a782
+  content_hash: sha256:fdd8b9f7a580e6fc63e62c5a7b30400d56984af0942fd0485c6adf6551715762
   is_dev: true
 - repo_url: _local/draft-prd
   name: draft-prd
@@ -318,15 +318,15 @@ dependencies:
   - .claude/skills/draft-prd/scripts/labels.mjs
   - .claude/skills/draft-prd/templates.md
   deployed_file_hashes:
-    .agents/skills/draft-prd/SKILL.md: sha256:1bf947a91c88948a10ef24aec48ef005b2977b2fad11cdedb937b4833ccc7313
-    .agents/skills/draft-prd/scripts/labels.mjs: sha256:9997d90bfd82f75856925fc09a404167117b3c62a7f13e6c4f14cdb1c0df8e6c
+    .agents/skills/draft-prd/SKILL.md: sha256:1740ef3b4746e0e48c7f72dc43e8bf14858d16f8395f0c143f1a03042794bcc4
+    .agents/skills/draft-prd/scripts/labels.mjs: sha256:b41cb1a67814cd601979bf274cd8292caf82534c2868c5c0f6e3cf4e34dabb40
     .agents/skills/draft-prd/templates.md: sha256:ca196ee0c5afee9bfc72029f5d8661144cdf6788ee6b2814f6a4ef41bb57e10b
-    .claude/skills/draft-prd/SKILL.md: sha256:1bf947a91c88948a10ef24aec48ef005b2977b2fad11cdedb937b4833ccc7313
-    .claude/skills/draft-prd/scripts/labels.mjs: sha256:9997d90bfd82f75856925fc09a404167117b3c62a7f13e6c4f14cdb1c0df8e6c
+    .claude/skills/draft-prd/SKILL.md: sha256:1740ef3b4746e0e48c7f72dc43e8bf14858d16f8395f0c143f1a03042794bcc4
+    .claude/skills/draft-prd/scripts/labels.mjs: sha256:b41cb1a67814cd601979bf274cd8292caf82534c2868c5c0f6e3cf4e34dabb40
     .claude/skills/draft-prd/templates.md: sha256:ca196ee0c5afee9bfc72029f5d8661144cdf6788ee6b2814f6a4ef41bb57e10b
   source: local
   local_path: ./src/skills/sdlc/atomic/draft-prd
-  content_hash: sha256:09ff2ce0d74c25d8c51f8821014a3256b63b7f41c778f49d1857ad15204a398c
+  content_hash: sha256:cb6bda5c4c23b7ed27531cc94e3046c6d04ac8b149f0fc7c6f353a489cfa031d
   is_dev: true
 - repo_url: _local/draft-slices
   name: draft-slices
@@ -392,25 +392,25 @@ dependencies:
   deployed_file_hashes:
     .agents/skills/implement-issue/LICENSE-mattpocock-skills: sha256:1599cddbc2724f8f698fbbb8f80e7d26366d1d625be9a19aa554d0d02e111006
     .agents/skills/implement-issue/SKILL.md: sha256:9442e40f940154061e9e12dddcb236027cce8865adf25744ae9e8b856a9b38f6
-    .agents/skills/implement-issue/design-gate.md: sha256:c936e0b21f1a3d354569ad975b7ef55643eece7c01f63b6f9f62f423210c6f2f
+    .agents/skills/implement-issue/design-gate.md: sha256:6dda909749e4fa9a9063d29aef0ea3158b42d6ac070eb09f444121766d28e375
     .agents/skills/implement-issue/epics.md: sha256:e9ffbcda435bc0c70e215105ef2091bd66ed0d9ae5ba04bbcdcfd7dc81eacf59
     .agents/skills/implement-issue/fix-rounds.md: sha256:838ef1086461f7389916940cd90a74b316dc1fa1dfc881d5df083961b6473e4e
-    .agents/skills/implement-issue/not-ready.md: sha256:ebbc1e88a767d04df40eb036066cc0a8a2a0d7654437539476a2dac1768e78d9
+    .agents/skills/implement-issue/not-ready.md: sha256:102ee989baf1e79840483b8557f8f79b86601c05d80f5f06bbdee430d780aa7e
     .agents/skills/implement-issue/repo-facts.md: sha256:6ade8f1b058d6f7c303dd6c330ca46e8c50e5586170e6091e71f6059dcf4f6ed
     .agents/skills/implement-issue/resuming.md: sha256:9fe1e118040d502399a24d72c9a2e7cd9966c91fe8237780b06abb83851d6e60
     .agents/skills/implement-issue/trivial.md: sha256:7346914e28e7b924192cbc4a50531bd8680979eb65e349cd3f7a7baff6b4bec9
     .claude/skills/implement-issue/LICENSE-mattpocock-skills: sha256:1599cddbc2724f8f698fbbb8f80e7d26366d1d625be9a19aa554d0d02e111006
     .claude/skills/implement-issue/SKILL.md: sha256:9442e40f940154061e9e12dddcb236027cce8865adf25744ae9e8b856a9b38f6
-    .claude/skills/implement-issue/design-gate.md: sha256:c936e0b21f1a3d354569ad975b7ef55643eece7c01f63b6f9f62f423210c6f2f
+    .claude/skills/implement-issue/design-gate.md: sha256:6dda909749e4fa9a9063d29aef0ea3158b42d6ac070eb09f444121766d28e375
     .claude/skills/implement-issue/epics.md: sha256:e9ffbcda435bc0c70e215105ef2091bd66ed0d9ae5ba04bbcdcfd7dc81eacf59
     .claude/skills/implement-issue/fix-rounds.md: sha256:838ef1086461f7389916940cd90a74b316dc1fa1dfc881d5df083961b6473e4e
-    .claude/skills/implement-issue/not-ready.md: sha256:ebbc1e88a767d04df40eb036066cc0a8a2a0d7654437539476a2dac1768e78d9
+    .claude/skills/implement-issue/not-ready.md: sha256:102ee989baf1e79840483b8557f8f79b86601c05d80f5f06bbdee430d780aa7e
     .claude/skills/implement-issue/repo-facts.md: sha256:6ade8f1b058d6f7c303dd6c330ca46e8c50e5586170e6091e71f6059dcf4f6ed
     .claude/skills/implement-issue/resuming.md: sha256:9fe1e118040d502399a24d72c9a2e7cd9966c91fe8237780b06abb83851d6e60
     .claude/skills/implement-issue/trivial.md: sha256:7346914e28e7b924192cbc4a50531bd8680979eb65e349cd3f7a7baff6b4bec9
   source: local
   local_path: ./src/skills/sdlc/flows/implement-issue
-  content_hash: sha256:19edca5351a657594faf0b327f06922b2a74ef6ae4e0ea1bed2aefd82ba3e7b7
+  content_hash: sha256:bb6430b6c53ea16dfdc22a1086844d6d8d1a6c846e68166e2e08b2f3f4c7399c
   is_dev: true
 - repo_url: _local/intake
   name: intake
@@ -454,19 +454,19 @@ dependencies:
   - .claude/skills/issue-tracker/trackers/jira.md
   - .claude/skills/issue-tracker/trackers/linear.md
   deployed_file_hashes:
-    .agents/skills/issue-tracker/SKILL.md: sha256:02f4c9acef069fbdc94bd16b42432544653768d4ad17a0167a7b01aa33ee4157
-    .agents/skills/issue-tracker/trackers/github.md: sha256:dddfc88a685df00d3062b8965d810213d0cfc3d69adee6179c3da9ee0097677e
-    .agents/skills/issue-tracker/trackers/gitlab.md: sha256:31e69dcbb53d3eb074e070de0f00e57890a2ba861782075f3024e04d05bea18e
-    .agents/skills/issue-tracker/trackers/jira.md: sha256:8160a5ad065fea8b445195ea4483046d97a7169d6ceeb9a0f4bd265aa26bab58
-    .agents/skills/issue-tracker/trackers/linear.md: sha256:e746c8048983c1b90788527a83a15fc85d77351aca156103ad31b0876bc9daa8
-    .claude/skills/issue-tracker/SKILL.md: sha256:02f4c9acef069fbdc94bd16b42432544653768d4ad17a0167a7b01aa33ee4157
-    .claude/skills/issue-tracker/trackers/github.md: sha256:dddfc88a685df00d3062b8965d810213d0cfc3d69adee6179c3da9ee0097677e
-    .claude/skills/issue-tracker/trackers/gitlab.md: sha256:31e69dcbb53d3eb074e070de0f00e57890a2ba861782075f3024e04d05bea18e
-    .claude/skills/issue-tracker/trackers/jira.md: sha256:8160a5ad065fea8b445195ea4483046d97a7169d6ceeb9a0f4bd265aa26bab58
-    .claude/skills/issue-tracker/trackers/linear.md: sha256:e746c8048983c1b90788527a83a15fc85d77351aca156103ad31b0876bc9daa8
+    .agents/skills/issue-tracker/SKILL.md: sha256:88d3a481417d757a3f63a2b9591bc6ad13c29adfb9bcfa5b774787ea8848f993
+    .agents/skills/issue-tracker/trackers/github.md: sha256:c44d04a8223589ba77b7417d73f44c748e6f78d94c04231557c4942d19b9cece
+    .agents/skills/issue-tracker/trackers/gitlab.md: sha256:236c55ce720a070b439bd0826606068e5b67882e762c33b1fb1493ac36fb9b6d
+    .agents/skills/issue-tracker/trackers/jira.md: sha256:e571d2b68a36419b4884d116b56b614aa077f2b92346013af2d73bb9213e7efe
+    .agents/skills/issue-tracker/trackers/linear.md: sha256:5401b3b0a8b91a7d6c74653817d8aa2fcd1819f51d109238bb722f6f65c0a1e6
+    .claude/skills/issue-tracker/SKILL.md: sha256:88d3a481417d757a3f63a2b9591bc6ad13c29adfb9bcfa5b774787ea8848f993
+    .claude/skills/issue-tracker/trackers/github.md: sha256:c44d04a8223589ba77b7417d73f44c748e6f78d94c04231557c4942d19b9cece
+    .claude/skills/issue-tracker/trackers/gitlab.md: sha256:236c55ce720a070b439bd0826606068e5b67882e762c33b1fb1493ac36fb9b6d
+    .claude/skills/issue-tracker/trackers/jira.md: sha256:e571d2b68a36419b4884d116b56b614aa077f2b92346013af2d73bb9213e7efe
+    .claude/skills/issue-tracker/trackers/linear.md: sha256:5401b3b0a8b91a7d6c74653817d8aa2fcd1819f51d109238bb722f6f65c0a1e6
   source: local
   local_path: ./src/skills/sdlc/flows/issue-tracker
-  content_hash: sha256:13372f8b1cfd02eaba684b822aa492609e9b98d1f015640bf2ce4c67aa1c5500
+  content_hash: sha256:5be7dc9425c679d1ba273cd6d8fb2aa4d1dc36e27da4139337b2a0abfaba9715
   is_dev: true
 - repo_url: _local/open-pr
   name: open-pr
@@ -782,24 +782,24 @@ dependencies:
   - .claude/skills/setup-katana-skills/visual-pr.md
   deployed_file_hashes:
     .agents/skills/setup-katana-skills/SKILL.md: sha256:8caf68243c46429fc87f1979e7b088fe172f619307fe3ae16e5d13784590230f
-    .agents/skills/setup-katana-skills/agents-block.md: sha256:4128858a15cd9f027186d69088af966d987e1bb97952c136b13dea1ccbb89588
+    .agents/skills/setup-katana-skills/agents-block.md: sha256:694437466d52dc6987d1ac7c1d6991da1f03a7eca2ec231a4b1b59e569abd831
     .agents/skills/setup-katana-skills/bare-clone.md: sha256:fa85203eaf23df1d5a3af15b1103990783bf4969229a8f1f64ef35de594b94c3
     .agents/skills/setup-katana-skills/migrations.md: sha256:c52969dc2043c89087249767434cd8c7026496adc2ba4a1b01ab6b7c8e81fe02
     .agents/skills/setup-katana-skills/skills.md: sha256:678aed5f9bd2d6861fd6bfcca07e975b5080c9a220ed76cc222da075e6de86b7
-    .agents/skills/setup-katana-skills/tracker.md: sha256:fea03c8e449ff469b9b8403360b849742d571b157adba50159e351144c544637
+    .agents/skills/setup-katana-skills/tracker.md: sha256:b9a1f90ed689c65b5d72d72a461072650e5eed06f37539923edfff05a0cccccf
     .agents/skills/setup-katana-skills/upstream-pins.md: sha256:2e00f2ea81e774579121c055b4198adedfa427323781c54207d7abab2dbc3b33
     .agents/skills/setup-katana-skills/visual-pr.md: sha256:36f800a42c0fb45c15d5014417b3e3591189b67565c6c427ad96c873d4092859
     .claude/skills/setup-katana-skills/SKILL.md: sha256:8caf68243c46429fc87f1979e7b088fe172f619307fe3ae16e5d13784590230f
-    .claude/skills/setup-katana-skills/agents-block.md: sha256:4128858a15cd9f027186d69088af966d987e1bb97952c136b13dea1ccbb89588
+    .claude/skills/setup-katana-skills/agents-block.md: sha256:694437466d52dc6987d1ac7c1d6991da1f03a7eca2ec231a4b1b59e569abd831
     .claude/skills/setup-katana-skills/bare-clone.md: sha256:fa85203eaf23df1d5a3af15b1103990783bf4969229a8f1f64ef35de594b94c3
     .claude/skills/setup-katana-skills/migrations.md: sha256:c52969dc2043c89087249767434cd8c7026496adc2ba4a1b01ab6b7c8e81fe02
     .claude/skills/setup-katana-skills/skills.md: sha256:678aed5f9bd2d6861fd6bfcca07e975b5080c9a220ed76cc222da075e6de86b7
-    .claude/skills/setup-katana-skills/tracker.md: sha256:fea03c8e449ff469b9b8403360b849742d571b157adba50159e351144c544637
+    .claude/skills/setup-katana-skills/tracker.md: sha256:b9a1f90ed689c65b5d72d72a461072650e5eed06f37539923edfff05a0cccccf
     .claude/skills/setup-katana-skills/upstream-pins.md: sha256:2e00f2ea81e774579121c055b4198adedfa427323781c54207d7abab2dbc3b33
     .claude/skills/setup-katana-skills/visual-pr.md: sha256:36f800a42c0fb45c15d5014417b3e3591189b67565c6c427ad96c873d4092859
   source: local
   local_path: ./src/skills/setup-katana-skills
-  content_hash: sha256:8d8606f16fe8087f566ef971b9bb3325c35095d2855ef84eeb17dc8ba70edd47
+  content_hash: sha256:62c88f2bb2eaf0d89cce7fe4b7d0bdd6764cb7abe87c2f86552008dd58983541
   is_dev: true
 - repo_url: _local/slice-spec
   name: slice-spec
@@ -818,16 +818,16 @@ dependencies:
   - .claude/skills/slice-spec/no-prd.md
   deployed_file_hashes:
     .agents/skills/slice-spec/LICENSE-mattpocock-skills: sha256:1f18f5dc649ad0fb39f20af63413865148251dfdce221d2f6cde1b8ac231ff71
-    .agents/skills/slice-spec/SKILL.md: sha256:0ecb4e6e14f4e610180b212631ac8e7b4615ab6c16d7be0c63643369f54a7c0e
+    .agents/skills/slice-spec/SKILL.md: sha256:d39706d0443980eb5037e599f1e8a5596a684d5a0690477329a1321398c93d20
     .agents/skills/slice-spec/labels.md: sha256:315bd3f305c8bb46201df119d62ffc0356b226699d1aef02a2ba41da76683669
     .agents/skills/slice-spec/no-prd.md: sha256:6cb01538694bc2067f2c641c94766e4cd9247a19be8013cd90f2b4dd4e4dc117
     .claude/skills/slice-spec/LICENSE-mattpocock-skills: sha256:1f18f5dc649ad0fb39f20af63413865148251dfdce221d2f6cde1b8ac231ff71
-    .claude/skills/slice-spec/SKILL.md: sha256:0ecb4e6e14f4e610180b212631ac8e7b4615ab6c16d7be0c63643369f54a7c0e
+    .claude/skills/slice-spec/SKILL.md: sha256:d39706d0443980eb5037e599f1e8a5596a684d5a0690477329a1321398c93d20
     .claude/skills/slice-spec/labels.md: sha256:315bd3f305c8bb46201df119d62ffc0356b226699d1aef02a2ba41da76683669
     .claude/skills/slice-spec/no-prd.md: sha256:6cb01538694bc2067f2c641c94766e4cd9247a19be8013cd90f2b4dd4e4dc117
   source: local
   local_path: ./src/skills/sdlc/flows/slice-spec
-  content_hash: sha256:0931274772cfb778bf91d36b13eaa9dea6928a47e8c9cec9e74ad96a998bd266
+  content_hash: sha256:5e7fc635e1eb6075fe3916775d355559988a53d78ef12bfa2efed2ef41824a8b
   is_dev: true
 - repo_url: _local/survey-area
   name: survey-area
@@ -859,11 +859,11 @@ dependencies:
   - .claude/skills/triage-design
   - .claude/skills/triage-design/SKILL.md
   deployed_file_hashes:
-    .agents/skills/triage-design/SKILL.md: sha256:8b1bf981695837463af8dee4099c6bc3d65ddf08120d5032c58123ed47e193c5
-    .claude/skills/triage-design/SKILL.md: sha256:8b1bf981695837463af8dee4099c6bc3d65ddf08120d5032c58123ed47e193c5
+    .agents/skills/triage-design/SKILL.md: sha256:20bd944673aea63eb1d290b8cee9d5dfc0c1817136b17710320b799a7fa74be1
+    .claude/skills/triage-design/SKILL.md: sha256:20bd944673aea63eb1d290b8cee9d5dfc0c1817136b17710320b799a7fa74be1
   source: local
   local_path: ./src/skills/sdlc/atomic/triage-design
-  content_hash: sha256:35ddb0b3c40af8a614352ec7740c9d7b6c0c602aabcbc1f951fa53625d237dbe
+  content_hash: sha256:87390938e32ea8b09efe2c3fa8ebb27fa033eaeb56bbe33a0b638b5c17d0860b
   is_dev: true
 - repo_url: _local/triage-request
   name: triage-request
@@ -1767,7 +1767,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/build-up-spec
   active_owner: ./src/skills/sdlc/flows/build-up-spec
-  content_hash: sha256:c5c07170104435c817470037608b05d1cf945f82ff85387d9fa82f05a3197e08
+  content_hash: sha256:4fbb5e12ea33e47234606e6793c3a8a80f49b36482a9daa9d26ae86289ae15dd
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/build-up-spec/apm.yml
@@ -1794,7 +1794,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/build-up-spec
   active_owner: ./src/skills/sdlc/flows/build-up-spec
-  content_hash: sha256:75a14bac52e3647e03f076d2158eb6c7103cd636dc9f8c33a6350333a3f8f851
+  content_hash: sha256:9d34bfe26e2b5a390055ed2e62f65f8d8c2849f3fb1f1c333b106180a88ec103
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/build-up-spec/duplicates.md
@@ -1821,7 +1821,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/build-up-spec
   active_owner: ./src/skills/sdlc/flows/build-up-spec
-  content_hash: sha256:8639ff118e46b963ae15f8cdb3c656a760a221e35b10cdb245ec8b7f419c6d24
+  content_hash: sha256:290d12f23fd0801c7e56fc5be4c5a53e1195f1799ff8134bdabffd16a6e8a8b7
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/build-up-spec/preview.md
@@ -1839,7 +1839,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/build-up-spec
   active_owner: ./src/skills/sdlc/flows/build-up-spec
-  content_hash: sha256:4252a9cb1e2f46b577d208b461536f216c27fdb13ff74c933cd8535f1879815d
+  content_hash: sha256:0cf257ac3135c866539ecfb93ff8d75bfa721fb5c2e62b52728640b1a1ddee51
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/build-up-spec/run-folder.md
@@ -1866,7 +1866,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/check-ready
   active_owner: ./src/skills/sdlc/atomic/check-ready
-  content_hash: sha256:50ada277f0c1c477493603610c997236feb79145b5e32fae98c558c46ad6635a
+  content_hash: sha256:7062f23d88cb3427e9913ef16ebe626e67ec0914aff2361f1e888876bf4fb296
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/clone-code-repos
@@ -2100,7 +2100,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/draft-issue
   active_owner: ./src/skills/sdlc/atomic/draft-issue
-  content_hash: sha256:258cd13c05260b10ee408350340b39e2b9c7de9e3eccea89914ee71c3a84cad5
+  content_hash: sha256:fc8bd499bf336a258cc629604d3bf2dc5e8047e3231f0587a68011062ce1d4e9
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/draft-issue/bug.md
@@ -2136,7 +2136,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/draft-issue
   active_owner: ./src/skills/sdlc/atomic/draft-issue
-  content_hash: sha256:9997d90bfd82f75856925fc09a404167117b3c62a7f13e6c4f14cdb1c0df8e6c
+  content_hash: sha256:b41cb1a67814cd601979bf274cd8292caf82534c2868c5c0f6e3cf4e34dabb40
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/draft-issue/severity.md
@@ -2163,7 +2163,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/draft-prd
   active_owner: ./src/skills/sdlc/atomic/draft-prd
-  content_hash: sha256:1bf947a91c88948a10ef24aec48ef005b2977b2fad11cdedb937b4833ccc7313
+  content_hash: sha256:1740ef3b4746e0e48c7f72dc43e8bf14858d16f8395f0c143f1a03042794bcc4
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/draft-prd/scripts/labels.mjs
@@ -2172,7 +2172,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/draft-prd
   active_owner: ./src/skills/sdlc/atomic/draft-prd
-  content_hash: sha256:9997d90bfd82f75856925fc09a404167117b3c62a7f13e6c4f14cdb1c0df8e6c
+  content_hash: sha256:b41cb1a67814cd601979bf274cd8292caf82534c2868c5c0f6e3cf4e34dabb40
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/draft-prd/templates.md
@@ -2334,7 +2334,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/implement-issue
   active_owner: ./src/skills/sdlc/flows/implement-issue
-  content_hash: sha256:c936e0b21f1a3d354569ad975b7ef55643eece7c01f63b6f9f62f423210c6f2f
+  content_hash: sha256:6dda909749e4fa9a9063d29aef0ea3158b42d6ac070eb09f444121766d28e375
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/implement-issue/epics.md
@@ -2361,7 +2361,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/implement-issue
   active_owner: ./src/skills/sdlc/flows/implement-issue
-  content_hash: sha256:ebbc1e88a767d04df40eb036066cc0a8a2a0d7654437539476a2dac1768e78d9
+  content_hash: sha256:102ee989baf1e79840483b8557f8f79b86601c05d80f5f06bbdee430d780aa7e
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/implement-issue/repo-facts.md
@@ -2442,7 +2442,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/issue-tracker
   active_owner: ./src/skills/sdlc/flows/issue-tracker
-  content_hash: sha256:02f4c9acef069fbdc94bd16b42432544653768d4ad17a0167a7b01aa33ee4157
+  content_hash: sha256:88d3a481417d757a3f63a2b9591bc6ad13c29adfb9bcfa5b774787ea8848f993
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/issue-tracker/trackers/github.md
@@ -2451,7 +2451,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/issue-tracker
   active_owner: ./src/skills/sdlc/flows/issue-tracker
-  content_hash: sha256:dddfc88a685df00d3062b8965d810213d0cfc3d69adee6179c3da9ee0097677e
+  content_hash: sha256:c44d04a8223589ba77b7417d73f44c748e6f78d94c04231557c4942d19b9cece
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/issue-tracker/trackers/gitlab.md
@@ -2460,7 +2460,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/issue-tracker
   active_owner: ./src/skills/sdlc/flows/issue-tracker
-  content_hash: sha256:31e69dcbb53d3eb074e070de0f00e57890a2ba861782075f3024e04d05bea18e
+  content_hash: sha256:236c55ce720a070b439bd0826606068e5b67882e762c33b1fb1493ac36fb9b6d
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/issue-tracker/trackers/jira.md
@@ -2469,7 +2469,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/issue-tracker
   active_owner: ./src/skills/sdlc/flows/issue-tracker
-  content_hash: sha256:8160a5ad065fea8b445195ea4483046d97a7169d6ceeb9a0f4bd265aa26bab58
+  content_hash: sha256:e571d2b68a36419b4884d116b56b614aa077f2b92346013af2d73bb9213e7efe
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/issue-tracker/trackers/linear.md
@@ -2478,7 +2478,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/issue-tracker
   active_owner: ./src/skills/sdlc/flows/issue-tracker
-  content_hash: sha256:e746c8048983c1b90788527a83a15fc85d77351aca156103ad31b0876bc9daa8
+  content_hash: sha256:5401b3b0a8b91a7d6c74653817d8aa2fcd1819f51d109238bb722f6f65c0a1e6
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/open-pr
@@ -3135,7 +3135,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:4128858a15cd9f027186d69088af966d987e1bb97952c136b13dea1ccbb89588
+  content_hash: sha256:694437466d52dc6987d1ac7c1d6991da1f03a7eca2ec231a4b1b59e569abd831
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/setup-katana-skills/bare-clone.md
@@ -3171,7 +3171,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:fea03c8e449ff469b9b8403360b849742d571b157adba50159e351144c544637
+  content_hash: sha256:b9a1f90ed689c65b5d72d72a461072650e5eed06f37539923edfff05a0cccccf
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/setup-katana-skills/upstream-pins.md
@@ -3216,7 +3216,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/slice-spec
   active_owner: ./src/skills/sdlc/flows/slice-spec
-  content_hash: sha256:0ecb4e6e14f4e610180b212631ac8e7b4615ab6c16d7be0c63643369f54a7c0e
+  content_hash: sha256:d39706d0443980eb5037e599f1e8a5596a684d5a0690477329a1321398c93d20
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/slice-spec/labels.md
@@ -3333,7 +3333,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/triage-design
   active_owner: ./src/skills/sdlc/atomic/triage-design
-  content_hash: sha256:8b1bf981695837463af8dee4099c6bc3d65ddf08120d5032c58123ed47e193c5
+  content_hash: sha256:20bd944673aea63eb1d290b8cee9d5dfc0c1817136b17710320b799a7fa74be1
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/triage-request
@@ -3828,7 +3828,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/build-up-spec
   active_owner: ./src/skills/sdlc/flows/build-up-spec
-  content_hash: sha256:c5c07170104435c817470037608b05d1cf945f82ff85387d9fa82f05a3197e08
+  content_hash: sha256:4fbb5e12ea33e47234606e6793c3a8a80f49b36482a9daa9d26ae86289ae15dd
 - kind: project-relative
   target: claude
   value: .claude/skills/build-up-spec/apm.yml
@@ -3855,7 +3855,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/build-up-spec
   active_owner: ./src/skills/sdlc/flows/build-up-spec
-  content_hash: sha256:75a14bac52e3647e03f076d2158eb6c7103cd636dc9f8c33a6350333a3f8f851
+  content_hash: sha256:9d34bfe26e2b5a390055ed2e62f65f8d8c2849f3fb1f1c333b106180a88ec103
 - kind: project-relative
   target: claude
   value: .claude/skills/build-up-spec/duplicates.md
@@ -3882,7 +3882,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/build-up-spec
   active_owner: ./src/skills/sdlc/flows/build-up-spec
-  content_hash: sha256:8639ff118e46b963ae15f8cdb3c656a760a221e35b10cdb245ec8b7f419c6d24
+  content_hash: sha256:290d12f23fd0801c7e56fc5be4c5a53e1195f1799ff8134bdabffd16a6e8a8b7
 - kind: project-relative
   target: claude
   value: .claude/skills/build-up-spec/preview.md
@@ -3900,7 +3900,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/build-up-spec
   active_owner: ./src/skills/sdlc/flows/build-up-spec
-  content_hash: sha256:4252a9cb1e2f46b577d208b461536f216c27fdb13ff74c933cd8535f1879815d
+  content_hash: sha256:0cf257ac3135c866539ecfb93ff8d75bfa721fb5c2e62b52728640b1a1ddee51
 - kind: project-relative
   target: claude
   value: .claude/skills/build-up-spec/run-folder.md
@@ -3927,7 +3927,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/check-ready
   active_owner: ./src/skills/sdlc/atomic/check-ready
-  content_hash: sha256:50ada277f0c1c477493603610c997236feb79145b5e32fae98c558c46ad6635a
+  content_hash: sha256:7062f23d88cb3427e9913ef16ebe626e67ec0914aff2361f1e888876bf4fb296
 - kind: project-relative
   target: claude
   value: .claude/skills/clone-code-repos
@@ -4161,7 +4161,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/draft-issue
   active_owner: ./src/skills/sdlc/atomic/draft-issue
-  content_hash: sha256:258cd13c05260b10ee408350340b39e2b9c7de9e3eccea89914ee71c3a84cad5
+  content_hash: sha256:fc8bd499bf336a258cc629604d3bf2dc5e8047e3231f0587a68011062ce1d4e9
 - kind: project-relative
   target: claude
   value: .claude/skills/draft-issue/bug.md
@@ -4197,7 +4197,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/draft-issue
   active_owner: ./src/skills/sdlc/atomic/draft-issue
-  content_hash: sha256:9997d90bfd82f75856925fc09a404167117b3c62a7f13e6c4f14cdb1c0df8e6c
+  content_hash: sha256:b41cb1a67814cd601979bf274cd8292caf82534c2868c5c0f6e3cf4e34dabb40
 - kind: project-relative
   target: claude
   value: .claude/skills/draft-issue/severity.md
@@ -4224,7 +4224,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/draft-prd
   active_owner: ./src/skills/sdlc/atomic/draft-prd
-  content_hash: sha256:1bf947a91c88948a10ef24aec48ef005b2977b2fad11cdedb937b4833ccc7313
+  content_hash: sha256:1740ef3b4746e0e48c7f72dc43e8bf14858d16f8395f0c143f1a03042794bcc4
 - kind: project-relative
   target: claude
   value: .claude/skills/draft-prd/scripts/labels.mjs
@@ -4233,7 +4233,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/draft-prd
   active_owner: ./src/skills/sdlc/atomic/draft-prd
-  content_hash: sha256:9997d90bfd82f75856925fc09a404167117b3c62a7f13e6c4f14cdb1c0df8e6c
+  content_hash: sha256:b41cb1a67814cd601979bf274cd8292caf82534c2868c5c0f6e3cf4e34dabb40
 - kind: project-relative
   target: claude
   value: .claude/skills/draft-prd/templates.md
@@ -4395,7 +4395,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/implement-issue
   active_owner: ./src/skills/sdlc/flows/implement-issue
-  content_hash: sha256:c936e0b21f1a3d354569ad975b7ef55643eece7c01f63b6f9f62f423210c6f2f
+  content_hash: sha256:6dda909749e4fa9a9063d29aef0ea3158b42d6ac070eb09f444121766d28e375
 - kind: project-relative
   target: claude
   value: .claude/skills/implement-issue/epics.md
@@ -4422,7 +4422,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/implement-issue
   active_owner: ./src/skills/sdlc/flows/implement-issue
-  content_hash: sha256:ebbc1e88a767d04df40eb036066cc0a8a2a0d7654437539476a2dac1768e78d9
+  content_hash: sha256:102ee989baf1e79840483b8557f8f79b86601c05d80f5f06bbdee430d780aa7e
 - kind: project-relative
   target: claude
   value: .claude/skills/implement-issue/repo-facts.md
@@ -4503,7 +4503,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/issue-tracker
   active_owner: ./src/skills/sdlc/flows/issue-tracker
-  content_hash: sha256:02f4c9acef069fbdc94bd16b42432544653768d4ad17a0167a7b01aa33ee4157
+  content_hash: sha256:88d3a481417d757a3f63a2b9591bc6ad13c29adfb9bcfa5b774787ea8848f993
 - kind: project-relative
   target: claude
   value: .claude/skills/issue-tracker/trackers/github.md
@@ -4512,7 +4512,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/issue-tracker
   active_owner: ./src/skills/sdlc/flows/issue-tracker
-  content_hash: sha256:dddfc88a685df00d3062b8965d810213d0cfc3d69adee6179c3da9ee0097677e
+  content_hash: sha256:c44d04a8223589ba77b7417d73f44c748e6f78d94c04231557c4942d19b9cece
 - kind: project-relative
   target: claude
   value: .claude/skills/issue-tracker/trackers/gitlab.md
@@ -4521,7 +4521,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/issue-tracker
   active_owner: ./src/skills/sdlc/flows/issue-tracker
-  content_hash: sha256:31e69dcbb53d3eb074e070de0f00e57890a2ba861782075f3024e04d05bea18e
+  content_hash: sha256:236c55ce720a070b439bd0826606068e5b67882e762c33b1fb1493ac36fb9b6d
 - kind: project-relative
   target: claude
   value: .claude/skills/issue-tracker/trackers/jira.md
@@ -4530,7 +4530,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/issue-tracker
   active_owner: ./src/skills/sdlc/flows/issue-tracker
-  content_hash: sha256:8160a5ad065fea8b445195ea4483046d97a7169d6ceeb9a0f4bd265aa26bab58
+  content_hash: sha256:e571d2b68a36419b4884d116b56b614aa077f2b92346013af2d73bb9213e7efe
 - kind: project-relative
   target: claude
   value: .claude/skills/issue-tracker/trackers/linear.md
@@ -4539,7 +4539,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/issue-tracker
   active_owner: ./src/skills/sdlc/flows/issue-tracker
-  content_hash: sha256:e746c8048983c1b90788527a83a15fc85d77351aca156103ad31b0876bc9daa8
+  content_hash: sha256:5401b3b0a8b91a7d6c74653817d8aa2fcd1819f51d109238bb722f6f65c0a1e6
 - kind: project-relative
   target: claude
   value: .claude/skills/open-pr
@@ -5196,7 +5196,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:4128858a15cd9f027186d69088af966d987e1bb97952c136b13dea1ccbb89588
+  content_hash: sha256:694437466d52dc6987d1ac7c1d6991da1f03a7eca2ec231a4b1b59e569abd831
 - kind: project-relative
   target: claude
   value: .claude/skills/setup-katana-skills/bare-clone.md
@@ -5232,7 +5232,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:fea03c8e449ff469b9b8403360b849742d571b157adba50159e351144c544637
+  content_hash: sha256:b9a1f90ed689c65b5d72d72a461072650e5eed06f37539923edfff05a0cccccf
 - kind: project-relative
   target: claude
   value: .claude/skills/setup-katana-skills/upstream-pins.md
@@ -5277,7 +5277,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/slice-spec
   active_owner: ./src/skills/sdlc/flows/slice-spec
-  content_hash: sha256:0ecb4e6e14f4e610180b212631ac8e7b4615ab6c16d7be0c63643369f54a7c0e
+  content_hash: sha256:d39706d0443980eb5037e599f1e8a5596a684d5a0690477329a1321398c93d20
 - kind: project-relative
   target: claude
   value: .claude/skills/slice-spec/labels.md
@@ -5394,7 +5394,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/triage-design
   active_owner: ./src/skills/sdlc/atomic/triage-design
-  content_hash: sha256:8b1bf981695837463af8dee4099c6bc3d65ddf08120d5032c58123ed47e193c5
+  content_hash: sha256:20bd944673aea63eb1d290b8cee9d5dfc0c1817136b17710320b799a7fa74be1
 - kind: project-relative
   target: claude
   value: .claude/skills/triage-request

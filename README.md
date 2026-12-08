@@ -445,7 +445,7 @@ flowchart TD
     bugUnconfirmed -->|failed: ask the reporter or stop| bugGrill
   end
 
-  specPublish -->|needs-design| redesign([An engineer reruns build-up-spec on it])
+  specPublish -->|needs-tech-design| redesign([An engineer reruns build-up-spec on it])
   bugUnconfirmed -->|insufficient detail: needs-info| reporter([bug-intake resumes once the reporter answers])
   bugGate -->|needs-info| reporter
 
@@ -459,7 +459,7 @@ flowchart TD
   end
 
   specPublish -->|epic: slice it now?| designed
-  designed -->|needs-design| redesign
+  designed -->|needs-tech-design| redesign
 
   trackerSkill[issue-tracker] --> backlog[(Tracker: Linear, GitHub, Jira, GitLab or your own)]
   specPublish -->|issue: ready-for-agent or needs-info| trackerSkill

@@ -21,7 +21,7 @@ completing the item to its caller.
 - **`ignore-blockers`** (optional): the ids of blockers not to block on, comma-separated, such as a
   blocker whose branch the change stacks on.
 - **`label-map`** (optional): `<katana name>=<label>,…`, when the repo names `needs-info` and
-  `needs-design` otherwise.
+  `needs-tech-design` otherwise.
 - **`decisions`** (optional): the path of the run's decisions file, one line per settled answer:
   `<question> -> <answer> (<who answered>)`. When a question has several lines, the last one holds; a
   `(provisional)` line holds only until a person answers.
@@ -55,7 +55,7 @@ Ends with exactly one result, as the last line of its reply.
 - `blocked`: `blocked: <reason>`, one of:
   - `blocked: slice first`: an epic one fresh session cannot finish.
   - `blocked: needs spec`: free text that is neither trivial nor a bug report, or an epic labelled
-    `needs-design`.
+    `needs-tech-design`.
   - `blocked: needs reproduction`: free text that reports a bug.
   - `blocked: open blocker <id>`: a blocker is still open, and not in `ignore-blockers`.
   - `blocked: placeholder in criteria`: a placeholder under `## Acceptance criteria` (an epic's
@@ -81,7 +81,7 @@ free text is `blocked: needs spec`.
 
 ### 3. An epic with no children
 
-An epic labelled `needs-design` is `blocked: needs spec`. Otherwise judge whether one fresh session can
+An epic labelled `needs-tech-design` is `blocked: needs spec`. Otherwise judge whether one fresh session can
 finish it end to end and verify it, from its PRD's requirements and seams: one demoable slice, decisions
 at one seam, and work one session can hold. When it can, it is `ready: epic-as-issue`: the PRD's
 requirements are its criteria, the PRD's seams its testing seams, and the card's success measures are
@@ -98,7 +98,7 @@ The criteria are complete when there is no placeholder under `## Acceptance crit
 `## Requirements`), no `needs-info` label, and no `## Current behaviour` headed `Unconfirmed:`. The
 first that fails ends the run with its blocked reason. A placeholder is `[add …]`, with or without
 backslash escapes: published Markdown stores `[add bound]` as `\[add bound\]`, and both block. Design placeholders and
-`needs-design` on an issue do not block: settling the design comes after readiness.
+`needs-tech-design` on an issue do not block: settling the design comes after readiness.
 
 ### 6. Spec review
 

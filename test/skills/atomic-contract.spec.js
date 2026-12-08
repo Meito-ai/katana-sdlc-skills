@@ -33,6 +33,8 @@ const TRACKER_WORDING = [
   /\bclose as duplicate\b/i,
   /\bfrontier\b/i,
   /\bPR link\b/i,
+  /\bmove an item\b/i,
+  /`States:`/,
 ];
 
 /** Skills read from one harness's own directory (AC3). */
@@ -353,6 +355,14 @@ describe('the atomic contract spec', () => {
     assert.deepEqual(rules(withBody('`origin` is `text`, `report` or `tracker`.\n\nTracker search: <N candidates judged | not done>')), []);
     for (const line of ['Search the tracker for matches.', 'Read the `tracker` for matches.', 'Read the `tracker`.\n\n`origin` is `tracker`.', 'The trackers differ.']) {
       assert.ok(rules(withBody(line)).some((rule) => rule.startsWith('AC2')), `passed: ${line}`);
+    }
+  });
+
+  test('MEI-261 AC8: fails on a tracker state move, naming the wording', () => {
+    for (const [line, wording] of [['Then run the Move an item operation.', /move an item/i], ['Read the `States:` line.', /States:/]]) {
+      const problem = atomicViolations(withBody(line)).find(({ rule }) => rule.startsWith('AC2'));
+      assert.ok(problem, `passed: ${line}`);
+      assert.match(problem.wording, wording);
     }
   });
 
