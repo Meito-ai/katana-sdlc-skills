@@ -98,9 +98,7 @@ A route that names a flow needs it deployed: when it is not, stop with `blocked:
 and the line that installs it, `apm install <flow>@katana`.
 
 **A flow.** Run it in this conversation on the item (its identifier, or the text of `<run>/input.md`).
-`bug-intake` and `build-up-spec` take the run folder, its decisions file included, and reuse an output
-already in it only when its skill would run with the same inputs. `slice-spec` and `implement-issue` keep
-their own run folders: they start from the item. The run ends when the flow does.
+`bug-intake`, `build-up-spec` and `slice-spec` take the run folder, its decisions file and area notes included, and run no `survey-area` of their own; they reuse any other output already in it only when its skill would run with the same inputs. `slice-spec` takes the epic's identifier with it. `implement-issue` keeps its own run folder: it starts from the item. The run ends when the flow does.
 
 **The answer step.** When `<run>/answer.md` exists, the step has already run: stop with `blocked: routing
 loop`, naming `Does the requester want an answer or a change?`. Otherwise follow [answer.md](answer.md),

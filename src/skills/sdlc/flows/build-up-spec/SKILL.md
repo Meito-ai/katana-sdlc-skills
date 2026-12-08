@@ -65,8 +65,8 @@ Locate the **knowledge base**: the `Knowledge base:` line in the `## Katana skil
 `AGENTS.md` / `CLAUDE.md` says it lives, else a `docs/` directory. With none of them, carry on
 without one and say so in the preview.
 
-Run `survey-area` with `item` set to `<run>/input.md`, in this session: `slice-spec` may reuse its
-notes.
+When a caller's folder holds `<run>/survey-area.md`, run no `survey-area`: its notes cover the area. Otherwise run `survey-area` with `item` set to `<run>/input.md`, in this session: `slice-spec` reuses
+its notes.
 
 Search the tracker (**Search**, in the `Backlog:` line's target or every target) for **duplicates** by
 the item's key terms, and for open epics that could be its parent. An item that tracks the same work
@@ -76,12 +76,12 @@ the item is one too, listing the targets (**List targets**).
 
 ## 3. Restate
 
-Run `restate-input` with `kind` set to `idea`. Route on its result:
+Run `restate-input` with `kind` set to `idea`, or the kind a caller's folder gives ([run-folder.md](run-folder.md)). Route on its result:
 
 - `done`: grilling's first round opens with this list: the problem, its type with its rationale, each
   fact with its source and each gap as a placeholder, for the user to strike. A type written `open` is a
   question for that round.
-- `blocked: not a feature`: the input reports a bug. Stop and point the user to `bug-intake`, as above.
+- `blocked: not a feature`: the input reports a bug. Stop and point the user to `bug-intake`, as above, unless a caller's folder says otherwise.
 
 ## 4. Grill
 
@@ -138,7 +138,7 @@ description) to `<run>/targets.json`, and run `wsjf` with the level and today's 
      anchor's current description (**Update an item**), with `wsjf`'s `upsert` script.
    - While no tracker tool is reachable: hand back the card and PRD, or the issue, as text.
 3. **Hand off.** An item labelled `needs-tech-design` ends the run with the command the engineer runs next,
-   `/build-up-spec <item id>`. An epic is offered to `slice-spec` as [epic.md](epic.md) says.
+   `/build-up-spec <item id>`. An epic not labelled `needs-tech-design` goes on to `slice-spec`, without a question, as [epic.md](epic.md) says.
 
 Done when every write has succeeded and its link has been reported, or the text has been handed back,
 and the run folder is removed or handed to `slice-spec`.

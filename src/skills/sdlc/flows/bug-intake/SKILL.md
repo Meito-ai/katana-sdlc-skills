@@ -67,11 +67,11 @@ write what the user gave to `<run>/input.md`:
 
 ## 2. Restate
 
-Run `restate-input` with `kind` set to `bug`. Route on its result:
+Run `restate-input` with `kind` set to `bug`, or the kind a caller's folder gives ([run-folder.md](run-folder.md)). Route on its result:
 
 - `done`: go on. The spec gate shows the restatement, if it opens.
 - `blocked: not a bug`: the report asks for a feature. Stop and point the user to `build-up-spec`, as
-  above.
+  above, unless a caller's folder says otherwise.
 
 ## 3. Survey the area
 
@@ -79,8 +79,8 @@ Locate the **knowledge base**: the `Knowledge base:` line in the `## Katana skil
 `AGENTS.md` / `CLAUDE.md` says it lives, else a `docs/` directory. With none of them, carry on
 without one and say so in the report.
 
-Write the restatement's expected behaviour to `<run>/expected.md`, and run `survey-area` with `item` set
-to `<run>/restate-input.md`, even when the folder holds notes, as `expected` is a new input to them. Then search the tracker's open issues for **duplicates** by the report's key terms
+When a caller's folder holds `<run>/survey-area.md`, run no `survey-area`: its notes cover the area. Otherwise write the restatement's expected behaviour to `<run>/expected.md` and run `survey-area` with `item` set
+to `<run>/restate-input.md`. Then search the tracker's open issues for **duplicates** by the report's key terms
 (**Search**, in the `Backlog:` line's target, or across every target), leaving out the item this run
 updates. A duplicate, or code `survey-area`'s `## Already works` names, is handled as
 [matches.md](matches.md) says.

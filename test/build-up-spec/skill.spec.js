@@ -54,10 +54,10 @@ describe('build-up-spec with design deferred', () => {
     assert.match(sibling('preview.md'), /Read the plan the drafting skill wrote to `<run>\/labels\.json`/);
   });
 
-  test('stops a needs-tech-design item before offering to slice it', () => {
+  test('stops a needs-tech-design item before slicing it', () => {
     const publish = step(BUILD_UP_SPEC, '8. Preview and publish');
-    assert.match(flat(publish), /An item labelled `needs-tech-design` ends the run with the command the engineer runs next, `\/build-up-spec <item id>`\. An epic is offered to `slice-spec`/);
-    assert.match(sibling('epic.md'), /Unless the epic is labelled `needs-tech-design`, ask _"slice it now\?"_/);
+    assert.match(flat(publish), /An item labelled `needs-tech-design` ends the run with the command the engineer runs next, `\/build-up-spec <item id>`\. An epic not labelled `needs-tech-design` goes on to `slice-spec`/);
+    assert.match(sibling('epic.md'), /An epic not labelled `needs-tech-design` goes to `slice-spec` in this conversation, without a question/);
   });
 });
 
@@ -134,8 +134,8 @@ describe('build-up-spec runs the atomic skills', () => {
     assert.match(step(BUILD_UP_SPEC, 'Run folder'), /Remove it \(`rm -rf <run>`\) at every end of the run/);
   });
 
-  test('R8: hands the run folder to slice-spec on a yes to slicing', () => {
-    assert.match(sibling('epic.md'), /A yes invokes `slice-spec` on it in this conversation, handing it the run folder/);
+  test('R8: hands the run folder to slice-spec without asking', () => {
+    assert.match(sibling('epic.md'), /handing it the epic's id and the run folder/);
   });
 
   test('R9: grilling appends every settled answer to the decisions file', () => {
@@ -177,8 +177,8 @@ describe('slice-spec', () => {
   });
 
   test('MEI-226 R8: reuses the run folder and area notes build-up-spec hands on, and removes it', () => {
-    assert.match(step(SLICE_SPEC, '1. Gather the epic'), /Take over the run folder `build-up-spec` handed on/);
-    assert.match(step(SLICE_SPEC, '2. Survey the area'), /Skip this when `build-up-spec` handed on its run folder/);
+    assert.match(step(SLICE_SPEC, '1. Gather the epic'), /Take over the run folder `intake` or `build-up-spec` handed on/);
+    assert.match(step(SLICE_SPEC, '2. Survey the area'), /When a caller's folder holds `<run>\/survey-area\.md`, run no `survey-area`/);
     assert.match(step(SLICE_SPEC, 'Run folder'), /Remove it \(`rm -rf <run>`\) at every end of the run, a handed-on folder included/);
   });
 });
@@ -188,11 +188,10 @@ describe('offering every label the skills apply (MEI-196)', () => {
     assert.match(sibling('preview.md'), /`ready-for-agent` and `needs-info` included\) is offered in the preview/);
   });
 
-  test('slice-spec offers each missing label and publish creates it', () => {
-    assert.match(flat(step(SLICE_SPEC, '7. Preview and publish')), /A `missing` label follows \[labels\.md\]\(labels\.md\)/);
+  test('slice-spec creates each missing label without asking', () => {
+    assert.match(flat(step(SLICE_SPEC, '7. Publish')), /A `missing` label follows \[labels\.md\]\(labels\.md\)/);
     const labels = flat(read('slice-spec/labels.md'));
     assert.match(labels, /`ready-for-agent` and `needs-info` included/);
-    assert.match(labels, /offer once to create each missing label/);
-    assert.match(labels, /creates the offered labels the user did not strike/);
+    assert.match(labels, /Nobody is asked: create each missing label \(\*\*Labels\*\*\) before the first ticket/);
   });
 });

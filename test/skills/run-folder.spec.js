@@ -19,13 +19,14 @@ const SPEC = flat(read(`${FLOWS}build-up-spec/run-folder.md`));
 describe('a run folder is reused only for the same inputs', () => {
   for (const [name, text] of [['bug-intake', BUG], ['build-up-spec', SPEC]]) {
     test(`${name} reuses an output only when the skill would run with the same inputs`, () => {
-      assert.match(text, /Reuse an output already in the folder only when the skill would run with the same inputs[^.]*\. Otherwise run the skill again/);
+      assert.match(text, /Reuse any other output already in the folder only when the skill would run with the same inputs[^.]*\. Otherwise run the skill again/);
     });
   }
 
-  test('bug-intake reruns survey-area, because expected is a new input', () => {
-    assert.match(BUG, /`survey-area` runs again here, because `expected` is a new input/);
-    assert.match(BUG_SKILL, /run `survey-area`[^]*even when the folder holds notes, as `expected` is a new input/);
+  // MEI-262: intake's area notes are taken as they are; a standalone run still surveys with `expected`.
+  test('bug-intake takes intake\'s area notes, and surveys with expected only standalone', () => {
+    assert.match(BUG, /`<run>\/survey-area\.md` holds the area notes `intake` wrote for this request, and step 3 runs no\s+`survey-area`/);
+    assert.match(BUG_SKILL, /Otherwise write the restatement's expected behaviour to `<run>\/expected\.md` and run `survey-area`/);
   });
 
   test('step 1 of each flow takes the folder a caller passes', () => {
