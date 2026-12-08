@@ -137,7 +137,7 @@ description) to `<run>/targets.json`, and run `wsjf` with the level and today's 
    - Write the WSJF block `wsjf` returned into the item's description, and each cold-start anchor's block into the
      anchor's current description (**Update an item**), with `wsjf`'s `upsert` script.
    - While no tracker tool is reachable: hand back the card and PRD, or the issue, as text.
-3. **Hand off.** An item labelled `needs-design` ends the run with the command the engineer runs next,
+3. **Hand off.** An item labelled `needs-tech-design` ends the run with the command the engineer runs next,
    `/build-up-spec <item id>`. An epic is offered to `slice-spec` as [epic.md](epic.md) says.
 
 Done when every write has succeeded and its link has been reported, or the text has been handed back,

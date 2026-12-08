@@ -83,3 +83,13 @@ gh api graphql -F owner=<owner> -F name=<name> -F epic=<n> -f query='
 **Native, with fallback:** on GitHub, `Closes #<n>` in the PR description (`Closes owner/name#<n>`
 from another repo); merging into the default branch closes the item. A GitLab merge request cannot
 close a GitHub issue: it carries `Refs <issue URL>`, and the item is closed by hand after the merge.
+
+## 12. Move an item
+
+**Native, with fallback:** an issue has no workflow state beyond open and closed, so the move needs a
+Projects status field, which the `States:` line names as `<field>/<option>` (`ready=Status/Ready`).
+`gh project field-list <project> --owner <owner> --format json` gives the field and option ids, and
+`gh project item-edit --id <item> --project-id <project> --field-id <field> --single-select-option-id <option>`
+sets the option (the issue is first added with `gh project item-add` when the project lacks it). A value
+that names no field, no mapping, or a token without the `project` scope leaves the state unchanged and
+says so.

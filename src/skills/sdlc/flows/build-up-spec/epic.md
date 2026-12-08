@@ -25,9 +25,10 @@ the draft, placeholders included.
 
 ## Step 8: write and hand off
 
-On _publish_, attach the PRD (**Epic PRD**) and point the card's `Spec:` line at it.
+On _publish_, attach the PRD (**Epic PRD**). Where the adapter keeps it as a document, point the card's `Spec:`
+line at it.
 
-Unless the epic is labelled `needs-design`, ask _"slice it now?"_. A yes invokes `slice-spec` on it in
+Unless the epic is labelled `needs-tech-design`, ask _"slice it now?"_. A yes invokes `slice-spec` on it in
 this conversation, handing it the run folder: `slice-spec` reuses its area notes and decisions file, and
 removes the folder when it ends. A no ends the run with the command to run later:
 `/slice-spec <epic id>`.

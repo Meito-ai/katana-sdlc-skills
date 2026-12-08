@@ -99,3 +99,10 @@ duplicate of, and related to, the original.
 (`Closes group/project#<n>` from another project); merging into the default branch closes the item,
 unless the project turned auto-close off. A GitHub PR cannot close a GitLab issue: it carries
 `Refs <issue URL>`, and the item is closed by hand after the merge.
+
+## 12. Move an item
+
+**Native, with fallback:** the `States:` line maps a katana state to a scoped label (`workflow::ready`),
+or to `opened` or `closed`. A label: `glab issue update <iid> -l <label> -u <the item's other labels of
+that scope>`, so one value of the scope holds at a time. `opened` or `closed`: `glab issue reopen <iid>`
+or `glab issue close <iid>`. No mapping leaves the state unchanged and says so.

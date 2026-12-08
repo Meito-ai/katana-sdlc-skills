@@ -9,14 +9,14 @@ and PRD. Write its text to `<run>/current.md` and its card to `<run>/current-car
 them.
 
 **What stays.** Comments, assignee, state, cycle and existing relations stay as they are. Labels are only
-ever added, except that `needs-design` and `ready-for-agent` replace each other (step 8). An existing
+ever added, except that `needs-tech-design` and `ready-for-agent` replace each other (step 8). An existing
 `## WSJF` block is re-scored in step 7.
 
-**A `needs-design` item** is the engineer filling in the design. Step 4 grills the Interfaces branch,
+**A `needs-tech-design` item** is the engineer filling in the design. Step 4 grills the Interfaces branch,
 and step 5's drafting skill drafts the seams, the implementation decisions (epic) and the key interfaces
 (issue) in place of their design placeholders. The accepted requirements stay unless grilling changes
 them, and an epic's PRD is updated in place. When the user has accepted every design section, step 8
-removes `needs-design` and gives an issue `ready-for-agent` (or `needs-info`, while its criteria still
+removes `needs-tech-design` and gives an issue `ready-for-agent` (or `needs-info`, while its criteria still
 hold a placeholder).
 
 **Changing level.**

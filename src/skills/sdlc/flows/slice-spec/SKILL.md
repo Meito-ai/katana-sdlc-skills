@@ -43,7 +43,7 @@ Work from the epic reference the user gave, or the epic published earlier in thi
 in context. Fetch nothing twice. Resolve the tracker's adapter as `issue-tracker`
 says, unless this conversation already has.
 
-Read the epic's labels first. An epic labelled `needs-design` (or the name `AGENTS.md` / `CLAUDE.md` or
+Read the epic's labels first. An epic labelled `needs-tech-design` (or the name `AGENTS.md` / `CLAUDE.md` or
 the knowledge base maps it to) has a design that no engineer has agreed yet. Stop before drafting any
 slice, say so, and name the next step: `/build-up-spec <epic id>`, run by the engineer who fills in the
 design.
@@ -53,8 +53,8 @@ removing what only that run used (`current.md`, `restate-input.md`, `overrides.j
 create the [run folder](#run-folder). Then write:
 
 - **The card**: the epic's description, with its comments, to `<run>/card.md` (**Fetch an item**).
-- **The PRD**: wherever the adapter keeps it (**Epic PRD**), to `<run>/prd.md`: a document attached to
-  the epic, or the `# Spec` section of its body, below the card. An epic without one follows
+- **The PRD**: wherever the adapter keeps it (**Epic PRD**), to `<run>/prd.md`: the `# Spec` section of
+  the epic's body, below the card. An epic without one follows
   [no-prd.md](no-prd.md).
 - **Existing children**: each with its title and description, to `<run>/children.md`. They count towards
   coverage, and the breakdown proposes only new tickets beside them.
@@ -167,5 +167,5 @@ tickets live in the tracker once published.
 
 Remove it (`rm -rf <run>`) at every end of the run, a handed-on folder included: after publishing,
 after handing the tickets back as text, and at any stop once the folder exists, a handed-on folder at
-the `needs-design` stop included. A run abandoned mid-conversation leaves its folder to the operating
+the `needs-tech-design` stop included. A run abandoned mid-conversation leaves its folder to the operating
 system.

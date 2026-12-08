@@ -22,6 +22,7 @@ const OPERATIONS = [
   'Close as duplicate',
   'Frontier',
   'PR link',
+  'Move an item',
 ];
 const SHIPPED = ['github', 'gitlab', 'jira', 'linear'];
 
@@ -69,7 +70,7 @@ const adapters = readdirSync(new URL('trackers/', ISSUE_TRACKER))
   .map((file) => ({ name: file.replace(/\.md$/, ''), text: read(new URL(`trackers/${file}`, ISSUE_TRACKER)) }));
 
 describe('the issue-tracker contract', () => {
-  test('defines the eleven operations, in order', () => {
+  test('defines the twelve operations, in order', () => {
     assert.deepEqual(operations, OPERATIONS.map((name, index) => `${index + 1}. ${name}`));
   });
 

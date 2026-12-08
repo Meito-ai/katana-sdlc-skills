@@ -15,7 +15,7 @@ const SCRIPT = new URL('../../src/skills/sdlc/atomic/draft-issue/scripts/labels.
 const CLI_PATH = SCRIPT.pathname;
 const run = promisify(execFile);
 
-const TEAM = ['Epic', 'ready-for-agent', 'needs-info', 'needs-design', 'Tech'];
+const TEAM = ['Epic', 'ready-for-agent', 'needs-info', 'needs-tech-design', 'Tech'];
 
 const ISSUE = [
   '## What to build',
@@ -94,7 +94,7 @@ describe('planLabels with design deferred', () => {
 
   test('an issue needs design and is not ready for an agent', () => {
     assert.deepEqual(planLabels({ level: 'issue', deferred: true, text: DEFERRED_ISSUE, available: TEAM }), {
-      add: ['needs-design'],
+      add: ['needs-tech-design'],
       remove: [],
       missing: [],
     });
@@ -102,25 +102,25 @@ describe('planLabels with design deferred', () => {
 
   test('an issue still missing criteria needs both design and info', () => {
     const text = DEFERRED_ISSUE.replace('shall see it.', 'shall see it within [add bound].');
-    assert.deepEqual(planLabels({ level: 'issue', deferred: true, text, available: TEAM }).add, ['needs-design', 'needs-info']);
+    assert.deepEqual(planLabels({ level: 'issue', deferred: true, text, available: TEAM }).add, ['needs-tech-design', 'needs-info']);
   });
 
   test('an epic is labelled Epic and needs design', () => {
-    assert.deepEqual(planLabels({ level: 'epic', deferred: true, text: DEFERRED_EPIC, available: TEAM }).add, ['Epic', 'needs-design']);
+    assert.deepEqual(planLabels({ level: 'epic', deferred: true, text: DEFERRED_EPIC, available: TEAM }).add, ['Epic', 'needs-tech-design']);
   });
 
   test('takes ready-for-agent off an item refined into a deferred design', () => {
     const plan = planLabels({ level: 'issue', deferred: true, text: DEFERRED_ISSUE, current: ['ready-for-agent'], available: TEAM });
-    assert.deepEqual(plan, { add: ['needs-design'], remove: ['ready-for-agent'], missing: [] });
+    assert.deepEqual(plan, { add: ['needs-tech-design'], remove: ['ready-for-agent'], missing: [] });
   });
 });
 
 describe('planLabels against the team labels', () => {
   const DEFERRED = ISSUE.replace('- spend API: AC1', '[add testing seams]');
 
-  test('reports needs-design as missing when the team has no such label', () => {
+  test('reports needs-tech-design as missing when the team has no such label', () => {
     const plan = planLabels({ level: 'issue', deferred: true, text: DEFERRED, available: ['Epic', 'ready-for-agent'] });
-    assert.deepEqual(plan, { add: ['needs-design'], remove: [], missing: ['needs-design'] });
+    assert.deepEqual(plan, { add: ['needs-tech-design'], remove: [], missing: ['needs-tech-design'] });
   });
 
   test("adds the type label in the team's own spelling", () => {
@@ -141,7 +141,7 @@ describe('planLabels against the team labels', () => {
       text: DEFERRED,
       current: ['agent-ready'],
       available: ['agent-ready', 'design-pending'],
-      map: { 'ready-for-agent': 'agent-ready', 'needs-design': 'design-pending' },
+      map: { 'ready-for-agent': 'agent-ready', 'needs-tech-design': 'design-pending' },
     });
     assert.deepEqual(plan, { add: ['design-pending'], remove: ['agent-ready'], missing: [] });
   });
@@ -162,20 +162,20 @@ describe('planLabels for a tracker that marks epics by type', () => {
   });
 });
 
-describe('planLabels refining a needs-design item', () => {
-  test('an issue whose design is filled loses needs-design and becomes ready for an agent', () => {
-    const plan = planLabels({ level: 'issue', text: ISSUE, current: ['Tech', 'needs-design'], available: TEAM });
-    assert.deepEqual(plan, { add: ['ready-for-agent'], remove: ['needs-design'], missing: [] });
+describe('planLabels refining a needs-tech-design item', () => {
+  test('an issue whose design is filled loses needs-tech-design and becomes ready for an agent', () => {
+    const plan = planLabels({ level: 'issue', text: ISSUE, current: ['Tech', 'needs-tech-design'], available: TEAM });
+    assert.deepEqual(plan, { add: ['ready-for-agent'], remove: ['needs-tech-design'], missing: [] });
   });
 
-  test('an epic whose design is filled loses needs-design and is never ready for an agent', () => {
-    const plan = planLabels({ level: 'epic', text: '## Testing seams\n- spend API', current: ['Epic', 'Needs-Design'], available: TEAM });
-    assert.deepEqual(plan, { add: [], remove: ['Needs-Design'], missing: [] });
+  test('an epic whose design is filled loses needs-tech-design and is never ready for an agent', () => {
+    const plan = planLabels({ level: 'epic', text: '## Testing seams\n- spend API', current: ['Epic', 'Needs-Tech-Design'], available: TEAM });
+    assert.deepEqual(plan, { add: [], remove: ['Needs-Tech-Design'], missing: [] });
   });
 
-  test('an item whose design is deferred again keeps needs-design', () => {
+  test('an item whose design is deferred again keeps needs-tech-design', () => {
     const text = ISSUE.replace('- spend API: AC1', '[add testing seams]');
-    const plan = planLabels({ level: 'issue', deferred: true, text, current: ['needs-design'], available: TEAM });
+    const plan = planLabels({ level: 'issue', deferred: true, text, current: ['needs-tech-design'], available: TEAM });
     assert.deepEqual(plan, { add: [], remove: [], missing: [] });
   });
 });
@@ -226,9 +226,9 @@ describe('cli', () => {
       '--map', 'needs-info=needs-triage',
     ]);
     assert.deepEqual(JSON.parse(stdout), {
-      add: ['needs-design', 'Tech'],
+      add: ['needs-tech-design', 'Tech'],
       remove: ['ready-for-agent'],
-      missing: ['needs-design'],
+      missing: ['needs-tech-design'],
     });
   });
 

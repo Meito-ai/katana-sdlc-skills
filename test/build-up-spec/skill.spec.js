@@ -54,10 +54,10 @@ describe('build-up-spec with design deferred', () => {
     assert.match(sibling('preview.md'), /Read the plan the drafting skill wrote to `<run>\/labels\.json`/);
   });
 
-  test('stops a needs-design item before offering to slice it', () => {
+  test('stops a needs-tech-design item before offering to slice it', () => {
     const publish = step(BUILD_UP_SPEC, '8. Preview and publish');
-    assert.match(flat(publish), /An item labelled `needs-design` ends the run with the command the engineer runs next, `\/build-up-spec <item id>`\. An epic is offered to `slice-spec`/);
-    assert.match(sibling('epic.md'), /Unless the epic is labelled `needs-design`, ask _"slice it now\?"_/);
+    assert.match(flat(publish), /An item labelled `needs-tech-design` ends the run with the command the engineer runs next, `\/build-up-spec <item id>`\. An epic is offered to `slice-spec`/);
+    assert.match(sibling('epic.md'), /Unless the epic is labelled `needs-tech-design`, ask _"slice it now\?"_/);
   });
 });
 
@@ -152,9 +152,9 @@ describe('build-up-spec runs the atomic skills', () => {
 });
 
 describe('slice-spec', () => {
-  test('stops on an epic labelled needs-design and names build-up-spec as the next step', () => {
+  test('stops on an epic labelled needs-tech-design and names build-up-spec as the next step', () => {
     const gather = step(SLICE_SPEC, '1. Gather the epic');
-    assert.match(gather, /`needs-design`/);
+    assert.match(gather, /`needs-tech-design`/);
     assert.match(gather, /`\/build-up-spec <epic[^`]*>`/);
   });
 
