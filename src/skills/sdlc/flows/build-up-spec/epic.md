@@ -28,6 +28,9 @@ the draft, placeholders included.
 On _publish_, attach the PRD (**Epic PRD**). Where the adapter keeps it as a document, point the card's `Spec:`
 line at it.
 
+Move the epic by its design states alone, as [moves.md](moves.md) says: it reaches `ready` only when
+`slice-spec` publishes its tickets.
+
 An epic not labelled `needs-tech-design` goes to `slice-spec` in this conversation, without a question,
 handing it the epic's id and the run folder: `slice-spec` reuses its area notes and decisions file, and
 removes the folder when it ends. An epic handed back as text has no id to slice: the run ends there.

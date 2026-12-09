@@ -133,9 +133,9 @@ description) to `<run>/targets.json`, and run `wsjf` with the level and today's 
    it, as [edits.md](edits.md) says.
 2. **Write.** Only after _publish_ does anything reach the tracker.
    - **Create an item**, or **Update an item** as [refining.md](refining.md) says: title, body,
-     target, labels, parent and related items, leaving the state at the tracker's default. An epic's
-     PRD is written as [epic.md](epic.md) says; an amendment patches the parent PRD's
-     `## Requirements` (**Epic PRD**).
+     target, labels, parent and related items. An epic's PRD is written as [epic.md](epic.md) says; an
+     amendment patches the parent PRD's `## Requirements` (**Epic PRD**). Then move the item by its
+     labels, as [moves.md](moves.md) says (an epic, as [epic.md](epic.md) says).
    - Write the WSJF block `wsjf` returned into the item's description, and each cold-start anchor's block into the
      anchor's current description (**Update an item**), with `wsjf`'s `upsert` script.
    - While no tracker tool is reachable: hand back the card and PRD, or the issue, as text.

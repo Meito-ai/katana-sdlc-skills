@@ -37,12 +37,17 @@ directory:
     in the shape of the `## Adapter file` section of `issue-tracker`'s `SKILL.md`, every operation
     filled from the description or marked `**Fallback.**`, at a path the user confirms
     (such as `docs/agents/tracker.md`). The `Tracker:` line holds that path.
-- **States** (`issue-tracker` picked, a tracker chosen). Read the tracker's workflow states, and propose
-  a mapping from each katana state it has a state for: `needs-info`, `needs-spec`, `needs-tech-design`,
-  `needs-ui-design`, `ready` and `wontfix`. Record it as `States: <katana state>=<tracker state>, …`.
-  A katana state with no tracker state is left out, and a tracker with no workflow states records no
-  line: a move then leaves the state unchanged. On GitHub, a mapped state names a Projects status field
-  as `<field>/<option>`.
+- **States** (`issue-tracker` picked, a tracker chosen). Read the tracker's workflow states. Then ask, in
+  one list, for each katana state (`needs-info`, `needs-spec`, `needs-tech-design`, `needs-ui-design`,
+  `ready` and `wontfix`) whether it gets a column or stays a label, proposing the tracker state that
+  matches it, where one does. A flow always sets the label, which agents and triggers read; a column also
+  moves the item there, for people reading the board. Map only the states that get a column.
+  If a waiting state (`needs-info`, `needs-spec`, `needs-tech-design` or `needs-ui-design`) gets a column
+  and `ready` does not, ask for a `ready` column before recording the line: an item leaves a waiting
+  column only when a flow moves it to `ready`. Record the line once `ready` has a column or no waiting
+  state has one, as `States: <katana state>=<tracker state>, …`. With no column chosen, or a tracker with
+  no workflow states, record no line: every state is then a label only. On GitHub, a mapped state names a
+  Projects status field as `<field>/<option>`.
 - **Triage owner**. Ask who to tag on an issue the system files, and record `Triage owner: <handle>`.
   With no answer, record no line.
 - **Tracker lines** (the repo is public, or its visibility is unknown, and the lines are not local

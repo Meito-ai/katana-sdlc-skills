@@ -153,7 +153,7 @@ report's) is answered or carried by the triage notes.
 
    Leave the tracker's priority field alone: the WSJF block ranks. Write the WSJF block `wsjf` returned into the issue's description, and each cold-start anchor's block
    into the anchor's current description (**Update an item**), with `wsjf`'s `upsert` script.
-3. **Write**, as [publish.md](publish.md) says.
+3. **Write** and move the item, as [publish.md](publish.md) and [moves.md](moves.md) say.
 
 Done when every write has succeeded and its link has been reported, or the text has been handed back,
 with the [report](publish.md#the-report). After step 6, also report the command that resumes once
