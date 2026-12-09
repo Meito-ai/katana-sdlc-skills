@@ -12,7 +12,7 @@ Decide what an incoming request is and where it goes next: an `answer`, a `bug`,
 `slice`, an item that is `ready` to build, or a `duplicate` of work already there. The route is one line
 for the caller to route on.
 
-The skill reads files and the code, and writes one file. There is no `wontfix` route: it never closes an item as `wontfix`: a person's call. It judges the `candidates` it is handed, and says when it got none.
+The skill reads files and the code, and writes one file. It never closes an item as `wontfix`: rejecting work is a person's call. It judges the `candidates` it is handed, and says when it got none.
 
 ## Inputs
 
@@ -87,7 +87,7 @@ Write the [routing](#output-layout) to `output`. Then `done: <output>`.
 
 ## Facts
 
-Each fact carries its source: the input, area notes, code, a candidate, `readiness` or
+Each fact carries its source: the input, the area notes, the code, a candidate, `readiness` or
 `decisions`. An answer in `decisions`, a provisional one included, replaces the agent's own judgment.
 
 - **Goal**: `answer` (a question, diagnosis, opinion or estimate: "can we do X?", "how does Y work?"),
