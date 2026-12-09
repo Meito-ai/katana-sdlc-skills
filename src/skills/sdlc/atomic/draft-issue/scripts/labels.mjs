@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const PLACEHOLDER = /\\?\[add [^\]\n]*?\\?\]/i;
 
 // The labels a run offers to create when the team lacks them: every label it applies.
-const OFFERED = new Set(['epic', 'needs-tech-design', 'needs-ui-design', 'wontfix', 'needs-info', 'ready-for-agent', 'product', 'tech', 'compliance', 'bug']);
+const OFFERED = new Set(['epic', 'needs-tech-design', 'needs-ui-design', 'needs-info', 'ready-for-agent', 'product', 'tech', 'compliance', 'bug']);
 
 /** The body of a `## <heading>` section, up to the next heading of level 1 or 2. */
 function section(text, heading) {

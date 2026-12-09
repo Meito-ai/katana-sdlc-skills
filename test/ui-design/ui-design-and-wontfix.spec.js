@@ -60,7 +60,7 @@ describe('AC2 (R20): slice-spec labels a UI ticket of an epic that needs a UI de
 
   test('slice-spec records the epic\'s UI design need in the decisions file before drafting the tickets', () => {
     const uiDesign = flat(read(`${SLICE_SPEC}/ui-design.md`));
-    assert.match(uiDesign, /append `Does this need a UI design\? -> needed \(the epic is labelled needs-ui-design\)`/);
+    assert.match(uiDesign, /Append `Does this need a UI design\? -> needed \(the epic is labelled needs-ui-design\)`, whatever an earlier line says/);
   });
 
   test('a ticket whose entry reads `UI: yes` is labelled, and a `UI: no` ticket is not', () => {
