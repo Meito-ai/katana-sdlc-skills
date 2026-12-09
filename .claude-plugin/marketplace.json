@@ -40,7 +40,7 @@
     },
     {
       "name": "bug-intake",
-      "description": "Turn a bug report into an agent-sized issue: find duplicates, reproduce it, rate its severity, publish EARS criteria with their test seam. Asks the reporter what is missing, never the person running it.",
+      "description": "Turn a bug report into an agent-sized issue: find duplicates, reproduce it, rate its severity, publish EARS criteria with their test seam. Asks for missing facts in one inquiry, or posts it as needs-info.",
       "version": "0.10.0",
       "source": {
         "source": "git-subdir",
