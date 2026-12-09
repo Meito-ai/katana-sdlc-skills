@@ -13,7 +13,7 @@ Read in step 7, item 3, of `SKILL.md`.
 
 Beside the links, the report lists:
 
-- any label left off;
+- any label left off, and notes posted untagged for want of a creator or `Triage owner:` who is a person;
 - the corrections `<run>/report.md` lists;
 - the WSJF score from `<run>/wsjf.json`, in the form `wsjf`'s "Showing a result" section (`callers.md`)
   gives, with the problems it listed.

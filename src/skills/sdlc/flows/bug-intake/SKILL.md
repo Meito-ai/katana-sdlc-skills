@@ -19,7 +19,7 @@ Every statement is **sourced** (the report, the reproduction, the code, the know
 user's answer); a gap becomes a **placeholder** (`[add version]`, …).
 
 This skill is the flow: it holds the tracker and the inquiry; atomic katana skills do the work between,
-and leave every question to it. It asks the person running it nothing. Every missing fact goes into one
+and leave every question to it. It asks the person running it only for a missing target, unless they are the reporter. Every missing fact goes into one
 **reporter inquiry** ([inquiry.md](inquiry.md)), asked in the conversation when the reporter is there, and
 otherwise posted as triage notes. Every other question a skill returns is answered with its recommendation,
 written to the decisions file as `<question> -> <option> (provisional)`, and the inquiry asks it again.
@@ -99,7 +99,7 @@ the report's first line:
 ## 5. Specify the fix
 
 List the target's labels (**Labels**), append `Generate a formal model of this design? -> no (a fix keeps
-the design)` to the decisions file, then run `draft-issue` with `type` set to `bug`, `current-labels` to
+the design)` to the decisions file, once, then run `draft-issue` with `type` set to `bug`, `current-labels` to
 the item's labels, `available-labels` to the target's, the ports `design`, `labels` and `report`, and no
 `triage-notes`. It rates the severity from its
 [severity table](../draft-issue/severity.md) and grounds every statement. Route on its result:
@@ -134,7 +134,7 @@ After `insufficient detail` or `failed`, run `draft-issue` in its unconfirmed fo
 the reporter inquiry and ask it, as [inquiry.md](inquiry.md) says.
 
 Done when every missing fact (after a failed reproduction, every condition that may differ from the
-reporter's) has a question in the inquiry, and the reporter has answered it or the triage notes carry it.
+reporter's) is answered or carried by the triage notes.
 
 ## 7. Publish
 

@@ -187,14 +187,11 @@ factory.
   A published epic that needs no design goes straight to `slice-spec`, without a question.
   Installs `grilling` from `mattpocock/skills` with it. Needs `survey-area`, `restate-input`, `draft-prd`, `draft-issue`, `outcome-framing`, `wsjf`, `slice-spec`, `bug-intake` and `issue-tracker`.
 - **[`bug-intake`](./src/skills/sdlc/flows/bug-intake)** <!-- stamp: 33327aa919ee --> User-invoked (`/bug-intake`). Turns a bug report into a reproduced issue,
-  or labels it `needs-info` with triage notes for the reporter. It publishes without asking while the
-  bug is clear, and writes to the tracker on its own: a duplicate gets a comment on the original and a
-  tracker report is closed. 👤 It never asks the person running it, only the reporter: every missing
-  fact (a provisional answer, an unsourced expected behaviour, a placeholder, a failed reproduction) goes
-  into one inquiry, asked in the conversation when the reporter is there, and otherwise posted as triage
-  notes that tag the item's creator, or the `Triage owner:`. A confirmed bug ends with
-  `/implement-issue <id>`. It takes a run folder from a caller, reusing only what the same inputs would
-  give.
+  or labels it `needs-info` with triage notes for the reporter; a duplicate gets a comment on the original
+  and a tracker report is closed. 👤 It asks the reporter, never the person running it: every missing fact
+  goes into one inquiry, asked in the conversation when the reporter is there, and otherwise posted as
+  triage notes that tag the item's creator, or the `Triage owner:`. A confirmed bug ends with
+  `/implement-issue <id>`, and it takes a run folder from a caller.
   Adapted from `triage` in `mattpocock/skills` (MIT). Needs `restate-input`, `survey-area`, `reproduce-bug`, `draft-issue`, `wsjf`, `check-ready`, `build-up-spec` and `issue-tracker`.
 - **[`slice-spec`](./src/skills/sdlc/flows/slice-spec)** <!-- stamp: 7fadf3510f98 --> breaks an epic into issues one agent session
   can finish. 👤 You approve the breakdown, and it publishes without asking again.

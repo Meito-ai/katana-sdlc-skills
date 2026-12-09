@@ -26,8 +26,8 @@ reporter.
 
 **Absent**: post the inquiry as a comment (**Comment**) mentioning the item's creator, or the
 `Triage owner:` when the creator is not a person (a bot, an integration, an automated report), and add
-`needs-info`. Write it first as the `**What we still need from you (<handle>):**` list of
-`<run>/triage-notes.md`, in the layout of `reproduce-bug`'s triage notes (a confirmed reproduction wrote
-none: head it `**Reproduction:** confirmed, <date>.`), which step 7 posts. The creator of a new item is
-the person running the flow. With no `Triage owner:` line, post the notes untagged and say so in the
-report.
+`needs-info`. Write it first as `<run>/triage-notes.md`, in the layout of `reproduce-bug`'s triage notes, opening
+`## Triage notes` (a confirmed reproduction wrote none: head it `**Reproduction:** confirmed, <date>.`),
+its `**What we still need from you (<handle>):**` list numbered; step 7 posts it. After two live rounds,
+the creator of a new item is the person running the flow. With no `Triage owner:` line, post the notes
+untagged and say so in the report.
