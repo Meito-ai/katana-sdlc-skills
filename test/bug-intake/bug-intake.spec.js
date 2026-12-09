@@ -58,7 +58,7 @@ describe('bug-intake runs the atomic skills', () => {
       ['## 4. Reproduce', 'reproduce-bug'],
       ['## 5. Specify the fix', 'draft-issue'],
       ['## 5. Specify the fix', 'wsjf'],
-      ['## 6. Ask the reporter', 'draft-issue'],
+      ['## 6. Ask what is missing', 'draft-issue'],
     ]) {
       assert.match(section(skill, heading), new RegExp(`run\\s+\`${name}\``, 'i'), `${heading} does not run ${name}`);
     }
@@ -90,7 +90,7 @@ describe('bug-intake runs the atomic skills', () => {
   });
 });
 
-// MEI-256, reshaped by MEI-263: the flow asks the reporter, and a person running it only when they are the reporter.
+// MEI-256, reshaped by MEI-263: the flow asks one inquiry, of the person in the conversation or in a comment.
 describe('bug-intake asks only when the bug is unclear', () => {
   const specify = section(skill, '## 5. Specify the fix');
   const inquiry = read(`${BUG_INTAKE}inquiry.md`);
@@ -102,7 +102,7 @@ describe('bug-intake asks only when the bug is unclear', () => {
     assert.match(section(skill, '## 7. Publish'), /Done when every write has succeeded/);
   });
 
-  test('AC2: a required review, a placeholder or an unconfirmed behaviour goes to the reporter inquiry', () => {
+  test('AC2: a required review, a placeholder or an unconfirmed behaviour goes to the inquiry', () => {
     const route = flat(specify);
     for (const result of ['`Spec review: required (<reasons>)`', '`blocked: placeholder in criteria`', '`blocked: unconfirmed current behaviour`']) {
       assert.ok(route.includes(result), `step 5 does not route ${result}`);

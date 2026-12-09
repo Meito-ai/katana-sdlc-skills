@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { withSiblings } from '../helpers/skill-text.js';
 
-// MEI-263: bug-intake asks the reporter, not the person running it (R6 to R15).
+// MEI-263: bug-intake puts every missing fact into one inquiry (R6 to R15), the reporter left out of it.
 const SKILLS = new URL('../../src/skills/', import.meta.url);
 const BUG_INTAKE = 'sdlc/flows/bug-intake';
 const read = (path) => readFileSync(new URL(path, SKILLS), 'utf8');
@@ -17,7 +17,7 @@ const everything = flat(withSiblings(BUG_INTAKE));
 const step = (heading) =>
   skill.match(new RegExp(`${heading}[\\s\\S]*?(?= ## \\d\\. | ## Run folder|$)`))?.[0] ?? '';
 
-describe('MEI-263 AC1: one reporter inquiry holds every missing fact', () => {
+describe('MEI-263 AC1: one inquiry holds every missing fact', () => {
   test('the inquiry is one numbered list of the triage notes\' questions and every other gap', () => {
     assert.match(inquiry, /one numbered list/i);
     for (const gap of [
@@ -37,9 +37,9 @@ describe('MEI-263 AC1: one reporter inquiry holds every missing fact', () => {
   });
 });
 
-describe('MEI-263 AC2, AC3: with no reporter known, the person running the flow reports the bug', () => {
-  test('they are asked in the conversation, round after round, until answered or told to proceed', () => {
-    assert.match(inquiry, /\*\*No reporter known\*\*[^]*a person runs the flow[^]*ask the inquiry in the conversation/i);
+describe('MEI-263 AC2, AC3: a person in the conversation is asked', () => {
+  test('the inquiry is asked there, round after round, until answered or told to proceed', () => {
+    assert.match(inquiry, /\*\*A person runs the flow\*\*[^]*ask the inquiry in the conversation/i);
     assert.match(inquiry, /run again from step 4/);
     assert.match(inquiry, /until[^.]*answered[^.]*tell it to proceed/i);
     assert.ok(!/two rounds/.test(everything), 'a round cap is still stated');
@@ -49,24 +49,21 @@ describe('MEI-263 AC2, AC3: with no reporter known, the person running the flow 
     assert.match(inquiry, /answers? (go|goes|are appended) to the decisions file/i);
   });
 
-  test('told to proceed, the flow publishes the gaps as placeholders, needs-info, with the notes untagged', () => {
+  test('told to proceed, the flow publishes the gaps as placeholders, with needs-info and the notes', () => {
     assert.match(inquiry, /tell it to proceed[^]*placeholders?[^]*`needs-info`/i);
   });
 });
 
-describe('MEI-263 AC4, AC5: a known reporter is tagged, nobody else is asked', () => {
-  test('AC4: the inquiry is a comment mentioning the reporter, with needs-info, and no one running the flow is asked', () => {
-    assert.match(inquiry, /\*\*A known reporter\*\*[^.]*names one[^]*comment[^.]*mentioning the reporter[^]*`needs-info`[^]*[Nn]obody running the flow is asked/);
+describe('MEI-263 AC4, AC5: with nobody to ask, the questions are posted', () => {
+  test('AC4: the inquiry is a comment with needs-info, and the tracker handles notifications', () => {
+    assert.match(inquiry, /\*\*Nobody runs the flow\*\*[^]*comment \(\*\*Comment\*\*\)[^]*`needs-info`/);
+    assert.match(inquiry, /tracker handles notifications/);
   });
 
-  test('AC5: with nobody to ask and no reporter, the notes are posted untagged with needs-info, and the report says so', () => {
-    assert.match(inquiry, /[Nn]obody runs the flow[^]*mentioning nobody[^]*`needs-info`/);
-    assert.match(inquiry, /Say in the report that the notes are untagged/);
-  });
-
-  test('bug-intake does not judge who is a person, and reads no Triage owner', () => {
-    assert.ok(!/Triage owner/.test(everything), 'bug-intake still names the Triage owner');
-    assert.ok(!/not a person/.test(everything), 'bug-intake still judges whether the creator is a person');
+  test('the flow names no reporter, no creator and no Triage owner', () => {
+    for (const word of [/reporter/i, /creator/i, /Triage owner/, /not a person/]) {
+      assert.ok(!word.test(everything), `bug-intake still mentions ${word}`);
+    }
   });
 });
 
@@ -105,7 +102,7 @@ describe('MEI-263 AC7: a confirmed reproduction settles intake\'s guesses', () =
 describe('MEI-263 AC8: a failed reproduction always asks', () => {
   test('failed goes to the inquiry, and no pick to stop is offered', () => {
     assert.match(step('## 4\\.'), /`Reproduction: failed`: go to step 6/);
-    assert.match(flat(read(`${BUG_INTAKE}/unconfirmed.md`)), /`failed`[^.]*asks the reporter[^.]*offers no stop/);
+    assert.match(flat(read(`${BUG_INTAKE}/unconfirmed.md`)), /`failed`[^.]*asks[^.]*offers no stop/);
     assert.ok(!/_stop_/.test(everything), 'a stop pick is still offered');
   });
 });
@@ -134,11 +131,11 @@ describe('MEI-263 AC11: the budget', () => {
     assert.ok(words <= 1500, `SKILL.md body is ${words} words`);
   });
 
-  test('the README flow shows the reporter inquiry where the spec gate was', () => {
+  test('the README flow shows the inquiry where the spec gate was', () => {
     const readme = read('../../README.md');
     const diagram = readme.match(/subgraph bug \[bug-intake\][\s\S]*?\n  end\n/)?.[0];
     assert.ok(diagram, 'no bug-intake subgraph');
-    assert.match(diagram, /Reporter inquiry/);
+    assert.match(diagram, /Inquiry/);
     assert.ok(!/Spec gate|grilling/.test(diagram), 'the bug-intake subgraph still draws the spec gate');
     assert.ok(!/Installs `grilling`[^.]*Needs `restate-input`/.test(readme), 'the README still says bug-intake installs grilling');
   });

@@ -1,6 +1,6 @@
 ---
 name: bug-intake
-description: "Turn a bug report into an agent-sized issue: find duplicates, reproduce it, rate its severity, publish EARS criteria with their test seam. Asks the reporter for missing facts, or the caller when none is known."
+description: "Turn a bug report into an agent-sized issue: find duplicates, reproduce it, rate its severity, publish EARS criteria with their test seam. Asks for missing facts in one inquiry, or posts it as needs-info."
 disable-model-invocation: true
 metadata:
   adapted-from: "https://github.com/mattpocock/skills/tree/f3fc5632/skills/engineering/triage"
@@ -19,11 +19,10 @@ Every statement is **sourced** (the report, the reproduction, the code, the know
 user's answer); a gap becomes a **placeholder** (`[add version]`, …).
 
 This skill is the flow: it holds the tracker and the inquiry; atomic katana skills do the work between,
-and leave every question to it. It asks the person running it only when no reporter is known, or for a
-missing target. Every missing fact goes into one **reporter inquiry** ([inquiry.md](inquiry.md)): posted
-as triage notes that tag a known reporter, otherwise asked in the conversation. Every other question a
-skill returns is answered with its recommendation, written to the decisions file as
-`<question> -> <option> (provisional)`, and the inquiry asks it again.
+and leave every question to it. Every missing fact goes into one **inquiry** ([inquiry.md](inquiry.md)):
+asked in the conversation when a person runs the flow, otherwise posted as triage notes with
+`needs-info`. Every other question a skill returns is answered with its recommendation, written to the
+decisions file as `<question> -> <option> (provisional)`, and the inquiry asks it again.
 
 ## Requirements
 
@@ -47,7 +46,7 @@ Wherever passed, `restatement` is `<run>/restate-input.md`, `area-notes` `<run>/
 A step lists only the results it routes itself: otherwise `done` goes on to the next step, and any `blocked: <reason>` stops the run and reports it.
 
 The **decisions file**, `<run>/decisions.md`, holds every answer, one line each:
-`<question> -> <answer> (<who answered>)`: a provisional recommendation, the reporter's answers to the inquiry,
+`<question> -> <answer> (<who answered>)`: a provisional recommendation, the answers to the inquiry,
 whether live or in a reply on a resumed run. Every statement drafted from it cites it as its source.
 
 ## 1. Read the input
@@ -57,7 +56,7 @@ write what the user gave to `<run>/input.md`:
 
 - **Free text**: the report.
 - **A tracker item** (an identifier or a URL): the report, which this run **updates in place**. Fetch
-  its title, description, comments, labels, reporter and attachments (**Fetch an item**), and write its
+  its title, description, comments, labels and attachments (**Fetch an item**), and write its
   current text to `<run>/current.md`. If it carries `## Triage notes` comments, read
   [resuming.md](resuming.md).
 - **A URL or a file**: a source (a log, a screenshot, a stack trace, a support thread). Save a URL's
@@ -88,14 +87,14 @@ Done when `survey-area` ended `done`, and every match is handled.
 
 ## 4. Reproduce
 
-Run `reproduce-bug` with `reporter` set to the reporter's handle, and the port `triage-notes`. Route on
+Run `reproduce-bug` with the port `triage-notes`. Route on
 the report's first line:
 
 - `Reproduction: confirmed`: the reproduction settles intake's guesses. In the decisions file, change
   `(provisional)` to `(reproduce-bug)` on the lines for `Does the requester want an answer or a change?`
   and `Does this report something broken or ask for something new?`, whatever their answers. Go to step 5.
 - `Reproduction: insufficient detail`: go to step 6.
-- `Reproduction: failed`: go to step 6, which always asks the reporter.
+- `Reproduction: failed`: go to step 6, which always asks.
 
 ## 5. Specify the fix
 
@@ -128,14 +127,14 @@ for its rank.
 Done when the severity has a level, every criterion sits under a seam, the WSJF section is filled, and
 `check-ready` has routed the draft.
 
-## 6. Ask the reporter
+## 6. Ask what is missing
 
 After `insufficient detail` or `failed`, run `draft-issue` in its unconfirmed form, as
 [unconfirmed.md](unconfirmed.md) says; after a confirmed reproduction the step 5 draft stands. Then build
-the reporter inquiry and ask it, as [inquiry.md](inquiry.md) says.
+the inquiry and ask it, as [inquiry.md](inquiry.md) says.
 
 Done when every missing fact (after a failed reproduction, every condition that may differ from the
-reporter's) is answered or carried by the triage notes.
+report's) is answered or carried by the triage notes.
 
 ## 7. Publish
 
@@ -155,8 +154,8 @@ reporter's) is answered or carried by the triage notes.
 3. **Write**, as [publish.md](publish.md) says.
 
 Done when every write has succeeded and its link has been reported, or the text has been handed back,
-with the [report](publish.md#the-report). After step 6, also report the command that resumes once the
-reporter answers: `/bug-intake <issue id>`. A confirmed bug published `ready-for-agent` ends with
+with the [report](publish.md#the-report). After step 6, also report the command that resumes once
+someone answers: `/bug-intake <issue id>`. A confirmed bug published `ready-for-agent` ends with
 `/implement-issue <id>`.
 
 ## Run folder
