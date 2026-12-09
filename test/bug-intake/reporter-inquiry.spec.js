@@ -37,30 +37,36 @@ describe('MEI-263 AC1: one reporter inquiry holds every missing fact', () => {
   });
 });
 
-describe('MEI-263 AC2, AC3: a reporter in the conversation is asked there', () => {
-  test('present means the person running the flow is the reporter', () => {
-    assert.match(inquiry, /\*\*Present\*\*[^.]*free text[^.]*creator[^.]*runs the flow/);
-  });
-
-  test('AC2: at most two live rounds, answers to decisions, then the run goes again from the reproduction', () => {
-    assert.match(inquiry, /at most two rounds/);
-    assert.match(inquiry, /answers? (go|goes|are appended) to the decisions file/i);
+describe('MEI-263 AC2, AC3: with no reporter known, the person running the flow reports the bug', () => {
+  test('they are asked in the conversation, round after round, until answered or told to proceed', () => {
+    assert.match(inquiry, /\*\*No reporter known\*\*[^]*a person runs the flow[^]*ask the inquiry in the conversation/i);
     assert.match(inquiry, /run again from step 4/);
+    assert.match(inquiry, /until[^.]*answered[^.]*tell it to proceed/i);
+    assert.ok(!/two rounds/.test(everything), 'a round cap is still stated');
   });
 
-  test('AC3: a fact still missing after two rounds is posted as for an absent reporter', () => {
-    assert.match(inquiry, /two rounds[^.]*still missing[^.]*as for an absent reporter/i);
+  test('answers go to the decisions file', () => {
+    assert.match(inquiry, /answers? (go|goes|are appended) to the decisions file/i);
+  });
+
+  test('told to proceed, the flow publishes the gaps as placeholders, needs-info, with the notes untagged', () => {
+    assert.match(inquiry, /tell it to proceed[^]*placeholders?[^]*`needs-info`/i);
   });
 });
 
-describe('MEI-263 AC4, AC5: an absent reporter is tagged in a comment', () => {
-  test('AC4: the notes are posted as a comment mentioning the creator, or the Triage owner, and labelled needs-info', () => {
-    assert.match(inquiry, /\*\*Absent\*\*[^.]*comment[^.]*mentioning the item's creator[^.]*`Triage owner:`[^.]*not a person/);
-    assert.match(inquiry, /`needs-info`/);
+describe('MEI-263 AC4, AC5: a known reporter is tagged, nobody else is asked', () => {
+  test('AC4: the inquiry is a comment mentioning the reporter, with needs-info, and no one running the flow is asked', () => {
+    assert.match(inquiry, /\*\*A known reporter\*\*[^.]*names one[^]*comment[^.]*mentioning the reporter[^]*`needs-info`[^]*[Nn]obody running the flow is asked/);
   });
 
-  test('AC5: no creator and no Triage owner means an untagged comment, said in the report', () => {
-    assert.match(inquiry, /no `Triage owner:` line[^.]*untagged[^.]*report/i);
+  test('AC5: with nobody to ask and no reporter, the notes are posted untagged with needs-info, and the report says so', () => {
+    assert.match(inquiry, /[Nn]obody runs the flow[^]*mentioning nobody[^]*`needs-info`/);
+    assert.match(inquiry, /Say in the report that the notes are untagged/);
+  });
+
+  test('bug-intake does not judge who is a person, and reads no Triage owner', () => {
+    assert.ok(!/Triage owner/.test(everything), 'bug-intake still names the Triage owner');
+    assert.ok(!/not a person/.test(everything), 'bug-intake still judges whether the creator is a person');
   });
 });
 

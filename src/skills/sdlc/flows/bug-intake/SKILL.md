@@ -1,6 +1,6 @@
 ---
 name: bug-intake
-description: "Turn a bug report into an agent-sized issue: find duplicates, reproduce it, rate its severity, publish EARS criteria with their test seam. Asks the reporter what is missing, never the person running it."
+description: "Turn a bug report into an agent-sized issue: find duplicates, reproduce it, rate its severity, publish EARS criteria with their test seam. Asks the reporter for missing facts, or the caller when none is known."
 disable-model-invocation: true
 metadata:
   adapted-from: "https://github.com/mattpocock/skills/tree/f3fc5632/skills/engineering/triage"
@@ -19,10 +19,11 @@ Every statement is **sourced** (the report, the reproduction, the code, the know
 user's answer); a gap becomes a **placeholder** (`[add version]`, …).
 
 This skill is the flow: it holds the tracker and the inquiry; atomic katana skills do the work between,
-and leave every question to it. It asks the person running it only for a missing target, unless they are the reporter. Every missing fact goes into one
-**reporter inquiry** ([inquiry.md](inquiry.md)), asked in the conversation when the reporter is there, and
-otherwise posted as triage notes. Every other question a skill returns is answered with its recommendation,
-written to the decisions file as `<question> -> <option> (provisional)`, and the inquiry asks it again.
+and leave every question to it. It asks the person running it only when no reporter is known, or for a
+missing target. Every missing fact goes into one **reporter inquiry** ([inquiry.md](inquiry.md)): posted
+as triage notes that tag a known reporter, otherwise asked in the conversation. Every other question a
+skill returns is answered with its recommendation, written to the decisions file as
+`<question> -> <option> (provisional)`, and the inquiry asks it again.
 
 ## Requirements
 

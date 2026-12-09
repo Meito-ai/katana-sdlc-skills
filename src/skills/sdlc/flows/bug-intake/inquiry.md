@@ -16,18 +16,26 @@ recommended answer where there is one:
 
 After a failed reproduction, name any `## Already works` match as the likely cause.
 
-## Present or absent
+## Who is asked
 
-**Present**: the person in the conversation is the reporter: the input is free text, or a tracker item
-whose creator runs the flow. Ask the inquiry there, in at most two rounds. Each round's answers go to
-the decisions file, and a line for a question replaces its `(provisional)` line; then run again from
-step 4. If two rounds leave a fact still missing, post the remaining questions as for an absent
-reporter.
+**A known reporter**: the input names one, as the tracker item's reporter or as a handle the caller
+passes. Post the inquiry as a comment (**Comment**) mentioning the reporter, and add `needs-info`.
+Nobody running the flow is asked, and the flow does not judge whether the reporter is a person: the
+tracker decides what a mention does.
 
-**Absent**: post the inquiry as a comment (**Comment**) mentioning the item's creator, or the
-`Triage owner:` when the creator is not a person (a bot, an integration, an automated report), and add
-`needs-info`. Write it first as `<run>/triage-notes.md`, in the layout of `reproduce-bug`'s triage notes, opening
-`## Triage notes` (a confirmed reproduction wrote none: head it `**Reproduction:** confirmed, <date>.`),
-its `**What we still need from you (<handle>):**` list numbered; step 7 posts it. After two live rounds,
-the creator of a new item is the person running the flow. With no `Triage owner:` line, post the notes
-untagged and say so in the report.
+**No reporter known**: free text, an item with no reporter, an automated report.
+
+- When a person runs the flow, they are reporting the bug. Ask the inquiry in the conversation. Their
+  answers go to the decisions file, a line for a question replacing its `(provisional)` line; then run
+  again from step 4, and ask again for any fact still missing, until it is answered or they tell it to
+  proceed. Told to proceed, the flow publishes with each gap left as its placeholder and adds
+  `needs-info`, posting the notes as below.
+- When nobody runs the flow, post the inquiry as a comment (**Comment**) mentioning nobody, and add
+  `needs-info`. The tracker decides whom to ping. Say in the report that the notes are untagged.
+
+## The notes
+
+Write the inquiry first as `<run>/triage-notes.md`, in the layout of `reproduce-bug`'s triage notes,
+opening `## Triage notes` (a confirmed reproduction wrote none: head it
+`**Reproduction:** confirmed, <date>.`), its `**What we still need from you (<handle>):**` list numbered.
+Step 7 posts it.

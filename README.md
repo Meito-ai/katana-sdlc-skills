@@ -186,12 +186,12 @@ factory.
   as `bug-intake` does, and takes a run folder from a caller, reusing only what the same inputs would give.
   A published epic that needs no design goes straight to `slice-spec`, without a question.
   Installs `grilling` from `mattpocock/skills` with it. Needs `survey-area`, `restate-input`, `draft-prd`, `draft-issue`, `outcome-framing`, `wsjf`, `slice-spec`, `bug-intake` and `issue-tracker`.
-- **[`bug-intake`](./src/skills/sdlc/flows/bug-intake)** <!-- stamp: 33327aa919ee --> User-invoked (`/bug-intake`). Turns a bug report into a reproduced issue,
+- **[`bug-intake`](./src/skills/sdlc/flows/bug-intake)** <!-- stamp: a2030e2b146e --> User-invoked (`/bug-intake`). Turns a bug report into a reproduced issue,
   or labels it `needs-info` with triage notes for the reporter; a duplicate gets a comment on the original
-  and a tracker report is closed. 👤 It asks the reporter, never the person running it: every missing fact
-  goes into one inquiry, asked in the conversation when the reporter is there, and otherwise posted as
-  triage notes that tag the item's creator, or the `Triage owner:`. A confirmed bug ends with
-  `/implement-issue <id>`, and it takes a run folder from a caller.
+  and a tracker report is closed. 👤 Every missing fact goes into one inquiry: posted as a comment that tags
+  the reporter when one is known, otherwise asked of you, until you answer or tell it to proceed. With
+  nobody to ask, it posts the questions untagged. A confirmed bug ends with `/implement-issue <id>`, and
+  it takes a run folder from a caller.
   Adapted from `triage` in `mattpocock/skills` (MIT). Needs `restate-input`, `survey-area`, `reproduce-bug`, `draft-issue`, `wsjf`, `check-ready`, `build-up-spec` and `issue-tracker`.
 - **[`slice-spec`](./src/skills/sdlc/flows/slice-spec)** <!-- stamp: 7fadf3510f98 --> breaks an epic into issues one agent session
   can finish. 👤 You approve the breakdown, and it publishes without asking again.
@@ -440,7 +440,7 @@ flowchart TD
     bugDraft --> bugWsjf[wsjf]
     bugWsjf --> bugCheck[check-ready]
     bugCheck --> specReview{{Spec review?}}:::check
-    specReview -->|required, placeholder or unconfirmed| bugInquiry{👤 Reporter inquiry: asked live, or posted as triage notes}:::human
+    specReview -->|required, placeholder or unconfirmed| bugInquiry{👤 Reporter inquiry: tags a known reporter, else asks the caller}:::human
     repro -->|insufficient detail| bugUnconfirmed[draft-issue]
     repro -->|failed| bugUnconfirmed
     bugUnconfirmed --> bugInquiry
@@ -448,7 +448,7 @@ flowchart TD
 
   specPublish -->|needs-tech-design| redesign([An engineer reruns build-up-spec on it])
   bugInquiry -->|posted: needs-info| reporter([bug-intake resumes once the reporter answers])
-  bugInquiry -->|answered live| rerun([bug-intake runs again from the reproduction])
+  bugInquiry -->|answered by the caller| rerun([bug-intake runs again from the reproduction])
 
   subgraph slice [slice-spec]
     designed{{Design agreed?}}:::check -->|yes| sliceSurvey[survey-area]
