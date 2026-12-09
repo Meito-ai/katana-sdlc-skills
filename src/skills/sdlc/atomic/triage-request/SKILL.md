@@ -12,8 +12,7 @@ Decide what an incoming request is and where it goes next: an `answer`, a `bug`,
 `slice`, an item that is `ready` to build, or a `duplicate` of work already there. The route is one line
 for the caller to route on.
 
-The skill reads files and the code, and writes one file. There is no `wontfix` route: rejecting work is
-a person's call. It judges the `candidates` it is handed, and says when it got none.
+The skill reads files and the code, and writes one file. There is no `wontfix` route: it never closes an item as `wontfix`: a person's call. It judges the `candidates` it is handed, and says when it got none.
 
 ## Inputs
 
@@ -69,7 +68,7 @@ Ends with exactly one result, as the last line of its reply.
     when `output` is the path of one of the inputs.
   - `item is closed`: the item under triage is in a closed state.
   - `no open child`: the item is an epic whose children are all closed.
-  - `open blocker <id>`: `readiness` reports an open blocker.
+  - `open blocker <id>`, `needs ui design`: `readiness` reports it.
 
 ## Steps
 
@@ -88,7 +87,7 @@ Write the [routing](#output-layout) to `output`. Then `done: <output>`.
 
 ## Facts
 
-Each fact carries its source: the input, the area notes, the code, a candidate, `readiness` or
+Each fact carries its source: the input, area notes, code, a candidate, `readiness` or
 `decisions`. An answer in `decisions`, a provisional one included, replaces the agent's own judgment.
 
 - **Goal**: `answer` (a question, diagnosis, opinion or estimate: "can we do X?", "how does Y work?"),
@@ -111,7 +110,7 @@ Each fact carries its source: the input, the area notes, the code, a candidate, 
 - **Epic**: the item carries the `Epic` label or an attached PRD. A child the file lists is open unless
   its state is a closed one.
 
-Only `ready: …`, `slice first` and an open blocker decide a route by themselves. `needs spec`,
+Only `ready: …`, `slice first`, an open blocker and `needs ui design` decide a route alone. `needs spec`,
 `needs reproduction`, `placeholder in criteria`, `needs-info` and `unconfirmed current behaviour`, and
 no `readiness` at all, decide nothing: the row of the kind does. When `readiness` names a kind that
 disagrees with the agent's own, the agent's judgment holds.
@@ -131,7 +130,7 @@ rows 12 and 13 every known kind.
 | 6 | The item is an epic with children | At least one open child: `Route: ready`, since the build picks from its open children. None open: `blocked: no open child` |
 | 7 | The kind is unclear | `decision needed`: `Does this report something broken or ask for something new?` |
 | 8 | Kind is `new`, and the behaviour is already there | `Route: duplicate`, `Duplicate of: <code location>` |
-| 9 | `readiness` reports an open blocker | `blocked: open blocker <id>` |
+| 9 | `readiness` reports an open blocker, or `needs ui design` | `blocked: open blocker <id>`, `blocked: needs ui design` |
 | 10 | `readiness` reports `ready: issue`, `ready: epic-as-issue` or `ready: trivial` | `Route: ready` |
 | 11 | `readiness` reports `slice first` | `Route: slice` |
 | 12 | Kind is `broken` | `Route: bug`. A behaviour already there is recorded as a match, not a duplicate |

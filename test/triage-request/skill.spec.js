@@ -76,7 +76,7 @@ describe('triage-request: the decision table', () => {
     assert.match(row(10).result, /Route: ready/);
     assert.match(row(11).when, /slice first/);
     assert.match(row(11).result, /Route: slice/);
-    assert.match(text, /Only `ready: …`, `slice first` and an open blocker decide/);
+    assert.match(text, /Only `ready: …`, `slice first`, an open blocker and `needs ui design` decide/);
   });
 
   test('the readiness outcomes that name a kind fall through to rows 12 and 13', () => {

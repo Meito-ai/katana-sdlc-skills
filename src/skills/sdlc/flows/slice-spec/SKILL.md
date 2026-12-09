@@ -82,6 +82,7 @@ Present the breakdown from `<run>/draft-slices.md` as a numbered list. For each 
 - **Covers**: the requirements it implements, or `none (prefactoring)`
 - **Seams**: where its tests attach, with each new seam marked `(new)`
 - **What it delivers**: the end-to-end behaviour it makes work, to demo when done
+- **UI**: `yes` or `no`
 
 Below the list, show the coverage table (each requirement and its tickets), marking any uncovered one.
 
@@ -103,7 +104,7 @@ explicitly left uncovered. From here the run asks nothing.
 ## 5. Write the tickets
 
 Append `Generate a formal model of this design? -> no (the epic's design is agreed)` to the decisions
-file. For each approved ticket, write its entry of the breakdown to `<run>/slice-<n>.md`, and run
+file. While the epic is labelled `needs-ui-design`, read [ui-design.md](ui-design.md). For each approved ticket, write its entry of the breakdown to `<run>/slice-<n>.md`, and run
 `draft-issue` with `slice` set to it, `links` to `Epic: <epic link> · Spec: <PRD link>` (only `Epic:`
 without a PRD link), `current-labels` empty, `available-labels` to the
 epic's target's labels (**Labels**), and the ports `design`, `labels` and `report`. Each acceptance criterion cites a requirement the

@@ -20,8 +20,8 @@ completing the item to its caller.
   `<id>: <state>`, where the state is `open` or `closed`.
 - **`ignore-blockers`** (optional): the ids of blockers not to block on, comma-separated, such as a
   blocker whose branch the change stacks on.
-- **`label-map`** (optional): `<katana name>=<label>,…`, when the repo names `needs-info` and
-  `needs-tech-design` otherwise.
+- **`label-map`** (optional): `<katana name>=<label>,…`, when the repo names `needs-info`,
+  `needs-tech-design` and `needs-ui-design` otherwise.
 - **`decisions`** (optional): the path of the run's decisions file, one line per settled answer:
   `<question> -> <answer> (<who answered>)`. When a question has several lines, the last one holds; a
   `(provisional)` line holds only until a person answers.
@@ -61,6 +61,8 @@ Ends with exactly one result, as the last line of its reply.
   - `blocked: placeholder in criteria`: a placeholder under `## Acceptance criteria` (an epic's
     `## Requirements`).
   - `blocked: needs-info`: the item carries the `needs-info` label.
+  - `blocked: needs ui design`: an issue carries the `needs-ui-design` label: a designer has not yet
+    attached the design and removed it.
   - `blocked: unconfirmed current behaviour`: its `## Current behaviour` is headed `Unconfirmed:`.
   - `blocked: decisions is malformed`: a line of `decisions` is not an answer line.
   - `blocked: missing <input>`, or `output overwrites <input>` when `output` is one of the inputs.
@@ -87,10 +89,16 @@ at one seam, and work one session can hold. When it can, it is `ready: epic-as-i
 requirements are its criteria, the PRD's seams its testing seams, and the card's success measures are
 judged after release rather than by the build. Otherwise `blocked: slice first`.
 
-### 4. Blockers
+An epic labelled `needs-ui-design` does not block slicing: only an epic that would be built as one issue
+takes step 4's `blocked: needs ui design`, since that is a build.
+
+### 4. Blockers and UI design
 
 Read `blockers`: each blocker still `open` blocks, except those in `ignore-blockers`. The first one ends
 the run `blocked: open blocker <id>`.
+
+An issue labelled `needs-ui-design` (or an epic about to be `ready: epic-as-issue`) ends the run `blocked: needs ui design`:
+the build waits for the designer, who attaches the design and removes the label.
 
 ### 5. Criteria
 

@@ -16,7 +16,8 @@ intake stage: the same chain, with `triage-request` writing the same `Route:`, `
 This skill is the flow; atomic katana skills do the work, and leave every question to it. It asks a
 person nothing. A question a skill returns is answered with its recommendation, written to the decisions
 file as `<question> -> <option> (provisional)`, and the next flow's gate shows it to a person. Its only
-tracker writes are the ones for a duplicate.
+tracker writes are the ones for a duplicate: it never closes an item as `wontfix`, which only a person decides in
+`build-up-spec` or `bug-intake`.
 
 ## Requirements
 
