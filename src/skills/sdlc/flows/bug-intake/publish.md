@@ -1,6 +1,6 @@
 # Writing the issue
 
-Read in step 7, item 4, of `SKILL.md`.
+Read in step 7, item 3, of `SKILL.md`.
 
 - For an item updated in place, first post its original title and description as a comment
   (**Comment**: `Original before bug-intake, <date>`).
@@ -8,3 +8,12 @@ Read in step 7, item 4, of `SKILL.md`.
   the state at the tracker's default.
 - Post the triage notes from `<run>/triage-notes.md` (**Comment**).
 - While no tracker tool is reachable: hand back the issue and the notes as text.
+
+## The report
+
+Beside the links, the report lists:
+
+- any label left off;
+- the corrections `<run>/report.md` lists;
+- the WSJF score from `<run>/wsjf.json`, in the form `wsjf`'s "Showing a result" section (`callers.md`)
+  gives, with the problems it listed.

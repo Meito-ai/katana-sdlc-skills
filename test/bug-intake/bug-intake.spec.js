@@ -58,7 +58,7 @@ describe('bug-intake runs the atomic skills', () => {
       ['## 4. Reproduce', 'reproduce-bug'],
       ['## 5. Specify the fix', 'draft-issue'],
       ['## 5. Specify the fix', 'wsjf'],
-      ['## 6. Ask the reporter', 'draft-issue'],
+      ['## 6. Ask what is missing', 'draft-issue'],
     ]) {
       assert.match(section(skill, heading), new RegExp(`run\\s+\`${name}\``, 'i'), `${heading} does not run ${name}`);
     }
@@ -90,41 +90,30 @@ describe('bug-intake runs the atomic skills', () => {
   });
 });
 
-// MEI-256: the flow stops for a person only when the bug is unclear (R22 to R30, R42).
-describe('bug-intake stops for a person only when the bug is unclear', () => {
+// MEI-256, reshaped by MEI-263: the flow asks one inquiry, of the person in the conversation or in a comment.
+describe('bug-intake asks only when the bug is unclear', () => {
   const specify = section(skill, '## 5. Specify the fix');
-  const gate = read(`${BUG_INTAKE}spec-gate.md`);
+  const inquiry = read(`${BUG_INTAKE}inquiry.md`);
   const flat = (text) => text.replace(/\s+/g, ' ');
 
   test('AC1: check-ready runs on the draft with decisions, area-notes and reproduction, and a clear bug publishes without a question', () => {
     assert.match(flat(specify), /Run `check-ready` with `item` set to `<run>\/draft-issue\.md`, and `decisions`, `area-notes` and `reproduction`/);
-    assert.match(flat(specify), /`Spec review: not required`: step 7, and nothing is asked/);
-    assert.match(section(skill, '## 7. Preview and publish'), /With the spec gate closed, nothing is asked or previewed/);
+    assert.match(flat(specify), /`Spec review: not required`: step 7/);
+    assert.match(section(skill, '## 7. Publish'), /Done when every write has succeeded/);
   });
 
-  test('AC2: a required review, a placeholder or an unconfirmed behaviour opens the spec gate', () => {
+  test('AC2: a required review, a placeholder or an unconfirmed behaviour goes to the inquiry', () => {
     const route = flat(specify);
     for (const result of ['`Spec review: required (<reasons>)`', '`blocked: placeholder in criteria`', '`blocked: unconfirmed current behaviour`']) {
       assert.ok(route.includes(result), `step 5 does not route ${result}`);
     }
-    assert.match(route, /open the spec gate[^.]*\[spec-gate\.md\]\(spec-gate\.md\)/);
-    assert.match(gate, /one question for each reason/i);
-    for (const reason of ['provisional: <question>', 'expected behaviour unsourced', 'placeholder in criteria', 'unconfirmed current behaviour']) {
-      assert.ok(gate.includes(reason), `the gate asks nothing for ${reason}`);
-    }
-    assert.match(gate, /redraft/i);
-    assert.match(gate, /preview/i);
+    assert.match(route, /`blocked: unconfirmed current behaviour`: step 6/);
+    assert.match(flat(inquiry), /one numbered list/i);
   });
 
-  test('AC3: the gate\'s first round shows the restatement with its sources, and step 2 has no strike stop', () => {
-    assert.match(flat(gate), /Round one[^]*every line of `<run>\/restate-input\.md`[^]*its source/);
-    assert.ok(!/strike/i.test(section(skill, '## 2. Restate')), 'step 2 still asks the user to strike lines');
-  });
-
-  test('AC4: insufficient detail publishes with needs-info and the triage notes, and asks nothing', () => {
+  test('AC4: insufficient detail publishes with needs-info and the triage notes', () => {
     assert.match(flat(section(skill, '## 4. Reproduce')), /`Reproduction: insufficient detail`: go to step 6/);
-    assert.match(flat(read(`${BUG_INTAKE}unconfirmed.md`)), /`insufficient detail` publishes[^.]*`needs-info`[^.]*triage notes[^.]*nothing is asked/);
-    assert.match(flat(section(skill, '## 6. Ask the reporter')), /`insufficient detail`[^.]*step 7[^.]*without a stop/);
+    assert.match(flat(section(skill, '## 7. Publish')), /`needs-info` after step 6/);
   });
 
   test('AC5: a Critical bug is reported first, with "fix now"', () => {
@@ -138,29 +127,20 @@ describe('bug-intake stops for a person only when the bug is unclear', () => {
     assert.match(matches, /Already works[^]*no stop and no write[^]*reproduction[^]*settles it/);
   });
 
-  test('AC7: with no Backlog line the gate asks the target, and a missing label is created only on a yes at the gate', () => {
-    assert.match(flat(gate), /no `Backlog:` line[^]*List targets/);
-    const publish = flat(section(skill, '## 7. Preview and publish'));
-    assert.match(publish, /With no line the gate is open, and asks/);
-    assert.match(publish, /`missing`[^.]*left off and reported; an open gate offers to create it \(\*\*Labels\*\*\), on the user's yes only/);
+  test('AC7: with no Backlog line a person is asked the target, and a missing label is created only on their yes', () => {
+    const publish = flat(section(skill, '## 7. Publish'));
+    assert.match(publish, /With no `Backlog:` line, ask for the target \(\*\*List targets\*\*\) when a person runs the flow/);
+    assert.match(publish, /`missing` is left off and reported; creating it \(\*\*Labels\*\*\) waits for a person's yes/);
   });
 
-  test('a failed reproduction opens the gate, which offers asking the reporter or stopping', () => {
-    assert.match(flat(section(skill, '## 4. Reproduce')), /`Reproduction: failed`[^.]*spec gate/);
-    assert.match(flat(gate), /ask the reporter[^]*stop/i);
+  test('a failed reproduction goes to the inquiry', () => {
+    assert.match(flat(section(skill, '## 4. Reproduce')), /`Reproduction: failed`: go to step 6/);
   });
 
   test('resuming no longer shows the user the updated picture', () => {
     const resuming = flat(read(`${BUG_INTAKE}resuming.md`));
     assert.ok(!/Show the user/.test(resuming));
     assert.match(resuming, /run the steps again from step 3/);
-  });
-
-  test('the spec gate runs grilling, which the skill declares in its own apm.yml and in prose', () => {
-    assert.match(skill, /`grilling`\*\* from `mattpocock\/skills` >= v1\.3\.2/);
-    const manifest = read(`${BUG_INTAKE}apm.yml`);
-    assert.match(manifest, /git: mattpocock\/skills/);
-    assert.match(manifest, /productivity\/grilling/);
   });
 });
 
