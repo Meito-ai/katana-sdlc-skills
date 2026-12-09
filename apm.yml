@@ -12,7 +12,7 @@
 # apm.lock.yaml (lockfile v4); pinned to 0.39.4 in CI. `apm --version` must
 # report 0.39.x before running `apm install`.
 name: katana-sdlc-skills
-version: 0.9.1
+version: 0.10.0
 description: Skills to power up your repo with AI-driven SDLC
 license: MIT
 repository: https://github.com/Meito-ai/katana-sdlc-skills
