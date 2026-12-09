@@ -1,5 +1,25 @@
 # katana-sdlc-skills
 
+## 0.10.0
+
+### Minor Changes
+
+- [#80](https://github.com/Meito-ai/katana-sdlc-skills/pull/80) - `issue-tracker` and `setup-katana-skills` gain the tracker groundwork that routing requests through katana builds on:
+  
+  - The label `needs-design` is now `needs-tech-design`, with no alias. `draft-issue`, `draft-prd`, `check-ready`, `triage-design`, `build-up-spec`, `slice-spec` and `implement-issue` read and offer the new name; rename the label in your tracker, or map it in your label map.
+  - `issue-tracker` has a twelfth operation, **Move an item**: it sets the tracker state that a `States:` line maps a katana state to, and leaves the state unchanged, saying so, when nothing maps. Every adapter (Linear, GitHub, GitLab, Jira) documents its native move. No flow calls it yet.
+  - `setup-katana-skills` asks for and records two new tracker lines beside `Tracker:`: `States: <katana state>=<tracker state>, …` and `Triage owner: <handle>`. Its label report names `needs-tech-design`.
+  - On Linear, an epic's PRD is now a `# Spec` section in the epic's body, as on the other trackers, instead of an attached document. Epics already published keep their attached document until you move it into the body.
+
+### Patch Changes
+
+- [#82](https://github.com/Meito-ai/katana-sdlc-skills/pull/82) - `intake` hands over cleanly, and `slice-spec` asks once.
+  
+  - `bug-intake`, `build-up-spec` and `slice-spec` take `intake`'s run folder and its area notes, and run no `survey-area` of their own. Run standalone, they survey as before. `slice-spec` also takes the epic's id from `intake`.
+  - `bug-intake` and `build-up-spec` pass `restate-input` the kind from `triage-request`'s `Kind:` line. When `restate-input` reports the other kind and nobody settled the kind (no answer, or a `(provisional)` one), the flow records the corrected kind and hands the request to the other flow, once. When a person settled it, the run ends `blocked: kind disagrees`.
+  - `slice-spec` stops once, at the breakdown. After you approve it, it drafts, scores and publishes without a ticket preview or a WSJF edit round. A ticket whose draft keeps a placeholder or an open design choice is published `needs-info`, and the final report lists those tickets, the grounding corrections and the WSJF ranking. A missing label is created without asking.
+  - `build-up-spec` no longer asks "slice it now?": a published epic not labelled `needs-tech-design` goes straight to `slice-spec`.
+
 ## 0.9.1
 
 ### Patch Changes
