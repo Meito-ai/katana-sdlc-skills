@@ -41,12 +41,12 @@ describe('AC1: a route hands off without asking', () => {
 });
 
 describe('AC2: the next flow receives the run folder and reuses what still applies', () => {
-  test('bug-intake and build-up-spec take the run folder, reusing an output only for the same inputs', () => {
-    assert.match(SKILL, /`bug-intake` and `build-up-spec` take the run folder, its decisions file included, and reuse an output\s+already in it only when its skill would run with the same inputs/);
+  test('bug-intake, build-up-spec and slice-spec take the run folder, reusing an output only for the same inputs', () => {
+    assert.match(SKILL, /`bug-intake`, `build-up-spec` and `slice-spec` take the run folder, its decisions file and area notes included[^;]*; they reuse any other output already in it only when its skill would run with the same inputs/);
   });
 
-  test('slice-spec and implement-issue keep their own run folders and start from the item', () => {
-    assert.match(SKILL, /`slice-spec` and `implement-issue` keep\s+their own run folders: they start from the item/);
+  test('implement-issue keeps its own run folder and starts from the item (MEI-262: slice-spec takes intake\'s)', () => {
+    assert.match(SKILL, /`implement-issue` keeps its own run folder: it starts from the item/);
   });
 
   test('writes current.md for a tracker item, as the flows that refine it in place read', () => {

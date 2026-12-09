@@ -12,8 +12,8 @@ Break an epic into **tickets**: tracer-bullet vertical slices. Each ticket decla
 **block** it, and lists the epic's requirements it **covers**. The epic itself is left untouched: its
 card and PRD stay exactly as they are.
 
-This skill is the flow: it holds the tracker, the quiz and the preview; atomic katana skills do the work
-between, and leave every question to it.
+This skill is the flow: it holds the tracker and the quiz; atomic katana skills do the work, and leave
+every question to it.
 
 ## Requirements
 
@@ -34,13 +34,13 @@ Wherever passed, `area-notes` is `<run>/survey-area.md`, `knowledge-base` the on
 A step lists only the results it routes itself: otherwise `done` goes on to the next step, and any `blocked: <reason>` stops the run and reports it.
 
 The **decisions file**, `<run>/decisions.md`, holds every answer a gate settles, one line each:
-`<question> -> <answer> (<who answered>)`: `build-up-spec`'s answers when it handed the folder on, then
-the quiz's edits and the preview's.
+`<question> -> <answer> (<who answered>)`: a caller's answers when it handed the folder on, then the
+quiz's edits.
 
 ## 1. Gather the epic
 
-Work from the epic reference the user gave, or the epic published earlier in this conversation, already
-in context. Fetch nothing twice. Resolve the tracker's adapter as `issue-tracker`
+Work from the epic reference the user gave, the epic `intake` handed on, or the epic published earlier in
+this conversation, already in context. Fetch nothing twice. Resolve the tracker's adapter as `issue-tracker`
 says, unless this conversation already has.
 
 Read the epic's labels first. An epic labelled `needs-tech-design` (or the name `AGENTS.md` / `CLAUDE.md` or
@@ -48,9 +48,8 @@ the knowledge base maps it to) has a design that no engineer has agreed yet. Sto
 slice, say so, and name the next step: `/build-up-spec <epic id>`, run by the engineer who fills in the
 design.
 
-Take over the run folder `build-up-spec` handed on, with its area notes and decisions file, first
-removing what only that run used (`current.md`, `restate-input.md`, `overrides.json`, `sources/`), or
-create the [run folder](#run-folder). Then write:
+Take over the run folder `intake` or `build-up-spec` handed on, keeping its area notes and decisions file
+and removing every other file, or create the [run folder](#run-folder). Then write:
 
 - **The card**: the epic's description, with its comments, to `<run>/card.md` (**Fetch an item**).
 - **The PRD**: wherever the adapter keeps it (**Epic PRD**), to `<run>/prd.md`: the `# Spec` section of
@@ -59,12 +58,12 @@ create the [run folder](#run-folder). Then write:
 - **Existing children**: each with its title and description, to `<run>/children.md`. They count towards
   coverage, and the breakdown proposes only new tickets beside them.
 
-Done when the epic is known not to need design, and its card, PRD and children are in the run folder.
+Done when the epic needs no design, and its card, PRD and children are in the run folder.
 
 ## 2. Survey the area
 
-Skip this when `build-up-spec` handed on its run folder: its area notes cover the area. Otherwise, find
-the knowledge base: the `Knowledge base:` line in the `## Katana skills` block, else where
+When a caller's folder holds `<run>/survey-area.md`, run no `survey-area`: its notes cover the area.
+Otherwise, find the knowledge base: the `Knowledge base:` line in the `## Katana skills` block, else where
 `AGENTS.md` / `CLAUDE.md` says it lives, else a `docs/` directory. With none of them, carry on without one and say so
 in the report. Run `survey-area` with `item` set to `<run>/card.md`. Ticket titles and descriptions use
 the knowledge base's vocabulary and respect its recorded decisions.
@@ -99,7 +98,7 @@ Append each answer to the decisions file and run `draft-slices` again, so the ne
 edit. Iterate until the user approves the breakdown.
 
 Done when the user has approved the breakdown, and every requirement is covered or has been
-explicitly left uncovered.
+explicitly left uncovered. From here the run asks nothing.
 
 ## 5. Write the tickets
 
@@ -108,8 +107,8 @@ file. For each approved ticket, write its entry of the breakdown to `<run>/slice
 `draft-issue` with `slice` set to it, `links` to `Epic: <epic link> · Spec: <PRD link>` (only `Epic:`
 without a PRD link), `current-labels` empty, `available-labels` to the
 epic's target's labels (**Labels**), and the ports `design`, `labels` and `report`. Each acceptance criterion cites a requirement the
-ticket covers (`AC2 (R5)`), is false at the commit the implementer starts from, and sits under a seam
-approved in step 4.
+ticket covers (`AC2 (R5)`), is false at the commit the implementer starts from, and sits under an
+approved seam.
 
 Done when every approved ticket has a draft, each requirement it covers is cited by a criterion, and each
 criterion sits under a seam.
@@ -129,30 +128,28 @@ open issue: say so, and publish the tickets without a score.
 
 Blocking edges decide what can start; WSJF orders only the unblocked tickets.
 
-## 7. Preview and publish
+## 7. Publish
 
-Show every ticket in full, from `<run>/draft-issue-<n>.md`, in dependency order (blockers first), each
-with the labels its plan in `<run>/labels-<n>.json` adds: `ready-for-agent`, or `needs-info` when a
-placeholder is still left in its criteria. Show the corrections each `<run>/report-<n>.md` lists, and
-the open choices of each `<run>/design-<n>/design.md` with their options and recommendations. Below the
-tickets, show the scored ones ranked, from `<run>/wsjf.json`, in the form `wsjf`'s "Showing a result"
-section (`callers.md`) gives, with the problems it listed. Ask once: _publish all / edit N_. An edit is
-appended to the decisions file and goes back to `draft-issue` for that ticket; an edit to a WSJF input goes back to
-`wsjf` through its `overrides` input.
-
-A `missing` label follows [labels.md](labels.md). Publish in dependency order, blockers first:
+Nothing is previewed or asked. Publish in dependency order, blockers first. Each ticket takes the labels
+its plan in `<run>/labels-<n>.json` adds, except that a ticket whose criteria keep a placeholder, or
+whose `<run>/design-<n>/design.md` lists an open choice (a provisional design choice: recommended, not settled), is published
+`needs-info` instead of `ready-for-agent`. A `missing` label follows [labels.md](labels.md).
 
 - **Create an item** for each ticket, in the epic's target, with the epic as its parent, the
   blockers' ids as blocked by, and the labels, leaving the state at the tracker's default. Each
-  ticket's description carries the WSJF block `wsjf` returned for it. The preview shows every text
-  fallback the adapter applies (`Part of`, `Blocked by:` lines), and warns where a body exceeds the
-  adapter's body limit.
+  ticket's description carries the WSJF block `wsjf` returned for it,.
 - **Cold-start anchors**: write each anchor's WSJF block into the anchor's current description
   (**Update an item**), with `wsjf`'s `upsert` script.
 - **While no tracker tool is reachable**: hand back every ticket as text, with its `Blocked by:` line.
 
-Then report each ticket's link in order, the **frontier** (**Frontier**): the tickets with no open
-blocker, and every requirement left uncovered, with its reason.
+Then report each ticket's link, the **frontier** (**Frontier**): the tickets with no open
+blocker. Then list:
+
+- the `needs-info` tickets, each with the placeholders or open choices that made it so;
+- the corrections each `<run>/report-<n>.md` lists;
+- the scored tickets ranked, from `<run>/wsjf.json`, in the form `wsjf`'s "Showing a result" section
+  (`callers.md`) gives, with the problems it listed;
+- every requirement left uncovered, with its reason.
 
 Done when every ticket has been published or handed back, the report has been shown, and the run
 folder is removed.
@@ -160,12 +157,12 @@ folder is removed.
 ## Run folder
 
 Every port of the atomic skills this run calls is bound inside the **run folder**, `<run>`: the folder
-`build-up-spec` handed on when it invoked this skill in the same conversation, or else a fresh temporary
+`intake` or `build-up-spec` handed on when it invoked this skill in the same conversation, or else a fresh temporary
 directory outside the working tree, created in step 1 with
 `mktemp -d "${TMPDIR:-/tmp}/katana-slice-spec.XXXXXX"`. Nothing in it needs to outlive the run: the
 tickets live in the tracker once published.
 
 Remove it (`rm -rf <run>`) at every end of the run, a handed-on folder included: after publishing,
-after handing the tickets back as text, and at any stop once the folder exists, a handed-on folder at
-the `needs-tech-design` stop included. A run abandoned mid-conversation leaves its folder to the operating
+after handing the tickets back as text, and at any stop once the folder exists, the `needs-tech-design`
+stop included. A run abandoned mid-conversation leaves its folder to the operating
 system.

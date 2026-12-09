@@ -177,12 +177,15 @@ factory.
   ready issue. It answers a question itself, read-only and with citations, and a duplicate gets a comment on
   the original, with a tracker request closed as its duplicate. No gate of its own: a question a skill raises
   is answered with its recommendation, marked provisional, for the next flow's gate to show you.
+  `bug-intake`, `build-up-spec` and `slice-spec` take its run folder and its area notes, so none surveys the
+  area again.
   Adapted from the `research` stage of `warpdotdev/warp-factory-examples` (MIT). Needs `survey-area`, `check-ready`, `triage-request`, `bug-intake`, `build-up-spec`, `slice-spec`, `implement-issue` and `issue-tracker`.
 - **[`build-up-spec`](./src/skills/sdlc/flows/build-up-spec)** <!-- stamp: ee6b95d2ebef --> User-invoked (`/build-up-spec`). Turns an idea, a raw backlog item or
   nothing at all into an epic (a card and its PRD) or an issue one agent session can finish. 👤 You
   answer its questions on the scope and approve one preview before it publishes. It closes a duplicate
   as `bug-intake` does, and takes a run folder from a caller, reusing only what the same inputs would give.
-  Installs `grilling` from `mattpocock/skills` with it. Needs `survey-area`, `restate-input`, `draft-prd`, `draft-issue`, `outcome-framing`, `wsjf`, `slice-spec` and `issue-tracker`.
+  A published epic that needs no design goes straight to `slice-spec`, without a question.
+  Installs `grilling` from `mattpocock/skills` with it. Needs `survey-area`, `restate-input`, `draft-prd`, `draft-issue`, `outcome-framing`, `wsjf`, `slice-spec`, `bug-intake` and `issue-tracker`.
 - **[`bug-intake`](./src/skills/sdlc/flows/bug-intake)** <!-- stamp: f337b9821f24 --> User-invoked (`/bug-intake`). Turns a bug report into a reproduced issue,
   or labels it `needs-info` with triage notes for the reporter. It publishes without asking while the
   bug is clear, and writes to the tracker on its own: a duplicate gets a comment on the original and a
@@ -190,9 +193,9 @@ factory.
   a provisional answer, an unsourced expected behaviour, a placeholder or a failed reproduction, or when
   no `Backlog:` line names the target. It takes a run folder from a caller, reusing only what the same
   inputs would give.
-  Adapted from `triage` in `mattpocock/skills` (MIT). Installs `grilling` from `mattpocock/skills` with it. Needs `restate-input`, `survey-area`, `reproduce-bug`, `draft-issue`, `wsjf`, `check-ready` and `issue-tracker`.
+  Adapted from `triage` in `mattpocock/skills` (MIT). Installs `grilling` from `mattpocock/skills` with it. Needs `restate-input`, `survey-area`, `reproduce-bug`, `draft-issue`, `wsjf`, `check-ready`, `build-up-spec` and `issue-tracker`.
 - **[`slice-spec`](./src/skills/sdlc/flows/slice-spec)** <!-- stamp: 7fadf3510f98 --> breaks an epic into issues one agent session
-  can finish. 👤 You approve the breakdown, then the publish.
+  can finish. 👤 You approve the breakdown, and it publishes without asking again.
   Adapted from `to-tickets` in `mattpocock/skills` (MIT). Needs `survey-area`, `draft-slices`, `draft-issue`, `wsjf` and `issue-tracker`.
 - **[`implement-issue`](./src/skills/sdlc/flows/implement-issue)** <!-- stamp: ca232740583e --> takes one ready issue to an open PR:
   it settles the design, builds test-first, updates the docs, verifies the change and reviews it in up
@@ -455,10 +458,10 @@ flowchart TD
     draftSlices --> breakdown{👤 Approve the breakdown?}:::human
     breakdown --> sliceDraft[draft-issue]
     sliceDraft --> sliceWsjf[wsjf]
-    sliceWsjf --> slicePublish{👤 Publish all? Preview shows the WSJF reasons}:::human
+    sliceWsjf --> slicePublish(Tickets published without a preview: the report lists needs-info tickets, grounding fixes and the WSJF ranking):::record
   end
 
-  specPublish -->|epic: slice it now?| designed
+  specPublish -->|epic, not needs-tech-design: sliced without asking| designed
   designed -->|needs-tech-design| redesign
 
   trackerSkill[issue-tracker] --> backlog[(Tracker: Linear, GitHub, Jira, GitLab or your own)]
