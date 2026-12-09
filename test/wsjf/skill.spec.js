@@ -123,11 +123,13 @@ describe('the flows that call wsjf', () => {
       assert.doesNotMatch(text, /run-dir|run directory/);
     });
 
-    // MEI-262: slice-spec's only gate is the breakdown, so it has no preview to edit a score in.
-    test(`${name} shows the score from wsjf.json${name === 'slice-spec' ? ' in its report' : ' in its preview and sends an edit back through overrides'}`, () => {
+    // MEI-262, MEI-263: slice-spec's only gate is the breakdown and bug-intake's is the reporter inquiry, so
+    // neither has a preview to edit a score in.
+    const reports = ['slice-spec', 'bug-intake'].includes(name);
+    test(`${name} shows the score from wsjf.json${reports ? ' in its report' : ' in its preview and sends an edit back through overrides'}`, () => {
       assert.match(text, /from `<run>\/wsjf\.json`/);
       assert.match(text, /"Showing a result" section/);
-      if (name === 'slice-spec') assert.doesNotMatch(text, /`overrides`/);
+      if (reports) assert.doesNotMatch(text, /`overrides`/);
       else assert.match(text, /`overrides`/);
     });
   }

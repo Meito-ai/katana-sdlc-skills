@@ -186,14 +186,16 @@ factory.
   as `bug-intake` does, and takes a run folder from a caller, reusing only what the same inputs would give.
   A published epic that needs no design goes straight to `slice-spec`, without a question.
   Installs `grilling` from `mattpocock/skills` with it. Needs `survey-area`, `restate-input`, `draft-prd`, `draft-issue`, `outcome-framing`, `wsjf`, `slice-spec`, `bug-intake` and `issue-tracker`.
-- **[`bug-intake`](./src/skills/sdlc/flows/bug-intake)** <!-- stamp: f337b9821f24 --> User-invoked (`/bug-intake`). Turns a bug report into a reproduced issue,
+- **[`bug-intake`](./src/skills/sdlc/flows/bug-intake)** <!-- stamp: 33327aa919ee --> User-invoked (`/bug-intake`). Turns a bug report into a reproduced issue,
   or labels it `needs-info` with triage notes for the reporter. It publishes without asking while the
   bug is clear, and writes to the tracker on its own: a duplicate gets a comment on the original and a
-  tracker report is closed. 👤 You are asked only at the spec gate, which opens when a draft rests on
-  a provisional answer, an unsourced expected behaviour, a placeholder or a failed reproduction, or when
-  no `Backlog:` line names the target. It takes a run folder from a caller, reusing only what the same
-  inputs would give.
-  Adapted from `triage` in `mattpocock/skills` (MIT). Installs `grilling` from `mattpocock/skills` with it. Needs `restate-input`, `survey-area`, `reproduce-bug`, `draft-issue`, `wsjf`, `check-ready`, `build-up-spec` and `issue-tracker`.
+  tracker report is closed. 👤 It never asks the person running it, only the reporter: every missing
+  fact (a provisional answer, an unsourced expected behaviour, a placeholder, a failed reproduction) goes
+  into one inquiry, asked in the conversation when the reporter is there, and otherwise posted as triage
+  notes that tag the item's creator, or the `Triage owner:`. A confirmed bug ends with
+  `/implement-issue <id>`. It takes a run folder from a caller, reusing only what the same inputs would
+  give.
+  Adapted from `triage` in `mattpocock/skills` (MIT). Needs `restate-input`, `survey-area`, `reproduce-bug`, `draft-issue`, `wsjf`, `check-ready`, `build-up-spec` and `issue-tracker`.
 - **[`slice-spec`](./src/skills/sdlc/flows/slice-spec)** <!-- stamp: 7fadf3510f98 --> breaks an epic into issues one agent session
   can finish. 👤 You approve the breakdown, and it publishes without asking again.
   Adapted from `to-tickets` in `mattpocock/skills` (MIT). Needs `survey-area`, `draft-slices`, `draft-issue`, `wsjf` and `issue-tracker`.
@@ -441,16 +443,15 @@ flowchart TD
     bugDraft --> bugWsjf[wsjf]
     bugWsjf --> bugCheck[check-ready]
     bugCheck --> specReview{{Spec review?}}:::check
-    specReview -->|required, placeholder or unconfirmed| bugGrill[grilling]:::upstream
-    bugGrill --> bugGate{👤 Spec gate: preview and publish?}:::human
+    specReview -->|required, placeholder or unconfirmed| bugInquiry{👤 Reporter inquiry: asked live, or posted as triage notes}:::human
     repro -->|insufficient detail| bugUnconfirmed[draft-issue]
     repro -->|failed| bugUnconfirmed
-    bugUnconfirmed -->|failed: ask the reporter or stop| bugGrill
+    bugUnconfirmed --> bugInquiry
   end
 
   specPublish -->|needs-tech-design| redesign([An engineer reruns build-up-spec on it])
-  bugUnconfirmed -->|insufficient detail: needs-info| reporter([bug-intake resumes once the reporter answers])
-  bugGate -->|needs-info| reporter
+  bugInquiry -->|posted: needs-info| reporter([bug-intake resumes once the reporter answers])
+  bugInquiry -->|answered live| rerun([bug-intake runs again from the reproduction])
 
   subgraph slice [slice-spec]
     designed{{Design agreed?}}:::check -->|yes| sliceSurvey[survey-area]
@@ -467,8 +468,7 @@ flowchart TD
   trackerSkill[issue-tracker] --> backlog[(Tracker: Linear, GitHub, Jira, GitLab or your own)]
   specPublish -->|issue: ready-for-agent or needs-info| trackerSkill
   specReview -->|not required: ready-for-agent| trackerSkill
-  bugUnconfirmed -->|insufficient detail: needs-info| trackerSkill
-  bugGate -->|ready-for-agent or needs-info| trackerSkill
+  bugInquiry -->|posted: needs-info| trackerSkill
   slicePublish -->|ready-for-agent or needs-info| trackerSkill
 
   subgraph impl [implement-issue]
