@@ -31,3 +31,16 @@ Write the inquiry first as `<run>/triage-notes.md`, in the layout of `reproduce-
 opening `## Triage notes` (a confirmed reproduction wrote none: head it
 `**Reproduction:** confirmed, <date>.`), its `**What we still need from you:**` list numbered. Step 7
 posts it.
+
+## An answer says it is intended
+
+When a person's answer to the inquiry confirms the behaviour reported is intended, in the conversation or in a reply on a
+resumed run, the work will not be done: end the run here, without drafting or publishing. Only that
+confirmation decides it, never a recommendation, a `(provisional)` line or a failed reproduction.
+
+1. Append `Is the reported behaviour intended? -> yes (<who answered>)` to the decisions file.
+2. For a tracker item, post the reason as a comment (**Comment**): the answer's own words, what makes
+   the behaviour intended, the date and `Closed as wontfix`.
+3. Label it `wontfix`, under the name `label-map` gives it (**Labels**, **Update an item**); a person's answer decided it, so create the label when the tracker lacks it. Then close it in the tracker's closed state. A move
+   to the state the `States:` line maps `wontfix` to is a later step's work: until then, label and close.
+4. Report the comment's link and remove the run folder. Free text has no item: report the reason.

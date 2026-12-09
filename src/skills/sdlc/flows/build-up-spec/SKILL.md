@@ -95,6 +95,8 @@ draft from it, and cite it as the source.
 The design tree must reach each branch [branches.md](branches.md) lists, the level last. An issue that
 fails `wsjf`'s value test is a **task**, and needs a parent epic.
 
+A user who decides the work will not be done ends the interview: read [wontfix.md](wontfix.md).
+
 Done when grilling's frontier is empty and the user has confirmed the level.
 
 ## 5. Draft the item
@@ -104,7 +106,7 @@ an **issue**, run `draft-issue`, with `links` set to the parent's first line whe
 that parent's PRD (**Epic PRD**) written to `<run>/prd.md`. Pass `deferred` set to `yes` in a
 design-deferred run, `type` from the restatement,
 `current-labels` to the item's labels, `available-labels` to the target's, and the ports `design`
-(unless deferred), `labels` and `report`. Route on its result:
+(unless deferred), `labels` and `report`. The decisions file's UI design answer reaches the label plan. Route on its result:
 
 - `decision needed`: keep the question, its options and its recommendation for step 8's preview. So the
   preview has a draft to show, append the recommended option to the decisions file as `<question> ->

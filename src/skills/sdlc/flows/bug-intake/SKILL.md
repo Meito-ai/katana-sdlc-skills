@@ -133,6 +133,8 @@ After `insufficient detail` or `failed`, run `draft-issue` in its unconfirmed fo
 [unconfirmed.md](unconfirmed.md) says; after a confirmed reproduction the step 5 draft stands. Then build
 the inquiry and ask it, as [inquiry.md](inquiry.md) says.
 
+An answer that confirms the behaviour is intended ends the run, as [inquiry.md](inquiry.md) says.
+
 Done when every missing fact (after a failed reproduction, every condition that may differ from the
 report's) is answered or carried by the triage notes.
 

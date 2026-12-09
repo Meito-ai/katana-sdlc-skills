@@ -148,14 +148,18 @@ Every criterion except `Repo DoD` sits under a seam, unless the design is deferr
 When `available-labels` was passed, plan the labels by piping the body in:
 
 ```bash
-node <skill-dir>/scripts/labels.mjs plan --level issue --deferred <yes|no> [--type <type>] \
+node <skill-dir>/scripts/labels.mjs plan --level issue --deferred <yes|no> --ui-design <yes|no> [--type <type>] \
   --current <current-labels> --available <available-labels> [--map <label-map>] --text - <<'BODY'
 <the body>
 BODY
 ```
 
+`--ui-design` is `yes` when the last `Does this need a UI design? -> needed` line of `decisions` holds
+(a `settled (<link>)` or `none` answer is `no`) and, for a slice, its entry reads `UI: yes`; otherwise `no`.
+
 It prints `add`, `remove` and `missing`: `ready-for-agent`, or `needs-info` while a placeholder is
-left in the criteria; `needs-tech-design` instead of `ready-for-agent` when the design is deferred; the
+left in the criteria; `needs-tech-design` instead of `ready-for-agent` when the design is deferred;
+`needs-ui-design` beside either, which only a designer removes; the
 type label; and every added label the target lacks, as `missing`, for the caller to offer for creation.
 Each replaces the label that contradicts it.
 

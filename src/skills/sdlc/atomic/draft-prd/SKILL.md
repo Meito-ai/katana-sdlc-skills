@@ -121,15 +121,18 @@ Fill the PRD from the [templates](templates.md):
 When `available-labels` was passed, plan the labels by piping the card and the PRD in:
 
 ```bash
-node <skill-dir>/scripts/labels.mjs plan --level epic --deferred <yes|no> --epic-label <yes|no> \
+node <skill-dir>/scripts/labels.mjs plan --level epic --deferred <yes|no> --ui-design <yes|no> --epic-label <yes|no> \
   [--type <type>] --current <current-labels> --available <available-labels> [--map <label-map>] \
   --text - <<'TEXT'
 <the card, then the PRD>
 TEXT
 ```
 
+`--ui-design` is `yes` when the last `Does this need a UI design? -> needed` line of `decisions` holds
+(a `settled (<link>)` or `none` answer is `no`).
+
 It prints `add`, `remove` and `missing`: `Epic` (unless `epic-label` is `no`), `needs-tech-design` when the
-design is deferred, and the type label. `ready-for-agent` stays off an epic, since an agent polling for
+design is deferred, `needs-ui-design` when it holds, which only a designer removes, and the type label. `ready-for-agent` stays off an epic, since an agent polling for
 it would try to build the whole epic in one run. A run that is not deferred removes a `needs-tech-design`
 already there.
 

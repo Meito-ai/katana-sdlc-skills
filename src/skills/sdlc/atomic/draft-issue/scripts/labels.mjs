@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const PLACEHOLDER = /\\?\[add [^\]\n]*?\\?\]/i;
 
 // The labels a run offers to create when the team lacks them: every label it applies.
-const OFFERED = new Set(['epic', 'needs-tech-design', 'needs-info', 'ready-for-agent', 'product', 'tech', 'compliance', 'bug']);
+const OFFERED = new Set(['epic', 'needs-tech-design', 'needs-ui-design', 'needs-info', 'ready-for-agent', 'product', 'tech', 'compliance', 'bug']);
 
 /** The body of a `## <heading>` section, up to the next heading of level 1 or 2. */
 function section(text, heading) {
@@ -27,7 +27,8 @@ function section(text, heading) {
 /**
  * The labels to add, the labels to remove, and the added labels the team lacks
  * (to offer for creation once). `level` is `epic` or `issue`; `deferred` is
- * step 1's decision that the design is left to an engineer; `type` is
+ * step 1's decision that the design is left to an engineer; `uiDesign` is that the item needs a UI
+ * design (`needs-ui-design`, which may sit beside `needs-tech-design` and which only a designer removes); `type` is
  * `product`, `tech`, `compliance` or `bug`, or absent for a slice; `text` is everything about to be
  * published (an issue's body, or an epic's card and PRD). `map` renames the
  * canonical labels to the strings a repo's triage-labels.md maps them to.
@@ -35,7 +36,7 @@ function section(text, heading) {
  * rather than by the `Epic` label. Every comparison ignores case, and a label
  * the team has keeps its spelling.
  */
-export function planLabels({ level, deferred = false, epicLabel = true, type, text, current = [], available = [], map = {} }) {
+export function planLabels({ level, deferred = false, uiDesign = false, epicLabel = true, type, text, current = [], available = [], map = {} }) {
   if (level !== 'epic' && level !== 'issue') throw new Error(`level must be epic or issue; got ${level}`);
   const isIssue = level === 'issue';
   const needsInfo = isIssue && PLACEHOLDER.test(section(text, 'acceptance criteria'));
@@ -43,6 +44,7 @@ export function planLabels({ level, deferred = false, epicLabel = true, type, te
   const wanted = [];
   if (!isIssue && epicLabel) wanted.push('Epic');
   if (deferred) wanted.push('needs-tech-design');
+  if (uiDesign) wanted.push('needs-ui-design');
   if (needsInfo) wanted.push('needs-info');
   if (isIssue && !deferred && !needsInfo) wanted.push('ready-for-agent');
   if (type) wanted.push(type);
@@ -96,7 +98,7 @@ const list = (value) => (value ? value.split(',').map((label) => label.trim()).f
 
 const USAGE = `Usage:
   labels.mjs plan --level epic|issue --text <file|-> [--deferred yes|no] [--epic-label yes|no]
-                  [--type product|tech|compliance|bug] [--current <label,...>] [--available <label,...>]
+                  [--ui-design yes|no] [--type product|tech|compliance|bug] [--current <label,...>] [--available <label,...>]
                   [--map <canonical=label,...>]
 
   --text - reads the text from stdin.`;
@@ -110,6 +112,7 @@ export async function main(argv) {
   const plan = planLabels({
     level: options.level,
     deferred: yesOrNo(options, 'deferred', 'no'),
+    uiDesign: yesOrNo(options, 'ui-design', 'no'),
     epicLabel: yesOrNo(options, 'epic-label', 'yes'),
     type: options.type,
     text: options.text === '-' ? await readStdin() : await readFile(options.text, 'utf8'),

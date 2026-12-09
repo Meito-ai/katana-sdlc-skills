@@ -96,6 +96,8 @@ there.
   behaviour. Propose a new seam only when no listed seam reaches it, and say why.
 - **Value test**: `wsjf`'s value test, _if this shipped alone, would someone gain measurable value?_ A
   slice that fails it (prefactoring, an expand or migrate batch, a walking skeleton) is a **task**.
+- **UI**: whether the slice changes what a person sees or operates (a screen, a form, a visual state):
+  `yes`, otherwise `no`. A slice that touches only a service or a script is `no`.
 
 ### 4. Write
 
@@ -111,6 +113,7 @@ A numbered list of the slices, blockers first. For each:
 - **Seams**: where its tests attach, each new seam marked `(new)` with why no listed seam reaches it.
 - **What it delivers**: the end-to-end behaviour it makes work, the thing to demo when it is done.
 - **Value test**: `passes`, or `task`.
+- **UI**: `yes` or `no`, written `UI: yes` or `UI: no`.
 
 Below the list, the coverage table (each requirement, and the slices and existing children that cover
 it), then every requirement left uncovered, marked: an open question, or the reason `decisions` gave.

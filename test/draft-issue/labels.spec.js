@@ -211,6 +211,36 @@ describe('the rules bug-intake and slice-spec add (MEI-226, R20)', () => {
   });
 });
 
+describe('planLabels for a UI design (MEI-264, R19, R20)', () => {
+  test('an item whose UI design is needed gets needs-ui-design, beside ready-for-agent', () => {
+    const plan = planLabels({ level: 'issue', uiDesign: true, text: ISSUE, available: [...TEAM, 'needs-ui-design'] });
+    assert.deepEqual(plan, { add: ['needs-ui-design', 'ready-for-agent'], remove: [], missing: [] });
+  });
+
+  test('an epic whose UI design is needed gets it too', () => {
+    const plan = planLabels({ level: 'epic', uiDesign: true, text: '', available: [...TEAM, 'needs-ui-design'] });
+    assert.deepEqual(plan.add, ['Epic', 'needs-ui-design']);
+  });
+
+  test('may sit beside needs-tech-design: neither replaces the other', () => {
+    const text = ISSUE.replace('- spend API: AC1', '[add testing seams]');
+    const plan = planLabels({ level: 'issue', deferred: true, uiDesign: true, text, current: ['needs-ui-design'], available: [...TEAM, 'needs-ui-design'] });
+    assert.deepEqual(plan, { add: ['needs-tech-design'], remove: [], missing: [] });
+  });
+
+  test('an item that needs no UI design gets no label, and a label a designer has not removed stays', () => {
+    assert.deepEqual(planLabels({ level: 'issue', text: ISSUE, available: TEAM }).add, ['ready-for-agent']);
+    const plan = planLabels({ level: 'issue', text: ISSUE, current: ['needs-ui-design'], available: [...TEAM, 'needs-ui-design'] });
+    assert.deepEqual(plan, { add: ['ready-for-agent'], remove: [], missing: [] });
+  });
+
+  test('offers to create needs-ui-design when the team lacks it, and uses a mapped spelling', () => {
+    assert.deepEqual(planLabels({ level: 'issue', uiDesign: true, text: ISSUE, available: TEAM }).missing, ['needs-ui-design']);
+    const plan = planLabels({ level: 'issue', uiDesign: true, text: ISSUE, available: [], map: { 'needs-ui-design': 'design-pending' } });
+    assert.deepEqual(plan.missing, ['design-pending', 'ready-for-agent']);
+  });
+});
+
 describe('cli', () => {
   async function textFile(text) {
     const file = join(await mkdtemp(join(tmpdir(), 'labels-')), 'item.md');
@@ -246,6 +276,22 @@ describe('cli', () => {
       CLI_PATH, 'plan', '--level', 'epic', '--epic-label', 'no', '--text', file, '--available', 'Epic',
     ]);
     assert.deepEqual(JSON.parse(stdout), { add: [], remove: [], missing: [] });
+  });
+
+  test('--ui-design yes adds needs-ui-design (MEI-264)', async () => {
+    const file = await textFile(ISSUE);
+    const { stdout } = await run('node', [
+      CLI_PATH, 'plan', '--level', 'issue', '--ui-design', 'yes', '--text', file, '--available', 'ready-for-agent,needs-ui-design',
+    ]);
+    assert.deepEqual(JSON.parse(stdout), { add: ['needs-ui-design', 'ready-for-agent'], remove: [], missing: [] });
+  });
+
+  test('rejects a --ui-design other than yes or no', async () => {
+    const file = await textFile(ISSUE);
+    await assert.rejects(
+      run('node', [CLI_PATH, 'plan', '--level', 'issue', '--ui-design', 'maybe', '--text', file]),
+      (error) => error.code === 1 && /--ui-design must be yes or no/.test(error.stderr),
+    );
   });
 
   test('rejects an --epic-label other than yes or no', async () => {
