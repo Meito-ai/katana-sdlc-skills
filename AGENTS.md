@@ -237,6 +237,14 @@ enforces, and upstream changes to `grilling` no longer arrive on their own: to t
 `interview.md` files and bump the version in `adapted-from`. Skills installed per repo or declared by
 `build-up-spec` still use upstream `grilling`; this applies only to the two user-wide skills.
 
+### Why the spec flows carry a copy of `moves.md`
+
+`bug-intake`, `build-up-spec` and `slice-spec` each ship the same `moves.md`: which katana state a
+flow moves an item to after labelling it, and what it reports. The rule is the flows' own, not the
+tracker's, so it stays out of `issue-tracker`, whose **Move an item** only moves; and each flow is
+installed alone, so no shared katana file can reach all three. `test/states/columns.spec.js` keeps the
+copies identical: edit one, copy it to the other two.
+
 ### Adding a skill
 
 ```bash

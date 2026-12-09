@@ -41,6 +41,6 @@ confirmation decides it, never a recommendation, a `(provisional)` line or a fai
 1. Append `Is the reported behaviour intended? -> yes (<who answered>)` to the decisions file.
 2. For a tracker item, post the reason as a comment (**Comment**): the answer's own words, what makes
    the behaviour intended, the date and `Closed as wontfix`.
-3. Label it `wontfix`, under the name `label-map` gives it (**Labels**, **Update an item**); a person's answer decided it, so create the label when the tracker lacks it. Then move it to `wontfix`, as [moves.md](moves.md)
-   says; when that moves nothing, close it in the tracker's closed state.
+3. Label it `wontfix`, under the name `label-map` gives it (**Labels**, **Update an item**); a person's answer decided it, so create the label when the tracker lacks it. Then close it in the tracker's closed state, then move
+   it as [moves.md](moves.md) says.
 4. Report the comment's link and remove the run folder. Free text has no item: report the reason.

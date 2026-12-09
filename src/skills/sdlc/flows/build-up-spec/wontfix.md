@@ -9,7 +9,7 @@ never a `(provisional)` answer and never a recommendation: nobody else may rejec
 2. **Say why.** For a tracker item, post the reason as a comment (**Comment**): the user's reason, the
    date, and `Closed as wontfix`.
 3. **Close it.** Label the item `wontfix`, under the name `label-map` gives it (**Labels**, **Update an item**;
-   creating a label the tracker lacks is the user's decision just taken). Then move it to `wontfix`, as
-   [moves.md](moves.md) says; when that moves nothing, close it in the tracker's closed state.
+   creating a label the tracker lacks is the user's decision just taken). Then close it in the tracker's
+   closed state, then move it as [moves.md](moves.md) says.
 4. **Stop.** No draft, no preview and no `slice-spec`. Report the comment's link, and remove the run
    folder. Free text has no item: report the decision and the reason.

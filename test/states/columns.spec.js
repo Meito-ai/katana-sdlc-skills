@@ -32,8 +32,16 @@ describe('the move rule every write step follows', () => {
     assert.match(moves(FLOWS[0]), /`ready-for-agent` for `ready`/);
   });
 
-  test('AC3 (R34): a mapped state the tracker lacks is reported with its item; an unmapped one is silent', () => {
-    assert.match(moves(FLOWS[0]), /tracker state the tracker does not have[^.]*name the item and its katana state in the report/);
+  test('AC1: katana states are read from the labels under the names label-map gives them', () => {
+    assert.match(moves(FLOWS[0]), /labels it carries, under the names `label-map` gives them/);
+  });
+
+  test('AC4: a wontfix item moves to `wontfix` alone, never back to a waiting column', () => {
+    assert.match(moves(FLOWS[0]), /An item labelled `wontfix` moves to `wontfix` or nowhere/);
+  });
+
+  test('AC3 (R34): a mapped state the move cannot reach is reported with its item; an unmapped one is silent', () => {
+    assert.match(moves(FLOWS[0]), /the tracker lacks that state, or no transition reaches it\)[^.]*name the item and its katana state in the report/);
     assert.match(moves(FLOWS[0]), /none of the item's states mapped, move nothing and add nothing to the report/);
   });
 });
@@ -53,17 +61,17 @@ describe('AC1 (R28): each flow\'s write step moves what it labels', () => {
   }
 
   for (const file of ['sdlc/flows/bug-intake/inquiry.md', 'sdlc/flows/build-up-spec/wontfix.md']) {
-    test(`${file} moves a wontfix item, and closes it only when that moves nothing`, () => {
+    test(`${file} always closes a wontfix item, then moves it`, () => {
       const text = flat(read(file));
-      assert.match(text, /move it to `wontfix`, as \[moves\.md\]\(moves\.md\) says; when that moves nothing, close it in the tracker's closed state/);
-      assert.doesNotMatch(text, /later step's work/);
+      assert.match(text, /close it in the tracker's closed state, then move it as \[moves\.md\]\(moves\.md\) says/);
+      assert.doesNotMatch(text, /later step's work|when that moves nothing/);
     });
   }
 
   test('build-up-spec moves an epic only to a design state', () => {
-    assert.match(flat(read('sdlc/flows/build-up-spec/epic.md')), /Move the epic by its design states alone, as \[moves\.md\]\(moves\.md\) says/);
+    assert.match(flat(read('sdlc/flows/build-up-spec/epic.md')), /Move the epic as \[moves\.md\]\(moves\.md\) says/);
     assert.match(moves(FLOWS[1]), /\*\*An epic\*\* never takes `ready-for-agent`/);
-    assert.match(moves(FLOWS[1]), /`build-up-spec` moves it by its design states alone, `needs-tech-design` and `needs-ui-design`/);
+    assert.match(moves(FLOWS[1]), /`build-up-spec` moves it by `wontfix` and its design states alone, `needs-tech-design` and `needs-ui-design`/);
   });
 
   test('bug-intake reports an item the move left in place', () => {
