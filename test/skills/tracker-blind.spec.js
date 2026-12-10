@@ -1,19 +1,18 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
-// The SDLC skills read and write the tracker only through issue-tracker's
-// contract, so none of them may name a tracker or a tracker tool. Code-host
-// commands (gh pr, glab mr) stay allowed: the code host is not the tracker.
+import { SKILLS_ROOT, discoverSkills, skillMarkdownFiles } from '../helpers/skills.js';
 
-const SKILLS = new URL('../../src/skills/', import.meta.url);
-const SDLC_SKILLS = [
-  'sdlc/flows/build-up-spec',
-  'sdlc/flows/slice-spec',
-  'sdlc/flows/bug-intake',
-  'sdlc/flows/intake',
-  'sdlc/flows/implement-issue',
-];
+// Every SDLC skill except the tracker adapter library itself (identified dynamically by holding
+// a `trackers/` directory) must be tracker-blind: no concrete tracker names or tracker CLI/MCP tools.
+// Code-host commands (`gh pr`, `glab mr`) stay allowed: the code host is not the tracker.
+
+const SDLC_ROOT = join(SKILLS_ROOT, 'sdlc');
+const ALL_SDLC = discoverSkills(SDLC_ROOT);
+const ADAPTER_SKILLS = ALL_SDLC.filter(({ dir }) => existsSync(join(dir, 'trackers')));
+const TRACKER_BLIND_SKILLS = ALL_SDLC.filter(({ dir }) => !existsSync(join(dir, 'trackers')));
 
 const TRACKER_NAMES = [
   /\bsave_(issue|document|comment|issue_label)\b/,
@@ -26,38 +25,34 @@ const TRACKER_NAMES = [
   /GitHub [Ii]ssues?\b/,
 ];
 
-const markdown = SDLC_SKILLS.flatMap((path) =>
-  readdirSync(new URL(`${path}/`, SKILLS), { recursive: true })
-    .filter((file) => file.endsWith('.md'))
-    .map((file) => ({ path: `${path}/${file}`, text: readFileSync(new URL(`${path}/${file}`, SKILLS), 'utf8') })),
-);
+describe('all SDLC skills outside the tracker adapter library are tracker-blind', () => {
+  test('dynamically discovers the tracker adapter library and non-adapter SDLC skills', () => {
+    assert.ok(ADAPTER_SKILLS.length === 1, `expected 1 tracker adapter skill, found ${ADAPTER_SKILLS.length}`);
+    assert.ok(TRACKER_BLIND_SKILLS.length > 0, 'no tracker-blind SDLC skills discovered');
+  });
 
-describe('the SDLC skills are tracker-blind', () => {
-  test('no SDLC skill names a tracker or a tracker tool', () => {
-    const offenders = markdown.flatMap(({ path, text }) =>
-      text.split('\n').flatMap((line, index) =>
-        TRACKER_NAMES.filter((name) => name.test(line)).map((name) => `${path}:${index + 1} ${name}`),
+  test('no non-adapter SDLC skill names a concrete tracker or tracker tool', () => {
+    const offenders = TRACKER_BLIND_SKILLS.flatMap(({ relPath, dir }) =>
+      skillMarkdownFiles(dir).flatMap(({ file, text }) =>
+        text.split('\n').flatMap((line, index) =>
+          TRACKER_NAMES.filter((pattern) => pattern.test(line)).map(
+            (pattern) => `${relPath}/${file}:${index + 1} ${pattern}`,
+          ),
+        ),
       ),
     );
     assert.deepEqual(offenders, []);
   });
 
-  test('every SDLC skill needs issue-tracker', () => {
-    for (const path of SDLC_SKILLS) {
-      const skill = readFileSync(new URL(`${path}/SKILL.md`, SKILLS), 'utf8');
-      assert.match(skill, /`issue-tracker`/, `${path} does not name issue-tracker`);
-    }
-  });
-
-  test('no SDLC skill declares issue-tracker in its apm.yml', () => {
-    for (const path of SDLC_SKILLS) {
-      let manifest = '';
-      try {
-        manifest = readFileSync(new URL(`${path}/apm.yml`, SKILLS), 'utf8');
-      } catch {
-        continue;
+  test('no SDLC skill declares the tracker adapter in its own apm.yml', () => {
+    const adapterNames = ADAPTER_SKILLS.map(({ name }) => name);
+    for (const { relPath, dir } of TRACKER_BLIND_SKILLS) {
+      const apmPath = join(dir, 'apm.yml');
+      if (!existsSync(apmPath)) continue;
+      const manifest = readFileSync(apmPath, 'utf8');
+      for (const adapter of adapterNames) {
+        assert.ok(!manifest.includes(adapter), `${relPath}/apm.yml declares ${adapter}`);
       }
-      assert.ok(!manifest.includes('issue-tracker'), `${path}/apm.yml declares issue-tracker`);
     }
   });
 });

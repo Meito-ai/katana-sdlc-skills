@@ -1,0 +1,500 @@
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, posix } from 'node:path';
+import { describe, test } from 'node:test';
+
+import {
+  REPO_ROOT,
+  SKILLS_ROOT,
+  discoverSkills,
+  parseUpstreamSkillSelections,
+  sectionOf,
+  skillMarkdownFiles,
+} from '../helpers/skills.js';
+
+const SKILLS = discoverSkills();
+const SKILLS_BY_NAME = new Map(SKILLS.map((s) => [s.name, s]));
+const ALL_DOCS = SKILLS.flatMap(({ name, dir }) =>
+  skillMarkdownFiles(dir).map(({ file, text }) => ({ skillName: name, file, text })),
+);
+const SETUP_DIR = join(SKILLS_ROOT, 'setup-katana-skills');
+
+// ---------------------------------------------------------------------------
+// 1. Flow & skill requirement parsing vs setup-katana-skills transitive picks
+// ---------------------------------------------------------------------------
+
+/**
+ * Extracts required katana skill names from a skill's `## Requirements` section.
+ * Ignores optional bullets ("When installed:") and non-bullet prose paragraphs.
+ */
+export function parseRequiredSkills(skillMd, knownSkillNames, selfName) {
+  const req = sectionOf(skillMd, 'Requirements');
+  if (!req) return [];
+
+  const required = new Set();
+  const lines = req.split(/\r?\n/);
+  let currentBullet = null;
+
+  const flush = () => {
+    if (!currentBullet) return;
+    if (!/\bwhen installed\b/i.test(currentBullet)) {
+      for (const [, token] of currentBullet.matchAll(/`([a-z0-9-]+)`/g)) {
+        if (knownSkillNames.has(token) && token !== selfName) required.add(token);
+      }
+    }
+    currentBullet = null;
+  };
+
+  for (const line of lines) {
+    if (/^\s*[-*] /.test(line)) {
+      flush();
+      currentBullet = line;
+    } else if (currentBullet !== null && /^\s+\S/.test(line)) {
+      currentBullet += ` ${line.trim()}`;
+    } else if (line.trim() === '') {
+      flush();
+    }
+  }
+  flush();
+
+  return [...required].sort();
+}
+
+/**
+ * Parses `setup-katana-skills/skills.md`'s `## What a pick brings with it` section into
+ * an adjacency map `Map<skillName, Set<pickedSkillName>>`.
+ */
+export function parsePickGraph(skillsMd, knownSkillNames) {
+  const body = sectionOf(skillsMd, 'What a pick brings with it');
+  assert.ok(body, 'setup-katana-skills/skills.md has no "## What a pick brings with it" section');
+
+  const graph = new Map();
+  const flat = body.replace(/\s+/g, ' ');
+  for (const [, sourcesText, targetsText] of flat.matchAll(/[Pp]icking\s+([^.;]+?)\s+also picks\s+([^.;]+)/g)) {
+    const sources = [...sourcesText.matchAll(/`([a-z0-9-]+)`/g)].map((m) => m[1]).filter((n) => knownSkillNames.has(n));
+    const targets = [...targetsText.matchAll(/`([a-z0-9-]+)`/g)].map((m) => m[1]).filter((n) => knownSkillNames.has(n));
+    for (const source of sources) {
+      if (!graph.has(source)) graph.set(source, new Set());
+      for (const target of targets) graph.get(source).add(target);
+    }
+  }
+  return graph;
+}
+
+/** Computes the transitive closure of skills installed when `root` is picked. */
+export function transitivePicks(graph, root) {
+  const visited = new Set([root]);
+  const queue = [root];
+  while (queue.length > 0) {
+    const current = queue.shift();
+    for (const next of graph.get(current) ?? []) {
+      if (!visited.has(next)) {
+        visited.add(next);
+        queue.push(next);
+      }
+    }
+  }
+  return visited;
+}
+
+/** Returns `<skill> -> <missing requirement>` pairs where picking `<skill>` does not transitively cover `<req>`. */
+export function findMissingTransitivePicks(requirementsBySkill, pickGraph) {
+  const missing = [];
+  for (const [skillName, required] of [...requirementsBySkill.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    const covered = transitivePicks(pickGraph, skillName);
+    for (const req of required) {
+      if (!covered.has(req)) missing.push(`${skillName} -> ${req}`);
+    }
+  }
+  return missing;
+}
+
+// ---------------------------------------------------------------------------
+// 2. Upstream union pins in root apm.yml
+// ---------------------------------------------------------------------------
+
+/**
+ * Checks that for every upstream repo declared in root `apm.yml` or in multiple published skills' `apm.yml` files,
+ * the root manifest's `skills:` list holds the union of every published skill's `skills:` paths for that repo.
+ */
+export function findMissingUpstreamUnionPaths(rootApmYml, skillManifests) {
+  const rootSelections = parseUpstreamSkillSelections(rootApmYml);
+  const byRepo = new Map();
+
+  for (const { name, text } of skillManifests) {
+    const perSkill = parseUpstreamSkillSelections(text);
+    for (const [repo, paths] of perSkill) {
+      if (!byRepo.has(repo)) byRepo.set(repo, { declarers: new Set(), paths: new Set() });
+      byRepo.get(repo).declarers.add(name);
+      for (const p of paths) byRepo.get(repo).paths.add(p);
+    }
+  }
+
+  const missing = [];
+  for (const [repo, { declarers, paths }] of byRepo) {
+    // Only repos appearing in root apm.yml or split across >1 published skill need a root union entry.
+    if (!rootSelections.has(repo) && declarers.size < 2) continue;
+    const rootPaths = rootSelections.get(repo) ?? new Set();
+    for (const p of [...paths].sort()) {
+      if (!rootPaths.has(p)) missing.push(`${repo}: ${p}`);
+    }
+  }
+  return missing;
+}
+
+// ---------------------------------------------------------------------------
+// 3. Documented script CLI invocations vs actual script parsers
+// ---------------------------------------------------------------------------
+
+/**
+ * Extracts accepted subcommands (or null if positional-only), parser-wide `--<flag>` set,
+ * and per-subcommand `--<flag>` sets (derived from `USAGE` entries intersected with the real parser's flags).
+ */
+export function parseScriptInterface(scriptPath, source = readFileSync(scriptPath, 'utf8')) {
+  if (scriptPath.endsWith('.sh')) {
+    const flags = new Set([...source.matchAll(/(--[a-z][a-z0-9-]*)\s*\)/g)].map((m) => m[1]));
+    return { commands: null, flags, commandFlags: new Map() };
+  }
+
+  const commands = new Set(
+    [...source.matchAll(/\bcommand\s*[!=]==?\s*['"]([a-z][a-z0-9-]*)['"]/g)].map((m) => m[1]),
+  );
+
+  const flags = new Set([
+    ...[...source.matchAll(/\boptions\.([a-zA-Z0-9_]+)/g)].map((m) => `--${m[1]}`),
+    ...[...source.matchAll(/\boptions\[\s*['"]([a-z0-9-]+)['"]\s*\]/g)].map((m) => `--${m[1]}`),
+    ...[...source.matchAll(/\byesOrNo\(\s*options\s*,\s*['"]([a-z0-9-]+)['"]/g)].map((m) => `--${m[1]}`),
+    ...[...source.matchAll(/\bOPTIONS\s*=\s*\[([^\]]+)\]/g)].flatMap((m) =>
+      [...m[1].matchAll(/['"]([a-z0-9-]+)['"]/g)].map((x) => `--${x[1]}`),
+    ),
+  ]);
+
+  // Extract per-subcommand flag sets from `USAGE = \`...\`` (or `'...'`) and intersect with real parser flags
+  // so a flag valid only on subcommand A is rejected when documented on subcommand B.
+  const commandFlags = new Map();
+  const usageMatch = source.match(/\bUSAGE\s*=\s*(?:`([\s\S]*?)`|'([^']*)')/);
+  if (usageMatch && commands.size > 0) {
+    const usageText = usageMatch[1] ?? usageMatch[2] ?? '';
+    let activeCommand = null;
+    for (const line of usageText.split(/\r?\n/)) {
+      const cmdLine = line.match(/[a-z0-9._-]+\.mjs\s+([a-z][a-z0-9-]*)\b(.*)/);
+      if (cmdLine && commands.has(cmdLine[1])) {
+        activeCommand = cmdLine[1];
+        if (!commandFlags.has(activeCommand)) commandFlags.set(activeCommand, new Set());
+        for (const [, flag] of cmdLine[2].matchAll(/(--[a-z][a-z0-9-]*)/g)) {
+          if (flags.has(flag)) commandFlags.get(activeCommand).add(flag);
+        }
+      } else if (activeCommand && /^\s+\[?--/.test(line)) {
+        for (const [, flag] of line.matchAll(/(--[a-z][a-z0-9-]*)/g)) {
+          if (flags.has(flag)) commandFlags.get(activeCommand).add(flag);
+        }
+      } else if (line.trim() === '') {
+        activeCommand = null;
+      }
+    }
+  }
+
+  return { commands: commands.size > 0 ? commands : null, flags, commandFlags };
+}
+
+/**
+ * Extracts documented script command invocations (`<...>/scripts/<file> ...`) from Markdown,
+ * joining backslash-continued shell lines.
+ */
+export function extractScriptInvocations(markdown, currentSkillName) {
+  // Join shell line continuations (`\` at end of line) before scanning.
+  const joined = markdown.replace(/\\\r?\n[ \t]*/g, ' ');
+  const invocations = [];
+
+  for (const match of joined.matchAll(
+    /(?:<([a-z0-9-]+)(?:\s+dir)?>|([a-z0-9-]+))\/scripts\/([a-z0-9._-]+\.(?:mjs|sh))([^\n`]*)/g,
+  )) {
+    const [, placeholderDir, literalDir, scriptFile, rawArgs] = match;
+    const ownerSkill = placeholderDir === 'skill-dir' ? currentSkillName : (placeholderDir ?? literalDir);
+    // Strip trailing heredocs, redirects, quotes, or prose after punctuation like `;` or `),`
+    const argText = rawArgs
+      .replace(/<<.*$/, '')
+      .replace(/[;,)].*$/, '')
+      .trim();
+
+    const tokens = argText.match(/--[a-z][a-z0-9-]*|"[^"]*"|'[^']*'|<[^>]+>|\S+/g) ?? [];
+    const firstToken = tokens[0];
+    const subcommand =
+      firstToken && /^[a-z][a-z0-9-]*$/.test(firstToken) && !firstToken.startsWith('-') ? firstToken : null;
+    const flags = [...new Set([...argText.matchAll(/(--[a-z][a-z0-9-]*)/g)].map((m) => m[1]))];
+
+    invocations.push({ ownerSkill, scriptFile, subcommand, flags, raw: match[0].trim() });
+  }
+
+  return invocations;
+}
+
+/** Validates every documented script invocation against the target script's existence and parsed CLI interface. */
+export function findScriptFlagMismatches(docs, resolveScript, readSource = (p) => readFileSync(p, 'utf8')) {
+  const problems = [];
+  for (const { skillName, file, text } of docs) {
+    for (const inv of extractScriptInvocations(text, skillName)) {
+      const scriptPath = resolveScript(inv.ownerSkill, inv.scriptFile);
+      if (!scriptPath) {
+        problems.push(`${skillName}/${file}: script ${inv.ownerSkill}/scripts/${inv.scriptFile} does not exist`);
+        continue;
+      }
+      const iface = parseScriptInterface(scriptPath, readSource(scriptPath));
+      if (iface.commands && inv.subcommand && !iface.commands.has(inv.subcommand)) {
+        problems.push(
+          `${skillName}/${file}: ${inv.scriptFile} does not accept subcommand "${inv.subcommand}" (accepted: ${[...iface.commands].join(', ')})`,
+        );
+      }
+      const acceptedFlags =
+        inv.subcommand && iface.commandFlags.has(inv.subcommand)
+          ? iface.commandFlags.get(inv.subcommand)
+          : iface.flags;
+      for (const flag of inv.flags) {
+        if (!acceptedFlags.has(flag)) {
+          const scope = inv.subcommand ? `${inv.scriptFile} ${inv.subcommand}` : inv.scriptFile;
+          problems.push(
+            `${skillName}/${file}: ${scope} does not accept flag "${flag}" (accepted: ${[...acceptedFlags].join(', ') || 'none'})`,
+          );
+        }
+      }
+    }
+  }
+  return problems;
+}
+
+// ---------------------------------------------------------------------------
+// 4. Relative links under flat deployment
+// ---------------------------------------------------------------------------
+
+/**
+ * Checks that every relative Markdown link in `docs` resolves to an existing file under apm's
+ * flat deployment layout (`<deployed>/<skill-name>/<file>`). Ignores external URLs, anchor-only
+ * links, fenced code blocks, and template placeholders (`%%...%%`, `<...>`).
+ */
+export function findBrokenFlatLinks(docs, fileExistsInSkill) {
+  const broken = [];
+  for (const { skillName, file, text } of docs) {
+    const withoutFences = text.replace(/```[\s\S]*?```/g, '');
+    for (const [, rawHref] of withoutFences.matchAll(/\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
+      const href = rawHref.split('#')[0];
+      if (!href || /^(?:https?:|mailto:|tel:)/.test(href)) continue;
+      if (/^%%.*%%$/.test(href) || /^<.*>$/.test(href)) continue;
+
+      const normalized = posix.normalize(posix.join('/', skillName, posix.dirname(file), href));
+      const segments = normalized.replace(/^\//, '').split('/');
+      const targetSkill = segments[0];
+      const targetRel = segments.slice(1).join('/');
+
+      if (!targetSkill || !targetRel || !fileExistsInSkill(targetSkill, targetRel)) {
+        broken.push(`${skillName}/${file} -> ${rawHref} (resolves to ${targetSkill}/${targetRel})`);
+      }
+    }
+  }
+  return broken;
+}
+
+// ---------------------------------------------------------------------------
+// Unit tests on the dynamic wiring checkers themselves
+// ---------------------------------------------------------------------------
+
+describe('wiring checker unit tests', () => {
+  test('parseRequiredSkills extracts katana skills and ignores When installed optional bullets', () => {
+    const known = new Set(['flow-a', 'atomic-x', 'atomic-y', 'opt-z', 'opt-w']);
+    const md = [
+      '# Flow A',
+      '',
+      '## Requirements',
+      '',
+      '- **`atomic-x` and `atomic-y`**, required steps.',
+      '- **When installed:** `opt-z` for extras.',
+      '- **`opt-w`**, when installed, formats output.',
+      '',
+      'Prose mentioning `opt-z` outside bullets.',
+    ].join('\n');
+
+    assert.deepEqual(parseRequiredSkills(md, known, 'flow-a'), ['atomic-x', 'atomic-y']);
+  });
+
+  test('findMissingTransitivePicks resolves transitive edges and flags uncovered requirements', () => {
+    const known = new Set(['flow-a', 'atomic-x', 'atomic-y', 'atomic-z']);
+    const skillsMd = [
+      '## What a pick brings with it',
+      '',
+      'Picking `flow-a` also picks `atomic-x`. Picking `atomic-x` also picks `atomic-y`.',
+    ].join('\n');
+
+    const graph = parsePickGraph(skillsMd, known);
+    const reqs = new Map([['flow-a', ['atomic-x', 'atomic-y', 'atomic-z']]]);
+    assert.deepEqual(findMissingTransitivePicks(reqs, graph), ['flow-a -> atomic-z']);
+  });
+
+  test('findMissingUpstreamUnionPaths flags an upstream skill path missing from root apm.yml', () => {
+    const root = [
+      'devDependencies:',
+      '  apm:',
+      '    - git: owner/upstream',
+      '      ref: "^1.0.0"',
+      '      skills:',
+      '        # comment inside skills list',
+      '        - cat/one',
+    ].join('\n');
+    const skillManifests = [
+      {
+        name: 'skill-a',
+        text: 'dependencies:\n  apm:\n    - git: owner/upstream\n      ref: "^1.0.0"\n      skills:\n        - cat/one\n        - cat/two\n',
+      },
+    ];
+    assert.deepEqual(findMissingUpstreamUnionPaths(root, skillManifests), ['owner/upstream: cat/two']);
+  });
+
+  test('findScriptFlagMismatches catches unknown flags, wrong-subcommand flags, unknown subcommands, and missing scripts', () => {
+    const fakeScript = [
+      'const USAGE = `Usage:',
+      '  tool.mjs run   --input <file>',
+      '  tool.mjs stamp --commit <sha>`;',
+      "if (command === 'run') {",
+      '  const x = options.input;',
+      '}',
+      "if (command === 'stamp') {",
+      '  const c = options.commit;',
+      '}',
+    ].join('\n');
+    const docs = [
+      {
+        skillName: 'demo',
+        file: 'SKILL.md',
+        text: [
+          '```bash',
+          'node <skill-dir>/scripts/tool.mjs run --input a.md --bogus b.md',
+          'node <skill-dir>/scripts/tool.mjs run --commit abc1234',
+          'node <skill-dir>/scripts/tool.mjs nope --input a.md',
+          'node <skill-dir>/scripts/missing.mjs run',
+          '```',
+        ].join('\n'),
+      },
+    ];
+    const resolve = (skill, file) => (skill === 'demo' && file === 'tool.mjs' ? '/virtual/tool.mjs' : null);
+    const problems = findScriptFlagMismatches(docs, resolve, () => fakeScript);
+    assert.equal(problems.length, 4);
+    assert.match(problems[0], /does not accept flag "--bogus"/);
+    assert.match(problems[1], /tool\.mjs run does not accept flag "--commit"/);
+    assert.match(problems[2], /does not accept subcommand "nope"/);
+    assert.match(problems[3], /missing\.mjs does not exist/);
+  });
+
+  test('findBrokenFlatLinks resolves valid flat cross-skill links and catches broken ones', () => {
+    const existing = new Set(['skill-a/SKILL.md', 'skill-a/sub.md', 'skill-b/ears.md']);
+    const docs = [
+      {
+        skillName: 'skill-a',
+        file: 'SKILL.md',
+        text: 'See [sub](sub.md), [ears](../skill-b/ears.md#rules), [gone](../skill-b/nope.md).',
+      },
+    ];
+    const broken = findBrokenFlatLinks(docs, (s, f) => existing.has(`${s}/${f}`));
+    assert.deepEqual(broken, ['skill-a/SKILL.md -> ../skill-b/nope.md (resolves to skill-b/nope.md)']);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Live repository dynamic wiring checks
+// ---------------------------------------------------------------------------
+
+describe('setup-katana-skills table, moved paths and transitive picks', () => {
+  const skillsMd = readFileSync(join(SETUP_DIR, 'skills.md'), 'utf8');
+  const migrationsMd = readFileSync(join(SETUP_DIR, 'migrations.md'), 'utf8');
+
+  test('every published skill except setup-katana-skills has a row at its actual path', () => {
+    for (const { name, relPath } of SKILLS) {
+      if (name === 'setup-katana-skills') continue;
+      assert.ok(
+        skillsMd.includes(`| \`${name}\` | \`${relPath}\` |`),
+        `setup-katana-skills/skills.md lacks a row for ${name} at ${relPath}`,
+      );
+    }
+  });
+
+  test('every moved-paths migration maps a gone old path to an existing skill', () => {
+    const rows = [...migrationsMd.matchAll(/^\| `([^`]+)` \| `([^`]+)` \|$/gm)].map(([, from, to]) => ({ from, to }));
+    assert.ok(rows.length > 0, 'migrations.md has no moved-paths rows');
+    for (const { from, to } of rows) {
+      assert.ok(existsSync(join(SKILLS_ROOT, to, 'SKILL.md')), `moved target ${to} does not exist`);
+      assert.ok(!existsSync(join(SKILLS_ROOT, from)), `old path ${from} still exists`);
+    }
+  });
+
+  test('every skill requirement is transitively covered by setup-katana-skills picks', () => {
+    const known = new Set(SKILLS_BY_NAME.keys());
+    const pickGraph = parsePickGraph(skillsMd, known);
+    const requirements = new Map();
+
+    for (const { name, dir } of SKILLS) {
+      const skillMd = readFileSync(join(dir, 'SKILL.md'), 'utf8');
+      const reqs = parseRequiredSkills(skillMd, known, name);
+      if (reqs.length > 0) requirements.set(name, reqs);
+    }
+
+    // Known live defect tracked in MEI-269: bug-intake and build-up-spec each declare the other in
+    // ## Requirements without mutual picks in setup-katana-skills/skills.md. Asserting exact equality
+    // keeps CI green in MEI-267 while failing as soon as MEI-269 fixes the defect so this list is deleted.
+    const KNOWN_MEI_269_GAPS = ['bug-intake -> build-up-spec', 'build-up-spec -> bug-intake'];
+    assert.deepEqual(findMissingTransitivePicks(requirements, pickGraph), KNOWN_MEI_269_GAPS);
+  });
+});
+
+describe('upstream union pins', () => {
+  const rootApm = readFileSync(join(REPO_ROOT, 'apm.yml'), 'utf8');
+  const upstreamPinsMd = readFileSync(join(SETUP_DIR, 'upstream-pins.md'), 'utf8');
+  const skillManifests = SKILLS.filter(({ dir }) => existsSync(join(dir, 'apm.yml'))).map(({ name, dir }) => ({
+    name,
+    text: readFileSync(join(dir, 'apm.yml'), 'utf8'),
+  }));
+
+  test('root apm.yml holds the union of every upstream skills selection declared by published skills', () => {
+    assert.deepEqual(findMissingUpstreamUnionPaths(rootApm, skillManifests), []);
+  });
+
+  test('setup-katana-skills/upstream-pins.md lists the exact set of skills with apm.yml dependencies', () => {
+    const withDeps = new Set(skillManifests.filter(({ text }) => /^dependencies:/m.test(text)).map(({ name }) => name));
+    const explore = sectionOf(upstreamPinsMd, 'Step 1: explore') ?? '';
+    const listedInExplore = new Set(
+      [...explore.matchAll(/`([a-z0-9-]+)`/g)].map((m) => m[1]).filter((n) => SKILLS_BY_NAME.has(n)),
+    );
+    assert.deepEqual([...listedInExplore].sort(), [...withDeps].sort());
+  });
+});
+
+describe('documented script CLI flags match actual script parsers', () => {
+  test('every script invocation across all published skills uses an existing script, valid subcommand and valid flags', () => {
+    const resolveScript = (ownerSkill, scriptFile) => {
+      const skill = SKILLS_BY_NAME.get(ownerSkill);
+      if (!skill) return null;
+      const candidate = join(skill.dir, 'scripts', scriptFile);
+      return existsSync(candidate) ? candidate : null;
+    };
+    assert.deepEqual(findScriptFlagMismatches(ALL_DOCS, resolveScript), []);
+  });
+});
+
+describe('relative links and sibling disclosure under flat deployment', () => {
+  test('every relative link across all published skills resolves under flat deployment', () => {
+    const fileExistsInSkill = (skillName, relFile) => {
+      const skill = SKILLS_BY_NAME.get(skillName);
+      return Boolean(skill && existsSync(join(skill.dir, relFile)));
+    };
+    assert.deepEqual(findBrokenFlatLinks(ALL_DOCS, fileExistsInSkill), []);
+  });
+
+  test('every top-level Markdown sibling file beside SKILL.md is linked from SKILL.md', () => {
+    const unlinked = [];
+    for (const { relPath, dir } of SKILLS) {
+      const skillMd = readFileSync(join(dir, 'SKILL.md'), 'utf8');
+      const siblings = readdirSync(dir).filter((file) => file.endsWith('.md') && file !== 'SKILL.md');
+      for (const file of siblings) {
+        const pattern = new RegExp(`\\]\\((?:\\./)?${file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:#[^)]*)?\\)`);
+        if (!pattern.test(skillMd)) unlinked.push(`${relPath}/${file}`);
+      }
+    }
+    assert.deepEqual(unlinked, []);
+  });
+});

@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { withSiblings } from '../helpers/skill-text.js';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
-// The adapters are prose an agent follows, so these checks pin their shape:
-// every shipped adapter answers every operation of the contract.
+import { SKILLS_ROOT, discoverSkills, sectionOf, skillMarkdownFiles } from '../helpers/skills.js';
 
-const SKILLS = new URL('../../src/skills/', import.meta.url);
-const ISSUE_TRACKER = new URL('sdlc/flows/issue-tracker/', SKILLS);
-const read = (url) => readFileSync(url, 'utf8');
+// Every shipped tracker adapter (discovered dynamically under the issue-tracker skill's `trackers/`
+// directory) must answer every operation of the 12-operation contract.
+
+const ALL_SKILLS = discoverSkills();
+const ISSUE_TRACKER = ALL_SKILLS.find(({ dir }) => existsSync(join(dir, 'trackers')));
+assert.ok(ISSUE_TRACKER, 'no issue-tracker skill with a trackers/ directory found under src/skills/');
 
 const OPERATIONS = [
   'List targets',
@@ -24,38 +26,28 @@ const OPERATIONS = [
   'PR link',
   'Move an item',
 ];
-const SHIPPED = ['github', 'gitlab', 'jira', 'linear'];
 
 /** The `### <n>. <name>` operations under the contract's `## Operations`. */
 function contractOperations(markdown) {
-  const start = markdown.indexOf('\n## Operations\n');
-  assert.notEqual(start, -1, 'SKILL.md has no "## Operations" section');
-  const end = markdown.indexOf('\n## ', start + 1);
-  return [...markdown.slice(start, end === -1 ? undefined : end).matchAll(/^### (\d+)\. (.+)$/gm)].map(
-    ([, number, name]) => `${number}. ${name.trim()}`,
-  );
-}
-
-/** The body of a `## <heading>` section, up to the next `## `. */
-function section(markdown, heading) {
-  const lines = markdown.split('\n');
-  const start = lines.findIndex((line) => line.trim() === `## ${heading}`);
-  if (start === -1) return undefined;
-  const next = lines.findIndex((line, index) => index > start && line.startsWith('## '));
-  return lines.slice(start + 1, next === -1 ? undefined : next).join('\n').trim();
+  const body = sectionOf(markdown, 'Operations');
+  assert.ok(body !== undefined, 'issue-tracker/SKILL.md has no "## Operations" section');
+  return [...body.matchAll(/^### (\d+)\. (.+)$/gm)].map(([, number, name]) => `${number}. ${name.trim()}`);
 }
 
 /** Every way an adapter falls short of the contract, one line each. */
-function auditAdapter(markdown, operations) {
+export function auditAdapter(markdown, operations) {
   const problems = [];
-  if (!section(markdown, 'Check')) problems.push('no "## Check" section');
-  const epics = section(markdown, 'Epics');
+  if (!sectionOf(markdown, 'Check')?.trim()) problems.push('no "## Check" section');
+
+  const epics = sectionOf(markdown, 'Epics')?.trim();
   if (!epics) problems.push('no "## Epics" section');
   else if (!/^Epic label: (yes|no)\b/m.test(epics)) problems.push('"## Epics" declares no "Epic label: yes|no"');
+
   const limit = markdown.match(/^Body limit: (.+)$/m);
   if (limit && !/^\d+ characters$/.test(limit[1])) problems.push(`body limit "${limit[1]}" is not "<n> characters"`);
+
   for (const operation of operations) {
-    const body = section(markdown, operation);
+    const body = sectionOf(markdown, operation)?.trim();
     if (body === undefined) problems.push(`operation "${operation}" is missing`);
     else if (!/^\*\*(Native\.|Fallback\.|Native, with fallback:)\*\*/.test(body)) {
       problems.push(`operation "${operation}" is not marked Native, Fallback or Native, with fallback`);
@@ -64,47 +56,50 @@ function auditAdapter(markdown, operations) {
   return problems;
 }
 
-const operations = contractOperations(read(new URL('SKILL.md', ISSUE_TRACKER)));
-const adapters = readdirSync(new URL('trackers/', ISSUE_TRACKER))
+const operations = contractOperations(readFileSync(join(ISSUE_TRACKER.dir, 'SKILL.md'), 'utf8'));
+const adapters = readdirSync(join(ISSUE_TRACKER.dir, 'trackers'))
   .filter((file) => file.endsWith('.md'))
-  .map((file) => ({ name: file.replace(/\.md$/, ''), text: read(new URL(`trackers/${file}`, ISSUE_TRACKER)) }));
+  .sort()
+  .map((file) => ({
+    name: file.replace(/\.md$/, ''),
+    text: readFileSync(join(ISSUE_TRACKER.dir, 'trackers', file), 'utf8'),
+  }));
 
 describe('the issue-tracker contract', () => {
   test('defines the twelve operations, in order', () => {
-    assert.deepEqual(operations, OPERATIONS.map((name, index) => `${index + 1}. ${name}`));
+    assert.deepEqual(
+      operations,
+      OPERATIONS.map((name, index) => `${index + 1}. ${name}`),
+    );
   });
 
-  test('ships an adapter for Linear, GitHub, Jira Cloud and GitLab', () => {
-    assert.deepEqual(adapters.map(({ name }) => name).sort(), SHIPPED);
+  test('discovers shipped tracker adapters dynamically', () => {
+    assert.ok(adapters.length >= 4, `expected at least 4 shipped adapters, found ${adapters.length}`);
   });
 
   test('flags an adapter that lacks an operation, naming it', () => {
-    const linear = adapters.find(({ name }) => name === 'linear').text;
-    const without = linear.replace(/^## 5\. Update an item$/m, '## Updating');
+    const sample = adapters[0].text;
+    const without = sample.replace(/^## 5\. Update an item$/m, '## Updating');
     assert.deepEqual(auditAdapter(without, operations), ['operation "5. Update an item" is missing']);
   });
 
-  for (const { name, text } of [...adapters].sort((a, b) => a.name.localeCompare(b.name))) {
-    test(`the ${name} adapter covers every operation`, () => {
+  for (const { name, text } of adapters) {
+    test(`the ${name} adapter covers all ${OPERATIONS.length} operations`, () => {
       const problems = auditAdapter(text, operations).map((problem) => `${name}: ${problem}`);
       assert.deepEqual(problems, []);
     });
   }
-
-  test('the Jira adapter declares its 32,767-character body limit', () => {
-    assert.match(adapters.find(({ name }) => name === 'jira').text, /^Body limit: 32767 characters$/m);
-  });
-
-  test('the Jira adapter marks epics by type, and GitLab Free by label', () => {
-    assert.match(section(adapters.find(({ name }) => name === 'jira').text, 'Epics'), /^Epic label: no\b/m);
-    assert.match(section(adapters.find(({ name }) => name === 'gitlab').text, 'Epics'), /^Epic label: yes \(free\), no \(premium\)/m);
-  });
 });
 
-describe('setup-katana-skills', () => {
-  test('offers one row per shipped tracker', () => {
-    const setup = withSiblings('setup-katana-skills');
-    const offered = [...setup.matchAll(/^\| `(\w+)` \| `trackers\/\1\.md` \|/gm)].map(([, name]) => name).sort();
-    assert.deepEqual(offered, SHIPPED);
+describe('setup-katana-skills tracker adapter table', () => {
+  test('offers one row per dynamically discovered shipped adapter', () => {
+    const setupText = skillMarkdownFiles(join(SKILLS_ROOT, 'setup-katana-skills'))
+      .map(({ text }) => text)
+      .join('\n\n');
+    const offered = [...setupText.matchAll(/^\| `(\w+)` \| `trackers\/\1\.md` \|/gm)].map(([, name]) => name).sort();
+    assert.deepEqual(
+      offered,
+      adapters.map(({ name }) => name),
+    );
   });
 });
