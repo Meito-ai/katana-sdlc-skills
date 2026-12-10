@@ -9,8 +9,8 @@ metadata:
 # Slice spec
 
 Break an epic into **tickets**: tracer-bullet vertical slices. Each ticket declares the tickets that
-**block** it, and lists the epic's requirements it **covers**. The epic itself is left untouched: its
-card and PRD stay exactly as they are.
+**block** it, and lists the epic's requirements it **covers**. The epic's card and PRD stay as they
+are.
 
 This skill is the flow: it holds the tracker and the quiz; atomic katana skills do the work, and leave
 every question to it.
@@ -43,8 +43,7 @@ Work from the epic reference the user gave, the epic `intake` handed on, or the 
 this conversation, already in context. Fetch nothing twice. Resolve the tracker's adapter as `issue-tracker`
 says, unless this conversation already has.
 
-Read the epic's labels first. An epic labelled `needs-tech-design` (or the name `AGENTS.md` / `CLAUDE.md` or
-the knowledge base maps it to) has a design that no engineer has agreed yet. Stop before drafting any
+Read the epic's labels first. An epic labelled `needs-tech-design` (under the name `label-map` gives it) has a design that no engineer has agreed yet. Stop before drafting any
 slice, say so, and name the next step: `/build-up-spec <epic id>`, run by the engineer who fills in the
 design.
 
@@ -137,8 +136,9 @@ whose `<run>/design-<n>/design.md` lists an open choice (a provisional design ch
 `needs-info` instead of `ready-for-agent`. A `missing` label follows [labels.md](labels.md).
 
 - **Create an item** for each ticket, in the epic's target, with the epic as its parent, the
-  blockers' ids as blocked by, and the labels, leaving the state at the tracker's default. Each
-  ticket's description carries the WSJF block `wsjf` returned for it,.
+  blockers' ids as blocked by, and the labels, then move it as [moves.md](moves.md) says. Each
+  ticket's description carries the WSJF block `wsjf` returned for it.
+- **The epic**, once every ticket is published: move it to `ready`, as [moves.md](moves.md) says.
 - **Cold-start anchors**: write each anchor's WSJF block into the anchor's current description
   (**Update an item**), with `wsjf`'s `upsert` script.
 - **While no tracker tool is reachable**: hand back every ticket as text, with its `Blocked by:` line.
@@ -147,6 +147,7 @@ Then report each ticket's link, the **frontier** (**Frontier**): the tickets wit
 blocker. Then list:
 
 - the `needs-info` tickets, each with the placeholders or open choices that made it so;
+- each item a move left in place, with its katana state;
 - the corrections each `<run>/report-<n>.md` lists;
 - the scored tickets ranked, from `<run>/wsjf.json`, in the form `wsjf`'s "Showing a result" section
   (`callers.md`) gives, with the problems it listed;
@@ -160,8 +161,7 @@ folder is removed.
 Every port of the atomic skills this run calls is bound inside the **run folder**, `<run>`: the folder
 `intake` or `build-up-spec` handed on when it invoked this skill in the same conversation, or else a fresh temporary
 directory outside the working tree, created in step 1 with
-`mktemp -d "${TMPDIR:-/tmp}/katana-slice-spec.XXXXXX"`. Nothing in it needs to outlive the run: the
-tickets live in the tracker once published.
+`mktemp -d "${TMPDIR:-/tmp}/katana-slice-spec.XXXXXX"`.
 
 Remove it (`rm -rf <run>`) at every end of the run, a handed-on folder included: after publishing,
 after handing the tickets back as text, and at any stop once the folder exists, the `needs-tech-design`

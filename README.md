@@ -186,18 +186,21 @@ factory.
   as `bug-intake` does, and takes a run folder from a caller, reusing only what the same inputs would give.
   A published epic that needs no design goes straight to `slice-spec`, without a question. 👤 A feature that needs a UI
   design is labelled `needs-ui-design`, which stops the build, not the slicing; if you decide the work will not be done,
-  it posts your reason and closes the item as `wontfix`.
+  it posts your reason and closes the item as `wontfix`. Where your team gave a state a board column, it moves
+  the item to the column its label names.
   Installs `grilling` from `mattpocock/skills` with it. Needs `survey-area`, `restate-input`, `draft-prd`, `draft-issue`, `outcome-framing`, `wsjf`, `slice-spec`, `bug-intake` and `issue-tracker`.
 - **[`bug-intake`](./src/skills/sdlc/flows/bug-intake)** <!-- stamp: f984c3183bb8 --> User-invoked (`/bug-intake`). Turns a bug report into a reproduced issue,
   or labels it `needs-info` with triage notes; a duplicate gets a comment on the original and a tracker
   report is closed. 👤 Every missing fact goes into one inquiry, asked of you in the conversation until
   you answer or tell it to proceed; with nobody there it is posted as a comment with `needs-info`. A
   confirmed bug ends with `/implement-issue <id>`, and it takes a run folder from a caller. An answer that confirms
-  the behaviour is intended closes the item as `wontfix`, with the reason as a comment.
+  the behaviour is intended closes the item as `wontfix`, with the reason as a comment. Where your team gave a
+  state a board column, it moves the item to the column its label names.
   Adapted from `triage` in `mattpocock/skills` (MIT). Needs `restate-input`, `survey-area`, `reproduce-bug`, `draft-issue`, `wsjf`, `check-ready`, `build-up-spec` and `issue-tracker`.
 - **[`slice-spec`](./src/skills/sdlc/flows/slice-spec)** <!-- stamp: 7fadf3510f98 --> breaks an epic into issues one agent session
   can finish. 👤 You approve the breakdown, and it publishes without asking again; a ticket that touches the UI of an
-  epic that needs a design is labelled `needs-ui-design`.
+  epic that needs a design is labelled `needs-ui-design`. Where your team gave a state a board column, each
+  ticket moves to the column its labels name, and the epic to `ready` once its tickets are published.
   Adapted from `to-tickets` in `mattpocock/skills` (MIT). Needs `survey-area`, `draft-slices`, `draft-issue`, `wsjf` and `issue-tracker`.
 - **[`implement-issue`](./src/skills/sdlc/flows/implement-issue)** <!-- stamp: ca232740583e --> takes one ready issue to an open PR:
   it settles the design, builds test-first, updates the docs, verifies the change and reviews it in up
@@ -530,7 +533,8 @@ Four skills sit outside the SDLC flow.
 <!-- other-skills:start -->
 - **[`setup-katana-skills`](./src/skills/setup-katana-skills)** <!-- stamp: 1eb27868a408 --> User-invoked (`/setup-katana-skills`).
   Picks which katana skills this repo uses, installs them with apm and wires each into `AGENTS.md` /
-  `CLAUDE.md`: the tracker (checked before it is recorded), the knowledge base and the checks. Picking
+  `CLAUDE.md`: the tracker (checked before it is recorded), which katana states get a board column, the
+  knowledge base and the checks. Picking
   `bare-clone-workflow` also converts the clone to the bare-clone layout, after asking.
 - **[`paas-pulumi-infra-setup`](./src/skills/paas/paas-pulumi-infra-setup)** <!-- stamp: fcb68b4cdeec --> User-invoked
   (`/paas-pulumi-infra-setup`). Interviews you and scaffolds the infra layer of a home-grown PaaS with
