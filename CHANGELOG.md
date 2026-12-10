@@ -1,5 +1,11 @@
 # katana-sdlc-skills
 
+## 0.12.1
+
+### Patch Changes
+
+- [#88](https://github.com/Meito-ai/katana-sdlc-skills/pull/88) - `bare-clone-workflow` no longer aborts silently in `bare-clone-init.sh` when cloning a remote without a default `HEAD`: it now prints its error message instructing you to pass the initial branch argument, and succeeds when you pass one.
+
 ## 0.12.0
 
 ### Minor Changes
