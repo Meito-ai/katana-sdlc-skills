@@ -40,13 +40,13 @@ dependencies:
   deployed_file_hashes:
     .agents/skills/bare-clone-workflow/SKILL.md: sha256:7044eff9bd00a4438777fbb77406009a69612228e80222ae16f851af91a682de
     .agents/skills/bare-clone-workflow/reference.md: sha256:c97530c3ab2c69a6f34df9daa1fddfe2762f77c21b482ab725ca385744d48a39
-    .agents/skills/bare-clone-workflow/scripts/bare-clone-init.sh: sha256:fad95e80c4976e6c100a45b966d3efb9e121c0e0febcf13d6b052772ecb726d7
+    .agents/skills/bare-clone-workflow/scripts/bare-clone-init.sh: sha256:764be88bcf584e428c44710078dd6f91fd6c1962f196cf1436f01daa57392257
     .claude/skills/bare-clone-workflow/SKILL.md: sha256:7044eff9bd00a4438777fbb77406009a69612228e80222ae16f851af91a682de
     .claude/skills/bare-clone-workflow/reference.md: sha256:c97530c3ab2c69a6f34df9daa1fddfe2762f77c21b482ab725ca385744d48a39
-    .claude/skills/bare-clone-workflow/scripts/bare-clone-init.sh: sha256:fad95e80c4976e6c100a45b966d3efb9e121c0e0febcf13d6b052772ecb726d7
+    .claude/skills/bare-clone-workflow/scripts/bare-clone-init.sh: sha256:764be88bcf584e428c44710078dd6f91fd6c1962f196cf1436f01daa57392257
   source: local
   local_path: ./src/skills/sdlc/flows/bare-clone-workflow
-  content_hash: sha256:93b9e748ebe0418779248d9034830fa68f3867e10fc6f19846a919b512ba657e
+  content_hash: sha256:b0ccd4d0f537915560ee7c1411d18b59f388f395a3a56951c85d566e7d7baa74
   is_dev: true
 - repo_url: _local/branch-shutdown
   name: branch-shutdown
@@ -1602,7 +1602,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/bare-clone-workflow
   active_owner: ./src/skills/sdlc/flows/bare-clone-workflow
-  content_hash: sha256:fad95e80c4976e6c100a45b966d3efb9e121c0e0febcf13d6b052772ecb726d7
+  content_hash: sha256:764be88bcf584e428c44710078dd6f91fd6c1962f196cf1436f01daa57392257
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/branch-shutdown
@@ -3699,7 +3699,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/bare-clone-workflow
   active_owner: ./src/skills/sdlc/flows/bare-clone-workflow
-  content_hash: sha256:fad95e80c4976e6c100a45b966d3efb9e121c0e0febcf13d6b052772ecb726d7
+  content_hash: sha256:764be88bcf584e428c44710078dd6f91fd6c1962f196cf1436f01daa57392257
 - kind: project-relative
   target: claude
   value: .claude/skills/branch-shutdown

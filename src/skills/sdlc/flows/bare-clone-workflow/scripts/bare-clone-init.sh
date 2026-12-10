@@ -66,13 +66,12 @@ git -C "$CONTAINER_DIR" fetch origin
 # --bare` does not set it, and branch-shutdown reads it to find the branch it
 # must be run from, so set it here.
 echo "==> Recording the remote default branch (refs/remotes/origin/HEAD)"
-git -C "$CONTAINER_DIR" remote set-head origin --auto
+git -C "$CONTAINER_DIR" remote set-head origin --auto || true
 
 if [[ -z "$INITIAL_BRANCH" ]]; then
-  INITIAL_BRANCH="$(
-    git -C "$CONTAINER_DIR" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null \
-      | sed 's#^origin/##'
-  )"
+  if HEAD_REF="$(git -C "$CONTAINER_DIR" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null)"; then
+    INITIAL_BRANCH="${HEAD_REF#origin/}"
+  fi
 fi
 
 if [[ -z "$INITIAL_BRANCH" ]]; then
