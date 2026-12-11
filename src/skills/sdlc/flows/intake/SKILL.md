@@ -25,6 +25,7 @@ tracker writes are the ones for a duplicate: it never closes an item as `wontfix
   **`issue-tracker`**, whose [contract](../issue-tracker/SKILL.md) operations are named below in bold.
   Before step 1, check that each is deployed (`.claude/skills/<name>/` or `.agents/skills/<name>/`);
   when one is missing, stop with `blocked: <name> not installed` and `/setup-katana-skills` to install it.
+  Load every helper or target flow by reading its deployed `SKILL.md` directly (not via the `Skill` tool).
 - **`bug-intake`, `build-up-spec`, `slice-spec` and `implement-issue`**, the flows it hands off to. The
   route decides which one is needed, so step 3 checks that one.
 

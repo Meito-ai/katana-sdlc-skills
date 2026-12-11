@@ -291,7 +291,11 @@ kind metadata:
 #### Invocation policy (`disable-model-invocation`)
 
 - **Internal helper skills** invoked only by flows or orchestrators set `disable-model-invocation: true`
-  in frontmatter so their descriptions do not consume permanent always-on context window budget.
+  in frontmatter so their descriptions do not consume permanent always-on context window budget. Because
+  harnesses such as Claude Code also block the `Skill` tool for skills with
+  `disable-model-invocation: true`, calling flows and sibling atomic skills load them by reading their
+  deployed `SKILL.md` directly (e.g., `../<name>/SKILL.md` or `.claude/skills/<name>/SKILL.md`) rather
+  than via the `Skill` tool.
 - **Standalone user/agent skills** remain model-invoked (omit `disable-model-invocation`):
   `review-change`, `verify-change`, `visual-pr`, `wsjf`, `outcome-framing`, the tracker adapter
   (`issue-tracker`), and the local git utilities (`bare-clone-workflow`, `branch-shutdown`).

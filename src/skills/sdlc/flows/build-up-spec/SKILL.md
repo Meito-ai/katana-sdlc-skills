@@ -43,7 +43,8 @@ A step lists only the results it routes itself: otherwise `done` goes on to the 
 
 ## 1. Read the input
 
-Check that every required skill above is deployed (`.claude/skills/<name>/` or `.agents/skills/<name>/`), and
+Check that every required skill above is deployed (`.claude/skills/<name>/` or `.agents/skills/<name>/`),
+load helpers and peer flows by reading their `SKILL.md` directly (not via the `Skill` tool), and
 name any missing one with the line that installs it, so a partly upgraded install stops before its first
 step. Resolve the tracker's adapter as `issue-tracker` says,
 and create the run folder, or take the one a caller passes, as [run-folder.md](run-folder.md) says.
