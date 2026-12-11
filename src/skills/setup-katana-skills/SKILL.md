@@ -107,7 +107,7 @@ Only when the user said yes to the conversion: follow [bare-clone.md](bare-clone
 1. Write the katana entries under `dependencies.apm` as [skills.md](skills.md) says: add each newly
    chosen skill, move every installed katana entry to setup's ref, and remove each unselected skill.
 2. Confirm `apm.yml` holds no entry for a removed skill.
-3. Take the branch files' install steps: local skills, moved paths and upstream pins.
+3. Take the branch files' install steps: local skills, moved paths, merged and retired skills, and upstream pins.
 4. Run `apm install`.
 5. **Verify**: `apm install --frozen` exits 0, and `apm.lock.yaml` holds exactly one package per
    upstream (one `repo_url:` each), and no entry under `dependencies:` or `local_deployed_files:` for

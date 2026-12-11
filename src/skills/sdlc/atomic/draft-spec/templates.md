@@ -34,7 +34,7 @@ Spec: [<epic title>](<PRD link>). Read it before slicing or implementing.
 <the wsjf block>
 ```
 
-`draft-prd` writes the card without its first line or its WSJF block: the draft `outcome-framing`
+`draft-spec` writes the card without its first line or its WSJF block: the draft `outcome-framing`
 frames.
 What comes back (a title and the four sections) is assembled into the card: the `Spec:` line, then
 the description `outcome-framing` returned, then the `## WSJF` block. Where the PRD is a `# Spec`
@@ -67,7 +67,7 @@ Card: <epic issue link>
 - <the document, URL, ADR, backlog item or decision each fact came from>
 ```
 
-Requirements follow `draft-issue`'s [EARS rules](../draft-issue/ears.md), IDs included. Goal, scope
+Requirements follow the [EARS rules](ears.md), IDs included. Goal, scope
 boundaries and success measures stay on the card.
 
 In a design-deferred run, `## Implementation decisions` holds only `[add implementation decisions]`

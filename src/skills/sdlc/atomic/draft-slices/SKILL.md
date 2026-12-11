@@ -11,27 +11,27 @@ metadata:
 Break an epic into **slices**: tracer-bullet vertical slices, each one a future issue. Each slice
 declares the slices that **block** it and lists the epic's requirements it **covers**. The breakdown is
 cheap on purpose: it names each slice and what it delivers, and leaves the tickets themselves to
-`draft-issue`, so a change to the structure touches only the breakdown.
+`draft-spec`, so a change to the structure touches only the breakdown.
 
-The skill reads files and writes one. Whoever calls it puts the breakdown in front of a person, and
+The skill reads its inputs and writes one file. Whoever calls it puts the breakdown in front of a person, and
 passes their edits back in `decisions`.
 
 ## Inputs
 
-- **`card`** (required): the path of the epic's card.
-- **`prd`** (optional): the path of the epic's PRD. Without it, the skill drafts a numbered list of
+Each input that holds text takes it inline or as the path of a file holding it.
+
+- **`card`** (required): the epic's card.
+- **`prd`** (optional): the epic's PRD. Without it, the skill drafts a numbered list of
   requirements from the card, used only to check coverage, and says so at the top of the breakdown.
-- **`children`** (optional): the path of a file holding the epic's existing children, each with its title
+- **`children`** (optional): the epic's existing children, each with its title
   and description. They count towards coverage, and the breakdown proposes only new slices beside them.
-- **`area-notes`** (optional): the path of the area notes `survey-area` wrote: the code, the
+- **`area-notes`** (optional): the area notes `survey-area` returned: the code, the
   vocabulary, the recorded decisions and the prefactoring.
-- **`decisions`** (optional): the path of the run's decisions file, one line per settled answer:
+- **`decisions`** (optional): the settled answers, one line each:
   `<question> -> <answer> (<who answered>)`. Edits to an earlier breakdown (merge, split, a blocking
   edge, a requirement left uncovered with its reason) are applied as given.
-  Reads it as published Markdown: one wrapping code fence, with or without a language tag, is removed
-  and a backslash before a punctuation mark is ignored. A non-blank line that is not `<question> ->
-  <answer> (<who answered>)`, where `(provisional)` may stand for who answered, ends the run `blocked:
-  decisions is malformed`.
+  Read as published Markdown: unwrap one code fence, and ignore a backslash before punctuation. Any
+  other non-blank line ends `blocked: decisions is malformed`.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
 

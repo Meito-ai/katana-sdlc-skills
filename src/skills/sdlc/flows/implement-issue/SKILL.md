@@ -8,7 +8,7 @@ metadata:
 
 # Implement issue
 
-Take one **issue**, fetched or pasted in `draft-issue`'s template, to an open PR. It is the contract: its
+Take one **issue**, fetched or pasted in `draft-spec`'s template, to an open PR. It is the contract: its
 seams are the testing seams, its criteria what the build makes true.
 
 Every step except the tracker, the branch, the gate and the review loop is an atomic katana skill, which

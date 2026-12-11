@@ -1,5 +1,6 @@
-The duplicate check in SKILL.md, and the choice it offers on a match, are adapted from
-the `triage` skill of https://github.com/mattpocock/skills at commit f3fc5632, under this licence:
+The duplicate check in SKILL.md, and the choice it offers on a match, and the restatement of a bug
+report as steps, expected, actual and environment in restate.md, are adapted from the `triage` skill
+of https://github.com/mattpocock/skills at commit f3fc5632, under this licence:
 
 MIT License
 

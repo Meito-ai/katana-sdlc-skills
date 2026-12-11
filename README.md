@@ -177,31 +177,33 @@ factory.
   ready issue. It answers a question itself, read-only and with citations, and a duplicate gets a comment on
   the original, with a tracker request closed as its duplicate. No gate of its own: a question a skill raises
   is answered with its recommendation, marked provisional, for the next flow's gate to show you.
-  `bug-intake`, `build-up-spec` and `slice-spec` take its run folder and its area notes, so none surveys the
-  area again.
+  Everything it finds stays in the conversation and writes no file: `bug-intake`, `build-up-spec` and
+  `slice-spec` take its decisions and area notes, so none surveys the area again. The answer step stays
+  inside `intake`, not a skill an orchestrator loads: an orchestrator answers in its own research stage.
   Adapted from the `research` stage of `warpdotdev/warp-factory-examples` (MIT). Needs `survey-area`, `check-ready`, `triage-request`, `bug-intake`, `build-up-spec`, `slice-spec`, `implement-issue` and `issue-tracker`.
 - **[`build-up-spec`](./src/skills/sdlc/flows/build-up-spec)** <!-- stamp: ee6b95d2ebef --> User-invoked (`/build-up-spec`). Turns an idea, a raw backlog item or
   nothing at all into an epic (a card and its PRD) or an issue one agent session can finish. 👤 You
   answer its questions on the scope and approve one preview before it publishes. It closes a duplicate
-  as `bug-intake` does, and takes a run folder from a caller, reusing only what the same inputs would give.
+  as `bug-intake` does, and takes a caller's decisions and area notes. It restates the idea itself, and hands
+  a request that turns out to be a bug on to `bug-intake`.
   A published epic that needs no design goes straight to `slice-spec`, without a question. 👤 A feature that needs a UI
   design is labelled `needs-ui-design`, which stops the build, not the slicing; if you decide the work will not be done,
   it posts your reason and closes the item as `wontfix`. Where your team gave a state a board column, it moves
   the item to the column its label names.
-  Installs `grilling` from `mattpocock/skills` with it. Needs `survey-area`, `restate-input`, `draft-prd`, `draft-issue`, `outcome-framing`, `wsjf`, `slice-spec` and `issue-tracker`; uses `bug-intake` when installed.
+  Adapted from `triage` in `mattpocock/skills` (MIT). Installs `grilling` from `mattpocock/skills` with it. Needs `survey-area`, `draft-spec`, `outcome-framing`, `wsjf`, `slice-spec` and `issue-tracker`; uses `bug-intake` when installed.
 - **[`bug-intake`](./src/skills/sdlc/flows/bug-intake)** <!-- stamp: f984c3183bb8 --> User-invoked (`/bug-intake`). Turns a bug report into a reproduced issue,
   or labels it `needs-info` with triage notes; a duplicate gets a comment on the original and a tracker
   report is closed. 👤 Every missing fact goes into one inquiry, asked of you in the conversation until
   you answer or tell it to proceed; with nobody there it is posted as a comment with `needs-info`. A
-  confirmed bug ends with `/implement-issue <id>`, and it takes a run folder from a caller. An answer that confirms
+  confirmed bug ends with `/implement-issue <id>`, and it takes a caller's decisions and area notes. An answer that confirms
   the behaviour is intended closes the item as `wontfix`, with the reason as a comment. Where your team gave a
   state a board column, it moves the item to the column its label names.
-  Adapted from `triage` in `mattpocock/skills` (MIT). Needs `restate-input`, `survey-area`, `reproduce-bug`, `draft-issue`, `wsjf`, `check-ready` and `issue-tracker`; uses `build-up-spec` when installed.
+  Adapted from `triage` in `mattpocock/skills` (MIT). Needs `survey-area`, `reproduce-bug`, `draft-spec`, `wsjf`, `check-ready` and `issue-tracker`; uses `build-up-spec` when installed.
 - **[`slice-spec`](./src/skills/sdlc/flows/slice-spec)** <!-- stamp: 7fadf3510f98 --> breaks an epic into issues one agent session
   can finish. 👤 You approve the breakdown, and it publishes without asking again; a ticket that touches the UI of an
   epic that needs a design is labelled `needs-ui-design`. Where your team gave a state a board column, each
   ticket moves to the column its labels name, and the epic to `ready` once its tickets are published.
-  Adapted from `to-tickets` in `mattpocock/skills` (MIT). Needs `survey-area`, `draft-slices`, `draft-issue`, `wsjf` and `issue-tracker`.
+  Adapted from `to-tickets` in `mattpocock/skills` (MIT). Needs `survey-area`, `draft-slices`, `draft-spec`, `wsjf` and `issue-tracker`.
 - **[`implement-issue`](./src/skills/sdlc/flows/implement-issue)** <!-- stamp: ca232740583e --> takes one ready issue to an open PR:
   it settles the design, builds test-first (with optional ADR and doc commits), verifies the change and
   reviews it in up to three rounds of fixes. 👤 You approve a design that was not settled, and any choice
@@ -301,17 +303,15 @@ skill still works: the agent shows you its `decision needed` and runs it again w
 <!-- atomic-contracts:start -->
 | Skill | Inputs | Outputs | Results | Needs, installs and credit |
 |---|---|---|---|---|
-| [`restate-input`](./src/skills/sdlc/atomic/restate-input) <!-- stamp: dec66a27364a --> | **`input`**, **`kind`** (`idea` or `bug`); `sources`, `area-notes` | **`output`**: the restatement | `done: <output>` · `blocked: not a feature`, `not a bug`, `kind is malformed` | Adapted from `triage` in `mattpocock/skills` (MIT) |
-| [`survey-area`](./src/skills/sdlc/atomic/survey-area) <!-- stamp: 90f6b69207e1 --> | **`item`**; `knowledge-base`, `expected` | **`output`**: the area notes | `done: <output>` · `blocked`: an empty `item` | Adapted from `triage` in `mattpocock/skills` (MIT) |
-| [`reproduce-bug`](./src/skills/sdlc/atomic/reproduce-bug) <!-- stamp: af893306a61a --> | **`restatement`**; `area-notes`, `decisions` | **`output`**: the report, its first line the outcome; **`triage-notes`**: written when the bug is not confirmed | `done: <output>`, whatever the outcome · `blocked: decisions is malformed` | Adapted from `triage` in `mattpocock/skills` (MIT) |
-| [`draft-prd`](./src/skills/sdlc/atomic/draft-prd) <!-- stamp: 5406d1401391 --> | **`decisions`**; `area-notes`, `restatement`, `sources`, `current-card`, `current-prd`, `adrs`, `deferred`, `type`, `epic-label`, `current-labels`, `available-labels`, `label-map` | **`output`**: the card; **`prd`**: the PRD; `design` (a directory), `labels`, `report` | `done: <output>` · `decision needed`: the formal-model question · `blocked: missing design`, `decisions is malformed`, `draft-design: <reason>` | Needs `draft-design` |
-| [`draft-issue`](./src/skills/sdlc/atomic/draft-issue) <!-- stamp: 1236a548d8ad --> | **`decisions`**; `area-notes`, `restatement`, `reproduction`, `triage-notes`, `slice`, `prd`, `links`, `current`, `sources`, `adrs`, `deferred`, `type`, `current-labels`, `available-labels`, `label-map` | **`output`**: the issue; `design` (a directory), `labels`, `report` | `done: <output>` · `decision needed`: a bug between two severities, or the formal-model question · `blocked: missing design`, `decisions is malformed`, `reproduction and slice both passed`, `draft-design: <reason>` | Needs `draft-design` |
-| [`draft-slices`](./src/skills/sdlc/atomic/draft-slices) <!-- stamp: 2bc8a7c34a8a --> | **`card`**; `prd`, `children`, `area-notes`, `decisions` | **`output`**: the breakdown and its coverage | `done: <output>` · `blocked: decisions is malformed` | Adapted from `to-tickets` in `mattpocock/skills` (MIT) |
+| [`survey-area`](./src/skills/sdlc/atomic/survey-area) <!-- stamp: 4fa1c9522ed6 --> | **`item`**; `knowledge-base`, `expected`; text inline or as a path | The area notes, inline; `output`: a path to write them to as well | `done` (`done: <output>` with `output`) · `blocked`: an empty `item` | Adapted from `triage` in `mattpocock/skills` (MIT) |
+| [`reproduce-bug`](./src/skills/sdlc/atomic/reproduce-bug) <!-- stamp: 249478cb659f --> | **`restatement`**; `area-notes`, `decisions`; text inline or as a path | The report, its first line the outcome, and the triage notes when the bug is not confirmed, inline; `output`, `triage-notes`: paths to write them to as well | `done` (`done: <output>` with `output`), whatever the outcome · `blocked: decisions is malformed` | Adapted from `triage` in `mattpocock/skills` (MIT) |
+| [`draft-spec`](./src/skills/sdlc/atomic/draft-spec) <!-- stamp: d4599bc1b2cf --> | **`level`** (`issue` or `epic`), **`decisions`**; `area-notes`, `restatement`, `sources`, `current`, `current-prd`, `reproduction`, `triage-notes`, `slice`, `parent-prd`, `links`, `adrs`, `deferred`, `type`, `epic-label`, `current-labels`, `available-labels`, `label-map`; text inline or as a path | **`output`**: the issue, or the epic's card; `prd`: the epic's PRD, required for an epic; `design` (a directory). The label plan and the grounding report come back inline | `done: <output>` · `decision needed`: a bug between two severities, or the formal-model question · `blocked: level is malformed`, `missing prd`, `missing design`, `<input> is for level <level>`, `reproduction and slice both passed`, `decisions is malformed`, `draft-design: <reason>` | Needs `draft-design` |
+| [`draft-slices`](./src/skills/sdlc/atomic/draft-slices) <!-- stamp: 6142ef701920 --> | **`card`**; `prd`, `children`, `area-notes`, `decisions`; text inline or as a path | **`output`**: the breakdown and its coverage | `done: <output>` · `blocked: decisions is malformed` | Adapted from `to-tickets` in `mattpocock/skills` (MIT) |
 | [`draft-design`](./src/skills/sdlc/atomic/draft-design) <!-- stamp: 6ed0bbc9db59 --> | **`item`**; `level`, `prd`, `area-notes`, `adrs`, `label-map`, `decisions`, `tool` | Inline `Design: settled` verdict or design draft; `output`: optional file for the verdict or draft; `model` (a directory): formal model files and report (required when modelling) | `done` (`done: <output>` with `output`) · `decision needed`: whether to generate a formal model · `blocked: missing model`, `decisions is malformed`, `missing codebase-design`, `no checker for <tool>` | Installs `codebase-design` from `mattpocock/skills` with it |
-| [`outcome-framing`](./src/skills/sdlc/atomic/outcome-framing) <!-- stamp: 11765b82f5c1 --> | **`epic`**; `decisions` | **`output`**: the framed title and card, with what changed | `done: <output>` · `decision needed`: a type or a beneficiary the epic leaves open · `blocked`: an empty `epic`, `decisions is malformed` | None |
+| [`outcome-framing`](./src/skills/sdlc/atomic/outcome-framing) <!-- stamp: 732277cb04b9 --> | **`epic`**; `decisions`; text inline or as a path | **`output`**: the framed title and card, with what changed | `done: <output>` · `decision needed`: a type or a beneficiary the epic leaves open · `blocked`: an empty `epic`, `decisions is malformed` | None |
 | [`wsjf`](./src/skills/sdlc/atomic/wsjf) <!-- stamp: d7569421062c --> | **`targets`**, **`level`**, **`reference-items`**, **`today`**; `overrides` | **`output`**: each target's scores, rank and block, and the problems found | `done: <output>` · `blocked: missing reference items`, `<input> is malformed: <why>` | None |
 | [`check-ready`](./src/skills/sdlc/atomic/check-ready) <!-- stamp: 9028d6ceef96 --> | **`item`**; `prd`, `blockers`, `ignore-blockers`, `label-map`, `decisions`, `area-notes`, `reproduction` | Inline readiness report; `output`: optional file for the readiness report | `done` (`done: <output>` with `output`), first line `ready: issue`, `ready: epic-as-issue` or `ready: trivial`; for a bug, then `Spec review: required (<reasons>)` or `not required` · `blocked: slice first`, `needs spec`, `needs reproduction`, `open blocker <id>`, `placeholder in criteria`, `needs-info`, `needs ui design`, `unconfirmed current behaviour`, `decisions is malformed` | None |
-| [`triage-request`](./src/skills/sdlc/atomic/triage-request) <!-- stamp: 2292f32f4486 --> | **`input`**, **`origin`** (`text`, `report` or `tracker`); `candidates`, `readiness`, `area-notes`, `decisions` | **`output`**: the `Route:`, `Goal:`, `Next:`, `Kind:`, `Duplicate of:`, `Readiness:` and `Tracker search:` lines, then the evidence, naming the decision-table row that decided | `done: <output>`, its first line `Route: answer`, `bug`, `feature`, `slice`, `ready` or `duplicate` · `decision needed`: whether the requester wants an answer or a change, or whether the request is a bug or a feature · `blocked: origin is malformed`, `decisions is malformed`, `item is closed`, `no open child`, `needs ui design`, `open blocker <id>` | Adapted from `triage` in `mattpocock/skills` (MIT) |
+| [`triage-request`](./src/skills/sdlc/atomic/triage-request) <!-- stamp: e2866e68336f --> | **`input`**, **`origin`** (`text`, `report` or `tracker`); `candidates`, `readiness`, `area-notes`, `decisions`; text inline or as a path | The `Route:`, `Goal:`, `Next:`, `Kind:`, `Duplicate of:`, `Readiness:` and `Tracker search:` lines, then the evidence, naming the decision-table row that decided, inline; `output`: a path to write them to as well | `done` (`done: <output>` with `output`), the routing's first line `Route: answer`, `bug`, `feature`, `slice`, `ready` or `duplicate` · `decision needed`: whether the requester wants an answer or a change, or whether the request is a bug or a feature · `blocked: origin is malformed`, `decisions is malformed`, `item is closed`, `no open child`, `needs ui design`, `open blocker <id>` | Adapted from `triage` in `mattpocock/skills` (MIT) |
 | [`build-issue`](./src/skills/sdlc/atomic/build-issue) <!-- stamp: 2969d5bcc8cc --> | **`issue`**, **`checks`**; `prd`, `design`, `adrs`, `adr-conventions`, `approved-adrs`, `knowledge-base`, `base`, `verification`, `decisions` | Inline build report (criteria, ADRs, commits, docs, checks); `output`: optional file for the build report | `done` (`done: <output>` with `output`) · `decision needed`: a seam, a decision or a contradiction the design does not hold · `blocked: missing <skill>`, `decisions is malformed`, `uncommitted changes`, `checks fail: <check>` | Adapted from `implement` in `mattpocock/skills` (MIT). Installs `tdd` and `diagnosing-bugs` from `mattpocock/skills` with it |
 | [`verify-change`](./src/skills/sdlc/atomic/verify-change) <!-- stamp: 110225a0e7dc --> | `criteria` (required with `evidence`), `base` | **`output`**: the report, stamped with its commit; `evidence` (a directory): passing it turns e2e evidence on | `done: <output>`, even when a check fails · `blocked: missing Checks line`, `uncommitted changes` | None |
 | [`review-change`](./src/skills/sdlc/atomic/review-change) <!-- stamp: a7fb914a74f4 --> | **`base`**, **`verification`**; `since`, `ledger`, `issue`, `prd`, `adrs`, `standards` | **`output`**: the findings ledger, opening with an `Outcome:` line (`accepted`, `revision needed` or `decision needed`) a caller routes on | `done: <output>` · `blocked: needs sub-agents`, `verification is stale`, `since is not in history`, `uncommitted changes`, `no changes`, `malformed ledger` (a bad block, or an outcome that disagrees with the findings) | Adapted from `code-review` in `mattpocock/skills` (MIT), and from the `code-review` plugin (Apache-2.0) and `security-review` (MIT) of Anthropic |
@@ -331,8 +331,10 @@ to any of them, and name none.
   file to `<run>/<name>.md`, a directory to `<run>/<name>/`, and `output` to `<run>/<skill>.md`, ending
   `.json` for a JSON file. A skill run once per round or per ticket adds `-<n>` to each of its ports, as in
   `<run>/review-change-<n>.md`. Pass an optional input when its file exists, an optional port only when
-  you want it, and every path explicitly. An input that reads another skill's output takes that skill's
-  file: `area-notes` is `<run>/survey-area.md`. Fetch whatever your tracker holds and write it unchanged to
+  you want it, and every path explicitly. A skill that returns its result inline (`survey-area`,
+  `check-ready`, `triage-request`, `reproduce-bug`) writes it to a file only when you pass its optional
+  `output`; an input that reads another skill's result takes that file, such as `area-notes` at
+  `<run>/survey-area.md`, or the text inline. Fetch whatever your tracker holds and write it unchanged to
   its file.
 - **Reading the result.** The last line of the reply, and nothing above it: exactly one of
   `done: <output path or URL>`, `decision needed: <question>` or `blocked: <reason>`. Report that line
@@ -430,28 +432,28 @@ flowchart TD
   route -->|ready| checkReady
 
   subgraph spec [build-up-spec]
-    specSurvey[survey-area] --> specRestate[restate-input]
+    specSurvey[survey-area] --> specRestate[Restate as an idea]
     specSurvey -->|duplicate: comment on the original, close the input| specDuplicate([Run stops: the original and the closed input are linked])
     specRestate --> grill[grilling]:::upstream
-    grill -->|epic| draftPrd[draft-prd]
+    grill -->|epic| draftPrd[draft-spec: card and PRD]
     draftPrd --> framing[outcome-framing]
     framing --> specWsjf[wsjf]
-    grill -->|issue| specDraftIssue[draft-issue]
+    grill -->|issue| specDraftIssue[draft-spec: issue]
     specDraftIssue --> specWsjf
     specWsjf --> specPublish{👤 Publish? One preview: grounding fixes, framing, WSJF}:::human
   end
 
   subgraph bug [bug-intake]
-    bugRestate[restate-input] --> bugSurvey[survey-area]
+    bugRestate[Restate as a bug] --> bugSurvey[survey-area]
     bugSurvey --> reproduce[reproduce-bug]
     reproduce --> repro{{Reproduced?}}:::check
     bugSurvey -->|duplicate: comment on the original, close the report| duplicate([Run stops: the original and the closed report are linked])
-    repro -->|confirmed| bugDraft[draft-issue]
+    repro -->|confirmed| bugDraft[draft-spec: issue]
     bugDraft --> bugWsjf[wsjf]
     bugWsjf --> bugCheck[check-ready]
     bugCheck --> specReview{{Spec review?}}:::check
     specReview -->|required, placeholder or unconfirmed| bugInquiry{👤 Inquiry: asked of the caller, or posted as needs-info}:::human
-    repro -->|insufficient detail| bugUnconfirmed[draft-issue]
+    repro -->|insufficient detail| bugUnconfirmed[draft-spec: unconfirmed issue]
     repro -->|failed| bugUnconfirmed
     bugUnconfirmed --> bugInquiry
   end
@@ -464,7 +466,7 @@ flowchart TD
     designed{{Design agreed?}}:::check -->|yes| sliceSurvey[survey-area]
     sliceSurvey --> draftSlices[draft-slices]
     draftSlices --> breakdown{👤 Approve the breakdown?}:::human
-    breakdown --> sliceDraft[draft-issue]
+    breakdown --> sliceDraft[draft-spec: one issue per ticket]
     sliceDraft --> sliceWsjf[wsjf]
     sliceWsjf --> slicePublish(Tickets published without a preview: the report lists needs-info tickets, grounding fixes and the WSJF ranking):::record
   end

@@ -15,62 +15,57 @@ to the reporter.
 
 ## Inputs
 
-- **`restatement`** (required): the path of the bug's restatement `restate-input` wrote: steps,
-  expected, actual and environment.
-- **`area-notes`** (optional): the path of the area notes `survey-area` wrote: the code and tests in the
-  area.
-- **`decisions`** (optional): the path of the run's decisions file, one line per settled answer:
-  `<question> -> <answer> (<who answered>)`. Details supplied since the report count as sourced, and
-  facts an earlier round of triage notes established stay established.
-  Reads it as published Markdown: one wrapping code fence, with or without a language tag, is removed
-  and a backslash before a punctuation mark is ignored. A non-blank line that is not `<question> ->
-  <answer> (<who answered>)`, where `(provisional)` may stand for who answered, ends the run `blocked:
-  decisions is malformed`.
+Each input that holds text takes it inline or as the path of a file holding it.
+
+- **`restatement`** (required): the bug's restatement, from its caller: steps, expected, actual and
+  environment.
+- **`area-notes`** (optional): the area notes `survey-area` returned: the code and tests in the area.
+- **`decisions`** (optional): the settled answers, one `<question> -> <answer> (<who answered>)` line
+  each. Details supplied since the report count as sourced, and facts an earlier round of triage notes
+  established stay established. Read as published Markdown: unwrap one code fence, and ignore a
+  backslash before punctuation. Any other non-blank line ends `blocked: decisions is malformed`.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
 ## Outputs
 
-- **`output`** (required): the path the [report](#report) is written to.
-- **`triage-notes`** (required): the path the [triage notes](#triage-notes) are written to, written only
-  when the outcome is not `confirmed`.
+Returns the [report](#report) inline, above its result line, followed by the
+[triage notes](#triage-notes) when the outcome is not `confirmed`.
 
-Writes its ports only on `done`, overwriting any file there, and no other file. Its scratch work goes in
-a temporary directory outside the repo (`mktemp -d`), and it removes every scratch file it created before
-it ends, whatever the result.
+- **`output`** (optional): a path to write the report to as well.
+- **`triage-notes`** (optional): a path to write the triage notes to as well, when there are any.
+
+Its scratch work goes in a temporary directory outside the repo (`mktemp -d`), and it removes every
+scratch file it created before it ends, whatever the result.
 
 ## Results
 
 Ends with exactly one result, as the last line of its reply.
 
-- `done`: `done: <output>`, whatever the outcome. The report's first line names it.
+- `done`: `done`, or `done: <output>` when `output` was passed, whatever the outcome. The report's
+  first line names it.
 - `decision needed`: none. Whether to ask the reporter or stop after a failed reproduction is the
   caller's choice; the report and the notes give it what it needs.
-- `blocked`: `blocked: <reason>`: `missing <input>` (with no `output` or `triage-notes`, that port), `decisions is malformed`, or
-  `output overwrites <input>` when a port is the path of one of the inputs.
+- `blocked`: `blocked: <reason>`: `missing <input>` or `decisions is malformed`.
 
 ## Steps
 
-### 1. Preconditions
-
-In this order, ending the run at the first that fails: a missing required input, `output` or
-`triage-notes`; a port that is one of the inputs.
-
-### 2. Reproduce
+### 1. Reproduce
 
 Follow the steps the cheapest way that still exercises the reported path: run the command, call the
 public interface from a scratch script or a throwaway test, query the data. Every scratch file goes in
 the temporary directory. Record what was run, in which environment, and what came out.
 
-### 3. Clean up
+### 2. Clean up
 
 Delete the temporary directory, and anything else the run created. `git status --porcelain` shows the
 same as before the run.
 
-### 4. Write
+### 3. Return
 
-Write the [report](#report) to `output` and, when the outcome is not `confirmed`, the
-[triage notes](#triage-notes) to `triage-notes`. Then `done: <output>`.
+Return the [report](#report) and, when the outcome is not `confirmed`, the
+[triage notes](#triage-notes), writing each to its path too when passed. Then `done`, or
+`done: <output>`.
 
 ## Report
 

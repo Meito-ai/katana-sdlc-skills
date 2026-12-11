@@ -8,7 +8,7 @@ comment that opens `## Triage notes` or `Original before bug-intake`), nobody ha
 
 A reply that confirms the behaviour is intended ends the run as `wontfix`, as [inquiry.md](inquiry.md#an-answer-says-it-is-intended) says.
 
-Otherwise read every set of notes and the comments after the latest into the decisions file: an answered
+Otherwise read every set of notes and the comments after the latest into the decisions: an answered
 question moves to "established", with the answer as its source, and only the open ones are asked again.
 Then run the steps again from step 3. A fact still missing goes in new notes, as the inquiry says
 (**Comment**). Reproduced: rewrite the description through step 5, whose labels plan moves the issue from

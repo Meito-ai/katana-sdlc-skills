@@ -126,7 +126,7 @@ In `codebase-design`'s vocabulary, draft each part of the [design draft](#design
   that reaches the behaviour, use as few as possible, and note prior art.
 - **Rollout**: one-off steps a deploy or consumer needs. A repeatable procedure is a knowledge-base doc
   instead, and goes under open choices.
-- **New criteria** uncovered by the design, under `draft-issue`'s [EARS rules](../draft-issue/ears.md), as
+- **New criteria** uncovered by the design, under `draft-spec`'s [EARS rules](../draft-spec/ears.md), as
   the item's next `AC` numbers. With a PRD, each also takes the PRD's next free `R` number, cited
   (`AC4 (R7)`); keep existing numbers intact. An epic's new requirements are `R` numbers only.
 - **Proposed ADRs**: one for each decision of significant impact (new pattern, library or module boundary,

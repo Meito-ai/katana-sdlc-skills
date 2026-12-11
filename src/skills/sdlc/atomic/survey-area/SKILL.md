@@ -1,6 +1,6 @@
 ---
 name: survey-area
-description: "Survey the code and knowledge base a backlog item touches, and write area notes, including the prefactoring that would ease the change. Use before drafting, slicing or reproducing an item."
+description: "Survey the code and knowledge base a backlog item touches, and return area notes, including the prefactoring that would ease the change. Use before drafting, slicing or reproducing an item."
 metadata:
   adapted-from: "https://github.com/mattpocock/skills/tree/f3fc5632/skills/engineering/triage"
   adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"
@@ -13,34 +13,34 @@ the words the knowledge base uses, the decisions already recorded, the code and 
 what would make the change easy. Drafting an issue, slicing an epic and reproducing a bug all start from
 these notes, so each reads the area once.
 
-The skill reads the repo and writes one file: the notes.
+The skill reads the repo and returns the notes.
 
 ## Inputs
 
-- **`item`** (required): the path of a file holding the item: an idea, a restatement, an epic's card
-  and PRD, or a bug report, with any comments.
+Each input that holds text takes it inline or as the path of a file holding it.
+
+- **`item`** (required): the item: an idea, a restatement, an epic's card and PRD, or a bug report,
+  with any comments.
 - **`knowledge-base`** (optional): the path of the repo's knowledge base, a directory or a file. Without
   it, the notes say there is none.
-- **`expected`** (optional): the path of a file holding the behaviour a bug report expects. With it,
-  the skill searches for code or tests that already produce it.
+- **`expected`** (optional): the behaviour a bug report expects. With it, the skill searches for code or
+  tests that already produce it.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
 ## Outputs
 
-- **`output`** (required): the path the area notes are written to, in the shape of
-  [Area notes](#area-notes).
+Returns the area notes inline, above its result line, in the shape of [Area notes](#area-notes).
 
-Writes its ports only on `done`, overwriting any file there, and no other file.
+- **`output`** (optional): a path to write the notes to as well.
 
 ## Results
 
 Ends with exactly one result, as the last line of its reply.
 
-- `done`: `done: <output>`.
+- `done`: `done`, or `done: <output>` when `output` was passed.
 - `decision needed`: none. What the area holds is a fact to find, not a choice.
-- `blocked`: `blocked: <reason>`: `missing <input>`, an `item` file that is empty, or
-  `output overwrites <input>` when `output` is the path of one of the inputs.
+- `blocked`: `blocked: <reason>`: `missing <input>`, or an `item` that is empty.
 
 ## Steps
 
@@ -66,9 +66,9 @@ Only with `expected`. Search the code and tests for the expected behaviour by do
 the item's wording, and records where it looked. A passing test or a code path that already produces
 the behaviour is a match; name each one.
 
-### 5. Write
+### 5. Return
 
-Write the notes to `output`. Then `done: <output>`.
+Return the notes, writing them to `output` too when passed. Then `done`, or `done: <output>`.
 
 ## Area notes
 

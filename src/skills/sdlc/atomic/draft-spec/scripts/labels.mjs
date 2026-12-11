@@ -2,8 +2,7 @@
 
 // The label rules for a drafted epic or issue: which labels an item gets, which it loses, and which the team
 // lacks, worked out from the item's level, whether its design was deferred, its
-// type, and the text about to be published. draft-issue and draft-prd each ship
-// an identical copy, so either skill installs whole on its own.
+// type, and the text about to be published. draft-spec runs it for both levels.
 
 import { readFile } from 'node:fs/promises';
 import process from 'node:process';
