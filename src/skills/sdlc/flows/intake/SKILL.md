@@ -36,6 +36,9 @@ Wherever passed, `item` is the request, `area-notes` what `survey-area` returned
 one step 1 located, and `label-map` the names `AGENTS.md` / `CLAUDE.md` or the knowledge base give the
 katana labels.
 
+Pass each skill every result this run holds that the skill takes as an input, inline; leave an
+optional input out only while the run holds none.
+
 A step lists only the results it routes itself: otherwise `done` goes on to the next step, and any `blocked: <reason>` stops the run and reports it.
 
 The **decisions** hold every answer, one line each: `<question> -> <answer> (<who answered>)`. A flow it

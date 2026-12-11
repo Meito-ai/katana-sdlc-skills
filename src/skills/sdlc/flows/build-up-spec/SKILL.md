@@ -47,6 +47,9 @@ Wherever passed, `area-notes` is what `survey-area` returned, `restatement` step
 sources, `knowledge-base` the one step 2 located, and `label-map` the names `AGENTS.md` / `CLAUDE.md` or
 the knowledge base give the katana labels.
 
+Pass each skill every result this run holds that the skill takes as an input, inline; leave an
+optional input out only while the run holds none.
+
 A step lists only the results it routes itself: otherwise `done` goes on to the next step, and any `blocked: <reason>` stops the run and reports it.
 
 The **decisions** hold every answer, one line each: `<question> -> <answer> (<who answered>)`. A
@@ -112,7 +115,8 @@ Done when grilling's frontier is empty and the user has confirmed the level.
 
 List the target's labels (**Labels**), and run `draft-spec` at the level grilling settled: for an
 **epic** as [epic.md](epic.md) says; for an **issue** with `links` set to the parent's first line when
-grilling chose one, and that parent's PRD (**Epic PRD**) as `parent-prd`. Pass `decisions`, `deferred`
+grilling chose one, and that parent's PRD (**Epic PRD**) as `parent-prd`. Pass `decisions`,
+`restatement`, `area-notes`, `sources`, `label-map`, `deferred`
 set to `yes` in a design-deferred run, `type` from the restatement, `current-labels` to the item's
 labels, `available-labels` to the target's, `output` at `<tmp>/draft.md`, and `design` at `<tmp>/design/`
 (unless deferred). The decisions' UI design answer reaches the label plan. Route on its result:

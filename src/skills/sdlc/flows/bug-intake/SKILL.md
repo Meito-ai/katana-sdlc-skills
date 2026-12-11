@@ -50,6 +50,9 @@ Wherever passed, `restatement` is step 2's, `area-notes` what `survey-area` retu
 what `reproduce-bug` returned, `sources` step 1's sources, `knowledge-base` step 3's, and `label-map`
 the names `AGENTS.md` / `CLAUDE.md` or the knowledge base give these labels.
 
+Pass each skill every result this run holds that the skill takes as an input, inline; leave an
+optional input out only while the run holds none.
+
 A step lists only the results it routes itself: otherwise `done` goes on to the next step, and any `blocked: <reason>` stops the run and reports it.
 
 The **decisions** hold every answer, one line each: `<question> -> <answer> (<who answered>)`: a
@@ -90,7 +93,8 @@ Done when `survey-area` ended `done`, and every match is handled.
 
 ## 4. Reproduce
 
-Run `reproduce-bug`. Route on the report's first line:
+Run `reproduce-bug` with `restatement`, `area-notes` and `decisions`. Route on the report's first
+line:
 
 - `Reproduction: confirmed`: the reproduction settles intake's guesses. In the decisions, change
   `(provisional)` to `(reproduce-bug)` on the lines for `Does the requester want an answer or a change?`
@@ -102,7 +106,8 @@ Run `reproduce-bug`. Route on the report's first line:
 
 List the target's labels (**Labels**), append `Generate a formal model of this design? -> no (a fix keeps
 the design)` to the decisions, once, then run `draft-spec` with `level` set to `issue`, `type` set to
-`bug`, `decisions`, `current` (an item updated in place), `current-labels` to the item's labels,
+`bug`, `decisions`, `reproduction`, `restatement`, `area-notes`, `sources`, `label-map`, `current` (an
+item updated in place), `current-labels` to the item's labels,
 `available-labels` to the target's, `output` at `<tmp>/draft.md`, `design` at `<tmp>/design/`, and no
 `triage-notes`. It rates the severity from its [severity table](../draft-spec/severity.md) and grounds
 every statement. Route on its result:

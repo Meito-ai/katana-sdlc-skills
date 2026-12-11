@@ -6,8 +6,8 @@ Answer one bounded question about this repo, in your reply, with cited findings.
 request; its facts are the area notes `survey-area` returned and any findings already under
 `## Findings` in the request. The step gives an answer, not a change.
 
-This step is local to `intake`, not a headless skill: an orchestrator that answers read-only questions
-does it in its own research stage, which this step is adapted from.
+This step is local to `intake`, not a headless skill: an orchestrator answers read-only questions in
+its own research stage.
 
 1. **Read the question as asked.** Do not widen it into a task, and do not repeat what the input already
    says.

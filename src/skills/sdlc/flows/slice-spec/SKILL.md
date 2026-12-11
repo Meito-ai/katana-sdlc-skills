@@ -36,6 +36,9 @@ run ends, however it ends, the `needs-tech-design` stop included.
 Wherever passed, `area-notes` is what `survey-area` returned, `knowledge-base` the one step 2 found,
 and `label-map` the names `AGENTS.md` / `CLAUDE.md` or the knowledge base give the katana labels.
 
+Pass each skill every result this run holds that the skill takes as an input, inline; leave an
+optional input out only while the run holds none.
+
 A step lists only the results it routes itself: otherwise `done` goes on to the next step, and any `blocked: <reason>` stops the run and reports it.
 
 The **decisions** hold every answer a gate settles, one line each:
@@ -109,7 +112,7 @@ explicitly left uncovered. From here the run asks nothing.
 Append `Generate a formal model of this design? -> no (the epic's design is agreed)` to the decisions.
 While the epic is labelled `needs-ui-design`, read [ui-design.md](ui-design.md). For each approved
 ticket `<n>`, run `draft-spec` with `level` set to `issue`, `slice` set to its entry of the breakdown,
-`parent-prd` to the PRD, `decisions`, `links` to `Epic: <epic link> · Spec: <PRD link>` (only `Epic:`
+`parent-prd` to the PRD, `decisions`, `area-notes`, `label-map`, `links` to `Epic: <epic link> · Spec: <PRD link>` (only `Epic:`
 without a PRD link), `current-labels` empty, `available-labels` to the epic's target's labels
 (**Labels**), `output` at `<tmp>/ticket-<n>.md` and `design` at `<tmp>/design-<n>/`. Each acceptance criterion cites a requirement the
 ticket covers (`AC2 (R5)`), is false at the commit the implementer starts from, and sits under an

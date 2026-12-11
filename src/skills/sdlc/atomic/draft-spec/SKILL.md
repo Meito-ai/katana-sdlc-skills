@@ -142,6 +142,7 @@ notes). Beyond those rules:
   - `done`: take its design into the draft: an issue's key interfaces, testing seams, rollout and new
     criteria, or an epic's as [epic.md](epic.md) says. A slice's approved seams are binding: a seam the
     draft adds beyond them stays an open choice in the draft.
+    `Design: settled` keeps the design sections the item already holds.
   - `decision needed`: end the run with it, as it is.
   - `blocked: <reason>`: end the run `blocked: draft-design: <reason>`.
 
@@ -175,5 +176,4 @@ Done when every statement has been re-read against its source.
 
 ### 6. Write
 
-Write the issue or the card to `output`, and an epic's PRD to `prd`. Return the label plan and the
-report inline, then `done: <output>`.
+Write the issue or card to `output`, an epic's PRD to `prd`, and return the plan and report inline.

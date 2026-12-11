@@ -13,7 +13,7 @@ declares the slices that **block** it and lists the epic's requirements it **cov
 cheap on purpose: it names each slice and what it delivers, and leaves the tickets themselves to
 `draft-spec`, so a change to the structure touches only the breakdown.
 
-The skill reads files and writes one. Whoever calls it puts the breakdown in front of a person, and
+The skill reads its inputs and writes one file. Whoever calls it puts the breakdown in front of a person, and
 passes their edits back in `decisions`.
 
 ## Inputs
