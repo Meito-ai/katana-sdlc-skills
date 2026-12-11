@@ -1,16 +1,11 @@
 # Resuming
 
-Read this when the current branch belongs to the issue and has commits ahead of the base: the run picks
-up where the last one stopped.
+Applies when the current branch belongs to the issue with commits ahead of `base`.
 
-Run `draft-design` again against the issue as it now stands: a design approved at the gate was written
-back (while no tracker tool was reachable, into the open PR), so it returns `Design: settled`; the triage
-line still says `approved at pickup` when an `Original before implement-issue` comment or the open PR
-shows the gate ran. Committed ADRs count as approved, the full suite shows which criteria still fail, and
-an open PR is refreshed.
+Rerun `draft-design` on the current issue (approved designs were written back or posted to the open PR, so
+it returns `Design: settled`; keep `approved at pickup` if an `Original before implement-issue` comment or
+open PR shows the gate ran). Committed ADRs count as approved; full test suite identifies remaining
+criteria; an open PR is refreshed.
 
-The run folder holds the review rounds so far: the highest `<run>/review-change-<n>.md` is the last round
-and `<run>/review-change-<n>.commit` the commit it reviewed, and the next round continues from them
-rather than starting the count again. A folder holding `review-<n>.md` in their place was written by an
-earlier version of this skill: finish the run on that version, or remove the folder and restart the
-rounds.
+Continue review rounds from the highest `<run>/review-change-<n>.md` and `.commit`. If `<run>` contains
+legacy `review-<n>.md`, finish on the old version or delete `<run>` and restart rounds.

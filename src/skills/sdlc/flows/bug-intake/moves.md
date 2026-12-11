@@ -1,25 +1,17 @@
 # Moving an item
 
-Read this when a write step sets the label of a katana state on an item, closes one as `wontfix`, or moves
-an epic to `ready`.
+Applies after setting a katana state label, closing as `wontfix`, or moving an epic to `ready`. Always keep
+the label on the item after moving (agents/triggers read labels; people read board columns).
 
-Each katana state is a column or a label only, as the team chose at setup: a column is a tracker state the
-`States:` line maps it to. The label is set whether or not the `States:` line maps its state, and stays on
-the item after a move: agents and the factory's triggers read the label, people read the board's column.
+1. **Pick state**: read `States:` ([Tracker lines](../issue-tracker/SKILL.md#tracker-lines)). Match the
+   item's labels (via `label-map`) in priority order: `wontfix`, `needs-info`, `needs-tech-design`,
+   `needs-ui-design`, `needs-spec`, `ready` (`ready-for-agent`). A `wontfix` item moves only to `wontfix`
+   or nowhere (never back to a waiting column). If `States:` is absent or unmapped for the item's states,
+   skip silently.
+2. **Move**: run **Move an item** to that state.
+3. **Report failures**: if a mapped move leaves the item in place (missing state or unreachable transition),
+   name the item and katana state in the report.
 
-1. **Pick the state**, once the item's labels are written. Read the `States:` line where
-   [Tracker lines](../issue-tracker/SKILL.md#tracker-lines) says it lives. The item's katana states are the
-   labels it carries, under the names `label-map` gives them: `wontfix`, `needs-info`, `needs-tech-design`,
-   `needs-ui-design`, `needs-spec`, and `ready-for-agent` for `ready`. Take the first one the line maps, in
-   the order `wontfix`, `needs-info`, `needs-tech-design`, `needs-ui-design`, `needs-spec`, `ready`. An item
-   labelled `wontfix` moves to `wontfix` or nowhere: it is already closed, and never goes back to a waiting
-   column. With no `States:` line, or none of the item's states mapped, move nothing and add nothing to the
-   report: a state the line leaves unmapped is a label only, by the team's choice.
-2. **Move it** (**Move an item**) to that katana state.
-3. **Report a move that could not happen.** When the line maps the state but the move leaves the item where
-   it is (the tracker lacks that state, or no transition reaches it), name the item and its katana state in
-   the report.
-
-**An epic** never takes `ready-for-agent`. `build-up-spec` moves it by `wontfix` and its design states
-alone, `needs-tech-design` and `needs-ui-design`. `slice-spec` moves it to `ready` once every ticket is
-published, whatever its labels, when the line maps `ready`.
+**Epics** never carry `ready-for-agent`: `build-up-spec` moves epics only by `wontfix`,
+`needs-tech-design`, or `needs-ui-design`; `slice-spec` moves the epic to `ready` once all tickets are
+published (if `ready` is mapped).

@@ -1,12 +1,10 @@
 # An epic that needs a UI design
 
-Read this at step 5 while the epic is labelled `needs-ui-design`: its UI design is not yet attached, so the
-tickets that touch the UI wait for it. Slicing itself is never held back.
+Applies at step 5 while the epic carries `needs-ui-design` (slicing is not blocked; UI tickets wait on the
+designer):
 
-1. Append `Does this need a UI design? -> needed (the epic is labelled needs-ui-design)`, whatever an
-   earlier line says: the label means no designer has attached the design yet, and the last line holds.
-2. `draft-spec` reads that line with each ticket's breakdown entry, and its label plan adds
-   `needs-ui-design` to a ticket whose entry reads `UI: yes`. A `UI: no` ticket does not get it.
-3. Step 7 publishes a `needs-ui-design` ticket with that label beside its readiness label
-   (`ready-for-agent`, or `needs-info`), and the report lists these tickets: the build waits for the
-   designer, who attaches the design and removes the label.
+1. Append `Does this need a UI design? -> needed (the epic is labelled needs-ui-design)` to `decisions`
+   (overrides earlier lines).
+2. `draft-spec` adds `needs-ui-design` to `UI: yes` tickets only (omitted on `UI: no`).
+3. Step 7 publishes `needs-ui-design` beside `ready-for-agent` / `needs-info` and lists those tickets in
+   the report as waiting on design.

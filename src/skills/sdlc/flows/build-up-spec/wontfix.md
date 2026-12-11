@@ -1,14 +1,9 @@
 # A decision not to do the work
 
-Read this when, in step 4's grilling, the user decides the work will not be done: they reject the idea, or
-settle that it is already covered or out of the product's scope. Only the user's own words decide it,
-never a `(provisional)` answer and never a recommendation: nobody else may reject work.
+Applies when the user explicitly rejects the idea in step 4 (never a recommendation or `(provisional)` line):
 
-1. **Record it.** Append `Will this work be done? -> no (<who answered>)` to the decisions, with the
-   user's reason as they gave it.
-2. **Say why.** For a tracker item, post the reason as a comment (**Comment**): the user's reason, the
-   date, and `Closed as wontfix`.
-3. **Close it.** Label the item `wontfix`, under the name `label-map` gives it (**Labels**, **Update an item**;
-   creating a label the tracker lacks is the user's decision just taken). Then close it in the tracker's
-   closed state, then move it as [moves.md](moves.md) says.
-4. **Stop.** No draft, no preview and no `slice-spec`. Report the comment's link. Free text has no item: report the decision and the reason.
+1. Append `Will this work be done? -> no (<who answered>)` + reason to `decisions`.
+2. For a tracker item: **Comment** reason, date, and `Closed as wontfix`; apply `wontfix` via `label-map`
+   (**Labels**, creating if missing, + **Update an item**); close it; move per [moves.md](moves.md); report
+   comment link.
+3. Stop (no draft, preview, or `slice-spec`; for free text, report decision and reason).

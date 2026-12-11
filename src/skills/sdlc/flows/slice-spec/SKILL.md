@@ -8,157 +8,93 @@ metadata:
 
 # Slice spec
 
-Break an epic into **tickets**: tracer-bullet vertical slices. Each ticket declares the tickets that
-**block** it, and lists the epic's requirements it **covers**. The epic's card and PRD stay as they
-are.
-
-This skill is the flow: it holds the tracker and the quiz; atomic katana skills do the work, and leave
-every question to it.
+Break an epic into tracer-bullet **tickets** (each declaring blockers and covered requirements) without
+editing the epic's card or PRD. Atomic skills draft and score; this flow owns tracker I/O and the quiz.
 
 ## Requirements
 
-- **`survey-area`, `draft-slices`, `draft-spec`, `draft-design` and `wsjf`**, the
-  atomic skills the steps run, and **`issue-tracker`**, whose [contract](../issue-tracker/SKILL.md)
-  operations are named below in bold. Before step 1, check that each is deployed
-  (`.claude/skills/<name>/` or `.agents/skills/<name>/`); when one is missing, stop and name it, with
-  `/setup-katana-skills` to install it.
+- **`survey-area`, `draft-slices`, `draft-spec`, `draft-design`, `wsjf`**, and **`issue-tracker`**
+  ([contract](../issue-tracker/SKILL.md), operations in bold). Verify each is deployed
+  (`.claude/skills/<name>/` or `.agents/skills/<name>/`) before step 1; if missing, stop and name it with
+  `/setup-katana-skills`.
 
 ## Passing results
 
-Short results stay in this conversation, and each skill takes them inline: the epic's card, PRD and
-children, the area notes, the breakdown, the decisions, and the label plan and report `draft-spec`
-returns for each ticket. Only a port a skill writes as a file goes in the **scratch directory**,
-`<tmp>`: `draft-slices`' `output`, `draft-spec`'s `output` and `design` per ticket (`<tmp>/ticket-<n>.md`,
-`<tmp>/design-<n>/`), and `wsjf`'s files. Make it the first time one is needed, with
-`mktemp -d "${TMPDIR:-/tmp}/katana-slice-spec.XXXXXX"`, outside the working tree, and remove it as the
-run ends, however it ends, the `needs-tech-design` stop included.
+Keep short results inline in context (card, PRD, children, area notes, breakdown, `decisions`, label plans,
+grounding reports) and pass every held input inline to each skill. Use a scratch dir `<tmp>`
+(`mktemp -d "${TMPDIR:-/tmp}/katana-slice-spec.XXXXXX"`, created lazily, always deleted on exit including
+early stops) only for file ports: `<tmp>/breakdown.md`, `<tmp>/ticket-<n>.md`, `<tmp>/design-<n>/`, and
+`wsjf` JSON files.
 
-Wherever passed, `area-notes` is what `survey-area` returned, `knowledge-base` the one step 2 found,
-and `label-map` the names `AGENTS.md` / `CLAUDE.md` or the knowledge base give the katana labels.
+Shared values when held: `area-notes`, `knowledge-base`, `label-map` (from `AGENTS.md`/`CLAUDE.md` or KB).
+Default routing: `done` advances; `blocked: <reason>` stops and reports. `decisions` holds
+`<question> -> <answer> (<who answered>)` lines (caller's + quiz edits).
 
-Pass each skill every result this run holds that the skill takes as an input, inline; leave an
-optional input out only while the run holds none.
+## 1. Gather epic
 
-A step lists only the results it routes itself: otherwise `done` goes on to the next step, and any `blocked: <reason>` stops the run and reports it.
+Use the given epic ref, `intake`'s handoff, or the epic in context (reuse context rather than re-fetching);
+resolve the tracker adapter if not yet resolved. Check labels first: if `needs-tech-design` (via
+`label-map`), stop and name `/build-up-spec <epic id>` for an engineer to settle the design.
 
-The **decisions** hold every answer a gate settles, one line each:
-`<question> -> <answer> (<who answered>)`: a caller's answers when it handed the epic on, then the
-quiz's edits.
+Keep caller's `area-notes` and `decisions`. Read card + comments (**Fetch an item**), PRD (**Epic PRD**,
+or [no-prd.md](no-prd.md) if absent), and existing children (they count toward coverage; propose only new
+tickets beside them). Done when design is agreed and card, PRD, and children are read.
 
-## 1. Gather the epic
+## 2. Survey area
 
-Work from the epic reference the user gave, the epic `intake` handed on, or the epic published earlier in
-this conversation, already in context. Fetch nothing twice. Resolve the tracker's adapter as `issue-tracker`
-says, unless this conversation already has.
+Skip if caller handed on `area-notes`. Otherwise locate KB (`Knowledge base:` -> `AGENTS.md`/`CLAUDE.md`
+-> `docs/` -> none, noting absence in report) and run `survey-area` (`item`=card).
 
-Read the epic's labels first. An epic labelled `needs-tech-design` (under the name `label-map` gives it) has a design that no engineer has agreed yet. Stop before drafting any
-slice, say so, and name the next step: `/build-up-spec <epic id>`, run by the engineer who fills in the
-design.
+## 3. Draft breakdown
 
-Keep the area notes and the decisions `intake` or `build-up-spec` handed on. Then read:
+Run `draft-slices` with card, PRD, children, `area-notes`, `decisions`, and `output=<tmp>/breakdown.md`.
 
-- **The card**: the epic's description, with its comments (**Fetch an item**).
-- **The PRD**: wherever the adapter keeps it (**Epic PRD**): the `# Spec` section of the epic's body,
-  below the card. An epic without one follows [no-prd.md](no-prd.md).
-- **Existing children**: each with its title and description. They count towards coverage, and the
-  breakdown proposes only new tickets beside them.
+## 4. Quiz user
 
-Done when the epic needs no design, and its card, PRD and children are read.
+Show `<tmp>/breakdown.md` as a numbered list — **Title**, **Blocked by**, **Covers** (`none (prefactoring)`
+if none), **Seams** (new ones marked `(new)`), **What it delivers**, **UI** (`yes`/`no`) — plus the
+coverage table highlighting uncovered requirements.
 
-## 2. Survey the area
+Ask:
+- Granularity right (too coarse / too fine)?
+- Blocking edges minimal and accurate?
+- Any tickets to merge or split?
+- Every `(new)` seam necessary?
+- Every requirement covered, or explicitly left uncovered with a reason?
 
-When a caller handed on area notes, run no `survey-area`: they cover the area.
-Otherwise, find the knowledge base: the `Knowledge base:` line in the `## Katana skills` block, else where
-`AGENTS.md` / `CLAUDE.md` says it lives, else a `docs/` directory. With none of them, carry on without one and say so
-in the report. Run `survey-area` with `item` set to the card. Ticket titles and descriptions use
-the knowledge base's vocabulary and respect its recorded decisions.
+Append answers to `decisions` and rerun `draft-slices` until approved. Done when the user approves and
+every requirement is covered or explicitly excluded; from here, ask nothing.
 
-## 3. Draft the breakdown
+## 5. Write tickets
 
-Run `draft-slices` with the card, the PRD, the children, `area-notes`, `decisions` and `output` at
-`<tmp>/breakdown.md`. It writes each ticket with its blocking edges, the requirements it covers, its seams
-and its value test, then the coverage table and every requirement left uncovered.
-
-## 4. Quiz the user
-
-Present the breakdown from `<tmp>/breakdown.md` as a numbered list. For each ticket, show:
-
-- **Title**
-- **Blocked by**: which other tickets (if any) must complete first
-- **Covers**: the requirements it implements, or `none (prefactoring)`
-- **Seams**: where its tests attach, with each new seam marked `(new)`
-- **What it delivers**: the end-to-end behaviour it makes work, to demo when done
-- **UI**: `yes` or `no`
-
-Below the list, show the coverage table (each requirement and its tickets), marking any uncovered one.
-
-Ask the user:
-
-- Does the granularity feel right? (too coarse / too fine)
-- Are the blocking edges correct: does each ticket only depend on tickets that genuinely gate it?
-- Should any tickets be merged or split further?
-- Is each new seam needed, or can a listed seam reach the behaviour?
-- Is every requirement covered where it should be? An uncovered one needs either a ticket or the
-  user's decision to leave it uncovered, with the reason.
-
-Append each answer to the decisions and run `draft-slices` again, so the next breakdown carries the
-edit. Iterate until the user approves the breakdown.
-
-Done when the user has approved the breakdown, and every requirement is covered or has been
-explicitly left uncovered. From here the run asks nothing.
-
-## 5. Write the tickets
-
-Append `Generate a formal model of this design? -> no (the epic's design is agreed)` to the decisions.
-While the epic is labelled `needs-ui-design`, read [ui-design.md](ui-design.md). For each approved
-ticket `<n>`, run `draft-spec` with `level` set to `issue`, `slice` set to its entry of the breakdown,
-`parent-prd` to the PRD, `decisions`, `area-notes`, `label-map`, `links` to `Epic: <epic link> · Spec: <PRD link>` (only `Epic:`
-without a PRD link), `current-labels` empty, `available-labels` to the epic's target's labels
-(**Labels**), `output` at `<tmp>/ticket-<n>.md` and `design` at `<tmp>/design-<n>/`. Each acceptance criterion cites a requirement the
-ticket covers (`AC2 (R5)`), is false at the commit the implementer starts from, and sits under an
+Append `Generate a formal model of this design? -> no (the epic's design is agreed)` to `decisions`. If
+epic carries `needs-ui-design`, read [ui-design.md](ui-design.md). For each ticket `<n>`, run `draft-spec`
+(`level=issue`, `slice`, `parent-prd`, `decisions`, `area-notes`, `label-map`,
+`links=Epic: <epic link> · Spec: <PRD link>` or `Epic:` only without PRD, `current-labels=""`,
+`available-labels` via **Labels**, `output=<tmp>/ticket-<n>.md`, `design=<tmp>/design-<n>/`). Done when
+every ticket is drafted with each covered `R` cited (`AC2 (R5)`), false at start commit, and under an
 approved seam.
 
-Done when every approved ticket has a draft, each requirement it covers is cited by a criterion, and each
-criterion sits under a seam.
+## 6. Score tickets
 
-## 6. Score the tickets
-
-Apply `wsjf`'s value test to each ticket, as the breakdown records it: _if this shipped alone, would
-someone gain measurable value?_ A **task** (prefactoring, expand and migrate batches, walking skeletons)
-fails it, and `draft-spec` wrote `Inherits <epic>'s priority.` in its `## WSJF` section.
-
-For the tickets that pass, first **fetch the reference items** through `issue-tracker`: the open issues
-in the `WSJF scope:` line's scope (read where [Tracker lines](../issue-tracker/SKILL.md#tracker-lines)
-says it lives; with no line, the epic's target), with their descriptions (**Search**). Write them to
-`<tmp>/reference-items.json` and all the passing tickets to `<tmp>/targets.json`, and run `wsjf` once,
-with the level `issue`, today's date and `output` at `<tmp>/wsjf.json`. `blocked: missing reference items` means the scope holds no
-open issue: say so, and publish the tickets without a score.
-
-Blocking edges decide what can start; WSJF orders only the unblocked tickets.
+Apply `wsjf`'s value test per breakdown (tasks keep `Inherits <epic>'s priority.`). For passing tickets,
+**Search** open issues in `WSJF scope:` ([Tracker lines](../issue-tracker/SKILL.md#tracker-lines), default
+epic's target), write `<tmp>/reference-items.json` and `<tmp>/targets.json`, and run `wsjf` once
+(`level=issue`, today's date, `output=<tmp>/wsjf.json`). On `blocked: missing reference items`, note no
+open issues and publish unscored.
 
 ## 7. Publish
 
-Nothing is previewed or asked. Publish in dependency order, blockers first. Each ticket takes the labels
-its label plan adds, except that a ticket whose criteria keep a placeholder, or
-whose `<tmp>/design-<n>/design.md` lists an open choice (a provisional design choice: recommended, not settled), is published
-`needs-info` instead of `ready-for-agent`. A `missing` label follows [labels.md](labels.md).
+No preview. Publish blockers first. If a ticket has placeholder criteria or an open choice in
+`<tmp>/design-<n>/design.md`, label `needs-info` instead of `ready-for-agent`. Handle missing labels per
+[labels.md](labels.md).
 
-- **Create an item** for each ticket, in the epic's target, with the epic as its parent, the
-  blockers' ids as blocked by, and the labels, then move it as [moves.md](moves.md) says. Each
-  ticket's description carries the WSJF block `wsjf` returned for it.
-- **The epic**, once every ticket is published: move it to `ready`, as [moves.md](moves.md) says.
-- **Cold-start anchors**: write each anchor's WSJF block into the anchor's current description
-  (**Update an item**), with `wsjf`'s `upsert` script.
-- **While no tracker tool is reachable**: hand back every ticket as text, with its `Blocked by:` line.
+- **Create an item** per ticket (parent=epic, blockers, labels, WSJF block), then move per
+  [moves.md](moves.md).
+- Move the epic to `ready` per [moves.md](moves.md) once all tickets are published.
+- Write any cold-start anchor WSJF blocks (**Update an item** via `wsjf`'s `upsert` script).
+- If tracker is unreachable, return pasteable tickets with `Blocked by:` lines.
 
-Then report each ticket's link, the **frontier** (**Frontier**): the tickets with no open
-blocker. Then list:
-
-- the `needs-info` tickets, each with the placeholders or open choices that made it so;
-- each item a move left in place, with its katana state;
-- the corrections each ticket's report lists;
-- the scored tickets ranked, from `<tmp>/wsjf.json`, in the form `wsjf`'s "Showing a result" section
-  (`callers.md`) gives, with the problems it listed;
-- every requirement left uncovered, with its reason.
-
-Done when every ticket has been published or handed back, and the report has been shown.
+Report: ticket links, **Frontier**, `needs-info` tickets (with placeholders/open choices), failed moves
+(item + state), grounding corrections, WSJF rankings (`callers.md` format + problems), and uncovered
+requirements with reasons. Done when every ticket is published or handed back with the report.

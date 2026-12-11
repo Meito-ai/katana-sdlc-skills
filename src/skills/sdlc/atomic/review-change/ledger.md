@@ -1,7 +1,6 @@
 # Ledger
 
-The ledger is markdown with one fixed block per finding, and [`scripts/ledger.mjs`](scripts/ledger.mjs) is
-the only thing that writes or reads it:
+[`scripts/ledger.mjs`](scripts/ledger.mjs) owns reading, writing, and validating the ledger format:
 
 ```
 # Review ledger
@@ -16,18 +15,15 @@ Outcome: accepted | revision needed | decision needed
 - Decision needed: yes | no
 - Location: <path>:<line> | <path>:<start>-<end>
 - Summary: <one line>
-- Evidence: <one line: the code, and the spec line or rule it cites>
+- Evidence: <one line: code + cited spec/rule>
 - Status: none | fixed | answered | escalated
-- Reason: <the implementer's reason, empty when none>
+- Reason: <implementer's reason, or empty>
 - Verdict: open | closed
-- Round: <the round that set the verdict>
+- Round: <round that set the verdict>
 ```
 
-`Outcome` is the one line a caller routes on, and the script computes it from the findings: `decision
-needed` when an open finding is marked `Decision needed: yes`, otherwise `revision needed` when an open
-`Important` finding remains, otherwise `accepted`. A finding is open when its `Verdict` is `open`. `parse`
-recomputes the outcome and rejects a line that disagrees; a ledger written before the line existed has
-none, and `parse` accepts it.
+`Outcome` (computed by `ledger.mjs` from `Verdict: open` findings): `decision needed` if any open finding
+has `Decision needed: yes`, else `revision needed` if any open `Important` finding remains, else `accepted`.
 
-`Status` and `Reason` are the implementer's; `Verdict` and `Round` are the reviewer's. A first round
-writes the implementer's columns blank; a re-review copies them as it found them.
+Ownership: implementer owns `Status` and `Reason` (blank in round 1, copied verbatim in re-reviews);
+reviewer owns `Verdict` and `Round`.

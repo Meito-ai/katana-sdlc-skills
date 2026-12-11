@@ -1,7 +1,5 @@
 # Missing labels
 
-Read this at step 7 when a ticket's label plan lists a label as `missing`: a label a ticket is about to
-get, `ready-for-agent` and `needs-info` included, that the epic's target lacks.
-
-Nobody is asked: create each missing label (**Labels**) before the first ticket, and name it in the
-report.
+Applies at step 7 when a ticket's label plan lists any `missing` label (including `ready-for-agent` or
+`needs-info`). Do not ask: create each missing label (**Labels**) before creating the first ticket, and
+list created labels in the report.

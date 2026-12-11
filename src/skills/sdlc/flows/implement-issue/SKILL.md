@@ -8,167 +8,138 @@ metadata:
 
 # Implement issue
 
-Take one **issue**, fetched or pasted in `draft-spec`'s template, to an open PR. It is the contract: its
-seams are the testing seams, its criteria what the build makes true.
-
-Every step except the tracker, the branch, the gate and the review loop is an atomic katana skill, which
-leaves every question to this flow.
+Take one **issue** (fetched or pasted in `draft-spec`'s template) to an open PR. Its seams are the testing
+seams; its criteria define done. Atomic katana skills execute each step; this flow owns tracker I/O, branch
+setup, gates, and fix rounds.
 
 ## Requirements
 
-- **`check-ready`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`
-  and `open-pr`**, the steps' atomic skills. Before step 1, verify each is deployed
-  (`.claude/skills/<name>/` or `.agents/skills/<name>/`); if any is missing, stop and name it with
+- **`check-ready`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`,
+  `open-pr`**, and **`issue-tracker`** (operations named in bold; resolve adapter before first call; when
+  unreachable, issue arrives and design leaves as text). Verify each is deployed
+  (`.claude/skills/<name>/` or `.agents/skills/<name>/`) before step 1; if missing, stop and name it with
   `/setup-katana-skills`.
-- **`issue-tracker`**: every tracker read and write is an operation of its contract, named below in bold,
-  resolved as it says before the first. When no tracker tool is reachable, the issue arrives and the
-  design leaves as text.
-- **When installed:** `bare-clone-workflow`; `visual-pr` for `open-pr`.
+- **When installed:** `bare-clone-workflow`; `visual-pr` (used by `open-pr`).
 
-This skill invokes no upstream skill directly: `build-issue` brings `tdd` and `diagnosing-bugs`, and
-`draft-design` brings `codebase-design`, each in its own `apm.yml`.
+(`build-issue` brings `tdd` + `diagnosing-bugs` and `draft-design` brings `codebase-design` via their own
+`apm.yml`.)
 
-## Bindings and routing
+## Bindings & routing
 
-Pass session-scoped inputs — the fetched issue, PRD, acceptance criteria, blockers, approved design and
-settled `decisions` (`<question> -> <answer> (<who answered>)` lines) — inline in context rather than
-writing intermediate files.
-
-Reserve the branch-scoped [run folder](#run-folder), `<run>`, for artifacts that outlive a turn or need
-file/directory ports: `<run>/model/`, `<run>/verify-change.md`, `<run>/evidence/`,
-`<run>/review-change-<n>.md`, `<run>/review-change-<n>.commit`, `<run>/address-findings-<n>.md` and
+Pass session inputs inline in context (issue, PRD, criteria, blockers, approved design, settled
+`decisions` as `<question> -> <answer> (<who answered>)` lines). Use the branch-scoped [Run folder](#run-folder)
+`<run>` only for durable/file ports: `<run>/model/`, `<run>/verify-change.md`, `<run>/evidence/`,
+`<run>/review-change-<n>.md`, `<run>/review-change-<n>.commit`, `<run>/address-findings-<n>.md`, and
 `<run>/open-pr.md`.
 
-Shared values passed when present: `base` (the issue's base); `checks` (the `Checks:` commands); `adrs`
-(accepted ADRs, plus proposed branch ADRs for `review-change` and `address-findings`); `standards`
-(`AGENTS.md` / `CLAUDE.md` and the standards/DoD they name); `label-map`; `knowledge-base` (step 4);
-`tool` (the `Formal model:` line).
+Shared values when present: `base`, `checks` (`Checks:`), `adrs` (accepted ADRs, plus branch-proposed ADRs
+for review/address), `standards` (`AGENTS.md`/`CLAUDE.md` + named standards/DoD), `label-map`,
+`knowledge-base`, `tool` (`Formal model:`).
 
-Steps list only custom routes: otherwise `done` advances to the next step and any `blocked: <reason>`
-stops and reports it. Besides `blocked`, the flow stops only at [the design gate](design-gate.md) and on
-a missing atomic skill; invoking it authorizes the push and PR.
+Default routing: `done` advances; `blocked: <reason>` stops and reports. Apart from `blocked` and missing
+skills, stop only at [the design gate](design-gate.md); invoking this flow authorizes push and PR.
 
-## 1. Read the input
+## 1. Read input
 
-- **An issue** (identifier or URL): fetch it (**Fetch an item**), state its title, and read its labels,
-  comments, parent, blockers and epic's PRD (**Epic PRD**). Pasted text with issue sections is an issue
-  with no tracker to write to.
-- **An epic**: read [epics.md](epics.md).
-- **Free text**: the change it describes.
+- **Issue** (id/URL): **Fetch an item** (state title, read labels, comments, parent, blockers) + **Epic PRD**
+  if under an epic. Pasted issue text runs without a tracker.
+- **Epic**: follow [epics.md](epics.md).
+- **Free text**: change description.
 
-Keep what was read in context (no pickup folder). An issue is a **bug** when it carries a `Severity:`
-line or a `bug` label.
+Keep everything in context. Mark as **bug** if it carries `Severity:` or a `bug` label.
 
-## 2. Check it is ready
+## 2. Check ready
 
-Run `check-ready` passing the item (title, body, labels, comments), PRD (if any), blockers (`<id>:
-<state>` lines, if any), `label-map`, and `ignore-blockers` (blockers the user chose to stack on). Route
-on its result:
+Run `check-ready` with inline item, PRD, blockers (`<id>: <state>`), `label-map`, and `ignore-blockers`
+(user-approved stack overrides):
 
-- `done`: `ready: issue` continues, `ready: epic-as-issue` follows [epics.md](epics.md), and
-  `ready: trivial` follows [trivial.md](trivial.md).
-- `blocked`: stop, naming the next skill as [not-ready.md](not-ready.md) says.
+- `done`: `ready: issue` continues; `ready: epic-as-issue` -> [epics.md](epics.md); `ready: trivial` ->
+  [trivial.md](trivial.md).
+- `blocked`: stop per [not-ready.md](not-ready.md).
 
-## 3. Get onto the issue's branch
+## 3. Branch
 
-One issue, one branch, one PR, from **base** (default branch, stacked blocker's branch, or shared
-integration branch). The current branch **belongs** to the issue when its name carries the key or the
-user says so; with commits ahead of base, read [resuming.md](resuming.md). Otherwise:
+One issue, one branch, one PR from `base` (default branch, stacked blocker branch, or shared integration
+branch). If current branch belongs to this issue (carries key or user confirms) and has commits ahead of
+`base`, follow [resuming.md](resuming.md). Otherwise:
 
-- **Bare-clone layout** (`### Worktrees` in the katana block, or first `git worktree list` line ending in
-  `(bare)`): add the worktree from base with `bare-clone-workflow`, report its path, and stop so work
-  continues there.
-- **Other clones**: with a clean tree, `git switch -c <branch> <base>` from an up-to-date base; otherwise
-  stop, naming the changed files.
+- **Bare-clone** (`### Worktrees` in katana block or `git worktree list` line 1 ends `(bare)`): add
+  worktree from `base` via `bare-clone-workflow`, report its path, and stop to continue there.
+- **Plain clone**: require clean tree (else stop naming dirty files), then `git switch -c <branch> <base>`
+  from up-to-date `base`.
 
-Uncommitted katana block lines travel along (copied into a new worktree) and step 4 commits them.
+Carry uncommitted katana-block edits into the new worktree (step 4 commits them). Branch name per
+`AGENTS.md`/`CLAUDE.md`, else `<prefix>-<key>-<slug>` (`fix` for bugs, `tech`, `doc`, else `feat`;
+lowercase key unless **PR link** parses it from branch name).
 
-Name the branch per `AGENTS.md` / `CLAUDE.md`, else `<prefix>-<key>-<slug>` (`fix` for bugs, `tech`,
-`doc`, else `feat`; lowercase key unless **PR link** reads it from the branch name).
+## 4. Repo facts
 
-## 4. Read the repo facts
+Read from the katana block (fallback `AGENTS.md`/`CLAUDE.md`): `Knowledge base:` (else `docs/`; if none,
+continue and note in PR), `Checks:` (typecheck, single test, full suite), `E2E:`, `Mutation:`, and
+`Formal model:` (overrides TLA+). Record missing check commands per [repo-facts.md](repo-facts.md).
 
-- **Knowledge base**: `Knowledge base:` in the katana block, else where `AGENTS.md` / `CLAUDE.md` says,
-  else `docs/`. With none, continue without one and note it in the PR.
-- **Checks, e2e and mutation**: `Checks:` (typecheck, single test file, full suite), `E2E:` and
-  `Mutation:` in the block, or commands in `AGENTS.md` / `CLAUDE.md`. Record missing ones per
-  [repo-facts.md](repo-facts.md).
-- **Formal model**: `Formal model:` names a tool in place of TLA+.
+## 5. Settle design
 
-## 5. Settle the design
+Run `draft-design` with inline `item`, `level` (`epic` for epic-as-issue), `prd`, `adrs`, `label-map`,
+`decisions`, `tool`, and `model=<run>/model/` when modelling is approved:
 
-Run `draft-design` with `item` (inline issue), `level` (`epic` for an epic built as the issue), `prd`
-(inline, under an epic), `adrs`, `label-map`, `decisions` (once answered), `tool`, and `model` at
-`<run>/model/` when the model answer is `yes`:
+- `done` (`Design: settled`): PR triage line = `Design: settled in <issue>`; go to step 6.
+- `decision needed`: ask formal-model question per [design-gate.md](design-gate.md), append to `decisions`,
+  rerun.
+- `done` (`Design: needed`): run [design-gate.md](design-gate.md); PR triage line =
+  `Design: approved at pickup in <issue>`.
 
-- `done` opening with `Design: settled`: carry `Design: settled in <issue>` as the PR triage line and go
-  to step 6.
-- `decision needed`: ask its formal-model question per [design-gate.md](design-gate.md), record the
-  answer in `decisions`, and rerun `draft-design`.
-- `done` opening with `Design: needed`: hold [the design gate](design-gate.md), then carry
-  `Design: approved at pickup in <issue>` as the PR triage line.
-
-Done when design is settled or the gate has closed.
+Done when design is settled or the gate closes.
 
 ## 6. Build
 
-Run `build-issue` with `issue` (inline), `checks`, `prd` (inline, under an epic), `design` (inline draft
-approved in step 5, when any), `adrs`, `adr-conventions` (`AGENTS.md` / `CLAUDE.md` or the knowledge base
-naming ADR conventions, omitted when the repo keeps no ADRs), `knowledge-base` (omitted when none exists;
-note it in the PR), `base`, and `decisions` (if any):
+Run `build-issue` with inline `issue`, `checks`, `prd`, `design` (if approved in step 5), `adrs`,
+`adr-conventions` (if repo keeps ADRs), `knowledge-base` (if present), `base`, and `decisions`:
 
-- `decision needed`: **back to the gate** with only that change ([design-gate.md](design-gate.md)),
-  record the answer in `decisions`, and rerun `build-issue`; it resumes from its commits.
+- `decision needed`: [back to the gate](design-gate.md#back-to-the-gate) with that choice only, append
+  answer to `decisions`, rerun (resumes from commits).
 
-Done when every criterion except `Repo DoD` passes a test at its seam, any ADRs and doc updates are
-committed, and checks pass (apart from items deferred on a shared integration branch).
+Done when all non-`Repo DoD` criteria pass at their seams, ADRs/docs are committed, and checks pass (apart
+from items deferred on a shared integration branch).
 
 ## 7. Verify
 
-Run `verify-change` with `criteria` (inline acceptance criteria or epic PRD requirements), `base`,
-`output` at `<run>/verify-change.md`, and `evidence` at `<run>/evidence/`.
-
-- `done`: a failing check goes back to step 6 — rerun `build-issue` with `verification` at
-  `<run>/verify-change.md`, then verify again.
-
-Done when a report stamped with `HEAD` shows checks passing.
+Run `verify-change` with inline `criteria` (or epic PRD requirements), `base`,
+`output=<run>/verify-change.md`, and `evidence=<run>/evidence/`. On any failing check, return to step 6
+passing `verification=<run>/verify-change.md`, then re-verify. Done when report stamped with `HEAD` shows
+checks passing.
 
 ## 8. Review
 
-**Round 0.** Run `review-change` with `base`, `verification` at `<run>/verify-change.md`, `issue`, `prd`
-(under an epic), `adrs`, `standards`, and `output` at `<run>/review-change-0.md`. Write `git rev-parse
-HEAD` to `<run>/review-change-0.commit`. Parse ledgers with
-`node <review-change dir>/scripts/ledger.mjs parse --input <path>`.
+- **Round 0**: run `review-change` with `base`, `verification=<run>/verify-change.md`, `issue`, `prd`,
+  `adrs`, `standards`, `output=<run>/review-change-0.md`. Save `git rev-parse HEAD` to
+  `<run>/review-change-0.commit`. Parse ledgers with
+  `node <review-change dir>/scripts/ledger.mjs parse --input <path>` (`<review-change dir>` is where
+  `review-change` is deployed).
+- **Fix rounds**: while any Important finding stays open or a gate decision was built since last review,
+  run up to 3 [fix rounds](fix-rounds.md) (also routes decision-needed findings).
+- **Final verification**: rerun step 7 with `evidence` unless `<run>/verify-change.md` already has evidence
+  stamped with `HEAD`.
 
-**Fix rounds.** While an Important finding stays open, or a gate decision was built since the last
-review, run up to three [fix rounds](fix-rounds.md) (which also route decision-needed findings).
+Done when no non-escalated Important finding stays open (or user chose to open PR with them) and
+`<run>/verify-change.md` holds `HEAD`-stamped evidence.
 
-**Final verification.** When rounds end, run `verify-change` as in step 7 with `evidence`, skipping only
-if `<run>/verify-change.md` already holds evidence stamped with `HEAD`.
+## 9. Open PR
 
-Done when no Important finding remains open except decision-needed ones (or the user chose at the gate to
-open the PR with them) and `<run>/verify-change.md` holds evidence stamped with `HEAD`.
+Run `open-pr` with `base`, `title` (issue title + **PR link** ref), `ledger` (highest
+`<run>/review-change-<n>.md`), `verification=<run>/verify-change.md`, `evidence=<run>/evidence/`,
+`output=<run>/open-pr.md`, `closing-reference` (**PR link**), `triage-line`, `design` (inline if tracker
+unreachable), and `footer` (`Close <id> on merge` when merge cannot auto-close):
 
-## 9. Open the PR
+- `done: <url>`: report URL.
+- `blocked: visual-pr: <reason>`: report and stop (PR stays open).
+- Other `blocked`: hand back branch, base, and `<run>/open-pr.md`.
 
-Run `open-pr` with `base`, `title` (issue title with **PR link** reference), `ledger` at highest
-`<run>/review-change-<n>.md`, `verification` at `<run>/verify-change.md`, `evidence` at
-`<run>/evidence/`, `output` at `<run>/open-pr.md`, `closing-reference` (**PR link**: `Closes #<n>`, …),
-`triage-line` (`Design: settled in <issue>` or `Design: approved at pickup in <issue>`), `design` (inline
-approved design while no tracker tool is reachable), and `footer` (`Close <id> on merge` when merge
-cannot close the item):
-
-- `done: <url>`: report that URL.
-- `blocked: visual-pr: <reason>`: report it and stop, leaving the PR open.
-- Any other `blocked`: also hand back the branch, its base and `<run>/open-pr.md` to paste.
-
-Done when the PR is open (or branch handed back) and its description matches `HEAD`.
+Done when PR is open (or branch handed back) with description matching `HEAD`.
 
 ## Run folder
 
-`<run>` is `<git-dir>/katana/<branch>/` (`git rev-parse --path-format=absolute --git-dir`, `/` nesting),
-created with `mkdir -p` before the first disk port. Keeping ports outside the working tree keeps
-`git status` clean for `verify-change`, `review-change` and `address-findings`.
-
-It outlives the session so resumed runs find review rounds, reviewed commit SHAs and e2e evidence there.
-A bare clone removes it with the worktree; in a plain clone `branch-shutdown` removes it with the branch.
+`<run>` = `<git-dir>/katana/<branch>/` (`git rev-parse --path-format=absolute --git-dir`), created with
+`mkdir -p` before the first disk port. Outside the working tree so `git status` stays clean; persists
+across sessions for review rounds, `.commit` SHAs, and e2e evidence. Removed with bare worktree, or by
+`branch-shutdown` in plain clones.

@@ -1,20 +1,14 @@
 # Writing the issue
 
-Read in step 7, item 3, of `SKILL.md`.
+Applies in step 7, item 3:
 
-- For an item updated in place, first post its original title and description as a comment
-  (**Comment**: `Original before bug-intake, <date>`).
-- **Create an item** or **Update an item**: title, body, target, labels and related items. Then move
-  it by its `ready-for-agent` or `needs-info` label, as [moves.md](moves.md) says.
-- Post the triage notes step 6 wrote (**Comment**).
-- While no tracker tool is reachable: hand back the issue and the notes as text.
+- Updating in place: first **Comment** `Original before bug-intake, <date>` with original title/description.
+- **Create an item** or **Update an item** (title, body, target, labels, relations), then move per
+  [moves.md](moves.md).
+- Post step 6 triage notes (**Comment**).
+- If tracker unreachable: return issue and notes as pasteable text.
 
 ## The report
 
-Beside the links, the report lists:
-
-- any label left off;
-- a move left in place: the item and its katana state, as [moves.md](moves.md) says;
-- the corrections `draft-spec`'s report lists;
-- the WSJF score from `<tmp>/wsjf.json`, in the form `wsjf`'s "Showing a result" section (`callers.md`)
-  gives, with the problems it listed.
+Include links plus: omitted labels, failed moves (item + state per [moves.md](moves.md)), `draft-spec`
+grounding corrections, and WSJF score (`wsjf` `callers.md` format + problems).

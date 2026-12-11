@@ -9,81 +9,59 @@ description: "Score and rank work by WSJF (Weighted Shortest Job First): cost of
 
 | Input | Question | Higher means |
 |---|---|---|
-| **BV**: User or Business Value | how much value does it deliver? | more value |
-| **RR/OE**: Risk Reduction / Opportunity Enablement | what risk does it remove, what does it unlock? | more risk removed or more unlocked |
-| **TC**: Time Criticality | how fast does the value decay with delay? | must happen sooner |
-| **Size** | how much effort? | bigger job |
+| **BV** (User/Business Value) | How much value delivered? | More value |
+| **RR/OE** (Risk Reduction / Opportunity Enablement) | What risk removed or work unlocked? | More risk removed / unlocked |
+| **TC** (Time Criticality) | How fast does value decay with delay? | Must happen sooner |
+| **Size** | How much effort? | Bigger job |
 
-Cost of Delay is the value lost while the job waits. This skill estimates that loss **relatively**: every
-input is a Fibonacci value `1 · 2 · 3 · 5 · 8 · 13 · 20` judged against the other items in a **reference
-set**, rather than in isolation. Value and urgency multiply, so a job with no value has no cost of delay
-however urgent it looks.
-
-The agent judges the four inputs; [`scripts/wsjf.mjs`](scripts/wsjf.mjs) does every calculation,
-validation, ranking and block edit: every CoD, WSJF and rank comes from the script.
-
-This skill scores and ranks the files it is given. Its caller passes the items in as files
-and writes the result back where the items live, showing it and writing each block as
-[callers.md](callers.md) says.
+Score each input **relatively** on Fibonacci `1 · 2 · 3 · 5 · 8 · 13 · 20` against a reference set. The
+agent judges the four inputs; [`scripts/wsjf.mjs`](scripts/wsjf.mjs) computes CoD/WSJF, validates, ranks,
+and builds blocks. Callers display results and persist blocks per [callers.md](callers.md).
 
 ## Inputs
 
-Every input is explicit. A missing required input ends the skill with `blocked: missing <input>`.
-
-- **`targets`** (required): the path of a JSON file, `[{ "id", "title", "description" }]`: the items
-  to score. An item not stored anywhere yet carries a key of the caller's choosing as its `id`. Several
-  targets are scored in one run, against each other as well as the reference set.
-- **`level`** (required): `epic` or `issue`. A ranking compares like with like: epics with epics, issues
-  with issues, every issue type in one set. One run scores one level.
-- **`reference-items`** (required): the path of a JSON file, `[{ "id", "title", "description" }]`:
-  the open items at that level in the caller's scope. Those whose description carries a `## WSJF` block
-  are the scored references; the others are candidates for anchors. Done items are the caller's to
-  leave out: their delay has stopped costing anything.
-- **`today`** (required): the date as `YYYY-MM-DD`. The skill reads no clock, so a rerun scores the same.
-- **`overrides`** (optional): the path of a JSON file, `{ "<id>": { "bv"?, "rroe"?, "tc"?, "size"? } }`:
-  inputs a person set after seeing an earlier result. An overridden input is used as given, with the
-  rationale `set by the caller`, and the rest of the item is scored around it.
+- **`targets`** (required): JSON file path, `[{ "id", "title", "description" }]` (caller-chosen `id` if
+  unsaved). Multiple targets score together against the reference set.
+- **`level`** (required): `epic` or `issue` (one level per run).
+- **`reference-items`** (required): JSON file path, `[{ "id", "title", "description" }]` of open items at
+  `level` (exclude done items). Items with `## WSJF` are scored references; others are anchor candidates.
+- **`today`** (required): `YYYY-MM-DD` (use this date so reruns stay deterministic).
+- **`overrides`** (optional): JSON file path, `{ "<id>": { "bv"?, "rroe"?, "tc"?, "size"? } }`. Used as
+  given with rationale `set by the caller`; score remaining inputs around them.
 
 ## Outputs
 
-- **`output`** (required): the path the result is written to, chosen by the caller.
+- **`output`** (required): destination JSON file path.
 
-Writes its ports only on `done`, overwriting any file there, and no other file. Data between its own
-steps goes to the script on stdin.
+Writes its ports only on `done`, overwriting any file there, and no other file. Pipe intermediate JSON on
+stdin.
 
 ## Results
 
-Ends with exactly one result, as the last line of its reply.
+Ends with exactly one result on the last line of the reply.
 
-- `done`: `done: <output>`. The file holds, for each target, the four inputs with a rationale each, CoD,
-  WSJF, rank and block; the problems found; and the proposed anchors.
-- `decision needed`: none. A choice that has no answer in the inputs (which anchors to
-  propose, which reference an input is judged against) is made by the rules below and named in the
-  result, so the caller's person can overrule it with `overrides`.
+- `done`: `done: <output>`.
+- `decision needed`: none — anchor picks and reference choices follow the rules below; people overrule via
+  `overrides`.
 - `blocked`: `blocked: <reason>`:
-  - `blocked: missing targets`, `missing level`, `missing today`, `missing output`, or
-    `missing reference items` for an input that is absent or an empty list.
-  - `blocked: output overwrites <input>` when `output` is the path of one of the input files.
-  - `blocked: <input> is malformed: <why>` for a file that is not the shape above, a `level` that is not
-    `epic` or `issue`, or a target the value test fails (see [What gets scored](#what-gets-scored)).
+  - `missing targets`, `missing level`, `missing today`, `missing output`, or `missing reference items`
+    (absent or empty list).
+  - `output overwrites <input>` when `output` equals any input path.
+  - `<input> is malformed: <why>` (bad JSON/shape, invalid `level`, or a target failing the value test:
+    `targets is malformed: <id> is a task`).
 
 ## What gets scored
 
-Anything that delivers value on its own:
-
-- **Epics.** An epic is a project or a parent item, as the caller defines it.
-- **Issues** that pass the **value test**: _"if this shipped alone, would someone gain measurable
-  value?"_ Any type passes: product, tech or compliance work (see [type-hints.md](type-hints.md)), or a
-  **bug fix**, which makes behaviour that is broken today work again (see its [Bug](type-hints.md#bug) hint).
-- **Tasks** fail the value test: they deliver value only as part of their epic, so they get no score
-  and inherit its priority. A target that fails the test is `blocked: targets is malformed: <id> is a
-  task`, so the caller sorts tasks out before it calls.
+- **Epics**: parent items/projects as defined by caller.
+- **Issues** passing the **value test** (_"if shipped alone, would someone gain measurable value?"_):
+  product, tech, compliance, or **bug fixes** ([type-hints.md](type-hints.md),
+  [Bug](type-hints.md#bug)).
+- **Tasks** fail the value test (inherit epic priority) -> `blocked: targets is malformed: <id> is a task`.
 
 ## The block
 
-Each scored item carries this section at the end of its description, after `Success measures / DoD`
-in an outcome-framed epic. The stored blocks _are_ the reference set: a score nobody writes back is
-lost to the next run.
+Placed at the end of an item's description (after `Success measures / DoD` on framed epics); stored blocks
+form the reference set for future runs:
 
 ```markdown
 ## WSJF
@@ -93,93 +71,69 @@ lost to the next run.
 | 8 | 3 | 5 | 55 | 5 | 11.0 | 2026-10-24 |
 ```
 
-The script reads only the four inputs and the date, and recomputes CoD and WSJF from them.
-
 ## Steps
 
-`<skill-dir>` is the directory holding this `SKILL.md`, wherever the harness installed it.
+`<skill-dir>` is the directory holding this `SKILL.md`.
 
-### 1. Check the inputs
+### 1. Validate
 
-A missing required input, an empty `reference-items`, or a malformed file ends the run with the matching
-`blocked` result. When `output` is the path of `targets`, `reference-items` or `overrides`, the run
-ends `blocked: output overwrites <input>`.
+Check required inputs, non-empty `reference-items`, JSON shapes, `level`, value test, and path collisions
+(`output` vs inputs); stop on first `blocked` condition above.
 
 ### 2. Reference set
-
-Run the references through the script:
 
 ```bash
 node <skill-dir>/scripts/wsjf.mjs rank --input <reference-items> --today <today> --format json
 ```
 
-It returns the scored references ranked, the unscored ones, and the malformed blocks. List in the
-result's `problems`, each with the item's id:
-
-- a **malformed** block, named; it stays out of the set;
-- a **stale** reference, scored over 90 days before `today`;
-- a **past-dated** reference: a description that names a fixed date earlier than `today`.
-
-A reference keeps its scores. A stale one is listed so that the caller can rank the backlog afresh.
+Record in `problems` (with `id`): `malformed` blocks (excluded from set), `stale` (>90 days before
+`today`), and `past-dated` (description names a fixed date earlier than `today`). Keep existing scores on
+references.
 
 ### 3. Cold start
 
-Fewer than 3 scored references: propose **anchors** before scoring the targets, as
-[cold-start.md](cold-start.md) says.
+Fewer than 3 scored references -> propose anchors per [cold-start.md](cold-start.md) before scoring targets.
 
 ### 4. Score
 
-For each of BV, RR/OE, TC and Size, pick a Fibonacci value **anchored on a reference** ("BV 8: about
-the value of ENG-12, more than ENG-7") and checked against the bands in [rubric.md](rubric.md). Write a one-line
-rationale per input that names its reference.
+For each input (BV, RR/OE, TC, Size), pick a Fibonacci value **anchored on a reference** and checked
+against [rubric.md](rubric.md), with a one-line rationale naming its reference:
 
-- Use the hints for the item's type in [type-hints.md](type-hints.md): product, tech or compliance, read
-  from its description (a stated type, or the KPI, metric or obligation it names), or the Bug hint for a
-  bug fix.
-- **Size** is relative effort on the same scale. An estimate in the description (points, days) places
-  the item among the references, rather than being copied over as a number.
-- **1 is the floor**, and several items may share it. A target clearly smaller than the current 1 in
-  a column scores 1; say so in its rationale, and list in the problems that a re-score of the backlog
-  would spread the scale.
-- An input in `overrides` is not judged: it is used as given.
+- Apply [type-hints.md](type-hints.md) (product, tech, compliance from stated type/KPI/obligation, or Bug).
+- **Size**: relative effort; use description estimates (points/days) only to place among references.
+- **Floor = 1**: shared allowed. If clearly smaller than current 1, score 1, note it in rationale, and add a
+  `floor` problem suggesting a backlog re-score.
+- Use `overrides` verbatim.
 
-Every input of every target has a value and a rationale before step 5.
+Done when every input of every target has a value and a rationale.
 
-### 5. Rank
+### 5. Rank & blocks
 
-Add the targets with their scores and `"target": true` to the references JSON, and run `rank` again by
-piping it in. It is passed on stdin and not saved to a file:
+Combine references + targets (`"target": true`) and pipe to `rank` (tie-break: smaller Size, then higher
+TC), then build each target's and anchor's block:
 
 ```bash
 node <skill-dir>/scripts/wsjf.mjs rank --today <today> --format json <<'JSON'
-[ ...the references and the scored targets... ]
+[ ...references and scored targets... ]
 JSON
-```
-
-Ties go to the smaller Size, then the higher TC. Build each target's block, and each anchor's:
-
-```bash
 node <skill-dir>/scripts/wsjf.mjs block --bv N --rroe N --tc N --size N --scored <today>
 ```
 
-### 6. Write the result
+### 6. Write output
 
-Write the result to `output`:
+Write JSON to `output`, then return `done: <output>`:
 
 ```json
 {
-  "targets": [
-    {
-      "id": "…", "bv": 13, "rroe": 8, "tc": 5, "size": 13, "cod": 105, "wsjf": 8.1,
-      "rank": 1, "of": 4, "provisional": false,
-      "rationale": { "bv": "…", "rroe": "…", "tc": "…", "size": "…" },
-      "block": "## WSJF\n<!-- katana:wsjf:v1 -->\n…"
-    }
-  ],
+  "targets": [{
+    "id": "…", "bv": 13, "rroe": 8, "tc": 5, "size": 13, "cod": 105, "wsjf": 8.1,
+    "rank": 1, "of": 4, "provisional": false,
+    "rationale": { "bv": "…", "rroe": "…", "tc": "…", "size": "…" },
+    "block": "## WSJF\n<!-- katana:wsjf:v1 -->\n…"
+  }],
   "problems": [{ "id": "…", "kind": "malformed | stale | past-dated | weak-anchor | missing-severity | floor", "detail": "…" }],
-  "anchors": [ { "id": "…", "…": "the target's fields, scored in the cold start" } ]
+  "anchors": [{ "id": "…", "…": "same shape as target; empty if no cold start" }]
 }
 ```
 
-`anchors` is empty when there was no cold start. `provisional` is true when a weak anchor, or no scored
-reference, put the ranks in doubt. Return `done: <output>`.
+Set `provisional: true` when weak anchors or zero scored references put ranks in doubt.

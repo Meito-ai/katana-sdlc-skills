@@ -1,20 +1,18 @@
 # ORPHANS: what is being discarded
 
-Read this when Step 2d gives a branch the verdict **ORPHANS**: it carries commits and files that exist
-nowhere else. The branch stops until one of the resolutions below is done.
+Applies when Step 2c returns **ORPHANS** (commits/files exist nowhere else). Stop until resolved.
 
-Show exactly what disappears:
+Show what would be lost:
 
 ```bash
 git log --oneline origin/<default-branch>..<branch>
 git diff --name-only origin/<default-branch>...<branch>
-git rev-parse <branch>        # record this SHA in the conversation: it is the recovery handle
+git rev-parse <branch>   # recovery handle
 ```
 
-Then offer three resolutions and let the user pick one:
+Offer three options:
 
-1. **Merge it, or open a PR** — preferred. Re-run the gate afterwards.
-2. **Move the valuable commits elsewhere** (cherry-pick onto another branch), then re-run the gate.
-3. **Discard deliberately** — the user names each listed file and confirms it is meant to go. Name
-   the files individually; a general go-ahead does not authorize this. Only this resolution
-   authorizes `git branch -D` in Step 3e.
+1. **Merge or open a PR** (preferred), then re-run Gate.
+2. **Cherry-pick valuable commits** elsewhere, then re-run Gate.
+3. **Discard deliberately**: user must name each listed file individually (a general yes is not enough).
+   Only this authorizes `git branch -D` in Step 3e.

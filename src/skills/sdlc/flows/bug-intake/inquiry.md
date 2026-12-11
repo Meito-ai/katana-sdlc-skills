@@ -1,46 +1,33 @@
 # The inquiry
 
-Read this in step 6. [SKILL.md](SKILL.md)'s passing of results applies.
+Applies in step 6 ([SKILL.md](SKILL.md) bindings apply).
 
-## The inquiry
+## Build one numbered inquiry
 
-Build one numbered list of every missing fact, each question naming the fact and how to get it, with a
-recommended answer where there is one:
+Collect every missing fact (naming the fact, how to get it, and recommended answer if any):
+- Questions from `reproduce-bug`'s triage notes (`insufficient detail` / `failed`; after `failed`, ask about
+  every condition that may differ from the report, naming any `## Already works` match as likely cause).
+- All criteria placeholders (grouped in one question).
+- Any unsourced expected behaviour (recommend the drafted one).
+- Every `(provisional)` line left in `decisions` (question, options, chosen default).
 
-- every question in `reproduce-bug`'s triage notes after `insufficient detail` or `failed`; after `failed`, a
-  question for every condition that may differ from the report's;
-- every placeholder in the criteria, listed in one question;
-- an unsourced expected behaviour: the behaviour the fix is held to, recommending the drafted one;
-- every `(provisional)` line left in the decisions: its question, its options and the one taken.
+## Ask or post
 
-After a failed reproduction, name any `## Already works` match as the likely cause.
+- **Interactive**: ask in conversation; add answers to `decisions` (replacing `(provisional)` lines) and
+  rerun from step 4 until resolved or user says proceed (publish with placeholders + `needs-info` + notes).
+- **Unattended**: post as triage notes (**Comment**) with `needs-info`.
 
-## Who is asked
-
-**A person runs the flow**: ask the inquiry in the conversation. Their answers go to the decisions,
-a line for a question replacing its `(provisional)` line; then run again from step 4, and ask again for
-any fact still missing, until it is answered or they tell it to proceed. Told to proceed, the flow
-publishes with each gap left as its placeholder and adds `needs-info`, posting the notes as below.
-
-**Nobody runs the flow**: post the inquiry as a comment (**Comment**) and add `needs-info`. The tracker
-handles notifications.
-
-## The notes
-
-Write the inquiry first as the **triage notes**, in the layout of `reproduce-bug`'s,
-opening `## Triage notes` (a confirmed reproduction wrote none: head it
-`**Reproduction:** confirmed, <date>.`), its `**What we still need from you:**` list numbered. Step 7
-posts it.
+**Triage notes format**: `## Triage notes` (after confirmed repro, head with
+`**Reproduction:** confirmed, <date>.`) and a numbered `**What we still need from you:**` list (posted in
+step 7).
 
 ## An answer says it is intended
 
-When a person's answer to the inquiry confirms the behaviour reported is intended, in the conversation or in a reply on a
-resumed run, the work will not be done: end the run here, without drafting or publishing. Only that
-confirmation decides it, never a recommendation, a `(provisional)` line or a failed reproduction.
+Only a person's explicit confirmation (live or resumed reply — never a recommendation, `(provisional)` line,
+or failed repro) closes as `wontfix`:
 
-1. Append `Is the reported behaviour intended? -> yes (<who answered>)` to the decisions.
-2. For a tracker item, post the reason as a comment (**Comment**): the answer's own words, what makes
-   the behaviour intended, the date and `Closed as wontfix`.
-3. Label it `wontfix`, under the name `label-map` gives it (**Labels**, **Update an item**); a person's answer decided it, so create the label when the tracker lacks it. Then close it in the tracker's closed state, then move
-   it as [moves.md](moves.md) says.
-4. Report the comment's link. Free text has no item: report the reason.
+1. Append `Is the reported behaviour intended? -> yes (<who answered>)` to `decisions`.
+2. For a tracker item: **Comment** the answer, why it is intended, date, and `Closed as wontfix`; apply
+   `wontfix` via `label-map` (**Labels**, creating if missing, + **Update an item**); close it; move per
+   [moves.md](moves.md); report comment link.
+3. For free text: stop and report the reason.

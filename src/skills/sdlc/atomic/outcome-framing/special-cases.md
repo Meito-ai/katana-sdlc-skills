@@ -1,17 +1,13 @@
 # Special cases
 
-Read the part that matches the epic in hand.
-
 ## Activity
 
-A **time-boxed container** (a quarter or sprint in the title: `FY27Q1 …`, `Q3 platform work`) is
-Activity whatever it names inside: it holds work rather than delivering anything.
-
-An Activity epic (spike, discovery, UAT) is framed by what it unlocks, the decision or capability the
-epic names; when it names none, the Goal is the placeholder `[add goal]`.
+- **Time-boxed containers** (`FY27Q1 …`, `Q3 platform work`): always Activity; skip and ask which outcomes
+  the work serves (each is its own epic).
+- **Activity epics** (spike, discovery, UAT): frame by the decision or capability unlocked, or `[add goal]`
+  when unstated.
 
 ## Carried sections
 
-A section the original carries after its success measures, such as a score block a caller added, is
-carried through byte-for-byte as the last section. When the rewrite changed the type or the success
-measures, add `Score may be stale: re-score` to `Changed`, since a score rests on them.
+Preserve any section after success measures (e.g. a score block) byte-for-byte at the end. If type or
+success measures changed, add `Score may be stale: re-score` to `Changed`.

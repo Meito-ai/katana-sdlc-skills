@@ -5,183 +5,127 @@ description: "The tracker contract katana skills read and write through. Use whe
 
 # Issue tracker
 
-The katana SDLC skills (`build-up-spec`, `slice-spec`, `bug-intake`, `implement-issue`) never
-name a tracker. Every tracker read and write they make is an **operation** of this contract, and an
-**adapter** performs it on the repo's tracker: a shipped one in [`trackers/`](trackers), or a file the
-host repo keeps. Where the tracker cannot do an operation natively, the adapter applies the operation's
-**text fallback**, and the calling skill's preview shows it exactly as it will be written.
+SDLC flows stay tracker-blind by calling the 12 **operations** below through an **adapter**: a shipped file
+in [`trackers/`](trackers) or a host-repo file. Missing native features use the operation's **text
+fallback**, shown verbatim in previews.
 
 ## Resolve the adapter
 
-Before a run's first operation:
+Before the first operation:
 
-1. **Read the `Tracker:` line**, under `### Issue tracker` in the `## Katana skills` block, or in the
-   local file the block names (see [Tracker lines](#tracker-lines)). Its value is what follows
-   `Tracker:`, without a trailing period:
-   - A name with a shipped adapter `trackers/<name>.md` in this skill's directory (`linear`,
-     `github`, `jira`), or `gitlab (free)` / `gitlab (premium)`: `trackers/gitlab.md`, on that tier.
-   - A path: the host repo's adapter file at that path, from the repo root.
-   - Anything else, or a path with no file: stop before any write, and name the line.
-2. **No `Tracker:` line**: infer the tracker from the `Backlog:` or `WSJF scope:` line. A Linear team
-   or project means `linear`; a GitHub repo (`owner/name`) means `github`. Record the inferred line.
-3. **Nothing to infer**: ask the user, listing every shipped tracker and "other", and record the
-   answer. "Other" needs an adapter first: stop and name `/setup-katana-skills`, which writes one.
-4. **Read the adapter** in full, then run its `## Check`. A failing check means no tracker tool is
-   reachable: every operation of the run becomes text (see [Unreachable](#unreachable)), and the
-   calling skill says which check failed.
-
-Done when the adapter is read and its check has passed or failed.
+1. **Read `Tracker:`** under `### Issue tracker` in `## Katana skills` (or the local file per
+   [Tracker lines](#tracker-lines)), stripping any trailing period:
+   - Shipped name (`linear`, `github`, `jira`, or `gitlab (free)` / `gitlab (premium)`) ->
+     `trackers/<name>.md` (tier selects mode in `trackers/gitlab.md`).
+   - Repo-relative path -> host repo's adapter file.
+   - Unknown or missing file -> stop before writing and name the line.
+2. **No `Tracker:` line**: infer `linear` from a Linear team/project or `github` from `owner/name` in
+   `Backlog:` / `WSJF scope:`, and record it.
+3. **Nothing to infer**: ask the user (shipped trackers + "other") and record it. For "other", stop and
+   name `/setup-katana-skills`.
+4. **Read adapter & run `## Check`**: if Check fails, treat tracker as [Unreachable](#unreachable) and name
+   the failed check.
 
 ## Tracker lines
 
-The **tracker lines** are `Tracker:`, `Backlog:`, `WSJF scope:` and `States:`. A skill
-records one when the user chooses a value or changes a default:
+Lines: `Tracker:`, `States:` (under `### Issue tracker`), `Backlog:` (`### Backlog items`), `WSJF scope:`
+(`### WSJF`). `States: <katana state>=<tracker state>, …` maps `needs-info`, `needs-spec`,
+`needs-tech-design`, `needs-ui-design`, `ready`, and `wontfix`.
 
-- **A local file.** When the block reads `Tracker lines: local, see <file>`, read and write every
-  tracker line in that file's own `## Katana skills` block, under the same subsections, and none in
-  the committed block.
-- **The block.** Otherwise they go in the `## Katana skills` block of `AGENTS.md`, and of `CLAUDE.md`
-  when it exists and never references `AGENTS.md`, creating the block (markers, heading and
-  subsection) where it is missing. `Tracker:` and `States:` go under `### Issue tracker`,
-  `Backlog:` under `### Backlog items`, `WSJF scope:` under `### WSJF`.
-- **A public repo.** Before writing a tracker line into a committed file, ask the code host whether the
-  repo is public (`gh repo view --json visibility`, `glab repo view`). When it is, or the code host
-  can't say, stop and ask where to write it: a local file that agents load and git ignores (such as
-  `CLAUDE.local.md`, or a bare-clone container's `CLAUDE.md`), or the committed file after all. For a
-  local file, write the lines there and `Tracker lines: local, see <file>` under `### Issue tracker`
-  in the block.
-
-`States: <katana state>=<tracker state>, …` maps katana's states (`needs-info`, `needs-spec`,
-`needs-tech-design`, `needs-ui-design`, `ready`, `wontfix`) to the tracker's workflow states.
-
-Leave the change uncommitted.
-
-Done when every tracker line the run chose or changed is written in one place: the local file, or the
-block, after the user chose where on a public repo.
+- **Local file**: if `Tracker lines: local, see <file>` is set, read/write all tracker lines in that file's
+  `## Katana skills` block only.
+- **Committed block**: otherwise write to `AGENTS.md` (and `CLAUDE.md` if it exists without referencing
+  `AGENTS.md`), creating the block/subsections if missing.
+- **Public repo gate**: before writing tracker lines to a committed file, check visibility
+  (`gh repo view --json visibility` / `glab repo view`). If public or unknown, ask whether to use a
+  gitignored local file (e.g. `CLAUDE.local.md` or bare-clone container's `CLAUDE.md`, recording
+  `Tracker lines: local, see <file>` in the committed block) or commit anyway. Leave changes uncommitted.
 
 ## Operations
 
-Each operation names its inputs and outputs, and the text fallback an adapter applies where the
-tracker lacks it. An item's **id** is the tracker's own (`ENG-12`, `#42`, `PROJ-7`); a **target** is
-a team, project or repo, written the way the `Backlog:` line writes it.
+An **id** is the tracker's key (`ENG-12`, `#42`, `PROJ-7`); a **target** matches `Backlog:`.
 
 ### 1. List targets
-
-- **In**: nothing, or a parent target. **Out**: the targets the user can file into.
-- **Fallback**: ask the user to name one.
+- **In**: none or parent target. **Out**: targets available for filing.
+- **Fallback**: ask the user.
 
 ### 2. Fetch an item
-
-- **In**: an id or a URL. **Out**: title, body, state, author, labels, comments, attachments,
-  parent, children, relations (blocked by, blocks, related, duplicate of), and an epic's PRD.
-- **Fallback**: the parent from a `Part of <id>` line, blockers from a `Blocked by: <id>, …` line,
-  related items from a `Related: <id>, …` line, and the PRD from the body's `# Spec` section.
+- **In**: id or URL. **Out**: title, body, state, author, labels, comments, attachments, parent, children,
+  relations (`blocked by`, `blocks`, `related`, `duplicate of`), and epic PRD.
+- **Fallback**: `Part of <id>`, `Blocked by: <id>, …`, `Related: <id>, …`, and `# Spec` section.
 
 ### 3. Search
-
-- **In**: one of: key terms in a target; the epics in a target; the open items at one level (epic or
-  issue) in a target. **Out**: the open items found, each with its id, title, labels and body.
-- **Fallback**: epics are the items labelled `Epic`.
+- **In**: key terms in a target; epics in a target; or open items at one level (`epic`/`issue`) in a target.
+  **Out**: open items (`id`, `title`, `labels`, `body`).
+- **Fallback**: epics are items labelled `Epic`.
 
 ### 4. Create an item
-
-- **In**: title, body, target, labels, parent, related, blocked by, duplicate of. **Out**: the id and
-  link. The state is left at the tracker's default.
-- **Fallback**: a relation the tracker lacks becomes its line (`Part of <id>`, `Blocked by: <id>, …`,
-  `Related: <id>, …`) at the top of the body, after the `Epic:` or `Spec:` line when there is one.
-  Duplicate of: create, then [close as duplicate](#9-close-as-duplicate).
+- **In**: title, body, target, labels, parent, related, blocked by, duplicate of. **Out**: id and link
+  (default state).
+- **Fallback**: prepend missing relation lines (`Part of`, `Blocked by:`, `Related:`) after `Epic:`/`Spec:`.
+  Duplicate: create then [Close as duplicate](#9-close-as-duplicate).
 
 ### 5. Update an item
-
-- **In**: an id, and any of: title, body, labels to add, labels to remove, relations to add.
-  Labels are only ever added or removed one by one; the item's other labels stay.
-- **Fallback**: where the tracker can only replace a body whole, fetch the body, change it, and write
-  all of it back: the WSJF write-back included. Relations as in [Create](#4-create-an-item).
+- **In**: id + any of title, body, labels to add/remove (incremental; keep other labels), relations to add.
+- **Fallback**: whole-body replace = fetch, edit (incl. WSJF), write back; relations as in Create.
 
 ### 6. Comment
-
-- **In**: an id and a body. **Out**: the comment's link.
-- **Fallback**: none needed; every tracker comments.
+- **In**: id, body. **Out**: comment link. **Fallback**: none needed.
 
 ### 7. Labels
-
-- **In**: a target. **Out**: its labels. **Create**: one label, only on the user's yes.
-- **Fallback**: where a label comes into existence by being applied, creating it means applying it to
-  the item being written, and the preview says so.
+- **In**: target. **Out**: its labels. **Create**: one label, only on user's yes.
+- **Fallback**: creating means applying to the written item (note in preview).
 
 ### 8. Epic PRD
-
-- **Read, attach, patch** the PRD of an epic.
-- **Fallback**: the PRD is a `# Spec` section in the epic's body, after the card. The card's `Spec:`
-  line and the PRD's `Card:` line are dropped, since both share one body. Patching it is an
-  [update](#5-update-an-item) of that section.
+- **Read / attach / patch** an epic's PRD.
+- **Fallback**: `# Spec` section in epic body after card (drop card `Spec:` and PRD `Card:` lines); patch
+  via [Update](#5-update-an-item).
 
 ### 9. Close as duplicate
-
-- **In**: the duplicate's id and the original's id.
-- **Fallback**: a `Duplicate of <id>` comment, then close the item.
+- **In**: duplicate id, original id. **Fallback**: comment `Duplicate of <id>`, then close.
 
 ### 10. Frontier
-
-- **In**: an epic. **Out**: its **frontier**: the open children with no open blocker.
-- **Fallback**: children from `Part of <id>` lines, blockers from `Blocked by:` lines.
+- **In**: epic. **Out**: open children with no open blocker.
+- **Fallback**: parse `Part of <id>` and `Blocked by:` lines.
 
 ### 11. PR link
-
-- **In**: an id and the code host (GitHub or GitLab). **Out**: the text a PR (or merge request)
-  description carries to link the item, and whether merging it closes the item on that code host.
-- **Fallback**: where the code host cannot close the item, the caller ends the description with
-  `Close <id> on merge`.
+- **In**: id, code host (GitHub/GitLab). **Out**: link text + whether merging auto-closes the item.
+- **Fallback**: end PR description with `Close <id> on merge`.
 
 ### 12. Move an item
+- **In**: id, katana state. **Out**: new state (from `States:` mapping).
+- **Fallback**: unmapped state or no workflow states -> leave unchanged and report it.
 
-- **In**: an id and a katana state. **Out**: the new state. The adapter sets the tracker state the
-  `States:` line maps the katana state to.
-- **Fallback**: no workflow states, or no mapping for the katana state, moves nothing and says so to
-  the calling flow, which carries on with the state unchanged.
+## Body limit & Unreachable
 
-## Body limit
-
-An adapter may declare `Body limit: <n> characters`. Before a preview, the calling skill counts each
-body it is about to write (an epic's card and PRD together, where they share one body) and warns in
-the preview when one exceeds the limit.
-
-## Unreachable
-
-While no tracker tool is reachable (the check failed, or there is no adapter), the calling skill hands
-the item back as text to paste: every relation as its fallback line, and an epic's PRD as its
-`# Spec` section.
+- **Body limit**: if adapter declares `Body limit: <n> characters`, check each body before preview (card +
+  PRD together when combined) and warn if exceeded.
+- **Unreachable**: when `Check` fails or no adapter exists, return pasteable text with fallback relation
+  lines and `# Spec` PRD.
 
 ## Adapter file
 
-One Markdown file per tracker, the same shape for a shipped adapter and a host repo's:
+Format for shipped (`trackers/<name>.md`, plus a row in `setup-katana-skills`) and custom adapters:
 
 ```markdown
 # <Tracker> adapter
 
-Tool: <the MCP server or CLI, with its minimum version>. Bodies are <format>.
-Body limit: <n> characters
+Tool: <MCP or CLI + min version>. Bodies are <format>.
+Body limit: <n> characters  # optional
 
 ## Check
-<the command or tool call that proves the tool is reachable and signed in, and what success looks like>
+<reachability/auth check and success condition>
 
 ## Epics
 Epic label: <yes|no>
-<how an epic, its children, its blockers and its PRD are represented>
+<epic, children, blockers, and PRD representation>
 
 ## 1. List targets
-**Native.** <the calls>
+**Native.** <calls>
 …
-## 11. PR link
-**Native, with fallback:** <the calls; then what falls back, and how>
 ## 12. Move an item
-**Native, with fallback:** <the calls; what leaves the state unchanged>
+**Native, with fallback:** <calls; fallback behaviour>
 ```
 
-- `Body limit:` is optional.
-- `Epic label: no` when the tracker marks an epic by its type, so `build-up-spec` leaves the `Epic`
-  label off it.
-- Each of the twelve operation headings, numbered as above, opens with `**Native.**`,
-  `**Fallback.**` or `**Native, with fallback:**`.
-
-A new shipped tracker is one adapter file here and one row in `setup-katana-skills`'s tracker table.
+Each of the 12 numbered headings opens with `**Native.**`, `**Fallback.**`, or `**Native, with fallback:**`.
+`Epic label: no` tells `build-up-spec` to omit the `Epic` label.

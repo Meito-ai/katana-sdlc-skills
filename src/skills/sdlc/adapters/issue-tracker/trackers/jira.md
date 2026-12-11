@@ -1,24 +1,19 @@
 # Jira Cloud adapter
 
-Tool: the Atlassian Rovo MCP server, v2 (`https://mcp.atlassian.com/v2/mcp`). Most tools take the
-site's `cloudId`; tools outside the primary set are reached through `discover` and `execute`, and
-`discover` gives their parameters. Bodies are Markdown, which the MCP server converts (the REST API
-would need ADF). Jira Data Center and Server are out of reach.
+Tool: Atlassian Rovo MCP v2 (`https://mcp.atlassian.com/v2/mcp`). Pass `cloudId` to site calls; reach
+secondary tools via `discover` + `execute`. Bodies: Markdown (MCP converts). Data Center/Server unsupported.
 Body limit: 32767 characters
 
 ## Check
 
-Call `atlassianUserInfo` (it returns the signed-in user), then `getAccessibleAtlassianResources`, and
-keep the site's `cloudId` for every later call.
+Call `atlassianUserInfo`, then `getAccessibleAtlassianResources`, and retain `cloudId`.
 
 ## Epics
 
 Epic label: no
 
-An epic is a native `Epic` issue: the issue type marks it, so it carries no `Epic` label. Its slices
-are its children through the `parent` field, and its blockers are `Blocks` links ("is blocked by" on
-the blocked side). The PRD is a `# Spec` section in the epic's description. A target is a project
-key.
+Native `Epic` issue type (no `Epic` label); slices via `parent`; blockers via `Blocks` links; PRD is
+`# Spec` in description. Target: project key.
 
 ## 1. List targets
 
@@ -26,73 +21,61 @@ key.
 
 ## 2. Fetch an item
 
-**Native, with fallback:** the PRD is the description's `# Spec` section. `getJiraIssue` returns
-summary, description, status, labels, `parent`, and `issuelinks`, each with the linked issue's status.
-Comments: `listJiraIssueComments`. Children: `searchJiraIssuesUsingJql` with `parent = <KEY>`.
+**Native, with fallback:** PRD from `# Spec`. `getJiraIssue` (summary, description, status, labels, `parent`,
+`issuelinks` with linked statuses); comments via `listJiraIssueComments`; children via
+`searchJiraIssuesUsingJql` (`parent = <KEY>`).
 
 ## 3. Search
 
-**Native.** `searchJiraIssuesUsingJql`, open meaning `statusCategory != Done`:
-
-- key terms: `project = <KEY> AND statusCategory != Done AND text ~ "<terms>"`;
-- epics: `project = <KEY> AND issuetype = Epic AND statusCategory != Done`;
-- open issues: `project = <KEY> AND issuetype != Epic AND statusCategory != Done`.
+**Native.** `searchJiraIssuesUsingJql` (open = `statusCategory != Done`):
+- Terms: `project = <KEY> AND statusCategory != Done AND text ~ "<terms>"`
+- Epics: `project = <KEY> AND issuetype = Epic AND statusCategory != Done`
+- Open issues: `project = <KEY> AND issuetype != Epic AND statusCategory != Done`
 
 ## 4. Create an item
 
-**Native.** `createJiraIssue` with `projectKey`, `issueType` (`Epic` for an epic; otherwise the
-project's standard type, such as `Task`, or `Bug` for a bug), `summary`, `description`, `parent` (the
-epic's key), and the labels in `additional_fields` as `{"labels": [...]}`: the MCP server documents
-no label parameter, so `discover` `createJiraIssue` and `editJiraIssue` first, and when neither takes
-labels, say so in the preview and leave them off. Relations take a second
-call each, `createJiraIssueLink`: `Blocks` with the blocker as the outward issue, `Relates`, or
-`Duplicate`. `listJiraIssueLinkTypes` gives the site's link type names.
+**Native.** `createJiraIssue` (`projectKey`, `issueType`: `Epic`/`Bug`/standard type, `summary`,
+`description`, `parent`, `additional_fields: {"labels": [...]}`). First `discover` `createJiraIssue` /
+`editJiraIssue` for label support; if unsupported, note in preview and omit. Relations via
+`createJiraIssueLink` (`Blocks` with blocker outward, `Relates`, `Duplicate`; verify names with
+`listJiraIssueLinkTypes`).
 
 ## 5. Update an item
 
-**Native, with fallback:** a description is only ever replaced whole, so fetch it, change it, and
-write all of it back. `editJiraIssue` with the fields to change: `summary`, `description`, `labels`
-(the whole set: read the current labels, then add or remove). Relations: `createJiraIssueLink`.
+**Native, with fallback:** whole-body replace via fetch + `editJiraIssue` (`summary`, `description`, full
+`labels` set: fetch current then add/remove). Relations via `createJiraIssueLink`.
 
 ## 6. Comment
 
-**Native.** `addOrEditJiraIssueComment`. Comments share the 32,767-character limit.
+**Native.** `addOrEditJiraIssueComment` (shares 32,767-char limit).
 
 ## 7. Labels
 
-**Fallback.** Jira has no label tool in the MCP server and no way to create a label on its own: a label
-exists once an issue carries it. List: the union of `labels` over the project's issues
-(`searchJiraIssuesUsingJql` with `project = <KEY> AND labels is not EMPTY`). Create: apply the label to
-the item being written; the preview says the label is new.
+**Fallback.** No label-create tool; labels exist once applied. List: union over
+`searchJiraIssuesUsingJql` (`project = <KEY> AND labels is not EMPTY`). Create: apply on write (note new
+label in preview).
 
 ## 8. Epic PRD
 
-**Fallback.** The PRD is a `# Spec` section in the epic's description, after the card, without the
-card's `Spec:` line or the PRD's `Card:` line. Card and PRD together count against the body limit.
-Read it from the description; attach and patch it by replacing the description (Update).
+**Fallback.** `# Spec` section after card (omit `Spec:`/`Card:`; combined body counts toward limit); read
+from description, attach/patch via Update.
 
 ## 9. Close as duplicate
 
-**Native.** `createJiraIssueLink` of type `Duplicate`, the duplicate as the outward issue, then
-`transitionJiraIssue` to a status in the Done category. Whether the resolution reads "Duplicate"
-depends on the site's workflow.
+**Native.** `createJiraIssueLink` (`Duplicate`, duplicate outward) then `transitionJiraIssue` to a Done
+status.
 
 ## 10. Frontier
 
-**Native.** `searchJiraIssuesUsingJql` with `parent = <EPIC> AND statusCategory != Done`, asking for
-`status` and `issuelinks`; keep the children with no inward "is blocked by" link to an issue whose
-status category is not Done.
+**Native.** `searchJiraIssuesUsingJql` (`parent = <EPIC> AND statusCategory != Done`, with `status` and
+`issuelinks`); keep children with no inward "is blocked by" link to a non-Done issue.
 
 ## 11. PR link
 
-**Native, with fallback:** the issue key in the branch name and at the start of the PR title
-(`<KEY>: <title>`) links a GitHub PR or a GitLab merge request, once the site has the GitHub for Jira
-app or GitLab's Jira integration. Merging closes the item on neither code host by default, so the
-item is closed by hand after the merge.
+**Native, with fallback:** `<KEY>` in branch name and PR/MR title prefix (`<KEY>: <title>`) links via
+GitHub/GitLab Jira integration; merging does not auto-close by default (close manually).
 
 ## 12. Move an item
 
-**Native, with fallback:** `getTransitionsForJiraIssue` lists the transitions open to the issue; call
-`transitionJiraIssue` with the one whose target status is the tracker state the `States:` line maps the
-katana state to. A mapped status no transition reaches from the current one, or no mapping, leaves the
-state unchanged and says so.
+**Native, with fallback:** `getTransitionsForJiraIssue`, then `transitionJiraIssue` to the mapped `States:`
+target status. Unmapped or unreachable transition leaves state unchanged and reports it.

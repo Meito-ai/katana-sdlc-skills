@@ -1,18 +1,14 @@
 # Severity
 
-A bug's `Severity:` line rates what breaks when the bug fires, as the reproduction showed it:
+Rates what breaks when the bug fires (from reproduction), independent of reach:
 
 | Level | Situation |
 |---|---|
-| **Critical** | data is lost or corrupted, access control is bypassed, or the product can't be used at all, with no workaround |
-| **High** | a core workflow fails for whoever reaches it, with no workaround |
-| **Medium** | a workflow fails but a workaround exists, or a feature outside the core workflows fails |
-| **Low** | the result is correct; only its presentation or wording is wrong |
+| **Critical** | Data loss/corruption, access-control bypass, or unusable product; no workaround |
+| **High** | Core workflow fails for whoever hits it; no workaround |
+| **Medium** | Workflow fails with workaround, or non-core workflow fails |
+| **Low** | Correct result; presentation/wording wrong |
 
-The level measures what breaks, and only that. Who hits the bug and how often is its **reach**,
-written beside the level: a Critical bug that one account hits is still Critical, and `wsjf` scores
-the reach as value.
-
-The line reads `Severity: <level>. Reach: <who hits it>. <one-line rationale>.`, for example
-`Severity: High. Reach: every user who exports a report. The export fails and nothing else produces
-the file.`
+Format: `Severity: <level>. Reach: <who hits it>. <one-line rationale>.` (e.g., `Severity: High. Reach:
+every user who exports a report. Export fails with no workaround.`). Reach is scored separately as value in
+`wsjf`.
