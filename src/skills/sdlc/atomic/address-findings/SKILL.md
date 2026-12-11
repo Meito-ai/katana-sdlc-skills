@@ -17,7 +17,7 @@ review round.
 
 - **`ledger`** (required): the path of the findings ledger, in the format `review-change` writes. The
   skill reads it and writes its answers to `output`.
-- **`issue`** (optional): the path of a file holding the issue, with its acceptance criteria.
+- **`issue`** (optional): inline text or path of a file holding the issue, with its acceptance criteria.
 - **`adrs`** (optional): the paths of the ADRs, the accepted ones and those proposed on the branch.
 - **`checks`** (optional): the commands that check the code a fix touches. With none, a fix is committed
   without a check and the reason says so.
@@ -59,7 +59,7 @@ In this order, ending the run at the first that fails:
 
 1. A required input is missing: `blocked: missing <input>`. With no ledger passed, that is
    `blocked: missing ledger`, and with no `output`, `blocked: missing output`.
-2. `output` is the path of one of the inputs (`ledger`, or a path in `issue`, `adrs` or `standards`):
+2. `output` is the path of an input file (`ledger`, or a file path in `issue`, `adrs` or `standards`):
    `blocked: output overwrites <input>`.
 3. `git status --porcelain` lists anything, tracked or untracked, apart from the paths passed to the
    skill and anything inside a passed directory: `blocked: uncommitted changes`.
@@ -69,7 +69,7 @@ In this order, ending the run at the first that fails:
 
 ### 2. Read
 
-Read the ledger, and every path in `issue`, `adrs` and `standards`. The **open findings** are those whose
+Read the ledger, `issue`, and every path in `adrs` and `standards`. The **open findings** are those whose
 `Verdict` is `open`, whatever their `Status`: a finding the reviewer reopened is addressed again. A
 finding whose verdict is `closed` is left alone. A ledger with no open finding is already addressed, and
 the run ends `done` after writing it to `output` with step 4 and an empty update list.

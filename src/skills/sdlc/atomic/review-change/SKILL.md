@@ -25,8 +25,8 @@ When `since` is passed, read [re-review.md](re-review.md) before step 1: it chan
   (see [re-review.md](re-review.md)); without it the run is the first round.
 - **`ledger`** (optional, but `since` needs it): the path of the ledger the previous round wrote, with the
   implementer's `Status` and `Reason` filled in.
-- **`issue`** (optional): the path of a file holding the issue, with its acceptance criteria.
-- **`prd`** (optional): the path of a file holding the PRD of the issue's epic.
+- **`issue`** (optional): inline text or path of a file holding the issue, with its acceptance criteria.
+- **`prd`** (optional): inline text or path of a file holding the PRD of the issue's epic.
 - **`adrs`** (optional): the paths of the ADRs, the accepted ones and those proposed on the branch. The
   caller passes only those two kinds; the skill treats every path it is given as a standard.
 - **`standards`** (optional): the paths of the repo's standards files, such as `CODING_STANDARDS.md`,
@@ -70,7 +70,7 @@ In this order, ending the run at the first that fails:
 
 1. A required input is missing: `blocked: missing <input>`. A `since` without a `ledger` is
    `blocked: missing ledger`, and no `output` is `blocked: missing output`.
-2. `output` is the path of one of the inputs (`verification`, `ledger`, or a path in `issue`, `prd`,
+2. `output` is the path of an input file (`verification`, `ledger`, or a file path in `issue`, `prd`,
    `adrs` or `standards`): `blocked: output overwrites <input>`.
 3. The harness cannot start sub-agents: `blocked: needs sub-agents`. The skill never falls back to
    reviewing in its own context.
@@ -86,7 +86,7 @@ In this order, ending the run at the first that fails:
 
 ### 2. Gather
 
-Read the verification report and every path in `issue`, `prd`, `adrs` and `standards`. Note the diff
+Read the verification report, `issue`, `prd`, and every path in `adrs` and `standards`. Note the diff
 command, `git log <base>..HEAD --oneline` and the changed files.
 
 When neither `issue` nor `prd` was passed, the **Spec axis is skipped**: no Spec reviewer runs, and the

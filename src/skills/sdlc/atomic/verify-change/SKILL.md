@@ -15,9 +15,9 @@ The skill reads the repo and writes one report. A failing check is recorded, for
 
 ## Inputs
 
-- **`criteria`** (required): the path of a file holding the issue's acceptance criteria, one per list
-  item, each starting with its id (`AC1`, `AC2`, ...). It decides which criteria need evidence; the
-  checks and the mutation run do not read it.
+- **`criteria`** (optional; required when `evidence` is passed): inline text or path of a file holding
+  the issue's acceptance criteria, one per list item, each starting with its id (`AC1`, `AC2`, ...). It
+  decides which criteria need evidence; the checks and the mutation run do not read it.
 - **`base`** (optional): the ref the change is measured from, to find the changed code for mutation
   testing. The repo's default branch when absent.
 
@@ -50,8 +50,9 @@ Ends with exactly one result, as the last line of its reply.
 - `decision needed`: none. Every choice the skill meets is settled by an input or by a line of the
   katana block, and what it cannot settle ends the run as `blocked`.
 - `blocked`: `blocked: <reason>`:
-  - `missing <input>`: a required input is absent or unreadable, or no `output` was passed.
-  - `output overwrites <input>`: `output` or `evidence` is the path of one of the inputs.
+  - `missing <input>`: no `output` was passed, or `evidence` was passed without readable `criteria`.
+  - `output overwrites <input>`: `output` or `evidence` is the path of an input file (`criteria`, when
+    passed as a path).
   - `missing Checks line`: the katana block has no `Checks:` line.
   - `uncommitted changes`: the working tree is not clean.
 
@@ -61,9 +62,10 @@ Ends with exactly one result, as the last line of its reply.
 
 In this order, ending the run at the first that fails:
 
-1. A required input is missing: `blocked: missing <input>`. With no `output`, that is
-   `blocked: missing output`.
-2. `output` or `evidence` is the path of one of the inputs (`criteria`): `blocked: output overwrites <input>`.
+1. A required input is missing: `blocked: missing output` with no `output`, or `blocked: missing criteria`
+   when `evidence` is passed without readable `criteria`.
+2. `output` or `evidence` is the path of an input file (`criteria`, when passed as a path):
+   `blocked: output overwrites <input>`.
 3. The katana block has no `Checks:` line, or the line is empty: `blocked: missing Checks line`. The
    checks come from that line alone, whatever the manifests hold.
 4. `git status --porcelain` lists anything, tracked or untracked, apart from the paths passed to the

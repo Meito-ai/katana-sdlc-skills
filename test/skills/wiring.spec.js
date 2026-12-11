@@ -109,6 +109,16 @@ export function findMissingTransitivePicks(requirementsBySkill, pickGraph) {
   return missing;
 }
 
+/** Returns `<name> (<path>)` entries in `setup-katana-skills/skills.md` that do not match an existing published skill. */
+export function findOrphanedSkillTableRows(skillsMd, publishedByName) {
+  const orphans = [];
+  for (const [, name, relPath] of skillsMd.matchAll(/^\| `([a-z0-9-]+)` \| `([^`]+)` \|/gm)) {
+    const skill = publishedByName.get(name);
+    if (!skill || skill.relPath !== relPath) orphans.push(`${name} (${relPath})`);
+  }
+  return orphans;
+}
+
 // ---------------------------------------------------------------------------
 // 2. Upstream union pins in root apm.yml
 // ---------------------------------------------------------------------------
@@ -328,6 +338,21 @@ describe('wiring checker unit tests', () => {
     assert.deepEqual(findMissingTransitivePicks(reqs, graph), ['flow-a -> atomic-z']);
   });
 
+  test('findOrphanedSkillTableRows flags rows whose skill was removed or moved', () => {
+    const md = [
+      '| Skill | `<path>` | Wiring it needs | Available when |',
+      '|---|---|---|---|',
+      '| `draft-design` | `sdlc/atomic/draft-design` | none | always |',
+      '| `triage-design` | `sdlc/atomic/triage-design` | none | always |',
+      '| `draft-design` | `sdlc/flows/draft-design` | none | always |',
+    ].join('\n');
+    const published = new Map([['draft-design', { relPath: 'sdlc/atomic/draft-design' }]]);
+    assert.deepEqual(findOrphanedSkillTableRows(md, published), [
+      'triage-design (sdlc/atomic/triage-design)',
+      'draft-design (sdlc/flows/draft-design)',
+    ]);
+  });
+
   test('findMissingUpstreamUnionPaths flags an upstream skill path missing from root apm.yml', () => {
     const root = [
       'devDependencies:',
@@ -412,6 +437,10 @@ describe('setup-katana-skills table, moved paths and transitive picks', () => {
         `setup-katana-skills/skills.md lacks a row for ${name} at ${relPath}`,
       );
     }
+  });
+
+  test('every row in setup-katana-skills/skills.md points to an existing published skill at its actual path', () => {
+    assert.deepEqual(findOrphanedSkillTableRows(skillsMd, SKILLS_BY_NAME), []);
   });
 
   test('every moved-paths migration maps a gone old path to an existing skill', () => {

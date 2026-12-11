@@ -13,4 +13,4 @@ Read this when `check-ready` ends `blocked`. Each result stops the run, naming w
   name it. Completing it is intake's work: name `/bug-intake <id>` for a bug, `/build-up-spec <id>`
   otherwise.
 
-Design placeholders and `needs-tech-design` never block here: they are step 6's work.
+Design placeholders and `needs-tech-design` never block here: they are step 5's work.

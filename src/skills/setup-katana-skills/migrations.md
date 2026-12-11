@@ -22,6 +22,10 @@ longer exists at the new tags:
 | `sdlc/flows/bare-clone-workflow` | `sdlc/utilities/bare-clone-workflow` |
 | `sdlc/flows/branch-shutdown` | `sdlc/utilities/branch-shutdown` |
 | `sdlc/flows/issue-tracker` | `sdlc/adapters/issue-tracker` |
+| `sdlc/atomic/triage-design` | `sdlc/atomic/draft-design` |
+| `sdlc/atomic/formal-model` | `sdlc/atomic/draft-design` |
+| `sdlc/atomic/record-adrs` | `sdlc/atomic/build-issue` |
+| `sdlc/atomic/update-docs` | `sdlc/atomic/build-issue` |
 
 An entry in any of the three forms in `skills.md` whose `<path>` is in this table is installed all the
 same: it is the skill, at its old path.
@@ -29,8 +33,10 @@ same: it is the skill, at its old path.
 - **Step 2**: list each such entry first, before anything is written: `<old path>` -> `<new path>`,
   with its ref as it stands. The user's yes to the plan covers the rewrite.
 - **Step 5**: Rewrite each entry at an old path to its new path, keeping the entry's form: the `<path>`
-  in its `git:` value, its `path:` value or its string. Its ref moves to setup's with every other entry,
-  and must: the new path does not exist at the tag the old entry pins.
+  in its `git:` value, its `path:` value or its string. When the new path is already pinned in `apm.yml`
+  (as with a merged skill), remove the old path with `apm uninstall` instead of duplicating the entry.
+  Its ref moves to setup's with every other entry, and must: the new path does not exist at the tag the
+  old entry pins.
 
 ## Local skills
 

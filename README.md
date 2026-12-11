@@ -203,10 +203,10 @@ factory.
   ticket moves to the column its labels name, and the epic to `ready` once its tickets are published.
   Adapted from `to-tickets` in `mattpocock/skills` (MIT). Needs `survey-area`, `draft-slices`, `draft-issue`, `wsjf` and `issue-tracker`.
 - **[`implement-issue`](./src/skills/sdlc/flows/implement-issue)** <!-- stamp: ca232740583e --> takes one ready issue to an open PR:
-  it settles the design, builds test-first, updates the docs, verifies the change and reviews it in up
-  to three rounds of fixes. 👤 You approve a design that was not settled, and any choice a review finding
-  needs.
-  Adapted from `implement` in `mattpocock/skills` (MIT). Needs `check-ready`, `triage-design`, `draft-design`, `record-adrs`, `build-issue`, `update-docs`, `verify-change`, `review-change`, `address-findings`, `open-pr` and `issue-tracker`; uses `bare-clone-workflow` and `visual-pr` when installed.
+  it settles the design, builds test-first (with optional ADR and doc commits), verifies the change and
+  reviews it in up to three rounds of fixes. 👤 You approve a design that was not settled, and any choice
+  a review finding needs.
+  Adapted from `implement` in `mattpocock/skills` (MIT). Needs `check-ready`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`, `open-pr` and `issue-tracker`; uses `bare-clone-workflow` and `visual-pr` when installed.
 <!-- flows:end -->
 
 ```mermaid
@@ -307,20 +307,16 @@ skill still works: the agent shows you its `decision needed` and runs it again w
 | [`draft-prd`](./src/skills/sdlc/atomic/draft-prd) <!-- stamp: 5406d1401391 --> | **`decisions`**; `area-notes`, `restatement`, `sources`, `current-card`, `current-prd`, `adrs`, `deferred`, `type`, `epic-label`, `current-labels`, `available-labels`, `label-map` | **`output`**: the card; **`prd`**: the PRD; `design` (a directory), `labels`, `report` | `done: <output>` · `decision needed`: the formal-model question · `blocked: missing design`, `decisions is malformed`, `draft-design: <reason>` | Needs `draft-design` |
 | [`draft-issue`](./src/skills/sdlc/atomic/draft-issue) <!-- stamp: 1236a548d8ad --> | **`decisions`**; `area-notes`, `restatement`, `reproduction`, `triage-notes`, `slice`, `prd`, `links`, `current`, `sources`, `adrs`, `deferred`, `type`, `current-labels`, `available-labels`, `label-map` | **`output`**: the issue; `design` (a directory), `labels`, `report` | `done: <output>` · `decision needed`: a bug between two severities, or the formal-model question · `blocked: missing design`, `decisions is malformed`, `reproduction and slice both passed`, `draft-design: <reason>` | Needs `draft-design` |
 | [`draft-slices`](./src/skills/sdlc/atomic/draft-slices) <!-- stamp: 2bc8a7c34a8a --> | **`card`**; `prd`, `children`, `area-notes`, `decisions` | **`output`**: the breakdown and its coverage | `done: <output>` · `blocked: decisions is malformed` | Adapted from `to-tickets` in `mattpocock/skills` (MIT) |
-| [`draft-design`](./src/skills/sdlc/atomic/draft-design) <!-- stamp: 71208f8950f8 --> | **`item`**; `level`, `prd`, `area-notes`, `adrs`, `decisions`, `tool` | **`output`**: the design draft, open choices included; `model` (a directory) | `done: <output>` · `decision needed`: whether to generate a formal model · `blocked: missing model`, `decisions is malformed`, `missing codebase-design`, `missing formal-model`, `formal-model: <reason>` | Needs `formal-model`. Installs `codebase-design` from `mattpocock/skills` with it |
-| [`formal-model`](./src/skills/sdlc/atomic/formal-model) <!-- stamp: 8205a0a7e755 --> | **`item`**; `area-notes`, `tool` | **`output`**: the report; **`model`** (a directory): the model's files | `done: <output>`, whether the check passes or not · `blocked: no checker for <tool>` | None |
+| [`draft-design`](./src/skills/sdlc/atomic/draft-design) <!-- stamp: 6ed0bbc9db59 --> | **`item`**; `level`, `prd`, `area-notes`, `adrs`, `label-map`, `decisions`, `tool` | Inline `Design: settled` verdict or design draft; `output`, `model` (a directory, required when modelling) | `done` (`done: <output>` with `output`) · `decision needed`: whether to generate a formal model · `blocked: missing model`, `decisions is malformed`, `missing codebase-design`, `no checker for <tool>` | Installs `codebase-design` from `mattpocock/skills` with it |
 | [`outcome-framing`](./src/skills/sdlc/atomic/outcome-framing) <!-- stamp: 11765b82f5c1 --> | **`epic`**; `decisions` | **`output`**: the framed title and card, with what changed | `done: <output>` · `decision needed`: a type or a beneficiary the epic leaves open · `blocked`: an empty `epic`, `decisions is malformed` | None |
 | [`wsjf`](./src/skills/sdlc/atomic/wsjf) <!-- stamp: d7569421062c --> | **`targets`**, **`level`**, **`reference-items`**, **`today`**; `overrides` | **`output`**: each target's scores, rank and block, and the problems found | `done: <output>` · `blocked: missing reference items`, `<input> is malformed: <why>` | None |
 | [`check-ready`](./src/skills/sdlc/atomic/check-ready) <!-- stamp: 57f44b3f2fe0 --> | **`item`**; `prd`, `blockers`, `ignore-blockers`, `label-map`, `decisions`, `area-notes`, `reproduction` | **`output`**: the readiness report | `done: <output>`, its first line `ready: issue`, `ready: epic-as-issue` or `ready: trivial`; for a bug, then `Spec review: required (<reasons>)` or `not required` · `blocked: slice first`, `needs spec`, `needs reproduction`, `open blocker <id>`, `placeholder in criteria`, `needs-info`, `needs ui design`, `unconfirmed current behaviour`, `decisions is malformed` | None |
-| [`triage-design`](./src/skills/sdlc/atomic/triage-design) <!-- stamp: 114ccde88c11 --> | **`issue`**; `prd`, `adrs`, `label-map` | **`output`**: `Design: settled` or `Design: needed`, with the reason | `done: <output>` | None |
 | [`triage-request`](./src/skills/sdlc/atomic/triage-request) <!-- stamp: 2292f32f4486 --> | **`input`**, **`origin`** (`text`, `report` or `tracker`); `candidates`, `readiness`, `area-notes`, `decisions` | **`output`**: the `Route:`, `Goal:`, `Next:`, `Kind:`, `Duplicate of:`, `Readiness:` and `Tracker search:` lines, then the evidence, naming the decision-table row that decided | `done: <output>`, its first line `Route: answer`, `bug`, `feature`, `slice`, `ready` or `duplicate` · `decision needed`: whether the requester wants an answer or a change, or whether the request is a bug or a feature · `blocked: origin is malformed`, `decisions is malformed`, `item is closed`, `no open child`, `needs ui design`, `open blocker <id>` | Adapted from `triage` in `mattpocock/skills` (MIT) |
-| [`record-adrs`](./src/skills/sdlc/atomic/record-adrs) <!-- stamp: c8c88378ac9f --> | **`conventions`**; `approved`, `issue`, `prd` | **`output`**: the ADRs committed, or `none` | `done: <output>` · `blocked: uncommitted changes` | None |
-| [`build-issue`](./src/skills/sdlc/atomic/build-issue) <!-- stamp: 4d6c07753a79 --> | **`issue`**, **`checks`**; `prd`, `design`, `adrs`, `verification`, `decisions` | **`output`**: the build report, each criterion with its test | `done: <output>` · `decision needed`: a seam, a decision or a contradiction the design does not hold · `blocked: missing <skill>`, `decisions is malformed`, `uncommitted changes`, `checks fail: <check>` | Adapted from `implement` in `mattpocock/skills` (MIT). Installs `tdd` and `diagnosing-bugs` from `mattpocock/skills` with it |
-| [`update-docs`](./src/skills/sdlc/atomic/update-docs) <!-- stamp: 7a2d3862dfe7 --> | **`knowledge-base`**, **`base`**; `issue` | **`output`**: the docs updated, or `none` | `done: <output>` · `blocked: uncommitted changes` | None |
-| [`verify-change`](./src/skills/sdlc/atomic/verify-change) <!-- stamp: 0f542584a0c3 --> | **`criteria`**; `base` | **`output`**: the report, stamped with its commit; `evidence` (a directory): passing it turns e2e evidence on | `done: <output>`, even when a check fails · `blocked: missing Checks line`, `uncommitted changes` | None |
-| [`review-change`](./src/skills/sdlc/atomic/review-change) <!-- stamp: a0f73d43b4cf --> | **`base`**, **`verification`**; `since`, `ledger`, `issue`, `prd`, `adrs`, `standards` | **`output`**: the findings ledger, opening with an `Outcome:` line (`accepted`, `revision needed` or `decision needed`) a caller routes on | `done: <output>` · `blocked: needs sub-agents`, `verification is stale`, `since is not in history`, `uncommitted changes`, `no changes`, `malformed ledger` (a bad block, or an outcome that disagrees with the findings) | Adapted from `code-review` in `mattpocock/skills` (MIT), and from the `code-review` plugin (Apache-2.0) and `security-review` (MIT) of Anthropic |
-| [`address-findings`](./src/skills/sdlc/atomic/address-findings) <!-- stamp: 6ee46a8b0636 --> | **`ledger`**; `issue`, `adrs`, `checks`, `standards` | **`output`**: the addressed ledger | `done: <output>` · `blocked: malformed ledger` (a bad block, or an outcome that disagrees with the findings), `uncommitted changes` | Needs `review-change` |
-| [`open-pr`](./src/skills/sdlc/atomic/open-pr) <!-- stamp: 984c558198ac --> | **`base`**, **`title`**, **`ledger`**, **`verification`**; `closing-reference`, `triage-line`, `design`, `footer`, `evidence`, `describe-only` (`yes` writes the description and opens no PR) | **`output`**: the description, written on `blocked` too when no PR could be opened | `done: <PR url>` (`done: <output>` with `describe-only`) · `blocked: no PR on <host>`, `missing gh`, `missing glab` (not with `describe-only`), `<command> failed: <output>`, `missing review-change`, `visual-pr: <reason>` | Needs `review-change`; runs `visual-pr` on a GitHub PR |
+| [`build-issue`](./src/skills/sdlc/atomic/build-issue) <!-- stamp: 2969d5bcc8cc --> | **`issue`**, **`checks`**; `prd`, `design`, `adrs`, `adr-conventions`, `approved-adrs`, `knowledge-base`, `base`, `verification`, `decisions` | Inline build report (criteria, ADRs, commits, docs, checks); `output` | `done` (`done: <output>` with `output`) · `decision needed`: a seam, a decision or a contradiction the design does not hold · `blocked: missing <skill>`, `decisions is malformed`, `uncommitted changes`, `checks fail: <check>` | Adapted from `implement` in `mattpocock/skills` (MIT). Installs `tdd` and `diagnosing-bugs` from `mattpocock/skills` with it |
+| [`verify-change`](./src/skills/sdlc/atomic/verify-change) <!-- stamp: 110225a0e7dc --> | `criteria` (required with `evidence`), `base` | **`output`**: the report, stamped with its commit; `evidence` (a directory): passing it turns e2e evidence on | `done: <output>`, even when a check fails · `blocked: missing Checks line`, `uncommitted changes` | None |
+| [`review-change`](./src/skills/sdlc/atomic/review-change) <!-- stamp: a7fb914a74f4 --> | **`base`**, **`verification`**; `since`, `ledger`, `issue`, `prd`, `adrs`, `standards` | **`output`**: the findings ledger, opening with an `Outcome:` line (`accepted`, `revision needed` or `decision needed`) a caller routes on | `done: <output>` · `blocked: needs sub-agents`, `verification is stale`, `since is not in history`, `uncommitted changes`, `no changes`, `malformed ledger` (a bad block, or an outcome that disagrees with the findings) | Adapted from `code-review` in `mattpocock/skills` (MIT), and from the `code-review` plugin (Apache-2.0) and `security-review` (MIT) of Anthropic |
+| [`address-findings`](./src/skills/sdlc/atomic/address-findings) <!-- stamp: 2312ef27d6f2 --> | **`ledger`**; `issue`, `adrs`, `checks`, `standards` | **`output`**: the addressed ledger | `done: <output>` · `blocked: malformed ledger` (a bad block, or an outcome that disagrees with the findings), `uncommitted changes` | Needs `review-change` |
+| [`open-pr`](./src/skills/sdlc/atomic/open-pr) <!-- stamp: 2269438abbc2 --> | **`base`**, **`title`**, **`ledger`**, **`verification`**; `closing-reference`, `triage-line`, `design`, `footer`, `evidence`, `describe-only` (`yes` writes the description and opens no PR) | **`output`**: the description, written on `blocked` too when no PR could be opened | `done: <PR url>` (`done: <output>` with `describe-only`) · `blocked: no PR on <host>`, `missing gh`, `missing glab` (not with `describe-only`), `<command> failed: <output>`, `missing review-change`, `visual-pr: <reason>` | Needs `review-change`; runs `visual-pr` on a GitHub PR |
 | [`visual-pr`](./src/skills/sdlc/atomic/visual-pr) <!-- stamp: d144dead02ff --> | `pr` | `output`: a description file the block goes into, with no PR read or changed | `done: <PR url>` (`done: <output>` with `output`) · `blocked: missing content`, `missing pull request`, a head that is not the PR head, or a broken marker | Inspired by the [`pr` skill](https://github.com/mattpocock/skills/tree/v1.3.1/skills/engineering/pr) in `mattpocock/skills` (MIT). GitHub only; needs `gh` (not with `output`) and Node.js >= 20 on the machine, but not a Node repo. A bundled Claude Code hook flags a description left stale by a push |
 <!-- atomic-contracts:end -->
 
@@ -350,7 +346,7 @@ to any of them, and name none.
   answer. A line of another shape ends the skill `blocked: decisions is malformed`.
 - **What crosses a stage.** A file left in a stage's run folder is not a saved result, so publish what
   people read and regenerate the rest. Routing values (the result line, `check-ready`'s first line,
-  `triage-design`'s verdict) cross as your stage's outputs, not as files.
+  `draft-design`'s `Design: settled` verdict) cross as your stage's outputs, not as files.
   - The issue, with its card, PRD and approved design: as the tracker stores it.
   - The decisions file: one fenced block, with or without a language tag, in one issue comment, edited in
     place.
@@ -484,20 +480,16 @@ flowchart TD
 
   subgraph impl [implement-issue]
     checkReady[check-ready] --> ready{{Ready to build?}}:::check
-    ready -->|yes| triageDesign[triage-design]
+    ready -->|yes| draftDesign[draft-design]
     ready -.->|bare-clone layout| worktree[bare-clone-workflow]
-    worktree -.->|new session there| triageDesign
-    triageDesign --> triage{{Design settled?}}:::check
-    triage -->|no| draftDesign[draft-design]
-    draftDesign -.->|formal model wanted| formalModel[formal-model]
-    draftDesign --> designOk{👤 Approve the design?}:::human
+    worktree -.->|new session there| draftDesign
+    draftDesign --> triage{{Design settled?}}:::check
+    triage -->|no| designOk{👤 Approve the design?}:::human
     designOk --> writeDesign(Design written to the issue and PRD):::record
-    writeDesign --> adrs(record-adrs: ADRs committed before any code):::record
-    triage -->|yes| adrs
-    adrs --> build[build-issue]
+    writeDesign --> build[build-issue: ADRs, code, tests, docs]
+    triage -->|yes| build
     build -.-> buildUpstream[tdd, or diagnosing-bugs for a bug]:::upstream
-    build --> docs(update-docs: knowledge-base docs brought up to date):::record
-    docs --> verify[verify-change, with evidence]
+    build --> verify[verify-change, with evidence]
     verify --> reviewChange[review-change]
     reviewChange --> important{{Important finding open?}}:::check
     important -->|no| openPr[open-pr]
