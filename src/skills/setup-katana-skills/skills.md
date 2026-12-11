@@ -4,11 +4,11 @@ Read this in step 1. Every skill comes from `Meito-ai/katana-sdlc-skills` at `sr
 
 | Skill | `<path>` | Wiring it needs | Available when |
 |---|---|---|---|
-| `bare-clone-workflow` | `sdlc/flows/bare-clone-workflow` | worktree rules, bootstrap commands, the layout itself | always |
-| `branch-shutdown` | `sdlc/flows/branch-shutdown` | one rule naming the default branch | always |
+| `bare-clone-workflow` | `sdlc/utilities/bare-clone-workflow` | worktree rules, bootstrap commands, the layout itself | always |
+| `branch-shutdown` | `sdlc/utilities/branch-shutdown` | one rule naming the default branch | always |
 | `visual-pr` | `sdlc/atomic/visual-pr` | the PR description rule | `origin` is on GitHub |
 | `outcome-framing` | `sdlc/atomic/outcome-framing` | none: invoked on demand or by `build-up-spec` | always |
-| `issue-tracker` | `sdlc/flows/issue-tracker` | the tracker line, and where the tracker lines live | always |
+| `issue-tracker` | `sdlc/adapters/issue-tracker` | the tracker line, and where the tracker lines live | always |
 | `wsjf` | `sdlc/atomic/wsjf` | the default comparison scope, which the flows that call it read; it works only on the files they pass it | always |
 | `verify-change` | `sdlc/atomic/verify-change` | the checks, e2e and mutation lines it reads from the block | always |
 | `review-change` | `sdlc/atomic/review-change` | none: it takes the standards and ADR paths as inputs from its caller | always |

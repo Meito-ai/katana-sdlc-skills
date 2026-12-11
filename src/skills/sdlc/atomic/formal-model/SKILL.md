@@ -1,6 +1,7 @@
 ---
 name: formal-model
 description: "Draft and check a formal model (TLA+ by default) of a design involving concurrency, distributed state, a protocol or a state machine. Use when a design needs its invariants checked."
+disable-model-invocation: true
 ---
 
 # Formal model

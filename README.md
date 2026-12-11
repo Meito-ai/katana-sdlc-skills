@@ -110,7 +110,7 @@ To edit `apm.yml` yourself instead, reference each skill by its subpath at a rel
 ```yaml
 dependencies:
   apm:
-    - git: Meito-ai/katana-sdlc-skills/src/skills/sdlc/flows/branch-shutdown
+    - git: Meito-ai/katana-sdlc-skills/src/skills/sdlc/utilities/branch-shutdown
       ref: v0.12.1
 ```
 
@@ -159,9 +159,9 @@ To upgrade one skill alone, `apm install <skill>@katana` rewrites its entry at t
 
 ## Two ways to use katana
 
-The skills under `src/skills/sdlc/` come in two kinds, and the folder says which: `flows/` and
-`atomic/`. Which you use depends on who holds the gates: you, in your agent session, or an orchestrator
-of your own.
+The skills under `src/skills/sdlc/` are split by role: multi-step `flows/`, headless `atomic/` skills,
+shared tracker `adapters/`, and local git `utilities/`. Which layer you invoke depends on who holds the
+gates: you, in your agent session, or an orchestrator of your own.
 
 ### Flows, run locally
 
@@ -207,8 +207,7 @@ factory.
   to three rounds of fixes. 👤 You approve a design that was not settled, and any choice a review finding
   needs.
   Adapted from `implement` in `mattpocock/skills` (MIT). Needs `check-ready`, `triage-design`, `draft-design`, `record-adrs`, `build-issue`, `update-docs`, `verify-change`, `review-change`, `address-findings`, `open-pr` and `issue-tracker`; uses `bare-clone-workflow` and `visual-pr` when installed.
-- **[`issue-tracker`](./src/skills/sdlc/flows/issue-tracker)** <!-- stamp: 3f550ea84233 --> is how every flow reads and writes your
-  tracker: Linear, GitHub, Jira, GitLab or one of your own.
+<!-- flows:end -->
 
 ```mermaid
 flowchart TD
@@ -234,26 +233,35 @@ flowchart TD
   classDef local fill:#e5e7eb,stroke:#6b7280,color:#111827
 ```
 
-Grey boxes are the [branch-management flows](#branch-management-for-local-work), for local work only.
+Grey boxes are the [branch-management utilities](#branch-management-for-local-work), for local work only.
 
 Install them with `setup-katana-skills` ([Install](#install)): it also installs the atomic skills each
 flow runs, and writes the wiring the flows read, such as your tracker and your checks. Then call a flow
 in your agent, such as `/implement-issue <issue>`. [The whole picture](#the-whole-picture) draws every
 step inside each flow, with the atomic skills it runs.
 
+### Adapters and local utilities
+
+Three non-flow skills under `src/skills/sdlc/` support local sessions without chaining atomic steps: a
+shared tracker adapter library under `adapters/`, and two standalone local git utilities under `utilities/`.
+
+<!-- sdlc-support:start -->
+- **[`issue-tracker`](./src/skills/sdlc/adapters/issue-tracker)** <!-- stamp: 3f550ea84233 --> is how every flow reads and writes your
+  tracker: Linear, GitHub, Jira, GitLab or one of your own.
+
 #### Branch management, for local work
 
-Two flows look after the branches and worktrees on your machine rather than an item. You run them
-yourself, and their confirmations guard against losing work. They work installed alone or as a pair, and
-both are repo-agnostic: they detect the default branch and the VS Code workspace file if the repo uses one,
-and defer to your `AGENTS.md` for its install command and untracked files.
+Two local git utilities look after the branches and worktrees on your machine rather than an item. You run
+them yourself, and their confirmations guard against losing work. They work installed alone or as a pair,
+and both are repo-agnostic: they detect the default branch and the VS Code workspace file if the repo uses
+one, and defer to your `AGENTS.md` for its install command and untracked files.
 
-- **[`bare-clone-workflow`](./src/skills/sdlc/flows/bare-clone-workflow)** <!-- stamp: a269ee4f50d1 --> keeps one worktree per
+- **[`bare-clone-workflow`](./src/skills/sdlc/utilities/bare-clone-workflow)** <!-- stamp: a269ee4f50d1 --> keeps one worktree per
   branch in a bare-clone layout: it clones into the layout, converts an existing clone and adds
   worktrees. `implement-issue` uses it when your clone has that layout.
-- **[`branch-shutdown`](./src/skills/sdlc/flows/branch-shutdown)** <!-- stamp: 3532c5c0d06f --> retires a branch after the merge,
+- **[`branch-shutdown`](./src/skills/sdlc/utilities/branch-shutdown)** <!-- stamp: 3532c5c0d06f --> retires a branch after the merge,
   once it has proven the work survives on the default branch. 👤 You confirm the teardown.
-<!-- flows:end -->
+<!-- sdlc-support:end -->
 
 ### Atomic skills, in your own orchestrator
 
@@ -261,25 +269,28 @@ The skills under `atomic/` each do one step and run unattended: they never ask a
 touch your tracker and never call a flow. Your orchestrator chains them, and keeps the gates, loops and
 round limits in its own definition. Each one keeps the same contract:
 
-- **Inputs** are explicit. A file is a path you choose, a scalar is a value, several files are a list of
-  paths. Whatever your tracker holds (the issue, the PRD, the items `wsjf` ranks against) you fetch and
-  pass as a file. A missing required input ends `blocked: missing <input>`.
-- **Outputs** go through ports. You pass a path for each port, the main one named `output`, and the
-  skill writes those paths and nothing else, apart from the side effect its job names: a commit, a push,
-  a PR description. It writes its ports only when it ends `done`, and ends
-  `blocked: output overwrites <input>` when a port is one of its inputs. So you decide what is kept and
-  where, and you can put the ports outside the working tree.
-- **Results**: its reply ends with exactly one of `done: <its output path or URL>`,
+- **Inputs** are explicit. Short-text inputs may be passed inline or as a file path; large or multi-file
+  inputs arrive as a path or list of paths. Whatever your tracker holds you fetch and pass directly. A
+  missing required input ends `blocked: missing <input>`.
+- **Outputs** are inline-first by default, with an optional `output` path when you want the result
+  written to disk. Mandatory file or directory ports are reserved for four earned cases: binary/multi-file
+  external-tool outputs, script-enforced state machines or CLI file handoffs, cross-session resume or
+  parallel fan-out, and oversized payloads. Port-declaring skills write their ports only on `done` (or a
+  declared exception) and end `blocked: output overwrites <input>` when a port matches an input path.
+- **Results**: its reply ends on the last line with exactly one of `done` (or `done: <output path or URL>`),
   `decision needed` (the reply ends with an `Options:` line, a `Recommendation:` line and
-  `decision needed: <question>`: take it to a person, add the answer to the skill's `decisions` file as a
+  `decision needed: <question>`: take it to a person, add the answer to the skill's `decisions` input as a
   `<question> -> <answer> (<who answered>)` line, then run the skill again), or `blocked: <reason>`.
   Route on it.
+- **Context load**: helper skills invoked only by flows or orchestrators set `disable-model-invocation: true`
+  so they do not spend permanent always-on context window budget; standalone skills (`review-change`,
+  `verify-change`, `visual-pr`, `wsjf`, `outcome-framing`) remain model-invoked.
 
 The table below is the **factory set**: the skills an orchestrator may load. Every other skill stays
-local-only, because it asks you something or sets up your machine: the flows (`intake`, `build-up-spec`,
-`bug-intake`, `slice-spec`, `implement-issue`, `issue-tracker`), the branch management
-(`bare-clone-workflow`, `branch-shutdown`), the setup skills (`setup-katana-skills`,
-`setup-factory-repo`, `clone-code-repos`) and `paas-pulumi-infra-setup`. `bare-clone-workflow` and
+local-only, because it asks you something, talks to a tracker directly, or sets up your machine: the flows
+(`intake`, `build-up-spec`, `bug-intake`, `slice-spec`, `implement-issue`), the tracker adapter
+(`issue-tracker`), the local git utilities (`bare-clone-workflow`, `branch-shutdown`), the setup skills
+(`setup-katana-skills`, `setup-factory-repo`, `clone-code-repos`) and `paas-pulumi-infra-setup`. `bare-clone-workflow` and
 `branch-shutdown` have no place in an orchestrator: it creates and retires its own branches and
 workspaces. [Calling atomic skills from another orchestrator](#calling-atomic-skills-from-another-orchestrator)
 says how to bind them. `verify-change` reads its commands from your repo's katana block (`Checks:`, and `Mutation:` and
@@ -287,8 +298,8 @@ says how to bind them. `verify-change` reads its commands from your repo's katan
 skill still works: the agent shows you its `decision needed` and runs it again with your answer.
 
 **Bold** inputs and ports are required, the rest optional. Every skill can also end
-`blocked: missing <input>` and `blocked: output overwrites <input>`; the Results column gives its other
-results.
+`blocked: missing <input>`, and skills with required file/directory ports can end
+`blocked: output overwrites <input>`; the Results column gives its other results.
 
 <!-- atomic-contracts:start -->
 | Skill | Inputs | Outputs | Results | Needs, installs and credit |

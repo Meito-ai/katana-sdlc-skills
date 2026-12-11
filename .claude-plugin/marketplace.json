@@ -23,7 +23,7 @@
       "source": {
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
-        "path": "src/skills/sdlc/flows/bare-clone-workflow",
+        "path": "src/skills/sdlc/utilities/bare-clone-workflow",
         "ref": "v0.12.1"
       }
     },
@@ -34,7 +34,7 @@
       "source": {
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
-        "path": "src/skills/sdlc/flows/branch-shutdown",
+        "path": "src/skills/sdlc/utilities/branch-shutdown",
         "ref": "v0.12.1"
       }
     },
@@ -177,7 +177,7 @@
       "source": {
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
-        "path": "src/skills/sdlc/flows/issue-tracker",
+        "path": "src/skills/sdlc/adapters/issue-tracker",
         "ref": "v0.12.1"
       }
     },

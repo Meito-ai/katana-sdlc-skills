@@ -1,6 +1,7 @@
 ---
 name: build-issue
 description: "Build an issue test-first at its agreed testing seams, and report each acceptance criterion with the test that covers it. Use when an issue is ready to build."
+disable-model-invocation: true
 metadata:
   adapted-from: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/engineering/implement"
   adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"

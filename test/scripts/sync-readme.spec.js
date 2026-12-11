@@ -10,6 +10,8 @@ import {
   FLOW_START,
   OTHER_END,
   OTHER_START,
+  SUPPORT_END,
+  SUPPORT_START,
   checkReadme,
   skillHash,
   stampReadme,
@@ -55,21 +57,27 @@ const APM_YML = (version, ref) =>
 
 const WSJF = 'src/skills/sdlc/atomic/wsjf';
 const BUILD = 'src/skills/sdlc/flows/build-up-spec';
+const TRACKER = 'src/skills/sdlc/adapters/issue-tracker';
+const BRANCH = 'src/skills/sdlc/utilities/branch-shutdown';
 const PAAS = 'src/skills/paas/paas-pulumi-infra-setup';
 
 const stampOf = (stamp) => (stamp ? ` <!-- stamp: ${stamp} -->` : '');
 const contract = (name, path, stamp, ports = '`targets`') =>
   `| [\`${name}\`](./${path})${stampOf(stamp)} | ${ports} | \`output\` | \`done\` |`;
 const flowItem = (name, path, stamp) => `- **[\`${name}\`](./${path})**${stampOf(stamp)} Does things.`;
+const supportItem = (name, path, stamp) => `- **[\`${name}\`](./${path})**${stampOf(stamp)} Supports things.`;
 const otherItem = (name, path, stamp) => `- **[\`${name}\`](./${path})**${stampOf(stamp)} Does other things.`;
 
-// A README with every place a skill is described: flows outline, contract table, Other skills.
-function readme({ flows = [], contracts = [], others = [], diagram = 'wsjf' }) {
+// A README with every place a skill is described: flows outline, adapters & utilities, contract table, Other skills.
+function readme({ flows = [], support = [], contracts = [], others = [], diagram = 'wsjf' }) {
   return [
     '# Title',
     FLOWS_START,
     ...flows,
     FLOWS_END,
+    SUPPORT_START,
+    ...support,
+    SUPPORT_END,
     CONTRACTS_START,
     '| Skill | Inputs | Outputs | Results |',
     '|---|---|---|---|',
@@ -89,11 +97,12 @@ function readme({ flows = [], contracts = [], others = [], diagram = 'wsjf' }) {
 
 const INSYNC = {
   flows: [flowItem('build-up-spec', BUILD, 'fff')],
+  support: [supportItem('issue-tracker', TRACKER, 'ccc'), supportItem('branch-shutdown', BRANCH, 'ddd')],
   contracts: [contract('wsjf', WSJF, 'aaa')],
   others: [otherItem('paas-pulumi-infra-setup', PAAS, 'bbb')],
-  diagram: 'wsjf build-up-spec',
+  diagram: 'wsjf build-up-spec issue-tracker branch-shutdown',
 };
-const SKILLS = { [BUILD]: 'fff', [WSJF]: 'aaa', [PAAS]: 'bbb' };
+const SKILLS = { [BUILD]: 'fff', [TRACKER]: 'ccc', [BRANCH]: 'ddd', [WSJF]: 'aaa', [PAAS]: 'bbb' };
 
 describe('skillHash', () => {
   test('changes with the description and with the dependencies', () => {
@@ -150,9 +159,9 @@ describe('checkReadme', () => {
     assert.deepEqual(Object.values(checkReadme(readme(INSYNC), SKILLS)).flat(), []);
   });
 
-  test('names a skill with no entry in the place its kind belongs, flow, atomic or other', () => {
-    const problems = checkReadme(readme({ ...INSYNC, flows: [], contracts: [], others: [] }), SKILLS);
-    assert.deepEqual(problems.missing.sort(), [PAAS, WSJF, BUILD].sort());
+  test('names a skill with no entry in the place its kind belongs, flow, adapter/utility, atomic or other', () => {
+    const problems = checkReadme(readme({ ...INSYNC, flows: [], support: [], contracts: [], others: [] }), SKILLS);
+    assert.deepEqual(problems.missing.sort(), [PAAS, WSJF, BUILD, TRACKER, BRANCH].sort());
   });
 
   test('an entry in the wrong place does not count: the skill is missing there and the entry is orphaned', () => {
@@ -185,28 +194,29 @@ describe('checkReadme', () => {
     assert.deepEqual(problems.duplicate, [PAAS]);
   });
 
-  test('tells an unstamped entry from a stale one, in each of the three places', () => {
+  test('tells an unstamped entry from a stale one, in each of the four places', () => {
     const problems = checkReadme(
       readme({
         flows: [flowItem('build-up-spec', BUILD, 'old')],
+        support: [supportItem('issue-tracker', TRACKER, 'old'), supportItem('branch-shutdown', BRANCH, 'ddd')],
         contracts: [contract('wsjf', WSJF)],
         others: [otherItem('paas-pulumi-infra-setup', PAAS, 'old')],
-        diagram: 'wsjf build-up-spec',
+        diagram: 'wsjf build-up-spec issue-tracker branch-shutdown',
       }),
       SKILLS
     );
     assert.deepEqual(problems.unstamped, [WSJF]);
-    assert.deepEqual(problems.stale.sort(), [BUILD, PAAS].sort());
+    assert.deepEqual(problems.stale.sort(), [BUILD, TRACKER, PAAS].sort());
   });
 
   test('requires SDLC skills in the diagram by whole name, and only those', () => {
-    const problems = checkReadme(readme({ ...INSYNC, diagram: 'wsjf-ranker build-up-spec' }), SKILLS);
+    const problems = checkReadme(readme({ ...INSYNC, diagram: 'wsjf-ranker build-up-spec issue-tracker branch-shutdown' }), SKILLS);
     assert.deepEqual(problems.notInFlow, [WSJF]);
     assert.ok(!problems.notInFlow.includes(PAAS));
   });
 
   test('reports missing markers', () => {
-    assert.equal(checkReadme('# No markers\n', SKILLS).markers.length, 4);
+    assert.equal(checkReadme('# No markers\n', SKILLS).markers.length, 5);
   });
 
   test('flags an atomic skill entry as stale when its contract changes without a description edit', () => {
@@ -222,15 +232,17 @@ describe('checkReadme', () => {
 describe('stampReadme', () => {
   const STALE = {
     flows: [flowItem('build-up-spec', BUILD, 'old')],
+    support: [supportItem('issue-tracker', TRACKER, 'old'), supportItem('branch-shutdown', BRANCH)],
     contracts: [contract('wsjf', WSJF)],
     others: [otherItem('paas-pulumi-infra-setup', PAAS, 'old'), '- A note that links no skill.'],
-    diagram: 'wsjf build-up-spec',
+    diagram: 'wsjf build-up-spec issue-tracker branch-shutdown',
   };
 
-  test('stamps every entry with its skill\'s current hash, in each of the three places', () => {
+  test('stamps every entry with its skill\'s current hash, in each of the four places', () => {
     const stamped = stampReadme(readme(STALE), SKILLS);
     assert.deepEqual(Object.values(checkReadme(stamped, SKILLS)).flat(), []);
     assert.match(stamped, /^- \*\*\[`build-up-spec`\]\(\.\/src\/skills\/sdlc\/flows\/build-up-spec\)\*\* <!-- stamp: fff --> Does things\.$/m);
+    assert.match(stamped, /^- \*\*\[`issue-tracker`\]\(\.\/src\/skills\/sdlc\/adapters\/issue-tracker\)\*\* <!-- stamp: ccc --> Supports things\.$/m);
     assert.match(stamped, /^\| \[`wsjf`\]\(\.\/src\/skills\/sdlc\/atomic\/wsjf\) <!-- stamp: aaa --> \| `targets` \|/m);
   });
 

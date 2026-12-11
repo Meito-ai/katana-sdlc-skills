@@ -1,6 +1,7 @@
 ---
 name: check-ready
 description: "Check whether a backlog item is ready to build: an issue, an epic one session can build, or a trivial change described in text. Use when asked whether an item is ready."
+disable-model-invocation: true
 ---
 
 # Check ready

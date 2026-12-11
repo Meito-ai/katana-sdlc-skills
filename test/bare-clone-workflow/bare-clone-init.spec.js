@@ -7,7 +7,7 @@ import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const SCRIPT_PATH = fileURLToPath(
-  new URL('../../src/skills/sdlc/flows/bare-clone-workflow/scripts/bare-clone-init.sh', import.meta.url),
+  new URL('../../src/skills/sdlc/utilities/bare-clone-workflow/scripts/bare-clone-init.sh', import.meta.url),
 );
 
 function git(cwd, env, ...args) {

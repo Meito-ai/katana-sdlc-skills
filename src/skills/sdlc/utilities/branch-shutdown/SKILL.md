@@ -228,9 +228,9 @@ this one retires them. Each works installed alone.
 # apm.yml
 dependencies:
   apm:
-    - git: Meito-ai/katana-sdlc-skills/src/skills/sdlc/flows/bare-clone-workflow
+    - git: Meito-ai/katana-sdlc-skills/src/skills/sdlc/utilities/bare-clone-workflow
       ref: "^0.12.0"
-    - git: Meito-ai/katana-sdlc-skills/src/skills/sdlc/flows/branch-shutdown
+    - git: Meito-ai/katana-sdlc-skills/src/skills/sdlc/utilities/branch-shutdown
       ref: "^0.12.0"
 ```
 

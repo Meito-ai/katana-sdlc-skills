@@ -1,6 +1,7 @@
 ---
 name: draft-design
 description: "Draft an issue's or an epic's design in deep-module vocabulary: key interfaces, testing seams, EARS criteria and proposed ADRs, each open choice with a recommendation. Use when the design is not settled."
+disable-model-invocation: true
 metadata:
   requires: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/engineering/codebase-design"
 ---

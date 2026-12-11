@@ -19,15 +19,18 @@
  *     repo's .claude/skills/ -- so you cannot use or test your own skill while
  *     writing it, and nothing tells you why.
  *  4. An SDLC skill (anything under src/skills/sdlc/) sits in the folder named
- *     for its kind: sdlc/flows/<name> or sdlc/atomic/<name>.
+ *     for its kind: sdlc/flows/<name>, sdlc/atomic/<name>,
+ *     sdlc/adapters/<name>, or sdlc/utilities/<name>.
  *  5. A skill's own apm.yml must not declare a dependency on this repo. The
  *     transitive git copy replaces the local self-reference on `apm install`
  *     ("last installed wins", in either entry order), so the published
  *     version of the sibling would overwrite the one being edited.
- *  6. The word budget: a `description:` over 35 words, or a SKILL.md body
- *     over 1,500 words, is an error. The description is in every agent's
- *     context all the time; the body is read on every run. Sibling files are
- *     read only when the body points to them, so they have no budget.
+ *  6. The word budget and sibling disclosure: a `description:` over 35 words,
+ *     a SKILL.md body over 1,500 words, an active-path total (SKILL.md body +
+ *     top-level sibling .md files + largest .md file per subdirectory) over
+ *     4,500 words for SDLC skills (7,000 for non-SDLC skills), or a sibling
+ *     .md file / .md-holding subdirectory not disclosed from SKILL.md is an
+ *     error.
  */
 import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -36,9 +39,62 @@ const ROOT = "src/skills";
 const APM_YML = "apm.yml";
 const DESCRIPTION_WORDS = 35;
 const BODY_WORDS = 1500;
+const SDLC_ACTIVE_PATH_WORDS = 4500;
+const OTHER_ACTIVE_PATH_WORDS = 7000;
 const errors = [];
 
 const wordCount = (text) => text.split(/\s+/).filter(Boolean).length;
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Every .md file inside dir recursively. */
+function markdownFilesUnder(dir) {
+  const out = [];
+  for (const entry of readdirSync(dir)) {
+    if (entry.startsWith(".")) continue;
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) out.push(...markdownFilesUnder(full));
+    else if (entry.endsWith(".md")) out.push(full);
+  }
+  return out;
+}
+
+/** Checks body budget, active-path word budget, and sibling/subdirectory disclosure for one skill. */
+function checkWordBudgetsAndDisclosure(dir, skillMd, refPath, isSdlc, bodyText) {
+  const body = wordCount(bodyText);
+  if (body > BODY_WORDS) {
+    errors.push(`${skillMd} body is ${body} words (budget: ${BODY_WORDS}); move branch-only material to a sibling file`);
+  }
+
+  let activePathWords = body;
+  for (const entry of readdirSync(dir).sort()) {
+    if (entry.startsWith(".") || entry === "SKILL.md") continue;
+    const full = join(dir, entry);
+    const stat = statSync(full);
+    if (stat.isDirectory()) {
+      const nestedMds = markdownFilesUnder(full);
+      if (nestedMds.length === 0) continue;
+      const largest = Math.max(...nestedMds.map((file) => wordCount(readFileSync(file, "utf8"))));
+      activePathWords += largest;
+      const dirRef = new RegExp(`(?:\\]\\((?:\\./)?${escapeRegex(entry)}(?:/[^)]*)?\\)|\\b${escapeRegex(entry)}/)`);
+      if (!dirRef.test(bodyText)) {
+        errors.push(`${refPath}/${entry}/ is not referenced from SKILL.md`);
+      }
+    } else if (entry.endsWith(".md")) {
+      activePathWords += wordCount(readFileSync(full, "utf8"));
+      const fileLink = new RegExp(`\\]\\((?:\\./)?${escapeRegex(entry)}(?:#[^)]*)?\\)`);
+      if (!fileLink.test(bodyText)) {
+        errors.push(`${refPath}/${entry} is not linked from SKILL.md`);
+      }
+    }
+  }
+
+  const activeBudget = isSdlc ? SDLC_ACTIVE_PATH_WORDS : OTHER_ACTIVE_PATH_WORDS;
+  if (activePathWords > activeBudget) {
+    errors.push(
+      `${refPath} active-path total is ${activePathWords} words (budget: ${activeBudget}); trim prompt bloat instead of overflowing into sibling files`
+    );
+  }
+}
 
 if (!existsSync(ROOT)) {
   console.error(`x ${ROOT} does not exist.`);
@@ -60,7 +116,7 @@ function findSkills(dir) {
 
 const skillDirs = findSkills(ROOT);
 
-// Self-reference entries in apm.yml, e.g. "- ./src/skills/sdlc/flows/branch-shutdown".
+// Self-reference entries in apm.yml, e.g. "- ./src/skills/sdlc/utilities/branch-shutdown".
 const apmYml = readFileSync(APM_YML, "utf8");
 const selfRefs = new Set(
   [...apmYml.matchAll(/^\s*-\s+\.\/(src\/skills\/[^\s#]+?)\/?\s*$/gm)].map((m) => m[1])
@@ -101,15 +157,15 @@ for (const dir of skillDirs) {
     errors.push(`${skillMd} description is ${descriptionWords} words (budget: ${DESCRIPTION_WORDS})`);
   }
 
-  const body = wordCount(text.slice(fm[0].length));
-  if (body > BODY_WORDS) {
-    errors.push(`${skillMd} body is ${body} words (budget: ${BODY_WORDS}); move branch-only material to a sibling file`);
-  }
+  const refPath = relative(".", dir).split(sep).join("/");
+  const rel = refPath.slice(ROOT.length + 1);
+  const isSdlc = /^sdlc(\/|$)/.test(rel);
+  checkWordBudgetsAndDisclosure(dir, skillMd, refPath, isSdlc, text.slice(fm[0].length));
 
   const skillApm = join(dir, APM_YML);
   if (thisRepo && existsSync(skillApm)) {
     // `- git: owner/name/...`, `- git: https://host/owner/name...` or the `- owner/name/...` shorthand.
-    const repo = thisRepo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const repo = escapeRegex(thisRepo);
     const own = new RegExp(`^\\s*(?:-\\s*)?(?:git:\\s*)?["']?(?:https?://[^/\\s]+/)?${repo}(?:[/#"'\\s]|\\.git|$)`, "im");
     if (own.test(readFileSync(skillApm, "utf8"))) {
       errors.push(
@@ -120,12 +176,10 @@ for (const dir of skillDirs) {
     }
   }
 
-  const refPath = relative(".", dir).split(sep).join("/");
-  const rel = refPath.slice(ROOT.length + 1);
-  if (/^sdlc(\/|$)/.test(rel) && !/^sdlc\/(flows|atomic)\/[^/]+$/.test(rel)) {
+  if (isSdlc && !/^sdlc\/(flows|atomic|adapters|utilities)\/[^/]+$/.test(rel)) {
     errors.push(
-      `${dir} is an SDLC skill outside the atomic and flows folders.\n` +
-        `    Move it to ${ROOT}/sdlc/flows/${name} (or sdlc/atomic/${name} once it meets the atomic contract).`
+      `${dir} is an SDLC skill outside the flows, atomic, adapters and utilities folders.\n` +
+        `    Move it to ${ROOT}/sdlc/{flows,atomic,adapters,utilities}/${name}.`
     );
   }
 

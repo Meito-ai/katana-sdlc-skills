@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
-import { CONTRACTS_END, CONTRACTS_START, FLOWS_END, FLOWS_START, FLOW_END, FLOW_START, OTHER_END, OTHER_START, skillHash } from '../../scripts/sync-readme.js';
+import { CONTRACTS_END, CONTRACTS_START, FLOWS_END, FLOWS_START, FLOW_END, FLOW_START, OTHER_END, OTHER_START, SUPPORT_END, SUPPORT_START, skillHash } from '../../scripts/sync-readme.js';
 
 const HOOK_PATH = new URL('../../scripts/readme-stop-hook.js', import.meta.url).pathname;
 const SKILL_MD = (name) => `---\nname: ${name}\ndescription: "Does ${name}."\n---\n`;
@@ -28,6 +28,8 @@ function createRepo() {
   const readme = [
     FLOWS_START,
     FLOWS_END,
+    SUPPORT_START,
+    SUPPORT_END,
     CONTRACTS_START,
     '| Skill | Inputs | Outputs | Results |',
     '|---|---|---|---|',

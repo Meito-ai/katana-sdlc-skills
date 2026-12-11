@@ -9,16 +9,19 @@ longer exists at the new tags:
 
 | Old `<path>` | New `<path>` |
 |---|---|
-| `sdlc/branch-management/bare-clone-workflow` | `sdlc/flows/bare-clone-workflow` |
-| `sdlc/branch-management/branch-shutdown` | `sdlc/flows/branch-shutdown` |
+| `sdlc/branch-management/bare-clone-workflow` | `sdlc/utilities/bare-clone-workflow` |
+| `sdlc/branch-management/branch-shutdown` | `sdlc/utilities/branch-shutdown` |
 | `sdlc/code-review/visual-pr` | `sdlc/atomic/visual-pr` |
 | `sdlc/feature-management/outcome-framing` | `sdlc/atomic/outcome-framing` |
-| `sdlc/feature-management/issue-tracker` | `sdlc/flows/issue-tracker` |
+| `sdlc/feature-management/issue-tracker` | `sdlc/adapters/issue-tracker` |
 | `sdlc/feature-management/wsjf` | `sdlc/atomic/wsjf` |
 | `sdlc/feature-management/build-up-spec` | `sdlc/flows/build-up-spec` |
 | `sdlc/feature-management/slice-spec` | `sdlc/flows/slice-spec` |
 | `sdlc/feature-management/bug-intake` | `sdlc/flows/bug-intake` |
 | `sdlc/implementation/implement-issue` | `sdlc/flows/implement-issue` |
+| `sdlc/flows/bare-clone-workflow` | `sdlc/utilities/bare-clone-workflow` |
+| `sdlc/flows/branch-shutdown` | `sdlc/utilities/branch-shutdown` |
+| `sdlc/flows/issue-tracker` | `sdlc/adapters/issue-tracker` |
 
 An entry in any of the three forms in `skills.md` whose `<path>` is in this table is installed all the
 same: it is the skill, at its old path.

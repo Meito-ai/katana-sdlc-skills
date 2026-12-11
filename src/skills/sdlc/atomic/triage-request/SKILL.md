@@ -1,6 +1,7 @@
 ---
 name: triage-request
 description: "Route an incoming request, free text, an automated error report or a backlog item, to answer, bug, feature, slice, ready or duplicate. Use when a request needs sorting before any work on it starts."
+disable-model-invocation: true
 metadata:
   adapted-from: "https://github.com/mattpocock/skills/tree/f3fc5632/skills/engineering/triage"
   adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"

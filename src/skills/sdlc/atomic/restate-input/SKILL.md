@@ -1,6 +1,7 @@
 ---
 name: restate-input
 description: "Restate raw input as a sourced problem: an idea's who, what and why, or a bug's steps and expected and actual behaviour. Use before shaping an idea or a bug report."
+disable-model-invocation: true
 metadata:
   adapted-from: "https://github.com/mattpocock/skills/tree/f3fc5632/skills/engineering/triage"
   adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"

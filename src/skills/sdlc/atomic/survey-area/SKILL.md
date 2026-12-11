@@ -1,6 +1,7 @@
 ---
 name: survey-area
 description: "Survey the code and knowledge base a backlog item touches, and write area notes, including the prefactoring that would ease the change. Use before drafting, slicing or reproducing an item."
+disable-model-invocation: true
 metadata:
   adapted-from: "https://github.com/mattpocock/skills/tree/f3fc5632/skills/engineering/triage"
   adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"

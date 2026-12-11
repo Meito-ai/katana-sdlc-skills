@@ -1,6 +1,7 @@
 ---
 name: draft-prd
 description: "Draft an epic's card and PRD: EARS requirements, implementation decisions and testing seams, every statement grounded against its source. Use when an epic needs its card and spec written."
+disable-model-invocation: true
 ---
 
 # Draft PRD
