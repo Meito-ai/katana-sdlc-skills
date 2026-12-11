@@ -84,6 +84,7 @@ dependencies:
   - .agents/skills/bug-intake/matches.md
   - .agents/skills/bug-intake/moves.md
   - .agents/skills/bug-intake/publish.md
+  - .agents/skills/bug-intake/restate.md
   - .agents/skills/bug-intake/resuming.md
   - .agents/skills/bug-intake/unconfirmed.md
   - .claude/skills/bug-intake
@@ -93,6 +94,7 @@ dependencies:
   - .claude/skills/bug-intake/matches.md
   - .claude/skills/bug-intake/moves.md
   - .claude/skills/bug-intake/publish.md
+  - .claude/skills/bug-intake/restate.md
   - .claude/skills/bug-intake/resuming.md
   - .claude/skills/bug-intake/unconfirmed.md
   deployed_file_hashes:
@@ -102,6 +104,7 @@ dependencies:
     .agents/skills/bug-intake/matches.md: sha256:a15edad8dfb59330f78c69ee6df36f35f1fd1bbf42aa964ff7f0845f5f165e6f
     .agents/skills/bug-intake/moves.md: sha256:c0aec38631ff2cfb6433b9d3bb09ee690057d86728d06cbc19b965e7983978de
     .agents/skills/bug-intake/publish.md: sha256:404a5b3e7d7325ed64d40ac0decff1e20a9760ca82d6fe8b2eca0149a50a68bf
+    .agents/skills/bug-intake/restate.md: sha256:f8302bd94ca2f0b2bbe942e0909e6e15c39df48d1341b029a20f523a5eade2ee
     .agents/skills/bug-intake/resuming.md: sha256:c0317070b17318b6647f1ea517379fd16c7611d9415e00a58066cd729750151c
     .agents/skills/bug-intake/unconfirmed.md: sha256:bdbf02b524b6dd462a6c3b894dc2578e988afe353e799d42bedd5c81e9db85bd
     .claude/skills/bug-intake/LICENSE-mattpocock-skills: sha256:55ba05e7db33f512b8d9ca5248f5c86bd6ffedc56b9e43608482217d7bf5f16f
@@ -110,6 +113,7 @@ dependencies:
     .claude/skills/bug-intake/matches.md: sha256:a15edad8dfb59330f78c69ee6df36f35f1fd1bbf42aa964ff7f0845f5f165e6f
     .claude/skills/bug-intake/moves.md: sha256:c0aec38631ff2cfb6433b9d3bb09ee690057d86728d06cbc19b965e7983978de
     .claude/skills/bug-intake/publish.md: sha256:404a5b3e7d7325ed64d40ac0decff1e20a9760ca82d6fe8b2eca0149a50a68bf
+    .claude/skills/bug-intake/restate.md: sha256:f8302bd94ca2f0b2bbe942e0909e6e15c39df48d1341b029a20f523a5eade2ee
     .claude/skills/bug-intake/resuming.md: sha256:c0317070b17318b6647f1ea517379fd16c7611d9415e00a58066cd729750151c
     .claude/skills/bug-intake/unconfirmed.md: sha256:bdbf02b524b6dd462a6c3b894dc2578e988afe353e799d42bedd5c81e9db85bd
   source: local
@@ -147,6 +151,7 @@ dependencies:
   package_type: hybrid
   deployed_files:
   - .agents/skills/build-up-spec
+  - .agents/skills/build-up-spec/LICENSE-mattpocock-skills
   - .agents/skills/build-up-spec/SKILL.md
   - .agents/skills/build-up-spec/apm.yml
   - .agents/skills/build-up-spec/branches.md
@@ -157,8 +162,10 @@ dependencies:
   - .agents/skills/build-up-spec/moves.md
   - .agents/skills/build-up-spec/preview.md
   - .agents/skills/build-up-spec/refining.md
+  - .agents/skills/build-up-spec/restate.md
   - .agents/skills/build-up-spec/wontfix.md
   - .claude/skills/build-up-spec
+  - .claude/skills/build-up-spec/LICENSE-mattpocock-skills
   - .claude/skills/build-up-spec/SKILL.md
   - .claude/skills/build-up-spec/apm.yml
   - .claude/skills/build-up-spec/branches.md
@@ -169,8 +176,10 @@ dependencies:
   - .claude/skills/build-up-spec/moves.md
   - .claude/skills/build-up-spec/preview.md
   - .claude/skills/build-up-spec/refining.md
+  - .claude/skills/build-up-spec/restate.md
   - .claude/skills/build-up-spec/wontfix.md
   deployed_file_hashes:
+    .agents/skills/build-up-spec/LICENSE-mattpocock-skills: sha256:729282b48ff8ce392646538eaa4a96e574d30da645fefef0fe0070d606782e29
     .agents/skills/build-up-spec/SKILL.md: sha256:2150a089b777fcc59e271e813c71a94e3a69f22be342e7b8d7a0fd3186edbdb5
     .agents/skills/build-up-spec/apm.yml: sha256:e7d5e12d96bf5d30e94182a14fc815b90d5558607662607c7e151375e0d9a000
     .agents/skills/build-up-spec/branches.md: sha256:b001e8883f04c7ef5768c3a3e022185e542a74092d251a59bd5c002555cf111f
@@ -181,7 +190,9 @@ dependencies:
     .agents/skills/build-up-spec/moves.md: sha256:c0aec38631ff2cfb6433b9d3bb09ee690057d86728d06cbc19b965e7983978de
     .agents/skills/build-up-spec/preview.md: sha256:31a22b861730ec3928c5d294db46f9548bda65a71a02d33404165e7da1be2a60
     .agents/skills/build-up-spec/refining.md: sha256:cb110fdac4ea48078f37b5a1cfbed7ccb08ee86afd8209abda9c22a761d4274b
+    .agents/skills/build-up-spec/restate.md: sha256:f8302bd94ca2f0b2bbe942e0909e6e15c39df48d1341b029a20f523a5eade2ee
     .agents/skills/build-up-spec/wontfix.md: sha256:e2ea84b40306688a71592a6b1a4e39aa44b5c4611c2558534521274e9b131aa4
+    .claude/skills/build-up-spec/LICENSE-mattpocock-skills: sha256:729282b48ff8ce392646538eaa4a96e574d30da645fefef0fe0070d606782e29
     .claude/skills/build-up-spec/SKILL.md: sha256:2150a089b777fcc59e271e813c71a94e3a69f22be342e7b8d7a0fd3186edbdb5
     .claude/skills/build-up-spec/apm.yml: sha256:e7d5e12d96bf5d30e94182a14fc815b90d5558607662607c7e151375e0d9a000
     .claude/skills/build-up-spec/branches.md: sha256:b001e8883f04c7ef5768c3a3e022185e542a74092d251a59bd5c002555cf111f
@@ -192,6 +203,7 @@ dependencies:
     .claude/skills/build-up-spec/moves.md: sha256:c0aec38631ff2cfb6433b9d3bb09ee690057d86728d06cbc19b965e7983978de
     .claude/skills/build-up-spec/preview.md: sha256:31a22b861730ec3928c5d294db46f9548bda65a71a02d33404165e7da1be2a60
     .claude/skills/build-up-spec/refining.md: sha256:cb110fdac4ea48078f37b5a1cfbed7ccb08ee86afd8209abda9c22a761d4274b
+    .claude/skills/build-up-spec/restate.md: sha256:f8302bd94ca2f0b2bbe942e0909e6e15c39df48d1341b029a20f523a5eade2ee
     .claude/skills/build-up-spec/wontfix.md: sha256:e2ea84b40306688a71592a6b1a4e39aa44b5c4611c2558534521274e9b131aa4
   source: local
   local_path: ./src/skills/sdlc/flows/build-up-spec
@@ -1596,6 +1608,15 @@ deployments:
   content_hash: sha256:404a5b3e7d7325ed64d40ac0decff1e20a9760ca82d6fe8b2eca0149a50a68bf
 - kind: project-relative
   target: agent-skills
+  value: .agents/skills/bug-intake/restate.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/flows/bug-intake
+  active_owner: ./src/skills/sdlc/flows/bug-intake
+  content_hash: sha256:f8302bd94ca2f0b2bbe942e0909e6e15c39df48d1341b029a20f523a5eade2ee
+- kind: project-relative
+  target: agent-skills
   value: .agents/skills/bug-intake/resuming.md
   runtime: null
   scope: project
@@ -1657,6 +1678,15 @@ deployments:
   - ./src/skills/sdlc/flows/build-up-spec
   active_owner: ./src/skills/sdlc/flows/build-up-spec
   content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/build-up-spec/LICENSE-mattpocock-skills
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/flows/build-up-spec
+  active_owner: ./src/skills/sdlc/flows/build-up-spec
+  content_hash: sha256:729282b48ff8ce392646538eaa4a96e574d30da645fefef0fe0070d606782e29
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/build-up-spec/SKILL.md
@@ -1747,6 +1777,15 @@ deployments:
   - ./src/skills/sdlc/flows/build-up-spec
   active_owner: ./src/skills/sdlc/flows/build-up-spec
   content_hash: sha256:cb110fdac4ea48078f37b5a1cfbed7ccb08ee86afd8209abda9c22a761d4274b
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/build-up-spec/restate.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/flows/build-up-spec
+  active_owner: ./src/skills/sdlc/flows/build-up-spec
+  content_hash: sha256:f8302bd94ca2f0b2bbe942e0909e6e15c39df48d1341b029a20f523a5eade2ee
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/build-up-spec/wontfix.md
@@ -3558,6 +3597,15 @@ deployments:
   content_hash: sha256:404a5b3e7d7325ed64d40ac0decff1e20a9760ca82d6fe8b2eca0149a50a68bf
 - kind: project-relative
   target: claude
+  value: .claude/skills/bug-intake/restate.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/flows/bug-intake
+  active_owner: ./src/skills/sdlc/flows/bug-intake
+  content_hash: sha256:f8302bd94ca2f0b2bbe942e0909e6e15c39df48d1341b029a20f523a5eade2ee
+- kind: project-relative
+  target: claude
   value: .claude/skills/bug-intake/resuming.md
   runtime: null
   scope: project
@@ -3619,6 +3667,15 @@ deployments:
   - ./src/skills/sdlc/flows/build-up-spec
   active_owner: ./src/skills/sdlc/flows/build-up-spec
   content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/build-up-spec/LICENSE-mattpocock-skills
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/flows/build-up-spec
+  active_owner: ./src/skills/sdlc/flows/build-up-spec
+  content_hash: sha256:729282b48ff8ce392646538eaa4a96e574d30da645fefef0fe0070d606782e29
 - kind: project-relative
   target: claude
   value: .claude/skills/build-up-spec/SKILL.md
@@ -3709,6 +3766,15 @@ deployments:
   - ./src/skills/sdlc/flows/build-up-spec
   active_owner: ./src/skills/sdlc/flows/build-up-spec
   content_hash: sha256:cb110fdac4ea48078f37b5a1cfbed7ccb08ee86afd8209abda9c22a761d4274b
+- kind: project-relative
+  target: claude
+  value: .claude/skills/build-up-spec/restate.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/flows/build-up-spec
+  active_owner: ./src/skills/sdlc/flows/build-up-spec
+  content_hash: sha256:f8302bd94ca2f0b2bbe942e0909e6e15c39df48d1341b029a20f523a5eade2ee
 - kind: project-relative
   target: claude
   value: .claude/skills/build-up-spec/wontfix.md
