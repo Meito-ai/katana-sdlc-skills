@@ -8,141 +8,97 @@ metadata:
 
 # Triage request
 
-Decide what an incoming request is and where it goes next: an `answer`, a `bug`, a `feature`, an epic to
-`slice`, an item that is `ready` to build, or a `duplicate` of work already there. The route is one line
-for the caller to route on.
-
-The skill reads its inputs and the code, and returns the routing. It never closes an item as `wontfix`: rejecting work is a person's call. It judges the `candidates` it is handed, and says when it got none.
+Classify an incoming request into one route (`answer`, `bug`, `feature`, `slice`, `ready`, `duplicate`) from
+its inputs and code. Never close an item as `wontfix` (a person's call); judge only the `candidates` passed.
 
 ## Inputs
 
-Each input that holds text takes it inline or as the path of a file holding it.
+Text inputs accept inline text or a file path.
 
-- **`input`** (required): the request: free text, an automated report, or a backlog item as fetched
-  (title, body, state, labels, children, comments).
-- **`origin`** (required): where the request came from: `text` (free text), `report` (an automated
-  error or bug report, from any reporting system) or `tracker` (a backlog item, which carries its
+- **`input`** (required): free text, automated report, or fetched backlog item (title, body, state, labels,
+  children, comments).
+- **`origin`** (required): `text`, `report` (automated error/bug report), or `tracker` (backlog item with
   labels).
-- **`candidates`** (optional): the backlog items the caller found that may track the same work, each
-  with its id, title, state and body. Empty when the search found none.
-- **`readiness`** (optional): `check-ready`'s report, or its `blocked:` line.
-- **`area-notes`** (optional): the area notes `survey-area` returned.
-- **`decisions`** (optional): the settled answers, one `<question> -> <answer> (<who answered>)` line
-  each; the last line for a question holds, and a `(provisional)` line holds only until a person
-  answers. Read as published Markdown: unwrap one code fence, and ignore a backslash before punctuation.
-  Any other non-blank line ends `blocked: decisions is malformed`.
-
-A missing or unreadable required input ends the run as `blocked: missing <input>`.
+- **`candidates`** (optional): backlog items (`id`, `title`, `state`, `body`) that may track the same work;
+  empty if search found none.
+- **`readiness`** (optional): `check-ready` report or `blocked:` line.
+- **`area-notes`** (optional): `survey-area` output.
+- **`decisions`** (optional): `<question> -> <answer> (<who answered>)` lines; last line wins,
+  `(provisional)` holds until a person answers. Normalized published Markdown (unwrap one fence, unescape
+  `\` before punctuation).
 
 ## Outputs
 
-Returns the [routing](#output-layout) inline, above its result line.
+Returns [Output layout](#output-layout) inline above the result line.
 
-- **`output`** (optional): a path to write the routing to as well.
+- **`output`** (optional): file path to also write the routing to.
 
 ## Results
 
-Ends with exactly one result, as the last line of its reply.
+Last line of the reply is exactly one result:
 
-- `done`: `done`, or `done: <output>` when `output` was passed. The routing opens with the `Route:`
-  line.
-- `decision needed`: the goal or the kind is unclear. The reply ends with the block of the question
-  that matched, with the recommendation from [Questions](#questions). The caller adds the answer to
-  `decisions` and runs the skill again.
+- `done`: `done`, or `done: <output>` when `output` is passed (routing opens with `Route:`).
+- `decision needed`: goal or kind unclear; end with the matching block (caller adds answer to `decisions`
+  and reruns):
 
   ```
   Options: answer | change
-  Recommendation: <answer or change> - <the reading the input supports best>
+  Recommendation: <answer or change> - <best supported; tie -> change, reviewed at spec gate>
   decision needed: Does the requester want an answer or a change?
   ```
 
   ```
   Options: bug | feature
-  Recommendation: <bug or feature> - <the reading the input supports best>
+  Recommendation: <bug or feature> - <best supported; tie -> bug for origin=report, else feature>
   decision needed: Does this report something broken or ask for something new?
   ```
 
-- `blocked`: `blocked: <reason>`:
-  - `missing <input>`, `origin is malformed` or `decisions is malformed`.
-  - `item is closed`: the item under triage is in a closed state.
-  - `no open child`: the item is an epic whose children are all closed.
-  - `open blocker <id>`, `needs ui design`: `readiness` reports it.
+- `blocked`: `blocked: <reason>` — see [Decision table](#decision-table) rows 1, 2, 6, 9.
 
 ## Steps
 
-### 1. Read
-
-Read every input and judge the [facts](#facts). Search the code and tests for behaviour the request asks
-for or expects, by domain concept, starting from `area-notes` when passed, and record where you looked.
-
-### 2. Route
-
-Walk the [decision table](#decision-table) from row 1. The first row that matches decides.
-
-### 3. Return
-
-Return the [routing](#output-layout), writing it to `output` too when passed. Then `done`, or
-`done: <output>`.
+1. Validate inputs, judge [Facts](#facts), and search code/tests by domain concept (from `area-notes` when
+   given), noting where you looked.
+2. Walk [Decision table](#decision-table) from row 1; first matching row decides.
+3. Emit [Output layout](#output-layout) (writing `output` if passed), then `done` or `done: <output>`.
 
 ## Facts
 
-Each fact carries its source: the input, the area notes, the code, a candidate, `readiness` or
-`decisions`. An answer in `decisions`, a provisional one included, replaces the agent's own judgment.
+Cite each fact's source (`input`, `area-notes`, code, candidate, `readiness`, `decisions`). Any `decisions`
+entry (including `(provisional)`) overrides agent judgment.
 
-- **Goal**: `answer` (a question, diagnosis, opinion or estimate: "can we do X?", "how does Y work?"),
-  `change`, or unclear. A `report` is always `change`. A question that describes behaviour failing is
-  goal `change` and kind `broken`: a bug to reproduce, not to answer. While
-  `decisions` answers `Does the requester want an answer or a change?` with `change`, row 4 never
-  matches: the goal cannot revert, so the request never routes `answer`.
-- **Kind**, for a change: `broken` (something that worked, or should work, and doesn't), `new` (a
-  feature or an improvement), or unclear.
-  - A `report` is broken, unless the report itself asks for a change.
-  - When `origin` is `tracker`, the kind comes from the item's body, and a `bug` label is supporting
-    evidence. When the body and the label disagree, the kind is unclear.
-  - When `readiness` is `ready: …`, its `Bug:` line gives the kind.
-- **Same work**: a candidate that tracks the same work, judged by domain concept, not by wording. The
-  item under triage is never its own candidate, and one that `decisions` rules out
-  (`Is this a duplicate of <id>? -> no`) does not count.
-- **Already there**: code or tests that already give the behaviour the request asks for or expects. A
-  location that `decisions` rules out (`Does <location> already give this behaviour? -> no`) does not
-  count.
-- **Epic**: the item carries the `Epic` label or an attached PRD. A child the item lists is open unless
-  its state is a closed one.
-
-Only `ready: …`, `slice first`, an open blocker and `needs ui design` decide a route alone. `needs spec`,
-`needs reproduction`, `placeholder in criteria`, `needs-info` and `unconfirmed current behaviour`, and
-no `readiness` at all, decide nothing: the row of the kind does. When `readiness` names a kind that
-disagrees with the agent's own, the agent's judgment holds.
+- **Goal** (`answer` | `change` | unclear): `answer` = question, diagnosis, opinion, or estimate. `origin`
+  `report` is always `change`. A question describing failing behaviour is `change` + `broken`. When
+  `decisions` answers `Does the requester want an answer or a change? -> change`, row 4 never matches.
+- **Kind** (`broken` | `new` | unclear): `origin` `report` is `broken` unless asking for a change. For
+  `origin` `tracker`, read body with `bug` label as supporting evidence; disagreement -> unclear. `readiness`
+  `ready: …` suggests kind via `Bug:`, but agent judgment wins on disagreement (note in Evidence).
+- **Same work**: candidate for the same domain concept (never self); excluded by
+  `Is this a duplicate of <id>? -> no`.
+- **Already there**: code/tests already delivering requested/expected behaviour; excluded by
+  `Does <location> already give this behaviour? -> no`.
+- **Epic**: `Epic` label or attached PRD; children are open unless closed.
+- **`readiness` scope**: only `ready: …`, `slice first`, open blocker, and `needs ui design` route alone;
+  `needs spec`, `needs reproduction`, `placeholder in criteria`, `needs-info`, `unconfirmed current
+  behaviour`, or omitted `readiness` fall through to kind rows.
 
 ## Decision table
 
-Rows are checked in order, and the first row that matches decides. Rows 3 and 7 catch every unknown and
-rows 12 and 13 every known kind.
-
 | # | When | Result |
 |---|---|---|
-| 1 | A required input is missing, `origin` is not `text`, `report` or `tracker`, or `decisions` is malformed | `blocked: missing <input>`, `blocked: origin is malformed`, `blocked: decisions is malformed` |
-| 2 | The item under triage is closed | `blocked: item is closed` |
-| 3 | The goal is unclear | `decision needed`: `Does the requester want an answer or a change?` |
-| 4 | Goal is `answer` | `Route: answer` |
-| 5 | A candidate tracks the same work | `Route: duplicate`, `Duplicate of: <candidate>` |
-| 6 | The item is an epic with children | At least one open child: `Route: ready`, since the build picks from its open children. None open: `blocked: no open child` |
-| 7 | The kind is unclear | `decision needed`: `Does this report something broken or ask for something new?` |
-| 8 | Kind is `new`, and the behaviour is already there | `Route: duplicate`, `Duplicate of: <code location>` |
-| 9 | `readiness` reports an open blocker, or `needs ui design` | `blocked: open blocker <id>`, `blocked: needs ui design` |
-| 10 | `readiness` reports `ready: issue`, `ready: epic-as-issue` or `ready: trivial` | `Route: ready` |
-| 11 | `readiness` reports `slice first` | `Route: slice` |
-| 12 | Kind is `broken` | `Route: bug`. A behaviour already there is recorded as a match, not a duplicate |
-| 13 | Kind is `new` | `Route: feature` |
-
-## Questions
-
-The question texts are fixed, so a line in `decisions` matches them on the next run.
-
-| Question | Options | Recommendation |
-|---|---|---|
-| `Does the requester want an answer or a change?` | `answer`, `change` | The reading the input supports best. On a tie: `change`, because a change goes through a spec gate where a person sees it. |
-| `Does this report something broken or ask for something new?` | `bug`, `feature` | The reading the input supports best. On a tie: `bug` for a `report`, otherwise `feature`. |
+| 1 | Required input missing/unreadable; invalid `origin`; malformed `decisions` line | `blocked: missing <input>`, `origin is malformed`, or `decisions is malformed` |
+| 2 | Item is closed | `blocked: item is closed` |
+| 3 | Goal unclear | `decision needed`: `Does the requester want an answer or a change?` |
+| 4 | Goal `answer` | `Route: answer` |
+| 5 | Candidate tracks same work | `Route: duplicate`, `Duplicate of: <candidate>` |
+| 6 | Epic with children | Open child -> `Route: ready`; none open -> `blocked: no open child` |
+| 7 | Kind unclear | `decision needed`: `Does this report something broken or ask for something new?` |
+| 8 | Kind `new` + already there | `Route: duplicate`, `Duplicate of: <code location>` |
+| 9 | `readiness` open blocker or `needs ui design` | `blocked: open blocker <id>` or `blocked: needs ui design` |
+| 10 | `readiness` is `ready: issue` / `epic-as-issue` / `trivial` | `Route: ready` |
+| 11 | `readiness` is `slice first` | `Route: slice` |
+| 12 | Kind `broken` | `Route: bug` (already-there goes in Evidence, not duplicate) |
+| 13 | Kind `new` | `Route: feature` |
 
 ## Output layout
 
@@ -156,19 +112,14 @@ Readiness: <check-ready's line | not passed>
 Tracker search: <N candidates judged | not done>
 
 ## Evidence
-- Rule <n>: <why it matched>
+- Rule <n>: <why matched>
 - Goal: <judgment>, from <source>
 - Kind: <judgment>, from <source>
 - Candidates: <id>: <same work | different>, <why>
-- Already there: <where it looked>; <match or none>
+- Already there: <where looked>; <match or none>
 ```
 
-- **`Goal:`**: `answer` gives `answer`, every other route gives `change`.
-- **`Next:`**: `ready` gives `implement`. `bug`, `feature` and `slice` give `spec`. `answer` and
-  `duplicate` give `none`.
-- **`Kind:`** names what the next flow restates the request as: `bug` gives `bug`, `feature` gives
-  `idea`, and every other route gives `none`.
-- **`Tracker search:`** is `not done` when `candidates` was not passed, and `0 candidates judged` when
-  it is empty.
-- **`Rule <n>`** names the table row that decided. The evidence also records a disagreement between
-  `readiness` and the agent's kind.
+Field maps: `Goal:` `answer` for `answer`, else `change`; `Next:` `implement` (`ready`), `spec`
+(`bug`/`feature`/`slice`), `none` (`answer`/`duplicate`); `Kind:` `bug` (`bug`), `idea` (`feature`), else
+`none`; `Tracker search:` `not done` if `candidates` omitted, `0 candidates judged` if empty. Note any
+`readiness`-vs-agent kind disagreement in Evidence.

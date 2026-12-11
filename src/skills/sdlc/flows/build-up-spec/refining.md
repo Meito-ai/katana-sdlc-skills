@@ -1,31 +1,19 @@
 # Refining in place
 
-Read this when the input is a tracker item, or grilling's first round picks an existing item to refine
-instead. The run rewrites that item rather than creating a copy: it keeps its identity.
+Applies when the input is a tracker item or round 1 chooses to refine an overlap.
 
-**Read it** in step 1 (**Fetch an item**): its title, description, comments, labels, parent, children
-and PRD. Step 5 passes `draft-spec` its text as `current` (an epic's card, or the issue) and an epic's
-PRD as `current-prd`, and `draft-spec` redrafts it from them.
-
-**What stays.** Comments, assignee, state, cycle and existing relations stay as they are. Labels are only
-ever added, except that `needs-tech-design` and `ready-for-agent` replace each other (step 8). An existing
-`## WSJF` block is re-scored in step 7.
-
-**A `needs-tech-design` item** is the engineer filling in the design. Step 4 grills the Interfaces branch,
-and step 5's `draft-spec` drafts the seams, the implementation decisions (epic) and the key interfaces
-(issue) in place of their design placeholders. The accepted requirements stay unless grilling changes
-them, and an epic's PRD is updated in place. When the user has accepted every design section, step 8
-removes `needs-tech-design` and gives an issue `ready-for-agent` (or `needs-info`, while its criteria still
-hold a placeholder).
-
-**Changing level.**
-
-- **Issue → epic**, when grilling finds more work than one session can hold: mark it an epic the way
-  the adapter's `## Epics` says, attach a PRD, and rewrite the description as a card. Existing children
-  stay, and `slice-spec` counts them towards coverage before it proposes new slices.
-- **Epic → issue**, only when it has no children: its PRD stays (attached, or the `# Spec` section), with its first line changed
-  to `Superseded: folded into <issue link> on <date>`. Nothing is deleted.
-- An existing epic without a PRD gets one.
-
-**Writing it** in step 8: first post its original title and description as a comment (**Comment**:
-`Original before build-up-spec, <date>`), then **Update an item**.
+- **Read (step 1)**: **Fetch an item** (title, description, comments, labels, parent, children, PRD). Step 5
+  passes `current` (card/issue) and `current-prd`.
+- **Preserved**: comments, assignee, state, cycle, existing relations, and other labels (only
+  `needs-tech-design` and `ready-for-agent` swap in step 8). Existing `## WSJF` re-scores in step 7.
+- **`needs-tech-design` refinement**: engineer grills Interfaces (step 4); step 5 replaces design
+  placeholders keeping accepted requirements; step 8 removes `needs-tech-design` and adds `ready-for-agent`
+  (or `needs-info` if criteria have placeholders) on issues.
+- **Level change**:
+  - *Issue -> epic*: mark epic per adapter `## Epics`, attach PRD, rewrite description as card (keep
+    children for `slice-spec` coverage).
+  - *Epic -> issue* (only if no children): keep PRD with first line `Superseded: folded into <issue link>
+    on <date>` (never delete).
+  - Existing epic without PRD gets one.
+- **Write (step 8)**: **Comment** `Original before build-up-spec, <date>` with original title/description,
+  then **Update an item**.

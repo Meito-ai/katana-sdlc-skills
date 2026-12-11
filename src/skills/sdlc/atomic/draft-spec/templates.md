@@ -1,17 +1,8 @@
 # Epic templates
 
-An epic is published as two parts. The **card** is the epic issue's description: what people scan and
-what `wsjf` scores. The **PRD** is the spec that agents slice and build from. Each fact lives in
-**one** of the two, and each part links to the other. Neither repeats what the other says.
-
-The card is the epic's description. Where the PRD lives is the publisher's choice: a document
-attached to the epic, or the same body after the card under a `# Spec` heading. Handed back as text,
-both are text to paste.
-
-Both use the repo's glossary vocabulary, and contain no file paths and no code snippets. The exception
-is a snippet from a prototype that pins a decision more precisely than prose (a state machine, a
-schema, a type shape): inline it, trimmed to the parts that carry the decision, and note that it came
-from a prototype.
+An epic splits into **Card** (people scan, `wsjf` scores) and **PRD** (agents slice/build from) with no
+duplicated facts. Use glossary terms, no file paths/snippets (except trimmed prototype snippets pinning a
+decision, noted as such).
 
 ## Card
 
@@ -19,28 +10,24 @@ from a prototype.
 Spec: [<epic title>](<PRD link>). Read it before slicing or implementing.
 
 ## Goal
-<the Outcome or Impact statement: who gains what>
+<Outcome/Impact statement: who gains what>
 
 ## Scope
-- <one line per capability, citing its requirements: "Planners cap daily spend per flight (R1-R3)">
+- <one line per capability citing requirements, e.g. "(R1-R3)">
 
 ## Out of scope
-- <boundaries a reader could miss, starting with what the user turned down while grilling>
+- <boundaries, starting with decisions turned down>
 
 ## Success measures / DoD
-- <measure, with baseline and target>
+- <measure with baseline and target, or placeholders>
 
 ## WSJF
-<the wsjf block>
+<wsjf block>
 ```
 
-`draft-spec` writes the card without its first line or its WSJF block: the draft `outcome-framing`
-frames.
-What comes back (a title and the four sections) is assembled into the card: the `Spec:` line, then
-the description `outcome-framing` returned, then the `## WSJF` block. Where the PRD is a `# Spec`
-section, the card's `Spec:` line and the PRD's `Card:` line are both dropped, since the two parts share
-one body. `wsjf` rewrites its section only up to the next heading, so the `# Spec` heading keeps the
-PRD out of reach.
+`draft-spec` omits `Spec:` and `## WSJF` for `outcome-framing`; publisher reassembles `Spec:` + framed card
++ `## WSJF`. When embedded in one body under `# Spec`, drop `Spec:` and `Card:` (`# Spec` bounds `wsjf`
+upserts).
 
 ## PRD
 
@@ -48,31 +35,23 @@ PRD out of reach.
 Card: <epic issue link>
 
 ## Problem
-<the problem from the user's point of view, and the current behaviour that the requirements change>
+<user problem and current behaviour changed by requirements>
 
 ## Requirements
 - **R1.** When <trigger>, the <system> shall <response>.
-- **R2.** If <trigger>, then the <system> shall <response>.
 
 ## Implementation decisions
-- <modules built or changed, their interfaces, schema changes, API contracts, architectural decisions>
+- <modules, interfaces, schemas, API contracts, architectural decisions>
 
 ## Testing seams
-- <seam>: <what is tested there>; prior art: <similar tests in the codebase>
+- <seam>: <what is tested>; prior art: <similar tests>
 
 ## Further notes
-<anything else a builder needs; drop the section when there is nothing>
+<builder notes; omit if empty>
 
 ## Sources
-- <the document, URL, ADR, backlog item or decision each fact came from>
+- <doc, URL, ADR, item, or decision per fact>
 ```
 
-Requirements follow the [EARS rules](ears.md), IDs included. Goal, scope
-boundaries and success measures stay on the card.
-
-In a design-deferred run, `## Implementation decisions` holds only `[add implementation decisions]`
-and `## Testing seams` only `[add testing seams]`, until an engineer refines the epic.
-
-An existing PRD changes in place. An amendment from a single issue appends the next free
-`R` number to `## Requirements`. Nothing is renumbered, and nothing is deleted: a requirement that is
-dropped stays struck through, with its reason.
+Follow [EARS](ears.md). When deferred, use `[add implementation decisions]` and `[add testing seams]`. Edit
+existing PRDs in place: append new `R`s, never renumber, strike through dropped ones with reason.

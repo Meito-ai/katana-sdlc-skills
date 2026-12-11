@@ -1,20 +1,11 @@
 # Duplicate matches
 
-Read this when step 2's search finds an item that overlaps the new one, or an open epic that could be
-its parent.
+Applies when step 2 finds an overlapping item or candidate parent epic:
 
-- A **duplicate** is an open item that tracks the same work, judged by the domain concept, not by the
-  wording. Nobody is asked. In this order:
-  1. Comment on the original with the input's text (**Comment**).
-  2. For a tracker input, close it as the original's duplicate (**Close as duplicate**), which records
-     the relation. An input left open is shaped again by each later run, and each pass adds a comment.
-     Free text has nothing to close.
-  3. Stop, reporting the links of the original and of the closed input.
-
-  To refine the original instead, run this flow on its id.
-- An item that overlaps without tracking the same work becomes a numbered question for grilling's first
-  round, with a recommended pick among:
-  - **Refine it instead**: it becomes the item refined in place ([refining.md](refining.md)).
-  - **Link it as related**: written in step 8.
-  - **Carry on**.
-- A possible parent becomes a question too: file the item under it, or under none.
+- **Duplicate** (open item tracking the same work by domain concept; do not ask):
+  1. **Comment** on original with input text.
+  2. For a tracker item, **Close as duplicate** against original (free text has nothing to close).
+  3. Stop and report links (to refine the original, run this flow on its id).
+- **Overlap (not duplicate)**: queue as round-1 question recommending one of: **Refine it instead**
+  ([refining.md](refining.md)), **Link as related** (written in step 8), or **Carry on**.
+- **Candidate parent epic**: queue as round-1 question (file under it, or none).

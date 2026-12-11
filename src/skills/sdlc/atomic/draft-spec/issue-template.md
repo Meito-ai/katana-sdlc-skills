@@ -1,62 +1,47 @@
 # Issue template
 
-The shape of one issue: a slice of an epic, a single issue shaped from an idea, or a bug. Use the repo's glossary vocabulary. Describe interfaces and behaviour, not locations: no
-file paths and no line numbers, because the code moves before the issue is picked up. The exception is
-a snippet from a prototype that pins a decision more precisely than prose can (a state machine, a
-schema, a type shape). Inline it, trimmed to the parts that carry the decision, and note that it came
-from a prototype.
+Use glossary vocabulary; describe interfaces/behaviour without file paths or line numbers (exception: a
+trimmed prototype snippet pinning a schema/type/state machine, noted as from a prototype).
 
 ```markdown
 Epic: <epic link> · Spec: <PRD link> · Covers: R2, R5
 
 ## What to build
-<the end-to-end behaviour this issue makes work, from the user's point of view; not a list of layers>
+<end-to-end user-visible behaviour, not layers>
 
 ## Current behaviour
-<what happens today: the status quo that makes each criterion below false>
+<status quo making each AC false>
 
 ## Key interfaces
-- `<TypeName>`: <what changes, and why>
-- `<functionName()>`: <what it returns today, and after>
-- <config shape>
+- `<TypeName>`: <change and why>
+- `<functionName()>`: <before -> after>
 
 ## Testing seams
-- <seam>: AC1, AC2; prior art: <a similar test in the codebase>
+- <seam>: AC1, AC2; prior art: <similar test>
 
 ## Acceptance criteria
 - [ ] AC1 (R2). When <trigger>, the <system> shall <response>.
-- [ ] AC2 (R5). If <trigger>, then the <system> shall <response>.
 - [ ] Repo DoD: <link>
 
 ## Out of scope
-- <adjacent work a reader might assume is included>
+- <excluded adjacent work>
 
 ## Sources
-- <the document, URL, ADR, backlog item or decision each fact came from>
+- <doc, URL, ADR, item, or decision per fact>
 
 ## WSJF
-<the wsjf block, or: Inherits <epic>'s priority.>
+<wsjf block, or: Inherits <epic>'s priority.>
 ```
 
 ## Sections
 
-- **First line**: only on an issue that belongs to an epic. `Covers` lists the epic's requirements
-  that this issue implements. Without a PRD, keep only `Epic:`.
-- **Acceptance criteria** follow [EARS](ears.md). Add the `Repo DoD` line only when the repo's
-  knowledge base defines a definition of done; link to it rather than copying it.
-- **Key interfaces**: leave the section out when the issue touches no type, signature or config. An
-  issue whose design is deferred holds only `[add key interfaces]`.
-- **Testing seams**: always present, so the implementer starts from agreed seams instead of picking
-  its own. One line per seam: the public interface the tests attach at, and the criteria verified
-  there. Every criterion except `Repo DoD` sits under a seam. An issue under an epic reuses the PRD's
-  seams; a seam the PRD doesn't list is marked `(new)`, with why no listed seam reaches the behaviour.
-  An issue whose design is deferred holds only `[add testing seams]`, and its criteria sit under no
-  seam until an engineer refines it.
-- **Out of scope**: always present.
-- **Sources**: only on an issue without an epic. A slice's facts come from its epic's PRD.
-- **WSJF**: an issue that passes `wsjf`'s value test carries the `wsjf` block; a task carries the
-  inherits line.
+- **First line**: epic issues only; without a PRD, keep only `Epic:` (omit `Spec:` and `Covers:`).
+- **Key interfaces**: omit if none; `[add key interfaces]` when deferred.
+- **Testing seams**: always present; every AC except `Repo DoD` sits under a seam. Reuse PRD seams or mark
+  `(new)` with why; `[add testing seams]` when deferred.
+- **Acceptance criteria**: [EARS](ears.md); include `Repo DoD` link only if the repo's knowledge base defines one.
+- **Out of scope**: always present. **Sources**: standalone issues only.
+- **WSJF**: block if value-test passes, inherits line for a task, or empty for caller.
 
-The epic, and any blocking issues, are relations of the item, set by whoever publishes it, not
-written into the body. Text handed back for pasting adds a `Blocked by: <titles>` line under the first
-line, or `Blocked by: none (can start immediately)`.
+Relations are set by the publisher; for pasteable text, add `Blocked by: <titles>` or
+`Blocked by: none (can start immediately)` under line 1.

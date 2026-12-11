@@ -1,44 +1,25 @@
 # The preview
 
-Read this at step 8. The preview is the one check of the finished item.
+Step 8's single check before publishing:
 
-## Before it
+## Prepare
 
-1. **Ground.** `draft-spec` grounded every statement against its source before it ended, the knowledge
-   base's release and compatibility rules included. Read the corrections it made from the report it
-   returned. A correction that changes a decision the user accepted goes to them in the
-   preview, as a question.
-2. **Target.** Read the `Backlog:` line, where
-   [Tracker lines](../issue-tracker/SKILL.md#tracker-lines) says it lives: a target in the tracker.
-   Propose it, and let the user change it for this item. With no line, take the target answered in
-   grilling's first round, and record it as the `Backlog:` line; when the user changes the default,
-   update the line. Record it as that section says.
-3. **Labels.** Read the label plan `draft-spec` returned: the labels to `add`, the
-   labels to `remove`, and the added labels the target is `missing`. Each `missing` label (any label
-   the item is about to get, `ready-for-agent` and `needs-info` included) is offered in the preview, which says that publishing creates
-   it (**Labels**). Publishing creates the offered labels the user did not strike; a struck label is
-   left off the item. Leave the tracker's own priority field unchanged: the WSJF block is the ranking.
+1. **Ground**: read `draft-spec`'s report; surface any grounding correction conflicting with a settled
+   decision as a preview question.
+2. **Target**: read `Backlog:` ([Tracker lines](../issue-tracker/SKILL.md#tracker-lines)) and propose it
+   (or use round-1 answer and record `Backlog:`; update if user changes default).
+3. **Labels**: read `draft-spec`'s plan (`add`, `remove`, `missing`). Offer each `missing` label for
+   creation (**Labels**); publishing creates un-struck ones and omits struck ones. Leave native priority
+   unchanged.
 
-## What it shows
+## Show
 
-Open with what needs the user's judgement:
+1. **Needs judgement**: grounding corrections; open choices in `<tmp>/design/design.md` (options +
+   recommendations); formal-model result/bounds/counterexample; any provisional `decision needed` (options +
+   recommendations); `outcome-framing` `Changed` list; open placeholders; labels offered for creation.
+2. **Exact write**: title, card + PRD or issue body, labels, parent/related/duplicate links (with adapter
+   text fallbacks), target, PRD amendments, diff of changes vs preserved fields when refining, and any
+   adapter body-limit warning.
+3. **WSJF**: from `<tmp>/wsjf.json` in `wsjf` `callers.md` format + problems.
 
-- the corrections grounding made, from `draft-spec`'s report;
-- the open choices of `<tmp>/design/design.md`, each with its options and recommendation;
-- the formal model, with its check's result and scope (bounds, assumptions, what it leaves out), or its
-  counterexample;
-- each `decision needed` a skill returned, with its options and recommendation, the draft or framing it
-  left shown as provisional;
-- `outcome-framing`'s `Changed` list;
-- the open placeholders;
-- the labels offered for creation.
-
-Then show exactly what will be written: the title; the card and PRD, or the issue body; the labels,
-parent, related and duplicate links, with every text fallback the adapter applies to them; the target;
-any PRD amendment; and, for an item refined in place, what changes and what stays. Where the adapter
-declares a body limit, warn when a body exceeds it.
-
-Last, the WSJF score from `<tmp>/wsjf.json`, in the form `wsjf`'s "Showing a result" section
-(`callers.md`) gives, with the problems it listed.
-
-Ask once: _publish / edit_. An edit follows [edits.md](edits.md).
+Ask once: _publish / edit_ ([edits.md](edits.md)).

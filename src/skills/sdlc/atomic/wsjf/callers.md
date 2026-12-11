@@ -1,32 +1,27 @@
 # For callers
 
-Read by a caller that shows a result or writes a block back; a run of the skill itself does neither.
-`<skill-dir>` is the directory holding this file.
+For callers displaying WSJF results or writing blocks back (`<skill-dir>` is this file's directory).
 
 ## Showing a result
 
-A caller that shows the scores uses this form, so every preview reads the same. One entry per target, from
-the result file:
+Format one entry per target:
 
 ```
 WSJF 8.1 (1st of 4) · BV 13 · RR/OE 8 · TC 5 · Size 13
-- BV 13: <its rationale>
-- RR/OE 8: <its rationale>
-- TC 5: <its rationale>
-- Size 13: <its rationale>
+- BV 13: <rationale>
+- RR/OE 8: <rationale>
+- TC 5: <rationale>
+- Size 13: <rationale>
 Anchors (new, written back on publish): ENG-7 3.2 · ENG-9 2.0 · ENG-4 2.0
 ```
 
-The `Anchors` line appears once, when `anchors` is not empty, with each anchor's id and WSJF. A rank reads
-`(1st of 4, provisional)` when `provisional` is true. The problems follow, each with its item's id.
+Include `Anchors` once when `anchors` is non-empty (id + WSJF). Append `, provisional` to the rank when
+`provisional` is true, then list `problems` with item ids.
 
-## Writing a block into a description
+## Writing a block
 
-A caller puts a block into an item's description with the script, on the description as it stands: it
-replaces the `## WSJF` section in place, or appends it, and leaves every other line as it was.
+Replace or append `## WSJF` in place without altering other lines:
 
 ```bash
 node <skill-dir>/scripts/wsjf.mjs upsert --description <current.md> --bv N --rroe N --tc N --size N --scored <today>
 ```
-
-The inputs are the target's or anchor's from the result file.

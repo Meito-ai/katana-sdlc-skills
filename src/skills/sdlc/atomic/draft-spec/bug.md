@@ -1,27 +1,25 @@
 # Bug
 
-Read when `reproduction` was passed. Each section below is the step of `SKILL.md` it adds to.
+Applies when `reproduction` is passed (adds to Steps 1–3 of `SKILL.md`).
 
 ## 1. Read
 
-Settle the `Severity:` line first, from the [severity table](severity.md) and the observed behaviour: the
-level with its reach and a one-line rationale. When the observed behaviour fits two levels and `decisions`
-does not settle it, end with `decision needed`. An unconfirmed bug takes the level the report describes,
-or `[add severity]`.
+Set `Severity:` from [severity.md](severity.md) and observed behaviour (level + reach + one-line rationale).
+If observed behaviour fits two levels and `decisions` does not settle it, return `decision needed`.
+Unconfirmed bugs take the reported level or `[add severity]`.
 
 ## 2. Body
 
-- **Title** and **What to build**: the fixed behaviour.
+- **Title / What to build**: the fixed behaviour.
 - **Current behaviour**:
-  - A **confirmed bug**: the `Severity:` line, then the reproduction's steps, the observed and the
-    expected behaviour, and the code path, named by its interfaces.
-  - An **unconfirmed bug**: the `Severity:` line, then the restated report under a heading line
-    `Unconfirmed:`. Every criterion that depends on a fact the triage notes ask for keeps its
-    placeholder.
-- **Acceptance criteria**: add a `(guard)` for neighbouring behaviour the area notes show at risk.
-- **Out of scope**: also other defects noticed on the way, and any redesign beyond the fix.
-- **Sources**: also the reproduction: what was run, and when.
+  - **Confirmed**: `Severity:` line, reproduction steps, observed vs expected behaviour, and code path by
+    interface names.
+  - **Unconfirmed**: `Severity:` line, then `Unconfirmed:` heading and restated report; criteria depending
+    on missing facts keep placeholders.
+- **Acceptance criteria**: add `(guard)` criteria for at-risk neighbouring behaviour from `area-notes`.
+- **Out of scope**: unrelated defects noticed and redesigns beyond the fix.
+- **Sources**: include reproduction (what ran and when).
 
-## 3. Design sections
+## 3. Design
 
-The bug's seam is the highest public interface that reaches the wrong behaviour.
+Attach the bug's testing seam at the highest public interface reaching the broken behaviour.

@@ -1,40 +1,32 @@
 # Restating the input
 
-Read this at the restate step. The flow lays out what the user gave as a **restatement**: the same
-content, laid out so the next step can check it line by line. Every statement is **sourced**, from the
-input, a source or the area notes, with its source named, or is a **placeholder** (`[add baseline]`,
-`[add version]`, …) for a gap. The restatement adds no fact of its own. It stays in the conversation, for
-the person to strike a wrong line and for the steps after it to read.
+Lay out the input as a structured **restatement** in conversation for line-by-line review. Every statement
+cites a source (input, source doc, or area notes) or uses a placeholder (`[add baseline]`, `[add version]`,
+…); invent no facts.
 
-## The kind
+## Kind check
 
-The flow restates its own kind: `build-up-spec` an **idea**, `bug-intake` a **bug**. A bug is something
-that worked, or should work, and doesn't; a feature request or an improvement is not a bug. Judge the
-input and every source by that before laying anything out.
+`build-up-spec` handles **ideas** (features/improvements); `bug-intake` handles **bugs** (worked or should
+work, and doesn't). Judge input + sources first; if it belongs to the peer flow:
 
-Input of the other kind goes to the other flow:
-
-- **Nobody handed it on** (the user ran this flow directly): stop, and point the user to the other flow:
-  `/bug-intake <report>` for a bug, `/build-up-spec <idea>` for an idea.
-- **`intake` or the other flow handed it on**: read the last decisions line for the question
-  `Does this report something broken or ask for something new?`.
-  - No line, or a `(provisional)` one: triage's own judgment, which nobody settled. Append
+- **Direct user run**: stop and point to `/bug-intake <report>` or `/build-up-spec <idea>`.
+- **Handed on by `intake` or peer flow**: check the last `decisions` line for
+  `Does this report something broken or ask for something new?`:
+  - Absent or `(provisional)`: append
     `Does this report something broken or ask for something new? -> <bug or feature> (corrected by the restatement)`
-    and run the other flow in this conversation on the same request, handing it the decisions, the area
-    notes and the sources. When it is not installed, end `blocked: <flow> not installed`.
-  - Any other line: a person settled it, or a restatement already corrected it. End
-    `blocked: kind disagrees`, naming the question, its answer and the kind the restatement found.
+    and run the peer flow in this conversation with `decisions`, `area-notes`, and `sources` (if not
+    installed -> `blocked: <flow> not installed`).
+  - Settled by a person or already corrected: end `blocked: kind disagrees`, naming question, answer, and
+    found kind.
 
-## An idea
+## Idea layout
 
-- **Problem**: who has it, what happens today, and why it matters.
-- **Type**: product, tech or compliance, with a one-line rationale, by step 1 (Type) of
-  `outcome-framing`'s decision tree. When the input does not answer a node, write the type as
-  `open: <the node's question>`.
-- **Facts**: each fact derived, with its source.
-- **Gaps**: each gap, as a placeholder.
+- **Problem**: who has it, status quo, why it matters.
+- **Type**: `product`, `tech`, or `compliance` + rationale via `outcome-framing` Step 1 (or
+  `open: <node question>`).
+- **Facts**: each with source. **Gaps**: each as placeholder.
 
-## A bug
+## Bug layout
 
-**Steps**, **Expected**, **Actual** and **Environment** (version, platform, data, account), each
-statement sourced or a placeholder.
+**Steps**, **Expected**, **Actual**, and **Environment** (version, platform, data, account), each sourced or
+a placeholder.

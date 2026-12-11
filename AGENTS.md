@@ -236,7 +236,7 @@ The other options cost more. A shared katana `interview` skill is a dependency o
 `apm.yml` may not declare (see the trap above), so the lead would install two skills by hand. Telling
 the user to delete their `grilling` edits a machine we do not own.
 
-The price is two copies that must stay equal, which `test/skills/factory-repo-contract.spec.js`
+The price is two copies that must stay equal, which `test/skills/copies-and-licenses.spec.js`
 enforces, and upstream changes to `grilling` no longer arrive on their own: to take one, edit both
 `interview.md` files and bump the version in `adapted-from`. Skills installed per repo or declared by
 `build-up-spec` still use upstream `grilling`; this applies only to the two user-wide skills.
@@ -412,7 +412,7 @@ when the branch touches `src/skills/` or `README.md`, and blocks until it passes
   Inputs, Outputs, Results and Needs, installs and credit.
   - Inputs and Outputs name every input and port in backticks, the required ones in bold. A port gets a
     few words on what it holds.
-  - Results gives `done: <output>` (or the URL), any `decision needed` with its question, and the
+  - Results gives `done` / `done: <output>` (or the URL), any `decision needed` with its question, and the
     `blocked` reasons other than `missing <input>` and `output overwrites <input>`.
 - **Every entry** then says, in its list item or its last column:
   `` Needs `<skill>` `` for the katana skills it calls, and
