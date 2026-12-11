@@ -26,7 +26,6 @@ to the reporter.
   and a backslash before a punctuation mark is ignored. A non-blank line that is not `<question> ->
   <answer> (<who answered>)`, where `(provisional)` may stand for who answered, ends the run `blocked:
   decisions is malformed`.
-- **`reporter`** (optional): the reporter's handle, for the triage notes.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
@@ -96,7 +95,7 @@ Below the evidence, what was run and when, for the issue's sources.
 
 - <fact, with its source>
 
-**What we still need from you (<reporter's handle>):**
+**What we still need from you:**
 
 - <question>
 ```

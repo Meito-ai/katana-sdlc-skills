@@ -17,8 +17,9 @@
  *  1. Every skill has an entry in its place, and every entry links to a skill that belongs there.
  *     No skill has two.
  *  2. Every entry's stamp matches its skill. The stamp hashes what changes when a skill's
- *     capability or its install line changes: the frontmatter `description:` and the `dependencies:`
- *     of the skill's own apm.yml. Not `version:`, which every release bumps.
+ *     capability, contract or install line changes: the frontmatter `description:`, the
+ *     `dependencies:` of the skill's own apm.yml, and (when present) its `## Inputs`,
+ *     `## Outputs` and `## Results` sections. Not `version:`, which every release bumps.
  *  3. Every skill under src/skills/sdlc/ appears in the flow diagram.
  *
  * Run with --stamp to write the current stamps into the entries that exist (after they have been
@@ -77,12 +78,62 @@ export function frontmatterOf(skillMd) {
   return skillMd.match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? "";
 }
 
+/** Body of a `<hashes> <title>` section (ignoring headings inside fenced code blocks), or `undefined`. */
+export function sectionOf(markdown, title, level = 2) {
+  const lines = markdown.split(/\r?\n/);
+  const hashes = "#".repeat(level);
+  const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const startPattern = new RegExp(`^${hashes} ${escaped}[ \\t]*$`);
+  const stopPattern = new RegExp(`^#{1,${level}} `);
+  let fence = null;
+  let start = -1;
+  for (let i = 0; i < lines.length; i += 1) {
+    const fenceMatch = lines[i].match(/^\s*(`{3,}|~{3,})/);
+    if (fenceMatch) {
+      if (!fence) fence = { char: fenceMatch[1][0], len: fenceMatch[1].length };
+      else if (fenceMatch[1][0] === fence.char && fenceMatch[1].length >= fence.len && /^\s*(`+|~+)\s*$/.test(lines[i])) {
+        fence = null;
+      }
+      continue;
+    }
+    if (fence) continue;
+    if (start === -1) {
+      if (startPattern.test(lines[i])) start = i + 1;
+    } else if (stopPattern.test(lines[i])) {
+      return lines.slice(start, i).join("\n");
+    }
+  }
+  return start === -1 ? undefined : lines.slice(start).join("\n");
+}
+
+/** Normalized `## Inputs`, `## Outputs`, and `## Results` sections for hashing, or `""` if none exist. */
+export function contractOf(skillMd) {
+  const body = skillMd.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "");
+  return ["Inputs", "Outputs", "Results"]
+    .map((title) => {
+      const text = sectionOf(body, title);
+      if (text === undefined) return "";
+      const normalized = text
+        .split("\n")
+        .map((line) => line.trimEnd())
+        .join("\n")
+        .trim();
+      return `## ${title}\n${normalized}`;
+    })
+    .filter(Boolean)
+    .join("\n\n");
+}
+
 /** The hash an entry is stamped with, from a skill's SKILL.md text and its apm.yml text (or null). */
 export function skillHash(skillMd, apmYml) {
   const frontmatter = frontmatterOf(skillMd);
   const description = frontmatter.match(/^description:[ \t]*(.*)$/m)?.[1].trim() ?? "";
+  const contract = contractOf(skillMd);
+  const payload = contract
+    ? `${description}\n${dependenciesOf(apmYml ?? "")}\n${contract}`
+    : `${description}\n${dependenciesOf(apmYml ?? "")}`;
   return createHash("sha256")
-    .update(`${description}\n${dependenciesOf(apmYml ?? "")}`)
+    .update(payload)
     .digest("hex")
     .slice(0, 12);
 }

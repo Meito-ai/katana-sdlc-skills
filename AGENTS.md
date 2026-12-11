@@ -382,8 +382,8 @@ when the branch touches `src/skills/` or `README.md`, and blocks until it passes
 - **The name and its stamp.** The entry opens with the linked name, `` [`<name>`](./src/skills/<path>) ``,
   followed by the stamp: `` - **[`<name>`](…)** <!-- stamp: … --> `` in a list, and
   `` | [`<name>`](…) <!-- stamp: … --> | `` as the first cell of a table row. The stamp hashes the
-  skill's frontmatter `description:` and the `dependencies:` of its own `apm.yml`; a change to either
-  makes the entry stale. After writing an entry, or judging a stale one still accurate, run
+  skill's frontmatter `description:`, the `dependencies:` of its own `apm.yml`, and (when present) its
+  `## Inputs`, `## Outputs` and `## Results` sections; a change to any of them makes the entry stale. After writing an entry, or judging a stale one still accurate, run
   `npm run readme:stamp`, which stamps every entry.
 - **A list item** (flows, other skills) starts `` User-invoked (`/<name>`). `` for a skill with
   `disable-model-invocation: true`. Then what it does for the person installing it, from its `SKILL.md`:

@@ -16,6 +16,40 @@ import {
 } from '../../scripts/sync-readme.js';
 
 const SKILL_MD = (description) => `---\nname: wsjf\ndescription: "${description}"\n---\n\n# WSJF\n\nBody.\n`;
+const ATOMIC_SKILL_MD = ({
+  description = 'Scores work.',
+  inputs = '- **`targets`** (required): targets file.',
+  outputs = '- **`output`** (required): scores file.',
+  results = '- `done`: `done: <output>`.\n- `decision needed`: none.\n- `blocked`: `blocked: missing <input>`.',
+  steps = 'Run the script.',
+} = {}) =>
+  [
+    '---',
+    'name: wsjf',
+    `description: "${description}"`,
+    '---',
+    '',
+    '# WSJF',
+    '',
+    'Intro prose.',
+    '',
+    '## Inputs',
+    '',
+    inputs,
+    '',
+    '## Outputs',
+    '',
+    outputs,
+    '',
+    '## Results',
+    '',
+    results,
+    '',
+    '## Steps',
+    '',
+    steps,
+    '',
+  ].join('\n');
 const APM_YML = (version, ref) =>
   `# A comment\nname: thing\nversion: ${version}\ndependencies:\n  apm:\n    - git: owner/repo\n      ref: "${ref}"  # why\n`;
 
@@ -81,6 +115,34 @@ describe('skillHash', () => {
   test('a skill without an apm.yml hashes its description alone', () => {
     assert.match(skillHash(SKILL_MD('Scores work.'), null), /^[0-9a-f]{12}$/);
   });
+
+  test('changes when declared Inputs, Outputs, or Results change without a description edit', () => {
+    const base = skillHash(ATOMIC_SKILL_MD(), null);
+    assert.notEqual(
+      skillHash(ATOMIC_SKILL_MD({ inputs: '- **`targets`** (required): targets file.\n- `extra` (optional): extra.' }), null),
+      base,
+    );
+    assert.notEqual(
+      skillHash(ATOMIC_SKILL_MD({ outputs: '- **`output`** (required): scores file.\n- `report` (optional): report.' }), null),
+      base,
+    );
+    assert.notEqual(
+      skillHash(ATOMIC_SKILL_MD({ results: '- `done`: `done: <output>`.\n- `decision needed`: none.\n- `blocked`: `blocked: bad input`.' }), null),
+      base,
+    );
+  });
+
+  test('ignores prose edits outside Inputs, Outputs, and Results, and headings inside fenced code blocks', () => {
+    const base = skillHash(ATOMIC_SKILL_MD(), null);
+    assert.equal(skillHash(ATOMIC_SKILL_MD({ steps: 'Run the script carefully.' }), null), base);
+    assert.equal(
+      skillHash(
+        ATOMIC_SKILL_MD({ steps: '```markdown\n## Inputs\n- `fake` (optional): example\n```' }),
+        null,
+      ),
+      base,
+    );
+  });
 });
 
 describe('checkReadme', () => {
@@ -145,6 +207,15 @@ describe('checkReadme', () => {
 
   test('reports missing markers', () => {
     assert.equal(checkReadme('# No markers\n', SKILLS).markers.length, 4);
+  });
+
+  test('flags an atomic skill entry as stale when its contract changes without a description edit', () => {
+    const before = skillHash(ATOMIC_SKILL_MD(), null);
+    const doc = readme({ ...INSYNC, contracts: [contract('wsjf', WSJF, before)] });
+    assert.deepEqual(checkReadme(doc, { ...SKILLS, [WSJF]: before }).stale, []);
+
+    const after = skillHash(ATOMIC_SKILL_MD({ inputs: '- **`targets`** (required): targets file.\n- `added` (optional): new.' }), null);
+    assert.deepEqual(checkReadme(doc, { ...SKILLS, [WSJF]: after }).stale, [WSJF]);
   });
 });
 

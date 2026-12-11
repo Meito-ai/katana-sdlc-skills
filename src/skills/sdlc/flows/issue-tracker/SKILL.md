@@ -34,7 +34,7 @@ Done when the adapter is read and its check has passed or failed.
 
 ## Tracker lines
 
-The **tracker lines** are `Tracker:`, `Backlog:`, `WSJF scope:`, `States:` and `Triage owner:`. A skill
+The **tracker lines** are `Tracker:`, `Backlog:`, `WSJF scope:` and `States:`. A skill
 records one when the user chooses a value or changes a default:
 
 - **A local file.** When the block reads `Tracker lines: local, see <file>`, read and write every
@@ -42,7 +42,7 @@ records one when the user chooses a value or changes a default:
   the committed block.
 - **The block.** Otherwise they go in the `## Katana skills` block of `AGENTS.md`, and of `CLAUDE.md`
   when it exists and never references `AGENTS.md`, creating the block (markers, heading and
-  subsection) where it is missing. `Tracker:`, `States:` and `Triage owner:` go under `### Issue tracker`,
+  subsection) where it is missing. `Tracker:` and `States:` go under `### Issue tracker`,
   `Backlog:` under `### Backlog items`, `WSJF scope:` under `### WSJF`.
 - **A public repo.** Before writing a tracker line into a committed file, ask the code host whether the
   repo is public (`gh repo view --json visibility`, `glab repo view`). When it is, or the code host
@@ -52,8 +52,7 @@ records one when the user chooses a value or changes a default:
   in the block.
 
 `States: <katana state>=<tracker state>, …` maps katana's states (`needs-info`, `needs-spec`,
-`needs-tech-design`, `needs-ui-design`, `ready`, `wontfix`) to the tracker's workflow states, and
-`Triage owner: <handle>` names who to tag on an issue the system files.
+`needs-tech-design`, `needs-ui-design`, `ready`, `wontfix`) to the tracker's workflow states.
 
 Leave the change uncommitted.
 

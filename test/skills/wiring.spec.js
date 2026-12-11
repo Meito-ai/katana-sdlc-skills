@@ -434,11 +434,7 @@ describe('setup-katana-skills table, moved paths and transitive picks', () => {
       if (reqs.length > 0) requirements.set(name, reqs);
     }
 
-    // Known live defect tracked in MEI-269: bug-intake and build-up-spec each declare the other in
-    // ## Requirements without mutual picks in setup-katana-skills/skills.md. Asserting exact equality
-    // keeps CI green in MEI-267 while failing as soon as MEI-269 fixes the defect so this list is deleted.
-    const KNOWN_MEI_269_GAPS = ['bug-intake -> build-up-spec', 'build-up-spec -> bug-intake'];
-    assert.deepEqual(findMissingTransitivePicks(requirements, pickGraph), KNOWN_MEI_269_GAPS);
+    assert.deepEqual(findMissingTransitivePicks(requirements, pickGraph), []);
   });
 });
 

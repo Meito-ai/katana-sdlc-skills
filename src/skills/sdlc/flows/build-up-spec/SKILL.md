@@ -25,9 +25,11 @@ scope. Say so, and point the user to `bug-intake` (`/bug-intake <report>`).
 - **`grilling`** from `mattpocock/skills` >= v1.3.2. This skill's `apm.yml` declares it, but a repo
   that already pins `mattpocock/skills` keeps its own pin and subset, silently.
 - **`survey-area`, `restate-input`, `draft-prd`, `draft-issue`, `draft-design`, `formal-model`,
-  `outcome-framing` and `wsjf`**, the atomic skills the steps run, and **`slice-spec`,
-  `bug-intake` and `issue-tracker`**, which this one hands off to and reads and writes the tracker through: each tracker
+  `outcome-framing` and `wsjf`**, the atomic skills the steps run, and **`slice-spec` and
+  `issue-tracker`**, which this one hands off to and reads and writes the tracker through: each tracker
   operation of its [contract](../issue-tracker/SKILL.md) is named below in bold.
+- **When installed:** `bug-intake`, which takes a request `restate-input` finds to be a bug on a caller's
+  run-folder hand-off ([run-folder.md](run-folder.md)); checked only if that hand-off triggers.
 
 ## Bindings and routing
 
@@ -41,7 +43,7 @@ A step lists only the results it routes itself: otherwise `done` goes on to the 
 
 ## 1. Read the input
 
-Check that every skill above is deployed (`.claude/skills/<name>/` or `.agents/skills/<name>/`), and
+Check that every required skill above is deployed (`.claude/skills/<name>/` or `.agents/skills/<name>/`), and
 name any missing one with the line that installs it, so a partly upgraded install stops before its first
 step. Resolve the tracker's adapter as `issue-tracker` says,
 and create the run folder, or take the one a caller passes, as [run-folder.md](run-folder.md) says.
