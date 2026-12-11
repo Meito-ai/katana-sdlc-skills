@@ -27,13 +27,14 @@ decisions file as `<question> -> <option> (provisional)`, and the inquiry asks i
 ## Requirements
 
 - **`restate-input`, `survey-area`, `reproduce-bug`, `draft-issue`, `draft-design`, `formal-model`,
-  `wsjf` and `check-ready`**, the atomic skills the steps run, and **`build-up-spec`**, which takes a
-  request `restate-input` finds to be a feature. Before step 1, check that each is deployed
+  `wsjf` and `check-ready`**, the atomic skills the steps run. Before step 1, check that each is deployed
   (`.claude/skills/<name>/` or `.agents/skills/<name>/`); if any is missing, stop and name it, with the
   line that installs it.
 - **`issue-tracker`**: every tracker read and write is an operation of its
   [contract](../issue-tracker/SKILL.md), named below in bold, with the adapter resolved as it says
   before the first.
+- **When installed:** `build-up-spec`, which takes a request `restate-input` finds to be a feature on a
+  caller's run-folder hand-off ([run-folder.md](run-folder.md)); checked only if that hand-off triggers.
 
 ## Bindings and routing
 

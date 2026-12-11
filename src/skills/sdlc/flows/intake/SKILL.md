@@ -32,8 +32,9 @@ tracker writes are the ones for a duplicate: it never closes an item as `wontfix
 
 Every port lies in the [run folder](#run-folder), `<run>`. Unless a step names another path, every input and port binds by name: a file to `<run>/<name>.md`, a directory to `<run>/<name>/`, and `output` to `<run>/<skill>.md`, ending `.json` for a JSON file. A skill run once per round or per ticket adds `-<n>` to each of its ports, as in `<run>/review-change-<n>.md`. An optional input is passed when its file exists, an optional port only when the step names it, and every path is still passed explicitly.
 
-Wherever passed, `item` is `<run>/input.md`, `area-notes` `<run>/survey-area.md`, and `knowledge-base`
-the one step 1 located.
+Wherever passed, `item` is `<run>/input.md`, `area-notes` `<run>/survey-area.md`, `knowledge-base`
+the one step 1 located, and `label-map` the names `AGENTS.md` / `CLAUDE.md` or the knowledge base give
+the katana labels.
 
 A step lists only the results it routes itself: otherwise `done` goes on to the next step, and any `blocked: <reason>` stops the run and reports it.
 
@@ -49,7 +50,9 @@ what the user gave to `<run>/input.md`, and take its **origin**:
 - **Free text**: `text`.
 - **A tracker item** (an identifier or a URL): `tracker`. Fetch it (**Fetch an item**) and write its
   title, body, state, labels, children and comments. Write the same text to `<run>/current.md`, which
-  the flows that refine an item in place read.
+  the flows that refine an item in place read. For an epic or an issue under one, write the epic's PRD
+  (**Epic PRD**) to `<run>/prd.md`; when the item has blockers, write them to `<run>/blockers.md`, one
+  `<id>: <state>` line each.
 - **An automated report** (an error from a reporting system, a stack trace, an alert): `report`.
 - **A URL or a file** that is none of these: a source. Save a URL's page under `<run>/sources/`; a file
   stays where it is. Its facts are part of the input.
@@ -68,7 +71,7 @@ Done when `<run>/input.md` and its origin are known, and the search is done or r
 
 ## 2. Triage the request
 
-Run `survey-area`, then `check-ready` with `decisions` and `area-notes`. A `blocked` line from `check-ready`
+Run `survey-area`, then `check-ready` with `prd`, `blockers`, `label-map`, `decisions` and `area-notes`. A `blocked` line from `check-ready`
 is a fact about the request, not a stop: write that line to `<run>/readiness.md`. After `done`, write its
 report there.
 

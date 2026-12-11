@@ -48,10 +48,8 @@ directory:
   state has one, as `States: <katana state>=<tracker state>, …`. With no column chosen, or a tracker with
   no workflow states, record no line: every state is then a label only. On GitHub, a mapped state names a
   Projects status field as `<field>/<option>`.
-- **Triage owner**. Ask who to tag on an issue the system files, and record `Triage owner: <handle>`.
-  With no answer, record no line.
 - **Tracker lines** (the repo is public, or its visibility is unknown, and the lines are not local
-  yet). Recommend keeping the tracker lines (`Tracker:`, `Backlog:`, `WSJF scope:`, `States:`, `Triage owner:`) out of committed files, in a local
+  yet). Recommend keeping the tracker lines (`Tracker:`, `Backlog:`, `WSJF scope:`, `States:`) out of committed files, in a local
   file that agents load and git ignores: `CLAUDE.local.md`, or in a bare-clone layout the container's
   `CLAUDE.md`, outside every worktree. The committed block then names only where they live:
   `Tracker lines: local, see <file>`. The user may keep them in the block instead.
@@ -67,7 +65,7 @@ repo's tracker adapter, when the tracker is "other".
 ## Step 6: wire
 
 **Write the tracker lines' local file** when the user chose one: its own `## Katana skills` block,
-between the same markers, holding only the `Tracker:`, `Backlog:`, `WSJF scope:`, `States:` and `Triage owner:` lines under the
+between the same markers, holding only the `Tracker:`, `Backlog:`, `WSJF scope:` and `States:` lines under the
 subsections they sit in. Then check it with `git check-ignore <file>`; when git does not ignore it, add
 it to `.gitignore` (a bare-clone container's `CLAUDE.md` is outside every worktree and needs nothing).
 

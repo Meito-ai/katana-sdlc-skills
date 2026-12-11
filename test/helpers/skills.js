@@ -2,6 +2,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, posix, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+export { frontmatterOf, sectionOf } from '../../scripts/sync-readme.js';
+
 export const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export const SKILLS_ROOT = join(REPO_ROOT, 'src/skills');
 
@@ -37,41 +39,9 @@ export function skillMarkdownFiles(dir) {
     }));
 }
 
-/** YAML frontmatter text (without `---` fences), or `''` if absent. */
-export function frontmatterOf(markdown) {
-  return markdown.match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? '';
-}
-
 /** Markdown body with any leading YAML frontmatter stripped. */
 export function stripFrontmatter(markdown) {
   return markdown.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '');
-}
-
-/**
- * Body of the `<hashes> <title>` section (ignoring headings inside fenced code blocks),
- * up to the next heading of the same or higher level, or `undefined` if absent.
- */
-export function sectionOf(markdown, title, level = 2) {
-  const lines = markdown.split(/\r?\n/);
-  const hashes = '#'.repeat(level);
-  const startPattern = new RegExp(`^${hashes} ${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[ \\t]*$`);
-  const stopPattern = new RegExp(`^#{1,${level}} `);
-
-  let fenced = false;
-  let start = -1;
-  for (let i = 0; i < lines.length; i += 1) {
-    if (/^\s*(```|~~~)/.test(lines[i])) {
-      fenced = !fenced;
-      continue;
-    }
-    if (fenced) continue;
-    if (start === -1) {
-      if (startPattern.test(lines[i])) start = i + 1;
-    } else if (stopPattern.test(lines[i])) {
-      return lines.slice(start, i).join('\n');
-    }
-  }
-  return start === -1 ? undefined : lines.slice(start).join('\n');
 }
 
 /**

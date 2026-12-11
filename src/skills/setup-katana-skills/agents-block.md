@@ -52,7 +52,6 @@ Retire a branch only with the `branch-shutdown` skill, run from the `{{default-b
 
 [if tracker lines in the block] Tracker: {{tracker}}
 [if states, and tracker lines in the block] States: {{states}}
-[if triage owner, and tracker lines in the block] Triage owner: {{triage-owner}}
 [if tracker lines local] Tracker lines: local, see {{local-file}}.
 
 ### WSJF
