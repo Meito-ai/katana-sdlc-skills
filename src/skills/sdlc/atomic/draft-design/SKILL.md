@@ -106,8 +106,10 @@ whether its design is already settled:
      and no reversal of an accepted ADR.
 - If settled, output `Design: settled` and its rationale (inline, or to `output` when passed) and end
   `done` (or `done: <output>`). Stop here.
-- Otherwise (`Design: needed` — noting what is open: placeholder, uncovered seam, or decision), confirm
-  `codebase-design` is deployed (`blocked: missing codebase-design` if not) and continue to step 3.
+- Otherwise, note what is open (`Design: needed`: placeholder, uncovered seam, or decision).
+
+When drafting is needed (including when `item` is raw decisions, a slice, or a reproduction report),
+confirm `codebase-design` is deployed (`blocked: missing codebase-design` if not) and continue to step 3.
 
 ### 3. Formal model question
 
