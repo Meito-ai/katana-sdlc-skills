@@ -8,44 +8,46 @@ description: "Check whether a backlog item is ready to build: an issue, an epic 
 Decide whether one item can be built now, and how: as an **issue**, as an **epic built as an issue**,
 or as a **trivial** change. Anything else ends `blocked`, naming either where the item belongs instead
 or what it is missing. For a bug, it also says whether a person must review the spec before it is
-published, and why. The skill reads files and writes one report. It names what is missing and leaves
-completing the item to its caller.
+published, and why. The skill reads the inputs and returns one report, naming what is missing and
+leaving completing the item to its caller.
 
 ## Inputs
 
-- **`item`** (required): the path of a file holding the item: an issue or an epic as fetched (title,
+- **`item`** (required): inline text or file path of the item: an issue or an epic as fetched (title,
   body, labels, comments), or free text describing a change.
-- **`prd`** (optional): the path of the epic's PRD: an issue's parent PRD, or an epic's own.
-- **`blockers`** (optional): the path of a file listing the item's blockers, one per line:
+- **`prd`** (optional): inline text or file path of the epic's PRD: an issue's parent PRD, or an epic's
+  own.
+- **`blockers`** (optional): inline text or file path listing the item's blockers, one per line:
   `<id>: <state>`, where the state is `open` or `closed`.
 - **`ignore-blockers`** (optional): the ids of blockers not to block on, comma-separated, such as a
   blocker whose branch the change stacks on.
 - **`label-map`** (optional): `<katana name>=<label>,…`, when the repo names `needs-info`,
   `needs-tech-design` and `needs-ui-design` otherwise.
-- **`decisions`** (optional): the path of the run's decisions file, one line per settled answer:
-  `<question> -> <answer> (<who answered>)`. When a question has several lines, the last one holds; a
-  `(provisional)` line holds only until a person answers.
-  Reads it as published Markdown: one wrapping code fence, with or without a language tag, is removed
-  and a backslash before a punctuation mark is ignored. A non-blank line that is not `<question> ->
-  <answer> (<who answered>)`, where `(provisional)` may stand for who answered, ends the run `blocked:
-  decisions is malformed`.
-- **`area-notes`** (optional): the path of the area notes `survey-area` wrote: the knowledge base,
-  code and tests in the area.
-- **`reproduction`** (optional): the path of the reproduction report `reproduce-bug` wrote.
+- **`decisions`** (optional): inline text or file path with one `<question> -> <answer> (<who answered>)`
+  line per settled answer (last line for a question holds; `(provisional)` holds until a person answers;
+  normalized published Markdown: unwrap one code fence, unescape `\` before punctuation). Any other
+  non-blank line ends `blocked: decisions is malformed`.
+- **`area-notes`** (optional): inline text or file path of the area notes `survey-area` wrote: the
+  knowledge base, code and tests in the area.
+- **`reproduction`** (optional): inline text or file path of the reproduction report `reproduce-bug`
+  wrote.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
 ## Outputs
 
-- **`output`** (required): the path the readiness report is written to.
+Returns the readiness report inline by default.
 
-Writes its ports only on `done`, overwriting any file there, and no other file.
+- **`output`** (optional): path to write the readiness report instead of returning inline.
+
+When `output` is passed, writes it only on `done`, overwriting any file there, and no other file.
 
 ## Results
 
 Ends with exactly one result, as the last line of its reply.
 
-- `done`: `done: <output>`. The report's first line is `ready: issue`, `ready: epic-as-issue` or
+- `done`: returns the readiness report inline and ends `done`, or writes it to `output` and ends
+  `done: <output>`. The report's first line is `ready: issue`, `ready: epic-as-issue` or
   `ready: trivial`. Then `Bug: yes` or `Bug: no` (a `Severity:` line or a `bug` label). After
   `Bug: yes` only, `Spec review: required (<reasons>)` or `Spec review: not required`: whether a person
   reviews the spec before it is published ([step 6](#6-spec-review)). Then the reason in one line: for
@@ -65,7 +67,7 @@ Ends with exactly one result, as the last line of its reply.
     attached the design and removed it.
   - `blocked: unconfirmed current behaviour`: its `## Current behaviour` is headed `Unconfirmed:`.
   - `blocked: decisions is malformed`: a line of `decisions` is not an answer line.
-  - `blocked: missing <input>`, or `output overwrites <input>` when `output` is one of the inputs.
+  - `blocked: missing <input>`, or `output overwrites <input>` when `output` matches an input file path.
 
 ## Steps
 
@@ -124,6 +126,6 @@ and separated by `; `:
 
 When no reason holds, `Spec review: not required`.
 
-### 7. Write
+### 7. Emit
 
-Write the report to `output`. Then `done: <output>`.
+Return the report inline and end `done`, or write it to `output` and end `done: <output>`.

@@ -4,7 +4,7 @@
 # `version:` is kept equal to package.json by scripts/sync-apm-version.js.
 name: build-issue
 version: 0.12.1
-description: Build an issue test-first at its agreed testing seams
+description: Build an issue test-first at its agreed testing seams, with optional ADR and doc commits
 license: MIT
 
 # Only the upstream skills the build invokes are declared. Other published

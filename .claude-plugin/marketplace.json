@@ -51,7 +51,7 @@
     },
     {
       "name": "build-issue",
-      "description": "Build an issue test-first at its agreed testing seams, and report each acceptance criterion with the test that covers it. Use when an issue is ready to build.",
+      "description": "Build an issue test-first at its agreed testing seams, optionally recording ADRs and updating knowledge-base docs, and report each criterion with its test. Use when an issue is ready to build.",
       "version": "0.12.1",
       "source": {
         "source": "git-subdir",
@@ -95,7 +95,7 @@
     },
     {
       "name": "draft-design",
-      "description": "Draft an issue's or an epic's design in deep-module vocabulary: key interfaces, testing seams, EARS criteria and proposed ADRs, each open choice with a recommendation. Use when the design is not settled.",
+      "description": "Triage whether an issue's or epic's design is settled, and draft key interfaces, testing seams, EARS criteria, proposed ADRs and optional formal models when not. Use when design may be unsettled.",
       "version": "0.12.1",
       "source": {
         "source": "git-subdir",
@@ -134,17 +134,6 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/atomic/draft-slices",
-        "ref": "v0.12.1"
-      }
-    },
-    {
-      "name": "formal-model",
-      "description": "Draft and check a formal model (TLA+ by default) of a design involving concurrency, distributed state, a protocol or a state machine. Use when a design needs its invariants checked.",
-      "version": "0.12.1",
-      "source": {
-        "source": "git-subdir",
-        "url": "Meito-ai/katana-sdlc-skills",
-        "path": "src/skills/sdlc/atomic/formal-model",
         "ref": "v0.12.1"
       }
     },
@@ -211,17 +200,6 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/paas/paas-pulumi-infra-setup",
-        "ref": "v0.12.1"
-      }
-    },
-    {
-      "name": "record-adrs",
-      "description": "Commit the architecture decision records an issue needs: its approved ADR drafts, and one for each significant decision no ADR records yet. Use before an issue's code is written.",
-      "version": "0.12.1",
-      "source": {
-        "source": "git-subdir",
-        "url": "Meito-ai/katana-sdlc-skills",
-        "path": "src/skills/sdlc/atomic/record-adrs",
         "ref": "v0.12.1"
       }
     },
@@ -303,17 +281,6 @@
       }
     },
     {
-      "name": "triage-design",
-      "description": "Triage whether an issue's design is settled before it is built, returning Design: settled or Design: needed with its reason. Use when an issue's design may be unsettled.",
-      "version": "0.12.1",
-      "source": {
-        "source": "git-subdir",
-        "url": "Meito-ai/katana-sdlc-skills",
-        "path": "src/skills/sdlc/atomic/triage-design",
-        "ref": "v0.12.1"
-      }
-    },
-    {
       "name": "triage-request",
       "description": "Route an incoming request, free text, an automated error report or a backlog item, to answer, bug, feature, slice, ready or duplicate. Use when a request needs sorting before any work on it starts.",
       "version": "0.12.1",
@@ -321,17 +288,6 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/atomic/triage-request",
-        "ref": "v0.12.1"
-      }
-    },
-    {
-      "name": "update-docs",
-      "description": "Bring a repo's knowledge base up to date with a committed change: update each doc whose contract, concept or procedure it altered, and commit. Use after building a change, before verifying it.",
-      "version": "0.12.1",
-      "source": {
-        "source": "git-subdir",
-        "url": "Meito-ai/katana-sdlc-skills",
-        "path": "src/skills/sdlc/atomic/update-docs",
         "ref": "v0.12.1"
       }
     },

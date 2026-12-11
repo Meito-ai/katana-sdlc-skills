@@ -1,68 +1,69 @@
 ---
 name: draft-design
-description: "Draft an issue's or an epic's design in deep-module vocabulary: key interfaces, testing seams, EARS criteria and proposed ADRs, each open choice with a recommendation. Use when the design is not settled."
+description: "Triage whether an issue's or epic's design is settled, and draft key interfaces, testing seams, EARS criteria, proposed ADRs and optional formal models when not. Use when design may be unsettled."
 metadata:
   requires: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/engineering/codebase-design"
 ---
 
 # Draft design
 
-Draft the **design** an issue or an epic is built from, as one file whoever calls the skill can put
-behind a gate: what changes at which interface, where the tests attach, what has to happen once on
-rollout, which criteria the design adds, which decisions need an ADR, and what is still open. The skill
-reads the code and writes the draft, leaving the issue and the history to its caller: each open choice
-goes into the draft with its options and a recommendation.
+Decide whether an issue's or epic's **design** is already settled; if so, return `Design: settled` with
+its rationale immediately. Otherwise draft the design the item is built from: what changes at which
+interface, where tests attach, one-off rollout steps, new criteria, proposed ADRs, optional formal model
+verification, and open choices with options and recommendations. The skill reads the code and returns the
+verdict or draft, leaving edits and history to its caller.
 
 ## Requirements
 
-- **`codebase-design`** from `mattpocock/skills` >= v1.3.2, whose vocabulary the draft is written in
-  (modules, interfaces, depth, seams). This skill's `apm.yml` declares it, but a repo that already pins
-  `mattpocock/skills` keeps its own pin and subset, silently: when it is not deployed, end
-  `blocked: missing codebase-design`.
-- **`formal-model`**, the atomic katana skill it runs for a formal model. When it is needed and not
-  deployed, end `blocked: missing formal-model`.
+- **`codebase-design`** from `mattpocock/skills` >= v1.3.2, whose vocabulary the draft uses (modules,
+  interfaces, depth, seams). This skill's `apm.yml` declares it, but a repo pinning `mattpocock/skills`
+  keeps its own pin and subset silently: when not deployed, end `blocked: missing codebase-design`.
 
 ## Inputs
 
-- **`item`** (required): the path of what is being designed: an issue, an epic's PRD, a slice of an
-  epic, a bug's reproduction report, or the decisions file an item is being drafted from.
-- **`level`** (optional): `issue` or `epic`; `issue` by default. An epic's draft names
-  implementation decisions and requirements where an issue's names key interfaces and criteria.
-- **`prd`** (optional): the path of the parent epic's PRD, or the epic's own when `item` is not it.
-- **`area-notes`** (optional): the path of the area notes `survey-area` wrote: where reading the code
-  starts.
-- **`adrs`** (optional): the paths of the accepted ADRs, and those proposed on the branch.
-- **`decisions`** (optional): the path of the run's decisions file, one line per settled answer:
-  `<question> -> <answer> (<who answered>)`. When a question has several lines, the last one holds; a
-  `(provisional)` line holds only until a person answers. The one question this skill returns,
-  `Generate a formal model of this design?`, is settled by a line whose answer is `yes` or `no`: the
-  **model answer**.
-  Reads it as published Markdown: one wrapping code fence, with or without a language tag, is removed
-  and a backslash before a punctuation mark is ignored. A non-blank line that is not `<question> ->
-  <answer> (<who answered>)`, where `(provisional)` may stand for who answered, ends the run `blocked:
-  decisions is malformed`.
-- **`tool`** (optional): the value of the `Formal model:` line, passed on to `formal-model`.
+- **`item`** (required): inline text or file path of what is being evaluated or designed: an issue, an
+  epic's PRD, a slice of an epic, a bug's reproduction report, or the decisions an item is drafted from.
+- **`level`** (optional): `issue` or `epic`; `issue` by default. An epic's draft names implementation
+  decisions and requirements where an issue's names key interfaces and criteria.
+- **`prd`** (optional): inline text or file path of the parent epic's PRD, or the epic's own when `item`
+  is not it.
+- **`area-notes`** (optional): inline text or file path of the area notes `survey-area` wrote: where
+  reading the code starts.
+- **`adrs`** (optional): paths of the accepted ADRs, and those proposed on the branch.
+- **`label-map`** (optional): `<katana name>=<label>,…`, when the repo names `needs-tech-design`
+  otherwise.
+- **`decisions`** (optional): inline text or file path with one `<question> -> <answer> (<who answered>)`
+  line per settled answer (last line for a question holds; `(provisional)` holds until a person answers;
+  normalized published Markdown: unwrap one code fence, unescape `\` before punctuation). Any other
+  non-blank line ends `blocked: decisions is malformed`. The one question this skill returns,
+  `Generate a formal model of this design?`, is settled by `yes` or `no`: the **model answer**.
+- **`tool`** (optional): the value of the `Formal model:` line; TLA+ when absent.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
 ## Outputs
 
-- **`output`** (required): the path the [design draft](#design-draft) is written to.
-- **`model`** (optional): a directory for the draft `formal-model` checks (`design.md`), its report
-  (`report.md`) and the model's files. Required when the model answer is `yes`.
+Returns `Design: settled` with its rationale, or the [design draft](#design-draft), inline by default.
 
-Writes its ports only on `done`, overwriting any file there, and no other file. A run that ends otherwise
-removes whatever it wrote into `model`.
+- **`output`** (optional): path to write the verdict or design draft instead of returning inline.
+- **`model`** (optional): directory for the formal model specification, checker configuration/output, and
+  `report.md`. Required when the model answer is `yes`.
+
+Writes `output` and `model` only on `done`, overwriting any file at `output` and no other file outside
+`model`. A run that ends otherwise removes whatever it wrote into `model`.
 
 ## Results
 
-Ends with exactly one result, as the last line of its reply.
+Ends with exactly one result on the last line of its reply.
 
-- `done`: `done: <output>`, the design draft, open choices included.
-- `decision needed`: when the design involves concurrency, distributed state, a protocol or a state
-  machine whose invariants tests can't cover well, and `decisions` holds no model answer. This is the
-  only `decision needed` this skill returns, and it comes before anything is drafted. Nothing is
-  written. The reply names the trigger in the code's words and what a model would check:
+- `done`: returns the verdict or draft inline and ends `done`, or writes it to `output` and ends
+  `done: <output>`.
+  - When settled: first line `Design: settled`, followed by the rationale.
+  - When drafted: first line `Design: needed` with the reason, followed by the design draft (open choices
+    included).
+- `decision needed`: when design is needed, involves concurrency, distributed state, a protocol or a
+  state machine whose invariants tests can't cover well, and `decisions` holds no model answer. Comes
+  before drafting; nothing is written.
 
   ```
   Options: yes | no
@@ -70,62 +71,82 @@ Ends with exactly one result, as the last line of its reply.
   decision needed: Generate a formal model of this design? <the trigger, and what a model would check>
   ```
 
-  The caller adds the answer to `decisions` and runs the skill again. The modelling tool is the `tool`
-  input, and TLA+ without one.
+  The caller adds the answer to `decisions` and runs the skill again. The modelling tool is `tool`, else
+  TLA+.
 - `blocked`: `blocked: <reason>`:
-  - `missing <input>`: a required input is absent or unreadable, or no `output` was passed.
-  - `missing model`: the model answer is `yes` and no `model` was passed.
-  - `missing codebase-design` or `missing formal-model`: a skill it needs is not deployed.
-  - `output overwrites <input>`: a port is the path of one of the inputs.
-  - `decisions is malformed`: a line of `decisions` is not an answer line.
-  - `formal-model: <reason>`: `formal-model` ended `blocked`.
+  - `missing <input>`: a required input is absent or unreadable.
+  - `missing model`: the model answer is `yes` and no `model` directory was passed.
+  - `output overwrites <input>`: `output` or `model` matches an input file path.
+  - `missing codebase-design`: `codebase-design` is not deployed.
+  - `decisions is malformed`: a non-blank line of `decisions` does not match the answer format.
+  - `no checker for <tool>`: the modelling tool's checker is not installed (names the install command).
 
 ## Steps
 
 ### 1. Preconditions
 
-In this order, ending the run at the first that fails: a missing required input or `output`; a port
-that is one of the inputs; a model answer of `yes` without `model`; `codebase-design` not deployed.
+Check in order, ending at the first failure: missing required input; `output` or `model` matching an
+input path; malformed `decisions`; model answer of `yes` without `model`.
 
-### 2. Read
+### 2. Read and triage
 
-Read `item`, `prd` and the ADRs, then the code down to each place the item's behaviour lives, starting
-from the area notes. Note the seams that exist today and the tests at them: they are the prior art.
+Read `item`, `prd`, `adrs` and `area-notes`, then read the code down to each testing seam `item` lists
+(or where its behaviour lives). Note existing seams and tests as prior art.
+
+When `item` is an existing issue or an epic's PRD (not raw decisions, a slice, or a reproduction report), check
+whether its design is already settled:
+
+- **`Design: settled`** holds when ALL are true:
+  1. No design placeholder (`[add key interfaces]`, `[add testing seams]`,
+     `[add implementation decisions]`, with or without backslash escapes) and no `needs-tech-design`
+     label (using `label-map` when passed) remain;
+  2. Every testing seam reaches its criteria and exists in today's code or is defined by
+     `## Key interfaces` (an epic's `## Implementation decisions`);
+  3. The build needs no new decision of significant impact: no new pattern, library or module boundary,
+     and no reversal of an accepted ADR.
+- If settled, output `Design: settled` and its rationale (inline, or to `output` when passed) and end
+  `done` (or `done: <output>`). Stop here.
+- Otherwise, note what is open (`Design: needed`: placeholder, uncovered seam, or decision).
+
+When drafting is needed (including when `item` is raw decisions, a slice, or a reproduction report),
+confirm `codebase-design` is deployed (`blocked: missing codebase-design` if not) and continue to step 3.
 
 ### 3. Formal model question
 
 Decide whether the design involves concurrency, distributed state, a protocol or a state machine whose
 invariants tests can't cover well. When it does and `decisions` holds no model answer, end with the
-`decision needed` above. With a model answer of `no`, or with no trigger, draft no model.
+`decision needed` block above. With a model answer of `no` or no trigger, skip step 5.
 
 ### 4. Draft
 
 In `codebase-design`'s vocabulary, draft each part of the [design draft](#design-draft):
 
-- **Key interfaces**: the delta to types, signatures and config, by interface rather than by file.
+- **Key interfaces**: delta to types, signatures and config, by interface rather than by file.
 - **Testing seams**: each with the criteria verified there. Prefer an existing seam, take the highest
   that reaches the behaviour, use as few as possible, and note prior art.
-- **Rollout**: one-off steps a deploy or a consumer needs. A repeatable procedure is a knowledge-base
-  doc instead, and goes under open choices.
-- **New criteria** the design uncovers, under `draft-issue`'s [EARS rules](../draft-issue/ears.md), as
+- **Rollout**: one-off steps a deploy or consumer needs. A repeatable procedure is a knowledge-base doc
+  instead, and goes under open choices.
+- **New criteria** uncovered by the design, under `draft-issue`'s [EARS rules](../draft-issue/ears.md), as
   the item's next `AC` numbers. With a PRD, each also takes the PRD's next free `R` number, cited
-  (`AC4 (R7)`); nothing is renumbered or deleted. An epic's new requirements are `R` numbers only.
-- **Proposed ADRs**: one for each decision of significant impact: a new answer to a problem the repo has
-  no accepted answer to (a new pattern, library or module boundary, or a reversal of an accepted ADR),
-  or an accepted answer no ADR records yet. Use the repo's ADR format when the ADRs passed show one.
-- **Open choices**: each decision the inputs do not settle, with its options and a recommendation.
+  (`AC4 (R7)`); keep existing numbers intact. An epic's new requirements are `R` numbers only.
+- **Proposed ADRs**: one for each decision of significant impact (new pattern, library or module boundary,
+  reversal of an accepted ADR, or accepted answer no ADR records yet). Follow the repo's ADR format when
+  passed ADRs show one.
+- **Open choices**: each decision the inputs do not settle, with options and a recommendation.
 
 ### 5. Formal model
 
 Only with a model answer of `yes`: follow [model.md](model.md).
 
-### 6. Write
+### 6. Emit
 
-Write the draft to `output`. Then `done: <output>`.
+Return the draft inline and end `done`, or write it to `output` and end `done: <output>`.
 
 ## Design draft
 
 ```markdown
+Design: needed — <what was open>
+
 ## Key interfaces
 - `<TypeName>`: <what changes, and why>
 
@@ -148,6 +169,6 @@ Write the draft to `output`. Then `done: <output>`.
 <the invariants, the check's result and scope, and the criteria they add, from `<model>/report.md`> | none
 ```
 
-For an epic, `## Key interfaces` is an epic's `## Implementation decisions`: the modules built or
-changed, their interfaces, schema changes, API contracts and architectural decisions. The open choices
-travel in the draft to the caller's gate, each with its options and a recommendation.
+For an epic, `## Key interfaces` is `## Implementation decisions`: the modules built or changed, their
+interfaces, schema changes, API contracts and architectural decisions. Open choices travel in the draft
+to the caller's gate, each with options and a recommendation.

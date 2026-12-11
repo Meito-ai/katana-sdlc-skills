@@ -26,7 +26,7 @@ decisions file as `<question> -> <option> (provisional)`, and the inquiry asks i
 
 ## Requirements
 
-- **`restate-input`, `survey-area`, `reproduce-bug`, `draft-issue`, `draft-design`, `formal-model`,
+- **`restate-input`, `survey-area`, `reproduce-bug`, `draft-issue`, `draft-design`,
   `wsjf` and `check-ready`**, the atomic skills the steps run. Before step 1, check that each is deployed
   (`.claude/skills/<name>/` or `.agents/skills/<name>/`); if any is missing, stop and name it, with the
   line that installs it.
