@@ -17,7 +17,7 @@ seams) to the engineer who will refine the item later.
 
 - Step 4 skips the Interfaces branch and asks no formal-model question: the engineer grills both when
   refining the item.
-- Step 5 passes `deferred` set to `yes` and no `design` port. The drafting skill writes the design
+- Step 5 passes `deferred` set to `yes` and no `design` port. `draft-spec` writes the design
   placeholders and drafts no formal model.
 - Step 8 labels the item `needs-tech-design` rather than `ready-for-agent`, and ends the run with the
   command the engineer runs next: `/build-up-spec <item id>`.

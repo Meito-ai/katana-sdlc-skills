@@ -2,14 +2,14 @@
 
 Read when `reproduction` was passed. Each section below is the step of `SKILL.md` it adds to.
 
-## 2. Read
+## 1. Read
 
 Settle the `Severity:` line first, from the [severity table](severity.md) and the observed behaviour: the
 level with its reach and a one-line rationale. When the observed behaviour fits two levels and `decisions`
 does not settle it, end with `decision needed`. An unconfirmed bug takes the level the report describes,
 or `[add severity]`.
 
-## 3. Body
+## 2. Body
 
 - **Title** and **What to build**: the fixed behaviour.
 - **Current behaviour**:
@@ -22,6 +22,6 @@ or `[add severity]`.
 - **Out of scope**: also other defects noticed on the way, and any redesign beyond the fix.
 - **Sources**: also the reproduction: what was run, and when.
 
-## 4. Design sections
+## 3. Design sections
 
 The bug's seam is the highest public interface that reaches the wrong behaviour.

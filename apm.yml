@@ -70,10 +70,8 @@ devDependencies:
     - ./src/skills/sdlc/atomic/build-issue
     - ./src/skills/sdlc/atomic/open-pr
     - ./src/skills/sdlc/atomic/survey-area
-    - ./src/skills/sdlc/atomic/restate-input
     - ./src/skills/sdlc/atomic/reproduce-bug
-    - ./src/skills/sdlc/atomic/draft-prd
-    - ./src/skills/sdlc/atomic/draft-issue
+    - ./src/skills/sdlc/atomic/draft-spec
     - ./src/skills/sdlc/atomic/draft-slices
     - ./src/skills/sdlc/flows/build-up-spec
     - ./src/skills/sdlc/flows/slice-spec

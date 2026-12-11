@@ -2,9 +2,12 @@
 
 Read this when `triage-request` routes `answer`.
 
-Answer one bounded question about this repo, in your reply, with cited findings. The question is
-`<run>/input.md`; its facts are the area notes at `<run>/survey-area.md` and any findings already under
-`## Findings` in the input. The step gives an answer, not a change.
+Answer one bounded question about this repo, in your reply, with cited findings. The question is the
+request; its facts are the area notes `survey-area` returned and any findings already under
+`## Findings` in the request. The step gives an answer, not a change.
+
+This step is local to `intake`, not a headless skill: an orchestrator that answers read-only questions
+does it in its own research stage, which this step is adapted from.
 
 1. **Read the question as asked.** Do not widen it into a task, and do not repeat what the input already
    says.

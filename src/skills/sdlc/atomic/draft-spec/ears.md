@@ -1,8 +1,8 @@
 # EARS requirements
 
 How to write requirements and acceptance criteria in **EARS** (Easy Approach to Requirements Syntax,
-Alistair Mavin: <https://alistairmavin.com/ears/>). `draft-issue` writes every issue's criteria this
-way, a bug's included, and `draft-prd` an epic's requirements.
+Alistair Mavin: <https://alistairmavin.com/ears/>). `draft-spec` writes every issue's criteria this
+way, a bug's included, and an epic's requirements.
 
 ## Patterns
 

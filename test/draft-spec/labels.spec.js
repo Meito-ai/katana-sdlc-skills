@@ -1,17 +1,16 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { promisify } from 'node:util';
 
-import { planLabels } from '../../src/skills/sdlc/atomic/draft-issue/scripts/labels.mjs';
+import { planLabels } from '../../src/skills/sdlc/atomic/draft-spec/scripts/labels.mjs';
 
-// The label rules build-up-spec, bug-intake and slice-spec apply (MEI-226, R20). The script ships in
-// draft-issue and in draft-prd, so each skill installs whole on its own; the two copies stay identical.
-const SCRIPT = new URL('../../src/skills/sdlc/atomic/draft-issue/scripts/labels.mjs', import.meta.url);
+// The label rules build-up-spec, bug-intake and slice-spec apply (MEI-226, R20), through draft-spec's
+// one copy of the script.
+const SCRIPT = new URL('../../src/skills/sdlc/atomic/draft-spec/scripts/labels.mjs', import.meta.url);
 const CLI_PATH = SCRIPT.pathname;
 const run = promisify(execFile);
 
@@ -203,11 +202,6 @@ describe('the rules bug-intake and slice-spec add (MEI-226, R20)', () => {
 
   test('a slice with no type gets only its readiness label', () => {
     assert.deepEqual(planLabels({ level: 'issue', text: ISSUE, available: TEAM }).add, ['ready-for-agent']);
-  });
-
-  test('draft-prd ships the same script', () => {
-    const copy = new URL('../../src/skills/sdlc/atomic/draft-prd/scripts/labels.mjs', import.meta.url);
-    assert.equal(readFileSync(copy, 'utf8'), readFileSync(SCRIPT, 'utf8'));
   });
 });
 

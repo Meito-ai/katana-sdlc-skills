@@ -1,6 +1,6 @@
-The restatement of a bug report as steps, expected, actual and environment in SKILL.md
-is adapted from the `triage` skill of https://github.com/mattpocock/skills at commit f3fc5632,
-under this licence:
+The restatement of a bug report as steps, expected, actual and environment in restate.md is
+adapted from the `triage` skill of https://github.com/mattpocock/skills at commit f3fc5632, under
+this licence:
 
 MIT License
 

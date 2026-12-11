@@ -12,41 +12,40 @@ Decide what an incoming request is and where it goes next: an `answer`, a `bug`,
 `slice`, an item that is `ready` to build, or a `duplicate` of work already there. The route is one line
 for the caller to route on.
 
-The skill reads files and the code, and writes one file. It never closes an item as `wontfix`: rejecting work is a person's call. It judges the `candidates` it is handed, and says when it got none.
+The skill reads its inputs and the code, and returns the routing. It never closes an item as `wontfix`: rejecting work is a person's call. It judges the `candidates` it is handed, and says when it got none.
 
 ## Inputs
 
-- **`input`** (required): the path of a file holding the request: free text, an automated report, or a
-  backlog item as fetched (title, body, state, labels, children, comments).
+Each input that holds text takes it inline or as the path of a file holding it.
+
+- **`input`** (required): the request: free text, an automated report, or a backlog item as fetched
+  (title, body, state, labels, children, comments).
 - **`origin`** (required): where the request came from: `text` (free text), `report` (an automated
   error or bug report, from any reporting system) or `tracker` (a backlog item, which carries its
   labels).
-- **`candidates`** (optional): the path of a file holding the backlog items the caller found that may
-  track the same work, each with its id, title, state and body.
-- **`readiness`** (optional): the path of a file holding `check-ready`'s report, or its `blocked:` line
-  written to a file.
-- **`area-notes`** (optional): the path of the area notes `survey-area` wrote.
-- **`decisions`** (optional): the path of the run's decisions file, one line per settled answer:
-  `<question> -> <answer> (<who answered>)`. When a question has several lines, the last one holds; a
-  `(provisional)` line holds only until a person answers.
-  Reads it as published Markdown: one wrapping code fence, with or without a language tag, is removed
-  and a backslash before a punctuation mark is ignored. A non-blank line that is not `<question> ->
-  <answer> (<who answered>)`, where `(provisional)` may stand for who answered, ends the run `blocked:
-  decisions is malformed`.
+- **`candidates`** (optional): the backlog items the caller found that may track the same work, each
+  with its id, title, state and body. Empty when the search found none.
+- **`readiness`** (optional): `check-ready`'s report, or its `blocked:` line.
+- **`area-notes`** (optional): the area notes `survey-area` returned.
+- **`decisions`** (optional): the settled answers, one `<question> -> <answer> (<who answered>)` line
+  each; the last line for a question holds, and a `(provisional)` line holds only until a person
+  answers. Read as published Markdown: unwrap one code fence, and ignore a backslash before punctuation.
+  Any other non-blank line ends `blocked: decisions is malformed`.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
 ## Outputs
 
-- **`output`** (required): the path the [routing](#output-layout) is written to.
+Returns the [routing](#output-layout) inline, above its result line.
 
-Writes its ports only on `done`, overwriting any file there, and no other file.
+- **`output`** (optional): a path to write the routing to as well.
 
 ## Results
 
 Ends with exactly one result, as the last line of its reply.
 
-- `done`: `done: <output>`. The file opens with the `Route:` line.
+- `done`: `done`, or `done: <output>` when `output` was passed. The routing opens with the `Route:`
+  line.
 - `decision needed`: the goal or the kind is unclear. The reply ends with the block of the question
   that matched, with the recommendation from [Questions](#questions). The caller adds the answer to
   `decisions` and runs the skill again.
@@ -64,8 +63,7 @@ Ends with exactly one result, as the last line of its reply.
   ```
 
 - `blocked`: `blocked: <reason>`:
-  - `missing <input>`, `origin is malformed`, `decisions is malformed`, or `output overwrites <input>`
-    when `output` is the path of one of the inputs.
+  - `missing <input>`, `origin is malformed` or `decisions is malformed`.
   - `item is closed`: the item under triage is in a closed state.
   - `no open child`: the item is an epic whose children are all closed.
   - `open blocker <id>`, `needs ui design`: `readiness` reports it.
@@ -81,9 +79,10 @@ for or expects, by domain concept, starting from `area-notes` when passed, and r
 
 Walk the [decision table](#decision-table) from row 1. The first row that matches decides.
 
-### 3. Write
+### 3. Return
 
-Write the [routing](#output-layout) to `output`. Then `done: <output>`.
+Return the [routing](#output-layout), writing it to `output` too when passed. Then `done`, or
+`done: <output>`.
 
 ## Facts
 
@@ -107,7 +106,7 @@ Each fact carries its source: the input, the area notes, the code, a candidate, 
 - **Already there**: code or tests that already give the behaviour the request asks for or expects. A
   location that `decisions` rules out (`Does <location> already give this behaviour? -> no`) does not
   count.
-- **Epic**: the item carries the `Epic` label or an attached PRD. A child the file lists is open unless
+- **Epic**: the item carries the `Epic` label or an attached PRD. A child the item lists is open unless
   its state is a closed one.
 
 Only `ready: …`, `slice first`, an open blocker and `needs ui design` decide a route alone. `needs spec`,
@@ -122,7 +121,7 @@ rows 12 and 13 every known kind.
 
 | # | When | Result |
 |---|---|---|
-| 1 | A required input is missing, `origin` is not `text`, `report` or `tracker`, `decisions` is malformed, or `output` is one of the inputs | `blocked: missing <input>`, `blocked: origin is malformed`, `blocked: decisions is malformed`, `blocked: output overwrites <input>` |
+| 1 | A required input is missing, `origin` is not `text`, `report` or `tracker`, or `decisions` is malformed | `blocked: missing <input>`, `blocked: origin is malformed`, `blocked: decisions is malformed` |
 | 2 | The item under triage is closed | `blocked: item is closed` |
 | 3 | The goal is unclear | `decision needed`: `Does the requester want an answer or a change?` |
 | 4 | Goal is `answer` | `Route: answer` |
@@ -167,9 +166,9 @@ Tracker search: <N candidates judged | not done>
 - **`Goal:`**: `answer` gives `answer`, every other route gives `change`.
 - **`Next:`**: `ready` gives `implement`. `bug`, `feature` and `slice` give `spec`. `answer` and
   `duplicate` give `none`.
-- **`Kind:`** takes `restate-input`'s values, so a downstream step binds it straight to that skill's
-  `kind`: `bug` gives `bug`, `feature` gives `idea`, and every other route gives `none`.
-- **`Tracker search:`** is `not done` when `candidates` was not passed, and `0 candidates judged` for an
-  empty file.
+- **`Kind:`** names what the next flow restates the request as: `bug` gives `bug`, `feature` gives
+  `idea`, and every other route gives `none`.
+- **`Tracker search:`** is `not done` when `candidates` was not passed, and `0 candidates judged` when
+  it is empty.
 - **`Rule <n>`** names the table row that decided. The evidence also records a disagreement between
   `readiness` and the agent's kind.

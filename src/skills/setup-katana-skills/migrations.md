@@ -38,6 +38,25 @@ same: it is the skill, at its old path.
   Its ref moves to setup's with every other entry, and must: the new path does not exist at the tag the
   old entry pins.
 
+## Merged and retired skills
+
+Some skills were merged into another, or folded into the flows that called them. No skill is published
+at the old path at the new tags:
+
+| Old `<path>` | Now |
+|---|---|
+| `sdlc/atomic/draft-prd` | merged into `sdlc/atomic/draft-spec` |
+| `sdlc/atomic/draft-issue` | merged into `sdlc/atomic/draft-spec` |
+| `sdlc/atomic/restate-input` | folded into `build-up-spec` and `bug-intake` |
+
+An entry whose `<path>` is in this table counts as installed for what replaces it: a merged skill
+pre-selects the skill it merged into, and a folded one the flows it folded into.
+
+- **Step 2**: list each such entry first, beside the moved paths: `<old path>` -> what replaces it. The
+  user's yes to the plan covers the change.
+- **Step 5**: remove each such entry (`apm uninstall` with its old `<path>`, as `skills.md` says), and
+  add what replaces it once, at setup's ref, unless an entry for it is already there.
+
 ## Local skills
 
 `apm.yml` entries `./<path>` (e.g. `./.apm/skills/branch-shutdown`) and directories under

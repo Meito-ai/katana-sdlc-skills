@@ -246,8 +246,13 @@ enforces, and upstream changes to `grilling` no longer arrive on their own: to t
 `bug-intake`, `build-up-spec` and `slice-spec` each ship the same `moves.md`: which katana state a
 flow moves an item to after labelling it, and what it reports. The rule is the flows' own, not the
 tracker's, so it stays out of `issue-tracker`, whose **Move an item** only moves; and each flow is
-installed alone, so no shared katana file can reach all three. `test/states/columns.spec.js` keeps the
-copies identical: edit one, copy it to the other two.
+installed alone, so no shared katana file can reach all three. `test/skills/copies-and-licenses.spec.js`
+keeps the copies identical: edit one, copy it to the other two.
+
+`bug-intake` and `build-up-spec` also each ship the same `restate.md`: how a flow restates its input as
+an idea or a bug, and hands a request of the other kind to the other flow. It was the `restate-input`
+skill, whose only callers were these two flows; folded in, it costs no skill description in every
+session and no file hand-off. The same spec keeps the two copies identical.
 
 ### Adding a skill
 

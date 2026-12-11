@@ -304,6 +304,34 @@ export function findBrokenFlatLinks(docs, fileExistsInSkill) {
 }
 
 // ---------------------------------------------------------------------------
+// 5. Merged and retired skills
+// ---------------------------------------------------------------------------
+
+/**
+ * Parses `migrations.md`'s `## Merged and retired skills` table: one row per old path, `| \`<old path>\` | <what
+ * replaces it> |`, naming each replacement in backticks (a `<path>` it merged into, or the skills it folded into).
+ */
+export function parseRetiredSkills(migrationsMd) {
+  const body = sectionOf(migrationsMd, 'Merged and retired skills') ?? '';
+  return [...body.matchAll(/^\| `([^`]+)` \| (.+) \|$/gm)].map(([, from, now]) => ({
+    from,
+    name: posix.basename(from),
+    replacements: [...now.matchAll(/`([^`]+)`/g)].map(([, token]) => posix.basename(token)),
+  }));
+}
+
+/** Returns `<file>: <name>` for each skill document that still names a retired skill in backticks. */
+export function findRetiredSkillMentions(docs, retiredNames) {
+  const mentions = [];
+  for (const { skillName, file, text } of docs) {
+    for (const name of retiredNames) {
+      if (new RegExp(`\`${name}\``).test(text)) mentions.push(`${skillName}/${file}: ${name}`);
+    }
+  }
+  return mentions;
+}
+
+// ---------------------------------------------------------------------------
 // Unit tests on the dynamic wiring checkers themselves
 // ---------------------------------------------------------------------------
 
@@ -407,6 +435,27 @@ describe('wiring checker unit tests', () => {
     assert.match(problems[3], /missing\.mjs does not exist/);
   });
 
+  test('parseRetiredSkills and findRetiredSkillMentions catch a skill that still names a retired one', () => {
+    const migrations = [
+      '## Merged and retired skills',
+      '',
+      '| Old `<path>` | Now |',
+      '|---|---|',
+      '| `sdlc/atomic/old-a` | merged into `sdlc/atomic/new-a` |',
+      '| `sdlc/atomic/old-b` | folded into `flow-x` and `flow-y` |',
+    ].join('\n');
+    const retired = parseRetiredSkills(migrations);
+    assert.deepEqual(retired, [
+      { from: 'sdlc/atomic/old-a', name: 'old-a', replacements: ['new-a'] },
+      { from: 'sdlc/atomic/old-b', name: 'old-b', replacements: ['flow-x', 'flow-y'] },
+    ]);
+    const docs = [
+      { skillName: 'flow-x', file: 'SKILL.md', text: 'Run `new-a`, then `old-b-extended`.' },
+      { skillName: 'flow-y', file: 'SKILL.md', text: 'Run `old-a`.' },
+    ];
+    assert.deepEqual(findRetiredSkillMentions(docs, ['old-a', 'old-b']), ['flow-y/SKILL.md: old-a']);
+  });
+
   test('findBrokenFlatLinks resolves valid flat cross-skill links and catches broken ones', () => {
     const existing = new Set(['skill-a/SKILL.md', 'skill-a/sub.md', 'skill-b/ears.md']);
     const docs = [
@@ -450,6 +499,24 @@ describe('setup-katana-skills table, moved paths and transitive picks', () => {
       assert.ok(existsSync(join(SKILLS_ROOT, to, 'SKILL.md')), `moved target ${to} does not exist`);
       assert.ok(!existsSync(join(SKILLS_ROOT, from)), `old path ${from} still exists`);
     }
+  });
+
+  test('every merged or retired skill path is gone, and what replaces it exists', () => {
+    const retired = parseRetiredSkills(migrationsMd);
+    assert.ok(retired.length > 0, 'migrations.md has no merged or retired skill rows');
+    for (const { from, replacements } of retired) {
+      assert.ok(!existsSync(join(SKILLS_ROOT, from)), `retired path ${from} still exists`);
+      assert.ok(replacements.length > 0, `retired path ${from} names nothing that replaces it`);
+      for (const replacement of replacements) {
+        assert.ok(SKILLS_BY_NAME.has(replacement), `${from} is replaced by ${replacement}, which is no skill`);
+      }
+    }
+  });
+
+  test('no published skill names a merged or retired skill, except the migrations that map it', () => {
+    const names = parseRetiredSkills(migrationsMd).map(({ name }) => name);
+    const docs = ALL_DOCS.filter(({ skillName, file }) => !(skillName === 'setup-katana-skills' && file === 'migrations.md'));
+    assert.deepEqual(findRetiredSkillMentions(docs, names), []);
   });
 
   test('every skill requirement is transitively covered by setup-katana-skills picks', () => {

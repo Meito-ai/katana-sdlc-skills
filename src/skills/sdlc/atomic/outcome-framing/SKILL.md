@@ -14,16 +14,16 @@ belong to whatever called it.
 
 ## Inputs
 
-- **`epic`** (required): the path of a file holding the epic's title on its first line and its
+Each input that holds text takes it inline or as the path of a file holding it.
+
+- **`epic`** (required): the epic's title on its first line and its
   description after it. One epic per run.
-- **`decisions`** (optional): the path of the run's decisions file, one line per settled answer:
+- **`decisions`** (optional): the settled answers, one line each:
   `<question> -> <answer> (<who answered>)`. A line answering a question this skill returned earlier
   settles it, and decides the node. When a question has several lines, the last one holds; a `(provisional)` line holds only
   until a person answers.
-  Reads it as published Markdown: one wrapping code fence, with or without a language tag, is removed
-  and a backslash before a punctuation mark is ignored. A non-blank line that is not `<question> ->
-  <answer> (<who answered>)`, where `(provisional)` may stand for who answered, ends the run `blocked:
-  decisions is malformed`.
+  Read as published Markdown: unwrap one code fence, and ignore a backslash before punctuation. Any
+  other non-blank line ends `blocked: decisions is malformed`.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
@@ -52,7 +52,7 @@ Ends with exactly one result, as the last line of its reply.
   epic unlocks when it states no beneficiary. One question per run, the first in tree order; the
   caller adds the answer to `decisions` and runs the skill again, and the next question, if any,
   comes back the same way.
-- `blocked`: `blocked: <reason>`: `missing epic`, `missing output`, an `epic` file that is empty,
+- `blocked`: `blocked: <reason>`: `missing epic`, `missing output`, an empty `epic`,
   `decisions is malformed`, or `output overwrites <input>` when `output` is the path of `epic` or `decisions`.
 
 ## Scope
