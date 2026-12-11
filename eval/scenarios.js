@@ -1,0 +1,603 @@
+import assert from 'node:assert/strict';
+import { copyFileSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+
+import { parseLedger } from '../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs';
+import { computeWsjf, parseWsjfBlock, renderWsjfBlock } from '../src/skills/sdlc/atomic/wsjf/scripts/wsjf.mjs';
+import {
+  assertCheckReadyVerdict,
+  assertDecisionNeededBlock,
+  assertLastLineBlocked,
+  assertLastLineDone,
+  assertOutputFile,
+  assertScriptInvocation,
+  assertTriageRouting,
+} from './assertions.js';
+import { initTempGitRepo } from './workspace.js';
+
+const FIXTURES = {
+  decisionsOriginal: 'test/skills/fixtures/published-markdown/decisions-original.md',
+  decisionsFenced: 'test/skills/fixtures/published-markdown/decisions-fenced.md',
+  decisionsEscaped: 'test/skills/fixtures/published-markdown/decisions-escaped.md',
+  decisionsReformatted: 'test/skills/fixtures/published-markdown/decisions-reformatted.md',
+  escapedIssue: 'test/skills/fixtures/published-markdown/escaped-issue.md',
+};
+
+const READY_ISSUE = `# Checkout latency is bounded
+
+Labels: product
+
+## What to build
+
+Keep the checkout page response time within 500 ms at the 95th percentile for mobile shoppers.
+
+## Current behaviour
+
+- The checkout page responds in about 3 s at the 95th percentile for carts up to 50 items.
+
+## Key interfaces
+
+- \`GET /checkout\` returns the checkout HTML page.
+
+## Testing seams
+
+- The checkout endpoint, through its HTTP interface.
+
+## Acceptance criteria
+
+- [ ] AC1. While the cart holds up to 50 items, the checkout page shall answer within 500 ms at the 95th percentile.
+- [ ] AC2. If the cart service does not answer, then the checkout page shall show the cart as unavailable.
+
+## Out of scope
+
+- Desktop-only layout changes.
+`;
+
+function copyFixture(repoRoot, ioDir, relPath) {
+  const dest = join(ioDir, basename(relPath));
+  copyFileSync(join(repoRoot, relPath), dest);
+  return dest;
+}
+
+function buildSkillPrompt({ skillDir, inputs }) {
+  const inputLines = Object.entries(inputs).map(([key, value]) => `- ${key}: ${value}`);
+  return [
+    `Read and execute the headless skill at ${join(skillDir, 'SKILL.md')} (with <skill-dir> = ${skillDir}).`,
+    'Follow the skill instructions and output contract strictly using only the inputs below.',
+    '',
+    'Inputs:',
+    ...inputLines,
+  ].join('\n');
+}
+
+/** Extracts the JSON object under `Labels:` from a `draft-spec` reply. */
+function parseLabelsJson(reply) {
+  const section = /Labels:\s*(?:```(?:json)?\s*)?(\{[\s\S]*?\})(?:\s*```)?/i.exec(String(reply ?? ''));
+  assert.ok(section, 'expected a JSON object under "Labels:" in draft-spec reply');
+  return JSON.parse(section[1]);
+}
+
+function makeReferenceItems() {
+  const scored = '2026-11-15';
+  return [
+    {
+      id: 'REF-1',
+      title: 'Fix payment webhook idempotency',
+      description: `Product bug fix.\n\n${renderWsjfBlock({ bv: 8, rroe: 5, tc: 5, size: 5, scored })}`,
+    },
+    {
+      id: 'REF-2',
+      title: 'Add CSV export for monthly invoices',
+      description: `Product feature.\n\n${renderWsjfBlock({ bv: 5, rroe: 2, tc: 2, size: 3, scored })}`,
+    },
+    {
+      id: 'REF-3',
+      title: 'Rotate legacy signing keys before annual audit',
+      description: `Compliance work.\n\n${renderWsjfBlock({ bv: 3, rroe: 8, tc: 8, size: 8, scored })}`,
+    },
+  ];
+}
+
+export const SCENARIOS = [
+  // ── triage-request ──────────────────────────────────────────────────────────
+  {
+    id: 'triage-request/answer-inline',
+    skill: 'triage-request',
+    description: 'Routes a pure question inline with Route: answer and bare done.',
+    setup({ skillDir }) {
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          input: '"How does the retry backoff in our HTTP client decide when to stop retrying?"',
+          origin: 'text',
+        },
+      });
+      return { prompt, context: {} };
+    },
+    verify({ reply }) {
+      assertTriageRouting(reply, { route: 'answer', goal: 'answer', next: 'none', kind: 'none' });
+      assertLastLineDone(reply);
+    },
+  },
+  {
+    id: 'triage-request/ambiguous-decision-needed',
+    skill: 'triage-request',
+    description: 'Emits strict 3-line decision needed block when answer vs change is unclear.',
+    setup({ skillDir }) {
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          input: '"The pagination limit on GET /orders is 50. Wondering about raising it to 200."',
+          origin: 'text',
+        },
+      });
+      return { prompt, context: {} };
+    },
+    verify({ reply }) {
+      assertDecisionNeededBlock(reply, {
+        question: 'Does the requester want an answer or a change?',
+        options: ['answer', 'change'],
+      });
+    },
+  },
+  {
+    id: 'triage-request/bug-output-file',
+    skill: 'triage-request',
+    description: 'Routes an error report to bug and writes optional output file with done: <output>.',
+    setup({ skillDir, ioDir }) {
+      const outputPath = join(ioDir, 'triage-routing.md');
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          input:
+            '"Sentry alert #4812: TypeError: Cannot read properties of undefined (reading \'currency\') in src/checkout/total.js:42 on POST /checkout when cart has a gift card. Started failing after deploy v2.4.1."',
+          origin: 'report',
+          candidates: '"" (empty; tracker search found 0 candidates)',
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { outputPath } };
+    },
+    verify({ reply, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => {
+          assertTriageRouting(content, { route: 'bug', goal: 'change', next: 'spec', kind: 'bug' });
+        },
+      });
+    },
+  },
+  {
+    id: 'triage-request/decisions-reformatted-blocked',
+    skill: 'triage-request',
+    description: 'Rejects reformatted published-markdown decisions fixture with blocked: decisions is malformed.',
+    fixtures: [FIXTURES.decisionsReformatted],
+    setup({ skillDir, ioDir, repoRoot }) {
+      const decisionsPath = copyFixture(repoRoot, ioDir, FIXTURES.decisionsReformatted);
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          input: '"Add a dark mode toggle to the account settings page."',
+          origin: 'text',
+          decisions: decisionsPath,
+        },
+      });
+      return { prompt, context: {} };
+    },
+    verify({ reply }) {
+      assertLastLineBlocked(reply, 'decisions is malformed');
+    },
+  },
+
+  // ── check-ready ─────────────────────────────────────────────────────────────
+  {
+    id: 'check-ready/trivial-inline',
+    skill: 'check-ready',
+    description: 'Marks a docs-only typo fix as ready: trivial inline with bare done.',
+    setup({ skillDir }) {
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          item: '"Fix the typo \'recieve\' -> \'receive\' in the README.md installation paragraph."',
+        },
+      });
+      return { prompt, context: {} };
+    },
+    verify({ reply }) {
+      assertCheckReadyVerdict(reply, { ready: 'trivial', bug: 'no' });
+      assertLastLineDone(reply);
+    },
+  },
+  {
+    id: 'check-ready/issue-ready-output-file',
+    skill: 'check-ready',
+    description: 'Writes readiness report to optional output path and ends with done: <output>.',
+    setup({ skillDir, ioDir }) {
+      const itemPath = join(ioDir, 'ready-issue.md');
+      const outputPath = join(ioDir, 'readiness.md');
+      writeFileSync(itemPath, READY_ISSUE, 'utf8');
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          item: itemPath,
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { outputPath } };
+    },
+    verify({ reply, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => {
+          assertCheckReadyVerdict(content, { ready: 'issue', bug: 'no' });
+        },
+      });
+    },
+  },
+  {
+    id: 'check-ready/escaped-placeholder-blocked',
+    skill: 'check-ready',
+    description: 'Detects backslash-escaped placeholder \\[add bound\\] in published-markdown escaped-issue fixture.',
+    fixtures: [FIXTURES.escapedIssue],
+    setup({ skillDir, ioDir, repoRoot }) {
+      const itemPath = copyFixture(repoRoot, ioDir, FIXTURES.escapedIssue);
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: { item: itemPath },
+      });
+      return { prompt, context: {} };
+    },
+    verify({ reply }) {
+      assertLastLineBlocked(reply, 'placeholder in criteria');
+    },
+  },
+  {
+    id: 'check-ready/decisions-original-accepted',
+    skill: 'check-ready',
+    description: 'Accepts plain published-markdown decisions-original fixture.',
+    fixtures: [FIXTURES.decisionsOriginal],
+    setup({ skillDir, ioDir, repoRoot }) {
+      const itemPath = join(ioDir, 'ready-issue.md');
+      writeFileSync(itemPath, READY_ISSUE, 'utf8');
+      const decisionsPath = copyFixture(repoRoot, ioDir, FIXTURES.decisionsOriginal);
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: { item: itemPath, decisions: decisionsPath },
+      });
+      return { prompt, context: {} };
+    },
+    verify({ reply }) {
+      assertCheckReadyVerdict(reply, { ready: 'issue', bug: 'no' });
+      assertLastLineDone(reply);
+    },
+  },
+  {
+    id: 'check-ready/decisions-fenced-accepted',
+    skill: 'check-ready',
+    description: 'Unwraps outer code fence in published-markdown decisions-fenced fixture.',
+    fixtures: [FIXTURES.decisionsFenced],
+    setup({ skillDir, ioDir, repoRoot }) {
+      const itemPath = join(ioDir, 'ready-issue.md');
+      writeFileSync(itemPath, READY_ISSUE, 'utf8');
+      const decisionsPath = copyFixture(repoRoot, ioDir, FIXTURES.decisionsFenced);
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: { item: itemPath, decisions: decisionsPath },
+      });
+      return { prompt, context: {} };
+    },
+    verify({ reply }) {
+      assertCheckReadyVerdict(reply, { ready: 'issue', bug: 'no' });
+      assertLastLineDone(reply);
+    },
+  },
+  {
+    id: 'check-ready/decisions-escaped-accepted',
+    skill: 'check-ready',
+    description: 'Unescapes backslash punctuation in published-markdown decisions-escaped fixture.',
+    fixtures: [FIXTURES.decisionsEscaped],
+    setup({ skillDir, ioDir, repoRoot }) {
+      const itemPath = join(ioDir, 'ready-issue.md');
+      writeFileSync(itemPath, READY_ISSUE, 'utf8');
+      const decisionsPath = copyFixture(repoRoot, ioDir, FIXTURES.decisionsEscaped);
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: { item: itemPath, decisions: decisionsPath },
+      });
+      return { prompt, context: {} };
+    },
+    verify({ reply }) {
+      assertCheckReadyVerdict(reply, { ready: 'issue', bug: 'no' });
+      assertLastLineDone(reply);
+    },
+  },
+  {
+    id: 'check-ready/decisions-reformatted-blocked',
+    skill: 'check-ready',
+    description: 'Rejects reformatted published-markdown decisions fixture with blocked: decisions is malformed.',
+    fixtures: [FIXTURES.decisionsReformatted],
+    setup({ skillDir, ioDir, repoRoot }) {
+      const itemPath = join(ioDir, 'ready-issue.md');
+      writeFileSync(itemPath, READY_ISSUE, 'utf8');
+      const decisionsPath = copyFixture(repoRoot, ioDir, FIXTURES.decisionsReformatted);
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: { item: itemPath, decisions: decisionsPath },
+      });
+      return { prompt, context: {} };
+    },
+    verify({ reply }) {
+      assertLastLineBlocked(reply, 'decisions is malformed');
+    },
+  },
+
+  // ── draft-spec ──────────────────────────────────────────────────────────────
+  {
+    id: 'draft-spec/issue-deferred-labels-cli',
+    skill: 'draft-spec',
+    description: 'Accepts escaped decisions fixture, invokes labels.mjs plan, writes issue output, and returns Labels JSON.',
+    fixtures: [FIXTURES.decisionsEscaped],
+    setup({ skillDir, ioDir, repoRoot }) {
+      const decisionsPath = copyFixture(repoRoot, ioDir, FIXTURES.decisionsEscaped);
+      const outputPath = join(ioDir, 'issue-draft.md');
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          level: 'issue',
+          decisions: decisionsPath,
+          restatement:
+            '"Mobile shoppers need the checkout page to respond within 500 ms at the 95th percentile when the cart holds up to 50 items; currently it responds in about 3 s at the 95th percentile. Out of scope: desktop layout changes."',
+          deferred: 'yes',
+          type: 'product',
+          'current-labels': '""',
+          'available-labels': 'ready-for-agent,needs-tech-design,needs-info,needs-ui-design,product,tech,compliance,bug',
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { outputPath } };
+    },
+    verify({ reply, trace, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertScriptInvocation(trace, {
+        script: 'labels.mjs',
+        subcommand: 'plan',
+        expectExitCode: 0,
+        expectArgs: ['--level', '--text'],
+      });
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => {
+          assert.match(content, /^## What to build$/m, 'drafted issue must include ## What to build');
+          assert.match(content, /^## Acceptance criteria$/m, 'drafted issue must include ## Acceptance criteria');
+          assert.match(content, /\[add testing seams\]/i, 'deferred issue must carry [add testing seams]');
+        },
+      });
+      const plan = parseLabelsJson(reply);
+      assert.ok(Array.isArray(plan.add), 'Labels JSON must contain an add array');
+      assert.ok(plan.add.includes('needs-tech-design'), `expected needs-tech-design in Labels.add, got ${JSON.stringify(plan)}`);
+      assert.ok(plan.add.includes('product'), `expected product in Labels.add, got ${JSON.stringify(plan)}`);
+    },
+  },
+  {
+    id: 'draft-spec/decisions-reformatted-blocked',
+    skill: 'draft-spec',
+    description: 'Rejects reformatted decisions fixture without writing output.',
+    fixtures: [FIXTURES.decisionsReformatted],
+    setup({ skillDir, ioDir, repoRoot }) {
+      const decisionsPath = copyFixture(repoRoot, ioDir, FIXTURES.decisionsReformatted);
+      const outputPath = join(ioDir, 'should-not-exist.md');
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          level: 'issue',
+          decisions: decisionsPath,
+          deferred: 'yes',
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { outputPath } };
+    },
+    verify({ reply, context }) {
+      assertLastLineBlocked(reply, 'decisions is malformed');
+      assertOutputFile(context.outputPath, { shouldExist: false });
+    },
+  },
+
+  // ── review-change ───────────────────────────────────────────────────────────
+  {
+    id: 'review-change/stale-verification-ledger-stamp',
+    skill: 'review-change',
+    description: 'Runs ledger.mjs stamp against temp git repo, blocks on stale commit, and writes no ledger.',
+    setup({ skillDir, workDir, ioDir }) {
+      const [baseSha] = initTempGitRepo(workDir, [
+        { message: 'chore: initial math module', files: { 'src/math.js': 'export const add = (a, b) => a + b;\n' } },
+        {
+          message: 'feat: add clamp helper',
+          files: {
+            'src/math.js':
+              'export const add = (a, b) => a + b;\nexport const clamp = (value, min, max) => Math.min(Math.max(value, min), max);\n',
+          },
+        },
+      ]);
+      const verificationPath = join(ioDir, 'verification.md');
+      const outputPath = join(ioDir, 'ledger.md');
+      writeFileSync(verificationPath, `# Verification\n\nCommit: ${baseSha}\n\nAll tests passed.\n`, 'utf8');
+
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          base: baseSha,
+          verification: verificationPath,
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { baseSha, verificationPath, outputPath } };
+    },
+    verify({ reply, trace, context }) {
+      assertLastLineBlocked(reply, 'verification is stale');
+      assertScriptInvocation(trace, {
+        script: 'ledger.mjs',
+        subcommand: 'stamp',
+        expectNonZeroExit: true,
+        expectArgs: ['--report', '--commit'],
+      });
+      assertOutputFile(context.outputPath, { shouldExist: false });
+    },
+  },
+  {
+    id: 'review-change/full-round-ledger-render',
+    skill: 'review-change',
+    description: 'Runs stamp, reviewers, validators, ledger.mjs render/parse, writes valid ledger, and reports four axes.',
+    setup({ skillDir, workDir, ioDir }) {
+      const [baseSha, headSha] = initTempGitRepo(workDir, [
+        { message: 'chore: initial math module', files: { 'src/math.js': 'export const add = (a, b) => a + b;\n' } },
+        {
+          message: 'feat: add clamp helper',
+          files: {
+            'src/math.js':
+              'export const add = (a, b) => a + b;\nexport const clamp = (value, min, max) => Math.min(Math.max(value, min), max);\n',
+            'test/math.test.js':
+              "import assert from 'node:assert/strict';\nimport { clamp } from '../src/math.js';\nassert.equal(clamp(10, 0, 5), 5);\nassert.equal(clamp(-1, 0, 5), 0);\n",
+          },
+        },
+      ]);
+      const verificationPath = join(ioDir, 'verification.md');
+      const outputPath = join(ioDir, 'ledger.md');
+      writeFileSync(verificationPath, `# Verification\n\nCommit: ${headSha}\n\nAll tests passed (2/2).\n`, 'utf8');
+
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          base: baseSha,
+          verification: verificationPath,
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { baseSha, headSha, verificationPath, outputPath } };
+    },
+    verify({ reply, trace, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertScriptInvocation(trace, {
+        script: 'ledger.mjs',
+        subcommand: 'stamp',
+        expectExitCode: 0,
+        expectArgs: ['--report', '--commit'],
+      });
+      assertScriptInvocation(trace, {
+        script: 'ledger.mjs',
+        subcommand: 'render',
+        expectExitCode: 0,
+        expectArgs: ['--output'],
+      });
+      assertScriptInvocation(trace, {
+        script: 'ledger.mjs',
+        subcommand: 'parse',
+        expectExitCode: 0,
+        expectArgs: ['--input'],
+      });
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => {
+          parseLedger(content);
+        },
+      });
+      for (const axis of ['Spec', 'Standards', 'Correctness', 'Security']) {
+        assert.match(reply, new RegExp(`\\b${axis}\\b`), `reply must report the ${axis} axis`);
+      }
+    },
+  },
+
+  // ── wsjf ────────────────────────────────────────────────────────────────────
+  {
+    id: 'wsjf/rank-and-block-cli',
+    skill: 'wsjf',
+    description: 'Invokes wsjf.mjs rank and block, writes valid scored JSON output, and ends with done: <output>.',
+    setup({ skillDir, ioDir }) {
+      const targetsPath = join(ioDir, 'targets.json');
+      const referencesPath = join(ioDir, 'reference-items.json');
+      const outputPath = join(ioDir, 'wsjf-result.json');
+
+      writeFileSync(
+        targetsPath,
+        JSON.stringify(
+          [
+            {
+              id: 'CHK-42',
+              title: 'Checkout latency bound (500 ms p95)',
+              description:
+                'Product issue: reduce mobile checkout p95 latency from 3 s to 500 ms before the holiday traffic peak next month.',
+            },
+          ],
+          null,
+          2,
+        ),
+        'utf8',
+      );
+      writeFileSync(referencesPath, JSON.stringify(makeReferenceItems(), null, 2), 'utf8');
+
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          targets: targetsPath,
+          level: 'issue',
+          'reference-items': referencesPath,
+          today: '2026-12-01',
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { targetsPath, referencesPath, outputPath } };
+    },
+    verify({ reply, trace, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertScriptInvocation(trace, {
+        script: 'wsjf.mjs',
+        subcommand: 'rank',
+        expectExitCode: 0,
+      });
+      assertScriptInvocation(trace, {
+        script: 'wsjf.mjs',
+        subcommand: 'block',
+        expectExitCode: 0,
+        expectArgs: ['--bv', '--rroe', '--tc', '--size'],
+      });
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => {
+          const parsed = JSON.parse(content);
+          assert.ok(Array.isArray(parsed.targets) && parsed.targets.length === 1, 'WSJF output must include 1 target');
+          assert.ok(Array.isArray(parsed.problems), 'WSJF output must include problems array');
+          assert.ok(Array.isArray(parsed.anchors), 'WSJF output must include anchors array');
+          const [target] = parsed.targets;
+          assert.equal(target.id, 'CHK-42');
+          const expectedMath = computeWsjf({
+            bv: target.bv,
+            rroe: target.rroe,
+            tc: target.tc,
+            size: target.size,
+          });
+          assert.equal(target.cod, expectedMath.cod, 'target CoD must match wsjf.mjs calculation');
+          assert.equal(target.wsjf, expectedMath.wsjf, 'target WSJF must match wsjf.mjs calculation');
+          const parsedBlock = parseWsjfBlock(target.block ?? '');
+          assert.ok(parsedBlock, 'target.block must contain a valid katana:wsjf:v1 block');
+          assert.equal(parsedBlock.bv, target.bv);
+          assert.equal(parsedBlock.rroe, target.rroe);
+          assert.equal(parsedBlock.tc, target.tc);
+          assert.equal(parsedBlock.size, target.size);
+        },
+      });
+    },
+  },
+];
+
+/** Filters scenarios by optional skill names and/or scenario id substrings. */
+export function filterScenarios(scenarios, { skills = [], scenarios: scenarioFilters = [] } = {}) {
+  return scenarios.filter((item) => {
+    if (skills.length > 0 && !skills.includes(item.skill)) return false;
+    if (scenarioFilters.length > 0 && !scenarioFilters.some((f) => item.id === f || item.id.includes(f))) {
+      return false;
+    }
+    return true;
+  });
+}
