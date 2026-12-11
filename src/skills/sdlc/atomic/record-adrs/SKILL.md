@@ -1,7 +1,6 @@
 ---
 name: record-adrs
 description: "Commit the architecture decision records an issue needs: its approved ADR drafts, and one for each significant decision no ADR records yet. Use before an issue's code is written."
-disable-model-invocation: true
 ---
 
 # Record ADRs

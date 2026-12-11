@@ -290,15 +290,15 @@ kind metadata:
 
 #### Invocation policy (`disable-model-invocation`)
 
-- **Internal helper skills** invoked only by flows or orchestrators set `disable-model-invocation: true`
-  in frontmatter so their descriptions do not consume permanent always-on context window budget. Because
-  harnesses such as Claude Code also block the `Skill` tool for skills with
-  `disable-model-invocation: true`, calling flows and sibling atomic skills load them by reading their
-  deployed `SKILL.md` directly (e.g., `../<name>/SKILL.md` or `.claude/skills/<name>/SKILL.md`) rather
-  than via the `Skill` tool.
-- **Standalone user/agent skills** remain model-invoked (omit `disable-model-invocation`):
-  `review-change`, `verify-change`, `visual-pr`, `wsjf`, `outcome-framing`, the tracker adapter
-  (`issue-tracker`), and the local git utilities (`bare-clone-workflow`, `branch-shutdown`).
+- **Atomic skills remain model-invoked (omit `disable-model-invocation`).** Audited against Claude Code:
+  setting `disable-model-invocation: true` blocks the model from invoking a skill via the `Skill` tool
+  and instructs it not to replicate the workflow by other means, which breaks higher-order flows that
+  call atomic helpers. Both standalone atomic skills (`review-change`, `verify-change`, `visual-pr`,
+  `wsjf`, `outcome-framing`) and flow/orchestrator helpers therefore stay model-invoked, alongside the
+  tracker adapter (`issue-tracker`) and local git utilities (`bare-clone-workflow`, `branch-shutdown`).
+- **User-invoked entry points** that must never auto-trigger on casual conversation (`intake`,
+  `build-up-spec`, `bug-intake`, `setup-katana-skills`, `setup-factory-repo`, `clone-code-repos`,
+  `paas-pulumi-infra-setup`) keep `disable-model-invocation: true`.
 
 #### Headless contract (`sdlc/atomic/`)
 

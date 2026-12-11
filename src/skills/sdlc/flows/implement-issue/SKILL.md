@@ -18,11 +18,12 @@ leaves every question to this flow.
 
 - **`check-ready`, `triage-design`, `draft-design`, `formal-model`, `record-adrs`, `build-issue`,
   `update-docs`, `verify-change`, `review-change`, `address-findings` and `open-pr`**, the steps' atomic
-  skills. Before step 1, check each is deployed (`.claude/skills/<name>/` or `.agents/skills/<name>/`)
-  and load helpers by reading their `SKILL.md` directly (not via the `Skill` tool); stop and name any
-  missing one with `/setup-katana-skills`.
-- **`issue-tracker`**: tracker operations follow its contract, named below in bold; resolve the adapter
-  before the first. While no tracker tool is reachable, the issue arrives and the design leaves as text.
+  skills. Before step 1, check that each is deployed (`.claude/skills/<name>/` or
+  `.agents/skills/<name>/`); when one is missing, stop and name it, with `/setup-katana-skills` to
+  install it.
+- **`issue-tracker`**: every tracker read and write is an operation of its contract, named below in bold,
+  with the adapter resolved as it says before the first. While no tracker tool is reachable, the issue
+  arrives and the design leaves as text.
 - **When installed:** `bare-clone-workflow`; `visual-pr` for `open-pr`.
 
 This skill invokes no upstream skill itself: `build-issue` brings `tdd` and `diagnosing-bugs`, and

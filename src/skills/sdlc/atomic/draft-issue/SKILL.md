@@ -1,7 +1,6 @@
 ---
 name: draft-issue
 description: "Draft one agent-sized issue in the katana template, with EARS acceptance criteria grounded against its source. Use when a decisions file, a bug's reproduction report or an approved epic slice needs its ticket."
-disable-model-invocation: true
 ---
 
 # Draft issue
@@ -134,8 +133,8 @@ Fill each section of the [issue template](issue-template.md), following its sect
 
 - **Deferred**: `## Key interfaces` holds only `[add key interfaces]` and `## Testing seams` only
   `[add testing seams]`. Draft no formal model.
-- Otherwise, run `draft-design` (read [../draft-design/SKILL.md](../draft-design/SKILL.md) directly, not
-  via the `Skill` tool) with `item` set to the slice, reproduction or `decisions`, `prd`, `area-notes`, `adrs`, `decisions`, `output` at
+- Otherwise, run `draft-design` with `item` set to the slice, the reproduction or `decisions` (whichever
+  the issue is drafted from), `prd`, `area-notes`, `adrs`, `decisions`, `output` at
   `<design>/design.md` and `model` at `<design>/model/`. Its result routes the run:
   - `done`: take its key interfaces, testing seams, rollout and new criteria into the body. A slice's
     approved seams are binding: a seam the draft adds beyond them stays an open choice in the draft.

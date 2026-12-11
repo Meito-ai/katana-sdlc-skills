@@ -1,7 +1,6 @@
 ---
 name: draft-slices
 description: "Break an epic into tracer-bullet vertical slices sized for one fresh agent session, with blocking edges and requirement coverage. Use when an epic's breakdown is wanted as a draft."
-disable-model-invocation: true
 metadata:
   adapted-from: "https://github.com/mattpocock/skills/tree/v1.3.1/skills/engineering/to-tickets"
   adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"

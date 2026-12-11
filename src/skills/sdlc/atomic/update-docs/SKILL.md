@@ -1,7 +1,6 @@
 ---
 name: update-docs
 description: "Bring a repo's knowledge base up to date with a committed change: update each doc whose contract, concept or procedure it altered, and commit. Use after building a change, before verifying it."
-disable-model-invocation: true
 ---
 
 # Update docs

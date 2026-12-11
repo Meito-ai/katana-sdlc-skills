@@ -282,9 +282,6 @@ round limits in its own definition. Each one keeps the same contract:
   `decision needed: <question>`: take it to a person, add the answer to the skill's `decisions` input as a
   `<question> -> <answer> (<who answered>)` line, then run the skill again), or `blocked: <reason>`.
   Route on it.
-- **Context load**: helper skills invoked only by flows or orchestrators set `disable-model-invocation: true`
-  so they do not spend permanent always-on context window budget; standalone skills (`review-change`,
-  `verify-change`, `visual-pr`, `wsjf`, `outcome-framing`) remain model-invoked.
 
 The table below is the **factory set**: the skills an orchestrator may load. Every other skill stays
 local-only, because it asks you something, talks to a tracker directly, or sets up your machine: the flows

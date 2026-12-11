@@ -1,7 +1,6 @@
 ---
 name: open-pr
 description: "Push a branch and open or refresh its PR or GitLab merge request, describing it from the review ledger and verification report. Use when a verified, reviewed branch is ready for review."
-disable-model-invocation: true
 ---
 
 # Open PR

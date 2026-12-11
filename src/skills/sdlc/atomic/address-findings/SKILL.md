@@ -1,7 +1,6 @@
 ---
 name: address-findings
 description: "Address the open findings of a review ledger: a fix commit, or an answered or escalated status with a reason, for each. Use when a review round left findings open."
-disable-model-invocation: true
 ---
 
 # Address Findings

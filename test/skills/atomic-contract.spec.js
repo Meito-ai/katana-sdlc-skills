@@ -444,8 +444,6 @@ describe('headless contract checker unit tests', () => {
   });
 });
 
-const STANDALONE_ATOMIC = new Set(['review-change', 'verify-change', 'visual-pr', 'wsjf', 'outcome-framing']);
-
 describe('every skill in sdlc/atomic satisfies the headless contract', () => {
   const atomicSkills = existsSync(ATOMIC_ROOT) ? discoverSkills(ATOMIC_ROOT) : [];
 
@@ -463,14 +461,13 @@ describe('every skill in sdlc/atomic satisfies the headless contract', () => {
       assert.deepEqual(problems, []);
     });
 
-    test(`${name} obeys the disable-model-invocation policy`, () => {
+    // Claude Code blocks the Skill tool for `disable-model-invocation: true` skills and tells the
+    // model not to replicate the workflow by other means, which breaks higher-order flows calling
+    // atomic skills. Keep every atomic skill model-invoked.
+    test(`${name} remains model-invoked for higher-order flow calls`, () => {
       const fm = frontmatterOf(readFileSync(join(dir, 'SKILL.md'), 'utf8'));
       const disabled = /^disable-model-invocation:\s*true\b/m.test(fm);
-      if (STANDALONE_ATOMIC.has(name)) {
-        assert.equal(disabled, false, `standalone skill ${name} must remain model-invoked`);
-      } else {
-        assert.equal(disabled, true, `helper skill ${name} must set disable-model-invocation: true`);
-      }
+      assert.equal(disabled, false, `atomic skill ${name} must remain model-invoked`);
     });
   }
 });

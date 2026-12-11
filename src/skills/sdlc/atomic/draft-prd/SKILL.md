@@ -1,7 +1,6 @@
 ---
 name: draft-prd
 description: "Draft an epic's card and PRD: EARS requirements, implementation decisions and testing seams, every statement grounded against its source. Use when an epic needs its card and spec written."
-disable-model-invocation: true
 ---
 
 # Draft PRD
@@ -109,8 +108,7 @@ Fill the PRD from the [templates](templates.md):
 
 - **Deferred**: `## Implementation decisions` holds only `[add implementation decisions]` and
   `## Testing seams` only `[add testing seams]`. Draft no formal model.
-- Otherwise, run `draft-design` (read [../draft-design/SKILL.md](../draft-design/SKILL.md) directly, not
-  via the `Skill` tool) with `item` set to `decisions` (where the requirements come from),
+- Otherwise, run `draft-design` with `item` set to `decisions` (where the requirements come from),
   `prd` set to `current-prd` when passed, `area-notes`, `adrs`, `decisions`, `output`
   at `<design>/design.md` and `model` at `<design>/model/`. Its result routes the run:
   - `done`: take its implementation decisions, testing seams and new requirements (as the next free `R`

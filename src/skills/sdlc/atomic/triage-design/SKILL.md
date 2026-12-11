@@ -1,7 +1,6 @@
 ---
 name: triage-design
 description: "Triage whether an issue's design is settled before it is built, returning Design: settled or Design: needed with its reason. Use when an issue's design may be unsettled."
-disable-model-invocation: true
 ---
 
 # Triage design

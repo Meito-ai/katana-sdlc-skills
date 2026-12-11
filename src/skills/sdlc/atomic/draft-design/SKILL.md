@@ -1,7 +1,6 @@
 ---
 name: draft-design
 description: "Draft an issue's or an epic's design in deep-module vocabulary: key interfaces, testing seams, EARS criteria and proposed ADRs, each open choice with a recommendation. Use when the design is not settled."
-disable-model-invocation: true
 metadata:
   requires: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/engineering/codebase-design"
 ---
@@ -20,9 +19,8 @@ goes into the draft with its options and a recommendation.
   (modules, interfaces, depth, seams). This skill's `apm.yml` declares it, but a repo that already pins
   `mattpocock/skills` keeps its own pin and subset, silently: when it is not deployed, end
   `blocked: missing codebase-design`.
-- **`formal-model`**, the atomic katana skill it runs for a formal model. Read
-  [../formal-model/SKILL.md](../formal-model/SKILL.md) directly (not via the `Skill` tool); when it is
-  needed and not deployed, end `blocked: missing formal-model`.
+- **`formal-model`**, the atomic katana skill it runs for a formal model. When it is needed and not
+  deployed, end `blocked: missing formal-model`.
 
 ## Inputs
 

@@ -20,8 +20,7 @@ every question to it.
 - **`survey-area`, `draft-slices`, `draft-issue`, `draft-design`, `formal-model` and `wsjf`**, the
   atomic skills the steps run, and **`issue-tracker`**, whose [contract](../issue-tracker/SKILL.md)
   operations are named below in bold. Before step 1, check that each is deployed
-  (`.claude/skills/<name>/` or `.agents/skills/<name>/`) and load helpers by reading their `SKILL.md`
-  directly (not via the `Skill` tool); when one is missing, stop and name it, with
+  (`.claude/skills/<name>/` or `.agents/skills/<name>/`); when one is missing, stop and name it, with
   `/setup-katana-skills` to install it.
 
 ## Bindings and routing
