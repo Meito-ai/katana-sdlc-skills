@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
-import { SKILLS_ROOT, discoverSkills, sectionOf, skillMarkdownFiles, stripFrontmatter } from '../helpers/skills.js';
+import {
+  SKILLS_ROOT,
+  discoverSkills,
+  frontmatterOf,
+  sectionOf,
+  skillMarkdownFiles,
+  stripFrontmatter,
+} from '../helpers/skills.js';
 
 // Headless contract invariants for skills under src/skills/sdlc/atomic/:
 // structural I/O and termination guarantees, no human gates, no tracker coupling,
@@ -12,8 +19,12 @@ import { SKILLS_ROOT, discoverSkills, sectionOf, skillMarkdownFiles, stripFrontm
 
 const ATOMIC_ROOT = join(SKILLS_ROOT, 'sdlc/atomic');
 const FLOWS_ROOT = join(SKILLS_ROOT, 'sdlc/flows');
+const UTILITIES_ROOT = join(SKILLS_ROOT, 'sdlc/utilities');
 
-const flowNames = existsSync(FLOWS_ROOT) ? discoverSkills(FLOWS_ROOT).map(({ name }) => name) : [];
+const disallowedLocalSkills = [
+  ...(existsSync(FLOWS_ROOT) ? discoverSkills(FLOWS_ROOT) : []),
+  ...(existsSync(UTILITIES_ROOT) ? discoverSkills(UTILITIES_ROOT) : []),
+].map(({ name }) => name);
 
 /** Wording that asks the user, waits for approval or asks for confirmation. */
 const HUMAN_WORDING = [
@@ -93,14 +104,22 @@ const ORCHESTRATOR_WORDING = [/\bwarp\b/i, /\bfactory\.yaml\b/i, /\bforeman\b/i,
 const ANSWER_INPUT_NAME = /answer|choice|verdict|pick|formal-model/i;
 const ANSWER_INPUT_WORDING = /\banswers?\b/i;
 
-const NO_PORTS = /\b(?:none|no (?:port|output)s?)\b/i;
+const INLINE_OR_NO_PORTS = /\b(?:none|no (?:port|output)s?|inline)\b/i;
+const PORT_WRITE_ON_DONE = /\bonly\s+(?:on|when\b[^.\n]*)\s*`done`/i;
+const PORT_OVERWRITE = /\boutput overwrites\b/i;
+const LAST_LINE = /\blast line\b/i;
+
+function isRequiredPort(portBullet) {
+  const declaration = portBullet.split('\n')[0].split(':')[0];
+  return /\brequired\b/i.test(declaration) && !/\boptional\b/i.test(declaration);
+}
 
 const RULE = {
   human: 'asks the user, waits for approval or asks for confirmation',
   tracker: 'names the tracker',
   harness: 'reads one harness directory only',
   slash: 'calls a skill by slash command',
-  flow: 'calls a flow',
+  flow: 'calls a flow or local utility',
   runDir: 'names a run directory',
   orchestrator: 'names Warp or a Warp-only concept',
   blockOrder: 'decision needed block lacks Options:, Recommendation: and decision needed: in that order',
@@ -112,10 +131,13 @@ const RULE = {
   emptyInputs: 'Inputs lists no input',
   unmarkedInput: 'an input is not marked required or optional',
   noOutputs: 'lacks an Outputs section',
-  emptyOutputs: 'Outputs lists no port and does not say there is none',
+  emptyOutputs: 'Outputs lists no port and does not declare inline return or none',
   noMainPort: 'no port is named `output`',
   unmarkedPort: 'a port is not marked required or optional',
+  portWriteRule: 'declares required file/directory ports without stating ports are written only on done',
+  portOverwriteRule: 'declares required file/directory ports without documenting output overwrites <input>',
   noResults: 'lacks a Results section',
+  noLastLine: 'Results does not state that the result ends on the last line',
 };
 
 function listItems(body) {
@@ -140,7 +162,7 @@ function decisionBlocks(text) {
 }
 
 /** Structural contract violations for one headless skill text, each `{ rule, wording }`. */
-export function atomicViolations(text, { flows = flowNames, isSkillMd = true } = {}) {
+export function atomicViolations(text, { flows = disallowedLocalSkills, isSkillMd = true } = {}) {
   const prose = stripFrontmatter(text);
   const problems = [];
   const add = (rule, found) => found.forEach((wording) => problems.push({ rule, wording }));
@@ -186,7 +208,7 @@ export function atomicViolations(text, { flows = flowNames, isSkillMd = true } =
     problems.push({ rule: RULE.noOutputs, wording: '## Outputs' });
   } else {
     const ports = listItems(outputs);
-    if (ports.length === 0 && !NO_PORTS.test(outputs)) {
+    if (ports.length === 0 && !INLINE_OR_NO_PORTS.test(outputs)) {
       problems.push({ rule: RULE.emptyOutputs, wording: '## Outputs' });
     }
     if (ports.length > 0 && !ports.some((port) => /^[-*] (?:\*\*)?`output`/.test(port))) {
@@ -197,12 +219,24 @@ export function atomicViolations(text, { flows = flowNames, isSkillMd = true } =
         problems.push({ rule: RULE.unmarkedPort, wording: port.split('\n')[0] });
       }
     }
+    const hasRequiredPort = ports.some(isRequiredPort);
+    if (hasRequiredPort) {
+      if (!PORT_WRITE_ON_DONE.test(outputs)) {
+        problems.push({ rule: RULE.portWriteRule, wording: '## Outputs' });
+      }
+      if (!PORT_OVERWRITE.test(prose)) {
+        problems.push({ rule: RULE.portOverwriteRule, wording: '## Outputs' });
+      }
+    }
   }
 
   const results = sectionOf(prose, 'Results');
   if (results === undefined) {
     problems.push({ rule: RULE.noResults, wording: '## Results' });
   } else {
+    if (!LAST_LINE.test(results)) {
+      problems.push({ rule: RULE.noLastLine, wording: '## Results' });
+    }
     if (canAsk(results)) {
       if (decisionBlocks(results).length === 0) {
         problems.push({ rule: RULE.noBlock, wording: '## Results' });
@@ -228,6 +262,33 @@ export function atomicViolations(text, { flows = flowNames, isSkillMd = true } =
   return problems;
 }
 
+const GOOD_INLINE = [
+  '---',
+  'name: example',
+  '---',
+  '',
+  '# Example',
+  '',
+  '## Inputs',
+  '',
+  '- `item` (required): inline text or file path.',
+  '',
+  '## Outputs',
+  '',
+  'Returns the verdict inline by default.',
+  '',
+  '- `output` (optional): path to write the verdict instead of inline.',
+  '',
+  '## Results',
+  '',
+  'Ends with exactly one result on the last line of its reply.',
+  '',
+  '- `done`: returns the verdict inline and ends with `done`, or `done: <output>` when `output` is passed.',
+  '- `decision needed`: none. Every choice is settled by an input.',
+  '- `blocked`: `blocked: <reason>`.',
+  '',
+].join('\n');
+
 const GOOD = [
   '---',
   'name: example',
@@ -243,11 +304,15 @@ const GOOD = [
   '',
   '- `output` (required): path for the result.',
   '',
+  'Writes its ports only on `done`, overwriting any file there, and no other file.',
+  '',
   '## Results',
   '',
-  '- `done`: returns the output path.',
+  'Ends with exactly one result, as the last line of its reply.',
+  '',
+  '- `done`: `done: <output>`.',
   '- `decision needed`: none. Every choice is settled by an input.',
-  '- `blocked`: a reason.',
+  '- `blocked`: `blocked: <reason>`, including `output overwrites <input>`.',
   '',
 ].join('\n');
 
@@ -324,8 +389,43 @@ describe('headless contract checker unit tests', () => {
     assert.ok(rules(GOOD.replace('## Results', '## Exit')).includes(RULE.noResults));
     assert.ok(rules(GOOD.replace('`blocked`', 'stuck')).includes('Results does not name `blocked`'));
 
-    const none = GOOD.replace('- `output` (required): path for the result.', 'None: edits the PR directly.');
+    const none = GOOD.replace(
+      '- `output` (required): path for the result.\n\nWrites its ports only on `done`, overwriting any file there, and no other file.',
+      'None: edits the PR directly.',
+    );
     assert.deepEqual(rules(none), []);
+  });
+
+  test('supports inline-first skills without mandatory port-write or overwrite boilerplate', () => {
+    assert.deepEqual(atomicViolations(GOOD_INLINE, { flows: ['implement-issue'] }), []);
+
+    const optionalMentioningRequired = GOOD_INLINE.replace(
+      '- `output` (optional): path to write the verdict instead of inline.',
+      '- `output` (optional): path to write the verdict; not required for inline return.',
+    );
+    assert.deepEqual(atomicViolations(optionalMentioningRequired, { flows: ['implement-issue'] }), []);
+
+    const inlineOnly = GOOD_INLINE.replace(
+      'Returns the verdict inline by default.\n\n- `output` (optional): path to write the verdict instead of inline.',
+      'Returns the verdict inline.',
+    );
+    assert.deepEqual(atomicViolations(inlineOnly, { flows: ['implement-issue'] }), []);
+  });
+
+  test('requires port-write and port-overwrite safety only on skills with required file/directory ports', () => {
+    const missingWriteRule = GOOD.replace(
+      '\nWrites its ports only on `done`, overwriting any file there, and no other file.\n',
+      '\n',
+    );
+    assert.ok(rules(missingWriteRule).includes(RULE.portWriteRule));
+
+    const missingOverwrite = GOOD.replace(', including `output overwrites <input>`', '');
+    assert.ok(rules(missingOverwrite).includes(RULE.portOverwriteRule));
+  });
+
+  test('enforces strict last-line termination in Results', () => {
+    const noLastLine = GOOD_INLINE.replace('Ends with exactly one result on the last line of its reply.\n\n', '');
+    assert.ok(rules(noLastLine).includes(RULE.noLastLine));
   });
 
   test('enforces decision needed block order, termination, and single decisions channel', () => {
@@ -359,6 +459,15 @@ describe('every skill in sdlc/atomic satisfies the headless contract', () => {
         ),
       );
       assert.deepEqual(problems, []);
+    });
+
+    // Claude Code blocks the Skill tool for `disable-model-invocation: true` skills and tells the
+    // model not to replicate the workflow by other means, which breaks higher-order flows calling
+    // atomic skills. Keep every atomic skill model-invoked.
+    test(`${name} remains model-invoked for higher-order flow calls`, () => {
+      const fm = frontmatterOf(readFileSync(join(dir, 'SKILL.md'), 'utf8'));
+      const disabled = /^disable-model-invocation:\s*true\b/m.test(fm);
+      assert.equal(disabled, false, `atomic skill ${name} must remain model-invoked`);
     });
   }
 });

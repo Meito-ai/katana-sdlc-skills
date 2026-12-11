@@ -6,6 +6,7 @@
  *
  * A skill is described in exactly one place, by its kind:
  *   - the flows outline, for a skill under src/skills/sdlc/flows/;
+ *   - the SDLC adapters and utilities list, for a skill under src/skills/sdlc/adapters/ or src/skills/sdlc/utilities/;
  *   - the atomic contract table, for a skill under src/skills/sdlc/atomic/;
  *   - the "Other skills" list, for every other skill.
  * Each place sits between its own markers, and each entry opens with the skill's linked name and a
@@ -35,8 +36,12 @@ export const SKILLS_ROOT = "src/skills";
 export const SDLC_ROOT = "src/skills/sdlc";
 export const ATOMIC_ROOT = "src/skills/sdlc/atomic";
 export const FLOWS_ROOT = "src/skills/sdlc/flows";
+export const ADAPTERS_ROOT = "src/skills/sdlc/adapters";
+export const UTILITIES_ROOT = "src/skills/sdlc/utilities";
 export const FLOWS_START = "<!-- flows:start -->";
 export const FLOWS_END = "<!-- flows:end -->";
+export const SUPPORT_START = "<!-- sdlc-support:start -->";
+export const SUPPORT_END = "<!-- sdlc-support:end -->";
 export const OTHER_START = "<!-- other-skills:start -->";
 export const OTHER_END = "<!-- other-skills:end -->";
 export const FLOW_START = "<!-- sdlc-flow:start -->";
@@ -52,6 +57,12 @@ const STAMP = /[ \t]*<!--\s*stamp:[^>]*-->/;
 // Where each kind of skill is described. `owns` takes a skill's repo-relative path.
 const PLACES = [
   { start: FLOWS_START, end: FLOWS_END, label: "flows outline", owns: (path) => path.startsWith(`${FLOWS_ROOT}/`) },
+  {
+    start: SUPPORT_START,
+    end: SUPPORT_END,
+    label: "SDLC adapters and utilities list",
+    owns: (path) => path.startsWith(`${ADAPTERS_ROOT}/`) || path.startsWith(`${UTILITIES_ROOT}/`),
+  },
   { start: CONTRACTS_START, end: CONTRACTS_END, label: "atomic contract table", owns: (path) => path.startsWith(`${ATOMIC_ROOT}/`) },
   { start: OTHER_START, end: OTHER_END, label: "Other skills list", owns: () => true },
 ];

@@ -22,7 +22,7 @@ const SKILL_EXAMPLE = `---
 name: branch-shutdown
 description: Retire a branch.
 ---
-    - git: Meito-ai/katana-sdlc-skills/src/skills/sdlc/flows/branch-shutdown
+    - git: Meito-ai/katana-sdlc-skills/src/skills/sdlc/utilities/branch-shutdown
 
       ref: "^0.2.0"
 `;
@@ -37,7 +37,7 @@ function createRepo(version) {
   writeFileSync(join(repo, 'README.md'), INSTALL_EXAMPLE);
   mkdirSync(join(repo, 'src/skills/branch-shutdown'), { recursive: true });
   writeFileSync(join(repo, 'src/skills/branch-shutdown/SKILL.md'), SKILL_EXAMPLE);
-  addSkill(repo, 'sdlc/flows/bare-clone-workflow');
+  addSkill(repo, 'sdlc/utilities/bare-clone-workflow');
   return repo;
 }
 
@@ -133,7 +133,7 @@ describe('sync-apm-version marketplace', () => {
           source: {
             source: 'git-subdir',
             url: 'Meito-ai/katana-sdlc-skills',
-            path: 'src/skills/sdlc/flows/bare-clone-workflow',
+            path: 'src/skills/sdlc/utilities/bare-clone-workflow',
             ref: 'v0.4.7',
           },
         },
@@ -154,7 +154,7 @@ describe('sync-apm-version marketplace', () => {
 
   test('a skill below another skill, or under a dot-directory, is not listed', () => {
     const repo = createRepo('0.4.7');
-    addSkill(repo, 'sdlc/flows/bare-clone-workflow/examples/nested');
+    addSkill(repo, 'sdlc/utilities/bare-clone-workflow/examples/nested');
     addSkill(repo, '.drafts/unpublished');
     assert.equal(run(repo).status, 0);
 

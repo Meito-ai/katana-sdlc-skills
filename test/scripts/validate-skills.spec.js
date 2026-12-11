@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { after, describe, test } from 'node:test';
 
 const SCRIPT_PATH = new URL('../../scripts/validate-skills.js', import.meta.url).pathname;
@@ -37,7 +37,11 @@ function createRepo(
         ? skillMd
         : `---\nname: ${path.split('/').pop()}\ndescription: ${description}\n---\n${body}`;
     writeFileSync(join(dir, 'SKILL.md'), content);
-    for (const [file, text] of Object.entries(siblings)) writeFileSync(join(dir, file), text);
+    for (const [file, text] of Object.entries(siblings)) {
+      const target = join(dir, file);
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, text);
+    }
     if (skillApm !== undefined) writeFileSync(join(dir, 'apm.yml'), skillApm);
     if (!omitRefs.includes(path)) refs.push(`    - ./src/skills/${path}`);
   }
@@ -128,8 +132,8 @@ describe('rule 3: root manifest self-references', () => {
 });
 
 describe('rule 4: the SDLC layout rule', () => {
-  test('accepts SDLC skills under sdlc/flows and sdlc/atomic', () => {
-    const result = validate(createRepo(['sdlc/flows/a', 'sdlc/atomic/b']));
+  test('accepts SDLC skills under sdlc/flows, sdlc/atomic, sdlc/adapters, and sdlc/utilities', () => {
+    const result = validate(createRepo(['sdlc/flows/a', 'sdlc/atomic/b', 'sdlc/adapters/c', 'sdlc/utilities/d']));
     assert.equal(result.status, 0, result.stderr);
   });
 
@@ -176,7 +180,7 @@ describe('rule 5: own-repo dependency ban', () => {
 
 const words = (n) => Array.from({ length: n }, (_, i) => `w${i}`).join(' ');
 
-describe('rule 6: the word budget', () => {
+describe('rule 6: the word budget and sibling disclosure', () => {
   test('accepts a description of 35 words', () => {
     const result = validate(createRepo(['a'], { description: words(35) }));
     assert.equal(result.status, 0, result.stderr);
@@ -200,9 +204,78 @@ describe('rule 6: the word budget', () => {
     assert.doesNotMatch(result.stderr, /budget/);
   });
 
-  test('gives sibling files no budget', () => {
-    const result = validate(createRepo(['a'], { siblings: { 'reference.md': words(5000) } }));
+  test('enforces active-path total word budget on SDLC skills (4,500 words)', () => {
+    const ok = validate(
+      createRepo(['sdlc/atomic/a'], {
+        body: `See [ref](reference.md).\n${words(998)}\n`,
+        siblings: { 'reference.md': words(3500) },
+      }),
+    );
+    assert.equal(ok.status, 0, ok.stderr);
+
+    const over = validate(
+      createRepo(['sdlc/atomic/a'], {
+        body: `See [ref](reference.md).\n${words(998)}\n`,
+        siblings: { 'reference.md': words(3501) },
+      }),
+    );
+    assert.equal(over.status, 1);
+    assert.match(over.stderr, /src\/skills\/sdlc\/atomic\/a active-path total is 4501 words \(budget: 4500\)/);
+  });
+
+  test('counts only the largest markdown file per subdirectory in active-path total', () => {
+    const result = validate(
+      createRepo(['sdlc/adapters/a'], {
+        body: `Adapters live in \`trackers/\`.\n${words(996)}\n`,
+        siblings: {
+          'trackers/one.md': words(1000),
+          'trackers/two.md': words(1000),
+          'trackers/three.md': words(1000),
+          'trackers/four.md': words(1000),
+        },
+      }),
+    );
     assert.equal(result.status, 0, result.stderr);
-    assert.doesNotMatch(result.stderr, /budget/);
+  });
+
+  test('enforces active-path total word budget on non-SDLC skills (7,000 words)', () => {
+    const ok = validate(
+      createRepo(['a'], {
+        body: `See [ref](reference.md).\n${words(998)}\n`,
+        siblings: { 'reference.md': words(6000) },
+      }),
+    );
+    assert.equal(ok.status, 0, ok.stderr);
+
+    const over = validate(
+      createRepo(['a'], {
+        body: `See [ref](reference.md).\n${words(998)}\n`,
+        siblings: { 'reference.md': words(6001) },
+      }),
+    );
+    assert.equal(over.status, 1);
+    assert.match(over.stderr, /src\/skills\/a active-path total is 7001 words \(budget: 7000\)/);
+  });
+
+  test('fails when a top-level sibling markdown file is not linked from SKILL.md', () => {
+    const result = validate(
+      createRepo(['sdlc/atomic/a'], {
+        body: 'No link here.\n',
+        siblings: { 'orphan.md': 'Unused content.\n' },
+      }),
+    );
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /src\/skills\/sdlc\/atomic\/a\/orphan\.md is not linked from SKILL\.md/);
+  });
+
+  test('fails when a subdirectory with markdown files is not referenced from SKILL.md', () => {
+    const result = validate(
+      createRepo(['sdlc/adapters/a'], {
+        body: 'No mention of adapters folder.\n',
+        siblings: { 'trackers/linear.md': 'Adapter.\n' },
+      }),
+    );
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /src\/skills\/sdlc\/adapters\/a\/trackers\/ is not referenced from SKILL\.md/);
   });
 });

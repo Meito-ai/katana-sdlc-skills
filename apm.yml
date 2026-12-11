@@ -56,8 +56,8 @@ devDependencies:
     # Without an entry here a skill under src/skills/ is still published to
     # consumers, but is NOT installed into this repo's .claude/skills/, so you
     # cannot use it while authoring. One line per skill; CI enforces the pairing.
-    - ./src/skills/sdlc/flows/bare-clone-workflow
-    - ./src/skills/sdlc/flows/branch-shutdown
+    - ./src/skills/sdlc/utilities/bare-clone-workflow
+    - ./src/skills/sdlc/utilities/branch-shutdown
     - ./src/skills/sdlc/atomic/visual-pr
     - ./src/skills/sdlc/atomic/outcome-framing
     - ./src/skills/sdlc/atomic/wsjf
@@ -83,7 +83,7 @@ devDependencies:
     - ./src/skills/sdlc/flows/slice-spec
     - ./src/skills/sdlc/flows/bug-intake
     - ./src/skills/sdlc/flows/intake
-    - ./src/skills/sdlc/flows/issue-tracker
+    - ./src/skills/sdlc/adapters/issue-tracker
     - ./src/skills/sdlc/flows/implement-issue
     - ./src/skills/setup-katana-skills
     - ./src/skills/paas/paas-pulumi-infra-setup

@@ -137,7 +137,7 @@ auto-discovers `.apm/skills/<name>/` once `apm.yml` carries a dependencies key, 
 ```yaml
 devDependencies:
   apm:
-    - ./src/skills/sdlc/flows/branch-shutdown
+    - ./src/skills/sdlc/utilities/branch-shutdown
 ```
 
 Without it the skill still publishes to consumers, but `apm install` does **not** deploy it into this
@@ -149,9 +149,13 @@ anything under `src/skills/`, run `apm install` and commit the lockfile change w
 `apm install --frozen` rewrites the lockfile and fails on the dirty tree.
 
 `scripts/validate-skills.js` fails CI on a missing or stale self-reference, on a frontmatter `name:`
-that does not match its directory, on non-ASCII frontmatter, and on a missing `description:` or one over
-35 words, and on a `SKILL.md` body over 1,500 words: move material only one branch of the skill needs
-into a sibling file, which has no budget, behind a pointer that names when to read it. Run it locally with `npm run validate-skills`.
+that does not match its directory, on non-ASCII frontmatter, on an SDLC skill outside
+`sdlc/{flows,atomic,adapters,utilities}/`, on a missing `description:` or one over 35 words / 1,024 chars,
+on a `SKILL.md` body over 1,500 words, on an active-path total (`SKILL.md` body + top-level `.md`
+siblings + largest `.md` file per subdirectory) over 4,500 words for SDLC skills (7,000 for non-SDLC
+skills), and on any sibling `.md` file or `.md`-holding subdirectory not disclosed from `SKILL.md`.
+Use sibling files only for genuine branch-only disclosure (templates, adapters, rare branches), not to
+hide core steps behind an unbounded overflow file. Run it locally with `npm run validate-skills`.
 
 ### Scripts shipped inside a skill
 
@@ -270,97 +274,106 @@ A skill adapted from another one credits it in frontmatter `metadata` (`adapted-
 with what was adapted. The body leaves credits out: the agent reads it on every run. The body states the
 behaviour it wants. A "never" is kept for a hard guardrail only, paired with what to do instead.
 
-### Atomic skills
+### SDLC skill taxonomy and headless contract
 
-Skills are filed by kind. **`src/skills/sdlc/atomic/<name>`** holds the skills that do one step and can
-run unattended, as a step in someone else's orchestrator. **`src/skills/sdlc/flows/<name>`** holds the
-skills that combine steps with gates and loops. The folder states the kind, so a skill carries no kind
-metadata. A skill moves to `atomic/` only when it meets the contract below; `npm test` enforces it.
+Skills under `src/skills/sdlc/` are filed by role. The folder states the kind, so a skill carries no
+kind metadata:
 
-An atomic skill:
+- **`src/skills/sdlc/atomic/<name>`** — headless, tracker-blind single-step capabilities that run
+  unattended in an orchestrator or inside a local flow. A skill lives in `atomic/` only when it meets
+  the headless contract below; `npm test` enforces it.
+- **`src/skills/sdlc/flows/<name>`** — multi-step interactive flows that combine atomic skills with
+  human gates and loops.
+- **`src/skills/sdlc/adapters/<name>`** — shared external-system adapter libraries (`issue-tracker`).
+- **`src/skills/sdlc/utilities/<name>`** — standalone local git utilities (`bare-clone-workflow`,
+  `branch-shutdown`) with no atomic composition.
+
+#### Invocation policy (`disable-model-invocation`)
+
+- **Atomic skills remain model-invoked (omit `disable-model-invocation`).** Audited against Claude Code:
+  setting `disable-model-invocation: true` blocks the model from invoking a skill via the `Skill` tool
+  and instructs it not to replicate the workflow by other means, which breaks higher-order flows that
+  call atomic helpers. Both standalone atomic skills (`review-change`, `verify-change`, `visual-pr`,
+  `wsjf`, `outcome-framing`) and flow/orchestrator helpers therefore stay model-invoked, alongside the
+  tracker adapter (`issue-tracker`) and local git utilities (`bare-clone-workflow`, `branch-shutdown`).
+- **User-invoked entry points** that must never auto-trigger on casual conversation (`intake`,
+  `build-up-spec`, `bug-intake`, `setup-katana-skills`, `setup-factory-repo`, `clone-code-repos`,
+  `paas-pulumi-infra-setup`) keep `disable-model-invocation: true`.
+
+#### Headless contract (`sdlc/atomic/`)
+
+An atomic (headless) skill:
 
 - **Takes every input explicitly**, in an `## Inputs` section: one list item per input, each marked
-  **required** or **optional**. A file is a path the caller chooses, a scalar is a value, several files
-  are a list of paths. It never infers a missing required input, never asks for it, and ends
-  `blocked: missing <input>`. Whatever a tracker would supply arrives as a file at a path the caller
-  passes.
-- **Gives every output through a port**, in an `## Outputs` section: one list item per port, each marked
-  **required** or **optional**, the main one named `output`. The caller passes a path for each port,
-  and the skill writes those paths and nothing else, apart from the side effect its job names (a commit,
-  a PR description). A port may be a directory: the skill writes its files into it, overwriting any of
-  the same name, and leaves the rest alone. It writes its ports only when it ends `done`, overwrites a
-  file already there, and ends `blocked: output overwrites <input>` when a port is one of its inputs.
-  The one exception is a skill whose job's side effect could not happen, such as `open-pr` when no PR
-  can be opened: it may write its `output` on that `blocked` so the caller can hand it back, and says so
-  in its Outputs. A skill with a port states this rule in exactly these words, followed by at most one
-  sentence for its own exception:
-
-  > Writes its ports only on `done`, overwriting any file there, and no other file.
-
-  A skill with no port says so. It leaves no scratch file: data between its own steps goes to its scripts
-  on stdin, and a skill that checks the working tree ignores the paths passed to it.
-- **Ends with exactly one result**, named in a `## Results` section:
-  - `done: <main output path>`, or `done: <the URL its job produces>`;
-  - `decision needed`, with a question, its options and a recommendation;
-  - `blocked`, with a reason.
-
-  It states this rule in exactly these words:
-
-  > Ends with exactly one result, as the last line of its reply.
-
-  A skill that can never need a decision writes `decision needed`: none, with the reason, rather than
-  leaving it out.
-- **Shows a `decision needed` as one block, its result line last.** A skill that can end `decision
-  needed` ends the reply with three lines, in this order: `Options: <A> | <B>`,
-  `Recommendation: <option> - <why>`, `decision needed: <question>`. The caller reads the result from
-  that last line and takes the question and its options from the lines above it.
-- **Takes every answer through `decisions`.** A skill that can end `decision needed` has a `decisions`
-  input (a file of `<question> -> <answer> (<who answered>)` lines, the last line for a question
-  holding) and reads answers from it alone: no `answers`, `formal-model` or other input carries one,
-  and an answer is never an edit to a tracker item. The caller adds the answer to its `decisions`
-  file and runs the skill again. A flow that settles a question itself writes a line for it, such as
-  `Generate a formal model of this design? -> no (the epic's design is agreed)`.
-- **Names no orchestrator.** It mentions neither Warp nor what only Warp has (`factory.yaml`,
-  foreman, blueprint); katana's own term, "factory repo", is fine. It serves any orchestrator by its
-  interface.
+  **required** or **optional**. Short-text inputs (`readiness`, `blockers`, `decisions`, `expected`,
+  `criteria`) accept either inline text or a file path rather than forcing callers to create one-line
+  temp files or empty placeholders. Large or multi-file inputs arrive as a path or list of paths. It
+  never infers a missing required input, never asks for it, and ends `blocked: missing <input>`.
+- **Returns inline by default, with an optional `output` path.** In `## Outputs`, short-text headless
+  skills return structured text inline by default and accept an optional `output` path when a caller
+  wants the result written to disk.
+- **Requires a file or directory port only when earned by the 4-condition rule.** Declare a **required**
+  file or directory port in `## Outputs` only when at least one of these four conditions holds:
+  1. **Binary or multi-file external-tool outputs** (e.g., `verify-change` E2E `evidence/` directory,
+     formal `model/` files and checker outputs).
+  2. **Script-enforced state machines or CLI file handoffs** (e.g., `review-change` / `address-findings`
+     tamper-checked ledgers, `verify-change` commit-stamped report, `open-pr` / `visual-pr` PR body).
+  3. **Cross-session resume or parallel multi-agent fan-out** (e.g., review round ledgers and reviewed
+     commit SHAs surviving session restarts, shared exploration notes across parallel workers).
+  4. **Oversized payloads** that would bloat chat context or shell arguments (e.g., full epic PRDs,
+     multi-item WSJF reference JSON arrays).
+- **Scopes port-safety rules to port-declaring skills.** When a skill declares any **required** file or
+  directory port, its main port is named `output`, every port is marked **required** or **optional**, it
+  writes its ports only on `done` (or its one declared `blocked` exception, such as `open-pr`),
+  overwriting any file there and no other file, and it ends `blocked: output overwrites <input>` when a
+  port path matches an input path. Inline-returning skills (no required ports, with or without an
+  optional `output` path) do not need mandatory port-overwrite or verbatim port-write boilerplate. A
+  skill leaves no scratch file: data between its own steps goes to its scripts on stdin, and a skill
+  that checks the working tree ignores paths passed to it.
+- **Ends with strict last-line termination**, specified in `## Results` as the last line of its reply:
+  - `done` (inline return, optionally `done: <summary>`), `done: <output>` (when writing an `output`
+    port), or `done: <URL>` (when producing a URL);
+  - `decision needed`: ends with a three-line block in strict order: `Options: <A> | <B>`,
+    `Recommendation: <option> - <why>`, `decision needed: <question>`. A skill that can never need a
+    decision writes `decision needed: none` with the reason;
+  - `blocked: <reason>`.
+- **Takes every answer through `decisions`, with one shared published-Markdown normalization convention.**
+  A skill that can end `decision needed` accepts a `decisions` input (inline text or file path) with one
+  `<question> -> <answer> (<who answered>)` line per settled answer, last line for a question holding
+  (`(provisional)` holds only until a person answers). No other input carries an answer.
+  **Published-Markdown `decisions` normalization:** before parsing lines, strip at most one outer
+  wrapping code fence (with or without a language tag) and ignore backslash escapes before punctuation
+  marks (`\[`, `\]`, `\-`, `\>`, etc.); any remaining non-blank line not matching `<question> ->
+  <answer> (<who answered>)` ends `blocked: decisions is malformed`. Skills may reference this
+  convention concisely ("normalized published Markdown: unwrap one code fence, unescape `\` before
+  punctuation") rather than repeating a long boilerplate paragraph.
+- **Names no orchestrator.** It mentions neither Warp nor what only Warp has (`factory.yaml`, foreman,
+  blueprint); katana's own term, "factory repo", is fine. It serves any orchestrator by its interface.
 - **Never**: asks the user, waits for approval or asks for confirmation; names `issue-tracker`, the
   tracker or one of its operations (two tokens are allowed because a contract fixes them: `tracker` as a
-  value of an `origin` input, and a `Tracker search:` output line); calls a flow; calls a skill by slash command; reads skills from one
-  harness's directory only (`.claude/skills/…`, `.codex/…`). It may call other atomic skills. When
-  someone calls it directly, the calling agent shows them its `decision needed` and runs it again with
-  their answer. Gates, loops and round limits belong to the flow or orchestrator that calls it.
+  value of an `origin` input, and a `Tracker search:` output line); calls a flow or local utility; calls
+  a skill by slash command; reads skills from one harness's directory only (`.claude/skills/…`,
+  `.codex/…`). It may call other atomic skills. Gates, loops and round limits belong to the flow or
+  orchestrator that calls it.
 
-`test/skills/atomic-contract.spec.js` reads the text of every skill in `atomic/` and fails, naming the
-skill and the wording, on a question or gate, a tracker mention, a flow call, a slash command, a
-harness-only path, a missing Inputs, Outputs or Results section, a missing or reworded shared sentence,
-a run directory, a `decision needed` block that does not end with its `decision needed:` line after
-`Options:` and `Recommendation:`, a skill that can end `decision needed` with no `decisions` input (or
-one that does not say the last line holds) or with another input carrying an answer, and a name of Warp
-or a Warp-only concept. Words that negate the wording ("never asks the user") pass, except for a run
-directory and a Warp name, which fail either way. `visual-pr`
-is the reference: its CLI returns `done: <PR url>` or `blocked: <reason>`.
+`test/skills/atomic-contract.spec.js` enforces these structural invariants dynamically across every
+skill in `src/skills/sdlc/atomic/`: no human gates, no tracker coupling, no flow/utility calls, no slash
+commands, no harness-only paths, no run directories, no orchestrator names, required `## Inputs` /
+`## Outputs` / `## Results` sections, strict last-line termination, 3-line `decision needed` block
+ordering with a single `decisions` channel, and port-write / `output overwrites` rules strictly on
+skills declaring required file/directory ports (not inline-returning skills). Words that negate a banned
+phrase ("never asks the user") pass, except for run directories and Warp names.
 
 ### Flow skills
 
-A flow that calls atomic skills states two rules once, in a `## Bindings and routing` section, and its
-steps state only what differs from them. They are these words, shared by every such flow:
-
-> Unless a step names another path, every input and port binds by name: a file to `<run>/<name>.md`,
-> a directory to `<run>/<name>/`, and `output` to `<run>/<skill>.md`, ending `.json` for a JSON file. A skill run once per round or per ticket adds `-<n>` to each of its ports, as in
-> `<run>/review-change-<n>.md`. An optional input is passed when its file exists, an optional port only
-> when the step names it, and every path is still passed explicitly.
-
-> A step lists only the results it routes itself: otherwise `done` goes on to the next step, and any
-> `blocked: <reason>` stops the run and reports it.
-
-An input that reads another skill's output (`area-notes` reading `<run>/survey-area.md`) is named once,
-beside the rule. What only some runs reach (an epic, a trivial change, a plain clone, a picked skill's
-wiring) lives in a sibling file, behind a pointer that names when to read it, so every flow's body,
-`setup-katana-skills` included, stays within the 1,500-word budget. `test/skills/flow-conventions.spec.js`
-fails on a missing or reworded rule, a step that restates one, a body over budget, a sibling no pointer
-reaches, or a file list in a `## Run folder` section. A flow hands an atomic skill every answer, a
-preset one included, as a line of its `decisions` input; the same spec fails a flow that passes `answers`
-or `formal-model`.
+`src/skills/sdlc/flows/` holds only multi-step interactive flows (`intake`, `build-up-spec`,
+`bug-intake`, `slice-spec`, `implement-issue`). A flow delegates headless steps to atomic skills, holds
+the human gates and tracker I/O (through `issue-tracker`), and hands every answer — including preset
+ones — through the atomic skill's `decisions` input. Material reached only on specific branches lives in
+a sibling file linked from `SKILL.md`, keeping both `SKILL.md` (<= 1,500 words) and the skill's
+active-path total (<= 4,500 words) within budget. `test/skills/wiring.spec.js` dynamically verifies
+every flow's declared requirements against `setup-katana-skills` transitive picks, documented script CLI
+flags, upstream union pins, and flat-deployment relative links.
 
 ### Keeping the README in step
 
@@ -374,6 +387,7 @@ when the branch touches `src/skills/` or `README.md`, and blocks until it passes
 | Skill | Its entry | Between the markers |
 |---|---|---|
 | under `src/skills/sdlc/flows/` | a list item in "Flows, run locally" | `<!-- flows:start -->` and `<!-- flows:end -->` |
+| under `src/skills/sdlc/adapters/` or `src/skills/sdlc/utilities/` | a list item in "Adapters and local utilities" | `<!-- sdlc-support:start -->` and `<!-- sdlc-support:end -->` |
 | under `src/skills/sdlc/atomic/` | a row of the atomic contract table, under "Two ways to use katana" | `<!-- atomic-contracts:start -->` and `<!-- atomic-contracts:end -->` |
 | any other | a list item under "Other skills" | `<!-- other-skills:start -->` and `<!-- other-skills:end -->` |
 
@@ -521,7 +535,7 @@ apm install "Meito-ai/katana-sdlc-skills/src/skills/setup-katana-skills#v0.12.1"
 # consumer apm.yml
 dependencies:
   apm:
-    - git: Meito-ai/katana-sdlc-skills/src/skills/sdlc/flows/branch-shutdown
+    - git: Meito-ai/katana-sdlc-skills/src/skills/sdlc/utilities/branch-shutdown
       ref: v0.12.1
 ```
 

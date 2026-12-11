@@ -36,7 +36,7 @@ the repo.
 
 Follow the in-place procedure in `bare-clone-workflow`'s `reference.md`. When that skill is not
 deployed yet, fetch the procedure without touching the repo: in a scratch directory outside it, write an
-`apm.yml` whose one dependency is `Meito-ai/katana-sdlc-skills/src/skills/sdlc/flows/bare-clone-workflow` at
+`apm.yml` whose one dependency is `Meito-ai/katana-sdlc-skills/src/skills/sdlc/utilities/bare-clone-workflow` at
 setup's ref (targets: `agent-skills`), run `apm install`, and read
 `.agents/skills/bare-clone-workflow/reference.md` there.
 
