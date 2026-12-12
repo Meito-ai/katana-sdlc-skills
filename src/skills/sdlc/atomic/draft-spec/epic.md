@@ -13,8 +13,9 @@ Applies when `level=epic` (overrides Steps 2–4 of `SKILL.md`). Follow [templat
 
 ## 3. Design
 
-Place `draft-design`'s implementation decisions and testing seams in the PRD, new requirements at the next
-free `R` numbers, and rollout notes in `## Further notes`.
+Follow the main skill's step 3 for deferral, supplied context or requested drafting. Put implementation decisions and
+testing seams in the PRD. When settled, map each requirement to its existing or approved seam.
+Give new requirements the next free `R` numbers and place rollout notes in `## Further notes`.
 
 ## 4. Labels
 

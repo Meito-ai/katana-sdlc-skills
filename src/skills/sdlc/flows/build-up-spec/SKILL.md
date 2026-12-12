@@ -21,8 +21,9 @@ Atomic skills run each step; this flow asks the user only in grilling (step 4) a
 
 - **`grilling`** from `mattpocock/skills` >= v1.3.2 (declared in `apm.yml`; an existing repo pin overrides
   silently).
-- **`survey-area`, `draft-spec`, `draft-design`, `outcome-framing`, `wsjf`, `slice-spec`**, and
+- **`survey-area`, `draft-spec`, `triage-tech-design`, `draft-design`, `outcome-framing`, `wsjf`, `slice-spec`**, and
   **`issue-tracker`** ([contract](../issue-tracker/SKILL.md), operations in bold).
+- **When installed:** `tech-design` for independent design after publication.
 - **When installed:** `bug-intake` (checked only if a wrong-kind handoff triggers per
   [restate.md](restate.md)).
 
@@ -31,7 +32,7 @@ Atomic skills run each step; this flow asks the user only in grilling (step 4) a
 Keep short results inline in context (input, sources, restatement, area notes, `decisions`, label plans,
 grounding reports) and pass every held input inline. Use a scratch dir `<tmp>`
 (`mktemp -d "${TMPDIR:-/tmp}/katana-build-up-spec.XXXXXX"`, created lazily, always deleted on exit) only for
-file ports (`draft-spec` `output`/`prd`/`design`, `outcome-framing` `output`, `wsjf` files). Hand-offs pass
+file ports (`draft-spec` `output`/`prd`, `draft-design` `model`, `outcome-framing` `output`, `wsjf` files). Hand-offs pass
 context in conversation.
 
 Shared values when held: `area-notes`, `restatement`, `sources`, `knowledge-base`, `label-map` (from
@@ -49,8 +50,7 @@ missing, stop with its install command) and resolve the tracker adapter.
 - **Tracker item** (id/URL): refine in place per [refining.md](refining.md).
 - **URL or file**: fetch URL page (leave file in place) as a cited `## Sources` reference.
 
-A user-named level is step 4's starting assumption. If the user defers design to an engineer or says they
-are a product owner, read [deferred.md](deferred.md).
+A user-named level is step 4's starting assumption.
 
 ## 2. Survey area
 
@@ -69,18 +69,21 @@ grilling round 1 (any `open` type becomes a round-1 question).
 
 Run `grilling` starting with step 3's restatement + all questions queued by steps 1–3 (numbered, with
 recommendations). Append every settled answer to `decisions` (`<question> -> <answer> (<who answered>)`).
-Cover every branch in [branches.md](branches.md), settling level last (an issue failing `wsjf`'s value test
+Settle scope, requirements and expected behaviour first. Run `triage-tech-design` per
+[deferred.md](deferred.md) before asking about design timing or technical choices.
+Cover the applicable [branches](branches.md), settling level last (an issue failing `wsjf`'s value test
 is a **task** and needs a parent epic). If the user decides not to do the work, follow
 [wontfix.md](wontfix.md). Done when grilling's frontier is empty and the user has confirmed the level.
 
 ## 5. Draft item
 
-Fetch target **Labels** and run `draft-spec` at the settled level ([epic.md](epic.md) for epics; for issues,
-pass parent `links` + **Epic PRD** as `parent-prd` if chosen), passing `decisions`, `restatement`,
-`area-notes`, `sources`, `label-map`, `deferred` (`yes` if deferred), `type`, `current-labels`,
-`available-labels`, `output=<tmp>/draft.md`, and `design=<tmp>/design/` (unless deferred). On
-`decision needed`, hold the question for step 8's preview, append `<question> -> <option> (provisional)` to
-`decisions`, rerun, and mark the draft provisional.
+Use [deferred.md](deferred.md) to prepare `design-context` or defer. Fetch target **Labels** and
+run `draft-spec` at the settled level ([epic.md](epic.md) for epics; for issues pass parent `links`
+and **Epic PRD** as `parent-prd` if chosen). Pass `decisions`, `restatement`, `area-notes`, `sources`,
+`adrs`, `label-map`, `type`, `current-labels`, `available-labels` and `output=<tmp>/draft.md`.
+Supply either `design-context` or `deferred=yes`. Omit the `design` port in both cases.
+On `blocked: invalid design context`, stop and identify the uncovered requirement. Return to
+step 4 with corrected scope or evidence before retrying. Preserve earlier answers.
 
 ## 6. Frame outcome
 
@@ -102,6 +105,6 @@ Tasks skip scoring (`Inherits <epic>'s priority.`). Otherwise **Search** open it
    epic PRD per [epic.md](epic.md); amend parent PRD via **Epic PRD**), move per [moves.md](moves.md),
    embed WSJF block and write cold-start anchor blocks via `wsjf` `upsert` + **Update an item**. If tracker
    is unreachable, return pasteable text.
-3. **Hand off**: if `needs-tech-design`, end with `/build-up-spec <item id>`; if an epic without
-   `needs-tech-design`, proceed straight to `slice-spec` per [epic.md](epic.md). Done when every write has
-   succeeded and its link is reported, or text is handed back.
+3. **Hand off**: report the link or unsaved text. For a published deferred item, suggest the
+   next commands per [deferred.md](deferred.md) and stop. For an epic with settled design, proceed
+   to `slice-spec` per [epic.md](epic.md).

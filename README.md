@@ -1,590 +1,396 @@
-<p align="center"><img src="docs/assets/banner.svg" width="640" alt="Pixel samurai slicing through AI slop"></p>
+<p align="center"><img src="./docs/assets/banner.svg" width="440" alt="Pixel samurai wielding a katana"></p>
 
-# katana-sdlc-skills
+# Katana
 
-AI-driven SDLC skills that keep your codebase clean and free of AI slop.
+[![CI](https://github.com/Meito-ai/katana-sdlc-skills/actions/workflows/apm-check.yml/badge.svg)](https://github.com/Meito-ai/katana-sdlc-skills/actions/workflows/apm-check.yml)
+[![Latest release](https://img.shields.io/github/v/release/Meito-ai/katana-sdlc-skills)](https://github.com/Meito-ai/katana-sdlc-skills/releases/latest)
 
-Agent skills, distributed with [APM](https://github.com/microsoft/apm) so consuming repos get
-**pinned, reproducible, reviewable** versions instead of copy-pasted markdown.
+Katana is a set of composable agent skills that take a request from a one-line idea or bug report
+to a specification, tested code and an open pull request (PR). The agent gathers evidence so
+reviewers can check the result against the spec before merging.
 
-## Install
+[Quick start](#quick-start) · [Execution models](#two-execution-models) ·
+[Walkthrough](#workflow-walkthrough) · [Skills](#skills-catalog) · [Validation](#validation) ·
+[Advanced usage](#advanced-usage) · [Contributing](#contributing)
 
-katana is an [apm marketplace](https://microsoft.github.io/apm/consumer/installing-from-marketplaces/):
-you install each skill on its own, by name, so you cherry-pick what you want. Most skills also need
-**wiring** into your repo's `AGENTS.md` / `CLAUDE.md` before agents use them; `setup-katana-skills`
-does both.
+## How it works
 
-### Starting a team: the factory repo
+The diagrams use three roles — Product Owner (PO), Product Designer (PD) and Engineer. One
+person can fill several roles. For the spec, UX design and tech design gates, someone acting
+on behalf of the named role can make the decision.
 
-Setting up a **team's repos**? Start here. Setting up **one repo**? Skip to
-[Recommended: let setup pick, install and wire](#recommended-let-setup-pick-install-and-wire).
+| Gate | Who decides | What they check |
+| --- | --- | --- |
+| Spec | PO or Engineer | Shape the requirements and validate the finished spec before publication. |
+| UX design | PD | Supply the missing design and confirm how the interface should work. |
+| Tech design | Engineer | Resolve open technical choices and approve the design before coding. |
+| Implementation verification | Engineer, PO or PD | Compare the working change and PR evidence with the acceptance criteria before merge. |
 
-A factory repo holds the skills, `AGENTS.md` and shared docs a team's agents need in every repo, with
-a pointer to each of the team's repos. It lives in the **team folder**, the folder that holds those
-repos. `setup-factory-repo` builds it, and `clone-code-repos` gets each teammate's machine into the
-same shape.
+![A PO or Engineer validates the spec. The PD and Engineer resolve any UX and technical design gaps. After automated checks, an Engineer, PO or PD verifies the result before merge.](./docs/diagrams/lifecycle.svg)
 
-**The lead, once:**
+Start with `/intake` for a new request. For an existing spec, use **`/tech-design <id>`** to
+settle technical choices in a separate session. Run `/implement-issue <id>` when ready to
+build. A question can end with an answer. A change can end with a PR that lists the checks,
+evidence gaps and unresolved findings.
 
-1. Install apm and register the katana marketplace, as in steps 1 and 2 of
-   [Recommended](#recommended-let-setup-pick-install-and-wire), then install the setup skill
-   user-wide:
+[Open the full workflow map to zoom in on decisions, retries and stop conditions](./docs/diagrams/map.svg)
 
-   ```bash
-   apm install -g setup-factory-repo@katana --target claude
-   ```
+## Quick start
 
-   Never install it inside the team folder: that folder is no repo, and the install would leave
-   `apm.yml`, `apm_modules/` and a lockfile in it.
-2. Check that your `gh` account can see the org's repos (`gh auth status`). Otherwise the inventory
-   shows every repo's visibility as `unknown`.
-3. Optional: create an empty `<org>-factory` repo on GitHub and clone it into the team folder. The
-   skill then takes over that repo and its remote instead of starting a new one.
-4. From the team folder, run `/setup-factory-repo`. It inventories the repos, settles each decision
-   with you and shows one plan. Nothing is written before you approve it.
-5. It only commits locally: the factory repo, and one cleanup branch in each repo it removed copies
-   from. Push the factory repo and each cleanup branch yourself. With no remote yet, it prints the
-   `gh repo create` command to run first.
+Use an existing Git repository. **Setting up several repos?** A
+[factory repo](./docs/setup.md#factory-repos) shares agent instructions, skills and docs across a team.
 
-**Each teammate:**
+### 1. Install the setup skill
 
-1. Clone the factory repo into the team folder, plainly or in the bare-clone layout. Either gives
-   the same result.
-2. Inside it, run `apm install`.
-3. Run `/clone-code-repos`. It clones every repo the factory repo points at into the team folder, in
-   the bare-clone layout where the pointer says so, and offers to move a copy you already have
-   elsewhere.
-
-**Later changes:** rerun `/setup-factory-repo` from inside the factory repo, from any clone or
-worktree of it. Its own `apm.yml` declares the skill, so there is nothing to reinstall user-wide. The
-rerun refreshes the pointers and moves in anything newly shared.
-
-### Recommended: let setup pick, install and wire
-
-1. Install apm: see its [Get started](https://github.com/microsoft/apm#get-started).
-2. Register the katana marketplace:
-
-   ```bash
-   apm marketplace add Meito-ai/katana-sdlc-skills --name katana
-   ```
-
-3. Install the setup skill. This creates `apm.yml` if your repo has none:
-
-   ```bash
-   apm install setup-katana-skills@katana
-   ```
-
-   In a repo with no harness folder yet (no `.claude/`, …), apm stops with "No harness detected":
-   add `--target claude`, or your harness.
-
-4. In Claude Code, run `/setup-katana-skills`.
-
-It detects the katana skills you already have, offers the rest, installs your picks at the same `ref`,
-and writes one `## Katana skills` block into `AGENTS.md`, and into `CLAUDE.md` unless it references
-`AGENTS.md` — nothing else. Picking
-`bare-clone-workflow` also converts your clone to the bare-clone layout (after asking). Nothing is
-committed. Re-run it to add or remove skills.
-
-Without registering the marketplace, one line installs the setup skill at a release tag:
+Use an agent harness that loads skills, [APM](https://github.com/microsoft/apm#get-started)
+(0.39.x recommended, 0.32.0 minimum for setup) and Node.js 20+ for skill scripts.
+From the repository root, run the following commands.
 
 ```bash
-apm install "Meito-ai/katana-sdlc-skills/src/skills/setup-katana-skills#v0.13.0"
+apm --version
+apm marketplace add Meito-ai/katana-sdlc-skills --name katana
+apm install setup-katana-skills@katana
 ```
 
-### By hand
+APM records the release tag in `apm.yml`. If APM can't detect your harness, add its target
+to the install command, for example `--target codex` or `--target claude`. See
+`apm install --help` for other targets.
 
-Install each skill you want by name:
+### 2. Tell setup which skills to install
 
-```bash
-apm install bare-clone-workflow@katana
-apm install branch-shutdown@katana
+Open the repo in your agent harness and invoke `setup-katana-skills`. The examples use
+slash commands such as `/setup-katana-skills`. Use your harness's skill invocation syntax.
+
+When the agent lists available skills, reply **“Install `intake` and its dependencies.”**
+The `intake` skill routes a request to the right flow. Setup adds the flows for features, bugs,
+technical design, epic slicing and implementation, plus the atomic skills they call. It also
+adds `issue-tracker`, the adapter those flows use to read and write issues.
+If setup offers to convert your clone to worktrees, you can decline for this walkthrough.
+
+### 3. Configure the tracker and review the plan
+
+Continue in the same setup conversation. Setup skips questions the repo already answers.
+
+- **Where does the team track work?** Katana has [built-in adapters](./docs/setup.md#tracker-access)
+  for Linear, GitHub Issues, Jira Cloud and GitLab. For a [custom tracker or work ledger](./docs/setup.md#custom-trackers),
+  choose **Other** and describe how the agent can read, update and move tickets.
+- **Which board columns should tickets move to?** Setup suggests [state mappings](./docs/setup.md#board-moves)
+  from your workflow. Keep issues in **Backlog** or **In Design** until the spec and any
+  required UX design are settled. An issue can enter **Todo** or **Ready** with technical
+  design still open. Check how overlapping labels affect moves before confirming.
+- **Where are the project docs?** Confirm the proposed knowledge base, such as `docs/`, if present.
+- **Where should new issues go?** Choose the team, project or repository that owns the backlog.
+  Use a test backlog if you're exploring.
+- **How should Katana verify changes?** Confirm the commands for typechecking, running one
+  test file and running the full suite. Review the proposed file changes before approving.
+
+Setup updates `apm.yml`, `apm.lock.yaml` and the agent instructions in `AGENTS.md`.
+[Other changes](./docs/setup.md#what-setup-can-change) depend on your harness and selections.
+Setup commits nothing. Review `git status --short` and commit the shared files, including both
+APM files. Teammates can then clone the repo and run `apm install` without registering the
+marketplace.
+
+### 4. Try a request
+
+In a fresh agent session, try the following in a project with order history.
+
+```text
+/intake Customers should be able to export their order history as CSV
 ```
 
-`apm marketplace browse katana` lists every skill katana offers. Then run `/setup-katana-skills` to
-wire them, or write the wiring yourself.
-
-Skills deploy to `.agents/skills/` and, if you target `claude`, `.claude/skills/`.
-
-To edit `apm.yml` yourself instead, reference each skill by its subpath at a release tag:
-
-```yaml
-dependencies:
-  apm:
-    - git: Meito-ai/katana-sdlc-skills/src/skills/sdlc/utilities/branch-shutdown
-      ref: v0.13.0
-```
-
-A whole-repo install (`apm install Meito-ai/katana-sdlc-skills`) installs **nothing**: pick the
-skills you want explicitly.
-
-### Teammates
-
-Every install pins an exact release tag in `apm.yml`. The marketplace registration lives on your
-machine, not in `apm.yml`, so a teammate who clones your repo runs a plain `apm install` and needs
-nothing else.
-
-### Upgrade katana
-
-1. Refresh the marketplace:
-
-   ```bash
-   apm marketplace update katana
-   ```
-
-   apm caches the marketplace file for up to an hour. Without this step the install below picks the
-   tag it cached, or stops with "ref changed … may indicate a ref swap attack".
-
-2. Install the newest setup skill:
-
-   ```bash
-   apm install setup-katana-skills@katana
-   ```
-
-3. Run `/setup-katana-skills` again: it moves every other katana skill to the same tag, keeping each
-   `apm.yml` entry's form.
-4. Review the diff, then commit `apm.yml` and `apm.lock.yaml` together, so teammates and CI get the
-   same pins.
-
-Still "ref changed" after the refresh: add `--accept-ref-change` to the install in step 2, which accepts
-the new release once.
-
-To upgrade one skill alone, `apm install <skill>@katana` rewrites its entry at the newest tag.
-
-### Requirements
-
-- **apm 0.39.x**, what CI verifies and what the marketplace install was verified with. The skills
-  themselves ask for apm 0.32.0 or later.
-- Commit your `apm.lock.yaml` and run `apm install --frozen` in CI, so a new upstream tag can never
-  enter a build without a visible lockfile diff.
-
-## Two ways to use katana
-
-The skills under `src/skills/sdlc/` are split by role: multi-step `flows/`, headless `atomic/` skills,
-shared tracker `adapters/`, and local git `utilities/`. Which layer you invoke depends on who holds the
-gates: you, in your agent session, or an orchestrator of your own.
-
-### Flows, run locally
-
-The skills under `flows/` take an item from an idea or a bug report to a merged PR and a retired branch,
-on your machine. Each one chains atomic skills with gates and loops, and stops at a gate to ask you
-wherever a decision is yours. With your repo's own process doc on top, they make a lightweight local
-factory.
-
-<!-- flows:start -->
-- **[`intake`](./src/skills/sdlc/flows/intake)** <!-- stamp: e9e67eccdf4c --> User-invoked (`/intake`). Takes any request, free text,
-  an error report or a tracker item, and runs the flow that fits it, so nobody has to pick one: `bug-intake`
-  for something broken, `build-up-spec` for an idea, `slice-spec` for an agreed epic, `implement-issue` for a
-  ready issue. It answers a question itself, read-only and with citations, and a duplicate gets a comment on
-  the original, with a tracker request closed as its duplicate. No gate of its own: a question a skill raises
-  is answered with its recommendation, marked provisional, for the next flow's gate to show you.
-  Everything it finds stays in the conversation and writes no file: `bug-intake`, `build-up-spec` and
-  `slice-spec` take its decisions and area notes, so none surveys the area again. The answer step stays
-  inside `intake`, not a skill an orchestrator loads: an orchestrator answers in its own research stage.
-  Adapted from the `research` stage of `warpdotdev/warp-factory-examples` (MIT). Needs `survey-area`, `check-ready`, `triage-request`, `bug-intake`, `build-up-spec`, `slice-spec`, `implement-issue` and `issue-tracker`.
-- **[`build-up-spec`](./src/skills/sdlc/flows/build-up-spec)** <!-- stamp: ee6b95d2ebef --> User-invoked (`/build-up-spec`). Turns an idea, a raw backlog item or
-  nothing at all into an epic (a card and its PRD) or an issue one agent session can finish. 👤 You
-  answer its questions on the scope and approve one preview before it publishes. It closes a duplicate
-  as `bug-intake` does, and takes a caller's decisions and area notes. It restates the idea itself, and hands
-  a request that turns out to be a bug on to `bug-intake`.
-  A published epic that needs no design goes straight to `slice-spec`, without a question. 👤 A feature that needs a UI
-  design is labelled `needs-ui-design`, which stops the build, not the slicing; if you decide the work will not be done,
-  it posts your reason and closes the item as `wontfix`. Where your team gave a state a board column, it moves
-  the item to the column its label names.
-  Adapted from `triage` in `mattpocock/skills` (MIT). Installs `grilling` from `mattpocock/skills` with it. Needs `survey-area`, `draft-spec`, `draft-design`, `outcome-framing`, `wsjf`, `slice-spec` and `issue-tracker`; uses `bug-intake` when installed.
-- **[`bug-intake`](./src/skills/sdlc/flows/bug-intake)** <!-- stamp: f984c3183bb8 --> User-invoked (`/bug-intake`). Turns a bug report into a reproduced issue,
-  or labels it `needs-info` with triage notes; a duplicate gets a comment on the original and a tracker
-  report is closed. 👤 Every missing fact goes into one inquiry, asked of you in the conversation until
-  you answer or tell it to proceed; with nobody there it is posted as a comment with `needs-info`. A
-  confirmed bug ends with `/implement-issue <id>`, and it takes a caller's decisions and area notes. An answer that confirms
-  the behaviour is intended closes the item as `wontfix`, with the reason as a comment. Where your team gave a
-  state a board column, it moves the item to the column its label names.
-  Adapted from `triage` in `mattpocock/skills` (MIT). Needs `survey-area`, `reproduce-bug`, `draft-spec`, `draft-design`, `wsjf`, `check-ready` and `issue-tracker`; uses `build-up-spec` when installed.
-- **[`slice-spec`](./src/skills/sdlc/flows/slice-spec)** <!-- stamp: 7fadf3510f98 --> breaks an epic into issues one agent session
-  can finish. 👤 You approve the breakdown, and it publishes without asking again; a ticket that touches the UI of an
-  epic that needs a design is labelled `needs-ui-design`. Where your team gave a state a board column, each
-  ticket moves to the column its labels name, and the epic to `ready` once its tickets are published.
-  Adapted from `to-tickets` in `mattpocock/skills` (MIT). Needs `survey-area`, `draft-slices`, `draft-spec`, `draft-design`, `wsjf` and `issue-tracker`.
-- **[`implement-issue`](./src/skills/sdlc/flows/implement-issue)** <!-- stamp: ca232740583e --> takes one ready issue to an open PR:
-  it settles the design, builds test-first (with optional ADR and doc commits), verifies the change and
-  reviews it in up to three rounds of fixes. 👤 You approve a design that was not settled, and any choice
-  a review finding needs.
-  Adapted from `implement` in `mattpocock/skills` (MIT). Needs `check-ready`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`, `open-pr` and `issue-tracker`; uses `bare-clone-workflow` and `visual-pr` when installed.
-<!-- flows:end -->
-
-```mermaid
-flowchart TD
-  request([Any request]) --> intake[intake]
-  idea([Idea, backlog item or nothing]) --> spec[build-up-spec]
-  report([Bug report]) --> bug[bug-intake]
-  intake -->|bug| bug
-  intake -->|feature| spec
-  intake -->|slice| slice
-  intake -->|ready| impl
-  intake -->|answer or duplicate| answered([Answered, or linked to the original])
-  spec -->|epic| slice[slice-spec]
-  spec -->|issue| tracker[(Tracker, through issue-tracker)]
-  slice -->|issues| tracker
-  bug -->|issue| tracker
-  tracker -->|ready-for-agent| impl[implement-issue]
-  impl -.->|bare-clone layout| worktree[bare-clone-workflow]:::local
-  impl -->|PR| merge{👤 Review and merge}:::human
-  merge --> shutdown[branch-shutdown]:::local
-  shutdown --> done([Worktree and branches removed])
-
-  classDef human fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#422006
-  classDef local fill:#e5e7eb,stroke:#6b7280,color:#111827
-```
-
-Grey boxes are the [branch-management utilities](#branch-management-for-local-work), for local work only.
-
-Install them with `setup-katana-skills` ([Install](#install)): it also installs the atomic skills each
-flow runs, and writes the wiring the flows read, such as your tracker and your checks. Then call a flow
-in your agent, such as `/implement-issue <issue>`. [The whole picture](#the-whole-picture) draws every
-step inside each flow, with the atomic skills it runs.
-
-### Adapters and local utilities
-
-Three non-flow skills under `src/skills/sdlc/` support local sessions without chaining atomic steps: a
-shared tracker adapter library under `adapters/`, and two standalone local git utilities under `utilities/`.
-
-<!-- sdlc-support:start -->
-- **[`issue-tracker`](./src/skills/sdlc/adapters/issue-tracker)** <!-- stamp: 3f550ea84233 --> is how every flow reads and writes your
-  tracker: Linear, GitHub, Jira, GitLab or one of your own.
-
-#### Branch management, for local work
-
-Two local git utilities look after the branches and worktrees on your machine rather than an item. You run
-them yourself, and their confirmations guard against losing work. They work installed alone or as a pair,
-and both are repo-agnostic: they detect the default branch and the VS Code workspace file if the repo uses
-one, and defer to your `AGENTS.md` for its install command and untracked files.
-
-- **[`bare-clone-workflow`](./src/skills/sdlc/utilities/bare-clone-workflow)** <!-- stamp: a269ee4f50d1 --> keeps one worktree per
-  branch in a bare-clone layout: it clones into the layout, converts an existing clone and adds
-  worktrees. `implement-issue` uses it when your clone has that layout.
-- **[`branch-shutdown`](./src/skills/sdlc/utilities/branch-shutdown)** <!-- stamp: 3532c5c0d06f --> retires a branch after the merge,
-  once it has proven the work survives on the default branch. 👤 You confirm the teardown.
-<!-- sdlc-support:end -->
-
-### Atomic skills, in your own orchestrator
-
-The skills under `atomic/` each do one step and run unattended: they never ask anyone anything, never
-touch your tracker and never call a flow. Your orchestrator chains them, and keeps the gates, loops and
-round limits in its own definition. Each one keeps the same contract:
-
-- **Inputs** are explicit. Short-text inputs may be passed inline or as a file path; large or multi-file
-  inputs arrive as a path or list of paths. Whatever your tracker holds you fetch and pass directly. A
-  missing required input ends `blocked: missing <input>`.
-- **Outputs** are inline-first by default, with an optional `output` path when you want the result
-  written to disk. Mandatory file or directory ports are reserved for four earned cases: binary/multi-file
-  external-tool outputs, script-enforced state machines or CLI file handoffs, cross-session resume or
-  parallel fan-out, and oversized payloads. Port-declaring skills write their ports only on `done` (or a
-  declared exception) and end `blocked: output overwrites <input>` when a port matches an input path.
-- **Results**: its reply ends on the last line with exactly one of `done` (or `done: <output path or URL>`),
-  `decision needed` (the reply ends with an `Options:` line, a `Recommendation:` line and
-  `decision needed: <question>`: take it to a person, add the answer to the skill's `decisions` input as a
-  `<question> -> <answer> (<who answered>)` line, then run the skill again), or `blocked: <reason>`.
-  Route on it.
-
-The table below is the **factory set**: the skills an orchestrator may load. Every other skill stays
-local-only, because it asks you something, talks to a tracker directly, or sets up your machine: the flows
-(`intake`, `build-up-spec`, `bug-intake`, `slice-spec`, `implement-issue`), the tracker adapter
-(`issue-tracker`), the local git utilities (`bare-clone-workflow`, `branch-shutdown`), the setup skills
-(`setup-katana-skills`, `setup-factory-repo`, `clone-code-repos`) and `paas-pulumi-infra-setup`. `bare-clone-workflow` and
-`branch-shutdown` have no place in an orchestrator: it creates and retires its own branches and
-workspaces. [Calling atomic skills from another orchestrator](#calling-atomic-skills-from-another-orchestrator)
-says how to bind them. `verify-change` reads its commands from your repo's katana block (`Checks:`, and `Mutation:` and
-`E2E:` when present), which `setup-katana-skills` writes. A skill that runs another (its row below says `Needs`) expects that one installed too. Called directly in your agent, an atomic
-skill still works: the agent shows you its `decision needed` and runs it again with your answer.
-
-**Bold** inputs and ports are required, the rest optional. Every skill can also end
-`blocked: missing <input>`, and skills with required file/directory ports can end
-`blocked: output overwrites <input>`; the Results column gives its other results.
-
-<!-- atomic-contracts:start -->
-| Skill | Inputs | Outputs | Results | Needs, installs and credit |
-|---|---|---|---|---|
-| [`survey-area`](./src/skills/sdlc/atomic/survey-area) <!-- stamp: 4fa1c9522ed6 --> | **`item`**; `knowledge-base`, `expected`; text inline or as a path | The area notes, inline; `output`: a path to write them to as well | `done` (`done: <output>` with `output`) · `blocked`: an empty `item` | Adapted from `triage` in `mattpocock/skills` (MIT) |
-| [`reproduce-bug`](./src/skills/sdlc/atomic/reproduce-bug) <!-- stamp: 249478cb659f --> | **`restatement`**; `area-notes`, `decisions`; text inline or as a path | The report, its first line the outcome, and the triage notes when the bug is not confirmed, inline; `output`, `triage-notes`: paths to write them to as well | `done` (`done: <output>` with `output`), whatever the outcome · `blocked: decisions is malformed` | Adapted from `triage` in `mattpocock/skills` (MIT) |
-| [`draft-spec`](./src/skills/sdlc/atomic/draft-spec) <!-- stamp: ce3b6f69bffb --> | **`level`** (`issue` or `epic`), **`decisions`**; `area-notes`, `restatement`, `sources`, `current`, `current-prd`, `reproduction`, `triage-notes`, `slice`, `parent-prd`, `links`, `adrs`, `deferred`, `type`, `epic-label`, `current-labels`, `available-labels`, `label-map`; text inline or as a path | **`output`**: the issue, or the epic's card; `prd`: the epic's PRD, required for an epic; `design` (a directory). The label plan and the grounding report come back inline | `done: <output>` · `decision needed`: a bug between two severities, or the formal-model question · `blocked: level is malformed`, `missing prd`, `missing design`, `<input> is for level <level>`, `reproduction and slice both passed`, `decisions is malformed`, `draft-design: <reason>` | Needs `draft-design` |
-| [`draft-slices`](./src/skills/sdlc/atomic/draft-slices) <!-- stamp: 6142ef701920 --> | **`card`**; `prd`, `children`, `area-notes`, `decisions`; text inline or as a path | **`output`**: the breakdown and its coverage | `done: <output>` · `blocked: decisions is malformed` | Adapted from `to-tickets` in `mattpocock/skills` (MIT) |
-| [`draft-design`](./src/skills/sdlc/atomic/draft-design) <!-- stamp: 6ed0bbc9db59 --> | **`item`**; `level`, `prd`, `area-notes`, `adrs`, `label-map`, `decisions`, `tool` | Inline `Design: settled` verdict or design draft; `output`: optional file for the verdict or draft; `model` (a directory): formal model files and report (required when modelling) | `done` (`done: <output>` with `output`) · `decision needed`: whether to generate a formal model · `blocked: missing model`, `decisions is malformed`, `missing codebase-design`, `no checker for <tool>` | Installs `codebase-design` from `mattpocock/skills` with it |
-| [`outcome-framing`](./src/skills/sdlc/atomic/outcome-framing) <!-- stamp: d600d2f94337 --> | **`epic`**; `decisions`; text inline or as a path | **`output`**: the framed title and card, with what changed | `done: <output>` · `decision needed`: a type or a beneficiary the epic leaves open · `blocked`: an empty `epic`, `decisions is malformed` | None |
-| [`wsjf`](./src/skills/sdlc/atomic/wsjf) <!-- stamp: babd31321f18 --> | **`targets`**, **`level`**, **`reference-items`**, **`today`**; `overrides` | **`output`**: each target's scores, rank and block, and the problems found | `done: <output>` · `blocked: missing reference items`, `<input> is malformed: <why>` | None |
-| [`check-ready`](./src/skills/sdlc/atomic/check-ready) <!-- stamp: 9028d6ceef96 --> | **`item`**; `prd`, `blockers`, `ignore-blockers`, `label-map`, `decisions`, `area-notes`, `reproduction` | Inline readiness report; `output`: optional file for the readiness report | `done` (`done: <output>` with `output`), first line `ready: issue`, `ready: epic-as-issue` or `ready: trivial`; for a bug, then `Spec review: required (<reasons>)` or `not required` · `blocked: slice first`, `needs spec`, `needs reproduction`, `open blocker <id>`, `placeholder in criteria`, `needs-info`, `needs ui design`, `unconfirmed current behaviour`, `decisions is malformed` | None |
-| [`triage-request`](./src/skills/sdlc/atomic/triage-request) <!-- stamp: edaafdbedd45 --> | **`input`**, **`origin`** (`text`, `report` or `tracker`); `candidates`, `readiness`, `area-notes`, `decisions`; text inline or as a path | The `Route:`, `Goal:`, `Next:`, `Kind:`, `Duplicate of:`, `Readiness:` and `Tracker search:` lines, then the evidence, naming the decision-table row that decided, inline; `output`: a path to write them to as well | `done` (`done: <output>` with `output`), the routing's first line `Route: answer`, `bug`, `feature`, `slice`, `ready` or `duplicate` · `decision needed`: whether the requester wants an answer or a change, or whether the request is a bug or a feature · `blocked: origin is malformed`, `decisions is malformed`, `item is closed`, `no open child`, `needs ui design`, `open blocker <id>` | Adapted from `triage` in `mattpocock/skills` (MIT) |
-| [`build-issue`](./src/skills/sdlc/atomic/build-issue) <!-- stamp: 2969d5bcc8cc --> | **`issue`**, **`checks`**; `prd`, `design`, `adrs`, `adr-conventions`, `approved-adrs`, `knowledge-base`, `base`, `verification`, `decisions` | Inline build report (criteria, ADRs, commits, docs, checks); `output`: optional file for the build report | `done` (`done: <output>` with `output`) · `decision needed`: a seam, a decision or a contradiction the design does not hold · `blocked: missing <skill>`, `decisions is malformed`, `uncommitted changes`, `checks fail: <check>` | Adapted from `implement` in `mattpocock/skills` (MIT). Installs `tdd` and `diagnosing-bugs` from `mattpocock/skills` with it |
-| [`verify-change`](./src/skills/sdlc/atomic/verify-change) <!-- stamp: 110225a0e7dc --> | `criteria` (required with `evidence`), `base` | **`output`**: the report, stamped with its commit; `evidence` (a directory): passing it turns e2e evidence on | `done: <output>`, even when a check fails · `blocked: missing Checks line`, `uncommitted changes` | None |
-| [`review-change`](./src/skills/sdlc/atomic/review-change) <!-- stamp: 8c26c3c2c8ea --> | **`base`**, **`verification`**; `since`, `ledger`, `issue`, `prd`, `adrs`, `standards` | **`output`**: the findings ledger, opening with an `Outcome:` line (`accepted`, `revision needed` or `decision needed`) a caller routes on | `done: <output>` · `blocked: needs sub-agents`, `verification is stale`, `since is not in history`, `uncommitted changes`, `no changes`, `malformed ledger` (a bad block, or an outcome that disagrees with the findings) | Adapted from `code-review` in `mattpocock/skills` (MIT), and from the `code-review` plugin (Apache-2.0) and `security-review` (MIT) of Anthropic |
-| [`address-findings`](./src/skills/sdlc/atomic/address-findings) <!-- stamp: 2312ef27d6f2 --> | **`ledger`**; `issue`, `adrs`, `checks`, `standards` | **`output`**: the addressed ledger | `done: <output>` · `blocked: malformed ledger` (a bad block, or an outcome that disagrees with the findings), `uncommitted changes` | Needs `review-change` |
-| [`open-pr`](./src/skills/sdlc/atomic/open-pr) <!-- stamp: 2269438abbc2 --> | **`base`**, **`title`**, **`ledger`**, **`verification`**; `closing-reference`, `triage-line`, `design`, `footer`, `evidence`, `describe-only` (`yes` writes the description and opens no PR) | **`output`**: the description, written on `blocked` too when no PR could be opened | `done: <PR url>` (`done: <output>` with `describe-only`) · `blocked: no PR on <host>`, `missing gh`, `missing glab` (not with `describe-only`), `<command> failed: <output>`, `missing review-change`, `visual-pr: <reason>` | Needs `review-change`; runs `visual-pr` on a GitHub PR |
-| [`visual-pr`](./src/skills/sdlc/atomic/visual-pr) <!-- stamp: d144dead02ff --> | `pr` | `output`: a description file the block goes into, with no PR read or changed | `done: <PR url>` (`done: <output>` with `output`) · `blocked: missing content`, `missing pull request`, a head that is not the PR head, or a broken marker | Inspired by the [`pr` skill](https://github.com/mattpocock/skills/tree/v1.3.1/skills/engineering/pr) in `mattpocock/skills` (MIT). GitHub only; needs `gh` (not with `output`) and Node.js >= 20 on the machine, but not a Node repo. A bundled Claude Code hook flags a description left stale by a push |
-<!-- atomic-contracts:end -->
-
-### Calling atomic skills from another orchestrator
-
-An orchestrator is whatever runs the skills and holds the gates: one of your own runners, or a pipeline of
-stages. A **stage** here is a stretch of its chain between two gates. These rules bind the factory set
-to any of them, and name none.
-
-- **Binding.** Pick a run folder `<run>` outside the working tree, such as
-  `$TMPDIR/katana/<work item key>/`. Unless you name another path, every input and port binds by name: a
-  file to `<run>/<name>.md`, a directory to `<run>/<name>/`, and `output` to `<run>/<skill>.md`, ending
-  `.json` for a JSON file. A skill run once per round or per ticket adds `-<n>` to each of its ports, as in
-  `<run>/review-change-<n>.md`. Pass an optional input when its file exists, an optional port only when
-  you want it, and every path explicitly. A skill that returns its result inline (`survey-area`,
-  `check-ready`, `triage-request`, `reproduce-bug`, `draft-design`, `build-issue`) writes it to a file only
-  when you pass its optional `output` (or `triage-notes`); an input that reads another skill's result takes
-  that file, such as `area-notes` at `<run>/survey-area.md`, or the text inline. Fetch whatever your
-  tracker holds and write it unchanged to its file.
-- **Reading the result.** The last line of the reply, and nothing above it: exactly one of `done` (or
-  `done: <output path or URL>`), `decision needed: <question>` or `blocked: <reason>`. Report that line
-  unchanged. On `decision needed`, the `Options:` and `Recommendation:` lines just above it are what a
-  person needs to answer.
-- **Routes.** `done` goes on to the next step. `decision needed` goes to a gate, where a person answers,
-  and then the same skill runs again. `blocked` stops the run and reports its reason.
-- **Answers.** Add each answer to the skill's `decisions` file as one
-  `<question> -> <answer> (<who answered>)` line, naming the person who answered. The last line for a
-  question holds, and a `(provisional)` line holds only until a person answers. No other input carries an
-  answer. A line of another shape ends the skill `blocked: decisions is malformed`.
-- **What crosses a stage.** A file left in a stage's run folder is not a saved result, so publish what
-  people read and regenerate the rest. Routing values (the result line, `check-ready`'s first line,
-  `draft-design`'s `Design: settled` verdict) cross as your stage's outputs, not as files.
-  - The issue, with its card, PRD and approved design: as the tracker stores it.
-  - The decisions file: one fenced block, with or without a language tag, in one issue comment, edited in
-    place.
-  - A reproduction report: an issue comment.
-  - The findings ledger: one PR comment, verbatim, edited each round.
-
-  A tracker may escape Markdown, and the skills that read these accept a backslash before a punctuation
-  mark. An output that comes back wrapped, cut or reformatted ends the skill `blocked: <input> is
-  malformed`. The restatement, area notes, formal-model report, verification report and build report
-  cross nowhere: re-entry regenerates them.
-- **Re-entry.** After a gate, restart the stage's chain from the top. Fetch the inputs and the published
-  decisions file again, skip each skill whose output is still in the run folder, and run the rest. A skill
-  that ended `decision needed` wrote no port, so it runs again with the answer. Code comes back with the
-  branch.
-- **Also.** To describe a change without touching its PR, pass `describe-only: yes` to `open-pr` (or
-  `output` to `visual-pr`): the description goes to its `output` port and the PR stays unchanged, with no
-  `gh` or `glab` needed. Post it with your own forge tools. `review-change` ends `done` however the review
-  went; route on the `Outcome:` line its ledger opens with: `accepted`, `revision needed` (run
-  `address-findings`, verify, review again) or `decision needed` (a gate for the findings that need a
-  choice).
-
-#### Worked example: a Warp build stage
-
-A Warp factory's blueprint stage builds an issue and verifies it. Katana ships no blueprint: the stage
-prompt, its routes and the skill reference files live in the factory repo, which installs the factory set
-with `setup-katana-skills`. Each run starts in a fresh container.
-
-1. **Enter.** Set `<run>` to `$TMPDIR/katana/<work item key>/`. Through Warp's integration skills, fetch the
-   issue into `<run>/issue.md` and the decisions comment into `<run>/decisions.md`, both unchanged.
-2. **Chain.** Run `build-issue`, then `verify-change`, binding their files as above. `build-issue`
-   commits to the branch, and the stage pushes it.
-3. **Report.** The stage reports `result`, the result line of the skill that ended the chain, unchanged,
-   and `detail`, the options and the recommendation of a `decision needed`.
-4. **Route.** `done` goes to the next stage, review. `decision needed` goes to a gate: the foreman puts
-   the question to a person, the stage appends the answer to `<run>/decisions.md` with their handle as
-   who answered, publishes the file to the issue comment in place, and the same stage runs again.
-   `blocked` goes to `end`, and the foreman reports the reason.
-5. **Re-enter.** The stage restarts at step 1 and, in a fresh container, finds no run folder: it fetches
-   the issue and the published decisions again, and `build-issue` resumes from its answer. Within the
-   worker's idle window the folder may survive, and each skill whose output is still there is skipped.
-
-The review stage after it posts the ledger as one PR comment and maps its `Outcome:` to Warp's review
-verdict: `accepted`, `revision_needed` for `revision needed`, and `human_decision_needed` for
-`decision needed`. The stage asks `open-pr` for the description only and opens or updates the PR with
-Warp's GitHub tools.
-
-## The whole picture
-
-The flow above, with every step inside each flow skill: the atomic skills it runs, its gates and its
-loops, from an idea or a bug report to a merged PR and a retired branch. Each box is a skill, holding its
-steps:
-
-- **👤 Amber diamonds** are the human gates: the flow waits for your approval there.
-- **Blue hexagons** are checks the skill makes itself; it routes the item or stops.
-- **Green boxes** are what the skill records: the design, ADRs and docs.
-- **Dashed boxes** are upstream skills the flow invokes.
-- **A box inside a skill's box** is a loop: its steps repeat, up to the limit its label gives.
-- **Edge labels** are the tracker labels an item carries along that edge.
-
-<!-- sdlc-flow:start -->
-```mermaid
-flowchart TD
-  idea([Idea, backlog item or nothing]) --> specSurvey
-  report([Bug report]) --> bugRestate
-  request([Any request]) --> triageSurvey
-
-  subgraph intake [intake]
-    triageSurvey[survey-area] --> triageCheck[check-ready]
-    triageCheck --> triageRequest[triage-request]
-    triageRequest --> route{{Route?}}:::check
-    route -->|answer| answerStep[Answer step: read-only, cited]
-    answerStep --> changeNeeded{{Change needed?}}:::check
-    route -->|duplicate: comment on the original, close the input| duplicated([Run stops: the original and the closed input are linked])
-  end
-
-  changeNeeded -->|no| answered([Answered, nothing built])
-  changeNeeded -->|yes: once, with the findings| retriage([triage-request runs again])
-  route -->|bug| bugRestate
-  route -->|feature| specSurvey
-  route -->|slice| designed
-  route -->|ready| checkReady
-
-  subgraph spec [build-up-spec]
-    specSurvey[survey-area] --> specRestate[Restate as an idea]
-    specSurvey -->|duplicate: comment on the original, close the input| specDuplicate([Run stops: the original and the closed input are linked])
-    specRestate --> grill[grilling]:::upstream
-    grill -->|epic| draftPrd[draft-spec: card and PRD]
-    draftPrd --> framing[outcome-framing]
-    framing --> specWsjf[wsjf]
-    grill -->|issue| specDraftIssue[draft-spec: issue]
-    specDraftIssue --> specWsjf
-    specWsjf --> specPublish{👤 Publish? One preview: grounding fixes, framing, WSJF}:::human
-  end
-
-  subgraph bug [bug-intake]
-    bugRestate[Restate as a bug] --> bugSurvey[survey-area]
-    bugSurvey --> reproduce[reproduce-bug]
-    reproduce --> repro{{Reproduced?}}:::check
-    bugSurvey -->|duplicate: comment on the original, close the report| duplicate([Run stops: the original and the closed report are linked])
-    repro -->|confirmed| bugDraft[draft-spec: issue]
-    bugDraft --> bugWsjf[wsjf]
-    bugWsjf --> bugCheck[check-ready]
-    bugCheck --> specReview{{Spec review?}}:::check
-    specReview -->|required, placeholder or unconfirmed| bugInquiry{👤 Inquiry: asked of the caller, or posted as needs-info}:::human
-    repro -->|insufficient detail| bugUnconfirmed[draft-spec: unconfirmed issue]
-    repro -->|failed| bugUnconfirmed
-    bugUnconfirmed --> bugInquiry
-  end
-
-  specPublish -->|needs-tech-design| redesign([An engineer reruns build-up-spec on it])
-  bugInquiry -->|posted: needs-info| awaitReply([bug-intake resumes once someone answers])
-  bugInquiry -->|answered by the caller| rerun([bug-intake runs again from the reproduction])
-
-  subgraph slice [slice-spec]
-    designed{{Design agreed?}}:::check -->|yes| sliceSurvey[survey-area]
-    sliceSurvey --> draftSlices[draft-slices]
-    draftSlices --> breakdown{👤 Approve the breakdown?}:::human
-    breakdown --> sliceDraft[draft-spec: one issue per ticket]
-    sliceDraft --> sliceWsjf[wsjf]
-    sliceWsjf --> slicePublish(Tickets published without a preview: the report lists needs-info tickets, grounding fixes and the WSJF ranking):::record
-  end
-
-  specPublish -->|epic, not needs-tech-design: sliced without asking| designed
-  designed -->|needs-tech-design| redesign
-
-  trackerSkill[issue-tracker] --> backlog[(Tracker: Linear, GitHub, Jira, GitLab or your own)]
-  specPublish -->|issue: ready-for-agent or needs-info| trackerSkill
-  specReview -->|not required: ready-for-agent| trackerSkill
-  bugInquiry -->|posted: needs-info| trackerSkill
-  slicePublish -->|ready-for-agent or needs-info| trackerSkill
-
-  subgraph impl [implement-issue]
-    checkReady[check-ready] --> ready{{Ready to build?}}:::check
-    ready -->|yes| draftDesign[draft-design]
-    ready -.->|bare-clone layout| worktree[bare-clone-workflow]
-    worktree -.->|new session there| draftDesign
-    draftDesign --> triage{{Design settled?}}:::check
-    triage -->|no| designOk{👤 Approve the design?}:::human
-    designOk --> writeDesign(Design written to the issue and PRD):::record
-    writeDesign --> build[build-issue: ADRs, code, tests, docs]
-    triage -->|yes| build
-    build -.-> buildUpstream[tdd, or diagnosing-bugs for a bug]:::upstream
-    build --> verify[verify-change, with evidence]
-    verify --> reviewChange[review-change]
-    reviewChange --> important{{Important finding open?}}:::check
-    important -->|no| openPr[open-pr]
-    subgraph rounds [Fix round: repeats up to 3 times while an Important finding is open]
-      addressFindings[address-findings] --> reverify[verify-change, without evidence]
-      reverify --> rereview[review-change, since the last round]
-    end
-    important -->|yes| addressFindings
-    rereview --> stillOpen{{Important finding still open?}}:::check
-    stillOpen -->|no| finalVerify[verify-change, with evidence]
-    finalVerify --> openPr
-    stillOpen -->|yes, after round 3: reconsider the approach| regate([Back to implement-issue's 👤 design gate])
-    reviewChange -->|a finding needs a choice, in any round| regate
-    build -->|a decision the design does not hold| regate
-    openPr --> pr[visual-pr]
-  end
-
-  backlog -->|ready-for-agent| checkReady
-  ready -->|open blocker or needs-info| intake([Stops, naming the intake skill to rerun])
-
-  pr --> merge{👤 Review and merge}:::human
-
-  subgraph shutdown [branch-shutdown]
-    proof{{Work survives on the default branch?}}:::check -->|yes| teardownOk{👤 Confirm the teardown?}:::human
-  end
-
-  merge --> proof
-  teardownOk --> done([Worktree and branches removed])
-
-  classDef upstream stroke-dasharray: 5 4
-  classDef human fill:#fde68a,stroke:#b45309,stroke-width:2px,color:#422006
-  classDef check fill:#dbeafe,stroke:#1d4ed8,color:#172554
-  classDef record fill:#dcfce7,stroke:#15803d,color:#052e16
-```
-<!-- sdlc-flow:end -->
-
-## Other skills
-
-Four skills sit outside the SDLC flow.
-
-<!-- other-skills:start -->
-- **[`setup-katana-skills`](./src/skills/setup-katana-skills)** <!-- stamp: 1eb27868a408 --> User-invoked (`/setup-katana-skills`).
-  Picks which katana skills this repo uses, installs them with apm and wires each into `AGENTS.md` /
-  `CLAUDE.md`: the tracker (checked before it is recorded), which katana states get a board column, the
-  knowledge base and the checks. Picking
-  `bare-clone-workflow` also converts the clone to the bare-clone layout, after asking.
-- **[`paas-pulumi-infra-setup`](./src/skills/paas/paas-pulumi-infra-setup)** <!-- stamp: fcb68b4cdeec --> User-invoked
-  (`/paas-pulumi-infra-setup`). Interviews you and scaffolds the infra layer of a home-grown PaaS with
-  Pulumi in TypeScript: server groups, private network, firewalls and static IPs on one of ten providers,
-  with stacks, unit tests, an optional CI workflow and a runbook. Node.js repos; never deploys. Installs
-  `pulumi-overview`, `pulumi-best-practices` and `pulumi-component` from `pulumi/agent-skills` with it.
-- **[`setup-factory-repo`](./src/skills/setup-factory-repo)** <!-- stamp: c2f61493ae1a --> User-invoked
-  (`/setup-factory-repo`). Run first from the folder holding a team's repos, then from inside the
-  factory repo: inventories them, settles every decision with you in numbered rounds, then moves shared skills
-  and docs into one factory repo, removing the copies from each child repo on its own branch and
-  committing both locally. Never pushes. Implements
-  the "Home Repo" pattern from [aihero.dev/the-home-repo-pattern](https://www.aihero.dev/the-home-repo-pattern),
-  under this repo's own name for it. Its question rounds are adapted from `grilling` in
-  [`mattpocock/skills`](https://github.com/mattpocock/skills) (MIT). Needs nothing else installed.
-- **[`clone-code-repos`](./src/skills/clone-code-repos)** <!-- stamp: d71464e947ec --> User-invoked
-  (`/clone-code-repos`). Run from a freshly cloned factory repo: reads its repo pointers and places
-  every repo beside it, cloning the missing ones and offering to move or re-clone any found elsewhere.
-  Never pulls, pushes or deletes. Implements the "Home Repo" pattern from
-  [aihero.dev/the-home-repo-pattern](https://www.aihero.dev/the-home-repo-pattern), under this repo's
-  own name for it. Its question rounds are adapted from `grilling` in
-  [`mattpocock/skills`](https://github.com/mattpocock/skills) (MIT). Needs nothing else installed.
-<!-- other-skills:end -->
-
-> Some skills declare upstream dependencies (e.g. on
-> [`mattpocock/skills`](https://github.com/mattpocock/skills)). APM installs those transitively, but
-> **a pin you already have for the same upstream repo wins silently** — so each skill also states
-> its requirement in prose at the top of its own `SKILL.md`. Read it if a skill misbehaves.
-
-### Factory repo: one home for a team's repos
-
-Moved to [Install](#starting-a-team-the-factory-repo).
+If the feature is new, expect `Route: feature` and a conversation about scope. The PO or
+Engineer can edit the draft before approving it. For a change that fits one session, publishing
+gives you an issue link and acceptance criteria. Run `/implement-issue <id>` when you're ready
+to authorize the build, push and PR.
+
+**Intake can act on the tracker.** It can comment on an existing item, close a duplicate report,
+publish a confirmed bug through the bug flow or start implementation of a ready issue.
+
+## Two execution models
+
+![A local flow asks a PO or Engineer to validate the draft spec. An orchestrator calls the same draft-spec skill and routes the result for approval.](./docs/diagrams/models.svg)
+
+**Interactive flows** run in your agent session. The flow gathers context, calls individual skills,
+uses the tracker adapter and asks for decisions in the session. For example, `build-up-spec`
+brings the completed draft to the PO or Engineer for validation.
+
+**Atomic skills** run unattended with explicit inputs. Your orchestrator reads the result, stores
+artifacts, updates the tracker and decides when to retry or bring in a person. Start with the
+[calling convention](./docs/orchestration.md#binding-inputs-and-outputs) and
+[skill contracts](./docs/atomic-skills.md).
+
+## Workflow walkthrough
+
+### How intake routes a request
+
+The top of the [full workflow map](./docs/diagrams/map.svg) starts with `intake`. It searches
+the tracker, surveys the code and tests, then checks readiness. **The request determines which
+flow runs next.** The diagram shows the three routes that prepare work for implementation.
+
+![Intake sends a new feature to build-up-spec, a reported failure to bug-intake, or an epic that needs smaller issues to slice-spec. A PO or Engineer validates the feature spec or proposed slices.](./docs/diagrams/intake.svg)
+
+- **Feature → `build-up-spec`.** The CSV export doesn't exist yet, so the agent asks what
+  customers need and drafts a specification.
+- **Bug → `bug-intake`.** The export exists but drops orders, so the agent tries to reproduce
+  the failure before drafting a fix.
+- **Large epic → `slice-spec`.** The export is already specified but needs several sessions,
+  so the agent proposes smaller issues and their dependencies.
+
+Each flow reuses intake's notes and carries provisional decisions forward for review. A direct
+call without notes gathers its own context. A ready issue goes straight to `implement-issue`.
+
+A question can end with an answer. If investigation shows a change is needed, intake routes
+again with the findings. For a duplicate, intake comments on the original and closes a duplicate
+tracker input. A match in code alone leaves the tracker untouched.
+
+### Feature · Define the CSV export
+
+Suppose the order page already has an export menu. Do customers need every order or only the
+filtered rows? Which columns? How should the download handle an expired session? The PO or
+Engineer works with the agent to define scope, success measures and rollout, then checks that
+the change fits one session. The issue preview might pair these criteria with endpoint tests.
+
+> **AC1.** When a signed-in customer requests a CSV, the export shall include only their orders
+> matching the active filters.
+>
+> **AC2.** If the session has expired, the endpoint shall return HTTP 401.
+
+Once the requirements are agreed, `build-up-spec` calls `triage-tech-design` to check
+whether the existing interfaces and tests cover them.
+Adding a regression test for an existing CSV filter can use the current endpoint and test
+suite. Katana skips the design discussion and goes to spec review.
+
+If the export needs a new interface, Katana explains the open choice and asks once
+unless the team has already decided when to handle it.
+
+> Do you want to settle the technical design now or leave it for an Engineer later?
+
+Choose **now** to run `draft-design` and have an Engineer approve the proposal. Choose
+**later** to finish the spec without engineering questions. Katana asks about UX separately.
+
+At the **spec gate**, the PO or Engineer checks the draft against those decisions, reviews the
+labels, target and priority score, then chooses **edit** or **publish**. If the tracker is
+unreachable, the agent returns text to paste.
+
+### Bug · Reproduce a missing order
+
+Try `/bug-intake The CSV drops orders when the shipping address contains a comma`.
+A confirmed reproduction with a clear expected result and no open questions can go straight
+to a published `ready-for-agent` issue with severity, regression criteria and the next command,
+`/implement-issue <id>`.
+A failed reproduction or missing evidence prompts one numbered inquiry. A PO or Engineer
+can clarify the expected result and supply a failing example to retry. If gaps remain and the
+flow proceeds unattended or by request, it records triage notes and `needs-info`. Reply and
+rerun `/bug-intake <id>`. If a PO or Engineer confirms that the behavior was intended, the flow
+records the reason and closes an existing tracker item as `wontfix`. For a free-text report,
+it stops and explains why.
+
+### Large epic · Split the export into issues
+
+Adding background exports and email delivery might take several sessions. In that case,
+`build-up-spec` can publish an epic with a product requirements document (PRD) after approval.
+For a deferred epic, settle the design with `/tech-design <id>`, then run `/slice-spec <id>`.
+An epic that needs no further design proceeds straight to slicing.
+At the spec gate for `slice-spec`, a PO or Engineer checks the proposed
+tickets, blockers, testing interfaces and requirement coverage. Approval publishes the tickets
+and identifies which can start. A missing UX design still allows slicing. Only affected tickets
+inherit `needs-ui-design`.
+
+### Settle a design independently
+
+Run `/tech-design <id>` on an existing issue or epic. If `triage-tech-design` finds no open
+choices, the flow explains why and stops. Otherwise it runs `draft-design`. For the CSV export, an Engineer
+can agree on the download endpoint, authorization checks and tests while the PD works
+on the export control. The agent previews the changes, including proposed architecture
+decision records (ADRs). Approval saves the design in the issue or PRD and clears
+`needs-tech-design`. It leaves `needs-ui-design` in place and stops without rescoring,
+slicing or writing code.
+
+### From issue to reviewed PR
+
+This is a closer look at the `implement-issue` lane of the [full workflow map](./docs/diagrams/map.svg).
+An Engineer can [settle technical design](./docs/setup.md#when-to-settle-technical-design)
+in the original spec, refine it separately with `/tech-design <id>`, or resolve it during
+`/implement-issue <id>` before coding.
+
+![The PD supplies missing UX design. An Engineer approves any new technical design. The agent builds, tests, reviews and opens a PR. An Engineer, PO or PD verifies the change against the spec.](./docs/diagrams/implementation.svg)
+
+1. **Check readiness and UX design.** An open blocker stops the build unless an Engineer
+   approves stacking on the blocker's branch. If the issue carries `needs-ui-design`, the PD attaches
+   the design under `Sources` and removes the label. Run `/implement-issue <id>` again once
+   the issue is ready. Missing criteria or unconfirmed behavior go back to specification or bug intake.
+2. **Check tech design.** After branch setup, `triage-tech-design` checks whether the interfaces
+   and test boundaries are settled. If they are, the agent goes straight to the build. Otherwise,
+   including when the issue carries `needs-tech-design`, the flow runs `draft-design` immediately.
+   It skips the timing question. The Engineer
+   resolves open choices and approves the technical design. The agent records it in the issue
+   before coding. In a bare clone, continue in the worktree the agent reports at branch setup.
+3. **Build and verify.** In repos that keep ADRs, the agent commits applicable approved
+   proposals once before coding, including those saved in earlier sessions. It writes failing
+   tests for the filtered download and expired session, implements the change and updates
+   affected project docs. Verification records checks and evidence or gaps against the commit.
+   A failed check sends the change back to the build.
+4. **Review and fix.** Sub-agents check the spec, repository standards, correctness and security.
+   The findings ledger tracks each fix through verification and re-review. The Engineer resolves
+   any new design decisions. If important findings remain after three fix rounds, the Engineer
+   can try a new approach with three more rounds or ask the agent to list the findings in the PR.
+5. **Verify the implementation.** The agent pushes and opens or updates a GitHub PR or GitLab
+   merge request with evidence for the final commit. On GitHub, an installed `visual-pr` adds a
+   visual summary. An Engineer, PO or PD compares the result with the spec before merge. For the
+   CSV export, do the rows match the filters and belong only to the signed-in customer? Does an
+   expired session return HTTP 401?
+
+After merge, an Engineer can run `branch-shutdown` from the default branch to check that the
+work survived and retire the named branch and its worktree.
+
+## Skills catalog
+
+Pick a **flow** for a conversation or an **atomic** skill for one step. Each name opens the
+shipped source. Follow **Atomic** for that skill’s inputs, results, dependencies and credits.
+
+<!-- catalog:start -->
+
+### Set up a workspace
+
+- **[`setup-katana-skills`](./src/skills/setup-katana-skills)** <!-- stamp: 1eb27868a408 --> Setup · Installs your picks and records the checks and conventions you approve.
+  Uses `issue-tracker` for tracker setup and `bare-clone-workflow` if you choose a bare clone.
+- **[`setup-factory-repo`](./src/skills/setup-factory-repo)** <!-- stamp: c2f61493ae1a --> Setup · Moves shared instructions and skills into a team repo with local commits after approval. Interview adapted from `mattpocock/skills` (MIT).
+- **[`clone-code-repos`](./src/skills/clone-code-repos)** <!-- stamp: d71464e947ec --> Setup · Reads the factory’s pointers and clones missing repos beside it. Interview adapted from `mattpocock/skills` (MIT).
+- **[`issue-tracker`](./src/skills/sdlc/adapters/issue-tracker)** <!-- stamp: 3f550ea84233 --> Adapter · Translates flow operations into reads and writes for Linear, GitHub, Jira, GitLab or a custom tracker.
+
+### Route and investigate
+
+- **[`intake`](./src/skills/sdlc/flows/intake)** <!-- stamp: e9e67eccdf4c --> Flow · Answers a question, records a duplicate or hands a change to the right flow.
+  Needs `survey-area`, `check-ready`, `triage-request` and `issue-tracker`, then `build-up-spec`, `bug-intake`, `slice-spec` or `implement-issue` for that route. Adapted from `warpdotdev/warp-factory-examples` (MIT).
+- **[`survey-area`](./src/skills/sdlc/atomic/survey-area)** <!-- stamp: 4fa1c9522ed6 --> [Atomic](./docs/atomic-skills.md#survey-area) · Finds relevant code, tests and past decisions and returns reusable notes.
+- **[`triage-request`](./src/skills/sdlc/atomic/triage-request)** <!-- stamp: edaafdbedd45 --> [Atomic](./docs/atomic-skills.md#triage-request) · Compares the request with code and possible duplicates and returns a route with evidence.
+- **[`bug-intake`](./src/skills/sdlc/flows/bug-intake)** <!-- stamp: f984c3183bb8 --> Flow · Publishes a reproduced issue or collects missing facts in one inquiry.
+  Needs `survey-area`, `reproduce-bug`, `draft-spec`, `draft-design`, `wsjf`, `check-ready` and `issue-tracker`. Can hand ideas to `build-up-spec`. Adapted from `mattpocock/skills` (MIT).
+- **[`reproduce-bug`](./src/skills/sdlc/atomic/reproduce-bug)** <!-- stamp: 249478cb659f --> [Atomic](./docs/atomic-skills.md#reproduce-bug) · Runs the reported steps and returns evidence or gaps for the reporter.
+
+### Specify and prioritize
+
+- **[`build-up-spec`](./src/skills/sdlc/flows/build-up-spec)** <!-- stamp: ee6b95d2ebef --> Flow · Turns an idea into an approved issue or an epic with a product requirements document (PRD).
+  Needs `survey-area`, `triage-tech-design`, `draft-spec`, `draft-design`, `outcome-framing`, `wsjf`, `slice-spec` and `issue-tracker`. Offers `tech-design` for deferred work. Can hand bugs to `bug-intake`. Installs `grilling` from `mattpocock/skills` at `^1.3.2`. Adapted from `triage` in `mattpocock/skills` (MIT).
+- **[`draft-spec`](./src/skills/sdlc/atomic/draft-spec)** <!-- stamp: 563537a79337 --> [Atomic](./docs/atomic-skills.md#draft-spec) · Writes an issue or epic from decisions, flags missing facts and proposes labels.
+- **[`tech-design`](./src/skills/sdlc/flows/tech-design)** <!-- stamp: cf78b0dd6b24 --> Flow · Previews and saves an Engineer-approved technical design for an existing issue or epic, then stops.
+  Needs `survey-area`, `triage-tech-design`, `draft-design` and `issue-tracker`.
+- **[`triage-tech-design`](./src/skills/sdlc/atomic/triage-tech-design)** <!-- stamp: 1ea796e4ae13 --> [Atomic](./docs/atomic-skills.md#triage-tech-design) · Checks proposed requirements or a published item against code, tests and prior decisions. Returns a verdict, evidence and open decisions.
+- **[`draft-design`](./src/skills/sdlc/atomic/draft-design)** <!-- stamp: 523f23fcd23e --> [Atomic](./docs/atomic-skills.md#draft-design) · Drafts interfaces, test boundaries, rollout and proposed ADRs for review.
+- **[`outcome-framing`](./src/skills/sdlc/atomic/outcome-framing)** <!-- stamp: d600d2f94337 --> [Atomic](./docs/atomic-skills.md#outcome-framing) · Rewrites an epic around a beneficiary and a measurable outcome.
+- **[`wsjf`](./src/skills/sdlc/atomic/wsjf)** <!-- stamp: babd31321f18 --> [Atomic](./docs/atomic-skills.md#wsjf) · Ranks comparable issues or epics by cost of delay divided by size.
+- **[`slice-spec`](./src/skills/sdlc/flows/slice-spec)** <!-- stamp: 7fadf3510f98 --> Flow · Publishes child issues and their blocking relationships after a PO or Engineer approves the breakdown.
+  Needs `survey-area`, `draft-slices`, `draft-spec`, `draft-design`, `wsjf` and `issue-tracker`. Suggests `tech-design` for deferred epics. Adapted from `mattpocock/skills` (MIT).
+- **[`draft-slices`](./src/skills/sdlc/atomic/draft-slices)** <!-- stamp: 6142ef701920 --> [Atomic](./docs/atomic-skills.md#draft-slices) · Maps requirements to proposed issues and highlights coverage gaps.
+
+### Build and verify
+
+- **[`implement-issue`](./src/skills/sdlc/flows/implement-issue)** <!-- stamp: ca232740583e --> Flow · Builds a ready change test-first, verifies it and opens a PR with review findings.
+  Needs `check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`, `open-pr` and `issue-tracker`. Can use `bare-clone-workflow` and `visual-pr`. Adapted from `mattpocock/skills` (MIT).
+- **[`check-ready`](./src/skills/sdlc/atomic/check-ready)** <!-- stamp: 9028d6ceef96 --> [Atomic](./docs/atomic-skills.md#check-ready) · Identifies what can be built now or names the first blocker.
+- **[`build-issue`](./src/skills/sdlc/atomic/build-issue)** <!-- stamp: 2969d5bcc8cc --> [Atomic](./docs/atomic-skills.md#build-issue) · Tests the criteria, commits the implementation and reports the checks.
+- **[`verify-change`](./src/skills/sdlc/atomic/verify-change)** <!-- stamp: 110225a0e7dc --> [Atomic](./docs/atomic-skills.md#verify-change) · Records check results and optional end-to-end evidence against one commit.
+
+### Review and publish
+
+- **[`review-change`](./src/skills/sdlc/atomic/review-change)** <!-- stamp: 8c26c3c2c8ea --> [Atomic](./docs/atomic-skills.md#review-change) · Reviews the diff from several angles and writes a findings ledger.
+- **[`address-findings`](./src/skills/sdlc/atomic/address-findings)** <!-- stamp: 2312ef27d6f2 --> [Atomic](./docs/atomic-skills.md#address-findings) · Fixes, answers or escalates each open finding and returns an updated ledger.
+- **[`open-pr`](./src/skills/sdlc/atomic/open-pr)** <!-- stamp: 2269438abbc2 --> [Atomic](./docs/atomic-skills.md#open-pr) · Opens or updates a pull or merge request, or writes just the description.
+- **[`visual-pr`](./src/skills/sdlc/atomic/visual-pr)** <!-- stamp: d144dead02ff --> [Atomic](./docs/atomic-skills.md#visual-pr) · Adds a visual summary stamped with the branch head to a GitHub PR or a local file.
+
+### Manage local branches
+
+- **[`bare-clone-workflow`](./src/skills/sdlc/utilities/bare-clone-workflow)** <!-- stamp: a269ee4f50d1 --> Utility · Creates or converts a clone and adds a separate worktree for each branch.
+- **[`branch-shutdown`](./src/skills/sdlc/utilities/branch-shutdown)** <!-- stamp: 3532c5c0d06f --> Utility · Checks that the work survived on the default branch before asking to remove the branch and worktree.
+
+### Scaffold infrastructure
+
+- **[`paas-pulumi-infra-setup`](./src/skills/paas/paas-pulumi-infra-setup)** <!-- stamp: fcb68b4cdeec --> Infrastructure · Scaffolds a Pulumi TypeScript program, tests and runbook in a Node.js repo. You deploy it.
+  Installs `pulumi-overview`, `pulumi-best-practices` and `pulumi-component` from `pulumi/agent-skills` at `^2.0.0`.
+
+<!-- catalog:end -->
+
+## Validation
+
+<!-- stats:start -->
+
+**29** published skills, including **16** atomic skills.
+**441** offline tests passed in the full suite.
+
+**Evaluation inventory** · **20** scenarios across **7** skills. Listing scenarios does not run a model.
+
+<!-- stats:end -->
+
+### What runs on every PR and push to main
+
+The [APM Check workflow](./.github/workflows/apm-check.yml) runs two jobs. You can reproduce
+them from the repo root with APM 0.39.4 and Node.js 22.
+
+- **Installation and audit.** `apm install --frozen` checks the manifest against the lockfile.
+  `apm audit` scans deployed content for problems such as hidden Unicode. CI also checks
+  `git status --porcelain` for unexpected changes. A clean install says nothing about how an
+  agent will interpret a prompt.
+- **Skill structure.** `npm run validate-skills` checks names, locations, descriptions, size
+  limits and local references. These rules catch packaging mistakes. A well-formed skill
+  can still give the wrong advice.
+- **Documentation.** `npm run readme:check` checks catalog and contract stamps, credits,
+  upstream dependencies, local links, artwork, diagram coverage, release pins and marketplace
+  entries. Reviewers still need to compare the routes and examples with the shipped skills.
+- **Offline behavior.** `npm test` exercises shipped scripts, including their failure paths,
+  with files and temporary Git repos. It checks that flows select the skills they call and that
+  atomic skills declare inputs, outputs and final results without depending on a tracker.
+  `npm run docs:check` combines the documentation checks with that full suite and verifies the
+  published totals. No model or live tracker participates.
+
+### What the optional model evaluations cover
+
+List the [evaluation scenarios](./eval/scenarios.js) with `npm run eval -- --list`.
+Listing needs no credentials. To try a subset, sign in to the Claude CLI and run
+`npm run eval -- --skill triage-request,check-ready`. Runs can incur model costs.
+
+Each scenario gives the model a skill and fixture inputs in a temporary workspace. Assertions
+check results such as the selected route, a readiness verdict, a file written or a script
+invoked. A pass applies to that scenario and model run. It cannot establish that every route
+works. Before opening or refreshing a PR that changes an evaluated skill, run its scenarios
+and report the model, results and any retries or access limits in the PR evidence.
+
+### Release safeguards
+
+The [changeset check](./.github/workflows/changeset-check.yml) checks for a changeset on skill
+PRs. `npm run check-version` compares package versions, marketplace entries and install pins.
+The [release workflow](./.github/workflows/release.yml) prepares a version PR and publishes
+the tag and GitHub release after merge. Existing installations keep their pinned versions
+until you [upgrade](./docs/setup.md#upgrades). These checks cannot predict compatibility
+with every consumer's setup.
+
+## Advanced usage
+
+- [Install selected skills by hand](./docs/setup.md#manual-installation) or
+  [troubleshoot setup](./docs/setup.md#troubleshooting).
+- [Onboard a teammate](./docs/setup.md#onboarding) or [upgrade pinned skills](./docs/setup.md#upgrades).
+- [Persist decisions and resume a run](./docs/orchestration.md#persistence-and-re-entry) or
+  [follow a Warp build stage](./docs/orchestration.md#warp-build-stage).
 
 ## Contributing
 
-See [AGENTS.md](./AGENTS.md) — it documents the repo layout, the two non-obvious ways a skill can
-silently fail to publish, and the release flow. In short:
+Use Node.js 22 and APM 0.39.x. See the [agent handbook](./AGENTS.md) for layout, dependency
+rules and release steps. After a skill change, run `apm install`, review the catalog and atomic
+contracts against the source, and update the diagrams. Run `npm run readme:stamp` only after
+that review.
 
 ```bash
-mkdir -p src/skills/<category>/<name>
-$EDITOR src/skills/<category>/<name>/SKILL.md
-$EDITOR apm.yml             # add: - ./src/skills/<category>/<name>   (so it loads locally)
-npm run validate-skills     # catches frontmatter + wiring mistakes CI would reject
-apm install                 # deploy locally and try it
-$EDITOR README.md           # its entry, and its place in the flow
-npm run readme:stamp        # the check CI and the Stop hook run
-npm run changeset           # describe the change
+npm run validate-skills
+npm run docs:refresh
+npm run docs:check
 ```
 
-## License
+Review the generated diff. Use `npm run readme:check` for a fast check while editing. Include a
+changeset for consumer changes and the [required evaluation evidence](#validation) for changes
+to evaluated skills.
 
-[MIT](./LICENSE)
+## License and credits
+
+Katana is [MIT licensed](./LICENSE). Skills include adaptations of work by
+[Matt Pocock](https://github.com/mattpocock/skills), [Warp](https://github.com/warpdotdev/warp-factory-examples)
+and [Anthropic](https://github.com/anthropics). Each adapted skill links its source in `SKILL.md`
+and includes the applicable license alongside it.

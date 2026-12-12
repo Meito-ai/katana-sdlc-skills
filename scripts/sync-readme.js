@@ -1,74 +1,15 @@
 #!/usr/bin/env node
-/**
- * Keeps the README's skill entries and SDLC flow diagram in step with src/skills/. The prose is
- * written by an agent, not generated here: this script only finds what an agent must (re)write, and
- * stamps entries once it has.
- *
- * A skill is described in exactly one place, by its kind:
- *   - the flows outline, for a skill under src/skills/sdlc/flows/;
- *   - the SDLC adapters and utilities list, for a skill under src/skills/sdlc/adapters/ or src/skills/sdlc/utilities/;
- *   - the atomic contract table, for a skill under src/skills/sdlc/atomic/;
- *   - the "Other skills" list, for every other skill.
- * Each place sits between its own markers, and each entry opens with the skill's linked name and a
- * stamp: "- **[`name`](./src/skills/<path>)** <!-- stamp: <hex> --> ..." in a list, or
- * "| [`name`](./src/skills/<path>) <!-- stamp: <hex> --> | ..." in a table.
- *
- * Checks:
- *
- *  1. Every skill has an entry in its place, and every entry links to a skill that belongs there.
- *     No skill has two.
- *  2. Every entry's stamp matches its skill. The stamp hashes what changes when a skill's
- *     capability, contract or install line changes: the frontmatter `description:`, the
- *     `dependencies:` of the skill's own apm.yml, and (when present) its `## Inputs`,
- *     `## Outputs` and `## Results` sections. Not `version:`, which every release bumps.
- *  3. Every skill under src/skills/sdlc/ appears in the flow diagram.
- *
- * Run with --stamp to write the current stamps into the entries that exist (after they have been
- * rewritten, or judged still accurate). Without it, checks only (used in CI and by the Stop hook,
- * scripts/readme-stop-hook.js).
- */
+// The README indexes every skill. The guide adds a contract for each atomic skill.
+// Only --stamp writes, after the author has reviewed both against the shipped sources.
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { outsideFences } from "./guides.js";
 
 export const SKILLS_ROOT = "src/skills";
 export const SDLC_ROOT = "src/skills/sdlc";
 export const ATOMIC_ROOT = "src/skills/sdlc/atomic";
-export const FLOWS_ROOT = "src/skills/sdlc/flows";
-export const ADAPTERS_ROOT = "src/skills/sdlc/adapters";
-export const UTILITIES_ROOT = "src/skills/sdlc/utilities";
-export const FLOWS_START = "<!-- flows:start -->";
-export const FLOWS_END = "<!-- flows:end -->";
-export const SUPPORT_START = "<!-- sdlc-support:start -->";
-export const SUPPORT_END = "<!-- sdlc-support:end -->";
-export const OTHER_START = "<!-- other-skills:start -->";
-export const OTHER_END = "<!-- other-skills:end -->";
-export const FLOW_START = "<!-- sdlc-flow:start -->";
-export const FLOW_END = "<!-- sdlc-flow:end -->";
-export const CONTRACTS_START = "<!-- atomic-contracts:start -->";
-export const CONTRACTS_END = "<!-- atomic-contracts:end -->";
-
-// An entry opens a list item, "- **[`name`](./src/skills/<path>)** <!-- stamp: <hex> --> ...", or a
-// table row, "| [`name`](./src/skills/<path>) <!-- stamp: <hex> --> | ...". The match ends after the stamp.
-const ENTRY = /^(?:-[ \t]+\*\*|\|[ \t]*)\[`([^`]+)`\]\(\.\/(src\/skills\/[^)\s]+?)\/?\)(?:\*\*)?(?:[ \t]*<!--\s*stamp:\s*([^\s>]*)\s*-->)?/;
-const STAMP = /[ \t]*<!--\s*stamp:[^>]*-->/;
-
-// Where each kind of skill is described. `owns` takes a skill's repo-relative path.
-const PLACES = [
-  { start: FLOWS_START, end: FLOWS_END, label: "flows outline", owns: (path) => path.startsWith(`${FLOWS_ROOT}/`) },
-  {
-    start: SUPPORT_START,
-    end: SUPPORT_END,
-    label: "SDLC adapters and utilities list",
-    owns: (path) => path.startsWith(`${ADAPTERS_ROOT}/`) || path.startsWith(`${UTILITIES_ROOT}/`),
-  },
-  { start: CONTRACTS_START, end: CONTRACTS_END, label: "atomic contract table", owns: (path) => path.startsWith(`${ATOMIC_ROOT}/`) },
-  { start: OTHER_START, end: OTHER_END, label: "Other skills list", owns: () => true },
-];
-
-/** The place a skill is described in: the first whose `owns` takes it. */
-const placeOf = (path) => PLACES.find((place) => place.owns(path));
 
 /** Every directory at any depth under root that contains a SKILL.md, as repo-relative posix paths. */
 export function findSkills(root = SKILLS_ROOT) {
@@ -96,21 +37,11 @@ export function sectionOf(markdown, title, level = 2) {
   const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const startPattern = new RegExp(`^${hashes} ${escaped}[ \\t]*$`);
   const stopPattern = new RegExp(`^#{1,${level}} `);
-  let fence = null;
   let start = -1;
-  for (let i = 0; i < lines.length; i += 1) {
-    const fenceMatch = lines[i].match(/^\s*(`{3,}|~{3,})/);
-    if (fenceMatch) {
-      if (!fence) fence = { char: fenceMatch[1][0], len: fenceMatch[1].length };
-      else if (fenceMatch[1][0] === fence.char && fenceMatch[1].length >= fence.len && /^\s*(`+|~+)\s*$/.test(lines[i])) {
-        fence = null;
-      }
-      continue;
-    }
-    if (fence) continue;
+  for (const [i, line] of outsideFences(lines).entries()) {
     if (start === -1) {
-      if (startPattern.test(lines[i])) start = i + 1;
-    } else if (stopPattern.test(lines[i])) {
+      if (startPattern.test(line)) start = i + 1;
+    } else if (stopPattern.test(line)) {
       return lines.slice(start, i).join("\n");
     }
   }
@@ -162,142 +93,112 @@ function dependenciesOf(apmYml) {
   return out.join("\n");
 }
 
+const catalog = {
+  file: "README.md",
+  marker: "catalog",
+  stampSeparator: " ",
+  entry: /^(- \*\*\[`([^`]+)`\]\(\.\/(src\/skills\/[^)\s]+)\)\*\*)(?:[ \t]*<!-- stamp: ([^\s>]+) -->)?/gm,
+};
+const contracts = {
+  file: "docs/atomic-skills.md",
+  marker: "atomic-contracts",
+  stampSeparator: "\n",
+  entry: /^(## \[`([^`]+)`\]\(\.\.\/(src\/skills\/[^)\s]+)\))(?:\r?\n<!-- stamp: ([^\s>]+) -->)?$/gm,
+};
+
 function readSkill(path) {
-  const apm = join(path, "apm.yml");
-  return skillHash(readFileSync(join(path, "SKILL.md"), "utf8"), existsSync(apm) ? readFileSync(apm, "utf8") : null);
+  const markdown = readFileSync(join(path, "SKILL.md"), "utf8");
+  const manifest = join(path, "apm.yml");
+  const apm = existsSync(manifest) ? readFileSync(manifest, "utf8") : "";
+  return { path, name: path.split("/").at(-1), hash: skillHash(markdown, apm), markdown, apm };
 }
 
-/** A skill's name: the last segment of its path. */
-const nameOf = (path) => path.split("/").pop();
-
-function section(readme, start, end) {
-  const from = readme.indexOf(start);
-  const to = readme.indexOf(end);
-  return from >= 0 && to > from ? { from: from + start.length, to } : null;
+// Credits and dependency declarations belong with the detailed entry. Atomic skills
+// keep those details in the guide, other skills in the catalog.
+function requiredCredits(markdown) {
+  const metadata = frontmatterOf(markdown);
+  const source = metadata.match(/^\s*adapted-from:\s*(.*)$/m)?.[1] ?? "";
+  const license = metadata.match(/^\s*adapted-license:\s*(.*)$/m)?.[1] ?? "";
+  const projects = [...source.matchAll(/github\.com\/([\w.-]+\/[\w.-]+)/g)];
+  const ids = [...license.matchAll(/(?:^["']?|;\s+)([\w.-]+),/g)];
+  return projects.map(([, repo], index) => `${repo} (${ids[index]?.[1] ?? "missing license in SKILL.md"})`);
 }
 
-/** The entries between a place's markers: one per line that opens with a linked skill name. */
-function entriesIn(readme, place) {
-  const bounds = section(readme, place.start, place.end);
-  if (!bounds) return null;
-  const entries = [];
-  for (const line of readme.slice(bounds.from, bounds.to).split("\n")) {
-    const entry = line.match(ENTRY);
-    if (entry) entries.push({ name: entry[1], path: entry[2], stamp: entry[3] });
+function requiredDependencies({ markdown, apm }, skills) {
+  const details = new Set();
+  const requirements = sectionOf(markdown, "Requirements") ?? "";
+  for (const [token, name] of requirements.matchAll(/`([a-z0-9-]+)`/g)) {
+    if (skills.some((skill) => skill.name === name)) details.add(token);
   }
-  return entries;
+
+  // The skill manifests pin an upstream repo and select skills by folder path.
+  const dependencies = dependenciesOf(apm);
+  for (const [, value] of dependencies.matchAll(/^\s*(?:- git:|ref:)\s*["']?([^\s"']+)/gm)) details.add("`" + value + "`");
+  for (const [, path] of dependencies.matchAll(/^\s*-\s+["']?([^\s"':]+)["']?\s*$/gm)) {
+    details.add("`" + path.split("/").at(-1) + "`");
+  }
+  return details;
 }
 
-/**
- * Compares a README against the skills. `skills` maps each skill path to its
- * hash. Returns the problems, grouped so a caller can phrase each kind.
- */
-export function checkReadme(readme, skills) {
-  const problems = { markers: [], missing: [], orphaned: [], duplicate: [], unstamped: [], stale: [], notInFlow: [] };
+function checkDocument(doc, skills, stamp) {
+  const source = existsSync(doc.file) ? readFileSync(doc.file, "utf8") : "";
+  const start = `<!-- ${doc.marker}:start -->`;
+  const end = `<!-- ${doc.marker}:end -->`;
+  const from = source.indexOf(start);
+  const to = source.indexOf(end);
+  if (from < 0 || to <= from || source.lastIndexOf(start) !== from || source.lastIndexOf(end) !== to) {
+    return [`${doc.file}: expected one pair of markers ${start} … ${end}.`];
+  }
 
-  const flow = section(readme, FLOW_START, FLOW_END);
-  if (!flow) problems.markers.push(`${FLOW_START} … ${FLOW_END}`);
-
-  for (const place of PLACES) {
-    const entries = entriesIn(readme, place);
-    if (!entries) {
-      problems.markers.push(`${place.start} … ${place.end}`);
+  const problems = [];
+  const body = source.slice(from, to);
+  const entries = [...body.matchAll(doc.entry)];
+  const seen = new Set();
+  let cursor = 0;
+  let updated = "";
+  for (const [i, match] of entries.entries()) {
+    const [line, head, name, path, hash] = match;
+    const skill = skills.find((s) => s.path === path && s.name === name);
+    if (!skill) {
+      problems.push(`${doc.file}: unexpected entry for ${name} at ${path}. Check the name and link.`);
       continue;
     }
-    const here = new Map();
-    for (const entry of entries) {
-      const fits = entry.path in skills && placeOf(entry.path) === place && entry.name === nameOf(entry.path);
-      if (!fits) problems.orphaned.push(entry.path);
-      else if (here.has(entry.path)) problems.duplicate.push(entry.path);
-      else here.set(entry.path, entry);
+    if (seen.has(path)) problems.push(`${doc.file}: ${path} has a duplicate entry.`);
+    seen.add(path);
+    if (!stamp && hash !== skill.hash) problems.push(`${doc.file}: ${path} has ${hash ? "a stale stamp" : "no stamp"}.`);
+    if (doc === contracts || !path.startsWith(`${ATOMIC_ROOT}/`)) {
+      const content = body.slice(match.index + line.length, entries[i + 1]?.index);
+      const prose = content.replaceAll("`", "").replace(/\s+/g, " ");
+      for (const credit of requiredCredits(skill.markdown)) {
+        if (!prose.includes(credit)) problems.push(`${doc.file}: ${name} is missing a credit. Include ${credit}.`);
+      }
+      for (const token of requiredDependencies(skill, skills)) {
+        if (!content.includes(token)) problems.push(`${doc.file}: ${name} is missing a dependency. Include ${token}.`);
+      }
     }
-    for (const [path, hash] of Object.entries(skills)) {
-      if (placeOf(path) !== place) continue;
-      const entry = here.get(path);
-      if (!entry) problems.missing.push(path);
-      else if (!entry.stamp) problems.unstamped.push(path);
-      else if (entry.stamp !== hash) problems.stale.push(path);
-    }
+    updated += body.slice(cursor, match.index) + head + doc.stampSeparator + `<!-- stamp: ${skill.hash} -->`;
+    cursor = match.index + line.length;
   }
-  if (flow) {
-    const diagram = readme.slice(flow.from, flow.to);
-    for (const path of Object.keys(skills)) {
-      // Skill names are lower-case letters, digits and hyphens, so they need no escaping.
-      const name = nameOf(path);
-      const inFlow = new RegExp(`(^|[^\\w-])${name}([^\\w-]|$)`).test(diagram);
-      if (path.startsWith(`${SDLC_ROOT}/`) && !inFlow) problems.notInFlow.push(path);
-    }
+  for (const { path } of skills) {
+    if (!seen.has(path)) problems.push(`${doc.file}: ${path} is missing an entry. Add its linked name and description.`);
   }
-
+  updated += body.slice(cursor);
+  if (stamp && !problems.length && updated !== body) writeFileSync(doc.file, source.slice(0, from) + updated + source.slice(to));
   return problems;
 }
 
-/** The README with every existing entry stamped with its skill's current hash. */
-export function stampReadme(readme, skills) {
-  let out = readme;
-  for (const place of PLACES) {
-    const bounds = section(out, place.start, place.end);
-    if (!bounds) continue;
-    const body = out
-      .slice(bounds.from, bounds.to)
-      .split("\n")
-      .map((line) => {
-        const entry = line.match(ENTRY);
-        if (!entry || !(entry[2] in skills)) return line;
-        const head = entry[0].replace(STAMP, "");
-        const rest = line.slice(entry[0].length);
-        return `${head} <!-- stamp: ${skills[entry[2]]} -->${rest && !/^\s/.test(rest) ? ` ${rest}` : rest}`;
-      })
-      .join("\n");
-    out = out.slice(0, bounds.from) + body + out.slice(bounds.to);
-  }
-  return out;
-}
-
-export function hasProblems(problems) {
-  return Object.values(problems).some((list) => list.length > 0);
-}
-
-/** One line per problem, each saying what to do. */
-export function describe(problems) {
-  const lines = [];
-  for (const marker of problems.markers) lines.push(`README.md is missing the markers ${marker}.`);
-  for (const path of problems.missing) lines.push(`${path}: no entry in the README's ${placeOf(path).label}. Write one.`);
-  for (const path of problems.orphaned) {
-    lines.push(`${path}: a README entry links to no skill of that name that belongs in its place. Fix or remove it.`);
-  }
-  for (const path of problems.duplicate) lines.push(`${path}: described more than once in the README. Keep one entry.`);
-  for (const path of problems.unstamped) lines.push(`${path}: the README entry has no stamp. Check it against the SKILL.md.`);
-  for (const path of problems.stale) {
-    lines.push(`${path}: changed since its README entry was written. Rewrite the entry, or keep it if it is still accurate.`);
-  }
-  for (const path of problems.notInFlow) lines.push(`${path}: not in the README's SDLC flow diagram. Add it.`);
-  return lines;
-}
-
-export function currentSkills() {
-  return Object.fromEntries(findSkills().map((path) => [path, readSkill(path)]));
-}
-
 function main() {
-  const skills = currentSkills();
-  let readme = readFileSync("README.md", "utf8");
-
-  if (process.argv.includes("--stamp")) {
-    const stamped = stampReadme(readme, skills);
-    if (stamped !== readme) writeFileSync("README.md", stamped);
-    readme = stamped;
-  }
-
-  const problems = checkReadme(readme, skills);
-  if (!hasProblems(problems)) {
-    console.log(`ok README.md covers ${Object.keys(skills).length} skill(s), every entry stamped`);
+  const skills = findSkills().map(readSkill);
+  const atomic = skills.filter(({ path }) => path.startsWith(`${ATOMIC_ROOT}/`));
+  const stamp = process.argv.includes("--stamp");
+  const problems = [...checkDocument(catalog, skills, stamp), ...checkDocument(contracts, atomic, stamp)];
+  if (problems.length) {
+    console.error(problems.join("\n"));
+    console.error("Review the catalog and atomic guide against SKILL.md and apm.yml before running npm run readme:stamp.");
+    process.exitCode = 1;
     return;
   }
-  console.error(`x README.md is out of step with ${SKILLS_ROOT}/:\n`);
-  for (const line of describe(problems)) console.error(`  - ${line}`);
-  console.error(`\n  Entry style: AGENTS.md, "README entries". Then: npm run readme:stamp`);
-  process.exit(1);
+  console.log(`ok README.md covers ${skills.length} skills and ${contracts.file} covers ${atomic.length} contracts`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) main();

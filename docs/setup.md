@@ -1,0 +1,274 @@
+# Setting up Katana
+
+For one existing repo, follow the [quick start](../README.md#quick-start).
+Use this guide for [tracker access](#tracker-access), [custom trackers](#custom-trackers),
+[board moves](#board-moves), [setup changes](#what-setup-can-change),
+[manual installation](#manual-installation), [factory repos](#factory-repos),
+[onboarding](#onboarding), [upgrades](#upgrades) and [troubleshooting](#troubleshooting).
+
+## Tracker access
+
+Sign in to the tracker your team uses before running `/setup-katana-skills`. Setup checks access
+for the selected built-in adapter. If that check fails, fix the connection and retry, pick
+another tracker or explicitly accept an unverified setup.
+
+| Tracker | Access and backlog target |
+| --- | --- |
+| GitHub Issues | Use `gh` 2.94+. Check `gh auth status` and run `gh auth login` if needed. Choose `owner/repo`. |
+| Linear | Connect Linear MCP. Pick a team and optionally a project. |
+| Jira Cloud | Connect Atlassian Rovo MCP v2. Choose a project key. |
+| GitLab | `glab` 1.128+ and `glab auth status`. Choose `group/project` and specify Free or Premium (includes Ultimate). |
+
+The PR host is a separate choice. Opening a PR from the implementation flow uses `gh` on GitHub
+or `glab` on GitLab regardless of where you track the issue.
+
+Choose a backlog for new items and, optionally, a comparison group for priority scoring
+(WSJF). If you leave the backlog unset, an interactive spec flow asks where
+to publish. Unattended bug intake needs it set in advance. Setup lists missing labels.
+The flows offer to create them when needed.
+
+## Custom trackers
+
+Choose **Other** for a tracker or work ledger your team built. Describe the tool the agent
+can use, how it reads and writes items, how epics link to children and blockers, where long
+specs live and how PRs link back to tickets. For board moves, include how to list the available
+states and move an item to a destination.
+
+Setup drafts an [adapter](../src/skills/sdlc/adapters/issue-tracker/SKILL.md#adapter-file)
+and marks unsupported operations with a fallback. Review **Move an item** if you want automatic
+moves. Confirm the adapter file and its location before setup writes it. For example,
+`Tracker: docs/agents/tracker.md` points to an adapter in the repo.
+
+## Board moves
+
+Move an issue to **Todo** or **Ready** only when the spec and any required UX design are
+settled. An Engineer can pick it up there to finish the technical design before coding.
+
+When setup asks about **States**, it suggests destinations from your workflow. Pick one
+existing column per state. Use the same column for `needs-tech-design` and `ready` when
+technical design is the only open question.
+
+| Katana state | Suggested column | When to use it |
+| --- | --- | --- |
+| `needs-info` | Backlog | A report needs evidence or an answer. |
+| `needs-spec` | Backlog | The scope or acceptance criteria need work. |
+| `needs-tech-design` | Todo / Ready | Only technical design remains open on the issue. |
+| `needs-ui-design` | Backlog / In Design | A Product Designer still needs to supply the UX design. |
+| `ready` | Todo / Ready | An issue is ready for implementation or an epic has been sliced. |
+| `wontfix` | Canceled | The team has decided to close the item without a change. |
+
+**Check for overlapping labels before enabling automatic moves.** The current
+[move rules](../src/skills/sdlc/flows/build-up-spec/moves.md) pick `needs-tech-design`
+ahead of `needs-ui-design` and `needs-spec`. If your team combines these labels, leave
+`needs-tech-design` unmapped and move the issue manually once the spec and UX gates clear.
+Otherwise the issue can reach **Todo** too early. Missing UX design still blocks the build.
+
+For teams that apply `needs-tech-design` only after those gates clear, setup can record
+this example under **Issue tracker**. Map `ready` whenever you map any of the first four states.
+
+```text
+States: needs-info=Backlog, needs-spec=Backlog, needs-tech-design=Todo, needs-ui-design=In Design, ready=Todo
+```
+
+The flows keep labels for agents and automation. For example, an issue labeled
+`ready-for-agent` uses the `ready` mapping. Leave a state unmapped to use labels alone.
+If the tracker has no workflow states or you choose no moves, setup omits the `States:` line.
+
+Use a team status in Linear, a reachable destination status in Jira Cloud, a field and option
+such as `Status/Ready` in GitHub Projects, or a scoped label such as `workflow::ready` in GitLab.
+If a mapped move fails, the flow reports the item and state and leaves the ticket in its
+current column.
+
+### When to settle technical design
+
+Once the expected behavior is clear, `/build-up-spec` runs
+[`triage-tech-design`](./atomic-skills.md#triage-tech-design). Implementation repeats
+the check against current code and calls `draft-design` immediately if design is needed.
+
+If existing or approved interfaces and tests cover the change and no decision remains open,
+the agent shows why at spec review. It skips design questions and leaves `needs-tech-design`
+off the item. The spec and UX gates still apply.
+
+If design work remains, the agent explains the gap and asks once unless timing is already agreed.
+
+> Do you want to settle the technical design now or leave it for an Engineer later?
+
+Choose **now** to run `draft-design` and resolve the choices with an Engineer or delegate.
+Choose **later** to skip engineering questions and mark the item `needs-tech-design`.
+Either way, the agent asks about UX separately.
+
+For a deferred issue the Engineer has two options.
+
+- **Before implementation**, run `/tech-design <id>` to settle interfaces, test boundaries
+  and rollout. Review the proposed patch and choose approve, edit or stop. This can happen
+  while the PD works on UX. The flow saves only after approval and leaves priority intact.
+- **During implementation**, run `/implement-issue <id>`. After readiness checks, the agent
+  drafts the missing design. The Engineer resolves open choices and approves the proposal
+  before the agent writes code.
+
+An **epic** needs its technical design before slicing. After `/tech-design <id>` saves the
+design in the PRD, run `/slice-spec <id>` separately. Missing UX design allows slicing but
+blocks implementation of affected tickets.
+
+Keep the design in the issue or epic requirements document. During implementation, record
+significant architectural decisions that the change puts into practice. In repos that keep
+architecture decision records (ADRs), `build-issue` commits approved ADRs separately before
+code. After coding, it updates affected documentation in the configured knowledge base.
+
+## What setup can change
+
+Installing setup with APM creates or updates the manifest, lockfile and deployed skills.
+The subsequent `/setup-katana-skills` session shows a draft for approval before it writes.
+
+- **Skill selection.** Existing selections start checked. Setup adds the dependencies your choices
+  need, aligns Katana entries to setup's tag, migrates obsolete paths, and removes deselected skills.
+  Replacing a same-name local skill can delete its source directory. Check each proposed removal.
+- **Agent instructions.** Setup creates or updates the managed `## Katana skills` block in
+  `AGENTS.md`. An existing `CLAUDE.md` gets the same block unless it references `AGENTS.md`,
+  in which case setup removes an older duplicate block. Keep your own instructions outside the
+  markers. If you use Claude Code and have no `CLAUDE.md`, add one containing `@AGENTS.md`
+  so the harness loads those rules.
+- **Local tracker settings.** For public repos or unknown visibility, setup suggests putting
+  tracker, backlog, state and scoring settings in `CLAUDE.local.md` and ignoring it via `.gitignore`
+  if needed. In a bare clone, you can use the container's `CLAUDE.md` outside all worktrees.
+  The shared instructions point to the file. Each teammate supplies their local values.
+- **PR reminders.** On GitHub, choosing `visual-pr` lets you add a line to an existing PR workflow
+  guide and a refresh reminder in `.claude/settings.json`. You can decline the hook. Deselecting
+  the skill removes its rule and hook.
+- **Worktrees.** Selecting `bare-clone-workflow` in a plain clone offers to move the entire checkout
+  into a bare-clone layout. Conversion requires an explicit yes. Review the optional editor workspace,
+  bootstrap commands and files to copy or link. Restart in the reported worktree after conversion.
+
+Setup verifies `apm install --frozen` and reports the changed files. Review the lockfile and
+instructions before you commit. Later, the first implementation run can ask you to confirm missing
+check, end-to-end and mutation commands and commit those settings separately.
+
+## Manual installation
+
+Install [APM](https://github.com/microsoft/apm#get-started) 0.39.x and register the marketplace
+once per machine that selects releases.
+
+```bash
+apm marketplace add Meito-ai/katana-sdlc-skills --name katana
+apm marketplace browse katana
+```
+
+For example, to install just the two Git utilities in an existing Claude Code project, run these
+in the repo and document the branch layout and worktree bootstrap commands in its agent instructions.
+
+```bash
+apm install bare-clone-workflow@katana --target claude
+apm install branch-shutdown@katana --target claude
+```
+
+Installing a skill alone doesn't run it or wire its rules into the repo. To have setup do the
+wiring, install `setup-katana-skills@katana` too and invoke `/setup-katana-skills`.
+
+**Without the marketplace**, use a release tag and the specific skill path. The repository root
+doesn't deploy the published skills.
+
+```bash
+apm install "Meito-ai/katana-sdlc-skills/src/skills/setup-katana-skills#v0.13.0" --target claude
+```
+
+Alternatively, add the dependency to `apm.yml` and run `apm install`.
+
+```yaml
+targets: [agent-skills, claude]
+dependencies:
+  apm:
+    - git: Meito-ai/katana-sdlc-skills/src/skills/setup-katana-skills
+      ref: v0.13.0
+```
+
+To use `/tech-design` alone, select it during setup or install it alongside `survey-area`,
+`triage-tech-design`, `draft-design` and `issue-tracker`. Configure tracker access and use Node.js 20+ for the
+handoff preview. Selecting `build-up-spec` or `slice-spec` includes `tech-design` automatically.
+
+**Resolve dependencies before calling a flow.** APM installs declared upstream dependencies,
+but each Katana sibling needs its own entry. For example, manual `intake` needs `survey-area`,
+`check-ready`, `triage-request`, `issue-tracker` and the four flows it can call. Include the
+dependencies of those flows too. Follow the [selection rules](../src/skills/setup-katana-skills/skills.md#what-a-pick-brings-with-it)
+at your installed tag. Keep all Katana entries at that same tag.
+
+An existing pin for `mattpocock/skills` can override what a skill declares. With the current
+`intake` selection, keep these paths together in one direct entry under `dependencies.apm`,
+preserving any additional paths you already use. APM 0.32 can otherwise silently lose a subset.
+
+```yaml
+- git: mattpocock/skills
+  ref: "^1.3.2"
+  skills:
+    - productivity/grilling
+    - engineering/codebase-design
+    - engineering/tdd
+    - engineering/diagnosing-bugs
+```
+
+Use the [agent block template](../src/skills/setup-katana-skills/agents-block.md) to wire only
+the relevant rules and project facts. Verify the chosen skills and their upstream dependencies
+are present under `.agents/skills/` or `.claude/skills/` for your targets. Commit `apm.yml` and
+`apm.lock.yaml` together and run `apm install --frozen` in CI.
+
+## Factory repos
+
+A factory repo keeps shared skills, instructions, docs and pointers to the team's other repos.
+Put it beside those repos in a common team folder.
+
+1. As team lead, register the marketplace and install setup **user-wide**. A local install in
+   the team folder would create an APM project there.
+
+   ```bash
+   apm install -g setup-factory-repo@katana --target claude
+   ```
+
+2. Ensure Git and Node.js are available. For GitHub, `gh auth status` lets the inventory see
+   repository visibility. Optionally clone an empty `<org>-factory` repo into the team folder
+   to reuse an existing remote.
+3. From the team folder run `/setup-factory-repo`. Choose the repos, shared material and agent
+   targets. Review the proposed moves and removals, including any user-level copies. Only an
+   approved plan changes files.
+4. The skill commits locally in the factory repo and creates separate cleanup branches and
+   worktrees for affected child repos. Review the commits, create a remote if needed and push
+   the approved branches yourself.
+
+For later changes run `/setup-factory-repo` **inside the factory repo**. Its manifest already
+includes the skill. The rerun refreshes pointers and offers to move newly shared files.
+
+## Onboarding
+
+Clone the repo and run `apm install` at its root. A teammate using the committed pins needs
+no marketplace registration. Set up local tracker access if the shared instructions refer to
+local settings.
+
+For a factory repo, clone it into the team folder and install there. Run `/clone-code-repos`
+inside that clone or one of its worktrees. Review each proposed clone or move. If a matching
+remote is already elsewhere in the inventory, you can move the checkout, make a fresh clone or
+skip it. The skill respects each pointer's layout and leaves conflicting paths alone.
+
+## Upgrades
+
+From the repo, refresh the marketplace cache and update the setup skill.
+
+```bash
+apm marketplace update katana
+apm install setup-katana-skills@katana
+```
+
+Rerun `/setup-katana-skills` to align the remaining entries. Review moved, merged and retired
+paths and check your own orchestrator against the [atomic contracts](./atomic-skills.md).
+Verify a frozen install and commit the manifest and lockfile together. Teammates can run
+`apm install` after pulling the changes.
+
+## Troubleshooting
+
+- **No harness detected.** Specify your target, for example `--target claude`. If a skill is
+  missing in the agent, check the deployed `SKILL.md` and start a new session.
+- **A dependency is missing.** Rerun setup and check both the selected Katana siblings and
+  upstream versions and paths. Old consumer pins may win silently.
+- **A release ref changed.** Refresh the marketplace cache and compare the proposed pin with
+  the [published release](https://github.com/Meito-ai/katana-sdlc-skills/releases). Investigate
+  any unexpected change before accepting a replacement.
+- **Frozen install fails.** Review the manifest and lockfile together. Setup can regenerate
+  the lock and deployed directories after checking they contain only ignored, managed files.
+  Preserve local edits before approving cleanup and review the resulting lockfile diff.

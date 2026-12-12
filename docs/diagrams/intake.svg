@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="616" viewBox="0 0 660 616" role="img" aria-labelledby="title summary">
+<title id="title">How intake routes work that needs a spec or a breakdown</title>
+<desc id="summary">Intake surveys once and routes to one flow. A new feature needs a spec, a bug needs reproduction, and a large agreed epic needs smaller issues. A Product Owner (PO) or Engineer validates the feature spec or the proposed breakdown.</desc>
+<style>
+  text { font-family: Arial, Helvetica, sans-serif; fill: #202833; }
+  .canvas { fill: #fff; }
+  .line { stroke: #4c5c70; stroke-width: 2; fill: none; }
+  .flow { fill: #e9ecef; stroke: #59697b; }
+  .atomic { fill: #dbeafe; stroke: #215893; }
+  .human { fill: #ffe5cc; stroke: #ad4208; }
+  .check, .utility { fill: #fff; stroke: #58697e; }
+  .outcome { fill: #e2f5e9; stroke: #187048; }
+  .external { fill: #f3edfc; stroke: #6c409b; stroke-dasharray: 9 6; }
+  @media (prefers-color-scheme: dark) {
+    text { fill: #f4f5fa; }
+    .canvas { fill: #0d1117; }
+    .line { stroke: #bbc1d2; }
+    .flow { fill: #222934; stroke: #8993a4; }
+    .atomic { fill: #153659; stroke: #80bafd; }
+    .human { fill: #4a2c17; stroke: #ffac78; }
+    .check, .utility { fill: #111720; stroke: #a8b6c8; }
+    .outcome { fill: #123f2b; stroke: #69d69d; }
+    .external { fill: #34295d; stroke: #c8adff; }
+  }
+</style>
+<defs><marker id="arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="7" markerHeight="7" orient="auto">
+<path class="line" d="M1 1 L10 6 L1 11"/>
+</marker></defs>
+<rect class="canvas" width="100%" height="100%"/>
+<g transform="translate(1 1)">
+<rect class="flow" x="0" y="0" width="658" height="134" rx="0" stroke-width="2"/>
+<text x="18" y="34" font-size="23" font-weight="bold">intake   /   Which flow should run next?</text>
+
+<rect class="atomic" x="15" y="47" width="184" height="74" rx="10" stroke-width="2"/>
+<text x="27" y="77" font-size="23" font-weight="bold">survey-area</text>
+<text x="27" y="104" font-size="21">Gather notes</text>
+<rect class="atomic" x="237" y="47" width="184" height="74" rx="10" stroke-width="2"/>
+<text x="249" y="77" font-size="23" font-weight="bold">check-ready</text>
+<text x="249" y="104" font-size="21">Ready to build?</text>
+<rect class="atomic" x="459" y="47" width="184" height="74" rx="10" stroke-width="2"/>
+<text x="471" y="77" font-size="23" font-weight="bold">triage-request</text>
+<text x="471" y="104" font-size="21">Pick one route</text>
+<path class="line" d="M205 84 H230" marker-end="url(#arrow)"/>
+<path class="line" d="M427 84 H452" marker-end="url(#arrow)"/>
+</g>
+<g transform="translate(48 166)">
+<rect class="flow" x="0" y="0" width="611" height="135" rx="0" stroke-width="2"/>
+<text x="18" y="34" font-size="23" font-weight="bold">New feature</text>
+
+<rect class="flow" x="16" y="47" width="181" height="74" rx="0" stroke-width="2"/>
+<text x="28" y="77" font-size="23" font-weight="bold">build-up-spec</text>
+<text x="28" y="104" font-size="21">Draft the spec</text>
+<rect class="human" x="228" y="47" width="174" height="74" rx="6" stroke-width="2"/>
+<text x="240" y="77" font-size="23" font-weight="bold">Spec gate</text>
+<text x="240" y="104" font-size="21">PO or Engineer</text>
+<rect class="outcome" x="433" y="47" width="161" height="74" rx="24" stroke-width="2"/>
+<text x="445" y="77" font-size="23" font-weight="bold">Publish</text>
+<text x="445" y="104" font-size="21">Issue or epic</text>
+<path class="line" d="M202 84 H222" marker-end="url(#arrow)"/>
+<path class="line" d="M407 84 H427" marker-end="url(#arrow)"/>
+</g>
+<g transform="translate(48 323)">
+<rect class="flow" x="0" y="0" width="611" height="135" rx="0" stroke-width="2"/>
+<text x="18" y="34" font-size="23" font-weight="bold">Bug report</text>
+
+<rect class="flow" x="16" y="47" width="248" height="74" rx="0" stroke-width="2"/>
+<text x="28" y="77" font-size="23" font-weight="bold">bug-intake</text>
+<text x="28" y="104" font-size="21">Try to reproduce</text>
+<rect class="outcome" x="334" y="47" width="260" height="74" rx="24" stroke-width="2"/>
+<text x="346" y="77" font-size="23" font-weight="bold">Issue or inquiry</text>
+<text x="346" y="104" font-size="21">Record any gaps</text>
+<path class="line" d="M270 84 H327" marker-end="url(#arrow)"/>
+</g>
+<g transform="translate(48 480)">
+<rect class="flow" x="0" y="0" width="611" height="135" rx="0" stroke-width="2"/>
+<text x="18" y="34" font-size="23" font-weight="bold">Large epic</text>
+
+<rect class="flow" x="16" y="47" width="181" height="74" rx="0" stroke-width="2"/>
+<text x="28" y="77" font-size="23" font-weight="bold">slice-spec</text>
+<text x="28" y="104" font-size="21">Propose slices</text>
+<rect class="human" x="228" y="47" width="174" height="74" rx="6" stroke-width="2"/>
+<text x="240" y="77" font-size="23" font-weight="bold">Spec gate</text>
+<text x="240" y="104" font-size="21">PO or Engineer</text>
+<rect class="outcome" x="433" y="47" width="161" height="74" rx="24" stroke-width="2"/>
+<text x="445" y="77" font-size="23" font-weight="bold">Publish</text>
+<text x="445" y="104" font-size="21">Linked issues</text>
+<path class="line" d="M202 84 H222" marker-end="url(#arrow)"/>
+<path class="line" d="M407 84 H427" marker-end="url(#arrow)"/>
+</g>
+<path class="line" d="M552 126 V149 H19 V250 H41" marker-end="url(#arrow)"/>
+<path class="line" d="M19 250 V407 H41" marker-end="url(#arrow)"/>
+<path class="line" d="M19 407 V564 H41" marker-end="url(#arrow)"/>
+</svg>

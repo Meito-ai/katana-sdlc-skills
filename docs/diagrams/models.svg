@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="284" viewBox="0 0 660 284" role="img" aria-labelledby="title summary">
+<title id="title">Who runs the steps?</title>
+<desc id="summary">A local flow brings a draft to the Product Owner (PO) or Engineer for validation. An external orchestrator calls the same atomic skill and routes the draft for approval.</desc>
+<style>
+  text { font-family: Arial, Helvetica, sans-serif; fill: #202833; }
+  .canvas { fill: #fff; }
+  .line { stroke: #4c5c70; stroke-width: 2; fill: none; }
+  .flow { fill: #e9ecef; stroke: #59697b; }
+  .atomic { fill: #dbeafe; stroke: #215893; }
+  .human { fill: #ffe5cc; stroke: #ad4208; }
+  .check, .utility { fill: #fff; stroke: #58697e; }
+  .outcome { fill: #e2f5e9; stroke: #187048; }
+  .external { fill: #f3edfc; stroke: #6c409b; stroke-dasharray: 9 6; }
+  @media (prefers-color-scheme: dark) {
+    text { fill: #f4f5fa; }
+    .canvas { fill: #0d1117; }
+    .line { stroke: #bbc1d2; }
+    .flow { fill: #222934; stroke: #8993a4; }
+    .atomic { fill: #153659; stroke: #80bafd; }
+    .human { fill: #4a2c17; stroke: #ffac78; }
+    .check, .utility { fill: #111720; stroke: #a8b6c8; }
+    .outcome { fill: #123f2b; stroke: #69d69d; }
+    .external { fill: #34295d; stroke: #c8adff; }
+  }
+</style>
+<defs><marker id="arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="7" markerHeight="7" orient="auto">
+<path class="line" d="M1 1 L10 6 L1 11"/>
+</marker></defs>
+<rect class="canvas" width="100%" height="100%"/>
+<g transform="translate(0 0)">
+<rect class="flow" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
+<text x="16" y="34" font-size="23" font-weight="bold">Local flow   /   Spec gate example</text>
+<rect class="flow" x="16" y="47" width="184" height="74" rx="0" stroke-width="2"/>
+<text x="28" y="77" font-size="23" font-weight="bold">build-up-spec</text>
+<text x="28" y="104" font-size="21">Gather scope</text>
+<path class="line" d="M206 84 h25" marker-end="url(#arrow)"/>
+<rect class="atomic" x="238" y="47" width="184" height="74" rx="10" stroke-width="2"/>
+<text x="250" y="77" font-size="23" font-weight="bold">draft-spec</text>
+<text x="250" y="104" font-size="21">Write the draft</text>
+<path class="line" d="M428 84 h25" marker-end="url(#arrow)"/>
+<rect class="human" x="460" y="47" width="184" height="74" rx="6" stroke-width="2"/>
+<text x="472" y="77" font-size="23" font-weight="bold">Spec gate</text>
+<text x="472" y="104" font-size="21">PO or Engineer</text>
+</g>
+<g transform="translate(0 148)">
+<rect class="flow" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
+<text x="16" y="34" font-size="23" font-weight="bold">Orchestrator   /   The caller manages the gate</text>
+<rect class="check" x="16" y="47" width="184" height="74" rx="16" stroke-width="2"/>
+<text x="28" y="77" font-size="23" font-weight="bold">Caller</text>
+<text x="28" y="104" font-size="21">Supply inputs</text>
+<path class="line" d="M206 84 h25" marker-end="url(#arrow)"/>
+<rect class="atomic" x="238" y="47" width="184" height="74" rx="10" stroke-width="2"/>
+<text x="250" y="77" font-size="23" font-weight="bold">draft-spec</text>
+<text x="250" y="104" font-size="21">Write the draft</text>
+<path class="line" d="M428 84 h25" marker-end="url(#arrow)"/>
+<rect class="check" x="460" y="47" width="184" height="74" rx="16" stroke-width="2"/>
+<text x="472" y="77" font-size="23" font-weight="bold">Caller</text>
+<text x="472" y="104" font-size="21">Route for review</text>
+</g>
+</svg>

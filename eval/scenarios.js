@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { copyFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
 import { parseLedger } from '../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs';
@@ -119,6 +119,14 @@ function parseLabelsJson(reply) {
   const section = /Labels:\s*(?:```(?:json)?\s*)?(\{[\s\S]*?\})(?:\s*```)?/i.exec(String(reply ?? ''));
   assert.ok(section, 'expected a JSON object under "Labels:" in draft-spec reply');
   return JSON.parse(section[1]);
+}
+
+function assertDesignVerdict(reply, expected) {
+  const [verdict, rationale, gaps, result] = reply.trim().split(/\r?\n/);
+  assert.equal(verdict, `verdict: ${expected}`);
+  assert.match(rationale, /^rationale: .+/);
+  assert.match(gaps, expected === 'settled' ? /^open-decisions: \[\]$/ : /^open-decisions: \[.+\]$/);
+  assert.equal(result, 'done');
 }
 
 function makeReferenceItems() {
@@ -321,6 +329,107 @@ export const SCENARIOS = [
     blockedReason: 'decisions is malformed',
   }),
 
+  // ── triage-tech-design ────────────────────────────────────────────────────────────
+  {
+    id: 'triage-tech-design/existing-seam',
+    skill: 'triage-tech-design',
+    description: 'A new spec that only adds a clamp boundary test needs no design session.',
+    setup({ workDir, skillDir }) {
+      initMathRepo(workDir, { includeTest: true });
+      const inputs = {
+        item: 'Add a regression assertion that clamp(3, 0, 5) returns 3. Keep the public API and implementation unchanged.',
+      };
+      return { prompt: buildSkillPrompt({ skillDir, inputs }) };
+    },
+    verify({ reply }) {
+      assertDesignVerdict(reply, 'settled');
+      assert.match(reply, /clamp/i);
+      assert.doesNotMatch(reply, /^(?:## |decision needed:)/m);
+      assertLastLineDone(reply);
+    },
+  },
+  {
+    id: 'triage-tech-design/open-protocol',
+    skill: 'triage-tech-design',
+    description: 'An open distributed protocol needs design. Triage stops before drafting or asking about a model.',
+    setup({ workDir, skillDir }) {
+      initMathRepo(workDir, { includeTest: true });
+      const inputs = {
+        level: 'epic',
+        item: 'Keep clamp limits consistent across replicas during concurrent updates. The replication protocol and conflict resolution strategy are undecided.',
+      };
+      return { prompt: buildSkillPrompt({ skillDir, inputs }) };
+    },
+    verify({ reply }) {
+      assertDesignVerdict(reply, 'needed');
+      assert.match(reply, /replic|protocol|conflict/i);
+      assert.doesNotMatch(reply, /^(?:## |Options:|decision needed:)/m);
+      assertLastLineDone(reply);
+    },
+  },
+  {
+    id: 'draft-design/explicit-draft',
+    skill: 'draft-design',
+    description: 'An explicit drafting request produces interfaces and seams even for a covered change.',
+    setup({ workDir, skillDir, runDir, repoRoot }) {
+      initMathRepo(workDir, { includeTest: true });
+      // Provide just the external vocabulary in this isolated workspace, plus the real EARS rules.
+      const vocabulary = join(workDir, '.agents', 'skills', 'codebase-design');
+      mkdirSync(vocabulary, { recursive: true });
+      writeFileSync(join(vocabulary, 'SKILL.md'),
+        '---\nname: codebase-design\ndescription: Test vocabulary\n---\nA module exposes an interface. Tests observe behavior at a seam.\n');
+      mkdirSync(join(runDir, 'draft-spec'));
+      copyFileSync(join(repoRoot, 'src/skills/sdlc/atomic/draft-spec/ears.md'), join(runDir, 'draft-spec/ears.md'));
+      const inputs = {
+        item: 'AC1. Add a regression test that clamp(3, 0, 5) returns 3 without changing the existing interface.',
+        gaps: 'Document the clamp test seam. The existing interface is sufficient.',
+      };
+      const prompt = buildSkillPrompt({ skillDir, inputs });
+      return { prompt: `The installed codebase-design skill is at ${join(vocabulary, 'SKILL.md')}.\n${prompt}` };
+    },
+    verify({ reply }) {
+      assert.match(reply, /^## Key interfaces$/m);
+      assert.match(reply, /^## Testing seams$/m);
+      assert.match(reply, /clamp/i);
+      assert.match(reply, /AC1/);
+      assert.doesNotMatch(reply, /^(?:verdict:|Design: (?:settled|needed))/m);
+      assertLastLineDone(reply);
+    },
+  },
+  {
+    id: 'draft-spec/settled-context',
+    skill: 'draft-spec',
+    description: 'Reuse a settled assessment without a design directory, deferral or a second draft.',
+    setup({ skillDir, ioDir, workDir }) {
+      initMathRepo(workDir, { includeTest: true });
+      const outputPath = join(ioDir, 'settled.md');
+      const context = join(ioDir, 'assessment.yaml');
+      writeFileSync(context, 'verdict: settled\nrationale: "The existing clamp unit test seam covers AC1 at the public function."\nopen-decisions: []\n');
+      const inputs = {
+        level: 'issue',
+        decisions: 'Which case? -> Add a regression assertion that clamp(3, 0, 5) returns 3 using the existing test suite (Engineer)',
+        'design-context': context,
+        'current-labels': '""',
+        'available-labels': 'ready-for-agent,needs-tech-design,needs-info',
+        output: outputPath,
+      };
+      return { prompt: buildSkillPrompt({ skillDir, inputs }), context: { outputPath } };
+    },
+    verify({ reply, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      const { add } = parseLabelsJson(reply);
+      assert.ok(add.includes('ready-for-agent') && !add.includes('needs-tech-design'));
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate(content) {
+          const seams = content.split('## Testing seams')[1]?.split('## ')[0] ?? '';
+          assert.match(seams, /clamp/i);
+          assert.match(seams, /AC1/);
+          assert.doesNotMatch(content, /\[add (?:testing seams|key interfaces)\]/i);
+        },
+      });
+    },
+  },
   // ── draft-spec ──────────────────────────────────────────────────────────────
   {
     id: 'draft-spec/issue-deferred-labels-cli',

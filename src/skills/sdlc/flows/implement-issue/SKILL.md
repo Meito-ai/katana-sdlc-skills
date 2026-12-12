@@ -14,7 +14,7 @@ setup, gates, and fix rounds.
 
 ## Requirements
 
-- **`check-ready`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`,
+- **`check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`,
   `open-pr`**, and **`issue-tracker`** (operations named in bold; resolve adapter before first call; when
   unreachable, issue arrives and design leaves as text). Verify each is deployed
   (`.claude/skills/<name>/` or `.agents/skills/<name>/`) before step 1; if missing, stop and name it with
@@ -80,18 +80,29 @@ continue and note in PR), `Checks:` (typecheck, single test, full suite), `E2E:`
 
 ## 5. Settle design
 
-Run `draft-design` with inline `item`, `level` (`epic` for epic-as-issue), `prd`, `adrs`, `label-map`,
-`decisions`, `tool`, and `model=<run>/model/` when modelling is approved:
+Read the approved design in the current issue and applicable PRD, including resolved choices,
+model answers and `## Proposed ADRs`. Restore settled answers to `decisions` with their source.
+Recheck interfaces, test seams and decisions against current code and accepted ADRs on every
+pickup or resume. Keep valid decisions. Bring only new or conflicting choices back to the Engineer.
 
-- `done` (`Design: settled`): PR triage line = `Design: settled in <issue>`; go to step 6.
-- `decision needed`: ask formal-model question per [design-gate.md](design-gate.md), append to `decisions`,
-  rerun.
-- `done` (`Design: needed`): run [design-gate.md](design-gate.md); PR triage line =
-  `Design: approved at pickup in <issue>`.
+Run `triage-tech-design` with `item` including labels, `level` (`epic` for epic-as-issue), `prd`,
+`adrs`, `label-map` and `decisions`. Stop on `blocked` from either skill.
 
-Done when design is settled or the gate closes.
+- `verdict: settled`: PR triage line = `Design: settled in <issue>`. Go straight to step 6.
+- `verdict: needed`: immediately run `draft-design` with `item`, `level`, `prd`, `adrs`,
+  `gaps` (the assessment), `decisions`, `tool` and `model=<run>/model/` when modelling is approved.
+  Skip the timing question. On `decision needed`, handle the formal model question per
+  [design-gate.md](design-gate.md) and rerun drafting. On `done`, bring the draft to the
+  Engineer at that gate. Only after approval and recording, proceed to step 6 with
+  PR triage line = `Design: approved at pickup in <issue>`.
 
 ## 6. Build
+
+When the repo keeps ADRs, collect Engineer-approved proposals from the issue and PRD that
+this change implements, even on `verdict: settled`. Match by decision and covered requirements.
+Exclude superseded proposals, decisions already recorded in the repo or on this branch, and
+duplicates in this run's `design`. Pass the rest as `approved-adrs` on every build or retry.
+Recheck before retrying so a partial build cannot commit the same decision twice.
 
 Run `build-issue` with inline `issue`, `checks`, `prd`, `design` (if approved in step 5), `adrs`,
 `adr-conventions` (if repo keeps ADRs), `knowledge-base` (if present), `base`, and `decisions`:

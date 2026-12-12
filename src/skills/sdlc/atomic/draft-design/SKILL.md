@@ -1,28 +1,27 @@
 ---
 name: draft-design
-description: "Triage whether an issue's or epic's design is settled, and draft key interfaces, testing seams, EARS criteria, proposed ADRs and optional formal models when not. Use when design may be unsettled."
+description: "Draft interfaces, testing seams, rollout, criteria, proposed ADRs and optional formal models for an issue or epic when technical design is requested."
 metadata:
   requires: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/engineering/codebase-design"
 ---
 
 # Draft design
 
-Decide whether an issue's or epic's **design** is already settled; if so, return `Design: settled` with
-its rationale immediately. Otherwise draft the design the item is built from: what changes at which
-interface, where tests attach, one-off rollout steps, new criteria, proposed ADRs, optional formal model
-verification, and open choices with options and recommendations. The skill reads the code and returns the
-verdict or draft, leaving edits and history to its caller.
+Draft the technical design requested by the caller. Preserve valid approved choices and
+focus on the remaining gaps. Always produce a draft on success, even when only documenting
+an existing interface or regression seam.
 
 ## Requirements
 
 - **`codebase-design`** from `mattpocock/skills` >= v1.3.2, whose vocabulary the draft uses (modules,
   interfaces, depth, seams). This skill's `apm.yml` declares it, but a repo pinning `mattpocock/skills`
-  keeps its own pin and subset silently: when not deployed, end `blocked: missing codebase-design`.
+  keeps its own pin and subset silently: when needed for drafting but absent, end `blocked: missing codebase-design`.
 
 ## Inputs
 
-- **`item`** (required): inline text or file path of what is being evaluated or designed: an issue, an
-  epic's PRD, a slice of an epic, a bug's reproduction report, or the decisions an item is drafted from.
+- **`item`** (required): inline text or file path of what is being designed: an issue, an
+  epic's PRD, a slice of an epic, a bug's reproduction report, or proposed scope, criteria and decisions before publication.
+- **`gaps`** (optional): inline text or file path with open technical decisions and evidence from the caller.
 - **`level`** (optional): `issue` or `epic`; `issue` by default. An epic's draft names implementation
   decisions and requirements where an issue's names key interfaces and criteria.
 - **`prd`** (optional): inline text or file path of the parent epic's PRD, or the epic's own when `item`
@@ -30,8 +29,6 @@ verdict or draft, leaving edits and history to its caller.
 - **`area-notes`** (optional): inline text or file path of the area notes `survey-area` wrote: where
   reading the code starts.
 - **`adrs`** (optional): paths of the accepted ADRs, and those proposed on the branch.
-- **`label-map`** (optional): `<katana name>=<label>,…`, when the repo names `needs-tech-design`
-  otherwise.
 - **`decisions`** (optional): inline text or file path with one `<question> -> <answer> (<who answered>)`
   line per settled answer (last line for a question holds; `(provisional)` holds until a person answers;
   normalized published Markdown: unwrap one code fence, unescape `\` before punctuation). Any other
@@ -43,9 +40,9 @@ A missing or unreadable required input ends the run as `blocked: missing <input>
 
 ## Outputs
 
-Returns `Design: settled` with its rationale, or the [design draft](#design-draft), inline by default.
+Returns the [design draft](#design-draft) inline by default.
 
-- **`output`** (optional): path to write the verdict or design draft instead of returning inline.
+- **`output`** (optional): path to write the design draft instead of returning inline.
 - **`model`** (optional): directory for the formal model specification, checker configuration/output, and
   `report.md`. Required when the model answer is `yes`.
 
@@ -56,12 +53,8 @@ Writes `output` and `model` only on `done`, overwriting any file at `output` and
 
 Ends with exactly one result on the last line of its reply.
 
-- `done`: returns the verdict or draft inline and ends `done`, or writes it to `output` and ends
-  `done: <output>`.
-  - When settled: first line `Design: settled`, followed by the rationale.
-  - When drafted: first line `Design: needed` with the reason, followed by the design draft (open choices
-    included).
-- `decision needed`: when design is needed, involves concurrency, distributed state, a protocol or a
+- `done`: return the draft inline and end `done`, or write it to `output` and end `done: <output>`.
+- `decision needed`: when the design involves concurrency, distributed state, a protocol or a
   state machine whose invariants tests can't cover well, and `decisions` holds no model answer. Comes
   before drafting; nothing is written.
 
@@ -77,7 +70,7 @@ Ends with exactly one result on the last line of its reply.
   - `missing <input>`: a required input is absent or unreadable.
   - `missing model`: the model answer is `yes` and no `model` directory was passed.
   - `output overwrites <input>`: `output` or `model` matches an input file path.
-  - `missing codebase-design`: `codebase-design` is not deployed.
+  - `missing codebase-design`: drafting needs `codebase-design` and it is missing.
   - `decisions is malformed`: a non-blank line of `decisions` does not match the answer format.
   - `no checker for <tool>`: the modelling tool's checker is not installed (names the install command).
 
@@ -87,29 +80,13 @@ Ends with exactly one result on the last line of its reply.
 
 Check in order, ending at the first failure: missing required input; `output` or `model` matching an
 input path; malformed `decisions`; model answer of `yes` without `model`.
+Confirm `codebase-design` is deployed (`blocked: missing codebase-design` if absent).
 
-### 2. Read and triage
+### 2. Ground the draft
 
-Read `item`, `prd`, `adrs` and `area-notes`, then read the code down to each testing seam `item` lists
-(or where its behaviour lives). Note existing seams and tests as prior art.
-
-When `item` is an existing issue or an epic's PRD (not raw decisions, a slice, or a reproduction report), check
-whether its design is already settled:
-
-- **`Design: settled`** holds when ALL are true:
-  1. No design placeholder (`[add key interfaces]`, `[add testing seams]`,
-     `[add implementation decisions]`, with or without backslash escapes) and no `needs-tech-design`
-     label (using `label-map` when passed) remain;
-  2. Every testing seam reaches its criteria and exists in today's code or is defined by
-     `## Key interfaces` (an epic's `## Implementation decisions`);
-  3. The build needs no new decision of significant impact: no new pattern, library or module boundary,
-     and no reversal of an accepted ADR.
-- If settled, output `Design: settled` and its rationale (inline, or to `output` when passed) and end
-  `done` (or `done: <output>`). Stop here.
-- Otherwise, note what is open (`Design: needed`: placeholder, uncovered seam, or decision).
-
-When drafting is needed (including when `item` is raw decisions, a slice, or a reproduction report),
-confirm `codebase-design` is deployed (`blocked: missing codebase-design` if not) and continue to step 3.
+Read `item`, `gaps`, `prd`, `adrs`, `area-notes` and `decisions`. Locate the affected interfaces
+and tests in the code. Use the evidence to constrain the proposal. Flag conflicts and
+new decisions under open choices instead of silently changing accepted requirements.
 
 ### 3. Formal model question
 
@@ -145,8 +122,6 @@ Return the draft inline and end `done`, or write it to `output` and end `done: <
 ## Design draft
 
 ```markdown
-Design: needed — <what was open>
-
 ## Key interfaces
 - `<TypeName>`: <what changes, and why>
 

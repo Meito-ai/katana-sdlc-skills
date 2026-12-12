@@ -95,7 +95,7 @@
     },
     {
       "name": "draft-design",
-      "description": "Triage whether an issue's or epic's design is settled, and draft key interfaces, testing seams, EARS criteria, proposed ADRs and optional formal models when not. Use when design may be unsettled.",
+      "description": "Draft interfaces, testing seams, rollout, criteria, proposed ADRs and optional formal models for an issue or epic when technical design is requested.",
       "version": "0.13.0",
       "source": {
         "source": "git-subdir",
@@ -259,6 +259,17 @@
       }
     },
     {
+      "name": "tech-design",
+      "description": "Settle an existing issue or epic's technical design with an Engineer, preview the changes and save approved decisions without starting implementation or slicing.",
+      "version": "0.13.0",
+      "source": {
+        "source": "git-subdir",
+        "url": "Meito-ai/katana-sdlc-skills",
+        "path": "src/skills/sdlc/flows/tech-design",
+        "ref": "v0.13.0"
+      }
+    },
+    {
       "name": "triage-request",
       "description": "Route an incoming request, free text, an automated error report or a backlog item, to answer, bug, feature, slice, ready or duplicate. Use when a request needs sorting before any work on it starts.",
       "version": "0.13.0",
@@ -266,6 +277,17 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/atomic/triage-request",
+        "ref": "v0.13.0"
+      }
+    },
+    {
+      "name": "triage-tech-design",
+      "description": "Check whether existing interfaces, tests and approved decisions cover proposed requirements or a published item. Return a verdict, evidence and open technical decisions.",
+      "version": "0.13.0",
+      "source": {
+        "source": "git-subdir",
+        "url": "Meito-ai/katana-sdlc-skills",
+        "path": "src/skills/sdlc/atomic/triage-tech-design",
         "ref": "v0.13.0"
       }
     },

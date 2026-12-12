@@ -6,8 +6,8 @@ Applies when the input is a tracker item or round 1 chooses to refine an overlap
   passes `current` (card/issue) and `current-prd`.
 - **Preserved**: comments, assignee, state, cycle, existing relations, and other labels (only
   `needs-tech-design` and `ready-for-agent` swap in step 8). Existing `## WSJF` re-scores in step 7.
-- **`needs-tech-design` refinement**: engineer grills Interfaces (step 4); step 5 replaces design
-  placeholders keeping accepted requirements; step 8 removes `needs-tech-design` and adds `ready-for-agent`
+- **`needs-tech-design` refinement**: when the answer is **now**, cover Interfaces. Replace design
+  placeholders while keeping accepted requirements. Then step 8 removes `needs-tech-design` and adds `ready-for-agent`
   (or `needs-info` if criteria have placeholders) on issues.
 - **Level change**:
   - *Issue -> epic*: mark epic per adapter `## Epics`, attach PRD, rewrite description as card (keep

@@ -9,7 +9,7 @@
  * the same number because apm mandates a semver `version:` and consumers pin
  * this repo by the matching git tag.
  *
- * It also keeps the install examples that pin this repo (README.md, AGENTS.md,
+ * It also keeps the install examples that pin this repo (README.md, the guides, AGENTS.md,
  * the skills' Markdown) on the version being released.
  *
  * And it writes the apm marketplace, .claude-plugin/marketplace.json: one entry
@@ -19,6 +19,7 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { guides } from "./guides.js";
 import { findSkills, frontmatterOf } from "./sync-readme.js";
 
 const CHECK = process.argv.includes("--check");
@@ -67,7 +68,7 @@ for (const manifest of ["apm.yml", ...findManifests(SKILLS_ROOT)]) {
 }
 
 // Install examples that pin this repo: the `ref:` line of each
-// `git: <owner>/<name>/...` entry in README.md, AGENTS.md and the Markdown
+// `git: <owner>/<name>/...` entry in README.md, the guides, AGENTS.md and the Markdown
 // under src/skills/. An exact tag follows every release; a caret range only
 // the minor, because `^X.Y.0` already admits every patch.
 const repo = JSON.parse(readFileSync("package.json", "utf8"))
@@ -154,7 +155,7 @@ if (CHECK) {
 
 const [major, minor] = version.split(".");
 const escapedRepo = repo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const ownEntry = new RegExp(`git:\\s*["']?${escapedRepo}(?:[/"'\\s]|$)`);
+const ownEntry = new RegExp(`^\\s*(?:-\\s+)?git:\\s*["']?(?:https://github\\.com/)?${escapedRepo}(?:[/"'\\s]|$)`);
 // The one-line form, `apm install "<repo>/<subpath>#vX.Y.Z"`: only this repo's
 // pin moves, wherever on the line it sits.
 const ownOneLine = new RegExp(`(?<![\\w./-])(${escapedRepo}(?:/[^\\s"'#]*)?)#v\\d+\\.\\d+\\.\\d+\\b`, "g");
@@ -168,14 +169,14 @@ function findMarkdown(dir) {
   });
 }
 
-for (const doc of ["README.md", "AGENTS.md", ...findMarkdown(SKILLS_ROOT)].filter((f) => existsSync(f))) {
+for (const doc of [...guides, "AGENTS.md", ...findMarkdown(SKILLS_ROOT)].filter((f) => existsSync(f))) {
   const lines = readFileSync(doc, "utf8").split("\n");
-  let previous = "";
+  let ownDependency = false;
   let changed = false;
 
   lines.forEach((line, i) => {
     let pinned = line.replace(ownOneLine, `$1#v${version}`);
-    if (/^\s*ref:/.test(line) && ownEntry.test(previous)) {
+    if (/^\s*ref:/.test(line) && ownDependency) {
       pinned = pinned
         .replace(/\bv\d+\.\d+\.\d+\b/g, `v${version}`)
         .replace(/\^\d+\.\d+\.\d+\b/g, `^${major}.${minor}.0`);
@@ -190,7 +191,8 @@ for (const doc of ["README.md", "AGENTS.md", ...findMarkdown(SKILLS_ROOT)].filte
         console.log(`✓ ${doc}:${i + 1} -> "${pinned.trim()}"`);
       }
     }
-    if (line.trim()) previous = line;
+    // Marketplace entries put the skill path between the repository URL and ref.
+    if (line.trim() && !/^\s*(?:path:|#)/.test(line)) ownDependency = ownEntry.test(line);
   });
 
   if (changed) writeFileSync(doc, lines.join("\n"));

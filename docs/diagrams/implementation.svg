@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="804" viewBox="0 0 660 804" role="img" aria-labelledby="title summary">
+<title id="title">From a ready issue to a reviewed PR</title>
+<desc id="summary">A Product Designer (PD) supplies missing UX design. An Engineer approves any unsettled technical design. After automated checks and review, an Engineer, Product Owner (PO) or PD verifies the result before merge.</desc>
+<style>
+  text { font-family: Arial, Helvetica, sans-serif; fill: #202833; }
+  .canvas { fill: #fff; }
+  .line { stroke: #4c5c70; stroke-width: 2; fill: none; }
+  .flow { fill: #e9ecef; stroke: #59697b; }
+  .atomic { fill: #dbeafe; stroke: #215893; }
+  .human { fill: #ffe5cc; stroke: #ad4208; }
+  .check, .utility { fill: #fff; stroke: #58697e; }
+  .outcome { fill: #e2f5e9; stroke: #187048; }
+  .external { fill: #f3edfc; stroke: #6c409b; stroke-dasharray: 9 6; }
+  @media (prefers-color-scheme: dark) {
+    text { fill: #f4f5fa; }
+    .canvas { fill: #0d1117; }
+    .line { stroke: #bbc1d2; }
+    .flow { fill: #222934; stroke: #8993a4; }
+    .atomic { fill: #153659; stroke: #80bafd; }
+    .human { fill: #4a2c17; stroke: #ffac78; }
+    .check, .utility { fill: #111720; stroke: #a8b6c8; }
+    .outcome { fill: #123f2b; stroke: #69d69d; }
+    .external { fill: #34295d; stroke: #c8adff; }
+  }
+</style>
+<defs><marker id="arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="7" markerHeight="7" orient="auto">
+<path class="line" d="M1 1 L10 6 L1 11"/>
+</marker></defs>
+<rect class="canvas" width="100%" height="100%"/>
+<g transform="translate(1 1)">
+<rect class="flow" x="0" y="0" width="658" height="134" rx="0" stroke-width="2"/>
+<text x="18" y="34" font-size="23" font-weight="bold">01   check-ready   /   UX design and blockers</text>
+
+<rect class="check" x="15" y="47" width="240" height="74" rx="16" stroke-width="2"/>
+<text x="27" y="77" font-size="23" font-weight="bold">Ready?</text>
+<text x="27" y="104" font-size="21">Check blockers and UX</text>
+<rect class="human" x="388" y="47" width="255" height="74" rx="6" stroke-width="2"/>
+<text x="400" y="77" font-size="23" font-weight="bold">PD</text>
+<text x="400" y="104" font-size="21">Attach UX design</text>
+<path class="line" d="M261 84 H381" marker-end="url(#arrow)"/>
+<text x="266" y="73" font-size="18">UX needed</text>
+</g>
+<g transform="translate(1 181)">
+<rect class="flow" x="0" y="0" width="658" height="134" rx="0" stroke-width="2"/>
+<text x="18" y="34" font-size="23" font-weight="bold">02   triage-tech-design   /   Draft only if needed</text>
+
+<rect class="check" x="15" y="47" width="197" height="74" rx="16" stroke-width="2"/>
+<text x="27" y="77" font-size="23" font-weight="bold">Tech design</text>
+<text x="27" y="104" font-size="21">Already settled?</text>
+<rect class="human" x="270" y="47" width="173" height="74" rx="6" stroke-width="2"/>
+<text x="282" y="77" font-size="23" font-weight="bold">Engineer</text>
+<text x="282" y="104" font-size="21">Approve draft</text>
+<rect class="outcome" x="481" y="47" width="162" height="74" rx="24" stroke-width="2"/>
+<text x="493" y="77" font-size="23" font-weight="bold">Approved</text>
+<text x="493" y="104" font-size="21">Update issue</text>
+<path class="line" d="M218 84 H263" marker-end="url(#arrow)"/>
+<path class="line" d="M449 84 H474" marker-end="url(#arrow)"/>
+<text x="225" y="75" font-size="18">No</text>
+</g>
+<path class="line" d="M136 127 V174" marker-end="url(#arrow)"/>
+<path class="line" d="M115 307 V365" marker-end="url(#arrow)"/>
+<path class="line" d="M563 307 V348 H122" marker-end="url(#arrow)"/>
+<text x="149" y="164" font-size="18">Ready</text>
+<text x="126" y="332" font-size="18">Yes</text>
+<g transform="translate(0 372)">
+<rect class="flow" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
+<text x="16" y="34" font-size="23" font-weight="bold">03   Build, verify and retry on failure</text>
+<rect class="atomic" x="16" y="47" width="184" height="74" rx="10" stroke-width="2"/>
+<text x="28" y="77" font-size="23" font-weight="bold">Build</text>
+<text x="28" y="104" font-size="21">Test first</text>
+<path class="line" d="M206 84 h25" marker-end="url(#arrow)"/>
+<rect class="atomic" x="238" y="47" width="184" height="74" rx="10" stroke-width="2"/>
+<text x="250" y="77" font-size="23" font-weight="bold">Verify</text>
+<text x="250" y="104" font-size="21">Gather proof</text>
+<path class="line" d="M428 84 h25" marker-end="url(#arrow)"/>
+<rect class="atomic" x="460" y="47" width="184" height="74" rx="10" stroke-width="2"/>
+<text x="472" y="77" font-size="23" font-weight="bold">Review</text>
+<text x="472" y="104" font-size="21">Log findings</text>
+</g>
+<g transform="translate(0 520)">
+<rect class="flow" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
+<text x="16" y="34" font-size="23" font-weight="bold">04   Still open after three rounds? Ask the Engineer</text>
+<rect class="atomic" x="16" y="47" width="184" height="74" rx="10" stroke-width="2"/>
+<text x="28" y="77" font-size="23" font-weight="bold">Fix</text>
+<text x="28" y="104" font-size="21">Act on findings</text>
+<path class="line" d="M206 84 h25" marker-end="url(#arrow)"/>
+<rect class="atomic" x="238" y="47" width="184" height="74" rx="10" stroke-width="2"/>
+<text x="250" y="77" font-size="23" font-weight="bold">Verify</text>
+<text x="250" y="104" font-size="21">Run checks</text>
+<path class="line" d="M428 84 h25" marker-end="url(#arrow)"/>
+<rect class="atomic" x="460" y="47" width="184" height="74" rx="10" stroke-width="2"/>
+<text x="472" y="77" font-size="23" font-weight="bold">Review</text>
+<text x="472" y="104" font-size="21">Check fixes</text>
+</g>
+<g transform="translate(0 668)">
+<rect class="flow" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
+<text x="16" y="34" font-size="23" font-weight="bold">05   Implementation verification gate</text>
+<rect class="atomic" x="16" y="47" width="295" height="74" rx="10" stroke-width="2"/>
+<text x="28" y="77" font-size="23" font-weight="bold">Open PR</text>
+<text x="28" y="104" font-size="21">Attach checks and evidence</text>
+<path class="line" d="M317 84 h25" marker-end="url(#arrow)"/>
+<rect class="human" x="349" y="47" width="295" height="74" rx="6" stroke-width="2"/>
+<text x="361" y="77" font-size="23" font-weight="bold">Engineer, PO or PD</text>
+<text x="361" y="104" font-size="21">Verify against the spec</text>
+</g>
+</svg>

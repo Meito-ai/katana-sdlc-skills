@@ -255,11 +255,12 @@ function main() {
   for (const [path, content] of build(root)) {
     const file = join(root, path);
     const fresh = Buffer.from(content);
-    if (!check) {
+    if (upToDate(file, fresh)) continue;
+    if (check) {
+      stale.push(path);
+    } else {
       writeFileSync(file, fresh);
       console.log(`wrote ${path}`);
-    } else if (!upToDate(file, fresh)) {
-      stale.push(path);
     }
   }
   if (stale.length) {

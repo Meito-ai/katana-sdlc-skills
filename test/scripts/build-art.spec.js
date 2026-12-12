@@ -216,7 +216,7 @@ describe('build-art CLI', () => {
     assert.match(readFileSync(join(repo, 'docs/assets/logo.svg'), 'utf8'), /<rect x="1" y="0" width="2"/);
   });
 
-  test('--check compares the PNG by its pixels, so another zlib build does not fail it', () => {
+  test('checking and refreshing keep a pixel-identical PNG from another zlib build', () => {
     const repo = createRepo();
     run(repo);
     const path = join(repo, 'docs/assets/social-preview.png');
@@ -228,6 +228,8 @@ describe('build-art CLI', () => {
     writeFileSync(path, png);
 
     assert.equal(run(repo, '--check').status, 0);
+    assert.equal(run(repo).status, 0);
+    assert.ok(readFileSync(path).equals(png), 'a refresh should preserve the committed encoding');
   });
 
   test('--check names an output that was never built', () => {
