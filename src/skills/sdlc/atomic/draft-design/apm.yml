@@ -3,7 +3,7 @@
 #
 # `version:` is kept equal to package.json by scripts/sync-apm-version.js.
 name: draft-design
-version: 0.12.1
+version: 0.13.0
 description: Triage and draft the design of an issue or an epic, with open choices and optional formal model
 license: MIT
 
