@@ -51,7 +51,7 @@
     },
     {
       "name": "build-issue",
-      "description": "Build an issue test-first at its agreed testing seams, optionally recording ADRs and updating knowledge-base docs, and report each criterion with its test. Use when an issue is ready to build.",
+      "description": "Build an issue test-first at its agreed testing seams, deciding missing routine ones, optionally recording ADRs and updating knowledge-base docs, and report each criterion with its test. Use when an issue is ready to build.",
       "version": "0.14.0",
       "source": {
         "source": "git-subdir",
@@ -282,7 +282,7 @@
     },
     {
       "name": "triage-tech-design",
-      "description": "Judge whether a change's open technical choices are architecturally significant, worth an ADR and an Engineer, or routine. Return the verdict, evidence, and each decision with its rubric line.",
+      "description": "Judge whether a change's open technical choices are architecturally significant, worth an ADR, or routine. Return the verdict, evidence, and each decision with its rubric line or reason.",
       "version": "0.14.0",
       "source": {
         "source": "git-subdir",

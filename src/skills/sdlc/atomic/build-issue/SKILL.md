@@ -1,6 +1,6 @@
 ---
 name: build-issue
-description: "Build an issue test-first at its agreed testing seams, optionally recording ADRs and updating knowledge-base docs, and report each criterion with its test. Use when an issue is ready to build."
+description: "Build an issue test-first at its agreed testing seams, deciding missing routine ones, optionally recording ADRs and updating knowledge-base docs, and report each criterion with its test. Use when an issue is ready to build."
 metadata:
   adapted-from: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/engineering/implement"
   adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"
@@ -128,14 +128,10 @@ test that passes today and must keep passing. Then:
 
 Whenever `tdd` or `diagnosing-bugs` raises a question, resolve it from the inputs (`issue`, `design`,
 `prd`, `adrs` and `decisions`, where the last line for a question holds). When the build needs a seam or
-other choice they don't settle, judge it by `adr-conventions` when it defines significance, else by this
-rubric: a new pattern, library or module boundary; a reversal of an accepted ADR; several defensible
-alternatives; consequences that outlive the authors or are hard to reverse; an effect on more than one
-team or module; a trade-off the team will be tempted to revisit; a commitment that constrains future
-options; a strong integration added or tightened across a distance in a volatile (core) area.
+other choice they don't settle, judge it by [significance.md](significance.md).
 
-- **Routine** (meets no line): decide it, following the closest prior art, keep building and list it
-  under **Decided in the build**.
+- **Routine**: decide it, following its prior art, and keep building. Record it in the commit that
+  builds it as a trailer line `Decided: <choice> (prior art: <what it follows>)`.
 - **Significant**, an unsettled question, or a contradiction of an approved decision: end the run with
   `decision needed`.
 
@@ -166,8 +162,8 @@ Return the [build report](#build-report) inline and end `done`, or write it to `
 ## Build report
 
 - **Criteria**: each criterion with the test that covers it at its seam; `Repo DoD` with how it holds.
-- **Decided in the build**: each routine seam or choice decided in step 3, with the prior art it follows,
-  or `none`.
+- **Decided in the build**: every `Decided:` trailer in `git log <base>..HEAD`, including those of
+  earlier runs, or `none`.
 - **ADRs**: each ADR committed (path, title, commit), `none`, or `skipped` (when `adr-conventions` was
   not passed).
 - **Commits**: each commit with short sha and subject.

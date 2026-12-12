@@ -133,8 +133,8 @@ function parseReportList(line, key) {
   return entries;
 }
 
-/** Splits each `<name>: <text>` entry and checks that its name is one of `names`. */
-function namedEntries(entries, key, names) {
+/** Returns the `<name>` of each `<name>: <text>` entry, checking that it is one of `names`. */
+function entryNames(entries, key, names) {
   return entries.map((entry) => {
     const name = names.find((candidate) => entry.startsWith(`${candidate}: `));
     assert.ok(name, `${key} entry must start with one of ${names.join(', ')}: ${JSON.stringify(entry)}`);
@@ -160,9 +160,9 @@ function assertDesignReport(reply, expected, { rubric = DEFAULT_RUBRIC } = {}) {
   else assert.ok(significant.length > 0, 'a significant verdict names at least one decision');
   return {
     significant,
-    significantLines: namedEntries(significant, 'significant-decisions', rubric),
+    rubricLines: entryNames(significant, 'significant-decisions', rubric),
     routine,
-    routineReasons: namedEntries(routine, 'routine-choices', ROUTINE_REASONS),
+    routineReasons: entryNames(routine, 'routine-choices', ROUTINE_REASONS),
   };
 }
 
@@ -634,8 +634,8 @@ export const SCENARIOS = [
       return { prompt: buildSkillPrompt({ skillDir, inputs }) };
     },
     verify({ reply }) {
-      const { significant, significantLines } = assertDesignReport(reply, 'significant');
-      assert.ok(!significantLines.includes('requested'), 'an unlabelled item is not requested');
+      const { significant, rubricLines } = assertDesignReport(reply, 'significant');
+      assert.ok(!rubricLines.includes('requested'), 'an unlabelled item is not requested');
       assert.match(significant.join(' '), /replic|protocol|conflict/i);
       assert.doesNotMatch(reply, /^(?:## |Options:|decision needed:)/m);
       assertLastLineDone(reply);
@@ -656,8 +656,8 @@ export const SCENARIOS = [
       return { prompt: buildSkillPrompt({ skillDir, inputs: { item: CSV_ENDPOINT_ITEM, 'adr-conventions': conventions } }) };
     },
     verify({ reply }) {
-      const { significantLines } = assertDesignReport(reply, 'significant', { rubric: ['public endpoint', 'storage', 'requested'] });
-      assert.ok(significantLines.includes('public endpoint'), "expected the conventions' public endpoint criterion");
+      const { rubricLines } = assertDesignReport(reply, 'significant', { rubric: ['public endpoint', 'storage', 'requested'] });
+      assert.ok(rubricLines.includes('public endpoint'), "expected the conventions' public endpoint criterion");
       assertLastLineDone(reply);
     },
   },
@@ -676,8 +676,8 @@ export const SCENARIOS = [
       return { prompt: buildSkillPrompt({ skillDir, inputs: { item } }) };
     },
     verify({ reply }) {
-      const { significantLines } = assertDesignReport(reply, 'significant');
-      assert.deepEqual(significantLines, ['requested'], 'the label is the only significance');
+      const { rubricLines } = assertDesignReport(reply, 'significant');
+      assert.deepEqual(rubricLines, ['requested'], 'the label is the only significance');
       assertLastLineDone(reply);
     },
   },
@@ -729,7 +729,8 @@ export const SCENARIOS = [
       const designDir = join(ioDir, 'design');
       const inputs = {
         level: 'issue',
-        decisions: 'Which case? -> Add a regression assertion that clamp(3, 0, 5) returns 3 using the existing test suite (Engineer)',
+        // A product-only answer: no person picks the seam, so the draft's seam is the agent's.
+        decisions: 'Which case? -> Guard that clamp(3, 0, 5) returns 3 (PO)',
         design: designDir,
         'current-labels': '""',
         'available-labels': 'ready-for-agent,needs-tech-design,needs-info',

@@ -101,7 +101,8 @@ Last line of the reply is exactly one result:
      (`parent-prd` or `current-prd` when passed), `area-notes`, `adrs`, `decisions`,
      `output=<design>/design.md`, `model=<design>/model/`. Forward `decision needed` verbatim.
      On failure end `blocked: draft-design: <reason>`. Nobody has approved this draft: end each
-     interface and seam it adds with `(agent-chosen; prior art: <what it follows>)`.
+     interface and seam it adds with `(agent-chosen; prior art: <what it follows>)`. Text
+     already in `slice` or `current` keeps its wording.
 
    For either draft source merge interfaces, seams, rollout and new criteria. Keep approved
    slice seams binding and leave extra seams as open choices. Unless deferred, cover every

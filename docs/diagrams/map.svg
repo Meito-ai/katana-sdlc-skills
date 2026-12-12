@@ -279,7 +279,7 @@
 <text x="396" y="241" font-size="18">Recheck prior decisions</text>
 <rect class="atomic" x="750" y="190" width="302" height="64" rx="10" stroke-width="2"/>
 <text x="762" y="216" font-size="20" font-weight="bold">draft-design</text>
-<text x="762" y="241" font-size="18">Only if significant</text>
+<text x="762" y="241" font-size="18">If significant or asked</text>
 <rect class="human" x="1144" y="190" width="318" height="64" rx="6" stroke-width="2"/>
 <text x="1156" y="216" font-size="20" font-weight="bold">Tech design • Engineer</text>
 <text x="1156" y="241" font-size="18">Resolve choices and approve</text>

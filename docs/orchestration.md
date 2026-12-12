@@ -29,10 +29,9 @@ During specification, a `routine` verdict lets `draft-spec` draft through its `d
 directory without approval. Ask about timing only if the verdict is `significant` and timing
 is open. Pass the approved draft to `draft-spec` as `design-context`. If the team defers,
 pass `deferred=yes` instead. At implementation, repeat the assessment and draft immediately
-when it is significant. `build-issue` decides a routine seam the issue doesn't list and reports
-it under **Decided in the build**. When the `needs-tech-design` label is the only significance
-(`requested`), ask a person whether to draft anyway or clear the label. On upgrade, route on
-`significant` and `routine` instead of `needed` and `settled`.
+when it is significant. `build-issue` decides a routine seam the issue doesn't list, records it
+as a `Decided:` commit trailer and reports it under **Decided in the build**. When the `needs-tech-design` label is the only significance
+(`requested`), ask a person whether to draft anyway or clear the label.
 
 Use a fresh output path distinct from all inputs. An existing output can be overwritten.
 Bring the repository's `Checks:` line into each worker for verification. Review needs a harness

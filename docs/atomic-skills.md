@@ -119,7 +119,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Dependency** · Needs `draft-design` for design work.
 
 ## [`triage-tech-design`](../src/skills/sdlc/atomic/triage-tech-design)
-<!-- stamp: 6569537224a3 -->
+<!-- stamp: b13ad80174a8 -->
 
 - **Inputs** · Supply **`item`** with proposed requirements or an existing issue or epic.
   Add `level` (default `issue`), `prd`, `area-notes`, `adrs` paths, `adr-conventions`,
@@ -181,15 +181,16 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Credit** · Adapted from `to-tickets` in `mattpocock/skills` (MIT).
 
 ## [`build-issue`](../src/skills/sdlc/atomic/build-issue)
-<!-- stamp: 7a905d149da9 -->
+<!-- stamp: f5ce9ddd688a -->
 
 - **Inputs** · Supply the approved **`issue`** and **`checks`** (typecheck, single-test-file and
   full-suite commands). Add `prd`, `design`, accepted `adrs` paths and `decisions`. An
   `adr-conventions` file enables pre-code ADR commits, including `approved-adrs` and approved
   proposals in the design. A `knowledge-base` path enables post-build docs, compared with `base`
   (default branch if omitted). Pass a `verification` report path to fix failed checks first.
-- **Output** · The build report covers criteria, the routine choices decided in the build with
-  their prior art, commits and checks. Returns inline with `done` or writes the report instead
+- **Output** · The build report covers criteria, commits, checks and the routine choices decided
+  in the build. Each is recorded with its prior art as a `Decided:` commit trailer, so a rerun
+  reports earlier ones too. Returns inline with `done` or writes the report instead
   with `done: <output>` when given `output`. Code and tests, ADRs and documentation go into
   separate commits.
 - **Decision** · Which significant choice, design change or unsettled question does the build

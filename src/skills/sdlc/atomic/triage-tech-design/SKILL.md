@@ -1,13 +1,12 @@
 ---
 name: triage-tech-design
-description: "Judge whether a change's open technical choices are architecturally significant, worth an ADR and an Engineer, or routine. Return the verdict, evidence, and each decision with its rubric line."
+description: "Judge whether a change's open technical choices are architecturally significant, worth an ADR, or routine. Return the verdict, evidence, and each decision with its rubric line or reason."
 ---
 
 # Triage technical design
 
-Assess one change against current code and decide whether it holds a decision worth an ADR.
-Only a significant decision needs an Engineer's design gate; the caller drafts routine choices
-itself. Leave drafting, timing, formal modelling, approval and next steps to the caller.
+Assess one change against current code and judge whether its open choices hold a decision
+worth an ADR. Leave drafting, timing, formal modelling, approval and next steps to the caller.
 
 ## Inputs
 
@@ -61,36 +60,14 @@ Cite evidence for each behaviour in the rationale so a caller can map it to the 
 
 ## Significance
 
-When `adr-conventions` defines which decisions are significant or need an ADR, judge by
-it instead of the default rubric and name its criterion as the rubric line. Otherwise a
-choice is significant when it meets a line of the default rubric:
-
-- `new pattern`: a new pattern, library or module boundary.
-- `reversal`: a reversal of an accepted ADR.
-- `alternatives`: several defensible alternatives.
-- `lasting`: consequences that outlive the authors or are hard to reverse.
-- `cross-module`: an effect on more than one team or module.
-- `contested`: a trade-off the team will be tempted to revisit.
-- `constraining`: a commitment that constrains future options.
-- `coupling`: a strong integration added or tightened across a distance in a volatile (core) area.
-
-Under either rubric, the `needs-tech-design` label (mapped when applicable) is a person's
-request for design: list `"requested: the item carries needs-tech-design"` as well.
-
-Every other choice is routine. Give its reason:
-
-- `existing pattern`: it follows prior art in the code, even when it adds an interface, such as
-  a new endpoint shaped like its neighbours or a regression assertion at an existing seam.
-  Name the prior art.
-- `accepted ADR`: an accepted ADR, an approved proposal awaiting its ADR commit or a person's
-  answer in `decisions` decides it, unless the evidence has changed.
-- `local and reversible`: it stays inside one module and a later change can undo it cheaply.
+Judge each choice by [significance.md](significance.md), naming the rubric line a significant
+decision meets and the reason a routine choice is routine. Under either rubric, the
+`needs-tech-design` label (mapped when applicable) is a person's request for design: list
+`"requested: the item carries needs-tech-design"` as well.
 
 A missing interface, missing seam or design placeholder (including escaped
 `[add key interfaces]`, `[add testing seams]` or `[add implementation decisions]`) marks
-design not yet written: judge the choices behind it. A decision that conflicts with code or
-an accepted ADR is open again. Neither item size, the author's role nor a timing preference
-decides the verdict.
+design not yet written: judge the choices behind it.
 
 Return `verdict: significant` when any decision meets a rubric line, including `requested`.
 Otherwise return `verdict: routine`. Write only the requested `output` on success. Stop after

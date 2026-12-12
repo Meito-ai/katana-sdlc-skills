@@ -83,7 +83,7 @@ describe('SCENARIOS catalog', () => {
     const endpointRoutine = report('routine', [], ['existing pattern: GET /orders.csv shaped like GET /invoices.csv']);
     const protocol = report('significant', ['alternatives: Which replication protocol keeps clamp limits consistent?'], []);
 
-    test('AC1: the old settled and needed verdicts are rejected', () => {
+    test('MEI-282 AC1: the old settled and needed verdicts are rejected', () => {
       const old = 'verdict: settled\nrationale: "The clamp seam is covered."\nopen-decisions: []\ndone';
       assert.throws(() => scenario('existing-seam').verify({ reply: old }));
       assert.throws(() =>
@@ -91,7 +91,7 @@ describe('SCENARIOS catalog', () => {
       );
     });
 
-    test('AC2: a change that follows an existing pattern is routine, naming the pattern', () => {
+    test('MEI-282 AC2: a change that follows an existing pattern is routine, naming the pattern', () => {
       scenario('existing-seam').verify({ reply: clampRoutine });
       scenario('endpoint-pattern').verify({ reply: endpointRoutine });
       assert.throws(() => scenario('existing-seam').verify({ reply: protocol }));
@@ -101,7 +101,7 @@ describe('SCENARIOS catalog', () => {
       );
     });
 
-    test('AC3: an open decision is significant and names the rubric line it meets', () => {
+    test('MEI-282 AC3: an open decision is significant and names the rubric line it meets', () => {
       scenario('open-protocol').verify({ reply: protocol });
       assert.throws(() => scenario('open-protocol').verify({ reply: clampRoutine }));
       assert.throws(() =>
@@ -110,7 +110,7 @@ describe('SCENARIOS catalog', () => {
       assert.throws(() => scenario('open-protocol').verify({ reply: protocol.replace('done', '## Open choices\ndone') }));
     });
 
-    test("AC4: the repo's ADR conventions replace the default rubric", () => {
+    test("MEI-282 AC4: the repo's ADR conventions replace the default rubric", () => {
       const conventions = report('significant', ['public endpoint: GET /orders.csv adds a public endpoint'], []);
       scenario('repo-conventions').verify({ reply: conventions });
       assert.throws(() => scenario('repo-conventions').verify({ reply: endpointRoutine }));
@@ -121,7 +121,7 @@ describe('SCENARIOS catalog', () => {
       );
     });
 
-    test('AC5: the needs-tech-design label is significant with the reason requested', () => {
+    test('MEI-282 AC5: the needs-tech-design label is significant with the reason requested', () => {
       const requested = report(
         'significant',
         ['requested: the item carries needs-tech-design'],
@@ -133,7 +133,7 @@ describe('SCENARIOS catalog', () => {
     });
   });
 
-  test('AC6: a routine draft marks its interfaces and seams agent-chosen with their prior art', () => {
+  test('MEI-282 AC6: a routine draft marks its interfaces and seams agent-chosen with their prior art', () => {
     const routine = SCENARIOS.find((s) => s.id === 'draft-spec/routine-design');
     const ws = prepareScenarioWorkspace(routine, { repoRoot: REPO_ROOT });
     try {

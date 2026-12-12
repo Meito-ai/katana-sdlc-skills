@@ -42,7 +42,7 @@
   "intake": {
     "title": "How intake routes work that needs a spec or a breakdown",
     "summary": "Intake surveys once and routes to one flow. A new feature needs a spec, a bug needs reproduction, and a large agreed epic needs smaller issues. A Product Owner (PO) or Engineer validates the feature spec or the proposed breakdown. The agent drafts routine design itself; only a significant decision goes to an Engineer.",
-    "height": 646,
+    "height": 676,
     "panels": [
       {
         "heading": "intake   /   Which flow should run next?",
@@ -76,13 +76,14 @@
       },
       {
         "heading": "Large epic",
-        "bounds": [48, 510, 611, 135],
+        "bounds": [48, 510, 611, 165],
         "steps": [
           [16, 47, 181, "flow", "slice-spec", "Propose slices"],
           [228, 47, 174, "human", "Spec gate", "PO or Engineer"],
           [433, 47, 161, "outcome", "Publish", "Linked issues"]
         ],
-        "arrows": ["M202 84 H222", "M407 84 H427"]
+        "arrows": ["M202 84 H222", "M407 84 H427"],
+        "notes": [[16, 150, "Sent by the level question or check-ready’s slice first"]]
       }
     ],
     "arrows": ["M552 126 V149 H19 V250 H41", "M19 250 V437 H41", "M19 437 V594 H41"]
@@ -271,7 +272,7 @@
           [1770, 58, 586, "check", "Missing criteria or unconfirmed behavior?", "Return to build-up-spec or bug-intake"],
           [18, 190, 316, "check", "Branch setup", "Start or resume the branch"],
           [384, 190, 316, "atomic", "triage-tech-design", "Recheck prior decisions"],
-          [750, 190, 302, "atomic", "draft-design", "Only if significant"],
+          [750, 190, 302, "atomic", "draft-design", "If significant or asked"],
           [1144, 190, 318, "human", "Tech design • Engineer", "Resolve choices and approve"],
           [1512, 190, 366, "outcome", "Approved technical design", "Record in issue or PRD"],
           [1928, 190, 428, "atomic", "build-issue", "Commit tests, code, ADRs and docs"],

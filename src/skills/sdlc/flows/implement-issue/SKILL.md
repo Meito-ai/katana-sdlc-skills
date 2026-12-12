@@ -144,7 +144,7 @@ Done when no non-escalated Important finding stays open (or user chose to open P
 Run `open-pr` with `base`, `title` (issue title + **PR link** ref), `ledger` (highest
 `<run>/review-change-<n>.md`), `verification=<run>/verify-change.md`, `evidence=<run>/evidence/`,
 `output=<run>/open-pr.md`, `closing-reference` (**PR link**), `triage-line`, `design` (inline: the
-approved design if tracker unreachable, and the build report's **Decided in the build**), and
+approved design if tracker unreachable, and the `Decided:` trailers in `git log <base>..HEAD`), and
 `footer` (`Close <id> on merge` when merge cannot auto-close):
 
 - `done: <url>`: report URL.

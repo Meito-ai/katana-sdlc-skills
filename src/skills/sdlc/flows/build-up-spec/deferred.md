@@ -4,17 +4,18 @@
 
 Once requirements are settled, run `triage-tech-design`. Pass `item`
 (scope, expected behaviours, existing design and labels), `decisions`, and any `level`,
-`area-notes`, `prd`, accepted `adrs`, `adr-conventions` (where `AGENTS.md`, `CLAUDE.md` or the
-knowledge base states them) and `label-map`. Recheck after a material scope or criteria change.
-Ask about UX independently and decide issue versus epic last.
+`area-notes`, `prd`, accepted `adrs`, `adr-conventions` (if the repo keeps ADRs) and `label-map`.
+Recheck after a material scope or criteria change. Ask about UX independently and decide issue
+versus epic last.
 
 - **Blocked**: report the reason and stop. Missing product detail goes back to grilling.
 - **`verdict: routine`**: draft the design without asking. Skip the timing question, technical
   questions and design approval. In step 5 pass `design=<tmp>/design/` to `draft-spec`. On its
-  formal-model `decision needed`, ask in grilling, record the answer and rerun. The preview
-  shows each interface and seam as agent-chosen with its prior art, and any open choice in
-  `<tmp>/design/design.md` with its recommendation. Add no `needs-tech-design`. Continue to the
-  spec gate.
+  formal-model `decision needed`, ask in grilling, record the answer and rerun. If
+  `<tmp>/design/design.md` proposes an ADR for a decision absent from `routine-choices`, triage
+  missed a significant decision: handle it as `significant` below. Otherwise the preview shows each interface and seam as agent-chosen with
+  its prior art, and any open choice with its recommendation, which publishing adopts. Add no
+  `needs-tech-design`. Continue to the spec gate.
 - **`verdict: significant`**: explain each significant decision and the rubric line it meets,
   then resolve timing below.
 
