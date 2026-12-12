@@ -155,7 +155,7 @@ if (CHECK) {
 
 const [major, minor] = version.split(".");
 const escapedRepo = repo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const ownEntry = new RegExp(`git:\\s*["']?${escapedRepo}(?:[/"'\\s]|$)`);
+const ownEntry = new RegExp(`^\\s*(?:-\\s+)?git:\\s*["']?(?:https://github\\.com/)?${escapedRepo}(?:[/"'\\s]|$)`);
 // The one-line form, `apm install "<repo>/<subpath>#vX.Y.Z"`: only this repo's
 // pin moves, wherever on the line it sits.
 const ownOneLine = new RegExp(`(?<![\\w./-])(${escapedRepo}(?:/[^\\s"'#]*)?)#v\\d+\\.\\d+\\.\\d+\\b`, "g");
@@ -171,12 +171,12 @@ function findMarkdown(dir) {
 
 for (const doc of [...guides, "AGENTS.md", ...findMarkdown(SKILLS_ROOT)].filter((f) => existsSync(f))) {
   const lines = readFileSync(doc, "utf8").split("\n");
-  let previous = "";
+  let ownDependency = false;
   let changed = false;
 
   lines.forEach((line, i) => {
     let pinned = line.replace(ownOneLine, `$1#v${version}`);
-    if (/^\s*ref:/.test(line) && ownEntry.test(previous)) {
+    if (/^\s*ref:/.test(line) && ownDependency) {
       pinned = pinned
         .replace(/\bv\d+\.\d+\.\d+\b/g, `v${version}`)
         .replace(/\^\d+\.\d+\.\d+\b/g, `^${major}.${minor}.0`);
@@ -191,7 +191,8 @@ for (const doc of [...guides, "AGENTS.md", ...findMarkdown(SKILLS_ROOT)].filter(
         console.log(`✓ ${doc}:${i + 1} -> "${pinned.trim()}"`);
       }
     }
-    if (line.trim()) previous = line;
+    // Marketplace entries put the skill path between the repository URL and ref.
+    if (line.trim() && !/^\s*(?:path:|#)/.test(line)) ownDependency = ownEntry.test(line);
   });
 
   if (changed) writeFileSync(doc, lines.join("\n"));

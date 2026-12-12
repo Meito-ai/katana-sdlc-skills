@@ -120,7 +120,7 @@ function fixture(t) {
     'Read `targets` and return `done: <output>` with `output`.',
     '<!-- atomic-contracts:end -->',
   ].join('\n'));
-  return { read, write, run };
+  return { cwd, read, write, run };
 }
 
 describe('catalog and contract guide', () => {
@@ -131,6 +131,7 @@ describe('catalog and contract guide', () => {
     assert.equal(run().status, 0);
     const readme = read('README.md');
     const guide = read('docs/atomic-skills.md');
+    assert.match(guide, /^## \[`wsjf`\]\([^)]+\)\n<!-- stamp: [0-9a-f]+ -->$/m);
     assert.equal(run('--stamp').status, 0);
     assert.equal(read('docs/atomic-skills.md'), guide);
     assert.equal(read('README.md'), readme);
@@ -185,4 +186,44 @@ test('rejects a second catalog even if the first one is still in sync', (t) => {
   const result = run();
   assert.equal(result.status, 1);
   assert.match(result.stderr, /README.md.*catalog:start/);
+});
+
+test('each catalog entry names its own sibling requirements', (t) => {
+  const { cwd, write, read, run } = fixture(t);
+  const flow = 'src/skills/sdlc/flows/intake';
+  const adapter = 'src/skills/sdlc/adapters/issue-tracker';
+  mkdirSync(join(cwd, flow), { recursive: true });
+  mkdirSync(join(cwd, adapter), { recursive: true });
+  write(flow + '/SKILL.md', '# Intake\n\n## Requirements\n\n- **`issue-tracker`**\n');
+  write(adapter + '/SKILL.md', '# Issue tracker\n');
+  const catalog = read('README.md').replace('<!-- catalog:start -->', [
+    '<!-- catalog:start -->',
+    '- **[`intake`](./src/skills/sdlc/flows/intake)** Flow · Routes requests.',
+    '- **[`issue-tracker`](./src/skills/sdlc/adapters/issue-tracker)** Adapter · Reads tracker items.',
+  ].join('\n'));
+  write('README.md', catalog);
+  const result = run('--stamp');
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /intake.*issue-tracker/);
+  write('README.md', catalog.replace('Routes requests.', 'Uses `issue-tracker`.'));
+  assert.equal(run('--stamp').status, 0);
+  assert.equal(run().status, 0);
+});
+
+test('requires a license per adapted project even when several share a license', (t) => {
+  const { write, read, run } = fixture(t);
+  write(WSJF + '/SKILL.md', ATOMIC_SKILL_MD().replace('name: wsjf', [
+    'name: wsjf',
+    'metadata:',
+    '  adapted-from: "https://github.com/mattpocock/skills; https://github.com/anthropics/claude-code-security-review"',
+    '  adapted-license: "MIT, Matt Pocock; MIT, Anthropic"',
+  ].join('\n')));
+  const guide = read('docs/atomic-skills.md').replace('Read',
+    'Adapted from `mattpocock/skills` (MIT) and `anthropics/claude-code-security-review`. Read');
+  write('docs/atomic-skills.md', guide);
+  const result = run('--stamp');
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /wsjf.*anthropics\/claude-code-security-review.*MIT/);
+  write('docs/atomic-skills.md', guide.replace('review`.', 'review` (MIT).'));
+  assert.equal(run('--stamp').status, 0);
 });

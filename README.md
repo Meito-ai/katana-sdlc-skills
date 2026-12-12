@@ -140,7 +140,8 @@ to a published `ready-for-agent` issue with severity, regression criteria and th
 A failed reproduction or missing evidence prompts one numbered inquiry. Supply the input and
 expected output to retry. If you choose to proceed with gaps, or nobody is present, the flow
 records triage notes and `needs-info`. Reply and rerun `/bug-intake <id>`. Only a person can
-confirm that the behavior was intended. The flow then closes the report as `wontfix`.
+confirm that the behavior was intended. For an existing tracker item, the flow records the reason
+and closes it as `wontfix`. For a free-text report, it stops and explains why.
 
 ### From issue to reviewed PR
 
@@ -175,7 +176,8 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 
 ### Set up a workspace
 
-- **[`setup-katana-skills`](./src/skills/setup-katana-skills)** <!-- stamp: 1eb27868a408 --> Setup · Installs your picks and records the tracker, checks and conventions you approve.
+- **[`setup-katana-skills`](./src/skills/setup-katana-skills)** <!-- stamp: 1eb27868a408 --> Setup · Installs your picks and records the checks and conventions you approve.
+  Uses `issue-tracker` for tracker setup and `bare-clone-workflow` if you choose a bare clone.
 - **[`setup-factory-repo`](./src/skills/setup-factory-repo)** <!-- stamp: c2f61493ae1a --> Setup · Moves shared instructions and skills into a team repo with local commits after approval. Interview adapted from `mattpocock/skills` (MIT).
 - **[`clone-code-repos`](./src/skills/clone-code-repos)** <!-- stamp: d71464e947ec --> Setup · Reads the factory’s pointers and clones missing repos beside it. Interview adapted from `mattpocock/skills` (MIT).
 - **[`issue-tracker`](./src/skills/sdlc/adapters/issue-tracker)** <!-- stamp: 3f550ea84233 --> Adapter · Translates flow operations into reads and writes for Linear, GitHub, Jira, GitLab or a custom tracker.
@@ -193,7 +195,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 ### Specify and prioritize
 
 - **[`build-up-spec`](./src/skills/sdlc/flows/build-up-spec)** <!-- stamp: ee6b95d2ebef --> Flow · Turns an idea into an approved issue or an epic with a product requirements document (PRD).
-  Needs `survey-area`, `draft-spec`, `draft-design`, `outcome-framing`, `wsjf`, `slice-spec` and `issue-tracker`. Can hand bugs to `bug-intake`. Installs `grilling` from `mattpocock/skills` at `^1.3.2` and adapts its triage work (MIT).
+  Needs `survey-area`, `draft-spec`, `draft-design`, `outcome-framing`, `wsjf`, `slice-spec` and `issue-tracker`. Can hand bugs to `bug-intake`. Installs `grilling` from `mattpocock/skills` at `^1.3.2`. Adapted from `triage` in `mattpocock/skills` (MIT).
 - **[`draft-spec`](./src/skills/sdlc/atomic/draft-spec)** <!-- stamp: ce3b6f69bffb --> [Atomic](./docs/atomic-skills.md#draft-spec) · Writes an issue or epic from decisions, flags missing facts and proposes labels.
 - **[`draft-design`](./src/skills/sdlc/atomic/draft-design)** <!-- stamp: 6ed0bbc9db59 --> [Atomic](./docs/atomic-skills.md#draft-design) · Checks for a settled design or drafts interfaces, test boundaries and open choices.
 - **[`outcome-framing`](./src/skills/sdlc/atomic/outcome-framing)** <!-- stamp: d600d2f94337 --> [Atomic](./docs/atomic-skills.md#outcome-framing) · Rewrites an epic around a beneficiary and a measurable outcome.
@@ -234,7 +236,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 <!-- stats:start -->
 
 **27** published skills, including **15** atomic skills.
-**425** offline tests passed in the full suite.
+**428** offline tests passed in the full suite.
 
 **Evaluation inventory** · **16** scenarios across **5** skills. Listing scenarios does not run a model.
 

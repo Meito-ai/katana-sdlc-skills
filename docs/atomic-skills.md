@@ -31,7 +31,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 
 <!-- atomic-contracts:start -->
 
-## [`survey-area`](../src/skills/sdlc/atomic/survey-area) <!-- stamp: 4fa1c9522ed6 -->
+## [`survey-area`](../src/skills/sdlc/atomic/survey-area)
+<!-- stamp: 4fa1c9522ed6 -->
 
 - **Inputs** · Pass the **`item`** with its context. Supply a `knowledge-base` file or directory
   for vocabulary and decisions, and `expected` to search for existing behavior.
@@ -40,7 +41,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Blocked** · An empty `item`.
 - **Credit** · Adapted from `triage` in `mattpocock/skills` (MIT).
 
-## [`triage-request`](../src/skills/sdlc/atomic/triage-request) <!-- stamp: edaafdbedd45 -->
+## [`triage-request`](../src/skills/sdlc/atomic/triage-request)
+<!-- stamp: edaafdbedd45 -->
 
 - **Inputs** · Supply **`input`** and **`origin`** (`text`, `report` or `tracker`). Pass `candidates`
   with id, title, state and body. An empty list means the search found none. Omit it when no search
@@ -48,13 +50,15 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Output** · The inline report starts with `Route:` (`answer`, `bug`, `feature`, `slice`, `ready`
   or `duplicate`), then `Goal:`, `Next:`, `Kind:`, `Duplicate of:`, `Readiness:`, `Tracker search:`
   and evidence naming the deciding rule. Ends `done`, or `done: <output>` if `output` saves a copy.
-- **Decision** · Does the requester want an answer or a change? Does the report describe something
-  broken or ask for something new?
+- **Decision** · Use the exact question as the key in `decisions`. It is either
+  `Does the requester want an answer or a change?` or
+  `Does this report something broken or ask for something new?`
 - **Blocked** · `origin is malformed`, `item is closed`, `no open child`, `needs ui design`
   or `open blocker <id>`.
 - **Credit** · Adapted from `triage` in `mattpocock/skills` (MIT).
 
-## [`reproduce-bug`](../src/skills/sdlc/atomic/reproduce-bug) <!-- stamp: 249478cb659f -->
+## [`reproduce-bug`](../src/skills/sdlc/atomic/reproduce-bug)
+<!-- stamp: 249478cb659f -->
 
 - **Inputs** · Give a **`restatement`** with steps, expected and actual behavior and environment.
   Add `area-notes` and `decisions` for findings or answers from earlier attempts.
@@ -65,7 +69,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   otherwise `done`, for every outcome.
 - **Credit** · Adapted from `triage` in `mattpocock/skills` (MIT).
 
-## [`check-ready`](../src/skills/sdlc/atomic/check-ready) <!-- stamp: 9028d6ceef96 -->
+## [`check-ready`](../src/skills/sdlc/atomic/check-ready)
+<!-- stamp: 9028d6ceef96 -->
 
 - **Inputs** · Pass **`item`** (issue, childless epic or free text), plus any `prd`, `area-notes`,
   `reproduction`, `decisions` and custom `label-map`. List `blockers` one per line as `<id>: open`
@@ -79,7 +84,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Blocked** · `slice first`, `needs spec`, `needs reproduction`, `open blocker <id>`,
   `placeholder in criteria`, `needs-info`, `needs ui design` or `unconfirmed current behaviour`.
 
-## [`draft-spec`](../src/skills/sdlc/atomic/draft-spec) <!-- stamp: ce3b6f69bffb -->
+## [`draft-spec`](../src/skills/sdlc/atomic/draft-spec)
+<!-- stamp: ce3b6f69bffb -->
 
 - **Inputs** · Pass **`level`** (`issue` or `epic`) and **`decisions`**. Add `area-notes`,
   `restatement`, supporting file paths in `sources`, an existing card or issue in `current` and
@@ -87,7 +93,9 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   Pass comma-separated `current-labels` and `available-labels` and custom `label-map` as needed.
 - **Issue only** · Supply either `reproduction` for a bug (with `triage-notes` when unconfirmed)
   or `slice` for an approved child, never both. Bugs take `type` of `bug`, slices take none.
-  For a child, supply `parent-prd` and `links` in the form `Epic: <link> · Spec: <link>`.
+  For a child with a parent PRD, supply `parent-prd` and set `links` to `Epic: <link> · Spec: <link>`.
+  [Without a PRD](../src/skills/sdlc/flows/slice-spec/no-prd.md), omit `parent-prd`, set `links` to
+  `Epic: <link>` and leave `Spec:` and `Covers:` off the ticket.
 - **Epic only** · Supply `current-prd` when revising requirements. Set `epic-label` to `no` for a
   native epic type, otherwise it defaults to `yes`.
 - **Outputs** · **`output`** holds the issue or epic card. The `prd` file is required for an epic
@@ -100,7 +108,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   `reproduction and slice both passed` or `draft-design: <reason>`.
 - **Dependency** · Needs `draft-design` for design work.
 
-## [`draft-design`](../src/skills/sdlc/atomic/draft-design) <!-- stamp: 6ed0bbc9db59 -->
+## [`draft-design`](../src/skills/sdlc/atomic/draft-design)
+<!-- stamp: 6ed0bbc9db59 -->
 
 - **Inputs** · Pass **`item`**, with `level` of `issue` (default) or `epic`. Add `prd`, `area-notes`,
   `adrs` paths, `label-map`, `decisions` and modeling `tool` (default TLA+).
@@ -113,7 +122,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Blocked** · `missing model`, `missing codebase-design` or `no checker for <tool>`.
 - **Dependency** · Installs `codebase-design` from `mattpocock/skills` at `^1.3.2`.
 
-## [`outcome-framing`](../src/skills/sdlc/atomic/outcome-framing) <!-- stamp: d600d2f94337 -->
+## [`outcome-framing`](../src/skills/sdlc/atomic/outcome-framing)
+<!-- stamp: d600d2f94337 -->
 
 - **Inputs** · Pass one **`epic`**, title first and description below, plus any `decisions`.
 - **Output** · **`output`** records the type, value level, rewritten title and card, measurable
@@ -122,7 +132,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Decision** · Which type applies or who benefits? Resolve one choice per run.
 - **Blocked** · An empty `epic`.
 
-## [`wsjf`](../src/skills/sdlc/atomic/wsjf) <!-- stamp: babd31321f18 -->
+## [`wsjf`](../src/skills/sdlc/atomic/wsjf)
+<!-- stamp: babd31321f18 -->
 
 - **Inputs** · Supply **`level`** (`epic` or `issue`), **`today`** (`YYYY-MM-DD`), **`targets`**
   and **`reference-items`**. The last two are JSON files containing arrays of objects with
@@ -133,7 +144,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Blocked** · `missing reference items` for an absent or empty list, or
   `<input> is malformed: <why>`, including a target that is a task without independent value.
 
-## [`draft-slices`](../src/skills/sdlc/atomic/draft-slices) <!-- stamp: 6142ef701920 -->
+## [`draft-slices`](../src/skills/sdlc/atomic/draft-slices)
+<!-- stamp: 6142ef701920 -->
 
 - **Inputs** · Pass the epic **`card`**. Add `prd`, existing `children`, `area-notes` and edits
   in `decisions`. Without a PRD the skill derives provisional requirements from the card.
@@ -141,7 +153,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   children. Uncovered requirements stay visible for the caller even on `done: <output>`.
 - **Credit** · Adapted from `to-tickets` in `mattpocock/skills` (MIT).
 
-## [`build-issue`](../src/skills/sdlc/atomic/build-issue) <!-- stamp: 2969d5bcc8cc -->
+## [`build-issue`](../src/skills/sdlc/atomic/build-issue)
+<!-- stamp: 2969d5bcc8cc -->
 
 - **Inputs** · Supply the approved **`issue`** and **`checks`** (typecheck, single-test-file and
   full-suite commands). Add `prd`, `design`, accepted `adrs` paths and `decisions`. An
@@ -155,9 +168,10 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   Resume from the existing commits after answering.
 - **Blocked** · `missing <skill>`, `uncommitted changes` or `checks fail: <check>`.
 - **Dependencies and credit** · Installs `tdd` and `diagnosing-bugs` from `mattpocock/skills`
-  at `^1.3.2`. Adapted from that project’s `implement` (MIT).
+  at `^1.3.2`. Adapted from `implement` in `mattpocock/skills` (MIT).
 
-## [`verify-change`](../src/skills/sdlc/atomic/verify-change) <!-- stamp: 110225a0e7dc -->
+## [`verify-change`](../src/skills/sdlc/atomic/verify-change)
+<!-- stamp: 110225a0e7dc -->
 
 - **Inputs** · The host’s Katana instructions must supply `Checks:`. Optional `Mutation:` and
   `E2E:` lines configure extra checks. Use `base` for the mutation diff, otherwise the default
@@ -168,7 +182,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   Failures and gaps still yield `done: <output>`.
 - **Blocked** · `missing Checks line` or `uncommitted changes`.
 
-## [`review-change`](../src/skills/sdlc/atomic/review-change) <!-- stamp: 8c26c3c2c8ea -->
+## [`review-change`](../src/skills/sdlc/atomic/review-change)
+<!-- stamp: 8c26c3c2c8ea -->
 
 - **Inputs** · Supply **`base`** and a **`verification`** report file stamped with `HEAD`.
   Pass `issue` or `prd` for a spec review (skipped without either), and paths to `adrs` and
@@ -184,7 +199,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Credits** · Adapted from `code-review` in `mattpocock/skills` (MIT), the code review plugin
   in `anthropics/claude-plugins-official` (Apache-2.0) and `anthropics/claude-code-security-review` (MIT).
 
-## [`address-findings`](../src/skills/sdlc/atomic/address-findings) <!-- stamp: 2312ef27d6f2 -->
+## [`address-findings`](../src/skills/sdlc/atomic/address-findings)
+<!-- stamp: 2312ef27d6f2 -->
 
 - **Inputs** · Pass the latest review **`ledger`** file. Add `issue`, paths to `adrs` and
   `standards`, and `checks` for the touched code. Omitting checks permits unchecked fix
@@ -195,7 +211,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Blocked** · `malformed ledger` or `uncommitted changes`.
 - **Dependency** · Needs `review-change` for the ledger format.
 
-## [`open-pr`](../src/skills/sdlc/atomic/open-pr) <!-- stamp: 2269438abbc2 -->
+## [`open-pr`](../src/skills/sdlc/atomic/open-pr)
+<!-- stamp: 2269438abbc2 -->
 
 - **Inputs** · Pass **`base`**, **`title`**, the last review **`ledger`** file and the final
   **`verification`** report file. Add `closing-reference`, a design or trivial-change
@@ -212,7 +229,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   On `visual-pr: <reason>`, an existing PR stays open or file-only mode leaves the text without the visual.
 - **Dependencies** · Needs `review-change` for its ledger parser. The visual step is optional.
 
-## [`visual-pr`](../src/skills/sdlc/atomic/visual-pr) <!-- stamp: d144dead02ff -->
+## [`visual-pr`](../src/skills/sdlc/atomic/visual-pr)
+<!-- stamp: d144dead02ff -->
 
 - **PR mode** · Supply a GitHub PR number as `pr` or omit both arguments for the current
   branch’s PR. The PR must exist and the pushed head must match local `HEAD`. Authenticated

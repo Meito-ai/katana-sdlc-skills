@@ -275,8 +275,8 @@
 <text x="950" y="366" font-size="20" font-weight="bold">Important findings open?</text>
 <text x="950" y="391" font-size="18">Or a new decision implemented?</text>
 <rect class="check" x="442" y="340" width="406" height="64" rx="16" stroke-width="2"/>
-<text x="454" y="366" font-size="20" font-weight="bold">Evidence current?</text>
-<text x="454" y="391" font-size="18">Verify again if HEAD changed</text>
+<text x="454" y="366" font-size="20" font-weight="bold">Report has evidence for HEAD?</text>
+<text x="454" y="391" font-size="18">Check even if no code changed</text>
 <rect class="atomic" x="18" y="340" width="330" height="64" rx="10" stroke-width="2"/>
 <text x="30" y="366" font-size="20" font-weight="bold">open-pr</text>
 <text x="30" y="391" font-size="18">Push and open or refresh</text>

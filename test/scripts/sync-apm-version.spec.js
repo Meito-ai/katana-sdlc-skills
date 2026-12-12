@@ -275,3 +275,24 @@ describe('sync-apm-version one-line install examples', () => {
     assert.equal(read(repo, 'AGENTS.md'), ONE_LINE_EXAMPLE);
   });
 });
+
+test('checks marketplace URL, path and ref examples without repinning unrelated entries', () => {
+  const repo = createRepo('0.3.0');
+  run(repo);
+  mkdirSync(join(repo, 'docs'));
+  const example = [
+    '    - git: https://github.com/Meito-ai/katana-sdlc-skills',
+    '      path: src/skills/setup-katana-skills',
+    '      ref: v0.0.1',
+    '    - git: https://github.com/Meito-ai/katana-sdlc-skills-extra',
+    '      path: src/skills/other',
+    '      ref: v0.0.1',
+  ].join('\n');
+  writeFileSync(join(repo, 'docs/setup.md'), example);
+  const result = run(repo, '--check');
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /docs\/setup.md:3/);
+  assert.equal(run(repo).status, 0);
+  assert.equal(read(repo, 'docs/setup.md'), example.replace('v0.0.1', 'v0.3.0'));
+  assert.equal(run(repo, '--check').status, 0);
+});

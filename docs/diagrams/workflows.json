@@ -222,7 +222,7 @@
           [1928, 340, 428, "atomic", "verify-change", "Check criteria and collect evidence"],
           [1450, 340, 390, "atomic", "review-change", "Review code and record findings"],
           [938, 340, 414, "check", "Important findings open?", "Or a new decision implemented?"],
-          [442, 340, 406, "check", "Evidence current?", "Verify again if HEAD changed"],
+          [442, 340, 406, "check", "Report has evidence for HEAD?", "Check even if no code changed"],
           [18, 340, 330, "atomic", "open-pr", "Push and open or refresh"],
           [18, 454, 330, "atomic", "visual-pr", "GitHub only, if installed"],
           [442, 454, 406, "atomic", "verify-change", "Refresh final evidence"],

@@ -7,6 +7,11 @@ import { findSkills } from "./sync-readme.js";
 
 const source = "docs/diagrams/workflows.json";
 const diagrams = JSON.parse(readFileSync(source, "utf8"));
+// Decode the positional map format once for both rendering and coverage checks.
+for (const panel of diagrams.map.panels) {
+  panel.steps = panel.steps.map(([x, y, width, role, action, caption]) => ({ x, y, width, role, action, caption }));
+}
+
 const xml = (text) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
 // Shape, border and captions supplement the colors from the workflow sketch.
@@ -40,7 +45,7 @@ function box(role, x, y, width, height, radius = 0) {
   return `<rect class="${role}" x="${x}" y="${y}" width="${width}" height="${height}" rx="${radius}" stroke-width="2"/>`;
 }
 
-function step(x, y, width, role, action, caption, compact = false) {
+function step({ x, y, width, role, action, caption }, compact = false) {
   const radius = { flow: 0, utility: 0, atomic: 10, outcome: 24, external: 10, human: 6, check: 16 }[role];
   return [
     box(role, x, y, width, compact ? 74 : 64, radius),
@@ -58,10 +63,10 @@ function connectors({ arrows, notes = [] }) {
 
 function lane([heading, ...steps], index) {
   const content = [box("flow", 1, 1, 658, 134), label(16, 34, heading, 23, true)];
-  steps.forEach((node, i) => {
+  steps.forEach(([role, action, caption], i) => {
     const x = 16 + 222 * i;
     if (i) content.push(connectors({ arrows: [`M${x - 32} 84 h25`] }));
-    content.push(step(x, 47, 184, ...node, true));
+    content.push(step({ x, y: 47, width: 184, role, action, caption }, true));
   });
   return `<g transform="translate(0 ${index * 148})">\n${content.join("\n")}\n</g>`;
 }
@@ -71,7 +76,7 @@ function panel({ heading, hint, bounds: [x, y, width, height], steps, arrows, no
     box("flow", 0, 0, width, height),
     label(18, 34, heading, 26, true),
     hint ? label(310, 33, hint, 20) : "",
-    ...steps.map((node) => step(...node)),
+    ...steps.map((node) => step(node)),
     connectors({ arrows, notes }),
   ];
   return `<g transform="translate(${x} ${y})">\n${content.join("\n")}\n</g>`;
@@ -108,7 +113,7 @@ for (const name of ["lifecycle", "models", "intake", "implementation", "map"]) {
   const svg = render(diagrams[name]);
   if (name === "map") {
     const labels = new Set(diagrams.map.panels.flatMap(({ heading, steps }) =>
-      [heading, ...steps.map(([, , , , action]) => action)]
+      [heading, ...steps.map(({ action }) => action)]
     ));
     for (const skill of findSkills("src/skills/sdlc")) {
       if (labels.has(basename(skill))) continue;

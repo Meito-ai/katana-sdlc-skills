@@ -5,17 +5,21 @@ import { dirname, join, normalize } from "node:path";
 export const guides = ["README.md", "docs/setup.md", "docs/atomic-skills.md", "docs/orchestration.md"];
 
 // Keep line numbers for diagnostics, ignoring examples inside fenced code blocks.
-function prose(file) {
+export function outsideFences(lines) {
   let fence;
-  return readFileSync(file, "utf8").split(/\r?\n/).map((line) => {
+  return lines.map((line) => {
     const ticks = line.match(/^\s*(`{3,}|~{3,})/)?.[1];
     if (fence) {
       if (ticks?.startsWith(fence) && line.trim() === ticks) fence = null;
       return "";
     }
     if (ticks) fence = ticks;
-    return ticks ? "" : line.replace(/<!--.*?-->/g, "");
+    return ticks ? "" : line;
   });
+}
+
+function prose(file) {
+  return outsideFences(readFileSync(file, "utf8").split(/\r?\n/)).map((line) => line.replace(/<!--.*?-->/g, ""));
 }
 
 // GitHub-style anchors for the ATX headings used in these guides.

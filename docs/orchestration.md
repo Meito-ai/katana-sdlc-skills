@@ -57,11 +57,21 @@ punctuation. Other nonblank lines that don't match the format yield `blocked: de
 Read `Outcome:` in the review ledger, even when the result is `done: <path>`.
 
 - `accepted` lets the runner proceed to final verification and the PR.
-- `revision needed` calls for `address-findings` with the review ledger and a new output path.
-  Verify the new commit. Rerun `review-change` with `since` set to the previous reviewed commit
-  and `ledger` set to the **addressed** ledger. Write a fresh review ledger.
-- `decision needed` sends the flagged findings to a person. Carry their answers into the build,
-  verify again and have the next review check the changes.
+- `revision needed` starts a fix round.
+- `decision needed` sends each new flagged finding to a person. Record the choice against the
+  finding ID, update the approved design and pass the answer via `decisions` to `build-issue`.
+  After the build, run a fix round for the same ledger.
+
+For each fix round, run `address-findings` on the review ledger with a fresh output path.
+It marks decision findings `escalated`. Run `verify-change` for the current commit, then
+`review-change` with `since` set to the previous reviewed commit and `ledger` set to the
+**addressed** ledger. Save the new review ledger and commit ID together.
+
+Escalated findings stay open, so `Outcome:` can remain `decision needed`. Check IDs against
+the choices already recorded. Ask only about new decisions. If other important findings
+remain, continue the fix rounds. Otherwise disclose the settled escalations and choices in the PR.
+Before opening it, rerun verification with evidence unless the report already contains evidence
+for `HEAD`. A round that changed no code can still replace the report with one without evidence.
 
 The runner sets the retry limit. The local implementation flow allows three fix rounds before
 asking a person whether to change approach or disclose remaining important findings in the PR.
@@ -104,6 +114,7 @@ factory repo. Katana supplies the skills. This example starts each build in a fr
    foreman asks a person, updates the decisions comment with the answer and their handle,
    and restarts the build stage at step 1. On `blocked`, route to `end` and report the reason.
 5. **Review.** Map the ledger outcomes `accepted`, `revision needed` and `decision needed` to
-   `accepted`, `revision_needed` and `human_decision_needed` respectively. Use `open-pr` in
+   `accepted`, `revision_needed` and `human_decision_needed` respectively, accounting for
+   [settled escalations](#review-and-prs) before routing. Once ready, use `open-pr` in
    description-only mode and Warp's GitHub tools to open or update the PR. Publish the ledger
    as a PR comment and edit it in place on subsequent rounds.

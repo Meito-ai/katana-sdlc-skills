@@ -15,7 +15,7 @@ test('checks local links, image paths and section fragments across the README an
     '```md', '[example](ignored)', '```',
   ].join('\n'));
   writeFileSync(join(root, 'docs/setup.md'), '## Pick `skills`\n[back](../README.md#katana)\n![lost](gone.svg)');
-  writeFileSync(join(root, 'docs/atomic-skills.md'), '## [`draft-spec`](../README.md) <!-- stamp: abc -->');
+  writeFileSync(join(root, 'docs/atomic-skills.md'), '## [`draft-spec`](../README.md)\n<!-- stamp: abc -->');
   writeFileSync(join(root, 'docs/orchestration.md'), '[contract](atomic-skills.md#draft-spec)');
   const errors = checkLinks(root);
   assert.equal(errors.length, 4, errors.join('\n'));

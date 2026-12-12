@@ -458,13 +458,16 @@ for binding, persistence and re-entry. Keep agent operating instructions here.
    Katana skills they call, conditional dependencies, upstream selections and credits here.
 2. Give each atomic skill one heading between `<!-- atomic-contracts:start -->` and
    `<!-- atomic-contracts:end -->` in `docs/atomic-skills.md`. Open it with
-   ``## [`name`](../src/skills/sdlc/atomic/name) <!-- stamp: HASH -->``.
+   ``## [`name`](../src/skills/sdlc/atomic/name)``. Put `<!-- stamp: HASH -->` on the next
+   line so GitHub generates the expected heading anchor.
    Read the shipped Inputs, Outputs, Results and procedure. Document every binding, required and
    conditional inputs, combinations a caller must avoid, outputs written on failure, and every
    possible result. Include called skills, upstream requirements and credits.
 3. In the detailed entry, name upstream repositories, refs and selected skills from the skill's
    own `apm.yml` in backticks. Credit each adapted project by owner/repo and license from its
-   frontmatter. Check the setup selection rules and workflow examples for the same change.
+   frontmatter, pairing each source and license as `` `owner/repo` (MIT) ``. Name sibling skills
+   from the Requirements section in backticks. Check the setup selection rules and workflow
+   examples for the same change.
 4. Review changed entries before running `npm run readme:stamp`. It writes stamps in both files.
    Each hashes the description, dependencies and any Inputs, Outputs and Results sections.
    A matching stamp cannot prove the prose is accurate. Review the body and sibling files too.

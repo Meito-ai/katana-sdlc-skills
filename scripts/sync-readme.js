@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { outsideFences } from "./guides.js";
 
 export const SKILLS_ROOT = "src/skills";
 export const SDLC_ROOT = "src/skills/sdlc";
@@ -36,18 +37,8 @@ export function sectionOf(markdown, title, level = 2) {
   const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const startPattern = new RegExp(`^${hashes} ${escaped}[ \\t]*$`);
   const stopPattern = new RegExp(`^#{1,${level}} `);
-  let fence = null;
   let start = -1;
-  for (let i = 0; i < lines.length; i += 1) {
-    const fenceMatch = lines[i].match(/^\s*(`{3,}|~{3,})/);
-    if (fenceMatch) {
-      if (!fence) fence = { char: fenceMatch[1][0], len: fenceMatch[1].length };
-      else if (fenceMatch[1][0] === fence.char && fenceMatch[1].length >= fence.len && /^\s*(`+|~+)\s*$/.test(lines[i])) {
-        fence = null;
-      }
-      continue;
-    }
-    if (fence) continue;
+  for (const [i, line] of outsideFences(lines).entries()) {
     if (start === -1) {
       if (startPattern.test(lines[i])) start = i + 1;
     } else if (stopPattern.test(lines[i])) {
@@ -105,12 +96,14 @@ function dependenciesOf(apmYml) {
 const catalog = {
   file: "README.md",
   marker: "catalog",
+  stampSeparator: " ",
   entry: /^(- \*\*\[`([^`]+)`\]\(\.\/(src\/skills\/[^)\s]+)\)\*\*)(?:[ \t]*<!-- stamp: ([^\s>]+) -->)?/gm,
 };
 const contracts = {
   file: "docs/atomic-skills.md",
   marker: "atomic-contracts",
-  entry: /^(## \[`([^`]+)`\]\(\.\.\/(src\/skills\/[^)\s]+)\))(?:[ \t]*<!-- stamp: ([^\s>]+) -->)?/gm,
+  stampSeparator: "\n",
+  entry: /^(## \[`([^`]+)`\]\(\.\.\/(src\/skills\/[^)\s]+)\))(?:\r?\n<!-- stamp: ([^\s>]+) -->)?$/gm,
 };
 
 function readSkill(path) {
@@ -122,13 +115,21 @@ function readSkill(path) {
 
 // Credits and dependency declarations belong with the detailed entry. Atomic skills
 // keep those details in the guide, other skills in the catalog.
-function requiredDetails({ markdown, apm }) {
+function requiredCredits(markdown) {
   const metadata = frontmatterOf(markdown);
   const source = metadata.match(/^\s*adapted-from:\s*(.*)$/m)?.[1] ?? "";
   const license = metadata.match(/^\s*adapted-license:\s*(.*)$/m)?.[1] ?? "";
+  const projects = [...source.matchAll(/github\.com\/([\w.-]+\/[\w.-]+)/g)];
+  const ids = [...license.matchAll(/(?:^["']?|;\s+)([\w.-]+),/g)];
+  return projects.map(([, repo], index) => `${repo} (${ids[index]?.[1] ?? "missing license in SKILL.md"})`);
+}
+
+function requiredDependencies({ markdown, apm }, skills) {
   const details = new Set();
-  for (const [, repo] of source.matchAll(/github\.com\/([\w.-]+\/[\w.-]+)/g)) details.add(repo);
-  for (const [, id] of license.matchAll(/(?:^["']?|;\s+)([\w.-]+),/g)) details.add(id);
+  const requirements = sectionOf(markdown, "Requirements") ?? "";
+  for (const [token, name] of requirements.matchAll(/`([a-z0-9-]+)`/g)) {
+    if (skills.some((skill) => skill.name === name)) details.add(token);
+  }
 
   // The skill manifests pin an upstream repo and select skills by folder path.
   const dependencies = dependenciesOf(apm);
@@ -167,11 +168,15 @@ function checkDocument(doc, skills, stamp) {
     if (!stamp && hash !== skill.hash) problems.push(`${doc.file}: ${path} has ${hash ? "a stale stamp" : "no stamp"}.`);
     if (doc === contracts || !path.startsWith(`${ATOMIC_ROOT}/`)) {
       const content = body.slice(match.index + line.length, entries[i + 1]?.index);
-      for (const token of requiredDetails(skill)) {
-        if (!content.includes(token)) problems.push(`${doc.file}: ${name} is missing a credit or dependency. Include ${token}.`);
+      const prose = content.replaceAll("`", "").replace(/\s+/g, " ");
+      for (const credit of requiredCredits(skill.markdown)) {
+        if (!prose.includes(credit)) problems.push(`${doc.file}: ${name} is missing a credit. Include ${credit}.`);
+      }
+      for (const token of requiredDependencies(skill, skills)) {
+        if (!content.includes(token)) problems.push(`${doc.file}: ${name} is missing a dependency. Include ${token}.`);
       }
     }
-    updated += body.slice(cursor, match.index) + head + ` <!-- stamp: ${skill.hash} -->`;
+    updated += body.slice(cursor, match.index) + head + doc.stampSeparator + `<!-- stamp: ${skill.hash} -->`;
     cursor = match.index + line.length;
   }
   for (const { path } of skills) {
