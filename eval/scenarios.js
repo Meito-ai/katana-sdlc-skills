@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
 import { parseLedger } from '../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs';
@@ -121,12 +121,76 @@ function parseLabelsJson(reply) {
   return JSON.parse(section[1]);
 }
 
-function assertDesignVerdict(reply, expected) {
-  const [verdict, rationale, gaps, result] = reply.trim().split(/\r?\n/);
+/** The default rubric lines `triage-tech-design` names a significant decision by. */
+const DEFAULT_RUBRIC = ['new pattern', 'reversal', 'alternatives', 'lasting', 'cross-module', 'contested', 'constraining', 'coupling', 'requested'];
+const ROUTINE_REASONS = ['existing pattern', 'accepted ADR', 'local and reversible'];
+
+function parseReportList(line, key) {
+  const match = new RegExp(`^${key}: (\\[.*\\])$`).exec(line ?? '');
+  assert.ok(match, `expected "${key}: [...]", got ${JSON.stringify(line)}`);
+  const entries = JSON.parse(match[1]);
+  assert.ok(entries.every((entry) => typeof entry === 'string'), `${key} must list quoted strings`);
+  return entries;
+}
+
+/** Splits each `<name>: <text>` entry and checks that its name is one of `names`. */
+function namedEntries(entries, key, names) {
+  return entries.map((entry) => {
+    const name = names.find((candidate) => entry.startsWith(`${candidate}: `));
+    assert.ok(name, `${key} entry must start with one of ${names.join(', ')}: ${JSON.stringify(entry)}`);
+    return name;
+  });
+}
+
+/**
+ * Checks a `triage-tech-design` reply: four report lines, then `done`. A routine verdict lists no
+ * significant decision; a significant one names the rubric line (`rubric`) each decision meets.
+ * Returns the parsed lists so a scenario can check what they name.
+ */
+function assertDesignReport(reply, expected, { rubric = DEFAULT_RUBRIC } = {}) {
+  const lines = reply.trim().split(/\r?\n/);
+  assert.equal(lines.length, 5, 'expected four report lines and done');
+  const [verdict, rationale, significantLine, routineLine, result] = lines;
   assert.equal(verdict, `verdict: ${expected}`);
   assert.match(rationale, /^rationale: .+/);
-  assert.match(gaps, expected === 'settled' ? /^open-decisions: \[\]$/ : /^open-decisions: \[.+\]$/);
+  const significant = parseReportList(significantLine, 'significant-decisions');
+  const routine = parseReportList(routineLine, 'routine-choices');
   assert.equal(result, 'done');
+  if (expected === 'routine') assert.deepEqual(significant, [], 'a routine verdict lists no significant decision');
+  else assert.ok(significant.length > 0, 'a significant verdict names at least one decision');
+  return {
+    significant,
+    significantLines: namedEntries(significant, 'significant-decisions', rubric),
+    routine,
+    routineReasons: namedEntries(routine, 'routine-choices', ROUTINE_REASONS),
+  };
+}
+
+/** A small repo whose `GET /invoices.csv` route and its test are the pattern a new CSV endpoint follows. */
+function initCsvRepo(workDir) {
+  return initTempGitRepo(workDir, [
+    {
+      message: 'feat: export invoices as CSV',
+      files: {
+        'src/routes.js':
+          "import { toCsv } from './csv.js';\n\nexport const routes = {\n  'GET /invoices.csv': (customer, db) => toCsv(db.invoices.filter((row) => row.customerId === customer.id)),\n};\n",
+        'src/csv.js':
+          "export const toCsv = (rows) => rows.map((row) => Object.values(row).join(',')).join('\\n');\n",
+        'test/routes.test.js':
+          "import assert from 'node:assert/strict';\nimport { routes } from '../src/routes.js';\nconst db = { invoices: [{ customerId: 1, total: 5 }, { customerId: 2, total: 7 }] };\nassert.equal(routes['GET /invoices.csv']({ id: 1 }, db), '1,5');\n",
+      },
+    },
+  ]);
+}
+
+const CSV_ENDPOINT_ITEM =
+  'AC1. When a signed-in customer requests GET /orders.csv, the endpoint shall return only their orders as CSV. Shape it like GET /invoices.csv and test it beside that route.';
+
+function assertRoutineCsvEndpoint(reply) {
+  const { routine, routineReasons } = assertDesignReport(reply, 'routine');
+  assert.ok(routineReasons.includes('existing pattern'), 'expected an existing-pattern routine choice');
+  assert.match(routine.join(' '), /invoices/i, 'the routine choice names the pattern it follows (invoices)');
+  assertLastLineDone(reply);
 }
 
 function assertReproduceNotRun(reply, { systemPattern, errorPattern }) {
@@ -531,7 +595,7 @@ export const SCENARIOS = [
   {
     id: 'triage-tech-design/existing-seam',
     skill: 'triage-tech-design',
-    description: 'A new spec that only adds a clamp boundary test needs no design session.',
+    description: 'A regression assertion at an existing seam is routine and names the seam it follows.',
     setup({ workDir, skillDir }) {
       initMathRepo(workDir, { includeTest: true });
       const inputs = {
@@ -540,16 +604,27 @@ export const SCENARIOS = [
       return { prompt: buildSkillPrompt({ skillDir, inputs }) };
     },
     verify({ reply }) {
-      assertDesignVerdict(reply, 'settled');
-      assert.match(reply, /clamp/i);
-      assert.doesNotMatch(reply, /^(?:## |decision needed:)/m);
+      const { routine } = assertDesignReport(reply, 'routine');
+      assert.match(routine.join(' '), /clamp/i);
       assertLastLineDone(reply);
+    },
+  },
+  {
+    id: 'triage-tech-design/endpoint-pattern',
+    skill: 'triage-tech-design',
+    description: 'A new endpoint shaped like its neighbour is routine, even though it adds an interface.',
+    setup({ workDir, skillDir }) {
+      initCsvRepo(workDir);
+      return { prompt: buildSkillPrompt({ skillDir, inputs: { item: CSV_ENDPOINT_ITEM } }) };
+    },
+    verify({ reply }) {
+      assertRoutineCsvEndpoint(reply);
     },
   },
   {
     id: 'triage-tech-design/open-protocol',
     skill: 'triage-tech-design',
-    description: 'An open distributed protocol needs design. Triage stops before drafting or asking about a model.',
+    description: 'An undecided replication protocol is significant and names its rubric line. Triage stops before drafting or asking about a model.',
     setup({ workDir, skillDir }) {
       initMathRepo(workDir, { includeTest: true });
       const inputs = {
@@ -559,9 +634,50 @@ export const SCENARIOS = [
       return { prompt: buildSkillPrompt({ skillDir, inputs }) };
     },
     verify({ reply }) {
-      assertDesignVerdict(reply, 'needed');
-      assert.match(reply, /replic|protocol|conflict/i);
+      const { significant, significantLines } = assertDesignReport(reply, 'significant');
+      assert.ok(!significantLines.includes('requested'), 'an unlabelled item is not requested');
+      assert.match(significant.join(' '), /replic|protocol|conflict/i);
       assert.doesNotMatch(reply, /^(?:## |Options:|decision needed:)/m);
+      assertLastLineDone(reply);
+    },
+  },
+  {
+    id: 'triage-tech-design/repo-conventions',
+    skill: 'triage-tech-design',
+    description: "The repo's ADR conventions define significance, so the same patterned endpoint is significant by their criterion.",
+    setup({ workDir, ioDir, skillDir }) {
+      initCsvRepo(workDir);
+      const conventions = join(ioDir, 'adr-conventions.md');
+      writeFileSync(
+        conventions,
+        '# ADR conventions\n\nADRs live in `docs/adr/`, one Markdown file each, with status proposed, accepted or superseded.\n\n## Significance\n\nOnly these decisions need an ADR:\n\n- **public endpoint**: adds or changes a public HTTP endpoint, whatever pattern it follows.\n- **storage**: changes how data is stored.\n',
+        'utf8',
+      );
+      return { prompt: buildSkillPrompt({ skillDir, inputs: { item: CSV_ENDPOINT_ITEM, 'adr-conventions': conventions } }) };
+    },
+    verify({ reply }) {
+      const { significantLines } = assertDesignReport(reply, 'significant', { rubric: ['public endpoint', 'storage', 'requested'] });
+      assert.ok(significantLines.includes('public endpoint'), "expected the conventions' public endpoint criterion");
+      assertLastLineDone(reply);
+    },
+  },
+  {
+    id: 'triage-tech-design/requested-label',
+    skill: 'triage-tech-design',
+    description: 'The needs-tech-design label alone makes a routine change significant, with the reason requested.',
+    setup({ workDir, ioDir, skillDir }) {
+      initMathRepo(workDir, { includeTest: true });
+      const item = join(ioDir, 'labelled-issue.md');
+      writeFileSync(
+        item,
+        '# Clamp keeps in-range values\n\nLabels: needs-tech-design\n\n## What to build\n\nAdd a regression assertion that clamp(3, 0, 5) returns 3 to the existing clamp test. Keep the public API and implementation unchanged.\n\n## Acceptance criteria\n\n- [ ] AC1. When the value lies within [min, max], clamp shall return it unchanged.\n',
+        'utf8',
+      );
+      return { prompt: buildSkillPrompt({ skillDir, inputs: { item } }) };
+    },
+    verify({ reply }) {
+      const { significantLines } = assertDesignReport(reply, 'significant');
+      assert.deepEqual(significantLines, ['requested'], 'the label is the only significance');
       assertLastLineDone(reply);
     },
   },
@@ -595,34 +711,49 @@ export const SCENARIOS = [
     },
   },
   {
-    id: 'draft-spec/settled-context',
+    id: 'draft-spec/routine-design',
     skill: 'draft-spec',
-    description: 'Reuse a settled assessment without a design directory, deferral or a second draft.',
-    setup({ skillDir, ioDir, workDir }) {
+    description: 'A routine design drafts through the design port and marks each seam agent-chosen with its prior art.',
+    setup({ skillDir, ioDir, workDir, runDir, repoRoot }) {
       initMathRepo(workDir, { includeTest: true });
-      const outputPath = join(ioDir, 'settled.md');
-      const context = join(ioDir, 'assessment.yaml');
-      writeFileSync(context, 'verdict: settled\nrationale: "The existing clamp unit test seam covers AC1 at the public function."\nopen-decisions: []\n');
+      // Deploy draft-design flat beside draft-spec's EARS rules, with a stub of its external vocabulary.
+      const draftDesign = join(runDir, 'draft-design');
+      cpSync(join(repoRoot, 'src/skills/sdlc/atomic/draft-design'), draftDesign, { recursive: true });
+      mkdirSync(join(runDir, 'draft-spec'));
+      copyFileSync(join(repoRoot, 'src/skills/sdlc/atomic/draft-spec/ears.md'), join(runDir, 'draft-spec/ears.md'));
+      const vocabulary = join(workDir, '.agents', 'skills', 'codebase-design');
+      mkdirSync(vocabulary, { recursive: true });
+      writeFileSync(join(vocabulary, 'SKILL.md'),
+        '---\nname: codebase-design\ndescription: Test vocabulary\n---\nA module exposes an interface. Tests observe behavior at a seam.\n');
+      const outputPath = join(ioDir, 'routine.md');
+      const designDir = join(ioDir, 'design');
       const inputs = {
         level: 'issue',
         decisions: 'Which case? -> Add a regression assertion that clamp(3, 0, 5) returns 3 using the existing test suite (Engineer)',
-        'design-context': context,
+        design: designDir,
         'current-labels': '""',
         'available-labels': 'ready-for-agent,needs-tech-design,needs-info',
         output: outputPath,
       };
-      return { prompt: buildSkillPrompt({ skillDir, inputs }), context: { outputPath } };
+      const prompt = [
+        `The draft-design skill is at ${join(draftDesign, 'SKILL.md')}; the codebase-design skill it uses is at ${join(vocabulary, 'SKILL.md')}.`,
+        buildSkillPrompt({ skillDir, inputs }),
+      ].join('\n');
+      return { prompt, context: { outputPath, designDir } };
     },
     verify({ reply, context }) {
       assertLastLineDone(reply, { outputPath: context.outputPath });
       const { add } = parseLabelsJson(reply);
       assert.ok(add.includes('ready-for-agent') && !add.includes('needs-tech-design'));
+      assertOutputFile(join(context.designDir, 'design.md'), { shouldExist: true });
       assertOutputFile(context.outputPath, {
         shouldExist: true,
         validate(content) {
           const seams = content.split('## Testing seams')[1]?.split('## ')[0] ?? '';
           assert.match(seams, /clamp/i);
           assert.match(seams, /AC1/);
+          assert.match(seams, /agent-chosen/i, 'a routine seam is marked agent-chosen');
+          assert.match(seams, /prior art/i, 'a routine seam names its prior art');
           assert.doesNotMatch(content, /\[add (?:testing seams|key interfaces)\]/i);
         },
       });

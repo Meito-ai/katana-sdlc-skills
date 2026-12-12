@@ -82,14 +82,20 @@ current column.
 ### When to settle technical design
 
 Once the expected behavior is clear, `/build-up-spec` runs
-[`triage-tech-design`](./atomic-skills.md#triage-tech-design). Implementation repeats
-the check against current code and calls `draft-design` immediately if design is needed.
+[`triage-tech-design`](./atomic-skills.md#triage-tech-design). It asks whether the change holds
+a decision worth an architecture decision record (ADR): a new pattern or module boundary, a
+choice between defensible alternatives, or a commitment that is hard to reverse. The repo's
+ADR conventions replace that rubric when they define significance. Implementation repeats the
+check against current code and calls `draft-design` immediately if a decision is significant.
 
-If existing or approved interfaces and tests cover the change and no decision remains open,
-the agent shows why at spec review. It skips design questions and leaves `needs-tech-design`
-off the item. The spec and UX gates still apply.
+If every choice is **routine**, because it follows an existing pattern, an accepted ADR
+decides it, or it is local and reversible, the agent drafts the interfaces and test seams
+itself. Spec review shows each one as agent-chosen with the prior art it follows. No Engineer
+approval or design question is needed, and `needs-tech-design` stays off the item. The spec
+and UX gates still apply. During the build, `build-issue` decides any new routine seam and
+lists it in the PR.
 
-If design work remains, the agent explains the gap and asks once unless timing is already agreed.
+If a decision is **significant**, the agent explains it and asks once unless timing is already agreed.
 
 > Do you want to settle the technical design now or leave it for an Engineer later?
 
@@ -105,6 +111,10 @@ For a deferred issue the Engineer has two options.
 - **During implementation**, run `/implement-issue <id>`. After readiness checks, the agent
   drafts the missing design. The Engineer resolves open choices and approves the proposal
   before the agent writes code.
+
+The `needs-tech-design` label counts as a request for design. If it is the only reason a
+change is significant, `/tech-design` and `/implement-issue` ask whether to **draft anyway**
+or **clear the label**, so a stale label doesn't force an Engineer gate.
 
 An **epic** needs its technical design before slicing. After `/tech-design <id>` saves the
 design in the PRD, run `/slice-spec <id>` separately. Missing UX design allows slicing but

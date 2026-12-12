@@ -134,7 +134,10 @@ flow runs next.** The diagram shows the three routes that prepare work for imple
 - **Bug → `bug-intake`.** The export exists but drops orders, so the agent tries to reproduce
   the failure before drafting a fix.
 - **Large epic → `slice-spec`.** The export is already specified but needs several sessions,
-  so the agent proposes smaller issues and their dependencies.
+  so the agent proposes smaller issues and their dependencies. You don't have to ask for slicing.
+  For a new spec, the PO or Engineer settles issue versus epic in `build-up-spec`'s level question.
+  For an existing epic, `check-ready` reports `slice first` when one session can't finish it.
+  To slice an epic directly, run `/slice-spec <id>`.
 
 Each flow reuses intake's notes and carries provisional decisions forward for review. A direct
 call without notes gathers its own context. A ready issue goes straight to `implement-issue`.
@@ -156,12 +159,17 @@ the change fits one session. The issue preview might pair these criteria with en
 > **AC2.** If the session has expired, the endpoint shall return HTTP 401.
 
 Once the requirements are agreed, `build-up-spec` calls `triage-tech-design` to check
-whether the existing interfaces and tests cover them.
-Adding a regression test for an existing CSV filter can use the current endpoint and test
-suite. Katana skips the design discussion and goes to spec review.
+whether the change holds an **architecturally significant** decision, one worth an architecture
+decision record (ADR). Examples include a new pattern or module boundary, several defensible
+alternatives and a commitment that is hard to reverse. The repo's ADR conventions replace this
+rubric when they define significance. Only a significant decision goes to an Engineer.
 
-If the export needs a new interface, Katana explains the open choice and asks once
-unless the team has already decided when to handle it.
+An export endpoint shaped like its neighbours is **routine**, and so is a regression test
+at an existing seam. The agent drafts the interfaces and test seams itself. At spec review it
+marks each one as agent-chosen and names the prior art it follows.
+
+If the export needs a significant decision, such as how clients collect a background export,
+Katana explains it and asks once unless the team has already decided when to handle it.
 
 > Do you want to settle the technical design now or leave it for an Engineer later?
 
@@ -206,8 +214,11 @@ inherit `needs-ui-design`.
 
 ### Settle a design independently
 
-Run `/tech-design <id>` on an existing issue or epic. If `triage-tech-design` finds no open
-choices, the flow explains why and stops. Otherwise it runs `draft-design`. For the CSV export, an Engineer
+Run `/tech-design <id>` on an existing issue or epic. The flow can stop without drafting.
+If `triage-tech-design` finds nothing significant, an Engineer adds little. The flow names the
+reason: an existing pattern covers it, an accepted ADR decides it, or the choice is local and
+reversible. It then asks **draft anyway / stop** and stops by default. If `needs-tech-design`
+is the only reason, it asks **draft anyway / clear the label** instead. Otherwise it runs `draft-design`. For the CSV export, an Engineer
 can agree on the download endpoint, authorization checks and tests while the PD works
 on the export control. The agent previews the changes, including proposed architecture
 decision records (ADRs). Approval saves the design in the issue or PRD and clears
@@ -227,10 +238,11 @@ in the original spec, refine it separately with `/tech-design <id>`, or resolve 
    approves stacking on the blocker's branch. If the issue carries `needs-ui-design`, the PD attaches
    the design under `Sources` and removes the label. Run `/implement-issue <id>` again once
    the issue is ready. Missing criteria or unconfirmed behavior go back to specification or bug intake.
-2. **Check tech design.** After branch setup, `triage-tech-design` checks whether the interfaces
-   and test boundaries are settled. If they are, the agent goes straight to the build. Otherwise,
-   including when the issue carries `needs-tech-design`, the flow runs `draft-design` immediately.
-   It skips the timing question. The Engineer
+2. **Check tech design.** After branch setup, `triage-tech-design` checks whether any open
+   decision is significant. If none is, the agent goes straight to the build. During the build,
+   `build-issue` decides any new routine test seam and lists it in the PR. If `needs-tech-design`
+   is the only reason, the Engineer chooses to draft anyway or clear the label. Otherwise the
+   flow runs `draft-design` immediately and skips the timing question. The Engineer
    resolves open choices and approves the technical design. The agent records it in the issue
    before coding. In a bare clone, continue in the worktree the agent reports at branch setup.
 3. **Build and verify.** In repos that keep ADRs, the agent commits applicable approved
@@ -280,10 +292,10 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 
 - **[`build-up-spec`](./src/skills/sdlc/flows/build-up-spec)** <!-- stamp: ee6b95d2ebef --> Flow · Turns an idea into an approved issue or an epic with a product requirements document (PRD).
   Needs `survey-area`, `triage-tech-design`, `draft-spec`, `draft-design`, `outcome-framing`, `wsjf`, `slice-spec` and `issue-tracker`. Offers `tech-design` for deferred work. Can hand bugs to `bug-intake`. Installs `grilling` from `mattpocock/skills` at `^1.3.2`. Adapted from `triage` in `mattpocock/skills` (MIT).
-- **[`draft-spec`](./src/skills/sdlc/atomic/draft-spec)** <!-- stamp: 563537a79337 --> [Atomic](./docs/atomic-skills.md#draft-spec) · Writes an issue or epic from decisions, flags missing facts and proposes labels.
+- **[`draft-spec`](./src/skills/sdlc/atomic/draft-spec)** <!-- stamp: edd57a59a506 --> [Atomic](./docs/atomic-skills.md#draft-spec) · Writes an issue or epic from decisions, flags missing facts and proposes labels.
 - **[`tech-design`](./src/skills/sdlc/flows/tech-design)** <!-- stamp: cf78b0dd6b24 --> Flow · Previews and saves an Engineer-approved technical design for an existing issue or epic, then stops.
   Needs `survey-area`, `triage-tech-design`, `draft-design` and `issue-tracker`.
-- **[`triage-tech-design`](./src/skills/sdlc/atomic/triage-tech-design)** <!-- stamp: 1ea796e4ae13 --> [Atomic](./docs/atomic-skills.md#triage-tech-design) · Checks proposed requirements or a published item against code, tests and prior decisions. Returns a verdict, evidence and open decisions.
+- **[`triage-tech-design`](./src/skills/sdlc/atomic/triage-tech-design)** <!-- stamp: 6569537224a3 --> [Atomic](./docs/atomic-skills.md#triage-tech-design) · Judges whether a change's open technical choices are architecturally significant or routine. Returns the verdict, evidence, each significant decision with its rubric line and each routine choice with its reason.
 - **[`draft-design`](./src/skills/sdlc/atomic/draft-design)** <!-- stamp: 523f23fcd23e --> [Atomic](./docs/atomic-skills.md#draft-design) · Drafts interfaces, test boundaries, rollout and proposed ADRs for review.
 - **[`outcome-framing`](./src/skills/sdlc/atomic/outcome-framing)** <!-- stamp: d600d2f94337 --> [Atomic](./docs/atomic-skills.md#outcome-framing) · Rewrites an epic around a beneficiary and a measurable outcome.
 - **[`wsjf`](./src/skills/sdlc/atomic/wsjf)** <!-- stamp: babd31321f18 --> [Atomic](./docs/atomic-skills.md#wsjf) · Ranks comparable issues or epics by cost of delay divided by size.
@@ -296,14 +308,14 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 - **[`implement-issue`](./src/skills/sdlc/flows/implement-issue)** <!-- stamp: ca232740583e --> Flow · Builds a ready change test-first, verifies it and opens a PR with review findings.
   Needs `check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`, `open-pr` and `issue-tracker`. Can use `bare-clone-workflow` and `visual-pr`. Adapted from `mattpocock/skills` (MIT).
 - **[`check-ready`](./src/skills/sdlc/atomic/check-ready)** <!-- stamp: 29cfc476ec67 --> [Atomic](./docs/atomic-skills.md#check-ready) · Identifies what can be built now or names the first blocker.
-- **[`build-issue`](./src/skills/sdlc/atomic/build-issue)** <!-- stamp: 8231848f6ced --> [Atomic](./docs/atomic-skills.md#build-issue) · Tests the criteria, commits the implementation and reports the checks.
+- **[`build-issue`](./src/skills/sdlc/atomic/build-issue)** <!-- stamp: 7a905d149da9 --> [Atomic](./docs/atomic-skills.md#build-issue) · Tests the criteria, decides routine seams the issue doesn't list, commits the implementation and reports the checks.
 - **[`verify-change`](./src/skills/sdlc/atomic/verify-change)** <!-- stamp: 110225a0e7dc --> [Atomic](./docs/atomic-skills.md#verify-change) · Records check results and optional end-to-end evidence against one commit.
 
 ### Review and publish
 
 - **[`review-change`](./src/skills/sdlc/atomic/review-change)** <!-- stamp: 8c26c3c2c8ea --> [Atomic](./docs/atomic-skills.md#review-change) · Reviews the diff from several angles and writes a findings ledger.
 - **[`address-findings`](./src/skills/sdlc/atomic/address-findings)** <!-- stamp: 2312ef27d6f2 --> [Atomic](./docs/atomic-skills.md#address-findings) · Fixes, answers or escalates each open finding and returns an updated ledger.
-- **[`open-pr`](./src/skills/sdlc/atomic/open-pr)** <!-- stamp: 2269438abbc2 --> [Atomic](./docs/atomic-skills.md#open-pr) · Opens or updates a pull or merge request, or writes just the description.
+- **[`open-pr`](./src/skills/sdlc/atomic/open-pr)** <!-- stamp: 55063ece0a72 --> [Atomic](./docs/atomic-skills.md#open-pr) · Opens or updates a pull or merge request, or writes just the description.
 - **[`visual-pr`](./src/skills/sdlc/atomic/visual-pr)** <!-- stamp: d144dead02ff --> [Atomic](./docs/atomic-skills.md#visual-pr) · Adds a visual summary stamped with the branch head to a GitHub PR or a local file.
 
 ### Manage local branches
@@ -323,9 +335,9 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 <!-- stats:start -->
 
 **29** published skills, including **16** atomic skills.
-**443** offline tests passed in the full suite.
+**448** offline tests passed in the full suite.
 
-**Evaluation inventory** · **24** scenarios across **8** skills. Listing scenarios does not run a model.
+**Evaluation inventory** · **27** scenarios across **8** skills. Listing scenarios does not run a model.
 
 <!-- stats:end -->
 

@@ -26,10 +26,10 @@ PR, or refresh the one already open. The skill never merges: the PR waits for it
 - **`verification`** (required): the path of the final verification report.
 - **`closing-reference`** (optional): the text that links the PR to its item, such as `Closes #12`,
   exactly as the caller has it.
-- **`triage-line`** (optional): `Design: settled in <issue>`, `Design: approved at pickup in <issue>`,
+- **`triage-line`** (optional): `Design: routine in <issue>`, `Design: approved at pickup in <issue>`,
   or `Trivial: <what changed, and why it touches no behaviour>`.
-- **`design`** (optional): inline text or path of an approved design the issue does not hold, to carry
-  in the description.
+- **`design`** (optional): inline text or path of design the issue does not hold, such as an approved
+  design or the routine choices decided in the build, to carry in the description.
 - **`footer`** (optional): lines to end the description with, such as `Close <id> on merge`.
 - **`evidence`** (optional): the directory of the e2e evidence the verification report names.
 - **`describe-only`** (optional): `yes` or `no`, default `no`. With `yes`, the skill writes the

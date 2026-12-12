@@ -15,7 +15,7 @@ Read this in step 1. Every skill comes from `Meito-ai/katana-sdlc-skills` at `sr
 | `address-findings` | `sdlc/atomic/address-findings` | none: it takes the ledger, the checks and the standards and ADR paths as inputs from its caller; reads `review-change`'s ledger | always |
 | `check-ready` | `sdlc/atomic/check-ready` | none: it takes the item, its PRD, its blockers and, for a bug, its decisions, area notes and reproduction as inputs from its caller | always |
 | `triage-request` | `sdlc/atomic/triage-request` | none: it takes the request, its origin and the candidates, readiness and area notes as inputs from its caller | always |
-| `triage-tech-design` | `sdlc/atomic/triage-tech-design` | none, assesses requirements against code and tests | always |
+| `triage-tech-design` | `sdlc/atomic/triage-tech-design` | none: it takes the item and, optionally, the ADR conventions as inputs from its caller, and judges whether its open choices are significant | always |
 | `draft-design` | `sdlc/atomic/draft-design` | none: it takes the `Formal model:` line as an input from its caller; needs `codebase-design` from `mattpocock/skills` | always |
 | `build-issue` | `sdlc/atomic/build-issue` | none: it takes the checks, and optionally the ADR conventions and knowledge base, as inputs from its caller; needs `tdd` and `diagnosing-bugs` from `mattpocock/skills` | always |
 | `open-pr` | `sdlc/atomic/open-pr` | none: it takes the ledger, the verification report and the closing reference as inputs from its caller; needs `review-change`, and uses `visual-pr` when installed | always |

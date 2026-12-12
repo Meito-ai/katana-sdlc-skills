@@ -32,7 +32,7 @@ Atomic skills run each step; this flow asks the user only in grilling (step 4) a
 Keep short results inline in context (input, sources, restatement, area notes, `decisions`, label plans,
 grounding reports) and pass every held input inline. Use a scratch dir `<tmp>`
 (`mktemp -d "${TMPDIR:-/tmp}/katana-build-up-spec.XXXXXX"`, created lazily, always deleted on exit) only for
-file ports (`draft-spec` `output`/`prd`, `draft-design` `model`, `outcome-framing` `output`, `wsjf` files). Hand-offs pass
+file ports (`draft-spec` `output`/`prd`/`design`, `draft-design` `model`, `outcome-framing` `output`, `wsjf` files). Hand-offs pass
 context in conversation.
 
 Shared values when held: `area-notes`, `restatement`, `sources`, `knowledge-base`, `label-map` (from
@@ -77,11 +77,12 @@ is a **task** and needs a parent epic). If the user decides not to do the work, 
 
 ## 5. Draft item
 
-Use [deferred.md](deferred.md) to prepare `design-context` or defer. Fetch target **Labels** and
+Use [deferred.md](deferred.md) to choose the design source. Fetch target **Labels** and
 run `draft-spec` at the settled level ([epic.md](epic.md) for epics; for issues pass parent `links`
 and **Epic PRD** as `parent-prd` if chosen). Pass `decisions`, `restatement`, `area-notes`, `sources`,
 `adrs`, `label-map`, `type`, `current-labels`, `available-labels` and `output=<tmp>/draft.md`.
-Supply either `design-context` or `deferred=yes`. Omit the `design` port in both cases.
+Supply exactly one design source: `design=<tmp>/design/` for a routine design, the approved
+draft as `design-context`, or `deferred=yes`.
 On `blocked: invalid design context`, stop and identify the uncovered requirement. Return to
 step 4 with corrected scope or evidence before retrying. Preserve earlier answers.
 
@@ -106,5 +107,5 @@ Tasks skip scoring (`Inherits <epic>'s priority.`). Otherwise **Search** open it
    embed WSJF block and write cold-start anchor blocks via `wsjf` `upsert` + **Update an item**. If tracker
    is unreachable, return pasteable text.
 3. **Hand off**: report the link or unsaved text. For a published deferred item, suggest the
-   next commands per [deferred.md](deferred.md) and stop. For an epic with settled design, proceed
+   next commands per [deferred.md](deferred.md) and stop. For an epic whose design is routine or approved, proceed
    to `slice-spec` per [epic.md](epic.md).

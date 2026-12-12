@@ -12,8 +12,9 @@ metadata:
 Make an issue's acceptance criteria true, test-first, at the seams the issue agreed. The issue is the
 contract: its testing seams are where tests attach, and its criteria are what the build makes true.
 When ADR conventions or a knowledge-base path are supplied, this skill also commits needed ADRs before
-writing code and updates affected knowledge-base docs after the build, each in its own commit. Anything
-the design does not settle comes back as `decision needed`.
+writing code and updates affected knowledge-base docs after the build, each in its own commit. A routine
+choice the design does not settle is decided here and listed in the report; a significant one comes back
+as `decision needed`.
 
 ## Requirements
 
@@ -34,7 +35,7 @@ the design does not settle comes back as `decision needed`.
 - **`adrs`** (optional): paths of the accepted ADRs.
 - **`adr-conventions`** (optional): path of the file stating where the repo keeps ADRs, their format,
   statuses and criteria (`AGENTS.md` / `CLAUDE.md` or a knowledge-base doc). Passing it enables step 2
-  (pre-code ADR commits).
+  (pre-code ADR commits), and any significance criteria it states judge step 3's unsettled choices.
 - **`approved-adrs`** (optional): inline text or paths of approved ADR drafts to record before code, in
   addition to any approved `## Proposed ADRs` in `design`.
 - **`knowledge-base`** (optional): path of the repo's knowledge base (directory or file). Passing it
@@ -67,9 +68,10 @@ Ends with exactly one result on the last line of its reply.
 - `done`: returns the build report inline and ends `done`, or writes it to `output` and ends
   `done: <output>`, once every criterion except `Repo DoD` passes a test at its seam, any requested ADRs
   and doc updates are committed, and the checks pass.
-- `decision needed`: the build needs a seam the issue doesn't list, contradicts an approved decision,
-  needs a new decision, or a go-ahead bug's regression test passes before any fix (naming the behaviour it
-  could not reproduce). Commits so far stay. The reply gives only that change, with options and a
+- `decision needed`: the build needs a significant choice the inputs don't settle (step 3), contradicts an
+  approved decision, meets an unsettled question, or a go-ahead bug's regression test passes before any
+  fix (naming the behaviour it could not reproduce). Commits so far stay. The reply gives only that
+  change, with options and a
   recommendation:
 
   ```
@@ -125,10 +127,20 @@ test that passes today and must keep passing. Then:
   agreed, so `tdd` starts without asking for them.
 
 Whenever `tdd` or `diagnosing-bugs` raises a question, resolve it from the inputs (`issue`, `design`,
-`prd`, `adrs` and `decisions`, where the last line for a question holds). Any unsettled question,
-unlisted seam, contradiction of an approved decision, or new decision ends the run with
-`decision needed`. Run typecheck and single test files as you go, the full suite at the end, and commit
-in small steps, staging files by name.
+`prd`, `adrs` and `decisions`, where the last line for a question holds). When the build needs a seam or
+other choice they don't settle, judge it by `adr-conventions` when it defines significance, else by this
+rubric: a new pattern, library or module boundary; a reversal of an accepted ADR; several defensible
+alternatives; consequences that outlive the authors or are hard to reverse; an effect on more than one
+team or module; a trade-off the team will be tempted to revisit; a commitment that constrains future
+options; a strong integration added or tightened across a distance in a volatile (core) area.
+
+- **Routine** (meets no line): decide it, following the closest prior art, keep building and list it
+  under **Decided in the build**.
+- **Significant**, an unsettled question, or a contradiction of an approved decision: end the run with
+  `decision needed`.
+
+Run typecheck and single test files as you go, the full suite at the end, and commit in small steps,
+staging files by name.
 
 Done when every criterion except `Repo DoD` passes a test at its seam, the repo's definition of done
 holds, and the checks pass (on a shared integration branch, excluding what the issue defers to the final
@@ -154,6 +166,8 @@ Return the [build report](#build-report) inline and end `done`, or write it to `
 ## Build report
 
 - **Criteria**: each criterion with the test that covers it at its seam; `Repo DoD` with how it holds.
+- **Decided in the build**: each routine seam or choice decided in step 3, with the prior art it follows,
+  or `none`.
 - **ADRs**: each ADR committed (path, title, commit), `none`, or `skipped` (when `adr-conventions` was
   not passed).
 - **Commits**: each commit with short sha and subject.

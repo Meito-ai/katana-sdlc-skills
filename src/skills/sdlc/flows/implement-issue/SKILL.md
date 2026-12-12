@@ -86,20 +86,24 @@ Recheck interfaces, test seams and decisions against current code and accepted A
 pickup or resume. Keep valid decisions. Bring only new or conflicting choices back to the Engineer.
 
 Run `triage-tech-design` with `item` including labels, `level` (`epic` for epic-as-issue), `prd`,
-`adrs`, `label-map` and `decisions`. Stop on `blocked` from either skill.
+`adrs`, `adr-conventions` (if repo keeps ADRs), `label-map` and `decisions`. Stop on `blocked`
+from either skill.
 
-- `verdict: settled`: PR triage line = `Design: settled in <issue>`. Go straight to step 6.
-- `verdict: needed`: immediately run `draft-design` with `item`, `level`, `prd`, `adrs`,
-  `gaps` (the assessment), `decisions`, `tool` and `model=<run>/model/` when modelling is approved.
-  Skip the timing question. On `decision needed`, handle the formal model question per
-  [design-gate.md](design-gate.md) and rerun drafting. On `done`, bring the draft to the
-  Engineer at that gate. Only after approval and recording, proceed to step 6 with
+- `verdict: routine`: no gate. PR triage line = `Design: routine in <issue>`. Go straight to
+  step 6; `build-issue` decides any routine seam the issue doesn't list.
+- `verdict: significant` whose only entry is `requested`: ask at the
+  [design gate](design-gate.md#label-only) whether to draft anyway or clear the label.
+- Any other `verdict: significant`, or draft anyway: immediately run `draft-design` with `item`,
+  `level`, `prd`, `adrs`, `gaps` (the assessment), `decisions`, `tool` and `model=<run>/model/`
+  when modelling is approved. Skip the timing question. On `decision needed`, handle the formal
+  model question per [design-gate.md](design-gate.md) and rerun drafting. On `done`, bring the
+  draft to the Engineer at that gate. Only after approval and recording, proceed to step 6 with
   PR triage line = `Design: approved at pickup in <issue>`.
 
 ## 6. Build
 
 When the repo keeps ADRs, collect Engineer-approved proposals from the issue and PRD that
-this change implements, even on `verdict: settled`. Match by decision and covered requirements.
+this change implements, even on `verdict: routine`. Match by decision and covered requirements.
 Exclude superseded proposals, decisions already recorded in the repo or on this branch, and
 duplicates in this run's `design`. Pass the rest as `approved-adrs` on every build or retry.
 Recheck before retrying so a partial build cannot commit the same decision twice.
@@ -139,8 +143,9 @@ Done when no non-escalated Important finding stays open (or user chose to open P
 
 Run `open-pr` with `base`, `title` (issue title + **PR link** ref), `ledger` (highest
 `<run>/review-change-<n>.md`), `verification=<run>/verify-change.md`, `evidence=<run>/evidence/`,
-`output=<run>/open-pr.md`, `closing-reference` (**PR link**), `triage-line`, `design` (inline if tracker
-unreachable), and `footer` (`Close <id> on merge` when merge cannot auto-close):
+`output=<run>/open-pr.md`, `closing-reference` (**PR link**), `triage-line`, `design` (inline: the
+approved design if tracker unreachable, and the build report's **Decided in the build**), and
+`footer` (`Close <id> on merge` when merge cannot auto-close):
 
 - `done: <url>`: report URL.
 - `blocked: visual-pr: <reason>`: report and stop (PR stays open).
