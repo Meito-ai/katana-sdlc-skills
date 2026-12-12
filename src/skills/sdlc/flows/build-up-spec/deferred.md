@@ -1,17 +1,29 @@
 # When to settle technical design
 
-Skip the timing question if an approved design still fits the spec. Honor an explicit
-timing choice in the request or a settled answer in `decisions` without asking again.
+## Check whether any decision is open
 
-If timing is open, ask once in grilling round 1 before any engineering questions.
-Use the same question for everyone. Do not ask for a name or role or infer timing from one.
+Once the intended behaviour is clear, run `draft-design` with `mode=triage`. Pass `item`
+(scope, expected behaviours, existing design and labels), `decisions`, and any `level`,
+`area-notes`, `prd`, accepted `adrs` and `label-map`. Recheck after a material scope or
+criteria change. Ask about UX independently and decide issue versus epic last.
+
+- **Blocked**: report the reason and stop. Missing product detail goes back to grilling.
+- **Design: settled**: show the evidence in the preview. Skip timing, Interfaces, technical
+  rollout, formal modelling and design approval. Pass `deferred=no` and the usual `design`
+  directory to `draft-spec`. Keep existing test coverage and approved decisions. Add no
+  design placeholders or `needs-tech-design`. Continue to the spec gate.
+- **Design: needed**: explain the specific gap, then resolve timing below.
+
+## Ask only when design is needed
+
+Honor an explicit timing choice in the request or a settled answer in `decisions`. Otherwise
+ask once before engineering questions. Do not ask for a name or role or infer timing from one.
 
 > Do you want to settle the technical design now or leave it for an Engineer later?
 
 Record `When to settle technical design? -> <now|later> (<who answered>)` in `decisions`.
 Use `user` for attribution if no name is available. A provisional choice still needs
-confirmation. Both handoff and implementation mean later. Ask about UX independently.
-Decide issue versus epic last.
+confirmation. Both handoff and implementation mean later.
 
 - **Now**: cover Interfaces and any formal model question. Include applicable proposed ADRs
   in the preview. An Engineer or delegate approves the technical choices before publication.

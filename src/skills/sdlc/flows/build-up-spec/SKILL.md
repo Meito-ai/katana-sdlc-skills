@@ -50,8 +50,7 @@ missing, stop with its install command) and resolve the tracker adapter.
 - **Tracker item** (id/URL): refine in place per [refining.md](refining.md).
 - **URL or file**: fetch URL page (leave file in place) as a cited `## Sources` reference.
 
-A user-named level is step 4's starting assumption. Decide design timing per [deferred.md](deferred.md)
-before asking any technical questions in step 4.
+A user-named level is step 4's starting assumption.
 
 ## 2. Survey area
 
@@ -70,7 +69,9 @@ grilling round 1 (any `open` type becomes a round-1 question).
 
 Run `grilling` starting with step 3's restatement + all questions queued by steps 1–3 (numbered, with
 recommendations). Append every settled answer to `decisions` (`<question> -> <answer> (<who answered>)`).
-Cover every branch in [branches.md](branches.md), settling level last (an issue failing `wsjf`'s value test
+Clarify scope and expected behaviour first. Run `draft-design` in `triage` mode per
+[deferred.md](deferred.md) before asking about design timing or technical choices.
+Cover the applicable [branches](branches.md), settling level last (an issue failing `wsjf`'s value test
 is a **task** and needs a parent epic). If the user decides not to do the work, follow
 [wontfix.md](wontfix.md). Done when grilling's frontier is empty and the user has confirmed the level.
 
@@ -78,9 +79,11 @@ is a **task** and needs a parent epic). If the user decides not to do the work, 
 
 Fetch target **Labels** and run `draft-spec` at the settled level ([epic.md](epic.md) for epics; for issues,
 pass parent `links` + **Epic PRD** as `parent-prd` if chosen), passing `decisions`, `restatement`,
-`area-notes`, `sources`, `label-map`, `deferred` (`yes` if deferred), `type`, `current-labels`,
-`available-labels`, `output=<tmp>/draft.md`, and `design=<tmp>/design/` (unless deferred). On
-`decision needed`, hold the question for step 8's preview, append `<question> -> <option> (provisional)` to
+`area-notes`, `sources`, `adrs`, `label-map`, `deferred` (`yes` only if deferred), `type`, `current-labels`,
+`available-labels`, `output=<tmp>/draft.md`, and `design=<tmp>/design/` (unless deferred).
+If a previously settled change now needs design (including a model question), return to step 4
+with the new gap and updated criteria before proposing an answer. For other
+`decision needed` results, hold the question for step 8's preview, append `<question> -> <option> (provisional)` to
 `decisions`, rerun, and mark the draft provisional.
 
 ## 6. Frame outcome

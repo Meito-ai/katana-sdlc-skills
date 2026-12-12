@@ -89,11 +89,14 @@ Last line of the reply is exactly one result:
    change; list excluded sibling slices in `## Out of scope`.
 3. **Design.** If `deferred=yes`, write placeholders only (`[add key interfaces]` or `[add implementation
    decisions]`, and `[add testing seams]`) and skip formal modelling. Otherwise run `draft-design` with
-   `level`, `item` (`slice`, `reproduction`, or `decisions`), `prd` (`parent-prd` or `current-prd` when
-   passed), `area-notes`, `adrs`, `decisions`, `output=<design>/design.md`, `model=<design>/model/`:
-   - `done`: merge interfaces/decisions, seams, rollout, and new criteria (`Design: settled` keeps existing
-     design; slice's approved seams are binding and extra seams stay open choices). Unless deferred, every
-     issue AC except `Repo DoD` sits under a seam.
+   `level`, `item` (step 2 scope and criteria with any existing design, labels, `slice` or `reproduction`),
+   `prd` (`parent-prd` or `current-prd` when passed), `area-notes`, `adrs`, `label-map`, `decisions`,
+   `output=<design>/design.md`, `model=<design>/model/`:
+   - `done` with `Design: settled`: preserve any approved design. Map criteria to existing seams
+     from the rationale. Omit unchanged interface details on new issues. No design placeholders.
+   - `done` with `Design: needed`: merge interfaces/decisions, seams, rollout and new criteria.
+     In both cases keep approved slice seams binding, leave extra seams as open choices and
+     map every issue AC except `Repo DoD` to a seam.
    - `decision needed`: forward verbatim and stop.
    - `blocked: <reason>`: end `blocked: draft-design: <reason>`.
 4. **Labels.** If `available-labels` was passed, pipe text (issue body, or card + PRD) to `labels.mjs`:

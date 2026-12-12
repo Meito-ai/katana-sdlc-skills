@@ -7,22 +7,20 @@ metadata:
 
 # Draft design
 
-Decide whether an issue's or epic's **design** is already settled; if so, return `Design: settled` with
-its rationale immediately. Otherwise draft the design the item is built from: what changes at which
-interface, where tests attach, one-off rollout steps, new criteria, proposed ADRs, optional formal model
-verification, and open choices with options and recommendations. The skill reads the code and returns the
-verdict or draft, leaving edits and history to its caller.
+Check whether a change needs technical design. Return the evidence when existing interfaces and
+tests suffice. Otherwise identify what is open and, in draft mode, propose a design.
 
 ## Requirements
 
 - **`codebase-design`** from `mattpocock/skills` >= v1.3.2, whose vocabulary the draft uses (modules,
   interfaces, depth, seams). This skill's `apm.yml` declares it, but a repo pinning `mattpocock/skills`
-  keeps its own pin and subset silently: when not deployed, end `blocked: missing codebase-design`.
+  keeps its own pin and subset silently: when needed for drafting but absent, end `blocked: missing codebase-design`.
 
 ## Inputs
 
 - **`item`** (required): inline text or file path of what is being evaluated or designed: an issue, an
-  epic's PRD, a slice of an epic, a bug's reproduction report, or the decisions an item is drafted from.
+  epic's PRD, a slice of an epic, a bug's reproduction report, or proposed scope, criteria and decisions before publication.
+- **`mode`** (optional): `draft` (default) or `triage` for the verdict alone.
 - **`level`** (optional): `issue` or `epic`; `issue` by default. An epic's draft names implementation
   decisions and requirements where an issue's names key interfaces and criteria.
 - **`prd`** (optional): inline text or file path of the parent epic's PRD, or the epic's own when `item`
@@ -43,11 +41,11 @@ A missing or unreadable required input ends the run as `blocked: missing <input>
 
 ## Outputs
 
-Returns `Design: settled` with its rationale, or the [design draft](#design-draft), inline by default.
+Returns the verdict and rationale inline by default. Only draft mode can include a [design draft](#design-draft).
 
 - **`output`** (optional): path to write the verdict or design draft instead of returning inline.
 - **`model`** (optional): directory for the formal model specification, checker configuration/output, and
-  `report.md`. Required when the model answer is `yes`.
+  `report.md`. Required only in draft mode with a `yes` model answer. Unused in triage.
 
 Writes `output` and `model` only on `done`, overwriting any file at `output` and no other file outside
 `model`. A run that ends otherwise removes whatever it wrote into `model`.
@@ -58,10 +56,9 @@ Ends with exactly one result on the last line of its reply.
 
 - `done`: returns the verdict or draft inline and ends `done`, or writes it to `output` and ends
   `done: <output>`.
-  - When settled: first line `Design: settled`, followed by the rationale.
-  - When drafted: first line `Design: needed` with the reason, followed by the design draft (open choices
-    included).
-- `decision needed`: when design is needed, involves concurrency, distributed state, a protocol or a
+  - First line `Design: settled` or `Design: needed`, then the rationale.
+  - Only `needed` in draft mode adds the design draft with open choices.
+- `decision needed`: in draft mode when design is needed, involves concurrency, distributed state, a protocol or a
   state machine whose invariants tests can't cover well, and `decisions` holds no model answer. Comes
   before drafting; nothing is written.
 
@@ -75,9 +72,10 @@ Ends with exactly one result on the last line of its reply.
   TLA+.
 - `blocked`: `blocked: <reason>`:
   - `missing <input>`: a required input is absent or unreadable.
-  - `missing model`: the model answer is `yes` and no `model` directory was passed.
+  - `invalid mode`: expected `draft` or `triage`.
+  - `missing model`: in draft mode the model answer is `yes` and no `model` directory was passed.
   - `output overwrites <input>`: `output` or `model` matches an input file path.
-  - `missing codebase-design`: `codebase-design` is not deployed.
+  - `missing codebase-design`: drafting needs `codebase-design` and it is missing.
   - `decisions is malformed`: a non-blank line of `decisions` does not match the answer format.
   - `no checker for <tool>`: the modelling tool's checker is not installed (names the install command).
 
@@ -86,31 +84,31 @@ Ends with exactly one result on the last line of its reply.
 ### 1. Preconditions
 
 Check in order, ending at the first failure: missing required input; `output` or `model` matching an
-input path; malformed `decisions`; model answer of `yes` without `model`.
+input path; malformed `decisions`; invalid mode; in draft mode only, model answer of `yes` without `model`.
 
 ### 2. Read and triage
 
-Read `item`, `prd`, `adrs` and `area-notes`, then read the code down to each testing seam `item` lists
-(or where its behaviour lives). Note existing seams and tests as prior art.
+Read `item`, `prd`, `adrs`, `area-notes` and `decisions`. Trace each requested behaviour to its
+interface and testing seam in current code. Apply the same test before publication and at pickup.
 
-When `item` is an existing issue or an epic's PRD (not raw decisions, a slice, or a reproduction report), check
-whether its design is already settled:
+**Design: settled** requires all of the following:
 
-- **`Design: settled`** holds when ALL are true:
-  1. No design placeholder (`[add key interfaces]`, `[add testing seams]`,
-     `[add implementation decisions]`, with or without backslash escapes) and no `needs-tech-design`
-     label (using `label-map` when passed) remain;
-  2. Every testing seam reaches its criteria and exists in today's code or is defined by
-     `## Key interfaces` (an epic's `## Implementation decisions`);
-  3. No significant decision remains open. Recheck approved choices (patterns, libraries,
-     module boundaries and ADR reversals) against current code and ADRs. An approved proposal
-     awaiting its ADR commit is settled unless the evidence changed or conflicts.
-- If settled, output `Design: settled` and its rationale (inline, or to `output` when passed) and end
-  `done` (or `done: <output>`). Stop here.
-- Otherwise, retain valid decisions and note only what is open (`Design: needed`: placeholder, uncovered seam, or decision).
+1. No explicit design placeholder (including escaped `[add key interfaces]`, `[add testing seams]`
+   or `[add implementation decisions]`) or mapped `needs-tech-design` label remains.
+2. Existing or approved interfaces and seams cover every criterion or proposed behaviour.
+   For raw scope or decisions, infer coverage from code and tests even without design sections.
+   Cite the concrete seam for each behaviour.
+   Missing evidence, a new undefined interface or an uncovered criterion requires design.
+3. No significant choice remains open. Recheck patterns, libraries, module boundaries and ADRs.
+   An approved proposal awaiting its ADR commit stands unless evidence changed or conflicts.
 
-When drafting is needed (including when `item` is raw decisions, a slice, or a reproduction report),
-confirm `codebase-design` is deployed (`blocked: missing codebase-design` if not) and continue to step 3.
+If settled, explain why no new design is needed or which approved design still fits.
+Otherwise return **Design: needed** and name the specific gaps, retaining valid choices.
+Neither item size nor an answer about timing decides this verdict.
+
+If settled or in `triage` mode, emit only the verdict and rationale, then end `done` (or
+`done: <output>`). Skip drafting, model questions and checker runs. Otherwise confirm
+`codebase-design` is deployed (`blocked: missing codebase-design` if absent) and continue.
 
 ### 3. Formal model question
 
@@ -146,7 +144,8 @@ Return the draft inline and end `done`, or write it to `output` and end `done: <
 ## Design draft
 
 ```markdown
-Design: needed — <what was open>
+Design: needed
+<what was open>
 
 ## Key interfaces
 - `<TypeName>`: <what changes, and why>

@@ -321,6 +321,46 @@ export const SCENARIOS = [
     blockedReason: 'decisions is malformed',
   }),
 
+  // ── draft-design ────────────────────────────────────────────────────────────
+  {
+    id: 'draft-design/triage-existing-seam',
+    skill: 'draft-design',
+    description: 'A new spec that only adds a clamp boundary test needs no design session.',
+    setup({ workDir, skillDir }) {
+      initMathRepo(workDir, { includeTest: true });
+      const inputs = {
+        mode: 'triage',
+        item: 'Add a regression assertion that clamp(3, 0, 5) returns 3. Keep the public API and implementation unchanged.',
+      };
+      return { prompt: buildSkillPrompt({ skillDir, inputs }) };
+    },
+    verify({ reply }) {
+      assert.match(reply, /^Design: settled\b/);
+      assert.match(reply, /clamp/i);
+      assert.doesNotMatch(reply, /^(?:## |decision needed:)/m);
+      assertLastLineDone(reply);
+    },
+  },
+  {
+    id: 'draft-design/triage-open-protocol',
+    skill: 'draft-design',
+    description: 'An open distributed protocol needs design. Triage stops before drafting or asking about a model.',
+    setup({ workDir, skillDir }) {
+      initMathRepo(workDir, { includeTest: true });
+      const inputs = {
+        mode: 'triage',
+        level: 'epic',
+        item: 'Keep clamp limits consistent across replicas during concurrent updates. The replication protocol and conflict resolution strategy are undecided.',
+      };
+      return { prompt: buildSkillPrompt({ skillDir, inputs }) };
+    },
+    verify({ reply }) {
+      assert.match(reply, /^Design: needed\b/);
+      assert.match(reply, /replic|protocol|conflict/i);
+      assert.doesNotMatch(reply, /^(?:## |Options:|decision needed:)/m);
+      assertLastLineDone(reply);
+    },
+  },
   // ── draft-spec ──────────────────────────────────────────────────────────────
   {
     id: 'draft-spec/issue-deferred-labels-cli',

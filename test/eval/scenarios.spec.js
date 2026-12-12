@@ -10,11 +10,23 @@ import { filterScenarios, SCENARIOS } from '../../eval/scenarios.js';
 import { prepareScenarioWorkspace } from '../../eval/workspace.js';
 
 describe('SCENARIOS catalog', () => {
-  test('covers all core refactored headless skills plus wsjf', () => {
+  test('covers the core headless skills', () => {
     const skills = new Set(SCENARIOS.map((s) => s.skill));
-    for (const required of ['triage-request', 'check-ready', 'review-change', 'draft-spec', 'wsjf']) {
+    for (const required of ['triage-request', 'check-ready', 'review-change', 'draft-spec', 'draft-design', 'wsjf']) {
       assert.ok(skills.has(required), `missing eval scenarios for skill "${required}"`);
     }
+  });
+
+  test('design triage distinguishes a covered change from an open choice and stops at the verdict', () => {
+    const covered = SCENARIOS.find((s) => s.id === 'draft-design/triage-existing-seam');
+    const open = SCENARIOS.find((s) => s.id === 'draft-design/triage-open-protocol');
+    const settled = 'Design: settled\nThe existing clamp test covers the function.\ndone';
+    const needed = 'Design: needed\nThe replication protocol is open.\ndone';
+    covered.verify({ reply: settled });
+    open.verify({ reply: needed });
+    assert.throws(() => covered.verify({ reply: needed }));
+    assert.throws(() => open.verify({ reply: settled }));
+    assert.throws(() => open.verify({ reply: needed.replace('done', '## Open choices\ndone') }));
   });
 
   test('wires every fixture in test/skills/fixtures/published-markdown/', () => {

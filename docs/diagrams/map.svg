@@ -83,12 +83,12 @@
 <rect class="flow" x="0" y="0" width="776" height="578" rx="0" stroke-width="2"/>
 <text x="18" y="34" font-size="26" font-weight="bold">build-up-spec</text>
 
-<rect class="check" x="18" y="54" width="210" height="64" rx="16" stroke-width="2"/>
-<text x="30" y="80" font-size="20" font-weight="bold">Restate idea</text>
-<text x="30" y="105" font-size="18">Find overlaps</text>
-<rect class="external" x="282" y="54" width="210" height="64" rx="10" stroke-width="2"/>
-<text x="294" y="80" font-size="20" font-weight="bold">grilling</text>
-<text x="294" y="105" font-size="18">Resolve questions</text>
+<rect class="external" x="18" y="54" width="210" height="64" rx="10" stroke-width="2"/>
+<text x="30" y="80" font-size="20" font-weight="bold">grilling</text>
+<text x="30" y="105" font-size="18">Clarify scope</text>
+<rect class="atomic" x="282" y="54" width="210" height="64" rx="10" stroke-width="2"/>
+<text x="294" y="80" font-size="20" font-weight="bold">draft-design</text>
+<text x="294" y="105" font-size="18">Design needed?</text>
 <rect class="human" x="546" y="54" width="210" height="64" rx="6" stroke-width="2"/>
 <text x="558" y="80" font-size="20" font-weight="bold">PO or Engineer</text>
 <text x="558" y="105" font-size="18">Issue or epic?</text>
@@ -122,10 +122,10 @@
 <path class="line" d="M651 228 V242 H432 V255" marker-end="url(#arrow)"/>
 <path class="line" d="M498 294 H539" marker-end="url(#arrow)"/>
 <path class="line" d="M352 516 H397" marker-end="url(#arrow)"/>
-<text x="18" y="364" font-size="18">No input? Start with grilling. Tasks need a parent and inherit priority.</text>
-<text x="18" y="392" font-size="18">Spec gate • PO or Engineer validates the draft before publication.</text>
-<text x="18" y="420" font-size="18">Defer to tech-design or settle an issue’s design during implement-issue.</text>
-<text x="18" y="448" font-size="18">On a duplicate, link the original and stop.</text>
+<text x="18" y="364" font-size="18">Restate the idea and check for duplicates. Link a match and stop.</text>
+<text x="18" y="392" font-size="18">Existing interfaces and tests suffice? Skip design questions.</text>
+<text x="18" y="420" font-size="18">Open choices? Settle now or defer to tech-design or implement-issue.</text>
+<text x="18" y="448" font-size="18">Tasks need a parent and inherit priority. The PO or Engineer checks the spec.</text>
 </g>
 <g transform="translate(812 456)">
 <rect class="flow" x="0" y="0" width="776" height="578" rx="0" stroke-width="2"/>

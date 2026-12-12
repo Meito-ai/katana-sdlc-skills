@@ -394,7 +394,7 @@ Testing splits into two seams:
   harness's own assertion/workspace logic (`test/eval/*.spec.js`).
 - **`npm run eval`** (`eval/cli.js`) is an opt-in behavioral eval harness kept strictly outside
   `npm test`. It executes core headless skills (`triage-request`, `check-ready`, `review-change`,
-  `draft-spec`, `wsjf`) inside isolated temporary workspaces against real fixture inputs — including all
+  `draft-spec`, `draft-design`, `wsjf`) inside isolated temporary workspaces against real fixture inputs — including all
   `test/skills/fixtures/published-markdown/` fixtures — and verifies external behavior: exact routing
   and readiness verdicts, exact last-line result termination (`done`, `done: <output>`, `blocked:
   <reason>`, and strict 3-line `decision needed` blocks), inline returns vs. optional `output` file
@@ -416,7 +416,7 @@ Testing splits into two seams:
 #### Pre-PR verification gate
 
 Before opening or refreshing a PR that edits any evaluated atomic skill (`triage-request`, `check-ready`,
-`review-change`, `draft-spec`, `wsjf`, or any skill listed by `npm run eval -- --list`):
+`review-change`, `draft-spec`, `draft-design`, `wsjf`, or any skill listed by `npm run eval -- --list`):
 
 1. Run `npm run eval -- --skill <changed-skills>` against the branch before pushing.
 2. Record the pass/fail summary (model, scenario count, and any retried flake) in the PR's `## Evidence`

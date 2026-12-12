@@ -165,8 +165,8 @@
         "heading": "build-up-spec",
         "bounds": [12, 456, 776, 578],
         "steps": [
-          [18, 54, 210, "check", "Restate idea", "Find overlaps"],
-          [282, 54, 210, "external", "grilling", "Resolve questions"],
+          [18, 54, 210, "external", "grilling", "Clarify scope"],
+          [282, 54, 210, "atomic", "draft-design", "Design needed?"],
           [546, 54, 210, "human", "PO or Engineer", "Issue or epic?"],
           [18, 158, 210, "atomic", "draft-spec", "Epic card and PRD"],
           [282, 158, 210, "atomic", "outcome-framing", "Epic measures"],
@@ -178,10 +178,10 @@
         ],
         "arrows": ["M234 86 H275", "M498 86 H539", "M651 124 V141 H123 V151", "M651 141 V151", "M234 190 H275", "M387 228 V255", "M651 228 V242 H432 V255", "M498 294 H539", "M352 516 H397"],
         "notes": [
-          [18, 364, "No input? Start with grilling. Tasks need a parent and inherit priority."],
-          [18, 392, "Spec gate • PO or Engineer validates the draft before publication."],
-          [18, 420, "Defer to tech-design or settle an issue’s design during implement-issue."],
-          [18, 448, "On a duplicate, link the original and stop."]
+          [18, 364, "Restate the idea and check for duplicates. Link a match and stop."],
+          [18, 392, "Existing interfaces and tests suffice? Skip design questions."],
+          [18, 420, "Open choices? Settle now or defer to tech-design or implement-issue."],
+          [18, 448, "Tasks need a parent and inherit priority. The PO or Engineer checks the spec."]
         ]
       },
       {

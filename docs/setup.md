@@ -81,8 +81,15 @@ current column.
 
 ### When to settle technical design
 
-In the first round, `/build-up-spec` asks everyone the same question unless the decision
-is already settled.
+Once the expected behavior is clear, `/build-up-spec` runs
+[`draft-design` in triage mode](./atomic-skills.md#draft-design). Implementation repeats
+the same check against the current code.
+
+If existing or approved interfaces and tests cover the change and no decision remains open,
+the agent shows why at spec review. It skips design questions and leaves `needs-tech-design`
+off the item. The spec and UX gates still apply.
+
+If design work remains, the agent explains the gap and asks once unless timing is already agreed.
 
 > Do you want to settle the technical design now or leave it for an Engineer later?
 

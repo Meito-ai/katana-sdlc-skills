@@ -155,7 +155,12 @@ the change fits one session. The issue preview might pair these criteria with en
 >
 > **AC2.** If the session has expired, the endpoint shall return HTTP 401.
 
-If the timing is still open, Katana asks one question in the first round.
+Once the scope is clear, `draft-design` runs the same check used at implementation.
+Adding a regression test for an existing CSV filter can use the current endpoint and test
+suite. Katana skips the design discussion and goes to spec review.
+
+If the export needs a new interface, Katana explains the open choice and asks once
+unless the team has already decided when to handle it.
 
 > Do you want to settle the technical design now or leave it for an Engineer later?
 
@@ -184,7 +189,7 @@ it stops and explains why.
 Adding background exports and email delivery might take several sessions. In that case,
 `build-up-spec` can publish an epic with a product requirements document (PRD) after approval.
 For a deferred epic, settle the design with `/tech-design <id>`, then run `/slice-spec <id>`.
-An epic designed during specification proceeds straight to slicing.
+An epic that needs no further design proceeds straight to slicing.
 At the spec gate for `slice-spec`, a PO or Engineer checks the proposed
 tickets, blockers, testing interfaces and requirement coverage. Approval publishes the tickets
 and identifies which can start. A missing UX design still allows slicing. Only affected tickets
@@ -267,7 +272,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 - **[`draft-spec`](./src/skills/sdlc/atomic/draft-spec)** <!-- stamp: ce3b6f69bffb --> [Atomic](./docs/atomic-skills.md#draft-spec) · Writes an issue or epic from decisions, flags missing facts and proposes labels.
 - **[`tech-design`](./src/skills/sdlc/flows/tech-design)** <!-- stamp: cf78b0dd6b24 --> Flow · Previews and saves an Engineer-approved technical design for an existing issue or epic, then stops.
   Needs `survey-area`, `draft-design` and `issue-tracker`.
-- **[`draft-design`](./src/skills/sdlc/atomic/draft-design)** <!-- stamp: 6ed0bbc9db59 --> [Atomic](./docs/atomic-skills.md#draft-design) · Checks for a settled design or drafts interfaces, test boundaries and open choices.
+- **[`draft-design`](./src/skills/sdlc/atomic/draft-design)** <!-- stamp: c97ebb71bd24 --> [Atomic](./docs/atomic-skills.md#draft-design) · Checks whether a change needs design. Can stop at the verdict or draft interfaces, test boundaries and open choices.
 - **[`outcome-framing`](./src/skills/sdlc/atomic/outcome-framing)** <!-- stamp: d600d2f94337 --> [Atomic](./docs/atomic-skills.md#outcome-framing) · Rewrites an epic around a beneficiary and a measurable outcome.
 - **[`wsjf`](./src/skills/sdlc/atomic/wsjf)** <!-- stamp: babd31321f18 --> [Atomic](./docs/atomic-skills.md#wsjf) · Ranks comparable issues or epics by cost of delay divided by size.
 - **[`slice-spec`](./src/skills/sdlc/flows/slice-spec)** <!-- stamp: 7fadf3510f98 --> Flow · Publishes child issues and their blocking relationships after a PO or Engineer approves the breakdown.
@@ -306,9 +311,9 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 <!-- stats:start -->
 
 **28** published skills, including **15** atomic skills.
-**437** offline tests passed in the full suite.
+**438** offline tests passed in the full suite.
 
-**Evaluation inventory** · **16** scenarios across **5** skills. Listing scenarios does not run a model.
+**Evaluation inventory** · **18** scenarios across **6** skills. Listing scenarios does not run a model.
 
 <!-- stats:end -->
 

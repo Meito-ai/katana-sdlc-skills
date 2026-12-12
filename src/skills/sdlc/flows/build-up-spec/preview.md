@@ -17,8 +17,9 @@ Step 8's single check before publishing:
 1. **Needs judgement**: grounding corrections; open choices in `<tmp>/design/design.md` (options +
    recommendations); formal-model result/bounds/counterexample; any provisional `decision needed` (options +
    recommendations); `outcome-framing` `Changed` list; open placeholders; labels offered for creation.
-2. **Design**: for immediate design, include resolved choices and any approved ADR proposals
-   under `## Proposed ADRs` in the issue or PRD, with rationale, alternatives, applicable criteria
+2. **Design**: if settled, show why existing or approved interfaces and tests suffice. For deferred
+   design, show the open gap and handoff. For immediate design, include resolved choices and
+   approved proposals under `## Proposed ADRs` in the issue or PRD, with rationale, alternatives, applicable criteria
    and Engineer approval. Do not publish unresolved technical choices as approved.
 3. **Exact write**: title, card + PRD or issue body, labels, parent/related/duplicate links (with adapter
    text fallbacks), target, PRD amendments, diff of changes vs preserved fields when refining, and any
