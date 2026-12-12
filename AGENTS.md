@@ -84,7 +84,9 @@ skill once. Do not hand-roll the sequence.
 ## Pull request descriptions
 
 Write every PR description with the **`visual-pr`** skill, and refresh it after each push to a branch
-with an open PR: its block carries the head sha it was derived from, so a stale one is visible.
+with an open PR: its block carries the head sha it was derived from, so a stale one is visible. When a PR
+modifies an evaluated atomic skill, include its `npm run eval` result in `## Evidence` (see
+[Pre-PR verification gate](#pre-pr-verification-gate)).
 
 The one exception is the release bot's **Version Packages** PR (see [Releasing](#releasing)): the
 action generates its description and rewrites it on every push to `main`.
@@ -407,6 +409,18 @@ Testing splits into two seams:
   - `EVAL_RUNNER=command` + `EVAL_CMD` / `--runner command --cmd "<shell>"`: plug in any external CLI;
     the harness pipes the scenario prompt to stdin and exposes `KATANA_EVAL_WORKDIR`,
     `KATANA_EVAL_SKILL_DIR`, `KATANA_EVAL_IO_DIR`, and `KATANA_EVAL_RUN_DIR`.
+
+#### Pre-PR verification gate
+
+Before opening or refreshing a PR that edits any evaluated atomic skill (`triage-request`, `check-ready`,
+`review-change`, `draft-spec`, `wsjf`, or any skill listed by `npm run eval -- --list`):
+
+1. Run `npm run eval -- --skill <changed-skills>` against the branch before pushing.
+2. Record the pass/fail summary (model, scenario count, and any retried flake) in the PR's `## Evidence`
+   section via `visual-pr`.
+3. If an eval fails on a contract violation, fix the skill before opening the PR. If `claude` auth or
+   network access is unavailable in the environment, state that explicitly in `## Evidence` rather than
+   omitting the check.
 
 #### Running before and after prompt compression
 
