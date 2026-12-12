@@ -18,7 +18,8 @@
     "readme:stamp": "node scripts/sync-readme.js --stamp",
     "art:build": "node scripts/build-art.js",
     "art:check": "node scripts/build-art.js --check",
-    "test": "node --test \"test/**/*.spec.js\""
+    "test": "node --test \"test/**/*.spec.js\"",
+    "eval": "node eval/cli.js"
   },
   "devDependencies": {
     "@changesets/changelog-github": "1.0.1",

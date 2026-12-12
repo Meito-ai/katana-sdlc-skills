@@ -84,7 +84,9 @@ skill once. Do not hand-roll the sequence.
 ## Pull request descriptions
 
 Write every PR description with the **`visual-pr`** skill, and refresh it after each push to a branch
-with an open PR: its block carries the head sha it was derived from, so a stale one is visible.
+with an open PR: its block carries the head sha it was derived from, so a stale one is visible. When a PR
+modifies an evaluated atomic skill, include its `npm run eval` result in `## Evidence` (see
+[Pre-PR verification gate](#pre-pr-verification-gate)).
 
 The one exception is the release bot's **Version Packages** PR (see [Releasing](#releasing)): the
 action generates its description and rewrites it on every push to `main`.
@@ -379,6 +381,63 @@ a sibling file linked from `SKILL.md`, keeping both `SKILL.md` (<= 1,500 words) 
 active-path total (<= 4,500 words) within budget. `test/skills/wiring.spec.js` dynamically verifies
 every flow's declared requirements against `setup-katana-skills` transitive picks, documented script CLI
 flags, upstream union pins, and flat-deployment relative links.
+
+### Behavioral evals (`npm run eval`)
+
+Testing splits into two seams:
+
+- **`npm test`** (`test/**/*.spec.js`) is 100% deterministic, fast, and offline with zero LLM calls. It
+  runs in CI and verifies repo validators, shipped CLI scripts, structural skill contracts, and the eval
+  harness's own assertion/workspace logic (`test/eval/*.spec.js`).
+- **`npm run eval`** (`eval/cli.js`) is an opt-in behavioral eval harness kept strictly outside
+  `npm test`. It executes core headless skills (`triage-request`, `check-ready`, `review-change`,
+  `draft-spec`, `wsjf`) inside isolated temporary workspaces against real fixture inputs — including all
+  `test/skills/fixtures/published-markdown/` fixtures — and verifies external behavior: exact routing
+  and readiness verdicts, exact last-line result termination (`done`, `done: <output>`, `blocked:
+  <reason>`, and strict 3-line `decision needed` blocks), inline returns vs. optional `output` file
+  writes, and traced CLI invocations of shipped scripts (`labels.mjs`, `ledger.mjs`, `wsjf.mjs`).
+
+#### Environment and auth configuration
+
+- **Default runner (`claude`):** invokes `claude -p` in headless non-persistent print mode inside an
+  isolated temp directory. Requires `claude` on `PATH` and either an active `claude auth` login or
+  `ANTHROPIC_API_KEY` in the environment.
+- **Optional environment variables (overridable by CLI flags):**
+  - `EVAL_MODEL` / `--model <model>`: model alias or ID passed to `claude` (e.g. `sonnet`).
+  - `EVAL_MAX_BUDGET_USD` / `--max-budget-usd <amount>`: per-scenario spend cap for `claude`.
+  - `EVAL_TIMEOUT_MS` / `--timeout <ms>`: per-scenario timeout (default `180000`).
+  - `EVAL_RUNNER=command` + `EVAL_CMD` / `--runner command --cmd "<shell>"`: plug in any external CLI;
+    the harness pipes the scenario prompt to stdin and exposes `KATANA_EVAL_WORKDIR`,
+    `KATANA_EVAL_SKILL_DIR`, `KATANA_EVAL_IO_DIR`, and `KATANA_EVAL_RUN_DIR`.
+
+#### Pre-PR verification gate
+
+Before opening or refreshing a PR that edits any evaluated atomic skill (`triage-request`, `check-ready`,
+`review-change`, `draft-spec`, `wsjf`, or any skill listed by `npm run eval -- --list`):
+
+1. Run `npm run eval -- --skill <changed-skills>` against the branch before pushing.
+2. Record the pass/fail summary (model, scenario count, and any retried flake) in the PR's `## Evidence`
+   section via `visual-pr`.
+3. If an eval fails on a contract violation, fix the skill before opening the PR. If `claude` auth or
+   network access is unavailable in the environment, state that explicitly in `## Evidence` rather than
+   omitting the check.
+
+#### Running before and after prompt compression
+
+```bash
+# List all scenarios without invoking a model
+npm run eval -- --list
+
+# Capture a baseline before compressing or editing a skill
+npm run eval -- --skill check-ready,triage-request --report /tmp/eval-before.json
+
+# Re-run the same slice after prompt edits and compare pass/fail results
+npm run eval -- --skill check-ready,triage-request --report /tmp/eval-after.json
+
+# Run the full behavioral suite or a single scenario (keeping temp dirs on debugging)
+npm run eval
+npm run eval -- --scenario escaped-placeholder-blocked --keep-temp
+```
 
 ### Keeping the README in step
 

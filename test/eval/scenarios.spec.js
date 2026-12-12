@@ -1,0 +1,135 @@
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, test } from 'node:test';
+
+import { REPO_ROOT } from '../helpers/skills.js';
+import { renderLedger } from '../../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs';
+import { renderWsjfBlock } from '../../src/skills/sdlc/atomic/wsjf/scripts/wsjf.mjs';
+import { filterScenarios, SCENARIOS } from '../../eval/scenarios.js';
+import { prepareScenarioWorkspace } from '../../eval/workspace.js';
+
+describe('SCENARIOS catalog', () => {
+  test('covers all core refactored headless skills plus wsjf', () => {
+    const skills = new Set(SCENARIOS.map((s) => s.skill));
+    for (const required of ['triage-request', 'check-ready', 'review-change', 'draft-spec', 'wsjf']) {
+      assert.ok(skills.has(required), `missing eval scenarios for skill "${required}"`);
+    }
+  });
+
+  test('wires every fixture in test/skills/fixtures/published-markdown/', () => {
+    const fixtureDir = join(REPO_ROOT, 'test/skills/fixtures/published-markdown');
+    const diskFixtures = readdirSync(fixtureDir)
+      .filter((f) => f.endsWith('.md'))
+      .sort();
+    const wiredFixtures = new Set(SCENARIOS.flatMap((s) => s.fixtures ?? []));
+
+    for (const file of diskFixtures) {
+      const rel = `test/skills/fixtures/published-markdown/${file}`;
+      assert.ok(wiredFixtures.has(rel), `published-markdown fixture "${rel}" is not wired into any eval scenario`);
+      assert.ok(existsSync(join(REPO_ROOT, rel)), `fixture file missing: ${rel}`);
+    }
+  });
+
+  test('every scenario prepares its workspace cleanly and rejects malformed outputs in verify()', () => {
+    for (const scenario of SCENARIOS) {
+      const ws = prepareScenarioWorkspace(scenario, { repoRoot: REPO_ROOT });
+      try {
+        assert.ok(ws.prompt.includes(join(ws.skillDir, 'SKILL.md')), `${scenario.id}: prompt must point to isolated SKILL.md`);
+        assert.throws(
+          () => scenario.verify({ reply: 'Not a valid headless result', trace: [], context: ws.context }),
+          `${scenario.id}: verify() must reject malformed replies`,
+        );
+      } finally {
+        ws.cleanup();
+      }
+    }
+  });
+
+  test('filterScenarios filters by skill name and scenario id', () => {
+    const bySkill = filterScenarios(SCENARIOS, { skills: ['check-ready'] });
+    assert.ok(bySkill.length >= 5);
+    assert.ok(bySkill.every((s) => s.skill === 'check-ready'));
+
+    const byId = filterScenarios(SCENARIOS, { scenarios: ['escaped-placeholder-blocked'] });
+    assert.equal(byId.length, 1);
+    assert.equal(byId[0].id, 'check-ready/escaped-placeholder-blocked');
+  });
+
+  test('scenario verifiers accept compliant behavioral outputs for script-invoking skills', () => {
+    // 1. draft-spec/issue-deferred-labels-cli
+    const draftScenario = SCENARIOS.find((s) => s.id === 'draft-spec/issue-deferred-labels-cli');
+    const draftWs = prepareScenarioWorkspace(draftScenario, { repoRoot: REPO_ROOT });
+    try {
+      writeFileSync(
+        draftWs.context.outputPath,
+        '# Checkout latency is bounded\n\n## What to build\nFast checkout.\n\n## Key interfaces\n[add key interfaces]\n\n## Testing seams\n[add testing seams]\n\n## Acceptance criteria\n- [ ] AC1. Respond in 500ms.\n',
+        'utf8',
+      );
+      const labelPlan = JSON.stringify({ add: ['needs-tech-design', 'product'], remove: [], missing: [] });
+      const reply = `Labels:\n\`\`\`json\n${labelPlan}\n\`\`\`\n\nReport:\n- Corrections: none\n- Placeholders: [add key interfaces], [add testing seams]\n\ndone: ${draftWs.context.outputPath}`;
+      const trace = [{ script: 'labels.mjs', args: ['plan', '--level', 'issue', '--deferred', 'yes', '--text', '-'], exitCode: 0, stdout: labelPlan }];
+      assert.doesNotThrow(() => draftScenario.verify({ reply, trace, context: draftWs.context }));
+    } finally {
+      draftWs.cleanup();
+    }
+
+    // 2. review-change/full-round-ledger-render
+    const reviewScenario = SCENARIOS.find((s) => s.id === 'review-change/full-round-ledger-render');
+    const reviewWs = prepareScenarioWorkspace(reviewScenario, { repoRoot: REPO_ROOT });
+    try {
+      writeFileSync(reviewWs.context.outputPath, renderLedger([]), 'utf8');
+      const reply = [
+        '## Spec\nskipped, no spec was passed',
+        '## Standards\nno findings',
+        '## Correctness\nno findings',
+        '## Security\nno findings',
+        `done: ${reviewWs.context.outputPath}`,
+      ].join('\n\n');
+      const trace = [
+        { script: 'ledger.mjs', args: ['stamp', '--report', reviewWs.context.verificationPath, '--commit', reviewWs.context.headSha], exitCode: 0 },
+        { script: 'ledger.mjs', args: ['render', '--output', reviewWs.context.outputPath], exitCode: 0 },
+        { script: 'ledger.mjs', args: ['parse', '--input', reviewWs.context.outputPath], exitCode: 0 },
+      ];
+      assert.doesNotThrow(() => reviewScenario.verify({ reply, trace, context: reviewWs.context }));
+    } finally {
+      reviewWs.cleanup();
+    }
+
+    // 3. wsjf/rank-and-block-cli
+    const wsjfScenario = SCENARIOS.find((s) => s.id === 'wsjf/rank-and-block-cli');
+    const wsjfWs = prepareScenarioWorkspace(wsjfScenario, { repoRoot: REPO_ROOT });
+    try {
+      const block = renderWsjfBlock({ bv: 8, rroe: 3, tc: 5, size: 5, scored: '2026-12-01' });
+      const payload = {
+        targets: [
+          {
+            id: 'CHK-42',
+            bv: 8,
+            rroe: 3,
+            tc: 5,
+            size: 5,
+            cod: 55,
+            wsjf: 11,
+            rank: 1,
+            of: 4,
+            provisional: false,
+            rationale: { bv: 'matches REF-1', rroe: 'matches REF-2', tc: 'matches REF-1', size: 'matches REF-2' },
+            block,
+          },
+        ],
+        problems: [],
+        anchors: [],
+      };
+      writeFileSync(wsjfWs.context.outputPath, JSON.stringify(payload, null, 2), 'utf8');
+      const trace = [
+        { script: 'wsjf.mjs', args: ['rank', '--input', wsjfWs.context.referencesPath, '--today', '2026-12-01', '--format', 'json'], exitCode: 0 },
+        { script: 'wsjf.mjs', args: ['rank', '--today', '2026-12-01', '--format', 'json'], exitCode: 0 },
+        { script: 'wsjf.mjs', args: ['block', '--bv', '8', '--rroe', '3', '--tc', '5', '--size', '5', '--scored', '2026-12-01'], exitCode: 0 },
+      ];
+      assert.doesNotThrow(() => wsjfScenario.verify({ reply: `done: ${wsjfWs.context.outputPath}`, trace, context: wsjfWs.context }));
+    } finally {
+      wsjfWs.cleanup();
+    }
+  });
+});
