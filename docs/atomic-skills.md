@@ -114,7 +114,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Inputs** · Pass **`item`**, with `level` of `issue` (default) or `epic`. Add `prd`, `area-notes`,
   `adrs` paths, `label-map`, `decisions` and modeling `tool` (default TLA+).
 - **Output** · Expect `Design: settled` and a rationale or `Design: needed` and a draft with
-  open choices. Returns inline with `done`, or supply `output` to write it instead and receive
+  open choices. A previously approved decision can stand if it still fits the code and ADRs.
+  Returns inline with `done`, or supply `output` to write it instead and receive
   `done: <output>`. A `yes` model answer requires a `model` directory for the formal specification,
   checker files and `report.md`.
 - **Decision** · Generate a formal model of this design? This arises before drafting when testing

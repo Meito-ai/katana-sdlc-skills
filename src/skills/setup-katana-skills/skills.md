@@ -22,8 +22,9 @@ Read this in step 1. Every skill comes from `Meito-ai/katana-sdlc-skills` at `sr
 | `reproduce-bug` | `sdlc/atomic/reproduce-bug` | none: invoked by `bug-intake` | always |
 | `draft-spec` | `sdlc/atomic/draft-spec` | none: it takes the level, the labels and the deferral as inputs from its caller; needs `draft-design` | always |
 | `draft-slices` | `sdlc/atomic/draft-slices` | none: invoked by `slice-spec` | always |
-| `build-up-spec` | `sdlc/flows/build-up-spec` | the knowledge base and backlog lines; needs `survey-area`, `draft-spec`, `outcome-framing`, `wsjf`, `slice-spec`, `issue-tracker`, and `grilling` from `mattpocock/skills`; uses `bug-intake` when installed | always |
-| `slice-spec` | `sdlc/flows/slice-spec` | the knowledge base line; needs `survey-area`, `draft-slices`, `draft-spec`, `wsjf` and `issue-tracker` | always |
+| `build-up-spec` | `sdlc/flows/build-up-spec` | the knowledge base and backlog lines; needs `survey-area`, `draft-spec`, `outcome-framing`, `wsjf`, `slice-spec`, `issue-tracker` and `grilling` from `mattpocock/skills`; offers `tech-design`, uses `bug-intake` when installed | always |
+| `tech-design` | `sdlc/flows/tech-design` | knowledge base and optional formal model, needs `survey-area`, `draft-design` and `issue-tracker` | always |
+| `slice-spec` | `sdlc/flows/slice-spec` | the knowledge base line; needs `survey-area`, `draft-slices`, `draft-spec`, `wsjf` and `issue-tracker`; offers `tech-design` | always |
 | `bug-intake` | `sdlc/flows/bug-intake` | the knowledge base and backlog lines; needs `survey-area`, `reproduce-bug`, `draft-spec`, `wsjf`, `check-ready` and `issue-tracker`; uses `build-up-spec` when installed | always |
 | `intake` | `sdlc/flows/intake` | the knowledge base and backlog lines; needs `survey-area`, `check-ready`, `triage-request`, `issue-tracker`, and the flows it hands off to: `bug-intake`, `build-up-spec`, `slice-spec` and `implement-issue` | always |
 | `implement-issue` | `sdlc/flows/implement-issue` | the knowledge base, checks, e2e, mutation and formal model lines; needs `check-ready`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`, `open-pr` and `issue-tracker`; uses `bare-clone-workflow` and `visual-pr` when installed | always |
@@ -33,8 +34,9 @@ Read this in step 1. Every skill comes from `Meito-ai/katana-sdlc-skills` at `sr
 
 ## What a pick brings with it
 
-Picking `build-up-spec` also picks `survey-area`, `draft-spec`, `outcome-framing`, `wsjf` and
-`slice-spec`. Picking `slice-spec` also picks `survey-area`, `draft-slices`, `draft-spec` and `wsjf`.
+Picking `tech-design` also picks `survey-area`, `draft-design` and `issue-tracker`.
+Picking `build-up-spec` also picks `tech-design`, `survey-area`, `draft-spec`, `outcome-framing`, `wsjf` and
+`slice-spec`. Picking `slice-spec` also picks `tech-design`, `survey-area`, `draft-slices`, `draft-spec` and `wsjf`.
 Picking `bug-intake` also picks `survey-area`, `reproduce-bug`, `draft-spec`, `wsjf` and `check-ready`. Picking `intake` also picks `survey-area`, `check-ready`, `triage-request`, `bug-intake`, `build-up-spec`,
 `slice-spec` and `implement-issue`, and so what those pick. Picking `implement-issue` also picks `check-ready`,
 `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings` and `open-pr`. Picking

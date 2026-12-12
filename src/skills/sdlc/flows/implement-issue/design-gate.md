@@ -11,7 +11,7 @@ Ask once with the trigger in code terms, what the model checks, the recommendati
 
 ## The gate
 
-Show the draft, every open choice (options + recommendation), any adapter text fallbacks, and body-limit
+Show changes from the approved design, the draft, each new or conflicting choice (options + recommendation), any adapter text fallbacks, and body-limit
 warnings. If formally modelled, show model, result, bounds/assumptions/omissions (a pass covers the model,
 not the system), and added criteria; revise any counterexample before approval — the gate closes only on a
 passing model. Stop until approved.
@@ -19,7 +19,9 @@ passing model. Stop until approved.
 On approval:
 1. Merge `## Key interfaces`, `## Testing seams`, `## Rollout` (before `## Out of scope`), new `AC`s, and
    new `R`s in `Covers:` into the issue — or for epic-as-issue, into its PRD in place (`## Implementation
-   decisions`, `## Further notes`, `R` numbers).
+   decisions`, `## Further notes`, `R` numbers). Persist the settled answers and applicable
+   `## Proposed ADRs` with Engineer approval, rationale, alternatives and the criteria they cover.
+   Retain valid prior decisions and mark replaced proposals superseded.
 2. **Comment** `Original before implement-issue, <date>` with the original body, then **Update an item**.
 3. Replace `needs-tech-design` with `ready-for-agent` (epic-as-issue only drops `needs-tech-design`),
    **Move an item** to `ready` if `States:` ([Tracker lines](../issue-tracker/SKILL.md#tracker-lines)) maps

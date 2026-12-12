@@ -23,6 +23,7 @@ Atomic skills run each step; this flow asks the user only in grilling (step 4) a
   silently).
 - **`survey-area`, `draft-spec`, `draft-design`, `outcome-framing`, `wsjf`, `slice-spec`**, and
   **`issue-tracker`** ([contract](../issue-tracker/SKILL.md), operations in bold).
+- **When installed:** `tech-design` for independent design after publication.
 - **When installed:** `bug-intake` (checked only if a wrong-kind handoff triggers per
   [restate.md](restate.md)).
 
@@ -49,8 +50,8 @@ missing, stop with its install command) and resolve the tracker adapter.
 - **Tracker item** (id/URL): refine in place per [refining.md](refining.md).
 - **URL or file**: fetch URL page (leave file in place) as a cited `## Sources` reference.
 
-A user-named level is step 4's starting assumption. If the user defers design to an engineer or says they
-are a product owner, read [deferred.md](deferred.md).
+A user-named level is step 4's starting assumption. Decide design timing per [deferred.md](deferred.md)
+before asking any technical questions in step 4.
 
 ## 2. Survey area
 
@@ -102,6 +103,6 @@ Tasks skip scoring (`Inherits <epic>'s priority.`). Otherwise **Search** open it
    epic PRD per [epic.md](epic.md); amend parent PRD via **Epic PRD**), move per [moves.md](moves.md),
    embed WSJF block and write cold-start anchor blocks via `wsjf` `upsert` + **Update an item**. If tracker
    is unreachable, return pasteable text.
-3. **Hand off**: if `needs-tech-design`, end with `/build-up-spec <item id>`; if an epic without
-   `needs-tech-design`, proceed straight to `slice-spec` per [epic.md](epic.md). Done when every write has
-   succeeded and its link is reported, or text is handed back.
+3. **Hand off**: report the link or unsaved text. For a published deferred item, suggest the
+   next commands per [deferred.md](deferred.md) and stop. For an epic with settled design, proceed
+   to `slice-spec` per [epic.md](epic.md).

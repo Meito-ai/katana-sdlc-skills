@@ -80,9 +80,15 @@ continue and note in PR), `Checks:` (typecheck, single test, full suite), `E2E:`
 
 ## 5. Settle design
 
+Read the approved design in the current issue and applicable PRD, including resolved choices,
+model answers and `## Proposed ADRs`. Restore settled answers to `decisions` with their source.
+Recheck interfaces, test seams and decisions against current code and accepted ADRs on every
+pickup or resume. Keep valid decisions. Bring only new or conflicting choices back to the Engineer.
+
 Run `draft-design` with inline `item`, `level` (`epic` for epic-as-issue), `prd`, `adrs`, `label-map`,
 `decisions`, `tool`, and `model=<run>/model/` when modelling is approved:
 
+- `blocked`: report the reason and stop.
 - `done` (`Design: settled`): PR triage line = `Design: settled in <issue>`; go to step 6.
 - `decision needed`: ask formal-model question per [design-gate.md](design-gate.md), append to `decisions`,
   rerun.
@@ -92,6 +98,12 @@ Run `draft-design` with inline `item`, `level` (`epic` for epic-as-issue), `prd`
 Done when design is settled or the gate closes.
 
 ## 6. Build
+
+When the repo keeps ADRs, collect Engineer-approved proposals from the issue and PRD that
+this change implements, even on `Design: settled`. Match by decision and covered requirements.
+Exclude superseded proposals, decisions already recorded in the repo or on this branch, and
+duplicates in this run's `design`. Pass the rest as `approved-adrs` on every build or retry.
+Recheck before retrying so a partial build cannot commit the same decision twice.
 
 Run `build-issue` with inline `issue`, `checks`, `prd`, `design` (if approved in step 5), `adrs`,
 `adr-conventions` (if repo keeps ADRs), `knowledge-base` (if present), `base`, and `decisions`:

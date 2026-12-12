@@ -81,17 +81,22 @@ current column.
 
 ### When to settle technical design
 
-An Engineer can include technical design in the original spec. If the team defers it on an
-issue, the Engineer has two options.
+In the first round of `/build-up-spec`, a PO or PD defers technical design to an Engineer.
+An Engineer or delegate can decide now or later. If the role is unknown, the agent asks
+about timing. An explicit choice takes precedence. The UX question is independent.
 
-- **Before implementation**, run `/build-up-spec <id>` to refine the interfaces and test
-  boundaries in the existing spec while preserving the approved requirements.
+For a deferred issue the Engineer has two options.
+
+- **Before implementation**, run `/tech-design <id>` to settle interfaces, test boundaries
+  and rollout. Review the proposed patch and choose approve, edit or stop. This can happen
+  while the PD works on UX. The flow saves only after approval and leaves priority intact.
 - **During implementation**, run `/implement-issue <id>`. After readiness checks, the agent
   drafts the missing design. The Engineer resolves open choices and approves the proposal
   before the agent writes code.
 
-An **epic** needs its technical design before slicing. Use `/build-up-spec <id>` to settle
-it first. Missing UX design allows slicing but blocks implementation of affected tickets.
+An **epic** needs its technical design before slicing. After `/tech-design <id>` saves the
+design in the PRD, run `/slice-spec <id>` separately. Missing UX design allows slicing but
+blocks implementation of affected tickets.
 
 Keep the design in the issue or epic requirements document. During implementation, record
 significant architectural decisions that the change puts into practice. In repos that keep
@@ -163,6 +168,10 @@ dependencies:
     - git: Meito-ai/katana-sdlc-skills/src/skills/setup-katana-skills
       ref: v0.13.0
 ```
+
+To use `/tech-design` alone, select it during setup or install it alongside `survey-area`,
+`draft-design` and `issue-tracker`. Configure tracker access and use Node.js 20+ for the
+handoff preview. Selecting `build-up-spec` or `slice-spec` includes `tech-design` automatically.
 
 **Resolve dependencies before calling a flow.** APM installs declared upstream dependencies,
 but each Katana sibling needs its own entry. For example, manual `intake` needs `survey-area`,

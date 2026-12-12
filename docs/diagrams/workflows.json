@@ -102,7 +102,7 @@
         "notes": [[266, 73, "UX needed"]]
       },
       {
-        "heading": "02   draft-design   /   Tech design",
+        "heading": "02   draft-design   /   Recheck technical design",
         "bounds": [1, 181, 658, 134],
         "steps": [
           [15, 47, 197, "check", "Tech design", "Already settled?"],
@@ -139,7 +139,7 @@
     "title": "Katana workflow map",
     "summary": "PO = Product Owner   •   PD = Product Designer   •   Delegates may act for the named roles at the spec, UX design and tech design gates.",
     "width": 2400,
-    "height": 2306,
+    "height": 2536,
     "panels": [
       {
         "heading": "intake",
@@ -180,7 +180,7 @@
         "notes": [
           [18, 364, "No input? Start with grilling. Tasks need a parent and inherit priority."],
           [18, 392, "Spec gate • PO or Engineer validates the draft before publication."],
-          [18, 420, "Deferred tech design? An Engineer settles it in build-up-spec before slicing."],
+          [18, 420, "Defer to tech-design or settle an issue’s design during implement-issue."],
           [18, 448, "On a duplicate, link the original and stop."]
         ]
       },
@@ -223,7 +223,7 @@
         ],
         "arrows": ["M234 86 H275", "M498 86 H539", "M651 124 V151", "M540 190 H499", "M276 190 H235", "M651 48 V41 H387 V47"],
         "notes": [
-          [18, 272, "needs-tech-design → stop and return to build-up-spec."],
+          [18, 272, "needs-tech-design → stop and suggest tech-design, then rerun slice-spec."],
           [18, 300, "Reuse notes from intake or build-up-spec. Direct entry surveys as needed."],
           [18, 328, "Revise until approved. Publish without another preview."],
           [18, 364, "needs-ui-design allows slicing. Tag only tickets that touch the UI."],
@@ -244,16 +244,30 @@
         "arrows": ["M528 86 H575", "M1304 86 H1351"]
       },
       {
+        "heading": "tech-design",
+        "hint": "Optional separate session for an issue or epic. If already settled, explain why and stop. Keep UX and other blockers.",
+        "bounds": [440, 1280, 1948, 190],
+        "steps": [
+          [18, 56, 300, "atomic", "survey-area", "Read the spec and code"],
+          [366, 56, 330, "atomic", "draft-design", "Check interfaces and tests"],
+          [744, 56, 336, "human", "Engineer", "Edit, approve or stop"],
+          [1128, 56, 370, "outcome", "Approved design", "Save in the issue or epic PRD"],
+          [1546, 56, 382, "outcome", "Stop after saving", "No build, slicing or priority changes"]
+        ],
+        "arrows": ["M324 88 H359", "M702 88 H737", "M1086 88 H1121", "M1504 88 H1539"],
+        "notes": [[18, 157, "Next session • Run slice-spec for an epic or implement-issue for an unblocked issue. Record approved ADRs during implementation."]]
+      },
+      {
         "heading": "implement-issue",
         "hint": "For an epic with children, the Engineer picks an unblocked child. Recheck readiness after resolving blockers or missing UX design.",
-        "bounds": [12, 1280, 2376, 748],
+        "bounds": [12, 1510, 2376, 748],
         "steps": [
           [18, 58, 316, "atomic", "check-ready", "Check blockers, gaps and UX"],
           [536, 58, 450, "human", "UX design • PD", "Attach the design and clear needs-ui-design"],
           [1144, 58, 464, "human", "Engineer", "Wait for the blocker or approve stacking"],
           [1770, 58, 586, "check", "Missing criteria or unconfirmed behavior?", "Return to build-up-spec or bug-intake"],
           [18, 190, 316, "check", "Branch setup", "Start or resume the branch"],
-          [384, 190, 316, "atomic", "draft-design", "Assess technical design"],
+          [384, 190, 316, "atomic", "draft-design", "Recheck approved design"],
           [750, 190, 302, "check", "Technical design settled?", "Use draft-design verdict"],
           [1144, 190, 318, "human", "Tech design • Engineer", "Resolve choices and approve"],
           [1512, 190, 366, "outcome", "Approved technical design", "Record in issue or PRD"],
@@ -296,7 +310,7 @@
       {
         "heading": "PR review",
         "hint": "Implementation verification gate • Check the result before merge. After merge, optionally retire the named branch from the default worktree.",
-        "bounds": [12, 2070, 2376, 146],
+        "bounds": [12, 2300, 2376, 146],
         "steps": [
           [18, 56, 350, "outcome", "PR with evidence", "Checks and open findings"],
           [428, 56, 350, "human", "Engineer, PO or PD", "Verify against the spec"],
@@ -307,13 +321,13 @@
         "arrows": ["M374 88 H421", "M784 88 H831", "M1322 88 H1369", "M1826 88 H1873"]
       }
     ],
-    "arrows": ["M1416 314 V394 H400 V448", "M1200 394 V448", "M1416 394 H2000 V448", "M400 1040 V1064 H1200 V1087", "M2000 1040 V1064 H1200 V1087", "M1200 1040 V1087", "M1856 1240 V1258 H188 V1273", "M195 2034 V2063"],
+    "arrows": ["M1416 314 V394 H400 V448", "M1200 394 V448", "M1416 394 H2000 V448", "M400 1040 V1064 H1200 V1087", "M2000 1040 V1064 H1200 V1087", "M1200 1040 V1087", "M1856 1240 V1258 H188 V1503", "M1160 1258 V1273", "M195 2264 V2293"],
     "notes": [
       [24, 434, "Feature or direct idea"],
       [824, 434, "Bug or direct report"],
       [1624, 434, "Large epic or direct slicing request"],
-      [12, 2252, "Direct entry to a spec flow runs survey-area only when needed. A corrected provisional kind can transfer between feature and bug flows once."],
-      [12, 2283, "External orchestrators own gates, retries and tracker access. Atomic skills return done, decision needed or blocked. Pass answers through decisions."]
+      [12, 2482, "Direct entry to a spec flow runs survey-area only when needed. A corrected provisional kind can transfer between feature and bug flows once."],
+      [12, 2513, "External orchestrators own gates, retries and tracker access. Atomic skills return done, decision needed or blocked. Pass answers through decisions."]
     ]
   }
 }

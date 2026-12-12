@@ -519,6 +519,15 @@ describe('setup-katana-skills table, moved paths and transitive picks', () => {
     assert.deepEqual(findRetiredSkillMentions(docs, names), []);
   });
 
+  test('technical design installs alone and comes with the first-run flows', () => {
+    const graph = parsePickGraph(skillsMd, new Set(SKILLS_BY_NAME.keys()));
+    const standalone = transitivePicks(graph, 'tech-design');
+    assert.deepEqual([...standalone].sort(), ['draft-design', 'issue-tracker', 'survey-area', 'tech-design']);
+    for (const entry of ['build-up-spec', 'slice-spec', 'intake']) {
+      assert.ok(transitivePicks(graph, entry).has('tech-design'), entry);
+    }
+  });
+
   test('every skill requirement is transitively covered by setup-katana-skills picks', () => {
     const known = new Set(SKILLS_BY_NAME.keys());
     const pickGraph = parsePickGraph(skillsMd, known);

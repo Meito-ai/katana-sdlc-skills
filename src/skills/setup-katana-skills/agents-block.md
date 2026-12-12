@@ -10,12 +10,12 @@ it: the skills record their lines there.
 | `### Branch shutdown` | `branch-shutdown` |
 | `### Issue tracker` | `issue-tracker` |
 | `### WSJF` | `wsjf` |
-| `### Backlog items` | `build-up-spec`, `slice-spec`, `bug-intake`, `intake` |
-| `### Implementation` | `implement-issue`, `verify-change` |
+| `### Backlog items` | `build-up-spec`, `tech-design`, `slice-spec`, `bug-intake`, `intake` |
+| `### Implementation` | `implement-issue`, `verify-change` or `tech-design` with a formal model setting |
 | `### PR descriptions` | `visual-pr` |
 
 A line that only names a model-invoked skill does not belong here: its description already does that.
-The `/build-up-spec`, `/bug-intake` and `/intake` lines stay because those skills are user-invoked, so the block
+The `/build-up-spec`, `/tech-design`, `/bug-intake` and `/intake` lines stay because those skills are user-invoked, so the block
 is the agent's only pointer to them.
 
 Fill every `{{...}}` (a `<...>` is literal text; keep it). Drop a line marked `[if ...]` when its
@@ -61,9 +61,10 @@ Retire a branch only with the `branch-shutdown` skill, run from the `{{default-b
 ### Backlog items
 
 [if build-up-spec] Shape new epics and issues with `/build-up-spec`.
+[if tech-design] Settle technical design independently with `/tech-design <id>` before implementation or slicing.
 [if bug-intake] Turn a bug report into an agent-sized issue with `/bug-intake`. It publishes a clear bug without asking, and closes a duplicate report.
 [if intake] Route any incoming request with `/intake`.
-[if build-up-spec or slice-spec] A feature that needs a UI design carries `needs-ui-design`: it stops the build, not the slicing. A designer attaches the design under the item's `## Sources` and removes the label.
+[if build-up-spec or tech-design or slice-spec] A feature that needs a UI design carries `needs-ui-design`: it stops the build, not the slicing. A designer attaches the design under the item's `## Sources` and removes the label.
 [if knowledge base] Knowledge base: {{knowledge-base}}.
 [if backlog, and tracker lines in the block] Backlog: {{backlog}}.
 

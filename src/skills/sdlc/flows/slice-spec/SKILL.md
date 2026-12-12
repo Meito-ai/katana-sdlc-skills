@@ -17,6 +17,7 @@ editing the epic's card or PRD. Atomic skills draft and score; this flow owns tr
   ([contract](../issue-tracker/SKILL.md), operations in bold). Verify each is deployed
   (`.claude/skills/<name>/` or `.agents/skills/<name>/`) before step 1; if missing, stop and name it with
   `/setup-katana-skills`.
+- **When installed:** `tech-design` for an epic with deferred design.
 
 ## Passing results
 
@@ -34,7 +35,8 @@ Default routing: `done` advances; `blocked: <reason>` stops and reports. `decisi
 
 Use the given epic ref, `intake`'s handoff, or the epic in context (reuse context rather than re-fetching);
 resolve the tracker adapter if not yet resolved. Check labels first: if `needs-tech-design` (via
-`label-map`), stop and name `/build-up-spec <epic id>` for an engineer to settle the design.
+`label-map`), stop and name `/tech-design <epic id>` for an Engineer to settle the design. If unavailable,
+point to `/setup-katana-skills` to add it or `/build-up-spec <epic id>` for full refinement.
 
 Keep caller's `area-notes` and `decisions`. Read card + comments (**Fetch an item**), PRD (**Epic PRD**,
 or [no-prd.md](no-prd.md) if absent), and existing children (they count toward coverage; propose only new

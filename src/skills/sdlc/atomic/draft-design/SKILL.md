@@ -102,11 +102,12 @@ whether its design is already settled:
      label (using `label-map` when passed) remain;
   2. Every testing seam reaches its criteria and exists in today's code or is defined by
      `## Key interfaces` (an epic's `## Implementation decisions`);
-  3. The build needs no new decision of significant impact: no new pattern, library or module boundary,
-     and no reversal of an accepted ADR.
+  3. No significant decision remains open. Recheck approved choices (patterns, libraries,
+     module boundaries and ADR reversals) against current code and ADRs. An approved proposal
+     awaiting its ADR commit is settled unless the evidence changed or conflicts.
 - If settled, output `Design: settled` and its rationale (inline, or to `output` when passed) and end
   `done` (or `done: <output>`). Stop here.
-- Otherwise, note what is open (`Design: needed`: placeholder, uncovered seam, or decision).
+- Otherwise, retain valid decisions and note only what is open (`Design: needed`: placeholder, uncovered seam, or decision).
 
 When drafting is needed (including when `item` is raw decisions, a slice, or a reproduction report),
 confirm `codebase-design` is deployed (`blocked: missing codebase-design` if not) and continue to step 3.

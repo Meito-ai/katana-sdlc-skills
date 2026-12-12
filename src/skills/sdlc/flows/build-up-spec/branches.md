@@ -1,6 +1,7 @@
 # Grilling branches
 
-Step 4 must cover each branch (settling **Level** last):
+Resolve the timing question in [deferred.md](deferred.md) in round 1 before engineering
+questions. Cover the applicable branches, settling **Level** last:
 
 - **Beneficiary & measure**: who gains; which KPI, DORA metric, fitness function, or obligation moves, and
   baseline.

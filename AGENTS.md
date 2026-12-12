@@ -307,7 +307,7 @@ kind metadata:
   `wsjf`, `outcome-framing`) and flow/orchestrator helpers therefore stay model-invoked, alongside the
   tracker adapter (`issue-tracker`) and local git utilities (`bare-clone-workflow`, `branch-shutdown`).
 - **User-invoked entry points** that must never auto-trigger on casual conversation (`intake`,
-  `build-up-spec`, `bug-intake`, `setup-katana-skills`, `setup-factory-repo`, `clone-code-repos`,
+  `build-up-spec`, `tech-design`, `bug-intake`, `setup-katana-skills`, `setup-factory-repo`, `clone-code-repos`,
   `paas-pulumi-infra-setup`) keep `disable-model-invocation: true`.
 
 #### Headless contract (`sdlc/atomic/`)
@@ -377,7 +377,7 @@ phrase ("never asks the user") pass, except for run directories and Warp names.
 ### Flow skills
 
 `src/skills/sdlc/flows/` holds only multi-step interactive flows (`intake`, `build-up-spec`,
-`bug-intake`, `slice-spec`, `implement-issue`). A flow delegates headless steps to atomic skills, holds
+`bug-intake`, `tech-design`, `slice-spec`, `implement-issue`). A flow delegates headless steps to atomic skills, holds
 the human gates and tracker I/O (through `issue-tracker`), and hands every answer — including preset
 ones — through the atomic skill's `decisions` input. Material reached only on specific branches lives in
 a sibling file linked from `SKILL.md`, keeping both `SKILL.md` (<= 1,500 words) and the skill's

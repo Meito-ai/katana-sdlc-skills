@@ -31,8 +31,7 @@ its part of each step with the step:
 | [upstream-pins.md](upstream-pins.md) | a picked skill declares an upstream, or a step 5 check fails |
 | [migrations.md](migrations.md) | `apm.yml` pins a katana skill at an old path, or a local skill has a katana skill's name |
 
-This is a prompt-driven skill. Explore, present, confirm, then write. Nothing is committed: the user
-reviews and commits the result.
+Explore, present, confirm, then write. Leave changes uncommitted.
 
 ## 1. Explore
 
@@ -54,16 +53,15 @@ Read the repo's actual state; assume nothing.
   `@AGENTS.md` import or a plain mention), and an existing `<!-- katana-skills:start -->` block in
   either file from an earlier run. Without a `<!-- factory-repo:start -->` block in `AGENTS.md`, the repo
   is no factory repo, so `setup-factory-repo` and `clone-code-repos` are unavailable.
-- **Knowledge base** (for `build-up-spec`, `slice-spec`, `bug-intake`, `intake` and `implement-issue`): an
+- **Knowledge base** (for `build-up-spec`, `tech-design`, `slice-spec`, `bug-intake`, `intake` and `implement-issue`): an
   existing `Knowledge base` line in the block wins; else what `AGENTS.md` / `CLAUDE.md` says about
   where the repo's docs live (glossary, decision records, a definition of done); else a `docs/`
   directory.
 - **Checks** (for `implement-issue`): whether `AGENTS.md` / `CLAUDE.md` already names the commands for
   the typecheck, a single test file and the full suite. If not, the manifests and tool configs that
   define them (package scripts, `Makefile` targets). An existing `Checks` line in the block wins.
-  Existing `E2E`, `Mutation` and `Formal model` lines carry over as they are: `implement-issue` records
-  the first two on its first run, and `Formal model` is only ever written by a user who wants a tool
-  other than the TLA+ default, so setup leaves all three to them.
+  Preserve existing `E2E` and `Mutation` lines. `implement-issue` records them on first use.
+- **Formal model**: preserve the optional `Formal model:` override for `tech-design` or `implement-issue`.
 - What the branch files above ask for, for the skills installed or likely to be picked.
 
 Done when every bullet has an answer.
@@ -77,7 +75,7 @@ recommended answer so the user can accept it in a word. Skip a question explorat
    reason). Installed skills are pre-selected. The user picks any subset; unselecting an installed
    skill removes it. A pick brings the skills it needs, as [skills.md](skills.md) says.
 2. **The branch files' questions**, for the skills now picked.
-3. **Knowledge base** (`build-up-spec`, `slice-spec`, `bug-intake`, `intake` or `implement-issue` picked, and no
+3. **Knowledge base** (`build-up-spec`, `tech-design`, `slice-spec`, `bug-intake`, `intake` or `implement-issue` picked, and no
    `Knowledge base` line yet). Propose what `AGENTS.md` / `CLAUDE.md` says, else the `docs/` directory
    exploration found. With neither, there is no line: the skills carry on without a knowledge base and
    say so.
@@ -147,6 +145,7 @@ references `AGENTS.md`, the block has a subsection for exactly the chosen skills
 - `paas-pulumi-infra-setup` installed: run `/paas-pulumi-infra-setup` to scaffold the infrastructure.
 - `clone-code-repos` installed: run `/clone-code-repos` to place every repo beside the factory repo.
 - `build-up-spec` installed: run `/build-up-spec` to shape an epic or an issue.
+- `tech-design` installed: run `/tech-design <id>` to settle design independently.
 - `bug-intake` installed: run `/bug-intake` to turn a bug report into an issue.
 - `intake` installed: run `/intake <request>` to have any request routed to the right flow.
 - `implement-issue` installed: run `/implement-issue <issue>`, or ask the agent to pick an issue up.

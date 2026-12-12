@@ -28,9 +28,10 @@ on behalf of the named role can make the decision.
 
 ![A PO or Engineer validates the spec. The PD and Engineer resolve any UX and technical design gaps. After automated checks, an Engineer, PO or PD verifies the result before merge.](./docs/diagrams/lifecycle.svg)
 
-Start with `/intake` when you have a request. If you already have a specified issue, go straight to
-`/implement-issue <id>`. A question can end with an answer. A change can end with a PR that lists
-the checks, evidence gaps and unresolved findings.
+Start with `/intake` for a new request. For an existing spec, use **`/tech-design <id>`** to
+settle technical choices in a separate session. Run `/implement-issue <id>` when ready to
+build. A question can end with an answer. A change can end with a PR that lists the checks,
+evidence gaps and unresolved findings.
 
 [Open the full workflow map to zoom in on decisions, retries and stop conditions](./docs/diagrams/map.svg)
 
@@ -62,8 +63,8 @@ slash commands such as `/setup-katana-skills`. Use your harness's skill invocati
 
 When the agent lists available skills, reply **“Install `intake` and its dependencies.”**
 The `intake` skill routes a request to the right flow. Setup adds the flows for features, bugs,
-epic slicing and implementation, plus the atomic skills they call. It also adds `issue-tracker`,
-the adapter those flows use to read and write issues.
+technical design, epic slicing and implementation, plus the atomic skills they call. It also
+adds `issue-tracker`, the adapter those flows use to read and write issues.
 If setup offers to convert your clone to worktrees, you can decline for this walkthrough.
 
 ### 3. Configure the tracker and review the plan
@@ -154,6 +155,10 @@ the change fits one session. The issue preview might pair these criteria with en
 >
 > **AC2.** If the session has expired, the endpoint shall return HTTP 401.
 
+In the first round, Katana defers technical design for a PO or PD. An Engineer can choose
+to settle it now or later. If the role is unknown, Katana asks who will settle the design
+and when. It honors an earlier choice and asks about UX separately.
+
 At the **spec gate**, the PO or Engineer checks the draft against those decisions, reviews the
 labels, target and priority score, then chooses **edit** or **publish**. If the tracker is
 unreachable, the agent returns text to paste.
@@ -175,17 +180,27 @@ it stops and explains why.
 
 Adding background exports and email delivery might take several sessions. In that case,
 `build-up-spec` can publish an epic with a product requirements document (PRD) after approval.
-If the epic carries `needs-tech-design`, an Engineer first settles the technical design with
-`/build-up-spec <id>`. At the spec gate for `slice-spec`, a PO or Engineer checks the proposed
+For a deferred epic, settle the design with `/tech-design <id>`, then run `/slice-spec <id>`.
+An epic designed during specification proceeds straight to slicing.
+At the spec gate for `slice-spec`, a PO or Engineer checks the proposed
 tickets, blockers, testing interfaces and requirement coverage. Approval publishes the tickets
 and identifies which can start. A missing UX design still allows slicing. Only affected tickets
 inherit `needs-ui-design`.
+
+### Settle a design independently
+
+Run `/tech-design <id>` on an existing issue or epic. For the CSV export, an Engineer
+can agree on the download endpoint, authorization checks and tests while the PD works
+on the export control. The agent previews the changes, including proposed architecture
+decision records (ADRs). Approval saves the design in the issue or PRD and clears
+`needs-tech-design`. It leaves `needs-ui-design` in place and stops without rescoring,
+slicing or writing code.
 
 ### From issue to reviewed PR
 
 This is a closer look at the `implement-issue` lane of the [full workflow map](./docs/diagrams/map.svg).
 An Engineer can [settle technical design](./docs/setup.md#when-to-settle-technical-design)
-in the original spec, refine it separately with `/build-up-spec <id>`, or resolve it during
+in the original spec, refine it separately with `/tech-design <id>`, or resolve it during
 `/implement-issue <id>` before coding.
 
 ![The PD supplies missing UX design. An Engineer approves any new technical design. The agent builds, tests, reviews and opens a PR. An Engineer, PO or PD verifies the change against the spec.](./docs/diagrams/implementation.svg)
@@ -199,8 +214,8 @@ in the original spec, refine it separately with `/build-up-spec <id>`, or resolv
    including when the issue carries `needs-tech-design`, the agent drafts a proposal. The Engineer
    resolves open choices and approves the technical design. The agent records it in the issue
    before coding. In a bare clone, continue in the worktree the agent reports at branch setup.
-3. **Build and verify.** In repos that keep architecture decision records (ADRs), the agent
-   commits approved ADRs for significant architecture changes before code. It writes failing
+3. **Build and verify.** In repos that keep ADRs, the agent commits applicable approved
+   proposals once before coding, including those saved in earlier sessions. It writes failing
    tests for the filtered download and expired session, implements the change and updates
    affected project docs. Verification records checks and evidence or gaps against the commit.
    A failed check sends the change back to the build.
@@ -245,13 +260,15 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 ### Specify and prioritize
 
 - **[`build-up-spec`](./src/skills/sdlc/flows/build-up-spec)** <!-- stamp: ee6b95d2ebef --> Flow · Turns an idea into an approved issue or an epic with a product requirements document (PRD).
-  Needs `survey-area`, `draft-spec`, `draft-design`, `outcome-framing`, `wsjf`, `slice-spec` and `issue-tracker`. Can hand bugs to `bug-intake`. Installs `grilling` from `mattpocock/skills` at `^1.3.2`. Adapted from `triage` in `mattpocock/skills` (MIT).
+  Needs `survey-area`, `draft-spec`, `draft-design`, `outcome-framing`, `wsjf`, `slice-spec` and `issue-tracker`. Offers `tech-design` for deferred work. Can hand bugs to `bug-intake`. Installs `grilling` from `mattpocock/skills` at `^1.3.2`. Adapted from `triage` in `mattpocock/skills` (MIT).
 - **[`draft-spec`](./src/skills/sdlc/atomic/draft-spec)** <!-- stamp: ce3b6f69bffb --> [Atomic](./docs/atomic-skills.md#draft-spec) · Writes an issue or epic from decisions, flags missing facts and proposes labels.
+- **[`tech-design`](./src/skills/sdlc/flows/tech-design)** <!-- stamp: cf78b0dd6b24 --> Flow · Previews and saves an Engineer-approved technical design for an existing issue or epic, then stops.
+  Needs `survey-area`, `draft-design` and `issue-tracker`.
 - **[`draft-design`](./src/skills/sdlc/atomic/draft-design)** <!-- stamp: 6ed0bbc9db59 --> [Atomic](./docs/atomic-skills.md#draft-design) · Checks for a settled design or drafts interfaces, test boundaries and open choices.
 - **[`outcome-framing`](./src/skills/sdlc/atomic/outcome-framing)** <!-- stamp: d600d2f94337 --> [Atomic](./docs/atomic-skills.md#outcome-framing) · Rewrites an epic around a beneficiary and a measurable outcome.
 - **[`wsjf`](./src/skills/sdlc/atomic/wsjf)** <!-- stamp: babd31321f18 --> [Atomic](./docs/atomic-skills.md#wsjf) · Ranks comparable issues or epics by cost of delay divided by size.
 - **[`slice-spec`](./src/skills/sdlc/flows/slice-spec)** <!-- stamp: 7fadf3510f98 --> Flow · Publishes child issues and their blocking relationships after a PO or Engineer approves the breakdown.
-  Needs `survey-area`, `draft-slices`, `draft-spec`, `draft-design`, `wsjf` and `issue-tracker`. Adapted from `mattpocock/skills` (MIT).
+  Needs `survey-area`, `draft-slices`, `draft-spec`, `draft-design`, `wsjf` and `issue-tracker`. Suggests `tech-design` for deferred epics. Adapted from `mattpocock/skills` (MIT).
 - **[`draft-slices`](./src/skills/sdlc/atomic/draft-slices)** <!-- stamp: 6142ef701920 --> [Atomic](./docs/atomic-skills.md#draft-slices) · Maps requirements to proposed issues and highlights coverage gaps.
 
 ### Build and verify
@@ -285,8 +302,8 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 
 <!-- stats:start -->
 
-**27** published skills, including **15** atomic skills.
-**428** offline tests passed in the full suite.
+**28** published skills, including **15** atomic skills.
+**437** offline tests passed in the full suite.
 
 **Evaluation inventory** · **16** scenarios across **5** skills. Listing scenarios does not run a model.
 
