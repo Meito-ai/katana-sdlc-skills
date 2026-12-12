@@ -1,6 +1,6 @@
 ---
 name: reproduce-bug
-description: "Reproduce a restated bug report the cheapest way that exercises the reported path, and report confirmed, insufficient detail or failed with its evidence. Use when a bug report needs reproducing."
+description: "Reproduce a restated bug report the cheapest way that exercises the reported path, and report confirmed, not run, insufficient detail or failed with its evidence. Use when a bug report needs reproducing."
 metadata:
   adapted-from: "https://github.com/mattpocock/skills/tree/f3fc5632/skills/engineering/triage"
   adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"
@@ -10,8 +10,8 @@ metadata:
 
 Follow a bug report's steps and say what happened. Reproduction ends at **where** the wrong behaviour
 shows: **why** it happens is the implementer's question. The skill leaves the repo's code and history as
-they are: what it cannot establish becomes a question in the triage notes, for whoever calls it to put
-to the reporter.
+they are: when reproduction is not confirmed, its triage notes give the caller either the next steps
+after an unreachable environment or questions to put to the reporter.
 
 ## Inputs
 
@@ -69,17 +69,21 @@ Return the [report](#report) and, when the outcome is not `confirmed`, the
 
 ## Report
 
-The first line names the outcome: `Reproduction: confirmed`, `Reproduction: insufficient detail` or
-`Reproduction: failed`. Then its evidence:
+The first line names the outcome: `Reproduction: confirmed`, `Reproduction: not run`,
+`Reproduction: insufficient detail` or `Reproduction: failed`. Then its evidence:
 
 - **Confirmed**: the observed output against the expected one, and the **code path**: the entry point
   and the interface where the wrong behaviour first shows.
+- **Not run**: a service, account, credential or data set the reproduction needs is unreachable. Name
+  the unreachable system and the error seen.
 - **Insufficient detail**: the steps can't be run as written. Each missing fact.
 - **Failed**: the steps ran and behaved correctly. What was tried, and where.
 
 Below the evidence, what was run and when, for the issue's sources.
 
 ## Triage notes
+
+For `failed` or `insufficient detail`:
 
 ```markdown
 ## Triage notes
@@ -99,3 +103,21 @@ Below the evidence, what was run and when, for the issue's sources.
 question names the missing fact and how to get it ("Which version does `app --version` print?"), rather
 than "please provide more info". After a failed reproduction, there is a question for every condition
 that may differ from the reporter's.
+
+For `not run`, ask the reporter nothing about the outage; end with **Next steps** naming retry once the
+unreachable system is back and a go-ahead to build without a confirmed reproduction:
+
+```markdown
+## Triage notes
+
+**Reproduction:** not run, <date>. <what was tried, in what environment>
+
+**What we've established so far:**
+
+- <fact, with its source>
+
+**Next steps:**
+
+- Retry reproduction once <unreachable system> is back.
+- Or give a go-ahead to build without a confirmed reproduction.
+```

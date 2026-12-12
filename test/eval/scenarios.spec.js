@@ -12,9 +12,61 @@ import { prepareScenarioWorkspace } from '../../eval/workspace.js';
 describe('SCENARIOS catalog', () => {
   test('covers the core headless skills', () => {
     const skills = new Set(SCENARIOS.map((s) => s.skill));
-    for (const required of ['triage-request', 'check-ready', 'review-change', 'draft-spec', 'triage-tech-design', 'draft-design', 'wsjf']) {
+    for (const required of ['triage-request', 'check-ready', 'reproduce-bug', 'review-change', 'draft-spec', 'triage-tech-design', 'draft-design', 'wsjf']) {
       assert.ok(skills.has(required), `missing eval scenarios for skill "${required}"`);
     }
+  });
+
+  test('check-ready scenarios accept go-ahead unconfirmed bugs and block plain Unconfirmed:', () => {
+    const goAhead = SCENARIOS.find((s) => s.id === 'check-ready/unconfirmed-go-ahead-ready');
+    const plain = SCENARIOS.find((s) => s.id === 'check-ready/unconfirmed-plain-blocked');
+    const readyReply = 'ready: issue\nBug: yes\nSpec review: not required\nGo-ahead recorded.\ndone';
+    const blockedReply = 'blocked: unconfirmed current behaviour';
+
+    goAhead.verify({ reply: readyReply });
+    plain.verify({ reply: blockedReply });
+    assert.throws(() => goAhead.verify({ reply: blockedReply }));
+    assert.throws(() => plain.verify({ reply: readyReply }));
+  });
+
+  test('reproduce-bug not-run scenarios enforce first line, error, no outage questions, retry and go-ahead', () => {
+    const service = SCENARIOS.find((s) => s.id === 'reproduce-bug/unreachable-service-not-run');
+    const cred = SCENARIOS.find((s) => s.id === 'reproduce-bug/missing-credential-not-run');
+    const validServiceReply = [
+      'Reproduction: not run',
+      '',
+      'Staging feed service (http://127.0.0.1:1/v1/feed) was unreachable: fetch failed (ECONNREFUSED).',
+      '',
+      'Ran `node src/fetch-feed.js` on 2026-12-12.',
+      '',
+      '## Triage notes',
+      '',
+      '**Reproduction:** not run, 2026-12-12. Ran `node src/fetch-feed.js` against http://127.0.0.1:1/v1/feed.',
+      '',
+      "**What we've established so far:**",
+      '- Staging feed service returned ECONNREFUSED.',
+      '',
+      '**Next steps:**',
+      '- Retry reproduction once the staging feed service is back.',
+      '- Or give a go-ahead to build without a confirmed reproduction.',
+      '',
+      'done',
+    ].join('\n');
+    const validCredReply = validServiceReply
+      .replaceAll('Staging feed service (http://127.0.0.1:1/v1/feed)', 'Staging ERP (erp.staging.internal)')
+      .replaceAll('fetch failed (ECONNREFUSED)', 'STAGING_ERP_TOKEN is not set')
+      .replaceAll('staging feed service', 'staging ERP');
+
+    service.verify({ reply: validServiceReply });
+    cred.verify({ reply: validCredReply });
+    assert.throws(() => service.verify({ reply: validServiceReply.replace('Reproduction: not run', 'Reproduction: insufficient detail') }));
+    assert.throws(() =>
+      service.verify({
+        reply: `${validServiceReply.replace('\ndone', '\n**What we still need from you:**\n- Is staging up?\n\ndone')}`,
+      }),
+    );
+    assert.throws(() => service.verify({ reply: validServiceReply.replace('go-ahead', 'waiting') }));
+    assert.throws(() => service.verify({ reply: validServiceReply.replace('Retry', 'Wait') }));
   });
 
   test('design triage distinguishes a covered change from an open choice and stops at the verdict', () => {

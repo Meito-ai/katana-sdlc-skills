@@ -67,8 +67,9 @@ Ends with exactly one result on the last line of its reply.
 - `done`: returns the build report inline and ends `done`, or writes it to `output` and ends
   `done: <output>`, once every criterion except `Repo DoD` passes a test at its seam, any requested ADRs
   and doc updates are committed, and the checks pass.
-- `decision needed`: the build needs a seam the issue doesn't list, contradicts an approved decision, or
-  needs a new decision. Commits so far stay. The reply gives only that change, with options and a
+- `decision needed`: the build needs a seam the issue doesn't list, contradicts an approved decision,
+  needs a new decision, or a go-ahead bug's regression test passes before any fix (naming the behaviour it
+  could not reproduce). Commits so far stay. The reply gives only that change, with options and a
   recommendation:
 
   ```
@@ -115,7 +116,11 @@ If `verification` was passed, fix its failing checks first. Pin each `(guard)` c
 test that passes today and must keep passing. Then:
 
 - A bug starts with `diagnosing-bugs`: its loop from `## Current behaviour`, and its regression test at
-  the issue's seam.
+  the issue's seam. For a go-ahead bug (`## Current behaviour` headed `Unconfirmed (go-ahead: …):`), the
+  failing regression test is the reproduction: write the regression test at the issue's seam and commit it
+  while failing before changing production code. If that regression test passes before any fix, discard the
+  uncommitted test so the working tree stays clean, change no production code, and end `decision needed`,
+  naming the behaviour it could not reproduce.
 - Run `tdd` at the issue's testing seams for every criterion still failing: those seams are already
   agreed, so `tdd` starts without asking for them.
 

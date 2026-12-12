@@ -14,6 +14,11 @@ Unconfirmed bugs take the reported level or `[add severity]`.
 - **Current behaviour**:
   - **Confirmed**: `Severity:` line, reproduction steps, observed vs expected behaviour, and code path by
     interface names.
+  - **Unconfirmed (go-ahead)**: when `reproduction` is not `confirmed` and `decisions` carries
+    `Proceed without a confirmed reproduction? -> yes (<who answered>)` from a named person (never
+    `(provisional)` or an agent), `Severity:` line, then `Unconfirmed (go-ahead: <who>, <date>):` heading
+    and restated report (including the unreachable system and error when `not run`). Any criterion whose
+    expected behaviour is still missing keeps a placeholder.
   - **Unconfirmed**: `Severity:` line, then `Unconfirmed:` heading and restated report; criteria depending
     on missing facts keep placeholders.
 - **Acceptance criteria**: add `(guard)` criteria for at-risk neighbouring behaviour from `area-notes`.

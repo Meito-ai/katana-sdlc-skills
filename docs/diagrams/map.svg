@@ -148,13 +148,13 @@
 <text x="294" y="209" font-size="18">Score the bug</text>
 <rect class="atomic" x="546" y="158" width="210" height="64" rx="10" stroke-width="2"/>
 <text x="558" y="184" font-size="20" font-weight="bold">draft-spec</text>
-<text x="558" y="209" font-size="18">Confirmed bug</text>
+<text x="558" y="209" font-size="18">Confirmed / go-ahead</text>
 <rect class="outcome" x="18" y="262" width="210" height="64" rx="24" stroke-width="2"/>
 <text x="30" y="288" font-size="20" font-weight="bold">Clear</text>
 <text x="30" y="313" font-size="18">Publish directly</text>
 <rect class="human" x="282" y="262" width="210" height="64" rx="6" stroke-width="2"/>
 <text x="294" y="288" font-size="20" font-weight="bold">PO or Engineer</text>
-<text x="294" y="313" font-size="18">Clarify the result</text>
+<text x="294" y="313" font-size="18">Clarify or go ahead</text>
 <rect class="atomic" x="546" y="262" width="210" height="64" rx="10" stroke-width="2"/>
 <text x="558" y="288" font-size="20" font-weight="bold">draft-spec</text>
 <text x="558" y="313" font-size="18">Unconfirmed bug</text>
@@ -168,13 +168,15 @@
 <path class="line" d="M748 124 V138 H766 V294 H762" marker-end="url(#arrow)"/>
 <path class="line" d="M540 294 H499" marker-end="url(#arrow)"/>
 <text x="660" y="144" font-size="18">Yes</text>
-<text x="550" y="250" font-size="18">Failed or unclear</text>
+<text x="526" y="250" font-size="18">Not run, failed, unclear</text>
 <text x="230" y="237" font-size="18">Review</text>
 <text x="18" y="364" font-size="18">Link a duplicate and stop. For a code match, still test the report.</text>
-<text x="18" y="392" font-size="18">Live answers restart reproduction. If gaps remain, post notes with needs-info.</text>
-<text x="18" y="420" font-size="18">A PO or Engineer can confirm intended behavior for a wontfix decision.</text>
-<text x="18" y="448" font-size="18">Ask for a missing target or permission to create missing labels as needed.</text>
-<text x="18" y="486" font-size="18">Confirmed and clear → ready-for-agent. Resume missing facts in bug-intake.</text>
+<text x="18" y="392" font-size="18">Unreachable system → not run: no outage questions; offer retry or go-ahead.</text>
+<text x="18" y="420" font-size="18">Named person go-ahead + settled criteria → ready-for-agent (unconfirmed).</text>
+<text x="18" y="448" font-size="18">Live answers restart reproduction. Provisional or agent go-ahead → needs-info.</text>
+<text x="18" y="476" font-size="18">A PO or Engineer can confirm intended behavior for a wontfix decision.</text>
+<text x="18" y="504" font-size="18">Ask for a missing target or permission to create missing labels as needed.</text>
+<text x="18" y="536" font-size="18">Confirmed or go-ahead and clear → ready-for-agent. Resume in bug-intake.</text>
 </g>
 <g transform="translate(1612 456)">
 <rect class="flow" x="0" y="0" width="776" height="578" rx="0" stroke-width="2"/>
@@ -298,7 +300,7 @@
 <text x="762" y="355" font-size="18">Decide on a formal model</text>
 <rect class="external" x="1512" y="304" width="366" height="64" rx="10" stroke-width="2"/>
 <text x="1524" y="330" font-size="20" font-weight="bold">diagnosing-bugs</text>
-<text x="1524" y="355" font-size="18">For a bug, diagnose first</text>
+<text x="1524" y="355" font-size="18">For a bug; red test for go-ahead</text>
 <rect class="external" x="1928" y="304" width="428" height="64" rx="10" stroke-width="2"/>
 <text x="1940" y="330" font-size="20" font-weight="bold">tdd</text>
 <text x="1940" y="355" font-size="18">At agreed testing seams</text>

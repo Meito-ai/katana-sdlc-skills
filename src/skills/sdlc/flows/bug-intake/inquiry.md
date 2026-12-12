@@ -4,22 +4,38 @@ Applies in step 6 ([SKILL.md](SKILL.md) bindings apply).
 
 ## Build one numbered inquiry
 
-Collect every missing fact (naming the fact, how to get it, and recommended answer if any):
-- Questions from `reproduce-bug`'s triage notes (`insufficient detail` / `failed`; after `failed`, ask about
-  every condition that may differ from the report, naming any `## Already works` match as likely cause).
-- All criteria placeholders (grouped in one question).
-- Any unsourced expected behaviour (recommend the drafted one).
-- Every `(provisional)` line left in `decisions` (question, options, chosen default).
+- **After `not run`**: ask nothing about the outage. Offer **retry later** (post triage notes with
+  `needs-info` and rerun once the unreachable system is back) or **go ahead** (build without a confirmed
+  reproduction), plus any open criteria placeholders, unsourced expected behaviour, or `(provisional)`
+  decisions below.
+- **After `insufficient detail` or `failed`**: collect every missing fact (naming the fact, how to get it,
+  and recommended answer if any) and add the option to **go ahead** without a confirmed reproduction:
+  - Questions from `reproduce-bug`'s triage notes (`insufficient detail` / `failed`; after `failed`, ask
+    about every condition that may differ from the report, naming any `## Already works` match as likely
+    cause).
+  - All criteria placeholders (grouped in one question).
+  - Any unsourced expected behaviour (recommend the drafted one).
+  - Every `(provisional)` line left in `decisions` (question, options, chosen default).
 
 ## Ask or post
 
-- **Interactive**: ask in conversation; add answers to `decisions` (replacing `(provisional)` lines) and
-  rerun from step 4 until resolved or user says proceed (publish with placeholders + `needs-info` + notes).
-- **Unattended**: post as triage notes (**Comment**) with `needs-info`.
+- **Interactive**: ask in conversation and add answers to `decisions` (replacing `(provisional)` lines).
+  - On a valid go-ahead ([Go-ahead rule](SKILL.md#passing-results)), record it in `decisions` and go to
+    step 5.
+  - When the user chooses **retry later** (after `not run`), publish with `needs-info` and triage notes.
+  - Otherwise rerun from step 4 until resolved, a valid go-ahead advances to step 5, or the user says
+    proceed (publish with placeholders + `needs-info` + notes).
+- **Unattended**: post as triage notes (**Comment**) with `needs-info` (per the
+  [Go-ahead rule](SKILL.md#passing-results), unattended runs never grant a go-ahead). After `not run`, post
+  the `not run` triage notes (asking nothing about the outage) telling the reader to reply `"go ahead"` to
+  build without a confirmed reproduction or to rerun `/bug-intake <id>` once the system is back.
 
 **Triage notes format**: `## Triage notes` (after confirmed repro, head with
-`**Reproduction:** confirmed, <date>.`) and a numbered `**What we still need from you:**` list (posted in
-step 7).
+`**Reproduction:** confirmed, <date>.`; after `not run`, head with `**Reproduction:** not run, <date>.`,
+include `**Next steps:**` with reply `"go ahead"` or rerun `/bug-intake <id>` once the system is back, and
+include a numbered `**What we still need from you:**` list only if non-outage gaps such as placeholder
+expected behaviour remain; otherwise include the numbered `**What we still need from you:**` list). Posted
+in step 7.
 
 ## An answer says it is intended
 

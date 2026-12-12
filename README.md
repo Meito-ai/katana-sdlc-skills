@@ -178,12 +178,20 @@ Try `/bug-intake The CSV drops orders when the shipping address contains a comma
 A confirmed reproduction with a clear expected result and no open questions can go straight
 to a published `ready-for-agent` issue with severity, regression criteria and the next command,
 `/implement-issue <id>`.
-A failed reproduction or missing evidence prompts one numbered inquiry. A PO or Engineer
-can clarify the expected result and supply a failing example to retry. If gaps remain and the
-flow proceeds unattended or by request, it records triage notes and `needs-info`. Reply and
-rerun `/bug-intake <id>`. If a PO or Engineer confirms that the behavior was intended, the flow
-records the reason and closes an existing tracker item as `wontfix`. For a free-text report,
-it stops and explains why.
+When a required service, account, credential or data set is unreachable, `reproduce-bug`
+reports `not run` without asking the reporter about the outage, and `bug-intake` offers
+**retry later** or a **go-ahead**. A failed reproduction or missing evidence prompts one
+numbered inquiry that also offers the go-ahead. A named person can give the go-ahead (live or
+in a reply on resume) to publish `ready-for-agent` with current behavior marked
+`Unconfirmed (go-ahead: <who>, <date>):` — as long as expected behavior is settled and no
+placeholder remains. During `/implement-issue <id>`, `build-issue` commits a failing
+regression test at the issue's seam as the reproduction before changing production code, and
+pauses for a decision if that test passes before any fix.
+If gaps remain, a go-ahead is provisional or from an agent, or the run is unattended, the flow
+records triage notes and `needs-info`: reply (or reply `"go ahead"`) and rerun
+`/bug-intake <id>`, or rerun it once the unreachable system is back. If a PO or Engineer
+confirms that the behavior was intended, the flow records the reason and closes an existing
+tracker item as `wontfix`. For a free-text report, it stops and explains why.
 
 ### Large epic · Split the export into issues
 
@@ -264,9 +272,9 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
   Needs `survey-area`, `check-ready`, `triage-request` and `issue-tracker`, then `build-up-spec`, `bug-intake`, `slice-spec` or `implement-issue` for that route. Adapted from `warpdotdev/warp-factory-examples` (MIT).
 - **[`survey-area`](./src/skills/sdlc/atomic/survey-area)** <!-- stamp: 4fa1c9522ed6 --> [Atomic](./docs/atomic-skills.md#survey-area) · Finds relevant code, tests and past decisions and returns reusable notes.
 - **[`triage-request`](./src/skills/sdlc/atomic/triage-request)** <!-- stamp: edaafdbedd45 --> [Atomic](./docs/atomic-skills.md#triage-request) · Compares the request with code and possible duplicates and returns a route with evidence.
-- **[`bug-intake`](./src/skills/sdlc/flows/bug-intake)** <!-- stamp: f984c3183bb8 --> Flow · Publishes a reproduced issue or collects missing facts in one inquiry.
+- **[`bug-intake`](./src/skills/sdlc/flows/bug-intake)** <!-- stamp: f984c3183bb8 --> Flow · Publishes a reproduced or go-ahead bug issue, or collects missing facts in one inquiry.
   Needs `survey-area`, `reproduce-bug`, `draft-spec`, `draft-design`, `wsjf`, `check-ready` and `issue-tracker`. Can hand ideas to `build-up-spec`. Adapted from `mattpocock/skills` (MIT).
-- **[`reproduce-bug`](./src/skills/sdlc/atomic/reproduce-bug)** <!-- stamp: 249478cb659f --> [Atomic](./docs/atomic-skills.md#reproduce-bug) · Runs the reported steps and returns evidence or gaps for the reporter.
+- **[`reproduce-bug`](./src/skills/sdlc/atomic/reproduce-bug)** <!-- stamp: e10ff4992244 --> [Atomic](./docs/atomic-skills.md#reproduce-bug) · Runs the reported steps and returns evidence, an unreachable-environment report, or gaps for the reporter.
 
 ### Specify and prioritize
 
@@ -287,8 +295,8 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 
 - **[`implement-issue`](./src/skills/sdlc/flows/implement-issue)** <!-- stamp: ca232740583e --> Flow · Builds a ready change test-first, verifies it and opens a PR with review findings.
   Needs `check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`, `open-pr` and `issue-tracker`. Can use `bare-clone-workflow` and `visual-pr`. Adapted from `mattpocock/skills` (MIT).
-- **[`check-ready`](./src/skills/sdlc/atomic/check-ready)** <!-- stamp: 9028d6ceef96 --> [Atomic](./docs/atomic-skills.md#check-ready) · Identifies what can be built now or names the first blocker.
-- **[`build-issue`](./src/skills/sdlc/atomic/build-issue)** <!-- stamp: 2969d5bcc8cc --> [Atomic](./docs/atomic-skills.md#build-issue) · Tests the criteria, commits the implementation and reports the checks.
+- **[`check-ready`](./src/skills/sdlc/atomic/check-ready)** <!-- stamp: 29cfc476ec67 --> [Atomic](./docs/atomic-skills.md#check-ready) · Identifies what can be built now or names the first blocker.
+- **[`build-issue`](./src/skills/sdlc/atomic/build-issue)** <!-- stamp: 8231848f6ced --> [Atomic](./docs/atomic-skills.md#build-issue) · Tests the criteria, commits the implementation and reports the checks.
 - **[`verify-change`](./src/skills/sdlc/atomic/verify-change)** <!-- stamp: 110225a0e7dc --> [Atomic](./docs/atomic-skills.md#verify-change) · Records check results and optional end-to-end evidence against one commit.
 
 ### Review and publish
@@ -315,9 +323,9 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 <!-- stats:start -->
 
 **29** published skills, including **16** atomic skills.
-**441** offline tests passed in the full suite.
+**443** offline tests passed in the full suite.
 
-**Evaluation inventory** · **20** scenarios across **7** skills. Listing scenarios does not run a model.
+**Evaluation inventory** · **24** scenarios across **8** skills. Listing scenarios does not run a model.
 
 <!-- stats:end -->
 

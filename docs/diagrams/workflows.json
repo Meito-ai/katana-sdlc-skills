@@ -193,21 +193,23 @@
           [546, 54, 210, "check", "Confirmed?", "Route by evidence"],
           [18, 158, 210, "atomic", "check-ready", "Check spec gaps"],
           [282, 158, 210, "atomic", "wsjf", "Score the bug"],
-          [546, 158, 210, "atomic", "draft-spec", "Confirmed bug"],
+          [546, 158, 210, "atomic", "draft-spec", "Confirmed / go-ahead"],
           [18, 262, 210, "outcome", "Clear", "Publish directly"],
-          [282, 262, 210, "human", "PO or Engineer", "Clarify the result"],
+          [282, 262, 210, "human", "PO or Engineer", "Clarify or go ahead"],
           [546, 262, 210, "atomic", "draft-spec", "Unconfirmed bug"]
         ],
         "arrows": ["M234 86 H275", "M498 86 H539", "M651 124 V151", "M540 190 H499", "M276 190 H235", "M123 228 V255", "M219 222 V241 H387 V255", "M748 124 V138 H766 V294 H762", "M540 294 H499"],
         "notes": [
           [660, 144, "Yes"],
-          [550, 250, "Failed or unclear"],
+          [526, 250, "Not run, failed, unclear"],
           [230, 237, "Review"],
           [18, 364, "Link a duplicate and stop. For a code match, still test the report."],
-          [18, 392, "Live answers restart reproduction. If gaps remain, post notes with needs-info."],
-          [18, 420, "A PO or Engineer can confirm intended behavior for a wontfix decision."],
-          [18, 448, "Ask for a missing target or permission to create missing labels as needed."],
-          [18, 486, "Confirmed and clear → ready-for-agent. Resume missing facts in bug-intake."]
+          [18, 392, "Unreachable system → not run: no outage questions; offer retry or go-ahead."],
+          [18, 420, "Named person go-ahead + settled criteria → ready-for-agent (unconfirmed)."],
+          [18, 448, "Live answers restart reproduction. Provisional or agent go-ahead → needs-info."],
+          [18, 476, "A PO or Engineer can confirm intended behavior for a wontfix decision."],
+          [18, 504, "Ask for a missing target or permission to create missing labels as needed."],
+          [18, 536, "Confirmed or go-ahead and clear → ready-for-agent. Resume in bug-intake."]
         ]
       },
       {
@@ -275,7 +277,7 @@
           [18, 304, 316, "utility", "bare-clone-workflow", "If bare, continue in worktree"],
           [384, 304, 316, "external", "codebase-design", "Vocabulary for a new draft"],
           [750, 304, 302, "human", "Engineer", "Decide on a formal model"],
-          [1512, 304, 366, "external", "diagnosing-bugs", "For a bug, diagnose first"],
+          [1512, 304, 366, "external", "diagnosing-bugs", "For a bug; red test for go-ahead"],
           [1928, 304, 428, "external", "tdd", "At agreed testing seams"],
           [1928, 450, 428, "atomic", "verify-change", "Check criteria and collect evidence"],
           [1450, 450, 390, "atomic", "review-change", "Review code and record findings"],
