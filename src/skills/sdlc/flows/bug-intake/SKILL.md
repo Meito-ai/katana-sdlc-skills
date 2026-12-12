@@ -41,6 +41,13 @@ Shared values when held: `restatement`, `area-notes`, `reproduction`, `sources`,
 stops and reports. `decisions` holds `<question> -> <answer> (<who answered>)` lines (including any handed
 on from `intake` or `build-up-spec`).
 
+**Go-ahead rule**: only a named person — never `(provisional)` or an agent — can record
+`Proceed without a confirmed reproduction? -> yes (<who answered>)` in `decisions`. With a valid go-ahead,
+step 5 drafts `## Current behaviour` headed `Unconfirmed (go-ahead: <who>, <date>):` and publishes
+`ready-for-agent` — still keeping `needs-info` whenever expected behaviour is a placeholder or another
+spec-review gate stays open. Without a valid go-ahead, unconfirmed issues stay plain `Unconfirmed:` with
+`needs-info`.
+
 ## 1. Read input
 
 - **Free text**: the report.
@@ -66,7 +73,9 @@ Run `reproduce-bug` (`restatement`, `area-notes`, `decisions`) and route on line
 - `Reproduction: confirmed`: change `(provisional)` to `(reproduce-bug)` on `Does the requester want an
   answer or a change?` and `Does this report something broken or ask for something new?` in `decisions`; go
   to step 5.
-- `Reproduction: insufficient detail` or `Reproduction: failed`: go to step 6 (`failed` always asks).
+- `Reproduction: not run`, `Reproduction: insufficient detail` or `Reproduction: failed`: if `decisions`
+  holds a valid go-ahead (see [Go-ahead rule](#passing-results)), go to step 5; otherwise go to step 6
+  (`failed` always asks without a valid go-ahead).
 
 ## 5. Specify fix
 
@@ -90,10 +99,11 @@ Done when severity, seams, WSJF, and `check-ready` routing are complete.
 
 ## 6. Ask what is missing
 
-After `insufficient detail` or `failed`, run `draft-spec` in unconfirmed form per
-[unconfirmed.md](unconfirmed.md) (confirmed drafts from step 5 stand). Run [inquiry.md](inquiry.md) (if a
-person confirms the behaviour is intended, close as `wontfix` and stop). Done when every missing fact is
-answered or carried by triage notes.
+After `not run`, `insufficient detail` or `failed`, run `draft-spec` in unconfirmed form per
+[unconfirmed.md](unconfirmed.md) (drafts from step 5 stand). Run [inquiry.md](inquiry.md): if a person
+confirms the behaviour is intended, close as `wontfix` and stop; if a named person gives a go-ahead,
+record it per the [Go-ahead rule](#passing-results) and go to step 5. Done when every missing fact is
+answered, a valid go-ahead advances to step 5, or gaps are carried by triage notes.
 
 ## 7. Publish
 
@@ -101,12 +111,13 @@ answered or carried by triage notes.
    via **List targets** when interactive (record new/changed default), or end `blocked: no Backlog line`
    when unattended. Append the target to `decisions` (if target changed, rerun `draft-spec` with its
    labels).
-2. **Labels & WSJF**: apply `draft-spec`'s label plan (`ready-for-agent` after step 5, removing `needs-info`;
-   `needs-info` after step 6; plus target's `bug` label; omit and report `missing` labels until a person
-   approves creating via **Labels**). Leave native priority alone; embed WSJF block in description and
-   write cold-start anchor blocks via `wsjf`'s `upsert` + **Update an item**.
+2. **Labels & WSJF**: apply `draft-spec`'s label plan (`ready-for-agent` after step 5 when `check-ready`
+   passed with no placeholders, removing `needs-info`; `needs-info` after step 6 or whenever the
+   [Go-ahead rule](#passing-results) keeps `needs-info`; plus target's `bug` label; omit and report
+   `missing` labels until a person approves creating via **Labels**). Leave native priority alone; embed
+   WSJF block in description and write cold-start anchor blocks via `wsjf`'s `upsert` + **Update an item**.
 3. **Write & move**: follow [publish.md](publish.md) and [moves.md](moves.md).
 
-Return the [report](publish.md#the-report), ending with `/bug-intake <issue id>` after step 6, or
-`/implement-issue <id>` for a confirmed `ready-for-agent` bug. Done when writes succeed (or text is handed
-back) with the report.
+Return the [report](publish.md#the-report), ending with `/bug-intake <issue id>` when published as
+`needs-info`, or `/implement-issue <id>` for a `ready-for-agent` bug. Done when writes succeed (or text is
+handed back) with the report.

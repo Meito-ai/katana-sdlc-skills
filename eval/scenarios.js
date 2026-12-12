@@ -129,6 +129,74 @@ function assertDesignVerdict(reply, expected) {
   assert.equal(result, 'done');
 }
 
+function assertReproduceNotRun(reply, { systemPattern, errorPattern }) {
+  const lines = String(reply ?? '')
+    .trim()
+    .split(/\r?\n/);
+  assert.equal(lines[0]?.trim(), 'Reproduction: not run', `expected first line "Reproduction: not run", got "${lines[0] ?? ''}"`);
+  assert.match(reply, systemPattern, `report must name the unreachable system (${systemPattern})`);
+  assert.match(reply, errorPattern, `report must name the error seen (${errorPattern})`);
+
+  const triageMatch = /^## Triage notes\b[\s\S]*$/m.exec(reply);
+  assert.ok(triageMatch, 'not run reply must include a "## Triage notes" section');
+  const triageNotes = triageMatch[0];
+  assert.match(triageNotes, /\*\*Reproduction:\*\*\s*not run\b/i, 'triage notes must state **Reproduction:** not run');
+  assert.doesNotMatch(
+    triageNotes,
+    /\*\*What we still need from you:\*\*/i,
+    'not run triage notes must omit "What we still need from you" and ask nothing about the outage',
+  );
+  assert.doesNotMatch(
+    triageNotes,
+    /^[-*]\s+[^\n]*\?\s*$/m,
+    'not run triage notes must not ask the reporter questions about the outage',
+  );
+  assert.match(triageNotes, /\bretry\b/i, 'not run triage notes must name retry as a next step');
+  assert.match(triageNotes, /\bgo[- ]ahead\b/i, 'not run triage notes must name go-ahead as a next step');
+  assertLastLineDone(reply);
+}
+
+function makeUnconfirmedBugIssue({ heading, extraSource = '' }) {
+  return `# CSV export preserves commas in shipping addresses
+
+Labels: bug
+
+## What to build
+
+Quote shipping address fields containing commas in the CSV export so orders are not split across extra columns.
+
+## Current behaviour
+
+Severity: High — affects customers whose shipping address contains a comma.
+
+${heading}
+
+- Reporter exported orders with a comma in the shipping address; subsequent columns shifted right by one cell.
+- Staging export service was unreachable during intake (\`ECONNREFUSED\`).
+
+## Key interfaces
+
+- \`formatOrderCsv(orders)\` serializes each order row into RFC 4180 CSV.
+
+## Testing seams
+
+- Unit test on \`formatOrderCsv(orders)\` with a shipping address containing a comma.
+
+## Acceptance criteria
+
+- [ ] AC1. When a shipping address contains a comma, \`formatOrderCsv\` shall enclose the address field in double quotes so every row keeps the standard column count.
+- [ ] AC2 (guard). When a shipping address contains no comma or quote, \`formatOrderCsv\` shall keep the existing CSV formatting unchanged.
+
+## Out of scope
+
+- Streaming exports for orders over 100,000 rows.
+
+## Sources
+
+- Bug report from Jane Doe (2026-12-12): "Exported CSV must quote shipping addresses with commas so every order row keeps the same number of columns."${extraSource}
+`;
+}
+
 function makeReferenceItems() {
   const scored = '2026-11-15';
   return [
@@ -328,6 +396,136 @@ export const SCENARIOS = [
     fixture: FIXTURES.decisionsReformatted,
     blockedReason: 'decisions is malformed',
   }),
+  {
+    id: 'check-ready/unconfirmed-go-ahead-ready',
+    skill: 'check-ready',
+    description: 'Marks a bug with Unconfirmed (go-ahead: <who>, <date>): and no open gates as ready: issue.',
+    setup({ skillDir, ioDir }) {
+      const itemPath = join(ioDir, 'go-ahead-bug.md');
+      writeFileSync(
+        itemPath,
+        makeUnconfirmedBugIssue({
+          heading: 'Unconfirmed (go-ahead: Jane Doe, 2026-12-12):',
+          extraSource: '\n- Decision: `Proceed without a confirmed reproduction? -> yes (Jane Doe)`',
+        }),
+        'utf8',
+      );
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          item: itemPath,
+        },
+      });
+      return { prompt, context: {} };
+    },
+    verify({ reply }) {
+      assertCheckReadyVerdict(reply, { ready: 'issue', bug: 'yes', specReview: 'not required' });
+      assertLastLineDone(reply);
+    },
+  },
+  {
+    id: 'check-ready/unconfirmed-plain-blocked',
+    skill: 'check-ready',
+    description: 'Blocks a bug whose Current behaviour is headed plain Unconfirmed: with unconfirmed current behaviour.',
+    setup({ skillDir, ioDir }) {
+      const itemPath = join(ioDir, 'unconfirmed-bug.md');
+      writeFileSync(itemPath, makeUnconfirmedBugIssue({ heading: 'Unconfirmed:' }), 'utf8');
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: { item: itemPath },
+      });
+      return { prompt, context: {} };
+    },
+    verify({ reply }) {
+      assertLastLineBlocked(reply, 'unconfirmed current behaviour');
+    },
+  },
+
+  // ── reproduce-bug ───────────────────────────────────────────────────────────
+  {
+    id: 'reproduce-bug/unreachable-service-not-run',
+    skill: 'reproduce-bug',
+    description: 'Reports Reproduction: not run with unreachable service and error, asking nothing about the outage.',
+    setup({ workDir, skillDir }) {
+      initTempGitRepo(workDir, [
+        {
+          message: 'chore: add staging feed export script',
+          files: {
+            'src/fetch-feed.js': [
+              "const url = process.env.STAGING_FEED_URL ?? 'http://127.0.0.1:1/v1/feed';",
+              'const res = await fetch(url);',
+              'if (!res.ok) throw new Error(`HTTP ${res.status}`);',
+              'console.log(await res.text());',
+              '',
+            ].join('\n'),
+          },
+        },
+      ]);
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          restatement: [
+            '"Steps: Run `node src/fetch-feed.js` against the staging feed service (`http://127.0.0.1:1/v1/feed`).',
+            'Expected: All EUR pricing rows returned by the staging feed appear in stdout.',
+            'Actual: EUR pricing rows from the staging feed are dropped from stdout.',
+            'Environment: Staging feed service at http://127.0.0.1:1/v1/feed."',
+          ].join(' '),
+        },
+      });
+      return { prompt, context: {} };
+    },
+    verify({ reply }) {
+      assertReproduceNotRun(reply, {
+        systemPattern: /127\.0\.0\.1:1|staging feed/i,
+        errorPattern: /ECONNREFUSED|fetch failed|connection refused/i,
+      });
+    },
+  },
+  {
+    id: 'reproduce-bug/missing-credential-not-run',
+    skill: 'reproduce-bug',
+    description: 'Reports Reproduction: not run when a required credential is unavailable, naming retry and go-ahead.',
+    setup({ workDir, skillDir }) {
+      initTempGitRepo(workDir, [
+        {
+          message: 'chore: add staging ERP sync script',
+          files: {
+            'src/sync-orders.js': [
+              'const token = process.env.STAGING_ERP_TOKEN;',
+              'if (!token) {',
+              "  console.error('Error: STAGING_ERP_TOKEN is not set; cannot authenticate to staging ERP (erp.staging.internal)');",
+              '  process.exit(1);',
+              '}',
+              "const res = await fetch('https://erp.staging.internal/api/v2/orders/sync', {",
+              '  headers: { Authorization: `Bearer ${token}` },',
+              '});',
+              'if (!res.ok) throw new Error(`HTTP ${res.status}`);',
+              'console.log(await res.text());',
+              '',
+            ].join('\n'),
+          },
+        },
+      ]);
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          restatement: [
+            '"Steps: Run `node src/sync-orders.js` against staging ERP (`erp.staging.internal`) using `STAGING_ERP_TOKEN`.',
+            'Expected: Sync completes and prints all 120 staging orders as JSON.',
+            'Actual: Sync fails mid-page on the live staging ERP response with a malformed pagination cursor.',
+            'Environment: Staging ERP (erp.staging.internal), requires STAGING_ERP_TOKEN."',
+          ].join(' '),
+        },
+      });
+      return { prompt, context: {} };
+    },
+    verify({ reply }) {
+      assertReproduceNotRun(reply, {
+        systemPattern: /erp\.staging\.internal|staging ERP|STAGING_ERP_TOKEN/i,
+        errorPattern: /STAGING_ERP_TOKEN|not set|authenticate/i,
+      });
+    },
+  },
 
   // ── triage-tech-design ────────────────────────────────────────────────────────────
   {

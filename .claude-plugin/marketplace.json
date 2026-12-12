@@ -194,7 +194,7 @@
     },
     {
       "name": "reproduce-bug",
-      "description": "Reproduce a restated bug report the cheapest way that exercises the reported path, and report confirmed, insufficient detail or failed with its evidence. Use when a bug report needs reproducing.",
+      "description": "Reproduce a restated bug report the cheapest way that exercises the reported path, and report confirmed, not run, insufficient detail or failed with its evidence. Use when a bug report needs reproducing.",
       "version": "0.14.0",
       "source": {
         "source": "git-subdir",

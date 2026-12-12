@@ -65,7 +65,8 @@ Ends with exactly one result, as the last line of its reply.
   - `blocked: needs-info`: the item carries the `needs-info` label.
   - `blocked: needs ui design`: an issue carries the `needs-ui-design` label: a designer has not yet
     attached the design and removed it.
-  - `blocked: unconfirmed current behaviour`: its `## Current behaviour` is headed `Unconfirmed:`.
+  - `blocked: unconfirmed current behaviour`: its `## Current behaviour` is headed plain `Unconfirmed:`
+    (without a named person's go-ahead).
   - `blocked: decisions is malformed`: a line of `decisions` is not an answer line.
   - `blocked: missing <input>`, or `output overwrites <input>` when `output` matches an input file path.
 
@@ -105,10 +106,13 @@ the build waits for the designer, who attaches the design and removes the label.
 ### 5. Criteria
 
 The criteria are complete when there is no placeholder under `## Acceptance criteria` (an epic's
-`## Requirements`), no `needs-info` label, and no `## Current behaviour` headed `Unconfirmed:`. The
-first that fails ends the run with its blocked reason. A placeholder is `[add …]`, with or without
-backslash escapes: published Markdown stores `[add bound]` as `\[add bound\]`, and both block. Design placeholders and
-`needs-tech-design` on an issue do not block: settling the design comes after readiness.
+`## Requirements`), no `needs-info` label, and no `## Current behaviour` headed plain `Unconfirmed:`. A
+heading of `Unconfirmed (go-ahead: <who>, <date>):` (with or without backslash escapes before punctuation)
+from a named person — never `provisional` or an agent — is buildable and passes this check; plain
+`Unconfirmed:` still blocks. The first gate that fails ends the run with its blocked reason. A placeholder
+is `[add …]`, with or without backslash escapes: published Markdown stores `[add bound]` as
+`\[add bound\]`, and both block. Design placeholders and `needs-tech-design` on an issue do not block:
+settling the design comes after readiness.
 
 ### 6. Spec review
 

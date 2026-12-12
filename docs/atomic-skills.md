@@ -58,19 +58,21 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Credit** · Adapted from `triage` in `mattpocock/skills` (MIT).
 
 ## [`reproduce-bug`](../src/skills/sdlc/atomic/reproduce-bug)
-<!-- stamp: 249478cb659f -->
+<!-- stamp: e10ff4992244 -->
 
 - **Inputs** · Give a **`restatement`** with steps, expected and actual behavior and environment.
   Add `area-notes` and `decisions` for findings or answers from earlier attempts.
-- **Output** · The inline report starts with `Reproduction: confirmed`, `Reproduction: failed`
-  (steps ran successfully without the bug) or `Reproduction: insufficient detail` (steps could
-  not run). The latter two include triage notes. Supply `output` for a report copy and
+- **Output** · The inline report starts with `Reproduction: confirmed`, `Reproduction: not run`
+  (a required service, account, credential or data set is unreachable, naming it and the error),
+  `Reproduction: failed` (steps ran successfully without the bug) or `Reproduction: insufficient detail`
+  (steps could not run). Every non-`confirmed` outcome includes triage notes (`not run` asks nothing
+  about the outage and names retry and go-ahead as next steps). Supply `output` for a report copy and
   `triage-notes` for a notes copy when present. Ends `done: <output>` with `output`,
   otherwise `done`, for every outcome.
 - **Credit** · Adapted from `triage` in `mattpocock/skills` (MIT).
 
 ## [`check-ready`](../src/skills/sdlc/atomic/check-ready)
-<!-- stamp: 9028d6ceef96 -->
+<!-- stamp: 29cfc476ec67 -->
 
 - **Inputs** · Pass **`item`** (issue, childless epic or free text), plus any `prd`, `area-notes`,
   `reproduction`, `decisions` and custom `label-map`. List `blockers` one per line as `<id>: open`
@@ -82,7 +84,9 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   3. Only after `Bug: yes`, `Spec review: required (<reasons>)` or `Spec review: not required`
   4. One line giving the reason
 - **Blocked** · `slice first`, `needs spec`, `needs reproduction`, `open blocker <id>`,
-  `placeholder in criteria`, `needs-info`, `needs ui design` or `unconfirmed current behaviour`.
+  `placeholder in criteria`, `needs-info`, `needs ui design` or `unconfirmed current behaviour`
+  (plain `Unconfirmed:` blocks; `Unconfirmed (go-ahead: <who>, <date>):` from a named person is
+  buildable).
 
 ## [`draft-spec`](../src/skills/sdlc/atomic/draft-spec)
 <!-- stamp: 563537a79337 -->
@@ -91,8 +95,9 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   `restatement`, supporting file paths in `sources`, an existing card or issue in `current` and
   accepted ADR paths in `adrs`. Set `type` to `product`, `tech` or `compliance` where applicable.
   Pass comma-separated `current-labels` and `available-labels` and custom `label-map` as needed.
-- **Issue only** · Supply either `reproduction` for a bug (with `triage-notes` when unconfirmed)
-  or `slice` for an approved child, never both. Bugs take `type` of `bug`, slices take none.
+- **Issue only** · Supply either `reproduction` for a bug (with `triage-notes` when unconfirmed
+  without a named person's go-ahead) or `slice` for an approved child, never both. Bugs take `type` of
+  `bug`, slices take none.
   For a child with a parent PRD, supply `parent-prd` and set `links` to `Epic: <link> · Spec: <link>`.
   [Without a PRD](../src/skills/sdlc/flows/slice-spec/no-prd.md), omit `parent-prd`, set `links` to
   `Epic: <link>` and leave `Spec:` and `Covers:` off the ticket.
@@ -166,7 +171,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Credit** · Adapted from `to-tickets` in `mattpocock/skills` (MIT).
 
 ## [`build-issue`](../src/skills/sdlc/atomic/build-issue)
-<!-- stamp: 2969d5bcc8cc -->
+<!-- stamp: 8231848f6ced -->
 
 - **Inputs** · Supply the approved **`issue`** and **`checks`** (typecheck, single-test-file and
   full-suite commands). Add `prd`, `design`, accepted `adrs` paths and `decisions`. An
@@ -176,8 +181,9 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Output** · The build report covers criteria, commits and checks. Returns inline with `done`
   or writes the report instead with `done: <output>` when given `output`. Code and tests, ADRs
   and documentation go into separate commits.
-- **Decision** · What new test boundary, design change or additional decision does the build need?
-  Resume from the existing commits after answering.
+- **Decision** · What new test boundary, design change or additional decision does the build need,
+  or what behaviour could not be reproduced when a go-ahead bug's regression test passes before any
+  fix? Resume from the existing commits after answering.
 - **Blocked** · `missing <skill>`, `uncommitted changes` or `checks fail: <check>`.
 - **Dependencies and credit** · Installs `tdd` and `diagnosing-bugs` from `mattpocock/skills`
   at `^1.3.2`. Adapted from `implement` in `mattpocock/skills` (MIT).
