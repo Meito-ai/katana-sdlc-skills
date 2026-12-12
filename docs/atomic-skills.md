@@ -190,15 +190,15 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Credit** · Adapted from `to-tickets` in `mattpocock/skills` (MIT).
 
 ## [`build-issue`](../src/skills/sdlc/atomic/build-issue)
-<!-- stamp: f5ce9ddd688a -->
+<!-- stamp: 291dea40dbd8 -->
 
-- **Inputs** · Supply the approved **`issue`** and **`checks`** (typecheck, single-test-file and
-  full-suite commands). Add `prd`, `design`, accepted `adrs` paths and `decisions`. An
+- **Inputs** · Supply the approved **`issue`** and **`checks`** (required lint, typecheck, build and test commands, plus
+  the single-file test command for development). Add `prd`, `design`, accepted `adrs` paths and `decisions`. An
   `adr-conventions` file enables pre-code ADR commits, including `approved-adrs` and approved
   proposals in the design. A `knowledge-base` path enables post-build docs, compared with `base`
-  (default branch if omitted). Pass a `verification` report path to fix failed checks first.
-- **Output** · The build report covers criteria, commits, checks and the routine choices decided
-  in the build. Each is recorded with its prior art as a `Decided:` commit trailer, so a rerun
+  (default branch if omitted). Pass a `verification` report path to fix failed checks or demonstrated scenario defects first.
+- **Output** · The build report stamps the full clean HEAD SHA and records commands, exit codes, criteria,
+  commits and routine choices. Each is recorded with its prior art as a `Decided:` commit trailer, so a rerun
   reports earlier ones too. Returns inline with `done` or writes the report instead
   with `done: <output>` when given `output`. Code and tests, ADRs and documentation go into
   separate commits.
@@ -212,53 +212,68 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   at `^1.3.2`. Adapted from `implement` in `mattpocock/skills` (MIT).
 
 ## [`verify-change`](../src/skills/sdlc/atomic/verify-change)
-<!-- stamp: 110225a0e7dc -->
+<!-- stamp: 399c1a463a75 -->
 
-- **Inputs** · The host’s Katana instructions must supply `Checks:`. Optional `Mutation:` and
-  `E2E:` lines configure extra checks. Use `base` for the mutation diff, otherwise the default
-  branch applies. Supply `criteria` as a list with an id per item, such as `AC1`, when requesting evidence.
-- **Outputs** · **`output`** holds the commit, check results, surviving mutants and any evidence
-  or gaps. An `evidence` directory enables end-to-end collection and requires `criteria`. Files
-  with matching names are replaced, so use the report to identify this run’s evidence.
-  Failures and gaps still yield `done: <output>`.
-- **Blocked** · `missing Checks line` or `uncommitted changes`.
+- **Inputs** · `mode` defaults to `combined`. It requires the host's `Checks:` and runs any
+  configured `Mutation:`; `base` sets the mutation diff and defaults to the repo's default branch.
+  Pass a `checks-report` path to reuse matching commands at clean HEAD. Stale or missing results
+  are run in combined mode. `mode=e2e-only` requires inline or file `criteria`, with an ID such as
+  `AC1` per item, and an `evidence` directory. This mode runs no scripted checks or mutation testing
+  and can carry results from a current clean `checks-report`. Both modes collect E2E when given
+  `evidence` and `criteria`. `previous-evidence` is a prior report path allowed only with evidence enabled.
+- **Outputs** · Required **`output`** holds the full SHA and observed results for the selected mode.
+  Optional **`evidence`** holds browser, computer-use or equivalent scripted artifacts. Each
+  criterion is demonstrated, failed, unchecked with a reason, or internal. Results including
+  failures and gaps end `done: <output>`. No decision result.
+- **Blocked** · Missing bindings, colliding ports, `invalid mode`, `missing Checks line` in combined
+  mode, `uncommitted changes` or an E2E-only `checks report is stale`.
 
 ## [`review-change`](../src/skills/sdlc/atomic/review-change)
-<!-- stamp: 8c26c3c2c8ea -->
+<!-- stamp: ec6415b4a3e0 -->
 
 - **Inputs** · Supply **`base`** and a **`verification`** report file stamped with `HEAD`.
   Pass `issue` or `prd` for a spec review (skipped without either), and paths to `adrs` and
-  `standards` for the standards review. For re-review, supply the previous commit as `since`
+  `standards` for the standards review. Optionally supply `contracts` inline or by file with named
+  repositories and refs. The Correctness axis checks shared contracts and validates incompatibilities. For re-review, supply the previous commit as `since`
   and the previous **addressed** `ledger` file. The ledger is required with `since`.
-  At `since` equal to `HEAD`, only prior findings are reassessed.
-- **Output** · **`output`** is a distinct ledger file. Route on its `Outcome:` line.
+  At `since` equal to `HEAD`, there is no new diff review. Prior findings and current evidence and
+  cross-repo coverage still get checked.
+- **Outputs** · **`output`** is a distinct ledger file. Supply `coverage` for a commit-stamped
+  cross-repo report file, otherwise coverage is inline. Both destinations must be distinct
+  from each other and every input path. Route on the ledger’s `Outcome:` line.
   An open choice gives `decision needed`, any remaining open Important finding gives
   `revision needed` in the absence of a choice, otherwise the result is `accepted`.
   The reply ends `done: <output>` in all three cases.
-- **Blocked** · `needs sub-agents`, `uncommitted changes`, `no changes`,
+- **Blocked** · Missing bindings, `output overwrites <input>` (including `coverage`),
+  `needs sub-agents`, `uncommitted changes`, `no changes`,
   `since is not in history`, `malformed ledger` or `verification is stale`.
 - **Credits** · Adapted from `code-review` in `mattpocock/skills` (MIT), the code review plugin
   in `anthropics/claude-plugins-official` (Apache-2.0) and `anthropics/claude-code-security-review` (MIT).
 
 ## [`address-findings`](../src/skills/sdlc/atomic/address-findings)
-<!-- stamp: 2312ef27d6f2 -->
+<!-- stamp: cea8f7c2370e -->
 
 - **Inputs** · Pass the latest review **`ledger`** file. Add `issue`, paths to `adrs` and
   `standards`, and `checks` for the touched code. Omitting checks permits unchecked fix
-  commits and records why.
+  commits and records why. Pass `decisions` inline or as a file to settle a flagged finding,
+  using its ID at the start of the question and the shared published-Markdown normalization.
 - **Output** · **`output`** must be a separate ledger file. The skill commits fixes and updates
   only status and reason, leaving verdict and round to the reviewer. It reports each outcome and
   ends `done: <output>` even for escalations. The caller takes escalated findings to a person.
-- **Blocked** · `malformed ledger` or `uncommitted changes`.
+- **Blocked** · Missing or colliding paths, `decisions is malformed`, `malformed ledger` or
+  `uncommitted changes`.
 - **Dependency** · Needs `review-change` for the ledger format.
 
 ## [`open-pr`](../src/skills/sdlc/atomic/open-pr)
-<!-- stamp: 55063ece0a72 -->
+<!-- stamp: 7400c75cd20c -->
 
 - **Inputs** · Pass **`base`**, **`title`**, the last review **`ledger`** file and the final
   **`verification`** report file. Add `closing-reference`, a design or trivial-change
-  `triage-line`, any `design` the issue doesn't hold (approved, or decided in the build), `footer`
-  and the verification `evidence` directory.
+  `triage-line`, any `design` the issue doesn't hold (approved, or decided in the build), `footer`,
+  the verification `evidence` directory and the cross-repo `coverage` report stamped with the
+  same SHA as `verification`. `draft` defaults to `no`. Set it to `yes` to request a draft. Evidence gaps make it a draft and
+  add **🟥 Risk — required verification incomplete** and each unchecked criterion or contract
+  under Evidence.
 - **Publish** · The default `describe-only` value is `no`. The skill writes the description to
   **`output`**, pushes and opens or updates a GitHub PR via `gh` or GitLab merge request via
   `glab`. On GitHub it then runs `visual-pr` on the PR if installed. Returns `done: <PR or merge request url>`.
@@ -268,6 +283,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   There is no push, host check, PR operation or requirement for `gh` or `glab`.
 - **Blocked** · `missing review-change` prevents ledger parsing. For `no PR on <host>`, `missing gh`,
   `missing glab` or `<command> failed: <output>`, the description remains available at the output path.
+  Invalid report data or differing stamps yield `malformed evidence` or `stale coverage`.
   On `visual-pr: <reason>`, an existing PR stays open or file-only mode leaves the text without the visual.
 - **Dependencies** · Needs `review-change` for its ledger parser. The visual step is optional.
 

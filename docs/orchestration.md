@@ -21,9 +21,9 @@ Your runner supplies these bindings. The skills won't infer them from a director
 | `check-ready` | Pass `item` and any `prd` or `blockers` inline. Read the report in the reply. |
 | `triage-tech-design` | Pass requirements or a published `item` and any `adr-conventions`. Read the YAML report. A `routine` verdict needs no Engineer. |
 | `draft-design` | For a `significant` verdict, pass the same `item` and the report as `gaps`. Route the draft (including `## Alternatives` when present) to an Engineer; save `## Coupling` alongside interfaces, omit `## Alternatives` on save, and record rejected options in proposed ADRs. |
-| `build-issue` | Pass the issue as `issue`, the repo commands as `checks` and any approved `design`. Keep the build report inline. |
-| `verify-change` | Set `output` to `<run>/verify-change.md`. To collect evidence, pass both `criteria` and an `evidence` directory. |
-| `review-change` | Pass `base`, the verification path and the issue. Set `output` to `<run>/review-change-0.md` and save the reviewed commit. |
+| `build-issue` | Pass `issue`, `checks` and any approved `design`. Use the build report inline or write it when handing it to the scripted check stage. |
+| `verify-change` | In the implementer worker, pass the build report as `checks-report`, set `output` and omit evidence. In the verifier, pass the scripted report as `checks-report`, set `mode=e2e-only` and bind `criteria`, `output` and `evidence`. |
+| `review-change` | Pass `base`, the final `verification` report, `issue` and any `contracts`. Set separate `output` and `coverage` paths and save them with the reviewed SHA. |
 
 During specification, a `routine` verdict lets `draft-spec` draft through its `design`
 directory without approval. Ask about timing only if the verdict is `significant` and timing
@@ -64,30 +64,23 @@ punctuation. Other nonblank lines that don't match the format yield `blocked: de
 
 ## Review and PRs
 
-Read `Outcome:` in the review ledger, even when the result is `done: <path>`.
+Route on scripted results, observed E2E failures and `Outcome:` from the review ledger.
+`accepted` allows the draft after successful checks and scenarios. `revision needed` returns
+findings to the implementer. `decision needed` sends the flagged question to a person if a
+cycle remains. Prefix each settled question with its finding ID and pass that answer in
+`decisions`. Unavailable required evidence alone allows a draft with the risk and reasons shown.
 
-- `accepted` lets the runner proceed to final verification and the PR.
-- `revision needed` starts a fix round.
-- `decision needed` sends each new flagged finding to a person. Record the choice against the
-  finding ID, update the approved design and pass the answer via `decisions` to `build-issue`.
-  After the build, run a fix round for the same ledger.
-
-For each fix round, run `address-findings` on the review ledger with a fresh output path.
-It marks decision findings `escalated`. Run `verify-change` for the current commit, then
-`review-change` with `since` set to the previous reviewed commit and `ledger` set to the
-**addressed** ledger. Save the new review ledger and commit ID together.
-
-Escalated findings stay open, so `Outcome:` can remain `decision needed`. Check IDs against
-the choices already recorded. Ask only about new decisions. If other important findings
-remain, continue the fix rounds. Otherwise disclose the settled escalations and choices in the PR.
-Before opening it, rerun verification with evidence unless the report already contains evidence
-for `HEAD`. A round that changed no code can still replace the report with one without evidence.
-
-The runner sets the retry limit. The local implementation flow allows three fix rounds before
-asking a person whether to change approach or disclose remaining important findings in the PR.
+For each cycle, reserve its number before authorizing edits. Run `address-findings` on the last
+ledger with a fresh output path, passing decisions. Commit the fixes, run scripted verification
+and transfer that report for the new SHA. Recheck affected scenarios with `previous-evidence`,
+then re-review using the previous reviewed commit as `since` and the **addressed** ledger as
+`ledger`. Persist E2E results and coverage with the new findings ledger before routing again.
+The local flow allows three such cycles after the initial verification. At the cap, it stops
+before publishing if a blocker remains and reports the open failures, attempts and SHA.
 
 To have your own integration post the PR, call `open-pr` with `describe-only: yes` and the
-required `base`, `title`, `ledger`, `verification` and `output`. It writes the description
+required `base`, `title`, `ledger`, `verification` and `output`. Pass `coverage` and `draft=yes`
+for the draft workflow. It writes the description
 without pushing, contacting a code host or requiring `gh` or `glab`. An installed `visual-pr`
 adds its block in file mode. If that fails, `open-pr` reports the block and leaves the plain
 description at `output`. Calling `visual-pr` directly takes either an existing PR or an `output`
@@ -99,7 +92,8 @@ Treat a worker's run directory as disposable. Keep the branch, reviewed commit I
 results and any files required by the next stage in durable storage. One arrangement is to
 keep the card, PRD and approved design in the tracker, the decisions in one fenced issue
 comment edited in place, the reproduction report in another comment, and the exact findings
-ledger in one PR comment once the PR exists. Keep ledger versions and their commit IDs paired.
+ledger in one PR comment once the PR exists. Keep ledger versions and their commit IDs paired. Save the active or completed cycle number
+with its attempt history before dispatch or re-entry.
 
 After a pause, fetch the current issue, branch and decisions again. Restart the chain, reusing
 a completed step only if its inputs and commit still match. A skill asking for a decision
@@ -107,24 +101,25 @@ must run again with the answer. `build-issue` can resume from its commits. Regen
 area notes, model reports and verification evidence as needed. A stale verification stamp
 blocks review, and a malformed ledger must be restored before proceeding.
 
-## Warp build stage
+## Warp build and verification stages
 
-In a Warp factory, keep the blueprint, stage prompt, routing rules and skill references in the
-factory repo. Katana supplies the skills. This example starts each build in a fresh container.
+Keep the stage definitions and routing in the factory repo. Start each worker with its own
+checkout and transfer artifacts through caller-owned storage.
 
-1. **Enter.** Check out the issue branch. Use Warp's integration skills to fetch the issue into
-   `<run>/issue.md` and the decisions comment, when present, into `<run>/decisions.md`.
-2. **Build and verify.** Bind `build-issue` as above, passing the decisions. On completion run
-   `verify-change`. Feed failing checks back into `build-issue` through `verification`, within
-   the stage's retry limit. Push the branch so the next worker can recover its commits.
-3. **Report.** Return the last skill's result line unchanged as `result` and any options and
-   recommendation as `detail`. Pass the verification report to review or regenerate it there
-   on the same commit.
-4. **Route.** A completed build with passing checks goes to review. On `decision needed` the
-   foreman asks a person, updates the decisions comment with the answer and their handle,
-   and restarts the build stage at step 1. On `blocked`, route to `end` and report the reason.
-5. **Review.** Map the ledger outcomes `accepted`, `revision needed` and `decision needed` to
-   `accepted`, `revision_needed` and `human_decision_needed` respectively, accounting for
-   [settled escalations](#review-and-prs) before routing. Once ready, use `open-pr` in
-   description-only mode and Warp's GitHub tools to open or update the PR. Publish the ledger
-   as a PR comment and edit it in place on subsequent rounds.
+1. **Implementer.** Check out the issue branch and fetch the issue and decisions. Call
+   `build-issue`, then `verify-change` with the build report as `checks-report` and no evidence
+   directory. Finish with a clean commit, passing required checks and a completed mutation run
+   if configured. Publish the commit and transfer the full HEAD and base SHAs and checks report.
+2. **Verifier.** Check out the exact transferred SHA in fresh context. Reuse matching scripted
+   results and use combined verification without evidence to fill missing or stale results.
+   Call `verify-change` in `e2e-only` mode, then `review-change` with that report. Return the
+   stamped report, evidence, cross-repo coverage and ledger. On recheck, bind the previous SHA,
+   addressed ledger and prior evidence artifacts explicitly.
+3. **Caller.** Preserve the last result line from each skill. Persist the current cycle and
+   artifacts and route as above. Ask for decisions only when needed and pass answers back
+   via `decisions`. When ready, use `open-pr` in description-only mode and the code-host
+   integration to open or refresh the draft. Keep the ledger and its reviewed SHA together.
+
+The test in `test/verify-change/handoff.spec.js` exercises the scripted handoff across independent
+checkouts at the CLI boundary. The verifier receives the commit and report, reuses recorded
+results at the matching SHA and requests new runs for stale or missing entries.

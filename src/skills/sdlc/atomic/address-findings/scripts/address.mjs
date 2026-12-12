@@ -95,7 +95,7 @@ function renderBlocks(blocks) {
  * `{ id, status, reason }`. Throws, naming the finding, unless every open finding got exactly one valid
  * update and no update names a finding that is not open.
  */
-export function addressLedger(markdown, updates) {
+export function addressLedger(markdown, updates, settled = []) {
   const blocks = parseBlocks(markdown);
   const byId = new Map(blocks.map((block) => [block.id, block]));
   const given = new Set();
@@ -109,7 +109,7 @@ export function addressLedger(markdown, updates) {
     if (!OUTCOMES.includes(update.status)) throw new Error(`${update.id}: Status must be one of ${OUTCOMES.join(', ')}`);
     const reason = oneLine(update.reason);
     if (reason === '') throw new Error(`${update.id}: Reason must not be empty`);
-    if (block.fields.get('Decision needed') === 'yes' && update.status !== 'escalated') {
+    if (block.fields.get('Decision needed') === 'yes' && update.status !== 'escalated' && !settled.includes(update.id)) {
       throw new Error(`${update.id}: is decision-needed, so its Status must be escalated`);
     }
     if (update.status === 'fixed' && !/^[0-9a-f]{7,40}\b/i.test(reason)) {
@@ -140,7 +140,7 @@ export function assertVerdictsUnchanged(before, after) {
 const USAGE = `Usage:
   address.mjs validate --ledger <ledger.md>
       fail, naming the finding, unless the ledger parses
-  address.mjs apply --ledger <ledger.md> --output <ledger.md> < updates.json
+  address.mjs apply --ledger <ledger.md> --output <ledger.md> [--settled F2,F5] < updates.json
       read the updates as JSON on stdin; write the ledger with each update's Status and Reason set;
       fail unless every open finding has one`;
 
@@ -164,7 +164,9 @@ export async function main(argv) {
   if (command !== 'apply' || !options.ledger || !options.output) throw new Error(USAGE);
 
   const before = await readFile(options.ledger, 'utf8');
-  const after = addressLedger(before, JSON.parse(await text(process.stdin)));
+  const settled = options.settled?.split(',') ?? [];
+  if (settled.some((id) => !/^F\d+$/.test(id))) throw new Error('--settled needs comma-separated finding IDs');
+  const after = addressLedger(before, JSON.parse(await text(process.stdin)), settled);
   assertVerdictsUnchanged(before, after);
   await writeFile(options.output, after);
   return `ok: ${options.output}`;

@@ -7,13 +7,16 @@ acceptance criteria, accepted ADRs, or standards). Report only what you can cite
 ## Spec
 
 Report missing/partial requirements, unrequested behaviour in the diff, and requirements built wrong,
-quoting the spec line for each. If `verification` shows a failing check, surviving mutant, or evidence
-gap, name the unverified criterion.
+quoting the spec line for each. A surviving mutant is Important only when it demonstrates a concrete
+coverage gap for a named requirement or breaches a cited repo rule. Otherwise record the observation
+without a blocking finding. A missing E2E observation is evidence coverage, even when the
+criterion is required. A demonstrated defect can enter the ledger with a cited criterion and result.
 
 ## Standards
 
 Accepted and branch-proposed ADRs count as standards. Report violations of documented repo standards or
-ADRs (citing file and rule); skip anything enforced by repo tooling.
+ADRs (citing file and rule); skip anything enforced by repo tooling. Report a surviving mutant as
+Important only when it breaches a cited mutation rule.
 
 Also apply Fowler's **smell baseline** (_Refactoring_, ch. 3) as judgement calls ("possible Feature Envy"),
 suppressed wherever a repo standard endorses the pattern:

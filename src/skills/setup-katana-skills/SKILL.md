@@ -57,10 +57,10 @@ Read the repo's actual state; assume nothing.
   existing `Knowledge base` line in the block wins; else what `AGENTS.md` / `CLAUDE.md` says about
   where the repo's docs live (glossary, decision records, a definition of done); else a `docs/`
   directory.
-- **Checks** (for `implement-issue`): whether `AGENTS.md` / `CLAUDE.md` already names the commands for
-  the typecheck, a single test file and the full suite. If not, the manifests and tool configs that
-  define them (package scripts, `Makefile` targets). An existing `Checks` line in the block wins.
-  Preserve existing `E2E` and `Mutation` lines. `implement-issue` records them on first use.
+- **Checks** (for `implement-issue`): find required lint, typecheck, build, full-suite and single-test
+  commands in `AGENTS.md` / `CLAUDE.md`, then find any missing commands in manifests and tool configs.
+  Keep existing commands and account for checks they already cover. Preserve `E2E` and `Mutation`
+  lines. `implement-issue` records missing lines on first use.
 - **Formal model**: preserve the optional `Formal model:` override for `tech-design` or `implement-issue`.
 - What the branch files above ask for, for the skills installed or likely to be picked.
 
@@ -82,9 +82,8 @@ recommended answer so the user can accept it in a word. Skip a question explorat
 4. **Backlog** (`build-up-spec`, `bug-intake` or `intake` picked). Propose where new epics and issues are
    filed: a target in the tracker. The user may leave it unset; each skill then asks on its first run
    and records the line itself.
-5. **Checks** (`implement-issue` picked, and `AGENTS.md` / `CLAUDE.md` does not already name them).
-   Propose the typecheck, single-test-file and full-suite commands exploration found. The user may
-   leave them unset; `implement-issue` then asks on its first run and writes the line itself.
+5. **Checks** (`implement-issue` picked and any required commands are missing). Propose the commands
+   exploration found to fill the gaps. The user may defer them until the first implementation run.
 
 ## 3. Draft
 

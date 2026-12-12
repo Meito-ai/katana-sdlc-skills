@@ -65,9 +65,12 @@ describe('address-findings ledger script', () => {
     assert.throws(() => addressLedger(LEDGER, [{ ...UPDATES[0], reason: 'fixed it' }, UPDATES[1]]), /F1: .*fix commit/);
   });
 
-  test('AC2: a decision-needed finding can only be escalated', () => {
+  test('a decision-needed finding stays escalated until a settled answer is supplied', () => {
     const answered = [UPDATES[0], { id: 'F2', status: 'answered', reason: 'because' }];
     assert.throws(() => addressLedger(LEDGER, answered), /F2: is decision-needed, so its Status must be escalated/);
+    const addressed = parseLedger(addressLedger(LEDGER, answered, ['F2']));
+    assert.equal(addressed[1].status, 'answered');
+    assert.equal(addressed[1].verdict, 'open');
   });
 
   test('AC3: leaves every verdict and round as it was, and refuses a finding that is already closed', () => {

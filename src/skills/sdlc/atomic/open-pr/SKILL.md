@@ -32,6 +32,10 @@ PR, or refresh the one already open. The skill never merges: the PR waits for it
   design or the routine choices decided in the build, to carry in the description.
 - **`footer`** (optional): lines to end the description with, such as `Close <id> on merge`.
 - **`evidence`** (optional): the directory of the e2e evidence the verification report names.
+- **`coverage`** (optional): the cross-repo coverage report from `review-change`, stamped with the
+  same commit as `verification`.
+- **`draft`** (optional): `yes` opens a draft, `no` (default) opens a regular PR. Required evidence
+  gaps always open or keep the PR as a draft.
 - **`describe-only`** (optional): `yes` or `no`, default `no`. With `yes`, the skill writes the
   description to `output` and opens no PR.
 
@@ -60,11 +64,20 @@ Ends with exactly one result, as the last line of its reply.
     description is at `output`.
   - `blocked: visual-pr: <reason>`: `visual-pr` ended `blocked`. The PR stays open as it is. With
     `describe-only`, `output` holds the description without the block.
+  - `blocked: stale coverage` or `blocked: malformed evidence` when evidence cannot be read as supplied.
   - `blocked: missing <input>`, `missing review-change`, or `output overwrites <input>`.
 
 ## Steps
 
 ### 1. Description
+
+Check required bindings and reject `output` matching any input path as `blocked: output overwrites
+<input>`. Run `node <skill-dir>/scripts/evidence-risk.mjs --verification <verification>`, adding
+`--coverage <coverage>` when passed. Here `<skill-dir>` is this skill's directory. Report stale
+coverage as `blocked: stale coverage` and other malformed evidence as `blocked: malformed evidence`.
+Use nonempty stdout verbatim under `## Evidence`, including
+**🟥 Risk — required verification incomplete** and each unchecked criterion or contract with its
+reason. Nonempty output sets effective `draft` to `yes`.
 
 Compose the description: the author text fills the repo's PR template (`.github/pull_request_template.md`,
 `.github/PULL_REQUEST_TEMPLATE/`, `.gitlab/merge_request_templates/Default.md`) where one exists, and
@@ -74,8 +87,8 @@ carries:
 - **Open findings**: every finding of the ledger whose verdict is `open`, with its ID, severity, axis,
   location and summary, and its status and reason (an escalated one with the choice that was made). With
   none, say so.
-- **Verification**: from `verification`: the checks and their results, the surviving mutants, and for
-  each criterion its evidence or its gap with the reason. Say what each evidence file shows, and attach
+- **Evidence**: the formatted risk, then scripted results, mutation outcomes, scenario results and
+  named cross-repo coverage, when supplied. Say what each evidence file shows, and attach
   it where the code host allows.
 - the `footer`, last.
 
@@ -98,12 +111,14 @@ Push the branch: `git push -u origin HEAD`. The **code host** is `origin`'s host
 Refresh an open PR or merge request rather than opening another.
 
 - **GitHub**: open the PR against `base` with `gh pr create` (`--base <base> --title <title>
-  --body-file <output>`, or `gh pr edit` for an open one), then run `visual-pr` with `pr` set to the PR's
-  number, when it is installed. Its `done: <PR url>` gives the URL; its `blocked: <reason>` ends the run
-  `blocked: visual-pr: <reason>`.
+  --body-file <output>`, adding `--draft` when effective draft is `yes`). For an open PR use `gh pr edit`
+  and, when it is ready and effective draft is `yes`, use `gh pr ready --undo`. Then run `visual-pr`
+  with the PR number when installed. Its `done: <PR url>` gives the URL. Its `blocked: <reason>` ends
+  the run `blocked: visual-pr: <reason>`.
 - **GitLab**: open a merge request with
-  `glab mr create --target-branch <base> --title <title> --description <description> --yes` (or
-  `glab mr update` for an open one).
+  `glab mr create --target-branch <base> --title <title> --description <description> --yes`,
+  adding `--draft` when effective draft is `yes`. Use `glab mr update` for an open one and mark it
+  draft when effective draft is `yes`.
 - **Another host**: end `blocked: no PR on <host>`.
 
 Then `done: <PR or merge request url>`.

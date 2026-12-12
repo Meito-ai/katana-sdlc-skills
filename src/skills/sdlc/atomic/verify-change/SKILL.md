@@ -1,141 +1,125 @@
 ---
 name: verify-change
-description: "Verify a committed change: run the repo's checks and any recorded mutation testing, collect e2e evidence when asked, and write a stamped report. Use when a branch needs proof it passes its checks."
+description: "Verify a committed change: record repository checks and configured mutation testing, collect optional end-to-end evidence, or run only end-to-end verification. Use when a branch needs a commit-stamped verification report."
 ---
 
 # Verify Change
 
-Run the repo's own checks against one commit and write down what happened: the **commit**, each
-**check result**, the **surviving mutants** and, when the caller passes an evidence directory, each
-criterion's **evidence or gap**.
-The report is a record, not a verdict: a failing check, a surviving mutant and a missing piece of
-evidence are all recorded, and the run still ends `done`. Whoever reads the report decides what they mean.
-
-The skill reads the repo and writes one report. A failing check is recorded, for whoever fixes it.
+Write a report for one committed change. The report records outcomes for the caller to route.
 
 ## Inputs
 
-- **`criteria`** (optional; required when `evidence` is passed): inline text or path of a file holding
-  the issue's acceptance criteria, one per list item, each starting with its id (`AC1`, `AC2`, ...). It
-  decides which criteria need evidence; the checks and the mutation run do not read it.
-- **`base`** (optional): the ref the change is measured from, to find the changed code for mutation
-  testing. The repo's default branch when absent.
+- **`mode`** (optional): `combined` (default) runs scripted checks and configured mutation testing,
+  and collects E2E evidence when requested. `e2e-only` runs only E2E and requires `evidence` and
+  `criteria`.
+- **`criteria`** (optional; required with `evidence`): inline text or file path with one criterion per
+  list item, each starting with its ID (e.g. `AC1`).
+- **`base`** (optional): ref for the mutation diff, defaulting to the repo's default branch.
+- **`checks-report`** (optional): path of a previous scripted verification report. In combined mode,
+  reuse current results and run only missing or stale commands. In E2E-only mode, include the scripted
+  results verbatim if the report is current and clean. An E2E-only call needs no scripted report.
+- **`previous-evidence`** (optional; requires `evidence`): path of a prior E2E report for selecting
+  scenarios in a recheck. Resolve its commit in this checkout.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
 ## Outputs
 
-- **`output`** (required): the path the report is written to, chosen by the caller.
-- **`evidence`** (optional): a directory for the e2e evidence. Passing it turns evidence on; without it,
-  no evidence is collected.
+- **`output`** (required): caller-chosen report path.
+- **`evidence`** (optional): caller-chosen directory enabling E2E collection.
 
-Writes its ports only on `done`, overwriting any file there, and no other file. Into `evidence` it writes
-one file per criterion, creating the directory when it is missing, overwriting a file of the same name
-and leaving the others, whatever the directory already holds; the report names each file this run wrote.
-
-## The repo's commands
-
-They come from the katana block in `AGENTS.md` / `CLAUDE.md`, under `### Implementation`:
-
-- `Checks:` the commands that must pass: typecheck, lint, tests, build. Required.
-- `Mutation:` the mutation-testing command. Optional.
-- `E2E:` the command that exercises the running app. Optional.
+Writes its ports only on `done`, overwriting any file there and no other file. Writes one artifact per
+exercised criterion into `evidence`, creating the directory if needed. The report names the artifacts
+it uses. Keep caller files out of tracked code.
 
 ## Results
 
 Ends with exactly one result, as the last line of its reply.
 
-- `done`: `done: <output>`. The report holds the [report](#report), whatever the checks, the mutants
-  and the evidence turned out to be.
-- `decision needed`: none. Every choice the skill meets is settled by an input or by a line of the
-  katana block, and what it cannot settle ends the run as `blocked`.
+- `done`: `done: <output>` with the report, including any failures or gaps.
+- `decision needed`: none. The mode, criteria and repo commands determine the run.
 - `blocked`: `blocked: <reason>`:
-  - `missing <input>`: no `output` was passed, or `evidence` was passed without readable `criteria`.
-  - `output overwrites <input>`: `output` or `evidence` is the path of an input file (`criteria`, when
-    passed as a path).
-  - `missing Checks line`: the katana block has no `Checks:` line.
-  - `uncommitted changes`: the working tree is not clean.
+  - `missing <input>`: required binding absent or unreadable.
+  - `output overwrites <input>`: a port matches an input path, or an evidence artifact would replace
+    an input or the report.
+  - `invalid mode`: mode unknown, or `previous-evidence` without `evidence`.
+  - `missing Checks line`: no nonempty `Checks:` in combined mode.
+  - `uncommitted changes`: working tree is dirty outside caller ports at entry, or HEAD or the
+    working tree changed during E2E.
+  - `checks report is stale`: E2E-only was given a checks report whose commit differs from HEAD or
+    whose scripted runs changed the working tree.
 
 ## Steps
 
-### 1. Preconditions
+### 1. Pin the change
 
-In this order, ending the run at the first that fails:
+Check required bindings, port collisions and mode. Read the katana `### Implementation` block in
+`AGENTS.md` / `CLAUDE.md`: `Checks:` lists required lint, typecheck, build and test commands,
+`Mutation:` configures mutation testing, and `E2E:` configures a scripted scenario run. An optional
+command set to `none` is absent. Only combined mode requires `Checks:`.
 
-1. A required input is missing: `blocked: missing output` with no `output`, or `blocked: missing criteria`
-   when `evidence` is passed without readable `criteria`.
-2. `output` or `evidence` is the path of an input file (`criteria`, when passed as a path):
-   `blocked: output overwrites <input>`.
-3. The katana block has no `Checks:` line, or the line is empty: `blocked: missing Checks line`. The
-   checks come from that line alone, whatever the manifests hold.
-4. `git status --porcelain` lists anything, tracked or untracked, apart from the paths passed to the
-   skill and anything inside a passed directory: `blocked: uncommitted changes`. A report stamped with
-   a commit says nothing about files the commit does not hold. A caller may keep its files in the
-   worktree.
+Require clean `git status --porcelain` apart from passed file and directory ports. Record
+`git rev-parse HEAD`. Refuse to stamp a different HEAD if it changes during the run.
 
-Then read the commit with `git rev-parse HEAD`. It is the commit every result in the report refers to.
+### 2. Scripted checks and mutation
 
-Done when the commit is known and the four preconditions passed.
+In combined mode, run the required commands in order from the repo root. With `checks-report`,
+pass the exact commands as a JSON array on stdin to
+`node <skill-dir>/scripts/check-plan.mjs --previous <checks-report>`, where `<skill-dir>` is this
+skill's directory. Keep rows containing `exit` (including failures), and run each command whose row
+only contains `command`. Copy the failure details for reused failures. Ignore the prior results
+if the input cannot be read. Record exit and output for each failure, timeout or missing executable.
+Keep going through the required checks unless the checkout changes. If tooling left changes, report
+the files in `Checks left changes` and leave them alone. Treat that run's results as invalid for reuse.
 
-### 2. Checks
+For configured mutation testing follow [mutation.md](mutation.md). In E2E-only mode skip this entire step.
+Copy the `Checks` and `Mutation` sections from a supplied current, clean `checks-report`; otherwise
+write `Checks: skipped` and `Mutation: skipped` in those sections.
 
-Run each command on the `Checks:` line, in the order written, from the repo root. A command runs to
-the end even when an earlier one failed, so the report shows every failure at once. For each, record
-the command, its exit code and the last lines of its output (enough to see why it failed).
+### 3. Evidence
 
-A command that fails, times out or does not exist is a recorded result, and the run goes on to end
-`done`.
+With `evidence`, follow [evidence.md](evidence.md), even if no `Checks:` line is configured in E2E-only mode.
+If combined mode's tooling dirtied the checkout, record a gap for each applicable criterion explaining
+that the committed version could not be exercised. Without `evidence`, report `Evidence: off`.
 
-After the last command, run `git status --porcelain` again. When a check changed files, apart from the
-paths passed to the skill and anything inside a passed directory, record them in the report as
-`Checks left changes`, and leave them alone: the report is still about `HEAD`.
+### 4. Report
 
-Done when every command has a result.
-
-### 3. Mutation
-
-Skip this step when the katana block has no `Mutation:` line; the report says `Mutation: not recorded`. Otherwise follow
-[mutation.md](mutation.md).
-
-### 4. Evidence
-
-Skip this step when no `evidence` directory was passed; the report says `Evidence: off`. Otherwise follow
-[evidence.md](evidence.md).
-
-### 5. Report
-
-Write the [report](#report) to `output` and end with `done: <output>`.
-
-## Report
+Write the report and finish with `done: <output>`.
 
 ```
 # Verification report
 
 Commit: <full sha of HEAD>
-Branch: <branch name>
+Branch: <branch name, or detached>
 Base:   <base ref>
 
 ## Checks
 | Command | Exit | Result |
 |---|---|---|
-| `<command>` | <code> | pass | fail |
+| `<command>` | <code> | pass |
+| `<command>` | <code> | fail |
 Checks left changes: <files> | none
 
 ### Failures
-<for each failing command: the command and the last lines of its output>   (omit when none failed)
+<for each failing command: its command and the last lines of its output>
 
 ## Mutation
+Mutation command: <exact configured command>
+Mutation base: <full merge-base sha>
+Mutation run: completed | failed
 Surviving mutants: none | not recorded
-<file>:<line> <the mutation>    (one per surviving mutant)
+<file>:<line> <the mutation>
 
 ## Evidence
 Evidence: off | <evidence>
 | Criterion | Result | Where |
 |---|---|---|
 | AC1 | evidence | `<evidence>/AC1.png` |
-| AC2 | gap | <the reason> |
+| AC2 | gap | <why it could not be exercised> |
 | AC3 | not user-visible | |
+| AC4 | fail | <observed mismatch and artifact> |
 ```
 
-The commit line is the stamp: it is the first line of the report, so a reader comparing it with the
-branch head sees at once whether the report is stale.
+Write one command per row, escape literal pipes as `\|`, and omit the failures subsection when empty.
+Without configured mutation use `Surviving mutants: not recorded`. With failed mutation execution
+record the exit code and diagnostic in its section. Use the full commit stamp above all results.

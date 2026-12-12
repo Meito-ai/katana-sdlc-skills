@@ -21,6 +21,10 @@ review round.
 - **`adrs`** (optional): the paths of the ADRs, the accepted ones and those proposed on the branch.
 - **`checks`** (optional): the commands that check the code a fix touches. With none, a fix is committed
   without a check and the reason says so.
+- **`decisions`** (optional): inline text or file path, one `<question> -> <answer> (<who answered>)`
+  line per answer. The last answer holds, with `(provisional)` only until a person answers. Strip one
+  outer code fence and unescape backslashes before punctuation. Any malformed line ends
+  `blocked: decisions is malformed`. Prefix a finding's question with its ID, e.g. `F2: Which limit?`.
 - **`standards`** (optional): the paths of the repo's standards files, such as `CODING_STANDARDS.md`
   and the rules in `AGENTS.md`.
 
@@ -41,12 +45,13 @@ Ends with exactly one result, as the last line of its reply.
 
 - `done`: `done: <output>`, the ledger with every open finding addressed. The reply lists, per finding,
   its outcome and reason.
-- `decision needed`: none. A finding marked decision-needed is recorded as `escalated`, and the run
-  still ends `done`; whoever calls the skill takes the escalated findings to a person.
+- `decision needed`: none. A finding with an unsettled choice is recorded as `escalated`, and
+  the run still ends `done`; whoever calls the skill takes the escalated findings to a person.
 - `blocked`: `blocked: <reason>`:
   - `missing <input>`: a required input is absent or unreadable, or no `output` was passed, such as
     `missing ledger`.
   - `output overwrites <input>`: `output` is the path of one of the inputs.
+  - `decisions is malformed`: a nonblank line fails normalization.
   - `malformed ledger`: the ledger does not parse, or its `Outcome:` line disagrees with its findings;
     the reason names the finding or the line.
   - `uncommitted changes`: the working tree is not clean.
@@ -59,11 +64,12 @@ In this order, ending the run at the first that fails:
 
 1. A required input is missing: `blocked: missing <input>`. With no ledger passed, that is
    `blocked: missing ledger`, and with no `output`, `blocked: missing output`.
-2. `output` is the path of an input file (`ledger`, or a file path in `issue`, `adrs` or `standards`):
+2. `output` is the path of an input file (`ledger`, or a file path in `issue`, `adrs`, `standards` or `decisions`):
    `blocked: output overwrites <input>`.
-3. `git status --porcelain` lists anything, tracked or untracked, apart from the paths passed to the
+3. Validate `decisions` as described in Inputs.
+4. `git status --porcelain` lists anything, tracked or untracked, apart from the paths passed to the
    skill and anything inside a passed directory: `blocked: uncommitted changes`.
-4. The ledger does not parse: `blocked: malformed ledger`, naming the finding. Check it with
+5. The ledger does not parse: `blocked: malformed ledger`, naming the finding. Check it with
    `node <skill-dir>/scripts/address.mjs validate --ledger <ledger>`, which fails on a malformed block
    and on an `Outcome:` line that disagrees with the findings.
 
@@ -78,9 +84,10 @@ the run ends `done` after writing it to `output` with step 4 and an empty update
 
 Take the open findings one at a time, in ledger order. Give each exactly one outcome.
 
-1. **Decision-needed: `escalated`.** A finding marked `Decision needed: yes` is escalated, whatever else
-   it holds. Record it as `escalated` and state the choice in the reason: the options, and the one you
-   would recommend. Change no code for it.
+1. **Unsettled choice: `escalated`.** When `Decision needed: yes` and `decisions` does not settle
+   this finding's question, record the options and your recommendation. With a matching settled
+   answer, apply it as a fix or answer below and cite the decision in the reason. A failed or
+   incomplete implementation remains escalated.
 2. **Fix: `fixed`.** When the finding is right and its fix is dictated by the issue's acceptance
    criteria, an ADR or a standard, fix it. Make the smallest change that removes the cause the finding
    names, run the `checks` commands on the touched code, and commit it, one commit per finding, with the
@@ -120,7 +127,8 @@ node <skill-dir>/scripts/address.mjs apply --ledger <ledger> --output <output> <
 JSON
 ```
 
-The script sets Status and Reason and nothing else. It fails, naming the finding, when an open finding
+For findings settled through `decisions`, add `--settled F2,F5` using only the IDs matched to their
+specific questions. The script sets Status and Reason and nothing else. It fails, naming the finding, when an open finding
 has no outcome, a reason is empty, a `fixed` reason does not start with a commit, a decision-needed
 finding is not `escalated`, or an update names a finding that is not open. When it fails, fix the outcome
 it names and run it again. The skill ends `done` only with a ledger the script wrote.
