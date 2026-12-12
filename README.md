@@ -222,7 +222,8 @@ is the only reason, it asks **draft anyway / clear the label** instead. Otherwis
 which checks each cross-module integration under a Balanced Coupling lens (`## Coupling`) and, when a
 significant decision has multiple defensible options, drafts alternatives in parallel so the Engineer
 can compare them at the gate and record rejected options in proposed ADRs. For an optional standalone
-coupling review an Engineer can run themselves, see [vladikk/modularity](https://github.com/vladikk/modularity).
+coupling review an Engineer can run themselves outside Katana, see
+[vladikk/modularity](https://github.com/vladikk/modularity) (separate project under CC BY-NC-SA — check its non-commercial terms before use).
 For the CSV export, an Engineer
 can agree on the download endpoint, authorization checks and tests while the PD works
 on the export control. The agent previews the changes, including `## Coupling` and proposed architecture
