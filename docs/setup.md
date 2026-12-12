@@ -41,25 +41,33 @@ moves. Confirm the adapter file and its location before setup writes it. For exa
 
 ## Board moves
 
-Configure moves when setup asks about **States**, just after tracker selection. Setup reads
-the workflow and proposes matching destinations. Confirm the names your board already uses.
-If you're planning a new board, these columns cover all six Katana states.
+Move an issue to **Todo** or **Ready** only when the spec and any required UX design are
+settled. An Engineer can pick it up there to finish the technical design before coding.
+
+When setup asks about **States**, it suggests destinations from your workflow. Pick one
+existing column per state. Use the same column for `needs-tech-design` and `ready` when
+technical design is the only open question.
 
 | Katana state | Suggested column | When to use it |
 | --- | --- | --- |
-| `needs-info` | Waiting for info | A report needs evidence or an answer. |
-| `needs-spec` | Refinement | The scope or acceptance criteria need work. |
-| `needs-tech-design` | Tech design | An Engineer needs to settle technical choices. |
-| `needs-ui-design` | UX design | A PD needs to supply the design. |
-| `ready` | Ready | An issue is ready for implementation or an epic has been sliced. |
+| `needs-info` | Backlog | A report needs evidence or an answer. |
+| `needs-spec` | Backlog | The scope or acceptance criteria need work. |
+| `needs-tech-design` | Todo / Ready | Only technical design remains open on the issue. |
+| `needs-ui-design` | Backlog / In Design | A Product Designer still needs to supply the UX design. |
+| `ready` | Todo / Ready | An issue is ready for implementation or an epic has been sliced. |
 | `wontfix` | Canceled | The team has decided to close the item without a change. |
 
-**Map `ready` whenever you map any of the first four states.** This lets a flow move a ticket
-out of a waiting column. Several states can share one column. For example, on a board with
-**Waiting** and **Ready**, setup can record the following line under **Issue tracker**.
+**Check for overlapping labels before enabling automatic moves.** The current
+[move rules](../src/skills/sdlc/flows/build-up-spec/moves.md) pick `needs-tech-design`
+ahead of `needs-ui-design` and `needs-spec`. If your team combines these labels, leave
+`needs-tech-design` unmapped and move the issue manually once the spec and UX gates clear.
+Otherwise the issue can reach **Todo** too early. Missing UX design still blocks the build.
+
+For teams that apply `needs-tech-design` only after those gates clear, setup can record
+this example under **Issue tracker**. Map `ready` whenever you map any of the first four states.
 
 ```text
-States: needs-info=Waiting, needs-spec=Waiting, needs-tech-design=Waiting, needs-ui-design=Waiting, ready=Ready
+States: needs-info=Backlog, needs-spec=Backlog, needs-tech-design=Todo, needs-ui-design=In Design, ready=Todo
 ```
 
 The flows keep labels for agents and automation. For example, an issue labeled
@@ -70,6 +78,25 @@ Use a team status in Linear, a reachable destination status in Jira Cloud, a fie
 such as `Status/Ready` in GitHub Projects, or a scoped label such as `workflow::ready` in GitLab.
 If a mapped move fails, the flow reports the item and state and leaves the ticket in its
 current column.
+
+### When to settle technical design
+
+An Engineer can include technical design in the original spec. If the team defers it on an
+issue, the Engineer has two options.
+
+- **Before implementation**, run `/build-up-spec <id>` to refine the interfaces and test
+  boundaries in the existing spec while preserving the approved requirements.
+- **During implementation**, run `/implement-issue <id>`. After readiness checks, the agent
+  drafts the missing design. The Engineer resolves open choices and approves the proposal
+  before the agent writes code.
+
+An **epic** needs its technical design before slicing. Use `/build-up-spec <id>` to settle
+it first. Missing UX design allows slicing but blocks implementation of affected tickets.
+
+Keep the design in the issue or epic requirements document. During implementation, record
+significant architectural decisions that the change puts into practice. In repos that keep
+architecture decision records (ADRs), `build-issue` commits approved ADRs separately before
+code. After coding, it updates affected documentation in the configured knowledge base.
 
 ## What setup can change
 

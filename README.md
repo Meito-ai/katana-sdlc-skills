@@ -74,10 +74,9 @@ Continue in the same setup conversation. Setup skips questions the repo already 
   for Linear, GitHub Issues, Jira Cloud and GitLab. For a [custom tracker or work ledger](./docs/setup.md#custom-trackers),
   choose **Other** and describe how the agent can read, update and move tickets.
 - **Which board columns should tickets move to?** Setup suggests [state mappings](./docs/setup.md#board-moves)
-  from your workflow. Confirm them now so the flows can move tickets automatically. For
-  example, map `needs-ui-design` to **UX design** and `ready` to **Ready**. Setup requires
-  a `ready` destination for tickets to leave any mapped waiting column. Unmapped states
-  use labels alone.
+  from your workflow. Keep issues in **Backlog** or **In Design** until the spec and any
+  required UX design are settled. An issue can enter **Todo** or **Ready** with technical
+  design still open. Check how overlapping labels affect moves before confirming.
 - **Where are the project docs?** Confirm the proposed knowledge base, such as `docs/`, if present.
 - **Where should new issues go?** Choose the team, project or repository that owns the backlog.
   Use a test backlog if you're exploring.
@@ -185,8 +184,9 @@ inherit `needs-ui-design`.
 ### From issue to reviewed PR
 
 This is a closer look at the `implement-issue` lane of the [full workflow map](./docs/diagrams/map.svg).
-The design gates apply only when a decision is missing. The agent runs automated checks and
-opens the PR. Implementation verification happens during PR review.
+An Engineer can [settle technical design](./docs/setup.md#when-to-settle-technical-design)
+in the original spec, refine it separately with `/build-up-spec <id>`, or resolve it during
+`/implement-issue <id>` before coding.
 
 ![The PD supplies missing UX design. An Engineer approves any new technical design. The agent builds, tests, reviews and opens a PR. An Engineer, PO or PD verifies the change against the spec.](./docs/diagrams/implementation.svg)
 
@@ -199,9 +199,11 @@ opens the PR. Implementation verification happens during PR review.
    including when the issue carries `needs-tech-design`, the agent drafts a proposal. The Engineer
    resolves open choices and approves the technical design. The agent records it in the issue
    before coding. In a bare clone, continue in the worktree the agent reports at branch setup.
-3. **Build and verify.** The agent writes failing tests for the filtered download and expired
-   session, implements the change and commits it. Verification records checks and evidence or gaps
-   against the commit. A failed check sends the change back to the build.
+3. **Build and verify.** In repos that keep architecture decision records (ADRs), the agent
+   commits approved ADRs for significant architecture changes before code. It writes failing
+   tests for the filtered download and expired session, implements the change and updates
+   affected project docs. Verification records checks and evidence or gaps against the commit.
+   A failed check sends the change back to the build.
 4. **Review and fix.** Sub-agents check the spec, repository standards, correctness and security.
    The findings ledger tracks each fix through verification and re-review. The Engineer resolves
    any new design decisions. If important findings remain after three fix rounds, the Engineer
