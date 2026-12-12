@@ -19,7 +19,7 @@ Options:
   --scenario <id[,id]>       Filter scenarios by id or substring (repeatable)
   --model <model>            Model name/alias for runner (default: $EVAL_MODEL)
   --runner <claude|command>  Runner backend (default: $EVAL_RUNNER or "claude")
-  --cmd <shell command>      Shell command when --runner=command (default: $EVAL_CMD)
+  --cmd <shell command>      Shell command when --runner command (default: $EVAL_CMD)
   --timeout <ms>             Per-scenario timeout in ms (default: $EVAL_TIMEOUT_MS or 180000)
   --max-budget-usd <amount>  Per-scenario budget cap for claude (default: $EVAL_MAX_BUDGET_USD)
   --list                     List matching scenarios without invoking any LLM

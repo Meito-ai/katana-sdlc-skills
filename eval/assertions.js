@@ -15,25 +15,26 @@ function canonicalPath(filePath) {
   return absolute;
 }
 
-/** Non-empty trimmed lines of a reply. */
-function nonEmptyLines(reply) {
-  return String(reply ?? '')
+/** Trimmed lines with only trailing blank lines removed so internal blank lines remain visible. */
+function linesWithoutTrailingBlanks(reply) {
+  const lines = String(reply ?? '')
     .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line !== '');
+    .map((line) => line.trim());
+  while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
+  return lines;
 }
 
 /**
  * Parses the strict headless termination result at the end of a skill reply:
- * - `done` or `done: <path-or-summary>`
+ * - `done` or `done: <value>` (output path, URL, or summary)
  * - `blocked: <reason>`
- * - strict 3-line block:
+ * - contiguous 3-line block:
  *     Options: <A> | <B>
  *     Recommendation: <option> - <why>
  *     decision needed: <question>
  */
 export function parseLastLineResult(reply) {
-  const lines = nonEmptyLines(reply);
+  const lines = linesWithoutTrailingBlanks(reply);
   if (lines.length === 0) {
     return { kind: 'malformed', error: 'reply is empty', raw: '' };
   }
@@ -41,12 +42,12 @@ export function parseLastLineResult(reply) {
   const last = lines[lines.length - 1];
 
   if (last === 'done') {
-    return { kind: 'done', path: null, raw: last };
+    return { kind: 'done', value: null, raw: last };
   }
 
   const doneWithArg = /^done:\s*(.+)$/.exec(last);
   if (doneWithArg) {
-    return { kind: 'done', path: doneWithArg[1].trim(), raw: last };
+    return { kind: 'done', value: doneWithArg[1].trim(), raw: last };
   }
 
   const blocked = /^blocked:\s*(.+)$/.exec(last);
@@ -114,14 +115,14 @@ export function assertLastLineDone(reply, { outputPath } = {}) {
   );
 
   if (outputPath === undefined) {
-    assert.equal(parsed.path, null, `expected bare "done" for inline return, got "${parsed.raw}"`);
+    assert.equal(parsed.value, null, `expected bare "done" for inline return, got "${parsed.raw}"`);
     return parsed;
   }
 
-  assert.ok(parsed.path, `expected "done: ${outputPath}", got bare "done"`);
+  assert.ok(parsed.value, `expected "done: ${outputPath}", got bare "done"`);
   const expectedPath = canonicalPath(outputPath);
-  const actualPath = canonicalPath(parsed.path.replace(/^`|`$/g, ''));
-  assert.equal(actualPath, expectedPath, `expected done path "${outputPath}", got "${parsed.path}"`);
+  const actualPath = canonicalPath(parsed.value.replace(/^`|`$/g, ''));
+  assert.equal(actualPath, expectedPath, `expected done path "${outputPath}", got "${parsed.value}"`);
   return parsed;
 }
 
@@ -141,7 +142,7 @@ export function assertLastLineBlocked(reply, expectedReason) {
   return parsed;
 }
 
-/** Asserts the strict 3-line `decision needed` block at the end of the reply. */
+/** Asserts the strict contiguous 3-line `decision needed` block at the end of the reply. */
 export function assertDecisionNeededBlock(reply, { question, options } = {}) {
   const parsed = parseLastLineResult(reply);
   assert.equal(
@@ -169,19 +170,12 @@ function readField(text, key) {
   return match ? match[1].trim() : null;
 }
 
-/** Asserts `triage-request`'s structured routing fields (`Route`, `Goal`, `Next`, `Kind`, optional `Duplicate of`). */
-export function assertTriageRouting(text, { route, goal, next, kind, duplicateOf } = {}) {
-  const checks = [
-    ['Route', route],
-    ['Goal', goal],
-    ['Next', next],
-    ['Kind', kind],
-    ['Duplicate of', duplicateOf],
-  ];
-  for (const [label, expected] of checks) {
+/** Asserts each defined `[label, expected]` field in structured `Key: value` output. */
+function assertFields(text, pairs, contextLabel) {
+  for (const [label, expected] of pairs) {
     if (expected === undefined) continue;
     const actual = readField(text, label);
-    assert.notEqual(actual, null, `missing "${label}:" line in routing output`);
+    assert.notEqual(actual, null, `missing "${label}:" line in ${contextLabel}`);
     if (expected instanceof RegExp) {
       assert.match(actual, expected, `${label} "${actual}" did not match ${expected}`);
     } else {
@@ -190,25 +184,32 @@ export function assertTriageRouting(text, { route, goal, next, kind, duplicateOf
   }
 }
 
+/** Asserts `triage-request`'s structured routing fields (`Route`, `Goal`, `Next`, `Kind`, optional `Duplicate of`). */
+export function assertTriageRouting(text, { route, goal, next, kind, duplicateOf } = {}) {
+  assertFields(
+    text,
+    [
+      ['Route', route],
+      ['Goal', goal],
+      ['Next', next],
+      ['Kind', kind],
+      ['Duplicate of', duplicateOf],
+    ],
+    'routing output',
+  );
+}
+
 /** Asserts `check-ready`'s verdict lines (`ready: <kind>`, `Bug: <yes|no>`, optional `Spec review:`). */
 export function assertCheckReadyVerdict(text, { ready, bug, specReview } = {}) {
-  if (ready !== undefined) {
-    const actual = readField(text, 'ready');
-    assert.equal(actual?.toLowerCase(), ready.toLowerCase(), `expected "ready: ${ready}", got "ready: ${actual}"`);
-  }
-  if (bug !== undefined) {
-    const actual = readField(text, 'Bug');
-    assert.equal(actual?.toLowerCase(), bug.toLowerCase(), `expected "Bug: ${bug}", got "Bug: ${actual}"`);
-  }
-  if (specReview !== undefined) {
-    const actual = readField(text, 'Spec review');
-    assert.notEqual(actual, null, 'missing "Spec review:" line in readiness report');
-    if (specReview instanceof RegExp) {
-      assert.match(actual, specReview);
-    } else {
-      assert.equal(actual.toLowerCase(), specReview.toLowerCase());
-    }
-  }
+  assertFields(
+    text,
+    [
+      ['ready', ready],
+      ['Bug', bug],
+      ['Spec review', specReview],
+    ],
+    'readiness report',
+  );
 }
 
 /** Asserts whether an optional/required output file exists and optionally validates its contents. */
@@ -225,13 +226,29 @@ export function assertOutputFile(outputPath, { shouldExist = true, validate } = 
   return content;
 }
 
+function hasArgSequence(args, sequence) {
+  if (sequence.length === 0) return true;
+  for (let i = 0; i <= args.length - sequence.length; i += 1) {
+    if (sequence.every((token, offset) => args[i + offset] === token)) return true;
+  }
+  return false;
+}
+
 /**
  * Asserts that a shipped skill script (`labels.mjs`, `ledger.mjs`, `wsjf.mjs`) was invoked via CLI
- * with the expected subcommand, required flags, and exit status.
+ * with the expected subcommand, required flags/sequences, exit status, and optional stderr pattern.
  */
 export function assertScriptInvocation(
   trace,
-  { script, subcommand, expectExitCode = 0, expectNonZeroExit = false, expectArgs = [] },
+  {
+    script,
+    subcommand,
+    expectExitCode = 0,
+    expectNonZeroExit = false,
+    expectArgs = [],
+    expectArgSequence = [],
+    expectStderr,
+  },
 ) {
   const entries = Array.isArray(trace) ? trace : [];
   const matches = entries.filter((entry) => {
@@ -251,13 +268,23 @@ export function assertScriptInvocation(
     const exitOk = expectNonZeroExit ? entry.exitCode !== 0 : entry.exitCode === expectExitCode;
     if (!exitOk) return false;
     const args = entry.args ?? [];
-    return expectArgs.every((flag) => args.includes(flag));
+    if (!expectArgs.every((flag) => args.includes(flag))) return false;
+    if (expectArgSequence.length > 0 && !hasArgSequence(args, expectArgSequence)) return false;
+    if (expectStderr !== undefined) {
+      const stderrText = String(entry.stderr ?? '');
+      if (expectStderr instanceof RegExp ? !expectStderr.test(stderrText) : !stderrText.includes(expectStderr)) {
+        return false;
+      }
+    }
+    return true;
   });
 
   assert.ok(
     passing,
-    `invocation of ${script}${subcommand ? ` ${subcommand}` : ''} did not satisfy exit/flag requirements ` +
-      `(expected ${expectNonZeroExit ? 'non-zero exit' : `exit ${expectExitCode}`}, args including ${JSON.stringify(expectArgs)}); ` +
+    `invocation of ${script}${subcommand ? ` ${subcommand}` : ''} did not satisfy requirements ` +
+      `(expected ${expectNonZeroExit ? 'non-zero exit' : `exit ${expectExitCode}`}, args ${JSON.stringify(expectArgs)}` +
+      `${expectArgSequence.length > 0 ? `, sequence ${JSON.stringify(expectArgSequence)}` : ''}` +
+      `${expectStderr ? `, stderr ${expectStderr}` : ''}); ` +
       `observed: ${JSON.stringify(matches.map((e) => ({ args: e.args, exitCode: e.exitCode, stderr: e.stderr })))}`,
   );
 

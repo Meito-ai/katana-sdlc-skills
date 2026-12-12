@@ -16,15 +16,15 @@ import {
 } from '../../eval/assertions.js';
 
 describe('parseLastLineResult', () => {
-  test('parses bare done and done with output path', () => {
+  test('parses bare done and done with output value', () => {
     assert.deepEqual(parseLastLineResult('Route: answer\n\ndone\n'), {
       kind: 'done',
-      path: null,
+      value: null,
       raw: 'done',
     });
     assert.deepEqual(parseLastLineResult('Summary\ndone: /tmp/out.md\n  \n'), {
       kind: 'done',
-      path: '/tmp/out.md',
+      value: '/tmp/out.md',
       raw: 'done: /tmp/out.md',
     });
   });
@@ -67,6 +67,14 @@ describe('parseLastLineResult', () => {
       'decision needed: Does the requester want an answer or a change?',
     ].join('\n');
     assert.equal(parseLastLineResult(missingRec).kind, 'malformed');
+
+    const withInternalBlankLine = [
+      'Options: answer | change',
+      '',
+      'Recommendation: change - better',
+      'decision needed: Does the requester want an answer or a change?',
+    ].join('\n');
+    assert.equal(parseLastLineResult(withInternalBlankLine).kind, 'malformed');
   });
 
   test('marks unknown last line as malformed', () => {
@@ -154,10 +162,10 @@ describe('verdict and file assertions', () => {
 });
 
 describe('assertScriptInvocation', () => {
-  test('verifies script name, subcommand, flags, and exit code from trace entries', () => {
+  test('verifies script name, subcommand, flags, arg sequence, stderr, and exit code from trace entries', () => {
     const trace = [
-      { script: 'labels.mjs', args: ['plan', '--level', 'issue', '--deferred', 'yes', '--text', '-'], exitCode: 0 },
-      { script: 'ledger.mjs', args: ['stamp', '--report', '/tmp/v.md', '--commit', 'abc1234'], exitCode: 1 },
+      { script: 'labels.mjs', args: ['plan', '--level', 'issue', '--deferred', 'yes', '--text', '-'], exitCode: 0, stderr: '' },
+      { script: 'ledger.mjs', args: ['stamp', '--report', '/tmp/v.md', '--commit', 'abc1234'], exitCode: 1, stderr: 'verification is stale' },
     ];
 
     assert.doesNotThrow(() =>
@@ -165,7 +173,17 @@ describe('assertScriptInvocation', () => {
         script: 'labels.mjs',
         subcommand: 'plan',
         expectExitCode: 0,
-        expectArgs: ['--level', '--text'],
+        expectArgs: ['--level'],
+        expectArgSequence: ['--text', '-'],
+      }),
+    );
+
+    assert.throws(() =>
+      assertScriptInvocation(trace, {
+        script: 'labels.mjs',
+        subcommand: 'plan',
+        expectExitCode: 0,
+        expectArgSequence: ['--text', '/tmp/file.md'],
       }),
     );
 
@@ -175,6 +193,16 @@ describe('assertScriptInvocation', () => {
         subcommand: 'stamp',
         expectNonZeroExit: true,
         expectArgs: ['--report', '--commit'],
+        expectStderr: /stale/i,
+      }),
+    );
+
+    assert.throws(() =>
+      assertScriptInvocation(trace, {
+        script: 'ledger.mjs',
+        subcommand: 'stamp',
+        expectNonZeroExit: true,
+        expectStderr: /malformed/i,
       }),
     );
 

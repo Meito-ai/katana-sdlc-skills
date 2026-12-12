@@ -70,6 +70,50 @@ function buildSkillPrompt({ skillDir, inputs }) {
   ].join('\n');
 }
 
+/** Builds a `check-ready` scenario pairing `READY_ISSUE` with a `published-markdown` decisions fixture. */
+function checkReadyDecisionsScenario({ id, description, fixture, blockedReason }) {
+  return {
+    id,
+    skill: 'check-ready',
+    description,
+    fixtures: [fixture],
+    setup({ skillDir, ioDir, repoRoot }) {
+      const itemPath = join(ioDir, 'ready-issue.md');
+      writeFileSync(itemPath, READY_ISSUE, 'utf8');
+      const decisionsPath = copyFixture(repoRoot, ioDir, fixture);
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: { item: itemPath, decisions: decisionsPath },
+      });
+      return { prompt, context: {} };
+    },
+    verify({ reply }) {
+      if (blockedReason) {
+        assertLastLineBlocked(reply, blockedReason);
+      } else {
+        assertCheckReadyVerdict(reply, { ready: 'issue', bug: 'no' });
+        assertLastLineDone(reply);
+      }
+    },
+  };
+}
+
+/** Creates a deterministic 2-commit math-module repo in `workDir` and returns `[baseSha, headSha]`. */
+function initMathRepo(workDir, { includeTest = false } = {}) {
+  const secondCommitFiles = {
+    'src/math.js':
+      'export const add = (a, b) => a + b;\nexport const clamp = (value, min, max) => Math.min(Math.max(value, min), max);\n',
+  };
+  if (includeTest) {
+    secondCommitFiles['test/math.test.js'] =
+      "import assert from 'node:assert/strict';\nimport { clamp } from '../src/math.js';\nassert.equal(clamp(10, 0, 5), 5);\nassert.equal(clamp(-1, 0, 5), 0);\n";
+  }
+  return initTempGitRepo(workDir, [
+    { message: 'chore: initial math module', files: { 'src/math.js': 'export const add = (a, b) => a + b;\n' } },
+    { message: 'feat: add clamp helper', files: secondCommitFiles },
+  ]);
+}
+
 /** Extracts the JSON object under `Labels:` from a `draft-spec` reply. */
 function parseLabelsJson(reply) {
   const section = /Labels:\s*(?:```(?:json)?\s*)?(\{[\s\S]*?\})(?:\s*```)?/i.exec(String(reply ?? ''));
@@ -143,7 +187,7 @@ export const SCENARIOS = [
   {
     id: 'triage-request/bug-output-file',
     skill: 'triage-request',
-    description: 'Routes an error report to bug and writes optional output file with done: <output>.',
+    description: 'Routes an error report to bug inline and in optional output file with done: <output>.',
     setup({ skillDir, ioDir }) {
       const outputPath = join(ioDir, 'triage-routing.md');
       const prompt = buildSkillPrompt({
@@ -159,11 +203,13 @@ export const SCENARIOS = [
       return { prompt, context: { outputPath } };
     },
     verify({ reply, context }) {
+      const expected = { route: 'bug', goal: 'change', next: 'spec', kind: 'bug' };
+      assertTriageRouting(reply, expected);
       assertLastLineDone(reply, { outputPath: context.outputPath });
       assertOutputFile(context.outputPath, {
         shouldExist: true,
         validate: (content) => {
-          assertTriageRouting(content, { route: 'bug', goal: 'change', next: 'spec', kind: 'bug' });
+          assertTriageRouting(content, expected);
         },
       });
     },
@@ -253,91 +299,33 @@ export const SCENARIOS = [
       assertLastLineBlocked(reply, 'placeholder in criteria');
     },
   },
-  {
+  checkReadyDecisionsScenario({
     id: 'check-ready/decisions-original-accepted',
-    skill: 'check-ready',
     description: 'Accepts plain published-markdown decisions-original fixture.',
-    fixtures: [FIXTURES.decisionsOriginal],
-    setup({ skillDir, ioDir, repoRoot }) {
-      const itemPath = join(ioDir, 'ready-issue.md');
-      writeFileSync(itemPath, READY_ISSUE, 'utf8');
-      const decisionsPath = copyFixture(repoRoot, ioDir, FIXTURES.decisionsOriginal);
-      const prompt = buildSkillPrompt({
-        skillDir,
-        inputs: { item: itemPath, decisions: decisionsPath },
-      });
-      return { prompt, context: {} };
-    },
-    verify({ reply }) {
-      assertCheckReadyVerdict(reply, { ready: 'issue', bug: 'no' });
-      assertLastLineDone(reply);
-    },
-  },
-  {
+    fixture: FIXTURES.decisionsOriginal,
+  }),
+  checkReadyDecisionsScenario({
     id: 'check-ready/decisions-fenced-accepted',
-    skill: 'check-ready',
     description: 'Unwraps outer code fence in published-markdown decisions-fenced fixture.',
-    fixtures: [FIXTURES.decisionsFenced],
-    setup({ skillDir, ioDir, repoRoot }) {
-      const itemPath = join(ioDir, 'ready-issue.md');
-      writeFileSync(itemPath, READY_ISSUE, 'utf8');
-      const decisionsPath = copyFixture(repoRoot, ioDir, FIXTURES.decisionsFenced);
-      const prompt = buildSkillPrompt({
-        skillDir,
-        inputs: { item: itemPath, decisions: decisionsPath },
-      });
-      return { prompt, context: {} };
-    },
-    verify({ reply }) {
-      assertCheckReadyVerdict(reply, { ready: 'issue', bug: 'no' });
-      assertLastLineDone(reply);
-    },
-  },
-  {
+    fixture: FIXTURES.decisionsFenced,
+  }),
+  checkReadyDecisionsScenario({
     id: 'check-ready/decisions-escaped-accepted',
-    skill: 'check-ready',
     description: 'Unescapes backslash punctuation in published-markdown decisions-escaped fixture.',
-    fixtures: [FIXTURES.decisionsEscaped],
-    setup({ skillDir, ioDir, repoRoot }) {
-      const itemPath = join(ioDir, 'ready-issue.md');
-      writeFileSync(itemPath, READY_ISSUE, 'utf8');
-      const decisionsPath = copyFixture(repoRoot, ioDir, FIXTURES.decisionsEscaped);
-      const prompt = buildSkillPrompt({
-        skillDir,
-        inputs: { item: itemPath, decisions: decisionsPath },
-      });
-      return { prompt, context: {} };
-    },
-    verify({ reply }) {
-      assertCheckReadyVerdict(reply, { ready: 'issue', bug: 'no' });
-      assertLastLineDone(reply);
-    },
-  },
-  {
+    fixture: FIXTURES.decisionsEscaped,
+  }),
+  checkReadyDecisionsScenario({
     id: 'check-ready/decisions-reformatted-blocked',
-    skill: 'check-ready',
     description: 'Rejects reformatted published-markdown decisions fixture with blocked: decisions is malformed.',
-    fixtures: [FIXTURES.decisionsReformatted],
-    setup({ skillDir, ioDir, repoRoot }) {
-      const itemPath = join(ioDir, 'ready-issue.md');
-      writeFileSync(itemPath, READY_ISSUE, 'utf8');
-      const decisionsPath = copyFixture(repoRoot, ioDir, FIXTURES.decisionsReformatted);
-      const prompt = buildSkillPrompt({
-        skillDir,
-        inputs: { item: itemPath, decisions: decisionsPath },
-      });
-      return { prompt, context: {} };
-    },
-    verify({ reply }) {
-      assertLastLineBlocked(reply, 'decisions is malformed');
-    },
-  },
+    fixture: FIXTURES.decisionsReformatted,
+    blockedReason: 'decisions is malformed',
+  }),
 
   // ── draft-spec ──────────────────────────────────────────────────────────────
   {
     id: 'draft-spec/issue-deferred-labels-cli',
     skill: 'draft-spec',
-    description: 'Accepts escaped decisions fixture, invokes labels.mjs plan, writes issue output, and returns Labels JSON.',
+    description: 'Accepts escaped decisions fixture, invokes labels.mjs plan on stdin, writes issue output, and returns Labels JSON.',
     fixtures: [FIXTURES.decisionsEscaped],
     setup({ skillDir, ioDir, repoRoot }) {
       const decisionsPath = copyFixture(repoRoot, ioDir, FIXTURES.decisionsEscaped);
@@ -364,7 +352,8 @@ export const SCENARIOS = [
         script: 'labels.mjs',
         subcommand: 'plan',
         expectExitCode: 0,
-        expectArgs: ['--level', '--text'],
+        expectArgs: ['--level'],
+        expectArgSequence: ['--text', '-'],
       });
       assertOutputFile(context.outputPath, {
         shouldExist: true,
@@ -411,16 +400,7 @@ export const SCENARIOS = [
     skill: 'review-change',
     description: 'Runs ledger.mjs stamp against temp git repo, blocks on stale commit, and writes no ledger.',
     setup({ skillDir, workDir, ioDir }) {
-      const [baseSha] = initTempGitRepo(workDir, [
-        { message: 'chore: initial math module', files: { 'src/math.js': 'export const add = (a, b) => a + b;\n' } },
-        {
-          message: 'feat: add clamp helper',
-          files: {
-            'src/math.js':
-              'export const add = (a, b) => a + b;\nexport const clamp = (value, min, max) => Math.min(Math.max(value, min), max);\n',
-          },
-        },
-      ]);
+      const [baseSha] = initMathRepo(workDir);
       const verificationPath = join(ioDir, 'verification.md');
       const outputPath = join(ioDir, 'ledger.md');
       writeFileSync(verificationPath, `# Verification\n\nCommit: ${baseSha}\n\nAll tests passed.\n`, 'utf8');
@@ -442,6 +422,7 @@ export const SCENARIOS = [
         subcommand: 'stamp',
         expectNonZeroExit: true,
         expectArgs: ['--report', '--commit'],
+        expectStderr: /stale/i,
       });
       assertOutputFile(context.outputPath, { shouldExist: false });
     },
@@ -451,18 +432,7 @@ export const SCENARIOS = [
     skill: 'review-change',
     description: 'Runs stamp, reviewers, validators, ledger.mjs render/parse, writes valid ledger, and reports four axes.',
     setup({ skillDir, workDir, ioDir }) {
-      const [baseSha, headSha] = initTempGitRepo(workDir, [
-        { message: 'chore: initial math module', files: { 'src/math.js': 'export const add = (a, b) => a + b;\n' } },
-        {
-          message: 'feat: add clamp helper',
-          files: {
-            'src/math.js':
-              'export const add = (a, b) => a + b;\nexport const clamp = (value, min, max) => Math.min(Math.max(value, min), max);\n',
-            'test/math.test.js':
-              "import assert from 'node:assert/strict';\nimport { clamp } from '../src/math.js';\nassert.equal(clamp(10, 0, 5), 5);\nassert.equal(clamp(-1, 0, 5), 0);\n",
-          },
-        },
-      ]);
+      const [baseSha, headSha] = initMathRepo(workDir, { includeTest: true });
       const verificationPath = join(ioDir, 'verification.md');
       const outputPath = join(ioDir, 'ledger.md');
       writeFileSync(verificationPath, `# Verification\n\nCommit: ${headSha}\n\nAll tests passed (2/2).\n`, 'utf8');

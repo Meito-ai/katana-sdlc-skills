@@ -115,12 +115,9 @@ describe('eval CLI', () => {
         },
         stderr: () => {},
         runnerFactory: () => async ({ context }) => {
-          writeFileSync(
-            context.outputPath,
-            'Route: bug\nGoal: change\nNext: spec\nKind: bug\nDuplicate of: none\n',
-            'utf8',
-          );
-          return { reply: `done: ${context.outputPath}`, costUsd: 0.005 };
+          const routing = 'Route: bug\nGoal: change\nNext: spec\nKind: bug\nDuplicate of: none\n';
+          writeFileSync(context.outputPath, routing, 'utf8');
+          return { reply: `${routing}\ndone: ${context.outputPath}`, costUsd: 0.005 };
         },
       });
       assert.equal(exitCode, 0);

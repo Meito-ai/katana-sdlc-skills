@@ -36,21 +36,22 @@ child.stderr.on('data', (chunk) => {
   process.stderr.write(chunk);
 });
 
-child.on('error', (error) => {
+const record = (exitCode, errText = stderr) => {
   appendFileSync(
     ${JSON.stringify(traceFile)},
-    JSON.stringify({ script: ${JSON.stringify(scriptName)}, args, exitCode: 1, stdout, stderr: error.message, timestamp: new Date().toISOString() }) + '\\n',
+    JSON.stringify({ script: ${JSON.stringify(scriptName)}, args, exitCode, stdout, stderr: errText, timestamp: new Date().toISOString() }) + '\\n',
   );
+};
+
+child.on('error', (error) => {
+  record(1, error.message);
   process.stderr.write(error.message + '\\n');
   process.exit(1);
 });
 
 child.on('close', (code) => {
   const exitCode = code ?? 1;
-  appendFileSync(
-    ${JSON.stringify(traceFile)},
-    JSON.stringify({ script: ${JSON.stringify(scriptName)}, args, exitCode, stdout, stderr, timestamp: new Date().toISOString() }) + '\\n',
-  );
+  record(exitCode);
   process.exit(exitCode);
 });
 `;
