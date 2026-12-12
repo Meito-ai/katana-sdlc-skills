@@ -1,5 +1,22 @@
 # katana-sdlc-skills
 
+## 0.14.0
+
+### Minor Changes
+
+- [#98](https://github.com/Meito-ai/katana-sdlc-skills/pull/98) - `triage-tech-design` now checks whether technical design is needed. Update and rerun `setup-katana-skills` to add it to the spec, implementation and standalone design flows.
+  
+  - If your runner reads a verdict from `draft-design`, call `triage-tech-design` first with the item and any label mapping. Read `verdict`, `rationale` and `open-decisions` from the YAML report.
+  - For `settled`, skip drafting. For `needed`, call `draft-design` with the item and the report as `gaps` when ready. It now returns a draft on success.
+  - Pass the settled report or completed draft to `draft-spec` as `design-context` to avoid a second draft.
+
+### Patch Changes
+
+- [#98](https://github.com/Meito-ai/katana-sdlc-skills/pull/98) - `tech-design` lets an Engineer approve and save an issue or epic design without rescoring, slicing or writing code. Update `setup-katana-skills` and rerun it to install the flow on its own or with `build-up-spec` or `slice-spec`.
+  
+  - `build-up-spec` uses the same design check as implementation. It asks about timing only when design work remains and timing is open.
+  - `implement-issue` rechecks saved designs and carries applicable approved ADR proposals into the build, including designs approved in a previous session.
+
 ## 0.13.0
 
 ### Minor Changes
