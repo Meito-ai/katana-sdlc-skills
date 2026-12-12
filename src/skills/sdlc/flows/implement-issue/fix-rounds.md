@@ -1,20 +1,41 @@
-# Fix rounds
+# Verification rounds
 
-Applies when a review round leaves an Important finding open or reports a decision-needed finding.
-[SKILL.md](SKILL.md) bindings apply (`<review-change dir>` is where `review-change` is deployed); failing
-verification returns to step 6 as in step 7.
+The caller owns dispatch, decisions and the round budget. The implementer changes and commits code.
+The verifier reviews a pinned commit and produces evidence and a ledger. Never supply implementer
+reasoning or use the implementer as the verifier.
 
-- **Decision-needed findings**: send immediately to [design-gate.md](design-gate.md#back-to-the-gate). The
-  finding stays open; next round's `address-findings` marks it `escalated` and the PR records the choice.
-- **Fix rounds** (max 3, `<n>` from 1, while non-decision-needed Important findings stay open or a gate
-  decision was built since last review):
-  1. Run `address-findings` (`ledger=<run>/review-change-<n-1>.md`, `output=<run>/address-findings-<n>.md`,
-     `issue`, `adrs`, `checks`, `standards`), then verify ownership (stop on failure):
-     ```bash
-     node <review-change dir>/scripts/ledger.mjs check --before <run>/review-change-<n-1>.md --after <run>/address-findings-<n>.md --by implementer
-     ```
-  2. Run `verify-change` (`base`, `output=<run>/verify-change.md`; omit `evidence`/`criteria`).
-  3. Run `review-change` as in round 0 with `since` from `<run>/review-change-<n-1>.commit`,
-     `ledger=<run>/address-findings-<n>.md`, `output=<run>/review-change-<n>.md`; save reviewed SHA to
-     `<run>/review-change-<n>.commit`.
-- **After round 3**: open Important findings go to [design-gate.md](design-gate.md#reconsider-the-approach).
+## Stale or missing checks
+
+In the verifier's checkout, call combined `verify-change` with the supplied report as
+`checks-report`, no evidence, and a fresh output path. Reuse matching rows including failures.
+Return any failed checks, changes left by tooling or incomplete configured mutation run to the
+caller as blocking, with the actual report path. Otherwise use this repaired report for E2E.
+
+## Incomplete round
+
+If fallback checks failed before review, complete the round at that SHA with the failure and
+actual report path recorded in `<run>/attempts.md`. Use the most recent available ledger and reviewed
+SHA for the next handoff. If the implementer cannot produce a valid handoff, keep the round active
+and report the blocker. In the last cycle, include the cap report from step 8 and stop before publication.
+
+## Fix within a cycle
+
+Take unresolved or newly escalated decisions to the [design gate](design-gate.md#back-to-the-gate)
+while cycles remain. Reserve the next number before editing with
+`node <skill-dir>/scripts/rounds.mjs begin <run> <n> <sha>` (use the full current HEAD SHA). If a cycle
+is active, resume it in place.
+
+1. When there is a prior ledger, call `address-findings` with that `ledger`,
+   `output=<run>/address-findings-<n>.md`, `issue`, `adrs`, `standards`, and settled `decisions`.
+   Run its ownership check (using the latest reviewed ledger as `--before`):
+   `node <review-change dir>/scripts/ledger.mjs check --before <prior-ledger> --after <addressed> --by implementer`.
+   The full checks run on the final fix commit at handoff.
+2. For failed scripted checks or scenarios, run step 6 with `verification` pointing to the report
+   that recorded the failure (scripted report when verification stopped before E2E). Write
+   `output=<run>/build-<n>.md` within this same cycle. Resolve new design decisions through the gate.
+   Without a previous review ledger, the verifier runs full review on this first reviewable commit.
+3. Repeat steps 7–8 within this cycle. Bind `previous-evidence` to the most recent E2E report
+   if one exists, and transfer the artifacts it names. When a prior review exists, pass `since` as
+   its reviewed SHA and `ledger=<run>/address-findings-<n>.md`. The last reviewed commit may be
+   older than the last attempt. Transfer the approved spec and reports with the SHA. Fresh
+   verifiers receive the artifacts without implementer reasoning.

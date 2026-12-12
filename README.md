@@ -238,7 +238,7 @@ An Engineer can [settle technical design](./docs/setup.md#when-to-settle-technic
 in the original spec, refine it separately with `/tech-design <id>`, or resolve it during
 `/implement-issue <id>` before coding.
 
-![The PD supplies missing UX design. An Engineer approves any new technical design. The agent builds, tests, reviews and opens a PR. An Engineer, PO or PD verifies the change against the spec.](./docs/diagrams/implementation.svg)
+![The PD supplies missing UX design. An Engineer approves any new technical design. The implementer hands passing checks and a clean commit to an independent verifier. Up to three fix cycles precede the draft PR. An Engineer, PO or PD verifies the change against the spec.](./docs/diagrams/implementation.svg)
 
 1. **Check readiness and UX design.** An open blocker stops the build unless an Engineer
    approves stacking on the blocker's branch. If the issue carries `needs-ui-design`, the PD attaches
@@ -251,20 +251,17 @@ in the original spec, refine it separately with `/tech-design <id>`, or resolve 
    flow runs `draft-design` immediately and skips the timing question. The Engineer
    resolves open choices and approves the technical design. The agent records it in the issue
    before coding. In a bare clone, continue in the worktree the agent reports at branch setup.
-3. **Build and verify.** In repos that keep ADRs, the agent commits applicable approved
-   proposals once before coding, including those saved in earlier sessions. It writes failing
-   tests for the filtered download and expired session, implements the change and updates
-   affected project docs. Verification records checks and evidence or gaps against the commit.
-   A failed check sends the change back to the build.
-4. **Review and fix.** Sub-agents check the spec, repository standards, correctness and security.
-   The findings ledger tracks each fix through verification and re-review. The Engineer resolves
-   any new design decisions. If important findings remain after three fix rounds, the Engineer
-   can try a new approach with three more rounds or ask the agent to list the findings in the PR.
-5. **Verify the implementation.** The agent pushes and opens or updates a GitHub PR or GitLab
-   merge request with evidence for the final commit. On GitHub, an installed `visual-pr` adds a
-   visual summary. An Engineer, PO or PD compares the result with the spec before merge. For the
-   CSV export, do the rows match the filters and belong only to the signed-in customer? Does an
-   expired session return HTTP 401?
+3. **Build and hand off.** The implementer records applicable ADRs, writes tests at the agreed
+   seams, implements the change and updates affected docs. It hands over a clean commit and the
+   results of required scripted checks, including mutation testing when configured.
+4. **Verify independently.** A fresh-context verifier reuses results for that commit, reviews
+   the spec, standards, correctness and security, checks affected contracts across repositories,
+   and exercises applicable end-to-end scenarios. Fixes get a new committed handoff and recheck.
+   The flow saves its progress across sessions and stops before the PR if a blocker remains
+   after three fix cycles.
+5. **Open a draft.** The PR carries evidence for the final commit and names any required scenarios
+   or contracts that could not be checked. On GitHub, an installed `visual-pr` adds a visual
+   summary. An Engineer, PO or PD compares the result with the spec before merge.
 
 After merge, an Engineer can run `branch-shutdown` from the default branch to check that the
 work survived and retire the named branch and its worktree.
@@ -311,17 +308,17 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 
 ### Build and verify
 
-- **[`implement-issue`](./src/skills/sdlc/flows/implement-issue)** <!-- stamp: ca232740583e --> Flow · Builds a ready change test-first, verifies it and opens a PR with review findings.
+- **[`implement-issue`](./src/skills/sdlc/flows/implement-issue)** <!-- stamp: ca232740583e --> Flow · Builds a clean commit, dispatches independent verification and opens a draft after at most three fix cycles.
   Needs `check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`, `open-pr` and `issue-tracker`. Can use `bare-clone-workflow` and `visual-pr`. Adapted from `mattpocock/skills` (MIT).
 - **[`check-ready`](./src/skills/sdlc/atomic/check-ready)** <!-- stamp: 29cfc476ec67 --> [Atomic](./docs/atomic-skills.md#check-ready) · Identifies what can be built now or names the first blocker.
-- **[`build-issue`](./src/skills/sdlc/atomic/build-issue)** <!-- stamp: f5ce9ddd688a --> [Atomic](./docs/atomic-skills.md#build-issue) · Tests the criteria, decides routine seams the issue doesn't list, commits the implementation and reports the checks.
-- **[`verify-change`](./src/skills/sdlc/atomic/verify-change)** <!-- stamp: 110225a0e7dc --> [Atomic](./docs/atomic-skills.md#verify-change) · Records check results and optional end-to-end evidence against one commit.
+- **[`build-issue`](./src/skills/sdlc/atomic/build-issue)** <!-- stamp: 291dea40dbd8 --> [Atomic](./docs/atomic-skills.md#build-issue) · Tests the criteria, decides routine seams the issue doesn't list, commits the implementation and reports the checks.
+- **[`verify-change`](./src/skills/sdlc/atomic/verify-change)** <!-- stamp: 399c1a463a75 --> [Atomic](./docs/atomic-skills.md#verify-change) · Records check results and optional end-to-end evidence against one commit.
 
 ### Review and publish
 
-- **[`review-change`](./src/skills/sdlc/atomic/review-change)** <!-- stamp: 8c26c3c2c8ea --> [Atomic](./docs/atomic-skills.md#review-change) · Reviews the diff from several angles and writes a findings ledger.
-- **[`address-findings`](./src/skills/sdlc/atomic/address-findings)** <!-- stamp: 2312ef27d6f2 --> [Atomic](./docs/atomic-skills.md#address-findings) · Fixes, answers or escalates each open finding and returns an updated ledger.
-- **[`open-pr`](./src/skills/sdlc/atomic/open-pr)** <!-- stamp: 55063ece0a72 --> [Atomic](./docs/atomic-skills.md#open-pr) · Opens or updates a pull or merge request, or writes just the description.
+- **[`review-change`](./src/skills/sdlc/atomic/review-change)** <!-- stamp: ec6415b4a3e0 --> [Atomic](./docs/atomic-skills.md#review-change) · Reviews the diff from several angles and writes a findings ledger.
+- **[`address-findings`](./src/skills/sdlc/atomic/address-findings)** <!-- stamp: cea8f7c2370e --> [Atomic](./docs/atomic-skills.md#address-findings) · Fixes, answers or escalates each open finding and returns an updated ledger.
+- **[`open-pr`](./src/skills/sdlc/atomic/open-pr)** <!-- stamp: 7400c75cd20c --> [Atomic](./docs/atomic-skills.md#open-pr) · Opens or updates a pull or merge request, or writes just the description.
 - **[`visual-pr`](./src/skills/sdlc/atomic/visual-pr)** <!-- stamp: d144dead02ff --> [Atomic](./docs/atomic-skills.md#visual-pr) · Adds a visual summary stamped with the branch head to a GitHub PR or a local file.
 
 ### Manage local branches
@@ -341,7 +338,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 <!-- stats:start -->
 
 **29** published skills, including **16** atomic skills.
-**457** offline tests passed in the full suite.
+**460** offline tests passed in the full suite.
 
 **Evaluation inventory** · **31** scenarios across **8** skills. Listing scenarios does not run a model.
 
@@ -395,7 +392,7 @@ with every consumer's setup.
   [troubleshoot setup](./docs/setup.md#troubleshooting).
 - [Onboard a teammate](./docs/setup.md#onboarding) or [upgrade pinned skills](./docs/setup.md#upgrades).
 - [Persist decisions and resume a run](./docs/orchestration.md#persistence-and-re-entry) or
-  [follow a Warp build stage](./docs/orchestration.md#warp-build-stage).
+  [follow a Warp build stage](./docs/orchestration.md#warp-build-and-verification-stages).
 
 ## Contributing
 

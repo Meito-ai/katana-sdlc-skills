@@ -306,37 +306,37 @@
 <text x="1940" y="355" font-size="18">At agreed or routine seams</text>
 <rect class="atomic" x="1928" y="450" width="428" height="64" rx="10" stroke-width="2"/>
 <text x="1940" y="476" font-size="20" font-weight="bold">verify-change</text>
-<text x="1940" y="501" font-size="18">Check criteria and collect evidence</text>
+<text x="1940" y="501" font-size="18">Scripted checks on clean HEAD</text>
 <rect class="atomic" x="1450" y="450" width="390" height="64" rx="10" stroke-width="2"/>
-<text x="1462" y="476" font-size="20" font-weight="bold">review-change</text>
-<text x="1462" y="501" font-size="18">Review code and record findings</text>
-<rect class="check" x="938" y="450" width="414" height="64" rx="16" stroke-width="2"/>
-<text x="950" y="476" font-size="20" font-weight="bold">Important findings open?</text>
-<text x="950" y="501" font-size="18">Or a new decision implemented?</text>
+<text x="1462" y="476" font-size="20" font-weight="bold">verify-change (E2E-only)</text>
+<text x="1462" y="501" font-size="18">Fresh verifier exercises scenarios</text>
+<rect class="atomic" x="938" y="450" width="414" height="64" rx="10" stroke-width="2"/>
+<text x="950" y="476" font-size="20" font-weight="bold">review-change</text>
+<text x="950" y="501" font-size="18">Review diff and shared contracts</text>
 <rect class="check" x="442" y="450" width="406" height="64" rx="16" stroke-width="2"/>
-<text x="454" y="476" font-size="20" font-weight="bold">Report has evidence for HEAD?</text>
-<text x="454" y="501" font-size="18">Check even if no code changed</text>
+<text x="454" y="476" font-size="20" font-weight="bold">Blocking failures or findings?</text>
+<text x="454" y="501" font-size="18">Decide from stamped results</text>
 <rect class="atomic" x="18" y="450" width="330" height="64" rx="10" stroke-width="2"/>
 <text x="30" y="476" font-size="20" font-weight="bold">open-pr</text>
-<text x="30" y="501" font-size="18">Push and open or refresh</text>
+<text x="30" y="501" font-size="18">Draft with evidence and gaps</text>
 <rect class="atomic" x="18" y="564" width="330" height="64" rx="10" stroke-width="2"/>
 <text x="30" y="590" font-size="20" font-weight="bold">visual-pr</text>
 <text x="30" y="615" font-size="18">GitHub only, if installed</text>
-<rect class="atomic" x="442" y="564" width="406" height="64" rx="10" stroke-width="2"/>
-<text x="454" y="590" font-size="20" font-weight="bold">verify-change</text>
-<text x="454" y="615" font-size="18">Refresh final evidence</text>
+<rect class="check" x="442" y="564" width="406" height="64" rx="16" stroke-width="2"/>
+<text x="454" y="590" font-size="20" font-weight="bold">Fix cycles left?</text>
+<text x="454" y="615" font-size="18">Reserve cycle before edits</text>
 <rect class="atomic" x="938" y="564" width="414" height="64" rx="10" stroke-width="2"/>
 <text x="950" y="590" font-size="20" font-weight="bold">address-findings</text>
-<text x="950" y="615" font-size="18">Fix or explain in the ledger</text>
+<text x="950" y="615" font-size="18">Fix findings and failed scenarios</text>
 <rect class="atomic" x="1450" y="564" width="390" height="64" rx="10" stroke-width="2"/>
 <text x="1462" y="590" font-size="20" font-weight="bold">verify-change</text>
-<text x="1462" y="615" font-size="18">Check fixes without evidence</text>
+<text x="1462" y="615" font-size="18">Scripted checks on fix commit</text>
 <rect class="atomic" x="1928" y="564" width="428" height="64" rx="10" stroke-width="2"/>
-<text x="1940" y="590" font-size="20" font-weight="bold">review-change</text>
-<text x="1940" y="615" font-size="18">Review since previous commit</text>
-<rect class="human" x="938" y="662" width="1418" height="64" rx="6" stroke-width="2"/>
-<text x="950" y="688" font-size="20" font-weight="bold">Still open after three rounds? The Engineer chooses a new approach or a PR listing the findings.</text>
-<text x="950" y="713" font-size="18">New approach → return to design and build, then allow three more rounds. Route decision requests to the design gate immediately.</text>
+<text x="1940" y="590" font-size="20" font-weight="bold">Independent recheck</text>
+<text x="1940" y="615" font-size="18">Review fixes and affected E2E</text>
+<rect class="outcome" x="442" y="662" width="906" height="64" rx="24" stroke-width="2"/>
+<text x="454" y="688" font-size="20" font-weight="bold">Stop before PR if blockers remain</text>
+<text x="454" y="713" font-size="18">Report the open findings, prior attempts and latest SHA.</text>
 <path class="line" d="M176 128 V183" marker-end="url(#arrow)"/>
 <path class="line" d="M340 90 H529" marker-end="url(#arrow)"/>
 <path class="line" d="M406 90 V140 H1376 V129" marker-end="url(#arrow)"/>
@@ -353,32 +353,30 @@
 <path class="line" d="M2142 260 V297" marker-end="url(#arrow)"/>
 <path class="line" d="M1030 298 V261" marker-end="url(#arrow)"/>
 <path class="line" d="M2050 254 V281 H1695 V297" marker-end="url(#arrow)"/>
-<path class="line" d="M1922 482 H1847" marker-end="url(#arrow)"/>
 <path class="line" d="M2350 254 V278 H2364 V422 H2300 V443" marker-end="url(#arrow)"/>
+<path class="line" d="M1922 482 H1847" marker-end="url(#arrow)"/>
 <path class="line" d="M1444 482 H1359" marker-end="url(#arrow)"/>
 <path class="line" d="M932 482 H855" marker-end="url(#arrow)"/>
 <path class="line" d="M436 482 H355" marker-end="url(#arrow)"/>
 <path class="line" d="M183 520 V557" marker-end="url(#arrow)"/>
 <path class="line" d="M645 520 V557" marker-end="url(#arrow)"/>
-<path class="line" d="M1145 520 V557" marker-end="url(#arrow)"/>
-<path class="line" d="M436 596 H390 V498 H355" marker-end="url(#arrow)"/>
+<path class="line" d="M854 596 H931" marker-end="url(#arrow)"/>
 <path class="line" d="M1358 596 H1443" marker-end="url(#arrow)"/>
 <path class="line" d="M1846 596 H1921" marker-end="url(#arrow)"/>
-<path class="line" d="M2142 634 V645 H1392 V602 Q1404 596 1392 590 V496 H1359" marker-end="url(#arrow)"/>
-<path class="line" d="M2142 645 V655" marker-end="url(#arrow)"/>
+<path class="line" d="M2142 634 V645 H890 V540 H800 V521" marker-end="url(#arrow)"/>
+<path class="line" d="M645 634 V655" marker-end="url(#arrow)"/>
 <text x="189" y="161" font-size="18">Ready</text>
 <text x="349" y="78" font-size="18">UX needed</text>
 <text x="730" y="161" font-size="18">Open blocker</text>
 <text x="1469" y="183" font-size="18">Routine</text>
-<text x="18" y="402" font-size="18">Confirm missing repo checks once. Automated verification collects evidence for human review at the PR.</text>
-<text x="18" y="428" font-size="18">Trivial text → branch, commit, verify and review once. Stop for a spec if behavior changes or an Important finding remains.</text>
-<text x="1940" y="426" font-size="18">Failing checks return to build.</text>
-<text x="877" y="474" font-size="18">No</text>
-<text x="372" y="474" font-size="18">Yes</text>
-<text x="658" y="547" font-size="18">No</text>
-<text x="1158" y="547" font-size="18">Yes • up to three rounds</text>
-<text x="18" y="681" font-size="18">The PR carries evidence and open findings. GitLab uses a merge request.</text>
-<text x="18" y="709" font-size="18">An orchestrator can use describe-only to get a body without pushing.</text>
+<text x="18" y="402" font-size="18">The implementer hands off the commit and results. The fresh verifier reruns missing or stale checks only.</text>
+<text x="18" y="428" font-size="18">Trivial text → commit, check and review once. Route to spec or bug intake if behavior changes or blockers remain.</text>
+<text x="367" y="474" font-size="18">No</text>
+<text x="658" y="547" font-size="18">Yes</text>
+<text x="872" y="585" font-size="18">Yes</text>
+<text x="658" y="650" font-size="18">No</text>
+<text x="18" y="680" font-size="18">Unavailable required evidence</text>
+<text x="18" y="707" font-size="18">appears as risk in the draft PR.</text>
 </g>
 <g transform="translate(12 2300)">
 <rect class="flow" x="0" y="0" width="2376" height="146" rx="0" stroke-width="2"/>

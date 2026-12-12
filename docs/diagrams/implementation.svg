@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="660" height="804" viewBox="0 0 660 804" role="img" aria-labelledby="title summary">
 <title id="title">From a ready issue to a reviewed PR</title>
-<desc id="summary">A Product Designer (PD) supplies missing UX design. An Engineer approves any significant technical design; the agent decides routine choices. After automated checks and review, an Engineer, Product Owner (PO) or PD verifies the result before merge.</desc>
+<desc id="summary">A Product Designer (PD) supplies missing UX design. An Engineer approves any significant technical design; the agent decides routine choices. The implementer hands a checked commit to a fresh verifier. The flow stops after three fix cycles if a blocker remains. An Engineer, Product Owner (PO) or PD checks the draft before merge.</desc>
 <style>
   text { font-family: Arial, Helvetica, sans-serif; fill: #202833; }
   .canvas { fill: #fff; }
@@ -64,40 +64,40 @@
 <text x="126" y="332" font-size="18">No • routine</text>
 <g transform="translate(0 372)">
 <rect class="flow" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="16" y="34" font-size="23" font-weight="bold">03   Build, verify and retry on failure</text>
+<text x="16" y="34" font-size="23" font-weight="bold">03   Implementer hands off a clean commit</text>
 <rect class="atomic" x="16" y="47" width="184" height="74" rx="10" stroke-width="2"/>
 <text x="28" y="77" font-size="23" font-weight="bold">Build</text>
-<text x="28" y="104" font-size="21">Test first</text>
+<text x="28" y="104" font-size="21">Test and commit</text>
 <path class="line" d="M206 84 h25" marker-end="url(#arrow)"/>
 <rect class="atomic" x="238" y="47" width="184" height="74" rx="10" stroke-width="2"/>
-<text x="250" y="77" font-size="23" font-weight="bold">Verify</text>
-<text x="250" y="104" font-size="21">Gather proof</text>
+<text x="250" y="77" font-size="23" font-weight="bold">Run checks</text>
+<text x="250" y="104" font-size="21">Record results</text>
 <path class="line" d="M428 84 h25" marker-end="url(#arrow)"/>
 <rect class="atomic" x="460" y="47" width="184" height="74" rx="10" stroke-width="2"/>
-<text x="472" y="77" font-size="23" font-weight="bold">Review</text>
-<text x="472" y="104" font-size="21">Log findings</text>
+<text x="472" y="77" font-size="23" font-weight="bold">Review + E2E</text>
+<text x="472" y="104" font-size="21">Fresh verifier</text>
 </g>
 <g transform="translate(0 520)">
 <rect class="flow" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="16" y="34" font-size="23" font-weight="bold">04   Still open after three rounds? Ask the Engineer</text>
+<text x="16" y="34" font-size="23" font-weight="bold">04   Up to three fix cycles, then stop on blockers</text>
 <rect class="atomic" x="16" y="47" width="184" height="74" rx="10" stroke-width="2"/>
 <text x="28" y="77" font-size="23" font-weight="bold">Fix</text>
-<text x="28" y="104" font-size="21">Act on findings</text>
+<text x="28" y="104" font-size="21">Commit changes</text>
 <path class="line" d="M206 84 h25" marker-end="url(#arrow)"/>
 <rect class="atomic" x="238" y="47" width="184" height="74" rx="10" stroke-width="2"/>
-<text x="250" y="77" font-size="23" font-weight="bold">Verify</text>
-<text x="250" y="104" font-size="21">Run checks</text>
+<text x="250" y="77" font-size="23" font-weight="bold">Run checks</text>
+<text x="250" y="104" font-size="21">Check new SHA</text>
 <path class="line" d="M428 84 h25" marker-end="url(#arrow)"/>
 <rect class="atomic" x="460" y="47" width="184" height="74" rx="10" stroke-width="2"/>
-<text x="472" y="77" font-size="23" font-weight="bold">Review</text>
-<text x="472" y="104" font-size="21">Check fixes</text>
+<text x="472" y="77" font-size="23" font-weight="bold">Recheck</text>
+<text x="472" y="104" font-size="21">Review + E2E</text>
 </g>
 <g transform="translate(0 668)">
 <rect class="flow" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
 <text x="16" y="34" font-size="23" font-weight="bold">05   Implementation verification gate</text>
 <rect class="atomic" x="16" y="47" width="295" height="74" rx="10" stroke-width="2"/>
-<text x="28" y="77" font-size="23" font-weight="bold">Open PR</text>
-<text x="28" y="104" font-size="21">Attach checks and evidence</text>
+<text x="28" y="77" font-size="23" font-weight="bold">Open draft</text>
+<text x="28" y="104" font-size="21">Show evidence and gaps</text>
 <path class="line" d="M317 84 h25" marker-end="url(#arrow)"/>
 <rect class="human" x="349" y="47" width="295" height="74" rx="6" stroke-width="2"/>
 <text x="361" y="77" font-size="23" font-weight="bold">Engineer, PO or PD</text>

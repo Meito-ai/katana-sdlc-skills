@@ -28,9 +28,7 @@ setup, gates, and fix rounds.
 
 Pass session inputs inline in context (issue, PRD, criteria, blockers, approved design, settled
 `decisions` as `<question> -> <answer> (<who answered>)` lines). Use the branch-scoped [Run folder](#run-folder)
-`<run>` only for durable/file ports: `<run>/model/`, `<run>/verify-change.md`, `<run>/evidence/`,
-`<run>/review-change-<n>.md`, `<run>/review-change-<n>.commit`, `<run>/address-findings-<n>.md`, and
-`<run>/open-pr.md`.
+`<run>` only for durable ports: design model, per-round verification and ledger files, and PR description.
 
 Shared values when present: `base`, `checks` (`Checks:`), `adrs` (accepted ADRs, plus branch-proposed ADRs
 for review/address), `standards` (`AGENTS.md`/`CLAUDE.md` + named standards/DoD), `label-map`,
@@ -75,8 +73,8 @@ lowercase key unless **PR link** parses it from branch name).
 ## 4. Repo facts
 
 Read from the katana block (fallback `AGENTS.md`/`CLAUDE.md`): `Knowledge base:` (else `docs/`; if none,
-continue and note in PR), `Checks:` (typecheck, single test, full suite), `E2E:`, `Mutation:`, and
-`Formal model:` (overrides TLA+). Record missing check commands per [repo-facts.md](repo-facts.md).
+continue and note in PR), `Checks:` (lint, typecheck, build, tests and single-test command), `E2E:`, `Mutation:`, and
+`Formal model:` (overrides TLA+). Fill any missing configured checks per [repo-facts.md](repo-facts.md).
 
 ## 5. Settle design
 
@@ -109,53 +107,58 @@ duplicates in this run's `design`. Pass the rest as `approved-adrs` on every bui
 Recheck before retrying so a partial build cannot commit the same decision twice.
 
 Run `build-issue` with inline `issue`, `checks`, `prd`, `design` (if approved in step 5), `adrs`,
-`adr-conventions` (if repo keeps ADRs), `knowledge-base` (if present), `base`, and `decisions`:
+`adr-conventions` (if repo keeps ADRs), `knowledge-base` (if present), `base`, `decisions` and
+`output=<run>/build-0.md`:
 
 - `decision needed`: [back to the gate](design-gate.md#back-to-the-gate) with that choice only, append
   answer to `decisions`, rerun (resumes from commits).
 
-Done when all non-`Repo DoD` criteria pass at their seams, ADRs/docs are committed, and checks pass (apart
-from items deferred on a shared integration branch).
+## 7. Hand off the commit
 
-## 7. Verify
+Number the initial verification 0 and any fix cycles 1–3. The implementer calls `verify-change`
+with `base`, `checks-report=<run>/build-<n>.md` when available, `output=<run>/checks-<n>.md` and
+no evidence. Require every scripted check to pass and any configured mutation run to complete.
+Confirm the stamp is clean HEAD and show its full SHA and passing checks before dispatch. For a
+fix with no new commit, reuse the previous scripted report.
 
-Run `verify-change` with inline `criteria` (or epic PRD requirements), `base`,
-`output=<run>/verify-change.md`, and `evidence=<run>/evidence/`. On any failing check, return to step 6
-passing `verification=<run>/verify-change.md`, then re-verify. Done when report stamped with `HEAD` shows
-checks passing.
+## 8. Verify independently
 
-## 8. Review
+Read round state with `node <skill-dir>/scripts/rounds.mjs status <run>` (`<skill-dir>` is this skill's
+directory). Start round 0 via `node <skill-dir>/scripts/rounds.mjs begin <run> 0 <sha>` before
+dispatch. Resume any active round using its valid outputs. Dispatch a fresh-context verifier
+with the base and clean HEAD SHAs, approved issue/PRD, criteria, standards and caller-owned reports.
+If fresh context is unavailable, stop and report it. The verifier confirms the pinned checkout and
+reuses the scripted results. For missing or stale results, use the [fallback](fix-rounds.md#stale-or-missing-checks).
 
-- **Round 0**: run `review-change` with `base`, `verification=<run>/verify-change.md`, `issue`, `prd`,
-  `adrs`, `standards`, `output=<run>/review-change-0.md`. Save `git rev-parse HEAD` to
-  `<run>/review-change-0.commit`. Parse ledgers with
-  `node <review-change dir>/scripts/ledger.mjs parse --input <path>` (`<review-change dir>` is where
-  `review-change` is deployed).
-- **Fix rounds**: while any Important finding stays open or a gate decision was built since last review,
-  run up to 3 [fix rounds](fix-rounds.md) (also routes decision-needed findings).
-- **Final verification**: rerun step 7 with `evidence` unless `<run>/verify-change.md` already has evidence
-  stamped with `HEAD`.
-
-Done when no non-escalated Important finding stays open (or user chose to open PR with them) and
-`<run>/verify-change.md` holds `HEAD`-stamped evidence.
+1. Run `verify-change` with `mode=e2e-only`, `base`, `criteria`, `checks-report`,
+   `output=<run>/verification-<n>.md`, and `evidence=<run>/evidence-<n>/`. Complete the scenario
+   results for this SHA during this round.
+2. Run `review-change` with `base`, that `verification`, `issue`, `prd`, `adrs`, `standards`,
+   any known `contracts`, `output=<run>/review-change-<n>.md` and `coverage=<run>/coverage-<n>.md`.
+3. Check returned report stamps against HEAD and parse the ledger with
+   `node <review-change dir>/scripts/ledger.mjs parse --input <path>`. Save results and attempts in
+   `<run>/attempts.md`, then run `node <skill-dir>/scripts/rounds.mjs complete <run> <n> <verified-sha>`.
+   Evidence gaps alone allow a draft. Failed checks, scenario or contract failures, or open
+   Important or decision-needed findings start a [fix cycle](fix-rounds.md#fix-within-a-cycle) if
+   budget remains. After three cycles, stop before publishing and report open findings, prior
+   attempts and the latest commit. If checks fail before review, use the
+   [incomplete-round branch](fix-rounds.md#incomplete-round).
 
 ## 9. Open PR
 
-Run `open-pr` with `base`, `title` (issue title + **PR link** ref), `ledger` (highest
-`<run>/review-change-<n>.md`), `verification=<run>/verify-change.md`, `evidence=<run>/evidence/`,
-`output=<run>/open-pr.md`, `closing-reference` (**PR link**), `triage-line`, `design` (inline: the
-approved design if tracker unreachable, and the `Decided:` trailers in `git log <base>..HEAD`), and
-`footer` (`Close <id> on merge` when merge cannot auto-close):
+Run `open-pr` with `draft=yes`, `base`, `title` (issue title + **PR link** ref), final `ledger`,
+`verification`, `coverage` and `evidence` from [fix-rounds.md](fix-rounds.md), `output=<run>/open-pr.md`,
+`closing-reference` (**PR link**), `triage-line`, `design` (approved design if offline and
+`Decided:` trailers in `git log <base>..HEAD`), and `footer` (`Close <id> on merge` when needed).
+Recheck HEAD against the completed round before invoking.
 
-- `done: <url>`: report URL.
+- `done: <url>`: report URL and any evidence gaps.
 - `blocked: visual-pr: <reason>`: report and stop (PR stays open).
-- Other `blocked`: hand back branch, base, and `<run>/open-pr.md`.
-
-Done when PR is open (or branch handed back) with description matching `HEAD`.
+- Other `blocked`: hand back branch, base, and `<run>/open-pr.md` when written.
 
 ## Run folder
 
 `<run>` = `<git-dir>/katana/<branch>/` (`git rev-parse --path-format=absolute --git-dir`), created with
 `mkdir -p` before the first disk port. Outside the working tree so `git status` stays clean; persists
-across sessions for review rounds, `.commit` SHAs, and e2e evidence. Removed with bare worktree, or by
+across sessions for the round counter, verified SHAs, reports and E2E artifacts. Removed with bare worktree, or by
 `branch-shutdown` in plain clones.

@@ -1,7 +1,6 @@
 # The design gate
 
-Applies to the draft or formal model question after `verdict: significant`, when a step returns here, or when
-Important findings survive round 3. [SKILL.md](SKILL.md) bindings apply. A `routine` verdict has no gate.
+Applies to the draft or formal model question after `verdict: significant` or when a step returns here. [SKILL.md](SKILL.md) bindings apply. A `routine` verdict has no gate.
 
 ## Label only
 
@@ -44,12 +43,8 @@ On approval:
 
 ## Back to the gate
 
-For a `build-issue` `decision needed` (step 6) or decision-needed review finding (step 8), present only
-that choice (options + recommendation). On approval, write it back as above, append
-`<question> -> <answer> (<who answered>)` to `decisions`, and resume step 6.
-
-## Reconsider the approach
-
-After 3 fix rounds with open Important findings, show each finding (status, reason, prior attempts) and
-recommend either a new approach (approved -> build via Back to the gate + 3 more rounds on same ledger) or
-opening the PR listing them.
+For a `build-issue` decision or a decision-needed finding with budget left, present only that choice
+(options and recommendation). On approval, write it back as above and add it to `decisions`. Prefix a
+finding's question with its ID so `address-findings` can match it, e.g.
+`F2: Which API version do callers use? -> v2 (Engineer name)`. Return to the pending build or fix
+cycle. The next verifier confirms the outcome against the approved issue and ledger.

@@ -2,11 +2,10 @@
 
 Applies on `ready: trivial` (`base` = branch base).
 
-Run steps 3–4 (branch has no key), implement and commit, then verify and review once:
-- `verify-change` (`base`, `output=<run>/verify-change.md`; omit `evidence`/`criteria`); fix and re-verify
-  failures.
-- One round of `review-change` (`output=<run>/review-change-0.md`; omit `issue`/`prd` so Spec is skipped).
+Run steps 3–4 (branch has no key), implement and commit. Use step 7 and one fresh
+verification round. Supply the intended outcome as a criterion. If there is no visible behavior,
+skip E2E and use the scripted report as `verification`; omit `issue` and `prd` for the review.
 
-If any Important finding remains or the change turns out to alter behaviour, stop and name `/build-up-spec`
-or `/bug-intake`. Otherwise run step 9 without `closing-reference` and with
+If a check or scenario fails, any Important or decision-needed finding remains, or behavior changes,
+stop and route to spec or bug intake. Otherwise run step 9 without `closing-reference` and with
 `triage-line: Trivial: <what changed and why it touches no behaviour>`.

@@ -1,13 +1,12 @@
 # Mutation
 
-Read in step 3 of `SKILL.md` when the katana block has a `Mutation:` line.
+Resolve `git merge-base <base> HEAD`. From `git diff --name-only <base>...HEAD` get the changed code
+and substitute its shell-quoted paths for `{files}` in the configured `Mutation:` command, or append
+them if there is no placeholder.
 
-Find the changed code: the files that differ between `base` and `HEAD`, with
-`git diff --name-only <base>...HEAD`. Run the `Mutation:` command on them: substitute the paths for a
-`{files}` placeholder in the command, or append them when it has none. Collect the **surviving mutants**
-the command reports, each with its file, line and the mutation, and keep only those in the changed code.
-
-A mutation command that fails to run is recorded the way a failing check is: its exit code and output,
-and no mutants listed. Zero survivors is a result too: the report says `Surviving mutants: none`.
-
-Done when the report can list the surviving mutants, or says why it cannot.
+Reuse the input report's mutation result (including a failed run) only when its HEAD stamp and
+`Checks left changes: none` match, both `Mutation command:` and `Mutation base:` match exactly,
+and it records the run's outcome. Otherwise run the command. Record survivors in changed code, each
+with file, line and mutation. A run that completed and reported mutants is `completed`, even if the
+tool exits nonzero for survivors. Record the exit and output when the tool could not complete the
+analysis. Include workspace changes from the mutation step in `Checks left changes`.

@@ -13,8 +13,10 @@ As precondition 6, in order:
 
 ## 2. Gather
 
-Use `git diff <since>..HEAD` and its changed files. Current round = max `Round` in `ledger` + 1. If
-`since` equals `HEAD`, skip new review and only settle existing findings.
+Use `git diff <since>..HEAD` and its changed files. Current round = max `Round` in `ledger` + 1
+(with 1 as the max for an empty ledger). If `since` equals `HEAD`, skip new diff review and settle
+existing findings. In every case review the current cross-repo scope and newly observed evidence,
+including previously unavailable refs, and deliver coverage stamped with HEAD.
 
 ## 3. Review
 
@@ -22,13 +24,14 @@ Give each reviewer the existing findings (ID, location, summary — never `Statu
 
 - **Scope**: inspect `git diff <since>..HEAD` and the ledger; open earlier code only as needed to judge a
   changed line. Skip untouched lines already reviewed.
-- **Each finding once**: report only defects absent from the ledger (open or closed), regardless of phrasing.
+- **Each finding once**: report new defects and independently confirmed regressions of closed findings.
+  Settle existing open findings by ID.
 - **Name the class**: report the defect *class* and every instance in `since..HEAD` in one finding so the
   implementer fixes the class in one round.
 
 ## 4. Validate
 
-Drop candidates restating any existing ledger finding before validation; pass the ledger to every validator
+Drop candidates restating an open finding or a closed one without a new regression before validation; pass the ledger to every validator
 so duplicates are rejected.
 
 **Settle existing findings**: launch one fresh-context validator per prior finding (in parallel with new

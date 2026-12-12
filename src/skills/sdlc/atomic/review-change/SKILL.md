@@ -23,6 +23,8 @@ steps 1–4, 6, and 7.
 - **`issue`** (optional): inline text or file path with acceptance criteria.
 - **`prd`** (optional): inline text or file path for the parent epic's PRD.
 - **`adrs`** (optional): paths to accepted and branch-proposed ADRs (all treated as standards).
+- **`contracts`** (optional): inline text or file path naming affected shared contracts and known
+  provider/consumer repositories, roles and refs. Inspect the diff for other affected contracts.
 - **`standards`** (optional): paths to repo standards (`CODING_STANDARDS.md`, `CONTRIBUTING.md`, `AGENTS.md`).
 
 **Spec** = `issue` + `prd` alone.
@@ -30,6 +32,9 @@ steps 1–4, 6, and 7.
 ## Outputs
 
 - **`output`** (required): destination ledger path (distinct from `ledger` so re-reviews can diff versions).
+
+- **`coverage`** (optional): destination for the commit-stamped cross-repo coverage report.
+  Returns the coverage inline when omitted.
 
 Writes its ports only on `done`, overwriting any file there, and no other file.
 
@@ -53,8 +58,8 @@ Ends with exactly one result on the last line of the reply.
 
 1. Required input missing/unreadable (including missing `output`, or `since` without `ledger`):
    `blocked: missing <input>`.
-2. `output` matches any input file path (`verification`, `ledger`, or file paths in `issue`/`prd`/`adrs`/`standards`):
-   `blocked: output overwrites <input>`.
+2. `output` or `coverage` matches an input file path: `blocked: output overwrites <input>`.
+   If both output paths match, end `blocked: output overwrites coverage`.
 3. Harness cannot launch sub-agents: `blocked: needs sub-agents` (never review in-context).
 4. `git status --porcelain` shows anything outside passed paths/directories: `blocked: uncommitted changes`.
 5. `git rev-parse <base>` fails or `git diff <base>...HEAD` is empty: `blocked: no changes`.
@@ -67,7 +72,7 @@ Ends with exactly one result on the last line of the reply.
 
 ### 2. Gather
 
-Read `verification`, `issue`, `prd`, `adrs`, and `standards`. Capture `git log <base>..HEAD --oneline` and
+Read `verification`, `issue`, `prd`, `adrs`, `standards` and `contracts`. Capture `git log <base>..HEAD --oneline` and
 changed files. If neither `issue` nor `prd` was passed, skip the Spec reviewer and report
 `Spec: skipped, no spec was passed`.
 
@@ -80,12 +85,13 @@ command, its axis inputs below, the verbatim rule, and `<skill-dir>/reviewers.md
 **Verbatim rule for every reviewer and validator:** "Never call a review, a code-review skill or any review
 command, and never start further agents. Do the work yourself, with your own tools."
 
-- **Spec**: spec + `verification`.
-- **Standards**: `standards` + `adrs`.
-- **Correctness**: diff + `verification`.
+- **Spec**: spec + `verification` + `standards` (for mutation rules).
+- **Standards**: `standards` + `adrs` + mutation results from `verification`.
+- **Correctness**: diff + `verification` + [provider/consumer review](contracts.md), using `contracts` and named standards.
 - **Security**: diff.
 
-Done when every started reviewer has returned.
+Done when every started reviewer has returned. Collect cross-repo coverage separately from findings
+and retain the named refs for their validators.
 
 ### 4. Validate
 
@@ -93,6 +99,10 @@ Launch one fresh-context validator per candidate in parallel with the verbatim r
 its file/line, and the cited spec/rule (omit reviewer reasoning and other candidates). Each checks `HEAD`
 and returns `confirmed` or `rejected` + one-line reason, plus whether the diff touched that line. Only
 `confirmed` findings survive; one validator's word is final.
+
+Align cross-repo rows with validation: a row is `fail` only for a confirmed incompatibility.
+On rejection, record checked compatibility with the validator's observations, or record a gap if
+compatibility could not be established.
 
 Done when every candidate is `confirmed` or `rejected`.
 
@@ -134,6 +144,6 @@ Fix any script validation error and re-run until `ledger.mjs` writes and parses 
 
 ### 7. Report
 
-Present all four axes **side by side** (no cross-axis ranking) under headings Spec, Standards, Correctness,
+Write or return the [coverage report](contracts.md#coverage-report). Present all four axes **side by side** (no cross-axis ranking) under headings Spec, Standards, Correctness,
 Security (`no findings` or `skipped, no spec was passed` where empty). End with one summary line per axis
 (count + worst severity), then `done: <output>`.

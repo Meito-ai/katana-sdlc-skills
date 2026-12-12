@@ -1,0 +1,33 @@
+# Shared contracts
+
+Read when reviewing a change that touches an interface another repository uses or supplies, or
+when `contracts` is passed. Check versioned APIs, schemas, formats and build or deployment interfaces
+where they cross repository boundaries. Use supplied refs or refs identified in dependency pins,
+source and documented integration configurations. Inspect the provider and each affected consumer at
+those refs including their compatibility tests, and record the resolved commits. Use read-only
+access or an isolated checkout for external refs. Missing access, an unresolved target ref or unknown
+affected consumers belong in coverage as gaps.
+
+Compare what the changed side requires with what the pinned counterpart actually supplies or
+accepts. A confirmed incompatibility gets an Important finding with the changed location, both refs
+and the incompatible behavior. An unverified suspicion gets a coverage gap with the reason. On
+re-review inspect the affected contracts against the current SHAs and retry unavailable refs.
+
+## Coverage report
+
+Start with `Commit: <full SHA of reviewed HEAD>`. Give every affected contract/counterpart a row.
+Use the full counterpart name and intended ref even if inaccessible, or identify what could not be
+resolved. Write `Cross-repo: none applicable` when the diff has no shared contract.
+
+```
+Commit: <full SHA>
+
+## Cross-repo
+| Contract | Result | Where |
+|---|---|---|
+| <contract> · <repo>@<ref> | checked | <resolved SHA and observations> |
+| <contract> · <repo>@<ref> | fail | <resolved SHA and confirmed incompatibility> |
+| <contract> · <repo>@<ref> | gap | <why this counterpart could not be checked> |
+```
+
+Escape literal pipes within cells as `\|`.
