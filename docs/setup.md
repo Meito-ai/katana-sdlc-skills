@@ -83,7 +83,7 @@ wiring, install `setup-katana-skills@katana` too and invoke `/setup-katana-skill
 doesn't deploy the published skills.
 
 ```bash
-apm install "Meito-ai/katana-sdlc-skills/src/skills/setup-katana-skills#v0.12.1" --target claude
+apm install "Meito-ai/katana-sdlc-skills/src/skills/setup-katana-skills#v0.13.0" --target claude
 ```
 
 Alternatively, add the dependency to `apm.yml` and run `apm install`.
@@ -93,7 +93,7 @@ targets: [agent-skills, claude]
 dependencies:
   apm:
     - git: Meito-ai/katana-sdlc-skills/src/skills/setup-katana-skills
-      ref: v0.12.1
+      ref: v0.13.0
 ```
 
 **Resolve dependencies before calling a flow.** APM installs declared upstream dependencies,
