@@ -155,9 +155,12 @@ the change fits one session. The issue preview might pair these criteria with en
 >
 > **AC2.** If the session has expired, the endpoint shall return HTTP 401.
 
-In the first round, Katana defers technical design for a PO or PD. An Engineer can choose
-to settle it now or later. If the role is unknown, Katana asks who will settle the design
-and when. It honors an earlier choice and asks about UX separately.
+If the timing is still open, Katana asks one question in the first round.
+
+> Do you want to settle the technical design now or leave it for an Engineer later?
+
+Choose **now** to discuss the export interface and tests. Choose **later** to finish the
+spec without engineering questions. Katana asks about UX separately.
 
 At the **spec gate**, the PO or Engineer checks the draft against those decisions, reviews the
 labels, target and priority score, then chooses **edit** or **publish**. If the tracker is

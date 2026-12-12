@@ -81,9 +81,14 @@ current column.
 
 ### When to settle technical design
 
-In the first round of `/build-up-spec`, a PO or PD defers technical design to an Engineer.
-An Engineer or delegate can decide now or later. If the role is unknown, the agent asks
-about timing. An explicit choice takes precedence. The UX question is independent.
+In the first round, `/build-up-spec` asks everyone the same question unless the decision
+is already settled.
+
+> Do you want to settle the technical design now or leave it for an Engineer later?
+
+Choose **now** to work through technical choices for an Engineer or delegate to approve.
+Choose **later** to skip engineering questions and mark the item `needs-tech-design`.
+Either way, the agent asks about UX separately.
 
 For a deferred issue the Engineer has two options.
 
