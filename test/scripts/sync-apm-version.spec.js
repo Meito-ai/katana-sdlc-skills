@@ -57,6 +57,26 @@ const run = (repo, ...args) => spawnSync('node', [SCRIPT_PATH, ...args], { cwd: 
 const read = (repo, path) => readFileSync(join(repo, path), 'utf8');
 
 describe('sync-apm-version install examples', () => {
+  test('checks and updates guide pins without rewriting historical research or upstream examples', () => {
+    const repo = createRepo('0.3.0');
+    run(repo);
+    mkdirSync(join(repo, 'docs/research'), { recursive: true });
+    const install = 'apm install "Meito-ai/katana-sdlc-skills/src/skills/setup-katana-skills#v0.2.0"';
+    writeFileSync(join(repo, 'docs/setup.md'), install);
+    writeFileSync(join(repo, 'docs/orchestration.md'), INSTALL_EXAMPLE);
+    writeFileSync(join(repo, 'docs/research/history.md'), install);
+    const result = run(repo, '--check');
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /docs\/setup.md:1/);
+    assert.match(result.stderr, /docs\/orchestration.md:5/);
+    assert.equal(read(repo, 'docs/setup.md'), install);
+    assert.equal(run(repo).status, 0);
+    assert.equal(read(repo, 'docs/setup.md'), install.replace('v0.2.0', 'v0.3.0'));
+    assert.match(read(repo, 'docs/orchestration.md'), /ref: "\^1\.3\.2"/);
+    assert.equal(read(repo, 'docs/research/history.md'), install);
+    assert.equal(run(repo, '--check').status, 0);
+  });
+
   test('a patch release moves exact tags and leaves the caret range on the minor', () => {
     const repo = createRepo('0.2.3');
     assert.equal(run(repo).status, 0);

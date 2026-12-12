@@ -265,8 +265,11 @@ $EDITOR apm.yml                                 # add: - ./src/skills/<category>
 npm run validate-skills
 apm install                                     # deploys it locally so you can use it
 node scripts/sync-apm-version.js                # adds it to .claude-plugin/marketplace.json
-$EDITOR README.md                               # its entry, and its place in the flow
-npm run readme:stamp
+$EDITOR README.md                               # catalog and any affected examples
+$EDITOR docs/atomic-skills.md                    # atomic contracts only
+$EDITOR docs/diagrams/workflows.json             # SDLC map and affected views
+npm run readme:stamp                            # only after reviewing each affected entry
+npm run docs:refresh
 npm run changeset                               # describe the change for the changelog
 ```
 
@@ -441,66 +444,49 @@ npm run eval -- --scenario escaped-placeholder-blocked --keep-temp
 
 ### Keeping the README in step
 
-`README.md` describes each skill in exactly one place, by its kind, and carries a flow diagram for the
-skills under `src/skills/sdlc/`. Agents write the entries and the diagram; `scripts/sync-readme.js` only
-checks them. It reports a skill with no entry, an entry that links no skill of its place, a skill with
-two entries, an entry whose skill changed since it was written, and an SDLC skill missing from the
-diagram. CI runs `npm run readme:check`. The Stop hook in `.claude/settings.json` runs the same check
-when the branch touches `src/skills/` or `README.md`, and blocks until it passes.
-
-| Skill | Its entry | Between the markers |
-|---|---|---|
-| under `src/skills/sdlc/flows/` | a list item in "Flows, run locally" | `<!-- flows:start -->` and `<!-- flows:end -->` |
-| under `src/skills/sdlc/adapters/` or `src/skills/sdlc/utilities/` | a list item in "Adapters and local utilities" | `<!-- sdlc-support:start -->` and `<!-- sdlc-support:end -->` |
-| under `src/skills/sdlc/atomic/` | a row of the atomic contract table, under "Two ways to use katana" | `<!-- atomic-contracts:start -->` and `<!-- atomic-contracts:end -->` |
-| any other | a list item under "Other skills" | `<!-- other-skills:start -->` and `<!-- other-skills:end -->` |
+Keep installation through first intake, the feature and bug walkthroughs, the catalog and the
+validation methodology on the main page. Link to [setup](./docs/setup.md) for installation variants,
+[atomic contracts](./docs/atomic-skills.md) for exact calls and [orchestration](./docs/orchestration.md)
+for binding, persistence and re-entry. Keep agent operating instructions here.
 
 #### README entries
 
-- **The name and its stamp.** The entry opens with the linked name, `` [`<name>`](./src/skills/<path>) ``,
-  followed by the stamp: `` - **[`<name>`](…)** <!-- stamp: … --> `` in a list, and
-  `` | [`<name>`](…) <!-- stamp: … --> | `` as the first cell of a table row. The stamp hashes the
-  skill's frontmatter `description:`, the `dependencies:` of its own `apm.yml`, and (when present) its
-  `## Inputs`, `## Outputs` and `## Results` sections; a change to any of them makes the entry stale. After writing an entry, or judging a stale one still accurate, run
-  `npm run readme:stamp`, which stamps every entry.
-- **A list item** (flows, other skills) starts `` User-invoked (`/<name>`). `` for a skill with
-  `disable-model-invocation: true`. Then what it does for the person installing it, from its `SKILL.md`:
-  what it takes, what it produces, and where it stops for the user. Two to four sentences. No trigger
-  phrasing ("Use when …"): that is the `description:`'s job.
-- **A contract row** (atomic) reads its `## Inputs`, `## Outputs` and `## Results`, in the columns Skill,
-  Inputs, Outputs, Results and Needs, installs and credit.
-  - Inputs and Outputs name every input and port in backticks, the required ones in bold. A port gets a
-    few words on what it holds.
-  - Results gives `done` / `done: <output>` (or the URL), any `decision needed` with its question, and the
-    `blocked` reasons other than `missing <input>` and `output overwrites <input>`.
-- **Every entry** then says, in its list item or its last column:
-  `` Needs `<skill>` `` for the katana skills it calls, and
-  `` Installs `<skill>` from `<owner/repo>` with it `` for the upstream skills its `apm.yml` declares,
-  each named. A contract row with neither and no credit says `None`.
-- **Credit** the project the skill is adapted from, as its frontmatter `adapted-from` names it, with its
-  licence. `test/readme/readme.spec.js` fails on an entry that credits no source or names no upstream
-  skill.
+1. Give each published skill exactly one bullet between `<!-- catalog:start -->` and
+   `<!-- catalog:end -->`, grouped by development stage. Open it with
+   ``- **[`name`](./src/skills/path)** <!-- stamp: HASH -->``. State its kind, purpose and outcome.
+   For an atomic skill, link the word Atomic to its guide section. For other skills, name the
+   Katana skills they call, conditional dependencies, upstream selections and credits here.
+2. Give each atomic skill one heading between `<!-- atomic-contracts:start -->` and
+   `<!-- atomic-contracts:end -->` in `docs/atomic-skills.md`. Open it with
+   ``## [`name`](../src/skills/sdlc/atomic/name) <!-- stamp: HASH -->``.
+   Read the shipped Inputs, Outputs, Results and procedure. Document every binding, required and
+   conditional inputs, combinations a caller must avoid, outputs written on failure, and every
+   possible result. Include called skills, upstream requirements and credits.
+3. In the detailed entry, name upstream repositories, refs and selected skills from the skill's
+   own `apm.yml` in backticks. Credit each adapted project by owner/repo and license from its
+   frontmatter. Check the setup selection rules and workflow examples for the same change.
+4. Review changed entries before running `npm run readme:stamp`. It writes stamps in both files.
+   Each hashes the description, dependencies and any Inputs, Outputs and Results sections.
+   A matching stamp cannot prove the prose is accurate. Review the body and sibling files too.
 
-#### The SDLC flow
+#### Workflow diagrams and validation
 
-A Mermaid flowchart, top to bottom. Every skill under `src/skills/sdlc/` appears in it; the upstream
-skills the flow invokes appear dashed. Show a gate only where a `SKILL.md` stops or asks, or where the
-flow waits on people outside any skill (the PR review), in the shape of its kind:
+Edit `docs/diagrams/workflows.json` and the shared dependency-free renderer
+`scripts/build-diagrams.js`. Keep the four embedded views readable at phone width. Link the
+full map and show every SDLC skill there, including the adapter and optional local utilities.
+Check each handoff against the flow source. Distinguish direct entry from reused context, human
+gates from automatic checks, and conditional paths from required steps. Label retry limits,
+outcomes and upstream calls. Keep text alternatives and non-color cues in both themes.
 
-| Shape | Meaning |
-|---|---|
-| subgraph | a katana skill that moves the item along, with its gates inside |
-| subgraph inside a skill's subgraph | a loop: its steps repeat, up to the limit its label gives |
-| rectangle | a katana skill another one invokes |
-| dashed rectangle | an upstream skill the flow invokes |
-| diamond, `👤 ` label, `:::human` (amber) | a human gate: the flow waits for a person's approval |
-| hexagon, `:::check` (blue) | a check the skill makes itself: it routes the item, or stops the run |
-| rounded rectangle, `:::record` (green) | what the skill records: a design, ADRs, docs |
-| stadium | where an item enters or leaves the flow |
-| edge label | the tracker label an item carries along that edge |
-
-Keep it a DAG: an item that goes back to an earlier skill ends in a stadium that names the skill to
-rerun, instead of an edge back up the chart, which tangles the layout.
+- Run `npm run docs:refresh` to rebuild pixel art and SVGs and refresh the README statistics
+  after a successful full offline run. This leaves stamps and editorial prose alone. Commit
+  the generated diff. Check the page and diagrams at desktop and phone widths in both themes.
+- `npm run readme:check` and the Claude Stop hook use the same fast read-only checks for the
+  catalog, contracts, artwork, diagrams, guide links and release pins. The hook watches branch
+  changes including untracked docs. It runs neither tests nor model evaluations.
+- `npm run docs:check` also runs the complete offline suite and checks the published counts.
+  The evaluation inventory comes from `eval/scenarios.js`. Keep the separate pre-PR evaluation
+  policy above. Never infer behavioral results from the inventory.
 
 ### Writing a changeset
 
@@ -538,7 +524,7 @@ Releases are automated by `.github/workflows/release.yml` (`changesets/action`).
 
 1. After each merge to `main`, the workflow opens or refreshes one **Version Packages** PR from
    `changeset-release/main`. Its commit is `npm run version`: bump `package.json` and every
-   `apm.yml`, move the install examples' `ref:` and `#vX.Y.Z` pins (README, AGENTS.md, the skills'
+   `apm.yml`, move the install examples' `ref:` and `#vX.Y.Z` pins (README, guides, AGENTS.md, the skills'
    Markdown) to the new tag, regenerate the marketplace file at the new tag, write `CHANGELOG.md`,
    and `apm install --no-frozen` so the self-references hash the new version. The flag matters: with
    `CI` set and a lockfile present, apm 0.39.x installs as `--frozen`, which refuses the bumped
@@ -627,6 +613,7 @@ itself cannot say: always-on rules and facts about the host repo.
 | `apm.yml`, `apm.lock.yaml` | **tracked** | the manifest and its resolved pins |
 | `.agents/`, `.claude/skills/` | **gitignored** | apm-generated; reproducible via `apm install --frozen` |
 | `apm_modules/`, `node_modules/` | **gitignored** | caches |
+| `docs/diagrams/*.svg` | **tracked, generated** | Edit `docs/diagrams/workflows.json`, then run `npm run docs:refresh`. |
 | `docs/assets/src/` | **tracked** | authored pixel-art sources: a palette header, then one character per cell |
 | `.claude-plugin/marketplace.json` | **tracked, generated** | `node scripts/sync-apm-version.js` writes it from `src/skills/` and `package.json`; CI's `check-version` fails a hand edit |
 | `docs/assets/*.svg`, `*.png` | **tracked, generated** | `npm run art:build` writes them from `docs/assets/src/`; CI's `art:check` fails a hand edit. `social-preview.png` is uploaded by hand under Settings → General |

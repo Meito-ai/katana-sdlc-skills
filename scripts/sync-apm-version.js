@@ -9,7 +9,7 @@
  * the same number because apm mandates a semver `version:` and consumers pin
  * this repo by the matching git tag.
  *
- * It also keeps the install examples that pin this repo (README.md, AGENTS.md,
+ * It also keeps the install examples that pin this repo (README.md, the guides, AGENTS.md,
  * the skills' Markdown) on the version being released.
  *
  * And it writes the apm marketplace, .claude-plugin/marketplace.json: one entry
@@ -19,6 +19,7 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { guides } from "./guides.js";
 import { findSkills, frontmatterOf } from "./sync-readme.js";
 
 const CHECK = process.argv.includes("--check");
@@ -67,7 +68,7 @@ for (const manifest of ["apm.yml", ...findManifests(SKILLS_ROOT)]) {
 }
 
 // Install examples that pin this repo: the `ref:` line of each
-// `git: <owner>/<name>/...` entry in README.md, AGENTS.md and the Markdown
+// `git: <owner>/<name>/...` entry in README.md, the guides, AGENTS.md and the Markdown
 // under src/skills/. An exact tag follows every release; a caret range only
 // the minor, because `^X.Y.0` already admits every patch.
 const repo = JSON.parse(readFileSync("package.json", "utf8"))
@@ -168,7 +169,7 @@ function findMarkdown(dir) {
   });
 }
 
-for (const doc of ["README.md", "AGENTS.md", ...findMarkdown(SKILLS_ROOT)].filter((f) => existsSync(f))) {
+for (const doc of [...guides, "AGENTS.md", ...findMarkdown(SKILLS_ROOT)].filter((f) => existsSync(f))) {
   const lines = readFileSync(doc, "utf8").split("\n");
   let previous = "";
   let changed = false;

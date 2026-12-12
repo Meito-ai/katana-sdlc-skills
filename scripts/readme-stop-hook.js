@@ -1,20 +1,8 @@
 #!/usr/bin/env node
-/**
- * Claude Code Stop hook. When this branch touches src/skills/ or README.md and
- * the README is out of step with the skills (scripts/sync-readme.js), it
- * blocks the stop and tells the agent which entries to write and which skills to
- * re-check in the flow diagram.
- *
- * Branches that touch neither stay silent even when the README is stale: CI
- * keeps main clean, so that README is someone else's branch's to fix. So does
- * every failure (no git, no origin): a check worth a lot less than a hook that
- * gets in the agent's way.
- */
-import { execFileSync } from "node:child_process";
+// Check documentation inputs touched on this branch. A failed Git lookup stays silent.
+import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import process from "node:process";
-
-import { checkReadme, currentSkills, describe, hasProblems, SDLC_ROOT, SKILLS_ROOT } from "./sync-readme.js";
+import { fileURLToPath } from "node:url";
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
 
@@ -28,22 +16,6 @@ function changedFiles() {
   return [...git("diff", "--name-only", mergeBase).split("\n"), ...git("ls-files", "--others", "--exclude-standard").split("\n")];
 }
 
-function message(problems) {
-  const recheck = [...problems.missing, ...problems.unstamped, ...problems.stale].filter((path) =>
-    path.startsWith(`${SDLC_ROOT}/`)
-  );
-  return [
-    "README.md is out of step with the skills:",
-    ...describe(problems).map((line) => `- ${line}`),
-    "",
-    'Write each entry from its SKILL.md, following "README entries" in AGENTS.md.',
-    ...(recheck.length > 0
-      ? [`Then check that the SDLC flow diagram still shows the place and gates of: ${recheck.map((p) => p.split("/").pop()).join(", ")}.`]
-      : []),
-    "Finish with `npm run readme:stamp`, which must print ok.",
-  ].join("\n");
-}
-
 function main() {
   const payload = JSON.parse(readFileSync(0, "utf8") || "{}");
   // The agent already continued once because of this hook; let it stop.
@@ -51,10 +23,15 @@ function main() {
   if (payload.cwd) process.chdir(payload.cwd);
   process.chdir(git("rev-parse", "--show-toplevel").trim());
 
-  if (!changedFiles().some((file) => file.startsWith(`${SKILLS_ROOT}/`) || file === "README.md")) return;
+  const relevant = /^(?:src\/skills\/|docs\/|scripts\/|README\.md$|AGENTS\.md$|package\.json$|apm\.yml$|\.claude-plugin\/)/;
+  if (!changedFiles().some((file) => relevant.test(file))) return;
 
-  const problems = checkReadme(readFileSync("README.md", "utf8"), currentSkills());
-  if (hasProblems(problems)) process.stdout.write(`${JSON.stringify({ decision: "block", reason: message(problems) })}\n`);
+  const script = fileURLToPath(new URL("./check-docs.js", import.meta.url));
+  const result = spawnSync(process.execPath, [script], { encoding: "utf8" });
+  if (result.status !== 0) {
+    const reason = result.stderr || result.error?.message || "Run npm run readme:check for details.";
+    process.stdout.write(JSON.stringify({ decision: "block", reason }) + "\n");
+  }
 }
 
 try {
