@@ -63,20 +63,24 @@ slash commands such as `/setup-katana-skills`. Use your harness's skill invocati
 When the agent lists available skills, reply **“Install `intake` and its dependencies.”**
 The `intake` skill routes a request to the right flow. Setup adds the flows for features, bugs,
 epic slicing and implementation, plus the atomic skills they call. It also adds `issue-tracker`,
-the adapter those flows use to read and write issues. You'll choose the tracker service next.
+the adapter those flows use to read and write issues.
 If setup offers to convert your clone to worktrees, you can decline for this walkthrough.
 
 ### 3. Configure the tracker and review the plan
 
 Continue in the same setup conversation. Setup skips questions the repo already answers.
 
-- **Which tracker should Katana use?** For this example choose GitHub Issues. It needs
-  GitHub CLI 2.94+ with repo access. Check `gh auth status` and run `gh auth login` if needed.
-  Setup checks access. You can keep states as labels or also map them to board columns.
-  [Linear, Jira and GitLab](./docs/setup.md#tracker-access) work too.
+- **Where does the team track work?** Katana has [built-in adapters](./docs/setup.md#tracker-access)
+  for Linear, GitHub Issues, Jira Cloud and GitLab. For a [custom tracker or work ledger](./docs/setup.md#custom-trackers),
+  choose **Other** and describe how the agent can read, update and move tickets.
+- **Which board columns should tickets move to?** Setup suggests [state mappings](./docs/setup.md#board-moves)
+  from your workflow. Confirm them now so the flows can move tickets automatically. For
+  example, map `needs-ui-design` to **UX design** and `ready` to **Ready**. Setup requires
+  a `ready` destination for tickets to leave any mapped waiting column. Unmapped states
+  use labels alone.
 - **Where are the project docs?** Confirm the proposed knowledge base, such as `docs/`, if present.
-- **Where should new issues go?** Set the backlog to the target in that tracker, such as
-  `owner/repo` for GitHub Issues. Use a test backlog if you're exploring.
+- **Where should new issues go?** Choose the team, project or repository that owns the backlog.
+  Use a test backlog if you're exploring.
 - **How should Katana verify changes?** Confirm the commands for typechecking, running one
   test file and running the full suite. Review the proposed file changes before approving.
 

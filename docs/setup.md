@@ -1,35 +1,75 @@
 # Setting up Katana
 
 For one existing repo, follow the [quick start](../README.md#quick-start).
-Use this guide for [tracker access](#tracker-access), [setup changes](#what-setup-can-change),
+Use this guide for [tracker access](#tracker-access), [custom trackers](#custom-trackers),
+[board moves](#board-moves), [setup changes](#what-setup-can-change),
 [manual installation](#manual-installation), [factory repos](#factory-repos),
 [onboarding](#onboarding), [upgrades](#upgrades) and [troubleshooting](#troubleshooting).
 
 ## Tracker access
 
-Sign in before running `/setup-katana-skills`. Setup checks the selected adapter. If that check
-fails, fix the connection and retry, pick another tracker or explicitly accept an unverified setup.
+Sign in to the tracker your team uses before running `/setup-katana-skills`. Setup checks access
+for the selected built-in adapter. If that check fails, fix the connection and retry, pick
+another tracker or explicitly accept an unverified setup.
 
 | Tracker | Access and backlog target |
 | --- | --- |
-| GitHub Issues | `gh` 2.94+ and `gh auth status`. Choose `owner/repo`. |
+| GitHub Issues | Use `gh` 2.94+. Check `gh auth status` and run `gh auth login` if needed. Choose `owner/repo`. |
 | Linear | Connect Linear MCP. Pick a team and optionally a project. |
 | Jira Cloud | Connect Atlassian Rovo MCP v2. Choose a project key. |
 | GitLab | `glab` 1.128+ and `glab auth status`. Choose `group/project` and specify Free or Premium (includes Ultimate). |
 
-For another tracker, explain how to fetch and update issues, store long specs, represent blockers
-and connect PRs. Review the proposed adapter and its path in your repo before setup writes it.
 The PR host is a separate choice. Opening a PR from the implementation flow uses `gh` on GitHub
 or `glab` on GitLab regardless of where you track the issue.
 
-**Labels and board moves.** Choose a backlog for new items and, optionally, a comparison group
-for priority scoring (WSJF). If you leave the backlog unset, an interactive spec flow asks where
+Choose a backlog for new items and, optionally, a comparison group for priority scoring
+(WSJF). If you leave the backlog unset, an interactive spec flow asks where
 to publish. Unattended bug intake needs it set in advance. Setup lists missing labels.
 The flows offer to create them when needed.
 
-You can map Katana states to board columns in addition to labels. If you map a waiting state,
-map `ready` too so the work can leave that column. On GitHub Projects use `field/option`, such
-as `Status/Ready`. A failed move leaves the issue in its current column and the flow reports it.
+## Custom trackers
+
+Choose **Other** for a tracker or work ledger your team built. Describe the tool the agent
+can use, how it reads and writes items, how epics link to children and blockers, where long
+specs live and how PRs link back to tickets. For board moves, include how to list the available
+states and move an item to a destination.
+
+Setup drafts an [adapter](../src/skills/sdlc/adapters/issue-tracker/SKILL.md#adapter-file)
+and marks unsupported operations with a fallback. Review **Move an item** if you want automatic
+moves. Confirm the adapter file and its location before setup writes it. For example,
+`Tracker: docs/agents/tracker.md` points to an adapter in the repo.
+
+## Board moves
+
+Configure moves when setup asks about **States**, just after tracker selection. Setup reads
+the workflow and proposes matching destinations. Confirm the names your board already uses.
+If you're planning a new board, these columns cover all six Katana states.
+
+| Katana state | Suggested column | When to use it |
+| --- | --- | --- |
+| `needs-info` | Waiting for info | A report needs evidence or an answer. |
+| `needs-spec` | Refinement | The scope or acceptance criteria need work. |
+| `needs-tech-design` | Tech design | An Engineer needs to settle technical choices. |
+| `needs-ui-design` | UX design | A PD needs to supply the design. |
+| `ready` | Ready | An issue is ready for implementation or an epic has been sliced. |
+| `wontfix` | Canceled | The team has decided to close the item without a change. |
+
+**Map `ready` whenever you map any of the first four states.** This lets a flow move a ticket
+out of a waiting column. Several states can share one column. For example, on a board with
+**Waiting** and **Ready**, setup can record the following line under **Issue tracker**.
+
+```text
+States: needs-info=Waiting, needs-spec=Waiting, needs-tech-design=Waiting, needs-ui-design=Waiting, ready=Ready
+```
+
+The flows keep labels for agents and automation. For example, an issue labeled
+`ready-for-agent` uses the `ready` mapping. Leave a state unmapped to use labels alone.
+If the tracker has no workflow states or you choose no moves, setup omits the `States:` line.
+
+Use a team status in Linear, a reachable destination status in Jira Cloud, a field and option
+such as `Status/Ready` in GitHub Projects, or a scoped label such as `workflow::ready` in GitLab.
+If a mapped move fails, the flow reports the item and state and leaves the ticket in its
+current column.
 
 ## What setup can change
 
