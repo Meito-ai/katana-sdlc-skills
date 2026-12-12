@@ -65,10 +65,12 @@ function connectors({ arrows, notes = [] }) {
 
 function lane([heading, ...steps], y) {
   const content = [box("flow", 1, 1, 658, 134), label(16, 34, heading, 23, true)];
+  const gap = 38;
+  const width = (660 - 2 * 16 - gap * (steps.length - 1)) / steps.length;
   steps.forEach(([role, action, caption], i) => {
-    const x = 16 + 222 * i;
-    if (i) content.push(connectors({ arrows: [`M${x - 32} 84 h25`] }));
-    content.push(step({ x, y: 47, width: 184, role, action, caption }, true));
+    const x = 16 + (width + gap) * i;
+    if (i) content.push(connectors({ arrows: [`M${x - gap + 6} 84 h${gap - 13}`] }));
+    content.push(step({ x, y: 47, width, role, action, caption }, true));
   });
   return `<g transform="translate(0 ${y})">\n${content.join("\n")}\n</g>`;
 }

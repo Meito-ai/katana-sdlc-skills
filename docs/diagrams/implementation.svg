@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="660" height="804" viewBox="0 0 660 804" role="img" aria-labelledby="title summary">
 <title id="title">From a ready issue to a reviewed PR</title>
-<desc id="summary">The UI designer supplies missing UI design before an issue can proceed. The engineer running implement-issue approves a technical proposal only if the design is unsettled. Build, verify and review, then allow three fix rounds per approach.</desc>
+<desc id="summary">A Product Designer (PD) supplies missing UX design. An Engineer approves any unsettled technical design. After automated checks and review, an Engineer, Product Owner (PO) or PD verifies the result before merge.</desc>
 <style>
   text { font-family: Arial, Helvetica, sans-serif; fill: #202833; }
   .canvas { fill: #fff; }
@@ -29,20 +29,20 @@
 <rect class="canvas" width="100%" height="100%"/>
 <g transform="translate(1 1)">
 <rect class="flow" x="0" y="0" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="18" y="34" font-size="23" font-weight="bold">01   check-ready   /   Can work start?</text>
+<text x="18" y="34" font-size="23" font-weight="bold">01   check-ready   /   UX design and blockers</text>
 
 <rect class="check" x="15" y="47" width="240" height="74" rx="16" stroke-width="2"/>
 <text x="27" y="77" font-size="23" font-weight="bold">Ready?</text>
-<text x="27" y="104" font-size="21">Check blockers and UI</text>
+<text x="27" y="104" font-size="21">Check blockers and UX</text>
 <rect class="human" x="388" y="47" width="255" height="74" rx="6" stroke-width="2"/>
-<text x="400" y="77" font-size="23" font-weight="bold">UI designer</text>
-<text x="400" y="104" font-size="21">Attach missing design</text>
+<text x="400" y="77" font-size="23" font-weight="bold">PD</text>
+<text x="400" y="104" font-size="21">Attach UX design</text>
 <path class="line" d="M261 84 H381" marker-end="url(#arrow)"/>
-<text x="266" y="73" font-size="18">UI missing</text>
+<text x="266" y="73" font-size="18">UX needed</text>
 </g>
 <g transform="translate(1 181)">
 <rect class="flow" x="0" y="0" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="18" y="34" font-size="23" font-weight="bold">02   draft-design   /   Check technical design</text>
+<text x="18" y="34" font-size="23" font-weight="bold">02   draft-design   /   Tech design</text>
 
 <rect class="check" x="15" y="47" width="197" height="74" rx="16" stroke-width="2"/>
 <text x="27" y="77" font-size="23" font-weight="bold">Tech design</text>
@@ -79,7 +79,7 @@
 </g>
 <g transform="translate(0 520)">
 <rect class="flow" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="16" y="34" font-size="23" font-weight="bold">04   If needed, up to three fix rounds</text>
+<text x="16" y="34" font-size="23" font-weight="bold">04   Still open after three rounds? Ask the Engineer</text>
 <rect class="atomic" x="16" y="47" width="184" height="74" rx="10" stroke-width="2"/>
 <text x="28" y="77" font-size="23" font-weight="bold">Fix</text>
 <text x="28" y="104" font-size="21">Act on findings</text>
@@ -94,17 +94,13 @@
 </g>
 <g transform="translate(0 668)">
 <rect class="flow" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="16" y="34" font-size="23" font-weight="bold">05   Hand off   /   If findings remain, decide first</text>
-<rect class="human" x="16" y="47" width="184" height="74" rx="6" stroke-width="2"/>
-<text x="28" y="77" font-size="23" font-weight="bold">Engineer</text>
-<text x="28" y="104" font-size="21">Retry or file PR?</text>
-<path class="line" d="M206 84 h25" marker-end="url(#arrow)"/>
-<rect class="atomic" x="238" y="47" width="184" height="74" rx="10" stroke-width="2"/>
-<text x="250" y="77" font-size="23" font-weight="bold">Open PR</text>
-<text x="250" y="104" font-size="21">Attach proof</text>
-<path class="line" d="M428 84 h25" marker-end="url(#arrow)"/>
-<rect class="human" x="460" y="47" width="184" height="74" rx="6" stroke-width="2"/>
-<text x="472" y="77" font-size="23" font-weight="bold">Team</text>
-<text x="472" y="104" font-size="21">Review, merge</text>
+<text x="16" y="34" font-size="23" font-weight="bold">05   Implementation verification gate</text>
+<rect class="atomic" x="16" y="47" width="295" height="74" rx="10" stroke-width="2"/>
+<text x="28" y="77" font-size="23" font-weight="bold">Open PR</text>
+<text x="28" y="104" font-size="21">Attach checks and evidence</text>
+<path class="line" d="M317 84 h25" marker-end="url(#arrow)"/>
+<rect class="human" x="349" y="47" width="295" height="74" rx="6" stroke-width="2"/>
+<text x="361" y="77" font-size="23" font-weight="bold">Engineer, PO or PD</text>
+<text x="361" y="104" font-size="21">Verify against the spec</text>
 </g>
 </svg>

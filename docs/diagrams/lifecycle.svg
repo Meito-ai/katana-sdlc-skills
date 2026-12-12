@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="660" height="284" viewBox="0 0 660 284" role="img" aria-labelledby="title summary">
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="432" viewBox="0 0 660 432" role="img" aria-labelledby="title summary">
 <title id="title">From request to merge</title>
-<desc id="summary">Katana routes a request. You settle the scope. The agent builds, verifies and reviews the change before a person merges the pull request.</desc>
+<desc id="summary">A Product Owner (PO) or Engineer shapes and validates the spec. A Product Designer (PD) supplies missing UX design and an Engineer settles technical design. An Engineer, PO or PD checks the implementation against the spec before merge.</desc>
 <style>
   text { font-family: Arial, Helvetica, sans-serif; fill: #202833; }
   .canvas { fill: #fff; }
@@ -29,32 +29,39 @@
 <rect class="canvas" width="100%" height="100%"/>
 <g transform="translate(0 0)">
 <rect class="flow" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="16" y="34" font-size="23" font-weight="bold">01   Define the work</text>
-<rect class="flow" x="16" y="47" width="184" height="74" rx="0" stroke-width="2"/>
-<text x="28" y="77" font-size="23" font-weight="bold">Intake</text>
-<text x="28" y="104" font-size="21">Route request</text>
-<path class="line" d="M206 84 h25" marker-end="url(#arrow)"/>
-<rect class="human" x="238" y="47" width="184" height="74" rx="6" stroke-width="2"/>
-<text x="250" y="77" font-size="23" font-weight="bold">You</text>
-<text x="250" y="104" font-size="21">Set scope</text>
-<path class="line" d="M428 84 h25" marker-end="url(#arrow)"/>
-<rect class="outcome" x="460" y="47" width="184" height="74" rx="24" stroke-width="2"/>
-<text x="472" y="77" font-size="23" font-weight="bold">Spec</text>
-<text x="472" y="104" font-size="21">Issue or epic</text>
+<text x="16" y="34" font-size="23" font-weight="bold">Spec gate</text>
+<rect class="flow" x="16" y="47" width="295" height="74" rx="0" stroke-width="2"/>
+<text x="28" y="77" font-size="23" font-weight="bold">Intake and drafting</text>
+<text x="28" y="104" font-size="21">Draft with PO or Engineer</text>
+<path class="line" d="M317 84 h25" marker-end="url(#arrow)"/>
+<rect class="human" x="349" y="47" width="295" height="74" rx="6" stroke-width="2"/>
+<text x="361" y="77" font-size="23" font-weight="bold">PO or Engineer</text>
+<text x="361" y="104" font-size="21">Validate the finished spec</text>
 </g>
 <g transform="translate(0 148)">
 <rect class="flow" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="16" y="34" font-size="23" font-weight="bold">02   Deliver an issue</text>
-<rect class="atomic" x="16" y="47" width="184" height="74" rx="10" stroke-width="2"/>
-<text x="28" y="77" font-size="23" font-weight="bold">Build</text>
-<text x="28" y="104" font-size="21">Test first</text>
+<text x="16" y="34" font-size="23" font-weight="bold">Design gates   /   Only when needed</text>
+<rect class="human" x="16" y="47" width="184" height="74" rx="6" stroke-width="2"/>
+<text x="28" y="77" font-size="23" font-weight="bold">PD</text>
+<text x="28" y="104" font-size="21">UX design</text>
 <path class="line" d="M206 84 h25" marker-end="url(#arrow)"/>
-<rect class="check" x="238" y="47" width="184" height="74" rx="16" stroke-width="2"/>
-<text x="250" y="77" font-size="23" font-weight="bold">Verify</text>
-<text x="250" y="104" font-size="21">Review &amp; fix</text>
+<rect class="human" x="238" y="47" width="184" height="74" rx="6" stroke-width="2"/>
+<text x="250" y="77" font-size="23" font-weight="bold">Engineer</text>
+<text x="250" y="104" font-size="21">Tech design</text>
 <path class="line" d="M428 84 h25" marker-end="url(#arrow)"/>
-<rect class="human" x="460" y="47" width="184" height="74" rx="6" stroke-width="2"/>
-<text x="472" y="77" font-size="23" font-weight="bold">Team</text>
-<text x="472" y="104" font-size="21">Review, merge</text>
+<rect class="atomic" x="460" y="47" width="184" height="74" rx="10" stroke-width="2"/>
+<text x="472" y="77" font-size="23" font-weight="bold">Build</text>
+<text x="472" y="104" font-size="21">Test and review</text>
+</g>
+<g transform="translate(0 296)">
+<rect class="flow" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
+<text x="16" y="34" font-size="23" font-weight="bold">Implementation verification gate</text>
+<rect class="atomic" x="16" y="47" width="295" height="74" rx="10" stroke-width="2"/>
+<text x="28" y="77" font-size="23" font-weight="bold">Open PR</text>
+<text x="28" y="104" font-size="21">Attach checks and evidence</text>
+<path class="line" d="M317 84 h25" marker-end="url(#arrow)"/>
+<rect class="human" x="349" y="47" width="295" height="74" rx="6" stroke-width="2"/>
+<text x="361" y="77" font-size="23" font-weight="bold">Engineer, PO or PD</text>
+<text x="361" y="104" font-size="21">Verify against the spec</text>
 </g>
 </svg>

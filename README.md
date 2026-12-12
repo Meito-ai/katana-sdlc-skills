@@ -6,8 +6,8 @@
 [![Latest release](https://img.shields.io/github/v/release/Meito-ai/katana-sdlc-skills)](https://github.com/Meito-ai/katana-sdlc-skills/releases/latest)
 
 Katana is a set of composable agent skills that take a request from a one-line idea or bug report
-to a specification, tested code and an open pull request (PR). You decide the scope, settle design
-questions and review the evidence before merging.
+to a specification, tested code and an open pull request (PR). The agent gathers evidence so
+reviewers can check the result against the spec before merging.
 
 [Quick start](#quick-start) · [Execution models](#two-execution-models) ·
 [Walkthrough](#workflow-walkthrough) · [Skills](#skills-catalog) · [Validation](#validation) ·
@@ -15,7 +15,18 @@ questions and review the evidence before merging.
 
 ## How it works
 
-![Intake routes the request. A specification defines what to build. The agent implements, verifies and reviews the change before handing the PR to people.](./docs/diagrams/lifecycle.svg)
+The diagrams use three roles — Product Owner (PO), Product Designer (PD) and Engineer. One
+person can fill several roles. For the spec, UX design and tech design gates, someone acting
+on behalf of the named role can make the decision.
+
+| Gate | Who decides | What they check |
+| --- | --- | --- |
+| Spec | PO or Engineer | Shape the requirements and validate the finished spec before publication. |
+| UX design | PD | Supply the missing design and confirm how the interface should work. |
+| Tech design | Engineer | Resolve open technical choices and approve the design before coding. |
+| Implementation verification | Engineer, PO or PD | Compare the working change and PR evidence with the acceptance criteria before merge. |
+
+![A PO or Engineer validates the spec. The PD and Engineer resolve any UX and technical design gaps. After automated checks, an Engineer, PO or PD verifies the result before merge.](./docs/diagrams/lifecycle.svg)
 
 Start with `/intake` when you have a request. If you already have a specified issue, go straight to
 `/implement-issue <id>`. A question can end with an answer. A change can end with a PR that lists
@@ -83,20 +94,21 @@ In a fresh agent session, try the following in a project with order history.
 /intake Customers should be able to export their order history as CSV
 ```
 
-If the feature is new, expect `Route: feature` and a conversation about scope. You can edit the
-draft before publishing. For a change that fits one session, publishing gives you an issue link
-and acceptance criteria. Run `/implement-issue <id>` when you're ready to authorize the build,
-push and PR.
+If the feature is new, expect `Route: feature` and a conversation about scope. The PO or
+Engineer can edit the draft before approving it. For a change that fits one session, publishing
+gives you an issue link and acceptance criteria. Run `/implement-issue <id>` when you're ready
+to authorize the build, push and PR.
 
 **Intake can act on the tracker.** It can comment on an existing item, close a duplicate report,
 publish a confirmed bug through the bug flow or start implementation of a ready issue.
 
 ## Two execution models
 
-![A local flow brings questions to you. A custom orchestrator calls atomic skills and handles decisions, tracker writes and retries.](./docs/diagrams/models.svg)
+![A local flow asks a PO or Engineer to validate the draft spec. An orchestrator calls the same draft-spec skill and routes the result for approval.](./docs/diagrams/models.svg)
 
 **Interactive flows** run in your agent session. The flow gathers context, calls individual skills,
-uses the tracker adapter and asks you to resolve open decisions.
+uses the tracker adapter and asks for decisions in the session. For example, `build-up-spec`
+brings the completed draft to the PO or Engineer for validation.
 
 **Atomic skills** run unattended with explicit inputs. Your orchestrator reads the result, stores
 artifacts, updates the tracker and decides when to retry or bring in a person. Start with the
@@ -111,7 +123,7 @@ The top of the [full workflow map](./docs/diagrams/map.svg) starts with `intake`
 the tracker, surveys the code and tests, then checks readiness. **The request determines which
 flow runs next.** The diagram shows the three routes that prepare work for implementation.
 
-![Intake sends a new feature to build-up-spec, a reported failure to bug-intake, or an epic that needs smaller issues to slice-spec. Each route reuses the survey.](./docs/diagrams/intake.svg)
+![Intake sends a new feature to build-up-spec, a reported failure to bug-intake, or an epic that needs smaller issues to slice-spec. A PO or Engineer validates the feature spec or proposed slices.](./docs/diagrams/intake.svg)
 
 - **Feature → `build-up-spec`.** The CSV export doesn't exist yet, so the agent asks what
   customers need and drafts a specification.
@@ -130,17 +142,18 @@ tracker input. A match in code alone leaves the tracker untouched.
 ### Feature · Define the CSV export
 
 Suppose the order page already has an export menu. Do customers need every order or only the
-filtered rows? Which columns? How should the download handle an expired session? You settle scope,
-success measures and rollout, then confirm that a single session can build and verify the change.
-The issue preview might pair these criteria with tests at the download endpoint.
+filtered rows? Which columns? How should the download handle an expired session? The PO or
+Engineer works with the agent to define scope, success measures and rollout, then checks that
+the change fits one session. The issue preview might pair these criteria with endpoint tests.
 
 > **AC1.** When a signed-in customer requests a CSV, the export shall include only their orders
 > matching the active filters.
 >
 > **AC2.** If the session has expired, the endpoint shall return HTTP 401.
 
-Review the design, criteria, labels, target and any priority score. Choose **edit** or **publish**.
-If the tracker is unreachable, you get text to paste.
+At the **spec gate**, the PO or Engineer checks the draft against those decisions, reviews the
+labels, target and priority score, then chooses **edit** or **publish**. If the tracker is
+unreachable, the agent returns text to paste.
 
 ### Bug · Reproduce a missing order
 
@@ -148,51 +161,55 @@ Try `/bug-intake The CSV drops orders when the shipping address contains a comma
 A confirmed reproduction with a clear expected result and no open questions can go straight
 to a published `ready-for-agent` issue with severity, regression criteria and the next command,
 `/implement-issue <id>`.
-A failed reproduction or missing evidence prompts one numbered inquiry. Supply the input and
-expected output to retry. If you choose to proceed with gaps, or nobody is present, the flow
-records triage notes and `needs-info`. Reply and rerun `/bug-intake <id>`. Only a person can
-confirm that the behavior was intended. For an existing tracker item, the flow records the reason
-and closes it as `wontfix`. For a free-text report, it stops and explains why.
+A failed reproduction or missing evidence prompts one numbered inquiry. A PO or Engineer
+can clarify the expected result and supply a failing example to retry. If gaps remain and the
+flow proceeds unattended or by request, it records triage notes and `needs-info`. Reply and
+rerun `/bug-intake <id>`. If a PO or Engineer confirms that the behavior was intended, the flow
+records the reason and closes an existing tracker item as `wontfix`. For a free-text report,
+it stops and explains why.
 
 ### Large epic · Split the export into issues
 
 Adding background exports and email delivery might take several sessions. In that case,
 `build-up-spec` can publish an epic with a product requirements document (PRD) after approval.
-If the epic carries `needs-tech-design`, an engineer must first settle the technical design
-with `/build-up-spec <id>`. Then `slice-spec` asks you to check the proposed tickets, blockers,
-testing interfaces and requirement coverage. Approval publishes the tickets and identifies which
-can start. A missing UI design still allows slicing. Only affected tickets inherit `needs-ui-design`.
+If the epic carries `needs-tech-design`, an Engineer first settles the technical design with
+`/build-up-spec <id>`. At the spec gate for `slice-spec`, a PO or Engineer checks the proposed
+tickets, blockers, testing interfaces and requirement coverage. Approval publishes the tickets
+and identifies which can start. A missing UX design still allows slicing. Only affected tickets
+inherit `needs-ui-design`.
 
 ### From issue to reviewed PR
 
 This is a closer look at the `implement-issue` lane of the [full workflow map](./docs/diagrams/map.svg).
-For the CSV issue, the **engineer running `/implement-issue <id>`** makes technical decisions.
-The **UI designer** provides any missing mockups. The agent checks readiness and technical design
-before coding.
+The design gates apply only when a decision is missing. The agent runs automated checks and
+opens the PR. Implementation verification happens during PR review.
 
-![An unresolved UI design stops readiness until the UI designer supplies it. A settled technical design goes straight to build. Otherwise the engineer approves the draft. The agent builds, verifies, reviews and fixes before the team reviews the PR.](./docs/diagrams/implementation.svg)
+![The PD supplies missing UX design. An Engineer approves any new technical design. The agent builds, tests, reviews and opens a PR. An Engineer, PO or PD verifies the change against the spec.](./docs/diagrams/implementation.svg)
 
-1. **Check readiness.** An open blocker stops the build unless the engineer approves stacking
-   on the blocker's branch. If the issue carries `needs-ui-design`, the UI designer attaches
+1. **Check readiness and UX design.** An open blocker stops the build unless an Engineer
+   approves stacking on the blocker's branch. If the issue carries `needs-ui-design`, the PD attaches
    the design under `Sources` and removes the label. Run `/implement-issue <id>` again once
    the issue is ready. Missing criteria or unconfirmed behavior go back to specification or bug intake.
-2. **Check technical design.** After branch setup, `draft-design` checks whether the interfaces
+2. **Check tech design.** After branch setup, `draft-design` checks whether the interfaces
    and test boundaries are settled. If they are, the agent goes straight to the build. Otherwise,
-   including when the issue carries `needs-tech-design`, the agent drafts a proposal. The engineer
+   including when the issue carries `needs-tech-design`, the agent drafts a proposal. The Engineer
    resolves open choices and approves the technical design. The agent records it in the issue
    before coding. In a bare clone, continue in the worktree the agent reports at branch setup.
 3. **Build and verify.** The agent writes failing tests for the filtered download and expired
    session, implements the change and commits it. Verification records checks and evidence or gaps
    against the commit. A failed check sends the change back to the build.
 4. **Review and fix.** Sub-agents check the spec, repository standards, correctness and security.
-   The findings ledger tracks each fix through verification and re-review. The engineer resolves
-   any new design decisions. If important findings remain after three fix rounds, the engineer
+   The findings ledger tracks each fix through verification and re-review. The Engineer resolves
+   any new design decisions. If important findings remain after three fix rounds, the Engineer
    can try a new approach with three more rounds or ask the agent to list the findings in the PR.
-5. **Hand off.** With evidence current for the final commit, the flow pushes and opens or updates
-   a GitHub PR or GitLab merge request. On GitHub, an installed `visual-pr` adds a visual summary.
-   **The team reviews and merges.** After merge, the engineer can run the optional `branch-shutdown`
-   utility from the default branch to check the work survived and retire the named branch
-   and its worktree.
+5. **Verify the implementation.** The agent pushes and opens or updates a GitHub PR or GitLab
+   merge request with evidence for the final commit. On GitHub, an installed `visual-pr` adds a
+   visual summary. An Engineer, PO or PD compares the result with the spec before merge. For the
+   CSV export, do the rows match the filters and belong only to the signed-in customer? Does an
+   expired session return HTTP 401?
+
+After merge, an Engineer can run `branch-shutdown` from the default branch to check that the
+work survived and retire the named branch and its worktree.
 
 ## Skills catalog
 
@@ -227,7 +244,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 - **[`draft-design`](./src/skills/sdlc/atomic/draft-design)** <!-- stamp: 6ed0bbc9db59 --> [Atomic](./docs/atomic-skills.md#draft-design) · Checks for a settled design or drafts interfaces, test boundaries and open choices.
 - **[`outcome-framing`](./src/skills/sdlc/atomic/outcome-framing)** <!-- stamp: d600d2f94337 --> [Atomic](./docs/atomic-skills.md#outcome-framing) · Rewrites an epic around a beneficiary and a measurable outcome.
 - **[`wsjf`](./src/skills/sdlc/atomic/wsjf)** <!-- stamp: babd31321f18 --> [Atomic](./docs/atomic-skills.md#wsjf) · Ranks comparable issues or epics by cost of delay divided by size.
-- **[`slice-spec`](./src/skills/sdlc/flows/slice-spec)** <!-- stamp: 7fadf3510f98 --> Flow · Publishes child issues and their blocking relationships after you approve the breakdown.
+- **[`slice-spec`](./src/skills/sdlc/flows/slice-spec)** <!-- stamp: 7fadf3510f98 --> Flow · Publishes child issues and their blocking relationships after a PO or Engineer approves the breakdown.
   Needs `survey-area`, `draft-slices`, `draft-spec`, `draft-design`, `wsjf` and `issue-tracker`. Adapted from `mattpocock/skills` (MIT).
 - **[`draft-slices`](./src/skills/sdlc/atomic/draft-slices)** <!-- stamp: 6142ef701920 --> [Atomic](./docs/atomic-skills.md#draft-slices) · Maps requirements to proposed issues and highlights coverage gaps.
 

@@ -1,43 +1,47 @@
 {
   "lifecycle": {
     "title": "From request to merge",
-    "summary": "Katana routes a request. You settle the scope. The agent builds, verifies and reviews the change before a person merges the pull request.",
+    "summary": "A Product Owner (PO) or Engineer shapes and validates the spec. A Product Designer (PD) supplies missing UX design and an Engineer settles technical design. An Engineer, PO or PD checks the implementation against the spec before merge.",
     "lanes": [
       [
-        "01   Define the work",
-        ["flow", "Intake", "Route request"],
-        ["human", "You", "Set scope"],
-        ["outcome", "Spec", "Issue or epic"]
+        "Spec gate",
+        ["flow", "Intake and drafting", "Draft with PO or Engineer"],
+        ["human", "PO or Engineer", "Validate the finished spec"]
       ],
       [
-        "02   Deliver an issue",
-        ["atomic", "Build", "Test first"],
-        ["check", "Verify", "Review & fix"],
-        ["human", "Team", "Review, merge"]
+        "Design gates   /   Only when needed",
+        ["human", "PD", "UX design"],
+        ["human", "Engineer", "Tech design"],
+        ["atomic", "Build", "Test and review"]
+      ],
+      [
+        "Implementation verification gate",
+        ["atomic", "Open PR", "Attach checks and evidence"],
+        ["human", "Engineer, PO or PD", "Verify against the spec"]
       ]
     ]
   },
   "models": {
     "title": "Who runs the steps?",
-    "summary": "A local flow or your own orchestrator calls atomic skills. The caller owns human decisions, tracker updates and repeated calls.",
+    "summary": "A local flow brings a draft to the Product Owner (PO) or Engineer for validation. An external orchestrator calls the same atomic skill and routes the draft for approval.",
     "lanes": [
       [
-        "Local flow   /   An agent runs the steps",
-        ["human", "You", "Make request"],
-        ["atomic", "Atomic skills", "Return results"],
-        ["human", "You", "Settle choices"]
+        "Local flow   /   Spec gate example",
+        ["flow", "build-up-spec", "Gather scope"],
+        ["atomic", "draft-spec", "Write the draft"],
+        ["human", "Spec gate", "PO or Engineer"]
       ],
       [
-        "Orchestrator   /   Your code runs the steps",
-        ["check", "Caller", "Binds inputs"],
-        ["atomic", "Atomic skill", "Returns result"],
-        ["check", "Caller", "Routes result"]
+        "Orchestrator   /   The caller manages the gate",
+        ["check", "Caller", "Supply inputs"],
+        ["atomic", "draft-spec", "Write the draft"],
+        ["check", "Caller", "Route for review"]
       ]
     ]
   },
   "intake": {
     "title": "How intake routes work that needs a spec or a breakdown",
-    "summary": "Intake surveys once and routes to one flow. A new feature needs a spec, a bug needs reproduction, and a large agreed epic needs smaller issues. Each flow reuses the survey.",
+    "summary": "Intake surveys once and routes to one flow. A new feature needs a spec, a bug needs reproduction, and a large agreed epic needs smaller issues. A Product Owner (PO) or Engineer validates the feature spec or the proposed breakdown.",
     "height": 616,
     "panels": [
       {
@@ -54,10 +58,11 @@
         "heading": "New feature",
         "bounds": [48, 166, 611, 135],
         "steps": [
-          [16, 47, 248, "flow", "build-up-spec", "Define the feature"],
-          [334, 47, 260, "outcome", "Issue or epic", "Publish on approval"]
+          [16, 47, 181, "flow", "build-up-spec", "Draft the spec"],
+          [228, 47, 174, "human", "Spec gate", "PO or Engineer"],
+          [433, 47, 161, "outcome", "Publish", "Issue or epic"]
         ],
-        "arrows": ["M270 84 H327"]
+        "arrows": ["M202 84 H222", "M407 84 H427"]
       },
       {
         "heading": "Bug report",
@@ -72,31 +77,32 @@
         "heading": "Large epic",
         "bounds": [48, 480, 611, 135],
         "steps": [
-          [16, 47, 248, "flow", "slice-spec", "Propose a breakdown"],
-          [334, 47, 260, "outcome", "Linked issues", "Publish on approval"]
+          [16, 47, 181, "flow", "slice-spec", "Propose slices"],
+          [228, 47, 174, "human", "Spec gate", "PO or Engineer"],
+          [433, 47, 161, "outcome", "Publish", "Linked issues"]
         ],
-        "arrows": ["M270 84 H327"]
+        "arrows": ["M202 84 H222", "M407 84 H427"]
       }
     ],
     "arrows": ["M552 126 V149 H19 V250 H41", "M19 250 V407 H41", "M19 407 V564 H41"]
   },
   "implementation": {
     "title": "From a ready issue to a reviewed PR",
-    "summary": "The UI designer supplies missing UI design before an issue can proceed. The engineer running implement-issue approves a technical proposal only if the design is unsettled. Build, verify and review, then allow three fix rounds per approach.",
+    "summary": "A Product Designer (PD) supplies missing UX design. An Engineer approves any unsettled technical design. After automated checks and review, an Engineer, Product Owner (PO) or PD verifies the result before merge.",
     "height": 804,
     "panels": [
       {
-        "heading": "01   check-ready   /   Can work start?",
+        "heading": "01   check-ready   /   UX design and blockers",
         "bounds": [1, 1, 658, 134],
         "steps": [
-          [15, 47, 240, "check", "Ready?", "Check blockers and UI"],
-          [388, 47, 255, "human", "UI designer", "Attach missing design"]
+          [15, 47, 240, "check", "Ready?", "Check blockers and UX"],
+          [388, 47, 255, "human", "PD", "Attach UX design"]
         ],
         "arrows": ["M261 84 H381"],
-        "notes": [[266, 73, "UI missing"]]
+        "notes": [[266, 73, "UX needed"]]
       },
       {
-        "heading": "02   draft-design   /   Check technical design",
+        "heading": "02   draft-design   /   Tech design",
         "bounds": [1, 181, 658, 134],
         "steps": [
           [15, 47, 197, "check", "Tech design", "Already settled?"],
@@ -117,22 +123,21 @@
         ["atomic", "Review", "Log findings"]
       ],
       [
-        "04   If needed, up to three fix rounds",
+        "04   Still open after three rounds? Ask the Engineer",
         ["atomic", "Fix", "Act on findings"],
         ["atomic", "Verify", "Run checks"],
         ["atomic", "Review", "Check fixes"]
       ],
       [
-        "05   Hand off   /   If findings remain, decide first",
-        ["human", "Engineer", "Retry or file PR?"],
-        ["atomic", "Open PR", "Attach proof"],
-        ["human", "Team", "Review, merge"]
+        "05   Implementation verification gate",
+        ["atomic", "Open PR", "Attach checks and evidence"],
+        ["human", "Engineer, PO or PD", "Verify against the spec"]
       ]
     ]
   },
   "map": {
     "title": "Katana workflow map",
-    "summary": "Intake routes a request. Use the feature, bug or slicing lane as needed, then follow a ready issue to review and merge.",
+    "summary": "PO = Product Owner   •   PD = Product Designer   •   Delegates may act for the named roles at the spec, UX design and tech design gates.",
     "width": 2400,
     "height": 2306,
     "panels": [
@@ -152,7 +157,7 @@
         ],
         "arrows": ["M294 84 H325", "M608 84 H639", "M922 84 H953", "M1236 84 H1267", "M1540 84 H1593", "M1566 84 V180 H1593", "M1404 122 V180 H1235"],
         "notes": [
-          [20, 170, "Open blocker or missing UI design? Pause the build."],
+          [20, 170, "Open blocker or missing UX design? Pause the build."],
           [20, 199, "Closed item, no open child or repeated routing question? Stop."]
         ]
       },
@@ -162,20 +167,20 @@
         "steps": [
           [18, 54, 210, "check", "Restate idea", "Find overlaps"],
           [282, 54, 210, "external", "grilling", "Resolve questions"],
-          [546, 54, 210, "human", "You choose", "Issue or epic?"],
+          [546, 54, 210, "human", "PO or Engineer", "Issue or epic?"],
           [18, 158, 210, "atomic", "draft-spec", "Epic card and PRD"],
           [282, 158, 210, "atomic", "outcome-framing", "Epic measures"],
           [546, 158, 210, "atomic", "draft-spec", "Issue criteria"],
           [282, 262, 210, "atomic", "wsjf", "Score if eligible"],
-          [546, 262, 210, "human", "Preview", "Edit or publish"],
-          [18, 484, 328, "human", "You reject the idea", "Explicit decision during grilling"],
+          [546, 262, 210, "human", "PO or Engineer", "Edit or publish spec"],
+          [18, 484, 328, "human", "PO or Engineer", "Reject the idea during grilling"],
           [404, 484, 352, "outcome", "Record reason and stop", "Close a tracker item as wontfix"]
         ],
         "arrows": ["M234 86 H275", "M498 86 H539", "M651 124 V141 H123 V151", "M651 141 V151", "M234 190 H275", "M387 228 V255", "M651 228 V242 H432 V255", "M498 294 H539", "M352 516 H397"],
         "notes": [
           [18, 364, "No input? Start with grilling. Tasks need a parent and inherit priority."],
-          [18, 392, "Draft design unless deferred. Edit and preview again until approved."],
-          [18, 420, "Deferred design? Return to build-up-spec. Otherwise slice a published epic."],
+          [18, 392, "Spec gate • PO or Engineer validates the draft before publication."],
+          [18, 420, "Deferred tech design? An Engineer settles it in build-up-spec before slicing."],
           [18, 448, "On a duplicate, link the original and stop."]
         ]
       },
@@ -190,7 +195,7 @@
           [282, 158, 210, "atomic", "wsjf", "Score the bug"],
           [546, 158, 210, "atomic", "draft-spec", "Confirmed bug"],
           [18, 262, 210, "outcome", "Clear", "Publish directly"],
-          [282, 262, 210, "human", "One inquiry", "Ask or post gaps"],
+          [282, 262, 210, "human", "PO or Engineer", "Clarify the result"],
           [546, 262, 210, "atomic", "draft-spec", "Unconfirmed bug"]
         ],
         "arrows": ["M234 86 H275", "M498 86 H539", "M651 124 V151", "M540 190 H499", "M276 190 H235", "M123 228 V255", "M219 222 V241 H387 V255", "M748 124 V138 H766 V294 H762", "M540 294 H499"],
@@ -200,7 +205,7 @@
           [230, 237, "Review"],
           [18, 364, "Link a duplicate and stop. For a code match, still test the report."],
           [18, 392, "Live answers restart reproduction. If gaps remain, post notes with needs-info."],
-          [18, 420, "Only a person can confirm intended behavior and close as wontfix."],
+          [18, 420, "A PO or Engineer can confirm intended behavior for a wontfix decision."],
           [18, 448, "Ask for a missing target or permission to create missing labels as needed."],
           [18, 486, "Confirmed and clear → ready-for-agent. Resume missing facts in bug-intake."]
         ]
@@ -211,7 +216,7 @@
         "steps": [
           [18, 54, 210, "check", "Epic design?", "Must be agreed"],
           [282, 54, 210, "atomic", "draft-slices", "Map dependencies"],
-          [546, 54, 210, "human", "Approve slices", "Check coverage"],
+          [546, 54, 210, "human", "PO or Engineer", "Approve slices"],
           [546, 158, 210, "atomic", "draft-spec", "Each ticket"],
           [282, 158, 210, "atomic", "wsjf", "Value items only"],
           [18, 158, 210, "outcome", "Tickets", "Blockers first"]
@@ -240,22 +245,22 @@
       },
       {
         "heading": "implement-issue",
-        "hint": "The engineer running the flow resolves technical decisions. For an epic with children, the engineer picks an unblocked child.",
+        "hint": "For an epic with children, the Engineer picks an unblocked child. Recheck readiness after resolving blockers or missing UX design.",
         "bounds": [12, 1280, 2376, 748],
         "steps": [
-          [18, 58, 316, "atomic", "check-ready", "Check blockers, gaps and UI"],
-          [536, 58, 450, "human", "UI designer", "Attach the UI design and clear the label"],
+          [18, 58, 316, "atomic", "check-ready", "Check blockers, gaps and UX"],
+          [536, 58, 450, "human", "UX design • PD", "Attach the design and clear needs-ui-design"],
           [1144, 58, 464, "human", "Engineer", "Wait for the blocker or approve stacking"],
           [1770, 58, 586, "check", "Missing criteria or unconfirmed behavior?", "Return to build-up-spec or bug-intake"],
           [18, 190, 316, "check", "Branch setup", "Start or resume the branch"],
           [384, 190, 316, "atomic", "draft-design", "Assess technical design"],
           [750, 190, 302, "check", "Technical design settled?", "Use draft-design verdict"],
-          [1144, 190, 318, "human", "Engineer approves design", "Resolve technical choices"],
+          [1144, 190, 318, "human", "Tech design • Engineer", "Resolve choices and approve"],
           [1512, 190, 366, "outcome", "Approved technical design", "Record in issue or PRD"],
           [1928, 190, 428, "atomic", "build-issue", "Commit tests, code, ADRs and docs"],
           [18, 304, 316, "utility", "bare-clone-workflow", "If bare, continue in worktree"],
           [384, 304, 316, "external", "codebase-design", "Vocabulary for a new draft"],
-          [750, 304, 302, "human", "Formal model?", "If asked, decide and retry"],
+          [750, 304, 302, "human", "Engineer", "Decide on a formal model"],
           [1512, 304, 366, "external", "diagnosing-bugs", "For a bug, diagnose first"],
           [1928, 304, 428, "external", "tdd", "At agreed testing seams"],
           [1928, 450, 428, "atomic", "verify-change", "Check criteria and collect evidence"],
@@ -268,16 +273,16 @@
           [938, 564, 414, "atomic", "address-findings", "Fix or explain in the ledger"],
           [1450, 564, 390, "atomic", "verify-change", "Check fixes without evidence"],
           [1928, 564, 428, "atomic", "review-change", "Review since previous commit"],
-          [938, 662, 1418, "human", "Still open after three rounds? The engineer chooses a new approach or a PR listing the findings.", "New approach → return to design and build, then allow three more rounds. Route decision requests to the design gate immediately."]
+          [938, 662, 1418, "human", "Still open after three rounds? The Engineer chooses a new approach or a PR listing the findings.", "New approach → return to design and build, then allow three more rounds. Route decision requests to the design gate immediately."]
         ],
         "arrows": ["M176 128 V183", "M340 90 H529", "M406 90 V140 H1376 V129", "M1376 140 H2063 V129", "M340 222 H377", "M706 222 H743", "M1058 222 H1137", "M1468 222 H1505", "M1884 222 H1921", "M901 184 V164 H2142 V183", "M176 260 V297", "M542 260 V297", "M901 260 V297", "M2142 260 V297", "M744 336 H725 V280 H668 V261", "M2050 254 V281 H1695 V297", "M1922 482 H1847", "M2350 254 V278 H2364 V422 H2300 V443", "M1444 482 H1359", "M932 482 H855", "M436 482 H355", "M183 520 V557", "M645 520 V557", "M1145 520 V557", "M436 596 H390 V498 H355", "M1358 596 H1443", "M1846 596 H1921", "M2142 634 V645 H1392 V602 Q1404 596 1392 590 V496 H1359", "M2142 645 V655"],
         "notes": [
           [189, 161, "Ready"],
-          [349, 78, "UI missing"],
+          [349, 78, "UX needed"],
           [730, 161, "Open blocker"],
           [1066, 213, "No"],
           [1469, 183, "Yes"],
-          [18, 402, "Recheck readiness after the UI designer supplies the design or the engineer approves stacking. Confirm missing repo checks once."],
+          [18, 402, "Confirm missing repo checks once. Automated verification collects evidence for human review at the PR."],
           [18, 428, "Trivial text → branch, commit, verify and review once. Stop for a spec if behavior changes or an Important finding remains."],
           [1940, 426, "Failing checks return to build."],
           [877, 474, "No"],
@@ -289,14 +294,14 @@
         ]
       },
       {
-        "heading": "Merge and cleanup",
-        "hint": "After the team merges, optionally retire the named branch from the default worktree.",
+        "heading": "PR review",
+        "hint": "Implementation verification gate • Check the result before merge. After merge, optionally retire the named branch from the default worktree.",
         "bounds": [12, 2070, 2376, 146],
         "steps": [
-          [18, 56, 350, "outcome", "PR with evidence", "Ready for people"],
-          [428, 56, 350, "human", "Review and merge", "A person merges the PR"],
+          [18, 56, 350, "outcome", "PR with evidence", "Checks and open findings"],
+          [428, 56, 350, "human", "Engineer, PO or PD", "Verify against the spec"],
           [838, 56, 478, "utility", "branch-shutdown", "Prove the work survives on the default branch"],
-          [1376, 56, 444, "human", "Confirm worktree removal", "Preview untracked and ignored files"],
+          [1376, 56, 444, "human", "Engineer confirms removal", "Preview untracked and ignored files"],
           [1880, 56, 476, "outcome", "Retired branch", "Remove worktree and branches"]
         ],
         "arrows": ["M374 88 H421", "M784 88 H831", "M1322 88 H1369", "M1826 88 H1873"]

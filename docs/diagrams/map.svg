@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="2400" height="2306" viewBox="0 0 2400 2306" role="img" aria-labelledby="title summary">
 <title id="title">Katana workflow map</title>
-<desc id="summary">Intake routes a request. Use the feature, bug or slicing lane as needed, then follow a ready issue to review and merge.</desc>
+<desc id="summary">PO = Product Owner   •   PD = Product Designer   •   Delegates may act for the named roles at the spec, UX design and tech design gates.</desc>
 <style>
   text { font-family: Arial, Helvetica, sans-serif; fill: #202833; }
   .canvas { fill: #fff; }
@@ -28,7 +28,7 @@
 </marker></defs>
 <rect class="canvas" width="100%" height="100%"/>
 <text x="12" y="40" font-size="36" font-weight="bold">Katana workflow map</text>
-<text x="12" y="74" font-size="22">Intake routes a request. Use the feature, bug or slicing lane as needed, then follow a ready issue to review and merge.</text>
+<text x="12" y="74" font-size="22">PO = Product Owner   •   PD = Product Designer   •   Delegates may act for the named roles at the spec, UX design and tech design gates.</text>
 <rect class="flow" x="12" y="92" width="24" height="21" rx="0" stroke-width="2"/>
 <text x="48" y="110" font-size="20">Flow</text>
 <rect class="atomic" x="312" y="92" width="24" height="21" rx="5" stroke-width="2"/>
@@ -76,7 +76,7 @@
 <path class="line" d="M1540 84 H1593" marker-end="url(#arrow)"/>
 <path class="line" d="M1566 84 V180 H1593" marker-end="url(#arrow)"/>
 <path class="line" d="M1404 122 V180 H1235" marker-end="url(#arrow)"/>
-<text x="20" y="170" font-size="18">Open blocker or missing UI design? Pause the build.</text>
+<text x="20" y="170" font-size="18">Open blocker or missing UX design? Pause the build.</text>
 <text x="20" y="199" font-size="18">Closed item, no open child or repeated routing question? Stop.</text>
 </g>
 <g transform="translate(12 456)">
@@ -90,7 +90,7 @@
 <text x="294" y="80" font-size="20" font-weight="bold">grilling</text>
 <text x="294" y="105" font-size="18">Resolve questions</text>
 <rect class="human" x="546" y="54" width="210" height="64" rx="6" stroke-width="2"/>
-<text x="558" y="80" font-size="20" font-weight="bold">You choose</text>
+<text x="558" y="80" font-size="20" font-weight="bold">PO or Engineer</text>
 <text x="558" y="105" font-size="18">Issue or epic?</text>
 <rect class="atomic" x="18" y="158" width="210" height="64" rx="10" stroke-width="2"/>
 <text x="30" y="184" font-size="20" font-weight="bold">draft-spec</text>
@@ -105,11 +105,11 @@
 <text x="294" y="288" font-size="20" font-weight="bold">wsjf</text>
 <text x="294" y="313" font-size="18">Score if eligible</text>
 <rect class="human" x="546" y="262" width="210" height="64" rx="6" stroke-width="2"/>
-<text x="558" y="288" font-size="20" font-weight="bold">Preview</text>
-<text x="558" y="313" font-size="18">Edit or publish</text>
+<text x="558" y="288" font-size="20" font-weight="bold">PO or Engineer</text>
+<text x="558" y="313" font-size="18">Edit or publish spec</text>
 <rect class="human" x="18" y="484" width="328" height="64" rx="6" stroke-width="2"/>
-<text x="30" y="510" font-size="20" font-weight="bold">You reject the idea</text>
-<text x="30" y="535" font-size="18">Explicit decision during grilling</text>
+<text x="30" y="510" font-size="20" font-weight="bold">PO or Engineer</text>
+<text x="30" y="535" font-size="18">Reject the idea during grilling</text>
 <rect class="outcome" x="404" y="484" width="352" height="64" rx="24" stroke-width="2"/>
 <text x="416" y="510" font-size="20" font-weight="bold">Record reason and stop</text>
 <text x="416" y="535" font-size="18">Close a tracker item as wontfix</text>
@@ -123,8 +123,8 @@
 <path class="line" d="M498 294 H539" marker-end="url(#arrow)"/>
 <path class="line" d="M352 516 H397" marker-end="url(#arrow)"/>
 <text x="18" y="364" font-size="18">No input? Start with grilling. Tasks need a parent and inherit priority.</text>
-<text x="18" y="392" font-size="18">Draft design unless deferred. Edit and preview again until approved.</text>
-<text x="18" y="420" font-size="18">Deferred design? Return to build-up-spec. Otherwise slice a published epic.</text>
+<text x="18" y="392" font-size="18">Spec gate • PO or Engineer validates the draft before publication.</text>
+<text x="18" y="420" font-size="18">Deferred tech design? An Engineer settles it in build-up-spec before slicing.</text>
 <text x="18" y="448" font-size="18">On a duplicate, link the original and stop.</text>
 </g>
 <g transform="translate(812 456)">
@@ -153,8 +153,8 @@
 <text x="30" y="288" font-size="20" font-weight="bold">Clear</text>
 <text x="30" y="313" font-size="18">Publish directly</text>
 <rect class="human" x="282" y="262" width="210" height="64" rx="6" stroke-width="2"/>
-<text x="294" y="288" font-size="20" font-weight="bold">One inquiry</text>
-<text x="294" y="313" font-size="18">Ask or post gaps</text>
+<text x="294" y="288" font-size="20" font-weight="bold">PO or Engineer</text>
+<text x="294" y="313" font-size="18">Clarify the result</text>
 <rect class="atomic" x="546" y="262" width="210" height="64" rx="10" stroke-width="2"/>
 <text x="558" y="288" font-size="20" font-weight="bold">draft-spec</text>
 <text x="558" y="313" font-size="18">Unconfirmed bug</text>
@@ -172,7 +172,7 @@
 <text x="230" y="237" font-size="18">Review</text>
 <text x="18" y="364" font-size="18">Link a duplicate and stop. For a code match, still test the report.</text>
 <text x="18" y="392" font-size="18">Live answers restart reproduction. If gaps remain, post notes with needs-info.</text>
-<text x="18" y="420" font-size="18">Only a person can confirm intended behavior and close as wontfix.</text>
+<text x="18" y="420" font-size="18">A PO or Engineer can confirm intended behavior for a wontfix decision.</text>
 <text x="18" y="448" font-size="18">Ask for a missing target or permission to create missing labels as needed.</text>
 <text x="18" y="486" font-size="18">Confirmed and clear → ready-for-agent. Resume missing facts in bug-intake.</text>
 </g>
@@ -187,8 +187,8 @@
 <text x="294" y="80" font-size="20" font-weight="bold">draft-slices</text>
 <text x="294" y="105" font-size="18">Map dependencies</text>
 <rect class="human" x="546" y="54" width="210" height="64" rx="6" stroke-width="2"/>
-<text x="558" y="80" font-size="20" font-weight="bold">Approve slices</text>
-<text x="558" y="105" font-size="18">Check coverage</text>
+<text x="558" y="80" font-size="20" font-weight="bold">PO or Engineer</text>
+<text x="558" y="105" font-size="18">Approve slices</text>
 <rect class="atomic" x="546" y="158" width="210" height="64" rx="10" stroke-width="2"/>
 <text x="558" y="184" font-size="20" font-weight="bold">draft-spec</text>
 <text x="558" y="209" font-size="18">Each ticket</text>
@@ -231,13 +231,13 @@
 <g transform="translate(12 1280)">
 <rect class="flow" x="0" y="0" width="2376" height="748" rx="0" stroke-width="2"/>
 <text x="18" y="34" font-size="26" font-weight="bold">implement-issue</text>
-<text x="310" y="33" font-size="20">The engineer running the flow resolves technical decisions. For an epic with children, the engineer picks an unblocked child.</text>
+<text x="310" y="33" font-size="20">For an epic with children, the Engineer picks an unblocked child. Recheck readiness after resolving blockers or missing UX design.</text>
 <rect class="atomic" x="18" y="58" width="316" height="64" rx="10" stroke-width="2"/>
 <text x="30" y="84" font-size="20" font-weight="bold">check-ready</text>
-<text x="30" y="109" font-size="18">Check blockers, gaps and UI</text>
+<text x="30" y="109" font-size="18">Check blockers, gaps and UX</text>
 <rect class="human" x="536" y="58" width="450" height="64" rx="6" stroke-width="2"/>
-<text x="548" y="84" font-size="20" font-weight="bold">UI designer</text>
-<text x="548" y="109" font-size="18">Attach the UI design and clear the label</text>
+<text x="548" y="84" font-size="20" font-weight="bold">UX design • PD</text>
+<text x="548" y="109" font-size="18">Attach the design and clear needs-ui-design</text>
 <rect class="human" x="1144" y="58" width="464" height="64" rx="6" stroke-width="2"/>
 <text x="1156" y="84" font-size="20" font-weight="bold">Engineer</text>
 <text x="1156" y="109" font-size="18">Wait for the blocker or approve stacking</text>
@@ -254,8 +254,8 @@
 <text x="762" y="216" font-size="20" font-weight="bold">Technical design settled?</text>
 <text x="762" y="241" font-size="18">Use draft-design verdict</text>
 <rect class="human" x="1144" y="190" width="318" height="64" rx="6" stroke-width="2"/>
-<text x="1156" y="216" font-size="20" font-weight="bold">Engineer approves design</text>
-<text x="1156" y="241" font-size="18">Resolve technical choices</text>
+<text x="1156" y="216" font-size="20" font-weight="bold">Tech design • Engineer</text>
+<text x="1156" y="241" font-size="18">Resolve choices and approve</text>
 <rect class="outcome" x="1512" y="190" width="366" height="64" rx="24" stroke-width="2"/>
 <text x="1524" y="216" font-size="20" font-weight="bold">Approved technical design</text>
 <text x="1524" y="241" font-size="18">Record in issue or PRD</text>
@@ -269,8 +269,8 @@
 <text x="396" y="330" font-size="20" font-weight="bold">codebase-design</text>
 <text x="396" y="355" font-size="18">Vocabulary for a new draft</text>
 <rect class="human" x="750" y="304" width="302" height="64" rx="6" stroke-width="2"/>
-<text x="762" y="330" font-size="20" font-weight="bold">Formal model?</text>
-<text x="762" y="355" font-size="18">If asked, decide and retry</text>
+<text x="762" y="330" font-size="20" font-weight="bold">Engineer</text>
+<text x="762" y="355" font-size="18">Decide on a formal model</text>
 <rect class="external" x="1512" y="304" width="366" height="64" rx="10" stroke-width="2"/>
 <text x="1524" y="330" font-size="20" font-weight="bold">diagnosing-bugs</text>
 <text x="1524" y="355" font-size="18">For a bug, diagnose first</text>
@@ -308,7 +308,7 @@
 <text x="1940" y="590" font-size="20" font-weight="bold">review-change</text>
 <text x="1940" y="615" font-size="18">Review since previous commit</text>
 <rect class="human" x="938" y="662" width="1418" height="64" rx="6" stroke-width="2"/>
-<text x="950" y="688" font-size="20" font-weight="bold">Still open after three rounds? The engineer chooses a new approach or a PR listing the findings.</text>
+<text x="950" y="688" font-size="20" font-weight="bold">Still open after three rounds? The Engineer chooses a new approach or a PR listing the findings.</text>
 <text x="950" y="713" font-size="18">New approach → return to design and build, then allow three more rounds. Route decision requests to the design gate immediately.</text>
 <path class="line" d="M176 128 V183" marker-end="url(#arrow)"/>
 <path class="line" d="M340 90 H529" marker-end="url(#arrow)"/>
@@ -340,11 +340,11 @@
 <path class="line" d="M2142 634 V645 H1392 V602 Q1404 596 1392 590 V496 H1359" marker-end="url(#arrow)"/>
 <path class="line" d="M2142 645 V655" marker-end="url(#arrow)"/>
 <text x="189" y="161" font-size="18">Ready</text>
-<text x="349" y="78" font-size="18">UI missing</text>
+<text x="349" y="78" font-size="18">UX needed</text>
 <text x="730" y="161" font-size="18">Open blocker</text>
 <text x="1066" y="213" font-size="18">No</text>
 <text x="1469" y="183" font-size="18">Yes</text>
-<text x="18" y="402" font-size="18">Recheck readiness after the UI designer supplies the design or the engineer approves stacking. Confirm missing repo checks once.</text>
+<text x="18" y="402" font-size="18">Confirm missing repo checks once. Automated verification collects evidence for human review at the PR.</text>
 <text x="18" y="428" font-size="18">Trivial text → branch, commit, verify and review once. Stop for a spec if behavior changes or an Important finding remains.</text>
 <text x="1940" y="426" font-size="18">Failing checks return to build.</text>
 <text x="877" y="474" font-size="18">No</text>
@@ -356,19 +356,19 @@
 </g>
 <g transform="translate(12 2070)">
 <rect class="flow" x="0" y="0" width="2376" height="146" rx="0" stroke-width="2"/>
-<text x="18" y="34" font-size="26" font-weight="bold">Merge and cleanup</text>
-<text x="310" y="33" font-size="20">After the team merges, optionally retire the named branch from the default worktree.</text>
+<text x="18" y="34" font-size="26" font-weight="bold">PR review</text>
+<text x="310" y="33" font-size="20">Implementation verification gate • Check the result before merge. After merge, optionally retire the named branch from the default worktree.</text>
 <rect class="outcome" x="18" y="56" width="350" height="64" rx="24" stroke-width="2"/>
 <text x="30" y="82" font-size="20" font-weight="bold">PR with evidence</text>
-<text x="30" y="107" font-size="18">Ready for people</text>
+<text x="30" y="107" font-size="18">Checks and open findings</text>
 <rect class="human" x="428" y="56" width="350" height="64" rx="6" stroke-width="2"/>
-<text x="440" y="82" font-size="20" font-weight="bold">Review and merge</text>
-<text x="440" y="107" font-size="18">A person merges the PR</text>
+<text x="440" y="82" font-size="20" font-weight="bold">Engineer, PO or PD</text>
+<text x="440" y="107" font-size="18">Verify against the spec</text>
 <rect class="utility" x="838" y="56" width="478" height="64" rx="0" stroke-width="2"/>
 <text x="850" y="82" font-size="20" font-weight="bold">branch-shutdown</text>
 <text x="850" y="107" font-size="18">Prove the work survives on the default branch</text>
 <rect class="human" x="1376" y="56" width="444" height="64" rx="6" stroke-width="2"/>
-<text x="1388" y="82" font-size="20" font-weight="bold">Confirm worktree removal</text>
+<text x="1388" y="82" font-size="20" font-weight="bold">Engineer confirms removal</text>
 <text x="1388" y="107" font-size="18">Preview untracked and ignored files</text>
 <rect class="outcome" x="1880" y="56" width="476" height="64" rx="24" stroke-width="2"/>
 <text x="1892" y="82" font-size="20" font-weight="bold">Retired branch</text>
