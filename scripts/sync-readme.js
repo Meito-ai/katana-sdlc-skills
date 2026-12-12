@@ -40,8 +40,8 @@ export function sectionOf(markdown, title, level = 2) {
   let start = -1;
   for (const [i, line] of outsideFences(lines).entries()) {
     if (start === -1) {
-      if (startPattern.test(lines[i])) start = i + 1;
-    } else if (stopPattern.test(lines[i])) {
+      if (startPattern.test(line)) start = i + 1;
+    } else if (stopPattern.test(line)) {
       return lines.slice(start, i).join("\n");
     }
   }

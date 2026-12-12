@@ -87,6 +87,8 @@ describe('skillHash', () => {
   test('ignores prose edits outside Inputs, Outputs, and Results, and headings inside fenced code blocks', () => {
     const base = skillHash(ATOMIC_SKILL_MD(), null);
     assert.equal(skillHash(ATOMIC_SKILL_MD({ steps: 'Run the script carefully.' }), null), base);
+    const example = '~~~markdown\n## Inputs\nExample only\n~~~';
+    assert.equal(skillHash(ATOMIC_SKILL_MD().replace('Intro prose.', example), null), base);
     assert.equal(
       skillHash(
         ATOMIC_SKILL_MD({ steps: '```markdown\n## Inputs\n- `fake` (optional): example\n```' }),
