@@ -1,0 +1,272 @@
+{
+  "lifecycle": {
+    "title": "From request to merge",
+    "summary": "Katana routes a request. You settle the scope. The agent builds, verifies and reviews the change before a person merges the pull request.",
+    "lanes": [
+      [
+        "01   Define the work",
+        ["flow", "Intake", "Route request"],
+        ["human", "You", "Set scope"],
+        ["outcome", "Spec", "Issue or epic"]
+      ],
+      [
+        "02   Deliver an issue",
+        ["atomic", "Build", "Test first"],
+        ["check", "Verify", "Review & fix"],
+        ["human", "Team", "Review, merge"]
+      ]
+    ]
+  },
+  "models": {
+    "title": "Who runs the steps?",
+    "summary": "A local flow or your own orchestrator calls atomic skills. The caller owns human decisions, tracker updates and repeated calls.",
+    "lanes": [
+      [
+        "Local flow   /   An agent runs the steps",
+        ["human", "You", "Make request"],
+        ["atomic", "Atomic skills", "Return results"],
+        ["human", "You", "Settle choices"]
+      ],
+      [
+        "Orchestrator   /   Your code runs the steps",
+        ["check", "Caller", "Binds inputs"],
+        ["atomic", "Atomic skill", "Returns result"],
+        ["check", "Caller", "Routes result"]
+      ]
+    ]
+  },
+  "intake": {
+    "title": "Intake and specification",
+    "summary": "Intake surveys once. Feature, bug and slicing flows reuse the notes. Direct calls survey as needed. Questions and duplicates can finish here. Ready work goes to implementation.",
+    "lanes": [
+      [
+        "Intake   /   Survey once, then choose a route",
+        ["check", "Request", "Find matches"],
+        ["atomic", "Survey", "Gather notes"],
+        ["atomic", "Triage", "Use readiness"]
+      ],
+      [
+        "Feature   /   Reuse notes",
+        ["human", "You", "Set scope"],
+        ["atomic", "Draft", "Set criteria"],
+        ["human", "You", "Edit or publish"]
+      ],
+      [
+        "Bug   /   Reuse notes",
+        ["atomic", "Reproduce", "Gather proof"],
+        ["check", "Gaps?", "Ask if needed"],
+        ["outcome", "Bug issue", "Ready or held"]
+      ],
+      [
+        "Large epic   /   Reuse notes",
+        ["atomic", "Slice", "Map blockers"],
+        ["human", "You", "Review slices"],
+        ["outcome", "Tickets", "Blockers first"]
+      ]
+    ]
+  },
+  "implementation": {
+    "title": "Implementation and review",
+    "summary": "Check dependencies and UI design before building. Verify, review and retry up to three fix rounds per approach. Escalate remaining important findings. People merge the PR.",
+    "lanes": [
+      [
+        "01   Before building",
+        ["check", "Ready?", "Check blockers"],
+        ["human", "Designer", "If UI is missing"],
+        ["human", "You", "If design open"]
+      ],
+      [
+        "02   Build, verify and retry on failure",
+        ["atomic", "Build", "Test first"],
+        ["atomic", "Verify", "Gather proof"],
+        ["atomic", "Review", "Log findings"]
+      ],
+      [
+        "03   If needed, up to three fix rounds",
+        ["atomic", "Fix", "Act on findings"],
+        ["atomic", "Verify", "Run checks"],
+        ["atomic", "Review", "Check fixes"]
+      ],
+      [
+        "04   Hand off to the team",
+        ["human", "You", "If fixes remain"],
+        ["atomic", "Open PR", "Attach proof"],
+        ["human", "Team", "Review, merge"]
+      ]
+    ]
+  },
+  "map": {
+    "title": "Katana workflow map",
+    "summary": "Intake routes a request. Use the feature, bug or slicing lane as needed, then follow a ready issue to review and merge.",
+    "width": 2400,
+    "height": 2196,
+    "panels": [
+      {
+        "heading": "intake",
+        "bounds": [12, 134, 2376, 242],
+        "hint": "Pass area notes and decisions inline. Spec flows reuse them. Direct calls survey as needed.",
+        "steps": [
+          [20, 52, 268, "check", "Any request", "Text, report or tracker item"],
+          [332, 52, 270, "atomic", "survey-area", "Gather context once"],
+          [646, 52, 270, "atomic", "check-ready", "Report readiness"],
+          [960, 52, 270, "atomic", "triage-request", "Choose a route"],
+          [1274, 52, 260, "check", "Route?", "Use the first match"],
+          [1600, 52, 756, "outcome", "Question • answer with citations", "Leave the item open. If a change is needed, add findings and reroute once."],
+          [1600, 148, 756, "outcome", "Duplicate • link the original or report a code match", "Comment on the original and close a tracker input. For code, report only."],
+          [648, 148, 580, "check", "Ready issue or small epic → implement-issue", "One-session epic, or pick an unblocked child."]
+        ],
+        "arrows": ["M294 84 H325", "M608 84 H639", "M922 84 H953", "M1236 84 H1267", "M1540 84 H1593", "M1566 84 V180 H1593", "M1404 122 V180 H1235"],
+        "notes": [
+          [20, 170, "Open blocker or missing UI design? Pause the build."],
+          [20, 199, "Closed item, no open child or repeated routing question? Stop."]
+        ]
+      },
+      {
+        "heading": "build-up-spec",
+        "bounds": [12, 456, 776, 578],
+        "steps": [
+          [18, 54, 210, "check", "Restate idea", "Find overlaps"],
+          [282, 54, 210, "external", "grilling", "Resolve questions"],
+          [546, 54, 210, "human", "You choose", "Issue or epic?"],
+          [18, 158, 210, "atomic", "draft-spec", "Epic card and PRD"],
+          [282, 158, 210, "atomic", "outcome-framing", "Epic measures"],
+          [546, 158, 210, "atomic", "draft-spec", "Issue criteria"],
+          [282, 262, 210, "atomic", "wsjf", "Score if eligible"],
+          [546, 262, 210, "human", "Preview", "Edit or publish"],
+          [18, 484, 328, "human", "You reject the idea", "Explicit decision during grilling"],
+          [404, 484, 352, "outcome", "Record reason and stop", "Close a tracker item as wontfix"]
+        ],
+        "arrows": ["M234 86 H275", "M498 86 H539", "M651 124 V141 H123 V151", "M651 141 V151", "M234 190 H275", "M387 228 V255", "M651 228 V242 H432 V255", "M498 294 H539", "M352 516 H397"],
+        "notes": [
+          [18, 364, "No input? Start with grilling. Tasks need a parent and inherit priority."],
+          [18, 392, "Draft design unless deferred. Edit and preview again until approved."],
+          [18, 420, "Deferred design? Return to build-up-spec. Otherwise slice a published epic."],
+          [18, 448, "On a duplicate, link the original and stop."]
+        ]
+      },
+      {
+        "heading": "bug-intake",
+        "bounds": [812, 456, 776, 578],
+        "steps": [
+          [18, 54, 210, "check", "Bug report", "Restate symptoms"],
+          [282, 54, 210, "atomic", "reproduce-bug", "Test the report"],
+          [546, 54, 210, "check", "Confirmed?", "Route by evidence"],
+          [18, 158, 210, "atomic", "check-ready", "Check spec gaps"],
+          [282, 158, 210, "atomic", "wsjf", "Score the bug"],
+          [546, 158, 210, "atomic", "draft-spec", "Confirmed bug"],
+          [18, 262, 210, "outcome", "Clear", "Publish directly"],
+          [282, 262, 210, "human", "One inquiry", "Ask or post gaps"],
+          [546, 262, 210, "atomic", "draft-spec", "Unconfirmed bug"]
+        ],
+        "arrows": ["M234 86 H275", "M498 86 H539", "M651 124 V151", "M540 190 H499", "M276 190 H235", "M123 228 V255", "M219 222 V241 H387 V255", "M748 124 V138 H766 V294 H762", "M540 294 H499"],
+        "notes": [
+          [660, 144, "Yes"],
+          [550, 250, "Failed or unclear"],
+          [230, 237, "Review"],
+          [18, 364, "Link a duplicate and stop. For a code match, still test the report."],
+          [18, 392, "Live answers restart reproduction. If gaps remain, post notes with needs-info."],
+          [18, 420, "Only a person can confirm intended behavior and close as wontfix."],
+          [18, 448, "Ask for a missing target or permission to create missing labels as needed."],
+          [18, 486, "Confirmed and clear → ready-for-agent. Resume missing facts in bug-intake."]
+        ]
+      },
+      {
+        "heading": "slice-spec",
+        "bounds": [1612, 456, 776, 578],
+        "steps": [
+          [18, 54, 210, "check", "Epic design?", "Must be agreed"],
+          [282, 54, 210, "atomic", "draft-slices", "Map dependencies"],
+          [546, 54, 210, "human", "Approve slices", "Check coverage"],
+          [546, 158, 210, "atomic", "draft-spec", "Each ticket"],
+          [282, 158, 210, "atomic", "wsjf", "Value items only"],
+          [18, 158, 210, "outcome", "Tickets", "Blockers first"]
+        ],
+        "arrows": ["M234 86 H275", "M498 86 H539", "M651 124 V151", "M540 190 H499", "M276 190 H235", "M651 48 V41 H387 V47"],
+        "notes": [
+          [18, 272, "needs-tech-design → stop and return to build-up-spec."],
+          [18, 300, "Reuse notes from intake or build-up-spec. Direct entry surveys as needed."],
+          [18, 328, "Revise until approved. Publish without another preview."],
+          [18, 364, "needs-ui-design allows slicing. Tag only tickets that touch the UI."],
+          [18, 392, "Open choices or placeholders → needs-info. Tasks inherit priority."],
+          [18, 420, "Report the unblocked tickets and move the epic to ready after publishing."],
+          [18, 460, "If the tracker is unreachable, return tickets as pasteable text."]
+        ]
+      },
+      {
+        "heading": "issue-tracker",
+        "hint": "Adapter used throughout the flows",
+        "bounds": [12, 1094, 2376, 140],
+        "steps": [
+          [18, 54, 504, "check", "Resolve adapter and target", "Use the repository’s tracker configuration"],
+          [582, 54, 716, "check", "Read, write, label and link items", "If publishing is offline, hand back text to paste"],
+          [1358, 54, 998, "outcome", "Tracker • Linear, GitHub, Jira, GitLab or custom", "Use a ready ticket for implementation or paste the issue directly."]
+        ],
+        "arrows": ["M528 86 H575", "M1304 86 H1351"]
+      },
+      {
+        "heading": "implement-issue",
+        "hint": "Ready issue, one-session epic or direct pickup. For an epic with children, you choose an unblocked child.",
+        "bounds": [12, 1280, 2376, 638],
+        "steps": [
+          [18, 80, 316, "atomic", "check-ready", "Check blockers, gaps and UI"],
+          [384, 80, 316, "atomic", "draft-design", "Assess technical design"],
+          [750, 80, 302, "check", "Settled?", "Follow design verdict"],
+          [1144, 80, 318, "human", "Approve design", "Resolve choices and model"],
+          [1512, 80, 366, "outcome", "Approved design", "Record in issue or PRD"],
+          [1928, 80, 428, "atomic", "build-issue", "Commit tests, code, ADRs and docs"],
+          [18, 194, 316, "utility", "bare-clone-workflow", "If bare, continue in worktree"],
+          [384, 194, 316, "external", "codebase-design", "Vocabulary for a new draft"],
+          [750, 194, 302, "human", "Formal model?", "If asked, decide and retry"],
+          [1512, 194, 366, "external", "diagnosing-bugs", "For a bug, diagnose first"],
+          [1928, 194, 428, "external", "tdd", "At agreed testing seams"],
+          [1928, 340, 428, "atomic", "verify-change", "Check criteria and collect evidence"],
+          [1450, 340, 390, "atomic", "review-change", "Review code and record findings"],
+          [938, 340, 414, "check", "Important findings open?", "Or a new decision implemented?"],
+          [442, 340, 406, "check", "Evidence current?", "Verify again if HEAD changed"],
+          [18, 340, 330, "atomic", "open-pr", "Push and open or refresh"],
+          [18, 454, 330, "atomic", "visual-pr", "GitHub only, if installed"],
+          [442, 454, 406, "atomic", "verify-change", "Refresh final evidence"],
+          [938, 454, 414, "atomic", "address-findings", "Fix or explain in the ledger"],
+          [1450, 454, 390, "atomic", "verify-change", "Check fixes without evidence"],
+          [1928, 454, 428, "atomic", "review-change", "Review since previous commit"],
+          [938, 552, 1418, "human", "Still open after three rounds? Choose a new approach or open the PR with the findings.", "New approach → return to design and build, then allow three more rounds. Route decision requests to the design gate immediately."]
+        ],
+        "arrows": ["M340 112 H377", "M706 112 H743", "M1058 112 H1137", "M1468 112 H1505", "M1884 112 H1921", "M901 74 V54 H2142 V73", "M176 150 V187", "M542 150 V187", "M901 150 V187", "M2142 150 V187", "M744 226 H725 V170 H668 V151", "M2050 144 V171 H1695 V187", "M1922 372 H1847", "M2350 144 V168 H2364 V312 H2300 V333", "M1444 372 H1359", "M932 372 H855", "M436 372 H355", "M183 410 V447", "M645 410 V447", "M1145 410 V447", "M436 486 H390 V388 H355", "M1358 486 H1443", "M1846 486 H1921", "M2142 524 V535 H1392 V492 Q1404 486 1392 480 V386 H1359", "M2142 535 V545"],
+        "notes": [
+          [1066, 103, "No"],
+          [1469, 49, "Yes"],
+          [18, 292, "Open blocker → wait or approve stacking and recheck. Missing UI design → wait for the designer to attach it and clear the label. Confirm missing repo checks once."],
+          [18, 318, "Trivial text → branch, commit, verify and review once. Stop for a spec if behavior changes or an Important finding remains."],
+          [1940, 316, "Failing checks return to build."],
+          [877, 364, "No"],
+          [372, 364, "Yes"],
+          [658, 437, "No"],
+          [1158, 437, "Yes • up to three rounds"],
+          [18, 571, "The PR carries evidence and open findings. GitLab uses a merge request."],
+          [18, 599, "An orchestrator can use describe-only to get a body without pushing."]
+        ]
+      },
+      {
+        "heading": "Merge and cleanup",
+        "hint": "After the team merges, optionally retire the named branch from the default worktree.",
+        "bounds": [12, 1960, 2376, 146],
+        "steps": [
+          [18, 56, 350, "outcome", "PR with evidence", "Ready for people"],
+          [428, 56, 350, "human", "Review and merge", "A person merges the PR"],
+          [838, 56, 478, "utility", "branch-shutdown", "Prove the work survives on the default branch"],
+          [1376, 56, 444, "human", "Confirm worktree removal", "Preview untracked and ignored files"],
+          [1880, 56, 476, "outcome", "Retired branch", "Remove worktree and branches"]
+        ],
+        "arrows": ["M374 88 H421", "M784 88 H831", "M1322 88 H1369", "M1826 88 H1873"]
+      }
+    ],
+    "arrows": ["M1416 314 V394 H400 V448", "M1200 394 V448", "M1416 394 H2000 V448", "M400 1040 V1064 H1200 V1087", "M2000 1040 V1064 H1200 V1087", "M1200 1040 V1087", "M1856 1240 V1258 H188 V1273", "M195 1924 V1953"],
+    "notes": [
+      [24, 434, "Feature or direct idea"],
+      [824, 434, "Bug or direct report"],
+      [1624, 434, "Large epic or direct slicing request"],
+      [12, 2142, "Direct entry to a spec flow runs survey-area only when needed. A corrected provisional kind can transfer between feature and bug flows once."],
+      [12, 2173, "External orchestrators own gates, retries and tracker access. Atomic skills return done, decision needed or blocked. Pass answers through decisions."]
+    ]
+  }
+}
