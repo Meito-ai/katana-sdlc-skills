@@ -41,8 +41,8 @@
   },
   "intake": {
     "title": "How intake routes work that needs a spec or a breakdown",
-    "summary": "Intake surveys once and routes to one flow. A new feature needs a spec, a bug needs reproduction, and a large agreed epic needs smaller issues. A Product Owner (PO) or Engineer validates the feature spec or the proposed breakdown.",
-    "height": 616,
+    "summary": "Intake surveys once and routes to one flow. A new feature needs a spec, a bug needs reproduction, and a large agreed epic needs smaller issues. A Product Owner (PO) or Engineer validates the feature spec or the proposed breakdown. The agent drafts routine design itself; only a significant decision goes to an Engineer.",
+    "height": 676,
     "panels": [
       {
         "heading": "intake   /   Which flow should run next?",
@@ -56,17 +56,18 @@
       },
       {
         "heading": "New feature",
-        "bounds": [48, 166, 611, 135],
+        "bounds": [48, 166, 611, 165],
         "steps": [
           [16, 47, 181, "flow", "build-up-spec", "Draft the spec"],
           [228, 47, 174, "human", "Spec gate", "PO or Engineer"],
           [433, 47, 161, "outcome", "Publish", "Issue or epic"]
         ],
-        "arrows": ["M202 84 H222", "M407 84 H427"]
+        "arrows": ["M202 84 H222", "M407 84 H427"],
+        "notes": [[16, 150, "Design: routine → agent drafts • significant → Engineer"]]
       },
       {
         "heading": "Bug report",
-        "bounds": [48, 323, 611, 135],
+        "bounds": [48, 353, 611, 135],
         "steps": [
           [16, 47, 248, "flow", "bug-intake", "Try to reproduce"],
           [334, 47, 260, "outcome", "Issue or inquiry", "Record any gaps"]
@@ -75,20 +76,21 @@
       },
       {
         "heading": "Large epic",
-        "bounds": [48, 480, 611, 135],
+        "bounds": [48, 510, 611, 165],
         "steps": [
           [16, 47, 181, "flow", "slice-spec", "Propose slices"],
           [228, 47, 174, "human", "Spec gate", "PO or Engineer"],
           [433, 47, 161, "outcome", "Publish", "Linked issues"]
         ],
-        "arrows": ["M202 84 H222", "M407 84 H427"]
+        "arrows": ["M202 84 H222", "M407 84 H427"],
+        "notes": [[16, 150, "Sent by the level question or check-ready’s slice first"]]
       }
     ],
-    "arrows": ["M552 126 V149 H19 V250 H41", "M19 250 V407 H41", "M19 407 V564 H41"]
+    "arrows": ["M552 126 V149 H19 V250 H41", "M19 250 V437 H41", "M19 437 V594 H41"]
   },
   "implementation": {
     "title": "From a ready issue to a reviewed PR",
-    "summary": "A Product Designer (PD) supplies missing UX design. An Engineer approves any unsettled technical design. After automated checks and review, an Engineer, Product Owner (PO) or PD verifies the result before merge.",
+    "summary": "A Product Designer (PD) supplies missing UX design. An Engineer approves any significant technical design; the agent decides routine choices. After automated checks and review, an Engineer, Product Owner (PO) or PD verifies the result before merge.",
     "height": 804,
     "panels": [
       {
@@ -102,19 +104,19 @@
         "notes": [[266, 73, "UX needed"]]
       },
       {
-        "heading": "02   triage-tech-design   /   Draft only if needed",
+        "heading": "02   triage-tech-design   /   Gate if significant",
         "bounds": [1, 181, 658, 134],
         "steps": [
-          [15, 47, 197, "check", "Tech design", "Already settled?"],
+          [15, 47, 197, "check", "Tech design", "Significant?"],
           [270, 47, 173, "human", "Engineer", "Approve draft"],
           [481, 47, 162, "outcome", "Approved", "Update issue"]
         ],
         "arrows": ["M218 84 H263", "M449 84 H474"],
-        "notes": [[225, 75, "No"]]
+        "notes": [[225, 75, "Yes"]]
       }
     ],
     "arrows": ["M136 127 V174", "M115 307 V365", "M563 307 V348 H122"],
-    "notes": [[149, 164, "Ready"], [126, 332, "Yes"]],
+    "notes": [[149, 164, "Ready"], [126, 332, "No • routine"]],
     "lanes": [
       [
         "03   Build, verify and retry on failure",
@@ -166,7 +168,7 @@
         "bounds": [12, 456, 776, 578],
         "steps": [
           [18, 54, 210, "external", "grilling", "Clarify scope"],
-          [282, 54, 210, "atomic", "triage-tech-design", "Design needed?"],
+          [282, 54, 210, "atomic", "triage-tech-design", "Significant?"],
           [546, 54, 210, "human", "PO or Engineer", "Issue or epic?"],
           [18, 158, 210, "atomic", "draft-spec", "Epic card and PRD"],
           [282, 158, 210, "atomic", "outcome-framing", "Epic measures"],
@@ -179,8 +181,8 @@
         "arrows": ["M234 86 H275", "M498 86 H539", "M651 124 V141 H123 V151", "M651 141 V151", "M234 190 H275", "M387 228 V255", "M651 228 V242 H432 V255", "M498 294 H539", "M352 516 H397"],
         "notes": [
           [18, 364, "Restate the idea and check for duplicates. Link a match and stop."],
-          [18, 392, "Existing interfaces and tests suffice? Skip design questions."],
-          [18, 420, "If needed, run draft-design now or defer to a later design session."],
+          [18, 392, "Routine? The agent drafts the design and cites its prior art."],
+          [18, 420, "Significant? Run draft-design now or defer to a later design session."],
           [18, 448, "Tasks need a parent and inherit priority. The PO or Engineer checks the spec."]
         ]
       },
@@ -247,12 +249,12 @@
       },
       {
         "heading": "tech-design",
-        "hint": "Optional separate session for an issue or epic. If already settled, explain why and stop. Keep UX and other blockers.",
+        "hint": "Optional separate session for an issue or epic. If routine, explain why and offer to stop. Keep UX and other blockers.",
         "bounds": [440, 1280, 1948, 190],
         "steps": [
           [18, 56, 300, "atomic", "survey-area", "Read the spec and code"],
-          [366, 56, 330, "atomic", "triage-tech-design", "Stop if settled"],
-          [744, 56, 336, "atomic", "draft-design", "Draft only if needed"],
+          [366, 56, 330, "atomic", "triage-tech-design", "Routine? Offer to stop"],
+          [744, 56, 336, "atomic", "draft-design", "If significant or asked"],
           [1128, 56, 370, "human", "Engineer", "Edit, approve or stop"],
           [1546, 56, 382, "outcome", "Save in the issue or PRD", "Stop before slicing or implementation"]
         ],
@@ -270,7 +272,7 @@
           [1770, 58, 586, "check", "Missing criteria or unconfirmed behavior?", "Return to build-up-spec or bug-intake"],
           [18, 190, 316, "check", "Branch setup", "Start or resume the branch"],
           [384, 190, 316, "atomic", "triage-tech-design", "Recheck prior decisions"],
-          [750, 190, 302, "atomic", "draft-design", "Only when needed"],
+          [750, 190, 302, "atomic", "draft-design", "If significant or asked"],
           [1144, 190, 318, "human", "Tech design • Engineer", "Resolve choices and approve"],
           [1512, 190, 366, "outcome", "Approved technical design", "Record in issue or PRD"],
           [1928, 190, 428, "atomic", "build-issue", "Commit tests, code, ADRs and docs"],
@@ -278,7 +280,7 @@
           [384, 304, 316, "external", "codebase-design", "Vocabulary for a new draft"],
           [750, 304, 302, "human", "Engineer", "Decide on a formal model"],
           [1512, 304, 366, "external", "diagnosing-bugs", "For a bug; red test for go-ahead"],
-          [1928, 304, 428, "external", "tdd", "At agreed testing seams"],
+          [1928, 304, 428, "external", "tdd", "At agreed or routine seams"],
           [1928, 450, 428, "atomic", "verify-change", "Check criteria and collect evidence"],
           [1450, 450, 390, "atomic", "review-change", "Review code and record findings"],
           [938, 450, 414, "check", "Important findings open?", "Or a new decision implemented?"],
@@ -296,7 +298,7 @@
           [189, 161, "Ready"],
           [349, 78, "UX needed"],
           [730, 161, "Open blocker"],
-          [1469, 183, "Settled"],
+          [1469, 183, "Routine"],
           [18, 402, "Confirm missing repo checks once. Automated verification collects evidence for human review at the PR."],
           [18, 428, "Trivial text → branch, commit, verify and review once. Stop for a spec if behavior changes or an Important finding remains."],
           [1940, 426, "Failing checks return to build."],

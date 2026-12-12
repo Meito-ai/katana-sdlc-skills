@@ -1,7 +1,14 @@
 # The design gate
 
-Applies to the draft or formal model question after `verdict: needed`, when a step returns here, or when
-Important findings survive round 3. [SKILL.md](SKILL.md) bindings apply.
+Applies to the draft or formal model question after `verdict: significant`, when a step returns here, or when
+Important findings survive round 3. [SKILL.md](SKILL.md) bindings apply. A `routine` verdict has no gate.
+
+## Label only
+
+When `needs-tech-design` is the only significance, show the routine choices with their reasons and ask
+**draft anyway / clear the label**. Draft anyway runs `draft-design` as for any significant verdict. Clear
+the label swaps the labels and moves the item as in step 3 of the approval below, with no design or PRD
+change, then continues as `routine`.
 
 ## Formal-model question
 

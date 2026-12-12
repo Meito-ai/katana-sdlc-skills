@@ -36,8 +36,8 @@ Text inputs accept inline text or a file path.
 - **`links`** (optional, issue only): first line `Epic: <epic link> · Spec: <PRD link>` (appends
   `· Covers: …`).
 - **`adrs`** (optional): paths to accepted ADRs.
-- **`design-context`** (optional): a settled assessment with evidence or a completed technical draft,
-  supplied inline or as a file path. Excludes `deferred=yes` and the `design` port.
+- **`design-context`** (optional): an approved technical draft, supplied inline or as a file path.
+  Excludes `deferred=yes` and the `design` port.
 - **`deferred`** (optional): `yes` to defer design; default `no`.
 - **`type`** (optional): `product`, `tech`, `compliance`, or (issue only) `bug` (bugs always `bug`; slices
   none).
@@ -52,7 +52,7 @@ Text inputs accept inline text or a file path.
 - **`output`** (required): path for the issue (title on line 1, then body) or epic card ([epic.md](epic.md)).
 - **`prd`** (optional; required for `epic`, forbidden for `issue`): path for the PRD.
 - **`design`** (optional; required unless `deferred=yes` or `design-context` supplied): directory for `draft-design` (`design.md`,
-  optional `model/`). Open choices and proposed ADRs stay there for the caller's gate.
+  optional `model/`) when the caller wants a draft it does not approve first. Open choices and proposed ADRs stay there for the caller.
 
 Inline above the result line: `Labels:` JSON (`add`, `remove`, `missing`) when `available-labels` was
 passed; `Report:` grounding corrections, open placeholders, and PRD amendments (`none` when empty).
@@ -93,15 +93,16 @@ Last line of the reply is exactly one result:
    `design` port alongside deferral or context) end `blocked: conflicting design inputs`.
    - `deferred=yes`: write placeholders (`[add key interfaces]` or `[add implementation decisions]`,
      and `[add testing seams]`). Skip drafting and modelling.
-   - `design-context`: reuse the supplied material without invoking another skill. For
-     `verdict: settled`, preserve any approved design, map criteria to the cited seams and
-     omit unchanged interface details on new issues. For a draft, merge it as below. An
-     unresolved verdict, unrecognized context or missing coverage ends `blocked: invalid design context`.
+   - `design-context`: merge the approved draft as below without invoking another skill.
+     Anything else, such as a design triage report, or missing coverage ends
+     `blocked: invalid design context`.
    - `design` directory: the caller requests a draft. Run `draft-design` with `level`, `item`
      (step 2 scope and criteria with any existing design, `slice` or `reproduction`), `prd`
      (`parent-prd` or `current-prd` when passed), `area-notes`, `adrs`, `decisions`,
      `output=<design>/design.md`, `model=<design>/model/`. Forward `decision needed` verbatim.
-     On failure end `blocked: draft-design: <reason>`.
+     On failure end `blocked: draft-design: <reason>`. Nobody has approved this draft: end each
+     interface and seam it adds with `(agent-chosen; prior art: <what it follows>)`. Text
+     already in `slice` or `current` keeps its wording.
 
    For either draft source merge interfaces, seams, rollout and new criteria. Keep approved
    slice seams binding and leave extra seams as open choices. Unless deferred, cover every

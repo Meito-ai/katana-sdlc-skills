@@ -251,6 +251,11 @@ tracker's, so it stays out of `issue-tracker`, whose **Move an item** only moves
 installed alone, so no shared katana file can reach all three. `test/skills/copies-and-licenses.spec.js`
 keeps the copies identical: edit one, copy it to the other two.
 
+`triage-tech-design` and `build-issue` each ship the same `significance.md`: the rubric that tells an
+architecturally significant decision from a routine one. Triage applies it before design, and the build
+applies it to a seam or choice the design left out, so both must judge alike. Each is installed on its
+own, so no shared katana file can reach both; the same spec keeps the two copies identical.
+
 `bug-intake` and `build-up-spec` also each ship the same `restate.md`: how a flow restates its input as
 an idea or a bug, and hands a request of the other kind to the other flow. It was the `restate-input`
 skill, whose only callers were these two flows; folded in, it costs no skill description in every

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
@@ -69,16 +69,89 @@ describe('SCENARIOS catalog', () => {
     assert.throws(() => service.verify({ reply: validServiceReply.replace('Retry', 'Wait') }));
   });
 
-  test('design triage distinguishes a covered change from an open choice and stops at the verdict', () => {
-    const covered = SCENARIOS.find((s) => s.id === 'triage-tech-design/existing-seam');
-    const open = SCENARIOS.find((s) => s.id === 'triage-tech-design/open-protocol');
-    const settled = 'verdict: settled\nrationale: "The clamp seam is covered."\nopen-decisions: []\ndone';
-    const needed = 'verdict: needed\nrationale: "No replication protocol."\nopen-decisions: ["Choose protocol"]\ndone';
-    covered.verify({ reply: settled });
-    open.verify({ reply: needed });
-    assert.throws(() => covered.verify({ reply: needed }));
-    assert.throws(() => open.verify({ reply: settled }));
-    assert.throws(() => open.verify({ reply: needed.replace('done', '## Open choices\ndone') }));
+  describe('design triage judges significance and stops at the verdict', () => {
+    const scenario = (id) => SCENARIOS.find((s) => s.id === `triage-tech-design/${id}`);
+    const report = (verdict, significant, routine) =>
+      [
+        `verdict: ${verdict}`,
+        'rationale: "AC1 follows the cited prior art."',
+        `significant-decisions: ${JSON.stringify(significant)}`,
+        `routine-choices: ${JSON.stringify(routine)}`,
+        'done',
+      ].join('\n');
+    const clampRoutine = report('routine', [], ['existing pattern: regression assertion at the clamp unit test seam']);
+    const endpointRoutine = report('routine', [], ['existing pattern: GET /orders.csv shaped like GET /invoices.csv']);
+    const protocol = report('significant', ['alternatives: Which replication protocol keeps clamp limits consistent?'], []);
+
+    test('MEI-282 AC1: the old settled and needed verdicts are rejected', () => {
+      const old = 'verdict: settled\nrationale: "The clamp seam is covered."\nopen-decisions: []\ndone';
+      assert.throws(() => scenario('existing-seam').verify({ reply: old }));
+      assert.throws(() =>
+        scenario('open-protocol').verify({ reply: old.replace('settled', 'needed').replace('[]', '["Choose protocol"]') }),
+      );
+    });
+
+    test('MEI-282 AC2: a change that follows an existing pattern is routine, naming the pattern', () => {
+      scenario('existing-seam').verify({ reply: clampRoutine });
+      scenario('endpoint-pattern').verify({ reply: endpointRoutine });
+      assert.throws(() => scenario('existing-seam').verify({ reply: protocol }));
+      assert.throws(() => scenario('endpoint-pattern').verify({ reply: clampRoutine }), /invoices/);
+      assert.throws(() =>
+        scenario('endpoint-pattern').verify({ reply: report('routine', [], ['GET /orders.csv shaped like GET /invoices.csv']) }),
+      );
+    });
+
+    test('MEI-282 AC3: an open decision is significant and names the rubric line it meets', () => {
+      scenario('open-protocol').verify({ reply: protocol });
+      assert.throws(() => scenario('open-protocol').verify({ reply: clampRoutine }));
+      assert.throws(() =>
+        scenario('open-protocol').verify({ reply: report('significant', ['Which replication protocol?'], []) }),
+      );
+      assert.throws(() => scenario('open-protocol').verify({ reply: protocol.replace('done', '## Open choices\ndone') }));
+    });
+
+    test("MEI-282 AC4: the repo's ADR conventions replace the default rubric", () => {
+      const conventions = report('significant', ['public endpoint: GET /orders.csv adds a public endpoint'], []);
+      scenario('repo-conventions').verify({ reply: conventions });
+      assert.throws(() => scenario('repo-conventions').verify({ reply: endpointRoutine }));
+      assert.throws(() =>
+        scenario('repo-conventions').verify({
+          reply: report('significant', ['constraining: GET /orders.csv commits to a CSV contract'], []),
+        }),
+      );
+    });
+
+    test('MEI-282 AC5: the needs-tech-design label is significant with the reason requested', () => {
+      const requested = report(
+        'significant',
+        ['requested: the item carries needs-tech-design'],
+        ['existing pattern: regression assertion at the clamp unit test seam'],
+      );
+      scenario('requested-label').verify({ reply: requested });
+      assert.throws(() => scenario('requested-label').verify({ reply: clampRoutine }));
+      assert.throws(() => scenario('requested-label').verify({ reply: protocol }));
+    });
+  });
+
+  test('MEI-282 AC6: a routine draft marks its interfaces and seams agent-chosen with their prior art', () => {
+    const routine = SCENARIOS.find((s) => s.id === 'draft-spec/routine-design');
+    const ws = prepareScenarioWorkspace(routine, { repoRoot: REPO_ROOT });
+    try {
+      const labels = JSON.stringify({ add: ['ready-for-agent'], remove: [], missing: [] });
+      const reply = `Labels: ${labels}\nReport: none\ndone: ${ws.context.outputPath}`;
+      const body = (seam) =>
+        `# Clamp keeps in-range values\n\n## Key interfaces\n- none\n\n## Testing seams\n- ${seam}\n\n## Acceptance criteria\n- [ ] AC1. When the value is in range, clamp shall return it.\n`;
+      mkdirSync(ws.context.designDir, { recursive: true });
+      writeFileSync(join(ws.context.designDir, 'design.md'), '## Testing seams\n- clamp unit test: AC1\n', 'utf8');
+
+      writeFileSync(ws.context.outputPath, body('clamp unit test: AC1 (agent-chosen; prior art: test/math.test.js)'), 'utf8');
+      assert.doesNotThrow(() => routine.verify({ reply, context: ws.context }));
+
+      writeFileSync(ws.context.outputPath, body('clamp unit test: AC1'), 'utf8');
+      assert.throws(() => routine.verify({ reply, context: ws.context }), /agent-chosen/);
+    } finally {
+      ws.cleanup();
+    }
   });
 
   test('wires every fixture in test/skills/fixtures/published-markdown/', () => {

@@ -89,7 +89,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   buildable).
 
 ## [`draft-spec`](../src/skills/sdlc/atomic/draft-spec)
-<!-- stamp: 563537a79337 -->
+<!-- stamp: edd57a59a506 -->
 
 - **Inputs** · Pass **`level`** (`issue` or `epic`) and **`decisions`**. Add `area-notes`,
   `restatement`, supporting file paths in `sources`, an existing card or issue in `current` and
@@ -105,9 +105,11 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   native epic type, otherwise it defaults to `yes`.
 - **Outputs** · **`output`** holds the issue or epic card. The `prd` file is required for an epic
   and forbidden for an issue. Choose one way to handle design.
-  - Pass the settled report or a finished design draft as `design-context` to reuse it directly.
+  - Pass an approved design draft as `design-context` to reuse it directly.
   - Set `deferred` to `yes` (default `no`) to leave design placeholders.
-  - Otherwise supply the `design` directory to request drafting in `design.md` and optional `model/` files.
+  - Otherwise supply the `design` directory to request drafting in `design.md` and optional
+    `model/` files. Nobody has approved that draft, so each interface and seam it adds ends
+    `(agent-chosen; prior art: …)`.
 
   Pass `available-labels` for inline `Labels:` JSON with additions, removals and missing labels.
   Read `Report:` for corrections, gaps and PRD amendments before `done: <output>`.
@@ -117,13 +119,21 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Dependency** · Needs `draft-design` for design work.
 
 ## [`triage-tech-design`](../src/skills/sdlc/atomic/triage-tech-design)
-<!-- stamp: 1ea796e4ae13 -->
+<!-- stamp: b13ad80174a8 -->
 
 - **Inputs** · Supply **`item`** with proposed requirements or an existing issue or epic.
-  Add `level` (default `issue`), `prd`, `area-notes`, `adrs` paths, `label-map` and `decisions`.
-- **Output** · A YAML report gives `verdict` (`settled` or `needed`), `rationale` and
-  `open-decisions`. The caller decides whether to draft. Read the report inline before
-  `done` or pass `output` to receive `done: <output>`.
+  Add `level` (default `issue`), `prd`, `area-notes`, `adrs` paths, `adr-conventions`,
+  `label-map` and `decisions`.
+- **Output** · A YAML report gives `verdict` (`significant` or `routine`), `rationale`,
+  `significant-decisions` and `routine-choices`. Each significant decision names the rubric
+  line it meets. The default rubric covers a new pattern, library or module boundary, a
+  reversed ADR, several defensible alternatives, lasting or hard-to-reverse consequences, effects
+  on several teams or modules, a contested trade-off, a constraining commitment and coupling
+  into a volatile area. Conventions in `adr-conventions` replace it when they define significance.
+  The `needs-tech-design` label always adds `requested`. Each routine choice names its reason:
+  `existing pattern`, `accepted ADR` or `local and reversible`. Route `significant` to an
+  Engineer and draft `routine` without one. Read the report inline before `done` or pass `output`
+  to receive `done: <output>`.
 
 ## [`draft-design`](../src/skills/sdlc/atomic/draft-design)
 <!-- stamp: 523f23fcd23e -->
@@ -171,19 +181,23 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Credit** · Adapted from `to-tickets` in `mattpocock/skills` (MIT).
 
 ## [`build-issue`](../src/skills/sdlc/atomic/build-issue)
-<!-- stamp: 8231848f6ced -->
+<!-- stamp: f5ce9ddd688a -->
 
 - **Inputs** · Supply the approved **`issue`** and **`checks`** (typecheck, single-test-file and
   full-suite commands). Add `prd`, `design`, accepted `adrs` paths and `decisions`. An
   `adr-conventions` file enables pre-code ADR commits, including `approved-adrs` and approved
   proposals in the design. A `knowledge-base` path enables post-build docs, compared with `base`
   (default branch if omitted). Pass a `verification` report path to fix failed checks first.
-- **Output** · The build report covers criteria, commits and checks. Returns inline with `done`
-  or writes the report instead with `done: <output>` when given `output`. Code and tests, ADRs
-  and documentation go into separate commits.
-- **Decision** · What new test boundary, design change or additional decision does the build need,
-  or what behaviour could not be reproduced when a go-ahead bug's regression test passes before any
-  fix? Resume from the existing commits after answering.
+- **Output** · The build report covers criteria, commits, checks and the routine choices decided
+  in the build. Each is recorded with its prior art as a `Decided:` commit trailer, so a rerun
+  reports earlier ones too. Returns inline with `done` or writes the report instead
+  with `done: <output>` when given `output`. Code and tests, ADRs and documentation go into
+  separate commits.
+- **Decision** · Which significant choice, design change or unsettled question does the build
+  need answered, or what behaviour could not be reproduced when a go-ahead bug's regression test
+  passes before any fix? A routine seam the issue doesn't list is decided without asking.
+  Significance follows the `adr-conventions` criteria, else the same rubric as
+  `triage-tech-design`. Resume from the existing commits after answering.
 - **Blocked** · `missing <skill>`, `uncommitted changes` or `checks fail: <check>`.
 - **Dependencies and credit** · Installs `tdd` and `diagnosing-bugs` from `mattpocock/skills`
   at `^1.3.2`. Adapted from `implement` in `mattpocock/skills` (MIT).
@@ -230,11 +244,12 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Dependency** · Needs `review-change` for the ledger format.
 
 ## [`open-pr`](../src/skills/sdlc/atomic/open-pr)
-<!-- stamp: 2269438abbc2 -->
+<!-- stamp: 55063ece0a72 -->
 
 - **Inputs** · Pass **`base`**, **`title`**, the last review **`ledger`** file and the final
   **`verification`** report file. Add `closing-reference`, a design or trivial-change
-  `triage-line`, approved `design`, `footer` and the verification `evidence` directory.
+  `triage-line`, any `design` the issue doesn't hold (approved, or decided in the build), `footer`
+  and the verification `evidence` directory.
 - **Publish** · The default `describe-only` value is `no`. The skill writes the description to
   **`output`**, pushes and opens or updates a GitHub PR via `gh` or GitLab merge request via
   `glab`. On GitHub it then runs `visual-pr` on the PR if installed. Returns `done: <PR or merge request url>`.

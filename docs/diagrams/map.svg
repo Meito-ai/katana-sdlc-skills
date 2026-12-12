@@ -88,7 +88,7 @@
 <text x="30" y="105" font-size="18">Clarify scope</text>
 <rect class="atomic" x="282" y="54" width="210" height="64" rx="10" stroke-width="2"/>
 <text x="294" y="80" font-size="20" font-weight="bold">triage-tech-design</text>
-<text x="294" y="105" font-size="18">Design needed?</text>
+<text x="294" y="105" font-size="18">Significant?</text>
 <rect class="human" x="546" y="54" width="210" height="64" rx="6" stroke-width="2"/>
 <text x="558" y="80" font-size="20" font-weight="bold">PO or Engineer</text>
 <text x="558" y="105" font-size="18">Issue or epic?</text>
@@ -123,8 +123,8 @@
 <path class="line" d="M498 294 H539" marker-end="url(#arrow)"/>
 <path class="line" d="M352 516 H397" marker-end="url(#arrow)"/>
 <text x="18" y="364" font-size="18">Restate the idea and check for duplicates. Link a match and stop.</text>
-<text x="18" y="392" font-size="18">Existing interfaces and tests suffice? Skip design questions.</text>
-<text x="18" y="420" font-size="18">If needed, run draft-design now or defer to a later design session.</text>
+<text x="18" y="392" font-size="18">Routine? The agent drafts the design and cites its prior art.</text>
+<text x="18" y="420" font-size="18">Significant? Run draft-design now or defer to a later design session.</text>
 <text x="18" y="448" font-size="18">Tasks need a parent and inherit priority. The PO or Engineer checks the spec.</text>
 </g>
 <g transform="translate(812 456)">
@@ -233,16 +233,16 @@
 <g transform="translate(440 1280)">
 <rect class="flow" x="0" y="0" width="1948" height="190" rx="0" stroke-width="2"/>
 <text x="18" y="34" font-size="26" font-weight="bold">tech-design</text>
-<text x="310" y="33" font-size="20">Optional separate session for an issue or epic. If already settled, explain why and stop. Keep UX and other blockers.</text>
+<text x="310" y="33" font-size="20">Optional separate session for an issue or epic. If routine, explain why and offer to stop. Keep UX and other blockers.</text>
 <rect class="atomic" x="18" y="56" width="300" height="64" rx="10" stroke-width="2"/>
 <text x="30" y="82" font-size="20" font-weight="bold">survey-area</text>
 <text x="30" y="107" font-size="18">Read the spec and code</text>
 <rect class="atomic" x="366" y="56" width="330" height="64" rx="10" stroke-width="2"/>
 <text x="378" y="82" font-size="20" font-weight="bold">triage-tech-design</text>
-<text x="378" y="107" font-size="18">Stop if settled</text>
+<text x="378" y="107" font-size="18">Routine? Offer to stop</text>
 <rect class="atomic" x="744" y="56" width="336" height="64" rx="10" stroke-width="2"/>
 <text x="756" y="82" font-size="20" font-weight="bold">draft-design</text>
-<text x="756" y="107" font-size="18">Draft only if needed</text>
+<text x="756" y="107" font-size="18">If significant or asked</text>
 <rect class="human" x="1128" y="56" width="370" height="64" rx="6" stroke-width="2"/>
 <text x="1140" y="82" font-size="20" font-weight="bold">Engineer</text>
 <text x="1140" y="107" font-size="18">Edit, approve or stop</text>
@@ -279,7 +279,7 @@
 <text x="396" y="241" font-size="18">Recheck prior decisions</text>
 <rect class="atomic" x="750" y="190" width="302" height="64" rx="10" stroke-width="2"/>
 <text x="762" y="216" font-size="20" font-weight="bold">draft-design</text>
-<text x="762" y="241" font-size="18">Only when needed</text>
+<text x="762" y="241" font-size="18">If significant or asked</text>
 <rect class="human" x="1144" y="190" width="318" height="64" rx="6" stroke-width="2"/>
 <text x="1156" y="216" font-size="20" font-weight="bold">Tech design • Engineer</text>
 <text x="1156" y="241" font-size="18">Resolve choices and approve</text>
@@ -303,7 +303,7 @@
 <text x="1524" y="355" font-size="18">For a bug; red test for go-ahead</text>
 <rect class="external" x="1928" y="304" width="428" height="64" rx="10" stroke-width="2"/>
 <text x="1940" y="330" font-size="20" font-weight="bold">tdd</text>
-<text x="1940" y="355" font-size="18">At agreed testing seams</text>
+<text x="1940" y="355" font-size="18">At agreed or routine seams</text>
 <rect class="atomic" x="1928" y="450" width="428" height="64" rx="10" stroke-width="2"/>
 <text x="1940" y="476" font-size="20" font-weight="bold">verify-change</text>
 <text x="1940" y="501" font-size="18">Check criteria and collect evidence</text>
@@ -369,7 +369,7 @@
 <text x="189" y="161" font-size="18">Ready</text>
 <text x="349" y="78" font-size="18">UX needed</text>
 <text x="730" y="161" font-size="18">Open blocker</text>
-<text x="1469" y="183" font-size="18">Settled</text>
+<text x="1469" y="183" font-size="18">Routine</text>
 <text x="18" y="402" font-size="18">Confirm missing repo checks once. Automated verification collects evidence for human review at the PR.</text>
 <text x="18" y="428" font-size="18">Trivial text → branch, commit, verify and review once. Stop for a spec if behavior changes or an Important finding remains.</text>
 <text x="1940" y="426" font-size="18">Failing checks return to build.</text>
