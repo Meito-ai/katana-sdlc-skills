@@ -28,44 +28,54 @@ the checks, evidence gaps and unresolved findings.
 Use an existing Git repository. **Setting up several repos?** A
 [factory repo](./docs/setup.md#factory-repos) shares agent instructions, skills and docs across a team.
 
-### 1. Install setup
+### 1. Install the setup skill
 
-This example uses Claude Code and GitHub Issues. Install [APM](https://github.com/microsoft/apm#get-started)
-(0.39.x recommended, 0.32.0 minimum for setup), Node.js 20+ for skill scripts and GitHub CLI 2.94+
-with access to the repo. From the repository root, run these shell commands.
+Use an agent harness that loads skills, [APM](https://github.com/microsoft/apm#get-started)
+(0.39.x recommended, 0.32.0 minimum for setup) and Node.js 20+ for skill scripts.
+From the repository root, run the following commands.
 
 ```bash
 apm --version
-gh auth status
 apm marketplace add Meito-ai/katana-sdlc-skills --name katana
-apm install setup-katana-skills@katana --target claude
+apm install setup-katana-skills@katana
 ```
 
-Run `gh auth login` if you need to sign in. APM records the release tag in `apm.yml`. This page
-tracks the source tree, so check your pinned release when integrating individual skills.
+APM records the release tag in `apm.yml`. If APM can't detect your harness, add its target
+to the install command, for example `--target codex` or `--target claude`. See
+`apm install --help` for other targets.
 
-### 2. Choose the workflow
+### 2. Tell setup which skills to install
 
-Open Claude Code in that repo and run `/setup-katana-skills`.
+Open the repo in your agent harness and invoke `setup-katana-skills`. The examples use
+slash commands such as `/setup-katana-skills`. Use your harness's skill invocation syntax.
 
-- Choose **`intake`**. Keep the dependencies it selects, including `issue-tracker`, the feature,
-  bug, slicing and implementation flows, and their atomic skills. Leave worktree conversion off
-  for a first run in a plain clone.
-- Choose **GitHub** as the tracker and your `owner/repo` as the backlog. Confirm access and
-  keep states as labels unless you want board moves. You can also
-  [configure Linear, Jira or GitLab](./docs/setup.md#tracker-access).
-- Confirm where project docs live and how to run the typecheck, one test file and the full
-  suite. Review the proposed file changes before approving.
+When the agent lists available skills, reply **“Install `intake` and its dependencies.”**
+The `intake` skill routes a request to the right flow. Setup adds the flows for features, bugs,
+epic slicing and implementation, plus the atomic skills they call. It also adds `issue-tracker`,
+the adapter those flows use to read and write issues. You'll choose the tracker service next.
+If setup offers to convert your clone to worktrees, you can decline for this walkthrough.
 
-Setup updates `apm.yml` and `apm.lock.yaml` and manages a block in `AGENTS.md`. It mirrors that
-block in an existing `CLAUDE.md` unless the file already points to `AGENTS.md`. If you use
-Claude Code and have no `CLAUDE.md`, add one containing `@AGENTS.md` so it loads those rules.
-[Optional changes](./docs/setup.md#what-setup-can-change) include local tracker settings, hooks,
-skill replacements and moving the clone. Setup commits nothing. Review `git status --short` and
-commit the shared files, including both APM files. Teammates can then clone the repo and run
-`apm install` without registering the marketplace.
+### 3. Configure the tracker and review the plan
 
-### 3. Try a request
+Continue in the same setup conversation. Setup skips questions the repo already answers.
+
+- **Which tracker should Katana use?** For this example choose GitHub Issues. It needs
+  GitHub CLI 2.94+ with repo access. Check `gh auth status` and run `gh auth login` if needed.
+  Setup checks access. You can keep states as labels or also map them to board columns.
+  [Linear, Jira and GitLab](./docs/setup.md#tracker-access) work too.
+- **Where are the project docs?** Confirm the proposed knowledge base, such as `docs/`, if present.
+- **Where should new issues go?** Set the backlog to the target in that tracker, such as
+  `owner/repo` for GitHub Issues. Use a test backlog if you're exploring.
+- **How should Katana verify changes?** Confirm the commands for typechecking, running one
+  test file and running the full suite. Review the proposed file changes before approving.
+
+Setup updates `apm.yml`, `apm.lock.yaml` and the agent instructions in `AGENTS.md`.
+[Other changes](./docs/setup.md#what-setup-can-change) depend on your harness and selections.
+Setup commits nothing. Review `git status --short` and commit the shared files, including both
+APM files. Teammates can then clone the repo and run `apm install` without registering the
+marketplace.
+
+### 4. Try a request
 
 In a fresh agent session, try the following in a project with order history.
 
@@ -79,8 +89,7 @@ and acceptance criteria. Run `/implement-issue <id>` when you're ready to author
 push and PR.
 
 **Intake can act on the tracker.** It can comment on an existing item, close a duplicate report,
-publish a confirmed bug through the bug flow or start implementation of a ready issue. Use a
-test backlog if you're exploring.
+publish a confirmed bug through the bug flow or start implementation of a ready issue.
 
 ## Two execution models
 
@@ -96,20 +105,29 @@ artifacts, updates the tracker and decides when to retry or bring in a person. S
 
 ## Workflow walkthrough
 
-### From order history to a spec
+### How intake routes a request
 
-![Intake can answer, identify a duplicate, route a feature or bug to a spec flow, slice an epic or start a ready issue.](./docs/diagrams/intake.svg)
+The top of the [full workflow map](./docs/diagrams/map.svg) starts with `intake`. It searches
+the tracker, surveys the code and tests, then checks readiness. **The request determines which
+flow runs next.** The diagram shows the three routes that prepare work for implementation.
 
-For the CSV request, `intake` searches the tracker, surveys code and tests, and checks readiness.
-The feature, bug and slicing flows reuse that survey. If you enter one directly with an item
-and no survey, it gathers its own context.
+![Intake sends a new feature to build-up-spec, a reported failure to bug-intake, or an epic that needs smaller issues to slice-spec. Each route reuses the survey.](./docs/diagrams/intake.svg)
 
-- **A question** such as “Where do I download my orders?” can end with an answer. If investigation
-  reveals a change is needed, intake adds the findings and routes again.
-- **A duplicate** adds the request to the original item and closes a duplicate tracker input.
-  If the feature already exists in code, intake points to it and leaves the tracker alone.
-- **A new feature** goes to `build-up-spec`. Intake carries uncertain choices forward as provisional
-  recommendations for review.
+- **Feature → `build-up-spec`.** The CSV export doesn't exist yet, so the agent asks what
+  customers need and drafts a specification.
+- **Bug → `bug-intake`.** The export exists but drops orders, so the agent tries to reproduce
+  the failure before drafting a fix.
+- **Large epic → `slice-spec`.** The export is already specified but needs several sessions,
+  so the agent proposes smaller issues and their dependencies.
+
+Each flow reuses intake's notes and carries provisional decisions forward for review. A direct
+call without notes gathers its own context. A ready issue goes straight to `implement-issue`.
+
+A question can end with an answer. If investigation shows a change is needed, intake routes
+again with the findings. For a duplicate, intake comments on the original and closes a duplicate
+tracker input. A match in code alone leaves the tracker untouched.
+
+### Feature · Define the CSV export
 
 Suppose the order page already has an export menu. Do customers need every order or only the
 filtered rows? Which columns? How should the download handle an expired session? You settle scope,
@@ -124,14 +142,7 @@ The issue preview might pair these criteria with tests at the download endpoint.
 Review the design, criteria, labels, target and any priority score. Choose **edit** or **publish**.
 If the tracker is unreachable, you get text to paste.
 
-**When the work grows.** Background exports and email delivery might need several sessions. Approve
-an epic with a product requirements document (PRD). Once its technical design is settled,
-`slice-spec` asks you to check the proposed tickets, blockers, testing interfaces and requirement
-coverage. Approval publishes the tickets and identifies which can start. A deferred epic design
-waits for an engineer to run `/build-up-spec <id>`. A missing UI design still allows slicing.
-Only affected tickets inherit `needs-ui-design`.
-
-### If the export breaks
+### Bug · Reproduce a missing order
 
 Try `/bug-intake The CSV drops orders when the shipping address contains a comma`.
 A confirmed reproduction with a clear expected result and no open questions can go straight
@@ -143,27 +154,43 @@ records triage notes and `needs-info`. Reply and rerun `/bug-intake <id>`. Only 
 confirm that the behavior was intended. For an existing tracker item, the flow records the reason
 and closes it as `wontfix`. For a free-text report, it stops and explains why.
 
+### Large epic · Split the export into issues
+
+Adding background exports and email delivery might take several sessions. In that case,
+`build-up-spec` can publish an epic with a product requirements document (PRD) after approval.
+If the epic carries `needs-tech-design`, an engineer must first settle the technical design
+with `/build-up-spec <id>`. Then `slice-spec` asks you to check the proposed tickets, blockers,
+testing interfaces and requirement coverage. Approval publishes the tickets and identifies which
+can start. A missing UI design still allows slicing. Only affected tickets inherit `needs-ui-design`.
+
 ### From issue to reviewed PR
 
-![Readiness and design precede the build. Verification failures return to implementation. Review allows up to three fix rounds before asking a person how to proceed.](./docs/diagrams/implementation.svg)
+This is a closer look at the `implement-issue` lane of the [full workflow map](./docs/diagrams/map.svg).
+For the CSV issue, the **engineer running `/implement-issue <id>`** makes technical decisions.
+The **UI designer** provides any missing mockups. The agent checks readiness and technical design
+before coding.
 
-1. **Check readiness.** Run `/implement-issue <id>` for the CSV issue. Open blockers stop the build
-   unless you approve stacking on a blocker's branch. For an item marked `needs-ui-design`, a designer
-   must attach the design under `Sources` and remove the label. Missing criteria or unconfirmed
-   behavior go back to specification or bug intake.
-2. **Settle the design.** The flow starts a branch. With a bare clone it hands you a new worktree
-   path to continue in. An issue can reach this step with technical design deferred. If the design
-   is still open, review the proposed interfaces and tests and approve the design before coding.
+![An unresolved UI design stops readiness until the UI designer supplies it. A settled technical design goes straight to build. Otherwise the engineer approves the draft. The agent builds, verifies, reviews and fixes before the team reviews the PR.](./docs/diagrams/implementation.svg)
+
+1. **Check readiness.** An open blocker stops the build unless the engineer approves stacking
+   on the blocker's branch. If the issue carries `needs-ui-design`, the UI designer attaches
+   the design under `Sources` and removes the label. Run `/implement-issue <id>` again once
+   the issue is ready. Missing criteria or unconfirmed behavior go back to specification or bug intake.
+2. **Check technical design.** After branch setup, `draft-design` checks whether the interfaces
+   and test boundaries are settled. If they are, the agent goes straight to the build. Otherwise,
+   including when the issue carries `needs-tech-design`, the agent drafts a proposal. The engineer
+   resolves open choices and approves the technical design. The agent records it in the issue
+   before coding. In a bare clone, continue in the worktree the agent reports at branch setup.
 3. **Build and verify.** The agent writes failing tests for the filtered download and expired
    session, implements the change and commits it. Verification records checks and evidence or gaps
    against the commit. A failed check sends the change back to the build.
 4. **Review and fix.** Sub-agents check the spec, repository standards, correctness and security.
-   The findings ledger tracks each fix through verification and re-review. Decisions come back
-   to you. After three fix rounds with important issues still open, choose a new approach with
-   another three rounds or open the PR listing the findings.
+   The findings ledger tracks each fix through verification and re-review. The engineer resolves
+   any new design decisions. If important findings remain after three fix rounds, the engineer
+   can try a new approach with three more rounds or ask the agent to list the findings in the PR.
 5. **Hand off.** With evidence current for the final commit, the flow pushes and opens or updates
    a GitHub PR or GitLab merge request. On GitHub, an installed `visual-pr` adds a visual summary.
-   **Your team reviews and merges.** After merge, you can run the optional `branch-shutdown`
+   **The team reviews and merges.** After merge, the engineer can run the optional `branch-shutdown`
    utility from the default branch to check the work survived and retire the named branch
    and its worktree.
 

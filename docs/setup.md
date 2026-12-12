@@ -42,7 +42,8 @@ The subsequent `/setup-katana-skills` session shows a draft for approval before 
 - **Agent instructions.** Setup creates or updates the managed `## Katana skills` block in
   `AGENTS.md`. An existing `CLAUDE.md` gets the same block unless it references `AGENTS.md`,
   in which case setup removes an older duplicate block. Keep your own instructions outside the
-  markers. Setup leaves a missing `CLAUDE.md` absent.
+  markers. If you use Claude Code and have no `CLAUDE.md`, add one containing `@AGENTS.md`
+  so the harness loads those rules.
 - **Local tracker settings.** For public repos or unknown visibility, setup suggests putting
   tracker, backlog, state and scoring settings in `CLAUDE.local.md` and ignoring it via `.gitignore`
   if needed. In a bare clone, you can use the container's `CLAUDE.md` outside all worktrees.

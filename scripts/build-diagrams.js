@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Inline lanes use [role, action, caption]. The full map adds panel-local x, y and width
+// Linear lanes use [role, action, caption]. Branching panels add local x, y and width
 // before each step, SVG paths for branches and [x, y, text] annotations.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
@@ -7,9 +7,11 @@ import { findSkills } from "./sync-readme.js";
 
 const source = "docs/diagrams/workflows.json";
 const diagrams = JSON.parse(readFileSync(source, "utf8"));
-// Decode the positional map format once for both rendering and coverage checks.
-for (const panel of diagrams.map.panels) {
-  panel.steps = panel.steps.map(([x, y, width, role, action, caption]) => ({ x, y, width, role, action, caption }));
+// Decode panel steps once for both rendering and coverage checks.
+for (const diagram of Object.values(diagrams)) {
+  for (const panel of diagram.panels ?? []) {
+    panel.steps = panel.steps.map(([x, y, width, role, action, caption]) => ({ x, y, width, role, action, caption }));
+  }
 }
 
 const xml = (text) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
@@ -61,39 +63,47 @@ function connectors({ arrows, notes = [] }) {
   ].join("\n");
 }
 
-function lane([heading, ...steps], index) {
+function lane([heading, ...steps], y) {
   const content = [box("flow", 1, 1, 658, 134), label(16, 34, heading, 23, true)];
   steps.forEach(([role, action, caption], i) => {
     const x = 16 + 222 * i;
     if (i) content.push(connectors({ arrows: [`M${x - 32} 84 h25`] }));
     content.push(step({ x, y: 47, width: 184, role, action, caption }, true));
   });
-  return `<g transform="translate(0 ${index * 148})">\n${content.join("\n")}\n</g>`;
+  return `<g transform="translate(0 ${y})">\n${content.join("\n")}\n</g>`;
 }
 
-function panel({ heading, hint, bounds: [x, y, width, height], steps, arrows, notes }) {
+function panel({ heading, hint, bounds: [x, y, width, height], steps, arrows, notes }, compact) {
   const content = [
     box("flow", 0, 0, width, height),
-    label(18, 34, heading, 26, true),
+    label(18, 34, heading, compact ? 23 : 26, true),
     hint ? label(310, 33, hint, 20) : "",
-    ...steps.map((node) => step(node)),
+    ...steps.map((node) => step(node, compact)),
     connectors({ arrows, notes }),
   ];
   return `<g transform="translate(${x} ${y})">\n${content.join("\n")}\n</g>`;
 }
 
-function mapContent(map) {
+function mapLegend(map) {
   const legend = { flow: "Flow", atomic: "Atomic skill", human: "Human decision", outcome: "Outcome", check: "Check or action", external: "External skill" };
   const content = [label(12, 40, map.title, 36, true), label(12, 74, map.summary, 22)];
   Object.entries(legend).forEach(([role, title], index) => {
     const x = 12 + 300 * index;
     content.push(box(role, x, 92, 24, 21, role === "flow" ? 0 : 5), label(x + 36, 110, title, 20));
   });
-  return [...content, ...map.panels.map(panel), connectors(map)].join("\n");
+  return content.join("\n");
 }
 
 function render(diagram) {
-  const { title, summary, lanes, width = 660, height = lanes?.length * 148 - 12 } = diagram;
+  const { title, summary, lanes = [], panels = [], width = 660 } = diagram;
+  const laneHeight = lanes.length * 148 - 12;
+  const height = diagram.height ?? laneHeight;
+  const content = [];
+  if (diagram === diagrams.map) content.push(mapLegend(diagram));
+  for (const item of panels) content.push(panel(item, diagram !== diagrams.map));
+  if (panels.length) content.push(connectors(diagram));
+  const offset = height - laneHeight;
+  lanes.forEach((row, index) => content.push(lane(row, offset + index * 148)));
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title summary">
 <title id="title">${xml(title)}</title>
 <desc id="summary">${xml(summary)}</desc>
@@ -103,7 +113,7 @@ function render(diagram) {
 <path class="line" d="M1 1 L10 6 L1 11"/>
 </marker></defs>
 <rect class="canvas" width="100%" height="100%"/>
-${lanes ? lanes.map(lane).join("\n") : mapContent(diagram)}
+${content.join("\n")}
 </svg>\n`;
 }
 

@@ -36,60 +36,95 @@
     ]
   },
   "intake": {
-    "title": "Intake and specification",
-    "summary": "Intake surveys once. Feature, bug and slicing flows reuse the notes. Direct calls survey as needed. Questions and duplicates can finish here. Ready work goes to implementation.",
-    "lanes": [
-      [
-        "Intake   /   Survey once, then choose a route",
-        ["check", "Request", "Find matches"],
-        ["atomic", "Survey", "Gather notes"],
-        ["atomic", "Triage", "Use readiness"]
-      ],
-      [
-        "Feature   /   Reuse notes",
-        ["human", "You", "Set scope"],
-        ["atomic", "Draft", "Set criteria"],
-        ["human", "You", "Edit or publish"]
-      ],
-      [
-        "Bug   /   Reuse notes",
-        ["atomic", "Reproduce", "Gather proof"],
-        ["check", "Gaps?", "Ask if needed"],
-        ["outcome", "Bug issue", "Ready or held"]
-      ],
-      [
-        "Large epic   /   Reuse notes",
-        ["atomic", "Slice", "Map blockers"],
-        ["human", "You", "Review slices"],
-        ["outcome", "Tickets", "Blockers first"]
-      ]
-    ]
+    "title": "How intake routes work that needs a spec or a breakdown",
+    "summary": "Intake surveys once and routes to one flow. A new feature needs a spec, a bug needs reproduction, and a large agreed epic needs smaller issues. Each flow reuses the survey.",
+    "height": 616,
+    "panels": [
+      {
+        "heading": "intake   /   Which flow should run next?",
+        "bounds": [1, 1, 658, 134],
+        "steps": [
+          [15, 47, 184, "atomic", "survey-area", "Gather notes"],
+          [237, 47, 184, "atomic", "check-ready", "Ready to build?"],
+          [459, 47, 184, "atomic", "triage-request", "Pick one route"]
+        ],
+        "arrows": ["M205 84 H230", "M427 84 H452"]
+      },
+      {
+        "heading": "New feature",
+        "bounds": [48, 166, 611, 135],
+        "steps": [
+          [16, 47, 248, "flow", "build-up-spec", "Define the feature"],
+          [334, 47, 260, "outcome", "Issue or epic", "Publish on approval"]
+        ],
+        "arrows": ["M270 84 H327"]
+      },
+      {
+        "heading": "Bug report",
+        "bounds": [48, 323, 611, 135],
+        "steps": [
+          [16, 47, 248, "flow", "bug-intake", "Try to reproduce"],
+          [334, 47, 260, "outcome", "Issue or inquiry", "Record any gaps"]
+        ],
+        "arrows": ["M270 84 H327"]
+      },
+      {
+        "heading": "Large epic",
+        "bounds": [48, 480, 611, 135],
+        "steps": [
+          [16, 47, 248, "flow", "slice-spec", "Propose a breakdown"],
+          [334, 47, 260, "outcome", "Linked issues", "Publish on approval"]
+        ],
+        "arrows": ["M270 84 H327"]
+      }
+    ],
+    "arrows": ["M552 126 V149 H19 V250 H41", "M19 250 V407 H41", "M19 407 V564 H41"]
   },
   "implementation": {
-    "title": "Implementation and review",
-    "summary": "Check dependencies and UI design before building. Verify, review and retry up to three fix rounds per approach. Escalate remaining important findings. People merge the PR.",
+    "title": "From a ready issue to a reviewed PR",
+    "summary": "The UI designer supplies missing UI design before an issue can proceed. The engineer running implement-issue approves a technical proposal only if the design is unsettled. Build, verify and review, then allow three fix rounds per approach.",
+    "height": 804,
+    "panels": [
+      {
+        "heading": "01   check-ready   /   Can work start?",
+        "bounds": [1, 1, 658, 134],
+        "steps": [
+          [15, 47, 240, "check", "Ready?", "Check blockers and UI"],
+          [388, 47, 255, "human", "UI designer", "Attach missing design"]
+        ],
+        "arrows": ["M261 84 H381"],
+        "notes": [[266, 73, "UI missing"]]
+      },
+      {
+        "heading": "02   draft-design   /   Check technical design",
+        "bounds": [1, 181, 658, 134],
+        "steps": [
+          [15, 47, 197, "check", "Tech design", "Already settled?"],
+          [270, 47, 173, "human", "Engineer", "Approve draft"],
+          [481, 47, 162, "outcome", "Approved", "Update issue"]
+        ],
+        "arrows": ["M218 84 H263", "M449 84 H474"],
+        "notes": [[225, 75, "No"]]
+      }
+    ],
+    "arrows": ["M136 127 V174", "M115 307 V365", "M563 307 V348 H122"],
+    "notes": [[149, 164, "Ready"], [126, 332, "Yes"]],
     "lanes": [
       [
-        "01   Before building",
-        ["check", "Ready?", "Check blockers"],
-        ["human", "Designer", "If UI is missing"],
-        ["human", "You", "If design open"]
-      ],
-      [
-        "02   Build, verify and retry on failure",
+        "03   Build, verify and retry on failure",
         ["atomic", "Build", "Test first"],
         ["atomic", "Verify", "Gather proof"],
         ["atomic", "Review", "Log findings"]
       ],
       [
-        "03   If needed, up to three fix rounds",
+        "04   If needed, up to three fix rounds",
         ["atomic", "Fix", "Act on findings"],
         ["atomic", "Verify", "Run checks"],
         ["atomic", "Review", "Check fixes"]
       ],
       [
-        "04   Hand off to the team",
-        ["human", "You", "If fixes remain"],
+        "05   Hand off   /   If findings remain, decide first",
+        ["human", "Engineer", "Retry or file PR?"],
         ["atomic", "Open PR", "Attach proof"],
         ["human", "Team", "Review, merge"]
       ]
@@ -99,7 +134,7 @@
     "title": "Katana workflow map",
     "summary": "Intake routes a request. Use the feature, bug or slicing lane as needed, then follow a ready issue to review and merge.",
     "width": 2400,
-    "height": 2196,
+    "height": 2306,
     "panels": [
       {
         "heading": "intake",
@@ -205,51 +240,58 @@
       },
       {
         "heading": "implement-issue",
-        "hint": "Ready issue, one-session epic or direct pickup. For an epic with children, you choose an unblocked child.",
-        "bounds": [12, 1280, 2376, 638],
+        "hint": "The engineer running the flow resolves technical decisions. For an epic with children, the engineer picks an unblocked child.",
+        "bounds": [12, 1280, 2376, 748],
         "steps": [
-          [18, 80, 316, "atomic", "check-ready", "Check blockers, gaps and UI"],
-          [384, 80, 316, "atomic", "draft-design", "Assess technical design"],
-          [750, 80, 302, "check", "Settled?", "Follow design verdict"],
-          [1144, 80, 318, "human", "Approve design", "Resolve choices and model"],
-          [1512, 80, 366, "outcome", "Approved design", "Record in issue or PRD"],
-          [1928, 80, 428, "atomic", "build-issue", "Commit tests, code, ADRs and docs"],
-          [18, 194, 316, "utility", "bare-clone-workflow", "If bare, continue in worktree"],
-          [384, 194, 316, "external", "codebase-design", "Vocabulary for a new draft"],
-          [750, 194, 302, "human", "Formal model?", "If asked, decide and retry"],
-          [1512, 194, 366, "external", "diagnosing-bugs", "For a bug, diagnose first"],
-          [1928, 194, 428, "external", "tdd", "At agreed testing seams"],
-          [1928, 340, 428, "atomic", "verify-change", "Check criteria and collect evidence"],
-          [1450, 340, 390, "atomic", "review-change", "Review code and record findings"],
-          [938, 340, 414, "check", "Important findings open?", "Or a new decision implemented?"],
-          [442, 340, 406, "check", "Report has evidence for HEAD?", "Check even if no code changed"],
-          [18, 340, 330, "atomic", "open-pr", "Push and open or refresh"],
-          [18, 454, 330, "atomic", "visual-pr", "GitHub only, if installed"],
-          [442, 454, 406, "atomic", "verify-change", "Refresh final evidence"],
-          [938, 454, 414, "atomic", "address-findings", "Fix or explain in the ledger"],
-          [1450, 454, 390, "atomic", "verify-change", "Check fixes without evidence"],
-          [1928, 454, 428, "atomic", "review-change", "Review since previous commit"],
-          [938, 552, 1418, "human", "Still open after three rounds? Choose a new approach or open the PR with the findings.", "New approach → return to design and build, then allow three more rounds. Route decision requests to the design gate immediately."]
+          [18, 58, 316, "atomic", "check-ready", "Check blockers, gaps and UI"],
+          [536, 58, 450, "human", "UI designer", "Attach the UI design and clear the label"],
+          [1144, 58, 464, "human", "Engineer", "Wait for the blocker or approve stacking"],
+          [1770, 58, 586, "check", "Missing criteria or unconfirmed behavior?", "Return to build-up-spec or bug-intake"],
+          [18, 190, 316, "check", "Branch setup", "Start or resume the branch"],
+          [384, 190, 316, "atomic", "draft-design", "Assess technical design"],
+          [750, 190, 302, "check", "Technical design settled?", "Use draft-design verdict"],
+          [1144, 190, 318, "human", "Engineer approves design", "Resolve technical choices"],
+          [1512, 190, 366, "outcome", "Approved technical design", "Record in issue or PRD"],
+          [1928, 190, 428, "atomic", "build-issue", "Commit tests, code, ADRs and docs"],
+          [18, 304, 316, "utility", "bare-clone-workflow", "If bare, continue in worktree"],
+          [384, 304, 316, "external", "codebase-design", "Vocabulary for a new draft"],
+          [750, 304, 302, "human", "Formal model?", "If asked, decide and retry"],
+          [1512, 304, 366, "external", "diagnosing-bugs", "For a bug, diagnose first"],
+          [1928, 304, 428, "external", "tdd", "At agreed testing seams"],
+          [1928, 450, 428, "atomic", "verify-change", "Check criteria and collect evidence"],
+          [1450, 450, 390, "atomic", "review-change", "Review code and record findings"],
+          [938, 450, 414, "check", "Important findings open?", "Or a new decision implemented?"],
+          [442, 450, 406, "check", "Report has evidence for HEAD?", "Check even if no code changed"],
+          [18, 450, 330, "atomic", "open-pr", "Push and open or refresh"],
+          [18, 564, 330, "atomic", "visual-pr", "GitHub only, if installed"],
+          [442, 564, 406, "atomic", "verify-change", "Refresh final evidence"],
+          [938, 564, 414, "atomic", "address-findings", "Fix or explain in the ledger"],
+          [1450, 564, 390, "atomic", "verify-change", "Check fixes without evidence"],
+          [1928, 564, 428, "atomic", "review-change", "Review since previous commit"],
+          [938, 662, 1418, "human", "Still open after three rounds? The engineer chooses a new approach or a PR listing the findings.", "New approach → return to design and build, then allow three more rounds. Route decision requests to the design gate immediately."]
         ],
-        "arrows": ["M340 112 H377", "M706 112 H743", "M1058 112 H1137", "M1468 112 H1505", "M1884 112 H1921", "M901 74 V54 H2142 V73", "M176 150 V187", "M542 150 V187", "M901 150 V187", "M2142 150 V187", "M744 226 H725 V170 H668 V151", "M2050 144 V171 H1695 V187", "M1922 372 H1847", "M2350 144 V168 H2364 V312 H2300 V333", "M1444 372 H1359", "M932 372 H855", "M436 372 H355", "M183 410 V447", "M645 410 V447", "M1145 410 V447", "M436 486 H390 V388 H355", "M1358 486 H1443", "M1846 486 H1921", "M2142 524 V535 H1392 V492 Q1404 486 1392 480 V386 H1359", "M2142 535 V545"],
+        "arrows": ["M176 128 V183", "M340 90 H529", "M406 90 V140 H1376 V129", "M1376 140 H2063 V129", "M340 222 H377", "M706 222 H743", "M1058 222 H1137", "M1468 222 H1505", "M1884 222 H1921", "M901 184 V164 H2142 V183", "M176 260 V297", "M542 260 V297", "M901 260 V297", "M2142 260 V297", "M744 336 H725 V280 H668 V261", "M2050 254 V281 H1695 V297", "M1922 482 H1847", "M2350 254 V278 H2364 V422 H2300 V443", "M1444 482 H1359", "M932 482 H855", "M436 482 H355", "M183 520 V557", "M645 520 V557", "M1145 520 V557", "M436 596 H390 V498 H355", "M1358 596 H1443", "M1846 596 H1921", "M2142 634 V645 H1392 V602 Q1404 596 1392 590 V496 H1359", "M2142 645 V655"],
         "notes": [
-          [1066, 103, "No"],
-          [1469, 49, "Yes"],
-          [18, 292, "Open blocker → wait or approve stacking and recheck. Missing UI design → wait for the designer to attach it and clear the label. Confirm missing repo checks once."],
-          [18, 318, "Trivial text → branch, commit, verify and review once. Stop for a spec if behavior changes or an Important finding remains."],
-          [1940, 316, "Failing checks return to build."],
-          [877, 364, "No"],
-          [372, 364, "Yes"],
-          [658, 437, "No"],
-          [1158, 437, "Yes • up to three rounds"],
-          [18, 571, "The PR carries evidence and open findings. GitLab uses a merge request."],
-          [18, 599, "An orchestrator can use describe-only to get a body without pushing."]
+          [189, 161, "Ready"],
+          [349, 78, "UI missing"],
+          [730, 161, "Open blocker"],
+          [1066, 213, "No"],
+          [1469, 183, "Yes"],
+          [18, 402, "Recheck readiness after the UI designer supplies the design or the engineer approves stacking. Confirm missing repo checks once."],
+          [18, 428, "Trivial text → branch, commit, verify and review once. Stop for a spec if behavior changes or an Important finding remains."],
+          [1940, 426, "Failing checks return to build."],
+          [877, 474, "No"],
+          [372, 474, "Yes"],
+          [658, 547, "No"],
+          [1158, 547, "Yes • up to three rounds"],
+          [18, 681, "The PR carries evidence and open findings. GitLab uses a merge request."],
+          [18, 709, "An orchestrator can use describe-only to get a body without pushing."]
         ]
       },
       {
         "heading": "Merge and cleanup",
         "hint": "After the team merges, optionally retire the named branch from the default worktree.",
-        "bounds": [12, 1960, 2376, 146],
+        "bounds": [12, 2070, 2376, 146],
         "steps": [
           [18, 56, 350, "outcome", "PR with evidence", "Ready for people"],
           [428, 56, 350, "human", "Review and merge", "A person merges the PR"],
@@ -260,13 +302,13 @@
         "arrows": ["M374 88 H421", "M784 88 H831", "M1322 88 H1369", "M1826 88 H1873"]
       }
     ],
-    "arrows": ["M1416 314 V394 H400 V448", "M1200 394 V448", "M1416 394 H2000 V448", "M400 1040 V1064 H1200 V1087", "M2000 1040 V1064 H1200 V1087", "M1200 1040 V1087", "M1856 1240 V1258 H188 V1273", "M195 1924 V1953"],
+    "arrows": ["M1416 314 V394 H400 V448", "M1200 394 V448", "M1416 394 H2000 V448", "M400 1040 V1064 H1200 V1087", "M2000 1040 V1064 H1200 V1087", "M1200 1040 V1087", "M1856 1240 V1258 H188 V1273", "M195 2034 V2063"],
     "notes": [
       [24, 434, "Feature or direct idea"],
       [824, 434, "Bug or direct report"],
       [1624, 434, "Large epic or direct slicing request"],
-      [12, 2142, "Direct entry to a spec flow runs survey-area only when needed. A corrected provisional kind can transfer between feature and bug flows once."],
-      [12, 2173, "External orchestrators own gates, retries and tracker access. Atomic skills return done, decision needed or blocked. Pass answers through decisions."]
+      [12, 2252, "Direct entry to a spec flow runs survey-area only when needed. A corrected provisional kind can transfer between feature and bug flows once."],
+      [12, 2283, "External orchestrators own gates, retries and tracker access. Atomic skills return done, decision needed or blocked. Pass answers through decisions."]
     ]
   }
 }

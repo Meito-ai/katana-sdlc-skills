@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="2196" viewBox="0 0 2400 2196" role="img" aria-labelledby="title summary">
+<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="2306" viewBox="0 0 2400 2306" role="img" aria-labelledby="title summary">
 <title id="title">Katana workflow map</title>
 <desc id="summary">Intake routes a request. Use the feature, bug or slicing lane as needed, then follow a ready issue to review and merge.</desc>
 <style>
@@ -229,113 +229,132 @@
 <path class="line" d="M1304 86 H1351" marker-end="url(#arrow)"/>
 </g>
 <g transform="translate(12 1280)">
-<rect class="flow" x="0" y="0" width="2376" height="638" rx="0" stroke-width="2"/>
+<rect class="flow" x="0" y="0" width="2376" height="748" rx="0" stroke-width="2"/>
 <text x="18" y="34" font-size="26" font-weight="bold">implement-issue</text>
-<text x="310" y="33" font-size="20">Ready issue, one-session epic or direct pickup. For an epic with children, you choose an unblocked child.</text>
-<rect class="atomic" x="18" y="80" width="316" height="64" rx="10" stroke-width="2"/>
-<text x="30" y="106" font-size="20" font-weight="bold">check-ready</text>
-<text x="30" y="131" font-size="18">Check blockers, gaps and UI</text>
-<rect class="atomic" x="384" y="80" width="316" height="64" rx="10" stroke-width="2"/>
-<text x="396" y="106" font-size="20" font-weight="bold">draft-design</text>
-<text x="396" y="131" font-size="18">Assess technical design</text>
-<rect class="check" x="750" y="80" width="302" height="64" rx="16" stroke-width="2"/>
-<text x="762" y="106" font-size="20" font-weight="bold">Settled?</text>
-<text x="762" y="131" font-size="18">Follow design verdict</text>
-<rect class="human" x="1144" y="80" width="318" height="64" rx="6" stroke-width="2"/>
-<text x="1156" y="106" font-size="20" font-weight="bold">Approve design</text>
-<text x="1156" y="131" font-size="18">Resolve choices and model</text>
-<rect class="outcome" x="1512" y="80" width="366" height="64" rx="24" stroke-width="2"/>
-<text x="1524" y="106" font-size="20" font-weight="bold">Approved design</text>
-<text x="1524" y="131" font-size="18">Record in issue or PRD</text>
-<rect class="atomic" x="1928" y="80" width="428" height="64" rx="10" stroke-width="2"/>
-<text x="1940" y="106" font-size="20" font-weight="bold">build-issue</text>
-<text x="1940" y="131" font-size="18">Commit tests, code, ADRs and docs</text>
-<rect class="utility" x="18" y="194" width="316" height="64" rx="0" stroke-width="2"/>
-<text x="30" y="220" font-size="20" font-weight="bold">bare-clone-workflow</text>
-<text x="30" y="245" font-size="18">If bare, continue in worktree</text>
-<rect class="external" x="384" y="194" width="316" height="64" rx="10" stroke-width="2"/>
-<text x="396" y="220" font-size="20" font-weight="bold">codebase-design</text>
-<text x="396" y="245" font-size="18">Vocabulary for a new draft</text>
-<rect class="human" x="750" y="194" width="302" height="64" rx="6" stroke-width="2"/>
-<text x="762" y="220" font-size="20" font-weight="bold">Formal model?</text>
-<text x="762" y="245" font-size="18">If asked, decide and retry</text>
-<rect class="external" x="1512" y="194" width="366" height="64" rx="10" stroke-width="2"/>
-<text x="1524" y="220" font-size="20" font-weight="bold">diagnosing-bugs</text>
-<text x="1524" y="245" font-size="18">For a bug, diagnose first</text>
-<rect class="external" x="1928" y="194" width="428" height="64" rx="10" stroke-width="2"/>
-<text x="1940" y="220" font-size="20" font-weight="bold">tdd</text>
-<text x="1940" y="245" font-size="18">At agreed testing seams</text>
-<rect class="atomic" x="1928" y="340" width="428" height="64" rx="10" stroke-width="2"/>
-<text x="1940" y="366" font-size="20" font-weight="bold">verify-change</text>
-<text x="1940" y="391" font-size="18">Check criteria and collect evidence</text>
-<rect class="atomic" x="1450" y="340" width="390" height="64" rx="10" stroke-width="2"/>
-<text x="1462" y="366" font-size="20" font-weight="bold">review-change</text>
-<text x="1462" y="391" font-size="18">Review code and record findings</text>
-<rect class="check" x="938" y="340" width="414" height="64" rx="16" stroke-width="2"/>
-<text x="950" y="366" font-size="20" font-weight="bold">Important findings open?</text>
-<text x="950" y="391" font-size="18">Or a new decision implemented?</text>
-<rect class="check" x="442" y="340" width="406" height="64" rx="16" stroke-width="2"/>
-<text x="454" y="366" font-size="20" font-weight="bold">Report has evidence for HEAD?</text>
-<text x="454" y="391" font-size="18">Check even if no code changed</text>
-<rect class="atomic" x="18" y="340" width="330" height="64" rx="10" stroke-width="2"/>
-<text x="30" y="366" font-size="20" font-weight="bold">open-pr</text>
-<text x="30" y="391" font-size="18">Push and open or refresh</text>
-<rect class="atomic" x="18" y="454" width="330" height="64" rx="10" stroke-width="2"/>
-<text x="30" y="480" font-size="20" font-weight="bold">visual-pr</text>
-<text x="30" y="505" font-size="18">GitHub only, if installed</text>
-<rect class="atomic" x="442" y="454" width="406" height="64" rx="10" stroke-width="2"/>
-<text x="454" y="480" font-size="20" font-weight="bold">verify-change</text>
-<text x="454" y="505" font-size="18">Refresh final evidence</text>
-<rect class="atomic" x="938" y="454" width="414" height="64" rx="10" stroke-width="2"/>
-<text x="950" y="480" font-size="20" font-weight="bold">address-findings</text>
-<text x="950" y="505" font-size="18">Fix or explain in the ledger</text>
-<rect class="atomic" x="1450" y="454" width="390" height="64" rx="10" stroke-width="2"/>
-<text x="1462" y="480" font-size="20" font-weight="bold">verify-change</text>
-<text x="1462" y="505" font-size="18">Check fixes without evidence</text>
-<rect class="atomic" x="1928" y="454" width="428" height="64" rx="10" stroke-width="2"/>
-<text x="1940" y="480" font-size="20" font-weight="bold">review-change</text>
-<text x="1940" y="505" font-size="18">Review since previous commit</text>
-<rect class="human" x="938" y="552" width="1418" height="64" rx="6" stroke-width="2"/>
-<text x="950" y="578" font-size="20" font-weight="bold">Still open after three rounds? Choose a new approach or open the PR with the findings.</text>
-<text x="950" y="603" font-size="18">New approach → return to design and build, then allow three more rounds. Route decision requests to the design gate immediately.</text>
-<path class="line" d="M340 112 H377" marker-end="url(#arrow)"/>
-<path class="line" d="M706 112 H743" marker-end="url(#arrow)"/>
-<path class="line" d="M1058 112 H1137" marker-end="url(#arrow)"/>
-<path class="line" d="M1468 112 H1505" marker-end="url(#arrow)"/>
-<path class="line" d="M1884 112 H1921" marker-end="url(#arrow)"/>
-<path class="line" d="M901 74 V54 H2142 V73" marker-end="url(#arrow)"/>
-<path class="line" d="M176 150 V187" marker-end="url(#arrow)"/>
-<path class="line" d="M542 150 V187" marker-end="url(#arrow)"/>
-<path class="line" d="M901 150 V187" marker-end="url(#arrow)"/>
-<path class="line" d="M2142 150 V187" marker-end="url(#arrow)"/>
-<path class="line" d="M744 226 H725 V170 H668 V151" marker-end="url(#arrow)"/>
-<path class="line" d="M2050 144 V171 H1695 V187" marker-end="url(#arrow)"/>
-<path class="line" d="M1922 372 H1847" marker-end="url(#arrow)"/>
-<path class="line" d="M2350 144 V168 H2364 V312 H2300 V333" marker-end="url(#arrow)"/>
-<path class="line" d="M1444 372 H1359" marker-end="url(#arrow)"/>
-<path class="line" d="M932 372 H855" marker-end="url(#arrow)"/>
-<path class="line" d="M436 372 H355" marker-end="url(#arrow)"/>
-<path class="line" d="M183 410 V447" marker-end="url(#arrow)"/>
-<path class="line" d="M645 410 V447" marker-end="url(#arrow)"/>
-<path class="line" d="M1145 410 V447" marker-end="url(#arrow)"/>
-<path class="line" d="M436 486 H390 V388 H355" marker-end="url(#arrow)"/>
-<path class="line" d="M1358 486 H1443" marker-end="url(#arrow)"/>
-<path class="line" d="M1846 486 H1921" marker-end="url(#arrow)"/>
-<path class="line" d="M2142 524 V535 H1392 V492 Q1404 486 1392 480 V386 H1359" marker-end="url(#arrow)"/>
-<path class="line" d="M2142 535 V545" marker-end="url(#arrow)"/>
-<text x="1066" y="103" font-size="18">No</text>
-<text x="1469" y="49" font-size="18">Yes</text>
-<text x="18" y="292" font-size="18">Open blocker → wait or approve stacking and recheck. Missing UI design → wait for the designer to attach it and clear the label. Confirm missing repo checks once.</text>
-<text x="18" y="318" font-size="18">Trivial text → branch, commit, verify and review once. Stop for a spec if behavior changes or an Important finding remains.</text>
-<text x="1940" y="316" font-size="18">Failing checks return to build.</text>
-<text x="877" y="364" font-size="18">No</text>
-<text x="372" y="364" font-size="18">Yes</text>
-<text x="658" y="437" font-size="18">No</text>
-<text x="1158" y="437" font-size="18">Yes • up to three rounds</text>
-<text x="18" y="571" font-size="18">The PR carries evidence and open findings. GitLab uses a merge request.</text>
-<text x="18" y="599" font-size="18">An orchestrator can use describe-only to get a body without pushing.</text>
+<text x="310" y="33" font-size="20">The engineer running the flow resolves technical decisions. For an epic with children, the engineer picks an unblocked child.</text>
+<rect class="atomic" x="18" y="58" width="316" height="64" rx="10" stroke-width="2"/>
+<text x="30" y="84" font-size="20" font-weight="bold">check-ready</text>
+<text x="30" y="109" font-size="18">Check blockers, gaps and UI</text>
+<rect class="human" x="536" y="58" width="450" height="64" rx="6" stroke-width="2"/>
+<text x="548" y="84" font-size="20" font-weight="bold">UI designer</text>
+<text x="548" y="109" font-size="18">Attach the UI design and clear the label</text>
+<rect class="human" x="1144" y="58" width="464" height="64" rx="6" stroke-width="2"/>
+<text x="1156" y="84" font-size="20" font-weight="bold">Engineer</text>
+<text x="1156" y="109" font-size="18">Wait for the blocker or approve stacking</text>
+<rect class="check" x="1770" y="58" width="586" height="64" rx="16" stroke-width="2"/>
+<text x="1782" y="84" font-size="20" font-weight="bold">Missing criteria or unconfirmed behavior?</text>
+<text x="1782" y="109" font-size="18">Return to build-up-spec or bug-intake</text>
+<rect class="check" x="18" y="190" width="316" height="64" rx="16" stroke-width="2"/>
+<text x="30" y="216" font-size="20" font-weight="bold">Branch setup</text>
+<text x="30" y="241" font-size="18">Start or resume the branch</text>
+<rect class="atomic" x="384" y="190" width="316" height="64" rx="10" stroke-width="2"/>
+<text x="396" y="216" font-size="20" font-weight="bold">draft-design</text>
+<text x="396" y="241" font-size="18">Assess technical design</text>
+<rect class="check" x="750" y="190" width="302" height="64" rx="16" stroke-width="2"/>
+<text x="762" y="216" font-size="20" font-weight="bold">Technical design settled?</text>
+<text x="762" y="241" font-size="18">Use draft-design verdict</text>
+<rect class="human" x="1144" y="190" width="318" height="64" rx="6" stroke-width="2"/>
+<text x="1156" y="216" font-size="20" font-weight="bold">Engineer approves design</text>
+<text x="1156" y="241" font-size="18">Resolve technical choices</text>
+<rect class="outcome" x="1512" y="190" width="366" height="64" rx="24" stroke-width="2"/>
+<text x="1524" y="216" font-size="20" font-weight="bold">Approved technical design</text>
+<text x="1524" y="241" font-size="18">Record in issue or PRD</text>
+<rect class="atomic" x="1928" y="190" width="428" height="64" rx="10" stroke-width="2"/>
+<text x="1940" y="216" font-size="20" font-weight="bold">build-issue</text>
+<text x="1940" y="241" font-size="18">Commit tests, code, ADRs and docs</text>
+<rect class="utility" x="18" y="304" width="316" height="64" rx="0" stroke-width="2"/>
+<text x="30" y="330" font-size="20" font-weight="bold">bare-clone-workflow</text>
+<text x="30" y="355" font-size="18">If bare, continue in worktree</text>
+<rect class="external" x="384" y="304" width="316" height="64" rx="10" stroke-width="2"/>
+<text x="396" y="330" font-size="20" font-weight="bold">codebase-design</text>
+<text x="396" y="355" font-size="18">Vocabulary for a new draft</text>
+<rect class="human" x="750" y="304" width="302" height="64" rx="6" stroke-width="2"/>
+<text x="762" y="330" font-size="20" font-weight="bold">Formal model?</text>
+<text x="762" y="355" font-size="18">If asked, decide and retry</text>
+<rect class="external" x="1512" y="304" width="366" height="64" rx="10" stroke-width="2"/>
+<text x="1524" y="330" font-size="20" font-weight="bold">diagnosing-bugs</text>
+<text x="1524" y="355" font-size="18">For a bug, diagnose first</text>
+<rect class="external" x="1928" y="304" width="428" height="64" rx="10" stroke-width="2"/>
+<text x="1940" y="330" font-size="20" font-weight="bold">tdd</text>
+<text x="1940" y="355" font-size="18">At agreed testing seams</text>
+<rect class="atomic" x="1928" y="450" width="428" height="64" rx="10" stroke-width="2"/>
+<text x="1940" y="476" font-size="20" font-weight="bold">verify-change</text>
+<text x="1940" y="501" font-size="18">Check criteria and collect evidence</text>
+<rect class="atomic" x="1450" y="450" width="390" height="64" rx="10" stroke-width="2"/>
+<text x="1462" y="476" font-size="20" font-weight="bold">review-change</text>
+<text x="1462" y="501" font-size="18">Review code and record findings</text>
+<rect class="check" x="938" y="450" width="414" height="64" rx="16" stroke-width="2"/>
+<text x="950" y="476" font-size="20" font-weight="bold">Important findings open?</text>
+<text x="950" y="501" font-size="18">Or a new decision implemented?</text>
+<rect class="check" x="442" y="450" width="406" height="64" rx="16" stroke-width="2"/>
+<text x="454" y="476" font-size="20" font-weight="bold">Report has evidence for HEAD?</text>
+<text x="454" y="501" font-size="18">Check even if no code changed</text>
+<rect class="atomic" x="18" y="450" width="330" height="64" rx="10" stroke-width="2"/>
+<text x="30" y="476" font-size="20" font-weight="bold">open-pr</text>
+<text x="30" y="501" font-size="18">Push and open or refresh</text>
+<rect class="atomic" x="18" y="564" width="330" height="64" rx="10" stroke-width="2"/>
+<text x="30" y="590" font-size="20" font-weight="bold">visual-pr</text>
+<text x="30" y="615" font-size="18">GitHub only, if installed</text>
+<rect class="atomic" x="442" y="564" width="406" height="64" rx="10" stroke-width="2"/>
+<text x="454" y="590" font-size="20" font-weight="bold">verify-change</text>
+<text x="454" y="615" font-size="18">Refresh final evidence</text>
+<rect class="atomic" x="938" y="564" width="414" height="64" rx="10" stroke-width="2"/>
+<text x="950" y="590" font-size="20" font-weight="bold">address-findings</text>
+<text x="950" y="615" font-size="18">Fix or explain in the ledger</text>
+<rect class="atomic" x="1450" y="564" width="390" height="64" rx="10" stroke-width="2"/>
+<text x="1462" y="590" font-size="20" font-weight="bold">verify-change</text>
+<text x="1462" y="615" font-size="18">Check fixes without evidence</text>
+<rect class="atomic" x="1928" y="564" width="428" height="64" rx="10" stroke-width="2"/>
+<text x="1940" y="590" font-size="20" font-weight="bold">review-change</text>
+<text x="1940" y="615" font-size="18">Review since previous commit</text>
+<rect class="human" x="938" y="662" width="1418" height="64" rx="6" stroke-width="2"/>
+<text x="950" y="688" font-size="20" font-weight="bold">Still open after three rounds? The engineer chooses a new approach or a PR listing the findings.</text>
+<text x="950" y="713" font-size="18">New approach → return to design and build, then allow three more rounds. Route decision requests to the design gate immediately.</text>
+<path class="line" d="M176 128 V183" marker-end="url(#arrow)"/>
+<path class="line" d="M340 90 H529" marker-end="url(#arrow)"/>
+<path class="line" d="M406 90 V140 H1376 V129" marker-end="url(#arrow)"/>
+<path class="line" d="M1376 140 H2063 V129" marker-end="url(#arrow)"/>
+<path class="line" d="M340 222 H377" marker-end="url(#arrow)"/>
+<path class="line" d="M706 222 H743" marker-end="url(#arrow)"/>
+<path class="line" d="M1058 222 H1137" marker-end="url(#arrow)"/>
+<path class="line" d="M1468 222 H1505" marker-end="url(#arrow)"/>
+<path class="line" d="M1884 222 H1921" marker-end="url(#arrow)"/>
+<path class="line" d="M901 184 V164 H2142 V183" marker-end="url(#arrow)"/>
+<path class="line" d="M176 260 V297" marker-end="url(#arrow)"/>
+<path class="line" d="M542 260 V297" marker-end="url(#arrow)"/>
+<path class="line" d="M901 260 V297" marker-end="url(#arrow)"/>
+<path class="line" d="M2142 260 V297" marker-end="url(#arrow)"/>
+<path class="line" d="M744 336 H725 V280 H668 V261" marker-end="url(#arrow)"/>
+<path class="line" d="M2050 254 V281 H1695 V297" marker-end="url(#arrow)"/>
+<path class="line" d="M1922 482 H1847" marker-end="url(#arrow)"/>
+<path class="line" d="M2350 254 V278 H2364 V422 H2300 V443" marker-end="url(#arrow)"/>
+<path class="line" d="M1444 482 H1359" marker-end="url(#arrow)"/>
+<path class="line" d="M932 482 H855" marker-end="url(#arrow)"/>
+<path class="line" d="M436 482 H355" marker-end="url(#arrow)"/>
+<path class="line" d="M183 520 V557" marker-end="url(#arrow)"/>
+<path class="line" d="M645 520 V557" marker-end="url(#arrow)"/>
+<path class="line" d="M1145 520 V557" marker-end="url(#arrow)"/>
+<path class="line" d="M436 596 H390 V498 H355" marker-end="url(#arrow)"/>
+<path class="line" d="M1358 596 H1443" marker-end="url(#arrow)"/>
+<path class="line" d="M1846 596 H1921" marker-end="url(#arrow)"/>
+<path class="line" d="M2142 634 V645 H1392 V602 Q1404 596 1392 590 V496 H1359" marker-end="url(#arrow)"/>
+<path class="line" d="M2142 645 V655" marker-end="url(#arrow)"/>
+<text x="189" y="161" font-size="18">Ready</text>
+<text x="349" y="78" font-size="18">UI missing</text>
+<text x="730" y="161" font-size="18">Open blocker</text>
+<text x="1066" y="213" font-size="18">No</text>
+<text x="1469" y="183" font-size="18">Yes</text>
+<text x="18" y="402" font-size="18">Recheck readiness after the UI designer supplies the design or the engineer approves stacking. Confirm missing repo checks once.</text>
+<text x="18" y="428" font-size="18">Trivial text → branch, commit, verify and review once. Stop for a spec if behavior changes or an Important finding remains.</text>
+<text x="1940" y="426" font-size="18">Failing checks return to build.</text>
+<text x="877" y="474" font-size="18">No</text>
+<text x="372" y="474" font-size="18">Yes</text>
+<text x="658" y="547" font-size="18">No</text>
+<text x="1158" y="547" font-size="18">Yes • up to three rounds</text>
+<text x="18" y="681" font-size="18">The PR carries evidence and open findings. GitLab uses a merge request.</text>
+<text x="18" y="709" font-size="18">An orchestrator can use describe-only to get a body without pushing.</text>
 </g>
-<g transform="translate(12 1960)">
+<g transform="translate(12 2070)">
 <rect class="flow" x="0" y="0" width="2376" height="146" rx="0" stroke-width="2"/>
 <text x="18" y="34" font-size="26" font-weight="bold">Merge and cleanup</text>
 <text x="310" y="33" font-size="20">After the team merges, optionally retire the named branch from the default worktree.</text>
@@ -366,10 +385,10 @@
 <path class="line" d="M2000 1040 V1064 H1200 V1087" marker-end="url(#arrow)"/>
 <path class="line" d="M1200 1040 V1087" marker-end="url(#arrow)"/>
 <path class="line" d="M1856 1240 V1258 H188 V1273" marker-end="url(#arrow)"/>
-<path class="line" d="M195 1924 V1953" marker-end="url(#arrow)"/>
+<path class="line" d="M195 2034 V2063" marker-end="url(#arrow)"/>
 <text x="24" y="434" font-size="18">Feature or direct idea</text>
 <text x="824" y="434" font-size="18">Bug or direct report</text>
 <text x="1624" y="434" font-size="18">Large epic or direct slicing request</text>
-<text x="12" y="2142" font-size="18">Direct entry to a spec flow runs survey-area only when needed. A corrected provisional kind can transfer between feature and bug flows once.</text>
-<text x="12" y="2173" font-size="18">External orchestrators own gates, retries and tracker access. Atomic skills return done, decision needed or blocked. Pass answers through decisions.</text>
+<text x="12" y="2252" font-size="18">Direct entry to a spec flow runs survey-area only when needed. A corrected provisional kind can transfer between feature and bug flows once.</text>
+<text x="12" y="2283" font-size="18">External orchestrators own gates, retries and tracker access. Atomic skills return done, decision needed or blocked. Pass answers through decisions.</text>
 </svg>

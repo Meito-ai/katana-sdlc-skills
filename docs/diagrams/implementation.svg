@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="660" height="580" viewBox="0 0 660 580" role="img" aria-labelledby="title summary">
-<title id="title">Implementation and review</title>
-<desc id="summary">Check dependencies and UI design before building. Verify, review and retry up to three fix rounds per approach. Escalate remaining important findings. People merge the PR.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="804" viewBox="0 0 660 804" role="img" aria-labelledby="title summary">
+<title id="title">From a ready issue to a reviewed PR</title>
+<desc id="summary">The UI designer supplies missing UI design before an issue can proceed. The engineer running implement-issue approves a technical proposal only if the design is unsettled. Build, verify and review, then allow three fix rounds per approach.</desc>
 <style>
   text { font-family: Arial, Helvetica, sans-serif; fill: #202833; }
   .canvas { fill: #fff; }
@@ -27,24 +27,44 @@
 <path class="line" d="M1 1 L10 6 L1 11"/>
 </marker></defs>
 <rect class="canvas" width="100%" height="100%"/>
-<g transform="translate(0 0)">
-<rect class="flow" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="16" y="34" font-size="23" font-weight="bold">01   Before building</text>
-<rect class="check" x="16" y="47" width="184" height="74" rx="16" stroke-width="2"/>
-<text x="28" y="77" font-size="23" font-weight="bold">Ready?</text>
-<text x="28" y="104" font-size="21">Check blockers</text>
-<path class="line" d="M206 84 h25" marker-end="url(#arrow)"/>
-<rect class="human" x="238" y="47" width="184" height="74" rx="6" stroke-width="2"/>
-<text x="250" y="77" font-size="23" font-weight="bold">Designer</text>
-<text x="250" y="104" font-size="21">If UI is missing</text>
-<path class="line" d="M428 84 h25" marker-end="url(#arrow)"/>
-<rect class="human" x="460" y="47" width="184" height="74" rx="6" stroke-width="2"/>
-<text x="472" y="77" font-size="23" font-weight="bold">You</text>
-<text x="472" y="104" font-size="21">If design open</text>
+<g transform="translate(1 1)">
+<rect class="flow" x="0" y="0" width="658" height="134" rx="0" stroke-width="2"/>
+<text x="18" y="34" font-size="23" font-weight="bold">01   check-ready   /   Can work start?</text>
+
+<rect class="check" x="15" y="47" width="240" height="74" rx="16" stroke-width="2"/>
+<text x="27" y="77" font-size="23" font-weight="bold">Ready?</text>
+<text x="27" y="104" font-size="21">Check blockers and UI</text>
+<rect class="human" x="388" y="47" width="255" height="74" rx="6" stroke-width="2"/>
+<text x="400" y="77" font-size="23" font-weight="bold">UI designer</text>
+<text x="400" y="104" font-size="21">Attach missing design</text>
+<path class="line" d="M261 84 H381" marker-end="url(#arrow)"/>
+<text x="266" y="73" font-size="18">UI missing</text>
 </g>
-<g transform="translate(0 148)">
+<g transform="translate(1 181)">
+<rect class="flow" x="0" y="0" width="658" height="134" rx="0" stroke-width="2"/>
+<text x="18" y="34" font-size="23" font-weight="bold">02   draft-design   /   Check technical design</text>
+
+<rect class="check" x="15" y="47" width="197" height="74" rx="16" stroke-width="2"/>
+<text x="27" y="77" font-size="23" font-weight="bold">Tech design</text>
+<text x="27" y="104" font-size="21">Already settled?</text>
+<rect class="human" x="270" y="47" width="173" height="74" rx="6" stroke-width="2"/>
+<text x="282" y="77" font-size="23" font-weight="bold">Engineer</text>
+<text x="282" y="104" font-size="21">Approve draft</text>
+<rect class="outcome" x="481" y="47" width="162" height="74" rx="24" stroke-width="2"/>
+<text x="493" y="77" font-size="23" font-weight="bold">Approved</text>
+<text x="493" y="104" font-size="21">Update issue</text>
+<path class="line" d="M218 84 H263" marker-end="url(#arrow)"/>
+<path class="line" d="M449 84 H474" marker-end="url(#arrow)"/>
+<text x="225" y="75" font-size="18">No</text>
+</g>
+<path class="line" d="M136 127 V174" marker-end="url(#arrow)"/>
+<path class="line" d="M115 307 V365" marker-end="url(#arrow)"/>
+<path class="line" d="M563 307 V348 H122" marker-end="url(#arrow)"/>
+<text x="149" y="164" font-size="18">Ready</text>
+<text x="126" y="332" font-size="18">Yes</text>
+<g transform="translate(0 372)">
 <rect class="flow" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="16" y="34" font-size="23" font-weight="bold">02   Build, verify and retry on failure</text>
+<text x="16" y="34" font-size="23" font-weight="bold">03   Build, verify and retry on failure</text>
 <rect class="atomic" x="16" y="47" width="184" height="74" rx="10" stroke-width="2"/>
 <text x="28" y="77" font-size="23" font-weight="bold">Build</text>
 <text x="28" y="104" font-size="21">Test first</text>
@@ -57,9 +77,9 @@
 <text x="472" y="77" font-size="23" font-weight="bold">Review</text>
 <text x="472" y="104" font-size="21">Log findings</text>
 </g>
-<g transform="translate(0 296)">
+<g transform="translate(0 520)">
 <rect class="flow" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="16" y="34" font-size="23" font-weight="bold">03   If needed, up to three fix rounds</text>
+<text x="16" y="34" font-size="23" font-weight="bold">04   If needed, up to three fix rounds</text>
 <rect class="atomic" x="16" y="47" width="184" height="74" rx="10" stroke-width="2"/>
 <text x="28" y="77" font-size="23" font-weight="bold">Fix</text>
 <text x="28" y="104" font-size="21">Act on findings</text>
@@ -72,12 +92,12 @@
 <text x="472" y="77" font-size="23" font-weight="bold">Review</text>
 <text x="472" y="104" font-size="21">Check fixes</text>
 </g>
-<g transform="translate(0 444)">
+<g transform="translate(0 668)">
 <rect class="flow" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="16" y="34" font-size="23" font-weight="bold">04   Hand off to the team</text>
+<text x="16" y="34" font-size="23" font-weight="bold">05   Hand off   /   If findings remain, decide first</text>
 <rect class="human" x="16" y="47" width="184" height="74" rx="6" stroke-width="2"/>
-<text x="28" y="77" font-size="23" font-weight="bold">You</text>
-<text x="28" y="104" font-size="21">If fixes remain</text>
+<text x="28" y="77" font-size="23" font-weight="bold">Engineer</text>
+<text x="28" y="104" font-size="21">Retry or file PR?</text>
 <path class="line" d="M206 84 h25" marker-end="url(#arrow)"/>
 <rect class="atomic" x="238" y="47" width="184" height="74" rx="10" stroke-width="2"/>
 <text x="250" y="77" font-size="23" font-weight="bold">Open PR</text>

@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="660" height="580" viewBox="0 0 660 580" role="img" aria-labelledby="title summary">
-<title id="title">Intake and specification</title>
-<desc id="summary">Intake surveys once. Feature, bug and slicing flows reuse the notes. Direct calls survey as needed. Questions and duplicates can finish here. Ready work goes to implementation.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="616" viewBox="0 0 660 616" role="img" aria-labelledby="title summary">
+<title id="title">How intake routes work that needs a spec or a breakdown</title>
+<desc id="summary">Intake surveys once and routes to one flow. A new feature needs a spec, a bug needs reproduction, and a large agreed epic needs smaller issues. Each flow reuses the survey.</desc>
 <style>
   text { font-family: Arial, Helvetica, sans-serif; fill: #202833; }
   .canvas { fill: #fff; }
@@ -27,64 +27,59 @@
 <path class="line" d="M1 1 L10 6 L1 11"/>
 </marker></defs>
 <rect class="canvas" width="100%" height="100%"/>
-<g transform="translate(0 0)">
-<rect class="flow" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="16" y="34" font-size="23" font-weight="bold">Intake   /   Survey once, then choose a route</text>
-<rect class="check" x="16" y="47" width="184" height="74" rx="16" stroke-width="2"/>
-<text x="28" y="77" font-size="23" font-weight="bold">Request</text>
-<text x="28" y="104" font-size="21">Find matches</text>
-<path class="line" d="M206 84 h25" marker-end="url(#arrow)"/>
-<rect class="atomic" x="238" y="47" width="184" height="74" rx="10" stroke-width="2"/>
-<text x="250" y="77" font-size="23" font-weight="bold">Survey</text>
-<text x="250" y="104" font-size="21">Gather notes</text>
-<path class="line" d="M428 84 h25" marker-end="url(#arrow)"/>
-<rect class="atomic" x="460" y="47" width="184" height="74" rx="10" stroke-width="2"/>
-<text x="472" y="77" font-size="23" font-weight="bold">Triage</text>
-<text x="472" y="104" font-size="21">Use readiness</text>
+<g transform="translate(1 1)">
+<rect class="flow" x="0" y="0" width="658" height="134" rx="0" stroke-width="2"/>
+<text x="18" y="34" font-size="23" font-weight="bold">intake   /   Which flow should run next?</text>
+
+<rect class="atomic" x="15" y="47" width="184" height="74" rx="10" stroke-width="2"/>
+<text x="27" y="77" font-size="23" font-weight="bold">survey-area</text>
+<text x="27" y="104" font-size="21">Gather notes</text>
+<rect class="atomic" x="237" y="47" width="184" height="74" rx="10" stroke-width="2"/>
+<text x="249" y="77" font-size="23" font-weight="bold">check-ready</text>
+<text x="249" y="104" font-size="21">Ready to build?</text>
+<rect class="atomic" x="459" y="47" width="184" height="74" rx="10" stroke-width="2"/>
+<text x="471" y="77" font-size="23" font-weight="bold">triage-request</text>
+<text x="471" y="104" font-size="21">Pick one route</text>
+<path class="line" d="M205 84 H230" marker-end="url(#arrow)"/>
+<path class="line" d="M427 84 H452" marker-end="url(#arrow)"/>
 </g>
-<g transform="translate(0 148)">
-<rect class="flow" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="16" y="34" font-size="23" font-weight="bold">Feature   /   Reuse notes</text>
-<rect class="human" x="16" y="47" width="184" height="74" rx="6" stroke-width="2"/>
-<text x="28" y="77" font-size="23" font-weight="bold">You</text>
-<text x="28" y="104" font-size="21">Set scope</text>
-<path class="line" d="M206 84 h25" marker-end="url(#arrow)"/>
-<rect class="atomic" x="238" y="47" width="184" height="74" rx="10" stroke-width="2"/>
-<text x="250" y="77" font-size="23" font-weight="bold">Draft</text>
-<text x="250" y="104" font-size="21">Set criteria</text>
-<path class="line" d="M428 84 h25" marker-end="url(#arrow)"/>
-<rect class="human" x="460" y="47" width="184" height="74" rx="6" stroke-width="2"/>
-<text x="472" y="77" font-size="23" font-weight="bold">You</text>
-<text x="472" y="104" font-size="21">Edit or publish</text>
+<g transform="translate(48 166)">
+<rect class="flow" x="0" y="0" width="611" height="135" rx="0" stroke-width="2"/>
+<text x="18" y="34" font-size="23" font-weight="bold">New feature</text>
+
+<rect class="flow" x="16" y="47" width="248" height="74" rx="0" stroke-width="2"/>
+<text x="28" y="77" font-size="23" font-weight="bold">build-up-spec</text>
+<text x="28" y="104" font-size="21">Define the feature</text>
+<rect class="outcome" x="334" y="47" width="260" height="74" rx="24" stroke-width="2"/>
+<text x="346" y="77" font-size="23" font-weight="bold">Issue or epic</text>
+<text x="346" y="104" font-size="21">Publish on approval</text>
+<path class="line" d="M270 84 H327" marker-end="url(#arrow)"/>
 </g>
-<g transform="translate(0 296)">
-<rect class="flow" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="16" y="34" font-size="23" font-weight="bold">Bug   /   Reuse notes</text>
-<rect class="atomic" x="16" y="47" width="184" height="74" rx="10" stroke-width="2"/>
-<text x="28" y="77" font-size="23" font-weight="bold">Reproduce</text>
-<text x="28" y="104" font-size="21">Gather proof</text>
-<path class="line" d="M206 84 h25" marker-end="url(#arrow)"/>
-<rect class="check" x="238" y="47" width="184" height="74" rx="16" stroke-width="2"/>
-<text x="250" y="77" font-size="23" font-weight="bold">Gaps?</text>
-<text x="250" y="104" font-size="21">Ask if needed</text>
-<path class="line" d="M428 84 h25" marker-end="url(#arrow)"/>
-<rect class="outcome" x="460" y="47" width="184" height="74" rx="24" stroke-width="2"/>
-<text x="472" y="77" font-size="23" font-weight="bold">Bug issue</text>
-<text x="472" y="104" font-size="21">Ready or held</text>
+<g transform="translate(48 323)">
+<rect class="flow" x="0" y="0" width="611" height="135" rx="0" stroke-width="2"/>
+<text x="18" y="34" font-size="23" font-weight="bold">Bug report</text>
+
+<rect class="flow" x="16" y="47" width="248" height="74" rx="0" stroke-width="2"/>
+<text x="28" y="77" font-size="23" font-weight="bold">bug-intake</text>
+<text x="28" y="104" font-size="21">Try to reproduce</text>
+<rect class="outcome" x="334" y="47" width="260" height="74" rx="24" stroke-width="2"/>
+<text x="346" y="77" font-size="23" font-weight="bold">Issue or inquiry</text>
+<text x="346" y="104" font-size="21">Record any gaps</text>
+<path class="line" d="M270 84 H327" marker-end="url(#arrow)"/>
 </g>
-<g transform="translate(0 444)">
-<rect class="flow" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="16" y="34" font-size="23" font-weight="bold">Large epic   /   Reuse notes</text>
-<rect class="atomic" x="16" y="47" width="184" height="74" rx="10" stroke-width="2"/>
-<text x="28" y="77" font-size="23" font-weight="bold">Slice</text>
-<text x="28" y="104" font-size="21">Map blockers</text>
-<path class="line" d="M206 84 h25" marker-end="url(#arrow)"/>
-<rect class="human" x="238" y="47" width="184" height="74" rx="6" stroke-width="2"/>
-<text x="250" y="77" font-size="23" font-weight="bold">You</text>
-<text x="250" y="104" font-size="21">Review slices</text>
-<path class="line" d="M428 84 h25" marker-end="url(#arrow)"/>
-<rect class="outcome" x="460" y="47" width="184" height="74" rx="24" stroke-width="2"/>
-<text x="472" y="77" font-size="23" font-weight="bold">Tickets</text>
-<text x="472" y="104" font-size="21">Blockers first</text>
+<g transform="translate(48 480)">
+<rect class="flow" x="0" y="0" width="611" height="135" rx="0" stroke-width="2"/>
+<text x="18" y="34" font-size="23" font-weight="bold">Large epic</text>
+
+<rect class="flow" x="16" y="47" width="248" height="74" rx="0" stroke-width="2"/>
+<text x="28" y="77" font-size="23" font-weight="bold">slice-spec</text>
+<text x="28" y="104" font-size="21">Propose a breakdown</text>
+<rect class="outcome" x="334" y="47" width="260" height="74" rx="24" stroke-width="2"/>
+<text x="346" y="77" font-size="23" font-weight="bold">Linked issues</text>
+<text x="346" y="104" font-size="21">Publish on approval</text>
+<path class="line" d="M270 84 H327" marker-end="url(#arrow)"/>
 </g>
+<path class="line" d="M552 126 V149 H19 V250 H41" marker-end="url(#arrow)"/>
+<path class="line" d="M19 250 V407 H41" marker-end="url(#arrow)"/>
+<path class="line" d="M19 407 V564 H41" marker-end="url(#arrow)"/>
 </svg>
