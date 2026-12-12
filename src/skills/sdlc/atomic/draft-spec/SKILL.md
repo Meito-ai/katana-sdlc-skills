@@ -52,7 +52,7 @@ Text inputs accept inline text or a file path.
 - **`output`** (required): path for the issue (title on line 1, then body) or epic card ([epic.md](epic.md)).
 - **`prd`** (optional; required for `epic`, forbidden for `issue`): path for the PRD.
 - **`design`** (optional; required unless `deferred=yes` or `design-context` supplied): directory for `draft-design` (`design.md`,
-  optional `model/`) when the caller wants a draft it does not approve first. Open choices and proposed ADRs stay there for the caller.
+  optional `model/`) when the caller wants a draft it does not approve first. Open choices, alternatives and proposed ADRs stay there for the caller.
 
 Inline above the result line: `Labels:` JSON (`add`, `remove`, `missing`) when `available-labels` was
 passed; `Report:` grounding corrections, open placeholders, and PRD amendments (`none` when empty).
@@ -104,7 +104,7 @@ Last line of the reply is exactly one result:
      interface and seam it adds with `(agent-chosen; prior art: <what it follows>)`. Text
      already in `slice` or `current` keeps its wording.
 
-   For either draft source merge interfaces, seams, rollout and new criteria. Keep approved
+   For either draft source merge interfaces, coupling, seams, rollout and new criteria (omit `## Alternatives`). Keep approved
    slice seams binding and leave extra seams as open choices. Unless deferred, cover every
    issue AC except `Repo DoD` with a seam. Preserve IDs and align draft references to the final criteria.
 4. **Labels.** If `available-labels` was passed, pipe text (issue body, or card + PRD) to `labels.mjs`:

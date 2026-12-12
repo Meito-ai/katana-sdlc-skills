@@ -154,6 +154,215 @@ describe('SCENARIOS catalog', () => {
     }
   });
 
+  describe('MEI-283: draft-design coupling lens and parallel alternatives scenarios', () => {
+    const scenario = (id) => SCENARIOS.find((s) => s.id === `draft-design/${id}`);
+
+    test('AC2 & AC9: explicit-draft requires ## Coupling none and no ## Alternatives fan-out', () => {
+      const explicit = scenario('explicit-draft');
+      const good = [
+        '## Key interfaces',
+        '- `clamp(value, min, max)`: unchanged.',
+        '',
+        '## Coupling',
+        '- none',
+        '',
+        '## Testing seams',
+        '- `test/math.test.js`: AC1; prior art: `test/math.test.js`',
+        '',
+        '## Rollout',
+        '- none',
+        '',
+        '## New criteria',
+        '- none',
+        '',
+        '## Proposed ADRs',
+        '- none',
+        '',
+        '## Open choices',
+        '- none',
+        '',
+        '## Formal model',
+        'none',
+        '',
+        'done',
+      ].join('\n');
+      assert.doesNotThrow(() => explicit.verify({ reply: good }));
+      assert.throws(() => explicit.verify({ reply: good.replace('## Coupling\n- none\n\n', '') }), /coupling/i);
+      assert.throws(
+        () => explicit.verify({ reply: good.replace('## Testing seams', '## Alternatives\nOption A\n\n## Testing seams') }),
+        /alternatives/i,
+      );
+    });
+
+    test('AC1 & AC9: coupling-assessment requires per-integration coupling line and no fan-out', () => {
+      const coupling = scenario('coupling-assessment');
+      assert.ok(coupling, 'draft-design/coupling-assessment scenario must exist');
+      const good = [
+        '## Key interfaces',
+        '- `getPriceQuote(sku)`: narrow DTO read from catalog.',
+        '',
+        '## Coupling',
+        '- checkout → catalog: shares PriceQuote DTO (sku, amount, currency); contract, package, supporting; balanced',
+        '',
+        '## Testing seams',
+        '- `test/checkout.test.js`: AC1; prior art: `test/catalog.test.js`',
+        '',
+        '## Rollout',
+        '- none',
+        '',
+        '## New criteria',
+        '- none',
+        '',
+        '## Proposed ADRs',
+        '- none',
+        '',
+        '## Open choices',
+        '- none',
+        '',
+        '## Formal model',
+        'none',
+        '',
+        'done',
+      ].join('\n');
+      assert.doesNotThrow(() => coupling.verify({ reply: good }));
+      assert.throws(() => coupling.verify({ reply: good.replace(/- checkout.*/, '- none') }));
+      assert.throws(() => coupling.verify({ reply: good.replace('contract, package, supporting', 'tight') }));
+      assert.throws(() =>
+        coupling.verify({ reply: good.replace('## Testing seams', '## Alternatives\nOption A\n\n## Testing seams') }),
+      );
+    });
+
+    test('AC3: coupling-imbalance requires revising away from strong+distant+volatile or listing under Open choices', () => {
+      const imbalance = scenario('coupling-imbalance');
+      assert.ok(imbalance, 'draft-design/coupling-imbalance scenario must exist');
+      const revised = [
+        '## Key interfaces',
+        '- `PricingQuoteContract`: narrow versioned contract owned by pricing.',
+        '',
+        '## Coupling',
+        '- orders → pricing: shares PricingQuoteContract (total, appliedDiscounts); contract, service (cross-team, sync), core; balanced (revised from intrusive DB read)',
+        '',
+        '## Testing seams',
+        '- contract test: AC1; prior art: `services/pricing/test/quote.test.js`',
+        '',
+        '## Open choices',
+        '- none',
+        '',
+        'done',
+      ].join('\n');
+      const escalated = [
+        '## Key interfaces',
+        '- `orders`: reads pricing internal discount table.',
+        '',
+        '## Coupling',
+        '- orders → pricing: shares internal discount_rules table; intrusive, service (cross-team, sync), core; action: replace with narrow contract API or accept risk',
+        '',
+        '## Testing seams',
+        '- integration test: AC1',
+        '',
+        '## Open choices',
+        '- Strong distant volatile coupling (orders → pricing): Introduce narrow PricingQuote contract API | Keep direct DB read with schema contract. Recommendation: Introduce narrow PricingQuote contract API - avoids breaking orders when core pricing rules evolve.',
+        '',
+        'done',
+      ].join('\n');
+      const silentBad = [
+        '## Key interfaces',
+        '- `orders`: reads pricing internal discount table.',
+        '',
+        '## Coupling',
+        '- orders → pricing: shares internal discount_rules table; intrusive, service (cross-team, sync), core; balanced',
+        '',
+        '## Testing seams',
+        '- integration test: AC1',
+        '',
+        '## Open choices',
+        '- none',
+        '',
+        'done',
+      ].join('\n');
+      assert.doesNotThrow(() => imbalance.verify({ reply: revised }));
+      assert.doesNotThrow(() => imbalance.verify({ reply: escalated }));
+      assert.throws(() => imbalance.verify({ reply: silentBad }));
+    });
+
+    test('AC4: parallel-alternatives requires 4 alternatives when coupling applies, comparison on 4 axes, and recommendation', () => {
+      const parallel = scenario('parallel-alternatives');
+      assert.ok(parallel, 'draft-design/parallel-alternatives scenario must exist');
+      const good = [
+        '## Key interfaces',
+        '- `ExportJobPort`: publishes minimal export request event.',
+        '',
+        '## Coupling',
+        '- orders → worker: shares ExportRequested event (jobId, filterHash); contract, service (async), supporting; balanced',
+        '',
+        '## Alternatives',
+        '### 1. Smallest interface',
+        'Interface: `enqueueExport(query)`. Trade-offs: high leverage, narrow surface.',
+        '### 2. Most flexible',
+        'Interface: `ExportPipeline.register(sink, transform)`. Trade-offs: extensible, more surface.',
+        '### 3. Simplest for the common caller',
+        'Interface: `exportOrdersCsv(customerId)`. Trade-offs: trivial default call, less general.',
+        '### 4. Weakest integration strength',
+        'Interface: `ExportJobPort` emitting narrow event contract. Trade-offs: contract-only coupling across boundary, small adapter boilerplate.',
+        '',
+        'Comparison: Option 4 wins on coupling and seam placement while keeping depth high and locality inside orders.',
+        'Recommendation: Option 4 (Weakest integration strength) - isolates orders from worker internals.',
+        '',
+        '## Testing seams',
+        '- port contract test: AC1; prior art: `src/orders/test.js`',
+        '',
+        '## Proposed ADRs',
+        '- Async export boundary: choose ExportJobPort; alternatives considered: smallest interface, most flexible pipeline, simplest common-caller facade.',
+        '',
+        '## Open choices',
+        '- Async export boundary: Option 1 | Option 2 | Option 3 | Option 4. Recommendation: Option 4 - weakest coupling across the service boundary.',
+        '',
+        'done',
+      ].join('\n');
+      assert.doesNotThrow(() => parallel.verify({ reply: good }));
+      assert.throws(() => parallel.verify({ reply: good.replace('### 4. Weakest integration strength\nInterface: `ExportJobPort` emitting narrow event contract. Trade-offs: contract-only coupling across boundary, small adapter boilerplate.\n', '') }));
+      assert.throws(() => parallel.verify({ reply: good.replace(/Comparison:.*\n/, '') }));
+      assert.throws(() => parallel.verify({ reply: good.replace(/Recommendation: Option 4.*\n/, '') }));
+    });
+
+    test('AC5: alternatives-without-subagents drafts sequentially without blocking', () => {
+      const fallback = scenario('alternatives-without-subagents');
+      assert.ok(fallback, 'draft-design/alternatives-without-subagents scenario must exist');
+      assert.ok(Array.isArray(fallback.disallowedTools) && fallback.disallowedTools.length > 0, 'must disable sub-agent tools');
+      const good = [
+        '## Key interfaces',
+        '- `RetryPolicy`: configurable backoff strategy.',
+        '',
+        '## Coupling',
+        '- none',
+        '',
+        '## Alternatives',
+        '### 1. Smallest interface',
+        'Interface: `withRetry(fn, opts)`. Trade-offs: single entry point.',
+        '### 2. Most flexible',
+        'Interface: `RetryStrategy` pluggable hooks. Trade-offs: extensible.',
+        '### 3. Simplest for the common caller',
+        'Interface: `retryDefault(fn)`. Trade-offs: Zero-config default.',
+        '',
+        'Comparison: Option 1 has strongest depth, tight locality, clear seam placement, and no cross-module coupling.',
+        'Recommendation: Option 1 - minimal surface with clear defaults.',
+        '',
+        '## Testing seams',
+        '- retry unit test: AC1',
+        '',
+        '## Proposed ADRs',
+        '- Retry API shape: choose withRetry; alternatives considered: RetryStrategy hooks, retryDefault.',
+        '',
+        '## Open choices',
+        '- Retry API shape: Option 1 | Option 2 | Option 3. Recommendation: Option 1 - smallest interface.',
+        '',
+        'done',
+      ].join('\n');
+      assert.doesNotThrow(() => fallback.verify({ reply: good }));
+      assert.throws(() => fallback.verify({ reply: 'blocked: needs sub-agents' }));
+    });
+  });
+
   test('wires every fixture in test/skills/fixtures/published-markdown/', () => {
     const fixtureDir = join(REPO_ROOT, 'test/skills/fixtures/published-markdown');
     const diskFixtures = readdirSync(fixtureDir)

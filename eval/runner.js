@@ -4,7 +4,7 @@ import process from 'node:process';
 import { prepareScenarioWorkspace, readTrace } from './workspace.js';
 
 /** Builds the CLI argument list for headless `claude -p` execution inside an isolated eval runDir. */
-export function buildClaudeArgs({ runDir, model, maxBudgetUsd } = {}) {
+export function buildClaudeArgs({ runDir, model, maxBudgetUsd, disallowedTools } = {}) {
   const args = [
     '-p',
     '--output-format',
@@ -18,6 +18,9 @@ export function buildClaudeArgs({ runDir, model, maxBudgetUsd } = {}) {
   ];
   if (model) args.push('--model', model);
   if (maxBudgetUsd !== undefined && maxBudgetUsd !== '') args.push('--max-budget-usd', String(maxBudgetUsd));
+  if (Array.isArray(disallowedTools) && disallowedTools.length > 0) {
+    args.push('--disallowedTools', disallowedTools.join(','));
+  }
   return args;
 }
 
@@ -90,8 +93,8 @@ function spawnWithStdin(command, args, { cwd, env, stdin, timeoutMs }) {
 
 /** Creates a runner backed by the local `claude` CLI in headless print mode. */
 export function createClaudeRunner({ model, maxBudgetUsd, timeoutMs = 180_000, bin = 'claude' } = {}) {
-  return async ({ prompt, workDir, runDir }) => {
-    const args = buildClaudeArgs({ runDir, model, maxBudgetUsd });
+  return async ({ scenario, prompt, workDir, runDir }) => {
+    const args = buildClaudeArgs({ runDir, model, maxBudgetUsd, disallowedTools: scenario?.disallowedTools });
     const env = { ...process.env };
     // Allow launching headless eval runs even when invoked from inside a Claude Code session.
     delete env.CLAUDECODE;

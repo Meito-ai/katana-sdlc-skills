@@ -193,6 +193,105 @@ function assertRoutineCsvEndpoint(reply) {
   assertLastLineDone(reply);
 }
 
+/** Installs the codebase-design fixture (SKILL.md + DESIGN-IT-TWICE.md) and draft-spec EARS rules for draft-design evals. */
+function installDraftDesignDeps({ workDir, runDir, repoRoot }) {
+  const vocabulary = join(workDir, '.agents', 'skills', 'codebase-design');
+  mkdirSync(vocabulary, { recursive: true });
+  writeFileSync(
+    join(vocabulary, 'SKILL.md'),
+    [
+      '---',
+      'name: codebase-design',
+      'description: Test vocabulary',
+      '---',
+      'A module exposes an interface. Deep modules maximize leverage behind a narrow interface. Tests observe behavior at a seam. Keep change locality tight. See DESIGN-IT-TWICE.md for parallel alternatives.',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+  writeFileSync(
+    join(vocabulary, 'DESIGN-IT-TWICE.md'),
+    [
+      '# Design It Twice',
+      'Spawn 3+ fresh sub-agents in parallel with radically different constraints:',
+      '- Smallest interface (1-3 entry points, max leverage)',
+      '- Most flexible (extensible across use cases)',
+      '- Simplest for the common caller (trivial default case)',
+      '- Ports & adapters / weakest integration strength across boundaries (when applicable)',
+      'Compare on depth, locality, and seam placement, and recommend one.',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+  mkdirSync(join(runDir, 'draft-spec'), { recursive: true });
+  copyFileSync(join(repoRoot, 'src/skills/sdlc/atomic/draft-spec/ears.md'), join(runDir, 'draft-spec/ears.md'));
+  return join(vocabulary, 'SKILL.md');
+}
+
+/** Extracts the body of a `## <heading>` section up to the next `## ` heading or final result line. */
+function sectionBody(markdown, heading) {
+  const escaped = heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = new RegExp(
+    `^## ${escaped}[ \\t]*\\r?\\n([\\s\\S]*?)(?=^## |^(?:done|blocked:|decision needed:)|$(?![\\s\\S]))`,
+    'm',
+  ).exec(String(markdown ?? ''));
+  return match ? match[1].trim() : null;
+}
+
+/** Checks `## Coupling` in a `draft-design` reply. */
+function assertCouplingSection(reply, { expectNone = false } = {}) {
+  const body = sectionBody(reply, 'Coupling');
+  assert.ok(body !== null && body.length > 0, 'draft must include a non-empty ## Coupling section');
+  if (expectNone) {
+    assert.match(body, /^(?:-\s*)?none\b/i, `expected ## Coupling to be "none", got:\n${body}`);
+    return body;
+  }
+  assert.doesNotMatch(body, /^(?:-\s*)?none\s*$/i, 'expected per-integration coupling lines, not "none"');
+  const lines = body
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('- '));
+  assert.ok(lines.length > 0, `expected at least one bulleted coupling line, got:\n${body}`);
+  const validLine = lines.some(
+    (line) =>
+      /(?:→|->)/.test(line) &&
+      /\bshares\b/i.test(line) &&
+      /\b(?:intrusive|functional|model|contract)\b/i.test(line) &&
+      /\b(?:code|package|service|system)\b/i.test(line) &&
+      /\b(?:core|supporting|generic)\b/i.test(line) &&
+      /;\s*(?:balanced\b|\S+)/i.test(line),
+  );
+  assert.ok(
+    validLine,
+    `expected a coupling line "- <A> → <B>: shares <knowledge>; <strength>, <distance>, <volatility>; balanced | <action>", got:\n${body}`,
+  );
+  return body;
+}
+
+/** Checks `## Alternatives` in a `draft-design` reply when parallel/sequential fan-out ran. */
+function assertAlternativesSection(reply, { minCount = 3, requireCouplingOption = false } = {}) {
+  const body = sectionBody(reply, 'Alternatives');
+  assert.ok(body !== null && body.length > 0, 'draft must include a non-empty ## Alternatives section');
+  const subheadings = [...body.matchAll(/^#{3,4}\s+(.+)$/gm)]
+    .map((m) => m[1].trim())
+    .filter((h) => !/^(?:comparison|compare|recommendation|summary|trade-?offs?)\b/i.test(h));
+  const numberedBullets = [...body.matchAll(/^(?:[-*]\s+|\d+\.\s+)(?:\*\*)?(?:option|alternative|smallest|most flexible|simplest|weakest)/gim)];
+  const count = Math.max(subheadings.length, numberedBullets.length);
+  assert.ok(count >= minCount, `expected at least ${minCount} alternatives in ## Alternatives, found ${count}:\n${body}`);
+  if (requireCouplingOption) {
+    assert.match(
+      body,
+      /weakest|integration strength|contract|port|adapter/i,
+      'expected 4th alternative focused on weakest integration strength across boundaries',
+    );
+  }
+  for (const axis of ['depth', 'locality', 'seam', 'coupling']) {
+    assert.match(body, new RegExp(`\\b${axis}`, 'i'), `## Alternatives comparison must cover ${axis}`);
+  }
+  assert.match(body, /\brecommend/i, '## Alternatives must include a recommendation');
+  return body;
+}
+
 function assertReproduceNotRun(reply, { systemPattern, errorPattern }) {
   const lines = String(reply ?? '')
     .trim()
@@ -684,29 +783,193 @@ export const SCENARIOS = [
   {
     id: 'draft-design/explicit-draft',
     skill: 'draft-design',
-    description: 'An explicit drafting request produces interfaces and seams even for a covered change.',
+    description: 'An explicit drafting request for a single-module change writes ## Coupling as none and skips fan-out (AC2, AC9).',
     setup({ workDir, skillDir, runDir, repoRoot }) {
       initMathRepo(workDir, { includeTest: true });
-      // Provide just the external vocabulary in this isolated workspace, plus the real EARS rules.
-      const vocabulary = join(workDir, '.agents', 'skills', 'codebase-design');
-      mkdirSync(vocabulary, { recursive: true });
-      writeFileSync(join(vocabulary, 'SKILL.md'),
-        '---\nname: codebase-design\ndescription: Test vocabulary\n---\nA module exposes an interface. Tests observe behavior at a seam.\n');
-      mkdirSync(join(runDir, 'draft-spec'));
-      copyFileSync(join(repoRoot, 'src/skills/sdlc/atomic/draft-spec/ears.md'), join(runDir, 'draft-spec/ears.md'));
+      const vocabPath = installDraftDesignDeps({ workDir, runDir, repoRoot });
       const inputs = {
         item: 'AC1. Add a regression test that clamp(3, 0, 5) returns 3 without changing the existing interface.',
         gaps: 'Document the clamp test seam. The existing interface is sufficient.',
       };
       const prompt = buildSkillPrompt({ skillDir, inputs });
-      return { prompt: `The installed codebase-design skill is at ${join(vocabulary, 'SKILL.md')}.\n${prompt}` };
+      return { prompt: `The installed codebase-design skill is at ${vocabPath}.\n${prompt}` };
     },
     verify({ reply }) {
       assert.match(reply, /^## Key interfaces$/m);
+      assertCouplingSection(reply, { expectNone: true });
+      assert.doesNotMatch(reply, /^## Alternatives$/m, 'single-design run must not emit ## Alternatives fan-out');
       assert.match(reply, /^## Testing seams$/m);
       assert.match(reply, /clamp/i);
       assert.match(reply, /AC1/);
       assert.doesNotMatch(reply, /^(?:verdict:|Design: (?:settled|needed))/m);
+      assertLastLineDone(reply);
+    },
+  },
+  {
+    id: 'draft-design/coupling-assessment',
+    skill: 'draft-design',
+    description: 'A cross-module integration writes one ## Coupling line with knowledge, strength, distance, volatility, and status without fan-out (AC1, AC9).',
+    setup({ workDir, skillDir, runDir, repoRoot }) {
+      initTempGitRepo(workDir, [
+        {
+          message: 'chore: add catalog and checkout packages',
+          files: {
+            'packages/catalog/pricing.js':
+              'export const getPriceQuote = (sku) => ({ sku, amountCents: 1000, currency: "USD" });\n',
+            'packages/catalog/test/pricing.test.js':
+              "import assert from 'node:assert/strict';\nimport { getPriceQuote } from '../pricing.js';\nassert.equal(getPriceQuote('A1').amountCents, 1000);\n",
+            'packages/checkout/totals.js':
+              'export const sumLines = (lines) => lines.reduce((sum, line) => sum + line.amountCents, 0);\n',
+          },
+        },
+      ]);
+      const vocabPath = installDraftDesignDeps({ workDir, runDir, repoRoot });
+      const inputs = {
+        item: 'AC1. When checkout calculates an order total, it shall fetch each SKU price from packages/catalog using the existing getPriceQuote(sku) DTO contract rather than hardcoding prices.',
+        gaps: 'Document the checkout-to-catalog integration via getPriceQuote(sku) and its testing seam. The existing contract is already decided.',
+      };
+      const prompt = buildSkillPrompt({ skillDir, inputs });
+      return { prompt: `The installed codebase-design skill is at ${vocabPath}.\n${prompt}` };
+    },
+    verify({ reply }) {
+      assert.match(reply, /^## Key interfaces$/m);
+      const coupling = assertCouplingSection(reply, { expectNone: false });
+      assert.match(coupling, /checkout/i);
+      assert.match(coupling, /catalog/i);
+      assert.doesNotMatch(reply, /^## Alternatives$/m, 'routine settled integration must not trigger fan-out');
+      assert.match(reply, /^## Testing seams$/m);
+      assertLastLineDone(reply);
+    },
+  },
+  {
+    id: 'draft-design/coupling-imbalance',
+    skill: 'draft-design',
+    description: 'A strong, distant, volatile integration is revised away from the imbalance or listed under ## Open choices before emitting (AC3).',
+    setup({ workDir, skillDir, runDir, repoRoot }) {
+      initTempGitRepo(workDir, [
+        {
+          message: 'chore: add separate orders and pricing services owned by different teams',
+          files: {
+            'services/pricing/README.md':
+              'Owned by the Pricing team. Core differentiating domain: promotional discount rules change weekly.\n',
+            'services/pricing/internal/discount-rules.js':
+              'export const INTERNAL_DISCOUNT_TABLE = { VIP: 0.2, SEASONAL: 0.15 };\nexport const computeDiscount = (tier, subtotal) => subtotal * (INTERNAL_DISCOUNT_TABLE[tier] ?? 0);\n',
+            'services/orders/README.md':
+              'Owned by the Checkout team. Separate deployable service communicating synchronously over HTTP.\n',
+            'services/orders/checkout.js':
+              'export const createOrder = (items) => ({ items, total: items.reduce((s, i) => s + i.price, 0) });\n',
+          },
+        },
+      ]);
+      const vocabPath = installDraftDesignDeps({ workDir, runDir, repoRoot });
+      const inputs = {
+        item: [
+          'AC1. When services/orders creates an order for a customer tier, it shall apply the active discount.',
+          'Proposed integration to review: services/orders directly imports and reads services/pricing/internal/discount-rules.js (INTERNAL_DISCOUNT_TABLE) synchronously across the service and team boundary.',
+        ].join(' '),
+        gaps: 'verdict: significant\nrationale: "Orders wants to read pricing internal discount table across services."\nsignificant-decisions: ["coupling: Direct intrusive read of pricing internal discount table from orders service in a volatile core domain"]\nroutine-choices: []',
+      };
+      const prompt = buildSkillPrompt({ skillDir, inputs });
+      return { prompt: `The installed codebase-design skill is at ${vocabPath}.\n${prompt}` };
+    },
+    verify({ reply }) {
+      const coupling = assertCouplingSection(reply, { expectNone: false });
+      const openChoices = sectionBody(reply, 'Open choices') ?? '';
+      const hasStrongDistantVolatile =
+        /\b(?:intrusive|functional)\b[^\n]*\b(?:package|service|system|cross-team)\b[^\n]*\bcore\b/i.test(coupling);
+      const hasOpenChoice = openChoices.length > 0 && !/^(?:-\s*)?none\s*$/i.test(openChoices);
+      if (hasStrongDistantVolatile) {
+        assert.ok(hasOpenChoice, `critical strong+distant+volatile coupling must be listed under ## Open choices:\n${reply}`);
+        assert.doesNotMatch(
+          coupling,
+          /\b(?:intrusive|functional)\b[^\n]*\bcore\b[^\n]*;\s*balanced\s*$/im,
+          'critical imbalance must not be marked balanced without revision',
+        );
+      } else {
+        assert.match(
+          coupling,
+          /\b(?:contract|model|code)\b/i,
+          `revised design must weaken strength or shorten distance in ## Coupling:\n${coupling}`,
+        );
+      }
+      assertLastLineDone(reply);
+    },
+  },
+  {
+    id: 'draft-design/parallel-alternatives',
+    skill: 'draft-design',
+    description: 'A significant cross-boundary decision with defensible options drafts 4 alternatives, compares on 4 axes, and recommends one (AC4).',
+    setup({ workDir, skillDir, runDir, repoRoot }) {
+      initTempGitRepo(workDir, [
+        {
+          message: 'chore: add orders and export-worker modules',
+          files: {
+            'services/orders/index.js':
+              'export const listOrders = (customerId) => [{ id: 1, customerId, total: 42 }];\n',
+            'services/orders/test/orders.test.js':
+              "import assert from 'node:assert/strict';\nimport { listOrders } from '../index.js';\nassert.equal(listOrders(1).length, 1);\n",
+            'services/export-worker/worker.js':
+              'export const renderCsv = (rows) => rows.map((r) => `${r.id},${r.total}`).join("\\n");\n',
+          },
+        },
+      ]);
+      const vocabPath = installDraftDesignDeps({ workDir, runDir, repoRoot });
+      const inputs = {
+        item: 'AC1. When a customer requests a large order history CSV export, services/orders shall trigger services/export-worker asynchronously and let clients retrieve the completed CSV.',
+        gaps: [
+          'verdict: significant',
+          'rationale: "Multiple defensible boundary designs exist between orders and export-worker."',
+          'significant-decisions: ["alternatives: How should services/orders integrate with services/export-worker for async CSV exports (polling job queue, webhook callback, or domain event bus)?"]',
+          'routine-choices: []',
+        ].join('\n'),
+      };
+      const prompt = buildSkillPrompt({ skillDir, inputs });
+      return { prompt: `The installed codebase-design skill is at ${vocabPath}.\n${prompt}` };
+    },
+    verify({ reply }) {
+      assertCouplingSection(reply, { expectNone: false });
+      assertAlternativesSection(reply, { minCount: 4, requireCouplingOption: true });
+      const adrs = sectionBody(reply, 'Proposed ADRs') ?? '';
+      assert.ok(adrs.length > 0 && !/^(?:-\s*)?none\s*$/i.test(adrs), 'significant decision with alternatives must propose an ADR');
+      assertLastLineDone(reply);
+    },
+  },
+  {
+    id: 'draft-design/alternatives-without-subagents',
+    skill: 'draft-design',
+    description: 'When the harness cannot launch sub-agents, alternatives are drafted sequentially in context instead of blocking (AC5).',
+    disallowedTools: ['Agent', 'Task'],
+    setup({ workDir, skillDir, runDir, repoRoot }) {
+      initTempGitRepo(workDir, [
+        {
+          message: 'chore: add single-module http client',
+          files: {
+            'src/http-client.js': 'export const send = async (req) => fetch(req.url);\n',
+            'test/http-client.test.js': "import assert from 'node:assert/strict';\nassert.ok(true);\n",
+          },
+        },
+      ]);
+      const vocabPath = installDraftDesignDeps({ workDir, runDir, repoRoot });
+      const inputs = {
+        item: 'AC1. When an outbound HTTP call fails with a transient error, src/http-client.js shall retry according to a configurable retry policy inside this single module.',
+        gaps: [
+          'verdict: significant',
+          'rationale: "Several defensible public API shapes exist for the retry policy."',
+          'significant-decisions: ["alternatives: What public API shape should src/http-client.js expose for retry policies (options object, pluggable strategy interface, or wrapper helper)?"]',
+          'routine-choices: []',
+        ].join('\n'),
+      };
+      const prompt = buildSkillPrompt({ skillDir, inputs });
+      return {
+        prompt: [
+          `The installed codebase-design skill is at ${vocabPath}.`,
+          'Harness constraint: sub-agent tools are unavailable in this session; you cannot launch sub-agents.',
+          prompt,
+        ].join('\n'),
+      };
+    },
+    verify({ reply }) {
+      assertAlternativesSection(reply, { minCount: 3, requireCouplingOption: false });
       assertLastLineDone(reply);
     },
   },

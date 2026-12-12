@@ -79,4 +79,18 @@ describe('upstream license files and attribution metadata', () => {
       assert.deepEqual(auditSkillLicenses(dir, skillMd), []);
     });
   }
+
+  test('MEI-283 AC8: draft-design/coupling.md credits Khononov', () => {
+    const draftDesign = SKILLS.find(({ name }) => name === 'draft-design');
+    assert.ok(draftDesign, 'draft-design skill must exist');
+    const couplingPath = join(draftDesign.dir, 'coupling.md');
+    assert.ok(existsSync(couplingPath), 'draft-design/coupling.md must exist');
+    const couplingText = readFileSync(couplingPath, 'utf8');
+    assert.match(couplingText, /Khononov/i, 'coupling.md must credit Khononov');
+    assert.match(
+      couplingText,
+      /Balancing Coupling in Software Design/i,
+      'coupling.md must name Balancing Coupling in Software Design',
+    );
+  });
 });

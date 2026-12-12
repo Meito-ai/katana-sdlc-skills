@@ -49,4 +49,11 @@ describe('skill vocabulary and retired-label bans', () => {
       assert.deepEqual(offenders, []);
     });
   }
+
+  test('MEI-283 AC8: no published skill references or copies CC BY-NC-SA vladikk/modularity', () => {
+    const offenders = filesUnder(join(REPO_ROOT, 'src'))
+      .filter(({ text }) => /vladikk\/modularity|CC BY-NC-SA/i.test(text))
+      .map(({ path }) => path);
+    assert.deepEqual(offenders, []);
+  });
 });

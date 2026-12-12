@@ -20,7 +20,7 @@ Your runner supplies these bindings. The skills won't infer them from a director
 | --- | --- |
 | `check-ready` | Pass `item` and any `prd` or `blockers` inline. Read the report in the reply. |
 | `triage-tech-design` | Pass requirements or a published `item` and any `adr-conventions`. Read the YAML report. A `routine` verdict needs no Engineer. |
-| `draft-design` | For a `significant` verdict, pass the same `item` and the report as `gaps`. Route the draft to an Engineer for approval. |
+| `draft-design` | For a `significant` verdict, pass the same `item` and the report as `gaps`. Route the draft (including `## Alternatives` when present) to an Engineer; save `## Coupling` alongside interfaces, omit `## Alternatives` on save, and record rejected options in proposed ADRs. |
 | `build-issue` | Pass the issue as `issue`, the repo commands as `checks` and any approved `design`. Keep the build report inline. |
 | `verify-change` | Set `output` to `<run>/verify-change.md`. To collect evidence, pass both `criteria` and an `evidence` directory. |
 | `review-change` | Pass `base`, the verification path and the issue. Set `output` to `<run>/review-change-0.md` and save the reviewed commit. |

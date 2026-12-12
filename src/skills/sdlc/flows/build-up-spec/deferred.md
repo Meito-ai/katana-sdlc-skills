@@ -42,10 +42,12 @@ Run `draft-design` with `item` (numbered requirements and any prior design), `le
 `gaps` (the assessment), `decisions` and available `prd`, `area-notes`, `adrs`, `tool`
 (from `Formal model:`). With a yes model answer pass `model=<tmp>/model/`.
 On `decision needed` return to grilling, record the formal model answer and rerun.
-On `blocked` stop. Show the draft, test coverage, proposed ADRs, model results and open
-choices. Resolve choices with the Engineer or delegate in grilling, append answers to
-`decisions` and redraft. Resolve any counterexamples before approval. Require explicit
-Engineer approval of the final draft in grilling before using it as `design-context`.
+On `blocked` stop. Show the draft, `## Alternatives` (with recommendation, when present), `## Coupling`,
+test coverage, proposed ADRs, model results and open choices. Resolve choices with the Engineer or
+delegate in grilling, append answers (recording rejected alternatives) to `decisions` and redraft so the
+chosen design becomes the draft and rejected alternatives appear as alternatives considered in
+`## Proposed ADRs`. Resolve any counterexamples before approval. Require explicit Engineer approval of
+the final draft in grilling before using it as `design-context`.
 A material edit invalidates that approval. Reassess the change before publication.
 
 ## After deferral

@@ -89,7 +89,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   buildable).
 
 ## [`draft-spec`](../src/skills/sdlc/atomic/draft-spec)
-<!-- stamp: edd57a59a506 -->
+<!-- stamp: e0f2087363ca -->
 
 - **Inputs** · Pass **`level`** (`issue` or `epic`) and **`decisions`**. Add `area-notes`,
   `restatement`, supporting file paths in `sources`, an existing card or issue in `current` and
@@ -111,6 +111,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
     `model/` files. Nobody has approved that draft, so each interface and seam it adds ends
     `(agent-chosen; prior art: …)`.
 
+  Merges `## Coupling` alongside interfaces or implementation decisions and omits `## Alternatives`.
   Pass `available-labels` for inline `Labels:` JSON with additions, removals and missing labels.
   Read `Report:` for corrections, gaps and PRD amendments before `done: <output>`.
 - **Decision** · Which of two bug severities applies, or should the design have a formal model?
@@ -136,18 +137,26 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   to receive `done: <output>`.
 
 ## [`draft-design`](../src/skills/sdlc/atomic/draft-design)
-<!-- stamp: 523f23fcd23e -->
+<!-- stamp: 5a41e1ac6ff0 -->
 
 - **Inputs** · Pass **`item`**, with `level` of `issue` (default) or `epic`. Add `prd`, `area-notes`,
   `adrs` paths, `decisions`, the assessment as `gaps` and modeling `tool` (default TLA+).
-- **Output** · The draft includes interfaces, test boundaries, rollout, new criteria, proposed
-  ADRs and open choices. Expect the draft inline before `done` or pass `output` to receive
-  `done: <output>`. A `yes` model answer requires a `model` directory for the formal specification,
-  checker files and `report.md`.
+- **Output** · The draft includes interfaces, `## Coupling` (one line per cross-module integration
+  judged by `coupling.md` on strength, distance and volatility, or `none`; critical strong, distant
+  and volatile imbalances are revised or listed under `## Open choices`), optional `## Alternatives`,
+  test boundaries, rollout, new criteria, proposed ADRs (with rejected alternatives as alternatives
+  considered) and open choices. When `gaps` holds an unsettled significant decision with two or more
+  defensible options, the skill runs at most one DESIGN-IT-TWICE fan-out (three parallel sub-agents,
+  or four when the coupling lens applies; sequential in context when sub-agents are unavailable),
+  compares them in `## Alternatives` on depth, locality, seam placement and coupling, and recommends
+  one (`## Alternatives` is shown at the gate and not saved; omitted when no fan-out runs). Expect
+  the draft inline before `done` or pass `output` to receive `done: <output>`. A `yes` model answer
+  requires a `model` directory for the formal specification, checker files and `report.md`.
 - **Decision** · Generate a formal model of this design? This arises when testing alone cannot
   adequately cover invariants and no model answer exists.
 - **Blocked** · `missing model`, `missing codebase-design` or `no checker for <tool>`.
-- **Dependency** · Installs `codebase-design` from `mattpocock/skills` at `^1.3.2`.
+- **Dependency** · Installs `codebase-design` from `mattpocock/skills` at `^1.3.2`. `coupling.md`
+  credits Khononov's *Balancing Coupling in Software Design*.
 
 ## [`outcome-framing`](../src/skills/sdlc/atomic/outcome-framing)
 <!-- stamp: d600d2f94337 -->

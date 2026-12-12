@@ -1,6 +1,6 @@
 ---
 name: draft-design
-description: "Draft interfaces, testing seams, rollout, criteria, proposed ADRs and optional formal models for an issue or epic when technical design is requested."
+description: "Draft interfaces, coupling, alternatives, testing seams, rollout, criteria, proposed ADRs and optional formal models for an issue or epic when technical design is requested."
 metadata:
   requires: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/engineering/codebase-design"
 ---
@@ -13,9 +13,10 @@ an existing interface or regression seam.
 
 ## Requirements
 
-- **`codebase-design`** from `mattpocock/skills` >= v1.3.2, whose vocabulary the draft uses (modules,
-  interfaces, depth, seams). This skill's `apm.yml` declares it, but a repo pinning `mattpocock/skills`
-  keeps its own pin and subset silently: when needed for drafting but absent, end `blocked: missing codebase-design`.
+- **`codebase-design`** from `mattpocock/skills` >= v1.3.2, whose vocabulary (modules, interfaces, depth,
+  seams) and `DESIGN-IT-TWICE.md` pattern the draft uses. This skill's `apm.yml` declares it, but a repo
+  pinning `mattpocock/skills` keeps its own pin and subset silently: when needed for drafting but absent,
+  end `blocked: missing codebase-design`.
 
 ## Inputs
 
@@ -96,9 +97,37 @@ invariants tests can't cover well. When it does and `decisions` holds no model a
 
 ### 4. Draft
 
+#### Parallel alternatives (at most one fan-out per run)
+
+Only when `gaps` holds a significant decision with two or more defensible options not already settled in
+`decisions`: run one fan-out for the primary decision using `codebase-design`'s `DESIGN-IT-TWICE.md`
+pattern. Otherwise draft a single design with no fan-out and omit `## Alternatives`.
+
+1. Launch **three fresh sub-agents in parallel** with a grounded brief (constraints, `codebase-design`
+   vocabulary, domain glossary), each under a distinct constraint:
+   - **Smallest interface**: minimize entry points and maximize leverage.
+   - **Most flexible**: support extension and varied use cases.
+   - **Simplest for the common caller**: make the default case trivial.
+2. When the design adds or changes an integration across a module boundary (the coupling lens applies),
+   launch a **fourth fresh sub-agent in parallel**:
+   - **Weakest integration strength across boundaries**: contract-level seams / ports and adapters per
+     [coupling.md](coupling.md).
+3. **No sub-agents available**: draft those same three (or four) alternatives sequentially one after
+   another in your own context instead of ending `blocked`.
+4. Synthesize them in `## Alternatives`: each alternative's interface sketch and trade-offs, a comparison
+   on **depth**, **locality**, **seam placement**, and **coupling**, and a recommendation.
+5. Build the rest of the draft from the recommended alternative (or a clear hybrid) and list the choice
+   in `## Open choices` for the caller's gate. `## Alternatives` is shown at the gate and not saved; on a
+   rerun with the choice settled in `decisions`, emit the chosen design without `## Alternatives`.
+
+#### Draft sections
+
 In `codebase-design`'s vocabulary, draft each part of the [design draft](#design-draft):
 
 - **Key interfaces**: delta to types, signatures and config, by interface rather than by file.
+- **Coupling**: when the design adds or changes an integration across a module boundary, apply
+  [coupling.md](coupling.md) (including its critical-imbalance rule before emitting); otherwise write
+  `none`.
 - **Testing seams**: each with the criteria verified there. Prefer an existing seam, take the highest
   that reaches the behaviour, use as few as possible, and note prior art.
 - **Rollout**: one-off steps a deploy or consumer needs. A repeatable procedure is a knowledge-base doc
@@ -107,9 +136,10 @@ In `codebase-design`'s vocabulary, draft each part of the [design draft](#design
   the item's next `AC` numbers. With a PRD, each also takes the PRD's next free `R` number, cited
   (`AC4 (R7)`); keep existing numbers intact. An epic's new requirements are `R` numbers only.
 - **Proposed ADRs**: one for each decision of significant impact (new pattern, library or module boundary,
-  reversal of an accepted ADR, or accepted answer no ADR records yet). Follow the repo's ADR format when
-  passed ADRs show one.
-- **Open choices**: each decision the inputs do not settle, with options and a recommendation.
+  reversal of an accepted ADR, or accepted answer no ADR records yet), listing rejected alternatives from
+  any fan-out as alternatives considered. Follow the repo's ADR format when passed ADRs show one.
+- **Open choices**: each decision the inputs do not settle (including any unresolved critical coupling
+  imbalance), with options and a recommendation.
 
 ### 5. Formal model
 
@@ -125,6 +155,14 @@ Return the draft inline and end `done`, or write it to `output` and end `done: <
 ## Key interfaces
 - `<TypeName>`: <what changes, and why>
 
+## Coupling
+Abstraction level: <level>
+- <A> → <B>: shares <knowledge>; <strength>, <distance>, <volatility>; balanced | <action>
+(or `none` when no integration crosses a module boundary)
+
+## Alternatives
+<when fan-out ran: each alternative's interface sketch and trade-offs, comparison on depth, locality, seam placement and coupling, and recommendation; omit when no fan-out ran>
+
 ## Testing seams
 - <seam>: AC1, AC3; prior art: <a similar test>
 
@@ -135,7 +173,7 @@ Return the draft inline and end `done`, or write it to `output` and end `done: <
 - [ ] AC4 (R7). When <trigger>, the <system> shall <response>.
 
 ## Proposed ADRs
-- <title>: <the decision, its context and the options weighed> | none
+- <title>: <the decision, its context and the alternatives considered> | none
 
 ## Open choices
 - <choice>: <option A> | <option B>. Recommendation: <option> - <why> | none

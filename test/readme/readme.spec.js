@@ -44,4 +44,14 @@ describe('README structural integrity', () => {
       assert.doesNotMatch(prose, leak);
     }
   });
+
+  test('MEI-283 AC10: README names vladikk/modularity as an optional coupling review', () => {
+    const text = README.replace(/\s+/g, ' ');
+    assert.match(text, /vladikk\/modularity/, 'README must name vladikk/modularity');
+    assert.match(
+      text,
+      /optional[^.]*coupling[^.]*vladikk\/modularity|vladikk\/modularity[^.]*optional[^.]*coupling/i,
+      'README must describe vladikk/modularity as an optional coupling review',
+    );
+  });
 });

@@ -21,6 +21,10 @@ describe('claude runner helpers', () => {
     assert.equal(args[args.indexOf('--add-dir') + 1], '/tmp/run-1');
     assert.equal(args[args.indexOf('--model') + 1], 'sonnet');
     assert.equal(args[args.indexOf('--max-budget-usd') + 1], '0.50');
+    assert.equal(args.includes('--disallowedTools'), false);
+
+    const noSubagents = buildClaudeArgs({ runDir: '/tmp/run-1', disallowedTools: ['Agent', 'Task'] });
+    assert.equal(noSubagents[noSubagents.indexOf('--disallowedTools') + 1], 'Agent,Task');
   });
 
   test('parseClaudeJsonOutput extracts reply, cost, and rejects error payloads', () => {
