@@ -1,0 +1,228 @@
+# Atomic skill contracts
+
+[Skills catalog](../README.md#skills-catalog) · [Orchestration](./orchestration.md)
+
+An atomic skill performs one step. The caller supplies the inputs, stores results, resolves questions
+and decides whether to continue. Each heading links to the shipped skill for file formats and examples.
+
+- **Bold names** are always required. Other inputs and paths are optional unless a condition below applies.
+  Text can travel inline or as a file path. Supply paths for files, directories and lists of files.
+- Read the **last line** first. `done` returns inline, `done: <output>` names a file, and PR operations
+  can return a URL. Check the report itself before advancing. Even failed reproduction and verification
+  checks can end in `done`.
+- A `decision needed` result ends with `Options:`, `Recommendation:` and `decision needed:` lines in that order.
+  Pass the answer through `decisions` and rerun. Only the entries with a **Decision** below can ask.
+  Use one `<question> -> <answer> (<who answered>)` per line. The last answer holds, with
+  `(provisional)` yielding to a person. The reader unwraps one code fence and removes backslashes
+  before punctuation. Other nonblank lines give `blocked: decisions is malformed`.
+- A missing or unreadable requirement gives `blocked: missing <input>`. Use fresh destinations
+  distinct from inputs to avoid `blocked: output overwrites <input>`. Expect writes on success only,
+  with the description exception under [open-pr](#open-pr). **Blocked** lists further reasons
+  following `blocked:`. A skill can leave commits even when it has no report yet.
+- Install named Katana dependencies alongside the skill. APM brings in declared upstream dependencies,
+  but a pin already in the project can override the requested version and selection.
+
+**Find a step**
+
+- [Survey](#survey-area) · [Triage](#triage-request) · [Reproduce](#reproduce-bug) · [Check readiness](#check-ready)
+- [Draft spec](#draft-spec) · [Design](#draft-design) · [Frame outcomes](#outcome-framing) · [Rank](#wsjf) · [Slice](#draft-slices)
+- [Build](#build-issue) · [Verify](#verify-change) · [Review](#review-change) · [Address findings](#address-findings)
+- [Open a PR](#open-pr) · [Add a visual](#visual-pr)
+
+<!-- atomic-contracts:start -->
+
+## [`survey-area`](../src/skills/sdlc/atomic/survey-area) <!-- stamp: 4fa1c9522ed6 -->
+
+- **Inputs** · Pass the **`item`** with its context. Supply a `knowledge-base` file or directory
+  for vocabulary and decisions, and `expected` to search for existing behavior.
+- **Output** · Area notes identify relevant code, tests, decisions and possible preparatory changes.
+  They return inline with `done`. Supply `output` to also save them and receive `done: <output>`.
+- **Blocked** · An empty `item`.
+- **Credit** · Adapted from `triage` in `mattpocock/skills` (MIT).
+
+## [`triage-request`](../src/skills/sdlc/atomic/triage-request) <!-- stamp: edaafdbedd45 -->
+
+- **Inputs** · Supply **`input`** and **`origin`** (`text`, `report` or `tracker`). Pass `candidates`
+  with id, title, state and body. An empty list means the search found none. Omit it when no search
+  ran. Include `readiness` (report or blocked line), `area-notes` and `decisions` when available.
+- **Output** · The inline report starts with `Route:` (`answer`, `bug`, `feature`, `slice`, `ready`
+  or `duplicate`), then `Goal:`, `Next:`, `Kind:`, `Duplicate of:`, `Readiness:`, `Tracker search:`
+  and evidence naming the deciding rule. Ends `done`, or `done: <output>` if `output` saves a copy.
+- **Decision** · Does the requester want an answer or a change? Does the report describe something
+  broken or ask for something new?
+- **Blocked** · `origin is malformed`, `item is closed`, `no open child`, `needs ui design`
+  or `open blocker <id>`.
+- **Credit** · Adapted from `triage` in `mattpocock/skills` (MIT).
+
+## [`reproduce-bug`](../src/skills/sdlc/atomic/reproduce-bug) <!-- stamp: 249478cb659f -->
+
+- **Inputs** · Give a **`restatement`** with steps, expected and actual behavior and environment.
+  Add `area-notes` and `decisions` for findings or answers from earlier attempts.
+- **Output** · The inline report starts with `Reproduction: confirmed`, `Reproduction: failed`
+  (steps ran successfully without the bug) or `Reproduction: insufficient detail` (steps could
+  not run). The latter two include triage notes. Supply `output` for a report copy and
+  `triage-notes` for a notes copy when present. Ends `done: <output>` with `output`,
+  otherwise `done`, for every outcome.
+- **Credit** · Adapted from `triage` in `mattpocock/skills` (MIT).
+
+## [`check-ready`](../src/skills/sdlc/atomic/check-ready) <!-- stamp: 9028d6ceef96 -->
+
+- **Inputs** · Pass **`item`** (issue, childless epic or free text), plus any `prd`, `area-notes`,
+  `reproduction`, `decisions` and custom `label-map`. List `blockers` one per line as `<id>: open`
+  or `<id>: closed`. List accepted exceptions as comma-separated ids in `ignore-blockers`.
+- **Output** · Return the report inline with `done` or supply `output` to write it instead and
+  receive `done: <output>`. Read it in this order.
+  1. `ready: issue`, `ready: epic-as-issue` or `ready: trivial`
+  2. `Bug: yes` or `Bug: no`
+  3. Only after `Bug: yes`, `Spec review: required (<reasons>)` or `Spec review: not required`
+  4. One line giving the reason
+- **Blocked** · `slice first`, `needs spec`, `needs reproduction`, `open blocker <id>`,
+  `placeholder in criteria`, `needs-info`, `needs ui design` or `unconfirmed current behaviour`.
+
+## [`draft-spec`](../src/skills/sdlc/atomic/draft-spec) <!-- stamp: ce3b6f69bffb -->
+
+- **Inputs** · Pass **`level`** (`issue` or `epic`) and **`decisions`**. Add `area-notes`,
+  `restatement`, supporting file paths in `sources`, an existing card or issue in `current` and
+  accepted ADR paths in `adrs`. Set `type` to `product`, `tech` or `compliance` where applicable.
+  Pass comma-separated `current-labels` and `available-labels` and custom `label-map` as needed.
+- **Issue only** · Supply either `reproduction` for a bug (with `triage-notes` when unconfirmed)
+  or `slice` for an approved child, never both. Bugs take `type` of `bug`, slices take none.
+  For a child, supply `parent-prd` and `links` in the form `Epic: <link> · Spec: <link>`.
+- **Epic only** · Supply `current-prd` when revising requirements. Set `epic-label` to `no` for a
+  native epic type, otherwise it defaults to `yes`.
+- **Outputs** · **`output`** holds the issue or epic card. The `prd` file is required for an epic
+  and forbidden for an issue. The `design` directory is required unless `deferred` is `yes`
+  (default `no`). It holds `design.md` and any `model/` files. Deferral leaves placeholders.
+  Pass `available-labels` for inline `Labels:` JSON with additions, removals and missing labels.
+  Read `Report:` for corrections, gaps and PRD amendments before `done: <output>`.
+- **Decision** · Which of two bug severities applies, or should the design have a formal model?
+- **Blocked** · `level is malformed`, `missing prd`, `missing design`, `<input> is for level <level>`,
+  `reproduction and slice both passed` or `draft-design: <reason>`.
+- **Dependency** · Needs `draft-design` for design work.
+
+## [`draft-design`](../src/skills/sdlc/atomic/draft-design) <!-- stamp: 6ed0bbc9db59 -->
+
+- **Inputs** · Pass **`item`**, with `level` of `issue` (default) or `epic`. Add `prd`, `area-notes`,
+  `adrs` paths, `label-map`, `decisions` and modeling `tool` (default TLA+).
+- **Output** · Expect `Design: settled` and a rationale or `Design: needed` and a draft with
+  open choices. Returns inline with `done`, or supply `output` to write it instead and receive
+  `done: <output>`. A `yes` model answer requires a `model` directory for the formal specification,
+  checker files and `report.md`.
+- **Decision** · Generate a formal model of this design? This arises before drafting when testing
+  alone cannot adequately cover invariants and no model answer exists.
+- **Blocked** · `missing model`, `missing codebase-design` or `no checker for <tool>`.
+- **Dependency** · Installs `codebase-design` from `mattpocock/skills` at `^1.3.2`.
+
+## [`outcome-framing`](../src/skills/sdlc/atomic/outcome-framing) <!-- stamp: d600d2f94337 -->
+
+- **Inputs** · Pass one **`epic`**, title first and description below, plus any `decisions`.
+- **Output** · **`output`** records the type, value level, rewritten title and card, measurable
+  outcome and changes. Items below epic level keep their wording and report a skip.
+  Both paths end `done: <output>`.
+- **Decision** · Which type applies or who benefits? Resolve one choice per run.
+- **Blocked** · An empty `epic`.
+
+## [`wsjf`](../src/skills/sdlc/atomic/wsjf) <!-- stamp: babd31321f18 -->
+
+- **Inputs** · Supply **`level`** (`epic` or `issue`), **`today`** (`YYYY-MM-DD`), **`targets`**
+  and **`reference-items`**. The last two are JSON files containing arrays of objects with
+  `id`, `title` and `description`. Use open references at the same level. An `overrides` JSON
+  file can set `bv`, `rroe`, `tc` or `size` by id.
+- **Output** · **`output`** holds JSON scores, ranks, blocks for publication and problems.
+  Ends `done: <output>`.
+- **Blocked** · `missing reference items` for an absent or empty list, or
+  `<input> is malformed: <why>`, including a target that is a task without independent value.
+
+## [`draft-slices`](../src/skills/sdlc/atomic/draft-slices) <!-- stamp: 6142ef701920 -->
+
+- **Inputs** · Pass the epic **`card`**. Add `prd`, existing `children`, `area-notes` and edits
+  in `decisions`. Without a PRD the skill derives provisional requirements from the card.
+- **Output** · **`output`** lists new slices, blocking edges and coverage including existing
+  children. Uncovered requirements stay visible for the caller even on `done: <output>`.
+- **Credit** · Adapted from `to-tickets` in `mattpocock/skills` (MIT).
+
+## [`build-issue`](../src/skills/sdlc/atomic/build-issue) <!-- stamp: 2969d5bcc8cc -->
+
+- **Inputs** · Supply the approved **`issue`** and **`checks`** (typecheck, single-test-file and
+  full-suite commands). Add `prd`, `design`, accepted `adrs` paths and `decisions`. An
+  `adr-conventions` file enables pre-code ADR commits, including `approved-adrs` and approved
+  proposals in the design. A `knowledge-base` path enables post-build docs, compared with `base`
+  (default branch if omitted). Pass a `verification` report path to fix failed checks first.
+- **Output** · The build report covers criteria, commits and checks. Returns inline with `done`
+  or writes the report instead with `done: <output>` when given `output`. Code and tests, ADRs
+  and documentation go into separate commits.
+- **Decision** · What new test boundary, design change or additional decision does the build need?
+  Resume from the existing commits after answering.
+- **Blocked** · `missing <skill>`, `uncommitted changes` or `checks fail: <check>`.
+- **Dependencies and credit** · Installs `tdd` and `diagnosing-bugs` from `mattpocock/skills`
+  at `^1.3.2`. Adapted from that project’s `implement` (MIT).
+
+## [`verify-change`](../src/skills/sdlc/atomic/verify-change) <!-- stamp: 110225a0e7dc -->
+
+- **Inputs** · The host’s Katana instructions must supply `Checks:`. Optional `Mutation:` and
+  `E2E:` lines configure extra checks. Use `base` for the mutation diff, otherwise the default
+  branch applies. Supply `criteria` as a list with an id per item, such as `AC1`, when requesting evidence.
+- **Outputs** · **`output`** holds the commit, check results, surviving mutants and any evidence
+  or gaps. An `evidence` directory enables end-to-end collection and requires `criteria`. Files
+  with matching names are replaced, so use the report to identify this run’s evidence.
+  Failures and gaps still yield `done: <output>`.
+- **Blocked** · `missing Checks line` or `uncommitted changes`.
+
+## [`review-change`](../src/skills/sdlc/atomic/review-change) <!-- stamp: 8c26c3c2c8ea -->
+
+- **Inputs** · Supply **`base`** and a **`verification`** report file stamped with `HEAD`.
+  Pass `issue` or `prd` for a spec review (skipped without either), and paths to `adrs` and
+  `standards` for the standards review. For re-review, supply the previous commit as `since`
+  and the previous **addressed** `ledger` file. The ledger is required with `since`.
+  At `since` equal to `HEAD`, only prior findings are reassessed.
+- **Output** · **`output`** is a distinct ledger file. Route on its `Outcome:` line.
+  An open choice gives `decision needed`, any remaining open Important finding gives
+  `revision needed` in the absence of a choice, otherwise the result is `accepted`.
+  The reply ends `done: <output>` in all three cases.
+- **Blocked** · `needs sub-agents`, `uncommitted changes`, `no changes`,
+  `since is not in history`, `malformed ledger` or `verification is stale`.
+- **Credits** · Adapted from `code-review` in `mattpocock/skills` (MIT), the code review plugin
+  in `anthropics/claude-plugins-official` (Apache-2.0) and `anthropics/claude-code-security-review` (MIT).
+
+## [`address-findings`](../src/skills/sdlc/atomic/address-findings) <!-- stamp: 2312ef27d6f2 -->
+
+- **Inputs** · Pass the latest review **`ledger`** file. Add `issue`, paths to `adrs` and
+  `standards`, and `checks` for the touched code. Omitting checks permits unchecked fix
+  commits and records why.
+- **Output** · **`output`** must be a separate ledger file. The skill commits fixes and updates
+  only status and reason, leaving verdict and round to the reviewer. It reports each outcome and
+  ends `done: <output>` even for escalations. The caller takes escalated findings to a person.
+- **Blocked** · `malformed ledger` or `uncommitted changes`.
+- **Dependency** · Needs `review-change` for the ledger format.
+
+## [`open-pr`](../src/skills/sdlc/atomic/open-pr) <!-- stamp: 2269438abbc2 -->
+
+- **Inputs** · Pass **`base`**, **`title`**, the last review **`ledger`** file and the final
+  **`verification`** report file. Add `closing-reference`, a design or trivial-change
+  `triage-line`, approved `design`, `footer` and the verification `evidence` directory.
+- **Publish** · The default `describe-only` value is `no`. The skill writes the description to
+  **`output`**, pushes and opens or updates a GitHub PR via `gh` or GitLab merge request via
+  `glab`. On GitHub it then runs `visual-pr` on the PR if installed. Returns `done: <PR or merge request url>`.
+  Reviewers handle the merge.
+- **File only** · With `describe-only` set to `yes`, the same required inputs apply. The skill
+  writes **`output`**, runs `visual-pr` on that file if installed and ends `done: <output>`.
+  There is no push, host check, PR operation or requirement for `gh` or `glab`.
+- **Blocked** · `missing review-change` prevents ledger parsing. For `no PR on <host>`, `missing gh`,
+  `missing glab` or `<command> failed: <output>`, the description remains available at the output path.
+  On `visual-pr: <reason>`, an existing PR stays open or file-only mode leaves the text without the visual.
+- **Dependencies** · Needs `review-change` for its ledger parser. The visual step is optional.
+
+## [`visual-pr`](../src/skills/sdlc/atomic/visual-pr) <!-- stamp: d144dead02ff -->
+
+- **PR mode** · Supply a GitHub PR number as `pr` or omit both arguments for the current
+  branch’s PR. The PR must exist and the pushed head must match local `HEAD`. Authenticated
+  `gh` is required. The skill updates the marked description block and returns `done: <PR url>`.
+- **File mode** · Pass a description path as `output` and omit `pr`. The two arguments are
+  mutually exclusive. The skill stamps the block with local `HEAD`, preserves text outside it and
+  ends `done: <output>` without reading or changing a PR. No `gh` is needed.
+- **Blocked** · `missing content`, `missing pull request`, a head mismatch or broken marker.
+  The skill corrects content validation errors and retries.
+- **Dependency and credit** · Both modes need Node.js 20 or later. Adapted from `pr` in
+  `mattpocock/skills` (MIT).
+
+<!-- atomic-contracts:end -->
