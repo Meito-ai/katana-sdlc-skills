@@ -1,5 +1,34 @@
 # katana-sdlc-skills
 
+## 0.15.0
+
+### Minor Changes
+
+- [#100](https://github.com/Meito-ai/katana-sdlc-skills/pull/100) - `reproduce-bug`, `bug-intake`, `check-ready`, `draft-spec` and `build-issue` now let a named person green-light a bug fix without a confirmed reproduction:
+  
+  - `reproduce-bug` now reports `Reproduction: not run` when a required service, account, credential or data set is unreachable, naming the system and error seen; its triage notes replace `**What we still need from you:**` with `**Next steps:**` naming retry and go-ahead. If your orchestrator switches on `reproduce-bug`'s first line, handle `Reproduction: not run` alongside `confirmed`, `insufficient detail` and `failed`.
+  - `bug-intake` offers **retry later** or **go ahead** after `not run`, adds a go-ahead option to the numbered inquiry after `insufficient detail` or `failed`, and posts `not run` triage notes with `needs-info` when unattended (reply `"go ahead"` or rerun `/bug-intake <id>` once the system is back).
+  - A named person's go-ahead (`Proceed without a confirmed reproduction? -> yes (<who answered>)`, live or on resume — never `(provisional)` or an agent) publishes `ready-for-agent` with `## Current behaviour` headed `Unconfirmed (go-ahead: <who>, <date>):`, keeping `needs-info` if expected behaviour is still a placeholder.
+  - `check-ready` treats `Unconfirmed (go-ahead: <who>, <date>):` from a named person as buildable (`ready: issue`) while plain `Unconfirmed:` still returns `blocked: unconfirmed current behaviour`.
+  - `build-issue` commits a failing regression test at the issue's seam as the reproduction before changing production code, and ends `decision needed` naming the behaviour it could not reproduce if that test passes before any fix.
+
+- [#102](https://github.com/Meito-ai/katana-sdlc-skills/pull/102) - `triage-tech-design`, `draft-spec`, `build-issue` and `open-pr` now separate architecturally significant design decisions, the ones worth an ADR and an Engineer, from routine choices. Update any runner that calls them.
+  
+  - `triage-tech-design` returns `verdict: significant` or `verdict: routine` and lists `significant-decisions` and `routine-choices` in place of `open-decisions`. `settled` and `needed` are gone. Route `significant` to `draft-design` and an Engineer, and continue on `routine`.
+  - Each significant decision names the rubric line it meets. Pass the repo's ADR conventions as `adr-conventions` to judge by them instead of the default rubric. The `needs-tech-design` label adds `requested`.
+  - `draft-spec` takes only an approved draft as `design-context`. Its `design` directory marks each interface and seam it drafts `(agent-chosen; prior art: …)`.
+  - `build-issue` decides a routine seam the issue doesn't list and keeps building. It records the choice as a `Decided:` commit trailer and lists it under **Decided in the build**. An unlisted significant choice still ends `decision needed`.
+  - `open-pr` takes `Design: routine in <issue>` as its design `triage-line`. Its `design` input can carry the choices decided in the build.
+
+### Patch Changes
+
+- [#102](https://github.com/Meito-ai/katana-sdlc-skills/pull/102) - `build-up-spec`, `tech-design` and `implement-issue` no longer stop for an Engineer when a change's design is routine.
+  
+  - `build-up-spec` drafts routine interfaces and test seams without the timing question, and shows them at the spec gate with the prior art each follows.
+  - `tech-design` names why a routine item needs no Engineer and asks **draft anyway / stop**.
+  - When `needs-tech-design` is the only reason a change is significant, `tech-design` and `implement-issue` ask **draft anyway / clear the label**.
+  - `implement-issue` lists the choices decided during the build in the PR.
+
 ## 0.14.0
 
 ### Minor Changes
