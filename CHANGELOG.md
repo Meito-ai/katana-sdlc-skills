@@ -1,5 +1,62 @@
 # katana-sdlc-skills
 
+## 0.13.0
+
+### Minor Changes
+
+- [#96](https://github.com/Meito-ai/katana-sdlc-skills/pull/96) - `setup-katana-skills` now migrates every moved, merged, and retired SDLC skill path in one run, and the SDLC skills ship with updated inline-first contracts and shorter prompts. Run `/setup-katana-skills` after upgrading to rewrite your `apm.yml` pins automatically:
+  
+  | Old `<path>` | New `<path>` | Change |
+  |---|---|---|
+  | `sdlc/flows/issue-tracker` | `sdlc/adapters/issue-tracker` | Moved from `flows/` to `adapters/` |
+  | `sdlc/flows/bare-clone-workflow` | `sdlc/utilities/bare-clone-workflow` | Moved from `flows/` to `utilities/` |
+  | `sdlc/flows/branch-shutdown` | `sdlc/utilities/branch-shutdown` | Moved from `flows/` to `utilities/` |
+  | `sdlc/atomic/triage-design` | `sdlc/atomic/draft-design` | Merged into `draft-design` (`Design: settled` inline return) |
+  | `sdlc/atomic/formal-model` | `sdlc/atomic/draft-design` | Folded into `draft-design` (optional `model` directory port) |
+  | `sdlc/atomic/record-adrs` | `sdlc/atomic/build-issue` | Folded into `build-issue` (optional `adr-conventions` / `approved-adrs`) |
+  | `sdlc/atomic/update-docs` | `sdlc/atomic/build-issue` | Folded into `build-issue` (optional `knowledge-base`) |
+  | `sdlc/atomic/draft-prd` | `sdlc/atomic/draft-spec` | Merged into `draft-spec` (`level: epic`) |
+  | `sdlc/atomic/draft-issue` | `sdlc/atomic/draft-spec` | Merged into `draft-spec` (`level: issue`) |
+  | `sdlc/atomic/restate-input` | _(removed; folded into `build-up-spec` and `bug-intake`)_ | Folded directly into calling flows |
+  
+  For custom orchestrator callers:
+  
+  - `survey-area`, `check-ready`, `triage-request`, `reproduce-bug`, `draft-design`, and `build-issue` return structured text inline by default (`done`) and write a file only when passed an optional `output` (or `triage-notes`) path; short text inputs across atomic skills accept inline text or a file path.
+  - `draft-spec` replaces `draft-prd` and `draft-issue` (`level: issue | epic`, `parent-prd` and `current` inputs, inline label plan and grounding report); `verify-change` makes `criteria` optional unless `evidence` is passed; `reproduce-bug` drops `reporter`; `issue-tracker` and `setup-katana-skills` drop `Triage owner:`.
+
+- [#94](https://github.com/Meito-ai/katana-sdlc-skills/pull/94) - `draft-design`, `build-issue`, `check-ready`, `verify-change`, `review-change`, `address-findings`, `open-pr`, and `implement-issue` now consolidate the implementation-stage skills and switch short inputs and outputs to inline-first I/O:
+  
+  - `draft-design` now triages whether design is already settled (returning `Design: settled` with its rationale inline by default, or to an optional `output` path) and handles optional formal modelling directly, replacing `triage-design` and `formal-model`.
+  - `build-issue` now handles optional pre-code ADR commits (`adr-conventions`) and post-build knowledge-base doc updates (`knowledge-base`) as distinct commits and returns its build report inline by default (with an optional `output` path), replacing `record-adrs` and `update-docs`.
+  - `check-ready` now accepts inline text or file paths for its inputs and returns its readiness report inline by default (with an optional `output` path).
+  - `verify-change` makes `criteria` optional unless `evidence` is passed and accepts inline text or a file path; `review-change`, `address-findings`, and `open-pr` accept inline text or file paths for short spec/design inputs while keeping file/directory ports for ledgers, verification reports, e2e evidence, and PR bodies.
+  - `implement-issue` drops the temporary pickup folder and intermediate issue/PRD/criteria files, keeping branch-scoped disk state only for formal models, verification reports, e2e evidence, multi-round review ledgers, reviewed commit SHAs, and PR bodies.
+  - After upgrading, run `/setup-katana-skills` to migrate removed `triage-design`, `formal-model`, `record-adrs`, and `update-docs` pins in `apm.yml` automatically.
+
+- [#95](https://github.com/Meito-ai/katana-sdlc-skills/pull/95) - `draft-prd`, `draft-issue` and `restate-input` are gone, and `intake`, `build-up-spec`, `bug-intake` and `slice-spec` no longer shuffle files through a run folder:
+  
+  - `draft-prd` and `draft-issue` are merged into one skill, `draft-spec`, which takes `level: issue` or `level: epic`. Its parent-PRD input is now `parent-prd`, an epic's current card is `current` (as an issue's already was), and the label plan and grounding report come back in the reply instead of the `labels` and `report` files.
+  - `restate-input` is gone: `build-up-spec` and `bug-intake` restate their input themselves, and still hand a request of the other kind to each other.
+  - `triage-request`, `reproduce-bug` and `survey-area` return their result in the reply, and write it to a file only when you pass `output` (or `triage-notes`). Their text inputs, and those of `draft-slices` and `outcome-framing`, take inline text or a file path.
+  - `intake` writes no file at all, and `build-up-spec`, `bug-intake` and `slice-spec` keep results in the conversation, using a scratch directory only for the files `draft-spec`, `outcome-framing`, `draft-slices` and `wsjf` write. A flow hands the next one its decisions and area notes in the conversation, not a folder.
+  
+  If you call these skills from your own orchestrator, rename the inputs above and read the results from the reply, or pass `output`. Run `/setup-katana-skills` after upgrading: it replaces `draft-prd` and `draft-issue` pins with one `draft-spec` pin and removes the `restate-input` pin.
+
+- [#93](https://github.com/Meito-ai/katana-sdlc-skills/pull/93) - `issue-tracker`, `bare-clone-workflow`, and `branch-shutdown` move out of `src/skills/sdlc/flows/`: `issue-tracker` now lives at `src/skills/sdlc/adapters/issue-tracker`, and `bare-clone-workflow` and `branch-shutdown` live under `src/skills/sdlc/utilities/`. Run `/setup-katana-skills` after upgrading to rewrite existing `apm.yml` pins automatically through its moved-paths migration table.
+
+- [#91](https://github.com/Meito-ai/katana-sdlc-skills/pull/91) - `reproduce-bug`, `setup-katana-skills` and `issue-tracker` drop unused fields:
+  
+  - `reproduce-bug` removes the unused `reporter` input and its `<reporter's handle>` placeholder in triage notes. Drop `reporter` from any orchestrator binding that passed it.
+  - `setup-katana-skills` and `issue-tracker` remove the unused `Triage owner:` prompt and configuration line. Any existing `Triage owner:` line in your `## Katana skills` block is ignored and can be removed on your next `/setup-katana-skills` run.
+
+### Patch Changes
+
+- [#91](https://github.com/Meito-ai/katana-sdlc-skills/pull/91) - `implement-issue`'s design gate now invokes `Move an item` to `ready` after replacing `needs-tech-design` with `ready-for-agent` when your `States:` line maps `ready`, matching `build-up-spec`, `bug-intake` and `slice-spec`.
+
+- [#91](https://github.com/Meito-ai/katana-sdlc-skills/pull/91) - `intake` now writes an epic's PRD and an item's blockers when fetching a tracker item, and passes `prd`, `blockers` and `label-map` into `check-ready` so custom label names and open blockers are respected during triage.
+
+- [#91](https://github.com/Meito-ai/katana-sdlc-skills/pull/91) - `bug-intake` and `build-up-spec` no longer abort before step 1 when their peer flow is not installed: each now checks for the peer flow only if a wrong-kind run-folder hand-off actually triggers.
+
 ## 0.12.1
 
 ### Patch Changes
