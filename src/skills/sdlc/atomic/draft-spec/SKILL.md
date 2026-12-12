@@ -36,6 +36,8 @@ Text inputs accept inline text or a file path.
 - **`links`** (optional, issue only): first line `Epic: <epic link> · Spec: <PRD link>` (appends
   `· Covers: …`).
 - **`adrs`** (optional): paths to accepted ADRs.
+- **`design-context`** (optional): a settled assessment with evidence or a completed technical draft,
+  supplied inline or as a file path. Excludes `deferred=yes` and the `design` port.
 - **`deferred`** (optional): `yes` to defer design; default `no`.
 - **`type`** (optional): `product`, `tech`, `compliance`, or (issue only) `bug` (bugs always `bug`; slices
   none).
@@ -49,7 +51,7 @@ Text inputs accept inline text or a file path.
 
 - **`output`** (required): path for the issue (title on line 1, then body) or epic card ([epic.md](epic.md)).
 - **`prd`** (optional; required for `epic`, forbidden for `issue`): path for the PRD.
-- **`design`** (optional; required unless `deferred=yes`): directory for `draft-design` (`design.md`,
+- **`design`** (optional; required unless `deferred=yes` or `design-context` supplied): directory for `draft-design` (`design.md`,
   optional `model/`). Open choices and proposed ADRs stay there for the caller's gate.
 
 Inline above the result line: `Labels:` JSON (`add`, `remove`, `missing`) when `available-labels` was
@@ -74,7 +76,7 @@ Last line of the reply is exactly one result:
   Raised only for: a bug fitting two [severity](severity.md) levels (recommend from reproduction), or
   `draft-design`'s formal-model question forwarded verbatim. Caller adds answer to `decisions` and reruns.
 - `blocked`: `blocked: <reason>`, checked in order before drafting: `missing <input>` (incl. `output`),
-  `level is malformed`, `missing prd`, `missing design`, `output overwrites <input>`,
+  `conflicting design inputs`, `invalid design context`, `level is malformed`, `missing prd`, `missing design`, `output overwrites <input>`,
   `<input> is for level <level>`, `reproduction and slice both passed`, `decisions is malformed`, or
   `draft-design: <reason>`.
 
@@ -87,18 +89,23 @@ Last line of the reply is exactly one result:
    `links`; cite every covered `R` (`AC2 (R5)`); assign next free `R` number for new behaviour absent from
    `parent-prd` (log as amendment); prefactoring slices state `(guard)` criteria + observable unblocking
    change; list excluded sibling slices in `## Out of scope`.
-3. **Design.** If `deferred=yes`, write placeholders only (`[add key interfaces]` or `[add implementation
-   decisions]`, and `[add testing seams]`) and skip formal modelling. Otherwise run `draft-design` with
-   `level`, `item` (step 2 scope and criteria with any existing design, labels, `slice` or `reproduction`),
-   `prd` (`parent-prd` or `current-prd` when passed), `area-notes`, `adrs`, `label-map`, `decisions`,
-   `output=<design>/design.md`, `model=<design>/model/`:
-   - `done` with `Design: settled`: preserve any approved design. Map criteria to existing seams
-     from the rationale. Omit unchanged interface details on new issues. No design placeholders.
-   - `done` with `Design: needed`: merge interfaces/decisions, seams, rollout and new criteria.
-     In both cases keep approved slice seams binding, leave extra seams as open choices and
-     map every issue AC except `Repo DoD` to a seam.
-   - `decision needed`: forward verbatim and stop.
-   - `blocked: <reason>`: end `blocked: draft-design: <reason>`.
+3. **Design.** Follow exactly one instruction from the caller. Multiple sources (including a
+   `design` port alongside deferral or context) end `blocked: conflicting design inputs`.
+   - `deferred=yes`: write placeholders (`[add key interfaces]` or `[add implementation decisions]`,
+     and `[add testing seams]`). Skip drafting and modelling.
+   - `design-context`: reuse the supplied material without invoking another skill. For
+     `verdict: settled`, preserve any approved design, map criteria to the cited seams and
+     omit unchanged interface details on new issues. For a draft, merge it as below. An
+     unresolved verdict, unrecognized context or missing coverage ends `blocked: invalid design context`.
+   - `design` directory: the caller requests a draft. Run `draft-design` with `level`, `item`
+     (step 2 scope and criteria with any existing design, `slice` or `reproduction`), `prd`
+     (`parent-prd` or `current-prd` when passed), `area-notes`, `adrs`, `decisions`,
+     `output=<design>/design.md`, `model=<design>/model/`. Forward `decision needed` verbatim.
+     On failure end `blocked: draft-design: <reason>`.
+
+   For either draft source merge interfaces, seams, rollout and new criteria. Keep approved
+   slice seams binding and leave extra seams as open choices. Unless deferred, cover every
+   issue AC except `Repo DoD` with a seam. Preserve IDs and align draft references to the final criteria.
 4. **Labels.** If `available-labels` was passed, pipe text (issue body, or card + PRD) to `labels.mjs`:
    ```bash
    node <skill-dir>/scripts/labels.mjs plan --level <level> --deferred <yes|no> --ui-design <yes|no> \

@@ -1,6 +1,6 @@
 # The design gate
 
-Applies when step 5 returns `decision needed` or `Design: needed`, when a step returns here, or when
+Applies to the draft or formal model question after `verdict: needed`, when a step returns here, or when
 Important findings survive round 3. [SKILL.md](SKILL.md) bindings apply.
 
 ## Formal-model question

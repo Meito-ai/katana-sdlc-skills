@@ -19,9 +19,16 @@ Your runner supplies these bindings. The skills won't infer them from a director
 | Call | Example bindings |
 | --- | --- |
 | `check-ready` | Pass `item` and any `prd` or `blockers` inline. Read the report in the reply. |
+| `triage-tech-design` | Pass requirements or a published `item`. Read the YAML report. A `settled` verdict skips drafting. |
+| `draft-design` | For a `needed` verdict, pass the same `item` and the report as `gaps`. Route the draft to an Engineer for approval. |
 | `build-issue` | Pass the issue as `issue`, the repo commands as `checks` and any approved `design`. Keep the build report inline. |
 | `verify-change` | Set `output` to `<run>/verify-change.md`. To collect evidence, pass both `criteria` and an `evidence` directory. |
 | `review-change` | Pass `base`, the verification path and the issue. Set `output` to `<run>/review-change-0.md` and save the reviewed commit. |
+
+During specification, ask about timing only if the verdict is `needed` and timing is open.
+Pass the settled report or approved draft to `draft-spec` as `design-context`. If the team defers,
+pass `deferred=yes` instead. At implementation, repeat the assessment and draft immediately
+if needed. On upgrade, move any routing based on `draft-design` verdicts to `triage-tech-design`.
 
 Use a fresh output path distinct from all inputs. An existing output can be overwritten.
 Bring the repository's `Checks:` line into each worker for verification. Review needs a harness

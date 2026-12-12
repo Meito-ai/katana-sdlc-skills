@@ -522,7 +522,13 @@ describe('setup-katana-skills table, moved paths and transitive picks', () => {
   test('technical design installs alone and comes with the first-run flows', () => {
     const graph = parsePickGraph(skillsMd, new Set(SKILLS_BY_NAME.keys()));
     const standalone = transitivePicks(graph, 'tech-design');
-    assert.deepEqual([...standalone].sort(), ['draft-design', 'issue-tracker', 'survey-area', 'tech-design']);
+    assert.deepEqual([...standalone].sort(), ['draft-design', 'issue-tracker', 'survey-area', 'tech-design', 'triage-tech-design']);
+    for (const entry of ['build-up-spec', 'implement-issue', 'tech-design']) {
+      const picks = transitivePicks(graph, entry);
+      assert.ok(picks.has('triage-tech-design') && picks.has('draft-design'), entry);
+    }
+    assert.deepEqual([...transitivePicks(graph, 'triage-tech-design')], ['triage-tech-design']);
+    assert.ok(!transitivePicks(graph, 'draft-design').has('triage-tech-design'));
     for (const entry of ['build-up-spec', 'slice-spec', 'intake']) {
       assert.ok(transitivePicks(graph, entry).has('tech-design'), entry);
     }

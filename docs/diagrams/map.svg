@@ -87,7 +87,7 @@
 <text x="30" y="80" font-size="20" font-weight="bold">grilling</text>
 <text x="30" y="105" font-size="18">Clarify scope</text>
 <rect class="atomic" x="282" y="54" width="210" height="64" rx="10" stroke-width="2"/>
-<text x="294" y="80" font-size="20" font-weight="bold">draft-design</text>
+<text x="294" y="80" font-size="20" font-weight="bold">triage-tech-design</text>
 <text x="294" y="105" font-size="18">Design needed?</text>
 <rect class="human" x="546" y="54" width="210" height="64" rx="6" stroke-width="2"/>
 <text x="558" y="80" font-size="20" font-weight="bold">PO or Engineer</text>
@@ -124,7 +124,7 @@
 <path class="line" d="M352 516 H397" marker-end="url(#arrow)"/>
 <text x="18" y="364" font-size="18">Restate the idea and check for duplicates. Link a match and stop.</text>
 <text x="18" y="392" font-size="18">Existing interfaces and tests suffice? Skip design questions.</text>
-<text x="18" y="420" font-size="18">Open choices? Settle now or defer to tech-design or implement-issue.</text>
+<text x="18" y="420" font-size="18">If needed, run draft-design now or defer to a later design session.</text>
 <text x="18" y="448" font-size="18">Tasks need a parent and inherit priority. The PO or Engineer checks the spec.</text>
 </g>
 <g transform="translate(812 456)">
@@ -236,17 +236,17 @@
 <text x="30" y="82" font-size="20" font-weight="bold">survey-area</text>
 <text x="30" y="107" font-size="18">Read the spec and code</text>
 <rect class="atomic" x="366" y="56" width="330" height="64" rx="10" stroke-width="2"/>
-<text x="378" y="82" font-size="20" font-weight="bold">draft-design</text>
-<text x="378" y="107" font-size="18">Check interfaces and tests</text>
-<rect class="human" x="744" y="56" width="336" height="64" rx="6" stroke-width="2"/>
-<text x="756" y="82" font-size="20" font-weight="bold">Engineer</text>
-<text x="756" y="107" font-size="18">Edit, approve or stop</text>
-<rect class="outcome" x="1128" y="56" width="370" height="64" rx="24" stroke-width="2"/>
-<text x="1140" y="82" font-size="20" font-weight="bold">Approved design</text>
-<text x="1140" y="107" font-size="18">Save in the issue or epic PRD</text>
+<text x="378" y="82" font-size="20" font-weight="bold">triage-tech-design</text>
+<text x="378" y="107" font-size="18">Stop if settled</text>
+<rect class="atomic" x="744" y="56" width="336" height="64" rx="10" stroke-width="2"/>
+<text x="756" y="82" font-size="20" font-weight="bold">draft-design</text>
+<text x="756" y="107" font-size="18">Draft only if needed</text>
+<rect class="human" x="1128" y="56" width="370" height="64" rx="6" stroke-width="2"/>
+<text x="1140" y="82" font-size="20" font-weight="bold">Engineer</text>
+<text x="1140" y="107" font-size="18">Edit, approve or stop</text>
 <rect class="outcome" x="1546" y="56" width="382" height="64" rx="24" stroke-width="2"/>
-<text x="1558" y="82" font-size="20" font-weight="bold">Stop after saving</text>
-<text x="1558" y="107" font-size="18">No build, slicing or priority changes</text>
+<text x="1558" y="82" font-size="20" font-weight="bold">Save in the issue or PRD</text>
+<text x="1558" y="107" font-size="18">Stop before slicing or implementation</text>
 <path class="line" d="M324 88 H359" marker-end="url(#arrow)"/>
 <path class="line" d="M702 88 H737" marker-end="url(#arrow)"/>
 <path class="line" d="M1086 88 H1121" marker-end="url(#arrow)"/>
@@ -273,11 +273,11 @@
 <text x="30" y="216" font-size="20" font-weight="bold">Branch setup</text>
 <text x="30" y="241" font-size="18">Start or resume the branch</text>
 <rect class="atomic" x="384" y="190" width="316" height="64" rx="10" stroke-width="2"/>
-<text x="396" y="216" font-size="20" font-weight="bold">draft-design</text>
-<text x="396" y="241" font-size="18">Recheck approved design</text>
-<rect class="check" x="750" y="190" width="302" height="64" rx="16" stroke-width="2"/>
-<text x="762" y="216" font-size="20" font-weight="bold">Technical design settled?</text>
-<text x="762" y="241" font-size="18">Use draft-design verdict</text>
+<text x="396" y="216" font-size="20" font-weight="bold">triage-tech-design</text>
+<text x="396" y="241" font-size="18">Recheck prior decisions</text>
+<rect class="atomic" x="750" y="190" width="302" height="64" rx="10" stroke-width="2"/>
+<text x="762" y="216" font-size="20" font-weight="bold">draft-design</text>
+<text x="762" y="241" font-size="18">Only when needed</text>
 <rect class="human" x="1144" y="190" width="318" height="64" rx="6" stroke-width="2"/>
 <text x="1156" y="216" font-size="20" font-weight="bold">Tech design • Engineer</text>
 <text x="1156" y="241" font-size="18">Resolve choices and approve</text>
@@ -344,12 +344,12 @@
 <path class="line" d="M1058 222 H1137" marker-end="url(#arrow)"/>
 <path class="line" d="M1468 222 H1505" marker-end="url(#arrow)"/>
 <path class="line" d="M1884 222 H1921" marker-end="url(#arrow)"/>
-<path class="line" d="M901 184 V164 H2142 V183" marker-end="url(#arrow)"/>
+<path class="line" d="M542 184 V164 H2142 V183" marker-end="url(#arrow)"/>
 <path class="line" d="M176 260 V297" marker-end="url(#arrow)"/>
-<path class="line" d="M542 260 V297" marker-end="url(#arrow)"/>
+<path class="line" d="M814 260 V276 H542 V297" marker-end="url(#arrow)"/>
 <path class="line" d="M901 260 V297" marker-end="url(#arrow)"/>
 <path class="line" d="M2142 260 V297" marker-end="url(#arrow)"/>
-<path class="line" d="M744 336 H725 V280 H668 V261" marker-end="url(#arrow)"/>
+<path class="line" d="M1030 298 V261" marker-end="url(#arrow)"/>
 <path class="line" d="M2050 254 V281 H1695 V297" marker-end="url(#arrow)"/>
 <path class="line" d="M1922 482 H1847" marker-end="url(#arrow)"/>
 <path class="line" d="M2350 254 V278 H2364 V422 H2300 V443" marker-end="url(#arrow)"/>
@@ -367,8 +367,7 @@
 <text x="189" y="161" font-size="18">Ready</text>
 <text x="349" y="78" font-size="18">UX needed</text>
 <text x="730" y="161" font-size="18">Open blocker</text>
-<text x="1066" y="213" font-size="18">No</text>
-<text x="1469" y="183" font-size="18">Yes</text>
+<text x="1469" y="183" font-size="18">Settled</text>
 <text x="18" y="402" font-size="18">Confirm missing repo checks once. Automated verification collects evidence for human review at the PR.</text>
 <text x="18" y="428" font-size="18">Trivial text → branch, commit, verify and review once. Stop for a spec if behavior changes or an Important finding remains.</text>
 <text x="1940" y="426" font-size="18">Failing checks return to build.</text>

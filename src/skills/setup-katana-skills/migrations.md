@@ -22,7 +22,7 @@ longer exists at the new tags:
 | `sdlc/flows/bare-clone-workflow` | `sdlc/utilities/bare-clone-workflow` |
 | `sdlc/flows/branch-shutdown` | `sdlc/utilities/branch-shutdown` |
 | `sdlc/flows/issue-tracker` | `sdlc/adapters/issue-tracker` |
-| `sdlc/atomic/triage-design` | `sdlc/atomic/draft-design` |
+| `sdlc/atomic/triage-design` | `sdlc/atomic/triage-tech-design` |
 | `sdlc/atomic/formal-model` | `sdlc/atomic/draft-design` |
 | `sdlc/atomic/record-adrs` | `sdlc/atomic/build-issue` |
 | `sdlc/atomic/update-docs` | `sdlc/atomic/build-issue` |

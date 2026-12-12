@@ -25,7 +25,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 **Find a step**
 
 - [Survey](#survey-area) · [Triage](#triage-request) · [Reproduce](#reproduce-bug) · [Check readiness](#check-ready)
-- [Draft spec](#draft-spec) · [Design](#draft-design) · [Frame outcomes](#outcome-framing) · [Rank](#wsjf) · [Slice](#draft-slices)
+- [Draft spec](#draft-spec) · [Assess design](#triage-tech-design) · [Draft design](#draft-design) · [Frame outcomes](#outcome-framing) · [Rank](#wsjf) · [Slice](#draft-slices)
 - [Build](#build-issue) · [Verify](#verify-change) · [Review](#review-change) · [Address findings](#address-findings)
 - [Open a PR](#open-pr) · [Add a visual](#visual-pr)
 
@@ -85,7 +85,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   `placeholder in criteria`, `needs-info`, `needs ui design` or `unconfirmed current behaviour`.
 
 ## [`draft-spec`](../src/skills/sdlc/atomic/draft-spec)
-<!-- stamp: ce3b6f69bffb -->
+<!-- stamp: 563537a79337 -->
 
 - **Inputs** · Pass **`level`** (`issue` or `epic`) and **`decisions`**. Add `area-notes`,
   `restatement`, supporting file paths in `sources`, an existing card or issue in `current` and
@@ -99,32 +99,39 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Epic only** · Supply `current-prd` when revising requirements. Set `epic-label` to `no` for a
   native epic type, otherwise it defaults to `yes`.
 - **Outputs** · **`output`** holds the issue or epic card. The `prd` file is required for an epic
-  and forbidden for an issue. The `design` directory is required unless `deferred` is `yes`
-  (default `no`). It holds `design.md` and any `model/` files. A settled verdict maps criteria
-  to existing or approved test boundaries. Deferral leaves placeholders.
+  and forbidden for an issue. Choose one way to handle design.
+  - Pass the settled report or a finished design draft as `design-context` to reuse it directly.
+  - Set `deferred` to `yes` (default `no`) to leave design placeholders.
+  - Otherwise supply the `design` directory to request drafting in `design.md` and optional `model/` files.
+
   Pass `available-labels` for inline `Labels:` JSON with additions, removals and missing labels.
   Read `Report:` for corrections, gaps and PRD amendments before `done: <output>`.
 - **Decision** · Which of two bug severities applies, or should the design have a formal model?
 - **Blocked** · `level is malformed`, `missing prd`, `missing design`, `<input> is for level <level>`,
-  `reproduction and slice both passed` or `draft-design: <reason>`.
+  `reproduction and slice both passed`, `conflicting design inputs`, `invalid design context` or `draft-design: <reason>`.
 - **Dependency** · Needs `draft-design` for design work.
 
+## [`triage-tech-design`](../src/skills/sdlc/atomic/triage-tech-design)
+<!-- stamp: 1ea796e4ae13 -->
+
+- **Inputs** · Supply **`item`** with proposed requirements or an existing issue or epic.
+  Add `level` (default `issue`), `prd`, `area-notes`, `adrs` paths, `label-map` and `decisions`.
+- **Output** · A YAML report gives `verdict` (`settled` or `needed`), `rationale` and
+  `open-decisions`. The caller decides whether to draft. Read the report inline before
+  `done` or pass `output` to receive `done: <output>`.
+
 ## [`draft-design`](../src/skills/sdlc/atomic/draft-design)
-<!-- stamp: c97ebb71bd24 -->
+<!-- stamp: 523f23fcd23e -->
 
 - **Inputs** · Pass **`item`**, with `level` of `issue` (default) or `epic`. Add `prd`, `area-notes`,
-  `adrs` paths, `label-map`, `decisions` and modeling `tool` (default TLA+).
-  Set `mode` to `triage` for just the verdict and evidence before asking about timing.
-  The default `draft` runs the same check and drafts a design only if needed.
-- **Output** · `Design: settled` identifies the existing or approved interfaces and tests that
-  cover the change. `Design: needed` names gaps, placeholders or unresolved decisions.
-  A previously approved decision can stand if it still fits the code and ADRs.
-  Returns inline with `done`, or supply `output` to write it instead and receive
-  `done: <output>`. In draft mode a `yes` model answer requires a `model` directory for the formal specification,
+  `adrs` paths, `decisions`, the assessment as `gaps` and modeling `tool` (default TLA+).
+- **Output** · The draft includes interfaces, test boundaries, rollout, new criteria, proposed
+  ADRs and open choices. Expect the draft inline before `done` or pass `output` to receive
+  `done: <output>`. A `yes` model answer requires a `model` directory for the formal specification,
   checker files and `report.md`.
-- **Decision** · Generate a formal model of this design? This arises only in draft mode when testing
-  alone cannot adequately cover invariants and no model answer exists.
-- **Blocked** · `invalid mode`, `missing model`, `missing codebase-design` or `no checker for <tool>`.
+- **Decision** · Generate a formal model of this design? This arises when testing alone cannot
+  adequately cover invariants and no model answer exists.
+- **Blocked** · `missing model`, `missing codebase-design` or `no checker for <tool>`.
 - **Dependency** · Installs `codebase-design` from `mattpocock/skills` at `^1.3.2`.
 
 ## [`outcome-framing`](../src/skills/sdlc/atomic/outcome-framing)
