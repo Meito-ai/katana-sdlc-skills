@@ -63,10 +63,12 @@ Handle the drafting result:
 
 - `decision needed`: explain the trigger, recommendation, checker and scope. Ask once,
   append `Generate a formal model of this design? -> <yes|no> (<who answered>)` and rerun drafting.
-- `done`: for each unresolved choice give options, tradeoffs and a recommendation.
-  Append the Engineer's answers and redraft. Return proposed scope or requirements
-  changes to the spec owner before proceeding. Keep any additional test coverage tied to
-  existing criteria. Do not silently add requirements.
+- `done`: when `## Alternatives` is present, show every alternative, its comparison and recommendation.
+  For each unresolved choice give options, tradeoffs and a recommendation. Append the Engineer's answers
+  (recording rejected alternatives when an option was chosen) and redraft so the chosen design becomes
+  the draft and rejected alternatives appear as alternatives considered in `## Proposed ADRs`. Return
+  proposed scope or requirements changes to the spec owner before proceeding. Keep any additional test
+  coverage tied to existing criteria. Do not silently add requirements.
 
 When modeling, show results, assumptions, bounds and omissions. Resolve counterexamples
 and rerun until the model passes before approval.
@@ -74,12 +76,13 @@ and rerun until the model passes before approval.
 ## 3. Preview and decide
 
 Show the exact diff against the current issue or epic PRD. Replace design placeholders in
-`## Key interfaces` (epic: `## Implementation decisions`), `## Testing seams` and `## Rollout`.
+`## Key interfaces` (epic: `## Implementation decisions`), save `## Coupling` alongside it, and update
+`## Testing seams` and `## Rollout`. Omit `## Alternatives` from the saved issue or PRD.
 Connect each criterion to its test boundary. Include resolved choices, the model answer and any model result.
 Preserve requirement IDs, acceptance criteria, unrelated sections, relationships and priority.
-Show significant decisions under `## Proposed ADRs` with rationale, alternatives and applicable
-criteria or requirements. Mark approved proposals with the approving person's name or role on
-publication. They remain proposals until implementation.
+Show significant decisions under `## Proposed ADRs` with rationale, alternatives considered (including
+every rejected alternative from `## Alternatives`) and applicable criteria or requirements. Mark approved
+proposals with the approving person's name or role on publication. They remain proposals until implementation.
 
 Preview the incremental handoff with the actual item facts on stdin. Use the full labels
 array, `blocked=true` for any open dependency or unresolved readiness gap outside the labels,
