@@ -22,7 +22,7 @@ Your runner supplies these bindings. The skills won't infer them from a director
 | `triage-tech-design` | Pass requirements or a published `item` and any `adr-conventions`. Read the YAML report. A `routine` verdict needs no Engineer. |
 | `draft-design` | For a `significant` verdict, pass the same `item` and the report as `gaps`. Route the draft (including `## Alternatives` when present and any `open:` rows in `## Artifact lifecycle`) to an Engineer; approve only with no `open:` lifecycle rows remaining, save `## Coupling` and `## Artifact lifecycle` alongside interfaces, omit `## Alternatives` on save, and record rejected options in proposed ADRs. |
 | `build-issue` | Pass `issue`, `checks` and any approved `design`. Use the build report inline or write it when handing it to the scripted check stage. |
-| `verify-change` | In the implementer worker, pass the build report as `checks-report`, set `output` and omit evidence. In the verifier, pass the scripted report as `checks-report`, set `mode=e2e-only` and bind `criteria`, `output` and `evidence`. |
+| `verify-change` | In the implementer worker, pass the build report as `checks-report`, set `output` and omit evidence. In the verifier, pass the scripted report as `checks-report`, set `mode=e2e-only` and bind `criteria`, `output` and `evidence`. For a ticketless feature run against a verification pack, pass `mode=features-only`, `features` (IDs or `all`), optional `verification-map`, `output` and `evidence`. |
 | `review-change` | Pass `base`, the final `verification` report, `issue` and any `contracts`. Set separate `output` and `coverage` paths and save them with the reviewed SHA. |
 
 During specification, a `routine` verdict lets `draft-spec` draft through its `design`

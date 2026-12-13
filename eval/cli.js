@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import process from 'node:process';
@@ -8,6 +9,7 @@ import { createClaudeRunner, createCommandRunner, runEvalSuite } from './runner.
 import { filterScenarios, SCENARIOS } from './scenarios.js';
 
 const REPO_ROOT = fileURLToPath(new URL('../', import.meta.url));
+const ATOMIC_SKILL_PATH = /^src\/skills\/sdlc\/atomic\/([^/]+)\//;
 
 const USAGE = `Usage: npm run eval -- [options]
 
@@ -17,6 +19,7 @@ Runs real models against fixture inputs and asserts external behavioral contract
 Options:
   --skill <name[,name]>      Filter scenarios by skill (repeatable)
   --scenario <id[,id]>       Filter scenarios by id or substring (repeatable)
+  --changed-since <ref>      Run only scenarios for skills/fixtures changed since git <ref> (skips with exit 0 if none)
   --model <model>            Model name/alias for runner (default: $EVAL_MODEL)
   --runner <claude|command>  Runner backend (default: $EVAL_RUNNER or "claude")
   --cmd <shell command>      Shell command when --runner command (default: $EVAL_CMD)
@@ -41,6 +44,7 @@ export function parseCliArgs(argv, env = process.env) {
   const options = {
     skills: [],
     scenarios: [],
+    changedSince: undefined,
     model: env.EVAL_MODEL || undefined,
     runner: env.EVAL_RUNNER || 'claude',
     cmd: env.EVAL_CMD || undefined,
@@ -83,6 +87,9 @@ export function parseCliArgs(argv, env = process.env) {
     } else if (arg === '--scenario') {
       options.scenarios.push(...splitList(next));
       i += 1;
+    } else if (arg === '--changed-since') {
+      options.changedSince = next;
+      i += 1;
     } else if (arg === '--model') {
       options.model = next;
       i += 1;
@@ -112,6 +119,44 @@ export function parseCliArgs(argv, env = process.env) {
   return options;
 }
 
+/** Collects repo-relative posix paths changed since `ref` (committed, staged, unstaged, or untracked). */
+export function getChangedFilesSince(repoRoot, ref) {
+  const git = (args) =>
+    execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  try {
+    git(['rev-parse', '--verify', `${ref}^{commit}`]);
+  } catch {
+    throw new Error(`Failed to resolve git ref "${ref}"`);
+  }
+
+  const lines = [
+    ...git(['diff', '--name-only', `${ref}...HEAD`]).split('\n'),
+    ...git(['diff', '--name-only', 'HEAD']).split('\n'),
+    ...git(['ls-files', '--others', '--exclude-standard']).split('\n'),
+  ];
+  return [...new Set(lines.map((line) => line.trim().replaceAll('\\', '/')).filter(Boolean))];
+}
+
+/** Selects scenarios whose owning atomic skill or wired fixture files appear in `changedFiles`. */
+export function selectScenariosForChangedFiles(scenarios, changedFiles) {
+  const changedSkills = new Set();
+  const changedPaths = new Set();
+
+  for (const raw of changedFiles) {
+    const file = String(raw).trim().replaceAll('\\', '/');
+    if (!file) continue;
+    changedPaths.add(file);
+    const skillMatch = ATOMIC_SKILL_PATH.exec(file);
+    if (skillMatch) changedSkills.add(skillMatch[1]);
+  }
+
+  return scenarios.filter(
+    (scenario) =>
+      changedSkills.has(scenario.skill) ||
+      (scenario.fixtures ?? []).some((fixture) => changedPaths.has(fixture)),
+  );
+}
+
 function defaultRunnerFactory(options) {
   if (options.runner === 'claude') {
     return createClaudeRunner({
@@ -137,6 +182,12 @@ function formatLine(entry) {
   return entry.error ? `${base}\n       ${entry.error}` : base;
 }
 
+function writeReportFile(reportPath, payload) {
+  const absReport = resolve(reportPath);
+  mkdirSync(dirname(absReport), { recursive: true });
+  writeFileSync(absReport, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+}
+
 export async function main(
   argv,
   {
@@ -160,12 +211,42 @@ export async function main(
     return 0;
   }
 
-  const selected = filterScenarios(SCENARIOS, {
+  let pool = SCENARIOS;
+  if (options.changedSince) {
+    let changedFiles;
+    try {
+      changedFiles = getChangedFilesSince(repoRoot, options.changedSince);
+    } catch (error) {
+      stderr(`${error.message}\n`);
+      return 1;
+    }
+    pool = selectScenariosForChangedFiles(pool, changedFiles);
+  }
+
+  const selected = filterScenarios(pool, {
     skills: options.skills,
     scenarios: options.scenarios,
   });
 
   if (selected.length === 0) {
+    if (options.changedSince) {
+      const reason = `No evaluated skills changed since ${options.changedSince}; skipping behavioral evals.`;
+      const skippedReport = {
+        skipped: true,
+        changedSince: options.changedSince,
+        reason,
+        total: 0,
+        passed: 0,
+        failed: 0,
+        durationMs: 0,
+        totalCostUsd: 0,
+        results: [],
+      };
+      if (options.reportPath) writeReportFile(options.reportPath, skippedReport);
+      if (options.json) stdout(`${JSON.stringify(skippedReport, null, 2)}\n`);
+      else stdout(`${reason}\n`);
+      return 0;
+    }
     stderr('No eval scenarios matched the given filters.\n');
     return 1;
   }
@@ -201,11 +282,7 @@ export async function main(
         },
   });
 
-  if (options.reportPath) {
-    const absReport = resolve(options.reportPath);
-    mkdirSync(dirname(absReport), { recursive: true });
-    writeFileSync(absReport, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
-  }
+  if (options.reportPath) writeReportFile(options.reportPath, report);
 
   if (options.json) {
     stdout(`${JSON.stringify(report, null, 2)}\n`);

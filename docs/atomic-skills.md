@@ -219,7 +219,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   at `^1.3.2`. Adapted from `implement` in `mattpocock/skills` (MIT).
 
 ## [`verify-change`](../src/skills/sdlc/atomic/verify-change)
-<!-- stamp: 399c1a463a75 -->
+<!-- stamp: 8614724bdbb2 -->
 
 - **Inputs** · `mode` defaults to `combined`. It requires the host's `Checks:` and runs any
   configured `Mutation:`; `base` sets the mutation diff and defaults to the repo's default branch.
@@ -228,12 +228,20 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   `AC1` per item, and an `evidence` directory. This mode runs no scripted checks or mutation testing
   and can carry results from a current clean `checks-report`. Both modes collect E2E when given
   `evidence` and `criteria`. `previous-evidence` is a prior report path allowed only with evidence enabled.
+  `mode=features-only` runs selected verification pack features without `criteria`, scripted checks
+  or mutation testing (forbids `criteria`, `checks-report` and `previous-evidence`). It requires a
+  readable pack (resolved from explicit `verification-map`, else the `Verification:` line under
+  `### Implementation` in the katana block of `AGENTS.md` / `CLAUDE.md`; absent or `none` means no
+  pack), a nonempty `features` selection (comma-separated feature IDs or `all`), `output` and
+  `evidence`. `features` is forbidden outside `features-only`.
 - **Outputs** · Required **`output`** holds the full SHA and observed results for the selected mode.
-  Optional **`evidence`** holds browser, computer-use or equivalent scripted artifacts. Each
-  criterion is demonstrated, failed, unchecked with a reason, or internal. Results including
-  failures and gaps end `done: <output>`. No decision result.
-- **Blocked** · Missing bindings, colliding ports, `invalid mode`, `missing Checks line` in combined
-  mode, `uncommitted changes` or an E2E-only `checks report is stale`.
+  Optional **`evidence`** (required in `e2e-only` and `features-only`) holds browser, computer-use
+  or equivalent scripted artifacts outside the checkout. Each criterion or `Feature: <feature-id>/<case-id>`
+  case is demonstrated (`evidence`), failed (`fail`), unchecked with an obstacle (`gap`), or internal
+  (`not user-visible`). Results including failures and gaps end `done: <output>`. No decision result.
+- **Blocked** · Missing bindings, colliding ports, `invalid mode`, `unknown feature <id>`,
+  `missing Checks line` in combined mode, `uncommitted changes` or an E2E-only
+  `checks report is stale`.
 
 ## [`review-change`](../src/skills/sdlc/atomic/review-change)
 <!-- stamp: ec6415b4a3e0 -->

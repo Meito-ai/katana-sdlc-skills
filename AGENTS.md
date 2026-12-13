@@ -404,7 +404,7 @@ Testing splits into two seams:
   harness's own assertion/workspace logic (`test/eval/*.spec.js`).
 - **`npm run eval`** (`eval/cli.js`) is an opt-in behavioral eval harness kept strictly outside
   `npm test`. It executes core headless skills (`triage-request`, `check-ready`, `reproduce-bug`, `review-change`,
-  `draft-spec`, `triage-tech-design`, `draft-design`, `wsjf`) inside isolated temporary workspaces against real fixture inputs — including all
+  `draft-spec`, `triage-tech-design`, `draft-design`, `wsjf`, `verify-change`) inside isolated temporary workspaces against real fixture inputs — including all
   `test/skills/fixtures/published-markdown/` fixtures — and verifies external behavior: exact routing
   and readiness verdicts, exact last-line result termination (`done`, `done: <output>`, `blocked:
   <reason>`, and strict 3-line `decision needed` blocks), inline returns vs. optional `output` file
@@ -425,15 +425,23 @@ Testing splits into two seams:
 
 #### Pre-PR verification gate
 
-Before opening or refreshing a PR that edits any evaluated atomic skill (`triage-request`, `check-ready`,
-`reproduce-bug`, `review-change`, `draft-spec`, `triage-tech-design`, `draft-design`, `wsjf`, or any skill listed by `npm run eval -- --list`):
+Behavioral evals are conditional on which evaluated atomic skills (`triage-request`, `check-ready`,
+`reproduce-bug`, `review-change`, `draft-spec`, `triage-tech-design`, `draft-design`, `wsjf`,
+`verify-change`, or any skill listed by `npm run eval -- --list`) actually changed; full-suite evals
+(`npm run eval`) run strictly on demand.
 
-1. Run `npm run eval -- --skill <changed-skills>` against the branch before pushing.
-2. Record the pass/fail summary (model, scenario count, and any retried flake) in the PR's `## Evidence`
-   section via `visual-pr`.
-3. If an eval fails on a contract violation, fix the skill before opening the PR. If `claude` auth or
-   network access is unavailable in the environment, state that explicitly in `## Evidence` rather than
-   omitting the check.
+1. Before opening a PR, run `npm run eval -- --changed-since origin/main` (or `--skill <changed-skills>`).
+   When no files under an evaluated atomic skill or its wired fixtures changed (for example version
+   bumps, lockfile/marketplace refreshes, docs, or tooling), `--changed-since` exits `0` without
+   invoking a model.
+2. When refreshing an open PR after a rebase, version bump, or non-skill commit, run
+   `npm run eval -- --changed-since <last-evaluated-sha>`. If no evaluated skill files changed since
+   the last recorded eval commit, skip re-running and carry forward the prior eval summary and commit
+   SHA in the PR's `## Evidence` section via `visual-pr`.
+3. Record the pass/fail summary (model, scenario count, and any retried flake) in the PR's `## Evidence`
+   section via `visual-pr`. If an eval fails on a contract violation, fix the skill before opening the
+   PR. If `claude` auth or network access is unavailable in the environment, state that explicitly in
+   `## Evidence` rather than omitting the check.
 
 #### Running before and after prompt compression
 
@@ -441,13 +449,16 @@ Before opening or refreshing a PR that edits any evaluated atomic skill (`triage
 # List all scenarios without invoking a model
 npm run eval -- --list
 
+# Run evals only for skills/fixtures changed since origin/main (exits 0 with no LLM calls if none changed)
+npm run eval -- --changed-since origin/main
+
 # Capture a baseline before compressing or editing a skill
 npm run eval -- --skill check-ready,triage-request --report /tmp/eval-before.json
 
 # Re-run the same slice after prompt edits and compare pass/fail results
 npm run eval -- --skill check-ready,triage-request --report /tmp/eval-after.json
 
-# Run the full behavioral suite or a single scenario (keeping temp dirs on debugging)
+# Run the full behavioral suite on demand, or a single scenario (keeping temp dirs on debugging)
 npm run eval
 npm run eval -- --scenario escaped-placeholder-blocked --keep-temp
 ```

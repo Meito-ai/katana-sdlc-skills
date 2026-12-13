@@ -896,25 +896,41 @@ dependencies:
   - .agents/skills/verify-change
   - .agents/skills/verify-change/SKILL.md
   - .agents/skills/verify-change/evidence.md
+  - .agents/skills/verify-change/features.md
   - .agents/skills/verify-change/mutation.md
+  - .agents/skills/verify-change/pack-contract.md
+  - .agents/skills/verify-change/scripts/check-pack-index.mjs
   - .agents/skills/verify-change/scripts/check-plan.mjs
+  - .agents/skills/verify-change/scripts/feature-plan.mjs
   - .claude/skills/verify-change
   - .claude/skills/verify-change/SKILL.md
   - .claude/skills/verify-change/evidence.md
+  - .claude/skills/verify-change/features.md
   - .claude/skills/verify-change/mutation.md
+  - .claude/skills/verify-change/pack-contract.md
+  - .claude/skills/verify-change/scripts/check-pack-index.mjs
   - .claude/skills/verify-change/scripts/check-plan.mjs
+  - .claude/skills/verify-change/scripts/feature-plan.mjs
   deployed_file_hashes:
-    .agents/skills/verify-change/SKILL.md: sha256:17d8e548fda07de7e87984ece61bd3629962b3c03b0d985ee8fd147a69cd88ae
+    .agents/skills/verify-change/SKILL.md: sha256:036488cf9cf10c5a5d1eb2de4b170de93d5fa99a4b0f9c5780d3c1d157a9b8b2
     .agents/skills/verify-change/evidence.md: sha256:8f8000abcb821f9053152dcb1622fd84415c7c792c0ad82b021724d911b4cef6
+    .agents/skills/verify-change/features.md: sha256:7964eb26635aeaf112074fa246bfcea4c192189cc409198c1e88fd7dd0530075
     .agents/skills/verify-change/mutation.md: sha256:db178df16d3716a48a5150909edef73ae29cd10ee21784f0366cee23748d513f
+    .agents/skills/verify-change/pack-contract.md: sha256:9cc6f1c915835d838242adbb716ff290d8ca1223b59231c9a03c42f5d07684af
+    .agents/skills/verify-change/scripts/check-pack-index.mjs: sha256:c40dad2b5664e3726c57e4728dc37804d6defdfa368b7a4af60720714d3ed6c6
     .agents/skills/verify-change/scripts/check-plan.mjs: sha256:d53a4ef997b81a57644958301d73c0716e764f3daa9c84735524bc0d30847130
-    .claude/skills/verify-change/SKILL.md: sha256:17d8e548fda07de7e87984ece61bd3629962b3c03b0d985ee8fd147a69cd88ae
+    .agents/skills/verify-change/scripts/feature-plan.mjs: sha256:6c5eea45697fdad637728b53ded141786820648dc181bcc7408bb92d24db5a0c
+    .claude/skills/verify-change/SKILL.md: sha256:036488cf9cf10c5a5d1eb2de4b170de93d5fa99a4b0f9c5780d3c1d157a9b8b2
     .claude/skills/verify-change/evidence.md: sha256:8f8000abcb821f9053152dcb1622fd84415c7c792c0ad82b021724d911b4cef6
+    .claude/skills/verify-change/features.md: sha256:7964eb26635aeaf112074fa246bfcea4c192189cc409198c1e88fd7dd0530075
     .claude/skills/verify-change/mutation.md: sha256:db178df16d3716a48a5150909edef73ae29cd10ee21784f0366cee23748d513f
+    .claude/skills/verify-change/pack-contract.md: sha256:9cc6f1c915835d838242adbb716ff290d8ca1223b59231c9a03c42f5d07684af
+    .claude/skills/verify-change/scripts/check-pack-index.mjs: sha256:c40dad2b5664e3726c57e4728dc37804d6defdfa368b7a4af60720714d3ed6c6
     .claude/skills/verify-change/scripts/check-plan.mjs: sha256:d53a4ef997b81a57644958301d73c0716e764f3daa9c84735524bc0d30847130
+    .claude/skills/verify-change/scripts/feature-plan.mjs: sha256:6c5eea45697fdad637728b53ded141786820648dc181bcc7408bb92d24db5a0c
   source: local
   local_path: ./src/skills/sdlc/atomic/verify-change
-  content_hash: sha256:9eea206c5fc1592a6e15c6100dc42de45f0ee51d61ae71fd09b90dc044040ef2
+  content_hash: sha256:458103b933d69a03cb66587cd6edb3cc64de2992df0d4c42d965758264084a47
   is_dev: true
 - repo_url: _local/visual-pr
   name: visual-pr
@@ -3432,7 +3448,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/verify-change
   active_owner: ./src/skills/sdlc/atomic/verify-change
-  content_hash: sha256:17d8e548fda07de7e87984ece61bd3629962b3c03b0d985ee8fd147a69cd88ae
+  content_hash: sha256:036488cf9cf10c5a5d1eb2de4b170de93d5fa99a4b0f9c5780d3c1d157a9b8b2
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/verify-change/evidence.md
@@ -3444,6 +3460,15 @@ deployments:
   content_hash: sha256:8f8000abcb821f9053152dcb1622fd84415c7c792c0ad82b021724d911b4cef6
 - kind: project-relative
   target: agent-skills
+  value: .agents/skills/verify-change/features.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/verify-change
+  active_owner: ./src/skills/sdlc/atomic/verify-change
+  content_hash: sha256:7964eb26635aeaf112074fa246bfcea4c192189cc409198c1e88fd7dd0530075
+- kind: project-relative
+  target: agent-skills
   value: .agents/skills/verify-change/mutation.md
   runtime: null
   scope: project
@@ -3453,6 +3478,24 @@ deployments:
   content_hash: sha256:db178df16d3716a48a5150909edef73ae29cd10ee21784f0366cee23748d513f
 - kind: project-relative
   target: agent-skills
+  value: .agents/skills/verify-change/pack-contract.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/verify-change
+  active_owner: ./src/skills/sdlc/atomic/verify-change
+  content_hash: sha256:9cc6f1c915835d838242adbb716ff290d8ca1223b59231c9a03c42f5d07684af
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/verify-change/scripts/check-pack-index.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/verify-change
+  active_owner: ./src/skills/sdlc/atomic/verify-change
+  content_hash: sha256:c40dad2b5664e3726c57e4728dc37804d6defdfa368b7a4af60720714d3ed6c6
+- kind: project-relative
+  target: agent-skills
   value: .agents/skills/verify-change/scripts/check-plan.mjs
   runtime: null
   scope: project
@@ -3460,6 +3503,15 @@ deployments:
   - ./src/skills/sdlc/atomic/verify-change
   active_owner: ./src/skills/sdlc/atomic/verify-change
   content_hash: sha256:d53a4ef997b81a57644958301d73c0716e764f3daa9c84735524bc0d30847130
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/verify-change/scripts/feature-plan.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/verify-change
+  active_owner: ./src/skills/sdlc/atomic/verify-change
+  content_hash: sha256:6c5eea45697fdad637728b53ded141786820648dc181bcc7408bb92d24db5a0c
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/visual-pr
@@ -5547,7 +5599,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/verify-change
   active_owner: ./src/skills/sdlc/atomic/verify-change
-  content_hash: sha256:17d8e548fda07de7e87984ece61bd3629962b3c03b0d985ee8fd147a69cd88ae
+  content_hash: sha256:036488cf9cf10c5a5d1eb2de4b170de93d5fa99a4b0f9c5780d3c1d157a9b8b2
 - kind: project-relative
   target: claude
   value: .claude/skills/verify-change/evidence.md
@@ -5559,6 +5611,15 @@ deployments:
   content_hash: sha256:8f8000abcb821f9053152dcb1622fd84415c7c792c0ad82b021724d911b4cef6
 - kind: project-relative
   target: claude
+  value: .claude/skills/verify-change/features.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/verify-change
+  active_owner: ./src/skills/sdlc/atomic/verify-change
+  content_hash: sha256:7964eb26635aeaf112074fa246bfcea4c192189cc409198c1e88fd7dd0530075
+- kind: project-relative
+  target: claude
   value: .claude/skills/verify-change/mutation.md
   runtime: null
   scope: project
@@ -5568,6 +5629,24 @@ deployments:
   content_hash: sha256:db178df16d3716a48a5150909edef73ae29cd10ee21784f0366cee23748d513f
 - kind: project-relative
   target: claude
+  value: .claude/skills/verify-change/pack-contract.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/verify-change
+  active_owner: ./src/skills/sdlc/atomic/verify-change
+  content_hash: sha256:9cc6f1c915835d838242adbb716ff290d8ca1223b59231c9a03c42f5d07684af
+- kind: project-relative
+  target: claude
+  value: .claude/skills/verify-change/scripts/check-pack-index.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/verify-change
+  active_owner: ./src/skills/sdlc/atomic/verify-change
+  content_hash: sha256:c40dad2b5664e3726c57e4728dc37804d6defdfa368b7a4af60720714d3ed6c6
+- kind: project-relative
+  target: claude
   value: .claude/skills/verify-change/scripts/check-plan.mjs
   runtime: null
   scope: project
@@ -5575,6 +5654,15 @@ deployments:
   - ./src/skills/sdlc/atomic/verify-change
   active_owner: ./src/skills/sdlc/atomic/verify-change
   content_hash: sha256:d53a4ef997b81a57644958301d73c0716e764f3daa9c84735524bc0d30847130
+- kind: project-relative
+  target: claude
+  value: .claude/skills/verify-change/scripts/feature-plan.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/verify-change
+  active_owner: ./src/skills/sdlc/atomic/verify-change
+  content_hash: sha256:6c5eea45697fdad637728b53ded141786820648dc181bcc7408bb92d24db5a0c
 - kind: project-relative
   target: claude
   value: .claude/skills/visual-pr
