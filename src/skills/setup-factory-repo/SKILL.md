@@ -89,6 +89,7 @@ answer, an owner and its targets.
 Across the chosen repos and the user's own skill folders (wherever the user's harnesses keep
 authored, non-marketplace skills), find every skill, `AGENTS.md`, `CLAUDE.md` and agent-facing doc
 (coding standards, glossary, ADRs). Never read a `.env` file or another secret file while doing this.
+Read files only: never install, build, launch or doctor a child repo's product.
 
 Sort each item into exactly one bucket:
 
@@ -98,6 +99,9 @@ Sort each item into exactly one bucket:
   (by its own last-modified commit) as the one that moves;
 - **repo-specific** -- a hook, script or CI step in that repo reads it by path; it never moves, even
   if a near-identical copy exists elsewhere;
+- **verification pack** -- the directory a repo's `Verification:` line names, with its feature files
+  and helpers: repo-specific, whatever it looks like. It and the `Verification:` line stay in that repo;
+  the factory repo never holds a pack;
 - **installed** -- it came from a package manager or marketplace, not authored in the repo; it stays
   where it is and is declared in the factory repo's manifest instead (see
   [apm-manifest.md](apm-manifest.md)).
@@ -109,8 +113,8 @@ Done when every found item has exactly one bucket, and every duplicate has its n
 Show, and let the user edit before anything is written:
 
 - one table, every item with its current location and its destination (shared and duplicate items:
-  the factory repo, one copy; repo-specific: stays; installed: stays installed, declared in the
-  manifest);
+  the factory repo, one copy; repo-specific items and verification packs: stay; installed: stays
+  installed, declared in the manifest);
 - the lines each child repo loses: the moved item itself, and any line in that repo's own
   `AGENTS.md` / `CLAUDE.md` that pointed at it;
 - the user-level items to remove once the factory repo holds them;

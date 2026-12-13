@@ -29,6 +29,7 @@ Read this in step 1. Every skill comes from `Meito-ai/katana-sdlc-skills` at `sr
 | `bug-intake` | `sdlc/flows/bug-intake` | the knowledge base and backlog lines, and the verification line when set; needs `survey-area`, `reproduce-bug`, `draft-spec`, `wsjf`, `check-ready` and `issue-tracker`; uses `build-up-spec` when installed | always |
 | `intake` | `sdlc/flows/intake` | the knowledge base and backlog lines, and the verification line when set; needs `survey-area`, `check-ready`, `triage-request`, `issue-tracker`, and the flows it hands off to: `bug-intake`, `build-up-spec`, `slice-spec` and `implement-issue` | always |
 | `implement-issue` | `sdlc/flows/implement-issue` | the knowledge base, checks, e2e, mutation, formal model and verification lines; needs `check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`, `open-pr` and `issue-tracker`; uses `bare-clone-workflow` and `visual-pr` when installed | always |
+| `create-verification-map` | `sdlc/flows/create-verification-map` | none: a user-run flow that writes the verification line itself, only once the user approves the proved pack; needs `verify-change`; offered beside `implement-issue` and `verify-change`, never brought by another pick | always; recommended when the repo has a runnable surface and no pack yet |
 | `paas-pulumi-infra-setup` | `paas/paas-pulumi-infra-setup` | none: a one-time, user-run scaffold that writes its own pointer line when run | always |
 | `setup-factory-repo` | `setup-factory-repo` | none: a user-run skill that writes the factory repo's `AGENTS.md` block and its own `apm.yml` entries | `AGENTS.md` has a `<!-- factory-repo:start -->` block; anywhere else it is installed user-scope (`apm install -g`), since its first run starts from the folder holding the repos |
 | `clone-code-repos` | `clone-code-repos` | none: the factory repo's `AGENTS.md` already tells a newcomer to run it | `AGENTS.md` has a `<!-- factory-repo:start -->` block |
@@ -42,7 +43,7 @@ Picking `bug-intake` also picks `survey-area`, `reproduce-bug`, `draft-spec`, `w
 `slice-spec` and `implement-issue`, and so what those pick. Picking `implement-issue` also picks `check-ready`, `triage-tech-design`,
 `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings` and `open-pr`. Picking
 `draft-spec` also picks `draft-design`; picking `address-findings` or `open-pr`
-also picks `review-change`. Picking any of `build-up-spec`, `slice-spec`, `bug-intake`, `intake` and
+also picks `review-change`. Picking `create-verification-map` also picks `verify-change`. Picking any of `build-up-spec`, `slice-spec`, `bug-intake`, `intake` and
 `implement-issue` also picks `issue-tracker`. A skill that a picked skill needs stays picked: when the
 user unselects one, name the skill that needs it.
 

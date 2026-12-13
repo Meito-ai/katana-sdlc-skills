@@ -81,6 +81,7 @@ devDependencies:
     - ./src/skills/sdlc/flows/intake
     - ./src/skills/sdlc/adapters/issue-tracker
     - ./src/skills/sdlc/flows/implement-issue
+    - ./src/skills/sdlc/flows/create-verification-map
     - ./src/skills/setup-katana-skills
     - ./src/skills/paas/paas-pulumi-infra-setup
     - ./src/skills/setup-factory-repo

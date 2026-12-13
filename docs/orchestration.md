@@ -88,6 +88,29 @@ adds its block in file mode. If that fails, `open-pr` reports the block and leav
 description at `output`. Calling `visual-pr` directly takes either an existing PR or an `output`
 file, never both.
 
+## Creating a verification pack
+
+A repository gets its first pack from the `create-verification-map` flow, run by a person, since
+approval is its gate. It reads the repository first and asks only for facts the code can't
+tell, such as which surfaces are in scope or a credential source's name. It drafts the pack on a
+detached candidate worktree under `<git-dir>/katana/<branch>/create-verification-map/`, so the
+active checkout and its `Verification:` line stay untouched while the draft is proved.
+
+The proof is a handoff to `verify-change` run in the candidate: first `mode=features-only` with one
+representative journey per surface, then again with every remaining indexed feature. Each call binds
+`verification-map` to the candidate's pack, with its own `output` and `evidence` in the run folder.
+The flow accepts a proof only when both reports stamp the sealed candidate SHA, a journey has
+evidence, no case failed and every gap names its obstacle. It allows three draft corrections after
+the first proof. On approval it rechecks the original HEAD, the clean checkout and the proved pack
+content, then commits the pack and the `Verification:` line on the original branch. Rejection or an
+exhausted budget leaves the reports, evidence and a draft patch in the run folder and installs
+nothing.
+
+Candidate proof is not PR evidence. Once the pack is installed, bind `verification-map` from the
+`Verification:` line in each call above, and verify every PR at its own reviewed HEAD.
+`setup-katana-skills` offers the flow as an optional pick but never runs it. `setup-factory-repo`
+leaves each child repo's pack in that repo and never launches a child product.
+
 ## Persistence and re-entry
 
 Treat a worker's run directory as disposable. Keep the branch, reviewed commit IDs, stage

@@ -94,6 +94,17 @@
       }
     },
     {
+      "name": "create-verification-map",
+      "description": "Give a repository its first verification pack: draft it from the code apart from the active checkout, prove it live with verify-change, and install it with its Verification: line only on approval.",
+      "version": "0.16.3",
+      "source": {
+        "source": "git-subdir",
+        "url": "Meito-ai/katana-sdlc-skills",
+        "path": "src/skills/sdlc/flows/create-verification-map",
+        "ref": "v0.16.3"
+      }
+    },
+    {
       "name": "draft-design",
       "description": "Draft interfaces, coupling, artifact lifecycle, alternatives, testing seams, rollout, criteria, proposed ADRs and optional formal models for an issue or epic when technical design is requested.",
       "version": "0.16.3",

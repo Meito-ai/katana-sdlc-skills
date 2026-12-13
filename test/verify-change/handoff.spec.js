@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-import { FIXTURE_PRODUCT_FILES } from '../helpers/verification-fixture.js';
+import { FIXTURE_PRODUCT_FILES, driveFixtureSelection, renderFeaturesOnlyReport } from '../helpers/verification-fixture.js';
 
 const atomic = new URL('../../src/skills/sdlc/atomic/', import.meta.url);
 const featurePlan = fileURLToPath(new URL('verify-change/scripts/feature-plan.mjs', atomic));
@@ -110,138 +110,6 @@ function initFixtureRepo(t, overrides = {}) {
   git(repo, 'add', '-A');
   git(repo, '-c', 'user.name=Test', '-c', 'user.email=test@example.test', 'commit', '-m', 'Initial fixture product and pack');
   return { root, repo, ioDir, head: git(repo, 'rev-parse', 'HEAD') };
-}
-
-async function waitForFile(filePath, timeoutMs = 3000) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    if (existsSync(filePath)) {
-      const value = readFileSync(filePath, 'utf8').trim();
-      if (value) return value;
-    }
-    await new Promise((r) => setTimeout(r, 25));
-  }
-  throw new Error(`timed out waiting for ${filePath}`);
-}
-
-async function driveFixtureSelection({ repo, plan, evidenceDir, env = {} }) {
-  mkdirSync(evidenceDir, { recursive: true });
-  const runEnv = { ...process.env, ...env };
-  const dataDir = mkdtempSync(join(tmpdir(), 'katana-app-data-'));
-  let serverProc = null;
-  const rows = [];
-
-  const sendApiRequest = (path, auth) => {
-    const args = ['src/request.mjs', '--data-dir', dataDir, '--method', 'GET', '--path', path];
-    if (auth) args.push('--auth', auth);
-    const out = execFileSync(process.execPath, args, { cwd: repo, env: runEnv, encoding: 'utf8' });
-    return JSON.parse(out);
-  };
-
-  try {
-    const surfaces = new Set(plan.features.map((f) => f.surface));
-    let apiDoctorErr = null;
-    let cliDoctorErr = null;
-
-    // Seed isolated data
-    execFileSync(process.execPath, ['src/seed.mjs', '--data-dir', dataDir], { cwd: repo, env: runEnv, encoding: 'utf8' });
-
-    if (surfaces.has('api')) {
-      serverProc = spawn(process.execPath, ['src/service.mjs', '--data-dir', dataDir], {
-        cwd: repo,
-        env: runEnv,
-        stdio: 'ignore',
-      });
-      await waitForFile(join(dataDir, 'service.ready'));
-      const health = sendApiRequest('/v1/health');
-      if (health.status !== 200) {
-        apiDoctorErr = `API doctor failed with status ${health.status} at /v1/health`;
-      }
-    }
-
-    if (surfaces.has('cli')) {
-      const doc = spawnSync(process.execPath, ['src/cli.mjs', 'doctor', '--data-dir', dataDir], {
-        cwd: repo,
-        env: runEnv,
-        encoding: 'utf8',
-      });
-      if (doc.status !== 0) {
-        cliDoctorErr = (doc.stderr || doc.stdout || 'CLI doctor failed').trim();
-      }
-    }
-
-    for (const feature of plan.features) {
-      for (const caseId of feature.cases) {
-        const label = `Feature: ${feature.id}/${caseId}`;
-        const artifact = join(evidenceDir, `${feature.id}--${caseId}.txt`);
-
-        if (feature.surface === 'api' && apiDoctorErr) {
-          rows.push(`| ${label} | gap | ${apiDoctorErr} |`);
-          continue;
-        }
-        if (feature.surface === 'cli' && cliDoctorErr) {
-          rows.push(`| ${label} | gap | ${cliDoctorErr} |`);
-          continue;
-        }
-
-        if (feature.id === 'orders-export' && caseId === 'expired-session') {
-          const res = sendApiRequest('/v1/orders/export?status=paid', 'Bearer expired-token');
-          writeFileSync(artifact, `status=${res.status}\n${res.body}\n`, 'utf8');
-          const ok = res.status === 401 && res.body.includes('"error":"unauthorized"');
-          rows.push(`| ${label} | ${ok ? 'evidence' : 'fail'} | HTTP ${res.status} · \`${artifact}\` |`);
-        } else if (feature.id === 'orders-export' && caseId === 'filtered-csv') {
-          if (!runEnv.ORDERS_API_TOKEN) {
-            rows.push(`| ${label} | gap | Missing prerequisite ORDERS_API_TOKEN; attempted GET /v1/orders/export |`);
-            continue;
-          }
-          const res = sendApiRequest('/v1/orders/export?status=paid', `Bearer ${runEnv.ORDERS_API_TOKEN}`);
-          writeFileSync(artifact, `status=${res.status}\n${res.body}`, 'utf8');
-          const ok = res.status === 200 && res.contentType === 'text/csv' && res.body.includes('ord-1,paid,42') && !res.body.includes('ord-2');
-          rows.push(`| ${label} | ${ok ? 'evidence' : 'fail'} | ${ok ? 'CSV matched paid orders' : `Unexpected CSV (${res.body.trim().replaceAll('\n', '; ')})`} · \`${artifact}\` |`);
-        } else if (feature.id === 'cli-summary' && caseId === 'summary-counts') {
-          const run = spawnSync(process.execPath, ['src/cli.mjs', 'summary', '--data-dir', dataDir], {
-            cwd: repo,
-            env: runEnv,
-            encoding: 'utf8',
-          });
-          writeFileSync(artifact, `exit=${run.status}\n${run.stdout}${run.stderr}`, 'utf8');
-          const ok = run.status === 0 && run.stdout.trim() === 'Orders: 2 | Paid: 1';
-          rows.push(`| ${label} | ${ok ? 'evidence' : 'fail'} | ${run.stdout.trim().replaceAll('|', '\\|')} · \`${artifact}\` |`);
-        }
-      }
-    }
-  } finally {
-    if (serverProc && serverProc.exitCode === null) {
-      serverProc.kill('SIGTERM');
-      await new Promise((r) => serverProc.once('exit', r));
-    }
-    rmSync(dataDir, { recursive: true, force: true });
-  }
-
-  return { rows, dataDir, serverPid: serverProc?.pid ?? null };
-}
-
-function renderFeaturesOnlyReport({ head, evidenceDir, rows }) {
-  return [
-    '# Verification report',
-    '',
-    `Commit: ${head}`,
-    'Branch: main',
-    'Base:   main',
-    '',
-    '## Checks',
-    'Checks: skipped',
-    '',
-    '## Mutation',
-    'Mutation: skipped',
-    '',
-    '## Evidence',
-    `Evidence: ${evidenceDir}`,
-    '| Criterion | Result | Where |',
-    '|---|---|---|',
-    ...rows,
-    '',
-  ].join('\n');
 }
 
 test('AC1, AC7, AC9: features-only drives selected feature from resolved pack, cleans up isolated state, and preserves external artifacts', async (t) => {

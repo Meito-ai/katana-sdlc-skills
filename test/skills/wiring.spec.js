@@ -8,6 +8,7 @@ import {
   SKILLS_ROOT,
   discoverSkills,
   parseUpstreamSkillSelections,
+  frontmatterOf,
   sectionOf,
   skillMarkdownFiles,
 } from '../helpers/skills.js';
@@ -693,5 +694,70 @@ describe('relative links and sibling disclosure under flat deployment', () => {
       }
     }
     assert.deepEqual(unlinked, []);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 6. Verification pack entry points and the Verification: line in setup-katana-skills
+// ---------------------------------------------------------------------------
+
+/** Labels of the `### Implementation` lines a script reads with `parseField(section, '<Label>')`. */
+export function implementationLabelsRead(scriptSource) {
+  return [...new Set([...scriptSource.matchAll(/\bparseField\(\s*section\s*,\s*'([^']+)'\s*\)/g)].map((m) => m[1]))].sort();
+}
+
+/** The template lines under `### Implementation` in `agents-block.md`'s fenced block. */
+export function templateImplementationLines(agentsBlockMd) {
+  const fenced = agentsBlockMd.match(/````markdown\n([\s\S]*?)\n````/)?.[1] ?? '';
+  const lines = fenced.split('\n');
+  const start = lines.findIndex((line) => /^### Implementation\s*$/.test(line));
+  if (start === -1) return [];
+  const end = lines.findIndex((line, i) => i > start && /^#{2,3} /.test(line));
+  return lines.slice(start + 1, end === -1 ? undefined : end).filter((line) => line.trim() !== '');
+}
+
+/** Labels from `templateLines` that are missing a `[if ...] <Label>: {{...}}` slot. */
+export function findMissingTemplateSlots(labels, templateLines) {
+  return labels.filter((label) => !templateLines.some((line) => new RegExp(`^(?:\\[if [^\\]]+\\] )?${label}: \\{\\{`).test(line)));
+}
+
+describe('verification pack setup wiring', () => {
+  const known = new Set(SKILLS_BY_NAME.keys());
+  const skillsMd = readFileSync(join(SETUP_DIR, 'skills.md'), 'utf8');
+  const setupMd = readFileSync(join(SETUP_DIR, 'SKILL.md'), 'utf8');
+  const graph = parsePickGraph(skillsMd, known);
+
+  test('unit: findMissingTemplateSlots flags a label the block template would drop on reinstall', () => {
+    const template = ['[if checks] Checks: {{checks}}.', 'Mutation: {{mutation}}.', 'Verification: docs/verification'];
+    assert.deepEqual(findMissingTemplateSlots(['Checks', 'Mutation', 'Verification'], template), ['Verification']);
+    assert.deepEqual(implementationLabelsRead("parseField(section, 'Checks'); parseField( section, 'Formal model' )"), [
+      'Checks',
+      'Formal model',
+    ]);
+  });
+
+  test('AC9: create-verification-map is an optional pick that brings verify-change and is brought by no other pick', () => {
+    assert.ok(transitivePicks(graph, 'create-verification-map').has('verify-change'));
+    const forcing = [...known].filter(
+      (name) => name !== 'create-verification-map' && transitivePicks(graph, name).has('create-verification-map'),
+    );
+    assert.deepEqual(forcing, []);
+  });
+
+  test('AC9: setup names every user-invoked skill it manages by its command in the report, without running it', () => {
+    const report = sectionOf(setupMd, '7. Report') ?? '';
+    const missing = SKILLS.filter(({ name, dir }) => {
+      if (name.startsWith('setup-')) return false; // a setup skill is what the user just ran, or runs from elsewhere
+      return /^disable-model-invocation:\s*true\s*$/m.test(frontmatterOf(readFileSync(join(dir, 'SKILL.md'), 'utf8')));
+    }).filter(({ name }) => !report.includes(`/${name}`));
+    assert.deepEqual(missing.map(({ name }) => name), []);
+  });
+
+  test('AC10: a reinstall keeps every Implementation line the skills read, the Verification: line included', () => {
+    const repoFacts = readFileSync(join(SKILLS_ROOT, 'sdlc/flows/implement-issue/scripts/repo-facts.mjs'), 'utf8');
+    const labels = implementationLabelsRead(repoFacts);
+    assert.ok(labels.includes('Verification'), 'repo-facts.mjs reads the Verification: line');
+    const template = templateImplementationLines(readFileSync(join(SETUP_DIR, 'agents-block.md'), 'utf8'));
+    assert.deepEqual(findMissingTemplateSlots(labels, template), []);
   });
 });

@@ -61,6 +61,8 @@ Read the repo's actual state; assume nothing.
   commands in `AGENTS.md` / `CLAUDE.md`, then find any missing commands in manifests and tool configs.
   Keep existing commands and account for checks they already cover. Preserve `E2E` and `Mutation`
   lines. `implement-issue` records missing lines on first use.
+- **Verification pack**: an existing `Verification:` line, kept verbatim (a custom path or `none`), and
+  whether the manifests show something to run. Setup never launches the product.
 - **Formal model**: preserve the optional `Formal model:` override for `tech-design` or `implement-issue`.
 - What the branch files above ask for, for the skills installed or likely to be picked.
 
@@ -74,6 +76,7 @@ recommended answer so the user can accept it in a word. Skip a question explorat
 1. **Skills.** List the skills with their state (installed / not installed / unavailable, with the
    reason). Installed skills are pre-selected. The user picks any subset; unselecting an installed
    skill removes it. A pick brings the skills it needs, as [skills.md](skills.md) says.
+   `create-verification-map` is optional: recommend it when the repo has something to run and no pack.
 2. **The branch files' questions**, for the skills now picked.
 3. **Knowledge base** (`build-up-spec`, `tech-design`, `slice-spec`, `bug-intake`, `intake` or `implement-issue` picked, and no
    `Knowledge base` line yet). Propose what `AGENTS.md` / `CLAUDE.md` says, else the `docs/` directory
@@ -148,6 +151,8 @@ references `AGENTS.md`, the block has a subsection for exactly the chosen skills
 - `bug-intake` installed: run `/bug-intake` to turn a bug report into an issue.
 - `intake` installed: run `/intake <request>` to have any request routed to the right flow.
 - `implement-issue` installed: run `/implement-issue <issue>`, or ask the agent to pick an issue up.
+- No `Verification:` pack: run `/create-verification-map` when installed to create one; else, with
+  `verify-change` installed, show the `apm.yml` entry that adds it. Setup never runs it.
 - What the branch files add to the report: the tracker, the labels the chosen skills apply that the
   tracker lacks, and after a conversion the new worktree path.
 - Re-running `/setup-katana-skills` adds or removes skills, moves every katana entry to setup's ref,
