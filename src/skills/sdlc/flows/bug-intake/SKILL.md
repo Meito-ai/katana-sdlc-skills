@@ -22,7 +22,7 @@ confirms them.
 
 ## Requirements
 
-- **`survey-area`, `reproduce-bug`, `draft-spec`, `draft-design`, `wsjf`, `check-ready`**, and
+- **`resolve-workspace`, `survey-area`, `reproduce-bug`, `draft-spec`, `draft-design`, `wsjf`, `check-ready`**, and
   **`issue-tracker`** ([contract](../issue-tracker/SKILL.md), operations in bold; resolve adapter before
   first call). Verify each is deployed (`.claude/skills/<name>/` or `.agents/skills/<name>/`) before step
   1; if missing, stop and name it with its install command.
@@ -38,7 +38,8 @@ file ports (`draft-spec` `output`/`design`, `wsjf` files). Triage notes persist 
 
 Shared values when held: `restatement`, `area-notes`, `reproduction`, `sources`, `knowledge-base`,
 `label-map` (from `AGENTS.md`/`CLAUDE.md` or KB), `verification-map` (the `Verification:` line under `### Implementation` in the katana block of
-`AGENTS.md`, else `CLAUDE.md`; unset or `none` leaves it out and the steps run as without it). Default routing: `done` advances; `blocked: <reason>`
+`AGENTS.md`, else `CLAUDE.md`; unset or `none` leaves it out and the steps run as without it),
+`workspace` (step 3). Default routing: `done` advances; `blocked: <reason>`
 stops and reports. `decisions` holds `<question> -> <answer> (<who answered>)` lines (including any handed
 on from `intake` or `build-up-spec`).
 
@@ -62,15 +63,22 @@ Restate as a bug per [restate.md](restate.md) (routes features per its rules).
 
 ## 3. Survey area
 
-Locate KB (`Knowledge base:` -> `AGENTS.md`/`CLAUDE.md` -> `docs/` -> none, noting absence in report). Skip
-`survey-area` if caller handed on `area-notes`; otherwise run `survey-area` (`item`=restatement,
-`expected`=expected behaviour, `verification-map` when set). **Search** open issues (`Backlog:` target or all targets, excluding current
+Locate KB (`Knowledge base:` -> `AGENTS.md`/`CLAUDE.md` -> `docs/` -> none, noting absence in report).
+Unless the caller handed on `workspace`, and only when `AGENTS.md` carries the `<!-- factory-repo:start -->`
+marker, run `resolve-workspace` (`item`=restatement, `scope` from the tracker item when it has one,
+`decisions`) and keep its bindings as `workspace`; on `decision needed`, append its recommendation as
+`(provisional)` (the inquiry confirms it) and rerun. Each `open:` line under the notes' `## Repository
+scope` joins `decisions` the same way, as `Is <repo> a change target of this item? -> dependency
+(provisional)`. Skip `survey-area` if caller handed on `area-notes`;
+otherwise run `survey-area` (`item`=restatement, `expected`=expected behaviour, `verification-map` when
+set, `workspace` when held). **Search** open issues (`Backlog:` target or all targets, excluding current
 item) for duplicates; handle duplicates and `## Already works` matches per [matches.md](matches.md). Done
 when `survey-area` ends `done` and every match is handled.
 
 ## 4. Reproduce
 
-Run `reproduce-bug` (`restatement`, `area-notes`, `decisions`, `verification-map` when set) and route on
+Run `reproduce-bug` (`restatement`, `area-notes`, `decisions`, `verification-map` when set, `workspace`
+when held) and route on
 line 1:
 - `Reproduction: confirmed`: change `(provisional)` to `(reproduce-bug)` on `Does the requester want an
   answer or a change?` and `Does this report something broken or ask for something new?` in `decisions`; go

@@ -23,7 +23,7 @@ and once after publishing a ready epic whether to slice it now.
 
 - **`grilling`** from `mattpocock/skills` >= v1.3.2 (declared in `apm.yml`; an existing repo pin overrides
   silently).
-- **`survey-area`, `draft-spec`, `triage-tech-design`, `draft-design`, `outcome-framing`, `wsjf`, `slice-spec`**, and
+- **`resolve-workspace`, `survey-area`, `draft-spec`, `triage-tech-design`, `draft-design`, `outcome-framing`, `wsjf`, `slice-spec`**, and
   **`issue-tracker`** ([contract](../issue-tracker/SKILL.md), operations in bold).
 - **When installed:** `tech-design` for independent design after publication.
 - **When installed:** `bug-intake` (checked only if a wrong-kind handoff triggers per
@@ -39,7 +39,8 @@ context in conversation.
 
 Shared values when held: `area-notes`, `restatement`, `sources`, `knowledge-base`, `label-map` (from
 `AGENTS.md`/`CLAUDE.md` or KB), `verification-map` (the `Verification:` line under `### Implementation` in the katana block of
-`AGENTS.md`, else `CLAUDE.md`; unset or `none` leaves it out and the steps run as without it). Default routing: `done` advances; `blocked: <reason>` stops and reports.
+`AGENTS.md`, else `CLAUDE.md`; unset or `none` leaves it out and the steps run as without it),
+`workspace` (step 2). Default routing: `done` advances; `blocked: <reason>` stops and reports.
 `decisions` holds `<question> -> <answer> (<who answered>)` lines (including any handed on by `intake` or
 `bug-intake`).
 
@@ -57,9 +58,14 @@ A user-named level is step 4's starting assumption.
 
 ## 2. Survey area
 
-Locate KB (`Knowledge base:` -> `AGENTS.md`/`CLAUDE.md` -> `docs/` -> none, noting absence in preview). Skip
-`survey-area` if caller passed `area-notes`; otherwise run `survey-area` (`item`=input,
-`verification-map` when set). **Search** open
+Locate KB (`Knowledge base:` -> `AGENTS.md`/`CLAUDE.md` -> `docs/` -> none, noting absence in preview).
+Unless the caller passed `workspace`, and only when `AGENTS.md` carries the `<!-- factory-repo:start -->`
+marker, run `resolve-workspace` (`item`=input, `scope` from the item or its epic PRD when present,
+`decisions`) and keep its bindings as `workspace`. On `decision needed`, append its recommendation as
+`(provisional)`, rerun, and queue the question for grilling round 1; an answer that differs reruns
+`resolve-workspace` and `survey-area`. Skip `survey-area` if caller passed `area-notes`; otherwise run
+`survey-area` (`item`=input, `verification-map` when set, `workspace` when held). Every `open:` line
+under the notes' `## Repository scope` is a round-1 question too. **Search** open
 items for duplicates and candidate parent epics per [duplicates.md](duplicates.md). If `Backlog:` is absent,
 queue target selection (**List targets**) for grilling round 1.
 

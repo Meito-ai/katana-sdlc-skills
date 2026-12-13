@@ -13,7 +13,7 @@ editing the epic's card or PRD. Atomic skills draft and score; this flow owns tr
 
 ## Requirements
 
-- **`survey-area`, `draft-slices`, `draft-spec`, `draft-design`, `wsjf`**, and **`issue-tracker`**
+- **`resolve-workspace`, `survey-area`, `draft-slices`, `draft-spec`, `draft-design`, `wsjf`**, and **`issue-tracker`**
   ([contract](../issue-tracker/SKILL.md), operations in bold). Verify each is deployed
   (`.claude/skills/<name>/` or `.agents/skills/<name>/`) before step 1; if missing, stop and name it with
   `/setup-katana-skills`.
@@ -29,8 +29,8 @@ early stops) only for file ports: `<tmp>/breakdown.md`, `<tmp>/ticket-<n>.md`, `
 
 Shared values when held: `area-notes`, `knowledge-base`, `label-map` (from `AGENTS.md`/`CLAUDE.md` or KB),
 `verification-map` (the `Verification:` line under `### Implementation` in the katana block of
-`AGENTS.md`, else `CLAUDE.md`; unset or `none` leaves it out and the steps run as without it).
-Default routing: `done` advances; `blocked: <reason>` stops and reports. `decisions` holds
+`AGENTS.md`, else `CLAUDE.md`; unset or `none` leaves it out and the steps run as without it),
+`workspace` (step 2). Default routing: `done` advances; `blocked: <reason>` stops and reports. `decisions` holds
 `<question> -> <answer> (<who answered>)` lines (caller's + quiz edits).
 
 ## 1. Gather epic
@@ -46,9 +46,14 @@ tickets beside them). Done when design is agreed and card, PRD, and children are
 
 ## 2. Survey area
 
+Unless the caller handed on `workspace`, and only when `AGENTS.md` carries the
+`<!-- factory-repo:start -->` marker, run `resolve-workspace` (`item`=card and PRD, `scope`=the PRD's
+`## Repository scope`, `decisions`) and keep its bindings as `workspace`. On `decision needed`, ask the
+user once with its options and recommendation, append the answer and rerun.
+
 Skip if caller handed on `area-notes`. Otherwise locate KB (`Knowledge base:` -> `AGENTS.md`/`CLAUDE.md`
 -> `docs/` -> none, noting absence in report) and run `survey-area` (`item`=card,
-`verification-map` when set).
+`verification-map` when set, `workspace` when held).
 
 ## 3. Draft breakdown
 
@@ -57,8 +62,8 @@ Run `draft-slices` with card, PRD, children, `area-notes`, `decisions`, and `out
 ## 4. Quiz user
 
 Show `<tmp>/breakdown.md` as a numbered list — **Title**, **Blocked by**, **Covers** (`none (prefactoring)`
-if none), **Seams** (new ones marked `(new)`), **What it delivers**, **UI** (`yes`/`no`) — plus the
-coverage table highlighting uncovered requirements.
+if none), **Seams** (new ones marked `(new)`), **What it delivers**, **Repos** (when present), **UI**
+(`yes`/`no`) — plus the coverage table highlighting uncovered requirements and repos.
 
 Ask:
 - Granularity right (too coarse / too fine)?
@@ -66,6 +71,7 @@ Ask:
 - Any tickets to merge or split?
 - Every `(new)` seam necessary?
 - Every requirement covered, or explicitly left uncovered with a reason?
+- Each slice's **Repos** right, and every `open:` scope line in the area notes settled?
 
 Append answers to `decisions` and rerun `draft-slices` until approved. Done when the user approves and
 every requirement is covered or explicitly excluded; from here, ask nothing.

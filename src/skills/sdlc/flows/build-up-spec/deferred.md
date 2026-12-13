@@ -42,7 +42,7 @@ confirmation. Both handoff and implementation mean later.
 
 Run `draft-design` first, before asking any engineering question, with `item` (numbered requirements
 and any prior design), `level`, `gaps` (the assessment), `decisions` and available `prd`,
-`area-notes`, `adrs`, `tool` (from `Formal model:`). With a yes model answer pass
+`area-notes`, `adrs`, `workspace`, `tool` (from `Formal model:`). With a yes model answer pass
 `model=<tmp>/model/`.
 
 - **`decision needed` (formal model)**: ask in grilling's round format, record the answer in

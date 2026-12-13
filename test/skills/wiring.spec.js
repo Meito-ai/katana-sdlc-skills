@@ -157,13 +157,25 @@ export function findMissingUpstreamUnionPaths(rootApmYml, skillManifests) {
 // 2b. Verification pack location passed from flows to the atomic skills that take it
 // ---------------------------------------------------------------------------
 
-/** Names of the skills whose `## Inputs` declare a `verification-map` input. */
-export function packTakingSkills(skills) {
+/** Names of the skills whose `## Inputs` declare the input `input`. */
+export function inputTakingSkills(skills, input) {
   const names = new Set();
   for (const { name, text } of skills) {
-    if (/\*\*`verification-map`\*\*/.test(sectionOf(text, 'Inputs') ?? '')) names.add(name);
+    if ((sectionOf(text, 'Inputs') ?? '').includes(`**\`${input}\`**`)) names.add(name);
   }
   return names;
+}
+
+/** Names of the skills whose `## Inputs` declare a `verification-map` input. */
+export function packTakingSkills(skills) {
+  return inputTakingSkills(skills, 'verification-map');
+}
+
+/** The argument text of every explicit `Run \`<skill>\` (...)` or `Run \`<skill>\` with ...` call in `text`. */
+function explicitCallArgs(text, skill) {
+  const flat = text.replace(/\s+/g, ' ');
+  const call = new RegExp(`\\b[Rr]un \`${skill}\`(?: \\(((?:[^()]|\\([^()]*\\))*)\\)| with ((?:(?!\\. ).)*))`, 'g');
+  return [...flat.matchAll(call)].map((match) => match[1] ?? match[2] ?? '');
 }
 
 /**
@@ -182,12 +194,44 @@ export function findMissingVerificationMapWiring(flows, packTaking) {
       problems.push(`${name}: no verification-map binding`);
     }
     for (const { file, text } of docs) {
-      const flat = text.replace(/\s+/g, ' ');
       for (const skill of takers) {
-        const call = new RegExp(`\\b[Rr]un \`${skill}\`(?: \\(((?:[^()]|\\([^()]*\\))*)\\)| with ((?:(?!\\. ).)*))`, 'g');
-        for (const match of flat.matchAll(call)) {
-          const args = match[1] ?? match[2] ?? '';
+        for (const args of explicitCallArgs(text, skill)) {
           if (!args.includes('`verification-map`')) problems.push(`${name} -> ${skill}: ${file} omits verification-map`);
+        }
+      }
+    }
+  }
+  return problems.sort();
+}
+
+// ---------------------------------------------------------------------------
+// 2c. Workspace bindings passed from flows to the atomic skills that take them
+// ---------------------------------------------------------------------------
+
+/**
+ * For each flow that requires a skill taking `workspace`, returns one problem per missing link:
+ * `<flow>: does not require resolve-workspace` when its requirements leave the resolver out,
+ * `<flow>: no workspace binding` when no paragraph binds `workspace` to what `resolve-workspace` returned,
+ * `<flow>: resolve-workspace decision needed is not routed` when no paragraph says what happens when the
+ * resolver ends `decision needed`, and `<flow> -> <skill>: <file> omits workspace` for each explicit call
+ * that lists inputs without it.
+ */
+export function findMissingWorkspaceWiring(flows, workspaceTaking) {
+  const problems = [];
+  for (const { name, required, docs } of flows) {
+    const takers = required.filter((skill) => workspaceTaking.has(skill));
+    if (takers.length === 0) continue;
+    if (!required.includes('resolve-workspace')) problems.push(`${name}: does not require resolve-workspace`);
+    const paragraphs = docs.flatMap(({ text }) => text.split(/\n\s*\n/));
+    const about = (...needles) => paragraphs.some((p) => needles.every((needle) => p.includes(needle)));
+    if (!about('`workspace`', '`resolve-workspace`')) problems.push(`${name}: no workspace binding`);
+    if (!about('`resolve-workspace`', 'decision needed')) {
+      problems.push(`${name}: resolve-workspace decision needed is not routed`);
+    }
+    for (const { file, text } of docs) {
+      for (const skill of takers) {
+        for (const args of explicitCallArgs(text, skill)) {
+          if (!args.includes('`workspace`')) problems.push(`${name} -> ${skill}: ${file} omits workspace`);
         }
       }
     }
@@ -414,6 +458,35 @@ describe('wiring checker unit tests', () => {
     assert.deepEqual(findMissingVerificationMapWiring(flows, packTaking), [
       'dropped -> atomic-x: more.md omits verification-map',
       'unbound: no verification-map binding',
+    ]);
+  });
+
+  test('findMissingWorkspaceWiring flags flows that drop the workspace or leave its decision unrouted', () => {
+    const taking = inputTakingSkills(
+      [
+        { name: 'atomic-x', text: '## Inputs\n\n- **`workspace`** (optional): bindings.\n\n## Outputs\n' },
+        { name: 'atomic-y', text: '## Inputs\n\n- **`item`** (required).\n\n## Outputs\n\nMentions `workspace`.\n' },
+      ],
+      'workspace',
+    );
+    assert.deepEqual([...taking], ['atomic-x']);
+
+    const bound =
+      'Shared values: `workspace` (what `resolve-workspace` returned). On its decision needed, ask the person.';
+    const flows = [
+      { name: 'wired', required: ['atomic-x', 'resolve-workspace'], docs: [{ file: 'SKILL.md', text: `${bound}\n\nRun \`atomic-x\` (\`item\`, \`workspace\`).` }] },
+      { name: 'unbound', required: ['atomic-x'], docs: [{ file: 'SKILL.md', text: 'Run `atomic-x`, then go on.' }] },
+      { name: 'unrouted', required: ['atomic-x', 'resolve-workspace'], docs: [{ file: 'SKILL.md', text: 'Bind `workspace` from `resolve-workspace`.' }] },
+      { name: 'dropped', required: ['atomic-x', 'resolve-workspace'], docs: [{ file: 'SKILL.md', text: bound }, { file: 'more.md', text: 'Run `atomic-x` with `item` and `decisions`. Next.' }] },
+      { name: 'unrelated', required: ['atomic-y'], docs: [{ file: 'SKILL.md', text: 'Run `atomic-y` (`item`).' }] },
+    ];
+
+    assert.deepEqual(findMissingWorkspaceWiring(flows, taking), [
+      'dropped -> atomic-x: more.md omits workspace',
+      'unbound: does not require resolve-workspace',
+      'unbound: no workspace binding',
+      'unbound: resolve-workspace decision needed is not routed',
+      'unrouted: resolve-workspace decision needed is not routed',
     ]);
   });
 
@@ -659,6 +732,29 @@ describe('verification pack location reaches the skills that take it', () => {
       assert.ok(entry?.required.some((skill) => packTaking.has(skill)), `${flow} must require a pack-taking skill`);
     }
     assert.deepEqual(findMissingVerificationMapWiring(flows, packTaking), []);
+  });
+});
+
+describe('workspace bindings reach the skills that take them', () => {
+  const known = new Set(SKILLS_BY_NAME.keys());
+  const withText = SKILLS.map((skill) => ({ ...skill, text: readFileSync(join(skill.dir, 'SKILL.md'), 'utf8') }));
+  const workspaceTaking = inputTakingSkills(withText, 'workspace');
+  const flows = withText
+    .filter(({ relPath }) => relPath.startsWith('sdlc/flows/'))
+    .map(({ name, dir, text }) => ({ name, required: parseRequiredSkills(text, known, name), docs: skillMarkdownFiles(dir) }));
+
+  test('the code-reading skills take a workspace input', () => {
+    for (const name of ['survey-area', 'reproduce-bug', 'draft-design']) {
+      assert.ok(workspaceTaking.has(name), `${name} must declare a workspace input`);
+    }
+  });
+
+  test('every planning flow and the implementation flow resolve the workspace, pass it on each call and route its decision', () => {
+    for (const flow of ['intake', 'build-up-spec', 'bug-intake', 'tech-design', 'slice-spec', 'implement-issue']) {
+      const entry = flows.find(({ name }) => name === flow);
+      assert.ok(entry?.required.some((skill) => workspaceTaking.has(skill)), `${flow} must require a workspace-taking skill`);
+    }
+    assert.deepEqual(findMissingWorkspaceWiring(flows, workspaceTaking), []);
   });
 });
 
