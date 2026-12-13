@@ -324,14 +324,14 @@
       },
       {
         "heading": "create-verification-map",
-        "hint": "Optional, run by a person • Give a runnable repo its first verification pack. setup-katana-skills offers it and never runs it.",
+        "hint": "Optional, run by a person • From a factory repo for a child repo, or inside the repo. The pack lives in the repo it describes.",
         "bounds": [12, 2490, 2376, 190],
         "steps": [
-          [18, 56, 420, "check", "Read the repo", "Ask only what the code can’t tell"],
+          [18, 56, 420, "check", "Choose and read the repo", "Factory child or this repo • ask the rest"],
           [486, 56, 420, "check", "Draft on a candidate", "Detached worktree • active checkout untouched"],
           [954, 56, 420, "atomic", "verify-change", "features-only • journeys, then the rest"],
           [1422, 56, 420, "human", "Developer", "See diff, evidence, gaps • approve?"],
-          [1890, 56, 468, "outcome", "Pack and Verification: line", "One commit after rechecking HEAD and proof"]
+          [1890, 56, 468, "outcome", "Pack and Verification: line", "New child branch, or this branch • one commit"]
         ],
         "arrows": ["M444 88 H479", "M912 88 H947", "M1380 88 H1415", "M1848 88 H1883"],
         "notes": [

@@ -405,10 +405,10 @@
 <g transform="translate(12 2490)">
 <rect class="flow" x="0" y="0" width="2376" height="190" rx="0" stroke-width="2"/>
 <text x="18" y="34" font-size="26" font-weight="bold">create-verification-map</text>
-<text x="310" y="33" font-size="20">Optional, run by a person • Give a runnable repo its first verification pack. setup-katana-skills offers it and never runs it.</text>
+<text x="310" y="33" font-size="20">Optional, run by a person • From a factory repo for a child repo, or inside the repo. The pack lives in the repo it describes.</text>
 <rect class="check" x="18" y="56" width="420" height="64" rx="16" stroke-width="2"/>
-<text x="30" y="82" font-size="20" font-weight="bold">Read the repo</text>
-<text x="30" y="107" font-size="18">Ask only what the code can’t tell</text>
+<text x="30" y="82" font-size="20" font-weight="bold">Choose and read the repo</text>
+<text x="30" y="107" font-size="18">Factory child or this repo • ask the rest</text>
 <rect class="check" x="486" y="56" width="420" height="64" rx="16" stroke-width="2"/>
 <text x="498" y="82" font-size="20" font-weight="bold">Draft on a candidate</text>
 <text x="498" y="107" font-size="18">Detached worktree • active checkout untouched</text>
@@ -420,7 +420,7 @@
 <text x="1434" y="107" font-size="18">See diff, evidence, gaps • approve?</text>
 <rect class="outcome" x="1890" y="56" width="468" height="64" rx="24" stroke-width="2"/>
 <text x="1902" y="82" font-size="20" font-weight="bold">Pack and Verification: line</text>
-<text x="1902" y="107" font-size="18">One commit after rechecking HEAD and proof</text>
+<text x="1902" y="107" font-size="18">New child branch, or this branch • one commit</text>
 <path class="line" d="M444 88 H479" marker-end="url(#arrow)"/>
 <path class="line" d="M912 88 H947" marker-end="url(#arrow)"/>
 <path class="line" d="M1380 88 H1415" marker-end="url(#arrow)"/>

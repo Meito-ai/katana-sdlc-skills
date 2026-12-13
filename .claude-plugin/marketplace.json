@@ -95,7 +95,7 @@
     },
     {
       "name": "create-verification-map",
-      "description": "Give a repository its first verification pack: draft it from the code apart from the active checkout, prove it live with verify-change, and install it with its Verification: line only on approval.",
+      "description": "Give an application repository its first verification pack, from a factory repo for one of its child repos or inside the repository itself: draft it from code, prove it with verify-change, record it on approval.",
       "version": "0.16.3",
       "source": {
         "source": "git-subdir",

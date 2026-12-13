@@ -3,7 +3,9 @@
 // Keeps a draft verification pack on an isolated candidate revision until it is proved and approved:
 // opens the candidate beside the active checkout, seals each draft as a pack-only commit, checks the
 // proof reports against the sealed SHA and the pack's own index, and applies the proved pack and its
-// `Verification:` line only when the original checkout and the candidate are both unchanged.
+// `Verification:` line only when nothing it was proved against has changed. Applied either onto the
+// current branch of the checkout it runs in, or, for a child repo reached from a factory repo
+// (`--base` with `--branch`), as one commit on a new branch from that base, touching no checkout.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -13,13 +15,13 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const USAGE = `usage:
-  candidate.mjs begin --run <dir> --pack <repo-relative dir> [--repo <dir>]
+  candidate.mjs begin --run <dir> --pack <repo-relative dir> [--repo <dir>] [--base <ref> --branch <new branch>]
   candidate.mjs seal --run <dir>
   candidate.mjs check --run <dir> --journeys <report> [--features <report>]
   candidate.mjs apply --run <dir>
   candidate.mjs discard --run <dir>`;
 
-const OPTIONS = ['run', 'pack', 'repo', 'journeys', 'features'];
+const OPTIONS = ['run', 'pack', 'repo', 'journeys', 'features', 'base', 'branch'];
 
 const MAX_CORRECTIONS = 3;
 const RESULTS = new Set(['evidence', 'fail', 'gap', 'not user-visible']);
@@ -76,25 +78,72 @@ function normalisePack(pack) {
 
 const inPack = (pack, path) => path === pack || path.startsWith(`${pack}/`);
 
-export function begin({ repo, run, pack }) {
-  const top = git(repo, 'rev-parse', '--show-toplevel');
+const branchExists = (repo, name) => {
+  try {
+    git(repo, 'rev-parse', '--verify', '--quiet', `refs/heads/${name}`);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** Resolves a new branch from `base` in a child repo; no checkout of it is read or changed. */
+function targetOf(repo, base, branch) {
+  if (!base) throw new Blocked('missing base');
+  try {
+    git(repo, 'check-ref-format', '--branch', branch);
+  } catch {
+    throw new Blocked(`invalid branch name ${branch}`);
+  }
+  if (branchExists(repo, branch)) throw new Blocked(`branch ${branch} already exists`);
+  let head;
+  try {
+    head = git(repo, 'rev-parse', '--verify', '--quiet', `${base}^{commit}`);
+  } catch {
+    throw new Blocked(`invalid base ${base}`);
+  }
+  return { head, target: { base, branch } };
+}
+
+const packAt = (repo, rev, pack) => {
+  try {
+    git(repo, 'cat-file', '-e', `${rev}:${pack}/README.md`);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export function begin({ repo, run, pack, base, branch }) {
   const packDir = normalisePack(pack);
   if (existsSync(statePath(run))) {
     const open = readState(run);
     if (!open.applied && !open.discarded) throw new Blocked(`a candidate is already open in ${run}; seal, apply or discard it`);
   }
-  if (existsSync(join(top, packDir, 'README.md'))) throw new Blocked(`a pack already exists at ${packDir}`);
-  const dirty = changedPaths(top);
-  if (dirty.length > 0) throw new Blocked(`uncommitted changes: ${dirty.join(', ')}`);
+  let top;
+  let head;
+  let target = null;
+  if (branch) {
+    top = resolve(repo);
+    ({ head, target } = targetOf(top, base, branch));
+    if (packAt(top, head, packDir)) throw new Blocked(`a pack already exists at ${packDir}`);
+  } else {
+    if (base) throw new Blocked('base needs branch');
+    top = git(repo, 'rev-parse', '--show-toplevel');
+    if (existsSync(join(top, packDir, 'README.md'))) throw new Blocked(`a pack already exists at ${packDir}`);
+    const dirty = changedPaths(top);
+    if (dirty.length > 0) throw new Blocked(`uncommitted changes: ${dirty.join(', ')}`);
+    head = git(top, 'rev-parse', 'HEAD');
+  }
 
-  const head = git(top, 'rev-parse', 'HEAD');
   mkdirSync(run, { recursive: true });
   const candidateDir = join(resolve(run), 'candidate');
   git(top, 'worktree', 'add', '--quiet', '--detach', candidateDir, head);
 
   const state = {
     repo: top,
-    branch: currentBranch(top),
+    branch: target ? null : currentBranch(top),
+    target,
     originalHead: head,
     pack: packDir,
     candidate: candidateDir,
@@ -276,12 +325,24 @@ function pointerFiles(repo) {
 /** What changed since the proof, in the original checkout or the candidate; empty when nothing did. */
 function changesSinceProof(state) {
   const changes = [];
-  const head = git(state.repo, 'rev-parse', 'HEAD');
-  if (head !== state.originalHead) changes.push(`HEAD moved from ${state.originalHead} to ${head}`);
-  const branch = currentBranch(state.repo);
-  if (branch !== state.branch) changes.push(`branch changed from ${state.branch ?? 'detached'} to ${branch ?? 'detached'}`);
-  const dirty = changedPaths(state.repo);
-  if (dirty.length > 0) changes.push(`checkout has uncommitted changes: ${dirty.join(', ')}`);
+  if (state.target) {
+    const { base, branch } = state.target;
+    let now = null;
+    try {
+      now = git(state.repo, 'rev-parse', '--verify', '--quiet', `${base}^{commit}`);
+    } catch {
+      now = null;
+    }
+    if (now !== state.originalHead) changes.push(`base ${base} moved from ${state.originalHead} to ${now ?? 'nothing'}`);
+    if (branchExists(state.repo, branch)) changes.push(`branch ${branch} already exists`);
+  } else {
+    const head = git(state.repo, 'rev-parse', 'HEAD');
+    if (head !== state.originalHead) changes.push(`HEAD moved from ${state.originalHead} to ${head}`);
+    const branch = currentBranch(state.repo);
+    if (branch !== state.branch) changes.push(`branch changed from ${state.branch ?? 'detached'} to ${branch ?? 'detached'}`);
+    const dirty = changedPaths(state.repo);
+    if (dirty.length > 0) changes.push(`checkout has uncommitted changes: ${dirty.join(', ')}`);
+  }
   if (!existsSync(state.candidate)) return [...changes, 'the candidate worktree is gone'];
   const candidateHead = git(state.candidate, 'rev-parse', 'HEAD');
   if (candidateHead !== state.proved.sha) changes.push(`the candidate moved from ${state.proved.sha} to ${candidateHead}`);
@@ -316,16 +377,25 @@ export function apply({ run }) {
   if (!state.proved || !sealed || state.proved.sha !== sealed.sha) throw new Blocked('the candidate has no accepted proof');
   const changes = changesSinceProof(state);
   if (changes.length > 0) throw new Blocked(`nothing installed: ${changes.join('; ')}`);
+  return state.target ? applyToBranch(run, state) : applyToCheckout(run, state);
+}
 
+/** Writes `Verification: <pack>` into each of `files` under `dir`. */
+function writePointers(dir, pack, files) {
+  for (const file of files) {
+    const path = join(dir, file);
+    writeFileSync(path, withVerificationLine(readOrNull(path), pack), 'utf8');
+  }
+}
+
+/** Commits the proved pack and its pointer onto the current branch of the original checkout. */
+function applyToCheckout(run, state) {
   const pointers = pointerFiles(state.repo);
   const files = [state.pack, ...pointers];
   try {
     git(state.repo, 'rm', '-r', '-q', '--ignore-unmatch', '--', state.pack);
     git(state.repo, 'checkout', state.proved.sha, '--', state.pack);
-    for (const file of pointers) {
-      const path = join(state.repo, file);
-      writeFileSync(path, withVerificationLine(readOrNull(path), state.pack), 'utf8');
-    }
+    writePointers(state.repo, state.pack, pointers);
     git(state.repo, 'add', '--all', '--', ...files);
     git(state.repo, 'commit', '--quiet', '-m', 'docs(verification): add verification pack');
   } catch (error) {
@@ -335,10 +405,37 @@ export function apply({ run }) {
     throw new Blocked(`commit failed, nothing installed: ${reason}${rest}`);
   }
 
-  const commit = git(state.repo, 'rev-parse', 'HEAD');
-  state.applied = { commit };
+  return close(run, state, { commit: git(state.repo, 'rev-parse', 'HEAD'), pack: state.pack, files });
+}
+
+/**
+ * Squashes the proved pack and its pointer into one commit on the base inside the candidate, then
+ * creates the target branch at it. No checkout of the repo is read or changed.
+ */
+function applyToBranch(run, state) {
+  const dir = state.candidate;
+  const pointers = pointerFiles(dir);
+  const files = [state.pack, ...pointers];
+  try {
+    git(dir, 'reset', '--quiet', '--soft', state.originalHead);
+    writePointers(dir, state.pack, pointers);
+    git(dir, 'add', '--all', '--', ...files);
+    git(dir, 'commit', '--quiet', '-m', 'docs(verification): add verification pack');
+  } catch (error) {
+    const reason = (error.stderr?.toString() || error.message).trim();
+    git(dir, 'reset', '--quiet', '--hard', state.proved.sha);
+    git(dir, 'clean', '-fdq');
+    throw new Blocked(`commit failed, nothing installed: ${reason}`);
+  }
+  const commit = git(dir, 'rev-parse', 'HEAD');
+  git(state.repo, 'branch', state.target.branch, commit);
+  return close(run, state, { commit, branch: state.target.branch, pack: state.pack, files });
+}
+
+/** Records the install, then removes the candidate worktree, reporting it when it stays. */
+function close(run, state, result) {
+  state.applied = { commit: result.commit, ...(result.branch ? { branch: result.branch } : {}) };
   writeState(run, state);
-  const result = { commit, pack: state.pack, files };
   try {
     git(state.repo, 'worktree', 'remove', state.candidate);
   } catch {
@@ -374,7 +471,7 @@ function main() {
     if (!options.run) throw new Blocked('missing run');
     const run = resolve(options.run);
     let result;
-    if (command === 'begin') result = begin({ repo, run, pack: options.pack });
+    if (command === 'begin') result = begin({ repo, run, pack: options.pack, base: options.base, branch: options.branch });
     else if (command === 'seal') result = seal({ run });
     else if (command === 'check') result = check({ run, journeys: options.journeys, features: options.features });
     else if (command === 'apply') result = apply({ run });

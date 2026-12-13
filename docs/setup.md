@@ -146,9 +146,11 @@ The subsequent `/setup-katana-skills` session shows a draft for approval before 
   guide and a refresh reminder in `.claude/settings.json`. You can decline the hook. Deselecting
   the skill removes its rule and hook.
 - **Verification pack.** `create-verification-map` is an optional pick, offered beside
-  `implement-issue` and `verify-change` when the repo has something to run. Setup never runs it or
-  launches your product: it names `/create-verification-map` in its report. That flow drafts a pack,
-  proves it live and, on your approval, commits it with a `Verification:` line. Setup keeps an
+  `implement-issue` and `verify-change` when the repo, or a factory repo's child repo, has something
+  to run. Setup never runs it or launches your product: it names `/create-verification-map` in its
+  report. That flow drafts a pack, proves it live and, on your approval, records it with a
+  `Verification:` line in the application repository. From a factory repo, it records it on a new
+  branch of the child you pick. Setup keeps an
   existing `Verification:` line, including a custom path or `none`, whenever it rewrites the block.
 - **Worktrees.** Selecting `bare-clone-workflow` in a plain clone offers to move the entire checkout
   into a bare-clone layout. Conversion requires an explicit yes. Review the optional editor workspace,

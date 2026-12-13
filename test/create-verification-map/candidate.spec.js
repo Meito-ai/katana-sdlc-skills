@@ -586,3 +586,121 @@ test('AC7: apply rolls back and installs nothing when the commit itself fails', 
   assert.equal(git(repo, 'status', '--porcelain'), '');
   assert.ok(existsSync(dir), 'the proved candidate stays for another attempt');
 });
+
+// ---------------------------------------------------------------------------
+// Factory route: run from a factory repo, record the pack on a new branch of a child repo
+// ---------------------------------------------------------------------------
+
+/** Seals and proves a draft in an already-open candidate. */
+function proveOpen(repo, run, dir, pack = 'docs/verification') {
+  draftPack(dir, pack);
+  const sealed = candidate(repo, 'seal', '--run', run);
+  assert.equal(sealed.status, 0, sealed.stdout + sealed.stderr);
+  const journeys = proofReport(join(run, 'journeys.md'), sealed.json.sha, [['app-hello/prints', 'evidence', '`hello.txt`']]);
+  const checked = candidate(repo, 'check', '--run', run, '--journeys', journeys);
+  assert.equal(checked.status, 0, checked.stdout + checked.stderr);
+  return sealed.json;
+}
+
+/** A child repo whose checkout sits on another branch with uncommitted work, as a teammate left it. */
+function busyChild(t) {
+  const fx = fixture(t, { 'AGENTS.md': '# Child\n', 'src/app.mjs': '' });
+  git(fx.repo, 'switch', '-q', '-c', 'feature-x');
+  writeFileSync(join(fx.repo, 'src/app.mjs'), 'console.log("work in progress");\n');
+  return fx;
+}
+
+test('AC1: a factory run opens the candidate at the child base without needing or touching its checkout', (t) => {
+  const { repo, run, head } = busyChild(t);
+
+  const opened = candidate(repo, 'begin', '--run', run, '--pack', 'docs/verification', '--base', 'main', '--branch', 'verification-pack');
+
+  assert.equal(opened.status, 0, opened.stdout + opened.stderr);
+  assert.equal(git(opened.json.candidate, 'rev-parse', 'HEAD'), head);
+  assert.equal(git(repo, 'symbolic-ref', '--short', 'HEAD'), 'feature-x');
+  assert.match(git(repo, 'status', '--porcelain'), /src\/app\.mjs/);
+});
+
+test('a factory run refuses a target branch that already exists', (t) => {
+  const { repo, run } = busyChild(t);
+
+  const opened = candidate(repo, 'begin', '--run', run, '--pack', 'docs/verification', '--base', 'main', '--branch', 'feature-x');
+
+  assert.equal(opened.status, 1);
+  assert.match(opened.stdout, /^blocked: branch feature-x already exists/m);
+});
+
+test('AC6, AC8: a factory run records the pack and pointer on a new child branch from the base, leaving the checkout alone', (t) => {
+  const { repo, run, head } = busyChild(t);
+  const opened = candidate(repo, 'begin', '--run', run, '--pack', 'docs/verification', '--base', 'main', '--branch', 'verification-pack');
+  const sealed = proveOpen(repo, run, opened.json.candidate);
+
+  const applied = candidate(repo, 'apply', '--run', run);
+
+  assert.equal(applied.status, 0, applied.stdout + applied.stderr);
+  assert.equal(applied.json.branch, 'verification-pack');
+  assert.equal(git(repo, 'rev-parse', 'verification-pack'), applied.json.commit);
+  assert.equal(git(repo, 'rev-parse', 'verification-pack~1'), head);
+  assert.equal(git(repo, 'rev-parse', 'verification-pack:docs/verification'), sealed.tree);
+  assert.equal(git(repo, 'show', 'verification-pack:AGENTS.md'), [
+    '# Child', '',
+    '<!-- katana-skills:start -->', '## Katana skills', '', '### Implementation', '', 'Verification: docs/verification',
+    '<!-- katana-skills:end -->',
+  ].join('\n'));
+  assert.equal(git(repo, 'symbolic-ref', '--short', 'HEAD'), 'feature-x');
+  assert.equal(git(repo, 'rev-parse', 'main'), head);
+  assert.match(git(repo, 'status', '--porcelain'), /src\/app\.mjs/);
+  assert.ok(!existsSync(join(repo, 'docs/verification')));
+  assert.ok(!existsSync(opened.json.candidate));
+});
+
+test('AC7: a factory run installs nothing when the child base moved after the proof', (t) => {
+  const { repo, run } = busyChild(t);
+  const opened = candidate(repo, 'begin', '--run', run, '--pack', 'docs/verification', '--base', 'main', '--branch', 'verification-pack');
+  proveOpen(repo, run, opened.json.candidate);
+  git(repo, 'commit', '-q', '-am', 'moved on');
+  git(repo, 'branch', '-f', 'main', 'HEAD');
+
+  const applied = candidate(repo, 'apply', '--run', run);
+
+  assert.equal(applied.status, 1);
+  assert.match(applied.stdout, /^blocked: nothing installed: base main moved from [0-9a-f]{40} to [0-9a-f]{40}/m);
+  assert.throws(() => git(repo, 'rev-parse', '--verify', '--quiet', 'refs/heads/verification-pack'));
+});
+
+test('AC7: a failed commit in a factory run creates no branch and keeps the candidate proved', (t) => {
+  const { repo, run } = busyChild(t);
+  const opened = candidate(repo, 'begin', '--run', run, '--pack', 'docs/verification', '--base', 'main', '--branch', 'verification-pack');
+  proveOpen(repo, run, opened.json.candidate);
+  const hooks = join(dirname(run), 'hooks');
+  mkdirSync(hooks, { recursive: true });
+  writeFileSync(join(hooks, 'pre-commit'), '#!/bin/sh\necho "lint says no" >&2\nexit 1\n', { mode: 0o755 });
+  git(repo, 'config', 'core.hooksPath', hooks);
+
+  const failed = candidate(repo, 'apply', '--run', run);
+  assert.equal(failed.status, 1);
+  assert.match(failed.stdout, /^blocked: commit failed, nothing installed: lint says no/m);
+  assert.throws(() => git(repo, 'rev-parse', '--verify', '--quiet', 'refs/heads/verification-pack'));
+
+  git(repo, 'config', '--unset', 'core.hooksPath');
+  const retried = candidate(repo, 'apply', '--run', run);
+  assert.equal(retried.status, 0, retried.stdout + retried.stderr);
+});
+
+test('AC6: a factory run records the pack in a bare-clone child container', (t) => {
+  const { repo: source, head } = fixture(t, { 'AGENTS.md': '# Child\n', 'src/app.mjs': '' });
+  const container = join(dirname(source), 'child');
+  mkdirSync(container);
+  git(dirname(source), 'clone', '-q', '--bare', source, join(container, '.bare'));
+  writeFileSync(join(container, '.git'), 'gitdir: ./.bare\n');
+  const run = join(dirname(source), 'child-run');
+
+  const opened = candidate(container, 'begin', '--run', run, '--pack', 'docs/verification', '--base', 'main', '--branch', 'verification-pack');
+  assert.equal(opened.status, 0, opened.stdout + opened.stderr);
+  proveOpen(container, run, opened.json.candidate);
+  const applied = candidate(container, 'apply', '--run', run);
+
+  assert.equal(applied.status, 0, applied.stdout + applied.stderr);
+  assert.equal(git(container, 'rev-parse', 'verification-pack~1'), head);
+  assert.match(git(container, 'show', 'verification-pack:AGENTS.md'), /^Verification: docs\/verification$/m);
+});

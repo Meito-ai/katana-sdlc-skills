@@ -315,7 +315,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 
 - **[`implement-issue`](./src/skills/sdlc/flows/implement-issue)** <!-- stamp: ca232740583e --> Flow · Builds a clean commit, dispatches independent verification and opens a PR (kept draft on evidence gaps) after at most three fix cycles.
   Needs `check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`, `open-pr` and `issue-tracker`. Can use `bare-clone-workflow` and `visual-pr`. Adapted from `mattpocock/skills` (MIT).
-- **[`create-verification-map`](./src/skills/sdlc/flows/create-verification-map)** <!-- stamp: 52e36ac39667 --> Flow · Drafts a repo's first verification pack from its code on a candidate revision, proves it live, and installs it with its `Verification:` line only after you approve the diff, evidence and gaps.
+- **[`create-verification-map`](./src/skills/sdlc/flows/create-verification-map)** <!-- stamp: d2ff91f1a11c --> Flow · Drafts a repo's first verification pack from its code on a candidate revision, proves it live, and records it with its `Verification:` line only after you approve the diff, evidence and gaps. Run from a factory repo, it covers a child repo and records the pack on a new branch there.
   Needs `verify-change`, whose `features-only` mode runs every proof. Adapted from `create-verification-skill` in `cursor/plugins` (MIT).
 - **[`check-ready`](./src/skills/sdlc/atomic/check-ready)** <!-- stamp: 29cfc476ec67 --> [Atomic](./docs/atomic-skills.md#check-ready) · Identifies what can be built now or names the first blocker.
 - **[`build-issue`](./src/skills/sdlc/atomic/build-issue)** <!-- stamp: c738d1fedeec --> [Atomic](./docs/atomic-skills.md#build-issue) · Tests the criteria, decides routine seams the issue doesn't list, commits the implementation and any verification pack updates, and reports the checks.
@@ -345,7 +345,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 <!-- stats:start -->
 
 **30** published skills, including **16** atomic skills.
-**590** offline tests passed in the full suite.
+**596** offline tests passed in the full suite.
 
 **Evaluation inventory** · **66** mandatory scenarios (**63** across **16** atomic skills + **3** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
 

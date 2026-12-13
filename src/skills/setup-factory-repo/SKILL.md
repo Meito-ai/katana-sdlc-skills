@@ -153,3 +153,5 @@ own branch, and no remote was touched.
 - Nothing is pushed: the user reviews and pushes every branch.
 - Rerunning this skill later, from inside the factory repo, refreshes the pointers and moves in
   anything newly shared.
+- A child repo with something to run and no verification pack: from the factory repo, run
+  `/create-verification-map` when installed. It records the pack in that child, on a new branch.
