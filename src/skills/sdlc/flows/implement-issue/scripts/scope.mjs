@@ -13,7 +13,8 @@ const USAGE = `usage:
   scope.mjs check --from <prd-or-notes> --to <issue> [--to <issue> ...] [--slice]`;
 
 const ROLES = new Set(['target', 'dependency']);
-const SOURCES = ['registry', 'item', 'code', 'map', 'scope', 'decision'];
+/** The evidence sources a scope row may cite, as `<source>: <fact>`. */
+export const SOURCES = ['registry', 'item', 'code', 'map', 'scope', 'decision'];
 const EVIDENCE_SPLIT = new RegExp(`;\\s*(?=(?:${SOURCES.join('|')}):)`);
 const EVIDENCE_ITEM = new RegExp(`^(${SOURCES.join('|')}):\\s*(.+)$`);
 const ADR_ITEM = /^([^\s(),]+) \(([^()]+)\)$/;

@@ -4,13 +4,15 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { sectionOf } from '../helpers/skills.js';
 
 const SCOPE = fileURLToPath(new URL('../../src/skills/sdlc/flows/implement-issue/scripts/scope.mjs', import.meta.url));
 const DRAFT_SPEC = fileURLToPath(new URL('../../src/skills/sdlc/atomic/draft-spec/', import.meta.url));
 const IMPLEMENT = fileURLToPath(new URL('../../src/skills/sdlc/flows/implement-issue/', import.meta.url));
+const SURVEY_AREA = fileURLToPath(new URL('../../src/skills/sdlc/atomic/survey-area/', import.meta.url));
+const RESOLVE_WORKSPACE = fileURLToPath(new URL('../../src/skills/sdlc/atomic/resolve-workspace/', import.meta.url));
 
 function scope(args, input = '') {
   return spawnSync(process.execPath, [SCOPE, ...args], { input, encoding: 'utf8' });
@@ -54,6 +56,34 @@ describe('scope.mjs parse', () => {
   test('the issue and PRD templates carry a Repository scope example the parser reads', () => {
     assert.deepEqual(parse(templateExample('issue-template.md')), TEMPLATE_SCOPE);
     assert.deepEqual(parse(templateExample('templates.md')), TEMPLATE_SCOPE);
+  });
+
+  test('survey-area\'s area-notes example carries a Repository scope the parser reads', () => {
+    const text = readFileSync(join(SURVEY_AREA, 'SKILL.md'), 'utf8');
+    const example = [...text.matchAll(/```markdown\n([\s\S]*?)\n```/g)].map((m) => m[1]).find((block) => block.includes('## Repository scope'));
+    assert.ok(example, 'survey-area has no area-notes example with a Repository scope');
+    assert.deepEqual(parse(example), {
+      home: '<factory repo>',
+      repos: [
+        { name: '<repo>', role: 'target', evidence: [{ source: 'item', fact: '<what the item changes there>' }], adrs: [{ id: 'ADR-<n>', owner: '<owning repo>' }] },
+        { name: '<repo>', role: 'dependency', evidence: [{ source: 'code', fact: '<module> calls <interface>' }], adrs: [] },
+      ],
+    });
+  });
+
+  test('the evidence sources the bindings and the scope rules list are the ones the parser reads', async () => {
+    const { SOURCES } = await import(pathToFileURL(SCOPE).href);
+    const listed = (file) => {
+      const line = readFileSync(file, 'utf8').replace(/\s+/g, ' ').match(/Sources: ((?:`[a-z]+`(?:, | and )?)+)/)?.[1] ?? '';
+      return [...line.matchAll(/`([a-z]+)`/g)].map(([, source]) => source).sort();
+    };
+    for (const file of [join(RESOLVE_WORKSPACE, 'bindings.md'), join(DRAFT_SPEC, 'scope.md')]) {
+      assert.deepEqual(listed(file), [...SOURCES].sort(), file);
+    }
+    for (const source of SOURCES) {
+      const row = `## Repository scope\n\nHome: factory\n\n| Repo | Role | Evidence | ADRs |\n|---|---|---|---|\n| api | dependency | ${source}: a fact | none |\n`;
+      assert.deepEqual(parse(row).repos[0].evidence, [{ source, fact: 'a fact' }], source);
+    }
   });
 });
 
