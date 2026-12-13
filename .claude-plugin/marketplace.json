@@ -293,7 +293,7 @@
     },
     {
       "name": "verify-change",
-      "description": "Verify a committed change: record repository checks and configured mutation testing, collect optional end-to-end evidence, or run only end-to-end verification. Use when a branch needs a commit-stamped verification report.",
+      "description": "Verify a committed change: record checks and mutation testing, collect end-to-end evidence, or run selected verification pack features without criteria. Use when a branch needs a commit-stamped verification report.",
       "version": "0.16.1",
       "source": {
         "source": "git-subdir",

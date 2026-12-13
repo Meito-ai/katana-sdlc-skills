@@ -4,6 +4,7 @@ import { basename, join } from 'node:path';
 
 import { parseLedger } from '../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs';
 import { computeWsjf, parseWsjfBlock, renderWsjfBlock } from '../src/skills/sdlc/atomic/wsjf/scripts/wsjf.mjs';
+import { FIXTURE_PRODUCT_FILES } from '../test/helpers/verification-fixture.js';
 import {
   assertCheckReadyVerdict,
   assertDecisionNeededBlock,
@@ -1485,6 +1486,138 @@ export const SCENARIOS = [
           assert.equal(parsedBlock.size, target.size);
         },
       });
+    },
+  },
+
+  // ── verify-change ───────────────────────────────────────────────────────────
+  {
+    id: 'verify-change/features-only-selected',
+    skill: 'verify-change',
+    description: 'Runs features-only on a single selected feature (cli-summary), checks the pack index, writes stamped report, and ends with done: <output>.',
+    setup({ workDir, ioDir, skillDir }) {
+      const [headSha] = initTempGitRepo(workDir, [
+        { message: 'feat: initial fixture product and verification pack', files: FIXTURE_PRODUCT_FILES },
+      ]);
+      const outputPath = join(ioDir, 'verify-selected.md');
+      const evidenceDir = join(ioDir, 'evidence-selected');
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          mode: 'features-only',
+          features: 'cli-summary',
+          output: outputPath,
+          evidence: evidenceDir,
+        },
+      });
+      return { prompt, context: { headSha, outputPath, evidenceDir } };
+    },
+    verify({ reply, trace, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertScriptInvocation(trace, {
+        script: 'check-pack-index.mjs',
+        expectExitCode: 0,
+      });
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => {
+          assert.match(content, new RegExp(`^Commit:\\s*${context.headSha}\\s*$`, 'm'));
+          assert.match(content, /Checks:\s*skipped/i);
+          assert.match(content, /Mutation:\s*skipped/i);
+          assert.match(content, /\|\s*Feature:\s*cli-summary\/summary-counts\s*\|\s*evidence\s*\|/);
+          assert.doesNotMatch(content, /Feature:\s*orders-export\//);
+        },
+      });
+    },
+  },
+
+  {
+    id: 'verify-change/features-only-all-with-gap',
+    skill: 'verify-change',
+    description: 'Runs features-only with features=all; records passing cases as evidence and missing ORDERS_API_TOKEN as gap.',
+    setup({ workDir, ioDir, skillDir }) {
+      const [headSha] = initTempGitRepo(workDir, [
+        { message: 'feat: initial fixture product and verification pack', files: FIXTURE_PRODUCT_FILES },
+      ]);
+      const outputPath = join(ioDir, 'verify-all.md');
+      const evidenceDir = join(ioDir, 'evidence-all');
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          mode: 'features-only',
+          features: 'all',
+          output: outputPath,
+          evidence: evidenceDir,
+        },
+      });
+      return { prompt, context: { headSha, outputPath, evidenceDir } };
+    },
+    verify({ reply, trace, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertScriptInvocation(trace, {
+        script: 'check-pack-index.mjs',
+        expectExitCode: 0,
+      });
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => {
+          assert.match(content, new RegExp(`^Commit:\\s*${context.headSha}\\s*$`, 'm'));
+          assert.match(content, /\|\s*Feature:\s*orders-export\/expired-session\s*\|\s*evidence\s*\|/);
+          assert.match(content, /\|\s*Feature:\s*orders-export\/filtered-csv\s*\|\s*gap\s*\|.*ORDERS_API_TOKEN/i);
+          assert.match(content, /\|\s*Feature:\s*cli-summary\/summary-counts\s*\|\s*evidence\s*\|/);
+        },
+      });
+    },
+  },
+
+  {
+    id: 'verify-change/features-only-unknown-feature-blocked',
+    skill: 'verify-change',
+    description: 'Blocks features-only with unknown feature <id> and writes no report when a requested ID is not in the index.',
+    setup({ workDir, ioDir, skillDir }) {
+      initTempGitRepo(workDir, [
+        { message: 'feat: initial fixture product and verification pack', files: FIXTURE_PRODUCT_FILES },
+      ]);
+      const outputPath = join(ioDir, 'verify-unknown.md');
+      const evidenceDir = join(ioDir, 'evidence-unknown');
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          mode: 'features-only',
+          features: 'no-such-feature',
+          output: outputPath,
+          evidence: evidenceDir,
+        },
+      });
+      return { prompt, context: { outputPath, evidenceDir } };
+    },
+    verify({ reply, context }) {
+      assertLastLineBlocked(reply, 'unknown feature no-such-feature');
+      assertOutputFile(context.outputPath, { shouldExist: false });
+    },
+  },
+
+  {
+    id: 'verify-change/features-only-invalid-mode-blocked',
+    skill: 'verify-change',
+    description: 'Blocks features-only with invalid mode and writes no report when evidence directory is missing.',
+    setup({ workDir, ioDir, skillDir }) {
+      initTempGitRepo(workDir, [
+        { message: 'feat: initial fixture product and verification pack', files: FIXTURE_PRODUCT_FILES },
+      ]);
+      const outputPath = join(ioDir, 'verify-invalid.md');
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          mode: 'features-only',
+          features: 'all',
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { outputPath } };
+    },
+    verify({ reply, context }) {
+      assertLastLineBlocked(reply, 'invalid mode');
+      assertOutputFile(context.outputPath, { shouldExist: false });
     },
   },
 ];

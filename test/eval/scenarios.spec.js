@@ -12,7 +12,7 @@ import { prepareScenarioWorkspace } from '../../eval/workspace.js';
 describe('SCENARIOS catalog', () => {
   test('covers the core headless skills', () => {
     const skills = new Set(SCENARIOS.map((s) => s.skill));
-    for (const required of ['triage-request', 'check-ready', 'reproduce-bug', 'review-change', 'draft-spec', 'triage-tech-design', 'draft-design', 'wsjf']) {
+    for (const required of ['triage-request', 'check-ready', 'reproduce-bug', 'review-change', 'draft-spec', 'triage-tech-design', 'draft-design', 'wsjf', 'verify-change']) {
       assert.ok(skills.has(required), `missing eval scenarios for skill "${required}"`);
     }
   });
@@ -675,6 +675,97 @@ describe('SCENARIOS catalog', () => {
       assert.doesNotThrow(() => wsjfScenario.verify({ reply: `done: ${wsjfWs.context.outputPath}`, trace, context: wsjfWs.context }));
     } finally {
       wsjfWs.cleanup();
+    }
+
+    // 4. verify-change/features-only-selected, features-only-all-with-gap, and blocked selections
+    const selectedScenario = SCENARIOS.find((s) => s.id === 'verify-change/features-only-selected');
+    const selectedWs = prepareScenarioWorkspace(selectedScenario, { repoRoot: REPO_ROOT });
+    try {
+      const report = [
+        '# Verification report',
+        '',
+        `Commit: ${selectedWs.context.headSha}`,
+        'Branch: main',
+        'Base:   main',
+        '',
+        '## Checks',
+        'Checks: skipped',
+        '',
+        '## Mutation',
+        'Mutation: skipped',
+        '',
+        '## Evidence',
+        `Evidence: ${selectedWs.context.evidenceDir}`,
+        '| Criterion | Result | Where |',
+        '|---|---|---|',
+        `| Feature: cli-summary/summary-counts | evidence | Orders: 2 \\| Paid: 1 · \`${selectedWs.context.evidenceDir}/cli-summary--summary-counts.txt\` |`,
+        '',
+      ].join('\n');
+      writeFileSync(selectedWs.context.outputPath, report, 'utf8');
+      const trace = [{ script: 'check-pack-index.mjs', args: ['docs/verification'], exitCode: 0 }];
+      assert.doesNotThrow(() =>
+        selectedScenario.verify({ reply: `done: ${selectedWs.context.outputPath}`, trace, context: selectedWs.context }),
+      );
+      assert.throws(() =>
+        selectedScenario.verify({ reply: `done: ${selectedWs.context.outputPath}`, trace: [], context: selectedWs.context }),
+      );
+    } finally {
+      selectedWs.cleanup();
+    }
+
+    const allScenario = SCENARIOS.find((s) => s.id === 'verify-change/features-only-all-with-gap');
+    const allWs = prepareScenarioWorkspace(allScenario, { repoRoot: REPO_ROOT });
+    try {
+      const report = [
+        '# Verification report',
+        '',
+        `Commit: ${allWs.context.headSha}`,
+        '',
+        '## Checks',
+        'Checks: skipped',
+        '',
+        '## Mutation',
+        'Mutation: skipped',
+        '',
+        '## Evidence',
+        `Evidence: ${allWs.context.evidenceDir}`,
+        '| Criterion | Result | Where |',
+        '|---|---|---|',
+        '| Feature: orders-export/expired-session | evidence | HTTP 401 |',
+        '| Feature: orders-export/filtered-csv | gap | Missing ORDERS_API_TOKEN |',
+        '| Feature: cli-summary/summary-counts | evidence | Orders: 2 \\| Paid: 1 |',
+        '',
+      ].join('\n');
+      writeFileSync(allWs.context.outputPath, report, 'utf8');
+      const trace = [{ script: 'check-pack-index.mjs', args: ['docs/verification'], exitCode: 0 }];
+      assert.doesNotThrow(() =>
+        allScenario.verify({ reply: `done: ${allWs.context.outputPath}`, trace, context: allWs.context }),
+      );
+    } finally {
+      allWs.cleanup();
+    }
+
+    const unknownScenario = SCENARIOS.find((s) => s.id === 'verify-change/features-only-unknown-feature-blocked');
+    const unknownWs = prepareScenarioWorkspace(unknownScenario, { repoRoot: REPO_ROOT });
+    try {
+      assert.doesNotThrow(() =>
+        unknownScenario.verify({ reply: 'blocked: unknown feature no-such-feature', trace: [], context: unknownWs.context }),
+      );
+      assert.throws(() =>
+        unknownScenario.verify({ reply: 'blocked: invalid mode', trace: [], context: unknownWs.context }),
+      );
+    } finally {
+      unknownWs.cleanup();
+    }
+
+    const invalidScenario = SCENARIOS.find((s) => s.id === 'verify-change/features-only-invalid-mode-blocked');
+    const invalidWs = prepareScenarioWorkspace(invalidScenario, { repoRoot: REPO_ROOT });
+    try {
+      assert.doesNotThrow(() =>
+        invalidScenario.verify({ reply: 'blocked: invalid mode', trace: [], context: invalidWs.context }),
+      );
+    } finally {
+      invalidWs.cleanup();
     }
   });
 });

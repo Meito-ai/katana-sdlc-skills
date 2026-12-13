@@ -1,6 +1,6 @@
 ---
 name: verify-change
-description: "Verify a committed change: record repository checks and configured mutation testing, collect optional end-to-end evidence, or run only end-to-end verification. Use when a branch needs a commit-stamped verification report."
+description: "Verify a committed change: record checks and mutation testing, collect end-to-end evidence, or run selected verification pack features without criteria. Use when a branch needs a commit-stamped verification report."
 ---
 
 # Verify Change
@@ -11,41 +11,57 @@ Write a report for one committed change. The report records outcomes for the cal
 
 - **`mode`** (optional): `combined` (default) runs scripted checks and configured mutation testing,
   and collects E2E evidence when requested. `e2e-only` runs only E2E and requires `evidence` and
-  `criteria`.
-- **`criteria`** (optional; required with `evidence`): inline text or file path with one criterion per
-  list item, each starting with its ID (e.g. `AC1`).
+  `criteria`. `features-only` runs selected verification pack features against the running product
+  without `criteria`, scripted checks, or mutation testing; it requires a readable pack, nonempty
+  `features`, `output`, and `evidence`.
+- **`criteria`** (optional; required with `evidence` in `combined` and `e2e-only`, forbidden in
+  `features-only`): inline text or file path with one criterion per list item, each starting with
+  its ID (e.g. `AC1`).
+- **`verification-map`** (optional): path to a verification pack directory following
+  [pack-contract.md](pack-contract.md). Wins over the `Verification:` line under
+  `### Implementation` in the katana block of `AGENTS.md` / `CLAUDE.md`. Absent or `none` means no
+  pack.
+- **`features`** (optional; nonempty selection required in `features-only`, forbidden in other modes):
+  comma-separated feature IDs from the pack index, or `all`. Omitting `features` or passing an empty
+  selection in `features-only` ends `blocked: invalid mode`.
 - **`base`** (optional): ref for the mutation diff, defaulting to the repo's default branch.
-- **`checks-report`** (optional): path of a previous scripted verification report. In combined mode,
-  reuse current results and run only missing or stale commands. In E2E-only mode, include the scripted
-  results verbatim if the report is current and clean. An E2E-only call needs no scripted report.
-- **`previous-evidence`** (optional; requires `evidence`): path of a prior E2E report for selecting
-  scenarios in a recheck. Resolve its commit in this checkout.
+- **`checks-report`** (optional; forbidden in `features-only`): path of a previous scripted
+  verification report. In combined mode, reuse current results and run only missing or stale
+  commands. In E2E-only mode, include the scripted results verbatim if the report is current and
+  clean. An E2E-only call needs no scripted report.
+- **`previous-evidence`** (optional; requires `evidence`, forbidden in `features-only`): path of a
+  prior E2E report for selecting scenarios in a recheck. Resolve its commit in this checkout.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
 ## Outputs
 
 - **`output`** (required): caller-chosen report path.
-- **`evidence`** (optional): caller-chosen directory enabling E2E collection.
+- **`evidence`** (optional; required in `e2e-only` and `features-only`): caller-chosen directory
+  enabling E2E or feature-pack evidence collection.
 
 Writes its ports only on `done`, overwriting any file there and no other file. Writes one artifact per
-exercised criterion into `evidence`, creating the directory if needed. The report names the artifacts
-it uses. Keep caller files out of tracked code.
+exercised criterion or feature case into `evidence`, creating the directory if needed. The report
+names the artifacts it uses. Keep caller files out of tracked code.
 
 ## Results
 
 Ends with exactly one result, as the last line of its reply.
 
 - `done`: `done: <output>` with the report, including any failures or gaps.
-- `decision needed`: none. The mode, criteria and repo commands determine the run.
+- `decision needed`: none. The mode, criteria, feature selection, and repo commands determine the run.
 - `blocked`: `blocked: <reason>`:
   - `missing <input>`: required binding absent or unreadable.
   - `output overwrites <input>`: a port matches an input path, or an evidence artifact would replace
     an input or the report.
-  - `invalid mode`: mode unknown, or `previous-evidence` without `evidence`.
+  - `invalid mode`: mode unknown, `previous-evidence` without `evidence`, `features` passed outside
+    `features-only`, or `features-only` missing `evidence`, missing a readable or valid pack, given
+    an omitted or empty `features` selection, or given `criteria`, `checks-report`, or
+    `previous-evidence`.
+  - `unknown feature <id>`: a requested ID in `features` is absent from the pack index.
   - `missing Checks line`: no nonempty `Checks:` in combined mode.
   - `uncommitted changes`: working tree is dirty outside caller ports at entry, or HEAD or the
-    working tree changed during E2E.
+    working tree changed during verification.
   - `checks report is stale`: E2E-only was given a checks report whose commit differs from HEAD or
     whose scripted runs changed the working tree.
 
@@ -55,8 +71,11 @@ Ends with exactly one result, as the last line of its reply.
 
 Check required bindings, port collisions and mode. Read the katana `### Implementation` block in
 `AGENTS.md` / `CLAUDE.md`: `Checks:` lists required lint, typecheck, build and test commands,
-`Mutation:` configures mutation testing, and `E2E:` configures a scripted scenario run. An optional
-command set to `none` is absent. Only combined mode requires `Checks:`.
+`Mutation:` configures mutation testing, `E2E:` configures a scripted scenario run, and
+`Verification:` names the default verification pack directory (see [pack-contract.md](pack-contract.md)).
+An optional setting set to `none` is absent. Only combined mode requires `Checks:`.
+
+In `features-only` mode, follow [features.md](features.md) directly and skip Steps 2 and 3.
 
 Require clean `git status --porcelain` apart from passed file and directory ports. Record
 `git rev-parse HEAD`. Refuse to stamp a different HEAD if it changes during the run.
@@ -118,6 +137,7 @@ Evidence: off | <evidence>
 | AC2 | gap | <why it could not be exercised> |
 | AC3 | not user-visible | |
 | AC4 | fail | <observed mismatch and artifact> |
+| Feature: orders-export/expired-session | evidence | HTTP 401 · `<evidence>/orders-export--expired-session.txt` |
 ```
 
 Write one command per row, escape literal pipes as `\|`, and omit the failures subsection when empty.
