@@ -60,10 +60,11 @@ Read `<pack.path>/README.md` and the feature files needed for the criteria and `
    through named credential sources. Keep secret values out of logs, artifacts, and reports.
 2. **User-visible criteria**: drive each user-visible criterion through its matching feature case in
    the pack. Name the row `AC<n> (R<m>)` when a requirement ID applies (else `AC<n>`), and record
-   `<feature-id>/<case-id> · <observed outcome> · \`<artifact>\` · commit <head>` in `Where` (or
-   `<feature-id>/<case-id> · <gap reason and attempted route> · commit <head>` on `gap`). Where no
+   `<feature-id>/<case-id> · <observed outcome> · \`<artifact>\` · commit <head>` in `Where` (citing
+   the exact `<feature-id>/<case-id>` and the full literal artifact path, never abbreviated with `...`;
+   or `<feature-id>/<case-id> · <gap reason and attempted route> · commit <head>` on `gap`). Where no
    pack case matches a user-visible criterion, use [Fallback driving](#5-fallback-driving) and note
-   `fallback` plus the observed outcome, artifact or gap reason, and `commit <head>` in `Where`.
+   `fallback` plus the observed outcome, literal artifact path or gap reason, and `commit <head>` in `Where`.
 3. **Affected regression journeys**: drive every case of every feature in `plan.affected` (selected
    from both maps by touched entry points, source paths, shared dependencies or feature files, by a
    changed expectation, or by a `plan.widened` entry), plus any feature in either map whose non-path

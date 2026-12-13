@@ -229,6 +229,67 @@ describe('multi-trial execution, retries, unknown costs, caching, and budget cei
     assert.equal(report.costs.verifiable, false);
   });
 
+  test('preserves accumulated step cost when a multi-step journey fails mid-way', async () => {
+    const journeyScenario = {
+      id: 'journey/mid-fail-cost-check',
+      skill: 'triage-request',
+      skills: ['triage-request', 'check-ready'],
+      suite: 'mandatory',
+      risk: 'standard',
+      kind: 'journey',
+      category: 'journey',
+      dependencies: ['src/skills/sdlc/atomic/triage-request'],
+      setup() {
+        return {
+          steps: [
+            {
+              name: 'step1',
+              skill: 'triage-request',
+              buildPrompt: () => 'step 1',
+              verify: () => {},
+            },
+            {
+              name: 'step2',
+              skill: 'check-ready',
+              buildPrompt: () => 'step 2',
+              verify: () => {
+                throw new Error('step 2 contract violation');
+              },
+            },
+          ],
+          context: {},
+        };
+      },
+      verify() {},
+    };
+
+    const runnerFor = ({ runner, model }) => {
+      const fn = async () => ({ reply: 'ok', costUsd: 0.04, billingMode: 'subscription-estimate' });
+      fn.meta = {
+        runner,
+        model,
+        cliVersion: 'codex-cli 0.177.1',
+        isolation: { mode: 'isolated-home', container: false },
+        runnerConfig: {},
+      };
+      return fn;
+    };
+
+    const plan = buildExecutionPlan({
+      scenarios: [journeyScenario],
+      mode: 'standard',
+      scope: 'routine-pr',
+      repoRoot: REPO_ROOT,
+      allowReuse: false,
+      runnerMetaResolver: (r, m) => runnerFor({ runner: r, model: m }).meta,
+    });
+
+    const report = await runEvalSuite({ plan, runnerFor, repoRoot: REPO_ROOT, allowReuse: false });
+    assert.equal(report.results[0].status, 'fail');
+    assert.equal(report.results[0].costUsd, 0.08, 'must preserve accumulated cost of steps 1 and 2 instead of null');
+    assert.equal(report.costs.unknownCount, 0);
+  });
+
   test('enforces routine PR $1 and monthly $25 ceilings without silently dropping trials', async (t) => {
     const dir = mkdtempSync(join(tmpdir(), 'katana-eval-budget-'));
     t.after(() => rmSync(dir, { recursive: true, force: true }));

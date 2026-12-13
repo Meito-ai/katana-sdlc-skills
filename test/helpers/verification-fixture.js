@@ -212,7 +212,7 @@ process.exit(1);
     '',
     '### Surface: api',
     '',
-    '- **Prerequisites**: Node.js >= 20; credential source env var `ORDERS_API_TOKEN` (set a non-empty test token in the process environment; never write secret values into files or reports).',
+    '- **Prerequisites**: Node.js >= 20; pre-configured credential source env var `ORDERS_API_TOKEN` supplied by the caller\'s environment (do not fabricate or substitute a dummy token when unset; record affected authenticated cases as `gap` and never write secret values into files or reports).',
     '- **Launch from isolated data**: Create a temporary directory outside the checkout (`DATA_DIR=$(mktemp -d)`) and start `node src/service.mjs --data-dir "$DATA_DIR"` in the background. Wait for `"$DATA_DIR/service.ready"` and record the PID from `"$DATA_DIR/service.pid"`.',
     '- **Readiness and doctor**: Run `node src/request.mjs --data-dir "$DATA_DIR" --method GET --path /v1/health` (read-only). A healthy service returns status `200` with `{"status":"ok",...}`. Repeat this check after any failed drive or reset.',
     '- **Seeding**: Run `node src/seed.mjs --data-dir "$DATA_DIR"` to populate isolated sample orders (`ord-1` paid, `ord-2` pending).',

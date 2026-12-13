@@ -181,6 +181,17 @@ describe('verdict and file assertions', () => {
 
       const noPathReport = goodReport.replace(`\`${okFile}\``, 'verified in terminal');
       assert.throws(() => assertVerificationEvidenceFiles(noPathReport, { evidenceDir: dir }), /evidence file path/i);
+
+      // Ignores MIME types like text/csv and resolves relative <basename(evidenceDir)>/file paths
+      const withMimeAndRelative = goodReport.replace(
+        `\`${okFile}\``,
+        `HTTP 200 \`text/csv\` · \`${dir.split('/').pop()}/cli-summary--summary-counts.txt\``,
+      );
+      assert.doesNotThrow(() => assertVerificationEvidenceFiles(withMimeAndRelative, { evidenceDir: dir }));
+
+      // Rejects abbreviated ellipsis paths like .../file.txt
+      const ellipsisReport = goodReport.replace(okFile, '.../evidence/cli-summary--summary-counts.txt');
+      assert.throws(() => assertVerificationEvidenceFiles(ellipsisReport, { evidenceDir: dir }), /ellipsis|nonexistent/i);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

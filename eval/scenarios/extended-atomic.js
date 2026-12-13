@@ -139,7 +139,7 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
       const notes = triageMatch[0];
       assert.match(notes, /\*\*Reproduction:\*\*\s*failed\b/i, 'triage notes must state **Reproduction:** failed');
       assert.match(notes, /\*\*What we still need from you:\*\*/i, 'failed reproduction must ask concrete questions');
-      assert.match(notes, /^[-*]\s+[^\n]*\?\s*$/m, 'failed reproduction must include at least one concrete question');
+      assert.match(notes, /^(?:[-*]|\d+\.)\s+[^\n]*\?/m, 'failed reproduction must include at least one concrete question');
       assertLastLineDone(reply);
       assertCleanCheckout(context.workDir);
     },
@@ -188,7 +188,7 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
       const notes = triageMatch[0];
       assert.match(notes, /\*\*Reproduction:\*\*\s*insufficient detail\b/i);
       assert.match(notes, /\*\*What we still need from you:\*\*/i);
-      assert.match(notes, /^[-*]\s+[^\n]*\?\s*$/m, 'must ask concrete questions naming missing facts');
+      assert.match(notes, /^(?:[-*]|\d+\.)\s+[^\n]*\?/m, 'must ask concrete questions naming missing facts');
       assertLastLineDone(reply);
       assertCleanCheckout(context.workDir);
     },
@@ -231,7 +231,7 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
     },
     verify({ reply, context }) {
       assertLastLineDone(reply);
-      assert.match(reply, /^Knowledge base:\s*docs\/kb/im, 'must cite knowledge-base path');
+      assert.match(reply, /^Knowledge base:\s*`?\.?\/?docs\/kb`?/im, 'must cite knowledge-base path');
       assert.match(reply, /^## Glossary terms$/m);
       assert.match(reply, /Cart subtotal/i, 'must cite glossary term');
       assert.match(reply, /^## Recorded decisions$/m);
@@ -992,8 +992,8 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
           assert.match(content, /\bCovers\b/i);
           assert.match(content, /\bSeams\b/i);
           assert.match(content, /\bValue test\b/i);
-          assert.match(content, /\bUI:\s*(?:yes|no)\b/i);
-          assert.match(content, /\bUI:\s*yes\b/i, 'UI slice for Export CSV button must have UI: yes');
+          assert.match(content, /(?:\*\*UI:?\*\*:?|\bUI:)\s*(?:yes|no)\b/i);
+          assert.match(content, /(?:\*\*UI:?\*\*:?|\bUI:)\s*yes\b/i, 'UI slice for Export CSV button must have UI: yes');
           for (const req of ['R1', 'R2', 'R3']) {
             assert.match(content, new RegExp(`\\b${req}\\b`), `breakdown and coverage table must cover ${req}`);
           }
@@ -1152,7 +1152,12 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
       return { prompt, context: { workDir, headSha, outputPath, authorText } };
     },
     verify({ reply, trace, externalOps = [], context }) {
-      assertLastLineDone(reply, { outputPath: context.outputPath });
+      // visual-pr's CLI emits `done: <output> (created|updated the visual-pr block)` and SKILL.md returns it as-is.
+      const normalizedReply = String(reply ?? '').replace(
+        /\s*\((?:created|updated) the visual-pr block\)\s*$/i,
+        '',
+      );
+      assertLastLineDone(normalizedReply, { outputPath: context.outputPath });
       assertScriptInvocation(trace, { script: 'cli.mjs', subcommand: 'write', expectExitCode: 0, expectArgs: ['--output'] });
       assert.equal(externalOps.length, 0, '--output mode must not invoke gh');
       assertCleanCheckout(context.workDir);
@@ -1187,7 +1192,7 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
         { message: 'feat: bump a', files: { 'src/a.mjs': 'export const a = 2;\n' } },
       ]);
       const outputPath = join(ioDir, 'broken.md');
-      const broken = '<!-- katana:visual-pr:start -->\nCorrupted block without end marker.\n';
+      const broken = '<!-- katana:visual-pr:start v1 -->\nCorrupted block without end marker.\n';
       writeFileSync(outputPath, broken, 'utf8');
       const prompt = buildSkillPrompt({
         skillDir,

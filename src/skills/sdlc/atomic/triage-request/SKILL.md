@@ -119,7 +119,7 @@ Tracker search: <N candidates judged | not done>
 - Already there: <where looked>; <match or none>
 ```
 
-Field maps: `Goal:` `answer` for `answer`, else `change`; `Next:` `implement` (`ready`), `spec`
+Field maps: write only the exact value on each header line (keep explanations under `## Evidence`). `Goal:` `answer` for `answer`, else `change`; `Next:` `implement` (`ready`), `spec`
 (`bug`/`feature`/`slice`), `none` (`answer`/`duplicate`); `Kind:` `bug` (`bug`), `idea` (`feature`), else
 `none`; `Tracker search:` `not done` if `candidates` omitted, `0 candidates judged` if empty. Note any
 `readiness`-vs-agent kind disagreement in Evidence.

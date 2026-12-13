@@ -93,6 +93,40 @@ export const JOURNEY_SCENARIOS = [
       ]);
       const issuePath = join(ioDir, 'feature-issue.md');
       const decisionsPath = join(ioDir, 'po-decisions.md');
+      const designContextPath = join(ioDir, 'approved-design.md');
+      writeFileSync(
+        designContextPath,
+        [
+          '## Key interfaces',
+          '- `exportPaidOrdersCsv(customerId, db)` in `src/orders.mjs`: returns RFC 4180 CSV with columns `id,status,total` for paid orders belonging to `customerId`, and rejects expired sessions with HTTP 401.',
+          '',
+          '## Coupling',
+          'none',
+          '',
+          '## Artifact lifecycle',
+          'none',
+          '',
+          '## Testing seams',
+          '- `test/orders.test.mjs`: AC1 (paid orders CSV filtering and columns), AC2 (HTTP 401 on expired session); prior art: `test/orders.test.mjs`.',
+          '',
+          '## Rollout',
+          'none',
+          '',
+          '## New criteria',
+          'none',
+          '',
+          '## Proposed ADRs',
+          'none',
+          '',
+          '## Open choices',
+          'none',
+          '',
+          '## Formal model',
+          'none',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
       writeFileSync(
         decisionsPath,
         [
@@ -146,6 +180,7 @@ export const JOURNEY_SCENARIOS = [
               '- level: issue',
               `- decisions: ${decisionsPath}`,
               '- restatement: "Add exportPaidOrdersCsv(customerId, db) returning RFC 4180 CSV with columns id,status,total for only paid orders of the signed-in customer, rejecting expired sessions with HTTP 401."',
+              `- design-context: ${designContextPath}`,
               '- deferred: no',
               '- type: product',
               '- current-labels: ""',
@@ -222,7 +257,42 @@ export const JOURNEY_SCENARIOS = [
       const reproReportPath = join(ioDir, 'repro-report.md');
       const triageNotesPath = join(ioDir, 'triage-notes.md');
       const decisionsPath = join(ioDir, 'go-ahead-decisions.md');
+      const bugDesignContextPath = join(ioDir, 'bug-design.md');
       const bugIssuePath = join(ioDir, 'bug-issue.md');
+
+      writeFileSync(
+        bugDesignContextPath,
+        [
+          '## Key interfaces',
+          '- `GET /v1/orders/export` handler in `src/service.mjs`: filters orders by `status` query parameter.',
+          '',
+          '## Coupling',
+          'none',
+          '',
+          '## Artifact lifecycle',
+          'none',
+          '',
+          '## Testing seams',
+          '- `orders-export/filtered-csv` via `src/service.mjs` and `src/request.mjs`: AC1 (paid-only CSV export), AC2 (unfiltered guard).',
+          '',
+          '## Rollout',
+          'none',
+          '',
+          '## New criteria',
+          'none',
+          '',
+          '## Proposed ADRs',
+          'none',
+          '',
+          '## Open choices',
+          'none',
+          '',
+          '## Formal model',
+          'none',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
 
       writeFileSync(
         decisionsPath,
@@ -279,6 +349,7 @@ export const JOURNEY_SCENARIOS = [
               '- level: issue',
               `- decisions: ${decisionsPath}`,
               '- restatement: "Bug: GET /v1/orders/export?status=paid must return only paid orders (ord-1) and exclude pending orders (ord-2). Reproduction was not run because staging orders ledger handshake is unreachable; Jane Doe gave go-ahead on 2026-12-13."',
+              `- design-context: ${bugDesignContextPath}`,
               '- deferred: no',
               '- type: bug',
               '- current-labels: ""',

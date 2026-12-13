@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 
 /** Normalizes a filesystem path, resolving symlinks like macOS /var -> /private/var when possible. */
 function canonicalPath(filePath) {
@@ -270,11 +270,15 @@ export function assertVerificationEvidenceFiles(reportContent, { evidenceDir, re
     const barePaths = [...whereCell.matchAll(/(?:^|[\s(])((?:\/|\.\.?\/|[A-Za-z0-9._-]+\/)[A-Za-z0-9._/@-]+\.[A-Za-z0-9]+)/g)].map(
       (m) => m[1].trim(),
     );
+    const MIME_TYPE = /^(?:text|application|image|audio|video|font|multipart)\/[a-z0-9.+-]+$/i;
+    const API_ROUTE = /^\/v\d+\//i;
     const candidates = [...new Set([...backticked, ...barePaths])].filter(
       (token) =>
         !token.startsWith('http://') &&
         !token.startsWith('https://') &&
         !token.includes(' ') &&
+        !MIME_TYPE.test(token) &&
+        !API_ROUTE.test(token) &&
         (/\//.test(token) || /\.[a-z0-9]{1,6}$/i.test(token)),
     );
 
@@ -283,17 +287,29 @@ export function assertVerificationEvidenceFiles(reportContent, { evidenceDir, re
       `evidence row "${criterion}" must name a concrete evidence file path in Where, got "${whereCell}"`,
     );
 
-    // Filter to actual evidence file candidates (skip pure source paths like src/seed.mjs mentioned as selection reasons when an evidence file is also cited)
+    // Filter to actual evidence file candidates (skip pure source paths like src/seed.mjs or pack feature IDs when an evidence file is also cited)
     const evidenceCandidates = candidates.filter(
       (candidate) =>
         (evidenceDir && candidate.includes(evidenceDir)) ||
-        !/^src\/|^docs\/|^test\//.test(candidate),
+        (!/^src\/|^docs\/|^test\//.test(candidate) && /\.[a-z0-9]{1,6}$/i.test(candidate)),
     );
     const pathsToVerify = evidenceCandidates.length > 0 ? evidenceCandidates : candidates;
 
     let verifiedForRow = 0;
     for (const candidate of pathsToVerify) {
-      const resolvedPath = isAbsolute(candidate) ? candidate : evidenceDir ? join(evidenceDir, candidate) : resolve(candidate);
+      assert.ok(
+        !candidate.includes('...'),
+        `evidence row "${criterion}" uses an abbreviated ellipsis path instead of a real file path: ${candidate}`,
+      );
+      let resolvedPath;
+      if (isAbsolute(candidate)) {
+        resolvedPath = candidate;
+      } else if (evidenceDir) {
+        const base = basename(evidenceDir);
+        resolvedPath = candidate.startsWith(`${base}/`) ? join(dirname(evidenceDir), candidate) : join(evidenceDir, candidate);
+      } else {
+        resolvedPath = resolve(candidate);
+      }
       assert.ok(
         existsSync(resolvedPath),
         `evidence row "${criterion}" names nonexistent evidence file: ${resolvedPath}`,

@@ -71,7 +71,8 @@ export function buildCodexArgs({
   runDir,
   model = DEFAULT_CODEX_MODEL,
   lastMessageFile,
-  sandbox = 'workspace-write',
+  sandbox = 'danger-full-access',
+  disallowedTools,
 } = {}) {
   const args = [
     'exec',
@@ -89,6 +90,14 @@ export function buildCodexArgs({
     runDir,
     '--json',
   ];
+  const disableSubagents =
+    Array.isArray(disallowedTools) &&
+    disallowedTools.some((tool) => tool === 'Agent' || tool === 'Task');
+  if (disableSubagents) {
+    args.push('--disable', 'multi_agent');
+  } else {
+    args.push('--enable', 'multi_agent_v2');
+  }
   if (lastMessageFile) {
     args.push('--output-last-message', lastMessageFile);
   }
@@ -286,16 +295,23 @@ export function createCodexRunner({
   model = DEFAULT_CODEX_MODEL,
   timeoutMs = 180_000,
   bin = 'codex',
-  sandbox = 'workspace-write',
+  sandbox = 'danger-full-access',
   isolation = { mode: 'isolated-home', container: false },
 } = {}) {
   const { model: pinnedModel } = validateModelSelection({ runner: 'codex', model });
   const cliVersion = resolveCliVersion(bin);
   const billingMode = process.env.OPENAI_API_KEY ? 'direct-api' : 'subscription-estimate';
 
-  const run = async ({ prompt, workDir, runDir, binDir, homeDir, tmpDir }) => {
+  const run = async ({ scenario, prompt, workDir, runDir, binDir, homeDir, tmpDir }) => {
     const lastMessageFile = join(runDir, `codex-last-${Date.now()}-${Math.random().toString(16).slice(2)}.txt`);
-    const args = buildCodexArgs({ workDir, runDir, model: pinnedModel, lastMessageFile, sandbox });
+    const args = buildCodexArgs({
+      workDir,
+      runDir,
+      model: pinnedModel,
+      lastMessageFile,
+      sandbox,
+      disallowedTools: scenario?.disallowedTools,
+    });
     const env = buildIsolatedEnv({
       runDir,
       binDir: binDir || join(runDir, 'bin'),
@@ -680,20 +696,54 @@ async function runSingleWorkspaceTrial({ scenario, runnerFn, repoRoot, keepTemp 
           durationMs: runOutput?.durationMs ?? null,
         };
         if (step.verify) {
-          step.verify({ reply: stepRecord.reply, trace, externalOps, context: ws.context, prevResults: stepResults });
+          try {
+            step.verify({ reply: stepRecord.reply, trace, externalOps, context: ws.context, prevResults: stepResults });
+          } catch (verifyError) {
+            return {
+              status: 'fail',
+              contractViolation: true,
+              durationMs: Date.now() - started,
+              costUsd: anyUnknownCost ? null : Math.round(totalCost * 100_000) / 100_000,
+              billingMode,
+              usage: anyUsage ? totalUsage : null,
+              resolvedModel,
+              traceCount: trace.length,
+              externalOpsCount: externalOps.length,
+              error: verifyError instanceof Error ? verifyError.message : String(verifyError),
+              replyPreview: String(stepRecord.reply ?? '').slice(0, 2000),
+              ...(keepTemp ? { runDir: ws.runDir } : {}),
+            };
+          }
         }
         stepResults.push(stepRecord);
       }
 
       const trace = readTrace(ws.traceFile);
       const externalOps = readExternalOps(ws.externalOpsFile);
-      scenario.verify({
-        steps: stepResults,
-        reply: stepResults[stepResults.length - 1]?.reply ?? '',
-        trace,
-        externalOps,
-        context: ws.context,
-      });
+      try {
+        scenario.verify({
+          steps: stepResults,
+          reply: stepResults[stepResults.length - 1]?.reply ?? '',
+          trace,
+          externalOps,
+          context: ws.context,
+        });
+      } catch (verifyError) {
+        return {
+          status: 'fail',
+          contractViolation: true,
+          durationMs: Date.now() - started,
+          costUsd: anyUnknownCost ? null : Math.round(totalCost * 100_000) / 100_000,
+          billingMode,
+          usage: anyUsage ? totalUsage : null,
+          resolvedModel,
+          traceCount: trace.length,
+          externalOpsCount: externalOps.length,
+          error: verifyError instanceof Error ? verifyError.message : String(verifyError),
+          replyPreview: String(stepResults[stepResults.length - 1]?.reply ?? '').slice(0, 2000),
+          ...(keepTemp ? { runDir: ws.runDir } : {}),
+        };
+      }
 
       return {
         status: 'pass',
@@ -744,6 +794,7 @@ async function runSingleWorkspaceTrial({ scenario, runnerFn, repoRoot, keepTemp 
         traceCount: trace.length,
         externalOpsCount: externalOps.length,
         error: verifyError instanceof Error ? verifyError.message : String(verifyError),
+        replyPreview: String(runOutput?.reply ?? '').slice(0, 2000),
         ...(keepTemp ? { runDir: ws.runDir } : {}),
       };
     }
@@ -1050,6 +1101,7 @@ export async function runEvalSuite({
           traceCount: attemptRes.traceCount,
           externalOpsCount: attemptRes.externalOpsCount,
           error: attemptRes.error,
+          ...(attemptRes.replyPreview ? { replyPreview: attemptRes.replyPreview } : {}),
           ...(attemptRes.runDir ? { runDir: attemptRes.runDir } : {}),
         });
 

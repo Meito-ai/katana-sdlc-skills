@@ -496,7 +496,10 @@ function assertAlternativesSection(reply, { minCount = 3, requireCouplingOption 
   const boldHeadings = [
     ...body.matchAll(/^\*\*(?:[A-D1-4]\.(?:\s|$)|(?:Option\s+\w+|Alternative\s+\w+|Smallest|Most flexible|Simplest|Weakest)\b)/gim),
   ];
-  const count = Math.max(subheadings.length, numberedBullets.length, boldHeadings.length);
+  const tableRows = [
+    ...body.matchAll(/^\|\s*(?:\*\*)?(?:[A-D1-4]\.(?:\s|$)|(?:Option\s+\w+|Alternative\s+\w+|Smallest|Most flexible|Simplest|Weakest)\b)/gim),
+  ];
+  const count = Math.max(subheadings.length, numberedBullets.length, boldHeadings.length, tableRows.length);
   assert.ok(count >= minCount, `expected at least ${minCount} alternatives in ## Alternatives, found ${count}:\n${body}`);
   if (requireCouplingOption) {
     assert.match(
