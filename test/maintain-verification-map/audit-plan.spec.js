@@ -354,3 +354,142 @@ describe('scope and land: one proved pack-only commit', () => {
     assert.equal(git(repo, 'rev-parse', 'HEAD'), moved);
   });
 });
+
+describe('factory repo: audit a child repo at its remote default branch, land on a new child branch', () => {
+  const FACTORY_AGENTS = [
+    '# Team factory',
+    '',
+    '<!-- factory-repo:start -->',
+    '## Other Repos',
+    '',
+    'shop (fixture product): ../shop. Clone from ../origin.git if missing.',
+    '<!-- factory-repo:end -->',
+    '',
+  ].join('\n');
+
+  const drifted = FIXTURE_PRODUCT_FILES['src/cli.mjs'].replace('usage: cli.mjs', 'usage: node src/cli.mjs');
+
+  /** root/{factory, origin.git, shop}: shop is a clone one commit behind origin, with an uncommitted edit. */
+  function factoryLayout(t) {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'katana-maintain-factory-')));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const factory = join(root, 'factory');
+    git(root, 'init', '-q', '-b', 'main', factory);
+    writeFiles(factory, { 'AGENTS.md': FACTORY_AGENTS });
+    commitAll(factory, 'chore: factory repo');
+
+    const seed = join(root, 'seed');
+    git(root, 'init', '-q', '-b', 'main', seed);
+    writeFiles(seed, FIXTURE_PRODUCT_FILES);
+    const initial = commitAll(seed, 'feat: fixture product and verification pack');
+    git(root, 'init', '-q', '--bare', '-b', 'main', join(root, 'origin.git'));
+    git(seed, 'remote', 'add', 'origin', join(root, 'origin.git'));
+    git(seed, 'push', '-q', 'origin', 'main');
+
+    const shop = join(root, 'shop');
+    git(root, 'clone', '-q', join(root, 'origin.git'), shop);
+    writeFiles(seed, { 'src/cli.mjs': drifted });
+    const remoteHead = commitAll(seed, 'refactor(cli): clearer usage line');
+    git(seed, 'push', '-q', 'origin', 'main');
+    writeFiles(shop, { 'src/cli.mjs': `${FIXTURE_PRODUCT_FILES['src/cli.mjs']}// someone's work in progress\n` });
+    return { root, factory, shop, initial, remoteHead };
+  }
+
+  const untouched = (shop, initial) => {
+    assert.equal(git(shop, 'rev-parse', 'HEAD'), initial, 'the child checkout stays where it was');
+    assert.equal(git(shop, 'branch', '--show-current'), 'main');
+    assert.match(readFileSync(join(shop, 'src/cli.mjs'), 'utf8'), /someone's work in progress/);
+  };
+
+  function open(t, cwd, args) {
+    const res = run(cwd, ['open', ...args]);
+    assert.equal(res.code, 0, res.stderr);
+    const opened = JSON.parse(res.stdout);
+    t.after(() => spawnSync('git', ['worktree', 'remove', '--force', opened.worktree], { cwd: opened.repo }));
+    return opened;
+  }
+
+  test('plan run from a factory repo itself blocks: missing repo', (t) => {
+    const { factory } = factoryLayout(t);
+    const res = run(factory, ['plan']);
+    assert.equal(res.code, 1);
+    assert.equal(res.stderr.split('\n')[0], 'blocked: missing repo');
+  });
+
+  test('open fetches, pins the remote default branch and opens a clean detached worktree outside the child', (t) => {
+    const { factory, shop, initial, remoteHead } = factoryLayout(t);
+    const opened = open(t, factory, ['--repo', '../shop']);
+    assert.equal(opened.repo, shop);
+    assert.equal(opened.ref, 'origin/main');
+    assert.equal(opened.head, remoteHead);
+    assert.equal(opened.fetched, true);
+    assert.equal(opened.branch, `verification-map-audit-${remoteHead.slice(0, 7)}`);
+    assert.ok(!opened.worktree.startsWith(shop), 'the worktree sits outside the child checkout');
+    assert.equal(git(opened.worktree, 'rev-parse', 'HEAD'), remoteHead);
+    assert.equal(git(opened.worktree, 'status', '--porcelain'), '');
+    untouched(shop, initial);
+
+    const planned = plan(opened.worktree, ['--surfaces', 'cli']);
+    assert.equal(planned.head, remoteHead);
+    assert.deepEqual(planned.churn.changed, ['src/cli.mjs']);
+  });
+
+  test('open takes an explicit ref and branch, and blocks on a bad ref, a taken or invalid branch, or no default', (t) => {
+    const { factory, shop, initial } = factoryLayout(t);
+    const opened = open(t, factory, ['--repo', shop, '--ref', initial, '--branch', 'audit/pack']);
+    assert.equal(opened.head, initial);
+    assert.equal(opened.branch, 'audit/pack');
+
+    const blockedWith = (args, reason) => {
+      const res = run(factory, ['open', '--repo', shop, ...args]);
+      assert.equal(res.code, 1, res.stdout);
+      assert.equal(res.stderr.split('\n')[0], `blocked: ${reason}`);
+    };
+    blockedWith(['--ref', 'no-such-ref'], 'invalid ref no-such-ref');
+    blockedWith(['--branch', 'main'], 'branch main already exists');
+    blockedWith(['--branch', 'bad..name'], 'invalid branch name bad..name');
+
+    git(shop, 'remote', 'remove', 'origin');
+    blockedWith([], 'missing ref');
+    const missing = run(factory, ['open', '--repo', join(shop, '..', 'nowhere')]);
+    assert.equal(missing.stderr.split('\n')[0], 'blocked: missing repo');
+  });
+
+  test('land with --ref and --branch creates the child branch at the proved candidate and touches no checkout', (t) => {
+    const { root, factory, shop, initial, remoteHead } = factoryLayout(t);
+    const opened = open(t, factory, ['--repo', shop]);
+    const feature = FIXTURE_PRODUCT_FILES['docs/verification/features/cli-summary.md'].replace('aggregate order', 'aggregate all order');
+    const sha = candidate(t, root, opened.worktree, remoteHead, { 'docs/verification/features/cli-summary.md': feature });
+    const proof = proofReport(join(root, 'proof.md'), sha, ALL_CASES);
+    const args = ['land', '--head', remoteHead, '--candidate', sha, '--pack', 'docs/verification', '--proof', proof, '--ref', 'origin/main', '--branch', opened.branch];
+
+    const res = run(opened.worktree, args);
+    assert.equal(res.code, 0, res.stderr);
+    assert.equal(res.stdout, `landed: ${sha} on ${opened.branch}`);
+    assert.equal(git(shop, 'rev-parse', `refs/heads/${opened.branch}`), sha);
+    assert.equal(git(shop, 'rev-parse', `${opened.branch}^`), remoteHead);
+    assert.equal(git(opened.worktree, 'rev-parse', 'HEAD'), remoteHead, 'the audit worktree is not moved');
+    untouched(shop, initial);
+
+    const again = run(opened.worktree, args);
+    assert.equal(again.stderr.split('\n')[0], `blocked: branch ${opened.branch} already exists`);
+  });
+
+  test('land refuses when the audited ref moved, and needs --ref and --branch together', (t) => {
+    const { root, factory, shop, remoteHead } = factoryLayout(t);
+    const opened = open(t, factory, ['--repo', shop]);
+    const sha = candidate(t, root, opened.worktree, remoteHead, { 'docs/verification/README.md': `${FIXTURE_PRODUCT_FILES['docs/verification/README.md']}\n` });
+    const proof = proofReport(join(root, 'proof.md'), sha, ALL_CASES);
+    const base = ['land', '--head', remoteHead, '--candidate', sha, '--pack', 'docs/verification', '--proof', proof];
+
+    const half = run(opened.worktree, [...base, '--branch', opened.branch]);
+    assert.equal(half.code, 1);
+    assert.match(half.stderr, /--ref and --branch go together/);
+
+    git(shop, 'update-ref', 'refs/remotes/origin/main', `${remoteHead}^`);
+    const moved = run(opened.worktree, [...base, '--ref', 'origin/main', '--branch', opened.branch]);
+    assert.equal(moved.stderr.split('\n')[0], 'blocked: checkout changed');
+    assert.match(moved.stderr, /ref origin\/main moved/);
+    assert.equal(spawnSync('git', ['rev-parse', '--verify', '--quiet', `refs/heads/${opened.branch}`], { cwd: shop }).status, 1);
+  });
+});

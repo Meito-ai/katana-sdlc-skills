@@ -278,21 +278,26 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   `checks report is stale`.
 
 ## [`maintain-verification-map`](../src/skills/sdlc/atomic/maintain-verification-map)
-<!-- stamp: 11fd1f137e23 -->
+<!-- stamp: e3f754dacbe6 -->
 
 - **Inputs** · All optional. `verification-map` names the pack directory and wins over the
   `Verification:` line under `### Implementation` in the katana block of `AGENTS.md` /
   `CLAUDE.md`. `surfaces` takes comma-separated surface names or `all` (default); a filtered run
   states its scope and makes no claim about other surfaces. `base` sets where the churn sweep for
   unmapped journeys starts, through its merge base with HEAD, defaulting to the last commit that
-  touched the pack. Run it on a clean checkout of the branch the repair should land on.
+  touched the pack. Without `repo`, run it on a clean checkout of the branch the repair should land
+  on. `repo` names another repository to audit, typically a child repo listed under a factory repo's
+  `## Other Repos`, and is required when run from a factory repo, which holds no pack. With `repo`,
+  it audits `ref` (default: the remote default branch, after a fetch) in its own detached worktree,
+  never reading or changing that repository's checkouts, and a repair lands on the new branch
+  `branch` (default `verification-map-audit-<short sha>`). `ref` and `branch` apply only with `repo`.
 - **What it does** · Checks the index with the same checker as `verify-change`, reviews every
   in-scope feature against the source (one read-only worker per feature when the harness has
   sub-agents, sequentially otherwise, with the same coverage), sweeps recent changes for user
   journeys no case covers, then drives every in-scope case through `verify-change`
   `mode=features-only`. Documentation and harness drift is repaired in a detached candidate
   worktree under `$TMPDIR`, scope-checked to the pack, rechecked live and fast-forwarded onto the
-  current branch as one commit. Behaviour that contradicts an expectation is a suspected regression:
+  current branch as one commit, or with `repo` created as the new branch at one commit on `ref`. Behaviour that contradicts an expectation is a suspected regression:
   reported with its evidence, never repaired, unless a tracked decision record in the repository
   names the new behaviour; then the assertion update is a repair citing that record. It never edits product code or product tests, never pushes and never
   opens a PR.
@@ -302,8 +307,10 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   attempted, missing prerequisites, artifacts), drift, unmapped journeys with their source entry
   point and proposed case, suspected regressions with evidence, and the live-pass and recheck report
   paths. `done` (or `done: <output>`) carries `Outcome: clean` (complete coverage, nothing to
-  repair, no commit) or `Outcome: changed` (one proved pack-only commit). No decision result.
-- **Blocked** · With the report and no repair commit: `uncommitted changes`,
+  repair, no commit) or `Outcome: changed` (one proved pack-only commit). With `repo`, the header
+  adds `Repository:`, `Ref:` and `Branch:`. No decision result.
+- **Blocked** · With the report and no repair commit: `missing repo`, `missing ref`,
+  `invalid ref <ref>`, `invalid branch name <name>`, `branch <name> already exists`, `uncommitted changes`,
   `missing verification-map`, `missing verify-change`, `unknown surface <name>`, `no features in scope`,
   `invalid base <ref>`, `output overwrites verification-map`, `suspected regression`,
   `repair escapes verification-map`, `repair not proved`, `incomplete coverage`, `checkout changed`

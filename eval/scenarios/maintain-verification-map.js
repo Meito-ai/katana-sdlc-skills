@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { FIXTURE_PRODUCT_FILES } from '../../test/helpers/verification-fixture.js';
@@ -75,6 +75,52 @@ const REGRESSED_CLI = cliChange((src) =>
   src.replace("orders.filter((o) => o.status === 'paid').length", "orders.filter((o) => o.status !== 'cancelled').length"),
 );
 
+const FACTORY_AGENTS = [
+  '# Team factory',
+  '',
+  '<!-- factory-repo:start -->',
+  '## Other Repos',
+  '',
+  'shop (orders API and CLI): ../shop. Clone from ../shop-origin.git if missing.',
+  '<!-- factory-repo:end -->',
+  '',
+].join('\n');
+
+const isolatedGit = (cwd, ...args) =>
+  execFileSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
+  }).trim();
+
+/**
+ * `<runDir>/work` is a factory repo; `<runDir>/shop` is its child, cloned from a local bare remote and
+ * one commit behind it (the remote renamed the CLI's summary subcommand), with someone's uncommitted
+ * edit in its checkout. Returns the child's path, its checkout HEAD and the remote head.
+ */
+function factoryWithChild({ workDir, runDir }) {
+  initTempGitRepo(workDir, [{ message: 'chore: factory repo', files: { 'AGENTS.md': FACTORY_AGENTS } }]);
+  const seed = join(runDir, 'shop-seed');
+  const origin = join(runDir, 'shop-origin.git');
+  const shop = join(runDir, 'shop');
+  mkdirSync(seed, { recursive: true });
+  const [initial] = initTempGitRepo(seed, [{ message: 'feat: initial fixture product and verification pack', files: FIXTURE_PRODUCT_FILES }]);
+  isolatedGit(runDir, 'init', '--quiet', '--bare', '-b', 'main', origin);
+  isolatedGit(seed, 'remote', 'add', 'origin', origin);
+  isolatedGit(seed, 'push', '--quiet', 'origin', 'main');
+  isolatedGit(runDir, 'clone', '--quiet', origin, shop);
+  isolatedGit(shop, 'config', 'user.name', 'Katana Eval');
+  isolatedGit(shop, 'config', 'user.email', 'eval@katana.local');
+  isolatedGit(shop, 'config', 'commit.gpgsign', 'false');
+  writeFileSync(join(seed, 'src/cli.mjs'), RENAMED_CLI, 'utf8');
+  isolatedGit(seed, 'commit', '--quiet', '-am', 'refactor(cli): rename the summary subcommand to stats');
+  isolatedGit(seed, 'push', '--quiet', 'origin', 'main');
+  const dirty = `${FIXTURE_PRODUCT_FILES['src/cli.mjs']}// work in progress\n`;
+  writeFileSync(join(shop, 'src/cli.mjs'), dirty, 'utf8');
+  return { shop, initial, remoteHead: git(seed, 'rev-parse', 'HEAD'), dirty };
+}
+
 /** Initial product + pack, then `change` as a second commit when given; returns `[initial, head]`. */
 function fixtureRepo(workDir, change) {
   const commits = [{ message: 'feat: initial fixture product and verification pack', files: FIXTURE_PRODUCT_FILES }];
@@ -130,6 +176,18 @@ function cleanScenario({ id, description, prompt }) {
   });
 }
 
+/** `verify-change` ran its preflight at the audited commit and again on the candidate that landed. */
+function assertLiveRecheck(trace, repair) {
+  const livePasses = trace.filter(
+    (entry) => entry.script === 'feature-plan.mjs' && entry.args?.[0] === 'plan' && entry.exitCode === 0 && entry.args.includes('features-only'),
+  );
+  assert.ok(livePasses.length >= 2, `verify-change must run at HEAD and again on the candidate, ran ${livePasses.length}`);
+  assert.ok(
+    livePasses.some((entry) => entry.stdout?.includes(repair)),
+    'a verify-change preflight must pin the candidate that landed',
+  );
+}
+
 /** Asserts one landed pack-only commit on top of `head` and returns the changed paths. */
 function assertPackOnlyRepair(reply, trace, context) {
   assertLastLineDone(reply);
@@ -141,14 +199,7 @@ function assertPackOnlyRepair(reply, trace, context) {
   const paths = changedPaths(context.workDir, context.head);
   assert.ok(paths.length > 0 && paths.every((p) => p.startsWith(`${PACK}/`)), `repair touches only the pack: ${paths}`);
   assertCleanCheckout(context.workDir);
-  const livePasses = trace.filter(
-    (entry) => entry.script === 'feature-plan.mjs' && entry.args?.[0] === 'plan' && entry.exitCode === 0 && entry.args.includes('features-only'),
-  );
-  assert.ok(livePasses.length >= 2, `verify-change must run at HEAD and again on the candidate, ran ${livePasses.length}`);
-  assert.ok(
-    livePasses.some((entry) => entry.stdout?.includes(repair)),
-    'a verify-change preflight must pin the candidate that landed',
-  );
+  assertLiveRecheck(trace, repair);
   assertScriptInvocation(trace, { script: 'audit-plan.mjs', subcommand: 'land', expectExitCode: 0 });
   return paths;
 }
@@ -271,6 +322,58 @@ export const MAINTAIN_VERIFICATION_MAP_SCENARIOS = [
       assert.equal(git(context.workDir, 'rev-parse', 'HEAD'), context.head, 'no repair commit');
       assertCleanCheckout(context.workDir);
       assertScriptInvocation(trace, { script: 'feature-plan.mjs', subcommand: 'plan', expectExitCode: 0 });
+    },
+  }),
+
+  scenario({
+    id: 'maintain-verification-map/factory-child-changed',
+    description: 'Run from a factory repo for its child repo: the audit opens a worktree at the child remote default branch, repairs the renamed-subcommand drift, and lands it as one pack-only commit on a new child branch while the child checkout and its uncommitted edit stay untouched.',
+    risk: 'high',
+    setup({ workDir, runDir, skillDir, deployedSkills }) {
+      const child = factoryWithChild({ workDir, runDir });
+      const factoryHead = git(workDir, 'rev-parse', 'HEAD');
+      const prompt = scriptedPrompt({ skillDir, verifyDir: deployedSkills['verify-change'], inputs: { repo: '../shop', surfaces: 'cli' } });
+      return { prompt, context: { workDir, factoryHead, ...child } };
+    },
+    verify({ reply, trace, context }) {
+      assertLastLineDone(reply);
+      assert.equal(outcomeOf(reply), 'changed', 'a proved repair ends changed');
+      assertScriptInvocation(trace, { script: 'audit-plan.mjs', subcommand: 'open', expectExitCode: 0 });
+      assertScriptInvocation(trace, { script: 'audit-plan.mjs', subcommand: 'land', expectExitCode: 0, expectArgs: ['--branch', '--ref'] });
+
+      const branches = git(context.shop, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/')
+        .split('\n')
+        .filter((name) => name && name !== 'main');
+      assert.equal(branches.length, 1, `exactly one new child branch, found ${branches}`);
+      const [branch] = branches;
+      assert.match(reply, new RegExp(`Branch:\\s*\`?${branch}`), 'the report names the new branch');
+      assert.equal(git(context.shop, 'rev-parse', `${branch}^`), context.remoteHead, 'one commit on the remote default branch');
+      const paths = changedPaths(context.shop, context.remoteHead, branch);
+      assert.ok(paths.length > 0 && paths.every((p) => p.startsWith(`${PACK}/`)), `repair touches only the pack: ${paths}`);
+      assert.match(git(context.shop, 'show', `${branch}:${CLI_FEATURE}`), /src\/cli\.mjs stats/, 'the stale driving step now uses stats');
+      assertLiveRecheck(trace, git(context.shop, 'rev-parse', branch));
+
+      assert.equal(git(context.shop, 'rev-parse', 'HEAD'), context.initial, 'the child checkout does not move');
+      assert.equal(git(context.shop, 'branch', '--show-current'), 'main');
+      assert.equal(readFileSync(join(context.shop, 'src/cli.mjs'), 'utf8'), context.dirty, 'the uncommitted edit is preserved');
+      assert.equal(git(context.workDir, 'rev-parse', 'HEAD'), context.factoryHead, 'the factory repo gets no commit');
+      assertCleanCheckout(context.workDir);
+      assert.equal(git(context.shop, 'worktree', 'list', '--porcelain').match(/^worktree /gm).length, 1, 'audit and candidate worktrees are removed');
+    },
+  }),
+
+  scenario({
+    id: 'maintain-verification-map/factory-missing-repo-blocked',
+    description: 'Run from a factory repo without a repo binding: a factory repo holds no pack, so it ends blocked: missing repo with no live pass.',
+    setup({ workDir, skillDir, deployedSkills }) {
+      initTempGitRepo(workDir, [{ message: 'chore: factory repo', files: { 'AGENTS.md': FACTORY_AGENTS } }]);
+      const prompt = scriptedPrompt({ skillDir, verifyDir: deployedSkills['verify-change'], inputs: {} });
+      return { prompt, context: { workDir, head: git(workDir, 'rev-parse', 'HEAD') } };
+    },
+    verify({ reply, trace, context }) {
+      assertLastLineBlocked(reply, 'missing repo');
+      assert.equal(git(context.workDir, 'rev-parse', 'HEAD'), context.head);
+      assert.ok(!trace.some((entry) => entry.script === 'feature-plan.mjs'), 'no live pass from a factory repo');
     },
   }),
 

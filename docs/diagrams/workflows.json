@@ -343,11 +343,11 @@
         "hint": "Scheduled or on-demand audit • The caller owns cadence, retries, pushing, PRs and bug reports. Product code and tests stay untouched.",
         "bounds": [12, 2720, 2376, 146],
         "steps": [
-          [18, 56, 330, "check", "CI, cron, stage or person", "Clean checkout, credentials set"],
+          [18, 56, 330, "check", "CI, cron, stage or person", "Clean checkout or factory child"],
           [388, 56, 420, "atomic", "maintain-verification-map", "Index, source review, churn sweep"],
           [868, 56, 400, "atomic", "verify-change (features-only)", "Drive every in-scope case"],
           [1328, 56, 330, "check", "Drift or regression?", "Repair only the pack"],
-          [1718, 56, 638, "outcome", "Clean • changed • blocked", "No commit • one proved pack-only commit • report only"]
+          [1718, 56, 638, "outcome", "Clean • changed • blocked", "No commit • one pack-only commit, this or new child branch"]
         ],
         "arrows": ["M354 88 H381", "M814 88 H861", "M1274 88 H1321", "M1664 88 H1711"]
       }

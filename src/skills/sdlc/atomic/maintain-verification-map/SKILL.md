@@ -8,15 +8,11 @@ metadata:
 
 # Maintain Verification Map
 
-Audit one verification pack ([pack-contract.md](pack-contract.md)): review every in-scope feature
-against the source, drive every in-scope case live, look for journeys recent changes added without a
-case, and repair what drifted. The unit of rigor is the feature: every in-scope feature gets a source
-assessment and a live result.
-
-The pack is the only thing this skill edits. Product code and product tests stay as they are: behaviour
-that no longer matches an expectation is either drift in the pack, repaired here, or a suspected
-regression, reported with its evidence and left for the caller. Cadence, retries, escalation, pushing
-and publishing belong to the caller; the skill never pushes or opens a pull request.
+Audit one verification pack ([pack-contract.md](pack-contract.md)): every in-scope feature gets a
+source assessment and a live result, recent changes are swept for journeys no case covers, and drift is
+repaired. Only the pack is edited: behaviour that no longer matches an expectation is drift, repaired
+here, or a suspected regression, reported with its evidence. The caller owns cadence, retries,
+escalation and publishing; the skill never pushes or opens a pull request.
 
 ## Requirements
 
@@ -34,6 +30,13 @@ and publishing belong to the caller; the skill never pushes or opens a pull requ
   filtered run audits only the features on those surfaces and makes no claim about the rest.
 - **`base`** (optional): ref the churn sweep diffs from, through its merge base with HEAD. Defaults to
   the last commit that touched the pack.
+- **`repo`** (optional; required in a factory repo, whose `AGENTS.md` has a
+  `<!-- factory-repo:start -->` block and which holds no pack): path of the repository to audit, such
+  as a child repo under `## Other Repos`. See [child-repo.md](child-repo.md): no checkout of it changes.
+- **`ref`** (optional, with `repo` only): the revision to audit. Defaults to the repository's remote
+  default branch, after a fetch.
+- **`branch`** (optional, with `repo` only): the new branch a repair lands on. Defaults to
+  `verification-map-audit-<first 7 characters of the audited commit>`.
 
 ## Outputs
 
@@ -42,7 +45,7 @@ Returns the report inline by default, in the format of [report.md](report.md).
 - **`output`** (optional): a path outside the pack, preferably outside the checkout, to write the
   report to as well, on `done` only. The clean-checkout checks ignore it.
 
-Live-pass reports, evidence and the candidate worktree go under `$TMPDIR`, never in the checkout.
+Live-pass reports, evidence and the candidate and audit worktrees go under `$TMPDIR`, never in a checkout.
 Evidence stays readable after the run: the report cites it.
 
 ## Results
@@ -50,11 +53,12 @@ Evidence stays readable after the run: the report cites it.
 Ends with exactly one result, as the last line of its reply, after the report.
 
 - `done`: `done`, or `done: <output>` when `output` was passed. The report's `Outcome:` line is
-  `clean` (complete coverage, nothing to repair, no commit) or `changed` (one pack-only commit on the
-  current branch, named by `Repair:`).
-- `decision needed`: none. Inputs fix the scope, and the evidence decides drift from regression; the
-  caller decides what to do with a blocked report.
+  `clean` (complete coverage, nothing to repair, no commit) or `changed` (one pack-only commit, named by
+  `Repair:`, on the current branch or, with `repo`, on the new branch `Branch:` names).
+- `decision needed`: none. Inputs fix the scope and evidence separates drift from regression.
 - `blocked`: `blocked: <reason>` after the report, with no repair commit:
+  - `missing repo`: run from a factory repo without `repo`, or `repo` is no git repository;
+  - `missing ref`, `invalid ref <ref>`, `invalid branch name <name>`, `branch <name> already exists`;
   - `uncommitted changes`: the checkout was dirty at the start;
   - `missing verification-map`, `missing verify-change`;
   - `unknown surface <name>`, `no features in scope`, `invalid base <ref>`,
@@ -63,7 +67,7 @@ Ends with exactly one result, as the last line of its reply, after the report.
   - `repair escapes verification-map`: a repair touches a path outside the pack;
   - `repair not proved`: a repaired or proposed case did not pass its live recheck;
   - `incomplete coverage`: an in-scope case ended `gap` or never ran;
-  - `checkout changed`: HEAD moved or the checkout changed during the run;
+  - `checkout changed`: HEAD, `ref` or the checkout changed during the run;
   - `live pass blocked: <reason>`: `verify-change` ended blocked.
 
   When several apply, name the first in this list order, and list the rest in the report.
@@ -72,7 +76,8 @@ Ends with exactly one result, as the last line of its reply, after the report.
 
 ### 1. Preflight
 
-From the repository root, run:
+With `repo`, first open the audit worktree as [child-repo.md](child-repo.md) says; every later step runs
+inside it. Otherwise, from the repository root, run:
 
 ```bash
 node <skill-dir>/scripts/audit-plan.mjs plan [--verification-map <dir>] [--surfaces <list>] [--base <ref>] [--output <path>]
@@ -110,22 +115,20 @@ the selected surfaces. Configuration, tests and internal refactors are not journ
 ### 5. Live pass
 
 Call `verify-change` with `mode=features-only`, `verification-map=<pack.rel>`, `features` set to the
-in-scope feature IDs, and a fresh `output` and `evidence` under `$TMPDIR`, and follow its steps in
-full, preflight and confirm scripts included: a report written by hand is no live pass. Drive each case
-as the pack writes it. When a case only passes with other steps, its row says so, and those steps are
-drift for step 6. Then check its report:
+in-scope feature IDs, and a fresh `output` and `evidence` under `$TMPDIR`. Follow its steps in full,
+scripts included: a hand-written report is no live pass. A case that passes only with steps other than
+the pack's is drift. Then check its report:
 
 ```bash
 node <skill-dir>/scripts/audit-plan.mjs coverage --report <live report> --commit <head> --pack <pack.rel> [--surfaces <list>]
 ```
 
-It prints the cases that are `missing`, `failed` or `gaps`, and exits 0 only when every in-scope case
-holds `evidence` at `head`. Record every feature in the report, including the ones it could not reach,
-with the route attempted and the missing prerequisite.
+It exits 0 only when every in-scope case holds `evidence` at `head`, and lists the `missing`, `failed`
+and `gaps` cases. Report every feature, unreachable ones with the route attempted and the prerequisite.
 
 ### 6. Triage
 
-Sort every disagreement the review, sweep or live pass found:
+Sort every disagreement found:
 
 - **Documentation drift**: the pack's description, entry points, source paths, steps or obstacles
   disagree with the source while the product still meets every observable assertion. Repairable.
@@ -145,7 +148,7 @@ Sort every disagreement the review, sweep or live pass found:
 
 Skip this step when nothing is repairable and no journey is unmapped. Otherwise:
 
-1. `git worktree add --detach "$TMPDIR/<unique name>" <head>`, outside the checkout.
+1. `git worktree add --detach "$TMPDIR/<unique name>" <head>`.
 2. In that worktree, edit only files under `<pack.rel>`: the repairs from step 6, the index repairs
    from step 2 and the cases proposed in step 4. Commit them as one commit,
    `docs(verification): repair verification pack drift`, listing each repair in the body.
@@ -153,7 +156,7 @@ Skip this step when nothing is repairable and no journey is unmapped. Otherwise:
    `node <skill-dir>/scripts/audit-plan.mjs scope --head <head> --candidate <sha> --pack <pack.rel>`.
 4. Run `node <skill-dir>/scripts/check-pack-index.mjs <worktree>/<pack.rel>`; fix findings in the
    candidate (amend it) until it prints nothing.
-5. Recheck live: call `verify-change` again as in step 5, with the worktree as its working directory,
+5. Recheck live: call `verify-change` again as in step 5, from the worktree, preflight script first,
    over every in-scope feature of the candidate's pack, new ones included, with a fresh `output` and
    `evidence`. Its preflight pins the candidate SHA, which `land` requires as the proof's `Commit:`.
 6. From the original checkout, land it:
@@ -162,10 +165,10 @@ Skip this step when nothing is repairable and no journey is unmapped. Otherwise:
    node <skill-dir>/scripts/audit-plan.mjs land --head <head> --candidate <sha> --pack <pack.rel> --proof <recheck report> [--surfaces <list>] [--output <path>]
    ```
 
-`land` repeats the scope check, requires every in-scope case of the candidate to hold `evidence` in a
-report stamped with the candidate, requires HEAD and the checkout unchanged, and fast-forwards the
-current branch to the candidate: the proved commit is the repair. On a nonzero exit, report its
-reason line and detail. Remove the worktree with `git worktree remove` whatever the result.
+`land` repeats the scope check, requires `evidence` for every in-scope case of the candidate in a
+report stamped with it, requires HEAD and the checkout unchanged, and fast-forwards the current branch
+to the candidate: the proved commit is the repair. On a nonzero exit, report its reason and detail.
+Remove the worktree with `git worktree remove` whatever the result.
 
 ### 8. Report
 

@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 
-// Deterministic gates for `maintain-verification-map`: the preflight plan (pack, scope, churn),
-// live coverage at a pinned commit, the pack-only scope of a repair candidate, and landing it.
+// Deterministic gates for `maintain-verification-map`: opening a child repo's audit worktree, the
+// preflight plan (pack, scope, churn), live coverage at a pinned commit, the pack-only scope of a
+// repair candidate, and landing it on the current branch or, for a child repo, on a new branch.
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, posix, relative, resolve } from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
@@ -13,12 +15,13 @@ import { parseArgs } from 'node:util';
 import { checkPackIndex, linesOutsideFences, parsePackIndex, stripTicks, toPosix } from './check-pack-index.mjs';
 
 const USAGE = `usage:
+  audit-plan.mjs open --repo <dir> [--ref <ref>] [--branch <new branch>]
   audit-plan.mjs plan [--verification-map <dir>] [--surfaces <list|all>] [--base <ref>] [--output <path>]
   audit-plan.mjs coverage --report <path> --commit <sha> --pack <dir> [--surfaces <list|all>]
   audit-plan.mjs scope --head <sha> --candidate <sha> --pack <dir>
-  audit-plan.mjs land --head <sha> --candidate <sha> --pack <dir> --proof <path> [--surfaces <list|all>] [--output <path>]`;
+  audit-plan.mjs land --head <sha> --candidate <sha> --pack <dir> --proof <path> [--surfaces <list|all>] [--output <path>] [--ref <ref> --branch <new branch>]`;
 
-const OPTIONS = ['verification-map', 'surfaces', 'base', 'output', 'report', 'commit', 'pack', 'head', 'candidate', 'proof'];
+const OPTIONS = ['verification-map', 'surfaces', 'base', 'output', 'report', 'commit', 'pack', 'head', 'candidate', 'proof', 'repo', 'ref', 'branch'];
 
 class Blocked extends Error {
   constructor(reason, details = []) {
@@ -290,8 +293,46 @@ function coverage(reportPath, commit, expected) {
 
 // ── subcommands ─────────────────────────────────────────────────────────────
 
+const isFactoryRepo = (repo) => {
+  const path = join(repo, 'AGENTS.md');
+  return existsSync(path) && readFileSync(path, 'utf8').includes('<!-- factory-repo:start -->');
+};
+
+const branchExists = (repo, name) => gitOk(repo, ['rev-parse', '--verify', '--quiet', `refs/heads/${name}`]) !== null;
+
+/**
+ * Opens a detached worktree under $TMPDIR at `ref` of a child repo (default: its remote default
+ * branch, after a fetch), and settles the new branch a repair lands on. No checkout of it is touched.
+ */
+function runOpen(options, cwd) {
+  requireOptions(options, ['repo']);
+  const repo = resolve(cwd, options.repo);
+  if (!existsSync(repo) || gitOk(repo, ['rev-parse', '--git-common-dir']) === null) throw new Blocked('missing repo');
+
+  let ref = options.ref?.trim();
+  let fetched = false;
+  if (!ref) {
+    if (gitOk(repo, ['remote', 'get-url', 'origin']) !== null) {
+      fetched = spawnSync('git', ['fetch', '--quiet', 'origin'], { cwd: repo }).status === 0;
+    }
+    ref = gitOk(repo, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']);
+    if (!ref) throw new Blocked('missing ref');
+  }
+  const head = gitOk(repo, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
+  if (!head) throw new Blocked(`invalid ref ${ref}`);
+
+  const branch = options.branch?.trim() || `verification-map-audit-${head.slice(0, 7)}`;
+  if (gitOk(repo, ['check-ref-format', '--branch', branch]) === null) throw new Blocked(`invalid branch name ${branch}`);
+  if (branchExists(repo, branch)) throw new Blocked(`branch ${branch} already exists`);
+
+  const worktree = realpathSync(mkdtempSync(join(tmpdir(), 'maintain-verification-map-')));
+  gitText(repo, ['worktree', 'add', '--quiet', '--detach', worktree, head]);
+  return { repo: canonical(repo), ref, head, branch, worktree, fetched };
+}
+
 function runPlan(options, cwd) {
   const repo = repoRootOf(cwd);
+  if (isFactoryRepo(repo)) throw new Blocked('missing repo', ['a factory repo holds no pack: pass the child repo as repo']);
   const dirty = dirtyFiles(repo, [options.output]);
   if (dirty.length > 0) throw new Blocked('uncommitted changes', dirty);
   const packDir = configuredPack(repo, options['verification-map']);
@@ -351,6 +392,7 @@ function runScope(options, cwd) {
 
 function runLand(options, cwd) {
   requireOptions(options, ['head', 'candidate', 'pack', 'proof']);
+  if (Boolean(options.ref) !== Boolean(options.branch)) throw new Error(`--ref and --branch go together\n${USAGE}`);
   const repo = repoRootOf(cwd);
   checkScope(repo, options);
   const candidate = gitText(repo, ['rev-parse', `${options.candidate}^{commit}`]);
@@ -366,6 +408,7 @@ function runLand(options, cwd) {
   }
   if (!proof.complete) throw new Blocked('repair not proved', [...proof.missing, ...proof.failed, ...proof.gaps]);
 
+  if (options.branch) return landOnBranch(repo, options, candidate);
   if (gitText(repo, ['rev-parse', 'HEAD']) !== gitText(repo, ['rev-parse', `${options.head}^{commit}`])) {
     throw new Blocked('checkout changed', ['HEAD moved since the audit pinned it']);
   }
@@ -379,6 +422,16 @@ function runLand(options, cwd) {
   return `landed: ${candidate}`;
 }
 
+/** Creates the new child branch at the candidate once `ref` still points at the audited commit. */
+function landOnBranch(repo, { head, ref, branch }, candidate) {
+  const pinned = gitText(repo, ['rev-parse', `${head}^{commit}`]);
+  const now = gitOk(repo, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
+  if (now !== pinned) throw new Blocked('checkout changed', [`ref ${ref} moved from ${pinned} to ${now ?? 'nothing'}`]);
+  if (branchExists(repo, branch)) throw new Blocked(`branch ${branch} already exists`);
+  gitText(repo, ['branch', branch, candidate]);
+  return `landed: ${candidate} on ${branch}`;
+}
+
 function main() {
   const { values: options, positionals } = parseArgs({
     allowPositionals: true,
@@ -386,6 +439,9 @@ function main() {
   });
   try {
     switch (positionals[0]) {
+      case 'open':
+        console.log(JSON.stringify(runOpen(options, process.cwd()), null, 2));
+        break;
       case 'plan':
         console.log(JSON.stringify(runPlan(options, process.cwd()), null, 2));
         break;

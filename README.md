@@ -320,7 +320,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 - **[`check-ready`](./src/skills/sdlc/atomic/check-ready)** <!-- stamp: 29cfc476ec67 --> [Atomic](./docs/atomic-skills.md#check-ready) · Identifies what can be built now or names the first blocker.
 - **[`build-issue`](./src/skills/sdlc/atomic/build-issue)** <!-- stamp: c738d1fedeec --> [Atomic](./docs/atomic-skills.md#build-issue) · Tests the criteria, decides routine seams the issue doesn't list, commits the implementation and any verification pack updates, and reports the checks.
 - **[`verify-change`](./src/skills/sdlc/atomic/verify-change)** <!-- stamp: 7f502bed3b9d --> [Atomic](./docs/atomic-skills.md#verify-change) · Records check results, optional end-to-end evidence, or ticketless verification pack feature runs against one commit, holding a change to the base map's expectations unless an approved source authorizes the change.
-- **[`maintain-verification-map`](./src/skills/sdlc/atomic/maintain-verification-map)** <!-- stamp: b8e2c9e43c22 --> [Atomic](./docs/atomic-skills.md#maintain-verification-map) · Audits a verification pack against the source and the running product on demand or on a schedule, reports drift, unmapped journeys and suspected regressions, and commits only proven pack repairs.
+- **[`maintain-verification-map`](./src/skills/sdlc/atomic/maintain-verification-map)** <!-- stamp: e3f754dacbe6 --> [Atomic](./docs/atomic-skills.md#maintain-verification-map) · Audits a verification pack, in this repo or from a factory repo in a child repo, against the source and the running product on demand or on a schedule, reports drift, unmapped journeys and suspected regressions, and commits only proven pack repairs.
 
 ### Review and publish
 
@@ -345,10 +345,10 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 
 <!-- stats:start -->
 
-**30** published skills, including **16** atomic skills.
-**597** offline tests passed in the full suite.
+**31** published skills, including **17** atomic skills.
+**627** offline tests passed in the full suite.
 
-**Evaluation inventory** · **75** mandatory scenarios (**72** across **17** atomic skills + **3** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
+**Evaluation inventory** · **78** mandatory scenarios (**75** across **17** atomic skills + **3** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
 
 <!-- stats:end -->
 
