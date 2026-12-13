@@ -84,17 +84,21 @@ describe('verify-change/product-map-dependency-gap', () => {
 });
 
 describe('maintain-verification-map home scenarios', () => {
-  const PASS = ['| Feature: cli-summary/summary-counts | evidence | Orders: 2 \\| Paid: 1 · `/tmp/e/a.txt` |'];
+  const PASS = [
+    '| Feature: cli-summary/summary-counts | evidence | Orders: 2 \\| Paid: 1 · `/tmp/e/a.txt` |',
+    '| Feature: checkout-charge/charge-pending | evidence | Charged ord-2: 19 · `/tmp/e/b.txt` |',
+  ];
 
   /** Does what the skill says for the renamed-subcommand drift; returns the reply and trace. */
   function repairRun(ws) {
     const { home, homeHead } = ws.context;
     const trace = [];
-    const audit = JSON.parse(traced(trace, home, auditPlan, ['plan', '--surfaces', 'cli']));
+    const audit = JSON.parse(traced(trace, home, auditPlan, ['plan']));
     assert.equal(audit.participants.pinned.find((p) => p.name === 'shop').revision, ws.context.moved);
     const lines = audit.participants.lines;
     const io = ws.ioDir;
-    livePass(trace, home, { lines, features: 'cli-summary', output: join(io, 'live.md'), evidence: join(io, 'live') });
+    livePass(trace, home, { lines, features: 'all', output: join(io, 'live.md'), evidence: join(io, 'live') });
+    assert.match(readFileSync(join(io, 'live.md'), 'utf8'), /checkout-charge\/charge-pending \| evidence \| Charged ord-2: 19/, 'the cross-repo journey passes live');
 
     const dir = join(io, 'candidate');
     git(home, 'worktree', 'add', '-q', '--detach', dir, homeHead);
@@ -103,13 +107,14 @@ describe('maintain-verification-map home scenarios', () => {
     git(dir, 'commit', '-q', '-am', 'docs(verification): repair verification pack drift');
     const sha = git(dir, 'rev-parse', 'HEAD');
     const recheck = join(io, 'recheck.md');
-    livePass(trace, dir, { lines, features: 'cli-summary', output: recheck, evidence: join(io, 'recheck'), rows: PASS });
-    traced(trace, home, auditPlan, ['land', '--head', homeHead, '--candidate', sha, '--pack', MAP, '--proof', recheck, '--surfaces', 'cli', '--participants', lines]);
+    livePass(trace, dir, { lines, features: 'all', output: recheck, evidence: join(io, 'recheck'), rows: PASS });
+    traced(trace, home, auditPlan, ['land', '--head', homeHead, '--candidate', sha, '--pack', MAP, '--proof', recheck, '--participants', lines]);
     git(home, 'worktree', 'remove', dir);
 
     const reply = [
       '# Verification map audit', '', 'Outcome: changed', `Commit: ${homeHead}`, `Repair: ${sha}`,
       `Verification pack: ${MAP}`, `Participants: ${audit.participants.pinned.map((p) => `${p.name}@${p.revision}`).join(', ')}`,
+      '', '## Features', '| cli-summary/summary-counts | cli | drift | evidence |', '| checkout-charge/charge-pending | payments | current | evidence |',
       '', 'done',
     ].join('\n');
     return { reply, trace };

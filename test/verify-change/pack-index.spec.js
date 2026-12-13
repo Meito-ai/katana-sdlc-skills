@@ -256,6 +256,15 @@ describe('check-pack-index.mjs CLI', () => {
     ]);
   });
 
+  test('MEI-300: a host and port in an entry point is no repository qualifier', (t) => {
+    const files = Object.fromEntries(Object.entries(MAP_FILES).map(([path, text]) => [path.replace('docs/verification/', ''), text]));
+    files['features/cli-summary.md'] = files['features/cli-summary.md'].replace(
+      '- **Entry points**: `shop:node src/cli.mjs summary --data-dir <dir>`',
+      '- **Entry points**: `shop:node src/cli.mjs summary --data-dir <dir>`, `localhost:3000/checkout`',
+    );
+    assert.equal(runChecker(createPack(t, files)).stdout, '');
+  });
+
   test('MEI-300: a pack without a Repositories section keeps unqualified references, as in a standalone repo or monorepo', (t) => {
     const pack = createPack(t, {
       'README.md': CLEAN_README,

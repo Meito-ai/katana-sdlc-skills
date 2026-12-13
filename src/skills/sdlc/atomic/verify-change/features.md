@@ -103,7 +103,8 @@ Write `output` with the single full `Commit: <pinned-sha>` stamp, `Checks: skipp
 then finish with `done: <output>`.
 
 For a product map, add after the header `Map: <pack path relative to the repo> at <pinned-sha>` and a
-`## Participants` table naming every participating code revision, unchanged dependencies included:
+`## Participants` table naming every participating code revision, unchanged dependencies included,
+each `revision` as `pin` printed it:
 
 ```
 ## Participants

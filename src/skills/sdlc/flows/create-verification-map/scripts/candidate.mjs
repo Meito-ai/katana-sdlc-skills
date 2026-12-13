@@ -8,7 +8,7 @@
 // (`--participants`): the proof must have run at those revisions, and none of them may have moved.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join, posix, resolve } from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
@@ -80,6 +80,15 @@ const inPack = (pack, path) => path === pack || path.startsWith(`${pack}/`);
 
 const PARTICIPANT = /^([A-Za-z0-9][A-Za-z0-9._-]*)@(\S+):\s+(.+?)\s*$/;
 
+const isRepository = (dir) => {
+  try {
+    git(dir, 'rev-parse', '--git-common-dir');
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 const revisionOf = (repo, ref) => {
   try {
     return git(repo, 'rev-parse', '--verify', '--quiet', `${ref}^{commit}`);
@@ -94,16 +103,20 @@ const revisionOf = (repo, ref) => {
  */
 function pinParticipants(raw) {
   if (raw === undefined) return [];
-  const text = existsSync(raw) ? readFileSync(raw, 'utf8') : String(raw);
+  const isFile = existsSync(raw) && statSync(raw).isFile();
+  let text = (isFile ? readFileSync(raw, 'utf8') : String(raw)).replaceAll('\r\n', '\n');
+  const fenced = /^\s*```[^\n]*\n([\s\S]*?)\n```\s*$/.exec(text);
+  if (fenced) text = fenced[1];
   const pins = [];
-  for (const line of text.replaceAll('\r\n', '\n').split('\n')) {
+  for (const line of text.split('\n')) {
     const item = line.trim().replace(/^[-*]\s+/, '');
-    if (!item || item.startsWith('```')) continue;
+    if (!item) continue;
     const match = PARTICIPANT.exec(item);
     if (!match || pins.some((p) => p.name === match[1])) throw new Blocked('participants is malformed');
     const [, name, ref, path] = match;
     const repo = resolve(path);
-    if (!existsSync(repo)) throw new Blocked(`participant ${name}: not a git repository: ${repo}`);
+    if (!existsSync(repo)) throw new Blocked(`participant ${name}: not on disk: ${repo}`);
+    if (!isRepository(repo)) throw new Blocked(`participant ${name}: not a git repository: ${repo}`);
     const revision = revisionOf(repo, ref);
     if (!revision) throw new Blocked(`participant ${name}: revision ${ref} not found`);
     pins.push({ name, ref, revision, repo: realpathSync(repo) });
@@ -242,6 +255,10 @@ export function check({ run, journeys, features }) {
   state.proved = null;
   writeState(run, state);
 
+  const readme = gitRaw(state.candidate, 'show', `${sealed.sha}:${state.pack}/README.md`);
+  if (/^##\s+Repositories[ \t]*$/im.test(readme) && (state.participants ?? []).length === 0) {
+    throw new Blocked('a product map needs pinned participants: begin again with --participants');
+  }
   for (const report of reports) {
     if (report.commit !== sealed.sha) {
       throw new Blocked(`${report.path} verifies ${report.commit ?? 'no commit'}, not the candidate ${sealed.sha}`);

@@ -723,6 +723,37 @@ test('MEI-300 AC5: apply installs nothing when a pinned participant moved after 
   assert.ok(!existsSync(join(ws.home, MAP)));
 });
 
+test('MEI-300: check refuses to accept a product map proved without pinned participants', (t) => {
+  const ws = home(t);
+  const opened = candidate(ws.home, 'begin', '--run', ws.run, '--pack', MAP);
+  for (const [path, text] of Object.entries(MAP_FILES)) {
+    mkdirSync(dirname(join(opened.json.candidate, path)), { recursive: true });
+    writeFileSync(join(opened.json.candidate, path), text);
+  }
+  const sealed = candidate(ws.home, 'seal', '--run', ws.run);
+  const journeys = join(ws.run, 'j.md');
+  writeFileSync(journeys, renderProductReport({ head: sealed.json.sha, evidenceDir: '/tmp/e', participants: [], rows: [
+    '| Feature: cli-summary/summary-counts | evidence | `a.txt` |', '| Feature: checkout-charge/charge-pending | evidence | `b.txt` |',
+  ] }));
+
+  const checked = candidate(ws.home, 'check', '--run', ws.run, '--journeys', journeys);
+
+  assert.equal(checked.status, 1);
+  assert.match(checked.stdout, /^blocked: a product map needs pinned participants: begin again with --participants/m);
+});
+
+test('MEI-300: begin reads participants in a code fence and refuses a path that is no git repository', (t) => {
+  const ws = home(t);
+  const fenced = candidate(ws.home, 'begin', '--run', ws.run, '--pack', MAP, '--participants', `\`\`\`text\n${participantLines([ws.shop])}\n\`\`\``);
+  assert.equal(fenced.status, 0, fenced.stdout + fenced.stderr);
+  assert.deepEqual(fenced.json.participants.map((p) => p.name), ['shop']);
+  assert.equal(candidate(ws.home, 'discard', '--run', ws.run).status, 0);
+
+  const plain = candidate(ws.home, 'begin', '--run', ws.run, '--pack', MAP, '--participants', `shop@main: ${ws.root}`);
+  assert.equal(plain.status, 1);
+  assert.match(plain.stdout, /^blocked: participant shop: not a git repository: /m);
+});
+
 test('MEI-300 AC5: withheld approval leaves the proved candidate uninstalled', (t) => {
   const ws = sealedProductMap(t);
   const journeys = proveProductMap(ws, 'journeys', 'all');

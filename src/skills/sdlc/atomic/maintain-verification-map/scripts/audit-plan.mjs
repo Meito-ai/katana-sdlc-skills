@@ -17,6 +17,7 @@ import {
   parsePackIndex,
   parseParticipants,
   parseRepositories,
+  resolveParticipant,
   splitQualified,
   stripTicks,
   toPosix,
@@ -325,21 +326,13 @@ function coverage(reportPath, commit, expected, pins = []) {
   const failed = expected.filter((row) => report.results.get(row) === 'fail');
   const gaps = expected.filter((row) => report.results.has(row) && !['evidence', 'fail'].includes(report.results.get(row)));
   const participants = pins
-    .filter((p) => report.participants.get(p.name) !== p.revision)
-    .map((p) => `${p.name} not pinned at ${p.revision}`);
+    .filter((p) => !p.revision || report.participants.get(p.name) !== p.revision)
+    .map((p) => (p.revision ? `${p.name} not pinned at ${p.revision}` : `${p.name} cannot be pinned: ${p.reason}`));
   const complete = expected.length > 0 && missing.length + failed.length + gaps.length + participants.length === 0;
   return { complete, commit, missing, failed, gaps, ...(pins.length > 0 ? { participants } : {}) };
 }
 
 // ── participants ────────────────────────────────────────────────────────────
-
-/** The participant's repository and full revision, or why it cannot be pinned. */
-function resolveParticipant(name, ref, path) {
-  if (!existsSync(path) || gitOk(path, ['rev-parse', '--git-common-dir']) === null) return { name, reason: `not on disk: ${path}` };
-  const revision = gitOk(path, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
-  if (!revision) return { name, reason: `revision ${ref} not found` };
-  return { name, ref, revision, repo: canonical(path) };
-}
 
 /** Resolves explicit `participants` lines, refusing a name the map does not list. */
 function explicitParticipants(raw, names) {
@@ -351,7 +344,7 @@ function explicitParticipants(raw, names) {
   }
   const unknown = parsed.find((p) => !names.includes(p.name));
   if (unknown) throw new Blocked(`unknown participant ${unknown.name}`);
-  return { lines: parsed, resolved: parsed.map((p) => resolveParticipant(p.name, p.ref, resolve(p.path))) };
+  return { lines: parsed, resolved: parsed.map(resolveParticipant) };
 }
 
 /**
@@ -369,11 +362,14 @@ function defaultParticipants(repo, names) {
     if (!pointer) return { name, reason: 'not listed under Other Repos' };
     const path = join(team, pointer.dir);
     if (!existsSync(path) || gitOk(path, ['rev-parse', '--git-common-dir']) === null) return { name, reason: `not on disk: ${path}` };
-    if (gitOk(path, ['remote', 'get-url', 'origin']) !== null) {
-      fetched = spawnSync('git', ['fetch', '--quiet', 'origin'], { cwd: path }).status === 0 && fetched;
+    if (gitOk(path, ['remote', 'get-url', 'origin']) === null) {
+      fetched = false;
+      return { name, reason: 'no remote default branch' };
     }
-    const ref = gitOk(path, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']) ?? 'HEAD';
-    return resolveParticipant(name, ref, path);
+    fetched = spawnSync('git', ['fetch', '--quiet', 'origin'], { cwd: path }).status === 0 && fetched;
+    const ref = gitOk(path, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']);
+    if (!ref) return { name, reason: 'no remote default branch' };
+    return resolveParticipant({ name, ref, path });
   });
   return { lines: [], resolved, fetched };
 }
@@ -396,12 +392,17 @@ function planParticipants(repo, pack, raw) {
   };
 }
 
-/** The pins a live report must carry, from `participants` lines; none when absent. */
-function expectedPins(raw) {
-  if (raw === undefined) return [];
+/**
+ * The pins a live report must carry, from `participants` lines; none for a single-repo pack. A product
+ * map is never covered without them.
+ */
+function expectedPins(raw, pack) {
+  if (raw === undefined) {
+    if (pack.repositories.found) throw new Blocked('missing participants');
+    return [];
+  }
   try {
-    return parseParticipants(raw).map((p) => resolveParticipant(p.name, p.ref, resolve(p.path)))
-      .map((p) => ({ name: p.name, revision: p.revision ?? p.reason }));
+    return parseParticipants(raw).map(resolveParticipant);
   } catch (error) {
     throw new Blocked(error.message.replace(/^blocked: /, ''));
   }
@@ -480,7 +481,7 @@ function runCoverage(options, cwd) {
   const repo = repoRootOf(cwd);
   const pack = packAtCommit(repo, options.commit, toPosix(options.pack));
   if (!pack) throw new Blocked('missing verification-map');
-  return coverage(options.report, options.commit, expectedRows(pack, options.surfaces), expectedPins(options.participants));
+  return coverage(options.report, options.commit, expectedRows(pack, options.surfaces), expectedPins(options.participants, pack));
 }
 
 function checkScope(repo, { head, candidate, pack }) {
@@ -510,9 +511,12 @@ function runLand(options, cwd) {
 
   const pack = packAtCommit(repo, candidate, toPosix(options.pack));
   if (!pack) throw new Blocked('repair not proved', ['candidate has no readable pack']);
+  if (pack.repositories.found && options.participants === undefined) {
+    throw new Blocked('repair not proved', ['a product map repair needs its participants']);
+  }
   let proof;
   try {
-    proof = coverage(options.proof, candidate, expectedRows(pack, options.surfaces), expectedPins(options.participants));
+    proof = coverage(options.proof, candidate, expectedRows(pack, options.surfaces), expectedPins(options.participants, pack));
   } catch (error) {
     if (error instanceof Blocked) throw error;
     throw new Blocked('repair not proved', [error.message]);

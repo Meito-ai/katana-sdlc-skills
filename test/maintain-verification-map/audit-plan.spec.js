@@ -446,6 +446,18 @@ describe('home repo (MEI-300): one product map audited at pinned code revisions,
     const short = run(ws.home, args(report('short.md', participants.pinned.filter((p) => p.name === 'shop'))));
     assert.equal(short.code, 1);
     assert.deepEqual(JSON.parse(short.stdout).participants, [`payments not pinned at ${ws.payments.head}`]);
+
+    const unbound = run(ws.home, ['coverage', '--report', report('unbound.md', []), '--commit', ws.homeHead, '--pack', MAP]);
+    assert.equal(unbound.code, 1, 'a product map is never covered without its participants');
+    assert.equal(unbound.stderr.split('\n')[0], 'blocked: missing participants');
+  });
+
+  test('a default pin needs the remote default branch: a repo without one is unpinned, never pinned at its checkout', (t) => {
+    const ws = home(t);
+    git(ws.shop.path, 'remote', 'remove', 'origin');
+    const { participants } = plan(ws.home);
+    assert.deepEqual(participants.unpinned, [{ name: 'shop', reason: 'no remote default branch' }]);
+    assert.equal(participants.fetched, false);
   });
 
   test('AC6: land fast-forwards the home branch to a pack-only repair proved at the pinned revisions, and no code checkout changes', (t) => {
@@ -463,6 +475,11 @@ describe('home repo (MEI-300): one product map audited at pinned code revisions,
     const unpinned = land(proof('unpinned.md', []));
     assert.equal(unpinned.code, 1);
     assert.match(unpinned.stderr, /^blocked: repair not proved\nshop not pinned at /);
+    assert.equal(git(ws.home, 'rev-parse', 'HEAD'), ws.homeHead);
+
+    const unbound = run(ws.home, ['land', '--head', ws.homeHead, '--candidate', sha, '--pack', MAP, '--proof', proof('unbound.md', [])]);
+    assert.equal(unbound.code, 1);
+    assert.equal(unbound.stderr, 'blocked: repair not proved\na product map repair needs its participants');
     assert.equal(git(ws.home, 'rev-parse', 'HEAD'), ws.homeHead);
 
     const landed = land(proof('proof.md', participants.pinned));

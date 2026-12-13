@@ -246,7 +246,8 @@ export function participantLines(repos, ref = 'origin/main') {
 
 /**
  * Drives the map's two features the way its runbook says, in the pinned worktrees `pins` (name ->
- * worktree), returning `## Evidence` rows; a repo with no pin leaves its cases a named gap.
+ * worktree), returning `## Evidence` rows; a repo with no pin, or whose doctor fails, leaves its
+ * cases a named gap.
  */
 export function driveProductMap({ features, pins, evidenceDir }) {
   mkdirSync(evidenceDir, { recursive: true });
@@ -255,6 +256,13 @@ export function driveProductMap({ features, pins, evidenceDir }) {
   const node = (cwd, ...args) => spawnSync(process.execPath, args, { cwd, encoding: 'utf8' });
   try {
     if (pins.shop) node(pins.shop, 'src/seed.mjs', '--data-dir', dataDir);
+    const DOCTOR = { shop: 'src/cli.mjs', payments: 'src/charge.mjs' };
+    const obstacles = {};
+    for (const [name, script] of Object.entries(DOCTOR)) {
+      if (!pins[name]) continue;
+      const doctor = node(pins[name], script, 'doctor', '--data-dir', dataDir);
+      if (doctor.status !== 0) obstacles[name] = (doctor.stderr || doctor.stdout).trim() || `exit ${doctor.status}`;
+    }
     for (const feature of features) {
       for (const caseId of feature.cases) {
         const label = `Feature: ${feature.id}/${caseId}`;
@@ -263,6 +271,11 @@ export function driveProductMap({ features, pins, evidenceDir }) {
         const missing = needs.find((name) => !pins[name]);
         if (missing) {
           rows.push(`| ${label} | gap | repository ${missing} unavailable: not pinned; attempted ${feature.id} on ${feature.surface} |`);
+          continue;
+        }
+        const down = needs.find((name) => obstacles[name]);
+        if (down) {
+          rows.push(`| ${label} | gap | repository ${down} cannot start: ${obstacles[down]}; attempted ${feature.id} on ${feature.surface} |`);
           continue;
         }
         const run = feature.id === 'checkout-charge'

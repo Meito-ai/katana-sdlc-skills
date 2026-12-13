@@ -4,7 +4,8 @@
 // Reports malformed index rows, duplicate feature IDs, dead links, missing feature files,
 // and unindexed feature files, one finding per line, exiting nonzero on any finding.
 
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, posix, relative, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
@@ -180,7 +181,7 @@ export function parsePackIndex(readmeText) {
 }
 
 const REPOSITORY_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
-const QUALIFIED = /^([A-Za-z0-9][A-Za-z0-9._-]*):(?!\/\/)(\S.*)$/;
+const QUALIFIED = /^([A-Za-z0-9][A-Za-z0-9._-]*):(?!\/\/)(?!\d)(\S.*)$/;
 
 /** Splits a repository-qualified reference `<repo>:<rest>`; `repo` is null for an unqualified one. */
 export function splitQualified(reference) {
@@ -241,6 +242,24 @@ export function parseParticipants(raw) {
   }
   if (lines.length === 0) throw new Error('blocked: participants is malformed');
   return lines;
+}
+
+const gitOut = (cwd, args) => {
+  const res = spawnSync('git', args, { cwd, encoding: 'utf8' });
+  return res.status === 0 ? res.stdout.trim() : null;
+};
+
+/**
+ * Resolves one participant to its repository and full revision: `{ name, ref, revision, repo }`, or
+ * `{ name, reason }` when it is not on disk, is no git repository or its revision does not resolve.
+ */
+export function resolveParticipant({ name, ref, path }) {
+  const repo = resolve(path);
+  if (!existsSync(repo)) return { name, reason: `not on disk: ${repo}` };
+  if (gitOut(repo, ['rev-parse', '--git-common-dir']) === null) return { name, reason: `not a git repository: ${repo}` };
+  const revision = gitOut(repo, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
+  if (!revision) return { name, reason: `revision ${ref} not found` };
+  return { name, ref, revision, repo: realpathSync(repo) };
 }
 
 const REFERENCE_FIELDS = /^[-*]\s+(?:\*\*)?(Entry points|Source paths|Shared dependencies)(?:\*\*)?:\s*(.*)$/i;

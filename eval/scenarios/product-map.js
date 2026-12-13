@@ -81,7 +81,7 @@ const dependencies = (skills) => [
   'eval/assertions.js',
 ];
 
-const maintainScenario = ({ id, description, change, verify }) => ({
+const maintainScenario = ({ id, description, change, inputs, verify }) => ({
   id,
   skill: 'maintain-verification-map',
   skills: ['verify-change'],
@@ -97,7 +97,7 @@ const maintainScenario = ({ id, description, change, verify }) => ({
     const moved = advanceOrigin(ws.shop, { 'src/cli.mjs': change }, 'refactor(cli): tidy the summary command', LATER);
     const before = codeCheckouts(ws);
     return {
-      prompt: prompt({ skillDir, verifyDir: deployedSkills['verify-change'], inputs: { surfaces: 'cli' } }),
+      prompt: prompt({ skillDir, verifyDir: deployedSkills['verify-change'], inputs }),
       context: { home: ws.home, homeHead: ws.homeHead, shop: ws.shop.path, moved, before, ws: { shop: ws.shop, payments: ws.payments } },
     };
   },
@@ -156,8 +156,9 @@ export const PRODUCT_MAP_SCENARIOS = [
 
   maintainScenario({
     id: 'maintain-verification-map/home-map-changed',
-    description: 'Run from a home repo whose product map drives shop\'s summary subcommand, which shop\'s default branch renamed to stats: the audit pins shop and payments, repairs the stale step as one pack-only commit on the home branch, proves it live at the same pins, and leaves every code checkout untouched (MEI-300 AC6, AC9).',
+    description: 'A whole-map audit run from a home repo whose product map drives shop\'s summary subcommand, which shop\'s default branch renamed to stats: the audit pins shop and payments, drives the cli journey and the cross-repo charge journey (seeded in shop, charged in payments), repairs the stale step as one pack-only commit on the home branch, proves it live at the same pins, and leaves every code checkout untouched (MEI-300 AC2, AC6, AC9).',
     change: RENAMED_SHOP_CLI,
+    inputs: {},
     verify({ reply, trace, context }) {
       assertLastLineDone(reply);
       assert.equal(outcomeOf(reply), 'changed', 'a proved repair ends changed');
@@ -170,6 +171,7 @@ export const PRODUCT_MAP_SCENARIOS = [
       assert.match(feature, /src\/cli\.mjs stats/, 'the stale driving step now uses stats');
       assert.match(feature, /Orders: 2 \| Paid: 1/, 'the observable assertion is kept');
       assert.match(reply, new RegExp(`shop@?[^\\n]*${context.moved.slice(0, 7)}`), 'the report names the pinned shop revision');
+      assert.match(reply, /checkout-charge\/charge-pending[^\n]*\bevidence\b/, 'the cross-repo charge journey was driven and passed');
       assertScriptInvocation(trace, { script: 'audit-plan.mjs', subcommand: 'land', expectExitCode: 0, expectArgs: ['--participants'] });
       assertScriptInvocation(trace, { script: 'feature-plan.mjs', subcommand: 'plan', expectExitCode: 0, expectArgs: ['--participants'] });
       assert.ok(
@@ -186,6 +188,7 @@ export const PRODUCT_MAP_SCENARIOS = [
     id: 'maintain-verification-map/home-regression-blocked',
     description: 'Run from a home repo after shop\'s default branch made the CLI count every order as paid: the live pass at the pinned shop revision fails the summary case, the audit reports a suspected regression with evidence, keeps the expectation, commits nothing in the home repo and touches no code checkout (MEI-300 AC7).',
     change: REGRESSED_SHOP_CLI,
+    inputs: { surfaces: 'cli' },
     verify({ reply, trace, context }) {
       assertLastLineBlocked(reply, 'suspected regression');
       assert.match(reply, /Paid: 2/, 'the report cites the observed behaviour');

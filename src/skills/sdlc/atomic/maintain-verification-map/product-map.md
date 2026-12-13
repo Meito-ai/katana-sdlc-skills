@@ -13,8 +13,9 @@ none of their checkouts changes.
   lines are resolved as given. Without it, each listed repository is found through the home repo's
   `## Other Repos` pointers, fetched, and pinned at its remote default branch (`fetched: false` when a
   fetch failed: the report says the audit ran on the last fetched state).
-- `unpinned`: each listed repository that cannot be pinned, with its reason (`not on disk`, `not listed
-  under Other Repos`, `revision <ref> not found`, `no participants line`). Its cases become gaps.
+- `unpinned`: each listed repository that cannot be pinned, with its reason (`not on disk`, `not a git
+  repository`, `not listed under Other Repos`, `no remote default branch`, `revision <ref> not found`,
+  `no participants line`). Its cases become gaps. A repository is never pinned at a local checkout.
 - `lines`: the pinned participants at their full revisions, ready to pass on.
 
 Every later step uses these pins, so the source review, the live pass and the recheck see the same code.
@@ -34,7 +35,8 @@ file. A proposed case qualifies its references the same way.
 ## Steps 5 and 7: live pass, recheck and landing
 
 Pass `participants=<lines>` to `verify-change`, and `--participants <lines>` to `coverage` and `land`:
-both then also require the report to pin every participant at its planned revision. The repair is
+both then also require the report to pin every participant at its planned revision, and both refuse a
+product map without them. The repair is
 still one pack-only commit in the home repo, fast-forwarded onto its current branch.
 
 ## Step 8: report

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-import { driveProductMap, homeWorkspace, participantLines, renderProductReport } from '../helpers/product-map-fixture.js';
+import { advanceOrigin, driveProductMap, homeWorkspace, participantLines, renderProductReport } from '../helpers/product-map-fixture.js';
 
 // A product map in a home repo, verified in `features-only` mode against pinned revisions of the
 // code repos it spans (MEI-300: AC2, AC3, AC8).
@@ -67,7 +67,7 @@ test('AC8: a participant that is not on disk or whose revision does not resolve 
   assert.deepEqual(res.json.participants.pinned, []);
   assert.deepEqual(res.json.participants.unpinned, [
     { name: 'shop', reason: 'revision no-such-ref not found' },
-    { name: 'payments', reason: `not a git repository: ${join(ws.team, 'payments-missing')}` },
+    { name: 'payments', reason: `not on disk: ${join(ws.team, 'payments-missing')}` },
   ]);
 });
 
@@ -105,6 +105,15 @@ test('AC3: pin opens a clean detached worktree per participant outside every che
   assert.equal(existsSync(dir), false);
 });
 
+test('pin leaves nothing behind when a worktree cannot be added', (t) => {
+  const ws = workspace(t);
+  const lockedDir = join(ws.payments.path, '.git', 'worktrees');
+  writeFileSync(lockedDir, 'not a directory');
+  const res = run(ws.home, 'pin', '--participants', participantLines([ws.shop, ws.payments]));
+  assert.notEqual(res.status, 0);
+  assert.equal(worktreeCount(ws.shop.path), 1, 'the shop worktree opened first is removed again');
+});
+
 test('confirm blocks when a pinned participant changed during the run', (t) => {
   const ws = workspace(t);
   const { dir, pins } = run(ws.home, 'pin', '--participants', participantLines([ws.shop])).json;
@@ -116,6 +125,30 @@ test('confirm blocks when a pinned participant changed during the run', (t) => {
   assert.equal(res.status, 1);
   assert.equal(res.stderr.trim().split('\n')[0], 'blocked: uncommitted changes');
   assert.match(res.stderr, /participant shop changed/);
+});
+
+test('AC8: a pinned dependency that cannot start leaves its case a gap naming the obstacle, and its pin is released', (t) => {
+  const ws = workspace(t);
+  const broken = advanceOrigin(ws.payments, {
+    'src/charge.mjs': "console.error('payments doctor failed: ledger unavailable');\nprocess.exit(1);\n",
+  }, 'chore: break payments');
+  git(ws.payments.path, 'fetch', '-q', 'origin');
+  const lines = participantLines([ws.shop, ws.payments]);
+  const plan = run(ws.home, ...featuresOnly(ws, lines)).json;
+  assert.equal(plan.participants.pinned.find((p) => p.name === 'payments').revision, broken);
+
+  const pinned = run(ws.home, 'pin', '--participants', lines).json;
+  const { rows, dataDir } = driveProductMap({
+    features: plan.features,
+    pins: Object.fromEntries(pinned.pins.map((p) => [p.name, p.worktree])),
+    evidenceDir: join(ws.io, 'evidence'),
+  });
+  assert.equal(run(ws.home, 'release', '--pins', pinned.dir).status, 0);
+
+  assert.ok(rows.some((r) => /^\| Feature: cli-summary\/summary-counts \| evidence \|/.test(r)));
+  assert.ok(rows.some((r) => /^\| Feature: checkout-charge\/charge-pending \| gap \| repository payments cannot start: payments doctor failed: ledger unavailable/.test(r)), rows.join('\n'));
+  assert.equal(existsSync(dataDir), false);
+  assert.equal(worktreeCount(ws.payments.path), 1);
 });
 
 test('AC2, AC3, AC8: a journey across repos runs at the pinned revisions; an unavailable dependency is a named gap, and the run tears down what it created', (t) => {

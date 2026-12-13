@@ -12,7 +12,16 @@ import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { checkPackIndex, linesOutsideFences, parsePackIndex, parseParticipants, parseRepositories, stripTicks, toPosix } from './check-pack-index.mjs';
+import {
+  checkPackIndex,
+  linesOutsideFences,
+  parsePackIndex,
+  parseParticipants,
+  parseRepositories,
+  resolveParticipant,
+  stripTicks,
+  toPosix,
+} from './check-pack-index.mjs';
 import { compareMaps, extractCases, gitObjectExists, gitReader, loadMapSnapshot, surfaceSections } from './map-diff.mjs';
 
 const USAGE = `usage:
@@ -829,17 +838,6 @@ function selectAffected({ head, base, comparison, changedFiles }) {
 
 // ── participants ────────────────────────────────────────────────────────────
 
-/** Resolves a participant line to its repository and full revision, or the reason it cannot be pinned. */
-function resolveParticipant({ name, ref, path }) {
-  const repo = resolve(path);
-  if (!existsSync(repo) || gitOk(repo, ['rev-parse', '--git-common-dir']) === null) {
-    return { name, reason: `not a git repository: ${repo}` };
-  }
-  const revision = gitOk(repo, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
-  if (!revision) return { name, reason: `revision ${ref} not found` };
-  return { name, ref, revision, repo: canonicalPath(repo) };
-}
-
 /**
  * The participants of a product map run: each line pinned or unpinned with its reason, and every
  * repository the map lists without a line unpinned too. Null for a pack without repositories and no
@@ -861,19 +859,35 @@ function planParticipants(raw, readmeText) {
   };
 }
 
-/** Opens one clean detached worktree per resolvable participant in a fresh directory outside every checkout. */
+/**
+ * Opens one clean detached worktree per resolvable participant in a fresh directory outside every
+ * checkout. On a failure it removes what it opened, so nothing is left to release.
+ */
 function runPin(options) {
   if (!options.participants) throw new Error(USAGE);
   const resolved = parseParticipants(options.participants).map(resolveParticipant);
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'katana-participants-')));
   const pins = [];
-  for (const p of resolved.filter((r) => r.revision)) {
-    const worktree = join(dir, p.name);
-    execFileSync('git', ['worktree', 'add', '--quiet', '--detach', worktree, p.revision], { cwd: p.repo, stdio: 'ignore' });
-    pins.push({ name: p.name, repo: p.repo, revision: p.revision, worktree });
+  try {
+    for (const p of resolved.filter((r) => r.revision)) {
+      const worktree = join(dir, p.name);
+      execFileSync('git', ['worktree', 'add', '--quiet', '--detach', worktree, p.revision], { cwd: p.repo, stdio: 'ignore' });
+      pins.push({ name: p.name, repo: p.repo, revision: p.revision, worktree });
+    }
+  } catch (error) {
+    removePins(dir, pins);
+    throw new Error(`pin failed, nothing pinned: ${error.message}`);
   }
   writeFileSync(join(dir, 'pins.json'), `${JSON.stringify(pins, null, 2)}\n`, 'utf8');
   return { dir, pins, unpinned: resolved.filter((r) => !r.revision) };
+}
+
+/** Removes each pinned worktree and then `dir`; returns the worktrees git could not remove. */
+function removePins(dir, pins) {
+  const failed = pins.filter((pin) => spawnSync('git', ['worktree', 'remove', '--force', pin.worktree], { cwd: pin.repo }).status !== 0);
+  rmSync(dir, { recursive: true, force: true });
+  for (const pin of pins) spawnSync('git', ['worktree', 'prune'], { cwd: pin.repo });
+  return failed.map((pin) => pin.worktree);
 }
 
 function readPins(dir) {
@@ -886,11 +900,8 @@ function readPins(dir) {
 function runRelease(options) {
   if (!options.pins) throw new Error(USAGE);
   const pins = readPins(options.pins);
-  for (const pin of pins) {
-    spawnSync('git', ['worktree', 'remove', '--force', pin.worktree], { cwd: pin.repo });
-    spawnSync('git', ['worktree', 'prune'], { cwd: pin.repo });
-  }
-  rmSync(options.pins, { recursive: true, force: true });
+  const failed = removePins(options.pins, pins);
+  if (failed.length > 0) throw new Error(`release incomplete: ${failed.join(', ')}`);
   return `released: ${pins.length}`;
 }
 
