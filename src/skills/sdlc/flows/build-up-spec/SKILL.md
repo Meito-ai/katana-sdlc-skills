@@ -58,9 +58,8 @@ A user-named level is step 4's starting assumption.
 
 Locate KB (`Knowledge base:` -> `AGENTS.md`/`CLAUDE.md` -> `docs/` -> none, noting absence in preview). Skip
 `survey-area` if caller passed `area-notes`; otherwise run `survey-area` (`item`=input). **Search** open
-items (`Backlog:` target or all targets, reading every page via the adapter's pagination) for duplicates and
-candidate parent epics; handle per [duplicates.md](duplicates.md). If `Backlog:` is absent, queue target
-selection (**List targets**) for grilling round 1.
+items for duplicates and candidate parent epics per [duplicates.md](duplicates.md). If `Backlog:` is absent,
+queue target selection (**List targets**) for grilling round 1.
 
 ## 3. Restate
 
@@ -69,8 +68,9 @@ grilling round 1 (any `open` type becomes a round-1 question).
 
 ## 4. Grill
 
-Run `grilling` starting with step 3's restatement + all questions queued by steps 1–3 (numbered, with
-recommendations). Append every settled answer to `decisions` (`<question> -> <answer> (<who answered>)`).
+Run `grilling` starting with step 3's restatement + all questions queued by steps 1–3, using
+**grilling's round format** (numbered, continuing the `Q` sequence, with options and a recommendation
+worded so "yes" accepts). Append every settled answer to `decisions` (`<question> -> <answer> (<who answered>)`).
 Settle scope, requirements and expected behaviour first. Run `triage-tech-design` per
 [deferred.md](deferred.md) before asking about design timing or technical choices.
 Cover the applicable [branches](branches.md), settling level last (an issue failing `wsjf`'s value test
@@ -105,8 +105,7 @@ Tasks skip scoring (`Inherits <epic>'s priority.`). Otherwise **Search** open it
 
 ## 8. Preview & publish
 
-1. **Duplicate re-check**: run **Search** again (`Backlog:` target or all targets), reading every page via
-   the adapter's pagination, and handle any match per [duplicates.md](duplicates.md).
+1. **Duplicate re-check**: run **Search** again and handle any match per [duplicates.md](duplicates.md).
 2. **Preview** per [preview.md](preview.md) and ask once: _publish / edit_ (edits route per
    [edits.md](edits.md)).
 3. **Write** only after _publish_: **Create an item** or **Update an item** ([refining.md](refining.md);

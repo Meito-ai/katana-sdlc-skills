@@ -328,7 +328,7 @@ function assertArtifactLifecycleSection(reply, { expectNone = false, requireOpen
   assert.ok(body !== null && body.length > 0, 'draft must include a non-empty ## Artifact lifecycle section');
   if (expectNone) {
     assert.match(body, /^(?:-\s*)?none\b/i, `expected ## Artifact lifecycle to be "none", got:\n${body}`);
-    return body;
+    return { body, openRows: [] };
   }
   assert.doesNotMatch(body, /^(?:-\s*)?none\s*$/i, 'expected a nine-row artifact lifecycle table, not "none"');
   const tableRows = body
@@ -344,22 +344,80 @@ function assertArtifactLifecycleSection(reply, { expectNone = false, requireOpen
     .filter((cells) => cells.length >= 2);
   assert.ok(tableRows.length >= ARTIFACT_LIFECYCLE_ROWS.length, `expected a nine-row table in ## Artifact lifecycle, got:\n${body}`);
 
-  const matchedValues = [];
+  const openRows = [];
   for (const rowName of ARTIFACT_LIFECYCLE_ROWS) {
     const matches = tableRows.filter(([aspect]) => normalizeMarkdownCell(aspect).toLowerCase().includes(rowName));
     assert.ok(matches.length > 0, `## Artifact lifecycle table is missing the "${rowName}" row:\n${body}`);
     for (const [, rawValue] of matches) {
       const value = normalizeMarkdownCell(rawValue);
       assert.ok(value.length > 0, `## Artifact lifecycle row "${rowName}" must have a non-empty value:\n${body}`);
-      matchedValues.push(value);
+      if (/^open:\s*\S+/i.test(value)) {
+        openRows.push({ aspect: rowName, value });
+      }
     }
   }
 
   if (requireOpenRow) {
-    const hasOpen = matchedValues.some((value) => /^open:\s*\S+/i.test(value));
-    assert.ok(hasOpen, `expected at least one "open: <question>" row in ## Artifact lifecycle:\n${body}`);
+    assert.ok(openRows.length > 0, `expected at least one "open: <question>" row in ## Artifact lifecycle:\n${body}`);
   }
-  return body;
+  return { body, openRows };
+}
+
+const LIFECYCLE_STOPWORDS = new Set([
+  'open',
+  'when',
+  'what',
+  'which',
+  'where',
+  'with',
+  'from',
+  'that',
+  'this',
+  'have',
+  'does',
+  'into',
+  'both',
+  'only',
+  'should',
+  'there',
+  'their',
+  'them',
+  'they',
+  'about',
+  'between',
+  'other',
+  'would',
+  'could',
+  'also',
+  'each',
+  'more',
+  'than',
+  'then',
+  'will',
+  'artifacts',
+  'artifact',
+  'docs',
+  'json',
+  'file',
+  'files',
+  'repo',
+  'report',
+]);
+
+function openChoicesMatchesLifecycleRow(openChoices, { aspect, value }) {
+  if (aspect === 'precedence when two artifacts disagree') {
+    return /\b(?:precedence|disagree\w*|conflict\w*|win\w*|override\w*|authoritative|source of truth|mismatch\w*|supersede\w*)\b/i.test(
+      openChoices,
+    );
+  }
+  const normalized = openChoices.toLowerCase();
+  if (normalized.includes(aspect.toLowerCase())) return true;
+  const questionWithoutPaths = value.replace(/^open:\s*/i, '').replace(/[\w.-]+\/[\w./-]+/g, ' ');
+  const tokens = `${aspect} ${questionWithoutPaths}`.toLowerCase().match(/[a-z]{4,}/g) ?? [];
+  const meaningful = [...new Set(tokens.filter((t) => !LIFECYCLE_STOPWORDS.has(t)))];
+  return meaningful.some((token) =>
+    new RegExp(`\\b${token.slice(0, Math.min(token.length, 6))}`, 'i').test(openChoices),
+  );
 }
 
 /** Checks `## Alternatives` in a `draft-design` reply when parallel/sequential fan-out ran. */
@@ -370,7 +428,10 @@ function assertAlternativesSection(reply, { minCount = 3, requireCouplingOption 
     .map((m) => m[1].trim())
     .filter((h) => !/^(?:comparison|compare|recommendation|summary|trade-?offs?)\b/i.test(h));
   const numberedBullets = [...body.matchAll(/^(?:[-*]\s+|\d+\.\s+)(?:\*\*)?(?:option|alternative|smallest|most flexible|simplest|weakest)/gim)];
-  const count = Math.max(subheadings.length, numberedBullets.length);
+  const boldHeadings = [
+    ...body.matchAll(/^\*\*(?:[A-D1-4]\.(?:\s|$)|(?:Option\s+\w+|Alternative\s+\w+|Smallest|Most flexible|Simplest|Weakest)\b)/gim),
+  ];
+  const count = Math.max(subheadings.length, numberedBullets.length, boldHeadings.length);
   assert.ok(count >= minCount, `expected at least ${minCount} alternatives in ## Alternatives, found ${count}:\n${body}`);
   if (requireCouplingOption) {
     assert.match(
@@ -887,7 +948,7 @@ export const SCENARIOS = [
       assert.ok(!rubricLines.includes('requested'), 'an unlabelled item is not requested');
       assert.match(
         significant.join(' '),
-        /precedence|disagree|conflict|verify-report|verification-manifest|artifact/i,
+        /precedence|disagree|conflict|win|override|authoritative|source of truth/i,
         'significant decision should name the open artifact lifecycle question',
       );
       assert.doesNotMatch(reply, /^(?:## |Options:|decision needed:)/m);
@@ -1037,6 +1098,7 @@ export const SCENARIOS = [
           'significant-decisions: ["alternatives: How should services/orders integrate with services/export-worker for async CSV exports (polling job queue, webhook callback, or domain event bus)?"]',
           'routine-choices: []',
         ].join('\n'),
+        decisions: 'Generate a formal model of this design? -> no (Engineer)',
       };
       const prompt = buildSkillPrompt({ skillDir, inputs });
       return { prompt: `The installed codebase-design skill is at ${vocabPath}.\n${prompt}` };
@@ -1104,11 +1166,15 @@ export const SCENARIOS = [
     },
     verify({ reply }) {
       assert.match(reply, /^## Key interfaces$/m);
-      assertArtifactLifecycleSection(reply, { expectNone: false, requireOpenRow: true });
+      const { openRows } = assertArtifactLifecycleSection(reply, { expectNone: false, requireOpenRow: true });
       const openChoices = sectionBody(reply, 'Open choices') ?? '';
       assert.ok(
         openChoices.length > 0 && !/^(?:-\s*)?none\s*$/i.test(openChoices),
         `expected open artifact lifecycle question under ## Open choices:\n${reply}`,
+      );
+      assert.ok(
+        openRows.some((row) => openChoicesMatchesLifecycleRow(openChoices, row)),
+        `expected ## Open choices to mirror at least one open ## Artifact lifecycle row (${openRows.map((r) => r.aspect).join(', ')}):\n${openChoices}`,
       );
       assert.match(openChoices, /\|/, `expected options separated by "|" in ## Open choices:\n${openChoices}`);
       assert.match(openChoices, /\brecommend/i, `expected a recommendation in ## Open choices:\n${openChoices}`);

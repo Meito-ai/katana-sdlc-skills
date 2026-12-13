@@ -24,12 +24,15 @@ function createWorkspace(t, files) {
   return dir;
 }
 
-function runHook({ cwd, input, env } = {}) {
+function runHook({ cwd, input, env, spawnCwd } = {}) {
   const stdin = input !== undefined ? input : cwd ? JSON.stringify({ cwd }) : '';
+  const mergedEnv = { ...process.env, ...env };
+  if (!env || !('CLAUDE_PROJECT_DIR' in env)) delete mergedEnv.CLAUDE_PROJECT_DIR;
   const result = spawnSync(process.execPath, [hook], {
     input: stdin,
     encoding: 'utf8',
-    env: env ? { ...process.env, ...env } : process.env,
+    cwd: spawnCwd ?? cwd ?? tmpdir(),
+    env: mergedEnv,
   });
   return result;
 }
@@ -185,6 +188,25 @@ describe('stale skills hook', () => {
     });
 
     const result = runHook({ input: '', env: { CLAUDE_PROJECT_DIR: dir } });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, 'stale: alpha; run apm install\n');
+  });
+
+  test('walks up parent directories from a nested cwd to find apm.yml', (t) => {
+    const dir = createWorkspace(t, {
+      'apm.yml': [
+        'name: demo',
+        'devDependencies:',
+        '  apm:',
+        '    - ./src/skills/alpha',
+      ].join('\n') + '\n',
+      'src/skills/alpha/SKILL.md': '# v2\n',
+      '.claude/skills/alpha/SKILL.md': '# v1\n',
+    });
+    const nested = join(dir, 'src', 'nested', 'dir');
+    mkdirSync(nested, { recursive: true });
+
+    const result = runHook({ cwd: nested });
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout, 'stale: alpha; run apm install\n');
   });

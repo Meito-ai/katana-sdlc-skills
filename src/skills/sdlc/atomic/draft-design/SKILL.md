@@ -1,6 +1,6 @@
 ---
 name: draft-design
-description: "Draft interfaces, coupling, alternatives, testing seams, rollout, criteria, proposed ADRs and optional formal models for an issue or epic when technical design is requested."
+description: "Draft interfaces, coupling, artifact lifecycle, alternatives, testing seams, rollout, criteria, proposed ADRs and optional formal models for an issue or epic when technical design is requested."
 metadata:
   requires: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/engineering/codebase-design"
 ---
@@ -129,7 +129,9 @@ In `codebase-design`'s vocabulary, draft each part of the [design draft](#design
   [coupling.md](coupling.md) (including its critical-imbalance rule before emitting); otherwise write
   `none`.
 - **Artifact lifecycle**: when the design adds or changes a durable artifact, apply
-  [lifecycle.md](lifecycle.md); otherwise write `none`.
+  [lifecycle.md](lifecycle.md) (one nine-row table per artifact named above its table, writing
+  unanswerable rows as `open: <the question>` and mirroring them under `## Open choices` with
+  options and a recommendation); otherwise write `none`.
 - **Testing seams**: each with the criteria verified there. Prefer an existing seam, take the highest
   that reaches the behaviour, use as few as possible, and note prior art.
 - **Rollout**: one-off steps a deploy or consumer needs. A repeatable procedure is a knowledge-base doc

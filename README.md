@@ -302,7 +302,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 - **[`tech-design`](./src/skills/sdlc/flows/tech-design)** <!-- stamp: cf78b0dd6b24 --> Flow · Previews and saves an Engineer-approved technical design for an existing issue or epic, then stops.
   Needs `survey-area`, `triage-tech-design`, `draft-design` and `issue-tracker`.
 - **[`triage-tech-design`](./src/skills/sdlc/atomic/triage-tech-design)** <!-- stamp: b13ad80174a8 --> [Atomic](./docs/atomic-skills.md#triage-tech-design) · Judges whether a change's open technical choices are architecturally significant or routine. Returns the verdict, evidence, each significant decision with its rubric line and each routine choice with its reason.
-- **[`draft-design`](./src/skills/sdlc/atomic/draft-design)** <!-- stamp: 5a41e1ac6ff0 --> [Atomic](./docs/atomic-skills.md#draft-design) · Drafts interfaces, coupling assessments, durable-artifact lifecycle tables, parallel design alternatives, test boundaries, rollout and proposed ADRs for review.
+- **[`draft-design`](./src/skills/sdlc/atomic/draft-design)** <!-- stamp: d5507f08970a --> [Atomic](./docs/atomic-skills.md#draft-design) · Drafts interfaces, coupling assessments, durable-artifact lifecycle tables, parallel design alternatives, test boundaries, rollout and proposed ADRs for review.
 - **[`outcome-framing`](./src/skills/sdlc/atomic/outcome-framing)** <!-- stamp: d600d2f94337 --> [Atomic](./docs/atomic-skills.md#outcome-framing) · Rewrites an epic around a beneficiary and a measurable outcome.
 - **[`wsjf`](./src/skills/sdlc/atomic/wsjf)** <!-- stamp: babd31321f18 --> [Atomic](./docs/atomic-skills.md#wsjf) · Ranks comparable issues or epics by cost of delay divided by size.
 - **[`slice-spec`](./src/skills/sdlc/flows/slice-spec)** <!-- stamp: 7fadf3510f98 --> Flow · Publishes child issues and their blocking relationships after a PO or Engineer approves the breakdown.
@@ -341,7 +341,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 <!-- stats:start -->
 
 **29** published skills, including **16** atomic skills.
-**471** offline tests passed in the full suite.
+**472** offline tests passed in the full suite.
 
 **Evaluation inventory** · **33** scenarios across **8** skills. Listing scenarios does not run a model.
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Warn at session start when any self-referenced skill differs from its deployed copy.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, join, relative } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 
 const TARGET_DIRS = {
   claude: ".claude/skills",
@@ -69,12 +69,26 @@ function dirsMatch(srcDir, depDir) {
   }
 }
 
+function findRepoRoot(startDir) {
+  if (typeof startDir !== "string" || !startDir) return null;
+  let dir = resolve(startDir);
+  while (true) {
+    if (existsSync(join(dir, "apm.yml"))) return dir;
+    const parent = dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+}
+
 function main() {
   const raw = process.stdin.isTTY ? "" : readFileSync(0, "utf8");
   const payload = JSON.parse(raw.trim() || "{}");
-  const root = (typeof payload?.cwd === "string" && payload.cwd) || process.env.CLAUDE_PROJECT_DIR || process.cwd();
+  const root =
+    (typeof payload?.cwd === "string" && payload.cwd ? findRepoRoot(payload.cwd) : null) ||
+    findRepoRoot(process.env.CLAUDE_PROJECT_DIR) ||
+    findRepoRoot(process.cwd());
+  if (!root) return;
   const apmPath = join(root, "apm.yml");
-  if (!existsSync(apmPath)) return;
 
   const apmYml = readFileSync(apmPath, "utf8");
   const selfRefs = [...apmYml.matchAll(/^\s*-\s+\.\/(src\/skills\/[^\s#]+?)\/?(?:\s+#.*)?\s*$/gm)].map((m) => m[1]);

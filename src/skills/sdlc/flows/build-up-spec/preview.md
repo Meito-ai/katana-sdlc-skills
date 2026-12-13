@@ -24,8 +24,8 @@ Step 8's single check before publishing:
    alongside `## Key interfaces` (epic: `## Implementation decisions`), and approved proposals under
    `## Proposed ADRs` in the issue or PRD, with rationale, alternatives considered (including rejected
    alternatives from `## Alternatives`), applicable criteria and Engineer approval (omitting
-   `## Alternatives`). Never publish while any `open:` row in `## Artifact lifecycle` or unresolved
-   technical choice remains; return to step 4's design round to settle it first.
+   `## Alternatives`). Any remaining `open:` lifecycle row or unresolved choice returns to step 4's
+   design round per [deferred.md](deferred.md) instead of publishing.
 3. **Exact write**: title, card + PRD or issue body, labels, parent/related/duplicate links (with adapter
    text fallbacks), target, PRD amendments, diff of changes vs preserved fields when refining, any
    separate item explicitly approved in grilling (listed as its own line with title, target and labels),

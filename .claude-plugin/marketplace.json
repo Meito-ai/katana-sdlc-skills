@@ -95,7 +95,7 @@
     },
     {
       "name": "draft-design",
-      "description": "Draft interfaces, coupling, alternatives, testing seams, rollout, criteria, proposed ADRs and optional formal models for an issue or epic when technical design is requested.",
+      "description": "Draft interfaces, coupling, artifact lifecycle, alternatives, testing seams, rollout, criteria, proposed ADRs and optional formal models for an issue or epic when technical design is requested.",
       "version": "0.16.0",
       "source": {
         "source": "git-subdir",

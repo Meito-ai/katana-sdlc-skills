@@ -8,8 +8,7 @@ design questions. Settle **Level** last.
   baseline.
 - **Scope boundary**: rejected ideas go to `Out of scope` only — never file a separate tracker item from
   a "yes" to a scoping question. Offer a separate tracker item for a rejected idea only as its own explicit
-  question in a grilling round (numbered, with options and a recommendation worded so "yes" accepts), and
-  write it only on a yes.
+  question in grilling's round format, and write it only on a yes.
 - **Rollout**: user migrations/installs/reruns and interim breakage, checked against KB release/compatibility
   rules.
 - **UI design**: record `Does this need a UI design? -> <settled (<link>) | needed | none>` (`settled`

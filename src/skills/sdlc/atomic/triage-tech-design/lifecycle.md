@@ -21,18 +21,3 @@ code and supplied inputs:
 | `existing consumers and parsers` | `<current readers and parsers in the repo that touch it>` |
 | `automated callers` | `<unattended or CI callers, scripts or hooks that read or invoke it>` |
 | `precedence when two artifacts disagree` | `<which artifact wins on conflict, or how the conflict fails>` |
-
-## In `draft-design`
-
-- Emit `## Artifact lifecycle` in the draft with one nine-row table per added or changed durable
-  artifact, naming the artifact above its table.
-- Fill every row from the code and inputs. Write any row that code and inputs cannot answer as
-  `open: <the question>`, and also list it under `## Open choices` with options and a
-  recommendation.
-- When no durable artifact is added or changed, write `none`.
-
-## In `triage-tech-design`
-
-- Check all nine rows for each added or changed durable artifact against the code and inputs.
-- Report every row that code and inputs cannot answer as an open choice and judge it under the
-  significance rubric. The rows add open choices to judge, not a new verdict.

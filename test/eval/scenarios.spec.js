@@ -363,6 +363,11 @@ describe('SCENARIOS catalog', () => {
         'done',
       ].join('\n');
       assert.doesNotThrow(() => fallback.verify({ reply: good }));
+      const boldHeaded = good
+        .replace('### 1. Smallest interface', '**A. Smallest interface:**')
+        .replace('### 2. Most flexible', '**B. Most flexible:**')
+        .replace('### 3. Simplest for the common caller', '**C. Simplest for the common caller:**');
+      assert.doesNotThrow(() => fallback.verify({ reply: boldHeaded }));
       assert.throws(() => fallback.verify({ reply: 'blocked: needs sub-agents' }));
     });
   });
@@ -440,6 +445,16 @@ describe('SCENARIOS catalog', () => {
       assert.throws(
         () =>
           lifecycle.verify({
+            reply: good.replace(
+              /- Precedence when.*\n/,
+              '- JSON vs YAML format: JSON | YAML. Recommendation: JSON - simpler.\n',
+            ),
+          }),
+        /open choices/i,
+      );
+      assert.throws(
+        () =>
+          lifecycle.verify({
             reply: good.replace(/### `docs\/verification-manifest\.json`[\s\S]*?(?=\n## Testing seams)/, 'none\n'),
           }),
         /none/i,
@@ -472,6 +487,11 @@ describe('SCENARIOS catalog', () => {
       assert.throws(() =>
         triage.verify({
           reply: report('significant', ['alternatives: Which log colour should scripts/release.js print?'], []),
+        }),
+      );
+      assert.throws(() =>
+        triage.verify({
+          reply: report('significant', ['new pattern: verification-manifest JSON schema shape'], []),
         }),
       );
       assert.throws(() => triage.verify({ reply: good.replace('done', '## Artifact lifecycle\ndone') }));
