@@ -340,6 +340,9 @@ Commands:
 ## payments
 Role: dependency
 Evidence: code: orders-api payments-client charges through payments
+Remote: git@github.com:acme/payments.git
+Layout: plain
+Path: /home/dev/team/payments
 Available: no (not on disk; clone from git@github.com:acme/payments.git)
 Effect: evidence gap
 done
