@@ -115,7 +115,7 @@ pattern. Otherwise draft a single design with no fan-out and omit `## Alternativ
 3. **No sub-agents available**: draft those same three (or four) alternatives sequentially one after
    another in your own context instead of ending `blocked`.
 4. Synthesize them in `## Alternatives`: each alternative's interface sketch and trade-offs, a comparison
-   on **depth**, **locality**, **seam placement**, and **coupling**, and a recommendation.
+   explicitly covering all four axes — **depth**, **locality**, **seam placement**, and **coupling** — and a recommendation.
 5. Build the rest of the draft from the recommended alternative (or a clear hybrid) and list the choice
    in `## Open choices` for the caller's gate. `## Alternatives` is shown at the gate and not saved; on a
    rerun with the choice settled in `decisions`, emit the chosen design without `## Alternatives`.
@@ -160,9 +160,10 @@ Return the draft inline and end `done`, or write it to `output` and end `done: <
 - `<TypeName>`: <what changes, and why>
 
 ## Coupling
+none
+(or, when an integration crosses a module boundary:
 Abstraction level: <level>
-- <A> → <B>: shares <knowledge>; <strength>, <distance>, <volatility>; balanced | <action>
-(or `none` when no integration crosses a module boundary)
+- <A> → <B>: shares <knowledge>; <strength>, <distance>, <volatility>; balanced | <action>)
 
 ## Artifact lifecycle
 <one nine-row table per durable artifact per lifecycle.md (`open: <question>` for unknowns), or `none`>
@@ -184,6 +185,7 @@ Abstraction level: <level>
 
 ## Open choices
 - <choice>: <option A> | <option B>. Recommendation: <option> - <why> | none
+(keep options pipe-separated with `|` and one recommendation per open choice)
 
 ## Formal model
 <the invariants, the check's result and scope, and the criteria they add, from `<model>/report.md`> | none

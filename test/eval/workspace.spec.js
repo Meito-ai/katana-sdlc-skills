@@ -5,7 +5,14 @@ import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
 import { REPO_ROOT } from '../helpers/skills.js';
-import { initTempGitRepo, prepareScenarioWorkspace, readTrace } from '../../eval/workspace.js';
+import {
+  buildIsolatedEnv,
+  initBareRemote,
+  initTempGitRepo,
+  prepareScenarioWorkspace,
+  readExternalOps,
+  readTrace,
+} from '../../eval/workspace.js';
 
 describe('prepareScenarioWorkspace and script tracing', () => {
   test('wraps shipped skill scripts transparently and records CLI invocations with stdin and exit codes', () => {
@@ -117,6 +124,100 @@ describe('initTempGitRepo', () => {
 
       const status = execFileSync('git', ['status', '--porcelain'], { cwd: ws.workDir, encoding: 'utf8' });
       assert.equal(status.trim(), '');
+    } finally {
+      ws.cleanup();
+    }
+  });
+});
+
+describe('workspace isolation and simulated external operations', () => {
+  test('isolates HOME, TMPDIR, git config, and strips personal tokens while keeping graders outside runDir', () => {
+    const scenario = {
+      id: 'triage-request/isolation-check',
+      skill: 'triage-request',
+      setup({ skillDir }) {
+        return { prompt: `Use ${skillDir}`, context: {} };
+      },
+    };
+    const ws = prepareScenarioWorkspace(scenario, { repoRoot: REPO_ROOT });
+    try {
+      const env = buildIsolatedEnv({
+        runDir: ws.runDir,
+        binDir: ws.binDir,
+        homeDir: ws.homeDir,
+        tmpDir: ws.tmpDir,
+        runner: 'codex',
+        baseEnv: {
+          PATH: process.env.PATH,
+          HOME: '/Users/personal-user',
+          GITHUB_TOKEN: 'ghp_secret_personal_token',
+          GH_TOKEN: 'ghp_secret_personal_token',
+          LINEAR_API_KEY: 'lin_secret_key',
+          CLAUDECODE: '1',
+          PERSONAL_SECRET: 'do-not-leak',
+        },
+      });
+
+      assert.equal(env.HOME, ws.homeDir);
+      assert.equal(env.TMPDIR, ws.tmpDir);
+      assert.equal(env.GIT_CONFIG_GLOBAL, '/dev/null');
+      assert.equal(env.GIT_CONFIG_NOSYSTEM, '1');
+      assert.ok(env.PATH.startsWith(`${ws.binDir}:`));
+      assert.equal(env.GITHUB_TOKEN, undefined);
+      assert.equal(env.GH_TOKEN, undefined);
+      assert.equal(env.LINEAR_API_KEY, undefined);
+      assert.equal(env.CLAUDECODE, undefined);
+      assert.equal(env.PERSONAL_SECRET, undefined);
+
+      // Graders and repo eval files are not copied into runDir
+      assert.equal(existsSync(join(ws.runDir, 'assertions.js')), false);
+      assert.equal(existsSync(join(ws.runDir, 'scenarios.js')), false);
+    } finally {
+      ws.cleanup();
+    }
+  });
+
+  test('simulates gh/glab CLI writes and local bare git remotes without touching external systems', () => {
+    const scenario = {
+      id: 'open-pr/sim-test',
+      skill: 'open-pr',
+      skills: ['open-pr', 'review-change'],
+      setup({ workDir, runDir, skillDir }) {
+        initTempGitRepo(workDir, [{ message: 'base', files: { 'README.md': '# demo\n' } }]);
+        const remotePath = initBareRemote(runDir, workDir);
+        return { prompt: `Use ${skillDir}`, context: { remotePath } };
+      },
+    };
+    const ws = prepareScenarioWorkspace(scenario, { repoRoot: REPO_ROOT });
+    try {
+      assert.ok(existsSync(join(ws.skillsDir, 'review-change', 'scripts', 'ledger.mjs')));
+
+      const env = buildIsolatedEnv({
+        runDir: ws.runDir,
+        binDir: ws.binDir,
+        homeDir: ws.homeDir,
+        tmpDir: ws.tmpDir,
+        runner: 'command',
+        baseEnv: { PATH: process.env.PATH },
+      });
+
+      // Simulate git push to local bare origin
+      execFileSync('git', ['checkout', '-b', 'feat-demo'], { cwd: ws.workDir, env });
+      execFileSync('git', ['push', '-u', 'origin', 'HEAD'], { cwd: ws.workDir, env });
+
+      // Simulate gh pr create via shim
+      const prUrl = execFileSync(
+        'gh',
+        ['pr', 'create', '--base', 'main', '--title', 'Demo PR', '--body', 'Hello', '--draft'],
+        { cwd: ws.workDir, env, encoding: 'utf8' },
+      ).trim();
+      assert.match(prUrl, /^https:\/\/github\.com\/katana-eval\/fixture-repo\/pull\/\d+$/);
+
+      const ops = readExternalOps(ws.externalOpsFile);
+      assert.equal(ops.length, 1);
+      assert.equal(ops[0].tool, 'gh');
+      assert.deepEqual(ops[0].args.slice(0, 2), ['pr', 'create']);
+      assert.ok(ops[0].args.includes('--draft'));
     } finally {
       ws.cleanup();
     }

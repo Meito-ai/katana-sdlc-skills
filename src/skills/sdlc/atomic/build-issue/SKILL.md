@@ -68,11 +68,10 @@ Ends with exactly one result on the last line of its reply.
 - `done`: returns the build report inline and ends `done`, or writes it to `output` and ends
   `done: <output>`, once every criterion except `Repo DoD` passes a test at its seam, any requested ADRs
   and doc updates are committed, and the checks pass.
-- `decision needed`: the build needs a significant choice the inputs don't settle (step 3), contradicts an
-  approved decision, meets an unsettled question, or a go-ahead bug's regression test passes before any
-  fix (naming the behaviour it could not reproduce). Commits so far stay. The reply gives only that
-  change, with options and a
-  recommendation:
+- `decision needed`: the build needs a significant unsettled choice (step 3), contradicts an
+  approved decision, or a go-ahead bug's regression test passes before any fix (name the
+  unreproduced behaviour). Commits stay. Reply with that change, ending with this exact
+  contiguous 3-line block (repeat one option verbatim, then ` - ` and the reason):
 
   ```
   Options: <option A> | <option B>

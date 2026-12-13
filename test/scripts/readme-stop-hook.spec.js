@@ -22,7 +22,7 @@ function createRepo(t) {
   git('init', '-q', '-b', 'main');
   git('config', 'user.email', 'test@example.com');
   git('config', 'user.name', 'Test');
-  for (const file of ['README.md', 'docs', 'src', '.claude-plugin', 'package.json', 'apm.yml', 'AGENTS.md', 'LICENSE', 'CHANGELOG.md', '.github', 'eval/scenarios.js']) {
+  for (const file of ['README.md', 'docs', 'src', '.claude-plugin', 'package.json', 'apm.yml', 'AGENTS.md', 'LICENSE', 'CHANGELOG.md', '.github', 'eval']) {
     cpSync(file, join(repo, file), { recursive: true });
   }
   git('add', '.');

@@ -25,14 +25,18 @@ const block = /^<!-- stats:start -->$[\s\S]*?^<!-- stats:end -->$/gm;
 if (readme.match(block)?.length !== 1) throw new Error("README.md needs one stats:start / stats:end block.");
 const skills = findSkills();
 const atomic = skills.filter((path) => path.startsWith("src/skills/sdlc/atomic/"));
-const evaluated = new Set(SCENARIOS.map((scenario) => scenario.skill));
+const mandatory = SCENARIOS.filter((scenario) => (scenario.suite ?? "mandatory") === "mandatory");
+const atomicScenarios = mandatory.filter((scenario) => (scenario.kind ?? "atomic") === "atomic");
+const journeyScenarios = mandatory.filter((scenario) => scenario.kind === "journey");
+const diagnosticScenarios = SCENARIOS.filter((scenario) => scenario.suite === "diagnostic");
+const evaluated = new Set(atomicScenarios.map((scenario) => scenario.skill));
 const stats = [
   "<!-- stats:start -->",
   "",
   `**${skills.length}** published skills, including **${atomic.length}** atomic skills.`,
   `**${offlineCount()}** offline tests passed in the full suite.`,
   "",
-  `**Evaluation inventory** · **${SCENARIOS.length}** scenarios across **${evaluated.size}** skills. Listing scenarios does not run a model.`,
+  `**Evaluation inventory** · **${mandatory.length}** mandatory scenarios (**${atomicScenarios.length}** across **${evaluated.size}** atomic skills + **${journeyScenarios.length}** workflow journeys; **${diagnosticScenarios.length}** separate diagnostic). Listing or planning scenarios runs no model.`,
   "",
   "<!-- stats:end -->",
 ].join("\n");

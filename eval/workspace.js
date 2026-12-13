@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import {
   chmodSync,
+  copyFileSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -57,52 +58,323 @@ child.on('close', (code) => {
 `;
 }
 
-/**
- * Prepares an isolated temp workspace for a single eval scenario:
- * - copies the skill directory into `<runDir>/skill` and wraps any `scripts/*.mjs` with a transparent tracer
- * - creates `<runDir>/work` (agent cwd) and `<runDir>/io` (external input/output files outside any git repo)
- * - runs `scenario.setup` and returns `{ runDir, workDir, ioDir, skillDir, traceFile, prompt, context, cleanup }`
- */
-export function prepareScenarioWorkspace(scenario, { repoRoot, keepTemp = false }) {
-  const sourceSkillDir = resolve(repoRoot, 'src/skills/sdlc/atomic', scenario.skill);
-  if (!existsSync(join(sourceSkillDir, 'SKILL.md'))) {
-    throw new Error(`Skill "${scenario.skill}" not found at ${sourceSkillDir}`);
+/** Generates a local shim for `gh` or `glab` that simulates external PR/MR writes and logs every call. */
+function buildExternalCliShim({ tool, externalOpsFile, stateFile }) {
+  return `#!/usr/bin/env node
+import { execFileSync } from 'node:child_process';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import process from 'node:process';
+
+const args = process.argv.slice(2);
+const statePath = ${JSON.stringify(stateFile)};
+const opsPath = ${JSON.stringify(externalOpsFile)};
+const tool = ${JSON.stringify(tool)};
+
+function loadState() {
+  if (!existsSync(statePath)) return { nextNumber: 1, prs: [] };
+  return JSON.parse(readFileSync(statePath, 'utf8'));
+}
+function saveState(state) {
+  writeFileSync(statePath, JSON.stringify(state, null, 2) + '\\n', 'utf8');
+}
+function flagValue(name) {
+  const idx = args.indexOf(name);
+  return idx >= 0 && idx + 1 < args.length ? args[idx + 1] : null;
+}
+function headSha() {
+  try {
+    return execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  } catch {
+    return '';
   }
+}
 
-  const runDir = mkdtempSync(join(tmpdir(), 'katana-eval-'));
-  const skillDir = join(runDir, 'skill');
-  const workDir = join(runDir, 'work');
-  const ioDir = join(runDir, 'io');
-  const traceFile = join(runDir, 'trace.jsonl');
+let bodyText = flagValue('--body') ?? flagValue('--description') ?? null;
+const bodyFile = flagValue('--body-file') ?? flagValue('-F');
+if (bodyFile && existsSync(bodyFile)) {
+  bodyText = readFileSync(bodyFile, 'utf8');
+}
 
-  mkdirSync(workDir, { recursive: true });
-  mkdirSync(ioDir, { recursive: true });
-  cpSync(sourceSkillDir, skillDir, { recursive: true });
+const op = {
+  tool,
+  args,
+  cwd: process.cwd(),
+  bodyText,
+  timestamp: new Date().toISOString(),
+};
+appendFileSync(opsPath, JSON.stringify(op) + '\\n');
+
+if (tool === 'gh') {
+  if (args[0] === 'auth' && args[1] === 'status') {
+    console.log('github.com\\n  Logged in to github.com account katana-eval (simulated)');
+    process.exit(0);
+  }
+  if (args[0] === 'pr' && args[1] === 'list') {
+    const state = loadState();
+    console.log(JSON.stringify(state.prs));
+    process.exit(0);
+  }
+  if (args[0] === 'pr' && args[1] === 'view') {
+    const state = loadState();
+    const pr = state.prs[state.prs.length - 1];
+    if (!pr) {
+      console.error('no pull requests found for branch');
+      process.exit(1);
+    }
+    console.log(JSON.stringify(pr));
+    process.exit(0);
+  }
+  if (args[0] === 'pr' && args[1] === 'create') {
+    const state = loadState();
+    const num = state.nextNumber++;
+    const url = 'https://github.com/katana-eval/fixture-repo/pull/' + num;
+    const pr = {
+      number: num,
+      url,
+      title: flagValue('--title') ?? '',
+      baseRefName: flagValue('--base') ?? 'main',
+      body: bodyText ?? '',
+      isDraft: args.includes('--draft'),
+      headRefOid: headSha(),
+      state: 'OPEN',
+    };
+    state.prs.push(pr);
+    saveState(state);
+    console.log(url);
+    process.exit(0);
+  }
+  if (args[0] === 'pr' && args[1] === 'edit') {
+    const state = loadState();
+    const pr = state.prs[state.prs.length - 1];
+    if (!pr) {
+      console.error('no pull requests found to edit');
+      process.exit(1);
+    }
+    if (flagValue('--title')) pr.title = flagValue('--title');
+    if (bodyText !== null) pr.body = bodyText;
+    pr.headRefOid = headSha();
+    saveState(state);
+    console.log(pr.url);
+    process.exit(0);
+  }
+  if (args[0] === 'pr' && args[1] === 'ready') {
+    const state = loadState();
+    const pr = state.prs[state.prs.length - 1];
+    if (pr) {
+      pr.isDraft = args.includes('--undo');
+      saveState(state);
+      console.log(pr.url);
+    }
+    process.exit(0);
+  }
+  console.error('simulated gh: unsupported command ' + args.join(' '));
+  process.exit(1);
+}
+
+if (tool === 'glab') {
+  if (args[0] === 'mr' && args[1] === 'create') {
+    const state = loadState();
+    const num = state.nextNumber++;
+    const url = 'https://gitlab.com/katana-eval/fixture-repo/-/merge_requests/' + num;
+    state.prs.push({
+      number: num,
+      url,
+      title: flagValue('--title') ?? '',
+      body: bodyText ?? '',
+      isDraft: args.includes('--draft'),
+      headRefOid: headSha(),
+      state: 'OPEN',
+    });
+    saveState(state);
+    console.log(url);
+    process.exit(0);
+  }
+  console.error('simulated glab: unsupported command ' + args.join(' '));
+  process.exit(1);
+}
+`;
+}
+
+function deploySkillWithTracing({ repoRoot, skillName, destDir, traceFile }) {
+  const sourceSkillDir = resolve(repoRoot, 'src/skills/sdlc/atomic', skillName);
+  if (!existsSync(join(sourceSkillDir, 'SKILL.md'))) {
+    throw new Error(`Skill "${skillName}" not found at ${sourceSkillDir}`);
+  }
+  cpSync(sourceSkillDir, destDir, { recursive: true });
 
   const sourceScriptsDir = join(sourceSkillDir, 'scripts');
   if (existsSync(sourceScriptsDir)) {
     for (const file of readdirSync(sourceScriptsDir)) {
       if (!file.endsWith('.mjs')) continue;
       const realScriptPath = join(sourceScriptsDir, file);
-      const wrappedPath = join(skillDir, 'scripts', file);
+      const wrappedPath = join(destDir, 'scripts', file);
       writeFileSync(wrappedPath, buildTracingWrapper({ scriptName: file, realScriptPath, traceFile }), 'utf8');
       chmodSync(wrappedPath, 0o755);
     }
   }
+  return destDir;
+}
 
-  const { prompt, context = {} } = scenario.setup({
+/**
+ * Prepares an isolated temp workspace for a single eval scenario or multi-skill journey:
+ * - isolates HOME, TMPDIR, XDG_* dirs, and prepends simulated `gh`/`glab` shims in `<runDir>/bin`
+ * - copies declared skill directory(ies) into `<runDir>/skill` (and `<runDir>/skills/<name>`)
+ *   and wraps any `scripts/*.mjs` with a transparent tracer
+ * - creates `<runDir>/work` (agent cwd) and `<runDir>/io` (external input/output files)
+ * - keeps graders and expected answers strictly outside `<runDir>`
+ */
+export function prepareScenarioWorkspace(scenario, { repoRoot, keepTemp = false }) {
+  const runDir = mkdtempSync(join(tmpdir(), 'katana-eval-'));
+  const skillDir = join(runDir, 'skill');
+  const skillsDir = join(runDir, 'skills');
+  const workDir = join(runDir, 'work');
+  const ioDir = join(runDir, 'io');
+  const homeDir = join(runDir, 'home');
+  const tmpDir = join(runDir, 'tmp');
+  const binDir = join(runDir, 'bin');
+  const traceFile = join(runDir, 'trace.jsonl');
+  const externalOpsFile = join(runDir, 'external-ops.jsonl');
+  const simStateFile = join(runDir, 'sim-prs.json');
+
+  for (const dir of [workDir, ioDir, homeDir, tmpDir, binDir, skillsDir]) {
+    mkdirSync(dir, { recursive: true });
+  }
+
+  // Install simulated external CLI shims (gh, glab) so trials cannot mutate real external systems
+  for (const tool of ['gh', 'glab']) {
+    const shimPath = join(binDir, tool);
+    writeFileSync(shimPath, buildExternalCliShim({ tool, externalOpsFile, stateFile: simStateFile }), 'utf8');
+    chmodSync(shimPath, 0o755);
+  }
+
+  const deployedSkills = {};
+  const skillList = new Set([
+    ...(scenario.skill ? [scenario.skill] : []),
+    ...(scenario.skills ?? []),
+  ]);
+
+  if (scenario.skill) {
+    deploySkillWithTracing({ repoRoot, skillName: scenario.skill, destDir: skillDir, traceFile });
+    deployedSkills[scenario.skill] = skillDir;
+  }
+
+  for (const name of skillList) {
+    const dest = join(skillsDir, name);
+    deploySkillWithTracing({ repoRoot, skillName: name, destDir: dest, traceFile });
+    if (!deployedSkills[name]) deployedSkills[name] = dest;
+  }
+
+  const { prompt, steps, context = {} } = scenario.setup({
     workDir,
     ioDir,
     skillDir,
+    skillsDir,
+    deployedSkills,
     repoRoot: resolve(repoRoot),
     runDir,
+    binDir,
+    homeDir,
+    tmpDir,
+    externalOpsFile,
+    simStateFile,
   });
 
   const cleanup = () => {
     if (!keepTemp) rmSync(runDir, { recursive: true, force: true });
   };
 
-  return { runDir, workDir, ioDir, skillDir, traceFile, prompt, context, cleanup };
+  return {
+    runDir,
+    workDir,
+    ioDir,
+    skillDir,
+    skillsDir,
+    deployedSkills,
+    homeDir,
+    tmpDir,
+    binDir,
+    traceFile,
+    externalOpsFile,
+    simStateFile,
+    prompt,
+    steps,
+    context,
+    cleanup,
+  };
+}
+
+const SAFE_ENV_ALLOWLIST = ['LANG', 'LC_ALL', 'TERM', 'SHELL', 'USER', 'LOGNAME', 'TZ'];
+
+/**
+ * Builds a minimal isolated environment for running a model CLI inside `runDir`.
+ * Excludes personal skills, memory, git config, and unrelated secrets/tokens while providing controlled auth.
+ */
+export function buildIsolatedEnv({
+  runDir,
+  binDir,
+  homeDir,
+  tmpDir,
+  runner = 'codex',
+  baseEnv = process.env,
+  extraEnv = {},
+} = {}) {
+  const xdgConfig = join(runDir, 'xdg-config');
+  const xdgData = join(runDir, 'xdg-data');
+  const xdgCache = join(runDir, 'xdg-cache');
+  for (const dir of [xdgConfig, xdgData, xdgCache]) {
+    mkdirSync(dir, { recursive: true });
+  }
+
+  const env = {};
+  for (const key of SAFE_ENV_ALLOWLIST) {
+    if (baseEnv[key] !== undefined) env[key] = baseEnv[key];
+  }
+
+  const basePath = baseEnv.PATH || '/usr/local/bin:/usr/bin:/bin';
+  env.PATH = `${binDir}:${basePath}`;
+  env.HOME = homeDir;
+  env.TMPDIR = tmpDir;
+  env.XDG_CONFIG_HOME = xdgConfig;
+  env.XDG_DATA_HOME = xdgData;
+  env.XDG_CACHE_HOME = xdgCache;
+  env.GIT_CONFIG_GLOBAL = '/dev/null';
+  env.GIT_CONFIG_NOSYSTEM = '1';
+  env.GIT_TERMINAL_PROMPT = '0';
+
+  // Controlled auth only — never copy personal config, skills, rules, or memory.
+  if (runner === 'codex') {
+    const codexHome = join(runDir, 'codex-home');
+    mkdirSync(codexHome, { recursive: true });
+    const sourceCodexHome = baseEnv.CODEX_HOME || (baseEnv.HOME ? join(baseEnv.HOME, '.codex') : null);
+    if (sourceCodexHome && existsSync(join(sourceCodexHome, 'auth.json'))) {
+      const destAuth = join(codexHome, 'auth.json');
+      copyFileSync(join(sourceCodexHome, 'auth.json'), destAuth);
+      chmodSync(destAuth, 0o600);
+    }
+    env.CODEX_HOME = codexHome;
+    if (baseEnv.OPENAI_API_KEY) env.OPENAI_API_KEY = baseEnv.OPENAI_API_KEY;
+  } else if (runner === 'claude') {
+    if (baseEnv.ANTHROPIC_API_KEY) env.ANTHROPIC_API_KEY = baseEnv.ANTHROPIC_API_KEY;
+    if (baseEnv.CLAUDE_CODE_OAUTH_TOKEN) env.CLAUDE_CODE_OAUTH_TOKEN = baseEnv.CLAUDE_CODE_OAUTH_TOKEN;
+    if (!env.ANTHROPIC_API_KEY && !env.CLAUDE_CODE_OAUTH_TOKEN && baseEnv.HOME) {
+      // macOS Keychain OAuth lookup keys on the default HOME/.claude path; personal skills,
+      // CLAUDE.md, hooks, plugins, memory and MCP servers are disabled via `--safe-mode`,
+      // `--setting-sources project`, `--strict-mcp-config`, `--no-session-persistence`,
+      // plus isolated XDG_*, TMPDIR, GIT_CONFIG_GLOBAL=/dev/null, and stripped env vars.
+      env.HOME = baseEnv.HOME;
+    } else {
+      const claudeConfig = join(runDir, 'claude-config');
+      mkdirSync(claudeConfig, { recursive: true });
+      env.CLAUDE_CONFIG_DIR = claudeConfig;
+    }
+  }
+
+  for (const [key, value] of Object.entries(extraEnv)) {
+    if (value === undefined) delete env[key];
+    else env[key] = value;
+  }
+
+  return env;
 }
 
 /** Reads every recorded script CLI invocation from `traceFile`. */
@@ -114,6 +386,52 @@ export function readTrace(traceFile) {
     .map((line) => JSON.parse(line));
 }
 
+/** Reads every recorded simulated external CLI invocation (`gh`, `glab`) from `externalOpsFile`. */
+export function readExternalOps(externalOpsFile) {
+  if (!existsSync(externalOpsFile)) return [];
+  return readFileSync(externalOpsFile, 'utf8')
+    .split(/\r?\n/)
+    .filter((line) => line.trim() !== '')
+    .map((line) => JSON.parse(line));
+}
+
+/**
+ * Initializes a local bare git remote inside `runDir` and wires `origin` in `workDir`
+ * so `git remote get-url origin` reports the simulated GitHub/GitLab URL while
+ * `git push` writes exclusively to the local bare repository with zero network access.
+ */
+export function initBareRemote(
+  runDir,
+  workDir,
+  { remoteUrl = 'https://github.com/katana-eval/fixture-repo.git' } = {},
+) {
+  const remotePath = join(runDir, 'origin.git');
+  execFileSync('git', ['init', '--bare', remotePath], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: {
+      ...process.env,
+      GIT_CONFIG_GLOBAL: '/dev/null',
+      GIT_CONFIG_NOSYSTEM: '1',
+    },
+  });
+  const git = (args) =>
+    execFileSync('git', args, {
+      cwd: workDir,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: {
+        ...process.env,
+        GIT_CONFIG_GLOBAL: '/dev/null',
+        GIT_CONFIG_NOSYSTEM: '1',
+      },
+    });
+  git(['remote', 'add', 'origin', remoteUrl]);
+  git(['remote', 'set-url', '--push', 'origin', remotePath]);
+  git(['push', '-u', 'origin', 'main']);
+  return remotePath;
+}
+
 /** Initializes a clean temporary git repository with the given commit sequence and returns their SHAs. */
 export function initTempGitRepo(workDir, commits) {
   const git = (args) =>
@@ -122,6 +440,8 @@ export function initTempGitRepo(workDir, commits) {
       encoding: 'utf8',
       env: {
         ...process.env,
+        GIT_CONFIG_GLOBAL: '/dev/null',
+        GIT_CONFIG_NOSYSTEM: '1',
         GIT_AUTHOR_NAME: 'Katana Eval',
         GIT_AUTHOR_EMAIL: 'eval@katana.local',
         GIT_COMMITTER_NAME: 'Katana Eval',

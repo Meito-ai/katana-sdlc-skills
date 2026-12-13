@@ -407,65 +407,82 @@ Testing splits into two seams:
 
 - **`npm test`** (`test/**/*.spec.js`) is 100% deterministic, fast, and offline with zero LLM calls. It
   runs in CI and verifies repo validators, shipped CLI scripts, structural skill contracts, and the eval
-  harness's own assertion/workspace logic (`test/eval/*.spec.js`).
+  harness's selector, fingerprinting cache, budget policy, isolation, and negative grader tests
+  (`test/eval/*.spec.js`).
 - **`npm run eval`** (`eval/cli.js`) is an opt-in behavioral eval harness kept strictly outside
-  `npm test`. It executes core headless skills (`triage-request`, `check-ready`, `reproduce-bug`, `review-change`,
-  `survey-area`, `draft-spec`, `triage-tech-design`, `draft-design`, `wsjf`, `verify-change`) inside isolated temporary workspaces against real fixture inputs — including all
-  `test/skills/fixtures/published-markdown/` fixtures — and verifies external behavior: exact routing
-  and readiness verdicts, exact last-line result termination (`done`, `done: <output>`, `blocked:
-  <reason>`, and strict 3-line `decision needed` blocks), inline returns vs. optional `output` file
-  writes, and traced CLI invocations of shipped scripts (`labels.mjs`, `ledger.mjs`, `wsjf.mjs`).
+  `npm test` and CI (no nightly model runs). It covers **all 16 published atomic skills** plus **3
+  end-to-end workflow journeys** (mandatory suite) and separate targeted diagnostics (`--suite
+  diagnostic`) inside isolated temporary workspaces with deterministic graders and simulated external
+  writes (`gh`/`glab` shims and local bare Git remotes).
 
-#### Environment and auth configuration
+#### Models, risk trials, budgets, and isolation
 
-- **Default runner (`claude`):** invokes `claude -p` in headless non-persistent print mode inside an
-  isolated temp directory. Requires `claude` on `PATH` and either an active `claude auth` login or
-  `ANTHROPIC_API_KEY` in the environment.
-- **Optional environment variables (overridable by CLI flags):**
-  - `EVAL_MODEL` / `--model <model>`: model alias or ID passed to `claude` (e.g. `sonnet`).
-  - `EVAL_MAX_BUDGET_USD` / `--max-budget-usd <amount>`: per-scenario spend cap for `claude`.
-  - `EVAL_TIMEOUT_MS` / `--timeout <ms>`: per-scenario timeout (default `180000`).
-  - `EVAL_RUNNER=command` + `EVAL_CMD` / `--runner command --cmd "<shell>"`: plug in any external CLI;
-    the harness pipes the scenario prompt to stdin and exposes `KATANA_EVAL_WORKDIR`,
-    `KATANA_EVAL_SKILL_DIR`, `KATANA_EVAL_IO_DIR`, and `KATANA_EVAL_RUN_DIR`.
+- **Local subscriptions first, pinned models only:** default policy runs Claude Code pinned to
+  `claude-sonnet-5-5` (primary) and Codex CLI pinned to `gpt-6.1-terra` (critical/compatibility),
+  recording resolved CLI and model versions. Flagship models and automatic upgrade aliases (`latest`,
+  `auto`, `opus`, bare `sonnet`) are rejected.
+- **Risk-based trial counts:** Standard = Sonnet × 1; High = Sonnet × 3; Critical = Sonnet × 3 and Terra
+  × 1. `--comprehensive` meets these counts with at least 1 trial on both models for every mandatory
+  case. Diagnostics (`--suite diagnostic`) allow up to 5 fresh attempts per variant.
+- **Budgets (API-equivalent estimates, tracked separately from direct API charges):**
+  - Routine PR: $0.25 target / $1.00 ceiling
+  - Significant change: $1.00 target / $2.50 ceiling
+  - Calibration pilot (`--pilot`): $2.50 target / $5.00 ceiling
+  - Comprehensive evaluation (`--comprehensive`): $8.00 target / $15.00 ceiling
+  - Monthly total (`.eval-cache/monthly-spend.json`, gitignored): $15.00 target / $25.00 ceiling
+  - Pre-run (`--plan` / `--dry-run`) and live ceiling checks stop with `incomplete` and list all
+    outstanding cases rather than silently dropping trials. Unknown costs stay `null` (never `$0`) and
+    flag the budget as unverifiable.
+- **Isolation:** every trial runs in a fresh session and fresh temp Git repo with isolated `HOME` (or
+  Claude `--safe-mode --setting-sources project --strict-mcp-config`), `TMPDIR`, `XDG_*`,
+  `GIT_CONFIG_GLOBAL=/dev/null`, stripped personal env vars, hidden graders, and simulated external
+  writes.
+- **Optional environment variables / CLI flags:**
+  - `--plan` / `--dry-run`: model-free execution plan (selection reasons, reused evidence, fresh trials
+    by model, estimated cost, remaining budgets).
+  - `--changed-since <ref>`: dependency-aware selection (skips version-only `package.json`/`apm.yml`
+    bumps, docs, and generated assets; follows shared deps; smoke suite for shared harness changes;
+    broader validation for execution-semantics edits).
+  - `--runner <policy|codex|claude|command>` / `EVAL_RUNNER`, `--model <pinned>` / `EVAL_MODEL`,
+    `--cmd <shell>` / `EVAL_CMD`, `--concurrency <1..8>`, `--timeout <ms>` / `EVAL_TIMEOUT_MS`,
+    `--fresh`, `--cache-dir`, `--budget-ledger`, `--report <path>`, `--keep-temp`.
 
-#### Pre-PR verification gate
+#### Pre-PR verification gate and PR evidence
 
-Behavioral evals are conditional on which evaluated atomic skills (`triage-request`, `check-ready`,
-`reproduce-bug`, `review-change`, `survey-area`, `draft-spec`, `triage-tech-design`, `draft-design`, `wsjf`,
-`verify-change`, or any skill listed by `npm run eval -- --list`) actually changed; full-suite evals
-(`npm run eval`) run strictly on demand.
+1. Before opening a PR, preview the plan with `npm run eval -- --changed-since origin/main --plan` and
+   run `npm run eval -- --changed-since origin/main`. When only version fields, docs, or generated
+   assets changed, `--changed-since` exits `0` with zero model calls.
+2. Exact SHA-256 content-fingerprint matches (covering all dependencies, harness files, isolation, risk
+   policy, model, CLI version, and runner config) may reuse complete passing evidence with provenance
+   (original commit, timestamp, trials). Unknown or changed inputs force fresh evaluation. Ordinary
+   version-only releases inherit valid PR evidence.
+3. Contract violations block without retry. Timeouts/provider errors retry at most once within budget,
+   preserving every attempt and reporting `inconclusive` separately from `pass`/`fail`. Subscription
+   usage/quota limits on a model short-circuit remaining trials for that model, record the skipped cases
+   without caching them, and are **non-blocking** (available models continue and exit code stays `0` when
+   no real failures or budget stops occurred; rerun when quota resets). Inconsistent outcomes must be
+   investigated before merging; a passing retry never erases a failure.
+4. Record the evaluation summary in the PR's `## Evidence` section via `visual-pr`: revisions, models
+   and resolved CLI versions, scenario and trial counts (fresh vs. reused), retries, estimated
+   consumption, any findings/fixes/reruns, and any quota-limited or outstanding cases.
 
-1. Before opening a PR, run `npm run eval -- --changed-since origin/main` (or `--skill <changed-skills>`).
-   When no files under an evaluated atomic skill or its wired fixtures changed (for example version
-   bumps, lockfile/marketplace refreshes, docs, or tooling), `--changed-since` exits `0` without
-   invoking a model.
-2. When refreshing an open PR after a rebase, version bump, or non-skill commit, run
-   `npm run eval -- --changed-since <last-evaluated-sha>`. If no evaluated skill files changed since
-   the last recorded eval commit, skip re-running and carry forward the prior eval summary and commit
-   SHA in the PR's `## Evidence` section via `visual-pr`.
-3. Record the pass/fail summary (model, scenario count, and any retried flake) in the PR's `## Evidence`
-   section via `visual-pr`. If an eval fails on a contract violation, fix the skill before opening the
-   PR. If `claude` auth or network access is unavailable in the environment, state that explicitly in
-   `## Evidence` rather than omitting the check.
-
-#### Running before and after prompt compression
+#### Common commands
 
 ```bash
-# List all scenarios without invoking a model
+# List scenarios or inspect the model-free execution plan (zero model calls)
 npm run eval -- --list
+npm run eval -- --changed-since origin/main --plan
 
-# Run evals only for skills/fixtures changed since origin/main (exits 0 with no LLM calls if none changed)
+# Run dependency-selected pre-PR evals (exits 0 with zero model calls on version/docs-only changes)
 npm run eval -- --changed-since origin/main
 
-# Capture a baseline before compressing or editing a skill
-npm run eval -- --skill check-ready,triage-request --report /tmp/eval-before.json
+# Run the 5-category calibration pilot on both models ($5 ceiling)
+npm run eval -- --pilot --report /tmp/eval-pilot.json
 
-# Re-run the same slice after prompt edits and compare pass/fail results
-npm run eval -- --skill check-ready,triage-request --report /tmp/eval-after.json
+# Run a fresh comprehensive audit across all 16 atomic skills and 3 journeys ($15 ceiling)
+npm run eval -- --comprehensive --concurrency 4 --report /tmp/eval-comprehensive.json
 
-# Run the full behavioral suite on demand, or a single scenario (keeping temp dirs on debugging)
-npm run eval
+# Run a single scenario (keeping temp dirs for debugging)
 npm run eval -- --scenario escaped-placeholder-blocked --keep-temp
 ```
 

@@ -14,3 +14,6 @@ apm_modules/
 
 # npm is used only for changesets (version bookkeeping); nothing is published.
 node_modules/
+
+# Local behavioral eval evidence cache and monthly spend ledger.
+.eval-cache/

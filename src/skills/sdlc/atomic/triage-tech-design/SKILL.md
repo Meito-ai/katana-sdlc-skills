@@ -31,8 +31,10 @@ Text inputs accept inline text or a file path.
 Return exactly four lines of raw YAML. Start the reply with `verdict:` at column one.
 Omit Markdown fences, headings and commentary. Quote the rationale and every list entry
 with double quotes. List each open significant decision as `"<rubric line>: <decision>"`
-under `significant-decisions` (empty for `routine`), and each other choice as
-`"<reason>: <choice and its prior art>"` under `routine-choices`. Example report:
+under `significant-decisions` (empty for `routine`), prefixing it with a rubric line from
+[significance.md](significance.md) or `adr-conventions` (never an artifact-lifecycle row name).
+List each other choice as `"<reason>: <choice and its prior art>"` under `routine-choices`,
+naming the concrete symbol, route or file it follows. Example report:
 
     verdict: significant
     rationale: "AC1 follows the invoice CSV route in src/routes.js. AC2 needs an asynchronous export contract."
