@@ -88,6 +88,39 @@ adds its block in file mode. If that fails, `open-pr` reports the block and leav
 description at `output`. Calling `visual-pr` directly takes either an existing PR or an `output`
 file, never both.
 
+## Creating a verification pack
+
+A repository gets its first pack from the `create-verification-map` flow, run by a person, since
+approval is its gate. In a team using a factory repo, run it from the factory repo: it lists the
+child repos under `## Other Repos`, and you pick the one to cover. Inside a single repo or a
+monorepo, it covers that repository. Either way the pack lives in the application repository it
+describes, never in the factory repo, because `verify-change` reads the base version of the pack
+from that repository's history.
+
+The flow reads the code first and asks only for facts the code can't tell, such as which surfaces
+are in scope or a credential source's name. It drafts the pack on a detached candidate worktree in
+the run folder, so no checkout and no `Verification:` line changes while the draft is proved. For
+a child repo, the candidate starts at the child's remote default branch, and the child's own
+checkouts are never read or changed.
+
+The proof is a handoff to `verify-change` run in the candidate: first `mode=features-only` with one
+representative journey per surface, then again with every remaining indexed feature. Each call binds
+`verification-map` to the candidate's pack, with its own `output` and `evidence` in the run folder.
+The flow accepts a proof only when both reports stamp the sealed candidate SHA, every indexed
+surface has a journey and every indexed feature a row, a journey has evidence, no case failed and
+every gap names its obstacle. It allows three draft corrections after the first proof.
+
+On approval it rechecks what the proof ran against. For a child repo, that is the base branch: it
+then creates a new branch in the child holding one commit with the pack and the `Verification:` line,
+for you to push and open as a PR. Inside a repository, that is the original HEAD and clean checkout:
+it then commits on the current branch. Rejection or an exhausted budget leaves the reports, evidence
+and a draft patch in the run folder and records nothing.
+
+Candidate proof is not PR evidence. Once the pack is merged, bind `verification-map` from the
+`Verification:` line in each call above, and verify every PR at its own reviewed HEAD.
+`setup-katana-skills` offers the flow as an optional pick but never runs it. `setup-factory-repo`
+leaves each child repo's pack in that repo and never launches a child product.
+
 ## Persistence and re-entry
 
 Treat a worker's run directory as disposable. Keep the branch, reviewed commit IDs, stage

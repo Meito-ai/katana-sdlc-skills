@@ -270,6 +270,34 @@ dependencies:
   local_path: ./src/skills/clone-code-repos
   content_hash: sha256:c233f3e9dcc1964a5d0aed5f07c05920fd4f4f1263ad4ced151459e7fde3103e
   is_dev: true
+- repo_url: _local/create-verification-map
+  name: create-verification-map
+  version: unknown
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/create-verification-map
+  - .agents/skills/create-verification-map/LICENSE-cursor-plugins
+  - .agents/skills/create-verification-map/SKILL.md
+  - .agents/skills/create-verification-map/factory.md
+  - .agents/skills/create-verification-map/scripts/candidate.mjs
+  - .claude/skills/create-verification-map
+  - .claude/skills/create-verification-map/LICENSE-cursor-plugins
+  - .claude/skills/create-verification-map/SKILL.md
+  - .claude/skills/create-verification-map/factory.md
+  - .claude/skills/create-verification-map/scripts/candidate.mjs
+  deployed_file_hashes:
+    .agents/skills/create-verification-map/LICENSE-cursor-plugins: sha256:45e657c9abbd78d129019561b81e6f12011d416e5c6361c2aa18d61e5efc077b
+    .agents/skills/create-verification-map/SKILL.md: sha256:fba21b5aa00ef65fc17c8e5e1f72527d78423580ceca28faca5e6b0ec6a8921b
+    .agents/skills/create-verification-map/factory.md: sha256:09575e3727c373a070d1ecea73c8816bc4eb433bf8852908d7ebcd0a7fb32ab5
+    .agents/skills/create-verification-map/scripts/candidate.mjs: sha256:e49daa5d911c86b77831b5e7c8e27308ea346dd9ab985510c07d71d4aef874a2
+    .claude/skills/create-verification-map/LICENSE-cursor-plugins: sha256:45e657c9abbd78d129019561b81e6f12011d416e5c6361c2aa18d61e5efc077b
+    .claude/skills/create-verification-map/SKILL.md: sha256:fba21b5aa00ef65fc17c8e5e1f72527d78423580ceca28faca5e6b0ec6a8921b
+    .claude/skills/create-verification-map/factory.md: sha256:09575e3727c373a070d1ecea73c8816bc4eb433bf8852908d7ebcd0a7fb32ab5
+    .claude/skills/create-verification-map/scripts/candidate.mjs: sha256:e49daa5d911c86b77831b5e7c8e27308ea346dd9ab985510c07d71d4aef874a2
+  source: local
+  local_path: ./src/skills/sdlc/flows/create-verification-map
+  content_hash: sha256:f0935c80db805bb03e63780bf4bfb16ef56309fd2cb808d165b6b4d11d302dc6
+  is_dev: true
 - repo_url: _local/draft-design
   name: draft-design
   version: 0.16.3
@@ -721,7 +749,7 @@ dependencies:
   - .claude/skills/setup-factory-repo/scripts/inventory.mjs
   deployed_file_hashes:
     .agents/skills/setup-factory-repo/LICENSE-mattpocock-skills: sha256:f9776409d2cfebb8358932b8eb1f10f13318ae9f2ac32711ff98a9ef8313420d
-    .agents/skills/setup-factory-repo/SKILL.md: sha256:078c8d67b27d47cb4cd9f9a074f6b6caab793a4989ed4c461e57b97dfd878cc9
+    .agents/skills/setup-factory-repo/SKILL.md: sha256:b44f8c3f0115853d5f34f11dddfc2c6d592eaeeac0b6459db873d0e0d894d927
     .agents/skills/setup-factory-repo/agents-md-template.md: sha256:577a4ce0927ba5007f76bfcce8a242c49d54a619fc1e58ff03cacf400e3a6e83
     .agents/skills/setup-factory-repo/apm-manifest.md: sha256:d6210d814904528e54bda846188a6cddae26332e06c1a4f97a0810aeb4063827
     .agents/skills/setup-factory-repo/area-pointers.md: sha256:86ac2b00e41cbe9989fa2123be6b789171cd05e262551815c37d50992808891f
@@ -729,7 +757,7 @@ dependencies:
     .agents/skills/setup-factory-repo/interview.md: sha256:9921077e164d1c3cf0a1b41c6e63a698af05617f5dc52afcc4569cc9fc3e9de6
     .agents/skills/setup-factory-repo/scripts/inventory.mjs: sha256:b6933b55fceccc6abf8f5ed4e28bed367292a08e441a60c3a58f81fb395cc2e1
     .claude/skills/setup-factory-repo/LICENSE-mattpocock-skills: sha256:f9776409d2cfebb8358932b8eb1f10f13318ae9f2ac32711ff98a9ef8313420d
-    .claude/skills/setup-factory-repo/SKILL.md: sha256:078c8d67b27d47cb4cd9f9a074f6b6caab793a4989ed4c461e57b97dfd878cc9
+    .claude/skills/setup-factory-repo/SKILL.md: sha256:b44f8c3f0115853d5f34f11dddfc2c6d592eaeeac0b6459db873d0e0d894d927
     .claude/skills/setup-factory-repo/agents-md-template.md: sha256:577a4ce0927ba5007f76bfcce8a242c49d54a619fc1e58ff03cacf400e3a6e83
     .claude/skills/setup-factory-repo/apm-manifest.md: sha256:d6210d814904528e54bda846188a6cddae26332e06c1a4f97a0810aeb4063827
     .claude/skills/setup-factory-repo/area-pointers.md: sha256:86ac2b00e41cbe9989fa2123be6b789171cd05e262551815c37d50992808891f
@@ -738,7 +766,7 @@ dependencies:
     .claude/skills/setup-factory-repo/scripts/inventory.mjs: sha256:b6933b55fceccc6abf8f5ed4e28bed367292a08e441a60c3a58f81fb395cc2e1
   source: local
   local_path: ./src/skills/setup-factory-repo
-  content_hash: sha256:8285c31ca19a6a98c187334f847969d0dc77797afe886596ddd139d387f2359e
+  content_hash: sha256:6d83afa8879a60d2299f9ac581932b8f3a09470b67050e130314a3c73ac1bb61
   is_dev: true
 - repo_url: _local/setup-katana-skills
   name: setup-katana-skills
@@ -764,25 +792,25 @@ dependencies:
   - .claude/skills/setup-katana-skills/upstream-pins.md
   - .claude/skills/setup-katana-skills/visual-pr.md
   deployed_file_hashes:
-    .agents/skills/setup-katana-skills/SKILL.md: sha256:48ae4dcaa8f6226f234f8f4a9f76f77b527d5889f54f728fe4f9cdb6d3c108c1
-    .agents/skills/setup-katana-skills/agents-block.md: sha256:9f8d925df3add4786798786b70400f132f5daaf8fa115bebced55526259112fe
+    .agents/skills/setup-katana-skills/SKILL.md: sha256:0f0c56dcb13422111dc8b6030a47acbda07c2df38a0962b167a44b23760d45cf
+    .agents/skills/setup-katana-skills/agents-block.md: sha256:0693e00a01eb67147d19e1d0f66b029c28fbdaa3658413156d7509d11d9ed2d5
     .agents/skills/setup-katana-skills/bare-clone.md: sha256:9ced521539d6fed3fc2bee5e7076a935e1a44528d3b3548c93c6707e1497498d
     .agents/skills/setup-katana-skills/migrations.md: sha256:a4cf2a6d4197f44ea0274f1dc8f0452a246ec48de66194291d1745ba0e2a1bf7
-    .agents/skills/setup-katana-skills/skills.md: sha256:645413807b6c4edea9845be1e1f94dc4fd8ddfa3b896a34f3493247b423ab085
+    .agents/skills/setup-katana-skills/skills.md: sha256:bdaefbb6b7ddd16ab2af287938749d99b8553fa185c4df47bd210192d096e0c5
     .agents/skills/setup-katana-skills/tracker.md: sha256:8ed2d979bfed973f4a95b54a024607fcbac60cb46d8257239b790c8fd352dbd2
     .agents/skills/setup-katana-skills/upstream-pins.md: sha256:56db210c11439a511f758a09794752e5dcc02b891c6c3f44b9f04d0c7f2546c5
     .agents/skills/setup-katana-skills/visual-pr.md: sha256:36f800a42c0fb45c15d5014417b3e3591189b67565c6c427ad96c873d4092859
-    .claude/skills/setup-katana-skills/SKILL.md: sha256:48ae4dcaa8f6226f234f8f4a9f76f77b527d5889f54f728fe4f9cdb6d3c108c1
-    .claude/skills/setup-katana-skills/agents-block.md: sha256:9f8d925df3add4786798786b70400f132f5daaf8fa115bebced55526259112fe
+    .claude/skills/setup-katana-skills/SKILL.md: sha256:0f0c56dcb13422111dc8b6030a47acbda07c2df38a0962b167a44b23760d45cf
+    .claude/skills/setup-katana-skills/agents-block.md: sha256:0693e00a01eb67147d19e1d0f66b029c28fbdaa3658413156d7509d11d9ed2d5
     .claude/skills/setup-katana-skills/bare-clone.md: sha256:9ced521539d6fed3fc2bee5e7076a935e1a44528d3b3548c93c6707e1497498d
     .claude/skills/setup-katana-skills/migrations.md: sha256:a4cf2a6d4197f44ea0274f1dc8f0452a246ec48de66194291d1745ba0e2a1bf7
-    .claude/skills/setup-katana-skills/skills.md: sha256:645413807b6c4edea9845be1e1f94dc4fd8ddfa3b896a34f3493247b423ab085
+    .claude/skills/setup-katana-skills/skills.md: sha256:bdaefbb6b7ddd16ab2af287938749d99b8553fa185c4df47bd210192d096e0c5
     .claude/skills/setup-katana-skills/tracker.md: sha256:8ed2d979bfed973f4a95b54a024607fcbac60cb46d8257239b790c8fd352dbd2
     .claude/skills/setup-katana-skills/upstream-pins.md: sha256:56db210c11439a511f758a09794752e5dcc02b891c6c3f44b9f04d0c7f2546c5
     .claude/skills/setup-katana-skills/visual-pr.md: sha256:36f800a42c0fb45c15d5014417b3e3591189b67565c6c427ad96c873d4092859
   source: local
   local_path: ./src/skills/setup-katana-skills
-  content_hash: sha256:086ce000140319a53e4100c32c539bda40cf15fa32727618e552964c3e7dc136
+  content_hash: sha256:86f79e62bfc95ddf243639a2080f1060bff063dd14c486ead8ca8089b06ada92
   is_dev: true
 - repo_url: _local/slice-spec
   name: slice-spec
@@ -2094,6 +2122,51 @@ deployments:
   content_hash: sha256:edebc9e4fcfe102114012575eaa9600b9b5fd08c311664f389c36e7bc717740f
 - kind: project-relative
   target: agent-skills
+  value: .agents/skills/create-verification-map
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/flows/create-verification-map
+  active_owner: ./src/skills/sdlc/flows/create-verification-map
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/create-verification-map/LICENSE-cursor-plugins
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/flows/create-verification-map
+  active_owner: ./src/skills/sdlc/flows/create-verification-map
+  content_hash: sha256:45e657c9abbd78d129019561b81e6f12011d416e5c6361c2aa18d61e5efc077b
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/create-verification-map/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/flows/create-verification-map
+  active_owner: ./src/skills/sdlc/flows/create-verification-map
+  content_hash: sha256:fba21b5aa00ef65fc17c8e5e1f72527d78423580ceca28faca5e6b0ec6a8921b
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/create-verification-map/factory.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/flows/create-verification-map
+  active_owner: ./src/skills/sdlc/flows/create-verification-map
+  content_hash: sha256:09575e3727c373a070d1ecea73c8816bc4eb433bf8852908d7ebcd0a7fb32ab5
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/create-verification-map/scripts/candidate.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/flows/create-verification-map
+  active_owner: ./src/skills/sdlc/flows/create-verification-map
+  content_hash: sha256:e49daa5d911c86b77831b5e7c8e27308ea346dd9ab985510c07d71d4aef874a2
+- kind: project-relative
+  target: agent-skills
   value: .agents/skills/diagnosing-bugs
   runtime: null
   scope: project
@@ -3117,7 +3190,7 @@ deployments:
   owners:
   - ./src/skills/setup-factory-repo
   active_owner: ./src/skills/setup-factory-repo
-  content_hash: sha256:078c8d67b27d47cb4cd9f9a074f6b6caab793a4989ed4c461e57b97dfd878cc9
+  content_hash: sha256:b44f8c3f0115853d5f34f11dddfc2c6d592eaeeac0b6459db873d0e0d894d927
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/setup-factory-repo/agents-md-template.md
@@ -3189,7 +3262,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:48ae4dcaa8f6226f234f8f4a9f76f77b527d5889f54f728fe4f9cdb6d3c108c1
+  content_hash: sha256:0f0c56dcb13422111dc8b6030a47acbda07c2df38a0962b167a44b23760d45cf
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/setup-katana-skills/agents-block.md
@@ -3198,7 +3271,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:9f8d925df3add4786798786b70400f132f5daaf8fa115bebced55526259112fe
+  content_hash: sha256:0693e00a01eb67147d19e1d0f66b029c28fbdaa3658413156d7509d11d9ed2d5
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/setup-katana-skills/bare-clone.md
@@ -3225,7 +3298,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:645413807b6c4edea9845be1e1f94dc4fd8ddfa3b896a34f3493247b423ab085
+  content_hash: sha256:bdaefbb6b7ddd16ab2af287938749d99b8553fa185c4df47bd210192d096e0c5
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/setup-katana-skills/tracker.md
@@ -4290,6 +4363,51 @@ deployments:
   content_hash: sha256:edebc9e4fcfe102114012575eaa9600b9b5fd08c311664f389c36e7bc717740f
 - kind: project-relative
   target: claude
+  value: .claude/skills/create-verification-map
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/flows/create-verification-map
+  active_owner: ./src/skills/sdlc/flows/create-verification-map
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/create-verification-map/LICENSE-cursor-plugins
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/flows/create-verification-map
+  active_owner: ./src/skills/sdlc/flows/create-verification-map
+  content_hash: sha256:45e657c9abbd78d129019561b81e6f12011d416e5c6361c2aa18d61e5efc077b
+- kind: project-relative
+  target: claude
+  value: .claude/skills/create-verification-map/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/flows/create-verification-map
+  active_owner: ./src/skills/sdlc/flows/create-verification-map
+  content_hash: sha256:fba21b5aa00ef65fc17c8e5e1f72527d78423580ceca28faca5e6b0ec6a8921b
+- kind: project-relative
+  target: claude
+  value: .claude/skills/create-verification-map/factory.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/flows/create-verification-map
+  active_owner: ./src/skills/sdlc/flows/create-verification-map
+  content_hash: sha256:09575e3727c373a070d1ecea73c8816bc4eb433bf8852908d7ebcd0a7fb32ab5
+- kind: project-relative
+  target: claude
+  value: .claude/skills/create-verification-map/scripts/candidate.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/flows/create-verification-map
+  active_owner: ./src/skills/sdlc/flows/create-verification-map
+  content_hash: sha256:e49daa5d911c86b77831b5e7c8e27308ea346dd9ab985510c07d71d4aef874a2
+- kind: project-relative
+  target: claude
   value: .claude/skills/diagnosing-bugs
   runtime: null
   scope: project
@@ -5313,7 +5431,7 @@ deployments:
   owners:
   - ./src/skills/setup-factory-repo
   active_owner: ./src/skills/setup-factory-repo
-  content_hash: sha256:078c8d67b27d47cb4cd9f9a074f6b6caab793a4989ed4c461e57b97dfd878cc9
+  content_hash: sha256:b44f8c3f0115853d5f34f11dddfc2c6d592eaeeac0b6459db873d0e0d894d927
 - kind: project-relative
   target: claude
   value: .claude/skills/setup-factory-repo/agents-md-template.md
@@ -5385,7 +5503,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:48ae4dcaa8f6226f234f8f4a9f76f77b527d5889f54f728fe4f9cdb6d3c108c1
+  content_hash: sha256:0f0c56dcb13422111dc8b6030a47acbda07c2df38a0962b167a44b23760d45cf
 - kind: project-relative
   target: claude
   value: .claude/skills/setup-katana-skills/agents-block.md
@@ -5394,7 +5512,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:9f8d925df3add4786798786b70400f132f5daaf8fa115bebced55526259112fe
+  content_hash: sha256:0693e00a01eb67147d19e1d0f66b029c28fbdaa3658413156d7509d11d9ed2d5
 - kind: project-relative
   target: claude
   value: .claude/skills/setup-katana-skills/bare-clone.md
@@ -5421,7 +5539,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:645413807b6c4edea9845be1e1f94dc4fd8ddfa3b896a34f3493247b423ab085
+  content_hash: sha256:bdaefbb6b7ddd16ab2af287938749d99b8553fa185c4df47bd210192d096e0c5
 - kind: project-relative
   target: claude
   value: .claude/skills/setup-katana-skills/tracker.md

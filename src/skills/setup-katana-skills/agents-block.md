@@ -11,12 +11,17 @@ it: the skills record their lines there.
 | `### Issue tracker` | `issue-tracker` |
 | `### WSJF` | `wsjf` |
 | `### Backlog items` | `build-up-spec`, `tech-design`, `slice-spec`, `bug-intake`, `intake` |
-| `### Implementation` | `implement-issue`, `verify-change` or `tech-design` with a formal model setting |
+| `### Implementation` | `implement-issue`, `verify-change`, `create-verification-map`, `tech-design` with a formal model setting, or an existing `Verification:` line |
 | `### PR descriptions` | `visual-pr` |
 
 A line that only names a model-invoked skill does not belong here: its description already does that.
-The `/build-up-spec`, `/tech-design`, `/bug-intake` and `/intake` lines stay because those skills are user-invoked, so the block
-is the agent's only pointer to them.
+The `/build-up-spec`, `/tech-design`, `/bug-intake`, `/intake` and `/create-verification-map` lines stay because those skills
+are user-invoked, so the block is the agent's only pointer to them.
+
+`{{verification}}` is the existing `Verification:` line's value, verbatim: a custom path or `none` survives a
+rewrite. Setup never adds the line itself; `create-verification-map` writes it once the user approves a pack.
+The repo has **no pack yet** when it has no `Verification:` line, or one naming a directory without a
+`README.md`; `none` is an opt-out, not a missing pack.
 
 Fill every `{{...}}` (a `<...>` is literal text; keep it). Drop a line marked `[if ...]` when its
 condition is false, and strip the marker when it is true.
@@ -75,6 +80,8 @@ Retire a branch only with the `branch-shutdown` skill, run from the `{{default-b
 [if e2e] E2E: {{e2e}}.
 [if mutation] Mutation: {{mutation}}.
 [if formal model] Formal model: {{formal-model}}.
+[if verification] Verification: {{verification}}
+[if create-verification-map, and no pack yet] Give this repo its first verification pack with `/create-verification-map`.
 
 ### PR descriptions
 
