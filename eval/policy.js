@@ -99,7 +99,7 @@ export function resolveTrialMatrix({ risk = 'standard', mode = 'standard', diagn
 
   if (runner && runner !== 'policy') {
     const sel = validateModelSelection({ runner, model });
-    const trials = risk === 'standard' ? 1 : 3;
+    const trials = runner === 'claude' ? 1 : risk === 'standard' ? 1 : 3;
     return [{ ...sel, trials }];
   }
 

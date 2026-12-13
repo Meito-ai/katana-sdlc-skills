@@ -82,14 +82,13 @@ export function buildCodexArgs({
     '--ignore-user-config',
     '--ignore-rules',
     '--skip-git-repo-check',
-    '--sandbox',
-    sandbox,
-    '--cd',
-    workDir,
-    '--add-dir',
-    runDir,
-    '--json',
   ];
+  if (sandbox === 'danger-full-access') {
+    args.push('--dangerously-bypass-approvals-and-sandbox');
+  } else {
+    args.push('--sandbox', sandbox);
+  }
+  args.push('--cd', workDir, '--add-dir', runDir, '--json');
   const disableSubagents =
     Array.isArray(disallowedTools) &&
     disallowedTools.some((tool) => tool === 'Agent' || tool === 'Task');

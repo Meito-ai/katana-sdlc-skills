@@ -71,7 +71,7 @@ Ends with exactly one result on the last line of its reply.
 - `decision needed`: the build needs a significant unsettled choice (step 3), contradicts an
   approved decision, or a go-ahead bug's regression test passes before any fix (name the
   unreproduced behaviour). Commits stay. Reply with that change, ending with this exact
-  contiguous 3-line block (` - ` between option and reason):
+  contiguous 3-line block (repeat one option verbatim, then ` - ` and the reason):
 
   ```
   Options: <option A> | <option B>

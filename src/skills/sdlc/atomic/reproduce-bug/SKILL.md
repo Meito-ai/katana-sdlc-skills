@@ -83,8 +83,9 @@ Return the [report](#report) and, when the outcome is not `confirmed`, the
 
 ## Report
 
-The first line names the outcome: `Reproduction: confirmed`, `Reproduction: not run`,
-`Reproduction: insufficient detail` or `Reproduction: failed`. Then its evidence:
+Begin the report — and the inline reply, even when `output` is passed — with line 1 naming the
+outcome: `Reproduction: confirmed`, `Reproduction: not run`, `Reproduction: insufficient detail` or
+`Reproduction: failed`. Then its evidence:
 
 - **Confirmed**: the observed output against the expected one, and the **code path**: the entry point
   and the interface where the wrong behaviour first shows.
