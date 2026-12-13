@@ -197,7 +197,7 @@ dependencies:
   deployed_file_hashes:
     .agents/skills/build-up-spec/LICENSE-mattpocock-skills: sha256:729282b48ff8ce392646538eaa4a96e574d30da645fefef0fe0070d606782e29
     .agents/skills/build-up-spec/SKILL.md: sha256:92cd16400c6bc055aaefa28bd3b36025f259a2d534ddbbfc136e51151b1fe1e9
-    .agents/skills/build-up-spec/apm.yml: sha256:9b6a5736cf913be91af61f94613665471d64c2478518b7c067eee260be3a13bb
+    .agents/skills/build-up-spec/apm.yml: sha256:9c7e56516eb503e1f8a6d7973e400cd241affe3b304e719bcf0b0dc358b4deeb
     .agents/skills/build-up-spec/branches.md: sha256:a63620f517d9406b5c6ae63517f224b3f89f07e8e1fa9fd6ca2c3802cc1e12e1
     .agents/skills/build-up-spec/deferred.md: sha256:0e540b8cf6cfa1835fbcb7007744ce303fd3b3b2f51edd88c144a388cf7344bd
     .agents/skills/build-up-spec/duplicates.md: sha256:659474cc2986d08257584057ab4aff51e75f318fccfc96410d420b0c5e739f97
@@ -210,7 +210,7 @@ dependencies:
     .agents/skills/build-up-spec/wontfix.md: sha256:b567053aca9a9cc6c5a0044455d98b6596ad15ea1a5dc022bfd4d33606a15b6b
     .claude/skills/build-up-spec/LICENSE-mattpocock-skills: sha256:729282b48ff8ce392646538eaa4a96e574d30da645fefef0fe0070d606782e29
     .claude/skills/build-up-spec/SKILL.md: sha256:92cd16400c6bc055aaefa28bd3b36025f259a2d534ddbbfc136e51151b1fe1e9
-    .claude/skills/build-up-spec/apm.yml: sha256:9b6a5736cf913be91af61f94613665471d64c2478518b7c067eee260be3a13bb
+    .claude/skills/build-up-spec/apm.yml: sha256:9c7e56516eb503e1f8a6d7973e400cd241affe3b304e719bcf0b0dc358b4deeb
     .claude/skills/build-up-spec/branches.md: sha256:a63620f517d9406b5c6ae63517f224b3f89f07e8e1fa9fd6ca2c3802cc1e12e1
     .claude/skills/build-up-spec/deferred.md: sha256:0e540b8cf6cfa1835fbcb7007744ce303fd3b3b2f51edd88c144a388cf7344bd
     .claude/skills/build-up-spec/duplicates.md: sha256:659474cc2986d08257584057ab4aff51e75f318fccfc96410d420b0c5e739f97
@@ -223,7 +223,7 @@ dependencies:
     .claude/skills/build-up-spec/wontfix.md: sha256:b567053aca9a9cc6c5a0044455d98b6596ad15ea1a5dc022bfd4d33606a15b6b
   source: local
   local_path: ./src/skills/sdlc/flows/build-up-spec
-  content_hash: sha256:0b3154743ca6b65190beb320cf1b1291b1d0d9803dc1fbe8db518d8032a1c202
+  content_hash: sha256:8b120843ae973042e5a40aeb64529edbf2693f59e272a37dbf8e7d330c4da6b3
   is_dev: true
   declared_license: MIT
 - repo_url: _local/check-ready
@@ -317,18 +317,18 @@ dependencies:
   - .claude/skills/draft-design/model.md
   deployed_file_hashes:
     .agents/skills/draft-design/SKILL.md: sha256:15a6f201bef4eb9dc2549ec956197912a004277e71198d930d75f9403ad9a4de
-    .agents/skills/draft-design/apm.yml: sha256:a2d008fe501bda18d4d50c5d4bd0315fcc21f4e481c783ff6295e3d0121648ae
+    .agents/skills/draft-design/apm.yml: sha256:7bc038ccc2eac091c435a8ce7bd8e137384506ace85c70825337da3f550af5fc
     .agents/skills/draft-design/coupling.md: sha256:961d20086fc8bb3eeb20686f2c239f12b9c6de287fa56d591c08030a40a2400f
     .agents/skills/draft-design/lifecycle.md: sha256:7ab310069f502cb372e187e391cab239e1cececadc40ea4ba1326e895b7b22d2
     .agents/skills/draft-design/model.md: sha256:d12e23eacbc614986a505f2e2a70c6945dc60a7f4051f23953f17b9e35c4707b
     .claude/skills/draft-design/SKILL.md: sha256:15a6f201bef4eb9dc2549ec956197912a004277e71198d930d75f9403ad9a4de
-    .claude/skills/draft-design/apm.yml: sha256:a2d008fe501bda18d4d50c5d4bd0315fcc21f4e481c783ff6295e3d0121648ae
+    .claude/skills/draft-design/apm.yml: sha256:7bc038ccc2eac091c435a8ce7bd8e137384506ace85c70825337da3f550af5fc
     .claude/skills/draft-design/coupling.md: sha256:961d20086fc8bb3eeb20686f2c239f12b9c6de287fa56d591c08030a40a2400f
     .claude/skills/draft-design/lifecycle.md: sha256:7ab310069f502cb372e187e391cab239e1cececadc40ea4ba1326e895b7b22d2
     .claude/skills/draft-design/model.md: sha256:d12e23eacbc614986a505f2e2a70c6945dc60a7f4051f23953f17b9e35c4707b
   source: local
   local_path: ./src/skills/sdlc/atomic/draft-design
-  content_hash: sha256:ac0183e517dbef4d840aa223ab4e00391706febc4f77e7182ccab0dc00bdff95
+  content_hash: sha256:8b834cbe1857cb682c8f612418e5426ca57cdccecc83160c70571d56073b4e74
   is_dev: true
   declared_license: MIT
 - repo_url: _local/draft-slices
