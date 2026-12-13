@@ -12,6 +12,14 @@ Epic: <epic link> · Spec: <PRD link> · Covers: R2, R5
 ## Current behaviour
 <status quo making each AC false>
 
+## Repository scope
+Home: <factory repo>
+
+| Repo | Role | Evidence | ADRs |
+|---|---|---|---|
+| <repo> | target | item: <what the item changes there> (R2) | ADR-<n> (<owning repo>) |
+| <repo> | dependency | code: <module> calls <interface>; map: <feature-id> | none |
+
 ## Key interfaces
 - `<TypeName>`: <change and why>
 - `<functionName()>`: <before -> after>
@@ -42,6 +50,8 @@ Epic: <epic link> · Spec: <PRD link> · Covers: R2, R5
 ## Sections
 
 - **First line**: epic issues only; without a PRD, keep only `Epic:` (omit `Spec:` and `Covers:`).
+- **Repository scope**: only when `area-notes`, `slice`, `parent-prd` or `current` carry one; see
+  [scope.md](scope.md).
 - **Key interfaces**: omit if none; `[add key interfaces]` when deferred.
 - **Coupling**: one line per cross-module integration, or `none` when drafted; omit when deferred.
 - **Artifact lifecycle**: one nine-row table per durable artifact, or `none` when drafted; omit when deferred.

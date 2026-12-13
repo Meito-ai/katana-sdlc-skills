@@ -88,7 +88,8 @@ Last line of the reply is exactly one result:
    [issue-template.md](issue-template.md) in glossary terms from `area-notes`: append `· Covers: <Rs>` to
    `links`; cite every covered `R` (`AC2 (R5)`); assign next free `R` number for new behaviour absent from
    `parent-prd` (log as amendment); prefactoring slices state `(guard)` criteria + observable unblocking
-   change; list excluded sibling slices in `## Out of scope`.
+   change; list excluded sibling slices in `## Out of scope`. When an input carries
+   `## Repository scope`, carry it per [scope.md](scope.md).
 3. **Design.** Follow exactly one instruction from the caller. Multiple sources (including a
    `design` port alongside deferral or context) end `blocked: conflicting design inputs`.
    - `deferred=yes`: write placeholders (`[add key interfaces]` or `[add implementation decisions]`,

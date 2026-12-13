@@ -362,6 +362,7 @@ dependencies:
   - .agents/skills/draft-spec/ears.md
   - .agents/skills/draft-spec/epic.md
   - .agents/skills/draft-spec/issue-template.md
+  - .agents/skills/draft-spec/scope.md
   - .agents/skills/draft-spec/scripts/labels.mjs
   - .agents/skills/draft-spec/severity.md
   - .agents/skills/draft-spec/templates.md
@@ -371,29 +372,32 @@ dependencies:
   - .claude/skills/draft-spec/ears.md
   - .claude/skills/draft-spec/epic.md
   - .claude/skills/draft-spec/issue-template.md
+  - .claude/skills/draft-spec/scope.md
   - .claude/skills/draft-spec/scripts/labels.mjs
   - .claude/skills/draft-spec/severity.md
   - .claude/skills/draft-spec/templates.md
   deployed_file_hashes:
-    .agents/skills/draft-spec/SKILL.md: sha256:c4ede631dbee5582dc3653d41ce27e465a5a75d104c0af9c49305d956e46cb17
+    .agents/skills/draft-spec/SKILL.md: sha256:756ceb8ca965f0b9edbabc2248c841a88e24cea7e58da1713fb3b6776895b28f
     .agents/skills/draft-spec/bug.md: sha256:c09656bf77fdb9a52ef64f1f28fa2085cd269b49d9ab8b8e8ccc1eeffbefc3d8
     .agents/skills/draft-spec/ears.md: sha256:2c0b9cc4dcc76423d29df737e260f955a326c43fe0738083df3b781122e87aee
     .agents/skills/draft-spec/epic.md: sha256:70ae8220778b153062d210049a0d400a50eadf65769a33fb6eb4c4e5315222c8
-    .agents/skills/draft-spec/issue-template.md: sha256:a7810b3855f0be2a6addc8be6e1f143cbff8d676e665bfae5e6b104fcec041f3
+    .agents/skills/draft-spec/issue-template.md: sha256:8316be8d8d50937aa4de06d4b6e36025d36ff2929fe22c867dbc5042892d5746
+    .agents/skills/draft-spec/scope.md: sha256:7ca91d461c96066642662444e69ad906a24c3d89c48c72aa30c33e09c077d0b9
     .agents/skills/draft-spec/scripts/labels.mjs: sha256:3cd0eb204af369b70f98f7f448f05a8e2f85ca4c1be7f5910752022569448c6c
     .agents/skills/draft-spec/severity.md: sha256:944161a3f06d4b766bb3a1995459ea8266f8fe2f8634d723a3a6dce9b19193ad
-    .agents/skills/draft-spec/templates.md: sha256:c0da6c05885b06fdfd6117173ab85ff548d8a96a54d706065bcad16833e42fee
-    .claude/skills/draft-spec/SKILL.md: sha256:c4ede631dbee5582dc3653d41ce27e465a5a75d104c0af9c49305d956e46cb17
+    .agents/skills/draft-spec/templates.md: sha256:b2bf1387c8fca1eb32932e3aa2d787a5e9954d125d43a95e9c921c33eed5881d
+    .claude/skills/draft-spec/SKILL.md: sha256:756ceb8ca965f0b9edbabc2248c841a88e24cea7e58da1713fb3b6776895b28f
     .claude/skills/draft-spec/bug.md: sha256:c09656bf77fdb9a52ef64f1f28fa2085cd269b49d9ab8b8e8ccc1eeffbefc3d8
     .claude/skills/draft-spec/ears.md: sha256:2c0b9cc4dcc76423d29df737e260f955a326c43fe0738083df3b781122e87aee
     .claude/skills/draft-spec/epic.md: sha256:70ae8220778b153062d210049a0d400a50eadf65769a33fb6eb4c4e5315222c8
-    .claude/skills/draft-spec/issue-template.md: sha256:a7810b3855f0be2a6addc8be6e1f143cbff8d676e665bfae5e6b104fcec041f3
+    .claude/skills/draft-spec/issue-template.md: sha256:8316be8d8d50937aa4de06d4b6e36025d36ff2929fe22c867dbc5042892d5746
+    .claude/skills/draft-spec/scope.md: sha256:7ca91d461c96066642662444e69ad906a24c3d89c48c72aa30c33e09c077d0b9
     .claude/skills/draft-spec/scripts/labels.mjs: sha256:3cd0eb204af369b70f98f7f448f05a8e2f85ca4c1be7f5910752022569448c6c
     .claude/skills/draft-spec/severity.md: sha256:944161a3f06d4b766bb3a1995459ea8266f8fe2f8634d723a3a6dce9b19193ad
-    .claude/skills/draft-spec/templates.md: sha256:c0da6c05885b06fdfd6117173ab85ff548d8a96a54d706065bcad16833e42fee
+    .claude/skills/draft-spec/templates.md: sha256:b2bf1387c8fca1eb32932e3aa2d787a5e9954d125d43a95e9c921c33eed5881d
   source: local
   local_path: ./src/skills/sdlc/atomic/draft-spec
-  content_hash: sha256:55a79d0f97c3e5f93b883542cdf387dcecc8ea63bafbb186ad85e7a17d02f269
+  content_hash: sha256:a37b486d933e9657b79126b765f733ee9376b984c23ae2e527c49f7bf3fb2a79
   is_dev: true
 - repo_url: _local/implement-issue
   name: implement-issue
@@ -411,6 +415,7 @@ dependencies:
   - .agents/skills/implement-issue/resuming.md
   - .agents/skills/implement-issue/scripts/repo-facts.mjs
   - .agents/skills/implement-issue/scripts/rounds.mjs
+  - .agents/skills/implement-issue/scripts/scope.mjs
   - .agents/skills/implement-issue/trivial.md
   - .claude/skills/implement-issue
   - .claude/skills/implement-issue/LICENSE-mattpocock-skills
@@ -423,6 +428,7 @@ dependencies:
   - .claude/skills/implement-issue/resuming.md
   - .claude/skills/implement-issue/scripts/repo-facts.mjs
   - .claude/skills/implement-issue/scripts/rounds.mjs
+  - .claude/skills/implement-issue/scripts/scope.mjs
   - .claude/skills/implement-issue/trivial.md
   deployed_file_hashes:
     .agents/skills/implement-issue/LICENSE-mattpocock-skills: sha256:1599cddbc2724f8f698fbbb8f80e7d26366d1d625be9a19aa554d0d02e111006
@@ -435,6 +441,7 @@ dependencies:
     .agents/skills/implement-issue/resuming.md: sha256:342cc8fa268e22be87b7340a96a9fa21ab6ec6bef047b1b138c679dfcdf00569
     .agents/skills/implement-issue/scripts/repo-facts.mjs: sha256:e3fb5db287f4592dba0c650f81eea803ba88e256bf3abe80d133ab70c2e7d220
     .agents/skills/implement-issue/scripts/rounds.mjs: sha256:d6a6fba6e9a19583e014ab70351484e1dc35a254d5787dcf982fbd64ae95f4a2
+    .agents/skills/implement-issue/scripts/scope.mjs: sha256:27834311950724366d560a0ff5968d38d95634baf9f9bd9a81b6e8a100932ec7
     .agents/skills/implement-issue/trivial.md: sha256:b57c702fc9f1adcd72e3119eef9ea468ed3ad80c7e4eb9578974feda06b7248b
     .claude/skills/implement-issue/LICENSE-mattpocock-skills: sha256:1599cddbc2724f8f698fbbb8f80e7d26366d1d625be9a19aa554d0d02e111006
     .claude/skills/implement-issue/SKILL.md: sha256:a227afc88127c24d79c94eea2f1119f6b686581e0b832c06f578f66bf157598e
@@ -446,10 +453,11 @@ dependencies:
     .claude/skills/implement-issue/resuming.md: sha256:342cc8fa268e22be87b7340a96a9fa21ab6ec6bef047b1b138c679dfcdf00569
     .claude/skills/implement-issue/scripts/repo-facts.mjs: sha256:e3fb5db287f4592dba0c650f81eea803ba88e256bf3abe80d133ab70c2e7d220
     .claude/skills/implement-issue/scripts/rounds.mjs: sha256:d6a6fba6e9a19583e014ab70351484e1dc35a254d5787dcf982fbd64ae95f4a2
+    .claude/skills/implement-issue/scripts/scope.mjs: sha256:27834311950724366d560a0ff5968d38d95634baf9f9bd9a81b6e8a100932ec7
     .claude/skills/implement-issue/trivial.md: sha256:b57c702fc9f1adcd72e3119eef9ea468ed3ad80c7e4eb9578974feda06b7248b
   source: local
   local_path: ./src/skills/sdlc/flows/implement-issue
-  content_hash: sha256:75d9c6819bb16dc3b0ab7c4621de82e422cb687850ce15e54bf3f30316b62195
+  content_hash: sha256:70108d9bafea2c05301d573ff789a5ae0ef382dae6edcdab52010e135cfd6d67
   is_dev: true
 - repo_url: _local/intake
   name: intake
@@ -2384,7 +2392,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/draft-spec
   active_owner: ./src/skills/sdlc/atomic/draft-spec
-  content_hash: sha256:c4ede631dbee5582dc3653d41ce27e465a5a75d104c0af9c49305d956e46cb17
+  content_hash: sha256:756ceb8ca965f0b9edbabc2248c841a88e24cea7e58da1713fb3b6776895b28f
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/draft-spec/bug.md
@@ -2420,7 +2428,16 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/draft-spec
   active_owner: ./src/skills/sdlc/atomic/draft-spec
-  content_hash: sha256:a7810b3855f0be2a6addc8be6e1f143cbff8d676e665bfae5e6b104fcec041f3
+  content_hash: sha256:8316be8d8d50937aa4de06d4b6e36025d36ff2929fe22c867dbc5042892d5746
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/draft-spec/scope.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/draft-spec
+  active_owner: ./src/skills/sdlc/atomic/draft-spec
+  content_hash: sha256:7ca91d461c96066642662444e69ad906a24c3d89c48c72aa30c33e09c077d0b9
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/draft-spec/scripts/labels.mjs
@@ -2447,7 +2464,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/draft-spec
   active_owner: ./src/skills/sdlc/atomic/draft-spec
-  content_hash: sha256:c0da6c05885b06fdfd6117173ab85ff548d8a96a54d706065bcad16833e42fee
+  content_hash: sha256:b2bf1387c8fca1eb32932e3aa2d787a5e9954d125d43a95e9c921c33eed5881d
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/grill-me
@@ -2619,6 +2636,15 @@ deployments:
   - ./src/skills/sdlc/flows/implement-issue
   active_owner: ./src/skills/sdlc/flows/implement-issue
   content_hash: sha256:d6a6fba6e9a19583e014ab70351484e1dc35a254d5787dcf982fbd64ae95f4a2
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/implement-issue/scripts/scope.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/flows/implement-issue
+  active_owner: ./src/skills/sdlc/flows/implement-issue
+  content_hash: sha256:27834311950724366d560a0ff5968d38d95634baf9f9bd9a81b6e8a100932ec7
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/implement-issue/trivial.md
@@ -4760,7 +4786,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/draft-spec
   active_owner: ./src/skills/sdlc/atomic/draft-spec
-  content_hash: sha256:c4ede631dbee5582dc3653d41ce27e465a5a75d104c0af9c49305d956e46cb17
+  content_hash: sha256:756ceb8ca965f0b9edbabc2248c841a88e24cea7e58da1713fb3b6776895b28f
 - kind: project-relative
   target: claude
   value: .claude/skills/draft-spec/bug.md
@@ -4796,7 +4822,16 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/draft-spec
   active_owner: ./src/skills/sdlc/atomic/draft-spec
-  content_hash: sha256:a7810b3855f0be2a6addc8be6e1f143cbff8d676e665bfae5e6b104fcec041f3
+  content_hash: sha256:8316be8d8d50937aa4de06d4b6e36025d36ff2929fe22c867dbc5042892d5746
+- kind: project-relative
+  target: claude
+  value: .claude/skills/draft-spec/scope.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/draft-spec
+  active_owner: ./src/skills/sdlc/atomic/draft-spec
+  content_hash: sha256:7ca91d461c96066642662444e69ad906a24c3d89c48c72aa30c33e09c077d0b9
 - kind: project-relative
   target: claude
   value: .claude/skills/draft-spec/scripts/labels.mjs
@@ -4823,7 +4858,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/draft-spec
   active_owner: ./src/skills/sdlc/atomic/draft-spec
-  content_hash: sha256:c0da6c05885b06fdfd6117173ab85ff548d8a96a54d706065bcad16833e42fee
+  content_hash: sha256:b2bf1387c8fca1eb32932e3aa2d787a5e9954d125d43a95e9c921c33eed5881d
 - kind: project-relative
   target: claude
   value: .claude/skills/grill-me
@@ -4995,6 +5030,15 @@ deployments:
   - ./src/skills/sdlc/flows/implement-issue
   active_owner: ./src/skills/sdlc/flows/implement-issue
   content_hash: sha256:d6a6fba6e9a19583e014ab70351484e1dc35a254d5787dcf982fbd64ae95f4a2
+- kind: project-relative
+  target: claude
+  value: .claude/skills/implement-issue/scripts/scope.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/flows/implement-issue
+  active_owner: ./src/skills/sdlc/flows/implement-issue
+  content_hash: sha256:27834311950724366d560a0ff5968d38d95634baf9f9bd9a81b6e8a100932ec7
 - kind: project-relative
   target: claude
   value: .claude/skills/implement-issue/trivial.md

@@ -40,6 +40,14 @@ Card: <epic issue link>
 ## Requirements
 - **R1.** When <trigger>, the <system> shall <response>.
 
+## Repository scope
+Home: <factory repo>
+
+| Repo | Role | Evidence | ADRs |
+|---|---|---|---|
+| <repo> | target | item: <what the item changes there> (R2) | ADR-<n> (<owning repo>) |
+| <repo> | dependency | code: <module> calls <interface>; map: <feature-id> | none |
+
 ## Implementation decisions
 - <modules, interfaces, schemas, API contracts, architectural decisions>
 
@@ -59,5 +67,5 @@ Card: <epic issue link>
 - <doc, URL, ADR, item, or decision per fact>
 ```
 
-Follow [EARS](ears.md). When deferred, use `[add implementation decisions]` and `[add testing seams]` (and omit `## Coupling` and `## Artifact lifecycle`). Edit
+Follow [EARS](ears.md). Keep `## Repository scope` only per [scope.md](scope.md). When deferred, use `[add implementation decisions]` and `[add testing seams]` (and omit `## Coupling` and `## Artifact lifecycle`). Edit
 existing PRDs in place: append new `R`s, never renumber, strike through dropped ones with reason.
