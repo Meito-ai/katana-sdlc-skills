@@ -256,7 +256,8 @@ includes the skill. The rerun refreshes pointers and offers to move newly shared
 
 The `<!-- factory-repo:start -->` block in the factory repo's `AGENTS.md` marks it. The folder
 name plays no part: `platform-docs` works as well as `acme-factory`. `/setup-katana-skills`, run in a
-repo with the block, lists the linked repos and adds `resolve-workspace` to every flow you pick.
+repo with the block, lists the linked repos and adds `resolve-workspace` to every flow you pick. A
+repo without the block needs no `resolve-workspace`: its flows run as before.
 
 The block's `## Other Repos` section holds one pointer line per linked repo. Past about 20 repos it
 links area files under `docs/repos/` instead, each with its own `## Other Repos` pointer lines; the

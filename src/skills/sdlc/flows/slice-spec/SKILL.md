@@ -13,10 +13,12 @@ editing the epic's card or PRD. Atomic skills draft and score; this flow owns tr
 
 ## Requirements
 
-- **`resolve-workspace`, `survey-area`, `draft-slices`, `draft-spec`, `draft-design`, `wsjf`**, and **`issue-tracker`**
+- **`survey-area`, `draft-slices`, `draft-spec`, `draft-design`, `wsjf`**, and **`issue-tracker`**
   ([contract](../issue-tracker/SKILL.md), operations in bold). Verify each is deployed
   (`.claude/skills/<name>/` or `.agents/skills/<name>/`) before step 1; if missing, stop and name it with
   `/setup-katana-skills`.
+- **In a factory repo** (its `AGENTS.md` carries the `<!-- factory-repo:start -->` marker): `resolve-workspace`,
+  checked the same way. Without the marker the run needs no resolver and runs as before.
 - **When installed:** `tech-design` for an epic with deferred design.
 
 ## Passing results

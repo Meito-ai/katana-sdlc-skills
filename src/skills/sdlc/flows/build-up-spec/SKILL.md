@@ -23,8 +23,10 @@ and once after publishing a ready epic whether to slice it now.
 
 - **`grilling`** from `mattpocock/skills` >= v1.3.2 (declared in `apm.yml`; an existing repo pin overrides
   silently).
-- **`resolve-workspace`, `survey-area`, `draft-spec`, `triage-tech-design`, `draft-design`, `outcome-framing`, `wsjf`, `slice-spec`**, and
+- **`survey-area`, `draft-spec`, `triage-tech-design`, `draft-design`, `outcome-framing`, `wsjf`, `slice-spec`**, and
   **`issue-tracker`** ([contract](../issue-tracker/SKILL.md), operations in bold).
+- **In a factory repo** (its `AGENTS.md` carries the `<!-- factory-repo:start -->` marker): `resolve-workspace`,
+  checked the same way. Without the marker the run needs no resolver and runs as before.
 - **When installed:** `tech-design` for independent design after publication.
 - **When installed:** `bug-intake` (checked only if a wrong-kind handoff triggers per
   [restate.md](restate.md)).

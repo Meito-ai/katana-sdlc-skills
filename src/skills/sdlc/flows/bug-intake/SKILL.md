@@ -22,10 +22,12 @@ confirms them.
 
 ## Requirements
 
-- **`resolve-workspace`, `survey-area`, `reproduce-bug`, `draft-spec`, `draft-design`, `wsjf`, `check-ready`**, and
+- **`survey-area`, `reproduce-bug`, `draft-spec`, `draft-design`, `wsjf`, `check-ready`**, and
   **`issue-tracker`** ([contract](../issue-tracker/SKILL.md), operations in bold; resolve adapter before
   first call). Verify each is deployed (`.claude/skills/<name>/` or `.agents/skills/<name>/`) before step
   1; if missing, stop and name it with its install command.
+- **In a factory repo** (its `AGENTS.md` carries the `<!-- factory-repo:start -->` marker): `resolve-workspace`,
+  checked the same way. Without the marker the run needs no resolver and runs as before.
 - **When installed:** `build-up-spec` (checked only if a wrong-kind handoff triggers per
   [restate.md](restate.md)).
 

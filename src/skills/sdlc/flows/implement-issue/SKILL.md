@@ -14,11 +14,13 @@ setup, gates, and fix rounds.
 
 ## Requirements
 
-- **`check-ready`, `resolve-workspace`, `triage-tech-design`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`,
+- **`check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`,
   `open-pr`**, and **`issue-tracker`** (operations named in bold; resolve adapter before first call; when
   unreachable, issue arrives and design leaves as text). Verify each is deployed
   (`.claude/skills/<name>/` or `.agents/skills/<name>/`) before step 1; if missing, stop and name it with
   `/setup-katana-skills`.
+- **In a factory repo** (its `AGENTS.md` carries the `<!-- factory-repo:start -->` marker): `resolve-workspace`,
+  checked the same way. Without the marker the run needs no resolver and runs as before.
 - **When installed:** `bare-clone-workflow`; `visual-pr` (used by `open-pr`).
 
 (`build-issue` brings `tdd` + `diagnosing-bugs` and `draft-design` brings `codebase-design` via their own

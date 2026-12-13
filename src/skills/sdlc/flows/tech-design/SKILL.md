@@ -13,9 +13,11 @@ PRs untouched.
 
 ## Requirements
 
-- **`resolve-workspace`, `survey-area`, `triage-tech-design`, `draft-design` and `issue-tracker`** ([operations](../issue-tracker/SKILL.md)
+- **`survey-area`, `triage-tech-design`, `draft-design` and `issue-tracker`** ([operations](../issue-tracker/SKILL.md)
   in bold). If missing, name them and stop with `/setup-katana-skills`. Drafting requires the
   upstream `codebase-design` installed with `draft-design`.
+- **In a factory repo** (its `AGENTS.md` carries the `<!-- factory-repo:start -->` marker): `resolve-workspace`,
+  checked the same way. Without the marker the run needs no resolver and runs as before.
 - Node.js 20+ for the handoff preview.
 
 ## 1. Read the spec
