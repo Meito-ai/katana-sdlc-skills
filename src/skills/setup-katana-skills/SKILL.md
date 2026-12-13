@@ -151,7 +151,7 @@ references `AGENTS.md`, the block has a subsection for exactly the chosen skills
 - `bug-intake` installed: run `/bug-intake` to turn a bug report into an issue.
 - `intake` installed: run `/intake <request>` to have any request routed to the right flow.
 - `implement-issue` installed: run `/implement-issue <issue>`, or ask the agent to pick an issue up.
-- No `Verification:` pack: run `/create-verification-map` when installed to create one; else, with
+- No pack yet ([agents-block.md](agents-block.md)): run `/create-verification-map` when installed; else, with
   `verify-change` installed, show the `apm.yml` entry that adds it. Setup never runs it.
 - What the branch files add to the report: the tracker, the labels the chosen skills apply that the
   tracker lacks, and after a conversion the new worktree path.

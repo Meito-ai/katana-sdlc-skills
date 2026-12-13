@@ -20,6 +20,8 @@ are user-invoked, so the block is the agent's only pointer to them.
 
 `{{verification}}` is the existing `Verification:` line's value, verbatim: a custom path or `none` survives a
 rewrite. Setup never adds the line itself; `create-verification-map` writes it once the user approves a pack.
+The repo has **no pack yet** when it has no `Verification:` line, or one naming a directory without a
+`README.md`; `none` is an opt-out, not a missing pack.
 
 Fill every `{{...}}` (a `<...>` is literal text; keep it). Drop a line marked `[if ...]` when its
 condition is false, and strip the marker when it is true.
@@ -79,7 +81,7 @@ Retire a branch only with the `branch-shutdown` skill, run from the `{{default-b
 [if mutation] Mutation: {{mutation}}.
 [if formal model] Formal model: {{formal-model}}.
 [if verification] Verification: {{verification}}
-[if create-verification-map, and no verification] Give this repo its first verification pack with `/create-verification-map`.
+[if create-verification-map, and no pack yet] Give this repo its first verification pack with `/create-verification-map`.
 
 ### PR descriptions
 

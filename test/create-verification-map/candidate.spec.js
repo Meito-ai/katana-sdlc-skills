@@ -704,3 +704,22 @@ test('AC6: a factory run records the pack in a bare-clone child container', (t) 
   assert.equal(git(container, 'rev-parse', 'verification-pack~1'), head);
   assert.match(git(container, 'show', 'verification-pack:AGENTS.md'), /^Verification: docs\/verification$/m);
 });
+
+test('AC5: a new run in the folder of a closed one keeps that run\'s diagnostics apart', (t) => {
+  const { repo, run, dir } = provedDraft(t);
+  writeFileSync(join(run, 'proof-0-features.md'), 'old proof\n');
+  assert.equal(candidate(repo, 'discard', '--run', run).status, 0);
+  const oldPatch = readFileSync(join(run, 'draft.patch'), 'utf8');
+  assert.ok(!existsSync(dir));
+
+  const again = candidate(repo, 'begin', '--run', run, '--pack', 'docs/verification');
+
+  assert.equal(again.status, 0, again.stdout + again.stderr);
+  const kept = join(run, 'closed-1');
+  assert.equal(readFileSync(join(kept, 'draft.patch'), 'utf8'), oldPatch);
+  assert.equal(readFileSync(join(kept, 'proof-0-features.md'), 'utf8'), 'old proof\n');
+  assert.ok(existsSync(join(kept, 'journeys.md')));
+  assert.ok(!existsSync(join(run, 'draft.patch')));
+  assert.ok(!existsSync(join(run, 'proof-0-features.md')));
+  assert.equal(JSON.parse(readFileSync(join(run, 'candidate.json'), 'utf8')).seals.length, 0);
+});

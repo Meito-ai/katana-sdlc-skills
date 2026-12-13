@@ -14,8 +14,9 @@ Read the pointer lines under `## Other Repos`, or in the area files it links:
 A child sits at `<team>/<dir>`, where `<team>` is two directories above
 `git rev-parse --path-format=absolute --git-common-dir`, whichever worktree this runs from.
 
-- List the children with what each is, and recommend one that has something to run and no pack. One
-  child per run. A child missing on disk needs `/clone-code-repos` first.
+- List the children with what each is, and pick one that has something to run and no pack, one child
+  per run. When the user named one, take it; otherwise the pick is a settled fact that step 3's message
+  states and the user may override. A child missing on disk needs `/clone-code-repos` first.
 - `<repo>` is `<team>/<dir>`: a plain clone, or the container of a bare-clone layout.
 - `<base>` is the child's default branch on its remote: run `git -C <repo> fetch`, then take
   `origin/<default>` from `git -C <repo> symbolic-ref --short refs/remotes/origin/HEAD`. When that
@@ -32,8 +33,9 @@ the candidate (step 4's `begin`) and read the code for step 2 from the candidate
 
 ## Step 4: open the candidate at the base
 
-Add `--base <base> --branch <target>` to `begin`. The child's checkouts need not be clean. On
-`blocked: branch <target> already exists`, pick another name.
+Add `--base <base> --branch <target>` to `begin`, which step 1 already ran. The child's checkouts need
+not be clean. On `blocked: branch <target> already exists`, pick another name. Step 4 then goes on with
+writing the pack in that candidate.
 
 ## Step 6: record on a new child branch
 

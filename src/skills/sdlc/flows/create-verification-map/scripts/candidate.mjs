@@ -8,7 +8,7 @@
 // (`--base` with `--branch`), as one commit on a new branch from that base, touching no checkout.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, posix, resolve } from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
@@ -114,9 +114,19 @@ const packAt = (repo, rev, pack) => {
   }
 };
 
+/** Moves a closed run's files into `<run>/closed-<n>/`, so a new run neither overwrites nor reuses them. */
+function setAsideClosedRun(run) {
+  const entries = readdirSync(run).filter((name) => !/^closed-\d+$/.test(name));
+  const n = readdirSync(run).filter((name) => /^closed-\d+$/.test(name)).length + 1;
+  const kept = join(run, `closed-${n}`);
+  mkdirSync(kept);
+  for (const name of entries) renameSync(join(run, name), join(kept, name));
+}
+
 export function begin({ repo, run, pack, base, branch }) {
   const packDir = normalisePack(pack);
-  if (existsSync(statePath(run))) {
+  const closed = existsSync(statePath(run));
+  if (closed) {
     const open = readState(run);
     if (!open.applied && !open.discarded) throw new Blocked(`a candidate is already open in ${run}; seal, apply or discard it`);
   }
@@ -136,6 +146,7 @@ export function begin({ repo, run, pack, base, branch }) {
     head = git(top, 'rev-parse', 'HEAD');
   }
 
+  if (closed) setAsideClosedRun(run);
   mkdirSync(run, { recursive: true });
   const candidateDir = join(resolve(run), 'candidate');
   git(top, 'worktree', 'add', '--quiet', '--detach', candidateDir, head);

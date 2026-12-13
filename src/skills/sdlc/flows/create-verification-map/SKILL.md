@@ -11,8 +11,8 @@ metadata:
 
 Give one application repository its first verification pack: a tracked runbook, feature index and one
 file per feature, shaped by the [pack contract](../verify-change/pack-contract.md). Run it from a factory
-repo for a child repo, or inside the repository (a single repo or a monorepo). The pack lives in the
-repository it describes, never in a factory repo, so a change and its expectations share one history.
+repo for a child repo, or inside the repository. The pack lives in the
+repository it describes, never in a factory repo.
 
 The draft lives on a candidate revision beside every checkout. Nothing is recorded until the user
 approves the draft and its live proof. A pack that was never executed is a draft, not a deliverable.
@@ -45,8 +45,6 @@ its current branch. A monorepo holds one pack for all its surfaces.
 
 ## 2. Read the repository
 
-Answer from the code first.
-
 - **Current pointer.** `Verification:` under `### Implementation` in the katana block of `AGENTS.md`,
   then `CLAUDE.md`. A directory holding a `README.md` is an existing pack: stop and say so, since this
   flow never overwrites one. A directory with no pack is `<pack>`. `none` is an opt-out that approval
@@ -59,12 +57,11 @@ Answer from the code first.
   tests (end-to-end specs, fixtures, seed data) and runbooks (README, docs, CI workflows).
 - **Per surface**, every contract field: prerequisites, launch from isolated data, readiness and
   doctor, seeding, authentication, driving, observation, teardown. Prefer the repository's own commands
-  and harnesses (Playwright or Cypress specs, PTY helpers, curl-able routes) to a generic recipe.
-- **Features**: three to five per surface to start, from routes, commands, menus and docs, each with
+  and harnesses (Playwright specs, PTY helpers, curl-able routes) to a generic recipe.
+- **Features**: up to five per surface to start, from routes, commands, menus and docs, each with
   what the user does and the observable result that proves it.
 
-Leave `.env` and other secret files unread. Record a credential source by name only: an environment
-variable, a secret manager key or a local auth profile.
+Leave `.env` and other secret files unread. Record a credential source by name only.
 
 Done when every field has an answer from the code or is marked unresolved.
 
@@ -73,7 +70,8 @@ Done when every field has an answer from the code or is marked unresolved.
 With nothing unresolved, skip this step. Otherwise ask once, one line per unresolved fact, each with
 a recommended answer: which surfaces are in scope, the name of a credential source, access to an
 external service. Ask where a secret lives, never its value. In the same message, state `<repo>`,
-`<pack>` and the surfaces as settled facts the user may override.
+`<pack>` and the surfaces as settled facts the user may override. When the answers leave no surface
+able to launch here, no journey can succeed: say so, discard any open candidate (step 7), stop.
 
 ## 4. Draft on a candidate
 
@@ -82,7 +80,7 @@ node <skill-dir>/scripts/candidate.mjs begin --run <run> --pack <pack> --repo <r
 ```
 
 A factory run adds the flags [factory.md](factory.md) gives. `begin` adds a detached worktree at the
-revision the draft derives from (path: `candidate` in the printed JSON). On
+revision the draft derives from (`candidate` in its JSON). On
 `blocked: uncommitted changes`, stop and name the files. On `blocked: a candidate is already open`,
 resume from `<run>/candidate.json`: unsealed, draft here; sealed, step 5; proved, step 6. For a fresh
 start, discard it first (step 7).
@@ -94,7 +92,7 @@ leave no placeholder.
 
 - Launch reaches a usable state from empty, isolated data outside the checkout, migrations and seeding
   included. Ready means usable, not only that a process answers.
-- The doctor is one read-only check: process up, right build, port owned by this run, auth valid.
+- The doctor is one read-only check of what applies: process up, right build, own port, auth valid.
 - Cases drive the real user path, not internal setters or test-only endpoints, with stable handles
   (ARIA labels, data attributes, prompt strings, route paths). Each asserts the action, the resulting
   state and its side effects (files written, rows inserted, messages sent).
@@ -102,7 +100,6 @@ leave no placeholder.
 - An expectation states what the product should do. A feature with a missing prerequisite keeps its
   cases and names, under `## Known obstacles`, the prerequisite and the route attempted. Keep each case
   as strict as the intended behaviour, never weakened to pass.
-- The pack holds credential source names, never secret values.
 
 Validate the index, fix every finding, then seal the draft:
 
@@ -119,8 +116,9 @@ as they are. A broken startup command becomes a recorded obstacle, not a product
 
 Prove from the candidate, whose HEAD is the sealed SHA. `<n>` is the `correction` `seal` printed.
 
-1. **Journeys.** One representative feature per surface: the most central one needing the least setup.
-   Run `verify-change` with `mode=features-only`, `features` (those IDs), `verification-map` (the
+1. **Journeys.** One representative feature per surface: the most central one needing the least setup,
+   whose cases launch the surface, pass its doctor and drive it. A case showing only that the product
+   fails to start is never a journey: an unlaunchable surface has no successful journey. Run `verify-change` with `mode=features-only`, `features` (those IDs), `verification-map` (the
    candidate's `<pack>`), `output=<run>/proof-<n>-journeys.md` and `evidence=<run>/evidence-<n>/journeys/`.
 2. **The rest.** When features remain, run `verify-change` with `mode=features-only`, `features` (every
    other indexed ID), `verification-map` (the candidate's `<pack>`), `output=<run>/proof-<n>-features.md`
@@ -134,7 +132,7 @@ Prove from the candidate, whose HEAD is the sealed SHA. `<n>` is the `correction
 
    It accepts the proof only when both reports stamp the sealed SHA, every indexed surface has a
    journey, a journey has evidence, every indexed feature was exercised, no case failed and every gap
-   names its obstacle. It prints the evidence count and each gap.
+   names its obstacle.
 
 A `blocked` result from `verify-change` or `check` is a failed attempt. Diagnose it from the reports and
 evidence, correct the draft (a launch step, a selector, a prerequisite, a doctor check), seal again and
@@ -170,19 +168,20 @@ and start again from step 4.
 
 ## 7. Close without installing
 
-On rejection, an exhausted budget, or a fresh start:
+On rejection, an exhausted budget, no launchable surface, or a fresh start:
 
 ```bash
 node <skill-dir>/scripts/candidate.mjs discard --run <run>
 ```
 
-It saves the whole draft as `<run>/draft.patch` and removes the candidate worktree. The proof reports
-and evidence stay in `<run>`. The active pack and the `Verification:` line are untouched.
+It saves the draft as `<run>/draft.patch` and removes the candidate worktree. Reports and evidence stay
+in `<run>`; a later `begin` moves them to `closed-<n>/`. The active pack and `Verification:` line are
+untouched.
 
 ## 8. Report
 
 - The outcome: recorded, with the commit (local, not pushed), or kept as a draft, with the reason.
 - `<repo>`, `<pack>`, the surfaces covered, the features proved, and each gap with its obstacle.
-- Where the diagnostics are: `<run>`, its proof reports, evidence and any `draft.patch`.
-- Suspected product defects, with their evidence.
+- `<run>`: proof reports, evidence, any `draft.patch`, earlier runs.
+- Suspected product defects.
 - Where the pack is recorded, `verify-change` and the flows find it through the `Verification:` line.
