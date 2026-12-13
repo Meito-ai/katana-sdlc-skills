@@ -74,8 +74,11 @@ Ask:
 - Every `(new)` seam necessary?
 - Every requirement covered, or explicitly left uncovered with a reason?
 - Each slice's **Repos** right, and every `open:` scope line in the area notes settled?
+- Each `(provisional)` line in `decisions`, such as a repo role `intake` recommended, confirmed or
+  overridden? Show its options and recommendation.
 
-Append answers to `decisions` and rerun `draft-slices` until approved. Done when the user approves and
+Append answers to `decisions`, replacing each `(provisional)` line with the user's answer, and rerun
+`draft-slices` until approved. Done when the user approves and
 every requirement is covered or explicitly excluded; from here, ask nothing.
 
 ## 5. Write tickets
