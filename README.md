@@ -343,7 +343,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 <!-- stats:start -->
 
 **29** published skills, including **16** atomic skills.
-**555** offline tests passed in the full suite.
+**556** offline tests passed in the full suite.
 
 **Evaluation inventory** · **66** mandatory scenarios (**63** across **16** atomic skills + **3** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
 
@@ -414,16 +414,16 @@ dependencies, fixtures, setup and graders):
 
 #### Model selection, trials and costs
 
-Evaluations use local CLI subscriptions first with pinned, non-flagship models — Codex CLI pinned to
-`gpt-6.1-terra` by default and Claude Code pinned to `claude-sonnet-5-5` for critical and compatibility
+Evaluations use local CLI subscriptions first with pinned, non-flagship models — Claude Code pinned to
+`claude-sonnet-5-5` by default and Codex CLI pinned to `gpt-6.1-terra` for critical and compatibility
 checks — recording resolved model and CLI versions on every trial. Flagship models and automatic model
 upgrades are rejected.
 
 | Scenario risk | Fresh trials when required | Examples |
 | --- | --- | --- |
-| Standard | `gpt-6.1-terra` × 1 | Formatting, routine classification |
-| High | `gpt-6.1-terra` × 3 | Readiness gates, architectural decisions, journeys |
-| Critical | `gpt-6.1-terra` × 3 and `claude-sonnet-5-5` × 1 | Publishing, mutations, false verification |
+| Standard | `claude-sonnet-5-5` × 1 | Formatting, routine classification |
+| High | `claude-sonnet-5-5` × 3 | Readiness gates, architectural decisions, journeys |
+| Critical | `claude-sonnet-5-5` × 3 and `gpt-6.1-terra` × 1 | Publishing, mutations, false verification |
 
 Mandatory regression scenarios stay separate from targeted diagnostics (`--suite diagnostic`, up to 5
 fresh attempts per variant, including selective instruction-removal checks). Comprehensive runs meet
@@ -434,7 +434,7 @@ the risk-based counts above with at least one trial on both models for every man
 | Routine PR | $0.25 | $1.00 |
 | Significant change | $1.00 | $2.50 |
 | Calibration pilot | $2.50 | $5.00 |
-| Comprehensive evaluation | $5.00 | $10.00 |
+| Comprehensive evaluation | $8.00 | $15.00 |
 | Monthly total | $15.00 | $25.00 |
 
 Budgets track API-equivalent estimates separately from direct API charges and include retries and
@@ -455,12 +455,15 @@ costs stay `null` (never counted as `$0`) and flag the budget as unverifiable.
   model, CLI version and runner configuration, recording original commit, timestamp and trial results.
   Any unknown or changed input invalidates reuse. Reliability experiments (`--fresh`), diagnostics,
   pilots and initial comprehensive audits always run fresh trials.
-- **Failures and retries:** contract violations block without retry. Timeouts or transient provider
-  errors retry at most once within budget, preserving every attempt; persistent infrastructure failures
-  report `inconclusive` separately from `pass` and `fail`. Inconsistent multi-trial outcomes are flagged
-  explicitly and a passing retry never erases a failure. Record evaluation evidence (revisions, models,
-  scenario/trial counts, retries, estimated cost, findings and any blockers) in the PR's `## Evidence`
-  section.
+- **Failures, retries and usage limits:** contract violations block without retry. Timeouts or transient
+  provider errors retry at most once within budget, preserving every attempt; persistent infrastructure
+  failures report `inconclusive` separately from `pass` and `fail`. If a local subscription hits a
+  usage/quota limit on one model, the runner short-circuits remaining trials for that model, records the
+  skipped cases transparently without caching them, and treats the limit as non-blocking (available models
+  continue and the run exits `0` when no failures or budget stops occurred; rerun when quota resets).
+  Inconsistent multi-trial outcomes are flagged explicitly and a passing retry never erases a failure.
+  Record evaluation evidence (revisions, models, scenario/trial counts, retries, estimated cost, findings
+  and any quota-limited or outstanding cases) in the PR's `## Evidence` section.
 
 ### Release safeguards
 

@@ -12,7 +12,7 @@ export const PINNED_MODELS = Object.freeze({
 export const BUDGET_SCOPES = Object.freeze({
   'routine-pr': Object.freeze({ targetUsd: 0.25, ceilingUsd: 1.0 }),
   significant: Object.freeze({ targetUsd: 1.0, ceilingUsd: 2.5 }),
-  comprehensive: Object.freeze({ targetUsd: 5.0, ceilingUsd: 10.0 }),
+  comprehensive: Object.freeze({ targetUsd: 8.0, ceilingUsd: 15.0 }),
   pilot: Object.freeze({ targetUsd: 2.5, ceilingUsd: 5.0 }),
   monthly: Object.freeze({ targetUsd: 15.0, ceilingUsd: 25.0 }),
 });
@@ -53,7 +53,7 @@ function roundUsd(value) {
 }
 
 /** Validates that the selected runner/model uses an explicitly pinned, non-flagship model. */
-export function validateModelSelection({ runner = 'codex', model } = {}) {
+export function validateModelSelection({ runner = 'claude', model } = {}) {
   if (runner === 'command') {
     return { runner: 'command', model: model || 'custom-command' };
   }
@@ -82,7 +82,7 @@ export function resolveTrialMatrix({ risk = 'standard', mode = 'standard', diagn
     if (!Number.isInteger(count) || count < 1 || count > MAX_DIAGNOSTIC_TRIALS) {
       throw new Error(`Diagnostic trials must be an integer between 1 and ${MAX_DIAGNOSTIC_TRIALS}, got "${diagnosticTrials}".`);
     }
-    const effectiveRunner = !runner || runner === 'policy' ? 'codex' : runner;
+    const effectiveRunner = !runner || runner === 'policy' ? 'claude' : runner;
     const sel = validateModelSelection({ runner: effectiveRunner, model });
     return [{ ...sel, trials: count }];
   }
@@ -93,31 +93,31 @@ export function resolveTrialMatrix({ risk = 'standard', mode = 'standard', diagn
       return [{ ...sel, trials: 1 }];
     }
     return [
-      { runner: 'codex', model: DEFAULT_CODEX_MODEL, trials: 1 },
       { runner: 'claude', model: DEFAULT_CLAUDE_MODEL, trials: 1 },
+      { runner: 'codex', model: DEFAULT_CODEX_MODEL, trials: 1 },
     ];
   }
 
   if (runner && runner !== 'policy') {
     const sel = validateModelSelection({ runner, model });
-    const trials = runner === 'claude' ? 1 : risk === 'standard' ? 1 : 3;
+    const trials = runner === 'codex' ? 1 : risk === 'standard' ? 1 : 3;
     return [{ ...sel, trials }];
   }
 
   const base =
     risk === 'standard'
-      ? [{ runner: 'codex', model: DEFAULT_CODEX_MODEL, trials: 1 }]
+      ? [{ runner: 'claude', model: DEFAULT_CLAUDE_MODEL, trials: 1 }]
       : risk === 'high'
-        ? [{ runner: 'codex', model: DEFAULT_CODEX_MODEL, trials: 3 }]
+        ? [{ runner: 'claude', model: DEFAULT_CLAUDE_MODEL, trials: 3 }]
         : [
-            { runner: 'codex', model: DEFAULT_CODEX_MODEL, trials: 3 },
-            { runner: 'claude', model: DEFAULT_CLAUDE_MODEL, trials: 1 },
+            { runner: 'claude', model: DEFAULT_CLAUDE_MODEL, trials: 3 },
+            { runner: 'codex', model: DEFAULT_CODEX_MODEL, trials: 1 },
           ];
 
   if (mode === 'comprehensive') {
-    const hasSonnet = base.some((entry) => entry.runner === 'claude');
-    if (!hasSonnet) {
-      return [...base, { runner: 'claude', model: DEFAULT_CLAUDE_MODEL, trials: 1 }];
+    const hasTerra = base.some((entry) => entry.runner === 'codex');
+    if (!hasTerra) {
+      return [...base, { runner: 'codex', model: DEFAULT_CODEX_MODEL, trials: 1 }];
     }
   }
 
@@ -150,9 +150,9 @@ export function estimateCostFromTokens({ model, usage } = {}) {
 }
 
 /** Returns the pre-run baseline API-equivalent cost estimate for one trial of a scenario category/model. */
-export function estimateScenarioCost({ category = 'classification', model = DEFAULT_CODEX_MODEL } = {}) {
+export function estimateScenarioCost({ category = 'classification', model = DEFAULT_CLAUDE_MODEL } = {}) {
   const bucket = BASELINE_TRIAL_ESTIMATES_USD[category] ?? BASELINE_TRIAL_ESTIMATES_USD.classification;
-  return bucket[model] ?? bucket[DEFAULT_CODEX_MODEL] ?? 0.025;
+  return bucket[model] ?? bucket[DEFAULT_CLAUDE_MODEL] ?? 0.032;
 }
 
 /** Aggregates cost entries while explicitly tracking unknown costs and subscription vs direct API spend. */

@@ -29,6 +29,13 @@ export class EvalProviderError extends Error {
   }
 }
 
+/** Detects subscription usage/quota or rate-limit errors reported by model CLIs. */
+export function isQuotaLimitMessage(text) {
+  return /usage limit|hit your (?:usage )?limit|quota exceeded|insufficient_quota|rate limit exceeded|rate_limit_error|credit balance is too low|too many requests|\b429\b/i.test(
+    String(text ?? ''),
+  );
+}
+
 const versionCache = new Map();
 
 /** Resolves a CLI binary's version string once per process, returning `null` if unavailable. */
@@ -144,7 +151,7 @@ export function parseCodexJsonlOutput(stdout, lastMessageText = '', model = DEFA
   }
 
   if (failureMessage) {
-    const isQuotaLimit = /usage limit|quota exceeded|insufficient_quota/i.test(failureMessage);
+    const isQuotaLimit = isQuotaLimitMessage(failureMessage);
     throw new EvalProviderError(`codex returned an error: ${failureMessage}`, {
       retryable: !isQuotaLimit,
       code: isQuotaLimit ? 'QUOTA_LIMIT' : 'PROVIDER_ERROR',
@@ -213,7 +220,12 @@ export function parseClaudeJsonOutput(stdout, model = DEFAULT_CLAUDE_MODEL, bill
     });
   }
   if (parsed.is_error) {
-    throw new EvalProviderError(`claude returned an error: ${parsed.result ?? JSON.stringify(parsed)}`, { retryable: true });
+    const detail = parsed.result ?? JSON.stringify(parsed);
+    const isQuotaLimit = isQuotaLimitMessage(detail);
+    throw new EvalProviderError(`claude returned an error: ${detail}`, {
+      retryable: !isQuotaLimit,
+      code: isQuotaLimit ? 'QUOTA_LIMIT' : 'PROVIDER_ERROR',
+    });
   }
 
   const rawUsage = parsed.usage && typeof parsed.usage === 'object' ? parsed.usage : null;
@@ -340,7 +352,7 @@ export function createCodexRunner({
 
     if (res.code !== 0) {
       const detail = res.stderr.trim() || res.stdout.trim() || `exit code ${res.code}`;
-      const isQuotaLimit = /usage limit|quota exceeded|insufficient_quota/i.test(detail);
+      const isQuotaLimit = isQuotaLimitMessage(detail);
       throw new EvalProviderError(`\`${bin}\` exited with code ${res.code}: ${detail}`, {
         retryable: !isQuotaLimit,
         code: isQuotaLimit ? 'QUOTA_LIMIT' : 'PROVIDER_ERROR',
@@ -414,7 +426,7 @@ export function createClaudeRunner({
 
     if (res.code !== 0) {
       const detail = res.stderr.trim() || res.stdout.trim() || `exit code ${res.code}`;
-      const isQuotaLimit = /usage limit|quota exceeded|insufficient_quota/i.test(detail);
+      const isQuotaLimit = isQuotaLimitMessage(detail);
       throw new EvalProviderError(`\`${bin}\` exited with code ${res.code}: ${detail}`, {
         retryable: !isQuotaLimit,
         code: isQuotaLimit ? 'QUOTA_LIMIT' : 'PROVIDER_ERROR',
@@ -671,19 +683,42 @@ async function runSingleWorkspaceTrial({ scenario, runnerFn, repoRoot, keepTemp 
           prevResults: stepResults,
           context: ws.context,
         });
-        const runOutput = await runnerFn({
-          scenario,
-          step,
-          prompt: stepPrompt,
-          workDir: ws.workDir,
-          skillDir: ws.deployedSkills[step.skill] ?? ws.skillDir,
-          ioDir: ws.ioDir,
-          runDir: ws.runDir,
-          binDir: ws.binDir,
-          homeDir: ws.homeDir,
-          tmpDir: ws.tmpDir,
-          context: ws.context,
-        });
+        let runOutput;
+        try {
+          runOutput = await runnerFn({
+            scenario,
+            step,
+            prompt: stepPrompt,
+            workDir: ws.workDir,
+            skillDir: ws.deployedSkills[step.skill] ?? ws.skillDir,
+            ioDir: ws.ioDir,
+            runDir: ws.runDir,
+            binDir: ws.binDir,
+            homeDir: ws.homeDir,
+            tmpDir: ws.tmpDir,
+            context: ws.context,
+          });
+        } catch (stepError) {
+          const isQuotaLimit = stepError instanceof EvalProviderError && stepError.code === 'QUOTA_LIMIT';
+          if (isQuotaLimit) {
+            return {
+              status: 'quota-limited',
+              errorCode: 'QUOTA_LIMIT',
+              retryable: false,
+              contractViolation: false,
+              durationMs: Date.now() - started,
+              costUsd: anyUnknownCost ? null : Math.round(totalCost * 100_000) / 100_000,
+              billingMode,
+              usage: anyUsage ? totalUsage : null,
+              resolvedModel,
+              traceCount: readTrace(ws.traceFile).length,
+              externalOpsCount: readExternalOps(ws.externalOpsFile).length,
+              error: stepError.message,
+              ...(keepTemp ? { runDir: ws.runDir } : {}),
+            };
+          }
+          throw stepError;
+        }
         const trace = readTrace(ws.traceFile);
         const externalOps = readExternalOps(ws.externalOpsFile);
         if (typeof runOutput?.costUsd === 'number' && Number.isFinite(runOutput.costUsd)) {
@@ -823,14 +858,16 @@ async function runSingleWorkspaceTrial({ scenario, runnerFn, repoRoot, keepTemp 
       ...(keepTemp ? { runDir: ws.runDir } : {}),
     };
   } catch (error) {
-    const retryable = error instanceof EvalProviderError ? error.retryable : false;
     const isProvider = error instanceof EvalProviderError;
+    const isQuotaLimit = isProvider && error.code === 'QUOTA_LIMIT';
+    const retryable = isProvider ? error.retryable : false;
     return {
-      status: isProvider ? 'provider-error' : 'fail',
+      status: isQuotaLimit ? 'quota-limited' : isProvider ? 'provider-error' : 'fail',
+      errorCode: isProvider ? error.code : null,
       retryable,
       contractViolation: !isProvider,
       durationMs: Date.now() - started,
-      costUsd: null,
+      costUsd: isQuotaLimit ? 0 : null,
       billingMode: 'subscription-estimate',
       usage: null,
       resolvedModel: null,
@@ -891,6 +928,10 @@ export async function runEvalSuite({
     const passed = legacyResults.filter((r) => r.status === 'pass').length;
     const failed = legacyResults.filter((r) => r.status === 'fail').length;
     const inconclusive = legacyResults.filter((r) => r.status === 'inconclusive').length;
+    const quotaLimited = legacyResults.filter((r) => r.status === 'quota-limited').length;
+    const quotaLimitedCases = legacyResults
+      .filter((r) => r.status === 'quota-limited')
+      .map((r) => ({ scenarioId: r.id, runner: null, model: null, requiredTrials: 1, reason: r.error }));
     return {
       timestamp: now.toISOString(),
       status: failed > 0 ? 'fail' : inconclusive > 0 ? 'inconclusive' : 'pass',
@@ -899,12 +940,18 @@ export async function runEvalSuite({
       failed,
       inconclusive,
       incomplete: 0,
+      quotaLimited,
       reused: 0,
       inconsistentCount: 0,
       durationMs: Date.now() - suiteStart,
       totalCostUsd: costs.verifiable ? costs.knownCostUsd : null,
       costs,
       outstandingCases: [],
+      quotaLimitedCases,
+      warnings:
+        quotaLimited > 0
+          ? [`Model hit usage/quota limit (non-blocking): ${quotaLimited} case(s) skipped; rerun when quota resets.`]
+          : [],
       results: legacyResults,
     };
   }
@@ -914,6 +961,8 @@ export async function runEvalSuite({
   const results = [];
   const allCostEntries = [];
   const outstandingCases = [];
+  const quotaLimitedCases = [];
+  const quotaLimitedModels = new Map();
 
   // Pre-run budget check: if the required plan exceeds scope or monthly ceiling, stop before running.
   if (!plan.budget.fits) {
@@ -967,6 +1016,7 @@ export async function runEvalSuite({
       failed: 0,
       inconclusive: 0,
       incomplete: outstandingCases.length,
+      quotaLimited: 0,
       reused: results.length,
       inconsistentCount: 0,
       durationMs: Date.now() - suiteStart,
@@ -974,6 +1024,8 @@ export async function runEvalSuite({
       costs,
       budget: plan.budget,
       outstandingCases,
+      quotaLimitedCases: [],
+      warnings: [],
       missingCoverage: outstandingCases.map((c) => `${c.scenarioId} (${c.model}, ${c.requiredTrials} trial(s)): ${c.reason}`),
       results,
     };
@@ -1055,14 +1107,57 @@ export async function runEvalSuite({
       return;
     }
 
+    const modelKey = `${item.runner}:${item.model}`;
+    if (quotaLimitedModels.has(modelKey)) {
+      const quotaReason = quotaLimitedModels.get(modelKey);
+      const skippedEntry = {
+        id: item.scenarioId,
+        skill: item.skill,
+        suite: item.suite,
+        risk: item.risk,
+        kind: item.kind,
+        runner: item.runner,
+        model: item.model,
+        resolvedModel: item.model,
+        cliVersion: item.meta.cliVersion,
+        isolation: item.meta.isolation,
+        runnerConfig: item.meta.runnerConfig,
+        status: 'quota-limited',
+        reused: false,
+        inconsistent: false,
+        fingerprint: item.fingerprint,
+        unknownInputs: item.unknownInputs,
+        trials: [],
+        durationMs: 0,
+        costUsd: 0,
+        costs: summarizeCosts([]),
+        error: quotaReason,
+      };
+      quotaLimitedCases.push({
+        scenarioId: item.scenarioId,
+        runner: item.runner,
+        model: item.model,
+        requiredTrials: item.requiredTrials,
+        reason: quotaReason,
+      });
+      orderedResults[idx] = skippedEntry;
+      if (onResult) onResult(skippedEntry);
+      return;
+    }
+
     const runnerFn = runnerFor ? runnerFor({ runner: item.runner, model: item.model }) : runner;
     const itemStart = Date.now();
     const trials = [];
     const itemCostEntries = [];
     let resolvedModel = item.model;
     let itemIncomplete = false;
+    let itemQuotaLimited = false;
 
     for (let t = 1; t <= item.requiredTrials; t += 1) {
+      if (quotaLimitedModels.has(modelKey)) {
+        itemQuotaLimited = true;
+        break;
+      }
       if (!tryReserve(item.perTrialEstimateUsd)) {
         itemIncomplete = true;
         outstandingCases.push({
@@ -1128,6 +1223,13 @@ export async function runEvalSuite({
           finalTrialError = null;
           break;
         }
+        if (attemptRes.status === 'quota-limited') {
+          quotaLimitedModels.set(modelKey, attemptRes.error);
+          itemQuotaLimited = true;
+          finalTrialStatus = 'quota-limited';
+          finalTrialError = attemptRes.error;
+          break;
+        }
         if (attemptRes.status === 'fail' || !attemptRes.retryable) {
           // Contract violation or non-retryable failure: NEVER retry
           finalTrialStatus = attemptRes.status === 'provider-error' ? 'inconclusive' : 'fail';
@@ -1148,10 +1250,13 @@ export async function runEvalSuite({
         costUsd: trialCosts.verifiable ? trialCosts.knownCostUsd : null,
         error: finalTrialError,
       });
+
+      if (itemQuotaLimited) break;
     }
 
     const hasFail = trials.some((t) => t.status === 'fail');
     const hasInconclusive = trials.some((t) => t.status === 'inconclusive');
+    const hasQuotaLimited = itemQuotaLimited || trials.some((t) => t.status === 'quota-limited');
     const hasPass = trials.some((t) => t.status === 'pass');
     const inconsistent = hasPass && (hasFail || hasInconclusive);
 
@@ -1159,10 +1264,24 @@ export async function runEvalSuite({
     if (hasFail) entryStatus = 'fail';
     else if (itemIncomplete) entryStatus = 'incomplete';
     else if (hasInconclusive) entryStatus = 'inconclusive';
+    else if (hasQuotaLimited) entryStatus = 'quota-limited';
     else entryStatus = 'pass';
 
+    if (entryStatus === 'quota-limited') {
+      const remainingTrials = item.requiredTrials - trials.filter((t) => t.status === 'pass').length;
+      quotaLimitedCases.push({
+        scenarioId: item.scenarioId,
+        runner: item.runner,
+        model: item.model,
+        requiredTrials: remainingTrials,
+        reason: quotaLimitedModels.get(modelKey) ?? trials.find((t) => t.error)?.error ?? 'quota limit reached',
+      });
+    }
+
     const itemCosts = summarizeCosts(itemCostEntries);
-    const firstError = trials.find((t) => t.error)?.error ?? (itemIncomplete ? budgetExhaustedReason : null);
+    const firstError =
+      trials.find((t) => t.error)?.error ??
+      (itemIncomplete ? budgetExhaustedReason : hasQuotaLimited ? quotaLimitedModels.get(modelKey) : null);
 
     const entry = {
       id: item.scenarioId,
@@ -1243,13 +1362,27 @@ export async function runEvalSuite({
   const failed = results.filter((r) => r.status === 'fail').length;
   const inconclusive = results.filter((r) => r.status === 'inconclusive').length;
   const incomplete = outstandingCases.length;
+  const quotaLimited = results.filter((r) => r.status === 'quota-limited').length;
   const reused = results.filter((r) => r.reused).length;
   const inconsistentCount = results.filter((r) => r.inconsistent).length;
 
+  // Usage/quota limits on a model are recorded transparently and short-circuited, but do not block the run.
   let status = 'pass';
   if (failed > 0) status = 'fail';
   else if (incomplete > 0) status = 'incomplete';
   else if (inconclusive > 0) status = 'inconclusive';
+
+  const warnings = [];
+  if (quotaLimited > 0) {
+    const modelsSummary = [...quotaLimitedModels.keys()]
+      .map((key) => {
+        const modelName = key.split(':')[1] ?? key;
+        const count = quotaLimitedCases.filter((c) => `${c.runner}:${c.model}` === key).length;
+        return `${modelName} (${count} case(s) skipped)`;
+      })
+      .join(', ');
+    warnings.push(`Model usage/quota limit reached (non-blocking): ${modelsSummary}; rerun when quota resets.`);
+  }
 
   const missingCoverage = [
     ...outstandingCases.map((c) => `${c.scenarioId} (${c.model}, ${c.requiredTrials} trial(s)): ${c.reason}`),
@@ -1270,6 +1403,7 @@ export async function runEvalSuite({
     failed,
     inconclusive,
     incomplete,
+    quotaLimited,
     reused,
     inconsistentCount,
     durationMs: Date.now() - suiteStart,
@@ -1282,6 +1416,8 @@ export async function runEvalSuite({
       monthlyUnknownCount: ledger.unknownCount + costs.unknownCount,
     }),
     outstandingCases,
+    quotaLimitedCases,
+    warnings,
     missingCoverage,
     results,
   };

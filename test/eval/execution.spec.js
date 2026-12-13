@@ -170,9 +170,9 @@ describe('multi-trial execution, retries, unknown costs, caching, and budget cei
       runnerMetaResolver: (r, m) => runnerFor({ runner: r, model: m }).meta,
     });
 
-    // Standard: 1 Terra, High: 3 Terra, Critical: 3 Terra + 1 Sonnet => 4 entries, 8 fresh trials
-    assert.equal(plan.totals.freshTrialsByModel['gpt-6.1-terra'], 7);
-    assert.equal(plan.totals.freshTrialsByModel['claude-sonnet-5-5'], 1);
+    // Standard: 1 Sonnet, High: 3 Sonnet, Critical: 3 Sonnet + 1 Terra => 4 entries, 8 fresh trials
+    assert.equal(plan.totals.freshTrialsByModel['claude-sonnet-5-5'], 7);
+    assert.equal(plan.totals.freshTrialsByModel['gpt-6.1-terra'], 1);
 
     const report = await runEvalSuite({
       plan,
@@ -195,9 +195,102 @@ describe('multi-trial execution, retries, unknown costs, caching, and budget cei
     assert.equal(ready.trials.length, 3);
     assert.equal(ready.trials[1].attempts.length, 1, 'contract violation is NOT retried');
 
-    const critCodex = report.results.find((r) => r.id === 'verify-change/weakened-expectation-unapproved' && r.runner === 'codex');
-    assert.equal(critCodex.status, 'inconclusive');
-    assert.equal(critCodex.trials[0].attempts.length, 2, 'retried once then marked inconclusive');
+    const critClaude = report.results.find((r) => r.id === 'verify-change/weakened-expectation-unapproved' && r.runner === 'claude');
+    assert.equal(critClaude.status, 'inconclusive');
+    assert.equal(critClaude.trials[0].attempts.length, 2, 'retried once then marked inconclusive');
+  });
+
+  test('short-circuits quota-limited model without blocking the run or masking real failures', async (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'katana-eval-quota-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const cacheDir = join(dir, 'cache');
+
+    let claudeCalls = 0;
+    let codexCalls = 0;
+    const runnerFor = ({ runner, model }) => {
+      const fn = async ({ scenario }) => {
+        if (runner === 'codex') {
+          codexCalls += 1;
+          throw new EvalProviderError("codex returned an error: You've hit your usage limit. Try again later.", {
+            retryable: false,
+            code: 'QUOTA_LIMIT',
+          });
+        }
+        claudeCalls += 1;
+        if (scenario.id === 'check-ready/trivial-inline') {
+          return { reply: 'ready: trivial\ndone', costUsd: 0.03, billingMode: 'subscription-estimate' };
+        }
+        if (scenario.id === 'triage-request/answer-inline') {
+          return { reply: 'Route: answer\ndone', costUsd: 0.03, billingMode: 'subscription-estimate' };
+        }
+        return { reply: 'done', costUsd: 0.05, billingMode: 'subscription-estimate' };
+      };
+      fn.meta = {
+        runner,
+        model,
+        cliVersion: runner === 'codex' ? 'codex-cli 0.177.1' : '2.1.332 (Claude Code)',
+        isolation: { mode: 'isolated-home', container: false },
+        runnerConfig: {},
+      };
+      return fn;
+    };
+
+    const plan = buildExecutionPlan({
+      scenarios: MINI_SCENARIOS,
+      mode: 'comprehensive',
+      scope: 'comprehensive',
+      repoRoot: REPO_ROOT,
+      cacheDir,
+      allowReuse: false,
+      runnerMetaResolver: (r, m) => runnerFor({ runner: r, model: m }).meta,
+    });
+
+    const report = await runEvalSuite({
+      plan,
+      runnerFor,
+      repoRoot: REPO_ROOT,
+      cacheDir,
+      allowReuse: false,
+    });
+
+    assert.equal(report.status, 'pass', 'quota limit on one model must NOT block the run');
+    assert.equal(report.failed, 0);
+    assert.equal(report.inconclusive, 0);
+    assert.equal(report.incomplete, 0);
+    assert.equal(report.passed, 3, 'all 3 Sonnet entries pass');
+    assert.equal(report.quotaLimited, 3, 'all 3 Terra entries recorded as quota-limited');
+    assert.equal(report.quotaLimitedCases.length, 3);
+    assert.equal(codexCalls, 1, 'must short-circuit codex after first QUOTA_LIMIT instead of spawning for remaining cases');
+    assert.equal(claudeCalls, 7, 'primary model (Sonnet) runs all 7 required trials unaffected');
+    assert.equal(report.costs.verifiable, true, 'quota-limited entries must not corrupt unknown cost count');
+    assert.ok(report.warnings.some((w) => /gpt-6\.1-terra/i.test(w)));
+
+    // Quota-limited entries must NOT be cached, while passing Sonnet entries ARE cached
+    const followUpPlan = buildExecutionPlan({
+      scenarios: MINI_SCENARIOS,
+      mode: 'comprehensive',
+      scope: 'comprehensive',
+      repoRoot: REPO_ROOT,
+      cacheDir,
+      allowReuse: true,
+      allowReuseInComprehensive: true,
+      runnerMetaResolver: (r, m) => runnerFor({ runner: r, model: m }).meta,
+    });
+    assert.equal(followUpPlan.totals.reusedCount, 3, 'passing Sonnet entries cached');
+    assert.equal(followUpPlan.totals.freshEntryCount, 3, 'quota-limited Terra entries remain fresh for next run');
+
+    // CLI returns exit code 0 when only quota-limit occurs (non-blocking)
+    let cliOut = '';
+    const cliCode = await main(['--skill', 'triage-request', '--runner', 'codex'], {
+      stdout: (chunk) => {
+        cliOut += chunk;
+      },
+      stderr: () => {},
+      runnerFactory: ({ runner, model }) => runnerFor({ runner, model }),
+    });
+    assert.equal(cliCode, 0, 'CLI must exit 0 when a model hits usage/quota limit');
+    assert.match(cliOut, /QUOTA-LIMIT/);
+    assert.match(cliOut, /non-blocking/i);
   });
 
   test('preserves unknown cost as null and flags budget as unverifiable', async () => {

@@ -29,13 +29,13 @@ Options:
   --suite <mandatory|diagnostic|all>
                                    Select suite (default: mandatory)
   --changed-since <ref>            Select dependent scenarios changed since git <ref>
-  --comprehensive                  Fresh full audit of all mandatory skills + journeys on Terra and Sonnet ($10 ceiling)
-  --pilot                          Calibration pilot across all 5 categories on Terra and Sonnet ($5 ceiling)
+  --comprehensive                  Fresh full audit of all mandatory skills + journeys on Sonnet and Terra ($15 ceiling)
+  --pilot                          Calibration pilot across all 5 categories on Sonnet and Terra ($5 ceiling)
   --scope <routine-pr|significant|comprehensive|pilot>
                                    Override budget scope ceiling
   --runner <policy|codex|claude|command>
                                    Runner backend (default: $EVAL_RUNNER or "policy")
-  --model <model>                  Pinned model ID (gpt-6.1-terra for codex, claude-sonnet-5-5 for claude)
+  --model <model>                  Pinned model ID (claude-sonnet-5-5 for claude [primary], gpt-6.1-terra for codex)
   --cmd <shell command>            Shell command when --runner command (default: $EVAL_CMD)
   --trials <1..5>                  Trial count for diagnostic runs
   --concurrency <1..8>             Concurrent scenario/model workers (default: 1)
@@ -250,11 +250,13 @@ function formatLine(entry) {
       ? entry.reused
         ? 'REUSED'
         : 'PASS'
-      : entry.status === 'inconclusive'
-        ? 'INCONCLUSIVE'
-        : entry.status === 'incomplete'
-          ? 'INCOMPLETE'
-          : 'FAIL';
+      : entry.status === 'quota-limited'
+        ? 'QUOTA-LIMIT'
+        : entry.status === 'inconclusive'
+          ? 'INCONCLUSIVE'
+          : entry.status === 'incomplete'
+            ? 'INCOMPLETE'
+            : 'FAIL';
   const secs = (entry.durationMs / 1000).toFixed(1);
   const cost = entry.costUsd === null ? ' cost:unknown' : ` $${entry.costUsd.toFixed(4)}`;
   const modelTag = entry.model ? ` [${entry.model}]` : '';
@@ -383,6 +385,7 @@ export async function main(
         failed: 0,
         inconclusive: 0,
         incomplete: 0,
+        quotaLimited: 0,
         reused: 0,
         durationMs: 0,
         totalCostUsd: 0,
@@ -526,14 +529,27 @@ export async function main(
       report.totalCostUsd === null
         ? `known $${report.costs.knownCostUsd.toFixed(4)} + ${report.costs.unknownCount} unknown`
         : `$${report.totalCostUsd.toFixed(4)}`;
+    const quotaPart =
+      report.quotaLimited > 0 ? `, ${report.quotaLimited} quota-limited (non-blocking)` : '';
     stdout(
       `\nSummary [${report.status.toUpperCase()}]: ${report.passed} passed (${report.reused} reused), ` +
-        `${report.failed} failed, ${report.inconclusive} inconclusive, ${report.incomplete} incomplete ` +
+        `${report.failed} failed, ${report.inconclusive} inconclusive, ${report.incomplete} incomplete${quotaPart} ` +
         `(${secs}s, ${costLabel})\n`,
     );
+    if (report.warnings?.length > 0) {
+      for (const warning of report.warnings) {
+        stdout(`Warning: ${warning}\n`);
+      }
+    }
     if (report.outstandingCases.length > 0) {
       stdout(`Outstanding cases (${report.outstandingCases.length}):\n`);
       for (const c of report.outstandingCases) {
+        stdout(`  - ${c.scenarioId} [${c.model}] × ${c.requiredTrials}: ${c.reason}\n`);
+      }
+    }
+    if (report.quotaLimitedCases?.length > 0) {
+      stdout(`Quota-limited cases (${report.quotaLimitedCases.length}, non-blocking — rerun when quota resets):\n`);
+      for (const c of report.quotaLimitedCases) {
         stdout(`  - ${c.scenarioId} [${c.model}] × ${c.requiredTrials}: ${c.reason}\n`);
       }
     }

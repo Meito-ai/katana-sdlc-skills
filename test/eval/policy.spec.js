@@ -49,33 +49,33 @@ describe('eval policy: pinned models and risk trial matrix', () => {
 
   test('computes risk-based trial counts for ordinary, comprehensive, pilot, and diagnostic modes', () => {
     assert.deepEqual(resolveTrialMatrix({ risk: 'standard', mode: 'standard' }), [
-      { runner: 'codex', model: 'gpt-6.1-terra', trials: 1 },
+      { runner: 'claude', model: 'claude-sonnet-5-5', trials: 1 },
     ]);
     assert.deepEqual(resolveTrialMatrix({ risk: 'high', mode: 'standard' }), [
-      { runner: 'codex', model: 'gpt-6.1-terra', trials: 3 },
+      { runner: 'claude', model: 'claude-sonnet-5-5', trials: 3 },
     ]);
     assert.deepEqual(resolveTrialMatrix({ risk: 'critical', mode: 'standard' }), [
-      { runner: 'codex', model: 'gpt-6.1-terra', trials: 3 },
-      { runner: 'claude', model: 'claude-sonnet-5-5', trials: 1 },
+      { runner: 'claude', model: 'claude-sonnet-5-5', trials: 3 },
+      { runner: 'codex', model: 'gpt-6.1-terra', trials: 1 },
     ]);
 
     // Comprehensive guarantees risk counts AND at least 1 trial on both models for every case
     assert.deepEqual(resolveTrialMatrix({ risk: 'standard', mode: 'comprehensive' }), [
-      { runner: 'codex', model: 'gpt-6.1-terra', trials: 1 },
       { runner: 'claude', model: 'claude-sonnet-5-5', trials: 1 },
+      { runner: 'codex', model: 'gpt-6.1-terra', trials: 1 },
     ]);
     assert.deepEqual(resolveTrialMatrix({ risk: 'high', mode: 'comprehensive' }), [
-      { runner: 'codex', model: 'gpt-6.1-terra', trials: 3 },
-      { runner: 'claude', model: 'claude-sonnet-5-5', trials: 1 },
+      { runner: 'claude', model: 'claude-sonnet-5-5', trials: 3 },
+      { runner: 'codex', model: 'gpt-6.1-terra', trials: 1 },
     ]);
     assert.deepEqual(resolveTrialMatrix({ risk: 'critical', mode: 'comprehensive' }), [
-      { runner: 'codex', model: 'gpt-6.1-terra', trials: 3 },
-      { runner: 'claude', model: 'claude-sonnet-5-5', trials: 1 },
+      { runner: 'claude', model: 'claude-sonnet-5-5', trials: 3 },
+      { runner: 'codex', model: 'gpt-6.1-terra', trials: 1 },
     ]);
 
-    // Diagnostic caps trials at 5 per variant
+    // Diagnostic defaults to primary (Sonnet) and caps trials at 5 per variant
     assert.deepEqual(resolveTrialMatrix({ risk: 'standard', mode: 'diagnostic', diagnosticTrials: 5 }), [
-      { runner: 'codex', model: 'gpt-6.1-terra', trials: 5 },
+      { runner: 'claude', model: 'claude-sonnet-5-5', trials: 5 },
     ]);
     assert.throws(() => resolveTrialMatrix({ risk: 'standard', mode: 'diagnostic', diagnosticTrials: 6 }), /5/);
   });
@@ -83,7 +83,7 @@ describe('eval policy: pinned models and risk trial matrix', () => {
   test('defines exact target and ceiling budgets for all scopes', () => {
     assert.deepEqual(BUDGET_SCOPES['routine-pr'], { targetUsd: 0.25, ceilingUsd: 1.0 });
     assert.deepEqual(BUDGET_SCOPES.significant, { targetUsd: 1.0, ceilingUsd: 2.5 });
-    assert.deepEqual(BUDGET_SCOPES.comprehensive, { targetUsd: 5.0, ceilingUsd: 10.0 });
+    assert.deepEqual(BUDGET_SCOPES.comprehensive, { targetUsd: 8.0, ceilingUsd: 15.0 });
     assert.deepEqual(BUDGET_SCOPES.pilot, { targetUsd: 2.5, ceilingUsd: 5.0 });
     assert.deepEqual(BUDGET_SCOPES.monthly, { targetUsd: 15.0, ceilingUsd: 25.0 });
   });
