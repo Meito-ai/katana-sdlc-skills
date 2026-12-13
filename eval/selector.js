@@ -92,18 +92,33 @@ export function isVersionOnlyManifestChange({ repoRoot, baseRef, file } = {}) {
 function isVersionOnlyApmLockChange({ repoRoot, baseRef, file }) {
   const rel = normalizePath(file);
   if (rel !== 'apm.lock.yaml') return false;
-  if (!repoRoot || !baseRef) return true; // lockfile alone without repo diff context does not trigger skills
+  if (!repoRoot || !baseRef) return false;
   const fullPath = resolve(repoRoot, rel);
   if (!existsSync(fullPath)) return false;
   const before = readBaseFile(repoRoot, baseRef, rel);
   if (before === null) return false;
   const after = readFileSync(fullPath, 'utf8');
-  // Strip local-skill version/content_hash lines; any upstream tag/commit/subset change still differs.
-  const normalize = (text) =>
-    text
-      .replace(/^(\s*version:\s*).+$/gm, '$1<ver>')
-      .replace(/^(\s*content_hash:\s*).+$/gm, '$1<hash>');
-  return normalize(before) === normalize(after);
+  // Strip version/content_hash only inside local-path skill blocks; upstream tags, commits, and subsets remain compared.
+  const normalizeLocalOnly = (text) => {
+    let inLocal = false;
+    return text
+      .split(/\r?\n/)
+      .map((line) => {
+        if (/^\s*-\s+repo_url:\s*_local\b/.test(line) || /^\s*source:\s*\.\/src\/skills\//.test(line)) {
+          inLocal = true;
+          return line;
+        }
+        if (/^\s*-\s+/.test(line) && !/^\s*-\s+/.test(line.slice(2))) {
+          inLocal = false;
+        }
+        if (inLocal && /^(\s*(?:version|content_hash):\s*).+$/.test(line)) {
+          return line.replace(/^(\s*(?:version|content_hash):\s*).+$/, '$1<local>');
+        }
+        return line;
+      })
+      .join('\n');
+  };
+  return normalizeLocalOnly(before) === normalizeLocalOnly(after);
 }
 
 function matchesDependency(changedFile, dependency) {
@@ -178,15 +193,22 @@ export function selectScenariosForChangedFiles(
         ignoredFiles.push({ file, reason: 'version-only package/manifest change' });
         continue;
       }
-      // Root package.json without repo diff context: skip unless non-version change verified or dependency change
-      if ((file === 'package.json' || file === 'package-lock.json' || file === 'apm.yml') && (!repoRoot || !baseRef)) {
-        ignoredFiles.push({ file, reason: 'root package/manifest without behavior diff' });
+      // Non-version change to root package.json or root apm.yml preserves evaluation!
+      if (file === 'package.json' || file === 'package-lock.json' || file === 'apm.yml') {
+        if (!repoRoot || !baseRef) {
+          ignoredFiles.push({ file, reason: 'root package/manifest without git diff context' });
+          continue;
+        }
+        for (const scenario of fallbackSmoke) {
+          addSelection(scenario, `non-version manifest change (${file})`);
+        }
+        sharedHarnessChanged = true;
         continue;
       }
     }
 
     if (file === 'apm.lock.yaml') {
-      if (isVersionOnlyApmLockChange({ repoRoot, baseRef, file })) {
+      if ((!repoRoot || !baseRef) || isVersionOnlyApmLockChange({ repoRoot, baseRef, file })) {
         ignoredFiles.push({ file, reason: 'version-only lockfile refresh' });
         continue;
       }

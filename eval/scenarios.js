@@ -508,13 +508,8 @@ function assertAlternativesSection(reply, { minCount = 3, requireCouplingOption 
       'expected 4th alternative focused on weakest integration strength across boundaries',
     );
   }
-  for (const [axis, pattern] of [
-    ['depth', /\b(?:depth|deep(?:er|est)?)\b/i],
-    ['locality', /\blocal(?:ity)?\b/i],
-    ['seam', /\bseam/i],
-    ['coupling', /\bcoupl/i],
-  ]) {
-    assert.match(body, pattern, `## Alternatives comparison must cover ${axis}`);
+  for (const axis of ['depth', 'locality', 'seam', 'coupling']) {
+    assert.match(body, new RegExp(`\\b${axis}`, 'i'), `## Alternatives comparison must cover ${axis}`);
   }
   assert.match(body, /\brecommend/i, '## Alternatives must include a recommendation');
   return body;

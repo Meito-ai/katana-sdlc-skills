@@ -1003,6 +1003,9 @@ export async function runEvalSuite({
     reservedUsd = Math.max(0, reservedUsd - estimateUsd);
     if (typeof actualCostUsd === 'number' && Number.isFinite(actualCostUsd)) {
       runSpentUsd += actualCostUsd;
+    } else {
+      // Never treat an unknown cost as $0 against live budget ceilings; hold the conservative estimate.
+      runSpentUsd += estimateUsd;
     }
   };
 

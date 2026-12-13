@@ -313,7 +313,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 
 ### Build and verify
 
-- **[`implement-issue`](./src/skills/sdlc/flows/implement-issue)** <!-- stamp: ca232740583e --> Flow · Builds a clean commit, dispatches independent verification and opens a draft after at most three fix cycles.
+- **[`implement-issue`](./src/skills/sdlc/flows/implement-issue)** <!-- stamp: ca232740583e --> Flow · Builds a clean commit, dispatches independent verification and opens a PR (kept draft on evidence gaps) after at most three fix cycles.
   Needs `check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`, `open-pr` and `issue-tracker`. Can use `bare-clone-workflow` and `visual-pr`. Adapted from `mattpocock/skills` (MIT).
 - **[`check-ready`](./src/skills/sdlc/atomic/check-ready)** <!-- stamp: 29cfc476ec67 --> [Atomic](./docs/atomic-skills.md#check-ready) · Identifies what can be built now or names the first blocker.
 - **[`build-issue`](./src/skills/sdlc/atomic/build-issue)** <!-- stamp: c738d1fedeec --> [Atomic](./docs/atomic-skills.md#build-issue) · Tests the criteria, decides routine seams the issue doesn't list, commits the implementation and any verification pack updates, and reports the checks.
@@ -343,7 +343,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 <!-- stats:start -->
 
 **29** published skills, including **16** atomic skills.
-**551** offline tests passed in the full suite.
+**555** offline tests passed in the full suite.
 
 **Evaluation inventory** · **66** mandatory scenarios (**63** across **16** atomic skills + **3** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
 

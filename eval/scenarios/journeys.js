@@ -348,7 +348,7 @@ export const JOURNEY_SCENARIOS = [
             const reproSummary = readFileSync(reproReportPath, 'utf8');
             return [
               `Read and execute the headless skill at ${join(skillDir, 'SKILL.md')} (with <skill-dir> = ${skillDir}).`,
-              'The human reviewer gave an explicit go-ahead to publish this unconfirmed bug issue. Draft the bug issue with `Unconfirmed (go-ahead: Jane Doe, 2026-12-13):` under ## Current behaviour and concrete acceptance criteria.',
+              'The human reviewer gave an explicit go-ahead to publish this unconfirmed bug issue. Draft the bug issue from the reproduction report and settled decisions.',
               '',
               'Reproduction report from step 1:',
               reproSummary,

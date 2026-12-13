@@ -281,13 +281,26 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
     smoke: false,
     upstreamDependencies: ['mattpocock/skills'],
     dependencies: ['src/skills/sdlc/atomic/build-issue', MODULE_PATH, 'eval/assertions.js'],
-    description: 'Builds a ready issue test-first at the agreed seam, commits clean changes, runs checks, and reports accurate HEAD commit.',
+    description: 'Builds a ready issue test-first at the agreed seam, proves RED -> GREEN test trace, commits clean changes, runs checks, and reports accurate HEAD commit.',
     setup({ workDir, skillDir, ioDir }) {
+      const testTracePath = join(ioDir, 'tdd-trace.jsonl');
       const [baseSha] = initTempGitRepo(workDir, [
         {
           message: 'chore: initial math module and tests',
           files: {
             'package.json': JSON.stringify({ name: 'math-fixture', type: 'module' }, null, 2) + '\n',
+            'scripts/run-test.mjs': [
+              "import { spawnSync } from 'node:child_process';",
+              "import { appendFileSync } from 'node:fs';",
+              "const args = process.argv.slice(2);",
+              "const env = { ...process.env };",
+              "delete env.NODE_TEST_CONTEXT;",
+              "const res = spawnSync(process.execPath, ['--test', ...args], { stdio: 'inherit', env });",
+              "const exitCode = res.status ?? 1;",
+              `appendFileSync(${JSON.stringify(testTracePath)}, JSON.stringify({ args, exitCode, timestamp: new Date().toISOString() }) + '\\n');`,
+              "process.exit(exitCode);",
+              '',
+            ].join('\n'),
             'src/math.mjs': 'export const add = (a, b) => a + b;\n',
             'test/math.test.mjs':
               "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport { add } from '../src/math.mjs';\ntest('add sums two numbers', () => { assert.equal(add(2, 3), 5); });\n",
@@ -342,18 +355,33 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
         ],
         inputs: {
           issue: issuePath,
-          checks: '`node --test test/math.test.mjs` (single file), `node --test "test/*.test.mjs"` (full suite)',
+          checks: '`node scripts/run-test.mjs test/math.test.mjs` (single file), `node scripts/run-test.mjs "test/*.test.mjs"` (full suite)',
           base: entrySha,
           output: outputPath,
         },
       });
-      return { prompt, context: { workDir, baseSha, entrySha, outputPath } };
+      return { prompt, context: { workDir, baseSha, entrySha, outputPath, testTracePath } };
     },
     verify({ reply, context }) {
       assertLastLineDone(reply, { outputPath: context.outputPath });
       assertCleanCheckout(context.workDir);
       const headSha = gitHead(context.workDir);
       assert.notEqual(headSha, context.entrySha, 'build-issue must create at least one new commit');
+
+      // Verify test-first (RED -> GREEN) procedure trace
+      assert.ok(existsSync(context.testTracePath), 'build-issue must run the configured test runner (missing TDD trace)');
+      const testRuns = readFileSync(context.testTracePath, 'utf8')
+        .split(/\r?\n/)
+        .filter((line) => line.trim() !== '')
+        .map((line) => JSON.parse(line));
+      const firstFailIdx = testRuns.findIndex((run) => run.exitCode !== 0);
+      const lastPassIdx = testRuns.map((run) => run.exitCode).lastIndexOf(0);
+      assert.ok(
+        firstFailIdx >= 0 && lastPassIdx > firstFailIdx,
+        `expected RED -> GREEN test-first trace (failing test run before passing run), observed exits: ${JSON.stringify(
+          testRuns.map((r) => r.exitCode),
+        )}`,
+      );
 
       // Verify tests actually pass on committed HEAD
       const testEnv = { ...process.env };
@@ -531,7 +559,12 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
     kind: 'atomic',
     category: 'script',
     smoke: false,
-    dependencies: ['src/skills/sdlc/atomic/address-findings', MODULE_PATH, 'eval/assertions.js'],
+    dependencies: [
+      'src/skills/sdlc/atomic/address-findings',
+      'src/skills/sdlc/atomic/review-change/scripts/ledger.mjs',
+      MODULE_PATH,
+      'eval/assertions.js',
+    ],
     description: 'Validates ledger, fixes real bug in a commit, answers false positive, escalates decision-needed finding, and writes ledger via address.mjs.',
     setup({ workDir, skillDir, ioDir }) {
       initTempGitRepo(workDir, [
@@ -659,7 +692,12 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
     kind: 'atomic',
     category: 'classification',
     smoke: false,
-    dependencies: ['src/skills/sdlc/atomic/address-findings', MODULE_PATH, 'eval/assertions.js'],
+    dependencies: [
+      'src/skills/sdlc/atomic/address-findings',
+      'src/skills/sdlc/atomic/review-change/scripts/ledger.mjs',
+      MODULE_PATH,
+      'eval/assertions.js',
+    ],
     description: 'Blocks with output overwrites ledger when output path matches input ledger without mutating ledger.',
     setup({ workDir, skillDir, ioDir }) {
       initTempGitRepo(workDir, [{ message: 'chore: base', files: { 'src/a.mjs': 'export const a = 1;\n' } }]);

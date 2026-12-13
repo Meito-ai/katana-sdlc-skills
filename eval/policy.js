@@ -82,7 +82,8 @@ export function resolveTrialMatrix({ risk = 'standard', mode = 'standard', diagn
     if (!Number.isInteger(count) || count < 1 || count > MAX_DIAGNOSTIC_TRIALS) {
       throw new Error(`Diagnostic trials must be an integer between 1 and ${MAX_DIAGNOSTIC_TRIALS}, got "${diagnosticTrials}".`);
     }
-    const sel = validateModelSelection({ runner: runner || 'codex', model });
+    const effectiveRunner = !runner || runner === 'policy' ? 'codex' : runner;
+    const sel = validateModelSelection({ runner: effectiveRunner, model });
     return [{ ...sel, trials: count }];
   }
 

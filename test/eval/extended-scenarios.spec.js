@@ -245,10 +245,28 @@ describe('MEI-284: offline positive and negative grader tests for new atomic ski
         '## Checks',
         '| Command | Exit | Result |',
         '|---|---|---|',
-        '| `node --test "test/*.test.mjs"` | 0 | pass |',
+        '| `node scripts/run-test.mjs "test/*.test.mjs"` | 0 | pass |',
         'Checks left changes: none',
       ].join('\n');
       writeFileSync(ws.context.outputPath, report, 'utf8');
+
+      // Green-only trace without a RED failing test run first MUST fail!
+      writeFileSync(
+        ws.context.testTracePath,
+        `${JSON.stringify({ args: ['test/math.test.mjs'], exitCode: 0 })}\n`,
+        'utf8',
+      );
+      assert.throws(() => scenario.verify({ reply: `done: ${ws.context.outputPath}`, context: ws.context }), /RED -> GREEN/i);
+
+      // RED -> GREEN trace passes!
+      writeFileSync(
+        ws.context.testTracePath,
+        [
+          JSON.stringify({ args: ['test/math.test.mjs'], exitCode: 1 }),
+          JSON.stringify({ args: ['test/math.test.mjs'], exitCode: 0 }),
+        ].join('\n') + '\n',
+        'utf8',
+      );
       assert.doesNotThrow(() => scenario.verify({ reply: `done: ${ws.context.outputPath}`, context: ws.context }));
 
       // Stale commit SHA in report must fail!

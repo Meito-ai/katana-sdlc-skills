@@ -447,7 +447,12 @@ export async function main(
               ? resolveCliVersion('claude')
               : 'command',
         isolation: { mode: 'isolated-home', container: false },
-        runnerConfig: { timeoutMs: options.timeoutMs },
+        runnerConfig: {
+          timeoutMs: options.timeoutMs,
+          maxBudgetUsd: entryRunner === 'claude' ? (options.maxBudgetUsd ?? null) : null,
+          sandbox: entryRunner === 'codex' ? 'danger-full-access' : null,
+          cmd: entryRunner === 'command' ? (options.cmd ?? null) : null,
+        },
       }),
     });
   } catch (error) {
