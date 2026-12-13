@@ -1,5 +1,23 @@
 # katana-sdlc-skills
 
+## 0.16.2
+
+### Patch Changes
+
+- [#111](https://github.com/Meito-ai/katana-sdlc-skills/pull/111) - - `verify-change` now reads the verification map at the merge base as well as at HEAD and compares the two by feature and case ID, so a change cannot weaken its own checks. Removed features or cases, a disabled pointer and altered assertions are listed in `## Evidence`. Without an approving source, the base expectation is checked and a violation is a `fail`. An authorization that cannot be settled is a `gap` with both versions. An unreadable base map is a `gap`, and a pack new at HEAD says no baseline exists.
+  - `verify-change` selects regression journeys from both map versions, including consumers of a shared dependency that the change removed from a feature file. When impact is uncertain (dependency manifests, pack helpers or a surface runbook changed), it widens to the affected surface or the full map and records why.
+  - `verify-change` takes a new optional `approvals` input: the approved issue, PRD and ADRs that may authorize a changed expectation alongside `criteria`. `implement-issue` passes it to the verifier. Other orchestrators should pass the same documents, or an intended expectation change made without an approving criterion reports `fail`.
+
+- [#110](https://github.com/Meito-ai/katana-sdlc-skills/pull/110) - - `verify-change` now uses a configured verification pack in `combined` and `e2e-only` evidence runs to exercise each user-visible criterion through its matching feature case (falling back to direct or scripted driving when unmatched) and to regression-check existing journeys whose entry points, source paths, or shared dependencies the diff touches. Criteria and `Feature: <feature-id>/<case-id>` regression rows stay in `## Evidence` so `open-pr` draft risk warnings surface every gap unchanged; repositories with no pack configured keep existing behavior, and an unreadable configured pack records a `gap` while falling back for criteria.
+  - `verify-change` rechecks with `previous-evidence` now rerun prior failures, gaps, and any case whose expectation, recipe, dependencies, relevant code, environment, or artifact changed or cannot be confirmed, while invariant-derived criteria cite property tests or scripted results instead of bounded model results alone.
+  - `implement-issue` now resolves `Verification:` and passes `verification-map` to `verify-change`, preserves any existing `Verification:` line when recording repo facts, and routes mapped `fail` rows through the existing three fix cycles before stopping prior to publication.
+
+- [#108](https://github.com/Meito-ai/katana-sdlc-skills/pull/108) - `verify-change` now supports ticketless verification-pack runs (`mode=features-only`), ships the verification pack contract (`pack-contract.md`), and includes a deterministic pack index checker (`scripts/check-pack-index.mjs`).
+  
+  - Pass `mode=features-only`, `features=<ids|all>`, `output`, and `evidence` (with an optional `verification-map` path overriding the `Verification:` line under `### Implementation` in `AGENTS.md` / `CLAUDE.md`) to exercise selected pack features without ticket `criteria` or scripted checks.
+  - Run `scripts/check-pack-index.mjs <pack-dir>` to catch malformed index rows, duplicate feature IDs, dead links, missing feature files, and unindexed feature files before driving.
+  - Existing `combined` and `e2e-only` callers keep their current bindings and behavior unchanged.
+
 ## 0.16.1
 
 ### Patch Changes
