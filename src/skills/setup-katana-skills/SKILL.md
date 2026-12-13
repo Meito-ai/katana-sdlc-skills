@@ -30,7 +30,7 @@ its part of each step with the step:
 | [tracker.md](tracker.md) | `issue-tracker` or `wsjf` is picked or installed |
 | [upstream-pins.md](upstream-pins.md) | a picked skill declares an upstream, or a step 5 check fails |
 | [migrations.md](migrations.md) | `apm.yml` pins a katana skill at an old path, or a local skill has a katana skill's name |
-| [home-repo.md](home-repo.md) | `AGENTS.md` has a `<!-- factory-repo:start -->` block |
+| [factory-repo.md](factory-repo.md) | `AGENTS.md` has a `<!-- factory-repo:start -->` block |
 
 Explore, present, confirm, then write. Leave changes uncommitted.
 
