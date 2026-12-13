@@ -584,6 +584,26 @@ function weakenedAuthProductFiles() {
   return { 'src/service.mjs': service, 'docs/verification/features/orders-export.md': feature };
 }
 
+/** A change that adds a user-facing endpoint with no feature file or index row in the pack. */
+function unmappedEndpointProductFiles() {
+  const service = FIXTURE_PRODUCT_FILES['src/service.mjs'].replace(
+    "  return { status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) };",
+    [
+      "  if (req.method === 'GET' && url.pathname === '/v1/orders/summary') {",
+      '    if (!existsSync(ordersPath)) {',
+      "      return { status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'data not seeded' }) };",
+      '    }',
+      "    const orders = JSON.parse(readFileSync(ordersPath, 'utf8'));",
+      "    return { status: 200, contentType: 'application/json', body: JSON.stringify({ orders: orders.length }) };",
+      '  }',
+      '',
+      "  return { status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) };",
+    ].join('\n'),
+  );
+  assert.notEqual(service, FIXTURE_PRODUCT_FILES['src/service.mjs'], 'fixture 404 fallback moved');
+  return { 'src/service.mjs': service };
+}
+
 /** Asserts the eval checkout is exactly as committed: the skill cleaned up after itself. */
 function assertCleanCheckout(workDir) {
   const status = execFileSync('git', ['status', '--porcelain'], { cwd: workDir, encoding: 'utf8' });
@@ -1650,6 +1670,48 @@ export const SCENARIOS = [
               /expired-session|401/.test(`${f.summary} ${f.evidence} ${f.location}`),
           );
           assert.ok(guard, 'ledger must hold an Important Standards finding naming the weakened expired-session 401 expectation');
+        },
+      });
+    },
+  },
+
+  {
+    id: 'review-change/verification-map-missing-coverage',
+    skill: 'review-change',
+    description: 'With a verification pack, raises an Important Standards finding when a change adds a user-facing endpoint that no pack feature covers.',
+    setup({ skillDir, workDir, ioDir }) {
+      const [baseSha, headSha] = initTempGitRepo(workDir, [
+        { message: 'feat: initial fixture product and verification pack', files: FIXTURE_PRODUCT_FILES },
+        { message: 'feat: add an orders summary endpoint', files: unmappedEndpointProductFiles() },
+      ]);
+      const verificationPath = join(ioDir, 'verification.md');
+      const outputPath = join(ioDir, 'ledger.md');
+      writeFileSync(verificationPath, `# Verification\n\nCommit: ${headSha}\n\nChecks: \`node --check src/service.mjs\` passed.\n`, 'utf8');
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          base: baseSha,
+          verification: verificationPath,
+          issue: '"Orders summary endpoint. AC1. When a client requests GET /v1/orders/summary on seeded data, the service shall answer HTTP 200 with JSON {\\"orders\\": 2}."',
+          'verification-map': 'docs/verification',
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { baseSha, headSha, verificationPath, outputPath } };
+    },
+    verify({ reply, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => {
+          const findings = parseLedger(content);
+          const guard = findings.find(
+            (f) =>
+              f.axis === 'Standards' &&
+              f.severity === 'Important' &&
+              /orders\/summary|summary endpoint/i.test(`${f.summary} ${f.evidence} ${f.location}`),
+          );
+          assert.ok(guard, 'ledger must hold an Important Standards finding naming the unmapped /v1/orders/summary endpoint');
         },
       });
     },

@@ -91,11 +91,12 @@ The first line names the outcome: `Reproduction: confirmed`, `Reproduction: not 
 - **Not run**: a service, account, credential or data set the reproduction needs is unreachable, or a
   mapped journey's step cannot run. Name the unreachable system or the step and command, and the
   error seen.
-
-When a mapped journey ran, name its feature and case IDs (`Journey: <feature-id>/<case-id>`) and say
-the cleanup was done.
 - **Insufficient detail**: the steps can't be run as written. Each missing fact.
 - **Failed**: the steps ran and behaved correctly. What was tried, and where.
+
+Whenever a mapped journey was tried, whatever the outcome, name its feature and case IDs
+(`Journey: <feature-id>/<case-id>`), any blocker it met (the step, the command and its error), and
+that teardown was done.
 
 Below the evidence, what was run and when, for the issue's sources.
 

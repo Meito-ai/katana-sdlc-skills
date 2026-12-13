@@ -266,6 +266,12 @@ lifecycle check. Triage applies the rows to find open design questions and `draf
 `## Artifact lifecycle` table; each is installed on its own, and the same spec keeps both copies
 identical.
 
+`verify-change` and `build-issue` each ship the same `pack-contract.md` and
+`scripts/check-pack-index.mjs`: the verification pack's layout and its deterministic index checker.
+The verifier reads and drives the pack, and the build writes feature files and index rows into it, so
+both must agree on one shape. Each is installed on its own, and the same spec keeps both copies
+identical: edit the contract or checker in one, copy it to the other.
+
 ### Adding a skill
 
 ```bash

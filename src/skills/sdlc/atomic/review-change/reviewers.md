@@ -29,8 +29,8 @@ cover it, in either version, and report an Important candidate when its coverage
 - **Stale**: a covering case no longer matches the built code (an entry point, step or expected
   outcome the diff changed).
 - **Weakened**: an assertion removed, loosened or contradicted, a case or feature deleted or renamed,
-  or the `Verification:` line disabled or moved, with no criterion in the spec, accepted ADR or
-  recorded decision approving that change.
+  or the pack itself removed, moved or disabled, with no criterion or recorded design decision in the
+  spec, and no accepted ADR, approving that change. Commit messages approve nothing.
 
 Name the behaviour, its source (the diff's file and line) and the feature and case ID or the missing
 one. A pack change the spec approves is no finding.

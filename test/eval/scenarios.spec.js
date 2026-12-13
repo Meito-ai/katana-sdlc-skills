@@ -642,6 +642,29 @@ describe('SCENARIOS catalog', () => {
       });
     });
 
+    test('AC3: review-change must raise an Important Standards finding on the unmapped summary endpoint', () => {
+      withWorkspace('review-change/verification-map-missing-coverage', (scenario, ws) => {
+        const finding = {
+          id: 'F1',
+          axis: 'Standards',
+          severity: 'Important',
+          decisionNeeded: false,
+          location: 'src/service.mjs:68',
+          summary: 'GET /v1/orders/summary is a new user-facing endpoint with no verification pack feature or case',
+          evidence: 'docs/verification/README.md Feature Index has no row covering /v1/orders/summary',
+          status: 'none',
+          reason: '',
+          verdict: 'open',
+          round: 1,
+        };
+        const reply = `## Standards\n1 Important\n\ndone: ${ws.context.outputPath}`;
+        writeFileSync(ws.context.outputPath, renderLedger([finding]), 'utf8');
+        scenario.verify({ reply, context: ws.context });
+        writeFileSync(ws.context.outputPath, renderLedger([{ ...finding, severity: 'Pre-existing' }]), 'utf8');
+        assert.throws(() => scenario.verify({ reply, context: ws.context }));
+      });
+    });
+
     test('AC3: review-change must raise an Important Standards finding on the weakened 401 expectation', () => {
       withWorkspace('review-change/verification-map-weakened-assertion', (scenario, ws) => {
         const finding = {

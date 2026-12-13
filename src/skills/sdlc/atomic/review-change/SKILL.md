@@ -119,7 +119,8 @@ For each confirmed finding:
    - `Important`: user-facing bug, missing/wrong requirement, breached standard/ADR, missing, stale or
      unapproved weakened verification pack coverage, or exploitable vulnerability (blocks change).
    - `Nit`: real, small, non-blocking.
-   - `Pre-existing`: real, on untouched lines (informational).
+   - `Pre-existing`: real, on untouched lines (informational). Pack coverage of a surface the diff
+     changes is never `Pre-existing`, even when the pack file is untouched.
 3. **Decision-needed**: mark `true` when fixing requires an unsettled choice (behaviour, interface, or
    trade-off not decided by criteria, accepted ADRs, or standards; ADRs + standards alone if no spec).
 

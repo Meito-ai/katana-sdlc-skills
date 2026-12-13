@@ -23,9 +23,7 @@ independent verifier's job.
    touches no feature and leaves the pack unchanged.
 5. Run the index checker again and fix every finding the edits caused, until it prints no finding
    beyond the starting ones. Report each starting finding under **Docs** as `pre-existing: <finding>`.
-6. If any pack file changed, stage each by name and make one commit of the pack alone, before step 5's
-   final checks: `docs: update verification map for <the change>`. In its body, name the criterion or
-   decision behind each changed or removed assertion, one `Approved-by: <criterion or decision>` line
-   per case.
+6. If any pack file changed, stage each by name and make one commit of the pack alone, before the
+   build's final checks: `docs: update verification map for <the change>`.
 
 List each pack file added or updated, with what changed and that commit, under **Docs**.

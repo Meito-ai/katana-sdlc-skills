@@ -167,7 +167,7 @@ export function packTakingSkills(skills) {
 
 /**
  * For each flow that requires a pack-taking skill, returns one problem per missing link:
- * `<flow>: no verification-map binding` when no line of its docs binds `verification-map` to the
+ * `<flow>: no verification-map binding` when no paragraph of its docs binds `verification-map` to the
  * `Verification:` line, and `<flow> -> <skill>: <file> omits verification-map` for every explicit
  * invocation (`Run \`<skill>\` (...)` or `Run \`<skill>\` with ...`) that lists inputs without it.
  */
@@ -176,7 +176,8 @@ export function findMissingVerificationMapWiring(flows, packTaking) {
   for (const { name, required, docs } of flows) {
     const takers = required.filter((skill) => packTaking.has(skill));
     if (takers.length === 0) continue;
-    if (!docs.some(({ text }) => /`verification-map`[^\n]*`Verification:`|`Verification:`[^\n]*`verification-map`/.test(text))) {
+    const paragraphs = docs.flatMap(({ text }) => text.split(/\n\s*\n/));
+    if (!paragraphs.some((p) => p.includes('`verification-map`') && p.includes('`Verification:`'))) {
       problems.push(`${name}: no verification-map binding`);
     }
     for (const { file, text } of docs) {
