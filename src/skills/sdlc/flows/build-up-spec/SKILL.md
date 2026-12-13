@@ -10,12 +10,14 @@ metadata:
 
 # Build up spec
 
-Shape one **feature** (product, tech, or compliance) into either an **epic** (card + PRD per
+One session publishes one item — either an **epic** (card + PRD per
 [templates](../draft-spec/templates.md), then sliced by `slice-spec`) or an agent-sized **issue**
-([issue-template](../draft-spec/issue-template.md)). Bugs belong to `/bug-intake <report>`. Ground every
-statement in a source; mark gaps as placeholders.
+([issue-template](../draft-spec/issue-template.md)) — for one **feature** (product, tech, or compliance);
+any additional item requires its own explicit grilling approval per [branches.md](branches.md). Bugs belong
+to `/bug-intake <report>`. Ground every statement in a source; mark gaps as placeholders.
 
-Atomic skills run each step; this flow asks the user only in grilling (step 4) and the preview (step 8).
+Atomic skills run each step; this flow asks the user only in grilling (step 4), at the preview (step 8),
+and once after publishing a ready epic whether to slice it now.
 
 ## Requirements
 
@@ -56,9 +58,9 @@ A user-named level is step 4's starting assumption.
 
 Locate KB (`Knowledge base:` -> `AGENTS.md`/`CLAUDE.md` -> `docs/` -> none, noting absence in preview). Skip
 `survey-area` if caller passed `area-notes`; otherwise run `survey-area` (`item`=input). **Search** open
-items (`Backlog:` target or all targets) for duplicates and candidate parent epics; handle per
-[duplicates.md](duplicates.md). If `Backlog:` is absent, queue target selection (**List targets**) for
-grilling round 1.
+items (`Backlog:` target or all targets, reading every page via the adapter's pagination) for duplicates and
+candidate parent epics; handle per [duplicates.md](duplicates.md). If `Backlog:` is absent, queue target
+selection (**List targets**) for grilling round 1.
 
 ## 3. Restate
 
@@ -72,8 +74,10 @@ recommendations). Append every settled answer to `decisions` (`<question> -> <an
 Settle scope, requirements and expected behaviour first. Run `triage-tech-design` per
 [deferred.md](deferred.md) before asking about design timing or technical choices.
 Cover the applicable [branches](branches.md), settling level last (an issue failing `wsjf`'s value test
-is a **task** and needs a parent epic). If the user decides not to do the work, follow
-[wontfix.md](wontfix.md). Done when grilling's frontier is empty and the user has confirmed the level.
+is a **task** and needs a parent epic). When design is significant and settled now, run `draft-design` first
+and resolve its design round per [deferred.md](deferred.md). If the user decides not to do the work, follow
+[wontfix.md](wontfix.md). Done when grilling's frontier is empty, the user has confirmed the level, and any
+immediate significant design has explicit Engineer approval per [deferred.md](deferred.md).
 
 ## 5. Draft item
 
@@ -81,8 +85,9 @@ Use [deferred.md](deferred.md) to choose the design source. Fetch target **Label
 run `draft-spec` at the settled level ([epic.md](epic.md) for epics; for issues pass parent `links`
 and **Epic PRD** as `parent-prd` if chosen). Pass `decisions`, `restatement`, `area-notes`, `sources`,
 `adrs`, `label-map`, `type`, `current-labels`, `available-labels` and `output=<tmp>/draft.md`.
-Supply exactly one design source: `design=<tmp>/design/` for a routine design, the approved
-draft as `design-context`, or `deferred=yes`.
+Supply exactly one design source: `design=<tmp>/design/` for a routine design (checking
+`<tmp>/design/design.md` for missed significant gaps per [deferred.md](deferred.md)), the approved draft as
+`design-context`, or `deferred=yes`.
 On `blocked: invalid design context`, stop and identify the uncovered requirement. Return to
 step 4 with corrected scope or evidence before retrying. Preserve earlier answers.
 
@@ -100,12 +105,15 @@ Tasks skip scoring (`Inherits <epic>'s priority.`). Otherwise **Search** open it
 
 ## 8. Preview & publish
 
-1. **Preview** per [preview.md](preview.md) and ask once: _publish / edit_ (edits route per
+1. **Duplicate re-check**: run **Search** again (`Backlog:` target or all targets), reading every page via
+   the adapter's pagination, and handle any match per [duplicates.md](duplicates.md).
+2. **Preview** per [preview.md](preview.md) and ask once: _publish / edit_ (edits route per
    [edits.md](edits.md)).
-2. **Write** only after _publish_: **Create an item** or **Update an item** ([refining.md](refining.md);
-   epic PRD per [epic.md](epic.md); amend parent PRD via **Epic PRD**), move per [moves.md](moves.md),
-   embed WSJF block and write cold-start anchor blocks via `wsjf` `upsert` + **Update an item**. If tracker
-   is unreachable, return pasteable text.
-3. **Hand off**: report the link or unsaved text. For a published deferred item, suggest the
-   next commands per [deferred.md](deferred.md) and stop. For an epic whose design is routine or approved, proceed
-   to `slice-spec` per [epic.md](epic.md).
+3. **Write** only after _publish_: **Create an item** or **Update an item** ([refining.md](refining.md);
+   epic PRD per [epic.md](epic.md); amend parent PRD via **Epic PRD**; plus any separate item explicitly
+   approved in grilling and listed in the preview), move per [moves.md](moves.md), embed WSJF block and
+   write cold-start anchor blocks via `wsjf` `upsert` + **Update an item**. If tracker is unreachable,
+   return pasteable text.
+4. **Hand off**: report the link or unsaved text. For a published deferred item, suggest the
+   next commands per [deferred.md](deferred.md) and stop. For an epic whose design is routine or approved,
+   ask once whether to slice it now per [epic.md](epic.md).

@@ -17,16 +17,19 @@ Step 8's single check before publishing:
 1. **Needs judgement**: grounding corrections; any new gap since design approval;
    formal-model result/bounds/counterexample; any provisional `decision needed` (options +
    recommendations); `outcome-framing` `Changed` list; open placeholders; labels offered for creation.
-2. **Design**: if routine, show each interface and seam marked agent-chosen with the prior art it
-   follows, and any open choice with its recommendation; no Engineer approval is needed. For deferred
-   design, show the significant decisions and handoff. For immediate design, include resolved choices,
-   `## Coupling` alongside `## Key interfaces` (epic: `## Implementation decisions`), and approved
-   proposals under `## Proposed ADRs` in the issue or PRD, with rationale, alternatives considered
-   (including rejected alternatives from `## Alternatives`), applicable criteria and Engineer approval
-   (omitting `## Alternatives`). Do not publish unresolved technical choices as approved.
+2. **Design**: if routine, show `## Artifact lifecycle` with the agent's answers alongside each
+   interface and seam marked agent-chosen with the prior art it follows, and any open choice with its
+   recommendation; no Engineer approval is needed. For deferred design, show the significant decisions
+   and handoff. For immediate design, include resolved choices, `## Coupling` and `## Artifact lifecycle`
+   alongside `## Key interfaces` (epic: `## Implementation decisions`), and approved proposals under
+   `## Proposed ADRs` in the issue or PRD, with rationale, alternatives considered (including rejected
+   alternatives from `## Alternatives`), applicable criteria and Engineer approval (omitting
+   `## Alternatives`). Never publish while any `open:` row in `## Artifact lifecycle` or unresolved
+   technical choice remains; return to step 4's design round to settle it first.
 3. **Exact write**: title, card + PRD or issue body, labels, parent/related/duplicate links (with adapter
-   text fallbacks), target, PRD amendments, diff of changes vs preserved fields when refining, and any
-   adapter body-limit warning.
+   text fallbacks), target, PRD amendments, diff of changes vs preserved fields when refining, any
+   separate item explicitly approved in grilling (listed as its own line with title, target and labels),
+   and any adapter body-limit warning.
 4. **WSJF**: from `<tmp>/wsjf.json` in `wsjf` `callers.md` format + problems.
 
 Ask once: _publish / edit_ ([edits.md](edits.md)).

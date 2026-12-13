@@ -11,11 +11,14 @@ versus epic last.
 - **Blocked**: report the reason and stop. Missing product detail goes back to grilling.
 - **`verdict: routine`**: draft the design without asking. Skip the timing question, technical
   questions and design approval. In step 5 pass `design=<tmp>/design/` to `draft-spec`. On its
-  formal-model `decision needed`, ask in grilling, record the answer and rerun. If
-  `<tmp>/design/design.md` proposes an ADR for a decision absent from `routine-choices`, triage
-  missed a significant decision: handle it as `significant` below. Otherwise the preview shows each interface and seam as agent-chosen with
-  its prior art, and any open choice with its recommendation, which publishing adopts. Add no
-  `needs-tech-design`. Continue to the spec gate.
+  formal-model `decision needed`, ask in grilling's numbered round format (continuing the `Q`
+  sequence, with options and a recommendation worded so "yes" accepts), record the answer in
+  `decisions` and rerun. If `<tmp>/design/design.md` proposes an ADR for a decision absent from
+  `routine-choices` or contains any `open:` row in `## Artifact lifecycle`, triage missed a gap:
+  handle it as `significant` below (resolve timing; if settling now, run the design round and
+  approval gate). Otherwise the preview shows `## Artifact lifecycle` with the agent's answers
+  alongside each interface and seam as agent-chosen with its prior art, and any open choice with
+  its recommendation, which publishing adopts. Add no `needs-tech-design`. Continue to the spec gate.
 - **`verdict: significant`**: explain each significant decision and the rubric line it meets,
   then resolve timing below.
 
@@ -30,25 +33,44 @@ Record `When to settle technical design? -> <now|later> (<who answered>)` in `de
 Use `user` for attribution if no name is available. A provisional choice still needs
 confirmation. Both handoff and implementation mean later.
 
-- **Now**: cover Interfaces and any applicable formal model question. After confirming the
-  level, draft as below. Choosing now only starts the discussion.
+- **Now**: after confirming the level, run `draft-design` first — before asking any engineering
+  question — and resolve its design round below. Choosing now only starts the discussion.
 - **Later**: skip technical questions and modelling. Keep product rollout questions.
   Pass `deferred=yes` to `draft-spec`. Preserve accepted requirements. Publish design
   placeholders and `needs-tech-design` instead of `ready-for-agent`.
 
 ## Draft a significant design chosen now
 
-Run `draft-design` with `item` (numbered requirements and any prior design), `level`,
-`gaps` (the assessment), `decisions` and available `prd`, `area-notes`, `adrs`, `tool`
-(from `Formal model:`). With a yes model answer pass `model=<tmp>/model/`.
-On `decision needed` return to grilling, record the formal model answer and rerun.
-On `blocked` stop. Show the draft, `## Alternatives` (with recommendation, when present), `## Coupling`,
-test coverage, proposed ADRs, model results and open choices. Resolve choices with the Engineer or
-delegate in grilling, append answers (recording rejected alternatives) to `decisions` and redraft so the
-chosen design becomes the draft and rejected alternatives appear as alternatives considered in
-`## Proposed ADRs`. Resolve any counterexamples before approval. Require explicit Engineer approval of
-the final draft in grilling before using it as `design-context`.
-A material edit invalidates that approval. Reassess the change before publication.
+Run `draft-design` first, before asking any engineering question, with `item` (numbered requirements
+and any prior design), `level`, `gaps` (the assessment), `decisions` and available `prd`,
+`area-notes`, `adrs`, `tool` (from `Formal model:`). With a yes model answer pass
+`model=<tmp>/model/`.
+
+- **`decision needed` (formal model)**: ask in grilling's numbered round format (continuing the `Q`
+  sequence, with options and a recommendation worded so "yes" accepts), record the answer in
+  `decisions`, and rerun `draft-design`.
+- **`blocked`**: stop and report.
+- **`done`**: show the draft (`## Key interfaces` or epic `## Implementation decisions`,
+  `## Coupling`, `## Artifact lifecycle`, `## Alternatives` with recommendation when present,
+  `## Testing seams`, `## Rollout`, `## Proposed ADRs`, and model results) alongside the **design
+  round**.
+
+`draft-design`'s `## Open choices` plus every `open:` row in `## Artifact lifecycle` form the
+**design round**, asked in grilling's exact round format: numbered, continuing the `Q` sequence,
+with options and a recommendation worded so "yes" accepts the recommendation. Ask no design
+question outside that round.
+
+After answers from the Engineer or delegate in grilling, append them to `decisions` (recording
+rejected alternatives) and rerun `draft-design` so the chosen design becomes the draft and rejected
+alternatives appear as alternatives considered in `## Proposed ADRs`. If redrafting produces any new
+open choice or `open:` row in `## Artifact lifecycle`, ask it in a further numbered round in the
+same format and redraft again.
+
+Require explicit Engineer approval of the final draft in grilling — with **no `open:` row in
+`## Artifact lifecycle`**, **no unresolved open choice**, and every model counterexample resolved —
+before using it as `design-context`. Never publish while an `open:` lifecycle row or unresolved
+choice remains; return to the design round to settle it first. A material edit invalidates that
+approval. Reassess the change before publication.
 
 ## After deferral
 
