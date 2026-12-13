@@ -1,27 +1,34 @@
 #!/usr/bin/env node
 
-// Deterministic gates for `maintain-verification-map`: opening a child repo's audit worktree, the
-// preflight plan (pack, scope, churn), live coverage at a pinned commit, the pack-only scope of a
-// repair candidate, and landing it on the current branch or, for a child repo, on a new branch.
+// Deterministic gates for `maintain-verification-map`: the preflight plan (pack, scope, the code repos a
+// product map spans pinned at exact revisions, churn), live coverage at a pinned commit and pinned
+// participants, the pack-only scope of a repair candidate, and landing it on the current branch.
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, posix, relative, resolve } from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { checkPackIndex, linesOutsideFences, parsePackIndex, stripTicks, toPosix } from './check-pack-index.mjs';
+import {
+  checkPackIndex,
+  linesOutsideFences,
+  parsePackIndex,
+  parseParticipants,
+  parseRepositories,
+  splitQualified,
+  stripTicks,
+  toPosix,
+} from './check-pack-index.mjs';
 
 const USAGE = `usage:
-  audit-plan.mjs open --repo <dir> [--ref <ref>] [--branch <new branch>]
-  audit-plan.mjs plan [--verification-map <dir>] [--surfaces <list|all>] [--base <ref>] [--output <path>]
-  audit-plan.mjs coverage --report <path> --commit <sha> --pack <dir> [--surfaces <list|all>]
+  audit-plan.mjs plan [--verification-map <dir>] [--surfaces <list|all>] [--base <ref>] [--participants <text|path>] [--output <path>]
+  audit-plan.mjs coverage --report <path> --commit <sha> --pack <dir> [--surfaces <list|all>] [--participants <text|path>]
   audit-plan.mjs scope --head <sha> --candidate <sha> --pack <dir>
-  audit-plan.mjs land --head <sha> --candidate <sha> --pack <dir> --proof <path> [--surfaces <list|all>] [--output <path>] [--ref <ref> --branch <new branch>]`;
+  audit-plan.mjs land --head <sha> --candidate <sha> --pack <dir> --proof <path> [--surfaces <list|all>] [--participants <text|path>] [--output <path>]`;
 
-const OPTIONS = ['verification-map', 'surfaces', 'base', 'output', 'report', 'commit', 'pack', 'head', 'candidate', 'proof', 'repo', 'ref', 'branch'];
+const OPTIONS = ['verification-map', 'surfaces', 'base', 'output', 'report', 'commit', 'pack', 'head', 'candidate', 'proof', 'participants'];
 
 class Blocked extends Error {
   constructor(reason, details = []) {
@@ -176,7 +183,7 @@ function loadPack(read) {
     });
   }
   const documented = [...new Set([...documentedSurfaces(readme), ...features.map((f) => f.surface)])];
-  return { features, documented };
+  return { features, documented, repositories: parseRepositories(readme) };
 }
 
 const packOnDisk = (dir) => loadPack((rel) => {
@@ -225,26 +232,48 @@ function pathMatches(pattern, file) {
   return file === norm || file.startsWith(`${norm}/`);
 }
 
-/** Repo-path tokens inside an entry point such as `node src/cli.mjs summary`; routes like `/v1/x` are not paths. */
+/**
+ * Repo-path tokens inside an entry point such as `node src/cli.mjs summary`; routes like `/v1/x` are
+ * not paths. A repository-qualified entry point (`shop:node src/cli.mjs`) yields qualified paths.
+ */
 function entryPointPaths(entryPoint) {
-  return entryPoint
+  const { repo, rest } = splitQualified(entryPoint);
+  return rest
     .split(/\s+/)
     .map((raw) => raw.replace(/^['"]|['"]$/g, '').trim())
     .filter((t) => t && !/^[-</]/.test(t) && !/^https?:\/\//i.test(t))
-    .filter((t) => t.includes('/') || /\.[a-z0-9]{1,8}$/i.test(t));
+    .filter((t) => t.includes('/') || /\.[a-z0-9]{1,8}$/i.test(t))
+    .map((t) => (repo ? `${repo}:${t}` : t));
 }
 
 function featurePatterns(feature) {
   return [...feature.sourcePaths, ...feature.sharedDependencies, ...feature.entryPoints.flatMap(entryPointPaths)];
 }
 
-function churn(repo, baseSha, head, packRel, features) {
-  const changed = baseSha === head
+/**
+ * Files changed since the churn base: the repo's own outside the pack and, for a product map, each
+ * pinned participant's since its last commit at or before the base's commit date, as `<repo>:<path>`.
+ */
+function churn(repo, baseSha, head, packRel, features, pinned = null) {
+  const own = baseSha === head
     ? []
     : lines(gitText(repo, ['diff', '--name-only', '--no-renames', baseSha, head]))
         .map(toPosix)
-        .filter((file) => !pathMatches(packRel, file))
-        .sort();
+        .filter((file) => !pathMatches(packRel, file));
+  const bases = {};
+  const theirs = [];
+  if (pinned) {
+    const date = gitText(repo, ['show', '-s', '--format=%cI', baseSha]);
+    for (const p of pinned) {
+      const since = gitOk(p.repo, ['rev-list', '-1', `--before=${date}`, p.revision]) || null;
+      bases[p.name] = since;
+      const files = since
+        ? gitText(p.repo, ['diff', '--name-only', '--no-renames', since, p.revision])
+        : gitText(p.repo, ['ls-tree', '-r', '--name-only', p.revision]);
+      theirs.push(...lines(files).map((file) => `${p.name}:${toPosix(file)}`));
+    }
+  }
+  const changed = [...own, ...theirs].sort();
   const mapped = [];
   const unmapped = [];
   for (const file of changed) {
@@ -252,7 +281,7 @@ function churn(repo, baseSha, head, packRel, features) {
     if (owners.length > 0) mapped.push({ file, features: owners });
     else unmapped.push(file);
   }
-  return { changed, mapped, unmapped };
+  return { changed, mapped, unmapped, ...(pinned ? { bases } : {}) };
 }
 
 function resolveBase(repo, explicit, packRel, head) {
@@ -273,30 +302,112 @@ function readReport(path) {
   const text = readFileSync(path, 'utf8');
   const commit = /^Commit:\s*([0-9a-f]{40,64})\s*$/im.exec(text)?.[1] ?? null;
   const results = new Map();
+  const participants = new Map();
+  let section = null;
   for (const line of text.split('\n')) {
+    if (/^##\s+/.test(line)) section = line.replace(/^##\s+/, '').trim().toLowerCase();
     const cells = line.trim().startsWith('|') ? line.trim().slice(1, -1).split(/(?<!\\)\|/).map((c) => c.trim()) : null;
-    if (!cells || cells.length < 2 || !/^Feature:/i.test(cells[0])) continue;
-    results.set(cells[0].replace(/^Feature:\s*/i, 'Feature: '), cells[1].toLowerCase());
+    if (!cells || cells.length < 2) continue;
+    if (section === 'participants') participants.set(stripTicks(cells[0]), stripTicks(cells[1]));
+    else if (/^Feature:/i.test(cells[0])) results.set(cells[0].replace(/^Feature:\s*/i, 'Feature: '), cells[1].toLowerCase());
   }
-  return { commit, results };
+  return { commit, results, participants };
 }
 
-/** Every expected row is `evidence` in a report stamped with `commit`; throws on an unreadable or stale report. */
-function coverage(reportPath, commit, expected) {
+/**
+ * Every expected row is `evidence` in a report stamped with `commit` that pins each of `pins` at its
+ * revision; throws on an unreadable or stale report.
+ */
+function coverage(reportPath, commit, expected, pins = []) {
   const report = readReport(reportPath);
   if (report.commit !== commit) throw new Error(`report stamps ${report.commit ?? 'no commit'}, not ${commit}`);
   const missing = expected.filter((row) => !report.results.has(row));
   const failed = expected.filter((row) => report.results.get(row) === 'fail');
   const gaps = expected.filter((row) => report.results.has(row) && !['evidence', 'fail'].includes(report.results.get(row)));
-  return { complete: expected.length > 0 && missing.length + failed.length + gaps.length === 0, commit, missing, failed, gaps };
+  const participants = pins
+    .filter((p) => report.participants.get(p.name) !== p.revision)
+    .map((p) => `${p.name} not pinned at ${p.revision}`);
+  const complete = expected.length > 0 && missing.length + failed.length + gaps.length + participants.length === 0;
+  return { complete, commit, missing, failed, gaps, ...(pins.length > 0 ? { participants } : {}) };
+}
+
+// ── participants ────────────────────────────────────────────────────────────
+
+/** The participant's repository and full revision, or why it cannot be pinned. */
+function resolveParticipant(name, ref, path) {
+  if (!existsSync(path) || gitOk(path, ['rev-parse', '--git-common-dir']) === null) return { name, reason: `not on disk: ${path}` };
+  const revision = gitOk(path, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
+  if (!revision) return { name, reason: `revision ${ref} not found` };
+  return { name, ref, revision, repo: canonical(path) };
+}
+
+/** Resolves explicit `participants` lines, refusing a name the map does not list. */
+function explicitParticipants(raw, names) {
+  let parsed;
+  try {
+    parsed = parseParticipants(raw);
+  } catch (error) {
+    throw new Blocked(error.message.replace(/^blocked: /, ''));
+  }
+  const unknown = parsed.find((p) => !names.includes(p.name));
+  if (unknown) throw new Blocked(`unknown participant ${unknown.name}`);
+  return { lines: parsed, resolved: parsed.map((p) => resolveParticipant(p.name, p.ref, resolve(p.path))) };
+}
+
+/**
+ * Pins each repository a product map lists at its remote default branch, after a fetch, found through
+ * the home repo's `## Other Repos` pointers. No checkout moves.
+ */
+function defaultParticipants(repo, names) {
+  const team = dirname(dirname(canonical(gitText(repo, ['rev-parse', '--path-format=absolute', '--git-common-dir']))));
+  const pointers = existsSync(join(repo, 'AGENTS.md')) && readFileSync(join(repo, 'AGENTS.md'), 'utf8').includes('<!-- factory-repo:start -->')
+    ? recordedChildren(repo)
+    : [];
+  let fetched = true;
+  const resolved = names.map((name) => {
+    const pointer = pointers.find((p) => p.name === name);
+    if (!pointer) return { name, reason: 'not listed under Other Repos' };
+    const path = join(team, pointer.dir);
+    if (!existsSync(path) || gitOk(path, ['rev-parse', '--git-common-dir']) === null) return { name, reason: `not on disk: ${path}` };
+    if (gitOk(path, ['remote', 'get-url', 'origin']) !== null) {
+      fetched = spawnSync('git', ['fetch', '--quiet', 'origin'], { cwd: path }).status === 0 && fetched;
+    }
+    const ref = gitOk(path, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']) ?? 'HEAD';
+    return resolveParticipant(name, ref, path);
+  });
+  return { lines: [], resolved, fetched };
+}
+
+/** The participants of a product map: pinned, unpinned with a reason, and the line verify-change takes. */
+function planParticipants(repo, pack, raw) {
+  const names = pack.repositories.names;
+  const { lines: given, resolved, fetched } = raw === undefined
+    ? defaultParticipants(repo, names)
+    : { ...explicitParticipants(raw, names), fetched: false };
+  const pinned = resolved.filter((p) => p.revision);
+  return {
+    pinned,
+    unpinned: [
+      ...resolved.filter((p) => !p.revision),
+      ...names.filter((name) => raw !== undefined && !given.some((p) => p.name === name)).map((name) => ({ name, reason: 'no participants line' })),
+    ],
+    lines: pinned.map((p) => `${p.name}@${p.revision}: ${p.repo}`).join('\n'),
+    fetched,
+  };
+}
+
+/** The pins a live report must carry, from `participants` lines; none when absent. */
+function expectedPins(raw) {
+  if (raw === undefined) return [];
+  try {
+    return parseParticipants(raw).map((p) => resolveParticipant(p.name, p.ref, resolve(p.path)))
+      .map((p) => ({ name: p.name, revision: p.revision ?? p.reason }));
+  } catch (error) {
+    throw new Blocked(error.message.replace(/^blocked: /, ''));
+  }
 }
 
 // ── subcommands ─────────────────────────────────────────────────────────────
-
-const isFactoryRepo = (repo) => {
-  const path = join(repo, 'AGENTS.md');
-  return existsSync(path) && readFileSync(path, 'utf8').includes('<!-- factory-repo:start -->');
-};
 
 const POINTER = /^\s*(?:[-*]\s+)?`?([^\s(`]+)`?\s*\(([^)]*)\):\s*`?\.\.\/([^\s`]+?)`?\.(?:\s+Clone from\s+(\S+?)\s+if missing\.)?/;
 
@@ -328,58 +439,8 @@ function recordedChildren(factory) {
     .map(([, name, what, dir, remote]) => ({ name, what, dir, remote: remote ?? null }));
 }
 
-/** One `- <name> (<what>): repo=<path> · <pack state>` line per recorded child, for the blocked report. */
-function childLines(repo) {
-  const team = dirname(dirname(canonical(gitText(repo, ['rev-parse', '--path-format=absolute', '--git-common-dir']))));
-  return recordedChildren(repo).map(({ name, what, dir, remote }) => {
-    const path = join(team, dir);
-    const head = `- ${name} (${what}): repo=${path} · `;
-    if (!existsSync(path) || gitOk(path, ['rev-parse', '--git-common-dir']) === null) {
-      return `${head}not on disk${remote ? `, clone from ${remote}` : ''}`;
-    }
-    const ref = gitOk(path, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']) ?? 'HEAD';
-    const pack = verificationLine((file) => gitOk(path, ['show', `${ref}:${file}`]));
-    return pack && !/^none$/i.test(pack) ? `${head}pack ${pack} at ${ref}` : `${head}no pack at ${ref}`;
-  });
-}
-
-const branchExists = (repo, name) => gitOk(repo, ['rev-parse', '--verify', '--quiet', `refs/heads/${name}`]) !== null;
-
-/**
- * Opens a detached worktree under $TMPDIR at `ref` of a child repo (default: its remote default
- * branch, after a fetch), and settles the new branch a repair lands on. No checkout of it is touched.
- */
-function runOpen(options, cwd) {
-  requireOptions(options, ['repo']);
-  const repo = resolve(cwd, options.repo);
-  if (!existsSync(repo) || gitOk(repo, ['rev-parse', '--git-common-dir']) === null) throw new Blocked('missing repo');
-
-  let ref = options.ref?.trim();
-  let fetched = false;
-  if (!ref) {
-    if (gitOk(repo, ['remote', 'get-url', 'origin']) !== null) {
-      fetched = spawnSync('git', ['fetch', '--quiet', 'origin'], { cwd: repo }).status === 0;
-    }
-    ref = gitOk(repo, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']);
-    if (!ref) throw new Blocked('missing ref');
-  }
-  const head = gitOk(repo, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
-  if (!head) throw new Blocked(`invalid ref ${ref}`);
-
-  const branch = options.branch?.trim() || `verification-map-audit-${head.slice(0, 7)}`;
-  if (gitOk(repo, ['check-ref-format', '--branch', branch]) === null) throw new Blocked(`invalid branch name ${branch}`);
-  if (branchExists(repo, branch)) throw new Blocked(`branch ${branch} already exists`);
-
-  const worktree = realpathSync(mkdtempSync(join(tmpdir(), 'maintain-verification-map-')));
-  gitText(repo, ['worktree', 'add', '--quiet', '--detach', worktree, head]);
-  return { repo: canonical(repo), ref, head, branch, worktree, fetched };
-}
-
 function runPlan(options, cwd) {
   const repo = repoRootOf(cwd);
-  if (isFactoryRepo(repo)) {
-    throw new Blocked('missing repo', ['a factory repo holds no pack: pass one child repo below as repo', ...childLines(repo)]);
-  }
   const dirty = dirtyFiles(repo, [options.output]);
   if (dirty.length > 0) throw new Blocked('uncommitted changes', dirty);
   const packDir = configuredPack(repo, options['verification-map']);
@@ -393,6 +454,9 @@ function runPlan(options, cwd) {
   const features = inScope(pack, scope);
   if (features.length === 0) throw new Blocked('no features in scope');
   const base = resolveBase(repo, options.base, packRel, head);
+  const participants = pack.repositories.found || options.participants !== undefined
+    ? planParticipants(repo, pack, options.participants)
+    : null;
 
   return {
     head,
@@ -401,7 +465,8 @@ function runPlan(options, cwd) {
     index: { findings: checkPackIndex(packDir).findings },
     features,
     base,
-    churn: churn(repo, base.sha, head, packRel, pack.features),
+    ...(participants ? { participants } : {}),
+    churn: churn(repo, base.sha, head, packRel, pack.features, participants?.pinned ?? null),
   };
 }
 
@@ -415,7 +480,7 @@ function runCoverage(options, cwd) {
   const repo = repoRootOf(cwd);
   const pack = packAtCommit(repo, options.commit, toPosix(options.pack));
   if (!pack) throw new Blocked('missing verification-map');
-  return coverage(options.report, options.commit, expectedRows(pack, options.surfaces));
+  return coverage(options.report, options.commit, expectedRows(pack, options.surfaces), expectedPins(options.participants));
 }
 
 function checkScope(repo, { head, candidate, pack }) {
@@ -439,7 +504,6 @@ function runScope(options, cwd) {
 
 function runLand(options, cwd) {
   requireOptions(options, ['head', 'candidate', 'pack', 'proof']);
-  if (Boolean(options.ref) !== Boolean(options.branch)) throw new Error(`--ref and --branch go together\n${USAGE}`);
   const repo = repoRootOf(cwd);
   checkScope(repo, options);
   const candidate = gitText(repo, ['rev-parse', `${options.candidate}^{commit}`]);
@@ -448,14 +512,13 @@ function runLand(options, cwd) {
   if (!pack) throw new Blocked('repair not proved', ['candidate has no readable pack']);
   let proof;
   try {
-    proof = coverage(options.proof, candidate, expectedRows(pack, options.surfaces));
+    proof = coverage(options.proof, candidate, expectedRows(pack, options.surfaces), expectedPins(options.participants));
   } catch (error) {
     if (error instanceof Blocked) throw error;
     throw new Blocked('repair not proved', [error.message]);
   }
-  if (!proof.complete) throw new Blocked('repair not proved', [...proof.missing, ...proof.failed, ...proof.gaps]);
+  if (!proof.complete) throw new Blocked('repair not proved', [...proof.missing, ...proof.failed, ...proof.gaps, ...(proof.participants ?? [])]);
 
-  if (options.branch) return landOnBranch(repo, options, candidate);
   if (gitText(repo, ['rev-parse', 'HEAD']) !== gitText(repo, ['rev-parse', `${options.head}^{commit}`])) {
     throw new Blocked('checkout changed', ['HEAD moved since the audit pinned it']);
   }
@@ -469,16 +532,6 @@ function runLand(options, cwd) {
   return `landed: ${candidate}`;
 }
 
-/** Creates the new child branch at the candidate once `ref` still points at the audited commit. */
-function landOnBranch(repo, { head, ref, branch }, candidate) {
-  const pinned = gitText(repo, ['rev-parse', `${head}^{commit}`]);
-  const now = gitOk(repo, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
-  if (now !== pinned) throw new Blocked('checkout changed', [`ref ${ref} moved from ${pinned} to ${now ?? 'nothing'}`]);
-  if (branchExists(repo, branch)) throw new Blocked(`branch ${branch} already exists`);
-  gitText(repo, ['branch', branch, candidate]);
-  return `landed: ${candidate} on ${branch}`;
-}
-
 function main() {
   const { values: options, positionals } = parseArgs({
     allowPositionals: true,
@@ -486,9 +539,6 @@ function main() {
   });
   try {
     switch (positionals[0]) {
-      case 'open':
-        console.log(JSON.stringify(runOpen(options, process.cwd()), null, 2));
-        break;
       case 'plan':
         console.log(JSON.stringify(runPlan(options, process.cwd()), null, 2));
         break;

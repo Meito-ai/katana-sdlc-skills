@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, test } from 'node:test';
 
+import { MAP, MAP_FILES, SHOP_FILES, advanceOrigin, homeWorkspace, renderProductReport } from '../helpers/product-map-fixture.js';
 import { FIXTURE_PRODUCT_FILES } from '../helpers/verification-fixture.js';
 
 const script = fileURLToPath(
@@ -355,166 +356,121 @@ describe('scope and land: one proved pack-only commit', () => {
   });
 });
 
-describe('factory repo: audit a child repo at its remote default branch, land on a new child branch', () => {
-  const FACTORY_AGENTS = [
-    '# Team factory',
-    '',
-    '<!-- factory-repo:start -->',
-    '## Other Repos',
-    '',
-    'shop (fixture product): ../shop. Clone from ../origin.git if missing.',
-    '<!-- factory-repo:end -->',
-    '',
-  ].join('\n');
+describe('home repo (MEI-300): one product map audited at pinned code revisions, repairs landed in the home repo', () => {
+  const LATER = '2099-01-01T00:00:00Z';
 
-  const drifted = FIXTURE_PRODUCT_FILES['src/cli.mjs'].replace('usage: cli.mjs', 'usage: node src/cli.mjs');
-
-  /** root/{factory, origin.git, shop}: shop is a clone one commit behind origin, with an uncommitted edit. */
-  function factoryLayout(t) {
-    const root = realpathSync(mkdtempSync(join(tmpdir(), 'katana-maintain-factory-')));
+  function home(t, options) {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'katana-maintain-home-')));
     t.after(() => rmSync(root, { recursive: true, force: true }));
-    const factory = join(root, 'factory');
-    git(root, 'init', '-q', '-b', 'main', factory);
-    writeFiles(factory, { 'AGENTS.md': FACTORY_AGENTS });
-    commitAll(factory, 'chore: factory repo');
-
-    const seed = join(root, 'seed');
-    git(root, 'init', '-q', '-b', 'main', seed);
-    writeFiles(seed, FIXTURE_PRODUCT_FILES);
-    const initial = commitAll(seed, 'feat: fixture product and verification pack');
-    git(root, 'init', '-q', '--bare', '-b', 'main', join(root, 'origin.git'));
-    git(seed, 'remote', 'add', 'origin', join(root, 'origin.git'));
-    git(seed, 'push', '-q', 'origin', 'main');
-
-    const shop = join(root, 'shop');
-    git(root, 'clone', '-q', join(root, 'origin.git'), shop);
-    writeFiles(seed, { 'src/cli.mjs': drifted });
-    const remoteHead = commitAll(seed, 'refactor(cli): clearer usage line');
-    git(seed, 'push', '-q', 'origin', 'main');
-    writeFiles(shop, { 'src/cli.mjs': `${FIXTURE_PRODUCT_FILES['src/cli.mjs']}// someone's work in progress\n` });
-    return { root, factory, shop, initial, remoteHead };
+    return { ...homeWorkspace(join(root, 'team'), options), root };
   }
 
-  const untouched = (shop, initial) => {
-    assert.equal(git(shop, 'rev-parse', 'HEAD'), initial, 'the child checkout stays where it was');
-    assert.equal(git(shop, 'branch', '--show-current'), 'main');
-    assert.match(readFileSync(join(shop, 'src/cli.mjs'), 'utf8'), /someone's work in progress/);
-  };
+  const codeCheckouts = (ws) => [ws.shop, ws.payments].filter(Boolean).map((r) => [
+    git(r.path, 'rev-parse', 'HEAD'),
+    git(r.path, 'branch', '--show-current'),
+    git(r.path, 'status', '--porcelain'),
+    git(r.path, 'worktree', 'list', '--porcelain').match(/^worktree /gm).length,
+  ]);
 
-  function open(t, cwd, args) {
-    const res = run(cwd, ['open', ...args]);
-    assert.equal(res.code, 0, res.stderr);
-    const opened = JSON.parse(res.stdout);
-    t.after(() => spawnSync('git', ['worktree', 'remove', '--force', opened.worktree], { cwd: opened.repo }));
-    return opened;
-  }
+  const repaired = MAP_FILES[`${MAP}/features/cli-summary.md`].replace(
+    '- **Sub-features**: aggregate order and paid counts',
+    '- **Sub-features**: aggregate order and paid counts (both printed on one line)',
+  );
 
-  test('plan run from a factory repo itself blocks: missing repo, listing each recorded child to pass as repo', (t) => {
-    const { root, factory, shop } = factoryLayout(t);
-    const plain = join(root, 'www');
-    git(root, 'init', '-q', '-b', 'main', plain);
-    writeFiles(plain, { 'index.html': '<h1>hi</h1>\n' });
-    commitAll(plain, 'feat: site');
-    writeFiles(factory, {
-      'AGENTS.md': FACTORY_AGENTS.replace(
-        '<!-- factory-repo:end -->',
-        'More by area: [web](docs/repos/web.md).\n<!-- factory-repo:end -->',
-      ),
-      'docs/repos/web.md': [
-        '## Other Repos',
-        '',
-        'www (marketing site): ../www. Clone from git@example.test:team/www.git if missing.',
-        'billing (billing service): ../billing. Clone from git@example.test:team/billing.git if missing. Bare-clone layout.',
-        '',
-      ].join('\n'),
-    });
-    commitAll(factory, 'docs: web area');
+  const ROWS = [
+    '| Feature: cli-summary/summary-counts | evidence | `/tmp/e/a.txt` |',
+    '| Feature: checkout-charge/charge-pending | evidence | `/tmp/e/b.txt` |',
+  ];
 
-    const res = run(factory, ['plan']);
+  test('a home repo with no product map blocks: missing verification-map', (t) => {
+    const ws = home(t, { withMap: false });
+    const res = run(ws.home, ['plan']);
     assert.equal(res.code, 1);
-    assert.deepEqual(res.stderr.split('\n'), [
-      'blocked: missing repo',
-      'a factory repo holds no pack: pass one child repo below as repo',
-      `- shop (fixture product): repo=${shop} · pack docs/verification at origin/main`,
-      `- www (marketing site): repo=${plain} · no pack at HEAD`,
-      `- billing (billing service): repo=${join(root, 'billing')} · not on disk, clone from git@example.test:team/billing.git`,
-    ]);
+    assert.equal(res.stderr.split('\n')[0], 'blocked: missing verification-map');
   });
 
-  test('open fetches, pins the remote default branch and opens a clean detached worktree outside the child', (t) => {
-    const { factory, shop, initial, remoteHead } = factoryLayout(t);
-    const opened = open(t, factory, ['--repo', '../shop']);
-    assert.equal(opened.repo, shop);
-    assert.equal(opened.ref, 'origin/main');
-    assert.equal(opened.head, remoteHead);
-    assert.equal(opened.fetched, true);
-    assert.equal(opened.branch, `verification-map-audit-${remoteHead.slice(0, 7)}`);
-    assert.ok(!opened.worktree.startsWith(shop), 'the worktree sits outside the child checkout');
-    assert.equal(git(opened.worktree, 'rev-parse', 'HEAD'), remoteHead);
-    assert.equal(git(opened.worktree, 'status', '--porcelain'), '');
-    untouched(shop, initial);
+  test('AC6: plan pins each map repository at its fetched remote default branch from Other Repos, and leaves one not on disk unpinned', (t) => {
+    const ws = home(t, { payments: false });
+    const before = codeCheckouts(ws);
+    const moved = advanceOrigin(ws.shop, { 'src/refund.mjs': 'export {};\n' }, 'feat: refunds', LATER);
 
-    const planned = plan(opened.worktree, ['--surfaces', 'cli']);
-    assert.equal(planned.head, remoteHead);
-    assert.deepEqual(planned.churn.changed, ['src/cli.mjs']);
+    const p = plan(ws.home);
+
+    assert.equal(p.head, ws.homeHead);
+    assert.equal(p.pack.rel, MAP);
+    assert.deepEqual(p.participants.pinned, [{ name: 'shop', ref: 'origin/main', revision: moved, repo: ws.shop.path }]);
+    assert.deepEqual(p.participants.unpinned, [{ name: 'payments', reason: `not on disk: ${join(ws.team, 'payments')}` }]);
+    assert.equal(p.participants.lines, `shop@${moved}: ${ws.shop.path}`);
+    assert.equal(p.participants.fetched, true);
+    assert.deepEqual(codeCheckouts(ws), before, 'fetching moves no checkout');
   });
 
-  test('open takes an explicit ref and branch, and blocks on a bad ref, a taken or invalid branch, or no default', (t) => {
-    const { factory, shop, initial } = factoryLayout(t);
-    const opened = open(t, factory, ['--repo', shop, '--ref', initial, '--branch', 'audit/pack']);
-    assert.equal(opened.head, initial);
-    assert.equal(opened.branch, 'audit/pack');
+  test('AC6: the churn sweep covers each code repo since the map last changed, repository-qualified', (t) => {
+    const ws = home(t);
+    advanceOrigin(ws.shop, {
+      'src/cli.mjs': `${SHOP_FILES['src/cli.mjs']}// tidy\n`,
+      'src/refund.mjs': 'export {};\n',
+    }, 'feat: refunds', LATER);
 
-    const blockedWith = (args, reason) => {
-      const res = run(factory, ['open', '--repo', shop, ...args]);
-      assert.equal(res.code, 1, res.stdout);
-      assert.equal(res.stderr.split('\n')[0], `blocked: ${reason}`);
+    const { churn } = plan(ws.home);
+
+    assert.equal(churn.bases.shop, ws.shop.head);
+    assert.equal(churn.bases.payments, ws.payments.head);
+    assert.deepEqual(churn.changed, ['shop:src/cli.mjs', 'shop:src/refund.mjs']);
+    assert.deepEqual(churn.mapped, [{ file: 'shop:src/cli.mjs', features: ['cli-summary'] }]);
+    assert.deepEqual(churn.unmapped, ['shop:src/refund.mjs']);
+  });
+
+  test('explicit participants win; a malformed line or one naming no map repository blocks', (t) => {
+    const ws = home(t);
+    const pinned = plan(ws.home, ['--participants', `shop@${ws.shop.head}: ${ws.shop.path}`]).participants;
+    assert.deepEqual(pinned.pinned.map((p) => p.name), ['shop']);
+    assert.deepEqual(pinned.unpinned, [{ name: 'payments', reason: 'no participants line' }]);
+    assert.equal(run(ws.home, ['plan', '--participants', 'shop main']).stderr.split('\n')[0], 'blocked: participants is malformed');
+    assert.equal(run(ws.home, ['plan', '--participants', `billing@main: ${ws.shop.path}`]).stderr.split('\n')[0], 'blocked: unknown participant billing');
+  });
+
+  test('AC6: coverage requires the live report to pin every participant at its planned revision', (t) => {
+    const ws = home(t);
+    const { participants } = plan(ws.home);
+    const report = (name, pins) => {
+      const path = join(ws.root, name);
+      writeFileSync(path, renderProductReport({ head: ws.homeHead, evidenceDir: '/tmp/e', rows: ROWS, participants: pins }));
+      return path;
     };
-    blockedWith(['--ref', 'no-such-ref'], 'invalid ref no-such-ref');
-    blockedWith(['--branch', 'main'], 'branch main already exists');
-    blockedWith(['--branch', 'bad..name'], 'invalid branch name bad..name');
+    const args = (path) => ['coverage', '--report', path, '--commit', ws.homeHead, '--pack', MAP, '--participants', participants.lines];
 
-    git(shop, 'remote', 'remove', 'origin');
-    blockedWith([], 'missing ref');
-    const missing = run(factory, ['open', '--repo', join(shop, '..', 'nowhere')]);
-    assert.equal(missing.stderr.split('\n')[0], 'blocked: missing repo');
+    const full = run(ws.home, args(report('full.md', participants.pinned)));
+    assert.equal(full.code, 0, full.stdout);
+
+    const short = run(ws.home, args(report('short.md', participants.pinned.filter((p) => p.name === 'shop'))));
+    assert.equal(short.code, 1);
+    assert.deepEqual(JSON.parse(short.stdout).participants, [`payments not pinned at ${ws.payments.head}`]);
   });
 
-  test('land with --ref and --branch creates the child branch at the proved candidate and touches no checkout', (t) => {
-    const { root, factory, shop, initial, remoteHead } = factoryLayout(t);
-    const opened = open(t, factory, ['--repo', shop]);
-    const feature = FIXTURE_PRODUCT_FILES['docs/verification/features/cli-summary.md'].replace('aggregate order', 'aggregate all order');
-    const sha = candidate(t, root, opened.worktree, remoteHead, { 'docs/verification/features/cli-summary.md': feature });
-    const proof = proofReport(join(root, 'proof.md'), sha, ALL_CASES);
-    const args = ['land', '--head', remoteHead, '--candidate', sha, '--pack', 'docs/verification', '--proof', proof, '--ref', 'origin/main', '--branch', opened.branch];
+  test('AC6: land fast-forwards the home branch to a pack-only repair proved at the pinned revisions, and no code checkout changes', (t) => {
+    const ws = home(t);
+    const before = codeCheckouts(ws);
+    const { participants } = plan(ws.home);
+    const sha = candidate(t, ws.root, ws.home, ws.homeHead, { [`${MAP}/features/cli-summary.md`]: repaired });
+    const proof = (name, pins) => {
+      const path = join(ws.root, name);
+      writeFileSync(path, renderProductReport({ head: sha, evidenceDir: '/tmp/e', rows: ROWS, participants: pins }));
+      return path;
+    };
+    const land = (path) => run(ws.home, ['land', '--head', ws.homeHead, '--candidate', sha, '--pack', MAP, '--proof', path, '--participants', participants.lines]);
 
-    const res = run(opened.worktree, args);
-    assert.equal(res.code, 0, res.stderr);
-    assert.equal(res.stdout, `landed: ${sha} on ${opened.branch}`);
-    assert.equal(git(shop, 'rev-parse', `refs/heads/${opened.branch}`), sha);
-    assert.equal(git(shop, 'rev-parse', `${opened.branch}^`), remoteHead);
-    assert.equal(git(opened.worktree, 'rev-parse', 'HEAD'), remoteHead, 'the audit worktree is not moved');
-    untouched(shop, initial);
+    const unpinned = land(proof('unpinned.md', []));
+    assert.equal(unpinned.code, 1);
+    assert.match(unpinned.stderr, /^blocked: repair not proved\nshop not pinned at /);
+    assert.equal(git(ws.home, 'rev-parse', 'HEAD'), ws.homeHead);
 
-    const again = run(opened.worktree, args);
-    assert.equal(again.stderr.split('\n')[0], `blocked: branch ${opened.branch} already exists`);
-  });
-
-  test('land refuses when the audited ref moved, and needs --ref and --branch together', (t) => {
-    const { root, factory, shop, remoteHead } = factoryLayout(t);
-    const opened = open(t, factory, ['--repo', shop]);
-    const sha = candidate(t, root, opened.worktree, remoteHead, { 'docs/verification/README.md': `${FIXTURE_PRODUCT_FILES['docs/verification/README.md']}\n` });
-    const proof = proofReport(join(root, 'proof.md'), sha, ALL_CASES);
-    const base = ['land', '--head', remoteHead, '--candidate', sha, '--pack', 'docs/verification', '--proof', proof];
-
-    const half = run(opened.worktree, [...base, '--branch', opened.branch]);
-    assert.equal(half.code, 1);
-    assert.match(half.stderr, /--ref and --branch go together/);
-
-    git(shop, 'update-ref', 'refs/remotes/origin/main', `${remoteHead}^`);
-    const moved = run(opened.worktree, [...base, '--ref', 'origin/main', '--branch', opened.branch]);
-    assert.equal(moved.stderr.split('\n')[0], 'blocked: checkout changed');
-    assert.match(moved.stderr, /ref origin\/main moved/);
-    assert.equal(spawnSync('git', ['rev-parse', '--verify', '--quiet', `refs/heads/${opened.branch}`], { cwd: shop }).status, 1);
+    const landed = land(proof('proof.md', participants.pinned));
+    assert.equal(landed.code, 0, landed.stderr);
+    assert.equal(landed.stdout, `landed: ${sha}`);
+    assert.equal(git(ws.home, 'rev-parse', 'HEAD'), sha);
+    assert.equal(git(ws.home, 'branch', '--show-current'), 'main');
+    assert.deepEqual(git(ws.home, 'diff', '--name-only', ws.homeHead, 'HEAD').split('\n'), [`${MAP}/features/cli-summary.md`]);
+    assert.deepEqual(codeCheckouts(ws), before, 'the code checkouts are preserved');
   });
 });
