@@ -1,35 +1,56 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
-import { createClaudeRunner, createCommandRunner, runEvalSuite } from './runner.js';
+import {
+  buildExecutionPlan,
+  createClaudeRunner,
+  createCodexRunner,
+  createCommandRunner,
+  resolveCliVersion,
+  runEvalSuite,
+} from './runner.js';
 import { filterScenarios, SCENARIOS } from './scenarios.js';
+import { selectScenariosForChangedFiles as selectWithReasons } from './selector.js';
 
 const REPO_ROOT = fileURLToPath(new URL('../', import.meta.url));
-const ATOMIC_SKILL_PATH = /^src\/skills\/sdlc\/atomic\/([^/]+)\//;
 
 const USAGE = `Usage: npm run eval -- [options]
 
-Opt-in behavioral eval harness for katana headless SDLC skills.
-Runs real models against fixture inputs and asserts external behavioral contracts.
+Opt-in behavioral eval harness for katana headless SDLC skills and journeys.
+Runs pinned local CLI models against isolated fixture workspaces and deterministic graders.
 
 Options:
-  --skill <name[,name]>      Filter scenarios by skill (repeatable)
-  --scenario <id[,id]>       Filter scenarios by id or substring (repeatable)
-  --changed-since <ref>      Run only scenarios for skills/fixtures changed since git <ref> (skips with exit 0 if none)
-  --model <model>            Model name/alias for runner (default: $EVAL_MODEL)
-  --runner <claude|command>  Runner backend (default: $EVAL_RUNNER or "claude")
-  --cmd <shell command>      Shell command when --runner command (default: $EVAL_CMD)
-  --timeout <ms>             Per-scenario timeout in ms (default: $EVAL_TIMEOUT_MS or 180000)
-  --max-budget-usd <amount>  Per-scenario budget cap for claude (default: $EVAL_MAX_BUDGET_USD)
-  --list                     List matching scenarios without invoking any LLM
-  --json                     Print machine-readable JSON report to stdout
-  --report <path>            Write full JSON report to <path>
-  --keep-temp                Keep temporary scenario workspaces for inspection
-  -h, --help                 Show this help
+  --skill <name[,name]>            Filter scenarios by skill (repeatable)
+  --scenario <id[,id]>             Filter scenarios by id or substring (repeatable)
+  --suite <mandatory|diagnostic|all>
+                                   Select suite (default: mandatory)
+  --changed-since <ref>            Select dependent scenarios changed since git <ref>
+  --comprehensive                  Fresh full audit of all mandatory skills + journeys on Terra and Sonnet ($10 ceiling)
+  --pilot                          Calibration pilot across all 5 categories on Terra and Sonnet ($5 ceiling)
+  --scope <routine-pr|significant|comprehensive|pilot>
+                                   Override budget scope ceiling
+  --runner <policy|codex|claude|command>
+                                   Runner backend (default: $EVAL_RUNNER or "policy")
+  --model <model>                  Pinned model ID (gpt-6.1-terra for codex, claude-sonnet-5-5 for claude)
+  --cmd <shell command>            Shell command when --runner command (default: $EVAL_CMD)
+  --trials <1..5>                  Trial count for diagnostic runs
+  --concurrency <1..8>             Concurrent scenario/model workers (default: 1)
+  --fresh, --no-cache              Force fresh trials and disable content-fingerprint reuse
+  --reuse-cache                    Allow carrying forward matching audit cache entries during --comprehensive reruns
+  --cache-dir <path>               Evidence cache directory (default: .eval-cache/evidence)
+  --budget-ledger <path>           Monthly spend ledger JSON (default: .eval-cache/monthly-spend.json)
+  --timeout <ms>                   Per-trial timeout in ms (default: $EVAL_TIMEOUT_MS or 180000)
+  --max-budget-usd <amount>        Per-trial cap passed to claude CLI (default: $EVAL_MAX_BUDGET_USD)
+  --plan, --dry-run                Print model-free execution plan and exit 0 without invoking models
+  --list                           List matching scenarios without invoking any model
+  --json                           Print machine-readable JSON output to stdout
+  --report <path>                  Write full JSON report to <path>
+  --keep-temp                      Keep temporary scenario workspaces for inspection
+  -h, --help                       Show this help
 `;
 
 function splitList(value) {
@@ -44,12 +65,23 @@ export function parseCliArgs(argv, env = process.env) {
   const options = {
     skills: [],
     scenarios: [],
+    suite: 'mandatory',
     changedSince: undefined,
+    comprehensive: false,
+    pilot: false,
+    scope: undefined,
     model: env.EVAL_MODEL || undefined,
-    runner: env.EVAL_RUNNER || 'claude',
+    runner: env.EVAL_RUNNER || 'policy',
     cmd: env.EVAL_CMD || undefined,
+    trials: undefined,
+    concurrency: env.EVAL_CONCURRENCY ? Number(env.EVAL_CONCURRENCY) : 1,
+    fresh: false,
+    reuseCache: false,
+    cacheDir: env.EVAL_CACHE_DIR || undefined,
+    budgetLedgerPath: env.EVAL_BUDGET_LEDGER || undefined,
     timeoutMs: env.EVAL_TIMEOUT_MS ? Number(env.EVAL_TIMEOUT_MS) : 180_000,
     maxBudgetUsd: env.EVAL_MAX_BUDGET_USD || undefined,
+    planOnly: false,
     list: false,
     json: false,
     reportPath: undefined,
@@ -65,6 +97,29 @@ export function parseCliArgs(argv, env = process.env) {
     }
     if (arg === '--list') {
       options.list = true;
+      continue;
+    }
+    if (arg === '--plan' || arg === '--dry-run') {
+      options.planOnly = true;
+      continue;
+    }
+    if (arg === '--comprehensive') {
+      options.comprehensive = true;
+      options.fresh = true;
+      continue;
+    }
+    if (arg === '--pilot') {
+      options.pilot = true;
+      options.fresh = true;
+      continue;
+    }
+    if (arg === '--fresh' || arg === '--no-cache') {
+      options.fresh = true;
+      continue;
+    }
+    if (arg === '--reuse-cache') {
+      options.reuseCache = true;
+      options.fresh = false;
       continue;
     }
     if (arg === '--json') {
@@ -87,8 +142,17 @@ export function parseCliArgs(argv, env = process.env) {
     } else if (arg === '--scenario') {
       options.scenarios.push(...splitList(next));
       i += 1;
+    } else if (arg === '--suite') {
+      if (!['mandatory', 'diagnostic', 'all'].includes(next)) {
+        throw new Error(`--suite must be mandatory, diagnostic, or all, got "${next}"`);
+      }
+      options.suite = next;
+      i += 1;
     } else if (arg === '--changed-since') {
       options.changedSince = next;
+      i += 1;
+    } else if (arg === '--scope') {
+      options.scope = next;
       i += 1;
     } else if (arg === '--model') {
       options.model = next;
@@ -98,6 +162,21 @@ export function parseCliArgs(argv, env = process.env) {
       i += 1;
     } else if (arg === '--cmd') {
       options.cmd = next;
+      i += 1;
+    } else if (arg === '--trials') {
+      options.trials = Number(next);
+      i += 1;
+    } else if (arg === '--concurrency') {
+      options.concurrency = Number(next);
+      if (!Number.isInteger(options.concurrency) || options.concurrency < 1 || options.concurrency > 8) {
+        throw new Error(`--concurrency must be an integer between 1 and 8, got "${next}"`);
+      }
+      i += 1;
+    } else if (arg === '--cache-dir') {
+      options.cacheDir = next;
+      i += 1;
+    } else if (arg === '--budget-ledger') {
+      options.budgetLedgerPath = next;
       i += 1;
     } else if (arg === '--timeout') {
       options.timeoutMs = Number(next);
@@ -137,27 +216,18 @@ export function getChangedFilesSince(repoRoot, ref) {
   return [...new Set(lines.map((line) => line.trim().replaceAll('\\', '/')).filter(Boolean))];
 }
 
-/** Selects scenarios whose owning atomic skill or wired fixture files appear in `changedFiles`. */
-export function selectScenariosForChangedFiles(scenarios, changedFiles) {
-  const changedSkills = new Set();
-  const changedPaths = new Set();
-
-  for (const raw of changedFiles) {
-    const file = String(raw).trim().replaceAll('\\', '/');
-    if (!file) continue;
-    changedPaths.add(file);
-    const skillMatch = ATOMIC_SKILL_PATH.exec(file);
-    if (skillMatch) changedSkills.add(skillMatch[1]);
-  }
-
-  return scenarios.filter(
-    (scenario) =>
-      changedSkills.has(scenario.skill) ||
-      (scenario.fixtures ?? []).some((fixture) => changedPaths.has(fixture)),
-  );
+/** Dependency-aware changed-file selector returning the matching scenarios array. */
+export function selectScenariosForChangedFiles(scenarios, changedFiles, opts = {}) {
+  return selectWithReasons(scenarios, changedFiles, opts).selected.map((entry) => entry.scenario);
 }
 
 function defaultRunnerFactory(options) {
+  if (options.runner === 'codex') {
+    return createCodexRunner({
+      model: options.model,
+      timeoutMs: options.timeoutMs,
+    });
+  }
   if (options.runner === 'claude') {
     return createClaudeRunner({
       model: options.model,
@@ -171,15 +241,57 @@ function defaultRunnerFactory(options) {
       timeoutMs: options.timeoutMs,
     });
   }
-  throw new Error(`Unknown runner "${options.runner}". Expected "claude" or "command".`);
+  throw new Error(`Unknown runner "${options.runner}". Expected "policy", "codex", "claude", or "command".`);
 }
 
 function formatLine(entry) {
-  const tag = entry.status === 'pass' ? 'PASS' : 'FAIL';
+  const tag =
+    entry.status === 'pass'
+      ? entry.reused
+        ? 'REUSED'
+        : 'PASS'
+      : entry.status === 'inconclusive'
+        ? 'INCONCLUSIVE'
+        : entry.status === 'incomplete'
+          ? 'INCOMPLETE'
+          : 'FAIL';
   const secs = (entry.durationMs / 1000).toFixed(1);
-  const cost = entry.costUsd !== null ? ` $${entry.costUsd.toFixed(4)}` : '';
-  const base = `[${tag}] ${entry.id} (${secs}s${cost})`;
+  const cost = entry.costUsd === null ? ' cost:unknown' : ` $${entry.costUsd.toFixed(4)}`;
+  const modelTag = entry.model ? ` [${entry.model}]` : '';
+  const trialTag = entry.trials ? ` (${entry.trials.length}t)` : '';
+  const inconsistentTag = entry.inconsistent ? ' INCONSISTENT' : '';
+  const base = `[${tag}] ${entry.id}${modelTag}${trialTag} (${secs}s${cost})${inconsistentTag}`;
   return entry.error ? `${base}\n       ${entry.error}` : base;
+}
+
+function formatPlanText(plan) {
+  const lines = [
+    `Execution Plan (mode: ${plan.mode}, scope: ${plan.scope}, commit: ${plan.commit.slice(0, 12)})`,
+    `Scenarios: ${plan.totals.scenarioCount} | Entries: ${plan.totals.entryCount} | Reused: ${plan.totals.reusedCount} | Fresh: ${plan.totals.freshEntryCount}`,
+  ];
+  const trialParts = Object.entries(plan.totals.freshTrialsByModel).map(([m, count]) => `${m} × ${count}`);
+  lines.push(`Fresh trials by model: ${trialParts.length > 0 ? trialParts.join(', ') : 'none'}`);
+  lines.push(
+    `Estimated API-equivalent cost: $${plan.totals.estimatedCostUsd.toFixed(4)} ` +
+      `(scope target $${plan.budget.targetUsd.toFixed(2)}, ceiling $${plan.budget.ceilingUsd.toFixed(2)}, ` +
+      `remaining scope $${plan.budget.remainingScopeUsd.toFixed(4)})`,
+  );
+  lines.push(
+    `Monthly budget: spent $${plan.budget.monthlySpentUsd.toFixed(4)}, ` +
+      `remaining after run $${plan.budget.remainingMonthlyUsd.toFixed(4)} / $${plan.budget.monthlyCeilingUsd.toFixed(2)}` +
+      `${plan.budget.budgetVerifiable ? '' : ' [WARNING: prior unknown spend; budget not fully verifiable]'}`,
+  );
+  if (!plan.budget.fits) {
+    lines.push(`BUDGET BLOCK: ${plan.budget.reason}`);
+  }
+  lines.push('');
+  for (const item of plan.items) {
+    const reuse = item.cached
+      ? `REUSE (commit ${item.cached.provenance.originalCommit.slice(0, 8)} @ ${item.cached.provenance.recordedAt})`
+      : `FRESH × ${item.freshTrials} (~$${item.estimatedCostUsd.toFixed(4)})`;
+    lines.push(`- ${item.scenarioId} [${item.risk}] ${item.model}: ${reuse} — ${item.reasons.join('; ')}`);
+  }
+  return `${lines.join('\n')}\n`;
 }
 
 function writeReportFile(reportPath, payload) {
@@ -211,8 +323,22 @@ export async function main(
     return 0;
   }
 
+  const selectionReasons = new Map();
   let pool = SCENARIOS;
-  if (options.changedSince) {
+  let inferredScope = options.comprehensive
+    ? 'comprehensive'
+    : options.pilot
+      ? 'pilot'
+      : 'routine-pr';
+  let offlineTestsRequired = false;
+
+  if (options.pilot) {
+    pool = SCENARIOS.filter((s) => s.pilot === true);
+    for (const s of pool) selectionReasons.set(s.id, [`calibration pilot (${s.category})`]);
+  } else if (options.comprehensive) {
+    pool = SCENARIOS.filter((s) => (s.suite ?? 'mandatory') === 'mandatory');
+    for (const s of pool) selectionReasons.set(s.id, ['comprehensive audit (mandatory suite)']);
+  } else if (options.changedSince) {
     let changedFiles;
     try {
       changedFiles = getChangedFilesSince(repoRoot, options.changedSince);
@@ -220,7 +346,22 @@ export async function main(
       stderr(`${error.message}\n`);
       return 1;
     }
-    pool = selectScenariosForChangedFiles(pool, changedFiles);
+    const analysis = selectWithReasons(pool, changedFiles, {
+      repoRoot,
+      baseRef: options.changedSince,
+      suite: options.suite,
+    });
+    inferredScope = analysis.scope;
+    offlineTestsRequired = analysis.offlineTestsRequired;
+    pool = analysis.selected.map((entry) => {
+      selectionReasons.set(entry.scenario.id, entry.reasons);
+      return entry.scenario;
+    });
+  } else {
+    pool =
+      options.suite === 'all'
+        ? SCENARIOS
+        : SCENARIOS.filter((s) => (s.suite ?? 'mandatory') === options.suite);
   }
 
   const selected = filterScenarios(pool, {
@@ -233,11 +374,16 @@ export async function main(
       const reason = `No evaluated skills changed since ${options.changedSince}; skipping behavioral evals.`;
       const skippedReport = {
         skipped: true,
+        status: 'pass',
         changedSince: options.changedSince,
+        offlineTestsRequired,
         reason,
         total: 0,
         passed: 0,
         failed: 0,
+        inconclusive: 0,
+        incomplete: 0,
+        reused: 0,
         durationMs: 0,
         totalCostUsd: 0,
         results: [],
@@ -253,28 +399,111 @@ export async function main(
 
   if (options.list) {
     for (const scenario of selected) {
-      stdout(`${scenario.id} — ${scenario.description}\n`);
+      const risk = scenario.risk ?? 'standard';
+      const suite = scenario.suite ?? 'mandatory';
+      stdout(`${scenario.id} [${suite}/${risk}] — ${scenario.description}\n`);
     }
     return 0;
   }
 
-  let runner;
+  const mode = options.pilot
+    ? 'pilot'
+    : options.comprehensive
+      ? 'comprehensive'
+      : options.suite === 'diagnostic' || options.trials !== undefined
+        ? 'diagnostic'
+        : 'standard';
+
+  const scope = options.scope || inferredScope;
+  const cacheDir = options.cacheDir || join(repoRoot, '.eval-cache/evidence');
+  const budgetLedgerPath = options.budgetLedgerPath || join(repoRoot, '.eval-cache/monthly-spend.json');
+  const allowReuse =
+    runnerFactory === defaultRunnerFactory &&
+    ((mode === 'standard' && !options.fresh) || (mode === 'comprehensive' && options.reuseCache));
+  const writeCacheDir = runnerFactory === defaultRunnerFactory ? cacheDir : undefined;
+
+  let plan;
   try {
-    runner = runnerFactory(options);
+    plan = buildExecutionPlan({
+      scenarios: selected,
+      selectionReasons,
+      mode,
+      scope,
+      runner: options.runner,
+      model: options.model,
+      diagnosticTrials: options.trials ?? 1,
+      cacheDir: allowReuse ? cacheDir : undefined,
+      budgetLedgerPath: runnerFactory === defaultRunnerFactory ? budgetLedgerPath : undefined,
+      allowReuse,
+      allowReuseInComprehensive: options.reuseCache,
+      repoRoot,
+      runnerMetaResolver: (entryRunner, entryModel) => ({
+        runner: entryRunner,
+        model: entryModel,
+        cliVersion:
+          entryRunner === 'codex'
+            ? resolveCliVersion('codex')
+            : entryRunner === 'claude'
+              ? resolveCliVersion('claude')
+              : 'command',
+        isolation: { mode: 'isolated-home', container: false },
+        runnerConfig: { timeoutMs: options.timeoutMs },
+      }),
+    });
   } catch (error) {
     stderr(`${error.message}\n`);
     return 1;
   }
 
+  if (options.planOnly) {
+    const payload = { dryRun: true, offlineTestsRequired, plan };
+    if (options.reportPath) writeReportFile(options.reportPath, payload);
+    if (options.json) stdout(`${JSON.stringify(payload, null, 2)}\n`);
+    else stdout(formatPlanText(plan));
+    return plan.budget.fits ? 0 : 1;
+  }
+
+  const runnersByKey = new Map();
+  const runnerFor = ({ runner: entryRunner, model: entryModel }) => {
+    const key = `${entryRunner}:${entryModel}`;
+    if (!runnersByKey.has(key)) {
+      runnersByKey.set(
+        key,
+        runnerFactory({
+          ...options,
+          runner: entryRunner,
+          model: entryModel,
+        }),
+      );
+    }
+    return runnersByKey.get(key);
+  };
+
+  // Validate runner creation up front for explicit single-runner requests
+  if (options.runner !== 'policy') {
+    try {
+      runnerFor({ runner: options.runner, model: options.model });
+    } catch (error) {
+      stderr(`${error.message}\n`);
+      return 1;
+    }
+  }
+
   if (!options.json) {
-    stdout(`Running ${selected.length} behavioral eval scenario(s) via ${options.runner}${options.model ? ` (${options.model})` : ''}...\n`);
+    stdout(
+      `Running ${plan.totals.scenarioCount} scenario(s) (${plan.totals.freshEntryCount} fresh, ${plan.totals.reusedCount} reused, scope: ${scope})...\n`,
+    );
   }
 
   const report = await runEvalSuite({
-    scenarios: selected,
-    runner,
+    plan,
+    runnerFor,
     repoRoot,
     keepTemp: options.keepTemp,
+    cacheDir: writeCacheDir,
+    budgetLedgerPath: runnerFactory === defaultRunnerFactory ? budgetLedgerPath : undefined,
+    allowReuse,
+    concurrency: options.concurrency,
     onResult: options.json
       ? undefined
       : (entry) => {
@@ -288,11 +517,24 @@ export async function main(
     stdout(`${JSON.stringify(report, null, 2)}\n`);
   } else {
     const secs = (report.durationMs / 1000).toFixed(1);
-    const cost = report.totalCostUsd > 0 ? `, $${report.totalCostUsd.toFixed(4)}` : '';
-    stdout(`\nSummary: ${report.passed}/${report.total} passed, ${report.failed} failed (${secs}s${cost})\n`);
+    const costLabel =
+      report.totalCostUsd === null
+        ? `known $${report.costs.knownCostUsd.toFixed(4)} + ${report.costs.unknownCount} unknown`
+        : `$${report.totalCostUsd.toFixed(4)}`;
+    stdout(
+      `\nSummary [${report.status.toUpperCase()}]: ${report.passed} passed (${report.reused} reused), ` +
+        `${report.failed} failed, ${report.inconclusive} inconclusive, ${report.incomplete} incomplete ` +
+        `(${secs}s, ${costLabel})\n`,
+    );
+    if (report.outstandingCases.length > 0) {
+      stdout(`Outstanding cases (${report.outstandingCases.length}):\n`);
+      for (const c of report.outstandingCases) {
+        stdout(`  - ${c.scenarioId} [${c.model}] × ${c.requiredTrials}: ${c.reason}\n`);
+      }
+    }
   }
 
-  return report.failed === 0 ? 0 : 1;
+  return report.status === 'pass' ? 0 : 1;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

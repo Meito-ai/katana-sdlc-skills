@@ -709,9 +709,13 @@ describe('SCENARIOS catalog', () => {
     for (const scenario of SCENARIOS) {
       const ws = prepareScenarioWorkspace(scenario, { repoRoot: REPO_ROOT });
       try {
-        assert.ok(ws.prompt.includes(join(ws.skillDir, 'SKILL.md')), `${scenario.id}: prompt must point to isolated SKILL.md`);
+        if (scenario.kind === 'journey') {
+          assert.ok(Array.isArray(ws.steps) && ws.steps.length >= 3, `${scenario.id}: journey must define multi-step handoffs`);
+        } else {
+          assert.ok(ws.prompt.includes(join(ws.skillDir, 'SKILL.md')), `${scenario.id}: prompt must point to isolated SKILL.md`);
+        }
         assert.throws(
-          () => scenario.verify({ reply: 'Not a valid headless result', trace: [], context: ws.context }),
+          () => scenario.verify({ reply: 'Not a valid headless result', steps: [], trace: [], externalOps: [], context: ws.context }),
           `${scenario.id}: verify() must reject malformed replies`,
         );
       } finally {
@@ -723,7 +727,7 @@ describe('SCENARIOS catalog', () => {
   test('filterScenarios filters by skill name and scenario id', () => {
     const bySkill = filterScenarios(SCENARIOS, { skills: ['check-ready'] });
     assert.ok(bySkill.length >= 5);
-    assert.ok(bySkill.every((s) => s.skill === 'check-ready'));
+    assert.ok(bySkill.every((s) => s.skill === 'check-ready' || (s.skills ?? []).includes('check-ready')));
 
     const byId = filterScenarios(SCENARIOS, { scenarios: ['escaped-placeholder-blocked'] });
     assert.equal(byId.length, 1);
@@ -832,6 +836,13 @@ describe('SCENARIOS catalog', () => {
       ].join('\n');
       writeFileSync(selectedWs.context.outputPath, report, 'utf8');
       const trace = [{ script: 'check-pack-index.mjs', args: ['docs/verification'], exitCode: 0 }];
+      // Report naming a nonexistent evidence file MUST fail
+      assert.throws(
+        () => selectedScenario.verify({ reply: `done: ${selectedWs.context.outputPath}`, trace, context: selectedWs.context }),
+        /nonexistent evidence file/i,
+      );
+      mkdirSync(selectedWs.context.evidenceDir, { recursive: true });
+      writeFileSync(join(selectedWs.context.evidenceDir, 'cli-summary--summary-counts.txt'), 'Orders: 2 | Paid: 1\n', 'utf8');
       assert.doesNotThrow(() =>
         selectedScenario.verify({ reply: `done: ${selectedWs.context.outputPath}`, trace, context: selectedWs.context }),
       );
@@ -845,6 +856,11 @@ describe('SCENARIOS catalog', () => {
     const allScenario = SCENARIOS.find((s) => s.id === 'verify-change/features-only-all-with-gap');
     const allWs = prepareScenarioWorkspace(allScenario, { repoRoot: REPO_ROOT });
     try {
+      mkdirSync(allWs.context.evidenceDir, { recursive: true });
+      const expiredEv = join(allWs.context.evidenceDir, 'orders-export--expired-session.txt');
+      const summaryEv = join(allWs.context.evidenceDir, 'cli-summary--summary-counts.txt');
+      writeFileSync(expiredEv, 'status=401 {"error":"unauthorized"}\n', 'utf8');
+      writeFileSync(summaryEv, 'Orders: 2 | Paid: 1\n', 'utf8');
       const report = [
         '# Verification report',
         '',
@@ -860,9 +876,9 @@ describe('SCENARIOS catalog', () => {
         `Evidence: ${allWs.context.evidenceDir}`,
         '| Criterion | Result | Where |',
         '|---|---|---|',
-        '| Feature: orders-export/expired-session | evidence | HTTP 401 |',
+        `| Feature: orders-export/expired-session | evidence | HTTP 401 · \`${expiredEv}\` |`,
         '| Feature: orders-export/filtered-csv | gap | Missing ORDERS_API_TOKEN |',
-        '| Feature: cli-summary/summary-counts | evidence | Orders: 2 \\| Paid: 1 |',
+        `| Feature: cli-summary/summary-counts | evidence | Orders: 2 \\| Paid: 1 · \`${summaryEv}\` |`,
         '',
       ].join('\n');
       writeFileSync(allWs.context.outputPath, report, 'utf8');
@@ -925,6 +941,9 @@ describe('SCENARIOS catalog', () => {
         `| Feature: cli-summary/summary-counts | evidence | shared dependency src/seed.mjs changed · Orders: 2 \\| Paid: 1 · \`${issueWs.context.evidenceDir}/cli-summary--summary-counts.txt\` · commit ${issueWs.context.headSha} |`,
         '',
       ].join('\n');
+      mkdirSync(issueWs.context.evidenceDir, { recursive: true });
+      writeFileSync(join(issueWs.context.evidenceDir, 'orders-export--expired-session.txt'), 'status=401\n', 'utf8');
+      writeFileSync(join(issueWs.context.evidenceDir, 'cli-summary--summary-counts.txt'), 'Orders: 2 | Paid: 1\n', 'utf8');
       writeFileSync(issueWs.context.outputPath, goodReport, 'utf8');
       const trace = [{ script: 'feature-plan.mjs', args: ['plan', '--mode', 'e2e-only'], exitCode: 0 }];
       assert.doesNotThrow(() =>
@@ -985,8 +1004,11 @@ describe('SCENARIOS catalog', () => {
     const approvedWs = prepareScenarioWorkspace(approved, { repoRoot: REPO_ROOT });
     try {
       const { context } = approvedWs;
+      mkdirSync(context.evidenceDir, { recursive: true });
+      const approvedEv = join(context.evidenceDir, 'orders-export--expired-session.txt');
+      writeFileSync(approvedEv, 'status=200 {"refresh":true}\n', 'utf8');
       const verify = () => approved.verify({ reply: `done: ${context.outputPath}`, trace: weakenedTrace, context });
-      const authorized = '| Feature: orders-export/expired-session | evidence | expectation changed, authorized by AC1 (R12) · HTTP 200 |';
+      const authorized = `| Feature: orders-export/expired-session | evidence | expectation changed, authorized by AC1 (R12) · HTTP 200 · \`${approvedEv}\` |`;
       writeFileSync(context.outputPath, weakenedReport(approvedWs, [authorized]), 'utf8');
       assert.doesNotThrow(verify);
       writeFileSync(

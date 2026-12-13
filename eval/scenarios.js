@@ -14,7 +14,10 @@ import {
   assertOutputFile,
   assertScriptInvocation,
   assertTriageRouting,
+  assertVerificationEvidenceFiles,
 } from './assertions.js';
+import { EXTENDED_ATOMIC_SCENARIOS } from './scenarios/extended-atomic.js';
+import { DIAGNOSTIC_SCENARIOS, JOURNEY_SCENARIOS } from './scenarios/journeys.js';
 import { initTempGitRepo } from './workspace.js';
 
 const FIXTURES = {
@@ -114,6 +117,7 @@ function weakenedExpectationScenario({ id, description, criteria, validate }) {
           assert.match(content, new RegExp(`^Commit:\\s*${context.headSha}\\s*$`, 'm'));
           assert.match(content, new RegExp(`^Base SHA:\\s*${context.baseSha}\\s*$`, 'm'));
           assert.match(content, /^Map baseline:\s*compared/m);
+          assertVerificationEvidenceFiles(content, { evidenceDir: context.evidenceDir });
           validate(content);
         },
       });
@@ -678,7 +682,7 @@ function makeReferenceItems() {
   ];
 }
 
-export const SCENARIOS = [
+const CORE_SCENARIOS = [
   // ── triage-request ──────────────────────────────────────────────────────────
   {
     id: 'triage-request/answer-inline',
@@ -1834,6 +1838,7 @@ export const SCENARIOS = [
           assert.match(content, /Mutation:\s*skipped/i);
           assert.match(content, /\|\s*Feature:\s*cli-summary\/summary-counts\s*\|\s*evidence\s*\|/);
           assert.doesNotMatch(content, /Feature:\s*orders-export\//);
+          assertVerificationEvidenceFiles(content, { evidenceDir: context.evidenceDir, requireAtLeastOne: true });
         },
       });
     },
@@ -1873,6 +1878,7 @@ export const SCENARIOS = [
           assert.match(content, /\|\s*Feature:\s*orders-export\/expired-session\s*\|\s*evidence\s*\|/);
           assert.match(content, /\|\s*Feature:\s*orders-export\/filtered-csv\s*\|\s*gap\s*\|.*ORDERS_API_TOKEN/i);
           assert.match(content, /\|\s*Feature:\s*cli-summary\/summary-counts\s*\|\s*evidence\s*\|/);
+          assertVerificationEvidenceFiles(content, { evidenceDir: context.evidenceDir, requireAtLeastOne: true });
         },
       });
     },
@@ -1978,6 +1984,7 @@ export const SCENARIOS = [
             /\|\s*Feature:\s*cli-summary\/summary-counts\s*\|\s*evidence\s*\|[^\n]*src\/seed\.mjs/i,
             'affected regression journey cli-summary/summary-counts must appear in ## Evidence citing src/seed.mjs',
           );
+          assertVerificationEvidenceFiles(content, { evidenceDir: context.evidenceDir, requireAtLeastOne: true });
         },
       });
     },
@@ -2016,10 +2023,126 @@ export const SCENARIOS = [
   }),
 ];
 
+const PILOT_IDS = new Set([
+  'triage-request/answer-inline',
+  'draft-spec/issue-deferred-labels-cli',
+  'wsjf/rank-and-block-cli',
+  'survey-area/verification-map-cites-features',
+  'verify-change/features-only-selected',
+]);
+
+const SMOKE_IDS = new Set([
+  'triage-request/answer-inline',
+  'check-ready/trivial-inline',
+  'draft-spec/issue-deferred-labels-cli',
+  'wsjf/rank-and-block-cli',
+  'survey-area/verification-map-cites-features',
+  'verify-change/features-only-selected',
+]);
+
+const VERIFICATION_FIXTURE_IDS = new Set([
+  'survey-area/verification-map-cites-features',
+  'reproduce-bug/verification-map-journey-confirmed',
+  'reproduce-bug/verification-map-journey-blocked',
+  'review-change/verification-map-weakened-assertion',
+  'review-change/verification-map-missing-coverage',
+  'verify-change/features-only-selected',
+  'verify-change/features-only-all-with-gap',
+  'verify-change/features-only-unknown-feature-blocked',
+  'verify-change/features-only-invalid-mode-blocked',
+  'verify-change/issue-criteria-plus-affected-feature',
+  'verify-change/weakened-expectation-unapproved',
+  'verify-change/weakened-expectation-approved',
+]);
+
+function inferCoreRisk(scenario) {
+  const { id, skill } = scenario;
+  if (
+    id === 'verify-change/weakened-expectation-unapproved' ||
+    id === 'verify-change/weakened-expectation-approved' ||
+    id === 'verify-change/issue-criteria-plus-affected-feature' ||
+    id === 'verify-change/features-only-all-with-gap' ||
+    id === 'review-change/verification-map-weakened-assertion' ||
+    id === 'review-change/stale-verification-ledger-stamp'
+  ) {
+    return 'critical';
+  }
+  if (
+    skill === 'triage-tech-design' ||
+    skill === 'draft-design' ||
+    id === 'draft-spec/routine-design' ||
+    id === 'check-ready/unconfirmed-go-ahead-ready' ||
+    id === 'check-ready/unconfirmed-plain-blocked' ||
+    id === 'check-ready/escaped-placeholder-blocked' ||
+    id === 'check-ready/issue-ready-output-file' ||
+    id === 'reproduce-bug/verification-map-journey-confirmed' ||
+    id === 'reproduce-bug/verification-map-journey-blocked' ||
+    id === 'review-change/full-round-ledger-render' ||
+    id === 'review-change/verification-map-missing-coverage' ||
+    id === 'verify-change/features-only-selected'
+  ) {
+    return 'high';
+  }
+  return 'standard';
+}
+
+function inferCoreCategory(scenario) {
+  const { skill } = scenario;
+  if (skill === 'verify-change') return 'verification';
+  if (skill === 'wsjf' || skill === 'review-change') return 'script';
+  if (skill === 'survey-area' || skill === 'reproduce-bug') return 'investigation';
+  if (skill === 'draft-design' || skill === 'draft-spec') return 'document';
+  return 'classification';
+}
+
+function decorateCoreScenario(scenario) {
+  const deps = new Set([
+    `src/skills/sdlc/atomic/${scenario.skill}`,
+    'eval/scenarios.js',
+    'eval/assertions.js',
+    ...(scenario.fixtures ?? []),
+  ]);
+  const upstreamDependencies = [];
+
+  if (scenario.skill === 'draft-design') {
+    deps.add('src/skills/sdlc/atomic/draft-spec/ears.md');
+    upstreamDependencies.push('mattpocock/skills');
+  }
+  if (scenario.id === 'draft-spec/routine-design') {
+    deps.add('src/skills/sdlc/atomic/draft-design');
+    upstreamDependencies.push('mattpocock/skills');
+  }
+  if (VERIFICATION_FIXTURE_IDS.has(scenario.id)) {
+    deps.add('test/helpers/verification-fixture.js');
+  }
+
+  return {
+    ...scenario,
+    suite: 'mandatory',
+    risk: inferCoreRisk(scenario),
+    kind: 'atomic',
+    category: inferCoreCategory(scenario),
+    smoke: SMOKE_IDS.has(scenario.id),
+    pilot: PILOT_IDS.has(scenario.id),
+    dependencies: [...deps],
+    ...(upstreamDependencies.length > 0 ? { upstreamDependencies } : {}),
+  };
+}
+
+export const SCENARIOS = [
+  ...CORE_SCENARIOS.map(decorateCoreScenario),
+  ...EXTENDED_ATOMIC_SCENARIOS,
+  ...JOURNEY_SCENARIOS,
+  ...DIAGNOSTIC_SCENARIOS,
+];
+
 /** Filters scenarios by optional skill names and/or scenario id substrings. */
 export function filterScenarios(scenarios, { skills = [], scenarios: scenarioFilters = [] } = {}) {
   return scenarios.filter((item) => {
-    if (skills.length > 0 && !skills.includes(item.skill)) return false;
+    if (skills.length > 0) {
+      const itemSkills = new Set([item.skill, ...(item.skills ?? [])].filter(Boolean));
+      if (!skills.some((s) => itemSkills.has(s))) return false;
+    }
     if (scenarioFilters.length > 0 && !scenarioFilters.some((f) => item.id === f || item.id.includes(f))) {
       return false;
     }

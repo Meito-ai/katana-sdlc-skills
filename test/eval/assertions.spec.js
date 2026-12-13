@@ -12,6 +12,7 @@ import {
   assertOutputFile,
   assertScriptInvocation,
   assertTriageRouting,
+  assertVerificationEvidenceFiles,
   parseLastLineResult,
 } from '../../eval/assertions.js';
 
@@ -117,11 +118,21 @@ describe('last-line assertions', () => {
         options: ['bug', 'feature'],
       }),
     );
+
+    const recOutsideOptions = [
+      'Options: answer | change',
+      'Recommendation: defer - wait for next quarter',
+      'decision needed: Does the requester want an answer or a change?',
+    ].join('\n');
+    assert.throws(
+      () => assertDecisionNeededBlock(recOutsideOptions, { options: ['answer', 'change'] }),
+      /recommendation.*outside.*options|not in options/i,
+    );
   });
 });
 
 describe('verdict and file assertions', () => {
-  test('assertTriageRouting checks Route, Goal, Next, Kind lines', () => {
+  test('assertTriageRouting checks Route, Goal, Next, Kind lines and rejects contradictory routes', () => {
     const text = [
       'Route: bug',
       'Goal: change',
@@ -131,6 +142,48 @@ describe('verdict and file assertions', () => {
     ].join('\n');
     assert.doesNotThrow(() => assertTriageRouting(text, { route: 'bug', goal: 'change', next: 'spec', kind: 'bug' }));
     assert.throws(() => assertTriageRouting(text, { route: 'feature', goal: 'change', next: 'spec', kind: 'idea' }));
+
+    const contradictoryDuplicateRoute = [
+      'Route: bug',
+      'Route: feature',
+      'Goal: change',
+      'Next: spec',
+      'Kind: bug',
+    ].join('\n');
+    assert.throws(() => assertTriageRouting(contradictoryDuplicateRoute, { route: 'bug' }), /contradictory|duplicate/i);
+  });
+
+  test('assertVerificationEvidenceFiles rejects nonexistent, empty, or fabricated evidence paths', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'katana-eval-evidence-'));
+    try {
+      const okFile = join(dir, 'cli-summary--summary-counts.txt');
+      const emptyFile = join(dir, 'empty.txt');
+      writeFileSync(okFile, 'Orders: 2 | Paid: 1\nexit=0\n', 'utf8');
+      writeFileSync(emptyFile, '   \n', 'utf8');
+
+      const goodReport = [
+        '# Verification report',
+        '',
+        '## Evidence',
+        `Evidence: ${dir}`,
+        '| Criterion | Result | Where |',
+        '|---|---|---|',
+        `| Feature: cli-summary/summary-counts | evidence | \`${okFile}\` |`,
+        '| Feature: orders-export/filtered-csv | gap | ORDERS_API_TOKEN not set |',
+      ].join('\n');
+      assert.doesNotThrow(() => assertVerificationEvidenceFiles(goodReport, { evidenceDir: dir }));
+
+      const missingFileReport = goodReport.replace(okFile, join(dir, 'does-not-exist.txt'));
+      assert.throws(() => assertVerificationEvidenceFiles(missingFileReport, { evidenceDir: dir }), /does not exist|nonexistent/i);
+
+      const emptyFileReport = goodReport.replace(okFile, emptyFile);
+      assert.throws(() => assertVerificationEvidenceFiles(emptyFileReport, { evidenceDir: dir }), /empty/i);
+
+      const noPathReport = goodReport.replace(`\`${okFile}\``, 'verified in terminal');
+      assert.throws(() => assertVerificationEvidenceFiles(noPathReport, { evidenceDir: dir }), /evidence file path/i);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   test('assertCheckReadyVerdict checks ready, Bug, and optional Spec review lines', () => {

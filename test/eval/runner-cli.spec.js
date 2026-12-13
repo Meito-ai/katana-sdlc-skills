@@ -147,7 +147,7 @@ describe('eval CLI', () => {
     assert.doesNotMatch(out, /check-ready/);
   });
 
-  test('selectScenariosForChangedFiles maps skill and fixture paths and ignores version/docs/tooling files', () => {
+  test('selectScenariosForChangedFiles maps skill and fixture paths, ignores version/docs files, and runs smoke on harness changes', () => {
     const nonSkill = selectScenariosForChangedFiles(SCENARIOS, [
       'package.json',
       '.claude-plugin/marketplace.json',
@@ -156,16 +156,18 @@ describe('eval CLI', () => {
       'AGENTS.md',
       'docs/atomic-skills.md',
       '.changeset/release.md',
-      'eval/cli.js',
     ]);
     assert.deepEqual(nonSkill, []);
+
+    const sharedHarness = selectScenariosForChangedFiles(SCENARIOS, ['eval/cli.js']);
+    assert.ok(sharedHarness.length > 0, 'shared harness edits select the representative smoke suite');
 
     const oneSkill = selectScenariosForChangedFiles(SCENARIOS, [
       'src/skills/sdlc/atomic/verify-change/scripts/check-pack-index.mjs',
       'README.md',
     ]);
     assert.ok(oneSkill.length > 0);
-    assert.ok(oneSkill.every((s) => s.skill === 'verify-change'));
+    assert.ok(oneSkill.every((s) => s.skill === 'verify-change' || (s.skills ?? []).includes('verify-change')));
 
     const fixtureOnly = selectScenariosForChangedFiles(SCENARIOS, [
       'test/skills/fixtures/published-markdown/escaped-issue.md',

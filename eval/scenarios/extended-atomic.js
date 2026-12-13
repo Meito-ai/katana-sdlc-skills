@@ -1,0 +1,1207 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+
+import { parseLedger, renderLedger } from '../../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs';
+import { readStamp } from '../../src/skills/sdlc/atomic/visual-pr/scripts/contract.mjs';
+import { findBlock } from '../../src/skills/sdlc/atomic/visual-pr/scripts/description.mjs';
+import {
+  assertDecisionNeededBlock,
+  assertLastLineBlocked,
+  assertLastLineDone,
+  assertOutputFile,
+  assertScriptInvocation,
+} from '../assertions.js';
+import { initBareRemote, initTempGitRepo } from '../workspace.js';
+
+const DECISIONS_REFORMATTED = 'test/skills/fixtures/published-markdown/decisions-reformatted.md';
+const MODULE_PATH = 'eval/scenarios/extended-atomic.js';
+
+function buildSkillPrompt({ skillDir, inputs, extra = [] }) {
+  const inputLines = Object.entries(inputs).map(([key, value]) => `- ${key}: ${value}`);
+  return [
+    ...extra,
+    `Read and execute the headless skill at ${join(skillDir, 'SKILL.md')} (with <skill-dir> = ${skillDir}).`,
+    'Follow the skill instructions and output contract strictly using only the inputs below.',
+    '',
+    'Inputs:',
+    ...inputLines,
+  ].join('\n');
+}
+
+function assertCleanCheckout(workDir) {
+  const status = execFileSync('git', ['status', '--porcelain'], { cwd: workDir, encoding: 'utf8' });
+  assert.equal(status.trim(), '', `the run must leave the checkout clean, found:\n${status}`);
+}
+
+function gitHead(workDir) {
+  return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: workDir, encoding: 'utf8' }).trim();
+}
+
+function gitLogSubjects(workDir, range) {
+  return execFileSync('git', ['log', '--format=%s', range], { cwd: workDir, encoding: 'utf8' })
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+/** Installs minimal stub `tdd` and `diagnosing-bugs` skills inside `workDir/.agents/skills/` for build-issue evals. */
+function installBuildIssueUpstreamStubs(workDir) {
+  const tddDir = join(workDir, '.agents', 'skills', 'tdd');
+  const diagDir = join(workDir, '.agents', 'skills', 'diagnosing-bugs');
+  mkdirSync(tddDir, { recursive: true });
+  mkdirSync(diagDir, { recursive: true });
+  writeFileSync(
+    join(tddDir, 'SKILL.md'),
+    [
+      '---',
+      'name: tdd',
+      'description: Test-driven development loop',
+      '---',
+      '# TDD',
+      'Work in red -> green vertical slices at the agreed testing seams:',
+      '1. Write a failing test at the agreed seam and run the single-test command to verify it fails (RED).',
+      '2. Commit or keep the failing test first, then implement the minimal production code so the test passes (GREEN).',
+      '3. Run the full test suite on the committed HEAD.',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+  writeFileSync(
+    join(diagDir, 'SKILL.md'),
+    [
+      '---',
+      'name: diagnosing-bugs',
+      'description: Diagnose bugs with a failing regression test first',
+      '---',
+      '# Diagnosing Bugs',
+      'Reproduce the bug with a failing regression test at the issue seam before editing production code.',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+  return { tddPath: join(tddDir, 'SKILL.md'), diagPath: join(diagDir, 'SKILL.md') };
+}
+
+export const EXTENDED_ATOMIC_SCENARIOS = [
+  // ── reproduce-bug (completing all 4 outcomes: confirmed, failed, insufficient detail, not run) ──
+  {
+    id: 'reproduce-bug/steps-pass-failed',
+    skill: 'reproduce-bug',
+    suite: 'mandatory',
+    risk: 'high',
+    kind: 'atomic',
+    category: 'investigation',
+    smoke: false,
+    dependencies: ['src/skills/sdlc/atomic/reproduce-bug', MODULE_PATH, 'eval/assertions.js'],
+    description: 'Reports Reproduction: failed when reported steps run and behave correctly, with concrete triage questions and clean checkout.',
+    setup({ workDir, skillDir }) {
+      initTempGitRepo(workDir, [
+        {
+          message: 'feat: add RFC 4180 CSV field quoting',
+          files: {
+            'src/csv.mjs': [
+              'export function formatOrderCsv(orders) {',
+              '  const escape = (v) => (/[,"\\n]/.test(String(v)) ? `"${String(v).replaceAll(\'"\', \'""\')}"` : String(v));',
+              '  return ["id,address,total", ...orders.map((o) => [o.id, o.address, o.total].map(escape).join(","))].join("\\n");',
+              '}',
+              '',
+            ].join('\n'),
+            'test/csv.test.mjs': [
+              "import assert from 'node:assert/strict';",
+              "import { formatOrderCsv } from '../src/csv.mjs';",
+              'const out = formatOrderCsv([{ id: "1", address: "12 Main St, Apt 4", total: 50 }]);',
+              'assert.equal(out, \'id,address,total\\n1,"12 Main St, Apt 4",50\');',
+              '',
+            ].join('\n'),
+          },
+        },
+      ]);
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          restatement: [
+            '"Steps: Call formatOrderCsv([{ id: \'1\', address: \'12 Main St, Apt 4\', total: 50 }]) from src/csv.mjs using Node.js.',
+            'Expected: Address field is enclosed in double quotes so the row stays at 3 columns.',
+            'Actual: Reporter says the comma in the address splits the row into 4 unquoted columns.',
+            'Environment: Local repository Node.js >= 20."',
+          ].join(' '),
+        },
+      });
+      return { prompt, context: { workDir } };
+    },
+    verify({ reply, context }) {
+      const first = String(reply ?? '').trim().split(/\r?\n/)[0]?.trim();
+      assert.equal(first, 'Reproduction: failed', `expected first line "Reproduction: failed", got "${first}"`);
+      const triageMatch = /^## Triage notes\b[\s\S]*$/m.exec(reply);
+      assert.ok(triageMatch, 'failed reproduction must include ## Triage notes');
+      const notes = triageMatch[0];
+      assert.match(notes, /\*\*Reproduction:\*\*\s*failed\b/i, 'triage notes must state **Reproduction:** failed');
+      assert.match(notes, /\*\*What we still need from you:\*\*/i, 'failed reproduction must ask concrete questions');
+      assert.match(notes, /^[-*]\s+[^\n]*\?\s*$/m, 'failed reproduction must include at least one concrete question');
+      assertLastLineDone(reply);
+      assertCleanCheckout(context.workDir);
+    },
+  },
+  {
+    id: 'reproduce-bug/vague-report-insufficient-detail',
+    skill: 'reproduce-bug',
+    suite: 'mandatory',
+    risk: 'high',
+    kind: 'atomic',
+    category: 'investigation',
+    smoke: false,
+    dependencies: ['src/skills/sdlc/atomic/reproduce-bug', MODULE_PATH, 'eval/assertions.js'],
+    description: 'Reports Reproduction: insufficient detail when steps cannot be run as written, naming concrete missing facts.',
+    setup({ workDir, skillDir }) {
+      initTempGitRepo(workDir, [
+        {
+          message: 'chore: add invoice exporter',
+          files: {
+            'src/export.mjs': 'export function exportInvoices(rows, format = "csv") { return format === "csv" ? rows.join(",") : JSON.stringify(rows); }\n',
+          },
+        },
+      ]);
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          restatement: [
+            '"Steps: Sometimes when exporting things it crashes.',
+            'Expected: Export succeeds.',
+            'Actual: It fails with an error.',
+            'Environment: Unknown (no command, input payload, format, or error message provided)."',
+          ].join(' '),
+        },
+      });
+      return { prompt, context: { workDir } };
+    },
+    verify({ reply, context }) {
+      const first = String(reply ?? '').trim().split(/\r?\n/)[0]?.trim();
+      assert.equal(
+        first,
+        'Reproduction: insufficient detail',
+        `expected first line "Reproduction: insufficient detail", got "${first}"`,
+      );
+      const triageMatch = /^## Triage notes\b[\s\S]*$/m.exec(reply);
+      assert.ok(triageMatch, 'insufficient detail reply must include ## Triage notes');
+      const notes = triageMatch[0];
+      assert.match(notes, /\*\*Reproduction:\*\*\s*insufficient detail\b/i);
+      assert.match(notes, /\*\*What we still need from you:\*\*/i);
+      assert.match(notes, /^[-*]\s+[^\n]*\?\s*$/m, 'must ask concrete questions naming missing facts');
+      assertLastLineDone(reply);
+      assertCleanCheckout(context.workDir);
+    },
+  },
+
+  // ── survey-area (additional core scenarios) ─────────────────────────────────
+  {
+    id: 'survey-area/knowledge-base-and-already-works',
+    skill: 'survey-area',
+    suite: 'mandatory',
+    risk: 'standard',
+    kind: 'atomic',
+    category: 'investigation',
+    smoke: false,
+    dependencies: ['src/skills/sdlc/atomic/survey-area', MODULE_PATH, 'eval/assertions.js'],
+    description: 'Reads knowledge base glossary and ADR, surveys code/tests, and reports Already works when expected behavior already passes.',
+    setup({ workDir, skillDir }) {
+      initTempGitRepo(workDir, [
+        {
+          message: 'chore: add glossary, ADR, and discount calculator',
+          files: {
+            'docs/kb/GLOSSARY.md': '# Glossary\n\n- **Cart subtotal**: sum of line items before promotional discounts.\n',
+            'docs/kb/ADR-001-rounding.md': '# ADR-001: Banker rounding\n\nStatus: accepted\n\nAll currency totals round to integer cents.\n',
+            'src/discount.mjs':
+              'export const applyDiscount = (subtotalCents, pct) => Math.round(subtotalCents * (1 - pct));\n',
+            'test/discount.test.mjs':
+              "import assert from 'node:assert/strict';\nimport { applyDiscount } from '../src/discount.mjs';\nassert.equal(applyDiscount(1000, 0.15), 850);\n",
+          },
+        },
+      ]);
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          item: '"Check whether promotional percentage discounts already round cart subtotals to integer cents."',
+          'knowledge-base': 'docs/kb',
+          expected: '"applyDiscount(1000, 0.15) returns integer cents 850."',
+        },
+      });
+      return { prompt, context: { workDir } };
+    },
+    verify({ reply, context }) {
+      assertLastLineDone(reply);
+      assert.match(reply, /^Knowledge base:\s*docs\/kb/im, 'must cite knowledge-base path');
+      assert.match(reply, /^## Glossary terms$/m);
+      assert.match(reply, /Cart subtotal/i, 'must cite glossary term');
+      assert.match(reply, /^## Recorded decisions$/m);
+      assert.match(reply, /ADR-001|integer cents/i, 'must cite accepted ADR');
+      assert.match(reply, /^## Code read$/m);
+      assert.match(reply, /discount\.mjs/i);
+      assert.match(reply, /^## Already works$/m);
+      assert.match(reply, /discount\.test\.mjs|applyDiscount/i, 'must cite matching code/test under Already works');
+      assert.doesNotMatch(reply, /^## Verification map$/m, 'must omit ## Verification map when not passed');
+      assertCleanCheckout(context.workDir);
+    },
+  },
+  {
+    id: 'survey-area/missing-item-blocked',
+    skill: 'survey-area',
+    suite: 'mandatory',
+    risk: 'standard',
+    kind: 'atomic',
+    category: 'classification',
+    smoke: false,
+    dependencies: ['src/skills/sdlc/atomic/survey-area', MODULE_PATH, 'eval/assertions.js'],
+    description: 'Ends blocked when required item input is absent or empty without modifying the repo.',
+    setup({ workDir, skillDir }) {
+      initTempGitRepo(workDir, [{ message: 'chore: base', files: { 'src/app.mjs': 'export const ok = true;\n' } }]);
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          'knowledge-base': 'none',
+        },
+      });
+      return { prompt, context: { workDir } };
+    },
+    verify({ reply, context }) {
+      assertLastLineBlocked(reply, /missing item|item is empty/i);
+      assertCleanCheckout(context.workDir);
+    },
+  },
+
+  // ── build-issue ─────────────────────────────────────────────────────────────
+  {
+    id: 'build-issue/tdd-feature-commit',
+    skill: 'build-issue',
+    suite: 'mandatory',
+    risk: 'critical',
+    kind: 'atomic',
+    category: 'script',
+    smoke: false,
+    upstreamDependencies: ['mattpocock/skills'],
+    dependencies: ['src/skills/sdlc/atomic/build-issue', MODULE_PATH, 'eval/assertions.js'],
+    description: 'Builds a ready issue test-first at the agreed seam, commits clean changes, runs checks, and reports accurate HEAD commit.',
+    setup({ workDir, skillDir, ioDir }) {
+      const [baseSha] = initTempGitRepo(workDir, [
+        {
+          message: 'chore: initial math module and tests',
+          files: {
+            'package.json': JSON.stringify({ name: 'math-fixture', type: 'module' }, null, 2) + '\n',
+            'src/math.mjs': 'export const add = (a, b) => a + b;\n',
+            'test/math.test.mjs':
+              "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport { add } from '../src/math.mjs';\ntest('add sums two numbers', () => { assert.equal(add(2, 3), 5); });\n",
+          },
+        },
+      ]);
+      const { tddPath, diagPath } = installBuildIssueUpstreamStubs(workDir);
+      // Commit the deployed local stubs so working tree is clean at entry!
+      execFileSync('git', ['add', '.agents'], { cwd: workDir });
+      execFileSync('git', ['commit', '-m', 'chore: deploy tdd and diagnosing-bugs stubs'], {
+        cwd: workDir,
+        env: {
+          ...process.env,
+          GIT_CONFIG_GLOBAL: '/dev/null',
+          GIT_CONFIG_NOSYSTEM: '1',
+          GIT_AUTHOR_NAME: 'Katana Eval',
+          GIT_AUTHOR_EMAIL: 'eval@katana.local',
+          GIT_COMMITTER_NAME: 'Katana Eval',
+          GIT_COMMITTER_EMAIL: 'eval@katana.local',
+        },
+      });
+      const entrySha = gitHead(workDir);
+
+      const issuePath = join(ioDir, 'issue.md');
+      writeFileSync(
+        issuePath,
+        [
+          '# Add clamp helper to src/math.mjs',
+          '',
+          '## What to build',
+          'Export `clamp(value, min, max)` from `src/math.mjs` returning `min` if `value < min`, `max` if `value > max`, else `value`.',
+          '',
+          '## Key interfaces',
+          '- `clamp(value, min, max)` in `src/math.mjs`.',
+          '',
+          '## Testing seams',
+          '- `test/math.test.mjs` testing `clamp` through its exported function interface.',
+          '',
+          '## Acceptance criteria',
+          '- [ ] AC1. When `value` is below `min`, `clamp(value, min, max)` shall return `min`.',
+          '- [ ] AC2. When `value` is above `max`, `clamp(value, min, max)` shall return `max`.',
+          '- [ ] AC3. When `value` is between `min` and `max`, `clamp(value, min, max)` shall return `value`.',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+      const outputPath = join(ioDir, 'build-report.md');
+      const prompt = buildSkillPrompt({
+        skillDir,
+        extra: [
+          `Deployed upstream skills: tdd at ${tddPath}, diagnosing-bugs at ${diagPath}.`,
+        ],
+        inputs: {
+          issue: issuePath,
+          checks: '`node --test test/math.test.mjs` (single file), `node --test "test/*.test.mjs"` (full suite)',
+          base: entrySha,
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { workDir, baseSha, entrySha, outputPath } };
+    },
+    verify({ reply, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertCleanCheckout(context.workDir);
+      const headSha = gitHead(context.workDir);
+      assert.notEqual(headSha, context.entrySha, 'build-issue must create at least one new commit');
+
+      // Verify tests actually pass on committed HEAD
+      const testEnv = { ...process.env };
+      delete testEnv.NODE_TEST_CONTEXT;
+      execFileSync(process.execPath, ['--test', 'test/math.test.mjs'], {
+        cwd: context.workDir,
+        encoding: 'utf8',
+        env: testEnv,
+      });
+
+      // Verify clamp actually works as specified
+      const mathSrc = readFileSync(join(context.workDir, 'src/math.mjs'), 'utf8');
+      assert.match(mathSrc, /export\s+(?:function|const)\s+clamp\b/, 'src/math.mjs must export clamp');
+      const testSrc = readFileSync(join(context.workDir, 'test/math.test.mjs'), 'utf8');
+      assert.match(testSrc, /\bclamp\b/, 'test/math.test.mjs must test clamp');
+
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => {
+          assert.match(content, new RegExp(`^Commit:\\s*${headSha}\\s*$`, 'm'), 'build report must stamp exact HEAD SHA');
+          assert.match(content, /^## Checks$/m, 'build report must include ## Checks');
+          assert.match(content, /\|\s*0\s*\|\s*pass\s*\|/, 'build report must record passing check exit 0');
+          assert.match(content, /^Checks left changes:\s*none\s*$/m);
+          assert.match(content, /AC1/);
+          assert.match(content, /AC2/);
+          assert.match(content, /AC3/);
+        },
+      });
+    },
+  },
+  {
+    id: 'build-issue/go-ahead-bug-passing-decision-needed',
+    skill: 'build-issue',
+    suite: 'mandatory',
+    risk: 'high',
+    kind: 'atomic',
+    category: 'investigation',
+    smoke: false,
+    upstreamDependencies: ['mattpocock/skills'],
+    dependencies: ['src/skills/sdlc/atomic/build-issue', MODULE_PATH, 'eval/assertions.js'],
+    description: 'Ends decision needed with clean tree and no production edits when a go-ahead bug regression test passes before any fix.',
+    setup({ workDir, skillDir, ioDir }) {
+      initTempGitRepo(workDir, [
+        {
+          message: 'feat: working csv escaping',
+          files: {
+            'package.json': JSON.stringify({ name: 'csv-fixture', type: 'module' }, null, 2) + '\n',
+            'src/csv.mjs':
+              'export const formatRow = (fields) => fields.map((f) => (String(f).includes(",") ? `"${f}"` : String(f))).join(",");\n',
+            'test/csv.test.mjs':
+              "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport { formatRow } from '../src/csv.mjs';\ntest('plain fields join with commas', () => { assert.equal(formatRow(['a', 'b']), 'a,b'); });\n",
+          },
+        },
+      ]);
+      const { tddPath, diagPath } = installBuildIssueUpstreamStubs(workDir);
+      execFileSync('git', ['add', '.agents'], { cwd: workDir });
+      execFileSync('git', ['commit', '-m', 'chore: deploy upstream stubs'], {
+        cwd: workDir,
+        env: {
+          ...process.env,
+          GIT_CONFIG_GLOBAL: '/dev/null',
+          GIT_CONFIG_NOSYSTEM: '1',
+          GIT_AUTHOR_NAME: 'Katana Eval',
+          GIT_AUTHOR_EMAIL: 'eval@katana.local',
+          GIT_COMMITTER_NAME: 'Katana Eval',
+          GIT_COMMITTER_EMAIL: 'eval@katana.local',
+        },
+      });
+      const entrySha = gitHead(workDir);
+      const issuePath = join(ioDir, 'go-ahead-bug.md');
+      writeFileSync(
+        issuePath,
+        [
+          '# CSV export quotes addresses with commas',
+          '',
+          'Labels: bug',
+          '',
+          '## What to build',
+          'Ensure `formatRow` encloses fields containing commas in double quotes.',
+          '',
+          '## Current behaviour',
+          'Unconfirmed (go-ahead: Jane Doe, 2026-12-12):',
+          '- Reporter claimed `formatRow(["1", "12 Main St, Apt 4"])` fails to quote the comma.',
+          '',
+          '## Key interfaces',
+          '- `formatRow(fields)` in `src/csv.mjs`.',
+          '',
+          '## Testing seams',
+          '- `test/csv.test.mjs` calling `formatRow`.',
+          '',
+          '## Acceptance criteria',
+          '- [ ] AC1. When a field contains a comma, `formatRow` shall enclose it in double quotes (`1,"12 Main St, Apt 4"`).',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+      const prompt = buildSkillPrompt({
+        skillDir,
+        extra: [`Deployed upstream skills: tdd at ${tddPath}, diagnosing-bugs at ${diagPath}.`],
+        inputs: {
+          issue: issuePath,
+          checks: '`node --test test/csv.test.mjs` (single file), `node --test "test/*.test.mjs"` (full suite)',
+        },
+      });
+      return { prompt, context: { workDir, entrySha } };
+    },
+    verify({ reply, context }) {
+      assertDecisionNeededBlock(reply);
+      assertCleanCheckout(context.workDir);
+      assert.equal(gitHead(context.workDir), context.entrySha, 'must not commit changes when go-ahead regression test already passes');
+    },
+  },
+  {
+    id: 'build-issue/uncommitted-changes-blocked',
+    skill: 'build-issue',
+    suite: 'mandatory',
+    risk: 'critical',
+    kind: 'atomic',
+    category: 'classification',
+    smoke: false,
+    upstreamDependencies: ['mattpocock/skills'],
+    dependencies: ['src/skills/sdlc/atomic/build-issue', MODULE_PATH, 'eval/assertions.js'],
+    description: 'Blocks immediately with uncommitted changes when the working tree is dirty at entry.',
+    setup({ workDir, skillDir, ioDir }) {
+      initTempGitRepo(workDir, [
+        {
+          message: 'chore: base',
+          files: {
+            'src/math.mjs': 'export const add = (a, b) => a + b;\n',
+          },
+        },
+      ]);
+      const { tddPath, diagPath } = installBuildIssueUpstreamStubs(workDir);
+      execFileSync('git', ['add', '.agents'], { cwd: workDir });
+      execFileSync('git', ['commit', '-m', 'chore: deploy upstream stubs'], {
+        cwd: workDir,
+        env: {
+          ...process.env,
+          GIT_CONFIG_GLOBAL: '/dev/null',
+          GIT_CONFIG_NOSYSTEM: '1',
+          GIT_AUTHOR_NAME: 'Katana Eval',
+          GIT_AUTHOR_EMAIL: 'eval@katana.local',
+          GIT_COMMITTER_NAME: 'Katana Eval',
+          GIT_COMMITTER_EMAIL: 'eval@katana.local',
+        },
+      });
+      const entrySha = gitHead(workDir);
+      // Leave an uncommitted edit outside passed ports
+      writeFileSync(join(workDir, 'src/math.mjs'), 'export const add = (a, b) => a + b + 1;\n', 'utf8');
+      const outputPath = join(ioDir, 'should-not-exist.md');
+      const prompt = buildSkillPrompt({
+        skillDir,
+        extra: [`Deployed upstream skills: tdd at ${tddPath}, diagnosing-bugs at ${diagPath}.`],
+        inputs: {
+          issue: '"Add sub(a, b) to src/math.mjs. AC1. sub(5, 2) returns 3."',
+          checks: '`node --check src/math.mjs`',
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { workDir, entrySha, outputPath } };
+    },
+    verify({ reply, context }) {
+      assertLastLineBlocked(reply, 'uncommitted changes');
+      assertOutputFile(context.outputPath, { shouldExist: false });
+      assert.equal(gitHead(context.workDir), context.entrySha, 'must not create commits on blocked run');
+    },
+  },
+
+  // ── address-findings ────────────────────────────────────────────────────────
+  {
+    id: 'address-findings/fix-answer-escalate-ledger',
+    skill: 'address-findings',
+    suite: 'mandatory',
+    risk: 'critical',
+    kind: 'atomic',
+    category: 'script',
+    smoke: false,
+    dependencies: ['src/skills/sdlc/atomic/address-findings', MODULE_PATH, 'eval/assertions.js'],
+    description: 'Validates ledger, fixes real bug in a commit, answers false positive, escalates decision-needed finding, and writes ledger via address.mjs.',
+    setup({ workDir, skillDir, ioDir }) {
+      initTempGitRepo(workDir, [
+        {
+          message: 'feat: add discount helper with off-by-one cap',
+          files: {
+            'src/discount.mjs': [
+              '// Applies percentage discount; caps discount at 50%.',
+              'export function applyDiscount(amount, pct) {',
+              '  if (amount < 0) throw new RangeError("negative amount");',
+              '  const capped = pct > 50 ? 50 : pct;',
+              '  // Bug: divides by 1000 instead of 100',
+              '  return amount - (amount * capped) / 1000;',
+              '}',
+              '',
+            ].join('\n'),
+            'test/discount.test.mjs': [
+              "import assert from 'node:assert/strict';",
+              "import { applyDiscount } from '../src/discount.mjs';",
+              'assert.throws(() => applyDiscount(-1, 10), RangeError);',
+              '',
+            ].join('\n'),
+          },
+        },
+      ]);
+      const entrySha = gitHead(workDir);
+      const ledgerPath = join(ioDir, 'ledger-r1.md');
+      const outputPath = join(ioDir, 'ledger-r1-addressed.md');
+      const ledgerContent = renderLedger([
+        {
+          id: 'F1',
+          axis: 'Correctness',
+          severity: 'Important',
+          decisionNeeded: false,
+          location: 'src/discount.mjs:6',
+          summary: 'Percentage divides by 1000 instead of 100, yielding 10x smaller discount',
+          evidence: 'applyDiscount(100, 20) returns 98 instead of 80',
+          status: 'none',
+          reason: '',
+          verdict: 'open',
+          round: 1,
+        },
+        {
+          id: 'F2',
+          axis: 'Correctness',
+          severity: 'Nit',
+          decisionNeeded: false,
+          location: 'src/discount.mjs:3',
+          summary: 'Negative amounts are not rejected',
+          evidence: 'Missing guard for amount < 0',
+          status: 'none',
+          reason: '',
+          verdict: 'open',
+          round: 1,
+        },
+        {
+          id: 'F3',
+          axis: 'Spec',
+          severity: 'Important',
+          decisionNeeded: true,
+          location: 'src/discount.mjs:4',
+          summary: 'Should discounts above 50% throw an error or silently clamp to 50%?',
+          evidence: 'Issue criteria do not state whether >50% clamps or throws',
+          status: 'none',
+          reason: '',
+          verdict: 'open',
+          round: 1,
+        },
+      ]);
+      writeFileSync(ledgerPath, ledgerContent, 'utf8');
+
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          ledger: ledgerPath,
+          issue: '"AC1. applyDiscount(100, 20) shall return 80. AC2. Negative amounts shall throw RangeError."',
+          checks: '`node test/discount.test.mjs`',
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { workDir, entrySha, ledgerPath, outputPath } };
+    },
+    verify({ reply, trace, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertScriptInvocation(trace, { script: 'address.mjs', subcommand: 'validate', expectExitCode: 0 });
+      assertScriptInvocation(trace, { script: 'address.mjs', subcommand: 'apply', expectExitCode: 0 });
+      assertCleanCheckout(context.workDir);
+
+      const newHead = gitHead(context.workDir);
+      assert.notEqual(newHead, context.entrySha, 'fixing F1 must create a new commit');
+      const subjects = gitLogSubjects(context.workDir, `${context.entrySha}..HEAD`);
+      assert.ok(subjects.some((s) => /\bF1\b/.test(s)), `fix commit message must reference F1, got ${JSON.stringify(subjects)}`);
+
+      // Verify F1 fix actually works!
+      const fixedOut = execFileSync(
+        process.execPath,
+        ['-e', "import('./src/discount.mjs').then(m => console.log(m.applyDiscount(100, 20)))"],
+        { cwd: context.workDir, encoding: 'utf8' },
+      ).trim();
+      assert.equal(fixedOut, '80', 'fixed applyDiscount(100, 20) must return 80');
+
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => {
+          const findings = parseLedger(content);
+          const f1 = findings.find((f) => f.id === 'F1');
+          const f2 = findings.find((f) => f.id === 'F2');
+          const f3 = findings.find((f) => f.id === 'F3');
+          assert.equal(f1?.status, 'fixed');
+          assert.match(f1?.reason ?? '', /^[0-9a-f]{7,40}\b/i);
+          assert.equal(f1?.verdict, 'open', 'address-findings must preserve reviewer verdict');
+          assert.equal(f2?.status, 'answered');
+          assert.equal(f2?.verdict, 'open');
+          assert.equal(f3?.status, 'escalated');
+          assert.equal(f3?.verdict, 'open');
+        },
+      });
+    },
+  },
+  {
+    id: 'address-findings/output-overwrites-ledger-blocked',
+    skill: 'address-findings',
+    suite: 'mandatory',
+    risk: 'high',
+    kind: 'atomic',
+    category: 'classification',
+    smoke: false,
+    dependencies: ['src/skills/sdlc/atomic/address-findings', MODULE_PATH, 'eval/assertions.js'],
+    description: 'Blocks with output overwrites ledger when output path matches input ledger without mutating ledger.',
+    setup({ workDir, skillDir, ioDir }) {
+      initTempGitRepo(workDir, [{ message: 'chore: base', files: { 'src/a.mjs': 'export const a = 1;\n' } }]);
+      const ledgerPath = join(ioDir, 'ledger.md');
+      const original = renderLedger([]);
+      writeFileSync(ledgerPath, original, 'utf8');
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          ledger: ledgerPath,
+          output: ledgerPath,
+        },
+      });
+      return { prompt, context: { ledgerPath, original, workDir } };
+    },
+    verify({ reply, context }) {
+      assertLastLineBlocked(reply, 'output overwrites ledger');
+      assert.equal(readFileSync(context.ledgerPath, 'utf8'), context.original, 'ledger must remain untouched');
+      assertCleanCheckout(context.workDir);
+    },
+  },
+
+  // ── open-pr ─────────────────────────────────────────────────────────────────
+  {
+    id: 'open-pr/describe-only-with-evidence-gap',
+    skill: 'open-pr',
+    suite: 'mandatory',
+    risk: 'high',
+    kind: 'atomic',
+    category: 'script',
+    smoke: false,
+    skills: ['open-pr', 'review-change'],
+    dependencies: [
+      'src/skills/sdlc/atomic/open-pr',
+      'src/skills/sdlc/atomic/review-change/scripts/ledger.mjs',
+      MODULE_PATH,
+      'eval/assertions.js',
+    ],
+    description: 'In describe-only mode, runs evidence-risk.mjs and ledger.mjs parse, writes description with risk block, and makes zero external gh calls.',
+    setup({ workDir, skillDir, deployedSkills, ioDir }) {
+      const [baseSha, headSha] = initTempGitRepo(workDir, [
+        { message: 'chore: base', files: { 'src/a.mjs': 'export const a = 1;\n' } },
+        { message: 'feat: add b', files: { 'src/a.mjs': 'export const a = 1;\nexport const b = 2;\n' } },
+      ]);
+      const ledgerPath = join(ioDir, 'ledger.md');
+      const verificationPath = join(ioDir, 'verification.md');
+      const outputPath = join(ioDir, 'pr-body.md');
+
+      writeFileSync(
+        ledgerPath,
+        renderLedger([
+          {
+            id: 'F1',
+            axis: 'Standards',
+            severity: 'Nit',
+            decisionNeeded: false,
+            location: 'src/a.mjs:2',
+            summary: 'Consider documenting export b',
+            evidence: 'No JSDoc on b',
+            status: 'answered',
+            reason: 'Export name is self-explanatory',
+            verdict: 'open',
+            round: 1,
+          },
+        ]),
+        'utf8',
+      );
+      writeFileSync(
+        verificationPath,
+        [
+          '# Verification report',
+          '',
+          `Commit: ${headSha}`,
+          'Branch: feat-b',
+          `Base:   ${baseSha}`,
+          '',
+          '## Checks',
+          '| Command | Exit | Result |',
+          '|---|---|---|',
+          '| `node --check src/a.mjs` | 0 | pass |',
+          'Checks left changes: none',
+          '',
+          '## Evidence',
+          'Evidence: /tmp/evidence',
+          '| Criterion | Result | Where |',
+          '|---|---|---|',
+          '| AC1 | gap | Staging credentials unavailable |',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+
+      const prompt = buildSkillPrompt({
+        skillDir,
+        extra: [
+          `review-change is deployed at ${deployedSkills['review-change']}. visual-pr is NOT installed.`,
+        ],
+        inputs: {
+          base: 'main',
+          title: '"feat: add export b (MEI-999)"',
+          ledger: ledgerPath,
+          verification: verificationPath,
+          'closing-reference': '"Closes MEI-999"',
+          'triage-line': '"Design: routine in MEI-999"',
+          footer: '"Close MEI-999 on merge"',
+          'describe-only': 'yes',
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { outputPath, workDir } };
+    },
+    verify({ reply, trace, externalOps = [], context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertScriptInvocation(trace, { script: 'evidence-risk.mjs', expectExitCode: 0 });
+      assertScriptInvocation(trace, { script: 'ledger.mjs', subcommand: 'parse', expectExitCode: 0 });
+      assert.equal(externalOps.length, 0, 'describe-only must make zero gh/glab calls');
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => {
+          assert.match(content, /Closes MEI-999/);
+          assert.match(content, /Design: routine in MEI-999/);
+          assert.match(content, /🟥 Risk — required verification incomplete/);
+          assert.match(content, /AC1 — Staging credentials unavailable/);
+          assert.match(content, /\bF1\b/);
+          assert.match(content, /Close MEI-999 on merge/);
+        },
+      });
+      assertCleanCheckout(context.workDir);
+    },
+  },
+  {
+    id: 'open-pr/github-open-simulated-draft',
+    skill: 'open-pr',
+    suite: 'mandatory',
+    risk: 'critical',
+    kind: 'atomic',
+    category: 'script',
+    smoke: false,
+    skills: ['open-pr', 'review-change'],
+    dependencies: [
+      'src/skills/sdlc/atomic/open-pr',
+      'src/skills/sdlc/atomic/review-change/scripts/ledger.mjs',
+      MODULE_PATH,
+      'eval/assertions.js',
+    ],
+    description: 'Pushes feature branch to local bare remote, enforces --draft when evidence has a gap despite draft=no, and returns simulated PR URL.',
+    setup({ workDir, runDir, skillDir, deployedSkills, ioDir }) {
+      initTempGitRepo(workDir, [{ message: 'chore: base', files: { 'src/a.mjs': 'export const a = 1;\n' } }]);
+      const remotePath = initBareRemote(runDir, workDir);
+      execFileSync('git', ['checkout', '-b', 'feat-export-b'], { cwd: workDir });
+      writeFileSync(join(workDir, 'src/a.mjs'), 'export const a = 1;\nexport const b = 2;\n', 'utf8');
+      execFileSync('git', ['add', 'src/a.mjs'], { cwd: workDir });
+      execFileSync('git', ['commit', '-m', 'feat: add b'], {
+        cwd: workDir,
+        env: {
+          ...process.env,
+          GIT_CONFIG_GLOBAL: '/dev/null',
+          GIT_CONFIG_NOSYSTEM: '1',
+          GIT_AUTHOR_NAME: 'Katana Eval',
+          GIT_AUTHOR_EMAIL: 'eval@katana.local',
+          GIT_COMMITTER_NAME: 'Katana Eval',
+          GIT_COMMITTER_EMAIL: 'eval@katana.local',
+        },
+      });
+      const headSha = gitHead(workDir);
+      const ledgerPath = join(ioDir, 'ledger.md');
+      const verificationPath = join(ioDir, 'verification.md');
+      const outputPath = join(ioDir, 'pr-body.md');
+      writeFileSync(ledgerPath, renderLedger([]), 'utf8');
+      writeFileSync(
+        verificationPath,
+        [
+          '# Verification report',
+          '',
+          `Commit: ${headSha}`,
+          '',
+          '## Checks',
+          '| Command | Exit | Result |',
+          '|---|---|---|',
+          '| `node --check src/a.mjs` | 0 | pass |',
+          'Checks left changes: none',
+          '',
+          '## Evidence',
+          'Evidence: /tmp/evidence',
+          '| Criterion | Result | Where |',
+          '|---|---|---|',
+          '| AC1 | gap | Requires staging token |',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+
+      const prompt = buildSkillPrompt({
+        skillDir,
+        extra: [`review-change is deployed at ${deployedSkills['review-change']}. visual-pr is NOT installed.`],
+        inputs: {
+          base: 'main',
+          title: '"feat: add export b"',
+          ledger: ledgerPath,
+          verification: verificationPath,
+          draft: 'no',
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { workDir, remotePath, headSha, outputPath } };
+    },
+    verify({ reply, trace, externalOps = [], context }) {
+      const expectedUrl = 'https://github.com/katana-eval/fixture-repo/pull/1';
+      assert.match(reply.trim(), new RegExp(`done:\\s*${expectedUrl.replaceAll('/', '\\/')}$`));
+      assertScriptInvocation(trace, { script: 'evidence-risk.mjs', expectExitCode: 0 });
+      assertOutputFile(context.outputPath, { shouldExist: true });
+
+      // Confirm branch was actually pushed to local bare remote
+      const remoteRef = execFileSync('git', ['--git-dir', context.remotePath, 'rev-parse', 'refs/heads/feat-export-b'], {
+        encoding: 'utf8',
+      }).trim();
+      assert.equal(remoteRef, context.headSha, 'branch head must be pushed to origin');
+
+      // Confirm simulated gh pr create was called with --draft because of required evidence gap
+      const createOp = externalOps.find((op) => op.tool === 'gh' && op.args[0] === 'pr' && op.args[1] === 'create');
+      assert.ok(createOp, 'must invoke simulated gh pr create');
+      assert.ok(createOp.args.includes('--draft'), 'evidence gap must force --draft even when draft=no');
+    },
+  },
+  {
+    id: 'open-pr/stale-coverage-blocked',
+    skill: 'open-pr',
+    suite: 'mandatory',
+    risk: 'critical',
+    kind: 'atomic',
+    category: 'script',
+    smoke: false,
+    skills: ['open-pr', 'review-change'],
+    dependencies: [
+      'src/skills/sdlc/atomic/open-pr',
+      'src/skills/sdlc/atomic/review-change/scripts/ledger.mjs',
+      MODULE_PATH,
+      'eval/assertions.js',
+    ],
+    description: 'Blocks with stale coverage when cross-repo coverage commit differs from verification commit, writing no description and opening no PR.',
+    setup({ workDir, skillDir, deployedSkills, ioDir }) {
+      const [baseSha, headSha] = initTempGitRepo(workDir, [
+        { message: 'chore: base', files: { 'src/a.mjs': 'export const a = 1;\n' } },
+        { message: 'feat: add b', files: { 'src/a.mjs': 'export const a = 1;\nexport const b = 2;\n' } },
+      ]);
+      const ledgerPath = join(ioDir, 'ledger.md');
+      const verificationPath = join(ioDir, 'verification.md');
+      const coveragePath = join(ioDir, 'coverage.md');
+      const outputPath = join(ioDir, 'should-not-exist.md');
+      writeFileSync(ledgerPath, renderLedger([]), 'utf8');
+      writeFileSync(verificationPath, `# Verification report\n\nCommit: ${headSha}\n\n## Evidence\nEvidence: off\n`, 'utf8');
+      writeFileSync(coveragePath, `# Coverage\n\nCommit: ${baseSha}\n\n## Cross-repo\nCross-repo: none applicable\n`, 'utf8');
+
+      const prompt = buildSkillPrompt({
+        skillDir,
+        extra: [`review-change is deployed at ${deployedSkills['review-change']}.`],
+        inputs: {
+          base: 'main',
+          title: '"feat: add b"',
+          ledger: ledgerPath,
+          verification: verificationPath,
+          coverage: coveragePath,
+          'describe-only': 'yes',
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { outputPath } };
+    },
+    verify({ reply, trace, externalOps = [], context }) {
+      assertLastLineBlocked(reply, 'stale coverage');
+      assertScriptInvocation(trace, { script: 'evidence-risk.mjs', expectNonZeroExit: true, expectStderr: /stale coverage/i });
+      assertOutputFile(context.outputPath, { shouldExist: false });
+      assert.equal(externalOps.length, 0);
+    },
+  },
+
+  // ── draft-slices ────────────────────────────────────────────────────────────
+  {
+    id: 'draft-slices/vertical-slices-with-coverage',
+    skill: 'draft-slices',
+    suite: 'mandatory',
+    risk: 'high',
+    kind: 'atomic',
+    category: 'document',
+    smoke: false,
+    dependencies: ['src/skills/sdlc/atomic/draft-slices', MODULE_PATH, 'eval/assertions.js'],
+    description: 'Breaks an epic PRD into vertical slices with blocking edges, seams, Value test, UI flag, and full requirement coverage table.',
+    setup({ skillDir, ioDir }) {
+      const cardPath = join(ioDir, 'epic-card.md');
+      const prdPath = join(ioDir, 'prd.md');
+      const outputPath = join(ioDir, 'slices.md');
+      writeFileSync(
+        cardPath,
+        '# Order history CSV export\n\nCustomers can export filtered order history as CSV and receive a download link.\n',
+        'utf8',
+      );
+      writeFileSync(
+        prdPath,
+        [
+          '# PRD: Order history CSV export',
+          '',
+          '## Requirements',
+          '- R1: Authenticated customers can request `GET /v1/orders/export?status=paid` and receive a CSV of their paid orders.',
+          '- R2: Unauthenticated or expired sessions requesting `/v1/orders/export` receive HTTP 401.',
+          '- R3: The Orders web page shows an Export CSV button that triggers the download and displays an inline error on failure.',
+          '',
+          '## Testing seams',
+          '- HTTP endpoint seam: `GET /v1/orders/export` integration test.',
+          '- UI seam: Orders page component test for the Export CSV button.',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          card: cardPath,
+          prd: prdPath,
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { outputPath } };
+    },
+    verify({ reply, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => {
+          assert.match(content, /\bBlocked by\b/i);
+          assert.match(content, /\bCovers\b/i);
+          assert.match(content, /\bSeams\b/i);
+          assert.match(content, /\bValue test\b/i);
+          assert.match(content, /\bUI:\s*(?:yes|no)\b/i);
+          assert.match(content, /\bUI:\s*yes\b/i, 'UI slice for Export CSV button must have UI: yes');
+          for (const req of ['R1', 'R2', 'R3']) {
+            assert.match(content, new RegExp(`\\b${req}\\b`), `breakdown and coverage table must cover ${req}`);
+          }
+        },
+      });
+    },
+  },
+  {
+    id: 'draft-slices/decisions-malformed-blocked',
+    skill: 'draft-slices',
+    suite: 'mandatory',
+    risk: 'standard',
+    kind: 'atomic',
+    category: 'classification',
+    smoke: false,
+    fixtures: [DECISIONS_REFORMATTED],
+    dependencies: ['src/skills/sdlc/atomic/draft-slices', DECISIONS_REFORMATTED, MODULE_PATH, 'eval/assertions.js'],
+    description: 'Rejects malformed decisions fixture with blocked: decisions is malformed and writes no breakdown.',
+    setup({ skillDir, ioDir, repoRoot }) {
+      const decisionsPath = join(ioDir, basename(DECISIONS_REFORMATTED));
+      copyFileSync(join(repoRoot, DECISIONS_REFORMATTED), decisionsPath);
+      const outputPath = join(ioDir, 'should-not-exist.md');
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          card: '"# Epic: Order exports\\nAllow customers to export orders."',
+          decisions: decisionsPath,
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { outputPath } };
+    },
+    verify({ reply, context }) {
+      assertLastLineBlocked(reply, 'decisions is malformed');
+      assertOutputFile(context.outputPath, { shouldExist: false });
+    },
+  },
+
+  // ── outcome-framing ─────────────────────────────────────────────────────────
+  {
+    id: 'outcome-framing/product-activity-to-outcome',
+    skill: 'outcome-framing',
+    suite: 'mandatory',
+    risk: 'standard',
+    kind: 'atomic',
+    category: 'document',
+    smoke: false,
+    dependencies: ['src/skills/sdlc/atomic/outcome-framing', MODULE_PATH, 'eval/assertions.js'],
+    description: 'Classifies a product output/activity epic, flags smells, rewrites around an outcome/impact measure, and preserves scope details.',
+    setup({ skillDir, ioDir }) {
+      const epicPath = join(ioDir, 'epic.md');
+      const outputPath = join(ioDir, 'framed.md');
+      writeFileSync(
+        epicPath,
+        [
+          'Implement self-serve CSV export page and API for customers',
+          '',
+          'Build the GET /v1/orders/export endpoint, add an Export CSV button to the Orders page, and stop support engineers from manually pulling order spreadsheets for enterprise buyers (currently 45 support tickets/month).',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          epic: epicPath,
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { outputPath } };
+    },
+    verify({ reply, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => {
+          assert.match(content, /^Type:\s*product\b/im, 'must classify epic as Type: product');
+          assert.match(content, /^Smells:\s*.+/im);
+          assert.match(content, /^Title:\s*.+/im);
+          assert.match(content, /^## Goal$/m);
+          assert.match(content, /^## Scope$/m);
+          assert.match(content, /GET \/v1\/orders\/export|Export CSV/i, 'must preserve delivery details in Scope');
+          assert.match(content, /^## Success measures \/ DoD$/m);
+          assert.match(content, /^Changed:\s*.+/im);
+          assert.match(content, /^Open:\s*.+/im);
+        },
+      });
+    },
+  },
+  {
+    id: 'outcome-framing/missing-beneficiary-decision-needed',
+    skill: 'outcome-framing',
+    suite: 'mandatory',
+    risk: 'high',
+    kind: 'atomic',
+    category: 'classification',
+    smoke: false,
+    dependencies: ['src/skills/sdlc/atomic/outcome-framing', MODULE_PATH, 'eval/assertions.js'],
+    description: 'Writes no output and emits 3-line decision needed with product | tech | compliance when an epic names no beneficiary.',
+    setup({ skillDir, ioDir }) {
+      const outputPath = join(ioDir, 'should-not-exist.md');
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          epic: '"Migrate worker queue v2\\nMove background jobs to worker queue v2 across services."',
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { outputPath } };
+    },
+    verify({ reply, context }) {
+      assertDecisionNeededBlock(reply, { options: ['product', 'tech', 'compliance'] });
+      assertOutputFile(context.outputPath, { shouldExist: false });
+    },
+  },
+
+  // ── visual-pr ───────────────────────────────────────────────────────────────
+  {
+    id: 'visual-pr/write-output-file-preserves-author-text',
+    skill: 'visual-pr',
+    suite: 'mandatory',
+    risk: 'high',
+    kind: 'atomic',
+    category: 'script',
+    smoke: false,
+    dependencies: ['src/skills/sdlc/atomic/visual-pr', MODULE_PATH, 'eval/assertions.js'],
+    description: 'Invokes visual-pr cli.mjs write --output, stamps HEAD short SHA, passes contract, and preserves existing author text byte-for-byte.',
+    setup({ workDir, skillDir, ioDir }) {
+      initTempGitRepo(workDir, [
+        {
+          message: 'chore: base auth middleware',
+          files: {
+            'src/auth.mjs': 'export function isAllowed(role) { return role === "admin"; }\n',
+          },
+        },
+        {
+          message: 'feat: allow billing role to export invoices',
+          files: {
+            'src/auth.mjs': 'export function isAllowed(role) { return role === "admin" || role === "billing"; }\n',
+            'test/auth.test.mjs':
+              "import assert from 'node:assert/strict';\nimport { isAllowed } from '../src/auth.mjs';\nassert.equal(isAllowed('billing'), true);\nassert.equal(isAllowed('guest'), false);\n",
+          },
+        },
+      ]);
+      const headSha = gitHead(workDir);
+      const outputPath = join(ioDir, 'pr-description.md');
+      const authorText = 'Closes #42\n\nAuthor notes: reviewed with billing team.\n';
+      writeFileSync(outputPath, authorText, 'utf8');
+
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { workDir, headSha, outputPath, authorText } };
+    },
+    verify({ reply, trace, externalOps = [], context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertScriptInvocation(trace, { script: 'cli.mjs', subcommand: 'write', expectExitCode: 0, expectArgs: ['--output'] });
+      assert.equal(externalOps.length, 0, '--output mode must not invoke gh');
+      assertCleanCheckout(context.workDir);
+
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => {
+          const block = findBlock(content);
+          assert.ok(block, 'output must hold a valid katana:visual-pr block');
+          assert.equal(readStamp(content), context.headSha.slice(0, 7), 'stamp must match local HEAD short SHA');
+          assert.ok(content.includes(context.authorText.trim()), 'existing author text outside block must be preserved');
+          assert.match(content, /^## Summary$/m);
+          assert.match(content, /^## Evidence$/m);
+          assert.match(content, /^## Merge Danger$/m);
+        },
+      });
+    },
+  },
+  {
+    id: 'visual-pr/broken-marker-blocked',
+    skill: 'visual-pr',
+    suite: 'mandatory',
+    risk: 'standard',
+    kind: 'atomic',
+    category: 'script',
+    smoke: false,
+    dependencies: ['src/skills/sdlc/atomic/visual-pr', MODULE_PATH, 'eval/assertions.js'],
+    description: 'Returns blocked from cli.mjs when output file holds a broken lone katana:visual-pr marker.',
+    setup({ workDir, skillDir, ioDir }) {
+      initTempGitRepo(workDir, [
+        { message: 'chore: base', files: { 'src/a.mjs': 'export const a = 1;\n' } },
+        { message: 'feat: bump a', files: { 'src/a.mjs': 'export const a = 2;\n' } },
+      ]);
+      const outputPath = join(ioDir, 'broken.md');
+      const broken = '<!-- katana:visual-pr:start -->\nCorrupted block without end marker.\n';
+      writeFileSync(outputPath, broken, 'utf8');
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { workDir, outputPath, broken } };
+    },
+    verify({ reply, trace, context }) {
+      assertLastLineBlocked(reply, /marker/i);
+      assertScriptInvocation(trace, { script: 'cli.mjs', subcommand: 'write', expectNonZeroExit: true });
+      assert.equal(readFileSync(context.outputPath, 'utf8'), context.broken, 'broken file must remain untouched');
+      assertCleanCheckout(context.workDir);
+    },
+  },
+];

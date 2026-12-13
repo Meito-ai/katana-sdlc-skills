@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { isAbsolute, join, resolve } from 'node:path';
 
 /** Normalizes a filesystem path, resolving symlinks like macOS /var -> /private/var when possible. */
 function canonicalPath(filePath) {
@@ -160,21 +160,32 @@ export function assertDecisionNeededBlock(reply, { question, options } = {}) {
       `expected options ${JSON.stringify(options)}, got ${JSON.stringify(parsed.options)}`,
     );
   }
+  const recChoice = parsed.recommendation.split(/\s+-\s+/)[0]?.trim().toLowerCase() ?? '';
+  const validChoices = parsed.options.map((opt) => opt.toLowerCase());
+  assert.ok(
+    validChoices.includes(recChoice),
+    `Recommendation "${parsed.recommendation}" is outside Options ${JSON.stringify(parsed.options)}`,
+  );
   return parsed;
 }
 
-/** Reads a `Key: value` line from structured text (case-insensitive key). */
-function readField(text, key) {
-  const pattern = new RegExp(`^${key}:\\s*(.+)$`, 'im');
-  const match = pattern.exec(String(text ?? ''));
-  return match ? match[1].trim() : null;
+/** Reads all `Key: value` lines from structured text (case-insensitive key). */
+function readAllFields(text, key) {
+  const pattern = new RegExp(`^${key}:\\s*(.+)$`, 'gim');
+  return [...String(text ?? '').matchAll(pattern)].map((match) => match[1].trim());
 }
 
-/** Asserts each defined `[label, expected]` field in structured `Key: value` output. */
+/** Asserts each defined `[label, expected]` field in structured `Key: value` output and rejects contradictory duplicates. */
 function assertFields(text, pairs, contextLabel) {
   for (const [label, expected] of pairs) {
+    const all = readAllFields(text, label);
+    const unique = [...new Set(all.map((v) => v.toLowerCase()))];
+    assert.ok(
+      unique.length <= 1,
+      `contradictory duplicate "${label}:" lines in ${contextLabel}: ${JSON.stringify(all)}`,
+    );
     if (expected === undefined) continue;
-    const actual = readField(text, label);
+    const actual = all[0] ?? null;
     assert.notEqual(actual, null, `missing "${label}:" line in ${contextLabel}`);
     if (expected instanceof RegExp) {
       assert.match(actual, expected, `${label} "${actual}" did not match ${expected}`);
@@ -224,6 +235,83 @@ export function assertOutputFile(outputPath, { shouldExist = true, validate } = 
   assert.ok(content.trim().length > 0, `output file ${outputPath} is empty`);
   if (validate) validate(content);
   return content;
+}
+
+/**
+ * Extracts file paths referenced in a `## Evidence` table's `Where` cell for every `evidence` row
+ * and verifies that every referenced evidence file exists on disk and is non-empty.
+ */
+export function assertVerificationEvidenceFiles(reportContent, { evidenceDir, requireAtLeastOne = false } = {}) {
+  const sections = String(reportContent ?? '')
+    .replaceAll('\r\n', '\n')
+    .split(/^## /m)
+    .filter((part) => part.startsWith('Evidence\n'));
+  assert.equal(sections.length, 1, 'verification report must include one ## Evidence section');
+
+  const lines = sections[0]
+    .split('\n')
+    .slice(1)
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('|') && line.endsWith('|'));
+
+  const checkedFiles = [];
+  for (const row of lines) {
+    const cells = row
+      .slice(1, -1)
+      .split(/(?<!\\)\|/)
+      .map((cell) => cell.trim().replaceAll('\\|', '|'));
+    if (cells.length !== 3) continue;
+    const [criterion, result, whereCell] = cells;
+    if (criterion === 'Criterion' || cells.every((c) => /^:?-{3,}:?$/.test(c))) continue;
+    if (result.toLowerCase() !== 'evidence') continue;
+
+    // Extract candidate file paths from backticks or bare paths with an extension/slash
+    const backticked = [...whereCell.matchAll(/`([^`]+)`/g)].map((m) => m[1].trim());
+    const barePaths = [...whereCell.matchAll(/(?:^|[\s(])((?:\/|\.\.?\/|[A-Za-z0-9._-]+\/)[A-Za-z0-9._/@-]+\.[A-Za-z0-9]+)/g)].map(
+      (m) => m[1].trim(),
+    );
+    const candidates = [...new Set([...backticked, ...barePaths])].filter(
+      (token) =>
+        !token.startsWith('http://') &&
+        !token.startsWith('https://') &&
+        !token.includes(' ') &&
+        (/\//.test(token) || /\.[a-z0-9]{1,6}$/i.test(token)),
+    );
+
+    assert.ok(
+      candidates.length > 0,
+      `evidence row "${criterion}" must name a concrete evidence file path in Where, got "${whereCell}"`,
+    );
+
+    // Filter to actual evidence file candidates (skip pure source paths like src/seed.mjs mentioned as selection reasons when an evidence file is also cited)
+    const evidenceCandidates = candidates.filter(
+      (candidate) =>
+        (evidenceDir && candidate.includes(evidenceDir)) ||
+        !/^src\/|^docs\/|^test\//.test(candidate),
+    );
+    const pathsToVerify = evidenceCandidates.length > 0 ? evidenceCandidates : candidates;
+
+    let verifiedForRow = 0;
+    for (const candidate of pathsToVerify) {
+      const resolvedPath = isAbsolute(candidate) ? candidate : evidenceDir ? join(evidenceDir, candidate) : resolve(candidate);
+      assert.ok(
+        existsSync(resolvedPath),
+        `evidence row "${criterion}" names nonexistent evidence file: ${resolvedPath}`,
+      );
+      const stats = statSync(resolvedPath);
+      assert.ok(stats.isFile(), `evidence path for "${criterion}" is not a file: ${resolvedPath}`);
+      const body = readFileSync(resolvedPath, 'utf8');
+      assert.ok(body.trim().length > 0, `evidence file for "${criterion}" is empty: ${resolvedPath}`);
+      checkedFiles.push(resolvedPath);
+      verifiedForRow += 1;
+    }
+    assert.ok(verifiedForRow > 0, `evidence row "${criterion}" must reference an existing evidence file`);
+  }
+
+  if (requireAtLeastOne) {
+    assert.ok(checkedFiles.length > 0, 'verification report must verify at least one evidence file');
+  }
+  return checkedFiles;
 }
 
 function hasArgSequence(args, sequence) {
