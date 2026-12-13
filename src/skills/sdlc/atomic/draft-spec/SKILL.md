@@ -104,7 +104,7 @@ Last line of the reply is exactly one result:
      interface and seam it adds with `(agent-chosen; prior art: <what it follows>)`. Text
      already in `slice` or `current` keeps its wording.
 
-   For either draft source merge interfaces, coupling, seams, rollout and new criteria (omit `## Alternatives`). Keep approved
+   For either draft source merge interfaces, coupling, artifact lifecycle, seams, rollout and new criteria (omit `## Alternatives`). Keep approved
    slice seams binding and leave extra seams as open choices. Unless deferred, cover every
    issue AC except `Repo DoD` with a seam. Preserve IDs and align draft references to the final criteria.
 4. **Labels.** If `available-labels` was passed, pipe text (issue body, or card + PRD) to `labels.mjs`:

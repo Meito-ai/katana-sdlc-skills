@@ -1,16 +1,16 @@
 # Grilling branches
 
 Clarify the product questions even when no technical design is needed. Follow
-[deferred.md](deferred.md) before engineering questions. Settle **Level** last.
+[deferred.md](deferred.md) before any design timing or technical question; `draft-design` owns all
+design questions. Settle **Level** last.
 
 - **Beneficiary & measure**: who gains; which KPI, DORA metric, fitness function, or obligation moves, and
   baseline.
-- **Scope boundary**: rejected items go to `Out of scope`.
+- **Scope boundary**: rejected ideas go to `Out of scope` only — never file a separate tracker item from
+  a "yes" to a scoping question. Offer a separate tracker item for a rejected idea only as its own explicit
+  question in grilling's round format, and write it only on a yes.
 - **Rollout**: user migrations/installs/reruns and interim breakage, checked against KB release/compatibility
   rules.
-- **Interfaces** (design needed now only): modules, types, contracts touched.
-- **Formal model** (design needed now only, for concurrency, distributed state, a protocol or complex state machine):
-  ask once as `Generate a formal model of this design?` (default tool: TLA+).
 - **UI design**: record `Does this need a UI design? -> <settled (<link>) | needed | none>` (`settled`
   cites link; `needed` adds `needs-ui-design` in step 5, blocking build but not slicing until a designer
   removes it).

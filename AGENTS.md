@@ -261,6 +261,11 @@ an idea or a bug, and hands a request of the other kind to the other flow. It wa
 skill, whose only callers were these two flows; folded in, it costs no skill description in every
 session and no file hand-off. The same spec keeps the two copies identical.
 
+`draft-design` and `triage-tech-design` each ship the same `lifecycle.md`: the nine-row durable-artifact
+lifecycle check. Triage applies the rows to find open design questions and `draft-design` emits the
+`## Artifact lifecycle` table; each is installed on its own, and the same spec keeps both copies
+identical.
+
 ### Adding a skill
 
 ```bash

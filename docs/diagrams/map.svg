@@ -122,10 +122,10 @@
 <path class="line" d="M651 228 V242 H432 V255" marker-end="url(#arrow)"/>
 <path class="line" d="M498 294 H539" marker-end="url(#arrow)"/>
 <path class="line" d="M352 516 H397" marker-end="url(#arrow)"/>
-<text x="18" y="364" font-size="18">Restate the idea and check for duplicates. Link a match and stop.</text>
+<text x="18" y="364" font-size="18">Restate the idea and check duplicates at start and before preview.</text>
 <text x="18" y="392" font-size="18">Routine? The agent drafts the design and cites its prior art.</text>
-<text x="18" y="420" font-size="18">Significant? Run draft-design now or defer to a later design session.</text>
-<text x="18" y="448" font-size="18">Tasks need a parent and inherit priority. The PO or Engineer checks the spec.</text>
+<text x="18" y="420" font-size="18">Significant? Run draft-design first or defer; ask once before slicing.</text>
+<text x="18" y="448" font-size="18">One item per session; tasks need a parent and inherit priority.</text>
 </g>
 <g transform="translate(812 456)">
 <rect class="flow" x="0" y="0" width="776" height="578" rx="0" stroke-width="2"/>

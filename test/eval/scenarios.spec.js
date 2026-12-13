@@ -157,7 +157,7 @@ describe('SCENARIOS catalog', () => {
   describe('MEI-283: draft-design coupling lens and parallel alternatives scenarios', () => {
     const scenario = (id) => SCENARIOS.find((s) => s.id === `draft-design/${id}`);
 
-    test('AC2 & AC9: explicit-draft requires ## Coupling none and no ## Alternatives fan-out', () => {
+    test('AC2 & AC9: explicit-draft requires ## Coupling none, ## Artifact lifecycle none, and no ## Alternatives fan-out', () => {
       const explicit = scenario('explicit-draft');
       const good = [
         '## Key interfaces',
@@ -165,6 +165,9 @@ describe('SCENARIOS catalog', () => {
         '',
         '## Coupling',
         '- none',
+        '',
+        '## Artifact lifecycle',
+        'none',
         '',
         '## Testing seams',
         '- `test/math.test.js`: AC1; prior art: `test/math.test.js`',
@@ -188,6 +191,7 @@ describe('SCENARIOS catalog', () => {
       ].join('\n');
       assert.doesNotThrow(() => explicit.verify({ reply: good }));
       assert.throws(() => explicit.verify({ reply: good.replace('## Coupling\n- none\n\n', '') }), /coupling/i);
+      assert.throws(() => explicit.verify({ reply: good.replace('## Artifact lifecycle\nnone\n\n', '') }), /artifact lifecycle/i);
       assert.throws(
         () => explicit.verify({ reply: good.replace('## Testing seams', '## Alternatives\nOption A\n\n## Testing seams') }),
         /alternatives/i,
@@ -283,6 +287,70 @@ describe('SCENARIOS catalog', () => {
       assert.doesNotThrow(() => imbalance.verify({ reply: revised }));
       assert.doesNotThrow(() => imbalance.verify({ reply: escalated }));
       assert.throws(() => imbalance.verify({ reply: silentBad }));
+
+      const revisedSubBullets = [
+        '## Key interfaces',
+        '- `DiscountQuoteContract`: narrow versioned contract owned by pricing.',
+        '',
+        '## Coupling',
+        'Abstraction level: services',
+        '- orders → pricing: shares only the discount-quote contract. The original direct import was intrusive coupling across services into a core area; this design replaces it.',
+        '  - Strength: contract',
+        '  - Distance: service (cross-team, sync)',
+        '  - Volatility: core',
+        '  - Verdict: balanced',
+        '',
+        '## Testing seams',
+        '- contract test: AC1',
+        '',
+        '## Open choices',
+        '- none',
+        '',
+        'done',
+      ].join('\n');
+      const revisedPeriods = [
+        '## Key interfaces',
+        '- `HttpDiscountQuoteAdapter`: calls `/v1/discount-quotes`.',
+        '',
+        '## Coupling',
+        'Abstraction level: services',
+        '- orders → `pricing/internal/discount-rules.js` (as proposed): shares `INTERNAL_DISCOUNT_TABLE`. Rated intrusive, service (cross-team, sync), core. **Critical imbalance. Design revised:** replaced by the quote contract below.',
+        '- orders (`HttpDiscountQuoteAdapter`) → pricing (`/v1/discount-quotes`): shares only `DiscountQuote.v1` DTOs. Rated contract, service (cross-team, sync), core. **Balanced.**',
+        '',
+        '## Testing seams',
+        '- contract test: AC1',
+        '',
+        '## Open choices',
+        '- none',
+        '',
+        'done',
+      ].join('\n');
+      const silentBadPeriods = silentBad
+        .replace('; intrusive, service (cross-team, sync), core; balanced', '. Rated intrusive, service (cross-team, sync), core. **Balanced.**')
+        .replace('- none', '- Timeout policy: 1s | 2s. Recommendation: 1s - keeps checkout fast.');
+      const silentBadSubBullets = [
+        '## Key interfaces',
+        '- `orders`: reads pricing internal discount table.',
+        '',
+        '## Coupling',
+        '- orders → pricing: shares internal discount_rules table.',
+        '  - Strength: intrusive',
+        '  - Distance: service (cross-team, sync)',
+        '  - Volatility: core',
+        '  - Verdict: balanced',
+        '',
+        '## Testing seams',
+        '- integration test: AC1',
+        '',
+        '## Open choices',
+        '- Timeout policy: 1s | 2s. Recommendation: 1s - keeps checkout fast.',
+        '',
+        'done',
+      ].join('\n');
+      assert.doesNotThrow(() => imbalance.verify({ reply: revisedSubBullets }));
+      assert.doesNotThrow(() => imbalance.verify({ reply: revisedPeriods }));
+      assert.throws(() => imbalance.verify({ reply: silentBadPeriods }));
+      assert.throws(() => imbalance.verify({ reply: silentBadSubBullets }));
     });
 
     test('AC4: parallel-alternatives requires 4 alternatives when coupling applies, comparison on 4 axes, and recommendation', () => {
@@ -359,7 +427,138 @@ describe('SCENARIOS catalog', () => {
         'done',
       ].join('\n');
       assert.doesNotThrow(() => fallback.verify({ reply: good }));
+      const boldHeaded = good
+        .replace('### 1. Smallest interface', '**A. Smallest interface:**')
+        .replace('### 2. Most flexible', '**B. Most flexible:**')
+        .replace('### 3. Simplest for the common caller', '**C. Simplest for the common caller:**');
+      assert.doesNotThrow(() => fallback.verify({ reply: boldHeaded }));
       assert.throws(() => fallback.verify({ reply: 'blocked: needs sub-agents' }));
+    });
+  });
+
+  describe('MEI-289: artifact lifecycle scenarios in draft-design and triage-tech-design', () => {
+    test('draft-design/artifact-lifecycle requires all 9 rows, an open row, and a matching Open choices entry', () => {
+      const lifecycle = SCENARIOS.find((s) => s.id === 'draft-design/artifact-lifecycle');
+      assert.ok(lifecycle, 'draft-design/artifact-lifecycle scenario must exist');
+      const good = [
+        '## Key interfaces',
+        '- `writeVerificationManifest(report)`: writes `docs/verification-manifest.json` from verification results.',
+        '',
+        '## Coupling',
+        '- none',
+        '',
+        '## Artifact lifecycle',
+        '### `docs/verification-manifest.json`',
+        '| Aspect | Value |',
+        '|---|---|',
+        '| `creates` | `scripts/write-manifest.js` after tests pass |',
+        '| `reads` | `scripts/release.js` during release gating |',
+        '| `modifies` | `scripts/write-manifest.js` overwrites it on each verification run |',
+        '| `validates` | `scripts/validate-manifest.js` checks JSON schema and commit SHA |',
+        '| `detects drift` | `scripts/validate-manifest.js` compares manifest SHA against HEAD |',
+        '| `when missing` | `scripts/release.js` exits non-zero and blocks release |',
+        '| `existing consumers and parsers` | `scripts/release.js` currently reads `docs/verify-report.md` |',
+        '| `automated callers` | `.github/workflows/release.yml` invokes `node scripts/release.js` |',
+        '| `precedence when two artifacts disagree` | open: When `docs/verification-manifest.json` and `docs/verify-report.md` report different commits or statuses, which wins? |',
+        '',
+        '## Testing seams',
+        '- `test/manifest.test.js`: AC1; prior art: `test/release.test.js`',
+        '',
+        '## Rollout',
+        '- none',
+        '',
+        '## New criteria',
+        '- none',
+        '',
+        '## Proposed ADRs',
+        '- none',
+        '',
+        '## Open choices',
+        '- Precedence when `docs/verification-manifest.json` and `docs/verify-report.md` disagree: Manifest wins and report is advisory | Fail release on any mismatch. Recommendation: Fail release on any mismatch - prevents releasing stale verification evidence.',
+        '',
+        '## Formal model',
+        'none',
+        '',
+        'done',
+      ].join('\n');
+      assert.doesNotThrow(() => lifecycle.verify({ reply: good }));
+      assert.throws(
+        () => lifecycle.verify({ reply: good.replace('| `automated callers` | `.github/workflows/release.yml` invokes `node scripts/release.js` |\n', '') }),
+        /automated callers/i,
+      );
+      assert.throws(
+        () =>
+          lifecycle.verify({
+            reply: good.replace(
+              'open: When `docs/verification-manifest.json` and `docs/verify-report.md` report different commits or statuses, which wins?',
+              'Manifest always wins',
+            ),
+          }),
+        /open:/i,
+      );
+      assert.throws(
+        () =>
+          lifecycle.verify({
+            reply: good.replace(
+              /- Precedence when.*\n/,
+              '- none\n',
+            ),
+          }),
+        /open choices/i,
+      );
+      assert.throws(
+        () =>
+          lifecycle.verify({
+            reply: good.replace(
+              /- Precedence when.*\n/,
+              '- JSON vs YAML format: JSON | YAML. Recommendation: JSON - simpler.\n',
+            ),
+          }),
+        /open choices/i,
+      );
+      assert.throws(
+        () =>
+          lifecycle.verify({
+            reply: good.replace(/### `docs\/verification-manifest\.json`[\s\S]*?(?=\n## Testing seams)/, 'none\n'),
+          }),
+        /none/i,
+      );
+    });
+
+    test('triage-tech-design/artifact-lifecycle flags unsettled artifact precedence as significant without changing verdict vocabulary', () => {
+      const triage = SCENARIOS.find((s) => s.id === 'triage-tech-design/artifact-lifecycle');
+      assert.ok(triage, 'triage-tech-design/artifact-lifecycle scenario must exist');
+      const report = (verdict, significant, routine) =>
+        [
+          `verdict: ${verdict}`,
+          'rationale: "docs/verification-manifest.json coexists with docs/verify-report.md without settled precedence."',
+          `significant-decisions: ${JSON.stringify(significant)}`,
+          `routine-choices: ${JSON.stringify(routine)}`,
+          'done',
+        ].join('\n');
+      const good = report(
+        'significant',
+        ['constraining: Which artifact takes precedence when docs/verification-manifest.json and docs/verify-report.md disagree?'],
+        ['existing pattern: test/release.test.js covers scripts/release.js'],
+      );
+      assert.doesNotThrow(() => triage.verify({ reply: good }));
+      assert.throws(() => triage.verify({ reply: report('routine', [], ['existing pattern: test/release.test.js']) }));
+      assert.throws(() =>
+        triage.verify({
+          reply: report('significant', ['requested: the item carries needs-tech-design'], []),
+        }),
+      );
+      assert.throws(() =>
+        triage.verify({
+          reply: report('significant', ['alternatives: Which log colour should scripts/release.js print?'], []),
+        }),
+      );
+      assert.throws(() =>
+        triage.verify({
+          reply: report('significant', ['new pattern: verification-manifest JSON schema shape'], []),
+        }),
+      );
+      assert.throws(() => triage.verify({ reply: good.replace('done', '## Artifact lifecycle\ndone') }));
     });
   });
 

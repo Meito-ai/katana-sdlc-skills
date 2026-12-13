@@ -63,10 +63,11 @@ Handle the drafting result:
 
 - `decision needed`: explain the trigger, recommendation, checker and scope. Ask once,
   append `Generate a formal model of this design? -> <yes|no> (<who answered>)` and rerun drafting.
-- `done`: when `## Alternatives` is present, show every alternative, its comparison and recommendation.
-  For each unresolved choice give options, tradeoffs and a recommendation. Append the Engineer's answers
-  (recording rejected alternatives when an option was chosen) and redraft so the chosen design becomes
-  the draft and rejected alternatives appear as alternatives considered in `## Proposed ADRs`. Return
+- `done`: show the draft (including `## Artifact lifecycle`, and every alternative, its comparison and
+  recommendation when `## Alternatives` is present). Resolve every `open:` lifecycle row and unresolved
+  choice before approval, giving options, tradeoffs and a recommendation for each. Append the Engineer's
+  answers (recording rejected alternatives when an option was chosen) and redraft so the chosen design
+  becomes the draft and rejected alternatives appear as alternatives considered in `## Proposed ADRs`. Return
   proposed scope or requirements changes to the spec owner before proceeding. Keep any additional test
   coverage tied to existing criteria. Do not silently add requirements.
 
@@ -76,8 +77,8 @@ and rerun until the model passes before approval.
 ## 3. Preview and decide
 
 Show the exact diff against the current issue or epic PRD. Replace design placeholders in
-`## Key interfaces` (epic: `## Implementation decisions`), save `## Coupling` alongside it, and update
-`## Testing seams` and `## Rollout`. Omit `## Alternatives` from the saved issue or PRD.
+`## Key interfaces` (epic: `## Implementation decisions`), save `## Coupling` and `## Artifact lifecycle`
+alongside it, and update `## Testing seams` and `## Rollout`. Omit `## Alternatives` from the saved issue or PRD.
 Connect each criterion to its test boundary. Include resolved choices, the model answer and any model result.
 Preserve requirement IDs, acceptance criteria, unrelated sections, relationships and priority.
 Show significant decisions under `## Proposed ADRs` with rationale, alternatives considered (including

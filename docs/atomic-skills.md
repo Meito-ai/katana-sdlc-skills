@@ -111,7 +111,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
     `model/` files. Nobody has approved that draft, so each interface and seam it adds ends
     `(agent-chosen; prior art: …)`.
 
-  Merges `## Coupling` alongside interfaces or implementation decisions and omits `## Alternatives`.
+  Merges `## Coupling` and `## Artifact lifecycle` alongside interfaces or implementation decisions and
+  omits `## Alternatives`.
   Pass `available-labels` for inline `Labels:` JSON with additions, removals and missing labels.
   Read `Report:` for corrections, gaps and PRD amendments before `done: <output>`.
 - **Decision** · Which of two bug severities applies, or should the design have a formal model?
@@ -126,7 +127,10 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   Add `level` (default `issue`), `prd`, `area-notes`, `adrs` paths, `adr-conventions`,
   `label-map` and `decisions`.
 - **Output** · A YAML report gives `verdict` (`significant` or `routine`), `rationale`,
-  `significant-decisions` and `routine-choices`. Each significant decision names the rubric
+  `significant-decisions` and `routine-choices`. When the change adds or changes a durable artifact,
+  it checks the nine lifecycle rows in `lifecycle.md` against code and inputs and includes any
+  unanswerable row among the choices judged under the rubric (adding questions, not a new verdict).
+  Each significant decision names the rubric
   line it meets. The default rubric covers a new pattern, library or module boundary, a
   reversed ADR, several defensible alternatives, lasting or hard-to-reverse consequences, effects
   on several teams or modules, a contested trade-off, a constraining commitment and coupling
@@ -137,13 +141,16 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   to receive `done: <output>`.
 
 ## [`draft-design`](../src/skills/sdlc/atomic/draft-design)
-<!-- stamp: 5a41e1ac6ff0 -->
+<!-- stamp: d5507f08970a -->
 
 - **Inputs** · Pass **`item`**, with `level` of `issue` (default) or `epic`. Add `prd`, `area-notes`,
   `adrs` paths, `decisions`, the assessment as `gaps` and modeling `tool` (default TLA+).
 - **Output** · The draft includes interfaces, `## Coupling` (one line per cross-module integration
   judged by `coupling.md` on strength, distance and volatility, or `none`; critical strong, distant
-  and volatile imbalances are revised or listed under `## Open choices`), optional `## Alternatives`,
+  and volatile imbalances are revised or listed under `## Open choices`), `## Artifact lifecycle`
+  (one nine-row table per added or changed durable artifact per `lifecycle.md`, with unanswerable rows
+  written `open: <question>` and also listed under `## Open choices`, or `none` when no durable
+  artifact changes), optional `## Alternatives`,
   test boundaries, rollout, new criteria, proposed ADRs (with rejected alternatives as alternatives
   considered) and open choices. When `gaps` holds an unsettled significant decision with two or more
   defensible options, the skill runs at most one DESIGN-IT-TWICE fan-out (three parallel sub-agents,

@@ -14,7 +14,7 @@ Applies when `level=epic` (overrides Steps 2–4 of `SKILL.md`). Follow [templat
 ## 3. Design
 
 Follow the main skill's step 3 for deferral, supplied context or requested drafting. Put implementation decisions,
-coupling and testing seams in the PRD (omit `## Alternatives`). Map each requirement to its existing, approved or drafted seam.
+coupling, artifact lifecycle and testing seams in the PRD (omit `## Alternatives`). Map each requirement to its existing, approved or drafted seam.
 Give new requirements the next free `R` numbers and place rollout notes in `## Further notes`.
 
 ## 4. Labels

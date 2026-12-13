@@ -173,7 +173,8 @@ Katana explains it and asks once unless the team has already decided when to han
 
 > Do you want to settle the technical design now or leave it for an Engineer later?
 
-Choose **now** to run `draft-design` and have an Engineer approve the proposal. Choose
+Choose **now** to run `draft-design` first, settle its open choices and any open durable-artifact
+lifecycle rows in one numbered grilling round, and have an Engineer approve the proposal. Choose
 **later** to finish the spec without engineering questions. Katana asks about UX separately.
 
 At the **spec gate**, the PO or Engineer checks the draft against those decisions, reviews the
@@ -206,7 +207,8 @@ tracker item as `wontfix`. For a free-text report, it stops and explains why.
 Adding background exports and email delivery might take several sessions. In that case,
 `build-up-spec` can publish an epic with a product requirements document (PRD) after approval.
 For a deferred epic, settle the design with `/tech-design <id>`, then run `/slice-spec <id>`.
-An epic that needs no further design proceeds straight to slicing.
+After publishing an epic whose design is routine or approved, `build-up-spec` asks once whether to
+slice it now or stop and run `/slice-spec <id>` later.
 At the spec gate for `slice-spec`, a PO or Engineer checks the proposed
 tickets, blockers, testing interfaces and requirement coverage. Approval publishes the tickets
 and identifies which can start. A missing UX design still allows slicing. Only affected tickets
@@ -219,15 +221,16 @@ If `triage-tech-design` finds nothing significant, an Engineer adds little. The 
 reason: an existing pattern covers it, an accepted ADR decides it, or the choice is local and
 reversible. It then asks **draft anyway / stop** and stops by default. If `needs-tech-design`
 is the only reason, it asks **draft anyway / clear the label** instead. Otherwise it runs `draft-design`,
-which checks each cross-module integration under a Balanced Coupling lens (`## Coupling`) and, when a
-significant decision has multiple defensible options, drafts alternatives in parallel so the Engineer
-can compare them at the gate and record rejected options in proposed ADRs. For an optional standalone
+which checks each cross-module integration under a Balanced Coupling lens (`## Coupling`), checks
+every added or changed durable artifact against a nine-row lifecycle table (`## Artifact lifecycle`),
+and, when a significant decision has multiple defensible options, drafts alternatives in parallel so
+the Engineer can compare them at the gate and record rejected options in proposed ADRs. For an optional standalone
 coupling review an Engineer can run themselves outside Katana, see
 [vladikk/modularity](https://github.com/vladikk/modularity) (separate project under CC BY-NC-SA — check its non-commercial terms before use).
 For the CSV export, an Engineer
 can agree on the download endpoint, authorization checks and tests while the PD works
-on the export control. The agent previews the changes, including `## Coupling` and proposed architecture
-decision records (ADRs). Approval saves the design in the issue or PRD and clears
+on the export control. The agent previews the changes, including `## Coupling`, `## Artifact lifecycle`
+and proposed architecture decision records (ADRs). Approval saves the design in the issue or PRD and clears
 `needs-tech-design`. It leaves `needs-ui-design` in place and stops without rescoring,
 slicing or writing code.
 
@@ -299,7 +302,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 - **[`tech-design`](./src/skills/sdlc/flows/tech-design)** <!-- stamp: cf78b0dd6b24 --> Flow · Previews and saves an Engineer-approved technical design for an existing issue or epic, then stops.
   Needs `survey-area`, `triage-tech-design`, `draft-design` and `issue-tracker`.
 - **[`triage-tech-design`](./src/skills/sdlc/atomic/triage-tech-design)** <!-- stamp: b13ad80174a8 --> [Atomic](./docs/atomic-skills.md#triage-tech-design) · Judges whether a change's open technical choices are architecturally significant or routine. Returns the verdict, evidence, each significant decision with its rubric line and each routine choice with its reason.
-- **[`draft-design`](./src/skills/sdlc/atomic/draft-design)** <!-- stamp: 5a41e1ac6ff0 --> [Atomic](./docs/atomic-skills.md#draft-design) · Drafts interfaces, coupling assessments, parallel design alternatives, test boundaries, rollout and proposed ADRs for review.
+- **[`draft-design`](./src/skills/sdlc/atomic/draft-design)** <!-- stamp: d5507f08970a --> [Atomic](./docs/atomic-skills.md#draft-design) · Drafts interfaces, coupling assessments, durable-artifact lifecycle tables, parallel design alternatives, test boundaries, rollout and proposed ADRs for review.
 - **[`outcome-framing`](./src/skills/sdlc/atomic/outcome-framing)** <!-- stamp: d600d2f94337 --> [Atomic](./docs/atomic-skills.md#outcome-framing) · Rewrites an epic around a beneficiary and a measurable outcome.
 - **[`wsjf`](./src/skills/sdlc/atomic/wsjf)** <!-- stamp: babd31321f18 --> [Atomic](./docs/atomic-skills.md#wsjf) · Ranks comparable issues or epics by cost of delay divided by size.
 - **[`slice-spec`](./src/skills/sdlc/flows/slice-spec)** <!-- stamp: 7fadf3510f98 --> Flow · Publishes child issues and their blocking relationships after a PO or Engineer approves the breakdown.
@@ -338,9 +341,9 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 <!-- stats:start -->
 
 **29** published skills, including **16** atomic skills.
-**460** offline tests passed in the full suite.
+**472** offline tests passed in the full suite.
 
-**Evaluation inventory** · **31** scenarios across **8** skills. Listing scenarios does not run a model.
+**Evaluation inventory** · **33** scenarios across **8** skills. Listing scenarios does not run a model.
 
 <!-- stats:end -->
 

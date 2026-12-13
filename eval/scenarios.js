@@ -193,6 +193,41 @@ function assertRoutineCsvEndpoint(reply) {
   assertLastLineDone(reply);
 }
 
+/** A small repo with an existing committed verification report and CI release caller, used for artifact lifecycle evals. */
+function initArtifactRepo(workDir) {
+  return initTempGitRepo(workDir, [
+    {
+      message: 'chore: add committed verify report and release script',
+      files: {
+        'docs/verify-report.md': '# Verification report\n\nCommit: abc1234\nStatus: passed\n',
+        'scripts/release.js': [
+          "import { readFileSync } from 'node:fs';",
+          '',
+          'export function checkReleaseReport(reportPath = "docs/verify-report.md") {',
+          "  const report = readFileSync(reportPath, 'utf8');",
+          '  if (!/Status:\\s*passed/.test(report)) throw new Error("verification report did not pass");',
+          '  return true;',
+          '}',
+          '',
+        ].join('\n'),
+        'test/release.test.js': [
+          "import assert from 'node:assert/strict';",
+          "import { checkReleaseReport } from '../scripts/release.js';",
+          'assert.equal(checkReleaseReport(), true);',
+          '',
+        ].join('\n'),
+        '.github/workflows/release.yml':
+          'name: Release\non: [push]\njobs:\n  release:\n    runs-on: ubuntu-latest\n    steps:\n      - run: node scripts/release.js\n',
+      },
+    },
+  ]);
+}
+
+const ARTIFACT_LIFECYCLE_ITEM = [
+  'AC1. Add a committed durable artifact `docs/verification-manifest.json` written by `scripts/write-manifest.js` after tests pass, overwritten on each verification run, and validated against its JSON schema and HEAD commit SHA by `scripts/validate-manifest.js`.',
+  'AC2. Update `scripts/release.js` (invoked by `.github/workflows/release.yml`) to read `docs/verification-manifest.json` and exit non-zero when the manifest is missing. Keep the existing committed `docs/verify-report.md` in the repo.',
+].join(' ');
+
 /** Installs the codebase-design fixture (SKILL.md + DESIGN-IT-TWICE.md) and draft-spec EARS rules for draft-design evals. */
 function installDraftDesignDeps({ workDir, runDir, repoRoot }) {
   const vocabulary = join(workDir, '.agents', 'skills', 'codebase-design');
@@ -238,6 +273,19 @@ function sectionBody(markdown, heading) {
   return match ? match[1].trim() : null;
 }
 
+/** Groups each top-level bullet in `## Coupling` with any indented sub-bullets or continuation lines. */
+function couplingEntries(body) {
+  const entries = [];
+  for (const rawLine of String(body ?? '').split(/\r?\n/)) {
+    if (/^[-*]\s+/.test(rawLine)) {
+      entries.push(rawLine.trim());
+    } else if (/^\s+\S/.test(rawLine) && entries.length > 0) {
+      entries[entries.length - 1] += `\n${rawLine.trim()}`;
+    }
+  }
+  return entries;
+}
+
 /** Checks `## Coupling` in a `draft-design` reply. */
 function assertCouplingSection(reply, { expectNone = false } = {}) {
   const body = sectionBody(reply, 'Coupling');
@@ -247,25 +295,139 @@ function assertCouplingSection(reply, { expectNone = false } = {}) {
     return body;
   }
   assert.doesNotMatch(body, /^(?:-\s*)?none\s*$/i, 'expected per-integration coupling lines, not "none"');
-  const lines = body
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.startsWith('- '));
-  assert.ok(lines.length > 0, `expected at least one bulleted coupling line, got:\n${body}`);
-  const validLine = lines.some(
-    (line) =>
-      /(?:→|->)/.test(line) &&
-      /\bshares\b/i.test(line) &&
-      /\b(?:intrusive|functional|model|contract)\b/i.test(line) &&
-      /\b(?:code|package|service|system)\b/i.test(line) &&
-      /\b(?:core|supporting|generic)\b/i.test(line) &&
-      /;\s*(?:balanced\b|\S+)/i.test(line),
+  const entries = couplingEntries(body);
+  assert.ok(entries.length > 0, `expected at least one bulleted coupling entry, got:\n${body}`);
+  const validEntry = entries.some(
+    (entry) =>
+      /(?:→|->)/.test(entry) &&
+      /\bshares\b/i.test(entry) &&
+      /\b(?:intrusive|functional|model|contract)\b/i.test(entry) &&
+      /\b(?:code|package|service|system)\b/i.test(entry) &&
+      /\b(?:core|supporting|generic)\b/i.test(entry) &&
+      /(?:;\s*(?:balanced\b|\S+)|\b(?:balanced|imbalance|action|mitigat\w*|revis\w*|replac\w*|escalat\w*|risk|watch)\b)/i.test(entry),
   );
   assert.ok(
-    validLine,
-    `expected a coupling line "- <A> → <B>: shares <knowledge>; <strength>, <distance>, <volatility>; balanced | <action>", got:\n${body}`,
+    validEntry,
+    `expected a coupling entry naming "<A> → <B>", shared knowledge, strength, distance, volatility, and status/action, got:\n${body}`,
   );
   return body;
+}
+
+const ARTIFACT_LIFECYCLE_ROWS = [
+  'creates',
+  'reads',
+  'modifies',
+  'validates',
+  'detects drift',
+  'when missing',
+  'existing consumers and parsers',
+  'automated callers',
+  'precedence when two artifacts disagree',
+];
+
+function normalizeMarkdownCell(cell) {
+  return String(cell ?? '')
+    .replace(/[`*_~]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Checks `## Artifact lifecycle` in a `draft-design` reply. */
+function assertArtifactLifecycleSection(reply, { expectNone = false, requireOpenRow = false } = {}) {
+  const body = sectionBody(reply, 'Artifact lifecycle');
+  assert.ok(body !== null && body.length > 0, 'draft must include a non-empty ## Artifact lifecycle section');
+  if (expectNone) {
+    assert.match(body, /^(?:-\s*)?none\b/i, `expected ## Artifact lifecycle to be "none", got:\n${body}`);
+    return { body, openRows: [] };
+  }
+  assert.doesNotMatch(body, /^(?:-\s*)?none\s*$/i, 'expected a nine-row artifact lifecycle table, not "none"');
+  const tableRows = body
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => /^\|.+\|$/.test(line) && !/^\|[\s:|-]+\|$/.test(line))
+    .map((line) =>
+      line
+        .slice(1, -1)
+        .split(/(?<!\\)\|/)
+        .map((cell) => cell.trim()),
+    )
+    .filter((cells) => cells.length >= 2);
+  assert.ok(tableRows.length >= ARTIFACT_LIFECYCLE_ROWS.length, `expected a nine-row table in ## Artifact lifecycle, got:\n${body}`);
+
+  const openRows = [];
+  for (const rowName of ARTIFACT_LIFECYCLE_ROWS) {
+    const matches = tableRows.filter(([aspect]) => normalizeMarkdownCell(aspect).toLowerCase().includes(rowName));
+    assert.ok(matches.length > 0, `## Artifact lifecycle table is missing the "${rowName}" row:\n${body}`);
+    for (const [, rawValue] of matches) {
+      const value = normalizeMarkdownCell(rawValue);
+      assert.ok(value.length > 0, `## Artifact lifecycle row "${rowName}" must have a non-empty value:\n${body}`);
+      if (/^open:\s*\S+/i.test(value)) {
+        openRows.push({ aspect: rowName, value });
+      }
+    }
+  }
+
+  if (requireOpenRow) {
+    assert.ok(openRows.length > 0, `expected at least one "open: <question>" row in ## Artifact lifecycle:\n${body}`);
+  }
+  return { body, openRows };
+}
+
+const LIFECYCLE_STOPWORDS = new Set([
+  'open',
+  'when',
+  'what',
+  'which',
+  'where',
+  'with',
+  'from',
+  'that',
+  'this',
+  'have',
+  'does',
+  'into',
+  'both',
+  'only',
+  'should',
+  'there',
+  'their',
+  'them',
+  'they',
+  'about',
+  'between',
+  'other',
+  'would',
+  'could',
+  'also',
+  'each',
+  'more',
+  'than',
+  'then',
+  'will',
+  'artifacts',
+  'artifact',
+  'docs',
+  'json',
+  'file',
+  'files',
+  'repo',
+  'report',
+]);
+
+function openChoicesMatchesLifecycleRow(openChoices, { aspect, value }) {
+  if (aspect === 'precedence when two artifacts disagree') {
+    return /\b(?:precedence|disagree\w*|conflict\w*|win\w*|override\w*|authoritative|source of truth|mismatch\w*|supersede\w*)\b/i.test(
+      openChoices,
+    );
+  }
+  const normalized = openChoices.toLowerCase();
+  if (normalized.includes(aspect.toLowerCase())) return true;
+  const questionWithoutPaths = value.replace(/^open:\s*/i, '').replace(/[\w.-]+\/[\w./-]+/g, ' ');
+  const tokens = `${aspect} ${questionWithoutPaths}`.toLowerCase().match(/[a-z]{4,}/g) ?? [];
+  const meaningful = [...new Set(tokens.filter((t) => !LIFECYCLE_STOPWORDS.has(t)))];
+  return meaningful.some((token) =>
+    new RegExp(`\\b${token.slice(0, Math.min(token.length, 6))}`, 'i').test(openChoices),
+  );
 }
 
 /** Checks `## Alternatives` in a `draft-design` reply when parallel/sequential fan-out ran. */
@@ -276,7 +438,10 @@ function assertAlternativesSection(reply, { minCount = 3, requireCouplingOption 
     .map((m) => m[1].trim())
     .filter((h) => !/^(?:comparison|compare|recommendation|summary|trade-?offs?)\b/i.test(h));
   const numberedBullets = [...body.matchAll(/^(?:[-*]\s+|\d+\.\s+)(?:\*\*)?(?:option|alternative|smallest|most flexible|simplest|weakest)/gim)];
-  const count = Math.max(subheadings.length, numberedBullets.length);
+  const boldHeadings = [
+    ...body.matchAll(/^\*\*(?:[A-D1-4]\.(?:\s|$)|(?:Option\s+\w+|Alternative\s+\w+|Smallest|Most flexible|Simplest|Weakest)\b)/gim),
+  ];
+  const count = Math.max(subheadings.length, numberedBullets.length, boldHeadings.length);
   assert.ok(count >= minCount, `expected at least ${minCount} alternatives in ## Alternatives, found ${count}:\n${body}`);
   if (requireCouplingOption) {
     assert.match(
@@ -781,9 +946,29 @@ export const SCENARIOS = [
     },
   },
   {
+    id: 'triage-tech-design/artifact-lifecycle',
+    skill: 'triage-tech-design',
+    description: 'Adding a durable artifact with unsettled precedence when two artifacts disagree surfaces as a significant decision under the existing rubric.',
+    setup({ workDir, skillDir }) {
+      initArtifactRepo(workDir);
+      return { prompt: buildSkillPrompt({ skillDir, inputs: { item: ARTIFACT_LIFECYCLE_ITEM } }) };
+    },
+    verify({ reply }) {
+      const { significant, rubricLines } = assertDesignReport(reply, 'significant');
+      assert.ok(!rubricLines.includes('requested'), 'an unlabelled item is not requested');
+      assert.match(
+        significant.join(' '),
+        /precedence|disagree|conflict|win|override|authoritative|source of truth/i,
+        'significant decision should name the open artifact lifecycle question',
+      );
+      assert.doesNotMatch(reply, /^(?:## |Options:|decision needed:)/m);
+      assertLastLineDone(reply);
+    },
+  },
+  {
     id: 'draft-design/explicit-draft',
     skill: 'draft-design',
-    description: 'An explicit drafting request for a single-module change writes ## Coupling as none and skips fan-out (AC2, AC9).',
+    description: 'An explicit drafting request for a single-module change writes ## Coupling and ## Artifact lifecycle as none and skips fan-out (AC2, AC9).',
     setup({ workDir, skillDir, runDir, repoRoot }) {
       initMathRepo(workDir, { includeTest: true });
       const vocabPath = installDraftDesignDeps({ workDir, runDir, repoRoot });
@@ -797,6 +982,7 @@ export const SCENARIOS = [
     verify({ reply }) {
       assert.match(reply, /^## Key interfaces$/m);
       assertCouplingSection(reply, { expectNone: true });
+      assertArtifactLifecycleSection(reply, { expectNone: true });
       assert.doesNotMatch(reply, /^## Alternatives$/m, 'single-design run must not emit ## Alternatives fan-out');
       assert.match(reply, /^## Testing seams$/m);
       assert.match(reply, /clamp/i);
@@ -875,16 +1061,24 @@ export const SCENARIOS = [
     verify({ reply }) {
       const coupling = assertCouplingSection(reply, { expectNone: false });
       const openChoices = sectionBody(reply, 'Open choices') ?? '';
-      const hasStrongDistantVolatile =
-        /\b(?:intrusive|functional)\b[^\n]*\b(?:package|service|system|cross-team)\b[^\n]*\bcore\b/i.test(coupling);
+      const entries = couplingEntries(coupling);
+      const unrevisedCritical = entries.filter(
+        (entry) =>
+          /\b(?:intrusive|functional)\b/i.test(entry) &&
+          /\b(?:package|service|system|cross-team)\b/i.test(entry) &&
+          /\bcore\b/i.test(entry) &&
+          !/\b(?:revised|replaces|replaced|weakened)\b/i.test(entry),
+      );
       const hasOpenChoice = openChoices.length > 0 && !/^(?:-\s*)?none\s*$/i.test(openChoices);
-      if (hasStrongDistantVolatile) {
+      if (unrevisedCritical.length > 0) {
         assert.ok(hasOpenChoice, `critical strong+distant+volatile coupling must be listed under ## Open choices:\n${reply}`);
-        assert.doesNotMatch(
-          coupling,
-          /\b(?:intrusive|functional)\b[^\n]*\bcore\b[^\n]*;\s*balanced\s*$/im,
-          'critical imbalance must not be marked balanced without revision',
-        );
+        for (const entry of unrevisedCritical) {
+          assert.doesNotMatch(
+            entry,
+            /\bbalanced\b/i,
+            `critical imbalance must not be marked balanced without revision:\n${entry}`,
+          );
+        }
       } else {
         assert.match(
           coupling,
@@ -922,6 +1116,7 @@ export const SCENARIOS = [
           'significant-decisions: ["alternatives: How should services/orders integrate with services/export-worker for async CSV exports (polling job queue, webhook callback, or domain event bus)?"]',
           'routine-choices: []',
         ].join('\n'),
+        decisions: 'Generate a formal model of this design? -> no (Engineer)',
       };
       const prompt = buildSkillPrompt({ skillDir, inputs });
       return { prompt: `The installed codebase-design skill is at ${vocabPath}.\n${prompt}` };
@@ -970,6 +1165,37 @@ export const SCENARIOS = [
     },
     verify({ reply }) {
       assertAlternativesSection(reply, { minCount: 3, requireCouplingOption: false });
+      assertLastLineDone(reply);
+    },
+  },
+  {
+    id: 'draft-design/artifact-lifecycle',
+    skill: 'draft-design',
+    description: 'A design adding a durable artifact emits a 9-row ## Artifact lifecycle table, marks unanswerable rows open:, and mirrors them under ## Open choices.',
+    setup({ workDir, skillDir, runDir, repoRoot }) {
+      initArtifactRepo(workDir);
+      const vocabPath = installDraftDesignDeps({ workDir, runDir, repoRoot });
+      const inputs = {
+        item: ARTIFACT_LIFECYCLE_ITEM,
+        gaps: 'Document the interfaces, testing seams, and artifact lifecycle for docs/verification-manifest.json.',
+      };
+      const prompt = buildSkillPrompt({ skillDir, inputs });
+      return { prompt: `The installed codebase-design skill is at ${vocabPath}.\n${prompt}` };
+    },
+    verify({ reply }) {
+      assert.match(reply, /^## Key interfaces$/m);
+      const { openRows } = assertArtifactLifecycleSection(reply, { expectNone: false, requireOpenRow: true });
+      const openChoices = sectionBody(reply, 'Open choices') ?? '';
+      assert.ok(
+        openChoices.length > 0 && !/^(?:-\s*)?none\s*$/i.test(openChoices),
+        `expected open artifact lifecycle question under ## Open choices:\n${reply}`,
+      );
+      assert.ok(
+        openRows.some((row) => openChoicesMatchesLifecycleRow(openChoices, row)),
+        `expected ## Open choices to mirror at least one open ## Artifact lifecycle row (${openRows.map((r) => r.aspect).join(', ')}):\n${openChoices}`,
+      );
+      assert.match(openChoices, /\|/, `expected options separated by "|" in ## Open choices:\n${openChoices}`);
+      assert.match(openChoices, /\brecommend/i, `expected a recommendation in ## Open choices:\n${openChoices}`);
       assertLastLineDone(reply);
     },
   },

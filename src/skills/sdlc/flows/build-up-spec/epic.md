@@ -10,5 +10,7 @@ Applies when grilling chooses **epic** ([SKILL.md](SKILL.md) bindings apply).
   and mark framing provisional. Assemble card per [templates](../draft-spec/templates.md) (`Spec:` if
   separate doc + framed description + `## WSJF`; if user rejects rewrite at preview, keep draft).
 - **Step 8**: attach PRD (**Epic PRD**; point `Spec:` at doc if separate), move per [moves.md](moves.md).
-  If not `needs-tech-design` and published (has id), proceed directly to `slice-spec` in this conversation
-  passing `area-notes` and `decisions`.
+  When published (has id) and not `needs-tech-design` (design is routine or approved), ask **once** whether
+  to slice it now:
+  - **Yes**: hand off to `slice-spec` in this conversation passing `area-notes` and `decisions`.
+  - **No**: stop and name `/slice-spec <id>`.

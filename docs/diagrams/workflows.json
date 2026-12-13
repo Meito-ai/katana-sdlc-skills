@@ -180,10 +180,10 @@
         ],
         "arrows": ["M234 86 H275", "M498 86 H539", "M651 124 V141 H123 V151", "M651 141 V151", "M234 190 H275", "M387 228 V255", "M651 228 V242 H432 V255", "M498 294 H539", "M352 516 H397"],
         "notes": [
-          [18, 364, "Restate the idea and check for duplicates. Link a match and stop."],
+          [18, 364, "Restate the idea and check duplicates at start and before preview."],
           [18, 392, "Routine? The agent drafts the design and cites its prior art."],
-          [18, 420, "Significant? Run draft-design now or defer to a later design session."],
-          [18, 448, "Tasks need a parent and inherit priority. The PO or Engineer checks the spec."]
+          [18, 420, "Significant? Run draft-design first or defer; ask once before slicing."],
+          [18, 448, "One item per session; tasks need a parent and inherit priority."]
         ]
       },
       {
