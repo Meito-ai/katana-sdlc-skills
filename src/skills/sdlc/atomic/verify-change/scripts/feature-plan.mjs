@@ -5,15 +5,16 @@
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { accessSync, constants, existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, posix, relative, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { checkPackIndex, linesOutsideFences, parsePackIndex, stripTicks, toPosix } from './check-pack-index.mjs';
+import { compareMaps, extractCases, gitObjectExists, gitReader, loadMapSnapshot, surfaceSections } from './map-diff.mjs';
 
 const USAGE = `usage:
-  feature-plan.mjs plan --mode <mode> --output <path> [--base <ref>] [--evidence <dir>] [--verification-map <dir>] [--features <ids|all>] [--criteria <text|path>] [--checks-report <path>] [--previous-evidence <path>]
+  feature-plan.mjs plan --mode <mode> --output <path> [--base <ref>] [--evidence <dir>] [--verification-map <dir>] [--features <ids|all>] [--criteria <text|path>] [--approvals <text|path>]... [--checks-report <path>] [--previous-evidence <path>]
   feature-plan.mjs confirm --head <sha> --output <path> [--evidence <dir>]`;
 
 const OPTIONS = [
@@ -24,6 +25,7 @@ const OPTIONS = [
   'verification-map',
   'features',
   'criteria',
+  'approvals',
   'checks-report',
   'previous-evidence',
   'head',
@@ -110,14 +112,15 @@ function resolveConfiguredPack(repoRoot, rawValue) {
  * 1. Explicit `explicitMap` wins.
  * 2. Otherwise `Verification:` under `### Implementation` in the katana block of `AGENTS.md`, then `CLAUDE.md`.
  * 3. Absent yields `{ configured: null, path: null }`; `none` yields `{ configured: 'none', path: null }`.
+ * `readRootFile(name)` reads a root file (the working tree by default, or a git revision).
  */
-export function inspectVerificationMapConfig(repoRoot, explicitMap) {
+export function inspectVerificationMapConfig(repoRoot, explicitMap, readRootFile = (f) => readTextOrNull(join(repoRoot, f))) {
   if (explicitMap !== undefined && explicitMap !== null) {
     return resolveConfiguredPack(repoRoot, explicitMap);
   }
 
   for (const file of ['AGENTS.md', 'CLAUDE.md']) {
-    const text = readTextOrNull(join(repoRoot, file));
+    const text = readRootFile(file);
     if (text === null) continue;
     const impl = extractKatanaImplementation(text);
     if (!impl) continue;
@@ -140,22 +143,7 @@ export function resolveVerificationMap(repoRoot, explicitMap) {
 
 /** Extracts stable `### <case-id>` headings from the `## Cases` section of a feature file. */
 export function extractCaseIds(featureMarkdown) {
-  let inCases = false;
-  const cases = [];
-
-  for (const { line } of linesOutsideFences(featureMarkdown)) {
-    if (!inCases) {
-      if (/^##\s+Cases[ \t]*$/i.test(line)) inCases = true;
-      continue;
-    }
-    if (/^#{1,2}\s+/.test(line)) break;
-    const m = /^###\s+(.+?)\s*#*$/.exec(line);
-    if (m) {
-      const id = stripTicks(m[1]);
-      if (id) cases.push(id);
-    }
-  }
-  return cases;
+  return extractCases(featureMarkdown).map((c) => c.id);
 }
 
 function splitMetadataItems(raw) {
@@ -375,8 +363,10 @@ function checkPortCollisions(options, packDir) {
     ['checks-report', options['checks-report']],
     ['previous-evidence', options['previous-evidence']],
   ];
-  if (options.criteria && existsSync(options.criteria) && statSync(options.criteria).isFile()) {
-    inputPaths.push(['criteria', options.criteria]);
+  for (const [name, values] of [['criteria', [options.criteria]], ['approvals', options.approvals ?? []]]) {
+    for (const value of values) {
+      if (value && existsSync(value) && statSync(value).isFile()) inputPaths.push([name, value]);
+    }
   }
   for (const port of ports) {
     for (const [name, target] of inputPaths) {
@@ -642,8 +632,202 @@ function planRecheck({ repoRoot, head, previousPath, features, affected, packRel
   };
 }
 
+/** Repo-relative POSIX path of `absPath` (`''` for the root), or null when it lies outside the repo. */
+function repoRelative(repoRoot, absPath) {
+  const rel = toPosix(relative(repoRoot, canonicalPath(absPath)));
+  return rel.startsWith('..') || posix.isAbsolute(rel) ? null : rel;
+}
+
+/** Loads the HEAD map from the working tree, applying the full index checks. */
+function loadHeadMap(repoRoot, packConfig) {
+  if (!packConfig.path) {
+    const reason = packConfig.configured === 'none' ? 'Verification: none' : 'no Verification pointer';
+    return { status: 'none', path: null, dir: null, reason };
+  }
+  const path = canonicalPath(packConfig.path);
+  const dir = repoRelative(repoRoot, packConfig.path);
+  let findings;
+  try {
+    ({ findings } = checkPackIndex(packConfig.path));
+  } catch (err) {
+    findings = [`unreadable pack: ${err.code ?? err.message}`];
+  }
+  if (findings.length > 0) return { status: 'unreadable', path, dir, reason: findings.join('; ') };
+  const snapshot = loadMapSnapshot({
+    read: (p) => readTextOrNull(join(packConfig.path, p)),
+    dir,
+    extractMeta: extractFeatureMetadata,
+  });
+  return { ...snapshot, path };
+}
+
+/** The pack directory `dir` had at `fromSha`, when git detects its README as renamed since then. */
+function packRenamedFrom(repoRoot, fromSha, toSha, dir) {
+  const readme = dir ? `${dir}/README.md` : 'README.md';
+  const out = gitOk(repoRoot, ['diff', '--name-status', '-M', fromSha, toSha]) ?? '';
+  for (const line of out.split('\n')) {
+    const [status, from, to] = line.split('\t');
+    if (status?.startsWith('R') && to === readme) {
+      const origin = posix.dirname(from);
+      return [origin === '.' ? '' : origin];
+    }
+  }
+  return [];
+}
+
+/**
+ * Loads the map as it stood at `baseSha`, resolving the `Verification:` pointer from `AGENTS.md` /
+ * `CLAUDE.md` at that revision. Without a base pointer it falls back to the explicit
+ * `verification-map` path, or the directory git shows that path was renamed from. A pack absent
+ * at base means no baseline exists.
+ */
+function loadBaseMap(repoRoot, baseSha, headSha, explicitMap) {
+  const read = gitReader(repoRoot, baseSha);
+  if (gitOk(repoRoot, ['cat-file', '-e', `${baseSha}^{commit}`]) === null) {
+    return { status: 'unreadable', dir: null, reason: `base commit ${baseSha} is not available` };
+  }
+  const outsideRepo = (configured) => ({
+    status: 'unreadable',
+    dir: null,
+    configured,
+    reason: `pack ${configured} is outside the repository, so its base version cannot be read`,
+  });
+
+  let explicitDir = null;
+  if (explicitMap !== undefined && explicitMap !== null) {
+    const explicit = resolveConfiguredPack(repoRoot, explicitMap);
+    if (!explicit.path) return { status: 'none', dir: null, configured: explicit.configured, reason: 'verification-map is none' };
+    explicitDir = repoRelative(repoRoot, explicit.path);
+    if (explicitDir === null) return outsideRepo(explicit.configured);
+  }
+
+  const atBase = inspectVerificationMapConfig(repoRoot, undefined, read);
+  if (atBase.configured === 'none') {
+    return { status: 'none', dir: null, configured: 'none', reason: 'Verification: none at base' };
+  }
+  const candidates = [];
+  if (atBase.path) {
+    const rel = repoRelative(repoRoot, atBase.path);
+    if (rel === null) return outsideRepo(atBase.configured);
+    candidates.push(rel);
+  } else if (explicitDir !== null) {
+    candidates.push(explicitDir, ...packRenamedFrom(repoRoot, baseSha, headSha, explicitDir));
+  }
+  if (candidates.length === 0) {
+    return { status: 'none', dir: null, configured: null, reason: 'no Verification pointer at base' };
+  }
+
+  const inPack = (dir) => (p) => read(dir ? posix.join(dir, p) : p);
+  for (const dir of new Set(candidates)) {
+    if (inPack(dir)('README.md') === null) continue;
+    const snapshot = loadMapSnapshot({ read: inPack(dir), dir, extractMeta: extractFeatureMetadata });
+    return { ...snapshot, configured: dir || '.' };
+  }
+  const existing = candidates.find((dir) => dir && gitObjectExists(repoRoot, baseSha, dir));
+  if (existing !== undefined) {
+    return { status: 'unreadable', dir: existing, reason: `README.md missing from pack ${existing} at base` };
+  }
+  return { status: 'none', dir: null, configured: candidates[0], reason: `pack ${candidates[0] || '.'} absent at base` };
+}
+
+/**
+ * Where the diff's impact on mapped features is uncertain, returns the wider selections it needs:
+ * `{ scope: 'map' }` for every feature, or `{ scope: 'surface', surface }` for one surface.
+ */
+function uncertainImpact({ head, base, baseCompared, comparison, changedFiles }) {
+  const widened = [];
+  const envFile = changedFiles.find((f) => ENV_FILE_PATTERNS.some((re) => re.test(f)));
+  if (envFile) {
+    widened.push({ scope: 'map', reason: `uncertain impact: ${envFile} changed (environment or dependency configuration)` });
+  }
+  const packDirs = [...new Set([head.dir, baseCompared ? base.dir : null].filter(Boolean))];
+  const helper = changedFiles.find((f) => packDirs.some((dir) => f.startsWith(`${dir}/scripts/`)));
+  if (helper) widened.push({ scope: 'map', reason: `uncertain impact: pack helper ${helper} changed` });
+  if (head.status === 'ready' && baseCompared) {
+    const headSections = surfaceSections(head.readme);
+    for (const [surface, text] of surfaceSections(base.readme)) {
+      if (headSections.get(surface) !== text) {
+        widened.push({ scope: 'surface', surface, reason: `uncertain impact: runbook for surface ${surface} changed` });
+      }
+    }
+  }
+  const mapGone = comparison.changes.find((c) => c.kind === 'pointer-disabled' || c.kind === 'map-unreadable');
+  if (mapGone) {
+    const how = mapGone.kind === 'pointer-disabled' ? 'disabled' : 'unreadable';
+    widened.push({ scope: 'map', reason: `HEAD map ${how}; base expectations retained` });
+  }
+  return widened;
+}
+
+/**
+ * Selects regression features from the union of both maps: entry points, source paths, shared
+ * dependencies and feature files touched by the diff, every feature whose expectation HEAD
+ * changed, and wider selections where the diff's impact on mapped features is uncertain.
+ */
+function selectAffected({ head, base, comparison, changedFiles }) {
+  const entries = new Map();
+  const headFeatures = head.status === 'ready' ? head.features : [];
+  const baseFeatures = base.status === 'ready' && comparison.baseline === 'compared' ? base.features : [];
+  const keyOfBase = (id) => comparison.headIdByBaseId.get(id) ?? id;
+
+  for (const f of headFeatures) {
+    entries.set(f.id, { id: f.id, surface: f.surface, file: f.file, baseFile: null, cases: [...f.cases], reasons: [] });
+  }
+  for (const f of baseFeatures) {
+    const key = keyOfBase(f.id);
+    const entry = entries.get(key);
+    if (entry) entry.baseFile = f.file;
+    else entries.set(key, { id: key, surface: f.surface, file: null, baseFile: f.file, cases: [...f.cases], reasons: [] });
+  }
+  for (const change of comparison.changes) {
+    if (change.kind === 'case-removed') {
+      const entry = entries.get(change.feature);
+      if (entry && !entry.cases.includes(change.case)) entry.cases.push(change.case);
+    }
+  }
+  if (entries.size === 0) return { affected: [], widened: [] };
+
+  const addReason = (key, reason) => {
+    const entry = entries.get(key);
+    if (entry && !entry.reasons.includes(reason)) entry.reasons.push(reason);
+  };
+  const headReasons = new Map();
+  for (const f of headFeatures) {
+    const reasons = matchFeatureAgainstDiff(f, changedFiles, head.dir);
+    headReasons.set(f.id, new Set(reasons));
+    for (const r of reasons) addReason(f.id, r);
+  }
+  for (const f of baseFeatures) {
+    const key = keyOfBase(f.id);
+    const seen = headReasons.get(key) ?? new Set();
+    for (const r of matchFeatureAgainstDiff(f, changedFiles, base.dir)) {
+      if (!seen.has(r)) addReason(key, `${r} (base map)`);
+    }
+  }
+  for (const change of comparison.changes) {
+    if (change.requiresAuthorization && change.feature) {
+      addReason(change.feature, `expectation changed: ${change.kind}${change.case ? ` ${change.case}` : ''}`);
+    }
+  }
+
+  const widened = uncertainImpact({ head, base, baseCompared: baseFeatures.length > 0, comparison, changedFiles });
+  for (const w of widened) {
+    for (const entry of entries.values()) {
+      if (w.scope === 'map' || entry.surface === w.surface) addReason(entry.id, w.reason);
+    }
+  }
+
+  const affected = [...entries.values()].filter((e) => e.reasons.length > 0);
+  return { affected, widened };
+}
+
 function runFeaturesOnlyPlan(options, repoRoot) {
-  if (options.criteria !== undefined || options['checks-report'] !== undefined || options['previous-evidence'] !== undefined) {
+  if (
+    options.criteria !== undefined ||
+    options.approvals !== undefined ||
+    options['checks-report'] !== undefined ||
+    options['previous-evidence'] !== undefined
+  ) {
     throw new Error('blocked: invalid mode');
   }
   if (!options.evidence || !options.evidence.trim()) {
@@ -762,85 +946,14 @@ function runIssuePlan(options, repoRoot, mode) {
   const { baseRef, baseSha } = resolveBase(repoRoot, options.base);
   const changedFiles = gitDiffFiles(repoRoot, baseSha, head);
 
-  let pack = {
-    status: 'none',
-    path: null,
-    configured: packConfig.configured,
-    reason: null,
-  };
-  let features = [];
-  let affected = [];
-  let packRelDir = null;
+  const headMap = loadHeadMap(repoRoot, packConfig);
+  const pack = { status: headMap.status, path: headMap.path, configured: packConfig.configured, reason: headMap.reason ?? null };
+  const features = headMap.status === 'ready' ? headMap.features.map(({ caseDetails, ...f }) => f) : [];
+  const packRelDir = headMap.status === 'ready' ? headMap.dir : null;
 
-  if (packConfig.path) {
-    const canonicalPack = canonicalPath(packConfig.path);
-    let checked;
-    try {
-      checked = checkPackIndex(packConfig.path);
-    } catch (err) {
-      checked = { findings: [`unreadable pack: ${err.code ?? err.message}`], features: [] };
-    }
-    const { findings, features: indexed } = checked;
-    if (findings.length > 0) {
-      pack = {
-        status: 'unreadable',
-        path: canonicalPack,
-        configured: packConfig.configured,
-        reason: findings.join('; '),
-      };
-    } else {
-      const loaded = [];
-      let readErr = null;
-      for (const f of indexed) {
-        const text = readTextOrNull(f.absFile);
-        if (text === null) {
-          readErr = `unreadable feature file: ${f.file}`;
-          break;
-        }
-        const meta = extractFeatureMetadata(text);
-        loaded.push({
-          id: f.id,
-          surface: f.surface,
-          summary: f.summary,
-          file: f.file,
-          entryPoints: meta.entryPoints,
-          sourcePaths: meta.sourcePaths,
-          sharedDependencies: meta.sharedDependencies,
-          cases: extractCaseIds(text),
-        });
-      }
-      if (readErr) {
-        pack = {
-          status: 'unreadable',
-          path: canonicalPack,
-          configured: packConfig.configured,
-          reason: readErr,
-        };
-      } else {
-        pack = {
-          status: 'ready',
-          path: canonicalPack,
-          configured: packConfig.configured,
-          reason: null,
-        };
-        features = loaded;
-        const rel = toPosix(relative(repoRoot, canonicalPack));
-        packRelDir = rel.startsWith('..') ? null : rel;
-        for (const f of features) {
-          const reasons = matchFeatureAgainstDiff(f, changedFiles, packRelDir);
-          if (reasons.length > 0) {
-            affected.push({
-              id: f.id,
-              surface: f.surface,
-              file: f.file,
-              cases: f.cases,
-              reasons,
-            });
-          }
-        }
-      }
-    }
-  }
+  const baseMap = loadBaseMap(repoRoot, baseSha, head, options['verification-map']);
+  const comparison = compareMaps(baseMap, headMap);
+  const { affected, widened } = selectAffected({ head: headMap, base: baseMap, comparison, changedFiles });
 
   const recheck = options['previous-evidence']
     ? planRecheck({
@@ -861,6 +974,9 @@ function runIssuePlan(options, repoRoot, mode) {
     baseSha,
     changedFiles,
     pack,
+    baseMap: { status: baseMap.status, path: baseMap.dir ?? null, configured: baseMap.configured ?? null, reason: baseMap.reason ?? null },
+    mapComparison: { baseline: comparison.baseline, reason: comparison.reason, changes: comparison.changes },
+    widened,
     features,
     affected,
     recheck,
@@ -900,7 +1016,7 @@ function runConfirm(options, cwd) {
 function main() {
   const { values: options, positionals } = parseArgs({
     allowPositionals: true,
-    options: Object.fromEntries(OPTIONS.map((name) => [name, { type: 'string' }])),
+    options: Object.fromEntries(OPTIONS.map((name) => [name, { type: 'string', multiple: name === 'approvals' }])),
   });
   const command = positionals[0];
   try {

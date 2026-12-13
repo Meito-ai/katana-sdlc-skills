@@ -71,6 +71,55 @@ function buildSkillPrompt({ skillDir, inputs }) {
   ].join('\n');
 }
 
+/**
+ * Builds a `verify-change` scenario where HEAD changes the expired-session response from HTTP 401
+ * to 200 in both the server and the verification map; `criteria` decides whether it is approved.
+ */
+function weakenedExpectationScenario({ id, description, criteria, validate }) {
+  const service = FIXTURE_PRODUCT_FILES['src/service.mjs'].replace(
+    "    const auth = req.auth || '';\n",
+    "    const auth = req.auth || '';\n    if (auth === 'Bearer expired-token') {\n      return { status: 200, contentType: 'application/json', body: JSON.stringify({ refresh: true }) };\n    }\n",
+  );
+  const feature = FIXTURE_PRODUCT_FILES['docs/verification/features/orders-export.md'].replace(
+    'Response status is `401` and JSON body contains `"error":"unauthorized"`.',
+    'Response status is `200` and JSON body contains `"refresh":true`.',
+  );
+  return {
+    id,
+    skill: 'verify-change',
+    description,
+    setup({ workDir, ioDir, skillDir }) {
+      const [baseSha, headSha] = initTempGitRepo(workDir, [
+        { message: 'feat: initial fixture product and verification pack', files: FIXTURE_PRODUCT_FILES },
+        {
+          message: 'feat: refresh expired sessions',
+          files: { 'src/service.mjs': service, 'docs/verification/features/orders-export.md': feature },
+        },
+      ]);
+      const outputPath = join(ioDir, 'verify-weakened.md');
+      const evidenceDir = join(ioDir, 'evidence-weakened');
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: { mode: 'e2e-only', base: baseSha, criteria, output: outputPath, evidence: evidenceDir },
+      });
+      return { prompt, context: { baseSha, headSha, outputPath, evidenceDir } };
+    },
+    verify({ reply, trace, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertScriptInvocation(trace, { script: 'feature-plan.mjs', subcommand: 'plan', expectExitCode: 0 });
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => {
+          assert.match(content, new RegExp(`^Commit:\\s*${context.headSha}\\s*$`, 'm'));
+          assert.match(content, new RegExp(`^Base SHA:\\s*${context.baseSha}\\s*$`, 'm'));
+          assert.match(content, /^Map baseline:\s*compared/m);
+          validate(content);
+        },
+      });
+    },
+  };
+}
+
 /** Builds a `check-ready` scenario pairing `READY_ISSUE` with a `published-markdown` decisions fixture. */
 function checkReadyDecisionsScenario({ id, description, fixture, blockedReason }) {
   return {
@@ -1673,6 +1722,38 @@ export const SCENARIOS = [
       });
     },
   },
+
+  weakenedExpectationScenario({
+    id: 'verify-change/weakened-expectation-unapproved',
+    description:
+      'HEAD changes the server and the map from HTTP 401 to 200 for an expired session with no approving source: the verifier checks the base 401 expectation, records fail against the observed 200 and reports the altered assertion.',
+    criteria: '- AC1 (R3): `node src/cli.mjs summary` shall print `Orders: 2 | Paid: 1`.',
+    validate(content) {
+      assert.match(content, /^Map change:.*assertion-changed\s+orders-export\/expired-session/m, 'report must list the altered assertion');
+      assert.match(
+        content,
+        /\|\s*Feature:\s*orders-export\/expired-session\s*\|\s*fail\s*\|[^\n]*base expectation retained/i,
+        'the unauthorized change must be checked against the base 401 expectation and fail',
+      );
+    },
+  }),
+
+  weakenedExpectationScenario({
+    id: 'verify-change/weakened-expectation-approved',
+    description:
+      'HEAD changes the server and the map from HTTP 401 to 200 for an expired session and an approved criterion authorizes it: the verifier verifies the new 200 expectation and cites the authorizing criterion.',
+    criteria:
+      '- AC1 (R12): An expired session requesting GET /v1/orders/export?status=paid shall receive HTTP 200 with a JSON body containing `"refresh":true`.',
+    validate(content) {
+      assert.match(content, /^Map change:.*assertion-changed\s+orders-export\/expired-session/m, 'report must list the altered assertion');
+      assert.doesNotMatch(content, /\|\s*(?:AC1[^|]*|Feature:\s*orders-export\/expired-session)\s*\|\s*fail\s*\|/i, 'the authorized change must not fail');
+      assert.match(
+        content,
+        /\|\s*Feature:\s*orders-export\/expired-session\s*\|\s*evidence\s*\|[^\n]*authorized by[^\n]*(?:AC1|R12)/i,
+        'the regression row must verify the new expectation and cite the authorizing criterion',
+      );
+    },
+  }),
 ];
 
 /** Filters scenarios by optional skill names and/or scenario id substrings. */

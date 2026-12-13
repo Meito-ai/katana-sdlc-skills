@@ -133,8 +133,8 @@ with the base and clean HEAD SHAs, approved issue/PRD, criteria, standards and c
 If fresh context is unavailable, stop and report it. The verifier confirms the pinned checkout and
 reuses the scripted results. For missing or stale results, use the [fallback](fix-rounds.md#stale-or-missing-checks).
 
-1. Run `verify-change` with `mode=e2e-only`, `base`, `criteria`, `checks-report`,
-   `verification-map` (when configured), `output=<run>/verification-<n>.md`, and
+1. Run `verify-change` with `mode=e2e-only`, `base`, `criteria`, `approvals` (the approved issue,
+   PRD and ADRs), `checks-report`, `verification-map` (when configured), `output=<run>/verification-<n>.md`, and
    `evidence=<run>/evidence-<n>/`. Complete the scenario results for this SHA during this round.
 2. Run `review-change` with `base`, that `verification`, `issue`, `prd`, `adrs`, `standards`,
    any known `contracts`, `output=<run>/review-change-<n>.md` and `coverage=<run>/coverage-<n>.md`.

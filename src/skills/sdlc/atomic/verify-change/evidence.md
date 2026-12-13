@@ -19,22 +19,36 @@ node <skill-dir>/scripts/feature-plan.mjs plan \
   --evidence <evidence> \
   [--base <base>] \
   [--verification-map <verification-map>] \
+  [--approvals <approvals>]... \
   [--previous-evidence <previous-evidence>]
 ```
+
+The plan pins `head` and `baseSha` and reads the map at both: `pack` is HEAD's map, `baseMap` the
+map resolved at the base (`git show <baseSha>:<baseMap.path>/<file>` reads its files), and
+`mapComparison` compares them by feature and case ID.
 
 If this exits nonzero, report its diagnostics and end immediately with its `blocked: <reason>` line
 without writing `output`.
 
 Route on `pack.status` in the plan JSON:
 
-- **`none`** (no pack configured, or set to `none`): skip pack steps and use [Fallback driving](#4-fallback-driving)
-  so the report keeps the exact no-pack format.
+- **`none`** (no pack configured, or set to `none`): when `baseMap.status` is `ready` (the change
+  disabled the pointer), follow [Pack-backed evidence](#2-pack-backed-evidence) with the base map.
+  When it is `unreadable`, add the `Verification map baseline` gap row below, then use fallback.
+  Otherwise skip pack steps and use [Fallback driving](#5-fallback-driving) so the report keeps
+  the exact no-pack format.
 - **`unreadable`** (a pack was configured but cannot be read or failed index checks): add a `gap`
   row in `## Evidence` naming the missing pack coverage (`| Verification map | gap | Pack at <configured> unreadable (<reason>); regression coverage skipped; criteria exercised via fallback · commit <head> |`),
-  then exercise every user-visible criterion with [Fallback driving](#4-fallback-driving).
-- **`ready`**: record `Verification pack: <pack-dir>` (using `plan.pack.path`) and
-  `Base SHA: <baseSha>` under `## Evidence` above the table (keeping one `Commit:` stamp and no
-  separate features table), then follow [Pack-backed evidence](#2-pack-backed-evidence).
+  then exercise every user-visible criterion with [Fallback driving](#5-fallback-driving). When
+  `baseMap.status` is `ready`, also drive `plan.affected` from the base map.
+- **`ready`**: follow [Pack-backed evidence](#2-pack-backed-evidence).
+
+Whenever a map is driven, record these lines under `## Evidence` above the table, keeping one
+`Commit:` stamp and no separate features table: `Verification pack: <plan.pack.path or base map
+path>`, `Base SHA: <baseSha>`, `Map baseline: compared`, `Map baseline: none (<reason>)` or
+`Map baseline: gap (<reason>)`, and one `Map change: <kind> <feature>[/<case>][ (<from> -> <to>)]`
+line per `mapComparison.changes` entry, or `Map change: none`. A `gap` baseline also gets the row
+`| Verification map baseline | gap | <reason>; expectations not compared with base · commit <head> |`.
 
 ## 2. Pack-backed evidence
 
@@ -48,12 +62,15 @@ Read `<pack.path>/README.md` and the feature files needed for the criteria and `
    the pack. Name the row `AC<n> (R<m>)` when a requirement ID applies (else `AC<n>`), and record
    `<feature-id>/<case-id> · <observed outcome> · \`<artifact>\` · commit <head>` in `Where` (or
    `<feature-id>/<case-id> · <gap reason and attempted route> · commit <head>` on `gap`). Where no
-   pack case matches a user-visible criterion, use [Fallback driving](#4-fallback-driving) and note
+   pack case matches a user-visible criterion, use [Fallback driving](#5-fallback-driving) and note
    `fallback` plus the observed outcome, artifact or gap reason, and `commit <head>` in `Where`.
-3. **Affected regression journeys**: drive every case of every feature in `plan.affected` (features
-   whose entry points, source paths, shared dependencies, or feature file the diff from `baseSha` to
-   `HEAD` touched), plus any feature in `plan.features` whose non-path entry point (such as an HTTP
-   or UI route or exported symbol) or conceptual shared dependency the diff touches. Add each case
+3. **Affected regression journeys**: drive every case of every feature in `plan.affected` (selected
+   from both maps by touched entry points, source paths, shared dependencies or feature files, by a
+   changed expectation, or by a `plan.widened` entry), plus any feature in either map whose non-path
+   entry point (such as an HTTP or UI route or exported symbol) or conceptual shared dependency the
+   diff touches. Where that impact is uncertain, widen to the feature's surface or the full map
+   and record why in each added row. Check each case's expectation by
+   [Independent expectations](#3-independent-expectations). Add each case
    as a row named `Feature: <feature-id>/<case-id>` (with no AC ID) in the same `## Evidence` table,
    with `<selection reason> · <observed outcome> · \`<artifact>\` · commit <head>` in `Where` (or
    `<selection reason> · <gap reason> · commit <head>` on `gap`). A shared artifact may support both
@@ -62,7 +79,27 @@ Read `<pack.path>/README.md` and the feature files needed for the criteria and `
    profiles created by this run, and confirm every cited artifact remains readable outside the
    checkout.
 
-## 3. Invariant-derived criteria
+## 3. Independent expectations
+
+A HEAD map may not weaken its own checks. Each `mapComparison.changes` entry with
+`requiresAuthorization: true` (removed feature or case, changed assertion, disabled or unreadable
+map) is authorized only by an approved source that explicitly allows that change: a `criteria`
+item, or a requirement or recorded decision in `approvals`. Source changes and the HEAD map
+never authorize. For each affected case:
+
+- **Unchanged, or a change with `requiresAuthorization: false`**: verify HEAD's case.
+- **Authorized**: verify HEAD's expectation and cite the source in `Where`
+  (`expectation changed, authorized by <AC or R id, or decision>`).
+- **Not authorized**: verify the base expectation (`change.base`), driving it with HEAD's steps
+  where they still reach the case, else the base steps. Record `fail` when the product violates
+  it, and write `base expectation retained: <kind> not authorized` in `Where`.
+- **Undetermined** (a source relates but does not clearly allow it, sources conflict, or neither
+  version's steps can drive the base expectation): record `gap` carrying both versions
+  (`authorization undetermined · base: <assertions> · HEAD: <assertions>`).
+
+A criterion row still follows its criterion; the regression row for the same case follows this rule.
+
+## 4. Invariant-derived criteria
 
 Where a criterion derives from a design invariant (such as a formal-model invariant):
 
@@ -74,7 +111,7 @@ Where a criterion derives from a design invariant (such as a formal-model invari
   property test, scripted check, or runtime observation, record `gap` stating that the bounded model
   result alone is insufficient.
 
-## 4. Fallback driving
+## 5. Fallback driving
 
 1. Drive the running product with browser or computer use where the criterion applies to that
    interface and the tools can reach it. If unavailable or unsuitable, use the configured `E2E:`
@@ -87,7 +124,7 @@ Where a criterion derives from a design invariant (such as a formal-model invari
    exact obstacle. A nonzero exit only proves `fail` when its output demonstrates an assertion
    mismatch. If a script covers several criteria, cite the relevant output for each.
 
-## 5. Recheck (`previous-evidence`)
+## 6. Recheck (`previous-evidence`)
 
 Use `plan.recheck` from Step 1 to decide what to rerun:
 
@@ -99,7 +136,7 @@ Use `plan.recheck` from Step 1 to decide what to rerun:
   wording and test environment still apply. Cite the original commit SHA, the readable artifact path,
   and why the pass still applies in `Where`.
 
-## 6. Checkout integrity
+## 7. Checkout integrity
 
 Before writing the final report, confirm HEAD and working-tree cleanliness:
 

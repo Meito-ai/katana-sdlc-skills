@@ -219,7 +219,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   at `^1.3.2`. Adapted from `implement` in `mattpocock/skills` (MIT).
 
 ## [`verify-change`](../src/skills/sdlc/atomic/verify-change)
-<!-- stamp: a918371bc46f -->
+<!-- stamp: 7f502bed3b9d -->
 
 - **Inputs** · `mode` defaults to `combined`. It requires the host's `Checks:` and runs any
   configured `Mutation:`; `base` sets the mutation diff and verification-map regression diff,
@@ -234,7 +234,17 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   its matching case (falling back to direct or scripted driving when unmatched) and drives affected
   existing feature cases whose entry points, source paths, or shared dependencies the diff touches.
   If a configured pack is unreadable, it records a `gap` row for the missing pack coverage and still
-  exercises every criterion via fallback. `previous-evidence` is a prior report path allowed only
+  exercises every criterion via fallback. With a pack at either revision, it also reads the map at
+  the merge base and compares the two by feature and case ID (moved or removed files, renamed IDs,
+  a disabled pointer, deleted cases, altered assertions), selecting regression cases from the union
+  of both maps and widening to the affected surface or full map when impact is uncertain. A removed
+  or changed expectation counts as approved only when a `criteria` item or the optional `approvals`
+  (approved issue, PRD, ADRs; forbidden in `features-only`) explicitly authorizes it; otherwise
+  the base expectation is exercised, and an undeterminable authorization is a `gap` carrying both
+  versions. The base map follows the `Verification:` pointer at the merge base, falling back to
+  `verification-map` (or the directory it was renamed from) when the base has no pointer. An
+  unreadable base map is a `gap`; a pack new at HEAD states that no baseline exists.
+  `previous-evidence` is a prior report path allowed only
   with evidence enabled; rechecks rerun prior failures, gaps, and any case whose expectation,
   recipe, dependencies, relevant code, environment, or artifact changed or cannot be confirmed.
   `mode=features-only` runs selected verification pack features without `criteria`, scripted checks
@@ -247,7 +257,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   or regression case (`Feature: <feature-id>/<case-id>`) is recorded in `## Evidence` (no separate
   features table) as `evidence`, `fail`, `gap`, or `not user-visible`, citing feature/case IDs,
   selection reasons, observed outcomes, artifact or gap reasons, and verified commit (with
-  `Verification pack:` and `Base SHA:` recorded above the table when a pack resolves). Invariant-derived
+  `Verification pack:`, `Base SHA:`, `Map baseline:` and one `Map change:` line per change
+  recorded above the table when a pack resolves). Invariant-derived
   criteria cite their property tests or scripted results and never record `evidence` from a bounded
   model result alone. Results including failures and gaps end `done: <output>`. No decision result.
 - **Blocked** · Missing bindings, colliding ports, `invalid mode`, `unknown feature <id>`,
