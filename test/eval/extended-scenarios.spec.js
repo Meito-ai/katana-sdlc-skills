@@ -24,7 +24,7 @@ function withScenarioWorkspace(id, fn) {
 }
 
 describe('MEI-284: complete atomic-skill coverage, metadata, and dependency graph', () => {
-  test('every published atomic skill has mandatory behavioral coverage and all 3 journeys exist', () => {
+  test('every published atomic skill has mandatory behavioral coverage and all 4 journeys exist', () => {
     const publishedAtomic = readdirSync(join(REPO_ROOT, 'src/skills/sdlc/atomic')).sort();
     assert.equal(publishedAtomic.length, 18, 'expected 18 published atomic skills');
 
@@ -40,6 +40,7 @@ describe('MEI-284: complete atomic-skill coverage, metadata, and dependency grap
       journeys.map((j) => j.id).sort(),
       [
         'journey/bug-reproduce-go-ahead-ready',
+        'journey/build-across-linked-repos',
         'journey/build-verify-review-address-pr',
         'journey/feature-classify-draft-ready',
       ],
@@ -78,7 +79,9 @@ describe('MEI-284: complete atomic-skill coverage, metadata, and dependency grap
 
     const fixtureSelection = selectScenariosForChangedFiles(SCENARIOS, ['test/helpers/verification-fixture.js']);
     const fixtureIds = new Set(fixtureSelection.selected.map((e) => e.scenario.id));
-    const allVerifyChange = SCENARIOS.filter((s) => s.suite === 'mandatory' && s.skill === 'verify-change');
+    const allVerifyChange = SCENARIOS.filter(
+      (s) => s.suite === 'mandatory' && s.skill === 'verify-change' && s.dependencies.includes('eval/scenarios.js'),
+    );
     for (const vc of allVerifyChange) {
       assert.ok(fixtureIds.has(vc.id), `changing verification-fixture.js must select ${vc.id}`);
     }

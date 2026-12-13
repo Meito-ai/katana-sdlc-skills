@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -161,4 +161,39 @@ export function issue({ roles = {} } = {}) {
     '- [ ] AC1. The checkout page shall show the order total.',
     '',
   ].join('\n');
+}
+
+/**
+ * Runs `commands` with `cwd` as working directory, the way verify-change runs a repo's checks, and
+ * writes its report stamped with that directory's HEAD, `repo` and `cwd`.
+ */
+export function runChecks({ cwd, repo, commands, report }) {
+  const rows = commands.map((command) => {
+    const run = spawnSync('sh', ['-c', command], { cwd, encoding: 'utf8' });
+    return { command, exit: run.status, result: run.status === 0 ? 'pass' : 'fail' };
+  });
+  const left = git(cwd, 'status', '--porcelain');
+  writeFileSync(report, [
+    '# Verification report',
+    '',
+    `Commit: ${git(cwd, 'rev-parse', 'HEAD')}`,
+    `Branch: ${git(cwd, 'branch', '--show-current')}`,
+    'Base:   main',
+    `Repo: ${repo}`,
+    `Worktree: ${cwd}`,
+    '',
+    '## Checks',
+    '| Command | Exit | Result |',
+    '|---|---|---|',
+    ...rows.map(({ command, exit, result }) => `| \`${command.replaceAll('|', '\\|')}\` | ${exit} | ${result} |`),
+    `Checks left changes: ${left ? left.split('\n').map((line) => line.slice(3)).join(', ') : 'none'}`,
+    '',
+    '## Mutation',
+    'Surviving mutants: not recorded',
+    '',
+    '## Evidence',
+    'Evidence: off',
+    '',
+  ].join('\n'));
+  return report;
 }

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { commit, git, teamFolder, writeFiles } from '../helpers/team-fixture.js';
+import { commit, git, runChecks, teamFolder, writeFiles } from '../helpers/team-fixture.js';
 
 const SCRIPTS = new URL('../../src/skills/sdlc/atomic/verify-change/scripts/', import.meta.url);
 const HANDOFF = fileURLToPath(new URL('handoff.mjs', SCRIPTS));
@@ -47,41 +47,6 @@ function withBuilt(fn) {
   } finally {
     t.cleanup();
   }
-}
-
-/**
- * Runs `commands` with `cwd` as working directory, the way verify-change runs a repo's checks, and
- * writes its report stamped with that directory's HEAD, `repo` and `cwd`.
- */
-function runChecks({ cwd, repo, commands, report }) {
-  const rows = commands.map((command) => {
-    const run = spawnSync('sh', ['-c', command], { cwd, encoding: 'utf8' });
-    return { command, exit: run.status, result: run.status === 0 ? 'pass' : 'fail' };
-  });
-  const left = git(cwd, 'status', '--porcelain');
-  writeFileSync(report, [
-    '# Verification report',
-    '',
-    `Commit: ${git(cwd, 'rev-parse', 'HEAD')}`,
-    `Branch: ${git(cwd, 'branch', '--show-current')}`,
-    'Base:   main',
-    `Repo: ${repo}`,
-    `Worktree: ${cwd}`,
-    '',
-    '## Checks',
-    '| Command | Exit | Result |',
-    '|---|---|---|',
-    ...rows.map(({ command, exit, result }) => `| \`${command.replaceAll('|', '\\|')}\` | ${exit} | ${result} |`),
-    `Checks left changes: ${left ? left.split('\n').map((line) => line.slice(3)).join(', ') : 'none'}`,
-    '',
-    '## Mutation',
-    'Surviving mutants: not recorded',
-    '',
-    '## Evidence',
-    'Evidence: off',
-    '',
-  ].join('\n'));
-  return report;
 }
 
 function checkBoth(t) {
