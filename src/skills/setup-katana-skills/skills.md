@@ -24,12 +24,13 @@ Read this in step 1. Every skill comes from `Meito-ai/katana-sdlc-skills` at `sr
 | `reproduce-bug` | `sdlc/atomic/reproduce-bug` | none: invoked by `bug-intake`, which passes the verification pack | always |
 | `draft-spec` | `sdlc/atomic/draft-spec` | none: it takes the level, the labels and the deferral as inputs from its caller; needs `draft-design` | always |
 | `draft-slices` | `sdlc/atomic/draft-slices` | none: invoked by `slice-spec` | always |
-| `build-up-spec` | `sdlc/flows/build-up-spec` | the knowledge base and backlog lines, and the verification line when set; needs `survey-area`, `triage-tech-design`, `draft-design`, `draft-spec`, `outcome-framing`, `wsjf`, `slice-spec`, `issue-tracker` and `grilling` from `mattpocock/skills`; offers `tech-design`, uses `bug-intake` when installed | always |
-| `tech-design` | `sdlc/flows/tech-design` | knowledge base, optional formal model and verification lines, needs `survey-area`, `triage-tech-design`, `draft-design` and `issue-tracker` | always |
-| `slice-spec` | `sdlc/flows/slice-spec` | the knowledge base line, and the verification line when set; needs `survey-area`, `draft-slices`, `draft-spec`, `wsjf` and `issue-tracker`; offers `tech-design` | always |
-| `bug-intake` | `sdlc/flows/bug-intake` | the knowledge base and backlog lines, and the verification line when set; needs `survey-area`, `reproduce-bug`, `draft-spec`, `wsjf`, `check-ready` and `issue-tracker`; uses `build-up-spec` when installed | always |
-| `intake` | `sdlc/flows/intake` | the knowledge base and backlog lines, and the verification line when set; needs `survey-area`, `check-ready`, `triage-request`, `issue-tracker`, and the flows it hands off to: `bug-intake`, `build-up-spec`, `slice-spec` and `implement-issue` | always |
-| `implement-issue` | `sdlc/flows/implement-issue` | the knowledge base, checks, e2e, mutation, formal model and verification lines; needs `check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`, `open-pr` and `issue-tracker`; uses `bare-clone-workflow` and `visual-pr` when installed | always |
+| `resolve-workspace` | `sdlc/atomic/resolve-workspace` | none: it reads the factory repo's `## Other Repos` pointers and each linked repo's own instructions, CI and manifests at run time; the flows run it only in a factory repo | always |
+| `build-up-spec` | `sdlc/flows/build-up-spec` | the knowledge base and backlog lines, and the verification line when set; needs `survey-area`, `resolve-workspace`, `triage-tech-design`, `draft-design`, `draft-spec`, `outcome-framing`, `wsjf`, `slice-spec`, `issue-tracker` and `grilling` from `mattpocock/skills`; offers `tech-design`, uses `bug-intake` when installed | always |
+| `tech-design` | `sdlc/flows/tech-design` | knowledge base, optional formal model and verification lines, needs `survey-area`, `resolve-workspace`, `triage-tech-design`, `draft-design` and `issue-tracker` | always |
+| `slice-spec` | `sdlc/flows/slice-spec` | the knowledge base line, and the verification line when set; needs `survey-area`, `resolve-workspace`, `draft-slices`, `draft-spec`, `wsjf` and `issue-tracker`; offers `tech-design` | always |
+| `bug-intake` | `sdlc/flows/bug-intake` | the knowledge base and backlog lines, and the verification line when set; needs `survey-area`, `resolve-workspace`, `reproduce-bug`, `draft-spec`, `wsjf`, `check-ready` and `issue-tracker`; uses `build-up-spec` when installed | always |
+| `intake` | `sdlc/flows/intake` | the knowledge base and backlog lines, and the verification line when set; needs `survey-area`, `resolve-workspace`, `check-ready`, `triage-request`, `issue-tracker`, and the flows it hands off to: `bug-intake`, `build-up-spec`, `slice-spec` and `implement-issue` | always |
+| `implement-issue` | `sdlc/flows/implement-issue` | the knowledge base, checks, e2e, mutation, formal model and verification lines; needs `resolve-workspace`, `check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`, `open-pr` and `issue-tracker`; uses `bare-clone-workflow` and `visual-pr` when installed | always |
 | `create-verification-map` | `sdlc/flows/create-verification-map` | none: a user-run flow that writes the verification line itself, only once the user approves the proved pack; needs `verify-change`; offered beside `implement-issue` and `verify-change`, never brought by another pick | always; recommended when the repo has something to run and no `Verification:` pack, or, in a factory repo, a child repo has; run from a factory repo, it records each child's pack in that child |
 | `paas-pulumi-infra-setup` | `paas/paas-pulumi-infra-setup` | none: a one-time, user-run scaffold that writes its own pointer line when run | always |
 | `setup-factory-repo` | `setup-factory-repo` | none: a user-run skill that writes the factory repo's `AGENTS.md` block and its own `apm.yml` entries | `AGENTS.md` has a `<!-- factory-repo:start -->` block; anywhere else it is installed user-scope (`apm install -g`), since its first run starts from the folder holding the repos |
@@ -37,11 +38,11 @@ Read this in step 1. Every skill comes from `Meito-ai/katana-sdlc-skills` at `sr
 
 ## What a pick brings with it
 
-Picking `tech-design` also picks `survey-area`, `triage-tech-design`, `draft-design` and `issue-tracker`.
-Picking `build-up-spec` also picks `tech-design`, `triage-tech-design`, `draft-design`, `survey-area`, `draft-spec`, `outcome-framing`, `wsjf` and
-`slice-spec`. Picking `slice-spec` also picks `tech-design`, `survey-area`, `draft-slices`, `draft-spec` and `wsjf`.
-Picking `bug-intake` also picks `survey-area`, `reproduce-bug`, `draft-spec`, `wsjf` and `check-ready`. Picking `intake` also picks `survey-area`, `check-ready`, `triage-request`, `bug-intake`, `build-up-spec`,
-`slice-spec` and `implement-issue`, and so what those pick. Picking `implement-issue` also picks `check-ready`, `triage-tech-design`,
+Picking `tech-design` also picks `survey-area`, `resolve-workspace`, `triage-tech-design`, `draft-design` and `issue-tracker`.
+Picking `build-up-spec` also picks `tech-design`, `triage-tech-design`, `draft-design`, `survey-area`, `resolve-workspace`, `draft-spec`, `outcome-framing`, `wsjf` and
+`slice-spec`. Picking `slice-spec` also picks `tech-design`, `survey-area`, `resolve-workspace`, `draft-slices`, `draft-spec` and `wsjf`.
+Picking `bug-intake` also picks `survey-area`, `resolve-workspace`, `reproduce-bug`, `draft-spec`, `wsjf` and `check-ready`. Picking `intake` also picks `survey-area`, `resolve-workspace`, `check-ready`, `triage-request`, `bug-intake`, `build-up-spec`,
+`slice-spec` and `implement-issue`, and so what those pick. Picking `implement-issue` also picks `resolve-workspace`, `check-ready`, `triage-tech-design`,
 `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings` and `open-pr`. Picking `maintain-verification-map` also picks `verify-change`. Picking
 `draft-spec` also picks `draft-design`; picking `address-findings` or `open-pr`
 also picks `review-change`. Picking `create-verification-map` also picks `verify-change`. Picking any of `build-up-spec`, `slice-spec`, `bug-intake`, `intake` and
