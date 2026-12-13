@@ -33,7 +33,7 @@ tracker writes are the ones for a duplicate: it never closes an item as `wontfix
 Every result stays in this conversation, and each skill takes it inline: the request, its origin, its
 sources, the candidates, the area notes, the readiness report and the routing. The run writes no file.
 Wherever passed, `item` is the request, `area-notes` what `survey-area` returned, `knowledge-base` the
-one step 1 located, and `label-map` the names `AGENTS.md` / `CLAUDE.md` or the knowledge base give the
+one step 1 located, `verification-map` the pack step 1 resolved, and `label-map` the names `AGENTS.md` / `CLAUDE.md` or the knowledge base give the
 katana labels.
 
 Pass each skill every result this run holds that the skill takes as an input, inline; leave an
@@ -59,7 +59,9 @@ its **origin**:
 
 Locate the **knowledge base**: the `Knowledge base:` line in the `## Katana skills` block, else where
 `AGENTS.md` / `CLAUDE.md` says it lives, else a `docs/` directory. With none of them, carry on
-without one and say so in the report.
+without one and say so in the report. Resolve the **verification pack** the same way:
+`verification-map` is the `Verification:` line under `### Implementation` in the katana block of
+`AGENTS.md`, else `CLAUDE.md`. When it is unset or `none`, the run holds no pack and runs unchanged.
 
 Then **search the tracker** (**Search**, in the `Backlog:` line's target or every target; read where
 [Tracker lines](../issue-tracker/SKILL.md#tracker-lines) says it lives) for open and closed items that

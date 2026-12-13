@@ -1,6 +1,6 @@
 ---
 name: survey-area
-description: "Survey the code and knowledge base a backlog item touches, and return area notes, including the prefactoring that would ease the change. Use before drafting, slicing or reproducing an item."
+description: "Survey the code, knowledge base and verification pack a backlog item touches, and return area notes, including the prefactoring that would ease the change. Use before drafting, slicing or reproducing an item."
 metadata:
   adapted-from: "https://github.com/mattpocock/skills/tree/f3fc5632/skills/engineering/triage"
   adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"
@@ -23,6 +23,10 @@ Each input that holds text takes it inline or as the path of a file holding it.
   with any comments.
 - **`knowledge-base`** (optional): the path of the repo's knowledge base, a directory or a file. Without
   it, the notes say there is none.
+- **`verification-map`** (optional): the path of the repo's verification pack directory, as the
+  caller resolved it: a `README.md` runbook per surface with a `## Feature Index` table, and one
+  `features/<id>.md` per feature naming its entry points, source paths, shared dependencies and
+  `## Cases`. Absent or `none` means no pack, and the notes leave it out.
 - **`expected`** (optional): the behaviour a bug report expects. With it, the skill searches for code or
   tests that already produce it.
 
@@ -55,18 +59,26 @@ Read the parts the item touches: the glossary terms it uses or should use, the r
 Read the code in the area the item touches and the tests that cover it, in this session. Name each file
 or module read by its interface, and what it does for the item.
 
-### 3. Prefactoring
+### 3. Verification map
+
+Only with `verification-map`. Read its `## Feature Index`, then the feature files whose entry points,
+source paths or shared dependencies the item touches. Cite each by feature ID with its surface, its
+entry points and its testing seams: the case IDs that drive it and how the runbook drives that
+surface. With no relevant feature, say so and name the surfaces the item would touch. An unreadable
+pack is a note (`unreadable: <reason>`), not a stop.
+
+### 4. Prefactoring
 
 "Make the change easy, then make the easy change." Name each refactor that would make the item's change
 easy, and the tests that would hold it in place.
 
-### 4. Already works
+### 5. Already works
 
 Only with `expected`. Search the code and tests for the expected behaviour by domain concept, not just
 the item's wording, and records where it looked. A passing test or a code path that already produces
 the behaviour is a match; name each one.
 
-### 5. Return
+### 6. Return
 
 Return the notes, writing them to `output` too when passed. Then `done`, or `done: <output>`.
 
@@ -93,6 +105,9 @@ Knowledge base: <path> | none
 ## Tests read
 - <test>: <what it covers>
 
+## Verification map
+- <feature-id> (<surface>): entry points <...>; seams <case IDs, and how the runbook drives them> | none relevant; the item touches <surfaces> | unreadable: <reason>
+
 ## Prefactoring
 - <refactor>: <why it makes the change easy> | none
 
@@ -100,4 +115,5 @@ Knowledge base: <path> | none
 - <match>: <the test or code path> | none found; looked in <where>
 ```
 
-`## Already works` appears only when `expected` was passed.
+`## Verification map` appears only when `verification-map` was passed, and `## Already works` only
+when `expected` was passed.

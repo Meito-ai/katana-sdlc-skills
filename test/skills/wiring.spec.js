@@ -153,6 +153,47 @@ export function findMissingUpstreamUnionPaths(rootApmYml, skillManifests) {
 }
 
 // ---------------------------------------------------------------------------
+// 2b. Verification pack location passed from flows to the atomic skills that take it
+// ---------------------------------------------------------------------------
+
+/** Names of the skills whose `## Inputs` declare a `verification-map` input. */
+export function packTakingSkills(skills) {
+  const names = new Set();
+  for (const { name, text } of skills) {
+    if (/\*\*`verification-map`\*\*/.test(sectionOf(text, 'Inputs') ?? '')) names.add(name);
+  }
+  return names;
+}
+
+/**
+ * For each flow that requires a pack-taking skill, returns one problem per missing link:
+ * `<flow>: no verification-map binding` when no line of its docs binds `verification-map` to the
+ * `Verification:` line, and `<flow> -> <skill>: <file> omits verification-map` for every explicit
+ * invocation (`Run \`<skill>\` (...)` or `Run \`<skill>\` with ...`) that lists inputs without it.
+ */
+export function findMissingVerificationMapWiring(flows, packTaking) {
+  const problems = [];
+  for (const { name, required, docs } of flows) {
+    const takers = required.filter((skill) => packTaking.has(skill));
+    if (takers.length === 0) continue;
+    if (!docs.some(({ text }) => /`verification-map`[^\n]*`Verification:`|`Verification:`[^\n]*`verification-map`/.test(text))) {
+      problems.push(`${name}: no verification-map binding`);
+    }
+    for (const { file, text } of docs) {
+      const flat = text.replace(/\s+/g, ' ');
+      for (const skill of takers) {
+        const call = new RegExp(`\\b[Rr]un \`${skill}\`(?: \\(((?:[^()]|\\([^()]*\\))*)\\)| with ((?:(?!\\. ).)*))`, 'g');
+        for (const match of flat.matchAll(call)) {
+          const args = match[1] ?? match[2] ?? '';
+          if (!args.includes('`verification-map`')) problems.push(`${name} -> ${skill}: ${file} omits verification-map`);
+        }
+      }
+    }
+  }
+  return problems.sort();
+}
+
+// ---------------------------------------------------------------------------
 // 3. Documented script CLI invocations vs actual script parsers
 // ---------------------------------------------------------------------------
 
@@ -351,6 +392,27 @@ describe('wiring checker unit tests', () => {
     ].join('\n');
 
     assert.deepEqual(parseRequiredSkills(md, known, 'flow-a'), ['atomic-x', 'atomic-y']);
+  });
+
+  test('findMissingVerificationMapWiring flags flows that drop the pack location', () => {
+    const packTaking = packTakingSkills([
+      { name: 'atomic-x', text: '## Inputs\n\n- **`verification-map`** (optional): pack path.\n\n## Outputs\n' },
+      { name: 'atomic-y', text: '## Inputs\n\n- **`item`** (required).\n\n## Outputs\n\nMentions `verification-map`.\n' },
+    ]);
+    assert.deepEqual([...packTaking], ['atomic-x']);
+
+    const bound = 'Shared values: `verification-map` (the `Verification:` line, when set and not `none`).';
+    const flows = [
+      { name: 'wired', required: ['atomic-x'], docs: [{ file: 'SKILL.md', text: `${bound}\n\nRun \`atomic-x\` (\`item\`, \`verification-map\`).\nRun \`atomic-x\` with \`item\`,\n\`verification-map\` when set. Next.` }] },
+      { name: 'unbound', required: ['atomic-x'], docs: [{ file: 'SKILL.md', text: 'Run `atomic-x`, then go on.' }] },
+      { name: 'dropped', required: ['atomic-x', 'atomic-y'], docs: [{ file: 'SKILL.md', text: bound }, { file: 'more.md', text: 'Run `atomic-x` (`item`=card (the epic), `decisions`) and route.\nRun `atomic-y` (`item`).' }] },
+      { name: 'unrelated', required: ['atomic-y'], docs: [{ file: 'SKILL.md', text: 'Run `atomic-y` (`item`).' }] },
+    ];
+
+    assert.deepEqual(findMissingVerificationMapWiring(flows, packTaking), [
+      'dropped -> atomic-x: more.md omits verification-map',
+      'unbound: no verification-map binding',
+    ]);
   });
 
   test('findMissingTransitivePicks resolves transitive edges and flags uncovered requirements', () => {
@@ -568,6 +630,33 @@ describe('upstream union pins', () => {
       [...explore.matchAll(/`([a-z0-9-]+)`/g)].map((m) => m[1]).filter((n) => SKILLS_BY_NAME.has(n)),
     );
     assert.deepEqual([...listedInExplore].sort(), [...withDeps].sort());
+  });
+});
+
+describe('verification pack location reaches the skills that take it', () => {
+  const known = new Set(SKILLS_BY_NAME.keys());
+  const withText = SKILLS.map((skill) => ({ ...skill, text: readFileSync(join(skill.dir, 'SKILL.md'), 'utf8') }));
+  const packTaking = packTakingSkills(withText);
+
+  test('the pre-build skills and the reviewer take a verification-map input', () => {
+    for (const name of ['build-issue', 'review-change', 'survey-area', 'reproduce-bug', 'verify-change']) {
+      assert.ok(packTaking.has(name), `${name} must declare a verification-map input`);
+    }
+  });
+
+  test('every flow binds Verification: and passes verification-map on each explicit call', () => {
+    const flows = withText
+      .filter(({ relPath }) => relPath.startsWith('sdlc/flows/'))
+      .map(({ name, dir, text }) => ({
+        name,
+        required: parseRequiredSkills(text, known, name),
+        docs: skillMarkdownFiles(dir),
+      }));
+    for (const flow of ['intake', 'build-up-spec', 'bug-intake', 'slice-spec', 'implement-issue']) {
+      const entry = flows.find(({ name }) => name === flow);
+      assert.ok(entry?.required.some((skill) => packTaking.has(skill)), `${flow} must require a pack-taking skill`);
+    }
+    assert.deepEqual(findMissingVerificationMapWiring(flows, packTaking), []);
   });
 });
 

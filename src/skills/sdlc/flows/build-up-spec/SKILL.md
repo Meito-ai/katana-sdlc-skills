@@ -38,7 +38,8 @@ file ports (`draft-spec` `output`/`prd`/`design`, `draft-design` `model`, `outco
 context in conversation.
 
 Shared values when held: `area-notes`, `restatement`, `sources`, `knowledge-base`, `label-map` (from
-`AGENTS.md`/`CLAUDE.md` or KB). Default routing: `done` advances; `blocked: <reason>` stops and reports.
+`AGENTS.md`/`CLAUDE.md` or KB), `verification-map` (the `Verification:` line under `### Implementation` in the katana block of
+`AGENTS.md`, else `CLAUDE.md`; unset or `none` leaves it out and the steps run as without it). Default routing: `done` advances; `blocked: <reason>` stops and reports.
 `decisions` holds `<question> -> <answer> (<who answered>)` lines (including any handed on by `intake` or
 `bug-intake`).
 
@@ -57,7 +58,8 @@ A user-named level is step 4's starting assumption.
 ## 2. Survey area
 
 Locate KB (`Knowledge base:` -> `AGENTS.md`/`CLAUDE.md` -> `docs/` -> none, noting absence in preview). Skip
-`survey-area` if caller passed `area-notes`; otherwise run `survey-area` (`item`=input). **Search** open
+`survey-area` if caller passed `area-notes`; otherwise run `survey-area` (`item`=input,
+`verification-map` when set). **Search** open
 items for duplicates and candidate parent epics per [duplicates.md](duplicates.md). If `Backlog:` is absent,
 queue target selection (**List targets**) for grilling round 1.
 

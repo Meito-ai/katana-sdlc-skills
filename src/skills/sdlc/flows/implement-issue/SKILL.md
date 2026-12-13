@@ -75,8 +75,8 @@ lowercase key unless **PR link** parses it from branch name).
 Read `Knowledge base:` from the katana block (else `docs/`; if none, continue and note in PR), and
 read implementation commands via `node <skill-dir>/scripts/repo-facts.mjs read` (fallback
 `AGENTS.md`/`CLAUDE.md`): `Checks:` (lint, typecheck, build, tests and single-test command),
-`E2E:`, `Mutation:`, `Verification:` (passes `verification-map` to `verify-change` when set and not
-`none`), and `Formal model:` (overrides TLA+). Fill any missing configured checks per
+`E2E:`, `Mutation:`, `Verification:` (passes `verification-map` to `build-issue`, `verify-change` and
+`review-change` when set and not `none`), and `Formal model:` (overrides TLA+). Fill any missing configured checks per
 [repo-facts.md](repo-facts.md) while keeping any existing `Verification:` line.
 
 ## 5. Settle design
@@ -110,8 +110,8 @@ duplicates in this run's `design`. Pass the rest as `approved-adrs` on every bui
 Recheck before retrying so a partial build cannot commit the same decision twice.
 
 Run `build-issue` with inline `issue`, `checks`, `prd`, `design` (if approved in step 5), `adrs`,
-`adr-conventions` (if repo keeps ADRs), `knowledge-base` (if present), `base`, `decisions` and
-`output=<run>/build-0.md`:
+`adr-conventions` (if repo keeps ADRs), `knowledge-base` (if present), `verification-map` (when
+configured), `base`, `decisions` and `output=<run>/build-0.md`:
 
 - `decision needed`: [back to the gate](design-gate.md#back-to-the-gate) with that choice only, append
   answer to `decisions`, rerun (resumes from commits).
@@ -137,7 +137,7 @@ reuses the scripted results. For missing or stale results, use the [fallback](fi
    PRD and ADRs), `checks-report`, `verification-map` (when configured), `output=<run>/verification-<n>.md`, and
    `evidence=<run>/evidence-<n>/`. Complete the scenario results for this SHA during this round.
 2. Run `review-change` with `base`, that `verification`, `issue`, `prd`, `adrs`, `standards`,
-   any known `contracts`, `output=<run>/review-change-<n>.md` and `coverage=<run>/coverage-<n>.md`.
+   `verification-map` (when configured), any known `contracts`, `output=<run>/review-change-<n>.md` and `coverage=<run>/coverage-<n>.md`.
 3. Check returned report stamps against HEAD and parse the ledger with
    `node <review-change dir>/scripts/ledger.mjs parse --input <path>`. Save results and attempts in
    `<run>/attempts.md`, run `node <skill-dir>/scripts/rounds.mjs complete <run> <n> <verified-sha>`,

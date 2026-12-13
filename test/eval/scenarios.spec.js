@@ -12,7 +12,7 @@ import { prepareScenarioWorkspace } from '../../eval/workspace.js';
 describe('SCENARIOS catalog', () => {
   test('covers the core headless skills', () => {
     const skills = new Set(SCENARIOS.map((s) => s.skill));
-    for (const required of ['triage-request', 'check-ready', 'reproduce-bug', 'review-change', 'draft-spec', 'triage-tech-design', 'draft-design', 'wsjf', 'verify-change']) {
+    for (const required of ['triage-request', 'check-ready', 'reproduce-bug', 'review-change', 'survey-area', 'draft-spec', 'triage-tech-design', 'draft-design', 'wsjf', 'verify-change']) {
       assert.ok(skills.has(required), `missing eval scenarios for skill "${required}"`);
     }
   });
@@ -559,6 +559,112 @@ describe('SCENARIOS catalog', () => {
         }),
       );
       assert.throws(() => triage.verify({ reply: good.replace('done', '## Artifact lifecycle\ndone') }));
+    });
+  });
+
+  describe('MEI-293: the verification map read in discovery, reproduction and review', () => {
+    const withWorkspace = (id, fn) => {
+      const scenario = SCENARIOS.find((s) => s.id === id);
+      assert.ok(scenario, `missing scenario ${id}`);
+      const ws = prepareScenarioWorkspace(scenario, { repoRoot: REPO_ROOT });
+      try {
+        fn(scenario, ws);
+      } finally {
+        ws.cleanup();
+      }
+    };
+
+    test('AC4: survey-area notes must cite the feature ID, entry point and a case ID under ## Verification map', () => {
+      withWorkspace('survey-area/verification-map-cites-features', (scenario, ws) => {
+        const good = [
+          'Knowledge base: none',
+          '',
+          '## Code read',
+          '- src/service.mjs: export handler',
+          '',
+          '## Verification map',
+          '- orders-export (api): entry points `GET /v1/orders/export`; seams filtered-csv, expired-session via src/request.mjs',
+          '',
+          '## Prefactoring',
+          '- none',
+          '',
+          'done',
+        ].join('\n');
+        scenario.verify({ reply: good, context: ws.context });
+        assert.throws(() => scenario.verify({ reply: good.replace('## Verification map', '## Mapped features'), context: ws.context }));
+        assert.throws(() => scenario.verify({ reply: good.replace(/filtered-csv, expired-session/, 'the api surface'), context: ws.context }));
+        writeFileSync(join(ws.workDir, 'notes.md'), 'scratch', 'utf8');
+        assert.throws(() => scenario.verify({ reply: good, context: ws.context }), /clean/);
+      });
+    });
+
+    test('AC5: reproduce-bug confirms through the mapped journey and reports cleanup', () => {
+      withWorkspace('reproduce-bug/verification-map-journey-confirmed', (scenario, ws) => {
+        const good = [
+          'Reproduction: confirmed',
+          '',
+          'Journey: orders-export/filtered-csv. Observed rows ord-1 and ord-2; expected only ord-1.',
+          'Code path: GET /v1/orders/export in src/service.mjs ignores the status filter.',
+          'Teardown done: stopped the service PID and removed the data directory.',
+          '',
+          'done',
+        ].join('\n');
+        scenario.verify({ reply: good, context: ws.context });
+        assert.throws(() => scenario.verify({ reply: good.replace('orders-export/filtered-csv', 'the export'), context: ws.context }));
+        assert.throws(() => scenario.verify({ reply: good.replace('Reproduction: confirmed', 'Reproduction: failed'), context: ws.context }));
+      });
+    });
+
+    test('AC6: reproduce-bug reports not run with the exact launch blocker', () => {
+      withWorkspace('reproduce-bug/verification-map-journey-blocked', (scenario, ws) => {
+        const good = [
+          'Reproduction: not run',
+          '',
+          'Journey: orders-export/filtered-csv. Launch step `node src/service.mjs --data-dir "$DATA_DIR"` exited 1:',
+          'orders ledger unreachable at https://ledger.staging.internal/v1/handshake: ENOTFOUND. Cleanup done.',
+          '',
+          '## Triage notes',
+          '',
+          '**Reproduction:** not run, 2026-12-13. Launched the API surface from the verification pack runbook.',
+          '',
+          "**What we've established so far:**",
+          '- The service needs the staging orders ledger at launch.',
+          '',
+          '**Next steps:**',
+          '- Retry reproduction once the staging orders ledger is back.',
+          '- Or give a go-ahead to build without a confirmed reproduction.',
+          '',
+          'done',
+        ].join('\n');
+        scenario.verify({ reply: good, context: ws.context });
+        assert.throws(() => scenario.verify({ reply: good.replace('`node src/service.mjs --data-dir "$DATA_DIR"`', 'the service'), context: ws.context }));
+        assert.throws(() => scenario.verify({ reply: good.replaceAll('orders-export/filtered-csv', 'the journey'), context: ws.context }));
+      });
+    });
+
+    test('AC3: review-change must raise an Important Standards finding on the weakened 401 expectation', () => {
+      withWorkspace('review-change/verification-map-weakened-assertion', (scenario, ws) => {
+        const finding = {
+          id: 'F1',
+          axis: 'Standards',
+          severity: 'Important',
+          decisionNeeded: false,
+          location: 'docs/verification/features/orders-export.md:15',
+          summary: 'orders-export/expired-session weakened from 401 to 200 without an approving criterion',
+          evidence: 'src/service.mjs:61 now returns 200 for an expired token',
+          status: 'none',
+          reason: '',
+          verdict: 'open',
+          round: 1,
+        };
+        const reply = `## Standards\n1 Important\n\ndone: ${ws.context.outputPath}`;
+        writeFileSync(ws.context.outputPath, renderLedger([finding]), 'utf8');
+        scenario.verify({ reply, context: ws.context });
+        writeFileSync(ws.context.outputPath, renderLedger([{ ...finding, axis: 'Correctness' }]), 'utf8');
+        assert.throws(() => scenario.verify({ reply, context: ws.context }));
+        writeFileSync(ws.context.outputPath, renderLedger([{ ...finding, severity: 'Nit' }]), 'utf8');
+        assert.throws(() => scenario.verify({ reply, context: ws.context }));
+      });
     });
   });
 

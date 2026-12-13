@@ -32,11 +32,14 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 <!-- atomic-contracts:start -->
 
 ## [`survey-area`](../src/skills/sdlc/atomic/survey-area)
-<!-- stamp: 4fa1c9522ed6 -->
+<!-- stamp: 8f336f12a571 -->
 
 - **Inputs** · Pass the **`item`** with its context. Supply a `knowledge-base` file or directory
-  for vocabulary and decisions, and `expected` to search for existing behavior.
+  for vocabulary and decisions, and `expected` to search for existing behavior. Supply a
+  `verification-map` path (resolved by the caller) to read the verification pack.
 - **Output** · Area notes identify relevant code, tests, decisions and possible preparatory changes.
+  With a pack, a `## Verification map` section cites the relevant feature IDs, their entry points and
+  testing seams, or says none is relevant; an unreadable pack is noted, not blocked on.
   They return inline with `done`. Supply `output` to also save them and receive `done: <output>`.
 - **Blocked** · An empty `item`.
 - **Credit** · Adapted from `triage` in `mattpocock/skills` (MIT).
@@ -58,17 +61,20 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Credit** · Adapted from `triage` in `mattpocock/skills` (MIT).
 
 ## [`reproduce-bug`](../src/skills/sdlc/atomic/reproduce-bug)
-<!-- stamp: e10ff4992244 -->
+<!-- stamp: b66d8ec3e81d -->
 
 - **Inputs** · Give a **`restatement`** with steps, expected and actual behavior and environment.
-  Add `area-notes` and `decisions` for findings or answers from earlier attempts.
+  Add `area-notes` and `decisions` for findings or answers from earlier attempts. With a
+  `verification-map` path (resolved by the caller), it reproduces through the matching mapped
+  journey: the runbook's launch, doctor, seeding and authentication, then the closest case.
 - **Output** · The inline report starts with `Reproduction: confirmed`, `Reproduction: not run`
-  (a required service, account, credential or data set is unreachable, naming it and the error),
+  (a required service, account, credential or data set is unreachable, or a mapped journey's step
+  cannot run, naming it, the command and the error),
   `Reproduction: failed` (steps ran successfully without the bug) or `Reproduction: insufficient detail`
   (steps could not run). Every non-`confirmed` outcome includes triage notes (`not run` asks nothing
   about the outage and names retry and go-ahead as next steps). Supply `output` for a report copy and
-  `triage-notes` for a notes copy when present. Ends `done: <output>` with `output`,
-  otherwise `done`, for every outcome.
+  `triage-notes` for a notes copy when present. A mapped run names `Journey: <feature>/<case>` and
+  reports after teardown. Ends `done: <output>` with `output`, otherwise `done`, for every outcome.
 - **Credit** · Adapted from `triage` in `mattpocock/skills` (MIT).
 
 ## [`check-ready`](../src/skills/sdlc/atomic/check-ready)
@@ -197,18 +203,23 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Credit** · Adapted from `to-tickets` in `mattpocock/skills` (MIT).
 
 ## [`build-issue`](../src/skills/sdlc/atomic/build-issue)
-<!-- stamp: 291dea40dbd8 -->
+<!-- stamp: f95afa27f819 -->
 
 - **Inputs** · Supply the approved **`issue`** and **`checks`** (required lint, typecheck, build and test commands, plus
   the single-file test command for development). Add `prd`, `design`, accepted `adrs` paths and `decisions`. An
   `adr-conventions` file enables pre-code ADR commits, including `approved-adrs` and approved
   proposals in the design. A `knowledge-base` path enables post-build docs, compared with `base`
-  (default branch if omitted). Pass a `verification` report path to fix failed checks or demonstrated scenario defects first.
+  (default branch if omitted). A `verification-map` path (the caller resolves `Verification:`;
+  `none` or absent means no pack) enables pack upkeep with or without a knowledge base: touched
+  feature files are updated, a new user-facing feature gets its feature file and index row, the
+  copied `check-pack-index.mjs` must add no finding, and an assertion changes only where a criterion
+  or decision approves it. Pass a `verification` report path to fix failed checks or demonstrated scenario defects first.
 - **Output** · The build report stamps the full clean HEAD SHA and records commands, exit codes, criteria,
   commits and routine choices. Each is recorded with its prior art as a `Decided:` commit trailer, so a rerun
   reports earlier ones too. Returns inline with `done` or writes the report instead
-  with `done: <output>` when given `output`. Code and tests, ADRs and documentation go into
-  separate commits.
+  with `done: <output>` when given `output`. Code and tests, ADRs, documentation and the
+  verification pack go into separate commits, the pack's before the final checks, and the report's
+  Docs line lists each pack file.
 - **Decision** · Which significant choice, design change or unsettled question does the build
   need answered, or what behaviour could not be reproduced when a go-ahead bug's regression test
   passes before any fix? A routine seam the issue doesn't list is decided without asking.
@@ -266,12 +277,16 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   `checks report is stale`.
 
 ## [`review-change`](../src/skills/sdlc/atomic/review-change)
-<!-- stamp: ec6415b4a3e0 -->
+<!-- stamp: 8b290901500b -->
 
 - **Inputs** · Supply **`base`** and a **`verification`** report file stamped with `HEAD`.
   Pass `issue` or `prd` for a spec review (skipped without either), and paths to `adrs` and
   `standards` for the standards review. Optionally supply `contracts` inline or by file with named
-  repositories and refs. The Correctness axis checks shared contracts and validates incompatibilities. For re-review, supply the previous commit as `since`
+  repositories and refs. The Correctness axis checks shared contracts and validates incompatibilities.
+  Pass `verification-map` (resolved by the caller) to make the pack a standard: the Standards
+  reviewer compares it at `base` and `HEAD` and raises an Important finding naming the behaviour and
+  its source for a changed user-facing surface whose coverage is missing, stale or weakened without
+  an approving criterion, ADR or decision. For re-review, supply the previous commit as `since`
   and the previous **addressed** `ledger` file. The ledger is required with `since`.
   At `since` equal to `HEAD`, there is no new diff review. Prior findings and current evidence and
   cross-repo coverage still get checked.

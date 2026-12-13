@@ -37,7 +37,8 @@ Keep short results inline in context (report, sources, restatement, area notes, 
 file ports (`draft-spec` `output`/`design`, `wsjf` files). Triage notes persist in the tracker for resume.
 
 Shared values when held: `restatement`, `area-notes`, `reproduction`, `sources`, `knowledge-base`,
-`label-map` (from `AGENTS.md`/`CLAUDE.md` or KB). Default routing: `done` advances; `blocked: <reason>`
+`label-map` (from `AGENTS.md`/`CLAUDE.md` or KB), `verification-map` (the `Verification:` line under `### Implementation` in the katana block of
+`AGENTS.md`, else `CLAUDE.md`; unset or `none` leaves it out and the steps run as without it). Default routing: `done` advances; `blocked: <reason>`
 stops and reports. `decisions` holds `<question> -> <answer> (<who answered>)` lines (including any handed
 on from `intake` or `build-up-spec`).
 
@@ -63,13 +64,14 @@ Restate as a bug per [restate.md](restate.md) (routes features per its rules).
 
 Locate KB (`Knowledge base:` -> `AGENTS.md`/`CLAUDE.md` -> `docs/` -> none, noting absence in report). Skip
 `survey-area` if caller handed on `area-notes`; otherwise run `survey-area` (`item`=restatement,
-`expected`=expected behaviour). **Search** open issues (`Backlog:` target or all targets, excluding current
+`expected`=expected behaviour, `verification-map` when set). **Search** open issues (`Backlog:` target or all targets, excluding current
 item) for duplicates; handle duplicates and `## Already works` matches per [matches.md](matches.md). Done
 when `survey-area` ends `done` and every match is handled.
 
 ## 4. Reproduce
 
-Run `reproduce-bug` (`restatement`, `area-notes`, `decisions`) and route on line 1:
+Run `reproduce-bug` (`restatement`, `area-notes`, `decisions`, `verification-map` when set) and route on
+line 1:
 - `Reproduction: confirmed`: change `(provisional)` to `(reproduce-bug)` on `Does the requester want an
   answer or a change?` and `Does this report something broken or ask for something new?` in `decisions`; go
   to step 5.

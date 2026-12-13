@@ -20,6 +20,10 @@ Each input that holds text takes it inline or as the path of a file holding it.
 - **`restatement`** (required): the bug's restatement, from its caller: steps, expected, actual and
   environment.
 - **`area-notes`** (optional): the area notes `survey-area` returned: the code and tests in the area.
+- **`verification-map`** (optional): the path of the repo's verification pack directory, as the
+  caller resolved it: a `README.md` runbook per surface with a `## Feature Index` table, and one
+  `features/<id>.md` per feature naming its entry points, source paths, shared dependencies and
+  `## Cases`. Absent or `none` means no pack.
 - **`decisions`** (optional): the settled answers, one `<question> -> <answer> (<who answered>)` line
   each. Details supplied since the report count as sourced, and facts an earlier round of triage notes
   established stay established. Read as published Markdown: unwrap one code fence, and ignore a
@@ -52,13 +56,23 @@ Ends with exactly one result, as the last line of its reply.
 
 ### 1. Reproduce
 
+With `verification-map`, read its runbook and the feature whose entry points or source paths match the
+reported path (the area notes may name it). When one matches, reproduce through its journey: the
+surface's launch from isolated data, doctor, seeding and authentication, then the closest case's
+driving steps with the report's inputs, comparing what shows with the report's expected behaviour. Data
+and profiles go in the temporary directory. If a step cannot run (the doctor fails, a prerequisite or
+credential source is missing, the harness cannot drive the surface), record the step, the command and
+its error as the exact blocker; reproduce the cheapest other way only when that still exercises the
+reported path, and otherwise the outcome is `not run` with that blocker. With no pack or no match:
+
 Follow the steps the cheapest way that still exercises the reported path: run the command, call the
 public interface from a scratch script or a throwaway test, query the data. Every scratch file goes in
 the temporary directory. Record what was run, in which environment, and what came out.
 
 ### 2. Clean up
 
-Delete the temporary directory, and anything else the run created. `git status --porcelain` shows the
+Stop only the processes the run started, following the runbook's teardown when a journey ran, then
+delete the temporary directory and anything else the run created. `git status --porcelain` shows the
 same as before the run.
 
 ### 3. Return
@@ -74,8 +88,12 @@ The first line names the outcome: `Reproduction: confirmed`, `Reproduction: not 
 
 - **Confirmed**: the observed output against the expected one, and the **code path**: the entry point
   and the interface where the wrong behaviour first shows.
-- **Not run**: a service, account, credential or data set the reproduction needs is unreachable. Name
-  the unreachable system and the error seen.
+- **Not run**: a service, account, credential or data set the reproduction needs is unreachable, or a
+  mapped journey's step cannot run. Name the unreachable system or the step and command, and the
+  error seen.
+
+When a mapped journey ran, name its feature and case IDs (`Journey: <feature-id>/<case-id>`) and say
+the cleanup was done.
 - **Insufficient detail**: the steps can't be run as written. Each missing fact.
 - **Failed**: the steps ran and behaved correctly. What was tried, and where.
 

@@ -288,11 +288,11 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 
 - **[`intake`](./src/skills/sdlc/flows/intake)** <!-- stamp: e9e67eccdf4c --> Flow · Answers a question, records a duplicate or hands a change to the right flow.
   Needs `survey-area`, `check-ready`, `triage-request` and `issue-tracker`, then `build-up-spec`, `bug-intake`, `slice-spec` or `implement-issue` for that route. Adapted from `warpdotdev/warp-factory-examples` (MIT).
-- **[`survey-area`](./src/skills/sdlc/atomic/survey-area)** <!-- stamp: 4fa1c9522ed6 --> [Atomic](./docs/atomic-skills.md#survey-area) · Finds relevant code, tests and past decisions and returns reusable notes.
+- **[`survey-area`](./src/skills/sdlc/atomic/survey-area)** <!-- stamp: 8f336f12a571 --> [Atomic](./docs/atomic-skills.md#survey-area) · Finds relevant code, tests, past decisions and mapped verification features and returns reusable notes.
 - **[`triage-request`](./src/skills/sdlc/atomic/triage-request)** <!-- stamp: edaafdbedd45 --> [Atomic](./docs/atomic-skills.md#triage-request) · Compares the request with code and possible duplicates and returns a route with evidence.
 - **[`bug-intake`](./src/skills/sdlc/flows/bug-intake)** <!-- stamp: f984c3183bb8 --> Flow · Publishes a reproduced or go-ahead bug issue, or collects missing facts in one inquiry.
   Needs `survey-area`, `reproduce-bug`, `draft-spec`, `draft-design`, `wsjf`, `check-ready` and `issue-tracker`. Can hand ideas to `build-up-spec`. Adapted from `mattpocock/skills` (MIT).
-- **[`reproduce-bug`](./src/skills/sdlc/atomic/reproduce-bug)** <!-- stamp: e10ff4992244 --> [Atomic](./docs/atomic-skills.md#reproduce-bug) · Runs the reported steps and returns evidence, an unreachable-environment report, or gaps for the reporter.
+- **[`reproduce-bug`](./src/skills/sdlc/atomic/reproduce-bug)** <!-- stamp: b66d8ec3e81d --> [Atomic](./docs/atomic-skills.md#reproduce-bug) · Runs the reported steps, through the mapped journey when a verification pack is passed, and returns evidence, an unreachable-environment or exact-blocker report, or gaps for the reporter.
 
 ### Specify and prioritize
 
@@ -314,12 +314,12 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 - **[`implement-issue`](./src/skills/sdlc/flows/implement-issue)** <!-- stamp: ca232740583e --> Flow · Builds a clean commit, dispatches independent verification and opens a draft after at most three fix cycles.
   Needs `check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`, `open-pr` and `issue-tracker`. Can use `bare-clone-workflow` and `visual-pr`. Adapted from `mattpocock/skills` (MIT).
 - **[`check-ready`](./src/skills/sdlc/atomic/check-ready)** <!-- stamp: 29cfc476ec67 --> [Atomic](./docs/atomic-skills.md#check-ready) · Identifies what can be built now or names the first blocker.
-- **[`build-issue`](./src/skills/sdlc/atomic/build-issue)** <!-- stamp: 291dea40dbd8 --> [Atomic](./docs/atomic-skills.md#build-issue) · Tests the criteria, decides routine seams the issue doesn't list, commits the implementation and reports the checks.
+- **[`build-issue`](./src/skills/sdlc/atomic/build-issue)** <!-- stamp: f95afa27f819 --> [Atomic](./docs/atomic-skills.md#build-issue) · Tests the criteria, decides routine seams the issue doesn't list, commits the implementation and any verification pack updates, and reports the checks.
 - **[`verify-change`](./src/skills/sdlc/atomic/verify-change)** <!-- stamp: 7f502bed3b9d --> [Atomic](./docs/atomic-skills.md#verify-change) · Records check results, optional end-to-end evidence, or ticketless verification pack feature runs against one commit, holding a change to the base map's expectations unless an approved source authorizes the change.
 
 ### Review and publish
 
-- **[`review-change`](./src/skills/sdlc/atomic/review-change)** <!-- stamp: ec6415b4a3e0 --> [Atomic](./docs/atomic-skills.md#review-change) · Reviews the diff from several angles and writes a findings ledger.
+- **[`review-change`](./src/skills/sdlc/atomic/review-change)** <!-- stamp: 8b290901500b --> [Atomic](./docs/atomic-skills.md#review-change) · Reviews the diff from several angles, holding it to the verification pack when passed, and writes a findings ledger.
 - **[`address-findings`](./src/skills/sdlc/atomic/address-findings)** <!-- stamp: cea8f7c2370e --> [Atomic](./docs/atomic-skills.md#address-findings) · Fixes, answers or escalates each open finding and returns an updated ledger.
 - **[`open-pr`](./src/skills/sdlc/atomic/open-pr)** <!-- stamp: 7400c75cd20c --> [Atomic](./docs/atomic-skills.md#open-pr) · Opens or updates a pull or merge request, or writes just the description.
 - **[`visual-pr`](./src/skills/sdlc/atomic/visual-pr)** <!-- stamp: d144dead02ff --> [Atomic](./docs/atomic-skills.md#visual-pr) · Adds a visual summary stamped with the branch head to a GitHub PR or a local file.

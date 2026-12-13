@@ -27,7 +27,9 @@ grounding reports) and pass every held input inline to each skill. Use a scratch
 early stops) only for file ports: `<tmp>/breakdown.md`, `<tmp>/ticket-<n>.md`, `<tmp>/design-<n>/`, and
 `wsjf` JSON files.
 
-Shared values when held: `area-notes`, `knowledge-base`, `label-map` (from `AGENTS.md`/`CLAUDE.md` or KB).
+Shared values when held: `area-notes`, `knowledge-base`, `label-map` (from `AGENTS.md`/`CLAUDE.md` or KB),
+`verification-map` (the `Verification:` line under `### Implementation` in the katana block of
+`AGENTS.md`, else `CLAUDE.md`; unset or `none` leaves it out and the steps run as without it).
 Default routing: `done` advances; `blocked: <reason>` stops and reports. `decisions` holds
 `<question> -> <answer> (<who answered>)` lines (caller's + quiz edits).
 
@@ -45,7 +47,8 @@ tickets beside them). Done when design is agreed and card, PRD, and children are
 ## 2. Survey area
 
 Skip if caller handed on `area-notes`. Otherwise locate KB (`Knowledge base:` -> `AGENTS.md`/`CLAUDE.md`
--> `docs/` -> none, noting absence in report) and run `survey-area` (`item`=card).
+-> `docs/` -> none, noting absence in report) and run `survey-area` (`item`=card,
+`verification-map` when set).
 
 ## 3. Draft breakdown
 
