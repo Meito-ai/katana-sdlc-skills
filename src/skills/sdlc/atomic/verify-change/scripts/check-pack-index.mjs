@@ -198,7 +198,12 @@ function collectMarkdownFiles(dir, baseDir) {
 function checkRelativeLinks(filePath, packRoot, skipRange) {
   const findings = [];
   const relSource = toPosix(relative(packRoot, filePath));
-  const rawText = readFileSync(filePath, 'utf8');
+  let rawText;
+  try {
+    rawText = readFileSync(filePath, 'utf8');
+  } catch (err) {
+    return [`unreadable file (${relSource}): ${err.code ?? err.message}`];
+  }
   const selfSlugs = headingSlugs(rawText);
   const sourceDir = dirname(filePath);
 

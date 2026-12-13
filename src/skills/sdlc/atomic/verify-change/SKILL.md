@@ -16,15 +16,17 @@ Write a report for one committed change. The report records outcomes for the cal
   `features`, `output`, and `evidence`.
 - **`criteria`** (optional; required with `evidence` in `combined` and `e2e-only`, forbidden in
   `features-only`): inline text or file path with one criterion per list item, each starting with
-  its ID (e.g. `AC1`).
+  its ID (e.g. `AC1` or `AC1 (R10)`).
 - **`verification-map`** (optional): path to a verification pack directory following
   [pack-contract.md](pack-contract.md). Wins over the `Verification:` line under
   `### Implementation` in the katana block of `AGENTS.md` / `CLAUDE.md`. Absent or `none` means no
-  pack.
+  pack. In `combined` and `e2e-only` with `evidence`, a resolved pack drives user-visible criteria
+  and affected existing journeys; absent or `none` leaves no-pack behavior unchanged.
 - **`features`** (optional; nonempty selection required in `features-only`, forbidden in other modes):
   comma-separated feature IDs from the pack index, or `all`. Omitting `features` or passing an empty
   selection in `features-only` ends `blocked: invalid mode`.
-- **`base`** (optional): ref for the mutation diff, defaulting to the repo's default branch.
+- **`base`** (optional): ref for the mutation diff and verification-map regression diff, defaulting
+  to the repo's default branch.
 - **`checks-report`** (optional; forbidden in `features-only`): path of a previous scripted
   verification report. In combined mode, reuse current results and run only missing or stale
   commands. In E2E-only mode, include the scripted results verbatim if the report is current and
@@ -59,6 +61,7 @@ Ends with exactly one result, as the last line of its reply.
     an omitted or empty `features` selection, or given `criteria`, `checks-report`, or
     `previous-evidence`.
   - `unknown feature <id>`: a requested ID in `features` is absent from the pack index.
+  - `invalid base <ref>`: the supplied `base` ref does not resolve to a merge-base with HEAD.
   - `missing Checks line`: no nonempty `Checks:` in combined mode.
   - `uncommitted changes`: working tree is dirty outside caller ports at entry, or HEAD or the
     working tree changed during verification.
@@ -139,6 +142,10 @@ Evidence: off | <evidence>
 | AC4 | fail | <observed mismatch and artifact> |
 | Feature: orders-export/expired-session | evidence | HTTP 401 · `<evidence>/orders-export--expired-session.txt` |
 ```
+
+When a verification pack is configured in `combined` or `e2e-only` with `evidence`, follow the
+pack header, single-table `## Evidence`, and row traceability rules in [evidence.md](evidence.md).
+Without a pack, keep the no-pack report format unchanged.
 
 Write one command per row, escape literal pipes as `\|`, and omit the failures subsection when empty.
 Without configured mutation use `Surviving mutants: not recorded`. With failed mutation execution

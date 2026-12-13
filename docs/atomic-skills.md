@@ -219,28 +219,39 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   at `^1.3.2`. Adapted from `implement` in `mattpocock/skills` (MIT).
 
 ## [`verify-change`](../src/skills/sdlc/atomic/verify-change)
-<!-- stamp: 8614724bdbb2 -->
+<!-- stamp: a918371bc46f -->
 
 - **Inputs** · `mode` defaults to `combined`. It requires the host's `Checks:` and runs any
-  configured `Mutation:`; `base` sets the mutation diff and defaults to the repo's default branch.
-  Pass a `checks-report` path to reuse matching commands at clean HEAD. Stale or missing results
-  are run in combined mode. `mode=e2e-only` requires inline or file `criteria`, with an ID such as
-  `AC1` per item, and an `evidence` directory. This mode runs no scripted checks or mutation testing
-  and can carry results from a current clean `checks-report`. Both modes collect E2E when given
-  `evidence` and `criteria`. `previous-evidence` is a prior report path allowed only with evidence enabled.
+  configured `Mutation:`; `base` sets the mutation diff and verification-map regression diff,
+  defaulting to the repo's default branch. Pass a `checks-report` path to reuse matching commands
+  at clean HEAD. Stale or missing results are run in combined mode. `mode=e2e-only` requires inline
+  or file `criteria`, with an ID such as `AC1` or `AC1 (R10)` per item, and an `evidence`
+  directory. This mode runs no scripted checks or mutation testing and can carry results from a
+  current clean `checks-report`. Both modes collect E2E when given `evidence` and `criteria`,
+  resolving an explicit `verification-map` or the `Verification:` line under `### Implementation`
+  in the katana block of `AGENTS.md` / `CLAUDE.md` (absent or `none` leaves no-pack behavior
+  unchanged). When a pack resolves, `verify-change` exercises each user-visible criterion through
+  its matching case (falling back to direct or scripted driving when unmatched) and drives affected
+  existing feature cases whose entry points, source paths, or shared dependencies the diff touches.
+  If a configured pack is unreadable, it records a `gap` row for the missing pack coverage and still
+  exercises every criterion via fallback. `previous-evidence` is a prior report path allowed only
+  with evidence enabled; rechecks rerun prior failures, gaps, and any case whose expectation,
+  recipe, dependencies, relevant code, environment, or artifact changed or cannot be confirmed.
   `mode=features-only` runs selected verification pack features without `criteria`, scripted checks
   or mutation testing (forbids `criteria`, `checks-report` and `previous-evidence`). It requires a
-  readable pack (resolved from explicit `verification-map`, else the `Verification:` line under
-  `### Implementation` in the katana block of `AGENTS.md` / `CLAUDE.md`; absent or `none` means no
-  pack), a nonempty `features` selection (comma-separated feature IDs or `all`), `output` and
-  `evidence`. `features` is forbidden outside `features-only`.
+  readable pack, a nonempty `features` selection (comma-separated feature IDs or `all`), `output`
+  and `evidence`. `features` is forbidden outside `features-only`.
 - **Outputs** · Required **`output`** holds the full SHA and observed results for the selected mode.
   Optional **`evidence`** (required in `e2e-only` and `features-only`) holds browser, computer-use
-  or equivalent scripted artifacts outside the checkout. Each criterion or `Feature: <feature-id>/<case-id>`
-  case is demonstrated (`evidence`), failed (`fail`), unchecked with an obstacle (`gap`), or internal
-  (`not user-visible`). Results including failures and gaps end `done: <output>`. No decision result.
+  or equivalent scripted artifacts outside the checkout. Each criterion (`AC<n> (R<m>)` or `AC<n>`)
+  or regression case (`Feature: <feature-id>/<case-id>`) is recorded in `## Evidence` (no separate
+  features table) as `evidence`, `fail`, `gap`, or `not user-visible`, citing feature/case IDs,
+  selection reasons, observed outcomes, artifact or gap reasons, and verified commit (with
+  `Verification pack:` and `Base SHA:` recorded above the table when a pack resolves). Invariant-derived
+  criteria cite their property tests or scripted results and never record `evidence` from a bounded
+  model result alone. Results including failures and gaps end `done: <output>`. No decision result.
 - **Blocked** · Missing bindings, colliding ports, `invalid mode`, `unknown feature <id>`,
-  `missing Checks line` in combined mode, `uncommitted changes` or an E2E-only
+  `invalid base <ref>`, `missing Checks line` in combined mode, `uncommitted changes` or an E2E-only
   `checks report is stale`.
 
 ## [`review-change`](../src/skills/sdlc/atomic/review-change)

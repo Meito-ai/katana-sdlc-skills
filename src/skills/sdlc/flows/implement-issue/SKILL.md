@@ -30,9 +30,9 @@ Pass session inputs inline in context (issue, PRD, criteria, blockers, approved 
 `decisions` as `<question> -> <answer> (<who answered>)` lines). Use the branch-scoped [Run folder](#run-folder)
 `<run>` only for durable ports: design model, per-round verification and ledger files, and PR description.
 
-Shared values when present: `base`, `checks` (`Checks:`), `adrs` (accepted ADRs, plus branch-proposed ADRs
-for review/address), `standards` (`AGENTS.md`/`CLAUDE.md` + named standards/DoD), `label-map`,
-`knowledge-base`, `tool` (`Formal model:`).
+Shared values when present: `base`, `checks` (`Checks:`), `verification-map` (`Verification:`), `adrs`
+(accepted ADRs, plus branch-proposed ADRs for review/address), `standards` (`AGENTS.md`/`CLAUDE.md` +
+named standards/DoD), `label-map`, `knowledge-base`, `tool` (`Formal model:`).
 
 Default routing: `done` advances; `blocked: <reason>` stops and reports. Apart from `blocked` and missing
 skills, stop only at [the design gate](design-gate.md); invoking this flow authorizes push and PR.
@@ -72,9 +72,12 @@ lowercase key unless **PR link** parses it from branch name).
 
 ## 4. Repo facts
 
-Read from the katana block (fallback `AGENTS.md`/`CLAUDE.md`): `Knowledge base:` (else `docs/`; if none,
-continue and note in PR), `Checks:` (lint, typecheck, build, tests and single-test command), `E2E:`, `Mutation:`, and
-`Formal model:` (overrides TLA+). Fill any missing configured checks per [repo-facts.md](repo-facts.md).
+Read `Knowledge base:` from the katana block (else `docs/`; if none, continue and note in PR), and
+read implementation commands via `node <skill-dir>/scripts/repo-facts.mjs read` (fallback
+`AGENTS.md`/`CLAUDE.md`): `Checks:` (lint, typecheck, build, tests and single-test command),
+`E2E:`, `Mutation:`, `Verification:` (passes `verification-map` to `verify-change` when set and not
+`none`), and `Formal model:` (overrides TLA+). Fill any missing configured checks per
+[repo-facts.md](repo-facts.md) while keeping any existing `Verification:` line.
 
 ## 5. Settle design
 
@@ -131,18 +134,21 @@ If fresh context is unavailable, stop and report it. The verifier confirms the p
 reuses the scripted results. For missing or stale results, use the [fallback](fix-rounds.md#stale-or-missing-checks).
 
 1. Run `verify-change` with `mode=e2e-only`, `base`, `criteria`, `checks-report`,
-   `output=<run>/verification-<n>.md`, and `evidence=<run>/evidence-<n>/`. Complete the scenario
-   results for this SHA during this round.
+   `verification-map` (when configured), `output=<run>/verification-<n>.md`, and
+   `evidence=<run>/evidence-<n>/`. Complete the scenario results for this SHA during this round.
 2. Run `review-change` with `base`, that `verification`, `issue`, `prd`, `adrs`, `standards`,
    any known `contracts`, `output=<run>/review-change-<n>.md` and `coverage=<run>/coverage-<n>.md`.
 3. Check returned report stamps against HEAD and parse the ledger with
    `node <review-change dir>/scripts/ledger.mjs parse --input <path>`. Save results and attempts in
-   `<run>/attempts.md`, then run `node <skill-dir>/scripts/rounds.mjs complete <run> <n> <verified-sha>`.
-   Evidence gaps alone allow a draft. Failed checks, scenario or contract failures, or open
-   Important or decision-needed findings start a [fix cycle](fix-rounds.md#fix-within-a-cycle) if
-   budget remains. After three cycles, stop before publishing and report open findings, prior
-   attempts and the latest commit. If checks fail before review, use the
-   [incomplete-round branch](fix-rounds.md#incomplete-round).
+   `<run>/attempts.md`, run `node <skill-dir>/scripts/rounds.mjs complete <run> <n> <verified-sha>`,
+   then decide the route with `node <skill-dir>/scripts/rounds.mjs route <run> --verification <run>/verification-<n>.md --ledger <run>/review-change-<n>.md --coverage <run>/coverage-<n>.md`
+   (omit `--coverage` when no cross-repo coverage file was produced). Evidence gaps alone allow a
+   draft (reaching `open-pr`, whose `evidence-risk.mjs` names each gap in the draft warning). Failed
+   checks, failed mutation runs, any `fail` row in `## Evidence` (criterion or mapped `Feature:`
+   case), contract failures, or open Important or decision-needed findings start a
+   [fix cycle](fix-rounds.md#fix-within-a-cycle) if budget remains. After three cycles, stop before
+   publishing and report open findings, prior attempts and the latest commit. If checks fail before
+   review, use the [incomplete-round branch](fix-rounds.md#incomplete-round).
 
 ## 9. Open PR
 

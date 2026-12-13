@@ -30,12 +30,14 @@ is active, resume it in place.
    Run its ownership check (using the latest reviewed ledger as `--before`):
    `node <review-change dir>/scripts/ledger.mjs check --before <prior-ledger> --after <addressed> --by implementer`.
    The full checks run on the final fix commit at handoff.
-2. For failed scripted checks or scenarios, run step 6 with `verification` pointing to the report
-   that recorded the failure (scripted report when verification stopped before E2E). Write
-   `output=<run>/build-<n>.md` within this same cycle. Resolve new design decisions through the gate.
-   Without a previous review ledger, the verifier runs full review on this first reviewable commit.
-3. Repeat steps 7–8 within this cycle. Bind `previous-evidence` to the most recent E2E report
-   if one exists, and transfer the artifacts it names. When a prior review exists, pass `since` as
-   its reviewed SHA and `ledger=<run>/address-findings-<n>.md`. The last reviewed commit may be
-   older than the last attempt. Transfer the approved spec and reports with the SHA. Fresh
-   verifiers receive the artifacts without implementer reasoning.
+2. For failed scripted checks or any `fail` row in `## Evidence` (criterion or mapped `Feature:`
+   regression), run step 6 with `verification` pointing to the report that recorded the failure
+   (scripted report when verification stopped before E2E). Write `output=<run>/build-<n>.md` within
+   this same cycle. Resolve new design decisions through the gate. Without a previous review
+   ledger, the verifier runs full review on this first reviewable commit.
+3. Repeat steps 7–8 within this cycle. Pass `verification-map` when configured, bind
+   `previous-evidence` to the most recent E2E report if one exists, and transfer the artifacts it
+   names. When a prior review exists, pass `since` as its reviewed SHA and
+   `ledger=<run>/address-findings-<n>.md`. The last reviewed commit may be older than the last
+   attempt. Transfer the approved spec and reports with the SHA. Fresh verifiers receive the
+   artifacts without implementer reasoning.

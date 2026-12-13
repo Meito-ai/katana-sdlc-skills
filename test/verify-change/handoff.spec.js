@@ -530,3 +530,467 @@ test('AC8: blocks with uncommitted changes if checkout starts dirty, becomes dir
   assert.match(movedConfirm.stderr, /blocked: uncommitted changes/);
 });
 
+function commitFiles(repo, files, message) {
+  for (const [rel, content] of Object.entries(files)) {
+    const full = join(repo, rel);
+    mkdirSync(dirname(full), { recursive: true });
+    writeFileSync(full, content, 'utf8');
+  }
+  git(repo, 'add', '-A');
+  git(repo, '-c', 'user.name=Test', '-c', 'user.email=test@example.test', 'commit', '-m', message);
+  return git(repo, 'rev-parse', 'HEAD');
+}
+
+test('MEI-291 AC1, AC2, AC3: issue verification resolves pack, selects affected journeys with reasons and base SHA, and builds traceable rows', async (t) => {
+  const { repo, ioDir, head: baseSha } = initFixtureRepo(t);
+  git(repo, 'checkout', '-b', 'feat-shared-seed');
+  // Touch shared dependency `src/seed.mjs` (affects both orders-export and cli-summary)
+  const updatedSeed = FIXTURE_PRODUCT_FILES['src/seed.mjs'].replace('seeded 2 orders', 'seeded 2 fixture orders');
+  const headSha = commitFiles(repo, { 'src/seed.mjs': updatedSeed }, 'chore: tweak shared seed log');
+
+  const output = join(ioDir, 'issue-verification.md');
+  const evidence = join(ioDir, 'issue-evidence');
+  const planRes = spawnSync(
+    process.execPath,
+    [featurePlan, 'plan', '--mode', 'e2e-only', '--base', 'main', '--output', output, '--evidence', evidence],
+    { cwd: repo, encoding: 'utf8' },
+  );
+  assert.equal(planRes.status, 0, planRes.stderr);
+  const plan = JSON.parse(planRes.stdout);
+
+  assert.equal(plan.mode, 'e2e-only');
+  assert.equal(plan.head, headSha);
+  assert.equal(plan.baseSha, baseSha);
+  assert.equal(plan.pack.status, 'ready');
+  assert.deepEqual(plan.changedFiles, ['src/seed.mjs']);
+
+  // Both features depend on src/seed.mjs so both are selected with explicit reasons.
+  assert.deepEqual(plan.affected.map((f) => f.id), ['orders-export', 'cli-summary']);
+  for (const affected of plan.affected) {
+    assert.ok(
+      affected.reasons.some((r) => /shared dependency.*src\/seed\.mjs|source path.*src\/seed\.mjs/i.test(r)),
+      `expected reason naming src/seed.mjs for ${affected.id}, got: ${JSON.stringify(affected.reasons)}`,
+    );
+  }
+
+  // Exercise the selected cases against the real fixture product and verify report traceability + downstream parsers.
+  const { rows } = await driveFixtureSelection({
+    repo,
+    plan: { features: plan.features },
+    evidenceDir: evidence,
+    env: { ORDERS_API_TOKEN: 'fixture-secret-value' },
+  });
+  const expiredArtifact = join(evidence, 'orders-export--expired-session.txt');
+  const summaryArtifact = join(evidence, 'cli-summary--summary-counts.txt');
+  assert.equal(rows.length, 3);
+
+  const issueReport = [
+    '# Verification report',
+    '',
+    `Commit: ${headSha}`,
+    'Branch: feat-shared-seed',
+    'Base:   main',
+    '',
+    '## Checks',
+    'Checks: skipped',
+    '',
+    '## Mutation',
+    'Mutation: skipped',
+    '',
+    '## Evidence',
+    `Evidence: ${evidence}`,
+    `Verification pack: ${plan.pack.path}`,
+    `Base SHA: ${plan.baseSha}`,
+    '| Criterion | Result | Where |',
+    '|---|---|---|',
+    `| AC1 (R10) | evidence | orders-export/expired-session · HTTP 401 · \`${expiredArtifact}\` · commit ${headSha} |`,
+    `| Feature: cli-summary/summary-counts | evidence | ${plan.affected[1].reasons[0]} · Orders: 2 \\| Paid: 1 · \`${summaryArtifact}\` · commit ${headSha} |`,
+    '',
+  ].join('\n');
+  writeFileSync(output, issueReport, 'utf8');
+
+  assert.equal(node(repo, [ledgerScript, 'stamp', '--report', output, '--commit', headSha]), `ok: report ran on ${headSha}`);
+  assert.equal(node(repo, [evidenceRisk, '--verification', output]), '');
+});
+
+test('MEI-291 AC5, AC6: missing or disabled pack leaves issue mode unchanged; unreadable configured pack reports gap without blocking', (t) => {
+  // 1. Missing pack (no Verification: line)
+  const missingRepo = initFixtureRepo(t, {
+    'AGENTS.md': '<!-- katana-skills:start -->\n### Implementation\nChecks: `node --check src/service.mjs`\n<!-- katana-skills:end -->\n',
+  });
+  const out1 = join(missingRepo.ioDir, 'missing.md');
+  const ev1 = join(missingRepo.ioDir, 'missing-ev');
+  const missingPlanRes = spawnSync(
+    process.execPath,
+    [featurePlan, 'plan', '--mode', 'e2e-only', '--output', out1, '--evidence', ev1],
+    { cwd: missingRepo.repo, encoding: 'utf8' },
+  );
+  assert.equal(missingPlanRes.status, 0, missingPlanRes.stderr);
+  const missingPlan = JSON.parse(missingPlanRes.stdout);
+  assert.equal(missingPlan.pack.status, 'none');
+  assert.deepEqual(missingPlan.features, []);
+  assert.deepEqual(missingPlan.affected, []);
+
+  // 2. Disabled pack (Verification: none)
+  const disabledRepo = initFixtureRepo(t, {
+    'AGENTS.md': '<!-- katana-skills:start -->\n### Implementation\nChecks: `node --check src/service.mjs`\nVerification: none\n<!-- katana-skills:end -->\n',
+  });
+  const out2 = join(disabledRepo.ioDir, 'disabled.md');
+  const ev2 = join(disabledRepo.ioDir, 'disabled-ev');
+  const disabledPlanRes = spawnSync(
+    process.execPath,
+    [featurePlan, 'plan', '--mode', 'combined', '--output', out2, '--evidence', ev2],
+    { cwd: disabledRepo.repo, encoding: 'utf8' },
+  );
+  assert.equal(disabledPlanRes.status, 0, disabledPlanRes.stderr);
+  const disabledPlan = JSON.parse(disabledPlanRes.stdout);
+  assert.equal(disabledPlan.pack.status, 'none');
+  assert.deepEqual(disabledPlan.affected, []);
+
+  // 3. Unreadable configured pack (missing directory) -> status unreadable (does NOT block in issue mode)
+  const unreadableRepo = initFixtureRepo(t, {
+    'AGENTS.md': '<!-- katana-skills:start -->\n### Implementation\nVerification: docs/missing-pack\n<!-- katana-skills:end -->\n',
+  });
+  const out3 = join(unreadableRepo.ioDir, 'unreadable.md');
+  const ev3 = join(unreadableRepo.ioDir, 'unreadable-ev');
+  const unreadableRes = spawnSync(
+    process.execPath,
+    [featurePlan, 'plan', '--mode', 'e2e-only', '--output', out3, '--evidence', ev3],
+    { cwd: unreadableRepo.repo, encoding: 'utf8' },
+  );
+  assert.equal(unreadableRes.status, 0, unreadableRes.stderr);
+  const unreadablePlan = JSON.parse(unreadableRes.stdout);
+  assert.equal(unreadablePlan.pack.status, 'unreadable');
+  assert.ok(unreadablePlan.pack.reason, 'unreadable pack must report a reason for the gap row');
+
+  // 4. Unreadable configured pack with broken index -> also status unreadable with findings
+  const brokenIndexRepo = initFixtureRepo(t, {
+    'docs/verification/features/orphan.md': '# unindexed\n',
+  });
+  const out4 = join(brokenIndexRepo.ioDir, 'broken.md');
+  const ev4 = join(brokenIndexRepo.ioDir, 'broken-ev');
+  const brokenRes = spawnSync(
+    process.execPath,
+    [featurePlan, 'plan', '--mode', 'e2e-only', '--output', out4, '--evidence', ev4],
+    { cwd: brokenIndexRepo.repo, encoding: 'utf8' },
+  );
+  assert.equal(brokenRes.status, 0, brokenRes.stderr);
+  const brokenPlan = JSON.parse(brokenRes.stdout);
+  assert.equal(brokenPlan.pack.status, 'unreadable');
+  assert.match(brokenPlan.pack.reason, /unindexed feature file/);
+
+  // 5. Permission-denied feature file in configured pack -> status unreadable without crashing
+  const lockedFeatureRepo = initFixtureRepo(t);
+  const externalPack = join(lockedFeatureRepo.ioDir, 'locked-pack');
+  mkdirSync(join(externalPack, 'features'), { recursive: true });
+  writeFileSync(join(externalPack, 'README.md'), FIXTURE_PRODUCT_FILES['docs/verification/README.md'], 'utf8');
+  const lockedFeature = join(externalPack, 'features/orders-export.md');
+  writeFileSync(lockedFeature, FIXTURE_PRODUCT_FILES['docs/verification/features/orders-export.md'], 'utf8');
+  writeFileSync(
+    join(externalPack, 'features/cli-summary.md'),
+    FIXTURE_PRODUCT_FILES['docs/verification/features/cli-summary.md'],
+    'utf8',
+  );
+  chmodSync(lockedFeature, 0o000);
+  let lockedFeatureRes;
+  try {
+    lockedFeatureRes = spawnSync(
+      process.execPath,
+      [
+        featurePlan, 'plan', '--mode', 'e2e-only',
+        '--verification-map', externalPack,
+        '--output', join(lockedFeatureRepo.ioDir, 'lf.md'),
+        '--evidence', join(lockedFeatureRepo.ioDir, 'lf-ev'),
+      ],
+      { cwd: lockedFeatureRepo.repo, encoding: 'utf8' },
+    );
+  } finally {
+    chmodSync(lockedFeature, 0o644);
+  }
+  assert.equal(lockedFeatureRes.status, 0, lockedFeatureRes.stderr);
+  const lockedFeaturePlan = JSON.parse(lockedFeatureRes.stdout);
+  assert.equal(lockedFeaturePlan.pack.status, 'unreadable');
+  assert.match(lockedFeaturePlan.pack.reason, /unreadable file/i);
+});
+
+test('MEI-291 AC7: invariant-derived property-test-only criterion row cites scripted check and is accepted cleanly by downstream parsers', (t) => {
+  const { repo, ioDir, head } = initFixtureRepo(t);
+  const reportPath = join(ioDir, 'invariant-report.md');
+  const evidenceDir = join(ioDir, 'invariant-evidence');
+  mkdirSync(evidenceDir, { recursive: true });
+  const artifact = join(evidenceDir, 'AC1.txt');
+  writeFileSync(artifact, 'status=401\n', 'utf8');
+
+  // 1. Property-test-only internal invariant recorded as not user-visible citing its scripted property test.
+  const propReport = [
+    '# Verification report',
+    '',
+    `Commit: ${head}`,
+    'Branch: main',
+    'Base:   main',
+    '',
+    '## Checks',
+    '| Command | Exit | Result |',
+    '|---|---|---|',
+    '| `node --test test/lease.prop.test.js` | 0 | pass |',
+    'Checks left changes: none',
+    '',
+    '## Mutation',
+    'Surviving mutants: not recorded',
+    '',
+    '## Evidence',
+    `Evidence: ${evidenceDir}`,
+    '| Criterion | Result | Where |',
+    '|---|---|---|',
+    `| AC1 (R10) | evidence | orders-export/expired-session · HTTP 401 · \`${artifact}\` · commit ${head} |`,
+    `| AC2 (R14) | not user-visible | invariant checked by property test \`node --test test/lease.prop.test.js\` (exit 0, pass) · commit ${head} |`,
+    '',
+  ].join('\n');
+  writeFileSync(reportPath, propReport, 'utf8');
+  assert.equal(node(repo, [ledgerScript, 'stamp', '--report', reportPath, '--commit', head]), `ok: report ran on ${head}`);
+  assert.equal(node(repo, [evidenceRisk, '--verification', reportPath]), '');
+
+  // 2. Bounded model result alone with no property test or runtime check -> recorded as gap (never evidence), surfaced by evidence-risk.mjs.
+  const modelOnlyPath = join(ioDir, 'model-only-report.md');
+  writeFileSync(
+    modelOnlyPath,
+    propReport.replace(
+      `| AC2 (R14) | not user-visible | invariant checked by property test \`node --test test/lease.prop.test.js\` (exit 0, pass) · commit ${head} |`,
+      `| AC2 (R14) | gap | bounded TLA+ model result alone supplies no evidence; no property test or runtime check ran · commit ${head} |`,
+    ),
+    'utf8',
+  );
+  const risk = node(repo, [evidenceRisk, '--verification', modelOnlyPath]);
+  assert.match(risk, /AC2 \(R14\) — bounded TLA\+ model result alone supplies no evidence/);
+});
+
+test('MEI-291 AC8: recheck reruns prior failures, gaps, missing artifacts, stale stamps, and changed cases, while carrying forward unaffected passes', (t) => {
+  const { repo, ioDir, head: baseSha } = initFixtureRepo(t);
+  git(repo, 'checkout', '-b', 'feat-recheck');
+
+  // Round 0 commit modifies src/service.mjs (orders-export only; cli-summary untouched)
+  const round0Sha = commitFiles(
+    repo,
+    { 'src/service.mjs': FIXTURE_PRODUCT_FILES['src/service.mjs'].replace('data not seeded', 'orders not seeded') },
+    'feat: tweak service error message',
+  );
+  const ev0 = join(ioDir, 'ev0');
+  mkdirSync(ev0, { recursive: true });
+  const aExpired = join(ev0, 'orders-export--expired-session.txt');
+  const aSummary = join(ev0, 'cli-summary--summary-counts.txt');
+  const aMissing = join(ev0, 'orders-export--missing.txt');
+  writeFileSync(aExpired, 'status=401\n', 'utf8');
+  writeFileSync(aSummary, 'Orders: 2 | Paid: 1\n', 'utf8');
+  // Deliberately do NOT write aMissing to test missing artifact rerun.
+
+  const prevReport = join(ioDir, 'verification-0.md');
+  writeFileSync(
+    prevReport,
+    [
+      '# Verification report',
+      '',
+      `Commit: ${round0Sha}`,
+      'Branch: feat-recheck',
+      'Base:   main',
+      '',
+      '## Checks',
+      'Checks: skipped',
+      '',
+      '## Mutation',
+      'Mutation: skipped',
+      '',
+      '## Evidence',
+      `Evidence: ${ev0}`,
+      '| Criterion | Result | Where |',
+      '|---|---|---|',
+      `| AC1 (R10) | evidence | orders-export/expired-session · HTTP 401 · \`${aExpired}\` · commit ${round0Sha} |`,
+      `| AC2 (R10) | evidence | orders-export/expired-session · HTTP 401 · \`${aMissing}\` · commit ${round0Sha} |`,
+      `| Feature: orders-export/filtered-csv | fail | Unexpected CSV · \`${aExpired}\` · commit ${round0Sha} |`,
+      `| Feature: orders-export/extra-gap | gap | Missing ORDERS_API_TOKEN · commit ${round0Sha} |`,
+      `| Feature: cli-summary/summary-counts | evidence | source path · Orders: 2 \\| Paid: 1 · \`${aSummary}\` · commit ${round0Sha} |`,
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+
+  // Round 1 commit fixes src/service.mjs (orders-export changes; cli-summary stays untouched)
+  commitFiles(
+    repo,
+    { 'src/service.mjs': FIXTURE_PRODUCT_FILES['src/service.mjs'].replace('data not seeded', 'orders store not seeded') },
+    'fix: update orders-export service',
+  );
+
+  const out1 = join(ioDir, 'verification-1.md');
+  const ev1 = join(ioDir, 'ev1');
+  const recheckRes = spawnSync(
+    process.execPath,
+    [
+      featurePlan, 'plan', '--mode', 'e2e-only', '--base', 'main',
+      '--previous-evidence', prevReport, '--output', out1, '--evidence', ev1,
+    ],
+    { cwd: repo, encoding: 'utf8' },
+  );
+  assert.equal(recheckRes.status, 0, recheckRes.stderr);
+  const plan = JSON.parse(recheckRes.stdout);
+  assert.equal(plan.baseSha, baseSha);
+  assert.equal(plan.recheck.canConfirm, true);
+  assert.equal(plan.recheck.previousCommit, round0Sha);
+
+  const byCriterion = new Map(plan.recheck.cases.map((c) => [c.criterion, c]));
+  // AC1 references orders-export whose src/service.mjs changed -> must rerun
+  assert.equal(byCriterion.get('AC1 (R10)').action, 'rerun');
+  assert.match(byCriterion.get('AC1 (R10)').reason, /src\/service\.mjs/);
+  // AC2's artifact is missing -> must rerun
+  assert.equal(byCriterion.get('AC2 (R10)').action, 'rerun');
+  assert.match(byCriterion.get('AC2 (R10)').reason, /artifact/i);
+  // Prior fail -> must rerun
+  assert.equal(byCriterion.get('Feature: orders-export/filtered-csv').action, 'rerun');
+  assert.match(byCriterion.get('Feature: orders-export/filtered-csv').reason, /prior failure/i);
+  // Prior gap -> must rerun
+  assert.equal(byCriterion.get('Feature: orders-export/extra-gap').action, 'rerun');
+  assert.match(byCriterion.get('Feature: orders-export/extra-gap').reason, /prior gap/i);
+  // cli-summary untouched and artifact readable -> eligible for carry-forward citing original SHA and artifact
+  const carried = byCriterion.get('Feature: cli-summary/summary-counts');
+  assert.equal(carried.action, 'carry-forward');
+  assert.equal(carried.originalCommit, round0Sha);
+  assert.equal(carried.artifact, aSummary);
+
+  // Stale / unknown commit stamp in previous-evidence -> cannotConfirm, all cases must rerun
+  const staleReport = join(ioDir, 'stale-prev.md');
+  writeFileSync(staleReport, readFileSync(prevReport, 'utf8').replaceAll(round0Sha, 'f'.repeat(40)), 'utf8');
+  const staleRes = spawnSync(
+    process.execPath,
+    [
+      featurePlan, 'plan', '--mode', 'e2e-only', '--base', 'main',
+      '--previous-evidence', staleReport, '--output', out1, '--evidence', ev1,
+    ],
+    { cwd: repo, encoding: 'utf8' },
+  );
+  assert.equal(staleRes.status, 0, staleRes.stderr);
+  const stalePlan = JSON.parse(staleRes.stdout);
+  assert.equal(stalePlan.recheck.canConfirm, false);
+  assert.ok(stalePlan.recheck.cases.every((c) => c.action === 'rerun'), 'stale commit stamp must force rerun of all cases');
+
+  // Feature expectation/recipe change (feature file edited) forces rerun of that feature only;
+  // pack runbook edit forces rerun of all mapped cases.
+  const updatedCliFeature = FIXTURE_PRODUCT_FILES['docs/verification/features/cli-summary.md'].replace(
+    'Orders: 2 | Paid: 1',
+    'Orders: 2 | Paid: 1 (v2)',
+  );
+  commitFiles(repo, { 'docs/verification/features/cli-summary.md': updatedCliFeature }, 'docs: update cli-summary expectation');
+  const expectationRes = spawnSync(
+    process.execPath,
+    [
+      featurePlan, 'plan', '--mode', 'e2e-only', '--base', 'main',
+      '--previous-evidence', prevReport, '--output', out1, '--evidence', ev1,
+    ],
+    { cwd: repo, encoding: 'utf8' },
+  );
+  assert.equal(expectationRes.status, 0, expectationRes.stderr);
+  const expectationPlan = JSON.parse(expectationRes.stdout);
+  const cliRow = expectationPlan.recheck.cases.find((c) => c.criterion === 'Feature: cli-summary/summary-counts');
+  assert.equal(cliRow.action, 'rerun');
+  assert.match(cliRow.reason, /feature file/i);
+
+  // Backticked repo source path in Where must not spoof a missing evidence artifact
+  const spoofReport = join(ioDir, 'spoof-prev.md');
+  writeFileSync(
+    spoofReport,
+    readFileSync(prevReport, 'utf8').replace(
+      `source path · Orders: 2 \\| Paid: 1 · \`${aSummary}\``,
+      `source path \`src/cli.mjs\` · Orders: 2 \\| Paid: 1 · \`${join(ev0, 'deleted.txt')}\``,
+    ),
+    'utf8',
+  );
+  const spoofRes = spawnSync(
+    process.execPath,
+    [
+      featurePlan, 'plan', '--mode', 'e2e-only', '--base', 'main',
+      '--previous-evidence', spoofReport, '--output', out1, '--evidence', ev1,
+    ],
+    { cwd: repo, encoding: 'utf8' },
+  );
+  assert.equal(spoofRes.status, 0, spoofRes.stderr);
+  const spoofPlan = JSON.parse(spoofRes.stdout);
+  const spoofCli = spoofPlan.recheck.cases.find((c) => c.criterion === 'Feature: cli-summary/summary-counts');
+  assert.equal(spoofCli.action, 'rerun');
+  assert.match(spoofCli.reason, /artifact/i);
+  // Multi-round carry-forward preserves the original pass's SHA; unknown prior result forces rerun
+  const multiRoundReport = join(ioDir, 'multi-round.md');
+  const currentHead = git(repo, 'rev-parse', 'HEAD');
+  writeFileSync(
+    multiRoundReport,
+    [
+      '# Verification report',
+      '',
+      `Commit: ${currentHead}`,
+      '',
+      '## Evidence',
+      `Evidence: ${ev0}`,
+      '| Criterion | Result | Where |',
+      '|---|---|---|',
+      `| Feature: cli-summary/summary-counts | evidence | carried forward from ${round0Sha} (unchanged) · \`${aSummary}\` |`,
+      `| AC3 | unexpected-status | \`${aSummary}\` |`,
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+  const multiRes = spawnSync(
+    process.execPath,
+    [
+      featurePlan, 'plan', '--mode', 'e2e-only', '--base', 'main',
+      '--previous-evidence', multiRoundReport, '--output', out1, '--evidence', ev1,
+    ],
+    { cwd: repo, encoding: 'utf8' },
+  );
+  assert.equal(multiRes.status, 0, multiRes.stderr);
+  const multiPlan = JSON.parse(multiRes.stdout);
+  const multiCli = multiPlan.recheck.cases.find((c) => c.criterion === 'Feature: cli-summary/summary-counts');
+  assert.equal(multiCli.action, 'carry-forward');
+  assert.equal(multiCli.originalCommit, round0Sha);
+  const unknownStatus = multiPlan.recheck.cases.find((c) => c.criterion === 'AC3');
+  assert.equal(unknownStatus.action, 'rerun');
+  assert.match(unknownStatus.reason, /unrecognized/i);
+});
+
+test('MEI-291 AC2: selects affected journeys independently by entry point, glob source path, or shared dependency', (t) => {
+  const { repo, ioDir } = initFixtureRepo(t, {
+    'src/shared-auth.mjs': 'export const checkAuth = () => true;\n',
+    'src/entry-cli.mjs': 'export const run = () => "ok";\n',
+    'src/orders/export.mjs': 'export const fmt = () => "csv";\n',
+    'docs/verification/features/orders-export.md': FIXTURE_PRODUCT_FILES['docs/verification/features/orders-export.md']
+      .replace(
+        '- **Source paths**: `src/service.mjs`, `src/seed.mjs`',
+        '- **Source paths**: `src/orders/*.mjs`',
+      )
+      .replace(
+        '- **Shared dependencies**: `src/seed.mjs` (order fixture schema)',
+        '- **Shared dependencies**: `src/shared-auth.mjs` (bearer verification)',
+      ),
+    'docs/verification/features/cli-summary.md': FIXTURE_PRODUCT_FILES['docs/verification/features/cli-summary.md'].replace(
+      '- **Entry points**: `node src/cli.mjs summary --data-dir <dir>`',
+      '- **Entry points**: `node src/entry-cli.mjs summary --data-dir <dir>`',
+    ),
+  });
+  git(repo, 'checkout', '-b', 'feat-entry-and-dep');
+  commitFiles(repo, {
+    'src/shared-auth.mjs': 'export const checkAuth = () => false;\n',
+    'src/entry-cli.mjs': 'export const run = () => "v2";\n',
+    'src/orders/export.mjs': 'export const fmt = () => "csv-v2";\n',
+  }, 'feat: touch shared dependency, glob source path, and entry point');
+
+  const out = join(ioDir, 'affected.md');
+  const ev = join(ioDir, 'affected-ev');
+  const res = spawnSync(
+    process.execPath,
+    [featurePlan, 'plan', '--mode', 'e2e-only', '--base', 'main', '--output', out, '--evidence', ev],
+    { cwd: repo, encoding: 'utf8' },
+  );
+  assert.equal(res.status, 0, res.stderr);
+  const plan = JSON.parse(res.stdout);
+  const byId = new Map(plan.affected.map((f) => [f.id, f.reasons]));
+  assert.ok(byId.get('orders-export').some((r) => /shared dependency src\/shared-auth\.mjs changed/.test(r)));
+  assert.ok(byId.get('orders-export').some((r) => /source path src\/orders\/export\.mjs changed/.test(r)));
+  assert.ok(byId.get('cli-summary').some((r) => /entry point src\/entry-cli\.mjs changed/.test(r)));
+});
+
