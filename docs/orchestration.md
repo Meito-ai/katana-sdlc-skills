@@ -158,7 +158,8 @@ default branch (or `ref`) in a detached worktree of its own, and leaves the chil
 uncommitted work included. A repair lands as a new branch in the child (`branch`, by default
 `verification-map-audit-<short sha>`), and the report names it under `Branch:`. Push that branch and
 open the PR in the child repo. Called from the factory repo without `repo`, the skill ends
-`blocked: missing repo`.
+`blocked: missing repo`, and its report lists each recorded child with the `repo` path to pass and
+whether it has a pack, so a person or a script can pick and call again.
 
 
 | Result | Meaning | Caller action |

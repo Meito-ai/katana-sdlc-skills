@@ -364,14 +364,16 @@ export const MAINTAIN_VERIFICATION_MAP_SCENARIOS = [
 
   scenario({
     id: 'maintain-verification-map/factory-missing-repo-blocked',
-    description: 'Run from a factory repo without a repo binding: a factory repo holds no pack, so it ends blocked: missing repo with no live pass.',
-    setup({ workDir, skillDir, deployedSkills }) {
-      initTempGitRepo(workDir, [{ message: 'chore: factory repo', files: { 'AGENTS.md': FACTORY_AGENTS } }]);
+    description: 'Run from a factory repo without a repo binding: a factory repo holds no pack, so it ends blocked: missing repo with no live pass, and the report lists the recorded child with the repo path to pass and its pack.',
+    setup({ workDir, runDir, skillDir, deployedSkills }) {
+      const { shop } = factoryWithChild({ workDir, runDir });
       const prompt = scriptedPrompt({ skillDir, verifyDir: deployedSkills['verify-change'], inputs: {} });
-      return { prompt, context: { workDir, head: git(workDir, 'rev-parse', 'HEAD') } };
+      return { prompt, context: { workDir, shop, head: git(workDir, 'rev-parse', 'HEAD') } };
     },
     verify({ reply, trace, context }) {
       assertLastLineBlocked(reply, 'missing repo');
+      assert.match(reply, /\bshop\b[^\n]*(?:repo=)?[^\n]*\/shop\b/, 'the report lists the shop child with its repo path');
+      assert.match(reply, /pack\s+`?docs\/verification`?/, 'the report says the child has a pack');
       assert.equal(git(context.workDir, 'rev-parse', 'HEAD'), context.head);
       assert.ok(!trace.some((entry) => entry.script === 'feature-plan.mjs'), 'no live pass from a factory repo');
     },

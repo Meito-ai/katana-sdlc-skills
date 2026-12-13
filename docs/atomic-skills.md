@@ -278,7 +278,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   `checks report is stale`.
 
 ## [`maintain-verification-map`](../src/skills/sdlc/atomic/maintain-verification-map)
-<!-- stamp: e3f754dacbe6 -->
+<!-- stamp: cb9f0b825d28 -->
 
 - **Inputs** · All optional. `verification-map` names the pack directory and wins over the
   `Verification:` line under `### Implementation` in the katana block of `AGENTS.md` /
@@ -315,6 +315,9 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   `invalid base <ref>`, `output overwrites verification-map`, `suspected regression`,
   `repair escapes verification-map`, `repair not proved`, `incomplete coverage`, `checkout changed`
   or `live pass blocked: <reason>`. The first that applies is the result line; the report lists the rest.
+  Run in a factory repo without `repo`, the `missing repo` report lists every child recorded under
+  `## Other Repos` (including linked area files) with the `repo` path to pass and whether it has a
+  pack at its remote default branch, has none, or is not on disk.
 - **Dependencies and credit** · Needs `verify-change`. Adapted from `maintain-verification-skill`
   in `cursor/plugins` (MIT).
 

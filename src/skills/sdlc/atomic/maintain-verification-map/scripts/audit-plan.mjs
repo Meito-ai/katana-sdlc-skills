@@ -80,21 +80,21 @@ function katanaImplementation(markdown) {
   return inside ? section.join('\n') : null;
 }
 
+/** The `Verification:` value in the katana block of AGENTS.md, then CLAUDE.md, read through `read(file)`. */
+function verificationLine(read) {
+  for (const file of ['AGENTS.md', 'CLAUDE.md']) {
+    const text = read(file);
+    const impl = text === null ? null : katanaImplementation(text);
+    const match = impl && /^Verification:[ \t]*(.+)$/m.exec(impl);
+    if (match) return stripTicks(match[1].trim().replace(/\.$/, ''));
+  }
+  return null;
+}
+
 /** Explicit `verification-map` first, then `Verification:` in the katana block of AGENTS.md, then CLAUDE.md. */
 function configuredPack(repo, explicit) {
-  let value = explicit;
-  if (value === undefined) {
-    for (const file of ['AGENTS.md', 'CLAUDE.md']) {
-      const path = join(repo, file);
-      const impl = existsSync(path) ? katanaImplementation(readFileSync(path, 'utf8')) : null;
-      const match = impl && /^Verification:[ \t]*(.+)$/m.exec(impl);
-      if (match) {
-        value = stripTicks(match[1].trim().replace(/\.$/, ''));
-        break;
-      }
-    }
-  }
-  value = String(value ?? '').trim();
+  const onDisk = (file) => (existsSync(join(repo, file)) ? readFileSync(join(repo, file), 'utf8') : null);
+  const value = String((explicit === undefined ? verificationLine(onDisk) : explicit) ?? '').trim();
   if (!value || /^none$/i.test(value)) return null;
   const dir = resolve(repo, value);
   if (!existsSync(join(dir, 'README.md')) || !statSync(join(dir, 'README.md')).isFile()) return null;
@@ -298,6 +298,51 @@ const isFactoryRepo = (repo) => {
   return existsSync(path) && readFileSync(path, 'utf8').includes('<!-- factory-repo:start -->');
 };
 
+const POINTER = /^\s*(?:[-*]\s+)?`?([^\s(`]+)`?\s*\(([^)]*)\):\s*`?\.\.\/([^\s`]+?)`?\.(?:\s+Clone from\s+(\S+?)\s+if missing\.)?/;
+
+/** Pointer lines under `## Other Repos`, in the factory AGENTS.md and in the area files its block links. */
+function recordedChildren(factory) {
+  const sectionLines = (text) => {
+    const out = [];
+    let inside = false;
+    for (const { line } of linesOutsideFences(text)) {
+      if (/^##\s+/.test(line)) inside = /^##\s+Other Repos\s*$/i.test(line);
+      else if (inside) out.push(line);
+    }
+    return out;
+  };
+  const agents = readFileSync(join(factory, 'AGENTS.md'), 'utf8');
+  const start = agents.indexOf('<!-- factory-repo:start -->');
+  const end = agents.indexOf('<!-- factory-repo:end -->', start);
+  const block = agents.slice(start, end === -1 ? undefined : end);
+  const lines = sectionLines(block);
+  for (const line of lines.slice()) {
+    for (const [, target] of line.matchAll(/\[[^\]]*\]\(([^)\s#]+\.md)\)/g)) {
+      const area = join(factory, target);
+      if (existsSync(area)) lines.push(...sectionLines(readFileSync(area, 'utf8')));
+    }
+  }
+  return lines
+    .map((line) => POINTER.exec(line))
+    .filter(Boolean)
+    .map(([, name, what, dir, remote]) => ({ name, what, dir, remote: remote ?? null }));
+}
+
+/** One `- <name> (<what>): repo=<path> · <pack state>` line per recorded child, for the blocked report. */
+function childLines(repo) {
+  const team = dirname(dirname(canonical(gitText(repo, ['rev-parse', '--path-format=absolute', '--git-common-dir']))));
+  return recordedChildren(repo).map(({ name, what, dir, remote }) => {
+    const path = join(team, dir);
+    const head = `- ${name} (${what}): repo=${path} · `;
+    if (!existsSync(path) || gitOk(path, ['rev-parse', '--git-common-dir']) === null) {
+      return `${head}not on disk${remote ? `, clone from ${remote}` : ''}`;
+    }
+    const ref = gitOk(path, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']) ?? 'HEAD';
+    const pack = verificationLine((file) => gitOk(path, ['show', `${ref}:${file}`]));
+    return pack && !/^none$/i.test(pack) ? `${head}pack ${pack} at ${ref}` : `${head}no pack at ${ref}`;
+  });
+}
+
 const branchExists = (repo, name) => gitOk(repo, ['rev-parse', '--verify', '--quiet', `refs/heads/${name}`]) !== null;
 
 /**
@@ -332,7 +377,9 @@ function runOpen(options, cwd) {
 
 function runPlan(options, cwd) {
   const repo = repoRootOf(cwd);
-  if (isFactoryRepo(repo)) throw new Blocked('missing repo', ['a factory repo holds no pack: pass the child repo as repo']);
+  if (isFactoryRepo(repo)) {
+    throw new Blocked('missing repo', ['a factory repo holds no pack: pass one child repo below as repo', ...childLines(repo)]);
+  }
   const dirty = dirtyFiles(repo, [options.output]);
   if (dirty.length > 0) throw new Blocked('uncommitted changes', dirty);
   const packDir = configuredPack(repo, options['verification-map']);

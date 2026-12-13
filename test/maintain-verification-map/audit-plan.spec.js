@@ -409,11 +409,36 @@ describe('factory repo: audit a child repo at its remote default branch, land on
     return opened;
   }
 
-  test('plan run from a factory repo itself blocks: missing repo', (t) => {
-    const { factory } = factoryLayout(t);
+  test('plan run from a factory repo itself blocks: missing repo, listing each recorded child to pass as repo', (t) => {
+    const { root, factory, shop } = factoryLayout(t);
+    const plain = join(root, 'www');
+    git(root, 'init', '-q', '-b', 'main', plain);
+    writeFiles(plain, { 'index.html': '<h1>hi</h1>\n' });
+    commitAll(plain, 'feat: site');
+    writeFiles(factory, {
+      'AGENTS.md': FACTORY_AGENTS.replace(
+        '<!-- factory-repo:end -->',
+        'More by area: [web](docs/repos/web.md).\n<!-- factory-repo:end -->',
+      ),
+      'docs/repos/web.md': [
+        '## Other Repos',
+        '',
+        'www (marketing site): ../www. Clone from git@example.test:team/www.git if missing.',
+        'billing (billing service): ../billing. Clone from git@example.test:team/billing.git if missing. Bare-clone layout.',
+        '',
+      ].join('\n'),
+    });
+    commitAll(factory, 'docs: web area');
+
     const res = run(factory, ['plan']);
     assert.equal(res.code, 1);
-    assert.equal(res.stderr.split('\n')[0], 'blocked: missing repo');
+    assert.deepEqual(res.stderr.split('\n'), [
+      'blocked: missing repo',
+      'a factory repo holds no pack: pass one child repo below as repo',
+      `- shop (fixture product): repo=${shop} · pack docs/verification at origin/main`,
+      `- www (marketing site): repo=${plain} · no pack at HEAD`,
+      `- billing (billing service): repo=${join(root, 'billing')} · not on disk, clone from git@example.test:team/billing.git`,
+    ]);
   });
 
   test('open fetches, pins the remote default branch and opens a clean detached worktree outside the child', (t) => {

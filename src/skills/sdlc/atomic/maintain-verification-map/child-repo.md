@@ -1,5 +1,10 @@
 # Auditing another repository (`repo`)
 
+Run in a factory repo without `repo`, `plan` ends `blocked: missing repo` and prints one line per child
+the factory repo records under `## Other Repos` (its `AGENTS.md` block and the area files it links):
+the `repo` path to pass, and whether that child has a pack at its remote default branch, has none, or
+is not on disk. Copy those lines into the report: the caller picks one child per call.
+
 Read in step 1 of [SKILL.md](SKILL.md) when `repo` was passed, typically a child repo named under a
 factory repo's `## Other Repos`. The pack lives in that repository, never in the factory repo, so its
 expectations and its code share one history. The repository's own checkouts may hold someone's work:

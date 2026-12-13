@@ -532,24 +532,24 @@ dependencies:
   - .claude/skills/maintain-verification-map/source-review.md
   deployed_file_hashes:
     .agents/skills/maintain-verification-map/LICENSE-cursor-plugins: sha256:7597d7bc7156338d35c4ca515cea2d63cf2d1380d75709b1640cfb0d53d41aa3
-    .agents/skills/maintain-verification-map/SKILL.md: sha256:3d83532eaa34120c3542b0f0dd1e8e256a0a06200a31ff74457330af964629fe
-    .agents/skills/maintain-verification-map/child-repo.md: sha256:ecf53334ea8c0033379376f86aaad8cdf33fe83df80b163c03c0248fc5fdcfd7
+    .agents/skills/maintain-verification-map/SKILL.md: sha256:0e7fd78232251d7c7360faa6ba6a84ad068298b0c0a97403d4392135e52f5495
+    .agents/skills/maintain-verification-map/child-repo.md: sha256:6422c1d0103d6052a625fdaab9b47691dd9283c3c8725313dc9f9b3fc94a7bed
     .agents/skills/maintain-verification-map/pack-contract.md: sha256:9cc6f1c915835d838242adbb716ff290d8ca1223b59231c9a03c42f5d07684af
     .agents/skills/maintain-verification-map/report.md: sha256:bdb14fcead43d8532f05dd81559cc6cf7477a90aa625bdc3a11f535171b2e2f4
-    .agents/skills/maintain-verification-map/scripts/audit-plan.mjs: sha256:a3d682488d2a3f5415f0eee0db412f4a14a83ed97baca2d99fcf9a1e99f084ea
+    .agents/skills/maintain-verification-map/scripts/audit-plan.mjs: sha256:cf1e298e521b1f2b62d4d5db41e9a4b9cdacb9b0929c7e294e23fa384406070c
     .agents/skills/maintain-verification-map/scripts/check-pack-index.mjs: sha256:ae136e1dd471a6f1d0e8539edf7879138c8a7dbb66cc3ab6c50244d56de1385a
     .agents/skills/maintain-verification-map/source-review.md: sha256:e805757eb0756993c975b9d6bbc28b998d61471a16932f30bf7afbb2562c2d64
     .claude/skills/maintain-verification-map/LICENSE-cursor-plugins: sha256:7597d7bc7156338d35c4ca515cea2d63cf2d1380d75709b1640cfb0d53d41aa3
-    .claude/skills/maintain-verification-map/SKILL.md: sha256:3d83532eaa34120c3542b0f0dd1e8e256a0a06200a31ff74457330af964629fe
-    .claude/skills/maintain-verification-map/child-repo.md: sha256:ecf53334ea8c0033379376f86aaad8cdf33fe83df80b163c03c0248fc5fdcfd7
+    .claude/skills/maintain-verification-map/SKILL.md: sha256:0e7fd78232251d7c7360faa6ba6a84ad068298b0c0a97403d4392135e52f5495
+    .claude/skills/maintain-verification-map/child-repo.md: sha256:6422c1d0103d6052a625fdaab9b47691dd9283c3c8725313dc9f9b3fc94a7bed
     .claude/skills/maintain-verification-map/pack-contract.md: sha256:9cc6f1c915835d838242adbb716ff290d8ca1223b59231c9a03c42f5d07684af
     .claude/skills/maintain-verification-map/report.md: sha256:bdb14fcead43d8532f05dd81559cc6cf7477a90aa625bdc3a11f535171b2e2f4
-    .claude/skills/maintain-verification-map/scripts/audit-plan.mjs: sha256:a3d682488d2a3f5415f0eee0db412f4a14a83ed97baca2d99fcf9a1e99f084ea
+    .claude/skills/maintain-verification-map/scripts/audit-plan.mjs: sha256:cf1e298e521b1f2b62d4d5db41e9a4b9cdacb9b0929c7e294e23fa384406070c
     .claude/skills/maintain-verification-map/scripts/check-pack-index.mjs: sha256:ae136e1dd471a6f1d0e8539edf7879138c8a7dbb66cc3ab6c50244d56de1385a
     .claude/skills/maintain-verification-map/source-review.md: sha256:e805757eb0756993c975b9d6bbc28b998d61471a16932f30bf7afbb2562c2d64
   source: local
   local_path: ./src/skills/sdlc/atomic/maintain-verification-map
-  content_hash: sha256:75cdf56ff982f29ff29a404415621f544820ec0e2b79f9217b22034452ad8fc5
+  content_hash: sha256:f5917f50992d070bdbc885962e66eddcbbfbbe87f54ac36e4bfdf29ae19d428e
   is_dev: true
 - repo_url: _local/open-pr
   name: open-pr
@@ -2712,7 +2712,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/maintain-verification-map
   active_owner: ./src/skills/sdlc/atomic/maintain-verification-map
-  content_hash: sha256:3d83532eaa34120c3542b0f0dd1e8e256a0a06200a31ff74457330af964629fe
+  content_hash: sha256:0e7fd78232251d7c7360faa6ba6a84ad068298b0c0a97403d4392135e52f5495
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/maintain-verification-map/child-repo.md
@@ -2721,7 +2721,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/maintain-verification-map
   active_owner: ./src/skills/sdlc/atomic/maintain-verification-map
-  content_hash: sha256:ecf53334ea8c0033379376f86aaad8cdf33fe83df80b163c03c0248fc5fdcfd7
+  content_hash: sha256:6422c1d0103d6052a625fdaab9b47691dd9283c3c8725313dc9f9b3fc94a7bed
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/maintain-verification-map/pack-contract.md
@@ -2748,7 +2748,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/maintain-verification-map
   active_owner: ./src/skills/sdlc/atomic/maintain-verification-map
-  content_hash: sha256:a3d682488d2a3f5415f0eee0db412f4a14a83ed97baca2d99fcf9a1e99f084ea
+  content_hash: sha256:cf1e298e521b1f2b62d4d5db41e9a4b9cdacb9b0929c7e294e23fa384406070c
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/maintain-verification-map/scripts/check-pack-index.mjs
@@ -5034,7 +5034,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/maintain-verification-map
   active_owner: ./src/skills/sdlc/atomic/maintain-verification-map
-  content_hash: sha256:3d83532eaa34120c3542b0f0dd1e8e256a0a06200a31ff74457330af964629fe
+  content_hash: sha256:0e7fd78232251d7c7360faa6ba6a84ad068298b0c0a97403d4392135e52f5495
 - kind: project-relative
   target: claude
   value: .claude/skills/maintain-verification-map/child-repo.md
@@ -5043,7 +5043,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/maintain-verification-map
   active_owner: ./src/skills/sdlc/atomic/maintain-verification-map
-  content_hash: sha256:ecf53334ea8c0033379376f86aaad8cdf33fe83df80b163c03c0248fc5fdcfd7
+  content_hash: sha256:6422c1d0103d6052a625fdaab9b47691dd9283c3c8725313dc9f9b3fc94a7bed
 - kind: project-relative
   target: claude
   value: .claude/skills/maintain-verification-map/pack-contract.md
@@ -5070,7 +5070,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/maintain-verification-map
   active_owner: ./src/skills/sdlc/atomic/maintain-verification-map
-  content_hash: sha256:a3d682488d2a3f5415f0eee0db412f4a14a83ed97baca2d99fcf9a1e99f084ea
+  content_hash: sha256:cf1e298e521b1f2b62d4d5db41e9a4b9cdacb9b0929c7e294e23fa384406070c
 - kind: project-relative
   target: claude
   value: .claude/skills/maintain-verification-map/scripts/check-pack-index.mjs

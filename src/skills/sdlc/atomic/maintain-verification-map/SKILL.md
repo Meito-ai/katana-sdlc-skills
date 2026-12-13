@@ -33,8 +33,7 @@ escalation and publishing; the skill never pushes or opens a pull request.
 - **`repo`** (optional; required in a factory repo, whose `AGENTS.md` has a
   `<!-- factory-repo:start -->` block and which holds no pack): path of the repository to audit, such
   as a child repo under `## Other Repos`. See [child-repo.md](child-repo.md): no checkout of it changes.
-- **`ref`** (optional, with `repo` only): the revision to audit. Defaults to the repository's remote
-  default branch, after a fetch.
+- **`ref`** (optional, with `repo` only): the revision to audit. Defaults to the remote default branch.
 - **`branch`** (optional, with `repo` only): the new branch a repair lands on. Defaults to
   `verification-map-audit-<first 7 characters of the audited commit>`.
 
@@ -57,7 +56,8 @@ Ends with exactly one result, as the last line of its reply, after the report.
   `Repair:`, on the current branch or, with `repo`, on the new branch `Branch:` names).
 - `decision needed`: none. Inputs fix the scope and evidence separates drift from regression.
 - `blocked`: `blocked: <reason>` after the report, with no repair commit:
-  - `missing repo`: run from a factory repo without `repo`, or `repo` is no git repository;
+  - `missing repo`: `repo` is no git repository, or a factory repo run lacks it (the report lists the
+    recorded children: [child-repo.md](child-repo.md));
   - `missing ref`, `invalid ref <ref>`, `invalid branch name <name>`, `branch <name> already exists`;
   - `uncommitted changes`: the checkout was dirty at the start;
   - `missing verification-map`, `missing verify-change`;
@@ -68,7 +68,7 @@ Ends with exactly one result, as the last line of its reply, after the report.
   - `repair not proved`: a repaired or proposed case did not pass its live recheck;
   - `incomplete coverage`: an in-scope case ended `gap` or never ran;
   - `checkout changed`: HEAD, `ref` or the checkout changed during the run;
-  - `live pass blocked: <reason>`: `verify-change` ended blocked.
+  - `live pass blocked: <reason>`: from `verify-change`.
 
   When several apply, name the first in this list order, and list the rest in the report.
 
