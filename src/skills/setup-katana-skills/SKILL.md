@@ -36,7 +36,7 @@ Explore, present, confirm, then write. Leave changes uncommitted.
 
 ## 1. Explore
 
-Read the repo's actual state.
+Read the repo's actual state; assume nothing.
 
 - **Remote and default branch**: `git remote -v`, `git symbolic-ref --short refs/remotes/origin/HEAD`.
   A non-GitHub `origin` makes `visual-pr` unavailable.
