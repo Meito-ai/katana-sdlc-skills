@@ -6,9 +6,10 @@ import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
 import { REPO_ROOT } from '../helpers/skills.js';
-import { main, parseCliArgs } from '../../eval/cli.js';
+import { main, parseCliArgs, selectScenariosForChangedFiles } from '../../eval/cli.js';
 import { buildClaudeArgs, createCommandRunner, parseClaudeJsonOutput, runEvalSuite } from '../../eval/runner.js';
 import { SCENARIOS } from '../../eval/scenarios.js';
+import { initTempGitRepo } from '../../eval/workspace.js';
 
 describe('claude runner helpers', () => {
   test('buildClaudeArgs configures headless print mode with isolated runDir access', () => {
@@ -81,12 +82,16 @@ describe('runEvalSuite and createCommandRunner', () => {
 
 describe('eval CLI', () => {
   test('parseCliArgs parses flags and env defaults', () => {
-    const opts = parseCliArgs(['--skill', 'check-ready,draft-spec', '--scenario', 'escaped', '--json'], {
-      EVAL_MODEL: 'haiku',
-      EVAL_TIMEOUT_MS: '60000',
-    });
+    const opts = parseCliArgs(
+      ['--skill', 'check-ready,draft-spec', '--scenario', 'escaped', '--changed-since', 'origin/main', '--json'],
+      {
+        EVAL_MODEL: 'haiku',
+        EVAL_TIMEOUT_MS: '60000',
+      },
+    );
     assert.deepEqual(opts.skills, ['check-ready', 'draft-spec']);
     assert.deepEqual(opts.scenarios, ['escaped']);
+    assert.equal(opts.changedSince, 'origin/main');
     assert.equal(opts.model, 'haiku');
     assert.equal(opts.timeoutMs, 60000);
     assert.equal(opts.json, true);
@@ -140,5 +145,123 @@ describe('eval CLI', () => {
     });
     assert.match(out, /wsjf\/rank-and-block-cli/);
     assert.doesNotMatch(out, /check-ready/);
+  });
+
+  test('selectScenariosForChangedFiles maps skill and fixture paths and ignores version/docs/tooling files', () => {
+    const nonSkill = selectScenariosForChangedFiles(SCENARIOS, [
+      'package.json',
+      '.claude-plugin/marketplace.json',
+      'apm.lock.yaml',
+      'README.md',
+      'AGENTS.md',
+      'docs/atomic-skills.md',
+      '.changeset/release.md',
+      'eval/cli.js',
+    ]);
+    assert.deepEqual(nonSkill, []);
+
+    const oneSkill = selectScenariosForChangedFiles(SCENARIOS, [
+      'src/skills/sdlc/atomic/verify-change/scripts/check-pack-index.mjs',
+      'README.md',
+    ]);
+    assert.ok(oneSkill.length > 0);
+    assert.ok(oneSkill.every((s) => s.skill === 'verify-change'));
+
+    const fixtureOnly = selectScenariosForChangedFiles(SCENARIOS, [
+      'test/skills/fixtures/published-markdown/escaped-issue.md',
+    ]);
+    assert.deepEqual(fixtureOnly.map((s) => s.id), ['check-ready/escaped-placeholder-blocked']);
+  });
+
+  test('--changed-since skips with exit 0 and zero LLM calls when only version or docs files changed', async (t) => {
+    const repoDir = mkdtempSync(join(tmpdir(), 'katana-eval-changed-'));
+    t.after(() => rmSync(repoDir, { recursive: true, force: true }));
+    const [baseSha] = initTempGitRepo(repoDir, [
+      { message: 'chore: base', files: { 'package.json': '{"version":"0.16.0"}\n', 'README.md': '# Base\n' } },
+      { message: 'release: bump version', files: { 'package.json': '{"version":"0.16.1"}\n', 'README.md': '# Bumped\n' } },
+    ]);
+
+    let runnerCalled = false;
+    let out = '';
+    const reportPath = join(repoDir, 'skip-report.json');
+    const code = await main(['--changed-since', baseSha, '--report', reportPath], {
+      repoRoot: repoDir,
+      stdout: (chunk) => {
+        out += chunk;
+      },
+      stderr: () => {},
+      runnerFactory: () => {
+        runnerCalled = true;
+        throw new Error('runner must not be called when skipping');
+      },
+    });
+    assert.equal(code, 0);
+    assert.equal(runnerCalled, false);
+    assert.match(out, /No evaluated skills changed since .*skipping/i);
+    const saved = JSON.parse(readFileSync(reportPath, 'utf8'));
+    assert.equal(saved.skipped, true);
+    assert.equal(saved.total, 0);
+
+    let jsonOut = '';
+    const jsonCode = await main(['--changed-since', baseSha, '--json'], {
+      repoRoot: repoDir,
+      stdout: (chunk) => {
+        jsonOut += chunk;
+      },
+      stderr: () => {},
+      runnerFactory: () => {
+        throw new Error('runner must not be called when skipping');
+      },
+    });
+    assert.equal(jsonCode, 0);
+    assert.equal(JSON.parse(jsonOut).skipped, true);
+  });
+
+  test('--changed-since selects only changed skills (including uncommitted edits) and errors on invalid ref', async (t) => {
+    const repoDir = mkdtempSync(join(tmpdir(), 'katana-eval-changed-skill-'));
+    t.after(() => rmSync(repoDir, { recursive: true, force: true }));
+    const [baseSha] = initTempGitRepo(repoDir, [
+      { message: 'chore: base', files: { 'src/skills/sdlc/atomic/wsjf/SKILL.md': '# wsjf\n' } },
+      { message: 'feat: edit wsjf', files: { 'src/skills/sdlc/atomic/wsjf/SKILL.md': '# wsjf v2\n' } },
+    ]);
+
+    let listed = '';
+    const listCode = await main(['--changed-since', baseSha, '--list'], {
+      repoRoot: repoDir,
+      stdout: (chunk) => {
+        listed += chunk;
+      },
+      stderr: () => {},
+    });
+    assert.equal(listCode, 0);
+    assert.match(listed, /wsjf\/rank-and-block-cli/);
+    assert.doesNotMatch(listed, /verify-change\//);
+
+    // Uncommitted edit to verify-change adds verify-change to selection
+    const uncommittedDir = join(repoDir, 'src/skills/sdlc/atomic/verify-change');
+    execFileSync('mkdir', ['-p', uncommittedDir]);
+    writeFileSync(join(uncommittedDir, 'SKILL.md'), '# verify-change draft\n', 'utf8');
+    let withUncommitted = '';
+    const uncommittedCode = await main(['--changed-since', baseSha, '--list'], {
+      repoRoot: repoDir,
+      stdout: (chunk) => {
+        withUncommitted += chunk;
+      },
+      stderr: () => {},
+    });
+    assert.equal(uncommittedCode, 0);
+    assert.match(withUncommitted, /wsjf\/rank-and-block-cli/);
+    assert.match(withUncommitted, /verify-change\/features-only-selected/);
+
+    let errOut = '';
+    const badRefCode = await main(['--changed-since', 'nonexistent-ref-xyz', '--list'], {
+      repoRoot: repoDir,
+      stdout: () => {},
+      stderr: (chunk) => {
+        errOut += chunk;
+      },
+    });
+    assert.equal(badRefCode, 1);
+    assert.match(errOut, /Failed to resolve git ref "nonexistent-ref-xyz"/);
   });
 });
