@@ -21,3 +21,9 @@ code and supplied inputs:
 | `existing consumers and parsers` | `<current readers and parsers in the repo that touch it>` |
 | `automated callers` | `<unattended or CI callers, scripts or hooks that read or invoke it>` |
 | `precedence when two artifacts disagree` | `<which artifact wins on conflict, or how the conflict fails>` |
+
+Ground every row in the code and supplied inputs; leave any row they do not settle unanswered rather
+than inventing a policy. In a design draft table, write that row's Value cell as
+`open: <the question>` and mirror it under `## Open choices` with options and a recommendation
+(write `none` for the section when no durable artifact changes). In triage, include every
+unanswerable row among the open choices judged under the significance rubric.

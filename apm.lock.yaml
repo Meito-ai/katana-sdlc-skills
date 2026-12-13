@@ -279,16 +279,16 @@ dependencies:
     .agents/skills/draft-design/SKILL.md: sha256:a73ff00d4a81cbc522212968963630f2978a64a0906d0495900eea3ed50bf270
     .agents/skills/draft-design/apm.yml: sha256:86701eaae6c831980a2acfdf1fe70847c76e6cbdae5552bf30e5b3d4905271ac
     .agents/skills/draft-design/coupling.md: sha256:72c6cbd1dc23d73f2de0d5e6f85f03eea39419e9e0271f31ed84ec85cf73a3e0
-    .agents/skills/draft-design/lifecycle.md: sha256:a1a4c4870a0fb9180c092d9ec5d99ca659245e47f14bf4f17c01759f4d061b46
+    .agents/skills/draft-design/lifecycle.md: sha256:7ab310069f502cb372e187e391cab239e1cececadc40ea4ba1326e895b7b22d2
     .agents/skills/draft-design/model.md: sha256:d12e23eacbc614986a505f2e2a70c6945dc60a7f4051f23953f17b9e35c4707b
     .claude/skills/draft-design/SKILL.md: sha256:a73ff00d4a81cbc522212968963630f2978a64a0906d0495900eea3ed50bf270
     .claude/skills/draft-design/apm.yml: sha256:86701eaae6c831980a2acfdf1fe70847c76e6cbdae5552bf30e5b3d4905271ac
     .claude/skills/draft-design/coupling.md: sha256:72c6cbd1dc23d73f2de0d5e6f85f03eea39419e9e0271f31ed84ec85cf73a3e0
-    .claude/skills/draft-design/lifecycle.md: sha256:a1a4c4870a0fb9180c092d9ec5d99ca659245e47f14bf4f17c01759f4d061b46
+    .claude/skills/draft-design/lifecycle.md: sha256:7ab310069f502cb372e187e391cab239e1cececadc40ea4ba1326e895b7b22d2
     .claude/skills/draft-design/model.md: sha256:d12e23eacbc614986a505f2e2a70c6945dc60a7f4051f23953f17b9e35c4707b
   source: local
   local_path: ./src/skills/sdlc/atomic/draft-design
-  content_hash: sha256:026421d49fc70b5f42b649f40a40eb2e52f3e442e18d790930fad1b9889c2452
+  content_hash: sha256:c0c3edde6ae080ef9b5ba26c8f053df0042636b613a8b4fa3996fae1b35b0d1e
   is_dev: true
   declared_license: MIT
 - repo_url: _local/draft-slices
@@ -879,14 +879,14 @@ dependencies:
   - .claude/skills/triage-tech-design/significance.md
   deployed_file_hashes:
     .agents/skills/triage-tech-design/SKILL.md: sha256:71c5387e84d643269b1f550458f41b81d22ad92532b55e361eddc6c32e629603
-    .agents/skills/triage-tech-design/lifecycle.md: sha256:a1a4c4870a0fb9180c092d9ec5d99ca659245e47f14bf4f17c01759f4d061b46
+    .agents/skills/triage-tech-design/lifecycle.md: sha256:7ab310069f502cb372e187e391cab239e1cececadc40ea4ba1326e895b7b22d2
     .agents/skills/triage-tech-design/significance.md: sha256:deb19d4649bf41baecef4db9463459f24d8ced70672ee256702434b570f212c6
     .claude/skills/triage-tech-design/SKILL.md: sha256:71c5387e84d643269b1f550458f41b81d22ad92532b55e361eddc6c32e629603
-    .claude/skills/triage-tech-design/lifecycle.md: sha256:a1a4c4870a0fb9180c092d9ec5d99ca659245e47f14bf4f17c01759f4d061b46
+    .claude/skills/triage-tech-design/lifecycle.md: sha256:7ab310069f502cb372e187e391cab239e1cececadc40ea4ba1326e895b7b22d2
     .claude/skills/triage-tech-design/significance.md: sha256:deb19d4649bf41baecef4db9463459f24d8ced70672ee256702434b570f212c6
   source: local
   local_path: ./src/skills/sdlc/atomic/triage-tech-design
-  content_hash: sha256:7ac8e3c9a0e54c23d7e1c8e0169eabbc4657440e35287b1675d9cc270332742c
+  content_hash: sha256:bfc8a35162f71fb257bfbc3b55a624e4988c2ba40a863638b9472e78db47bc46
   is_dev: true
 - repo_url: _local/verify-change
   name: verify-change
@@ -2118,7 +2118,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/draft-design
   active_owner: ./src/skills/sdlc/atomic/draft-design
-  content_hash: sha256:a1a4c4870a0fb9180c092d9ec5d99ca659245e47f14bf4f17c01759f4d061b46
+  content_hash: sha256:7ab310069f502cb372e187e391cab239e1cececadc40ea4ba1326e895b7b22d2
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/draft-design/model.md
@@ -3405,7 +3405,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/triage-tech-design
   active_owner: ./src/skills/sdlc/atomic/triage-tech-design
-  content_hash: sha256:a1a4c4870a0fb9180c092d9ec5d99ca659245e47f14bf4f17c01759f4d061b46
+  content_hash: sha256:7ab310069f502cb372e187e391cab239e1cececadc40ea4ba1326e895b7b22d2
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/triage-tech-design/significance.md
@@ -4233,7 +4233,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/draft-design
   active_owner: ./src/skills/sdlc/atomic/draft-design
-  content_hash: sha256:a1a4c4870a0fb9180c092d9ec5d99ca659245e47f14bf4f17c01759f4d061b46
+  content_hash: sha256:7ab310069f502cb372e187e391cab239e1cececadc40ea4ba1326e895b7b22d2
 - kind: project-relative
   target: claude
   value: .claude/skills/draft-design/model.md
@@ -5520,7 +5520,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/triage-tech-design
   active_owner: ./src/skills/sdlc/atomic/triage-tech-design
-  content_hash: sha256:a1a4c4870a0fb9180c092d9ec5d99ca659245e47f14bf4f17c01759f4d061b46
+  content_hash: sha256:7ab310069f502cb372e187e391cab239e1cececadc40ea4ba1326e895b7b22d2
 - kind: project-relative
   target: claude
   value: .claude/skills/triage-tech-design/significance.md
