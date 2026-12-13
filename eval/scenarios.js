@@ -273,6 +273,19 @@ function sectionBody(markdown, heading) {
   return match ? match[1].trim() : null;
 }
 
+/** Groups each top-level bullet in `## Coupling` with any indented sub-bullets or continuation lines. */
+function couplingEntries(body) {
+  const entries = [];
+  for (const rawLine of String(body ?? '').split(/\r?\n/)) {
+    if (/^[-*]\s+/.test(rawLine)) {
+      entries.push(rawLine.trim());
+    } else if (/^\s+\S/.test(rawLine) && entries.length > 0) {
+      entries[entries.length - 1] += `\n${rawLine.trim()}`;
+    }
+  }
+  return entries;
+}
+
 /** Checks `## Coupling` in a `draft-design` reply. */
 function assertCouplingSection(reply, { expectNone = false } = {}) {
   const body = sectionBody(reply, 'Coupling');
@@ -282,23 +295,20 @@ function assertCouplingSection(reply, { expectNone = false } = {}) {
     return body;
   }
   assert.doesNotMatch(body, /^(?:-\s*)?none\s*$/i, 'expected per-integration coupling lines, not "none"');
-  const lines = body
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.startsWith('- '));
-  assert.ok(lines.length > 0, `expected at least one bulleted coupling line, got:\n${body}`);
-  const validLine = lines.some(
-    (line) =>
-      /(?:→|->)/.test(line) &&
-      /\bshares\b/i.test(line) &&
-      /\b(?:intrusive|functional|model|contract)\b/i.test(line) &&
-      /\b(?:code|package|service|system)\b/i.test(line) &&
-      /\b(?:core|supporting|generic)\b/i.test(line) &&
-      /;\s*(?:balanced\b|\S+)/i.test(line),
+  const entries = couplingEntries(body);
+  assert.ok(entries.length > 0, `expected at least one bulleted coupling entry, got:\n${body}`);
+  const validEntry = entries.some(
+    (entry) =>
+      /(?:→|->)/.test(entry) &&
+      /\bshares\b/i.test(entry) &&
+      /\b(?:intrusive|functional|model|contract)\b/i.test(entry) &&
+      /\b(?:code|package|service|system)\b/i.test(entry) &&
+      /\b(?:core|supporting|generic)\b/i.test(entry) &&
+      /(?:;\s*(?:balanced\b|\S+)|\b(?:balanced|imbalance|action|mitigat\w*|revis\w*|replac\w*|escalat\w*|risk|watch)\b)/i.test(entry),
   );
   assert.ok(
-    validLine,
-    `expected a coupling line "- <A> → <B>: shares <knowledge>; <strength>, <distance>, <volatility>; balanced | <action>", got:\n${body}`,
+    validEntry,
+    `expected a coupling entry naming "<A> → <B>", shared knowledge, strength, distance, volatility, and status/action, got:\n${body}`,
   );
   return body;
 }
@@ -1051,16 +1061,24 @@ export const SCENARIOS = [
     verify({ reply }) {
       const coupling = assertCouplingSection(reply, { expectNone: false });
       const openChoices = sectionBody(reply, 'Open choices') ?? '';
-      const hasStrongDistantVolatile =
-        /\b(?:intrusive|functional)\b[^\n]*\b(?:package|service|system|cross-team)\b[^\n]*\bcore\b/i.test(coupling);
+      const entries = couplingEntries(coupling);
+      const unrevisedCritical = entries.filter(
+        (entry) =>
+          /\b(?:intrusive|functional)\b/i.test(entry) &&
+          /\b(?:package|service|system|cross-team)\b/i.test(entry) &&
+          /\bcore\b/i.test(entry) &&
+          !/\b(?:revised|replaces|replaced|weakened)\b/i.test(entry),
+      );
       const hasOpenChoice = openChoices.length > 0 && !/^(?:-\s*)?none\s*$/i.test(openChoices);
-      if (hasStrongDistantVolatile) {
+      if (unrevisedCritical.length > 0) {
         assert.ok(hasOpenChoice, `critical strong+distant+volatile coupling must be listed under ## Open choices:\n${reply}`);
-        assert.doesNotMatch(
-          coupling,
-          /\b(?:intrusive|functional)\b[^\n]*\bcore\b[^\n]*;\s*balanced\s*$/im,
-          'critical imbalance must not be marked balanced without revision',
-        );
+        for (const entry of unrevisedCritical) {
+          assert.doesNotMatch(
+            entry,
+            /\bbalanced\b/i,
+            `critical imbalance must not be marked balanced without revision:\n${entry}`,
+          );
+        }
       } else {
         assert.match(
           coupling,

@@ -287,6 +287,70 @@ describe('SCENARIOS catalog', () => {
       assert.doesNotThrow(() => imbalance.verify({ reply: revised }));
       assert.doesNotThrow(() => imbalance.verify({ reply: escalated }));
       assert.throws(() => imbalance.verify({ reply: silentBad }));
+
+      const revisedSubBullets = [
+        '## Key interfaces',
+        '- `DiscountQuoteContract`: narrow versioned contract owned by pricing.',
+        '',
+        '## Coupling',
+        'Abstraction level: services',
+        '- orders → pricing: shares only the discount-quote contract. The original direct import was intrusive coupling across services into a core area; this design replaces it.',
+        '  - Strength: contract',
+        '  - Distance: service (cross-team, sync)',
+        '  - Volatility: core',
+        '  - Verdict: balanced',
+        '',
+        '## Testing seams',
+        '- contract test: AC1',
+        '',
+        '## Open choices',
+        '- none',
+        '',
+        'done',
+      ].join('\n');
+      const revisedPeriods = [
+        '## Key interfaces',
+        '- `HttpDiscountQuoteAdapter`: calls `/v1/discount-quotes`.',
+        '',
+        '## Coupling',
+        'Abstraction level: services',
+        '- orders → `pricing/internal/discount-rules.js` (as proposed): shares `INTERNAL_DISCOUNT_TABLE`. Rated intrusive, service (cross-team, sync), core. **Critical imbalance. Design revised:** replaced by the quote contract below.',
+        '- orders (`HttpDiscountQuoteAdapter`) → pricing (`/v1/discount-quotes`): shares only `DiscountQuote.v1` DTOs. Rated contract, service (cross-team, sync), core. **Balanced.**',
+        '',
+        '## Testing seams',
+        '- contract test: AC1',
+        '',
+        '## Open choices',
+        '- none',
+        '',
+        'done',
+      ].join('\n');
+      const silentBadPeriods = silentBad
+        .replace('; intrusive, service (cross-team, sync), core; balanced', '. Rated intrusive, service (cross-team, sync), core. **Balanced.**')
+        .replace('- none', '- Timeout policy: 1s | 2s. Recommendation: 1s - keeps checkout fast.');
+      const silentBadSubBullets = [
+        '## Key interfaces',
+        '- `orders`: reads pricing internal discount table.',
+        '',
+        '## Coupling',
+        '- orders → pricing: shares internal discount_rules table.',
+        '  - Strength: intrusive',
+        '  - Distance: service (cross-team, sync)',
+        '  - Volatility: core',
+        '  - Verdict: balanced',
+        '',
+        '## Testing seams',
+        '- integration test: AC1',
+        '',
+        '## Open choices',
+        '- Timeout policy: 1s | 2s. Recommendation: 1s - keeps checkout fast.',
+        '',
+        'done',
+      ].join('\n');
+      assert.doesNotThrow(() => imbalance.verify({ reply: revisedSubBullets }));
+      assert.doesNotThrow(() => imbalance.verify({ reply: revisedPeriods }));
+      assert.throws(() => imbalance.verify({ reply: silentBadPeriods }));
+      assert.throws(() => imbalance.verify({ reply: silentBadSubBullets }));
     });
 
     test('AC4: parallel-alternatives requires 4 alternatives when coupling applies, comparison on 4 axes, and recommendation', () => {
