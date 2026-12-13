@@ -275,6 +275,14 @@ keeps the copies identical: edit the contract or checker in one, copy it to the 
 contract and runs its checker in place. `maintain-verification-map` keeps its copy because its own
 `audit-plan.mjs` imports the checker's parser.
 
+`setup-factory-repo`, `clone-code-repos`, `setup-katana-skills` and `resolve-workspace` each ship the same
+`scripts/inventory.mjs`: the team-folder scan and the factory repo's `## Other Repos` reader, in both
+layouts. `setup-factory-repo` writes the registry from the scan, `clone-code-repos` clones what it lists,
+`setup-katana-skills` lists the linked repos in step 1, before anything is installed, and
+`resolve-workspace` maps them on every run. The first two are installed user-wide and the others per
+repo, so no one copy can reach the rest. The same spec keeps all four identical: edit one, copy it to
+the other three.
+
 ### Adding a skill
 
 ```bash
