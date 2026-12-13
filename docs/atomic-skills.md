@@ -192,7 +192,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   to receive `done: <output>`.
 
 ## [`draft-design`](../src/skills/sdlc/atomic/draft-design)
-<!-- stamp: 8a2b0756d93d -->
+<!-- stamp: d134084183a1 -->
 
 - **Inputs** · Pass **`item`**, with `level` of `issue` (default) or `epic`. Add `prd`, `area-notes`,
   `adrs` paths, `decisions`, the assessment as `gaps` and modeling `tool` (default TLA+). Add
