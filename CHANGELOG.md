@@ -1,5 +1,17 @@
 # katana-sdlc-skills
 
+## 0.16.3
+
+### Patch Changes
+
+- [#112](https://github.com/Meito-ai/katana-sdlc-skills/pull/112) - - `build-issue` takes an optional `verification-map` and keeps the verification pack current in the PR. It updates the feature files the change touches, and adds a feature file and index row for each new user-facing feature even without a knowledge base. These go in their own commit before the final checks, and the report's Docs line lists them.
+  - `review-change` takes an optional `verification-map` and treats the pack as a standard. A changed user-facing surface whose coverage is missing, stale or weakened without an approving criterion, design decision or ADR raises an Important Standards finding.
+  - `implement-issue` now passes its `Verification:` line to `build-issue` and `review-change` as well as `verify-change`.
+
+- [#112](https://github.com/Meito-ai/katana-sdlc-skills/pull/112) - - `survey-area` takes an optional `verification-map`. Its area notes gain a `## Verification map` section that cites the relevant feature IDs, entry points and testing seams.
+  - `reproduce-bug` takes an optional `verification-map`. It reproduces through the matching mapped journey and, after teardown, reports the result or the exact blocker.
+  - `intake`, `build-up-spec`, `bug-intake`, `slice-spec` and `tech-design` read the `Verification:` line and pass it to `survey-area` and `reproduce-bug`. When the line is unset or `none`, they run as before.
+
 ## 0.16.2
 
 ### Patch Changes
