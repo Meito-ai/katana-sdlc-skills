@@ -61,8 +61,9 @@ Ends with exactly one result, as the last line of its reply.
 ### 1. Reproduce
 
 With a `factory` `workspace`, run in the `Checkout:` of the repo where the reported path starts (the
-target the area notes or the report name), and start another repo only as the runbook or that repo's
-`Commands:` say. A repo with `Available: no` that the path needs makes the outcome `not run`, naming it.
+target the area notes or the report name), and in that repo alone. A dependency the path calls that is
+not running is an evidence gap: name it in the evidence and leave it stopped. When the owning repo is
+`Available: no`, the outcome is `not run`, naming it.
 
 With `verification-map`, read its runbook and the feature whose entry points or source paths match the
 reported path (the area notes may name it). When one matches, reproduce through its journey: the
@@ -81,7 +82,7 @@ the temporary directory. Record what was run, in which environment, and what cam
 
 Stop only the processes the run started, following the runbook's teardown when a journey ran, then
 delete the temporary directory and anything else the run created. `git status --porcelain` shows the
-same as before the run, in every checkout the run used.
+same as before the run, in the checkout the run used.
 
 ### 3. Return
 

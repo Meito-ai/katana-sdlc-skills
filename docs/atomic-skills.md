@@ -105,7 +105,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   Add `area-notes` and `decisions` for findings or answers from earlier attempts. With a
   `verification-map` path (resolved by the caller), it reproduces through the matching mapped
   journey: the runbook's launch, doctor, seeding and authentication, then the closest case. With a
-  multi-repo `workspace`, it runs in the checkout of the repo where the reported path starts.
+  multi-repo `workspace`, it runs in the checkout of the repo where the reported path starts, and only there: a dependency that is not running is an evidence gap in the report.
 - **Output** · The inline report starts with `Reproduction: confirmed`, `Reproduction: not run`
   (a required service, account, credential or data set is unreachable, or a mapped journey's step
   cannot run, naming it, the command and the error),
