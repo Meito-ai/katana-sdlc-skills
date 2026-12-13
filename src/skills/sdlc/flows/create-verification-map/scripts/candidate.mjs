@@ -3,25 +3,25 @@
 // Keeps a draft verification pack on an isolated candidate revision until it is proved and approved:
 // opens the candidate beside the active checkout, seals each draft as a pack-only commit, checks the
 // proof reports against the sealed SHA and the pack's own index, and applies the proved pack and its
-// `Verification:` line only when nothing it was proved against has changed. Applied either onto the
-// current branch of the checkout it runs in, or, for a child repo reached from a factory repo
-// (`--base` with `--branch`), as one commit on a new branch from that base, touching no checkout.
+// `Verification:` line onto the current branch of the checkout it runs in only when nothing it was
+// proved against has changed. A product map in a home repo also pins the code repos it spans
+// (`--participants`): the proof must have run at those revisions, and none of them may have moved.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { join, posix, resolve } from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const USAGE = `usage:
-  candidate.mjs begin --run <dir> --pack <repo-relative dir> [--repo <dir>] [--base <ref> --branch <new branch>]
+  candidate.mjs begin --run <dir> --pack <repo-relative dir> [--repo <dir>] [--participants <text|path>]
   candidate.mjs seal --run <dir>
   candidate.mjs check --run <dir> --journeys <report> [--features <report>]
   candidate.mjs apply --run <dir>
   candidate.mjs discard --run <dir>`;
 
-const OPTIONS = ['run', 'pack', 'repo', 'journeys', 'features', 'base', 'branch'];
+const OPTIONS = ['run', 'pack', 'repo', 'journeys', 'features', 'participants'];
 
 const MAX_CORRECTIONS = 3;
 const RESULTS = new Set(['evidence', 'fail', 'gap', 'not user-visible']);
@@ -78,41 +78,38 @@ function normalisePack(pack) {
 
 const inPack = (pack, path) => path === pack || path.startsWith(`${pack}/`);
 
-const branchExists = (repo, name) => {
+const PARTICIPANT = /^([A-Za-z0-9][A-Za-z0-9._-]*)@(\S+):\s+(.+?)\s*$/;
+
+const revisionOf = (repo, ref) => {
   try {
-    git(repo, 'rev-parse', '--verify', '--quiet', `refs/heads/${name}`);
-    return true;
+    return git(repo, 'rev-parse', '--verify', '--quiet', `${ref}^{commit}`);
   } catch {
-    return false;
+    return null;
   }
 };
 
-/** Resolves a new branch from `base` in a child repo; no checkout of it is read or changed. */
-function targetOf(repo, base, branch) {
-  if (!base) throw new Blocked('missing base');
-  try {
-    git(repo, 'check-ref-format', '--branch', branch);
-  } catch {
-    throw new Blocked(`invalid branch name ${branch}`);
+/**
+ * Pins `participants` (inline text or a file): one `<name>@<revision>: <path>` line per code repo
+ * the map spans, list markers allowed, each resolved to its repository and full revision.
+ */
+function pinParticipants(raw) {
+  if (raw === undefined) return [];
+  const text = existsSync(raw) ? readFileSync(raw, 'utf8') : String(raw);
+  const pins = [];
+  for (const line of text.replaceAll('\r\n', '\n').split('\n')) {
+    const item = line.trim().replace(/^[-*]\s+/, '');
+    if (!item || item.startsWith('```')) continue;
+    const match = PARTICIPANT.exec(item);
+    if (!match || pins.some((p) => p.name === match[1])) throw new Blocked('participants is malformed');
+    const [, name, ref, path] = match;
+    const repo = resolve(path);
+    if (!existsSync(repo)) throw new Blocked(`participant ${name}: not a git repository: ${repo}`);
+    const revision = revisionOf(repo, ref);
+    if (!revision) throw new Blocked(`participant ${name}: revision ${ref} not found`);
+    pins.push({ name, ref, revision, repo: realpathSync(repo) });
   }
-  if (branchExists(repo, branch)) throw new Blocked(`branch ${branch} already exists`);
-  let head;
-  try {
-    head = git(repo, 'rev-parse', '--verify', '--quiet', `${base}^{commit}`);
-  } catch {
-    throw new Blocked(`invalid base ${base}`);
-  }
-  return { head, target: { base, branch } };
+  return pins;
 }
-
-const packAt = (repo, rev, pack) => {
-  try {
-    git(repo, 'cat-file', '-e', `${rev}:${pack}/README.md`);
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 /** Moves a closed run's files into `<run>/closed-<n>/`, so a new run neither overwrites nor reuses them. */
 function setAsideClosedRun(run) {
@@ -123,28 +120,19 @@ function setAsideClosedRun(run) {
   for (const name of entries) renameSync(join(run, name), join(kept, name));
 }
 
-export function begin({ repo, run, pack, base, branch }) {
+export function begin({ repo, run, pack, participants }) {
   const packDir = normalisePack(pack);
   const closed = existsSync(statePath(run));
   if (closed) {
     const open = readState(run);
     if (!open.applied && !open.discarded) throw new Blocked(`a candidate is already open in ${run}; seal, apply or discard it`);
   }
-  let top;
-  let head;
-  let target = null;
-  if (branch) {
-    top = resolve(repo);
-    ({ head, target } = targetOf(top, base, branch));
-    if (packAt(top, head, packDir)) throw new Blocked(`a pack already exists at ${packDir}`);
-  } else {
-    if (base) throw new Blocked('base needs branch');
-    top = git(repo, 'rev-parse', '--show-toplevel');
-    if (existsSync(join(top, packDir, 'README.md'))) throw new Blocked(`a pack already exists at ${packDir}`);
-    const dirty = changedPaths(top);
-    if (dirty.length > 0) throw new Blocked(`uncommitted changes: ${dirty.join(', ')}`);
-    head = git(top, 'rev-parse', 'HEAD');
-  }
+  const top = git(repo, 'rev-parse', '--show-toplevel');
+  if (existsSync(join(top, packDir, 'README.md'))) throw new Blocked(`a pack already exists at ${packDir}`);
+  const dirty = changedPaths(top);
+  if (dirty.length > 0) throw new Blocked(`uncommitted changes: ${dirty.join(', ')}`);
+  const head = git(top, 'rev-parse', 'HEAD');
+  const pins = pinParticipants(participants);
 
   if (closed) setAsideClosedRun(run);
   mkdirSync(run, { recursive: true });
@@ -153,9 +141,10 @@ export function begin({ repo, run, pack, base, branch }) {
 
   const state = {
     repo: top,
-    branch: target ? null : currentBranch(top),
-    target,
+    branch: currentBranch(top),
     originalHead: head,
+    participants: pins,
+    pins: pins.map((p) => `${p.name}@${p.revision}: ${p.repo}`).join('\n'),
     pack: packDir,
     candidate: candidateDir,
     seals: [],
@@ -214,6 +203,9 @@ export function readProof(path) {
   if (!existsSync(path)) throw new Blocked(`missing report ${path}`);
   const text = readFileSync(path, 'utf8');
   const commit = /^Commit:\s*([0-9a-f]{40,64})\s*$/im.exec(text)?.[1] ?? null;
+  const participants = new Map(tableRows(text, 'Participants')
+    .filter(([name]) => !isHeaderOrRule(name, 'repository'))
+    .map(([name, revision = '']) => [name.replace(/`/g, ''), revision.replace(/`/g, '')]));
   const rows = tableRows(text, 'Evidence')
     .filter(([criterion]) => !isHeaderOrRule(criterion, 'criterion'))
     .map(([criterion, result = '', where = '']) => ({
@@ -222,7 +214,7 @@ export function readProof(path) {
       result: result.toLowerCase(),
       where,
     }));
-  return { path, commit, rows };
+  return { path, commit, participants, rows };
 }
 
 /** The sealed pack's Feature Index: each feature ID with its surface. */
@@ -254,6 +246,8 @@ export function check({ run, journeys, features }) {
     if (report.commit !== sealed.sha) {
       throw new Blocked(`${report.path} verifies ${report.commit ?? 'no commit'}, not the candidate ${sealed.sha}`);
     }
+    const unpinned = (state.participants ?? []).find((p) => report.participants.get(p.name) !== p.revision);
+    if (unpinned) throw new Blocked(`${report.path} does not pin participant ${unpinned.name} at ${unpinned.revision}`);
   }
   const rows = reports.flatMap((r) => r.rows);
   const odd = rows.find((r) => !RESULTS.has(r.result));
@@ -336,23 +330,15 @@ function pointerFiles(repo) {
 /** What changed since the proof, in the original checkout or the candidate; empty when nothing did. */
 function changesSinceProof(state) {
   const changes = [];
-  if (state.target) {
-    const { base, branch } = state.target;
-    let now = null;
-    try {
-      now = git(state.repo, 'rev-parse', '--verify', '--quiet', `${base}^{commit}`);
-    } catch {
-      now = null;
-    }
-    if (now !== state.originalHead) changes.push(`base ${base} moved from ${state.originalHead} to ${now ?? 'nothing'}`);
-    if (branchExists(state.repo, branch)) changes.push(`branch ${branch} already exists`);
-  } else {
-    const head = git(state.repo, 'rev-parse', 'HEAD');
-    if (head !== state.originalHead) changes.push(`HEAD moved from ${state.originalHead} to ${head}`);
-    const branch = currentBranch(state.repo);
-    if (branch !== state.branch) changes.push(`branch changed from ${state.branch ?? 'detached'} to ${branch ?? 'detached'}`);
-    const dirty = changedPaths(state.repo);
-    if (dirty.length > 0) changes.push(`checkout has uncommitted changes: ${dirty.join(', ')}`);
+  const head = git(state.repo, 'rev-parse', 'HEAD');
+  if (head !== state.originalHead) changes.push(`HEAD moved from ${state.originalHead} to ${head}`);
+  const branch = currentBranch(state.repo);
+  if (branch !== state.branch) changes.push(`branch changed from ${state.branch ?? 'detached'} to ${branch ?? 'detached'}`);
+  const dirty = changedPaths(state.repo);
+  if (dirty.length > 0) changes.push(`checkout has uncommitted changes: ${dirty.join(', ')}`);
+  for (const p of state.participants ?? []) {
+    const now = existsSync(p.repo) ? revisionOf(p.repo, p.ref) : null;
+    if (now !== p.revision) changes.push(`participant ${p.name} ${p.ref} moved from ${p.revision} to ${now ?? 'nothing'}`);
   }
   if (!existsSync(state.candidate)) return [...changes, 'the candidate worktree is gone'];
   const candidateHead = git(state.candidate, 'rev-parse', 'HEAD');
@@ -388,7 +374,7 @@ export function apply({ run }) {
   if (!state.proved || !sealed || state.proved.sha !== sealed.sha) throw new Blocked('the candidate has no accepted proof');
   const changes = changesSinceProof(state);
   if (changes.length > 0) throw new Blocked(`nothing installed: ${changes.join('; ')}`);
-  return state.target ? applyToBranch(run, state) : applyToCheckout(run, state);
+  return applyToCheckout(run, state);
 }
 
 /** Writes `Verification: <pack>` into each of `files` under `dir`. */
@@ -419,33 +405,9 @@ function applyToCheckout(run, state) {
   return close(run, state, { commit: git(state.repo, 'rev-parse', 'HEAD'), pack: state.pack, files });
 }
 
-/**
- * Squashes the proved pack and its pointer into one commit on the base inside the candidate, then
- * creates the target branch at it. No checkout of the repo is read or changed.
- */
-function applyToBranch(run, state) {
-  const dir = state.candidate;
-  const pointers = pointerFiles(dir);
-  const files = [state.pack, ...pointers];
-  try {
-    git(dir, 'reset', '--quiet', '--soft', state.originalHead);
-    writePointers(dir, state.pack, pointers);
-    git(dir, 'add', '--all', '--', ...files);
-    git(dir, 'commit', '--quiet', '-m', 'docs(verification): add verification pack');
-  } catch (error) {
-    const reason = (error.stderr?.toString() || error.message).trim();
-    git(dir, 'reset', '--quiet', '--hard', state.proved.sha);
-    git(dir, 'clean', '-fdq');
-    throw new Blocked(`commit failed, nothing installed: ${reason}`);
-  }
-  const commit = git(dir, 'rev-parse', 'HEAD');
-  git(state.repo, 'branch', state.target.branch, commit);
-  return close(run, state, { commit, branch: state.target.branch, pack: state.pack, files });
-}
-
 /** Records the install, then removes the candidate worktree, reporting it when it stays. */
 function close(run, state, result) {
-  state.applied = { commit: result.commit, ...(result.branch ? { branch: result.branch } : {}) };
+  state.applied = { commit: result.commit };
   writeState(run, state);
   try {
     git(state.repo, 'worktree', 'remove', state.candidate);
@@ -482,7 +444,7 @@ function main() {
     if (!options.run) throw new Blocked('missing run');
     const run = resolve(options.run);
     let result;
-    if (command === 'begin') result = begin({ repo, run, pack: options.pack, base: options.base, branch: options.branch });
+    if (command === 'begin') result = begin({ repo, run, pack: options.pack, participants: options.participants });
     else if (command === 'seal') result = seal({ run });
     else if (command === 'check') result = check({ run, journeys: options.journeys, features: options.features });
     else if (command === 'apply') result = apply({ run });
