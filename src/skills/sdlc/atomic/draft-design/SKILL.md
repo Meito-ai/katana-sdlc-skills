@@ -128,6 +128,8 @@ In `codebase-design`'s vocabulary, draft each part of the [design draft](#design
 - **Coupling**: when the design adds or changes an integration across a module boundary, apply
   [coupling.md](coupling.md) (including its critical-imbalance rule before emitting); otherwise write
   `none`.
+- **Artifact lifecycle**: when the design adds or changes a durable artifact, apply
+  [lifecycle.md](lifecycle.md); otherwise write `none`.
 - **Testing seams**: each with the criteria verified there. Prefer an existing seam, take the highest
   that reaches the behaviour, use as few as possible, and note prior art.
 - **Rollout**: one-off steps a deploy or consumer needs. A repeatable procedure is a knowledge-base doc
@@ -139,7 +141,7 @@ In `codebase-design`'s vocabulary, draft each part of the [design draft](#design
   reversal of an accepted ADR, or accepted answer no ADR records yet), listing rejected alternatives from
   any fan-out as alternatives considered. Follow the repo's ADR format when passed ADRs show one.
 - **Open choices**: each decision the inputs do not settle (including any unresolved critical coupling
-  imbalance), with options and a recommendation.
+  imbalance or `open:` lifecycle row), with options and a recommendation.
 
 ### 5. Formal model
 
@@ -159,6 +161,9 @@ Return the draft inline and end `done`, or write it to `output` and end `done: <
 Abstraction level: <level>
 - <A> → <B>: shares <knowledge>; <strength>, <distance>, <volatility>; balanced | <action>
 (or `none` when no integration crosses a module boundary)
+
+## Artifact lifecycle
+<one nine-row table per durable artifact per lifecycle.md (`open: <question>` for unknowns), or `none`>
 
 ## Alternatives
 <when fan-out ran: each alternative's interface sketch and trade-offs, comparison on depth, locality, seam placement and coupling, and recommendation; omit when no fan-out ran>

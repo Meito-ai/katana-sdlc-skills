@@ -46,6 +46,9 @@ Card: <epic issue link>
 ## Coupling
 - <A> → <B>: shares <knowledge>; <strength>, <distance>, <volatility>; balanced | <action>
 
+## Artifact lifecycle
+<one nine-row table per durable artifact, or `none`>
+
 ## Testing seams
 - <seam>: <what is tested>; prior art: <similar tests>
 
@@ -56,5 +59,5 @@ Card: <epic issue link>
 - <doc, URL, ADR, item, or decision per fact>
 ```
 
-Follow [EARS](ears.md). When deferred, use `[add implementation decisions]` and `[add testing seams]` (and omit `## Coupling`). Edit
+Follow [EARS](ears.md). When deferred, use `[add implementation decisions]` and `[add testing seams]` (and omit `## Coupling` and `## Artifact lifecycle`). Edit
 existing PRDs in place: append new `R`s, never renumber, strike through dropped ones with reason.

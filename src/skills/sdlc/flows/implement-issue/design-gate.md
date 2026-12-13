@@ -17,19 +17,20 @@ Ask once with the trigger in code terms, what the model checks, the recommendati
 
 ## The gate
 
-Show changes from the approved design, the draft (including `## Alternatives` and its recommendation when
-present), each new or conflicting choice (options + recommendation), any adapter text fallbacks, and
-body-limit warnings. If the Engineer resolves open choices or selects an alternative other than the
-drafted recommendation, append the answers (noting rejected alternatives) to `decisions`, redraft with
+Show changes from the approved design, the draft (including `## Artifact lifecycle`, and `## Alternatives`
+and its recommendation when present), each new or conflicting choice or `open:` lifecycle row (options +
+recommendation), any adapter text fallbacks, and body-limit warnings. Resolve every `open:` lifecycle row
+and open choice before approval: if the Engineer resolves open choices or selects an alternative other than
+the drafted recommendation, append the answers (noting rejected alternatives) to `decisions`, redraft with
 `draft-design` so the chosen design becomes the draft and rejected alternatives appear as alternatives
 considered in `## Proposed ADRs`, and show the updated draft. If formally modelled, show model, result,
 bounds/assumptions/omissions (a pass covers the model, not the system), and added criteria; revise any
 counterexample before approval — the gate closes only on a passing model. Stop until approved.
 
 On approval:
-1. Merge `## Key interfaces`, `## Coupling` alongside it, `## Testing seams`, `## Rollout` (before
+1. Merge `## Key interfaces`, `## Coupling` and `## Artifact lifecycle` alongside it, `## Testing seams`, `## Rollout` (before
    `## Out of scope`), new `AC`s, and new `R`s in `Covers:` into the issue — or for epic-as-issue, into
-   its PRD in place (`## Implementation decisions`, `## Coupling`, `## Further notes`, `R` numbers). Omit
+   its PRD in place (`## Implementation decisions`, `## Coupling`, `## Artifact lifecycle`, `## Further notes`, `R` numbers). Omit
    `## Alternatives` from the saved issue or PRD. Persist the settled answers and applicable
    `## Proposed ADRs` with Engineer approval, rationale, alternatives considered (including every rejected
    alternative from `## Alternatives`) and the criteria they cover. Retain valid prior decisions and mark

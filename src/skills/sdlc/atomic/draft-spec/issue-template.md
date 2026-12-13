@@ -19,6 +19,9 @@ Epic: <epic link> · Spec: <PRD link> · Covers: R2, R5
 ## Coupling
 - <A> → <B>: shares <knowledge>; <strength>, <distance>, <volatility>; balanced | <action>
 
+## Artifact lifecycle
+<one nine-row table per durable artifact, or `none`>
+
 ## Testing seams
 - <seam>: AC1, AC2; prior art: <similar test>
 
@@ -41,6 +44,7 @@ Epic: <epic link> · Spec: <PRD link> · Covers: R2, R5
 - **First line**: epic issues only; without a PRD, keep only `Epic:` (omit `Spec:` and `Covers:`).
 - **Key interfaces**: omit if none; `[add key interfaces]` when deferred.
 - **Coupling**: one line per cross-module integration, or `none` when drafted; omit when deferred.
+- **Artifact lifecycle**: one nine-row table per durable artifact, or `none` when drafted; omit when deferred.
 - **Testing seams**: always present; every AC except `Repo DoD` sits under a seam. Reuse PRD seams or mark
   `(new)` with why; `[add testing seams]` when deferred.
 - **Acceptance criteria**: [EARS](ears.md); include `Repo DoD` link only if the repo's knowledge base defines one.
