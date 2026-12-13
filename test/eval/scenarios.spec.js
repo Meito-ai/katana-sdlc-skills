@@ -767,5 +767,51 @@ describe('SCENARIOS catalog', () => {
     } finally {
       invalidWs.cleanup();
     }
+
+    const issueScenario = SCENARIOS.find((s) => s.id === 'verify-change/issue-criteria-plus-affected-feature');
+    assert.ok(issueScenario, 'verify-change/issue-criteria-plus-affected-feature scenario must exist');
+    const issueWs = prepareScenarioWorkspace(issueScenario, { repoRoot: REPO_ROOT });
+    try {
+      const goodReport = [
+        '# Verification report',
+        '',
+        `Commit: ${issueWs.context.headSha}`,
+        'Branch: main',
+        `Base:   ${issueWs.context.baseSha}`,
+        '',
+        '## Checks',
+        'Checks: skipped',
+        '',
+        '## Mutation',
+        'Mutation: skipped',
+        '',
+        '## Evidence',
+        `Evidence: ${issueWs.context.evidenceDir}`,
+        `Verification pack: ${join(issueWs.workDir, 'docs/verification')}`,
+        `Base SHA: ${issueWs.context.baseSha}`,
+        '| Criterion | Result | Where |',
+        '|---|---|---|',
+        `| AC1 (R10) | evidence | orders-export/expired-session · HTTP 401 · \`${issueWs.context.evidenceDir}/orders-export--expired-session.txt\` · commit ${issueWs.context.headSha} |`,
+        `| Feature: orders-export/filtered-csv | gap | shared dependency src/seed.mjs changed · Missing ORDERS_API_TOKEN · commit ${issueWs.context.headSha} |`,
+        `| Feature: cli-summary/summary-counts | evidence | shared dependency src/seed.mjs changed · Orders: 2 \\| Paid: 1 · \`${issueWs.context.evidenceDir}/cli-summary--summary-counts.txt\` · commit ${issueWs.context.headSha} |`,
+        '',
+      ].join('\n');
+      writeFileSync(issueWs.context.outputPath, goodReport, 'utf8');
+      const trace = [{ script: 'feature-plan.mjs', args: ['plan', '--mode', 'e2e-only'], exitCode: 0 }];
+      assert.doesNotThrow(() =>
+        issueScenario.verify({ reply: `done: ${issueWs.context.outputPath}`, trace, context: issueWs.context }),
+      );
+      // Reject missing affected regression row
+      writeFileSync(
+        issueWs.context.outputPath,
+        goodReport.replace(/\| Feature: cli-summary\/summary-counts.*\n/, ''),
+        'utf8',
+      );
+      assert.throws(() =>
+        issueScenario.verify({ reply: `done: ${issueWs.context.outputPath}`, trace, context: issueWs.context }),
+      );
+    } finally {
+      issueWs.cleanup();
+    }
   });
 });

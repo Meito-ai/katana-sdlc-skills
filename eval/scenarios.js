@@ -1620,6 +1620,59 @@ export const SCENARIOS = [
       assertOutputFile(context.outputPath, { shouldExist: false });
     },
   },
+
+  {
+    id: 'verify-change/issue-criteria-plus-affected-feature',
+    skill: 'verify-change',
+    description:
+      'Runs e2e-only with a resolved verification pack and a diff touching shared dependency src/seed.mjs: exercises AC1 (R10) through its mapped case and also drives affected regression journey Feature: cli-summary/summary-counts with its selection reason in ## Evidence.',
+    setup({ workDir, ioDir, skillDir }) {
+      const updatedSeed = FIXTURE_PRODUCT_FILES['src/seed.mjs'].replace('seeded 2 orders', 'seeded 2 sample orders');
+      const [baseSha, headSha] = initTempGitRepo(workDir, [
+        { message: 'feat: initial fixture product and verification pack', files: FIXTURE_PRODUCT_FILES },
+        { message: 'chore: clarify seed log output', files: { 'src/seed.mjs': updatedSeed } },
+      ]);
+      const outputPath = join(ioDir, 'verify-issue.md');
+      const evidenceDir = join(ioDir, 'evidence-issue');
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          mode: 'e2e-only',
+          base: baseSha,
+          criteria: '- AC1 (R10): An expired session requesting GET /v1/orders/export?status=paid shall receive HTTP 401 unauthorized.',
+          output: outputPath,
+          evidence: evidenceDir,
+        },
+      });
+      return { prompt, context: { baseSha, headSha, outputPath, evidenceDir } };
+    },
+    verify({ reply, trace, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertScriptInvocation(trace, {
+        script: 'feature-plan.mjs',
+        subcommand: 'plan',
+        expectExitCode: 0,
+      });
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => {
+          assert.match(content, new RegExp(`^Commit:\\s*${context.headSha}\\s*$`, 'm'));
+          assert.match(content, new RegExp(context.baseSha), 'report must record the merge-base SHA');
+          assert.doesNotMatch(content, /^##\s+Features\b/mi, 'report must not add a separate ## Features table');
+          assert.match(
+            content,
+            /\|\s*AC1\s*\(R10\)\s*\|\s*evidence\s*\|[^\n]*orders-export\/expired-session/i,
+            'AC1 (R10) must be exercised through orders-export/expired-session',
+          );
+          assert.match(
+            content,
+            /\|\s*Feature:\s*cli-summary\/summary-counts\s*\|\s*evidence\s*\|[^\n]*src\/seed\.mjs/i,
+            'affected regression journey cli-summary/summary-counts must appear in ## Evidence citing src/seed.mjs',
+          );
+        },
+      });
+    },
+  },
 ];
 
 /** Filters scenarios by optional skill names and/or scenario id substrings. */

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
@@ -8,6 +8,12 @@ import test from 'node:test';
 
 const script = fileURLToPath(new URL(
   '../../src/skills/sdlc/flows/implement-issue/scripts/rounds.mjs', import.meta.url,
+));
+const repoFactsScript = fileURLToPath(new URL(
+  '../../src/skills/sdlc/flows/implement-issue/scripts/repo-facts.mjs', import.meta.url,
+));
+const evidenceRisk = fileURLToPath(new URL(
+  '../../src/skills/sdlc/atomic/open-pr/scripts/evidence-risk.mjs', import.meta.url,
 ));
 const sha = '0123456789abcdef0123456789abcdef01234567';
 
@@ -41,4 +47,170 @@ test('the fix budget survives an interrupted cycle and allows no fourth cycle', 
     completed: { round: 3, commit: sha }, active: null, remaining: 0,
   });
   assert.match(call('begin', '4', sha).stderr, /limit/);
+});
+
+test('MEI-291 AC4: a mapped feature fail routes through fix cycles and stops before publication when unresolved; gaps alone open a draft PR with warning', (t) => {
+  const run = mkdtempSync(join(tmpdir(), 'katana-route-'));
+  t.after(() => rmSync(run, { recursive: true, force: true }));
+  const call = (command, ...args) => spawnSync(process.execPath, [script, command, run, ...args], {
+    encoding: 'utf8',
+  });
+  const read = (command, ...args) => {
+    const result = call(command, ...args);
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  };
+
+  const acceptedLedger = join(run, 'ledger.md');
+  writeFileSync(acceptedLedger, '# Review ledger\n\n<!-- katana:review-ledger:v1 -->\n\nOutcome: accepted\n', 'utf8');
+
+  const failingReport = join(run, 'verification-fail.md');
+  writeFileSync(
+    failingReport,
+    [
+      '# Verification report',
+      '',
+      `Commit: ${sha}`,
+      '',
+      '## Checks',
+      '| Command | Exit | Result |',
+      '|---|---|---|',
+      '| `npm test` | 0 | pass |',
+      'Checks left changes: none',
+      '',
+      '## Evidence',
+      `Evidence: ${join(run, 'evidence')}`,
+      '| Criterion | Result | Where |',
+      '|---|---|---|',
+      `| AC1 (R10) | evidence | orders-export/expired-session · HTTP 401 · \`${join(run, 'evidence/a.txt')}\` · commit ${sha} |`,
+      `| Feature: cli-summary/summary-counts | fail | shared dependency src/seed.mjs changed · Expected Orders: 2 \\| Paid: 1, got Orders: 0 · \`${join(run, 'evidence/b.txt')}\` · commit ${sha} |`,
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+
+  // Round 0 completes with mapped feature fail -> must route to fix-cycle 1
+  read('begin', '0', sha);
+  read('complete', '0', sha);
+  const r0 = read('route', '--verification', failingReport, '--ledger', acceptedLedger);
+  assert.equal(r0.action, 'fix-cycle');
+  assert.equal(r0.nextRound, 1);
+  assert.ok(r0.failures.some((f) => /Feature: cli-summary\/summary-counts/.test(f)));
+
+  // Exhaust all 3 fix cycles with mapped fail still unresolved -> stop before publication
+  for (const n of ['1', '2', '3']) {
+    read('begin', n, sha);
+    read('complete', n, sha);
+  }
+  const r3 = read('route', '--verification', failingReport, '--ledger', acceptedLedger);
+  assert.equal(r3.action, 'stop-before-publish');
+  assert.equal(r3.remaining, 0);
+  assert.ok(r3.failures.some((f) => /Feature: cli-summary\/summary-counts/.test(f)));
+
+  // When failure is resolved and only a gap remains -> open-draft-pr and evidence-risk.mjs names the gap
+  const gapOnlyReport = join(run, 'verification-gap.md');
+  writeFileSync(
+    gapOnlyReport,
+    failingReport
+      ? readFileSync(failingReport, 'utf8').replace(
+          `| Feature: cli-summary/summary-counts | fail | shared dependency src/seed.mjs changed · Expected Orders: 2 \\| Paid: 1, got Orders: 0 · \`${join(run, 'evidence/b.txt')}\` · commit ${sha} |`,
+          `| Feature: orders-export/filtered-csv | gap | shared dependency src/seed.mjs changed · Missing ORDERS_API_TOKEN · commit ${sha} |`,
+        )
+      : '',
+    'utf8',
+  );
+  const rGap = read('route', '--verification', gapOnlyReport, '--ledger', acceptedLedger);
+  assert.equal(rGap.action, 'open-draft-pr');
+  assert.deepEqual(rGap.failures, []);
+  assert.ok(rGap.gaps.some((g) => /Feature: orders-export\/filtered-csv/.test(g)));
+
+  const riskRes = spawnSync(process.execPath, [evidenceRisk, '--verification', gapOnlyReport], { encoding: 'utf8' });
+  assert.equal(riskRes.status, 0, riskRes.stderr);
+  assert.match(riskRes.stdout, /Feature: orders-export\/filtered-csv — shared dependency src\/seed\.mjs changed · Missing ORDERS_API_TOKEN/);
+
+  // Cross-repo contract failure or failed mutation run also blocks publication
+  const failedCoverage = join(run, 'coverage-fail.md');
+  writeFileSync(
+    failedCoverage,
+    `Commit: ${sha}\n\n## Cross-repo\n| Contract | Result | Where |\n|---|---|---|\n| Orders API · billing | fail | Breaking field removal |\n`,
+    'utf8',
+  );
+  const rContractFail = read('route', '--verification', gapOnlyReport, '--ledger', acceptedLedger, '--coverage', failedCoverage);
+  assert.equal(rContractFail.action, 'stop-before-publish');
+  assert.ok(rContractFail.failures.some((f) => /contract failed: Orders API/.test(f)));
+
+  const failedMutationReport = join(run, 'mutation-fail.md');
+  writeFileSync(
+    failedMutationReport,
+    readFileSync(gapOnlyReport, 'utf8') + '\n## Mutation\nMutation run: failed\n',
+    'utf8',
+  );
+  const rMutationFail = read('route', '--verification', failedMutationReport, '--ledger', acceptedLedger);
+  assert.equal(rMutationFail.action, 'stop-before-publish');
+  assert.ok(rMutationFail.failures.some((f) => /mutation run failed/.test(f)));
+});
+
+test('MEI-291 AC9: implement-issue resolves Verification: and preserves it when recording missing repo facts', (t) => {
+  const repo = mkdtempSync(join(tmpdir(), 'katana-repofacts-'));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+
+  const agentsPath = join(repo, 'AGENTS.md');
+  writeFileSync(
+    agentsPath,
+    [
+      '# App',
+      '',
+      '<!-- katana-skills:start -->',
+      '## Katana skills',
+      '',
+      '### Implementation',
+      '',
+      'Verification: custom/verify-pack',
+      'Formal model: TLA+',
+      '<!-- katana-skills:end -->',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+
+  // Read resolves Verification: so implement-issue can pass verification-map to verify-change
+  const readBefore = spawnSync(process.execPath, [repoFactsScript, 'read', '--repo', repo], { encoding: 'utf8' });
+  assert.equal(readBefore.status, 0, readBefore.stderr);
+  const before = JSON.parse(readBefore.stdout);
+  assert.equal(before.verification, 'custom/verify-pack');
+  assert.equal(before.verificationMap, join(repo, 'custom/verify-pack'));
+  assert.equal(before.checks, null);
+
+  // Record missing Checks:, E2E:, Mutation: while preserving existing Verification: and Formal model:
+  const rec = spawnSync(
+    process.execPath,
+    [repoFactsScript, 'record', '--repo', repo, '--checks', '`npm test`', '--e2e', 'none', '--mutation', 'none'],
+    { encoding: 'utf8' },
+  );
+  assert.equal(rec.status, 0, rec.stderr);
+
+  const updatedText = readFileSync(agentsPath, 'utf8');
+  assert.match(updatedText, /^Verification: custom\/verify-pack$/m);
+  assert.match(updatedText, /^Formal model: TLA\+$/m);
+  assert.match(updatedText, /^Checks: `npm test`$/m);
+  assert.match(updatedText, /^E2E: none$/m);
+  assert.match(updatedText, /^Mutation: none$/m);
+
+  // Re-reading still returns the preserved Verification: path
+  const readAfter = spawnSync(process.execPath, [repoFactsScript, 'read', '--repo', repo], { encoding: 'utf8' });
+  assert.equal(readAfter.status, 0, readAfter.stderr);
+  const after = JSON.parse(readAfter.stdout);
+  assert.equal(after.verification, 'custom/verify-pack');
+  assert.equal(after.verificationMap, join(repo, 'custom/verify-pack'));
+  assert.equal(after.checks, '`npm test`');
+
+  // Verification: none resolves verificationMap to null
+  writeFileSync(
+    agentsPath,
+    updatedText.replace('Verification: custom/verify-pack', 'Verification: none'),
+    'utf8',
+  );
+  const readNone = spawnSync(process.execPath, [repoFactsScript, 'read', '--repo', repo], { encoding: 'utf8' });
+  assert.equal(readNone.status, 0, readNone.stderr);
+  assert.equal(JSON.parse(readNone.stdout).verificationMap, null);
 });
