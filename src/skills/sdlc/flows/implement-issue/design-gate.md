@@ -42,6 +42,15 @@ On approval:
 4. If tracker is unreachable, hand back the text; step 9 puts design in the PR. Keep updated issue/PRD in
    context.
 
+## Scope change
+
+From [scope.md](scope.md), before any branch exists: a new or dropped target, or a `resolve-workspace`
+`decision needed`. Ask that question only, with the repo's evidence, the options
+(`target | dependency | unrelated`) and the recommendation. Append
+`Is <repo> a change target of this item? -> <answer> (<who answered>)` to `decisions`, write the row into
+the issue's `## Repository scope` with `decision: <answer> (<who answered>)` evidence (or drop it for
+`unrelated`), save as in step 2 of the approval above, and return to [scope.md](scope.md).
+
 ## Back to the gate
 
 For a `build-issue` decision or a decision-needed finding with budget left, present only that choice
