@@ -19,6 +19,7 @@ import {
 import { EXTENDED_ATOMIC_SCENARIOS } from './scenarios/extended-atomic.js';
 import { DIAGNOSTIC_SCENARIOS, JOURNEY_SCENARIOS } from './scenarios/journeys.js';
 import { MAINTAIN_VERIFICATION_MAP_SCENARIOS } from './scenarios/maintain-verification-map.js';
+import { PRODUCT_MAP_SCENARIOS } from './scenarios/product-map.js';
 import { RESOLVE_WORKSPACE_SCENARIOS } from './scenarios/resolve-workspace.js';
 import { initTempGitRepo } from './workspace.js';
 
@@ -2138,6 +2139,7 @@ export const SCENARIOS = [
   ...CORE_SCENARIOS.map(decorateCoreScenario),
   ...EXTENDED_ATOMIC_SCENARIOS,
   ...MAINTAIN_VERIFICATION_MAP_SCENARIOS,
+  ...PRODUCT_MAP_SCENARIOS,
   ...RESOLVE_WORKSPACE_SCENARIOS,
   ...JOURNEY_SCENARIOS,
   ...DIAGNOSTIC_SCENARIOS,
