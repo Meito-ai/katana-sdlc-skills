@@ -18,6 +18,23 @@ Accepted and branch-proposed ADRs count as standards. Report violations of docum
 ADRs (citing file and rule); skip anything enforced by repo tooling. Report a surviving mutant as
 Important only when it breaches a cited mutation rule.
 
+A verification pack, when given, is a standard too: a `README.md` runbook with a `## Feature Index`,
+and one `features/<id>.md` per feature naming its entry points, source paths, shared dependencies and
+`## Cases` of driving steps and observable assertions. Read it at HEAD and at `<base>`
+(`git show <base>:<path>`). For each user-facing surface the diff changes (a route, command, endpoint,
+exported API or screen), find the features whose entry points, source paths or shared dependencies
+cover it, in either version, and report an Important candidate when its coverage is:
+
+- **Missing**: no indexed feature or case covers a new or changed user-facing behaviour.
+- **Stale**: a covering case no longer matches the built code (an entry point, step or expected
+  outcome the diff changed).
+- **Weakened**: an assertion removed, loosened or contradicted, a case or feature deleted or renamed,
+  or the pack itself removed, moved or disabled, with no criterion or recorded design decision in the
+  spec, and no accepted ADR, approving that change. Commit messages approve nothing.
+
+Name the behaviour, its source (the diff's file and line) and the feature and case ID or the missing
+one. A pack change the spec approves is no finding.
+
 Also apply Fowler's **smell baseline** (_Refactoring_, ch. 3) as judgement calls ("possible Feature Envy"),
 suppressed wherever a repo standard endorses the pattern:
 

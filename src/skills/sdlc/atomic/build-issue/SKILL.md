@@ -1,6 +1,6 @@
 ---
 name: build-issue
-description: "Build an issue test-first at its agreed testing seams, deciding missing routine ones, optionally recording ADRs and updating knowledge-base docs, and report each criterion with its test. Use when an issue is ready to build."
+description: "Build an issue test-first at its agreed seams, deciding missing routine ones, optionally recording ADRs and updating docs and verification pack, and report each criterion's test. Use when an issue is ready to build."
 metadata:
   adapted-from: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/engineering/implement"
   adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"
@@ -38,6 +38,8 @@ knowledge-base updates, and report routine choices. Return significant unsettled
   addition to any approved `## Proposed ADRs` in `design`.
 - **`knowledge-base`** (optional): path of the repo's knowledge base (directory or file). Passing it
   enables step 4 (post-build doc updates).
+- **`verification-map`** (optional): path of the repo's verification pack directory; absent or
+  `none` means no pack. Passing it enables step 4's pack updates, even without `knowledge-base`.
 - **`base`** (optional): ref the change is measured from (`git diff <base>...HEAD` in step 4); the
   repo's default branch when absent.
 - **`verification`** (optional): path of a verification report whose failed checks or scenarios the build fixes
@@ -56,8 +58,8 @@ Returns the [build report](#build-report) inline by default.
 
 - **`output`** (optional): path to write the build report instead of returning inline.
 
-ADRs, code/tests and knowledge-base doc updates go into distinct commits. When `output` is passed, it is
-written only on `done`, overwriting any file there and no other file.
+ADRs, code/tests, knowledge-base doc updates and verification pack updates go into distinct commits.
+When `output` is passed, it is written only on `done`, overwriting any file there and no other file.
 
 ## Results
 
@@ -139,17 +141,18 @@ Done when every criterion except `Repo DoD` passes a test at its seam, the repo'
 holds (on a shared integration branch, excluding what the issue defers to the final integrate-and-verify
 ticket).
 
-### 4. Update docs (optional)
+### 4. Update docs and the verification pack (optional)
 
-Run only when `knowledge-base` was passed.
+Run only when `knowledge-base` or `verification-map` was passed. Read the committed diff
+(`git diff <base>...HEAD`, using the repo's default branch when `base` is absent).
 
-Read the committed diff (`git diff <base>...HEAD`, using the repo's default branch when `base` is
-absent) and `knowledge-base`. Update each existing doc in `knowledge-base` whose contract, concept or
-procedure the change altered so it describes the built code (a renamed glossary term, a changed
-interface, a new procedure step). Leave accurate docs alone; architectural decisions belong in ADRs.
+With `knowledge-base`, update each existing doc in it whose contract, concept or procedure the change
+altered so it describes the built code (a renamed glossary term, a changed interface, a new procedure
+step). Leave accurate docs and the pack's files alone; architectural decisions belong in ADRs. If any
+docs changed, stage them by name and make a distinct commit: `docs: update <docs> for <the change>`.
 
-If any docs changed, stage them by name and make a distinct commit:
-`docs: update <docs> for <the change>`, then continue to step 5.
+With `verification-map`, update the pack per [pack-updates.md](pack-updates.md) (its shape:
+[pack-contract.md](pack-contract.md)) in its own commit. Then continue to step 5.
 
 ### 5. Check the committed build and report
 
@@ -169,7 +172,7 @@ Return the [build report](#build-report) inline and end `done`, or write it to `
 - **ADRs**: each ADR committed (path, title, commit), `none`, or `skipped` (when `adr-conventions` was
   not passed).
 - **Commits**: each commit with short sha and subject.
-- **Docs**: each doc updated (path, what changed, commit), `none`, or `skipped` (when `knowledge-base`
-  was not passed).
+- **Docs**: each doc and pack file updated or added (path, what changed, commit), `none`, or
+  `skipped` (when neither `knowledge-base` nor `verification-map` was passed).
 Write `Commit: <full SHA>` above the sections. End with `## Checks`, a Command / Exit / Result
 table with backticked commands, escaped pipes and `0 | pass` results, then `Checks left changes: none`.

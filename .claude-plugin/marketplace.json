@@ -51,7 +51,7 @@
     },
     {
       "name": "build-issue",
-      "description": "Build an issue test-first at its agreed testing seams, deciding missing routine ones, optionally recording ADRs and updating knowledge-base docs, and report each criterion with its test. Use when an issue is ready to build.",
+      "description": "Build an issue test-first at its agreed seams, deciding missing routine ones, optionally recording ADRs and updating docs and verification pack, and report each criterion's test. Use when an issue is ready to build.",
       "version": "0.16.2",
       "source": {
         "source": "git-subdir",
@@ -249,7 +249,7 @@
     },
     {
       "name": "survey-area",
-      "description": "Survey the code and knowledge base a backlog item touches, and return area notes, including the prefactoring that would ease the change. Use before drafting, slicing or reproducing an item.",
+      "description": "Survey the code, knowledge base and verification pack a backlog item touches, and return area notes, including the prefactoring that would ease the change. Use before drafting, slicing or reproducing an item.",
       "version": "0.16.2",
       "source": {
         "source": "git-subdir",

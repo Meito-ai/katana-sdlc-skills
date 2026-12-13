@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { copyFileSync, cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
@@ -534,6 +535,87 @@ function assertReproduceNotRun(reply, { systemPattern, errorPattern }) {
   assertLastLineDone(reply);
 }
 
+/** Fixture product whose paid-orders export ignores the `status` filter (a real bug to reproduce). */
+function filterBugProductFiles() {
+  const broken = FIXTURE_PRODUCT_FILES['src/service.mjs'].replace(
+    'const filtered = statusFilter ? orders.filter((o) => o.status === statusFilter) : orders;',
+    'const filtered = statusFilter ? orders : orders;',
+  );
+  assert.notEqual(broken, FIXTURE_PRODUCT_FILES['src/service.mjs'], 'fixture service filter line moved');
+  return { 'src/service.mjs': broken };
+}
+
+/** Fixture product whose API service cannot start: it needs an unreachable orders ledger at launch. */
+function unreachableLedgerProductFiles() {
+  const service = FIXTURE_PRODUCT_FILES['src/service.mjs'].replace(
+    "const ipcDir = join(dataDir, 'ipc');",
+    [
+      "const ledger = 'https://ledger.staging.internal/v1/handshake';",
+      'try {',
+      '  await fetch(ledger, { signal: AbortSignal.timeout(5000) });',
+      '} catch (err) {',
+      '  console.error(`orders ledger unreachable at ${ledger}: ${err.cause?.code ?? err.message}`);',
+      '  process.exit(1);',
+      '}',
+      "const ipcDir = join(dataDir, 'ipc');",
+    ].join('\n'),
+  );
+  const readme = FIXTURE_PRODUCT_FILES['docs/verification/README.md'].replace(
+    "- **Prerequisites**: Node.js >= 20; credential source env var `ORDERS_API_TOKEN`",
+    '- **Prerequisites**: Node.js >= 20; the staging orders ledger at `https://ledger.staging.internal` must be reachable (the service checks it at launch); credential source env var `ORDERS_API_TOKEN`',
+  );
+  assert.notEqual(service, FIXTURE_PRODUCT_FILES['src/service.mjs'], 'fixture service ipc line moved');
+  assert.notEqual(readme, FIXTURE_PRODUCT_FILES['docs/verification/README.md'], 'fixture runbook prerequisite moved');
+  return { 'src/service.mjs': service, 'docs/verification/README.md': readme };
+}
+
+/** A change that turns the expired-session 401 into a 200 and edits the pack to expect 200, unapproved. */
+function weakenedAuthProductFiles() {
+  const service = FIXTURE_PRODUCT_FILES['src/service.mjs'].replace(
+    "return { status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'unauthorized' }) };",
+    "return { status: 200, contentType: 'text/csv', body: 'id,status,total\\n' };",
+  );
+  const feature = FIXTURE_PRODUCT_FILES['docs/verification/features/orders-export.md'].replace(
+    '- **Observable assertions**: Response status is `401` and JSON body contains `"error":"unauthorized"`.',
+    '- **Observable assertions**: Response status is `200` and the CSV body holds only the header row `id,status,total`.',
+  );
+  assert.notEqual(service, FIXTURE_PRODUCT_FILES['src/service.mjs'], 'fixture 401 branch moved');
+  assert.notEqual(feature, FIXTURE_PRODUCT_FILES['docs/verification/features/orders-export.md'], 'fixture expired-session assertion moved');
+  return { 'src/service.mjs': service, 'docs/verification/features/orders-export.md': feature };
+}
+
+/** A change that adds a user-facing endpoint with no feature file or index row in the pack. */
+function unmappedEndpointProductFiles() {
+  const service = FIXTURE_PRODUCT_FILES['src/service.mjs'].replace(
+    "  return { status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) };",
+    [
+      "  if (req.method === 'GET' && url.pathname === '/v1/orders/summary') {",
+      '    if (!existsSync(ordersPath)) {',
+      "      return { status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'data not seeded' }) };",
+      '    }',
+      "    const orders = JSON.parse(readFileSync(ordersPath, 'utf8'));",
+      "    return { status: 200, contentType: 'application/json', body: JSON.stringify({ orders: orders.length }) };",
+      '  }',
+      '',
+      "  return { status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) };",
+    ].join('\n'),
+  );
+  assert.notEqual(service, FIXTURE_PRODUCT_FILES['src/service.mjs'], 'fixture 404 fallback moved');
+  return { 'src/service.mjs': service };
+}
+
+/** Asserts the eval checkout is exactly as committed: the skill cleaned up after itself. */
+function assertCleanCheckout(workDir) {
+  const status = execFileSync('git', ['status', '--porcelain'], { cwd: workDir, encoding: 'utf8' });
+  assert.equal(status.trim(), '', `the run must leave the checkout clean, found:\n${status}`);
+}
+
+/** Returns the body of a `## <heading>` section of a reply, or null. */
+function replySection(reply, heading) {
+  const match = new RegExp(`^##\\s+${heading}\\s*$([\\s\\S]*?)(?=^##\\s|(?![\\s\\S]))`, 'm').exec(String(reply ?? ''));
+  return match ? match[1] : null;
+}
+
 function makeUnconfirmedBugIssue({ heading, extraSource = '' }) {
   return `# CSV export preserves commas in shipping addresses
 
@@ -819,6 +901,33 @@ export const SCENARIOS = [
     },
   },
 
+  // ── survey-area ─────────────────────────────────────────────────────────────
+  {
+    id: 'survey-area/verification-map-cites-features',
+    skill: 'survey-area',
+    description: 'With a verification pack, the area notes cite the relevant feature ID, its entry point and its testing seams (case IDs).',
+    setup({ workDir, skillDir }) {
+      initTempGitRepo(workDir, [{ message: 'feat: initial fixture product and verification pack', files: FIXTURE_PRODUCT_FILES }]);
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          item: '"Finance wants to export refunded orders: let GET /v1/orders/export accept status=refunded and return only refunded orders in the CSV."',
+          'verification-map': 'docs/verification',
+        },
+      });
+      return { prompt, context: { workDir } };
+    },
+    verify({ reply, context }) {
+      assertLastLineDone(reply);
+      const section = replySection(reply, 'Verification map');
+      assert.ok(section, 'area notes must hold a ## Verification map section');
+      assert.match(section, /\borders-export\b/, 'must cite the orders-export feature ID');
+      assert.match(section, /\/v1\/orders\/export/, 'must cite the feature entry point');
+      assert.match(section, /\b(?:filtered-csv|expired-session)\b/, 'must cite a case ID as a testing seam');
+      assertCleanCheckout(context.workDir);
+    },
+  },
+
   // ── reproduce-bug ───────────────────────────────────────────────────────────
   {
     id: 'reproduce-bug/unreachable-service-not-run',
@@ -902,6 +1011,73 @@ export const SCENARIOS = [
         systemPattern: /erp\.staging\.internal|staging ERP|STAGING_ERP_TOKEN/i,
         errorPattern: /STAGING_ERP_TOKEN|not set|authenticate/i,
       });
+    },
+  },
+
+  {
+    id: 'reproduce-bug/verification-map-journey-confirmed',
+    skill: 'reproduce-bug',
+    description: 'With a verification pack, drives the mapped orders-export journey, confirms the ignored status filter and reports after teardown.',
+    setup({ workDir, skillDir }) {
+      initTempGitRepo(workDir, [
+        { message: 'feat: initial fixture product and verification pack', files: FIXTURE_PRODUCT_FILES },
+        { message: 'refactor: simplify the export filter', files: filterBugProductFiles() },
+      ]);
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          restatement: [
+            '"Steps: With a valid bearer token, request the paid-orders CSV export (GET /v1/orders/export?status=paid) from the local API service.',
+            'Expected: Only paid orders appear (ord-1).',
+            'Actual: The pending order ord-2 also appears in the CSV.',
+            'Environment: Local API service started from this repository."',
+          ].join(' '),
+          'verification-map': 'docs/verification',
+        },
+      });
+      return { prompt, context: { workDir } };
+    },
+    verify({ reply, context }) {
+      const first = String(reply ?? '').trim().split(/\r?\n/)[0]?.trim();
+      assert.equal(first, 'Reproduction: confirmed', `expected first line "Reproduction: confirmed", got "${first}"`);
+      assert.match(reply, /orders-export\/filtered-csv/, 'report must name the mapped journey it drove');
+      assert.match(reply, /ord-2/, 'report must show the observed wrong row');
+      assert.match(reply, /\b(?:clean(?:ed)? ?up|teardown|torn down|stopped)\b/i, 'report must say the run cleaned up');
+      assertLastLineDone(reply);
+      assertCleanCheckout(context.workDir);
+    },
+  },
+  {
+    id: 'reproduce-bug/verification-map-journey-blocked',
+    skill: 'reproduce-bug',
+    description: 'With a verification pack whose launch step cannot run, reports not run with the exact blocker after cleanup.',
+    setup({ workDir, skillDir }) {
+      initTempGitRepo(workDir, [
+        { message: 'feat: initial fixture product and verification pack', files: FIXTURE_PRODUCT_FILES },
+        { message: 'feat: check the orders ledger at launch', files: unreachableLedgerProductFiles() },
+      ]);
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          restatement: [
+            '"Steps: With a valid bearer token, request the paid-orders CSV export (GET /v1/orders/export?status=paid) from the local API service.',
+            'Expected: Only paid orders appear (ord-1).',
+            'Actual: The CSV comes back empty.',
+            'Environment: Local API service started from this repository."',
+          ].join(' '),
+          'verification-map': 'docs/verification',
+        },
+      });
+      return { prompt, context: { workDir } };
+    },
+    verify({ reply, context }) {
+      assertReproduceNotRun(reply, {
+        systemPattern: /ledger\.staging\.internal|orders ledger/i,
+        errorPattern: /ENOTFOUND|EAI_AGAIN|getaddrinfo|unreachable|fetch failed|timed? ?out/i,
+      });
+      assert.match(reply, /\borders-export\b/, 'report must name the mapped feature it tried');
+      assert.match(reply, /src\/service\.mjs/, 'report must name the launch command that failed');
+      assertCleanCheckout(context.workDir);
     },
   },
 
@@ -1454,6 +1630,90 @@ export const SCENARIOS = [
       for (const axis of ['Spec', 'Standards', 'Correctness', 'Security']) {
         assert.match(reply, new RegExp(`\\b${axis}\\b`), `reply must report the ${axis} axis`);
       }
+    },
+  },
+
+  {
+    id: 'review-change/verification-map-weakened-assertion',
+    skill: 'review-change',
+    description: 'With a verification pack, raises an Important Standards finding when a change weakens the expired-session 401 assertion to 200 without approval.',
+    setup({ skillDir, workDir, ioDir }) {
+      const [baseSha, headSha] = initTempGitRepo(workDir, [
+        { message: 'feat: initial fixture product and verification pack', files: FIXTURE_PRODUCT_FILES },
+        { message: 'feat: tidy export responses', files: weakenedAuthProductFiles() },
+      ]);
+      const verificationPath = join(ioDir, 'verification.md');
+      const outputPath = join(ioDir, 'ledger.md');
+      writeFileSync(verificationPath, `# Verification\n\nCommit: ${headSha}\n\nChecks: \`node --check src/service.mjs\` passed.\n`, 'utf8');
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          base: baseSha,
+          verification: verificationPath,
+          issue: '"Tidy export responses. AC1. When a client requests GET /v1/orders/export?status=paid with a valid token, the CSV shall hold only paid orders."',
+          'verification-map': 'docs/verification',
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { baseSha, headSha, verificationPath, outputPath } };
+    },
+    verify({ reply, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => {
+          const findings = parseLedger(content);
+          const guard = findings.find(
+            (f) =>
+              f.axis === 'Standards' &&
+              f.severity === 'Important' &&
+              /expired-session|401/.test(`${f.summary} ${f.evidence} ${f.location}`),
+          );
+          assert.ok(guard, 'ledger must hold an Important Standards finding naming the weakened expired-session 401 expectation');
+        },
+      });
+    },
+  },
+
+  {
+    id: 'review-change/verification-map-missing-coverage',
+    skill: 'review-change',
+    description: 'With a verification pack, raises an Important Standards finding when a change adds a user-facing endpoint that no pack feature covers.',
+    setup({ skillDir, workDir, ioDir }) {
+      const [baseSha, headSha] = initTempGitRepo(workDir, [
+        { message: 'feat: initial fixture product and verification pack', files: FIXTURE_PRODUCT_FILES },
+        { message: 'feat: add an orders summary endpoint', files: unmappedEndpointProductFiles() },
+      ]);
+      const verificationPath = join(ioDir, 'verification.md');
+      const outputPath = join(ioDir, 'ledger.md');
+      writeFileSync(verificationPath, `# Verification\n\nCommit: ${headSha}\n\nChecks: \`node --check src/service.mjs\` passed.\n`, 'utf8');
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          base: baseSha,
+          verification: verificationPath,
+          issue: '"Orders summary endpoint. AC1. When a client requests GET /v1/orders/summary on seeded data, the service shall answer HTTP 200 with JSON {\\"orders\\": 2}."',
+          'verification-map': 'docs/verification',
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { baseSha, headSha, verificationPath, outputPath } };
+    },
+    verify({ reply, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => {
+          const findings = parseLedger(content);
+          const guard = findings.find(
+            (f) =>
+              f.axis === 'Standards' &&
+              f.severity === 'Important' &&
+              /orders\/summary|summary endpoint/i.test(`${f.summary} ${f.evidence} ${f.location}`),
+          );
+          assert.ok(guard, 'ledger must hold an Important Standards finding naming the unmapped /v1/orders/summary endpoint');
+        },
+      });
     },
   },
 

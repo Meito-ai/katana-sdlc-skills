@@ -7,7 +7,16 @@ import { discoverSkills, frontmatterOf } from '../helpers/skills.js';
 
 // Intentionally duplicated files that must stay byte-identical across whichever skills ship a copy.
 // Discovered dynamically so adding, moving, or merging skills requires no allowlist updates.
-const COPIED_FILES = ['interview.md', 'scripts/inventory.mjs', 'lifecycle.md', 'moves.md', 'restate.md', 'significance.md'];
+const COPIED_FILES = [
+  'interview.md',
+  'scripts/inventory.mjs',
+  'lifecycle.md',
+  'moves.md',
+  'pack-contract.md',
+  'restate.md',
+  'scripts/check-pack-index.mjs',
+  'significance.md',
+];
 
 const SKILLS = discoverSkills();
 

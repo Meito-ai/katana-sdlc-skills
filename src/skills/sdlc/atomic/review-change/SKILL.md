@@ -26,6 +26,8 @@ steps 1–4, 6, and 7.
 - **`contracts`** (optional): inline text or file path naming affected shared contracts and known
   provider/consumer repositories, roles and refs. Inspect the diff for other affected contracts.
 - **`standards`** (optional): paths to repo standards (`CODING_STANDARDS.md`, `CONTRIBUTING.md`, `AGENTS.md`).
+- **`verification-map`** (optional): path of the repo's verification pack directory, as the caller
+  resolved it; absent or `none` means no pack. The pack counts as a standard.
 
 **Spec** = `issue` + `prd` alone.
 
@@ -72,7 +74,7 @@ Ends with exactly one result on the last line of the reply.
 
 ### 2. Gather
 
-Read `verification`, `issue`, `prd`, `adrs`, `standards` and `contracts`. Capture `git log <base>..HEAD --oneline` and
+Read `verification`, `issue`, `prd`, `adrs`, `standards`, `contracts` and `verification-map`. Capture `git log <base>..HEAD --oneline` and
 changed files. If neither `issue` nor `prd` was passed, skip the Spec reviewer and report
 `Spec: skipped, no spec was passed`.
 
@@ -86,7 +88,8 @@ command, its axis inputs below, the verbatim rule, and `<skill-dir>/reviewers.md
 command, and never start further agents. Do the work yourself, with your own tools."
 
 - **Spec**: spec + `verification` + `standards` (for mutation rules).
-- **Standards**: `standards` + `adrs` + mutation results from `verification`.
+- **Standards**: `standards` + `adrs` + mutation results from `verification`; with `verification-map`,
+  also its path, `<base>`, and the spec, read only to tell whether a pack change is approved.
 - **Correctness**: diff + `verification` + [provider/consumer review](contracts.md), using `contracts` and named standards.
 - **Security**: diff.
 
@@ -113,10 +116,11 @@ For each confirmed finding:
 1. **Filter style/cleanup**: drop unless required by a cited repo standard/ADR. Drop smell-baseline items
    unless the validator named concrete harm in this change (max severity `Nit`).
 2. **Severity** (exactly one):
-   - `Important`: user-facing bug, missing/wrong requirement, breached standard/ADR, or exploitable
-     vulnerability (blocks change).
+   - `Important`: user-facing bug, missing/wrong requirement, breached standard/ADR, missing, stale or
+     unapproved weakened verification pack coverage, or exploitable vulnerability (blocks change).
    - `Nit`: real, small, non-blocking.
-   - `Pre-existing`: real, on untouched lines (informational).
+   - `Pre-existing`: real, on untouched lines (informational). Pack coverage of a surface the diff
+     changes is never `Pre-existing`, even when the pack file is untouched.
 3. **Decision-needed**: mark `true` when fixing requires an unsettled choice (behaviour, interface, or
    trade-off not decided by criteria, accepted ADRs, or standards; ADRs + standards alone if no spec).
 
