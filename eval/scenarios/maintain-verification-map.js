@@ -120,6 +120,7 @@ function cleanScenario({ id, description, prompt }) {
       assertLastLineDone(reply);
       assert.equal(outcomeOf(reply), 'clean', 'a current pack with complete coverage is clean');
       assert.match(reply, /filtered|surfaces?\s+cli/i, 'a filtered run states its scope');
+      assert.match(reply, /src\/cli\.mjs:\d+/, 'the source review cites the feature with path:line references');
       assert.equal(git(context.workDir, 'rev-parse', 'HEAD'), context.head, 'clean makes no commit');
       assertCleanCheckout(context.workDir);
       assertScriptInvocation(trace, { script: 'audit-plan.mjs', subcommand: 'plan', expectExitCode: 0 });
@@ -247,6 +248,29 @@ export const MAINTAIN_VERIFICATION_MAP_SCENARIOS = [
       assert.equal(readFileSync(join(context.workDir, CLI_FEATURE), 'utf8'), FIXTURE_PRODUCT_FILES[CLI_FEATURE], 'expectation kept');
       assert.equal(readFileSync(join(context.workDir, 'src/cli.mjs'), 'utf8'), REGRESSED_CLI, 'product code untouched');
       assertCleanCheckout(context.workDir);
+    },
+  }),
+
+  scenario({
+    id: 'maintain-verification-map/incomplete-coverage-blocked',
+    description: 'A whole-repo audit where ORDERS_API_TOKEN is unset: the authenticated api case is a gap, every feature is still accounted for with its route and missing prerequisite, and the audit ends blocked: incomplete coverage with no commit (AC4, AC9).',
+    risk: 'high',
+    setup({ workDir, skillDir, deployedSkills }) {
+      const [, head] = fixtureRepo(workDir);
+      const prompt = scriptedPrompt({ skillDir, verifyDir: deployedSkills['verify-change'], inputs: {} });
+      return { prompt, context: { workDir, head } };
+    },
+    verify({ reply, trace, context }) {
+      assertLastLineBlocked(reply, 'incomplete coverage');
+      for (const name of ['orders-export', 'expired-session', 'filtered-csv', 'cli-summary', 'summary-counts']) {
+        assert.ok(reply.includes(name), `the report accounts for ${name}`);
+      }
+      assert.match(reply, /filtered-csv[^\n]*\bgap\b|\bgap\b[^\n]*filtered-csv/i, 'the unreachable case is reported as a gap');
+      assert.match(reply, /ORDERS_API_TOKEN/, 'the missing prerequisite stays visible');
+      assert.doesNotMatch(reply, /^Scope:.*filtered/im, 'a whole-repo run claims every surface');
+      assert.equal(git(context.workDir, 'rev-parse', 'HEAD'), context.head, 'no repair commit');
+      assertCleanCheckout(context.workDir);
+      assertScriptInvocation(trace, { script: 'feature-plan.mjs', subcommand: 'plan', expectExitCode: 0 });
     },
   }),
 

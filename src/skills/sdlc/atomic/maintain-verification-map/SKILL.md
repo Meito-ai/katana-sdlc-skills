@@ -37,9 +37,10 @@ and publishing belong to the caller; the skill never pushes or opens a pull requ
 
 ## Outputs
 
-Returns the [report](#report) inline by default.
+Returns the report inline by default, in the format of [report.md](report.md).
 
-- **`output`** (optional): a path outside the pack to write the report to as well, on `done` only.
+- **`output`** (optional): a path outside the pack, preferably outside the checkout, to write the
+  report to as well, on `done` only. The clean-checkout checks ignore it.
 
 Live-pass reports, evidence and the candidate worktree go under `$TMPDIR`, never in the checkout.
 Evidence stays readable after the run: the report cites it.
@@ -54,8 +55,8 @@ Ends with exactly one result, as the last line of its reply, after the report.
 - `decision needed`: none. Inputs fix the scope, and the evidence decides drift from regression; the
   caller decides what to do with a blocked report.
 - `blocked`: `blocked: <reason>` after the report, with no repair commit:
-  - `missing verification-map`, `missing verify-change`;
   - `uncommitted changes`: the checkout was dirty at the start;
+  - `missing verification-map`, `missing verify-change`;
   - `unknown surface <name>`, `no features in scope`, `invalid base <ref>`,
     `output overwrites verification-map`;
   - `suspected regression`: a case observed behaviour that contradicts its expectation;
@@ -85,9 +86,11 @@ since it (`churn.mapped` names the features that cover a file; `churn.unmapped` 
 ### 2. Index findings
 
 `index.findings` comes from the same checker `verify-change` runs (`scripts/check-pack-index.mjs`).
-Each finding is drift: a missing or duplicate row, a dead link, an unindexed file. Plan its repair for
-step 7. While findings remain, `verify-change` refuses the pack, so the live pass of step 5 runs on the
-candidate instead, after the index repair; record that HEAD's index was invalid.
+Each finding is drift: a missing or duplicate row, a dead link, an unindexed file. While findings
+remain, `verify-change` refuses the pack, so repair the index first: open the candidate now (step 7,
+items 1 to 4) holding only the index repairs, and record that HEAD's index was invalid. Steps 3 to 6
+then read and drive the candidate's worktree, and step 5's `coverage` takes `--commit <candidate sha>`.
+Later repairs amend the same candidate.
 
 ### 3. Source review
 
@@ -128,11 +131,13 @@ Sort every disagreement the review, sweep or live pass found:
   disagree with the source while the product still meets every observable assertion. Repairable.
 - **Harness drift**: the runbook or a pack-local helper cannot launch, check, seed, authenticate or
   drive a product that works. Repairable, including a prerequisite the map omits.
-- **Suspected regression**: a case ran and observed behaviour contradicts an observable assertion.
-  Source changes, commit messages and updated product tests never authorize a new expectation; only a
-  tracked decision record (an ADR or approved spec in the repository) that names the new behaviour
-  does, and the report cites it. Without one, keep the expectation, cite the evidence and the
-  suspect change, and stop repairing: go to step 8 with `suspected regression`.
+- **Approved expectation change**: observed behaviour contradicts an observable assertion, and a
+  tracked decision record in the repository (an ADR or approved spec) names the new behaviour.
+  Repairable: update the assertion and cite the record in the report and the commit body. Source
+  changes, commit messages and updated product tests never count as such a record.
+- **Suspected regression**: following steps that match the current source, a case observes behaviour
+  that contradicts an observable assertion, and no record approves it. Keep the expectation, cite the
+  evidence and the suspect change, and stop repairing: go to step 8 with `suspected regression`.
 - **Gap**: a prerequisite or credential source is missing. Keep the case and its expectation, and
   name the prerequisite and the route attempted.
 
@@ -153,9 +158,9 @@ Skip this step when nothing is repairable and no journey is unmapped. Otherwise:
    `evidence`. Its preflight pins the candidate SHA, which `land` requires as the proof's `Commit:`.
 6. From the original checkout, land it:
 
-```bash
-node <skill-dir>/scripts/audit-plan.mjs land --head <head> --candidate <sha> --pack <pack.rel> --proof <recheck report> [--surfaces <list>] [--output <path>]
-```
+   ```bash
+   node <skill-dir>/scripts/audit-plan.mjs land --head <head> --candidate <sha> --pack <pack.rel> --proof <recheck report> [--surfaces <list>] [--output <path>]
+   ```
 
 `land` repeats the scope check, requires every in-scope case of the candidate to hold `evidence` in a
 report stamped with the candidate, requires HEAD and the checkout unchanged, and fast-forwards the
@@ -166,38 +171,6 @@ reason line and detail. Remove the worktree with `git worktree remove` whatever 
 
 Choose the outcome: `blocked` when any blocked reason applies; `changed` when `land` printed
 `landed: <sha>`; `clean` when coverage at `head` was complete and nothing needed repair. Confirm
-`git status --porcelain` is empty. Write the report, to `output` too on `done`, and end with the result
-line.
-
-## Report
-
-```
-# Verification map audit
-
-Outcome: clean | changed | blocked
-Commit: <head at start>
-Repair: <landed sha> | none
-Verification pack: <pack.rel>
-Scope: all surfaces | surfaces <list> (filtered: no claim about other surfaces)
-Churn base: <sha> (<input | pack-last-change>)
-
-## Features
-| Feature | Surface | Source review | Live | Where |
-|---|---|---|---|---|
-| <id> | <surface> | current, drift or suspect, with source refs | evidence, fail or gap per case | route attempted, prerequisite, artifact |
-
-## Drift
-- <feature or index> · documentation | harness · <what> · <source ref> · repaired | proposed
-
-## Unmapped journeys
-- <entry point> · <source path:line> · proposed case <feature-id>/<case-id> · <prerequisites> · proved | gap: <why>
-
-## Suspected regressions
-- <feature-id>/<case-id> · expected <assertion> · observed <result> · <artifact> · suspect change <sha or path>
-
-## Proof
-- Live pass: <report path> at <head>
-- Recheck: <report path> at <candidate sha> | none
-```
-
-Write `none` under an empty section. A blocked report lists every blocked reason that applied.
+`git status --porcelain` shows nothing but `output`, then write the report ([report.md](report.md)),
+to `output` too on `done`, and end with the result line. Write `none` under an empty section, and list
+every blocked reason that applied.

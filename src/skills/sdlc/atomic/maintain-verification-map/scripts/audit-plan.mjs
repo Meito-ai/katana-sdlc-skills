@@ -119,10 +119,12 @@ function metadataItems(raw) {
     .filter((part) => part && !/^none$/i.test(part));
 }
 
+const NO_METADATA = () => ({ entryPoints: [], sourcePaths: [], sharedDependencies: [] });
+
 const METADATA = { 'entry points': 'entryPoints', 'source paths': 'sourcePaths', 'shared dependencies': 'sharedDependencies' };
 
 function featureMetadata(featureMarkdown) {
-  const fields = { entryPoints: [], sourcePaths: [], sharedDependencies: [] };
+  const fields = NO_METADATA();
   let active = null;
   for (const { line } of linesOutsideFences(featureMarkdown)) {
     if (/^##\s+/.test(line)) break;
@@ -167,7 +169,7 @@ function loadPack(read) {
       summary: entry.summary,
       file,
       cases: text === null ? [] : caseIds(text),
-      ...(text === null ? { entryPoints: [], sourcePaths: [], sharedDependencies: [] } : featureMetadata(text)),
+      ...(text === null ? NO_METADATA() : featureMetadata(text)),
     });
   }
   const documented = [...new Set([...documentedSurfaces(readme), ...features.map((f) => f.surface)])];
@@ -193,7 +195,9 @@ function selectScope(pack, surfaces) {
 }
 
 const inScope = (pack, scope) => pack.features.filter((f) => scope.surfaces.includes(f.surface));
-const expectedRows = (features) => features.flatMap((f) => f.cases.map((c) => `Feature: ${f.id}/${c}`));
+/** The `Feature: <id>/<case>` evidence rows a report must hold for the pack's in-scope cases. */
+const expectedRows = (pack, surfaces) =>
+  inScope(pack, selectScope(pack, surfaces)).flatMap((f) => f.cases.map((c) => `Feature: ${f.id}/${c}`));
 
 // ── churn ───────────────────────────────────────────────────────────────────
 
@@ -262,7 +266,7 @@ function resolveBase(repo, explicit, packRel, head) {
 // ── evidence ────────────────────────────────────────────────────────────────
 
 function readReport(path) {
-  if (!path || !existsSync(path) || !statSync(path).isFile()) throw new Blocked('repair not proved', [`unreadable report ${path}`]);
+  if (!path || !existsSync(path) || !statSync(path).isFile()) throw new Error(`unreadable report ${path}`);
   const text = readFileSync(path, 'utf8');
   const commit = /^Commit:\s*([0-9a-f]{40,64})\s*$/im.exec(text)?.[1] ?? null;
   const results = new Map();
@@ -274,12 +278,10 @@ function readReport(path) {
   return { commit, results };
 }
 
-/** Every expected row is `evidence` in a report stamped with `commit`. */
+/** Every expected row is `evidence` in a report stamped with `commit`; throws on an unreadable or stale report. */
 function coverage(reportPath, commit, expected) {
   const report = readReport(reportPath);
-  if (report.commit !== commit) {
-    return { stale: `report stamps ${report.commit ?? 'no commit'}, not ${commit}` };
-  }
+  if (report.commit !== commit) throw new Error(`report stamps ${report.commit ?? 'no commit'}, not ${commit}`);
   const missing = expected.filter((row) => !report.results.has(row));
   const failed = expected.filter((row) => report.results.get(row) === 'fail');
   const gaps = expected.filter((row) => report.results.has(row) && !['evidence', 'fail'].includes(report.results.get(row)));
@@ -290,11 +292,11 @@ function coverage(reportPath, commit, expected) {
 
 function runPlan(options, cwd) {
   const repo = repoRootOf(cwd);
+  const dirty = dirtyFiles(repo, [options.output]);
+  if (dirty.length > 0) throw new Blocked('uncommitted changes', dirty);
   const packDir = configuredPack(repo, options['verification-map']);
   if (!packDir) throw new Blocked('missing verification-map');
   if (options.output && isInside(packDir, canonical(options.output))) throw new Blocked('output overwrites verification-map');
-  const dirty = dirtyFiles(repo, [options.output]);
-  if (dirty.length > 0) throw new Blocked('uncommitted changes', dirty);
 
   const head = gitText(repo, ['rev-parse', 'HEAD']);
   const packRel = toPosix(relative(repo, packDir)) || '.';
@@ -325,9 +327,7 @@ function runCoverage(options, cwd) {
   const repo = repoRootOf(cwd);
   const pack = packAtCommit(repo, options.commit, toPosix(options.pack));
   if (!pack) throw new Blocked('missing verification-map');
-  const result = coverage(options.report, options.commit, expectedRows(inScope(pack, selectScope(pack, options.surfaces))));
-  if (result.stale) throw new Error(result.stale);
-  return result;
+  return coverage(options.report, options.commit, expectedRows(pack, options.surfaces));
 }
 
 function checkScope(repo, { head, candidate, pack }) {
@@ -357,8 +357,13 @@ function runLand(options, cwd) {
 
   const pack = packAtCommit(repo, candidate, toPosix(options.pack));
   if (!pack) throw new Blocked('repair not proved', ['candidate has no readable pack']);
-  const proof = coverage(options.proof, candidate, expectedRows(inScope(pack, selectScope(pack, options.surfaces))));
-  if (proof.stale) throw new Blocked('repair not proved', [proof.stale]);
+  let proof;
+  try {
+    proof = coverage(options.proof, candidate, expectedRows(pack, options.surfaces));
+  } catch (error) {
+    if (error instanceof Blocked) throw error;
+    throw new Blocked('repair not proved', [error.message]);
+  }
   if (!proof.complete) throw new Blocked('repair not proved', [...proof.missing, ...proof.failed, ...proof.gaps]);
 
   if (gitText(repo, ['rev-parse', 'HEAD']) !== gitText(repo, ['rev-parse', `${options.head}^{commit}`])) {

@@ -185,6 +185,19 @@ describe('plan: blocked preflight', () => {
     assert.match(res.stderr, /src\/scratch\.mjs/);
   });
 
+  test('the clean-checkout check runs before the pack resolves', (t) => {
+    const { repo } = fixtureRepo(t, { ...FIXTURE_PRODUCT_FILES, 'AGENTS.md': '# Fixture\n' });
+    writeFiles(repo, { 'src/scratch.mjs': 'x\n' });
+    blocked(run(repo, ['plan']), 'uncommitted changes');
+  });
+
+  test('coverage reports an unreadable live report as an error, not a blocked repair', (t) => {
+    const { root, repo, initial } = fixtureRepo(t);
+    const res = run(repo, ['coverage', '--report', join(root, 'nowhere.md'), '--commit', initial, '--pack', 'docs/verification']);
+    assert.equal(res.code, 1);
+    assert.match(res.stderr, /^unreadable report /);
+  });
+
   test('the optional output port may sit in the checkout but never inside the pack', (t) => {
     const { root, repo } = fixtureRepo(t);
     const output = join(root, 'audit.md');

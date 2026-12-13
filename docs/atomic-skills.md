@@ -278,7 +278,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   `checks report is stale`.
 
 ## [`maintain-verification-map`](../src/skills/sdlc/atomic/maintain-verification-map)
-<!-- stamp: b8e2c9e43c22 -->
+<!-- stamp: 11fd1f137e23 -->
 
 - **Inputs** · All optional. `verification-map` names the pack directory and wins over the
   `Verification:` line under `### Implementation` in the katana block of `AGENTS.md` /
@@ -293,8 +293,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   `mode=features-only`. Documentation and harness drift is repaired in a detached candidate
   worktree under `$TMPDIR`, scope-checked to the pack, rechecked live and fast-forwarded onto the
   current branch as one commit. Behaviour that contradicts an expectation is a suspected regression:
-  reported with its evidence, never repaired. Only a tracked decision record in the repository can
-  authorize a new expectation. It never edits product code or product tests, never pushes and never
+  reported with its evidence, never repaired, unless a tracked decision record in the repository
+  names the new behaviour; then the assertion update is a repair citing that record. It never edits product code or product tests, never pushes and never
   opens a PR.
 - **Output** · The report returns inline, and also at an optional `output` path outside the pack
   on `done`. It holds `Outcome:`, the pinned `Commit:`, `Repair:` (the landed SHA or `none`), the
@@ -303,8 +303,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   point and proposed case, suspected regressions with evidence, and the live-pass and recheck report
   paths. `done` (or `done: <output>`) carries `Outcome: clean` (complete coverage, nothing to
   repair, no commit) or `Outcome: changed` (one proved pack-only commit). No decision result.
-- **Blocked** · With the report and no repair commit: `missing verification-map`,
-  `missing verify-change`, `uncommitted changes`, `unknown surface <name>`, `no features in scope`,
+- **Blocked** · With the report and no repair commit: `uncommitted changes`,
+  `missing verification-map`, `missing verify-change`, `unknown surface <name>`, `no features in scope`,
   `invalid base <ref>`, `output overwrites verification-map`, `suspected regression`,
   `repair escapes verification-map`, `repair not proved`, `incomplete coverage`, `checkout changed`
   or `live pass blocked: <reason>`. The first that applies is the result line; the report lists the rest.
