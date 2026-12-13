@@ -316,12 +316,12 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 
 - **[`implement-issue`](./src/skills/sdlc/flows/implement-issue)** <!-- stamp: ca232740583e --> Flow · Revises an issue's repository scope at pickup, builds a clean commit, dispatches independent verification and opens a PR (kept draft on evidence gaps) after at most three fix cycles.
   Needs `check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`, `open-pr` and `issue-tracker`, and `resolve-workspace` in a factory repo. Can use `bare-clone-workflow` and `visual-pr`. Adapted from `mattpocock/skills` (MIT).
-- **[`create-verification-map`](./src/skills/sdlc/flows/create-verification-map)** <!-- stamp: d2ff91f1a11c --> Flow · Drafts a repo's first verification pack from its code on a candidate revision, proves it live, and records it with its `Verification:` line only after you approve the diff, evidence and gaps. Run from a factory repo, it covers a child repo and records the pack on a new branch there.
-  Needs `verify-change`, whose `features-only` mode runs every proof. Adapted from `create-verification-skill` in `cursor/plugins` (MIT).
+- **[`create-verification-map`](./src/skills/sdlc/flows/create-verification-map)** <!-- stamp: f7ed39533ed8 --> Flow · Drafts a repo's first verification pack from its code on a candidate revision, proves it live, and records it with its `Verification:` line only after you approve the diff, evidence and gaps. Run from a factory repo, it drafts one product map across the child repos, proves it at their pinned revisions and records it in the factory repo, changing no child.
+  Needs `verify-change`, whose `features-only` mode runs every proof, and `resolve-workspace` in a factory repo. Adapted from `create-verification-skill` in `cursor/plugins` (MIT).
 - **[`check-ready`](./src/skills/sdlc/atomic/check-ready)** <!-- stamp: 29cfc476ec67 --> [Atomic](./docs/atomic-skills.md#check-ready) · Identifies what can be built now or names the first blocker.
 - **[`build-issue`](./src/skills/sdlc/atomic/build-issue)** <!-- stamp: c738d1fedeec --> [Atomic](./docs/atomic-skills.md#build-issue) · Tests the criteria, decides routine seams the issue doesn't list, commits the implementation and any verification pack updates, and reports the checks.
-- **[`verify-change`](./src/skills/sdlc/atomic/verify-change)** <!-- stamp: 7f502bed3b9d --> [Atomic](./docs/atomic-skills.md#verify-change) · Records check results, optional end-to-end evidence, or ticketless verification pack feature runs against one commit, holding a change to the base map's expectations unless an approved source authorizes the change.
-- **[`maintain-verification-map`](./src/skills/sdlc/atomic/maintain-verification-map)** <!-- stamp: cb9f0b825d28 --> [Atomic](./docs/atomic-skills.md#maintain-verification-map) · Audits a verification pack, in this repo or from a factory repo in a child repo, against the source and the running product on demand or on a schedule, reports drift, unmapped journeys and suspected regressions, and commits only proven pack repairs.
+- **[`verify-change`](./src/skills/sdlc/atomic/verify-change)** <!-- stamp: abf98c93ec3b --> [Atomic](./docs/atomic-skills.md#verify-change) · Records check results, optional end-to-end evidence, or ticketless verification pack feature runs against one commit (a product map's at pinned revisions of each code repo), holding a change to the base map's expectations unless an approved source authorizes the change.
+- **[`maintain-verification-map`](./src/skills/sdlc/atomic/maintain-verification-map)** <!-- stamp: d6fff9c2b517 --> [Atomic](./docs/atomic-skills.md#maintain-verification-map) · Audits a verification pack, in this repo or a factory repo's product map at pinned child revisions, against the source and the running product on demand or on a schedule, reports drift, unmapped journeys and suspected regressions, and commits only proven pack repairs.
 
 ### Review and publish
 
@@ -347,9 +347,9 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 <!-- stats:start -->
 
 **32** published skills, including **18** atomic skills.
-**682** offline tests passed in the full suite.
+**698** offline tests passed in the full suite.
 
-**Evaluation inventory** · **81** mandatory scenarios (**78** across **18** atomic skills + **3** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
+**Evaluation inventory** · **82** mandatory scenarios (**79** across **18** atomic skills + **3** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
 
 <!-- stats:end -->
 
