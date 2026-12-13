@@ -309,12 +309,13 @@ function worktreeEntries(dir, run) {
 
 /**
  * Where a pointer's repo is on disk: its layout, its default branch (`origin/<name>`, else a bare
- * container's own HEAD), the checkout to read it at (a plain clone itself; in a container, the
- * worktree on the default branch, or null), and whether its remote is the one the pointer names.
+ * container's own HEAD), the checkout to read it at (the worktree on the default branch, in a
+ * container or a plain clone alike, else null), a plain clone's current `branch`, and whether its
+ * remote is the one the pointer names. A plain clone whose default branch is unknown is read as it is.
  */
 function pointerOnDisk(pointer, team, repos, run) {
   const path = join(team, pointer.dir);
-  const base = { path: toPosix(path), exists: false, layout: null, worktrees: null, defaultBranch: null, checkout: null, foundRemote: null, remoteMatches: null, foundAt: null };
+  const base = { path: toPosix(path), exists: false, layout: null, worktrees: null, defaultBranch: null, checkout: null, branch: null, foundRemote: null, remoteMatches: null, foundAt: null };
   if (!existsSync(join(path, '.git')) || !run('git', ['rev-parse', '--git-common-dir'], path)) {
     const found = repos.find((repo) => sameRepository(repo.remote, pointer.remote) && resolve(repo.path) !== path);
     return { ...base, foundAt: found ? toPosix(realpathSync(found.path)) : null };
@@ -325,9 +326,12 @@ function pointerOnDisk(pointer, team, repos, run) {
     (bare ? run('git', ['symbolic-ref', '--quiet', '--short', 'HEAD'], path) : null);
   const worktrees = bare ? worktreeEntries(path, run) : null;
   const defaultName = defaultBranch?.replace(/^origin\//, '');
+  const branch = bare ? null : run('git', ['branch', '--show-current'], path) || null;
   const checkout = bare
     ? (worktrees.find((worktree) => worktree.branch === defaultName) ?? null)
-    : { path: toPosix(realpathSync(path)), branch: run('git', ['branch', '--show-current'], path) || null };
+    : !defaultName || branch === defaultName
+      ? { path: toPosix(realpathSync(path)), branch }
+      : null;
   const foundRemote = canonicalRemote(run('git', ['remote', 'get-url', 'origin'], path), insteadOfRules(path, run)) ?? null;
   return {
     ...base,
@@ -337,6 +341,7 @@ function pointerOnDisk(pointer, team, repos, run) {
     worktrees,
     defaultBranch,
     checkout,
+    branch,
     foundRemote,
     remoteMatches: sameRepository(foundRemote, pointer.remote),
   };

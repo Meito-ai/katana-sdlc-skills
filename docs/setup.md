@@ -280,7 +280,10 @@ team/
 ```
 
 A bare-clone repo may hold many worktrees. The flows read and run it in the worktree on its default
-branch, and fall back to that branch's committed files when no worktree has it checked out.
+branch, and fall back to that branch's committed files when no worktree has it checked out. A plain
+clone works the same way: on its default branch it is its own checkout; on another branch it reports
+`Checkout: none (on <branch>)` and is read from its default branch's committed files. The factory repo
+itself is read in the worktree you run from.
 
 ### Resolving a linked repo without installing Katana there
 

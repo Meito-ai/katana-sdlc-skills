@@ -78,9 +78,13 @@ Effect: none
 - **`Layout`**: `plain` or `bare-clone`, as found on disk; a missing repo takes `bare-clone` when its
   pointer says `Bare-clone layout.`, else `plain`.
 - **`Path`**: `<team>/<dir>`: the plain clone, or the bare-clone container.
-- **`Checkout`**: `<path> (<branch>)`. A plain clone is its own checkout, on its current branch. A
-  container's checkout is its worktree on the default branch; with none there, write
-  `none (worktrees: <paths>)`, and readers use `git -C <Path> show <Default branch>:<file>`.
+- **`Checkout`**: `<path> (<branch>)`, the worktree on the default branch: a plain clone itself, or a
+  container's worktree. With none there, write `none (worktrees: <paths>)` for a container, or
+  `none (on <branch>)` for a plain clone on another branch, and readers use
+  `git -C <Path> show <Default branch>:<file>`. A plain clone whose default branch is unknown is its
+  own checkout, on its current branch. The home differs: its `Checkout` is the worktree this run
+  started in (`home.worktree`), on whatever branch that is, so its shared facts are read where the
+  work runs; started from a bare container itself, write `none (container)` and read it at its HEAD.
 - **`Worktrees`**: every worktree of a bare-clone container. Left out for a plain clone.
 - **`Default branch`**: the inventory's `defaultBranch` (`origin/<name>`, else the container's own
   HEAD branch).

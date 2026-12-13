@@ -415,6 +415,40 @@ describe('homeRegistry', () => {
       assert.equal(pointer.worktrees, null);
     });
 
+    test('a plain child on its default branch is its own checkout', () => {
+      const root = tempRoot();
+      const child = join(root, 'payments');
+      initRepo(child, { remote: 'git@github.com:acme/payments.git' });
+      git(child, 'branch', '-m', 'main');
+      git(child, 'update-ref', 'refs/remotes/origin/main', 'main');
+      git(child, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
+      const home = plainHome(root, ['payments (service): ../payments. Clone from git@github.com:acme/payments.git if missing.']);
+
+      const pointer = pointerOf(homeRegistry(home, { run }), 'payments');
+
+      assert.equal(pointer.defaultBranch, 'origin/main');
+      assert.deepEqual(pointer.checkout, { path: realpathSync(child), branch: 'main' });
+      assert.equal(pointer.branch, 'main');
+    });
+
+    test('a plain child on a feature branch has no checkout, so it is read at its default branch like a bare one', () => {
+      const root = tempRoot();
+      const child = join(root, 'payments');
+      initRepo(child, { remote: 'git@github.com:acme/payments.git' });
+      git(child, 'branch', '-m', 'main');
+      git(child, 'update-ref', 'refs/remotes/origin/main', 'main');
+      git(child, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
+      git(child, 'switch', '-q', '-c', 'feat-x');
+      const home = plainHome(root, ['payments (service): ../payments. Clone from git@github.com:acme/payments.git if missing.']);
+
+      const pointer = pointerOf(homeRegistry(home, { run }), 'payments');
+
+      assert.equal(pointer.defaultBranch, 'origin/main');
+      assert.equal(pointer.checkout, null);
+      assert.equal(pointer.branch, 'feat-x', 'the branch it is on is reported, for `Checkout: none (on <branch>)`');
+      assert.equal(pointer.worktrees, null);
+    });
+
     test('a missing child is not on disk, and one found elsewhere in the team folder by its remote says where', () => {
       const root = tempRoot();
       initRepo(join(root, 'elsewhere', 'payments-old'), { remote: 'https://github.com/acme/payments' });

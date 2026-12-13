@@ -81,7 +81,8 @@ and no single repo in that folder carries the marker: end `blocked: missing home
 block, else `single`; the directory name never decides it. In a `factory` workspace, each entry of
 `home.pointers` is one linked repo, read from the block's `## Other Repos` lines and the area files
 it links: its `name` (the identity everywhere), `remote`, `path`, `exists`, `layout`, `worktrees`,
-`defaultBranch`, `checkout`, `remoteMatches`, `foundRemote` and `foundAt`. In a `single` workspace,
+`defaultBranch`, `checkout`, `branch` (a plain clone's current one), `remoteMatches`, `foundRemote` and
+`foundAt`. A plain clone off its default branch has no `checkout`, like a container with no worktree there. In a `single` workspace,
 the home is the one repo, with `Role: target`.
 
 Done when every pointer has its `Path`, `Layout`, `Checkout`, `Worktrees`, `Default branch` and

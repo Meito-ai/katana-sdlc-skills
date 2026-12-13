@@ -41,8 +41,9 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   for roles, and a recorded `## Repository scope` section as `scope` to keep the roles already
   decided. With neither, every linked repo is `unrelated`. `decisions` settles an open role.
 - **What it does** · Runs its bundled inventory to read the `## Other Repos` pointers, direct and in
-  linked area files, and finds each repo on disk in either layout: a bare-clone container's checkout
-  is its worktree on the default branch. It reads the factory repo's knowledge base, shared
+  linked area files, and finds each repo on disk in either layout: its checkout is the worktree on the
+  default branch, and a repo with none there, a plain clone on another branch included, is read at
+  that branch's committed files. The factory repo is read in the worktree the run starts from. It reads the factory repo's knowledge base, shared
   standards, accepted ADRs and `Verification:` map, then each available repo's instructions, local
   standards, ADRs and commands (lint, typecheck, build, test, single test, end-to-end, mutation)
   from its instructions, CI and manifests, each with its source. A linked repo needs no Katana
