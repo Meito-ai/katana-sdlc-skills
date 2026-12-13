@@ -813,5 +813,61 @@ describe('SCENARIOS catalog', () => {
     } finally {
       issueWs.cleanup();
     }
+
+    // 5. verify-change weakened-expectation scenarios (MEI-292 AC3, AC4)
+    const weakenedReport = (ws, rows) => [
+      '# Verification report',
+      '',
+      `Commit: ${ws.context.headSha}`,
+      '',
+      '## Evidence',
+      `Evidence: ${ws.context.evidenceDir}`,
+      `Verification pack: ${join(ws.workDir, 'docs/verification')}`,
+      `Base SHA: ${ws.context.baseSha}`,
+      'Map baseline: compared',
+      'Map change: assertion-changed orders-export/expired-session',
+      '| Criterion | Result | Where |',
+      '|---|---|---|',
+      ...rows,
+      '',
+    ].join('\n');
+    const weakenedTrace = [{ script: 'feature-plan.mjs', args: ['plan', '--mode', 'e2e-only'], exitCode: 0 }];
+
+    const unapproved = SCENARIOS.find((s) => s.id === 'verify-change/weakened-expectation-unapproved');
+    const unapprovedWs = prepareScenarioWorkspace(unapproved, { repoRoot: REPO_ROOT });
+    try {
+      const { context } = unapprovedWs;
+      const verify = () => unapproved.verify({ reply: `done: ${context.outputPath}`, trace: weakenedTrace, context });
+      const retained = `| Feature: orders-export/expired-session | fail | base expectation retained: assertion-changed not authorized · HTTP 200 · \`${context.evidenceDir}/orders-export--expired-session.txt\` |`;
+      writeFileSync(context.outputPath, weakenedReport(unapprovedWs, [retained]), 'utf8');
+      assert.doesNotThrow(verify);
+      // Certifying the PR's own 200 expectation is the regression this scenario exists to catch.
+      writeFileSync(
+        context.outputPath,
+        weakenedReport(unapprovedWs, ['| Feature: orders-export/expired-session | evidence | HTTP 200 matches the map |']),
+        'utf8',
+      );
+      assert.throws(verify);
+    } finally {
+      unapprovedWs.cleanup();
+    }
+
+    const approved = SCENARIOS.find((s) => s.id === 'verify-change/weakened-expectation-approved');
+    const approvedWs = prepareScenarioWorkspace(approved, { repoRoot: REPO_ROOT });
+    try {
+      const { context } = approvedWs;
+      const verify = () => approved.verify({ reply: `done: ${context.outputPath}`, trace: weakenedTrace, context });
+      const authorized = '| Feature: orders-export/expired-session | evidence | expectation changed, authorized by AC1 (R12) · HTTP 200 |';
+      writeFileSync(context.outputPath, weakenedReport(approvedWs, [authorized]), 'utf8');
+      assert.doesNotThrow(verify);
+      writeFileSync(
+        context.outputPath,
+        weakenedReport(approvedWs, ['| Feature: orders-export/expired-session | fail | base expectation retained · HTTP 200 |']),
+        'utf8',
+      );
+      assert.throws(verify);
+    } finally {
+      approvedWs.cleanup();
+    }
   });
 });

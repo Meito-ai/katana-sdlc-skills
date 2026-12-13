@@ -21,12 +21,16 @@ Write a report for one committed change. The report records outcomes for the cal
   [pack-contract.md](pack-contract.md). Wins over the `Verification:` line under
   `### Implementation` in the katana block of `AGENTS.md` / `CLAUDE.md`. Absent or `none` means no
   pack. In `combined` and `e2e-only` with `evidence`, a resolved pack drives user-visible criteria
-  and affected existing journeys; absent or `none` leaves no-pack behavior unchanged.
+  and affected existing journeys, and the map is also read at `base` so a change cannot weaken its
+  own expectations; absent or `none` leaves no-pack behavior unchanged.
+- **`approvals`** (optional; forbidden in `features-only`): inline text or file paths with approved
+  requirements and recorded design decisions (the issue, its PRD, ADRs). With `criteria`,
+  these are the only sources that can authorize a removed or changed map expectation.
 - **`features`** (optional; nonempty selection required in `features-only`, forbidden in other modes):
   comma-separated feature IDs from the pack index, or `all`. Omitting `features` or passing an empty
   selection in `features-only` ends `blocked: invalid mode`.
-- **`base`** (optional): ref for the mutation diff and verification-map regression diff, defaulting
-  to the repo's default branch.
+- **`base`** (optional): ref for the mutation diff, the verification-map regression diff and the
+  base map, defaulting to the repo's default branch.
 - **`checks-report`** (optional; forbidden in `features-only`): path of a previous scripted
   verification report. In combined mode, reuse current results and run only missing or stale
   commands. In E2E-only mode, include the scripted results verbatim if the report is current and
@@ -58,7 +62,7 @@ Ends with exactly one result, as the last line of its reply.
     an input or the report.
   - `invalid mode`: mode unknown, `previous-evidence` without `evidence`, `features` passed outside
     `features-only`, or `features-only` missing `evidence`, missing a readable or valid pack, given
-    an omitted or empty `features` selection, or given `criteria`, `checks-report`, or
+    an omitted or empty `features` selection, or given `criteria`, `approvals`, `checks-report`, or
     `previous-evidence`.
   - `unknown feature <id>`: a requested ID in `features` is absent from the pack index.
   - `invalid base <ref>`: the supplied `base` ref does not resolve to a merge-base with HEAD.
@@ -140,7 +144,7 @@ Evidence: off | <evidence>
 | AC2 | gap | <why it could not be exercised> |
 | AC3 | not user-visible | |
 | AC4 | fail | <observed mismatch and artifact> |
-| Feature: orders-export/expired-session | evidence | HTTP 401 · `<evidence>/orders-export--expired-session.txt` |
+| Feature: orders-export/expired-session | fail | base expectation retained: assertion-changed not authorized · HTTP 200 · `<evidence>/orders-export--expired-session.txt` |
 ```
 
 When a verification pack is configured in `combined` or `e2e-only` with `evidence`, follow the

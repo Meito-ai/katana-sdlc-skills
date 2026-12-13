@@ -315,7 +315,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
   Needs `check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`, `open-pr` and `issue-tracker`. Can use `bare-clone-workflow` and `visual-pr`. Adapted from `mattpocock/skills` (MIT).
 - **[`check-ready`](./src/skills/sdlc/atomic/check-ready)** <!-- stamp: 29cfc476ec67 --> [Atomic](./docs/atomic-skills.md#check-ready) · Identifies what can be built now or names the first blocker.
 - **[`build-issue`](./src/skills/sdlc/atomic/build-issue)** <!-- stamp: 291dea40dbd8 --> [Atomic](./docs/atomic-skills.md#build-issue) · Tests the criteria, decides routine seams the issue doesn't list, commits the implementation and reports the checks.
-- **[`verify-change`](./src/skills/sdlc/atomic/verify-change)** <!-- stamp: a918371bc46f --> [Atomic](./docs/atomic-skills.md#verify-change) · Records check results, optional end-to-end evidence, or ticketless verification pack feature runs against one commit.
+- **[`verify-change`](./src/skills/sdlc/atomic/verify-change)** <!-- stamp: 7f502bed3b9d --> [Atomic](./docs/atomic-skills.md#verify-change) · Records check results, optional end-to-end evidence, or ticketless verification pack feature runs against one commit, holding a change to the base map's expectations unless an approved source authorizes the change.
 
 ### Review and publish
 
@@ -341,9 +341,9 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 <!-- stats:start -->
 
 **29** published skills, including **16** atomic skills.
-**497** offline tests passed in the full suite.
+**509** offline tests passed in the full suite.
 
-**Evaluation inventory** · **38** scenarios across **9** skills. Listing scenarios does not run a model.
+**Evaluation inventory** · **40** scenarios across **9** skills. Listing scenarios does not run a model.
 
 <!-- stats:end -->
 

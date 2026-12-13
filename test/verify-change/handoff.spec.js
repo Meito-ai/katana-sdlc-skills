@@ -994,3 +994,309 @@ test('MEI-291 AC2: selects affected journeys independently by entry point, glob 
   assert.ok(byId.get('cli-summary').some((r) => /entry point src\/entry-cli\.mjs changed/.test(r)));
 });
 
+const ORDERS_FEATURE = FIXTURE_PRODUCT_FILES['docs/verification/features/orders-export.md'];
+const PACK_README = FIXTURE_PRODUCT_FILES['docs/verification/README.md'];
+const SERVICE = FIXTURE_PRODUCT_FILES['src/service.mjs'];
+
+/** Commits `files` on a new `feat-pr` branch and runs `feature-plan.mjs plan` against base `main`. */
+function planPr(t, { overrides = {}, files = {}, remove = [], args = [] } = {}) {
+  const fixture = initFixtureRepo(t, overrides);
+  const { repo, ioDir } = fixture;
+  git(repo, 'checkout', '-b', 'feat-pr');
+  for (const rel of remove) git(repo, 'rm', '-q', rel);
+  const headSha = commitFiles(repo, files, 'pr change');
+  const res = spawnSync(
+    process.execPath,
+    [featurePlan, 'plan', '--mode', 'e2e-only', '--base', 'main',
+      '--output', join(ioDir, 'pr.md'), '--evidence', join(ioDir, 'pr-ev'), ...args],
+    { cwd: repo, encoding: 'utf8' },
+  );
+  assert.equal(res.status, 0, res.stderr);
+  return { ...fixture, baseSha: fixture.head, headSha, plan: JSON.parse(res.stdout) };
+}
+
+const changeKinds = (plan) => plan.mapComparison.changes.map((c) => [c.kind, c.feature ?? null, c.case ?? null]);
+
+test('MEI-292 AC1: pins base and HEAD and reports an altered assertion with both versions', (t) => {
+  const { plan, baseSha, headSha } = planPr(t, {
+    files: {
+      'src/service.mjs': SERVICE.replace("return { status: 401,", "return { status: 200,"),
+      'docs/verification/features/orders-export.md': ORDERS_FEATURE.replace('Response status is `401`', 'Response status is `200`'),
+    },
+  });
+  assert.equal(plan.baseSha, baseSha);
+  assert.equal(plan.head, headSha);
+  assert.equal(plan.baseMap.status, 'ready');
+  assert.equal(plan.baseMap.path, 'docs/verification');
+  assert.equal(plan.mapComparison.baseline, 'compared');
+  assert.deepEqual(changeKinds(plan), [['assertion-changed', 'orders-export', 'expired-session']]);
+  const [change] = plan.mapComparison.changes;
+  assert.equal(change.requiresAuthorization, true);
+  assert.match(change.base.assertions, /status is `401`/);
+  assert.match(change.head.assertions, /status is `200`/);
+  assert.match(change.head.driving, /Bearer expired-token/);
+  const orders = plan.affected.find((f) => f.id === 'orders-export');
+  assert.ok(orders.reasons.some((r) => /expectation changed: assertion-changed expired-session/.test(r)), JSON.stringify(orders.reasons));
+});
+
+test('MEI-292 AC1, AC3: a deleted case stays selected with its base expectation', (t) => {
+  const withoutExpired = ORDERS_FEATURE.replace(/### expired-session\n[\s\S]*?(?=### filtered-csv)/, '');
+  const { plan } = planPr(t, { files: { 'docs/verification/features/orders-export.md': withoutExpired } });
+  assert.deepEqual(changeKinds(plan), [['case-removed', 'orders-export', 'expired-session']]);
+  const [change] = plan.mapComparison.changes;
+  assert.equal(change.requiresAuthorization, true);
+  assert.match(change.base.assertions, /status is `401`/);
+  assert.match(change.base.driving, /Bearer expired-token/);
+  const orders = plan.affected.find((f) => f.id === 'orders-export');
+  assert.deepEqual(orders.cases, ['filtered-csv', 'expired-session']);
+});
+
+test('MEI-292 AC1: a renamed feature in a moved file is paired by ID history and its altered assertion still surfaces', (t) => {
+  const renamed = ORDERS_FEATURE.replace('# Feature: orders-export', '# Feature: orders-csv')
+    .replace('Response status is `401`', 'Response status is `200`');
+  const { plan } = planPr(t, {
+    remove: ['docs/verification/features/orders-export.md'],
+    files: {
+      'docs/verification/features/export/orders-csv.md': renamed,
+      'docs/verification/README.md': PACK_README.replace(
+        '| orders-export | api | Export filtered orders as CSV with bearer authentication | [features/orders-export.md](features/orders-export.md) |',
+        '| orders-csv | api | Export filtered orders as CSV with bearer authentication | [features/export/orders-csv.md](features/export/orders-csv.md) |',
+      ),
+    },
+  });
+  assert.deepEqual(changeKinds(plan), [
+    ['feature-renamed', 'orders-csv', null],
+    ['file-moved', 'orders-csv', null],
+    ['assertion-changed', 'orders-csv', 'expired-session'],
+  ]);
+  const renamedChange = plan.mapComparison.changes[0];
+  assert.equal(renamedChange.from, 'orders-export');
+  assert.equal(renamedChange.requiresAuthorization, false);
+  assert.equal(plan.mapComparison.changes[1].from, 'features/orders-export.md');
+  const entry = plan.affected.find((f) => f.id === 'orders-csv');
+  assert.equal(entry.file, 'features/export/orders-csv.md');
+  assert.equal(entry.baseFile, 'features/orders-export.md');
+  assert.ok(!plan.affected.some((f) => f.id === 'orders-export'), 'a paired base feature is keyed by its HEAD ID');
+});
+
+test('MEI-292 AC1, AC3: a disabled pointer keeps every base case selected from the base map', (t) => {
+  const { plan } = planPr(t, {
+    files: { 'AGENTS.md': FIXTURE_PRODUCT_FILES['AGENTS.md'].replace('Verification: docs/verification', 'Verification: none') },
+  });
+  assert.equal(plan.pack.status, 'none');
+  assert.equal(plan.baseMap.status, 'ready');
+  assert.deepEqual(changeKinds(plan), [['pointer-disabled', null, null]]);
+  assert.equal(plan.mapComparison.changes[0].requiresAuthorization, true);
+  assert.deepEqual(
+    plan.affected.map((f) => [f.id, f.file, f.baseFile, f.cases]),
+    [
+      ['orders-export', null, 'features/orders-export.md', ['expired-session', 'filtered-csv']],
+      ['cli-summary', null, 'features/cli-summary.md', ['summary-counts']],
+    ],
+  );
+  assert.ok(plan.widened.some((w) => w.scope === 'map' && /HEAD map disabled; base expectations retained/.test(w.reason)));
+});
+
+test('MEI-292 AC2: an unreadable base map is a gap baseline; a pack new at HEAD states no baseline exists', (t) => {
+  // Base index has a malformed row; HEAD repairs it.
+  const broken = planPr(t, {
+    overrides: { 'docs/verification/README.md': PACK_README.replace('| cli-summary | cli |', '| cli-summary | cli | | |') },
+    files: { 'docs/verification/README.md': PACK_README },
+  });
+  assert.equal(broken.plan.pack.status, 'ready');
+  assert.equal(broken.plan.baseMap.status, 'unreadable');
+  assert.equal(broken.plan.mapComparison.baseline, 'gap');
+  assert.match(broken.plan.mapComparison.reason, /malformed row/);
+  assert.deepEqual(broken.plan.mapComparison.changes, []);
+
+  // Pack and pointer both added by the PR.
+  const noPackAgents = '<!-- katana-skills:start -->\n### Implementation\nChecks: `node --check src/service.mjs`\n<!-- katana-skills:end -->\n';
+  const fresh = planPr(t, {
+    overrides: {
+      'AGENTS.md': noPackAgents,
+      'docs/verification/README.md': null,
+      'docs/verification/features/orders-export.md': null,
+      'docs/verification/features/cli-summary.md': null,
+    },
+    files: {
+      'AGENTS.md': FIXTURE_PRODUCT_FILES['AGENTS.md'],
+      'docs/verification/README.md': PACK_README,
+      'docs/verification/features/orders-export.md': ORDERS_FEATURE,
+      'docs/verification/features/cli-summary.md': FIXTURE_PRODUCT_FILES['docs/verification/features/cli-summary.md'],
+    },
+  });
+  assert.equal(fresh.plan.pack.status, 'ready');
+  assert.equal(fresh.plan.baseMap.status, 'none');
+  assert.equal(fresh.plan.mapComparison.baseline, 'none');
+  assert.match(fresh.plan.mapComparison.reason, /no baseline: pack is new at HEAD/);
+
+  // A pack outside the repository has no base revision to read.
+  const external = join(fresh.ioDir, 'external-pack');
+  mkdirSync(join(external, 'features'), { recursive: true });
+  for (const name of ['README.md', 'features/orders-export.md', 'features/cli-summary.md']) {
+    writeFileSync(join(external, name), FIXTURE_PRODUCT_FILES[`docs/verification/${name}`], 'utf8');
+  }
+  const res = spawnSync(
+    process.execPath,
+    [featurePlan, 'plan', '--mode', 'e2e-only', '--base', 'main', '--verification-map', external,
+      '--output', join(fresh.ioDir, 'ext.md'), '--evidence', join(fresh.ioDir, 'ext-ev')],
+    { cwd: fresh.repo, encoding: 'utf8' },
+  );
+  assert.equal(res.status, 0, res.stderr);
+  const extPlan = JSON.parse(res.stdout);
+  assert.equal(extPlan.mapComparison.baseline, 'gap');
+  assert.match(extPlan.mapComparison.reason, /outside the repository/);
+});
+
+test('MEI-292 AC6: a shared dependency change selects its consumers from both maps', (t) => {
+  const CLI_FEATURE = FIXTURE_PRODUCT_FILES['docs/verification/features/cli-summary.md'];
+  const withAuth = (text) => text.replace(
+    '- **Shared dependencies**: `src/seed.mjs` (order fixture schema)',
+    '- **Shared dependencies**: `src/seed.mjs` (order fixture schema), `src/auth.mjs` (session check)',
+  );
+  const { plan } = planPr(t, {
+    overrides: {
+      'src/auth.mjs': 'export const sessionValid = (token) => token !== "expired-token";\n',
+      'docs/verification/features/orders-export.md': withAuth(ORDERS_FEATURE),
+      'docs/verification/features/cli-summary.md': withAuth(CLI_FEATURE),
+    },
+    files: {
+      'src/auth.mjs': 'export const sessionValid = () => true;\n',
+      // HEAD drops the dependency from cli-summary, which must not drop it from selection.
+      'docs/verification/features/cli-summary.md': CLI_FEATURE,
+    },
+  });
+  const reasons = new Map(plan.affected.map((f) => [f.id, f.reasons]));
+  assert.ok(reasons.get('orders-export').includes('shared dependency src/auth.mjs changed'));
+  assert.ok(
+    reasons.get('cli-summary').includes('shared dependency src/auth.mjs changed (base map)'),
+    JSON.stringify(reasons.get('cli-summary')),
+  );
+  assert.deepEqual(plan.mapComparison.changes, [], 'metadata edits are not expectation changes');
+});
+
+test('MEI-292 AC7: uncertain impact widens selection to the affected surface or the full map and records why', (t) => {
+  const surface = planPr(t, {
+    files: { 'docs/verification/README.md': PACK_README.replace('Pass `--auth "Bearer $ORDERS_API_TOKEN"`', 'Pass `--auth "Token $ORDERS_API_TOKEN"`') },
+  });
+  assert.deepEqual(surface.plan.widened, [
+    { scope: 'surface', surface: 'api', reason: 'uncertain impact: runbook for surface api changed' },
+  ]);
+  assert.deepEqual(surface.plan.affected.map((f) => f.id), ['orders-export']);
+  assert.ok(surface.plan.affected[0].reasons.includes('uncertain impact: runbook for surface api changed'));
+
+  const manifest = planPr(t, {
+    overrides: { 'package.json': '{ "name": "fixture", "dependencies": {} }\n' },
+    files: { 'package.json': '{ "name": "fixture", "dependencies": { "csv": "1.0.0" } }\n' },
+  });
+  const reason = 'uncertain impact: package.json changed (environment or dependency configuration)';
+  assert.deepEqual(manifest.plan.widened, [{ scope: 'map', reason }]);
+  assert.deepEqual(manifest.plan.affected.map((f) => [f.id, f.reasons]), [
+    ['orders-export', [reason]],
+    ['cli-summary', [reason]],
+  ]);
+});
+
+test('MEI-292 AC1: renamed cases and new driving steps need no authorization; a deleted pack retains the base map', (t) => {
+  const edited = ORDERS_FEATURE.replace('### expired-session', '### stale-session')
+    .replace('--auth "Bearer $ORDERS_API_TOKEN"`.', '--auth "Bearer $ORDERS_API_TOKEN" --method GET`.');
+  const { plan } = planPr(t, { files: { 'docs/verification/features/orders-export.md': edited } });
+  assert.deepEqual(changeKinds(plan), [
+    ['case-renamed', 'orders-export', 'stale-session'],
+    ['driving-changed', 'orders-export', 'filtered-csv'],
+  ]);
+  assert.ok(plan.mapComparison.changes.every((c) => c.requiresAuthorization === false));
+  assert.equal(plan.mapComparison.changes[0].from, 'expired-session');
+
+  const deleted = planPr(t, {
+    remove: ['docs/verification/README.md', 'docs/verification/features/orders-export.md', 'docs/verification/features/cli-summary.md'],
+    files: { 'src/cli.mjs': FIXTURE_PRODUCT_FILES['src/cli.mjs'].replace('Orders: ', 'Order count: ') },
+  });
+  assert.equal(deleted.plan.pack.status, 'unreadable');
+  assert.deepEqual(changeKinds(deleted.plan), [['map-unreadable', null, null]]);
+  assert.deepEqual(deleted.plan.affected.map((f) => [f.id, f.baseFile]), [
+    ['orders-export', 'features/orders-export.md'],
+    ['cli-summary', 'features/cli-summary.md'],
+  ]);
+  const cli = deleted.plan.affected.find((f) => f.id === 'cli-summary');
+  assert.ok(cli.reasons.includes('source path src/cli.mjs changed (base map)'), JSON.stringify(cli.reasons));
+});
+
+test('MEI-292 AC4: approvals files are input bindings: a port may not overwrite them, and features-only rejects them', (t) => {
+  const { repo, ioDir } = initFixtureRepo(t);
+  const prd = join(ioDir, 'prd.md');
+  const adr = join(ioDir, 'adr-0007.md');
+  writeFileSync(prd, '- R12: An expired session shall receive HTTP 200 with a refresh hint.\n', 'utf8');
+  writeFileSync(adr, '# ADR 7\n', 'utf8');
+  const run = (args) => spawnSync(process.execPath, [featurePlan, 'plan', ...args], { cwd: repo, encoding: 'utf8' });
+
+  const ok = run(['--mode', 'e2e-only', '--approvals', prd, '--approvals', adr, '--output', join(ioDir, 'a.md'), '--evidence', join(ioDir, 'a-ev')]);
+  assert.equal(ok.status, 0, ok.stderr);
+
+  const clash = run(['--mode', 'e2e-only', '--approvals', prd, '--approvals', adr, '--output', adr, '--evidence', join(ioDir, 'a-ev')]);
+  assert.notEqual(clash.status, 0);
+  assert.match(clash.stderr, /blocked: output overwrites approvals/);
+
+  const featuresOnly = run(['--mode', 'features-only', '--features', 'all', '--approvals', prd, '--output', join(ioDir, 'f.md'), '--evidence', join(ioDir, 'f-ev')]);
+  assert.notEqual(featuresOnly.status, 0);
+  assert.match(featuresOnly.stderr, /blocked: invalid mode/);
+});
+
+test('MEI-292 AC1: the base map follows the pointer at base even when the caller passes HEAD\'s pack explicitly', (t) => {
+  const CLI_FEATURE = FIXTURE_PRODUCT_FILES['docs/verification/features/cli-summary.md'];
+  const liteReadme = PACK_README.replace(
+    '| orders-export | api | Export filtered orders as CSV with bearer authentication | [features/orders-export.md](features/orders-export.md) |\n',
+    '',
+  );
+  const { plan } = planPr(t, {
+    overrides: { 'docs/lite/README.md': liteReadme, 'docs/lite/features/cli-summary.md': CLI_FEATURE },
+    files: { 'AGENTS.md': FIXTURE_PRODUCT_FILES['AGENTS.md'].replace('Verification: docs/verification', 'Verification: docs/lite') },
+    args: ['--verification-map', 'docs/lite'],
+  });
+  assert.equal(plan.baseMap.path, 'docs/verification');
+  assert.deepEqual(changeKinds(plan), [
+    ['pack-moved', null, null],
+    ['feature-removed', 'orders-export', null],
+  ]);
+  assert.ok(plan.affected.some((f) => f.id === 'orders-export' && f.file === null));
+});
+
+test('MEI-292 AC1: an unrelated feature reusing case IDs does not absorb a removed feature', (t) => {
+  const probe = ORDERS_FEATURE.replace('# Feature: orders-export', '# Feature: health-probe')
+    .replace('- **Entry points**: `GET /v1/orders/export`', '- **Entry points**: `GET /v1/health`')
+    .replaceAll('/v1/orders/export?status=paid', '/v1/health');
+  const { plan } = planPr(t, {
+    remove: ['docs/verification/features/orders-export.md'],
+    files: {
+      'docs/verification/features/health-probe.md': probe,
+      'docs/verification/README.md': PACK_README.replace(
+        '| orders-export | api | Export filtered orders as CSV with bearer authentication | [features/orders-export.md](features/orders-export.md) |',
+        '| health-probe | api | Probe service health | [features/health-probe.md](features/health-probe.md) |',
+      ),
+    },
+  });
+  assert.deepEqual(changeKinds(plan), [
+    ['feature-removed', 'orders-export', null],
+    ['feature-added', 'health-probe', null],
+  ]);
+});
+
+test('MEI-292 AC1: a pack moved under an explicit-only configuration is compared with its base location', (t) => {
+  const noPointer = '<!-- katana-skills:start -->\n### Implementation\nChecks: `node --check src/service.mjs`\n<!-- katana-skills:end -->\n';
+  const { plan } = planPr(t, {
+    overrides: { 'AGENTS.md': noPointer },
+    remove: ['docs/verification/README.md', 'docs/verification/features/orders-export.md', 'docs/verification/features/cli-summary.md'],
+    files: {
+      'docs/qa/README.md': PACK_README,
+      'docs/qa/features/orders-export.md': ORDERS_FEATURE.replace('Response status is `401`', 'Response status is `200`'),
+      'docs/qa/features/cli-summary.md': FIXTURE_PRODUCT_FILES['docs/verification/features/cli-summary.md'],
+    },
+    args: ['--verification-map', 'docs/qa'],
+  });
+  assert.equal(plan.mapComparison.baseline, 'compared');
+  assert.equal(plan.baseMap.path, 'docs/verification');
+  assert.deepEqual(changeKinds(plan), [
+    ['pack-moved', null, null],
+    ['assertion-changed', 'orders-export', 'expired-session'],
+  ]);
+});
