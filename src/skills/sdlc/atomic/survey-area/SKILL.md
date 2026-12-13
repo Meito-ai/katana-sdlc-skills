@@ -27,6 +27,11 @@ Each input that holds text takes it inline or as the path of a file holding it.
   caller resolved it: a `README.md` runbook per surface with a `## Feature Index` table, and one
   `features/<id>.md` per feature naming its entry points, source paths, shared dependencies and
   `## Cases`. Absent or `none` means no pack, and the notes leave it out.
+- **`workspace`** (optional): the workspace bindings `resolve-workspace` returned, or ones the caller
+  wrote in its format: `Workspace:`, then a `## <name>` section per repo with `Role:`, `Checkout:` or
+  `Path:`, and `Evidence:` for a target or dependency. A field left out is unknown, not an error. With
+  it, the skill reads each target and dependency at its checkout and never reads the factory repo's
+  `## Other Repos`. Without it, or with `Workspace: single`, the skill surveys the current repo alone.
 - **`expected`** (optional): the behaviour a bug report expects. With it, the skill searches for code or
   tests that already produce it.
 
@@ -43,7 +48,8 @@ Returns the area notes inline, above its result line, in the shape of [Area note
 Ends with exactly one result, as the last line of its reply.
 
 - `done`: `done`, or `done: <output>` when `output` was passed.
-- `decision needed`: none. What the area holds is a fact to find, not a choice.
+- `decision needed`: none. What the area holds is a fact to find, not a choice; a repo that may be a
+  new target is an `open:` line in the notes, for the caller to settle.
 - `blocked`: `blocked: <reason>`: `missing <input>`, or an `item` that is empty.
 
 ## Steps
@@ -58,6 +64,14 @@ Read the parts the item touches: the glossary terms it uses or should use, the r
 
 Read the code in the area the item touches and the tests that cover it, in this session. Name each file
 or module read by its interface, and what it does for the item.
+
+With a `factory` `workspace`, read each `target` and `dependency` at its `Checkout:` (with none, through
+`git -C <Path> show <Default branch>:<file>`), and name what you read `<repo>:<path>`. A repo with
+`Available: no` is an evidence gap: say so under `## Code read`. Then write `## Repository scope`: a row
+per target and dependency, with the bindings' evidence and the recorded decisions that apply,
+qualified by their owning repo. A repo the code shows the item relies on, and the bindings leave out
+or `unrelated`, becomes a `dependency` row with `code:` or `map:` evidence. Never add a `target`: a repo
+the item seems to change beyond the targets gets an `open:` line under the table, for the caller.
 
 ### 3. Verification map
 
@@ -93,6 +107,16 @@ Knowledge base: <path> | none
 ## Recorded decisions
 - <decision>: <its source, and how it constrains the item>
 
+## Repository scope
+Home: <factory repo>
+
+| Repo | Role | Evidence | ADRs |
+|---|---|---|---|
+| <repo> | target | item: <what the item changes there> | ADR-<n> (<owning repo>) |
+| <repo> | dependency | code: <module> calls <interface> | none |
+
+- open: <repo> may be a target: <evidence>
+
 ## Definition of done
 <link> | none
 
@@ -115,5 +139,5 @@ Knowledge base: <path> | none
 - <match>: <the test or code path> | none found; looked in <where>
 ```
 
-`## Verification map` appears only when `verification-map` was passed, and `## Already works` only
-when `expected` was passed.
+`## Repository scope` appears only with a `factory` `workspace`, `## Verification map` only when
+`verification-map` was passed, and `## Already works` only when `expected` was passed.
