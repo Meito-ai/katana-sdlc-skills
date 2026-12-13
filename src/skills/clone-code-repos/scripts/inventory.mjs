@@ -2,11 +2,14 @@
 
 // Reports every git repo in a team's folder, as JSON on stdout, each remote written back to its real
 // host. Read-only: it never writes a file. Dependency-free on purpose, since it runs inside the consumer's tree.
-// This file is identical in both setup-factory-repo/scripts/ and clone-code-repos/scripts/ --
-// see test/skills/factory-repo-contract.spec.js, which fails if the two copies drift apart.
+// This file is identical in every skill that ships scripts/inventory.mjs (setup-factory-repo,
+// clone-code-repos, setup-katana-skills, resolve-workspace) -- test/skills/copies-and-licenses.spec.js
+// fails if the copies drift apart.
 //
 // Usage: node inventory.mjs [dir]   (defaults to the current directory)
-// Scans the team folder found from <dir> (see teamFolder) and prints { teamFolder, repos }.
+// Scans the team folder found from <dir> (see teamFolder) and prints { teamFolder, home, repos }: home is
+// the registry of <dir> (see homeRegistry), or, from the team folder, of the one repo carrying the
+// factory-repo marker; null when there is none.
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
@@ -168,6 +171,7 @@ function describeRepo(dir, run) {
     lastCommitDate: run('git', ['log', '-1', '--format=%cI'], dir),
     layout: bare ? 'bare-clone' : 'plain',
     worktrees: bare ? worktreeNames(dir, run) : null,
+    factoryRepo: managedBlock(repoReader(dir, run).read('AGENTS.md')) !== null,
   };
 }
 
@@ -202,7 +206,176 @@ export function scanRepos(rootDir, { run = defaultRun } = {}) {
   return results.sort((a, b) => a.path.localeCompare(b.path));
 }
 
+const MARKER_START = '<!-- factory-repo:start -->';
+const MARKER_END = '<!-- factory-repo:end -->';
+
+// `<name> (<what>): ../<dir>. Clone from <remote> if missing.`, as setup-factory-repo writes it.
+const POINTER = /^\s*(?:[-*]\s+)?`?([^\s(`]+)`?\s*\(([^)]*)\):\s*`?\.\.\/([^\s`]+?)`?\.(?:\s+Clone from\s+(\S+?)\s+if missing\.)?/;
+
+/** Lines of `markdown` outside fenced code blocks. */
+function linesOutsideFences(markdown) {
+  const out = [];
+  let inFence = false;
+  for (const line of markdown.replaceAll('\r\n', '\n').split('\n')) {
+    if (/^\s*```/.test(line)) inFence = !inFence;
+    else if (!inFence) out.push(line);
+  }
+  return out;
+}
+
+/** Lines under every `## Other Repos` heading of `markdown`, up to the next `##` heading. */
+function otherReposLines(markdown) {
+  const out = [];
+  let inside = false;
+  for (const line of linesOutsideFences(markdown)) {
+    if (/^##\s+/.test(line)) inside = /^##\s+Other Repos\s*$/i.test(line);
+    else if (inside) out.push(line);
+  }
+  return out;
+}
+
+/** The managed block of an `AGENTS.md` text, or null when it has no marker. */
+function managedBlock(agents) {
+  const start = agents?.indexOf(MARKER_START) ?? -1;
+  if (start === -1) return null;
+  const end = agents.indexOf(MARKER_END, start);
+  return agents.slice(start, end === -1 ? undefined : end);
+}
+
+/**
+ * Reads files of the repo rooted at `dir` (a `.git` of its own): from the working tree when `dir` has
+ * one, else, in a bare-clone container, at the container's HEAD.
+ */
+function repoReader(dir, run) {
+  const top = run('git', ['rev-parse', '--show-toplevel'], dir);
+  if (top) return { worktree: toPosix(realpathSync(top)), read: (file) => readText(join(top, file)) };
+  return { worktree: null, read: (file) => run('git', ['show', `HEAD:${file}`], dir) };
+}
+
+/** Pointer lines of a managed block and of the area files it links, each with the file it came from. */
+function recordedPointers(block, read) {
+  const found = otherReposLines(block).map((line) => ({ line, source: 'AGENTS.md' }));
+  for (const { line } of found.slice()) {
+    for (const [, target] of line.matchAll(/\[[^\]]*\]\(([^)\s#]+\.md)\)/g)) {
+      const area = read(target);
+      if (area) found.push(...otherReposLines(area).map((areaLine) => ({ line: areaLine, source: target })));
+    }
+  }
+  return found
+    .map(({ line, source }) => ({ match: POINTER.exec(line), line, source }))
+    .filter(({ match }) => match)
+    .map(({ match: [, name, what, dir, remote], line, source }) => ({
+      name,
+      what,
+      dir,
+      remote: remote ?? null,
+      bareHint: /\bBare-clone layout\./.test(line),
+      staleHint: /\bLikely stale\./.test(line),
+      source,
+    }));
+}
+
+/** A local-path remote (`/srv/x.git`, `../x.git`, `file://...`) names no owner, only a repository. */
+function isLocalRemote(url) {
+  return /^(?:[/.~]|file:)/.test(url) || /^[A-Za-z]:[\\/]/.test(url);
+}
+
+/** True when two remotes name the same repository; null when either is unknown. */
+function sameRepository(a, b) {
+  if (!a || !b) return null;
+  if (isLocalRemote(a) || isLocalRemote(b)) {
+    const repoName = (url) => basename(url.trim().replace(/\/+$/, '')).replace(/\.git$/, '').toLowerCase();
+    return repoName(a) === repoName(b);
+  }
+  const [left, right] = [parseRemote(a), parseRemote(b)];
+  if (!left || !right) return a.trim() === b.trim();
+  return left.owner.toLowerCase() === right.owner.toLowerCase() && left.name.toLowerCase() === right.name.toLowerCase();
+}
+
+/** Every worktree of the repo at `dir` with its branch (null when detached), the bare entry left out. */
+function worktreeEntries(dir, run) {
+  const porcelain = run('git', ['worktree', 'list', '--porcelain'], dir) ?? '';
+  return porcelain
+    .split(/\n\s*\n/)
+    .map((entry) => ({
+      path: entry.match(/^worktree (.+)$/m)?.[1],
+      branch: entry.match(/^branch refs\/heads\/(.+)$/m)?.[1] ?? null,
+      bare: /^bare$/m.test(entry),
+    }))
+    .filter(({ path, bare }) => path && !bare)
+    .map(({ path, branch }) => ({ path: toPosix(realpathSync(path)), branch }))
+    .sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/**
+ * Where a pointer's repo is on disk: its layout, its default branch (`origin/<name>`, else a bare
+ * container's own HEAD), the checkout to read it at (a plain clone itself; in a container, the
+ * worktree on the default branch, or null), and whether its remote is the one the pointer names.
+ */
+function pointerOnDisk(pointer, team, repos, run) {
+  const path = join(team, pointer.dir);
+  const base = { path: toPosix(path), exists: false, layout: null, worktrees: null, defaultBranch: null, checkout: null, foundRemote: null, remoteMatches: null, foundAt: null };
+  if (!existsSync(join(path, '.git')) || !run('git', ['rev-parse', '--git-common-dir'], path)) {
+    const found = repos.find((repo) => sameRepository(repo.remote, pointer.remote) && resolve(repo.path) !== path);
+    return { ...base, foundAt: found ? toPosix(realpathSync(found.path)) : null };
+  }
+  const bare = isBareContainer(path);
+  const defaultBranch =
+    run('git', ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD'], path) ??
+    (bare ? run('git', ['symbolic-ref', '--quiet', '--short', 'HEAD'], path) : null);
+  const worktrees = bare ? worktreeEntries(path, run) : null;
+  const defaultName = defaultBranch?.replace(/^origin\//, '');
+  const checkout = bare
+    ? (worktrees.find((worktree) => worktree.branch === defaultName) ?? null)
+    : { path: toPosix(realpathSync(path)), branch: run('git', ['branch', '--show-current'], path) || null };
+  const foundRemote = canonicalRemote(run('git', ['remote', 'get-url', 'origin'], path), insteadOfRules(path, run)) ?? null;
+  return {
+    ...base,
+    path: toPosix(realpathSync(path)),
+    exists: true,
+    layout: bare ? 'bare-clone' : 'plain',
+    worktrees,
+    defaultBranch,
+    checkout,
+    foundRemote,
+    remoteMatches: sameRepository(foundRemote, pointer.remote),
+  };
+}
+
+/**
+ * The home a workspace is resolved from, starting at `dir`: a plain clone, a bare-clone container or
+ * any of its worktrees. `workspace` is `factory` when its `AGENTS.md` carries the managed marker, else
+ * `single`; the directory name is never read. Null when `dir` is no repo root. Pointer paths resolve
+ * against the home's own folder, so the team folder; `repos` (from scanRepos) lets a missing repo be
+ * found elsewhere by its remote.
+ */
+export function homeRegistry(dir, { run = defaultRun, repos = [] } = {}) {
+  const start = resolve(dir);
+  if (!existsSync(join(start, '.git'))) return null;
+  const commonDir = run('git', ['rev-parse', '--git-common-dir'], start);
+  if (!commonDir) return null;
+  const path = dirname(realpathSync(resolve(start, commonDir)));
+  const { worktree, read } = repoReader(start, run);
+  const block = managedBlock(read('AGENTS.md'));
+  const remote = canonicalRemote(run('git', ['remote', 'get-url', 'origin'], path), insteadOfRules(path, run));
+  return {
+    path: toPosix(path),
+    worktree,
+    layout: isBareContainer(path) ? 'bare-clone' : 'plain',
+    name: parseRemote(remote)?.name ?? basename(path),
+    remote: remote ?? null,
+    workspace: block === null ? 'single' : 'factory',
+    pointers: block === null ? [] : recordedPointers(block, read).map((pointer) => ({ ...pointer, ...pointerOnDisk(pointer, dirname(path), repos, run) })),
+  };
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const folder = teamFolder(process.argv[2] ?? process.cwd());
-  process.stdout.write(`${JSON.stringify({ teamFolder: toPosix(folder), repos: scanRepos(folder) }, null, 2)}\n`);
+  const start = process.argv[2] ?? process.cwd();
+  const folder = teamFolder(start);
+  const repos = scanRepos(folder);
+  // Started from the team folder itself, the home is the one repo carrying the marker, if exactly one does.
+  const marked = repos.filter((repo) => repo.factoryRepo);
+  const homeDir = existsSync(join(resolve(start), '.git')) ? start : marked.length === 1 ? marked[0].path : null;
+  const home = homeDir === null ? null : homeRegistry(homeDir, { repos });
+  process.stdout.write(`${JSON.stringify({ teamFolder: toPosix(folder), home, repos }, null, 2)}\n`);
 }
