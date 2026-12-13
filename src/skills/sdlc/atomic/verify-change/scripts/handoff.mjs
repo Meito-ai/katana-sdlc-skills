@@ -13,7 +13,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const USAGE = `usage:
-  handoff.mjs compose < <json: {item, changed: [{repo, worktree, base, report}], unchanged: [{repo, checkout} | {repo, unavailable}]}>
+  handoff.mjs compose < <json: {item, changed: [{repo, worktree, base, report, mutation?}], unchanged: [{repo, checkout} | {repo, unavailable}]}>
   handoff.mjs check --handoff <file> [--checkout <repo>=<path> ...]`;
 
 const gitIn = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -36,8 +36,8 @@ const pipe = (value) => value.replaceAll('|', '\\|');
 
 /** The fields of a verify-change report the handoff needs. */
 export function parseReport(markdown) {
-  const textOf = markdown.replaceAll('\r\n', '\n');
-  const [header, ...sections] = textOf.split(/^## /m);
+  const normalized = markdown.replaceAll('\r\n', '\n');
+  const [header, ...sections] = normalized.split(/^## /m);
   const line = (key, where = header) => new RegExp(`^${key}:[ \\t]*(.+?)[ \\t]*$`, 'm').exec(where)?.[1] ?? null;
   const checks = sections.find((section) => section.startsWith('Checks\n'))?.split(/^### /m, 1)[0] ?? '';
   const mutation = sections.find((section) => section.startsWith('Mutation\n')) ?? '';
@@ -53,17 +53,19 @@ export function parseReport(markdown) {
     rows,
     leftChanges: line('Checks left changes', checks),
     mutation: line('Mutation run', mutation),
+    mutationCommand: line('Mutation command', mutation),
   };
 }
 
 /** One changed repo's row: what its worktree holds now, and whether its report proves a clean pass. */
-function changedRepo({ repo, worktree, base, report }) {
+function changedRepo({ repo, worktree, base, report, mutation }) {
   const head = gitIn(worktree, 'rev-parse', 'HEAD');
   const baseSha = gitIn(worktree, 'merge-base', base, 'HEAD');
   const parsed = parseReport(readFileSync(report, 'utf8'));
   const dirty = dirtyFiles(worktree);
   const failed = parsed.rows.filter((row) => row.result !== 'pass' || row.exit !== 0).map((row) => row.command);
   if (parsed.mutation === 'failed') failed.push('mutation');
+  else if (mutation && (parsed.mutation !== 'completed' || parsed.mutationCommand !== mutation)) failed.push('mutation not run');
   let status = 'pass';
   if (!parsed.worktree) status = 'wrong checkout: report names no worktree';
   else if (realpath(parsed.worktree) !== realpath(worktree)) status = `wrong checkout: ran in ${parsed.worktree}`;
@@ -134,14 +136,14 @@ function tableRows(markdown, heading) {
 }
 
 export function parseHandoff(markdown) {
-  const textOf = markdown.replaceAll('\r\n', '\n');
-  const outcome = /^Outcome: (pass|fail)$/m.exec(textOf)?.[1];
+  const normalized = markdown.replaceAll('\r\n', '\n');
+  const outcome = /^Outcome: (pass|fail)$/m.exec(normalized)?.[1];
   if (!outcome) throw new Error('handoff has no Outcome: pass | fail line');
   return {
     outcome,
-    changed: tableRows(textOf, 'Changed repos').map(([repo, base, head, status, mutation]) => ({ repo, base, head, status: unpipe(status), mutation })),
-    unchanged: tableRows(textOf, 'Unchanged repos').map(([repo, revision]) => ({ repo, revision })),
-    checks: tableRows(textOf, 'Checks').map(([repo, command, exit, result]) => ({
+    changed: tableRows(normalized, 'Changed repos').map(([repo, base, head, status, mutation]) => ({ repo, base, head, status: unpipe(status), mutation })),
+    unchanged: tableRows(normalized, 'Unchanged repos').map(([repo, revision]) => ({ repo, revision })),
+    checks: tableRows(normalized, 'Checks').map(([repo, command, exit, result]) => ({
       repo,
       command: unpipe(command.replace(/^`|`$/g, '')),
       exit: Number(exit),

@@ -44,9 +44,10 @@ Write a report for one committed change. The report records outcomes for the cal
 - **`checkout`** (optional): path of the worktree to verify; default the current repository's root.
   Every git command, check and the katana block read run there, never in the caller's directory.
 - **`repo`** (optional): the repo's name in a multi-repo work item, stamped as `Repo:`.
-- **`checks`** (optional): the required commands, inline; wins over the `Checks:` line, so a repo
-  with no katana block can be checked.
-- **`mutation`** (optional): the mutation command, inline; wins over the `Mutation:` line.
+- **`checks`** (optional): inline text or file path with the required commands; wins over the
+  `Checks:` line, so a repo with no katana block can be checked.
+- **`mutation`** (optional): inline text or file path with the mutation command; wins over the
+  `Mutation:` line.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
 

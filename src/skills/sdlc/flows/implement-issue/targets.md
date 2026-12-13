@@ -7,16 +7,19 @@ for a target. Each target uses the branch name step 3 picks.
 
 ## 1. Bind each target
 
-Write the revised issue and `workspace` to a temporary directory outside every repo (`mktemp -d`)
-and run `node <skill-dir>/scripts/targets.mjs prepare --workspace <tmp>/workspace.md --scope <tmp>/issue.md --branch <branch>`,
+Fetch each target (`git -C <Path> fetch`) so its default branch is current. Write the revised issue
+and `workspace` to a temporary directory outside every repo (`mktemp -d`) and run `node <skill-dir>/scripts/targets.mjs prepare --workspace <tmp>/workspace.md --scope <tmp>/issue.md --branch <branch>`,
 adding `--base <repo>=<ref>` for a target stacked on a blocker branch in that repo. Remove the directory.
 
 - Exit 1 prints `blocked`. A `scope differs` result lists `differences`: revise the issue per scope.md
-  and rerun. Any other result, such as an unavailable target, stops the run with `blocked: <that text>`.
-  The home checkout never stands in for a target.
-- Exit 0 prints each target's `worktree`, `base`, `baseSha` and `branch`: keep them as `targets`. When a
-  bare-clone container holds a `.code-workspace` file and `bare-clone-workflow` is installed, register
-  each new worktree there per that skill.
+  and rerun. Any other result stops the run with `blocked: <that text>`: an unavailable target, or `no
+  implementation target` when the item changes no linked repo. The home checkout never stands in for a
+  target.
+- Exit 0 prints each target's `worktree`, `base`, `baseSha` and `branch`: keep them as `targets`. A
+  bare-clone target's worktree sits in its container; a plain clone's sits beside it, in
+  `<Path>.worktrees/<branch>`, and the clone itself keeps its branch. When a container holds a
+  `.code-workspace` file and `bare-clone-workflow` is installed, register each new worktree there per
+  that skill.
 
 The script reuses prepared worktrees, so a resumed pickup reruns it and continues where it stopped.
 
@@ -25,7 +28,7 @@ The script reuses prepared worktrees, so a resumed pickup reruns it and continue
 Take each target's `checks` (lint, typecheck, build, test and single-test) and `mutation` from its
 `Commands:` in `workspace`. When a required kind is missing, infer it from that repo's CI and manifests
 per [repo-facts.md](repo-facts.md) and confirm the set with the Engineer. Keep the confirmed commands in
-`<run>/<repo>/commands.md`; neither the target nor the home records them.
+context for this run; neither the target nor the home records them, so a resumed run confirms again.
 
 ## 3. Build each target
 
@@ -46,9 +49,11 @@ For each changed target, run `verify-change` with `checkout=<worktree>`, `repo`,
 `output=<run>/<repo>/checks-0.md`, and no `verification-map` or evidence. Independent targets may run at once.
 
 Then compose the build handoff per `verify-change`'s `handoff.md`: `item` the issue key, each changed
-target with its `worktree`, `baseSha` as `base` and its checks report, and each `dependency` in
-`workspace` as unchanged, by its checkout or its `Available` reason. Write it to `<run>/handoff-0.md`
-and run `node <verify-change dir>/scripts/handoff.mjs check --handoff <run>/handoff-0.md`. On a reject,
+target with its `worktree`, `baseSha` as `base`, its checks report and its `mutation` command when it
+has one, and each `dependency` in `workspace` as unchanged, by its checkout or its `Available` reason.
+Write it to `<run>/handoff-0.md` and run
+`node <verify-change dir>/scripts/handoff.mjs check --handoff <run>/handoff-0.md --checkout <repo>=<path>`,
+with one `--checkout` per target worktree and available dependency checkout. On a reject,
 rerun that repo's `build-issue` with `verification=<run>/<repo>/checks-0.md`, then its check, the
 compose and the check once more. A second reject stops the run with the handoff and its problems.
 
@@ -56,4 +61,4 @@ compose and the check once more. A second reject stops the run with the handoff 
 
 Stop with the passing handoff: each target's worktree, branch, base and head, each unchanged revision
 and every command outcome by repo. Integrated verification, review and the PRs across repos start
-from that handoff and its reports.
+from that handoff and its reports; this flow runs no steps 8 and 9 for them.

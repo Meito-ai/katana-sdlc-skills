@@ -50,8 +50,9 @@ knowledge-base updates, and report routine choices. Return significant unsettled
   first.
 - **`decisions`** (optional): inline text or file path with one `<question> -> <answer> (<who answered>)`
   line per settled answer (last line for a question holds; `(provisional)` holds until a person answers;
-  normalized published Markdown: unwrap one code fence, unescape `\` before punctuation). Any other
-  non-blank line ends `blocked: decisions is malformed`.
+  normalized published Markdown: unwrap one code fence, unescape `\` before punctuation). A line
+  answering a question this skill returned earlier settles it. Any other non-blank line ends
+  `blocked: decisions is malformed`.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
@@ -158,10 +159,7 @@ With `verification-map`, update the pack per [pack-updates.md](pack-updates.md) 
 Require a clean working tree apart from the passed ports. Run every required command on this final
 HEAD, including the full suite. If a check fails, fix it within scope, commit, and check the new HEAD.
 End `blocked: checks fail: <check>` for an unresolved failure. Confirm HEAD and the tree still match
-before returning the report.
-
-Return the [build report](#build-report) inline and end `done`, or write it to `output` and end
-`done: <output>`.
+before returning the [build report](#build-report) per Results.
 
 ## Build report
 

@@ -73,6 +73,7 @@ describe('cross-repo build eval scenarios (MEI-301 AC8)', () => {
   test('the two-repo journey passes when each target is built and checked in its own worktree, and fails when the home runs its command', () => {
     withWorkspace('journey/build-across-linked-repos', (scenario, ws) => {
       const { shopWeb, ordersApi, workDir, reports } = ws.context;
+      assert.ok(ordersApi.endsWith('orders-api.worktrees/feat-shop-12-order-total'), 'the plain target is built in its own linked worktree');
       const steps = ws.steps;
       assert.deepEqual(steps.map((step) => step.name), ['build-issue shop-web', 'build-issue orders-api', 'verify-change shop-web', 'verify-change orders-api']);
       const shopPrompt = steps[0].buildPrompt({ deployedSkills: ws.deployedSkills });
@@ -91,6 +92,11 @@ describe('cross-repo build eval scenarios (MEI-301 AC8)', () => {
       runChecks({ cwd: ordersApi, repo: 'orders-api', commands: ['sh test.sh'], report: reports.ordersChecks });
       steps[3].verify({ reply: done(reports.ordersChecks) });
       assert.doesNotThrow(() => scenario.verify({ steps, context: ws.context }));
+
+      const { payments, paymentsHead } = ws.context;
+      edit(payments, { 'charge.sh': '#!/bin/sh\necho changed\n' }, 'feat: touch the dependency');
+      assert.throws(() => scenario.verify({ steps, context: ws.context }), /payments dependency gained a commit/);
+      git(payments, 'reset', '-q', '--hard', paymentsHead);
 
       runChecks({ cwd: workDir, commands: ['node home-check.mjs'], report: join(ws.ioDir, 'home.md') });
       assert.throws(() => scenario.verify({ steps, context: ws.context }), /home repo's own Checks command ran/);

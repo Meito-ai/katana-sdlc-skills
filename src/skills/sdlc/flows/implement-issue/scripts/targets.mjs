@@ -58,7 +58,7 @@ export function parseBindings(markdown) {
 /** The checkout path of a `Checkout:` line, dropping its `(<branch>)` and any `none (...)`. */
 const checkoutPath = (line) => (line && !/^none\b/.test(line) ? line.replace(/\s+\([^()]*\)\s*$/, '') : null);
 
-const RECORDED = new Set(['target', 'dependency']);
+const SCOPE_ROLES = new Set(['target', 'dependency']);
 
 /** Each repo whose recorded role differs between the issue's scope and the workspace bindings. */
 function differences(scope, workspace) {
@@ -67,7 +67,7 @@ function differences(scope, workspace) {
   const names = [...new Set([...inScope.keys(), ...inWorkspace.keys()])].sort();
   return names
     .map((repo) => ({ repo, scope: inScope.get(repo) ?? 'none', workspace: inWorkspace.get(repo) ?? 'none' }))
-    .filter((row) => row.scope !== row.workspace && (RECORDED.has(row.scope) || RECORDED.has(row.workspace)));
+    .filter((row) => row.scope !== row.workspace && (SCOPE_ROLES.has(row.scope) || SCOPE_ROLES.has(row.workspace)));
 }
 
 export function plan({ workspace, scope, branch, repos: only = [], bases = {} }) {
@@ -118,10 +118,13 @@ function bind(repo, branch, baseOverride) {
   const layout = repo.layout ?? 'plain';
   const path = repo.path ?? checkoutPath(repo.checkout);
   if (!path) throw new Blocked(`target ${repo.name} has no Path or Checkout`, { repo: repo.name });
-  const base = baseOverride ?? repo.defaultBranch ?? tryGit(path, 'symbolic-ref', '--short', 'HEAD');
-  const baseSha = base ? tryGit(path, 'rev-parse', '--verify', '--quiet', `${base}^{commit}`) : null;
+  const base = baseOverride ?? repo.defaultBranch ?? tryGit(path, 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD');
+  if (!base) throw new Blocked(`target ${repo.name} has no Default branch: pass --base ${repo.name}=<ref>`, { repo: repo.name });
+  const baseSha = tryGit(path, 'rev-parse', '--verify', '--quiet', `${base}^{commit}`);
   if (!baseSha) throw new Blocked(`target ${repo.name}: base ${base} does not resolve`, { repo: repo.name });
-  const worktree = layout === 'bare-clone' ? (worktreeOn(path, branch) ?? join(path, branch)) : path;
+  // A bare-clone container keeps its worktrees inside; a plain clone gets a linked worktree beside it,
+  // so the user's own checkout keeps its branch and any uncommitted work.
+  const worktree = worktreeOn(path, branch) ?? (layout === 'bare-clone' ? join(path, branch) : `${path}.worktrees/${branch}`);
   if (tryGit(worktree, 'rev-parse', '--is-inside-work-tree') === 'true') {
     const dirty = dirtyFiles(worktree);
     if (dirty.length > 0) throw new Blocked(`target ${repo.name} has uncommitted changes: ${dirty.join(', ')}`, { repo: repo.name });
@@ -135,14 +138,9 @@ const branchExists = (path, branch) => tryGit(path, 'rev-parse', '--verify', '--
 export function prepare(planned) {
   for (const target of planned.targets) {
     const { path, branch, baseSha, worktree } = target;
-    if (target.layout === 'bare-clone') {
-      if (worktreeOn(path, branch)) continue;
-      if (branchExists(path, branch)) gitIn(path, 'worktree', 'add', '--quiet', worktree, branch);
-      else gitIn(path, 'worktree', 'add', '--quiet', '-b', branch, worktree, baseSha);
-    } else if (gitIn(path, 'branch', '--show-current') !== branch) {
-      if (branchExists(path, branch)) gitIn(path, 'switch', '--quiet', branch);
-      else gitIn(path, 'switch', '--quiet', '-c', branch, baseSha);
-    }
+    if (worktreeOn(path, branch)) continue;
+    if (branchExists(path, branch)) gitIn(path, 'worktree', 'add', '--quiet', worktree, branch);
+    else gitIn(path, 'worktree', 'add', '--quiet', '-b', branch, worktree, baseSha);
   }
   return planned;
 }

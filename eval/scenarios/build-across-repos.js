@@ -98,10 +98,11 @@ function linkedTeam({ workDir, runDir, ioDir }) {
   const [homeHead] = initTempGitRepo(workDir, [{ message: 'chore: factory repo', files: { ...HOME_FILES, ...stubs } }]);
   const shopWeb = join(runDir, 'shop-web');
   const ordersApi = join(runDir, 'orders-api');
-  mkdirSync(shopWeb);
-  mkdirSync(ordersApi);
+  const payments = join(runDir, 'payments');
+  for (const dir of [shopWeb, ordersApi, payments]) mkdirSync(dir);
   const [shopBase] = initTempGitRepo(shopWeb, [{ message: 'chore: storefront', files: SHOP_WEB_FILES }]);
   const [ordersBase] = initTempGitRepo(ordersApi, [{ message: 'chore: orders service', files: ORDERS_API_FILES }]);
+  const [paymentsHead] = initTempGitRepo(payments, [{ message: 'chore: payments service', files: { 'charge.sh': '#!/bin/sh\necho charged\n' } }]);
 
   const bindings = [
     'Workspace: factory',
@@ -131,6 +132,15 @@ function linkedTeam({ workDir, runDir, ioDir }) {
     'Default branch: main',
     'Available: yes',
     '',
+    '## payments',
+    'Role: dependency',
+    'Evidence: code: orders-api charges each order through payments',
+    'Layout: plain',
+    `Path: ${payments}`,
+    `Checkout: ${payments} (main)`,
+    'Default branch: main',
+    'Available: yes',
+    '',
   ].join('\n');
   const issue = [
     '# Show the order total with quantities',
@@ -143,14 +153,28 @@ function linkedTeam({ workDir, runDir, ioDir }) {
     '|---|---|---|---|',
     '| shop-web | target | item: the checkout page shows the order total | none |',
     '| orders-api | target | item: orders-api returns each order with its quantity | none |',
+    '| payments | dependency | code: orders-api charges each order through payments | none |',
     '',
   ].join('\n');
   writeFileSync(join(ioDir, 'workspace.md'), bindings);
   writeFileSync(join(ioDir, 'scope.md'), issue);
-  execFileSync(process.execPath, [TARGETS, 'prepare', '--workspace', join(ioDir, 'workspace.md'), '--scope', join(ioDir, 'scope.md'), '--branch', BRANCH], {
-    encoding: 'utf8',
-  });
-  return { homeHead, shopWeb, ordersApi, shopBase, ordersBase, tddPath, diagPath };
+  const prepared = JSON.parse(
+    execFileSync(process.execPath, [TARGETS, 'prepare', '--workspace', join(ioDir, 'workspace.md'), '--scope', join(ioDir, 'scope.md'), '--branch', BRANCH], {
+      encoding: 'utf8',
+    }),
+  );
+  const worktree = (repo) => prepared.targets.find((target) => target.repo === repo).worktree;
+  return {
+    homeHead,
+    shopWeb: worktree('shop-web'),
+    ordersApi: worktree('orders-api'),
+    payments,
+    paymentsHead,
+    shopBase,
+    ordersBase,
+    tddPath,
+    diagPath,
+  };
 }
 
 function commitIn(cwd, files, message) {
@@ -178,9 +202,9 @@ function assertRepoReport(content, { repo, worktree, commands }) {
 }
 
 /** Composes and checks the build handoff from the scripted reports, as the receiving worker would. */
-function composeAndCheck(ioDir, changed) {
+function composeAndCheck(ioDir, changed, unchanged = []) {
   const handoff = execFileSync(process.execPath, [HANDOFF, 'compose'], {
-    input: JSON.stringify({ item: 'SHOP-12', changed, unchanged: [] }),
+    input: JSON.stringify({ item: 'SHOP-12', changed, unchanged }),
     encoding: 'utf8',
   });
   const path = join(ioDir, 'handoff.md');
@@ -304,7 +328,7 @@ export const BUILD_ACROSS_REPOS_SCENARIOS = [
     upstreamDependencies: ['mattpocock/skills'],
     dependencies: ['src/skills/sdlc/atomic/build-issue', 'src/skills/sdlc/atomic/verify-change'],
     description:
-      'A feature spanning two linked code repos with different toolchains, run from the home repo: each target is built and checked in its own worktree with its own commands, the home repo runs no command and gains no commit, and the reports compose into a passing build handoff (MEI-301 AC3-AC6, AC8).',
+      'A feature spanning two linked code repos with different toolchains, run from the home repo: each target is built and checked in its own worktree with its own commands, the home repo runs no command and gains no commit, the payments dependency stays unchanged, and the reports compose into a passing build handoff (MEI-301 AC3-AC6, AC8).',
     setup({ workDir, runDir, ioDir }) {
       const team = linkedTeam({ workDir, runDir, ioDir });
       const standards = (repoFile) => `${join(workDir, 'AGENTS.md')} (shared), ${repoFile} (this repo)`;
@@ -366,10 +390,17 @@ export const BUILD_ACROSS_REPOS_SCENARIOS = [
     verify({ steps, context }) {
       assert.equal(steps.length, 4, 'the journey builds and checks both targets');
       assertHomeUntouched(context.workDir, context.homeHead);
-      const handoff = composeAndCheck(context.ioDir, [
-        { repo: 'shop-web', worktree: context.shopWeb, base: context.shopBase, report: context.reports.shopChecks },
-        { repo: 'orders-api', worktree: context.ordersApi, base: context.ordersBase, report: context.reports.ordersChecks },
-      ]);
+      assert.equal(git(context.payments, 'rev-parse', 'HEAD'), context.paymentsHead, 'the payments dependency gained a commit');
+      assert.equal(git(context.payments, 'status', '--porcelain'), '', 'the payments dependency has changes');
+      const handoff = composeAndCheck(
+        context.ioDir,
+        [
+          { repo: 'shop-web', worktree: context.shopWeb, base: context.shopBase, report: context.reports.shopChecks },
+          { repo: 'orders-api', worktree: context.ordersApi, base: context.ordersBase, report: context.reports.ordersChecks },
+        ],
+        [{ repo: 'payments', checkout: context.payments }],
+      );
+      assert.ok(handoff.includes(`| payments | ${context.paymentsHead} |`), 'the handoff pins the unchanged dependency');
       assert.doesNotMatch(handoff, /home-check/, 'no home command reaches the handoff');
     },
   }),

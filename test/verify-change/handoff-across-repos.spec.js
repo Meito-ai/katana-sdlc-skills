@@ -56,11 +56,11 @@ function checkBoth(t) {
   };
 }
 
-function compose(t, reports, { unchanged } = {}) {
+function compose(t, reports, { unchanged, shopMutation } = {}) {
   const input = {
     item: 'MEI-1',
     changed: [
-      { repo: 'shop-web', worktree: t.shopTree, base: 'main', report: reports.shop },
+      { repo: 'shop-web', worktree: t.shopTree, base: 'main', report: reports.shop, ...(shopMutation ? { mutation: shopMutation } : {}) },
       { repo: 'orders-api', worktree: t.ordersApi, base: 'main', report: reports.orders },
     ],
     unchanged: unchanged ?? [
@@ -169,6 +169,27 @@ describe('handoff.mjs check: the receiving worker rejects a handoff that proves 
       const result = check(compose(t, reports).path);
       assert.equal(result.status, 1);
       assert.deepEqual(result.json.problems, [{ repo: 'shop-web', reason: `stale: report at ${checked}` }]);
+    });
+  });
+
+  test('a configured mutation command the report never ran, or ran another way, rejects the handoff', () => {
+    withBuilt((t) => {
+      const reports = checkBoth(t);
+      const mutation = 'npx stryker run --mutate {files}';
+      const missing = check(compose(t, reports, { shopMutation: mutation }).path);
+      assert.equal(missing.status, 1);
+      assert.deepEqual(missing.json.problems, [{ repo: 'shop-web', reason: 'fail: mutation not run' }]);
+
+      const ran = (command) =>
+        writeFileSync(reports.shop, readFileSync(reports.shop, 'utf8').replace('## Mutation\n', `## Mutation\nMutation command: ${command}\nMutation run: completed\n`));
+      ran('npx stryker run');
+      assert.deepEqual(check(compose(t, reports, { shopMutation: mutation }).path).json.problems, [{ repo: 'shop-web', reason: 'fail: mutation not run' }]);
+
+      writeFileSync(reports.shop, readFileSync(reports.shop, 'utf8').replace(/Mutation command: .*\nMutation run: completed\n/, ''));
+      ran(mutation);
+      const handoff = compose(t, reports, { shopMutation: mutation });
+      assert.match(handoff.text, /^\| shop-web \| \w+ \| \w+ \| pass \| completed \|/m);
+      assert.deepEqual(check(handoff.path).json, { outcome: 'pass', problems: [] });
     });
   });
 

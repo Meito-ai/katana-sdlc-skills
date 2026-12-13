@@ -10,8 +10,9 @@ handoff, which a receiving worker checks before treating the build as clean and 
 node <skill-dir>/scripts/handoff.mjs compose < handoff-input.json > handoff.md
 ```
 
-The input names each changed repo's worktree, base ref and report, and each participating repo the
-item left unchanged, by checkout or by why it is unavailable:
+The input names each changed repo's worktree, base ref and report (and its `mutation` command when one
+is configured), and each participating repo the item left unchanged, by checkout or by why it is
+unavailable:
 
 ```json
 {
@@ -51,7 +52,8 @@ Outcome: pass
 
 `Status` is `pass` only when the report's `Worktree:` is that worktree, its `Repo:` (when present)
 names the repo, its `Commit:` is the worktree's HEAD, the worktree is clean, `Checks left changes:
-none`, every command passed and any mutation run completed. Otherwise it names the first fault:
+none`, every command passed, and any mutation run completed with the configured command (`fail:
+mutation not run` when a configured one did not). Otherwise it names the first fault:
 `wrong checkout: ran in <path>`, `stale: report at <sha>`, `dirty: <files>` or `fail: <commands>`.
 `Outcome: pass` needs every changed repo to pass.
 

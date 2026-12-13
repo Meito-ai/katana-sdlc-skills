@@ -253,7 +253,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Credit** · Adapted from `to-tickets` in `mattpocock/skills` (MIT).
 
 ## [`build-issue`](../src/skills/sdlc/atomic/build-issue)
-<!-- stamp: a0abcc7cd39f -->
+<!-- stamp: c9e2676cc556 -->
 
 - **Inputs** · Supply the approved **`issue`** and **`checks`** (required lint, typecheck, build and test commands, plus
   the single-file test command for development). Add `prd`, `design`, accepted `adrs` paths and `decisions`. An
@@ -285,8 +285,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 ## [`verify-change`](../src/skills/sdlc/atomic/verify-change)
 <!-- stamp: abf98c93ec3b -->
 
-- **Inputs** · `mode` defaults to `combined`. It requires the host's `Checks:`, or inline `checks`
-  that win over it, and runs any configured `Mutation:` or inline `mutation`. `checkout` names the
+- **Inputs** · `mode` defaults to `combined`. It requires the host's `Checks:`, or `checks` (inline or
+  a file) that win over it, and runs any configured `Mutation:` or `mutation` input. `checkout` names the
   worktree to verify (default: the current repository), where every git command and check runs, and
   `repo` the name stamped as `Repo:`, so a repo with no katana block can be checked from anywhere;
   `base` sets the mutation diff and verification-map regression diff,

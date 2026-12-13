@@ -108,12 +108,13 @@ describe('targets.mjs prepare: each target gets its own branch and worktree (AC1
         branch: BRANCH,
         targets: [
           { repo: 'shop-web', layout: 'bare-clone', base: 'main', baseSha: shopBase, branch: BRANCH, worktree: join(t.shopWeb, BRANCH) },
-          { repo: 'orders-api', layout: 'plain', base: 'main', baseSha: ordersBase, branch: BRANCH, worktree: t.ordersApi },
+          { repo: 'orders-api', layout: 'plain', base: 'main', baseSha: ordersBase, branch: BRANCH, worktree: `${t.ordersApi}.worktrees/${BRANCH}` },
         ],
       });
       assert.equal(git(join(t.shopWeb, BRANCH), 'branch', '--show-current'), BRANCH);
       assert.equal(git(join(t.shopWeb, 'main'), 'branch', '--show-current'), 'main', 'the default-branch worktree is not switched');
-      assert.equal(git(t.ordersApi, 'branch', '--show-current'), BRANCH);
+      assert.equal(git(`${t.ordersApi}.worktrees/${BRANCH}`, 'branch', '--show-current'), BRANCH);
+      assert.equal(git(t.ordersApi, 'branch', '--show-current'), 'main', 'the plain clone itself is not switched');
       assert.deepEqual(branches(t.home), ['main']);
       assert.equal(git(t.home, 'rev-parse', 'HEAD'), homeHead);
       assert.deepEqual(branches(t.payments), ['main']);
@@ -135,7 +136,7 @@ describe('targets.mjs prepare: each target gets its own branch and worktree (AC1
       const run = targets('prepare', t, { args: ['--repo', 'orders-api'] });
       assert.equal(run.status, 0, run.stderr);
       assert.deepEqual(run.json.targets.map((target) => target.repo), ['orders-api']);
-      assert.equal(git(t.ordersApi, 'branch', '--show-current'), BRANCH);
+      assert.equal(git(`${t.ordersApi}.worktrees/${BRANCH}`, 'branch', '--show-current'), BRANCH);
       assert.equal(existsSync(join(t.shopWeb, BRANCH)), false);
 
       const unknown = targets('plan', t, { args: ['--repo', 'payments'] });
@@ -157,14 +158,27 @@ describe('targets.mjs prepare: each target gets its own branch and worktree (AC1
     });
   });
 
-  test('a plain target with uncommitted changes refuses, naming the files, before any target is prepared', () => {
+  test('uncommitted work in the clone itself is left alone, but a prepared worktree with changes refuses on rerun', () => {
     withTeam({}, (t) => {
       writeFileSync(join(t.ordersApi, 'orders.txt'), 'edited\n');
-      const run = targets('prepare', t);
+      const first = targets('prepare', t);
+      assert.equal(first.status, 0, first.stderr);
+      assert.equal(git(t.ordersApi, 'status', '--porcelain'), 'M orders.txt', 'the user\'s own edit stays where it was');
+
+      writeFileSync(join(t.shopWeb, BRANCH, 'stray.txt'), 'x\n');
+      const rerun = targets('prepare', t);
+      assert.equal(rerun.status, 1, rerun.stderr);
+      assert.equal(rerun.json.blocked, 'target shop-web has uncommitted changes: stray.txt');
+    });
+  });
+
+  test('a target with no Default branch line and no origin/HEAD needs --base', () => {
+    withTeam({}, (t) => {
+      const workspace = bindings(t).replace(/(## orders-api[\s\S]*?)Default branch: main\n/, '$1');
+      const run = targets('plan', t, { workspace });
       assert.equal(run.status, 1, run.stderr);
-      assert.equal(run.json.blocked, 'target orders-api has uncommitted changes: orders.txt');
-      assert.equal(existsSync(join(t.shopWeb, BRANCH)), false);
-      assert.equal(git(t.ordersApi, 'branch', '--show-current'), 'main');
+      assert.equal(run.json.blocked, 'target orders-api has no Default branch: pass --base orders-api=<ref>');
+      assert.equal(targets('plan', t, { workspace, args: ['--base', 'orders-api=main'] }).status, 0);
     });
   });
 });

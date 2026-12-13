@@ -64,7 +64,8 @@ never a stand-in: its checkout keeps its branch and its own `Checks:` never run 
 1. **Bind the targets.** The local flow runs `implement-issue`'s `scripts/targets.mjs prepare` with
    the bindings, the issue (for its `## Repository scope`) and the branch name. It refuses when a role
    differs from the issue's scope or a target is unavailable. Otherwise it creates or reuses one worktree
-   per target from that repo's default branch. `--repo <name>` prepares one target, so your runner can
+   per target from that repo's default branch: inside a bare-clone container, or beside a plain clone in
+   `<clone>.worktrees/<branch>`, so the clone itself keeps its branch. Fetch each target first. `--repo <name>` prepares one target, so your runner can
    give each independent target its own worker. Your runner may create the worktrees itself instead.
 2. **Build each target.** Call `build-issue` with `checkout` set to the target's worktree, `repo`, the
    target's `checks`, and `standards` and `adrs` holding the factory repo's shared ones plus the
@@ -74,7 +75,8 @@ never a stand-in: its checkout keeps its branch and its own `Checks:` never run 
    `checks`, any `mutation`, `base` and the build report as `checks-report`. The report stamps
    `Repo:` and the `Worktree:` where the commands ran.
 4. **Hand off.** Join the reports with `verify-change`'s `scripts/handoff.mjs compose`, listing each
-   changed repo's worktree, base and report, and each dependency's checkout or why it is unavailable.
+   changed repo's worktree, base, report and any `mutation` command, and each dependency's checkout or
+   why it is unavailable.
    The handoff records each changed repo's base and head, each unchanged revision and every command
    outcome by repo. Transfer it with the reports. The receiving worker runs `handoff.mjs check`, passing
    its own checkouts as `--checkout <repo>=<path>`. A failed command, changes left by tooling, a stale
