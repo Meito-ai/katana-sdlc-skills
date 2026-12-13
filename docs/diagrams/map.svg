@@ -230,6 +230,15 @@
 <path class="line" d="M528 86 H575" marker-end="url(#arrow)"/>
 <path class="line" d="M1304 86 H1351" marker-end="url(#arrow)"/>
 </g>
+<g transform="translate(12 1280)">
+<rect class="flow" x="0" y="0" width="404" height="190" rx="0" stroke-width="2"/>
+<text x="18" y="34" font-size="26" font-weight="bold">Factory repo</text>
+
+<rect class="atomic" x="18" y="56" width="368" height="64" rx="10" stroke-width="2"/>
+<text x="30" y="82" font-size="20" font-weight="bold">resolve-workspace</text>
+<text x="30" y="107" font-size="18">Repos, roles and checkouts</text>
+<text x="18" y="157" font-size="18">Before survey, design and pickup.</text>
+</g>
 <g transform="translate(440 1280)">
 <rect class="flow" x="0" y="0" width="1948" height="190" rx="0" stroke-width="2"/>
 <text x="18" y="34" font-size="26" font-weight="bold">tech-design</text>
@@ -457,7 +466,7 @@
 <path class="line" d="M400 1040 V1064 H1200 V1087" marker-end="url(#arrow)"/>
 <path class="line" d="M2000 1040 V1064 H1200 V1087" marker-end="url(#arrow)"/>
 <path class="line" d="M1200 1040 V1087" marker-end="url(#arrow)"/>
-<path class="line" d="M1856 1240 V1258 H188 V1503" marker-end="url(#arrow)"/>
+<path class="line" d="M1856 1240 V1258 H428 V1488 H188 V1503" marker-end="url(#arrow)"/>
 <path class="line" d="M1160 1258 V1273" marker-end="url(#arrow)"/>
 <path class="line" d="M195 2264 V2293" marker-end="url(#arrow)"/>
 <text x="24" y="434" font-size="18">Feature or direct idea</text>

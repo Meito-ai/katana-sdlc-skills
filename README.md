@@ -280,9 +280,9 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 
 ### Set up a workspace
 
-- **[`setup-katana-skills`](./src/skills/setup-katana-skills)** <!-- stamp: 1eb27868a408 --> Setup · Installs your picks and records the checks and conventions you approve.
+- **[`setup-katana-skills`](./src/skills/setup-katana-skills)** <!-- stamp: 1eb27868a408 --> Setup · Installs your picks and records the checks and conventions you approve. In a factory repo it lists the linked repos with their layout and checkout.
   Uses `issue-tracker` for tracker setup and `bare-clone-workflow` if you choose a bare clone.
-- **[`setup-factory-repo`](./src/skills/setup-factory-repo)** <!-- stamp: c2f61493ae1a --> Setup · Moves shared instructions and skills into a team repo with local commits after approval. Interview adapted from `mattpocock/skills` (MIT).
+- **[`setup-factory-repo`](./src/skills/setup-factory-repo)** <!-- stamp: c2f61493ae1a --> Setup · Moves shared instructions and skills into a team repo with local commits after approval. Recognises an existing factory repo by its managed block, whatever its folder is called. Interview adapted from `mattpocock/skills` (MIT).
 - **[`clone-code-repos`](./src/skills/clone-code-repos)** <!-- stamp: d71464e947ec --> Setup · Reads the factory’s pointers and clones missing repos beside it. Interview adapted from `mattpocock/skills` (MIT).
 - **[`issue-tracker`](./src/skills/sdlc/adapters/issue-tracker)** <!-- stamp: 3f550ea84233 --> Adapter · Translates flow operations into reads and writes for Linear, GitHub, Jira, GitLab or a custom tracker.
 
@@ -290,6 +290,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 
 - **[`intake`](./src/skills/sdlc/flows/intake)** <!-- stamp: e9e67eccdf4c --> Flow · Answers a question, records a duplicate or hands a change to the right flow.
   Needs `survey-area`, `check-ready`, `triage-request` and `issue-tracker`, then `build-up-spec`, `bug-intake`, `slice-spec` or `implement-issue` for that route. Adapted from `warpdotdev/warp-factory-examples` (MIT).
+- **[`resolve-workspace`](./src/skills/sdlc/atomic/resolve-workspace)** <!-- stamp: a9f8db6f8157 --> [Atomic](./docs/atomic-skills.md#resolve-workspace) · Maps the repos a work item spans from a factory repo or a single repo: each repo's role with evidence, local checkout, availability, instructions, standards, ADRs and commands.
 - **[`survey-area`](./src/skills/sdlc/atomic/survey-area)** <!-- stamp: 8f336f12a571 --> [Atomic](./docs/atomic-skills.md#survey-area) · Finds relevant code, tests, past decisions and mapped verification features and returns reusable notes.
 - **[`triage-request`](./src/skills/sdlc/atomic/triage-request)** <!-- stamp: edaafdbedd45 --> [Atomic](./docs/atomic-skills.md#triage-request) · Compares the request with code and possible duplicates and returns a route with evidence.
 - **[`bug-intake`](./src/skills/sdlc/flows/bug-intake)** <!-- stamp: f984c3183bb8 --> Flow · Publishes a reproduced or go-ahead bug issue, or collects missing facts in one inquiry.
@@ -345,10 +346,10 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 
 <!-- stats:start -->
 
-**31** published skills, including **17** atomic skills.
-**627** offline tests passed in the full suite.
+**32** published skills, including **18** atomic skills.
+**651** offline tests passed in the full suite.
 
-**Evaluation inventory** · **78** mandatory scenarios (**75** across **17** atomic skills + **3** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
+**Evaluation inventory** · **81** mandatory scenarios (**78** across **18** atomic skills + **3** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
 
 <!-- stats:end -->
 
@@ -392,7 +393,7 @@ npm run eval -- --changed-since origin/main
 # Run the 5-category calibration pilot on both models ($5 ceiling)
 npm run eval -- --pilot
 
-# Run a fresh comprehensive audit across all 17 atomic skills and 3 journeys ($15 ceiling)
+# Run a fresh comprehensive audit across all 18 atomic skills and 3 journeys ($15 ceiling)
 npm run eval -- --comprehensive
 ```
 
