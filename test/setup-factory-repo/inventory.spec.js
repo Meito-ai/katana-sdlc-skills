@@ -70,6 +70,10 @@ function initBareContainer(root, name) {
   writeFileSync(join(container, '.git'), 'gitdir: ./.bare\n');
   // `clone` points origin at the seed's local path; repoint it to the real remote under test.
   git(container, 'remote', 'set-url', 'origin', `git@github.com:acme/${name}.git`);
+  // A clone does not copy the seed's identity; without one, commits in its worktrees fail
+  // wherever git cannot guess an email (CI runners).
+  git(container, 'config', 'user.email', 'a@example.com');
+  git(container, 'config', 'user.name', 'Test');
   git(container, 'worktree', 'add', '-q', './main', 'main');
   return container;
 }
