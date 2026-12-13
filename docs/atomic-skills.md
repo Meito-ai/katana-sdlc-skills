@@ -24,12 +24,45 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 
 **Find a step**
 
-- [Survey](#survey-area) · [Triage](#triage-request) · [Reproduce](#reproduce-bug) · [Check readiness](#check-ready)
+- [Resolve the workspace](#resolve-workspace) · [Survey](#survey-area) · [Triage](#triage-request) · [Reproduce](#reproduce-bug) · [Check readiness](#check-ready)
 - [Draft spec](#draft-spec) · [Assess design](#triage-tech-design) · [Draft design](#draft-design) · [Frame outcomes](#outcome-framing) · [Rank](#wsjf) · [Slice](#draft-slices)
 - [Build](#build-issue) · [Verify](#verify-change) · [Maintain the map](#maintain-verification-map) · [Review](#review-change) · [Address findings](#address-findings)
 - [Open a PR](#open-pr) · [Add a visual](#visual-pr)
 
 <!-- atomic-contracts:start -->
+
+## [`resolve-workspace`](../src/skills/sdlc/atomic/resolve-workspace)
+<!-- stamp: a9f8db6f8157 -->
+
+- **Inputs** · All optional. `home` is the repo to start from: a plain clone, a bare-clone container
+  or any of its worktrees (default: the current repository). It is a factory workspace when its
+  `AGENTS.md` has the `<!-- factory-repo:start -->` block, whatever its directory is called, and a
+  single workspace otherwise. Pass the work `item` (an idea, issue, PRD, bug restatement or report)
+  for roles, and a recorded `## Repository scope` section as `scope` to keep the roles already
+  decided. With neither, every linked repo is `unrelated`. `decisions` settles an open role.
+- **What it does** · Runs its bundled inventory to read the `## Other Repos` pointers, direct and in
+  linked area files, and finds each repo on disk in either layout: a bare-clone container's checkout
+  is its worktree on the default branch. It reads the factory repo's knowledge base, shared
+  standards, accepted ADRs and `Verification:` map, then each available repo's instructions, local
+  standards, ADRs and commands (lint, typecheck, build, test, single test, end-to-end, mutation)
+  from its instructions, CI and manifests, each with its source. A linked repo needs no Katana
+  install. It never fetches, runs a command or writes into a checkout.
+- **Output** · Workspace bindings, inline: a header (`Workspace:`, `Team folder:`, `Fetched: no`,
+  shared `Knowledge base:`, `Standards:`, `ADRs:`, `Map:` and `Blocking:`, the unavailable targets),
+  then one `## <name>` section per repo with `Role:` (`home`, `target`, `dependency` or
+  `unrelated`), `Evidence:` (`registry`, `item`, `code`, `map`, `scope` or `decision` facts),
+  `Path:`, `Checkout:`, `Worktrees:`, `Default branch:`, `Available:` and the repo's own facts. An
+  unavailable repo gets `Effect:`: `blocks implementation` for a target, `evidence gap` for a
+  dependency, `none` for an unrelated repo; the run still ends `done`. Supply `output` to also save
+  the bindings and receive `done: <output>`.
+- **Your own bindings** · A caller may skip this skill and pass equivalent bindings to a skill that
+  takes `workspace`. Only `Workspace:` and, per repo, `## <name>`, `Role:` and `Checkout:` or
+  `Path:` are required, plus `Evidence:` on each target and dependency. Absent lines are unknown,
+  not errors. No factory repo, marker or Katana install is needed, and a skill given bindings never
+  reads `## Other Repos` itself.
+- **Decision** · Use the exact question `Is <name> a change target of this item?` as the key in
+  `decisions`, answered `target`, `dependency` or `unrelated`. One open role per run.
+- **Blocked** · `missing home`, `decisions is malformed` or `output overwrites <input>`.
 
 ## [`survey-area`](../src/skills/sdlc/atomic/survey-area)
 <!-- stamp: 8f336f12a571 -->

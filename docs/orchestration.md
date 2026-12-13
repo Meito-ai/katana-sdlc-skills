@@ -18,6 +18,7 @@ Your runner supplies these bindings. The skills won't infer them from a director
 
 | Call | Example bindings |
 | --- | --- |
+| `resolve-workspace` | In a factory repo, run it first in each worker, from that worker's checkout of the factory repo, with the `item` and its recorded `## Repository scope` as `scope`. Read the bindings inline, or pass `output` to save them for the next call. A `decision needed` asks whether one repo is a change target. |
 | `check-ready` | Pass `item` and any `prd` or `blockers` inline. Read the report in the reply. |
 | `triage-tech-design` | Pass requirements or a published `item` and any `adr-conventions`. Read the YAML report. A `routine` verdict needs no Engineer. |
 | `draft-design` | For a `significant` verdict, pass the same `item` and the report as `gaps`. Route the draft (including `## Alternatives` when present and any `open:` rows in `## Artifact lifecycle`) to an Engineer; approve only with no `open:` lifecycle rows remaining, save `## Coupling` and `## Artifact lifecycle` alongside interfaces, omit `## Alternatives` on save, and record rejected options in proposed ADRs. |
@@ -27,6 +28,26 @@ Your runner supplies these bindings. The skills won't infer them from a director
 | `verify-change` | In the implementer worker, pass the build report as `checks-report`, set `output` and omit evidence. In the verifier, pass the scripted report as `checks-report`, set `mode=e2e-only` and bind `base`, `criteria`, optional `approvals` (the approved issue, PRD and ADRs that may authorize a changed map expectation), optional `verification-map`, `output` and `evidence` (criteria plus diff-affected verification-pack journeys from the base and HEAD maps go into `## Evidence`). For a ticketless feature run against a verification pack, pass `mode=features-only`, `features` (IDs or `all`), optional `verification-map`, `output` and `evidence`. |
 | `maintain-verification-map` | On a clean checkout of the branch a repair should land on, pass optional `verification-map`, `surfaces` and `base`. From a factory repo, also pass the child as `repo` (and optionally `ref` and `branch`). Read `Outcome:` and `Repair:` from the inline report, or pass `output` for a copy. See [Scheduled verification map maintenance](#scheduled-verification-map-maintenance). |
 | `review-change` | Pass `base`, the final `verification` report, `issue`, any `contracts` and the optional `verification-map`, which the Standards axis treats as a standard. Set separate `output` and `coverage` paths and save them with the reviewed SHA. |
+
+### Repositories a work item spans
+
+A work item can span several repos registered under a factory repo's `## Other Repos`. Two records
+keep them apart. **Workspace bindings** are local: each repo's role, checkout path, availability,
+instructions, standards, ADRs and commands on this machine. **Repository scope** is portable: the
+`## Repository scope` section of the PRD and the issue, holding each repo's name, role, evidence and
+ADR ids but no path. Pass the bindings as `workspace` to the skills that read code (`survey-area`,
+`reproduce-bug`, `draft-design`), and the recorded section as `scope` to `resolve-workspace`.
+
+You need not run `resolve-workspace`. Your runner may write the bindings itself, in the
+[bindings format](../src/skills/sdlc/atomic/resolve-workspace/bindings.md), from its own registry or
+checkout layout: `Workspace:`, then per repo `## <name>`, `Role:`, and `Checkout:` or `Path:`, with
+`Evidence:` on each target and dependency. The linked repos need no factory block and no Katana
+install, and a skill given bindings never reads `## Other Repos`. A single-repo run passes no
+bindings and behaves as before.
+
+An unavailable repo ends the call `done`, with an `Effect:`: decide whether a missing target stops
+the stage (`blocks implementation`), and treat a missing dependency (`evidence gap`) as missing
+evidence, not a failure.
 
 During specification, a `routine` verdict lets `draft-spec` draft through its `design`
 directory without approval. Ask about timing only if the verdict is `significant` and timing
@@ -125,7 +146,9 @@ leaves each child repo's pack in that repo and never launches a child product.
 ## Persistence and re-entry
 
 Treat a worker's run directory as disposable. Keep the branch, reviewed commit IDs, stage
-results and any files required by the next stage in durable storage. One arrangement is to
+results and any files required by the next stage in durable storage. Persist each repo's identity
+and role in the item's `## Repository scope`, never workspace bindings: their paths belong to one
+machine, so every worker resolves them again from its own checkouts. One arrangement is to
 keep the card, PRD and approved design in the tracker, the decisions in one fenced issue
 comment edited in place, the reproduction report in another comment, and the exact findings
 ledger in one PR comment once the PR exists. Keep ledger versions and their commit IDs paired. Save the active or completed cycle number
@@ -176,7 +199,10 @@ sit under the run's `$TMPDIR`. Copy them to durable storage before the worker is
 ## Warp build and verification stages
 
 Keep the stage definitions and routing in the factory repo. Start each worker with its own
-checkout and transfer artifacts through caller-owned storage.
+checkout and transfer artifacts through caller-owned storage. When the item spans several repos,
+each worker resolves its own workspace bindings (with `resolve-workspace`, or written by the stage
+itself) from the checkouts it holds. Transfer the item's `## Repository scope`, never another
+worker's bindings.
 
 1. **Implementer.** Check out the issue branch and fetch the issue and decisions. Call
    `build-issue`, then `verify-change` with the build report as `checks-report` and no evidence

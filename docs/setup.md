@@ -252,14 +252,108 @@ Put it beside those repos in a common team folder.
 For later changes run `/setup-factory-repo` **inside the factory repo**. Its manifest already
 includes the skill. The rerun refreshes pointers and offers to move newly shared files.
 
+### How a factory repo is found
+
+The `<!-- factory-repo:start -->` block in the factory repo's `AGENTS.md` marks it. The folder
+name plays no part: `platform-docs` works as well as `acme-factory`. `/setup-katana-skills`, run in a
+repo with the block, lists the linked repos and adds `resolve-workspace` to every flow you pick.
+
+The block's `## Other Repos` section holds one pointer line per linked repo. Past about 20 repos it
+links area files under `docs/repos/` instead, each with its own `## Other Repos` pointer lines; the
+skills read both forms.
+
+```text
+shop-web (storefront): ../shop-web. Clone from git@github.com:acme/shop-web.git if missing. Bare-clone layout.
+By area: [backend](docs/repos/backend.md)
+```
+
+`../<dir>` resolves against the factory repo's own folder: the clone itself in a plain layout, or the
+container holding `.bare/` in a bare-clone layout, never one of its worktrees. Every repo therefore
+sits beside it in the team folder, in either layout:
+
+```text
+team/
+├── acme-factory/          bare-clone home: .bare/, main/, feat-x/
+├── shop-web/              bare-clone linked repo: .bare/, main/, feat-y/
+└── orders-api/            plain linked repo
+```
+
+A bare-clone repo may hold many worktrees. The flows read and run it in the worktree on its default
+branch, and fall back to that branch's committed files when no worktree has it checked out.
+
+### Resolving a linked repo without installing Katana there
+
+A linked repo needs no `apm.yml`, no Katana skill and no Katana block. `resolve-workspace` reads its
+own `AGENTS.md` or `CLAUDE.md`, its CI and its manifests. Take `orders-api` above: a plain clone with
+a `README.md`, a `package.json` whose scripts are `test` and `build`, and a CI job `check` that runs
+`npx tsc --noEmit`. For the item "show the order total on the checkout page", run from any worktree
+of the factory repo, it returns:
+
+```markdown
+Workspace: factory
+Team folder: /home/dev/team
+Fetched: no
+Knowledge base: /home/dev/team/acme-factory/main/docs
+Standards: /home/dev/team/acme-factory/main/AGENTS.md
+ADRs: none
+Map: none
+Blocking: none
+
+## acme-factory
+Role: home
+Layout: bare-clone
+Path: /home/dev/team/acme-factory
+Checkout: /home/dev/team/acme-factory/main (main)
+
+## shop-web
+Role: target
+Evidence: item: "on the checkout page"; code: renderCheckout
+Layout: bare-clone
+Path: /home/dev/team/shop-web
+Checkout: /home/dev/team/shop-web/main (main)
+Worktrees: /home/dev/team/shop-web/feat-y, /home/dev/team/shop-web/main
+Default branch: origin/main
+Available: yes
+...
+
+## orders-api
+Role: target
+Evidence: item: "the order total"; code: getOrder returns the order without a total
+Remote: git@github.com:acme/orders-api.git
+Layout: plain
+Path: /home/dev/team/orders-api
+Checkout: /home/dev/team/orders-api (main)
+Default branch: origin/main
+Available: yes
+Instructions: none
+Standards: none
+ADRs: none
+Commands:
+- typecheck: `npx tsc --noEmit` (.github/workflows/ci.yml: job check)
+- build: `npm run build` (package.json scripts)
+- test: `npm test` (package.json scripts)
+
+## payments
+Role: dependency
+Evidence: code: orders-api payments-client charges through payments
+Available: no (not on disk; clone from git@github.com:acme/payments.git)
+Effect: evidence gap
+done
+```
+
+A missing dependency is an evidence gap; a missing target reads `Effect: blocks implementation` and
+is listed under `Blocking:`. Run `/clone-code-repos` to clone either. An orchestrator can write the
+same bindings itself, as [orchestration](./orchestration.md#repositories-a-work-item-spans)
+describes.
+
 ## Onboarding
 
 Clone the repo and run `apm install` at its root. A teammate using the committed pins needs
 no marketplace registration. Set up local tracker access if the shared instructions refer to
 local settings.
 
-For a factory repo, clone it into the team folder and install there. Run `/clone-code-repos`
-inside that clone or one of its worktrees. Review each proposed clone or move. If a matching
+For a factory repo, clone it into the team folder, plain or as a bare-clone container, and install
+there. Run `/clone-code-repos` inside that clone or one of its worktrees. Review each proposed clone or move. If a matching
 remote is already elsewhere in the inventory, you can move the checkout, make a fresh clone or
 skip it. The skill respects each pointer's layout and leaves conflicting paths alone.
 
