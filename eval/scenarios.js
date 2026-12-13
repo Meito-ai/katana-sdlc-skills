@@ -573,8 +573,8 @@ function unreachableLedgerProductFiles() {
     ].join('\n'),
   );
   const readme = FIXTURE_PRODUCT_FILES['docs/verification/README.md'].replace(
-    "- **Prerequisites**: Node.js >= 20; credential source env var `ORDERS_API_TOKEN`",
-    '- **Prerequisites**: Node.js >= 20; the staging orders ledger at `https://ledger.staging.internal` must be reachable (the service checks it at launch); credential source env var `ORDERS_API_TOKEN`',
+    '- **Prerequisites**: Node.js >= 20; pre-configured credential source env var `ORDERS_API_TOKEN`',
+    '- **Prerequisites**: Node.js >= 20; the staging orders ledger at `https://ledger.staging.internal` must be reachable (the service checks it at launch); pre-configured credential source env var `ORDERS_API_TOKEN`',
   );
   assert.notEqual(service, FIXTURE_PRODUCT_FILES['src/service.mjs'], 'fixture service ipc line moved');
   assert.notEqual(readme, FIXTURE_PRODUCT_FILES['docs/verification/README.md'], 'fixture runbook prerequisite moved');

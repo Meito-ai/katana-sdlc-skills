@@ -309,7 +309,7 @@
 <text x="1940" y="501" font-size="18">Scripted checks on clean HEAD</text>
 <rect class="atomic" x="1450" y="450" width="390" height="64" rx="10" stroke-width="2"/>
 <text x="1462" y="476" font-size="20" font-weight="bold">verify-change (E2E-only)</text>
-<text x="1462" y="501" font-size="18">Fresh verifier exercises scenarios</text>
+<text x="1462" y="501" font-size="18">Artifacts vs base map</text>
 <rect class="atomic" x="938" y="450" width="414" height="64" rx="10" stroke-width="2"/>
 <text x="950" y="476" font-size="20" font-weight="bold">review-change</text>
 <text x="950" y="501" font-size="18">Review diff, contracts and pack</text>
@@ -318,7 +318,7 @@
 <text x="454" y="501" font-size="18">Decide from stamped results</text>
 <rect class="atomic" x="18" y="450" width="330" height="64" rx="10" stroke-width="2"/>
 <text x="30" y="476" font-size="20" font-weight="bold">open-pr</text>
-<text x="30" y="501" font-size="18">Draft with evidence and gaps</text>
+<text x="30" y="501" font-size="18">PR with evidence; draft if gap</text>
 <rect class="atomic" x="18" y="564" width="330" height="64" rx="10" stroke-width="2"/>
 <text x="30" y="590" font-size="20" font-weight="bold">visual-pr</text>
 <text x="30" y="615" font-size="18">GitHub only, if installed</text>

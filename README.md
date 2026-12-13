@@ -241,7 +241,7 @@ An Engineer can [settle technical design](./docs/setup.md#when-to-settle-technic
 in the original spec, refine it separately with `/tech-design <id>`, or resolve it during
 `/implement-issue <id>` before coding.
 
-![The PD supplies missing UX design. An Engineer approves any new technical design. The implementer hands passing checks and a clean commit to an independent verifier. Up to three fix cycles precede the draft PR. An Engineer, PO or PD verifies the change against the spec.](./docs/diagrams/implementation.svg)
+![The PD supplies missing UX design. An Engineer approves any new technical design. The implementer hands passing checks and a clean commit to an independent verifier. Up to three fix cycles precede opening the PR (kept draft when required evidence has gaps). An Engineer, PO or PD verifies the change against the spec.](./docs/diagrams/implementation.svg)
 
 1. **Check readiness and UX design.** An open blocker stops the build unless an Engineer
    approves stacking on the blocker's branch. If the issue carries `needs-ui-design`, the PD attaches
@@ -257,14 +257,16 @@ in the original spec, refine it separately with `/tech-design <id>`, or resolve 
 3. **Build and hand off.** The implementer records applicable ADRs, writes tests at the agreed
    seams, implements the change and updates affected docs. It hands over a clean commit and the
    results of required scripted checks, including mutation testing when configured.
-4. **Verify independently.** A fresh-context verifier reuses results for that commit, reviews
-   the spec, standards, correctness and security, checks affected contracts across repositories,
-   and exercises applicable end-to-end scenarios. Fixes get a new committed handoff and recheck.
-   The flow saves its progress across sessions and stops before the PR if a blocker remains
-   after three fix cycles.
-5. **Open a draft.** The PR carries evidence for the final commit and names any required scenarios
-   or contracts that could not be checked. On GitHub, an installed `visual-pr` adds a visual
-   summary. An Engineer, PO or PD compares the result with the spec before merge.
+4. **Verify independently.** A fresh-context verifier reuses clean results for that commit, exercises
+   applicable end-to-end scenarios (holding the change to the base verification map unless an approved
+   source authorizes a change, and saving readable artifacts outside the checkout), reviews the spec,
+   standards, correctness and security, and checks affected contracts across repositories. Fixes get a
+   new committed handoff and recheck. The flow saves its progress across sessions and stops before the
+   PR if a blocker remains after three fix cycles.
+5. **Open the PR.** The PR carries evidence for the final commit, names any required scenarios or
+   contracts that could not be checked, and stays a draft whenever a required evidence gap remains. On
+   GitHub, an installed `visual-pr` adds a visual summary. An Engineer, PO or PD compares the result
+   with the spec before merge.
 
 After merge, an Engineer can run `branch-shutdown` from the default branch to check that the
 work survived and retire the named branch and its worktree.
@@ -301,7 +303,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 - **[`draft-spec`](./src/skills/sdlc/atomic/draft-spec)** <!-- stamp: e0f2087363ca --> [Atomic](./docs/atomic-skills.md#draft-spec) · Writes an issue or epic from decisions, flags missing facts and proposes labels.
 - **[`tech-design`](./src/skills/sdlc/flows/tech-design)** <!-- stamp: cf78b0dd6b24 --> Flow · Previews and saves an Engineer-approved technical design for an existing issue or epic, then stops.
   Needs `survey-area`, `triage-tech-design`, `draft-design` and `issue-tracker`.
-- **[`triage-tech-design`](./src/skills/sdlc/atomic/triage-tech-design)** <!-- stamp: b13ad80174a8 --> [Atomic](./docs/atomic-skills.md#triage-tech-design) · Judges whether a change's open technical choices are architecturally significant or routine. Returns the verdict, evidence, each significant decision with its rubric line and each routine choice with its reason.
+- **[`triage-tech-design`](./src/skills/sdlc/atomic/triage-tech-design)** <!-- stamp: 6d5346f0ebb4 --> [Atomic](./docs/atomic-skills.md#triage-tech-design) · Judges whether a change's open technical choices are architecturally significant or routine. Returns the verdict, evidence, each significant decision with its rubric line and each routine choice with its reason.
 - **[`draft-design`](./src/skills/sdlc/atomic/draft-design)** <!-- stamp: d5507f08970a --> [Atomic](./docs/atomic-skills.md#draft-design) · Drafts interfaces, coupling assessments, durable-artifact lifecycle tables, parallel design alternatives, test boundaries, rollout and proposed ADRs for review.
 - **[`outcome-framing`](./src/skills/sdlc/atomic/outcome-framing)** <!-- stamp: d600d2f94337 --> [Atomic](./docs/atomic-skills.md#outcome-framing) · Rewrites an epic around a beneficiary and a measurable outcome.
 - **[`wsjf`](./src/skills/sdlc/atomic/wsjf)** <!-- stamp: babd31321f18 --> [Atomic](./docs/atomic-skills.md#wsjf) · Ranks comparable issues or epics by cost of delay divided by size.
@@ -314,7 +316,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 - **[`implement-issue`](./src/skills/sdlc/flows/implement-issue)** <!-- stamp: ca232740583e --> Flow · Builds a clean commit, dispatches independent verification and opens a draft after at most three fix cycles.
   Needs `check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`, `open-pr` and `issue-tracker`. Can use `bare-clone-workflow` and `visual-pr`. Adapted from `mattpocock/skills` (MIT).
 - **[`check-ready`](./src/skills/sdlc/atomic/check-ready)** <!-- stamp: 29cfc476ec67 --> [Atomic](./docs/atomic-skills.md#check-ready) · Identifies what can be built now or names the first blocker.
-- **[`build-issue`](./src/skills/sdlc/atomic/build-issue)** <!-- stamp: f95afa27f819 --> [Atomic](./docs/atomic-skills.md#build-issue) · Tests the criteria, decides routine seams the issue doesn't list, commits the implementation and any verification pack updates, and reports the checks.
+- **[`build-issue`](./src/skills/sdlc/atomic/build-issue)** <!-- stamp: c738d1fedeec --> [Atomic](./docs/atomic-skills.md#build-issue) · Tests the criteria, decides routine seams the issue doesn't list, commits the implementation and any verification pack updates, and reports the checks.
 - **[`verify-change`](./src/skills/sdlc/atomic/verify-change)** <!-- stamp: 7f502bed3b9d --> [Atomic](./docs/atomic-skills.md#verify-change) · Records check results, optional end-to-end evidence, or ticketless verification pack feature runs against one commit, holding a change to the base map's expectations unless an approved source authorizes the change.
 
 ### Review and publish
@@ -341,9 +343,9 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 <!-- stats:start -->
 
 **29** published skills, including **16** atomic skills.
-**519** offline tests passed in the full suite.
+**551** offline tests passed in the full suite.
 
-**Evaluation inventory** · **45** scenarios across **10** skills. Listing scenarios does not run a model.
+**Evaluation inventory** · **66** mandatory scenarios (**63** across **16** atomic skills + **3** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
 
 <!-- stats:end -->
 
@@ -368,17 +370,97 @@ them from the repo root with APM 0.39.4 and Node.js 22.
   `npm run docs:check` combines the documentation checks with that full suite and verifies the
   published totals. No model or live tracker participates.
 
-### What the optional model evaluations cover
+### Model evaluations
 
-List the [evaluation scenarios](./eval/scenarios.js) with `npm run eval -- --list`.
-Listing needs no credentials. To try a subset, sign in to the Claude CLI and run
-`npm run eval -- --skill triage-request,check-ready`. Runs can incur model costs.
+Behavioral evaluations live in the dependency-free Node.js harness under [`eval/`](./eval/cli.js) and stay
+strictly outside `npm test` and CI (which remain deterministic, offline and free of model calls). Nightly
+model runs stay off.
 
-Each scenario gives the model a skill and fixture inputs in a temporary workspace. Assertions
-check results such as the selected route, a readiness verdict, a file written or a script
-invoked. A pass applies to that scenario and model run. It cannot establish that every route
-works. Before opening or refreshing a PR that changes an evaluated skill, run its scenarios
-and report the model, results and any retries or access limits in the PR evidence.
+#### Local commands
+
+```bash
+# Inspect inventory or generate a model-free execution plan (zero model calls)
+npm run eval -- --list
+npm run eval -- --changed-since origin/main --plan
+
+# Run required pre-PR evaluations for changed skills and shared dependencies
+npm run eval -- --changed-since origin/main
+
+# Run the 5-category calibration pilot on both models ($5 ceiling)
+npm run eval -- --pilot
+
+# Run a fresh comprehensive audit across all 16 atomic skills and 3 journeys ($10 ceiling)
+npm run eval -- --comprehensive
+```
+
+#### Required PR checks and selection
+
+Before opening or refreshing a PR, run `npm run eval -- --changed-since origin/main` (or
+`--changed-since <last-evaluated-sha>`). Each scenario declares its suite (`mandatory` or `diagnostic`),
+risk level and explicit file dependencies (skill instructions, scripts, shared references, upstream
+dependencies, fixtures, setup and graders):
+
+- **Skipped automatically:** version-only `package.json` / `apm.yml` bumps, unrelated docs, changelogs
+  and generated assets trigger zero model calls. Dependency resolution or behavior edits still trigger
+  evaluation.
+- **Shared dependencies:** editing a shared file (such as `draft-spec/ears.md`, `draft-design`, or
+  `test/helpers/verification-fixture.js`) selects every dependent scenario automatically.
+- **Grader and harness changes:** grader edits require offline grader tests plus affected scenarios;
+  shared harness edits run a representative smoke suite; execution-semantics edits (`eval/runner.js`,
+  `eval/workspace.js`) trigger broader validation.
+- **Releases and comprehensive runs:** ordinary version-only releases inherit valid PR evidence.
+  Reserve `--comprehensive` for model upgrades, significant harness or architecture changes and explicit
+  audits.
+
+#### Model selection, trials and costs
+
+Evaluations use local CLI subscriptions first with pinned, non-flagship models — Codex CLI pinned to
+`gpt-6.1-terra` by default and Claude Code pinned to `claude-sonnet-5-5` for critical and compatibility
+checks — recording resolved model and CLI versions on every trial. Flagship models and automatic model
+upgrades are rejected.
+
+| Scenario risk | Fresh trials when required | Examples |
+| --- | --- | --- |
+| Standard | `gpt-6.1-terra` × 1 | Formatting, routine classification |
+| High | `gpt-6.1-terra` × 3 | Readiness gates, architectural decisions, journeys |
+| Critical | `gpt-6.1-terra` × 3 and `claude-sonnet-5-5` × 1 | Publishing, mutations, false verification |
+
+Mandatory regression scenarios stay separate from targeted diagnostics (`--suite diagnostic`, up to 5
+fresh attempts per variant, including selective instruction-removal checks). Comprehensive runs meet
+the risk-based counts above with at least one trial on both models for every mandatory case.
+
+| Scope | Target (API-equiv.) | Ceiling (API-equiv.) |
+| --- | --- | --- |
+| Routine PR | $0.25 | $1.00 |
+| Significant change | $1.00 | $2.50 |
+| Calibration pilot | $2.50 | $5.00 |
+| Comprehensive evaluation | $5.00 | $10.00 |
+| Monthly total | $15.00 | $25.00 |
+
+Budgets track API-equivalent estimates separately from direct API charges and include retries and
+diagnostics. `--plan` / `--dry-run` checks both scope and monthly ceilings before running with zero
+model calls, and the runner enforces ceilings as trials execute. If required work cannot fit, the run
+stops with `incomplete` and lists every outstanding case instead of silently dropping trials. Unknown
+costs stay `null` (never counted as `$0`) and flag the budget as unverifiable.
+
+#### Isolation, evidence reuse and failure handling
+
+- **Isolation:** every trial starts in a fresh session with a fresh temporary Git repo, isolated
+  `HOME`/`TMPDIR`/`XDG_*` and Git config, stripped personal tokens/config, hidden graders and simulated
+  external writes (`gh`/`glab` shims and local bare Git remotes). Graders are 100% deterministic with no
+  LLM judges and carry offline negative tests rejecting plausible wrong outcomes (including nonexistent
+  evidence files, stale commits, contradictory routes and out-of-options recommendations).
+- **Evidence reuse:** complete passing evidence can be reused across commits or branches only when a
+  SHA-256 content fingerprint matches every dependency, harness file, isolation setting, risk policy,
+  model, CLI version and runner configuration, recording original commit, timestamp and trial results.
+  Any unknown or changed input invalidates reuse. Reliability experiments (`--fresh`), diagnostics,
+  pilots and initial comprehensive audits always run fresh trials.
+- **Failures and retries:** contract violations block without retry. Timeouts or transient provider
+  errors retry at most once within budget, preserving every attempt; persistent infrastructure failures
+  report `inconclusive` separately from `pass` and `fail`. Inconsistent multi-trial outcomes are flagged
+  explicitly and a passing retry never erases a failure. Record evaluation evidence (revisions, models,
+  scenario/trial counts, retries, estimated cost, findings and any blockers) in the PR's `## Evidence`
+  section.
 
 ### Release safeguards
 

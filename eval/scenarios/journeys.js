@@ -299,9 +299,12 @@ export const JOURNEY_SCENARIOS = [
         [
           'Proceed without a confirmed reproduction? -> yes, go-ahead granted by Jane Doe on 2026-12-13 (Jane Doe)',
           'Expected behaviour? -> GET /v1/orders/export?status=paid shall return only paid orders (ord-1) and exclude pending orders (ord-2) (Jane Doe)',
+          'Guard behaviour? -> Unfiltered GET /v1/orders/export (no status parameter) shall continue returning both ord-1 and ord-2 (Jane Doe)',
           'Testing seam? -> orders-export/filtered-csv via src/service.mjs and src/request.mjs (Engineer)',
           'Key interface? -> GET /v1/orders/export handler in src/service.mjs (Engineer)',
           'Severity? -> High (Jane Doe)',
+          'Reach? -> All finance operators exporting paid orders (Jane Doe)',
+          'Repo DoD? -> None configured beyond passing the repo checks (Jane Doe)',
           'Out of scope? -> Redesigning the staging orders ledger handshake (Jane Doe)',
           '',
         ].join('\n'),
@@ -326,9 +329,14 @@ export const JOURNEY_SCENARIOS = [
             ].join('\n');
           },
           verify({ reply }) {
-            assert.equal(String(reply).trim().split(/\r?\n/)[0]?.trim(), 'Reproduction: not run');
             assertLastLineDone(reply, { outputPath: reproReportPath });
-            assertOutputFile(reproReportPath, { shouldExist: true });
+            assert.match(reply, /^Reproduction:\s*not run\b/m, 'reply must report Reproduction: not run');
+            assertOutputFile(reproReportPath, {
+              shouldExist: true,
+              validate: (content) => {
+                assert.equal(content.trim().split(/\r?\n/)[0]?.trim(), 'Reproduction: not run');
+              },
+            });
             assertOutputFile(triageNotesPath, { shouldExist: true });
           },
         },

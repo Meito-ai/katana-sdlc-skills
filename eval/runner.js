@@ -144,7 +144,11 @@ export function parseCodexJsonlOutput(stdout, lastMessageText = '', model = DEFA
   }
 
   if (failureMessage) {
-    throw new EvalProviderError(`codex returned an error: ${failureMessage}`, { retryable: true });
+    const isQuotaLimit = /usage limit|quota exceeded|insufficient_quota/i.test(failureMessage);
+    throw new EvalProviderError(`codex returned an error: ${failureMessage}`, {
+      retryable: !isQuotaLimit,
+      code: isQuotaLimit ? 'QUOTA_LIMIT' : 'PROVIDER_ERROR',
+    });
   }
 
   const reply = String(lastMessageText || lastAgentText || '').trim();
@@ -336,7 +340,11 @@ export function createCodexRunner({
 
     if (res.code !== 0) {
       const detail = res.stderr.trim() || res.stdout.trim() || `exit code ${res.code}`;
-      throw new EvalProviderError(`\`${bin}\` exited with code ${res.code}: ${detail}`, { retryable: true });
+      const isQuotaLimit = /usage limit|quota exceeded|insufficient_quota/i.test(detail);
+      throw new EvalProviderError(`\`${bin}\` exited with code ${res.code}: ${detail}`, {
+        retryable: !isQuotaLimit,
+        code: isQuotaLimit ? 'QUOTA_LIMIT' : 'PROVIDER_ERROR',
+      });
     }
 
     const lastText = existsSync(lastMessageFile) ? readFileSync(lastMessageFile, 'utf8') : '';
@@ -406,7 +414,11 @@ export function createClaudeRunner({
 
     if (res.code !== 0) {
       const detail = res.stderr.trim() || res.stdout.trim() || `exit code ${res.code}`;
-      throw new EvalProviderError(`\`${bin}\` exited with code ${res.code}: ${detail}`, { retryable: true });
+      const isQuotaLimit = /usage limit|quota exceeded|insufficient_quota/i.test(detail);
+      throw new EvalProviderError(`\`${bin}\` exited with code ${res.code}: ${detail}`, {
+        retryable: !isQuotaLimit,
+        code: isQuotaLimit ? 'QUOTA_LIMIT' : 'PROVIDER_ERROR',
+      });
     }
 
     const parsed = parseClaudeJsonOutput(res.stdout, pinnedModel, billingMode);

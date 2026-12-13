@@ -127,7 +127,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Dependency** · Needs `draft-design` for design work.
 
 ## [`triage-tech-design`](../src/skills/sdlc/atomic/triage-tech-design)
-<!-- stamp: b13ad80174a8 -->
+<!-- stamp: 6d5346f0ebb4 -->
 
 - **Inputs** · Supply **`item`** with proposed requirements or an existing issue or epic.
   Add `level` (default `issue`), `prd`, `area-notes`, `adrs` paths, `adr-conventions`,
@@ -136,13 +136,14 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   `significant-decisions` and `routine-choices`. When the change adds or changes a durable artifact,
   it checks the nine lifecycle rows in `lifecycle.md` against code and inputs and includes any
   unanswerable row among the choices judged under the rubric (adding questions, not a new verdict).
-  Each significant decision names the rubric
-  line it meets. The default rubric covers a new pattern, library or module boundary, a
+  Each significant decision names the significance rubric line it meets (never an artifact-lifecycle
+  row name). The default rubric covers a new pattern, library or module boundary, a
   reversed ADR, several defensible alternatives, lasting or hard-to-reverse consequences, effects
   on several teams or modules, a contested trade-off, a constraining commitment and coupling
   into a volatile area. Conventions in `adr-conventions` replace it when they define significance.
-  The `needs-tech-design` label always adds `requested`. Each routine choice names its reason:
-  `existing pattern`, `accepted ADR` or `local and reversible`. Route `significant` to an
+  The `needs-tech-design` label always adds `requested`. Each routine choice names its reason
+  (`existing pattern`, `accepted ADR` or `local and reversible`) and the concrete symbol, route or
+  file it follows. Route `significant` to an
   Engineer and draft `routine` without one. Read the report inline before `done` or pass `output`
   to receive `done: <output>`.
 
@@ -203,7 +204,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Credit** · Adapted from `to-tickets` in `mattpocock/skills` (MIT).
 
 ## [`build-issue`](../src/skills/sdlc/atomic/build-issue)
-<!-- stamp: f95afa27f819 -->
+<!-- stamp: c738d1fedeec -->
 
 - **Inputs** · Supply the approved **`issue`** and **`checks`** (required lint, typecheck, build and test commands, plus
   the single-file test command for development). Add `prd`, `design`, accepted `adrs` paths and `decisions`. An
