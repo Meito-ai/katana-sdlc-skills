@@ -58,8 +58,8 @@ Effect: none
 
 - **`Workspace`**: `factory` or `single`, from the inventory's `home.workspace`.
 - **`Team folder`**: the inventory's `teamFolder`.
-- **`Fetched`**: `no`. This skill never fetches, so `origin/<default>` is the last fetched state. A
-  caller that fetched before writing its own bindings writes `yes`.
+- **`Fetched`**: `no`. This skill reads `origin/<default>` as last fetched, without fetching. A caller
+  that fetched before writing its own bindings writes `yes`.
 - **`Knowledge base`**, **`Standards`**, **`ADRs`** and **`Map`** are the home's, absolute, shared by
   every repo; `none` when there are none.
 - **`Blocking`**: the names of the unavailable targets, or `none`.
@@ -104,8 +104,8 @@ An unavailable repo carries only `Role`, `Evidence`, `Remote`, `Layout`, `Path`,
 A caller may skip this skill and pass bindings it wrote itself, with no factory repo, no marker and
 no katana install in any linked repo. The required lines are `Workspace:`, then per repo
 `## <name>`, `Role:`, and `Checkout:` or `Path:`; each `target` and `dependency` also needs
-`Evidence:`. Every other line is optional, and a reader treats an absent line as unknown, never as an
-error. A skill given bindings reads repos from them only: it never reads `## Other Repos` itself.
+`Evidence:`. Every other line is optional, and a reader treats an absent line as unknown and goes on
+without it. A skill given bindings reads repos from them only: it never reads `## Other Repos` itself.
 
 ```markdown
 Workspace: factory

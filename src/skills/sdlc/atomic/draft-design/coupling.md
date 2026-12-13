@@ -90,5 +90,5 @@ Applies with `workspace`, or when `item`, `prd` or `area-notes` carry `## Reposi
   when different teams own them.
 - **Keep the scope's roles.** A repo the design relies on that the scope lacks is a fact: name it under
   `## Key interfaces` as a dependency with `code:` evidence. A repo the design would change that is not a
-  `target` is a new target, never a silent change: list it under `## Open choices` as
+  `target` is a new target: list it under `## Open choices`, for the caller's gate to settle, as
   `Make <repo> a change target?: target | dependency. Recommendation: <option> - <evidence>`.

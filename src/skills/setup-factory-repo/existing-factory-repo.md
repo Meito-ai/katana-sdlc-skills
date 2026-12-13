@@ -11,8 +11,8 @@ called, in a plain clone or a bare-clone container alike. Treat it as already ad
 Without a marked repo, a repo is a candidate to adopt when its name matches `<org>-factory`, or
 otherwise contains `factory` or `sdlc`, or its `apm.yml` `keywords:` lists `factory-repo`. Flag every
 candidate in step 1's repo list instead of listing it as an ordinary chosen repo, and offer to adopt
-it as the factory repo rather than creating a new one. A name alone never makes a repo the factory
-repo.
+it as the factory repo rather than creating a new one. A candidate becomes the factory repo only once
+the user adopts it and its marker is written.
 
 ## Adopting
 
