@@ -248,6 +248,15 @@
         "arrows": ["M528 86 H575", "M1304 86 H1351"]
       },
       {
+        "heading": "Factory repo",
+        "bounds": [12, 1280, 404, 190],
+        "steps": [
+          [18, 56, 368, "atomic", "resolve-workspace", "Repos, roles and checkouts"]
+        ],
+        "arrows": [],
+        "notes": [[18, 157, "Before survey, design and pickup."]]
+      },
+      {
         "heading": "tech-design",
         "hint": "Optional separate session for an issue or epic. If routine, explain why and offer to stop. Keep UX and other blockers.",
         "bounds": [440, 1280, 1948, 190],
@@ -352,7 +361,7 @@
         "arrows": ["M354 88 H381", "M814 88 H861", "M1274 88 H1321", "M1664 88 H1711"]
       }
     ],
-    "arrows": ["M1416 314 V394 H400 V448", "M1200 394 V448", "M1416 394 H2000 V448", "M400 1040 V1064 H1200 V1087", "M2000 1040 V1064 H1200 V1087", "M1200 1040 V1087", "M1856 1240 V1258 H188 V1503", "M1160 1258 V1273", "M195 2264 V2293"],
+    "arrows": ["M1416 314 V394 H400 V448", "M1200 394 V448", "M1416 394 H2000 V448", "M400 1040 V1064 H1200 V1087", "M2000 1040 V1064 H1200 V1087", "M1200 1040 V1087", "M1856 1240 V1258 H428 V1488 H188 V1503", "M1160 1258 V1273", "M195 2264 V2293"],
     "notes": [
       [24, 434, "Feature or direct idea"],
       [824, 434, "Bug or direct report"],

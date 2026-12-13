@@ -7,8 +7,8 @@ metadata:
 
 # Draft design
 
-Draft the technical design requested by the caller. Preserve valid approved choices and
-focus on the remaining gaps. Always produce a draft on success, even when only documenting
+Draft the requested technical design. Preserve valid approved choices; focus on the remaining
+gaps. Always produce a draft on success, even when only documenting
 an existing interface or regression seam.
 
 ## Requirements
@@ -30,6 +30,8 @@ an existing interface or regression seam.
 - **`area-notes`** (optional): inline text or file path of the area notes `survey-area` wrote: where
   reading the code starts.
 - **`adrs`** (optional): paths of the accepted ADRs, and those proposed on the branch.
+- **`workspace`** (optional): bindings from `resolve-workspace`, or caller-written in its format; see
+  [coupling.md](coupling.md#7-across-repositories).
 - **`decisions`** (optional): inline text or file path with one `<question> -> <answer> (<who answered>)`
   line per settled answer (last line for a question holds; `(provisional)` holds until a person answers;
   normalized published Markdown: unwrap one code fence, unescape `\` before punctuation). Any other
@@ -85,7 +87,7 @@ Confirm `codebase-design` is deployed (`blocked: missing codebase-design` if abs
 
 ### 2. Ground the draft
 
-Read `item`, `gaps`, `prd`, `adrs`, `area-notes` and `decisions`. Locate the affected interfaces
+Read `item`, `gaps`, `prd`, `adrs`, `area-notes`, `workspace` and `decisions`. Locate the affected interfaces
 and tests in the code. Use the evidence to constrain the proposal. Flag conflicts and
 new decisions under open choices instead of silently changing accepted requirements.
 

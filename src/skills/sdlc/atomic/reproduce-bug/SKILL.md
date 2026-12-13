@@ -24,6 +24,10 @@ Each input that holds text takes it inline or as the path of a file holding it.
   caller resolved it: a `README.md` runbook per surface with a `## Feature Index` table, and one
   `features/<id>.md` per feature naming its entry points, source paths, shared dependencies and
   `## Cases`. Absent or `none` means no pack.
+- **`workspace`** (optional): the workspace bindings `resolve-workspace` returned, or ones the caller
+  wrote in its format: `Workspace:`, then a `## <name>` section per repo with `Role:`, `Checkout:` or
+  `Path:`. A field left out is unknown, not an error. With it, the skill never reads the factory repo's
+  `## Other Repos`. Without it, or with `Workspace: single`, the skill runs in the current repo.
 - **`decisions`** (optional): the settled answers, one `<question> -> <answer> (<who answered>)` line
   each. Details supplied since the report count as sourced, and facts an earlier round of triage notes
   established stay established. Read as published Markdown: unwrap one code fence, and ignore a
@@ -56,6 +60,11 @@ Ends with exactly one result, as the last line of its reply.
 
 ### 1. Reproduce
 
+With a `factory` `workspace`, run in the `Checkout:` of the repo where the reported path starts (the
+target the area notes or the report name), and in that repo alone. A dependency the path calls that is
+not running is an evidence gap: name it in the evidence and leave it stopped. When the owning repo is
+`Available: no`, the outcome is `not run`, naming it.
+
 With `verification-map`, read its runbook and the feature whose entry points or source paths match the
 reported path (the area notes may name it). When one matches, reproduce through its journey: the
 surface's launch from isolated data, doctor, seeding and authentication, then the closest case's
@@ -73,7 +82,7 @@ the temporary directory. Record what was run, in which environment, and what cam
 
 Stop only the processes the run started, following the runbook's teardown when a journey ran, then
 delete the temporary directory and anything else the run created. `git status --porcelain` shows the
-same as before the run.
+same as before the run, in the checkout the run used.
 
 ### 3. Return
 
@@ -85,7 +94,8 @@ Return the [report](#report) and, when the outcome is not `confirmed`, the
 
 Begin the report — and the inline reply, even when `output` is passed — with line 1 naming the
 outcome: `Reproduction: confirmed`, `Reproduction: not run`, `Reproduction: insufficient detail` or
-`Reproduction: failed`. Then its evidence:
+`Reproduction: failed`. With a `factory` `workspace`, line 2 is `Repository: <name>`: the repo where the
+wrong behaviour shows, or where the run started when it did not show. Then its evidence:
 
 - **Confirmed**: the observed output against the expected one, and the **code path**: the entry point
   and the interface where the wrong behaviour first shows.

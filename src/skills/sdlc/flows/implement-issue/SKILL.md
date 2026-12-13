@@ -19,6 +19,8 @@ setup, gates, and fix rounds.
   unreachable, issue arrives and design leaves as text). Verify each is deployed
   (`.claude/skills/<name>/` or `.agents/skills/<name>/`) before step 1; if missing, stop and name it with
   `/setup-katana-skills`.
+- **In a factory repo** (its `AGENTS.md` carries the `<!-- factory-repo:start -->` marker): `resolve-workspace`,
+  checked the same way. Without the marker the run needs no resolver and runs as before.
 - **When installed:** `bare-clone-workflow`; `visual-pr` (used by `open-pr`).
 
 (`build-issue` brings `tdd` + `diagnosing-bugs` and `draft-design` brings `codebase-design` via their own
@@ -32,7 +34,8 @@ Pass session inputs inline in context (issue, PRD, criteria, blockers, approved 
 
 Shared values when present: `base`, `checks` (`Checks:`), `verification-map` (`Verification:`), `adrs`
 (accepted ADRs, plus branch-proposed ADRs for review/address), `standards` (`AGENTS.md`/`CLAUDE.md` +
-named standards/DoD), `label-map`, `knowledge-base`, `tool` (`Formal model:`).
+named standards/DoD), `label-map`, `knowledge-base`, `tool` (`Formal model:`), `workspace` (what
+`resolve-workspace` returned in step 3).
 
 Default routing: `done` advances; `blocked: <reason>` stops and reports. Apart from `blocked` and missing
 skills, stop only at [the design gate](design-gate.md); invoking this flow authorizes push and PR.
@@ -56,6 +59,9 @@ Run `check-ready` with inline item, PRD, blockers (`<id>: <state>`), `label-map`
 - `blocked`: stop per [not-ready.md](not-ready.md).
 
 ## 3. Branch
+
+When `AGENTS.md` carries the `<!-- factory-repo:start -->` marker, first revalidate the issue's repository
+scope per [scope.md](scope.md): a new dependency revises the issue before any branch is chosen.
 
 One issue, one branch, one PR from `base` (default branch, stacked blocker branch, or shared integration
 branch). If current branch belongs to this issue (carries key or user confirms) and has commits ahead of
@@ -95,7 +101,7 @@ from either skill.
 - `verdict: significant` whose only entry is `requested`: ask at the
   [design gate](design-gate.md#label-only) whether to draft anyway or clear the label.
 - Any other `verdict: significant`, or draft anyway: immediately run `draft-design` with `item`,
-  `level`, `prd`, `adrs`, `gaps` (the assessment), `decisions`, `tool` and `model=<run>/model/`
+  `level`, `prd`, `adrs`, `gaps` (the assessment), `decisions`, `workspace` (when held), `tool` and `model=<run>/model/`
   when modelling is approved. Skip the timing question. On `decision needed`, handle the formal
   model question per [design-gate.md](design-gate.md) and rerun drafting. On `done`, bring the
   draft to the Engineer at that gate. Only after approval and recording, proceed to step 6 with

@@ -1,7 +1,7 @@
 # Coupling lens
 
 Read in step 4 of [SKILL.md](SKILL.md) whenever a design adds or changes an integration across a module
-boundary. Concepts follow Vlad Khononov's *Balancing Coupling in Software Design*, applied here as a
+boundary. [Section 7](#7-across-repositories) applies whenever the design spans repositories. Concepts follow Vlad Khononov's *Balancing Coupling in Software Design*, applied here as a
 design-time check.
 
 ## 1. Name the abstraction level first
@@ -78,3 +78,17 @@ When no integration crosses a module boundary, write `none`.
   `supporting` area): record the risk and any mitigation or watch trigger on its `## Coupling` line
   without blocking the draft.
 - **Balanced**: end the line with `balanced`.
+
+## 7. Across repositories
+
+Applies with `workspace`, or when `item`, `prd` or `area-notes` carry `## Repository scope`.
+
+- **Read** each `target` and `dependency` at its `Checkout:` (with none, through
+  `git -C <Path> show <Default branch>:<file>`). Never read the factory repo's `## Other Repos`.
+- **Qualify by repo**: each key interface as `` `<repo>:<TypeName>` `` and each coupling line as
+  `<repo>:<A> → <repo>:<B>`. A boundary between repos is at least `service` distance, and cross-team
+  when different teams own them.
+- **Keep the scope's roles.** A repo the design relies on that the scope lacks is a fact: name it under
+  `## Key interfaces` as a dependency with `code:` evidence. A repo the design would change that is not a
+  `target` is a new target: list it under `## Open choices`, for the caller's gate to settle, as
+  `Make <repo> a change target?: target | dependency. Recommendation: <option> - <evidence>`.

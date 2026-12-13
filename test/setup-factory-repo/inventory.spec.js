@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, test } from 'node:test';
 
-import { parseRemote, scanRepos, teamFolder } from '../../src/skills/setup-factory-repo/scripts/inventory.mjs';
+import { homeRegistry, parseRemote, scanRepos, teamFolder } from '../../src/skills/setup-factory-repo/scripts/inventory.mjs';
 
 // Every git call the script makes reads this file as its global config, never the host's own, whose
 // url.*.insteadOf rules would otherwise rewrite the fixtures' remotes. A test that needs a rule writes it here.
@@ -70,6 +70,10 @@ function initBareContainer(root, name) {
   writeFileSync(join(container, '.git'), 'gitdir: ./.bare\n');
   // `clone` points origin at the seed's local path; repoint it to the real remote under test.
   git(container, 'remote', 'set-url', 'origin', `git@github.com:acme/${name}.git`);
+  // A clone does not copy the seed's identity; without one, commits in its worktrees fail
+  // wherever git cannot guess an email (CI runners).
+  git(container, 'config', 'user.email', 'a@example.com');
+  git(container, 'config', 'user.name', 'Test');
   git(container, 'worktree', 'add', '-q', './main', 'main');
   return container;
 }
@@ -234,3 +238,305 @@ describe('teamFolder', () => {
   });
 });
 
+
+/** Writes `files` (path -> text) into the checkout `dir` and commits them. */
+function commitFiles(dir, files, message = 'docs: update') {
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', message);
+}
+
+/** A factory `AGENTS.md`: the managed block holding `lines` under `## Other Repos`. */
+function factoryAgents(lines, { before = '', after = '' } = {}) {
+  return [
+    '# AGENTS.md',
+    '',
+    before,
+    '<!-- factory-repo:start -->',
+    '## Other Repos',
+    '',
+    '`../<dir>` is relative to the factory repo itself.',
+    '',
+    ...lines,
+    '',
+    '## Working in another repo',
+    '',
+    'Read that repo\'s own AGENTS.md first.',
+    '<!-- factory-repo:end -->',
+    after,
+    '',
+  ].join('\n');
+}
+
+describe('homeRegistry', () => {
+  test('a repo with the managed marker is a factory home, and its direct pointer lines are read', () => {
+    const root = tempRoot();
+    const home = join(root, 'platform-docs');
+    initRepo(home, { remote: 'git@github.com:acme/platform-docs.git' });
+    commitFiles(home, {
+      'AGENTS.md': factoryAgents([
+        'shop-web (storefront): ../shop-web. Clone from git@github.com:acme/shop-web.git if missing.',
+        'payments (service): ../payments. Clone from git@github.com:acme/payments.git if missing. Likely stale.',
+      ]),
+    });
+
+    const registry = homeRegistry(home, { run });
+
+    assert.equal(registry.workspace, 'factory');
+    assert.equal(registry.path, realpathSync(home));
+    assert.equal(registry.layout, 'plain');
+    assert.equal(registry.name, 'platform-docs');
+    assert.deepEqual(
+      registry.pointers.map(({ name, what, dir, remote, source, staleHint, bareHint }) => ({ name, what, dir, remote, source, staleHint, bareHint })),
+      [
+        { name: 'shop-web', what: 'storefront', dir: 'shop-web', remote: 'git@github.com:acme/shop-web.git', source: 'AGENTS.md', staleHint: false, bareHint: false },
+        { name: 'payments', what: 'service', dir: 'payments', remote: 'git@github.com:acme/payments.git', source: 'AGENTS.md', staleHint: true, bareHint: false },
+      ],
+    );
+  });
+
+  test('a repo without the marker is a single workspace with no pointers, whatever its name', () => {
+    const root = tempRoot();
+    const home = join(root, 'acme-factory');
+    initRepo(home, { remote: 'git@github.com:acme/acme-factory.git' });
+    commitFiles(home, { 'AGENTS.md': '# AGENTS.md\n\n## Other Repos\n\nshop (app): ../shop.\n' });
+
+    const registry = homeRegistry(home, { run });
+
+    assert.equal(registry.workspace, 'single');
+    assert.deepEqual(registry.pointers, []);
+  });
+
+  test('pointers in linked area files are read, and lines inside code fences or outside the block are not', () => {
+    const root = tempRoot();
+    const home = join(root, 'team-home');
+    initRepo(home);
+    commitFiles(home, {
+      'AGENTS.md': factoryAgents(
+        ['By area: [payments](docs/repos/payments.md), [web](docs/repos/web.md)', '```', 'example (sample): ../example.', '```'],
+        { before: '## Other Repos\n\noutside (x): ../outside.\n', after: '## Other Repos\n\nafter (x): ../after.' },
+      ),
+      'docs/repos/payments.md': '# Payments\n\n## Other Repos\n\npayments (service): ../payments. Clone from git@github.com:acme/payments.git if missing. Bare-clone layout.\n',
+      'docs/repos/web.md': '## Other Repos\n\n- `shop-web` (storefront): `../shop-web`. Clone from git@github.com:acme/shop-web.git if missing.\n',
+    });
+
+    const registry = homeRegistry(home, { run });
+
+    assert.deepEqual(
+      registry.pointers.map(({ name, source, bareHint }) => ({ name, source, bareHint })),
+      [
+        { name: 'payments', source: 'docs/repos/payments.md', bareHint: true },
+        { name: 'shop-web', source: 'docs/repos/web.md', bareHint: false },
+      ],
+    );
+  });
+
+  test('a bare-clone home reads the same registry from its container and from any of its worktrees', () => {
+    const root = tempRoot();
+    const container = initBareContainer(root, 'home');
+    commitFiles(join(container, 'main'), {
+      'AGENTS.md': factoryAgents(['shop-web (storefront): ../shop-web. Clone from git@github.com:acme/shop-web.git if missing.']),
+    });
+    git(container, 'worktree', 'add', '-q', '-b', 'feat-x', './feat-x', 'main');
+
+    for (const start of [container, join(container, 'main'), join(container, 'feat-x')]) {
+      const registry = homeRegistry(start, { run });
+      assert.equal(registry.workspace, 'factory', start);
+      assert.equal(registry.layout, 'bare-clone', start);
+      assert.equal(registry.path, realpathSync(container), start);
+      assert.deepEqual(registry.pointers.map(({ name }) => name), ['shop-web'], start);
+    }
+    assert.equal(homeRegistry(container, { run }).worktree, null);
+    assert.equal(homeRegistry(join(container, 'feat-x'), { run }).worktree, realpathSync(join(container, 'feat-x')));
+  });
+
+  test('a folder that is no git repository has no home', () => {
+    assert.equal(homeRegistry(tempRoot(), { run }), null);
+  });
+
+  describe('each pointer\'s checkout on disk', () => {
+    /** A plain factory home in `root` whose block holds `lines`. */
+    function plainHome(root, lines) {
+      const home = join(root, 'home');
+      initRepo(home);
+      commitFiles(home, { 'AGENTS.md': factoryAgents(lines) });
+      return home;
+    }
+
+    const pointerOf = (registry, name) => registry.pointers.find((pointer) => pointer.name === name);
+
+    test('a bare child with two worktrees is checked out at the one on its default branch', () => {
+      const root = tempRoot();
+      const child = initBareContainer(root, 'shop-web');
+      git(child, 'worktree', 'add', '-q', '-b', 'feat-x', './feat-x', 'main');
+      git(child, 'update-ref', 'refs/remotes/origin/main', 'main');
+      git(child, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
+      const home = plainHome(root, ['shop-web (storefront): ../shop-web. Clone from git@github.com:acme/shop-web.git if missing. Bare-clone layout.']);
+
+      const pointer = pointerOf(homeRegistry(home, { run }), 'shop-web');
+
+      assert.equal(pointer.path, realpathSync(child));
+      assert.equal(pointer.exists, true);
+      assert.equal(pointer.layout, 'bare-clone');
+      assert.equal(pointer.defaultBranch, 'origin/main');
+      assert.deepEqual(pointer.checkout, { path: realpathSync(join(child, 'main')), branch: 'main' });
+      assert.deepEqual(pointer.worktrees, [
+        { path: realpathSync(join(child, 'feat-x')), branch: 'feat-x' },
+        { path: realpathSync(join(child, 'main')), branch: 'main' },
+      ]);
+      assert.equal(pointer.remoteMatches, true);
+    });
+
+    test('a bare child with no worktree on its default branch has no checkout, and lists the worktrees it has', () => {
+      const root = tempRoot();
+      const child = initBareContainer(root, 'shop-web');
+      git(child, 'worktree', 'add', '-q', '-b', 'feat-x', './feat-x', 'main');
+      git(child, 'worktree', 'remove', './main');
+      const home = plainHome(root, ['shop-web (storefront): ../shop-web. Bare-clone layout.']);
+
+      const pointer = pointerOf(homeRegistry(home, { run }), 'shop-web');
+
+      assert.equal(pointer.defaultBranch, 'main', 'with no origin/HEAD, the container\'s own HEAD names the default');
+      assert.equal(pointer.checkout, null);
+      assert.deepEqual(pointer.worktrees, [{ path: realpathSync(join(child, 'feat-x')), branch: 'feat-x' }]);
+      assert.equal(pointer.remoteMatches, null, 'a pointer with no remote cannot be matched');
+    });
+
+    test('a plain child is its own checkout, on its current branch', () => {
+      const root = tempRoot();
+      const child = join(root, 'payments');
+      initRepo(child, { remote: 'git@github.com:acme/payments.git' });
+      git(child, 'switch', '-q', '-c', 'wip');
+      const home = plainHome(root, ['payments (service): ../payments. Clone from git@github.com:acme/payments.git if missing.']);
+
+      const pointer = pointerOf(homeRegistry(home, { run }), 'payments');
+
+      assert.equal(pointer.layout, 'plain');
+      assert.deepEqual(pointer.checkout, { path: realpathSync(child), branch: 'wip' });
+      assert.equal(pointer.worktrees, null);
+    });
+
+    test('a plain child on its default branch is its own checkout', () => {
+      const root = tempRoot();
+      const child = join(root, 'payments');
+      initRepo(child, { remote: 'git@github.com:acme/payments.git' });
+      git(child, 'branch', '-m', 'main');
+      git(child, 'update-ref', 'refs/remotes/origin/main', 'main');
+      git(child, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
+      const home = plainHome(root, ['payments (service): ../payments. Clone from git@github.com:acme/payments.git if missing.']);
+
+      const pointer = pointerOf(homeRegistry(home, { run }), 'payments');
+
+      assert.equal(pointer.defaultBranch, 'origin/main');
+      assert.deepEqual(pointer.checkout, { path: realpathSync(child), branch: 'main' });
+      assert.equal(pointer.branch, 'main');
+    });
+
+    test('a plain child on a feature branch has no checkout, so it is read at its default branch like a bare one', () => {
+      const root = tempRoot();
+      const child = join(root, 'payments');
+      initRepo(child, { remote: 'git@github.com:acme/payments.git' });
+      git(child, 'branch', '-m', 'main');
+      git(child, 'update-ref', 'refs/remotes/origin/main', 'main');
+      git(child, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
+      git(child, 'switch', '-q', '-c', 'feat-x');
+      const home = plainHome(root, ['payments (service): ../payments. Clone from git@github.com:acme/payments.git if missing.']);
+
+      const pointer = pointerOf(homeRegistry(home, { run }), 'payments');
+
+      assert.equal(pointer.defaultBranch, 'origin/main');
+      assert.equal(pointer.checkout, null);
+      assert.equal(pointer.branch, 'feat-x', 'the branch it is on is reported, for `Checkout: none (on <branch>)`');
+      assert.equal(pointer.worktrees, null);
+    });
+
+    test('a missing child is not on disk, and one found elsewhere in the team folder by its remote says where', () => {
+      const root = tempRoot();
+      initRepo(join(root, 'elsewhere', 'payments-old'), { remote: 'https://github.com/acme/payments' });
+      const home = plainHome(root, [
+        'payments (service): ../payments. Clone from git@github.com:acme/payments.git if missing.',
+        'legacy (admin): ../legacy. Clone from git@github.com:acme/legacy.git if missing.',
+      ]);
+
+      const registry = homeRegistry(home, { run, repos: scanRepos(root, { run }) });
+
+      assert.equal(pointerOf(registry, 'legacy').exists, false);
+      assert.equal(pointerOf(registry, 'legacy').foundAt, null);
+      assert.equal(pointerOf(registry, 'payments').exists, false);
+      assert.equal(pointerOf(registry, 'payments').foundAt, realpathSync(join(root, 'elsewhere', 'payments-old')));
+    });
+
+    test('a child on disk whose remote is another repo is reported with the remote found', () => {
+      const root = tempRoot();
+      initRepo(join(root, 'payments'), { remote: 'git@github.com:acme/billing.git' });
+      const home = plainHome(root, ['payments (service): ../payments. Clone from git@github.com:acme/payments.git if missing.']);
+
+      const pointer = pointerOf(homeRegistry(home, { run }), 'payments');
+
+      assert.equal(pointer.exists, true);
+      assert.equal(pointer.remoteMatches, false);
+      assert.equal(pointer.foundRemote, 'git@github.com:acme/billing.git');
+    });
+
+    test('local-path remotes match by repository name', () => {
+      const root = tempRoot();
+      initRepo(join(root, 'shop'), { remote: join(root, 'shop-origin.git') });
+      const home = plainHome(root, ['shop (orders API): ../shop. Clone from ../shop-origin.git if missing.']);
+
+      assert.equal(pointerOf(homeRegistry(home, { run }), 'shop').remoteMatches, true);
+    });
+  });
+});
+
+describe('the inventory CLI', () => {
+  const SCRIPT = new URL('../../src/skills/setup-factory-repo/scripts/inventory.mjs', import.meta.url).pathname;
+
+  function inventory(dir) {
+    const result = spawnSync(process.execPath, [SCRIPT, dir], { encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: GLOBAL_CONFIG } });
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  }
+
+  test('run from a worktree of a bare home, it prints the home beside the team folder and the scanned repos', () => {
+    const root = tempRoot();
+    const container = initBareContainer(root, 'ops');
+    commitFiles(join(container, 'main'), {
+      'AGENTS.md': factoryAgents(['shop-web (storefront): ../shop-web. Clone from git@github.com:acme/shop-web.git if missing.']),
+    });
+    initRepo(join(root, 'shop-web'), { remote: 'git@github.com:acme/shop-web.git' });
+
+    const output = inventory(join(container, 'main'));
+
+    assert.equal(output.teamFolder, realpathSync(root));
+    assert.equal(output.home.workspace, 'factory');
+    assert.equal(output.home.path, realpathSync(container));
+    assert.deepEqual(output.home.pointers.map(({ name, exists }) => ({ name, exists })), [{ name: 'shop-web', exists: true }]);
+    assert.deepEqual(output.repos.map(({ name, factoryRepo }) => ({ name, factoryRepo })), [
+      { name: 'ops', factoryRepo: true },
+      { name: 'shop-web', factoryRepo: false },
+    ]);
+  });
+
+  test('run from the team folder, the one repo carrying the marker is the home, whatever its name', () => {
+    const root = tempRoot();
+    const home = join(root, 'zz-misc');
+    initRepo(home);
+    commitFiles(home, { 'AGENTS.md': factoryAgents(['web (app): ../web.']) });
+    initRepo(join(root, 'acme-factory'));
+
+    const output = inventory(root);
+
+    assert.equal(output.home.path, realpathSync(home));
+    assert.deepEqual(output.home.pointers.map(({ name }) => name), ['web']);
+  });
+
+  test('run from a team folder with no marked repo, there is no home', () => {
+    const root = tempRoot();
+    initRepo(join(root, 'acme-factory'));
+
+    assert.equal(inventory(root).home, null);
+  });
+});

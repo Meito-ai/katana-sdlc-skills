@@ -20,7 +20,7 @@ own `SKILL.md` already says stays out of the block.
 [skills.md](skills.md) lists the skills this setup manages, their paths, the wiring each needs, and the
 skills a pick brings with it. Read it before step 1.
 
-Some skills bring a branch of their own to every step. Read each file when its condition holds, and take
+Some skills, and a factory repo, bring a branch of their own to every step. Read each file when its condition holds, and take
 its part of each step with the step:
 
 | File | Read when |
@@ -30,6 +30,7 @@ its part of each step with the step:
 | [tracker.md](tracker.md) | `issue-tracker` or `wsjf` is picked or installed |
 | [upstream-pins.md](upstream-pins.md) | a picked skill declares an upstream, or a step 5 check fails |
 | [migrations.md](migrations.md) | `apm.yml` pins a katana skill at an old path, or a local skill has a katana skill's name |
+| [factory-repo.md](factory-repo.md) | `AGENTS.md` has a `<!-- factory-repo:start -->` block |
 
 Explore, present, confirm, then write. Leave changes uncommitted.
 
@@ -51,8 +52,8 @@ Read the repo's actual state; assume nothing.
   clone, so there is nothing to convert.
 - **Agent instructions**: `AGENTS.md`, `CLAUDE.md`, whether `CLAUDE.md` references `AGENTS.md` (an
   `@AGENTS.md` import or a plain mention), and an existing `<!-- katana-skills:start -->` block in
-  either file from an earlier run. Without a `<!-- factory-repo:start -->` block in `AGENTS.md`, the repo
-  is no factory repo, so `setup-factory-repo` and `clone-code-repos` are unavailable.
+  either file from an earlier run. Without a `<!-- factory-repo:start -->` block in `AGENTS.md`,
+  `setup-factory-repo` and `clone-code-repos` are unavailable.
 - **Knowledge base** (for `build-up-spec`, `tech-design`, `slice-spec`, `bug-intake`, `intake` and `implement-issue`): an
   existing `Knowledge base` line in the block wins; else what `AGENTS.md` / `CLAUDE.md` says about
   where the repo's docs live (glossary, decision records, a definition of done); else a `docs/`

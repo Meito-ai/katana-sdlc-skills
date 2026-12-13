@@ -275,6 +275,14 @@ keeps the copies identical: edit the contract or checker in one, copy it to the 
 contract and runs its checker in place. `maintain-verification-map` keeps its copy because its own
 `audit-plan.mjs` imports the checker's parser.
 
+`setup-factory-repo`, `clone-code-repos`, `setup-katana-skills` and `resolve-workspace` each ship the same
+`scripts/inventory.mjs`: the team-folder scan and the factory repo's `## Other Repos` reader, in both
+layouts. `setup-factory-repo` writes the registry from the scan, `clone-code-repos` clones what it lists,
+`setup-katana-skills` lists the linked repos in step 1, before anything is installed, and
+`resolve-workspace` maps them on every run. The first two are installed user-wide and the others per
+repo, so no one copy can reach the rest. The same spec keeps all four identical: edit one, copy it to
+the other three.
+
 ### Adding a skill
 
 ```bash
@@ -413,7 +421,7 @@ Testing splits into two seams:
   harness's selector, fingerprinting cache, budget policy, isolation, and negative grader tests
   (`test/eval/*.spec.js`).
 - **`npm run eval`** (`eval/cli.js`) is an opt-in behavioral eval harness kept strictly outside
-  `npm test` and CI (no nightly model runs). It covers **all 17 published atomic skills** plus **3
+  `npm test` and CI (no nightly model runs). It covers **all 18 published atomic skills** plus **3
   end-to-end workflow journeys** (mandatory suite) and separate targeted diagnostics (`--suite
   diagnostic`) inside isolated temporary workspaces with deterministic graders and simulated external
   writes (`gh`/`glab` shims and local bare Git remotes).
@@ -482,7 +490,7 @@ npm run eval -- --changed-since origin/main
 # Run the 5-category calibration pilot on both models ($5 ceiling)
 npm run eval -- --pilot --report /tmp/eval-pilot.json
 
-# Run a fresh comprehensive audit across all 17 atomic skills and 3 journeys ($15 ceiling)
+# Run a fresh comprehensive audit across all 18 atomic skills and 3 journeys ($15 ceiling)
 npm run eval -- --comprehensive --concurrency 4 --report /tmp/eval-comprehensive.json
 
 # Run a single scenario (keeping temp dirs for debugging)

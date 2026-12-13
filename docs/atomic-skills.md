@@ -24,20 +24,59 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 
 **Find a step**
 
-- [Survey](#survey-area) · [Triage](#triage-request) · [Reproduce](#reproduce-bug) · [Check readiness](#check-ready)
+- [Resolve the workspace](#resolve-workspace) · [Survey](#survey-area) · [Triage](#triage-request) · [Reproduce](#reproduce-bug) · [Check readiness](#check-ready)
 - [Draft spec](#draft-spec) · [Assess design](#triage-tech-design) · [Draft design](#draft-design) · [Frame outcomes](#outcome-framing) · [Rank](#wsjf) · [Slice](#draft-slices)
 - [Build](#build-issue) · [Verify](#verify-change) · [Maintain the map](#maintain-verification-map) · [Review](#review-change) · [Address findings](#address-findings)
 - [Open a PR](#open-pr) · [Add a visual](#visual-pr)
 
 <!-- atomic-contracts:start -->
 
+## [`resolve-workspace`](../src/skills/sdlc/atomic/resolve-workspace)
+<!-- stamp: a9f8db6f8157 -->
+
+- **Inputs** · All optional. `home` is the repo to start from: a plain clone, a bare-clone container
+  or any of its worktrees (default: the current repository). It is a factory workspace when its
+  `AGENTS.md` has the `<!-- factory-repo:start -->` block, whatever its directory is called, and a
+  single workspace otherwise. Pass the work `item` (an idea, issue, PRD, bug restatement or report)
+  for roles, and a recorded `## Repository scope` section as `scope` to keep the roles already
+  decided. With neither, every linked repo is `unrelated`. `decisions` settles an open role.
+- **What it does** · Runs its bundled inventory to read the `## Other Repos` pointers, direct and in
+  linked area files, and finds each repo on disk in either layout: its checkout is the worktree on the
+  default branch, and a repo with none there, a plain clone on another branch included, is read at
+  that branch's committed files. The factory repo is read in the worktree the run starts from. It reads the factory repo's knowledge base, shared
+  standards, accepted ADRs and `Verification:` map, then each available repo's instructions, local
+  standards, ADRs and commands (lint, typecheck, build, test, single test, end-to-end, mutation)
+  from its instructions, CI and manifests, each with its source. A linked repo needs no Katana
+  install. It never fetches, runs a command or writes into a checkout.
+- **Output** · Workspace bindings, inline: a header (`Workspace:`, `Team folder:`, `Fetched: no`,
+  shared `Knowledge base:`, `Standards:`, `ADRs:`, `Map:` and `Blocking:`, the unavailable targets),
+  then one `## <name>` section per repo with `Role:` (`home`, `target`, `dependency` or
+  `unrelated`), `Evidence:` (`registry`, `item`, `code`, `map`, `scope` or `decision` facts),
+  `Path:`, `Checkout:`, `Worktrees:`, `Default branch:`, `Available:` and the repo's own facts. An
+  unavailable repo gets `Effect:`: `blocks implementation` for a target, `evidence gap` for a
+  dependency, `none` for an unrelated repo; the run still ends `done`. Supply `output` to also save
+  the bindings and receive `done: <output>`.
+- **Your own bindings** · A caller may skip this skill and pass equivalent bindings to a skill that
+  takes `workspace`. Only `Workspace:` and, per repo, `## <name>`, `Role:` and `Checkout:` or
+  `Path:` are required, plus `Evidence:` on each target and dependency. Absent lines are unknown,
+  not errors. No factory repo, marker or Katana install is needed, and a skill given bindings never
+  reads `## Other Repos` itself.
+- **Decision** · Use the exact question `Is <name> a change target of this item?` as the key in
+  `decisions`, answered `target`, `dependency` or `unrelated`. One open role per run.
+- **Blocked** · `missing home`, `decisions is malformed` or `output overwrites <input>`.
+
 ## [`survey-area`](../src/skills/sdlc/atomic/survey-area)
-<!-- stamp: 8f336f12a571 -->
+<!-- stamp: ef00978b9d5c -->
 
 - **Inputs** · Pass the **`item`** with its context. Supply a `knowledge-base` file or directory
   for vocabulary and decisions, and `expected` to search for existing behavior. Supply a
-  `verification-map` path (resolved by the caller) to read the verification pack.
+  `verification-map` path (resolved by the caller) to read the verification pack. Supply `workspace`,
+  the bindings `resolve-workspace` returned or ones written in its format, to read each target and
+  dependency repo at its checkout; the skill then never reads the factory repo's registry.
 - **Output** · Area notes identify relevant code, tests, decisions and possible preparatory changes.
+  With a multi-repo `workspace`, files are named `<repo>:<path>` and a `## Repository scope` table lists
+  each target and dependency with its evidence and ADRs. The skill may add a dependency the code shows,
+  never a target: a possible new target is an `open:` line for the caller to settle.
   With a pack, a `## Verification map` section cites the relevant feature IDs, their entry points and
   testing seams, or says none is relevant; an unreadable pack is noted, not blocked on.
   They return inline with `done`. Supply `output` to also save them and receive `done: <output>`.
@@ -61,12 +100,13 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Credit** · Adapted from `triage` in `mattpocock/skills` (MIT).
 
 ## [`reproduce-bug`](../src/skills/sdlc/atomic/reproduce-bug)
-<!-- stamp: b66d8ec3e81d -->
+<!-- stamp: f497845c5ad8 -->
 
 - **Inputs** · Give a **`restatement`** with steps, expected and actual behavior and environment.
   Add `area-notes` and `decisions` for findings or answers from earlier attempts. With a
   `verification-map` path (resolved by the caller), it reproduces through the matching mapped
-  journey: the runbook's launch, doctor, seeding and authentication, then the closest case.
+  journey: the runbook's launch, doctor, seeding and authentication, then the closest case. With a
+  multi-repo `workspace`, it runs in the checkout of the repo where the reported path starts, and only there: a dependency that is not running is an evidence gap in the report.
 - **Output** · The inline report starts with `Reproduction: confirmed`, `Reproduction: not run`
   (a required service, account, credential or data set is unreachable, or a mapped journey's step
   cannot run, naming it, the command and the error),
@@ -74,7 +114,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   (steps could not run). Every non-`confirmed` outcome includes triage notes (`not run` asks nothing
   about the outage and names retry and go-ahead as next steps). Supply `output` for a report copy and
   `triage-notes` for a notes copy when present. A mapped run names `Journey: <feature>/<case>` and
-  reports after teardown. Ends `done: <output>` with `output`, otherwise `done`, for every outcome.
+  reports after teardown. With a multi-repo `workspace`, line 2 is `Repository: <name>`. Ends
+  `done: <output>` with `output`, otherwise `done`, for every outcome.
 - **Credit** · Adapted from `triage` in `mattpocock/skills` (MIT).
 
 ## [`check-ready`](../src/skills/sdlc/atomic/check-ready)
@@ -118,7 +159,10 @@ and decides whether to continue. Each heading links to the shipped skill for fil
     `(agent-chosen; prior art: …)`.
 
   Merges `## Coupling` and `## Artifact lifecycle` alongside interfaces or implementation decisions and
-  omits `## Alternatives`.
+  omits `## Alternatives`. When `area-notes`, `slice`, `parent-prd`, `current` or `current-prd` carry a
+  `## Repository scope`, the item keeps it (after `## Requirements` in a PRD, after
+  `## Current behaviour` in an issue): a slice keeps the repos its **Repos** line names with their
+  evidence and ADRs, and a new target needs a `decision:` line. A single-repo item has none.
   Pass `available-labels` for inline `Labels:` JSON with additions, removals and missing labels.
   Read `Report:` for corrections, gaps and PRD amendments before `done: <output>`.
 - **Decision** · Which of two bug severities applies, or should the design have a formal model?
@@ -148,10 +192,13 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   to receive `done: <output>`.
 
 ## [`draft-design`](../src/skills/sdlc/atomic/draft-design)
-<!-- stamp: d5507f08970a -->
+<!-- stamp: d134084183a1 -->
 
 - **Inputs** · Pass **`item`**, with `level` of `issue` (default) or `epic`. Add `prd`, `area-notes`,
-  `adrs` paths, `decisions`, the assessment as `gaps` and modeling `tool` (default TLA+).
+  `adrs` paths, `decisions`, the assessment as `gaps` and modeling `tool` (default TLA+). Add
+  `workspace` (bindings from `resolve-workspace` or in its format) for work across repos: interfaces
+  and coupling lines are qualified by repo, and a repo the design would change beyond the targets
+  appears under `## Open choices`.
 - **Output** · The draft includes interfaces, `## Coupling` (one line per cross-module integration
   judged by `coupling.md` on strength, distance and volatility, or `none`; critical strong, distant
   and volatile imbalances are revised or listed under `## Open choices`), `## Artifact lifecycle`
@@ -200,7 +247,9 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Inputs** · Pass the epic **`card`**. Add `prd`, existing `children`, `area-notes` and edits
   in `decisions`. Without a PRD the skill derives provisional requirements from the card.
 - **Output** · **`output`** lists new slices, blocking edges and coverage including existing
-  children. Uncovered requirements stay visible for the caller even on `done: <output>`.
+  children. Uncovered requirements stay visible for the caller even on `done: <output>`. When the PRD
+  or area notes carry `## Repository scope`, each slice names its `**Repos**` with their roles, and a
+  scope repo no slice touches is listed like an uncovered requirement.
 - **Credit** · Adapted from `to-tickets` in `mattpocock/skills` (MIT).
 
 ## [`build-issue`](../src/skills/sdlc/atomic/build-issue)

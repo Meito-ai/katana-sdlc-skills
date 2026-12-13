@@ -25,6 +25,8 @@ tracker writes are the ones for a duplicate: it never closes an item as `wontfix
   **`issue-tracker`**, whose [contract](../issue-tracker/SKILL.md) operations are named below in bold.
   Before step 1, check that each is deployed (`.claude/skills/<name>/` or `.agents/skills/<name>/`);
   when one is missing, stop with `blocked: <name> not installed` and `/setup-katana-skills` to install it.
+- **In a factory repo** (its `AGENTS.md` carries the `<!-- factory-repo:start -->` marker): `resolve-workspace`,
+  checked the same way. Without the marker the run needs no resolver and runs as before.
 - **`bug-intake`, `build-up-spec`, `slice-spec` and `implement-issue`**, the flows it hands off to. The
   route decides which one is needed, so step 3 checks that one.
 
@@ -33,7 +35,8 @@ tracker writes are the ones for a duplicate: it never closes an item as `wontfix
 Every result stays in this conversation, and each skill takes it inline: the request, its origin, its
 sources, the candidates, the area notes, the readiness report and the routing. The run writes no file.
 Wherever passed, `item` is the request, `area-notes` what `survey-area` returned, `knowledge-base` the
-one step 1 located, `verification-map` the pack step 1 resolved, and `label-map` the names `AGENTS.md` / `CLAUDE.md` or the knowledge base give the
+one step 1 located, `verification-map` the pack step 1 resolved, `workspace` what `resolve-workspace`
+returned in step 1, and `label-map` the names `AGENTS.md` / `CLAUDE.md` or the knowledge base give the
 katana labels.
 
 Pass each skill every result this run holds that the skill takes as an input, inline; leave an
@@ -62,6 +65,12 @@ Locate the **knowledge base**: the `Knowledge base:` line in the `## Katana skil
 without one and say so in the report. Resolve the **verification pack** the same way:
 `verification-map` is the `Verification:` line under `### Implementation` in the katana block of
 `AGENTS.md`, else `CLAUDE.md`. When it is unset or `none`, the run holds no pack and runs unchanged.
+
+Resolve the **workspace** only when `AGENTS.md` carries the `<!-- factory-repo:start -->` marker: run
+`resolve-workspace` with `item`, `scope` (the item's `## Repository scope`, else its epic PRD's) and
+`decisions`. On `decision needed`, append `<question> -> <recommended option> (provisional)` and run it
+again; the next flow's gate shows the line to a person. Without the marker, the run holds no
+`workspace` and runs unchanged.
 
 Then **search the tracker** (**Search**, in the `Backlog:` line's target or every target; read where
 [Tracker lines](../issue-tracker/SKILL.md#tracker-lines) says it lives) for open and closed items that
@@ -104,8 +113,8 @@ A route that names a flow needs it deployed: when it is not, stop with `blocked:
 and the line that installs it, `apm install <flow>@katana`.
 
 **A flow.** Run it in this conversation on the item: its identifier, or the request's text.
-`bug-intake`, `build-up-spec` and `slice-spec` take the request, its sources, the decisions and the area
-notes from this conversation, and run no `survey-area` of their own. `slice-spec` takes the epic's
+`bug-intake`, `build-up-spec` and `slice-spec` take the request, its sources, the decisions, the
+`workspace` and the area notes from this conversation, and run no `survey-area` of their own. `slice-spec` takes the epic's
 identifier with it. `implement-issue` starts from the item. The run ends when the flow does.
 
 **The answer step.** When this run has already answered, stop with `blocked: routing loop`, naming

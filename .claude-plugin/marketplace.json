@@ -226,6 +226,17 @@
       }
     },
     {
+      "name": "resolve-workspace",
+      "description": "Resolve the repositories a work item spans from the current repo or its factory repo: identities, roles, local checkouts, instructions, commands, standards, ADRs and verification map. Use before surveying or implementing.",
+      "version": "0.16.5",
+      "source": {
+        "source": "git-subdir",
+        "url": "Meito-ai/katana-sdlc-skills",
+        "path": "src/skills/sdlc/atomic/resolve-workspace",
+        "ref": "v0.16.5"
+      }
+    },
+    {
       "name": "review-change",
       "description": "Review a committed change in one round, each finding confirmed by a fresh-context validator, and write a findings ledger. Use when a branch needs a review or a re-review.",
       "version": "0.16.5",

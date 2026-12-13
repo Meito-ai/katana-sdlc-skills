@@ -56,7 +56,8 @@ Ends with exactly one result, as the last line of its reply.
 
 ### 1. Read
 
-Read the card, the PRD's `## Requirements` (`R1`, `R2`, …) and `## Testing seams`, the children and
+Read the card, the PRD's `## Requirements` (`R1`, `R2`, …), `## Repository scope` and `## Testing seams`
+(the scope from the area notes when the PRD has none), the children and
 what each already covers, the area notes and the decisions. Slice titles use the glossary's vocabulary
 and respect the recorded decisions.
 
@@ -96,6 +97,9 @@ there.
   behaviour. Propose a new seam only when no listed seam reaches it, and say why.
 - **Value test**: `wsjf`'s value test, _if this shipped alone, would someone gain measurable value?_ A
   slice that fails it (prefactoring, an expand or migrate batch, a walking skeleton) is a **task**.
+- **Repos**: only when a `## Repository scope` was read: the repos the slice touches, a subset of its
+  rows. A `target` the slice only relies on is a `dependency` there. Every scope repo appears in at least
+  one slice; one that appears in none is listed below the coverage table, like a requirement.
 - **UI**: whether the slice changes what a person sees or operates (a screen, a form, a visual state):
   `yes`, otherwise `no`. A slice that touches only a service or a script is `no`.
 
@@ -113,6 +117,8 @@ A numbered list of the slices, blockers first. For each:
 - **Seams**: where its tests attach, each new seam marked `(new)` with why no listed seam reaches it.
 - **What it delivers**: the end-to-end behaviour it makes work, the thing to demo when it is done.
 - **Value test**: `passes`, or `task`.
+- **Repos**: with a scope only, each repo with its role, written
+  `**Repos**: shop-web (target), orders-api (target), payments (dependency)`.
 - **UI**: `yes` or `no`, written `UI: yes` or `UI: no`.
 
 Below the list, the coverage table (each requirement, and the slices and existing children that cover
