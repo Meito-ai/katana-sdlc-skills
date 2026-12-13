@@ -41,6 +41,12 @@ Write a report for one committed change. The report records outcomes for the cal
   `<name>@<revision>: <path>` line per code repo a product map spans
   ([pack-contract.md](pack-contract.md#product-maps)). Each is run at exactly that revision from a
   worktree of its own; a repository the map lists with no line is unavailable, and its cases are gaps.
+- **`checkout`** (optional): path of the worktree to verify; default the current repository's root.
+  Every git command, check and the katana block read run there, never in the caller's directory.
+- **`repo`** (optional): the repo's name in a multi-repo work item, stamped as `Repo:`.
+- **`checks`** (optional): the required commands, inline; wins over the `Checks:` line, so a repo
+  with no katana block can be checked.
+- **`mutation`** (optional): the mutation command, inline; wins over the `Mutation:` line.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
@@ -72,7 +78,7 @@ Ends with exactly one result, as the last line of its reply.
   - `unknown participant <name>`: a `participants` name is absent from the pack's `## Repositories`.
   - `unknown feature <id>`: a requested ID in `features` is absent from the pack index.
   - `invalid base <ref>`: the supplied `base` ref does not resolve to a merge-base with HEAD.
-  - `missing Checks line`: no nonempty `Checks:` in combined mode.
+  - `missing Checks line`: no `checks` and no nonempty `Checks:` in combined mode.
   - `uncommitted changes`: working tree is dirty outside caller ports at entry, or HEAD, the
     working tree or a pinned participant changed during verification.
   - `checks report is stale`: E2E-only was given a checks report whose commit differs from HEAD or
@@ -86,7 +92,7 @@ Check required bindings, port collisions and mode. Read the katana `### Implemen
 `AGENTS.md` / `CLAUDE.md`: `Checks:` lists required lint, typecheck, build and test commands,
 `Mutation:` configures mutation testing, `E2E:` configures a scripted scenario run, and
 `Verification:` names the default verification pack directory (see [pack-contract.md](pack-contract.md)).
-An optional setting set to `none` is absent. Only combined mode requires `Checks:`.
+An optional setting set to `none` is absent. Only combined mode requires `Checks:` or `checks`.
 
 In `features-only` mode, follow [features.md](features.md) directly and skip Steps 2 and 3.
 
@@ -95,10 +101,10 @@ Require clean `git status --porcelain` apart from passed file and directory port
 
 ### 2. Scripted checks and mutation
 
-In combined mode, run the required commands in order from the repo root. With `checks-report`,
+In combined mode, run the required commands in order from the root of `checkout`. With `checks-report`,
 pass the exact commands as a JSON array on stdin to
-`node <skill-dir>/scripts/check-plan.mjs --previous <checks-report>`, where `<skill-dir>` is this
-skill's directory. Keep rows containing `exit` (including failures), and run each command whose row
+`node <skill-dir>/scripts/check-plan.mjs --previous <checks-report> [--repo <repo>]` from `checkout`,
+where `<skill-dir>` is this skill's directory. Keep rows containing `exit` (including failures), and run each command whose row
 only contains `command`. Copy the failure details for reused failures. Ignore the prior results
 if the input cannot be read. Record exit and output for each failure, timeout or missing executable.
 Keep going through the required checks unless the checkout changes. If tooling left changes, report
@@ -124,6 +130,8 @@ Write the report and finish with `done: <output>`.
 Commit: <full sha of HEAD>
 Branch: <branch name, or detached>
 Base:   <base ref>
+Repo: <repo, only when passed>
+Worktree: <absolute path where the commands ran>
 
 ## Checks
 | Command | Exit | Result |
@@ -158,5 +166,6 @@ pack header, single-table `## Evidence`, and row traceability rules in [evidence
 Without a pack, keep the no-pack report format unchanged.
 
 Write one command per row, escape literal pipes as `\|`, and omit the failures subsection when empty.
+Across repos, the caller joins the reports into one build handoff per [handoff.md](handoff.md).
 Without configured mutation use `Surviving mutants: not recorded`. With failed mutation execution
 record the exit code and diagnostic in its section. Use the full commit stamp above all results.

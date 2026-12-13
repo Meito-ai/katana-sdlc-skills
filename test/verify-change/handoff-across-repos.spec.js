@@ -267,3 +267,36 @@ describe('check-plan.mjs --repo: a report from another repo is never reused', ()
     });
   });
 });
+
+describe('handoff.md documents the format handoff.mjs writes and reads', () => {
+  test('the documented example parses, with the same tables compose writes', async () => {
+    const { parseHandoff } = await import(new URL('handoff.mjs', SCRIPTS).href);
+    const doc = readFileSync(new URL('../handoff.md', SCRIPTS), 'utf8');
+    const example = /```markdown\n([\s\S]*?)\n```/.exec(doc)[1];
+    const parsed = parseHandoff(example);
+    assert.equal(parsed.outcome, 'pass');
+    assert.deepEqual(parsed.changed.map((row) => [row.repo, row.status, row.mutation]), [['shop-web', 'pass', 'not configured']]);
+    assert.deepEqual(parsed.unchanged.map((row) => row.repo), ['payments', 'ledger']);
+    assert.deepEqual(parsed.checks, [{ repo: 'shop-web', command: 'npm test', exit: 0, result: 'pass' }]);
+    withBuilt((t) => {
+      const headers = (markdown) => markdown.split('\n').filter((line) => /^\| Repo \|/.test(line));
+      assert.deepEqual(headers(example), headers(compose(t, checkBoth(t)).text));
+    });
+  });
+});
+
+describe('build and check reports carry the stamps the handoff reads (AC5)', () => {
+  const skill = (name) => readFileSync(new URL(`../../${name}/SKILL.md`, SCRIPTS), 'utf8');
+
+  test('verify-change\'s report template stamps Repo: and Worktree:, and both skills take checkout and repo', () => {
+    const verify = skill('verify-change');
+    const template = /```\n(# Verification report[\s\S]*?)```/.exec(verify)[1];
+    assert.match(template, /^Repo: /m);
+    assert.match(template, /^Worktree: /m);
+    for (const name of ['verify-change', 'build-issue']) {
+      const inputs = skill(name).split(/^## /m).find((section) => section.startsWith('Inputs\n'));
+      for (const input of ['checkout', 'repo']) assert.match(inputs, new RegExp(`^- \\*\\*\`${input}\`\\*\\* \\(optional\\)`, 'm'), `${name}: ${input}`);
+    }
+    assert.match(skill('build-issue'), /`Worktree: <checkout path>`/);
+  });
+});

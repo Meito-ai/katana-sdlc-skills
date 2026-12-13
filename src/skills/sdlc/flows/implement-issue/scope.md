@@ -25,5 +25,5 @@ Applies at the start of step 3, before any branch logic, when `AGENTS.md` carrie
    then **Update an item**; offline, keep it in context for the PR), rerun the check until it exits 0,
    and only then choose the branch.
 
-Pass `workspace` to `draft-design` in step 5. Steps 3 onwards branch, build, check and open the PR in
-the current repo only; other repos' checkouts stay untouched.
+Pass `workspace` to `draft-design` in step 5, then branch, build and check each target per
+[targets.md](targets.md).
