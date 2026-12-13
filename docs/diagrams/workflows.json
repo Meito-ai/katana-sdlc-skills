@@ -141,7 +141,7 @@
     "title": "Katana workflow map",
     "summary": "PO = Product Owner   •   PD = Product Designer   •   Delegates may act for the named roles at the spec, UX design and tech design gates.",
     "width": 2400,
-    "height": 2776,
+    "height": 2956,
     "panels": [
       {
         "heading": "intake",
@@ -337,6 +337,19 @@
         "notes": [
           [18, 157, "Failed proof? Correct the draft at most three times. Rejected or exhausted → keep reports, evidence and draft patch; install nothing."]
         ]
+      },
+      {
+        "heading": "Map audit",
+        "hint": "Scheduled or on-demand audit • The caller owns cadence, retries, pushing, PRs and bug reports. Product code and tests stay untouched.",
+        "bounds": [12, 2720, 2376, 146],
+        "steps": [
+          [18, 56, 330, "check", "CI, cron, stage or person", "Clean checkout, credentials set"],
+          [388, 56, 420, "atomic", "maintain-verification-map", "Index, source review, churn sweep"],
+          [868, 56, 400, "atomic", "verify-change (features-only)", "Drive every in-scope case"],
+          [1328, 56, 330, "check", "Drift or regression?", "Repair only the pack"],
+          [1718, 56, 638, "outcome", "Clean • changed • blocked", "No commit • one proved pack-only commit • report only"]
+        ],
+        "arrows": ["M354 88 H381", "M814 88 H861", "M1274 88 H1321", "M1664 88 H1711"]
       }
     ],
     "arrows": ["M1416 314 V394 H400 V448", "M1200 394 V448", "M1416 394 H2000 V448", "M400 1040 V1064 H1200 V1087", "M2000 1040 V1064 H1200 V1087", "M1200 1040 V1087", "M1856 1240 V1258 H188 V1503", "M1160 1258 V1273", "M195 2264 V2293"],
@@ -344,8 +357,8 @@
       [24, 434, "Feature or direct idea"],
       [824, 434, "Bug or direct report"],
       [1624, 434, "Large epic or direct slicing request"],
-      [12, 2722, "Direct entry to a spec flow runs survey-area only when needed. A corrected provisional kind can transfer between feature and bug flows once."],
-      [12, 2753, "External orchestrators own gates, retries and tracker access. Atomic skills return done, decision needed or blocked. Pass answers through decisions."]
+      [12, 2902, "Direct entry to a spec flow runs survey-area only when needed. A corrected provisional kind can transfer between feature and bug flows once."],
+      [12, 2933, "External orchestrators own gates, retries and tracker access. Atomic skills return done, decision needed or blocked. Pass answers through decisions."]
     ]
   }
 }

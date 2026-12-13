@@ -26,7 +26,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 
 - [Survey](#survey-area) · [Triage](#triage-request) · [Reproduce](#reproduce-bug) · [Check readiness](#check-ready)
 - [Draft spec](#draft-spec) · [Assess design](#triage-tech-design) · [Draft design](#draft-design) · [Frame outcomes](#outcome-framing) · [Rank](#wsjf) · [Slice](#draft-slices)
-- [Build](#build-issue) · [Verify](#verify-change) · [Review](#review-change) · [Address findings](#address-findings)
+- [Build](#build-issue) · [Verify](#verify-change) · [Maintain the map](#maintain-verification-map) · [Review](#review-change) · [Address findings](#address-findings)
 - [Open a PR](#open-pr) · [Add a visual](#visual-pr)
 
 <!-- atomic-contracts:start -->
@@ -276,6 +276,40 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Blocked** · Missing bindings, colliding ports, `invalid mode`, `unknown feature <id>`,
   `invalid base <ref>`, `missing Checks line` in combined mode, `uncommitted changes` or an E2E-only
   `checks report is stale`.
+
+## [`maintain-verification-map`](../src/skills/sdlc/atomic/maintain-verification-map)
+<!-- stamp: b8e2c9e43c22 -->
+
+- **Inputs** · All optional. `verification-map` names the pack directory and wins over the
+  `Verification:` line under `### Implementation` in the katana block of `AGENTS.md` /
+  `CLAUDE.md`. `surfaces` takes comma-separated surface names or `all` (default); a filtered run
+  states its scope and makes no claim about other surfaces. `base` sets where the churn sweep for
+  unmapped journeys starts, through its merge base with HEAD, defaulting to the last commit that
+  touched the pack. Run it on a clean checkout of the branch the repair should land on.
+- **What it does** · Checks the index with the same checker as `verify-change`, reviews every
+  in-scope feature against the source (one read-only worker per feature when the harness has
+  sub-agents, sequentially otherwise, with the same coverage), sweeps recent changes for user
+  journeys no case covers, then drives every in-scope case through `verify-change`
+  `mode=features-only`. Documentation and harness drift is repaired in a detached candidate
+  worktree under `$TMPDIR`, scope-checked to the pack, rechecked live and fast-forwarded onto the
+  current branch as one commit. Behaviour that contradicts an expectation is a suspected regression:
+  reported with its evidence, never repaired. Only a tracked decision record in the repository can
+  authorize a new expectation. It never edits product code or product tests, never pushes and never
+  opens a PR.
+- **Output** · The report returns inline, and also at an optional `output` path outside the pack
+  on `done`. It holds `Outcome:`, the pinned `Commit:`, `Repair:` (the landed SHA or `none`), the
+  scope, a row per in-scope feature (source assessment with references, live result per case, route
+  attempted, missing prerequisites, artifacts), drift, unmapped journeys with their source entry
+  point and proposed case, suspected regressions with evidence, and the live-pass and recheck report
+  paths. `done` (or `done: <output>`) carries `Outcome: clean` (complete coverage, nothing to
+  repair, no commit) or `Outcome: changed` (one proved pack-only commit). No decision result.
+- **Blocked** · With the report and no repair commit: `missing verification-map`,
+  `missing verify-change`, `uncommitted changes`, `unknown surface <name>`, `no features in scope`,
+  `invalid base <ref>`, `output overwrites verification-map`, `suspected regression`,
+  `repair escapes verification-map`, `repair not proved`, `incomplete coverage`, `checkout changed`
+  or `live pass blocked: <reason>`. The first that applies is the result line; the report lists the rest.
+- **Dependencies and credit** · Needs `verify-change`. Adapted from `maintain-verification-skill`
+  in `cursor/plugins` (MIT).
 
 ## [`review-change`](../src/skills/sdlc/atomic/review-change)
 <!-- stamp: 8b290901500b -->

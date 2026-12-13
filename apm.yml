@@ -62,6 +62,7 @@ devDependencies:
     - ./src/skills/sdlc/atomic/outcome-framing
     - ./src/skills/sdlc/atomic/wsjf
     - ./src/skills/sdlc/atomic/verify-change
+    - ./src/skills/sdlc/atomic/maintain-verification-map
     - ./src/skills/sdlc/atomic/review-change
     - ./src/skills/sdlc/atomic/address-findings
     - ./src/skills/sdlc/atomic/check-ready

@@ -18,6 +18,7 @@ import {
 } from './assertions.js';
 import { EXTENDED_ATOMIC_SCENARIOS } from './scenarios/extended-atomic.js';
 import { DIAGNOSTIC_SCENARIOS, JOURNEY_SCENARIOS } from './scenarios/journeys.js';
+import { MAINTAIN_VERIFICATION_MAP_SCENARIOS } from './scenarios/maintain-verification-map.js';
 import { initTempGitRepo } from './workspace.js';
 
 const FIXTURES = {
@@ -2135,6 +2136,7 @@ function decorateCoreScenario(scenario) {
 export const SCENARIOS = [
   ...CORE_SCENARIOS.map(decorateCoreScenario),
   ...EXTENDED_ATOMIC_SCENARIOS,
+  ...MAINTAIN_VERIFICATION_MAP_SCENARIOS,
   ...JOURNEY_SCENARIOS,
   ...DIAGNOSTIC_SCENARIOS,
 ];
