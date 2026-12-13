@@ -23,10 +23,10 @@ function withScenarioWorkspace(id, fn) {
   }
 }
 
-describe('MEI-284: complete 16-skill coverage, metadata, and dependency graph', () => {
+describe('MEI-284: complete atomic-skill coverage, metadata, and dependency graph', () => {
   test('every published atomic skill has mandatory behavioral coverage and all 3 journeys exist', () => {
     const publishedAtomic = readdirSync(join(REPO_ROOT, 'src/skills/sdlc/atomic')).sort();
-    assert.equal(publishedAtomic.length, 16, 'expected 16 published atomic skills');
+    assert.equal(publishedAtomic.length, 17, 'expected 17 published atomic skills');
 
     const mandatoryAtomic = SCENARIOS.filter((s) => s.suite === 'mandatory' && s.kind === 'atomic');
     const coveredSkills = new Set(mandatoryAtomic.map((s) => s.skill));

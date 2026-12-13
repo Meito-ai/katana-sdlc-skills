@@ -11,6 +11,7 @@ Read this in step 1. Every skill comes from `Meito-ai/katana-sdlc-skills` at `sr
 | `issue-tracker` | `sdlc/adapters/issue-tracker` | the tracker line, and where the tracker lines live | always |
 | `wsjf` | `sdlc/atomic/wsjf` | the default comparison scope, which the flows that call it read; it works only on the files they pass it | always |
 | `verify-change` | `sdlc/atomic/verify-change` | the checks, e2e and mutation lines it reads from the block | always |
+| `maintain-verification-map` | `sdlc/atomic/maintain-verification-map` | none: it reads the verification line from the block, or takes the pack path, surfaces, base and, from a factory repo, the child repo from its caller; needs `verify-change` | always |
 | `review-change` | `sdlc/atomic/review-change` | none: it takes the standards, ADR and verification pack paths as inputs from its caller | always |
 | `address-findings` | `sdlc/atomic/address-findings` | none: it takes the ledger, the checks and the standards and ADR paths as inputs from its caller; reads `review-change`'s ledger | always |
 | `check-ready` | `sdlc/atomic/check-ready` | none: it takes the item, its PRD, its blockers and, for a bug, its decisions, area notes and reproduction as inputs from its caller | always |
@@ -41,7 +42,7 @@ Picking `build-up-spec` also picks `tech-design`, `triage-tech-design`, `draft-d
 `slice-spec`. Picking `slice-spec` also picks `tech-design`, `survey-area`, `draft-slices`, `draft-spec` and `wsjf`.
 Picking `bug-intake` also picks `survey-area`, `reproduce-bug`, `draft-spec`, `wsjf` and `check-ready`. Picking `intake` also picks `survey-area`, `check-ready`, `triage-request`, `bug-intake`, `build-up-spec`,
 `slice-spec` and `implement-issue`, and so what those pick. Picking `implement-issue` also picks `check-ready`, `triage-tech-design`,
-`draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings` and `open-pr`. Picking
+`draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings` and `open-pr`. Picking `maintain-verification-map` also picks `verify-change`. Picking
 `draft-spec` also picks `draft-design`; picking `address-findings` or `open-pr`
 also picks `review-change`. Picking `create-verification-map` also picks `verify-change`. Picking any of `build-up-spec`, `slice-spec`, `bug-intake`, `intake` and
 `implement-issue` also picks `issue-tracker`. A skill that a picked skill needs stays picked: when the

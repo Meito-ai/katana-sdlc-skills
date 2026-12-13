@@ -25,6 +25,7 @@ Your runner supplies these bindings. The skills won't infer them from a director
 | `reproduce-bug` | Pass `restatement`, any `area-notes` and the same optional `verification-map`. With a pack it drives the matching mapped journey and reports the result or exact blocker after teardown. |
 | `build-issue` | Pass `issue`, `checks`, any approved `design` and the optional `verification-map`. With a pack it commits the feature file and index updates separately before its final checks. Use the build report inline or write it when handing it to the scripted check stage. |
 | `verify-change` | In the implementer worker, pass the build report as `checks-report`, set `output` and omit evidence. In the verifier, pass the scripted report as `checks-report`, set `mode=e2e-only` and bind `base`, `criteria`, optional `approvals` (the approved issue, PRD and ADRs that may authorize a changed map expectation), optional `verification-map`, `output` and `evidence` (criteria plus diff-affected verification-pack journeys from the base and HEAD maps go into `## Evidence`). For a ticketless feature run against a verification pack, pass `mode=features-only`, `features` (IDs or `all`), optional `verification-map`, `output` and `evidence`. |
+| `maintain-verification-map` | On a clean checkout of the branch a repair should land on, pass optional `verification-map`, `surfaces` and `base`. From a factory repo, also pass the child as `repo` (and optionally `ref` and `branch`). Read `Outcome:` and `Repair:` from the inline report, or pass `output` for a copy. See [Scheduled verification map maintenance](#scheduled-verification-map-maintenance). |
 | `review-change` | Pass `base`, the final `verification` report, `issue`, any `contracts` and the optional `verification-map`, which the Standards axis treats as a standard. Set separate `output` and `coverage` paths and save them with the reviewed SHA. |
 
 During specification, a `routine` verdict lets `draft-spec` draft through its `design`
@@ -135,6 +136,42 @@ a completed step only if its inputs and commit still match. A skill asking for a
 must run again with the answer. `build-issue` can resume from its commits. Regenerate missing
 area notes, model reports and verification evidence as needed. A stale verification stamp
 blocks review, and a malformed ledger must be restored before proceeding.
+
+## Scheduled verification map maintenance
+
+`maintain-verification-map` audits a verification pack for drift that happened outside Katana:
+changes merged without a pack update, renamed entry points, a runbook that no longer launches the
+product, journeys no case covers. It ships no scheduler and no wrapper flow. Your CI job, cron entry
+or factory stage owns the cadence, retries, escalation and publication. The same call works when a
+person runs it directly.
+
+1. **Prepare.** Check out the branch to audit in a fresh clean checkout, usually a maintenance branch
+   cut from the default branch. Provide the pack's prerequisites and named credential sources in the
+   environment, as the runbook lists them. A missing credential is a gap, and a gap blocks the run.
+2. **Call.** Invoke the skill with the bindings you need. Omit `surfaces` for a whole-repository claim.
+   Pass `surfaces` to split a slow surface into its own job. Keep the last line and the report.
+3. **Route on the last line and `Outcome:`.**
+
+**From a factory repo.** The packs live in the child repos, so the stage calls the skill once per child
+listed under `## Other Repos`, passing it as `repo`. The audit fetches the child, runs on its remote
+default branch (or `ref`) in a detached worktree of its own, and leaves the child's checkouts alone,
+uncommitted work included. A repair lands as a new branch in the child (`branch`, by default
+`verification-map-audit-<short sha>`), and the report names it under `Branch:`. Push that branch and
+open the PR in the child repo. Called from the factory repo without `repo`, the skill ends
+`blocked: missing repo`, and its report lists each recorded child with the `repo` path to pass and
+whether it has a pack, so a person or a script can pick and call again.
+
+
+| Result | Meaning | Caller action |
+| --- | --- | --- |
+| `done` with `Outcome: clean` | Every in-scope case held its expectation and nothing needed repair. | Record the coverage. There is no commit. |
+| `done` with `Outcome: changed` | One pack-only commit (`Repair:`) is on the checked-out branch, or on the new child branch (`Branch:`) with `repo`, proved live at that commit. | Push the branch and open a PR for review, or discard it. The skill never pushes. |
+| `blocked: <reason>` | A suspected regression, a repair that escaped the pack or could not be proved, incomplete coverage, or an unsafe checkout. | Keep the report and its evidence paths. File a bug for a suspected regression, or fix the environment and rerun. There is no repair commit. |
+
+A suspected regression is product behaviour that contradicts an expectation in the pack with no
+tracked decision record authorizing the change. The skill keeps the expectation, so the next run
+reports it again until the product or an approved decision settles it. Evidence and live-pass reports
+sit under the run's `$TMPDIR`. Copy them to durable storage before the worker is discarded.
 
 ## Warp build and verification stages
 

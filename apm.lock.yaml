@@ -507,6 +507,50 @@ dependencies:
   local_path: ./src/skills/sdlc/adapters/issue-tracker
   content_hash: sha256:871bbe9f3bb5ddc960354fd102faa28d7a96cb552da46d33eb98f904cc770547
   is_dev: true
+- repo_url: _local/maintain-verification-map
+  name: maintain-verification-map
+  version: unknown
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/maintain-verification-map
+  - .agents/skills/maintain-verification-map/LICENSE-cursor-plugins
+  - .agents/skills/maintain-verification-map/SKILL.md
+  - .agents/skills/maintain-verification-map/child-repo.md
+  - .agents/skills/maintain-verification-map/pack-contract.md
+  - .agents/skills/maintain-verification-map/report.md
+  - .agents/skills/maintain-verification-map/scripts/audit-plan.mjs
+  - .agents/skills/maintain-verification-map/scripts/check-pack-index.mjs
+  - .agents/skills/maintain-verification-map/source-review.md
+  - .claude/skills/maintain-verification-map
+  - .claude/skills/maintain-verification-map/LICENSE-cursor-plugins
+  - .claude/skills/maintain-verification-map/SKILL.md
+  - .claude/skills/maintain-verification-map/child-repo.md
+  - .claude/skills/maintain-verification-map/pack-contract.md
+  - .claude/skills/maintain-verification-map/report.md
+  - .claude/skills/maintain-verification-map/scripts/audit-plan.mjs
+  - .claude/skills/maintain-verification-map/scripts/check-pack-index.mjs
+  - .claude/skills/maintain-verification-map/source-review.md
+  deployed_file_hashes:
+    .agents/skills/maintain-verification-map/LICENSE-cursor-plugins: sha256:7597d7bc7156338d35c4ca515cea2d63cf2d1380d75709b1640cfb0d53d41aa3
+    .agents/skills/maintain-verification-map/SKILL.md: sha256:0e7fd78232251d7c7360faa6ba6a84ad068298b0c0a97403d4392135e52f5495
+    .agents/skills/maintain-verification-map/child-repo.md: sha256:6422c1d0103d6052a625fdaab9b47691dd9283c3c8725313dc9f9b3fc94a7bed
+    .agents/skills/maintain-verification-map/pack-contract.md: sha256:9cc6f1c915835d838242adbb716ff290d8ca1223b59231c9a03c42f5d07684af
+    .agents/skills/maintain-verification-map/report.md: sha256:bdb14fcead43d8532f05dd81559cc6cf7477a90aa625bdc3a11f535171b2e2f4
+    .agents/skills/maintain-verification-map/scripts/audit-plan.mjs: sha256:cf1e298e521b1f2b62d4d5db41e9a4b9cdacb9b0929c7e294e23fa384406070c
+    .agents/skills/maintain-verification-map/scripts/check-pack-index.mjs: sha256:ae136e1dd471a6f1d0e8539edf7879138c8a7dbb66cc3ab6c50244d56de1385a
+    .agents/skills/maintain-verification-map/source-review.md: sha256:e805757eb0756993c975b9d6bbc28b998d61471a16932f30bf7afbb2562c2d64
+    .claude/skills/maintain-verification-map/LICENSE-cursor-plugins: sha256:7597d7bc7156338d35c4ca515cea2d63cf2d1380d75709b1640cfb0d53d41aa3
+    .claude/skills/maintain-verification-map/SKILL.md: sha256:0e7fd78232251d7c7360faa6ba6a84ad068298b0c0a97403d4392135e52f5495
+    .claude/skills/maintain-verification-map/child-repo.md: sha256:6422c1d0103d6052a625fdaab9b47691dd9283c3c8725313dc9f9b3fc94a7bed
+    .claude/skills/maintain-verification-map/pack-contract.md: sha256:9cc6f1c915835d838242adbb716ff290d8ca1223b59231c9a03c42f5d07684af
+    .claude/skills/maintain-verification-map/report.md: sha256:bdb14fcead43d8532f05dd81559cc6cf7477a90aa625bdc3a11f535171b2e2f4
+    .claude/skills/maintain-verification-map/scripts/audit-plan.mjs: sha256:cf1e298e521b1f2b62d4d5db41e9a4b9cdacb9b0929c7e294e23fa384406070c
+    .claude/skills/maintain-verification-map/scripts/check-pack-index.mjs: sha256:ae136e1dd471a6f1d0e8539edf7879138c8a7dbb66cc3ab6c50244d56de1385a
+    .claude/skills/maintain-verification-map/source-review.md: sha256:e805757eb0756993c975b9d6bbc28b998d61471a16932f30bf7afbb2562c2d64
+  source: local
+  local_path: ./src/skills/sdlc/atomic/maintain-verification-map
+  content_hash: sha256:f5917f50992d070bdbc885962e66eddcbbfbbe87f54ac36e4bfdf29ae19d428e
+  is_dev: true
 - repo_url: _local/open-pr
   name: open-pr
   version: unknown
@@ -796,7 +840,7 @@ dependencies:
     .agents/skills/setup-katana-skills/agents-block.md: sha256:0693e00a01eb67147d19e1d0f66b029c28fbdaa3658413156d7509d11d9ed2d5
     .agents/skills/setup-katana-skills/bare-clone.md: sha256:9ced521539d6fed3fc2bee5e7076a935e1a44528d3b3548c93c6707e1497498d
     .agents/skills/setup-katana-skills/migrations.md: sha256:a4cf2a6d4197f44ea0274f1dc8f0452a246ec48de66194291d1745ba0e2a1bf7
-    .agents/skills/setup-katana-skills/skills.md: sha256:bdaefbb6b7ddd16ab2af287938749d99b8553fa185c4df47bd210192d096e0c5
+    .agents/skills/setup-katana-skills/skills.md: sha256:70c47cdc9092c4e30c64ca753984c5963a5a5f8c09646a403830a8f4c9276b74
     .agents/skills/setup-katana-skills/tracker.md: sha256:8ed2d979bfed973f4a95b54a024607fcbac60cb46d8257239b790c8fd352dbd2
     .agents/skills/setup-katana-skills/upstream-pins.md: sha256:56db210c11439a511f758a09794752e5dcc02b891c6c3f44b9f04d0c7f2546c5
     .agents/skills/setup-katana-skills/visual-pr.md: sha256:36f800a42c0fb45c15d5014417b3e3591189b67565c6c427ad96c873d4092859
@@ -804,13 +848,13 @@ dependencies:
     .claude/skills/setup-katana-skills/agents-block.md: sha256:0693e00a01eb67147d19e1d0f66b029c28fbdaa3658413156d7509d11d9ed2d5
     .claude/skills/setup-katana-skills/bare-clone.md: sha256:9ced521539d6fed3fc2bee5e7076a935e1a44528d3b3548c93c6707e1497498d
     .claude/skills/setup-katana-skills/migrations.md: sha256:a4cf2a6d4197f44ea0274f1dc8f0452a246ec48de66194291d1745ba0e2a1bf7
-    .claude/skills/setup-katana-skills/skills.md: sha256:bdaefbb6b7ddd16ab2af287938749d99b8553fa185c4df47bd210192d096e0c5
+    .claude/skills/setup-katana-skills/skills.md: sha256:70c47cdc9092c4e30c64ca753984c5963a5a5f8c09646a403830a8f4c9276b74
     .claude/skills/setup-katana-skills/tracker.md: sha256:8ed2d979bfed973f4a95b54a024607fcbac60cb46d8257239b790c8fd352dbd2
     .claude/skills/setup-katana-skills/upstream-pins.md: sha256:56db210c11439a511f758a09794752e5dcc02b891c6c3f44b9f04d0c7f2546c5
     .claude/skills/setup-katana-skills/visual-pr.md: sha256:36f800a42c0fb45c15d5014417b3e3591189b67565c6c427ad96c873d4092859
   source: local
   local_path: ./src/skills/setup-katana-skills
-  content_hash: sha256:86f79e62bfc95ddf243639a2080f1060bff063dd14c486ead8ca8089b06ada92
+  content_hash: sha256:b977dd94184aef3ba1dcc116f93c33346be1f2016c9a20daca8ca5d82814c8f2
   is_dev: true
 - repo_url: _local/slice-spec
   name: slice-spec
@@ -2644,6 +2688,87 @@ deployments:
   content_hash: sha256:b5c55c36916c15707dd6fc581f126277628b7e6c309f372f557b7cdefbe0ec92
 - kind: project-relative
   target: agent-skills
+  value: .agents/skills/maintain-verification-map
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/maintain-verification-map
+  active_owner: ./src/skills/sdlc/atomic/maintain-verification-map
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/maintain-verification-map/LICENSE-cursor-plugins
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/maintain-verification-map
+  active_owner: ./src/skills/sdlc/atomic/maintain-verification-map
+  content_hash: sha256:7597d7bc7156338d35c4ca515cea2d63cf2d1380d75709b1640cfb0d53d41aa3
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/maintain-verification-map/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/maintain-verification-map
+  active_owner: ./src/skills/sdlc/atomic/maintain-verification-map
+  content_hash: sha256:0e7fd78232251d7c7360faa6ba6a84ad068298b0c0a97403d4392135e52f5495
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/maintain-verification-map/child-repo.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/maintain-verification-map
+  active_owner: ./src/skills/sdlc/atomic/maintain-verification-map
+  content_hash: sha256:6422c1d0103d6052a625fdaab9b47691dd9283c3c8725313dc9f9b3fc94a7bed
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/maintain-verification-map/pack-contract.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/maintain-verification-map
+  active_owner: ./src/skills/sdlc/atomic/maintain-verification-map
+  content_hash: sha256:9cc6f1c915835d838242adbb716ff290d8ca1223b59231c9a03c42f5d07684af
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/maintain-verification-map/report.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/maintain-verification-map
+  active_owner: ./src/skills/sdlc/atomic/maintain-verification-map
+  content_hash: sha256:bdb14fcead43d8532f05dd81559cc6cf7477a90aa625bdc3a11f535171b2e2f4
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/maintain-verification-map/scripts/audit-plan.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/maintain-verification-map
+  active_owner: ./src/skills/sdlc/atomic/maintain-verification-map
+  content_hash: sha256:cf1e298e521b1f2b62d4d5db41e9a4b9cdacb9b0929c7e294e23fa384406070c
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/maintain-verification-map/scripts/check-pack-index.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/maintain-verification-map
+  active_owner: ./src/skills/sdlc/atomic/maintain-verification-map
+  content_hash: sha256:ae136e1dd471a6f1d0e8539edf7879138c8a7dbb66cc3ab6c50244d56de1385a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/maintain-verification-map/source-review.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/maintain-verification-map
+  active_owner: ./src/skills/sdlc/atomic/maintain-verification-map
+  content_hash: sha256:e805757eb0756993c975b9d6bbc28b998d61471a16932f30bf7afbb2562c2d64
+- kind: project-relative
+  target: agent-skills
   value: .agents/skills/open-pr
   runtime: null
   scope: project
@@ -3298,7 +3423,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:bdaefbb6b7ddd16ab2af287938749d99b8553fa185c4df47bd210192d096e0c5
+  content_hash: sha256:70c47cdc9092c4e30c64ca753984c5963a5a5f8c09646a403830a8f4c9276b74
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/setup-katana-skills/tracker.md
@@ -4885,6 +5010,87 @@ deployments:
   content_hash: sha256:b5c55c36916c15707dd6fc581f126277628b7e6c309f372f557b7cdefbe0ec92
 - kind: project-relative
   target: claude
+  value: .claude/skills/maintain-verification-map
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/maintain-verification-map
+  active_owner: ./src/skills/sdlc/atomic/maintain-verification-map
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/maintain-verification-map/LICENSE-cursor-plugins
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/maintain-verification-map
+  active_owner: ./src/skills/sdlc/atomic/maintain-verification-map
+  content_hash: sha256:7597d7bc7156338d35c4ca515cea2d63cf2d1380d75709b1640cfb0d53d41aa3
+- kind: project-relative
+  target: claude
+  value: .claude/skills/maintain-verification-map/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/maintain-verification-map
+  active_owner: ./src/skills/sdlc/atomic/maintain-verification-map
+  content_hash: sha256:0e7fd78232251d7c7360faa6ba6a84ad068298b0c0a97403d4392135e52f5495
+- kind: project-relative
+  target: claude
+  value: .claude/skills/maintain-verification-map/child-repo.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/maintain-verification-map
+  active_owner: ./src/skills/sdlc/atomic/maintain-verification-map
+  content_hash: sha256:6422c1d0103d6052a625fdaab9b47691dd9283c3c8725313dc9f9b3fc94a7bed
+- kind: project-relative
+  target: claude
+  value: .claude/skills/maintain-verification-map/pack-contract.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/maintain-verification-map
+  active_owner: ./src/skills/sdlc/atomic/maintain-verification-map
+  content_hash: sha256:9cc6f1c915835d838242adbb716ff290d8ca1223b59231c9a03c42f5d07684af
+- kind: project-relative
+  target: claude
+  value: .claude/skills/maintain-verification-map/report.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/maintain-verification-map
+  active_owner: ./src/skills/sdlc/atomic/maintain-verification-map
+  content_hash: sha256:bdb14fcead43d8532f05dd81559cc6cf7477a90aa625bdc3a11f535171b2e2f4
+- kind: project-relative
+  target: claude
+  value: .claude/skills/maintain-verification-map/scripts/audit-plan.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/maintain-verification-map
+  active_owner: ./src/skills/sdlc/atomic/maintain-verification-map
+  content_hash: sha256:cf1e298e521b1f2b62d4d5db41e9a4b9cdacb9b0929c7e294e23fa384406070c
+- kind: project-relative
+  target: claude
+  value: .claude/skills/maintain-verification-map/scripts/check-pack-index.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/maintain-verification-map
+  active_owner: ./src/skills/sdlc/atomic/maintain-verification-map
+  content_hash: sha256:ae136e1dd471a6f1d0e8539edf7879138c8a7dbb66cc3ab6c50244d56de1385a
+- kind: project-relative
+  target: claude
+  value: .claude/skills/maintain-verification-map/source-review.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/maintain-verification-map
+  active_owner: ./src/skills/sdlc/atomic/maintain-verification-map
+  content_hash: sha256:e805757eb0756993c975b9d6bbc28b998d61471a16932f30bf7afbb2562c2d64
+- kind: project-relative
+  target: claude
   value: .claude/skills/open-pr
   runtime: null
   scope: project
@@ -5539,7 +5745,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:bdaefbb6b7ddd16ab2af287938749d99b8553fa185c4df47bd210192d096e0c5
+  content_hash: sha256:70c47cdc9092c4e30c64ca753984c5963a5a5f8c09646a403830a8f4c9276b74
 - kind: project-relative
   target: claude
   value: .claude/skills/setup-katana-skills/tracker.md

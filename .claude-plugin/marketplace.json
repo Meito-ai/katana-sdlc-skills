@@ -171,6 +171,17 @@
       }
     },
     {
+      "name": "maintain-verification-map",
+      "description": "Audit a verification pack against the source and the running product, report drift, unmapped journeys and suspected regressions, and commit proven pack-only repairs. Use when a verification pack needs an audit.",
+      "version": "0.16.4",
+      "source": {
+        "source": "git-subdir",
+        "url": "Meito-ai/katana-sdlc-skills",
+        "path": "src/skills/sdlc/atomic/maintain-verification-map",
+        "ref": "v0.16.4"
+      }
+    },
+    {
       "name": "open-pr",
       "description": "Push a branch and open or refresh its PR or GitLab merge request, describing it from the review ledger and verification report. Use when a verified, reviewed branch is ready for review.",
       "version": "0.16.4",
