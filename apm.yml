@@ -75,6 +75,7 @@ devDependencies:
     - ./src/skills/sdlc/atomic/reproduce-bug
     - ./src/skills/sdlc/atomic/draft-spec
     - ./src/skills/sdlc/atomic/draft-slices
+    - ./src/skills/sdlc/atomic/resolve-workspace
     - ./src/skills/sdlc/flows/build-up-spec
     - ./src/skills/sdlc/flows/tech-design
     - ./src/skills/sdlc/flows/slice-spec

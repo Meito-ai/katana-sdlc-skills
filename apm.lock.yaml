@@ -720,6 +720,30 @@ dependencies:
   local_path: ./src/skills/sdlc/atomic/reproduce-bug
   content_hash: sha256:2d7a80e474415b4f63fbc74c3c76f068630332b4a7df815aaa7f1ac06df1c7c5
   is_dev: true
+- repo_url: _local/resolve-workspace
+  name: resolve-workspace
+  version: unknown
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/resolve-workspace
+  - .agents/skills/resolve-workspace/SKILL.md
+  - .agents/skills/resolve-workspace/bindings.md
+  - .agents/skills/resolve-workspace/scripts/inventory.mjs
+  - .claude/skills/resolve-workspace
+  - .claude/skills/resolve-workspace/SKILL.md
+  - .claude/skills/resolve-workspace/bindings.md
+  - .claude/skills/resolve-workspace/scripts/inventory.mjs
+  deployed_file_hashes:
+    .agents/skills/resolve-workspace/SKILL.md: sha256:d50af7695ad5c9236f3a563dd17cac9031287a78c6ca8f77a5a5dcde815b93b4
+    .agents/skills/resolve-workspace/bindings.md: sha256:388037201a271a5d0be2da61fe14c554024919ba4053b844314883f83f6e521d
+    .agents/skills/resolve-workspace/scripts/inventory.mjs: sha256:a8afca7dd7148e1a5c449fa05a5dc862ed06ce238e9a187c185473efbf901946
+    .claude/skills/resolve-workspace/SKILL.md: sha256:d50af7695ad5c9236f3a563dd17cac9031287a78c6ca8f77a5a5dcde815b93b4
+    .claude/skills/resolve-workspace/bindings.md: sha256:388037201a271a5d0be2da61fe14c554024919ba4053b844314883f83f6e521d
+    .claude/skills/resolve-workspace/scripts/inventory.mjs: sha256:a8afca7dd7148e1a5c449fa05a5dc862ed06ce238e9a187c185473efbf901946
+  source: local
+  local_path: ./src/skills/sdlc/atomic/resolve-workspace
+  content_hash: sha256:5613e2bb58604f5271ec26911ecd0da3aef31530bc69c1061fcfbf84e5b508f8
+  is_dev: true
 - repo_url: _local/review-change
   name: review-change
   version: unknown
@@ -3201,6 +3225,42 @@ deployments:
   content_hash: sha256:c372df1d636955568118c67c5b5d09fd9580f251286448dc8f43b6a8a8cf7c43
 - kind: project-relative
   target: agent-skills
+  value: .agents/skills/resolve-workspace
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/resolve-workspace
+  active_owner: ./src/skills/sdlc/atomic/resolve-workspace
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/resolve-workspace/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/resolve-workspace
+  active_owner: ./src/skills/sdlc/atomic/resolve-workspace
+  content_hash: sha256:d50af7695ad5c9236f3a563dd17cac9031287a78c6ca8f77a5a5dcde815b93b4
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/resolve-workspace/bindings.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/resolve-workspace
+  active_owner: ./src/skills/sdlc/atomic/resolve-workspace
+  content_hash: sha256:388037201a271a5d0be2da61fe14c554024919ba4053b844314883f83f6e521d
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/resolve-workspace/scripts/inventory.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/resolve-workspace
+  active_owner: ./src/skills/sdlc/atomic/resolve-workspace
+  content_hash: sha256:a8afca7dd7148e1a5c449fa05a5dc862ed06ce238e9a187c185473efbf901946
+- kind: project-relative
+  target: agent-skills
   value: .agents/skills/review-change
   runtime: null
   scope: project
@@ -5521,6 +5581,42 @@ deployments:
   - ./src/skills/sdlc/atomic/reproduce-bug
   active_owner: ./src/skills/sdlc/atomic/reproduce-bug
   content_hash: sha256:c372df1d636955568118c67c5b5d09fd9580f251286448dc8f43b6a8a8cf7c43
+- kind: project-relative
+  target: claude
+  value: .claude/skills/resolve-workspace
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/resolve-workspace
+  active_owner: ./src/skills/sdlc/atomic/resolve-workspace
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/resolve-workspace/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/resolve-workspace
+  active_owner: ./src/skills/sdlc/atomic/resolve-workspace
+  content_hash: sha256:d50af7695ad5c9236f3a563dd17cac9031287a78c6ca8f77a5a5dcde815b93b4
+- kind: project-relative
+  target: claude
+  value: .claude/skills/resolve-workspace/bindings.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/resolve-workspace
+  active_owner: ./src/skills/sdlc/atomic/resolve-workspace
+  content_hash: sha256:388037201a271a5d0be2da61fe14c554024919ba4053b844314883f83f6e521d
+- kind: project-relative
+  target: claude
+  value: .claude/skills/resolve-workspace/scripts/inventory.mjs
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/resolve-workspace
+  active_owner: ./src/skills/sdlc/atomic/resolve-workspace
+  content_hash: sha256:a8afca7dd7148e1a5c449fa05a5dc862ed06ce238e9a187c185473efbf901946
 - kind: project-relative
   target: claude
   value: .claude/skills/review-change
