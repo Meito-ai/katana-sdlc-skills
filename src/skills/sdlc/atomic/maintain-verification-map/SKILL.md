@@ -30,12 +30,10 @@ escalation and publishing; the skill never pushes or opens a pull request.
   filtered run audits only the features on those surfaces and makes no claim about the rest.
 - **`base`** (optional): ref the churn sweep diffs from, through its merge base with HEAD. Defaults to
   the last commit that touched the pack.
-- **`repo`** (optional; required in a factory repo, whose `AGENTS.md` has a
-  `<!-- factory-repo:start -->` block and which holds no pack): path of the repository to audit, such
-  as a child repo under `## Other Repos`. See [child-repo.md](child-repo.md): no checkout of it changes.
-- **`ref`** (optional, with `repo` only): the revision to audit. Defaults to the remote default branch.
-- **`branch`** (optional, with `repo` only): the new branch a repair lands on. Defaults to
-  `verification-map-audit-<first 7 characters of the audited commit>`.
+- **`participants`** (optional; product map only): inline text or file path, one
+  `<name>@<revision>: <path>` line per code repo the pack's `## Repositories` table lists. Defaults to
+  each listed repo at its remote default branch, found through `## Other Repos`. See
+  [product-map.md](product-map.md): no code checkout changes.
 
 ## Outputs
 
@@ -53,21 +51,19 @@ Ends with exactly one result, as the last line of its reply, after the report.
 
 - `done`: `done`, or `done: <output>` when `output` was passed. The report's `Outcome:` line is
   `clean` (complete coverage, nothing to repair, no commit) or `changed` (one pack-only commit, named by
-  `Repair:`, on the current branch or, with `repo`, on the new branch `Branch:` names).
+  `Repair:`, on the current branch of the repo that owns the pack: the home repo, for a product map).
 - `decision needed`: none. Inputs fix the scope and evidence separates drift from regression.
 - `blocked`: `blocked: <reason>` after the report, with no repair commit:
-  - `missing repo`: `repo` is no git repository, or a factory repo run lacks it (the report lists the
-    recorded children: [child-repo.md](child-repo.md));
-  - `missing ref`, `invalid ref <ref>`, `invalid branch name <name>`, `branch <name> already exists`;
   - `uncommitted changes`: the checkout was dirty at the start;
   - `missing verification-map`, `missing verify-change`;
   - `unknown surface <name>`, `no features in scope`, `invalid base <ref>`,
-    `output overwrites verification-map`;
+    `output overwrites verification-map`, `participants is malformed`, `unknown participant <name>`;
   - `suspected regression`: a case observed behaviour that contradicts its expectation;
   - `repair escapes verification-map`: a repair touches a path outside the pack;
   - `repair not proved`: a repaired or proposed case did not pass its live recheck;
-  - `incomplete coverage`: an in-scope case ended `gap` or never ran;
-  - `checkout changed`: HEAD, `ref` or the checkout changed during the run;
+  - `incomplete coverage`: an in-scope case ended `gap` or never ran, or the live report did not pin a
+    participant at its planned revision;
+  - `checkout changed`: HEAD or the checkout changed during the run;
   - `live pass blocked: <reason>`: from `verify-change`.
 
   When several apply, name the first in this list order, and list the rest in the report.
@@ -76,17 +72,17 @@ Ends with exactly one result, as the last line of its reply, after the report.
 
 ### 1. Preflight
 
-With `repo`, first open the audit worktree as [child-repo.md](child-repo.md) says; every later step runs
-inside it. Otherwise, from the repository root, run:
+From the repository root, run:
 
 ```bash
-node <skill-dir>/scripts/audit-plan.mjs plan [--verification-map <dir>] [--surfaces <list>] [--base <ref>] [--output <path>]
+node <skill-dir>/scripts/audit-plan.mjs plan [--verification-map <dir>] [--surfaces <list>] [--base <ref>] [--participants <text|path>] [--output <path>]
 ```
 
 A nonzero exit prints `blocked: <reason>` and any detail lines: report them and end with that line. The
 JSON pins `head`, the pack (`pack.rel`), the scope, the index findings, every in-scope feature with its
 cases, entry points, source paths and shared dependencies, the churn `base`, and the files changed
-since it (`churn.mapped` names the features that cover a file; `churn.unmapped` covers none).
+since it (`churn.mapped` names the features that cover a file; `churn.unmapped` covers none). A product
+map adds `participants`: then follow [product-map.md](product-map.md) in every later step too.
 
 ### 2. Index findings
 
@@ -120,7 +116,7 @@ scripts included: a hand-written report is no live pass. A case that passes only
 the pack's is drift. Then check its report:
 
 ```bash
-node <skill-dir>/scripts/audit-plan.mjs coverage --report <live report> --commit <head> --pack <pack.rel> [--surfaces <list>]
+node <skill-dir>/scripts/audit-plan.mjs coverage --report <live report> --commit <head> --pack <pack.rel> [--surfaces <list>] [--participants <lines>]
 ```
 
 It exits 0 only when every in-scope case holds `evidence` at `head`, and lists the `missing`, `failed`
@@ -162,7 +158,7 @@ Skip this step when nothing is repairable and no journey is unmapped. Otherwise:
 6. From the original checkout, land it:
 
    ```bash
-   node <skill-dir>/scripts/audit-plan.mjs land --head <head> --candidate <sha> --pack <pack.rel> --proof <recheck report> [--surfaces <list>] [--output <path>]
+   node <skill-dir>/scripts/audit-plan.mjs land --head <head> --candidate <sha> --pack <pack.rel> --proof <recheck report> [--surfaces <list>] [--participants <lines>] [--output <path>]
    ```
 
 `land` repeats the scope check, requires `evidence` for every in-scope case of the candidate in a

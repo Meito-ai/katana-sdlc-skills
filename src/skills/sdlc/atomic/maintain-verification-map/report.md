@@ -9,9 +9,7 @@ Outcome: clean | changed | blocked
 Commit: <head at start>
 Repair: <landed sha> | none
 Verification pack: <pack.rel>
-Repository: <repo>                  (with repo only)
-Ref: <ref> at <head>                (with repo only)
-Branch: <branch> | none             (with repo only)
+Participants: <name>@<revision>, ... | unpinned <name> (<reason>), ... (product map only)
 Scope: all surfaces | surfaces <list> (filtered: no claim about other surfaces)
 Churn base: <sha> (<input | pack-last-change>)
 

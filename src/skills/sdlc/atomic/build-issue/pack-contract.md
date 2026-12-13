@@ -1,7 +1,9 @@
 # Verification Pack Contract
 
-A verification pack is a tracked directory in an application repository that gives any independent
-verifier a repeatable runbook, a feature index, and one file per verifiable feature.
+A verification pack is a tracked directory that gives any independent verifier a repeatable runbook,
+a feature index, and one file per verifiable feature. It lives in the application repository it
+describes, a standalone repo or a monorepo, or, as a **product map**, in a home repo whose product
+spans several linked code repos (see [Product maps](#product-maps)).
 
 ## Resolution
 
@@ -101,3 +103,34 @@ Each feature file documents one indexed feature with:
   - **Cleanup**: per-case cleanup of created state without removing cited evidence.
 - **`## Known obstacles`**: missing prerequisites, external dependencies, or harness limits that
   prevent driving a case and yield `gap`.
+
+## Product maps
+
+A product map is one pack, in the home repo, for a product whose surfaces run from several code repos.
+Its `README.md` adds a `## Repositories` table before `## Surfaces`, one row per code repo the map
+names, using the repository identity from the home repo's `## Other Repos`:
+
+```markdown
+## Repositories
+
+| Repository | Provides |
+|---|---|
+| shop-web | Browser checkout UI |
+| orders-api | Orders HTTP API |
+| payments | Payment service the API charges through |
+```
+
+- **Qualified references**: every source path and shared dependency is written `<repo>:<path>`
+  (`orders-api:src/routes/orders.ts`, `payments:src/charge/**`). An entry point is qualified when it
+  names a command or file in one repo (`shop-web:npm run dev`); a route may stay unqualified when its
+  surface already identifies the owner.
+- **Runbook commands** name the repository each runs in (``In `orders-api`: `npm start` ``). The
+  verifier runs it in that repository's checkout pinned for the run, never in a developer's checkout.
+- **Startup order**: a surface that needs other repos running lists them under Prerequisites and
+  launches, checks and tears them down with it, each from isolated data.
+
+A run pins each participant: `<name>@<revision>: <path>`, one line per code repo, `path` being any
+local clone, bare-clone container or worktree of it. A listed repository with no pin is unavailable:
+the cases that need it are `gap`, naming the repository and why. The checker reports a malformed or
+duplicate repository row, a qualifier naming an unlisted repository, and an unqualified source path or
+shared dependency; a pack without `## Repositories` keeps unqualified references.

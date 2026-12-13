@@ -11,7 +11,8 @@ it once per feature.
   the coordinator owns every live run.
 - Start from the feature's entry points and source paths, then follow the code they reach. When a listed
   path no longer exists, search for where its code moved before calling it gone.
-- Cite every claim as `path:line` at the current HEAD.
+- Cite every claim as `path:line` at the current HEAD. In a product map, read each repository at its
+  pinned revision ([product-map.md](product-map.md)) and cite `<repo>:<path>:<line>`.
 
 ## What to check
 
