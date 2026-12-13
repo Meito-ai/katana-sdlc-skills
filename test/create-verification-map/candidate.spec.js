@@ -278,9 +278,20 @@ test('AC6: apply records the proved pack and its Verification: line in one commi
   assert.ok(existsSync(journeys), 'the proof reports stay in the run folder');
 });
 
-test('AC6: apply writes the pointer into every file an agent reads alone, replacing a disabled one', (t) => {
-  const claude = '# Claude\n\n<!-- katana-skills:start -->\n## Katana skills\n\n### Implementation\n\nVerification: none\n\n### PR descriptions\n\nUse visual-pr.\n<!-- katana-skills:end -->\n';
-  const { repo, run } = provedDraft(t, { 'AGENTS.md': '# Product\n\nNo katana block yet.\n', 'CLAUDE.md': claude, 'src/app.mjs': '' });
+test('AC6: apply writes the pointer where the katana block lives, replacing a disabled one, and adds no second block', (t) => {
+  const claude = '# Claude\n\n<!-- katana-skills:start -->\n## Katana skills\n\n### Implementation\n\nChecks: `npm test`\nVerification: none\n\n### PR descriptions\n\nUse visual-pr.\n<!-- katana-skills:end -->\n';
+  const agents = '# Product\n\nNo katana block here.\n';
+  const { repo, run } = provedDraft(t, { 'AGENTS.md': agents, 'CLAUDE.md': claude, 'src/app.mjs': '' });
+
+  const applied = candidate(repo, 'apply', '--run', run);
+
+  assert.equal(applied.status, 0, applied.stdout + applied.stderr);
+  assert.equal(readFileSync(join(repo, 'AGENTS.md'), 'utf8'), agents);
+  assert.equal(readFileSync(join(repo, 'CLAUDE.md'), 'utf8'), claude.replace('Verification: none', 'Verification: docs/verification'));
+});
+
+test('AC6: apply starts a katana block in AGENTS.md when no file has one', (t) => {
+  const { repo, run } = provedDraft(t, { 'AGENTS.md': '# Product\n\nNo katana block yet.\n', 'src/app.mjs': '' });
 
   const applied = candidate(repo, 'apply', '--run', run);
 
@@ -290,7 +301,6 @@ test('AC6: apply writes the pointer into every file an agent reads alone, replac
     '<!-- katana-skills:start -->', '## Katana skills', '', '### Implementation', '', 'Verification: docs/verification',
     '<!-- katana-skills:end -->', '',
   ].join('\n'));
-  assert.equal(readFileSync(join(repo, 'CLAUDE.md'), 'utf8'), claude.replace('Verification: none', 'Verification: docs/verification'));
 });
 
 test('apply leaves a CLAUDE.md that defers to AGENTS.md untouched', (t) => {
@@ -447,4 +457,132 @@ test('AC1, AC3, AC4, AC6: a multi-surface pack drafted on the candidate is prove
   const after = JSON.parse(resolved.stdout);
   assert.equal(realpathSync(after.pack), realpathSync(join(repo, PACK)), 'verify-change resolves the pack through the new Verification: line');
   assert.deepEqual(after.features.map((f) => f.id), ['orders-export', 'cli-summary']);
+});
+
+test('seal refuses a product change committed straight onto the candidate', (t) => {
+  const { repo, run, dir } = begun(t);
+  writeFileSync(join(dir, 'src/app.mjs'), 'console.log("patched to pass");\n');
+  git(dir, 'commit', '-q', '-am', 'sneak a product fix in');
+  draftPack(dir, 'docs/verification');
+
+  const sealed = candidate(repo, 'seal', '--run', run);
+
+  assert.equal(sealed.status, 1);
+  assert.match(sealed.stdout, /^blocked: draft escapes the pack: src\/app\.mjs$/m);
+});
+
+test('seal accepts pack paths that porcelain output would quote or split', (t) => {
+  const { repo, run, dir } = begun(t);
+  draftPack(dir, 'docs/verification');
+  writeFileSync(join(dir, 'docs/verification/features/old -> new "notes".md'), 'notes\n');
+
+  const sealed = candidate(repo, 'seal', '--run', run);
+
+  assert.equal(sealed.status, 0, sealed.stdout + sealed.stderr);
+});
+
+test('AC5: seal reports the exhausted budget before the agent drafts a fifth version', (t) => {
+  const { repo, run, dir } = begun(t);
+  for (let n = 0; n <= 3; n += 1) {
+    draftPack(dir, 'docs/verification', ` # attempt ${n}`);
+    assert.equal(candidate(repo, 'seal', '--run', run).status, 0);
+  }
+
+  const fifth = candidate(repo, 'seal', '--run', run);
+
+  assert.equal(fifth.status, 1);
+  assert.match(fifth.stdout, /^blocked: correction budget exhausted/m);
+});
+
+test('AC3: check refuses a proof that leaves an indexed feature or a surface journey out', (t) => {
+  const { repo, run, dir } = begun(t);
+  draftPack(dir, 'docs/verification');
+  const readme = join(dir, 'docs/verification/README.md');
+  writeFileSync(readme, readFileSync(readme, 'utf8').replace(
+    '| app-hello | cli |',
+    '| app-api | api | Serves health | [features/app-api.md](features/app-api.md) |\n| app-hello | cli |',
+  ));
+  writeFileSync(join(dir, 'docs/verification/features/app-api.md'), '# app-api\n\n## Cases\n\n### health\n\nReturns 200.\n');
+  const sealed = candidate(repo, 'seal', '--run', run);
+  assert.equal(sealed.status, 0, sealed.stdout + sealed.stderr);
+  const sha = sealed.json.sha;
+
+  const cliOnly = proofReport(join(run, 'j1.md'), sha, [['app-hello/prints', 'evidence', '`hello.txt`']]);
+  const missingFeature = candidate(repo, 'check', '--run', run, '--journeys', cliOnly);
+  assert.equal(missingFeature.status, 1);
+  assert.match(missingFeature.stdout, /^blocked: no journey for surface api/m);
+
+  const apiLater = proofReport(join(run, 'f1.md'), sha, [['app-api/health', 'evidence', '`health.txt`']]);
+  const lateSurface = candidate(repo, 'check', '--run', run, '--journeys', cliOnly, '--features', apiLater);
+  assert.equal(lateSurface.status, 1);
+  assert.match(lateSurface.stdout, /^blocked: no journey for surface api/m);
+
+  const both = proofReport(join(run, 'j2.md'), sha, [
+    ['app-hello/prints', 'evidence', '`hello.txt`'],
+    ['app-api/health', 'gap', 'commit ' + sha],
+  ]);
+  const commitOnly = candidate(repo, 'check', '--run', run, '--journeys', both);
+  assert.equal(commitOnly.status, 1);
+  assert.match(commitOnly.stdout, /^blocked: gap without its obstacle: app-api\/health/m);
+
+  const unknown = proofReport(join(run, 'j3.md'), sha, [
+    ['app-hello/prints', 'evidence', '`hello.txt`'],
+    ['app-api/health', 'skipped', 'later'],
+  ]);
+  const odd = candidate(repo, 'check', '--run', run, '--journeys', unknown);
+  assert.equal(odd.status, 1);
+  assert.match(odd.stdout, /^blocked: unknown result skipped for app-api\/health/m);
+});
+
+test('AC3: check refuses a proof that never exercised an indexed feature', (t) => {
+  const { repo, run, dir } = begun(t);
+  draftPack(dir, 'docs/verification');
+  const readme = join(dir, 'docs/verification/README.md');
+  writeFileSync(readme, readFileSync(readme, 'utf8').replace(
+    '| app-hello | cli |',
+    '| app-bye | cli | Says bye | [features/app-bye.md](features/app-bye.md) |\n| app-hello | cli |',
+  ));
+  writeFileSync(join(dir, 'docs/verification/features/app-bye.md'), '# app-bye\n\n## Cases\n\n### bye\n\nPrints bye.\n');
+  const sealed = candidate(repo, 'seal', '--run', run);
+  const journeys = proofReport(join(run, 'j.md'), sealed.json.sha, [['app-hello/prints', 'evidence', '`hello.txt`']]);
+
+  const checked = candidate(repo, 'check', '--run', run, '--journeys', journeys);
+
+  assert.equal(checked.status, 1);
+  assert.match(checked.stdout, /^blocked: features never exercised: app-bye/m);
+});
+
+test('AC6: apply installs exactly the proved pack over a tracked custom directory, deletions included', (t) => {
+  const base = fixture(t, { 'AGENTS.md': AGENTS_MD, 'qa/map/old-notes.md': 'stale\n', 'src/app.mjs': '' });
+  const opened = candidate(base.repo, 'begin', '--run', base.run, '--pack', 'qa/map');
+  assert.equal(opened.status, 0, opened.stdout + opened.stderr);
+  const dir = opened.json.candidate;
+  rmSync(join(dir, 'qa/map/old-notes.md'));
+  draftPack(dir, 'qa/map');
+  const sealed = candidate(base.repo, 'seal', '--run', base.run);
+  assert.equal(sealed.status, 0, sealed.stdout + sealed.stderr);
+  const journeys = proofReport(join(base.run, 'j.md'), sealed.json.sha, [['app-hello/prints', 'evidence', '`hello.txt`']]);
+  assert.equal(candidate(base.repo, 'check', '--run', base.run, '--journeys', journeys).status, 0);
+
+  const applied = candidate(base.repo, 'apply', '--run', base.run);
+
+  assert.equal(applied.status, 0, applied.stdout + applied.stderr);
+  assert.equal(git(base.repo, 'rev-parse', 'HEAD:qa/map'), git(base.repo, 'rev-parse', `${sealed.json.sha}:qa/map`));
+  assert.ok(!existsSync(join(base.repo, 'qa/map/old-notes.md')));
+});
+
+test('AC7: apply rolls back and installs nothing when the commit itself fails', (t) => {
+  const { repo, run, head, dir } = provedDraft(t);
+  const hooks = join(dirname(run), 'hooks');
+  mkdirSync(hooks, { recursive: true });
+  writeFileSync(join(hooks, 'pre-commit'), '#!/bin/sh\necho "lint says no" >&2\nexit 1\n', { mode: 0o755 });
+  git(repo, 'config', 'core.hooksPath', hooks);
+
+  const applied = candidate(repo, 'apply', '--run', run);
+
+  assert.equal(applied.status, 1);
+  assert.match(applied.stdout, /^blocked: commit failed, nothing installed: lint says no/m);
+  assertNothingInstalled(repo, head);
+  assert.equal(git(repo, 'status', '--porcelain'), '');
+  assert.ok(existsSync(dir), 'the proved candidate stays for another attempt');
 });

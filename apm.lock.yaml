@@ -285,14 +285,14 @@ dependencies:
   - .claude/skills/create-verification-map/scripts/candidate.mjs
   deployed_file_hashes:
     .agents/skills/create-verification-map/LICENSE-cursor-plugins: sha256:45e657c9abbd78d129019561b81e6f12011d416e5c6361c2aa18d61e5efc077b
-    .agents/skills/create-verification-map/SKILL.md: sha256:173f2ded2705a8ec3d92b787d4789878403366ba1b60a5bc7bd9fa3a27d2d3b6
-    .agents/skills/create-verification-map/scripts/candidate.mjs: sha256:bac505af5646c0b113ce78c4567bf5d8f0b692a967b561e79fac37184d279fe8
+    .agents/skills/create-verification-map/SKILL.md: sha256:baf31878e9431b5bae81bb6d4ba833cf153df6ed672e76d68499512b1bd7557e
+    .agents/skills/create-verification-map/scripts/candidate.mjs: sha256:a6a0efc2d9013121fabc06cd48b56bdcab8e0d81d39da0680500316cd1612b29
     .claude/skills/create-verification-map/LICENSE-cursor-plugins: sha256:45e657c9abbd78d129019561b81e6f12011d416e5c6361c2aa18d61e5efc077b
-    .claude/skills/create-verification-map/SKILL.md: sha256:173f2ded2705a8ec3d92b787d4789878403366ba1b60a5bc7bd9fa3a27d2d3b6
-    .claude/skills/create-verification-map/scripts/candidate.mjs: sha256:bac505af5646c0b113ce78c4567bf5d8f0b692a967b561e79fac37184d279fe8
+    .claude/skills/create-verification-map/SKILL.md: sha256:baf31878e9431b5bae81bb6d4ba833cf153df6ed672e76d68499512b1bd7557e
+    .claude/skills/create-verification-map/scripts/candidate.mjs: sha256:a6a0efc2d9013121fabc06cd48b56bdcab8e0d81d39da0680500316cd1612b29
   source: local
   local_path: ./src/skills/sdlc/flows/create-verification-map
-  content_hash: sha256:0e4a6566d3ef9816d87244788947cf80fa2bd1a4d736a68a6c3903a898e519d1
+  content_hash: sha256:cb3dd005cb6928860806e0d038fb5b1b3f0969a80d4edf5590b1e00825cdde25
   is_dev: true
 - repo_url: _local/draft-design
   name: draft-design
@@ -2142,7 +2142,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/create-verification-map
   active_owner: ./src/skills/sdlc/flows/create-verification-map
-  content_hash: sha256:173f2ded2705a8ec3d92b787d4789878403366ba1b60a5bc7bd9fa3a27d2d3b6
+  content_hash: sha256:baf31878e9431b5bae81bb6d4ba833cf153df6ed672e76d68499512b1bd7557e
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/create-verification-map/scripts/candidate.mjs
@@ -2151,7 +2151,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/create-verification-map
   active_owner: ./src/skills/sdlc/flows/create-verification-map
-  content_hash: sha256:bac505af5646c0b113ce78c4567bf5d8f0b692a967b561e79fac37184d279fe8
+  content_hash: sha256:a6a0efc2d9013121fabc06cd48b56bdcab8e0d81d39da0680500316cd1612b29
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/diagnosing-bugs
@@ -4374,7 +4374,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/create-verification-map
   active_owner: ./src/skills/sdlc/flows/create-verification-map
-  content_hash: sha256:173f2ded2705a8ec3d92b787d4789878403366ba1b60a5bc7bd9fa3a27d2d3b6
+  content_hash: sha256:baf31878e9431b5bae81bb6d4ba833cf153df6ed672e76d68499512b1bd7557e
 - kind: project-relative
   target: claude
   value: .claude/skills/create-verification-map/scripts/candidate.mjs
@@ -4383,7 +4383,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/create-verification-map
   active_owner: ./src/skills/sdlc/flows/create-verification-map
-  content_hash: sha256:bac505af5646c0b113ce78c4567bf5d8f0b692a967b561e79fac37184d279fe8
+  content_hash: sha256:a6a0efc2d9013121fabc06cd48b56bdcab8e0d81d39da0680500316cd1612b29
 - kind: project-relative
   target: claude
   value: .claude/skills/diagnosing-bugs

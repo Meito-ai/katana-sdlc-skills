@@ -27,6 +27,7 @@ approves the draft and its live proof. A pack that was never executed is a draft
   (`git rev-parse --path-format=absolute --git-dir`), outside the working tree. It holds the candidate
   worktree, every proof report and its evidence, and the draft patch of a closed draft.
 - `<pack>`: the repository-relative pack directory settled in step 1.
+- `<verify-change dir>`: the deployed `verify-change` skill's directory, beside this one.
 - `verification-map` is always the candidate's `<pack>`, passed explicitly. The `Verification:` line
   stays as it is until step 5 applies the approved pack, so no other skill reads the draft.
 
@@ -36,8 +37,8 @@ Answer from the code first; the user is asked only for what it cannot tell.
 
 - **Current pointer.** Read `Verification:` under `### Implementation` in the katana block of
   `AGENTS.md`, then `CLAUDE.md`. If it names a directory holding a `README.md`, a pack exists: stop and
-  say so (`maintain-verification-map` audits and repairs it, when installed). If it names a directory
-  with no pack, that custom path is `<pack>`.
+  say so, since this flow creates a first pack and never overwrites one. If it names a directory with no
+  pack, that custom path is `<pack>`. If it is `none`, the repo opted out: say that approval replaces it.
 - **Location.** Otherwise `<pack>` is `<knowledge-base>/verification` when the katana block has a
   `Knowledge base:` line, else `docs/verification`.
 - **Surfaces.** Find what a user touches: browser UI, CLI or TUI, HTTP or gRPC service, package API.
@@ -61,8 +62,8 @@ Done when every field has an answer from the code or is marked unresolved.
 
 Skip this step when nothing is unresolved. Otherwise ask once, one line per unresolved fact, each
 with a recommended answer the user can accept in a word. Typical facts are which surfaces are in
-scope in a monorepo, the name of a credential source, and access to an external service. Never ask
-for a secret value or for a fact step 1 answered. State `<pack>` and the surfaces in the same message
+scope in a monorepo, the name of a credential source, and access to an external service. Ask for where
+a secret lives, never for its value, and leave out every fact step 1 answered. State `<pack>` and the surfaces in the same message
 as settled facts the user may override.
 
 ## 3. Draft on a candidate
@@ -90,7 +91,8 @@ repository has no tool. Ground every line in what step 1 found; leave no placeho
   state and its side effects (files written, rows inserted, messages sent).
 - Teardown stops only what the run started, never by process name, and keeps the evidence.
 - An expectation states what the product should do. A feature whose prerequisite is missing keeps its
-  cases and names the prerequisite under `## Known obstacles`. Never weaken a case to make it pass.
+  cases and names, under `## Known obstacles`, the missing prerequisite and the route attempted. Keep
+  each case as strict as the product's intended behaviour, never weakened to make it pass.
 - The pack holds credential source names, never secret values.
 
 Validate the index, fix every finding, then seal the draft:
@@ -123,14 +125,16 @@ Prove from the candidate worktree, whose HEAD is the sealed SHA. Number the atte
      [--features <run>/proof-<n>-features.md]
    ```
 
-   It accepts the proof only when both reports stamp the sealed SHA, a journey has evidence, no case
-   failed and every gap names its obstacle. It prints the evidence count and each gap.
+   It accepts the proof only when both reports stamp the sealed SHA, every surface in the index has a
+   journey, a journey has evidence, every indexed feature was exercised, no case failed and every gap
+   names its obstacle. It prints the evidence count and each gap.
 
 A `blocked` result from `verify-change` or from `check` is a failed attempt. Diagnose it from the
 reports and evidence, correct the draft in the candidate (a launch step, a selector, a prerequisite, a
 doctor check), seal again and repeat this step. A case whose observed behaviour contradicts what the
-product should do is a suspected product defect: keep the expectation and report it. When `seal` ends
-`blocked: correction budget exhausted`, the draft has used its three corrections: go to step 6.
+product should do is a suspected product defect: keep the expectation and report it. When the failed
+proof is of a seal that printed `remaining: 0`, or `seal` ends `blocked: correction budget exhausted`, the
+draft has used its three corrections: go to step 6.
 
 ## 5. Show it and ask
 
@@ -151,8 +155,10 @@ node <skill-dir>/scripts/candidate.mjs apply --run <run>
 ```
 
 It rechecks that the original HEAD, branch and clean checkout are unchanged and that the candidate
-still holds exactly the proved pack. Then it commits the pack and the `Verification:` line (in
-`AGENTS.md`, and in a `CLAUDE.md` that does not defer to it) on the original branch. On
+still holds exactly the proved pack. Then it commits the pack and the `Verification:` line on the
+original branch. The line goes into every agent instruction file that holds the katana block, or into a
+new block in `AGENTS.md` when none does. On `blocked: commit failed`, the checkout is as it was and the
+candidate stays proved: report what failed, and run `apply` again once the user has fixed it. On
 `blocked: nothing installed`, report each change it names; the checkout is as it was. Offer to discard
 and start again from step 3.
 
