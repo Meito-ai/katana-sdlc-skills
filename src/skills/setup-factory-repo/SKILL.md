@@ -60,11 +60,14 @@ node <skill-dir>/scripts/inventory.mjs .
 Run it from the folder holding the team's repos on a first run, and from the root of any clone or
 worktree of the factory repo on a rerun: it scans the team folder it finds from there, and prints it as
 `teamFolder` beside the `repos` it found. Each repo's `remote` names the real host; `rawRemote` is
-the URL as git reports it on this machine.
+the URL as git reports it on this machine. `factoryRepo: true` marks a repo whose `AGENTS.md` carries
+the `<!-- factory-repo:start -->` block, read from a bare-clone container's HEAD too. `home` is that
+factory repo's registry, the pointers its block and area files record, each with where it is on disk;
+null when no repo carries the block.
 
-Read [existing-factory-repo.md](existing-factory-repo.md) first when the folder already holds a repo
-named `<org>-factory`, a repo tagged `factory-repo` in its own `apm.yml` `keywords:`, or when this
-run is a rerun on one: it changes what "new" means below.
+Read [existing-factory-repo.md](existing-factory-repo.md) first when a repo has `factoryRepo: true`,
+is named `<org>-factory`, is tagged `factory-repo` in its own `apm.yml` `keywords:`, or when this
+run is a rerun: it changes what "new" means below.
 
 Settle, in rounds as [interview.md](interview.md) describes, in this order, leading with the recommendation:
 
