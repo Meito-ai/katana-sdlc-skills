@@ -2,7 +2,9 @@
 
 Read this when invoked as `/setup-katana-skills tracker`, or when the user asks to change tracker settings.
 It replaces steps 1-7 of [SKILL.md](SKILL.md): skip skill selection, upgrades, installation and the rest
-of the block. Changes apply to later flow runs only: never migrate items or move existing tickets.
+of the block. In a full run whose Keep was declined, take the [Actions](#actions) in step 2 instead:
+their changes join the step 3 draft, and the run goes on. Changes apply to later flow runs only: never
+migrate items or move existing tickets.
 
 ## Explore
 
