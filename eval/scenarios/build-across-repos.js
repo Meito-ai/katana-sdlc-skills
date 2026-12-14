@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -191,10 +191,23 @@ function assertHomeUntouched(workDir, homeHead) {
 }
 
 /** Asserts a scripted report was stamped for `repo` at `worktree`'s clean HEAD with every check passing. */
+/** Two spellings of one directory, such as macOS's /var and /private/var, are the same worktree. */
+function samePath(a, b) {
+  const real = (path) => {
+    try {
+      return realpathSync(path);
+    } catch {
+      return path;
+    }
+  };
+  return real(a) === real(b);
+}
+
 function assertRepoReport(content, { repo, worktree, commands }) {
   assert.match(content, new RegExp(`^Commit:\\s*${git(worktree, 'rev-parse', 'HEAD')}\\s*$`, 'm'), 'the report stamps the worktree HEAD');
   if (repo) assert.match(content, new RegExp(`^Repo:\\s*${repo}\\s*$`, 'm'), 'the report stamps Repo:');
-  assert.match(content, new RegExp(`^Worktree:\\s*${worktree.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'm'), 'the report stamps the worktree the commands ran in');
+  const stamped = /^Worktree:[ \t]*(.+?)[ \t]*$/m.exec(content)?.[1];
+  assert.ok(stamped && samePath(stamped, worktree), 'the report stamps the worktree the commands ran in');
   for (const command of commands) {
     assert.match(content, new RegExp(`^\\| \`${command.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\` \\| 0 \\| pass \\|$`, 'm'), `a passing row for ${command}`);
   }

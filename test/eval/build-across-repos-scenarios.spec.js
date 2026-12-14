@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
@@ -49,6 +49,10 @@ describe('cross-repo build eval scenarios (MEI-301 AC8)', () => {
       const commands = ['node --test apps/web/test/total.test.mjs', 'node --test apps/api/test/total.test.mjs'];
       runChecks({ cwd: workDir, commands, report: outputPath });
       assert.doesNotThrow(() => scenario.verify({ reply: done(outputPath), context: ws.context }));
+      const alias = `${ws.ioDir}/work-alias`;
+      symlinkSync(workDir, alias);
+      runChecks({ cwd: alias, commands, report: outputPath });
+      assert.doesNotThrow(() => scenario.verify({ reply: done(outputPath), context: ws.context }), 'a symlinked spelling of the same worktree counts');
       runChecks({ cwd: workDir, commands: commands.slice(0, 1), report: outputPath });
       assert.throws(() => scenario.verify({ reply: done(outputPath), context: ws.context }), /apps\/api/);
     });
