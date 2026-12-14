@@ -44,8 +44,9 @@ moves. Confirm the adapter file and its location before setup writes it. For exa
 Move an issue to **Todo** or **Ready** only when the spec and any required UX design are
 settled. An Engineer can pick it up there to finish the technical design before coding.
 
-When setup asks about **States**, it suggests destinations from your workflow. Pick one
-existing column per state. Use the same column for `needs-tech-design` and `ready` when
+When setup asks about **States**, it shows the current and proposed destination for each
+state. Valid choices are kept; a column your workflow no longer has is flagged with a suggested
+replacement. Pick one existing column per state, or add, change and remove states one at a time. Use the same column for `needs-tech-design` and `ready` when
 technical design is the only open question.
 
 | Katana state | Suggested column | When to use it |
@@ -72,7 +73,18 @@ States: needs-info=Backlog, needs-spec=Backlog, needs-tech-design=Todo, needs-ui
 
 The flows keep labels for agents and automation. For example, an issue labeled
 `ready-for-agent` uses the `ready` mapping. Leave a state unmapped to use labels alone.
-If the tracker has no workflow states or you choose no moves, setup omits the `States:` line.
+If the tracker has no workflow states or you choose no moves, setup records `States: none`, so
+a rerun keeps that choice.
+
+GitHub files issues in a repository but moves them on a Project board, so setup also asks
+which Project to use and records it as `Board: <owner>/<number>`. Two Projects can then both have
+a `Status/Ready` option without being confused. Without a `Board:` line, GitHub moves are
+skipped and reported.
+
+A flow can work on an issue outside your default project. Before moving it, the flow checks
+that issue's own workflow: its Linear team, its Jira transitions, its GitLab project's labels,
+or whether it is already on the GitHub board. A move that doesn't fit is skipped and reported,
+and your settings stay as they are.
 
 Use a team status in Linear, a reachable destination status in Jira Cloud, a field and option
 such as `Status/Ready` in GitHub Projects, or a scoped label such as `workflow::ready` in GitLab.
@@ -126,6 +138,15 @@ architecture decision records (ADRs), `build-issue` commits approved ADRs separa
 code. After coding, it updates affected documentation in the configured knowledge base.
 
 ## What setup can change
+
+To change only the tracker settings, run `/setup-katana-skills tracker`, or ask for the change
+during setup. It skips skill selection and installation. You can keep, change or remove the
+tracker, change the team, project or board, edit state mappings or the WSJF scope, move the
+settings between the shared block and a local file, refresh a custom adapter or check access.
+Setup previews every affected setting and file, and writes nothing until you confirm.
+Cancelling leaves your configuration as it was. Removing the tracker keeps the installed skills
+and any adapter file. Changes apply to later flow runs only: existing tickets aren't moved.
+A full `/setup-katana-skills` run shows your current tracker settings and recommends keeping them.
 
 Installing setup with APM creates or updates the manifest, lockfile and deployed skills.
 The subsequent `/setup-katana-skills` session shows a draft for approval before it writes.
