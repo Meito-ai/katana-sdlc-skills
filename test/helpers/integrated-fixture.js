@@ -32,11 +32,12 @@ export const UPDATED_SUMMARY = MAP_FILES[`${MAP}/features/cli-summary.md`].repla
 
 /**
  * Worker A. `shopFiles` is shop's change on BRANCH; `mapFiles` (home-relative, `null` deletes) the map
- * update, or none to leave the map unchanged; `withMap: false` gives the home no map at all. Returns the workspace, the handoff path and each revision it names.
+ * update, or none to leave the map unchanged; `withMap: false` gives the home no map at all. `ws` and
+ * `io` reuse a prepared home workspace and report directory. Returns the workspace, the handoff path and each revision it names.
  */
-export function buildWorker(root, { shopFiles = { 'src/cli.mjs': '// paid total\n' }, mapFiles = null, payments = true, withMap = true } = {}) {
-  const ws = homeWorkspace(join(root, 'team'), { payments, withMap });
-  const io = join(root, 'io');
+export function buildWorker(root, { shopFiles = { 'src/cli.mjs': '// paid total\n' }, mapFiles = null, payments = true, withMap = true, ws: given = null, io: givenIo = null } = {}) {
+  const ws = given ?? homeWorkspace(join(root, 'team'), { payments, withMap });
+  const io = givenIo ?? join(root, 'io');
   mkdirSync(io, { recursive: true });
   git(ws.shop.path, 'switch', '-q', '-c', BRANCH);
   const shopHead = commitFiles(ws.shop.path, shopFiles, 'feat: paid total');
