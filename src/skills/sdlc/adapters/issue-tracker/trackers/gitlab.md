@@ -82,7 +82,8 @@ Update.
 ## 11. PR link
 
 **Native, with fallback:** GitLab MR: `Closes #<n>` (`Closes group/project#<n>` cross-project) auto-closes
-on merge unless disabled. GitHub PR: `Refs <issue URL>` (manual close).
+on merge unless disabled. GitHub PR: `Refs <issue URL>` (manual close). Closing `no`: `Related to
+#<n>` (`Related to group/project#<n>` cross-project) on a GitLab MR, `Refs <issue URL>` on a GitHub PR.
 
 ## 12. Move an item
 

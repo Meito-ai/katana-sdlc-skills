@@ -73,7 +73,8 @@ status.
 ## 11. PR link
 
 **Native, with fallback:** `<KEY>` in branch name and PR/MR title prefix (`<KEY>: <title>`) links via
-GitHub/GitLab Jira integration; merging does not auto-close by default (close manually).
+GitHub/GitLab Jira integration; merging does not auto-close by default (close manually), so closing
+`no` uses the same link.
 
 ## 12. Move an item
 

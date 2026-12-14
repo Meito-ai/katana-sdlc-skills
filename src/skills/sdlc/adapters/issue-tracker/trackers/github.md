@@ -74,7 +74,8 @@ gh api graphql -F owner=<owner> -F name=<name> -F epic=<n> -f query='
 ## 11. PR link
 
 **Native, with fallback:** GitHub PR: `Closes #<n>` (`Closes owner/name#<n>` cross-repo) auto-closes on
-merge to default branch. GitLab MR: `Refs <issue URL>` (manual close).
+merge to default branch. GitLab MR: `Refs <issue URL>` (manual close). Closing `no`: `Refs #<n>`
+(`Refs owner/name#<n>` cross-repo) on a GitHub PR, `Refs <issue URL>` on a GitLab MR.
 
 ## 12. Move an item
 

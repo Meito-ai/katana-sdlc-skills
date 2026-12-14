@@ -27,6 +27,10 @@ review round.
   `blocked: decisions is malformed`. Prefix a finding's question with its ID, e.g. `F2: Which limit?`.
 - **`standards`** (optional): the paths of the repo's standards files, such as `CODING_STANDARDS.md`
   and the rules in `AGENTS.md`.
+- **`repo`** (required when the ledger names a `Repo` on its findings): the repo this run fixes. Only
+  its open findings are addressed; the others are left as they are, for that repo's own run.
+- **`checkout`** (optional, with `repo`): that repo's worktree, where every git command and fix runs.
+  Default: the current directory.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
@@ -55,6 +59,7 @@ Ends with exactly one result, as the last line of its reply.
   - `malformed ledger`: the ledger does not parse, or its `Outcome:` line disagrees with its findings;
     the reason names the finding or the line.
   - `uncommitted changes`: the working tree is not clean.
+  - `missing repo` or `checkout is behind the reviewed revision`: on a ledger across repos, as in step 1.
 
 ## Steps
 
@@ -71,7 +76,10 @@ In this order, ending the run at the first that fails:
    skill and anything inside a passed directory: `blocked: uncommitted changes`.
 5. The ledger does not parse: `blocked: malformed ledger`, naming the finding. Check it with
    `node <skill-dir>/scripts/address.mjs validate --ledger <ledger>`, which fails on a malformed block
-   and on an `Outcome:` line that disagrees with the findings.
+   and on an `Outcome:` line that disagrees with the findings. On a ledger across repos, add
+   `--repo <repo> --checkout <checkout>`: it also fails when no `repo` was passed
+   (`blocked: missing repo`) or when the checkout does not hold the `Revision` a finding was reviewed
+   at (`blocked: checkout is behind the reviewed revision`, naming the finding).
 
 ### 2. Read
 
@@ -128,7 +136,7 @@ JSON
 ```
 
 For findings settled through `decisions`, add `--settled F2,F5` using only the IDs matched to their
-specific questions. The script sets Status and Reason and nothing else. It fails, naming the finding, when an open finding
+specific questions. With `repo`, add `--repo <repo>`: only that repo's open findings need an outcome. The script sets Status and Reason and nothing else. It fails, naming the finding, when an open finding
 has no outcome, a reason is empty, a `fixed` reason does not start with a commit, a decision-needed
 finding is not `escalated`, or an update names a finding that is not open. When it fails, fix the outcome
 it names and run it again. The skill ends `done` only with a ledger the script wrote.

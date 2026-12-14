@@ -23,6 +23,7 @@ import { DIAGNOSTIC_SCENARIOS, JOURNEY_SCENARIOS } from './scenarios/journeys.js
 import { MAINTAIN_VERIFICATION_MAP_SCENARIOS } from './scenarios/maintain-verification-map.js';
 import { PRODUCT_MAP_SCENARIOS } from './scenarios/product-map.js';
 import { RESOLVE_WORKSPACE_SCENARIOS } from './scenarios/resolve-workspace.js';
+import { REVIEW_ACROSS_REPOS_SCENARIOS } from './scenarios/review-across-repos.js';
 import { initTempGitRepo } from './workspace.js';
 
 const FIXTURES = {
@@ -2145,6 +2146,7 @@ export const SCENARIOS = [
   ...RESOLVE_WORKSPACE_SCENARIOS,
   ...BUILD_ACROSS_REPOS_SCENARIOS,
   ...INTEGRATED_VERIFICATION_SCENARIOS,
+  ...REVIEW_ACROSS_REPOS_SCENARIOS,
   ...JOURNEY_SCENARIOS,
   ...DIAGNOSTIC_SCENARIOS,
 ];

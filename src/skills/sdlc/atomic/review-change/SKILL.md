@@ -12,11 +12,12 @@ Review one commit range across four axes (Spec, Standards, Correctness, Security
 findings into a ledger at `output`. Fixing findings is the implementer's job; round count is the caller's.
 
 When `since` is passed (a **re-review**), read [re-review.md](re-review.md) before step 1 — it modifies
-steps 1–4, 6, and 7.
+steps 1–4, 6, and 7. When `handoff` is passed (a work item **across repos**), read [repos.md](repos.md)
+before step 1 — it modifies steps 1–3, 6 and 7.
 
 ## Inputs
 
-- **`base`** (required): base ref; diff is `git diff <base>...HEAD`.
+- **`base`** (required unless `handoff` is passed): base ref; diff is `git diff <base>...HEAD`.
 - **`verification`** (required): path to `verify-change`'s report, stamped with `HEAD`.
 - **`since`** (optional): previous round's commit; triggers re-review ([re-review.md](re-review.md)).
 - **`ledger`** (optional; required with `since`): path to the previous round's addressed ledger.
@@ -28,6 +29,12 @@ steps 1–4, 6, and 7.
 - **`standards`** (optional): paths to repo standards (`CODING_STANDARDS.md`, `CONTRIBUTING.md`, `AGENTS.md`).
 - **`verification-map`** (optional): path of the repo's verification pack directory, as the caller
   resolved it; absent or `none` means no pack. The pack counts as a standard.
+- **`handoff`** (optional): path of the build handoff of a work item across repos; `verification` is
+  then its integrated report ([repos.md](repos.md)).
+- **`participants`** (required with `handoff`): one `<repo>@<revision>: <path>` line per repo, as
+  `handoff.mjs resolve` prints them on this worker.
+- **`workspace`** (optional, with `handoff`): workspace bindings whose per-repo `Instructions`,
+  `Standards` and `ADRs` join the shared `standards` and `adrs` for that repo's code.
 
 **Spec** = `issue` + `prd` alone.
 
@@ -49,8 +56,8 @@ Ends with exactly one result on the last line of the reply.
 - `decision needed`: none — findings needing a choice are flagged `Decision needed: yes` in the ledger and
   end `done` for the caller to handle.
 - `blocked`: `blocked: <reason>` — `missing <input>`, `output overwrites <input>`, `needs sub-agents`,
-  `uncommitted changes`, `no changes`, `since is not in history`, `malformed ledger`, or
-  `verification is stale` (exact checks in Step 1).
+  `uncommitted changes`, `no changes`, `since is not in history`, `malformed ledger`,
+  `verification is stale` (exact checks in Step 1), or, with `handoff`, `<repo> is not at <head>`.
 
 ## Steps
 

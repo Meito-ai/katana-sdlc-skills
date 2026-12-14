@@ -8,10 +8,30 @@ const limit = 3;
 const fullSha = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 const USAGE = `usage:
   rounds.mjs status <run>
-  rounds.mjs begin <run> <round> <commit>
-  rounds.mjs complete <run> <round> <commit>
+  rounds.mjs begin <run> <round> <commit> | <repo>=<commit>...
+  rounds.mjs complete <run> <round> <commit> | <repo>=<commit>...
   rounds.mjs route <run> --verification <report> [--ledger <ledger>] [--coverage <report>]`;
 const OPTIONS = ['verification', 'ledger', 'coverage'];
+
+/**
+ * What a round pins: one commit for a single repo, or the head of every changed repo of a work item
+ * across repos as `<repo>=<commit>`. Returns `{ commit }` or `{ commits: { repo: commit } }`.
+ */
+function parsePins(values, what) {
+  const named = values.map((value) => /^([A-Za-z0-9._-]+)=(.*)$/.exec(value));
+  if (named.every(Boolean) && named.length > 0) {
+    const commits = {};
+    for (const [, repo, commit] of named) {
+      if (!fullSha.test(commit)) throw new Error(`${what}: ${repo} needs a full commit SHA`);
+      if (Object.hasOwn(commits, repo)) throw new Error(`${what}: ${repo} named twice`);
+      commits[repo] = commit;
+    }
+    return { commits };
+  }
+  if (named.some(Boolean) || values.length !== 1) throw new Error(`${what}: a round pins named repo heads or one commit, not both`);
+  if (!fullSha.test(values[0])) throw new Error(`${what}: expected a full commit SHA`);
+  return { commit: values[0] };
+}
 
 function readMarker(run, round, state) {
   let value;
@@ -21,8 +41,11 @@ function readMarker(run, round, state) {
     if (error.code === 'ENOENT') return null;
     throw error;
   }
-  if (!fullSha.test(value)) throw new Error(`invalid ${state} commit for round ${round}`);
-  return { round, commit: value };
+  try {
+    return { round, ...parsePins(value.split('\n').map((line) => line.trim()).filter(Boolean), `round ${round}`) };
+  } catch {
+    throw new Error(`invalid ${state} commit for round ${round}`);
+  }
 }
 
 function status(run) {
@@ -46,12 +69,26 @@ function parseVerificationReport(markdown) {
   const sections = text.split(/^## /m);
   const failures = [];
   const gaps = [];
+  const owners = {};
+  const unattributed = [];
 
   const checksSection = sections.find((s) => s.startsWith('Checks\n'));
   if (checksSection) {
     const body = checksSection.split(/^### /m, 1)[0];
     for (const row of body.matchAll(/^\| `(.+)` \| (\d+) \| (pass|fail) \|$/gm)) {
       if (row[3] === 'fail') failures.push(`check failed: ${row[1].replaceAll('\\|', '|')} (exit ${row[2]})`);
+    }
+    // An integrated run copies the handoff's checks with the repo that ran each one.
+    for (const row of body.matchAll(/^\| `?([A-Za-z0-9._-]+)`? \| `(.+)` \| (\d+) \| (pass|fail) \|$/gm)) {
+      if (row[4] !== 'fail') continue;
+      const failure = `check failed: ${row[2].replaceAll('\\|', '|')} (exit ${row[3]})`;
+      failures.push(failure);
+      (owners[row[1]] ??= []).push(failure);
+    }
+    const handoff = /^Handoff checks:[ \t]*(.+?)[ \t]*$/m.exec(body)?.[1];
+    if (handoff && handoff !== 'pass') {
+      failures.push(`handoff checks: ${handoff}`);
+      unattributed.push(`handoff checks: ${handoff}`);
     }
     const dirty = /^Checks left changes:[ \t]*(.+)$/m.exec(body);
     if (dirty && dirty[1].trim() !== 'none') {
@@ -62,6 +99,7 @@ function parseVerificationReport(markdown) {
   const mutationSection = sections.find((s) => s.startsWith('Mutation\n'));
   if (mutationSection && /^Mutation run:[ \t]*failed[ \t]*$/m.test(mutationSection)) {
     failures.push('mutation run failed');
+    unattributed.push('mutation run failed');
   }
 
   const evidenceSection = sections.find((s) => s.startsWith('Evidence\n'));
@@ -76,12 +114,32 @@ function parseVerificationReport(markdown) {
       if (cells.length !== 3) continue;
       const [name, result, where] = cells;
       if (cells.join('|') === 'Criterion|Result|Where' || cells.every((c) => /^:?-{3,}:?$/.test(c))) continue;
-      if (result === 'fail') failures.push(`${name}: ${where}`);
-      else if (result === 'gap') gaps.push(`${name}: ${where}`);
+      if (result === 'fail') {
+        failures.push(`${name}: ${where}`);
+        unattributed.push(`${name}: ${where}`);
+      } else if (result === 'gap') gaps.push(`${name}: ${where}`);
     }
   }
 
-  return { failures, gaps };
+  return { failures, gaps, owners, unattributed };
+}
+
+/**
+ * The open findings of a ledger across repos that block publication (Important or decision needed),
+ * by the repo that owns them. A single-repo ledger names no repo and gives none.
+ */
+function ledgerOwners(ledgerPath) {
+  if (!ledgerPath) return {};
+  const owners = {};
+  const text = readFileSync(ledgerPath, 'utf8').replaceAll('\r\n', '\n');
+  for (const block of text.split(/^## /m).slice(1)) {
+    const field = (label) => new RegExp(`^- ${label}:[ \\t]*(.*?)[ \\t]*$`, 'm').exec(block)?.[1] ?? '';
+    const repo = field('Repo');
+    const blocking = field('Severity') === 'Important' || field('Decision needed') === 'yes';
+    if (!repo || field('Verdict') !== 'open' || !blocking) continue;
+    (owners[repo] ??= []).push(`${block.split('\n', 1)[0].trim()}: ${field('Summary')}`);
+  }
+  return owners;
 }
 
 function readLedgerOutcome(ledgerPath) {
@@ -120,14 +178,17 @@ function parseCoverageReport(coveragePath) {
 function route(run, options) {
   if (!options.verification) throw new Error(USAGE);
   const current = status(run);
-  const { failures, gaps } = parseVerificationReport(readFileSync(options.verification, 'utf8'));
+  const { failures, gaps, owners, unattributed } = parseVerificationReport(readFileSync(options.verification, 'utf8'));
   const coverage = parseCoverageReport(options.coverage);
   failures.push(...coverage.failures);
+  unattributed.push(...coverage.failures);
   gaps.push(...coverage.gaps);
   const ledgerOutcome = readLedgerOutcome(options.ledger);
   if (ledgerOutcome && ledgerOutcome !== 'accepted') {
     failures.push(`review ledger outcome: ${ledgerOutcome}`);
   }
+  for (const [repo, reasons] of Object.entries(ledgerOwners(options.ledger))) (owners[repo] ??= []).push(...reasons);
+  const routed = { owners, unattributed };
   if (failures.length > 0) {
     if (current.remaining > 0) {
       return {
@@ -137,6 +198,7 @@ function route(run, options) {
         failures,
         gaps,
         ledgerOutcome,
+        ...routed,
       };
     }
     return {
@@ -146,6 +208,7 @@ function route(run, options) {
       failures,
       gaps,
       ledgerOutcome,
+      ...routed,
     };
   }
   return {
@@ -155,6 +218,7 @@ function route(run, options) {
     failures: [],
     gaps,
     ledgerOutcome,
+    ...routed,
   };
 }
 
@@ -163,7 +227,7 @@ try {
     allowPositionals: true,
     options: Object.fromEntries(OPTIONS.map((name) => [name, { type: 'string' }])),
   });
-  const [command, run, roundArg, commit] = positionals;
+  const [command, run, roundArg, ...pins] = positionals;
   if (!run || !['status', 'begin', 'complete', 'route'].includes(command)) {
     throw new Error(USAGE);
   }
@@ -172,17 +236,25 @@ try {
   } else if (command === 'route') {
     console.log(JSON.stringify(route(run, options)));
   } else if (command === 'begin' || command === 'complete') {
-    if (!/^\d$/.test(roundArg ?? '') || !fullSha.test(commit ?? '')) {
+    if (!/^\d$/.test(roundArg ?? '') || pins.length === 0) {
       throw new Error('expected round number and full commit SHA');
     }
     const round = Number(roundArg);
     if (round > limit) throw new Error('fix cycle limit reached');
+    const pinned = parsePins(pins, `round ${round}`);
     const { active, completed } = status(run);
     if (command === 'begin' && (active || round !== (completed?.round ?? -1) + 1)) {
       throw new Error('resume the active round or start the next round in order');
     }
     if (command === 'complete' && round !== active?.round) throw new Error('round is not active');
-    writeFileSync(join(run, `round-${round}.${command === 'begin' ? 'start' : 'complete'}`), commit + '\n', { flag: 'wx' });
+    if (command === 'complete' && Boolean(active.commits) !== Boolean(pinned.commits)) {
+      throw new Error('complete the round as it began: named repo heads or one commit');
+    }
+    // A repo that joins mid-cycle may be completed too; every repo the round began with must be.
+    const missing = Object.keys(active?.commits ?? {}).filter((repo) => command === 'complete' && !pinned.commits?.[repo]);
+    if (missing.length > 0) throw new Error(missing.map((repo) => `${repo}: no verified head`).join('; '));
+    const content = pinned.commits ? Object.entries(pinned.commits).map(([repo, sha]) => `${repo}=${sha}`).join('\n') : pinned.commit;
+    writeFileSync(join(run, `round-${round}.${command === 'begin' ? 'start' : 'complete'}`), content + '\n', { flag: 'wx' });
     console.log(JSON.stringify(status(run)));
   }
 } catch (error) {

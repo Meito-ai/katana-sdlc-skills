@@ -62,8 +62,9 @@ Run `check-ready` with inline item, PRD, blockers (`<id>: <state>`), `label-map`
 
 When `AGENTS.md` carries the `<!-- factory-repo:start -->` marker, first revalidate the issue's repository
 scope per [scope.md](scope.md): a new dependency revises the issue before any branch is chosen. Then
-settle the design (step 5) and build each target in its own worktree per [targets.md](targets.md),
-which ends the run with a build handoff and its integrated verification instead of steps 8 and 9.
+settle the design (step 5) and build each target in its own worktree per [repos/build.md](repos/build.md),
+then review, fix and open one linked PR per changed repo per [repos/publish.md](repos/publish.md),
+instead of steps 8 and 9.
 
 One issue, one branch, one PR from `base` (default branch, stacked blocker branch, or shared integration
 branch). If current branch belongs to this issue (carries key or user confirms) and has commits ahead of
@@ -145,7 +146,7 @@ reuses the scripted results. For missing or stale results, use the [fallback](fi
    PRD and ADRs), `checks-report`, `verification-map` (when configured), `output=<run>/verification-<n>.md`, and
    `evidence=<run>/evidence-<n>/`. Complete the scenario results for this SHA during this round.
 2. Run `review-change` with `base`, that `verification`, `issue`, `prd`, `adrs`, `standards`,
-   `verification-map` (when configured), any known `contracts`, `output=<run>/review-change-<n>.md` and `coverage=<run>/coverage-<n>.md`.
+   `verification-map` (when configured), `workspace` (when held), any known `contracts`, `output=<run>/review-change-<n>.md` and `coverage=<run>/coverage-<n>.md`.
 3. Check returned report stamps against HEAD and parse the ledger with
    `node <review-change dir>/scripts/ledger.mjs parse --input <path>`. Save results and attempts in
    `<run>/attempts.md`, run `node <skill-dir>/scripts/rounds.mjs complete <run> <n> <verified-sha>`,

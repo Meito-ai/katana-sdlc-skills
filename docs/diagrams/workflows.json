@@ -137,6 +137,68 @@
       ]
     ]
   },
+  "work-item": {
+    "title": "One work item across repos",
+    "summary": "From the home repo, the agent determines which code repos the item changes. Each target is built and checked in its own worktree with its own commands. A fresh verifier runs the combined product at the tested revisions and reviews each repo and the change as a whole. Any blocker routes a fix to its owning repo, for up to three cycles. Then one linked draft PR opens per changed repo, plus a home repo PR only when the product map changed.",
+    "height": 984,
+    "panels": [
+      {
+        "heading": "01   implement-issue   /   Determine scope",
+        "bounds": [1, 1, 658, 134],
+        "steps": [
+          [15, 47, 250, "check", "Work item", "Revalidate scope"],
+          [330, 47, 313, "atomic", "resolve-workspace", "Targets and dependencies"]
+        ],
+        "arrows": ["M271 84 H323"],
+        "notes": []
+      },
+      {
+        "heading": "02   Each target, in its own worktree",
+        "bounds": [1, 181, 658, 262],
+        "steps": [
+          [15, 47, 300, "atomic", "Frontend", "Build test-first"],
+          [343, 47, 300, "atomic", "Backend", "Build test-first"],
+          [15, 160, 300, "atomic", "Frontend", "Run its own checks"],
+          [343, 160, 300, "atomic", "Backend", "Run its own checks"]
+        ],
+        "arrows": ["M165 123 V153", "M493 123 V153"],
+        "notes": []
+      },
+      {
+        "heading": "03   Fresh verifier   /   whole item",
+        "bounds": [1, 489, 658, 134],
+        "steps": [
+          [15, 47, 300, "atomic", "Integrated E2E", "Pinned revisions"],
+          [343, 47, 300, "atomic", "Review", "Per repo + combined"]
+        ],
+        "arrows": ["M321 84 H336"],
+        "notes": []
+      },
+      {
+        "heading": "04   Combined outcome   /   up to 3 fix cycles",
+        "bounds": [1, 669, 658, 134],
+        "steps": [
+          [15, 47, 280, "check", "Blocker?", "Checks, journeys, findings"],
+          [373, 47, 270, "atomic", "Fix", "Back to 02, owning repo"]
+        ],
+        "arrows": ["M301 84 H366"],
+        "notes": [[314, 74, "Yes"]]
+      },
+      {
+        "heading": "05   Linked draft PRs",
+        "bounds": [1, 849, 658, 134],
+        "steps": [
+          [15, 47, 190, "outcome", "Frontend PR", "Sibling links"],
+          [221, 47, 190, "outcome", "Backend PR", "Sibling links"],
+          [427, 47, 216, "outcome", "Home PR", "If the map changed"]
+        ],
+        "arrows": [],
+        "notes": []
+      }
+    ],
+    "arrows": ["M330 135 V174", "M166 443 V482", "M494 443 V482", "M330 623 V662", "M166 803 V842"],
+    "notes": [[180, 830, "No blocker"]]
+  },
   "map": {
     "title": "Katana workflow map",
     "summary": "PO = Product Owner   •   PD = Product Designer   •   Delegates may act for the named roles at the spec, UX design and tech design gates.",

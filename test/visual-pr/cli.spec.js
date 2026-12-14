@@ -150,7 +150,7 @@ describe('write', () => {
     const result = runCli(['write', '--run-dir', fixture.directory], fixture.env);
 
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /^visual-pr: Usage: cli\.mjs write \[--pr <number> \| --output <path>\] < content\.md/);
+    assert.match(result.stderr, /^visual-pr: Usage: cli\.mjs write \[--pr <number> \| --output <path>\] \[--checkout <path>\] < content\.md/);
   });
 
   test('returns blocked: missing pull request when the branch has none', async () => {
@@ -201,7 +201,7 @@ describe('write', () => {
     const result = runCli(['post'], fixture.env);
 
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /^visual-pr: Usage: cli\.mjs write \[--pr <number> \| --output <path>\] < content\.md/);
+    assert.match(result.stderr, /^visual-pr: Usage: cli\.mjs write \[--pr <number> \| --output <path>\] \[--checkout <path>\] < content\.md/);
   });
 });
 
@@ -293,5 +293,37 @@ describe('write --output', () => {
 
     assert.equal(result.status, 1);
     assert.match(result.stderr, /^visual-pr: .*--output .*--pr/);
+  });
+});
+
+// MEI-303: a work item across repos opens one PR per repo, each from its own worktree, so the CLI runs
+// git and gh in the checkout it is given rather than where it was started.
+describe('write --checkout', () => {
+  const logCwd = (script) => script.replace('#!/bin/sh\n', '#!/bin/sh\npwd -P >> "$FAKE_IO/cwd.txt"\n');
+
+  test('runs git and gh in the checkout, for a PR and for an output file', async () => {
+    const fixture = await createFixture();
+    await writeFile(join(fixture.directory, 'gh'), logCwd(FAKE_GH));
+    await writeFile(join(fixture.directory, 'git'), logCwd(FAKE_GIT));
+    const checkout = await mkdtemp(join(tmpdir(), 'visual-pr-checkout-'));
+
+    const result = runCli(['write', '--checkout', checkout], fixture.env);
+    assert.equal(result.status, 0, result.stderr);
+    const ran = (await readFile(join(fixture.directory, 'cwd.txt'), 'utf8')).trim().split('\n');
+    const real = spawnSync('pwd', ['-P'], { cwd: checkout, encoding: 'utf8' }).stdout.trim();
+    assert.ok(ran.length >= 3, 'git rev-parse, gh pr view and gh pr edit ran');
+    assert.ok(ran.every((dir) => dir === real), `every command ran in the checkout: ${ran.join(', ')}`);
+
+    const path = join(fixture.directory, 'description.md');
+    const file = runCli(['write', '--checkout', checkout, '--output', path], fixture.env);
+    assert.equal(file.status, 0, file.stderr);
+    await rm(checkout, { recursive: true, force: true });
+  });
+
+  test('a checkout that does not exist is blocked', async () => {
+    const fixture = await createFixture();
+    const result = runCli(['write', '--checkout', join(fixture.directory, 'missing')], fixture.env);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /blocked: checkout .*missing is not a directory/);
   });
 });

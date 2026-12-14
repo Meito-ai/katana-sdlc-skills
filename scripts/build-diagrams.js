@@ -120,7 +120,7 @@ ${content.join("\n")}
 }
 
 const check = process.argv.includes("--check");
-for (const name of ["lifecycle", "models", "intake", "implementation", "map"]) {
+for (const name of Object.keys(diagrams)) {
   const path = `docs/diagrams/${name}.svg`;
   const svg = render(diagrams[name]);
   if (name === "map") {

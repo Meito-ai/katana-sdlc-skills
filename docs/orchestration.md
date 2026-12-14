@@ -27,7 +27,9 @@ Your runner supplies these bindings. The skills won't infer them from a director
 | `build-issue` | Pass `issue`, `checks`, any approved `design` and the optional `verification-map`. With a pack it commits the feature file and index updates separately before its final checks. Use the build report inline or write it when handing it to the scripted check stage. For a linked repo, add `checkout`, `repo` and `standards` (see [Building across repos](#building-across-repos)). For the home's product map, a map-only run takes a home worktree as `checkout`, `verification-map` and `code-diffs`. |
 | `verify-change` | In the implementer worker, pass the build report as `checks-report`, set `output` and omit evidence. For a linked repo, add `checkout`, `repo`, `checks` and any `mutation`, then join the reports with `scripts/handoff.mjs`. In the verifier, pass the scripted report as `checks-report`, set `mode=e2e-only` and bind `base`, `criteria`, optional `approvals` (the approved issue, PRD and ADRs that may authorize a changed map expectation), optional `verification-map`, `output` and `evidence` (criteria plus diff-affected verification-pack journeys from the base and HEAD maps go into `## Evidence`). For a ticketless feature run against a verification pack, pass `mode=features-only`, `features` (IDs or `all`), optional `verification-map`, `output` and `evidence`; for a product map in a factory repo, also `participants`, one `<name>@<revision>: <path>` line per code repo, with paths recomputed on each worker. For an integrated run across repos, pass `mode=e2e-only`, `handoff`, the `participants` that `handoff.mjs resolve` prints, `criteria`, `approvals`, `output` and `evidence`, from a home checkout at the map candidate, and no `base`. |
 | `maintain-verification-map` | On a clean checkout of the branch a repair should land on, pass optional `verification-map`, `surfaces` and `base`. For a factory repo's product map, optionally pass `participants`; by default each code repo is pinned at its fetched remote default branch. Read `Outcome:` and `Repair:` from the inline report, or pass `output` for a copy. See [Scheduled verification map maintenance](#scheduled-verification-map-maintenance). |
-| `review-change` | Pass `base`, the final `verification` report, `issue`, any `contracts` and the optional `verification-map`, which the Standards axis treats as a standard. Set separate `output` and `coverage` paths and save them with the reviewed SHA. |
+| `review-change` | Pass `base`, the final `verification` report, `issue`, any `contracts` and the optional `verification-map`, which the Standards axis treats as a standard. Set separate `output` and `coverage` paths and save them with the reviewed SHA. Across repos, pass the build `handoff` in place of `base`, the integrated report as `verification`, the `participants` that `handoff.mjs resolve` printed and the worker's `workspace` bindings (see [Reviewing and publishing across repos](#reviewing-and-publishing-across-repos)). |
+| `address-findings` | Pass the last ledger and a fresh `output`, with `decisions`. When the ledger's findings name a `Repo`, run it once per owning repo with that `repo` and its worktree as `checkout`, each run reading the previous one's output. |
+| `open-pr` | Pass `base`, `title`, the final `ledger` and `verification`, `coverage`, `evidence` and `output`. Across repos, run it once per PR from `implement-issue`'s `scripts/pr-set.mjs plan`, with that repo's worktree as `checkout` and the plan's `related` section. |
 
 ### Repositories a work item spans
 
@@ -238,6 +240,36 @@ then re-review using the previous reviewed commit as `since` and the **addressed
 The local flow allows three such cycles after the initial verification. At the cap, it stops
 before publishing if a blocker remains and reports the open failures, attempts and SHA.
 
+### Reviewing and publishing across repos
+
+One work item over several repos keeps one round history and gets one outcome. The local
+`implement-issue` flow does this in `repos/publish.md`. Your runner can follow the same steps.
+
+1. **Review the combined change.** On the verifier, call `review-change` with the round's `handoff`,
+   `participants`, `workspace`, the integrated report as `verification`, `issue`, `prd`, `adrs` and
+   `standards`. Each changed repo gets a Standards review with the shared decisions and its own
+   conventions. One Spec, Correctness and Security review covers every diff, with each shared contract
+   checked against its counterparts at the tested revisions. Each finding names its owning `Repo` and
+   reviewed `Revision`.
+2. **Count rounds per item.** `implement-issue`'s `scripts/rounds.mjs` pins every repo's head in
+   each round (`begin <run> <n> <repo>=<sha>...`, then `complete` with the verified heads). The
+   initial round and three fix cycles are shared by all repos, and a resumed run continues the
+   active cycle. `route` makes one decision for the item and lists `owners` (failed checks and
+   blocking findings by repo) and `unattributed` failures (journeys, contracts, handoff rejections).
+3. **Fix in the owning repo.** Run `address-findings` once per owning repo, each in its worktree from
+   the reviewed revision. Rebuild a repo whose checks failed. Trace an unattributed failure to the
+   repo whose change causes it. Recheck with a new handoff, the previous integrated report as
+   `previous-evidence`, and the previous handoff as the review's `since`.
+4. **Publish one PR set.** Pipe the route, the handoff, the targets' worktrees and bases, the home
+   branch when the map changed, and the tracker's closing and non-closing link text (**PR link** with
+   closing `yes` and `no`) to `scripts/pr-set.mjs plan`. It refuses unless the route allows a draft,
+   so a remaining failure in any repo withholds every PR. Otherwise it prints one draft PR per changed
+   repo, plus a home PR only when the map changed. Each PR carries a `## Work item` section with its
+   siblings, the tested revisions and the combined outcome, including each evidence gap. With
+   several PRs, each uses the non-closing reference and no close footer. A single PR keeps the closing
+   reference. Open each with `open-pr`, then plan again with the URLs and refresh each PR so it links
+   its siblings.
+
 To have your own integration post the PR, call `open-pr` with `describe-only: yes` and the
 required `base`, `title`, `ledger`, `verification` and `output`. Pass `coverage` and `draft=yes`
 for the draft workflow. It writes the description
@@ -380,6 +412,8 @@ store, a tracker comment or a run bucket the stage owns):
 | `handoff-<n>.md` and each repo's `checks-<n>.md` | Implementer | Verifier, reviewer |
 | `integrated-<n>.md` and its `evidence-<n>/` directory | Verifier | Caller, reviewer, the next recheck |
 | Pushed target branches and the home branch, when the map changed | Implementer | Verifier, PR stage |
+| `review-change-<n>.md`, `coverage-<n>.md` and the round pins (`round-<n>.start`, `round-<n>.complete`) | Reviewer, caller | Implementer, next review, PR stage |
+| Each PR's URL | PR stage | The refresh that links the siblings |
 
 Never store workspace bindings, worktree paths or pinned worktrees: each worker recomputes its
 paths, checks its commands with `handoff.mjs resolve` and pins its own worktrees.
@@ -389,6 +423,9 @@ paths, checks its commands with `handoff.mjs resolve` and pins its own worktrees
 The repository proves these stages offline with local fixtures, not with Warp. The specs above and
 `test/verify-change/handoff.spec.js` run the handoff between two sets of clones at different paths
 at the CLI boundary, and the mandatory evaluation scenarios drive the integrated run on fixture repos.
+The review, round and PR-set steps are proven the same way: `test/review-change/ledger-across-repos.spec.js`,
+`test/address-findings/address-across-repos.spec.js`, `test/implement-issue/rounds-across-repos.spec.js`
+and `test/implement-issue/pr-set.spec.js`.
 They show the contract holds; they do not show a Warp factory running it. A live prototype of katana
 in a Warp factory's build and review stages is tracked separately. Until it reports, treat Warp
 compatibility as designed for, not demonstrated.
