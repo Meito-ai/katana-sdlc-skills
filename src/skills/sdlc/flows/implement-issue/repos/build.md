@@ -1,8 +1,8 @@
 # Building across repos
 
-Applies in a factory repo once [scope.md](scope.md) has revised the issue. It takes the place of
+Applies in a factory repo once [scope.md](../scope.md) has revised the issue. It takes the place of
 steps 3, 4, 6 and 7 for the issue's targets; step 5 settles the design first, and the
-[SKILL.md](SKILL.md) bindings apply. The home checkout keeps its branch, and its own commands never run
+[SKILL.md](../SKILL.md) bindings apply. The home checkout keeps its branch, and its own commands never run
 for a target. Each target uses the branch name step 3 picks.
 
 ## 1. Bind each target
@@ -27,7 +27,7 @@ The script reuses prepared worktrees, so a resumed pickup reruns it and continue
 
 Take each target's `checks` (lint, typecheck, build, test and single-test) and `mutation` from its
 `Commands:` in `workspace`. When a required kind is missing, infer it from that repo's CI and manifests
-per [repo-facts.md](repo-facts.md) and confirm the set with the Engineer. Keep the confirmed commands in
+per [repo-facts.md](../repo-facts.md) and confirm the set with the Engineer. Keep the confirmed commands in
 context for this run; neither the target nor the home records them, so a resumed run confirms again.
 
 ## 3. Build each target
@@ -79,8 +79,10 @@ compose and the check once more. A second reject stops the run with the handoff 
 
 ## 7. Verify the combined product
 
-Hand the verification to a fresh sub-agent given only the handoff, its reports, the issue, the PRD
-and `decisions`, as another worker would get them. It resolves its own bindings and runs
+Read `node <skill-dir>/scripts/rounds.mjs status <run>` and resume an active round. Otherwise start
+round 0 with `node <skill-dir>/scripts/rounds.mjs begin <run> 0 <repo>=<head>...`, one pin per changed
+repo at its handoff head. Hand the verification to a fresh sub-agent given only the handoff, its
+reports, the issue, the PRD and `decisions`, as another worker would get them. It resolves its own bindings and runs
 `node <verify-change dir>/scripts/handoff.mjs resolve --handoff <run>/handoff-0.md --workspace <bindings>`;
 a reject sends the named repo back to step 6's rerun. It adds a detached home worktree outside every
 checkout at the map candidate (`git -C <home> worktree add --detach <tmp>/home <candidate>`; with no
@@ -89,10 +91,9 @@ printed `participants`, `criteria` (the issue's), `approvals` (issue, PRD and AD
 `output=<run>/integrated-0.md` and `evidence=<run>/evidence-0/`, and no `verification-map` (the
 handoff names the map), then removes the worktree.
 
-## 8. Report
+## 8. Review and publish
 
-Stop with the passing handoff and the integrated report: each target's worktree, branch, base and head,
-each unchanged revision, the map's base and candidate and any home branch, every command outcome by
-repo, and every journey's result. A failed journey or check blocks publication even when every repo's
-checks passed; a gap alone does not. Review and the PRs across repos start from them; this flow runs
-no steps 8 and 9 for them.
+Continue with [publish.md](publish.md): it reviews the combined change on the same fresh sub-agent,
+routes any fix cycle back to the owning repos, and opens the linked PRs. This flow runs no steps 8 and
+9 for the targets. A fix cycle `<n>` reruns the steps publish.md step 3 names, with `<n>` in place of
+`0` in every path.

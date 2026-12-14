@@ -7,6 +7,7 @@
 //
 // The ledger format is review-change's (`<!-- katana:review-ledger:v1 -->`, one block per finding).
 
+import { execFileSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { text } from 'node:stream/consumers';
 import process from 'node:process';
@@ -22,6 +23,8 @@ const LABELS = [
   ['axis', 'Axis'],
   ['severity', 'Severity'],
   ['decisionNeeded', 'Decision needed'],
+  ['repo', 'Repo'],
+  ['revision', 'Revision'],
   ['location', 'Location'],
   ['summary', 'Summary'],
   ['evidence', 'Evidence'],
@@ -30,6 +33,10 @@ const LABELS = [
   ['verdict', 'Verdict'],
   ['round', 'Round'],
 ];
+
+// A ledger across repos names the owning repo and the revision it was reviewed at on every finding; a
+// single-repo ledger has neither line, and none is added.
+const QUALIFIERS = ['Repo', 'Revision'];
 
 const oneLine = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
 
@@ -54,11 +61,14 @@ export function parseBlocks(markdown) {
     if (seen.has(block.id)) throw new Error(`${block.id}: appears twice`);
     seen.add(block.id);
     for (const [, label] of LABELS) {
-      if (label !== 'Reason' && !block.fields.has(label)) throw new Error(`${block.id}: missing ${label}`);
+      if (label !== 'Reason' && !QUALIFIERS.includes(label) && !block.fields.has(label)) throw new Error(`${block.id}: missing ${label}`);
     }
     const unknown = [...block.fields.keys()].find((label) => !LABELS.some(([, known]) => known === label));
     if (unknown !== undefined) throw new Error(`${block.id}: unknown field ${unknown}`);
   }
+  const named = blocks.filter((block) => block.fields.has('Repo'));
+  const bare = named.length > 0 && blocks.find((block) => !block.fields.has('Repo') || !block.fields.has('Revision'));
+  if (bare) throw new Error(`${bare.id}: Repo must be named on every finding of a ledger across repos, with its Revision`);
   assertOutcome(lines, blocks);
   return blocks;
 }
@@ -85,19 +95,62 @@ function assertOutcome(lines, blocks) {
 
 function renderBlocks(blocks) {
   const rendered = blocks.map((block) =>
-    [`## ${block.id}`, ...LABELS.map(([, label]) => `- ${label}: ${block.fields.get(label) ?? ''}`.trimEnd())].join('\n'),
+    [
+      `## ${block.id}`,
+      ...LABELS.filter(([, label]) => !QUALIFIERS.includes(label) || block.fields.has(label)).map(
+        ([, label]) => `- ${label}: ${block.fields.get(label) ?? ''}`.trimEnd(),
+      ),
+    ].join('\n'),
   );
   return ['# Review ledger', LEDGER_MARKER, `Outcome: ${outcomeOf(blocks)}`, ...rendered].join('\n\n') + '\n';
+}
+
+const spansRepos = (blocks) => blocks.some((block) => block.fields.has('Repo'));
+
+/** The findings `repo` owns, or every finding of a single-repo ledger. Throws when a ledger across repos gets no repo. */
+function owned(blocks, repo) {
+  if (!spansRepos(blocks)) {
+    if (repo) throw new Error(`the ledger names no repo, so it is addressed without --repo ${repo}`);
+    return blocks;
+  }
+  if (!repo) throw new Error('ledger spans repos: name the repo to address with --repo');
+  return blocks.filter((block) => block.fields.get('Repo') === repo);
+}
+
+/**
+ * Whether `checkout` holds the revision every open finding `repo` owns was reviewed at: its HEAD is
+ * that revision or a descendant of it. A fix made from older code would answer a finding the review
+ * never saw.
+ */
+export function checkRevisions(markdown, repo, checkout) {
+  const problems = [];
+  for (const block of owned(parseBlocks(markdown), repo)) {
+    if (block.fields.get('Verdict') !== 'open') continue;
+    const revision = block.fields.get('Revision');
+    try {
+      execFileSync('git', ['-C', checkout, 'merge-base', '--is-ancestor', revision, 'HEAD'], { stdio: 'ignore' });
+    } catch {
+      problems.push(`${block.id}: ${checkout} is not at or after ${revision}, the revision it was reviewed at`);
+    }
+  }
+  return { ok: problems.length === 0, problems };
 }
 
 /**
  * The ledger with each update written into its finding's Status and Reason. `updates` is a list of
  * `{ id, status, reason }`. Throws, naming the finding, unless every open finding got exactly one valid
- * update and no update names a finding that is not open.
+ * update and no update names a finding that is not open. On a ledger across repos, `repo` names the
+ * repo this run addresses: only its open findings need an update, and an update for another repo's
+ * finding is refused.
  */
-export function addressLedger(markdown, updates, settled = []) {
+export function addressLedger(markdown, updates, settled = [], repo = null) {
   const blocks = parseBlocks(markdown);
+  const mine = owned(blocks, repo);
   const byId = new Map(blocks.map((block) => [block.id, block]));
+  for (const id of settled) {
+    const block = byId.get(id);
+    if (block && !mine.includes(block)) throw new Error(`${id}: settled for ${block.fields.get('Repo')}, not ${repo}`);
+  }
   const given = new Set();
 
   for (const update of updates) {
@@ -105,6 +158,7 @@ export function addressLedger(markdown, updates, settled = []) {
     if (!block) throw new Error(`${update.id}: not in the ledger`);
     if (given.has(update.id)) throw new Error(`${update.id}: given two outcomes`);
     given.add(update.id);
+    if (!mine.includes(block)) throw new Error(`${update.id}: belongs to ${block.fields.get('Repo')}, not ${repo}`);
     if (block.fields.get('Verdict') !== 'open') throw new Error(`${update.id}: is not open, and only the reviewer closes a finding`);
     if (!OUTCOMES.includes(update.status)) throw new Error(`${update.id}: Status must be one of ${OUTCOMES.join(', ')}`);
     const reason = oneLine(update.reason);
@@ -119,7 +173,7 @@ export function addressLedger(markdown, updates, settled = []) {
     block.fields.set('Reason', reason);
   }
 
-  const missing = blocks.filter((block) => block.fields.get('Verdict') === 'open' && !given.has(block.id));
+  const missing = mine.filter((block) => block.fields.get('Verdict') === 'open' && !given.has(block.id));
   if (missing.length > 0) throw new Error(`${missing[0].id}: is open and was given no outcome`);
   return renderBlocks(blocks);
 }
@@ -138,11 +192,12 @@ export function assertVerdictsUnchanged(before, after) {
 }
 
 const USAGE = `Usage:
-  address.mjs validate --ledger <ledger.md>
-      fail, naming the finding, unless the ledger parses
-  address.mjs apply --ledger <ledger.md> --output <ledger.md> [--settled F2,F5] < updates.json
+  address.mjs validate --ledger <ledger.md> [--repo <name> --checkout <path>]
+      fail, naming the finding, unless the ledger parses; with --repo, also unless the checkout holds
+      the revision each open finding of that repo was reviewed at
+  address.mjs apply --ledger <ledger.md> --output <ledger.md> [--repo <name>] [--settled F2,F5] < updates.json
       read the updates as JSON on stdin; write the ledger with each update's Status and Reason set;
-      fail unless every open finding has one`;
+      fail unless every open finding (of --repo, on a ledger across repos) has one`;
 
 function parseOptions(args) {
   const options = {};
@@ -158,7 +213,13 @@ export async function main(argv) {
   const options = parseOptions(rest);
   if (command === 'validate') {
     if (!options.ledger) throw new Error(USAGE);
-    const blocks = parseBlocks(await readFile(options.ledger, 'utf8'));
+    const markdown = await readFile(options.ledger, 'utf8');
+    const blocks = parseBlocks(markdown);
+    if (options.repo || spansRepos(blocks)) {
+      const result = checkRevisions(markdown, options.repo, options.checkout ?? '.');
+      if (!result.ok) throw new Error(result.problems.join('\n'));
+      return `ok: ${owned(blocks, options.repo).length} finding(s) of ${options.repo}`;
+    }
     return `ok: ${blocks.length} finding(s)`;
   }
   if (command !== 'apply' || !options.ledger || !options.output) throw new Error(USAGE);
@@ -166,7 +227,7 @@ export async function main(argv) {
   const before = await readFile(options.ledger, 'utf8');
   const settled = options.settled?.split(',') ?? [];
   if (settled.some((id) => !/^F\d+$/.test(id))) throw new Error('--settled needs comma-separated finding IDs');
-  const after = addressLedger(before, JSON.parse(await text(process.stdin)), settled);
+  const after = addressLedger(before, JSON.parse(await text(process.stdin)), settled, options.repo ?? null);
   assertVerdictsUnchanged(before, after);
   await writeFile(options.output, after);
   return `ok: ${options.output}`;

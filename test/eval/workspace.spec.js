@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
@@ -220,6 +221,85 @@ describe('workspace isolation and simulated external operations', () => {
       assert.ok(ops[0].args.includes('--draft'));
     } finally {
       ws.cleanup();
+    }
+  });
+});
+
+// With keychain sign-in the claude runner hands the model the real HOME, so a login shell the agent
+// starts would source the personal ~/.zprofile, which may put another `gh` (a real, signed-out one)
+// ahead of the simulated CLI. A trial's zsh reads only the harness's own startup files, which keep
+// the simulated CLIs first.
+describe('login shells keep the simulated CLIs first', () => {
+  const hasZsh = spawnSync('zsh', ['-c', 'true']).status === 0;
+
+  // Never skipped: doc-stats counts every test as passed, and CI has no zsh. Where zsh is missing
+  // only the startup files are checked.
+  test('a login or interactive zsh resolves gh to the shim, never to a personal profile\'s gh', () => {
+    const root = mkdtempSync(join(tmpdir(), 'katana-login-'));
+    const home = join(root, 'personal-home');
+    const decoy = join(root, 'decoy-bin');
+    mkdirSync(home);
+    mkdirSync(decoy);
+    writeFileSync(join(decoy, 'gh'), '#!/bin/sh\necho decoy\n');
+    chmodSync(join(decoy, 'gh'), 0o755);
+    for (const file of ['.zshenv', '.zprofile', '.zshrc']) writeFileSync(join(home, file), `export PATH="${decoy}:$PATH"\n`);
+    const runDir = join(root, 'run');
+    for (const dir of ['bin', 'home', 'tmp']) mkdirSync(join(runDir, dir), { recursive: true });
+    writeFileSync(join(runDir, 'bin', 'gh'), '#!/bin/sh\necho shim\n');
+    chmodSync(join(runDir, 'bin', 'gh'), 0o755);
+    try {
+      // No API key or OAuth token: the claude runner passes the real HOME through, as with keychain sign-in.
+      const env = buildIsolatedEnv({
+        runDir, binDir: join(runDir, 'bin'), homeDir: join(runDir, 'home'), tmpDir: join(runDir, 'tmp'),
+        runner: 'claude', baseEnv: { PATH: process.env.PATH, HOME: home, SHELL: '/bin/zsh' },
+      });
+      assert.equal(env.HOME, home);
+      for (const file of ['.zshenv', '.zprofile', '.zshrc', '.zlogin']) {
+        assert.equal(readFileSync(join(env.ZDOTDIR, file), 'utf8'), `export PATH='${join(runDir, 'bin')}'":$PATH"\n`, `${file} keeps binDir first`);
+      }
+      if (!hasZsh) return;
+      for (const flags of [['-l', '-c'], ['-i', '-c'], ['-c']]) {
+        const out = execFileSync('zsh', [...flags, 'gh'], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+        assert.equal(out, 'shim', `zsh ${flags.join(' ')} reached a personal gh`);
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+// A trial's agent may leave a service it started running (an aborted teardown, a timeout). Cleanup
+// stops every process still working inside the trial's workspace, so the next trial never meets it.
+describe('workspace cleanup stops processes left inside the workspace', () => {
+  test('a background process whose cwd is in the workspace is gone after cleanup; one outside it survives', async () => {
+    const scenario = { id: 'x/leftover', skill: 'triage-request', setup: () => ({ prompt: 'p', context: {} }) };
+    const ws = prepareScenarioWorkspace(scenario, { repoRoot: REPO_ROOT });
+    const outsideDir = mkdtempSync(join(tmpdir(), 'katana-outside-'));
+    const sleeper = (cwd) => {
+      const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { cwd, detached: true, stdio: 'ignore' });
+      child.unref();
+      return child.pid;
+    };
+    const alive = (pid) => {
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const inside = sleeper(ws.workDir);
+    const outside = sleeper(outsideDir);
+    try {
+      await new Promise((r) => setTimeout(r, 200));
+      ws.cleanup();
+      const deadline = Date.now() + 3000;
+      while (alive(inside) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50));
+      assert.equal(alive(inside), false, 'the leftover process inside the workspace was stopped');
+      assert.equal(alive(outside), true, 'a process outside the workspace is left alone');
+    } finally {
+      for (const pid of [inside, outside]) if (alive(pid)) process.kill(pid, 'SIGKILL');
+      rmSync(outsideDir, { recursive: true, force: true });
     }
   });
 });

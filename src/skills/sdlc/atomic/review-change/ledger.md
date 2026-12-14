@@ -13,6 +13,8 @@ Outcome: accepted | revision needed | decision needed
 - Axis: Spec | Standards | Correctness | Security
 - Severity: Important | Nit | Pre-existing
 - Decision needed: yes | no
+- Repo: <owning repo>            (across repos only)
+- Revision: <full SHA reviewed>  (across repos only)
 - Location: <path>:<line> | <path>:<start>-<end>
 - Summary: <one line>
 - Evidence: <one line: code + cited spec/rule>
@@ -24,6 +26,10 @@ Outcome: accepted | revision needed | decision needed
 
 `Outcome` (computed by `ledger.mjs` from `Verdict: open` findings): `decision needed` if any open finding
 has `Decision needed: yes`, else `revision needed` if any open `Important` finding remains, else `accepted`.
+
+`Repo` and `Revision` appear on every finding of a ledger across repos and on none of a single-repo
+ledger. `Location` is relative to `Repo`. Like the other reviewer-written fields, they never change
+once written.
 
 Ownership: implementer owns `Status` and `Reason` (blank in round 1, copied verbatim in re-reviews);
 reviewer owns `Verdict` and `Round`.

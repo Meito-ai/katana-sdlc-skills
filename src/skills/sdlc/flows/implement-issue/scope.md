@@ -26,4 +26,4 @@ Applies at the start of step 3, before any branch logic, when `AGENTS.md` carrie
    and only then choose the branch.
 
 Pass `workspace` to `draft-design` in step 5, then branch, build and check each target per
-[targets.md](targets.md).
+[repos/build.md](repos/build.md).

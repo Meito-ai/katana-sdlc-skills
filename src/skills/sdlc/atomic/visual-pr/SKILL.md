@@ -21,6 +21,8 @@ around it.
 ## Inputs
 
 - **`pr`** (optional): the PR number. Without it, the PR of the current branch. Not passed with `output`.
+- **`checkout`** (optional): the worktree of the PR's repo, when it is not the current directory, such
+  as one linked repo of a work item across repos. Its `HEAD` and branch are the ones read.
 
 Without `output`, the PR must already exist and local `HEAD` must be pushed to it: the stamp names the
 commit the content was derived from, and the CLI refuses to write otherwise. Opening the PR and pushing
@@ -43,7 +45,7 @@ as it is.
 - `done`: `done: <PR url>`, the block written for the current head; with `output`, `done: <output>`.
 - `decision needed`: none. The content follows from the diff, so there is no choice to hand back.
 - `blocked`: `blocked: <reason>`, from the CLI: `missing content`, `missing pull request`, a head that
-  is not the PR head, or a broken marker. Return the CLI's reason as it is.
+  is not the PR head, a broken marker, or a `checkout` that is not a directory. Return the CLI's reason as it is.
 
 A content error (a missing section, a cap, a Mermaid typo) is not `blocked`: the CLI prints what to fix,
 and the skill fixes the content and runs it again.
@@ -70,7 +72,8 @@ and the skill fixes the content and runs it again.
    MARKDOWN
    ```
 
-   Add `--pr <number>` when `pr` was passed, or `--output <output>` when `output` was passed.
+   Add `--pr <number>` when `pr` was passed, or `--output <output>` when `output` was passed, and
+   `--checkout <checkout>` when `checkout` was passed: the CLI runs `git` and `gh` there.
 4. **Return the result**: the CLI's `done: <PR url>` (`done: <output>` with `output`) or
    `blocked: <reason>`.
 

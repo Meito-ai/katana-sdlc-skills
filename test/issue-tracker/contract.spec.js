@@ -88,7 +88,17 @@ describe('the issue-tracker contract', () => {
       const problems = auditAdapter(text, operations).map((problem) => `${name}: ${problem}`);
       assert.deepEqual(problems, []);
     });
+
+    // MEI-303 AC8: one PR of several that deliver one item links to it without closing it.
+    test(`the ${name} adapter gives PR link text for closing \`no\``, () => {
+      assert.match(sectionOf(text, '11. PR link') ?? '', /closing\s+`no`/i);
+    });
   }
+
+  test('MEI-303 AC8: the contract falls back to a non-closing link for closing `no`', () => {
+    const link = /^### 11\. PR link\n([\s\S]*?)^### /m.exec(readFileSync(join(ISSUE_TRACKER.dir, 'SKILL.md'), 'utf8'))?.[1] ?? '';
+    assert.match(link, /closing `no`, `Part of <id>` and no\s+close line/);
+  });
 });
 
 describe('setup-katana-skills tracker adapter table', () => {

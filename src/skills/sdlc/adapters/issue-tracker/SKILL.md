@@ -89,8 +89,11 @@ An **id** is the tracker's key (`ENG-12`, `#42`, `PROJ-7`); a **target** matches
 - **Fallback**: parse `Part of <id>` and `Blocked by:` lines.
 
 ### 11. PR link
-- **In**: id, code host (GitHub/GitLab). **Out**: link text + whether merging auto-closes the item.
-- **Fallback**: end PR description with `Close <id> on merge`.
+- **In**: id, code host (GitHub/GitLab), closing (`yes` default; `no` for one PR of several that
+  deliver one item). **Out**: link text + whether merging auto-closes the item. With closing `no`, link
+  text that never closes the item.
+- **Fallback**: end PR description with `Close <id> on merge`; with closing `no`, `Part of <id>` and no
+  close line.
 
 ### 12. Move an item
 - **In**: id, katana state. **Out**: new state (from `States:` mapping).

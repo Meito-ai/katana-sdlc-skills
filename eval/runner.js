@@ -305,6 +305,14 @@ function spawnWithStdin(command, args, { cwd, env, stdin, timeoutMs }) {
   });
 }
 
+/**
+ * A scenario's own `timeoutMs`, for one that fans out many sub-agents, wins over the runner's
+ * default; a larger `--timeout` on the command line still wins over both.
+ */
+function scenarioTimeout(scenario, timeoutMs) {
+  return Math.max(scenario?.timeoutMs ?? 0, timeoutMs);
+}
+
 /** Creates an isolated runner backed by the local `codex` CLI (`gpt-6.1-terra` by default). */
 export function createCodexRunner({
   model = DEFAULT_CODEX_MODEL,
@@ -334,12 +342,13 @@ export function createCodexRunner({
       tmpDir: tmpDir || join(runDir, 'tmp'),
       runner: 'codex',
       baseEnv: process.env,
+      extraEnv: scenario?.env,
     });
 
     const started = Date.now();
     let res;
     try {
-      res = await spawnWithStdin(bin, args, { cwd: workDir, env, stdin: prompt, timeoutMs });
+      res = await spawnWithStdin(bin, args, { cwd: workDir, env, stdin: prompt, timeoutMs: scenarioTimeout(scenario, timeoutMs) });
     } catch (error) {
       if (error.code === 'ENOENT') {
         throw new EvalProviderError(`\`${bin}\` CLI not found in PATH. Install Codex CLI and sign in.`, {
@@ -408,12 +417,13 @@ export function createClaudeRunner({
       tmpDir: tmpDir || join(runDir, 'tmp'),
       runner: 'claude',
       baseEnv: process.env,
+      extraEnv: scenario?.env,
     });
 
     const started = Date.now();
     let res;
     try {
-      res = await spawnWithStdin(bin, args, { cwd: workDir, env, stdin: prompt, timeoutMs });
+      res = await spawnWithStdin(bin, args, { cwd: workDir, env, stdin: prompt, timeoutMs: scenarioTimeout(scenario, timeoutMs) });
     } catch (error) {
       if (error.code === 'ENOENT') {
         throw new EvalProviderError(
@@ -462,7 +472,7 @@ export function createCommandRunner({ command, timeoutMs = 180_000, isolation = 
   if (!command || !String(command).trim()) {
     throw new Error('command runner requires --cmd <command> or EVAL_CMD');
   }
-  const run = async ({ prompt, workDir, skillDir, ioDir, runDir, binDir, homeDir, tmpDir }) => {
+  const run = async ({ scenario, prompt, workDir, skillDir, ioDir, runDir, binDir, homeDir, tmpDir }) => {
     const started = Date.now();
     const env = buildIsolatedEnv({
       runDir,
@@ -472,6 +482,7 @@ export function createCommandRunner({ command, timeoutMs = 180_000, isolation = 
       runner: 'command',
       baseEnv: process.env,
       extraEnv: {
+        ...scenario?.env,
         KATANA_EVAL_WORKDIR: workDir,
         KATANA_EVAL_SKILL_DIR: skillDir,
         KATANA_EVAL_IO_DIR: ioDir,
@@ -482,7 +493,7 @@ export function createCommandRunner({ command, timeoutMs = 180_000, isolation = 
       cwd: workDir,
       env,
       stdin: prompt,
-      timeoutMs,
+      timeoutMs: scenarioTimeout(scenario, timeoutMs),
     });
     if (res.code !== 0) {
       const detail = res.stderr.trim() || res.stdout.trim() || `exit code ${res.code}`;

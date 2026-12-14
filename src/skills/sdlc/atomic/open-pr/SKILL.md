@@ -38,6 +38,12 @@ PR, or refresh the one already open. The skill never merges: the PR waits for it
   gaps always open or keep the PR as a draft.
 - **`describe-only`** (optional): `yes` or `no`, default `no`. With `yes`, the skill writes the
   description to `output` and opens no PR.
+- **`checkout`** (optional): the worktree of the repo the PR is for, when it is not the current
+  directory, such as one linked repo of a work item across repos. Every git, `gh`, `glab` and
+  `visual-pr` command runs there.
+- **`related`** (optional): inline text or path of the `## Work item` section shared by every PR of a
+  work item across repos: its sibling PRs, the tested revisions and the combined outcome. Carried
+  verbatim.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
@@ -84,6 +90,7 @@ Compose the description: the author text fills the repo's PR template (`.github/
 carries:
 
 - the `closing-reference` and the `triage-line`, and the `design` when passed;
+- the `related` section, when passed, as it is;
 - **Open findings**: every finding of the ledger whose verdict is `open`, with its ID, severity, axis,
   location and summary, and its status and reason (an escalated one with the choice that was made). With
   none, say so.
@@ -96,15 +103,16 @@ The author text is the same on every code host, with or without `visual-pr`. Wri
 
 ### 2. Describe only
 
-When `describe-only` is `yes`, run `visual-pr` with `output` set to this skill's `output`, when it is
-installed: it adds its block above the description just written. A `blocked: <reason>` from it ends the
-run `blocked: visual-pr: <reason>`. Then `done: <output>`. The skill opens no PR or merge request,
+When `describe-only` is `yes`, run `visual-pr` with `output` set to this skill's `output` (and
+`checkout`, when passed), when it is installed: it adds its block above the description just written.
+A `blocked: <reason>` from it ends the run `blocked: visual-pr: <reason>`. Then `done: <output>`. The skill opens no PR or merge request,
 pushes nothing, needs neither `gh` nor `glab`, and the code host plays no part. Steps 3 and 4 do not run.
 
 ### 3. Push
 
 Push the branch: `git push -u origin HEAD`. The **code host** is `origin`'s host, from
-`git remote get-url origin`.
+`git remote get-url origin`. With `checkout`, both run there (`git -C <checkout>`), and so does every
+command below, `visual-pr` given the same `checkout`.
 
 ### 4. Open
 

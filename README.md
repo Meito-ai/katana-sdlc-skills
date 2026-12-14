@@ -271,6 +271,33 @@ in the original spec, refine it separately with `/tech-design <id>`, or resolve 
 After merge, an Engineer can run `branch-shutdown` from the default branch to check that the
 work survived and retire the named branch and its worktree.
 
+### One work item across repos
+
+When Katana lives in a home repo that links several code repos, `/implement-issue <id>` runs from
+the home and treats the item as one change, whichever repos it touches. A checkout feature, for
+example, may change the frontend and the API and call an unchanged payments service.
+
+![From the home repo, the agent determines the item's scope. Each target is built and runs its own checks in its own worktree. A fresh verifier runs the combined product at the tested revisions and reviews each repo and the whole change. Any blocker sends a fix to its owning repo, for up to three cycles. Then one linked draft PR opens per changed repo, plus a home repo PR only when the map changed.](./docs/diagrams/work-item.svg)
+
+1. **Determine the scope.** `resolve-workspace` finds each repo's role, checkout and commands. A
+   missing target stops the build; a missing dependency leaves an evidence gap.
+2. **Build and check each target.** Every changed repo gets its own branch and worktree, its own
+   standards and its own lint, type, build and test commands. The home repo's commands never run for
+   a target. Independent targets build at once.
+3. **Verify and review together.** A fresh verifier starts the combined product from the exact
+   revisions handed off. A failed journey blocks the item even when every repo passed its own checks.
+   Review applies each repo's conventions to its own diff, then checks the combined change and every
+   shared contract. Each finding names the repo and revision it belongs to.
+4. **Fix in the owning repo.** Failed checks, failed journeys and blocking findings go back to the
+   repos that own them. All repos share one budget of three fix cycles, kept across sessions.
+5. **Open linked PRs.** Each changed repo gets a draft PR that links its siblings and lists the
+   tested revisions and the combined outcome. The home repo gets a PR only when its verification map
+   changed. With several PRs, each references the item without closing it; a single PR closes it as
+   before. Any remaining blocker withholds every PR.
+
+See [orchestration](./docs/orchestration.md#reviewing-and-publishing-across-repos) to run the same
+steps from your own runner.
+
 ## Skills catalog
 
 Pick a **flow** for a conversation or an **atomic** skill for one step. Each name opens the
@@ -314,7 +341,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 
 ### Build and verify
 
-- **[`implement-issue`](./src/skills/sdlc/flows/implement-issue)** <!-- stamp: ca232740583e --> Flow · Revises an issue's repository scope at pickup, builds a clean commit, dispatches independent verification and opens a PR (kept draft on evidence gaps) after at most three fix cycles. From a factory repo, it builds and checks each target repo in its own worktree, updates the product map in a map-only home branch when a feature changed, and stops with a build handoff and the combined product's verification at every handed-off revision.
+- **[`implement-issue`](./src/skills/sdlc/flows/implement-issue)** <!-- stamp: ca232740583e --> Flow · Revises an issue's repository scope at pickup, builds a clean commit, dispatches independent verification and opens a PR (kept draft on evidence gaps) after at most three fix cycles. From a factory repo, it builds and checks each target repo in its own worktree, updates the product map in a map-only home branch when a feature changed, verifies the combined product at every handed-off revision, reviews each repo and the whole change, routes fixes to their owning repos within one shared budget of three cycles, and opens one linked draft PR per changed repo, plus a home PR only when the map changed.
   Needs `check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`, `open-pr` and `issue-tracker`, and `resolve-workspace` in a factory repo. Can use `bare-clone-workflow` and `visual-pr`. Adapted from `mattpocock/skills` (MIT).
 - **[`create-verification-map`](./src/skills/sdlc/flows/create-verification-map)** <!-- stamp: f7ed39533ed8 --> Flow · Drafts a repo's first verification pack from its code on a candidate revision, proves it live, and records it with its `Verification:` line only after you approve the diff, evidence and gaps. Run from a factory repo, it drafts one product map across the child repos, proves it at their pinned revisions and records it in the factory repo, changing no child.
   Needs `verify-change`, whose `features-only` mode runs every proof, and `resolve-workspace` in a factory repo. Adapted from `create-verification-skill` in `cursor/plugins` (MIT).
@@ -325,10 +352,10 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 
 ### Review and publish
 
-- **[`review-change`](./src/skills/sdlc/atomic/review-change)** <!-- stamp: 8b290901500b --> [Atomic](./docs/atomic-skills.md#review-change) · Reviews the diff from several angles, holding it to the verification pack when passed, and writes a findings ledger.
-- **[`address-findings`](./src/skills/sdlc/atomic/address-findings)** <!-- stamp: cea8f7c2370e --> [Atomic](./docs/atomic-skills.md#address-findings) · Fixes, answers or escalates each open finding and returns an updated ledger.
-- **[`open-pr`](./src/skills/sdlc/atomic/open-pr)** <!-- stamp: 7400c75cd20c --> [Atomic](./docs/atomic-skills.md#open-pr) · Opens or updates a pull or merge request, or writes just the description.
-- **[`visual-pr`](./src/skills/sdlc/atomic/visual-pr)** <!-- stamp: d144dead02ff --> [Atomic](./docs/atomic-skills.md#visual-pr) · Adds a visual summary stamped with the branch head to a GitHub PR or a local file.
+- **[`review-change`](./src/skills/sdlc/atomic/review-change)** <!-- stamp: a39e9de3ba58 --> [Atomic](./docs/atomic-skills.md#review-change) · Reviews the diff, or every diff of a work item across repos, from several angles, holding it to the verification pack when passed, and writes a findings ledger that names each finding's repo across repos.
+- **[`address-findings`](./src/skills/sdlc/atomic/address-findings)** <!-- stamp: eb43c42e9d39 --> [Atomic](./docs/atomic-skills.md#address-findings) · Fixes, answers or escalates each open finding, one owning repo at a time across repos, and returns an updated ledger.
+- **[`open-pr`](./src/skills/sdlc/atomic/open-pr)** <!-- stamp: a2e32aae6dd2 --> [Atomic](./docs/atomic-skills.md#open-pr) · Opens or updates a pull or merge request from any repo's worktree, linking a work item's sibling PRs, or writes just the description.
+- **[`visual-pr`](./src/skills/sdlc/atomic/visual-pr)** <!-- stamp: c571667f5025 --> [Atomic](./docs/atomic-skills.md#visual-pr) · Adds a visual summary stamped with the branch head to a GitHub PR or a local file, from any repo's worktree.
 
 ### Manage local branches
 
@@ -347,9 +374,9 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 <!-- stats:start -->
 
 **32** published skills, including **18** atomic skills.
-**759** offline tests passed in the full suite.
+**825** offline tests passed in the full suite.
 
-**Evaluation inventory** · **87** mandatory scenarios (**83** across **18** atomic skills + **4** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
+**Evaluation inventory** · **90** mandatory scenarios (**86** across **18** atomic skills + **4** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
 
 <!-- stats:end -->
 

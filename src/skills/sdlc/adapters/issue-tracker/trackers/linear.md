@@ -65,7 +65,7 @@ patch via `save_issue` `patch` anchored inside `# Spec`.
 ## 11. PR link
 
 **Native.** With GitHub/GitLab integration: `Closes <ID>` auto-closes on merge (GitHub, or GitLab >= 15.6
-reachable from Linear); `Refs <ID>` links without closing.
+reachable from Linear); `Refs <ID>` links without closing, the text for closing `no`.
 
 ## 12. Move an item
 

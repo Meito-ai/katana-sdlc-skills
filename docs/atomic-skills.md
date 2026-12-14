@@ -410,7 +410,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   in `cursor/plugins` (MIT).
 
 ## [`review-change`](../src/skills/sdlc/atomic/review-change)
-<!-- stamp: 8b290901500b -->
+<!-- stamp: a39e9de3ba58 -->
 
 - **Inputs** · Supply **`base`** and a **`verification`** report file stamped with `HEAD`.
   Pass `issue` or `prd` for a spec review (skipped without either), and paths to `adrs` and
@@ -423,6 +423,15 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   and the previous **addressed** `ledger` file. The ledger is required with `since`.
   At `since` equal to `HEAD`, there is no new diff review. Prior findings and current evidence and
   cross-repo coverage still get checked.
+- **Across repos** · For one work item over several repos, pass the build **`handoff`** in place of
+  `base`, its integrated report as `verification`, the **`participants`** lines `handoff.mjs resolve`
+  printed on this worker, and optional `workspace` bindings. Each changed repo must sit clean at its
+  handoff head; the stamp check names any repo the report tested at another revision. A Standards
+  reviewer runs per repo, with the shared `standards` and `adrs` plus that repo's own `Instructions`,
+  `Standards` and `ADRs`. Spec, Correctness and Security review the diffs together, checking each
+  shared contract with every counterpart at its tested revision. Every finding names its owning
+  `Repo` and reviewed `Revision`, so the same relative path in two repos gives two findings. For a
+  re-review, `since` is the previous round's handoff.
 - **Outputs** · **`output`** is a distinct ledger file. Supply `coverage` for a commit-stamped
   cross-repo report file, otherwise coverage is inline. Both destinations must be distinct
   from each other and every input path. Route on the ledger’s `Outcome:` line.
@@ -431,26 +440,30 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   The reply ends `done: <output>` in all three cases.
 - **Blocked** · Missing bindings, `output overwrites <input>` (including `coverage`),
   `needs sub-agents`, `uncommitted changes`, `no changes`,
-  `since is not in history`, `malformed ledger` or `verification is stale`.
+  `since is not in history`, `malformed ledger`, `verification is stale` or, across repos,
+  `missing participants` and `<repo> is not at <head>`.
 - **Credits** · Adapted from `code-review` in `mattpocock/skills` (MIT), the code review plugin
   in `anthropics/claude-plugins-official` (Apache-2.0) and `anthropics/claude-code-security-review` (MIT).
 
 ## [`address-findings`](../src/skills/sdlc/atomic/address-findings)
-<!-- stamp: cea8f7c2370e -->
+<!-- stamp: eb43c42e9d39 -->
 
 - **Inputs** · Pass the latest review **`ledger`** file. Add `issue`, paths to `adrs` and
   `standards`, and `checks` for the touched code. Omitting checks permits unchecked fix
   commits and records why. Pass `decisions` inline or as a file to settle a flagged finding,
   using its ID at the start of the question and the shared published-Markdown normalization.
+  For a ledger whose findings name a `Repo`, pass that `repo` and its worktree as `checkout`. Only
+  that repo's open findings are addressed, from a checkout at or after each finding's reviewed
+  revision. Chain one run per owning repo, each reading the previous output.
 - **Output** · **`output`** must be a separate ledger file. The skill commits fixes and updates
   only status and reason, leaving verdict and round to the reviewer. It reports each outcome and
   ends `done: <output>` even for escalations. The caller takes escalated findings to a person.
-- **Blocked** · Missing or colliding paths, `decisions is malformed`, `malformed ledger` or
-  `uncommitted changes`.
+- **Blocked** · Missing or colliding paths, `decisions is malformed`, `malformed ledger`,
+  `uncommitted changes`, or, across repos, `missing repo` and `checkout is behind the reviewed revision`.
 - **Dependency** · Needs `review-change` for the ledger format.
 
 ## [`open-pr`](../src/skills/sdlc/atomic/open-pr)
-<!-- stamp: 7400c75cd20c -->
+<!-- stamp: a2e32aae6dd2 -->
 
 - **Inputs** · Pass **`base`**, **`title`**, the last review **`ledger`** file and the final
   **`verification`** report file. Add `closing-reference`, a design or trivial-change
@@ -458,7 +471,9 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   the verification `evidence` directory and the cross-repo `coverage` report stamped with the
   same SHA as `verification`. `draft` defaults to `no`. Set it to `yes` to request a draft. Evidence gaps make it a draft and
   add **🟥 Risk — required verification incomplete** and each unchecked criterion or contract
-  under Evidence.
+  under Evidence. For one PR of a work item across repos, pass that repo's worktree as `checkout`
+  (every git, `gh`, `glab` and `visual-pr` command runs there) and the shared `## Work item` section
+  as `related`, which lists the sibling PRs, tested revisions and combined outcome.
 - **Publish** · The default `describe-only` value is `no`. The skill writes the description to
   **`output`**, pushes and opens or updates a GitHub PR via `gh` or GitLab merge request via
   `glab`. On GitHub it then runs `visual-pr` on the PR if installed. Returns `done: <PR or merge request url>`.
@@ -473,7 +488,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Dependencies** · Needs `review-change` for its ledger parser. The visual step is optional.
 
 ## [`visual-pr`](../src/skills/sdlc/atomic/visual-pr)
-<!-- stamp: d144dead02ff -->
+<!-- stamp: c571667f5025 -->
 
 - **PR mode** · Supply a GitHub PR number as `pr` or omit both arguments for the current
   branch’s PR. The PR must exist and the pushed head must match local `HEAD`. Authenticated
@@ -481,7 +496,10 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **File mode** · Pass a description path as `output` and omit `pr`. The two arguments are
   mutually exclusive. The skill stamps the block with local `HEAD`, preserves text outside it and
   ends `done: <output>` without reading or changing a PR. No `gh` is needed.
-- **Blocked** · `missing content`, `missing pull request`, a head mismatch or broken marker.
+- **Checkout** · In either mode, `checkout` names the PR repo's worktree when it is not the current
+  directory. `git` and `gh` run there.
+- **Blocked** · `missing content`, `missing pull request`, a head mismatch, a broken marker or a
+  `checkout` that is not a directory.
   The skill corrects content validation errors and retries.
 - **Dependency and credit** · Both modes need Node.js 20 or later. Adapted from `pr` in
   `mattpocock/skills` (MIT).

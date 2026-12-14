@@ -11,6 +11,7 @@
 // the content (fix it and rerun) or in the environment, and carries no prefix.
 
 import { spawn } from 'node:child_process';
+import { statSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import process from 'node:process';
 import { buildBlock } from './contract.mjs';
@@ -19,11 +20,14 @@ import { assertHeadMatchesPullRequest, upsertBlock } from './description.mjs';
 // A stop the caller can resolve: a missing input, an unpushed head, a broken marker.
 class Blocked extends Error {}
 
+// The checkout git and gh run in: `--checkout <path>` for a PR in another repo's worktree, else here.
+let checkout;
+
 // Only commands given `input` get a stdin pipe: writing to the pipe of a child
 // that already exited raises EPIPE, which crashes the process when unhandled.
 function run(command, args, input) {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'] });
+    const child = spawn(command, args, { cwd: checkout, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
 
@@ -53,8 +57,8 @@ function run(command, args, input) {
   });
 }
 
-const USAGE = 'Usage: cli.mjs write [--pr <number> | --output <path>] < content.md';
-const OPTIONS = ['pr', 'output'];
+const USAGE = 'Usage: cli.mjs write [--pr <number> | --output <path>] [--checkout <path>] < content.md';
+const OPTIONS = ['pr', 'output', 'checkout'];
 
 function parseArguments(values) {
   const [command, ...rest] = values;
@@ -156,6 +160,14 @@ async function runWrite(options) {
 
 async function main() {
   const { command, options } = parseArguments(process.argv.slice(2));
+  if (options.checkout !== undefined) {
+    let isDirectory = false;
+    try {
+      isDirectory = statSync(options.checkout).isDirectory();
+    } catch {}
+    if (!isDirectory) throw new Blocked(`checkout ${options.checkout} is not a directory`);
+    checkout = options.checkout;
+  }
   if (command === 'write') {
     return runWrite(options);
   }

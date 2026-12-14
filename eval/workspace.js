@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
   chmodSync,
   copyFileSync,
@@ -8,11 +8,64 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
+
+/** The process IDs whose working directory is `dir` or inside it, other than this process. */
+export function processesUnder(dir) {
+  let root;
+  try {
+    root = realpathSync(dir);
+  } catch {
+    return [];
+  }
+  const inside = (cwd) => cwd === root || cwd.startsWith(root + sep);
+  const pids = [];
+  if (existsSync('/proc/self/cwd')) {
+    for (const name of readdirSync('/proc')) {
+      if (!/^\d+$/.test(name)) continue;
+      try {
+        if (inside(readlinkSync(`/proc/${name}/cwd`))) pids.push(Number(name));
+      } catch {}
+    }
+  } else {
+    // lsof -F prints `p<pid>` then `n<path>` for each process's working directory.
+    const res = spawnSync('lsof', ['-d', 'cwd', '-F', 'pn'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    let pid = null;
+    for (const line of (res.stdout ?? '').split('\n')) {
+      if (line.startsWith('p')) pid = Number(line.slice(1));
+      else if (line.startsWith('n') && pid !== null && inside(line.slice(1))) pids.push(pid);
+    }
+  }
+  return [...new Set(pids)].filter((pid) => pid !== process.pid);
+}
+
+/** Stops every process left running inside `dir`: SIGTERM, then SIGKILL for any still alive after a second. */
+export function stopProcessesUnder(dir) {
+  const pids = processesUnder(dir);
+  const signal = (pid, sig) => {
+    try {
+      process.kill(pid, sig);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  for (const pid of pids) signal(pid, 'SIGTERM');
+  const deadline = Date.now() + 1000;
+  let alive = pids.filter((pid) => signal(pid, 0));
+  while (alive.length > 0 && Date.now() < deadline) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    alive = alive.filter((pid) => signal(pid, 0));
+  }
+  for (const pid of alive) signal(pid, 'SIGKILL');
+  return pids;
+}
 
 /** Generates a transparent ESM wrapper that forwards stdin/stdout/stderr and logs CLI invocations to JSONL. */
 function buildTracingWrapper({ scriptName, realScriptPath, traceFile }) {
@@ -280,6 +333,8 @@ export function prepareScenarioWorkspace(scenario, { repoRoot, keepTemp = false 
   });
 
   const cleanup = () => {
+    // A service the agent left running would meet the next trial; stop it even when keeping the files.
+    stopProcessesUnder(runDir);
     if (!keepTemp) rmSync(runDir, { recursive: true, force: true });
   };
 
@@ -302,6 +357,8 @@ export function prepareScenarioWorkspace(scenario, { repoRoot, keepTemp = false 
     cleanup,
   };
 }
+
+const shellQuote = (value) => `'${String(value).replaceAll("'", `'\\''`)}'`;
 
 const SAFE_ENV_ALLOWLIST = ['LANG', 'LC_ALL', 'TERM', 'SHELL', 'USER', 'LOGNAME', 'TZ'];
 
@@ -368,6 +425,16 @@ export function buildIsolatedEnv({
       env.CLAUDE_CONFIG_DIR = claudeConfig;
     }
   }
+
+  // zsh reads its startup files from ZDOTDIR, not HOME: a trial never sources the personal
+  // ~/.zshenv, ~/.zprofile or ~/.zshrc, which may reorder PATH (`brew shellenv`, a version manager)
+  // and put a real, signed-out `gh` ahead of the simulated one. Each file puts binDir back in front,
+  // after /etc/zprofile's path_helper too.
+  const zdotdir = join(runDir, 'zdotdir');
+  mkdirSync(zdotdir, { recursive: true });
+  const keepShimsFirst = `export PATH=${shellQuote(binDir)}":$PATH"\n`;
+  for (const file of ['.zshenv', '.zprofile', '.zshrc', '.zlogin']) writeFileSync(join(zdotdir, file), keepShimsFirst, 'utf8');
+  env.ZDOTDIR = zdotdir;
 
   for (const [key, value] of Object.entries(extraEnv)) {
     if (value === undefined) delete env[key];

@@ -24,6 +24,8 @@ const FIELDS = [
   { key: 'axis', label: 'Axis' },
   { key: 'severity', label: 'Severity' },
   { key: 'decisionNeeded', label: 'Decision needed' },
+  { key: 'repo', label: 'Repo', qualifier: true },
+  { key: 'revision', label: 'Revision', qualifier: true },
   { key: 'location', label: 'Location' },
   { key: 'summary', label: 'Summary' },
   { key: 'evidence', label: 'Evidence' },
@@ -34,6 +36,8 @@ const FIELDS = [
 ];
 
 const LOCATION = /^\S+:\d+(?:-\d+)?$/;
+const REPO = /^[A-Za-z0-9._-]+$/;
+const FULL_SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 const oneLine = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
 
 function check(id, label, ok, expectation) {
@@ -47,6 +51,10 @@ export function assertFinding(finding) {
   check(id, 'Axis', AXES.includes(finding.axis), `one of ${AXES.join(', ')}`);
   check(id, 'Severity', SEVERITIES.includes(finding.severity), `one of ${SEVERITIES.join(', ')}`);
   check(id, 'Decision needed', typeof finding.decisionNeeded === 'boolean', 'yes or no');
+  if (finding.repo !== undefined || finding.revision !== undefined) {
+    check(id, 'Repo', REPO.test(finding.repo ?? ''), 'a repository name without spaces');
+    check(id, 'Revision', FULL_SHA.test(finding.revision ?? ''), 'a full commit SHA');
+  }
   check(id, 'Location', LOCATION.test(finding.location ?? ''), 'path:line or path:start-end');
   check(id, 'Summary', oneLine(finding.summary) !== '', 'not empty');
   check(id, 'Evidence', oneLine(finding.evidence) !== '', 'not empty');
@@ -58,6 +66,16 @@ export function assertFinding(finding) {
 function renderValue(key, value) {
   if (key === 'decisionNeeded') return value ? 'yes' : 'no';
   return oneLine(value);
+}
+
+/**
+ * A ledger across repos names the owning repo and revision on every finding; a single-repo ledger on
+ * none. Throws naming the first finding that breaks the rule.
+ */
+function assertQualified(findings) {
+  if (!findings.some((finding) => finding.repo !== undefined)) return;
+  const bare = findings.find((finding) => finding.repo === undefined);
+  if (bare) throw new Error(`${bare.id}: Repo must be named on every finding of a ledger across repos`);
 }
 
 /**
@@ -74,8 +92,14 @@ export function computeOutcome(findings) {
 /** The ledger as markdown: the marker, the outcome line, then one fixed block per finding. */
 export function renderLedger(findings) {
   findings.forEach(assertFinding);
+  assertQualified(findings);
   const blocks = findings.map((finding) =>
-    [`## ${finding.id}`, ...FIELDS.map(({ key, label }) => `- ${label}: ${renderValue(key, finding[key])}`.trimEnd())].join('\n'),
+    [
+      `## ${finding.id}`,
+      ...FIELDS.filter(({ key, qualifier }) => !qualifier || finding[key] !== undefined).map(
+        ({ key, label }) => `- ${label}: ${renderValue(key, finding[key])}`.trimEnd(),
+      ),
+    ].join('\n'),
   );
   return [`# Review ledger`, LEDGER_MARKER, `Outcome: ${computeOutcome(findings)}`, ...blocks].join('\n\n') + '\n';
 }
@@ -133,19 +157,52 @@ export function parseLedger(markdown) {
     if (unknown !== undefined) throw new Error(`${block.id}: unknown field ${unknown}`);
 
     const finding = { id: block.id };
-    for (const { key, label, optional } of FIELDS) {
+    for (const { key, label, optional, qualifier } of FIELDS) {
+      if (qualifier && !values.has(label)) continue;
       if (!values.has(label) && !optional) throw new Error(`${block.id}: missing ${label}`);
       finding[key] = parseValue(key, values.get(label) ?? '');
     }
     assertFinding(finding);
     return finding;
   });
+  assertQualified(findings);
 
   const computed = computeOutcome(findings);
   if (outcome !== null && outcome !== computed) {
     throw new Error(`Outcome: ${outcome} does not match the findings, which give ${computed}`);
   }
   return findings;
+}
+
+const tableCells = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((cell) => cell.trim());
+
+/** The data rows of the first table under `## <heading>`, as arrays of cells. */
+function sectionRows(markdown, heading) {
+  const section = markdown.replaceAll('\r\n', '\n').split(/^## /m).find((part) => part.startsWith(`${heading}\n`));
+  if (section === undefined) return null;
+  return section.split('\n').filter((line) => line.trim().startsWith('|')).slice(2).map(tableCells);
+}
+
+/**
+ * Whether an integrated verification report tested every changed repo of a build handoff at the head
+ * the handoff names: the report's `## Participants` revision against the handoff's `## Changed repos`
+ * head, repo by repo. `commit` is the report's own stamp, which the coverage report repeats.
+ */
+export function checkHandoffStamp(report, handoff) {
+  const commit = /^Commit:[ \t]*(\S+)/m.exec(report)?.[1];
+  if (commit === undefined) return { ok: false, message: 'verification report has no Commit line: stale' };
+  const participants = sectionRows(report, 'Participants');
+  if (participants === null) return { ok: false, message: 'verification report has no Participants table: not an integrated run' };
+  const changed = sectionRows(handoff, 'Changed repos');
+  if (changed === null || changed.length === 0) return { ok: false, message: 'handoff has no changed repos' };
+  const problems = [];
+  for (const [repo, , head] of changed) {
+    const row = participants.find(([name]) => name.replaceAll('`', '') === repo);
+    if (!row) problems.push(`${repo}: not in the report's participants`);
+    else if (row[3]?.toLowerCase() !== head.toLowerCase()) problems.push(`${repo}: report tested ${row[3]}, handoff head ${head}`);
+  }
+  if (problems.length > 0) return { ok: false, message: `verification is stale: ${problems.join('; ')}` };
+  return { ok: true, commit };
 }
 
 /** Whether the report's `Commit:` line names `commit`. A report with no such line is stale too. */
@@ -219,6 +276,9 @@ const USAGE = `Usage:
                                                  and, with --before, only when it changed no more than a review owns
   ledger.mjs parse  --input <ledger.md>          write the findings as JSON; fail on a malformed block
   ledger.mjs stamp  --report <report.md> --commit <sha>   fail unless the report ran on that commit
+  ledger.mjs stamp  --report <report.md> --handoff <handoff.md>
+                                                 fail, naming the repo, unless the integrated report tested
+                                                 every changed repo at its handed-off head
   ledger.mjs check  --before <ledger.md> --after <ledger.md> --by review|implementer
                                                  fail, naming each finding, when a field changed that --by does not own`;
 
@@ -242,6 +302,12 @@ export async function main(argv) {
   if (command === 'parse') {
     if (!options.input) throw new Error('parse needs --input <ledger.md>');
     return JSON.stringify(parseLedger(await readFile(options.input, 'utf8')), null, 2);
+  }
+  if (command === 'stamp' && options.handoff) {
+    if (!options.report) throw new Error('stamp needs --report <report.md> --handoff <handoff.md>');
+    const result = checkHandoffStamp(await readFile(options.report, 'utf8'), await readFile(options.handoff, 'utf8'));
+    if (!result.ok) throw new Error(result.message);
+    return `ok: report ran on ${result.commit}`;
   }
   if (command === 'stamp') {
     if (!options.report || !options.commit) throw new Error('stamp needs --report <report.md> --commit <sha>');

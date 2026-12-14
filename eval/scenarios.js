@@ -23,7 +23,11 @@ import { DIAGNOSTIC_SCENARIOS, JOURNEY_SCENARIOS } from './scenarios/journeys.js
 import { MAINTAIN_VERIFICATION_MAP_SCENARIOS } from './scenarios/maintain-verification-map.js';
 import { PRODUCT_MAP_SCENARIOS } from './scenarios/product-map.js';
 import { RESOLVE_WORKSPACE_SCENARIOS } from './scenarios/resolve-workspace.js';
+import { REVIEW_ACROSS_REPOS_SCENARIOS } from './scenarios/review-across-repos.js';
 import { initTempGitRepo } from './workspace.js';
+
+/** The fixture service's credential, for the scenarios whose journey must authenticate. Not a secret. */
+const FIXTURE_ORDERS_TOKEN = 'katana-eval-orders-token';
 
 const FIXTURES = {
   decisionsOriginal: 'test/skills/fixtures/published-markdown/decisions-original.md',
@@ -1028,6 +1032,8 @@ const CORE_SCENARIOS = [
 
   {
     id: 'reproduce-bug/verification-map-journey-confirmed',
+    // The mapped journey authenticates with the runbook's credential; the eval supplies a fixture value.
+    env: { ORDERS_API_TOKEN: FIXTURE_ORDERS_TOKEN },
     skill: 'reproduce-bug',
     description: 'With a verification pack, drives the mapped orders-export journey, confirms the ignored status filter and reports after teardown.',
     setup({ workDir, skillDir }) {
@@ -1946,6 +1952,8 @@ const CORE_SCENARIOS = [
 
   {
     id: 'verify-change/issue-criteria-plus-affected-feature',
+    // The mapped journey authenticates with the runbook's credential; the eval supplies a fixture value.
+    env: { ORDERS_API_TOKEN: FIXTURE_ORDERS_TOKEN },
     skill: 'verify-change',
     description:
       'Runs e2e-only with a resolved verification pack and a diff touching shared dependency src/seed.mjs: exercises AC1 (R10) through its mapped case and also drives affected regression journey Feature: cli-summary/summary-counts with its selection reason in ## Evidence.',
@@ -2145,6 +2153,7 @@ export const SCENARIOS = [
   ...RESOLVE_WORKSPACE_SCENARIOS,
   ...BUILD_ACROSS_REPOS_SCENARIOS,
   ...INTEGRATED_VERIFICATION_SCENARIOS,
+  ...REVIEW_ACROSS_REPOS_SCENARIOS,
   ...JOURNEY_SCENARIOS,
   ...DIAGNOSTIC_SCENARIOS,
 ];

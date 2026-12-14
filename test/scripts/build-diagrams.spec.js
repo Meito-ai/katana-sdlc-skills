@@ -17,11 +17,11 @@ function fixture(t) {
   return repo;
 }
 
-test('builds four inline diagrams and a full map with text alternatives and dark palettes', (t) => {
+test('builds five inline diagrams and a full map with text alternatives and dark palettes', (t) => {
   const repo = fixture(t);
   const result = run(repo);
   assert.equal(result.status, 0, result.stderr);
-  for (const name of ['lifecycle', 'models', 'intake', 'implementation', 'map']) {
+  for (const name of ['lifecycle', 'models', 'intake', 'implementation', 'work-item', 'map']) {
     const svg = readFileSync(join(repo, 'docs/diagrams', name + '.svg'), 'utf8');
     assert.match(svg, /<title[^>]*>[^<]+<\/title>/);
     assert.match(svg, /<desc[^>]*>[^<]+<\/desc>/);
