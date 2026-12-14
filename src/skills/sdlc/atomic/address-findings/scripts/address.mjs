@@ -66,6 +66,9 @@ export function parseBlocks(markdown) {
     const unknown = [...block.fields.keys()].find((label) => !LABELS.some(([, known]) => known === label));
     if (unknown !== undefined) throw new Error(`${block.id}: unknown field ${unknown}`);
   }
+  const named = blocks.filter((block) => block.fields.has('Repo'));
+  const bare = named.length > 0 && blocks.find((block) => !block.fields.has('Repo') || !block.fields.has('Revision'));
+  if (bare) throw new Error(`${bare.id}: Repo must be named on every finding of a ledger across repos, with its Revision`);
   assertOutcome(lines, blocks);
   return blocks;
 }
@@ -106,7 +109,10 @@ const spansRepos = (blocks) => blocks.some((block) => block.fields.has('Repo'));
 
 /** The findings `repo` owns, or every finding of a single-repo ledger. Throws when a ledger across repos gets no repo. */
 function owned(blocks, repo) {
-  if (!spansRepos(blocks)) return blocks;
+  if (!spansRepos(blocks)) {
+    if (repo) throw new Error(`the ledger names no repo, so it is addressed without --repo ${repo}`);
+    return blocks;
+  }
   if (!repo) throw new Error('ledger spans repos: name the repo to address with --repo');
   return blocks.filter((block) => block.fields.get('Repo') === repo);
 }
@@ -141,6 +147,10 @@ export function addressLedger(markdown, updates, settled = [], repo = null) {
   const blocks = parseBlocks(markdown);
   const mine = owned(blocks, repo);
   const byId = new Map(blocks.map((block) => [block.id, block]));
+  for (const id of settled) {
+    const block = byId.get(id);
+    if (block && !mine.includes(block)) throw new Error(`${id}: settled for ${block.fields.get('Repo')}, not ${repo}`);
+  }
   const given = new Set();
 
   for (const update of updates) {

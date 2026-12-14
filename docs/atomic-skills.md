@@ -441,7 +441,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Blocked** · Missing bindings, `output overwrites <input>` (including `coverage`),
   `needs sub-agents`, `uncommitted changes`, `no changes`,
   `since is not in history`, `malformed ledger`, `verification is stale` or, across repos,
-  `missing participants: <repo>` and `<repo> is not at <head>`.
+  `missing participants` and `<repo> is not at <head>`.
 - **Credits** · Adapted from `code-review` in `mattpocock/skills` (MIT), the code review plugin
   in `anthropics/claude-plugins-official` (Apache-2.0) and `anthropics/claude-code-security-review` (MIT).
 

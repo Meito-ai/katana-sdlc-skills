@@ -9,7 +9,7 @@ gives every repo's local path on this worker. Each section below overrides the m
 
 `base` is not used. In place of preconditions 4, 5 and 7, for each changed repo at its participant path:
 
-1. No `participants` line for it: `blocked: missing participants: <repo>`.
+1. No `participants` line for it: `blocked: missing participants`, naming the repo in the reply.
 2. `git -C <path> status --porcelain` lists anything outside the passed paths: `blocked: uncommitted changes`.
 3. `git -C <path> rev-parse HEAD` is not its handoff head: `blocked: <repo> is not at <head>`.
 4. `git -C <path> diff <base>...<head>` is empty: `blocked: no changes`.

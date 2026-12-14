@@ -255,7 +255,8 @@ One work item over several repos keeps one round history and gets one outcome. T
    each round (`begin <run> <n> <repo>=<sha>...`, then `complete` with the verified heads). The
    initial round and three fix cycles are shared by all repos, and a resumed run continues the
    active cycle. `route` makes one decision for the item and lists `owners` (failed checks and
-   blocking findings by repo) and `unattributed` failures (journeys, contracts, handoff rejections).
+   blocking findings by repo, as `checks` and `findings`) and `unattributed` failures (journeys,
+   contracts, handoff rejections).
 3. **Fix in the owning repo.** Run `address-findings` once per owning repo, each in its worktree from
    the reviewed revision. Rebuild a repo whose checks failed. Trace an unattributed failure to the
    repo whose change causes it. Recheck with a new handoff, the previous integrated report as
@@ -264,7 +265,8 @@ One work item over several repos keeps one round history and gets one outcome. T
    branch when the map changed, and the tracker's closing and non-closing link text (**PR link** with
    closing `yes` and `no`) to `scripts/pr-set.mjs plan`. It refuses unless the route allows a draft,
    so a remaining failure in any repo withholds every PR. Otherwise it prints one draft PR per changed
-   repo, plus a home PR only when the map changed. Each PR carries a `## Work item` section with its
+   repo, plus a home PR only when the map changed, and refuses a worktree that is not at its verified
+   head. A target on another code host takes its own link text as `references`. Each PR carries a `## Work item` section with its
    siblings, the tested revisions and the combined outcome, including each evidence gap. With
    several PRs, each uses the non-closing reference and no close footer. A single PR keeps the closing
    reference. Open each with `open-pr`, then plan again with the URLs and refresh each PR so it links

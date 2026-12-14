@@ -34,31 +34,36 @@ Read `rounds.mjs status <run>` and resume an active cycle in place. Otherwise re
 `node <skill-dir>/scripts/rounds.mjs begin <run> <n> <repo>=<head>...`, each changed repo at its
 current head. Route each failure to the repo that owns it:
 
-- **Findings.** For each repo in `owners` with findings, in turn, run `address-findings` with that
+- **Findings.** For each repo whose `owners` entry lists `findings`, in turn, run `address-findings` with that
   `repo`, `checkout=<worktree>`, the repo's `checks`, `standards` and `adrs` as in build.md step 3,
   `issue`, `decisions`, `ledger` (`<run>/review-change-<n-1>.md` for the first repo, the previous
   repo's output after) and `output=<run>/<repo>/address-findings-<n>.md`. Copy the last output to
   `<run>/address-findings-<n>.md` and check it with
   `node <review-change dir>/scripts/ledger.mjs check --before <run>/review-change-<n-1>.md --after <run>/address-findings-<n>.md --by implementer`.
-- **Failed checks.** Rerun that repo's `build-issue` with `verification=<run>/<repo>/checks-<n-1>.md`.
+- **Failed checks.** For each repo whose entry lists `checks`, rerun its `build-issue` (build.md step 3)
+  with `verification=<run>/<repo>/checks-<n-1>.md`.
 - **Unattributed failures.** Read the failing case and `## Participants` in the integrated report,
   find which repo's change causes it, and rerun that repo's `build-issue` with
   `verification=<run>/integrated-<n-1>.md`. A cause in an unchanged repo revises the scope per
   [scope.md](../scope.md) and brings the new target to the design gate.
 
-Then rerun build.md steps 4 to 7 with `<n>`: checks only for repos whose head moved (reuse the other
-reports), the map update, the handoff and its check, and the integrated run with
-`previous-evidence=<run>/integrated-<n-1>.md`. Then steps 1 and 2 again.
+Then rerun build.md steps 4 to 7 with `<n>`: checks only for repos whose head moved, with
+`checks-report=<run>/<repo>/build-<n>.md` when this cycle rebuilt the repo and none when only
+`address-findings` changed it (reuse the other repos' reports), the map update, the handoff and its
+check, and the integrated run with `previous-evidence=<run>/integrated-<n-1>.md`. Then steps 1 and 2
+again.
 
 ## 4. Publish the PR set
 
-Confirm each target worktree's HEAD is the head the completed round pinned. Get the item's link text
-with **PR link**, once with closing `yes` and once with closing `no`. When the map changed, add a home
+Get the item's link text with **PR link**, once with closing `yes` and once with closing `no`, for the
+code host most targets use, and again for each target on another host, passed as its own
+`references`. When the map changed, add a home
 worktree outside every checkout on the branch `home-map close` named (`git -C <home> worktree add
 <tmp>/home-pr <branch>`). Pipe
 `{item, title, route, handoff: <run>/handoff-<n>.md, references: {closing, related}, footer, targets: [{repo, worktree, base, branch}], home?: {repo, worktree, base, branch}}`
 to `node <skill-dir>/scripts/pr-set.mjs plan`, with `route` as step 2 printed it and `footer` as
-SKILL.md step 9 sets it. Exit 1 withholds publication from every repo: report its reason and stop.
+SKILL.md step 9 sets it. Exit 1 withholds publication from every repo: report its reason and stop. It
+also refuses a worktree whose HEAD is not the head the round verified.
 
 For each printed PR, run `open-pr` with its `checkout`, `base`, `title`, `draft`, `related`, `footer`
 and `reference` as `closing-reference`, plus `ledger=<run>/review-change-<n>.md`,

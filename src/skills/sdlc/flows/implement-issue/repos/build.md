@@ -95,4 +95,5 @@ handoff names the map), then removes the worktree.
 
 Continue with [publish.md](publish.md): it reviews the combined change on the same fresh sub-agent,
 routes any fix cycle back to the owning repos, and opens the linked PRs. This flow runs no steps 8 and
-9 for the targets. A fix cycle `<n>` reruns steps 3 to 7 with `<n>` in place of `0` in every path.
+9 for the targets. A fix cycle `<n>` reruns the steps publish.md step 3 names, with `<n>` in place of
+`0` in every path.

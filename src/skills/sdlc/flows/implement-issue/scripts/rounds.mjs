@@ -64,6 +64,9 @@ function status(run) {
   return { completed, active, remaining: limit - (active?.round ?? completed?.round ?? 0) };
 }
 
+/** The failures one repo owns: failed checks to rerun, and open findings to address. */
+const ownerOf = (owners, repo) => (owners[repo] ??= { checks: [], findings: [] });
+
 function parseVerificationReport(markdown) {
   const text = markdown.replaceAll('\r\n', '\n');
   const sections = text.split(/^## /m);
@@ -83,7 +86,7 @@ function parseVerificationReport(markdown) {
       if (row[4] !== 'fail') continue;
       const failure = `check failed: ${row[2].replaceAll('\\|', '|')} (exit ${row[3]})`;
       failures.push(failure);
-      (owners[row[1]] ??= []).push(failure);
+      ownerOf(owners, row[1]).checks.push(failure);
     }
     const handoff = /^Handoff checks:[ \t]*(.+?)[ \t]*$/m.exec(body)?.[1];
     if (handoff && handoff !== 'pass') {
@@ -93,6 +96,7 @@ function parseVerificationReport(markdown) {
     const dirty = /^Checks left changes:[ \t]*(.+)$/m.exec(body);
     if (dirty && dirty[1].trim() !== 'none') {
       failures.push(`checks left changes: ${dirty[1].trim()}`);
+      unattributed.push(`checks left changes: ${dirty[1].trim()}`);
     }
   }
 
@@ -187,7 +191,7 @@ function route(run, options) {
   if (ledgerOutcome && ledgerOutcome !== 'accepted') {
     failures.push(`review ledger outcome: ${ledgerOutcome}`);
   }
-  for (const [repo, reasons] of Object.entries(ledgerOwners(options.ledger))) (owners[repo] ??= []).push(...reasons);
+  for (const [repo, findings] of Object.entries(ledgerOwners(options.ledger))) ownerOf(owners, repo).findings.push(...findings);
   const routed = { owners, unattributed };
   if (failures.length > 0) {
     if (current.remaining > 0) {
@@ -237,7 +241,7 @@ try {
     console.log(JSON.stringify(route(run, options)));
   } else if (command === 'begin' || command === 'complete') {
     if (!/^\d$/.test(roundArg ?? '') || pins.length === 0) {
-      throw new Error('expected round number and full commit SHA');
+      throw new Error('expected a round number and its pinned commits: <commit> or <repo>=<commit>...');
     }
     const round = Number(roundArg);
     if (round > limit) throw new Error('fix cycle limit reached');

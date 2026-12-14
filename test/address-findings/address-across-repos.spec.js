@@ -62,6 +62,24 @@ describe('addressing one repo of a ledger across repos', () => {
     assert.throws(() => addressLedger(LEDGER, []), /ledger spans repos: name the repo to address/);
   });
 
+  test('a ledger naming a repo on some findings only is malformed', () => {
+    const mixed = LEDGER.replace('- Repo: orders-api\n', '').replace(`- Revision: ${API}\n`, '');
+    assert.throws(() => addressLedger(mixed, []), /F2: Repo must be named on every finding/);
+  });
+
+  test("a run for one repo refuses a settled ID another repo owns", () => {
+    const decided = renderLedger([finding('F1', 'shop-web', WEB), finding('F2', 'orders-api', API, { decisionNeeded: true })]);
+    assert.throws(
+      () => addressLedger(decided, [{ id: 'F1', status: 'answered', reason: 'handled' }], ['F2'], 'shop-web'),
+      /F2: settled for orders-api, not shop-web/,
+    );
+  });
+
+  test('naming a repo on a single-repo ledger is refused', () => {
+    const single = renderLedger([{ ...finding('F1') }].map(({ repo, revision, ...rest }) => rest));
+    assert.throws(() => addressLedger(single, [], [], 'shop-web'), /the ledger names no repo/);
+  });
+
   test('a single-repo ledger is addressed as before, with no repo', () => {
     const single = renderLedger([{ ...finding('F1'), repo: undefined, revision: undefined }].map(({ repo, revision, ...rest }) => rest));
     assert.equal(parseLedger(addressLedger(single, [{ id: 'F1', status: 'answered', reason: 'handled in src/a.js:4' }]))[0].status, 'answered');

@@ -136,7 +136,8 @@ JSON
 ```
 
 For findings settled through `decisions`, add `--settled F2,F5` using only the IDs matched to their
-specific questions. With `repo`, add `--repo <repo>`: only that repo's open findings need an outcome. The script sets Status and Reason and nothing else. It fails, naming the finding, when an open finding
+specific questions. With `repo`, add `--repo <repo>`: only that repo's open findings need an outcome.
+The script sets Status and Reason and nothing else. It fails, naming the finding, when an open finding
 has no outcome, a reason is empty, a `fixed` reason does not start with a commit, a decision-needed
 finding is not `escalated`, or an update names a finding that is not open. When it fails, fix the outcome
 it names and run it again. The skill ends `done` only with a ledger the script wrote.

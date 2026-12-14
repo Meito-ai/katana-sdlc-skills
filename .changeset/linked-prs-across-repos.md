@@ -10,7 +10,7 @@
 
 The atomic skills gain optional inputs for this, and single-repo calls are unchanged:
 
-- `review-change` takes `handoff`, `participants` and `workspace`. Its ledger adds `Repo:` and `Revision:` to each finding only across repos, and `scripts/ledger.mjs stamp --handoff` checks the integrated report against the handed-off heads.
+- `review-change` takes `handoff`, `participants` and `workspace`. Across repos only, its ledger adds `Repo:` and `Revision:` to each finding, and it checks that the integrated report tested every repo at its handed-off head.
 - `address-findings` takes `repo` and `checkout` to fix one owning repo's findings, from a checkout at or after the reviewed revision.
 - `open-pr` takes `checkout` and `related`. `visual-pr` takes `checkout`, and its CLI takes `--checkout`.
 - `issue-tracker`'s **PR link** gives non-closing link text for each tracker.

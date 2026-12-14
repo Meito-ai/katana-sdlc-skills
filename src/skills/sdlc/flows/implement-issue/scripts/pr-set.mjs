@@ -6,6 +6,7 @@
 // the set shares: its siblings, the tested revisions and the combined outcome. Publication is withheld
 // for the whole item unless the route allows a draft. Nothing here pushes or talks to a code host.
 
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { text } from 'node:stream/consumers';
@@ -13,8 +14,19 @@ import { pathToFileURL } from 'node:url';
 
 const USAGE = `usage:
   pr-set.mjs plan < <json: {item, title, route, handoff, references: {closing, related}, footer?,
-                             targets: [{repo, worktree, base, branch}], home?: {repo, worktree, base, branch},
+                             targets: [{repo, worktree, base, branch, references?}], home?: {repo, worktree, base, branch, references?},
                              urls?: {<repo>: <url>}}>`;
+
+/** Throws unless the worktree publishing a PR sits at the head the round verified: open-pr pushes its HEAD. */
+function assertAt(repo, worktree, head) {
+  let at;
+  try {
+    at = execFileSync('git', ['-C', worktree, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    throw new Error(`${repo}: ${worktree} is not a git checkout`);
+  }
+  if (at !== head) throw new Error(`${repo}: ${worktree} is at ${at}, not the verified head ${head}`);
+}
 
 const cells = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((cell) => cell.trim());
 
@@ -66,24 +78,25 @@ export function plan({ item, title, route, handoff, references = {}, footer = ''
   const entries = changed.map(({ repo, base, head }) => {
     const target = targets.find((t) => t.repo === repo);
     if (!target) throw new Error(`${repo}: changed in the handoff but not among the targets`);
-    return { repo, checkout: target.worktree, base: target.base, branch: target.branch, baseSha: base, head };
+    return { ...target, baseSha: base, head };
   });
   if (map && map.base !== map.candidate) {
     if (!home) throw new Error('the map changed: pass the home branch to publish it');
-    entries.push({ repo: home.repo, checkout: home.worktree, base: home.base, branch: home.branch, baseSha: map.base, head: map.candidate, home: true });
+    entries.push({ ...home, baseSha: map.base, head: map.candidate, home: true });
   }
+  for (const entry of entries) assertAt(entry.repo, entry.worktree, entry.head);
   const single = entries.length === 1;
   const gaps = route.gaps ?? [];
   return {
     prs: entries.map((entry) => ({
       repo: entry.repo,
-      checkout: entry.checkout,
+      checkout: entry.worktree,
       base: entry.base,
       branch: entry.branch,
       head: entry.head,
       title,
       draft: 'yes',
-      reference: single ? references.closing ?? '' : references.related ?? '',
+      reference: (single ? (entry.references ?? references).closing : (entry.references ?? references).related) ?? '',
       footer: single ? footer : '',
       related: workItemSection({ item, entries, unchanged, gaps, urls, self: entry.repo }),
     })),

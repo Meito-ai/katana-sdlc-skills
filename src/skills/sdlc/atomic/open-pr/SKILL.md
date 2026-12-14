@@ -104,8 +104,8 @@ The author text is the same on every code host, with or without `visual-pr`. Wri
 ### 2. Describe only
 
 When `describe-only` is `yes`, run `visual-pr` with `output` set to this skill's `output` (and
-`checkout`, when passed), when it is installed: it adds its block above the description just written. A `blocked: <reason>` from it ends the
-run `blocked: visual-pr: <reason>`. Then `done: <output>`. The skill opens no PR or merge request,
+`checkout`, when passed), when it is installed: it adds its block above the description just written.
+A `blocked: <reason>` from it ends the run `blocked: visual-pr: <reason>`. Then `done: <output>`. The skill opens no PR or merge request,
 pushes nothing, needs neither `gh` nor `glab`, and the code host plays no part. Steps 3 and 4 do not run.
 
 ### 3. Push

@@ -81,6 +81,7 @@ test('AC4: a round pins one plain commit or named repo heads, never both', (t) =
   const { call } = harness(t);
   assert.match(call('begin', '0', WEB[0], `orders-api=${API[0]}`).stderr, /named repo heads or one commit/);
   assert.match(call('begin', '0', 'orders-api=abc').stderr, /full commit SHA/);
+  assert.match(call('begin', '0').stderr, /expected a round number and its pinned commits/);
 });
 
 test('AC5: a failed check in one repo, an observed regression or an open finding is one fix cycle for the item, naming each owner', (t) => {
@@ -93,8 +94,8 @@ test('AC5: a failed check in one repo, an observed regression or an open finding
   assert.equal(failedCheck.action, 'fix-cycle');
   assert.equal(failedCheck.nextRound, 1);
   assert.deepEqual(failedCheck.owners, {
-    'orders-api': ['check failed: sh test.sh (exit 1)'],
-    'shop-web': ['F1: Reads the old field.'],
+    'orders-api': { checks: ['check failed: sh test.sh (exit 1)'], findings: [] },
+    'shop-web': { checks: [], findings: ['F1: Reads the old field.'] },
   });
 
   const regression = read('route', '--verification', file('regressed.md', integrated({ evidence: '| Feature: cart/total | fail | Paid: 2 · commit x |' })));
@@ -114,7 +115,16 @@ test('AC5: at the cap a remaining failure in any repo withholds publication for 
   const route = read('route', '--verification', file('integrated-3.md', integrated({ checks: 'fail' })));
   assert.equal(route.action, 'stop-before-publish');
   assert.equal(route.remaining, 0);
-  assert.deepEqual(route.owners, { 'orders-api': ['check failed: sh test.sh (exit 1)'] });
+  assert.deepEqual(route.owners, { 'orders-api': { checks: ['check failed: sh test.sh (exit 1)'], findings: [] } });
+});
+
+test('every failure is routed: changes left by checks are unattributed', (t) => {
+  const { read, file } = harness(t);
+  read('begin', '0', ...heads(0));
+  read('complete', '0', ...heads(0));
+  const dirty = integrated().replace('Handoff checks: pass', 'Handoff checks: pass\nChecks left changes: dist/');
+  const route = read('route', '--verification', file('dirty.md', dirty));
+  assert.deepEqual(route.unattributed, ['checks left changes: dist/']);
 });
 
 test('AC6: evidence gaps alone open every PR of the item as a draft, with each gap named', (t) => {
