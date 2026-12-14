@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
 import { REPO_ROOT } from '../helpers/skills.js';
 import { main, parseCliArgs, selectScenariosForChangedFiles } from '../../eval/cli.js';
-import { buildClaudeArgs, createCommandRunner, parseClaudeJsonOutput, runEvalSuite } from '../../eval/runner.js';
+import { buildClaudeArgs, createClaudeRunner, createCommandRunner, parseClaudeJsonOutput, runEvalSuite } from '../../eval/runner.js';
 import { SCENARIOS } from '../../eval/scenarios.js';
 import { initTempGitRepo } from '../../eval/workspace.js';
 
@@ -265,5 +265,67 @@ describe('eval CLI', () => {
     });
     assert.equal(badRefCode, 1);
     assert.match(errOut, /Failed to resolve git ref "nonexistent-ref-xyz"/);
+  });
+});
+
+// A scenario declares the environment its fixture needs (a credential the runbook reads, never a
+// personal one) and a longer timeout when it fans out many sub-agents. Every runner honours both.
+describe('per-scenario environment and timeout', () => {
+  const fakeClaude = () => {
+    const dir = mkdtempSync(join(tmpdir(), 'katana-fake-claude-'));
+    const bin = join(dir, 'claude');
+    writeFileSync(bin, [
+      '#!/usr/bin/env node',
+      "if (process.argv.includes('--version')) { console.log('9.9.9 (fake)'); process.exit(0); }",
+      "const wait = Number(process.env.FAKE_WAIT_MS || 0);",
+      "setTimeout(() => console.log(JSON.stringify({ type: 'result', is_error: false, result: 'token=' + (process.env.ORDERS_API_TOKEN ?? 'none'), total_cost_usd: 0, duration_ms: 1 })), wait);",
+    ].join('\n'));
+    chmodSync(bin, 0o755);
+    return { dir, bin };
+  };
+  const workspace = () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'katana-run-'));
+    return { prompt: 'p', workDir: runDir, runDir, binDir: join(runDir, 'bin'), homeDir: join(runDir, 'home'), tmpDir: join(runDir, 'tmp') };
+  };
+
+  test("the claude runner passes the scenario's env to the model CLI, and nothing when it declares none", async () => {
+    const { bin } = fakeClaude();
+    const runner = createClaudeRunner({ bin });
+    const withToken = await runner({ ...workspace(), scenario: { id: 'x', env: { ORDERS_API_TOKEN: 'eval-token' } } });
+    assert.equal(withToken.reply, 'token=eval-token');
+    const without = await runner({ ...workspace(), scenario: { id: 'y' } });
+    assert.equal(without.reply, 'token=none');
+  });
+
+  test("the scenario's timeoutMs overrides the runner default", async () => {
+    const { bin } = fakeClaude();
+    process.env.FAKE_WAIT_MS = '400';
+    try {
+      const runner = createClaudeRunner({ bin, timeoutMs: 100 });
+      await assert.rejects(runner({ ...workspace(), scenario: { id: 'x', env: { FAKE_WAIT_MS: '400' } } }), /timed out after 100 ms/);
+      const slow = await runner({ ...workspace(), scenario: { id: 'y', env: { FAKE_WAIT_MS: '400' }, timeoutMs: 5000 } });
+      assert.equal(slow.reply, 'token=none');
+    } finally {
+      delete process.env.FAKE_WAIT_MS;
+    }
+  });
+
+  test('the command runner passes the env too', async () => {
+    const runner = createCommandRunner({ command: 'node -e "console.log(process.env.ORDERS_API_TOKEN)"' });
+    const res = await runner({ ...workspace(), skillDir: '/tmp/s', ioDir: '/tmp/io', scenario: { id: 'x', env: { ORDERS_API_TOKEN: 'eval-token' } } });
+    assert.equal(res.reply.trim(), 'eval-token');
+  });
+
+  test('the scenarios that drive authenticated journeys get the fixture token; the missing-token scenario does not', () => {
+    const env = (id) => SCENARIOS.find((s) => s.id === id)?.env ?? {};
+    for (const id of ['reproduce-bug/verification-map-journey-confirmed', 'verify-change/issue-criteria-plus-affected-feature']) {
+      assert.ok(env(id).ORDERS_API_TOKEN, `${id} needs ORDERS_API_TOKEN for its authenticated journey`);
+    }
+    assert.equal(env('verify-change/features-only-all-with-gap').ORDERS_API_TOKEN, undefined, 'the gap scenario tests a missing token');
+  });
+
+  test('the cross-repo review, which fans out per-repo reviewers and validators, gets a longer timeout', () => {
+    const review = SCENARIOS.find((s) => s.id === 'review-change/across-repos-contract-in-combination');
+    assert.ok(review.timeoutMs >= 420_000);
   });
 });

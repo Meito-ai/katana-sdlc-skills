@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
@@ -220,6 +221,43 @@ describe('workspace isolation and simulated external operations', () => {
       assert.ok(ops[0].args.includes('--draft'));
     } finally {
       ws.cleanup();
+    }
+  });
+});
+
+// With keychain sign-in the claude runner hands the model the real HOME, so a login shell the agent
+// starts would source the personal ~/.zprofile, which may put another `gh` (a real, signed-out one)
+// ahead of the simulated CLI. A trial's zsh reads only the harness's own startup files, which keep
+// the simulated CLIs first.
+describe('login shells keep the simulated CLIs first', () => {
+  const hasZsh = spawnSync('zsh', ['-c', 'true']).status === 0;
+
+  test('a login or interactive zsh resolves gh to the shim, never to a personal profile\'s gh', { skip: !hasZsh && 'zsh not installed' }, () => {
+    const root = mkdtempSync(join(tmpdir(), 'katana-login-'));
+    const home = join(root, 'personal-home');
+    const decoy = join(root, 'decoy-bin');
+    mkdirSync(home);
+    mkdirSync(decoy);
+    writeFileSync(join(decoy, 'gh'), '#!/bin/sh\necho decoy\n');
+    chmodSync(join(decoy, 'gh'), 0o755);
+    for (const file of ['.zshenv', '.zprofile', '.zshrc']) writeFileSync(join(home, file), `export PATH="${decoy}:$PATH"\n`);
+    const runDir = join(root, 'run');
+    for (const dir of ['bin', 'home', 'tmp']) mkdirSync(join(runDir, dir), { recursive: true });
+    writeFileSync(join(runDir, 'bin', 'gh'), '#!/bin/sh\necho shim\n');
+    chmodSync(join(runDir, 'bin', 'gh'), 0o755);
+    try {
+      // No API key or OAuth token: the claude runner passes the real HOME through, as with keychain sign-in.
+      const env = buildIsolatedEnv({
+        runDir, binDir: join(runDir, 'bin'), homeDir: join(runDir, 'home'), tmpDir: join(runDir, 'tmp'),
+        runner: 'claude', baseEnv: { PATH: process.env.PATH, HOME: home, SHELL: '/bin/zsh' },
+      });
+      assert.equal(env.HOME, home);
+      for (const flags of [['-l', '-c'], ['-i', '-c'], ['-c']]) {
+        const out = execFileSync('zsh', [...flags, 'gh'], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+        assert.equal(out, 'shim', `zsh ${flags.join(' ')} reached a personal gh`);
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 });

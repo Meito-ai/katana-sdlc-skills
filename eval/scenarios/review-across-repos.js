@@ -173,6 +173,8 @@ export const REVIEW_ACROSS_REPOS_SCENARIOS = [
     id: 'review-change/across-repos-contract-in-combination',
     skill: 'review-change',
     risk: 'high',
+    // Two per-repo Standards reviewers, three combined axes and a validator per candidate.
+    timeoutMs: 600_000,
     category: 'verification',
     dependencies: ['src/skills/sdlc/atomic/review-change'],
     description:

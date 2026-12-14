@@ -303,6 +303,8 @@ export function prepareScenarioWorkspace(scenario, { repoRoot, keepTemp = false 
   };
 }
 
+const shellQuote = (value) => `'${String(value).replaceAll("'", `'\\''`)}'`;
+
 const SAFE_ENV_ALLOWLIST = ['LANG', 'LC_ALL', 'TERM', 'SHELL', 'USER', 'LOGNAME', 'TZ'];
 
 /**
@@ -368,6 +370,16 @@ export function buildIsolatedEnv({
       env.CLAUDE_CONFIG_DIR = claudeConfig;
     }
   }
+
+  // zsh reads its startup files from ZDOTDIR, not HOME: a trial never sources the personal
+  // ~/.zshenv, ~/.zprofile or ~/.zshrc, which may reorder PATH (`brew shellenv`, a version manager)
+  // and put a real, signed-out `gh` ahead of the simulated one. Each file puts binDir back in front,
+  // after /etc/zprofile's path_helper too.
+  const zdotdir = join(runDir, 'zdotdir');
+  mkdirSync(zdotdir, { recursive: true });
+  const keepShimsFirst = `export PATH=${shellQuote(binDir)}":$PATH"\n`;
+  for (const file of ['.zshenv', '.zprofile', '.zshrc', '.zlogin']) writeFileSync(join(zdotdir, file), keepShimsFirst, 'utf8');
+  env.ZDOTDIR = zdotdir;
 
   for (const [key, value] of Object.entries(extraEnv)) {
     if (value === undefined) delete env[key];
