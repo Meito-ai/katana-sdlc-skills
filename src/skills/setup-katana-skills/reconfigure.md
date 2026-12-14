@@ -10,8 +10,8 @@ migrate items or move existing tickets.
 
 When `issue-tracker` is not installed, offer to install only it: on the user's yes, add its entry at
 setup's ref and take step 5 of [SKILL.md](SKILL.md) for it alone; on no, stop. Read the settings as
-[tracker.md](tracker.md) does. With no `Tracker:` line, offer to set one up with its questions, then
-[Apply](#apply).
+[tracker.md](tracker.md) does. With no `Tracker:` line and none inferred from `Backlog:` or `WSJF scope:`,
+offer to set one up with its questions, then [Apply](#apply).
 
 ## Actions
 
