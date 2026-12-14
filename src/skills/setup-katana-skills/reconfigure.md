@@ -31,7 +31,7 @@ several before one [Apply](#apply). The lines stay where they live unless the us
 - **Edit WSJF scope**: set, change or clear it.
 - **Change storage**: the committed block or a local file, as [tracker.md](tracker.md) offers. Write the
   lines to the new place, delete them from the old place and update the `Tracker lines:` pointer, so one
-  authoritative copy remains.
+  authoritative copy remains. A local file must be git-ignored, as Step 6 of [tracker.md](tracker.md) checks.
 - **Refresh adapter**: only when `Tracker:` names a path. Redraft it as "Other" in
   [tracker.md](tracker.md), keep the user's edits, and show the diff.
 - **Verify access**: run the adapter's `## Check`, writing nothing.
