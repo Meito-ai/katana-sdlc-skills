@@ -132,6 +132,18 @@ test('R4: a dependency this worker lacks is unpinned, so its journeys can be rec
   assert.deepEqual(res.json.participants.unpinned, [{ name: 'payments', reason: 'no participants line' }]);
 });
 
+test('R4: a dependency the build worker lacked stays unpinned with its handed-off reason, even given a line', (t) => {
+  const dir = root(t);
+  const built = buildWorker(dir, { payments: false });
+  const w = verifier(dir, built, { payments: false });
+  const elsewhere = join(dir, 'payments-here');
+  git(dir, 'init', '-q', elsewhere);
+  const res = integrated({ ...w, resolved: { participants: `${w.resolved.participants}\npayments@HEAD: ${elsewhere}` } }, built);
+  assert.equal(res.status, 0, res.stderr);
+  assert.deepEqual(res.json.participants.unpinned, [{ name: 'payments', reason: 'not on disk' }]);
+  assert.deepEqual(res.json.participants.pinned.map((p) => p.name), ['shop']);
+});
+
 test('AC5: the plan refuses a home or a participant that is not at the handed-off revision', (t) => {
   const dir = root(t);
   const built = buildWorker(dir, { mapFiles: { [`${MAP}/features/cli-summary.md`]: UPDATED_SUMMARY } });
@@ -172,7 +184,8 @@ function previousReport(w, built, { participants }) {
     ...participants.map(([name, revision, checkout]) => `| ${name} | ${name === 'shop' ? 'changed' : 'unchanged'} | | ${revision} | ${checkout} |`),
     `| home | map | ${built.map.base} | ${built.map.candidate} | checkout |`, '',
     '## Evidence', `Evidence: ${evidence}`, '| Criterion | Result | Where |', '|---|---|---|',
-    row('cli-summary', 'summary-counts'), row('checkout-charge', 'charge-pending'), '| AC1 | evidence | fallback · held · `' + join(evidence, 'cli-summary--summary-counts.txt') + '` |', '',
+    row('cli-summary', 'summary-counts'), row('checkout-charge', 'charge-pending'), '| AC1 | evidence | fallback · held · `' + join(evidence, 'cli-summary--summary-counts.txt') + '` |',
+    '| AC3 | not user-visible | internal |', '',
   ].join('\n'));
   return file;
 }
@@ -194,6 +207,7 @@ test('AC6: a changed code revision reruns the journeys its diff touches and carr
     'Feature: cli-summary/summary-counts': ['rerun', 'source path shop:src/cli.mjs changed; entry point shop:src/cli.mjs changed'],
     'Feature: checkout-charge/charge-pending': ['carry-forward', `expectation, recipe, source paths, shared dependencies, environment, and artifact unchanged since ${built.map.candidate}`],
     AC1: ['rerun', `cannot confirm unmapped criterion unaffected by changes since ${built.map.candidate}`],
+    AC3: ['rerun', `code changed since ${built.map.candidate}; confirm criterion remains internal-only`],
   });
   assert.ok(before !== built.shopHead);
 });
@@ -216,4 +230,8 @@ test('AC6: a moved dependency revision, or one that was not pinned before, rerun
   const again = recheck(integrated(w, built, ['--previous-evidence', unpinnedBefore]));
   assert.deepEqual(again['Feature: checkout-charge/charge-pending'], ['rerun', 'participant payments cannot be confirmed: unavailable before']);
   assert.equal(again['Feature: cli-summary/summary-counts'][0], 'carry-forward');
+
+  const sameRevisions = previousReport(first, built, { participants: [['shop', built.shopHead, 'pinned']] });
+  const missing = recheck(integrated(w, built, ['--previous-evidence', sameRevisions]));
+  assert.equal(missing.AC3[0], 'rerun', 'a participant the previous report does not list leaves no internal-only result confirmed');
 });

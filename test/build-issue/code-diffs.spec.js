@@ -76,4 +76,8 @@ test('code-diffs blocks when malformed, naming a repo the map does not list, or 
     run('--map', map, '--diffs', `shop@${ws.shop.head}..no-such-ref: ${ws.shop.path}`).stderr.trim(),
     'blocked: missing code diff shop: revision no-such-ref not found',
   );
+  assert.equal(
+    run('--map', map, '--diffs', `shop@${ws.shop.head}..${ws.shop.head}: ${join(ws.team, 'nowhere')}`).stderr.trim(),
+    `blocked: missing code diff shop: not on disk: ${join(ws.team, 'nowhere')}`,
+  );
 });

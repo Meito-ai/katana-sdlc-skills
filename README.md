@@ -320,7 +320,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
   Needs `verify-change`, whose `features-only` mode runs every proof, and `resolve-workspace` in a factory repo. Adapted from `create-verification-skill` in `cursor/plugins` (MIT).
 - **[`check-ready`](./src/skills/sdlc/atomic/check-ready)** <!-- stamp: 29cfc476ec67 --> [Atomic](./docs/atomic-skills.md#check-ready) · Identifies what can be built now or names the first blocker.
 - **[`build-issue`](./src/skills/sdlc/atomic/build-issue)** <!-- stamp: a99abd855d34 --> [Atomic](./docs/atomic-skills.md#build-issue) · Tests the criteria, decides routine seams the issue doesn't list, commits the implementation and any verification pack updates, and reports the checks, in any repo's worktree. A map-only run updates a factory repo's product map once against several repos' code diffs.
-- **[`verify-change`](./src/skills/sdlc/atomic/verify-change)** <!-- stamp: a34e67b9320a --> [Atomic](./docs/atomic-skills.md#verify-change) · Records check results, optional end-to-end evidence, or ticketless verification pack feature runs against one commit (a product map's at pinned revisions of each code repo), holding a change to the base map's expectations unless an approved source authorizes the change. Its handoff script joins several repos' check reports and the product map's revisions, rejects any that prove no clean passing build, and resolves the handoff on another worker, where an integrated run verifies the combined product at exactly those revisions.
+- **[`verify-change`](./src/skills/sdlc/atomic/verify-change)** <!-- stamp: 87bcafc363a2 --> [Atomic](./docs/atomic-skills.md#verify-change) · Records check results, optional end-to-end evidence, or ticketless verification pack feature runs against one commit (a product map's at pinned revisions of each code repo), holding a change to the base map's expectations unless an approved source authorizes the change. Its handoff script joins several repos' check reports and the product map's revisions, rejects any that prove no clean passing build, and resolves the handoff on another worker, where an integrated run verifies the combined product at exactly those revisions.
 - **[`maintain-verification-map`](./src/skills/sdlc/atomic/maintain-verification-map)** <!-- stamp: d6fff9c2b517 --> [Atomic](./docs/atomic-skills.md#maintain-verification-map) · Audits a verification pack, in this repo or a factory repo's product map at pinned child revisions, against the source and the running product on demand or on a schedule, reports drift, unmapped journeys and suspected regressions, and commits only proven pack repairs.
 
 ### Review and publish
@@ -347,7 +347,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 <!-- stats:start -->
 
 **32** published skills, including **18** atomic skills.
-**758** offline tests passed in the full suite.
+**759** offline tests passed in the full suite.
 
 **Evaluation inventory** · **87** mandatory scenarios (**83** across **18** atomic skills + **4** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
 

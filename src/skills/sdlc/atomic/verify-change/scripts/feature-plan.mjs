@@ -593,7 +593,7 @@ function planRecheck({ repoRoot, head, previousPath, features, affected, packRel
       continue;
     }
     if (row.result === 'not user-visible') {
-      const unchanged = changedSincePrevious.length === 0;
+      const unchanged = changedSincePrevious.length === 0 && delta.unconfirmed.size === 0;
       cases.push(
         makeRecheckCase(
           row.criterion,
@@ -1024,14 +1024,17 @@ function planHandoffParticipants(raw, handoff, readmeText) {
   for (const repo of handoff.unchanged) {
     const p = byName.get(repo.repo);
     const handed = /^unavailable: (.+)$/.exec(repo.revision);
-    if (p?.revision && p.revision !== repo.revision) throw mismatch(`${repo.repo} pinned at ${p.revision}, handoff revision ${repo.revision}`);
-    if (!p && handed) unpinned.push({ name: repo.repo, reason: handed[1] });
-    else if (!p) unpinned.push({ name: repo.repo, reason: 'no participants line' });
+    if (handed) {
+      // The build worker had no revision to hand off, so nothing here can stand in for it.
+      byName.delete(repo.repo);
+      unpinned.push({ name: repo.repo, reason: handed[1] });
+    } else if (!p) unpinned.push({ name: repo.repo, reason: 'no participants line' });
     else if (!p.revision) unpinned.push({ name: repo.repo, reason: p.reason });
+    else if (p.revision !== repo.revision) throw mismatch(`${repo.repo} pinned at ${p.revision}, handoff revision ${repo.revision}`);
   }
   for (const line of lines) {
     const p = byName.get(line.name);
-    if (p.revision) pinned.push(p);
+    if (p?.revision) pinned.push(p);
   }
   const listed = readmeText === null ? [] : parseRepositories(readmeText).names;
   for (const name of listed.filter((n) => !named.includes(n))) unpinned.push({ name, reason: 'not in the handoff' });

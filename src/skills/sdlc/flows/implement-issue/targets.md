@@ -59,7 +59,9 @@ line per changed target, `checks` set to `node <build-issue dir>/scripts/check-p
 <worktree>/<map>`, `issue`, `prd`, `design`, `decisions` and `output=<run>/home/build-0.md`. Then run
 `node <skill-dir>/scripts/home-map.mjs close --dir <dir> --map <map>`. `map: changed` names the home
 branch holding the map-only commit; `unchanged` leaves the home's history and branches as they were.
-Keep `base` and `candidate`. A `blocked` result from any of these stops the run with it.
+Keep `base` and `candidate`. Run `close` whatever `build-issue` ends with, so the worktree goes and a
+map commit already made survives on the branch for a resumed run; then a `blocked` result from any of
+these stops the run with it.
 
 ## 6. Hand off
 

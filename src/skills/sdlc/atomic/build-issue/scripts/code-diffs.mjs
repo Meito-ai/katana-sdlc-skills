@@ -49,7 +49,9 @@ function readDiff({ repo, base, head, path }) {
     if (!sha) throw missing(`revision ${ref} not found`);
     return sha;
   });
-  const files = git(path, ['diff', '--name-only', ...revisions]).split('\n').filter(Boolean);
+  const diff = git(path, ['diff', '--name-only', ...revisions]);
+  if (diff === null) throw missing(`git diff ${revisions.join(' ')} failed`);
+  const files = diff.split('\n').filter(Boolean);
   return { repo, base: revisions[0], head: revisions[1], files };
 }
 

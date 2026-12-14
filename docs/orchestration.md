@@ -361,8 +361,9 @@ worker's bindings.
    addressed ledger and prior evidence artifacts explicitly. Across repos, start from the handoff
    instead: fetch each repo, resolve this worker's bindings, run `handoff.mjs resolve` and the
    integrated `verify-change` run (step 6 above). On a recheck, pass the previous integrated report as
-   `previous-evidence`: results whose code, dependency or map revisions, commands or cited artifacts
-   no longer match are rerun, and only the rest carry forward.
+   `previous-evidence`: results whose code, dependency or map revisions or cited artifacts no longer
+   match are rerun, and only the rest carry forward. A repo whose commands changed is rejected by
+   `resolve` first, so its checks run again before any result is reused.
 3. **Caller.** Preserve the last result line from each skill. Persist the current cycle and
    artifacts and route as above. Ask for decisions only when needed and pass answers back
    via `decisions`. When ready, use `open-pr` in description-only mode and the code-host

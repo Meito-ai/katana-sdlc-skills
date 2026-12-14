@@ -36,8 +36,8 @@ Write a report for one committed change. The report records outcomes for the cal
   clean. An E2E-only call needs no scripted report.
 - **`previous-evidence`** (optional; requires `evidence`, forbidden in `features-only`): path of a
   prior E2E report for selecting scenarios in a recheck. Resolve its commit in this checkout.
-- **`handoff`** (optional; `e2e-only` only, without `base`): path of a build handoff across repos, for
-  the integrated run of [modes/integrated.md](modes/integrated.md).
+- **`handoff`** (optional; `e2e-only` only, without `base`): a build handoff's path, run
+  per [modes/integrated.md](modes/integrated.md).
 - **`participants`** (optional; `features-only`, or with `handoff`): inline text or file path, one
   `<name>@<revision>: <path>` line per code repo a product map spans
   ([pack-contract.md](pack-contract.md#product-maps)). Each is run at exactly that revision from a
@@ -76,7 +76,7 @@ Ends with exactly one result, as the last line of its reply.
   - `handoff mismatch: <why>`: `checkout` is not at the map candidate, or a repo is not pinned at
     its handed-off revision.
   - `participants is malformed`: a line is not `<name>@<revision>: <path>`, or a name repeats.
-  - `unknown participant <name>`: a `participants` name is absent from the pack's `## Repositories`.
+  - `unknown participant <name>`: a `participants` name is absent from the pack's `## Repositories`, or from the `handoff`.
   - `unknown feature <id>`: a requested ID in `features` is absent from the pack index.
   - `invalid base <ref>`: the supplied `base` ref does not resolve to a merge-base with HEAD.
   - `missing Checks line`: no `checks` and no nonempty `Checks:` in combined mode.
