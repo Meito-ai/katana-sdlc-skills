@@ -152,8 +152,7 @@ references `AGENTS.md`, the block has a subsection for exactly the chosen skills
   `/intake <request>` (route any request) and `/implement-issue <issue>` (or ask the agent to pick one up).
 - No pack yet ([agents-block.md](agents-block.md)): run `/create-verification-map` when installed; else, with
   `verify-change` installed, show the `apm.yml` entry that adds it. Setup never runs it.
-- What the branch files add to the report: the tracker, the labels the chosen skills apply that the
-  tracker lacks, and after a conversion the new worktree path.
+- What the branch files add to the report (the tracker and its missing labels, a new worktree path).
 - Re-running `/setup-katana-skills` adds or removes skills, moves every katana entry to setup's ref,
   and rewrites the block in place, so edits belong outside the markers; `/setup-katana-skills tracker`
   changes the tracker settings alone.
