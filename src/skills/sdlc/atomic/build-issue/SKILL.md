@@ -9,9 +9,8 @@ metadata:
 
 # Build issue
 
-Build at the issue's agreed testing seams. Make every criterion pass, commit applicable ADRs and
-knowledge-base updates, and report routine choices. Return significant unsettled choices as
-`decision needed`.
+Build at the issue's agreed testing seams, commit applicable ADRs and doc updates, and report routine
+choices. Return significant unsettled choices as `decision needed`.
 
 ## Requirements
 
@@ -44,6 +43,8 @@ knowledge-base updates, and report routine choices. Return significant unsettled
   enables step 4 (post-build doc updates).
 - **`verification-map`** (optional): path of the repo's verification pack directory; absent or
   `none` means no pack. Passing it enables step 4's pack updates, even without `knowledge-base`.
+- **`code-diffs`** (optional): the changed code repos a product map follows, for a map-only run per
+  [product-map.md](product-map.md).
 - **`base`** (optional): ref the change is measured from (`git diff <base>...HEAD` in step 4); the
   repo's default branch when absent.
 - **`verification`** (optional): path of a verification report whose failed checks or scenarios the build fixes
@@ -91,6 +92,7 @@ Ends with exactly one result on the last line of its reply.
   - `uncommitted changes`: the working tree holds changes apart from paths passed to the skill.
   - `checks fail: <check>`: a check still fails after the build for reasons outside the issue's criteria,
     such as a broken test the change did not touch.
+  - A `code-diffs` failure from [product-map.md](product-map.md).
 
 ## Steps
 
@@ -111,8 +113,7 @@ Run only with `adr-conventions`; when resuming, skip any ADR already committed o
 3. With `prd`, also backfill an accepted ADR for each significant decision the issue implements that
    no ADR records yet, judged by `adr-conventions`, else Spotify's rule: a new pattern, library or
    module boundary, or a reversal of an accepted ADR.
-4. If any ADR files were written, stage them by name (`git add <path>`) and make one distinct commit:
-   `docs: record ADRs for <issue>`.
+4. Commit any ADR files written, staged by name, apart: `docs: record ADRs for <issue>`.
 
 ### 3. Build
 
@@ -148,16 +149,16 @@ Run only when `knowledge-base` or `verification-map` was passed. Read the commit
 (`git diff <base>...HEAD`, using the repo's default branch when `base` is absent).
 
 With `knowledge-base`, update each existing doc in it whose contract, concept or procedure the change
-altered so it describes the built code. Leave accurate docs and the pack's files alone; architectural decisions belong in ADRs. If any
-docs changed, stage them by name and make a distinct commit: `docs: update <docs> for <the change>`.
+altered so it describes the built code. Leave accurate docs and the pack alone; decisions belong in ADRs. Commit
+changed docs, staged by name, apart: `docs: update <docs> for <the change>`.
 
 With `verification-map`, update the pack per [pack-updates.md](pack-updates.md) (its shape:
 [pack-contract.md](pack-contract.md)) in its own commit. Then continue to step 5.
 
 ### 5. Check the committed build and report
 
-Require a clean working tree apart from the passed ports. Run every required command on this final
-HEAD, including the full suite. If a check fails, fix it within scope, commit, and check the new HEAD.
+Require a clean working tree apart from the passed ports. Run every required command, the full suite
+included, on this final HEAD. If a check fails, fix it within scope, commit, and check the new HEAD.
 End `blocked: checks fail: <check>` for an unresolved failure. Confirm HEAD and the tree still match
 before returning the [build report](#build-report) per Results.
 
