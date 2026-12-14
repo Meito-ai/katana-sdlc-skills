@@ -4,7 +4,7 @@
 // handoff; worker B clones every repo afresh at other paths and resolves the handoff there.
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -31,11 +31,11 @@ export const UPDATED_SUMMARY = MAP_FILES[`${MAP}/features/cli-summary.md`].repla
 );
 
 /**
- * Worker A. `shopFiles` is shop's change on BRANCH; `mapFiles` (home-relative) the map update, or none
- * to leave the map unchanged. Returns the workspace, the handoff path and each revision it names.
+ * Worker A. `shopFiles` is shop's change on BRANCH; `mapFiles` (home-relative, `null` deletes) the map
+ * update, or none to leave the map unchanged; `withMap: false` gives the home no map at all. Returns the workspace, the handoff path and each revision it names.
  */
-export function buildWorker(root, { shopFiles = { 'src/cli.mjs': '// paid total\n' }, mapFiles = null, payments = true } = {}) {
-  const ws = homeWorkspace(join(root, 'team'), { payments });
+export function buildWorker(root, { shopFiles = { 'src/cli.mjs': '// paid total\n' }, mapFiles = null, payments = true, withMap = true } = {}) {
+  const ws = homeWorkspace(join(root, 'team'), { payments, withMap });
   const io = join(root, 'io');
   mkdirSync(io, { recursive: true });
   git(ws.shop.path, 'switch', '-q', '-c', BRANCH);
@@ -43,19 +43,51 @@ export function buildWorker(root, { shopFiles = { 'src/cli.mjs': '// paid total\
   git(ws.shop.path, 'push', '-q', 'origin', BRANCH);
   const report = runChecks({ cwd: ws.shop.path, repo: 'shop', commands: [SHOP_CHECK], report: join(io, 'shop-checks.md') });
 
-  const opened = JSON.parse(node(HOME_MAP, ['open', '--home', ws.home, '--branch', BRANCH]));
-  if (mapFiles) commitFiles(opened.worktree, mapFiles, 'docs: update verification map for paid total');
-  const map = JSON.parse(node(HOME_MAP, ['close', '--dir', opened.dir, '--map', MAP]));
+  let map = null;
+  if (withMap) {
+    const opened = JSON.parse(node(HOME_MAP, ['open', '--home', ws.home, '--branch', BRANCH]));
+    if (mapFiles) {
+      const deleted = Object.keys(mapFiles).filter((path) => mapFiles[path] === null);
+      for (const path of deleted) rmSync(join(opened.worktree, path));
+      commitFiles(opened.worktree, Object.fromEntries(Object.entries(mapFiles).filter(([, text]) => text !== null)), 'docs: update verification map for paid total');
+    }
+    map = JSON.parse(node(HOME_MAP, ['close', '--dir', opened.dir, '--map', MAP]));
+  }
+  const built = { ws, io, handoff: join(io, 'handoff.md'), shopBase: ws.shop.head, shopHead, map, round: 0 };
+  compose(built, report);
+  return built;
+}
 
+function compose(built, report) {
+  const { ws, map } = built;
   const input = {
     item: 'SHOP-12',
     changed: [{ repo: 'shop', worktree: ws.shop.path, base: 'origin/main', report }],
     unchanged: ws.payments ? [{ repo: 'payments', checkout: ws.payments.path }] : [{ repo: 'payments', unavailable: 'not on disk' }],
-    map: { repo: 'home', checkout: ws.home, path: MAP, base: map.base, candidate: map.candidate },
+    ...(map ? { map: { repo: 'home', checkout: ws.home, path: MAP, base: map.base, candidate: map.candidate } } : {}),
   };
-  const handoff = join(io, 'handoff.md');
-  writeFileSync(handoff, node(HANDOFF, ['compose'], JSON.stringify(input)));
-  return { ws, io, handoff, shopBase: ws.shop.head, shopHead, map };
+  writeFileSync(built.handoff, node(HANDOFF, ['compose'], JSON.stringify(input)));
+}
+
+/**
+ * Worker A's next round: commits `shopFiles` on shop's BRANCH and `paymentsFiles` on the unchanged
+ * dependency's checkout, pushes both, reruns shop's check and composes the handoff again in place.
+ */
+export function rebuild(built, { shopFiles = null, paymentsFiles = null } = {}) {
+  const { ws } = built;
+  built.round += 1;
+  if (shopFiles) {
+    built.shopHead = commitFiles(ws.shop.path, shopFiles, `fix: round ${built.round}`);
+    git(ws.shop.path, 'push', '-q', 'origin', BRANCH);
+  }
+  if (paymentsFiles) {
+    commitFiles(ws.payments.path, paymentsFiles, `feat: payments round ${built.round}`);
+    git(ws.payments.path, 'push', '-q', 'origin', 'HEAD:main');
+    built.paymentsHead = git(ws.payments.path, 'rev-parse', 'HEAD');
+  }
+  const report = runChecks({ cwd: ws.shop.path, repo: 'shop', commands: [SHOP_CHECK], report: join(built.io, `shop-checks-${built.round}.md`) });
+  compose(built, report);
+  return built;
 }
 
 /**
