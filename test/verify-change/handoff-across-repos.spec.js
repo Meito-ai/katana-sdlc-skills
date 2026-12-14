@@ -266,8 +266,10 @@ describe('the runner guide documents the format handoff.mjs writes and reads', (
     assert.deepEqual(parsed.changed.map((row) => [row.repo, row.status, row.mutation]), [['shop-web', 'pass', 'not configured']]);
     assert.deepEqual(parsed.unchanged.map((row) => row.repo), ['payments', 'ledger']);
     assert.deepEqual(parsed.checks, [{ repo: 'shop-web', command: 'npm test', exit: 0, result: 'pass' }]);
+    assert.deepEqual(parsed.map, { repo: 'factory', path: 'docs/verification', base: '<base sha>', candidate: '<candidate sha>' });
     withBuilt((t) => {
-      const headers = (markdown) => markdown.split('\n').filter((line) => /^\| Repo \|/.test(line));
+      // compose writes ## Map only when given the home's map; handoff-worker.spec.js covers that table.
+      const headers = (markdown) => markdown.split('\n').filter((line) => /^\| Repo \|/.test(line) && line !== '| Repo | Path | Base | Candidate |');
       assert.deepEqual(headers(example), headers(compose(t, checkBoth(t)).text));
     });
   });

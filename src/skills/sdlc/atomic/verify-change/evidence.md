@@ -130,16 +130,15 @@ Where a criterion derives from a design invariant (such as a formal-model invari
 Use `plan.recheck` from Step 1 to decide what to rerun:
 
 - Rerun every prior `fail` and `gap`, every newly selected regression case, and every case whose
-  expectation, recipe or runbook, dependencies, relevant code, environment, or cited artifact
-  changed or cannot be confirmed (including unreadable prior reports, missing history, or stale or
-  missing commit stamps).
+  expectation, runbook, dependencies, code, environment or cited artifact changed or cannot be
+  confirmed.
 - Carry forward a passing result only when `plan.recheck` marks it `carry-forward` and the criterion
   wording and test environment still apply. Cite the original commit SHA, the readable artifact path,
   and why the pass still applies in `Where`.
 
 ## 7. Checkout integrity
 
-Before writing the final report, confirm HEAD and working-tree cleanliness:
+Before the report, confirm HEAD and a clean working tree:
 
 ```bash
 node <skill-dir>/scripts/feature-plan.mjs confirm \
@@ -150,4 +149,4 @@ node <skill-dir>/scripts/feature-plan.mjs confirm \
 
 If this exits nonzero, end with `blocked: uncommitted changes` without writing or stamping `output`.
 Finish the report in this round with a row for every criterion (and every affected regression case
-when a pack resolved). Escape literal pipes in cells as `\|`.
+when a pack resolved).

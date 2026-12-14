@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 
 // Deterministic preflight, pack resolution, feature selection, affected-journey detection,
-// recheck planning, participant pinning for a product map, and post-run cleanliness checks for
-// `verify-change`.
+// recheck planning, participant pinning for a product map, integrated plans from a build handoff
+// across repos, and post-run cleanliness checks for `verify-change`.
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { accessSync, constants, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -19,13 +19,15 @@ import {
   parseParticipants,
   parseRepositories,
   resolveParticipant,
+  splitQualified,
   stripTicks,
   toPosix,
 } from './check-pack-index.mjs';
+import { parseHandoff } from './handoff.mjs';
 import { compareMaps, extractCases, gitObjectExists, gitReader, loadMapSnapshot, surfaceSections } from './map-diff.mjs';
 
 const USAGE = `usage:
-  feature-plan.mjs plan --mode <mode> --output <path> [--base <ref>] [--evidence <dir>] [--verification-map <dir>] [--features <ids|all>] [--participants <text|path>] [--criteria <text|path>] [--approvals <text|path>]... [--checks-report <path>] [--previous-evidence <path>]
+  feature-plan.mjs plan --mode <mode> --output <path> [--base <ref>] [--evidence <dir>] [--verification-map <dir>] [--features <ids|all>] [--handoff <path>] [--participants <text|path>] [--criteria <text|path>] [--approvals <text|path>]... [--checks-report <path>] [--previous-evidence <path>]
   feature-plan.mjs pin --participants <text|path>
   feature-plan.mjs release --pins <dir>
   feature-plan.mjs confirm --head <sha> --output <path> [--evidence <dir>] [--pins <dir>]`;
@@ -44,6 +46,7 @@ const OPTIONS = [
   'head',
   'participants',
   'pins',
+  'handoff',
 ];
 
 const VALID_MODES = new Set(['combined', 'e2e-only', 'features-only']);
@@ -299,8 +302,9 @@ export function matchFeatureAgainstDiff(feature, changedFiles, packRelDir) {
       }
     }
     for (const ep of feature.entryPoints ?? []) {
-      for (const token of entryPointPathTokens(ep)) {
-        if (pathMatchesChanged(token, changed)) {
+      const { repo, rest } = splitQualified(ep);
+      for (const token of entryPointPathTokens(rest)) {
+        if (pathMatchesChanged(repo ? `${repo}:${token}` : token, changed)) {
           add(`entry point ${changed} changed`);
         }
       }
@@ -309,6 +313,15 @@ export function matchFeatureAgainstDiff(feature, changedFiles, packRelDir) {
 
   return reasons;
 }
+
+/** The repositories a product map feature names through its qualified references. */
+function featureRepos(feature) {
+  const refs = [...(feature.entryPoints ?? []), ...(feature.sourcePaths ?? []), ...(feature.sharedDependencies ?? [])];
+  return new Set(refs.map((ref) => splitQualified(ref).repo).filter(Boolean));
+}
+
+/** True when a changed file, repo-qualified or not, configures the environment or dependencies. */
+const isEnvFile = (file) => ENV_FILE_PATTERNS.some((re) => re.test(splitQualified(file).rest));
 
 function repoRootOf(cwd) {
   return realpathSync(execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd, encoding: 'utf8' }).trim());
@@ -476,7 +489,51 @@ function extractCarriedForwardSha(where, fallbackSha) {
   return match ? match[1].toLowerCase() : fallbackSha;
 }
 
-function planRecheck({ repoRoot, head, previousPath, features, affected, packRelDir, packStatus }) {
+/** The `## Participants` rows of a previous report, by repository: its revision cell. */
+function previousParticipants(markdown) {
+  const section = markdown.replaceAll('\r\n', '\n').split(/^## /m).find((part) => part.startsWith('Participants\n'));
+  if (section === undefined) return null;
+  const rows = new Map();
+  let revision = 1;
+  for (const line of section.split('\n')) {
+    const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+    if (!line.trim().startsWith('|') || cells.length < 2 || /^-+$/.test(cells[0])) continue;
+    if (cells[0] === 'Repository') revision = Math.max(cells.indexOf('Revision'), 1);
+    else rows.set(cells[0], cells[revision]);
+  }
+  return rows;
+}
+
+/**
+ * What changed in the participating code repos since a previous integrated report: the qualified
+ * files between each repo's previous and current revision, and each repo that cannot be compared.
+ */
+function participantDelta(previousText, participants) {
+  const delta = { files: [], unconfirmed: new Map() };
+  if (!participants) return delta;
+  const before = previousParticipants(previousText);
+  const all = [...participants.pinned.map((p) => p.name), ...participants.unpinned.map((p) => p.name)];
+  if (!before) {
+    for (const name of all) delta.unconfirmed.set(name, 'previous report lists no participants');
+    return delta;
+  }
+  for (const p of participants.pinned) {
+    const previous = before.get(p.name);
+    if (previous === undefined) delta.unconfirmed.set(p.name, 'not in the previous report');
+    else if (!FULL_SHA.test(previous)) delta.unconfirmed.set(p.name, `${previous} before`);
+    else if (previous.toLowerCase() !== p.revision) {
+      const out = gitOk(p.repo, ['diff', '--name-only', previous, p.revision]);
+      if (out === null) delta.unconfirmed.set(p.name, `revision ${previous} not found`);
+      else delta.files.push(...out.split('\n').filter(Boolean).map((f) => `${p.name}:${toPosix(f)}`));
+    }
+  }
+  for (const p of participants.unpinned) {
+    if (FULL_SHA.test(before.get(p.name) ?? '')) delta.unconfirmed.set(p.name, `unavailable now (${p.reason})`);
+  }
+  return delta;
+}
+
+function planRecheck({ repoRoot, head, previousPath, features, affected, packRelDir, packStatus, participants }) {
   const text = readTextOrNull(previousPath);
   const affectedRows = affected.flatMap((f) =>
     f.cases.map((c) => ({ key: `Feature: ${f.id}/${c}`, reasons: f.reasons })),
@@ -512,14 +569,15 @@ function planRecheck({ repoRoot, head, previousPath, features, affected, packRel
     };
   }
 
-  const changedSincePrevious = gitDiffFiles(repoRoot, parsed.commit, head);
+  const delta = participantDelta(text, participants);
+  const changedSincePrevious = [...gitDiffFiles(repoRoot, parsed.commit, head), ...delta.files];
   const externalPack = packStatus === 'ready' && packRelDir === null;
   const packReadmePath = packRelDir ? toPosix(join(packRelDir, 'README.md')) : null;
   const packScriptsPrefix = packRelDir ? `${toPosix(packRelDir)}/scripts/` : null;
   const runbookChanged = changedSincePrevious.some(
     (f) => f === packReadmePath || (packScriptsPrefix && f.startsWith(packScriptsPrefix)),
   );
-  const envChanged = changedSincePrevious.some((f) => ENV_FILE_PATTERNS.some((re) => re.test(f)));
+  const envChanged = changedSincePrevious.some(isEnvFile);
   const featuresById = new Map(features.map((f) => [f.id, f]));
 
   const cases = [];
@@ -535,7 +593,7 @@ function planRecheck({ repoRoot, head, previousPath, features, affected, packRel
       continue;
     }
     if (row.result === 'not user-visible') {
-      const unchanged = changedSincePrevious.length === 0;
+      const unchanged = changedSincePrevious.length === 0 && delta.unconfirmed.size === 0;
       cases.push(
         makeRecheckCase(
           row.criterion,
@@ -593,7 +651,11 @@ function planRecheck({ repoRoot, head, previousPath, features, affected, packRel
         );
         continue;
       }
-      const changeReasons = matchFeatureAgainstDiff(feature, changedSincePrevious, packRelDir);
+      const repos = featureRepos(feature);
+      const changeReasons = [
+        ...matchFeatureAgainstDiff(feature, changedSincePrevious, packRelDir),
+        ...[...delta.unconfirmed].filter(([name]) => repos.has(name)).map(([name, why]) => `participant ${name} cannot be confirmed: ${why}`),
+      ];
       if (changeReasons.length > 0) {
         cases.push(makeRecheckCase(row.criterion, row.result, 'rerun', originalCommit, artifact, changeReasons.join('; ')));
         continue;
@@ -611,7 +673,7 @@ function planRecheck({ repoRoot, head, previousPath, features, affected, packRel
       continue;
     }
 
-    if (changedSincePrevious.length > 0) {
+    if (changedSincePrevious.length > 0 || delta.unconfirmed.size > 0) {
       cases.push(
         makeRecheckCase(
           row.criterion,
@@ -751,9 +813,14 @@ function loadBaseMap(repoRoot, baseSha, headSha, explicitMap) {
  */
 function uncertainImpact({ head, base, baseCompared, comparison, changedFiles }) {
   const widened = [];
-  const envFile = changedFiles.find((f) => ENV_FILE_PATTERNS.some((re) => re.test(f)));
-  if (envFile) {
-    widened.push({ scope: 'map', reason: `uncertain impact: ${envFile} changed (environment or dependency configuration)` });
+  const envFiles = changedFiles.filter(isEnvFile);
+  const homeEnv = envFiles.find((f) => !splitQualified(f).repo);
+  if (homeEnv) widened.push({ scope: 'map', reason: `uncertain impact: ${homeEnv} changed (environment or dependency configuration)` });
+  for (const file of envFiles) {
+    const { repo } = splitQualified(file);
+    if (repo && !widened.some((w) => w.repo === repo)) {
+      widened.push({ scope: 'repo', repo, reason: `uncertain impact: ${file} changed (environment or dependency configuration)` });
+    }
   }
   const packDirs = [...new Set([head.dir, baseCompared ? base.dir : null].filter(Boolean))];
   const helper = changedFiles.find((f) => packDirs.some((dir) => f.startsWith(`${dir}/scripts/`)));
@@ -785,14 +852,17 @@ function selectAffected({ head, base, comparison, changedFiles }) {
   const baseFeatures = base.status === 'ready' && comparison.baseline === 'compared' ? base.features : [];
   const keyOfBase = (id) => comparison.headIdByBaseId.get(id) ?? id;
 
+  const repos = new Map();
   for (const f of headFeatures) {
     entries.set(f.id, { id: f.id, surface: f.surface, file: f.file, baseFile: null, cases: [...f.cases], reasons: [] });
+    repos.set(f.id, featureRepos(f));
   }
   for (const f of baseFeatures) {
     const key = keyOfBase(f.id);
     const entry = entries.get(key);
     if (entry) entry.baseFile = f.file;
     else entries.set(key, { id: key, surface: f.surface, file: null, baseFile: f.file, cases: [...f.cases], reasons: [] });
+    repos.set(key, new Set([...(repos.get(key) ?? []), ...featureRepos(f)]));
   }
   for (const change of comparison.changes) {
     if (change.kind === 'case-removed') {
@@ -828,7 +898,8 @@ function selectAffected({ head, base, comparison, changedFiles }) {
   const widened = uncertainImpact({ head, base, baseCompared: baseFeatures.length > 0, comparison, changedFiles });
   for (const w of widened) {
     for (const entry of entries.values()) {
-      if (w.scope === 'map' || entry.surface === w.surface) addReason(entry.id, w.reason);
+      const hit = w.scope === 'map' || (w.scope === 'surface' && entry.surface === w.surface) || (w.scope === 'repo' && repos.get(entry.id)?.has(w.repo));
+      if (hit) addReason(entry.id, w.reason);
     }
   }
 
@@ -912,12 +983,71 @@ function changedPins(dir) {
     .map((pin) => `participant ${pin.name} changed: ${pin.worktree}`);
 }
 
+// ── integrated plan from a build handoff ────────────────────────────────────
+
+function readHandoff(path) {
+  const text = readTextOrNull(path);
+  if (text === null) throw new Error('blocked: missing handoff');
+  try {
+    return parseHandoff(text);
+  } catch (error) {
+    throw new Error(`blocked: handoff mismatch: ${error.message}`);
+  }
+}
+
+/**
+ * Pins every repo of a handoff from `participants`: each changed repo exactly at its head and each
+ * unchanged one at its revision, or unpinned with a reason (an unavailable dependency becomes gaps);
+ * a map repository the handoff does not name is unpinned too. Also returns each changed repo's
+ * diff as repo-qualified files.
+ */
+function planHandoffParticipants(raw, handoff, readmeText) {
+  const lines = raw === undefined ? [] : parseParticipants(raw);
+  const named = [...handoff.changed.map((r) => r.repo), ...handoff.unchanged.map((r) => r.repo)];
+  const unknown = lines.find((p) => !named.includes(p.name));
+  if (unknown) throw new Error(`blocked: unknown participant ${unknown.name}`);
+  const mismatch = (why) => new Error(`blocked: handoff mismatch: ${why}`);
+  const byName = new Map(lines.map((p) => [p.name, resolveParticipant(p)]));
+  const pinned = [];
+  const unpinned = [];
+  const changedFiles = [];
+
+  for (const repo of handoff.changed) {
+    const p = byName.get(repo.repo);
+    if (!p) throw mismatch(`${repo.repo} not pinned`);
+    if (!p.revision) throw mismatch(`${repo.repo} not pinned (${p.reason})`);
+    if (p.revision !== repo.head) throw mismatch(`${repo.repo} pinned at ${p.revision}, handoff head ${repo.head}`);
+    const out = gitOk(p.repo, ['diff', '--name-only', repo.base, repo.head]);
+    if (out === null) throw mismatch(`${repo.repo} base ${repo.base} not in ${p.repo}`);
+    changedFiles.push(...out.split('\n').filter(Boolean).map((f) => `${repo.repo}:${toPosix(f)}`));
+  }
+  for (const repo of handoff.unchanged) {
+    const p = byName.get(repo.repo);
+    const handed = /^unavailable: (.+)$/.exec(repo.revision);
+    if (handed) {
+      // The build worker had no revision to hand off, so nothing here can stand in for it.
+      byName.delete(repo.repo);
+      unpinned.push({ name: repo.repo, reason: handed[1] });
+    } else if (!p) unpinned.push({ name: repo.repo, reason: 'no participants line' });
+    else if (!p.revision) unpinned.push({ name: repo.repo, reason: p.reason });
+    else if (p.revision !== repo.revision) throw mismatch(`${repo.repo} pinned at ${p.revision}, handoff revision ${repo.revision}`);
+  }
+  for (const line of lines) {
+    const p = byName.get(line.name);
+    if (p?.revision) pinned.push(p);
+  }
+  const listed = readmeText === null ? [] : parseRepositories(readmeText).names;
+  for (const name of listed.filter((n) => !named.includes(n))) unpinned.push({ name, reason: 'not in the handoff' });
+  return { participants: { pinned, unpinned }, changedFiles };
+}
+
 function runFeaturesOnlyPlan(options, repoRoot) {
   if (
     options.criteria !== undefined ||
     options.approvals !== undefined ||
     options['checks-report'] !== undefined ||
-    options['previous-evidence'] !== undefined
+    options['previous-evidence'] !== undefined ||
+    options.handoff !== undefined
   ) {
     throw new Error('blocked: invalid mode');
   }
@@ -1015,7 +1145,11 @@ function runFeaturesOnlyPlan(options, repoRoot) {
 }
 
 function runIssuePlan(options, repoRoot, mode) {
-  if (options.features !== undefined || options.participants !== undefined) {
+  const integrated = options.handoff !== undefined;
+  if (options.features !== undefined || (options.participants !== undefined && !integrated)) {
+    throw new Error('blocked: invalid mode');
+  }
+  if (integrated && (mode !== 'e2e-only' || options.base !== undefined)) {
     throw new Error('blocked: invalid mode');
   }
   if (options['previous-evidence'] !== undefined && (!options.evidence || !options.evidence.trim())) {
@@ -1025,7 +1159,9 @@ function runIssuePlan(options, repoRoot, mode) {
     throw new Error('blocked: invalid mode');
   }
 
-  const packConfig = inspectVerificationMapConfig(repoRoot, options['verification-map']);
+  const handoff = integrated ? readHandoff(options.handoff) : null;
+  const explicitMap = options['verification-map'] ?? handoff?.map?.path;
+  const packConfig = inspectVerificationMapConfig(repoRoot, explicitMap);
   const collision = checkPortCollisions(options, packConfig.path);
   if (collision) {
     throw new Error(`blocked: ${collision}`);
@@ -1036,15 +1172,36 @@ function runIssuePlan(options, repoRoot, mode) {
   }
 
   const head = gitHead(repoRoot);
-  const { baseRef, baseSha } = resolveBase(repoRoot, options.base);
+  let baseRef;
+  let baseSha;
+  if (handoff?.map) {
+    if (head !== handoff.map.candidate) {
+      throw new Error(`blocked: handoff mismatch: ${handoff.map.repo} at ${head}, map candidate ${handoff.map.candidate}`);
+    }
+    if (gitOk(repoRoot, ['cat-file', '-e', `${handoff.map.base}^{commit}`]) === null) {
+      throw new Error(`blocked: handoff mismatch: map base ${handoff.map.base} not in this checkout`);
+    }
+    [baseRef, baseSha] = [handoff.map.base, handoff.map.base];
+  } else if (handoff) {
+    [baseRef, baseSha] = ['HEAD', head];
+  } else {
+    ({ baseRef, baseSha } = resolveBase(repoRoot, options.base));
+  }
   const changedFiles = gitDiffFiles(repoRoot, baseSha, head);
+  let participants = null;
+  if (handoff) {
+    const readme = packConfig.path ? readTextOrNull(join(packConfig.path, 'README.md')) : null;
+    const planned = planHandoffParticipants(options.participants, handoff, readme);
+    participants = planned.participants;
+    changedFiles.push(...planned.changedFiles);
+  }
 
   const headMap = loadHeadMap(repoRoot, packConfig);
   const pack = { status: headMap.status, path: headMap.path, configured: packConfig.configured, reason: headMap.reason ?? null };
   const features = headMap.status === 'ready' ? headMap.features.map(({ caseDetails, ...f }) => f) : [];
   const packRelDir = headMap.status === 'ready' ? headMap.dir : null;
 
-  const baseMap = loadBaseMap(repoRoot, baseSha, head, options['verification-map']);
+  const baseMap = loadBaseMap(repoRoot, baseSha, head, explicitMap);
   const comparison = compareMaps(baseMap, headMap);
   const { affected, widened } = selectAffected({ head: headMap, base: baseMap, comparison, changedFiles });
 
@@ -1057,6 +1214,7 @@ function runIssuePlan(options, repoRoot, mode) {
         affected,
         packRelDir,
         packStatus: pack.status,
+        participants,
       })
     : null;
 
@@ -1073,6 +1231,12 @@ function runIssuePlan(options, repoRoot, mode) {
     features,
     affected,
     recheck,
+    ...(handoff
+      ? {
+          handoff: { map: handoff.map, changed: handoff.changed.map(({ repo, base, head: h }) => ({ repo, base, head: h })), unchanged: handoff.unchanged },
+          participants,
+        }
+      : {}),
   };
 }
 

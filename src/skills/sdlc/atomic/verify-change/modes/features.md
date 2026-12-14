@@ -34,7 +34,7 @@ The plan JSON pins `head` (full commit SHA), `pack` (resolved pack directory), a
 selected feature's `id`, `surface`, `summary`, `file`, and `cases`). `features=all` selects every
 feature in the index; comma-separated IDs select only those features in order.
 
-For a product map ([pack-contract.md](pack-contract.md#product-maps)) it also returns `participants`:
+For a product map ([pack-contract.md](../pack-contract.md#product-maps)) it also returns `participants`:
 `pinned` (`name`, `ref`, full `revision`, `repo`) and `unpinned` (`name`, `reason`), every listed
 repository with no resolvable `participants` line among them. Then open the pinned checkouts:
 

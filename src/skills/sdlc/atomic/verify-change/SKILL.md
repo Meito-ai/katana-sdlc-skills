@@ -27,8 +27,7 @@ Write a report for one committed change. The report records outcomes for the cal
   requirements and recorded design decisions (the issue, its PRD, ADRs). With `criteria`,
   these are the only sources that can authorize a removed or changed map expectation.
 - **`features`** (optional; nonempty selection required in `features-only`, forbidden in other modes):
-  comma-separated feature IDs from the pack index, or `all`. Omitting `features` or passing an empty
-  selection in `features-only` ends `blocked: invalid mode`.
+  comma-separated feature IDs from the pack index, or `all`.
 - **`base`** (optional): ref for the mutation diff, the verification-map regression diff and the
   base map, defaulting to the repo's default branch.
 - **`checks-report`** (optional; forbidden in `features-only`): path of a previous scripted
@@ -37,7 +36,9 @@ Write a report for one committed change. The report records outcomes for the cal
   clean. An E2E-only call needs no scripted report.
 - **`previous-evidence`** (optional; requires `evidence`, forbidden in `features-only`): path of a
   prior E2E report for selecting scenarios in a recheck. Resolve its commit in this checkout.
-- **`participants`** (optional; `features-only` only): inline text or file path, one
+- **`handoff`** (optional; `e2e-only` only, without `base`): a build handoff's path, run
+  per [modes/integrated.md](modes/integrated.md).
+- **`participants`** (optional; `features-only`, or with `handoff`): inline text or file path, one
   `<name>@<revision>: <path>` line per code repo a product map spans
   ([pack-contract.md](pack-contract.md#product-maps)). Each is run at exactly that revision from a
   worktree of its own; a repository the map lists with no line is unavailable, and its cases are gaps.
@@ -70,9 +71,12 @@ Ends with exactly one result, as the last line of its reply.
   - `invalid mode`: mode unknown, `previous-evidence` without `evidence`, `features` passed outside
     `features-only`, or `features-only` missing `evidence`, missing a readable or valid pack, given
     an omitted or empty `features` selection, or given `criteria`, `approvals`, `checks-report`, or
-    `previous-evidence`; or `participants` passed outside `features-only`.
+    `previous-evidence`; `participants` outside `features-only` without `handoff`; or `handoff`
+    outside `e2e-only` or with `base`.
+  - `handoff mismatch: <why>`: `checkout` is not at the map candidate, or a repo is not pinned at
+    its handed-off revision.
   - `participants is malformed`: a line is not `<name>@<revision>: <path>`, or a name repeats.
-  - `unknown participant <name>`: a `participants` name is absent from the pack's `## Repositories`.
+  - `unknown participant <name>`: a `participants` name is absent from the pack's `## Repositories`, or from the `handoff`.
   - `unknown feature <id>`: a requested ID in `features` is absent from the pack index.
   - `invalid base <ref>`: the supplied `base` ref does not resolve to a merge-base with HEAD.
   - `missing Checks line`: no `checks` and no nonempty `Checks:` in combined mode.
@@ -91,7 +95,8 @@ Check required bindings, port collisions and mode. Read the katana `### Implemen
 `Verification:` names the default verification pack directory (see [pack-contract.md](pack-contract.md)).
 An optional setting set to `none` is absent. Only combined mode requires `Checks:` or `checks`.
 
-In `features-only` mode, follow [features.md](features.md) directly and skip Steps 2 and 3.
+In `features-only`, follow [modes/features.md](modes/features.md) and skip Steps 2 and 3.
+`handoff`: Steps 3-4 follow [modes/integrated.md](modes/integrated.md).
 
 Require clean `git status --porcelain` apart from passed file and directory ports. Record
 `git rev-parse HEAD`. Refuse to stamp a different HEAD if it changes during the run.
@@ -158,9 +163,8 @@ Evidence: off | <evidence>
 | Feature: orders-export/expired-session | fail | base expectation retained: assertion-changed not authorized · HTTP 200 · `<evidence>/orders-export--expired-session.txt` |
 ```
 
-When a verification pack is configured in `combined` or `e2e-only` with `evidence`, follow the
-pack header, single-table `## Evidence`, and row traceability rules in [evidence.md](evidence.md).
-Without a pack, keep the no-pack report format unchanged.
+With a pack and `evidence`, take the pack header and rows from [evidence.md](evidence.md); without a
+pack, keep this format.
 
 Write one command per row, escape literal pipes as `\|`, and omit the failures subsection when empty.
 Without configured mutation use `Surviving mutants: not recorded`. With failed mutation execution
