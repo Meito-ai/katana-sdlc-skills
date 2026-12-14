@@ -16,7 +16,8 @@ offer to set one up with its questions, then [Apply](#apply).
 ## Actions
 
 Show the current settings and offer the actions that apply, leading with **Keep**; the user may take
-several before one [Apply](#apply). The lines stay where they live unless the user moves them.
+several before one [Apply](#apply). The lines stay where they live unless the user moves them. Ask for
+`Backlog:` as step 2 of [SKILL.md](SKILL.md) does, whenever the setup or an action needs it.
 
 - **Keep**: change nothing.
 - **Change tracker**: pick and check one as [tracker.md](tracker.md) does, then start fresh: ask again
