@@ -253,7 +253,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Credit** · Adapted from `to-tickets` in `mattpocock/skills` (MIT).
 
 ## [`build-issue`](../src/skills/sdlc/atomic/build-issue)
-<!-- stamp: c9e2676cc556 -->
+<!-- stamp: a99abd855d34 -->
 
 - **Inputs** · Supply the approved **`issue`** and **`checks`** (required lint, typecheck, build and test commands, plus
   the single-file test command for development). Add `prd`, `design`, accepted `adrs` paths and `decisions`. An
@@ -267,6 +267,11 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   Across repos, pass `checkout` (the target's worktree, where every git command, edit and check runs),
   `repo` (its name, stamped as `Repo:`) and `standards` (a factory repo's shared standards, then the
   target's own conventions). The target needs no katana block: `checks` comes from the caller.
+  For a product map in the home repo, a map-only run takes `code-diffs` (inline or a file, one
+  `<repo>@<base>..<head>: <path>` line per changed code repo) with `verification-map` and a home
+  worktree as `checkout`. It writes no code. Its `scripts/code-diffs.mjs` qualifies every changed
+  file as `<repo>:<path>` and lists the features they touch, and the run updates the map against all
+  the diffs at once in one map-only commit, or commits nothing when no feature needs updating.
 - **Output** · The build report stamps the full clean HEAD SHA, `Repo:` when given and `Worktree:`, and records commands, exit codes, criteria,
   commits and routine choices. Each is recorded with its prior art as a `Decided:` commit trailer, so a rerun
   reports earlier ones too. Returns inline with `done` or writes the report instead
@@ -278,12 +283,14 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   passes before any fix? A routine seam the issue doesn't list is decided without asking.
   Significance follows the `adr-conventions` criteria, else the same rubric as
   `triage-tech-design`. Resume from the existing commits after answering.
-- **Blocked** · `missing <skill>`, `uncommitted changes` or `checks fail: <check>`.
+- **Blocked** · `missing <skill>`, `uncommitted changes` or `checks fail: <check>`; with `code-diffs`,
+  `missing verification-map`, `code-diffs is malformed`, `unknown repository <name>` or
+  `missing code diff <repo>: <why>`.
 - **Dependencies and credit** · Installs `tdd` and `diagnosing-bugs` from `mattpocock/skills`
   at `^1.3.2`. Adapted from `implement` in `mattpocock/skills` (MIT).
 
 ## [`verify-change`](../src/skills/sdlc/atomic/verify-change)
-<!-- stamp: 108c295c9fcc -->
+<!-- stamp: a34e67b9320a -->
 
 - **Inputs** · `mode` defaults to `combined`. It requires the host's `Checks:`, or `checks` (inline or
   a file) that win over it, and runs any configured `Mutation:` or `mutation` input. `checkout` names the
@@ -323,12 +330,22 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   repo: the run drives it from a detached worktree of its own at exactly that revision, checks no
   pinned worktree changed and removes them at teardown. A listed repo with no line, or one that is
   not on disk or cannot start, leaves the cases that need it a `gap` naming the repo and why.
+  An integrated run across repos is `e2e-only` with `handoff` (a build handoff, without `base`) and
+  `participants` (the lines `handoff.mjs resolve` prints on this worker), from a home checkout at the
+  handoff's map candidate. It compares the map at its own handed-off base and candidate, selects
+  journeys from both versions by every changed repo's diff, qualified as `<repo>:<path>`, and drives
+  the combined product from the pinned revisions; with no map it exercises each criterion by
+  fallback. A recheck also compares each participant's revision with the previous report.
 - **Outputs** · Required **`output`** holds the full SHA, `Repo:` when given, the `Worktree:` where
   the commands ran and observed results for the selected mode. Across repos, the caller joins the
   per-repo reports with `scripts/handoff.mjs compose` into one build handoff (each changed repo's base,
   head, status and commands, each unchanged repo's revision); `handoff.mjs check` rejects it as proof of
   a clean passing build, naming the repo, when a command failed, tooling left changes, a report is
-  stale or ran in another checkout, or a given local checkout sits at another revision.
+  stale or ran in another checkout, or a given local checkout sits at another revision. With the
+  home's `map` (path, base and candidate) it adds a `## Map` section. On another worker,
+  `handoff.mjs resolve --workspace <bindings>` finds each repo's local path, rejects the handoff when
+  a target or revision is missing there or a changed repo's recorded commands differ from that
+  worker's, prints `participants` lines, and lists an unavailable dependency instead of rejecting.
   Optional **`evidence`** (required in `e2e-only` and `features-only`) holds browser, computer-use
   or equivalent scripted artifacts outside the checkout. Each criterion (`AC<n> (R<m>)` or `AC<n>`)
   or regression case (`Feature: <feature-id>/<case-id>`) is recorded in `## Evidence` (no separate
@@ -338,10 +355,11 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   recorded above the table when a pack resolves). Invariant-derived
   criteria cite their property tests or scripted results and never record `evidence` from a bounded
   model result alone. A product map run adds `Map: <pack> at <sha>` and a `## Participants` table
-  with every participating code revision, unavailable repos included with their reason. Results
+  with every participating code revision, unavailable repos included with their reason; an
+  integrated run also gives each repo's role and base, the map's base, and the handoff's checks. Results
   including failures and gaps end `done: <output>`. No decision result.
 - **Blocked** · Missing bindings, colliding ports, `invalid mode`, `unknown feature <id>`,
-  `participants is malformed`, `unknown participant <name>`,
+  `participants is malformed`, `unknown participant <name>`, `handoff mismatch: <why>`,
   `invalid base <ref>`, `missing Checks line` in combined mode, `uncommitted changes` or an E2E-only
   `checks report is stale`.
 
