@@ -147,6 +147,8 @@ Setup previews every affected setting and file, and writes nothing until you con
 Cancelling leaves your configuration as it was. Removing the tracker keeps the installed skills
 and any adapter file. Changes apply to later flow runs only: existing tickets aren't moved.
 A full `/setup-katana-skills` run shows your current tracker settings and recommends keeping them.
+It flags state mappings your workflow no longer has, and still asks for settings a newly picked
+skill needs. If you decline, you change the settings in the same run, and setup then carries on.
 
 Installing setup with APM creates or updates the manifest, lockfile and deployed skills.
 The subsequent `/setup-katana-skills` session shows a draft for approval before it writes.
