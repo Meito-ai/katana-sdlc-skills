@@ -53,8 +53,8 @@ directory:
   for people reading the board.
   If a waiting state (`needs-info`, `needs-spec`, `needs-tech-design` or `needs-ui-design`) gets a column
   and `ready` does not, ask for a `ready` column: an item leaves a waiting column only when a flow moves
-  it to `ready`. Then record `States: <katana state>=<tracker state>, …`; a tracker with no workflow
-  states records `States: none` (labels only). On GitHub, a destination is a field of the `Board:`
+  it to `ready`. Record `States: <katana state>=<tracker state>, …` only once `ready` has a column or no
+  waiting state has one; a tracker with no workflow states records `States: none` (labels only). On GitHub, a destination is a field of the `Board:`
   Project as `<field>/<option>`.
 - **Tracker lines** (the repo is public, or its visibility is unknown, and the lines are not local
   yet). Recommend keeping the tracker lines (`Tracker:`, `Backlog:`, `Board:`, `WSJF scope:`, `States:`)

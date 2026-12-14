@@ -111,6 +111,7 @@ describe('MEI-305 destinations and mappings', () => {
   test('AC7: labels and state precedence stay, `ready` is required, and labels alone work without transitions', () => {
     assert.match(statesQuestion, /always sets the label/i);
     assert.match(statesQuestion, /waiting state[^.]*column and `ready` does not/i);
+    assert.match(statesQuestion, /only once `ready` has a column or no waiting state has one/i);
     assert.match(statesQuestion, /no workflow states[^.]*`States: none`/i);
     const moves = read(SKILLS_ROOT, 'sdlc/flows/build-up-spec/moves.md');
     assert.match(moves, /`wontfix`, `needs-info`, `needs-tech-design`,\s+`needs-ui-design`, `needs-spec`, `ready`/);
