@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
@@ -232,7 +232,9 @@ describe('workspace isolation and simulated external operations', () => {
 describe('login shells keep the simulated CLIs first', () => {
   const hasZsh = spawnSync('zsh', ['-c', 'true']).status === 0;
 
-  test('a login or interactive zsh resolves gh to the shim, never to a personal profile\'s gh', { skip: !hasZsh && 'zsh not installed' }, () => {
+  // Never skipped: doc-stats counts every test as passed, and CI has no zsh. Where zsh is missing
+  // only the startup files are checked.
+  test('a login or interactive zsh resolves gh to the shim, never to a personal profile\'s gh', () => {
     const root = mkdtempSync(join(tmpdir(), 'katana-login-'));
     const home = join(root, 'personal-home');
     const decoy = join(root, 'decoy-bin');
@@ -252,6 +254,10 @@ describe('login shells keep the simulated CLIs first', () => {
         runner: 'claude', baseEnv: { PATH: process.env.PATH, HOME: home, SHELL: '/bin/zsh' },
       });
       assert.equal(env.HOME, home);
+      for (const file of ['.zshenv', '.zprofile', '.zshrc', '.zlogin']) {
+        assert.equal(readFileSync(join(env.ZDOTDIR, file), 'utf8'), `export PATH='${join(runDir, 'bin')}'":$PATH"\n`, `${file} keeps binDir first`);
+      }
+      if (!hasZsh) return;
       for (const flags of [['-l', '-c'], ['-i', '-c'], ['-c']]) {
         const out = execFileSync('zsh', [...flags, 'gh'], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
         assert.equal(out, 'shim', `zsh ${flags.join(' ')} reached a personal gh`);

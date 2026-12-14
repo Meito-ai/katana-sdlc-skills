@@ -94,7 +94,8 @@ Return the [report](#report) and, when the outcome is not `confirmed`, the
 
 Begin the report — and the inline reply, even when `output` is passed — with line 1 naming the
 outcome: `Reproduction: confirmed`, `Reproduction: not run`, `Reproduction: insufficient detail` or
-`Reproduction: failed`. With a `factory` `workspace`, line 2 is `Repository: <name>`: the repo where the
+`Reproduction: failed`. Nothing comes before it, not even a sentence about cleanup or the report:
+callers read the outcome from the first line. With a `factory` `workspace`, line 2 is `Repository: <name>`: the repo where the
 wrong behaviour shows, or where the run started when it did not show. Then its evidence:
 
 - **Confirmed**: the observed output against the expected one, and the **code path**: the entry point

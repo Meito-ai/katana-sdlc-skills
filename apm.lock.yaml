@@ -753,12 +753,12 @@ dependencies:
   - .claude/skills/reproduce-bug/SKILL.md
   deployed_file_hashes:
     .agents/skills/reproduce-bug/LICENSE-mattpocock-skills: sha256:6676801bed08235fc0351c97af87401152bdef2ace5f5f32e40f1c5eb5e0f75e
-    .agents/skills/reproduce-bug/SKILL.md: sha256:8a577bdbd714713af8d46d7b5dd63f2ef171ca468b04656084b43433a7177764
+    .agents/skills/reproduce-bug/SKILL.md: sha256:7d03c9f96cecf38023cf3718e55db5b95080638d57ab9ef3225a3fa423880452
     .claude/skills/reproduce-bug/LICENSE-mattpocock-skills: sha256:6676801bed08235fc0351c97af87401152bdef2ace5f5f32e40f1c5eb5e0f75e
-    .claude/skills/reproduce-bug/SKILL.md: sha256:8a577bdbd714713af8d46d7b5dd63f2ef171ca468b04656084b43433a7177764
+    .claude/skills/reproduce-bug/SKILL.md: sha256:7d03c9f96cecf38023cf3718e55db5b95080638d57ab9ef3225a3fa423880452
   source: local
   local_path: ./src/skills/sdlc/atomic/reproduce-bug
-  content_hash: sha256:8f1333254a5fd8688c42cc190f4067a63ab2f74dbcf871dba75c38c232325698
+  content_hash: sha256:f68a27dcd8c621bd0d263b6a5a77462542e1aa7e1746cf03349f8eb2a8eb1e80
   is_dev: true
 - repo_url: _local/resolve-workspace
   name: resolve-workspace
@@ -3372,7 +3372,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/reproduce-bug
   active_owner: ./src/skills/sdlc/atomic/reproduce-bug
-  content_hash: sha256:8a577bdbd714713af8d46d7b5dd63f2ef171ca468b04656084b43433a7177764
+  content_hash: sha256:7d03c9f96cecf38023cf3718e55db5b95080638d57ab9ef3225a3fa423880452
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/resolve-workspace
@@ -5865,7 +5865,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/reproduce-bug
   active_owner: ./src/skills/sdlc/atomic/reproduce-bug
-  content_hash: sha256:8a577bdbd714713af8d46d7b5dd63f2ef171ca468b04656084b43433a7177764
+  content_hash: sha256:7d03c9f96cecf38023cf3718e55db5b95080638d57ab9ef3225a3fa423880452
 - kind: project-relative
   target: claude
   value: .claude/skills/resolve-workspace
