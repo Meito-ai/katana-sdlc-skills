@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
+import { MAP, MAP_FILES, advanceOrigin, driveProductMap, homeWorkspace, participantLines, renderProductReport } from '../helpers/product-map-fixture.js';
 import { FIXTURE_PRODUCT_FILES, driveFixtureSelection, renderFeaturesOnlyReport } from '../helpers/verification-fixture.js';
 
 const atomic = new URL('../../src/skills/sdlc/atomic/', import.meta.url);
@@ -23,6 +24,7 @@ const IDENTITY = {
 };
 const env = { ...process.env, ...IDENTITY };
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', env }).trim();
+const node = (cwd, args) => execFileSync(process.execPath, args, { cwd, encoding: 'utf8', env }).trim();
 
 const AGENTS_MD = [
   '# Product',
@@ -588,121 +590,181 @@ test('AC7: apply rolls back and installs nothing when the commit itself fails', 
 });
 
 // ---------------------------------------------------------------------------
-// Factory route: run from a factory repo, record the pack on a new branch of a child repo
+// Home route (MEI-300): run from a home repo, one product map recorded in the home repo itself,
+// proved against pinned revisions of the code repos it spans
 // ---------------------------------------------------------------------------
 
-/** Seals and proves a draft in an already-open candidate. */
-function proveOpen(repo, run, dir, pack = 'docs/verification') {
-  draftPack(dir, pack);
-  const sealed = candidate(repo, 'seal', '--run', run);
+/** A home repo with no map yet and its linked repos `shop` and `payments`, plus a run folder. */
+function home(t, options) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'katana-cvm-home-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const ws = homeWorkspace(join(root, 'team'), { withMap: false, ...options });
+  return { ...ws, root, run: join(root, 'run') };
+}
+
+const codeCheckouts = (ws) => [ws.shop, ws.payments].filter(Boolean).map((r) => ({
+  head: git(r.path, 'rev-parse', 'HEAD'),
+  branch: git(r.path, 'branch', '--show-current'),
+  worktrees: git(r.path, 'worktree', 'list', '--porcelain').match(/^worktree /gm).length,
+}));
+
+/** Begins a home run pinning `repos`, drafts the product map on the candidate and seals it. */
+function sealedProductMap(t, options) {
+  const ws = home(t, options);
+  const lines = participantLines([ws.shop, ws.payments]);
+  const participants = join(ws.root, 'participants.txt');
+  writeFileSync(participants, `${lines}\n`);
+  const opened = candidate(ws.home, 'begin', '--run', ws.run, '--pack', MAP, '--participants', participants);
+  assert.equal(opened.status, 0, opened.stdout + opened.stderr);
+  for (const [path, text] of Object.entries(MAP_FILES)) {
+    mkdirSync(dirname(join(opened.json.candidate, path)), { recursive: true });
+    writeFileSync(join(opened.json.candidate, path), text);
+  }
+  const sealed = candidate(ws.home, 'seal', '--run', ws.run);
   assert.equal(sealed.status, 0, sealed.stdout + sealed.stderr);
-  const journeys = proofReport(join(run, 'journeys.md'), sealed.json.sha, [['app-hello/prints', 'evidence', '`hello.txt`']]);
-  const checked = candidate(repo, 'check', '--run', run, '--journeys', journeys);
-  assert.equal(checked.status, 0, checked.stdout + checked.stderr);
-  return sealed.json;
+  return { ...ws, lines, opened: opened.json, sha: sealed.json.sha, dir: opened.json.candidate };
 }
 
-/** A child repo whose checkout sits on another branch with uncommitted work, as a teammate left it. */
-function busyChild(t) {
-  const fx = fixture(t, { 'AGENTS.md': '# Child\n', 'src/app.mjs': '' });
-  git(fx.repo, 'switch', '-q', '-c', 'feature-x');
-  writeFileSync(join(fx.repo, 'src/app.mjs'), 'console.log("work in progress");\n');
-  return fx;
+/** Proves the sealed map the way `verify-change` does: plan, pin, drive, confirm, release, report. */
+function proveProductMap(ws, name, features) {
+  const evidenceDir = join(ws.run, `evidence-${name}`);
+  const output = join(ws.run, `proof-${name}.md`);
+  const plan = JSON.parse(node(ws.dir, [featurePlan, 'plan', '--mode', 'features-only', '--features', features,
+    '--verification-map', join(ws.dir, MAP), '--participants', ws.lines, '--output', output, '--evidence', evidenceDir]));
+  const pinned = JSON.parse(node(ws.dir, [featurePlan, 'pin', '--participants', ws.lines]));
+  const { rows } = driveProductMap({ features: plan.features, pins: Object.fromEntries(pinned.pins.map((p) => [p.name, p.worktree])), evidenceDir });
+  node(ws.dir, [featurePlan, 'confirm', '--head', plan.head, '--output', output, '--evidence', evidenceDir, '--pins', pinned.dir]);
+  node(ws.dir, [featurePlan, 'release', '--pins', pinned.dir]);
+  writeFileSync(output, renderProductReport({ head: plan.head, evidenceDir, rows, participants: plan.participants.pinned }));
+  return output;
 }
 
-test('AC1: a factory run opens the candidate at the child base without needing or touching its checkout', (t) => {
-  const { repo, run, head } = busyChild(t);
+test('MEI-300 AC1, AC3: a home run opens the candidate in the home repo and pins each participant at a full revision', (t) => {
+  const ws = home(t);
+  const before = codeCheckouts(ws);
 
-  const opened = candidate(repo, 'begin', '--run', run, '--pack', 'docs/verification', '--base', 'main', '--branch', 'verification-pack');
+  const opened = candidate(ws.home, 'begin', '--run', ws.run, '--pack', MAP, '--participants', participantLines([ws.shop, ws.payments]));
 
   assert.equal(opened.status, 0, opened.stdout + opened.stderr);
-  assert.equal(git(opened.json.candidate, 'rev-parse', 'HEAD'), head);
-  assert.equal(git(repo, 'symbolic-ref', '--short', 'HEAD'), 'feature-x');
-  assert.match(git(repo, 'status', '--porcelain'), /src\/app\.mjs/);
+  assert.equal(opened.json.repo, ws.home);
+  assert.equal(git(opened.json.candidate, 'rev-parse', 'HEAD'), ws.homeHead);
+  assert.deepEqual(opened.json.participants, [
+    { name: 'shop', ref: 'origin/main', revision: ws.shop.head, repo: ws.shop.path },
+    { name: 'payments', ref: 'origin/main', revision: ws.payments.head, repo: ws.payments.path },
+  ]);
+  assert.equal(opened.json.pins, `shop@${ws.shop.head}: ${ws.shop.path}\npayments@${ws.payments.head}: ${ws.payments.path}`);
+  assert.deepEqual(codeCheckouts(ws), before, 'no code checkout is touched');
 });
 
-test('a factory run refuses a target branch that already exists', (t) => {
-  const { repo, run } = busyChild(t);
+test('MEI-300: begin refuses a participant it cannot pin, opening no candidate', (t) => {
+  const ws = home(t);
 
-  const opened = candidate(repo, 'begin', '--run', run, '--pack', 'docs/verification', '--base', 'main', '--branch', 'feature-x');
+  const opened = candidate(ws.home, 'begin', '--run', ws.run, '--pack', MAP, '--participants', `shop@no-such-ref: ${ws.shop.path}`);
 
   assert.equal(opened.status, 1);
-  assert.match(opened.stdout, /^blocked: branch feature-x already exists/m);
+  assert.match(opened.stdout, /^blocked: participant shop: revision no-such-ref not found/m);
+  assert.ok(!existsSync(join(ws.run, 'candidate.json')));
 });
 
-test('AC6, AC8: a factory run records the pack and pointer on a new child branch from the base, leaving the checkout alone', (t) => {
-  const { repo, run, head } = busyChild(t);
-  const opened = candidate(repo, 'begin', '--run', run, '--pack', 'docs/verification', '--base', 'main', '--branch', 'verification-pack');
-  const sealed = proveOpen(repo, run, opened.json.candidate);
+test('MEI-300 AC1, AC3, AC4: a product map proved against pinned code revisions is recorded with its pointer in the home repo, leaving every code checkout as it was', (t) => {
+  const ws = sealedProductMap(t);
+  const before = codeCheckouts(ws);
+  assert.equal(node(ws.dir, [checkPackIndex, join(ws.dir, MAP)]), '', 'the drafted map passes the index checker');
+  const journeys = proveProductMap(ws, 'journeys', 'cli-summary,checkout-charge');
+  assert.match(readFileSync(journeys, 'utf8'), new RegExp(`^\\| payments \\| ${ws.payments.head} \\|`, 'm'));
 
-  const applied = candidate(repo, 'apply', '--run', run);
+  const checked = candidate(ws.home, 'check', '--run', ws.run, '--journeys', journeys);
+  assert.equal(checked.status, 0, checked.stdout + checked.stderr);
+  const applied = candidate(ws.home, 'apply', '--run', ws.run);
 
   assert.equal(applied.status, 0, applied.stdout + applied.stderr);
-  assert.equal(applied.json.branch, 'verification-pack');
-  assert.equal(git(repo, 'rev-parse', 'verification-pack'), applied.json.commit);
-  assert.equal(git(repo, 'rev-parse', 'verification-pack~1'), head);
-  assert.equal(git(repo, 'rev-parse', 'verification-pack:docs/verification'), sealed.tree);
-  assert.equal(git(repo, 'show', 'verification-pack:AGENTS.md'), [
-    '# Child', '',
-    '<!-- katana-skills:start -->', '## Katana skills', '', '### Implementation', '', 'Verification: docs/verification',
-    '<!-- katana-skills:end -->',
-  ].join('\n'));
-  assert.equal(git(repo, 'symbolic-ref', '--short', 'HEAD'), 'feature-x');
-  assert.equal(git(repo, 'rev-parse', 'main'), head);
-  assert.match(git(repo, 'status', '--porcelain'), /src\/app\.mjs/);
-  assert.ok(!existsSync(join(repo, 'docs/verification')));
-  assert.ok(!existsSync(opened.json.candidate));
+  assert.equal(git(ws.home, 'rev-parse', 'HEAD~1'), ws.homeHead);
+  assert.equal(git(ws.home, 'rev-parse', `HEAD:${MAP}`), git(ws.home, 'rev-parse', `${ws.sha}:${MAP}`));
+  assert.match(readFileSync(join(ws.home, 'AGENTS.md'), 'utf8'), /^Verification: docs\/verification$/m);
+  assert.deepEqual(git(ws.home, 'diff', '--name-only', ws.homeHead, 'HEAD').split('\n').sort(), [
+    'AGENTS.md', `${MAP}/README.md`, `${MAP}/features/checkout-charge.md`, `${MAP}/features/cli-summary.md`,
+  ]);
+  assert.equal(git(ws.home, 'status', '--porcelain'), '');
+  assert.deepEqual(codeCheckouts(ws), before, 'the code checkouts are preserved');
 });
 
-test('AC7: a factory run installs nothing when the child base moved after the proof', (t) => {
-  const { repo, run } = busyChild(t);
-  const opened = candidate(repo, 'begin', '--run', run, '--pack', 'docs/verification', '--base', 'main', '--branch', 'verification-pack');
-  proveOpen(repo, run, opened.json.candidate);
-  git(repo, 'commit', '-q', '-am', 'moved on');
-  git(repo, 'branch', '-f', 'main', 'HEAD');
+test('MEI-300 AC3: check refuses a proof that leaves out a participant or ran another revision of one', (t) => {
+  const ws = sealedProductMap(t);
+  const rows = ['| Feature: cli-summary/summary-counts | evidence | `a.txt` |', '| Feature: checkout-charge/charge-pending | evidence | `b.txt` |'];
+  const report = (name, participants) => {
+    const path = join(ws.run, name);
+    writeFileSync(path, renderProductReport({ head: ws.sha, evidenceDir: '/tmp/e', rows, participants }));
+    return path;
+  };
 
-  const applied = candidate(repo, 'apply', '--run', run);
+  const missing = candidate(ws.home, 'check', '--run', ws.run, '--journeys', report('missing.md', [{ name: 'shop', revision: ws.shop.head }]));
+  assert.equal(missing.status, 1);
+  assert.match(missing.stdout, /^blocked: .*missing\.md does not pin participant payments at [0-9a-f]{40}/m);
+
+  const other = candidate(ws.home, 'check', '--run', ws.run, '--journeys', report('other.md', [
+    { name: 'shop', revision: ws.homeHead }, { name: 'payments', revision: ws.payments.head },
+  ]));
+  assert.equal(other.status, 1);
+  assert.match(other.stdout, /^blocked: .*other\.md does not pin participant shop at /m);
+});
+
+test('MEI-300 AC5: apply installs nothing when a pinned participant moved after the proof', (t) => {
+  const ws = sealedProductMap(t);
+  const journeys = proveProductMap(ws, 'journeys', 'all');
+  assert.equal(candidate(ws.home, 'check', '--run', ws.run, '--journeys', journeys).status, 0);
+  const moved = advanceOrigin(ws.shop, { 'src/cli.mjs': '// moved on\n' }, 'feat: moved on');
+  git(ws.shop.path, 'fetch', '-q', 'origin');
+
+  const applied = candidate(ws.home, 'apply', '--run', ws.run);
 
   assert.equal(applied.status, 1);
-  assert.match(applied.stdout, /^blocked: nothing installed: base main moved from [0-9a-f]{40} to [0-9a-f]{40}/m);
-  assert.throws(() => git(repo, 'rev-parse', '--verify', '--quiet', 'refs/heads/verification-pack'));
+  assert.match(applied.stdout, new RegExp(`^blocked: nothing installed: participant shop origin/main moved from ${ws.shop.head} to ${moved}`, 'm'));
+  assert.equal(git(ws.home, 'rev-parse', 'HEAD'), ws.homeHead, 'the candidate stays uninstalled');
+  assert.ok(!existsSync(join(ws.home, MAP)));
 });
 
-test('AC7: a failed commit in a factory run creates no branch and keeps the candidate proved', (t) => {
-  const { repo, run } = busyChild(t);
-  const opened = candidate(repo, 'begin', '--run', run, '--pack', 'docs/verification', '--base', 'main', '--branch', 'verification-pack');
-  proveOpen(repo, run, opened.json.candidate);
-  const hooks = join(dirname(run), 'hooks');
-  mkdirSync(hooks, { recursive: true });
-  writeFileSync(join(hooks, 'pre-commit'), '#!/bin/sh\necho "lint says no" >&2\nexit 1\n', { mode: 0o755 });
-  git(repo, 'config', 'core.hooksPath', hooks);
+test('MEI-300: check refuses to accept a product map proved without pinned participants', (t) => {
+  const ws = home(t);
+  const opened = candidate(ws.home, 'begin', '--run', ws.run, '--pack', MAP);
+  for (const [path, text] of Object.entries(MAP_FILES)) {
+    mkdirSync(dirname(join(opened.json.candidate, path)), { recursive: true });
+    writeFileSync(join(opened.json.candidate, path), text);
+  }
+  const sealed = candidate(ws.home, 'seal', '--run', ws.run);
+  const journeys = join(ws.run, 'j.md');
+  writeFileSync(journeys, renderProductReport({ head: sealed.json.sha, evidenceDir: '/tmp/e', participants: [], rows: [
+    '| Feature: cli-summary/summary-counts | evidence | `a.txt` |', '| Feature: checkout-charge/charge-pending | evidence | `b.txt` |',
+  ] }));
 
-  const failed = candidate(repo, 'apply', '--run', run);
-  assert.equal(failed.status, 1);
-  assert.match(failed.stdout, /^blocked: commit failed, nothing installed: lint says no/m);
-  assert.throws(() => git(repo, 'rev-parse', '--verify', '--quiet', 'refs/heads/verification-pack'));
+  const checked = candidate(ws.home, 'check', '--run', ws.run, '--journeys', journeys);
 
-  git(repo, 'config', '--unset', 'core.hooksPath');
-  const retried = candidate(repo, 'apply', '--run', run);
-  assert.equal(retried.status, 0, retried.stdout + retried.stderr);
+  assert.equal(checked.status, 1);
+  assert.match(checked.stdout, /^blocked: a product map needs pinned participants: begin again with --participants/m);
 });
 
-test('AC6: a factory run records the pack in a bare-clone child container', (t) => {
-  const { repo: source, head } = fixture(t, { 'AGENTS.md': '# Child\n', 'src/app.mjs': '' });
-  const container = join(dirname(source), 'child');
-  mkdirSync(container);
-  git(dirname(source), 'clone', '-q', '--bare', source, join(container, '.bare'));
-  writeFileSync(join(container, '.git'), 'gitdir: ./.bare\n');
-  const run = join(dirname(source), 'child-run');
+test('MEI-300: begin reads participants in a code fence and refuses a path that is no git repository', (t) => {
+  const ws = home(t);
+  const fenced = candidate(ws.home, 'begin', '--run', ws.run, '--pack', MAP, '--participants', `\`\`\`text\n${participantLines([ws.shop])}\n\`\`\``);
+  assert.equal(fenced.status, 0, fenced.stdout + fenced.stderr);
+  assert.deepEqual(fenced.json.participants.map((p) => p.name), ['shop']);
+  assert.equal(candidate(ws.home, 'discard', '--run', ws.run).status, 0);
 
-  const opened = candidate(container, 'begin', '--run', run, '--pack', 'docs/verification', '--base', 'main', '--branch', 'verification-pack');
-  assert.equal(opened.status, 0, opened.stdout + opened.stderr);
-  proveOpen(container, run, opened.json.candidate);
-  const applied = candidate(container, 'apply', '--run', run);
+  const plain = candidate(ws.home, 'begin', '--run', ws.run, '--pack', MAP, '--participants', `shop@main: ${ws.root}`);
+  assert.equal(plain.status, 1);
+  assert.match(plain.stdout, /^blocked: participant shop: not a git repository: /m);
+});
 
-  assert.equal(applied.status, 0, applied.stdout + applied.stderr);
-  assert.equal(git(container, 'rev-parse', 'verification-pack~1'), head);
-  assert.match(git(container, 'show', 'verification-pack:AGENTS.md'), /^Verification: docs\/verification$/m);
+test('MEI-300 AC5: withheld approval leaves the proved candidate uninstalled', (t) => {
+  const ws = sealedProductMap(t);
+  const journeys = proveProductMap(ws, 'journeys', 'all');
+  assert.equal(candidate(ws.home, 'check', '--run', ws.run, '--journeys', journeys).status, 0);
+
+  assert.equal(candidate(ws.home, 'discard', '--run', ws.run).status, 0);
+
+  assert.equal(git(ws.home, 'rev-parse', 'HEAD'), ws.homeHead);
+  assert.ok(!existsSync(join(ws.home, MAP)));
+  assert.doesNotMatch(readFileSync(join(ws.home, 'AGENTS.md'), 'utf8'), /^Verification:/m);
+  assert.match(readFileSync(join(ws.run, 'draft.patch'), 'utf8'), /checkout-charge/);
 });
 
 test('AC5: a new run in the folder of a closed one keeps that run\'s diagnostics apart', (t) => {

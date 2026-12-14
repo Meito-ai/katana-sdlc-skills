@@ -1,6 +1,6 @@
 ---
 name: create-verification-map
-description: "Give an application repository its first verification pack, from a factory repo for one of its child repos or inside the repository itself: draft it from code, prove it with verify-change, record it on approval."
+description: "Give a repository, or from a home repo the whole product across its code repos, a first verification map: draft it from code, prove it with verify-change at pinned revisions, record it on approval."
 disable-model-invocation: true
 metadata:
   adapted-from: "https://github.com/cursor/plugins/tree/c49b37a2c0e7bede60a71ad7322e3f12c337a3da/pstack/skills/create-verification-skill"
@@ -9,10 +9,10 @@ metadata:
 
 # Create verification map
 
-Give one application repository its first verification pack: a tracked runbook, feature index and one
-file per feature, shaped by the [pack contract](../verify-change/pack-contract.md). Run it from a factory
-repo for a child repo, or inside the repository. The pack lives in the
-repository it describes, never in a factory repo.
+Give one product its first verification pack: a tracked runbook, feature index and one file per
+feature, shaped by the [pack contract](../verify-change/pack-contract.md). Inside a standalone repo or
+a monorepo, the pack covers that repository and lives there. From a home repo, one product map covers
+the code repos the product runs from and lives in the home repo.
 
 The draft lives on a candidate revision beside every checkout. Nothing is recorded until the user
 approves the draft and its live proof. A pack that was never executed is a draft, not a deliverable.
@@ -22,13 +22,15 @@ approves the draft and its live proof. A pack that was never executed is a draft
 - **`verify-change`**: its `features-only` mode runs every proof, its pack contract defines the pack,
   and its index checker validates it. Verify it is deployed (`.claude/skills/verify-change/` or
   `.agents/skills/verify-change/`) before step 1; if missing, stop and name `/setup-katana-skills`.
+- **In a factory repo** (its `AGENTS.md` carries the `<!-- factory-repo:start -->` marker):
+  `resolve-workspace`, checked the same way.
 - **git** with worktrees, and **node**.
 
 ## Bindings
 
 - `<repo>`: the application repository (step 1). `<pack>`: its pack directory (step 2).
 - `<run>`: `<git-dir>/katana/<branch>/create-verification-map/` (`git rev-parse --path-format=absolute
-  --git-dir`), or the one [factory.md](factory.md) names; outside every working tree. It holds the
+  --git-dir`); outside every working tree. It holds the
   candidate worktree, the proof reports and evidence, and the patch of a closed draft.
 - `<verify-change dir>`: the deployed `verify-change` skill's directory.
 - `verification-map` is always the candidate's `<pack>`, passed explicitly. The `Verification:` line
@@ -36,12 +38,11 @@ approves the draft and its live proof. A pack that was never executed is a draft
 
 ## 1. Choose the repository
 
-**From a factory repo** (its `AGENTS.md` has a `<!-- factory-repo:start -->` block), the pack is for
-one child repo: follow [factory.md](factory.md). It settles `<repo>`, `<base>` and `<target>`, and adds
-its part to steps 4, 6 and 8.
+`<repo>` is this repository, and approval records the pack on its current branch. A monorepo holds
+one pack for all its surfaces.
 
-**Inside the application repository**, `<repo>` is this repository and approval records the pack on
-its current branch. A monorepo holds one pack for all its surfaces.
+**From a home repo** (its `AGENTS.md` has a `<!-- factory-repo:start -->` block), follow
+[home.md](home.md) for the product map: it pins the code repos and adds to steps 2, 4, 5, 6 and 8.
 
 ## 2. Read the repository
 
@@ -79,7 +80,7 @@ able to launch here, no journey can succeed: say so, discard any open candidate 
 node <skill-dir>/scripts/candidate.mjs begin --run <run> --pack <pack> --repo <repo>
 ```
 
-A factory run adds the flags [factory.md](factory.md) gives. `begin` adds a detached worktree at the
+A home run adds `--participants` ([home.md](home.md)). `begin` adds a detached worktree at the
 revision the draft derives from (`candidate` in its JSON). On
 `blocked: uncommitted changes`, stop and name the files. On `blocked: a candidate is already open`,
 resume from `<run>/candidate.json`: unsealed, draft here; sealed, step 5; proved, step 6. For a fresh
@@ -158,9 +159,8 @@ from step 5 within the same budget. On approval:
 node <skill-dir>/scripts/candidate.mjs apply --run <run>
 ```
 
-It rechecks that the original HEAD, branch and clean checkout are unchanged and that the candidate still
-holds exactly the proved pack, then commits the pack and the `Verification:` line on that branch. A
-factory run records them as [factory.md](factory.md) says. The line goes into every agent instruction
+It rechecks that the original HEAD, branch and clean checkout, every pinned participant and the proved
+pack are unchanged, then commits the pack and the `Verification:` line on that branch. The line goes into every agent instruction
 file holding the katana block, else into a new block in `AGENTS.md`. On `blocked: commit failed`,
 nothing was recorded and the candidate stays proved: report the failure and run `apply` again once the
 user has fixed it. On `blocked: nothing installed`, report each change it names, and offer to discard

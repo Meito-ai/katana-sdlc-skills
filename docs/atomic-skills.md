@@ -280,7 +280,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   at `^1.3.2`. Adapted from `implement` in `mattpocock/skills` (MIT).
 
 ## [`verify-change`](../src/skills/sdlc/atomic/verify-change)
-<!-- stamp: 7f502bed3b9d -->
+<!-- stamp: abf98c93ec3b -->
 
 - **Inputs** · `mode` defaults to `combined`. It requires the host's `Checks:` and runs any
   configured `Mutation:`; `base` sets the mutation diff and verification-map regression diff,
@@ -311,7 +311,12 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   `mode=features-only` runs selected verification pack features without `criteria`, scripted checks
   or mutation testing (forbids `criteria`, `checks-report` and `previous-evidence`). It requires a
   readable pack, a nonempty `features` selection (comma-separated feature IDs or `all`), `output`
-  and `evidence`. `features` is forbidden outside `features-only`.
+  and `evidence`. `features` is forbidden outside `features-only`. For a product map, a pack in a
+  home repo whose `## Repositories` table lists the code repos it spans, optional `participants`
+  (inline or a file, one `<name>@<revision>: <path>` line per repo, `features-only` only) pins each
+  repo: the run drives it from a detached worktree of its own at exactly that revision, checks no
+  pinned worktree changed and removes them at teardown. A listed repo with no line, or one that is
+  not on disk or cannot start, leaves the cases that need it a `gap` naming the repo and why.
 - **Outputs** · Required **`output`** holds the full SHA and observed results for the selected mode.
   Optional **`evidence`** (required in `e2e-only` and `features-only`) holds browser, computer-use
   or equivalent scripted artifacts outside the checkout. Each criterion (`AC<n> (R<m>)` or `AC<n>`)
@@ -321,32 +326,38 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   `Verification pack:`, `Base SHA:`, `Map baseline:` and one `Map change:` line per change
   recorded above the table when a pack resolves). Invariant-derived
   criteria cite their property tests or scripted results and never record `evidence` from a bounded
-  model result alone. Results including failures and gaps end `done: <output>`. No decision result.
+  model result alone. A product map run adds `Map: <pack> at <sha>` and a `## Participants` table
+  with every participating code revision, unavailable repos included with their reason. Results
+  including failures and gaps end `done: <output>`. No decision result.
 - **Blocked** · Missing bindings, colliding ports, `invalid mode`, `unknown feature <id>`,
+  `participants is malformed`, `unknown participant <name>`,
   `invalid base <ref>`, `missing Checks line` in combined mode, `uncommitted changes` or an E2E-only
   `checks report is stale`.
 
 ## [`maintain-verification-map`](../src/skills/sdlc/atomic/maintain-verification-map)
-<!-- stamp: cb9f0b825d28 -->
+<!-- stamp: d6fff9c2b517 -->
 
 - **Inputs** · All optional. `verification-map` names the pack directory and wins over the
   `Verification:` line under `### Implementation` in the katana block of `AGENTS.md` /
   `CLAUDE.md`. `surfaces` takes comma-separated surface names or `all` (default); a filtered run
   states its scope and makes no claim about other surfaces. `base` sets where the churn sweep for
   unmapped journeys starts, through its merge base with HEAD, defaulting to the last commit that
-  touched the pack. Without `repo`, run it on a clean checkout of the branch the repair should land
-  on. `repo` names another repository to audit, typically a child repo listed under a factory repo's
-  `## Other Repos`, and is required when run from a factory repo, which holds no pack. With `repo`,
-  it audits `ref` (default: the remote default branch, after a fetch) in its own detached worktree,
-  never reading or changing that repository's checkouts, and a repair lands on the new branch
-  `branch` (default `verification-map-audit-<short sha>`). `ref` and `branch` apply only with `repo`.
+  touched the pack. Run it on a clean checkout of the branch the repair should land on: the
+  standalone repo or monorepo that holds its pack, or the home repo that holds a product map. For a
+  product map, `participants` (one `<name>@<revision>: <path>` line per repo its `## Repositories`
+  table lists) pins the code repos; by default each is found through the home repo's
+  `## Other Repos`, fetched and pinned at its remote default branch, and one not on disk is
+  unpinned with its reason. No code repo checkout is read or changed: code is read at the pinned
+  revisions with `git show` and `git grep`, and run from worktrees `verify-change` pins.
 - **What it does** · Checks the index with the same checker as `verify-change`, reviews every
   in-scope feature against the source (one read-only worker per feature when the harness has
   sub-agents, sequentially otherwise, with the same coverage), sweeps recent changes for user
   journeys no case covers, then drives every in-scope case through `verify-change`
   `mode=features-only`. Documentation and harness drift is repaired in a detached candidate
   worktree under `$TMPDIR`, scope-checked to the pack, rechecked live and fast-forwarded onto the
-  current branch as one commit, or with `repo` created as the new branch at one commit on `ref`. Behaviour that contradicts an expectation is a suspected regression:
+  current branch as one commit: in the home repo, for a product map, whose churn sweep also covers
+  each pinned repo since the map last changed, as `<repo>:<path>`. The live pass and the recheck
+  run at the same pins, and coverage requires each report to name them. Behaviour that contradicts an expectation is a suspected regression:
   reported with its evidence, never repaired, unless a tracked decision record in the repository
   names the new behaviour; then the assertion update is a repair citing that record. It never edits product code or product tests, never pushes and never
   opens a PR.
@@ -356,17 +367,16 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   attempted, missing prerequisites, artifacts), drift, unmapped journeys with their source entry
   point and proposed case, suspected regressions with evidence, and the live-pass and recheck report
   paths. `done` (or `done: <output>`) carries `Outcome: clean` (complete coverage, nothing to
-  repair, no commit) or `Outcome: changed` (one proved pack-only commit). With `repo`, the header
-  adds `Repository:`, `Ref:` and `Branch:`. No decision result.
-- **Blocked** · With the report and no repair commit: `missing repo`, `missing ref`,
-  `invalid ref <ref>`, `invalid branch name <name>`, `branch <name> already exists`, `uncommitted changes`,
+  repair, no commit) or `Outcome: changed` (one proved pack-only commit). A product map run adds
+  `Participants:` to the header. No decision result.
+- **Blocked** · With the report and no repair commit: `uncommitted changes`,
   `missing verification-map`, `missing verify-change`, `unknown surface <name>`, `no features in scope`,
-  `invalid base <ref>`, `output overwrites verification-map`, `suspected regression`,
+  `invalid base <ref>`, `output overwrites verification-map`, `participants is malformed`,
+  `unknown participant <name>`, `suspected regression`,
   `repair escapes verification-map`, `repair not proved`, `incomplete coverage`, `checkout changed`
   or `live pass blocked: <reason>`. The first that applies is the result line; the report lists the rest.
-  Run in a factory repo without `repo`, the `missing repo` report lists every child recorded under
-  `## Other Repos` (including linked area files) with the `repo` path to pass and whether it has a
-  pack at its remote default branch, has none, or is not on disk.
+  `incomplete coverage` also covers a live report that did not pin a participant at its planned
+  revision.
 - **Dependencies and credit** · Needs `verify-change`. Adapted from `maintain-verification-skill`
   in `cursor/plugins` (MIT).
 

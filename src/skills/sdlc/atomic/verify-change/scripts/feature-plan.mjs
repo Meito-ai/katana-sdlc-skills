@@ -1,21 +1,34 @@
 #!/usr/bin/env node
 
 // Deterministic preflight, pack resolution, feature selection, affected-journey detection,
-// recheck planning, and post-run cleanliness checks for `verify-change`.
+// recheck planning, participant pinning for a product map, and post-run cleanliness checks for
+// `verify-change`.
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { accessSync, constants, existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { accessSync, constants, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, dirname, join, posix, relative, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { checkPackIndex, linesOutsideFences, parsePackIndex, stripTicks, toPosix } from './check-pack-index.mjs';
+import {
+  checkPackIndex,
+  linesOutsideFences,
+  parsePackIndex,
+  parseParticipants,
+  parseRepositories,
+  resolveParticipant,
+  stripTicks,
+  toPosix,
+} from './check-pack-index.mjs';
 import { compareMaps, extractCases, gitObjectExists, gitReader, loadMapSnapshot, surfaceSections } from './map-diff.mjs';
 
 const USAGE = `usage:
-  feature-plan.mjs plan --mode <mode> --output <path> [--base <ref>] [--evidence <dir>] [--verification-map <dir>] [--features <ids|all>] [--criteria <text|path>] [--approvals <text|path>]... [--checks-report <path>] [--previous-evidence <path>]
-  feature-plan.mjs confirm --head <sha> --output <path> [--evidence <dir>]`;
+  feature-plan.mjs plan --mode <mode> --output <path> [--base <ref>] [--evidence <dir>] [--verification-map <dir>] [--features <ids|all>] [--participants <text|path>] [--criteria <text|path>] [--approvals <text|path>]... [--checks-report <path>] [--previous-evidence <path>]
+  feature-plan.mjs pin --participants <text|path>
+  feature-plan.mjs release --pins <dir>
+  feature-plan.mjs confirm --head <sha> --output <path> [--evidence <dir>] [--pins <dir>]`;
 
 const OPTIONS = [
   'mode',
@@ -29,6 +42,8 @@ const OPTIONS = [
   'checks-report',
   'previous-evidence',
   'head',
+  'participants',
+  'pins',
 ];
 
 const VALID_MODES = new Set(['combined', 'e2e-only', 'features-only']);
@@ -821,6 +836,82 @@ function selectAffected({ head, base, comparison, changedFiles }) {
   return { affected, widened };
 }
 
+// ── participants ────────────────────────────────────────────────────────────
+
+/**
+ * The participants of a product map run: each line pinned or unpinned with its reason, and every
+ * repository the map lists without a line unpinned too. Null for a pack without repositories and no
+ * participants input.
+ */
+function planParticipants(raw, readmeText) {
+  const repositories = parseRepositories(readmeText);
+  if (raw === undefined && !repositories.found) return null;
+  const lines = raw === undefined ? [] : parseParticipants(raw);
+  const unknown = lines.find((p) => !repositories.names.includes(p.name));
+  if (unknown) throw new Error(`blocked: unknown participant ${unknown.name}`);
+  const resolved = lines.map(resolveParticipant);
+  return {
+    pinned: resolved.filter((p) => p.revision),
+    unpinned: [
+      ...resolved.filter((p) => !p.revision),
+      ...repositories.names.filter((name) => !lines.some((p) => p.name === name)).map((name) => ({ name, reason: 'no participants line' })),
+    ],
+  };
+}
+
+/**
+ * Opens one clean detached worktree per resolvable participant in a fresh directory outside every
+ * checkout. On a failure it removes what it opened, so nothing is left to release.
+ */
+function runPin(options) {
+  if (!options.participants) throw new Error(USAGE);
+  const resolved = parseParticipants(options.participants).map(resolveParticipant);
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'katana-participants-')));
+  const pins = [];
+  try {
+    for (const p of resolved.filter((r) => r.revision)) {
+      const worktree = join(dir, p.name);
+      execFileSync('git', ['worktree', 'add', '--quiet', '--detach', worktree, p.revision], { cwd: p.repo, stdio: 'ignore' });
+      pins.push({ name: p.name, repo: p.repo, revision: p.revision, worktree });
+    }
+  } catch (error) {
+    removePins(dir, pins);
+    throw new Error(`pin failed, nothing pinned: ${error.message}`);
+  }
+  writeFileSync(join(dir, 'pins.json'), `${JSON.stringify(pins, null, 2)}\n`, 'utf8');
+  return { dir, pins, unpinned: resolved.filter((r) => !r.revision) };
+}
+
+/** Removes each pinned worktree and then `dir`; returns the worktrees git could not remove. */
+function removePins(dir, pins) {
+  const failed = pins.filter((pin) => spawnSync('git', ['worktree', 'remove', '--force', pin.worktree], { cwd: pin.repo }).status !== 0);
+  rmSync(dir, { recursive: true, force: true });
+  for (const pin of pins) spawnSync('git', ['worktree', 'prune'], { cwd: pin.repo });
+  return failed.map((pin) => pin.worktree);
+}
+
+function readPins(dir) {
+  const text = readTextOrNull(join(dir, 'pins.json'));
+  if (text === null) throw new Error(`unreadable pins: ${join(dir, 'pins.json')}`);
+  return JSON.parse(text);
+}
+
+/** Removes the pinned worktrees and their directory; the participants' own checkouts are untouched. */
+function runRelease(options) {
+  if (!options.pins) throw new Error(USAGE);
+  const pins = readPins(options.pins);
+  const failed = removePins(options.pins, pins);
+  if (failed.length > 0) throw new Error(`release incomplete: ${failed.join(', ')}`);
+  return `released: ${pins.length}`;
+}
+
+/** Each pinned worktree still at its revision with no changes. */
+function changedPins(dir) {
+  return readPins(dir)
+    .filter((pin) => gitOk(pin.worktree, ['rev-parse', 'HEAD']) !== pin.revision || gitOk(pin.worktree, ['status', '--porcelain']) !== '')
+    .map((pin) => `participant ${pin.name} changed: ${pin.worktree}`);
+}
+
 function runFeaturesOnlyPlan(options, repoRoot) {
   if (
     options.criteria !== undefined ||
@@ -859,6 +950,7 @@ function runFeaturesOnlyPlan(options, repoRoot) {
   if (!parsed.found) {
     throw new Error('blocked: invalid mode');
   }
+  const participants = planParticipants(options.participants, readmeText);
 
   const byId = new Map();
   const ordered = [];
@@ -918,11 +1010,12 @@ function runFeaturesOnlyPlan(options, repoRoot) {
     head: gitHead(repoRoot),
     pack: canonicalPath(packDir),
     features: plannedFeatures,
+    ...(participants ? { participants } : {}),
   };
 }
 
 function runIssuePlan(options, repoRoot, mode) {
-  if (options.features !== undefined) {
+  if (options.features !== undefined || options.participants !== undefined) {
     throw new Error('blocked: invalid mode');
   }
   if (options['previous-evidence'] !== undefined && (!options.evidence || !options.evidence.trim())) {
@@ -1010,6 +1103,10 @@ function runConfirm(options, cwd) {
   if (dirtyFilesOutsidePorts(repoRoot, [options.output, options.evidence]).length > 0) {
     throw new Error('blocked: uncommitted changes');
   }
+  const pins = options.pins ? changedPins(options.pins) : [];
+  if (pins.length > 0) {
+    throw new Error(['blocked: uncommitted changes', ...pins].join('\n'));
+  }
   return `ok: clean at ${currentHead}`;
 }
 
@@ -1024,6 +1121,10 @@ function main() {
       console.log(JSON.stringify(runPlan(options, process.cwd()), null, 2));
     } else if (command === 'confirm') {
       console.log(runConfirm(options, process.cwd()));
+    } else if (command === 'pin') {
+      console.log(JSON.stringify(runPin(options), null, 2));
+    } else if (command === 'release') {
+      console.log(runRelease(options));
     } else {
       console.error(USAGE);
       process.exitCode = 1;

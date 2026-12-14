@@ -6,6 +6,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, test } from 'node:test';
 
+import { MAP_FILES } from '../helpers/product-map-fixture.js';
+
 const checker = fileURLToPath(new URL(
   '../../src/skills/sdlc/atomic/verify-change/scripts/check-pack-index.mjs',
   import.meta.url,
@@ -229,6 +231,47 @@ describe('check-pack-index.mjs CLI', () => {
     assert.ok(lines.some((l) => l.startsWith('missing feature file')));
     assert.ok(lines.some((l) => l.startsWith('dead link')));
     assert.ok(lines.some((l) => l.startsWith('unindexed feature file')));
+  });
+
+  test('MEI-300 AC1: accepts a product map whose repository-qualified references name its listed repositories', (t) => {
+    const pack = createPack(t, Object.fromEntries(Object.entries(MAP_FILES).map(([path, text]) => [path.replace('docs/verification/', ''), text])));
+    const res = runChecker(pack);
+    assert.equal(res.stdout, '');
+    assert.equal(res.status, 0);
+  });
+
+  test('MEI-300 AC1: in a product map, an unknown repository, an unqualified path and a malformed or duplicate repository row are findings', (t) => {
+    const files = Object.fromEntries(Object.entries(MAP_FILES).map(([path, text]) => [path.replace('docs/verification/', ''), text]));
+    files['README.md'] = files['README.md'].replace('| payments | Payment charges CLI |', '| payments | Payment charges CLI |\n| shop | Duplicate row |\n| bad name | Spaces are not allowed |');
+    files['features/cli-summary.md'] = files['features/cli-summary.md']
+      .replace('`shop:src/cli.mjs`', '`src/cli.mjs`')
+      .replace('`shop:src/seed.mjs` (order fixture schema)', '`billing:src/seed.mjs` (order fixture schema)');
+    const res = runChecker(createPack(t, files));
+    assert.equal(res.status, 1);
+    assert.deepEqual(res.stdout.trim().split('\n').sort(), [
+      'duplicate repository: "shop" (line 11)',
+      'malformed repository row (line 12): invalid repository name "bad name"',
+      'unknown repository (features/cli-summary.md): "billing" in Shared dependencies "billing:src/seed.mjs"',
+      'unqualified reference (features/cli-summary.md): Source paths "src/cli.mjs" names no repository',
+    ]);
+  });
+
+  test('MEI-300: a host and port in an entry point is no repository qualifier', (t) => {
+    const files = Object.fromEntries(Object.entries(MAP_FILES).map(([path, text]) => [path.replace('docs/verification/', ''), text]));
+    files['features/cli-summary.md'] = files['features/cli-summary.md'].replace(
+      '- **Entry points**: `shop:node src/cli.mjs summary --data-dir <dir>`',
+      '- **Entry points**: `shop:node src/cli.mjs summary --data-dir <dir>`, `localhost:3000/checkout`',
+    );
+    assert.equal(runChecker(createPack(t, files)).stdout, '');
+  });
+
+  test('MEI-300: a pack without a Repositories section keeps unqualified references, as in a standalone repo or monorepo', (t) => {
+    const pack = createPack(t, {
+      'README.md': CLEAN_README,
+      'features/orders-export.md': `- **Source paths**: \`src/service.mjs\`\n- **Entry points**: \`GET http://localhost/v1/x\`\n\n${ORDERS_FEATURE}`,
+      'features/cli-report.md': CLI_FEATURE,
+    });
+    assert.equal(runChecker(pack).stdout, '');
   });
 
   test('exits nonzero on missing pack directory, missing README, missing Feature Index, or missing CLI arg', (t) => {

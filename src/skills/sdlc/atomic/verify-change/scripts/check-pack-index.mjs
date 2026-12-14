@@ -4,7 +4,8 @@
 // Reports malformed index rows, duplicate feature IDs, dead links, missing feature files,
 // and unindexed feature files, one finding per line, exiting nonzero on any finding.
 
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, posix, relative, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
@@ -179,6 +180,129 @@ export function parsePackIndex(readmeText) {
   return { found: true, entries, findings, indexLineStart: sectionStart, indexLineEnd: sectionEnd };
 }
 
+const REPOSITORY_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+const QUALIFIED = /^([A-Za-z0-9][A-Za-z0-9._-]*):(?!\/\/)(?!\d)(\S.*)$/;
+
+/** Splits a repository-qualified reference `<repo>:<rest>`; `repo` is null for an unqualified one. */
+export function splitQualified(reference) {
+  const match = QUALIFIED.exec(reference.trim());
+  return match ? { repo: match[1], rest: match[2] } : { repo: null, rest: reference.trim() };
+}
+
+/**
+ * Parses the optional `## Repositories` table of a product map, which spans several code repos.
+ * Returns `{ found, names, findings }`; a pack without the section is a single-repo pack.
+ */
+export function parseRepositories(readmeText) {
+  const names = [];
+  const findings = [];
+  let inside = false;
+  let found = false;
+  for (const { line, index } of linesOutsideFences(readmeText)) {
+    if (/^#{1,2}\s+/.test(line)) {
+      inside = /^##\s+Repositories[ \t]*$/i.test(line);
+      found ||= inside;
+      continue;
+    }
+    if (!inside) continue;
+    const cells = splitTableRow(line);
+    if (!cells || isSeparatorRow(cells) || cells[0].toLowerCase() === 'repository') continue;
+    const name = stripTicks(cells[0]);
+    if (cells.length !== 2 || !REPOSITORY_NAME.test(name)) {
+      findings.push(`malformed repository row (line ${index + 1}): invalid repository name "${cells[0]}"`);
+    } else if (names.includes(name)) {
+      findings.push(`duplicate repository: "${name}" (line ${index + 1})`);
+    } else {
+      names.push(name);
+    }
+  }
+  return { found, names, findings };
+}
+
+const PARTICIPANT = /^([A-Za-z0-9][A-Za-z0-9._-]*)@(\S+):\s+(.+?)\s*$/;
+
+/**
+ * Parses `participants` (inline text, or the file it names): one `<name>@<revision>: <path>` line per
+ * code repo a product map spans, list markers and one wrapping code fence allowed. Throws
+ * `blocked: participants is malformed`.
+ */
+export function parseParticipants(raw) {
+  const value = String(raw);
+  let text = existsSync(value) && statSync(value).isFile() ? readFileSync(value, 'utf8') : value;
+  text = text.replaceAll('\r\n', '\n');
+  const fenced = /^\s*```[^\n]*\n([\s\S]*?)\n```\s*$/.exec(text);
+  if (fenced) text = fenced[1];
+  const lines = [];
+  for (const line of text.split('\n')) {
+    const item = line.trim().replace(/^[-*]\s+/, '');
+    if (!item) continue;
+    const match = PARTICIPANT.exec(item);
+    if (!match || lines.some((p) => p.name === match[1])) throw new Error('blocked: participants is malformed');
+    lines.push({ name: match[1], ref: match[2], path: match[3] });
+  }
+  if (lines.length === 0) throw new Error('blocked: participants is malformed');
+  return lines;
+}
+
+const gitOut = (cwd, args) => {
+  const res = spawnSync('git', args, { cwd, encoding: 'utf8' });
+  return res.status === 0 ? res.stdout.trim() : null;
+};
+
+/**
+ * Resolves one participant to its repository and full revision: `{ name, ref, revision, repo }`, or
+ * `{ name, reason }` when it is not on disk, is no git repository or its revision does not resolve.
+ */
+export function resolveParticipant({ name, ref, path }) {
+  const repo = resolve(path);
+  if (!existsSync(repo)) return { name, reason: `not on disk: ${repo}` };
+  if (gitOut(repo, ['rev-parse', '--git-common-dir']) === null) return { name, reason: `not a git repository: ${repo}` };
+  const revision = gitOut(repo, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
+  if (!revision) return { name, reason: `revision ${ref} not found` };
+  return { name, ref, revision, repo: realpathSync(repo) };
+}
+
+const REFERENCE_FIELDS = /^[-*]\s+(?:\*\*)?(Entry points|Source paths|Shared dependencies)(?:\*\*)?:\s*(.*)$/i;
+
+/** The `Entry points`, `Source paths` and `Shared dependencies` items of a feature file, with their field. */
+export function featureReferences(featureMarkdown) {
+  const items = [];
+  const split = (raw) => {
+    const ticks = [...raw.matchAll(/`([^`]+)`/g)].map((m) => m[1].trim()).filter(Boolean);
+    if (ticks.length > 0) return ticks;
+    return raw.split(',').map((part) => part.replace(/\([^)]*\)/g, '').trim()).filter((part) => part && !/^none$/i.test(part));
+  };
+  let field = null;
+  for (const { line } of linesOutsideFences(featureMarkdown)) {
+    if (/^##\s+/.test(line)) break;
+    const bullet = REFERENCE_FIELDS.exec(line);
+    if (bullet) {
+      field = `${bullet[1][0].toUpperCase()}${bullet[1].slice(1).toLowerCase()}`;
+      items.push(...split(bullet[2]).map((reference) => ({ field, reference })));
+    } else if (/^[-*]\s+/.test(line)) {
+      field = null;
+    } else if (field && /^\s+[-*]\s+/.test(line)) {
+      items.push(...split(line.replace(/^\s+[-*]\s+/, '')).map((reference) => ({ field, reference })));
+    }
+  }
+  return items;
+}
+
+/** In a product map, every qualifier names a listed repository and every path names one. */
+function checkQualifiedReferences(feature, repositories) {
+  const findings = [];
+  const relSource = feature.file;
+  for (const { field, reference } of featureReferences(readFileSync(feature.absFile, 'utf8'))) {
+    const { repo } = splitQualified(reference);
+    if (repo && !repositories.includes(repo)) {
+      findings.push(`unknown repository (${relSource}): "${repo}" in ${field} "${reference}"`);
+    } else if (!repo && field !== 'Entry points') {
+      findings.push(`unqualified reference (${relSource}): ${field} "${reference}" names no repository`);
+    }
+  }
+  return findings;
+}
+
 function collectMarkdownFiles(dir, baseDir) {
   if (!existsSync(dir)) return [];
   const results = [];
@@ -262,7 +386,8 @@ export function checkPackIndex(packDir) {
   }
 
   const parsed = parsePackIndex(readmeText);
-  const findings = [...parsed.findings];
+  const repositories = parseRepositories(readmeText);
+  const findings = [...parsed.findings, ...repositories.findings];
   const seenIds = new Set();
   const indexedRelPaths = new Set();
   const features = [];
@@ -316,6 +441,7 @@ export function checkPackIndex(packDir) {
     if (checkedFeatureFiles.has(feature.absFile)) continue;
     checkedFeatureFiles.add(feature.absFile);
     findings.push(...checkRelativeLinks(feature.absFile, packRoot, null));
+    if (repositories.found) findings.push(...checkQualifiedReferences(feature, repositories.names));
   }
 
   const featuresDir = join(packRoot, 'features');

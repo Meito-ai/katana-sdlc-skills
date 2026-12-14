@@ -37,6 +37,10 @@ Write a report for one committed change. The report records outcomes for the cal
   clean. An E2E-only call needs no scripted report.
 - **`previous-evidence`** (optional; requires `evidence`, forbidden in `features-only`): path of a
   prior E2E report for selecting scenarios in a recheck. Resolve its commit in this checkout.
+- **`participants`** (optional; `features-only` only): inline text or file path, one
+  `<name>@<revision>: <path>` line per code repo a product map spans
+  ([pack-contract.md](pack-contract.md#product-maps)). Each is run at exactly that revision from a
+  worktree of its own; a repository the map lists with no line is unavailable, and its cases are gaps.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
@@ -63,12 +67,14 @@ Ends with exactly one result, as the last line of its reply.
   - `invalid mode`: mode unknown, `previous-evidence` without `evidence`, `features` passed outside
     `features-only`, or `features-only` missing `evidence`, missing a readable or valid pack, given
     an omitted or empty `features` selection, or given `criteria`, `approvals`, `checks-report`, or
-    `previous-evidence`.
+    `previous-evidence`; or `participants` passed outside `features-only`.
+  - `participants is malformed`: a line is not `<name>@<revision>: <path>`, or a name repeats.
+  - `unknown participant <name>`: a `participants` name is absent from the pack's `## Repositories`.
   - `unknown feature <id>`: a requested ID in `features` is absent from the pack index.
   - `invalid base <ref>`: the supplied `base` ref does not resolve to a merge-base with HEAD.
   - `missing Checks line`: no nonempty `Checks:` in combined mode.
-  - `uncommitted changes`: working tree is dirty outside caller ports at entry, or HEAD or the
-    working tree changed during verification.
+  - `uncommitted changes`: working tree is dirty outside caller ports at entry, or HEAD, the
+    working tree or a pinned participant changed during verification.
   - `checks report is stale`: E2E-only was given a checks report whose commit differs from HEAD or
     whose scripted runs changed the working tree.
 

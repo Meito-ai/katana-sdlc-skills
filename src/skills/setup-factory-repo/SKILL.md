@@ -103,8 +103,8 @@ Sort each item into exactly one bucket:
 - **repo-specific** -- a hook, script or CI step in that repo reads it by path; it never moves, even
   if a near-identical copy exists elsewhere;
 - **verification pack** -- the directory a repo's `Verification:` line names, with its feature files
-  and helpers: repo-specific, whatever it looks like. It and the `Verification:` line stay in that repo;
-  the factory repo never holds a pack;
+  and helpers: repo-specific, whatever it looks like. It and the `Verification:` line stay in that repo,
+  never moved; the factory repo's own product map comes only from `/create-verification-map`;
 - **installed** -- it came from a package manager or marketplace, not authored in the repo; it stays
   where it is and is declared in the factory repo's manifest instead (see
   [apm-manifest.md](apm-manifest.md)).
@@ -156,5 +156,6 @@ own branch, and no remote was touched.
 - Nothing is pushed: the user reviews and pushes every branch.
 - Rerunning this skill later, from inside the factory repo, refreshes the pointers and moves in
   anything newly shared.
-- A child repo with something to run and no verification pack: from the factory repo, run
-  `/create-verification-map` when installed. It records the pack in that child, on a new branch.
+- A product with something to run and no product map: from the factory repo, run
+  `/create-verification-map` when installed. It records one map for every child repo the product runs
+  from in the factory repo itself, and changes no child.

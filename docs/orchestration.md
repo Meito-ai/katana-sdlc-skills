@@ -25,8 +25,8 @@ Your runner supplies these bindings. The skills won't infer them from a director
 | `survey-area` | Pass `item`, any `knowledge-base` and, when the repository's `Verification:` line is set and not `none`, that path as `verification-map`. The notes then cite the mapped features, entry points and testing seams. |
 | `reproduce-bug` | Pass `restatement`, any `area-notes` and the same optional `verification-map`. With a pack it drives the matching mapped journey and reports the result or exact blocker after teardown. |
 | `build-issue` | Pass `issue`, `checks`, any approved `design` and the optional `verification-map`. With a pack it commits the feature file and index updates separately before its final checks. Use the build report inline or write it when handing it to the scripted check stage. |
-| `verify-change` | In the implementer worker, pass the build report as `checks-report`, set `output` and omit evidence. In the verifier, pass the scripted report as `checks-report`, set `mode=e2e-only` and bind `base`, `criteria`, optional `approvals` (the approved issue, PRD and ADRs that may authorize a changed map expectation), optional `verification-map`, `output` and `evidence` (criteria plus diff-affected verification-pack journeys from the base and HEAD maps go into `## Evidence`). For a ticketless feature run against a verification pack, pass `mode=features-only`, `features` (IDs or `all`), optional `verification-map`, `output` and `evidence`. |
-| `maintain-verification-map` | On a clean checkout of the branch a repair should land on, pass optional `verification-map`, `surfaces` and `base`. From a factory repo, also pass the child as `repo` (and optionally `ref` and `branch`). Read `Outcome:` and `Repair:` from the inline report, or pass `output` for a copy. See [Scheduled verification map maintenance](#scheduled-verification-map-maintenance). |
+| `verify-change` | In the implementer worker, pass the build report as `checks-report`, set `output` and omit evidence. In the verifier, pass the scripted report as `checks-report`, set `mode=e2e-only` and bind `base`, `criteria`, optional `approvals` (the approved issue, PRD and ADRs that may authorize a changed map expectation), optional `verification-map`, `output` and `evidence` (criteria plus diff-affected verification-pack journeys from the base and HEAD maps go into `## Evidence`). For a ticketless feature run against a verification pack, pass `mode=features-only`, `features` (IDs or `all`), optional `verification-map`, `output` and `evidence`; for a product map in a factory repo, also `participants`, one `<name>@<revision>: <path>` line per code repo, with paths recomputed on each worker. |
+| `maintain-verification-map` | On a clean checkout of the branch a repair should land on, pass optional `verification-map`, `surfaces` and `base`. For a factory repo's product map, optionally pass `participants`; by default each code repo is pinned at its fetched remote default branch. Read `Outcome:` and `Repair:` from the inline report, or pass `output` for a copy. See [Scheduled verification map maintenance](#scheduled-verification-map-maintenance). |
 | `review-change` | Pass `base`, the final `verification` report, `issue`, any `contracts` and the optional `verification-map`, which the Standards axis treats as a standard. Set separate `output` and `coverage` paths and save them with the reviewed SHA. |
 
 ### Repositories a work item spans
@@ -113,35 +113,41 @@ file, never both.
 ## Creating a verification pack
 
 A repository gets its first pack from the `create-verification-map` flow, run by a person, since
-approval is its gate. In a team using a factory repo, run it from the factory repo: it lists the
-child repos under `## Other Repos`, and you pick the one to cover. Inside a single repo or a
-monorepo, it covers that repository. Either way the pack lives in the application repository it
-describes, never in the factory repo, because `verify-change` reads the base version of the pack
-from that repository's history.
+approval is its gate. Inside a single repo or a monorepo, it covers that repository and the pack lives
+there. Run from a factory repo, it writes one **product map** for the whole product, kept in the
+factory repo's own `docs/verification` (or under its knowledge base): one runbook and feature index
+across the child repos the product runs from, with a `## Repositories` table and every source path
+and shared dependency qualified as `<repo>:<path>`. The child repos get no commit, no branch and no
+katana block. Existing packs in child repos stay where they are; the flow does not migrate them.
 
 The flow reads the code first and asks only for facts the code can't tell, such as which surfaces
 are in scope or a credential source's name. It drafts the pack on a detached candidate worktree in
-the run folder, so no checkout and no `Verification:` line changes while the draft is proved. For
-a child repo, the candidate starts at the child's remote default branch, and the child's own
-checkouts are never read or changed.
+the run folder, so no checkout and no `Verification:` line changes while the draft is proved. From a
+factory repo, it first resolves the workspace with `resolve-workspace` and pins each participating
+child repo at the full revision of its fetched default branch, unchanged dependencies included. It
+reads them at those revisions with `git show` and `git grep`, never through their checkouts. A child
+repo that is not on disk stays out of the pins, and the cases that need it end as named gaps.
 
 The proof is a handoff to `verify-change` run in the candidate: first `mode=features-only` with one
 representative journey per surface, then again with every remaining indexed feature. Each call binds
-`verification-map` to the candidate's pack, with its own `output` and `evidence` in the run folder.
-The flow accepts a proof only when both reports stamp the sealed candidate SHA, every indexed
-surface has a journey and every indexed feature a row, a journey has evidence, no case failed and
-every gap names its obstacle. It allows three draft corrections after the first proof.
+`verification-map` to the candidate's pack, with its own `output` and `evidence` in the run folder,
+and, for a product map, `participants` at the pinned revisions. `verify-change` starts each
+participant from a detached worktree of its own at exactly that revision and removes it at teardown.
+Its report names the map revision and every participating code revision. The flow accepts a proof
+only when both reports stamp the sealed candidate SHA and pin every participant at its revision,
+every indexed surface has a journey and every indexed feature a row, a journey has evidence, no case
+failed and every gap names its obstacle. It allows three draft corrections after the first proof.
 
-On approval it rechecks what the proof ran against. For a child repo, that is the base branch: it
-then creates a new branch in the child holding one commit with the pack and the `Verification:` line,
-for you to push and open as a PR. Inside a repository, that is the original HEAD and clean checkout:
-it then commits on the current branch. Rejection or an exhausted budget leaves the reports, evidence
-and a draft patch in the run folder and records nothing.
+On approval it rechecks what the proof ran against: the original HEAD, branch and clean checkout of
+the repo that records the pack, and for a product map each participant's default branch, fetched
+again. It then commits the pack and the `Verification:` line on the current branch, for you to push
+and open as a PR. A moved input, a rejection or an exhausted budget leaves the reports, evidence and
+a draft patch in the run folder and records nothing.
 
 Candidate proof is not PR evidence. Once the pack is merged, bind `verification-map` from the
 `Verification:` line in each call above, and verify every PR at its own reviewed HEAD.
 `setup-katana-skills` offers the flow as an optional pick but never runs it. `setup-factory-repo`
-leaves each child repo's pack in that repo and never launches a child product.
+leaves each child repo's existing pack in that repo and never launches a child product.
 
 ## Persistence and re-entry
 
@@ -175,20 +181,20 @@ person runs it directly.
    Pass `surfaces` to split a slow surface into its own job. Keep the last line and the report.
 3. **Route on the last line and `Outcome:`.**
 
-**From a factory repo.** The packs live in the child repos, so the stage calls the skill once per child
-listed under `## Other Repos`, passing it as `repo`. The audit fetches the child, runs on its remote
-default branch (or `ref`) in a detached worktree of its own, and leaves the child's checkouts alone,
-uncommitted work included. A repair lands as a new branch in the child (`branch`, by default
-`verification-map-audit-<short sha>`), and the report names it under `Branch:`. Push that branch and
-open the PR in the child repo. Called from the factory repo without `repo`, the skill ends
-`blocked: missing repo`, and its report lists each recorded child with the `repo` path to pass and
-whether it has a pack, so a person or a script can pick and call again.
+**From a factory repo.** The product map lives in the factory repo, so the stage runs once, on a clean
+checkout of the factory repo's branch the repair should land on. The audit pins each child repo the
+map lists at its remote default branch, after a fetch, or at the revisions you pass as
+`participants`. It reads their code at those revisions and drives the product through
+`verify-change` at the same pins. No child checkout is read or changed, uncommitted work included.
+The churn sweep covers each child since the map last changed. A repair is one pack-only commit on the
+factory repo's branch: push it and open the PR there. A child that is not on disk is unpinned, its
+cases are gaps, and the run ends `blocked: incomplete coverage`. Fix the environment and rerun.
 
 
 | Result | Meaning | Caller action |
 | --- | --- | --- |
 | `done` with `Outcome: clean` | Every in-scope case held its expectation and nothing needed repair. | Record the coverage. There is no commit. |
-| `done` with `Outcome: changed` | One pack-only commit (`Repair:`) is on the checked-out branch, or on the new child branch (`Branch:`) with `repo`, proved live at that commit. | Push the branch and open a PR for review, or discard it. The skill never pushes. |
+| `done` with `Outcome: changed` | One pack-only commit (`Repair:`) is on the checked-out branch, proved live at that commit and, for a product map, at the pinned child revisions. | Push the branch and open a PR for review, or discard it. The skill never pushes. |
 | `blocked: <reason>` | A suspected regression, a repair that escaped the pack or could not be proved, incomplete coverage, or an unsafe checkout. | Keep the report and its evidence paths. File a bug for a suspected regression, or fix the environment and rerun. There is no repair commit. |
 
 A suspected regression is product behaviour that contradicts an expectation in the pack with no
