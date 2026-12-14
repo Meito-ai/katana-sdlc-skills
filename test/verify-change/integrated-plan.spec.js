@@ -168,8 +168,9 @@ function previousReport(w, built, { participants }) {
   const file = join(w.io, 'previous.md');
   writeFileSync(file, [
     '# Verification report', '', `Commit: ${built.map.candidate}`, `Map: ${MAP} at ${built.map.candidate}`, '',
-    '## Participants', '| Repository | Revision | Checkout |', '|---|---|---|',
-    ...participants.map(([name, revision, checkout]) => `| ${name} | ${revision} | ${checkout} |`), '',
+    '## Participants', '| Repository | Role | Base | Revision | Checkout |', '|---|---|---|---|---|',
+    ...participants.map(([name, revision, checkout]) => `| ${name} | ${name === 'shop' ? 'changed' : 'unchanged'} | | ${revision} | ${checkout} |`),
+    `| home | map | ${built.map.base} | ${built.map.candidate} | checkout |`, '',
     '## Evidence', `Evidence: ${evidence}`, '| Criterion | Result | Where |', '|---|---|---|',
     row('cli-summary', 'summary-counts'), row('checkout-charge', 'charge-pending'), '| AC1 | evidence | fallback · held · `' + join(evidence, 'cli-summary--summary-counts.txt') + '` |', '',
   ].join('\n'));

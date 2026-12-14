@@ -494,10 +494,12 @@ function previousParticipants(markdown) {
   const section = markdown.replaceAll('\r\n', '\n').split(/^## /m).find((part) => part.startsWith('Participants\n'));
   if (section === undefined) return null;
   const rows = new Map();
+  let revision = 1;
   for (const line of section.split('\n')) {
     const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
-    if (!line.trim().startsWith('|') || cells.length < 2 || cells[0] === 'Repository' || /^-+$/.test(cells[0])) continue;
-    rows.set(cells[0], cells[1]);
+    if (!line.trim().startsWith('|') || cells.length < 2 || /^-+$/.test(cells[0])) continue;
+    if (cells[0] === 'Repository') revision = Math.max(cells.indexOf('Revision'), 1);
+    else rows.set(cells[0], cells[revision]);
   }
   return rows;
 }
