@@ -3,9 +3,11 @@ import { readFileSync } from 'node:fs';
 import { text } from 'node:stream/consumers';
 import { parseArgs } from 'node:util';
 
-function reusableChecks(report, head) {
+function reusableChecks(report, head, repo) {
   const [header, ...sections] = report.split(/^## /m);
   const stamps = [...header.matchAll(/^Commit:[ \t]*(\S+)[ \t]*$/gm)];
+  const named = header.match(/^Repo:[ \t]*(\S+)[ \t]*$/m)?.[1];
+  if (repo && named && named !== repo) return new Map();
   const checks = sections.find((section) => section.startsWith('Checks\n'))?.split(/^### /m, 1)[0] ?? '';
   const clean = [...checks.matchAll(/^Checks left changes: (.+)$/gm)];
   if (stamps.length !== 1 || stamps[0][1] !== head || clean.length !== 1 || clean[0][1] !== 'none') {
@@ -26,15 +28,15 @@ function reusableChecks(report, head) {
 }
 
 try {
-  const { values: options } = parseArgs({ options: { previous: { type: 'string' } } });
-  if (!options.previous) throw new Error('usage: check-plan.mjs --previous <report>');
+  const { values: options } = parseArgs({ options: { previous: { type: 'string' }, repo: { type: 'string' } } });
+  if (!options.previous) throw new Error('usage: check-plan.mjs --previous <report> [--repo <name>]');
   const commands = JSON.parse(await text(process.stdin));
   if (!Array.isArray(commands) || commands.some((command) => typeof command !== 'string' || !command.trim())) {
     throw new Error('stdin must be a JSON array of required command strings');
   }
   const head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
   const report = readFileSync(options.previous, 'utf8').replaceAll('\r\n', '\n');
-  const reusable = reusableChecks(report, head);
+  const reusable = reusableChecks(report, head, options.repo);
   console.log(JSON.stringify(commands.map((command) => reusable.get(command) ?? { command })));
 } catch (error) {
   console.error(error.message);

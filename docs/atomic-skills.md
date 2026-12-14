@@ -253,7 +253,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Credit** · Adapted from `to-tickets` in `mattpocock/skills` (MIT).
 
 ## [`build-issue`](../src/skills/sdlc/atomic/build-issue)
-<!-- stamp: c738d1fedeec -->
+<!-- stamp: c9e2676cc556 -->
 
 - **Inputs** · Supply the approved **`issue`** and **`checks`** (required lint, typecheck, build and test commands, plus
   the single-file test command for development). Add `prd`, `design`, accepted `adrs` paths and `decisions`. An
@@ -264,7 +264,10 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   feature files are updated, a new user-facing feature gets its feature file and index row, the
   copied `check-pack-index.mjs` must add no finding, and an assertion changes only where a criterion
   or decision approves it. Pass a `verification` report path to fix failed checks or demonstrated scenario defects first.
-- **Output** · The build report stamps the full clean HEAD SHA and records commands, exit codes, criteria,
+  Across repos, pass `checkout` (the target's worktree, where every git command, edit and check runs),
+  `repo` (its name, stamped as `Repo:`) and `standards` (a factory repo's shared standards, then the
+  target's own conventions). The target needs no katana block: `checks` comes from the caller.
+- **Output** · The build report stamps the full clean HEAD SHA, `Repo:` when given and `Worktree:`, and records commands, exit codes, criteria,
   commits and routine choices. Each is recorded with its prior art as a `Decided:` commit trailer, so a rerun
   reports earlier ones too. Returns inline with `done` or writes the report instead
   with `done: <output>` when given `output`. Code and tests, ADRs, documentation and the
@@ -280,10 +283,13 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   at `^1.3.2`. Adapted from `implement` in `mattpocock/skills` (MIT).
 
 ## [`verify-change`](../src/skills/sdlc/atomic/verify-change)
-<!-- stamp: abf98c93ec3b -->
+<!-- stamp: 108c295c9fcc -->
 
-- **Inputs** · `mode` defaults to `combined`. It requires the host's `Checks:` and runs any
-  configured `Mutation:`; `base` sets the mutation diff and verification-map regression diff,
+- **Inputs** · `mode` defaults to `combined`. It requires the host's `Checks:`, or `checks` (inline or
+  a file) that win over it, and runs any configured `Mutation:` or `mutation` input. `checkout` names the
+  worktree to verify (default: the current repository), where every git command and check runs, and
+  `repo` the name stamped as `Repo:`, so a repo with no katana block can be checked from anywhere;
+  `base` sets the mutation diff and verification-map regression diff,
   defaulting to the repo's default branch. Pass a `checks-report` path to reuse matching commands
   at clean HEAD. Stale or missing results are run in combined mode. `mode=e2e-only` requires inline
   or file `criteria`, with an ID such as `AC1` or `AC1 (R10)` per item, and an `evidence`
@@ -317,7 +323,12 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   repo: the run drives it from a detached worktree of its own at exactly that revision, checks no
   pinned worktree changed and removes them at teardown. A listed repo with no line, or one that is
   not on disk or cannot start, leaves the cases that need it a `gap` naming the repo and why.
-- **Outputs** · Required **`output`** holds the full SHA and observed results for the selected mode.
+- **Outputs** · Required **`output`** holds the full SHA, `Repo:` when given, the `Worktree:` where
+  the commands ran and observed results for the selected mode. Across repos, the caller joins the
+  per-repo reports with `scripts/handoff.mjs compose` into one build handoff (each changed repo's base,
+  head, status and commands, each unchanged repo's revision); `handoff.mjs check` rejects it as proof of
+  a clean passing build, naming the repo, when a command failed, tooling left changes, a report is
+  stale or ran in another checkout, or a given local checkout sits at another revision.
   Optional **`evidence`** (required in `e2e-only` and `features-only`) holds browser, computer-use
   or equivalent scripted artifacts outside the checkout. Each criterion (`AC<n> (R<m>)` or `AC<n>`)
   or regression case (`Feature: <feature-id>/<case-id>`) is recorded in `## Evidence` (no separate

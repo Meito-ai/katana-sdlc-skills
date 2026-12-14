@@ -61,7 +61,9 @@ Run `check-ready` with inline item, PRD, blockers (`<id>: <state>`), `label-map`
 ## 3. Branch
 
 When `AGENTS.md` carries the `<!-- factory-repo:start -->` marker, first revalidate the issue's repository
-scope per [scope.md](scope.md): a new dependency revises the issue before any branch is chosen.
+scope per [scope.md](scope.md): a new dependency revises the issue before any branch is chosen. Then
+settle the design (step 5) and build each target in its own worktree per [targets.md](targets.md),
+which ends the run with a build handoff instead of steps 8 and 9.
 
 One issue, one branch, one PR from `base` (default branch, stacked blocker branch, or shared integration
 branch). If current branch belongs to this issue (carries key or user confirms) and has commits ahead of

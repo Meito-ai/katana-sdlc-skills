@@ -24,8 +24,8 @@ Your runner supplies these bindings. The skills won't infer them from a director
 | `draft-design` | For a `significant` verdict, pass the same `item` and the report as `gaps`. Route the draft (including `## Alternatives` when present and any `open:` rows in `## Artifact lifecycle`) to an Engineer; approve only with no `open:` lifecycle rows remaining, save `## Coupling` and `## Artifact lifecycle` alongside interfaces, omit `## Alternatives` on save, and record rejected options in proposed ADRs. |
 | `survey-area` | Pass `item`, any `knowledge-base` and, when the repository's `Verification:` line is set and not `none`, that path as `verification-map`. The notes then cite the mapped features, entry points and testing seams. |
 | `reproduce-bug` | Pass `restatement`, any `area-notes` and the same optional `verification-map`. With a pack it drives the matching mapped journey and reports the result or exact blocker after teardown. |
-| `build-issue` | Pass `issue`, `checks`, any approved `design` and the optional `verification-map`. With a pack it commits the feature file and index updates separately before its final checks. Use the build report inline or write it when handing it to the scripted check stage. |
-| `verify-change` | In the implementer worker, pass the build report as `checks-report`, set `output` and omit evidence. In the verifier, pass the scripted report as `checks-report`, set `mode=e2e-only` and bind `base`, `criteria`, optional `approvals` (the approved issue, PRD and ADRs that may authorize a changed map expectation), optional `verification-map`, `output` and `evidence` (criteria plus diff-affected verification-pack journeys from the base and HEAD maps go into `## Evidence`). For a ticketless feature run against a verification pack, pass `mode=features-only`, `features` (IDs or `all`), optional `verification-map`, `output` and `evidence`; for a product map in a factory repo, also `participants`, one `<name>@<revision>: <path>` line per code repo, with paths recomputed on each worker. |
+| `build-issue` | Pass `issue`, `checks`, any approved `design` and the optional `verification-map`. With a pack it commits the feature file and index updates separately before its final checks. Use the build report inline or write it when handing it to the scripted check stage. For a linked repo, add `checkout`, `repo` and `standards` (see [Building across repos](#building-across-repos)). |
+| `verify-change` | In the implementer worker, pass the build report as `checks-report`, set `output` and omit evidence. For a linked repo, add `checkout`, `repo`, `checks` and any `mutation`, then join the reports with `scripts/handoff.mjs`. In the verifier, pass the scripted report as `checks-report`, set `mode=e2e-only` and bind `base`, `criteria`, optional `approvals` (the approved issue, PRD and ADRs that may authorize a changed map expectation), optional `verification-map`, `output` and `evidence` (criteria plus diff-affected verification-pack journeys from the base and HEAD maps go into `## Evidence`). For a ticketless feature run against a verification pack, pass `mode=features-only`, `features` (IDs or `all`), optional `verification-map`, `output` and `evidence`; for a product map in a factory repo, also `participants`, one `<name>@<revision>: <path>` line per code repo, with paths recomputed on each worker. |
 | `maintain-verification-map` | On a clean checkout of the branch a repair should land on, pass optional `verification-map`, `surfaces` and `base`. For a factory repo's product map, optionally pass `participants`; by default each code repo is pinned at its fetched remote default branch. Read `Outcome:` and `Repair:` from the inline report, or pass `output` for a copy. See [Scheduled verification map maintenance](#scheduled-verification-map-maintenance). |
 | `review-change` | Pass `base`, the final `verification` report, `issue`, any `contracts` and the optional `verification-map`, which the Standards axis treats as a standard. Set separate `output` and `coverage` paths and save them with the reviewed SHA. |
 
@@ -48,6 +48,106 @@ bindings and behaves as before.
 An unavailable repo ends the call `done`, with an `Effect:`: decide whether a missing target stops
 the stage (`blocks implementation`), and treat a missing dependency (`evidence gap`) as missing
 evidence, not a failure.
+
+### Building across repos
+
+Every target gets its own branch and worktree, and its own build and checks there. The home repo is
+never a stand-in: its checkout keeps its branch and its own `Checks:` never run for a target.
+
+| Layout | Targets | Commands from | Commands run in | Handoff |
+| --- | --- | --- | --- | --- |
+| Standalone repo | The repo | Its `Checks:` line | Its checkout | The scripted report |
+| Monorepo with several applications | The repo | Its `Checks:` line, covering each application | The repo root | The scripted report |
+| Home repo, one linked code repo | That repo | Its `Commands:` in the bindings | That repo's worktree | One changed repo, plus unchanged dependencies |
+| Home repo, several linked code repos | Each changed repo | Each repo's `Commands:` | Each repo's own worktree | Every changed repo, plus unchanged dependencies |
+
+1. **Bind the targets.** The local flow runs `implement-issue`'s `scripts/targets.mjs prepare` with
+   the bindings, the issue (for its `## Repository scope`) and the branch name. It refuses when a role
+   differs from the issue's scope or a target is unavailable. Otherwise it creates or reuses one worktree
+   per target from that repo's default branch: inside a bare-clone container, or beside a plain clone in
+   `<clone>.worktrees/<branch>`, so the clone itself keeps its branch. Fetch each target first. `--repo <name>` prepares one target, so your runner can
+   give each independent target its own worker. Your runner may create the worktrees itself instead.
+2. **Build each target.** Call `build-issue` with `checkout` set to the target's worktree, `repo`, the
+   target's `checks`, and `standards` and `adrs` holding the factory repo's shared ones plus the
+   target's own. A linked repo needs no katana block: the commands come from the bindings. Build a
+   target that consumes another target's new interface after that target. Build the others at once.
+3. **Check each target.** In the same worker, call `verify-change` with that `checkout`, `repo`,
+   `checks`, any `mutation`, `base` and the build report as `checks-report`. The report stamps
+   `Repo:` and the `Worktree:` where the commands ran.
+4. **Hand off.** Join the reports with `verify-change`'s `scripts/handoff.mjs compose`, listing each
+   changed repo's worktree, base, report and any `mutation` command, and each dependency's checkout or
+   why it is unavailable ([format](#build-handoff-format)).
+   The handoff records each changed repo's base and head, each unchanged revision and every command
+   outcome by repo. Transfer it with the reports. The receiving worker runs `handoff.mjs check`, passing
+   its own checkouts as `--checkout <repo>=<path>`. A failed command, changes left by tooling, a stale
+   report, a report run in another checkout, or a local checkout at another revision rejects it,
+   naming the repo.
+
+#### Build handoff format
+
+```bash
+node <verify-change dir>/scripts/handoff.mjs compose < handoff-input.json > handoff.md
+```
+
+The input names each changed repo's worktree, base ref and report (and its `mutation` command when one
+is configured), and each participating repo the item left unchanged, by checkout or by why it is
+unavailable:
+
+```json
+{
+  "item": "SHOP-12",
+  "changed": [{ "repo": "shop-web", "worktree": "/abs/shop-web/feat-x", "base": "origin/main", "report": "/abs/run/shop-web/checks-0.md" }],
+  "unchanged": [{ "repo": "payments", "checkout": "/abs/payments" }, { "repo": "ledger", "unavailable": "not on disk" }]
+}
+```
+
+It reads each worktree as it stands and writes:
+
+```markdown
+# Build handoff
+
+Item: SHOP-12
+Outcome: pass
+
+## Changed repos
+
+| Repo | Base | Head | Status | Mutation | Report |
+|---|---|---|---|---|---|
+| shop-web | <merge-base sha> | <head sha> | pass | not configured | `/abs/run/shop-web/checks-0.md` |
+
+## Unchanged repos
+
+| Repo | Revision |
+|---|---|
+| payments | <head sha> |
+| ledger | unavailable: not on disk |
+
+## Checks
+
+| Repo | Command | Exit | Result |
+|---|---|---|---|
+| shop-web | `npm test` | 0 | pass |
+```
+
+`Status` is `pass` only when the report's `Worktree:` is that worktree, its `Repo:` (when present)
+names the repo, its `Commit:` is the worktree's HEAD, the worktree is clean, `Checks left changes:
+none`, every command passed, and any mutation run completed with the configured command (`fail:
+mutation not run` when a configured one did not). Otherwise it names the first fault:
+`wrong checkout: ran in <path>`, `stale: report at <sha>`, `dirty: <files>` or `fail: <commands>`.
+`Outcome: pass` needs every changed repo to pass.
+
+```bash
+node <verify-change dir>/scripts/handoff.mjs check --handoff handoff.md [--checkout <repo>=<path> ...]
+```
+
+Prints `{"outcome":"pass","problems":[]}`, or exits 1 with `"outcome":"reject"` and one
+`{repo, reason}` per fault. Pass each local checkout the worker will use: one at another revision
+than the handoff's head or revision, or with uncommitted changes, is a fault. Paths are local:
+another worker resolves its own checkouts and passes those, keeping only the repo names and SHAs.
+
+`test/implement-issue/targets.spec.js` and `test/verify-change/handoff-across-repos.spec.js` exercise
+these steps with a home repo whose own command must never run, and two code repos with different
+toolchains.
 
 During specification, a `routine` verdict lets `draft-spec` draft through its `design`
 directory without approval. Ask about timing only if the verdict is `significant` and timing
@@ -214,6 +314,8 @@ worker's bindings.
    `build-issue`, then `verify-change` with the build report as `checks-report` and no evidence
    directory. Finish with a clean commit, passing required checks and a completed mutation run
    if configured. Publish the commit and transfer the full HEAD and base SHAs and checks report.
+   Across repos, do this once per target, in parallel where the targets are independent. Then transfer
+   the build handoff and its reports, as in [Building across repos](#building-across-repos).
 2. **Verifier.** Check out the exact transferred SHA in fresh context. Reuse matching scripted
    results and use combined verification without evidence to fill missing or stale results.
    Call `verify-change` in `e2e-only` mode, then `review-change` with that report. Return the

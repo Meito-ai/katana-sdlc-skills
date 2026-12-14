@@ -24,16 +24,20 @@ knowledge-base updates, and report routine choices. Return significant unsettled
 
 - **`issue`** (required): inline text or file path of the issue as it now stands, with any design
   approved for it.
-- **`checks`** (required): the required lint, typecheck, build and test commands, including the single-test-file
-  command for development, as the repo's `Checks:` line gives them. Run the single-file command during development
-  with a test file, not as a parameterless final check.
+- **`checks`** (required): the required lint, typecheck, build and test commands, plus the
+  single-test-file command (run with a file during development, never as a final check).
+- **`checkout`** (optional): the worktree to build in (default: the current repository's root);
+  every git command, edit and check runs there.
+- **`repo`** (optional): the repo's name across repos, stamped as `Repo:`.
+- **`standards`** (optional): paths of the standards that hold here: a factory repo's shared ones,
+  then this repo's own conventions. A local convention wins on local code, a shared decision on a
+  cross-repo contract.
 - **`prd`** (optional): inline text or file path of its epic's PRD.
 - **`design`** (optional): inline text or file path of an approved design not yet in the issue (also
   supplies approved `## Proposed ADRs` when recording ADRs).
 - **`adrs`** (optional): paths of the accepted ADRs.
 - **`adr-conventions`** (optional): path of the file stating where the repo keeps ADRs, their format,
-  statuses and criteria (`AGENTS.md` / `CLAUDE.md` or a knowledge-base doc). Passing it enables step 2
-  (pre-code ADR commits), and any significance criteria it states judge step 3's unsettled choices.
+  statuses and criteria. Passing it enables step 2, and its significance criteria judge step 3.
 - **`approved-adrs`** (optional): inline text or paths of approved ADR drafts to record before code, in
   addition to any approved `## Proposed ADRs` in `design`.
 - **`knowledge-base`** (optional): path of the repo's knowledge base (directory or file). Passing it
@@ -94,20 +98,19 @@ Ends with exactly one result on the last line of its reply.
 
 Check in order, ending at the first failure: missing required input; `output` matching an input path;
 malformed `decisions`; `tdd` or `diagnosing-bugs` not deployed; `git status --porcelain` listing
-anything apart from paths passed to the skill.
+anything apart from passed paths.
 
 ### 2. Record ADRs (optional)
 
-Run only when `adr-conventions` was passed; skip any ADR already committed on the branch when resuming.
+Run only with `adr-conventions`; when resuming, skip any ADR already committed on the branch.
 
 1. Read `adr-conventions`. If the repo keeps no ADRs, skip this step and report `ADRs: none`.
 2. Write each approved draft in `approved-adrs` (and any approved `## Proposed ADRs` in `design`) in the
    repo's format and directory with status accepted. Leave existing accepted ADRs unchanged; a new ADR
    supersedes an older one.
-3. With `prd`, also record an accepted ADR for each implementation decision of significant impact that
-   the issue implements and no ADR records yet (a backfill). Judge significant impact by
-   `adr-conventions`, else Spotify's rule: a new pattern, library or module boundary, a reversal of an
-   accepted ADR, or a backfill of an accepted decision no ADR records yet.
+3. With `prd`, also backfill an accepted ADR for each significant decision the issue implements that
+   no ADR records yet, judged by `adr-conventions`, else Spotify's rule: a new pattern, library or
+   module boundary, or a reversal of an accepted ADR.
 4. If any ADR files were written, stage them by name (`git add <path>`) and make one distinct commit:
    `docs: record ADRs for <issue>`.
 
@@ -126,7 +129,7 @@ test that passes today and must keep passing. Then:
   agreed, so `tdd` starts without asking for them.
 
 Whenever `tdd` or `diagnosing-bugs` raises a question, resolve it from the inputs (`issue`, `design`,
-`prd`, `adrs` and `decisions`, where the last line for a question holds). When the build needs a seam or
+`prd`, `adrs`, `standards` and `decisions`, where the last line for a question holds). When the build needs a seam or
 other choice they don't settle, judge it by [significance.md](significance.md).
 
 - **Routine**: decide it, following its prior art, and keep building. Record it in the commit that
@@ -136,9 +139,8 @@ other choice they don't settle, judge it by [significance.md](significance.md).
 
 Run typecheck and single test files as you go. Commit in small steps, staging files by name.
 
-Done when every criterion except `Repo DoD` passes a test at its seam, the repo's definition of done
-holds (on a shared integration branch, excluding what the issue defers to the final integrate-and-verify
-ticket).
+Done when every criterion except `Repo DoD` passes a test at its seam and the repo's definition of done
+holds (on a shared integration branch, except what the issue defers to the final integration ticket).
 
 ### 4. Update docs and the verification pack (optional)
 
@@ -146,8 +148,7 @@ Run only when `knowledge-base` or `verification-map` was passed. Read the commit
 (`git diff <base>...HEAD`, using the repo's default branch when `base` is absent).
 
 With `knowledge-base`, update each existing doc in it whose contract, concept or procedure the change
-altered so it describes the built code (a renamed glossary term, a changed interface, a new procedure
-step). Leave accurate docs and the pack's files alone; architectural decisions belong in ADRs. If any
+altered so it describes the built code. Leave accurate docs and the pack's files alone; architectural decisions belong in ADRs. If any
 docs changed, stage them by name and make a distinct commit: `docs: update <docs> for <the change>`.
 
 With `verification-map`, update the pack per [pack-updates.md](pack-updates.md) (its shape:
@@ -158,10 +159,7 @@ With `verification-map`, update the pack per [pack-updates.md](pack-updates.md) 
 Require a clean working tree apart from the passed ports. Run every required command on this final
 HEAD, including the full suite. If a check fails, fix it within scope, commit, and check the new HEAD.
 End `blocked: checks fail: <check>` for an unresolved failure. Confirm HEAD and the tree still match
-before returning the report.
-
-Return the [build report](#build-report) inline and end `done`, or write it to `output` and end
-`done: <output>`.
+before returning the [build report](#build-report) per Results.
 
 ## Build report
 
@@ -173,5 +171,6 @@ Return the [build report](#build-report) inline and end `done`, or write it to `
 - **Commits**: each commit with short sha and subject.
 - **Docs**: each doc and pack file updated or added (path, what changed, commit), `none`, or
   `skipped` (when neither `knowledge-base` nor `verification-map` was passed).
-Write `Commit: <full SHA>` above the sections. End with `## Checks`, a Command / Exit / Result
+Write `Commit: <full SHA>`, then `Repo: <repo>` when passed and `Worktree: <checkout path>`, above
+the sections. End with `## Checks`, a Command / Exit / Result
 table with backticked commands, escaped pipes and `0 | pass` results, then `Checks left changes: none`.
