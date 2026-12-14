@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -264,6 +264,42 @@ describe('login shells keep the simulated CLIs first', () => {
       }
     } finally {
       rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+// A trial's agent may leave a service it started running (an aborted teardown, a timeout). Cleanup
+// stops every process still working inside the trial's workspace, so the next trial never meets it.
+describe('workspace cleanup stops processes left inside the workspace', () => {
+  test('a background process whose cwd is in the workspace is gone after cleanup; one outside it survives', async () => {
+    const scenario = { id: 'x/leftover', skill: 'triage-request', setup: () => ({ prompt: 'p', context: {} }) };
+    const ws = prepareScenarioWorkspace(scenario, { repoRoot: REPO_ROOT });
+    const outsideDir = mkdtempSync(join(tmpdir(), 'katana-outside-'));
+    const sleeper = (cwd) => {
+      const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { cwd, detached: true, stdio: 'ignore' });
+      child.unref();
+      return child.pid;
+    };
+    const alive = (pid) => {
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const inside = sleeper(ws.workDir);
+    const outside = sleeper(outsideDir);
+    try {
+      await new Promise((r) => setTimeout(r, 200));
+      ws.cleanup();
+      const deadline = Date.now() + 3000;
+      while (alive(inside) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50));
+      assert.equal(alive(inside), false, 'the leftover process inside the workspace was stopped');
+      assert.equal(alive(outside), true, 'a process outside the workspace is left alone');
+    } finally {
+      for (const pid of [inside, outside]) if (alive(pid)) process.kill(pid, 'SIGKILL');
+      rmSync(outsideDir, { recursive: true, force: true });
     }
   });
 });

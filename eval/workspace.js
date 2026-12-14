@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
   chmodSync,
   copyFileSync,
@@ -8,11 +8,64 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
+
+/** The process IDs whose working directory is `dir` or inside it, other than this process. */
+export function processesUnder(dir) {
+  let root;
+  try {
+    root = realpathSync(dir);
+  } catch {
+    return [];
+  }
+  const inside = (cwd) => cwd === root || cwd.startsWith(root + sep);
+  const pids = [];
+  if (existsSync('/proc/self/cwd')) {
+    for (const name of readdirSync('/proc')) {
+      if (!/^\d+$/.test(name)) continue;
+      try {
+        if (inside(readlinkSync(`/proc/${name}/cwd`))) pids.push(Number(name));
+      } catch {}
+    }
+  } else {
+    // lsof -F prints `p<pid>` then `n<path>` for each process's working directory.
+    const res = spawnSync('lsof', ['-d', 'cwd', '-F', 'pn'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    let pid = null;
+    for (const line of (res.stdout ?? '').split('\n')) {
+      if (line.startsWith('p')) pid = Number(line.slice(1));
+      else if (line.startsWith('n') && pid !== null && inside(line.slice(1))) pids.push(pid);
+    }
+  }
+  return [...new Set(pids)].filter((pid) => pid !== process.pid);
+}
+
+/** Stops every process left running inside `dir`: SIGTERM, then SIGKILL for any still alive after a second. */
+export function stopProcessesUnder(dir) {
+  const pids = processesUnder(dir);
+  const signal = (pid, sig) => {
+    try {
+      process.kill(pid, sig);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  for (const pid of pids) signal(pid, 'SIGTERM');
+  const deadline = Date.now() + 1000;
+  let alive = pids.filter((pid) => signal(pid, 0));
+  while (alive.length > 0 && Date.now() < deadline) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    alive = alive.filter((pid) => signal(pid, 0));
+  }
+  for (const pid of alive) signal(pid, 'SIGKILL');
+  return pids;
+}
 
 /** Generates a transparent ESM wrapper that forwards stdin/stdout/stderr and logs CLI invocations to JSONL. */
 function buildTracingWrapper({ scriptName, realScriptPath, traceFile }) {
@@ -280,6 +333,8 @@ export function prepareScenarioWorkspace(scenario, { repoRoot, keepTemp = false 
   });
 
   const cleanup = () => {
+    // A service the agent left running would meet the next trial; stop it even when keeping the files.
+    stopProcessesUnder(runDir);
     if (!keepTemp) rmSync(runDir, { recursive: true, force: true });
   };
 

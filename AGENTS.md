@@ -451,7 +451,9 @@ Testing splits into two seams:
   `~/.zshrc`, so a login shell keeps the simulated `gh` and `glab` ahead of any real, signed-out
   ones. A scenario declares any environment its fixture needs (`env`, such as the fixture service's
   `ORDERS_API_TOKEN`) and a longer `timeoutMs` when it fans out many sub-agents; a larger
-  `--timeout` still wins.
+  `--timeout` still wins. Workspace cleanup stops any process still running inside the trial's
+  directory, and the fixture service stops itself once its data directory is gone or after ten idle
+  minutes, so no trial meets another's leftover service.
 - **Optional environment variables / CLI flags:**
   - `--plan` / `--dry-run`: model-free execution plan (selection reasons, reused evidence, fresh trials
     by model, estimated cost, remaining budgets).

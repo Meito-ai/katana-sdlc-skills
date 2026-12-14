@@ -89,12 +89,18 @@ function handle(req) {
 writeFileSync(join(dataDir, 'service.pid'), String(process.pid), 'utf8');
 writeFileSync(join(dataDir, 'service.ready'), 'ready\\n', 'utf8');
 
+// Never outlive the run that started it: stop when the data directory is gone or after an idle spell.
+const idleMs = Number(process.env.FIXTURE_IDLE_MS) || 600000;
+let lastRequest = Date.now();
+
 const timer = setInterval(() => {
+  if (!existsSync(dataDir) || Date.now() - lastRequest > idleMs) stop();
   if (!existsSync(ipcDir)) return;
   for (const name of readdirSync(ipcDir)) {
     if (!name.endsWith('.req.json')) continue;
     const reqFile = join(ipcDir, name);
     const id = name.slice(0, -'.req.json'.length);
+    lastRequest = Date.now();
     try {
       const req = JSON.parse(readFileSync(reqFile, 'utf8'));
       rmSync(reqFile, { force: true });
@@ -108,10 +114,10 @@ const timer = setInterval(() => {
   }
 }, 5);
 
-const stop = () => {
+function stop() {
   clearInterval(timer);
   process.exit(0);
-};
+}
 process.on('SIGTERM', stop);
 process.on('SIGINT', stop);
 `,
