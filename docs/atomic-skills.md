@@ -283,7 +283,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   at `^1.3.2`. Adapted from `implement` in `mattpocock/skills` (MIT).
 
 ## [`verify-change`](../src/skills/sdlc/atomic/verify-change)
-<!-- stamp: abf98c93ec3b -->
+<!-- stamp: 108c295c9fcc -->
 
 - **Inputs** · `mode` defaults to `combined`. It requires the host's `Checks:`, or `checks` (inline or
   a file) that win over it, and runs any configured `Mutation:` or `mutation` input. `checkout` names the

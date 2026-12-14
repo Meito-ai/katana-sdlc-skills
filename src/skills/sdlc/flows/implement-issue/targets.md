@@ -48,9 +48,11 @@ For each changed target, run `verify-change` with `checkout=<worktree>`, `repo`,
 (when found), `base=<baseSha>`, `checks-report=<run>/<repo>/build-0.md`,
 `output=<run>/<repo>/checks-0.md`, and no `verification-map` or evidence. Independent targets may run at once.
 
-Then compose the build handoff per `verify-change`'s `handoff.md`: `item` the issue key, each changed
-target with its `worktree`, `baseSha` as `base`, its checks report and its `mutation` command when it
-has one, and each `dependency` in `workspace` as unchanged, by its checkout or its `Available` reason.
+Then compose the build handoff: pipe
+`{item, changed: [{repo, worktree, base, report, mutation?}], unchanged: [{repo, checkout} | {repo, unavailable}]}`
+to `node <verify-change dir>/scripts/handoff.mjs compose`, with `item` the issue key, each changed
+target with `baseSha` as `base`, its checks report and its `mutation` command when it has one, and
+each `dependency` in `workspace` as unchanged, by its checkout or its `Available` reason.
 Write it to `<run>/handoff-0.md` and run
 `node <verify-change dir>/scripts/handoff.mjs check --handoff <run>/handoff-0.md --checkout <repo>=<path>`,
 with one `--checkout` per target worktree and available dependency checkout. On a reject,

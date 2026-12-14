@@ -2,7 +2,7 @@
 
 Resolve `git merge-base <base> HEAD`. From `git diff --name-only <base>...HEAD` get the changed code
 and substitute its shell-quoted paths for `{files}` in the `mutation` input, else the configured
-`Mutation:` command, or append them if there is no placeholder. Run it from the root of `checkout`.
+`Mutation:` command, or append them if there is no placeholder. Run it from `checkout`.
 
 Reuse the input report's mutation result (including a failed run) only when its HEAD stamp and
 `Checks left changes: none` match, both `Mutation command:` and `Mutation base:` match exactly,

@@ -41,13 +41,9 @@ Write a report for one committed change. The report records outcomes for the cal
   `<name>@<revision>: <path>` line per code repo a product map spans
   ([pack-contract.md](pack-contract.md#product-maps)). Each is run at exactly that revision from a
   worktree of its own; a repository the map lists with no line is unavailable, and its cases are gaps.
-- **`checkout`** (optional): path of the worktree to verify; default the current repository's root.
-  Every git command, check and the katana block read run there, never in the caller's directory.
-- **`repo`** (optional): the repo's name in a multi-repo work item, stamped as `Repo:`.
-- **`checks`** (optional): inline text or file path with the required commands; wins over the
-  `Checks:` line, so a repo with no katana block can be checked.
-- **`mutation`** (optional): inline text or file path with the mutation command; wins over the
-  `Mutation:` line.
+- **`checkout`**, **`repo`**, **`checks`**, **`mutation`** (optional): the worktree where every git
+  command, check and katana-block read runs (default: this repository's root); the name stamped as
+  `Repo:`; inline or file commands that win over `Checks:` and `Mutation:`.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
@@ -132,7 +128,7 @@ Commit: <full sha of HEAD>
 Branch: <branch name, or detached>
 Base:   <base ref>
 Repo: <repo, only when passed>
-Worktree: <absolute path where the commands ran>
+Worktree: <absolute path of checkout>
 
 ## Checks
 | Command | Exit | Result |
@@ -167,6 +163,5 @@ pack header, single-table `## Evidence`, and row traceability rules in [evidence
 Without a pack, keep the no-pack report format unchanged.
 
 Write one command per row, escape literal pipes as `\|`, and omit the failures subsection when empty.
-Across repos, the caller joins the reports into one build handoff per [handoff.md](handoff.md).
 Without configured mutation use `Surviving mutants: not recorded`. With failed mutation execution
 record the exit code and diagnostic in its section. Use the full commit stamp above all results.

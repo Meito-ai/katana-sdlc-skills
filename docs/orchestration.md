@@ -76,12 +76,74 @@ never a stand-in: its checkout keeps its branch and its own `Checks:` never run 
    `Repo:` and the `Worktree:` where the commands ran.
 4. **Hand off.** Join the reports with `verify-change`'s `scripts/handoff.mjs compose`, listing each
    changed repo's worktree, base, report and any `mutation` command, and each dependency's checkout or
-   why it is unavailable.
+   why it is unavailable ([format](#build-handoff-format)).
    The handoff records each changed repo's base and head, each unchanged revision and every command
    outcome by repo. Transfer it with the reports. The receiving worker runs `handoff.mjs check`, passing
    its own checkouts as `--checkout <repo>=<path>`. A failed command, changes left by tooling, a stale
    report, a report run in another checkout, or a local checkout at another revision rejects it,
    naming the repo.
+
+#### Build handoff format
+
+```bash
+node <verify-change dir>/scripts/handoff.mjs compose < handoff-input.json > handoff.md
+```
+
+The input names each changed repo's worktree, base ref and report (and its `mutation` command when one
+is configured), and each participating repo the item left unchanged, by checkout or by why it is
+unavailable:
+
+```json
+{
+  "item": "SHOP-12",
+  "changed": [{ "repo": "shop-web", "worktree": "/abs/shop-web/feat-x", "base": "origin/main", "report": "/abs/run/shop-web/checks-0.md" }],
+  "unchanged": [{ "repo": "payments", "checkout": "/abs/payments" }, { "repo": "ledger", "unavailable": "not on disk" }]
+}
+```
+
+It reads each worktree as it stands and writes:
+
+```markdown
+# Build handoff
+
+Item: SHOP-12
+Outcome: pass
+
+## Changed repos
+
+| Repo | Base | Head | Status | Mutation | Report |
+|---|---|---|---|---|---|
+| shop-web | <merge-base sha> | <head sha> | pass | not configured | `/abs/run/shop-web/checks-0.md` |
+
+## Unchanged repos
+
+| Repo | Revision |
+|---|---|
+| payments | <head sha> |
+| ledger | unavailable: not on disk |
+
+## Checks
+
+| Repo | Command | Exit | Result |
+|---|---|---|---|
+| shop-web | `npm test` | 0 | pass |
+```
+
+`Status` is `pass` only when the report's `Worktree:` is that worktree, its `Repo:` (when present)
+names the repo, its `Commit:` is the worktree's HEAD, the worktree is clean, `Checks left changes:
+none`, every command passed, and any mutation run completed with the configured command (`fail:
+mutation not run` when a configured one did not). Otherwise it names the first fault:
+`wrong checkout: ran in <path>`, `stale: report at <sha>`, `dirty: <files>` or `fail: <commands>`.
+`Outcome: pass` needs every changed repo to pass.
+
+```bash
+node <verify-change dir>/scripts/handoff.mjs check --handoff handoff.md [--checkout <repo>=<path> ...]
+```
+
+Prints `{"outcome":"pass","problems":[]}`, or exits 1 with `"outcome":"reject"` and one
+`{repo, reason}` per fault. Pass each local checkout the worker will use: one at another revision
+than the handoff's head or revision, or with uncommitted changes, is a fault. Paths are local:
+another worker resolves its own checkouts and passes those, keeping only the repo names and SHAs.
 
 `test/implement-issue/targets.spec.js` and `test/verify-change/handoff-across-repos.spec.js` exercise
 these steps with a home repo whose own command must never run, and two code repos with different

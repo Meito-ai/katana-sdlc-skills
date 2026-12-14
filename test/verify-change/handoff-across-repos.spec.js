@@ -7,6 +7,7 @@ import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { commit, git, runChecks, teamFolder, writeFiles } from '../helpers/team-fixture.js';
+import { REPO_ROOT } from '../helpers/skills.js';
 
 const SCRIPTS = new URL('../../src/skills/sdlc/atomic/verify-change/scripts/', import.meta.url);
 const HANDOFF = fileURLToPath(new URL('handoff.mjs', SCRIPTS));
@@ -254,11 +255,12 @@ describe('check-plan.mjs --repo: a report from another repo is never reused', ()
   });
 });
 
-describe('handoff.md documents the format handoff.mjs writes and reads', () => {
+describe('the runner guide documents the format handoff.mjs writes and reads', () => {
   test('the documented example parses, with the same tables compose writes', async () => {
     const { parseHandoff } = await import(new URL('handoff.mjs', SCRIPTS).href);
-    const doc = readFileSync(new URL('../handoff.md', SCRIPTS), 'utf8');
-    const example = /```markdown\n([\s\S]*?)\n```/.exec(doc)[1];
+    const doc = readFileSync(join(REPO_ROOT, 'docs/orchestration.md'), 'utf8');
+    const section = doc.split('#### Build handoff format\n')[1];
+    const example = /```markdown\n([\s\S]*?)\n```/.exec(section)[1];
     const parsed = parseHandoff(example);
     assert.equal(parsed.outcome, 'pass');
     assert.deepEqual(parsed.changed.map((row) => [row.repo, row.status, row.mutation]), [['shop-web', 'pass', 'not configured']]);
@@ -281,7 +283,7 @@ describe('build and check reports carry the stamps the handoff reads (AC5)', () 
     assert.match(template, /^Worktree: /m);
     for (const name of ['verify-change', 'build-issue']) {
       const inputs = skill(name).split(/^## /m).find((section) => section.startsWith('Inputs\n'));
-      for (const input of ['checkout', 'repo']) assert.match(inputs, new RegExp(`^- \\*\\*\`${input}\`\\*\\* \\(optional\\)`, 'm'), `${name}: ${input}`);
+      for (const input of ['checkout', 'repo']) assert.match(inputs, new RegExp(`^- (\\*\\*\`\\w+\`\\*\\*, )*\\*\\*\`${input}\`\\*\\*(, \\*\\*\`\\w+\`\\*\\*)* \\(optional\\)`, 'm'), `${name}: ${input}`);
     }
     assert.match(skill('build-issue'), /`Worktree: <checkout path>`/);
   });
