@@ -1,5 +1,78 @@
 # katana-sdlc-skills
 
+## 0.17.0
+
+### Minor Changes
+
+- [#121](https://github.com/Meito-ai/katana-sdlc-skills/pull/121) - `create-verification-map` and `maintain-verification-map` now keep one product map in the factory repo, instead of a pack in each child repo:
+  
+  - `create-verification-map`, run from a factory repo, drafts one map across the child repos the product runs from, in the factory repo's own `docs/verification`. It pins each child at the full revision of its fetched default branch and proves the map at those revisions. On your approval it commits the map and its `Verification:` line on the factory repo's current branch. Children get no commit, branch or katana block. It now needs `resolve-workspace` in a factory repo: rerun `/setup-katana-skills` to install it.
+  - `maintain-verification-map` drops the `repo`, `ref` and `branch` inputs. Run it on a clean checkout of the factory repo's branch: it pins each child the map lists (or takes `participants`), reads their code at those revisions, sweeps their churn and lands a repair in the factory repo. A caller that passed `repo` for a child now audits the factory repo's map instead.
+  - A product map's `README.md` lists its code repos under `## Repositories` and qualifies source paths and shared dependencies as `<repo>:<path>`; the index checker reports a qualifier naming no listed repo and an unqualified path.
+  
+  Existing packs in child repos are left where they are and still work when the skills run inside that child.
+
+### Patch Changes
+
+- [#122](https://github.com/Meito-ai/katana-sdlc-skills/pull/122) - `implement-issue` now builds one work item across several code repos when you run it in a factory repo. Each target repo gets its own branch and worktree (a plain clone gets a linked one beside it, so your clone keeps its branch), and its own build and checks there, with the commands `resolve-workspace` found for it. The factory repo keeps its branch and never runs its own `Checks:` for a target. The run stops with a build handoff: each changed repo's base and head, each unchanged dependency's revision, and every check result by repo. In a single repo nothing changes.
+  
+  - `implement-issue` stops before any branch when a target repo is unavailable or a repo's role differs from the issue's `## Repository scope`. Its `scripts/targets.mjs` binds the targets, and `--repo` prepares one target alone, so a runner can schedule each target separately.
+  - `build-issue` takes optional `checkout`, `repo` and `standards`, so it can build in another repo's worktree under both the shared standards and that repo's own.
+  - `verify-change` takes optional `checkout`, `repo`, `checks` and `mutation`, so it can check a repo that has no katana block. Its report now stamps `Worktree:`, and `Repo:` when given. Its `scripts/handoff.mjs` joins the per-repo reports into the build handoff and rejects one that proves no clean passing build, naming the repo.
+  
+  Linked code repos need no Katana install. No action is needed.
+
+- [#123](https://github.com/Meito-ai/katana-sdlc-skills/pull/123) - `implement-issue` now updates the factory repo's product map and verifies the combined product when one work item spans several code repos:
+  
+  - After every target repo's checks pass, it updates the map once, against all their diffs together, in a map-only commit on the item's branch in the factory repo. When no mapped feature changed, the factory repo gets no commit and no branch.
+  - A fresh sub-agent then verifies the combined product at exactly the handed-off revisions, as an independent worker would. A journey that fails across repos blocks publication even when every repo passed its own checks, and an unavailable dependency becomes a named evidence gap.
+  - `build-issue` takes an optional `code-diffs` input for this map-only run. Its new `scripts/code-diffs.mjs` qualifies each changed file as `<repo>:<path>` and lists the map features those files touch.
+  - `verify-change` takes an optional `handoff` for an integrated `e2e-only` run from a factory checkout at the map's candidate. It compares the map at its own base and candidate, selects journeys from both versions by every repo's diff, and pins each repo at its handed-off revision. Its report lists each tested revision. On a recheck it reruns the journeys whose code, dependency or map revisions changed.
+  - `verify-change`'s `scripts/handoff.mjs` adds the map's base and candidate to the build handoff. Its new `resolve` command checks a handoff against another worker's own checkouts and commands, then prints the `participants` lines for that worker.
+  
+  Single-repo runs are unchanged. No action is needed.
+
+- [#124](https://github.com/Meito-ai/katana-sdlc-skills/pull/124) - `implement-issue` now takes a work item that spans several code repos all the way to linked draft PRs, run from the factory repo:
+  
+  - A fresh reviewer checks each changed repo against the shared standards and that repo's own conventions, then reviews all the diffs together, including every shared contract at the tested revisions. Each finding names the repo it belongs to and the revision it was reviewed at.
+  - Fixes go to the repo that owns each failure. All repos share one budget of three fix cycles, kept across sessions. A failure left in any repo withholds every PR of the item.
+  - It opens one draft PR per changed repo, plus a factory repo PR only when the product map changed. Each PR lists its sibling PRs, the tested revisions and the combined outcome, including any evidence gaps. With several PRs, each references the item without closing it. A single PR still closes it as before.
+  
+  The atomic skills gain optional inputs for this, and single-repo calls are unchanged:
+  
+  - `review-change` takes `handoff`, `participants` and `workspace`. Across repos only, its ledger adds `Repo:` and `Revision:` to each finding, and it checks that the integrated report tested every repo at its handed-off head.
+  - `address-findings` takes `repo` and `checkout` to fix one owning repo's findings, from a checkout at or after the reviewed revision.
+  - `open-pr` takes `checkout` and `related`. `visual-pr` takes `checkout`, and its CLI takes `--checkout`.
+  - `issue-tracker`'s **PR link** gives non-closing link text for each tracker.
+  
+  No action is needed.
+
+- [#119](https://github.com/Meito-ai/katana-sdlc-skills/pull/119) - `intake`, `bug-intake`, `build-up-spec`, `tech-design`, `slice-spec` and `implement-issue` now keep a work item's repository scope from intake to pickup when you run them in a factory repo, one whose `AGENTS.md` carries the `<!-- factory-repo:start -->` block. There they run `resolve-workspace` and pass its bindings on as `workspace`. In a single repo nothing changes: the flows need no `resolve-workspace`, ask nothing new and add no section to your items.
+  
+  To use it in a factory repo, rerun `/setup-katana-skills` there: it installs `resolve-workspace` with the flows. Until you do, the flows stop and name it.
+  
+  - `survey-area`, `reproduce-bug` and `draft-design` take an optional `workspace`: the bindings `resolve-workspace` returns, or ones you write in its format. `survey-area` reads each target and dependency repo at its checkout and returns a `## Repository scope` table with each repo's role, evidence and ADRs. `reproduce-bug` runs in the repo where the reported path starts, and only there, and names it on line 2 (`Repository: <name>`). `draft-design` qualifies interfaces and coupling by repo.
+  - `draft-spec` keeps `## Repository scope` in the epic PRD and each issue. `draft-slices` names each slice's repos on a `**Repos**` line.
+  - A repo the item might newly change is a decision, not a fact. An interactive flow asks you. `intake` and `bug-intake` record their recommendation as provisional, and `build-up-spec`, `slice-spec` and the bug inquiry put it to you before anything is published.
+  - At pickup, before it chooses a branch, `implement-issue` stops when a target repo is unavailable, checks the issue's scope against its epic PRD with `scripts/scope.mjs`, adds a newly found dependency to the issue, and takes a new or dropped target to the design gate.
+
+- [#124](https://github.com/Meito-ai/katana-sdlc-skills/pull/124) - `reproduce-bug` now states that nothing may precede the `Reproduction:` line of its reply, so a caller always reads the outcome from line 1.
+
+- [#119](https://github.com/Meito-ai/katana-sdlc-skills/pull/119) - `resolve-workspace` is a new atomic skill. Run from a factory repo, or from a single repo, it maps the repos a work item spans and returns workspace bindings inline, or also to an `output` path:
+  
+  - each repo's role (`home`, `target`, `dependency` or `unrelated`) with its evidence, taken from the item, a recorded `## Repository scope`, the code, the registry or the verification map;
+  - where each repo is checked out on this machine: the worktree on its default branch, in a bare-clone container or a plain clone alike, else that branch's committed files;
+  - the factory repo's shared knowledge base, standards, ADRs and map, and each repo's own instructions, standards, ADRs and commands, each command with its source;
+  - an unavailable repo's effect: `blocks implementation` for a target, `evidence gap` for a dependency, `none` for an unrelated repo.
+  
+  A linked repo needs no Katana install. When the evidence leaves a repo's role open, it ends `decision needed` with one question. An orchestrator can skip it and pass bindings it writes itself; the format is in the skill's `bindings.md`.
+
+- [#119](https://github.com/Meito-ai/katana-sdlc-skills/pull/119) - `setup-factory-repo` now recognises the factory repo by its `<!-- factory-repo:start -->` block, whatever its folder is called; a name such as `acme-factory` only flags a candidate to adopt. A rerun pre-selects the repos recorded in both the block and its area files, and matches a bare-clone container by its remote. Nothing to do: rerun it as before.
+
+- [#119](https://github.com/Meito-ai/katana-sdlc-skills/pull/119) - `setup-katana-skills`, run in a factory repo, now lists the linked repos with their layout and checkout, points you to `/clone-code-repos` for missing ones, leaves the checks to each linked repo, and installs `resolve-workspace` with the planning and implementation flows. Rerun `/setup-katana-skills` in your factory repo to pick it up. In a single repo it offers nothing new.
+
+- [#121](https://github.com/Meito-ai/katana-sdlc-skills/pull/121) - `verify-change` takes an optional `participants` input in `features-only` mode: one `<name>@<revision>: <path>` line per code repo a product map spans. It runs each from a worktree of its own at exactly that revision, names the map revision and every participating code revision in the report, records a case that needs an unavailable repo as a gap naming that repo, and removes the worktrees at teardown. Single-repo packs need nothing new.
+
 ## 0.16.5
 
 ### Patch Changes
