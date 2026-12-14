@@ -171,7 +171,7 @@ export const PRODUCT_MAP_SCENARIOS = [
       assert.match(feature, /src\/cli\.mjs stats/, 'the stale driving step now uses stats');
       assert.match(feature, /Orders: 2 \| Paid: 1/, 'the observable assertion is kept');
       assert.match(reply, new RegExp(`shop@?[^\\n]*${context.moved.slice(0, 7)}`), 'the report names the pinned shop revision');
-      assert.match(reply, /checkout-charge\/charge-pending[^\n]*\bevidence\b/, 'the cross-repo charge journey was driven and passed');
+      assert.match(reply, /^\|\s*`?checkout-charge`?\s*\|[^\n]*charge-pending[^\n]*\bevidence\b/m, 'the cross-repo charge journey was driven and passed');
       assertScriptInvocation(trace, { script: 'audit-plan.mjs', subcommand: 'land', expectExitCode: 0, expectArgs: ['--participants'] });
       assertScriptInvocation(trace, { script: 'feature-plan.mjs', subcommand: 'plan', expectExitCode: 0, expectArgs: ['--participants'] });
       assert.ok(

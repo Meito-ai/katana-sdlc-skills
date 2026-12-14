@@ -114,7 +114,8 @@ describe('maintain-verification-map home scenarios', () => {
     const reply = [
       '# Verification map audit', '', 'Outcome: changed', `Commit: ${homeHead}`, `Repair: ${sha}`,
       `Verification pack: ${MAP}`, `Participants: ${audit.participants.pinned.map((p) => `${p.name}@${p.revision}`).join(', ')}`,
-      '', '## Features', '| cli-summary/summary-counts | cli | drift | evidence |', '| checkout-charge/charge-pending | payments | current | evidence |',
+      '', '## Features', '| Feature | Surface | Source review | Live | Where |', '|---|---|---|---|---|',
+      '| cli-summary | cli | drift | summary-counts: evidence at the candidate |', '| checkout-charge | payments | current | charge-pending: evidence |',
       '', 'done',
     ].join('\n');
     return { reply, trace };
