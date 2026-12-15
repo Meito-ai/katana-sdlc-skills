@@ -195,8 +195,9 @@ numbered inquiry that also offers the go-ahead. A named person can give the go-a
 in a reply on resume) to publish `ready-for-agent` with current behavior marked
 `Unconfirmed (go-ahead: <who>, <date>):` — as long as expected behavior is settled and no
 placeholder remains. During `/implement-issue <id>`, `build-issue` commits a failing
-regression test at the issue's seam as the reproduction before changing production code, and
-pauses for a decision if that test passes before any fix.
+regression test at the issue's seam as the reproduction before changing production code. If
+that test passes before any fix, the implementer decides how to go on by the nearest settled rule,
+and the PR lists that decision.
 If gaps remain, a go-ahead is provisional or from an agent, or the run is unattended, the flow
 records triage notes and `needs-info`: reply (or reply `"go ahead"`) and rerun
 `/bug-intake <id>`, or rerun it once the unreachable system is back. If a PO or Engineer
