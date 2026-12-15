@@ -102,6 +102,8 @@ describe('MEI-307 end-to-end', () => {
     assert.match(report, /failure reason|error/i);
     assert.match(report, /never[^.]*write[^.]*from a (?:successful )?read|read never verifies a write/i);
     assert.match(report, /credential|secret|token/i);
+    // F2: the access check has its own line, with the failing call and its output.
+    assert.match(report, /`## Check`[^.]*fails?[^.]*failing (?:command or )?call and its output/i);
   });
 });
 

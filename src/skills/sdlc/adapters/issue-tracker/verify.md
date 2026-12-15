@@ -58,7 +58,9 @@ its link: closed (it could only be closed) or still open (cleanup failed, with t
 
 ## Report
 
-One row for each of the 12 operations: its status, and the evidence or failure reason.
+Open with the `## Check` call and its result; when it fails, show the failing call and its output, and
+mark the operations `documented, untested`. Then one row for each of the 12 operations: its status,
+and the evidence or failure reason.
 
 | Operation | Status | Evidence |
 |---|---|---|
