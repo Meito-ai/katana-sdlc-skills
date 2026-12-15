@@ -56,7 +56,8 @@ delete. Never edit, label, move or comment on an existing item. Exercise what th
 7. **Move an item**: move the first test item to a katana state `States:` maps. `States: none`, a workflow
    without the mapped state, a transition the workflow does not offer from the item's state, or a test
    item not on the `Board:` Project leaves it `documented, untested`, with the reason. An access error
-   (a missing scope or permission) makes it `failed`.
+   (a missing scope or permission, including an empty transition list for a user who lacks the
+   permission to move items) makes it `failed`.
 
 **PR link** writes only PR text, so it stays `documented, untested`.
 
