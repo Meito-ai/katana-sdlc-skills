@@ -116,7 +116,8 @@ describe('MEI-307 end-to-end', () => {
     // F6 (decided): Move goes to a `States:`-mapped state, as the contract's Move an item takes.
     assert.match(writes, /\*\*Move an item\*\*: move the first test item to a katana state `States:` maps/i);
     // F9 (decided): a move the destination's workflow cannot hold is skipped, as the contract says, and stays untested.
-    assert.match(writes, /`States: none`, or a destination whose workflow lacks the mapped state,[^.]*`documented, untested`, with the reason/i);
+    assert.match(writes, /`States: none`, or any move the adapter skips and reports[^.]*`documented, untested`, with the reason/i);
+    assert.match(writes, /not on the `Board:` Project/);
     const cleanup = section(verify, 'Cleanup');
     assert.match(cleanup, /even (?:after|when)[^.]*fail/i);
     assert.match(cleanup, /delete[^.]*else close/i);

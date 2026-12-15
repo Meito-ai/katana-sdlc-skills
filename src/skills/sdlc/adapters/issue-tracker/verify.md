@@ -53,9 +53,9 @@ delete. Never edit, label, move or comment on an existing item. Exercise what th
    epic outside the destination (such as a group-level one), or no Epic label or type in it, leaves both
    `documented, untested`, with the reason.
 6. **Close as duplicate**: create a second plain test item and close it as a duplicate of the first.
-7. **Move an item**: move the first test item to a katana state `States:` maps. `States: none`, or a
-   destination whose workflow lacks the mapped state, skips the move as the contract says and leaves it
-   `documented, untested`, with the reason.
+7. **Move an item**: move the first test item to a katana state `States:` maps. `States: none`, or any
+   move the adapter skips and reports (a workflow without the mapped state, a test item not on the
+   `Board:` Project, a transition it cannot reach), leaves it `documented, untested`, with the reason.
 
 **PR link** writes only PR text, so it stays `documented, untested`.
 
