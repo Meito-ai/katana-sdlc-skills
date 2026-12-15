@@ -38,10 +38,10 @@ The adapters `issue-tracker` ships, in its directory:
     user picks again or accepts it unverified.
   - **Other**: connect it by `custom.md` in `issue-tracker`'s directory, showing its compatibility
     report. Preview the adapter and its path for the user to confirm, in the step 3 draft or at Apply
-    in focused mode; suggest `docs/agents/trackers/<name>.md`, or any shared or gitignored path.
-    `Tracker:` holds that path; a mandatory gap offers only an inactive draft at that path, and the
-    current lines stay. Offer to run its `## Check` (a skip saves it unverified), then ask `Backlog:`,
-    `Board:` and `States:` from what it discovered.
+    in focused mode; suggest `docs/agents/trackers/<name>.md`, or any shared or gitignored path. A
+    mandatory gap offers only an inactive draft there, and the current lines stay. Otherwise
+    `Tracker:` holds that path: offer to run its `## Check` (skipping saves it unverified), then ask
+    `Backlog:`, `Board:` and `States:` from its discovery.
 - **Board** (the adapter's **Move an item** reads `Board:`). Ask for it apart from the filing target: on
   GitHub, list the owner's Projects (`gh project list --owner <owner> --format json`) and record one as
   `Board: <owner>/<number>`.
@@ -84,7 +84,7 @@ and git ignores the local file.
 
 ## Step 7: report
 
-The tracker, whether its check passed or was accepted unverified, and where the tracker lines live.
+The tracker, whether its check passed, was accepted unverified or left an inactive draft, and where the tracker lines live.
 Then each of `Epic`, `needs-tech-design`, `needs-ui-design`, `needs-info`, `ready-for-agent`, `wontfix`
 and the type labels `product`, `tech`, `compliance` and `bug` that a chosen skill applies and the
 target's labels (the adapter's **Labels**) lack, under the name the repo's label map gives it. Only report them: each skill offers to create its own

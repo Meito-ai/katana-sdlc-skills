@@ -130,6 +130,13 @@ describe('MEI-306 discovery and compatibility', () => {
     assert.match(gap, /`documented, untested`[^.]*unverified setup/i);
     assert.match(otherQuestion, /inactive draft/i);
     assert.match(otherQuestion, /current (?:tracker )?lines stay/i);
+    // F6: the gap branch ends there; only the no-gap branch records `Tracker:`, runs the Check and asks the lines.
+    const [gapBranch, activeBranch = ''] = otherQuestion.split(/\bOtherwise\b/);
+    assert.match(gapBranch, /mandatory gap[^.]*inactive draft/i);
+    assert.doesNotMatch(gapBranch, /`## Check`|`Backlog:`|`Tracker:` holds/);
+    assert.match(activeBranch, /`Tracker:` holds that path/);
+    assert.match(activeBranch, /`## Check`[^.]*`Backlog:`, `Board:` and `States:`/);
+    assert.match(section(trackerMd, 'Step 7: report'), /inactive draft/i);
   });
 });
 
@@ -176,7 +183,7 @@ describe('MEI-306 adapter lifecycle', () => {
     assert.doesNotMatch(otherQuestion, /write it on yes/i);
     assert.match(otherQuestion, /step 3 draft[^.]*Apply/i);
     // F3: an inactive draft also goes to the path the user confirmed.
-    assert.match(otherQuestion, /inactive draft at that path/i);
+    assert.match(otherQuestion, /inactive draft (?:at that path|there)/i);
     assert.match(otherQuestion, /`docs\/agents\/trackers\/<name>\.md`/);
     assert.match(otherQuestion, /shared[^.]*gitignored/i);
     assert.match(otherQuestion, /on (?:the user's )?yes|after (?:the user's )?yes|confirm/i);
@@ -187,7 +194,7 @@ describe('MEI-306 adapter lifecycle', () => {
   test("AC10: verification is optional and the adapter's discovered requirements pick Backlog, Board and States", () => {
     assert.match(otherQuestion, /offer to run its `## Check`/i);
     assert.match(otherQuestion, /skip[^.]*unverified/i);
-    assert.match(otherQuestion, /`Backlog:`, `Board:` and `States:` from (?:what|the workflow) (?:it|the adapter) discovered/i);
+    assert.match(otherQuestion, /`Backlog:`, `Board:` and `States:` from (?:its discovery|what (?:it|the adapter) discovered)/i);
   });
 
   test('AC11: refresh rediscovers, keeps manual edits, lists conflicts, previews the diff and cancel keeps the file', () => {
