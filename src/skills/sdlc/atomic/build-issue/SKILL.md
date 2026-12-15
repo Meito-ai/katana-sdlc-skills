@@ -123,18 +123,18 @@ test that passes today and must keep passing. Then:
   the issue's seam. For a go-ahead bug (`## Current behaviour` headed `Unconfirmed (go-ahead: …):`), the
   failing regression test is the reproduction: write the regression test at the issue's seam and commit it
   while failing before changing production code. If that regression test passes before any fix, discard the
-  uncommitted test so the working tree stays clean, change no production code, and end `decision needed`,
+  uncommitted test, change no production code, and end `decision needed`,
   naming the behaviour it could not reproduce.
-- Run `tdd` at the issue's testing seams for every criterion still failing: those seams are already
-  agreed, so `tdd` starts without asking for them.
+- Run `tdd` at the issue's testing seams for every criterion still failing: those seams are agreed,
+  so `tdd` starts without asking for them.
 
 Whenever `tdd` or `diagnosing-bugs` raises a question, resolve it from the inputs (`issue`, `design`,
-`prd`, `adrs`, `standards` and `decisions`). When the build needs a seam or
-other choice they don't settle, judge it by [significance.md](significance.md).
+`prd`, `adrs`, `standards` and `decisions`). Record an `(implementer)` answer you apply in the commit
+that applies it as a trailer line `Decided: <question> -> <answer> (implementer)`. Judge a seam or
+other choice they don't settle by [significance.md](significance.md).
 
 - **Routine**: decide it, following its prior art, and keep building. Record it in the commit that
-  builds it as a trailer line `Decided: <choice> (prior art: <what it follows>)`, and an `(implementer)`
-  answer in `decisions` as `Decided: <answer> (implementer)`.
+  builds it as a trailer line `Decided: <choice> (prior art: <what it follows>)`.
 - **Significant**, an unsettled question, or a contradiction of an approved decision: end the run with
   `decision needed`.
 

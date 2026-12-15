@@ -83,7 +83,8 @@ describe('MEI-308: implementation decides without asking', () => {
   });
 
   test('AC5: build-issue records an (implementer) answer in a Decided trailer so the PR and a resume see it', () => {
-    assert.match(flat(build), /an `\(implementer\)` answer in `decisions` as `Decided: <answer> \(implementer\)`/);
+    const resolve = flat(/Whenever `tdd` or `diagnosing-bugs` raises a question[^]*?\n\n/.exec(build)?.[0] ?? '');
+    assert.match(resolve, /Record an `\(implementer\)` answer you apply in the commit that applies it as a trailer line `Decided: <question> -> <answer> \(implementer\)`/);
   });
 
   test('AC6: open-pr lists implementer decisions among the settled ones, with their rule, not as questions', () => {
