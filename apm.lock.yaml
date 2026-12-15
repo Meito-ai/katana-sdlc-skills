@@ -543,17 +543,17 @@ dependencies:
     .agents/skills/issue-tracker/trackers/gitlab.md: sha256:9cb50002b07ddd8202524ae39542edbb51639295e380cacab5dc3bb96d0d4e17
     .agents/skills/issue-tracker/trackers/jira.md: sha256:873edb4598e057b0da9a2ac3af513c7ca70dc4a1864cec565bbe8f90d4b109f3
     .agents/skills/issue-tracker/trackers/linear.md: sha256:1f735ef2822f088db1bcf416bde938c22541494367f9ec5bc46aeea45ffaef3d
-    .agents/skills/issue-tracker/verify.md: sha256:c1c52f1bf83c38fb0f80ffcf5df7a6980c06c49c899204d84688c358ea9ebd12
+    .agents/skills/issue-tracker/verify.md: sha256:d79c0dd54fbb42414af45a5be02ee10f9e0865108545dee724d0c8d7104078f0
     .claude/skills/issue-tracker/SKILL.md: sha256:bd21bf0b0dbd0d28a1cee16c2b94129db4011b29553cf58855abc66f5d91c03f
     .claude/skills/issue-tracker/custom.md: sha256:5f91c6eb73e4b7a9427fdc8535889beeb4664a29bf58b102aa9b3599d562f528
     .claude/skills/issue-tracker/trackers/github.md: sha256:8c40130194b2ba477979d11542f79f6e1603672c2c1e47a84e1b2b9392ef7d47
     .claude/skills/issue-tracker/trackers/gitlab.md: sha256:9cb50002b07ddd8202524ae39542edbb51639295e380cacab5dc3bb96d0d4e17
     .claude/skills/issue-tracker/trackers/jira.md: sha256:873edb4598e057b0da9a2ac3af513c7ca70dc4a1864cec565bbe8f90d4b109f3
     .claude/skills/issue-tracker/trackers/linear.md: sha256:1f735ef2822f088db1bcf416bde938c22541494367f9ec5bc46aeea45ffaef3d
-    .claude/skills/issue-tracker/verify.md: sha256:c1c52f1bf83c38fb0f80ffcf5df7a6980c06c49c899204d84688c358ea9ebd12
+    .claude/skills/issue-tracker/verify.md: sha256:d79c0dd54fbb42414af45a5be02ee10f9e0865108545dee724d0c8d7104078f0
   source: local
   local_path: ./src/skills/sdlc/adapters/issue-tracker
-  content_hash: sha256:3df37556ecfbfefaa1979f0576b158b93762a28aa8f0c9cf3c09f71edad02bc5
+  content_hash: sha256:3345a29858d0faebde77ef544231e3c6faa5243b5a19a4a299ec5d28b9b904c4
   is_dev: true
 - repo_url: _local/maintain-verification-map
   name: maintain-verification-map
@@ -2889,7 +2889,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/adapters/issue-tracker
   active_owner: ./src/skills/sdlc/adapters/issue-tracker
-  content_hash: sha256:c1c52f1bf83c38fb0f80ffcf5df7a6980c06c49c899204d84688c358ea9ebd12
+  content_hash: sha256:d79c0dd54fbb42414af45a5be02ee10f9e0865108545dee724d0c8d7104078f0
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/maintain-verification-map
@@ -5409,7 +5409,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/adapters/issue-tracker
   active_owner: ./src/skills/sdlc/adapters/issue-tracker
-  content_hash: sha256:c1c52f1bf83c38fb0f80ffcf5df7a6980c06c49c899204d84688c358ea9ebd12
+  content_hash: sha256:d79c0dd54fbb42414af45a5be02ee10f9e0865108545dee724d0c8d7104078f0
 - kind: project-relative
   target: claude
   value: .claude/skills/maintain-verification-map
