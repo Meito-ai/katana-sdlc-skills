@@ -28,9 +28,9 @@ directory:
 
 - **Keep** (any tracker line exists). Show the current settings, flag each `States:` destination the
   workflow lacks, and recommend keeping them when none is flagged: keeping them writes every line back
-  unchanged, `States: none` included, and asks only the questions below no line answers (such as
-  `Board:`, or `WSJF scope:` for a new `wsjf`). Declining takes the [reconfigure.md](reconfigure.md)
-  actions here; setup then goes on.
+  unchanged, `States: none` included, and skips the questions below except those of a skill picked now
+  and `Board:` when `States:` maps a destination without one. Declining takes the
+  [reconfigure.md](reconfigure.md) actions here; setup then goes on.
 - **Tracker** (no `Tracker:` line exists or is inferred). List every tracker in the tracker table, and
   "other". When a signal points to one, recommend it and lead with it; when none does, list them all
   without a recommendation.
