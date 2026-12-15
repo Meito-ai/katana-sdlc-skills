@@ -71,7 +71,9 @@ and the evidence or failure reason.
 - `failed`: called and failed; give the error and what access it names.
 - `unsupported`: the adapter has neither a native call nor a fallback.
 
-A read never verifies a write: a write operation is `verified` only by its own successful call. Keep
+A read never verifies a write: an operation that writes, Labels and Comment included, is `verified` only
+by its own successful write, so a Read-only run leaves it `documented, untested`, noting the read that
+passed. Keep
 tokens, headers and other credential values out of the evidence. End with the level, the destination
 and the [cleanup](#cleanup) list.
 
