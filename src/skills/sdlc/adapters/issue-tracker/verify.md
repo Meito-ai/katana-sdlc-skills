@@ -40,15 +40,16 @@ Work only in the approved destination, and only on items this run created. Title
 `[katana verification] <date and time>`, with a body saying it is a temporary test item, safe to
 delete. Never edit, label, move or comment on an existing item. Exercise what the adapter supports, in order, keeping each item's link:
 
-1. **Create an item**, then **Fetch** it back. Create it as an epic the way the adapter's `## Epics` says,
-   with an existing epic label or type; with neither in the destination, create a plain item.
+1. **Create an item**: the first test item, a plain one; then **Fetch** it back.
 2. **Update an item**: edit its body.
 3. **Labels**: create the test label `katana-verification`, add it to the first test item, then remove it.
 4. **Comment**: write one, then read it back.
-5. A second test item, created as the first one's child; then **Epic PRD** on the first, and
-   **Frontier**, `verified` only when it returns the child. A plain first item leaves **Epic PRD** and
-   **Frontier** `documented, untested`, with the reason.
-6. **Close as duplicate**: close the second test item as a duplicate of the first.
+5. **Epic PRD** and **Frontier**, only when the adapter's epics are items of the approved destination:
+   create a test epic as its `## Epics` says, with an existing Epic label or epic type, and a test child
+   under it; attach the epic's PRD, then run **Frontier**, `verified` only when it returns the child. An
+   epic outside the destination (such as a group-level one), or no Epic label or type in it, leaves both
+   `documented, untested`, with the reason.
+6. **Close as duplicate**: create a second plain test item and close it as a duplicate of the first.
 7. **Move an item** to a katana state `States:` maps; under `States: none` it stays `documented, untested`.
 
 **PR link** writes only PR text, so it stays `documented, untested`.

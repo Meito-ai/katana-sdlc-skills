@@ -90,10 +90,14 @@ describe('MEI-307 end-to-end', () => {
     assert.match(writes, /approved destination/i);
     assert.match(writes, /only[^.]*(?:items|artifacts) (?:it|this run) created/i);
     assert.match(writes, /never[^.]*existing item/i);
-    // F5 (decided): the first item is an epic per the adapter's `## Epics`, the second its child; Frontier must return it.
-    assert.match(writes, /as an epic the way the adapter's `## Epics` says[^.]*existing epic label or type/i);
+    // F5 (decided): a test epic per the adapter's `## Epics` and its child; Frontier must return the child.
+    assert.match(writes, /test epic as its `## Epics` says[^.]*existing Epic label or epic type/i);
     assert.match(writes, /child[^.]*\*\*Frontier\*\*[^.]*`verified` only when it returns the child/i);
-    assert.match(writes, /plain first item leaves \*\*Epic PRD\*\* and \*\*Frontier\*\* `documented, untested`/i);
+    // F7 (decided): the epic checks stay inside the approved destination; the other writes use plain items.
+    assert.match(writes, /only when the adapter's epics are items of the approved destination/i);
+    assert.match(writes, /outside the destination[^.]*leaves both `documented, untested`/i);
+    assert.match(writes, /\*\*Create an item\*\*: the first test item, a plain one/);
+    assert.match(writes, /\*\*Close as duplicate\*\*: create a second plain test item/);
     assert.doesNotMatch(writes, /child or blocker/i);
     // F4: End-to-end calls Labels' own write, creating a test label it cleans up.
     assert.match(writes, /\*\*Labels\*\*: create the test label `katana-verification`/);
