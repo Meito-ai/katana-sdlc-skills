@@ -40,13 +40,16 @@ Work only in the approved destination, and only on items this run created. Title
 delete. Never edit, label, move or comment on an existing item, and create no label: apply an existing
 one to a test item. Exercise what the adapter supports, in order, keeping each item's link:
 
-1. **Create an item**, then **Fetch** it back.
+1. **Create an item**, then **Fetch** it back. Create it as an epic the way the adapter's `## Epics` says,
+   with an existing epic label or type; with neither in the destination, create a plain item.
 2. **Update an item**: edit its body.
 3. **Labels**: add an existing label, then remove it.
 4. **Comment**: write one, then read it back.
-5. A second test item, created as the first one's child or blocker; then **Epic PRD** on the first,
-   **Frontier**, and **Close as duplicate** of the second against the first.
-6. **Move an item** to a workflow state the user picks, when the adapter moves items.
+5. A second test item, created as the first one's child; then **Epic PRD** on the first, and
+   **Frontier**, `verified` only when it returns the child. A plain first item leaves **Epic PRD** and
+   **Frontier** `documented, untested`, with the reason.
+6. **Close as duplicate**: close the second test item as a duplicate of the first.
+7. **Move an item** to a workflow state the user picks, when the adapter moves items.
 
 **PR link** writes only PR text, so it stays `documented, untested`.
 

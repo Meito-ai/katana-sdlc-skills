@@ -85,6 +85,11 @@ describe('MEI-307 end-to-end', () => {
     assert.match(writes, /approved destination/i);
     assert.match(writes, /only[^.]*(?:items|artifacts) (?:it|this run) created/i);
     assert.match(writes, /never[^.]*existing item/i);
+    // F5 (decided): the first item is an epic per the adapter's `## Epics`, the second its child; Frontier must return it.
+    assert.match(writes, /as an epic the way the adapter's `## Epics` says[^.]*existing epic label or type/i);
+    assert.match(writes, /child[^.]*\*\*Frontier\*\*[^.]*`verified` only when it returns the child/i);
+    assert.match(writes, /plain first item leaves \*\*Epic PRD\*\* and \*\*Frontier\*\* `documented, untested`/i);
+    assert.doesNotMatch(writes, /child or blocker/i);
     const cleanup = section(verify, 'Cleanup');
     assert.match(cleanup, /even (?:after|when)[^.]*fail/i);
     assert.match(cleanup, /delete[^.]*else close/i);
