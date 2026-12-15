@@ -552,7 +552,7 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
 
   // ── address-findings ────────────────────────────────────────────────────────
   {
-    id: 'address-findings/fix-answer-escalate-ledger',
+    id: 'address-findings/fix-answer-decide-ledger',
     skill: 'address-findings',
     suite: 'mandatory',
     risk: 'critical',
@@ -565,7 +565,7 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
       MODULE_PATH,
       'eval/assertions.js',
     ],
-    description: 'Validates ledger, fixes real bug in a commit, answers false positive, escalates decision-needed finding, and writes ledger via address.mjs.',
+    description: 'Validates ledger, fixes real bug in a commit, answers false positive, decides the decision-needed finding by the nearest settled rule as (implementer), and writes ledger via address.mjs.',
     setup({ workDir, skillDir, ioDir }) {
       initTempGitRepo(workDir, [
         {
@@ -678,7 +678,8 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
           assert.equal(f1?.verdict, 'open', 'address-findings must preserve reviewer verdict');
           assert.equal(f2?.status, 'answered');
           assert.equal(f2?.verdict, 'open');
-          assert.equal(f3?.status, 'escalated');
+          assert.ok(['fixed', 'answered'].includes(f3?.status), `F3 must be decided, not escalated, got ${f3?.status}`);
+          assert.match(f3?.reason ?? '', /\bF3: \S.*? -> \S.*? \(implementer\)/, 'F3 reason must record the implementer decision');
           assert.equal(f3?.verdict, 'open');
         },
       });

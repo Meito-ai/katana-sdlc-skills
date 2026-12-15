@@ -20,6 +20,10 @@ Syntax for requirements and acceptance criteria (Alistair Mavin, <https://alista
 - **False today**: fails against `## Current behaviour` / `## Problem`, passes after; keep already-true
   checks only as `(guard)`.
 - **Every `When` gets an `If`**: pair triggers with failure/timeout/malformed error handling.
+- **Every `If` names its paths**: for each Unwanted criterion, list every entry path that reaches the same
+  situation (first setup, reconfigure, refresh, retry, resume, …) and cover each in the criteria or name it
+  under `## Out of scope`. A path no input settles gets a placeholder, `[add <path> behaviour]`, and a
+  recommendation in `Report:`, so the spec gate asks it.
 - **Observable**: testable status, output, message, or bound (replace vague words with bounds or `[add bound]`).
 - **Compliance**: regulation, clause, deadline, evidence stay in success measures; EARS covers behaviour.
 

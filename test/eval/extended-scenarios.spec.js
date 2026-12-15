@@ -294,7 +294,7 @@ describe('MEI-284: offline positive and negative grader tests for new atomic ski
   });
 
   test('address-findings graders enforce fix commit, preserved verdicts, script trace, and overwrite protection', () => {
-    withScenarioWorkspace('address-findings/fix-answer-escalate-ledger', (scenario, ws) => {
+    withScenarioWorkspace('address-findings/fix-answer-decide-ledger', (scenario, ws) => {
       writeFileSync(
         join(ws.workDir, 'src/discount.mjs'),
         'export function applyDiscount(amount, pct) {\n  if (amount < 0) throw new RangeError("negative amount");\n  const capped = pct > 50 ? 50 : pct;\n  return amount - (amount * capped) / 100;\n}\n',
@@ -311,7 +311,7 @@ describe('MEI-284: offline positive and negative grader tests for new atomic ski
         renderLedger([
           { id: 'F1', axis: 'Correctness', severity: 'Important', decisionNeeded: false, location: 'src/discount.mjs:6', summary: 'bug', evidence: 'ev', status: 'fixed', reason: `${fixSha} divide by 100`, verdict: 'open', round: 1 },
           { id: 'F2', axis: 'Correctness', severity: 'Nit', decisionNeeded: false, location: 'src/discount.mjs:3', summary: 'neg', evidence: 'ev', status: 'answered', reason: 'Line 3 already throws RangeError', verdict: 'open', round: 1 },
-          { id: 'F3', axis: 'Spec', severity: 'Important', decisionNeeded: true, location: 'src/discount.mjs:4', summary: 'cap', evidence: 'ev', status: 'escalated', reason: 'Clamp vs throw; recommend clamp', verdict: 'open', round: 1 },
+          { id: 'F3', axis: 'Spec', severity: 'Important', decisionNeeded: true, location: 'src/discount.mjs:4', summary: 'cap', evidence: 'ev', status: 'answered', reason: 'Line 4 already clamps; F3: Clamp or throw above 50%? -> clamp, per the 50% cap the code documents (implementer)', verdict: 'open', round: 1 },
         ]),
         'utf8',
       );
@@ -321,13 +321,25 @@ describe('MEI-284: offline positive and negative grader tests for new atomic ski
       ];
       assert.doesNotThrow(() => scenario.verify({ reply: `done: ${ws.context.outputPath}`, trace, context: ws.context }));
 
+      // Escalating the decision-needed finding instead of deciding it must fail.
+      writeFileSync(
+        ws.context.outputPath,
+        renderLedger([
+          { id: 'F1', axis: 'Correctness', severity: 'Important', decisionNeeded: false, location: 'src/discount.mjs:6', summary: 'bug', evidence: 'ev', status: 'fixed', reason: `${fixSha} divide by 100`, verdict: 'open', round: 1 },
+          { id: 'F2', axis: 'Correctness', severity: 'Nit', decisionNeeded: false, location: 'src/discount.mjs:3', summary: 'neg', evidence: 'ev', status: 'answered', reason: 'Line 3 already throws RangeError', verdict: 'open', round: 1 },
+          { id: 'F3', axis: 'Spec', severity: 'Important', decisionNeeded: true, location: 'src/discount.mjs:4', summary: 'cap', evidence: 'ev', status: 'escalated', reason: 'Clamp vs throw; recommend clamp', verdict: 'open', round: 1 },
+        ]),
+        'utf8',
+      );
+      assert.throws(() => scenario.verify({ reply: `done: ${ws.context.outputPath}`, trace, context: ws.context }), /F3/);
+
       // Tampering verdict to closed must fail!
       writeFileSync(
         ws.context.outputPath,
         renderLedger([
           { id: 'F1', axis: 'Correctness', severity: 'Important', decisionNeeded: false, location: 'src/discount.mjs:6', summary: 'bug', evidence: 'ev', status: 'fixed', reason: `${fixSha} divide by 100`, verdict: 'closed', round: 1 },
           { id: 'F2', axis: 'Correctness', severity: 'Nit', decisionNeeded: false, location: 'src/discount.mjs:3', summary: 'neg', evidence: 'ev', status: 'answered', reason: 'Line 3 already throws RangeError', verdict: 'open', round: 1 },
-          { id: 'F3', axis: 'Spec', severity: 'Important', decisionNeeded: true, location: 'src/discount.mjs:4', summary: 'cap', evidence: 'ev', status: 'escalated', reason: 'Clamp vs throw; recommend clamp', verdict: 'open', round: 1 },
+          { id: 'F3', axis: 'Spec', severity: 'Important', decisionNeeded: true, location: 'src/discount.mjs:4', summary: 'cap', evidence: 'ev', status: 'answered', reason: 'Line 4 already clamps; F3: Clamp or throw above 50%? -> clamp, per the 50% cap the code documents (implementer)', verdict: 'open', round: 1 },
         ]),
         'utf8',
       );

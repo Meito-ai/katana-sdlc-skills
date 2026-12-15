@@ -130,6 +130,8 @@ For each confirmed finding:
      changes is never `Pre-existing`, even when the pack file is untouched.
 3. **Decision-needed**: mark `true` when fixing requires an unsettled choice (behaviour, interface, or
    trade-off not decided by criteria, accepted ADRs, or standards; ADRs + standards alone if no spec).
+   Mark `false` when the fix follows by direct analogy from a criterion, accepted ADR or standard, such
+   as one that settles the same situation on another path, and name that rule in the evidence.
 
 Cap `Nit`s at the 5 most useful across all axes; report how many were dropped.
 

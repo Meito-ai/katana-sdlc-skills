@@ -16,7 +16,7 @@ Unconfirmed bugs take the reported level or `[add severity]`.
     interface names.
   - **Unconfirmed (go-ahead)**: when `reproduction` is not `confirmed` and `decisions` carries
     `Proceed without a confirmed reproduction? -> yes (<who answered>)` from a named person (never
-    `(provisional)` or an agent), `Severity:` line, then `Unconfirmed (go-ahead: <who>, <date>):` heading
+    `(provisional)`, `(implementer)` or another agent), `Severity:` line, then `Unconfirmed (go-ahead: <who>, <date>):` heading
     and restated report (including the unreachable system and error when `not run`). Any criterion whose
     expected behaviour is still missing keeps a placeholder.
   - **Unconfirmed**: `Severity:` line, then `Unconfirmed:` heading and restated report; criteria depending

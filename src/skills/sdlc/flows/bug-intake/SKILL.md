@@ -45,7 +45,7 @@ Shared values when held: `restatement`, `area-notes`, `reproduction`, `sources`,
 stops and reports. `decisions` holds `<question> -> <answer> (<who answered>)` lines (including any handed
 on from `intake` or `build-up-spec`).
 
-**Go-ahead rule**: only a named person — never `(provisional)` or an agent — can record
+**Go-ahead rule**: only a named person — never `(provisional)`, `(implementer)` or another agent — can record
 `Proceed without a confirmed reproduction? -> yes (<who answered>)` in `decisions`. With a valid go-ahead,
 step 5 drafts `## Current behaviour` headed `Unconfirmed (go-ahead: <who>, <date>):` and publishes
 `ready-for-agent` — still keeping `needs-info` whenever expected behaviour is a placeholder or another

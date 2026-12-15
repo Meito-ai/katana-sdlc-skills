@@ -49,8 +49,9 @@ Ends with exactly one result, as the last line of its reply.
 
 - `done`: `done: <output>`, the ledger with every open finding addressed. The reply lists, per finding,
   its outcome and reason.
-- `decision needed`: none. A finding with an unsettled choice is recorded as `escalated`, and
-  the run still ends `done`; whoever calls the skill takes the escalated findings to a person.
+- `decision needed`: none. An unsettled choice is decided by the nearest settled rule and recorded
+  `(implementer)`. Only a fix that cannot be carried out is `escalated`, and the run still ends `done`;
+  whoever calls the skill decides what an escalated finding needs.
 - `blocked`: `blocked: <reason>`:
   - `missing <input>`: a required input is absent or unreadable, or no `output` was passed, such as
     `missing ledger`.
@@ -92,10 +93,11 @@ the run ends `done` after writing it to `output` with step 4 and an empty update
 
 Take the open findings one at a time, in ledger order. Give each exactly one outcome.
 
-1. **Unsettled choice: `escalated`.** When `Decision needed: yes` and `decisions` does not settle
-   this finding's question, record the options and your recommendation. With a matching settled
-   answer, apply it as a fix or answer below and cite the decision in the reason. A failed or
-   incomplete implementation remains escalated.
+1. **Unsettled choice: decide it.** When `Decision needed: yes` and `decisions` settles this
+   finding's question, apply that answer as a fix or answer below and cite it in the reason. When it
+   does not, decide it yourself by the nearest settled rule: the criterion, ADR, standard or prior art
+   that settles the most similar situation. Fix or answer it below, and end the reason with
+   `F<n>: <question> -> <choice>, per <rule> (implementer)`.
 2. **Fix: `fixed`.** When the finding is right and its fix is dictated by the issue's acceptance
    criteria, an ADR or a standard, fix it. Make the smallest change that removes the cause the finding
    names, run the `checks` commands on the touched code, and commit it, one commit per finding, with the
@@ -105,9 +107,9 @@ Take the open findings one at a time, in ledger order. Give each exactly one out
 3. **Answer: `answered`.** When the finding is wrong, already handled or out of this change's scope, make
    no change. The reason states why in one line and cites the code, the criterion or the rule that
    shows it.
-4. **Escalate what you cannot settle.** When a finding turns out to need a choice that the criteria, the
-   ADRs and the standards do not settle, record it as `escalated` with the options, as in 1. The same
-   goes for a fix that cannot be made without changing code the finding does not name.
+4. **Escalate what you cannot carry out.** A failed or incomplete fix is `escalated`, with the options
+   and your recommendation, and so is a fix that cannot be made without changing code the finding does
+   not name. A choice nothing settles is decided as in 1.
 
 A finding's severity, axis, location, summary and evidence stay as the reviewer wrote them. Answer a
 finding only on the grounds in 3, never to avoid work: a finding that needs work is fixed or escalated.
@@ -139,13 +141,14 @@ For findings settled through `decisions`, add `--settled F2,F5` using only the I
 specific questions. With `repo`, add `--repo <repo>`: only that repo's open findings need an outcome.
 The script sets Status and Reason and nothing else. It fails, naming the finding, when an open finding
 has no outcome, a reason is empty, a `fixed` reason does not start with a commit, a decision-needed
-finding is not `escalated`, or an update names a finding that is not open. When it fails, fix the outcome
+finding is neither `escalated`, `--settled`, nor records its own `(implementer)` decision, or an update
+names a finding that is not open. When it fails, fix the outcome
 it names and run it again. The skill ends `done` only with a ledger the script wrote.
 
 ### 5. Report
 
 Reply with one line per open finding: its ID, its outcome and its reason. Say how many were fixed,
-answered and escalated, and name the escalated ones, since they need a person's choice. Then
+answered and escalated, and list each `(implementer)` decision and each escalated finding. Then
 `done: <output>`.
 
 ## Ledger

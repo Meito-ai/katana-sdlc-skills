@@ -99,8 +99,7 @@ Ends with exactly one result on the last line of its reply.
 ### 1. Preconditions
 
 Check in order, ending at the first failure: missing required input; `output` matching an input path;
-malformed `decisions`; `tdd` or `diagnosing-bugs` not deployed; `git status --porcelain` listing
-anything apart from passed paths.
+malformed `decisions`; `tdd` or `diagnosing-bugs` not deployed; a dirty tree apart from passed paths.
 
 ### 2. Record ADRs (optional)
 
@@ -130,11 +129,12 @@ test that passes today and must keep passing. Then:
   agreed, so `tdd` starts without asking for them.
 
 Whenever `tdd` or `diagnosing-bugs` raises a question, resolve it from the inputs (`issue`, `design`,
-`prd`, `adrs`, `standards` and `decisions`, where the last line for a question holds). When the build needs a seam or
+`prd`, `adrs`, `standards` and `decisions`). When the build needs a seam or
 other choice they don't settle, judge it by [significance.md](significance.md).
 
 - **Routine**: decide it, following its prior art, and keep building. Record it in the commit that
-  builds it as a trailer line `Decided: <choice> (prior art: <what it follows>)`.
+  builds it as a trailer line `Decided: <choice> (prior art: <what it follows>)`, and an `(implementer)`
+  answer in `decisions` as `Decided: <answer> (implementer)`.
 - **Significant**, an unsettled question, or a contradiction of an approved decision: end the run with
   `decision needed`.
 
