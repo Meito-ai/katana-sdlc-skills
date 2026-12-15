@@ -28,9 +28,8 @@ ask for `Backlog:` as step 2 of [SKILL.md](SKILL.md) does.
   `States:`; `Backlog:` stays unchanged.
 - **Edit mappings**: the States question of [tracker.md](tracker.md).
 - **Edit WSJF scope**: set, change or clear it.
-- **Change storage**: move the lines between the committed block and a local file, written and
-  git-ignored as Step 6 of [tracker.md](tracker.md) says; delete them from the old place and update
-  the `Tracker lines:` pointer, so one authoritative copy remains.
+- **Change storage**: move the lines between the committed block and a local file; delete them from
+  the old place and update the `Tracker lines:` pointer, so one authoritative copy remains.
 - **Refresh adapter**: only when `Tracker:` names a path. Redraft it as "Other" in
   [tracker.md](tracker.md), keeping the user's edits; show the diff.
 - **Verify access**: run the adapter's `## Check`, writing nothing.
@@ -42,4 +41,5 @@ ask for `Backlog:` as step 2 of [SKILL.md](SKILL.md) does.
 
 Preview every affected setting and file together: each line's current and new value, its file, and any
 adapter diff. Write only after the user's yes, leaving everything outside the markers untouched; cancel
-writes nothing. Leave changes uncommitted.
+writes nothing. Write and git-ignore any local file as Step 6 of [tracker.md](tracker.md) says. Leave
+changes uncommitted.
