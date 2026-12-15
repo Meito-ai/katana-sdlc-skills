@@ -36,12 +36,12 @@ The adapters `issue-tracker` ships, in its directory:
   - **A shipped tracker**: read its adapter and run its `## Check` before drafting the line. When the
     check fails, show the failing command or call and its output, and record the line only once the
     user picks again or accepts it unverified.
-  - **Other**: connect it as `custom.md` in `issue-tracker`'s directory says, showing its
-    compatibility report. A mandatory gap offers only an inactive draft; the current lines stay.
-    Preview the adapter and its path (suggest `docs/agents/trackers/<name>.md`, or another shared or
-    gitignored path) in the step 3 draft, or at Apply in focused mode; `Tracker:` holds that path. Offer to run its
-    `## Check` (a skip saves it unverified), then ask `Backlog:`, `Board:` and `States:` from what it
-    discovered.
+  - **Other**: connect it by `custom.md` in `issue-tracker`'s directory, showing its compatibility
+    report. Preview the adapter and its path for the user to confirm, in the step 3 draft or at Apply
+    in focused mode; suggest `docs/agents/trackers/<name>.md`, or any shared or gitignored path.
+    `Tracker:` holds that path; a mandatory gap offers only an inactive draft at that path, and the
+    current lines stay. Offer to run its `## Check` (a skip saves it unverified), then ask `Backlog:`,
+    `Board:` and `States:` from what it discovered.
 - **Board** (the adapter's **Move an item** reads `Board:`). Ask for it apart from the filing target: on
   GitHub, list the owner's Projects (`gh project list --owner <owner> --format json`) and record one as
   `Board: <owner>/<number>`.
@@ -84,8 +84,7 @@ and git ignores the local file.
 
 ## Step 7: report
 
-The tracker, whether its check passed or was accepted unverified (for "other", its untested
-operations, or an inactive draft), and where the tracker lines live.
+The tracker, whether its check passed or was accepted unverified, and where the tracker lines live.
 Then each of `Epic`, `needs-tech-design`, `needs-ui-design`, `needs-info`, `ready-for-agent`, `wontfix`
 and the type labels `product`, `tech`, `compliance` and `bug` that a chosen skill applies and the
 target's labels (the adapter's **Labels**) lack, under the name the repo's label map gives it. Only report them: each skill offers to create its own
