@@ -118,6 +118,8 @@ describe('MEI-307 failure and preservation', () => {
     assert.match(failure, /Save unverified\*\*[^.]*supported by the adapter[^.]*`failed`/i);
     assert.match(failure, /`unsupported`[^.]*mandatory[^.]*blocks activation|mandatory[^.]*`unsupported`[^.]*blocks activation/i);
     assert.match(failure, /failed (?:check|verification) (?:alone )?never replaces the active configuration/i);
+    // F3: Fix and continue resumes the level from the failed operation, on fresh test items after cleanup.
+    assert.match(bullet(verify, 'Fix and continue'), /from the failed operation[^.]*new test items/i);
   });
 
   test('AC8: the previous configuration stays until a replacement is confirmed; cancel tells configuration apart from undone test writes', () => {

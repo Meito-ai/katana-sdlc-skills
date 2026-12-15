@@ -81,7 +81,8 @@ Show the report, then offer:
 
 - **Retry**: run the same level again.
 - **Fix and continue**: name what is missing (the server to connect, the variable to set, the scope to
-  grant); once the user fixes it, run the failed operations again.
+  grant); once the user fixes it, run the level again from the failed operation, with new test items
+  where cleanup removed the old ones.
 - **Save unverified**: only when every mandatory operation is supported by the adapter, natively or by a
   fallback, even one that `failed` in this run. A mandatory operation `unsupported` blocks activation.
 - **Cancel**: drop the configuration change. Report any test artifacts cleanup could not remove
