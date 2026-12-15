@@ -110,6 +110,9 @@ describe('MEI-307 end-to-end', () => {
     assert.doesNotMatch(writes, /create no label/i);
     assert.match(section(verify, 'Cleanup'), /delete this run's test label[^.]*never a label (?:it|this run) did not create/i);
     assert.match(section(verify, 'Before any test write'), /test items and the test label/i);
+    // F11: a label cleanup cannot delete is disclosed up front and reported with its link.
+    assert.match(section(verify, 'Before any test write'), /a test label the adapter cannot delete stays/i);
+    assert.match(section(verify, 'Cleanup'), /test label[^.]*else report it with its link/i);
     // F6 (decided): Move goes to a `States:`-mapped state, as the contract's Move an item takes.
     assert.match(writes, /\*\*Move an item\*\*: move the first test item to a katana state `States:` maps/i);
     // F9 (decided): a move the destination's workflow cannot hold is skipped, as the contract says, and stays untested.

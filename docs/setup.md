@@ -17,8 +17,9 @@ backlog, board and state mappings, setup offers to verify the connection, built-
   states. It creates, changes and deletes nothing.
 - **End-to-end** also writes. Setup first lists the writes, the notifications, webhooks and
   automation they may trigger, and what cleanup cannot undo. You choose the destination, ideally
-  a sandbox, and approve. It works only on test issues titled `[katana verification]` and a
-  `katana-verification` test label, deletes or closes them afterwards, and links any left behind.
+  a sandbox, and approve. It works only on test issues titled `[katana verification]` and a test
+  label of its own. Afterwards it deletes the issues or closes them, and deletes the label where the
+  tracker allows it. It links anything left behind.
 
 The report marks each of the 12 tracker operations verified, documented but untested, failed or
 unsupported, with evidence and no credentials. A successful read never counts as write access.

@@ -26,7 +26,8 @@ Explain, then ask:
   [test writes](#test-writes) make to them.
 - **Side effects**: notifications to assignees, watchers or subscribers; webhooks, automation rules and
   integrations the destination may fire; and what cleanup cannot undo: an item the adapter cannot
-  delete stays closed, and activity history and sent notifications remain.
+  delete stays closed, a test label the adapter cannot delete stays, and activity history and sent
+  notifications remain.
 - **The destination**: ask the user to choose the testing destination (a target from **List
   targets**). Recommend a sandbox, a test team, project or repository, when one is listed; otherwise
   say none was found.
@@ -63,7 +64,7 @@ delete. Never edit, label, move or comment on an existing item. Exercise what th
 Clean up after the last test write, and right after a failure. For each test item, delete it where the
 adapter can, else close it, and try every item even after one fails. Report each item left behind with
 its link: closed (it could only be closed) or still open (cleanup failed, with the reason). Take each
-test item off a `Board:` Project it was added to, or report its card. Delete this run's test label where the adapter can, never a label it did not create.
+test item off a `Board:` Project it was added to, or report its card. Delete this run's test label where the adapter can, never a label it did not create; else report it with its link.
 
 ## Report
 
