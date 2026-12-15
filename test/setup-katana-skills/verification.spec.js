@@ -115,6 +115,8 @@ describe('MEI-307 end-to-end', () => {
     assert.match(section(verify, 'Before any test write'), /test items and the test label/i);
     // F11: a label cleanup cannot delete is disclosed up front and reported with its link.
     assert.match(section(verify, 'Before any test write'), /a test label the adapter cannot delete stays/i);
+    // F14: the disclosure agrees with cleanup about a label that exists only while applied.
+    assert.match(section(verify, 'Before any test write'), /cannot delete stays, unless it exists only while an item carries it/i);
     assert.match(section(verify, 'Cleanup'), /test label[^.]*else report it with its link/i);
     // F6 (decided): Move goes to a `States:`-mapped state, as the contract's Move an item takes.
     assert.match(writes, /\*\*Move an item\*\*: move the first test item to a katana state `States:` maps/i);
@@ -122,6 +124,8 @@ describe('MEI-307 end-to-end', () => {
     assert.match(writes, /`States: none`, a workflow without the mapped state[^.]*not on the `Board:` Project[^.]*`documented, untested`, with the reason/i);
     // F13: an access error on a move is `failed`, so On failure offers Fix and continue.
     assert.match(writes, /access error[^.]*missing scope or permission[^.]*`failed`/i);
+    // F13: an empty transition list for a user without the permission to move items is an access error.
+    assert.match(writes, /empty transition list[^.]*lacks the permission[^.]*`failed`/i);
     assert.doesNotMatch(writes, /any move the adapter skips/i);
     const cleanup = section(verify, 'Cleanup');
     assert.match(cleanup, /even (?:after|when)[^.]*fail/i);

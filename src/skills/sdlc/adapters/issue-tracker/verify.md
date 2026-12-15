@@ -26,8 +26,8 @@ Explain, then ask:
   [test writes](#test-writes) make to them.
 - **Side effects**: notifications to assignees, watchers or subscribers; webhooks, automation rules and
   integrations the destination may fire; and what cleanup cannot undo: an item the adapter cannot
-  delete stays closed, a test label the adapter cannot delete stays, and activity history and sent
-  notifications remain.
+  delete stays closed, a test label the adapter cannot delete stays, unless it exists only while an
+  item carries it, and activity history and sent notifications remain.
 - **The destination**: ask the user to choose the testing destination (a target from **List
   targets**). Recommend a sandbox, a test team, project or repository, when one is listed; otherwise
   say none was found.
