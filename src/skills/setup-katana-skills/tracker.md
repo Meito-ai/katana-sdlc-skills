@@ -36,10 +36,10 @@ The adapters `issue-tracker` ships, in its directory:
   - **A shipped tracker**: read its adapter and run its `## Check` before drafting the line. When the
     check fails, show the failing command or call and its output, and record the line only once the
     user picks again or accepts it unverified.
-  - **Other**: connect it as `custom.md` in `issue-tracker`'s directory says and show its
+  - **Other**: connect it as `custom.md` in `issue-tracker`'s directory says, showing its
     compatibility report. A mandatory gap offers only an inactive draft; the current lines stay.
-    Otherwise preview the adapter and its path (suggest `docs/agents/trackers/<name>.md`, or another
-    shared or gitignored path) and write it on yes; `Tracker:` holds that path. Offer to run its
+    Preview the adapter and its path (suggest `docs/agents/trackers/<name>.md`, or another shared or
+    gitignored path) in the step 3 draft, or at Apply in focused mode; `Tracker:` holds that path. Offer to run its
     `## Check` (a skip saves it unverified), then ask `Backlog:`, `Board:` and `States:` from what it
     discovered.
 - **Board** (the adapter's **Move an item** reads `Board:`). Ask for it apart from the filing target: on
