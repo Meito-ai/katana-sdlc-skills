@@ -125,7 +125,8 @@ are not saved to a file:
 ```json
 [
   { "id": "F1", "status": "fixed", "reason": "abc1234 loop now reads the last item" },
-  { "id": "F2", "status": "escalated", "reason": "Two fixes differ in behaviour: A or B. Recommend A." }
+  { "id": "F2", "status": "fixed", "reason": "def5678 caps a batch at 100; F2: Which batch limit? -> 100, per AC3 (implementer)" },
+  { "id": "F3", "status": "escalated", "reason": "The fix breaks the export test: retry with A or B. Recommend A." }
 ]
 ```
 
