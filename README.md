@@ -262,7 +262,8 @@ in the original spec, refine it separately with `/tech-design <id>`, or resolve 
    applicable end-to-end scenarios (holding the change to the base verification map unless an approved
    source authorizes a change, and saving readable artifacts outside the checkout), reviews the spec,
    standards, correctness and security, and checks affected contracts across repositories. Fixes get a
-   new committed handoff and recheck. The flow saves its progress across sessions and stops before the
+   new committed handoff and recheck. After design approval nothing goes back to a person: the
+   implementer decides any choice the spec left open by the nearest settled rule, and the PR lists it. The flow saves its progress across sessions and stops before the
    PR if a blocker remains after three fix cycles.
 5. **Open the PR.** The PR carries evidence for the final commit, names any required scenarios or
    contracts that could not be checked, and stays a draft whenever a required evidence gap remains. On
@@ -354,7 +355,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 ### Review and publish
 
 - **[`review-change`](./src/skills/sdlc/atomic/review-change)** <!-- stamp: a39e9de3ba58 --> [Atomic](./docs/atomic-skills.md#review-change) · Reviews the diff, or every diff of a work item across repos, from several angles, holding it to the verification pack when passed, and writes a findings ledger that names each finding's repo across repos.
-- **[`address-findings`](./src/skills/sdlc/atomic/address-findings)** <!-- stamp: eb43c42e9d39 --> [Atomic](./docs/atomic-skills.md#address-findings) · Fixes, answers or escalates each open finding, one owning repo at a time across repos, and returns an updated ledger.
+- **[`address-findings`](./src/skills/sdlc/atomic/address-findings)** <!-- stamp: 7417759a2fec --> [Atomic](./docs/atomic-skills.md#address-findings) · Fixes or answers each open finding, deciding an unsettled choice by the nearest settled rule and escalating only a fix it cannot make, one owning repo at a time across repos, and returns an updated ledger.
 - **[`open-pr`](./src/skills/sdlc/atomic/open-pr)** <!-- stamp: a2e32aae6dd2 --> [Atomic](./docs/atomic-skills.md#open-pr) · Opens or updates a pull or merge request from any repo's worktree, linking a work item's sibling PRs, or writes just the description.
 - **[`visual-pr`](./src/skills/sdlc/atomic/visual-pr)** <!-- stamp: c571667f5025 --> [Atomic](./docs/atomic-skills.md#visual-pr) · Adds a visual summary stamped with the branch head to a GitHub PR or a local file, from any repo's worktree.
 
@@ -375,7 +376,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 <!-- stats:start -->
 
 **32** published skills, including **18** atomic skills.
-**851** offline tests passed in the full suite.
+**859** offline tests passed in the full suite.
 
 **Evaluation inventory** · **90** mandatory scenarios (**86** across **18** atomic skills + **4** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
 
