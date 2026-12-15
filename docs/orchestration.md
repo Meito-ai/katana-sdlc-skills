@@ -224,7 +224,7 @@ Generate a formal model of this design? -> no (Sam)
 
 The last answer for a question holds. A `(provisional)` answer lasts only until a person answers.
 An `(implementer)` answer is the implementer's own choice after design approval. It settles a
-finding or a build question, but never stands in for a person's go-ahead.
+finding or a build question, but never replaces a person's answer or stands in for a person's go-ahead.
 When reading published Markdown, skills unwrap one outer code fence and ignore backslashes before
 punctuation. Other nonblank lines that don't match the format yield `blocked: decisions is malformed`.
 

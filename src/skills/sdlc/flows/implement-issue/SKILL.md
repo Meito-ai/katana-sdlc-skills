@@ -126,6 +126,8 @@ configured), `base`, `decisions` and `output=<run>/build-0.md`:
   standard or approved design that settles the most similar situation), append
   `<question> -> <choice>, per <rule> (implementer)` to `decisions` and rerun (resumes from commits).
   After design approval no implementation choice goes back to a person; the PR lists each such decision.
+  An `(implementer)` answer never replaces a person's: when the build contradicts an approved decision,
+  answer with that decision, and stop as `blocked` if the build still cannot follow it.
 
 ## 7. Hand off the commit
 
