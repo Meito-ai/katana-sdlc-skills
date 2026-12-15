@@ -42,7 +42,8 @@ delete. Never edit, label, move or comment on an existing item. Exercise what th
 
 1. **Create an item**: the first test item, a plain one; then **Fetch** it back.
 2. **Update an item**: edit its body.
-3. **Labels**: create the test label `katana-verification`, add it to the first test item, then remove it.
+3. **Labels**: create this run's test label `katana-verification-<date and time>`, add it to the first
+   test item, then remove it.
 4. **Comment**: write one, then read it back.
 5. **Epic PRD** and **Frontier**, only when the adapter's epics are items of the approved destination:
    create a test epic as its `## Epics` says, with an existing Epic label or epic type, and a test child
@@ -61,7 +62,7 @@ delete. Never edit, label, move or comment on an existing item. Exercise what th
 Clean up after the last test write, and right after a failure. For each test item, delete it where the
 adapter can, else close it, and try every item even after one fails. Report each item left behind with
 its link: closed (it could only be closed) or still open (cleanup failed, with the reason). Take each
-test item off a `Board:` Project it was added to, or report its card. Delete the test label, or report it.
+test item off a `Board:` Project it was added to, or report its card. Delete this run's test label where the adapter can, never a label it did not create.
 
 ## Report
 
