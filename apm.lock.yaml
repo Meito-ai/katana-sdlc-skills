@@ -147,7 +147,7 @@ dependencies:
   - .claude/skills/build-issue/significance.md
   deployed_file_hashes:
     .agents/skills/build-issue/LICENSE-mattpocock-skills: sha256:9c60bb827641eda51e8a00b8a86d9175105814b80a70a52f626cfec92faf6b75
-    .agents/skills/build-issue/SKILL.md: sha256:eed37f670dd1cf6b7ad1c626ae60ce41969eba51268cca6aa645586d963cc48c
+    .agents/skills/build-issue/SKILL.md: sha256:32d411a5946b61c4a4eaa7e0e7643db3798091696d4f252aad8dcb10cce24a12
     .agents/skills/build-issue/apm.yml: sha256:7b03dd620f06bf5b98d88e7b91bddd5d519dff76ad1064b0ea52227a81f83e88
     .agents/skills/build-issue/pack-contract.md: sha256:814b3e05cc450d0731afea480554861e8b7080ddef0d4e3149c42b29df44972c
     .agents/skills/build-issue/pack-updates.md: sha256:89bd09925d4c1e5424c3a42fb52c569f4c031b13fc9d49c6c980a2303e45424a
@@ -156,7 +156,7 @@ dependencies:
     .agents/skills/build-issue/scripts/code-diffs.mjs: sha256:6f8edc66722ac92414aebb551a756b6bdc43a185dbe5bc29a455dfe7e4102b5e
     .agents/skills/build-issue/significance.md: sha256:deb19d4649bf41baecef4db9463459f24d8ced70672ee256702434b570f212c6
     .claude/skills/build-issue/LICENSE-mattpocock-skills: sha256:9c60bb827641eda51e8a00b8a86d9175105814b80a70a52f626cfec92faf6b75
-    .claude/skills/build-issue/SKILL.md: sha256:eed37f670dd1cf6b7ad1c626ae60ce41969eba51268cca6aa645586d963cc48c
+    .claude/skills/build-issue/SKILL.md: sha256:32d411a5946b61c4a4eaa7e0e7643db3798091696d4f252aad8dcb10cce24a12
     .claude/skills/build-issue/apm.yml: sha256:7b03dd620f06bf5b98d88e7b91bddd5d519dff76ad1064b0ea52227a81f83e88
     .claude/skills/build-issue/pack-contract.md: sha256:814b3e05cc450d0731afea480554861e8b7080ddef0d4e3149c42b29df44972c
     .claude/skills/build-issue/pack-updates.md: sha256:89bd09925d4c1e5424c3a42fb52c569f4c031b13fc9d49c6c980a2303e45424a
@@ -166,7 +166,7 @@ dependencies:
     .claude/skills/build-issue/significance.md: sha256:deb19d4649bf41baecef4db9463459f24d8ced70672ee256702434b570f212c6
   source: local
   local_path: ./src/skills/sdlc/atomic/build-issue
-  content_hash: sha256:89ec5910fd978ff33af548422afc396c7c74c47004000e5f7d0ca6c76db7e1b5
+  content_hash: sha256:d29c8493b860958e1610801f5e6ee01d256425602f0bedb0caa53ba683a1ce6a
   is_dev: true
   declared_license: MIT
 - repo_url: _local/build-up-spec
@@ -1931,7 +1931,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/build-issue
   active_owner: ./src/skills/sdlc/atomic/build-issue
-  content_hash: sha256:eed37f670dd1cf6b7ad1c626ae60ce41969eba51268cca6aa645586d963cc48c
+  content_hash: sha256:32d411a5946b61c4a4eaa7e0e7643db3798091696d4f252aad8dcb10cce24a12
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/build-issue/apm.yml
@@ -4442,7 +4442,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/build-issue
   active_owner: ./src/skills/sdlc/atomic/build-issue
-  content_hash: sha256:eed37f670dd1cf6b7ad1c626ae60ce41969eba51268cca6aa645586d963cc48c
+  content_hash: sha256:32d411a5946b61c4a4eaa7e0e7643db3798091696d4f252aad8dcb10cce24a12
 - kind: project-relative
   target: claude
   value: .claude/skills/build-issue/apm.yml
