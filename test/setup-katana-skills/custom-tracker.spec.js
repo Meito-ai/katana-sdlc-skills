@@ -135,7 +135,7 @@ describe('MEI-306 discovery and compatibility', () => {
     assert.match(gapBranch, /mandatory gap[^.]*inactive draft/i);
     assert.doesNotMatch(gapBranch, /`## Check`|`verify\.md`|`Backlog:`|`Tracker:` holds/);
     assert.match(activeBranch, /`Tracker:` holds that path/);
-    assert.match(activeBranch, /verify it by `verify\.md`[^]*?`Backlog:`, `Board:` and `States:`/);
+    assert.match(activeBranch, /`Tracker:` holds that path[^.]*`Backlog:`, `Board:` and `States:`/);
     assert.match(section(trackerMd, 'Step 7: report'), /inactive draft/i);
     // F7: in focused mode, Change tracker that ends in an inactive draft changes no tracker line.
     const changeTracker = flat(/\*\*Change tracker\*\*[^]*?(?=\n- \*\*)/.exec(reconfigure)?.[0] ?? '');
@@ -195,8 +195,8 @@ describe('MEI-306 adapter lifecycle', () => {
   });
 
   test("AC10: verification is optional and the adapter's discovered requirements pick Backlog, Board and States", () => {
-    // MEI-307: verification, Skip included, is offered by issue-tracker's verify.md.
-    assert.match(otherQuestion, /verify it by `verify\.md` in `issue-tracker`'s directory/);
+    // MEI-307: verification, Skip included, is offered by issue-tracker's verify.md once the lines are answered.
+    assert.match(trackerMd, /^- \*\*Verify\*\*[^]*?`verify\.md` in `issue-tracker`'s directory/m);
     assert.match(otherQuestion, /`Backlog:`, `Board:` and `States:` from (?:its discovery|what (?:it|the adapter) discovered)/i);
   });
 

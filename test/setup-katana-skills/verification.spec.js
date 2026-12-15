@@ -30,8 +30,7 @@ const DEFERS_TO_VERIFY = /`verify\.md` in `issue-tracker`'s directory/;
 describe('MEI-307 wiring', () => {
   test("issue-tracker links verify.md from its contract, and setup's questions and action defer to it", () => {
     assert.match(flat(contract), /\[`?verify\.md`?\]\(verify\.md\)/);
-    assert.match(bullet(trackerMd, 'A shipped tracker'), DEFERS_TO_VERIFY);
-    assert.match(bullet(trackerMd, 'Other'), DEFERS_TO_VERIFY);
+    assert.match(bullet(trackerMd, 'Verify'), DEFERS_TO_VERIFY);
     assert.match(bullet(reconfigure, 'Verify access'), DEFERS_TO_VERIFY);
   });
 });
@@ -47,6 +46,12 @@ describe('MEI-307 levels', () => {
     assert.match(bullet(reconfigure, 'Verify access'), /without repeating setup/i);
     assert.match(flat(verify.split(/^## /m)[0]), /discovery[^.]*(?:reads|never calls)[^.]*verification calls/i);
     assert.match(section(custom, 'Compatibility report'), /verif(?:y|ication)[^.]*`verify\.md`|\[`?verify\.md`?\]/i);
+  });
+
+  test('F6: onboarding and Change tracker verify once Backlog, Board and States are answered', () => {
+    assert.match(bullet(trackerMd, 'Verify'), /once `Backlog:`, `Board:` and `States:` are answered/i);
+    assert.doesNotMatch(bullet(trackerMd, 'A shipped tracker'), /verify/i);
+    assert.match(bullet(reconfigure, 'Change tracker'), /`States:`[^.]*then verify/i);
   });
 
   test('AC2: Skip makes no call and no test write, saves unverified on documented minimum support, and keeps the runtime check', () => {
@@ -90,10 +95,14 @@ describe('MEI-307 end-to-end', () => {
     assert.match(writes, /child[^.]*\*\*Frontier\*\*[^.]*`verified` only when it returns the child/i);
     assert.match(writes, /plain first item leaves \*\*Epic PRD\*\* and \*\*Frontier\*\* `documented, untested`/i);
     assert.doesNotMatch(writes, /child or blocker/i);
+    // F6 (decided): Move goes to a `States:`-mapped state, as the contract's Move an item takes.
+    assert.match(writes, /\*\*Move an item\*\* to a katana state `States:` maps[^.]*`States: none`[^.]*`documented, untested`/i);
     const cleanup = section(verify, 'Cleanup');
     assert.match(cleanup, /even (?:after|when)[^.]*fail/i);
     assert.match(cleanup, /delete[^.]*else close/i);
     assert.match(cleanup, /link/i);
+    // F6: a test item added to a `Board:` Project leaves no unreported card.
+    assert.match(cleanup, /off a `Board:` Project[^.]*report its card/i);
     assert.match(cleanup, /closed[^.]*(?:still open|could not)|could only be closed/i);
   });
 

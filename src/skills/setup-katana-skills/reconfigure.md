@@ -20,8 +20,8 @@ Offer the actions that apply, leading with **Keep**; the user may take several b
 `Backlog:` as step 2 of [SKILL.md](SKILL.md) does.
 
 - **Keep**: change nothing.
-- **Change tracker**: pick and verify one as [tracker.md](tracker.md) does, then ask afresh for
-  `Backlog:`, `Board:`, `States:` and `WSJF scope:`; an inactive draft changes no line.
+- **Change tracker**: pick one as [tracker.md](tracker.md) does, ask afresh for `Backlog:`, `Board:`,
+  `States:` and `WSJF scope:`, then verify it; an inactive draft changes no line.
 - **Change team or project**: pick the filing target, rediscover its targets, labels and workflow
   states, revalidate `States:`, and revisit `WSJF scope:` if it named the old target.
 - **Change board**: only when the adapter's Move an item reads `Board:`. Pick it and revalidate

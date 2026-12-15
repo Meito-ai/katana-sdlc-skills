@@ -33,14 +33,12 @@ The adapters `issue-tracker` ships, in its directory:
 - **Tracker** (no `Tracker:` line exists or is inferred). List every tracker in the tracker table, and
   "other", leading with and recommending one a signal points to; with no signal, recommend none.
   - **GitLab**: ask the tier, and record `gitlab (premium)` (Premium or Ultimate) or `gitlab (free)`.
-  - **A shipped tracker**: read its adapter and verify it by `verify.md` in `issue-tracker`'s
-    directory before drafting the line.
+  - **A shipped tracker**: read its adapter.
   - **Other**: connect it by `custom.md` in `issue-tracker`'s directory, showing its compatibility
     report. Preview the adapter and its path for the user to confirm in the step 3 draft (focused mode:
     at Apply); suggest `docs/agents/trackers/<name>.md`, or any shared or gitignored path. A
     mandatory gap offers only an inactive draft there, and the current lines stay. Otherwise
-    `Tracker:` holds that path: verify it by `verify.md` in `issue-tracker`'s directory, then ask
-    `Backlog:`, `Board:` and `States:` from its discovery.
+    `Tracker:` holds that path: ask `Backlog:`, `Board:` and `States:` from its discovery.
 - **Board** (the adapter's **Move an item** reads `Board:`). Ask for it apart from the filing target: on
   GitHub, list the owner's Projects (`gh project list --owner <owner> --format json`) and record one as
   `Board: <owner>/<number>`.
@@ -54,6 +52,8 @@ The adapters `issue-tracker` ships, in its directory:
   takes an item out of a waiting column. Record `States: <katana state>=<tracker state>, …` only once
   `ready` has a column or no waiting state has one; a tracker with no workflow states records
   `States: none` (labels only). On GitHub, a destination is `<field>/<option>` of the `Board:` Project.
+- **Verify** (a tracker chosen, not an inactive draft). Once `Backlog:`, `Board:` and `States:` are
+  answered, verify it by `verify.md` in `issue-tracker`'s directory.
 - **Tracker lines** (the repo is public, or its visibility is unknown, and the lines are not local
   yet). Recommend keeping the tracker lines
   out of committed files, in a local file that agents load and git ignores: `CLAUDE.local.md`, or in a

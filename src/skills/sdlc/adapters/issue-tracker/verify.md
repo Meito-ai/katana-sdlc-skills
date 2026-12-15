@@ -49,7 +49,7 @@ one to a test item. Exercise what the adapter supports, in order, keeping each i
    **Frontier**, `verified` only when it returns the child. A plain first item leaves **Epic PRD** and
    **Frontier** `documented, untested`, with the reason.
 6. **Close as duplicate**: close the second test item as a duplicate of the first.
-7. **Move an item** to a workflow state the user picks, when the adapter moves items.
+7. **Move an item** to a katana state `States:` maps; under `States: none` it stays `documented, untested`.
 
 **PR link** writes only PR text, so it stays `documented, untested`.
 
@@ -57,7 +57,8 @@ one to a test item. Exercise what the adapter supports, in order, keeping each i
 
 Clean up after the last test write, and right after a failure. For each test item, delete it where the
 adapter can, else close it, and try every item even after one fails. Report each item left behind with
-its link: closed (it could only be closed) or still open (cleanup failed, with the reason).
+its link: closed (it could only be closed) or still open (cleanup failed, with the reason). Take each
+test item off a `Board:` Project it was added to, or report its card.
 
 ## Report
 
