@@ -209,7 +209,9 @@ separately for the verdict that determines the next step.
   Only a bug has a `Spec review:` line. A verification report can record failing checks even
   when the call ends in `done: <path>`.
 - `decision needed: <question>` sends the question and the two preceding lines, `Options:` and
-  `Recommendation:`, to a person. Record the answer and call the same skill again.
+  `Recommendation:`, to a person. Record the answer and call the same skill again. After design
+  approval, `implement-issue` answers a `build-issue` `decision needed` itself, by the nearest
+  settled rule, as an `(implementer)` answer.
 - `blocked: <reason>` stops that chain. Report the reason. If you're routing an initial request,
   pass a blocked readiness line to `triage-request` as `readiness` so it can route missing specs
   or reproduction work.
