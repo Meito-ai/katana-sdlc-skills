@@ -80,8 +80,8 @@ Show the report, then offer:
 - **Retry**: run the same level again.
 - **Fix and continue**: name what is missing (the server to connect, the variable to set, the scope to
   grant); once the user fixes it, run the failed operations again.
-- **Save unverified**: only when every mandatory operation is supported (`verified`, `documented,
-  untested` or a fallback). A mandatory operation `unsupported` blocks activation.
+- **Save unverified**: only when every mandatory operation is supported by the adapter, natively or by a
+  fallback, even one that `failed` in this run. A mandatory operation `unsupported` blocks activation.
 - **Cancel**: drop the configuration change. Report any test artifacts cleanup could not remove
   apart from it: those writes were approved and stay.
 

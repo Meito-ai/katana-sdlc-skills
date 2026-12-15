@@ -112,6 +112,8 @@ describe('MEI-307 failure and preservation', () => {
       assert.match(failure, choice);
     }
     assert.match(failure, /Save unverified\*\*[^.]*only when every mandatory operation/i);
+    // F1: eligibility is the adapter's support, so an operation that `failed` on access still qualifies.
+    assert.match(failure, /Save unverified\*\*[^.]*supported by the adapter[^.]*`failed`/i);
     assert.match(failure, /`unsupported`[^.]*mandatory[^.]*blocks activation|mandatory[^.]*`unsupported`[^.]*blocks activation/i);
     assert.match(failure, /failed (?:check|verification) (?:alone )?never replaces the active configuration/i);
   });
