@@ -8,8 +8,8 @@ Use this guide for [tracker access](#tracker-access), [custom trackers](#custom-
 
 ## Tracker access
 
-Sign in to the tracker your team uses before running `/setup-katana-skills`. Setup then offers to
-verify the connection, built-in or custom:
+Sign in to the tracker your team uses before running `/setup-katana-skills`. Once you pick the
+backlog, board and state mappings, setup offers to verify the connection, built-in or custom:
 
 - **Skip** makes no calls. The configuration is saved unverified when its documented support
   covers the required operations. Flows still check access before they use the tracker.
@@ -17,8 +17,8 @@ verify the connection, built-in or custom:
   states. It creates, changes and deletes nothing.
 - **End-to-end** also writes. Setup first lists the writes, the notifications, webhooks and
   automation they may trigger, and what cleanup cannot undo. You choose the destination, ideally
-  a sandbox, and approve. It works only on test issues titled `[katana verification]`, deletes or
-  closes them afterwards, and links any left behind.
+  a sandbox, and approve. It works only on test issues titled `[katana verification]` and a
+  `katana-verification` test label, deletes or closes them afterwards, and links any left behind.
 
 The report marks each of the 12 tracker operations verified, documented but untested, failed or
 unsupported, with evidence and no credentials. A successful read never counts as write access.
@@ -61,9 +61,9 @@ Setup then previews a Markdown
 [adapter](../src/skills/sdlc/adapters/issue-tracker/custom.md) and its path, such as
 `docs/agents/trackers/orbit.md`. You can pick another shared or gitignored path. It writes the
 file only after you confirm, and `Tracker: docs/agents/trackers/orbit.md` then points flows to it.
-Setup offers to verify it as described in [tracker access](#tracker-access). Then pick the backlog,
-board and state mappings from what discovery found. To refresh the adapter later, run
-`/setup-katana-skills tracker` and choose **Refresh adapter**. Setup shows the diff, keeps your
+Then pick the backlog, board and state mappings from what discovery found, and setup offers to
+verify the connection as described in [tracker access](#tracker-access). To refresh the adapter
+later, run `/setup-katana-skills tracker` and choose **Refresh adapter**. Setup shows the diff, keeps your
 manual edits and asks about each conflict. If the refresh finds a required operation missing, it
 explains the gap, writes nothing and keeps the current adapter.
 
