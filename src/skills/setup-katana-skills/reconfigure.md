@@ -30,8 +30,9 @@ Offer the actions that apply, leading with **Keep**; the user may take several b
 - **Edit WSJF scope**: set, change or clear it.
 - **Change storage**: move the lines between the committed block and a local file; delete them from
   the old place and update the `Tracker lines:` pointer, so one authoritative copy remains.
-- **Refresh adapter**: only when `Tracker:` names a path. Redraft it as "Other" in
-  [tracker.md](tracker.md), keeping the user's edits; show the diff.
+- **Refresh adapter**: only when `Tracker:` names a path. Rediscover it as `custom.md` in
+  `issue-tracker`'s directory says, and show the diff with each conflict for the user to decide;
+  cancel keeps the file.
 - **Verify access**: run the adapter's `## Check`, writing nothing.
 - **Remove**: clear `Tracker:`, `Backlog:`, `Board:`, `States:` and `WSJF scope:`; keep the storage
   pointer, the installed skills and any adapter file. The next flow asks, as Resolve the adapter in
