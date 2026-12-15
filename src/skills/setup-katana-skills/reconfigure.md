@@ -11,13 +11,13 @@ or move existing tickets.
 When `issue-tracker` is not installed, offer to install only it: on yes, add its entry at setup's ref
 and take step 5 of [SKILL.md](SKILL.md) for it alone; on no, stop. Read the settings as
 [tracker.md](tracker.md) does. With no `Tracker:` line and none inferred from `Backlog:` or
-`WSJF scope:`, offer to set one up with its questions, then [Apply](#apply).
+`WSJF scope:`, offer to set one up with its questions and `Backlog:`, then [Apply](#apply).
 
 ## Actions
 
 Offer the actions that apply, leading with **Keep**; the user may take several before one
-[Apply](#apply). The lines stay where they live unless the user moves them. Ask for `Backlog:` as step 2
-of [SKILL.md](SKILL.md) does.
+[Apply](#apply). The lines stay where they live unless the user moves them. Here and in a fresh setup,
+ask for `Backlog:` as step 2 of [SKILL.md](SKILL.md) does.
 
 - **Keep**: change nothing.
 - **Change tracker**: pick and check one as [tracker.md](tracker.md) does, then start fresh: ask for
