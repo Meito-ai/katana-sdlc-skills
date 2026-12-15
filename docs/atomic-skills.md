@@ -253,7 +253,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Credit** · Adapted from `to-tickets` in `mattpocock/skills` (MIT).
 
 ## [`build-issue`](../src/skills/sdlc/atomic/build-issue)
-<!-- stamp: a99abd855d34 -->
+<!-- stamp: a743127c8135 -->
 
 - **Inputs** · Supply the approved **`issue`** and **`checks`** (required lint, typecheck, build and test commands, plus
   the single-file test command for development). Add `prd`, `design`, accepted `adrs` paths and `decisions`. An
@@ -274,7 +274,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   the diffs at once in one map-only commit, or commits nothing when no feature needs updating.
 - **Output** · The build report stamps the full clean HEAD SHA, `Repo:` when given and `Worktree:`, and records commands, exit codes, criteria,
   commits and routine choices. Each is recorded with its prior art as a `Decided:` commit trailer, so a rerun
-  reports earlier ones too. Returns inline with `done` or writes the report instead
+  reports earlier ones too. An `(implementer)` answer in `decisions` is recorded the same way, as
+  `Decided: <question> -> <answer> (implementer)`, on an empty commit when it changes no code. Returns inline with `done` or writes the report instead
   with `done: <output>` when given `output`. Code and tests, ADRs, documentation and the
   verification pack go into separate commits, the pack's before the final checks, and the report's
   Docs line lists each pack file.
