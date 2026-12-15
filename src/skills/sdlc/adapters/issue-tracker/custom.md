@@ -7,8 +7,10 @@ instructions, so it needs no SDK, executable script or new plugin.
 ## Connections
 
 A tracker connects through an authenticated MCP server, an HTTP API (its documentation and base URL),
-or both. Either alone is enough: an API-only tracker needs no MCP server. With both, an operation uses
-MCP when a tool covers it and HTTP for the gaps. The adapter names the connection of every operation.
+or both. Either alone is enough: an API-only tracker needs no MCP server. Ask which connections to use:
+a connected MCP server not already a shipped tracker's, the API documentation (a URL or file) and its
+base URL, or both. With both, an operation uses MCP when a tool covers it and HTTP for the gaps. The
+adapter names the connection of every operation.
 
 Access is the user's: a connected MCP server, environment variables or a credential manager. Record
 only the source's name (`ORBIT_TOKEN`, `op://Engineering/Orbit/token`), never its value, and keep

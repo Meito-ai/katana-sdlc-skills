@@ -63,6 +63,12 @@ describe('MEI-306 discovery and compatibility', () => {
     assert.match(template, /^\*\*Native\.\*\* Connection: /m);
   });
 
+  test('F1: setup asks which connections to use, including API documentation and a base URL', () => {
+    const connections = section(custom, 'Connections');
+    assert.match(connections, /ask which connections to use/i);
+    assert.match(connections, /API documentation \(a URL or file\) and its base URL/i);
+  });
+
   test('AC2: reads tool definitions and API docs before asking, and asks only for gaps and team decisions', () => {
     const discover = section(custom, 'Discover');
     assert.match(discover, /before asking/i);
@@ -166,6 +172,11 @@ describe('MEI-306 adapter lifecycle', () => {
 
   test('AC9: setup previews the adapter and its path, suggests a repo-relative one, allows a gitignored path and confirms before writing', () => {
     assert.match(otherQuestion, /preview (?:the adapter|it) and its path/i);
+    // F2: nothing is written in step 2: the adapter joins the step 3 draft, or Apply in focused mode.
+    assert.doesNotMatch(otherQuestion, /write it on yes/i);
+    assert.match(otherQuestion, /step 3 draft[^.]*Apply/i);
+    // F3: an inactive draft also goes to the path the user confirmed.
+    assert.match(otherQuestion, /inactive draft at that path/i);
     assert.match(otherQuestion, /`docs\/agents\/trackers\/<name>\.md`/);
     assert.match(otherQuestion, /shared[^.]*gitignored/i);
     assert.match(otherQuestion, /on (?:the user's )?yes|after (?:the user's )?yes|confirm/i);
@@ -185,6 +196,10 @@ describe('MEI-306 adapter lifecycle', () => {
     assert.match(refresh, /compare[^.]*current file/i);
     assert.match(refresh, /keep[^.]*manual (?:customi[sz]ations|edits)/i);
     assert.match(refresh, /conflict/i);
+    // F4 (decided: refuse the refresh): a mandatory gap found by a refresh writes nothing.
+    assert.match(refresh, /compatibility report/i);
+    assert.match(refresh, /mandatory operation[^.]*`missing` refuses the refresh/i);
+    assert.match(refresh, /writes? nothing[^.]*keeps? the current adapter/i);
     assert.match(refreshAction, /only when `Tracker:` names a path/i);
     assert.match(refreshAction, /diff/i);
     assert.match(refreshAction, /conflicts?[^.]*(?:user|decide)/i);
