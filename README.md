@@ -263,7 +263,7 @@ in the original spec, refine it separately with `/tech-design <id>`, or resolve 
    applicable end-to-end scenarios (holding the change to the base verification map unless an approved
    source authorizes a change, and saving readable artifacts outside the checkout), reviews the spec,
    standards, correctness and security, and checks affected contracts across repositories. Fixes get a
-   new committed handoff and recheck. After design approval nothing goes back to a person: the
+   new committed handoff and recheck. After design approval no implementation choice goes back to a person: the
    implementer decides any choice the spec left open by the nearest settled rule, and the PR lists it. The flow saves its progress across sessions and stops before the
    PR if a blocker remains after three fix cycles.
 5. **Open the PR.** The PR carries evidence for the final commit, names any required scenarios or

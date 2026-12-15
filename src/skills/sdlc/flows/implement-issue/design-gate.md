@@ -53,7 +53,8 @@ the issue's `## Repository scope` with `decision: <answer> (<who answered>)` evi
 
 ## After approval
 
-No choice returns to this gate after design approval. The implementer decides a `build-issue` decision
+No implementation choice returns to this gate after design approval; only a [scope change](#scope-change)
+does. The implementer decides a `build-issue` decision
 ([step 6](SKILL.md#6-build)) or a decision-needed finding ([fix rounds](fix-rounds.md#fix-within-a-cycle))
 by the nearest settled rule and records it `(implementer)`. The PR lists each one among the settled
 decisions, for the person to validate with the change.

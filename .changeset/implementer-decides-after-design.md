@@ -2,7 +2,7 @@
 "katana-sdlc-skills": minor
 ---
 
-`implement-issue` now runs from design approval to an open PR without asking you anything. You decide at the spec and design gates; the PR is where you validate the result.
+`implement-issue` now runs from design approval to an open PR without asking you about implementation choices; only a change of repository scope still comes back to you. You decide at the spec and design gates; the PR is where you validate the result.
 
 - `address-findings` no longer escalates a decision-needed finding. It decides the choice by the nearest settled criterion, ADR, standard or prior art, fixes or answers the finding, and records `F<n>: <question> -> <choice>, per <rule> (implementer)` in its reason. The ledger script accepts that as settled. Only a fix it cannot make is escalated. If you call `address-findings` from your own orchestrator, expect decided findings where you used to get escalations.
 - A `build-issue` `decision needed` is decided the same way, and `build-issue` records the answer as a `Decided: <answer> (implementer)` commit trailer.

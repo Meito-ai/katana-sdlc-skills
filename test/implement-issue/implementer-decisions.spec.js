@@ -70,7 +70,7 @@ describe('MEI-308: implementation decides without asking', () => {
     assert.match(step6, /<question> -> <choice>, per <rule> \(implementer\)/);
 
     assert.equal(sectionOf(gate, 'Back to the gate'), undefined, 'the mid-build gate is gone');
-    assert.match(section(gate, 'After approval'), /No choice returns to this gate after design approval/);
+    assert.match(section(gate, 'After approval'), /No implementation choice returns to this gate after design approval; only a \[scope change\]\(#scope-change\) does/);
     for (const text of [flow, rounds, publish]) assert.doesNotMatch(text, /design-gate\.md#back-to-the-gate/);
     assert.doesNotMatch(section(rounds, 'Fix within a cycle'), /design gate/);
     assert.match(section(rounds, 'Fix within a cycle'), /`address-findings` decides each unsettled choice/);

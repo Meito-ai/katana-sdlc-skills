@@ -125,7 +125,7 @@ configured), `base`, `decisions` and `output=<run>/build-0.md`:
 - `decision needed`: decide it as the implementer by the nearest settled rule (the criterion, ADR,
   standard or approved design that settles the most similar situation), append
   `<question> -> <choice>, per <rule> (implementer)` to `decisions` and rerun (resumes from commits).
-  After design approval no choice goes back to a person; the PR lists each such decision.
+  After design approval no implementation choice goes back to a person; the PR lists each such decision.
 
 ## 7. Hand off the commit
 
