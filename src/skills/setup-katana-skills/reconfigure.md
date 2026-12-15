@@ -16,8 +16,8 @@ and take step 5 of [SKILL.md](SKILL.md) for it alone; on no, stop. Read the sett
 ## Actions
 
 Offer the actions that apply, leading with **Keep**; the user may take several before one
-[Apply](#apply). The lines stay where they live unless the user moves them. Here and in a fresh setup,
-ask for `Backlog:` as step 2 of [SKILL.md](SKILL.md) does.
+[Apply](#apply). The lines stay where they live unless the user moves them. Ask for
+`Backlog:` as step 2 of [SKILL.md](SKILL.md) does.
 
 - **Keep**: change nothing.
 - **Change tracker**: pick and check one as [tracker.md](tracker.md) does, then start fresh: ask for

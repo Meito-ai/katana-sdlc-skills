@@ -31,7 +31,7 @@ its part of each step with the step:
 | [upstream-pins.md](upstream-pins.md) | a picked skill declares an upstream, or a step 5 check fails |
 | [migrations.md](migrations.md) | `apm.yml` pins a katana skill at an old path, or a local skill has a katana skill's name |
 | [factory-repo.md](factory-repo.md) | `AGENTS.md` has a `<!-- factory-repo:start -->` block |
-| [reconfigure.md](reconfigure.md) | invoked as `/setup-katana-skills tracker`, or the user asks to change tracker settings: it replaces steps 1-7 |
+| [reconfigure.md](reconfigure.md) | invoked as `/setup-katana-skills tracker` or the user asks to change tracker settings (it replaces steps 1-7), or Keep is declined in step 2 |
 
 Explore, present, confirm, then write. Leave changes uncommitted.
 
@@ -152,7 +152,7 @@ references `AGENTS.md`, the block has a subsection for exactly the chosen skills
   `/intake <request>` (route any request) and `/implement-issue <issue>` (or ask the agent to pick one up).
 - No pack yet ([agents-block.md](agents-block.md)): run `/create-verification-map` when installed; else, with
   `verify-change` installed, show the `apm.yml` entry that adds it. Setup never runs it.
-- What the branch files add to the report (the tracker and its missing labels, a new worktree path).
+- What the branch files add to the report.
 - Re-running `/setup-katana-skills` adds or removes skills, moves every katana entry to setup's ref,
   and rewrites the block in place, so edits belong outside the markers; `/setup-katana-skills tracker`
   changes the tracker settings alone.

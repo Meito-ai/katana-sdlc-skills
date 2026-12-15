@@ -30,7 +30,7 @@ directory:
   workflow lacks, and recommend keeping them when none is flagged: keeping them writes every line back
   unchanged, `States: none` included, and skips the questions below except those of a skill picked now
   and `Board:` when `States:` maps a destination without one. Declining takes the
-  [reconfigure.md](reconfigure.md) actions here; setup then goes on.
+  [reconfigure.md](reconfigure.md) actions in place of the questions below.
 - **Tracker** (no `Tracker:` line exists or is inferred). List every tracker in the tracker table, and
   "other". When a signal points to one, recommend it and lead with it; when none does, list them all
   without a recommendation.
@@ -57,7 +57,7 @@ directory:
   `ready` has a column or no waiting state has one; a tracker with no workflow states records
   `States: none` (labels only). On GitHub, a destination is `<field>/<option>` of the `Board:` Project.
 - **Tracker lines** (the repo is public, or its visibility is unknown, and the lines are not local
-  yet). Recommend keeping the tracker lines (`Tracker:`, `Backlog:`, `Board:`, `WSJF scope:`, `States:`)
+  yet). Recommend keeping the tracker lines
   out of committed files, in a local file that agents load and git ignores: `CLAUDE.local.md`, or in a
   bare-clone layout the container's
   `CLAUDE.md`, outside every worktree. The committed block then names only where they live:
