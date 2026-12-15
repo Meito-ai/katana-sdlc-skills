@@ -37,8 +37,8 @@ The adapters `issue-tracker` ships, in its directory:
     check fails, show the failing command or call and its output, and record the line only once the
     user picks again or accepts it unverified.
   - **Other**: connect it by `custom.md` in `issue-tracker`'s directory, showing its compatibility
-    report. Preview the adapter and its path for the user to confirm, in the step 3 draft or at Apply
-    in focused mode; suggest `docs/agents/trackers/<name>.md`, or any shared or gitignored path. A
+    report. Preview the adapter and its path for the user to confirm in the step 3 draft (focused mode:
+    at Apply); suggest `docs/agents/trackers/<name>.md`, or any shared or gitignored path. A
     mandatory gap offers only an inactive draft there, and the current lines stay. Otherwise
     `Tracker:` holds that path: offer to run its `## Check` (skipping saves it unverified), then ask
     `Backlog:`, `Board:` and `States:` from its discovery.
@@ -76,8 +76,8 @@ repo's tracker adapter, when the tracker is "other".
 between the same markers, holding only the tracker lines, under the subsections they sit in. Then check it with `git check-ignore <file>`; when git does not ignore it, add
 it to `.gitignore` (a bare-clone container's `CLAUDE.md` is outside every worktree and needs nothing).
 
-**Write the host repo's adapter** when the tracker is "other", at the confirmed path, an inactive
-draft too.
+**Write the host repo's adapter** when the tracker is "other", at the confirmed path, drafts
+too.
 
 Step 6 is done for the tracker when no committed file holds a tracker line the user chose to keep local,
 and git ignores the local file.

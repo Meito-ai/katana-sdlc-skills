@@ -137,6 +137,9 @@ describe('MEI-306 discovery and compatibility', () => {
     assert.match(activeBranch, /`Tracker:` holds that path/);
     assert.match(activeBranch, /`## Check`[^.]*`Backlog:`, `Board:` and `States:`/);
     assert.match(section(trackerMd, 'Step 7: report'), /inactive draft/i);
+    // F7: in focused mode, Change tracker that ends in an inactive draft changes no tracker line.
+    const changeTracker = flat(/\*\*Change tracker\*\*[^]*?(?=\n- \*\*)/.exec(reconfigure)?.[0] ?? '');
+    assert.match(changeTracker, /inactive draft changes no (?:tracker )?line/i);
   });
 });
 

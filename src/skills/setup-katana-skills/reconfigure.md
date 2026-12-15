@@ -20,8 +20,8 @@ Offer the actions that apply, leading with **Keep**; the user may take several b
 `Backlog:` as step 2 of [SKILL.md](SKILL.md) does.
 
 - **Keep**: change nothing.
-- **Change tracker**: pick and check one as [tracker.md](tracker.md) does, then start fresh: ask for
-  `Backlog:`, `Board:`, `States:` and `WSJF scope:`.
+- **Change tracker**: pick and check one as [tracker.md](tracker.md) does, then ask afresh for
+  `Backlog:`, `Board:`, `States:` and `WSJF scope:`; an inactive draft changes no line.
 - **Change team or project**: pick the filing target, rediscover its targets, labels and workflow
   states, revalidate `States:`, and revisit `WSJF scope:` if it named the old target.
 - **Change board**: only when the adapter's Move an item reads `Board:`. Pick it and revalidate
@@ -31,8 +31,8 @@ Offer the actions that apply, leading with **Keep**; the user may take several b
 - **Change storage**: move the lines between the committed block and a local file; delete them from
   the old place and update the `Tracker lines:` pointer, so one authoritative copy remains.
 - **Refresh adapter**: only when `Tracker:` names a path. Rediscover it as `custom.md` in
-  `issue-tracker`'s directory says, and show the diff with each conflict for the user to decide;
-  cancel keeps the file.
+  `issue-tracker`'s directory says; show the diff, each conflict for the user to decide. Cancel
+  keeps the file.
 - **Verify access**: run the adapter's `## Check`, writing nothing.
 - **Remove**: clear `Tracker:`, `Backlog:`, `Board:`, `States:` and `WSJF scope:`; keep the storage
   pointer, the installed skills and any adapter file. The next flow asks, as Resolve the adapter in
