@@ -73,7 +73,8 @@ Continue in the same setup conversation. Setup skips questions the repo already 
 
 - **Where does the team track work?** Katana has [built-in adapters](./docs/setup.md#tracker-access)
   for Linear, GitHub Issues, Jira Cloud and GitLab. For a [custom tracker or work ledger](./docs/setup.md#custom-trackers),
-  choose **Other** and describe how the agent can read, update and move tickets.
+  choose **Other** and connect its MCP server, its HTTP API documentation or both. Setup discovers
+  what the tracker supports and generates an adapter for you to review.
 - **Which board columns should tickets move to?** Setup suggests [state mappings](./docs/setup.md#board-moves)
   from your workflow. Keep issues in **Backlog** or **In Design** until the spec and any
   required UX design are settled. An issue can enter **Todo** or **Ready** with technical
