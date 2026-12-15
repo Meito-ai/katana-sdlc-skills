@@ -73,6 +73,19 @@ describe('address-findings ledger script', () => {
     assert.equal(addressed[1].verdict, 'open');
   });
 
+  // MEI-308 AC4: the implementer decides an unsettled choice and records it in the finding's reason.
+  test('an (implementer) decision recorded in the reason settles a decision-needed finding', () => {
+    const decided = (reason) => addressLedger(LEDGER, [UPDATES[0], { id: 'F2', status: 'fixed', reason }]);
+    const addressed = parseLedger(decided('abc1234 caps the batch at 100; F2: Which limit? -> 100, per AC3 (implementer)'));
+    assert.equal(addressed[1].status, 'fixed');
+    assert.equal(addressed[1].verdict, 'open');
+
+    assert.throws(() => decided('abc1234 caps the batch at 100'), /F2: is decision-needed/);
+    assert.throws(() => decided('abc1234 caps it; F1: Which limit? -> 100, per AC3 (implementer)'), /F2: is decision-needed/);
+    assert.throws(() => decided('abc1234 caps it; F2: Which limit? -> 100 (provisional)'), /F2: is decision-needed/);
+    assert.throws(() => decided('abc1234 caps it; F2: Which limit? -> (implementer)'), /F2: is decision-needed/);
+  });
+
   test('AC3: leaves every verdict and round as it was, and refuses a finding that is already closed', () => {
     const out = addressLedger(LEDGER, UPDATES);
     assertVerdictsUnchanged(LEDGER, out);

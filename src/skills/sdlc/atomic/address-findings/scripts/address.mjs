@@ -163,8 +163,8 @@ export function addressLedger(markdown, updates, settled = [], repo = null) {
     if (!OUTCOMES.includes(update.status)) throw new Error(`${update.id}: Status must be one of ${OUTCOMES.join(', ')}`);
     const reason = oneLine(update.reason);
     if (reason === '') throw new Error(`${update.id}: Reason must not be empty`);
-    if (block.fields.get('Decision needed') === 'yes' && update.status !== 'escalated' && !settled.includes(update.id)) {
-      throw new Error(`${update.id}: is decision-needed, so its Status must be escalated`);
+    if (block.fields.get('Decision needed') === 'yes' && update.status !== 'escalated' && !settled.includes(update.id) && !decidedBy(reason, update.id)) {
+      throw new Error(`${update.id}: is decision-needed, so its Status must be escalated unless decisions settle it or its Reason records an (implementer) decision`);
     }
     if (update.status === 'fixed' && !/^[0-9a-f]{7,40}\b/i.test(reason)) {
       throw new Error(`${update.id}: a fixed finding's Reason must start with the fix commit`);
@@ -176,6 +176,11 @@ export function addressLedger(markdown, updates, settled = [], repo = null) {
   const missing = mine.filter((block) => block.fields.get('Verdict') === 'open' && !given.has(block.id));
   if (missing.length > 0) throw new Error(`${missing[0].id}: is open and was given no outcome`);
   return renderBlocks(blocks);
+}
+
+/** Whether `reason` records the implementer's own decision on finding `id`: `<id>: <question> -> <choice> (implementer)`. */
+function decidedBy(reason, id) {
+  return new RegExp(`\\b${id}: \\S.*? -> \\S.*? \\(implementer\\)`).test(reason);
 }
 
 /** Throws unless `after` differs from `before` only in the Status and Reason of open findings. */
@@ -197,7 +202,8 @@ const USAGE = `Usage:
       the revision each open finding of that repo was reviewed at
   address.mjs apply --ledger <ledger.md> --output <ledger.md> [--repo <name>] [--settled F2,F5] < updates.json
       read the updates as JSON on stdin; write the ledger with each update's Status and Reason set;
-      fail unless every open finding (of --repo, on a ledger across repos) has one`;
+      fail unless every open finding (of --repo, on a ledger across repos) has one, and unless each
+      decision-needed one is escalated, --settled, or its Reason records "F<n>: <question> -> <choice> (implementer)"`;
 
 function parseOptions(args) {
   const options = {};
