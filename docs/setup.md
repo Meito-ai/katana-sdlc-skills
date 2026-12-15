@@ -29,15 +29,29 @@ The flows offer to create them when needed.
 
 ## Custom trackers
 
-Choose **Other** for a tracker or work ledger your team built. Describe the tool the agent
-can use, how it reads and writes items, how epics link to children and blockers, where long
-specs live and how PRs link back to tickets. For board moves, include how to list the available
-states and move an item to a destination.
+Choose **Other** for a tracker or work ledger your team built. Connect its MCP server, have
+its HTTP API documentation and base URL ready, or both. An API-only tracker needs no MCP server.
+Keep credentials in the connected server, an environment variable or a credential manager.
+Setup records only the source's name, such as `ORBIT_TOKEN`, never the secret.
 
-Setup drafts an [adapter](../src/skills/sdlc/adapters/issue-tracker/SKILL.md#adapter-file)
-and marks unsupported operations with a fallback. Review **Move an item** if you want automatic
-moves. Confirm the adapter file and its location before setup writes it. For example,
-`Tracker: docs/agents/tracker.md` points to an adapter in the repo.
+Setup reads the tool definitions and API documentation first, then asks only about what they
+leave open, such as which label marks an epic. It prefers MCP and uses the API to fill gaps.
+Its compatibility report covers all 12 tracker operations, one row each: native, fallback,
+missing, or documented but untested.
+The tracker must support fetching, searching, creating, updating and closing items, reading and
+writing comments, and managing labels or equivalent metadata. If one of these is missing, setup
+explains the gap and how to close it. It then offers to save the adapter only as an inactive draft,
+and your current settings stay.
+
+Setup then previews a Markdown
+[adapter](../src/skills/sdlc/adapters/issue-tracker/custom.md) and its path, such as
+`docs/agents/trackers/orbit.md`. You can pick another shared or gitignored path. It writes the
+file only after you confirm, and `Tracker: docs/agents/trackers/orbit.md` then points flows to it.
+You can run its access check or skip it and save the adapter unverified. Then pick the backlog,
+board and state mappings from what discovery found. To refresh the adapter later, run
+`/setup-katana-skills tracker` and choose **Refresh adapter**. Setup shows the diff, keeps your
+manual edits and asks about each conflict. If the refresh finds a required operation missing, it
+explains the gap, writes nothing and keeps the current adapter.
 
 ## Board moves
 

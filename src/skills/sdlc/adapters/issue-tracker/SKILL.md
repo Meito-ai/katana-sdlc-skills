@@ -138,3 +138,6 @@ Epic label: <yes|no>
 
 Each of the 12 numbered headings opens with `**Native.**`, `**Fallback.**`, or `**Native, with fallback:**`.
 `Epic label: no` tells `build-up-spec` to omit the `Epic` label.
+
+A host adapter for a custom tracker also names its connections (MCP, HTTP or both), credential
+sources and each operation's connection: discover, report and refresh it by [custom.md](custom.md).

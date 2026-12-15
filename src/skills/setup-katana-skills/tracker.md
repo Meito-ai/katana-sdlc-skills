@@ -2,8 +2,7 @@
 
 Read this when `issue-tracker` or `wsjf` is picked or installed.
 
-The trackers `issue-tracker` ships an adapter for, each at `trackers/<name>.md` in that skill's
-directory:
+The adapters `issue-tracker` ships, in its directory:
 
 | Tracker | Adapter | Signals |
 |---|---|---|
@@ -14,8 +13,8 @@ directory:
 
 ## Step 1: explore
 
-- **Tracker**: the signals in the tracker table (the `origin` host, the connected MCP servers, `gh`,
-  `glab` and `acli` on the `PATH`), and where new items are filed. An existing `Tracker:` line wins,
+- **Tracker**: the signals in the tracker table, other connected MCP servers, and where new
+  items are filed. An existing `Tracker:` line wins,
   wherever the tracker lines live; with none, a `Backlog:` or `WSJF scope:` line naming a Linear team or
   a GitHub repo settles it, as `issue-tracker` infers it. Existing `WSJF scope` and `Backlog` lines win
   too.
@@ -32,17 +31,17 @@ directory:
   instead. Either way, skip the questions below except those of a skill newly picked in this run and
   `Board:` when `States:` maps a destination without one.
 - **Tracker** (no `Tracker:` line exists or is inferred). List every tracker in the tracker table, and
-  "other". When a signal points to one, recommend it and lead with it; when none does, list them all
-  without a recommendation.
+  "other", leading with and recommending one a signal points to; with no signal, recommend none.
   - **GitLab**: ask the tier, and record `gitlab (premium)` (Premium or Ultimate) or `gitlab (free)`.
   - **A shipped tracker**: read its adapter and run its `## Check` before drafting the line. When the
     check fails, show the failing command or call and its output, and record the line only once the
     user picks again or accepts it unverified.
-  - **Other**: ask the user to describe the tracker (its tool, how an epic, its children and its
-    blockers are represented, where a long spec goes, how a PR links an item), then draft an adapter
-    in the shape of the `## Adapter file` section of `issue-tracker`'s `SKILL.md`, every operation
-    filled from the description or marked `**Fallback.**`, at a path the user confirms
-    (such as `docs/agents/tracker.md`). The `Tracker:` line holds that path.
+  - **Other**: connect it by `custom.md` in `issue-tracker`'s directory, showing its compatibility
+    report. Preview the adapter and its path for the user to confirm in the step 3 draft (focused mode:
+    at Apply); suggest `docs/agents/trackers/<name>.md`, or any shared or gitignored path. A
+    mandatory gap offers only an inactive draft there, and the current lines stay. Otherwise
+    `Tracker:` holds that path: offer to run its `## Check` (skipping saves it unverified), then ask
+    `Backlog:`, `Board:` and `States:` from its discovery.
 - **Board** (the adapter's **Move an item** reads `Board:`). Ask for it apart from the filing target: on
   GitHub, list the owner's Projects (`gh project list --owner <owner> --format json`) and record one as
   `Board: <owner>/<number>`.
@@ -77,14 +76,15 @@ repo's tracker adapter, when the tracker is "other".
 between the same markers, holding only the tracker lines, under the subsections they sit in. Then check it with `git check-ignore <file>`; when git does not ignore it, add
 it to `.gitignore` (a bare-clone container's `CLAUDE.md` is outside every worktree and needs nothing).
 
-**Write the host repo's adapter** when the tracker is "other", at the confirmed path.
+**Write the host repo's adapter** when the tracker is "other", at the confirmed path, drafts
+too.
 
 Step 6 is done for the tracker when no committed file holds a tracker line the user chose to keep local,
 and git ignores the local file.
 
 ## Step 7: report
 
-The tracker, whether its check passed or was accepted unverified, and where the tracker lines live.
+The tracker, whether its check passed, was accepted unverified or left an inactive draft, and where the tracker lines live.
 Then each of `Epic`, `needs-tech-design`, `needs-ui-design`, `needs-info`, `ready-for-agent`, `wontfix`
 and the type labels `product`, `tech`, `compliance` and `bug` that a chosen skill applies and the
 target's labels (the adapter's **Labels**) lack, under the name the repo's label map gives it. Only report them: each skill offers to create its own
