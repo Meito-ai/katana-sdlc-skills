@@ -21,7 +21,8 @@ choices. Return significant unsettled choices as `decision needed`.
 
 ## Inputs
 
-- **`issue`** (required): inline text or file path of the issue, with any design approved for it.
+- **`issue`** (required): inline text or file path of the issue as it now stands, with any design
+  approved for it.
 - **`checks`** (required): the required lint, typecheck, build and test commands, plus the
   single-test-file command (run with a file during development, never as a final check).
 - **`checkout`** (optional): the worktree to build in (default: the current repository's root);
@@ -125,7 +126,7 @@ test that passes today and must keep passing. Then:
   uncommitted test, change no production code, and end `decision needed`,
   naming the behaviour it could not reproduce.
 - Run `tdd` at the issue's testing seams for every criterion still failing: those seams are agreed,
-  so `tdd` starts without asking for them.
+  so `tdd` starts without asking.
 
 Whenever `tdd` or `diagnosing-bugs` raises a question, resolve it from the inputs (`issue`, `design`,
 `prd`, `adrs`, `standards` and `decisions`). Record an `(implementer)` answer in the commit that
@@ -137,7 +138,7 @@ other choice they don't settle by [significance.md](significance.md).
 - **Significant**, an unsettled question, or a contradiction of an approved decision: end the run with
   `decision needed`.
 
-Run typecheck and single test files as you go. Commit in small steps, staging files by name.
+Run typecheck and single tests as you go. Commit in small steps, staging files by name.
 
 Done when every criterion except `Repo DoD` passes a test at its seam and the repo's definition of done
 holds (on a shared integration branch, except what the issue defers to the final integration ticket).
