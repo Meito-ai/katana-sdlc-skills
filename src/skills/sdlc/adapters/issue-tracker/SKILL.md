@@ -141,3 +141,5 @@ Each of the 12 numbered headings opens with `**Native.**`, `**Fallback.**`, or `
 
 A host adapter for a custom tracker also names its connections (MCP, HTTP or both), credential
 sources and each operation's connection: discover, report and refresh it by [custom.md](custom.md).
+
+Verify a shipped or host adapter, Skip, Read-only or End-to-end, by [verify.md](verify.md).

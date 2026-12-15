@@ -42,7 +42,8 @@ Map the selected connections to all 12 operations, one row each:
 |---|---|---|---|
 
 Support is `native`, `fallback` (the operation's text fallback), `missing`, or `documented, untested`
-(in the documentation or tool list, never called). End with what is still untested.
+(in the documentation or tool list, never called). End with what is still untested: verification
+([verify.md](verify.md)) calls the tracker.
 
 **Mandatory**: Fetch an item, Search, Create an item, Update an item (closing an item included),
 Comment (read and write), and Labels (read and manage labels or equivalent metadata). Judge them

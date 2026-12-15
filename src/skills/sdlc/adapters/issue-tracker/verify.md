@@ -1,0 +1,89 @@
+# Verify a connection
+
+Read this to verify a shipped or host adapter: when it is chosen, or later on the active one. Discovery
+reads documentation and tool lists, never the tracker; verification calls the tracker, so an operation
+discovery found stays `documented, untested` until a verification run calls it. Verification writes no
+tracker line. Keep credentials as discovery does: names, never values.
+
+## Levels
+
+Offer three, leading with **Read-only**:
+
+- **Skip**: no verification call and no test write. Save it unverified when every mandatory operation
+  ([custom.md](custom.md#compatibility-report)) is documented: `native`, `fallback` or
+  `documented, untested`. Flows still run the adapter's `## Check` before their first operation.
+- **Read-only**: run `## Check`, then **List targets**; in one target the user picks, **Search** for open
+  items, **Fetch** one with its comments, read its **Labels**, and list the workflow states (the
+  adapter's `## Workflow`, or what **Move an item** reads), each where the adapter supports it. It
+  creates, changes and deletes nothing.
+- **End-to-end**: Read-only first, then the [test writes](#test-writes), only after the approval below.
+
+## Before any test write
+
+Explain, then ask:
+
+- **The writes**: the test items to create and each change the [test writes](#test-writes) make to them.
+- **Side effects**: notifications to assignees, watchers or subscribers; webhooks, automation rules and
+  integrations the destination may fire; and what cleanup cannot undo: an item the adapter cannot
+  delete stays closed, and activity history and sent notifications remain.
+- **The destination**: ask the user to choose the testing destination (a target from **List
+  targets**). Recommend a sandbox, a test team, project or repository, when one is listed; otherwise
+  say none was found.
+
+Make no test write before the user's explicit yes to those writes in that destination. Anything else
+keeps the Read-only results and ends the run there.
+
+## Test writes
+
+Work only in the approved destination, and only on items this run created. Title each
+`[katana verification] <date and time>`, with a body saying it is a temporary test item, safe to
+delete. Never edit, label, move or comment on an existing item, and create no label: apply an existing
+one to a test item. Exercise what the adapter supports, in order, keeping each item's link:
+
+1. **Create an item**, then **Fetch** it back.
+2. **Update an item**: edit its body.
+3. **Labels**: add an existing label, then remove it.
+4. **Comment**: write one, then read it back.
+5. A second test item, created as the first one's child or blocker; then **Epic PRD** on the first,
+   **Frontier**, and **Close as duplicate** of the second against the first.
+6. **Move an item** to a workflow state the user picks, when the adapter moves items.
+
+**PR link** writes only PR text, so it stays `documented, untested`.
+
+## Cleanup
+
+Clean up after the last test write, and right after a failure. For each test item, delete it where the
+adapter can, else close it, and try every item even after one fails. Report each item left behind with
+its link: closed (it could only be closed) or still open (cleanup failed, with the reason).
+
+## Report
+
+One row for each of the 12 operations: its status, and the evidence or failure reason.
+
+| Operation | Status | Evidence |
+|---|---|---|
+
+- `verified`: called in this run and succeeded; evidence is the call and a non-secret result (an id, a
+  count, a link).
+- `documented, untested`: the adapter supports it, but this run did not call it.
+- `failed`: called and failed; give the error and what access it names.
+- `unsupported`: the adapter has neither a native call nor a fallback.
+
+A read never verifies a write: a write operation is `verified` only by its own successful call. Keep
+tokens, headers and other credential values out of the evidence. End with the level, the destination
+and the [cleanup](#cleanup) list.
+
+## On failure
+
+Show the report, then offer:
+
+- **Retry**: run the same level again.
+- **Fix and continue**: name what is missing (the server to connect, the variable to set, the scope to
+  grant); once the user fixes it, run the failed operations again.
+- **Save unverified**: only when every mandatory operation is supported (`verified`, `documented,
+  untested` or a fallback). A mandatory operation `unsupported` blocks activation.
+- **Cancel**: drop the configuration change. Report any test artifacts cleanup could not remove
+  apart from it: those writes were approved and stay.
+
+A failed check alone never replaces the active configuration. The previous configuration stays until
+the user confirms a replacement at the preview.

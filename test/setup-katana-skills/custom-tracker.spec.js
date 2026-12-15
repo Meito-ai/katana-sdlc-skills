@@ -130,12 +130,12 @@ describe('MEI-306 discovery and compatibility', () => {
     assert.match(gap, /`documented, untested`[^.]*unverified setup/i);
     assert.match(otherQuestion, /inactive draft/i);
     assert.match(otherQuestion, /current (?:tracker )?lines stay/i);
-    // F6: the gap branch ends there; only the no-gap branch records `Tracker:`, runs the Check and asks the lines.
+    // F6: the gap branch ends there; only the no-gap branch records `Tracker:`, verifies it and asks the lines.
     const [gapBranch, activeBranch = ''] = otherQuestion.split(/\bOtherwise\b/);
     assert.match(gapBranch, /mandatory gap[^.]*inactive draft/i);
-    assert.doesNotMatch(gapBranch, /`## Check`|`Backlog:`|`Tracker:` holds/);
+    assert.doesNotMatch(gapBranch, /`## Check`|`verify\.md`|`Backlog:`|`Tracker:` holds/);
     assert.match(activeBranch, /`Tracker:` holds that path/);
-    assert.match(activeBranch, /`## Check`[^.]*`Backlog:`, `Board:` and `States:`/);
+    assert.match(activeBranch, /verify it by `verify\.md`[^]*?`Backlog:`, `Board:` and `States:`/);
     assert.match(section(trackerMd, 'Step 7: report'), /inactive draft/i);
     // F7: in focused mode, Change tracker that ends in an inactive draft changes no tracker line.
     const changeTracker = flat(/\*\*Change tracker\*\*[^]*?(?=\n- \*\*)/.exec(reconfigure)?.[0] ?? '');
@@ -195,8 +195,8 @@ describe('MEI-306 adapter lifecycle', () => {
   });
 
   test("AC10: verification is optional and the adapter's discovered requirements pick Backlog, Board and States", () => {
-    assert.match(otherQuestion, /offer to run its `## Check`/i);
-    assert.match(otherQuestion, /skip[^.]*unverified/i);
+    // MEI-307: verification, Skip included, is offered by issue-tracker's verify.md.
+    assert.match(otherQuestion, /verify it by `verify\.md` in `issue-tracker`'s directory/);
     assert.match(otherQuestion, /`Backlog:`, `Board:` and `States:` from (?:its discovery|what (?:it|the adapter) discovered)/i);
   });
 
