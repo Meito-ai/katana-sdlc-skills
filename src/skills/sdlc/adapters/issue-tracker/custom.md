@@ -105,7 +105,9 @@ it reads; pagination; errors; and for a fallback the exact text it writes. **Mov
 
 ## Refresh
 
-Rediscover as above, then compare the result with the current file, section by section. Keep manual
+Rediscover as above and rerun the compatibility report. A mandatory operation now `missing` refuses the
+refresh: show the gap and its remedies, write nothing and keep the current adapter. Otherwise compare
+the result with the current file, section by section. Keep manual
 edits (anything discovery would not produce: added notes, changed calls, chosen fallbacks) unless
 discovery contradicts them. List each contradiction as a conflict with both versions for the user to
 decide.
