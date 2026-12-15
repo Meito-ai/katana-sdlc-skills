@@ -105,6 +105,8 @@ describe('MEI-307 end-to-end', () => {
     // F4: End-to-end calls Labels' own write, creating a test label it cleans up.
     // F12 (decided): a label of this run's own, so a rerun never collides and cleanup never takes a label it did not create.
     assert.match(writes, /\*\*Labels\*\*: create this run's test label `katana-verification-<date and time>`/);
+    // F10: the label is scoped to the approved destination, never workspace-wide.
+    assert.match(writes, /`katana-verification-<date and time>` in the approved destination/);
     assert.doesNotMatch(writes, /create no label/i);
     assert.match(section(verify, 'Cleanup'), /delete this run's test label[^.]*never a label (?:it|this run) did not create/i);
     assert.match(section(verify, 'Before any test write'), /test items and the test label/i);

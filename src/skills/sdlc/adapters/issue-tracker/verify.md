@@ -42,8 +42,9 @@ delete. Never edit, label, move or comment on an existing item. Exercise what th
 
 1. **Create an item**: the first test item, a plain one; then **Fetch** it back.
 2. **Update an item**: edit its body.
-3. **Labels**: create this run's test label `katana-verification-<date and time>`, add it to the first
-   test item, then remove it.
+3. **Labels**: create this run's test label `katana-verification-<date and time>` in the approved
+   destination (its team, project or repository, not the whole workspace), add it to the first test
+   item, then remove it.
 4. **Comment**: write one, then read it back.
 5. **Epic PRD** and **Frontier**, only when the adapter's epics are items of the approved destination:
    create a test epic as its `## Epics` says, with an existing Epic label or epic type, and a test child
