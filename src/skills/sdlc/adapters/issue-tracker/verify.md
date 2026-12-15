@@ -22,7 +22,8 @@ Offer three, leading with **Read-only**:
 
 Explain, then ask:
 
-- **The writes**: the test items to create and each change the [test writes](#test-writes) make to them.
+- **The writes**: the test items and the test label to create, and each change the
+  [test writes](#test-writes) make to them.
 - **Side effects**: notifications to assignees, watchers or subscribers; webhooks, automation rules and
   integrations the destination may fire; and what cleanup cannot undo: an item the adapter cannot
   delete stays closed, and activity history and sent notifications remain.
@@ -37,13 +38,12 @@ keeps the Read-only results and ends the run there.
 
 Work only in the approved destination, and only on items this run created. Title each
 `[katana verification] <date and time>`, with a body saying it is a temporary test item, safe to
-delete. Never edit, label, move or comment on an existing item, and create no label: apply an existing
-one to a test item. Exercise what the adapter supports, in order, keeping each item's link:
+delete. Never edit, label, move or comment on an existing item. Exercise what the adapter supports, in order, keeping each item's link:
 
 1. **Create an item**, then **Fetch** it back. Create it as an epic the way the adapter's `## Epics` says,
    with an existing epic label or type; with neither in the destination, create a plain item.
 2. **Update an item**: edit its body.
-3. **Labels**: add an existing label, then remove it.
+3. **Labels**: create the test label `katana-verification`, add it to the first test item, then remove it.
 4. **Comment**: write one, then read it back.
 5. A second test item, created as the first one's child; then **Epic PRD** on the first, and
    **Frontier**, `verified` only when it returns the child. A plain first item leaves **Epic PRD** and
@@ -58,7 +58,7 @@ one to a test item. Exercise what the adapter supports, in order, keeping each i
 Clean up after the last test write, and right after a failure. For each test item, delete it where the
 adapter can, else close it, and try every item even after one fails. Report each item left behind with
 its link: closed (it could only be closed) or still open (cleanup failed, with the reason). Take each
-test item off a `Board:` Project it was added to, or report its card.
+test item off a `Board:` Project it was added to, or report its card. Delete the test label, or report it.
 
 ## Report
 

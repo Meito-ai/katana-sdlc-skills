@@ -95,6 +95,11 @@ describe('MEI-307 end-to-end', () => {
     assert.match(writes, /child[^.]*\*\*Frontier\*\*[^.]*`verified` only when it returns the child/i);
     assert.match(writes, /plain first item leaves \*\*Epic PRD\*\* and \*\*Frontier\*\* `documented, untested`/i);
     assert.doesNotMatch(writes, /child or blocker/i);
+    // F4: End-to-end calls Labels' own write, creating a test label it cleans up.
+    assert.match(writes, /\*\*Labels\*\*: create the test label `katana-verification`/);
+    assert.doesNotMatch(writes, /create no label/i);
+    assert.match(section(verify, 'Cleanup'), /delete the test label[^.]*report it/i);
+    assert.match(section(verify, 'Before any test write'), /test items and the test label/i);
     // F6 (decided): Move goes to a `States:`-mapped state, as the contract's Move an item takes.
     assert.match(writes, /\*\*Move an item\*\* to a katana state `States:` maps[^.]*`States: none`[^.]*`documented, untested`/i);
     const cleanup = section(verify, 'Cleanup');
