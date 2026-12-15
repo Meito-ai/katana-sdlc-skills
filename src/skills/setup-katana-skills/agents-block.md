@@ -55,7 +55,8 @@ Retire a branch only with the `branch-shutdown` skill, run from the `{{default-b
 
 ### Issue tracker
 
-[if tracker lines in the block] Tracker: {{tracker}}
+[if tracker, and tracker lines in the block] Tracker: {{tracker}}
+[if board, and tracker lines in the block] Board: {{board}}
 [if states, and tracker lines in the block] States: {{states}}
 [if tracker lines local] Tracker lines: local, see {{local-file}}.
 

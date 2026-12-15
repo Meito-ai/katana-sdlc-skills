@@ -87,6 +87,8 @@ on merge unless disabled. GitHub PR: `Refs <issue URL>` (manual close). Closing 
 
 ## 12. Move an item
 
-**Native, with fallback:** `States:` maps to scoped label (`workflow::ready`) or `opened`/`closed`. Scoped
-label: `glab issue update <iid> -l <label> -u <other labels in scope>`. Open/close: `glab issue reopen`/`close <iid>`.
-Unmapped leaves state unchanged and reports it.
+**Native, with fallback:** no `Board:` line. `States:` maps to scoped label (`workflow::ready`) or
+`opened`/`closed`. Scoped label: check it exists in the item's own project (`glab label list -R <its
+project>`), then `glab issue update <iid> -l <label> -u <other labels in scope>`. Open/close:
+`glab issue reopen`/`close <iid>`. Unmapped, or a label the item's own project lacks, leaves state
+unchanged and reports it.

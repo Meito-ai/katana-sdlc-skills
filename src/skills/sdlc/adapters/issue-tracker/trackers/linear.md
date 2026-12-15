@@ -69,5 +69,6 @@ reachable from Linear); `Refs <ID>` links without closing, the text for closing 
 
 ## 12. Move an item
 
-**Native, with fallback:** verify mapped `States:` value against `list_issue_statuses` (`team`) and call
-`save_issue` (`id`, `state`). Unmapped or unknown state leaves state unchanged and reports it.
+**Native, with fallback:** no `Board:` line; the board is the team workflow. Verify the mapped `States:`
+value against `list_issue_statuses` for the item's own team (from `get_issue`), then call `save_issue`
+(`id`, `state`). Unmapped, or a state the item's own team lacks, leaves state unchanged and reports it.

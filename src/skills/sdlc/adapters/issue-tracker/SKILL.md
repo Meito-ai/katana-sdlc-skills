@@ -28,9 +28,12 @@ Before the first operation:
 
 ## Tracker lines
 
-Lines: `Tracker:`, `States:` (under `### Issue tracker`), `Backlog:` (`### Backlog items`), `WSJF scope:`
-(`### WSJF`). `States: <katana state>=<tracker state>, …` maps `needs-info`, `needs-spec`,
-`needs-tech-design`, `needs-ui-design`, `ready`, and `wontfix`.
+Lines: `Tracker:`, `Board:`, `States:` (under `### Issue tracker`), `Backlog:` (`### Backlog items`),
+`WSJF scope:` (`### WSJF`). `Backlog:` is where items are filed; `Board:` is the board moves use, only
+when the adapter's **Move an item** keeps moves apart from filing (a GitHub Project as `<owner>/<number>`).
+`States: <katana state>=<tracker state>, …` maps `needs-info`, `needs-spec`, `needs-tech-design`,
+`needs-ui-design`, `ready`, and `wontfix`; `States: none` records a deliberate labels-only choice.
+To change existing tracker settings, name `/setup-katana-skills tracker`.
 
 - **Local file**: if `Tracker lines: local, see <file>` is set, read/write all tracker lines in that file's
   `## Katana skills` block only.
@@ -97,7 +100,10 @@ An **id** is the tracker's key (`ENG-12`, `#42`, `PROJ-7`); a **target** matches
 
 ### 12. Move an item
 - **In**: id, katana state. **Out**: new state (from `States:` mapping).
-- **Fallback**: unmapped state or no workflow states -> leave unchanged and report it.
+- Check the mapped state against the item's own workflow (its team, project or board), not the repo
+  default: an item filed elsewhere still moves when its workflow holds that state; otherwise skip the
+  move and report it. Never change a tracker line.
+- **Fallback**: unmapped state, `States: none` or no workflow states -> leave unchanged and report it.
 
 ## Body limit & Unreachable
 

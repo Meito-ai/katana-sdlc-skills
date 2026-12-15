@@ -79,8 +79,14 @@ merge to default branch. GitLab MR: `Refs <issue URL>` (manual close). Closing `
 
 ## 12. Move an item
 
-**Native, with fallback:** `States:` maps to Projects `<field>/<option>` (`ready=Status/Ready`). Resolve
-IDs via `gh project field-list <project> --owner <owner> --format json`; add if needed with
-`gh project item-add`; set via `gh project item-edit --id <item> --project-id <project> --field-id <field>
---single-select-option-id <option>`. Missing field, mapping, or `project` scope leaves state unchanged and
-reports it.
+**Native, with fallback:** `Board:` names the Project as `<owner>/<number>`; `States:` maps to its
+`<field>/<option>` (`ready=Status/Ready`). Resolve the Project id (`gh project view <number> --owner <owner>
+--format json --jq .id`) and the field and option ids (`gh project field-list <number> --owner <owner>
+--format json`). Find the item's own entry on that Project by the issue's URL (`gh project item-list
+<number> --owner <owner> --format json --limit 1000`, matching `content.url`; `gh issue view <n> -R <repo>
+--json url` gives the URL of an issue from any repo). An issue from the `Backlog:` repo that is missing
+joins with `gh project item-add <number> --owner <owner> --url <url> --format json`, which returns its
+item id; an issue from any other repo moves only when already on that Project. Set via `gh project
+item-edit --id <item> --project-id <project> --field-id <field> --single-select-option-id <option>`.
+`Board:` missing, an item not on the board, or a missing field, option, mapping or `project` scope leaves
+state unchanged and reports it.
