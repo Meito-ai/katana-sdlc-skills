@@ -94,7 +94,8 @@ the run ends `done` after writing it to `output` with step 4 and an empty update
 Take the open findings one at a time, in ledger order. Give each exactly one outcome.
 
 1. **Unsettled choice: decide it.** When `Decision needed: yes` and `decisions` settles this
-   finding's question, apply that answer as a fix or answer below and cite it in the reason. When it
+   finding's question, apply that answer as a fix or answer below and cite it in the reason, an
+   `(implementer)` answer by its full line. When it
    does not, decide it yourself by the nearest settled rule: the criterion, ADR, standard or prior art
    that settles the most similar situation. Fix or answer it below, and end the reason with
    `F<n>: <question> -> <choice>, per <rule> (implementer)`.
