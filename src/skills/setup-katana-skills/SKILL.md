@@ -79,7 +79,7 @@ recommended answer so the user can accept it in a word. Skip a question explorat
    reason). Installed skills are pre-selected. The user picks any subset; unselecting an installed
    skill removes it. A pick brings the skills it needs, as [skills.md](skills.md) says.
    `create-verification-map` is optional: recommend it when [skills.md](skills.md) says.
-2. **The branch files' questions**, for the skills now picked.
+2. **The branch files' questions**, for the skills now picked; ask tracker.md's Verify after question 4.
 3. **Knowledge base** (`build-up-spec`, `tech-design`, `slice-spec`, `bug-intake`, `intake` or `implement-issue` picked, and no
    `Knowledge base` line yet). Propose what `AGENTS.md` / `CLAUDE.md` says, else the `docs/` directory
    exploration found. With neither, there is no line: the skills carry on without a knowledge base and

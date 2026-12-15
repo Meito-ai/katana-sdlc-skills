@@ -52,8 +52,8 @@ The adapters `issue-tracker` ships, in its directory:
   takes an item out of a waiting column. Record `States: <katana state>=<tracker state>, …` only once
   `ready` has a column or no waiting state has one; a tracker with no workflow states records
   `States: none` (labels only). On GitHub, a destination is `<field>/<option>` of the `Board:` Project.
-- **Verify** (a tracker chosen, not an inactive draft). Once `Backlog:`, `Board:` and `States:` are
-  answered, verify it by `verify.md` in `issue-tracker`'s directory.
+- **Verify** (a tracker chosen, not an inactive draft). Once `Board:` and `States:` are answered, and
+  `Backlog:` when step 2 asks it, verify it by `verify.md` in `issue-tracker`'s directory.
 - **Tracker lines** (the repo is public, or its visibility is unknown, and the lines are not local
   yet). Recommend keeping the tracker lines
   out of committed files, in a local file that agents load and git ignores: `CLAUDE.local.md`, or in a

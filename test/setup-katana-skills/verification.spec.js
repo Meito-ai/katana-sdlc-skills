@@ -19,6 +19,7 @@ const contract = read(TRACKER, 'SKILL.md');
 const custom = read(TRACKER, 'custom.md');
 const trackerMd = read(SETUP, 'tracker.md');
 const reconfigure = read(SETUP, 'reconfigure.md');
+const setupSkill = read(SETUP, 'SKILL.md');
 
 const section = (markdown, title) => flat(sectionOf(markdown, title) ?? '');
 /** A `- **<name>**` bullet, up to the next bullet or heading. */
@@ -49,7 +50,9 @@ describe('MEI-307 levels', () => {
   });
 
   test('F6: onboarding and Change tracker verify once Backlog, Board and States are answered', () => {
-    assert.match(bullet(trackerMd, 'Verify'), /once `Backlog:`, `Board:` and `States:` are answered/i);
+    assert.match(bullet(trackerMd, 'Verify'), /once `Board:` and `States:` are answered, and `Backlog:` when step 2 asks it/i);
+    // F6: a full run asks Verify after step 2's Backlog question, never before it.
+    assert.match(flat(setupSkill), /branch files' questions\*\*[^.]*tracker\.md's Verify after question 4/i);
     assert.doesNotMatch(bullet(trackerMd, 'A shipped tracker'), /verify/i);
     assert.match(bullet(reconfigure, 'Change tracker'), /`States:`[^.]*then verify/i);
   });
