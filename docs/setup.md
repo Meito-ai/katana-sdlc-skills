@@ -50,7 +50,8 @@ file only after you confirm, and `Tracker: docs/agents/trackers/orbit.md` then p
 You can run its access check or skip it and save the adapter unverified. Then pick the backlog,
 board and state mappings from what discovery found. To refresh the adapter later, run
 `/setup-katana-skills tracker` and choose **Refresh adapter**. Setup shows the diff, keeps your
-manual edits and asks about each conflict.
+manual edits and asks about each conflict. If the refresh finds a required operation missing, it
+explains the gap, writes nothing and keeps the current adapter.
 
 ## Board moves
 
