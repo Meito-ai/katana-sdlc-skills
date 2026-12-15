@@ -21,8 +21,7 @@ choices. Return significant unsettled choices as `decision needed`.
 
 ## Inputs
 
-- **`issue`** (required): inline text or file path of the issue as it now stands, with any design
-  approved for it.
+- **`issue`** (required): inline text or file path of the issue, with any design approved for it.
 - **`checks`** (required): the required lint, typecheck, build and test commands, plus the
   single-test-file command (run with a file during development, never as a final check).
 - **`checkout`** (optional): the worktree to build in (default: the current repository's root);
@@ -129,8 +128,8 @@ test that passes today and must keep passing. Then:
   so `tdd` starts without asking for them.
 
 Whenever `tdd` or `diagnosing-bugs` raises a question, resolve it from the inputs (`issue`, `design`,
-`prd`, `adrs`, `standards` and `decisions`). Record an `(implementer)` answer you apply in the commit
-that applies it as a trailer line `Decided: <question> -> <answer> (implementer)`. Judge a seam or
+`prd`, `adrs`, `standards` and `decisions`). Record an `(implementer)` answer in the commit that
+applies it, or an empty commit when none does, as a trailer line `Decided: <question> -> <answer> (implementer)`. Judge a seam or
 other choice they don't settle by [significance.md](significance.md).
 
 - **Routine**: decide it, following its prior art, and keep building. Record it in the commit that
