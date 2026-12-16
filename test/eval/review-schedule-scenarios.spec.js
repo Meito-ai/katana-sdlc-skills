@@ -211,4 +211,20 @@ describe('MEI-327 AC11: serial and overlapped schedules on one seeded regression
       assert.match(comparison, /\| serial \| 1 \| unavailable \| check-change 1000 ms, verify-behavior 5000 ms, review unavailable \|/);
     });
   });
+
+  for (const [label, unmeasured] of [
+    ['verify', { 'overlapped-verify': null }],
+    ['preliminary review', { 'overlapped-preliminary-review': null }],
+    ['verify and preliminary review', { 'overlapped-verify': null, 'overlapped-preliminary-review': null }],
+  ]) {
+    test(`an unmeasured overlapped ${label} leaves the overlapped wall time unavailable instead of guessing`, () => {
+      withJourney((scenario, ws) => {
+        writeOutputs(ws.context);
+        scenario.verify({ steps: steps({ ...DURATIONS, ...unmeasured }), context: ws.context });
+        const comparison = readFileSync(ws.context.paths.comparison, 'utf8');
+        assert.match(comparison, /\| overlapped \| 2 \| unavailable \| check-change 1000 ms, verify-behavior [^,]+, preliminary review [^,]+, reconcile 1000 ms \|/);
+        assert.match(comparison, /\| serial \| 1 \| 9000 ms \|/);
+      });
+    });
+  }
 });

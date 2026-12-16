@@ -87,6 +87,8 @@ function publication(rows, findings) {
 const duration = (steps, name) => steps.find((step) => step.name === name)?.durationMs ?? null;
 const sum = (...values) => (values.every((value) => typeof value === 'number') ? values.reduce((a, b) => a + b, 0) : null);
 const ms = (value) => (value === null ? 'unavailable' : `${value} ms`);
+/** The longer of two parallel steps, or null unless both were measured. */
+const longer = (a, b) => (typeof a === 'number' && typeof b === 'number' ? Math.max(a, b) : null);
 
 /** Each stage's elapsed time as `<stage> <n> ms`, in schedule order. */
 const stageTimes = (steps, stages) => stages.map(([label, name]) => `${label} ${ms(duration(steps, name))}`).join(', ');
@@ -247,10 +249,7 @@ export const REVIEW_SCHEDULE_SCENARIOS = [
       const verifyMs = { serial: duration(steps, 'serial-verify'), overlapped: duration(steps, 'overlapped-verify') };
       const wall = {
         serial: sum(verifyMs.serial, duration(steps, 'serial-review')),
-        overlapped: sum(
-          Math.max(verifyMs.overlapped ?? 0, duration(steps, 'overlapped-preliminary-review') ?? 0),
-          duration(steps, 'overlapped-reconcile'),
-        ),
+        overlapped: sum(longer(verifyMs.overlapped, duration(steps, 'overlapped-preliminary-review')), duration(steps, 'overlapped-reconcile')),
       };
       const stages = {
         serial: stageTimes(steps, [['check-change', 'check-change'], ['verify-behavior', 'serial-verify'], ['review', 'serial-review']]),
