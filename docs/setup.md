@@ -195,7 +195,8 @@ The subsequent `/setup-katana-skills` session shows a draft for approval before 
   tracker, backlog, state and scoring settings in `CLAUDE.local.md` and ignoring it via `.gitignore`
   if needed. In a bare clone, you can use the container's `CLAUDE.md` outside all worktrees.
   The shared instructions point to the file. Each teammate supplies their local values.
-- **PR reminders.** On GitHub, choosing `visual-pr` lets you add a line to an existing PR workflow
+- **PR reminders.** On GitHub, picking `implement-issue` or `open-pr` brings `visual-pr`, which they
+  need to publish. Choosing it lets you add a line to an existing PR workflow
   guide and a refresh reminder in `.claude/settings.json`. You can decline the hook. Deselecting
   the skill removes its rule and hook.
 - **Verification pack.** `create-verification-map` is an optional pick, offered beside

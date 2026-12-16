@@ -274,18 +274,20 @@ One work item over several repos keeps one round history and gets one outcome. T
    `previous-evidence`, and the previous handoff as the review's `since`.
 4. **Publish one PR set.** Pipe the route, the handoff, the targets' worktrees and bases, the home
    branch when the map changed, and the tracker's closing and non-closing link text (**PR link** with
-   closing `yes` and `no`) to `scripts/pr-set.mjs plan`. It refuses unless the route allows a draft,
-   so a remaining failure in any repo withholds every PR. Otherwise it prints one draft PR per changed
-   repo, plus a home PR only when the map changed, and refuses a worktree that is not at its verified
+   closing `yes` and `no`) to `scripts/pr-set.mjs plan`. It refuses unless the route is `open-pr`,
+   so a remaining failure in any repo withholds every PR. Otherwise it prints one PR per changed repo,
+   plus a home PR only when the map changed, all with the route's `draft`: ready for review, or every
+   one a draft when required evidence has gaps. It refuses a worktree that is not at its verified
    head. A target on another code host takes its own link text as `references`. Each PR carries a `## Work item` section with its
    siblings, the tested revisions and the combined outcome, including each evidence gap. With
    several PRs, each uses the non-closing reference and no close footer. A single PR keeps the closing
-   reference. Open each with `open-pr`, then plan again with the URLs and refresh each PR so it links
-   its siblings.
+   reference. Open each with `open-pr`, then plan again with the URLs: each PR now carries its `pr`
+   and verified head as `expected-head`, so `open-pr` refreshes it behind its guard, keeping its review
+   status, and it links its siblings.
 
 To have your own integration post the PR, call `open-pr` with `describe-only: yes` and the
-required `base`, `title`, `ledger`, `verification` and `output`. Pass `coverage` and `draft=yes`
-for the draft workflow. It writes the description
+required `base`, `title`, `ledger`, `verification` and `output`. Pass `coverage`, and `draft=yes`
+to request a draft. It writes the description
 without pushing, contacting a code host or requiring `gh` or `glab`. An installed `visual-pr`
 adds its block in file mode. If that fails, `open-pr` reports the block and leaves the plain
 description at `output`. Calling `visual-pr` directly takes either an existing PR or an `output`

@@ -467,31 +467,45 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Dependency** · Needs `review-change` for the ledger format.
 
 ## [`open-pr`](../src/skills/sdlc/atomic/open-pr)
-<!-- stamp: a2e32aae6dd2 -->
+<!-- stamp: 41fa04f33e28 -->
 
 - **Inputs** · Pass **`base`**, **`title`**, the last review **`ledger`** file and the final
   **`verification`** report file. Add `closing-reference`, a design or trivial-change
   `triage-line`, any `design` the issue doesn't hold (approved, or decided in the build), `footer`,
   the verification `evidence` directory and the cross-repo `coverage` report stamped with the
-  same SHA as `verification`. `draft` defaults to `no`. Set it to `yes` to request a draft. Evidence gaps make it a draft and
-  add **🟥 Risk — required verification incomplete** and each unchecked criterion or contract
-  under Evidence. For one PR of a work item across repos, pass that repo's worktree as `checkout`
+  same SHA as `verification`. `draft` defaults to `no`, which opens a new PR ready for review. Set
+  it to `yes` to request a draft. Evidence gaps make a new PR a draft and add
+  **🟥 Risk — required verification incomplete** and each unchecked criterion or contract under
+  Evidence. To refresh a known PR, such as after a repair, pass its URL as `pr`, the head its
+  branch should hold on the code host as `expected-head`, and optionally a `deadline`. For one PR of a work item across repos, pass that repo's worktree as `checkout`
   (every git, `gh`, `glab` and `visual-pr` command runs there) and the shared `## Work item` section
   as `related`, which lists the sibling PRs, tested revisions and combined outcome. Each
   `(implementer)` decision, from a `Decided:` line in `design` or a ledger reason, is listed with
   the settled decisions and the rule it followed, as a fact of the change rather than a question.
 - **Publish** · The default `describe-only` value is `no`. The skill writes the description to
-  **`output`**, pushes and opens or updates a GitHub PR via `gh` or GitLab merge request via
-  `glab`. On GitHub it then runs `visual-pr` on the PR if installed. Returns `done: <PR or merge request url>`.
-  Reviewers handle the merge.
+  **`output`** and settles the destination before pushing: the code host, its CLI, `visual-pr` on
+  GitHub and any open PR of the branch, which it refreshes rather than opening another. It then
+  pushes and opens a GitHub PR via `gh` or a GitLab merge request via `glab`, or refreshes the open
+  one. A refresh keeps the PR's review status, whatever the evidence or CI says. Before each write
+  to a PR it refreshes (the push, the description and the visual block), `scripts/guard.mjs`
+  confirms the PR is origin's, still open and on this branch, that the PR and origin's branch are at
+  the expected head and that the deadline has not passed. So a refresh never replaces the PR or
+  recreates a deleted branch. On GitHub it then runs `visual-pr`, stamped with the pushed commit.
+  GitLab keeps the plain description. Returns `done: <PR or merge request url>`. Reviewers handle
+  the merge.
 - **File only** · With `describe-only` set to `yes`, the same required inputs apply. The skill
   writes **`output`**, runs `visual-pr` on that file if installed and ends `done: <output>`.
   There is no push, host check, PR operation or requirement for `gh` or `glab`.
-- **Blocked** · `missing review-change` prevents ledger parsing. For `no PR on <host>`, `missing gh`,
-  `missing glab` or `<command> failed: <output>`, the description remains available at the output path.
-  Invalid report data or differing stamps yield `malformed evidence` or `stale coverage`.
-  On `visual-pr: <reason>`, an existing PR stays open or file-only mode leaves the text without the visual.
-- **Dependencies** · Needs `review-change` for its ledger parser. The visual step is optional.
+- **Blocked** · `missing review-change` prevents ledger parsing. `pr` without `expected-head` is
+  `missing expected-head`. For `no PR on <host>`, `missing gh`, `missing glab` or, on GitHub,
+  `missing visual-pr`, nothing is pushed. `refresh withheld: <reason>` names what the guard could not
+  confirm, and skips that write and every later one. For these and `<command> failed: <output>`, the
+  description remains available at the output path. Invalid report data or differing stamps yield
+  `malformed evidence` or `stale coverage`. `visual-pr on <url>: <reason>` leaves the PR open with its
+  description but no refreshed visual; file-only mode returns `visual-pr: <reason>` and leaves the
+  text without the visual.
+- **Dependencies** · Needs `review-change` for its ledger parser, and `visual-pr` on GitHub unless
+  `describe-only` is `yes`.
 
 ## [`assess-pr`](../src/skills/sdlc/atomic/assess-pr)
 <!-- stamp: c30c7d1f92b3 -->
