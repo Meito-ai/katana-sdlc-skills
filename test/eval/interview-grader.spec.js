@@ -148,6 +148,12 @@ describe('interview grader: compact replies', () => {
     });
   });
 
+  test('asks back on a custom answer that names another question instead of splitting it', () => {
+    assert.throws(() => mapReply(ROUND_1, 'Q4 same as Q3 B'), /answer to Q4[^\n]*also names Q3/);
+    assert.throws(() => mapReply(ROUND_1, 'Q3 retry q4 later'), /also names q4/);
+    assert.throws(() => mapReply(ROUND_1, 'Q3 two cycles but yes to all others'), /also names yes to all/);
+  });
+
   test('flags a question answered twice in one reply instead of keeping the last', () => {
     assert.throws(() => mapReply(ROUND_1, 'Q3 A, Q3 B'), /answers Q3 twice/);
   });

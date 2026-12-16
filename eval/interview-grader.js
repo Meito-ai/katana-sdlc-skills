@@ -128,37 +128,61 @@ export function mapReply(roundText, reply, { open = {} } = {}) {
     if (q) earlier.set(q.n, q);
   }
   const answers = {};
-  const explicit = new Set();
+  const custom = new Set();
   let yesToAll = false;
-  // A token starts at each question number or "Yes to all", so a custom answer keeps its commas.
-  const tokens = String(reply)
-    .split(/(?=\bQ\d+\b)|(?=\byes to all\b)/i)
-    .map((raw) => raw.trim().replace(/[\s,;]+$/, ''))
-    .filter(Boolean);
-  for (const token of tokens) {
-    if (/^yes to all\.?$/i.test(token)) {
-      yesToAll = true;
-      continue;
-    }
-    const m = token.match(/^Q(\d+)\s*[:.-]?\s+(.+)$/is);
-    assert.ok(m, `"${token}" names no question; address it as Q<n> <answer>`);
-    const n = Number(m[1]);
-    assert.ok(!explicit.has(n), `the reply answers Q${n} twice; ask back which answer holds`);
-    explicit.add(n);
+  let last = null;
+  const record = (n, value) => {
+    assert.ok(!(n in answers), `the reply answers Q${n} twice; ask back which answer holds`);
     const q = asked.get(n) ?? earlier.get(n);
     assert.ok(q, `Q${n} is not in this round or open from an earlier one`);
-    const value = m[2].trim();
-    const letter = value.match(/^([A-Z])\.?$/);
-    if (letter) {
-      assert.ok(q.options.some((o) => o.letter === letter[1]), `Q${n} offers no option ${letter[1]}`);
-      answers[n] = letter[1];
-    } else if (/^yes\.?$/i.test(value)) {
+    if (/^[A-Z]$/.test(value)) {
+      assert.ok(q.options.some((o) => o.letter === value), `Q${n} offers no option ${value}`);
+      answers[n] = value;
+    } else if (/^yes$/i.test(value)) {
       answers[n] = q.approval || q.options.length === 0 ? 'Yes' : q.recommendation;
-    } else if (/^no\.?$/i.test(value)) {
+    } else if (/^no$/i.test(value)) {
       answers[n] = 'No';
     } else {
       answers[n] = value;
+      custom.add(n);
     }
+    last = n;
+  };
+  // Segments split at commas, semicolons and lines. A segment starting with Q<n> holds a chain of
+  // short answers (`Q1 B Q3 No`) or one custom answer, which runs on through later segments that
+  // name no question, so its own commas stay in it.
+  for (const raw of String(reply).split(/[,;\n]/)) {
+    let segment = raw.trim();
+    if (!segment) continue;
+    if (/^yes to all\.?$/i.test(segment)) {
+      yesToAll = true;
+      last = null;
+      continue;
+    }
+    if (!/^Q\d+\b/i.test(segment)) {
+      assert.ok(last !== null && custom.has(last), `"${segment}" names no question; address it as Q<n> <answer>`);
+      answers[last] = `${answers[last]}, ${segment}`;
+      continue;
+    }
+    while (segment) {
+      const m = segment.match(/^Q(\d+)\s*[:.-]?\s+(.+)$/is);
+      assert.ok(m, `"${segment}" names no answer; address it as Q<n> <answer>`);
+      const n = Number(m[1]);
+      // A short answer is one capital letter, or yes/no in any case; anything else is custom.
+      const short = m[2].match(/^([A-Z])\.?(?:\s+(Q\d+\b.*))?$/s) ?? m[2].match(/^(yes|no)\.?(?:\s+(Q\d+\b.*))?$/is);
+      if (short) {
+        record(n, short[1]);
+        segment = short[2] ?? '';
+      } else {
+        record(n, m[2].trim());
+        segment = '';
+      }
+    }
+  }
+  // A custom answer that names another question fits two questions: ask back rather than guess.
+  for (const n of custom) {
+    const named = String(answers[n]).match(/\bQ\d+\b|\byes to all\b/i);
+    assert.ok(!named, `the answer to Q${n} ("${answers[n]}") also names ${named?.[0]}; ask back which question it settles`);
   }
   if (yesToAll) {
     for (const q of asked.values()) if (!q.approval && !(q.n in answers)) answers[q.n] = q.recommendation;
