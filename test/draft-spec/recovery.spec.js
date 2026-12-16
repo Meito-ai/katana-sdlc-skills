@@ -28,7 +28,7 @@ describe('MEI-311: draft-spec walks recovery and re-entry before design', () => 
       assert.ok(ears.includes(probe), `ears.md lacks the probe "${probe}"`);
     }
     assert.match(ears, /an automatic retry, a resumed run and a fresh request apart, each with its own criterion or placeholder/);
-    assert.match(ears, /a changed external state \(what was checked against the old state is checked again\)/);
+    assert.match(ears, /a changed external state \(someone else's commit or edit: checks and evidence from before it are rerun\)/);
     assert.match(ears, /without the original caller or its local state/);
     assert.match(ears, /keeps other contributors' work/);
   });
