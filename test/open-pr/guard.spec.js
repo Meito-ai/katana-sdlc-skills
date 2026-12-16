@@ -103,6 +103,23 @@ describe('the refresh guard', () => {
     assert.deepEqual(calls.map((call) => call.tool), ['glab']);
   });
 
+  test('confirms a self-hosted merge request on a non-standard port, over https or ssh', () => {
+    const url = 'https://gitlab.example.com:8443/group/proj/-/merge_requests/3';
+    for (const origin of ['https://gitlab.example.com:8443/group/proj.git', 'ssh://git@gitlab.example.com:2222/group/proj.git']) {
+      const c = checkout(origin);
+      const { status, err } = guard(c, { prs: { 3: glMr(c.head, { web_url: url }) }, args: ['--pr', url, '--expected-head', c.head] });
+      assert.equal(status, 0, `${origin}: ${err}`);
+    }
+  });
+
+  test('withholds a PR on another port of the same https host', () => {
+    const c = checkout('https://gitlab.example.com:8443/group/proj.git');
+    const url = 'https://gitlab.example.com/group/proj/-/merge_requests/3';
+    const { status, err } = guard(c, { prs: { 3: glMr(c.head, { web_url: url }) }, args: ['--pr', url, '--expected-head', c.head] });
+    assert.equal(status, 1);
+    assert.equal(err, `refresh withheld: ${url} is not a PR of origin https://gitlab.example.com:8443/group/proj.git`);
+  });
+
   test('allows local repair commits on top of the expected head, before they are pushed', () => {
     const c = checkout();
     git(c.work, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'repair');

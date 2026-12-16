@@ -35,31 +35,42 @@ function run(command, args, cwd) {
   }
 }
 
-/** `<host>/<path>` of a remote URL in https, ssh or scp form, without `.git`. */
+/**
+ * Where a remote URL points: its host with any port, its host name alone, its project path without
+ * `.git`, and whether it is a web (http or https) URL, whose port is also the web port.
+ */
 function project(url) {
   const scp = /^[^@/]+@([^:/]+):(.+)$/.exec(url);
-  let host;
-  let path;
-  if (scp && !url.includes('://')) [, host, path] = scp;
-  else {
-    try {
-      const parsed = new URL(url);
-      host = parsed.hostname;
-      path = parsed.pathname;
-    } catch {
-      return null;
-    }
+  if (scp && !url.includes('://')) return { host: scp[1], hostname: scp[1], path: clean(scp[2]), web: false };
+  try {
+    const parsed = new URL(url);
+    return { host: parsed.host, hostname: parsed.hostname, path: clean(parsed.pathname), web: /^https?:$/.test(parsed.protocol) };
+  } catch {
+    return null;
   }
-  return `${host}/${path.replace(/^\/+|\/+$/g, '').replace(/\.git$/, '')}`.toLowerCase();
+}
+const clean = (path) => path.replace(/^\/+|\/+$/g, '').replace(/\.git$/, '').toLowerCase();
+
+/** The PR's host kind, where it lives and its number, from its URL. */
+function target(url) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  if (!/^https?:$/.test(parsed.protocol)) return null;
+  const github = /^\/(.+?)\/pull\/(\d+)\/?$/.exec(parsed.pathname);
+  const gitlab = /^\/(.+?)\/-\/merge_requests\/(\d+)\/?$/.exec(parsed.pathname);
+  const [, path, number] = github ?? gitlab ?? [];
+  if (!path) return null;
+  return { host: github ? 'github' : 'gitlab', at: { host: parsed.host, hostname: parsed.hostname, path: clean(path) }, number };
 }
 
-/** The PR's host kind, its project and its number, from its URL. */
-function target(url) {
-  const github = /^https?:\/\/([^/]+)\/(.+?)\/pull\/(\d+)\/?$/.exec(url);
-  if (github) return { host: 'github', project: `${github[1]}/${github[2]}`.toLowerCase(), number: github[3] };
-  const gitlab = /^https?:\/\/([^/]+)\/(.+?)\/-\/merge_requests\/(\d+)\/?$/.exec(url);
-  if (gitlab) return { host: 'gitlab', project: `${gitlab[1]}/${gitlab[2]}`.toLowerCase(), number: gitlab[3] };
-  return null;
+/** True when the PR lives in origin's project: same path, and same host (with its port, for a web origin). */
+function sameProject(origin, at) {
+  if (!origin || origin.path !== at.path) return false;
+  return origin.web ? origin.host.toLowerCase() === at.host.toLowerCase() : origin.hostname.toLowerCase() === at.hostname.toLowerCase();
 }
 
 /** The PR as the code host has it now: state, branch, head and review status. */
@@ -97,7 +108,7 @@ function check({ pr: url, 'expected-head': expected, deadline, settle = '10', ch
   if (!pr) withhold(`${url} is not a GitHub PR or GitLab merge request URL`);
   const origin = run('git', ['remote', 'get-url', 'origin'], cwd);
   if (!origin.ok) withhold(`cannot read origin: ${origin.why}`);
-  if (project(origin.out) !== pr.project) withhold(`${url} is not a PR of origin ${origin.out}`);
+  if (!sameProject(project(origin.out), pr.at)) withhold(`${url} is not a PR of origin ${origin.out}`);
 
   const branch = run('git', ['symbolic-ref', '--short', 'HEAD'], cwd);
   if (!branch.ok) withhold(`cannot read the checked-out branch: ${branch.why}`);
