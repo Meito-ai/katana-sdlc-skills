@@ -133,7 +133,7 @@ test('AC6: evidence gaps alone open every PR of the item as a draft, with each g
   read('complete', '0', ...heads(0));
   const accepted = file('accepted.md', renderLedger([{ ...finding('F1', 'shop-web', WEB[0], 'Nit') }]));
   const route = read('route', '--verification', file('gap.md', integrated({ evidence: '| Feature: checkout/charge | gap | payments not on disk · commit x |' })), '--ledger', accepted);
-  assert.equal(route.action, 'open-draft-pr');
+  assert.deepEqual([route.action, route.draft], ['open-pr', 'yes']);
   assert.deepEqual(route.gaps, ['Feature: checkout/charge: payments not on disk · commit x']);
   assert.deepEqual(route.owners, {});
 });

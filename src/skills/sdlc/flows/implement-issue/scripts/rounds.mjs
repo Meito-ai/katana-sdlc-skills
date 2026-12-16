@@ -215,8 +215,10 @@ function route(run, options) {
       ...routed,
     };
   }
+  // The one publication decision: ready for review, unless required evidence is missing.
   return {
-    action: 'open-draft-pr',
+    action: 'open-pr',
+    draft: gaps.length > 0 ? 'yes' : 'no',
     remaining: current.remaining,
     nextRound: null,
     failures: [],

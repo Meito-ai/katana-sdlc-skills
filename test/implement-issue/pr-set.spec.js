@@ -6,9 +6,11 @@ import { join } from 'node:path';
 import { after, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-// The PR set of one work item across repos (MEI-303 AC5-AC9): one draft PR per changed repo, a home PR
+// The PR set of one work item across repos (MEI-303 AC5-AC9): one PR per changed repo, a home PR
 // only when the map changed, each naming its siblings, the tested revisions and the combined outcome,
 // with a non-closing reference when there are several and the tracker's closing one when there is one.
+// One publication decision covers the whole set (MEI-313 AC1-AC3): ready for review with complete
+// evidence, every member a draft on any gap, none on a failure.
 
 const script = fileURLToPath(new URL('../../src/skills/sdlc/flows/implement-issue/scripts/pr-set.mjs', import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), 'katana-pr-set-'));
@@ -53,7 +55,7 @@ const TARGETS = [
   { repo: 'orders-api', worktree: API.path, base: 'develop', branch: 'feat-shop-12' },
 ];
 const HOME = { repo: 'home', worktree: HOME_REPO.path, base: 'main', branch: 'feat-shop-12' };
-const OPEN = { action: 'open-draft-pr', failures: [], gaps: [] };
+const OPEN = { action: 'open-pr', draft: 'no', failures: [], gaps: [] };
 
 function plan(input) {
   const res = spawnSync(process.execPath, [script, 'plan'], { encoding: 'utf8', input: JSON.stringify(input) });
@@ -73,11 +75,27 @@ const base = (overrides = {}) => ({
 });
 
 describe('a PR set across repos', () => {
-  test('AC8: one draft PR per changed repo, in its own worktree and base, with a non-closing reference and no closing footer', () => {
+  test('AC8: one PR per changed repo, in its own worktree and base, with a non-closing reference and no closing footer', () => {
     const { out } = plan(base({ handoff: handoff({ map: 'unchanged' }) }));
-    assert.deepEqual(out.prs.map((pr) => [pr.repo, pr.checkout, pr.base, pr.draft, pr.reference, pr.footer]), [
-      ['shop-web', WEB.path, 'main', 'yes', 'Refs SHOP-12', ''],
-      ['orders-api', API.path, 'develop', 'yes', 'Refs SHOP-12', ''],
+    assert.deepEqual(out.prs.map((pr) => [pr.repo, pr.checkout, pr.base, pr.reference, pr.footer]), [
+      ['shop-web', WEB.path, 'main', 'Refs SHOP-12', ''],
+      ['orders-api', API.path, 'develop', 'Refs SHOP-12', ''],
+    ]);
+  });
+
+  test('MEI-313 AC1: complete evidence and an accepted review open every new member, the map PR included, ready for review', () => {
+    const { out } = plan(base());
+    assert.deepEqual(out.prs.map((pr) => [pr.repo, pr.draft]), [['shop-web', 'no'], ['orders-api', 'no'], ['home', 'no']]);
+    for (const pr of out.prs) assert.equal(pr.pr, undefined, 'a new member is opened, not refreshed');
+  });
+
+  test('MEI-313 AC9: once the URLs are known, each member is refreshed as that PR at its verified head', () => {
+    const urls = { 'shop-web': 'https://github.com/acme/shop-web/pull/3', 'orders-api': 'https://github.com/acme/orders-api/pull/7' };
+    const { out } = plan(base({ urls }));
+    assert.deepEqual(out.prs.map((pr) => [pr.repo, pr.pr, pr['expected-head']]), [
+      ['shop-web', urls['shop-web'], WEB.head],
+      ['orders-api', urls['orders-api'], API.head],
+      ['home', undefined, undefined],
     ]);
   });
 
@@ -115,8 +133,9 @@ describe('a PR set across repos', () => {
     assert.doesNotMatch(out.prs[0].related, /does not close/);
   });
 
-  test('AC6: evidence gaps alone keep every PR a draft and name each gap in the combined outcome', () => {
-    const { out } = plan(base({ route: { ...OPEN, gaps: ['Feature: checkout/charge: payments not on disk'] } }));
+  test('AC6, MEI-313 AC2: evidence gaps alone keep every PR, the map PR included, a draft and name each gap in the combined outcome', () => {
+    const { out } = plan(base({ route: { ...OPEN, draft: 'yes', gaps: ['Feature: checkout/charge: payments not on disk'] } }));
+    assert.equal(out.prs.length, 3);
     for (const pr of out.prs) {
       assert.equal(pr.draft, 'yes');
       assert.match(pr.related, /^Combined outcome: pass with evidence gaps$/m);
@@ -124,11 +143,19 @@ describe('a PR set across repos', () => {
     }
   });
 
-  test('AC5: a route that is not open-draft-pr withholds every PR of the item', () => {
+  test('MEI-313 AC2: a gap keeps the set in draft even when the route says otherwise', () => {
+    const { out } = plan(base({ route: { ...OPEN, draft: 'no', gaps: ['AC2: no runner'] } }));
+    assert.deepEqual(out.prs.map((pr) => pr.draft), ['yes', 'yes', 'yes']);
+  });
+
+  test('AC5, MEI-313 AC3: a route that is not open-pr withholds every PR of the item', () => {
     const { status, out, err } = plan(base({ route: { action: 'stop-before-publish', failures: ['check failed: sh test.sh (exit 1)'], gaps: [] } }));
     assert.equal(status, 1);
     assert.equal(out, null);
     assert.match(err, /publication withheld for SHOP-12: stop-before-publish: check failed: sh test\.sh \(exit 1\)/);
+    const fix = plan(base({ route: { action: 'fix-cycle', failures: ['review ledger outcome: revision needed'], gaps: [] } }));
+    assert.equal(fix.status, 1);
+    assert.match(fix.err, /publication withheld for SHOP-12: fix-cycle: review ledger outcome: revision needed/);
   });
 
   test('a changed repo with no target binding is refused, naming it', () => {
