@@ -453,6 +453,41 @@ export const SCENARIOS = [
     assert.equal(tierOf(analysis, 'check-ready/blocked'), 'regression');
   });
 
+  // A factory that takes the id positionally, as eval/scenarios/assess-pr.js does: no `id:` literal
+  // at the call site, and nested `id:` literals that name no scenario.
+  const positional = ({ revision, risk }) => `const OLD = '${revision}';
+const scenario = (id, risk, setup) => ({ id: \`assess-pr/\${id}\`, skill: 'assess-pr', risk, setup });
+export const ASSESS_PR_SCENARIOS = [
+  scenario(
+    'stale-ci',
+    '${risk}',
+    () => [{ id: 'check-1', revision: OLD }],
+  ),
+  scenario(
+    'clean',
+    'standard',
+    () => [{ id: 'check-2', revision: 'head' }],
+  ),
+];
+`;
+  const editedPositional = (edit) => {
+    const before = { revision: 'b', risk: 'high' };
+    const file = 'eval/scenarios/assess-pr.js';
+    return [...scenariosEditedInSource(
+      new Map([[file, positional(before)]]),
+      new Map([[file, positional({ ...before, ...edit })]]),
+      ['assess-pr/stale-ci', 'assess-pr/clean', 'wsjf/rank'],
+    )];
+  };
+
+  test('R1: a changed module constant edits the positional-id scenario that uses it', () => {
+    assert.deepEqual(editedPositional({ revision: 'c' }), ['assess-pr/stale-ci']);
+  });
+
+  test('R1: a changed positional factory argument edits that scenario only', () => {
+    assert.deepEqual(editedPositional({ risk: 'critical' }), ['assess-pr/stale-ci']);
+  });
+
   test('a comment-only edit edits no scenario', () => {
     const text = source({ reason: 'r', issue: 'i' });
     const commented = text.replace('const ISSUE', '// the issue text\nconst ISSUE');

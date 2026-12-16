@@ -218,15 +218,25 @@ export function scenarioFingerprint(scenario) {
 const DECLARATION = /^(export\s+)?(?:async\s+)?(?:const|let|var|function\*?|class)\s+([A-Za-z_$][\w$]*)/;
 const COMMENT_LINE = /^\s*(?:\/\/|\/\*)|^\s+\*(?:\s|\/|$)/;
 const ID_LITERAL = /\bid:\s*(['"`])([^'"`]+)\1/g;
+const STRING_LITERAL = /(['"`])([^'"`]+)\1/;
 const indentOf = (line) => /^\s*/.exec(line)[0].length;
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * Splits a scenario module's source into its top-level declarations, and a declared scenario list
- * (an array literal holding `id:` literals) into its elements, each keyed by the scenario ids it holds.
- * Blank and comment lines are dropped, so a comment edit changes nothing.
+ * (an array literal holding scenario ids) into its elements, each keyed by the scenario ids it holds:
+ * its `id:` literals, or a factory's positional id, its first string literal, matched to a known id
+ * equal to it or ending in `/<literal>`; with known ids, only those. Blank and comment lines are dropped, so a comment edit
+ * changes nothing.
  */
-function moduleUnits(text) {
+function moduleUnits(text, knownIds = []) {
+  const idsOf = (unit) => {
+    const ids = [...unit.matchAll(ID_LITERAL)].map((match) => match[2]);
+    const positional = STRING_LITERAL.exec(unit)?.[2];
+    if (positional) ids.push(...knownIds.filter((id) => id === positional || id.endsWith(`/${positional}`)));
+    const unique = [...new Set(ids)];
+    return knownIds.length > 0 ? unique.filter((id) => knownIds.includes(id)) : unique;
+  };
   const chunks = [];
   let current = null;
   for (const line of String(text ?? '').split(/\r?\n/)) {
@@ -241,7 +251,7 @@ function moduleUnits(text) {
   const declarations = [];
   const elements = [];
   for (const chunk of chunks) {
-    const isList = /\[\s*$/.test(chunk.lines[0]) && chunk.lines.some((line) => /\bid:\s*['"`]/.test(line));
+    const isList = /\[\s*$/.test(chunk.lines[0]) && idsOf(chunk.lines.slice(1).join('\n')).length > 0;
     if (!isList) {
       if (chunk.name) declarations.push({ ...chunk, text: chunk.lines.join('\n') });
       continue;
@@ -255,7 +265,7 @@ function moduleUnits(text) {
     }
     for (const lines of parts) {
       const text = lines.join('\n');
-      const ids = [...text.matchAll(ID_LITERAL)].map((match) => match[2]);
+      const ids = idsOf(text);
       if (ids.length === 0 && elements.length > 0 && elements.at(-1).list === chunk) {
         const previous = elements.at(-1);
         previous.text = `${previous.text}\n${text}`;
@@ -271,12 +281,15 @@ function moduleUnits(text) {
  * Ids of scenarios whose definition source differs between two versions of the scenario modules
  * (`file -> text` maps), or whose source names a top-level declaration of their module, or an export of
  * another, that changed, directly or through another declaration. It sees what a fingerprint cannot:
- * a factory argument at the call site and a module constant a scenario closes over.
+ * a factory argument at the call site and a module constant a scenario closes over. `knownIds`, the
+ * registry's scenario ids, lets a list element built by a factory that takes its id positionally be
+ * keyed by that id.
  */
-export function scenariosEditedInSource(baseSources, headSources) {
+export function scenariosEditedInSource(baseSources, headSources, knownIds = []) {
+  const ids = [...knownIds];
   const modules = [...headSources].map(([file, text]) => ({
-    head: moduleUnits(text),
-    base: moduleUnits(baseSources.get(file) ?? ''),
+    head: moduleUnits(text, ids),
+    base: moduleUnits(baseSources.get(file) ?? '', ids),
     affected: new Set(),
   }));
   const exported = new Set();
@@ -388,7 +401,7 @@ export function selectScenariosForChangedFiles(
     }
     if (repoRoot && baseRef) {
       const { base, head } = scenarioSources(repoRoot, baseRef);
-      for (const id of scenariosEditedInSource(base, head)) {
+      for (const id of scenariosEditedInSource(base, head, scenarioById.keys())) {
         if (scenarioById.has(id) && !addedOrEdited.has(id)) addedOrEdited.set(id, 'scenario edited on this branch');
       }
     }
