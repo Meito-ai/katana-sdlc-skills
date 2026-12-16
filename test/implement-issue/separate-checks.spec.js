@@ -113,14 +113,27 @@ describe('MEI-327: verify-change keeps existing callers working', () => {
     assert.match(flat(facade), /`mode`\*\* \(optional\): `combined` \(default\)/);
   });
 
-  test('AC10: each owner gets every caller binding it declares, not only the row’s', () => {
-    assert.match(flat(section(facade, '2. Delegate', 3)), /with every caller binding that owner declares \(`output`, `evidence`, `criteria` and the rest\), plus the bindings its row sets/);
+  test('AC10: verify-behavior gets every caller binding it declares, not only the row’s', () => {
+    assert.match(section(facade, '2. Delegate', 3), /`verify-behavior` gets every caller binding it declares \(`output`, `evidence`, `criteria` and the rest\), plus the bindings its row sets/);
+  });
+
+  test('AC10: check-change gets only its row’s bindings, so the legacy call runs no build-time evals', () => {
+    const delegate = section(facade, '2. Delegate', 3);
+    assert.match(delegate, /`check-change` gets only the bindings its row lists, never the caller's `evidence` or `criteria`/);
+    assert.doesNotMatch(delegate, /every caller binding that owner declares/);
   });
 
   test('AC10: combined with evidence keeps the checks report out of the ports until done', () => {
     const mapping = flat(sectionOf(facade, 'Caller mapping', 2) ?? '');
     assert.match(mapping, /`output` a fresh file under `\$TMPDIR`, outside every port/);
     assert.doesNotMatch(facade, /<evidence>\/checks\.md/);
+    assert.match(section(facade, '3. Return', 3), /Remove any `\$TMPDIR` checks report/);
+  });
+
+  test('AC10: the facade ends on its own output, never on an owner’s temporary report', () => {
+    const ret = section(facade, '3. Return', 3);
+    assert.match(ret, /End `done: <output>` once the report is at `output`, or with the owner's `blocked: <reason>` unchanged/);
+    assert.doesNotMatch(ret, /owner's last line unchanged/);
   });
 
   test('AC10: features-only without evidence keeps its legacy invalid mode result', () => {

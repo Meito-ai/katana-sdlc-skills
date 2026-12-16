@@ -416,11 +416,13 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   [`verify-behavior`](#verify-behavior) for the independent verifier's.
 - **Inputs** · `mode` defaults to `combined`; `criteria`, `verification-map`, `approvals`,
   `features`, `base`, `checks-report`, `previous-evidence`, `handoff`, `participants`, `checkout`,
-  `repo`, `checks` and `mutation` keep their mode rules and pass through to the owner that declares
-  them, with the bindings the row sets.
+  `repo`, `checks` and `mutation` keep their mode rules. `check-change` gets only its row's bindings,
+  never the caller's `evidence` or `criteria`, so a legacy call runs no build-time evals;
+  `verify-behavior` gets every one it declares, with the bindings the row sets.
 - **Outputs** · Required **`output`** and, in `e2e-only` and `features-only`, **`evidence`**, written
   by the owner in the shared format. When combined mode's checks dirty the checkout, the report gets a
-  `gap` row per criterion instead of a runtime run. Results end `done: <output>`. No decision result.
+  `gap` row per criterion instead of a runtime run. Results end `done: <output>`, never on the
+  `$TMPDIR` report, which is removed before returning. No decision result.
 - **Blocked** · `missing check-change` or `missing verify-behavior`, `invalid mode` by the old mode
   rules (checked first, so `features-only` without `evidence` stays `invalid mode`), missing bindings, colliding ports, or the owner's own `blocked` line unchanged.
 - **Dependencies** · Needs `check-change` and `verify-behavior`.

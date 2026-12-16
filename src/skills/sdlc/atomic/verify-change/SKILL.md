@@ -25,8 +25,8 @@ runs. New callers call those two directly.
 | `e2e-only` with `handoff` | `verify-behavior` with `handoff` and `participants` |
 | `features-only` | `verify-behavior` with `features` (and `participants`) |
 
-Build-time evals in the implementer's step are `check-change` with `criteria` and `evidence`; the
-independent verifier's step is `verify-behavior` with `criteria`, `approvals` and `check-change`'s report.
+For new callers, build-time evals in the implementer's step are `check-change` with `criteria` and
+`evidence`; the independent verifier's step is `verify-behavior` with `criteria`, `approvals` and `check-change`'s report.
 
 ## Inputs
 
@@ -83,11 +83,14 @@ skills are deployed.
 
 ### 2. Delegate
 
-Run the owner the [caller mapping](#caller-mapping) names with every caller binding that owner
-declares (`output`, `evidence`, `criteria` and the rest), plus the bindings its row sets. For `combined` with `evidence`: when `check-change`'s report records `Checks left
-changes` other than `none`, copy it to `output` with a `gap` row for each criterion (the committed
-version could not be exercised) instead of running `verify-behavior`.
+Run the owner the [caller mapping](#caller-mapping) names. `check-change` gets only the bindings its
+row lists, never the caller's `evidence` or `criteria`; `verify-behavior` gets every caller binding it
+declares (`output`, `evidence`, `criteria` and the rest), plus the bindings its row sets. For
+`combined` with `evidence`: when `check-change`'s report records `Checks left changes` other than
+`none`, copy it to `output` with a `gap` row for each criterion (the committed version could not be
+exercised) instead of running `verify-behavior`.
 
 ### 3. Return
 
-End with the owner's last line unchanged: `done: <output>` or its `blocked: <reason>`.
+Remove any `$TMPDIR` checks report. End `done: <output>` once the report is at `output`, or with the
+owner's `blocked: <reason>` unchanged.
