@@ -70,6 +70,7 @@ describe('MEI-327: review overlaps runtime verification without approving early'
   test('AC7: with two fresh workers, review starts beside verify-behavior on the checks report', () => {
     assert.match(schedule, /With two fresh workers at once \(\*\*overlapped\*\*\), run `review-change` beside `verify-behavior` with `evidence-pending: yes`, `verification=<run>\/checks-<n>\.md`/);
     assert.match(review, /`evidence-pending`/);
+    assert.match(review, /with `evidence-pending`, `check-change`'s, or across repos the `handoff` itself/);
   });
 
   test('AC8: without concurrency the schedule is serial, and without a fresh worker the flow stops', () => {

@@ -374,7 +374,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 
 ### Review and publish
 
-- **[`review-change`](./src/skills/sdlc/atomic/review-change)** <!-- stamp: b2bbf4b835cb --> [Atomic](./docs/atomic-skills.md#review-change) · Reports what each review axis examined and where coverage is missing. Searches the reviewed diffs for related defects and records each independently confirmed occurrence in the ledger.
+- **[`review-change`](./src/skills/sdlc/atomic/review-change)** <!-- stamp: 62faae9094bb --> [Atomic](./docs/atomic-skills.md#review-change) · Reports what each review axis examined and where coverage is missing. Searches the reviewed diffs for related defects and records each independently confirmed occurrence in the ledger.
 - **[`address-findings`](./src/skills/sdlc/atomic/address-findings)** <!-- stamp: ecd2b877c9aa --> [Atomic](./docs/atomic-skills.md#address-findings) · Tests and commits related fixes together in each owning repo, reuses committed progress on retry, and records a fix, answer or escalation for each open finding.
 - **[`open-pr`](./src/skills/sdlc/atomic/open-pr)** <!-- stamp: 9e55b4a84b4b --> [Atomic](./docs/atomic-skills.md#open-pr) · Opens or updates a pull or merge request from any repo's worktree, linking a work item's sibling PRs, or writes just the description. A refresh keeps the PR's review status and writes only after confirming the PR, its open state, the expected head and the time left.
 - **[`visual-pr`](./src/skills/sdlc/atomic/visual-pr)** <!-- stamp: c571667f5025 --> [Atomic](./docs/atomic-skills.md#visual-pr) · Adds a visual summary stamped with the branch head to a GitHub PR or a local file, from any repo's worktree.

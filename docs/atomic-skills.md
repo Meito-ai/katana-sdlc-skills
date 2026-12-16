@@ -472,7 +472,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   in `cursor/plugins` (MIT).
 
 ## [`review-change`](../src/skills/sdlc/atomic/review-change)
-<!-- stamp: b2bbf4b835cb -->
+<!-- stamp: 62faae9094bb -->
 
 - **Inputs** · Supply **`base`** and a **`verification`** report file stamped with `HEAD`.
   Pass `issue` or `prd` for a spec review (skipped without either), and paths to `adrs` and

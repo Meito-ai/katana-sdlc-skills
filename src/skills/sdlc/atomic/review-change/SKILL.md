@@ -19,8 +19,8 @@ before step 1 — it modifies steps 1–3, 6 and 7.
 ## Inputs
 
 - **`base`** (required unless `handoff` is passed): base ref; diff is `git diff <base>...HEAD`.
-- **`verification`** (required): path to the verification report, stamped with `HEAD`: `verify-behavior`'s,
-  or with `evidence-pending`, `check-change`'s.
+- **`verification`** (required): path to the verification report, stamped with `HEAD`: `verify-behavior`'s;
+  with `evidence-pending`, `check-change`'s, or across repos the `handoff` itself ([preliminary.md](preliminary.md)).
 - **`evidence-pending`** (optional): `yes` when runtime evidence at these pins is still being
   collected; the ledger is then preliminary ([preliminary.md](preliminary.md)).
 - **`preliminary-coverage`** (required when `ledger` is preliminary): path of the preliminary pass's
