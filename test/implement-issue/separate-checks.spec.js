@@ -108,6 +108,21 @@ describe('MEI-327: verify-change keeps existing callers working', () => {
     assert.match(flat(facade), /`mode`\*\* \(optional\): `combined` \(default\)/);
   });
 
+  test('AC10: each owner gets every caller binding it declares, not only the row’s', () => {
+    assert.match(flat(section(facade, '2. Delegate', 3)), /with every caller binding that owner declares \(`output`, `evidence`, `criteria` and the rest\), plus the bindings its row sets/);
+  });
+
+  test('AC10: combined with evidence keeps the checks report out of the ports until done', () => {
+    const mapping = flat(sectionOf(facade, 'Caller mapping', 2) ?? '');
+    assert.match(mapping, /`output` a fresh file under `\$TMPDIR`, outside every port/);
+    assert.doesNotMatch(facade, /<evidence>\/checks\.md/);
+  });
+
+  test('AC10: features-only without evidence keeps its legacy invalid mode result', () => {
+    assert.match(flat(facade), /`features-only` missing `evidence`, a readable valid pack or a nonempty `features`/);
+    assert.match(flat(section(facade, '1. Check the call', 3)), /Check the mode rules above first, then required bindings/);
+  });
+
   test('AC1: internal callers use the owners, not the facade', () => {
     for (const [name, text] of [
       ['implement-issue', flow],

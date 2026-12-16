@@ -17,10 +17,10 @@ runs. New callers call those two directly.
 
 ## Caller mapping
 
-| Existing call | Owner and bindings |
+| Existing call | Owner, and the bindings it sets |
 |---|---|
 | `combined`, no `evidence` | `check-change` with the same `base`, `checks`, `mutation`, `checks-report`, `checkout`, `repo`, `output` |
-| `combined` with `evidence` | `check-change` (as above, `output=<evidence>/checks.md`), then `verify-behavior` with `checks-report` set to it |
+| `combined` with `evidence` | `check-change` (as above, `output` a fresh file under `$TMPDIR`, outside every port), then `verify-behavior` with `checks-report` set to it |
 | `e2e-only` | `verify-behavior` with `checks-report` as passed, else `none` |
 | `e2e-only` with `handoff` | `verify-behavior` with `handoff` and `participants` |
 | `features-only` | `verify-behavior` with `features` (and `participants`) |
@@ -54,11 +54,11 @@ A missing or unreadable required input ends the run as `blocked: missing <input>
 ## Outputs
 
 - **`output`** (required): caller-chosen report path.
-- **`evidence`** (optional; required in `e2e-only` and `features-only`): caller-chosen directory
-  enabling E2E or feature-pack evidence collection.
+- **`evidence`** (optional; required in `e2e-only`, and in `features-only` per its mode rules):
+  caller-chosen directory enabling E2E or feature-pack evidence collection.
 
 Writes its ports only on `done`, overwriting any file there and no other file; the owning skills
-write through them.
+write through them. A `$TMPDIR` checks report is removed before returning.
 
 ## Results
 
@@ -68,8 +68,9 @@ Ends with exactly one result, as the last line of its reply.
 - `decision needed`: none. The mode, criteria, feature selection, and repo commands determine the run.
 - `blocked`: `blocked: <reason>`: `missing <input>`, `missing check-change` or
   `missing verify-behavior`; `output overwrites <input>`; `invalid mode` (mode unknown,
-  `previous-evidence` without `evidence`, `features` outside `features-only`, `features-only` given
-  `criteria`, `approvals`, `checks-report` or `previous-evidence`, `participants` outside
+  `previous-evidence` without `evidence`, `features` outside `features-only`, `features-only` missing
+  `evidence`, a readable valid pack or a nonempty `features`, or given `criteria`, `approvals`,
+  `checks-report` or `previous-evidence`, `participants` outside
   `features-only` without `handoff`, or `handoff` outside `e2e-only` or with `base`); or the owning
   skill's own `blocked` line, unchanged.
 
@@ -77,13 +78,13 @@ Ends with exactly one result, as the last line of its reply.
 
 ### 1. Check the call
 
-Check required bindings, port collisions and the mode rules above. Confirm both owning skills are
-deployed.
+Check the mode rules above first, then required bindings and port collisions. Confirm both owning
+skills are deployed.
 
 ### 2. Delegate
 
-Run the owner the [caller mapping](#caller-mapping) names, passing only the bindings it lists and the
-caller's own values. For `combined` with `evidence`: when `check-change`'s report records `Checks left
+Run the owner the [caller mapping](#caller-mapping) names with every caller binding that owner
+declares (`output`, `evidence`, `criteria` and the rest), plus the bindings its row sets. For `combined` with `evidence`: when `check-change`'s report records `Checks left
 changes` other than `none`, copy it to `output` with a `gap` row for each criterion (the committed
 version could not be exercised) instead of running `verify-behavior`.
 

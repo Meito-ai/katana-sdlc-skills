@@ -399,7 +399,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   `handoff mismatch: <why>`, `invalid base <ref>` or `uncommitted changes`.
 
 ## [`verify-change`](../src/skills/sdlc/atomic/verify-change)
-<!-- stamp: cb4c0b38b5f4 -->
+<!-- stamp: 82359dd076dd -->
 
 - **Role** · The single-call entry point existing callers keep. It accepts the same `mode`, inputs,
   results and report as before and runs each through the skill that owns the work:
@@ -407,7 +407,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   | Existing call | Runs |
   |---|---|
   | `combined` (default), no `evidence` | `check-change` with `base`, `checks`, `mutation`, `checks-report`, `checkout`, `repo` |
-  | `combined` with `evidence` and `criteria` | `check-change` into `<evidence>/checks.md`, then `verify-behavior` with that report |
+  | `combined` with `evidence` and `criteria` | `check-change` into a `$TMPDIR` report outside every port, then `verify-behavior` with that report |
   | `e2e-only` (`criteria`, `evidence`) | `verify-behavior` with `checks-report` as passed, else `none` |
   | `e2e-only` with `handoff`, `participants` | `verify-behavior` integrated run |
   | `features-only` (`features`, `evidence`) | `verify-behavior` feature run |
@@ -416,12 +416,13 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   [`verify-behavior`](#verify-behavior) for the independent verifier's.
 - **Inputs** · `mode` defaults to `combined`; `criteria`, `verification-map`, `approvals`,
   `features`, `base`, `checks-report`, `previous-evidence`, `handoff`, `participants`, `checkout`,
-  `repo`, `checks` and `mutation` keep their mode rules and pass through to the owner.
+  `repo`, `checks` and `mutation` keep their mode rules and pass through to the owner that declares
+  them, with the bindings the row sets.
 - **Outputs** · Required **`output`** and, in `e2e-only` and `features-only`, **`evidence`**, written
   by the owner in the shared format. When combined mode's checks dirty the checkout, the report gets a
   `gap` row per criterion instead of a runtime run. Results end `done: <output>`. No decision result.
 - **Blocked** · `missing check-change` or `missing verify-behavior`, `invalid mode` by the old mode
-  rules, missing bindings, colliding ports, or the owner's own `blocked` line unchanged.
+  rules (checked first, so `features-only` without `evidence` stays `invalid mode`), missing bindings, colliding ports, or the owner's own `blocked` line unchanged.
 - **Dependencies** · Needs `check-change` and `verify-behavior`.
 
 ## [`maintain-verification-map`](../src/skills/sdlc/atomic/maintain-verification-map)
