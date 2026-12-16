@@ -218,25 +218,38 @@ export function scenarioFingerprint(scenario) {
 const DECLARATION = /^(export\s+)?(?:async\s+)?(?:const|let|var|function\*?|class)\s+([A-Za-z_$][\w$]*)/;
 const COMMENT_LINE = /^\s*(?:\/\/|\/\*)|^\s+\*(?:\s|\/|$)/;
 const ID_LITERAL = /\bid:\s*(['"`])([^'"`]+)\1/g;
-const STRING_LITERAL = /(['"`])([^'"`]+)\1/;
+const POSITIONAL_ID = /^\s*[A-Za-z_$][\w$.]*\s*\(\s*(['"`])([^'"`]+)\1/;
+const ELEMENT_START = /^\s*(?:[{[('"`]|\.\.\.|[A-Za-z_$][\w$.]*\s*(?:\(|,?\s*$))/;
 const indentOf = (line) => /^\s*/.exec(line)[0].length;
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * Splits a scenario module's source into its top-level declarations, and a declared scenario list
- * (an array literal holding scenario ids) into its elements, each keyed by the scenario ids it holds:
- * its `id:` literals, or a factory's positional id, its first string literal, matched to a known id
- * equal to it or ending in `/<literal>`; with known ids, only those. Blank and comment lines are dropped, so a comment edit
- * changes nothing.
+ * The one scenario id a list element defines, or null: for a factory call whose first argument is a
+ * string, the known id equal to it or ending in `/<literal>` when exactly one does; otherwise its first
+ * `id:` literal that is a known id (any `id:` literal without known ids). A bare string, a spread or an
+ * element matching several ids defines none.
  */
-function moduleUnits(text, knownIds = []) {
-  const idsOf = (unit) => {
-    const ids = [...unit.matchAll(ID_LITERAL)].map((match) => match[2]);
-    const positional = STRING_LITERAL.exec(unit)?.[2];
-    if (positional) ids.push(...knownIds.filter((id) => id === positional || id.endsWith(`/${positional}`)));
-    const unique = [...new Set(ids)];
-    return knownIds.length > 0 ? unique.filter((id) => knownIds.includes(id)) : unique;
-  };
+function elementId(text, knownIds) {
+  const positional = POSITIONAL_ID.exec(text)?.[2];
+  if (positional) {
+    const exact = knownIds.has(positional) ? [positional] : [...knownIds].filter((id) => id.endsWith(`/${positional}`));
+    if (exact.length === 1) return exact[0];
+    if (exact.length > 1) return null;
+  }
+  for (const match of text.matchAll(ID_LITERAL)) {
+    if (knownIds.size === 0 || knownIds.has(match[2])) return match[2];
+  }
+  return null;
+}
+
+/**
+ * Splits a scenario module's source into its top-level declarations, and each scenario list (an array
+ * literal whose elements define scenario ids) into its elements. An element starts at the list's element
+ * indent with a token that can open an expression; deeper lines and closing brackets continue it, and the
+ * list's own closing line belongs to no element, so adding, deleting or renaming one element never changes
+ * another's text. Blank and comment lines are dropped, so a comment edit changes nothing.
+ */
+function moduleUnits(text, knownIds) {
   const chunks = [];
   let current = null;
   for (const line of String(text ?? '').split(/\r?\n/)) {
@@ -251,43 +264,39 @@ function moduleUnits(text, knownIds = []) {
   const declarations = [];
   const elements = [];
   for (const chunk of chunks) {
-    const isList = /\[\s*$/.test(chunk.lines[0]) && idsOf(chunk.lines.slice(1).join('\n')).length > 0;
-    if (!isList) {
-      if (chunk.name) declarations.push({ ...chunk, text: chunk.lines.join('\n') });
-      continue;
-    }
-    const indent = indentOf(chunk.lines[1] ?? '');
     const parts = [];
-    for (const line of chunk.lines.slice(1)) {
-      const starts = indentOf(line) === indent && !/^\s*[}\])]/.test(line);
-      if (starts || parts.length === 0) parts.push([]);
-      parts.at(-1).push(line);
-    }
-    for (const lines of parts) {
-      const text = lines.join('\n');
-      const ids = idsOf(text);
-      if (ids.length === 0 && elements.length > 0 && elements.at(-1).list === chunk) {
-        const previous = elements.at(-1);
-        previous.text = `${previous.text}\n${text}`;
-      } else {
-        elements.push({ list: chunk, ids, text });
+    if (/\[\s*$/.test(chunk.lines[0]) && chunk.lines.length > 1) {
+      const indent = indentOf(chunk.lines[1]);
+      for (const line of chunk.lines.slice(1)) {
+        if (indentOf(line) < indent) continue;
+        const starts = indentOf(line) === indent && ELEMENT_START.test(line) && !/^\s*[}\])]/.test(line);
+        if (starts || parts.length === 0) parts.push([]);
+        parts.at(-1).push(line);
       }
     }
+    const listed = parts.map((lines) => {
+      const text = lines.join('\n').replace(/,\s*$/, '');
+      return { text, id: elementId(text, knownIds) };
+    });
+    if (listed.some((element) => element.id)) elements.push(...listed);
+    else if (chunk.name) declarations.push({ ...chunk, text: chunk.lines.join('\n') });
   }
   return { declarations, elements };
 }
 
 /**
- * Ids of scenarios whose definition source differs between two versions of the scenario modules
- * (`file -> text` maps), or whose source names a top-level declaration of their module, or an export of
- * another, that changed, directly or through another declaration. It sees what a fingerprint cannot:
- * a factory argument at the call site and a module constant a scenario closes over. `knownIds`, the
- * registry's scenario ids, lets a list element built by a factory that takes its id positionally be
- * keyed by that id.
+ * Compares two versions of the scenario modules (`file -> text` maps) one scenario at a time. A scenario
+ * is edited when its own list element's text differs from the base's element for that id, or names a top-level
+ * declaration of its module, or an export of another, that changed, directly or through another
+ * declaration: a fingerprint cannot see a factory argument at the call site or a module constant a scenario
+ * closes over. `knownIds`, the scenario ids of the head and base registries, keys each element (a
+ * factory's positional id included). A changed list element that defines no single known scenario cannot
+ * be attributed; its module is returned in `unattributed` rather than guessed.
  */
 export function scenariosEditedInSource(baseSources, headSources, knownIds = []) {
-  const ids = [...knownIds];
+  const ids = new Set(knownIds);
   const modules = [...headSources].map(([file, text]) => ({
+    file,
     head: moduleUnits(text, ids),
     base: moduleUnits(baseSources.get(file) ?? '', ids),
     affected: new Set(),
@@ -318,14 +327,16 @@ export function scenariosEditedInSource(baseSources, headSources, knownIds = [])
   }
 
   const edited = new Set();
+  const unattributed = new Set();
   for (const module of modules) {
-    const before = new Set(module.base.elements.flatMap((element) => element.ids.map((id) => `${id}\n${element.text}`)));
+    const before = new Set(module.base.elements.map((element) => `${element.id}\n${element.text}`));
     for (const element of module.head.elements) {
-      const changed = references(element.text, names(module));
-      for (const id of element.ids) if (changed || !before.has(`${id}\n${element.text}`)) edited.add(id);
+      if (!references(element.text, names(module)) && before.has(`${element.id}\n${element.text}`)) continue;
+      if (element.id) edited.add(element.id);
+      else unattributed.add(module.file);
     }
   }
-  return edited;
+  return { edited, unattributed: [...unattributed] };
 }
 
 const isScenarioModule = (file) => file === 'eval/scenarios.js' || /^eval\/scenarios\/[^/]+\.js$/.test(file);
@@ -401,8 +412,15 @@ export function selectScenariosForChangedFiles(
     }
     if (repoRoot && baseRef) {
       const { base, head } = scenarioSources(repoRoot, baseRef);
-      for (const id of scenariosEditedInSource(base, head, scenarioById.keys())) {
+      const knownIds = [...scenarios, ...baseScenarios].map((s) => s.id);
+      const { edited, unattributed } = scenariosEditedInSource(base, head, knownIds);
+      for (const id of edited) {
         if (scenarioById.has(id) && !addedOrEdited.has(id)) addedOrEdited.set(id, 'scenario edited on this branch');
+      }
+      for (const file of unattributed) {
+        for (const scenario of fallbackSmoke) {
+          addSelection(scenario, `scenario list changed outside a known scenario (${file}; smoke suite)`, 'build');
+        }
       }
     }
     for (const [id, reason] of addedOrEdited) addSelection(scenarioById.get(id), reason, 'build');

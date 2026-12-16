@@ -51,7 +51,8 @@ Testing splits into two seams:
     adds or edits (compared with the base's scenario registry, and with its source for the factory
     arguments and module constants a scenario closes over), scenarios whose own skill changed,
     scenarios declaring an upstream package whose lockfile entry changed, and the smoke suite for a
-    harness change. It skips version-only `package.json`/`apm.yml` bumps, docs, generated assets and
+    harness change, a scenario-list edit no single scenario owns, or a scenario file change that adds
+    or edits no scenario (a deletion). It skips version-only `package.json`/`apm.yml` bumps, docs, generated assets and
     lockfile changes that only touch this repo's own deployed-file hashes. `--plan` gives each
     scenario's reasons and lists the deferred **regression tier** (shared dependencies, fixtures,
     secondary journey skills, the full set on an execution-semantics edit).

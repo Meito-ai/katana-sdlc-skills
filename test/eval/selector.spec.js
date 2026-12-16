@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, test } from 'node:test';
 
 import {
@@ -477,7 +478,7 @@ export const ASSESS_PR_SCENARIOS = [
       new Map([[file, positional(before)]]),
       new Map([[file, positional({ ...before, ...edit })]]),
       ['assess-pr/stale-ci', 'assess-pr/clean', 'wsjf/rank'],
-    )];
+    ).edited];
   };
 
   test('R1: a changed module constant edits the positional-id scenario that uses it', () => {
@@ -491,6 +492,231 @@ export const ASSESS_PR_SCENARIOS = [
   test('a comment-only edit edits no scenario', () => {
     const text = source({ reason: 'r', issue: 'i' });
     const commented = text.replace('const ISSUE', '// the issue text\nconst ISSUE');
-    assert.deepEqual([...scenariosEditedInSource(new Map([['eval/scenarios.js', text]]), new Map([['eval/scenarios.js', commented]]))], []);
+    assert.deepEqual([...scenariosEditedInSource(new Map([['eval/scenarios.js', text]]), new Map([['eval/scenarios.js', commented]])).edited], []);
+  });
+});
+
+// One registry shaped like eval/scenarios.js: literal and factory elements, id sets read by a decorator,
+// and a module of positional-id factory scenarios. Each edit selects exactly the scenarios it changes.
+describe('MEI-320: per-scenario edit detection selects no unchanged neighbour', () => {
+  const CORE = `import { ASSESS_PR_SCENARIOS } from './scenarios/assess-pr.js';
+
+const ISSUE = 'one seam';
+
+function blockedScenario({ id, blockedReason }) {
+  return { id, skill: 'check-ready', verify: ({ reply }) => reply.endsWith(blockedReason) };
+}
+
+const CORE_SCENARIOS = [
+  {
+    id: 'triage-request/answer-inline',
+    skill: 'triage-request',
+  },
+  {
+    id: 'wsjf/rank',
+    skill: 'wsjf',
+  },
+  blockedScenario({
+    id: 'check-ready/blocked',
+    blockedReason: 'decisions is malformed',
+  }),
+  {
+    id: 'check-ready/ready',
+    skill: 'check-ready',
+    setup: () => ISSUE,
+  },
+  {
+    id: 'open-pr/refresh',
+    skill: 'open-pr',
+  },
+  {
+    id: 'open-pr/visual',
+    skill: 'open-pr',
+  },
+];
+
+const PILOT_IDS = new Set([
+  'triage-request/answer-inline',
+  'check-ready/ready',
+]);
+
+const SMOKE_IDS = new Set([
+  'triage-request/answer-inline',
+  'wsjf/rank',
+]);
+
+const VERIFICATION_FIXTURE_IDS = new Set([
+  'open-pr/refresh',
+  'open-pr/visual',
+]);
+
+function decorate(scenario) {
+  return {
+    ...scenario,
+    suite: 'mandatory',
+    smoke: SMOKE_IDS.has(scenario.id),
+    pilot: PILOT_IDS.has(scenario.id),
+    dependencies: ['eval/scenarios.js', ...(VERIFICATION_FIXTURE_IDS.has(scenario.id) ? ['test/helpers/fixture.js'] : [])],
+  };
+}
+
+export const SCENARIOS = [
+  ...CORE_SCENARIOS.map(decorate),
+  ...ASSESS_PR_SCENARIOS,
+];
+`;
+  const ASSESS_PR = `const OLD = 'b';
+
+const scenario = (id, risk, setup) => ({
+  id: \`assess-pr/\${id}\`,
+  skill: 'assess-pr',
+  suite: 'mandatory',
+  smoke: false,
+  dependencies: ['eval/scenarios/assess-pr.js'],
+  risk,
+  setup,
+});
+
+export const ASSESS_PR_SCENARIOS = [
+  scenario(
+    'stale-ci',
+    'high',
+    () => [{ id: 'check-1', revision: OLD }],
+  ),
+  scenario(
+    'merged-overrides-failure',
+    'standard',
+    () => [{ id: 'check-2', revision: 'head' }],
+  ),
+  scenario(
+    'bot-provenance',
+    'critical',
+    () => [{ id: 'check-3', revision: 'head' }],
+  ),
+];
+`;
+  const SMOKE = ['triage-request/answer-inline', 'wsjf/rank'];
+  const CORE_FILE = 'eval/scenarios.js';
+  const ASSESS_FILE = 'eval/scenarios/assess-pr.js';
+
+  // Commits the base and the edited registry, loads both as the CLI does, and returns the build tier and
+  // the scenarios it marks added or edited.
+  const selectAfter = async (t, edit) => {
+    const repoDir = mkdtempSync(join(tmpdir(), 'katana-selector-neighbours-'));
+    t.after(() => rmSync(repoDir, { recursive: true, force: true }));
+    const base = { 'package.json': '{ "type": "module" }\n', [CORE_FILE]: CORE, [ASSESS_FILE]: ASSESS_PR };
+    const head = { ...base };
+    for (const [file, [from, to]] of Object.entries(edit)) {
+      assert.ok(head[file].includes(from), `fixture edit must apply: ${from}`);
+      head[file] = head[file].replace(from, to);
+    }
+    const [baseSha] = initTempGitRepo(repoDir, [
+      { message: 'base', files: base },
+      { message: 'edit', files: head },
+    ]);
+    const changed = execFileSync('git', ['diff', '--name-only', baseSha, 'HEAD'], { cwd: repoDir, encoding: 'utf8' })
+      .split('\n')
+      .filter(Boolean);
+    const { SCENARIOS } = await import(pathToFileURL(join(repoDir, CORE_FILE)).href);
+    const analysis = selectScenariosForChangedFiles(SCENARIOS, changed, {
+      repoRoot: repoDir,
+      baseRef: baseSha,
+      baseScenarios: await loadScenariosAt(repoDir, baseSha),
+    });
+    const ids = (predicate) => analysis.selected.filter(predicate).map((s) => s.scenario.id).sort();
+    return {
+      build: ids((s) => s.tier === 'build'),
+      edited: ids((s) => s.reasons.some((reason) => /scenario (added|edited) on this branch/.test(reason))),
+    };
+  };
+
+  test('R11: an added scenario is the only one selected', async (t) => {
+    const result = await selectAfter(t, {
+      [CORE_FILE]: ["  {\n    id: 'open-pr/refresh',", "  {\n    id: 'check-ready/new',\n    skill: 'check-ready',\n  },\n  {\n    id: 'open-pr/refresh',"],
+    });
+    assert.deepEqual(result, { build: ['check-ready/new'], edited: ['check-ready/new'] });
+  });
+
+  test('R1: a scenario edited in its own literal is the only one selected', async (t) => {
+    const result = await selectAfter(t, {
+      [CORE_FILE]: ["id: 'open-pr/refresh',\n    skill: 'open-pr',", "id: 'open-pr/refresh',\n    skill: 'open-pr',\n    description: 'refreshes a moved head',"],
+    });
+    assert.deepEqual(result, { build: ['open-pr/refresh'], edited: ['open-pr/refresh'] });
+  });
+
+  test('R1: an edit through a shared constant or a factory argument selects only the scenario that uses it', async (t) => {
+    assert.deepEqual(await selectAfter(t, { [CORE_FILE]: ["const ISSUE = 'one seam'", "const ISSUE = 'two seams'"] }), {
+      build: ['check-ready/ready'],
+      edited: ['check-ready/ready'],
+    });
+    assert.deepEqual(await selectAfter(t, { [CORE_FILE]: ["'decisions is malformed'", "'decisions is broken'"] }), {
+      build: ['check-ready/blocked'],
+      edited: ['check-ready/blocked'],
+    });
+  });
+
+  test('a deleted scenario edits no neighbour and keeps the smoke-set fallback', async (t) => {
+    const middle = "  {\n    id: 'open-pr/refresh',\n    skill: 'open-pr',\n  },\n";
+    const last = "  {\n    id: 'open-pr/visual',\n    skill: 'open-pr',\n  },\n";
+    const positional = "  scenario(\n    'merged-overrides-failure',\n    'standard',\n    () => [{ id: 'check-2', revision: 'head' }],\n  ),\n";
+    for (const edit of [{ [CORE_FILE]: [middle, ''] }, { [CORE_FILE]: [last, ''] }, { [ASSESS_FILE]: [positional, ''] }]) {
+      assert.deepEqual(await selectAfter(t, edit), { build: SMOKE, edited: [] });
+    }
+  });
+
+  test('R11: a renamed scenario is selected as added and its neighbours are not', async (t) => {
+    assert.deepEqual(await selectAfter(t, { [CORE_FILE]: ["id: 'open-pr/refresh'", "id: 'open-pr/refresh-moved-head'"] }), {
+      build: ['open-pr/refresh-moved-head'],
+      edited: ['open-pr/refresh-moved-head'],
+    });
+    assert.deepEqual(await selectAfter(t, { [ASSESS_FILE]: ["'merged-overrides-failure'", "'merged-wins'"] }), {
+      build: ['assess-pr/merged-wins'],
+      edited: ['assess-pr/merged-wins'],
+    });
+  });
+
+  test('R1: an id removed from an id set edits only the scenario it names', async (t) => {
+    assert.deepEqual(await selectAfter(t, { [CORE_FILE]: ["  'triage-request/answer-inline',\n  'check-ready/ready',\n", "  'triage-request/answer-inline',\n"] }), {
+      build: ['check-ready/ready'],
+      edited: ['check-ready/ready'],
+    });
+    assert.deepEqual(await selectAfter(t, { [CORE_FILE]: ["  'open-pr/refresh',\n  'open-pr/visual',\n", "  'open-pr/refresh',\n"] }), {
+      build: ['open-pr/visual'],
+      edited: ['open-pr/visual'],
+    });
+    assert.deepEqual(await selectAfter(t, { [CORE_FILE]: ["  'triage-request/answer-inline',\n  'wsjf/rank',\n", "  'triage-request/answer-inline',\n"] }), {
+      build: ['wsjf/rank'],
+      edited: ['wsjf/rank'],
+    });
+  });
+
+  test('R1: an edited positional-id scenario is the only one selected', async (t) => {
+    assert.deepEqual(await selectAfter(t, { [ASSESS_FILE]: ["'critical'", "'high'"] }), {
+      build: ['assess-pr/bot-provenance'],
+      edited: ['assess-pr/bot-provenance'],
+    });
+    assert.deepEqual(await selectAfter(t, { [ASSESS_FILE]: ["const OLD = 'b'", "const OLD = 'c'"] }), {
+      build: ['assess-pr/stale-ci'],
+      edited: ['assess-pr/stale-ci'],
+    });
+  });
+
+  test('a changed list element that names no single known scenario is unattributed, not guessed', () => {
+    const list = (risk) => `const scenario = (id, risk) => ({ id, risk });
+export const LIST = [
+  scenario(
+    'unique',
+    'standard',
+  ),
+  scenario(
+    'shared-name',
+    '${risk}',
+  ),
+];
+`;
+    const file = 'eval/scenarios/twins.js';
+    const result = scenariosEditedInSource(new Map([[file, list('high')]]), new Map([[file, list('critical')]]), ['a/unique', 'a/shared-name', 'b/shared-name']);
+    assert.deepEqual([...result.edited], []);
+    assert.deepEqual(result.unattributed, [file]);
   });
 });
