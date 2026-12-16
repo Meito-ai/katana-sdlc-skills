@@ -169,6 +169,9 @@ describe('repair-pr selection (AC2, AC11, AC14)', () => {
     assert.deepEqual(parsePrUrl('https://github.com/acme/shop/pull/12/'), { host: 'github', hostname: 'github.com', repo: 'acme/shop', number: 12, url: 'https://github.com/acme/shop/pull/12' });
     assert.equal(parsePrUrl(GL_URL).repo, 'acme/platform/shop');
     assert.equal(parsePrUrl('https://github.com/acme/shop/issues/12'), null);
+    assert.equal(parsePrUrl('https://github.com/acme/shop/pull/12/files?diff=split#r1').url, 'https://github.com/acme/shop/pull/12');
+    assert.equal(parsePrUrl(`${GL_URL}/diffs`).url, GL_URL);
+    assert.equal(parsePrUrl(`${GL_URL}/pipelines`).number, 7);
     assert.deepEqual(parseRemote('git@github.com:acme/shop.git'), { host: 'github', hostname: 'github.com', repo: 'acme/shop' });
     assert.deepEqual(parseRemote('https://gitlab.example.test/acme/platform/shop.git'), { host: 'gitlab', hostname: 'gitlab.example.test', repo: 'acme/platform/shop' });
     assert.deepEqual(parseRemote('ssh://git@gitlab.example.test:22/acme/shop.git'), { host: 'gitlab', hostname: 'gitlab.example.test', repo: 'acme/shop' });

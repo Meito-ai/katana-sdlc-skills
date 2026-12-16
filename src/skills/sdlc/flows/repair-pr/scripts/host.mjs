@@ -13,11 +13,12 @@ export function parsePrUrl(text) {
   }
   if (!/^https?:$/.test(url.protocol)) return null;
   const path = url.pathname.replace(/\/+$/, '');
-  const gitlab = /^\/(.+?)\/-\/merge_requests\/(\d+)$/.exec(path);
+  // A URL copied from a tab of the PR (files, commits, checks, diffs, pipelines) names the same PR.
+  const gitlab = /^\/(.+?)\/-\/merge_requests\/(\d+)(?:\/[a-z_]+)?$/.exec(path);
   if (gitlab) {
     return { host: 'gitlab', hostname: url.host, repo: gitlab[1], number: Number(gitlab[2]), url: `https://${url.host}/${gitlab[1]}/-/merge_requests/${gitlab[2]}` };
   }
-  const github = /^\/([^/]+\/[^/]+)\/pull\/(\d+)$/.exec(path);
+  const github = /^\/([^/]+\/[^/]+)\/pull\/(\d+)(?:\/[a-z]+)?$/.exec(path);
   if (github) {
     return { host: 'github', hostname: url.host, repo: github[1], number: Number(github[2]), url: `https://${url.host}/${github[1]}/pull/${github[2]}` };
   }
