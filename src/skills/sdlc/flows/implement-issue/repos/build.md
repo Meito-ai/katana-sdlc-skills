@@ -1,9 +1,6 @@
 # Building across repos
 
-Applies in a factory repo once [scope.md](scope.md) has revised the issue. It takes the place of
-steps 3, 4, 6 and 7 for the issue's targets; step 5 settles the design first, and the
-[SKILL.md](../SKILL.md) bindings apply. The home checkout keeps its branch, and its own commands never run
-for a target. Each target uses the branch name step 3 picks.
+After [scope.md](scope.md) revises a factory issue, this replaces steps 3, 4, 6 and 7 for its targets. Step 5 settles the design; [SKILL.md](../SKILL.md) bindings apply. Keep the home branch and commands separate from targets; use step 3's branch name.
 
 ## 1. Bind each target
 
@@ -21,14 +18,12 @@ adding `--base <repo>=<ref>` for a target stacked on a blocker branch in that re
   `.code-workspace` file and `bare-clone-workflow` is installed, register each new worktree there per
   that skill.
 
-The script reuses prepared worktrees, so a resumed pickup reruns it and continues where it stopped.
+On resume rerun the script; it reuses prepared worktrees.
 
 ## 2. Commands per target
 
 Take each target's `checks` (lint, typecheck, build, test and single-test) and `mutation` from its
-`Commands:` in `workspace`. When a required kind is missing, infer it from that repo's CI and manifests
-per [repo-facts.md](../repo-facts.md) and confirm the set with the Engineer. Keep the confirmed commands in
-context for this run; neither the target nor the home records them, so a resumed run confirms again.
+`Commands:` in `workspace`. Infer missing kinds from CI and manifests per [repo-facts.md](../repo-facts.md), confirm with the Engineer, and keep them in context. Confirm again on resume; neither repo records them.
 
 ## 3. Build each target
 
@@ -38,9 +33,7 @@ For each, run `build-issue` with `checkout=<worktree>`, `repo=<name>`, its `chec
 header's `Standards` plus the repo's `Instructions` and `Standards`), `adrs` (the header's plus the
 repo's), `adr-conventions` when the repo keeps ADRs, `approved-adrs` the scope's ADRs column assigns to
 that repo, `issue`, `prd`, `design`, `base=<baseSha>`, `decisions`, `output=<run>/<repo>/build-0.md`,
-and no `knowledge-base` or `verification-map`, so the home stays unchanged; an approved ADR the home
-owns goes into the report for the Engineer. On `decision needed`, use step 6's route. A target left
-with no commit ahead of its base joins the unchanged repos.
+and no `knowledge-base` or `verification-map`; report home-owned approved ADRs to the Engineer. Route `decision needed` via step 6. A target with no commit ahead joins unchanged repos.
 
 ## 4. Check each target
 
@@ -94,6 +87,4 @@ handoff names the map), then removes the worktree.
 ## 8. Review and publish
 
 Continue with [publish.md](publish.md): it reviews the combined change on the same fresh sub-agent,
-routes any fix cycle back to the owning repos, and opens the linked PRs. This flow runs no steps 8 and
-9 for the targets. A fix cycle `<n>` reruns the steps publish.md step 3 names, with `<n>` in place of
-`0` in every path.
+routes any fix cycle back to the owning repos, and opens the linked PRs. Skip flow steps 8 and 9 for targets. In cycle `<n>`, rerun publish.md step 3 with `<n>` replacing `0` in paths.

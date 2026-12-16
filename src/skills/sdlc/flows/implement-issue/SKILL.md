@@ -35,6 +35,8 @@ Shared values when present: `base`, `checks` (`Checks:`), `verification-map` (`V
 named standards/DoD), `label-map`, `knowledge-base`, `tool` (`Formal model:`), `workspace` (step 3's
 `resolve-workspace` result).
 
+Capture stage timing from the first build onward per [round measurements](fix-rounds.md#round-measurements).
+
 Default routing: `done` advances; `blocked: <reason>` stops and reports. Apart from `blocked` and missing
 skills, stop only at [the design gate](design-gate.md), asking per [interview.md](interview.md); invoking this flow authorizes push and PR.
 
@@ -146,7 +148,7 @@ the [fallback](fix-rounds.md#stale-or-missing-checks) for missing or stale ones.
    `verification-map` (when configured), `workspace` (when held), any known `contracts`, `output=<run>/review-change-<n>.md` and `coverage=<run>/coverage-<n>.md`.
 3. Check report stamps against HEAD and parse the ledger with
    `node <review-change dir>/scripts/ledger.mjs parse --input <path>`. Save results and attempts in
-   `<run>/attempts.md`, run `node <skill-dir>/scripts/rounds.mjs complete <run> <n> <verified-sha>`,
+   `<run>/attempts.md` as specified in [round measurements](fix-rounds.md#round-measurements), run `node <skill-dir>/scripts/rounds.mjs complete <run> <n> <verified-sha>`,
    then decide the route with `node <skill-dir>/scripts/rounds.mjs route <run> --verification <run>/verification-<n>.md --ledger <run>/review-change-<n>.md --coverage <run>/coverage-<n>.md`
    (omit `--coverage` without one). Route `open-pr` publishes:
    `draft` is `yes` on evidence gaps alone (`open-pr` names each), else `no`. Failed

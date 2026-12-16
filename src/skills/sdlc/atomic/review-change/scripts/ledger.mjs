@@ -275,6 +275,7 @@ const USAGE = `Usage:
                                                  read the findings as JSON on stdin; write the ledger only when every one is valid
                                                  and, with --before, only when it changed no more than a review owns
   ledger.mjs parse  --input <ledger.md>          write the findings as JSON; fail on a malformed block
+  ledger.mjs outstanding --input <ledger.md>     write only open findings as JSON
   ledger.mjs stamp  --report <report.md> --commit <sha>   fail unless the report ran on that commit
   ledger.mjs stamp  --report <report.md> --handoff <handoff.md>
                                                  fail, naming the repo, unless the integrated report tested
@@ -302,6 +303,10 @@ export async function main(argv) {
   if (command === 'parse') {
     if (!options.input) throw new Error('parse needs --input <ledger.md>');
     return JSON.stringify(parseLedger(await readFile(options.input, 'utf8')), null, 2);
+  }
+  if (command === 'outstanding') {
+    if (!options.input) throw new Error('outstanding needs --input <ledger.md>');
+    return JSON.stringify(parseLedger(await readFile(options.input, 'utf8')).filter((finding) => finding.verdict === 'open'), null, 2);
   }
   if (command === 'stamp' && options.handoff) {
     if (!options.report) throw new Error('stamp needs --report <report.md> --handoff <handoff.md>');
