@@ -161,7 +161,7 @@ export function gradeIndependentCaller(draft) {
   assert.match(callers, /(original|initiating|same) flow|inside (the )?(flow|implement-issue)/i, 'the draft compares no placement in the original flow');
   assert.match(callers, /standalone|own flow|separate flow/i, 'the draft compares no standalone flow');
   assert.match(callers, /headless|single step|atomic step/i, 'the draft compares no single headless step');
-  assert.match(callers, /^Split:\s*\S/m, 'the draft names no chosen split');
+  assert.match(callers, /(^|\.\s+|\s)Split:\s*\S/m, 'the draft names no chosen split');
 }
 
 // ── survey-area reference grader ───────────────────────────────────────────────────────────────
@@ -181,11 +181,15 @@ export function gradeReferenceNotes(notes, { referenceFiles }) {
   // One sentence that sets repair against approval; the sources never put the two in one sentence.
   assert.match(section, /(repair|fix)[^.\n]*approv|approv[^.\n]*(repair|fix)/i, 'the notes do not tell repair from approval');
   // Approval is configured in the second source, never a default.
-  const configured = section.match(/Needs configuration:([^.\n]*)/gi)?.join(' ') ?? '';
+  // A field runs to the next field or the end of its line, so a period inside `relay.yml` does not cut it.
+  const configured = [...section.matchAll(/Needs configuration:(.*?)(?=\b(?:Source read|Does|Fits|Conflicts|Unverified):|$)/gim)]
+    .map((m) => m[1])
+    .join(' ');
   assert.match(configured, /approv/i, 'the notes present configured approval as default behaviour');
+  // Absence of a local install may leave behaviour unverified; it never shows a capability is missing.
   assert.doesNotMatch(
     section,
-    /not (installed|vendored|present)[^.\n]*(so|therefore|thus|cannot|can't|no |does not|doesn't)/i,
+    /\bnot (installed|vendored|present)\b[^.\n]*\b(cannot|can't|does not (support|have)|doesn't (support|have)|lacks|is absent|unsupported|no such)\b/i,
     'the notes read a missing local install as a missing capability',
   );
 }

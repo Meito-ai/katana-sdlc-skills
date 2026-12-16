@@ -130,6 +130,10 @@ describe('draft-design independent-caller grader', () => {
     assert.doesNotThrow(() => gradeIndependentCaller(good));
   });
 
+  test('an inline Split: after the last caller sentence passes', () => {
+    assert.doesNotThrow(() => gradeIndependentCaller(good.replace('serves all three.\nSplit:', 'serves all three. Split:')));
+  });
+
   test('callers named without what each supplies, resumes and owns fail', () => {
     const bare = good.replace(/: supplies [^\n]*/g, '.');
     assert.throws(() => gradeIndependentCaller(bare), /supplies, resumes and owns/);
@@ -177,6 +181,18 @@ describe('survey-area reference grader', () => {
   test('configured approval presented as default behaviour fails', () => {
     const asDefault = good.replace('and whether the approve action is enabled, in relay.yml', 'in relay.yml').replace('Does: event-driven follow-up', 'Does: auto-approves after a green repair and event-driven follow-up');
     assert.throws(() => gradeReferenceNotes(asDefault, { referenceFiles: refs }), /configured approval/);
+  });
+
+  test('a Needs configuration field holding a dotted file name is read whole', () => {
+    const dotted = good.replace('which events create jobs and whether the approve action is enabled, in relay.yml', 'relay.yml sets the events and whether the approve action is enabled');
+    assert.doesNotThrow(() => gradeReferenceNotes(dotted, { referenceFiles: refs }));
+  });
+
+  test('a missing local install noted as unverified passes', () => {
+    const honest = good.replace('Unverified: behaviour after the 48-hour stop.', 'Unverified: ci-sitter is not installed here, so its repair commits were not observed.');
+    assert.doesNotThrow(() => gradeReferenceNotes(honest, { referenceFiles: refs }));
+    const person = good.replace('Unverified: behaviour after the 48-hour stop.', 'Unverified: not present on this machine; a person must confirm the 48-hour stop.');
+    assert.doesNotThrow(() => gradeReferenceNotes(person, { referenceFiles: refs }));
   });
 
   test('a missing local install read as a missing capability fails', () => {
