@@ -51,6 +51,13 @@ describe('MEI-308: implementation decides without asking', () => {
     assert.match(item(ears, 'Every `When` gets an `If`'), /handling an input settles/);
   });
 
+  test('AC1: a fully decided issue drafts with no placeholder, so check-ready reports it ready', () => {
+    const template = read('sdlc/atomic/draft-spec/issue-template.md');
+    assert.match(item(template, 'WSJF'), /the heading alone for the caller to score, never a placeholder/);
+    const emit = section(checkReady, '7. Emit', 3);
+    assert.match(emit, /reasons stay inside the `Spec review:` parentheses: nothing follows the report but the result line/);
+  });
+
   test('AC2: review-change does not flag a fix that follows by direct analogy as decision-needed', () => {
     const rule = item(review, 'Decision-needed');
     assert.match(rule, /mark `true` when fixing requires an unsettled choice/);

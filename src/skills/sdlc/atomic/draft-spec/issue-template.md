@@ -59,7 +59,8 @@ Home: <factory repo>
   `(new)` with why; `[add testing seams]` when deferred.
 - **Acceptance criteria**: [EARS](ears.md); include `Repo DoD` link only if the repo's knowledge base defines one.
 - **Out of scope**: always present. **Sources**: standalone issues only.
-- **WSJF**: block if value-test passes, inherits line for a task, or empty for caller.
+- **WSJF**: block if value-test passes, inherits line for a task, or the heading alone for the caller to
+  score, never a placeholder.
 
 Relations are set by the publisher; for pasteable text, add `Blocked by: <titles>` or
 `Blocked by: none (can start immediately)` under line 1.
