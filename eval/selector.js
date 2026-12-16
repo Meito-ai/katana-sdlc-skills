@@ -215,142 +215,31 @@ export function scenarioFingerprint(scenario) {
   return stableJson(walk(scenario));
 }
 
-const DECLARATION = /^(export\s+)?(?:async\s+)?(?:const|let|var|function\*?|class)\s+([A-Za-z_$][\w$]*)/;
-const COMMENT_LINE = /^\s*(?:\/\/|\/\*)|^\s+\*(?:\s|\/|$)/;
-const ID_LITERAL = /\bid:\s*(['"`])([^'"`]+)\1/g;
-const POSITIONAL_ID = /^\s*[A-Za-z_$][\w$.]*\s*\(\s*(['"`])([^'"`]+)\1/;
-const ELEMENT_START = /^\s*(?:[{[('"`]|\.\.\.|[A-Za-z_$][\w$.]*\s*(?:\(|,?\s*$))/;
-const indentOf = (line) => /^\s*/.exec(line)[0].length;
-const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/**
- * The one scenario id a list element defines, or null: for a factory call whose first argument is a
- * string, the known id equal to it or ending in `/<literal>` when exactly one does; otherwise its first
- * `id:` literal that is a known id (any `id:` literal without known ids). A bare string, a spread or an
- * element matching several ids defines none.
- */
-function elementId(text, knownIds) {
-  const positional = POSITIONAL_ID.exec(text)?.[2];
-  if (positional) {
-    const exact = knownIds.has(positional) ? [positional] : [...knownIds].filter((id) => id.endsWith(`/${positional}`));
-    if (exact.length === 1) return exact[0];
-    if (exact.length > 1) return null;
-  }
-  for (const match of text.matchAll(ID_LITERAL)) {
-    if (knownIds.size === 0 || knownIds.has(match[2])) return match[2];
-  }
-  return null;
-}
-
-/**
- * Splits a scenario module's source into its top-level declarations, and each scenario list (an array
- * literal whose elements define scenario ids) into its elements. An element starts at the list's element
- * indent with a token that can open an expression; deeper lines and closing brackets continue it, and the
- * list's own closing line belongs to no element, so adding, deleting or renaming one element never changes
- * another's text. Blank and comment lines are dropped, so a comment edit changes nothing.
- */
-function moduleUnits(text, knownIds) {
-  const chunks = [];
-  let current = null;
-  for (const line of String(text ?? '').split(/\r?\n/)) {
-    if (!line.trim() || COMMENT_LINE.test(line)) continue;
-    const declaration = DECLARATION.exec(line);
-    if (declaration || /^(?:import|export)\b/.test(line)) {
-      current = { name: declaration?.[2] ?? null, exported: Boolean(declaration?.[1]), lines: [] };
-      chunks.push(current);
-    }
-    current?.lines.push(line);
-  }
-  const declarations = [];
-  const elements = [];
-  for (const chunk of chunks) {
-    const parts = [];
-    if (/\[\s*$/.test(chunk.lines[0]) && chunk.lines.length > 1) {
-      const indent = indentOf(chunk.lines[1]);
-      for (const line of chunk.lines.slice(1)) {
-        if (indentOf(line) < indent) continue;
-        const starts = indentOf(line) === indent && ELEMENT_START.test(line) && !/^\s*[}\])]/.test(line);
-        if (starts || parts.length === 0) parts.push([]);
-        parts.at(-1).push(line);
-      }
-    }
-    const listed = parts.map((lines) => {
-      const text = lines.join('\n').replace(/,\s*$/, '');
-      return { text, id: elementId(text, knownIds) };
-    });
-    if (listed.some((element) => element.id)) elements.push(...listed);
-    else if (chunk.name) declarations.push({ ...chunk, text: chunk.lines.join('\n') });
-  }
-  return { declarations, elements };
-}
-
-/**
- * Compares two versions of the scenario modules (`file -> text` maps) one scenario at a time. A scenario
- * is edited when its own list element's text differs from the base's element for that id, or names a top-level
- * declaration of its module, or an export of another, that changed, directly or through another
- * declaration: a fingerprint cannot see a factory argument at the call site or a module constant a scenario
- * closes over. `knownIds`, the scenario ids of the head and base registries, keys each element (a
- * factory's positional id included). A changed list element that defines no single known scenario cannot
- * be attributed; its module is returned in `unattributed` rather than guessed.
- */
-export function scenariosEditedInSource(baseSources, headSources, knownIds = []) {
-  const ids = new Set(knownIds);
-  const modules = [...headSources].map(([file, text]) => ({
-    file,
-    head: moduleUnits(text, ids),
-    base: moduleUnits(baseSources.get(file) ?? '', ids),
-    affected: new Set(),
-  }));
-  const exported = new Set();
-  const mark = (module, declaration) => {
-    module.affected.add(declaration.name);
-    if (declaration.exported) exported.add(declaration.name);
-  };
-  const names = (module) => [...module.affected, ...exported];
-  const references = (text, list) => list.some((name) => new RegExp(`(?<![\\w$])${escapeRegex(name)}(?![\\w$])`).test(text));
-
-  for (const module of modules) {
-    const before = new Map(module.base.declarations.map((d) => [d.name, d.text]));
-    for (const declaration of module.head.declarations) {
-      if (before.get(declaration.name) !== declaration.text) mark(module, declaration);
-    }
-  }
-  for (let grew = true; grew; ) {
-    grew = false;
-    for (const module of modules) {
-      for (const declaration of module.head.declarations) {
-        if (module.affected.has(declaration.name) || !references(declaration.text, names(module))) continue;
-        mark(module, declaration);
-        grew = true;
-      }
-    }
-  }
-
-  const edited = new Set();
-  const unattributed = new Set();
-  for (const module of modules) {
-    const before = new Set(module.base.elements.map((element) => `${element.id}\n${element.text}`));
-    for (const element of module.head.elements) {
-      if (!references(element.text, names(module)) && before.has(`${element.id}\n${element.text}`)) continue;
-      if (element.id) edited.add(element.id);
-      else unattributed.add(module.file);
-    }
-  }
-  return { edited, unattributed: [...unattributed] };
-}
-
 const isScenarioModule = (file) => file === 'eval/scenarios.js' || /^eval\/scenarios\/[^/]+\.js$/.test(file);
 
-/** The scenario modules' source at `baseRef` and in the working tree, as `file -> text` maps. */
-function scenarioSources(repoRoot, baseRef) {
-  const dir = join(repoRoot, 'eval', 'scenarios');
-  const files = [
-    'eval/scenarios.js',
-    ...(existsSync(dir) ? readdirSync(dir).map((name) => `eval/scenarios/${name}`) : []),
-  ].filter((file) => isScenarioModule(file) && existsSync(join(repoRoot, file)));
-  const head = new Map(files.map((file) => [file, readFileSync(join(repoRoot, file), 'utf8')]));
-  const base = new Map(files.map((file) => [file, readBaseFile(repoRoot, baseRef, file) ?? '']));
-  return { base, head };
+/**
+ * Which scenario ids each scenario module defines, as `file -> Set<id>`, read from the loaded modules rather
+ * than their source: a module under `<evalDir>/scenarios/` defines the `registry` ids found in the arrays it
+ * exports, and `eval/scenarios.js` defines the rest of the registry.
+ */
+export async function scenarioModules(evalDir, registry) {
+  const known = new Set(registry.map((scenario) => scenario.id));
+  const modules = new Map();
+  const owned = new Set();
+  const dir = join(evalDir, 'scenarios');
+  const names = existsSync(dir) ? readdirSync(dir).filter((name) => name.endsWith('.js')).sort() : [];
+  for (const name of names) {
+    const exported = await import(pathToFileURL(join(dir, name)).href);
+    const ids = Object.values(exported)
+      .filter(Array.isArray)
+      .flat()
+      .map((value) => value?.id)
+      .filter((id) => known.has(id));
+    modules.set(`eval/scenarios/${name}`, new Set(ids));
+    for (const id of ids) owned.add(id);
+  }
+  modules.set('eval/scenarios.js', new Set([...known].filter((id) => !owned.has(id))));
+  return modules;
 }
 
 /** Whether `file` lies inside the folder of the skill named `skill` (`src/skills/**\/<skill>/`). */
@@ -365,12 +254,16 @@ function isOwnSkillFile(file, skill) {
  * the smoke set for a harness change) and `regression` for what only an epic-end or on-request run
  * covers (shared dependencies, secondary journey skills, fixtures, the full set on an
  * execution-semantics change). `baseScenarios` is the registry at the base; without it, scenario
- * files fall back to the file-level rule at build tier.
+ * files fall back to the file-level rule at build tier. A scenario is added when its id is not in the base
+ * registry and edited when its fingerprint differs from the base's. `scenarioModules` (see
+ * `scenarioModules()`) names the scenarios each scenario module defines: a changed module none of whose
+ * scenarios was added or edited selects all of them at build tier, since a fingerprint cannot see a value a
+ * scenario closes over, and the smoke set when it defines none.
  */
 export function selectScenariosForChangedFiles(
   scenarios,
   changedFiles,
-  { repoRoot, baseRef, suite = 'mandatory', baseScenarios } = {},
+  { repoRoot, baseRef, suite = 'mandatory', baseScenarios, scenarioModules: moduleIds } = {},
 ) {
   const eligible =
     suite === 'all'
@@ -408,19 +301,6 @@ export function selectScenariosForChangedFiles(
       if (!basePrints.has(scenario.id)) addedOrEdited.set(scenario.id, 'scenario added on this branch');
       else if (basePrints.get(scenario.id) !== scenarioFingerprint(scenario)) {
         addedOrEdited.set(scenario.id, 'scenario edited on this branch');
-      }
-    }
-    if (repoRoot && baseRef) {
-      const { base, head } = scenarioSources(repoRoot, baseRef);
-      const knownIds = [...scenarios, ...baseScenarios].map((s) => s.id);
-      const { edited, unattributed } = scenariosEditedInSource(base, head, knownIds);
-      for (const id of edited) {
-        if (scenarioById.has(id) && !addedOrEdited.has(id)) addedOrEdited.set(id, 'scenario edited on this branch');
-      }
-      for (const file of unattributed) {
-        for (const scenario of fallbackSmoke) {
-          addSelection(scenario, `scenario list changed outside a known scenario (${file}; smoke suite)`, 'build');
-        }
       }
     }
     for (const [id, reason] of addedOrEdited) addSelection(scenarioById.get(id), reason, 'build');
@@ -511,16 +391,27 @@ export function selectScenariosForChangedFiles(
       offlineTestsRequired = true;
       const knowsEdits = Array.isArray(baseScenarios);
       let matched = false;
-      let matchedEdit = false;
       for (const scenario of eligible) {
         if ((scenario.dependencies ?? []).some((dep) => matchesDependency(file, dep))) {
-          const edited = addedOrEdited.has(scenario.id);
-          matchedEdit ||= edited;
-          addSelection(scenario, `grader/scenario file changed (${file})`, !knowsEdits || edited ? 'build' : 'regression');
+          addSelection(scenario, `grader/scenario file changed (${file})`, !knowsEdits || addedOrEdited.has(scenario.id) ? 'build' : 'regression');
           matched = true;
         }
       }
-      if (!matched || (knowsEdits && !matchedEdit && addedOrEdited.size === 0)) {
+      if (knowsEdits && moduleIds && isScenarioModule(file)) {
+        const defined = moduleIds.get(file) ?? new Set();
+        if ([...defined].some((id) => addedOrEdited.has(id))) continue;
+        const remaining = eligible.filter((scenario) => defined.has(scenario.id));
+        for (const scenario of remaining) {
+          addSelection(scenario, `scenario file changed (${file}); edit not attributable by fingerprint`, 'build');
+        }
+        if (remaining.length === 0) {
+          for (const scenario of fallbackSmoke) {
+            addSelection(scenario, `scenario file changed (${file}); it defines no scenario (smoke suite)`, 'build');
+          }
+        }
+        continue;
+      }
+      if (!matched || (knowsEdits && addedOrEdited.size === 0)) {
         for (const scenario of fallbackSmoke) {
           addSelection(scenario, `grader edited (${file}; offline grader tests + affected smoke)`, 'build');
         }

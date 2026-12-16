@@ -17,6 +17,7 @@ import { filterScenarios, SCENARIOS } from './scenarios.js';
 import {
   isScenarioDefinitionFile,
   loadScenariosAt,
+  scenarioModules,
   selectionScope,
   selectScenariosForChangedFiles as selectWithReasons,
 } from './selector.js';
@@ -388,11 +389,13 @@ export async function main(
     const baseRef = resolveMergeBase(repoRoot, options.changedSince);
     const scenarioFileChanged = changedFiles.some(isScenarioDefinitionFile);
     const baseScenarios = scenarioFileChanged ? await loadScenariosAt(repoRoot, baseRef) : undefined;
+    const moduleIds = baseScenarios ? await scenarioModules(join(REPO_ROOT, 'eval'), SCENARIOS) : undefined;
     const analysis = selectWithReasons(pool, changedFiles, {
       repoRoot,
       baseRef,
       suite: options.suite,
       baseScenarios: baseScenarios ?? undefined,
+      scenarioModules: moduleIds,
     });
     offlineTestsRequired = analysis.offlineTestsRequired;
     const runSet = options.regressions ? analysis.selected : analysis.selected.filter((entry) => entry.tier === 'build');
