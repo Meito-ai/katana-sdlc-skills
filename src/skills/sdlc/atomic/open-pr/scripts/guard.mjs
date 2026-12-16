@@ -14,6 +14,7 @@ import process from 'node:process';
 import { parseArgs } from 'node:util';
 
 const USAGE = 'usage: guard.mjs --pr <url> --expected-head <full sha> [--deadline <ISO-8601 time>] [--checkout <dir>]';
+const OPTIONS = ['pr', 'expected-head', 'deadline', 'checkout'];
 
 class Withheld extends Error {}
 const withhold = (reason) => {
@@ -115,14 +116,14 @@ function check({ pr: url, 'expected-head': expected, deadline, checkout: cwd = p
 }
 
 try {
-  const { values } = parseArgs({
-    options: { pr: { type: 'string' }, 'expected-head': { type: 'string' }, deadline: { type: 'string' }, checkout: { type: 'string' } },
+  const { values: options } = parseArgs({
+    options: Object.fromEntries(OPTIONS.map((name) => [name, { type: 'string' }])),
   });
-  if (!values.pr || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(values['expected-head'] ?? '')) {
+  if (!options.pr || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(options['expected-head'] ?? '')) {
     console.error(USAGE);
     process.exitCode = 2;
   } else {
-    console.log(JSON.stringify(check(values)));
+    console.log(JSON.stringify(check(options)));
   }
 } catch (error) {
   if (error instanceof Withheld) {

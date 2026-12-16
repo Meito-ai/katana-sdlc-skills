@@ -7,16 +7,18 @@ description: "Push a branch and open or refresh its PR or GitLab merge request, 
 
 Put a finished branch in front of reviewers: push it, write a description that says what closes, how
 the design was settled, which findings are still open and what the verification showed, and open the
-PR, or refresh the one already open. The skill never merges: the PR waits for its reviewers. With
-`describe-only`, it writes the description and stops there, for a caller that posts it itself.
+PR, or refresh the one already open. The skill never merges: the PR waits for its reviewers. A refresh
+keeps the PR's review status and writes nothing it cannot first confirm. With `describe-only`, it
+writes the description and stops there, for a caller that posts it itself.
 
 ## Requirements
 
 - **`review-change`**, whose ledger script reads `ledger`: run
   `node <review-change dir>/scripts/ledger.mjs parse --input <ledger>`, where `<review-change dir>` is
   where `review-change` is deployed. When it is not deployed, end `blocked: missing review-change`.
-- **`visual-pr`**, when installed, writes the description's visual block.
-- **`gh`** on GitHub, **`glab`** on GitLab, unless `describe-only` is `yes`.
+- **On GitHub**: **`visual-pr`**, which writes the description's visual block, and **`gh`**.
+- **On GitLab**: **`glab`**; the description gets no visual block.
+- With `describe-only`, no code host CLI: `visual-pr` adds its block when installed.
 
 ## Inputs
 
@@ -34,8 +36,13 @@ PR, or refresh the one already open. The skill never merges: the PR waits for it
 - **`evidence`** (optional): the directory of the e2e evidence the verification report names.
 - **`coverage`** (optional): the cross-repo coverage report from `review-change`, stamped with the
   same commit as `verification`.
-- **`draft`** (optional): `yes` opens a draft, `no` (default) opens a regular PR. Required evidence
-  gaps always open or keep the PR as a draft.
+- **`draft`** (optional): `yes` opens a draft, `no` (default) opens it ready for review. Required
+  evidence gaps always open a new PR as a draft. A refresh keeps the review status the PR has.
+- **`pr`** (optional): the URL of the open PR or merge request to refresh, such as one a repair
+  updates. With it, the skill refreshes that PR and never opens another.
+- **`expected-head`** (required with `pr`): the full SHA the PR's branch should hold on the code host
+  before this run writes.
+- **`deadline`** (optional, with `pr`): the ISO-8601 time after which no write may start.
 - **`describe-only`** (optional): `yes` or `no`, default `no`. With `yes`, the skill writes the
   description to `output` and opens no PR.
 - **`checkout`** (optional): the worktree of the repo the PR is for, when it is not the current
@@ -45,15 +52,15 @@ PR, or refresh the one already open. The skill never merges: the PR waits for it
   work item across repos: its sibling PRs, the tested revisions and the combined outcome. Carried
   verbatim.
 
-A missing or unreadable required input ends the run as `blocked: missing <input>`.
+A missing or unreadable required input ends the run as `blocked: missing <input>`, `pr` without
+`expected-head` as `blocked: missing expected-head`.
 
 ## Outputs
 
 - **`output`** (required): the path the description is written to, as sent.
 
 Writes its ports only on `done`, overwriting any file there, and no other file. It also writes `output`
-when it ends `blocked` because no PR could be opened, or because `visual-pr` ended `blocked` with `describe-only`, so the caller can hand the description back to
-paste.
+when it ends `blocked` after step 1, so the caller can hand the description back to paste.
 
 ## Results
 
@@ -64,12 +71,15 @@ Ends with exactly one result, as the last line of its reply.
 - `blocked`: `blocked: <reason>`:
   - `blocked: no PR on <host>`: `origin` is neither on GitHub nor on GitLab. The description is at
     `output`.
-  - `blocked: missing gh` or `blocked: missing glab`: the code host's CLI is not installed, and
-    `describe-only` is not `yes`. The description is at `output`.
-  - `blocked: <command> failed: <output>`: the push, or the CLI that opens the PR, failed. The
-    description is at `output`.
-  - `blocked: visual-pr: <reason>`: `visual-pr` ended `blocked`. The PR stays open as it is. With
-    `describe-only`, `output` holds the description without the block.
+  - `blocked: missing gh`, `blocked: missing glab` or, on GitHub, `blocked: missing visual-pr`: a
+    tool the code host needs is not installed, and `describe-only` is not `yes`. Nothing was pushed.
+  - `blocked: refresh withheld: <reason>`: before a write to the PR, `guard.mjs` could not confirm
+    the PR, its open state, the expected head or the time left. That write and every later one are
+    skipped; earlier ones stand.
+  - `blocked: <command> failed: <output>`: the push, or the CLI that opens or edits the PR, failed.
+  - `blocked: visual-pr on <url>: <reason>`: the PR at `<url>` is open and its description written,
+    but `visual-pr` ended `blocked`, so its visual block is not refreshed. With `describe-only`,
+    `blocked: visual-pr: <reason>`, and `output` holds the description without the block.
   - `blocked: stale coverage` or `blocked: malformed evidence` when evidence cannot be read as supplied.
   - `blocked: missing <input>`, `missing review-change`, or `output overwrites <input>`.
 
@@ -83,7 +93,7 @@ Check required bindings and reject `output` matching any input path as `blocked:
 coverage as `blocked: stale coverage` and other malformed evidence as `blocked: malformed evidence`.
 Use nonempty stdout verbatim under `## Evidence`, including
 **🟥 Risk — required verification incomplete** and each unchecked criterion or contract with its
-reason. Nonempty output sets effective `draft` to `yes`.
+reason. Nonempty output sets effective `draft` to `yes` for a new PR.
 
 Compose the description: the author text fills the repo's PR template (`.github/pull_request_template.md`,
 `.github/PULL_REQUEST_TEMPLATE/`, `.gitlab/merge_request_templates/Default.md`) where one exists, and
@@ -108,27 +118,44 @@ The author text is the same on every code host, with or without `visual-pr`. Wri
 When `describe-only` is `yes`, run `visual-pr` with `output` set to this skill's `output` (and
 `checkout`, when passed), when it is installed: it adds its block above the description just written.
 A `blocked: <reason>` from it ends the run `blocked: visual-pr: <reason>`. Then `done: <output>`. The skill opens no PR or merge request,
-pushes nothing, needs neither `gh` nor `glab`, and the code host plays no part. Steps 3 and 4 do not run.
+pushes nothing, needs neither `gh` nor `glab`, and the code host plays no part. Steps 3 to 5 do not run.
 
-### 3. Push
+### 3. Destination
 
-Push the branch: `git push -u origin HEAD`. The **code host** is `origin`'s host, from
-`git remote get-url origin`. With `checkout`, both run there (`git -C <checkout>`), and so does every
-command below, `visual-pr` given the same `checkout`.
+Settle where the branch goes before anything is pushed. With `checkout`, every command below runs
+there (`git -C <checkout>`), and `visual-pr` is given the same `checkout`.
 
-### 4. Open
+- The **code host** is `origin`'s host, from `git remote get-url origin`. Neither GitHub nor GitLab:
+  end `blocked: no PR on <host>`. Its CLI not installed: end `blocked: missing gh` or `missing glab`.
+  On GitHub, `visual-pr` not deployed: end `blocked: missing visual-pr`.
+- Without `pr`, look for an open PR of the branch (`gh pr list --head <branch> --state open --json
+  url,headRefOid`, or `glab mr list --source-branch <branch>`). One found is refreshed as if passed
+  as `pr`, with its head as `expected-head`. None found: the run opens a new PR.
+- **Guard.** Before each write to a PR being refreshed, run
+  `node <skill-dir>/scripts/guard.mjs --pr <pr> --expected-head <expected-head>`, adding
+  `--deadline <deadline>` and `--checkout <checkout>` when passed. Exit 1 ends the run
+  `blocked: refresh withheld: <reason>` with the reason it prints. Exit 0 prints the PR's
+  `branch`, `head` and `draft`. Run it once now.
 
-Refresh an open PR or merge request rather than opening another.
+### 4. Push
 
-- **GitHub**: open the PR against `base` with `gh pr create` (`--base <base> --title <title>
-  --body-file <output>`, adding `--draft` when effective draft is `yes`). For an open PR use `gh pr edit`
-  and, when it is ready and effective draft is `yes`, use `gh pr ready --undo`. Then run `visual-pr`
-  with the PR number when installed. Its `done: <PR url>` gives the URL. Its `blocked: <reason>` ends
-  the run `blocked: visual-pr: <reason>`.
-- **GitLab**: open a merge request with
+When `HEAD` is already the branch's head on `origin`, push nothing. Otherwise run the guard for a
+refresh, then `git push -u origin HEAD`. A refresh pushes only to the branch the guard confirmed: it
+never recreates a deleted branch. From here on, `expected-head` is the pushed `HEAD`.
+
+### 5. Open or refresh
+
+- **A new PR on GitHub**: `gh pr create --base <base> --title <title> --body-file <output>`, adding
+  `--draft` when effective draft is `yes`. The URL it prints is `pr` from here on.
+- **A new merge request on GitLab**:
   `glab mr create --target-branch <base> --title <title> --description <description> --yes`,
-  adding `--draft` when effective draft is `yes`. Use `glab mr update` for an open one and mark it
-  draft when effective draft is `yes`.
-- **Another host**: end `blocked: no PR on <host>`.
+  adding `--draft` when effective draft is `yes`.
+- **A refresh**: run the guard, then `gh pr edit <pr> --title <title> --body-file <output>`, or
+  `glab mr update <number> --title <title> --description <description>`. Leave its review status as
+  it is, whatever the evidence, CI or monitoring says: never `gh pr ready`, never a draft flag.
+
+On GitHub, run the guard, then `visual-pr` with the PR number. It stamps the block with the pushed
+commit. Its `blocked: <reason>` ends the run `blocked: visual-pr on <pr>: <reason>`. GitLab keeps
+the description as written.
 
 Then `done: <PR or merge request url>`.
