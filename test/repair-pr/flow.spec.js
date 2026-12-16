@@ -174,6 +174,8 @@ describe('MEI-316 repair-pr repairs what the change caused, in bounded cycles', 
     assert.match(read('repair-pr/repair.md'), /`base` is always the PR's base as fetched[^.]*`origin\/<base>`/, 'F24, F28: every call gets the fetched base');
     assert.match(verify, /`map: \{repo, checkout, path, base, candidate\}`/, 'F26: the linked-set handoff names the map');
     assert.match(verify, /detached home worktree/, 'F26');
+    assert.match(verify, /Without a `workspace`[^.]*a linked\s+set cannot be verified as one: close the cycle `stopped`, naming the missing workspace/, 'F20');
+    assert.match(verify, /<scratch>\/home/, 'F29');
     assert.match(verify, /a rerun verification also reruns the review/, 'F14');
   });
 

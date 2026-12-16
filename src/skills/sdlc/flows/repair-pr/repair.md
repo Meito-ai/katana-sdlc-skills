@@ -81,9 +81,10 @@ HEAD), to `node <verify-change dir>/scripts/handoff.mjs compose`, write it to
 `node <verify-change dir>/scripts/handoff.mjs check --handoff <run>/repair-<n>/handoff.md --checkout <repo>=<path>`,
 one `--checkout` per repo. The verifier runs
 `node <verify-change dir>/scripts/handoff.mjs resolve --handoff <run>/repair-<n>/handoff.md --workspace <bindings>`
-with `workspace`'s bindings (a linked set always holds a `workspace`: its `## Work item` comes from a
-factory repo). It runs both calls below in a detached home worktree at the map candidate, or the home's
-HEAD (`git -C <home> worktree add --detach <tmp>/home <candidate>`, removed afterwards), passing that
+with `workspace`'s bindings. Without a `workspace` (the run started outside a factory repo), a linked
+set cannot be verified as one: close the cycle `stopped`, naming the missing workspace, and push
+nothing. It runs both calls below in a detached home worktree at the map candidate, or the home's
+HEAD (`git -C <home> worktree add --detach <scratch>/home <candidate>`, removed afterwards), passing that
 `handoff` and the printed `participants` in place of `base`, with no `verification-map` (the handoff
 names the map).
 

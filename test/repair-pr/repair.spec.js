@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
@@ -512,7 +512,7 @@ describe('MEI-316 the gate before a repair push (AC9, AC10)', () => {
 const gitIn = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
 /** An origin with `main` and a feature branch `feat-latency`, and a clone checked out on the feature branch. */
-function repos(t, { feature = {}, base = {}, renameOnBase, untrackOnFeature } = {}) {
+function repos(t, { feature = {}, base = {}, renameOnBase, untrackOnFeature, symlinkOnBase } = {}) {
   const root = tempDir(t, 'katana-merge-');
   const origin = join(root, 'origin.git');
   const seed = join(root, 'seed');
@@ -543,7 +543,11 @@ function repos(t, { feature = {}, base = {}, renameOnBase, untrackOnFeature } = 
   gitIn(seed, 'push', '-q', 'origin', 'feat-latency');
   gitIn(seed, 'switch', '-q', 'main');
   if (renameOnBase) gitIn(seed, 'mv', ...renameOnBase);
-  const moved = Object.keys(base).length > 0 || renameOnBase;
+  if (symlinkOnBase) {
+    rmSync(join(seed, symlinkOnBase[0]));
+    symlinkSync(symlinkOnBase[1], join(seed, symlinkOnBase[0]));
+  }
+  const moved = Object.keys(base).length > 0 || renameOnBase || symlinkOnBase;
   const baseSha = moved ? commit(seed, base, 'base moves') : gitIn(seed, 'rev-parse', 'HEAD');
   gitIn(seed, 'push', '-q', 'origin', 'main');
   execFileSync('git', ['clone', '-q', '-b', 'feat-latency', origin, work]);
@@ -684,6 +688,16 @@ describe('MEI-316 merging the actual base into the feature branch (AC5-AC8)', ()
 
   test('F27: a file the branch stopped tracking, ignored here, blocks a base that changed it', (t) => {
     const { work, head, snapshot } = repos(t, { feature: { '.gitignore': 'lock.txt\n' }, untrackOnFeature: ['lock.txt'], base: { 'lock.txt': 'deps: base\n' } });
+    writeFileSync(join(work, 'lock.txt'), 'deps: local\n');
+    const result = mergeBase('merge', work, snapshot);
+    assert.equal(result.json.status, 'dirty', JSON.stringify(result.json));
+    assert.deepEqual(result.json.paths, ['lock.txt']);
+    assert.equal(readFileSync(join(work, 'lock.txt'), 'utf8'), 'deps: local\n');
+    assert.equal(gitIn(work, 'rev-parse', 'HEAD'), head);
+  });
+
+  test('F30: a file the branch stopped tracking, ignored here, blocks a base that turned it into a symlink', (t) => {
+    const { work, head, snapshot } = repos(t, { feature: { '.gitignore': 'lock.txt\n' }, untrackOnFeature: ['lock.txt'], symlinkOnBase: ['lock.txt', 'src/routes.txt'] });
     writeFileSync(join(work, 'lock.txt'), 'deps: local\n');
     const result = mergeBase('merge', work, snapshot);
     assert.equal(result.json.status, 'dirty', JSON.stringify(result.json));

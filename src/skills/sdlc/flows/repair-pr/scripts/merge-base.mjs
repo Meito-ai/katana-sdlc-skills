@@ -111,11 +111,11 @@ function merge({ checkout, snapshot: snapshotPath, remote }) {
     return { status: 'up-to-date', base, baseSha, head: before };
   }
   // An ignored local file (a .env, a build output) that the base starts tracking would be overwritten.
-  // Paths the base side added or changed since the fork (a rename counts as an addition), present here
-  // as ignored files: the merge would write over each one.
+  // Paths the base side added, changed or retyped since the fork (a rename counts as an addition; only a
+  // deletion leaves the file alone), present here as ignored files: the merge would write over each one.
   const ignored = new Set(lines(git(checkout, ['ls-files', '--others', '--ignored', '--exclude-standard']).out));
   const fork = git(checkout, ['merge-base', before, baseSha]).out;
-  const incoming = lines(git(checkout, ['diff', '--name-only', '--no-renames', '--diff-filter=AM', fork, baseSha]).out).filter((path) => ignored.has(path));
+  const incoming = lines(git(checkout, ['diff', '--name-only', '--no-renames', '--diff-filter=d', fork, baseSha]).out).filter((path) => ignored.has(path));
   if (incoming.length > 0) {
     throw new Refusal('dirty', 'the base starts tracking paths that exist here as ignored local files, which the merge would overwrite', { paths: incoming });
   }
