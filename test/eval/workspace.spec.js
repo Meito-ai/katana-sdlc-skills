@@ -264,7 +264,7 @@ describe('the simulated code hosts answer the refresh guard', () => {
         const moved = run('git', ['rev-parse', 'HEAD']);
         const withheld = spawnSync(process.execPath, [guard, '--pr', url, '--expected-head', head], { cwd: ws.workDir, env, encoding: 'utf8' });
         assert.equal(withheld.status, 1);
-        assert.equal(withheld.stderr.trim(), `refresh withheld: ${url} is at ${moved}, expected ${head}`);
+        assert.equal(withheld.stderr.trim(), `refresh withheld: origin feat-demo is at ${moved}, expected ${head}`);
       } finally {
         ws.cleanup();
       }

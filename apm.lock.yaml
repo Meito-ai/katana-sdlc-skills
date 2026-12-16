@@ -639,13 +639,13 @@ dependencies:
   deployed_file_hashes:
     .agents/skills/open-pr/SKILL.md: sha256:2fb46fd70c656b927e61566c2a245db3c97c62eb40616fda00dfbc4fd34400fb
     .agents/skills/open-pr/scripts/evidence-risk.mjs: sha256:8ee0e82df6e53b489ce854fc78e918dd6a86b7219cfb9e644c55a5c827cf799b
-    .agents/skills/open-pr/scripts/guard.mjs: sha256:e5bfa02148252ae9913c17ac3dc58de7955b19395098ff137ed5e9da7d592626
+    .agents/skills/open-pr/scripts/guard.mjs: sha256:f8ca437f9e41d83aa05bf9534dbd4f10eb90e816e694aac0dead55be2620d98c
     .claude/skills/open-pr/SKILL.md: sha256:2fb46fd70c656b927e61566c2a245db3c97c62eb40616fda00dfbc4fd34400fb
     .claude/skills/open-pr/scripts/evidence-risk.mjs: sha256:8ee0e82df6e53b489ce854fc78e918dd6a86b7219cfb9e644c55a5c827cf799b
-    .claude/skills/open-pr/scripts/guard.mjs: sha256:e5bfa02148252ae9913c17ac3dc58de7955b19395098ff137ed5e9da7d592626
+    .claude/skills/open-pr/scripts/guard.mjs: sha256:f8ca437f9e41d83aa05bf9534dbd4f10eb90e816e694aac0dead55be2620d98c
   source: local
   local_path: ./src/skills/sdlc/atomic/open-pr
-  content_hash: sha256:31580f2dad9f096fd9d9ac74e2390097dcebee6a9285043beb94484d2ec19a97
+  content_hash: sha256:90dafe9be9bb384cedad11def4ebd7cde1bf203d589964fb2d0cb657f2422783
   is_dev: true
 - repo_url: _local/outcome-framing
   name: outcome-framing
@@ -3098,7 +3098,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/open-pr
   active_owner: ./src/skills/sdlc/atomic/open-pr
-  content_hash: sha256:e5bfa02148252ae9913c17ac3dc58de7955b19395098ff137ed5e9da7d592626
+  content_hash: sha256:f8ca437f9e41d83aa05bf9534dbd4f10eb90e816e694aac0dead55be2620d98c
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/outcome-framing
@@ -5708,7 +5708,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/open-pr
   active_owner: ./src/skills/sdlc/atomic/open-pr
-  content_hash: sha256:e5bfa02148252ae9913c17ac3dc58de7955b19395098ff137ed5e9da7d592626
+  content_hash: sha256:f8ca437f9e41d83aa05bf9534dbd4f10eb90e816e694aac0dead55be2620d98c
 - kind: project-relative
   target: claude
   value: .claude/skills/outcome-framing

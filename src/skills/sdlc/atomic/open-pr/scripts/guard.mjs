@@ -6,6 +6,10 @@
 // with local HEAD building on it) and the remaining time. Anything it cannot confirm withholds the
 // write, so a refresh never replaces the PR or recreates a deleted branch. It writes nothing.
 //
+// Right after a push the code host can still report the PR's previous head for a moment. When origin's
+// branch already holds the expected head, the PR is read again for up to `--settle` seconds (default
+// 10) before its head counts as unexpected.
+//
 // Exit 0 prints {host, url, branch, head, draft}; exit 1 prints `refresh withheld: <reason>`;
 // exit 2 is a usage error.
 
@@ -13,8 +17,8 @@ import { execFileSync } from 'node:child_process';
 import process from 'node:process';
 import { parseArgs } from 'node:util';
 
-const USAGE = 'usage: guard.mjs --pr <url> --expected-head <full sha> [--deadline <ISO-8601 time>] [--checkout <dir>]';
-const OPTIONS = ['pr', 'expected-head', 'deadline', 'checkout'];
+const USAGE = 'usage: guard.mjs --pr <url> --expected-head <full sha> [--deadline <ISO-8601 time>] [--settle <seconds>] [--checkout <dir>]';
+const OPTIONS = ['pr', 'expected-head', 'deadline', 'settle', 'checkout'];
 
 class Withheld extends Error {}
 const withhold = (reason) => {
@@ -79,11 +83,14 @@ function read(pr, url, cwd) {
   return { ...fields, state: fields.state.toLowerCase(), head: fields.head.toLowerCase() };
 }
 
-function check({ pr: url, 'expected-head': expected, deadline, checkout: cwd = process.cwd() }) {
+const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+function check({ pr: url, 'expected-head': expected, deadline, settle = '10', checkout: cwd = process.cwd() }) {
+  let until = Infinity;
   if (deadline !== undefined) {
-    const at = Date.parse(deadline);
-    if (Number.isNaN(at)) withhold(`deadline ${deadline} is not a time`);
-    if (Date.now() >= at) withhold(`deadline ${deadline} has passed`);
+    until = Date.parse(deadline);
+    if (Number.isNaN(until)) withhold(`deadline ${deadline} is not a time`);
+    if (Date.now() >= until) withhold(`deadline ${deadline} has passed`);
   }
 
   const pr = target(url);
@@ -92,12 +99,14 @@ function check({ pr: url, 'expected-head': expected, deadline, checkout: cwd = p
   if (!origin.ok) withhold(`cannot read origin: ${origin.why}`);
   if (project(origin.out) !== pr.project) withhold(`${url} is not a PR of origin ${origin.out}`);
 
-  const live = read(pr, url, cwd);
-  if (live.state !== 'open') withhold(`${url} is ${live.state}`);
   const branch = run('git', ['symbolic-ref', '--short', 'HEAD'], cwd);
   if (!branch.ok) withhold(`cannot read the checked-out branch: ${branch.why}`);
-  if (live.branch !== branch.out) withhold(`${url} is the PR of ${live.branch}, not of ${branch.out}`);
-  if (live.head !== expected) withhold(`${url} is at ${live.head}, expected ${expected}`);
+  const confirm = (live) => {
+    if (live.state !== 'open') withhold(`${url} is ${live.state}`);
+    if (live.branch !== branch.out) withhold(`${url} is the PR of ${live.branch}, not of ${branch.out}`);
+    return live;
+  };
+  let live = confirm(read(pr, url, cwd));
 
   const push = run('git', ['remote', 'get-url', '--push', 'origin'], cwd);
   if (!push.ok) withhold(`cannot read origin: ${push.why}`);
@@ -106,6 +115,16 @@ function check({ pr: url, 'expected-head': expected, deadline, checkout: cwd = p
   const remote = tip.out.split(/\s+/)[0]?.toLowerCase();
   if (!remote) withhold(`branch ${live.branch} is gone from origin`);
   if (remote !== expected) withhold(`origin ${live.branch} is at ${remote}, expected ${expected}`);
+
+  // origin holds the expected head: a PR still at another one may be the host catching up.
+  const seconds = Number(settle);
+  if (!Number.isFinite(seconds) || seconds < 0) withhold(`settle ${settle} is not a number of seconds`);
+  const stop = Math.min(Date.now() + seconds * 1000, until);
+  while (live.head !== expected && Date.now() < stop) {
+    sleep(Math.min(1000, stop - Date.now()));
+    live = confirm(read(pr, url, cwd));
+  }
+  if (live.head !== expected) withhold(`${url} is at ${live.head}, expected ${expected}`);
 
   const head = run('git', ['rev-parse', 'HEAD'], cwd);
   if (!head.ok) withhold(`cannot read HEAD: ${head.why}`);

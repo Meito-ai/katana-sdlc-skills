@@ -20,7 +20,8 @@ const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8',
 const which = (tool) => execFileSync('/bin/sh', ['-c', `command -v ${tool}`], { encoding: 'utf8' }).trim();
 
 // The simulated code hosts log every call and answer `gh pr view <url>` or `glab mr view <number>`
-// from a JSON state file keyed by that URL or number.
+// from a JSON state file keyed by that URL or number. A list of answers plays one per call, the last
+// repeating, as a host that is still catching up with a push.
 const host = (tool) => `#!${which('node')}
 const { appendFileSync, readFileSync } = require('node:fs');
 const tool = ${JSON.stringify(tool)};
@@ -29,7 +30,8 @@ appendFileSync(process.env.FAKE_HOST_LOG, JSON.stringify({ tool, args }) + '\\n'
 const prs = JSON.parse(readFileSync(process.env.FAKE_HOST_STATE, 'utf8'));
 const key = args[2];
 if (process.env.FAKE_HOST_FAIL) { console.error(process.env.FAKE_HOST_FAIL); process.exit(1); }
-const pr = prs[key];
+const calls = readFileSync(process.env.FAKE_HOST_LOG, 'utf8').trim().split('\\n').filter((line) => JSON.parse(line).args[2] === key).length;
+const pr = Array.isArray(prs[key]) ? prs[key][Math.min(calls, prs[key].length) - 1] : prs[key];
 if (!pr) { console.error('no pull requests found'); process.exit(1); }
 console.log(JSON.stringify(pr));
 `;
@@ -147,12 +149,30 @@ describe('the refresh guard', () => {
     assert.equal(err, `refresh withheld: ${GL_URL} is merged`);
   });
 
-  test('withholds when the PR has moved to an unexpected head', () => {
+  test('withholds when the PR stays at an unexpected head while origin is at the expected one', () => {
     const c = checkout();
     const other = 'f'.repeat(40);
-    const { status, err } = guard(c, { prs: { [GH_URL]: ghPr(other) }, args: ['--pr', GH_URL, '--expected-head', c.head] });
+    const { status, err, calls } = guard(c, { prs: { [GH_URL]: ghPr(other) }, args: ['--pr', GH_URL, '--expected-head', c.head, '--settle', '1'] });
     assert.equal(status, 1);
     assert.equal(err, `refresh withheld: ${GH_URL} is at ${other}, expected ${c.head}`);
+    assert.ok(calls.length > 1, 'the PR is read again before withholding');
+  });
+
+  test("waits for a host still reporting the previous head right after this run's own push", () => {
+    const c = checkout();
+    const old = 'e'.repeat(40);
+    const { status, out, err, calls } = guard(c, { prs: { [GH_URL]: [ghPr(old), ghPr(old), ghPr(c.head)] }, args: ['--pr', GH_URL, '--expected-head', c.head, '--settle', '5'] });
+    assert.equal(status, 0, err);
+    assert.equal(out.head, c.head);
+    assert.equal(calls.length, 3);
+  });
+
+  test('withholds at once, without waiting, when the PR is closed while catching up', () => {
+    const c = checkout();
+    const old = 'e'.repeat(40);
+    const { status, err } = guard(c, { prs: { [GH_URL]: [ghPr(old), ghPr(old, { state: 'CLOSED' })] }, args: ['--pr', GH_URL, '--expected-head', c.head, '--settle', '5'] });
+    assert.equal(status, 1);
+    assert.equal(err, `refresh withheld: ${GH_URL} is closed`);
   });
 
   test('withholds a PR of another branch', () => {
