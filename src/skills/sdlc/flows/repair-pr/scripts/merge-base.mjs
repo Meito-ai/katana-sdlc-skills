@@ -116,10 +116,13 @@ function merge({ checkout, snapshot: snapshotPath, remote }) {
   // A path collides with an ignored one when they are equal or one lies inside the other (a file where
   // the base adds a directory, or the reverse), compared without case where the checkout ignores case.
   const fold = git(checkout, ['config', '--bool', 'core.ignorecase'], { allowFail: true }).out === 'true' ? (path) => path.toLowerCase() : (path) => path;
-  const ignored = lines(git(checkout, ['ls-files', '--others', '--ignored', '--exclude-standard']).out).map(fold);
+  // Both listings are NUL-separated, so a name git would quote (non-ASCII, special characters) is compared
+  // as itself; an ignored nested repository is listed with a trailing slash, which is dropped.
+  const paths = (out) => out.split('\0').filter(Boolean).map((path) => path.replace(/\/$/, ''));
+  const ignored = paths(git(checkout, ['ls-files', '-z', '--others', '--ignored', '--exclude-standard']).out).map(fold);
   const collides = (path) => ignored.some((local) => local === path || local.startsWith(`${path}/`) || path.startsWith(`${local}/`));
   const fork = git(checkout, ['merge-base', before, baseSha]).out;
-  const incoming = lines(git(checkout, ['diff', '--name-only', '--no-renames', '--diff-filter=d', fork, baseSha]).out).filter((path) => collides(fold(path)));
+  const incoming = paths(git(checkout, ['diff', '-z', '--name-only', '--no-renames', '--diff-filter=d', fork, baseSha]).out).filter((path) => collides(fold(path)));
   if (incoming.length > 0) {
     throw new Refusal('dirty', 'the base starts tracking paths that exist here as ignored local files, which the merge would overwrite', { paths: incoming });
   }

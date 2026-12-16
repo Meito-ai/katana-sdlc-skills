@@ -723,6 +723,25 @@ describe('MEI-316 merging the actual base into the feature branch (AC5-AC8)', ()
     assert.equal(readFileSync(join(cased.work, 'config.local'), 'utf8'), 'mine\n');
   });
 
+  test('F33: names git quotes and an ignored nested repository are compared as real paths', (t) => {
+    const accented = repos(t, { feature: { '.gitignore': 'café\n' }, base: { 'café/app.js': 'x\n' } });
+    writeFileSync(join(accented.work, 'café'), 'notes\n');
+    assert.deepEqual(mergeBase('merge', accented.work, accented.snapshot).json.paths, ['café/app.js']);
+    assert.equal(readFileSync(join(accented.work, 'café'), 'utf8'), 'notes\n');
+    const cased = repos(t, { feature: { '.gitignore': 'été.env\n' }, base: { 'Été.env': 'x\n' } });
+    gitIn(cased.work, 'config', 'core.ignorecase', 'true');
+    writeFileSync(join(cased.work, 'été.env'), 'mine\n');
+    assert.deepEqual(mergeBase('merge', cased.work, cased.snapshot).json.paths, ['Été.env']);
+    assert.equal(readFileSync(join(cased.work, 'été.env'), 'utf8'), 'mine\n');
+    const nested = repos(t, { feature: { '.gitignore': 'vendor/lib/\n' }, base: { 'vendor/lib/x.js': 'x\n' } });
+    const lib = join(nested.work, 'vendor', 'lib');
+    mkdirSync(lib, { recursive: true });
+    execFileSync('git', ['init', '-q', lib]);
+    writeFileSync(join(lib, 'local.js'), 'mine\n');
+    assert.equal(mergeBase('merge', nested.work, nested.snapshot).json.status, 'dirty');
+    assert.equal(readFileSync(join(lib, 'local.js'), 'utf8'), 'mine\n');
+  });
+
   test('F25: a file the branch stopped tracking, ignored here, does not block a base it did not change', (t) => {
     const { work, snapshot } = repos(t, { feature: { '.gitignore': 'lock.txt\n' }, untrackOnFeature: ['lock.txt'], base: { 'src/other.txt': 'x\n' } });
     writeFileSync(join(work, 'lock.txt'), 'deps: local\n');
