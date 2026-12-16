@@ -77,25 +77,30 @@ which CI checks.
   `SKILL.md`, `setup-katana-skills` installs both, and `scripts/validate-skills.js` rejects the
   declaration.
 
-## Why the factory skills carry a copy of `grilling`
+## Why seven skills carry a copy of `interview.md`
 
-`setup-factory-repo` and `clone-code-repos` each ship an `interview.md`: the rounds protocol of
-`grilling` (`mattpocock/skills` v1.3.2, MIT), adapted and credited in their frontmatter and
-`LICENSE-mattpocock-skills`. They used to declare `grilling` instead, and that failed where it matters
-most: a lead installs `setup-factory-repo` **user-wide**, and when another skill manager (the `skills`
-CLI) already linked `~/.claude/skills/grilling`, apm refuses the install ("conflicts with unmanaged
-file"). apm 0.39.4 has no reuse-if-present or optional dependency, `--force` does not get past the
-symlink, and the conflict happens before any katana skill can run. Dropping the declaration without a
-copy would leave a skill that stops at its first decision.
+`setup-factory-repo`, `clone-code-repos`, `setup-katana-skills`, `build-up-spec`, `bug-intake`,
+`tech-design` and `implement-issue` each ship the same `interview.md`: the rounds protocol of
+`grilling` (`mattpocock/skills` v1.3.2, MIT), adapted with katana's question format, numbering,
+compact replies and approvals, and credited in each skill's frontmatter and
+`LICENSE-mattpocock-skills`.
+
+The factory skills started it. They used to declare `grilling` instead, and that failed where it
+matters most: a lead installs `setup-factory-repo` **user-wide**, and when another skill manager (the
+`skills` CLI) already linked `~/.claude/skills/grilling`, apm refuses the install ("conflicts with
+unmanaged file"). apm 0.39.4 has no reuse-if-present or optional dependency, `--force` does not get
+past the symlink, and the conflict happens before any katana skill can run. Dropping the declaration
+without a copy would leave a skill that stops at its first decision. The other interviewing skills
+then took the same file so every katana interview asks, numbers and approves the same way;
+`build-up-spec` still declares upstream `grilling` as well.
 
 The other options cost more. A shared katana `interview` skill is a dependency on a sibling, which an
 `apm.yml` may not declare (see the trap above), so the lead would install two skills by hand. Telling
 the user to delete their `grilling` edits a machine we do not own.
 
-The price is two copies that must stay equal, which `test/skills/copies-and-licenses.spec.js`
-enforces, and upstream changes to `grilling` no longer arrive on their own: to take one, edit both
-`interview.md` files and bump the version in `adapted-from`. Skills installed per repo or declared by
-`build-up-spec` still use upstream `grilling`; this applies only to the two user-wide skills.
+The price is seven copies that must stay byte-identical, which `test/skills/copies-and-licenses.spec.js`
+enforces, and upstream changes to `grilling` no longer arrive on their own: to take one, edit every
+`interview.md` the same way and bump the version in each `adapted-from`.
 
 ## How consumers install this repo
 

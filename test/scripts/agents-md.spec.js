@@ -45,7 +45,7 @@ describe('MEI-311: AGENTS.md keeps the core and points at focused references', (
     for (const heading of [
       '## Requires apm 0.39.x',
       '## Upstream dependencies — load-bearing',
-      '## Why the factory skills carry a copy of `grilling`',
+      '## Why seven skills carry a copy of `interview.md`',
       '## How consumers install this repo',
       '## Note on duplicate skills',
       '## Layout',
