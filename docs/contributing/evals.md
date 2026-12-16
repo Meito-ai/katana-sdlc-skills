@@ -53,12 +53,14 @@ Testing splits into two seams:
     is missing from the base's scenario registry and edited when its fingerprint (its data and function
     source) differs from the base's. A fingerprint cannot see a value a scenario closes over, such as a
     module constant or a factory argument, so a changed scenario file (`eval/scenarios.js` or
-    `eval/scenarios/*.js`) none of whose scenarios was added or edited runs every scenario it defines,
-    and the smoke suite when it defines none (all of its scenarios deleted). A changed scenario file
-    also runs every scenario of the scenario files that import it, directly or through another
-    scenario file: a static `import … from` (or `export … from`) of anything but its scenario lists,
-    the exported arrays holding only scenarios. A module under `eval/scenarios/` defines the scenarios
-    in the arrays it exports; `eval/scenarios.js` defines the rest. A change to `eval/assertions.js` or `eval/interview-grader.js` defers the scenarios declaring it
+    `eval/scenarios/*.js`) none of whose scenarios, in any suite, was added or edited runs every
+    scenario of the selected suite it defines, and the smoke suite when it defines none in that suite
+    (such as when all of its scenarios were deleted). A changed scenario file also runs every scenario of the scenario files that
+    import it, directly or through another scenario file: a static `import … from` (or
+    `export … from`) of anything but its scenario lists, the exported arrays holding only scenarios.
+    A module under `eval/scenarios/` defines the scenarios in the arrays it exports;
+    `eval/scenarios.js` defines the rest. A change to `eval/assertions.js` or
+    `eval/interview-grader.js` defers the scenarios declaring it
     to the regression tier and runs the smoke suite when no scenario declares it or the branch adds or
     edits no scenario at all. It skips version-only `package.json`/`apm.yml` bumps, docs, generated assets and
     lockfile changes that only touch this repo's own deployed-file hashes. `--plan` gives each

@@ -306,8 +306,8 @@ function isOwnSkillFile(file, skill) {
  * files fall back to the file-level rule at build tier. A scenario is added when its id is not in the base
  * registry and edited when its fingerprint differs from the base's. `scenarioModules` (see
  * `scenarioModules()`) names the scenarios each scenario module defines and the scenario modules it imports.
- * Since a fingerprint cannot see a value a scenario closes over, a changed module none of whose scenarios was
- * added or edited selects all of them at build tier, and the smoke set when it defines none; and a changed
+ * Since a fingerprint cannot see a value a scenario closes over, a changed module none of whose scenarios, in
+ * any suite, was added or edited selects all of its eligible ones at build tier, and the smoke set when it defines none; and a changed
  * module selects at build tier every scenario of the modules that import it, directly or transitively.
  */
 export function selectScenariosForChangedFiles(
@@ -342,19 +342,21 @@ export function selectScenariosForChangedFiles(
   const fallbackSmoke = smokeScenarios.length > 0 ? smokeScenarios : eligible.slice(0, Math.min(5, eligible.length));
   const normalizedChanges = (changedFiles ?? []).map(normalizePath).filter(Boolean);
 
-  // Scenarios added or edited on the branch, by comparing definitions with the base registry.
-  const addedOrEdited = new Map();
+  // Scenarios added or edited on the branch, in any suite, by comparing definitions with the base registry;
+  // only the eligible ones are selected.
+  const changedAnySuite = new Map();
   const scenarioFileChanged = normalizedChanges.some(isScenarioDefinitionFile);
   if (Array.isArray(baseScenarios) && scenarioFileChanged) {
     const basePrints = new Map(baseScenarios.map((s) => [s.id, scenarioFingerprint(s)]));
-    for (const scenario of eligible) {
-      if (!basePrints.has(scenario.id)) addedOrEdited.set(scenario.id, 'scenario added on this branch');
+    for (const scenario of scenarios) {
+      if (!basePrints.has(scenario.id)) changedAnySuite.set(scenario.id, 'scenario added on this branch');
       else if (basePrints.get(scenario.id) !== scenarioFingerprint(scenario)) {
-        addedOrEdited.set(scenario.id, 'scenario edited on this branch');
+        changedAnySuite.set(scenario.id, 'scenario edited on this branch');
       }
     }
-    for (const [id, reason] of addedOrEdited) addSelection(scenarioById.get(id), reason, 'build');
   }
+  const addedOrEdited = new Map([...changedAnySuite].filter(([id]) => scenarioById.has(id)));
+  for (const [id, reason] of addedOrEdited) addSelection(scenarioById.get(id), reason, 'build');
 
   for (const file of normalizedChanges) {
     // 1. Check version-only package/manifest changes first (even inside src/skills/**/apm.yml)
@@ -454,7 +456,7 @@ export function selectScenariosForChangedFiles(
           }
         }
         const defined = moduleIds.get(file)?.ids ?? new Set();
-        if ([...defined].some((id) => addedOrEdited.has(id))) continue;
+        if ([...defined].some((id) => changedAnySuite.has(id))) continue;
         const remaining = eligible.filter((scenario) => defined.has(scenario.id));
         for (const scenario of remaining) {
           addSelection(scenario, `scenario file changed (${file}); edit not attributable by fingerprint`, 'build');

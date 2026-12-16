@@ -778,4 +778,22 @@ describe("MEI-320: this repo's scenario modules", () => {
       assert.ok(entry.reasons.includes('imports changed scenario module (eval/scenarios/product-map.js)'), id);
     }
   });
+
+  test('R1: an edit to a scenario outside the selected suite keeps its module from the per-file fallback', async () => {
+    const { SCENARIOS } = await import(pathToFileURL(join(EVAL_DIR, 'scenarios.js')).href);
+    const ablation = 'diagnostic/ablation-check-ready-placeholder-rule';
+    const base = SCENARIOS.map((s) => (s.id === ablation ? { ...s, description: 'an earlier description' } : s));
+    const modules = await scenarioModules(EVAL_DIR, SCENARIOS);
+    const analysis = selectScenariosForChangedFiles(SCENARIOS, ['eval/scenarios/journeys.js'], {
+      baseScenarios: base,
+      scenarioModules: modules,
+    });
+    assert.deepEqual(analysis.selected.filter((s) => s.tier === 'build').map((s) => s.scenario.id), []);
+    const diagnostic = selectScenariosForChangedFiles(SCENARIOS, ['eval/scenarios/journeys.js'], {
+      suite: 'diagnostic',
+      baseScenarios: base,
+      scenarioModules: modules,
+    });
+    assert.deepEqual(diagnostic.selected.filter((s) => s.tier === 'build').map((s) => s.scenario.id), [ablation]);
+  });
 });
