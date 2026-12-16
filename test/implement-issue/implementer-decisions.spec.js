@@ -44,6 +44,13 @@ describe('MEI-308: implementation decides without asking', () => {
     assert.match(rule, /recommendation/);
   });
 
+  test('AC1: a situation no input raises gets no placeholder criterion, only a recommendation', () => {
+    const rule = item(ears, 'Every `If` names its paths');
+    assert.match(rule, /Only an entry path into a situation a criterion already covers gets one/);
+    assert.match(rule, /a situation no input raises[^.]*adds no criterion and no placeholder, only a recommendation in `Report:`/);
+    assert.match(item(ears, 'Every `When` gets an `If`'), /handling an input settles/);
+  });
+
   test('AC2: review-change does not flag a fix that follows by direct analogy as decision-needed', () => {
     const rule = item(review, 'Decision-needed');
     assert.match(rule, /mark `true` when fixing requires an unsettled choice/);
