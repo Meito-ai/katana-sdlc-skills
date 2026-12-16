@@ -259,7 +259,9 @@ in the original spec, refine it separately with `/tech-design <id>`, or resolve 
    before coding. In a bare clone, continue in the worktree the agent reports at branch setup.
 3. **Build and hand off.** The implementer records applicable ADRs, writes tests at the agreed
    seams, implements the change and updates affected docs. It hands over a clean commit and the
-   results of required scripted checks, including mutation testing when configured.
+   results of required scripted checks, including mutation testing when configured. With an E2E
+   command configured, it also hands over eval results for the scenarios the change adds or edits and
+   those of changed skills.
 4. **Verify independently.** A fresh-context verifier reuses clean results for that commit, exercises
    applicable end-to-end scenarios (holding the change to the base verification map unless an approved
    source authorizes a change, and saving readable artifacts outside the checkout), reviews the spec,
@@ -392,7 +394,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 <!-- stats:start -->
 
 **34** published skills, including **19** atomic skills.
-**1228** offline tests passed in the full suite.
+**1232** offline tests passed in the full suite.
 
 **Evaluation inventory** · **108** mandatory scenarios (**103** across **20** atomic skills + **5** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
 
