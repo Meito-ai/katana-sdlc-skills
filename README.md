@@ -271,6 +271,15 @@ in the original spec, refine it separately with `/tech-design <id>`, or resolve 
    a required evidence gap remains. On GitHub, `visual-pr` adds a visual summary stamped with the
    pushed commit; setup installs it there, and a missing one stops the flow before any push. An
    Engineer, PO or PD compares the result with the spec before merge.
+6. **Watch the published PR.** The agent shows each URL as soon as it exists and hands the PR, or
+   the whole linked set, to `repair-pr` in the same session. For up to 30 minutes from the first
+   publication it watches CI, automated reviews and mergeability. It reports success only from an
+   assessment taken after every remaining PR has stayed clean for two minutes. A merge or closure retires that PR at once. A push by
+   someone else pauses that PR and the PRs verified with it. Each PR keeps its review status. You can
+   leave the session: the handoff lists each PR's outcome, evidence and, for anything unfinished, the
+   blocker, the remedy and the exact `/repair-pr <URL>` command to continue. Running that command
+   later starts a fresh 30-minute run, and a second invocation during a run joins it without a
+   second writer.
 
 After merge, an Engineer can run `branch-shutdown` from the default branch to check that the
 work survived and retire the named branch and its worktree.
@@ -313,7 +322,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 ### Set up a workspace
 
 - **[`setup-katana-skills`](./src/skills/setup-katana-skills)** <!-- stamp: 1eb27868a408 --> Setup · Installs your picks and records the checks and conventions you approve. In a factory repo it lists the linked repos with their layout and checkout.
-  Uses `issue-tracker` for tracker setup and `bare-clone-workflow` if you choose a bare clone. On GitHub, brings `visual-pr` with `implement-issue` or `open-pr`. Interview adapted from `mattpocock/skills` (MIT).
+  Uses `issue-tracker` for tracker setup and `bare-clone-workflow` if you choose a bare clone. Brings `repair-pr` with `implement-issue`. On GitHub, brings `visual-pr` with `implement-issue`, `repair-pr` or `open-pr`. Interview adapted from `mattpocock/skills` (MIT).
 - **[`setup-factory-repo`](./src/skills/setup-factory-repo)** <!-- stamp: c2f61493ae1a --> Setup · Moves shared instructions and skills into a team repo with local commits after approval. Recognises an existing factory repo by its managed block, whatever its folder is called. Interview adapted from `mattpocock/skills` (MIT).
 - **[`clone-code-repos`](./src/skills/clone-code-repos)** <!-- stamp: d71464e947ec --> Setup · Reads the factory’s pointers and clones missing repos beside it. Interview adapted from `mattpocock/skills` (MIT).
 - **[`issue-tracker`](./src/skills/sdlc/adapters/issue-tracker)** <!-- stamp: 3f550ea84233 --> Adapter · Translates flow operations into reads and writes for Linear, GitHub, Jira, GitLab or a custom tracker.
@@ -346,8 +355,8 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 
 ### Build and verify
 
-- **[`implement-issue`](./src/skills/sdlc/flows/implement-issue)** <!-- stamp: ca232740583e --> Flow · Revises an issue's repository scope at pickup, builds a clean commit, dispatches independent verification and opens a PR ready for review (a draft on evidence gaps) after at most three fix cycles. From a factory repo, it builds and checks each target repo in its own worktree, updates the product map in a map-only home branch when a feature changed, verifies the combined product at every handed-off revision, reviews each repo and the whole change, routes fixes to their owning repos within one shared budget of three cycles, and opens one linked PR per changed repo, plus a home PR only when the map changed, all under one ready-or-draft decision.
-  Needs `check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`, `open-pr` and `issue-tracker`, `resolve-workspace` in a factory repo and `visual-pr` on GitHub. Can use `bare-clone-workflow`. Adapted from `implement` and `grilling` in `mattpocock/skills` (MIT).
+- **[`implement-issue`](./src/skills/sdlc/flows/implement-issue)** <!-- stamp: ca232740583e --> Flow · Revises an issue's repository scope at pickup, builds a clean commit, dispatches independent verification and opens a PR ready for review (a draft on evidence gaps) after at most three fix cycles. From a factory repo, it builds and checks each target repo in its own worktree, updates the product map in a map-only home branch when a feature changed, verifies the combined product at every handed-off revision, reviews each repo and the whole change, routes fixes to their owning repos within one shared budget of three cycles, and opens one linked PR per changed repo, plus a home PR only when the map changed, all under one ready-or-draft decision. It then hands every published URL, or the URLs known when publication stopped partway, to `repair-pr` for one bounded monitoring run.
+  Needs `check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`, `open-pr`, `repair-pr` and `issue-tracker`, `resolve-workspace` in a factory repo and `visual-pr` on GitHub. Can use `bare-clone-workflow`. Adapted from `implement` and `grilling` in `mattpocock/skills` (MIT).
 - **[`create-verification-map`](./src/skills/sdlc/flows/create-verification-map)** <!-- stamp: f7ed39533ed8 --> Flow · Drafts a repo's first verification pack from its code on a candidate revision, proves it live, and records it with its `Verification:` line only after you approve the diff, evidence and gaps. Run from a factory repo, it drafts one product map across the child repos, proves it at their pinned revisions and records it in the factory repo, changing no child.
   Needs `verify-change`, whose `features-only` mode runs every proof, and `resolve-workspace` in a factory repo. Adapted from `create-verification-skill` in `cursor/plugins` (MIT).
 - **[`check-ready`](./src/skills/sdlc/atomic/check-ready)** <!-- stamp: 29cfc476ec67 --> [Atomic](./docs/atomic-skills.md#check-ready) · Identifies what can be built now or names the first blocker.
@@ -361,7 +370,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 - **[`address-findings`](./src/skills/sdlc/atomic/address-findings)** <!-- stamp: 7417759a2fec --> [Atomic](./docs/atomic-skills.md#address-findings) · Fixes or answers each open finding, deciding an unsettled choice by the nearest settled rule and escalating only a fix it cannot make, one owning repo at a time across repos, and returns an updated ledger.
 - **[`open-pr`](./src/skills/sdlc/atomic/open-pr)** <!-- stamp: 7941ddcee6fc --> [Atomic](./docs/atomic-skills.md#open-pr) · Opens or updates a pull or merge request from any repo's worktree, linking a work item's sibling PRs, or writes just the description. A refresh keeps the PR's review status and writes only after confirming the PR, its open state, the expected head and the time left.
 - **[`visual-pr`](./src/skills/sdlc/atomic/visual-pr)** <!-- stamp: c571667f5025 --> [Atomic](./docs/atomic-skills.md#visual-pr) · Adds a visual summary stamped with the branch head to a GitHub PR or a local file, from any repo's worktree.
-- **[`repair-pr`](./src/skills/sdlc/flows/repair-pr)** <!-- stamp: 42aaafe5a1f1 --> Flow · Diagnoses an existing PR or merge request and its linked PRs at their current revision, with `/repair-pr <URL>`, a PR number or the current branch. Reconstructs the change's scope when Katana did not open the PR, changes nothing, and hands back each PR's outcome, evidence and the exact command to continue.
+- **[`repair-pr`](./src/skills/sdlc/flows/repair-pr)** <!-- stamp: 9aa0d1ea6e54 --> Flow · Monitors a PR or merge request and its linked PRs for one bounded run. `implement-issue` starts it right after publication, and you can start it with `/repair-pr <URL>`, a PR number or the current branch. A run lasts 30 minutes and allows three repair cycles, which observation never uses. It reports success only from an assessment taken after two quiet minutes. It retires merged and closed PRs, pauses on someone else's push, and resumes or joins an interrupted run with a single writer. It reconstructs the change's scope when Katana did not open the PR. It changes no branch, PR, review status or item, and hands back each PR's outcome, evidence and the exact command to continue.
   Needs `assess-pr` and `issue-tracker`, and `visual-pr` on GitHub. Setup also installs `build-issue`, `verify-change`, `review-change` and `open-pr` with it.
 - **[`assess-pr`](./src/skills/sdlc/atomic/assess-pr)** <!-- stamp: c30c7d1f92b3 --> [Atomic](./docs/atomic-skills.md#assess-pr) · Judges one PR snapshot at an expected revision as stopped, incomplete, repair, pending or clean, with reasons, actionable findings and deferred feedback, without waiting, editing or publishing.
 
@@ -382,7 +391,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 <!-- stats:start -->
 
 **34** published skills, including **19** atomic skills.
-**1038** offline tests passed in the full suite.
+**1091** offline tests passed in the full suite.
 
 **Evaluation inventory** · **106** mandatory scenarios (**101** across **20** atomic skills + **5** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
 

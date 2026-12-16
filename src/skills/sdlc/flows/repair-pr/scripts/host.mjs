@@ -1,7 +1,16 @@
-// Code host plumbing shared by select.mjs and snapshot.mjs: PR URL and remote parsing, read-only CLI
+// Code host plumbing shared by select.mjs, snapshot.mjs and monitor.mjs: git calls, PR URL and remote parsing, read-only CLI
 // calls through `gh` and `glab`, and what to tell a person when a host cannot be read.
 
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+
+/** Runs one git command in `cwd` and returns its trimmed output, or null when it fails. */
+export function git(cwd, args) {
+  try {
+    return execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    return null;
+  }
+}
 
 /** The PR or merge request a URL names, or null when it names neither. */
 export function parsePrUrl(text) {

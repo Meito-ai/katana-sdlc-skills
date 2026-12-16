@@ -227,7 +227,7 @@
     },
     {
       "name": "repair-pr",
-      "description": "Diagnose a published PR or GitLab merge request and its linked PRs at their current revision, with evidence and the exact next command. Use when asked to repair or check an existing PR.",
+      "description": "Monitor a published PR or GitLab merge request and its linked PRs for one bounded run, with evidence and the exact next command. Use when asked to repair or check an existing PR.",
       "version": "0.19.0",
       "source": {
         "source": "git-subdir",

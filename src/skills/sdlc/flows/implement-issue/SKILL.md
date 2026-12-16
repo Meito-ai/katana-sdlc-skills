@@ -15,12 +15,12 @@ setup, gates, and fix rounds.
 ## Requirements
 
 - **`check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`,
-  `open-pr`**, and **`issue-tracker`** (operations named in bold; resolve adapter before first call; when
+  `open-pr`, `repair-pr`**, and **`issue-tracker`** (operations named in bold; resolve adapter before first call; when
   unreachable, issue arrives and design leaves as text). Verify each is deployed
   (`.claude/skills/<name>/` or `.agents/skills/<name>/`) before step 1; if missing, stop and name it with
   `/setup-katana-skills`.
 - **In a factory repo** (its `AGENTS.md` carries the `<!-- factory-repo:start -->` marker): `resolve-workspace`,
-  checked the same way. Without the marker the run needs no resolver and runs as before.
+  checked the same way. Without the marker the run needs no resolver.
 - **On GitHub** (a PR's `origin` there, map PR included): `visual-pr`, which `open-pr` needs, checked the same way.
 - **When installed:** `bare-clone-workflow`.
 
@@ -61,13 +61,12 @@ Run `check-ready` with inline item, PRD, blockers (`<id>: <state>`), `label-map`
 
 ## 3. Branch
 
-When `AGENTS.md` carries the `<!-- factory-repo:start -->` marker, first revalidate the issue's repository
-scope per [repos/scope.md](repos/scope.md): a new dependency revises the issue before any branch is chosen. Then
-settle the design (step 5) and build each target in its own worktree per [repos/build.md](repos/build.md),
-then review, fix and open one linked PR per changed repo per [repos/publish.md](repos/publish.md),
-instead of steps 8 and 9.
+In a factory repo, first revalidate the issue's repository scope per [repos/scope.md](repos/scope.md): a
+new dependency revises the issue before any branch is chosen. Then settle the design (step 5), build each
+target in its own worktree per [repos/build.md](repos/build.md), and review, fix and open one linked PR
+per changed repo per [repos/publish.md](repos/publish.md) instead of steps 8 and 9.
 
-One issue, one branch, one PR from `base` (default branch, stacked blocker branch, or shared integration
+One issue, one branch, one PR from `base` (default, stacked blocker or shared integration
 branch). If current branch belongs to this issue (carries key or user confirms) and has commits ahead of
 `base`, follow [resuming.md](resuming.md). Otherwise:
 
@@ -91,10 +90,10 @@ read implementation commands via `node <skill-dir>/scripts/repo-facts.mjs read` 
 
 ## 5. Settle design
 
-Read the approved design in the current issue and applicable PRD, including resolved choices,
-model answers and `## Proposed ADRs`. Restore settled answers to `decisions` with their source.
-Recheck interfaces, test seams and decisions against current code and accepted ADRs on every
-pickup or resume. Keep valid decisions. Bring only new or conflicting choices back to the Engineer.
+Read the approved design in the issue and PRD (resolved choices, model answers, `## Proposed ADRs`)
+and restore settled answers to `decisions` with their source. On every pickup or resume, recheck
+interfaces, test seams and decisions against current code and accepted ADRs; keep valid ones and bring
+only new or conflicting choices back to the Engineer.
 
 Run `triage-tech-design` with `item` including labels, `level` (`epic` for epic-as-issue), `prd`,
 `adrs`, `adr-conventions` (if repo keeps ADRs), `label-map` and `decisions`. Stop on `blocked`
@@ -108,16 +107,12 @@ from either skill.
   `level`, `prd`, `adrs`, `gaps` (the assessment), `decisions`, `workspace` (when held), `tool` and `model=<run>/model/`
   when modelling is approved. Skip the timing question. On `decision needed`, handle the formal
   model question per [design-gate.md](design-gate.md) and rerun drafting. On `done`, bring the
-  draft to the Engineer at that gate. Only after approval and recording, proceed to step 6 with
+  draft to the Engineer at that gate; after approval and recording, go to step 6 with
   PR triage line = `Design: approved at pickup in <issue>`.
 
 ## 6. Build
 
-When the repo keeps ADRs, collect Engineer-approved proposals from the issue and PRD that
-this change implements, even on `verdict: routine`. Match by decision and covered requirements.
-Exclude superseded proposals, decisions already recorded in the repo or on this branch, and
-duplicates in this run's `design`. Pass the rest as `approved-adrs` on every build or retry.
-Recheck before retrying so a partial build cannot commit the same decision twice.
+When the repo keeps ADRs, pass `approved-adrs` per [adrs.md](adrs.md) on every build or retry.
 
 Run `build-issue` with inline `issue`, `checks`, `prd`, `design` (if approved in step 5), `adrs`,
 `adr-conventions` (if repo keeps ADRs), `knowledge-base` (if present), `verification-map` (when
@@ -126,23 +121,23 @@ configured), `base`, `decisions` and `output=<run>/build-0.md`:
 - `decision needed`: decide it as the implementer by the nearest settled rule (the criterion, ADR,
   standard or approved design that settles the most similar situation), append
   `<question> -> <choice>, per <rule> (implementer)` to `decisions` and rerun (resumes from commits).
-  After design approval no implementation choice goes back to a person; the PR lists each such decision.
+  No implementation choice goes back to a person; the PR lists each.
   An `(implementer)` answer never replaces a person's: when the build contradicts an approved decision,
   answer with that decision, and stop as `blocked` if the build still cannot follow it.
 
 ## 7. Hand off the commit
 
-Number the initial verification 0 and any fix cycles 1–3. The implementer calls `verify-change`
+Number the initial verification 0 and fix cycles 1–3. The implementer calls `verify-change`
 with `base`, `checks-report=<run>/build-<n>.md` when available, `output=<run>/checks-<n>.md` and
 no evidence. Require every scripted check to pass and any configured mutation run to complete.
-Confirm the stamp is clean HEAD and show its full SHA and passing checks before dispatch. For a
+Confirm the stamp is clean HEAD; show its full SHA and passing checks before dispatch. For a
 fix with no new commit, reuse the previous scripted report.
 
 ## 8. Verify independently
 
 Read round state with `node <skill-dir>/scripts/rounds.mjs status <run>` (`<skill-dir>` is this skill's
 directory). Start round 0 via `node <skill-dir>/scripts/rounds.mjs begin <run> 0 <sha>` before
-dispatch. Resume any active round using its valid outputs. Dispatch a fresh-context verifier
+dispatch; resume an active round from its valid outputs. Dispatch a fresh-context verifier
 with the base and clean HEAD SHAs, approved issue/PRD, criteria, standards and caller-owned reports.
 If fresh context is unavailable, stop and report it. The verifier confirms the pinned checkout and
 reuses the scripted results. For missing or stale results, use the [fallback](fix-rounds.md#stale-or-missing-checks).
@@ -156,7 +151,7 @@ reuses the scripted results. For missing or stale results, use the [fallback](fi
    `node <review-change dir>/scripts/ledger.mjs parse --input <path>`. Save results and attempts in
    `<run>/attempts.md`, run `node <skill-dir>/scripts/rounds.mjs complete <run> <n> <verified-sha>`,
    then decide the route with `node <skill-dir>/scripts/rounds.mjs route <run> --verification <run>/verification-<n>.md --ledger <run>/review-change-<n>.md --coverage <run>/coverage-<n>.md`
-   (omit `--coverage` when no cross-repo coverage file was produced). Route `open-pr` publishes:
+   (omit `--coverage` without a cross-repo coverage file). Route `open-pr` publishes:
    `draft` is `yes` on evidence gaps alone (`open-pr` names each), else `no`. Failed
    checks, failed mutation runs, any `fail` row in `## Evidence` (criterion or mapped `Feature:`
    case), contract failures, or open Important or decision-needed findings start a
@@ -170,16 +165,24 @@ Run `open-pr` with the route's `draft`, `base`, `title` (issue title + **PR link
 `verification`, `coverage` and `evidence` from [fix-rounds.md](fix-rounds.md), `output=<run>/open-pr.md`,
 `closing-reference` (**PR link**), `triage-line`, `design` (approved design if offline and
 `Decided:` trailers in `git log <base>..HEAD`), and `footer` (`Close <id> on merge` when needed).
-Recheck HEAD against the completed round before invoking.
+First recheck HEAD against the completed round.
 
-- `done: <url>`: report URL and any evidence gaps.
-- `blocked: visual-pr on <url>: <reason>` or `refresh withheld on <url>: <reason>`: report the URL and
-  reason, not a refreshed visual; stop.
-- Other `blocked`: hand back branch, base, and `<run>/open-pr.md` when written.
+- `done: <url>`: report the URL and evidence gaps at once; record it with
+  `node <repair-pr dir>/scripts/monitor.mjs published <run> --url <url>`; step 10.
+- `blocked: visual-pr on <url>: <reason>` or `refresh withheld on <url>: <reason>`: report URL and
+  reason, not a refreshed visual; record the URL; step 10 with that step unfinished.
+- Other `blocked`: report branch, base and `<run>/open-pr.md` when written; step 10.
+
+## 10. Hand off
+
+Run `repair-pr` as its automatic handoff: issue context, this flow's argument as `input`, each PR in
+publication order with checkout, base, branch, verified head and evidence, and `verifiedTogether: true`.
+A partial publication keeps every known URL and names the unfinished
+step. With no URL, start no run: report the blocker (failed step, reason), remedy, branch and
+`/implement-issue <input>`.
 
 ## Run folder
 
 `<run>` = `<git-dir>/katana/<branch>/` (`git rev-parse --path-format=absolute --git-dir`), created with
-`mkdir -p` before the first disk port. Outside the working tree so `git status` stays clean; persists
-across sessions for the round counter, verified SHAs, reports and E2E artifacts. Removed with bare worktree, or by
-`branch-shutdown` in plain clones.
+`mkdir -p` before the first disk port: outside the working tree, kept across sessions, removed with a
+bare worktree or by `branch-shutdown` in plain clones.
