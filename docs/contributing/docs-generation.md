@@ -49,4 +49,4 @@ outcomes and upstream calls. Keep text alternatives and non-color cues in both t
   changes including untracked docs. It runs neither tests nor model evaluations.
 - `npm run docs:check` also runs the complete offline suite and checks the published counts.
   The evaluation inventory comes from `eval/scenarios.js`. Keep the separate pre-PR evaluation
-  policy above. Never infer behavioral results from the inventory.
+  policy in [evals.md](evals.md#pre-pr-verification-gate-and-pr-evidence). Never infer behavioral results from the inventory.
