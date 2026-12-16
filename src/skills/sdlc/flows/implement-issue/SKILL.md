@@ -29,9 +29,9 @@ setup, gates, and fix rounds.
 
 ## Bindings & routing
 
-Pass session inputs inline in context (issue, PRD, criteria, blockers, approved design, settled
-`decisions` as `<question> -> <answer> (<who answered>)` lines). Use the branch-scoped [Run folder](#run-folder)
-`<run>` only for durable ports: design model, per-round verification and ledger files, and PR description.
+Pass session inputs inline (issue, PRD, criteria, blockers, approved design, settled
+`decisions` as `<question> -> <answer> (<who answered>)` lines). Use the [Run folder](#run-folder) `<run>`
+only for durable ports: design model, per-round verification and ledger files, and PR description.
 
 Shared values when present: `base`, `checks` (`Checks:`), `verification-map` (`Verification:`), `adrs`
 (accepted ADRs, plus branch-proposed ADRs for review/address), `standards` (`AGENTS.md`/`CLAUDE.md` +
