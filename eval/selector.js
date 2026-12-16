@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 
 const EXECUTION_SEMANTICS_FILES = new Set(['eval/runner.js', 'eval/workspace.js']);
 const SHARED_HARNESS_FILES = new Set(['eval/cli.js', 'eval/selector.js', 'eval/cache.js', 'eval/policy.js']);
-const GRADER_FILES = new Set(['eval/assertions.js', 'eval/scenarios.js']);
+const GRADER_FILES = new Set(['eval/assertions.js', 'eval/interview-grader.js', 'eval/scenarios.js']);
 
 const ALWAYS_IGNORED_PREFIXES = [
   'docs/',
@@ -160,7 +160,7 @@ function scenarioDependencies(scenario) {
 /** Whether a change to `file` can add or edit a scenario definition, so the base registry is worth loading. */
 export function isScenarioDefinitionFile(file) {
   const path = normalizePath(file);
-  return GRADER_FILES.has(path) || path.startsWith('eval/scenarios/') || path === 'eval/interview-grader.js';
+  return GRADER_FILES.has(path) || path.startsWith('eval/scenarios/');
 }
 
 function isUnrelatedDocOrAsset(file) {

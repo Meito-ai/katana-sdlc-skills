@@ -319,6 +319,17 @@ describe('MEI-320: build tier and regression tier', () => {
     assert.equal(tierOf(analysis, 'wsjf/b'), 'regression');
   });
 
+  test('an interview-grader edit with no edited scenario runs the smoke set at build tier', () => {
+    const interview = scenario('build-up-spec/interview', 'build-up-spec', { dependencies: ['eval/interview-grader.js'] });
+    const smoke = scenario('triage-request/smoke', 'triage-request', { smoke: true });
+    const analysis = selectScenariosForChangedFiles([interview, smoke], ['eval/interview-grader.js'], {
+      baseScenarios: [interview, smoke],
+    });
+    assert.equal(tierOf(analysis, 'triage-request/smoke'), 'build');
+    assert.equal(tierOf(analysis, 'build-up-spec/interview'), 'regression');
+    assert.equal(analysis.offlineTestsRequired, true);
+  });
+
   test('without a base registry, every dependent of a changed scenario file stays build tier', () => {
     const head = [scenario('check-ready/a', 'check-ready'), scenario('wsjf/b', 'wsjf')];
     const analysis = selectScenariosForChangedFiles(head, ['eval/scenarios.js'], {});
