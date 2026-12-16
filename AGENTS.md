@@ -404,7 +404,7 @@ phrase ("never asks the user") pass, except for run directories and Warp names.
 ### Flow skills
 
 `src/skills/sdlc/flows/` holds only multi-step interactive flows (`intake`, `build-up-spec`,
-`bug-intake`, `tech-design`, `slice-spec`, `implement-issue`, `create-verification-map`). A flow delegates headless steps to atomic skills, holds
+`bug-intake`, `tech-design`, `slice-spec`, `implement-issue`, `create-verification-map`, `repair-pr`). A flow delegates headless steps to atomic skills, holds
 the human gates and tracker I/O (through `issue-tracker`), and hands every answer — including preset
 ones — through the atomic skill's `decisions` input. Material reached only on specific branches lives in
 a sibling file linked from `SKILL.md`, keeping both `SKILL.md` (<= 1,500 words) and the skill's
