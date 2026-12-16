@@ -183,6 +183,9 @@ test('one publication decision: ready for review only with complete evidence and
   assert.equal(ready.draft, 'no', 'complete evidence and an accepted review open the PR ready for review');
   assert.deepEqual([ready.failures, ready.gaps], [[], []]);
 
+  const unreviewed = read('route', '--verification', complete);
+  assert.deepEqual([unreviewed.action, unreviewed.draft], ['open-pr', 'yes'], 'without an accepted review the PR is never ready for review');
+
   const gap = read('route', '--verification', report([`| AC1 | gap | no staging token · commit ${sha} |`]), '--ledger', ledger('accepted'));
   assert.deepEqual([gap.action, gap.draft, gap.gaps], ['open-pr', 'yes', [`AC1: no staging token · commit ${sha}`]]);
 
