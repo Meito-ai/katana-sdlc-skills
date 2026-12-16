@@ -83,7 +83,7 @@ describe('MEI-320: fix cycles and eval diagnosis run in fresh subagents', () => 
 describe('MEI-320: address-findings checks a fix with targeted specs', () => {
   test('R15: a fix runs the checks on the specs covering the touched files, not the full suite', () => {
     assert.match(flat(address), /run `checks` on the specs that cover the touched files/);
-    assert.match(flat(address), /full checks run once, after the pass/);
+    assert.doesNotMatch(flat(address), /full checks run/, "the full Checks' schedule belongs to the caller");
   });
 });
 

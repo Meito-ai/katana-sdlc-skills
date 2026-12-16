@@ -101,8 +101,8 @@ Take the open findings one at a time, in ledger order. Give each exactly one out
    `F<n>: <question> -> <choice>, per <rule> (implementer)`.
 2. **Fix: `fixed`.** When the finding is right and its fix is dictated by the issue's acceptance
    criteria, an ADR or a standard, fix it. Make the smallest change that removes the cause the finding
-   names, run `checks` on the specs that cover the touched files (full checks run once, after the pass), and commit it, one commit per finding, with the
-   finding ID in the message. Stage the files the fix changed by name (`git add <file>...`), so that a
+   names, run `checks` on the specs that cover the touched files, and commit it, one commit per
+   finding, with the finding ID in the message. Stage the files the fix changed by name (`git add <file>...`), so that a
    path passed to the skill, which may sit in the worktree, stays out of the commit. The reason starts
    with the commit's short sha: `<sha> <what changed>`.
 3. **Answer: `answered`.** When the finding is wrong, already handled or out of this change's scope, make
