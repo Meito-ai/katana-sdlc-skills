@@ -56,12 +56,15 @@ function evidenceRows(path) {
 }
 
 /**
- * This pass's `Validator dispatches: <n>` from a coverage report, or null when it reports none. A
- * reconcile also reports `Preliminary validator dispatches:`, which the line anchor leaves out.
+ * This pass's `Validator dispatches: <n>` from a coverage report, anywhere on a line, or null when it
+ * reports none. A reconcile also reports `Preliminary validator dispatches:`, which is skipped.
  */
 function validators(path) {
-  const match = readFileSync(path, 'utf8').match(/^\W*Validator dispatches:\W*(\d+)/m);
-  return match ? Number(match[1]) : null;
+  const text = readFileSync(path, 'utf8');
+  for (const match of text.matchAll(/(preliminary\s+)?validator dispatches:\W*(\d+)/gi)) {
+    if (!match[1]) return Number(match[2]);
+  }
+  return null;
 }
 
 /** An open Important or decision-needed finding, as rounds.mjs route counts blockers. */
