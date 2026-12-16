@@ -132,4 +132,5 @@ When no reason holds, `Spec review: not required`.
 
 ### 7. Emit
 
-Return the report inline and end `done`, or write it to `output` and end `done: <output>`.
+Return the report inline and end `done`, or write it to `output` and end `done: <output>`. Spec review
+reasons stay inside the `Spec review:` parentheses: nothing follows the report but the result line.

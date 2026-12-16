@@ -8,9 +8,24 @@ Use this guide for [tracker access](#tracker-access), [custom trackers](#custom-
 
 ## Tracker access
 
-Sign in to the tracker your team uses before running `/setup-katana-skills`. Setup checks access
-for the selected built-in adapter. If that check fails, fix the connection and retry, pick
-another tracker or explicitly accept an unverified setup.
+Sign in to the tracker your team uses before running `/setup-katana-skills`. Once you pick the
+backlog, board and state mappings, setup offers to verify the connection, built-in or custom:
+
+- **Skip** makes no calls. The configuration is saved unverified when its documented support
+  covers the required operations. Flows still check access before they use the tracker.
+- **Read-only** (recommended) checks access, lists targets and reads issues, labels and workflow
+  states. It creates, changes and deletes nothing.
+- **End-to-end** also writes. Setup first lists the writes, the notifications, webhooks and
+  automation they may trigger, and what cleanup cannot undo. You choose the destination, ideally
+  a sandbox, and approve. It works only on test issues titled `[katana verification]` and a test
+  label of its own. Afterwards it deletes the issues or closes them, and deletes the label where the
+  tracker allows it. It links anything left behind.
+
+The report marks each of the 12 tracker operations verified, documented but untested, failed or
+unsupported, with evidence and no credentials. A successful read never counts as write access.
+If a check fails, retry, fix the connection and continue, save unverified when the required
+operations are supported, or cancel. A failed check never replaces your current configuration,
+and cancelling it does not undo approved test writes, which the report lists apart.
 
 | Tracker | Access and backlog target |
 | --- | --- |
@@ -47,9 +62,9 @@ Setup then previews a Markdown
 [adapter](../src/skills/sdlc/adapters/issue-tracker/custom.md) and its path, such as
 `docs/agents/trackers/orbit.md`. You can pick another shared or gitignored path. It writes the
 file only after you confirm, and `Tracker: docs/agents/trackers/orbit.md` then points flows to it.
-You can run its access check or skip it and save the adapter unverified. Then pick the backlog,
-board and state mappings from what discovery found. To refresh the adapter later, run
-`/setup-katana-skills tracker` and choose **Refresh adapter**. Setup shows the diff, keeps your
+Then pick the backlog, board and state mappings from what discovery found, and setup offers to
+verify the connection as described in [tracker access](#tracker-access). To refresh the adapter
+later, run `/setup-katana-skills tracker` and choose **Refresh adapter**. Setup shows the diff, keeps your
 manual edits and asks about each conflict. If the refresh finds a required operation missing, it
 explains the gap, writes nothing and keeps the current adapter.
 
@@ -156,7 +171,8 @@ code. After coding, it updates affected documentation in the configured knowledg
 To change only the tracker settings, run `/setup-katana-skills tracker`, or ask for the change
 during setup. It skips skill selection and installation. You can keep, change or remove the
 tracker, change the team, project or board, edit state mappings or the WSJF scope, move the
-settings between the shared block and a local file, refresh a custom adapter or check access.
+settings between the shared block and a local file, refresh a custom adapter or verify access
+without repeating setup.
 Setup previews every affected setting and file, and writes nothing until you confirm.
 Cancelling leaves your configuration as it was. Removing the tracker keeps the installed skills
 and any adapter file. Changes apply to later flow runs only: existing tickets aren't moved.
