@@ -84,8 +84,14 @@ describe('MEI-327 AC11: serial and overlapped schedules on one seeded regression
       scenario.verify({ steps: steps(DURATIONS), context: ws.context });
       const comparison = readFileSync(ws.context.paths.comparison, 'utf8');
       assert.match(comparison, /Worker limits: serial runs one fresh worker at a time; overlapped runs two/);
-      assert.match(comparison, /\| serial \| 1 \| 9000 ms \| 2 \| 2 \| 2 \| review 2 \| 0 \| revision needed \| fix cycle \|/);
-      assert.match(comparison, /\| overlapped \| 2 \| 6000 ms \| 2 \| 2 \| 2 \| preliminary 1, new-evidence 1 \| 0 \| revision needed \| fix cycle \|/);
+      assert.match(
+        comparison,
+        /\| serial \| 1 \| 9000 ms \| check-change 1000 ms, verify-behavior 5000 ms, review 4000 ms \| 2 \| 2 \| 2 \| review 2 \| 0 \| revision needed \| fix cycle \|/,
+      );
+      assert.match(
+        comparison,
+        /\| overlapped \| 2 \| 6000 ms \| check-change 1000 ms, verify-behavior 5000 ms, preliminary review 3000 ms, reconcile 1000 ms \| 2 \| 2 \| 2 \| preliminary 1, new-evidence 1 \| 0 \| revision needed \| fix cycle \|/,
+      );
     });
   });
 
@@ -104,7 +110,21 @@ describe('MEI-327 AC11: serial and overlapped schedules on one seeded regression
       writeFileSync(paths.preliminaryCoverage, '- **Validator dispatches:** 3\n');
       writeFileSync(paths.reconciledCoverage, 'Preliminary validator dispatches: 3\n- **Validator dispatches:** 1\n');
       scenario.verify({ steps: steps(DURATIONS), context: ws.context });
-      assert.match(readFileSync(paths.comparison, 'utf8'), /\| overlapped \| 2 \| 6000 ms \| 2 \| 4 \|/);
+      assert.match(readFileSync(paths.comparison, 'utf8'), /\| overlapped \| 2 \| 6000 ms \| [^|]+ \| 2 \| 4 \|/);
+    });
+  });
+
+  test('cycles to outcome are read from the ledgers’ rounds, not assumed', () => {
+    withJourney((scenario, ws) => {
+      writeOutputs(ws.context);
+      const { paths } = ws.context;
+      const reReviewed = [FINDING, { ...EVIDENCE_FAIL, round: 2 }];
+      writeFileSync(paths.serialLedger, renderLedger(reReviewed));
+      writeFileSync(paths.reconciledLedger, renderLedger(reReviewed));
+      scenario.verify({ steps: steps(DURATIONS), context: ws.context });
+      const comparison = readFileSync(paths.comparison, 'utf8');
+      assert.match(comparison, /\| serial \|.*\| review 2 \| 1 \| revision needed \|/);
+      assert.match(comparison, /\| overlapped \|.*, new-evidence 1 \| 1 \| revision needed \|/);
     });
   });
 
@@ -119,7 +139,8 @@ describe('MEI-327 AC11: serial and overlapped schedules on one seeded regression
     withJourney((scenario, ws) => {
       writeOutputs(ws.context);
       scenario.verify({ steps: steps({ ...DURATIONS, 'serial-review': null }), context: ws.context });
-      assert.match(readFileSync(ws.context.paths.comparison, 'utf8'), /\| serial \| 1 \| unavailable \|/);
+      const comparison = readFileSync(ws.context.paths.comparison, 'utf8');
+      assert.match(comparison, /\| serial \| 1 \| unavailable \| check-change 1000 ms, verify-behavior 5000 ms, review unavailable \|/);
     });
   });
 });

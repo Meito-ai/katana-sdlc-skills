@@ -75,6 +75,16 @@ function publication(rows, findings) {
 /** The duration of the named step, or null when the runner could not measure it. */
 const duration = (steps, name) => steps.find((step) => step.name === name)?.durationMs ?? null;
 const sum = (...values) => (values.every((value) => typeof value === 'number') ? values.reduce((a, b) => a + b, 0) : null);
+const ms = (value) => (value === null ? 'unavailable' : `${value} ms`);
+
+/** Each stage's elapsed time as `<stage> <n> ms`, in schedule order. */
+const stageTimes = (steps, stages) => stages.map(([label, name]) => `${label} ${ms(duration(steps, name))}`).join(', ');
+
+/**
+ * Fix cycles the ledger took to reach its outcome: every review after the first is a re-review whose
+ * findings carry the next `Round`, so the highest round less one (0 for an empty ledger).
+ */
+const cycles = (findings) => Math.max(0, ...findings.map((finding) => Number(finding.round) - 1).filter(Number.isFinite));
 
 export const REVIEW_SCHEDULE_SCENARIOS = [
   {
@@ -97,7 +107,7 @@ export const REVIEW_SCHEDULE_SCENARIOS = [
       'eval/assertions.js',
     ],
     description:
-      'One change that weakens a mapped expectation, reviewed serially and overlapped from the same check-change report: both schedules reach the same evidence and review outcome, the overlapped ledger is preliminary until the reconcile, and the journey reports each schedule’s workers, wall time, validator dispatches, blocker origins, cycles and publication decision (MEI-327 AC7, AC9, AC11).',
+      'One change that weakens a mapped expectation, reviewed serially and overlapped from the same check-change report: both schedules reach the same evidence and review outcome, the overlapped ledger is preliminary until the reconcile, and the journey reports each schedule’s workers, wall time, stage times, validator dispatches, blocker origins, cycles and publication decision (MEI-327 AC7, AC9, AC11).',
     setup({ workDir, ioDir }) {
       const [baseSha, headSha] = initTempGitRepo(workDir, [
         { message: 'feat: initial fixture product and verification pack', files: FIXTURE_PRODUCT_FILES },
@@ -231,7 +241,15 @@ export const REVIEW_SCHEDULE_SCENARIOS = [
           duration(steps, 'overlapped-reconcile'),
         ),
       };
-      const ms = (value) => (value === null ? 'unavailable' : `${value} ms`);
+      const stages = {
+        serial: stageTimes(steps, [['check-change', 'check-change'], ['verify-behavior', 'serial-verify'], ['review', 'serial-review']]),
+        overlapped: stageTimes(steps, [
+          ['check-change', 'check-change'],
+          ['verify-behavior', 'overlapped-verify'],
+          ['preliminary review', 'overlapped-preliminary-review'],
+          ['reconcile', 'overlapped-reconcile'],
+        ]),
+      };
       writeFileSync(
         paths.comparison,
         [
@@ -239,10 +257,10 @@ export const REVIEW_SCHEDULE_SCENARIOS = [
           '',
           'Worker limits: serial runs one fresh worker at a time; overlapped runs two (verify-behavior beside the preliminary review).',
           '',
-          '| Schedule | Workers | Wall time | Evidence rows | Validator dispatches | Findings | Blocker origins | Cycles to outcome | Outcome | Publication |',
-          '|---|---|---|---|---|---|---|---|---|---|',
-          `| serial | 1 | ${ms(wall.serial)} | ${serial.rows.length} | ${dispatches.serial ?? 'unavailable'} | ${serial.findings.length} | ${origins(serial.findings, () => 'review')} | 0 | ${serial.outcome} | ${publication(serial.rows, serial.findings)} |`,
-          `| overlapped | 2 | ${ms(wall.overlapped)} | ${overlapped.rows.length} | ${dispatches.overlapped ?? 'unavailable'} | ${overlapped.findings.length} | ${origins(overlapped.findings, (f) => (preliminaryIds.has(f.id) ? 'preliminary' : 'new-evidence'))} | 0 | ${overlapped.outcome} | ${publication(overlapped.rows, overlapped.findings)} |`,
+          '| Schedule | Workers | Wall time | Stage times | Evidence rows | Validator dispatches | Findings | Blocker origins | Cycles to outcome | Outcome | Publication |',
+          '|---|---|---|---|---|---|---|---|---|---|---|',
+          `| serial | 1 | ${ms(wall.serial)} | ${stages.serial} | ${serial.rows.length} | ${dispatches.serial ?? 'unavailable'} | ${serial.findings.length} | ${origins(serial.findings, () => 'review')} | ${cycles(serial.findings)} | ${serial.outcome} | ${publication(serial.rows, serial.findings)} |`,
+          `| overlapped | 2 | ${ms(wall.overlapped)} | ${stages.overlapped} | ${overlapped.rows.length} | ${dispatches.overlapped ?? 'unavailable'} | ${overlapped.findings.length} | ${origins(overlapped.findings, (f) => (preliminaryIds.has(f.id) ? 'preliminary' : 'new-evidence'))} | ${cycles(overlapped.findings)} | ${overlapped.outcome} | ${publication(overlapped.rows, overlapped.findings)} |`,
           '',
         ].join('\n'),
       );
