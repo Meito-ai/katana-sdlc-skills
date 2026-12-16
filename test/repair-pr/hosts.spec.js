@@ -71,7 +71,7 @@ function assertReadOnly(calls) {
   assert.ok(calls.length > 0, 'the host was read');
   for (const { tool, args } of calls) {
     const line = `${tool} ${args.join(' ')}`;
-    const read = (args[0] === 'pr' && ['view', 'list'].includes(args[1])) || (args[0] === 'api' && !args.some((a) => /^(?:-X|--method|-f|-F|--field|--raw-field|--input)$/.test(a)));
+    const read = (args[0] === 'pr' && ['view', 'list'].includes(args[1])) || (args[0] === 'auth' && args[1] === 'status') || (args[0] === 'api' && !args.some((a) => /^(?:-X|--method|-f|-F|--field|--raw-field|--input)$/.test(a)));
     assert.ok(read, `only reads reach the host, found: ${line}`);
   }
 }
@@ -198,6 +198,20 @@ describe('repair-pr selection (AC2, AC11, AC14)', () => {
       assert.equal(json.host, 'gitlab');
       assert.equal(json.expectedHead, HEAD);
     }
+    assertReadOnly(host.calls());
+  });
+
+  test('F6: a self-hosted origin with a neutral name is read through the CLI signed in to it', (t) => {
+    const url = 'https://git.example.test/acme/shop/-/merge_requests/7';
+    const host = simulatedHost(t, [
+      ['gh', /^auth status --hostname git\.example\.test$/, { code: 1, stderr: 'not logged in to git.example.test\n' }],
+      ['glab', /^auth status --hostname git\.example\.test$/, { stdout: 'Logged in to git.example.test' }],
+      ['glab', /^api --hostname git\.example\.test projects\/acme%2Fshop\/merge_requests\/7$/, { stdout: { ...GL_MR, web_url: url } }],
+    ]);
+    const cwd = checkout(host.root, 'git@git.example.test:acme/shop.git');
+    const { json } = script('select.mjs', ['resolve', '--target', '7'], { env: host.env, cwd });
+    assert.equal(json.status, 'selected', JSON.stringify(json));
+    assert.equal(json.url, url);
     assertReadOnly(host.calls());
   });
 

@@ -82,9 +82,14 @@ function listForBranch(origin, branch, { cwd }) {
   return { prs: items.map(host === 'gitlab' ? fromGitLab : fromGitHub) };
 }
 
+/** The origin remote's host; a hostname naming neither host is the one whose CLI is signed in to it. */
 function originOf(cwd) {
   const remote = git(cwd, ['remote', 'get-url', 'origin']);
-  return remote ? parseRemote(remote) : null;
+  const origin = remote ? parseRemote(remote) : null;
+  if (!origin || origin.host) return origin;
+  if (run('gh', ['auth', 'status', '--hostname', origin.hostname], { cwd }).ok) return { ...origin, host: 'github' };
+  if (run('glab', ['auth', 'status', '--hostname', origin.hostname], { cwd }).ok) return { ...origin, host: 'gitlab' };
+  return origin;
 }
 
 /** The PR a repair run is for, as `select.mjs resolve` prints it. */
@@ -103,7 +108,7 @@ export function resolve({ target = '', cwd = process.cwd() } = {}) {
   if (!origin || !origin.host) {
     return {
       status: 'missing',
-      reason: origin ? `origin (${origin.hostname}) is on neither GitHub nor GitLab` : 'this directory has no origin remote',
+      reason: origin ? `origin (${origin.hostname}) is on neither GitHub nor GitLab, or neither gh nor glab is signed in to it` : 'this directory has no origin remote',
       need: 'the PR URL',
       restore: 'pass the full URL of the PR',
       retry: retryCommand('<PR URL>'),
