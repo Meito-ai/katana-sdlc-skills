@@ -12,8 +12,9 @@ design questions. Settle **Level** last.
 - **Recovery walk** (before design): for each wait, timeout, retry limit, failure, interruption or
   handoff the requirements raise, settle who can continue, what they do, where they re-enter and what
   work or budget carries over, or that the outcome is terminal. Probe a later request after success, a
-  changed external state, a missing or interrupted session and an exhausted budget. Tell an automatic
-  retry, a resumed run and a fresh request apart; recovery must work without the original caller or
+  changed external state (recheck what was checked against the old state), a missing or interrupted
+  session and an exhausted budget. Tell an automatic retry, a resumed run and a fresh request apart,
+  each with its own budget rule; recovery must work without the original caller or
   local state and keep other contributors' work. Each path becomes a requirement or an `Out of scope`
   line; ask each unsettled one with a recommendation.
 - **Rollout**: user migrations/installs/reruns and interim breakage, checked against KB release/compatibility

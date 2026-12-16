@@ -29,8 +29,9 @@ Syntax for requirements and acceptance criteria (Alistair Mavin, <https://alista
 - **Every stop names its way back**: for each wait, timeout, retry limit, failure, interruption or
   handoff, state who can continue, what they do, where they re-enter, and which work or budget carries
   over; mark a genuinely final outcome `(terminal)`. Probe a later request after success, a changed
-  external state, a missing or interrupted session and an exhausted budget. Keep an automatic retry, a
-  resumed run and a fresh request apart (which budget each spends or resets). Recovery must work
+  external state (what was checked against the old state is checked again), a missing or interrupted
+  session and an exhausted budget. Keep an automatic retry, a resumed run and a fresh request apart,
+  each with its own criterion or placeholder saying which budget it spends or resets. Recovery must work
   without the original caller or its local state, and keeps other contributors' work. Cover each
   applicable path in the criteria, or name it under `## Out of scope` with its reason; one no input
   settles gets `[add <path> recovery]` and a recommendation in `Report:`.
