@@ -1,0 +1,551 @@
+#!/usr/bin/env node
+
+// The monitoring helper of repair-pr: it owns the time, the identity, the repair-cycle budget and the
+// writer of one bounded monitoring run, kept as a record in the branch-scoped run folder
+// (`<run>/repair-pr/run-<n>.json`, one file per run so earlier runs stay apart). A run lasts 30 minutes
+// from first publication (automatic handoff) or from invocation (fresh explicit run) and allows three
+// repair cycles; observing and assessing consume none. Every command prints one JSON object. The flow
+// reads the host and judges each PR; this helper only records what it is told, and decides what comes
+// next from that and the clock. It reads no code host and writes nothing outside `<run>/repair-pr/`.
+
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import process from 'node:process';
+import { text } from 'node:stream/consumers';
+import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+
+const USAGE = `usage:
+  monitor.mjs folder --branch <head branch> [--cwd <dir>]
+  monitor.mjs published <run> --url <url> [--now <ISO>]
+  monitor.mjs start <run> --origin handoff|explicit [--session <id>] [--now <ISO>] < <json: {item?, input?, publishedAt?, unfinished?, verifiedTogether?, members: [...]}>
+  monitor.mjs observe <run> --session <id> [--now <ISO>] < <json: [{url, verdict, snapshot?, head?, state?, reason?, need?, restore?, links?}]>
+  monitor.mjs beat <run> --session <id> [--now <ISO>]
+  monitor.mjs reserve-cycle <run> --session <id> --reason <text> [--url <url>]... [--now <ISO>]
+  monitor.mjs status <run> [--session <id>] [--now <ISO>]
+  monitor.mjs handoff <run> [--session <id>] [--now <ISO>]`;
+
+export const FORMAT = 'katana-repair-run/1';
+export const DEADLINE_MS = 30 * 60_000;
+export const CYCLE_LIMIT = 3;
+export const QUIET_MS = 2 * 60_000;
+export const LEASE_MS = 3 * 60_000;
+export const POLL_MS = 30_000;
+
+const FULL_SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+const VERDICTS = new Set(['clean', 'pending', 'repair', 'incomplete', 'stopped', 'unavailable']);
+
+class Refusal extends Error {
+  constructor(status, reason, extra = {}) {
+    super(reason);
+    this.result = { ...extra, status, reason };
+  }
+}
+
+const iso = (ms) => new Date(ms).toISOString();
+
+function parseTime(value, what) {
+  const ms = Date.parse(value);
+  if (!Number.isFinite(ms)) throw new Refusal('malformed', `${what} is not an ISO-8601 time: ${value}`);
+  return ms;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// The record
+// ---------------------------------------------------------------------------------------------------------
+
+const folderOf = (run) => join(run, 'repair-pr');
+
+/** The numbered run records of a folder, oldest first. */
+function runNumbers(run) {
+  const dir = folderOf(run);
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .map((name) => /^run-(\d+)\.json$/.exec(name))
+    .filter(Boolean)
+    .map((match) => Number(match[1]))
+    .sort((a, b) => a - b);
+}
+
+/** Throws `untrusted` unless the record is one this helper wrote and its numbers agree. */
+export function validateRecord(record) {
+  const fail = (why) => {
+    throw new Refusal('untrusted', `the monitoring record cannot be trusted: ${why}`);
+  };
+  if (!record || record.format !== FORMAT) fail(`it is not a ${FORMAT} record`);
+  if (!record.identity || typeof record.identity !== 'string') fail('it names no work item or PR');
+  if (!['handoff', 'explicit'].includes(record.origin)) fail(`unknown origin ${record.origin}`);
+  const started = Date.parse(record.startedAt);
+  const deadline = Date.parse(record.deadline);
+  if (!Number.isFinite(started) || !Number.isFinite(deadline)) fail('its start or deadline is not a time');
+  if (deadline - started !== DEADLINE_MS) fail(`its deadline is not ${DEADLINE_MS / 60_000} minutes after its start`);
+  const { used, limit, entries } = record.cycles ?? {};
+  if (limit !== CYCLE_LIMIT || !Number.isInteger(used) || used < 0 || used > limit || !Array.isArray(entries) || entries.length !== used) {
+    fail('its repair cycles do not add up');
+  }
+  if (!Array.isArray(record.members) || record.members.length === 0) fail('it names no PR');
+  for (const member of record.members) {
+    for (const key of ['verified', 'expected', 'observed']) {
+      if (member[key] != null && !FULL_SHA.test(member[key])) fail(`${member.url ?? member.repo}: ${key} revision ${member[key]} is not a full commit SHA`);
+    }
+    if (member.url && !member.verified) fail(`${member.url}: no verified revision`);
+  }
+  return record;
+}
+
+function readRecord(run, number) {
+  let record;
+  try {
+    record = JSON.parse(readFileSync(join(folderOf(run), `run-${number}.json`), 'utf8'));
+  } catch (error) {
+    throw new Refusal('untrusted', `the monitoring record run-${number}.json cannot be read: ${error.message}`);
+  }
+  return validateRecord(record);
+}
+
+function writeRecord(run, record) {
+  const path = join(folderOf(run), `run-${record.number}.json`);
+  const temp = `${path}.${process.pid}.tmp`;
+  writeFileSync(temp, `${JSON.stringify(record, null, 2)}\n`);
+  renameSync(temp, path);
+}
+
+/** Runs `body` holding the folder's lock, so two invocations never read and write the record at once. */
+function locked(run, body) {
+  mkdirSync(folderOf(run), { recursive: true });
+  const lock = join(folderOf(run), '.lock');
+  const until = Date.now() + 10_000;
+  for (;;) {
+    try {
+      mkdirSync(lock);
+      break;
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      try {
+        if (Date.now() - statSync(lock).mtimeMs > 30_000) rmSync(lock, { recursive: true, force: true });
+      } catch {
+        // gone already
+      }
+      if (Date.now() > until) throw new Refusal('busy', 'another invocation holds the monitoring record');
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+    }
+  }
+  try {
+    return body();
+  } finally {
+    rmSync(lock, { recursive: true, force: true });
+  }
+}
+
+const latest = (run) => {
+  const numbers = runNumbers(run);
+  return numbers.length === 0 ? null : readRecord(run, numbers.at(-1));
+};
+
+// ---------------------------------------------------------------------------------------------------------
+// Status
+// ---------------------------------------------------------------------------------------------------------
+
+const watching = (record) => record.members.filter((member) => member.status === 'watching');
+
+/** Who holds the writer: a session whose last beat is within the lease. */
+function liveWriter(record, now) {
+  const { writer } = record;
+  return writer && now - Date.parse(writer.beat) < LEASE_MS ? writer : null;
+}
+
+/** What the writer does next: poll again, take the final assessment, or hand off. */
+function nextStep(record, now) {
+  if (record.ended) return { action: 'handoff', reason: record.ended.reason };
+  const deadline = Date.parse(record.deadline);
+  const left = deadline - now;
+  if (record.quiet?.since) {
+    const due = Date.parse(record.quiet.since) + QUIET_MS;
+    const wait = Math.max(0, Math.min(due - now, POLL_MS, left));
+    return { action: 'final-assessment', due: iso(due), waitSeconds: Math.ceil(wait / 1000) };
+  }
+  return { action: 'poll', waitSeconds: Math.ceil(Math.max(0, Math.min(POLL_MS, left)) / 1000) };
+}
+
+function summary(record, now, extra = {}) {
+  return {
+    status: record.ended ? 'ended' : 'active',
+    run: record.number,
+    identity: record.identity,
+    origin: record.origin,
+    startedAt: record.startedAt,
+    deadline: record.deadline,
+    secondsLeft: Math.max(0, Math.floor((Date.parse(record.deadline) - now) / 1000)),
+    cycles: { used: record.cycles.used, limit: record.cycles.limit },
+    writer: liveWriter(record, now)?.session ?? null,
+    quietSince: record.quiet?.since ?? null,
+    members: record.members.map(({ url, repo, status, verified, expected, observed, verdict, reason }) => ({ url, repo, status, verified, expected, observed, verdict, reason })),
+    ended: record.ended ?? null,
+    ...extra,
+    next: nextStep(record, now),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Start, join and resume
+// ---------------------------------------------------------------------------------------------------------
+
+function identityOf(input) {
+  if (input.item) return String(input.item);
+  const first = input.members?.find((member) => member.url);
+  if (!first) throw new Refusal('malformed', 'a run needs a work item or a PR URL');
+  return first.url;
+}
+
+/** The members of a run, as the input describes them, before any observation. */
+function membersOf(input) {
+  const members = (input.members ?? []).map((member) => {
+    if (!member.url && !member.repo) throw new Refusal('malformed', 'each member needs a url or a repo');
+    if (member.url && !FULL_SHA.test(member.verified ?? '')) {
+      throw new Refusal('malformed', `${member.url}: verified must be the full commit SHA the PR was verified or selected at`);
+    }
+    return {
+      repo: member.repo ?? null,
+      url: member.url ?? null,
+      checkout: member.checkout ?? null,
+      base: member.base ?? null,
+      branch: member.branch ?? null,
+      verified: member.url ? member.verified : null,
+      expected: member.url ? member.verified : null,
+      observed: null,
+      draft: null,
+      status: member.url ? 'watching' : 'unpublished',
+      verdict: null,
+      reason: member.url ? null : (input.unfinished ? `publication stopped at ${input.unfinished.step}: ${input.unfinished.reason}` : 'not published'),
+      need: null,
+      restore: null,
+      evidence: [...(member.evidence ?? [])],
+      links: [],
+      feedback: [],
+      dependsOn: [],
+      observedAt: null,
+    };
+  });
+  if (members.length === 0) throw new Refusal('malformed', 'a run needs at least one member');
+  const together = input.verifiedTogether ?? true;
+  const urls = members.filter((member) => member.url).map((member) => member.url);
+  if (together) for (const member of members) if (member.url) member.dependsOn = urls.filter((url) => url !== member.url);
+  return members;
+}
+
+const sharesWork = (record, identity, members) =>
+  record.identity === identity || members.some((member) => member.url && record.members.some((known) => known.url === member.url));
+
+function claim(record, session, now) {
+  record.writer = { session, since: iso(now), beat: iso(now) };
+}
+
+/** First publication time recorded by `published`, if any. */
+function publishedAt(run) {
+  const path = join(folderOf(run), 'published.json');
+  if (!existsSync(path)) return null;
+  try {
+    return JSON.parse(readFileSync(path, 'utf8')).publishedAt ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function start(run, { origin, session, now }, input) {
+  if (!['handoff', 'explicit'].includes(origin)) throw new Refusal('malformed', '--origin must be handoff or explicit');
+  const identity = identityOf(input);
+  const members = membersOf(input);
+  return locked(run, () => {
+    const previous = latest(run);
+    const same = previous && sharesWork(previous, identity, members);
+    if (same) expireIfDue(previous, now);
+    if (same && !previous.ended) {
+      const writer = liveWriter(previous, now);
+      if (writer && writer.session !== session) {
+        writeRecord(run, previous);
+        return summary(previous, now, { role: 'observer', entry: 'joined', session });
+      }
+      const entry = writer ? 'joined' : 'resumed';
+      if (origin === 'handoff') mergeMembers(previous, members);
+      claim(previous, session, now);
+      writeRecord(run, previous);
+      return summary(previous, now, { role: 'writer', entry, session });
+    }
+    if (same && origin === 'handoff') {
+      // An automatic handoff never grants a fresh budget: the ended run stands.
+      writeRecord(run, previous);
+      return summary(previous, now, { role: 'observer', entry: 'ended', session });
+    }
+    let startedAt = now;
+    if (origin === 'handoff') {
+      const times = [input.publishedAt, publishedAt(run)].filter(Boolean).map((value) => parseTime(value, 'publishedAt'));
+      if (times.length === 0) throw new Refusal('malformed', 'a handoff needs publishedAt, the first publication time');
+      startedAt = Math.min(...times);
+    }
+    const record = {
+      format: FORMAT,
+      number: (runNumbers(run).at(-1) ?? 0) + 1,
+      identity,
+      item: input.item ?? null,
+      input: input.input ?? input.item ?? null,
+      origin,
+      startedAt: iso(startedAt),
+      deadline: iso(startedAt + DEADLINE_MS),
+      unfinished: input.unfinished ?? null,
+      cycles: { used: 0, limit: CYCLE_LIMIT, entries: [] },
+      members,
+      quiet: null,
+      writer: null,
+      ended: null,
+      history: [{ at: iso(now), event: 'start', origin, session }],
+    };
+    if (previous) record.previous = previous.number;
+    claim(record, session, now);
+    expireIfDue(record, now);
+    writeRecord(run, record);
+    return summary(record, now, { role: 'writer', entry: 'fresh', session });
+  });
+}
+
+/** A repeated handoff adds the PRs published since; members already known keep their progress. */
+function mergeMembers(record, members) {
+  for (const member of members) {
+    if (!member.url) continue;
+    const known = record.members.find((existing) => existing.url === member.url);
+    if (known) continue;
+    const placeholder = record.members.find((existing) => existing.status === 'unpublished' && existing.repo && existing.repo === member.repo);
+    if (placeholder) Object.assign(placeholder, member);
+    else record.members.push(member);
+  }
+  const urls = record.members.filter((member) => member.url).map((member) => member.url);
+  for (const member of record.members) {
+    if (member.url && member.dependsOn.length > 0) member.dependsOn = urls.filter((url) => url !== member.url);
+  }
+  if (record.members.every((member) => member.status !== 'unpublished')) record.unfinished = null;
+}
+
+function expireIfDue(record, now) {
+  if (!record.ended && now >= Date.parse(record.deadline)) end(record, now, 'expired', `the deadline ${record.deadline} passed`);
+}
+
+function end(record, now, status, reason) {
+  record.ended = { at: iso(now), status, reason };
+  record.quiet = null;
+  record.history.push({ at: iso(now), event: 'end', status, reason });
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// The writer's commands
+// ---------------------------------------------------------------------------------------------------------
+
+/** Loads the current run for a writer command: it must exist, be in time and be held by `session`. */
+function asWriter(run, session, now, body, { endedIsResult = false } = {}) {
+  return locked(run, () => {
+    const record = latest(run);
+    if (!record) throw new Refusal('missing', 'no monitoring run has started here: start one at handoff or on an explicit request');
+    expireIfDue(record, now);
+    if (record.ended) {
+      writeRecord(run, record);
+      if (endedIsResult) return summary(record, now, { role: liveWriter(record, now)?.session === session ? 'writer' : 'observer', session });
+      throw new Refusal('ended', `run ${record.number} has ended: ${record.ended.reason}`, summary(record, now));
+    }
+    const writer = liveWriter(record, now);
+    if (!writer || writer.session !== session) {
+      throw new Refusal('not-writer', writer ? `session ${writer.session} is the writer of run ${record.number}` : `run ${record.number} has no writer: start it again to resume`, summary(record, now));
+    }
+    record.writer.beat = iso(now);
+    const extra = body(record) ?? {};
+    writeRecord(run, record);
+    return summary(record, now, { role: 'writer', session, ...extra });
+  });
+}
+
+function reserveCycle(run, { session, now, reason, urls }) {
+  if (!reason) throw new Refusal('malformed', 'a repair cycle needs --reason');
+  return asWriter(run, session, now, (record) => {
+    if (record.cycles.used >= record.cycles.limit) {
+      throw new Refusal('cycle-cap', `all ${record.cycles.limit} repair cycles of run ${record.number} are used`, summary(record, now));
+    }
+    record.cycles.used += 1;
+    record.cycles.entries.push({ cycle: record.cycles.used, at: iso(now), reason, urls: urls ?? [] });
+    record.history.push({ at: iso(now), event: 'cycle', cycle: record.cycles.used, reason });
+  });
+}
+
+/** One row of an observation, with the facts its snapshot holds when it names one. */
+function readRow(row) {
+  if (!row?.url) throw new Refusal('malformed', 'each observation needs the url of a member');
+  if (!VERDICTS.has(row.verdict)) throw new Refusal('malformed', `${row.url}: verdict must be one of ${[...VERDICTS].join(', ')}`);
+  const facts = { ...row, links: [...(row.links ?? [])], bots: [...(row.feedback ?? [])] };
+  if (row.snapshot) {
+    let snapshot;
+    try {
+      snapshot = JSON.parse(readFileSync(row.snapshot, 'utf8'));
+    } catch (error) {
+      throw new Refusal('malformed', `${row.url}: snapshot ${row.snapshot} cannot be read: ${error.message}`);
+    }
+    facts.head = snapshot.head?.sha ?? facts.head ?? null;
+    facts.state = snapshot.pr?.state ?? facts.state;
+    facts.draft = snapshot.pr?.draft ?? null;
+    facts.observedAt = snapshot.observedAt ?? null;
+    facts.bots = (snapshot.feedback ?? [])
+      .filter((item) => item.author?.type === 'bot' && item.resolved !== true && item.outdated !== true)
+      .map((item) => String(item.id));
+  }
+  if (facts.head != null && !FULL_SHA.test(facts.head)) throw new Refusal('malformed', `${row.url}: head ${facts.head} is not a full commit SHA`);
+  return facts;
+}
+
+/** Pauses `member` and every member whose verified result rests on its revision. */
+function pause(record, member, reason) {
+  member.status = 'paused';
+  member.reason = reason;
+  for (const other of record.members) {
+    if (other.status === 'watching' && other.dependsOn.includes(member.url)) {
+      other.status = 'paused';
+      other.reason = `rests on ${member.url} at ${member.expected}, which moved`;
+    }
+  }
+}
+
+function observe(run, { session, now }, rows) {
+  if (!Array.isArray(rows)) throw new Refusal('malformed', 'an observation is a JSON array of rows');
+  const facts = rows.map(readRow);
+  return asWriter(run, session, now, (record) => {
+    const seen = new Map();
+    for (const row of facts) {
+      const member = record.members.find((candidate) => candidate.url === row.url);
+      if (!member) throw new Refusal('malformed', `${row.url} is not a member of run ${record.number}`);
+      seen.set(member.url, row);
+      if (member.status !== 'watching') continue;
+      member.verdict = row.verdict;
+      member.observed = row.head ?? member.observed;
+      member.observedAt = row.observedAt ?? iso(now);
+      if (row.draft != null) member.draft = row.draft;
+      member.links = [...new Set([...member.links, ...row.links])];
+      member.reason = row.reason ?? null;
+      if (row.state === 'merged') {
+        member.status = 'merged';
+        member.reason = 'merged before monitoring verified it';
+      } else if (row.state === 'closed') {
+        member.status = 'closed';
+        member.reason = 'closed without merging';
+      } else if (row.head && row.head !== member.expected) {
+        pause(record, member, `head moved from ${member.expected} to ${row.head}`);
+      } else if (row.verdict === 'repair' || row.verdict === 'unavailable') {
+        member.status = 'blocked';
+        member.need = row.need ?? null;
+        member.restore = row.restore ?? null;
+      }
+    }
+    for (const member of record.members) {
+      if (['merged', 'closed', 'paused', 'blocked'].includes(member.status) && seen.has(member.url)) {
+        record.history.push({ at: iso(now), event: member.status, url: member.url, reason: member.reason });
+      }
+    }
+    settle(record, now, seen);
+  }, { endedIsResult: true });
+}
+
+/**
+ * The quiet period: every remaining member clean, at an unchanged head and with no new automated
+ * feedback, for two continuous minutes. Only an observation taken after those two minutes verifies.
+ */
+function settle(record, now, seen) {
+  const remaining = watching(record);
+  if (remaining.length === 0) {
+    const blocked = record.members.some((member) => ['paused', 'blocked', 'unpublished'].includes(member.status));
+    end(record, now, blocked ? 'stopped' : 'completed', blocked ? 'no PR is left to monitor' : 'every PR has merged or closed');
+    return;
+  }
+  const rows = remaining.map((member) => seen.get(member.url));
+  const eligible = rows.every((row) => row && row.verdict === 'clean');
+  if (!eligible) {
+    record.quiet = null;
+    return;
+  }
+  const heads = Object.fromEntries(remaining.map((member) => [member.url, member.observed]));
+  const feedback = Object.fromEntries(rows.map((row) => [row.url, row.bots]));
+  const takenAt = Math.min(...rows.map((row) => (row.observedAt ? Date.parse(row.observedAt) : now)));
+  const quiet = record.quiet;
+  const changed = !quiet
+    || remaining.some((member) => quiet.heads[member.url] !== heads[member.url])
+    || remaining.some((member) => (feedback[member.url] ?? []).some((id) => !(quiet.feedback[member.url] ?? []).includes(id)));
+  if (changed) {
+    record.quiet = { since: iso(takenAt), heads, feedback };
+    return;
+  }
+  if (takenAt - Date.parse(quiet.since) >= QUIET_MS) {
+    for (const member of remaining) {
+      member.status = 'verified';
+      member.reason = `clean from ${quiet.since} to ${iso(takenAt)}`;
+    }
+    record.history.push({ at: iso(now), event: 'verified', urls: remaining.map((member) => member.url) });
+    const unfinished = record.members.some((member) => ['paused', 'blocked', 'unpublished'].includes(member.status));
+    end(record, now, unfinished ? 'stopped' : 'completed', unfinished ? 'the remaining PRs are verified; others need attention' : 'every remaining PR is verified');
+  }
+}
+
+function status(run, { session, now }) {
+  const record = latest(run);
+  if (!record) throw new Refusal('missing', 'no monitoring run has started here');
+  const writer = liveWriter(record, now);
+  const role = writer && writer.session === session ? 'writer' : 'observer';
+  const shown = structuredClone(record);
+  expireIfDue(shown, now);
+  return summary(shown, now, { role, session });
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// CLI
+// ---------------------------------------------------------------------------------------------------------
+
+async function main() {
+  const { values: options, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      now: { type: 'string' }, session: { type: 'string' }, origin: { type: 'string' }, url: { type: 'string', multiple: true },
+      reason: { type: 'string' }, branch: { type: 'string' }, cwd: { type: 'string' },
+    },
+  });
+  const [command, run] = positionals;
+  const now = options.now ? parseTime(options.now, '--now') : Date.now();
+  const session = options.session ?? randomUUID();
+  const readInput = async () => {
+    const raw = (await text(process.stdin)).trim();
+    try {
+      return JSON.parse(raw || 'null');
+    } catch (error) {
+      throw new Refusal('malformed', `stdin is not JSON: ${error.message}`);
+    }
+  };
+  if (!run && command !== 'folder') throw new Error(USAGE);
+  switch (command) {
+    case 'start':
+      return start(run, { origin: options.origin, session, now }, (await readInput()) ?? {});
+    case 'observe':
+      return observe(run, { session, now }, await readInput());
+    case 'reserve-cycle':
+      return reserveCycle(run, { session, now, reason: options.reason, urls: options.url });
+    case 'status':
+      return status(run, { session: options.session, now });
+    default:
+      throw new Error(USAGE);
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    console.log(JSON.stringify(await main(), null, 2));
+  } catch (error) {
+    if (error instanceof Refusal) {
+      console.log(JSON.stringify(error.result, null, 2));
+      process.exitCode = 1;
+    } else {
+      console.error(error.message);
+      process.exitCode = 2;
+    }
+  }
+}
