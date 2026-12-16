@@ -75,6 +75,7 @@ describe('MEI-327: review overlaps runtime verification without approving early'
 
   test('AC8: without concurrency the schedule is serial, and without a fresh worker the flow stops', () => {
     assert.match(schedule, /Otherwise \(\*\*serial\*\*\) review after `verify-behavior`/);
+    assert.match(section(flow, '8. Verify independently'), /Run `review-change` with `base`, `verification=<run>\/verification-<n>\.md`/);
     assert.match(section(flow, '8. Verify independently'), /Without an independent worker, stop until one resumes from the pinned reports/);
   });
 

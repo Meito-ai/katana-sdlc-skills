@@ -142,9 +142,10 @@ until one resumes from the pinned reports.
    `checks-report=<run>/checks-<n>.md`, `previous-evidence=<run>/checks-<n>.md` when it holds evidence,
    `verification-map` (when configured),
    `output=<run>/verification-<n>.md`, and `evidence=<run>/evidence-<n>/`. Complete the scenario results for this SHA.
-2. Run `review-change` with `base`, `issue`, `prd`, `adrs`, `standards`, `verification-map` (when
-   configured), `workspace` (when held), any known `contracts`, `output=<run>/review-change-<n>.md` and
-   `coverage=<run>/coverage-<n>.md`, on the [schedule](fix-rounds.md#schedule).
+2. Run `review-change` with `base`, `verification=<run>/verification-<n>.md`, `issue`, `prd`, `adrs`,
+   `standards`, `verification-map` (when configured), `workspace` (when held), any known `contracts`,
+   `output=<run>/review-change-<n>.md` and `coverage=<run>/coverage-<n>.md`, on the
+   [schedule](fix-rounds.md#schedule).
 3. Check report stamps against HEAD and parse the ledger with
    `node <review-change dir>/scripts/ledger.mjs parse --input <path>`. Record
    [round measurements](fix-rounds.md#round-measurements) in `<run>/attempts.md`, run `node <skill-dir>/scripts/rounds.mjs complete <run> <n> <verified-sha>`,
