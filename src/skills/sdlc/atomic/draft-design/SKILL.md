@@ -86,7 +86,7 @@ Confirm `codebase-design` is deployed (`blocked: missing codebase-design` if abs
 
 ### 2. Ground the draft
 
-Read every input, then locate the affected interfaces and tests in the code to constrain the proposal.
+Read every input, then locate the affected interfaces and tests in the code.
 Flag conflicts and new decisions under open choices instead of silently changing accepted
 requirements. Name the callers per [callers.md](callers.md).
 
@@ -94,8 +94,8 @@ requirements. Name the callers per [callers.md](callers.md).
 
 A model is necessary only for concurrency, distributed state, a protocol or a state machine where the
 question names the invariant, the mechanism that would enforce it, and what ordinary tests and evals
-leave uncertain. When the risk is whether an agent follows instructions, prefer evals: no
-model. When necessary and `decisions` holds no model answer, end with the `decision needed` block
+leave uncertain. When the risk is whether an agent follows instructions, prefer simulated
+workflows and evals: no model. When necessary and `decisions` holds no model answer, end with the `decision needed` block
 above. Skip step 5 without a `yes` model answer.
 
 ### 4. Draft

@@ -39,6 +39,6 @@ describe('MEI-311: draft-design names its callers before comparing designs', () 
 describe('MEI-311: the formal-model question is raised only when a model is necessary', () => {
   test('the question names the invariant, the enforcing mechanism and what tests and evals leave uncertain', () => {
     assert.match(skill, /names the invariant, the mechanism that would enforce it, and what ordinary tests and evals leave uncertain/);
-    assert.match(skill, /agent follows instructions[^.]*no model/);
+    assert.match(skill, /agent follows instructions, prefer simulated workflows and evals: no model/);
   });
 });
