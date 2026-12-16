@@ -128,6 +128,10 @@ describe('MEI-316 repair-pr repairs what the change caused, in bounded cycles', 
     assert.match(requirements, /before any push/);
   });
 
+  test('review F14: observation collects blocked members too, so a recovered PR is seen again', () => {
+    assert.match(section(repair, '3. Observe'), /every member still `watching` or `blocked`/);
+  });
+
   test('the helper\'s repair step routes to the cycle, and a reserved cycle resumes', () => {
     assert.match(section(repair, '5. Assess'), /`repair`: repair `urls` per \[repair\.md\]\(repair\.md\)/);
     assert.match(section(repair, '5. Assess'), /`reserved: true`/);

@@ -308,6 +308,13 @@ describe('MEI-316 repair cycles in the monitoring helper', () => {
     assert.equal(member(report, SHOP).next.command, `/repair-pr ${SHOP}`);
   });
 
+  test('review F14: a PR blocked as unavailable returns to watching once it can be read and is clean', (t) => {
+    const run = started(t);
+    observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'unavailable', reason: 'host returned 502' }, { url: CART, head: CART_HEAD, verdict: 'clean' }]);
+    const back = observe(run, 3, [{ url: SHOP, head: SHOP_HEAD, verdict: 'clean' }, { url: CART, head: CART_HEAD, verdict: 'clean' }]);
+    assert.equal(member(back, SHOP).status, 'watching');
+  });
+
   test('review F3: a write cleared but never recorded is reported as unknown when the PR merges, not as unwritten', (t) => {
     const run = started(t, { ...linked, members: [linked.members[0]] });
     observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }]);

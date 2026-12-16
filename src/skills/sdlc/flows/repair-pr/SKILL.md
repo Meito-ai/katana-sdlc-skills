@@ -93,8 +93,9 @@ cycles of the work item, which observation never charges, and the one writer.
 
 ## 3. Observe
 
-Each pass collects every member still `watching` (the start and observe output lists each with its
-`status` and `expected` head) with `snapshot.mjs collect`, as in step 1. An exit code of 2 prints
+Each pass collects every member still `watching` or `blocked`, so a blocked PR that recovers is seen
+(the start and observe output lists each with its `status` and `expected` head; a repair cycle collects
+its own) with `snapshot.mjs collect`, as in step 1. An exit code of 2 prints
 `status`, `need`, `restore` and `retry`: that member's row is
 `{url, verdict: unavailable, reason, need, restore}`. A sibling that cannot be read never stops the
 others.
