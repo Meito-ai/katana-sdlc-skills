@@ -89,7 +89,9 @@ Compose the description: the author text fills the repo's PR template (`.github/
 `.github/PULL_REQUEST_TEMPLATE/`, `.gitlab/merge_request_templates/Default.md`) where one exists, and
 carries:
 
-- the `closing-reference` and the `triage-line`, and the `design` when passed;
+- the `closing-reference` and the `triage-line`, and the `design` when passed. List each `(implementer)`
+  decision, from a `Decided:` line in `design` or a ledger finding's reason, with the settled decisions,
+  with the rule it followed: a fact of the change, not a question;
 - the `related` section, when passed, as it is;
 - **Open findings**: every finding of the ledger whose verdict is `open`, with its ID, severity, axis,
   location and summary, and its status and reason (an escalated one with the choice that was made). With

@@ -274,7 +274,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   the diffs at once in one map-only commit, or commits nothing when no feature needs updating.
 - **Output** · The build report stamps the full clean HEAD SHA, `Repo:` when given and `Worktree:`, and records commands, exit codes, criteria,
   commits and routine choices. Each is recorded with its prior art as a `Decided:` commit trailer, so a rerun
-  reports earlier ones too. Returns inline with `done` or writes the report instead
+  reports earlier ones too. An `(implementer)` answer in `decisions` is recorded the same way, as
+  `Decided: <question> -> <answer> (implementer)`, on an empty commit when it changes no code. Returns inline with `done` or writes the report instead
   with `done: <output>` when given `output`. Code and tests, ADRs, documentation and the
   verification pack go into separate commits, the pack's before the final checks, and the report's
   Docs line lists each pack file.
@@ -435,7 +436,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Outputs** · **`output`** is a distinct ledger file. Supply `coverage` for a commit-stamped
   cross-repo report file, otherwise coverage is inline. Both destinations must be distinct
   from each other and every input path. Route on the ledger’s `Outcome:` line.
-  An open choice gives `decision needed`, any remaining open Important finding gives
+  A finding needs a decision only for a choice no criterion, accepted ADR or standard settles; a fix
+  that follows from one by direct analogy names that rule instead. An open choice gives `decision needed`, any remaining open Important finding gives
   `revision needed` in the absence of a choice, otherwise the result is `accepted`.
   The reply ends `done: <output>` in all three cases.
 - **Blocked** · Missing bindings, `output overwrites <input>` (including `coverage`),
@@ -446,7 +448,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   in `anthropics/claude-plugins-official` (Apache-2.0) and `anthropics/claude-code-security-review` (MIT).
 
 ## [`address-findings`](../src/skills/sdlc/atomic/address-findings)
-<!-- stamp: eb43c42e9d39 -->
+<!-- stamp: 7417759a2fec -->
 
 - **Inputs** · Pass the latest review **`ledger`** file. Add `issue`, paths to `adrs` and
   `standards`, and `checks` for the touched code. Omitting checks permits unchecked fix
@@ -456,8 +458,10 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   that repo's open findings are addressed, from a checkout at or after each finding's reviewed
   revision. Chain one run per owning repo, each reading the previous output.
 - **Output** · **`output`** must be a separate ledger file. The skill commits fixes and updates
-  only status and reason, leaving verdict and round to the reviewer. It reports each outcome and
-  ends `done: <output>` even for escalations. The caller takes escalated findings to a person.
+  only status and reason, leaving verdict and round to the reviewer. It decides an unsettled choice
+  by the nearest settled rule and records `F<n>: <question> -> <choice>, per <rule> (implementer)`
+  in the reason, which the ledger script accepts as settled. Only a fix that cannot be carried out
+  is escalated. It reports each outcome and ends `done: <output>` even for escalations.
 - **Blocked** · Missing or colliding paths, `decisions is malformed`, `malformed ledger`,
   `uncommitted changes`, or, across repos, `missing repo` and `checkout is behind the reviewed revision`.
 - **Dependency** · Needs `review-change` for the ledger format.
@@ -473,7 +477,9 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   add **🟥 Risk — required verification incomplete** and each unchecked criterion or contract
   under Evidence. For one PR of a work item across repos, pass that repo's worktree as `checkout`
   (every git, `gh`, `glab` and `visual-pr` command runs there) and the shared `## Work item` section
-  as `related`, which lists the sibling PRs, tested revisions and combined outcome.
+  as `related`, which lists the sibling PRs, tested revisions and combined outcome. Each
+  `(implementer)` decision, from a `Decided:` line in `design` or a ledger reason, is listed with
+  the settled decisions and the rule it followed, as a fact of the change rather than a question.
 - **Publish** · The default `describe-only` value is `no`. The skill writes the description to
   **`output`**, pushes and opens or updates a GitHub PR via `gh` or GitLab merge request via
   `glab`. On GitHub it then runs `visual-pr` on the PR if installed. Returns `done: <PR or merge request url>`.

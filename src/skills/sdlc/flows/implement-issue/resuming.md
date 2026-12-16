@@ -3,7 +3,7 @@
 Applies when the current branch belongs to the issue and has commits ahead of `base`.
 
 Recover approved decisions from the issue or, for offline publication, the open PR. Recheck them per
-step 5. Keep `approved at pickup` if the issue's original-body comment or open PR shows the gate ran.
+step 5. Restore `(implementer)` decisions from `Decided:` trailers and the latest ledger's reasons. Keep `approved at pickup` if the issue's original-body comment or open PR shows the gate ran.
 Use existing commits, skip recorded ADRs, and continue from the next unfinished phase.
 
 Use [round status](SKILL.md#8-verify-independently) before retrying a build, fix or verification. If a

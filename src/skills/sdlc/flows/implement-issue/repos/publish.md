@@ -23,8 +23,8 @@ The route is one decision for the whole item, with `owners` (repo-attributed fai
 `unattributed` (failed journeys, contracts and handoff rejections):
 
 - `open-draft-pr`: publish (step 4). Evidence gaps alone allow it, and every PR names them.
-- `fix-cycle`: run step 3 as cycle `nextRound`. Decision-needed findings go to the
-  [design gate](../design-gate.md#back-to-the-gate) first.
+- `fix-cycle`: run step 3 as cycle `nextRound`. `address-findings` decides
+  decision-needed findings ([fix rounds](../fix-rounds.md#fix-within-a-cycle)).
 - `stop-before-publish`: open no PR in any repo. Report the failures by owner, the unattributed ones,
   the attempts in `<run>/attempts.md` and each repo's latest head.
 

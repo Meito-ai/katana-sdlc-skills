@@ -1,6 +1,6 @@
 # The design gate
 
-Applies to the draft or formal model question after `verdict: significant` or when a step returns here. [SKILL.md](SKILL.md) bindings apply. A `routine` verdict has no gate.
+Applies to the draft or formal model question after `verdict: significant`, and to a scope change. [SKILL.md](SKILL.md) bindings apply. A `routine` verdict has no gate.
 
 ## Label only
 
@@ -51,10 +51,10 @@ From [scope.md](scope.md), before any branch exists: a new or dropped target, or
 the issue's `## Repository scope` with `decision: <answer> (<who answered>)` evidence (or drop it for
 `unrelated`), save as in step 2 of the approval above, and return to [scope.md](scope.md).
 
-## Back to the gate
+## After approval
 
-For a `build-issue` decision or a decision-needed finding with budget left, present only that choice
-(options and recommendation). On approval, write it back as above and add it to `decisions`. Prefix a
-finding's question with its ID so `address-findings` can match it, e.g.
-`F2: Which API version do callers use? -> v2 (Engineer name)`. Return to the pending build or fix
-cycle. The next verifier confirms the outcome against the approved issue and ledger.
+No implementation choice returns to this gate after design approval; only a [scope change](#scope-change)
+does. The implementer decides a `build-issue` decision
+([step 6](SKILL.md#6-build)) or a decision-needed finding ([fix rounds](fix-rounds.md#fix-within-a-cycle))
+by the nearest settled rule and records it `(implementer)`. The PR lists each one among the settled
+decisions, for the person to validate with the change.

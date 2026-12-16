@@ -20,8 +20,8 @@ and report the blocker. In the last cycle, include the cap report from step 8 an
 
 ## Fix within a cycle
 
-Take unresolved or newly escalated decisions to the [design gate](design-gate.md#back-to-the-gate)
-while cycles remain. Reserve the next number before editing with
+No decision goes back to a person here: `address-findings` decides each unsettled choice by the nearest
+settled rule. Append each `F<n>: … (implementer)` line its reasons record to `decisions`. Reserve the next number before editing with
 `node <skill-dir>/scripts/rounds.mjs begin <run> <n> <sha>` (use the full current HEAD SHA). If a cycle
 is active, resume it in place.
 
@@ -33,7 +33,7 @@ is active, resume it in place.
 2. For failed scripted checks or any `fail` row in `## Evidence` (criterion or mapped `Feature:`
    regression), run step 6 with `verification` pointing to the report that recorded the failure
    (scripted report when verification stopped before E2E). Write `output=<run>/build-<n>.md` within
-   this same cycle. Resolve new design decisions through the gate. Without a previous review
+   this same cycle. Decide a new build decision as in step 6. Without a previous review
    ledger, the verifier runs full review on this first reviewable commit.
 3. Repeat steps 7–8 within this cycle. Pass `verification-map` when configured, bind
    `previous-evidence` to the most recent E2E report if one exists, and transfer the artifacts it

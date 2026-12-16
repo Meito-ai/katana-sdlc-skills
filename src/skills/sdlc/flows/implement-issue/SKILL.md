@@ -122,8 +122,12 @@ Run `build-issue` with inline `issue`, `checks`, `prd`, `design` (if approved in
 `adr-conventions` (if repo keeps ADRs), `knowledge-base` (if present), `verification-map` (when
 configured), `base`, `decisions` and `output=<run>/build-0.md`:
 
-- `decision needed`: [back to the gate](design-gate.md#back-to-the-gate) with that choice only, append
-  answer to `decisions`, rerun (resumes from commits).
+- `decision needed`: decide it as the implementer by the nearest settled rule (the criterion, ADR,
+  standard or approved design that settles the most similar situation), append
+  `<question> -> <choice>, per <rule> (implementer)` to `decisions` and rerun (resumes from commits).
+  After design approval no implementation choice goes back to a person; the PR lists each such decision.
+  An `(implementer)` answer never replaces a person's: when the build contradicts an approved decision,
+  answer with that decision, and stop as `blocked` if the build still cannot follow it.
 
 ## 7. Hand off the commit
 

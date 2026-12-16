@@ -209,7 +209,9 @@ separately for the verdict that determines the next step.
   Only a bug has a `Spec review:` line. A verification report can record failing checks even
   when the call ends in `done: <path>`.
 - `decision needed: <question>` sends the question and the two preceding lines, `Options:` and
-  `Recommendation:`, to a person. Record the answer and call the same skill again.
+  `Recommendation:`, to a person. Record the answer and call the same skill again. After design
+  approval, `implement-issue` answers a `build-issue` `decision needed` itself, by the nearest
+  settled rule, as an `(implementer)` answer.
 - `blocked: <reason>` stops that chain. Report the reason. If you're routing an initial request,
   pass a blocked readiness line to `triage-request` as `readiness` so it can route missing specs
   or reproduction work.
@@ -221,6 +223,8 @@ Generate a formal model of this design? -> no (Sam)
 ```
 
 The last answer for a question holds. A `(provisional)` answer lasts only until a person answers.
+An `(implementer)` answer is the implementer's own choice after design approval. It settles a
+finding or a build question, but never replaces a person's answer or stands in for a person's go-ahead.
 When reading published Markdown, skills unwrap one outer code fence and ignore backslashes before
 punctuation. Other nonblank lines that don't match the format yield `blocked: decisions is malformed`.
 
@@ -228,9 +232,10 @@ punctuation. Other nonblank lines that don't match the format yield `blocked: de
 
 Route on scripted results, observed E2E failures and `Outcome:` from the review ledger.
 `accepted` allows the draft after successful checks and scenarios. `revision needed` returns
-findings to the implementer. `decision needed` sends the flagged question to a person if a
-cycle remains. Prefix each settled question with its finding ID and pass that answer in
-`decisions`. Unavailable required evidence alone allows a draft with the risk and reasons shown.
+findings to the implementer. So does `decision needed`: after design approval, `address-findings`
+decides each flagged choice by the nearest settled criterion, ADR or standard and records it as
+`F<n>: <question> -> <choice>, per <rule> (implementer)` in the finding's reason. Add those lines to
+`decisions`; the PR lists them as decisions of the change. Unavailable required evidence alone allows a draft with the risk and reasons shown.
 
 For each cycle, reserve its number before authorizing edits. Run `address-findings` on the last
 ledger with a fresh output path, passing decisions. Commit the fixes, run scripted verification

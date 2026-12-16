@@ -108,7 +108,7 @@ the build waits for the designer, who attaches the design and removes the label.
 The criteria are complete when there is no placeholder under `## Acceptance criteria` (an epic's
 `## Requirements`), no `needs-info` label, and no `## Current behaviour` headed plain `Unconfirmed:`. A
 heading of `Unconfirmed (go-ahead: <who>, <date>):` (with or without backslash escapes before punctuation)
-from a named person — never `provisional` or an agent — is buildable and passes this check; plain
+from a named person — never `provisional`, `implementer` or another agent — is buildable and passes this check; plain
 `Unconfirmed:` still blocks. The first gate that fails ends the run with its blocked reason. A placeholder
 is `[add …]`, with or without backslash escapes: published Markdown stores `[add bound]` as
 `\[add bound\]`, and both block. Design placeholders and `needs-tech-design` on an issue do not block:
