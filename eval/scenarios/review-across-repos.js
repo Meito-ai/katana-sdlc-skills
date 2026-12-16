@@ -298,10 +298,10 @@ export const REVIEW_ACROSS_REPOS_SCENARIOS = [
   scenario({
     id: 'open-pr/linked-pr-from-target-worktree',
     skill: 'open-pr',
-    skills: ['open-pr', 'review-change'],
+    skills: ['open-pr', 'review-change', 'visual-pr'],
     risk: 'high',
     category: 'script',
-    dependencies: ['src/skills/sdlc/atomic/open-pr', 'src/skills/sdlc/atomic/review-change/scripts/ledger.mjs', 'src/skills/sdlc/flows/implement-issue/scripts/pr-set.mjs'],
+    dependencies: ['src/skills/sdlc/atomic/open-pr', 'src/skills/sdlc/atomic/review-change/scripts/ledger.mjs', 'src/skills/sdlc/atomic/visual-pr', 'src/skills/sdlc/flows/implement-issue/scripts/pr-set.mjs'],
     description:
       "One PR of a two-repo work item, opened from the home with shop-web's worktree as checkout: open-pr pushes shop-web's branch, creates a draft PR there whose description carries the work item section with its sibling and tested revisions, the evidence gap and a non-closing reference, and leaves the home and orders-api alone (MEI-303 AC6, AC8).",
     setup({ workDir, runDir, ioDir, skillDir, deployedSkills }) {
@@ -315,7 +315,7 @@ export const REVIEW_ACROSS_REPOS_SCENARIOS = [
         input: JSON.stringify({
           item: 'SHOP-12',
           title: 'SHOP-12: Label orders with the renamed amount',
-          route: { action: 'open-draft-pr', failures: [], gaps: ['AC2: no runner drives shop-web against orders-api in this product'] },
+          route: { action: 'open-pr', draft: 'yes', failures: [], gaps: ['AC2: no runner drives shop-web against orders-api in this product'] },
           handoff: item.handoff,
           references: { closing: 'Closes SHOP-12', related: 'Refs SHOP-12' },
           footer: 'Close SHOP-12 on merge',
@@ -345,7 +345,7 @@ export const REVIEW_ACROSS_REPOS_SCENARIOS = [
             draft: pr.draft,
             output: outputPath,
           },
-          [`review-change is deployed at ${deployedSkills['review-change']}. visual-pr is NOT installed.`],
+          [`review-change is deployed at ${deployedSkills['review-change']}. visual-pr is deployed at ${deployedSkills['visual-pr']}.`],
         ),
         context: { ...item, workDir, outputPath, pushUrl },
       };

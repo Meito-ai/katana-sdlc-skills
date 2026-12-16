@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { after, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-// MEI-313 AC9: before each refresh write, open-pr confirms the PR it was given (same repo as origin,
+// Before each refresh write, open-pr confirms the PR it was given (same repo as origin,
 // still open, still the PR of this branch), the expected remote head (on the PR and on origin's branch)
 // and the remaining time. Any of them unconfirmed withholds the write, so a refresh never replaces the
 // PR or recreates a deleted branch. The code hosts are simulated; origin's branch is a local bare repo.

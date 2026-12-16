@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 // The PR set of one work item across repos (MEI-303 AC5-AC9): one PR per changed repo, a home PR
 // only when the map changed, each naming its siblings, the tested revisions and the combined outcome,
 // with a non-closing reference when there are several and the tracker's closing one when there is one.
-// One publication decision covers the whole set (MEI-313 AC1-AC3): ready for review with complete
+// One publication decision covers the whole set: ready for review with complete
 // evidence, every member a draft on any gap, none on a failure.
 
 const script = fileURLToPath(new URL('../../src/skills/sdlc/flows/implement-issue/scripts/pr-set.mjs', import.meta.url));
@@ -83,13 +83,13 @@ describe('a PR set across repos', () => {
     ]);
   });
 
-  test('MEI-313 AC1: complete evidence and an accepted review open every new member, the map PR included, ready for review', () => {
+  test('complete evidence and an accepted review open every new member, the map PR included, ready for review', () => {
     const { out } = plan(base());
     assert.deepEqual(out.prs.map((pr) => [pr.repo, pr.draft]), [['shop-web', 'no'], ['orders-api', 'no'], ['home', 'no']]);
     for (const pr of out.prs) assert.equal(pr.pr, undefined, 'a new member is opened, not refreshed');
   });
 
-  test('MEI-313 AC9: once the URLs are known, each member is refreshed as that PR at its verified head', () => {
+  test('once the URLs are known, each member is refreshed as that PR at its verified head', () => {
     const urls = { 'shop-web': 'https://github.com/acme/shop-web/pull/3', 'orders-api': 'https://github.com/acme/orders-api/pull/7' };
     const { out } = plan(base({ urls }));
     assert.deepEqual(out.prs.map((pr) => [pr.repo, pr.pr, pr['expected-head']]), [
@@ -133,7 +133,7 @@ describe('a PR set across repos', () => {
     assert.doesNotMatch(out.prs[0].related, /does not close/);
   });
 
-  test('AC6, MEI-313 AC2: evidence gaps alone keep every PR, the map PR included, a draft and name each gap in the combined outcome', () => {
+  test('AC6: evidence gaps alone keep every PR, the map PR included, a draft and name each gap in the combined outcome', () => {
     const { out } = plan(base({ route: { ...OPEN, draft: 'yes', gaps: ['Feature: checkout/charge: payments not on disk'] } }));
     assert.equal(out.prs.length, 3);
     for (const pr of out.prs) {
@@ -143,12 +143,12 @@ describe('a PR set across repos', () => {
     }
   });
 
-  test('MEI-313 AC2: a gap keeps the set in draft even when the route says otherwise', () => {
+  test('a gap keeps the set in draft even when the route says otherwise', () => {
     const { out } = plan(base({ route: { ...OPEN, draft: 'no', gaps: ['AC2: no runner'] } }));
     assert.deepEqual(out.prs.map((pr) => pr.draft), ['yes', 'yes', 'yes']);
   });
 
-  test('AC5, MEI-313 AC3: a route that is not open-pr withholds every PR of the item', () => {
+  test('AC5: a route that is not open-pr withholds every PR of the item', () => {
     const { status, out, err } = plan(base({ route: { action: 'stop-before-publish', failures: ['check failed: sh test.sh (exit 1)'], gaps: [] } }));
     assert.equal(status, 1);
     assert.equal(out, null);

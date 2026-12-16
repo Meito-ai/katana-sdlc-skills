@@ -809,7 +809,7 @@ describe('setup-katana-skills table, moved paths and transitive picks', () => {
     assert.deepEqual(findMissingTransitivePicks(requirements, pickGraph), []);
   });
 
-  test('MEI-313 AC4, AC5: implement-issue and open-pr require visual-pr on GitHub, and setup brings it only there', () => {
+  test('implement-issue and open-pr require visual-pr on GitHub, and setup brings it only there', () => {
     const known = new Set(SKILLS_BY_NAME.keys());
     for (const name of ['implement-issue', 'open-pr']) {
       const skillMd = readFileSync(join(SKILLS_BY_NAME.get(name).dir, 'SKILL.md'), 'utf8');

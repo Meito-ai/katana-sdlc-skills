@@ -151,7 +151,7 @@ test('MEI-291 AC4: a mapped feature fail routes through fix cycles and stops bef
   assert.ok(rMutationFail.failures.some((f) => /mutation run failed/.test(f)));
 });
 
-test('MEI-313 AC1-AC3: one publication decision: ready for review only with complete evidence and an accepted review, withheld on any failure', (t) => {
+test('one publication decision: ready for review only with complete evidence and an accepted review, withheld on any failure', (t) => {
   const run = mkdtempSync(join(tmpdir(), 'katana-publish-'));
   t.after(() => rmSync(run, { recursive: true, force: true }));
   const read = (...args) => {
