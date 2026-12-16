@@ -66,8 +66,7 @@ Ends with exactly one result on the last line of its reply.
   decision needed: Generate a formal model of this design? <the invariant, its enforcing mechanism, and what tests leave uncertain>
   ```
 
-  The caller adds the answer to `decisions` and runs the skill again. The modelling tool is `tool`, else
-  TLA+.
+  The caller adds the answer to `decisions` and runs the skill again.
 - `blocked`: `blocked: <reason>`:
   - `missing <input>`: a required input is absent or unreadable.
   - `missing model`: the model answer is `yes` and no `model` directory was passed.
@@ -115,7 +114,7 @@ pattern. Otherwise draft a single design with no fan-out and omit `## Alternativ
    launch a **fourth fresh sub-agent in parallel**:
    - **Weakest integration strength across boundaries**: contract-level seams / ports and adapters per
      [coupling.md](coupling.md).
-3. **No sub-agents available**: draft the same alternatives sequentially in your own context.
+3. **No sub-agents available**: draft those three or four alternatives, one per constraint, sequentially in your own context.
 4. Synthesize them in `## Alternatives`: each alternative's interface sketch and trade-offs, a comparison
    covering **depth**, **locality**, **seam placement** and **coupling**, and a recommendation.
 5. Build the rest of the draft from the recommended alternative (or a clear hybrid) and list the choice

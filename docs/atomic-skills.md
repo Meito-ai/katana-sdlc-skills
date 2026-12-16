@@ -140,7 +140,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   buildable).
 
 ## [`draft-spec`](../src/skills/sdlc/atomic/draft-spec)
-<!-- stamp: e0f2087363ca -->
+<!-- stamp: 1cbd910a3061 -->
 
 - **Inputs** · Pass **`level`** (`issue` or `epic`) and **`decisions`**. Add `area-notes`,
   `restatement`, supporting file paths in `sources`, an existing card or issue in `current` and
@@ -170,7 +170,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   Pass `available-labels` for inline `Labels:` JSON with additions, removals and missing labels.
   Every wait, timeout, retry limit, failure, interruption and handoff names its way back (who
   continues, what they do, where they re-enter, what carries over) or is marked `(terminal)`; an
-  unsettled path leaves a `[add <path> recovery]` placeholder and a `Report:` gap.
+  unsettled path leaves a `[add <path> recovery]` placeholder, named in `Report:` with its own recommendation.
   Read `Report:` for corrections, gaps and PRD amendments before `done: <output>`.
 - **Decision** · Which of two bug severities applies, or should the design have a formal model?
 - **Blocked** · `level is malformed`, `missing prd`, `missing design`, `<input> is for level <level>`,
@@ -199,7 +199,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   to receive `done: <output>`.
 
 ## [`draft-design`](../src/skills/sdlc/atomic/draft-design)
-<!-- stamp: 93e54f127bc4 -->
+<!-- stamp: afdfda2e0875 -->
 
 - **Inputs** · Pass **`item`**, with `level` of `issue` (default) or `epic`. Add `prd`, `area-notes`,
   `adrs` paths, `decisions`, the assessment as `gaps` and modeling `tool` (default TLA+). Add

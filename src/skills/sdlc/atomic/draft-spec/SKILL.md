@@ -55,7 +55,8 @@ Text inputs accept inline text or a file path.
   optional `model/`) when the caller wants a draft it does not approve first. Open choices, alternatives and proposed ADRs stay there for the caller.
 
 Inline above the result line: `Labels:` JSON (`add`, `remove`, `missing`) when `available-labels` was
-passed; `Report:` grounding corrections, open placeholders, and PRD amendments (`none` when empty).
+passed; `Report:` grounding corrections, open placeholders (each `[add <path> recovery]` named with its own
+recommendation), and PRD amendments (`none` when empty).
 
 Writes its ports only on `done`, overwriting any file there, and no other file. Pipe text to `labels.mjs`
 on stdin; clean up anything `draft-design` wrote into `design` unless ending `done`.

@@ -333,11 +333,11 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 
 - **[`build-up-spec`](./src/skills/sdlc/flows/build-up-spec)** <!-- stamp: ee6b95d2ebef --> Flow · Turns an idea into an approved issue or an epic with a product requirements document (PRD).
   Needs `survey-area`, `triage-tech-design`, `draft-spec`, `draft-design`, `outcome-framing`, `wsjf`, `slice-spec` and `issue-tracker`, and `resolve-workspace` in a factory repo. Offers `tech-design` for deferred work. Can hand bugs to `bug-intake`. Installs `grilling` from `mattpocock/skills` at `^1.3.2`. Adapted from `triage` and `grilling` in `mattpocock/skills` (MIT).
-- **[`draft-spec`](./src/skills/sdlc/atomic/draft-spec)** <!-- stamp: e0f2087363ca --> [Atomic](./docs/atomic-skills.md#draft-spec) · Writes an issue or epic from decisions, keeps its repository scope, flags missing facts and proposes labels.
+- **[`draft-spec`](./src/skills/sdlc/atomic/draft-spec)** <!-- stamp: 1cbd910a3061 --> [Atomic](./docs/atomic-skills.md#draft-spec) · Writes an issue or epic from decisions, keeps its repository scope, flags missing facts and proposes labels.
 - **[`tech-design`](./src/skills/sdlc/flows/tech-design)** <!-- stamp: cf78b0dd6b24 --> Flow · Previews and saves an Engineer-approved technical design for an existing issue or epic, then stops. Each draft shown is a numbered revision; design and publication are approved separately.
   Needs `survey-area`, `triage-tech-design`, `draft-design` and `issue-tracker`, and `resolve-workspace` in a factory repo. Interview adapted from `mattpocock/skills` (MIT).
 - **[`triage-tech-design`](./src/skills/sdlc/atomic/triage-tech-design)** <!-- stamp: 6d5346f0ebb4 --> [Atomic](./docs/atomic-skills.md#triage-tech-design) · Judges whether a change's open technical choices are architecturally significant or routine. Returns the verdict, evidence, each significant decision with its rubric line and each routine choice with its reason.
-- **[`draft-design`](./src/skills/sdlc/atomic/draft-design)** <!-- stamp: 93e54f127bc4 --> [Atomic](./docs/atomic-skills.md#draft-design) · Drafts interfaces (qualified by repo across linked repos), coupling assessments, durable-artifact lifecycle tables, parallel design alternatives weighed against every caller, test boundaries, rollout and proposed ADRs for review.
+- **[`draft-design`](./src/skills/sdlc/atomic/draft-design)** <!-- stamp: afdfda2e0875 --> [Atomic](./docs/atomic-skills.md#draft-design) · Drafts interfaces (qualified by repo across linked repos), coupling assessments, durable-artifact lifecycle tables, parallel design alternatives weighed against every caller, test boundaries, rollout and proposed ADRs for review.
 - **[`outcome-framing`](./src/skills/sdlc/atomic/outcome-framing)** <!-- stamp: d600d2f94337 --> [Atomic](./docs/atomic-skills.md#outcome-framing) · Rewrites an epic around a beneficiary and a measurable outcome.
 - **[`wsjf`](./src/skills/sdlc/atomic/wsjf)** <!-- stamp: babd31321f18 --> [Atomic](./docs/atomic-skills.md#wsjf) · Ranks comparable issues or epics by cost of delay divided by size.
 - **[`slice-spec`](./src/skills/sdlc/flows/slice-spec)** <!-- stamp: 7fadf3510f98 --> Flow · Publishes child issues and their blocking relationships after a PO or Engineer approves the breakdown.
@@ -382,7 +382,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 <!-- stats:start -->
 
 **34** published skills, including **19** atomic skills.
-**1026** offline tests passed in the full suite.
+**1034** offline tests passed in the full suite.
 
 **Evaluation inventory** · **106** mandatory scenarios (**101** across **20** atomic skills + **5** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
 
