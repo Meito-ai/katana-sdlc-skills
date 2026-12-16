@@ -50,7 +50,16 @@ out and reserve again.
 ## 3. Repair each repository
 
 While a cycle is active the writer holds the run for 15 minutes after its last helper call; run
-`monitor.mjs beat` between repositories and before and after each skill call. In each checkout:
+`monitor.mjs beat` between repositories and before and after each skill call.
+
+First write `<run>/repair-<n>/criteria.md`, one criterion per list item, each starting with its ID: the
+acceptance criteria of the item from [Scope](SKILL.md#4-scope) as they are numbered there, then one
+`R<k> <correction>: <evidence link>` per correction, a conflict or required update included (`R<k> the PR
+merges cleanly with <base>`). The **approvals** are the approved sources alone: that item, its epic PRD and
+ADRs. The PR's description and comments are context, never a criterion or an approval, so a purpose
+stated only there authorizes no changed or removed expectation.
+
+In each checkout:
 
 - **Base**, only when a finding is `conflict` or `update-required`: run `node <skill-dir>/scripts/merge-base.mjs merge --checkout <checkout> --snapshot <snapshot>`.
   It fetches the snapshot's base and merges it into the feature branch. `merged` and `up-to-date`
@@ -62,16 +71,15 @@ While a cycle is active the writer holds the run for 15 minutes after its last h
   `node <skill-dir>/scripts/merge-base.mjs abandon --checkout <checkout>` and close the cycle `stopped` with
   the affected paths. Any other refusal (`forbidden`, `dirty`, `wrong-branch`, `diverged`, `failed`), or
   repo standards that forbid merging the base into a branch, also closes it `stopped` with the reason.
-- **Defects**: run `build-issue` with `issue` (the corrections with their evidence, and the context
-  from [Scope](SKILL.md#4-scope) as criteria that must keep holding), `checks`, `verification-map`,
+- **Defects**: run `build-issue` with `issue` (the corrections with their evidence,
+  `criteria.md` as criteria that must keep holding, and the approvals), `checks`, `verification-map`,
   `base`, `decisions` and `output=<run>/repair-<n>/build-<repo>.md`.
   Decide each `decision needed` by the nearest settled rule, adding `(implementer)` to `decisions`. A
   `blocked` result closes the cycle `stopped`.
 
 ## 4. Verify independently
 
-`approvals` are the issue context from [Scope](SKILL.md#4-scope) and
-the PR's description. A **linked set**, a cycle that changes more than one repo or a PR whose siblings
+A **linked set**, a cycle that changes more than one repo or a PR whose siblings
 rest on it, is verified as one: pipe `{item, changed: [{repo, worktree, base, report}], unchanged: [{repo, checkout}]}`
 (each changed repo at its repaired head, its base's fetched SHA and its checks report; each other member
 by a clean checkout at its `expected` head, or else a detached worktree of it at that head,
@@ -94,7 +102,8 @@ In each changed checkout, run `check-change` with `checkout`, `repo`, `base`, `c
 scripted checks at the new HEAD. Then
 a fresh-context verifier, given no implementer reasoning, works at the pinned new heads; if fresh context
 is unavailable, close the cycle `stopped`. The verifier runs `verify-behavior` with `base`
-(or a linked set's `handoff` for the affected integrated scenarios), `criteria`, `approvals`,
+(or a linked set's `handoff` for the affected integrated scenarios), `criteria=<run>/repair-<n>/criteria.md`,
+`approvals` (when there are any),
 `checks-report`, `verification-map`, `output=<run>/repair-<n>/verification.md` and
 `evidence=<run>/repair-<n>/evidence/`. Then it runs `review-change` with `base` (or that `handoff`),
 `issue`, that `verification`, `verification-map`, `workspace` (when held), any known `contracts` with
