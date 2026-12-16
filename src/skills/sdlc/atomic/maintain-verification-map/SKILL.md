@@ -111,9 +111,10 @@ the selected surfaces. Configuration, tests and internal refactors are not journ
 ### 5. Live pass
 
 Call `verify-change` with `mode=features-only`, `verification-map=<pack.rel>`, `features` set to the
-in-scope feature IDs, and a fresh `output` and `evidence` under `$TMPDIR`. Follow its steps in full,
-scripts included: a hand-written report is no live pass. A case that passes only with steps other than
-the pack's is drift. Then check its report:
+in-scope feature IDs, and a fresh `output` and `evidence` under `$TMPDIR`. Follow its steps in full:
+its `feature-plan.mjs plan`, driving every case, then `confirm`. A report written without them is no
+live pass. A case that fails on the pack's steps is driven again with steps that match the current
+source: passing only then makes it drift, not a regression. Then check its report:
 
 ```bash
 node <skill-dir>/scripts/audit-plan.mjs coverage --report <live report> --commit <head> --pack <pack.rel> [--surfaces <list>] [--participants <lines>]
@@ -152,9 +153,9 @@ Skip this step when nothing is repairable and no journey is unmapped. Otherwise:
    `node <skill-dir>/scripts/audit-plan.mjs scope --head <head> --candidate <sha> --pack <pack.rel>`.
 4. Run `node <skill-dir>/scripts/check-pack-index.mjs <worktree>/<pack.rel>`; fix findings in the
    candidate (amend it) until it prints nothing.
-5. Recheck live: call `verify-change` again as in step 5, from the worktree, preflight script first,
-   over every in-scope feature of the candidate's pack, new ones included, with a fresh `output` and
-   `evidence`. Its preflight pins the candidate SHA, which `land` requires as the proof's `Commit:`.
+5. Recheck live: run `verify-change` again in full as in step 5, from the worktree, over every
+   in-scope feature of the candidate's pack, new ones included, with a fresh `output` and `evidence`.
+   Its `plan` pins the candidate SHA, which `land` requires as the proof's `Commit:`.
 6. From the original checkout, land it:
 
    ```bash
