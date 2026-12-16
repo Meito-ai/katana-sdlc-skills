@@ -10,8 +10,8 @@ metadata:
 # Setup katana skills
 
 Install the katana skills the user picks and **wire** each one into this repo: the always-on rules an
-agent must see every session, plus the repo-specific facts a skill defers to the host repo for. A skill
-that is installed but not wired is dead weight; wiring is the point.
+agent must see every session, plus the repo-specific facts a skill defers to the host repo for. An installed
+skill left unwired is dead weight.
 
 Keep the footprint minimal: setup writes `apm.yml` and one marker-delimited block in `AGENTS.md` (and
 in `CLAUDE.md` when that file does not reference `AGENTS.md`), plus, each only when the user wants it:

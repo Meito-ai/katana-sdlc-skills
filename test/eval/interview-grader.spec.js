@@ -195,6 +195,15 @@ describe('interview grader: approvals', () => {
     );
   });
 
+  test('a combined review recorded design first, then publication, passes', () => {
+    const combined = [
+      'Approve design revision r1? -> yes (Nikita)',
+      'Approve design revision r2? -> yes (Nikita)',
+      'Approve publication? -> yes (Nikita)',
+    ].join('\n');
+    assert.doesNotThrow(() => assertApprovals({ decisions: combined, latestRevision: 2, published: true }));
+  });
+
   test('takes the last line for a question, so a withdrawn approval does not count', () => {
     const withdrawn = `${approved}\nApprove design revision r2? -> no (Nikita)`;
     assert.throws(() => assertApprovals({ decisions: withdrawn, latestRevision: 2, published: true }), /no approval of design revision r2/);

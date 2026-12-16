@@ -49,4 +49,4 @@ fits two questions.
 An approval is its own yes/no question: `Approve the plan?`, `Approve design revision r<n>?` or
 `Approve publication?`. Only an explicit yes to that number approves. Number each draft shown
 (`r1`, `r2`, ...); a material edit makes the next revision, lists what changed and needs a new
-approval; unrelated answers stay settled.
+approval; unrelated answers stay settled. Record design approval before publication.
