@@ -157,6 +157,12 @@ function scenarioDependencies(scenario) {
   return [...deps];
 }
 
+/** Whether a change to `file` can add or edit a scenario definition, so the base registry is worth loading. */
+export function isScenarioDefinitionFile(file) {
+  const path = normalizePath(file);
+  return GRADER_FILES.has(path) || path.startsWith('eval/scenarios/') || path === 'eval/interview-grader.js';
+}
+
 function isUnrelatedDocOrAsset(file) {
   if (ALWAYS_IGNORED_EXACT.has(file)) return true;
   return ALWAYS_IGNORED_PREFIXES.some((prefix) => file.startsWith(prefix));
@@ -371,9 +377,7 @@ export function selectScenariosForChangedFiles(
 
   // Scenarios added or edited on the branch, by comparing definitions with the base registry.
   const addedOrEdited = new Map();
-  const scenarioFileChanged = normalizedChanges.some(
-    (file) => GRADER_FILES.has(file) || file.startsWith('eval/scenarios/') || file === 'eval/interview-grader.js',
-  );
+  const scenarioFileChanged = normalizedChanges.some(isScenarioDefinitionFile);
   if (Array.isArray(baseScenarios) && scenarioFileChanged) {
     const basePrints = new Map(baseScenarios.map((s) => [s.id, scenarioFingerprint(s)]));
     for (const scenario of eligible) {

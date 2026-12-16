@@ -15,6 +15,7 @@ import {
 } from './runner.js';
 import { filterScenarios, SCENARIOS } from './scenarios.js';
 import {
+  isScenarioDefinitionFile,
   loadScenariosAt,
   selectionScope,
   selectScenariosForChangedFiles as selectWithReasons,
@@ -367,7 +368,7 @@ export async function main(
       stderr(`${error.message}\n`);
       return 1;
     }
-    const scenarioFileChanged = changedFiles.some((file) => file.startsWith('eval/'));
+    const scenarioFileChanged = changedFiles.some(isScenarioDefinitionFile);
     const baseScenarios = scenarioFileChanged ? await loadScenariosAt(repoRoot, options.changedSince) : undefined;
     const analysis = selectWithReasons(pool, changedFiles, {
       repoRoot,
