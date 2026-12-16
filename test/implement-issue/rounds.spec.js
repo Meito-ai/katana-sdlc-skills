@@ -380,6 +380,13 @@ describe('route: preliminary and reconciled ledgers', () => {
     assert.match(res.stderr, new RegExp(`ledger is preliminary at ${sha}: reconcile the final evidence first`));
   });
 
+  test('route refuses a ledger with an empty Preliminary stamp, as ledger.mjs and open-pr do', (t) => {
+    const text = renderLedger([nit]).replace(/^(Outcome: .*)$/m, '$1\n\nPreliminary:');
+    const res = routeWith(t, checksReport(), text);
+    assert.notEqual(res.status, 0);
+    assert.match(res.stderr, /ledger is preliminary/);
+  });
+
   const cases = [
     ['an evidence failure', evidence(['| AC1 | fail | export shows 2 rows, expected 3 · commit x |']), [nit], 'fix-cycle'],
     ['an open blocker', evidence(['| AC1 | evidence | `<run>/evidence-0/AC1.txt` |']), [open], 'fix-cycle'],

@@ -152,8 +152,9 @@ function ledgerOutcomeFrom(text) {
   const firstBlock = text.search(/^## /m);
   const preamble = firstBlock === -1 ? text : text.slice(0, firstBlock);
   // A review that overlapped runtime verification is preliminary until it reconciles the final evidence.
-  const preliminary = /^Preliminary:[ \t]*(\S+)/m.exec(preamble)?.[1];
-  if (preliminary) throw new Error(`ledger is preliminary at ${preliminary}: reconcile the final evidence first`);
+  // Any Preliminary line refuses, even an empty one, as ledger.mjs readPreliminary and open-pr do.
+  const preliminary = /^Preliminary:[ \t]*(.*?)[ \t]*$/m.exec(preamble);
+  if (preliminary) throw new Error(`ledger is preliminary at ${preliminary[1] || 'no commit'}: reconcile the final evidence first`);
   const match = /^Outcome:[ \t]*(accepted|revision needed|decision needed)[ \t]*$/m.exec(preamble);
   if (!match) throw new Error('ledger has no valid Outcome line');
   return match[1];

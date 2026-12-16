@@ -15,7 +15,8 @@ home checkout at the handoff's map candidate.
 - **3. Review.** Reviewers judge the diff and the scripted results. A claim that needs a runtime
   observation (a criterion's observed behavior, a map journey, a contract seen running) waits: record it
   in coverage as `evidence-dependent: <what it needs>` and confirm nothing on it yet.
-- **6. Ledger.** Render with `--preliminary <pin>` and write the ledger to `output`. No caller routes or
+- **6. Ledger.** Render with `--preliminary <pin>` and write the ledger to `output`, then self-check it
+  with `ledger.mjs parse --input <output> --preliminary <pin>` until it parses. No caller routes or
   publishes it: `ledger.mjs parse` refuses it without the matching `--preliminary`.
 - **7. Report.** Label the coverage preliminary and list every evidence-dependent item.
 

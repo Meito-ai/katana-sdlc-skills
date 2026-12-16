@@ -83,6 +83,8 @@ describe('MEI-327: review overlaps runtime verification without approving early'
     assert.match(flat(preliminary), /Render with `--preliminary <pin>`/);
     assert.match(flat(preliminary), /the ledger reviewed another commit, or the pin moved\) ends `blocked: malformed ledger`/);
     assert.match(openPr, /`blocked: preliminary ledger`/);
+    assert.match(openPr, /ledger\.mjs parse --input <ledger>`, where `<review-change dir>` is where `review-change` is deployed; a refused preliminary ledger ends `blocked: preliminary ledger`/);
+    assert.match(flat(preliminary), /self-check it with `ledger\.mjs parse --input <output> --preliminary <pin>` until it parses/);
     assert.match(publish, /On the overlapped \[schedule\]\(\.\.\/fix-rounds\.md#schedule\), the preliminary review takes `verification=<run>\/handoff-<n>\.md`/);
   });
 
