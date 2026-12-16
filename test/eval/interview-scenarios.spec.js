@@ -42,6 +42,8 @@ describe('MEI-311 scenarios are registered with their dependencies', () => {
 });
 
 describe('draft-spec recovery graders', () => {
+  const REPORTED = 'Labels: {}\nReport: open placeholder [add late-conflict recovery]: recommend reusing the verified build and repairing only the conflict.\ndone: issue.md';
+
   test('late re-entry: a way back after a later conflict passes; a recovery-blind draft fails for that reason', () => {
     const good = issue(
       [
@@ -49,27 +51,39 @@ describe('draft-spec recovery graders', () => {
         '- [ ] AC2. When a merge conflict appears after the PR was handed off, the repair command shall let any person re-enter from that PR and repair only the conflict, reusing the verified build.',
       ].join('\n'),
     );
-    assert.doesNotThrow(() => gradeLateReentry(good));
-    assert.throws(() => gradeLateReentry(RECOVERY_BLIND), /never covers a conflict that appears after a successful handoff/);
+    assert.doesNotThrow(() => gradeLateReentry(good, 'done: issue.md'));
+    assert.throws(() => gradeLateReentry(RECOVERY_BLIND, 'done: issue.md'), /never covers a conflict that appears after a successful handoff/);
   });
 
-  test('late re-entry: an unsettled path left as a recovery placeholder passes', () => {
+  test('late re-entry: restating the settled decision without what carries over fails', () => {
+    const transcribed = issue('- [ ] AC1. When a merge conflict appears after the PR was handed off, a person shall start the repair from that PR.');
+    assert.throws(() => gradeLateReentry(transcribed, 'done: issue.md'), /what a later repair carries over/);
+  });
+
+  test('late re-entry: an open path needs its placeholder reported with a recommendation', () => {
     const placeholder = issue(
-      '- [ ] AC1. When a conflict appears after the handoff, [add late-conflict recovery] shall let a person re-enter.',
+      '- [ ] AC1. When a conflict appears after the handoff, a person shall repair it from the PR; [add late-conflict recovery] for what a later repair keeps.',
     );
-    assert.doesNotThrow(() => gradeLateReentry(placeholder));
+    assert.doesNotThrow(() => gradeLateReentry(placeholder, REPORTED));
+    assert.throws(() => gradeLateReentry(placeholder, 'Report: none\ndone: issue.md'), /missing from Report:/);
+    assert.throws(
+      () => gradeLateReentry(placeholder, 'Report: open placeholder [add late-conflict recovery].\ndone: issue.md'),
+      /no recommendation/,
+    );
   });
 
-  test("external intervention: protecting a contributor's work, resuming and revalidating are each required", () => {
+  test("external intervention: protecting a contributor's work, resuming without the original session and revalidating are each required", () => {
     const good = issue(
       [
         '- [ ] AC1. If another contributor pushes to the branch during repair, then the repair loop shall stop and keep their commits.',
-        '- [ ] AC2. When a contributor push stops the repair, a person shall resume it from the PR.',
+        '- [ ] AC2. When a contributor push stops the repair, any person shall resume it from the PR.',
         '- [ ] AC3. When the PR has a new head, the agent shall rerun the checks and verification evidence before marking it ready.',
       ].join('\n'),
     );
-    assert.doesNotThrow(() => gradeExternalIntervention(good));
-    assert.throws(() => gradeExternalIntervention(RECOVERY_BLIND), /contributor's change/);
+    assert.doesNotThrow(() => gradeExternalIntervention(good, 'done: issue.md'));
+    assert.throws(() => gradeExternalIntervention(RECOVERY_BLIND, 'done: issue.md'), /contributor's change/);
+    const sessionBound = good.replace('any person shall resume it from the PR', 'the original session shall resume it');
+    assert.throws(() => gradeExternalIntervention(sessionBound, 'done: issue.md'), /without the original session/);
   });
 
   test('exhausted budget: retry, resume and fresh request each need their own budget rule', () => {
@@ -80,9 +94,20 @@ describe('draft-spec recovery graders', () => {
         '- [ ] AC3. When a person makes a fresh explicit repair request, it shall get a new budget of three cycles.',
       ].join('\n'),
     );
-    assert.doesNotThrow(() => gradeExhaustedBudget(good));
+    assert.doesNotThrow(() => gradeExhaustedBudget(good, 'done: issue.md'));
     const conflated = good.replace(/- \[ \] AC3[^\n]*\n/, '');
-    assert.throws(() => gradeExhaustedBudget(conflated), /fresh explicit request/);
+    assert.throws(() => gradeExhaustedBudget(conflated, 'done: issue.md'), /fresh explicit request/);
+  });
+
+  test('exhausted budget: a retry that merely mentions the limit does not settle it', () => {
+    const vague = issue(
+      [
+        '- [ ] AC1. Automatic retries shall run up to the cycle limit.',
+        '- [ ] AC2. When a person resumes a stopped repair, it shall spend the remaining cycles of the same budget.',
+        '- [ ] AC3. When a person makes a fresh explicit repair request, it shall get a new budget of three cycles.',
+      ].join('\n'),
+    );
+    assert.throws(() => gradeExhaustedBudget(vague, 'done: issue.md'), /cannot reset the limit/);
   });
 });
 

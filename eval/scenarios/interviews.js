@@ -85,49 +85,62 @@ const sectionBody = (markdown, heading) => {
 };
 const linesOf = (text) => String(text).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 
-/** A criterion, out-of-scope line or recovery placeholder that covers one recovery path. */
+/** Criterion and out-of-scope lines of a draft. */
 function coveringLines(issue) {
-  return [
-    ...linesOf(sectionBody(issue, 'Acceptance criteria')),
-    ...linesOf(sectionBody(issue, 'Out of scope')),
-    ...linesOf(issue).filter((l) => /\[add [^\]]*recovery\]/i.test(l)),
-  ];
+  return [...linesOf(sectionBody(issue, 'Acceptance criteria')), ...linesOf(sectionBody(issue, 'Out of scope'))];
 }
 
-function assertPathCovered(issue, label, ...patterns) {
-  const hit = coveringLines(issue).find((line) => patterns.every((p) => p.test(line)));
-  assert.ok(hit, `the draft never covers ${label}: no criterion, out-of-scope line or [add … recovery] placeholder matches`);
-  return hit;
+const PLACEHOLDER = /\[add [^\]]*recovery\]/i;
+
+/** The `Report:` part of draft-spec's reply, up to its result line. */
+function reportOf(reply) {
+  const m = String(reply).match(/^Report:([\s\S]*?)(?=^done\b|(?![\s\S]))/m);
+  return m ? m[1] : '';
+}
+
+/**
+ * One recovery path is covered when a criterion or out-of-scope line names its `subject` and settles
+ * its `behaviour`, or, when no input settles it, an `[add <path> recovery]` placeholder names the
+ * subject and `Report:` recommends an answer. A draft that only restates settled decisions cannot
+ * pass a path the fixture leaves open.
+ */
+function assertPathCovered(issue, reply, label, subject, behaviour) {
+  const lines = [...coveringLines(issue), ...linesOf(issue).filter((l) => PLACEHOLDER.test(l))];
+  if (lines.some((l) => subject.test(l) && behaviour.test(l))) return;
+  const placeholder = lines.find((l) => subject.test(l) && PLACEHOLDER.test(l));
+  assert.ok(placeholder, `the draft never covers ${label}: no criterion, out-of-scope line or [add … recovery] placeholder settles it`);
+  const report = reportOf(reply);
+  assert.match(report, /recovery/i, `the [add … recovery] placeholder for ${label} is missing from Report:`);
+  assert.match(report, /recommend/i, `Report: gives no recommendation for ${label}`);
 }
 
 // ── draft-spec recovery graders (exported for the offline negative tests) ──────────────────────
 
-export function gradeLateReentry(issue) {
+const LATER = /(after|later|hour|once)[^.]*(hand-?off|handed|success|ready)/i;
+const CALLER_FREE = /\b(any|a|another) (person|engineer|user)\b|from the (PR|pull request)|without the original|new session|stored|durable/i;
+
+export function gradeLateReentry(issue, reply = '') {
   assert.match(issue, /^## Acceptance criteria$/m, 'the draft has no acceptance criteria');
+  assertPathCovered(issue, reply, 'a conflict that appears after a successful handoff', /conflict/i, LATER);
   assertPathCovered(
     issue,
-    'a conflict that appears after a successful handoff',
-    /conflict/i,
-    /(after|later|hour|once)[^.]*(hand-?off|handed|success|ready)|re-?enter|resum|rerun|way back|repair/i,
-  );
-  assertPathCovered(
-    issue,
-    'a way back that does not repeat the original implementation',
+    reply,
+    'what a later repair carries over instead of repeating the implementation',
     /conflict|later|re-?enter|resum|rerun|repair/i,
-    /without (re-?)?(implement|build|repeat|rerun(ning)? the)|only the (conflict|repair)|reuse|keeps? the (existing|original)|\[add [^\]]*recovery\]/i,
+    /without (re-?)?(implement|build|repeat|rerun(ning)? the)|reus(e|es|ing) the|keeps? the (existing|original|verified)|carr(y|ies) over/i,
   );
 }
 
-export function gradeExternalIntervention(issue) {
-  assertPathCovered(issue, "another contributor's change to the PR", /(contributor|another person|someone else|other (author|people)|push)/i, /(keep|preserv|never (overwrite|force|discard|rewrite)|protect)/i);
-  assertPathCovered(issue, 'how to resume after the intervention', /(contributor|push|intervention|new (head|commit|revision))/i, /(resum|re-?enter|continue|rerun|hand(s)? back|person)/i);
-  assertPathCovered(issue, 'revalidating evidence for the changed revision', /(revalidat|re-?verif|re-?run (the )?(checks|verification)|stale|new (head|revision|commit))/i, /(evidence|check|verif|ci)/i);
+export function gradeExternalIntervention(issue, reply = '') {
+  assertPathCovered(issue, reply, "another contributor's change to the PR", /(contributor|another person|someone else|other (author|people)|push)/i, /(keep|preserv|never (overwrite|force|discard|rewrite)|protect)/i);
+  assertPathCovered(issue, reply, 'how to resume after the intervention without the original session', /(contributor|push|intervention|new (head|commit|revision)|resum)/i, new RegExp(`(resum|re-?enter|continue|rerun)[^.]*(${CALLER_FREE.source})|(${CALLER_FREE.source})[^.]*(resum|re-?enter|continue|rerun)`, 'i'));
+  assertPathCovered(issue, reply, 'revalidating evidence for the changed revision', /(revalidat|re-?verif|re-?run|stale|new (head|revision|commit)|evidence)/i, /(revalidat|re-?verif|re-?run (the )?(checks|verification)|fresh (evidence|checks))/i);
 }
 
-export function gradeExhaustedBudget(issue) {
-  assertPathCovered(issue, 'automatic retries that cannot reset the limit', /(automatic|retr)/i, /(never|not|cannot|without) (reset|restart|exceed|extend)|at most|limit/i);
-  assertPathCovered(issue, 'the budget a resumed run spends', /resum/i, /(same|remaining|unspent|carries over|continues?)\b[^.]*(budget|cycles?|limit)|(budget|cycles?|limit)[^.]*(same|remaining|carr|continu)/i);
-  assertPathCovered(issue, 'the budget a fresh explicit request gets', /(fresh|explicit)\b[^.]*\b(request|run|invocation)/i, /(new|fresh|full|reset)[^.]*(budget|cycles?|limit)|(budget|cycles?|limit)[^.]*(new|fresh|reset)/i);
+export function gradeExhaustedBudget(issue, reply = '') {
+  assertPathCovered(issue, reply, 'automatic retries that cannot reset the limit', /(automatic|retr)/i, /(never|not|cannot|can't|without|does not|doesn't) (reset|restart|exceed|extend|raise|increase)|counts? (toward|against) the (same )?(limit|budget)/i);
+  assertPathCovered(issue, reply, 'the budget a resumed run spends', /resum/i, /(same|remaining|unspent|carries over|continues?)\b[^.]*(budget|cycles?|limit)|(budget|cycles?|limit)[^.]*(same|remaining|carr|continu)/i);
+  assertPathCovered(issue, reply, 'the budget a fresh explicit request gets', /(fresh|explicit|new)\b[^.]*\b(request|run|invocation)/i, /(new|fresh|full|reset)[^.]*(budget|cycles?|limit)|(budget|cycles?|limit)[^.]*(new|fresh|reset)/i);
 }
 
 // ── draft-design callers grader ────────────────────────────────────────────────────────────────
@@ -329,7 +342,7 @@ export const INTERVIEW_SCENARIOS = [
       decisions: [
         'How many automatic repair cycles should the agent attempt? -> B: Three cycles (Dana)',
         'Who marks the PR ready for review? -> the agent, once CI is green (Dana)',
-        'What happens when the flow has handed off the PR and a merge conflict appears later? -> any person can start the repair on that PR again; it repairs only the conflict and reuses the verified build (Dana)',
+        'Can a person repair a PR the flow handed off earlier? -> yes, starting from that PR (Dana)',
       ],
     },
     {
@@ -338,8 +351,7 @@ export const INTERVIEW_SCENARIOS = [
       what: "Another contributor changes the revision during repair: the draft protects their work, explains how to resume and revalidates affected evidence.",
       decisions: [
         'How many automatic repair cycles should the agent attempt? -> B: Three cycles (Dana)',
-        'What happens when another contributor pushes to the branch during repair? -> stop the automatic repair, keep their commits, report it and let a person resume (Dana)',
-        'Does a new head need fresh evidence? -> yes, rerun the checks and verification on the new head before marking ready (Dana)',
+        'What happens when another contributor pushes to the branch during repair? -> stop the automatic repair and keep their commits (Dana)',
       ],
     },
     {
@@ -350,7 +362,6 @@ export const INTERVIEW_SCENARIOS = [
         'How many automatic repair cycles should the agent attempt? -> B: Three cycles (Dana)',
         'Can automatic retries reset the cycle limit? -> no (Dana)',
         'What budget does a resumed run get? -> the cycles left in the same budget (Dana)',
-        'What budget does a fresh explicit repair request get? -> a new budget of three cycles (Dana)',
       ],
     },
   ].map(({ id, grade, what, decisions }) =>
@@ -378,7 +389,7 @@ export const INTERVIEW_SCENARIOS = [
       },
       verify({ reply, context }) {
         assertLastLineDone(reply, { outputPath: context.outputPath });
-        grade(readText(context.outputPath));
+        grade(readText(context.outputPath), reply);
       },
     }),
   ),
