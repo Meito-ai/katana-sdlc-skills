@@ -57,6 +57,13 @@ describe('interview grader: question format', () => {
     );
   });
 
+  test('rejects a recommendation without a reason', () => {
+    assert.throws(
+      () => assertQuestionFormat('❓ **Q1 — Pick?**\n\n* **A.** One\n* **B.** Two\n\n➡️ **B.**'),
+      /Q1 recommends B without a reason/,
+    );
+  });
+
   test('rejects two questions without a horizontal rule between them', () => {
     const glued = '❓ **Q1 — First?**\n\n➡️ **Yes.** a\n\n❓ **Q2 — Second?**\n\n➡️ **Yes.** b';
     assert.throws(() => assertQuestionFormat(glued), /horizontal rule/);

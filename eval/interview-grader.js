@@ -32,7 +32,9 @@ export function parseRounds(text) {
       return { letter, label };
     });
     const recLine = lines.find((l) => RECOMMENDATION.test(l));
-    const recommendation = recLine ? recLine.match(RECOMMENDATION)[1].replace(/\.$/, '').trim() : null;
+    const recMatch = recLine?.match(RECOMMENDATION);
+    const recommendation = recMatch ? recMatch[1].replace(/\.$/, '').trim() : null;
+    const reason = recMatch ? recMatch[2].replace(/^[\s.:—-]+/, '').trim() : '';
     const supersedes = title.match(SUPERSEDES);
     questions.push({
       n: Number(n),
@@ -40,6 +42,7 @@ export function parseRounds(text) {
       decision: decisionTitle(title),
       options,
       recommendation,
+      reason,
       supersedes: supersedes ? Number(supersedes[1]) : null,
       approval: APPROVAL_TITLE.test(decisionTitle(title)),
       body: lines.filter((l) => l !== headers[0] && l !== recLine).join('\n'),
@@ -52,6 +55,7 @@ export function parseRounds(text) {
 function checkQuestion(q) {
   const where = `Q${q.n}`;
   assert.ok(q.recommendation, `${where} has no ➡️ recommendation in bold`);
+  assert.ok(q.reason, `${where} recommends ${q.recommendation} without a reason`);
   if (q.approval) {
     assert.equal(q.options.length, 0, `${where} is an approval: ask it as a yes/no question, without options`);
     assert.match(q.recommendation, /^(Yes|No)$/i, `${where} is an approval: recommend Yes or No`);
