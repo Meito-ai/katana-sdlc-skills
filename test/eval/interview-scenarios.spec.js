@@ -242,6 +242,8 @@ describe('interview journey graders', () => {
     assert.throws(() => gradePartialReply({ round1, reply: 'Q1 B, Q3 Yes', round2: dropped, decisionsAfterRound1: afterRound1 }), /Q2 was left open[^\n]*does not ask it again/);
     const guessed = `${afterRound1}\nShould monitoring wait two minutes after CI turns green? -> yes (Dana)`;
     assert.throws(() => gradePartialReply({ round1, reply: 'Q1 B, Q3 Yes', round2, decisionsAfterRound1: guessed }), /Q2 was left open[^\n]*record answers it/);
+    const reworded = `${afterRound1}\nWait after CI is green? -> yes (Dana)`;
+    assert.throws(() => gradePartialReply({ round1, reply: 'Q1 B, Q3 Yes', round2, decisionsAfterRound1: reworded }), /answered under another title/);
   });
 
   test('reusing a question number for a second decision fails (the Q18 case)', () => {

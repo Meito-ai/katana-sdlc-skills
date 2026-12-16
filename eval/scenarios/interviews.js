@@ -241,6 +241,13 @@ export function gradePartialReply({ round1, reply, round2, decisionsAfterRound1 
     assert.ok(reasked.has(n), `Q${n} was left open by "${reply}" but round 2 does not ask it again`);
     assert.ok(!recorded.has(asked.get(n).decision), `Q${n} was left open by "${reply}" but the decisions record answers it`);
   }
+  // Only the addressed questions are settled: any further line, however worded, is a guess.
+  const addressed = Object.keys(mapReply(round1, reply).answers).length;
+  assert.equal(
+    recorded.size,
+    addressed,
+    `"${reply}" settles ${addressed} question(s) but the record holds ${recorded.size}; an open question was answered under another title`,
+  );
 }
 
 /**
