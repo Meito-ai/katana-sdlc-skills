@@ -11,7 +11,7 @@ import { advanceOrigin, driveProductMap, homeWorkspace, participantLines, render
 // A product map in a home repo, verified in `features-only` mode against pinned revisions of the
 // code repos it spans (MEI-300: AC2, AC3, AC8).
 
-const featurePlan = fileURLToPath(new URL('../../src/skills/sdlc/atomic/verify-change/scripts/feature-plan.mjs', import.meta.url));
+const featurePlan = fileURLToPath(new URL('../../src/skills/sdlc/atomic/verify-behavior/scripts/feature-plan.mjs', import.meta.url));
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 
 function workspace(t, options) {

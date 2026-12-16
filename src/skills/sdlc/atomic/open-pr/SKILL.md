@@ -76,11 +76,12 @@ Ends with exactly one result, as the last line of its reply.
   - `blocked: refresh withheld on <url>: <reason>`: before a write to the PR at `<url>`, `guard.mjs`
     could not confirm the PR, its open state, the expected head or the time left. That write and every later one are
     skipped; earlier ones stand.
-  - `blocked: <command> failed: <output>`: the push, or the CLI that opens or edits the PR, failed.
+  - `blocked: <command> failed: <output>`: the push or the PR CLI failed.
   - `blocked: visual-pr on <url>: <reason>`: the PR at `<url>` is open and its description written,
     but `visual-pr` ended `blocked`, so its visual block is not refreshed. With `describe-only`,
     `blocked: visual-pr: <reason>`, and `output` holds the description without the block.
-  - `blocked: stale coverage` or `blocked: malformed evidence` when evidence cannot be read as supplied.
+  - `blocked: stale coverage`, `blocked: malformed evidence` or `blocked: preliminary ledger` when
+    evidence or ledger cannot be read as supplied.
   - `blocked: missing <input>`, `missing review-change`, or `output overwrites <input>`.
 
 ## Steps

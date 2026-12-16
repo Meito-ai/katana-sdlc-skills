@@ -10,8 +10,8 @@ import { MAP, MAP_FILES, advanceOrigin, driveProductMap, homeWorkspace, particip
 import { FIXTURE_PRODUCT_FILES, driveFixtureSelection, renderFeaturesOnlyReport } from '../helpers/verification-fixture.js';
 
 const atomic = new URL('../../src/skills/sdlc/atomic/', import.meta.url);
-const featurePlan = fileURLToPath(new URL('verify-change/scripts/feature-plan.mjs', atomic));
-const checkPackIndex = fileURLToPath(new URL('verify-change/scripts/check-pack-index.mjs', atomic));
+const featurePlan = fileURLToPath(new URL('verify-behavior/scripts/feature-plan.mjs', atomic));
+const checkPackIndex = fileURLToPath(new URL('verify-behavior/scripts/check-pack-index.mjs', atomic));
 const candidateScript = fileURLToPath(
   new URL('../../src/skills/sdlc/flows/create-verification-map/scripts/candidate.mjs', import.meta.url),
 );

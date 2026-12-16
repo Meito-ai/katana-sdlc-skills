@@ -1,7 +1,6 @@
 # Reviewing and publishing across repos
 
 After [build.md](build.md), every repo shares round 0 and up to three fix cycles in the home's `<run>`.
-Use the round `<n>` in filenames such as `handoff-<n>.md` and `integrated-<n>.md`.
 
 ## 1. Review the combined change
 
@@ -12,7 +11,8 @@ scope's cross-repo ADRs), `standards` (the home's), any known `contracts`,
 `output=<run>/review-change-<n>.md` and `coverage=<run>/coverage-<n>.md`, and no `verification-map`
 (the handoff names the map). In a fix cycle, add
 `since` as the last reviewed handoff, `ledger=<run>/address-findings-<n>.md` and `round=<n>`.
-An incomplete round may leave the last reviewed handoff older than `<n-1>`. Parse the ledger with
+On the overlapped [schedule](../fix-rounds.md#schedule), the preliminary review takes
+`verification=<run>/handoff-<n>.md` and the reconcile `since=<run>/handoff-<n>.md`. Parse the ledger with
 `node <review-change dir>/scripts/ledger.mjs parse --input <run>/review-change-<n>.md`.
 Save the returned review summary and measurements in the same round's `attempts.md` entry as in
 [round measurements](../fix-rounds.md#round-measurements), keyed by all reviewed repo heads.
@@ -28,8 +28,8 @@ The route is one decision for the whole item, with `owners` (repo-attributed fai
   gaps alone make it `yes`, so every PR of the set is a draft that names them.
 - `fix-cycle`: run step 3 as cycle `nextRound`. `address-findings` decides
   decision-needed findings ([fix rounds](../fix-rounds.md#fix-within-a-cycle)).
-- `stop-before-publish`: report IDs and reasons from `blockers`, failed checks by owner, unattributed
-  failures, attempted corrections in `attempts.md` and repo heads. Withhold every PR.
+- `stop-before-publish`: report per [the terminal report](../fix-rounds.md#before-cycle-three), with
+  failed checks by owner and unattributed failures. Withhold every PR.
 
 ## 3. Fix cycle
 
@@ -47,16 +47,13 @@ current head. Route each failure to the repo that owns it:
   SHAs and the addressed ledger path. Copy the last output to
   `<run>/address-findings-<n>.md` and check it with
   `node <review-change dir>/scripts/ledger.mjs check --before <last-reviewed-ledger> --after <run>/address-findings-<n>.md --by implementer`.
-  Save per-ID reasons in attempt history. On resume, reuse valid per-repo outputs and committed progress
-  in each checkout before dispatching unfinished work.
+  Save per-ID reasons in attempt history.
 - **Failed checks.** For each repo whose entry lists `checks`, rerun its `build-issue` (build.md step 3)
   with `verification=<run>/<repo>/checks-<n-1>.md`.
 - **Unattributed failures.** Read the failing case and `## Participants` in the integrated report,
   find which repo's change causes it, and rerun that repo's `build-issue` with
   `verification=<run>/integrated-<n-1>.md`. A cause in an unchanged repo revises the scope per
   [scope.md](scope.md) and brings the new target to the design gate.
-
-In cycle three give build retries the reassessed correction and regression cases.
 
 Then rerun build.md steps 4 to 7 with `<n>`: checks only for repos whose head moved, with
 `checks-report=<run>/<repo>/build-<n>.md` when this cycle rebuilt the repo and none when only
@@ -86,8 +83,7 @@ its `pr` and `expected-head` when printed, and `reference` as `closing-reference
 once more per PR: each entry now names its PR and verified head, so `open-pr` refreshes that PR,
 keeping its review status, and each lists its siblings' links. Remove the home worktree. A single PR
 keeps the closing reference and footer. A resumed run republishes in full, refreshing the PRs already
-open. Report every URL and any evidence gaps; for a `blocked: visual-pr on <url>: <reason>` or
-`refresh withheld on <url>: <reason>`, that URL and reason, without claiming its visual was refreshed.
+open. Report each result as SKILL.md step 9 does.
 
 Then [hand off](../SKILL.md#10-hand-off) the whole set, the map PR included, each member with its
 `checkout`, `base`, `branch` and the round's verified head, and `verifiedTogether: true`. When an `open-pr` stopped the set partway,

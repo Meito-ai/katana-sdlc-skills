@@ -37,9 +37,11 @@ and no `knowledge-base` or `verification-map`; report home-owned approved ADRs t
 
 ## 4. Check each target
 
-For each changed target, run `verify-change` with `checkout=<worktree>`, `repo`, `checks`, `mutation`
+For each changed target, run `check-change` with `checkout=<worktree>`, `repo`, `checks`, `mutation`
 (when found), `base=<baseSha>`, `checks-report=<run>/<repo>/build-0.md`,
-`output=<run>/<repo>/checks-0.md`, and no `verification-map` or evidence. Independent targets may run at once.
+`output=<run>/<repo>/checks-0.md`, and no evidence. Independent targets may run at once. Withhold step 6
+until `node <skill-dir>/scripts/rounds.mjs ready <run>/<repo>/checks-0.md --commit <head>` exits 0; its
+`reasons` rerun that repo's `build-issue`.
 
 ## 5. Update the product map
 
@@ -60,12 +62,12 @@ these stops the run with it.
 
 Compose the build handoff: pipe
 `{item, changed: [{repo, worktree, base, report, mutation?}], unchanged: [{repo, checkout} | {repo, unavailable}], map?}`
-to `node <verify-change dir>/scripts/handoff.mjs compose`, with `item` the issue key, each changed
+to `node <verify-behavior dir>/scripts/handoff.mjs compose`, with `item` the issue key, each changed
 target with `baseSha` as `base`, its checks report and its `mutation` command when it has one, each
 `dependency` in `workspace` as unchanged, by its checkout or its `Available` reason, and, after step 5,
 `map: {repo: <home>, checkout: <home Checkout>, path: <map>, base, candidate}`.
 Write it to `<run>/handoff-0.md` and run
-`node <verify-change dir>/scripts/handoff.mjs check --handoff <run>/handoff-0.md --checkout <repo>=<path>`,
+`node <verify-behavior dir>/scripts/handoff.mjs check --handoff <run>/handoff-0.md --checkout <repo>=<path>`,
 with one `--checkout` per target worktree and available dependency checkout. On a reject,
 rerun that repo's `build-issue` with `verification=<run>/<repo>/checks-0.md`, then its check, the
 compose and the check once more. A second reject stops the run with the handoff and its problems.
@@ -76,10 +78,10 @@ Read `node <skill-dir>/scripts/rounds.mjs status <run>` and resume an active rou
 round 0 with `node <skill-dir>/scripts/rounds.mjs begin <run> 0 <repo>=<head>...`, one pin per changed
 repo at its handoff head. Hand the verification to a fresh sub-agent given only the handoff, its
 reports, the issue, the PRD and `decisions`. It resolves its own bindings and runs
-`node <verify-change dir>/scripts/handoff.mjs resolve --handoff <run>/handoff-0.md --workspace <bindings>`;
+`node <verify-behavior dir>/scripts/handoff.mjs resolve --handoff <run>/handoff-0.md --workspace <bindings>`;
 a reject sends the named repo back to step 6's rerun. It adds a detached home worktree outside every
 checkout at the map candidate (`git -C <home> worktree add --detach <tmp>/home <candidate>`; with no
-map, at the home's HEAD) and runs `verify-change` there with `mode=e2e-only`, the `handoff`, the
+map, at the home's HEAD) and runs `verify-behavior` there with the `handoff`, the
 printed `participants`, `criteria` (the issue's), `approvals` (issue, PRD and ADRs),
 `output=<run>/integrated-0.md` and `evidence=<run>/evidence-0/`, and no `verification-map` (the
 handoff names the map), then removes the worktree.

@@ -1,6 +1,6 @@
 ---
 name: create-verification-map
-description: "Give a repository, or from a home repo the whole product across its code repos, a first verification map: draft it from code, prove it with verify-change at pinned revisions, record it on approval."
+description: "Give a repository, or from a home repo the whole product across its code repos, a first verification map: draft it from code, prove it with verify-behavior at pinned revisions, record it on approval."
 disable-model-invocation: true
 metadata:
   adapted-from: "https://github.com/cursor/plugins/tree/c49b37a2c0e7bede60a71ad7322e3f12c337a3da/pstack/skills/create-verification-skill"
@@ -10,7 +10,7 @@ metadata:
 # Create verification map
 
 Give one product its first verification pack: a tracked runbook, feature index and one file per
-feature, shaped by the [pack contract](../verify-change/pack-contract.md). Inside a standalone repo or
+feature, shaped by the [pack contract](../verify-behavior/pack-contract.md). Inside a standalone repo or
 a monorepo, the pack covers that repository and lives there. From a home repo, one product map covers
 the code repos the product runs from and lives in the home repo.
 
@@ -19,9 +19,9 @@ approves the draft and its live proof. A pack that was never executed is a draft
 
 ## Requirements
 
-- **`verify-change`**: its `features-only` mode runs every proof, its pack contract defines the pack,
-  and its index checker validates it. Verify it is deployed (`.claude/skills/verify-change/` or
-  `.agents/skills/verify-change/`) before step 1; if missing, stop and name `/setup-katana-skills`.
+- **`verify-behavior`**: its feature run (`features`) runs every proof, its pack contract defines the pack,
+  and its index checker validates it. Verify it is deployed (`.claude/skills/verify-behavior/` or
+  `.agents/skills/verify-behavior/`) before step 1; if missing, stop and name `/setup-katana-skills`.
 - **In a factory repo** (its `AGENTS.md` carries the `<!-- factory-repo:start -->` marker):
   `resolve-workspace`, checked the same way.
 - **git** with worktrees, and **node**.
@@ -32,7 +32,7 @@ approves the draft and its live proof. A pack that was never executed is a draft
 - `<run>`: `<git-dir>/katana/<branch>/create-verification-map/` (`git rev-parse --path-format=absolute
   --git-dir`); outside every working tree. It holds the
   candidate worktree, the proof reports and evidence, and the patch of a closed draft.
-- `<verify-change dir>`: the deployed `verify-change` skill's directory.
+- `<verify-behavior dir>`: the deployed `verify-behavior` skill's directory.
 - `verification-map` is always the candidate's `<pack>`, passed explicitly. The `Verification:` line
   stays as it is until step 6 records the approved pack, so no other skill reads the draft.
 
@@ -105,7 +105,7 @@ leave no placeholder.
 Validate the index, fix every finding, then seal the draft:
 
 ```bash
-node <verify-change dir>/scripts/check-pack-index.mjs <candidate>/<pack>
+node <verify-behavior dir>/scripts/check-pack-index.mjs <candidate>/<pack>
 node <skill-dir>/scripts/candidate.mjs seal --run <run>
 ```
 
@@ -119,9 +119,9 @@ Prove from the candidate, whose HEAD is the sealed SHA. `<n>` is the `correction
 
 1. **Journeys.** One representative feature per surface: the most central one needing the least setup,
    whose cases launch the surface, pass its doctor and drive it. A case showing only that the product
-   fails to start is never a journey: an unlaunchable surface has no successful journey. Run `verify-change` with `mode=features-only`, `features` (those IDs), `verification-map` (the
+   fails to start is never a journey: an unlaunchable surface has no successful journey. Run `verify-behavior` with `features` (those IDs), `verification-map` (the
    candidate's `<pack>`), `output=<run>/proof-<n>-journeys.md` and `evidence=<run>/evidence-<n>/journeys/`.
-2. **The rest.** When features remain, run `verify-change` with `mode=features-only`, `features` (every
+2. **The rest.** When features remain, run `verify-behavior` with `features` (every
    other indexed ID), `verification-map` (the candidate's `<pack>`), `output=<run>/proof-<n>-features.md`
    and `evidence=<run>/evidence-<n>/features/`.
 3. **Check the proof:**
@@ -135,7 +135,7 @@ Prove from the candidate, whose HEAD is the sealed SHA. `<n>` is the `correction
    journey, a journey has evidence, every indexed feature was exercised, no case failed and every gap
    names its obstacle.
 
-A `blocked` result from `verify-change` or `check` is a failed attempt. Diagnose it from the reports and
+A `blocked` result from `verify-behavior` or `check` is a failed attempt. Diagnose it from the reports and
 evidence, correct the draft (a launch step, a selector, a prerequisite, a doctor check), seal again and
 repeat this step. A case contradicting what the product should do is a suspected product defect: keep
 the expectation and report it. A failed proof of a seal that printed `remaining: 0`, or
@@ -184,4 +184,4 @@ untouched.
 - `<repo>`, `<pack>`, the surfaces covered, the features proved, and each gap with its obstacle.
 - `<run>`: proof reports, evidence, any `draft.patch`, earlier runs.
 - Suspected product defects.
-- Where the pack is recorded, `verify-change` and the flows find it through the `Verification:` line.
+- Where the pack is recorded, `verify-behavior` and the flows find it through the `Verification:` line.

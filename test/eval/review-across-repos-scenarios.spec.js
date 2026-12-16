@@ -44,10 +44,10 @@ describe('mandatory coverage of the six layouts and of review and publication ac
     for (const id of [
       'build-issue/tdd-feature-commit', // standalone
       'verify-change/monorepo-checks-from-root', // monorepo
-      'verify-change/linked-repo-checks-in-its-worktree', // one linked target
+      'check-change/linked-repo-checks-in-its-worktree', // one linked target
       'journey/build-across-linked-repos', // several targets
-      'verify-change/integrated-regression', // integrated regression
-      'verify-change/integrated-dependency-gap', // unavailable dependency
+      'verify-behavior/integrated-regression', // integrated regression
+      'verify-behavior/integrated-dependency-gap', // unavailable dependency
       'review-change/across-repos-contract-in-combination',
       'address-findings/owning-repo-only',
       'open-pr/linked-pr-from-target-worktree',

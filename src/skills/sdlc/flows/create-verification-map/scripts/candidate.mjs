@@ -211,7 +211,7 @@ function tableRows(text, heading) {
   return rows;
 }
 
-/** Reads a verify-change report: its commit stamp and its `## Evidence` rows. */
+/** Reads a verify-behavior report: its commit stamp and its `## Evidence` rows. */
 export function readProof(path) {
   if (!existsSync(path)) throw new Blocked(`missing report ${path}`);
   const text = readFileSync(path, 'utf8');

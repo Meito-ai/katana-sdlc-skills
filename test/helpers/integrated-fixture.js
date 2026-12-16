@@ -14,7 +14,7 @@ import { runChecks } from './team-fixture.js';
 export const BRANCH = 'feat-shop-12-paid-total';
 export const SHOP_CHECK = 'node --check src/cli.mjs';
 
-const HANDOFF = fileURLToPath(new URL('../../src/skills/sdlc/atomic/verify-change/scripts/handoff.mjs', import.meta.url));
+const HANDOFF = fileURLToPath(new URL('../../src/skills/sdlc/atomic/verify-behavior/scripts/handoff.mjs', import.meta.url));
 const HOME_MAP = fileURLToPath(new URL('../../src/skills/sdlc/flows/implement-issue/scripts/home-map.mjs', import.meta.url));
 
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();

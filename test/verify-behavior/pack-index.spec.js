@@ -9,7 +9,7 @@ import { describe, test } from 'node:test';
 import { MAP_FILES } from '../helpers/product-map-fixture.js';
 
 const checker = fileURLToPath(new URL(
-  '../../src/skills/sdlc/atomic/verify-change/scripts/check-pack-index.mjs',
+  '../../src/skills/sdlc/atomic/verify-behavior/scripts/check-pack-index.mjs',
   import.meta.url,
 ));
 

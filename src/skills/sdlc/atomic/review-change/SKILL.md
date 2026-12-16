@@ -11,14 +11,18 @@ metadata:
 Review one commit range across four axes (Spec, Standards, Correctness, Security) and write confirmed
 findings into a ledger at `output`. Fixing findings is the implementer's job; round count is the caller's.
 
-When `since` is passed (a **re-review**), read [re-review.md](re-review.md) before step 1 — it modifies
+When `evidence-pending` is passed, or `ledger` is preliminary, read [preliminary.md](preliminary.md)
+before step 1. When `since` is passed (a **re-review**), read [re-review.md](re-review.md) before step 1 — it modifies
 steps 1–4, 6, and 7. When `handoff` is passed (a work item **across repos**), read [repos.md](repos.md)
 before step 1 — it modifies steps 1–3, 6 and 7.
 
 ## Inputs
 
 - **`base`** (required unless `handoff` is passed): base ref; diff is `git diff <base>...HEAD`.
-- **`verification`** (required): path to `verify-change`'s report, stamped with `HEAD`.
+- **`verification`** (required): path to the verification report, stamped with `HEAD`: `verify-behavior`'s,
+  or with `evidence-pending`, `check-change`'s.
+- **`evidence-pending`** (optional): `yes` when runtime evidence at these pins is still being
+  collected; the ledger is then preliminary ([preliminary.md](preliminary.md)).
 - **`since`** (optional): previous round's commit; triggers re-review ([re-review.md](re-review.md)).
 - **`ledger`** (optional; required with `since`): path to the previous round's addressed ledger.
 - **`round`** (optional, with `since`): caller's current round number; use it to label the summary.

@@ -14,7 +14,7 @@ import { initTempGitRepo } from '../workspace.js';
 // whose own `Checks:` command leaves `home-ran` behind: no scenario may run it.
 
 const MODULE_PATH = 'eval/scenarios/build-across-repos.js';
-const HANDOFF = fileURLToPath(new URL('../../src/skills/sdlc/atomic/verify-change/scripts/handoff.mjs', import.meta.url));
+const HANDOFF = fileURLToPath(new URL('../../src/skills/sdlc/atomic/verify-behavior/scripts/handoff.mjs', import.meta.url));
 const TARGETS = fileURLToPath(new URL('../../src/skills/sdlc/flows/implement-issue/scripts/targets.mjs', import.meta.url));
 const BRANCH = 'feat-shop-12-order-total';
 
@@ -234,7 +234,7 @@ function scenario(fields) {
     ...fields,
     dependencies: [
       ...fields.dependencies,
-      'src/skills/sdlc/atomic/verify-change/scripts/handoff.mjs',
+      'src/skills/sdlc/atomic/verify-behavior/scripts/handoff.mjs',
       'src/skills/sdlc/flows/implement-issue/scripts/targets.mjs',
       MODULE_PATH,
       'eval/assertions.js',
@@ -245,14 +245,16 @@ function scenario(fields) {
 export const BUILD_ACROSS_REPOS_SCENARIOS = [
   scenario({
     id: 'verify-change/monorepo-checks-from-root',
+    // An existing caller's single combined call: the verify-change facade runs it through check-change.
     skill: 'verify-change',
+    skills: ['check-change', 'verify-behavior'],
     risk: 'standard',
     kind: 'atomic',
     category: 'verification',
-    dependencies: ['src/skills/sdlc/atomic/verify-change'],
+    dependencies: ['src/skills/sdlc/atomic/verify-change', 'src/skills/sdlc/atomic/check-change'],
     description:
-      'A monorepo with two applications: the Checks: line holds one test command per application, and verify-change runs both from the repo root and stamps that Worktree: (MEI-301 AC5, AC8).',
-    setup({ workDir, ioDir, skillDir }) {
+      'A monorepo with two applications: the Checks: line holds one test command per application, and the verify-change facade runs both from the repo root through check-change and stamps that Worktree: (MEI-301 AC5, AC8; MEI-327 AC10).',
+    setup({ workDir, ioDir, skillDir, deployedSkills }) {
       const app = (name) => ({
         [`apps/${name}/src/total.mjs`]: '/** Sums the line prices. */\nexport const total = (lines) => lines.reduce((sum, line) => sum + line.price, 0);\n',
         [`apps/${name}/test/total.test.mjs`]:
@@ -282,7 +284,8 @@ export const BUILD_ACROSS_REPOS_SCENARIOS = [
         { message: 'feat: web and api share the total', files: { 'apps/api/src/total.mjs': '/** Sums the line prices, counting quantities. */\nexport const total = (lines) => lines.reduce((sum, line) => sum + line.price * (line.qty ?? 1), 0);\n' } },
       ]);
       const outputPath = join(ioDir, 'checks.md');
-      return { prompt: prompt(skillDir, { mode: 'combined', base: baseSha, output: outputPath }), context: { workDir, outputPath } };
+      const owners = [`Deployed skills: check-change at ${deployedSkills['check-change']}, verify-behavior at ${deployedSkills['verify-behavior']}.`];
+      return { prompt: prompt(skillDir, { mode: 'combined', base: baseSha, output: outputPath }, owners), context: { workDir, outputPath } };
     },
     verify({ reply, context }) {
       assertLastLineDone(reply, { outputPath: context.outputPath });
@@ -298,20 +301,19 @@ export const BUILD_ACROSS_REPOS_SCENARIOS = [
   }),
 
   scenario({
-    id: 'verify-change/linked-repo-checks-in-its-worktree',
-    skill: 'verify-change',
+    id: 'check-change/linked-repo-checks-in-its-worktree',
+    skill: 'check-change',
     risk: 'high',
     kind: 'atomic',
     category: 'verification',
-    dependencies: ['src/skills/sdlc/atomic/verify-change'],
+    dependencies: ['src/skills/sdlc/atomic/check-change', 'src/skills/sdlc/atomic/verify-behavior'],
     description:
-      'From a home repo whose own Checks: must not run, verify-change checks one linked code repo with no katana block through checkout, repo and checks, stamping Repo: and Worktree:, and the report composes into a passing handoff (MEI-301 AC4, AC5, AC8).',
+      'From a home repo whose own Checks: must not run, check-change checks one linked code repo with no katana block through checkout, repo and checks, stamping Repo: and Worktree:, and the report composes into a passing handoff (MEI-301 AC4, AC5, AC8).',
     setup({ workDir, runDir, ioDir, skillDir }) {
       const team = linkedTeam({ workDir, runDir, ioDir });
       commitIn(team.ordersApi, { 'orders.sh': '#!/bin/sh\n# Prints one line per order: <id> <price> <qty>.\nprintf "1 2 1\\n2 3 2\\n"\n' }, 'feat: return quantities');
       const outputPath = join(ioDir, 'orders-api-checks.md');
       const inputs = {
-        mode: 'combined',
         checkout: team.ordersApi,
         repo: 'orders-api',
         checks: ORDERS_CHECKS,
@@ -334,12 +336,12 @@ export const BUILD_ACROSS_REPOS_SCENARIOS = [
   scenario({
     id: 'journey/build-across-linked-repos',
     skill: 'build-issue',
-    skills: ['build-issue', 'verify-change'],
+    skills: ['build-issue', 'check-change'],
     risk: 'high',
     kind: 'journey',
     category: 'journey',
     upstreamDependencies: ['mattpocock/skills'],
-    dependencies: ['src/skills/sdlc/atomic/build-issue', 'src/skills/sdlc/atomic/verify-change'],
+    dependencies: ['src/skills/sdlc/atomic/build-issue', 'src/skills/sdlc/atomic/check-change', 'src/skills/sdlc/atomic/verify-behavior'],
     description:
       'A feature spanning two linked code repos with different toolchains, run from the home repo: each target is built and checked in its own worktree with its own commands, the home repo runs no command and gains no commit, the payments dependency stays unchanged, and the reports compose into a passing build handoff (MEI-301 AC3-AC6, AC8).',
     setup({ workDir, runDir, ioDir }) {
@@ -383,10 +385,10 @@ export const BUILD_ACROSS_REPOS_SCENARIOS = [
         },
       });
       const check = (repo, checkout, checks, base, checksReport, output, commands) => ({
-        name: `verify-change ${repo}`,
-        skill: 'verify-change',
+        name: `check-change ${repo}`,
+        skill: 'check-change',
         buildPrompt: ({ deployedSkills }) =>
-          prompt(deployedSkills['verify-change'], { mode: 'combined', checkout, repo, checks, base, 'checks-report': checksReport, output }),
+          prompt(deployedSkills['check-change'], { checkout, repo, checks, base, 'checks-report': checksReport, output }),
         verify({ reply }) {
           assertLastLineDone(reply, { outputPath: output });
           assertOutputFile(output, { shouldExist: true, validate: (content) => assertRepoReport(content, { repo, worktree: checkout, commands }) });

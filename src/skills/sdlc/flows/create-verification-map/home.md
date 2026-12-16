@@ -29,7 +29,7 @@ fields, find how the surfaces connect: which service a UI calls, which setting p
 which ports they use. The runbook can then start them together, in dependency order, each from
 isolated data.
 
-Write the map as a product map ([pack contract](../verify-change/pack-contract.md#product-maps)): a
+Write the map as a product map ([pack contract](../verify-behavior/pack-contract.md#product-maps)): a
 `## Repositories` row per participant and per unavailable repo a feature needs, repository-qualified
 references, and a repository named for every runbook command.
 
@@ -42,7 +42,7 @@ the path, and begin again.
 
 ## Step 5: prove at the pins
 
-Pass `participants=<pins>` to both `verify-change` calls. `check` also requires each report to pin
+Pass `participants=<pins>` to both `verify-behavior` calls. `check` also requires each report to pin
 every participant at its recorded revision.
 
 ## Step 6: approve at unchanged pins

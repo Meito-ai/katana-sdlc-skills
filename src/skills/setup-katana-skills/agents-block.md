@@ -11,7 +11,7 @@ it: the skills record their lines there.
 | `### Issue tracker` | `issue-tracker` |
 | `### WSJF` | `wsjf` |
 | `### Backlog items` | `build-up-spec`, `tech-design`, `slice-spec`, `bug-intake`, `intake` |
-| `### Implementation` | `implement-issue`, `verify-change`, `create-verification-map`, `tech-design` with a formal model setting, or an existing `Verification:` line |
+| `### Implementation` | `implement-issue`, `check-change`, `verify-behavior`, `verify-change`, `create-verification-map`, `tech-design` with a formal model setting, or an existing `Verification:` line |
 | `### PR descriptions` | `visual-pr` |
 
 A line that only names a model-invoked skill does not belong here: its description already does that.

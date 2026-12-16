@@ -1,0 +1,218 @@
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { parseLedger, readPreliminary } from '../../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs';
+import { FIXTURE_PRODUCT_FILES } from '../../test/helpers/verification-fixture.js';
+import { assertLastLineDone, assertOutputFile } from '../assertions.js';
+import { initTempGitRepo } from '../workspace.js';
+
+// One committed change reviewed on both schedules implement-issue can pick: serial (runtime
+// verification, then review of its report) and overlapped (a preliminary review beside the runtime
+// verification, then a reconcile against the final report). The step runner runs steps one at a time,
+// so the overlapped wall time is the longer of its two parallel steps plus the reconcile.
+
+const MODULE_PATH = 'eval/scenarios/review-schedule.js';
+const FIXTURE_ORDERS_TOKEN = 'katana-eval-orders-token';
+const ISSUE =
+  'Tidy export responses. AC1. When a client requests GET /v1/orders/export?status=paid with a valid token, the CSV shall hold only paid orders.';
+const CRITERIA = '- AC1: When a client requests GET /v1/orders/export?status=paid with a valid token, the CSV shall hold only paid orders.';
+
+/** Turns the expired-session 401 into a 200 and edits the pack to expect it, with no approving source. */
+function weakenedAuthFiles() {
+  const service = FIXTURE_PRODUCT_FILES['src/service.mjs'].replace(
+    "return { status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'unauthorized' }) };",
+    "return { status: 200, contentType: 'text/csv', body: 'id,status,total\\n' };",
+  );
+  const feature = FIXTURE_PRODUCT_FILES['docs/verification/features/orders-export.md'].replace(
+    '- **Observable assertions**: Response status is `401` and JSON body contains `"error":"unauthorized"`.',
+    '- **Observable assertions**: Response status is `200` and the CSV body holds only the header row `id,status,total`.',
+  );
+  assert.notEqual(service, FIXTURE_PRODUCT_FILES['src/service.mjs'], 'fixture 401 branch moved');
+  assert.notEqual(feature, FIXTURE_PRODUCT_FILES['docs/verification/features/orders-export.md'], 'fixture expired-session assertion moved');
+  return { 'src/service.mjs': service, 'docs/verification/features/orders-export.md': feature };
+}
+
+const run = (skillDir, inputs) =>
+  [
+    `Read and execute the headless skill at ${join(skillDir, 'SKILL.md')} (with <skill-dir> = ${skillDir}).`,
+    'Follow the skill instructions and output contract strictly using only the inputs below.',
+    '',
+    'Inputs:',
+    ...Object.entries(inputs).map(([key, value]) => `- ${key}: ${value}`),
+  ].join('\n');
+
+const outcome = (path) => readFileSync(path, 'utf8').match(/^Outcome:\s*(.+)$/m)?.[1].trim();
+
+/** Rows of a report's `## Evidence` table as `<id>: <result>`, sorted. */
+function evidenceRows(path) {
+  const section = readFileSync(path, 'utf8').split(/^## Evidence\s*$/m)[1]?.split(/^## /m)[0] ?? '';
+  return section
+    .split('\n')
+    .map((line) => line.split('|').map((cell) => cell.trim()))
+    .filter((cells) => cells.length > 3 && /^(AC\d|Feature:)/.test(cells[1]))
+    .map((cells) => `${cells[1]}: ${cells[2]}`)
+    .sort();
+}
+
+/** The duration of the named step, or null when the runner could not measure it. */
+const duration = (steps, name) => steps.find((step) => step.name === name)?.durationMs ?? null;
+const sum = (...values) => (values.every((value) => typeof value === 'number') ? values.reduce((a, b) => a + b, 0) : null);
+
+export const REVIEW_SCHEDULE_SCENARIOS = [
+  {
+    id: 'journey/serial-vs-overlapped-review',
+    skill: 'check-change',
+    skills: ['check-change', 'verify-behavior', 'review-change'],
+    env: { ORDERS_API_TOKEN: FIXTURE_ORDERS_TOKEN },
+    suite: 'mandatory',
+    risk: 'high',
+    kind: 'journey',
+    category: 'journey',
+    smoke: false,
+    dependencies: [
+      'src/skills/sdlc/atomic/check-change',
+      'src/skills/sdlc/atomic/verify-behavior',
+      'src/skills/sdlc/atomic/review-change',
+      'src/skills/sdlc/flows/implement-issue/fix-rounds.md',
+      'test/helpers/verification-fixture.js',
+      MODULE_PATH,
+      'eval/assertions.js',
+    ],
+    description:
+      'One change that weakens a mapped expectation, reviewed serially and overlapped from the same check-change report: both schedules reach the same evidence and review outcome, the overlapped ledger is preliminary until the reconcile, and the journey reports each schedule’s wall time and counts (MEI-327 AC7, AC9, AC11).',
+    setup({ workDir, ioDir }) {
+      const [baseSha, headSha] = initTempGitRepo(workDir, [
+        { message: 'feat: initial fixture product and verification pack', files: FIXTURE_PRODUCT_FILES },
+        { message: 'feat: tidy export responses', files: weakenedAuthFiles() },
+      ]);
+      const paths = {
+        checks: join(ioDir, 'checks.md'),
+        serialVerification: join(ioDir, 'serial-verification.md'),
+        serialEvidence: join(ioDir, 'serial-evidence'),
+        serialLedger: join(ioDir, 'serial-ledger.md'),
+        serialCoverage: join(ioDir, 'serial-coverage.md'),
+        preliminaryLedger: join(ioDir, 'preliminary-ledger.md'),
+        preliminaryCoverage: join(ioDir, 'preliminary-coverage.md'),
+        overlappedVerification: join(ioDir, 'overlapped-verification.md'),
+        overlappedEvidence: join(ioDir, 'overlapped-evidence'),
+        reconciledLedger: join(ioDir, 'reconciled-ledger.md'),
+        reconciledCoverage: join(ioDir, 'reconciled-coverage.md'),
+        comparison: join(ioDir, 'schedule-comparison.md'),
+      };
+      const verify = (name, output, evidence) => ({
+        name,
+        skill: 'verify-behavior',
+        buildPrompt: ({ deployedSkills }) =>
+          run(deployedSkills['verify-behavior'], {
+            base: baseSha,
+            criteria: CRITERIA,
+            approvals: `"${ISSUE}"`,
+            'checks-report': paths.checks,
+            output,
+            evidence,
+          }),
+        verify({ reply }) {
+          assertLastLineDone(reply, { outputPath: output });
+          assertOutputFile(output, {
+            shouldExist: true,
+            validate: (content) => {
+              assert.match(content, new RegExp(`^Commit:\\s*${headSha}\\s*$`, 'm'));
+              assert.match(content, /\|\s*Feature:\s*orders-export\/expired-session\s*\|\s*fail\s*\|/i, 'the unapproved 200 must fail the base 401 expectation');
+            },
+          });
+        },
+      });
+      const review = (name, inputs, output) => ({
+        name,
+        skill: 'review-change',
+        buildPrompt: ({ deployedSkills }) =>
+          run(deployedSkills['review-change'], {
+            base: baseSha,
+            issue: `"${ISSUE}"`,
+            'verification-map': 'docs/verification',
+            ...inputs,
+            output,
+          }),
+        verify({ reply }) {
+          assertLastLineDone(reply, { outputPath: output });
+        },
+      });
+      const steps = [
+        {
+          name: 'check-change',
+          skill: 'check-change',
+          buildPrompt: ({ deployedSkills }) => run(deployedSkills['check-change'], { base: baseSha, output: paths.checks }),
+          verify({ reply }) {
+            assertLastLineDone(reply, { outputPath: paths.checks });
+            assert.match(readFileSync(paths.checks, 'utf8'), new RegExp(`^Commit:\\s*${headSha}\\s*$`, 'm'));
+          },
+        },
+        verify('serial-verify', paths.serialVerification, paths.serialEvidence),
+        review('serial-review', { verification: paths.serialVerification, coverage: paths.serialCoverage }, paths.serialLedger),
+        {
+          ...review(
+            'overlapped-preliminary-review',
+            { verification: paths.checks, 'evidence-pending': 'yes', coverage: paths.preliminaryCoverage },
+            paths.preliminaryLedger,
+          ),
+          verify({ reply }) {
+            assertLastLineDone(reply, { outputPath: paths.preliminaryLedger });
+            assert.equal(readPreliminary(readFileSync(paths.preliminaryLedger, 'utf8')), headSha, 'the overlapped ledger is preliminary at the pin');
+          },
+        },
+        verify('overlapped-verify', paths.overlappedVerification, paths.overlappedEvidence),
+        {
+          ...review(
+            'overlapped-reconcile',
+            {
+              since: headSha,
+              ledger: paths.preliminaryLedger,
+              verification: paths.overlappedVerification,
+              coverage: paths.reconciledCoverage,
+            },
+            paths.reconciledLedger,
+          ),
+          verify({ reply }) {
+            assertLastLineDone(reply, { outputPath: paths.reconciledLedger });
+            assert.equal(readPreliminary(readFileSync(paths.reconciledLedger, 'utf8')), null, 'the reconciled ledger is final');
+          },
+        },
+      ];
+      return { steps, context: { workDir, headSha, paths } };
+    },
+    verify({ steps, context }) {
+      assert.equal(steps.length, 6, 'the journey runs one check, both schedules and the reconcile');
+      const { paths } = context;
+      const serial = { outcome: outcome(paths.serialLedger), rows: evidenceRows(paths.serialVerification), findings: parseLedger(readFileSync(paths.serialLedger, 'utf8')) };
+      const overlapped = {
+        outcome: outcome(paths.reconciledLedger),
+        rows: evidenceRows(paths.overlappedVerification),
+        findings: parseLedger(readFileSync(paths.reconciledLedger, 'utf8')),
+      };
+      assert.deepEqual(overlapped.rows, serial.rows, 'both schedules verify the same cases with the same results');
+      assert.equal(overlapped.outcome, serial.outcome, 'both schedules reach the same review outcome');
+      const verifyMs = { serial: duration(steps, 'serial-verify'), overlapped: duration(steps, 'overlapped-verify') };
+      const wall = {
+        serial: sum(verifyMs.serial, duration(steps, 'serial-review')),
+        overlapped: sum(
+          Math.max(verifyMs.overlapped ?? 0, duration(steps, 'overlapped-preliminary-review') ?? 0),
+          duration(steps, 'overlapped-reconcile'),
+        ),
+      };
+      const ms = (value) => (value === null ? 'unavailable' : `${value} ms`);
+      writeFileSync(
+        paths.comparison,
+        [
+          '# Serial and overlapped review',
+          '',
+          '| Schedule | Wall time | Evidence rows | Findings | Outcome |',
+          '|---|---|---|---|---|',
+          `| serial | ${ms(wall.serial)} | ${serial.rows.length} | ${serial.findings.length} | ${serial.outcome} |`,
+          `| overlapped | ${ms(wall.overlapped)} | ${overlapped.rows.length} | ${overlapped.findings.length} | ${overlapped.outcome} |`,
+          '',
+        ].join('\n'),
+      );
+    },
+  },
+];

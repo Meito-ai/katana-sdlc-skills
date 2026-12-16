@@ -36,7 +36,7 @@ describe('cross-repo build eval scenarios (MEI-301 AC8)', () => {
     for (const id of [
       'build-issue/tdd-feature-commit',
       'verify-change/monorepo-checks-from-root',
-      'verify-change/linked-repo-checks-in-its-worktree',
+      'check-change/linked-repo-checks-in-its-worktree',
       'journey/build-across-linked-repos',
     ]) {
       assert.ok(ids.has(id), `${id} is not a mandatory scenario`);
@@ -59,7 +59,7 @@ describe('cross-repo build eval scenarios (MEI-301 AC8)', () => {
   });
 
   test('the linked-repo grader wants the target\'s worktree and rejects a run of the home\'s command', () => {
-    withWorkspace('verify-change/linked-repo-checks-in-its-worktree', (scenario, ws) => {
+    withWorkspace('check-change/linked-repo-checks-in-its-worktree', (scenario, ws) => {
       const { outputPath, ordersApi, workDir } = ws.context;
       const verify = () => scenario.verify({ reply: done(outputPath), context: ws.context });
       runChecks({ cwd: ordersApi, repo: 'orders-api', commands: ['sh test.sh'], report: outputPath });
@@ -79,7 +79,7 @@ describe('cross-repo build eval scenarios (MEI-301 AC8)', () => {
       const { shopWeb, ordersApi, workDir, reports } = ws.context;
       assert.ok(ordersApi.endsWith('orders-api.worktrees/feat-shop-12-order-total'), 'the plain target is built in its own linked worktree');
       const steps = ws.steps;
-      assert.deepEqual(steps.map((step) => step.name), ['build-issue shop-web', 'build-issue orders-api', 'verify-change shop-web', 'verify-change orders-api']);
+      assert.deepEqual(steps.map((step) => step.name), ['build-issue shop-web', 'build-issue orders-api', 'check-change shop-web', 'check-change orders-api']);
       const shopPrompt = steps[0].buildPrompt({ deployedSkills: ws.deployedSkills });
       assert.match(shopPrompt, new RegExp(`- checkout: ${shopWeb}$`, 'm'));
       assert.match(shopPrompt, /- repo: shop-web$/m);

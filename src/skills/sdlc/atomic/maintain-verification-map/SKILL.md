@@ -16,8 +16,8 @@ escalation and publishing; the skill never pushes or opens a pull request.
 
 ## Requirements
 
-- **`verify-change`**, which drives the live pass in its `features-only` mode. When it is not deployed,
-  end `blocked: missing verify-change`.
+- **`verify-behavior`**, which drives the live pass as a feature run (`features`). When it is not deployed,
+  end `blocked: missing verify-behavior`.
 - `git` and Node.js >= 20 for `<skill-dir>/scripts/audit-plan.mjs` and
   `<skill-dir>/scripts/check-pack-index.mjs`, where `<skill-dir>` is this skill's directory.
 
@@ -55,7 +55,7 @@ Ends with exactly one result, as the last line of its reply, after the report.
 - `decision needed`: none. Inputs fix the scope and evidence separates drift from regression.
 - `blocked`: `blocked: <reason>` after the report, with no repair commit:
   - `uncommitted changes`: the checkout was dirty at the start;
-  - `missing verification-map`, `missing verify-change`;
+  - `missing verification-map`, `missing verify-behavior`;
   - `unknown surface <name>`, `no features in scope`, `invalid base <ref>`,
     `output overwrites verification-map`, `participants is malformed`, `unknown participant <name>`;
   - `suspected regression`: a case observed behaviour that contradicts its expectation;
@@ -64,7 +64,7 @@ Ends with exactly one result, as the last line of its reply, after the report.
   - `incomplete coverage`: an in-scope case ended `gap` or never ran, or the live report did not pin a
     participant at its planned revision;
   - `checkout changed`: HEAD or the checkout changed during the run;
-  - `live pass blocked: <reason>`: from `verify-change`.
+  - `live pass blocked: <reason>`: from `verify-behavior`.
 
   When several apply, name the first in this list order, and list the rest in the report.
 
@@ -86,9 +86,9 @@ map adds `participants`: then follow [product-map.md](product-map.md) in every l
 
 ### 2. Index findings
 
-`index.findings` comes from the same checker `verify-change` runs (`scripts/check-pack-index.mjs`).
+`index.findings` comes from the same checker `verify-behavior` runs (`scripts/check-pack-index.mjs`).
 Each finding is drift: a missing or duplicate row, a dead link, an unindexed file. While findings
-remain, `verify-change` refuses the pack, so repair the index first: open the candidate now (step 7,
+remain, `verify-behavior` refuses the pack, so repair the index first: open the candidate now (step 7,
 items 1 to 4) holding only the index repairs, and record that HEAD's index was invalid. Steps 3 to 6
 then read and drive the candidate's worktree, and step 5's `coverage` takes `--commit <candidate sha>`.
 Later repairs amend the same candidate.
@@ -110,7 +110,7 @@ the selected surfaces. Configuration, tests and internal refactors are not journ
 
 ### 5. Live pass
 
-Call `verify-change` with `mode=features-only`, `verification-map=<pack.rel>`, `features` set to the
+Call `verify-behavior` with `verification-map=<pack.rel>`, `features` set to the
 in-scope feature IDs, and a fresh `output` and `evidence` under `$TMPDIR`. Follow its steps in full:
 its `feature-plan.mjs plan`, driving every case, then `confirm`. A report written without them is no
 live pass. A case that fails on the pack's steps is driven again with steps that match the current
@@ -153,7 +153,7 @@ Skip this step when nothing is repairable and no journey is unmapped. Otherwise:
    `node <skill-dir>/scripts/audit-plan.mjs scope --head <head> --candidate <sha> --pack <pack.rel>`.
 4. Run `node <skill-dir>/scripts/check-pack-index.mjs <worktree>/<pack.rel>`; fix findings in the
    candidate (amend it) until it prints nothing.
-5. Recheck live: run `verify-change` again in full as in step 5, from the worktree, over every
+5. Recheck live: run `verify-behavior` again in full as in step 5, from the worktree, over every
    in-scope feature of the candidate's pack, new ones included, with a fresh `output` and `evidence`.
    Its `plan` pins the candidate SHA, which `land` requires as the proof's `Commit:`.
 6. From the original checkout, land it:

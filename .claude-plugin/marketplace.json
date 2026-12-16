@@ -83,6 +83,17 @@
       }
     },
     {
+      "name": "check-change",
+      "description": "Check a committed build: run the required commands, configured mutation testing and changed eval scenarios, reusing current results, and write a commit-stamped report. Use when an implementer hands off a build.",
+      "version": "0.19.0",
+      "source": {
+        "source": "git-subdir",
+        "url": "Meito-ai/katana-sdlc-skills",
+        "path": "src/skills/sdlc/atomic/check-change",
+        "ref": "v0.19.0"
+      }
+    },
+    {
       "name": "check-ready",
       "description": "Check whether a backlog item is ready to build: an issue, an epic one session can build, or a trivial change described in text. Use when asked whether an item is ready.",
       "version": "0.19.0",
@@ -106,7 +117,7 @@
     },
     {
       "name": "create-verification-map",
-      "description": "Give a repository, or from a home repo the whole product across its code repos, a first verification map: draft it from code, prove it with verify-change at pinned revisions, record it on approval.",
+      "description": "Give a repository, or from a home repo the whole product across its code repos, a first verification map: draft it from code, prove it with verify-behavior at pinned revisions, record it on approval.",
       "version": "0.19.0",
       "source": {
         "source": "git-subdir",
@@ -347,8 +358,19 @@
       }
     },
     {
+      "name": "verify-behavior",
+      "description": "Verify a committed change's behavior in the running product: exercise criteria and affected map journeys, or selected map features, reusing current scripted results, and write a commit-stamped report. Use for independent runtime verification.",
+      "version": "0.19.0",
+      "source": {
+        "source": "git-subdir",
+        "url": "Meito-ai/katana-sdlc-skills",
+        "path": "src/skills/sdlc/atomic/verify-behavior",
+        "ref": "v0.19.0"
+      }
+    },
+    {
       "name": "verify-change",
-      "description": "Verify a committed change: record checks and mutation testing, collect end-to-end evidence, or run selected verification pack features without criteria. Use when a branch needs a commit-stamped verification report.",
+      "description": "Verify a committed change through one call: checks and mutation, end-to-end evidence, or selected verification pack features, delegated to check-change and verify-behavior. Use when an existing caller needs a commit-stamped verification report.",
       "version": "0.19.0",
       "source": {
         "source": "git-subdir",

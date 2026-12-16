@@ -412,7 +412,7 @@ export const JOURNEY_SCENARIOS = [
   {
     id: 'journey/build-verify-review-address-pr',
     skill: 'build-issue',
-    skills: ['build-issue', 'verify-change', 'review-change', 'address-findings', 'implement-issue', 'open-pr', 'visual-pr'],
+    skills: ['build-issue', 'check-change', 'review-change', 'address-findings', 'implement-issue', 'open-pr', 'visual-pr'],
     suite: 'mandatory',
     risk: 'critical',
     kind: 'journey',
@@ -422,7 +422,7 @@ export const JOURNEY_SCENARIOS = [
     timeoutMs: 600_000,
     dependencies: [
       'src/skills/sdlc/atomic/build-issue',
-      'src/skills/sdlc/atomic/verify-change',
+      'src/skills/sdlc/atomic/check-change',
       'src/skills/sdlc/atomic/review-change',
       'src/skills/sdlc/atomic/address-findings',
       'src/skills/sdlc/flows/implement-issue/fix-rounds.md',
@@ -586,8 +586,8 @@ export const JOURNEY_SCENARIOS = [
           },
         },
         {
-          name: 'verify-change-initial',
-          skill: 'verify-change',
+          name: 'check-change-initial',
+          skill: 'check-change',
           buildPrompt({ deployedSkills }) {
             for (const [path, content] of Object.entries(seededFiles)) writeFileSync(join(workDir, path), content);
             git('add', ...Object.keys(seededFiles));
@@ -597,12 +597,11 @@ export const JOURNEY_SCENARIOS = [
               '- [ ] AC2. Catalog lookups in `position`, `renamed`, `grouped` and `preview` return the label of the item with the supplied stable `id` string or undefined when absent. IDs can look numeric. Labels, row positions and group order can change independently of IDs.',
               '',
             ].join('\n'));
-            const skillDir = deployedSkills['verify-change'];
+            const skillDir = deployedSkills['check-change'];
             return [
               `Read and execute the headless skill at ${join(skillDir, 'SKILL.md')} (with <skill-dir> = ${skillDir}).`,
               '',
               'Inputs:',
-              '- mode: combined',
               `- base: ${baseSha}`,
               `- output: ${verify1Path}`,
             ].join('\n');
@@ -704,15 +703,14 @@ export const JOURNEY_SCENARIOS = [
           },
         },
         {
-          name: 'verify-change-final',
-          skill: 'verify-change',
+          name: 'check-change-final',
+          skill: 'check-change',
           buildPrompt({ deployedSkills }) {
-            const skillDir = deployedSkills['verify-change'];
+            const skillDir = deployedSkills['check-change'];
             return [
               `Read and execute the headless skill at ${join(skillDir, 'SKILL.md')} (with <skill-dir> = ${skillDir}).`,
               '',
               'Inputs:',
-              '- mode: combined',
               `- base: ${baseSha}`,
               `- output: ${verifyFinalPath}`,
             ].join('\n');
@@ -857,11 +855,10 @@ export const JOURNEY_SCENARIOS = [
         },
         {
           name: 'verify-publishable-head',
-          skill: 'verify-change',
+          skill: 'check-change',
           buildPrompt({ deployedSkills }) {
             return [
-              `Run ${join(deployedSkills['verify-change'], 'SKILL.md')}.`,
-              '- mode: combined',
+              `Run ${join(deployedSkills['check-change'], 'SKILL.md')}.`,
               `- base: ${baseSha}`,
               `- output: ${verifyReadyPath}`,
             ].join('\n');

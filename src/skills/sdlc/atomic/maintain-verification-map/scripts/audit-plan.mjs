@@ -374,7 +374,7 @@ function defaultParticipants(repo, names) {
   return { lines: [], resolved, fetched };
 }
 
-/** The participants of a product map: pinned, unpinned with a reason, and the line verify-change takes. */
+/** The participants of a product map: pinned, unpinned with a reason, and the line verify-behavior takes. */
 function planParticipants(repo, pack, raw) {
   const names = pack.repositories.names;
   const { lines: given, resolved, fetched } = raw === undefined

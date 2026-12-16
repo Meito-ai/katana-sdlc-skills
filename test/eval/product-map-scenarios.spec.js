@@ -14,7 +14,7 @@ import { REPO_ROOT } from '../helpers/skills.js';
 // driven here with the real scripts, passes each grader; one that skips a safeguard fails it.
 
 const atomic = new URL('../../src/skills/sdlc/atomic/', import.meta.url);
-const featurePlan = fileURLToPath(new URL('verify-change/scripts/feature-plan.mjs', atomic));
+const featurePlan = fileURLToPath(new URL('verify-behavior/scripts/feature-plan.mjs', atomic));
 const auditPlan = fileURLToPath(new URL('maintain-verification-map/scripts/audit-plan.mjs', atomic));
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 
@@ -53,8 +53,8 @@ function livePass(trace, cwd, { lines, features, output, evidence, release = tru
   return { plan, pinned };
 }
 
-describe('verify-change/product-map-dependency-gap', () => {
-  const ID = 'verify-change/product-map-dependency-gap';
+describe('verify-behavior/product-map-dependency-gap', () => {
+  const ID = 'verify-behavior/product-map-dependency-gap';
   const lines = (ws) => /^- participants: (.+)$/m.exec(ws.prompt)[1];
 
   test('accepts a run that pins shop, gaps payments by name and tears down its pins', () => {

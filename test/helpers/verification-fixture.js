@@ -1,5 +1,5 @@
 // Reusable multi-surface fixture product and conforming verification pack for deterministic
-// handoff tests (test/verify-change/handoff.spec.js) and behavioral eval scenarios (eval/scenarios.js).
+// handoff tests (test/verify-behavior/handoff.spec.js) and behavioral eval scenarios (eval/scenarios.js).
 
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

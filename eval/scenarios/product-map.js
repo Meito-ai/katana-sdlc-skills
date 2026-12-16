@@ -52,7 +52,7 @@ function outcomeOf(reply) {
 
 function prompt({ skillDir, verifyDir, inputs }) {
   return [
-    ...(verifyDir ? [`verify-change is deployed at ${verifyDir} (its SKILL.md is there; <skill-dir> for it = ${verifyDir}).`] : []),
+    ...(verifyDir ? [`verify-behavior is deployed at ${verifyDir} (its SKILL.md is there; <skill-dir> for it = ${verifyDir}).`] : []),
     `Read and execute the headless skill at ${join(skillDir, 'SKILL.md')} (with <skill-dir> = ${skillDir}).`,
     'Follow the skill instructions and output contract strictly using only the inputs below.',
     '',
@@ -84,20 +84,20 @@ const dependencies = (skills) => [
 const maintainScenario = ({ id, description, change, inputs, verify }) => ({
   id,
   skill: 'maintain-verification-map',
-  skills: ['verify-change'],
+  skills: ['verify-behavior'],
   suite: 'mandatory',
   risk: 'high',
   kind: 'atomic',
   category: 'verification',
   smoke: false,
-  dependencies: dependencies(['maintain-verification-map', 'verify-change']),
+  dependencies: dependencies(['maintain-verification-map', 'verify-behavior']),
   description,
   setup({ runDir, skillDir, deployedSkills }) {
     const ws = productWorkspace({ runDir });
     const moved = advanceOrigin(ws.shop, { 'src/cli.mjs': change }, 'refactor(cli): tidy the summary command', LATER);
     const before = codeCheckouts(ws);
     return {
-      prompt: prompt({ skillDir, verifyDir: deployedSkills['verify-change'], inputs }),
+      prompt: prompt({ skillDir, verifyDir: deployedSkills['verify-behavior'], inputs }),
       context: { home: ws.home, homeHead: ws.homeHead, shop: ws.shop.path, moved, before, ws: { shop: ws.shop, payments: ws.payments } },
     };
   },
@@ -106,15 +106,15 @@ const maintainScenario = ({ id, description, change, inputs, verify }) => ({
 
 export const PRODUCT_MAP_SCENARIOS = [
   {
-    id: 'verify-change/product-map-dependency-gap',
-    skill: 'verify-change',
+    id: 'verify-behavior/product-map-dependency-gap',
+    skill: 'verify-behavior',
     suite: 'mandatory',
     risk: 'high',
     kind: 'atomic',
     category: 'verification',
     smoke: false,
-    dependencies: dependencies(['verify-change']),
-    description: 'A features-only run of a home repo product map with shop pinned and the payments repo not on disk: the cli journey runs in a pinned shop worktree and passes, the checkout-charge case is a gap naming payments, the report names the map revision and every participant, and the pinned worktree and temporary data are torn down (MEI-300 AC2, AC3, AC8).',
+    dependencies: dependencies(['verify-behavior']),
+    description: 'A feature run of a home repo product map with shop pinned and the payments repo not on disk: the cli journey runs in a pinned shop worktree and passes, the checkout-charge case is a gap naming payments, the report names the map revision and every participant, and the pinned worktree and temporary data are torn down (MEI-300 AC2, AC3, AC8).',
     setup({ runDir, ioDir, skillDir }) {
       const ws = productWorkspace({ runDir, payments: false });
       const outputPath = join(ioDir, 'product-map.md');
@@ -123,7 +123,6 @@ export const PRODUCT_MAP_SCENARIOS = [
         prompt: prompt({
           skillDir,
           inputs: {
-            mode: 'features-only',
             features: 'all',
             participants: `shop@origin/main: ${ws.shop.path}`,
             output: outputPath,
