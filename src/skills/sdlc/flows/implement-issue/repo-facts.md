@@ -1,8 +1,7 @@
 # Recording the repo facts
 
-Compare the
-required lint, typecheck, build and suite coverage with the repo's DoD, CI and manifests. A
-combined command can satisfy multiple requirements. Single-file testing is a development command.
+Compare the required lint, typecheck, build and suite coverage with the repo's DoD, CI and
+manifests. A combined command can satisfy multiple requirements. Single-file testing is a development command.
 
 Infer missing configured commands from repo manifests/configs and confirm them together. Record
 missing `Checks:`, `E2E:`, and `Mutation:` (use `none` when absent) under `### Implementation` in
