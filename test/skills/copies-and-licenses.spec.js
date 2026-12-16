@@ -40,9 +40,45 @@ describe('byte-equality of intentionally copied files', () => {
     });
   }
 
-  test('skills sharing interview.md keep identical LICENSE-mattpocock-skills files', () => {
+  test('every skill shipping interview.md credits grilling in its licence file and frontmatter', () => {
     const holders = SKILLS.filter(({ dir }) => existsSync(join(dir, 'interview.md')));
-    assertByteIdentical(holders, 'LICENSE-mattpocock-skills');
+    for (const { relPath, dir } of holders) {
+      const license = join(dir, 'LICENSE-mattpocock-skills');
+      assert.ok(existsSync(license), `${relPath} ships interview.md without LICENSE-mattpocock-skills`);
+      assert.match(
+        readFileSync(license, 'utf8'),
+        /interview protocol in interview\.md is adapted from the `grilling` skill/,
+        `${relPath}/LICENSE-mattpocock-skills does not credit grilling for interview.md`,
+      );
+      const fm = frontmatterOf(readFileSync(join(dir, 'SKILL.md'), 'utf8'));
+      assert.match(fm, /adapted-from:.*skills\/productivity\/grilling/, `${relPath} frontmatter does not credit grilling`);
+    }
+  });
+
+  test('MEI-311: the spec, design and setup interviews ship the shared interview guide', () => {
+    const expected = [
+      'build-up-spec',
+      'bug-intake',
+      'tech-design',
+      'implement-issue',
+      'setup-katana-skills',
+      'setup-factory-repo',
+      'clone-code-repos',
+    ];
+    for (const name of expected) {
+      const skill = SKILLS.find((s) => s.name === name);
+      assert.ok(skill, `missing skill ${name}`);
+      assert.ok(existsSync(join(skill.dir, 'interview.md')), `${name} lacks interview.md`);
+      assert.match(
+        readFileSync(join(skill.dir, 'SKILL.md'), 'utf8'),
+        /\]\(interview\.md\)/,
+        `${name}/SKILL.md does not link interview.md`,
+      );
+    }
+    const guide = readFileSync(join(SKILLS.find((s) => s.name === 'build-up-spec').dir, 'interview.md'), 'utf8');
+    for (const rule of ['❓ **Q3 — ', '➡️ **B.**', '(supersedes Q<n>)', 'Yes to all', 'Approve design revision r<n>?']) {
+      assert.ok(guide.includes(rule), `interview.md lacks ${rule}`);
+    }
   });
 });
 

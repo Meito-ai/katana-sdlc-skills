@@ -18,6 +18,6 @@ npx changeset --empty      # a PR that intentionally releases nothing
 ```
 
 How to word a changeset and pick its bump is "Writing a changeset" in
-`AGENTS.md`. Releasing is automatic: merging to `main` refreshes the Version
+`docs/contributing/releasing.md`. Releasing is automatic: merging to `main` refreshes the Version
 Packages PR, and merging that PR tags and publishes the release ("Releasing"
-in `AGENTS.md`).
+in `docs/contributing/releasing.md`).

@@ -105,6 +105,23 @@ An **id** is the tracker's key (`ENG-12`, `#42`, `PROJ-7`); a **target** matches
   move and report it. Never change a tracker line.
 - **Fallback**: unmapped state, `States: none` or no workflow states -> leave unchanged and report it.
 
+## Bounded reads
+
+Keep tracker output small enough to reason over. Before walking a response, check its type before
+enumerating its keys (a string, a list and an object read differently); from a long body or document,
+extract only the sections the step needs. Summarise search candidates as `<id> · <title> · <state>`.
+A **Search** follows every page (cursor or page number) to the end, then deduplicate by id; fetch the
+full body only for plausible matches. Within a run, reuse evidence that has not changed since it was
+read (same `updated` time), but the pre-publication duplicate search still runs.
+
+## Verified writes
+
+After **Create an item**, **Update an item** or an **Epic PRD** patch, read the item back and compare it
+with the approved fields: title, body, labels, parent and relations. Report any difference; a relation
+the tracker created from a link in the body that the preview did not approve is one, removed where the
+adapter can. An update fetches first and changes only the approved fields, keeping unrelated edits a
+person made since the preview.
+
 ## Body limit & Unreachable
 
 - **Body limit**: if adapter declares `Body limit: <n> characters`, check each body before preview (card +

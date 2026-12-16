@@ -73,7 +73,15 @@ qualified by their owning repo. A repo the code shows the item relies on, and th
 or `unrelated`, becomes a `dependency` row with `code:` or `map:` evidence. Never add a `target`: a repo
 the item seems to change beyond the targets gets an `open:` line under the table, for the caller.
 
-### 3. Verification map
+### 3. Reference behaviour
+
+Only when the item cites a workflow, product or implementation as a model. Before the notes propose
+any scope or architecture, read its primary documentation or source (the upstream docs, code or
+release notes, not a summary), and note for each reference what it actually does, what needs
+configuration, which behaviour fits this repo, what conflicts with local constraints, and what stays
+unverified. A missing local installation never shows a capability is absent: mark it unverified.
+
+### 4. Verification map
 
 Only with `verification-map`. Read its `## Feature Index`, then the feature files whose entry points,
 source paths or shared dependencies the item touches. Cite each by feature ID with its surface, its
@@ -81,18 +89,18 @@ entry points and its testing seams: the case IDs that drive it and how the runbo
 surface. With no relevant feature, say so and name the surfaces the item would touch. An unreadable
 pack is a note (`unreadable: <reason>`), not a stop.
 
-### 4. Prefactoring
+### 5. Prefactoring
 
 "Make the change easy, then make the easy change." Name each refactor that would make the item's change
 easy, and the tests that would hold it in place.
 
-### 5. Already works
+### 6. Already works
 
 Only with `expected`. Search the code and tests for the expected behaviour by domain concept, not just
 the item's wording, and records where it looked. A passing test or a code path that already produces
 the behaviour is a match; name each one.
 
-### 6. Return
+### 7. Return
 
 Return the notes, writing them to `output` too when passed. Then `done`, or `done: <output>`.
 
@@ -132,6 +140,9 @@ Home: <factory repo>
 ## Verification map
 - <feature-id> (<surface>): entry points <...>; seams <case IDs, and how the runbook drives them> | none relevant; the item touches <surfaces> | unreadable: <reason>
 
+## Reference behaviour
+- <reference>: Source read: <URL or path>. Does: <behaviour, default vs configured>. Needs configuration: <...>. Fits: <...>. Conflicts: <...>. Unverified: <...>
+
 ## Prefactoring
 - <refactor>: <why it makes the change easy> | none
 
@@ -139,5 +150,6 @@ Home: <factory repo>
 - <match>: <the test or code path> | none found; looked in <where>
 ```
 
-`## Repository scope` appears only with a `factory` `workspace`, `## Verification map` only when
+`## Reference behaviour` appears only when the item cites a model, `## Repository scope` only with a
+`factory` `workspace`, `## Verification map` only when
 `verification-map` was passed, and `## Already works` only when `expected` was passed.

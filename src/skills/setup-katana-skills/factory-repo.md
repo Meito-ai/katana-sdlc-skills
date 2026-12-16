@@ -1,8 +1,7 @@
 # Setting up a factory repo
 
-Read when `AGENTS.md` has a `<!-- factory-repo:start -->` block: this repo is the team's factory repo,
-the home the planning and implementation flows start from, and its `## Other Repos` pointers name the
-code repos the work lands in. The directory name plays no part: the marker alone decides.
+Read when `AGENTS.md` has a `<!-- factory-repo:start -->` block: this is the team's factory repo, where
+the flows start, and its `## Other Repos` pointers name the code repos. Only the marker decides.
 
 ## Step 1: explore
 
@@ -17,9 +16,8 @@ links, in either layout. For each, note its `name`, `layout`, whether it `exists
 worktree on its default branch in a bare-clone container) and, when it is missing or holds another
 repository, `foundAt` or `foundRemote`.
 
-- **Checks**: commands belong to each linked repo and are resolved on every run by `resolve-workspace`
-  from that repo's instructions, CI and manifests. Mine nothing from this repo's manifests for the
-  `Checks:` line; keep an existing one as it is, and skip step 2's checks question.
+- **Checks**: `resolve-workspace` resolves each linked repo's commands on every run. Mine no `Checks:`
+  line here; keep an existing one and skip step 2's checks question.
 - **Linked repos**: a linked repo needs no katana install, no `apm.yml` and no block of its own.
 
 ## Step 2: present and choose

@@ -3,8 +3,8 @@ name: bug-intake
 description: "Turn a bug report into an agent-sized issue: find duplicates, reproduce it, rate its severity, publish EARS criteria with their test seam. Asks for missing facts in one inquiry, or posts it as needs-info."
 disable-model-invocation: true
 metadata:
-  adapted-from: "https://github.com/mattpocock/skills/tree/f3fc5632/skills/engineering/triage"
-  adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"
+  adapted-from: "https://github.com/mattpocock/skills/tree/f3fc5632/skills/engineering/triage; https://github.com/mattpocock/skills/tree/v1.3.2/skills/productivity/grilling"
+  adapted-license: "MIT, Matt Pocock, see LICENSE-mattpocock-skills; MIT, Matt Pocock, see LICENSE-mattpocock-skills"
 ---
 
 # Bug intake
@@ -16,7 +16,7 @@ at **reproduction** (root cause and fix belong to the implementer). Feature requ
 
 Ground every statement in a source (report, reproduction, code, KB, or user answer); mark gaps with
 placeholders (`[add version]`, …). Atomic skills run each step; this flow owns tracker I/O and the single
-[inquiry](inquiry.md) (asked live when interactive, else posted as triage notes with `needs-info`). Answer
+[inquiry](inquiry.md) (asked live per [interview.md](interview.md) when interactive, else posted as triage notes with `needs-info`). Answer
 non-inquiry skill questions with their recommendation as `(provisional)` in `decisions` so the inquiry
 confirms them.
 

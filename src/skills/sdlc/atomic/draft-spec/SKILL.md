@@ -11,7 +11,7 @@ Write one backlog item at `level`:
   a `reproduction` (bug), or one approved `slice`.
 - **`epic`**: multi-session work as card + PRD ([templates.md](templates.md)); read [epic.md](epic.md).
 
-Write criteria/requirements in [EARS](ears.md). Ground every statement in an input; mark gaps with
+Write criteria/requirements in [EARS](ears.md), including its recovery walk. Ground every statement in an input; mark gaps with
 placeholders (`[add bound]`, `[add baseline]`, …). Caller publishes.
 
 ## Inputs
@@ -55,7 +55,8 @@ Text inputs accept inline text or a file path.
   optional `model/`) when the caller wants a draft it does not approve first. Open choices, alternatives and proposed ADRs stay there for the caller.
 
 Inline above the result line: `Labels:` JSON (`add`, `remove`, `missing`) when `available-labels` was
-passed; `Report:` grounding corrections, open placeholders, and PRD amendments (`none` when empty).
+passed; `Report:` grounding corrections, open placeholders (each `[add <path> recovery]` named with its own
+recommendation), and PRD amendments (`none` when empty).
 
 Writes its ports only on `done`, overwriting any file there, and no other file. Pipe text to `labels.mjs`
 on stdin; clean up anything `draft-design` wrote into `design` unless ending `done`.

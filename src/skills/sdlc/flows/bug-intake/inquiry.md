@@ -19,7 +19,7 @@ Applies in step 6 ([SKILL.md](SKILL.md) bindings apply).
 
 ## Ask or post
 
-- **Interactive**: ask in conversation and add answers to `decisions` (replacing `(provisional)` lines).
+- **Interactive**: ask in conversation per [interview.md](interview.md) and add answers to `decisions` (replacing `(provisional)` lines).
   - On a valid go-ahead ([Go-ahead rule](SKILL.md#passing-results)), record it in `decisions` and go to
     step 5.
   - When the user chooses **retry later** (after `not run`), publish with `needs-info` and triage notes.

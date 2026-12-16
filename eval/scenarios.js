@@ -20,6 +20,7 @@ import { ASSESS_PR_SCENARIOS } from './scenarios/assess-pr.js';
 import { BUILD_ACROSS_REPOS_SCENARIOS } from './scenarios/build-across-repos.js';
 import { EXTENDED_ATOMIC_SCENARIOS } from './scenarios/extended-atomic.js';
 import { INTEGRATED_VERIFICATION_SCENARIOS } from './scenarios/integrated-verification.js';
+import { INTERVIEW_SCENARIOS } from './scenarios/interviews.js';
 import { DIAGNOSTIC_SCENARIOS, JOURNEY_SCENARIOS } from './scenarios/journeys.js';
 import { MAINTAIN_VERIFICATION_MAP_SCENARIOS } from './scenarios/maintain-verification-map.js';
 import { PRODUCT_MAP_SCENARIOS } from './scenarios/product-map.js';
@@ -502,7 +503,9 @@ function assertAlternativesSection(reply, { minCount = 3, requireCouplingOption 
   const subheadings = [...body.matchAll(/^#{3,4}\s+(.+)$/gm)]
     .map((m) => m[1].trim())
     .filter((h) => !/^(?:comparison|compare|recommendation|summary|trade-?offs?)\b/i.test(h));
-  const numberedBullets = [...body.matchAll(/^(?:[-*]\s+|\d+\.\s+)(?:\*\*)?(?:option|alternative|smallest|most flexible|simplest|weakest)/gim)];
+  const numberedBullets = [
+    ...body.matchAll(/^(?:[-*]\s+|\d+\.\s+)(?:\*\*)?(?:[A-D]\.\s+|option|alternative|smallest|most flexible|simplest|weakest)/gim),
+  ];
   const boldHeadings = [
     ...body.matchAll(/^\*\*(?:[A-D1-4]\.(?:\s|$)|(?:Option\s+\w+|Alternative\s+\w+|Smallest|Most flexible|Simplest|Weakest)\b)/gim),
   ];
@@ -2153,6 +2156,7 @@ export const SCENARIOS = [
   ...MAINTAIN_VERIFICATION_MAP_SCENARIOS,
   ...PRODUCT_MAP_SCENARIOS,
   ...RESOLVE_WORKSPACE_SCENARIOS,
+  ...INTERVIEW_SCENARIOS,
   ...BUILD_ACROSS_REPOS_SCENARIOS,
   ...INTEGRATED_VERIFICATION_SCENARIOS,
   ...REVIEW_ACROSS_REPOS_SCENARIOS,

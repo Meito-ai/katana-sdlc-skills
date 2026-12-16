@@ -32,11 +32,9 @@ same: it is the skill, at its old path.
 
 - **Step 2**: list each such entry first, before anything is written: `<old path>` -> `<new path>`,
   with its ref as it stands. The user's yes to the plan covers the rewrite.
-- **Step 5**: Rewrite each entry at an old path to its new path, keeping the entry's form: the `<path>`
-  in its `git:` value, its `path:` value or its string. When the new path is already pinned in `apm.yml`
-  (as with a merged skill), remove the old path with `apm uninstall` instead of duplicating the entry.
-  Its ref moves to setup's with every other entry, and must: the new path does not exist at the tag the
-  old entry pins.
+- **Step 5**: rewrite each old path to its new one in the entry's own form (`git:`, `path:` or string).
+  When the new path is already pinned, `apm uninstall` the old one instead. Its ref moves to setup's,
+  as it must: the new path does not exist at the old tag.
 
 ## Merged and retired skills
 
@@ -65,7 +63,7 @@ project root even without an entry.
 
 - **Step 2**: when a picked skill has a same-name local skill, name it and recommend removing it: two
   skills with one name cannot both deploy.
-- **Step 5**: for each local skill the user agreed to remove, delete its directory, its `apm.yml` entry,
-  and its deployed output (`.claude/skills/<name>/`, `.agents/skills/<name>/`). The output is generated
-  by apm, but apm keeps files it no longer owns as user-edited, so the katana copy would never land.
-  First confirm the output is gitignored (`git check-ignore`); when it is tracked, stop and ask.
+- **Step 5**: for each local skill to remove, delete its directory, its `apm.yml` entry and its deployed
+  output (`.claude/skills/<name>/`, `.agents/skills/<name>/`): apm keeps files it no longer owns, so
+  the katana copy would never land. First confirm the output is gitignored (`git check-ignore`); when
+  tracked, stop and ask.

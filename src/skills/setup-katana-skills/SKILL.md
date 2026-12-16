@@ -2,13 +2,16 @@
 name: setup-katana-skills
 description: "Pick the katana skills this repo uses, install them with apm, and wire each into the repo's agent instructions: its tracker, knowledge base and checks. Converts to the bare-clone layout when bare-clone-workflow is picked."
 disable-model-invocation: true
+metadata:
+  adapted-from: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/productivity/grilling"
+  adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"
 ---
 
 # Setup katana skills
 
 Install the katana skills the user picks and **wire** each one into this repo: the always-on rules an
-agent must see every session, plus the repo-specific facts a skill defers to the host repo for. A skill
-that is installed but not wired is dead weight; wiring is the point.
+agent must see every session, plus the repo-specific facts a skill defers to the host repo for. An installed
+skill left unwired is dead weight.
 
 Keep the footprint minimal: setup writes `apm.yml` and one marker-delimited block in `AGENTS.md` (and
 in `CLAUDE.md` when that file does not reference `AGENTS.md`), plus, each only when the user wants it:
@@ -37,7 +40,7 @@ Explore, present, confirm, then write. Leave changes uncommitted.
 
 ## 1. Explore
 
-Read the repo's actual state; assume nothing.
+Read the repo's actual state.
 
 - **Remote and default branch**: `git remote -v`, `git symbolic-ref --short refs/remotes/origin/HEAD`.
 - **apm**: `apm.yml` must exist; without it, stop and say this setup supports apm-managed repos only.
@@ -54,10 +57,8 @@ Read the repo's actual state; assume nothing.
   `@AGENTS.md` import or a plain mention), and an existing `<!-- katana-skills:start -->` block in
   either file from an earlier run. Without a `<!-- factory-repo:start -->` block in `AGENTS.md`,
   `setup-factory-repo` and `clone-code-repos` are unavailable.
-- **Knowledge base** (for `build-up-spec`, `tech-design`, `slice-spec`, `bug-intake`, `intake` and `implement-issue`): an
-  existing `Knowledge base` line in the block wins; else what `AGENTS.md` / `CLAUDE.md` says about
-  where the repo's docs live (glossary, decision records, a definition of done); else a `docs/`
-  directory.
+- **Knowledge base** (for the flows): an existing `Knowledge base` line wins; else where `AGENTS.md` /
+  `CLAUDE.md` puts the docs (glossary, decision records, definition of done); else `docs/`.
 - **Checks** (for `implement-issue`): find required lint, typecheck, build, full-suite and single-test
   commands in `AGENTS.md` / `CLAUDE.md`, then find any missing commands in manifests and tool configs.
   Keep existing commands and account for checks they already cover. Preserve `E2E` and `Mutation`
@@ -71,18 +72,16 @@ Done when every bullet has an answer.
 
 ## 2. Present and choose
 
-Summarise what exploration found. Then take the questions in order, one answer each, leading with the
-recommended answer so the user can accept it in a word. Skip a question exploration already settled.
+Summarise what exploration found, then settle these per [interview.md](interview.md), skipping any
+exploration settled.
 
 1. **Skills.** List the skills with their state (installed / not installed / unavailable, with the
    reason). Installed skills are pre-selected. The user picks any subset; unselecting an installed
    skill removes it. A pick brings the skills it needs, as [skills.md](skills.md) says.
    `create-verification-map` is optional: recommend it when [skills.md](skills.md) says.
 2. **The branch files' questions**, for the skills now picked; ask tracker.md's Verify after question 4.
-3. **Knowledge base** (`build-up-spec`, `tech-design`, `slice-spec`, `bug-intake`, `intake` or `implement-issue` picked, and no
-   `Knowledge base` line yet). Propose what `AGENTS.md` / `CLAUDE.md` says, else the `docs/` directory
-   exploration found. With neither, there is no line: the skills carry on without a knowledge base and
-   say so.
+3. **Knowledge base** (a flow picked, no `Knowledge base` line yet). Propose what exploration found;
+   with nothing, write no line: the skills carry on without one and say so.
 4. **Backlog** (`build-up-spec`, `bug-intake` or `intake` picked). Propose where new epics and issues are
    filed: a target in the tracker. The user may leave it unset; each skill then asks on its first run
    and records the line itself.
@@ -121,23 +120,21 @@ skill's name holds the katana copy, and both verify checks pass.
 
 ## 6. Wire
 
-**Pick the files.** `AGENTS.md` always carries the block; create it when missing. `CLAUDE.md` carries it
-too only when the file exists and never references `AGENTS.md`: Claude Code reads `CLAUDE.md` alone, and
-other agents read `AGENTS.md` alone. A `CLAUDE.md` that references `AGENTS.md` (an `@AGENTS.md` import or
-a plain mention) already leads the agent to the block, so leave it untouched, except to delete a block an
-earlier run left in it. A missing `CLAUDE.md` stays missing.
+**Pick the files.** `AGENTS.md` always carries the block; create it when missing. An existing
+`CLAUDE.md` that never references `AGENTS.md` carries it too, since Claude Code reads only `CLAUDE.md`.
+One that references it (`@AGENTS.md` or a mention) already leads there: leave it untouched, except to
+delete a block an earlier run left. A missing `CLAUDE.md` stays missing.
 
-**Write the block** into each picked file, between the `<!-- katana-skills:start -->` and
-`<!-- katana-skills:end -->` markers: replace an existing block in place, or append a new one at the
-end of the file. Both files get the identical block. Everything outside the markers is the user's;
-leave it byte-for-byte.
+**Write the block** into each picked file between the `<!-- katana-skills:start -->` and
+`<!-- katana-skills:end -->` markers, replacing one in place or appending at the end. Leave everything
+outside them byte-for-byte.
 
 Then take the branch files' wiring: the tracker lines' local file and adapter, the PR workflow line and
 the refresh hook.
 
-Done when `AGENTS.md` has the block, `CLAUDE.md` has an identical one exactly when it exists and never
-references `AGENTS.md`, the block has a subsection for exactly the chosen skills that have one in
-[agents-block.md](agents-block.md), no `{{` is left in it, and each branch file's wiring is done.
+Done when the picked files hold the same block and no other `CLAUDE.md` does, it has a
+subsection for exactly the chosen skills that have one in [agents-block.md](agents-block.md) and no
+`{{` left, and each branch file's wiring is done.
 
 ## 7. Report
 
@@ -153,6 +150,5 @@ references `AGENTS.md`, the block has a subsection for exactly the chosen skills
 - No pack yet ([agents-block.md](agents-block.md)): run `/create-verification-map` when installed; else, with
   `verify-change` installed, show the `apm.yml` entry that adds it. Setup never runs it.
 - What the branch files add to the report.
-- Re-running `/setup-katana-skills` adds or removes skills, moves every katana entry to setup's ref,
-  and rewrites the block in place, so edits belong outside the markers; `/setup-katana-skills tracker`
-  changes the tracker settings alone.
+- A rerun adds or removes skills, moves entries to setup's ref and rewrites the block (edit outside the
+  markers); `/setup-katana-skills tracker` changes the tracker settings alone.

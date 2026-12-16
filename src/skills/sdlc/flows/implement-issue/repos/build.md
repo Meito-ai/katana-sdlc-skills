@@ -1,6 +1,6 @@
 # Building across repos
 
-Applies in a factory repo once [scope.md](../scope.md) has revised the issue. It takes the place of
+Applies in a factory repo once [scope.md](scope.md) has revised the issue. It takes the place of
 steps 3, 4, 6 and 7 for the issue's targets; step 5 settles the design first, and the
 [SKILL.md](../SKILL.md) bindings apply. The home checkout keeps its branch, and its own commands never run
 for a target. Each target uses the branch name step 3 picks.

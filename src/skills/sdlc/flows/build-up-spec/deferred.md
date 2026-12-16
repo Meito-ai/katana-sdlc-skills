@@ -11,7 +11,7 @@ versus epic last.
 - **Blocked**: report the reason and stop. Missing product detail goes back to grilling.
 - **`verdict: routine`**: draft the design without asking. Skip the timing question, technical
   questions and design approval. In step 5 pass `design=<tmp>/design/` to `draft-spec`. On its
-  formal-model `decision needed`, ask in grilling's round format, record the answer in
+  formal-model `decision needed`, ask in [interview.md](interview.md) format, record the answer in
   `decisions` and rerun. If `<tmp>/design/design.md` proposes an ADR for a decision absent from
   `routine-choices` or contains any `open:` row in `## Artifact lifecycle`, triage missed a gap:
   handle it as `significant` below (resolve timing; if settling now, run the design round and
@@ -45,7 +45,8 @@ and any prior design), `level`, `gaps` (the assessment), `decisions` and availab
 `area-notes`, `adrs`, `workspace`, `tool` (from `Formal model:`). With a yes model answer pass
 `model=<tmp>/model/`.
 
-- **`decision needed` (formal model)**: ask in grilling's round format, record the answer in
+- **`decision needed` (formal model)**: `draft-design` raises it only when a model is necessary; ask it
+  in [interview.md](interview.md) format, record the answer in
   `decisions`, and rerun `draft-design`.
 - **`blocked`**: stop and report.
 - **`done`**: show the draft (`## Key interfaces` or epic `## Implementation decisions`,
@@ -54,7 +55,8 @@ and any prior design), `level`, `gaps` (the assessment), `decisions` and availab
   round**.
 
 `draft-design`'s `## Open choices` plus every `open:` row in `## Artifact lifecycle` form the
-**design round**, asked in grilling's round format. Ask no design question outside that round.
+**design round**, asked in [interview.md](interview.md) format, continuing the session's `Q` numbers.
+Ask no design question outside that round.
 
 After answers from the Engineer or delegate in grilling, append them to `decisions` (recording
 rejected alternatives) and rerun `draft-design` so the chosen design becomes the draft and rejected
@@ -62,11 +64,15 @@ alternatives appear as alternatives considered in `## Proposed ADRs`. If redraft
 open choice or `open:` row in `## Artifact lifecycle`, ask it in another design round and redraft
 again.
 
-Require explicit Engineer approval of the final draft in grilling — with **no `open:` row in
-`## Artifact lifecycle`**, **no unresolved open choice**, and every model counterexample resolved —
-before using it as `design-context`. Never publish while an `open:` lifecycle row or unresolved
-choice remains; return to the design round to settle it first. A material edit invalidates that
-approval. Reassess the change before publication.
+Number each draft shown `r1`, `r2`, …; from `r2` on, list what changed since the last one shown.
+Require the Engineer's explicit yes to `Approve design revision r<n>?`, asked as its own question for
+the latest revision — with **no `open:` row in `## Artifact lifecycle`**, **no unresolved open
+choice**, and every model counterexample resolved — and record
+`Approve design revision r<n>? -> yes (<who answered>)` before using it as `design-context`. An answer
+to any other question, `Yes to all` included, approves nothing. Never publish while an `open:`
+lifecycle row or unresolved choice remains; return to the design round to settle it first. A material
+edit makes the next revision and voids the earlier approval, keeping unrelated answers settled.
+Reassess the change before publication.
 
 ## After deferral
 

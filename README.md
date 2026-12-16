@@ -313,7 +313,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 ### Set up a workspace
 
 - **[`setup-katana-skills`](./src/skills/setup-katana-skills)** <!-- stamp: 1eb27868a408 --> Setup · Installs your picks and records the checks and conventions you approve. In a factory repo it lists the linked repos with their layout and checkout.
-  Uses `issue-tracker` for tracker setup and `bare-clone-workflow` if you choose a bare clone. On GitHub, brings `visual-pr` with `implement-issue` or `open-pr`.
+  Uses `issue-tracker` for tracker setup and `bare-clone-workflow` if you choose a bare clone. On GitHub, brings `visual-pr` with `implement-issue` or `open-pr`. Interview adapted from `mattpocock/skills` (MIT).
 - **[`setup-factory-repo`](./src/skills/setup-factory-repo)** <!-- stamp: c2f61493ae1a --> Setup · Moves shared instructions and skills into a team repo with local commits after approval. Recognises an existing factory repo by its managed block, whatever its folder is called. Interview adapted from `mattpocock/skills` (MIT).
 - **[`clone-code-repos`](./src/skills/clone-code-repos)** <!-- stamp: d71464e947ec --> Setup · Reads the factory’s pointers and clones missing repos beside it. Interview adapted from `mattpocock/skills` (MIT).
 - **[`issue-tracker`](./src/skills/sdlc/adapters/issue-tracker)** <!-- stamp: 3f550ea84233 --> Adapter · Translates flow operations into reads and writes for Linear, GitHub, Jira, GitLab or a custom tracker.
@@ -323,21 +323,21 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 - **[`intake`](./src/skills/sdlc/flows/intake)** <!-- stamp: e9e67eccdf4c --> Flow · Answers a question, records a duplicate or hands a change to the right flow.
   Needs `survey-area`, `check-ready`, `triage-request` and `issue-tracker`, `resolve-workspace` in a factory repo, then `build-up-spec`, `bug-intake`, `slice-spec` or `implement-issue` for that route. Adapted from `warpdotdev/warp-factory-examples` (MIT).
 - **[`resolve-workspace`](./src/skills/sdlc/atomic/resolve-workspace)** <!-- stamp: a9f8db6f8157 --> [Atomic](./docs/atomic-skills.md#resolve-workspace) · Maps the repos a work item spans from a factory repo or a single repo: each repo's role with evidence, local checkout, availability, instructions, standards, ADRs and commands.
-- **[`survey-area`](./src/skills/sdlc/atomic/survey-area)** <!-- stamp: ef00978b9d5c --> [Atomic](./docs/atomic-skills.md#survey-area) · Finds relevant code, tests, past decisions and mapped verification features, across linked repos when given a workspace, and returns reusable notes with each repo's role.
+- **[`survey-area`](./src/skills/sdlc/atomic/survey-area)** <!-- stamp: ef00978b9d5c --> [Atomic](./docs/atomic-skills.md#survey-area) · Finds relevant code, tests, past decisions and mapped verification features, across linked repos when given a workspace, and returns reusable notes with each repo's role and, when the item cites a model, what that reference does at its primary source.
 - **[`triage-request`](./src/skills/sdlc/atomic/triage-request)** <!-- stamp: edaafdbedd45 --> [Atomic](./docs/atomic-skills.md#triage-request) · Compares the request with code and possible duplicates and returns a route with evidence.
 - **[`bug-intake`](./src/skills/sdlc/flows/bug-intake)** <!-- stamp: f984c3183bb8 --> Flow · Publishes a reproduced or go-ahead bug issue, or collects missing facts in one inquiry.
-  Needs `survey-area`, `reproduce-bug`, `draft-spec`, `draft-design`, `wsjf`, `check-ready` and `issue-tracker`, and `resolve-workspace` in a factory repo. Can hand ideas to `build-up-spec`. Adapted from `mattpocock/skills` (MIT).
+  Needs `survey-area`, `reproduce-bug`, `draft-spec`, `draft-design`, `wsjf`, `check-ready` and `issue-tracker`, and `resolve-workspace` in a factory repo. Can hand ideas to `build-up-spec`. Adapted from `mattpocock/skills` (MIT), with the shared interview guide.
 - **[`reproduce-bug`](./src/skills/sdlc/atomic/reproduce-bug)** <!-- stamp: f497845c5ad8 --> [Atomic](./docs/atomic-skills.md#reproduce-bug) · Runs the reported steps in the repo where they start, through the mapped journey when a verification pack is passed, and returns evidence, an unreachable-environment or exact-blocker report, or gaps for the reporter.
 
 ### Specify and prioritize
 
 - **[`build-up-spec`](./src/skills/sdlc/flows/build-up-spec)** <!-- stamp: ee6b95d2ebef --> Flow · Turns an idea into an approved issue or an epic with a product requirements document (PRD).
-  Needs `survey-area`, `triage-tech-design`, `draft-spec`, `draft-design`, `outcome-framing`, `wsjf`, `slice-spec` and `issue-tracker`, and `resolve-workspace` in a factory repo. Offers `tech-design` for deferred work. Can hand bugs to `bug-intake`. Installs `grilling` from `mattpocock/skills` at `^1.3.2`. Adapted from `triage` in `mattpocock/skills` (MIT).
-- **[`draft-spec`](./src/skills/sdlc/atomic/draft-spec)** <!-- stamp: e0f2087363ca --> [Atomic](./docs/atomic-skills.md#draft-spec) · Writes an issue or epic from decisions, keeps its repository scope, flags missing facts and proposes labels.
-- **[`tech-design`](./src/skills/sdlc/flows/tech-design)** <!-- stamp: cf78b0dd6b24 --> Flow · Previews and saves an Engineer-approved technical design for an existing issue or epic, then stops.
-  Needs `survey-area`, `triage-tech-design`, `draft-design` and `issue-tracker`, and `resolve-workspace` in a factory repo.
+  Needs `survey-area`, `triage-tech-design`, `draft-spec`, `draft-design`, `outcome-framing`, `wsjf`, `slice-spec` and `issue-tracker`, and `resolve-workspace` in a factory repo. Offers `tech-design` for deferred work. Can hand bugs to `bug-intake`. Installs `grilling` from `mattpocock/skills` at `^1.3.2`. Adapted from `triage` and `grilling` in `mattpocock/skills` (MIT).
+- **[`draft-spec`](./src/skills/sdlc/atomic/draft-spec)** <!-- stamp: 1cbd910a3061 --> [Atomic](./docs/atomic-skills.md#draft-spec) · Writes an issue or epic from decisions, keeps its repository scope, flags missing facts and proposes labels.
+- **[`tech-design`](./src/skills/sdlc/flows/tech-design)** <!-- stamp: cf78b0dd6b24 --> Flow · Previews and saves an Engineer-approved technical design for an existing issue or epic, then stops. Each draft shown is a numbered revision; design and publication are approved separately.
+  Needs `survey-area`, `triage-tech-design`, `draft-design` and `issue-tracker`, and `resolve-workspace` in a factory repo. Interview adapted from `mattpocock/skills` (MIT).
 - **[`triage-tech-design`](./src/skills/sdlc/atomic/triage-tech-design)** <!-- stamp: 6d5346f0ebb4 --> [Atomic](./docs/atomic-skills.md#triage-tech-design) · Judges whether a change's open technical choices are architecturally significant or routine. Returns the verdict, evidence, each significant decision with its rubric line and each routine choice with its reason.
-- **[`draft-design`](./src/skills/sdlc/atomic/draft-design)** <!-- stamp: d134084183a1 --> [Atomic](./docs/atomic-skills.md#draft-design) · Drafts interfaces (qualified by repo across linked repos), coupling assessments, durable-artifact lifecycle tables, parallel design alternatives, test boundaries, rollout and proposed ADRs for review.
+- **[`draft-design`](./src/skills/sdlc/atomic/draft-design)** <!-- stamp: afdfda2e0875 --> [Atomic](./docs/atomic-skills.md#draft-design) · Drafts interfaces (qualified by repo across linked repos), coupling assessments, durable-artifact lifecycle tables, parallel design alternatives weighed against every caller, test boundaries, rollout and proposed ADRs for review.
 - **[`outcome-framing`](./src/skills/sdlc/atomic/outcome-framing)** <!-- stamp: d600d2f94337 --> [Atomic](./docs/atomic-skills.md#outcome-framing) · Rewrites an epic around a beneficiary and a measurable outcome.
 - **[`wsjf`](./src/skills/sdlc/atomic/wsjf)** <!-- stamp: babd31321f18 --> [Atomic](./docs/atomic-skills.md#wsjf) · Ranks comparable issues or epics by cost of delay divided by size.
 - **[`slice-spec`](./src/skills/sdlc/flows/slice-spec)** <!-- stamp: 7fadf3510f98 --> Flow · Publishes child issues and their blocking relationships after a PO or Engineer approves the breakdown.
@@ -347,7 +347,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 ### Build and verify
 
 - **[`implement-issue`](./src/skills/sdlc/flows/implement-issue)** <!-- stamp: ca232740583e --> Flow · Revises an issue's repository scope at pickup, builds a clean commit, dispatches independent verification and opens a PR ready for review (a draft on evidence gaps) after at most three fix cycles. From a factory repo, it builds and checks each target repo in its own worktree, updates the product map in a map-only home branch when a feature changed, verifies the combined product at every handed-off revision, reviews each repo and the whole change, routes fixes to their owning repos within one shared budget of three cycles, and opens one linked PR per changed repo, plus a home PR only when the map changed, all under one ready-or-draft decision.
-  Needs `check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`, `open-pr` and `issue-tracker`, `resolve-workspace` in a factory repo and `visual-pr` on GitHub. Can use `bare-clone-workflow`. Adapted from `mattpocock/skills` (MIT).
+  Needs `check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`, `open-pr` and `issue-tracker`, `resolve-workspace` in a factory repo and `visual-pr` on GitHub. Can use `bare-clone-workflow`. Adapted from `implement` and `grilling` in `mattpocock/skills` (MIT).
 - **[`create-verification-map`](./src/skills/sdlc/flows/create-verification-map)** <!-- stamp: f7ed39533ed8 --> Flow · Drafts a repo's first verification pack from its code on a candidate revision, proves it live, and records it with its `Verification:` line only after you approve the diff, evidence and gaps. Run from a factory repo, it drafts one product map across the child repos, proves it at their pinned revisions and records it in the factory repo, changing no child.
   Needs `verify-change`, whose `features-only` mode runs every proof, and `resolve-workspace` in a factory repo. Adapted from `create-verification-skill` in `cursor/plugins` (MIT).
 - **[`check-ready`](./src/skills/sdlc/atomic/check-ready)** <!-- stamp: 29cfc476ec67 --> [Atomic](./docs/atomic-skills.md#check-ready) · Identifies what can be built now or names the first blocker.
@@ -382,9 +382,9 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 <!-- stats:start -->
 
 **34** published skills, including **19** atomic skills.
-**936** offline tests passed in the full suite.
+**1038** offline tests passed in the full suite.
 
-**Evaluation inventory** · **99** mandatory scenarios (**95** across **19** atomic skills + **4** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
+**Evaluation inventory** · **106** mandatory scenarios (**101** across **20** atomic skills + **5** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
 
 <!-- stats:end -->
 
@@ -525,10 +525,10 @@ with every consumer's setup.
 
 ## Contributing
 
-Use Node.js 22 and APM 0.39.x. See the [agent handbook](./AGENTS.md) for layout, dependency
-rules and release steps. After a skill change, run `apm install`, review the catalog and atomic
-contracts against the source, and update the diagrams. Run `npm run readme:stamp` only after
-that review.
+Use Node.js 22 and APM 0.39.x. See the [agent handbook](./AGENTS.md) for the core rules and
+[docs/contributing](./docs/contributing/) for layout, dependency rules and release steps. After a
+skill change, run `apm install`, review the catalog and atomic contracts against the source, and
+update the diagrams. Run `npm run readme:stamp` only after that review.
 
 ```bash
 npm run validate-skills
