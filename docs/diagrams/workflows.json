@@ -16,7 +16,7 @@
       ],
       [
         "Implementation verification gate",
-        ["atomic", "Open PR", "Evidence; draft on gap"],
+        ["atomic", "Open PR", "Ready; draft on gap"],
         ["human", "Engineer, PO or PD", "Verify against the spec"]
       ]
     ]
@@ -132,14 +132,14 @@
       ],
       [
         "05   Implementation verification gate",
-        ["atomic", "Open PR", "Evidence; draft on gap"],
+        ["atomic", "Open PR", "Ready; draft on gap"],
         ["human", "Engineer, PO or PD", "Verify against the spec"]
       ]
     ]
   },
   "work-item": {
     "title": "One work item across repos",
-    "summary": "From the home repo, the agent determines which code repos the item changes. Each target is built and checked in its own worktree with its own commands. A fresh verifier runs the combined product at the tested revisions and reviews each repo and the change as a whole. Any blocker routes a fix to its owning repo, for up to three cycles. Then one linked draft PR opens per changed repo, plus a home repo PR only when the product map changed.",
+    "summary": "From the home repo, the agent determines which code repos the item changes. Each target is built and checked in its own worktree with its own commands. A fresh verifier runs the combined product at the tested revisions and reviews each repo and the change as a whole. Any blocker routes a fix to its owning repo, for up to three cycles. Then one linked PR opens per changed repo, plus a home repo PR only when the product map changed: all ready for review, or all drafts when required evidence has gaps.",
     "height": 984,
     "panels": [
       {
@@ -185,7 +185,7 @@
         "notes": [[314, 74, "Yes"]]
       },
       {
-        "heading": "05   Linked draft PRs",
+        "heading": "05   Linked PRs   /   ready, or all drafts on a gap",
         "bounds": [1, 849, 658, 134],
         "steps": [
           [15, 47, 190, "outcome", "Frontend PR", "Sibling links"],
@@ -356,8 +356,8 @@
           [1450, 450, 390, "atomic", "verify-change (E2E-only)", "Artifacts vs base map"],
           [938, 450, 414, "atomic", "review-change", "Review diff, contracts and pack"],
           [442, 450, 406, "check", "Blocking failures or findings?", "Decide from stamped results"],
-          [18, 450, 330, "atomic", "open-pr", "PR with evidence; draft if gap"],
-          [18, 564, 330, "atomic", "visual-pr", "GitHub only, if installed"],
+          [18, 450, 330, "atomic", "open-pr", "Ready for review; draft if gap"],
+          [18, 564, 330, "atomic", "visual-pr", "GitHub: stamps the pushed SHA"],
           [442, 564, 406, "check", "Fix cycles left?", "Reserve cycle before edits"],
           [938, 564, 414, "atomic", "address-findings", "Fix findings and failed scenarios"],
           [1450, 564, 390, "atomic", "verify-change", "Scripted checks on fix commit"],

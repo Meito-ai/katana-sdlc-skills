@@ -327,10 +327,10 @@
 <text x="454" y="501" font-size="18">Decide from stamped results</text>
 <rect class="atomic" x="18" y="450" width="330" height="64" rx="10" stroke-width="2"/>
 <text x="30" y="476" font-size="20" font-weight="bold">open-pr</text>
-<text x="30" y="501" font-size="18">PR with evidence; draft if gap</text>
+<text x="30" y="501" font-size="18">Ready for review; draft if gap</text>
 <rect class="atomic" x="18" y="564" width="330" height="64" rx="10" stroke-width="2"/>
 <text x="30" y="590" font-size="20" font-weight="bold">visual-pr</text>
-<text x="30" y="615" font-size="18">GitHub only, if installed</text>
+<text x="30" y="615" font-size="18">GitHub: stamps the pushed SHA</text>
 <rect class="check" x="442" y="564" width="406" height="64" rx="16" stroke-width="2"/>
 <text x="454" y="590" font-size="20" font-weight="bold">Fix cycles left?</text>
 <text x="454" y="615" font-size="18">Reserve cycle before edits</text>

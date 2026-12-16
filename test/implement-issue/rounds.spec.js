@@ -107,7 +107,7 @@ test('MEI-291 AC4: a mapped feature fail routes through fix cycles and stops bef
   assert.equal(r3.remaining, 0);
   assert.ok(r3.failures.some((f) => /Feature: cli-summary\/summary-counts/.test(f)));
 
-  // When failure is resolved and only a gap remains -> open-draft-pr and evidence-risk.mjs names the gap
+  // When failure is resolved and only a gap remains -> open-pr as a draft and evidence-risk.mjs names the gap
   const gapOnlyReport = join(run, 'verification-gap.md');
   writeFileSync(
     gapOnlyReport,
@@ -120,7 +120,8 @@ test('MEI-291 AC4: a mapped feature fail routes through fix cycles and stops bef
     'utf8',
   );
   const rGap = read('route', '--verification', gapOnlyReport, '--ledger', acceptedLedger);
-  assert.equal(rGap.action, 'open-draft-pr');
+  assert.equal(rGap.action, 'open-pr');
+  assert.equal(rGap.draft, 'yes');
   assert.deepEqual(rGap.failures, []);
   assert.ok(rGap.gaps.some((g) => /Feature: orders-export\/filtered-csv/.test(g)));
 
@@ -148,6 +149,53 @@ test('MEI-291 AC4: a mapped feature fail routes through fix cycles and stops bef
   const rMutationFail = read('route', '--verification', failedMutationReport, '--ledger', acceptedLedger);
   assert.equal(rMutationFail.action, 'stop-before-publish');
   assert.ok(rMutationFail.failures.some((f) => /mutation run failed/.test(f)));
+});
+
+test('one publication decision: ready for review only with complete evidence and an accepted review, withheld on any failure', (t) => {
+  const run = mkdtempSync(join(tmpdir(), 'katana-publish-'));
+  t.after(() => rmSync(run, { recursive: true, force: true }));
+  const read = (...args) => {
+    const result = spawnSync(process.execPath, [script, ...args.slice(0, 1), run, ...args.slice(1)], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  };
+  const file = (name, text) => {
+    const path = join(run, name);
+    writeFileSync(path, text, 'utf8');
+    return path;
+  };
+  const report = (rows, check = '| `npm test` | 0 | pass |') => file(`report-${rows.length}-${check.length}.md`, [
+    '# Verification report', '', `Commit: ${sha}`, '',
+    '## Checks', '| Command | Exit | Result |', '|---|---|---|', check, 'Checks left changes: none', '',
+    '## Evidence', `Evidence: ${join(run, 'evidence')}`, '| Criterion | Result | Where |', '|---|---|---|', ...rows, '',
+  ].join('\n'));
+  const ledger = (outcome, findings = '') => file(`ledger-${outcome.replace(' ', '-')}.md`,
+    `# Review ledger\n\n<!-- katana:review-ledger:v1 -->\n\nOutcome: ${outcome}\n${findings}`);
+  read('begin', '0', sha);
+  read('complete', '0', sha);
+
+  const complete = report([
+    `| AC1 | evidence | journey · \`${join(run, 'evidence/a.txt')}\` · commit ${sha} |`,
+    '| AC2 | not user-visible | |',
+  ]);
+  const ready = read('route', '--verification', complete, '--ledger', ledger('accepted'));
+  assert.equal(ready.action, 'open-pr');
+  assert.equal(ready.draft, 'no', 'complete evidence and an accepted review open the PR ready for review');
+  assert.deepEqual([ready.failures, ready.gaps], [[], []]);
+
+  const unreviewed = read('route', '--verification', complete);
+  assert.deepEqual([unreviewed.action, unreviewed.draft], ['open-pr', 'yes'], 'without an accepted review the PR is never ready for review');
+
+  const gap = read('route', '--verification', report([`| AC1 | gap | no staging token · commit ${sha} |`]), '--ledger', ledger('accepted'));
+  assert.deepEqual([gap.action, gap.draft, gap.gaps], ['open-pr', 'yes', [`AC1: no staging token · commit ${sha}`]]);
+
+  const failedCheck = read('route', '--verification', report([`| AC1 | gap | no staging token · commit ${sha} |`], '| `npm test` | 1 | fail |'), '--ledger', ledger('accepted'));
+  assert.notEqual(failedCheck.action, 'open-pr', 'a failed check withholds publication');
+  assert.equal(failedCheck.draft, undefined);
+
+  const blocking = read('route', '--verification', complete, '--ledger', ledger('revision needed'));
+  assert.notEqual(blocking.action, 'open-pr', 'a blocking finding withholds publication');
+  assert.ok(blocking.failures.includes('review ledger outcome: revision needed'));
 });
 
 test('MEI-291 AC9: implement-issue resolves Verification: and preserves it when recording missing repo facts', (t) => {

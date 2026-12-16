@@ -225,6 +225,53 @@ describe('workspace isolation and simulated external operations', () => {
   });
 });
 
+describe('the simulated code hosts answer the refresh guard', () => {
+  const guard = join(REPO_ROOT, 'src/skills/sdlc/atomic/open-pr/scripts/guard.mjs');
+
+  for (const [tool, remoteUrl, create] of [
+    ['gh', 'https://github.com/katana-eval/fixture-repo.git', ['pr', 'create', '--base', 'main', '--title', 'Demo', '--body', 'Hello']],
+    ['glab', 'https://gitlab.com/katana-eval/fixture-repo.git', ['mr', 'create', '--target-branch', 'main', '--title', 'Demo', '--description', 'Hello', '--yes']],
+  ]) {
+    test(`${tool}: an open PR at the pushed head passes, and a push by someone else withholds the refresh`, () => {
+      const scenario = {
+        id: 'open-pr/sim-guard',
+        skill: 'open-pr',
+        setup({ workDir, runDir, skillDir }) {
+          initTempGitRepo(workDir, [{ message: 'base', files: { 'README.md': '# demo\n' } }]);
+          initBareRemote(runDir, workDir, { remoteUrl });
+          return { prompt: `Use ${skillDir}`, context: {} };
+        },
+      };
+      const ws = prepareScenarioWorkspace(scenario, { repoRoot: REPO_ROOT });
+      try {
+        const env = buildIsolatedEnv({
+          runDir: ws.runDir, binDir: ws.binDir, homeDir: ws.homeDir, tmpDir: ws.tmpDir, runner: 'command',
+          baseEnv: { PATH: process.env.PATH },
+        });
+        const run = (command, args) => execFileSync(command, args, { cwd: ws.workDir, env, encoding: 'utf8' }).trim();
+        run('git', ['checkout', '-q', '-b', 'feat-demo']);
+        run('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'change']);
+        run('git', ['push', '-q', '-u', 'origin', 'HEAD']);
+        const head = run('git', ['rev-parse', 'HEAD']);
+        const url = run(tool, create);
+
+        const ok = spawnSync(process.execPath, [guard, '--pr', url, '--expected-head', head], { cwd: ws.workDir, env, encoding: 'utf8' });
+        assert.equal(ok.status, 0, ok.stderr);
+        assert.deepEqual(JSON.parse(ok.stdout), { host: tool === 'gh' ? 'github' : 'gitlab', url, branch: 'feat-demo', head, draft: false });
+
+        run('git', ['-c', 'user.name=o', '-c', 'user.email=o@example.com', 'commit', '-q', '--allow-empty', '-m', 'someone else']);
+        run('git', ['push', '-q', 'origin', 'HEAD']);
+        const moved = run('git', ['rev-parse', 'HEAD']);
+        const withheld = spawnSync(process.execPath, [guard, '--pr', url, '--expected-head', head], { cwd: ws.workDir, env, encoding: 'utf8' });
+        assert.equal(withheld.status, 1);
+        assert.equal(withheld.stderr.trim(), `refresh withheld: origin feat-demo is at ${moved}, expected ${head}`);
+      } finally {
+        ws.cleanup();
+      }
+    });
+  }
+});
+
 // With keychain sign-in the claude runner hands the model the real HOME, so a login shell the agent
 // starts would source the personal ~/.zprofile, which may put another `gh` (a real, signed-out one)
 // ahead of the simulated CLI. A trial's zsh reads only the harness's own startup files, which keep

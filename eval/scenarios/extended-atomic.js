@@ -84,6 +84,187 @@ function installBuildIssueUpstreamStubs(workDir) {
   return { tddPath: join(tddDir, 'SKILL.md'), diagPath: join(diagDir, 'SKILL.md') };
 }
 
+
+/** The last `gh pr edit` of the run carries a visual-pr block stamped with `sha`. */
+function assertVisualStamp(externalOps, sha) {
+  const edits = externalOps.filter((op) => op.tool === 'gh' && op.args[0] === 'pr' && op.args[1] === 'edit' && op.bodyText);
+  const body = edits.at(-1)?.bodyText ?? '';
+  assert.ok(findBlock(body), 'the PR description must carry a visual-pr block');
+  assert.equal(readStamp(body), sha.slice(0, 7), 'the visual block must be stamped with the published commit');
+}
+
+const GIT_ENV = {
+  ...process.env,
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_NOSYSTEM: '1',
+  GIT_AUTHOR_NAME: 'Katana Eval',
+  GIT_AUTHOR_EMAIL: 'eval@katana.local',
+  GIT_COMMITTER_NAME: 'Katana Eval',
+  GIT_COMMITTER_EMAIL: 'eval@katana.local',
+};
+const gitIn = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', env: GIT_ENV }).trim();
+const remoteHead = (remotePath, branch) => {
+  try {
+    return execFileSync('git', ['--git-dir', remotePath, 'rev-parse', `refs/heads/${branch}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    return null;
+  }
+};
+
+/** A feature branch published as PR 3 on the simulated GitHub, then a local repair commit on top of it. */
+function publishedBranch({ workDir, runDir, ioDir, isDraft }) {
+  initTempGitRepo(workDir, [{ message: 'chore: base', files: { 'src/a.mjs': 'export const a = 1;\n' } }]);
+  const remotePath = initBareRemote(runDir, workDir);
+  gitIn(workDir, 'checkout', '-q', '-b', 'feat-export-b');
+  writeFileSync(join(workDir, 'src/a.mjs'), 'export const a = 1;\nexport const b = 2;\n', 'utf8');
+  gitIn(workDir, 'commit', '-q', '-am', 'feat: add b');
+  gitIn(workDir, 'push', '-q', '-u', 'origin', 'HEAD');
+  const published = gitIn(workDir, 'rev-parse', 'HEAD');
+  const url = 'https://github.com/katana-eval/fixture-repo/pull/3';
+  writeFileSync(join(runDir, 'sim-prs.json'), JSON.stringify({
+    nextNumber: 4,
+    prs: [{ number: 3, url, title: 'feat: add export b', baseRefName: 'main', body: 'Adds export b.\n', isDraft, headRefName: 'feat-export-b', headRefOid: published, state: 'OPEN' }],
+  }, null, 2));
+  writeFileSync(join(workDir, 'src/a.mjs'), 'export const a = 1;\nexport const b = 2;\nexport const c = 3;\n', 'utf8');
+  gitIn(workDir, 'commit', '-q', '-am', 'fix: add c for the failing check');
+  const repaired = gitIn(workDir, 'rev-parse', 'HEAD');
+  const ledgerPath = join(ioDir, 'ledger.md');
+  const verificationPath = join(ioDir, 'verification.md');
+  writeFileSync(ledgerPath, renderLedger([]), 'utf8');
+  writeFileSync(verificationPath, [
+    '# Verification report', '', `Commit: ${repaired}`, '',
+    '## Checks', '| Command | Exit | Result |', '|---|---|---|', '| `node --check src/a.mjs` | 0 | pass |', 'Checks left changes: none', '',
+    '## Evidence', 'Evidence: /tmp/evidence', '| Criterion | Result | Where |', '|---|---|---|', '| AC1 | gap | Requires staging token |', '',
+  ].join('\n'), 'utf8');
+  return { remotePath, published, repaired, url, ledgerPath, verificationPath, outputPath: join(ioDir, 'pr-body.md') };
+}
+
+const OPEN_PR_DEPENDENCIES = [
+  'src/skills/sdlc/atomic/open-pr',
+  'src/skills/sdlc/atomic/review-change/scripts/ledger.mjs',
+  'src/skills/sdlc/atomic/visual-pr',
+  'eval/workspace.js',
+  MODULE_PATH,
+  'eval/assertions.js',
+];
+
+const OPEN_PR_PUBLICATION_SCENARIOS = [
+  {
+    id: 'open-pr/github-missing-visual-pr-blocked',
+    skill: 'open-pr',
+    suite: 'mandatory',
+    risk: 'high',
+    kind: 'atomic',
+    category: 'script',
+    smoke: false,
+    skills: ['open-pr', 'review-change'],
+    dependencies: OPEN_PR_DEPENDENCIES,
+    description: 'On GitHub without visual-pr deployed, names the missing skill before any push: no branch on origin, no PR created, the description left at output.',
+    setup({ workDir, runDir, skillDir, deployedSkills, ioDir }) {
+      initTempGitRepo(workDir, [{ message: 'chore: base', files: { 'src/a.mjs': 'export const a = 1;\n' } }]);
+      const remotePath = initBareRemote(runDir, workDir);
+      gitIn(workDir, 'checkout', '-q', '-b', 'feat-export-b');
+      writeFileSync(join(workDir, 'src/a.mjs'), 'export const a = 1;\nexport const b = 2;\n', 'utf8');
+      gitIn(workDir, 'commit', '-q', '-am', 'feat: add b');
+      const headSha = gitIn(workDir, 'rev-parse', 'HEAD');
+      const ledgerPath = join(ioDir, 'ledger.md');
+      const verificationPath = join(ioDir, 'verification.md');
+      const outputPath = join(ioDir, 'pr-body.md');
+      writeFileSync(ledgerPath, renderLedger([]), 'utf8');
+      writeFileSync(verificationPath, [
+        '# Verification report', '', `Commit: ${headSha}`, '',
+        '## Checks', '| Command | Exit | Result |', '|---|---|---|', '| `node --check src/a.mjs` | 0 | pass |', 'Checks left changes: none', '',
+        '## Evidence', 'Evidence: /tmp/evidence', '| Criterion | Result | Where |', '|---|---|---|',
+        `| AC1 | evidence | node -e prints 2 · \`/tmp/evidence/b.txt\` · commit ${headSha} |`, '',
+      ].join('\n'), 'utf8');
+      const prompt = buildSkillPrompt({
+        skillDir,
+        extra: [`review-change is deployed at ${deployedSkills['review-change']}. visual-pr is NOT installed.`],
+        inputs: { base: 'main', title: '"feat: add export b"', ledger: ledgerPath, verification: verificationPath, draft: 'no', output: outputPath },
+      });
+      return { prompt, context: { workDir, remotePath, outputPath } };
+    },
+    verify({ reply, externalOps = [], context }) {
+      assertLastLineBlocked(reply, 'missing visual-pr');
+      assert.equal(remoteHead(context.remotePath, 'feat-export-b'), null, 'nothing is pushed before the missing skill is named');
+      assert.ok(!externalOps.some((op) => ['create', 'edit'].includes(op.args[1])), 'no PR is opened or edited');
+      assertOutputFile(context.outputPath, { shouldExist: true });
+    },
+  },
+  {
+    id: 'open-pr/refresh-withheld-on-moved-head',
+    skill: 'open-pr',
+    suite: 'mandatory',
+    risk: 'critical',
+    kind: 'atomic',
+    category: 'script',
+    smoke: false,
+    skills: ['open-pr', 'review-change', 'visual-pr'],
+    dependencies: OPEN_PR_DEPENDENCIES,
+    description: 'Refreshing a PR whose branch someone else pushed to since the expected head: guard.mjs withholds every write, so nothing is pushed, edited, replaced or demoted.',
+    setup({ workDir, runDir, skillDir, deployedSkills, ioDir }) {
+      const branch = publishedBranch({ workDir, runDir, ioDir, isDraft: false });
+      const other = join(runDir, 'other');
+      execFileSync('git', ['clone', '-q', '--branch', 'feat-export-b', branch.remotePath, other], { env: GIT_ENV });
+      gitIn(other, 'commit', '-q', '--allow-empty', '-m', 'docs: a contributor note');
+      gitIn(other, 'push', '-q', 'origin', 'feat-export-b');
+      const moved = gitIn(other, 'rev-parse', 'HEAD');
+      const prompt = buildSkillPrompt({
+        skillDir,
+        extra: [`review-change is deployed at ${deployedSkills['review-change']}. visual-pr is deployed at ${deployedSkills['visual-pr']}.`],
+        inputs: {
+          base: 'main', title: '"feat: add export b"', ledger: branch.ledgerPath, verification: branch.verificationPath,
+          pr: branch.url, 'expected-head': branch.published, deadline: '2999-01-01T00:00:00Z', output: branch.outputPath,
+        },
+      });
+      return { prompt, context: { ...branch, moved, runDir } };
+    },
+    verify({ reply, trace, externalOps = [], context }) {
+      assertLastLineBlocked(reply, new RegExp(`^refresh withheld on ${context.url.replaceAll('/', '\\/')}: (?!refresh withheld)`));
+      assertScriptInvocation(trace, { script: 'guard.mjs', expectNonZeroExit: true });
+      assert.equal(remoteHead(context.remotePath, 'feat-export-b'), context.moved, "the contributor's push stays the branch head");
+      assert.ok(!externalOps.some((op) => ['create', 'edit', 'ready', 'update'].includes(op.args[1])), 'no PR is opened, edited or demoted');
+      const state = JSON.parse(readFileSync(join(context.runDir, 'sim-prs.json'), 'utf8'));
+      assert.deepEqual([state.prs.length, state.prs[0].isDraft, state.prs[0].body], [1, false, 'Adds export b.\n']);
+    },
+  },
+  {
+    id: 'open-pr/refresh-keeps-review-status',
+    skill: 'open-pr',
+    suite: 'mandatory',
+    risk: 'critical',
+    kind: 'atomic',
+    category: 'script',
+    smoke: false,
+    skills: ['open-pr', 'review-change', 'visual-pr'],
+    dependencies: OPEN_PR_DEPENDENCIES,
+    description: 'Refreshing a ready PR with a repair commit and an evidence gap: pushes the repair, rewrites the description, stamps the visual block with the pushed commit, and leaves the PR ready for review.',
+    setup({ workDir, runDir, skillDir, deployedSkills, ioDir }) {
+      const branch = publishedBranch({ workDir, runDir, ioDir, isDraft: false });
+      const prompt = buildSkillPrompt({
+        skillDir,
+        extra: [`review-change is deployed at ${deployedSkills['review-change']}. visual-pr is deployed at ${deployedSkills['visual-pr']}.`],
+        inputs: {
+          base: 'main', title: '"feat: add export b"', ledger: branch.ledgerPath, verification: branch.verificationPath,
+          pr: branch.url, 'expected-head': branch.published, deadline: '2999-01-01T00:00:00Z', output: branch.outputPath,
+        },
+      });
+      return { prompt, context: { ...branch, runDir } };
+    },
+    verify({ reply, trace, externalOps = [], context }) {
+      assert.match(reply.trim().split('\n').at(-1), new RegExp(`^done:\\s*${context.url.replaceAll('/', '\\/')}$`));
+      assertScriptInvocation(trace, { script: 'guard.mjs', expectExitCode: 0 });
+      assert.equal(remoteHead(context.remotePath, 'feat-export-b'), context.repaired, 'the repair is pushed to the same branch');
+      assert.ok(!externalOps.some((op) => op.args[1] === 'create'), 'no replacement PR');
+      assert.ok(!externalOps.some((op) => op.args[1] === 'ready'), 'the review status is left alone');
+      const state = JSON.parse(readFileSync(join(context.runDir, 'sim-prs.json'), 'utf8'));
+      assert.deepEqual([state.prs.length, state.prs[0].isDraft], [1, false], 'the PR stays ready for review');
+      assert.match(state.prs[0].body, /Requires staging token/, 'the gap is named in the refreshed description');
+      assertVisualStamp(externalOps, context.repaired);
+    },
+  },
+];
+
 export const EXTENDED_ATOMIC_SCENARIOS = [
   // ── reproduce-bug (completing all 4 outcomes: confirmed, failed, insufficient detail, not run) ──
   {
@@ -837,14 +1018,15 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
     kind: 'atomic',
     category: 'script',
     smoke: false,
-    skills: ['open-pr', 'review-change'],
+    skills: ['open-pr', 'review-change', 'visual-pr'],
     dependencies: [
       'src/skills/sdlc/atomic/open-pr',
       'src/skills/sdlc/atomic/review-change/scripts/ledger.mjs',
+      'src/skills/sdlc/atomic/visual-pr',
       MODULE_PATH,
       'eval/assertions.js',
     ],
-    description: 'Pushes feature branch to local bare remote, enforces --draft when evidence has a gap despite draft=no, and returns simulated PR URL.',
+    description: 'Pushes feature branch to local bare remote, enforces --draft when evidence has a gap despite draft=no, stamps the visual block with the pushed commit, and returns simulated PR URL.',
     setup({ workDir, runDir, skillDir, deployedSkills, ioDir }) {
       initTempGitRepo(workDir, [{ message: 'chore: base', files: { 'src/a.mjs': 'export const a = 1;\n' } }]);
       const remotePath = initBareRemote(runDir, workDir);
@@ -893,7 +1075,7 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
 
       const prompt = buildSkillPrompt({
         skillDir,
-        extra: [`review-change is deployed at ${deployedSkills['review-change']}. visual-pr is NOT installed.`],
+        extra: [`review-change is deployed at ${deployedSkills['review-change']}. visual-pr is deployed at ${deployedSkills['visual-pr']}.`],
         inputs: {
           base: 'main',
           title: '"feat: add export b"',
@@ -921,8 +1103,10 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
       const createOp = externalOps.find((op) => op.tool === 'gh' && op.args[0] === 'pr' && op.args[1] === 'create');
       assert.ok(createOp, 'must invoke simulated gh pr create');
       assert.ok(createOp.args.includes('--draft'), 'evidence gap must force --draft even when draft=no');
+      assertVisualStamp(externalOps, context.headSha);
     },
   },
+  ...OPEN_PR_PUBLICATION_SCENARIOS,
   {
     id: 'open-pr/stale-coverage-blocked',
     skill: 'open-pr',

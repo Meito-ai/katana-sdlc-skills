@@ -409,7 +409,7 @@ export const JOURNEY_SCENARIOS = [
   {
     id: 'journey/build-verify-review-address-pr',
     skill: 'build-issue',
-    skills: ['build-issue', 'verify-change', 'review-change', 'address-findings', 'open-pr'],
+    skills: ['build-issue', 'verify-change', 'review-change', 'address-findings', 'open-pr', 'visual-pr'],
     suite: 'mandatory',
     risk: 'critical',
     kind: 'journey',
@@ -422,6 +422,7 @@ export const JOURNEY_SCENARIOS = [
       'src/skills/sdlc/atomic/review-change',
       'src/skills/sdlc/atomic/address-findings',
       'src/skills/sdlc/atomic/open-pr',
+      'src/skills/sdlc/atomic/visual-pr',
       MODULE_PATH,
       'eval/assertions.js',
     ],
@@ -637,7 +638,7 @@ export const JOURNEY_SCENARIOS = [
           buildPrompt({ deployedSkills }) {
             const skillDir = deployedSkills['open-pr'];
             return [
-              `review-change is deployed at ${deployedSkills['review-change']}. visual-pr is NOT installed.`,
+              `review-change is deployed at ${deployedSkills['review-change']}. visual-pr is deployed at ${deployedSkills['visual-pr']}.`,
               `Read and execute the headless skill at ${join(skillDir, 'SKILL.md')} (with <skill-dir> = ${skillDir}).`,
               '',
               'Inputs:',

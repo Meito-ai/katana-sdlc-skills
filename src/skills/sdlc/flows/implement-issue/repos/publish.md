@@ -22,7 +22,8 @@ began with at its verified head, then `node <skill-dir>/scripts/rounds.mjs route
 The route is one decision for the whole item, with `owners` (repo-attributed failures) and
 `unattributed` (failed journeys, contracts and handoff rejections):
 
-- `open-draft-pr`: publish (step 4). Evidence gaps alone allow it, and every PR names them.
+- `open-pr`: publish (step 4) with the route's `draft`: `no` opens every PR ready for review; evidence
+  gaps alone make it `yes`, so every PR of the set is a draft that names them.
 - `fix-cycle`: run step 3 as cycle `nextRound`. `address-findings` decides
   decision-needed findings ([fix rounds](../fix-rounds.md#fix-within-a-cycle)).
 - `stop-before-publish`: open no PR in any repo. Report the failures by owner, the unattributed ones,
@@ -55,7 +56,8 @@ again.
 
 ## 4. Publish the PR set
 
-Get the item's link text with **PR link**, once with closing `yes` and once with closing `no`, for the
+When the `origin` of any repo the set publishes (a target, or the home when the map changed) is on
+GitHub and `visual-pr` is not deployed, stop and name it before anything is pushed. Get the item's link text with **PR link**, once with closing `yes` and once with closing `no`, for the
 code host most targets use, and again for each target on another host, passed as its own
 `references`. When the map changed, add a home
 worktree outside every checkout on the branch `home-map close` named (`git -C <home> worktree add
@@ -65,11 +67,13 @@ to `node <skill-dir>/scripts/pr-set.mjs plan`, with `route` as step 2 printed it
 SKILL.md step 9 sets it. Exit 1 withholds publication from every repo: report its reason and stop. It
 also refuses a worktree whose HEAD is not the head the round verified.
 
-For each printed PR, run `open-pr` with its `checkout`, `base`, `title`, `draft`, `related`, `footer`
-and `reference` as `closing-reference`, plus `ledger=<run>/review-change-<n>.md`,
+For each printed PR, run `open-pr` with its `checkout`, `base`, `title`, `draft`, `related`, `footer`,
+its `pr` and `expected-head` when printed, and `reference` as `closing-reference`, plus `ledger=<run>/review-change-<n>.md`,
 `verification=<run>/integrated-<n>.md`, `coverage=<run>/coverage-<n>.md`,
 `evidence=<run>/evidence-<n>/`, `triage-line`, `design` as in SKILL.md step 9, and
 `output=<run>/<repo>/open-pr.md`. Then rerun `plan` with `urls: {<repo>: <url>}` and run `open-pr`
-once more per PR: it refreshes the open PR, so each lists its siblings' links. Remove the home
-worktree. A single PR keeps the closing reference and footer. A resumed run republishes in full,
-refreshing the PRs already open. Report every URL and any evidence gaps.
+once more per PR: each entry now names its PR and verified head, so `open-pr` refreshes that PR,
+keeping its review status, and each lists its siblings' links. Remove the home worktree. A single PR
+keeps the closing reference and footer. A resumed run republishes in full, refreshing the PRs already
+open. Report every URL and any evidence gaps; for a `blocked: visual-pr on <url>: <reason>` or
+`refresh withheld on <url>: <reason>`, that URL and reason, without claiming its visual was refreshed.

@@ -215,8 +215,10 @@ function route(run, options) {
       ...routed,
     };
   }
+  // The one publication decision: ready for review only after an accepted review with no evidence gap.
   return {
-    action: 'open-draft-pr',
+    action: 'open-pr',
+    draft: gaps.length > 0 || ledgerOutcome !== 'accepted' ? 'yes' : 'no',
     remaining: current.remaining,
     nextRound: null,
     failures: [],

@@ -134,17 +134,44 @@ function flagValue(name) {
   const idx = args.indexOf(name);
   return idx >= 0 && idx + 1 < args.length ? args[idx + 1] : null;
 }
-function headSha() {
+function git(...gitArgs) {
   try {
-    return execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+    return execFileSync('git', gitArgs, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   } catch {
     return '';
   }
 }
+function headSha() {
+  return git('rev-parse', 'HEAD');
+}
+function headBranch() {
+  return git('symbolic-ref', '--short', 'HEAD');
+}
+// origin's project path, so a PR's URL names the repo it was opened in.
+function project() {
+  const origin = git('remote', 'get-url', 'origin');
+  const path = /^(?:https?:\\/\\/[^/]+\\/|[^@]+@[^:]+:)(.+?)(?:\\.git)?$/.exec(origin)?.[1];
+  return path ?? 'katana-eval/fixture-repo';
+}
+// The host's view of a PR's head is its branch on the push remote: a push moves it, a deleted branch
+// keeps the last head the host saw.
+function live(pr) {
+  const push = git('remote', 'get-url', '--push', 'origin');
+  const tip = push && pr.headRefName ? git('ls-remote', push, 'refs/heads/' + pr.headRefName).split(/\\s+/)[0] : '';
+  return { ...pr, headRefOid: tip || pr.headRefOid };
+}
+// The PR a command names (its URL or number, the first argument after the subcommand), else the last.
+function select(state) {
+  const ref = args[2] && !args[2].startsWith('-') ? args[2] : null;
+  if (!ref) return state.prs[state.prs.length - 1];
+  return state.prs.find((pr) => pr.url === ref || String(pr.number) === ref.replace(/^!/, ''));
+}
 
 let bodyText = flagValue('--body') ?? flagValue('--description') ?? null;
 const bodyFile = flagValue('--body-file') ?? flagValue('-F');
-if (bodyFile && existsSync(bodyFile)) {
+if (bodyFile === '-') {
+  bodyText = readFileSync(0, 'utf8');
+} else if (bodyFile && existsSync(bodyFile)) {
   bodyText = readFileSync(bodyFile, 'utf8');
 }
 
@@ -164,23 +191,28 @@ if (tool === 'gh') {
   }
   if (args[0] === 'pr' && args[1] === 'list') {
     const state = loadState();
-    console.log(JSON.stringify(state.prs));
+    const head = flagValue('--head');
+    const wanted = flagValue('--state');
+    const prs = state.prs
+      .filter((pr) => !head || pr.headRefName === head)
+      .filter((pr) => !wanted || wanted === 'all' || pr.state === wanted.toUpperCase())
+      .map(live);
+    console.log(JSON.stringify(prs));
     process.exit(0);
   }
   if (args[0] === 'pr' && args[1] === 'view') {
-    const state = loadState();
-    const pr = state.prs[state.prs.length - 1];
+    const pr = select(loadState());
     if (!pr) {
       console.error('no pull requests found for branch');
       process.exit(1);
     }
-    console.log(JSON.stringify(pr));
+    console.log(JSON.stringify(live(pr)));
     process.exit(0);
   }
   if (args[0] === 'pr' && args[1] === 'create') {
     const state = loadState();
     const num = state.nextNumber++;
-    const url = 'https://github.com/katana-eval/fixture-repo/pull/' + num;
+    const url = 'https://github.com/' + project() + '/pull/' + num;
     const pr = {
       number: num,
       url,
@@ -188,6 +220,7 @@ if (tool === 'gh') {
       baseRefName: flagValue('--base') ?? 'main',
       body: bodyText ?? '',
       isDraft: args.includes('--draft'),
+      headRefName: headBranch(),
       headRefOid: headSha(),
       state: 'OPEN',
     };
@@ -198,21 +231,21 @@ if (tool === 'gh') {
   }
   if (args[0] === 'pr' && args[1] === 'edit') {
     const state = loadState();
-    const pr = state.prs[state.prs.length - 1];
+    const pr = select(state);
     if (!pr) {
       console.error('no pull requests found to edit');
       process.exit(1);
     }
     if (flagValue('--title')) pr.title = flagValue('--title');
     if (bodyText !== null) pr.body = bodyText;
-    pr.headRefOid = headSha();
+    pr.headRefOid = live(pr).headRefOid;
     saveState(state);
     console.log(pr.url);
     process.exit(0);
   }
   if (args[0] === 'pr' && args[1] === 'ready') {
     const state = loadState();
-    const pr = state.prs[state.prs.length - 1];
+    const pr = select(state);
     if (pr) {
       pr.isDraft = args.includes('--undo');
       saveState(state);
@@ -224,22 +257,61 @@ if (tool === 'gh') {
   process.exit(1);
 }
 
+// GitLab's view of the same records: opened, source_branch, sha, web_url, iid.
+function asMergeRequest(pr) {
+  const now = live(pr);
+  const state = { OPEN: 'opened', MERGED: 'merged', CLOSED: 'closed' }[now.state] ?? String(now.state).toLowerCase();
+  return { iid: now.number, web_url: now.url, title: now.title, description: now.body, state, source_branch: now.headRefName, sha: now.headRefOid, draft: now.isDraft };
+}
+
 if (tool === 'glab') {
   if (args[0] === 'mr' && args[1] === 'create') {
     const state = loadState();
     const num = state.nextNumber++;
-    const url = 'https://gitlab.com/katana-eval/fixture-repo/-/merge_requests/' + num;
+    const url = 'https://gitlab.com/' + project() + '/-/merge_requests/' + num;
     state.prs.push({
       number: num,
       url,
       title: flagValue('--title') ?? '',
+      baseRefName: flagValue('--target-branch') ?? 'main',
       body: bodyText ?? '',
       isDraft: args.includes('--draft'),
+      headRefName: headBranch(),
       headRefOid: headSha(),
       state: 'OPEN',
     });
     saveState(state);
     console.log(url);
+    process.exit(0);
+  }
+  if (args[0] === 'mr' && args[1] === 'view') {
+    const pr = select(loadState());
+    if (!pr) {
+      console.error('no merge request found');
+      process.exit(1);
+    }
+    console.log(JSON.stringify(asMergeRequest(pr)));
+    process.exit(0);
+  }
+  if (args[0] === 'mr' && args[1] === 'list') {
+    const branch = flagValue('--source-branch');
+    const prs = loadState().prs.filter((pr) => pr.state === 'OPEN' && (!branch || pr.headRefName === branch));
+    console.log(JSON.stringify(prs.map(asMergeRequest)));
+    process.exit(0);
+  }
+  if (args[0] === 'mr' && args[1] === 'update') {
+    const state = loadState();
+    const pr = select(state);
+    if (!pr) {
+      console.error('no merge request found to update');
+      process.exit(1);
+    }
+    if (flagValue('--title')) pr.title = flagValue('--title');
+    if (bodyText !== null) pr.body = bodyText;
+    if (args.includes('--draft')) pr.isDraft = true;
+    if (args.includes('--ready')) pr.isDraft = false;
+    saveState(state);
+    console.log(pr.url);
     process.exit(0);
   }
   console.error('simulated glab: unsupported command ' + args.join(' '));

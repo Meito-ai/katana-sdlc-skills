@@ -58,7 +58,7 @@
 <text x="16" y="34" font-size="23" font-weight="bold">Implementation verification gate</text>
 <rect class="atomic" x="16" y="47" width="295" height="74" rx="10" stroke-width="2"/>
 <text x="28" y="77" font-size="23" font-weight="bold">Open PR</text>
-<text x="28" y="104" font-size="21">Evidence; draft on gap</text>
+<text x="28" y="104" font-size="21">Ready; draft on gap</text>
 <path class="line" d="M317 84 h25" marker-end="url(#arrow)"/>
 <rect class="human" x="349" y="47" width="295" height="74" rx="6" stroke-width="2"/>
 <text x="361" y="77" font-size="23" font-weight="bold">Engineer, PO or PD</text>

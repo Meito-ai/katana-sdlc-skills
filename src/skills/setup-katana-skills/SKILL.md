@@ -40,7 +40,6 @@ Explore, present, confirm, then write. Leave changes uncommitted.
 Read the repo's actual state; assume nothing.
 
 - **Remote and default branch**: `git remote -v`, `git symbolic-ref --short refs/remotes/origin/HEAD`.
-  A non-GitHub `origin` makes `visual-pr` unavailable.
 - **apm**: `apm.yml` must exist; without it, stop and say this setup supports apm-managed repos only.
   `apm --version` must report 0.32.0 or later; older, ask the user to run `apm self-update`.
 - **Setup's own pin**: its `apm.yml` entry, in any of the three entry forms in [skills.md](skills.md),

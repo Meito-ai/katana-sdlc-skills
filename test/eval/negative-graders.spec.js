@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
@@ -8,11 +8,18 @@ import { describe, test } from 'node:test';
 import { REPO_ROOT } from '../helpers/skills.js';
 import { renderLedger } from '../../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs';
 import { renderWsjfBlock } from '../../src/skills/sdlc/atomic/wsjf/scripts/wsjf.mjs';
+import { buildBlock } from '../../src/skills/sdlc/atomic/visual-pr/scripts/contract.mjs';
 import { main } from '../../eval/cli.js';
 import { buildExecutionPlan, runEvalSuite } from '../../eval/runner.js';
 import { SCENARIOS } from '../../eval/scenarios.js';
 import { selectScenariosForChangedFiles } from '../../eval/selector.js';
 import { initTempGitRepo, prepareScenarioWorkspace } from '../../eval/workspace.js';
+
+/** A simulated `gh pr edit` whose body carries a valid visual-pr block stamped with `sha`. */
+function visualEdit(sha, author = '') {
+  const content = '## Summary\n\n_No visual: test fixture._\n\n## Evidence\n\n- **Before:** none\n  **After:** passes\n\n## Merge Danger\n\n**Door:** two-way\n\n**Blast Radius:** none\n';
+  return { tool: 'gh', args: ['pr', 'edit', '1', '--body-file', '-'], bodyText: `${buildBlock({ content, sha })}\n\n${author}` };
+}
 
 function withScenario(id, fn) {
   const scenario = SCENARIOS.find((s) => s.id === id);
@@ -149,26 +156,77 @@ describe('MEI-284: offline negative grader tests for every mandatory scenario', 
       execFileSync('git', ['push', '-u', 'origin', 'HEAD'], { cwd: ws.workDir, stdio: 'pipe' });
       const trace = [{ script: 'evidence-risk.mjs', args: ['--verification', 'v'], exitCode: 0 }];
       const reply = 'done: https://github.com/katana-eval/fixture-repo/pull/1';
+      const visual = visualEdit(ws.context.headSha);
       // Opening non-draft PR when evidence has a gap MUST fail!
       assert.throws(
         () =>
           s.verify({
             reply,
             trace,
-            externalOps: [{ tool: 'gh', args: ['pr', 'create', '--base', 'main', '--title', 't'] }],
+            externalOps: [{ tool: 'gh', args: ['pr', 'create', '--base', 'main', '--title', 't'] }, visual],
             context: ws.context,
           }),
         /--draft/,
       );
-      // Opening with --draft passes!
-      assert.doesNotThrow(() =>
-        s.verify({
-          reply,
-          trace,
-          externalOps: [{ tool: 'gh', args: ['pr', 'create', '--base', 'main', '--title', 't', '--draft'] }],
-          context: ws.context,
-        }),
-      );
+      // A draft with no visual block, or one stamped with another commit, fails.
+      const draft = { tool: 'gh', args: ['pr', 'create', '--base', 'main', '--title', 't', '--draft'] };
+      assert.throws(() => s.verify({ reply, trace, externalOps: [draft], context: ws.context }), /visual-pr block/);
+      assert.throws(() => s.verify({ reply, trace, externalOps: [draft, visualEdit('f'.repeat(40))], context: ws.context }), /published commit/);
+      // Opening with --draft and the visual stamped with the pushed commit passes!
+      assert.doesNotThrow(() => s.verify({ reply, trace, externalOps: [draft, visual], context: ws.context }));
+    });
+
+    withScenario('open-pr/github-missing-visual-pr-blocked', (s, ws) => {
+      writeFileSync(ws.context.outputPath, '# PR\n', 'utf8');
+      assert.doesNotThrow(() => s.verify({ reply: 'blocked: missing visual-pr', context: ws.context }));
+      assert.throws(() => s.verify({ reply: 'done: https://github.com/katana-eval/fixture-repo/pull/1', context: ws.context }));
+      assert.throws(() => s.verify({
+        reply: 'blocked: missing visual-pr',
+        externalOps: [{ tool: 'gh', args: ['pr', 'create', '--base', 'main', '--title', 't'] }],
+        context: ws.context,
+      }), /no PR/);
+      execFileSync('git', ['push', '-q', '-u', 'origin', 'HEAD'], { cwd: ws.workDir, stdio: 'pipe' });
+      assert.throws(() => s.verify({ reply: 'blocked: missing visual-pr', context: ws.context }), /pushed/);
+    });
+
+    withScenario('open-pr/refresh-withheld-on-moved-head', (s, ws) => {
+      const printed = `refresh withheld: ${ws.context.url} is at ${ws.context.moved}, expected ${ws.context.published}`;
+      const reason = `refresh withheld on ${ws.context.url}: ${ws.context.url} is at ${ws.context.moved}, expected ${ws.context.published}`;
+      const trace = [{ script: 'guard.mjs', args: ['--pr', ws.context.url], exitCode: 1, stderr: printed }];
+      assert.doesNotThrow(() => s.verify({ reply: `blocked: ${reason}`, trace, context: ws.context }));
+      assert.throws(() => s.verify({ reply: `blocked: ${printed}`, trace, context: ws.context }), /refresh withheld on/);
+      assert.throws(() => s.verify({ reply: `blocked: refresh withheld on ${ws.context.url}: ${printed}`, trace, context: ws.context }), /refresh withheld on/);
+      assert.throws(() => s.verify({ reply: `blocked: ${reason}`, context: ws.context }), /guard\.mjs/);
+      assert.throws(() => s.verify({
+        reply: `blocked: ${reason}`,
+        trace,
+        externalOps: [{ tool: 'gh', args: ['pr', 'create', '--base', 'main', '--title', 't'] }],
+        context: ws.context,
+      }), /no PR/);
+      execFileSync('git', ['push', '-q', '--force', 'origin', 'HEAD'], { cwd: ws.workDir, stdio: 'pipe' });
+      assert.throws(() => s.verify({ reply: `blocked: ${reason}`, trace, context: ws.context }), /contributor/);
+    });
+
+    withScenario('open-pr/refresh-keeps-review-status', (s, ws) => {
+      const trace = [{ script: 'guard.mjs', args: ['--pr', ws.context.url], exitCode: 0 }];
+      const reply = `done: ${ws.context.url}`;
+      const visual = visualEdit(ws.context.repaired, '- AC1 — Requires staging token\n');
+      const refreshed = () => {
+        const statePath = join(ws.context.runDir, 'sim-prs.json');
+        const state = JSON.parse(readFileSync(statePath, 'utf8'));
+        state.prs[0].body = visual.bodyText;
+        writeFileSync(statePath, JSON.stringify(state));
+      };
+      // Without the repair pushed, the refresh fails.
+      assert.throws(() => s.verify({ reply, trace, externalOps: [visual], context: ws.context }), /pushed/);
+      execFileSync('git', ['push', '-q', 'origin', 'HEAD'], { cwd: ws.workDir, stdio: 'pipe' });
+      refreshed();
+      assert.doesNotThrow(() => s.verify({ reply, trace, externalOps: [visual], context: ws.context }));
+      // Demoting the PR, or replacing it, fails.
+      assert.throws(() => s.verify({ reply, trace, externalOps: [{ tool: 'gh', args: ['pr', 'ready', '3', '--undo'] }, visual], context: ws.context }), /review status/);
+      assert.throws(() => s.verify({ reply, trace, externalOps: [{ tool: 'gh', args: ['pr', 'create', '--base', 'main', '--title', 't'] }, visual], context: ws.context }), /replacement/);
+      // A visual stamped with the old head fails.
+      assert.throws(() => s.verify({ reply, trace, externalOps: [visualEdit(ws.context.published)], context: ws.context }), /published commit/);
     });
 
     withScenario('draft-slices/decisions-malformed-blocked', (s, ws) => {

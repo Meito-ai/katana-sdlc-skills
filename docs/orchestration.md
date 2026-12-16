@@ -29,7 +29,7 @@ Your runner supplies these bindings. The skills won't infer them from a director
 | `maintain-verification-map` | On a clean checkout of the branch a repair should land on, pass optional `verification-map`, `surfaces` and `base`. For a factory repo's product map, optionally pass `participants`; by default each code repo is pinned at its fetched remote default branch. Read `Outcome:` and `Repair:` from the inline report, or pass `output` for a copy. See [Scheduled verification map maintenance](#scheduled-verification-map-maintenance). |
 | `review-change` | Pass `base`, the final `verification` report, `issue`, any `contracts` and the optional `verification-map`, which the Standards axis treats as a standard. Set separate `output` and `coverage` paths and save them with the reviewed SHA. Across repos, pass the build `handoff` in place of `base`, the integrated report as `verification`, the `participants` that `handoff.mjs resolve` printed and the worker's `workspace` bindings (see [Reviewing and publishing across repos](#reviewing-and-publishing-across-repos)). |
 | `address-findings` | Pass the last ledger and a fresh `output`, with `decisions`. When the ledger's findings name a `Repo`, run it once per owning repo with that `repo` and its worktree as `checkout`, each run reading the previous one's output. |
-| `open-pr` | Pass `base`, `title`, the final `ledger` and `verification`, `coverage`, `evidence` and `output`. Across repos, run it once per PR from `implement-issue`'s `scripts/pr-set.mjs plan`, with that repo's worktree as `checkout` and the plan's `related` section. |
+| `open-pr` | Pass `base`, `title`, the final `ledger` and `verification`, `coverage`, `evidence`, `output` and `draft` (`no` for a PR ready for review, `yes` on an evidence gap). To refresh a known PR, also pass its URL as `pr`, the head its branch should hold on the code host as `expected-head` and any `deadline`: it then keeps the PR's review status and ends `refresh withheld on <url>` rather than write what it cannot confirm. Across repos, run it once per PR from `implement-issue`'s `scripts/pr-set.mjs plan`, with that repo's worktree as `checkout` and the plan's `related` section. |
 | `assess-pr` | After publication, write a `katana-pr-snapshot/1` file for the PR from your code host's API or event (`repair-pr`'s `scripts/snapshot.mjs collect` writes one through `gh` or `glab`). Pass it as `snapshot`, with the head you published as `expected-head` and the issue's scope and criteria as `issue`. Read `verdict:` from the reply. It reads only the snapshot and never waits, so your runner polls or reacts to host events and routes `repair` findings to its implementer. |
 
 ### Repositories a work item spans
@@ -232,11 +232,11 @@ punctuation. Other nonblank lines that don't match the format yield `blocked: de
 ## Review and PRs
 
 Route on scripted results, observed E2E failures and `Outcome:` from the review ledger.
-`accepted` allows the draft after successful checks and scenarios. `revision needed` returns
+`accepted` after successful checks and scenarios opens the PR ready for review. `revision needed` returns
 findings to the implementer. So does `decision needed`: after design approval, `address-findings`
 decides each flagged choice by the nearest settled criterion, ADR or standard and records it as
 `F<n>: <question> -> <choice>, per <rule> (implementer)` in the finding's reason. Add those lines to
-`decisions`; the PR lists them as decisions of the change. Unavailable required evidence alone allows a draft with the risk and reasons shown.
+`decisions`; the PR lists them as decisions of the change. Unavailable required evidence alone opens it as a draft with the risk and reasons shown.
 
 For each cycle, reserve its number before authorizing edits. Run `address-findings` on the last
 ledger with a fresh output path, passing decisions. Commit the fixes, run scripted verification
@@ -274,18 +274,20 @@ One work item over several repos keeps one round history and gets one outcome. T
    `previous-evidence`, and the previous handoff as the review's `since`.
 4. **Publish one PR set.** Pipe the route, the handoff, the targets' worktrees and bases, the home
    branch when the map changed, and the tracker's closing and non-closing link text (**PR link** with
-   closing `yes` and `no`) to `scripts/pr-set.mjs plan`. It refuses unless the route allows a draft,
-   so a remaining failure in any repo withholds every PR. Otherwise it prints one draft PR per changed
-   repo, plus a home PR only when the map changed, and refuses a worktree that is not at its verified
+   closing `yes` and `no`) to `scripts/pr-set.mjs plan`. It refuses unless the route is `open-pr`,
+   so a remaining failure in any repo withholds every PR. Otherwise it prints one PR per changed repo,
+   plus a home PR only when the map changed, all with the route's `draft`: ready for review, or every
+   one a draft when required evidence has gaps. It refuses a worktree that is not at its verified
    head. A target on another code host takes its own link text as `references`. Each PR carries a `## Work item` section with its
    siblings, the tested revisions and the combined outcome, including each evidence gap. With
    several PRs, each uses the non-closing reference and no close footer. A single PR keeps the closing
-   reference. Open each with `open-pr`, then plan again with the URLs and refresh each PR so it links
-   its siblings.
+   reference. Open each with `open-pr`, then plan again with the URLs: each PR now carries its `pr`
+   and verified head as `expected-head`, so `open-pr` refreshes it behind its guard, keeping its review
+   status, and it links its siblings.
 
 To have your own integration post the PR, call `open-pr` with `describe-only: yes` and the
-required `base`, `title`, `ledger`, `verification` and `output`. Pass `coverage` and `draft=yes`
-for the draft workflow. It writes the description
+required `base`, `title`, `ledger`, `verification` and `output`. Pass `coverage`, and `draft=yes`
+to request a draft. It writes the description
 without pushing, contacting a code host or requiring `gh` or `glab`. An installed `visual-pr`
 adds its block in file mode. If that fails, `open-pr` reports the block and leaves the plain
 description at `output`. Calling `visual-pr` directly takes either an existing PR or an `output`
@@ -412,7 +414,7 @@ worker's bindings.
 3. **Caller.** Preserve the last result line from each skill. Persist the current cycle and
    artifacts and route as above. Ask for decisions only when needed and pass answers back
    via `decisions`. When ready, use `open-pr` in description-only mode and the code-host
-   integration to open or refresh the draft. Keep the ledger and its reviewed SHA together.
+   integration to open or refresh the PR, as a draft only on an evidence gap. Keep the ledger and its reviewed SHA together.
 
 ### Caller-owned storage across repos
 

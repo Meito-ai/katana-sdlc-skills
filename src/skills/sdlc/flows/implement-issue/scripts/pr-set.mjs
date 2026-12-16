@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 
-// The PR set of one work item across repos: one draft PR per changed repo of the verified build
-// handoff, plus the home's map PR only when the map changed. Each entry carries the open-pr bindings
-// that differ by repo (checkout, base, reference, footer) and the `## Work item` section every PR of
-// the set shares: its siblings, the tested revisions and the combined outcome. Publication is withheld
-// for the whole item unless the route allows a draft. Nothing here pushes or talks to a code host.
+// The PR set of one work item across repos: one PR per changed repo of the verified build handoff,
+// plus the home's map PR only when the map changed. Each entry carries the open-pr bindings that differ
+// by repo (checkout, base, reference, footer) and the `## Work item` section every PR of the set
+// shares: its siblings, the tested revisions and the combined outcome. One publication decision covers
+// the whole set: withheld unless the route is `open-pr`, every member a draft on any evidence gap, and
+// ready for review otherwise. Once a member's URL is known, its entry refreshes that PR at the head the
+// round verified. Nothing here pushes or talks to a code host.
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -70,7 +72,7 @@ function workItemSection({ item, entries, unchanged, gaps, urls, self }) {
 /** The open-pr bindings of every PR of the item, or a thrown reason the item is not published. */
 export function plan({ item, title, route, handoff, references = {}, footer = '', targets = [], home = null, urls = {} }) {
   if (!item || !title || !route || !handoff) throw new Error(USAGE);
-  if (route.action !== 'open-draft-pr') {
+  if (route.action !== 'open-pr') {
     const why = [...(route.failures ?? [])].join('; ') || 'no publishable route';
     throw new Error(`publication withheld for ${item}: ${route.action}: ${why}`);
   }
@@ -87,6 +89,7 @@ export function plan({ item, title, route, handoff, references = {}, footer = ''
   for (const entry of entries) assertAt(entry.repo, entry.worktree, entry.head);
   const single = entries.length === 1;
   const gaps = route.gaps ?? [];
+  const draft = gaps.length > 0 || route.draft !== 'no' ? 'yes' : 'no';
   return {
     prs: entries.map((entry) => ({
       repo: entry.repo,
@@ -95,7 +98,8 @@ export function plan({ item, title, route, handoff, references = {}, footer = ''
       branch: entry.branch,
       head: entry.head,
       title,
-      draft: 'yes',
+      draft,
+      ...(urls[entry.repo] ? { pr: urls[entry.repo], 'expected-head': entry.head } : {}),
       reference: (single ? (entry.references ?? references).closing : (entry.references ?? references).related) ?? '',
       footer: single ? footer : '',
       related: workItemSection({ item, entries, unchanged, gaps, urls, self: entry.repo }),
