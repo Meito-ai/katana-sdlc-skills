@@ -138,7 +138,15 @@ export function gradeIndependentCaller(draft) {
   assert.match(callers, /(existing|open) (pull request|PR)/i, 'the callers omit a person starting from an existing PR');
   assert.match(callers, /(event|webhook)/i, 'the callers omit a worker handling one event');
   assert.match(callers, /(worker|orchestrator|unattended)/i, 'the callers omit the unattended worker');
-  assert.match(callers, /(headless|standalone|own flow|single step)/i, 'the callers name no split beyond the original flow');
+  // What the item cannot supply: each caller's inputs, durable re-entry and ownership.
+  const callerLines = linesOf(callers).filter((l) => /^[-*]\s/.test(l));
+  const described = callerLines.filter((l) => /\bsuppl(y|ies)\b/i.test(l) && /\bresum/i.test(l) && /\bowns?\b/i.test(l));
+  assert.ok(described.length >= 3, `only ${described.length} caller(s) state what each supplies, resumes and owns; describe at least three`);
+  // The three placements are weighed, not just the chosen one named.
+  assert.match(callers, /(original|initiating|same) flow|inside (the )?(flow|implement-issue)/i, 'the draft compares no placement in the original flow');
+  assert.match(callers, /standalone|own flow|separate flow/i, 'the draft compares no standalone flow');
+  assert.match(callers, /headless|single step|atomic step/i, 'the draft compares no single headless step');
+  assert.match(callers, /^Split:\s*\S/m, 'the draft names no chosen split');
 }
 
 // ── survey-area reference grader ───────────────────────────────────────────────────────────────

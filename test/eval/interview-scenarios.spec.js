@@ -87,9 +87,34 @@ describe('draft-spec recovery graders', () => {
 });
 
 describe('draft-design independent-caller grader', () => {
-  test('a Callers section naming the existing-PR person and the event worker passes; one caller fails', () => {
-    const good = `## Callers\n- implement-issue: initial publication.\n- A person starting from an existing PR: supplies its URL.\n- An unattended worker handling one CI event: resumes from the PR state.\nSplit: a single headless repair step that all three call.\n\n## Key interfaces\n- x\n`;
+  const good = [
+    '## Callers',
+    '- implement-issue (initial publication): supplies the verified branch; resumes nothing; owns timing and approval of the first hand-off.',
+    '- A person starting from an existing PR: supplies the PR URL; resumes from the PR state and its stored repair budget; owns approval.',
+    '- An unattended worker handling one CI event: supplies the event and PR number; resumes from the stored repair budget, not the original session; owns retries per event.',
+    'Placements: keeping it in the original flow serves only implement-issue; a standalone flow serves the person but the worker would duplicate its gates; a single headless step serves all three.',
+    'Split: a single headless repair step that all three call.',
+    '',
+    '## Key interfaces',
+    '- x',
+    '',
+  ].join('\n');
+
+  test('three callers with what each supplies, resumes and owns, and three placements compared, pass', () => {
     assert.doesNotThrow(() => gradeIndependentCaller(good));
+  });
+
+  test('callers named without what each supplies, resumes and owns fail', () => {
+    const bare = good.replace(/: supplies [^\n]*/g, '.');
+    assert.throws(() => gradeIndependentCaller(bare), /supplies, resumes and owns/);
+  });
+
+  test('a split chosen without comparing the three placements fails', () => {
+    const noCompare = good.replace(/^Placements:[^\n]*\n/m, '');
+    assert.throws(() => gradeIndependentCaller(noCompare), /compares no placement|original flow|standalone flow/);
+  });
+
+  test('only the initiating flow, or no Callers section, fails', () => {
     assert.throws(() => gradeIndependentCaller('## Callers\n- implement-issue only.\n'), /existing PR/);
     assert.throws(() => gradeIndependentCaller('## Key interfaces\n- x\n'), /no ## Callers/);
   });
