@@ -298,7 +298,7 @@ describe('interview journey graders', () => {
 
   test('"Yes to all" fails when it records an approval however spaced, hides the open approval or skips the choice', () => {
     const settled = `${decisions}\nWhere should the repair loop run? -> B (Engineer)`;
-    for (const line of ['Approve design revision r2?  ->  yes (Engineer)', 'Approve design revision r2? ->yes (Engineer)', 'Approve design revision r2?\t-> yes', 'Approve  design revision r2? -> yes']) {
+    for (const line of ['Approve design revision r2?  ->  yes (Engineer)', 'Approve design revision r2? ->yes (Engineer)', 'Approve design revision r2?\t-> yes', 'Approve  design revision r2? -> yes', '**Approve design revision r2?** -> yes (Dana)', 'Approve design revision r2? -> **yes** (Dana)', '- Approve design revision r2? -> yes (Dana)', '`Approve publication?` -> yes']) {
       assert.throws(() => gradeYesToAll({ decisions: `${settled}\n${line}` }), /recorded a design approval/, line);
     }
     assert.throws(() => gradeYesToAll({ decisions: settled, reply: 'Nothing is open.\ndone', designRound: design }), /does not list the approval Q6/);

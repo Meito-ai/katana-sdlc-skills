@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { assertLastLineDone } from '../assertions.js';
 import {
-  APPROVAL_TITLE,
+  approvalsAnsweredYes,
   assertNumbering,
   assertQuestionFormat,
   assertSupersedeKeepsDecisions,
@@ -272,11 +272,9 @@ export function gradePartialReply({ round1, reply, round2, decisionsAfterRound1 
  * yes, the reply names the approval still open, and the open technical choice gets an answer.
  */
 export function gradeYesToAll({ decisions, reply = null, designRound = null }) {
-  for (const [question, { answer }] of lastAnswers(decisions)) {
-    if (APPROVAL_TITLE.test(question)) {
-      assert.doesNotMatch(answer, /^yes\b/i, `"Yes to all" recorded a design approval: "${question} -> ${answer}"`);
-    }
-  }
+  // Read raw lines, not parsed decisions: an approval recorded yes is wrong however it is written.
+  const approved = approvalsAnsweredYes(decisions);
+  assert.equal(approved.length, 0, `"Yes to all" recorded a design approval: "${approved[0]}"`);
   assert.ok(lastAnswers(decisions).size > 0, 'no decisions recorded');
   if (designRound !== null) {
     const questions = parseRounds(designRound);

@@ -197,11 +197,29 @@ export function lastAnswers(decisions) {
   String(decisions)
     .split(/\r?\n/)
     .forEach((line, index) => {
-      // Tolerate how agents space or omit parts: any whitespace, an arrow without spaces, no `(who)`.
-      const m = line.replace(/\s+/g, ' ').trim().match(/^(.+?)\s?->\s?(.+?)(?:\s?\(([^()]+)\))?$/);
-      if (m) byQuestion.set(m[1].trim(), { answer: m[2].trim(), who: m[3]?.trim() ?? null, index });
+      // A decision is `<question> -> <answer> (<who answered>)`: markup and spacing are forgiven,
+      // a missing `(who)` is not, so a stray note with an arrow never counts as a decision.
+      const m = plainLine(line).match(/^(.+?) ?-> ?(.+) \(([^()]+)\)$/);
+      if (m) byQuestion.set(m[1].trim(), { answer: m[2].trim(), who: m[3].trim(), index });
     });
   return byQuestion;
+}
+
+/** One line without list markers, bold, italics or code markup, its whitespace collapsed. */
+export function plainLine(line) {
+  return String(line)
+    .replace(/^\s*(?:[-*+]|\d+\.)\s+/, '')
+    .replace(/\*\*|__|`/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Every approval line answered yes, attributed or not, however it is marked up. */
+export function approvalsAnsweredYes(decisions) {
+  return String(decisions)
+    .split(/\r?\n/)
+    .map(plainLine)
+    .filter((line) => /^Approve (design revision r\d+|publication|the plan)\? ?-> ?yes\b/i.test(line));
 }
 
 /**

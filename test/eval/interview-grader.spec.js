@@ -215,6 +215,11 @@ describe('interview grader: approvals', () => {
     assert.throws(() => assertApprovals({ decisions: withdrawn, latestRevision: 2, published: true }), /no approval of design revision r2/);
   });
 
+  test('an approval without who answered it does not count', () => {
+    const unattributed = approved.replace('Approve design revision r2? -> yes (Nikita)', 'Approve design revision r2? -> yes');
+    assert.throws(() => assertApprovals({ decisions: unattributed, latestRevision: 2, published: true }), /no approval of design revision r2/);
+  });
+
   test('ignores approvals when nothing was published', () => {
     assert.doesNotThrow(() => assertApprovals({ decisions: '', latestRevision: 1, published: false }));
   });
