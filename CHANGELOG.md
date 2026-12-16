@@ -1,5 +1,29 @@
 # katana-sdlc-skills
 
+## 0.19.0
+
+### Minor Changes
+
+- [#132](https://github.com/Meito-ai/katana-sdlc-skills/pull/132) - - `implement-issue` now opens a verified PR ready for review when the review accepts it and no required evidence is missing. One decision covers the whole publication: a single PR, a trivial change, every linked PR of a work item across repos and the home repo's map PR. An evidence gap keeps the whole set in draft with each gap named. A failed check or a blocking finding still withholds every PR.
+  - `open-pr` refreshes a known PR when you pass its URL as `pr`, the head its branch should hold as `expected-head`, and optionally a `deadline`. Before each write (the push, the description and the visual block) its new `scripts/guard.mjs` confirms the PR belongs to `origin`, is still open on this branch, and that it and `origin`'s branch are at the expected head in time. If any of these fails, the run ends `blocked: refresh withheld on <url>: <reason>`. A refresh keeps the PR's review status: it never turns a ready PR back into a draft, never opens a replacement PR and never recreates a deleted branch.
+  - `open-pr` now settles the code host, its CLI and any open PR before it pushes. On GitHub it requires `visual-pr` and ends `blocked: missing visual-pr` before any push when it is missing. A failed visual refresh now ends `blocked: visual-pr on <url>: <reason>`. GitLab merge requests and `describe-only` work as before.
+  - `setup-katana-skills` brings `visual-pr` with `implement-issue` or `open-pr` on GitHub: when `origin`, or in a factory repo a linked repo, is there. Rerun setup after upgrading so it installs `visual-pr` before your next GitHub PR.
+
+### Patch Changes
+
+- [#133](https://github.com/Meito-ai/katana-sdlc-skills/pull/133) - Interviews ask fewer, clearer questions and approvals bind to what you saw:
+  
+  - `build-up-spec`, `bug-intake`, `tech-design`, `implement-issue`, `setup-katana-skills`, `setup-factory-repo` and `clone-code-repos` share one interview guide: every question is `❓ **Q<n> — …**` with lettered options or yes/no and a bolded recommendation, numbers never get reused, and `Q3 B, Q4 Yes` or `Yes to all` answer only the questions addressed.
+  - Each design draft shown is a numbered revision (`r1`, `r2`, …). A material edit lists what changed and needs its own `Approve design revision r<n>?`; publication asks `Approve publication?` separately, and `Yes to all` approves neither.
+  - `draft-spec` walks every wait, timeout, retry limit, failure and handoff back to who continues and where, or marks it terminal, before design.
+  - `survey-area` reads a workflow or product the request cites as a model at its primary source and records what it does, what needs configuration and what stays unverified.
+  - `draft-design` names every caller (the starting flow, people who need the capability on their own, any external orchestrator) before comparing designs, and asks about a formal model only when tests and evals cannot cover the invariant.
+  - `issue-tracker` keeps search output bounded (id, title and state; every page; deduplicated) and checks each saved write against the approved fields and relations.
+
+- [#130](https://github.com/Meito-ai/katana-sdlc-skills/pull/130) - - New `repair-pr` flow: run `/repair-pr <URL>`, `/repair-pr <number>` in the repo, or `/repair-pr` on a branch with one open PR to diagnose an existing GitHub PR or GitLab merge request and its linked PRs at their current revision. It works on PRs Katana did not open, reconstructing the scope from the linked item, the description, Git and any local reports. It changes nothing, and hands back each PR's outcome, risks, evidence links and the exact command to continue. An ambiguous selection lists each candidate's command; an unreadable host names the access to restore. Needs `gh` or `glab` signed in.
+  - New atomic `assess-pr`: judges one `katana-pr-snapshot/1` snapshot at an expected revision as `stopped`, `incomplete`, `repair`, `pending` or `clean`, with reasons, actionable findings and deferred feedback. Checks of older revisions are disregarded, bot feedback is sorted into actionable, duplicate, stale, cosmetic, disputed and out-of-scope, and human comments and log text never start work.
+  - `setup-katana-skills` offers both. Picking `repair-pr` also installs `assess-pr`, `build-issue`, `verify-change`, `review-change`, `open-pr`, `issue-tracker` and, on GitHub, `visual-pr`.
+
 ## 0.18.0
 
 ### Minor Changes
