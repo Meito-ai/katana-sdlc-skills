@@ -359,6 +359,9 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 - **[`address-findings`](./src/skills/sdlc/atomic/address-findings)** <!-- stamp: 7417759a2fec --> [Atomic](./docs/atomic-skills.md#address-findings) · Fixes or answers each open finding, deciding an unsettled choice by the nearest settled rule and escalating only a fix it cannot make, one owning repo at a time across repos, and returns an updated ledger.
 - **[`open-pr`](./src/skills/sdlc/atomic/open-pr)** <!-- stamp: a2e32aae6dd2 --> [Atomic](./docs/atomic-skills.md#open-pr) · Opens or updates a pull or merge request from any repo's worktree, linking a work item's sibling PRs, or writes just the description.
 - **[`visual-pr`](./src/skills/sdlc/atomic/visual-pr)** <!-- stamp: c571667f5025 --> [Atomic](./docs/atomic-skills.md#visual-pr) · Adds a visual summary stamped with the branch head to a GitHub PR or a local file, from any repo's worktree.
+- **[`repair-pr`](./src/skills/sdlc/flows/repair-pr)** <!-- stamp: 42aaafe5a1f1 --> Flow · Diagnoses an existing PR or merge request and its linked PRs at their current revision, with `/repair-pr <URL>`, a PR number or the current branch. Reconstructs the change's scope when Katana did not open the PR, changes nothing, and hands back each PR's outcome, evidence and the exact command to continue.
+  Needs `assess-pr` and `issue-tracker`, and `visual-pr` on GitHub. Setup also installs `build-issue`, `verify-change`, `review-change` and `open-pr` with it.
+- **[`assess-pr`](./src/skills/sdlc/atomic/assess-pr)** <!-- stamp: c30c7d1f92b3 --> [Atomic](./docs/atomic-skills.md#assess-pr) · Judges one PR snapshot at an expected revision as stopped, incomplete, repair, pending or clean, with reasons, actionable findings and deferred feedback, without waiting, editing or publishing.
 
 ### Manage local branches
 
@@ -376,10 +379,10 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 
 <!-- stats:start -->
 
-**32** published skills, including **18** atomic skills.
-**875** offline tests passed in the full suite.
+**34** published skills, including **19** atomic skills.
+**899** offline tests passed in the full suite.
 
-**Evaluation inventory** · **90** mandatory scenarios (**86** across **18** atomic skills + **4** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
+**Evaluation inventory** · **96** mandatory scenarios (**92** across **19** atomic skills + **4** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
 
 <!-- stats:end -->
 
@@ -423,7 +426,7 @@ npm run eval -- --changed-since origin/main
 # Run the 5-category calibration pilot on both models ($5 ceiling)
 npm run eval -- --pilot
 
-# Run a fresh comprehensive audit across all 18 atomic skills and 4 journeys ($15 ceiling)
+# Run a fresh comprehensive audit across all 19 atomic skills and 4 journeys ($15 ceiling)
 npm run eval -- --comprehensive
 ```
 

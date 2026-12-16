@@ -26,7 +26,7 @@ function withScenarioWorkspace(id, fn) {
 describe('MEI-284: complete atomic-skill coverage, metadata, and dependency graph', () => {
   test('every published atomic skill has mandatory behavioral coverage and all 4 journeys exist', () => {
     const publishedAtomic = readdirSync(join(REPO_ROOT, 'src/skills/sdlc/atomic')).sort();
-    assert.equal(publishedAtomic.length, 18, 'expected 18 published atomic skills');
+    assert.equal(publishedAtomic.length, 19, 'expected 19 published atomic skills');
 
     const mandatoryAtomic = SCENARIOS.filter((s) => s.suite === 'mandatory' && s.kind === 'atomic');
     const coveredSkills = new Set(mandatoryAtomic.map((s) => s.skill));

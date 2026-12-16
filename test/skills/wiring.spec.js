@@ -720,6 +720,16 @@ describe('setup-katana-skills table, moved paths and transitive picks', () => {
     }
   });
 
+  test('MEI-314 AC1: repair-pr installs alone with the assessment, build, verification, review and refresh skills, and visual-pr on GitHub', () => {
+    const graph = parsePickGraph(skillsMd, new Set(SKILLS_BY_NAME.keys()));
+    assert.deepEqual([...transitivePicks(graph, 'repair-pr')].sort(), [
+      'assess-pr', 'build-issue', 'issue-tracker', 'open-pr', 'repair-pr', 'review-change', 'verify-change', 'visual-pr',
+    ]);
+    const rule = sectionOf(skillsMd, 'What a pick brings with it').replace(/\s+/g, ' ');
+    assert.match(rule, /Picking `repair-pr` also picks [^.]*when `origin` is on GitHub, `visual-pr`\./);
+    assert.deepEqual([...transitivePicks(graph, 'assess-pr')], ['assess-pr'], 'the atomic assessment installs on its own');
+  });
+
   test('every skill requirement is transitively covered by setup-katana-skills picks', () => {
     const known = new Set(SKILLS_BY_NAME.keys());
     const pickGraph = parsePickGraph(skillsMd, known);

@@ -71,6 +71,7 @@ devDependencies:
     - ./src/skills/sdlc/atomic/draft-design
     - ./src/skills/sdlc/atomic/build-issue
     - ./src/skills/sdlc/atomic/open-pr
+    - ./src/skills/sdlc/atomic/assess-pr
     - ./src/skills/sdlc/atomic/survey-area
     - ./src/skills/sdlc/atomic/reproduce-bug
     - ./src/skills/sdlc/atomic/draft-spec
@@ -84,6 +85,7 @@ devDependencies:
     - ./src/skills/sdlc/adapters/issue-tracker
     - ./src/skills/sdlc/flows/implement-issue
     - ./src/skills/sdlc/flows/create-verification-map
+    - ./src/skills/sdlc/flows/repair-pr
     - ./src/skills/setup-katana-skills
     - ./src/skills/paas/paas-pulumi-infra-setup
     - ./src/skills/setup-factory-repo

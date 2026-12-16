@@ -17,6 +17,17 @@
       }
     },
     {
+      "name": "assess-pr",
+      "description": "Assess one PR or GitLab merge request at one revision from a host snapshot: stopped, incomplete, repair, pending or clean, with reasons, actionable findings and links. Use when a published PR needs a verdict.",
+      "version": "0.18.0",
+      "source": {
+        "source": "git-subdir",
+        "url": "Meito-ai/katana-sdlc-skills",
+        "path": "src/skills/sdlc/atomic/assess-pr",
+        "ref": "v0.18.0"
+      }
+    },
+    {
       "name": "bare-clone-workflow",
       "description": "Git bare-clone worktree layout: a container holding .bare, one sibling worktree per branch. Use when cloning into it, converting a clone to it, or adding a worktree for a new branch.",
       "version": "0.18.0",
@@ -211,6 +222,17 @@
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/paas/paas-pulumi-infra-setup",
+        "ref": "v0.18.0"
+      }
+    },
+    {
+      "name": "repair-pr",
+      "description": "Diagnose a published PR or GitLab merge request and its linked PRs at their current revision, with evidence and the exact next command. Use when asked to repair or check an existing PR.",
+      "version": "0.18.0",
+      "source": {
+        "source": "git-subdir",
+        "url": "Meito-ai/katana-sdlc-skills",
+        "path": "src/skills/sdlc/flows/repair-pr",
         "ref": "v0.18.0"
       }
     },

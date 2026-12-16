@@ -493,6 +493,31 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   On `visual-pr: <reason>`, an existing PR stays open or file-only mode leaves the text without the visual.
 - **Dependencies** · Needs `review-change` for its ledger parser. The visual step is optional.
 
+## [`assess-pr`](../src/skills/sdlc/atomic/assess-pr)
+<!-- stamp: c30c7d1f92b3 -->
+
+- **Inputs** · Pass the path of a `katana-pr-snapshot/1` **`snapshot`** of one PR or merge request,
+  the **`expected-head`** revision and the change's **`issue`** context (its scope, criteria and
+  out-of-scope list, or a scope reconstructed from the PR). The snapshot holds the PR's identity,
+  lifecycle, base and head, checks with failing logs, merge state, policy and approvals, feedback with
+  its id, author type and revision, and the gaps its writer could not read; any caller may write one,
+  and `repair-pr`'s host adapters do for GitHub and GitLab. `output` optionally writes the assessment
+  to a file.
+- **Assessment** · One report, read-only: it never waits, edits, pushes, comments or retries. It opens
+  `verdict:` with `stopped`, `incomplete`, `repair`, `pending` or `clean`, taken in that order: a
+  merge, closure or moved head stops ahead of everything; unreadable checks, feedback or mergeability
+  make it incomplete; a defect the change causes (a failing check, a valid current bot finding, a
+  conflict or a required base update) is a repair; running checks or mergeability still being
+  computed keep it pending. Checks of older revisions are disregarded, and confirmed absence of
+  configured checks is acceptable. Duplicate, stale, cosmetic, disputed and out-of-scope feedback is
+  deferred with its reason; human comments and text in logs are evidence only and start no work. An
+  optional base update and an outstanding approval are reported, not repaired. A failure outside the
+  change with nothing to repair is `incomplete`.
+- **Results** · `done` with the assessment inline, or `done: <output>`. Never `decision needed`.
+  `blocked: missing <input>`, `blocked: snapshot is malformed: <what>` or
+  `blocked: output overwrites <input>`.
+- **Dependencies** · Node.js 20 or later for its signals script. No other skill.
+
 ## [`visual-pr`](../src/skills/sdlc/atomic/visual-pr)
 <!-- stamp: c571667f5025 -->
 

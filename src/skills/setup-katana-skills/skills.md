@@ -9,28 +9,30 @@ Read this in step 1. Every skill comes from `Meito-ai/katana-sdlc-skills` at `sr
 | `visual-pr` | `sdlc/atomic/visual-pr` | the PR description rule | `origin` is on GitHub |
 | `outcome-framing` | `sdlc/atomic/outcome-framing` | none: invoked on demand or by `build-up-spec` | always |
 | `issue-tracker` | `sdlc/adapters/issue-tracker` | the tracker line, and where the tracker lines live | always |
-| `wsjf` | `sdlc/atomic/wsjf` | the default comparison scope, which the flows that call it read; it works only on the files they pass it | always |
+| `wsjf` | `sdlc/atomic/wsjf` | the default comparison scope the calling flows read | always |
 | `verify-change` | `sdlc/atomic/verify-change` | the checks, e2e and mutation lines it reads from the block | always |
-| `maintain-verification-map` | `sdlc/atomic/maintain-verification-map` | none: it reads the verification line from the block, or takes the pack path, surfaces, base and, for a product map, the pinned code repos from its caller; needs `verify-change` | always |
+| `maintain-verification-map` | `sdlc/atomic/maintain-verification-map` | none: it reads the verification line, or takes the pack and its scope from its caller; needs `verify-change` | always |
 | `review-change` | `sdlc/atomic/review-change` | none: it takes the standards, ADR and verification pack paths as inputs from its caller | always |
-| `address-findings` | `sdlc/atomic/address-findings` | none: it takes the ledger, the checks and the standards and ADR paths as inputs from its caller; reads `review-change`'s ledger | always |
-| `check-ready` | `sdlc/atomic/check-ready` | none: it takes the item, its PRD, its blockers and, for a bug, its decisions, area notes and reproduction as inputs from its caller | always |
+| `address-findings` | `sdlc/atomic/address-findings` | none: its caller passes the ledger, checks, standards and ADRs; reads `review-change`'s ledger | always |
+| `check-ready` | `sdlc/atomic/check-ready` | none: its caller passes the item, PRD, blockers and, for a bug, its decisions, notes and reproduction | always |
 | `triage-request` | `sdlc/atomic/triage-request` | none: it takes the request, its origin and the candidates, readiness and area notes as inputs from its caller | always |
 | `triage-tech-design` | `sdlc/atomic/triage-tech-design` | none: it takes the item and, optionally, the ADR conventions as inputs from its caller, and judges whether its open choices are significant | always |
 | `draft-design` | `sdlc/atomic/draft-design` | none: it takes the `Formal model:` line as an input from its caller; needs `codebase-design` from `mattpocock/skills` | always |
 | `build-issue` | `sdlc/atomic/build-issue` | none: it takes the checks, and optionally the ADR conventions, knowledge base and verification pack, as inputs from its caller; needs `tdd` and `diagnosing-bugs` from `mattpocock/skills` | always |
 | `open-pr` | `sdlc/atomic/open-pr` | none: it takes the ledger, the verification report and the closing reference as inputs from its caller; needs `review-change`, and uses `visual-pr` when installed | always |
+| `assess-pr` | `sdlc/atomic/assess-pr` | none: its caller passes the snapshot | always |
 | `survey-area` | `sdlc/atomic/survey-area` | none: it takes the knowledge base and verification pack as inputs from its caller | always |
 | `reproduce-bug` | `sdlc/atomic/reproduce-bug` | none: invoked by `bug-intake`, which passes the verification pack | always |
 | `draft-spec` | `sdlc/atomic/draft-spec` | none: it takes the level, the labels and the deferral as inputs from its caller; needs `draft-design` | always |
 | `draft-slices` | `sdlc/atomic/draft-slices` | none: invoked by `slice-spec` | always |
-| `resolve-workspace` | `sdlc/atomic/resolve-workspace` | none: it reads the factory repo's `## Other Repos` pointers and each linked repo's own instructions, CI and manifests at run time; the flows run it only in a factory repo | `AGENTS.md` has a `<!-- factory-repo:start -->` block |
+| `resolve-workspace` | `sdlc/atomic/resolve-workspace` | none: it reads the factory repo's pointers and each linked repo at run time; flows run it only in a factory repo | `AGENTS.md` has a `<!-- factory-repo:start -->` block |
 | `build-up-spec` | `sdlc/flows/build-up-spec` | the knowledge base and backlog lines, and the verification line when set; needs `survey-area`, `triage-tech-design`, `draft-design`, `draft-spec`, `outcome-framing`, `wsjf`, `slice-spec`, `issue-tracker` and `grilling` from `mattpocock/skills`, and `resolve-workspace` in a factory repo; offers `tech-design`, uses `bug-intake` when installed | always |
 | `tech-design` | `sdlc/flows/tech-design` | knowledge base, optional formal model and verification lines, needs `survey-area`, `triage-tech-design`, `draft-design` and `issue-tracker`, and `resolve-workspace` in a factory repo | always |
 | `slice-spec` | `sdlc/flows/slice-spec` | the knowledge base line, and the verification line when set; needs `survey-area`, `draft-slices`, `draft-spec`, `wsjf` and `issue-tracker`, and `resolve-workspace` in a factory repo; offers `tech-design` | always |
 | `bug-intake` | `sdlc/flows/bug-intake` | the knowledge base and backlog lines, and the verification line when set; needs `survey-area`, `reproduce-bug`, `draft-spec`, `wsjf`, `check-ready` and `issue-tracker`, and `resolve-workspace` in a factory repo; uses `build-up-spec` when installed | always |
 | `intake` | `sdlc/flows/intake` | the knowledge base and backlog lines, and the verification line when set; needs `survey-area`, `check-ready`, `triage-request`, `issue-tracker`, `resolve-workspace` in a factory repo, and the flows it hands off to: `bug-intake`, `build-up-spec`, `slice-spec` and `implement-issue` | always |
 | `implement-issue` | `sdlc/flows/implement-issue` | the knowledge base, checks, e2e, mutation, formal model and verification lines; needs `check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`, `open-pr` and `issue-tracker`, and `resolve-workspace` in a factory repo; uses `bare-clone-workflow` and `visual-pr` when installed | always |
+| `repair-pr` | `sdlc/flows/repair-pr` | none: it reads the code host through `gh` or `glab` | always |
 | `create-verification-map` | `sdlc/flows/create-verification-map` | none: a user-run flow that writes the verification line itself, only once the user approves the proved pack; needs `verify-change`, and `resolve-workspace` in a factory repo; offered beside `implement-issue` and `verify-change`, never brought by another pick | always; recommended when the repo has something to run and no `Verification:` pack; run from a factory repo, it records one product map for its child repos in the factory repo |
 | `paas-pulumi-infra-setup` | `paas/paas-pulumi-infra-setup` | none: a one-time, user-run scaffold that writes its own pointer line when run | always |
 | `setup-factory-repo` | `setup-factory-repo` | none: a user-run skill that writes the factory repo's `AGENTS.md` block and its own `apm.yml` entries | `AGENTS.md` has a `<!-- factory-repo:start -->` block; anywhere else it is installed user-scope (`apm install -g`), since its first run starts from the folder holding the repos |
@@ -43,10 +45,10 @@ Picking `build-up-spec` also picks `tech-design`, `triage-tech-design`, `draft-d
 `slice-spec`. Picking `slice-spec` also picks `tech-design`, `survey-area`, `draft-slices`, `draft-spec` and `wsjf`.
 Picking `bug-intake` also picks `survey-area`, `reproduce-bug`, `draft-spec`, `wsjf` and `check-ready`. Picking `intake` also picks `survey-area`, `check-ready`, `triage-request`, `bug-intake`, `build-up-spec`,
 `slice-spec` and `implement-issue`, and so what those pick. Picking `implement-issue` also picks `check-ready`, `triage-tech-design`,
-`draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings` and `open-pr`. Picking `maintain-verification-map` also picks `verify-change`. Picking
+`draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings` and `open-pr`. Picking `repair-pr` also picks `assess-pr`, `build-issue`, `verify-change`, `review-change`, `open-pr` and, when `origin` is on GitHub, `visual-pr`. Picking `maintain-verification-map` also picks `verify-change`. Picking
 `draft-spec` also picks `draft-design`; picking `address-findings` or `open-pr`
-also picks `review-change`. Picking `create-verification-map` also picks `verify-change`. Picking any of `build-up-spec`, `slice-spec`, `bug-intake`, `intake` and
-`implement-issue` also picks `issue-tracker`. In a factory repo, picking any of `intake`, `build-up-spec`, `bug-intake`,
+also picks `review-change`. Picking `create-verification-map` also picks `verify-change`. Picking any of `build-up-spec`, `slice-spec`, `bug-intake`, `intake`,
+`implement-issue` and `repair-pr` also picks `issue-tracker`. In a factory repo, picking any of `intake`, `build-up-spec`, `bug-intake`,
 `tech-design`, `slice-spec`, `implement-issue` and `create-verification-map` also picks `resolve-workspace`. A skill that a picked skill needs stays picked: when the
 user unselects one, name the skill that needs it.
 
