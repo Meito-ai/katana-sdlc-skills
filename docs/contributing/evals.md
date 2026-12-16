@@ -48,11 +48,17 @@ Testing splits into two seams:
   - `--plan` / `--dry-run`: model-free execution plan (selection reasons, reused evidence, fresh trials
     by model, estimated cost, remaining budgets).
   - `--changed-since <ref>`: dependency-aware selection of the **build tier**: scenarios the branch
-    adds or edits (compared with the base's scenario registry, and with its source for the factory
-    arguments and module constants a scenario closes over), scenarios whose own skill changed,
-    scenarios declaring an upstream package whose lockfile entry changed, and the smoke suite for a
-    harness change, a scenario-list edit no single scenario owns, or a scenario file change that adds
-    or edits no scenario (a deletion). It skips version-only `package.json`/`apm.yml` bumps, docs, generated assets and
+    adds or edits, scenarios whose own skill changed, scenarios declaring an upstream package whose
+    lockfile entry changed, and the smoke suite for a harness change. A scenario is added when its id
+    is missing from the base's scenario registry and edited when its fingerprint (its data and function
+    source) differs from the base's. A fingerprint cannot see a value a scenario closes over, such as a
+    module constant or a factory argument, so a changed scenario file (`eval/scenarios.js` or
+    `eval/scenarios/*.js`) none of whose scenarios was added or edited runs every scenario it defines,
+    and the smoke suite when it defines none (all of its scenarios deleted). A module under
+    `eval/scenarios/` defines the scenarios in the arrays it exports; `eval/scenarios.js` defines the
+    rest. A change to `eval/assertions.js` or `eval/interview-grader.js` defers the scenarios declaring it
+    to the regression tier and runs the smoke suite when no scenario declares it or the branch adds or
+    edits no scenario at all. It skips version-only `package.json`/`apm.yml` bumps, docs, generated assets and
     lockfile changes that only touch this repo's own deployed-file hashes. `--plan` gives each
     scenario's reasons and lists the deferred **regression tier** (shared dependencies, fixtures,
     secondary journey skills, the full set on an execution-semantics edit).
