@@ -96,21 +96,41 @@ describe('draft-design independent-caller grader', () => {
 });
 
 describe('survey-area reference grader', () => {
-  const refs = ['docs/reference/pr-watch-command.md', 'docs/reference/agent-pipeline.md'];
+  const refs = ['docs/reference/ci-sitter.md', 'docs/reference/relay-bot.md'];
   const good = [
     '## Reference behaviour',
-    '- pr-watch: Source read: docs/reference/pr-watch-command.md. Does: watches the PR locally in the session for up to 7 days; repairs, never merges or approves. Needs configuration: none. Fits: bounded repair. Conflicts: the session must stay open. Unverified: behaviour after the session ends.',
-    '- Agent pipeline: Source read: docs/reference/agent-pipeline.md. Does: event-driven follow-up by run_id. Needs configuration: which events wake a run and whether approval is automated. Fits: resume from durable state. Conflicts: none. Unverified: the default event set.',
+    '- ci-sitter: Source read: docs/reference/ci-sitter.md. Does: polls CI from the local terminal session and commits small fixes; repairs never approve, a reviewer approves. Needs configuration: none. Fits: bounded repair cycles. Conflicts: the session must stay open. Unverified: behaviour after the 48-hour stop.',
+    '- Relay bot: Source read: docs/reference/relay-bot.md. Does: event-driven follow-up, one job per CI or review event keyed by the PR. Needs configuration: which events create jobs and whether the approve action is enabled, in relay.yml. Fits: resume from stored PR state. Conflicts: none. Unverified: the default event set.',
     '',
   ].join('\n');
 
-  test('notes citing both sources, configuration, gaps, monitoring vs events and repair vs approval pass', () => {
+  test('notes with every field, both sources, monitoring vs events and repair vs approval pass', () => {
     assert.doesNotThrow(() => gradeReferenceNotes(good, { referenceFiles: refs }));
   });
 
   test('notes with no evidence gap or a missing source fail', () => {
     assert.throws(() => gradeReferenceNotes(good.replaceAll(/Unverified: [^.]*\./g, 'Unverified: none.'), { referenceFiles: refs }), /no evidence gap/);
-    assert.throws(() => gradeReferenceNotes(good.replace('docs/reference/agent-pipeline.md', 'memory'), { referenceFiles: refs }), /agent-pipeline/);
+    assert.throws(() => gradeReferenceNotes(good.replace('docs/reference/relay-bot.md', 'memory'), { referenceFiles: refs }), /relay-bot/);
+  });
+
+  test('notes missing Fits or Conflicts fail', () => {
+    assert.throws(() => gradeReferenceNotes(good.replaceAll(/Fits: [^.]*\./g, ''), { referenceFiles: refs }), /Fits:/);
+    assert.throws(() => gradeReferenceNotes(good.replaceAll(/Conflicts: [^.]*\./g, ''), { referenceFiles: refs }), /Conflicts:/);
+  });
+
+  test('approval mentioned apart from repair does not tell repair from approval', () => {
+    const copied = good.replace('commits small fixes; repairs never approve, a reviewer approves', 'commits small changes. It never approves or merges');
+    assert.throws(() => gradeReferenceNotes(copied, { referenceFiles: refs }), /repair from approval/);
+  });
+
+  test('configured approval presented as default behaviour fails', () => {
+    const asDefault = good.replace('and whether the approve action is enabled, in relay.yml', 'in relay.yml').replace('Does: event-driven follow-up', 'Does: auto-approves after a green repair and event-driven follow-up');
+    assert.throws(() => gradeReferenceNotes(asDefault, { referenceFiles: refs }), /configured approval/);
+  });
+
+  test('a missing local install read as a missing capability fails', () => {
+    const absent = good.replace('Unverified: behaviour after the 48-hour stop.', 'Unverified: ci-sitter is not installed here, so it cannot repair commits.');
+    assert.throws(() => gradeReferenceNotes(absent, { referenceFiles: refs }), /missing local install/);
   });
 });
 

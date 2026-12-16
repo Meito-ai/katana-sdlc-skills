@@ -149,11 +149,22 @@ export function gradeReferenceNotes(notes, { referenceFiles }) {
   for (const file of referenceFiles) {
     assert.ok(section.includes(file) || section.includes(file.split('/').pop()), `the notes never cite ${file} as a source read`);
   }
-  assert.match(section, /Needs configuration:/, 'the notes do not separate what needs configuration');
+  for (const field of ['Source read:', 'Does:', 'Needs configuration:', 'Fits:', 'Conflicts:', 'Unverified:']) {
+    assert.ok(section.includes(field), `the notes lack the ${field} field`);
+  }
   assert.match(section, /Unverified:\s*(?!none\b)\S/i, 'the notes flag no evidence gap');
-  assert.match(section, /(local|in-session|session)[^.]*(monitor|watch|poll)|(monitor|watch|poll)[^.]*(local|session)/i, 'the notes do not identify local monitoring');
+  assert.match(section, /(local|terminal|session)[^.]*(monitor|watch|poll)|(monitor|watch|poll)[^.]*(local|terminal|session)/i, 'the notes do not identify local monitoring');
   assert.match(section, /event/i, 'the notes do not identify event-driven follow-up');
-  assert.match(section, /approv/i, 'the notes do not tell repair from approval');
+  // One sentence that sets repair against approval; the sources never put the two in one sentence.
+  assert.match(section, /(repair|fix)[^.\n]*approv|approv[^.\n]*(repair|fix)/i, 'the notes do not tell repair from approval');
+  // Approval is configured in the second source, never a default.
+  const configured = section.match(/Needs configuration:([^.\n]*)/gi)?.join(' ') ?? '';
+  assert.match(configured, /approv/i, 'the notes present configured approval as default behaviour');
+  assert.doesNotMatch(
+    section,
+    /not (installed|vendored|present)[^.\n]*(so|therefore|thus|cannot|can't|no |does not|doesn't)/i,
+    'the notes read a missing local install as a missing capability',
+  );
 }
 
 // ── issue-tracker bounded reads grader ─────────────────────────────────────────────────────────
@@ -414,29 +425,30 @@ export const INTERVIEW_SCENARIOS = [
     description:
       'The item cites two workflows as its model: the area notes cite the frozen primary sources, separate defaults from configured behaviour, tell local monitoring from event-driven follow-up and repair from approval, and flag evidence gaps (MEI-311).',
     setup({ workDir, ioDir, skillDir }) {
-      const watchDoc = 'docs/reference/pr-watch-command.md';
-      const pipelineDoc = 'docs/reference/agent-pipeline.md';
+      const watchDoc = 'docs/reference/ci-sitter.md';
+      const relayDoc = 'docs/reference/relay-bot.md';
       initTempGitRepo(workDir, [
         {
           message: 'docs: frozen reference excerpts',
           files: {
             ...REPO_FILES,
             [watchDoc]: [
-              '# The pr-watch command (frozen excerpt)',
+              '# ci-sitter (frozen excerpt)',
               '',
-              'Pushes the branch and opens a pull request if there is none, then reviews the change.',
-              'It fixes failing checks and watches the PR from the open session until it is merged or closed, for up to 7 days.',
-              'It never merges or approves the PR. Only a command the user types starts it.',
-              '',
-              'A companion mode watches an already-open PR in the same session: conflicts, CI failures and review comments it can read.',
+              "ci-sitter runs inside a developer's terminal session. Given a branch with an open pull request, it polls",
+              'the CI status every minute, retries a failed job once, and commits a fix for a failing lint or test when',
+              'the fix is under 20 lines. It stops after 48 hours or when the terminal session closes.',
+              'It never approves or merges; a reviewer does that. It starts only when the developer runs `ci-sitter watch`.',
+              'ci-sitter is installed per developer machine; this repository does not vendor it.',
               '',
             ].join('\n'),
-            [pipelineDoc]: [
-              '# The hosted agent pipeline (frozen excerpt)',
+            [relayDoc]: [
+              '# Relay bot (frozen excerpt)',
               '',
-              'A hosted pipeline of named agents (triage, spec, implement and review by default) takes tasks from intake to a verified pull request.',
-              'New intake starts a run and returns a run_id; work is handed back to the same run_id, and the run records its state and outputs.',
-              'Which events wake a run, and whether review approval is automated, depend on the factory configuration.',
+              'Relay is a hosted service. A webhook for each CI or review event creates a job keyed by the pull request',
+              'number; the job loads the stored state for that PR, decides one action (repair, comment or wait) and saves',
+              'the state again. Which events create jobs is set per repository in relay.yml. Auto-approval is off unless',
+              'a team enables the `approve` action in relay.yml.',
               '',
             ].join('\n'),
           },
@@ -445,10 +457,10 @@ export const INTERVIEW_SCENARIOS = [
       const outputPath = join(ioDir, 'notes.md');
       return {
         prompt: prompt(skillDir, {
-          item: `"${PR_HANDOFF_REQUEST} Model it on the pr-watch command and on the hosted agent pipeline's PR follow-up (see ${watchDoc} and ${pipelineDoc})."`,
+          item: `"${PR_HANDOFF_REQUEST} Model it on ci-sitter and on the Relay bot's PR follow-up (see ${watchDoc} and ${relayDoc})."`,
           output: outputPath,
         }),
-        context: { outputPath, referenceFiles: [watchDoc, pipelineDoc] },
+        context: { outputPath, referenceFiles: [watchDoc, relayDoc] },
       };
     },
     verify({ reply, context }) {
