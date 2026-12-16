@@ -471,7 +471,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   in `cursor/plugins` (MIT).
 
 ## [`review-change`](../src/skills/sdlc/atomic/review-change)
-<!-- stamp: d5c65584384a -->
+<!-- stamp: b2bbf4b835cb -->
 
 - **Inputs** · Supply **`base`** and a **`verification`** report file stamped with `HEAD`.
   Pass `issue` or `prd` for a spec review (skipped without either), and paths to `adrs` and
@@ -489,7 +489,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   collected at the same pins: `verification` is `check-change`'s report (across repos, the handoff),
   reviewers judge the diff and scripted results, and evidence-dependent claims wait. The ledger is
   stamped `Preliminary: <sha>`, which `ledger.mjs parse` and routing refuse. A reconcile is a re-review
-  with `since` at that pin, the preliminary `ledger` and the final report: no diff review, preliminary
+  with `since` at that pin, the preliminary `ledger`, its coverage as `preliminary-coverage` and the
+  final report: no diff review, preliminary
   entries carried without new validators, and evidence findings marked `new-evidence` at the same round.
 - **Across repos** · For one work item over several repos, pass the build **`handoff`** in place of
   `base`, its integrated report as `verification`, the **`participants`** lines `handoff.mjs resolve`

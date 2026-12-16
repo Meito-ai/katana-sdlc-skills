@@ -23,6 +23,8 @@ before step 1 — it modifies steps 1–3, 6 and 7.
   or with `evidence-pending`, `check-change`'s.
 - **`evidence-pending`** (optional): `yes` when runtime evidence at these pins is still being
   collected; the ledger is then preliminary ([preliminary.md](preliminary.md)).
+- **`preliminary-coverage`** (required when `ledger` is preliminary): path of the preliminary pass's
+  coverage report, whose evidence-dependent items the reconcile settles.
 - **`since`** (optional): previous round's commit; triggers re-review ([re-review.md](re-review.md)).
 - **`ledger`** (optional; required with `since`): path to the previous round's addressed ledger.
 - **`round`** (optional, with `since`): caller's current round number; use it to label the summary.

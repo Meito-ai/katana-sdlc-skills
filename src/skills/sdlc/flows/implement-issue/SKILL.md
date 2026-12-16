@@ -148,8 +148,8 @@ until one resumes from the pinned reports.
 3. Check report stamps against HEAD and parse the ledger with
    `node <review-change dir>/scripts/ledger.mjs parse --input <path>`. Record
    [round measurements](fix-rounds.md#round-measurements) in `<run>/attempts.md`, run `node <skill-dir>/scripts/rounds.mjs complete <run> <n> <verified-sha>`,
-   then decide the route with `node <skill-dir>/scripts/rounds.mjs route <run> --verification <run>/verification-<n>.md --ledger <run>/review-change-<n>.md --coverage <run>/coverage-<n>.md`
-   (omit `--coverage` without one). Route `open-pr` publishes with its `draft`, `yes` on evidence gaps
+   then decide the route with `node <skill-dir>/scripts/rounds.mjs route <run> --verification <run>/verification-<n>.md --ledger <run>/review-change-<n>.md --coverage <run>/coverage-<n>.md`.
+   Route `open-pr` publishes with its `draft`, `yes` on evidence gaps
    alone (`open-pr` names each); any failure, `fail` row or open blocker starts a
    [fix cycle](fix-rounds.md#fix-within-a-cycle) while budget remains, then stops before publishing per
    [the terminal report](fix-rounds.md#before-cycle-three). If checks fail before

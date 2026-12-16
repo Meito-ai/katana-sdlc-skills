@@ -89,6 +89,14 @@ describe('MEI-327 AC11: serial and overlapped schedules on one seeded regression
     });
   });
 
+  test('the reconcile is given the preliminary coverage with its evidence-dependent items', () => {
+    withJourney((scenario, ws) => {
+      const reconcile = ws.steps.find((step) => step.name === 'overlapped-reconcile');
+      const prompt = reconcile.buildPrompt({ deployedSkills: { 'review-change': '/skills/review-change' } });
+      assert.ok(prompt.includes(`- preliminary-coverage: ${ws.context.paths.preliminaryCoverage}`), prompt);
+    });
+  });
+
   test('a schedule that misses the seeded regression fails the journey', () => {
     withJourney((scenario, ws) => {
       writeOutputs(ws.context, { diverge: true });

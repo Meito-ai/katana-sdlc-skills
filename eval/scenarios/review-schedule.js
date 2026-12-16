@@ -182,6 +182,7 @@ export const REVIEW_SCHEDULE_SCENARIOS = [
             {
               since: headSha,
               ledger: paths.preliminaryLedger,
+              'preliminary-coverage': paths.preliminaryCoverage,
               verification: paths.overlappedVerification,
               coverage: paths.reconciledCoverage,
             },

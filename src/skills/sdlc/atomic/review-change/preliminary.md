@@ -21,19 +21,19 @@ home checkout at the handoff's map candidate.
 
 ## Reconcile
 
-A re-review with `since` at the pin (across repos, the same handoff), the preliminary `ledger` and the
-final `verification`.
+A re-review with `since` at the pin (across repos, the same handoff), the preliminary `ledger`, its
+`preliminary-coverage` and the final `verification`.
 
 - **1. Preconditions.** Parse with `ledger.mjs parse --input <ledger> --preliminary <pin>`: a failure
   (the ledger reviewed another commit, or the pin moved) ends `blocked: malformed ledger`, so the
   caller repeats the review at the current pins.
-- **2-3. Gather and review.** Review no diff. Read the final report and the preliminary coverage's
-  evidence-dependent items, and select every axis an observation bears on (Spec for criteria rows, the
+- **2-3. Gather and review.** Review no diff. Read the final report and the evidence-dependent items of
+  `preliminary-coverage`, and select every axis an observation bears on (Spec for criteria rows, the
   axis of each pending item, Correctness for a failed journey).
 - **4. Validate.** Copy every preliminary entry unchanged: it was validated at this pin, so dispatch no
   validator for it. Validate each new claim independently.
 - **6. Ledger.** New findings take the preliminary ledger's highest `Round` (1 when empty) and the
   origin `new-evidence`, citing the observation. Render with `--before <ledger>` and without
   `--preliminary`.
-- **7. Report.** Merge the preliminary coverage with what the evidence settled; count validator
+- **7. Report.** Merge `preliminary-coverage` with what the evidence settled; count validator
   dispatches of both passes separately.

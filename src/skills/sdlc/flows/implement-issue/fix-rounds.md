@@ -14,8 +14,9 @@ unavailable), dispatches, origins and completed cycles. Route independently.
 
 Both schedules must route alike. With two fresh workers at once (**overlapped**), run `review-change`
 beside `verify-behavior` with `evidence-pending: yes`, `verification=<run>/checks-<n>.md`,
-`output=<run>/review-change-<n>.pre.md` and any cycle `since`, `ledger` and `round`, then reconcile once
-the report exists: `since` at the pinned HEAD, that `ledger`, `verification=<run>/verification-<n>.md`.
+`output=<run>/review-change-<n>.pre.md`, `coverage=<run>/coverage-<n>.pre.md` and any cycle `since`,
+`ledger` and `round`, then reconcile after `verify-behavior`: `since` at the pinned HEAD, that `ledger`
+and coverage as `preliminary-coverage`, `verification=<run>/verification-<n>.md`.
 Otherwise (**serial**) review after `verify-behavior`. Only a reconciled or serial ledger routes. A
 moved pin, stale report or missing evidence discards the preliminary ledger for a repeat at current pins
 within the round; resume reuses it only at the current pin.

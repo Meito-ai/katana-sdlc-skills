@@ -86,6 +86,13 @@ describe('MEI-327: review overlaps runtime verification without approving early'
     assert.match(publish, /On the overlapped \[schedule\]\(\.\.\/fix-rounds\.md#schedule\), the preliminary review takes `verification=<run>\/handoff-<n>\.md`/);
   });
 
+  test('AC7, AC9: the reconcile receives the preliminary coverage that holds the evidence-dependent items', () => {
+    assert.match(review, /\*\*`preliminary-coverage`\*\* \(required when `ledger` is preliminary\)/);
+    assert.match(section(preliminary, 'Reconcile'), /evidence-dependent items of `preliminary-coverage`/);
+    assert.match(schedule, /`coverage=<run>\/coverage-<n>\.pre\.md`/);
+    assert.match(schedule, /that `ledger` and coverage as `preliminary-coverage`/);
+  });
+
   test('AC9: a reconcile reviews no diff, keeps preliminary entries and marks evidence findings', () => {
     const reconcile = section(preliminary, 'Reconcile');
     assert.match(reconcile, /Review no diff/);
