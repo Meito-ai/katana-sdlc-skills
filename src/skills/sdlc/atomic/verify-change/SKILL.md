@@ -166,6 +166,6 @@ Evidence: off | <evidence>
 With a pack and `evidence`, take the pack header and rows from [evidence.md](evidence.md); without a
 pack, keep this format.
 
-Write one command per row, escape literal pipes as `\|`, and omit the failures subsection when empty.
+Write one command per row, escape literal pipes in cells as `\|`, and omit the failures subsection when empty.
 Without configured mutation use `Surviving mutants: not recorded`. With failed mutation execution
 record the exit code and diagnostic in its section. Use the full commit stamp above all results.

@@ -1194,7 +1194,7 @@ dependencies:
   - .claude/skills/verify-change/scripts/handoff.mjs
   - .claude/skills/verify-change/scripts/map-diff.mjs
   deployed_file_hashes:
-    .agents/skills/verify-change/SKILL.md: sha256:156aa6828e1784433f9579e0f138d445112a21fa83fad22868bde8402c81a944
+    .agents/skills/verify-change/SKILL.md: sha256:dded5b5e190e32c7b9407574bd846a6916414335762c069b722dc85b21564809
     .agents/skills/verify-change/evidence.md: sha256:c11d7e6e9ce98dd898f3f797411966e86b0f90482b2948f868c0a4e841e4b973
     .agents/skills/verify-change/modes/features.md: sha256:f0feadc4ca1a406abe3ba16bef9b925efb6deaade793f963dcf2703a64fbd0ec
     .agents/skills/verify-change/modes/integrated.md: sha256:9e05476bc53ce0b7dfbf2e936cb18c78b5caf53b18f799f9f2d23eca8af9dec8
@@ -1205,7 +1205,7 @@ dependencies:
     .agents/skills/verify-change/scripts/feature-plan.mjs: sha256:5d3f5ef512310896b25c32f2e1826dfcbe4860b664dfba7d935330aee2d0ae52
     .agents/skills/verify-change/scripts/handoff.mjs: sha256:f2c3d24bc4a838a5fd3024f4df72da43bdec9237527954a6ba14d6a819872a5e
     .agents/skills/verify-change/scripts/map-diff.mjs: sha256:2b4237478b5f9d45faee77315acd9b985c1d04eb005dc0ee1380b0125c4f544e
-    .claude/skills/verify-change/SKILL.md: sha256:156aa6828e1784433f9579e0f138d445112a21fa83fad22868bde8402c81a944
+    .claude/skills/verify-change/SKILL.md: sha256:dded5b5e190e32c7b9407574bd846a6916414335762c069b722dc85b21564809
     .claude/skills/verify-change/evidence.md: sha256:c11d7e6e9ce98dd898f3f797411966e86b0f90482b2948f868c0a4e841e4b973
     .claude/skills/verify-change/modes/features.md: sha256:f0feadc4ca1a406abe3ba16bef9b925efb6deaade793f963dcf2703a64fbd0ec
     .claude/skills/verify-change/modes/integrated.md: sha256:9e05476bc53ce0b7dfbf2e936cb18c78b5caf53b18f799f9f2d23eca8af9dec8
@@ -1218,7 +1218,7 @@ dependencies:
     .claude/skills/verify-change/scripts/map-diff.mjs: sha256:2b4237478b5f9d45faee77315acd9b985c1d04eb005dc0ee1380b0125c4f544e
   source: local
   local_path: ./src/skills/sdlc/atomic/verify-change
-  content_hash: sha256:c096b66694e9795d52b4235e4839e41fa9a8da8c005c254eb8a89b70608565bd
+  content_hash: sha256:ffcce3f91766f92681b89aca395639be558b0142acd7ff1a4341adf0e66a07bc
   is_dev: true
 - repo_url: _local/visual-pr
   name: visual-pr
@@ -4267,7 +4267,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/verify-change
   active_owner: ./src/skills/sdlc/atomic/verify-change
-  content_hash: sha256:156aa6828e1784433f9579e0f138d445112a21fa83fad22868bde8402c81a944
+  content_hash: sha256:dded5b5e190e32c7b9407574bd846a6916414335762c069b722dc85b21564809
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/verify-change/evidence.md
@@ -6976,7 +6976,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/verify-change
   active_owner: ./src/skills/sdlc/atomic/verify-change
-  content_hash: sha256:156aa6828e1784433f9579e0f138d445112a21fa83fad22868bde8402c81a944
+  content_hash: sha256:dded5b5e190e32c7b9407574bd846a6916414335762c069b722dc85b21564809
 - kind: project-relative
   target: claude
   value: .claude/skills/verify-change/evidence.md
