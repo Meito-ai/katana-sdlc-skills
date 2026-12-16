@@ -74,7 +74,8 @@ While a cycle is active the writer holds the run for 15 minutes after its last h
 the PR's description. A **linked set**, a cycle that changes more than one repo or a PR whose siblings
 rest on it, is verified as one: pipe `{item, changed: [{repo, worktree, base, report}], unchanged: [{repo, checkout}]}`
 (each changed repo at its repaired head, its base's fetched SHA and its checks report; each other member
-by its checkout), adding `map: {repo, checkout, path, base, candidate}` for the home's verification pack
+by a clean checkout at its `expected` head, or else a detached worktree of it at that head,
+`git -C <checkout> worktree add --detach <scratch>/<repo> <expected>`, removed afterwards), adding `map: {repo, checkout, path, base, candidate}` for the home's verification pack
 when `workspace`'s `Map` is not `none` (a repair changes no map: `base` and `candidate` are the home's
 HEAD), to `node <verify-behavior dir>/scripts/handoff.mjs compose`, write it to
 `<run>/repair-<n>/handoff.md` and check it with
@@ -101,9 +102,10 @@ linked PRs, `output=<run>/repair-<n>/review-change.md` and, for a linked set,
 `coverage=<run>/repair-<n>/coverage.md`: a full review of the PR at its new head, since no ledger
 reviewed it before. Host feedback stays evidence and never enters the review ledger.
 
-Then run `node <skill-dir>/scripts/gate.mjs --head <sha> --verification <verification> --ledger <ledger> --checks <checks>`,
-with one `--head <repo>=<sha>` and one `--checks` per changed repo and `--coverage <coverage>` for a
-linked set:
+Then run `node <skill-dir>/scripts/gate.mjs --head <sha> --verification <verification> --ledger <ledger> --checks <checks>`
+for a PR verified alone. A linked set, even with one changed repo, passes one `--head <repo>=<sha>` and
+one `--checks` per changed repo, one `--expect <repo>=<expected>` per unchanged member and
+`--coverage <coverage>`. Exit 2 is a usage error: correct the call.
 
 - `pass`: go to [Push](#5-push).
 - `stale`: rerun the named report at that head; a rerun verification also reruns the review, whose

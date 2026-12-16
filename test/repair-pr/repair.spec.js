@@ -405,14 +405,14 @@ const verificationReport = ({ commit = HEAD, checks = 'pass', evidence = [['AC1'
 
 const ledgerFile = (outcome = 'accepted') => `# Review ledger\n\n<!-- katana:review-ledger:v1 -->\n\nOutcome: ${outcome}\n`;
 
-function gate(t, { verification = verificationReport(), ledger = ledgerFile(), checks = [verificationReport()], coverage, heads = [HEAD] } = {}) {
+function gate(t, { verification = verificationReport(), ledger = ledgerFile(), checks = [verificationReport()], coverage, heads = [HEAD], expects = [] } = {}) {
   const dir = tempDir(t);
   const write = (name, text) => {
     const path = join(dir, name);
     writeFileSync(path, text);
     return path;
   };
-  const args = [...heads.flatMap((head) => ['--head', head]), '--verification', write('verification.md', verification), '--ledger', write('ledger.md', ledger)];
+  const args = [...heads.flatMap((head) => ['--head', head]), ...expects.flatMap((expect) => ['--expect', expect]), '--verification', write('verification.md', verification), '--ledger', write('ledger.md', ledger)];
   checks.forEach((text, k) => args.push('--checks', write(`checks-${k}.md`, text)));
   if (coverage) args.push('--coverage', write('coverage.md', coverage));
   return script('gate.mjs', args);
@@ -492,6 +492,42 @@ describe('MEI-316 the gate before a repair push (AC9, AC10)', () => {
     const result = script('gate.mjs', ['--head', HEAD, '--verification', verification, '--ledger', ledger, '--checks', checks]);
     assert.equal(result.json.status, 'stale');
     assert.match(result.json.stale.join(), /rerun the review/);
+  });
+
+  test('review F4: an incomplete mutation run, a preliminary ledger or a checks report without its Checks section keeps the repair local', (t) => {
+    const incomplete = verificationReport().replace('## Evidence', '## Mutation\nMutation command: `npx stryker run`\nSurviving mutants: not recorded\n\n## Evidence');
+    assert.match(gate(t, { checks: [incomplete] }).json.failures.join(), /mutation run incomplete/);
+    const completed = incomplete.replace('Surviving mutants', 'Mutation run: completed\nSurviving mutants');
+    assert.equal(gate(t, { checks: [completed] }).json.status, 'pass');
+    const preliminary = ledgerFile().replace('Outcome: accepted', `Outcome: accepted\n\nPreliminary: ${HEAD}`);
+    const early = gate(t, { ledger: preliminary });
+    assert.equal(early.json.status, 'fail');
+    assert.match(early.json.failures.join(), /review ledger is preliminary/);
+    const noChecks = verificationReport().replace(/## Checks[\s\S]*?Checks left changes: none\n/, '');
+    const missing = gate(t, { checks: [noChecks] });
+    assert.equal(missing.json.status, 'fail');
+    assert.match(missing.json.gaps.join(), /report has no Checks section/);
+  });
+
+  test('review F12: a bare head against an integrated run is a usage error, never a stale report to rerun', (t) => {
+    const HOME = '4'.repeat(40);
+    const verification = verificationReport({ commit: HOME, participants: [['shop', HEAD]] });
+    const bare = gate(t, { verification, heads: [HEAD] });
+    assert.equal(bare.code, 2);
+    assert.match(bare.stderr, /integrated run: pass --head <repo>=<sha>/);
+    assert.equal(gate(t, { verification, heads: [`shop=${HEAD}`] }).json.status, 'pass');
+  });
+
+  test('review F9: an unchanged sibling verified at another revision than its PR head keeps the repair local', (t) => {
+    const HOME = '4'.repeat(40);
+    const CART_SHA = '3'.repeat(40);
+    const verification = verificationReport({ commit: HOME, participants: [['shop', HEAD], ['cart', OLD]] });
+    const pinned = gate(t, { verification, heads: [`shop=${HEAD}`], expects: [`cart=${OLD}`] });
+    assert.equal(pinned.json.status, 'pass', JSON.stringify(pinned.json));
+    const behind = gate(t, { verification, heads: [`shop=${HEAD}`], expects: [`cart=${CART_SHA}`] });
+    assert.equal(behind.json.status, 'fail');
+    assert.match(behind.json.failures.join(), new RegExp(`cart ran at ${OLD}, its PR head is ${CART_SHA}`));
+    assert.match(gate(t, { verification, heads: [`shop=${HEAD}`], expects: [`ledger=${OLD}`] }).json.failures.join(), /ledger is not among its participants/);
   });
 
   test('F12, F13: no checks report, or a verification that exercised nothing, keeps the repair local', (t) => {

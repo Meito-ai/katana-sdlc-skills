@@ -4,8 +4,10 @@
 // commits about to be pushed and show nothing failing or missing. Every scripted check report and the
 // verification report carry the head they ran on (`Commit:`, or an integrated run's `## Participants`
 // revisions), the checks passed and left no changes, a configured mutation run completed, no criterion,
-// mapped feature or contract failed or went unexercised, and the review ledger is `accepted`. Every head
-// needs its own checks report, and several heads need an integrated verification that names each one. The
+// mapped feature or contract failed or went unexercised, and the review ledger is final and `accepted`.
+// Every head needs its own checks report with a `## Checks` section, and several heads need an integrated
+// verification that names each one; an integrated verification names its repos, so its heads are given as
+// `<repo>=<sha>`, and each unchanged sibling's `--expect <repo>=<sha>` must be the revision it ran at. The
 // ledger carries no stamp of its own: `review-change` refuses a verification stamped for another commit,
 // so an accepted ledger is bound to the head through the verification it reviewed, and must not be older
 // than that verification. It reads only the files named and writes nothing.
@@ -18,7 +20,7 @@ import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
-const USAGE = 'usage: gate.mjs --head <sha> | --head <repo>=<sha>... --verification <report> --ledger <ledger> --checks <report>... [--coverage <report>]';
+const USAGE = 'usage: gate.mjs --head <sha> | --head <repo>=<sha>... [--expect <repo>=<sha>...] --verification <report> --ledger <ledger> --checks <report>... [--coverage <report>]';
 const FULL_SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i;
 
 const sections = (markdown) => markdown.replaceAll('\r\n', '\n').split(/^## /m);
@@ -42,11 +44,25 @@ export function parseHeads(values) {
   return heads;
 }
 
+/** Unchanged siblings' expected revisions: `<repo>=<sha>` each. */
+export function parseExpects(values) {
+  return (values ?? []).map((value) => {
+    const [repo, sha] = value.split('=', 2);
+    if (!repo || !FULL_SHA.test(sha ?? '')) throw new Error(`--expect ${value} is not <repo>=<full sha>`);
+    return { repo, sha: sha.toLowerCase() };
+  });
+}
+
 /** What a report's stamp disagrees with: its `Commit:` line, or an integrated run's participant revisions. */
 export function staleness(name, markdown, heads, { integrated = true } = {}) {
   const commit = /^Commit:[ \t]*(\S+)/m.exec(markdown)?.[1]?.toLowerCase();
   if (!commit) return [`${name}: no Commit line`];
   const participants = tableRows(section(markdown, 'Participants')).slice(1);
+  // Rerunning an integrated report never changes its home stamp, so a bare head against it is a usage
+  // error to correct, not a stale report to rerun.
+  if (participants.length > 0 && heads.some((head) => !head.repo)) {
+    throw new Error(`${name} is an integrated run: pass --head <repo>=<sha> for each changed repo`);
+  }
   if (integrated && heads.length > 1 && participants.length === 0) return [`${name}: one commit stamp cannot speak for ${heads.length} heads: run it integrated`];
   if (participants.length > 0 && heads.some((head) => head.repo)) {
     return heads.flatMap(({ repo, sha }) => {
@@ -77,6 +93,7 @@ export function reportFindings(markdown) {
   }
   const mutation = section(markdown, 'Mutation');
   if (mutation && /^Mutation run:[ \t]*failed[ \t]*$/m.test(mutation)) failures.push('mutation run failed');
+  else if (mutation && /^Mutation command:/m.test(mutation) && !/^Mutation run:[ \t]*completed[ \t]*$/m.test(mutation)) failures.push('mutation run incomplete');
   for (const heading of ['Evidence', 'Cross-repo']) {
     for (const cells of tableRows(section(markdown, heading))) {
       if (cells.length !== 3) continue;
@@ -95,15 +112,31 @@ export function exercised(markdown) {
   return tableRows(evidence).slice(1).some((cells) => cells.length === 3);
 }
 
-/** The ledger's outcome, from the line before its first finding. */
-export function ledgerOutcome(markdown) {
+const preambleOf = (markdown) => {
   const text = markdown.replaceAll('\r\n', '\n');
   const first = text.search(/^## /m);
-  const preamble = first === -1 ? text : text.slice(0, first);
-  return /^Outcome:[ \t]*(accepted|revision needed|decision needed)[ \t]*$/m.exec(preamble)?.[1] ?? null;
+  return first === -1 ? text : text.slice(0, first);
+};
+
+/** The ledger's outcome, from the line before its first finding. */
+export function ledgerOutcome(markdown) {
+  return /^Outcome:[ \t]*(accepted|revision needed|decision needed)[ \t]*$/m.exec(preambleOf(markdown))?.[1] ?? null;
 }
 
-export function gate({ heads, verification, ledger, checks = [], coverage }) {
+/** A preliminary ledger, written while runtime evidence was pending, is never routed or published. */
+export const preliminaryLedger = (markdown) => /^Preliminary:/m.test(preambleOf(markdown));
+
+/** Each unchanged sibling's expected revision against the integrated verification's participant rows. */
+export function siblingMismatches(markdown, expects) {
+  const participants = tableRows(section(markdown, 'Participants')).slice(1);
+  return expects.flatMap(({ repo, sha }) => {
+    const row = participants.find(([participant]) => participant.replaceAll('`', '') === repo);
+    if (!row) return [`verification: ${repo} is not among its participants`];
+    return row[3]?.toLowerCase() === sha ? [] : [`verification: ${repo} ran at ${row[3]}, its PR head is ${sha}`];
+  });
+}
+
+export function gate({ heads, expects = [], verification, ledger, checks = [], coverage }) {
   const read = (path) => readFileSync(path, 'utf8');
   const checkStamps = checks.map((path) => /^Commit:[ \t]*(\S+)/m.exec(read(path))?.[1]?.toLowerCase());
   const unchecked = heads.filter((head) => !checkStamps.includes(head.sha)).map((head) => `${head.repo ? `${head.repo}: ` : ''}no checks report for ${head.sha}`);
@@ -113,6 +146,10 @@ export function gate({ heads, verification, ledger, checks = [], coverage }) {
   const failures = [];
   const gaps = [...unchecked];
   if (!exercised(read(verification))) gaps.push('verification exercised nothing: Evidence is off or has no rows');
+  for (const path of checks) if (!section(read(path), 'Checks')) gaps.push(`checks ${path}: report has no Checks section`);
+  // An unchanged sibling verified at another revision than its PR's head tested a combination the host
+  // does not hold; rerunning at the same checkout cannot fix that.
+  failures.push(...siblingMismatches(read(verification), expects));
   for (const [name, path, integrated] of stamped) {
     const markdown = read(path);
     stale.push(...staleness(name, markdown, heads, { integrated }));
@@ -133,7 +170,8 @@ export function gate({ heads, verification, ledger, checks = [], coverage }) {
     gaps.push(...found.gaps);
   }
   const outcome = ledgerOutcome(read(ledger));
-  if (outcome === null) failures.push('review ledger has no Outcome line');
+  if (preliminaryLedger(read(ledger))) failures.push('review ledger is preliminary: reconcile it with the final verification');
+  else if (outcome === null) failures.push('review ledger has no Outcome line');
   else if (outcome !== 'accepted') failures.push(`review ledger outcome: ${outcome}`);
   const unique = (list) => [...new Set(list)];
   const result = { heads, stale: unique(stale), failures: unique(failures), gaps: unique(gaps) };
@@ -146,13 +184,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     const { values: options } = parseArgs({
       options: {
-        head: { type: 'string', multiple: true }, verification: { type: 'string' }, ledger: { type: 'string' },
+        head: { type: 'string', multiple: true }, expect: { type: 'string', multiple: true }, verification: { type: 'string' }, ledger: { type: 'string' },
         checks: { type: 'string', multiple: true }, coverage: { type: 'string' },
       },
     });
     if (!options.verification || !options.ledger) throw new Error(USAGE);
     const result = gate({
-      heads: parseHeads(options.head), verification: options.verification, ledger: options.ledger, checks: options.checks, coverage: options.coverage,
+      heads: parseHeads(options.head), expects: parseExpects(options.expect), verification: options.verification, ledger: options.ledger, checks: options.checks, coverage: options.coverage,
     });
     console.log(JSON.stringify(result, null, 2));
     process.exitCode = result.status === 'pass' ? 0 : 1;
