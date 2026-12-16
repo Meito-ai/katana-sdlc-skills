@@ -581,8 +581,39 @@ function finishCycle(record, now, { outcome, reason, evidence = [] }) {
       member.status = 'watching';
     }
   }
+  settlePartialPush(record, entry, active);
   record.cycles.active = null;
   record.history.push({ at: iso(now), event: 'cycle-closed', cycle: active, outcome, reason });
+}
+
+/**
+ * A cycle that pushed some of its PRs and kept others local leaves the host holding a combination no
+ * round verified: each pushed PR was verified with its siblings' repaired heads, and each unpushed one
+ * at its old head was verified with the pushed PR's old head. Record what each really rests on, then
+ * pause every PR whose sibling's head on the host is not that revision.
+ */
+function settlePartialPush(record, entry, active) {
+  const inCycle = record.members.filter((member) => entry.urls.includes(member.url));
+  const pushedWrite = (member) => record.intendedWrites.findLast((write) => write.url === member.url && write.cycle === active && write.state === 'pushed');
+  const pushed = inCycle.filter(pushedWrite);
+  const local = inCycle.filter((member) => !pushedWrite(member));
+  if (pushed.length === 0 || local.length === 0) return;
+  for (const member of pushed) {
+    for (const other of local) {
+      const onOther = member.dependsOn.find((rest) => rest.url === other.url);
+      if (onOther && other.localRepair?.cycle === active) onOther.revision = other.localRepair.head;
+      const onMember = other.dependsOn.find((rest) => rest.url === member.url);
+      if (onMember) onMember.revision = pushedWrite(member).from;
+    }
+  }
+  for (const member of inCycle) {
+    if (!LIVE.has(member.status)) continue;
+    const off = member.dependsOn.find((rest) => {
+      const sibling = record.members.find((candidate) => candidate.url === rest.url);
+      return sibling?.expected && sibling.expected !== rest.revision;
+    });
+    if (off) pause(record, member, `rests on ${off.url} at ${off.revision}, which the host does not hold: repair cycle ${active} pushed only part of the set`);
+  }
 }
 
 const pushedIn = (record, cycle) => record.intendedWrites.some((write) => write.cycle === cycle && write.state === 'pushed');

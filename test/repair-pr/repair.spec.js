@@ -285,6 +285,29 @@ describe('MEI-316 repair cycles in the monitoring helper', () => {
     assert.equal(member(report, CART).attempts[0].outcome, 'kept-local');
   });
 
+  test('review F10: a linked set pushed only in part is paused, never verified as a combination no round tested', (t) => {
+    const run = started(t);
+    observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }, { url: CART, head: CART_HEAD, verdict: 'repair', findings: [finding] }]);
+    monitor('reserve-cycle', run, { now: at(3), args: ['--reason', 'F1 in both', '--url', SHOP, '--url', CART] });
+    observe(run, 4, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair' }, { url: CART, head: CART_HEAD, verdict: 'repair' }]);
+    monitor('check-write', run, { now: at(4.1), args: ['--url', SHOP] });
+    monitor('record-write', run, { now: at(4.2), args: ['--url', SHOP, '--outcome', 'pushed', '--head', SHOP_FIX] });
+    monitor('check-write', run, { now: at(4.3), args: ['--url', CART] });
+    monitor('record-write', run, { now: at(4.4), args: ['--url', CART, '--outcome', 'withheld', '--head', CART_FIX, '--reason', 'guard: head moved'] });
+    const closed = monitor('close-cycle', run, { now: at(4.5), args: ['--outcome', 'kept-local', '--reason', 'shop pushed, cart kept local'] });
+    assert.equal(closed.code, 0, closed.stderr || JSON.stringify(closed.json));
+    assert.equal(member(closed.json, SHOP).status, 'paused');
+    assert.match(member(closed.json, SHOP).reason, new RegExp(`rests on ${CART} at ${CART_FIX}, which the host does not hold`));
+    assert.equal(member(closed.json, CART).status, 'paused');
+    for (const minute of [5, 7.5]) {
+      observe(run, minute, [{ url: SHOP, head: SHOP_FIX, verdict: 'clean' }, { url: CART, head: CART_HEAD, verdict: 'clean' }]);
+    }
+    const report = monitor('handoff', run, { now: at(8) }).json;
+    assert.notEqual(report.combined.result, 'success');
+    assert.equal(member(report, SHOP).outcome, 'paused');
+    assert.equal(member(report, SHOP).next.command, `/repair-pr ${SHOP}`);
+  });
+
   test('review F3: a write cleared but never recorded is reported as unknown when the PR merges, not as unwritten', (t) => {
     const run = started(t, { ...linked, members: [linked.members[0]] });
     observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }]);
