@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { posix, resolve } from 'node:path';
-
-const ATOMIC_SKILL_PATH = /^src\/skills\/sdlc\/atomic\/([^/]+)\//;
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, posix, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const EXECUTION_SEMANTICS_FILES = new Set(['eval/runner.js', 'eval/workspace.js']);
 const SHARED_HARNESS_FILES = new Set(['eval/cli.js', 'eval/selector.js', 'eval/cache.js', 'eval/policy.js']);
@@ -89,36 +89,53 @@ export function isVersionOnlyManifestChange({ repoRoot, baseRef, file } = {}) {
   }
 }
 
-function isVersionOnlyApmLockChange({ repoRoot, baseRef, file }) {
-  const rel = normalizePath(file);
-  if (rel !== 'apm.lock.yaml') return false;
-  if (!repoRoot || !baseRef) return false;
-  const fullPath = resolve(repoRoot, rel);
-  if (!existsSync(fullPath)) return false;
-  const before = readBaseFile(repoRoot, baseRef, rel);
-  if (before === null) return false;
-  const after = readFileSync(fullPath, 'utf8');
-  // Strip version/content_hash only inside local-path skill blocks; upstream tags, commits, and subsets remain compared.
-  const normalizeLocalOnly = (text) => {
-    let inLocal = false;
-    return text
-      .split(/\r?\n/)
-      .map((line) => {
-        if (/^\s*-\s+repo_url:\s*_local\b/.test(line) || /^\s*source:\s*\.\/src\/skills\//.test(line)) {
-          inLocal = true;
-          return line;
-        }
-        if (/^\s*-\s+/.test(line) && !/^\s*-\s+/.test(line.slice(2))) {
-          inLocal = false;
-        }
-        if (inLocal && /^(\s*(?:version|content_hash):\s*).+$/.test(line)) {
-          return line.replace(/^(\s*(?:version|content_hash):\s*).+$/, '$1<local>');
-        }
-        return line;
-      })
-      .join('\n');
-  };
-  return normalizeLocalOnly(before) === normalizeLocalOnly(after);
+/**
+ * Reads the `dependencies:` entries of an APM lockfile into `repo_url -> fingerprint` for upstream
+ * packages only (repository, version, resolved commit or ref, content hash). Local entries, their
+ * deployed-file hashes and the `deployments:` section are left out: the `src/skills` changes behind
+ * them are analysed directly. Returns null when the text has no readable `dependencies:` section.
+ */
+export function upstreamLockEntries(text) {
+  if (typeof text !== 'string') return null;
+  const lines = text.split(/\r?\n/);
+  const start = lines.findIndex((line) => /^dependencies:\s*$/.test(line));
+  if (start === -1) return null;
+  const entries = [];
+  let current = null;
+  for (const line of lines.slice(start + 1)) {
+    if (/^\S/.test(line) && !line.startsWith('- ')) break;
+    const head = /^- ([a-z_]+):\s*(.*)$/.exec(line);
+    const field = /^ {2}([a-z_]+):\s*(.*)$/.exec(line);
+    if (head) {
+      current = { [head[1]]: head[2].trim() };
+      entries.push(current);
+    } else if (field && current) {
+      current[field[1]] = field[2].trim();
+    }
+  }
+  const upstream = new Map();
+  for (const entry of entries) {
+    const repo = entry.repo_url ?? '';
+    if (!repo || repo.startsWith('_local/') || entry.source === 'local') continue;
+    const print = ['repo_url', 'host', 'version', 'resolved_commit', 'resolved_ref', 'resolved_tag', 'content_hash']
+      .map((key) => `${key}=${entry[key] ?? ''}`)
+      .join(' ');
+    upstream.set(repo, upstream.has(repo) ? `${upstream.get(repo)} | ${print}` : print);
+  }
+  return upstream;
+}
+
+/** Upstream packages whose lockfile entry differs between `baseRef` and the working tree, or null when unreadable. */
+function changedUpstreamPackages({ repoRoot, baseRef, file }) {
+  const fullPath = resolve(repoRoot, file);
+  const before = upstreamLockEntries(readBaseFile(repoRoot, baseRef, file));
+  const after = existsSync(fullPath) ? upstreamLockEntries(readFileSync(fullPath, 'utf8')) : null;
+  if (!before || !after) return null;
+  const changed = [];
+  for (const repo of new Set([...before.keys(), ...after.keys()])) {
+    if (before.get(repo) !== after.get(repo)) changed.push(repo);
+  }
+  return changed.sort();
 }
 
 function matchesDependency(changedFile, dependency) {
@@ -145,14 +162,71 @@ function isUnrelatedDocOrAsset(file) {
   return ALWAYS_IGNORED_PREFIXES.some((prefix) => file.startsWith(prefix));
 }
 
+const BASE_REGISTRY_PATHS = ['package.json', 'eval', 'test/helpers', 'src/skills'];
+
 /**
- * Dependency-aware selector mapping changed repository files to required behavioral scenarios,
- * recording explicit selection reasons, ignored files, offline test requirement, and budget scope.
+ * Loads the scenario registry (`eval/scenarios.js` `SCENARIOS`) as it stood at `ref`, from a
+ * `git archive` extracted into a temporary directory that is removed afterwards. Returns null when the
+ * ref has no registry or it cannot be loaded, so the caller falls back to the file-level rule.
+ */
+export async function loadScenariosAt(repoRoot, ref) {
+  const dir = mkdtempSync(join(tmpdir(), 'katana-base-scenarios-'));
+  try {
+    const paths = BASE_REGISTRY_PATHS.filter((path) => {
+      try {
+        execFileSync('git', ['cat-file', '-e', `${ref}:${path}`], { cwd: repoRoot, stdio: 'ignore' });
+        return true;
+      } catch {
+        return false;
+      }
+    });
+    if (!paths.includes('eval')) return null;
+    const archive = execFileSync('git', ['archive', '--format=tar', ref, ...paths], {
+      cwd: repoRoot,
+      maxBuffer: 1024 * 1024 * 1024,
+    });
+    execFileSync('tar', ['-x', '-C', dir], { input: archive, stdio: ['pipe', 'ignore', 'ignore'] });
+    const registry = await import(pathToFileURL(join(dir, 'eval', 'scenarios.js')).href);
+    return Array.isArray(registry.SCENARIOS) ? registry.SCENARIOS : null;
+  } catch {
+    return null;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** Serializes a scenario definition, function sources included, so an edit to it changes the result. */
+export function scenarioFingerprint(scenario) {
+  const seen = new WeakSet();
+  const walk = (value) => {
+    if (typeof value === 'function' || value instanceof RegExp) return `<${value.toString()}>`;
+    if (value === null || typeof value !== 'object') return value;
+    if (seen.has(value)) return '<cycle>';
+    seen.add(value);
+    if (Array.isArray(value)) return value.map(walk);
+    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, walk(value[key])]));
+  };
+  return stableJson(walk(scenario));
+}
+
+/** Whether `file` lies inside the folder of the skill named `skill` (`src/skills/**\/<skill>/`). */
+function isOwnSkillFile(file, skill) {
+  return Boolean(skill) && file.startsWith('src/skills/') && file.includes(`/${skill}/`);
+}
+
+/**
+ * Dependency-aware selector mapping changed repository files to behavioral scenarios. Each selected
+ * scenario carries its reasons and a tier: `build` for what the change itself must run (a scenario
+ * added or edited on the branch, a file of the scenario's own skill, an upstream package it declares,
+ * the smoke set for a harness change) and `regression` for what only an epic-end or on-request run
+ * covers (shared dependencies, secondary journey skills, fixtures, the full set on an
+ * execution-semantics change). `baseScenarios` is the registry at the base; without it, scenario
+ * files fall back to the file-level rule at build tier.
  */
 export function selectScenariosForChangedFiles(
   scenarios,
   changedFiles,
-  { repoRoot, baseRef, suite = 'mandatory' } = {},
+  { repoRoot, baseRef, suite = 'mandatory', baseScenarios } = {},
 ) {
   const eligible =
     suite === 'all'
@@ -160,13 +234,14 @@ export function selectScenariosForChangedFiles(
       : scenarios.filter((scenario) => (scenario.suite ?? 'mandatory') === suite);
 
   const selectedReasons = new Map();
-  const addSelection = (scenario, reason) => {
-    let reasons = selectedReasons.get(scenario.id);
-    if (!reasons) {
-      reasons = new Set();
-      selectedReasons.set(scenario.id, reasons);
+  const addSelection = (scenario, reason, tier) => {
+    let entry = selectedReasons.get(scenario.id);
+    if (!entry) {
+      entry = { reasons: new Set(), tier };
+      selectedReasons.set(scenario.id, entry);
     }
-    reasons.add(reason);
+    entry.reasons.add(reason);
+    if (tier === 'build') entry.tier = 'build';
   };
 
   const ignoredFiles = [];
@@ -178,11 +253,25 @@ export function selectScenariosForChangedFiles(
   const scenarioById = new Map(eligible.map((s) => [s.id, s]));
   const smokeScenarios = eligible.filter((s) => s.smoke);
   const fallbackSmoke = smokeScenarios.length > 0 ? smokeScenarios : eligible.slice(0, Math.min(5, eligible.length));
+  const normalizedChanges = (changedFiles ?? []).map(normalizePath).filter(Boolean);
 
-  for (const raw of changedFiles ?? []) {
-    const file = normalizePath(raw);
-    if (!file) continue;
+  // Scenarios added or edited on the branch, by comparing definitions with the base registry.
+  const addedOrEdited = new Map();
+  const scenarioFileChanged = normalizedChanges.some(
+    (file) => GRADER_FILES.has(file) || file.startsWith('eval/scenarios/') || file === 'eval/interview-grader.js',
+  );
+  if (Array.isArray(baseScenarios) && scenarioFileChanged) {
+    const basePrints = new Map(baseScenarios.map((s) => [s.id, scenarioFingerprint(s)]));
+    for (const scenario of eligible) {
+      if (!basePrints.has(scenario.id)) addedOrEdited.set(scenario.id, 'scenario added on this branch');
+      else if (basePrints.get(scenario.id) !== scenarioFingerprint(scenario)) {
+        addedOrEdited.set(scenario.id, 'scenario edited on this branch');
+      }
+    }
+    for (const [id, reason] of addedOrEdited) addSelection(scenarioById.get(id), reason, 'build');
+  }
 
+  for (const file of normalizedChanges) {
     // 1. Check version-only package/manifest changes first (even inside src/skills/**/apm.yml)
     if (
       posix.basename(file) === 'package.json' ||
@@ -200,7 +289,7 @@ export function selectScenariosForChangedFiles(
           continue;
         }
         for (const scenario of fallbackSmoke) {
-          addSelection(scenario, `non-version manifest change (${file})`);
+          addSelection(scenario, `non-version manifest change (${file})`, 'build');
         }
         sharedHarnessChanged = true;
         continue;
@@ -208,34 +297,46 @@ export function selectScenariosForChangedFiles(
     }
 
     if (file === 'apm.lock.yaml') {
-      if ((!repoRoot || !baseRef) || isVersionOnlyApmLockChange({ repoRoot, baseRef, file })) {
-        ignoredFiles.push({ file, reason: 'version-only lockfile refresh' });
+      if (!repoRoot || !baseRef) {
+        ignoredFiles.push({ file, reason: 'lockfile without git diff context' });
         continue;
       }
-      // Upstream lockfile dependency change -> select scenarios depending on upstream skills
+      const upstream = changedUpstreamPackages({ repoRoot, baseRef, file });
+      if (upstream === null) {
+        for (const scenario of fallbackSmoke) {
+          addSelection(scenario, `lockfile unreadable (${file}; smoke suite)`, 'build');
+        }
+        sharedHarnessChanged = true;
+        continue;
+      }
+      if (upstream.length === 0) {
+        ignoredFiles.push({ file, reason: 'local deployed-file hashes only; no upstream dependency entry changed' });
+        continue;
+      }
       let matchedUpstream = false;
       for (const scenario of eligible) {
-        if ((scenario.upstreamDependencies ?? []).length > 0) {
-          addSelection(scenario, `upstream lockfile changed (${file})`);
+        const hits = upstream.filter((repo) => (scenario.upstreamDependencies ?? []).includes(repo));
+        if (hits.length > 0) {
+          addSelection(scenario, `upstream dependency changed (${hits.join(', ')} in ${file})`, 'build');
           matchedUpstream = true;
           directSkillOrDepChanged = true;
         }
       }
       if (!matchedUpstream) {
-        for (const scenario of fallbackSmoke) {
-          addSelection(scenario, `lockfile dependency resolution changed (${file})`);
-        }
-        sharedHarnessChanged = true;
+        ignoredFiles.push({ file, reason: `upstream ${upstream.join(', ')} changed; no scenario declares it` });
       }
       continue;
     }
 
-    // 2. Execution semantics harness changes -> broad validation
+    // 2. Execution semantics harness changes -> smoke now, broad validation in the regression run
     if (EXECUTION_SEMANTICS_FILES.has(file)) {
       executionSemanticsChanged = true;
       offlineTestsRequired = true;
+      for (const scenario of fallbackSmoke) {
+        addSelection(scenario, `execution semantics changed (${file}; smoke suite)`, 'build');
+      }
       for (const scenario of eligible) {
-        addSelection(scenario, `execution semantics changed (${file})`);
+        addSelection(scenario, `execution semantics changed (${file})`, 'regression');
       }
       continue;
     }
@@ -245,41 +346,44 @@ export function selectScenariosForChangedFiles(
       sharedHarnessChanged = true;
       offlineTestsRequired = true;
       for (const scenario of fallbackSmoke) {
-        addSelection(scenario, `shared harness changed (${file}; smoke suite)`);
+        addSelection(scenario, `shared harness changed (${file}; smoke suite)`, 'build');
       }
       continue;
     }
 
-    // 4. Grader or scenario definition edits -> offline grader tests + affected scenarios
+    // 4. Grader or scenario definition edits -> added/edited scenarios now, other dependents later
     if (GRADER_FILES.has(file) || file.startsWith('eval/scenarios/')) {
       offlineTestsRequired = true;
+      const knowsEdits = Array.isArray(baseScenarios);
       let matched = false;
+      let matchedEdit = false;
       for (const scenario of eligible) {
         if ((scenario.dependencies ?? []).some((dep) => matchesDependency(file, dep))) {
-          addSelection(scenario, `grader/scenario file changed (${file})`);
+          const edited = addedOrEdited.has(scenario.id);
+          matchedEdit ||= edited;
+          addSelection(scenario, `grader/scenario file changed (${file})`, !knowsEdits || edited ? 'build' : 'regression');
           matched = true;
         }
       }
-      if (!matched) {
+      if (!matched || (knowsEdits && !matchedEdit && addedOrEdited.size === 0)) {
         for (const scenario of fallbackSmoke) {
-          addSelection(scenario, `grader edited (${file}; offline grader tests + affected smoke)`);
+          addSelection(scenario, `grader edited (${file}; offline grader tests + affected smoke)`, 'build');
         }
       }
       continue;
     }
 
-    // 5. Explicit dependencies (skills, scripts, shared references, fixtures, upstream deps)
+    // 5. Explicit dependencies (skills, scripts, shared references, fixtures)
     let matchedExplicit = false;
     for (const scenario of eligible) {
       const deps = scenarioDependencies(scenario);
       const hit = deps.find((dep) => matchesDependency(file, dep));
       if (hit) {
-        const skillMatch = ATOMIC_SKILL_PATH.exec(file);
-        const label =
-          skillMatch && skillMatch[1] === scenario.skill
-            ? `skill file changed (${file})`
-            : `shared dependency changed (${file} via ${hit})`;
-        addSelection(scenario, label);
+        if (isOwnSkillFile(file, scenario.skill)) {
+          addSelection(scenario, `skill file changed (${file})`, 'build');
+        } else {
+          addSelection(scenario, `shared dependency changed (${file} via ${hit})`, 'regression');
+        }
         matchedExplicit = true;
         directSkillOrDepChanged = true;
       }
@@ -298,16 +402,11 @@ export function selectScenariosForChangedFiles(
     }
   }
 
-  const selected = [...selectedReasons.entries()].map(([id, reasons]) => ({
+  const selected = [...selectedReasons.entries()].map(([id, entry]) => ({
     scenario: scenarioById.get(id),
-    reasons: [...reasons],
+    reasons: [...entry.reasons],
+    tier: entry.tier,
   }));
-
-  const touchedSkills = new Set(selected.map((entry) => entry.scenario.skill).filter(Boolean));
-  const scope =
-    executionSemanticsChanged || touchedSkills.size >= 4 || selected.length >= 12
-      ? 'significant'
-      : 'routine-pr';
 
   return {
     selected,
@@ -316,6 +415,12 @@ export function selectScenariosForChangedFiles(
     executionSemanticsChanged,
     sharedHarnessChanged,
     directSkillOrDepChanged,
-    scope,
+    scope: selectionScope(selected, { executionSemanticsChanged }),
   };
+}
+
+/** The budget scope of a set of selected entries: `significant` for a broad run, else `routine-pr`. */
+export function selectionScope(entries, { executionSemanticsChanged = false } = {}) {
+  const touchedSkills = new Set(entries.map((entry) => entry.scenario.skill).filter(Boolean));
+  return executionSemanticsChanged || touchedSkills.size >= 4 || entries.length >= 12 ? 'significant' : 'routine-pr';
 }

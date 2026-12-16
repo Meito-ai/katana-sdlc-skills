@@ -7,6 +7,7 @@ import { describe, test } from 'node:test';
 
 import {
   isVersionOnlyManifestChange,
+  loadScenariosAt,
   selectScenariosForChangedFiles,
 } from '../../eval/selector.js';
 import { initTempGitRepo } from '../../eval/workspace.js';
@@ -189,5 +190,199 @@ describe('eval selector: dependency graph and change classification', () => {
     const grader = selectScenariosForChangedFiles(SAMPLE_SCENARIOS, ['eval/assertions.js']);
     assert.equal(grader.offlineTestsRequired, true);
     assert.ok(grader.selected.length > 0);
+  });
+});
+
+// MEI-320: the selector picks what the build must run (build tier) apart from what an epic-end run
+// covers (regression tier), and a lockfile change selects only through upstream dependency entries.
+
+const lockfile = ({ localHash, localContent, deployHash, upstreamCommit, upstreamVersion }) => `lockfile_version: '4'
+apm_version: 0.39.4
+dependencies:
+- repo_url: _local/draft-design
+  name: draft-design
+  version: unknown
+  package_type: claude_skill
+  deployed_files:
+  - .claude/skills/draft-design
+  - .claude/skills/draft-design/SKILL.md
+  deployed_file_hashes:
+    .claude/skills/draft-design/SKILL.md: sha256:${localHash}
+  source: local
+  local_path: ./src/skills/sdlc/atomic/draft-design
+  content_hash: sha256:${localContent}
+  is_dev: true
+- repo_url: mattpocock/skills
+  name: mattpocock-skills
+  host: github.com
+  resolved_commit: ${upstreamCommit}
+  resolved_ref: v${upstreamVersion}
+  version: ${upstreamVersion}
+  package_type: marketplace_plugin
+  deployed_files:
+  - .claude/skills/tdd
+  content_hash: sha256:up-${upstreamCommit}
+- repo_url: other/skills
+  name: other-skills
+  host: github.com
+  resolved_commit: 0000
+  version: 1.0.0
+deployments:
+- kind: project-relative
+  target: claude
+  value: .claude/skills/draft-design/SKILL.md
+  owners:
+  - ./src/skills/sdlc/atomic/draft-design
+  active_owner: ./src/skills/sdlc/atomic/draft-design
+  content_hash: sha256:${deployHash}
+`;
+
+const UPSTREAM_SCENARIOS = [
+  ...SAMPLE_SCENARIOS,
+  {
+    id: 'draft-design/upstream-tdd',
+    skill: 'draft-design',
+    suite: 'mandatory',
+    dependencies: ['src/skills/sdlc/atomic/draft-design'],
+    upstreamDependencies: ['mattpocock/skills'],
+  },
+  {
+    id: 'build-issue/upstream-other',
+    skill: 'build-issue',
+    suite: 'mandatory',
+    dependencies: ['src/skills/sdlc/atomic/build-issue'],
+    upstreamDependencies: ['vendor/unrelated'],
+  },
+];
+
+function lockRepo(t, before, after) {
+  const repoDir = mkdtempSync(join(tmpdir(), 'katana-selector-lock-'));
+  t.after(() => rmSync(repoDir, { recursive: true, force: true }));
+  const [baseSha] = initTempGitRepo(repoDir, [
+    { message: 'base lockfile', files: { 'apm.lock.yaml': lockfile(before) } },
+    { message: 'head lockfile', files: { 'apm.lock.yaml': lockfile(after) } },
+  ]);
+  return { repoRoot: repoDir, baseRef: baseSha };
+}
+
+const BASE_LOCK = { localHash: 'aaa', localContent: 'bbb', deployHash: 'ccc', upstreamCommit: 'd147', upstreamVersion: '1.3.2' };
+const ids = (analysis) => analysis.selected.map((s) => s.scenario.id).sort();
+const tierOf = (analysis, id) => analysis.selected.find((s) => s.scenario.id === id)?.tier;
+
+describe('MEI-320: lockfile changes select through upstream dependency entries only', () => {
+  test('R8: a lockfile diff that only changes local deployed-file hashes selects nothing from the lockfile rule', (t) => {
+    const ctx = lockRepo(t, BASE_LOCK, { ...BASE_LOCK, localHash: 'a2', localContent: 'b2', deployHash: 'c2' });
+    const analysis = selectScenariosForChangedFiles(UPSTREAM_SCENARIOS, ['apm.lock.yaml'], ctx);
+    assert.deepEqual(analysis.selected, []);
+    assert.deepEqual(analysis.ignoredFiles.map((f) => f.file), ['apm.lock.yaml']);
+    assert.match(analysis.ignoredFiles[0].reason, /local/);
+  });
+
+  test('R9: an upstream version and commit change selects only the scenarios that declare that package', (t) => {
+    const ctx = lockRepo(t, BASE_LOCK, { ...BASE_LOCK, localHash: 'a2', upstreamCommit: 'e9f0', upstreamVersion: '1.4.0' });
+    const analysis = selectScenariosForChangedFiles(UPSTREAM_SCENARIOS, ['apm.lock.yaml'], ctx);
+    assert.deepEqual(ids(analysis), ['draft-design/upstream-tdd']);
+    assert.equal(tierOf(analysis, 'draft-design/upstream-tdd'), 'build');
+    assert.match(analysis.selected[0].reasons.join('; '), /mattpocock\/skills/);
+  });
+});
+
+const scenario = (id, skill, extra = {}) => ({
+  id,
+  skill,
+  suite: 'mandatory',
+  dependencies: [`src/skills/sdlc/atomic/${skill}`, 'eval/scenarios.js'],
+  prompt: `${id} prompt`,
+  grade: () => true,
+  ...extra,
+});
+
+describe('MEI-320: build tier and regression tier', () => {
+  test('R11: a scenario the branch adds is always selected, at build tier, even with no dependency on the changed file', () => {
+    const base = [scenario('check-ready/a', 'check-ready')];
+    const head = [...base, scenario('check-ready/new', 'check-ready', { dependencies: ['src/skills/sdlc/atomic/check-ready'] })];
+    const analysis = selectScenariosForChangedFiles(head, ['eval/scenarios.js'], { baseScenarios: base });
+    assert.equal(tierOf(analysis, 'check-ready/new'), 'build');
+    assert.match(analysis.selected.find((s) => s.scenario.id === 'check-ready/new').reasons.join(), /added/);
+  });
+
+  test('R1: an edited scenario is build tier and an untouched dependent of the same file is regression tier', () => {
+    const base = [scenario('check-ready/a', 'check-ready'), scenario('wsjf/b', 'wsjf')];
+    const head = [
+      scenario('check-ready/a', 'check-ready', { grade: (out) => /ready/.test(out) }),
+      scenario('wsjf/b', 'wsjf'),
+    ];
+    const analysis = selectScenariosForChangedFiles(head, ['eval/scenarios.js'], { baseScenarios: base });
+    assert.equal(tierOf(analysis, 'check-ready/a'), 'build');
+    assert.match(analysis.selected.find((s) => s.scenario.id === 'check-ready/a').reasons.join(), /edited/);
+    assert.equal(tierOf(analysis, 'wsjf/b'), 'regression');
+  });
+
+  test('without a base registry, every dependent of a changed scenario file stays build tier', () => {
+    const head = [scenario('check-ready/a', 'check-ready'), scenario('wsjf/b', 'wsjf')];
+    const analysis = selectScenariosForChangedFiles(head, ['eval/scenarios.js'], {});
+    assert.equal(tierOf(analysis, 'check-ready/a'), 'build');
+    assert.equal(tierOf(analysis, 'wsjf/b'), 'build');
+  });
+
+  test('R2, R3: a skill file change is build tier for its own scenarios, regression tier for shared dependents and fixtures', () => {
+    const ears = selectScenariosForChangedFiles(SAMPLE_SCENARIOS, ['src/skills/sdlc/atomic/draft-spec/ears.md']);
+    assert.equal(tierOf(ears, 'draft-spec/routine-design'), 'build');
+    assert.equal(tierOf(ears, 'draft-design/explicit-draft'), 'regression');
+
+    const fixture = selectScenariosForChangedFiles(SAMPLE_SCENARIOS, ['test/helpers/verification-fixture.js']);
+    assert.deepEqual([...new Set(fixture.selected.map((s) => s.tier))], ['regression']);
+  });
+
+  test('R3: a journey that names the changed skill only in its secondary skills is regression tier', () => {
+    const journey = {
+      id: 'journey/feature-ready',
+      skill: 'triage-request',
+      skills: ['triage-request', 'check-ready'],
+      suite: 'mandatory',
+      dependencies: ['src/skills/sdlc/atomic/triage-request', 'src/skills/sdlc/atomic/check-ready'],
+    };
+    const own = scenario('check-ready/a', 'check-ready');
+    const analysis = selectScenariosForChangedFiles([journey, own], ['src/skills/sdlc/atomic/check-ready/SKILL.md']);
+    assert.equal(tierOf(analysis, 'check-ready/a'), 'build');
+    assert.equal(tierOf(analysis, 'journey/feature-ready'), 'regression');
+  });
+
+  test('a flow file change is build tier for scenarios whose skill is that flow', () => {
+    const flowJourney = {
+      id: 'journey/interview',
+      skill: 'build-up-spec',
+      suite: 'mandatory',
+      dependencies: ['src/skills/sdlc/flows/build-up-spec'],
+    };
+    const analysis = selectScenariosForChangedFiles([flowJourney], ['src/skills/sdlc/flows/build-up-spec/interview.md']);
+    assert.equal(tierOf(analysis, 'journey/interview'), 'build');
+  });
+
+  test('an execution-semantics change runs the smoke set at build tier and the rest at regression tier', () => {
+    const analysis = selectScenariosForChangedFiles(SAMPLE_SCENARIOS, ['eval/runner.js']);
+    assert.equal(analysis.selected.length, 5);
+    assert.equal(tierOf(analysis, 'triage-request/answer-inline'), 'build');
+    assert.equal(tierOf(analysis, 'draft-spec/routine-design'), 'regression');
+  });
+});
+
+describe('MEI-320: the base scenario registry', () => {
+  test('R11: loads the registry as it stood at the base ref, and null where the ref has none', async (t) => {
+    const repoDir = mkdtempSync(join(tmpdir(), 'katana-selector-base-'));
+    t.after(() => rmSync(repoDir, { recursive: true, force: true }));
+    const registry = (ids) =>
+      `export const SCENARIOS = ${JSON.stringify(ids.map((id) => ({ id, skill: 'wsjf' })))};\n`;
+    const [docsOnly, baseSha] = initTempGitRepo(repoDir, [
+      { message: 'docs only', files: { 'README.md': '# x\n' } },
+      {
+        message: 'base registry',
+        files: { 'package.json': '{"type":"module"}\n', 'eval/scenarios.js': registry(['wsjf/a']) },
+      },
+      { message: 'add a scenario', files: { 'eval/scenarios.js': registry(['wsjf/a', 'wsjf/b']) } },
+    ]);
+    const base = await loadScenariosAt(repoDir, baseSha);
+    assert.deepEqual(base.map((s) => s.id), ['wsjf/a']);
+    assert.equal(await loadScenariosAt(repoDir, docsOnly), null);
   });
 });
