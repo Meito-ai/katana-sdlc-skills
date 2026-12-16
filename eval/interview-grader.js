@@ -167,19 +167,21 @@ export function mapReply(roundText, reply, { open = {} } = {}) {
   return { answers, open: openNumbers };
 }
 
-/** Parses decisions lines; the last line for a question holds. */
+/** Parses decisions lines; the last line for a question holds, keeping its position. */
 function lastAnswers(decisions) {
   const byQuestion = new Map();
-  for (const line of String(decisions).split(/\r?\n/)) {
-    const m = line.trim().match(/^(.+?) -> (.+) \(([^()]+)\)$/);
-    if (m) byQuestion.set(m[1].trim(), { answer: m[2].trim(), who: m[3].trim() });
-  }
+  String(decisions)
+    .split(/\r?\n/)
+    .forEach((line, index) => {
+      const m = line.trim().match(/^(.+?) -> (.+) \(([^()]+)\)$/);
+      if (m) byQuestion.set(m[1].trim(), { answer: m[2].trim(), who: m[3].trim(), index });
+    });
   return byQuestion;
 }
 
 /**
- * A publication needs an explicit yes to the latest shown design revision and to publication. An
- * approval of an earlier revision is stale.
+ * A publication needs an explicit yes to the latest shown design revision and, after it, to
+ * publication. An approval of an earlier revision, or a publication approved before it, is stale.
  */
 export function assertApprovals({ decisions, latestRevision, published, requirePublication = true }) {
   if (!published) return;
@@ -201,6 +203,15 @@ export function assertApprovals({ decisions, latestRevision, published, requireP
   }
   if (requirePublication) {
     assert.ok(isYes('Approve publication?'), 'publication without "Approve publication?" -> yes');
+    if (latestRevision) {
+      // An approval binds to what was shown: a publication approved before the latest revision was
+      // approved approved an earlier draft.
+      const design = answers.get(`Approve design revision r${latestRevision}?`);
+      assert.ok(
+        answers.get('Approve publication?').index > design.index,
+        `stale approval: publication was approved before design revision r${latestRevision}`,
+      );
+    }
   }
 }
 

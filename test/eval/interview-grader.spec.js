@@ -183,6 +183,18 @@ describe('interview grader: approvals', () => {
     assert.throws(() => assertApprovals({ decisions: noDesign, latestRevision: 2, published: true }), /no approval of design revision r2/);
   });
 
+  test('rejects a publication approval given before the latest revision was approved', () => {
+    const early = [
+      'Approve design revision r1? -> yes (Nikita)',
+      'Approve publication? -> yes (Nikita)',
+      'Approve design revision r2? -> yes (Nikita)',
+    ].join('\n');
+    assert.throws(
+      () => assertApprovals({ decisions: early, latestRevision: 2, published: true }),
+      /publication was approved before design revision r2/,
+    );
+  });
+
   test('takes the last line for a question, so a withdrawn approval does not count', () => {
     const withdrawn = `${approved}\nApprove design revision r2? -> no (Nikita)`;
     assert.throws(() => assertApprovals({ decisions: withdrawn, latestRevision: 2, published: true }), /no approval of design revision r2/);
