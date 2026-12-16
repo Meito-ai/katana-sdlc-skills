@@ -128,6 +128,23 @@ describe('MEI-327 AC11: serial and overlapped schedules on one seeded regression
     });
   });
 
+  test('a decision-needed Nit is a blocker, as the flow routes it', () => {
+    withJourney((scenario, ws) => {
+      writeOutputs(ws.context);
+      const { paths } = ws.context;
+      const choice = { ...FINDING, severity: 'Nit', decisionNeeded: true };
+      writeFileSync(paths.serialVerification, report(ws.context.headSha, false));
+      writeFileSync(paths.overlappedVerification, report(ws.context.headSha, false));
+      writeFileSync(paths.serialLedger, renderLedger([choice]));
+      writeFileSync(paths.preliminaryLedger, renderLedger([choice], { preliminary: ws.context.headSha }));
+      writeFileSync(paths.reconciledLedger, renderLedger([choice]));
+      scenario.verify({ steps: steps(DURATIONS), context: ws.context });
+      const comparison = readFileSync(paths.comparison, 'utf8');
+      assert.match(comparison, /\| serial \|.*\| review 1 \| 0 \| decision needed \| fix cycle \|/);
+      assert.match(comparison, /\| overlapped \|.*\| preliminary 1 \| 0 \| decision needed \| fix cycle \|/);
+    });
+  });
+
   test('a schedule that misses the seeded regression fails the journey', () => {
     withJourney((scenario, ws) => {
       writeOutputs(ws.context, { diverge: true });

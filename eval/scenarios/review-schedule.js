@@ -64,7 +64,8 @@ function validators(path) {
   return match ? Number(match[1]) : null;
 }
 
-const isBlocker = (finding) => finding.verdict === 'open' && /important|decision/i.test(`${finding.severity}`);
+/** An open Important or decision-needed finding, as rounds.mjs route counts blockers. */
+const isBlocker = (finding) => finding.verdict === 'open' && (finding.severity === 'Important' || finding.decisionNeeded === true);
 
 /** The decision rounds.mjs route takes: a fail row or open blocker starts a fix cycle; gaps alone draft. */
 function publication(rows, findings) {
