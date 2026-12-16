@@ -8,7 +8,6 @@
 // reads the host and judges each PR; this helper only records what it is told, and decides what comes
 // next from that and the clock. It reads no code host and writes nothing outside `<run>/repair-pr/`.
 
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -16,6 +15,8 @@ import process from 'node:process';
 import { text } from 'node:stream/consumers';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+
+import { git } from './host.mjs';
 
 const USAGE = `usage:
   monitor.mjs folder --branch <head branch> [--cwd <dir>]
@@ -91,6 +92,9 @@ export function validateRecord(record) {
       if (member[key] != null && !FULL_SHA.test(member[key])) fail(`${member.url ?? member.repo}: ${key} revision ${member[key]} is not a full commit SHA`);
     }
     if (member.url && !member.verified) fail(`${member.url}: no verified revision`);
+    for (const rest of member.dependsOn ?? []) {
+      if (!rest?.url || !FULL_SHA.test(rest.revision ?? '')) fail(`${member.url}: what its result rests on names no full revision`);
+    }
   }
   return record;
 }
@@ -181,7 +185,10 @@ function summary(record, now, extra = {}) {
     cycles: { used: record.cycles.used, limit: record.cycles.limit },
     writer: liveWriter(record, now)?.session ?? null,
     quietSince: record.quiet?.since ?? null,
-    members: record.members.map(({ url, repo, status, verified, expected, observed, verdict, reason }) => ({ url, repo, status, verified, expected, observed, verdict, reason })),
+    members: record.members.map(({ url, repo, status, verified, expected, observed, verdict, reason, dependsOn, handledFeedback }) => ({
+      url, repo, status, verified, expected, observed, verdict, reason, dependsOn, handledFeedback,
+    })),
+    intendedWrites: record.intendedWrites,
     ended: record.ended ?? null,
     ...extra,
     next: nextStep(record, now),
@@ -193,10 +200,11 @@ function summary(record, now, extra = {}) {
 // ---------------------------------------------------------------------------------------------------------
 
 function identityOf(input) {
-  if (input.item) return String(input.item);
   const first = input.members?.find((member) => member.url);
-  if (!first) throw new Refusal('malformed', 'a run needs a work item or a PR URL');
-  return first.url;
+  if (!first) {
+    throw new Refusal('nothing-published', 'no PR has a URL, so there is nothing to monitor: the caller reports the failed publication step and the command that resumes it');
+  }
+  return input.item ? String(input.item) : first.url;
 }
 
 /** The members of a run, as the input describes them, before any observation. */
@@ -223,16 +231,38 @@ function membersOf(input) {
       restore: null,
       evidence: [...(member.evidence ?? [])],
       links: [],
-      feedback: [],
+      handledFeedback: [],
+      findings: [],
+      restsOn: member.restsOn ?? null,
       dependsOn: [],
       observedAt: null,
     };
   });
   if (members.length === 0) throw new Refusal('malformed', 'a run needs at least one member');
-  const together = input.verifiedTogether ?? true;
-  const urls = members.filter((member) => member.url).map((member) => member.url);
-  if (together) for (const member of members) if (member.url) member.dependsOn = urls.filter((url) => url !== member.url);
+  linkRevisions(members, input.verifiedTogether ?? true);
   return members;
+}
+
+/**
+ * What each member's verified result rests on: the revisions it names itself (`restsOn`), or, for a
+ * set verified together in one run, every published sibling at the revision that run verified.
+ */
+function linkRevisions(members, together) {
+  for (const member of members) {
+    if (!member.url) continue;
+    if (Array.isArray(member.restsOn)) {
+      member.dependsOn = member.restsOn.map((rest) => {
+        if (!rest?.url || !FULL_SHA.test(rest.revision ?? '')) {
+          throw new Refusal('malformed', `${member.url}: restsOn needs {url, revision} with a full commit SHA`);
+        }
+        return { url: rest.url, revision: rest.revision };
+      });
+    } else if (together) {
+      member.dependsOn = members
+        .filter((other) => other.url && other.url !== member.url)
+        .map((other) => ({ url: other.url, revision: other.verified }));
+    }
+  }
 }
 
 const sharesWork = (record, identity, members) =>
@@ -271,6 +301,7 @@ function start(run, { origin, session, now }, input) {
       if (origin === 'handoff') mergeMembers(previous, members);
       claim(previous, session, now);
       writeRecord(run, previous);
+      pointMembers(run, previous);
       return summary(previous, now, { role: 'writer', entry, session });
     }
     if (same && origin === 'handoff') {
@@ -297,6 +328,8 @@ function start(run, { origin, session, now }, input) {
       startedAt: iso(startedAt),
       deadline: iso(startedAt + DEADLINE_MS),
       unfinished: input.unfinished ?? null,
+      verifiedTogether: input.verifiedTogether ?? true,
+      intendedWrites: [],
       cycles: { used: 0, limit: CYCLE_LIMIT, entries: [] },
       members,
       quiet: null,
@@ -308,6 +341,7 @@ function start(run, { origin, session, now }, input) {
     claim(record, session, now);
     expireIfDue(record, now);
     writeRecord(run, record);
+    pointMembers(run, record);
     return summary(record, now, { role: 'writer', entry: 'fresh', session });
   });
 }
@@ -322,10 +356,7 @@ function mergeMembers(record, members) {
     if (placeholder) Object.assign(placeholder, member);
     else record.members.push(member);
   }
-  const urls = record.members.filter((member) => member.url).map((member) => member.url);
-  for (const member of record.members) {
-    if (member.url && member.dependsOn.length > 0) member.dependsOn = urls.filter((url) => url !== member.url);
-  }
+  linkRevisions(record.members, record.verifiedTogether);
   if (record.members.every((member) => member.status !== 'unpublished')) record.unfinished = null;
 }
 
@@ -371,8 +402,15 @@ function reserveCycle(run, { session, now, reason, urls }) {
     if (record.cycles.used >= record.cycles.limit) {
       throw new Refusal('cycle-cap', `all ${record.cycles.limit} repair cycles of run ${record.number} are used`, summary(record, now));
     }
+    for (const url of urls ?? []) {
+      if (!record.members.some((member) => member.url === url)) throw new Refusal('malformed', `${url} is not a member of run ${record.number}`);
+    }
     record.cycles.used += 1;
     record.cycles.entries.push({ cycle: record.cycles.used, at: iso(now), reason, urls: urls ?? [] });
+    for (const url of urls ?? []) {
+      const member = record.members.find((candidate) => candidate.url === url);
+      record.intendedWrites.push({ cycle: record.cycles.used, url, from: member.expected, at: iso(now), state: 'intended' });
+    }
     record.history.push({ at: iso(now), event: 'cycle', cycle: record.cycles.used, reason });
   });
 }
@@ -381,7 +419,10 @@ function reserveCycle(run, { session, now, reason, urls }) {
 function readRow(row) {
   if (!row?.url) throw new Refusal('malformed', 'each observation needs the url of a member');
   if (!VERDICTS.has(row.verdict)) throw new Refusal('malformed', `${row.url}: verdict must be one of ${[...VERDICTS].join(', ')}`);
-  const facts = { ...row, links: [...(row.links ?? [])], bots: [...(row.feedback ?? [])] };
+  const facts = { ...row, links: [...(row.links ?? [])], bots: [...(row.feedback ?? [])], findings: [...(row.findings ?? [])] };
+  for (const finding of facts.findings) {
+    if (!finding?.id || !finding?.correction) throw new Refusal('malformed', `${row.url}: each finding needs an id and a correction`);
+  }
   if (row.snapshot) {
     let snapshot;
     try {
@@ -406,9 +447,10 @@ function pause(record, member, reason) {
   member.status = 'paused';
   member.reason = reason;
   for (const other of record.members) {
-    if (other.status === 'watching' && other.dependsOn.includes(member.url)) {
+    const rest = other.status === 'watching' && other.dependsOn.find((entry) => entry.url === member.url);
+    if (rest) {
       other.status = 'paused';
-      other.reason = `rests on ${member.url} at ${member.expected}, which moved`;
+      other.reason = `rests on ${member.url} at ${rest.revision}, which moved`;
     }
   }
 }
@@ -428,6 +470,8 @@ function observe(run, { session, now }, rows) {
       member.observedAt = row.observedAt ?? iso(now);
       if (row.draft != null) member.draft = row.draft;
       member.links = [...new Set([...member.links, ...row.links])];
+      member.handledFeedback = [...new Set([...member.handledFeedback, ...row.bots])];
+      member.findings = row.verdict === 'repair' ? row.findings : [];
       member.reason = row.reason ?? null;
       if (row.state === 'merged') {
         member.status = 'merged';
@@ -523,6 +567,8 @@ function memberReport(record, member) {
   const why = member.reason ? `: ${member.reason}` : '';
   const capNote = capped ? `${record.cycles.used} of ${record.cycles.limit} repair cycles are used` : null;
   const join = (...parts) => parts.filter(Boolean).join('; ');
+  const findings = member.findings.map(({ id, correction, evidence }) => ({ id, correction, ...(evidence ? { evidence } : {}) }));
+  const fixes = findings.map(({ id, correction }) => `${id}: ${correction}`).join('; ');
   switch (member.status) {
     case 'verified':
       return { ...base, outcome: 'verified', next: { final: null, blocker: null, remedy: null, command: null } };
@@ -548,9 +594,10 @@ function memberReport(record, member) {
         outcome: 'blocked',
         next: {
           final: null,
-          blocker: access ?? join(capNote, `${member.verdict === 'repair' ? 'repair needed' : member.verdict}${why}`),
-          remedy: member.restore ?? (capped ? 'authorize another bounded attempt' : 'repair each actionable finding on the head branch and push'),
+          blocker: access ?? join(capNote, `${member.verdict === 'repair' ? 'repair needed' : member.verdict}${why}`, fixes),
+          remedy: member.restore ?? (capped ? 'authorize another bounded attempt' : 'make each correction listed on the head branch and push'),
           command: retry(member.url),
+          findings,
         },
       };
     }
@@ -648,20 +695,12 @@ function published(run, { now, urls }) {
   });
 }
 
-function git(cwd, args) {
-  try {
-    return execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-  } catch {
-    return null;
-  }
-}
-
 /**
- * The branch-scoped run folder of `branch`: `<git-dir>/katana/<branch>/` of the worktree checked out on
- * it, the folder implement-issue keeps its rounds in, or the common git dir's when no worktree is on it.
+ * The branch-scoped run folder of `branch` in the repository at `cwd`: `<git-dir>/katana/<branch>/` of
+ * the worktree checked out on it, the folder implement-issue keeps its rounds in, or the common git
+ * dir's when no worktree is on it.
  */
-function folder({ branch, cwd }) {
-  if (!branch) throw new Refusal('malformed', 'folder needs --branch');
+function locate({ branch, cwd }) {
   const list = git(cwd, ['worktree', 'list', '--porcelain']);
   if (list === null) throw new Refusal('missing', `${cwd} is not inside a git repository`);
   const worktree = list.split(/\n\n+/).map((block) => ({
@@ -671,7 +710,55 @@ function folder({ branch, cwd }) {
   const gitDir = worktree
     ? git(worktree.path, ['rev-parse', '--path-format=absolute', '--git-dir'])
     : git(cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
-  return { status: 'found', run: join(gitDir, 'katana', branch), worktree: worktree?.path ?? null };
+  return { run: join(gitDir, 'katana', branch), worktree: worktree?.path ?? null };
+}
+
+/**
+ * The run folder that holds a branch's monitoring run. A linked set's run lives in the folder the
+ * handoff came from, such as a factory home's; each member's own folder carries a pointer to it.
+ */
+function folder({ branch, cwd }) {
+  if (!branch) throw new Refusal('malformed', 'folder needs --branch');
+  const own = locate({ branch, cwd });
+  const run = resolveRun(own.run);
+  return { status: 'found', run, worktree: own.worktree, pointer: run !== own.run };
+}
+
+/** The folder a pointer in `run` names, when that folder holds runs; otherwise `run` itself. */
+export function resolveRun(run) {
+  const path = join(folderOf(run), 'pointer.json');
+  if (!existsSync(path)) return run;
+  try {
+    const { home } = JSON.parse(readFileSync(path, 'utf8'));
+    if (home && home !== run && runNumbers(home).length > 0) return home;
+  } catch {
+    // an unreadable pointer leaves the folder to itself
+  }
+  return run;
+}
+
+/**
+ * Points every member's own branch run folder (its worktree's and its repository's common one) at the
+ * folder that holds the run, so an explicit request from any member's checkout finds the same run.
+ */
+function pointMembers(run, record) {
+  for (const member of record.members) {
+    if (!member.checkout || !member.branch || !existsSync(member.checkout)) continue;
+    const places = new Set();
+    try {
+      places.add(locate({ branch: member.branch, cwd: member.checkout }).run);
+    } catch {
+      continue;
+    }
+    const common = git(member.checkout, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
+    if (common) places.add(join(common, 'katana', member.branch));
+    for (const place of places) {
+      if (place === run) continue;
+      mkdirSync(folderOf(place), { recursive: true });
+      const pointer = { home: run, identity: record.identity, urls: record.members.map((each) => each.url).filter(Boolean) };
+      writeFileSync(join(folderOf(place), 'pointer.json'), `${JSON.stringify(pointer, null, 2)}\n`);
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -686,7 +773,8 @@ async function main() {
       reason: { type: 'string' }, branch: { type: 'string' }, cwd: { type: 'string' },
     },
   });
-  const [command, run] = positionals;
+  const [command, given] = positionals;
+  const run = given ? resolveRun(given) : given;
   const now = options.now ? parseTime(options.now, '--now') : Date.now();
   const session = options.session ?? randomUUID();
   const readInput = async () => {

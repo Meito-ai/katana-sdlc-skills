@@ -5,25 +5,16 @@
 // changes nothing. Prints one JSON object whose `status` is selected, ambiguous, not-found, missing or
 // unavailable; every status but selected carries what to do next and the exact command to retry.
 
-import { execFileSync } from 'node:child_process';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { accessHelp, failureKind, firstLine, hostnameArgs, parsePrUrl, parseRemote, prUrl, retryCommand, run } from './host.mjs';
+import { accessHelp, failureKind, firstLine, git, hostnameArgs, parsePrUrl, parseRemote, prUrl, retryCommand, run } from './host.mjs';
 
 const USAGE = `usage:
   select.mjs resolve [--target <url|number>] [--cwd <dir>]`;
 
 const GH_FIELDS = 'number,url,title,state,headRefName,headRefOid,baseRefName';
-
-function git(cwd, args) {
-  try {
-    return execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-  } catch {
-    return null;
-  }
-}
 
 const GL_STATES = { opened: 'open', merged: 'merged', closed: 'closed', locked: 'closed' };
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
@@ -138,6 +138,7 @@ function pass(t, run, minute, members, session = 's1') {
     snapshot: snapshotFile(dir, `pr-${k + 1}`, { ...member, observedAt: at(minute) }),
     links: member.links ?? [`${member.url}/checks`],
     ...(member.reason ? { reason: member.reason } : {}),
+    ...(member.findings ? { findings: member.findings } : {}),
   }));
   const result = monitor('observe', run, { now: at(minute), session, input: rows });
   assert.ok([0].includes(result.code), result.stderr || JSON.stringify(result.json));
@@ -536,6 +537,7 @@ describe('repair-pr monitoring helper: publication and the handoff from implemen
     assert.equal(joined.json.entry, 'resumed');
     assert.equal(joined.json.deadline, at(30));
     assert.deepEqual(joined.json.members.map((m) => [m.url, m.status]), [[SHOP, 'watching'], [CART, 'watching']]);
+    assert.deepEqual(row(joined.json, SHOP).dependsOn, [{ url: CART, revision: CART_HEAD }], 'the PR published later joins what the set rests on');
     assert.equal(monitor('status', run, { now: at(9) }).json.members.length, 2);
   });
 
@@ -553,5 +555,105 @@ describe('repair-pr monitoring helper: publication and the handoff from implemen
     assert.equal(found.json.run, own);
     const elsewhere = monitor('folder', '', { args: ['--branch', 'feat-other', '--cwd', main] });
     assert.equal(elsewhere.json.run, join(git(main, 'rev-parse', '--path-format=absolute', '--git-common-dir'), 'katana', 'feat-other'));
+  });
+});
+
+/** Two separate repositories, each with a worktree on `branch`, as a factory home and one target. */
+function homeAndTarget(t, branch = 'feat-latency') {
+  const root = runFolder(t);
+  const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  const repo = (name) => {
+    const main = join(root, name, 'main');
+    execFileSync('git', ['init', '-q', '-b', 'main', main]);
+    git(main, '-c', 'user.email=dev@example.test', '-c', 'user.name=dev', 'commit', '-q', '--allow-empty', '-m', 'init');
+    const worktree = join(root, name, branch);
+    git(main, 'worktree', 'add', '-q', '-b', branch, worktree);
+    return { main, worktree, run: join(git(worktree, 'rev-parse', '--path-format=absolute', '--git-dir'), 'katana', branch) };
+  };
+  return { home: repo('home'), target: repo('shop') };
+}
+
+describe('repair-pr monitoring helper: one run across repos (AC4, AC9, AC12)', () => {
+  test('an explicit request from a target repo finds the home\'s run: no fresh budget and one writer', (t) => {
+    const { home, target } = homeAndTarget(t);
+    const input = handoff({ members: [{ repo: 'acme/shop', url: SHOP, checkout: target.worktree, base: 'main', branch: 'feat-latency', verified: SHOP_HEAD }] });
+    const started = monitor('start', home.run, { now: at(1), session: 's1', input, args: ['--origin', 'handoff'] });
+    assert.equal(started.code, 0, started.stderr);
+
+    for (const cwd of [target.worktree, target.main]) {
+      const found = monitor('folder', '', { args: ['--branch', 'feat-latency', '--cwd', cwd] });
+      assert.equal(found.json.run, home.run, `from ${cwd} the request finds the home's run`);
+    }
+
+    // Even a caller holding the target's own folder lands on the same run.
+    const joined = monitor('start', target.run, { now: at(2), session: 's2', input: { members: [{ url: SHOP, verified: SHOP_HEAD }] }, args: ['--origin', 'explicit'] });
+    assert.equal(joined.json.role, 'observer');
+    assert.equal(joined.json.writer, 's1');
+    const resumed = monitor('start', target.run, { now: at(10), session: 's2', input: { members: [{ url: SHOP, verified: SHOP_HEAD }] }, args: ['--origin', 'explicit'] });
+    assert.equal(resumed.json.entry, 'resumed');
+    assert.equal(resumed.json.run, 1);
+    assert.equal(resumed.json.deadline, at(30), 'the budget is not replenished');
+    assert.deepEqual(readdirSync(join(home.run, 'repair-pr')).filter((name) => /^run-\d+\.json$/.test(name)), ['run-1.json']);
+    assert.deepEqual(readdirSync(join(target.run, 'repair-pr')).filter((name) => /^run-\d+\.json$/.test(name)), [], 'no second record in the target');
+  });
+});
+
+describe('repair-pr monitoring helper: what each result rests on and what the run intends (AC8, lifecycle)', () => {
+  test('each member records the verified revision of every sibling its result rests on', (t) => {
+    const run = runFolder(t);
+    const started = monitor('start', run, { now: at(1), session: 's1', input: linkedHandoff(), args: ['--origin', 'handoff'] });
+    assert.deepEqual(row(started.json, SHOP).dependsOn, [{ url: CART, revision: CART_HEAD }]);
+    assert.deepEqual(row(started.json, CART).dependsOn, [{ url: SHOP, revision: SHOP_HEAD }]);
+    const pushed = pass(t, run, 2, [{ url: SHOP, head: PUSHED, verdict: 'stopped' }, { url: CART, head: CART_HEAD }]);
+    assert.match(row(pushed, CART).reason, new RegExp(`rests on ${SHOP.replaceAll('.', '\\.')} at ${SHOP_HEAD}`));
+  });
+
+  test('a member names what it rests on itself, so an unrelated sibling goes on', (t) => {
+    const run = runFolder(t);
+    const input = linkedHandoff({
+      members: [
+        { repo: 'acme/shop', url: SHOP, verified: SHOP_HEAD, restsOn: [] },
+        { repo: 'acme/cart', url: CART, verified: CART_HEAD, restsOn: [{ url: SHOP, revision: SHOP_HEAD }] },
+      ],
+    });
+    monitor('start', run, { now: at(1), session: 's1', input, args: ['--origin', 'handoff'] });
+    const pushed = pass(t, run, 2, [{ url: SHOP, head: SHOP_HEAD }, { url: CART, head: PUSHED, verdict: 'stopped' }]);
+    assert.equal(row(pushed, CART).status, 'paused');
+    assert.equal(row(pushed, SHOP).status, 'watching', 'shop rests on nothing cart pushed');
+  });
+
+  test('a reserved cycle records its intended writes, and seen automated feedback is kept as handled', (t) => {
+    const run = runFolder(t);
+    monitor('start', run, { now: at(1), session: 's1', input: handoff(), args: ['--origin', 'handoff'] });
+    pass(t, run, 2, [{ url: SHOP, head: SHOP_HEAD, bots: ['comment-1'] }]);
+    pass(t, run, 3, [{ url: SHOP, head: SHOP_HEAD, bots: ['comment-1', 'comment-2'] }]);
+    const reserved = monitor('reserve-cycle', run, { now: at(4), session: 's1', args: ['--reason', 'fix lint', '--url', SHOP] });
+    assert.deepEqual(reserved.json.intendedWrites, [{ cycle: 1, url: SHOP, from: SHOP_HEAD, at: at(4), state: 'intended' }]);
+    assert.deepEqual(row(reserved.json, SHOP).handledFeedback, ['comment-1', 'comment-2']);
+  });
+});
+
+describe('repair-pr monitoring helper: nothing published, and what a repair needs (AC3, AC14, R27)', () => {
+  test('a handoff with no URL starts no run: implement-issue reports it itself', (t) => {
+    const run = runFolder(t);
+    const none = monitor('start', run, { now: at(1), session: 's1', input: handoff({ members: [{ repo: 'acme/shop', branch: 'feat-latency' }], unfinished: { step: 'push', reason: 'rejected' } }), args: ['--origin', 'handoff'] });
+    assert.equal(none.code, 1);
+    assert.equal(none.json.status, 'nothing-published');
+    const dir = join(run, 'repair-pr');
+    assert.deepEqual(existsSync(dir) ? readdirSync(dir).filter((name) => name.startsWith('run-')) : [], [], 'no record');
+  });
+
+  test('a PR that needs a repair lists each actionable finding with its correction', (t) => {
+    const run = runFolder(t);
+    monitor('start', run, { now: at(1), session: 's1', input: handoff(), args: ['--origin', 'handoff'] });
+    const findings = [
+      { id: 'F1', correction: 'round the cart total before tax', evidence: 'https://github.com/acme/shop/actions/runs/5' },
+      { id: 'F2', correction: 'merge main into the branch to clear the conflict in cart.js', evidence: 'mergeable: conflict' },
+    ];
+    pass(t, run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', reason: 'test fails', findings }]);
+    const shop = row(handoffReport(run, 2), SHOP);
+    assert.deepEqual(shop.next.findings, findings);
+    assert.match(shop.next.blocker, /F1: round the cart total before tax/);
+    assert.match(shop.next.blocker, /F2: merge main/);
   });
 });
