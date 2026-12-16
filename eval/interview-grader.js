@@ -128,6 +128,7 @@ export function mapReply(roundText, reply, { open = {} } = {}) {
     if (q) earlier.set(q.n, q);
   }
   const answers = {};
+  const said = {};
   const custom = new Set();
   let yesToAll = false;
   let last = null;
@@ -135,6 +136,7 @@ export function mapReply(roundText, reply, { open = {} } = {}) {
     assert.ok(!(n in answers), `the reply answers Q${n} twice; ask back which answer holds`);
     const q = asked.get(n) ?? earlier.get(n);
     assert.ok(q, `Q${n} is not in this round or open from an earlier one`);
+    said[n] = value;
     if (/^[A-Z]$/.test(value)) {
       assert.ok(q.options.some((o) => o.letter === value), `Q${n} offers no option ${value}`);
       answers[n] = value;
@@ -160,8 +162,11 @@ export function mapReply(roundText, reply, { open = {} } = {}) {
       continue;
     }
     if (!/^Q\d+\b/i.test(segment)) {
-      assert.ok(last !== null && custom.has(last), `"${segment}" names no question; address it as Q<n> <answer>`);
-      answers[last] = `${answers[last]}, ${segment}`;
+      // An unnamed segment qualifies the answer before it: `Q3 B, but only on weekdays` is custom.
+      assert.ok(last !== null, `"${segment}" names no question; address it as Q<n> <answer>`);
+      said[last] = `${said[last]}, ${segment}`;
+      answers[last] = said[last];
+      custom.add(last);
       continue;
     }
     while (segment) {

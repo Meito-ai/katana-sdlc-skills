@@ -154,6 +154,11 @@ describe('interview grader: compact replies', () => {
     assert.throws(() => mapReply(ROUND_1, 'Q3 two cycles but yes to all others'), /also names yes to all/);
   });
 
+  test('keeps a short answer with a qualifier as a custom answer', () => {
+    assert.deepEqual(mapReply(ROUND_1, 'Q3 B, but only on weekdays').answers, { 3: 'B, but only on weekdays' });
+    assert.deepEqual(mapReply(ROUND_1, 'Q4 Yes, but log it, Q3 A').answers, { 4: 'Yes, but log it', 3: 'A' });
+  });
+
   test('flags a question answered twice in one reply instead of keeping the last', () => {
     assert.throws(() => mapReply(ROUND_1, 'Q3 A, Q3 B'), /answers Q3 twice/);
   });
