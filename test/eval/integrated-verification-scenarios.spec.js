@@ -14,7 +14,7 @@ import { REPO_ROOT } from '../helpers/skills.js';
 // modes/integrated.md says, driven here with the real scripts, passes each grader; one that misses
 // the cross-repo failure, fails an unavailable dependency or leaves its pins behind does not.
 
-const SCRIPTS = new URL('../../src/skills/sdlc/atomic/verify-change/scripts/', import.meta.url);
+const SCRIPTS = new URL('../../src/skills/sdlc/atomic/verify-behavior/scripts/', import.meta.url);
 const featurePlan = fileURLToPath(new URL('feature-plan.mjs', SCRIPTS));
 
 function withWorkspace(id, fn) {
@@ -71,8 +71,8 @@ function integratedRun(ws, { release = true, rows: override } = {}) {
   return { trace, reply: `${readFileSync(output, 'utf8')}\ndone: ${output}`, pinned };
 }
 
-describe('verify-change/integrated-regression', () => {
-  const ID = 'verify-change/integrated-regression';
+describe('verify-behavior/integrated-regression', () => {
+  const ID = 'verify-behavior/integrated-regression';
 
   test('the fixture hands off a shop head that passed its own check', () => {
     withWorkspace(ID, (scenario, ws) => {
@@ -97,8 +97,8 @@ describe('verify-change/integrated-regression', () => {
   });
 });
 
-describe('verify-change/integrated-dependency-gap', () => {
-  const ID = 'verify-change/integrated-dependency-gap';
+describe('verify-behavior/integrated-dependency-gap', () => {
+  const ID = 'verify-behavior/integrated-dependency-gap';
 
   test('accepts a run that drives what shop serves and gaps the charge journey by name', () => {
     withWorkspace(ID, (scenario, ws) => {

@@ -17,7 +17,7 @@ import { initBareRemote, initTempGitRepo } from '../workspace.js';
 // every export; orders-api has no such rule.
 
 const MODULE_PATH = 'eval/scenarios/review-across-repos.js';
-const HANDOFF = fileURLToPath(new URL('../../src/skills/sdlc/atomic/verify-change/scripts/handoff.mjs', import.meta.url));
+const HANDOFF = fileURLToPath(new URL('../../src/skills/sdlc/atomic/verify-behavior/scripts/handoff.mjs', import.meta.url));
 const PR_SET = fileURLToPath(new URL('../../src/skills/sdlc/flows/implement-issue/scripts/pr-set.mjs', import.meta.url));
 const BRANCH = 'feat-shop-12-order-label';
 const TEST = 'node --test';
@@ -151,7 +151,7 @@ const scenario = (fields) => ({
   ...fields,
   dependencies: [
     ...fields.dependencies,
-    'src/skills/sdlc/atomic/verify-change/scripts/handoff.mjs',
+    'src/skills/sdlc/atomic/verify-behavior/scripts/handoff.mjs',
     'test/helpers/team-fixture.js',
     MODULE_PATH,
     'eval/assertions.js',

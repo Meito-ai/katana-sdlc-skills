@@ -9,13 +9,14 @@ Put a finished branch in front of reviewers: push it, write a description that s
 the design was settled, which findings are still open and what the verification showed, and open the
 PR, or refresh the one already open. The skill never merges: the PR waits for its reviewers. A refresh
 keeps the PR's review status and writes nothing it cannot first confirm. With `describe-only`, it
-writes the description and stops there, for a caller that posts it itself.
+writes the description and stops, for a caller that posts it itself.
 
 ## Requirements
 
 - **`review-change`**, whose ledger script reads `ledger`: run
   `node <review-change dir>/scripts/ledger.mjs parse --input <ledger>`, where `<review-change dir>` is
-  where `review-change` is deployed. When it is not deployed, end `blocked: missing review-change`.
+  where `review-change` is deployed; a refused preliminary ledger ends `blocked: preliminary ledger`.
+  When it is not deployed, end `blocked: missing review-change`.
 - **On GitHub**: **`visual-pr`**, which writes the description's visual block, and **`gh`**.
 - **On GitLab**: **`glab`**; the description gets no visual block.
 - With `describe-only`, no code host CLI: `visual-pr` adds its block when installed.
@@ -76,11 +77,11 @@ Ends with exactly one result, as the last line of its reply.
   - `blocked: refresh withheld on <url>: <reason>`: before a write to the PR at `<url>`, `guard.mjs`
     could not confirm the PR, its open state, the expected head or the time left. That write and every later one are
     skipped; earlier ones stand.
-  - `blocked: <command> failed: <output>`: the push, or the CLI that opens or edits the PR, failed.
+  - `blocked: <command> failed: <output>`: the push or the PR CLI failed.
   - `blocked: visual-pr on <url>: <reason>`: the PR at `<url>` is open and its description written,
     but `visual-pr` ended `blocked`, so its visual block is not refreshed. With `describe-only`,
     `blocked: visual-pr: <reason>`, and `output` holds the description without the block.
-  - `blocked: stale coverage` or `blocked: malformed evidence` when evidence cannot be read as supplied.
+  - `blocked: stale coverage`, `blocked: malformed evidence` (step 1) or `blocked: preliminary ledger`.
   - `blocked: missing <input>`, `missing review-change`, or `output overwrites <input>`.
 
 ## Steps

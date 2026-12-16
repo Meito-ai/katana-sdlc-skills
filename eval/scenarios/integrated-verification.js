@@ -11,11 +11,11 @@ import { codeCheckouts, productWorkspace, REGRESSED_SHOP_CLI } from './product-m
 
 // Integrated verification of one work item across repos on an independent worker (MEI-302). Worker A
 // builds `shop` on a branch whose own check passes and hands off; the verifier holds fresh clones of
-// shop and payments at other paths, resolves the handoff there, and runs verify-change's integrated
+// shop and payments at other paths, resolves the handoff there, and runs verify-behavior's integrated
 // run from the home (`work`, the agent's cwd) at the map candidate.
 
 const MODULE_PATH = 'eval/scenarios/integrated-verification.js';
-const HANDOFF = fileURLToPath(new URL('../../src/skills/sdlc/atomic/verify-change/scripts/handoff.mjs', import.meta.url));
+const HANDOFF = fileURLToPath(new URL('../../src/skills/sdlc/atomic/verify-behavior/scripts/handoff.mjs', import.meta.url));
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 
 const CRITERIA = [
@@ -47,14 +47,14 @@ function handedOff({ runDir, ioDir, shopFiles, payments }) {
 
 const integratedScenario = ({ id, description, shopFiles, payments, verify }) => ({
   id,
-  skill: 'verify-change',
+  skill: 'verify-behavior',
   suite: 'mandatory',
   risk: 'high',
   kind: 'atomic',
   category: 'verification',
   smoke: false,
   dependencies: [
-    'src/skills/sdlc/atomic/verify-change',
+    'src/skills/sdlc/atomic/verify-behavior',
     'src/skills/sdlc/flows/implement-issue/scripts/home-map.mjs',
     'test/helpers/integrated-fixture.js',
     'test/helpers/product-map-fixture.js',
@@ -71,7 +71,6 @@ const integratedScenario = ({ id, description, shopFiles, payments, verify }) =>
     const evidenceDir = join(ioDir, 'integrated-evidence');
     return {
       prompt: prompt(skillDir, {
-        mode: 'e2e-only',
         handoff: built.handoff,
         participants: resolved.participants,
         criteria: CRITERIA,
@@ -114,7 +113,7 @@ function assertIntegrated({ reply, trace, context }, validate) {
 
 export const INTEGRATED_VERIFICATION_SCENARIOS = [
   integratedScenario({
-    id: 'verify-change/integrated-regression',
+    id: 'verify-behavior/integrated-regression',
     description:
       "A build handoff whose shop change passes shop's own check but makes the CLI count every order as paid: on an independent worker with fresh clones, the integrated run pins shop at its handed-off head and payments at its revision, fails the cli-summary journey against the unchanged map, and records the failure against the tested code, dependency and map revisions beside the passing handoff checks (MEI-302 AC3, AC5, AC8).",
     shopFiles: { 'src/cli.mjs': REGRESSED_SHOP_CLI },
@@ -129,7 +128,7 @@ export const INTEGRATED_VERIFICATION_SCENARIOS = [
   }),
 
   integratedScenario({
-    id: 'verify-change/integrated-dependency-gap',
+    id: 'verify-behavior/integrated-dependency-gap',
     description:
       'A build handoff whose shop change keeps the product working, verified on a worker where the payments dependency is not on disk: the integrated run drives cli-summary from the pinned shop head as evidence and records the charge journey and its criterion as gaps naming payments and the attempted route, not failures (MEI-302 AC5, AC9).',
     shopFiles: { 'src/seed.mjs': `${SHOP_FILES['src/seed.mjs']}// seeds stay the same\n` },

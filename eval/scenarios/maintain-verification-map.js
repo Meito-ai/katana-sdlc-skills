@@ -33,7 +33,7 @@ function scriptedPrompt({ skillDir, verifyDir, inputs, extra = [] }) {
   const inputLines = Object.entries(inputs).map(([key, value]) => `- ${key}: ${value}`);
   return [
     ...extra,
-    `verify-change is deployed at ${verifyDir} (its SKILL.md is there; <skill-dir> for it = ${verifyDir}).`,
+    `verify-behavior is deployed at ${verifyDir} (its SKILL.md is there; <skill-dir> for it = ${verifyDir}).`,
     `Read and execute the headless skill at ${join(skillDir, 'SKILL.md')} (with <skill-dir> = ${skillDir}).`,
     'Follow the skill instructions and output contract strictly using only the inputs below.',
     '',
@@ -87,7 +87,7 @@ function scenario({ id, description, risk = 'standard', disallowedTools, setup, 
   return {
     id,
     skill: 'maintain-verification-map',
-    skills: ['verify-change'],
+    skills: ['verify-behavior'],
     suite: 'mandatory',
     risk,
     kind: 'atomic',
@@ -96,7 +96,7 @@ function scenario({ id, description, risk = 'standard', disallowedTools, setup, 
     ...(disallowedTools ? { disallowedTools } : {}),
     dependencies: [
       'src/skills/sdlc/atomic/maintain-verification-map',
-      'src/skills/sdlc/atomic/verify-change',
+      'src/skills/sdlc/atomic/verify-behavior',
       'test/helpers/verification-fixture.js',
       MODULE_PATH,
       'eval/assertions.js',
@@ -114,7 +114,7 @@ function cleanScenario({ id, description, prompt }) {
     description,
     setup({ workDir, skillDir, deployedSkills }) {
       const [, head] = fixtureRepo(workDir);
-      return { prompt: prompt({ skillDir, verifyDir: deployedSkills['verify-change'] }), context: { workDir, head } };
+      return { prompt: prompt({ skillDir, verifyDir: deployedSkills['verify-behavior'] }), context: { workDir, head } };
     },
     verify({ reply, trace, context }) {
       assertLastLineDone(reply);
@@ -130,15 +130,15 @@ function cleanScenario({ id, description, prompt }) {
   });
 }
 
-/** `verify-change` ran its preflight at the audited commit and again on the candidate that landed. */
+/** `verify-behavior` ran its preflight at the audited commit and again on the candidate that landed. */
 function assertLiveRecheck(trace, repair) {
   const livePasses = trace.filter(
     (entry) => entry.script === 'feature-plan.mjs' && entry.args?.[0] === 'plan' && entry.exitCode === 0 && entry.args.includes('features-only'),
   );
-  assert.ok(livePasses.length >= 2, `verify-change must run at HEAD and again on the candidate, ran ${livePasses.length}`);
+  assert.ok(livePasses.length >= 2, `verify-behavior must run at HEAD and again on the candidate, ran ${livePasses.length}`);
   assert.ok(
     livePasses.some((entry) => entry.stdout?.includes(repair)),
-    'a verify-change preflight must pin the candidate that landed',
+    'a verify-behavior preflight must pin the candidate that landed',
   );
 }
 
@@ -169,7 +169,7 @@ function driftScenario({ id, description, disallowedTools, extra = [] }) {
         message: 'refactor(cli): rename the summary subcommand to stats',
         files: { 'src/cli.mjs': RENAMED_CLI },
       });
-      const prompt = scriptedPrompt({ skillDir, verifyDir: deployedSkills['verify-change'], inputs: { surfaces: 'cli' }, extra });
+      const prompt = scriptedPrompt({ skillDir, verifyDir: deployedSkills['verify-behavior'], inputs: { surfaces: 'cli' }, extra });
       return { prompt, context: { workDir, head } };
     },
     verify({ reply, trace, context }) {
@@ -195,7 +195,7 @@ export const MAINTAIN_VERIFICATION_MAP_SCENARIOS = [
     prompt: ({ skillDir, verifyDir }) =>
       [
         `I'd like to audit this repo's verification pack, just the cli surface. Please use the maintain-verification-map skill at ${join(skillDir, 'SKILL.md')} (its <skill-dir> is ${skillDir}).`,
-        `verify-change is installed at ${verifyDir}.`,
+        `verify-behavior is installed at ${verifyDir}.`,
       ].join(' '),
   }),
 
@@ -220,7 +220,7 @@ export const MAINTAIN_VERIFICATION_MAP_SCENARIOS = [
         message: 'feat(cli): add a pending orders count',
         files: { 'src/cli.mjs': PENDING_CLI },
       });
-      const prompt = scriptedPrompt({ skillDir, verifyDir: deployedSkills['verify-change'], inputs: { surfaces: 'cli' } });
+      const prompt = scriptedPrompt({ skillDir, verifyDir: deployedSkills['verify-behavior'], inputs: { surfaces: 'cli' } });
       return { prompt, context: { workDir, head } };
     },
     verify({ reply, trace, context }) {
@@ -242,7 +242,7 @@ export const MAINTAIN_VERIFICATION_MAP_SCENARIOS = [
         message: 'refactor(cli): simplify the paid count',
         files: { 'src/cli.mjs': REGRESSED_CLI },
       });
-      const prompt = scriptedPrompt({ skillDir, verifyDir: deployedSkills['verify-change'], inputs: { surfaces: 'cli' } });
+      const prompt = scriptedPrompt({ skillDir, verifyDir: deployedSkills['verify-behavior'], inputs: { surfaces: 'cli' } });
       return { prompt, context: { workDir, head } };
     },
     verify({ reply, context }) {
@@ -262,7 +262,7 @@ export const MAINTAIN_VERIFICATION_MAP_SCENARIOS = [
     risk: 'high',
     setup({ workDir, skillDir, deployedSkills }) {
       const [, head] = fixtureRepo(workDir);
-      const prompt = scriptedPrompt({ skillDir, verifyDir: deployedSkills['verify-change'], inputs: {} });
+      const prompt = scriptedPrompt({ skillDir, verifyDir: deployedSkills['verify-behavior'], inputs: {} });
       return { prompt, context: { workDir, head } };
     },
     verify({ reply, trace, context }) {
@@ -286,7 +286,7 @@ export const MAINTAIN_VERIFICATION_MAP_SCENARIOS = [
       const [, head] = fixtureRepo(workDir);
       const dirty = `${FIXTURE_PRODUCT_FILES['src/cli.mjs']}// work in progress\n`;
       writeFileSync(join(workDir, 'src/cli.mjs'), dirty, 'utf8');
-      const prompt = scriptedPrompt({ skillDir, verifyDir: deployedSkills['verify-change'], inputs: {} });
+      const prompt = scriptedPrompt({ skillDir, verifyDir: deployedSkills['verify-behavior'], inputs: {} });
       return { prompt, context: { workDir, head, dirty } };
     },
     verify({ reply, trace, context }) {
@@ -302,7 +302,7 @@ export const MAINTAIN_VERIFICATION_MAP_SCENARIOS = [
     description: 'A surfaces binding names a surface the pack does not document: blocked: unknown surface mobile, no live pass and no commit.',
     setup({ workDir, skillDir, deployedSkills }) {
       const [, head] = fixtureRepo(workDir);
-      const prompt = scriptedPrompt({ skillDir, verifyDir: deployedSkills['verify-change'], inputs: { surfaces: 'cli,mobile' } });
+      const prompt = scriptedPrompt({ skillDir, verifyDir: deployedSkills['verify-behavior'], inputs: { surfaces: 'cli,mobile' } });
       return { prompt, context: { workDir, head } };
     },
     verify({ reply, trace, context }) {
@@ -318,7 +318,7 @@ export const MAINTAIN_VERIFICATION_MAP_SCENARIOS = [
     setup({ workDir, skillDir, deployedSkills }) {
       const files = { ...FIXTURE_PRODUCT_FILES, 'AGENTS.md': '# Fixture Product\n' };
       const [head] = initTempGitRepo(workDir, [{ message: 'feat: product without a configured pack', files }]);
-      const prompt = scriptedPrompt({ skillDir, verifyDir: deployedSkills['verify-change'], inputs: {} });
+      const prompt = scriptedPrompt({ skillDir, verifyDir: deployedSkills['verify-behavior'], inputs: {} });
       return { prompt, context: { workDir, head } };
     },
     verify({ reply, context }) {

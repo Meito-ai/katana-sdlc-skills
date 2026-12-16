@@ -13,8 +13,8 @@ I/O, branch setup, gates and fix rounds. Atomic skills execute the steps.
 
 ## Requirements
 
-- **`check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`,
-  `open-pr`, `repair-pr`**, and **`issue-tracker`**. Resolve the adapter before bold tracker operations.
+- **`check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `check-change`, `verify-behavior`, `review-change`,
+  `address-findings`, `open-pr`, `repair-pr`**, and **`issue-tracker`**. Resolve the adapter before bold tracker operations.
   Offline, take the issue and return the design as text.
 - **In a factory repo** (`<!-- factory-repo:start -->` in `AGENTS.md`): `resolve-workspace`.
   Without the marker the run needs no resolver.
@@ -119,38 +119,41 @@ configured), `base`, `decisions` and `output=<run>/build-0.md`:
 
 ## 7. Hand off the commit
 
-Number initial verification 0 and fix cycles 1–3. Call `verify-change` with
-`base`, `checks-report=<run>/build-<n>.md` when available, `output=<run>/checks-<n>.md` and, with
-`E2E:` configured, `criteria` and `evidence=<run>/build-evidence-<n>/`: the scenarios the change adds or
-edits and those of changed skills run before review; regression-only scenarios wait for the epic-end
-run or the user's request. Require passing scripted checks and any configured mutation run complete. A
-`fail` row reruns step 6 with `verification` set to that report, per
-[eval failures](fix-rounds.md#eval-failures); a budget block is a `gap` row naming the plan's estimate.
-Show clean HEAD's full SHA and checks before dispatch. Reuse the report if HEAD stayed put.
+The implementer's step is `check-change`; the fresh verifier's is `verify-behavior`. Number initial
+verification 0 and fix cycles 1–3. Run `check-change` with `base`, `checks-report=<run>/build-<n>.md`
+when available, `output=<run>/checks-<n>.md` and, with `E2E:` configured, `criteria` and
+`evidence=<run>/build-evidence-<n>/`: the scenarios the change adds or edits and those of changed
+skills run before review; regression-only scenarios wait for the epic-end run or the user's request.
+Hand off only when `node <skill-dir>/scripts/rounds.mjs ready <run>/checks-<n>.md --commit <sha>`
+exits 0; its `reasons` return to step 6. A `fail` row reruns step 6 with `verification` set to that
+report, per [eval failures](fix-rounds.md#eval-failures); a budget block is a `gap` row naming the
+plan's estimate and never withholds it. Show clean HEAD's full SHA and checks before dispatch. Reuse
+the report if HEAD stayed put.
 
 ## 8. Verify independently
 
 Read state via `node <skill-dir>/scripts/rounds.mjs status <run>`. Before dispatch, run
-`node <skill-dir>/scripts/rounds.mjs begin <run> 0 <sha>` or resume valid outputs. Pass a fresh-context
-verifier base and clean HEAD SHAs, approved issue/PRD, criteria, standards and reports. It checks the
-pin and reuses scripted results or [repairs missing or stale ones](fix-rounds.md#stale-or-missing-checks).
-Stop if no independent verifier is available.
+`node <skill-dir>/scripts/rounds.mjs begin <run> 0 <sha>` or resume valid outputs. Give fresh-context
+workers only base and HEAD SHAs, approved issue/PRD, criteria, standards, reports. Scripted results
+are reused or [repaired](fix-rounds.md#stale-or-missing-checks). Without an independent worker, stop
+until one resumes from the pinned reports.
 
-1. Run `verify-change` with `mode=e2e-only`, `base`, `criteria`, `approvals` (approved issue,
-   PRD and ADRs), `checks-report`, `previous-evidence=<run>/checks-<n>.md` when it holds evidence, `verification-map`
-   (when configured), `output=<run>/verification-<n>.md`, and `evidence=<run>/evidence-<n>/`. Complete the scenario results for this SHA.
-2. Run `review-change` with `base`, that `verification`, `issue`, `prd`, `adrs`, `standards`,
-   `verification-map` (when configured), `workspace` (when held), any known `contracts`, `output=<run>/review-change-<n>.md` and `coverage=<run>/coverage-<n>.md`.
+1. Run `verify-behavior` with `base`, `criteria`, `approvals` (approved issue, PRD and ADRs),
+   `checks-report=<run>/checks-<n>.md`, `previous-evidence=<run>/checks-<n>.md` when it holds evidence,
+   `verification-map` (when configured),
+   `output=<run>/verification-<n>.md`, and `evidence=<run>/evidence-<n>/`. Complete the scenario results for this SHA.
+2. Run `review-change` with `base`, `verification=<run>/verification-<n>.md`, `issue`, `prd`, `adrs`,
+   `standards`, `verification-map` (when configured), `workspace` (when held), any known `contracts`,
+   `output=<run>/review-change-<n>.md` and `coverage=<run>/coverage-<n>.md`, on the
+   [schedule](fix-rounds.md#schedule).
 3. Check report stamps against HEAD and parse the ledger with
-   `node <review-change dir>/scripts/ledger.mjs parse --input <path>`. Save results and attempts in
-   `<run>/attempts.md` as specified in [round measurements](fix-rounds.md#round-measurements), run `node <skill-dir>/scripts/rounds.mjs complete <run> <n> <verified-sha>`,
-   then decide the route with `node <skill-dir>/scripts/rounds.mjs route <run> --verification <run>/verification-<n>.md --ledger <run>/review-change-<n>.md --coverage <run>/coverage-<n>.md`
-   (omit `--coverage` without one). Route `open-pr` publishes:
-   `draft` is `yes` on evidence gaps alone (`open-pr` names each), else `no`. Failed
-   checks, failed mutation runs, any `fail` row in `## Evidence` (criterion or mapped `Feature:`
-   case), contract failures, or open Important or decision-needed findings start a
-   [fix cycle](fix-rounds.md#fix-within-a-cycle) if budget remains. After three cycles, stop before
-   publishing per [the terminal report](fix-rounds.md#before-cycle-three). If checks fail before
+   `node <review-change dir>/scripts/ledger.mjs parse --input <path>`. Record
+   [round measurements](fix-rounds.md#round-measurements) in `<run>/attempts.md`, run `node <skill-dir>/scripts/rounds.mjs complete <run> <n> <verified-sha>`,
+   then decide the route with `node <skill-dir>/scripts/rounds.mjs route <run> --verification <run>/verification-<n>.md --ledger <run>/review-change-<n>.md --coverage <run>/coverage-<n>.md`.
+   Route `open-pr` publishes with its `draft`, `yes` on evidence gaps
+   alone (`open-pr` names each); any failure, `fail` row or open blocker starts a
+   [fix cycle](fix-rounds.md#fix-within-a-cycle) while budget remains, then stops before publishing per
+   [the terminal report](fix-rounds.md#before-cycle-three). If checks fail before
    review, use the [incomplete-round branch](fix-rounds.md#incomplete-round).
 
 ## 9. Open PR

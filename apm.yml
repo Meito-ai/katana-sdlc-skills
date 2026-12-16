@@ -61,6 +61,8 @@ devDependencies:
     - ./src/skills/sdlc/atomic/visual-pr
     - ./src/skills/sdlc/atomic/outcome-framing
     - ./src/skills/sdlc/atomic/wsjf
+    - ./src/skills/sdlc/atomic/check-change
+    - ./src/skills/sdlc/atomic/verify-behavior
     - ./src/skills/sdlc/atomic/verify-change
     - ./src/skills/sdlc/atomic/maintain-verification-map
     - ./src/skills/sdlc/atomic/review-change

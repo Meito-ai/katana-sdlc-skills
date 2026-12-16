@@ -12,7 +12,7 @@ import { MAP } from '../helpers/product-map-fixture.js';
 // The build handoff carries the home map's base and candidate beside the code revisions, and a fresh
 // worker resolves it against its own checkouts and commands (MEI-302: AC1, AC5, AC6).
 
-const HANDOFF = fileURLToPath(new URL('../../src/skills/sdlc/atomic/verify-change/scripts/handoff.mjs', import.meta.url));
+const HANDOFF = fileURLToPath(new URL('../../src/skills/sdlc/atomic/verify-behavior/scripts/handoff.mjs', import.meta.url));
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 
 function root(t) {

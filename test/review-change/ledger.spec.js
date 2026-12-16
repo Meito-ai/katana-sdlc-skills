@@ -12,6 +12,7 @@ import {
   computeOutcome,
   LEDGER_MARKER,
   parseLedger,
+  readPreliminary,
   renderLedger,
 } from '../../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs';
 
@@ -393,5 +394,73 @@ describe('checkLedgerChange', () => {
       assert.match(error.stderr, /F1: Verdict changed/);
       return true;
     });
+  });
+});
+
+// MEI-327 AC7, AC9: a review that started before the runtime evidence finished writes a preliminary
+// ledger stamped with the reviewed commit. Nothing routes or publishes from it; only a reconcile
+// re-review at that same commit may read it.
+describe('preliminary ledgers', () => {
+  const PIN = 'a'.repeat(40);
+  const OTHER = 'b'.repeat(40);
+
+  const writeLedger = async (text) => {
+    const dir = await mkdtemp(join(tmpdir(), 'ledger-pre-'));
+    const path = join(dir, 'review-change-0.pre.md');
+    await writeFile(path, text);
+    return path;
+  };
+
+  test('render stamps Preliminary under Outcome and readPreliminary returns the commit', () => {
+    const text = renderLedger(FINDINGS, { preliminary: PIN });
+    assert.match(text, new RegExp(`^Outcome: revision needed\\n\\nPreliminary: ${PIN}$`, 'm'));
+    assert.equal(readPreliminary(text), PIN);
+    assert.equal(readPreliminary(renderLedger(FINDINGS)), null);
+    assert.deepEqual(parseLedger(text), FINDINGS);
+  });
+
+  test('render refuses a preliminary stamp that is not a full commit SHA', () => {
+    assert.throws(() => renderLedger(FINDINGS, { preliminary: 'abc123' }), /Preliminary must be a full commit SHA/);
+  });
+
+  test('CLI: parse and outstanding refuse a preliminary ledger unless reconciled at its commit', async () => {
+    const path = await writeLedger(renderLedger(FINDINGS, { preliminary: PIN }));
+    for (const command of ['parse', 'outstanding']) {
+      await assert.rejects(run('node', [CLI, command, '--input', path]), (error) => {
+        assert.match(error.stderr, new RegExp(`ledger is preliminary at ${PIN}: reconcile the final evidence first`));
+        return true;
+      });
+      await assert.rejects(run('node', [CLI, command, '--input', path, '--preliminary', OTHER]), (error) => {
+        assert.match(error.stderr, new RegExp(`preliminary ledger reviewed ${PIN}, not ${OTHER}: review again at the current commit`));
+        return true;
+      });
+      const { stdout } = await run('node', [CLI, command, '--input', path, '--preliminary', PIN]);
+      assert.ok(JSON.parse(stdout).length > 0);
+    }
+  });
+
+  test('CLI: --preliminary on a final ledger is refused, so a reconcile never mistakes one for the other', async () => {
+    const path = await writeLedger(renderLedger(FINDINGS));
+    await assert.rejects(run('node', [CLI, 'parse', '--input', path, '--preliminary', PIN]), /not a preliminary ledger/);
+  });
+
+  test('CLI: a reconcile renders the final ledger from the preliminary one, keeping its entries and round', async () => {
+    const before = await writeLedger(renderLedger(FINDINGS, { preliminary: PIN }));
+    const output = join(await mkdtemp(join(tmpdir(), 'ledger-final-')), 'review-change-0.md');
+    const round = Math.max(...FINDINGS.map((finding) => finding.round));
+    const added = {
+      ...FINDINGS[0], id: 'F3', round, location: 'src/b.js:4', summary: 'The exported total disagrees with the screen.',
+      evidence: 'AC2 evidence row fail: exported total 9, screen total 10.',
+    };
+    await runWithStdin(['render', '--output', output, '--before', before], JSON.stringify([...FINDINGS, added]));
+    const text = await readFile(output, 'utf8');
+    assert.equal(readPreliminary(text), null);
+    assert.deepEqual(parseLedger(text), [...FINDINGS, added]);
+  });
+
+  test('CLI: render --preliminary writes the stamp', async () => {
+    const output = join(await mkdtemp(join(tmpdir(), 'ledger-pre-render-')), 'review-change-0.pre.md');
+    await runWithStdin(['render', '--output', output, '--preliminary', PIN], JSON.stringify(FINDINGS));
+    assert.equal(readPreliminary(await readFile(output, 'utf8')), PIN);
   });
 });

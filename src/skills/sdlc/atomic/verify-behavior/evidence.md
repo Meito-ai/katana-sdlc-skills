@@ -1,10 +1,6 @@
 # Evidence
 
-If combined mode's Step 2 tooling already left changes, skip this file (do not run
-`feature-plan.mjs` or launch the product) and record a `gap` row for each applicable criterion per
-Step 3 of [SKILL.md](SKILL.md).
-
-Otherwise, for each criterion decide whether a person can observe it in the running product
+For each criterion decide whether a person can observe it in the running product
 (including a CLI's output). Internal-only criteria get `not user-visible`; exercise every other
 criterion as follows.
 
@@ -14,7 +10,7 @@ Run the deterministic planner from the repository root (pass optional flags only
 
 ```bash
 node <skill-dir>/scripts/feature-plan.mjs plan \
-  --mode <combined|e2e-only> \
+  --mode e2e-only \
   --output <output> \
   --evidence <evidence> \
   [--base <base>] \

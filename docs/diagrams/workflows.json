@@ -204,7 +204,7 @@
     "title": "Katana workflow map",
     "summary": "PO = Product Owner   •   PD = Product Designer   •   Delegates may act for the named roles at the spec, UX design and tech design gates.",
     "width": 2400,
-    "height": 3186,
+    "height": 3362,
     "panels": [
       {
         "heading": "intake",
@@ -353,15 +353,15 @@
           [750, 304, 302, "human", "Engineer", "Decide on a formal model"],
           [1512, 304, 366, "external", "diagnosing-bugs", "For a bug; red test for go-ahead"],
           [1928, 304, 428, "external", "tdd", "At agreed or routine seams"],
-          [1928, 450, 428, "atomic", "verify-change", "Checks and changed evals on clean HEAD"],
-          [1450, 450, 390, "atomic", "verify-change (E2E-only)", "Artifacts vs base map"],
-          [938, 450, 414, "atomic", "review-change", "Review diff, contracts and pack"],
+          [1928, 450, 428, "atomic", "check-change", "Checks and changed evals on clean HEAD"],
+          [1450, 450, 390, "atomic", "verify-behavior", "Artifacts vs base map"],
+          [938, 450, 414, "atomic", "review-change", "Overlaps E2E, then reconciles it"],
           [442, 450, 406, "check", "Blocking failures or findings?", "Decide from stamped results"],
           [18, 450, 330, "atomic", "open-pr", "Ready for review; draft if gap"],
           [18, 564, 330, "atomic", "visual-pr", "GitHub: stamps the pushed SHA"],
           [442, 564, 406, "check", "Fix cycles left?", "Reserve cycle before edits"],
           [938, 564, 414, "atomic", "address-findings", "Fix findings and failed scenarios"],
-          [1450, 564, 390, "atomic", "verify-change", "Checks and evals on fix commit"],
+          [1450, 564, 390, "atomic", "check-change", "Checks and evals on fix commit"],
           [1928, 564, 428, "atomic", "Independent recheck", "Review fixes and affected E2E"],
           [442, 662, 906, "outcome", "Stop before PR if blockers remain", "Report the open findings, prior attempts and latest SHA."],
           [1450, 662, 906, "flow", "repair-pr", "Each URL at once • linked set or partial publication handed off"]
@@ -372,7 +372,7 @@
           [349, 78, "UX needed"],
           [730, 161, "Open blocker"],
           [1469, 183, "Routine"],
-          [18, 402, "The implementer hands off the commit and results. The fresh verifier reruns missing or stale checks only."],
+          [18, 402, "check-change hands off a clean, passing commit. The fresh verifier repairs only missing or stale checks."],
           [18, 428, "Trivial text → commit, check and review once. Route to spec or bug intake if behavior changes or blockers remain."],
           [367, 474, "No"],
           [658, 547, "Yes"],
@@ -419,7 +419,7 @@
         "steps": [
           [18, 56, 420, "check", "Read the repo or product", "This repo, or pinned children • ask the rest"],
           [486, 56, 420, "check", "Draft on a candidate", "Detached worktree • active checkout untouched"],
-          [954, 56, 420, "atomic", "verify-change", "features-only • journeys, then the rest • at the pins"],
+          [954, 56, 420, "atomic", "verify-behavior", "feature runs • journeys, then the rest • at the pins"],
           [1422, 56, 420, "human", "Developer", "See diff, evidence, gaps • approve?"],
           [1890, 56, 468, "outcome", "Pack and Verification: line", "This branch, children untouched • one commit"]
         ],
@@ -435,11 +435,24 @@
         "steps": [
           [18, 56, 330, "check", "CI, cron, stage or person", "Clean checkout • children pinned"],
           [388, 56, 420, "atomic", "maintain-verification-map", "Index, source review, churn sweep"],
-          [868, 56, 400, "atomic", "verify-change (features-only)", "Drive every in-scope case"],
+          [868, 56, 400, "atomic", "verify-behavior (features)", "Drive every in-scope case"],
           [1328, 56, 330, "check", "Drift or regression?", "Repair only the pack"],
           [1718, 56, 638, "outcome", "Clean • changed • blocked", "No commit • one pack-only commit on this branch"]
         ],
         "arrows": ["M354 88 H381", "M814 88 H861", "M1274 88 H1321", "M1664 88 H1711"]
+      },
+      {
+        "heading": "Existing callers",
+        "hint": "One call keeps the combined, E2E-only and features-only modes • New callers use the owners directly.",
+        "bounds": [12, 3126, 2376, 146],
+        "steps": [
+          [18, 56, 330, "check", "Existing caller", "combined • E2E-only • features-only"],
+          [388, 56, 420, "atomic", "verify-change", "Maps each mode to its owner"],
+          [868, 56, 400, "atomic", "check-change", "Checks, mutation, changed evals"],
+          [1328, 56, 400, "atomic", "verify-behavior", "Evidence, map journeys, feature runs"],
+          [1788, 56, 568, "outcome", "Same report and results", "Stamped at the commit, as before"]
+        ],
+        "arrows": ["M354 88 H381", "M814 88 H861", "M1274 88 H1321", "M1734 88 H1781"]
       }
     ],
     "arrows": ["M1416 314 V394 H400 V448", "M1200 394 V448", "M1416 394 H2000 V448", "M400 1040 V1064 H1200 V1087", "M2000 1040 V1064 H1200 V1087", "M1200 1040 V1087", "M1856 1240 V1258 H428 V1488 H188 V1503", "M1160 1258 V1273", "M195 2264 V2293"],
@@ -447,8 +460,8 @@
       [24, 434, "Feature or direct idea"],
       [824, 434, "Bug or direct report"],
       [1624, 434, "Large epic or direct slicing request"],
-      [12, 3132, "Direct entry to a spec flow runs survey-area only when needed. A corrected provisional kind can transfer between feature and bug flows once."],
-      [12, 3163, "External orchestrators own gates, retries and tracker access. Atomic skills return done, decision needed or blocked. Pass answers through decisions."]
+      [12, 3308, "Direct entry to a spec flow runs survey-area only when needed. A corrected provisional kind can transfer between feature and bug flows once."],
+      [12, 3339, "External orchestrators own gates, retries and tracker access. Atomic skills return done, decision needed or blocked. Pass answers through decisions."]
     ]
   }
 }

@@ -9,7 +9,8 @@ As precondition 6, in order:
 
 1. `git merge-base --is-ancestor <since> HEAD` fails (or `since` does not resolve) ->
    `blocked: since is not in history`.
-2. `ledger.mjs parse --input <ledger>` fails -> `blocked: malformed ledger`.
+2. `ledger.mjs parse --input <ledger>` fails -> `blocked: malformed ledger` (a preliminary ledger is
+   parsed per [preliminary.md](preliminary.md#reconcile)).
 
 ## 2. Gather
 
@@ -75,7 +76,7 @@ JSON
 Append one line stating how many findings closed this round and how many remain open.
 Return a review summary keyed by the current round and reviewed SHA (or each repo and handoff head).
 List selected and skipped axes with reasons; count actual validator dispatches separately for prior
-claims and new candidates. For each new finding ID report exactly one origin and its supporting
+claims and new candidates, below the total's own `Validator dispatches:` line. For each new finding ID report exactly one origin and its supporting
 revision, prior finding ID or observation: `introduced-by-fix`, `regression-of-closed-finding`,
 `previously-missed`, or `new-evidence`. A regression must name the closed ID. Count new Important
 or decision-needed blockers by origin. Return observations to the caller even when unattended; do not

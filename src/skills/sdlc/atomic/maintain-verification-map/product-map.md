@@ -34,7 +34,7 @@ file. A proposed case qualifies its references the same way.
 
 ## Steps 5 and 7: live pass, recheck and landing
 
-Pass `participants=<lines>` to `verify-change`, and `--participants <lines>` to `coverage` and `land`:
+Pass `participants=<lines>` to `verify-behavior`, and `--participants <lines>` to `coverage` and `land`:
 both then also require the report to pin every participant at its planned revision, and both refuse a
 product map without them. The repair is
 still one pack-only commit in the home repo, fast-forwarded onto its current branch.

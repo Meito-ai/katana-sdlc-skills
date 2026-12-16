@@ -14,7 +14,7 @@ import { MAP, MAP_FILES } from '../helpers/product-map-fixture.js';
 // versions with the code diffs of every changed repo, and pins every participant at its handed-off
 // revision (MEI-302: AC3, AC4, AC6, AC7).
 
-const SCRIPTS = new URL('../../src/skills/sdlc/atomic/verify-change/scripts/', import.meta.url);
+const SCRIPTS = new URL('../../src/skills/sdlc/atomic/verify-behavior/scripts/', import.meta.url);
 const FEATURE_PLAN = fileURLToPath(new URL('feature-plan.mjs', SCRIPTS));
 const HANDOFF = fileURLToPath(new URL('handoff.mjs', SCRIPTS));
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();

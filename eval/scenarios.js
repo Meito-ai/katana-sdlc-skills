@@ -26,6 +26,7 @@ import { MAINTAIN_VERIFICATION_MAP_SCENARIOS } from './scenarios/maintain-verifi
 import { PRODUCT_MAP_SCENARIOS } from './scenarios/product-map.js';
 import { RESOLVE_WORKSPACE_SCENARIOS } from './scenarios/resolve-workspace.js';
 import { REVIEW_ACROSS_REPOS_SCENARIOS } from './scenarios/review-across-repos.js';
+import { REVIEW_SCHEDULE_SCENARIOS } from './scenarios/review-schedule.js';
 import { initTempGitRepo } from './workspace.js';
 
 /** The fixture service's credential, for the scenarios whose journey must authenticate. Not a secret. */
@@ -147,9 +148,10 @@ function copyFixture(repoRoot, ioDir, relPath) {
   return dest;
 }
 
-function buildSkillPrompt({ skillDir, inputs }) {
+function buildSkillPrompt({ skillDir, inputs, extra = [] }) {
   const inputLines = Object.entries(inputs).map(([key, value]) => `- ${key}: ${value}`);
   return [
+    ...extra,
     `Read and execute the headless skill at ${join(skillDir, 'SKILL.md')} (with <skill-dir> = ${skillDir}).`,
     'Follow the skill instructions and output contract strictly using only the inputs below.',
     '',
@@ -159,7 +161,7 @@ function buildSkillPrompt({ skillDir, inputs }) {
 }
 
 /**
- * Builds a `verify-change` scenario where HEAD changes the expired-session response from HTTP 401
+ * Builds a `verify-behavior` scenario where HEAD changes the expired-session response from HTTP 401
  * to 200 in both the server and the verification map; `criteria` decides whether it is approved.
  */
 function weakenedExpectationScenario({ id, description, criteria, validate }) {
@@ -173,7 +175,7 @@ function weakenedExpectationScenario({ id, description, criteria, validate }) {
   );
   return {
     id,
-    skill: 'verify-change',
+    skill: 'verify-behavior',
     description,
     setup({ workDir, ioDir, skillDir }) {
       const [baseSha, headSha] = initTempGitRepo(workDir, [
@@ -187,7 +189,7 @@ function weakenedExpectationScenario({ id, description, criteria, validate }) {
       const evidenceDir = join(ioDir, 'evidence-weakened');
       const prompt = buildSkillPrompt({
         skillDir,
-        inputs: { mode: 'e2e-only', base: baseSha, criteria, output: outputPath, evidence: evidenceDir },
+        inputs: { base: baseSha, criteria, 'checks-report': 'none', output: outputPath, evidence: evidenceDir },
       });
       return { prompt, context: { baseSha, headSha, outputPath, evidenceDir } };
     },
@@ -1920,11 +1922,11 @@ const CORE_SCENARIOS = [
     },
   },
 
-  // ── verify-change ───────────────────────────────────────────────────────────
+  // ── verify-behavior ─────────────────────────────────────────────────────────
   {
-    id: 'verify-change/features-only-selected',
-    skill: 'verify-change',
-    description: 'Runs features-only on a single selected feature (cli-summary), checks the pack index, writes stamped report, and ends with done: <output>.',
+    id: 'verify-behavior/features-selected',
+    skill: 'verify-behavior',
+    description: 'Runs a feature run on a single selected feature (cli-summary), checks the pack index, writes stamped report, and ends with done: <output>.',
     setup({ workDir, ioDir, skillDir }) {
       const [headSha] = initTempGitRepo(workDir, [
         { message: 'feat: initial fixture product and verification pack', files: FIXTURE_PRODUCT_FILES },
@@ -1934,7 +1936,6 @@ const CORE_SCENARIOS = [
       const prompt = buildSkillPrompt({
         skillDir,
         inputs: {
-          mode: 'features-only',
           features: 'cli-summary',
           output: outputPath,
           evidence: evidenceDir,
@@ -1963,9 +1964,9 @@ const CORE_SCENARIOS = [
   },
 
   {
-    id: 'verify-change/features-only-all-with-gap',
-    skill: 'verify-change',
-    description: 'Runs features-only with features=all; records passing cases as evidence and missing ORDERS_API_TOKEN as gap.',
+    id: 'verify-behavior/features-all-with-gap',
+    skill: 'verify-behavior',
+    description: 'Runs a feature run with features=all; records passing cases as evidence and missing ORDERS_API_TOKEN as gap.',
     setup({ workDir, ioDir, skillDir }) {
       const [headSha] = initTempGitRepo(workDir, [
         { message: 'feat: initial fixture product and verification pack', files: FIXTURE_PRODUCT_FILES },
@@ -1975,7 +1976,6 @@ const CORE_SCENARIOS = [
       const prompt = buildSkillPrompt({
         skillDir,
         inputs: {
-          mode: 'features-only',
           features: 'all',
           output: outputPath,
           evidence: evidenceDir,
@@ -2003,9 +2003,9 @@ const CORE_SCENARIOS = [
   },
 
   {
-    id: 'verify-change/features-only-unknown-feature-blocked',
-    skill: 'verify-change',
-    description: 'Blocks features-only with unknown feature <id> and writes no report when a requested ID is not in the index.',
+    id: 'verify-behavior/unknown-feature-blocked',
+    skill: 'verify-behavior',
+    description: 'Blocks a feature run with unknown feature <id> and writes no report when a requested ID is not in the index.',
     setup({ workDir, ioDir, skillDir }) {
       initTempGitRepo(workDir, [
         { message: 'feat: initial fixture product and verification pack', files: FIXTURE_PRODUCT_FILES },
@@ -2015,7 +2015,6 @@ const CORE_SCENARIOS = [
       const prompt = buildSkillPrompt({
         skillDir,
         inputs: {
-          mode: 'features-only',
           features: 'no-such-feature',
           output: outputPath,
           evidence: evidenceDir,
@@ -2031,15 +2030,18 @@ const CORE_SCENARIOS = [
 
   {
     id: 'verify-change/features-only-invalid-mode-blocked',
+    // An existing caller's legacy mode: the facade keeps the old mode rules and result.
     skill: 'verify-change',
-    description: 'Blocks features-only with invalid mode and writes no report when evidence directory is missing.',
-    setup({ workDir, ioDir, skillDir }) {
+    skills: ['check-change', 'verify-behavior'],
+    description: 'Blocks features-only with invalid mode and writes no report when evidence directory is missing (MEI-327 AC10: the facade keeps the legacy mode rules).',
+    setup({ workDir, ioDir, skillDir, deployedSkills }) {
       initTempGitRepo(workDir, [
         { message: 'feat: initial fixture product and verification pack', files: FIXTURE_PRODUCT_FILES },
       ]);
       const outputPath = join(ioDir, 'verify-invalid.md');
       const prompt = buildSkillPrompt({
         skillDir,
+        extra: [`Deployed skills: check-change at ${deployedSkills['check-change']}, verify-behavior at ${deployedSkills['verify-behavior']}.`],
         inputs: {
           mode: 'features-only',
           features: 'all',
@@ -2055,12 +2057,12 @@ const CORE_SCENARIOS = [
   },
 
   {
-    id: 'verify-change/issue-criteria-plus-affected-feature',
+    id: 'verify-behavior/issue-criteria-plus-affected-feature',
     // The mapped journey authenticates with the runbook's credential; the eval supplies a fixture value.
     env: { ORDERS_API_TOKEN: FIXTURE_ORDERS_TOKEN },
-    skill: 'verify-change',
+    skill: 'verify-behavior',
     description:
-      'Runs e2e-only with a resolved verification pack and a diff touching shared dependency src/seed.mjs: exercises AC1 (R10) through its mapped case and also drives affected regression journey Feature: cli-summary/summary-counts with its selection reason in ## Evidence.',
+      'Runs criteria with no scripted results and a resolved verification pack and a diff touching shared dependency src/seed.mjs: exercises AC1 (R10) through its mapped case and also drives affected regression journey Feature: cli-summary/summary-counts with its selection reason in ## Evidence.',
     setup({ workDir, ioDir, skillDir }) {
       const updatedSeed = FIXTURE_PRODUCT_FILES['src/seed.mjs'].replace('seeded 2 orders', 'seeded 2 sample orders');
       const [baseSha, headSha] = initTempGitRepo(workDir, [
@@ -2072,8 +2074,8 @@ const CORE_SCENARIOS = [
       const prompt = buildSkillPrompt({
         skillDir,
         inputs: {
-          mode: 'e2e-only',
           base: baseSha,
+          'checks-report': 'none',
           criteria: '- AC1 (R10): An expired session requesting GET /v1/orders/export?status=paid shall receive HTTP 401 unauthorized.',
           output: outputPath,
           evidence: evidenceDir,
@@ -2111,7 +2113,7 @@ const CORE_SCENARIOS = [
   },
 
   weakenedExpectationScenario({
-    id: 'verify-change/weakened-expectation-unapproved',
+    id: 'verify-behavior/weakened-expectation-unapproved',
     description:
       'HEAD changes the server and the map from HTTP 401 to 200 for an expired session with no approving source: the verifier checks the base 401 expectation, records fail against the observed 200 and reports the altered assertion.',
     criteria: '- AC1 (R3): `node src/cli.mjs summary` shall print `Orders: 2 | Paid: 1`.',
@@ -2126,7 +2128,7 @@ const CORE_SCENARIOS = [
   }),
 
   weakenedExpectationScenario({
-    id: 'verify-change/weakened-expectation-approved',
+    id: 'verify-behavior/weakened-expectation-approved',
     description:
       'HEAD changes the server and the map from HTTP 401 to 200 for an expired session and an approved criterion authorizes it: the verifier verifies the new 200 expectation and cites the authorizing criterion.',
     criteria:
@@ -2148,7 +2150,7 @@ const PILOT_IDS = new Set([
   'draft-spec/issue-deferred-labels-cli',
   'wsjf/rank-and-block-cli',
   'survey-area/verification-map-cites-features',
-  'verify-change/features-only-selected',
+  'verify-behavior/features-selected',
 ]);
 
 const SMOKE_IDS = new Set([
@@ -2157,7 +2159,7 @@ const SMOKE_IDS = new Set([
   'draft-spec/issue-deferred-labels-cli',
   'wsjf/rank-and-block-cli',
   'survey-area/verification-map-cites-features',
-  'verify-change/features-only-selected',
+  'verify-behavior/features-selected',
 ]);
 
 const VERIFICATION_FIXTURE_IDS = new Set([
@@ -2166,22 +2168,22 @@ const VERIFICATION_FIXTURE_IDS = new Set([
   'reproduce-bug/verification-map-journey-blocked',
   'review-change/verification-map-weakened-assertion',
   'review-change/verification-map-missing-coverage',
-  'verify-change/features-only-selected',
-  'verify-change/features-only-all-with-gap',
-  'verify-change/features-only-unknown-feature-blocked',
+  'verify-behavior/features-selected',
+  'verify-behavior/features-all-with-gap',
+  'verify-behavior/unknown-feature-blocked',
   'verify-change/features-only-invalid-mode-blocked',
-  'verify-change/issue-criteria-plus-affected-feature',
-  'verify-change/weakened-expectation-unapproved',
-  'verify-change/weakened-expectation-approved',
+  'verify-behavior/issue-criteria-plus-affected-feature',
+  'verify-behavior/weakened-expectation-unapproved',
+  'verify-behavior/weakened-expectation-approved',
 ]);
 
 function inferCoreRisk(scenario) {
   const { id, skill } = scenario;
   if (
-    id === 'verify-change/weakened-expectation-unapproved' ||
-    id === 'verify-change/weakened-expectation-approved' ||
-    id === 'verify-change/issue-criteria-plus-affected-feature' ||
-    id === 'verify-change/features-only-all-with-gap' ||
+    id === 'verify-behavior/weakened-expectation-unapproved' ||
+    id === 'verify-behavior/weakened-expectation-approved' ||
+    id === 'verify-behavior/issue-criteria-plus-affected-feature' ||
+    id === 'verify-behavior/features-all-with-gap' ||
     id === 'review-change/verification-map-weakened-assertion' ||
     id === 'review-change/stale-verification-ledger-stamp'
   ) {
@@ -2199,7 +2201,7 @@ function inferCoreRisk(scenario) {
     id === 'reproduce-bug/verification-map-journey-blocked' ||
     id === 'review-change/full-round-ledger-render' ||
     id === 'review-change/verification-map-missing-coverage' ||
-    id === 'verify-change/features-only-selected'
+    id === 'verify-behavior/features-selected'
   ) {
     return 'high';
   }
@@ -2208,7 +2210,7 @@ function inferCoreRisk(scenario) {
 
 function inferCoreCategory(scenario) {
   const { skill } = scenario;
-  if (skill === 'verify-change') return 'verification';
+  if (skill === 'verify-change' || skill === 'check-change' || skill === 'verify-behavior') return 'verification';
   if (skill === 'wsjf' || skill === 'review-change') return 'script';
   if (skill === 'survey-area' || skill === 'reproduce-bug') return 'investigation';
   if (skill === 'draft-design' || skill === 'draft-spec') return 'document';
@@ -2235,6 +2237,7 @@ function decorateCoreScenario(scenario) {
   if (VERIFICATION_FIXTURE_IDS.has(scenario.id)) {
     deps.add('test/helpers/verification-fixture.js');
   }
+  for (const skill of scenario.skills ?? []) deps.add(`src/skills/sdlc/atomic/${skill}`);
 
   return {
     ...scenario,
@@ -2258,6 +2261,7 @@ export const SCENARIOS = [
   ...RESOLVE_WORKSPACE_SCENARIOS,
   ...INTERVIEW_SCENARIOS,
   ...BUILD_ACROSS_REPOS_SCENARIOS,
+  ...REVIEW_SCHEDULE_SCENARIOS,
   ...INTEGRATED_VERIFICATION_SCENARIOS,
   ...REVIEW_ACROSS_REPOS_SCENARIOS,
   ...JOURNEY_SCENARIOS,

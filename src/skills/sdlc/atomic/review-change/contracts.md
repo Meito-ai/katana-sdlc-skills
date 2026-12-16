@@ -22,6 +22,10 @@ or state that there were no confirmed findings. Give every affected contract/cou
 Use the full counterpart name and intended ref even if inaccessible, or identify what could not be
 resolved. Write `Cross-repo: none applicable` when the diff has no shared contract.
 
+Give each pass's validator count on a line of its own holding only the label and the number:
+`Validator dispatches: <n>` for this pass and, in a reconcile, `Preliminary validator dispatches: <n>`.
+Put any breakdown on other lines. A count written only inside a sentence is not reported.
+
 Example cross-repo section:
 
 ```

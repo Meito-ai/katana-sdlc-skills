@@ -25,9 +25,11 @@ Your runner supplies these bindings. The skills won't infer them from a director
 | `survey-area` | Pass `item`, any `knowledge-base` and, when the repository's `Verification:` line is set and not `none`, that path as `verification-map`. The notes then cite the mapped features, entry points and testing seams. |
 | `reproduce-bug` | Pass `restatement`, any `area-notes` and the same optional `verification-map`. With a pack it drives the matching mapped journey and reports the result or exact blocker after teardown. |
 | `build-issue` | Pass `issue`, `checks`, any approved `design` and the optional `verification-map`. With a pack it commits the feature file and index updates separately before its final checks. Use the build report inline or write it when handing it to the scripted check stage. For a linked repo, add `checkout`, `repo` and `standards` (see [Building across repos](#building-across-repos)). For the home's product map, a map-only run takes a home worktree as `checkout`, `verification-map` and `code-diffs`. |
-| `verify-change` | In the implementer worker, pass the build report as `checks-report`, set `output` and omit evidence. For a linked repo, add `checkout`, `repo`, `checks` and any `mutation`, then join the reports with `scripts/handoff.mjs`. In the verifier, pass the scripted report as `checks-report`, set `mode=e2e-only` and bind `base`, `criteria`, optional `approvals` (the approved issue, PRD and ADRs that may authorize a changed map expectation), optional `verification-map`, `output` and `evidence` (criteria plus diff-affected verification-pack journeys from the base and HEAD maps go into `## Evidence`). For a ticketless feature run against a verification pack, pass `mode=features-only`, `features` (IDs or `all`), optional `verification-map`, `output` and `evidence`; for a product map in a factory repo, also `participants`, one `<name>@<revision>: <path>` line per code repo, with paths recomputed on each worker. For an integrated run across repos, pass `mode=e2e-only`, `handoff`, the `participants` that `handoff.mjs resolve` prints, `criteria`, `approvals`, `output` and `evidence`, from a home checkout at the map candidate, and no `base`. |
+| `check-change` | In the implementer worker, pass the build report as `checks-report` and set `output`; with an `E2E:` command, also `criteria` and `evidence` for the changed eval scenarios. For a linked repo, add `checkout`, `repo`, `checks` and any `mutation`, then join the reports with `verify-behavior`'s `scripts/handoff.mjs`. Hand off only a report that is clean and passing at the pinned commit; a failure goes back to the build. |
+| `verify-behavior` | In a fresh verifier, pass `check-change`'s report as `checks-report` (a stale one ends `blocked` for repair with `check-change` in that checkout) and bind `base`, `criteria`, optional `approvals` (the approved issue, PRD and ADRs that may authorize a changed map expectation), optional `verification-map`, `output` and `evidence` (criteria plus diff-affected verification-pack journeys from the base and HEAD maps go into `## Evidence`). For a ticketless feature run against a verification pack, pass `features` (IDs or `all`), optional `verification-map`, `output` and `evidence`; for a product map in a factory repo, also `participants`, one `<name>@<revision>: <path>` line per code repo, with paths recomputed on each worker. For an integrated run across repos, pass `handoff`, the `participants` that `handoff.mjs resolve` prints, `criteria`, `approvals`, `output` and `evidence`, from a home checkout at the map candidate, and no `base`. |
+| `verify-change` | Existing single-call callers keep `mode` (`combined`, `e2e-only`, `features-only`) and their bindings; it runs each through `check-change` or `verify-behavior`. |
 | `maintain-verification-map` | On a clean checkout of the branch a repair should land on, pass optional `verification-map`, `surfaces` and `base`. For a factory repo's product map, optionally pass `participants`; by default each code repo is pinned at its fetched remote default branch. Read `Outcome:` and `Repair:` from the inline report, or pass `output` for a copy. See [Scheduled verification map maintenance](#scheduled-verification-map-maintenance). |
-| `review-change` | Pass `base`, the final `verification` report, `issue`, any `contracts` and the optional `verification-map`, which the Standards axis treats as a standard. Set separate `output` and `coverage` paths and save them with the reviewed SHA. Across repos, pass the build `handoff` in place of `base`, the integrated report as `verification`, the `participants` that `handoff.mjs resolve` printed and the worker's `workspace` bindings (see [Reviewing and publishing across repos](#reviewing-and-publishing-across-repos)). |
+| `review-change` | Pass `base`, the final `verification` report, `issue`, any `contracts` and the optional `verification-map`, which the Standards axis treats as a standard. Set separate `output` and `coverage` paths and save them with the reviewed SHA. To overlap runtime verification, start it beside `verify-behavior` with `evidence-pending: yes` and `check-change`'s report, then reconcile: `since` at the same commit, the preliminary `ledger`, its coverage as `preliminary-coverage` and the final report. Never route or publish a preliminary ledger. Across repos, pass the build `handoff` in place of `base`, the integrated report as `verification`, the `participants` that `handoff.mjs resolve` printed and the worker's `workspace` bindings (see [Reviewing and publishing across repos](#reviewing-and-publishing-across-repos)). |
 | `address-findings` | Pass the last ledger and a fresh `output`, with `decisions`, relevant finding `history` and the original cycle `start` SHA. When findings name a `Repo`, run it once per owning repo with that `repo` and its worktree as `checkout`, each run reading the previous one's output. |
 | `open-pr` | Pass `base`, `title`, the final `ledger` and `verification`, `coverage`, `evidence`, `output` and `draft` (`no` for a PR ready for review, `yes` on an evidence gap). To refresh a known PR, also pass its URL as `pr`, the head its branch should hold on the code host as `expected-head` and any `deadline`: it then keeps the PR's review status and ends `refresh withheld on <url>` rather than write what it cannot confirm. Across repos, run it once per PR from `implement-issue`'s `scripts/pr-set.mjs plan`, with that repo's worktree as `checkout` and the plan's `related` section. |
 | `assess-pr` | After publication, write a `katana-pr-snapshot/1` file for the PR from your code host's API or event (`repair-pr`'s `scripts/snapshot.mjs collect` writes one through `gh` or `glab`). Pass it as `snapshot`, with the head you published as `expected-head` and the issue's scope and criteria as `issue`. Read `verdict:` from the reply. It reads only the snapshot and never waits, so your runner polls or reacts to host events and routes `repair` findings to its implementer. |
@@ -74,7 +76,7 @@ never a stand-in: its checkout keeps its branch and its own `Checks:` never run 
    target's `checks`, and `standards` and `adrs` holding the factory repo's shared ones plus the
    target's own. A linked repo needs no katana block: the commands come from the bindings. Build a
    target that consumes another target's new interface after that target. Build the others at once.
-3. **Check each target.** In the same worker, call `verify-change` with that `checkout`, `repo`,
+3. **Check each target.** In the same worker, call `check-change` with that `checkout`, `repo`,
    `checks`, any `mutation`, `base` and the build report as `checks-report`. The report stamps
    `Repo:` and the `Worktree:` where the commands ran.
 4. **Update the product map.** When the home keeps a map, reconcile it once with every target's diff:
@@ -84,7 +86,7 @@ never a stand-in: its checkout keeps its branch and its own `Checks:` never run 
    commit exists, so an unchanged map leaves its history and branches alone. The local flow does this
    with `implement-issue`'s `scripts/home-map.mjs open` and `close`; your runner may use
    `git worktree add --detach` and `git update-ref` instead. Keep the map's base and candidate SHAs.
-5. **Hand off.** Join the reports with `verify-change`'s `scripts/handoff.mjs compose`, listing each
+5. **Hand off.** Join the reports with `verify-behavior`'s `scripts/handoff.mjs compose`, listing each
    changed repo's worktree, base, report and any `mutation` command, each dependency's checkout or
    why it is unavailable, and the map's path, base and candidate ([format](#build-handoff-format)).
    The handoff records each changed repo's base and head, each unchanged revision and every command
@@ -96,7 +98,7 @@ never a stand-in: its checkout keeps its branch and its own `Checks:` never run 
    `handoff.mjs resolve --handoff <file> --workspace <bindings>`, which finds each repo's local path,
    requires every handed-off revision there and the commands each changed repo recorded to equal the
    ones it finds, and prints `participants`. It checks the home out detached at the map candidate and
-   calls `verify-change` with `mode=e2e-only`, `handoff`, `participants`, `criteria`, `approvals`,
+   calls `verify-behavior` with `handoff`, `participants`, `criteria`, `approvals`,
    `output` and `evidence`. The map is compared at its own base and candidate, journeys are selected
    from both versions by the code diffs, and the product is driven from worktrees pinned at the
    handed-off revisions. A failed journey stands even when every repo passed its own checks; an
@@ -106,7 +108,7 @@ never a stand-in: its checkout keeps its branch and its own `Checks:` never run 
 #### Build handoff format
 
 ```bash
-node <verify-change dir>/scripts/handoff.mjs compose < handoff-input.json > handoff.md
+node <verify-behavior dir>/scripts/handoff.mjs compose < handoff-input.json > handoff.md
 ```
 
 The input names each changed repo's worktree, base ref and report (and its `mutation` command when one
@@ -164,7 +166,7 @@ mutation not run` when a configured one did not). Otherwise it names the first f
 `Outcome: pass` needs every changed repo to pass.
 
 ```bash
-node <verify-change dir>/scripts/handoff.mjs check --handoff handoff.md [--checkout <repo>=<path> ...]
+node <verify-behavior dir>/scripts/handoff.mjs check --handoff handoff.md [--checkout <repo>=<path> ...]
 ```
 
 Prints `{"outcome":"pass","problems":[]}`, or exits 1 with `"outcome":"reject"` and one
@@ -174,18 +176,18 @@ are local: another worker resolves its own checkouts and passes those, keeping o
 and SHAs.
 
 ```bash
-node <verify-change dir>/scripts/handoff.mjs resolve --handoff handoff.md --workspace bindings.md
+node <verify-behavior dir>/scripts/handoff.mjs resolve --handoff handoff.md --workspace bindings.md
 ```
 
-Prints `outcome`, `problems`, the `participants` lines for `verify-change`, the `unavailable`
+Prints `outcome`, `problems`, the `participants` lines for `verify-behavior`, the `unavailable`
 dependencies and the `map` with this worker's home path. It rejects, naming the repo, a target this
 worker lacks, a revision it has not fetched, and a changed repo whose recorded commands differ from
 the `Commands:` its bindings give (`commands differ: ...; rerun its checks`).
 
-`test/implement-issue/targets.spec.js` and `test/verify-change/handoff-across-repos.spec.js` exercise
+`test/implement-issue/targets.spec.js` and `test/verify-behavior/handoff-across-repos.spec.js` exercise
 these steps with a home repo whose own command must never run, and two code repos with different
 toolchains. `test/build-issue/code-diffs.spec.js`, `test/implement-issue/home-map.spec.js`,
-`test/verify-change/handoff-worker.spec.js` and `test/verify-change/integrated-plan.spec.js` exercise
+`test/verify-behavior/handoff-worker.spec.js` and `test/verify-behavior/integrated-plan.spec.js` exercise
 the map update, the handoff to a worker holding fresh clones at other paths, and the integrated plan.
 
 During specification, a `routine` verdict lets `draft-spec` draft through its `design`
@@ -336,10 +338,10 @@ child repo at the full revision of its fetched default branch, unchanged depende
 reads them at those revisions with `git show` and `git grep`, never through their checkouts. A child
 repo that is not on disk stays out of the pins, and the cases that need it end as named gaps.
 
-The proof is a handoff to `verify-change` run in the candidate: first `mode=features-only` with one
+The proof is a handoff to `verify-behavior` run in the candidate: first a feature run with one
 representative journey per surface, then again with every remaining indexed feature. Each call binds
 `verification-map` to the candidate's pack, with its own `output` and `evidence` in the run folder,
-and, for a product map, `participants` at the pinned revisions. `verify-change` starts each
+and, for a product map, `participants` at the pinned revisions. `verify-behavior` starts each
 participant from a detached worktree of its own at exactly that revision and removes it at teardown.
 Its report names the map revision and every participating code revision. The flow accepts a proof
 only when both reports stamp the sealed candidate SHA and pin every participant at its revision,
@@ -393,7 +395,7 @@ person runs it directly.
 checkout of the factory repo's branch the repair should land on. The audit pins each child repo the
 map lists at its remote default branch, after a fetch, or at the revisions you pass as
 `participants`. It reads their code at those revisions and drives the product through
-`verify-change` at the same pins. No child checkout is read or changed, uncommitted work included.
+`verify-behavior` at the same pins. No child checkout is read or changed, uncommitted work included.
 The churn sweep covers each child since the map last changed. A repair is one pack-only commit on the
 factory repo's branch: push it and open the PR there. A child that is not on disk is unpinned, its
 cases are gaps, and the run ends `blocked: incomplete coverage`. Fix the environment and rerun.
@@ -419,20 +421,21 @@ itself) from the checkouts it holds. Transfer the item's `## Repository scope`, 
 worker's bindings.
 
 1. **Implementer.** Check out the issue branch and fetch the issue and decisions. Call
-   `build-issue`, then `verify-change` with the build report as `checks-report` and no evidence
-   directory. Finish with a clean commit, passing required checks and a completed mutation run
-   if configured. Publish the commit and transfer the full HEAD and base SHAs and checks report.
+   `build-issue`, then `check-change` with the build report as `checks-report` (and, with an `E2E:`
+   command, `criteria` and `evidence` for the changed eval scenarios). Finish with a clean commit,
+   passing required checks and a completed mutation run if configured. Publish the commit and transfer the full HEAD and base SHAs and checks report.
    Across repos, do this once per target, in parallel where the targets are independent, then update
    the home's map and compose the build handoff, as in [Building across repos](#building-across-repos).
    Push every target branch, and the home branch when the map changed, so the verifier can fetch each
    handed-off revision.
 2. **Verifier.** Check out the exact transferred SHA in fresh context. Reuse matching scripted
-   results and use combined verification without evidence to fill missing or stale results.
-   Call `verify-change` in `e2e-only` mode, then `review-change` with that report. Return the
+   results and use `check-change` without evidence to fill missing or stale results. Call
+   `verify-behavior`, and `review-change` with its report; with a second worker, start
+   `review-change` beside it with `evidence-pending: yes` and reconcile when the report lands. Return the
    stamped report, evidence, cross-repo coverage and ledger. On recheck, bind the previous SHA,
    addressed ledger and prior evidence artifacts explicitly. Across repos, start from the handoff
    instead: fetch each repo, resolve this worker's bindings, run `handoff.mjs resolve` and the
-   integrated `verify-change` run (step 6 above). On a recheck, pass the previous integrated report as
+   integrated `verify-behavior` run (step 6 above). On a recheck, pass the previous integrated report as
    `previous-evidence`: results whose code, dependency or map revisions or cited artifacts no longer
    match are rerun, and only the rest carry forward. A repo whose commands changed is rejected by
    `resolve` first, so its checks run again before any result is reused.
@@ -461,7 +464,7 @@ paths, checks its commands with `handoff.mjs resolve` and pins its own worktrees
 ### What is proven, and where
 
 The repository proves these stages offline with local fixtures, not with Warp. The specs above and
-`test/verify-change/handoff.spec.js` run the handoff between two sets of clones at different paths
+`test/verify-behavior/handoff.spec.js` run the handoff between two sets of clones at different paths
 at the CLI boundary, and the mandatory evaluation scenarios drive the integrated run on fixture repos.
 The review, round and PR-set steps are proven the same way: `test/review-change/ledger-across-repos.spec.js`,
 `test/address-findings/address-across-repos.spec.js`, `test/implement-issue/rounds-across-repos.spec.js`

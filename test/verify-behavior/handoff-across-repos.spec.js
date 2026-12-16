@@ -9,9 +9,9 @@ import { fileURLToPath } from 'node:url';
 import { commit, git, runChecks, teamFolder, writeFiles } from '../helpers/team-fixture.js';
 import { REPO_ROOT } from '../helpers/skills.js';
 
-const SCRIPTS = new URL('../../src/skills/sdlc/atomic/verify-change/scripts/', import.meta.url);
+const SCRIPTS = new URL('../../src/skills/sdlc/atomic/verify-behavior/scripts/', import.meta.url);
 const HANDOFF = fileURLToPath(new URL('handoff.mjs', SCRIPTS));
-const CHECK_PLAN = fileURLToPath(new URL('check-plan.mjs', SCRIPTS));
+const CHECK_PLAN = fileURLToPath(new URL('../../src/skills/sdlc/atomic/check-change/scripts/check-plan.mjs', import.meta.url));
 const BRANCH = 'feat-mei-1-order-total';
 
 const SHOP_CHECKS = ['node --test'];
@@ -278,12 +278,12 @@ describe('the runner guide documents the format handoff.mjs writes and reads', (
 describe('build and check reports carry the stamps the handoff reads (AC5)', () => {
   const skill = (name) => readFileSync(new URL(`../../${name}/SKILL.md`, SCRIPTS), 'utf8');
 
-  test('verify-change\'s report template stamps Repo: and Worktree:, and both skills take checkout and repo', () => {
-    const verify = skill('verify-change');
-    const template = /```\n(# Verification report[\s\S]*?)```/.exec(verify)[1];
+  test('the shared report template stamps Repo: and Worktree:, and every skill writing a report takes checkout and repo', () => {
+    const report = readFileSync(new URL('../../check-change/verification-report.md', SCRIPTS), 'utf8');
+    const template = /```\n(# Verification report[\s\S]*?)```/.exec(report)[1];
     assert.match(template, /^Repo: /m);
     assert.match(template, /^Worktree: /m);
-    for (const name of ['verify-change', 'build-issue']) {
+    for (const name of ['check-change', 'verify-behavior', 'verify-change', 'build-issue']) {
       const inputs = skill(name).split(/^## /m).find((section) => section.startsWith('Inputs\n'));
       for (const input of ['checkout', 'repo']) assert.match(inputs, new RegExp(`^- (\\*\\*\`\\w+\`\\*\\*, )*\\*\\*\`${input}\`\\*\\*(, \\*\\*\`\\w+\`\\*\\*)* \\(optional\\)`, 'm'), `${name}: ${input}`);
     }

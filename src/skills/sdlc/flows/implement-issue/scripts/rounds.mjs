@@ -10,8 +10,9 @@ const USAGE = `usage:
   rounds.mjs status <run>
   rounds.mjs begin <run> <round> <commit> | <repo>=<commit>...
   rounds.mjs complete <run> <round> <commit> | <repo>=<commit>...
-  rounds.mjs route <run> --verification <report> [--ledger <ledger>] [--coverage <report>]`;
-const OPTIONS = ['verification', 'ledger', 'coverage'];
+  rounds.mjs route <run> --verification <report> [--ledger <ledger>] [--coverage <report>]
+  rounds.mjs ready <checks-report> --commit <sha>`;
+const OPTIONS = ['verification', 'ledger', 'coverage', 'commit'];
 
 /**
  * What a round pins: one commit for a single repo, or the head of every changed repo of a work item
@@ -150,6 +151,10 @@ function blockingFindings(text) {
 function ledgerOutcomeFrom(text) {
   const firstBlock = text.search(/^## /m);
   const preamble = firstBlock === -1 ? text : text.slice(0, firstBlock);
+  // A review that overlapped runtime verification is preliminary until it reconciles the final evidence.
+  // Any Preliminary line refuses, even an empty one, as ledger.mjs readPreliminary and open-pr do.
+  const preliminary = /^Preliminary:[ \t]*(.*?)[ \t]*$/m.exec(preamble);
+  if (preliminary) throw new Error(`ledger is preliminary at ${preliminary[1] || 'no commit'}: reconcile the final evidence first`);
   const match = /^Outcome:[ \t]*(accepted|revision needed|decision needed)[ \t]*$/m.exec(preamble);
   if (!match) throw new Error('ledger has no valid Outcome line');
   return match[1];
@@ -232,16 +237,43 @@ function route(run, options) {
   };
 }
 
+/**
+ * Whether check-change's report may go to the independent verifier: stamped at the pinned commit,
+ * every check passing, no tooling change, a configured mutation run completed and no failing
+ * build-time eval. Eval gaps (a budget block, say) stay explicit and never withhold the handoff.
+ */
+function ready(reportPath, commit) {
+  if (!fullSha.test(commit ?? '')) throw new Error('ready needs --commit <full sha>');
+  const text = readFileSync(reportPath, 'utf8').replaceAll('\r\n', '\n');
+  const reasons = [];
+  const stamped = /^Commit:[ \t]*(\S+)/m.exec(text)?.[1];
+  if (!stamped) reasons.push('report has no Commit line');
+  else if (stamped.toLowerCase() !== commit.toLowerCase()) reasons.push(`report ran on ${stamped}, pinned commit is ${commit}`);
+  const sections = text.split(/^## /m);
+  if (!sections.some((section) => section.startsWith('Checks\n'))) reasons.push('report has no Checks section');
+  const { failures, gaps } = parseVerificationReport(text);
+  reasons.push(...failures);
+  const mutation = sections.find((section) => section.startsWith('Mutation\n')) ?? '';
+  if (/^Mutation command:/m.test(mutation) && !/^Mutation run:[ \t]*(completed|failed)[ \t]*$/m.test(mutation)) {
+    reasons.push('mutation run incomplete');
+  }
+  return { ready: reasons.length === 0, commit, reasons, gaps };
+}
+
 try {
   const { values: options, positionals } = parseArgs({
     allowPositionals: true,
     options: Object.fromEntries(OPTIONS.map((name) => [name, { type: 'string' }])),
   });
   const [command, run, roundArg, ...pins] = positionals;
-  if (!run || !['status', 'begin', 'complete', 'route'].includes(command)) {
+  if (!run || !['status', 'begin', 'complete', 'route', 'ready'].includes(command)) {
     throw new Error(USAGE);
   }
-  if (command === 'status') {
+  if (command === 'ready') {
+    const result = ready(run, options.commit);
+    console.log(JSON.stringify(result));
+    if (!result.ready) process.exitCode = 3;
+  } else if (command === 'status') {
     console.log(JSON.stringify(status(run)));
   } else if (command === 'route') {
     console.log(JSON.stringify(route(run, options)));

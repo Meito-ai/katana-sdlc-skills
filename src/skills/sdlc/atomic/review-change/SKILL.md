@@ -11,14 +11,20 @@ metadata:
 Review one commit range across four axes (Spec, Standards, Correctness, Security) and write confirmed
 findings into a ledger at `output`. Fixing findings is the implementer's job; round count is the caller's.
 
-When `since` is passed (a **re-review**), read [re-review.md](re-review.md) before step 1 — it modifies
+When `evidence-pending` is passed, or `ledger` is preliminary, read [preliminary.md](preliminary.md)
+before step 1. When `since` is passed (a **re-review**), read [re-review.md](re-review.md) before step 1 — it modifies
 steps 1–4, 6, and 7. When `handoff` is passed (a work item **across repos**), read [repos.md](repos.md)
 before step 1 — it modifies steps 1–3, 6 and 7.
 
 ## Inputs
 
 - **`base`** (required unless `handoff` is passed): base ref; diff is `git diff <base>...HEAD`.
-- **`verification`** (required): path to `verify-change`'s report, stamped with `HEAD`.
+- **`verification`** (required): path to the verification report, stamped with `HEAD`: `verify-behavior`'s;
+  with `evidence-pending`, `check-change`'s, or across repos the `handoff` itself ([preliminary.md](preliminary.md)).
+- **`evidence-pending`** (optional): `yes` when runtime evidence at these pins is still being
+  collected; the ledger is then preliminary ([preliminary.md](preliminary.md)).
+- **`preliminary-coverage`** (required when `ledger` is preliminary): path of the preliminary pass's
+  coverage report, whose evidence-dependent items the reconcile settles.
 - **`since`** (optional): previous round's commit; triggers re-review ([re-review.md](re-review.md)).
 - **`ledger`** (optional; required with `since`): path to the previous round's addressed ledger.
 - **`round`** (optional, with `since`): caller's current round number; use it to label the summary.
@@ -166,5 +172,5 @@ Fix any script validation error and re-run until `ledger.mjs` writes and parses 
 Write or return the [coverage report](contracts.md#coverage-report) with Spec, Standards, Correctness
 and Security side by side. Include examined areas, gaps or skip reasons, and confirmed IDs and locations
 under each axis. Show which IDs share a rule and cause. Summarize each axis by count and worst severity.
-Label the initial summary round 0. Report revision, `Validator dispatches: <actual count>`, and stage durations, marking estimates
-and unavailable values. Then `done: <output>`.
+Label the initial summary round 0. Report revision, `Validator dispatches: <actual count>` on its own line,
+and stage durations, marking estimates and unavailable values. Then `done: <output>`.

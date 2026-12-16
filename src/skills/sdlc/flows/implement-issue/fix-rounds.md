@@ -6,14 +6,25 @@ Key `<run>/attempts.md` by round and reviewed heads. Record stage dispatch and r
 retries), axis decisions, validator dispatches, blocker origins with evidence, and closed and remaining
 IDs. Link each attempted correction's rule, cause and IDs to commits or failure reports, including
 cycles without review. Check counts and pins against trace, ledgers, markers and reports. Reuse pinned
-outputs, retry stale work in-cycle and count each dispatch once. At acceptance or stop report durations
-(measured, estimated or unavailable), dispatches, origins and completed cycles. Route independently.
+outputs, retry stale work in-cycle and count each dispatch once. Record each round's
+[schedule](#schedule) and worker limit. At acceptance or stop report durations (measured, estimated or
+unavailable), dispatches, origins and completed cycles. Route independently.
+
+## Schedule
+
+Both schedules must route alike. With two fresh workers at once (**overlapped**), run `review-change`
+beside `verify-behavior` with `evidence-pending: yes`, `verification=<run>/checks-<n>.md`,
+`output=<run>/review-change-<n>.pre.md`, `coverage=<run>/coverage-<n>.pre.md` and any cycle `since`,
+`ledger` and `round`, then reconcile after `verify-behavior`: `since` at the pinned HEAD, that `ledger`
+and coverage as `preliminary-coverage`, `verification=<run>/verification-<n>.md`.
+Otherwise (**serial**) review after `verify-behavior`. Only a reconciled or serial ledger routes. A
+moved pin, stale report or missing evidence discards the preliminary ledger for a repeat at current pins
+within the round; resume reuses it only at the current pin.
 
 ## Stale or missing checks
 
-Run combined `verify-change` in the verifier's checkout with `checks-report`, no evidence and fresh
-output. Reuse matching rows. Failed checks, tooling changes or incomplete mutation block with the
-report path. Otherwise use the repaired report for E2E.
+Run `check-change` in the verifier's checkout with `checks-report`, no evidence and fresh output. A
+report `rounds.mjs ready` withholds blocks with its path; otherwise it goes to `verify-behavior`.
 
 ## Incomplete round
 
@@ -42,7 +53,8 @@ Reserve the next number before editing with
    and build decisions within this cycle.
 3. Repeat steps 7–8 with approved spec, pinned SHA and reports. Pass the latest E2E report and
    artifacts as `previous-evidence` when available. Re-review with `since` at the last reviewed SHA,
-   `ledger=<run>/address-findings-<n>.md` and `round=<n>`. Without a prior ledger, review in full.
+   `ledger=<run>/address-findings-<n>.md` and `round=<n>`, on the round's [schedule](#schedule).
+   Without a prior ledger, review in full.
 
 ## Before cycle three
 
@@ -53,8 +65,7 @@ regressions of closed claims. Use the latest ledger and recorded failures when r
 Record each recurring blocker's root cause, why prior fixes failed, reassessed design, chosen correction,
 and regression cases in `attempts.md` before edits. Cite prior and current IDs or failed cases, owners
 and cycle-two pins. Record when none recur. Preserve approved decisions and stop if no correction
-can honor them. Reuse valid reassessments on resume, retaining prior
-records and the original budget. Pass the history to fix workers and the correction and cases to
+can honor them. Pass the history to fix workers and the correction and cases to
 build retries. Stop before editing if the evidence needed for reassessment is missing.
 
 At the cap, report route `blockers` with IDs and reasons, failed checks or cases, attempted corrections

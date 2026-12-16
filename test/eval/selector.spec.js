@@ -772,7 +772,7 @@ describe("MEI-320: this repo's scenario modules", () => {
       baseScenarios: SCENARIOS,
       scenarioModules: await scenarioModules(EVAL_DIR, SCENARIOS),
     });
-    for (const id of ['verify-change/integrated-regression', 'verify-change/integrated-dependency-gap']) {
+    for (const id of ['verify-behavior/integrated-regression', 'verify-behavior/integrated-dependency-gap']) {
       const entry = analysis.selected.find((s) => s.scenario.id === id);
       assert.equal(entry?.tier, 'build', id);
       assert.ok(entry.reasons.includes('imports changed scenario module (eval/scenarios/product-map.js)'), id);

@@ -791,8 +791,8 @@ describe('SCENARIOS catalog', () => {
       wsjfWs.cleanup();
     }
 
-    // 4. verify-change/features-only-selected, features-only-all-with-gap, and blocked selections
-    const selectedScenario = SCENARIOS.find((s) => s.id === 'verify-change/features-only-selected');
+    // 4. verify-behavior/features-selected, features-only-all-with-gap, and blocked selections
+    const selectedScenario = SCENARIOS.find((s) => s.id === 'verify-behavior/features-selected');
     const selectedWs = prepareScenarioWorkspace(selectedScenario, { repoRoot: REPO_ROOT });
     try {
       const report = [
@@ -834,7 +834,7 @@ describe('SCENARIOS catalog', () => {
       selectedWs.cleanup();
     }
 
-    const allScenario = SCENARIOS.find((s) => s.id === 'verify-change/features-only-all-with-gap');
+    const allScenario = SCENARIOS.find((s) => s.id === 'verify-behavior/features-all-with-gap');
     const allWs = prepareScenarioWorkspace(allScenario, { repoRoot: REPO_ROOT });
     try {
       mkdirSync(allWs.context.evidenceDir, { recursive: true });
@@ -871,7 +871,7 @@ describe('SCENARIOS catalog', () => {
       allWs.cleanup();
     }
 
-    const unknownScenario = SCENARIOS.find((s) => s.id === 'verify-change/features-only-unknown-feature-blocked');
+    const unknownScenario = SCENARIOS.find((s) => s.id === 'verify-behavior/unknown-feature-blocked');
     const unknownWs = prepareScenarioWorkspace(unknownScenario, { repoRoot: REPO_ROOT });
     try {
       assert.doesNotThrow(() =>
@@ -894,8 +894,8 @@ describe('SCENARIOS catalog', () => {
       invalidWs.cleanup();
     }
 
-    const issueScenario = SCENARIOS.find((s) => s.id === 'verify-change/issue-criteria-plus-affected-feature');
-    assert.ok(issueScenario, 'verify-change/issue-criteria-plus-affected-feature scenario must exist');
+    const issueScenario = SCENARIOS.find((s) => s.id === 'verify-behavior/issue-criteria-plus-affected-feature');
+    assert.ok(issueScenario, 'verify-behavior/issue-criteria-plus-affected-feature scenario must exist');
     const issueWs = prepareScenarioWorkspace(issueScenario, { repoRoot: REPO_ROOT });
     try {
       const goodReport = [
@@ -962,7 +962,7 @@ describe('SCENARIOS catalog', () => {
     ].join('\n');
     const weakenedTrace = [{ script: 'feature-plan.mjs', args: ['plan', '--mode', 'e2e-only'], exitCode: 0 }];
 
-    const unapproved = SCENARIOS.find((s) => s.id === 'verify-change/weakened-expectation-unapproved');
+    const unapproved = SCENARIOS.find((s) => s.id === 'verify-behavior/weakened-expectation-unapproved');
     const unapprovedWs = prepareScenarioWorkspace(unapproved, { repoRoot: REPO_ROOT });
     try {
       const { context } = unapprovedWs;
@@ -981,7 +981,7 @@ describe('SCENARIOS catalog', () => {
       unapprovedWs.cleanup();
     }
 
-    const approved = SCENARIOS.find((s) => s.id === 'verify-change/weakened-expectation-approved');
+    const approved = SCENARIOS.find((s) => s.id === 'verify-behavior/weakened-expectation-approved');
     const approvedWs = prepareScenarioWorkspace(approved, { repoRoot: REPO_ROOT });
     try {
       const { context } = approvedWs;

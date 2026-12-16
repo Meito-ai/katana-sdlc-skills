@@ -1,7 +1,7 @@
 # Integrated run (`handoff`)
 
 Verify one work item across repos: the combined product at exactly the revisions a build handoff names,
-on a worker that may hold its checkouts at other paths. The mode is `e2e-only`. `checkout` is the home
+on a worker that may hold its checkouts at other paths. It runs with `criteria` and no `checks-report`. `checkout` is the home
 repo detached at the handoff's map candidate, or any home checkout when the handoff has no `## Map`.
 `participants` holds one line per repo at its handed-off revision, as
 `node <skill-dir>/scripts/handoff.mjs resolve --handoff <handoff> --workspace <bindings>` prints them

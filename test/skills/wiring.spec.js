@@ -760,7 +760,7 @@ describe('setup-katana-skills table, moved paths and transitive picks', () => {
   test('MEI-314 AC1: repair-pr installs alone with the assessment, build, verification, review and refresh skills, and visual-pr on GitHub', () => {
     const known = new Set(SKILLS_BY_NAME.keys());
     const graph = parsePickGraph(skillsMd, known);
-    const alone = ['assess-pr', 'build-issue', 'issue-tracker', 'open-pr', 'repair-pr', 'review-change', 'verify-change'];
+    const alone = ['assess-pr', 'build-issue', 'check-change', 'issue-tracker', 'open-pr', 'repair-pr', 'review-change', 'verify-behavior'];
     assert.deepEqual([...transitivePicks(graph, 'repair-pr')].sort(), alone);
     assert.deepEqual([...transitivePicks(parsePickGraph(skillsMd, known, { github: true }), 'repair-pr')].sort(), [...alone, 'visual-pr'].sort());
     assert.deepEqual([...transitivePicks(graph, 'assess-pr')], ['assess-pr'], 'the atomic assessment installs on its own');
@@ -992,8 +992,8 @@ describe('verification pack setup wiring', () => {
     ]);
   });
 
-  test('AC9: create-verification-map is an optional pick that brings verify-change and is brought by no other pick', () => {
-    assert.ok(transitivePicks(graph, 'create-verification-map').has('verify-change'));
+  test('AC9: create-verification-map is an optional pick that brings verify-behavior and is brought by no other pick', () => {
+    assert.ok(transitivePicks(graph, 'create-verification-map').has('verify-behavior'));
     const forcing = [...known].filter(
       (name) => name !== 'create-verification-map' && transitivePicks(graph, name).has('create-verification-map'),
     );

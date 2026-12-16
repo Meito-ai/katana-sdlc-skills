@@ -13,6 +13,7 @@ const COPIED_FILES = [
   'lifecycle.md',
   'moves.md',
   'pack-contract.md',
+  'verification-report.md',
   'restate.md',
   'scripts/check-pack-index.mjs',
   'significance.md',

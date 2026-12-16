@@ -10,8 +10,10 @@ Read this in step 1. Every skill comes from `Meito-ai/katana-sdlc-skills` at `sr
 | `outcome-framing` | `sdlc/atomic/outcome-framing` | none: invoked on demand or by `build-up-spec` | always |
 | `issue-tracker` | `sdlc/adapters/issue-tracker` | the tracker line, and where the tracker lines live | always |
 | `wsjf` | `sdlc/atomic/wsjf` | the default comparison scope the calling flows read | always |
-| `verify-change` | `sdlc/atomic/verify-change` | the checks, e2e and mutation lines it reads from the block | always |
-| `maintain-verification-map` | `sdlc/atomic/maintain-verification-map` | none: it reads the verification line, or takes the pack and its scope from its caller; needs `verify-change` | always |
+| `check-change` | `sdlc/atomic/check-change` | the checks, e2e and mutation lines | always |
+| `verify-behavior` | `sdlc/atomic/verify-behavior` | the verification and e2e lines | always |
+| `verify-change` | `sdlc/atomic/verify-change` | none; needs `check-change` and `verify-behavior` | always |
+| `maintain-verification-map` | `sdlc/atomic/maintain-verification-map` | none: it reads the verification line, or takes the pack and its scope from its caller; needs `verify-behavior` | always |
 | `review-change` | `sdlc/atomic/review-change` | none: it takes the standards, ADR and verification pack paths as inputs from its caller | always |
 | `address-findings` | `sdlc/atomic/address-findings` | none: its caller passes the ledger, checks, standards and ADRs; reads `review-change`'s ledger | always |
 | `check-ready` | `sdlc/atomic/check-ready` | none: its caller passes the item, PRD, blockers and, for a bug, its decisions, notes and reproduction | always |
@@ -31,9 +33,9 @@ Read this in step 1. Every skill comes from `Meito-ai/katana-sdlc-skills` at `sr
 | `slice-spec` | `sdlc/flows/slice-spec` | the knowledge base line, and the verification line when set; needs `survey-area`, `draft-slices`, `draft-spec`, `wsjf` and `issue-tracker`, and `resolve-workspace` in a factory repo; offers `tech-design` | always |
 | `bug-intake` | `sdlc/flows/bug-intake` | the knowledge base and backlog lines, and the verification line when set; needs `survey-area`, `reproduce-bug`, `draft-spec`, `wsjf`, `check-ready` and `issue-tracker`, and `resolve-workspace` in a factory repo; uses `build-up-spec` when installed | always |
 | `intake` | `sdlc/flows/intake` | the knowledge base and backlog lines, and the verification line when set; needs `survey-area`, `check-ready`, `triage-request`, `issue-tracker`, `resolve-workspace` in a factory repo, and the flows it hands off to: `bug-intake`, `build-up-spec`, `slice-spec` and `implement-issue` | always |
-| `implement-issue` | `sdlc/flows/implement-issue` | the knowledge base, checks, e2e, mutation, formal model and verification lines; needs `check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`, `open-pr`, `repair-pr` and `issue-tracker`, `resolve-workspace` in a factory repo and `visual-pr` on GitHub; uses `bare-clone-workflow` when installed | always |
+| `implement-issue` | `sdlc/flows/implement-issue` | the knowledge base, checks, e2e, mutation, formal model and verification lines; needs `check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `check-change`, `verify-behavior`, `review-change`, `address-findings`, `open-pr`, `repair-pr` and `issue-tracker`, `resolve-workspace` in a factory repo and `visual-pr` on GitHub; uses `bare-clone-workflow` when installed | always |
 | `repair-pr` | `sdlc/flows/repair-pr` | none: it reads the code host through `gh` or `glab` | always |
-| `create-verification-map` | `sdlc/flows/create-verification-map` | none: a user-run flow that writes the verification line itself, only once the user approves the proved pack; needs `verify-change`, and `resolve-workspace` in a factory repo; offered beside `implement-issue` and `verify-change`, never brought by another pick | always; recommended when the repo has something to run and no `Verification:` pack; run from a factory repo, it records one product map for its child repos in the factory repo |
+| `create-verification-map` | `sdlc/flows/create-verification-map` | none: a user-run flow that writes the verification line itself, only once the user approves the proved pack; needs `verify-behavior`, and `resolve-workspace` in a factory repo; offered beside `implement-issue` and `verify-behavior`, never brought by another pick | always; recommended when the repo has something to run and no `Verification:` pack; run from a factory repo, it records one product map for its child repos in the factory repo |
 | `paas-pulumi-infra-setup` | `paas/paas-pulumi-infra-setup` | none: a one-time, user-run scaffold that writes its own pointer line when run | always |
 | `setup-factory-repo` | `setup-factory-repo` | none: a user-run skill that writes the factory repo's `AGENTS.md` block and its own `apm.yml` entries | `AGENTS.md` has a `<!-- factory-repo:start -->` block; anywhere else it is installed user-scope (`apm install -g`), since its first run starts from the folder holding the repos |
 | `clone-code-repos` | `clone-code-repos` | none: the factory repo's `AGENTS.md` already tells a newcomer to run it | `AGENTS.md` has a `<!-- factory-repo:start -->` block |
@@ -45,9 +47,9 @@ Picking `build-up-spec` also picks `tech-design`, `triage-tech-design`, `draft-d
 `slice-spec`. Picking `slice-spec` also picks `tech-design`, `survey-area`, `draft-slices`, `draft-spec` and `wsjf`.
 Picking `bug-intake` also picks `survey-area`, `reproduce-bug`, `draft-spec`, `wsjf` and `check-ready`. Picking `intake` also picks `survey-area`, `check-ready`, `triage-request`, `bug-intake`, `build-up-spec`,
 `slice-spec` and `implement-issue`, and so what those pick. Picking `implement-issue` also picks `check-ready`, `triage-tech-design`,
-`draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`, `open-pr` and `repair-pr`. Picking `repair-pr` also picks `assess-pr`, `build-issue`, `verify-change`, `review-change` and `open-pr`. Picking `maintain-verification-map` also picks `verify-change`. Picking
+`draft-design`, `build-issue`, `check-change`, `verify-behavior`, `review-change`, `address-findings`, `open-pr` and `repair-pr`. Picking `repair-pr` also picks `assess-pr`, `build-issue`, `check-change`, `verify-behavior`, `review-change` and `open-pr`. Picking `verify-change` also picks `check-change` and `verify-behavior`. Picking `maintain-verification-map` also picks `verify-behavior`. Picking
 `draft-spec` also picks `draft-design`; picking `address-findings` or `open-pr`
-also picks `review-change`. On GitHub, picking `open-pr`, `implement-issue` or `repair-pr` also picks `visual-pr`. On GitHub: `origin` or a factory repo's linked repo `remote` is there. Picking `create-verification-map` also picks `verify-change`. Picking any of `build-up-spec`, `slice-spec`, `bug-intake`, `intake`,
+also picks `review-change`. On GitHub, picking `open-pr`, `implement-issue` or `repair-pr` also picks `visual-pr`. On GitHub: `origin` or a factory repo's linked repo `remote` is there. Picking `create-verification-map` also picks `verify-behavior`. Picking any of `build-up-spec`, `slice-spec`, `bug-intake`, `intake`,
 `implement-issue` and `repair-pr` also picks `issue-tracker`. In a factory repo, picking any of `intake`, `build-up-spec`, `bug-intake`,
 `tech-design`, `slice-spec`, `implement-issue` and `create-verification-map` also picks `resolve-workspace`. A skill that a picked skill needs stays picked: when the
 user unselects one, name the skill that needs it.
@@ -61,8 +63,8 @@ forms. Each is the same pin to apm:
 2. `git: https://github.com/Meito-ai/katana-sdlc-skills` (or the shorthand
    `git: Meito-ai/katana-sdlc-skills`) with `path: src/skills/<path>` and `ref: <ref>`. This is what
    `apm install <skill>@katana` writes.
-3. The plain string `Meito-ai/katana-sdlc-skills/src/skills/<path>#<ref>`. This is what a one-line
-   `apm install "Meito-ai/katana-sdlc-skills/src/skills/<path>#<ref>"` writes.
+3. The plain string `Meito-ai/katana-sdlc-skills/src/skills/<path>#<ref>`, which a one-line
+   `apm install` of that string writes.
 
 ## Writing entries
 
@@ -77,6 +79,3 @@ such entry, write form 2 with the full URL, at the ref the user gives.
 - **Remove** an unselected skill with `apm uninstall Meito-ai/katana-sdlc-skills/src/skills/<path>`,
   using the `<path>` its entry pins, an old one included. That one identifier removes the entry in any of
   the three forms, and the skill's deployed copy with it.
-
-An entry pinned to a semver range (`ref: "^0.2.0"`, as setups before the marketplace wrote) needs apm
->= 0.16 to resolve; the upgrade replaces the range with setup's ref.

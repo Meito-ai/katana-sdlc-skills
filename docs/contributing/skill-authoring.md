@@ -72,14 +72,19 @@ lifecycle check. Triage applies the rows to find open design questions and `draf
 `## Artifact lifecycle` table; each is installed on its own, and the same spec keeps both copies
 identical.
 
-`verify-change`, `build-issue` and `maintain-verification-map` each ship the same `pack-contract.md`
+`verify-behavior`, `build-issue` and `maintain-verification-map` each ship the same `pack-contract.md`
 and `scripts/check-pack-index.mjs`: the verification pack's layout and its deterministic index checker.
 The verifier reads and drives the pack, the build writes feature files and index rows into it, and the
 audit repairs it, so all three must agree on one shape. Each is installed on its own, and the same spec
 keeps the copies identical: edit the contract or checker in one, copy it to the other two.
-`create-verification-map` carries no copy: it requires `verify-change`, so it links that skill's
+`create-verification-map` carries no copy: it requires `verify-behavior`, so it links that skill's
 contract and runs its checker in place. `maintain-verification-map` keeps its copy because its own
 `audit-plan.mjs` imports the checker's parser.
+
+`check-change` and `verify-behavior` each ship the same `verification-report.md`: the one report format
+both write and every reader (the handoff script, routing, `review-change`, `open-pr`) parses. The
+implementer's checks and the verifier's evidence must land in one shape, and each skill is installed on
+its own; the same spec keeps the two copies identical. `verify-change` keeps no copy: it delegates to both.
 
 `setup-factory-repo`, `clone-code-repos`, `setup-katana-skills` and `resolve-workspace` each ship the same
 `scripts/inventory.mjs`: the team-folder scan and the factory repo's `## Other Repos` reader, in both
@@ -136,7 +141,7 @@ kind metadata:
 - **Atomic skills remain model-invoked (omit `disable-model-invocation`).** Audited against Claude Code:
   setting `disable-model-invocation: true` blocks the model from invoking a skill via the `Skill` tool
   and instructs it not to replicate the workflow by other means, which breaks higher-order flows that
-  call atomic helpers. Both standalone atomic skills (`review-change`, `verify-change`, `visual-pr`,
+  call atomic helpers. Both standalone atomic skills (`review-change`, `verify-behavior`, `visual-pr`,
   `wsjf`, `outcome-framing`) and flow/orchestrator helpers therefore stay model-invoked, alongside the
   tracker adapter (`issue-tracker`) and local git utilities (`bare-clone-workflow`, `branch-shutdown`).
 - **User-invoked entry points** that must never auto-trigger on casual conversation (`intake`,
@@ -157,10 +162,10 @@ An atomic (headless) skill:
   wants the result written to disk.
 - **Requires a file or directory port only when earned by the 4-condition rule.** Declare a **required**
   file or directory port in `## Outputs` only when at least one of these four conditions holds:
-  1. **Binary or multi-file external-tool outputs** (e.g., `verify-change` E2E `evidence/` directory,
+  1. **Binary or multi-file external-tool outputs** (e.g., `verify-behavior` E2E `evidence/` directory,
      formal `model/` files and checker outputs).
   2. **Script-enforced state machines or CLI file handoffs** (e.g., `review-change` / `address-findings`
-     tamper-checked ledgers, `verify-change` commit-stamped report, `open-pr` / `visual-pr` PR body).
+     tamper-checked ledgers, `check-change` commit-stamped report, `open-pr` / `visual-pr` PR body).
   3. **Cross-session resume or parallel multi-agent fan-out** (e.g., review round ledgers and reviewed
      commit SHAs surviving session restarts, shared exploration notes across parallel workers).
   4. **Oversized payloads** that would bloat chat context or shell arguments (e.g., full epic PRDs,

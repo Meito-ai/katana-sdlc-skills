@@ -36,7 +36,7 @@ const realpath = (path) => {
 const unpipe = (cell) => cell.replaceAll('\\|', '|');
 const pipe = (value) => value.replaceAll('|', '\\|');
 
-/** The fields of a verify-change report the handoff needs. */
+/** The fields of a check-change report the handoff needs. */
 export function parseReport(markdown) {
   const normalized = markdown.replaceAll('\r\n', '\n');
   const [header, ...sections] = normalized.split(/^## /m);
@@ -256,7 +256,7 @@ const hasCommit = (path, sha) => {
 /**
  * Maps a handoff onto this worker: each repo's local path from `bindings`, every handed-off revision
  * present there, and each changed repo's recorded commands equal to the ones this worker finds for it.
- * Returns `participants` lines for verify-change and the map's home checkout. A target this worker
+ * Returns `participants` lines for verify-behavior and the map's home checkout. A target this worker
  * lacks rejects the handoff; an unavailable dependency is only listed, so its journeys become gaps.
  */
 export function resolveHandoff(handoff, bindings) {

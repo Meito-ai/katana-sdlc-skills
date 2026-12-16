@@ -21,7 +21,7 @@ user agreed to: a local skill a katana skill replaces, and apm's generated outpu
 own `SKILL.md` already says stays out of the block.
 
 [skills.md](skills.md) lists the skills this setup manages, their paths, the wiring each needs, and the
-skills a pick brings with it. Read it before step 1.
+skills a pick brings with it.
 
 Some skills, and a factory repo, bring a branch of their own to every step. Read each file when its condition holds, and take
 its part of each step with the step:
@@ -148,7 +148,7 @@ subsection for exactly the chosen skills that have one in [agents-block.md](agen
   `/intake <request>` (route any request), `/implement-issue <issue>` (or ask the agent to pick one up)
   and `/repair-pr <PR URL>` (monitor a published PR; `implement-issue` starts it).
 - No pack yet ([agents-block.md](agents-block.md)): run `/create-verification-map` when installed; else, with
-  `verify-change` installed, show the `apm.yml` entry that adds it. Setup never runs it.
+  `verify-behavior` installed, show the `apm.yml` entry that adds it. Setup never runs it.
 - What the branch files add to the report.
 - A rerun adds or removes skills, moves entries to setup's ref and rewrites the block (edit outside the
   markers); `/setup-katana-skills tracker` changes the tracker settings alone.

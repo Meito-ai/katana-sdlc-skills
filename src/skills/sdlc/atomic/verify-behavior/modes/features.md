@@ -1,4 +1,4 @@
-# Ticketless Feature Run (`mode=features-only`)
+# Ticketless Feature Run (`features`)
 
 Exercise selected verification pack features against the running product without ticket criteria
 and without running scripted checks or mutation testing.

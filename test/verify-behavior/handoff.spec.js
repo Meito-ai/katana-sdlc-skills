@@ -9,8 +9,8 @@ import test from 'node:test';
 import { FIXTURE_PRODUCT_FILES, driveFixtureSelection, renderFeaturesOnlyReport } from '../helpers/verification-fixture.js';
 
 const atomic = new URL('../../src/skills/sdlc/atomic/', import.meta.url);
-const featurePlan = fileURLToPath(new URL('verify-change/scripts/feature-plan.mjs', atomic));
-const checkPackIndex = fileURLToPath(new URL('verify-change/scripts/check-pack-index.mjs', atomic));
+const featurePlan = fileURLToPath(new URL('verify-behavior/scripts/feature-plan.mjs', atomic));
+const checkPackIndex = fileURLToPath(new URL('verify-behavior/scripts/check-pack-index.mjs', atomic));
 const ledgerScript = fileURLToPath(new URL('review-change/scripts/ledger.mjs', atomic));
 const evidenceRisk = fileURLToPath(new URL('open-pr/scripts/evidence-risk.mjs', atomic));
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -62,7 +62,7 @@ test('an independent verifier consumes a transferred check report and verifies t
 
   const checkPlan = join(dirname(verifier), 'check-plan.mjs');
   const ledger = join(dirname(verifier), 'ledger.mjs');
-  copyFileSync(fileURLToPath(new URL('verify-change/scripts/check-plan.mjs', atomic)), checkPlan);
+  copyFileSync(fileURLToPath(new URL('check-change/scripts/check-plan.mjs', atomic)), checkPlan);
   copyFileSync(fileURLToPath(new URL('review-change/scripts/ledger.mjs', atomic)), ledger);
   assert.equal(git(verifier, 'rev-parse', 'HEAD'), sha);
   assert.equal(git(verifier, 'status', '--porcelain'), '');

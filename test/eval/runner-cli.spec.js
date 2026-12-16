@@ -163,11 +163,11 @@ describe('eval CLI', () => {
     assert.ok(sharedHarness.length > 0, 'shared harness edits select the representative smoke suite');
 
     const oneSkill = selectScenariosForChangedFiles(SCENARIOS, [
-      'src/skills/sdlc/atomic/verify-change/scripts/check-pack-index.mjs',
+      'src/skills/sdlc/atomic/verify-behavior/scripts/check-pack-index.mjs',
       'README.md',
     ]);
     assert.ok(oneSkill.length > 0);
-    assert.ok(oneSkill.every((s) => s.skill === 'verify-change' || (s.skills ?? []).includes('verify-change')));
+    assert.ok(oneSkill.every((s) => s.dependencies.some((dep) => dep.startsWith('src/skills/sdlc/atomic/verify-behavior'))));
 
     const fixtureOnly = selectScenariosForChangedFiles(SCENARIOS, [
       'test/skills/fixtures/published-markdown/escaped-issue.md',
@@ -253,7 +253,7 @@ describe('eval CLI', () => {
     });
     assert.equal(uncommittedCode, 0);
     assert.match(withUncommitted, /wsjf\/rank-and-block-cli/);
-    assert.match(withUncommitted, /verify-change\/features-only-selected/);
+    assert.match(withUncommitted, /verify-change\/features-only-invalid-mode-blocked/);
 
     let errOut = '';
     const badRefCode = await main(['--changed-since', 'nonexistent-ref-xyz', '--list'], {
@@ -438,10 +438,10 @@ describe('per-scenario environment and timeout', () => {
 
   test('the scenarios that drive authenticated journeys get the fixture token; the missing-token scenario does not', () => {
     const env = (id) => SCENARIOS.find((s) => s.id === id)?.env ?? {};
-    for (const id of ['reproduce-bug/verification-map-journey-confirmed', 'verify-change/issue-criteria-plus-affected-feature']) {
+    for (const id of ['reproduce-bug/verification-map-journey-confirmed', 'verify-behavior/issue-criteria-plus-affected-feature']) {
       assert.ok(env(id).ORDERS_API_TOKEN, `${id} needs ORDERS_API_TOKEN for its authenticated journey`);
     }
-    assert.equal(env('verify-change/features-only-all-with-gap').ORDERS_API_TOKEN, undefined, 'the gap scenario tests a missing token');
+    assert.equal(env('verify-behavior/features-all-with-gap').ORDERS_API_TOKEN, undefined, 'the gap scenario tests a missing token');
   });
 
   test('the cross-repo review, which fans out per-repo reviewers and validators, gets a longer timeout', () => {

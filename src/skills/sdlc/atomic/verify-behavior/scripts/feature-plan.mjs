@@ -2,7 +2,7 @@
 
 // Deterministic preflight, pack resolution, feature selection, affected-journey detection,
 // recheck planning, participant pinning for a product map, integrated plans from a build handoff
-// across repos, and post-run cleanliness checks for `verify-change`.
+// across repos, and post-run cleanliness checks for `verify-behavior`.
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { accessSync, constants, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';

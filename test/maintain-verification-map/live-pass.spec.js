@@ -27,9 +27,9 @@ describe('maintain-verification-map: live pass and report', () => {
     assert.match(live, /driven again with steps that match the current source: passing only then makes it drift, not a regression/);
   });
 
-  test('the recheck is a full verify-change run whose plan pins the candidate', () => {
+  test('the recheck is a full verify-behavior run whose plan pins the candidate', () => {
     const repair = step('7. Repair on a candidate');
-    assert.match(repair, /Recheck live: run `verify-change` again in full as in step 5, from the worktree/);
+    assert.match(repair, /Recheck live: run `verify-behavior` again in full as in step 5, from the worktree/);
     assert.match(repair, /Its `plan` pins the candidate SHA/);
   });
 
