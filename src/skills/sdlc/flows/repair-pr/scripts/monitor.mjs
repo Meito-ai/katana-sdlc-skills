@@ -276,7 +276,10 @@ function start(run, { origin, session, now }, input) {
     if (same && origin === 'handoff') {
       // An automatic handoff never grants a fresh budget: the ended run stands.
       writeRecord(run, previous);
-      return summary(previous, now, { role: 'observer', entry: 'ended', session });
+      const notMonitored = members
+        .filter((member) => member.url && !previous.members.some((known) => known.url === member.url))
+        .map((member) => ({ url: member.url, command: retry(member.url) }));
+      return summary(previous, now, { role: 'observer', entry: 'ended', session, notMonitored });
     }
     let startedAt = now;
     if (origin === 'handoff') {
@@ -622,6 +625,56 @@ function status(run, { session, now }) {
 }
 
 // ---------------------------------------------------------------------------------------------------------
+// Publication and the run folder
+// ---------------------------------------------------------------------------------------------------------
+
+/** Records a URL as soon as publication yields it; the first one fixes the publication time. */
+function published(run, { now, urls }) {
+  if (!urls?.length) throw new Refusal('malformed', 'published needs --url');
+  return locked(run, () => {
+    const path = join(folderOf(run), 'published.json');
+    let record = { publishedAt: iso(now), urls: [] };
+    if (existsSync(path)) {
+      try {
+        record = JSON.parse(readFileSync(path, 'utf8'));
+      } catch (error) {
+        throw new Refusal('untrusted', `published.json cannot be read: ${error.message}`);
+      }
+      parseTime(record.publishedAt, 'publishedAt');
+    }
+    for (const url of urls) if (!record.urls.includes(url)) record.urls.push(url);
+    writeFileSync(path, `${JSON.stringify(record, null, 2)}\n`);
+    return { status: 'recorded', ...record };
+  });
+}
+
+function git(cwd, args) {
+  try {
+    return execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The branch-scoped run folder of `branch`: `<git-dir>/katana/<branch>/` of the worktree checked out on
+ * it, the folder implement-issue keeps its rounds in, or the common git dir's when no worktree is on it.
+ */
+function folder({ branch, cwd }) {
+  if (!branch) throw new Refusal('malformed', 'folder needs --branch');
+  const list = git(cwd, ['worktree', 'list', '--porcelain']);
+  if (list === null) throw new Refusal('missing', `${cwd} is not inside a git repository`);
+  const worktree = list.split(/\n\n+/).map((block) => ({
+    path: /^worktree (.+)$/m.exec(block)?.[1],
+    branch: /^branch refs\/heads\/(.+)$/m.exec(block)?.[1],
+  })).find((entry) => entry.branch === branch);
+  const gitDir = worktree
+    ? git(worktree.path, ['rev-parse', '--path-format=absolute', '--git-dir'])
+    : git(cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
+  return { status: 'found', run: join(gitDir, 'katana', branch), worktree: worktree?.path ?? null };
+}
+
+// ---------------------------------------------------------------------------------------------------------
 // CLI
 // ---------------------------------------------------------------------------------------------------------
 
@@ -644,12 +697,17 @@ async function main() {
       throw new Refusal('malformed', `stdin is not JSON: ${error.message}`);
     }
   };
-  if (!run && command !== 'folder') throw new Error(USAGE);
+  if (command === 'folder') return folder({ branch: options.branch, cwd: options.cwd ?? process.cwd() });
+  if (!run) throw new Error(USAGE);
   switch (command) {
+    case 'published':
+      return published(run, { now, urls: options.url });
     case 'start':
       return start(run, { origin: options.origin, session, now }, (await readInput()) ?? {});
     case 'observe':
       return observe(run, { session, now }, await readInput());
+    case 'beat':
+      return asWriter(run, session, now, () => {});
     case 'reserve-cycle':
       return reserveCycle(run, { session, now, reason: options.reason, urls: options.url });
     case 'status':

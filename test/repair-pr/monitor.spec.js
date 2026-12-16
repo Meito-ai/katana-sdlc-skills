@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
@@ -362,5 +362,196 @@ describe('repair-pr monitoring helper: the handoff (AC10, AC11, AC14)', () => {
     assert.equal(row(report, SHOP).outcome, 'unverified');
     assert.equal(row(report, SHOP).next.command, `/repair-pr ${SHOP}`);
     assert.equal(report.combined.result, 'incomplete');
+  });
+});
+
+describe('repair-pr monitoring helper: resuming, joining and fresh budgets (AC9, AC12, AC13)', () => {
+  test('a resume after an interruption keeps the deadline, the used cycles and the retired PRs', (t) => {
+    const run = runFolder(t);
+    monitor('start', run, { now: at(1), session: 's1', input: linkedHandoff(), args: ['--origin', 'handoff'] });
+    monitor('reserve-cycle', run, { now: at(2), session: 's1', args: ['--reason', 'fix lint', '--url', SHOP] });
+    pass(t, run, 3, [{ url: SHOP, head: SHOP_HEAD, verdict: 'pending' }, { url: CART, head: CART_HEAD, state: 'merged', verdict: 'stopped' }]);
+
+    // s1 stops beating; after its lease a new session takes the same run over.
+    const resumed = monitor('start', run, { now: at(10), session: 's2', input: { members: [{ url: SHOP, verified: PUSHED }] }, args: ['--origin', 'explicit'] });
+    assert.equal(resumed.code, 0, resumed.stderr);
+    assert.equal(resumed.json.entry, 'resumed');
+    assert.equal(resumed.json.role, 'writer');
+    assert.equal(resumed.json.run, 1);
+    assert.equal(resumed.json.deadline, at(30));
+    assert.deepEqual(resumed.json.cycles, { used: 1, limit: 3 });
+    assert.equal(row(resumed.json, CART).status, 'merged', 'a retired PR is not taken up again');
+    assert.equal(row(resumed.json, SHOP).expected, SHOP_HEAD, 'the recorded progress governs, not the new request');
+
+    const stale = monitor('observe', run, { now: at(11), session: 's1', input: [{ url: SHOP, verdict: 'clean', head: SHOP_HEAD }] });
+    assert.equal(stale.code, 1);
+    assert.equal(stale.json.status, 'not-writer', 'the interrupted session writes nothing more');
+  });
+
+  test('a writer that beats keeps the run through a long step; one that stops beating loses it after its lease', (t) => {
+    const run = runFolder(t);
+    monitor('start', run, { now: at(1), session: 's1', input: handoff(), args: ['--origin', 'handoff'] });
+    assert.equal(monitor('beat', run, { now: at(3.5), session: 's1' }).code, 0);
+    assert.equal(monitor('start', run, { now: at(6), session: 's2', input: handoff(), args: ['--origin', 'handoff'] }).json.role, 'observer');
+    assert.equal(monitor('start', run, { now: at(6.6), session: 's2', input: handoff(), args: ['--origin', 'handoff'] }).json.role, 'writer');
+  });
+
+  test('a duplicate handoff or a second request during an active run joins it as an observer: one writer', (t) => {
+    const run = runFolder(t);
+    monitor('start', run, { now: at(1), session: 's1', input: handoff(), args: ['--origin', 'handoff'] });
+    pass(t, run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'pending' }]);
+    for (const [session, origin] of [['s2', 'handoff'], ['s3', 'explicit']]) {
+      const joined = monitor('start', run, { now: at(3), session, input: handoff(), args: ['--origin', origin] });
+      assert.equal(joined.code, 0, joined.stderr);
+      assert.equal(joined.json.role, 'observer');
+      assert.equal(joined.json.entry, 'joined');
+      assert.equal(joined.json.writer, 's1');
+      assert.equal(joined.json.run, 1);
+      const write = monitor('observe', run, { now: at(3), session, input: [{ url: SHOP, verdict: 'clean', head: SHOP_HEAD }] });
+      assert.equal(write.json.status, 'not-writer');
+      assert.equal(monitor('reserve-cycle', run, { now: at(3), session, args: ['--reason', 'x'] }).json.status, 'not-writer');
+      const view = handoffReport(run, 3, session);
+      assert.equal(view.role, 'observer');
+      assert.equal(view.status, 'active', 'an observer\'s report ends nothing');
+    }
+    assert.equal(readdirSync(join(run, 'repair-pr')).filter((name) => name.endsWith('.json')).length, 1);
+    assert.equal(pass(t, run, 4, [{ url: SHOP, head: SHOP_HEAD, verdict: 'pending' }]).writer, 's1');
+  });
+
+  test('two invocations at the same moment make one run with one writer', async (t) => {
+    const run = runFolder(t);
+    const { spawn } = await import('node:child_process');
+    const startOne = (session) => new Promise((resolve) => {
+      const child = spawn(process.execPath, [MONITOR, 'start', run, '--now', at(1), '--session', session, '--origin', 'handoff']);
+      let out = '';
+      child.stdout.on('data', (chunk) => { out += chunk; });
+      child.on('close', () => resolve(JSON.parse(out)));
+      child.stdin.end(JSON.stringify(handoff()));
+    });
+    const results = await Promise.all(['s1', 's2', 's3', 's4'].map(startOne));
+    assert.equal(results.filter((result) => result.role === 'writer').length, 1);
+    assert.ok(results.every((result) => result.run === 1));
+  });
+
+  test('an explicit request after a completed, stopped or expired run starts a fresh budget and keeps the history', (t) => {
+    for (const ending of ['completed', 'stopped', 'expired']) {
+      const run = runFolder(t);
+      monitor('start', run, { now: at(1), session: 's1', input: handoff(), args: ['--origin', 'handoff'] });
+      monitor('reserve-cycle', run, { now: at(2), session: 's1', args: ['--reason', 'fix lint', '--url', SHOP] });
+      if (ending === 'completed') {
+        pass(t, run, 2, [{ url: SHOP, head: SHOP_HEAD }]);
+        pass(t, run, 4, [{ url: SHOP, head: SHOP_HEAD }]);
+      } else if (ending === 'stopped') {
+        handoffReport(run, 3);
+      }
+      // An expired run whose session vanished is ended by the next invocation.
+      const fresh = monitor('start', run, { now: at(60), session: 's2', input: { members: [{ url: SHOP, verified: SHOP_HEAD }] }, args: ['--origin', 'explicit'] });
+      assert.equal(fresh.code, 0, fresh.stderr);
+      assert.equal(fresh.json.entry, 'fresh', ending);
+      assert.equal(fresh.json.run, 2, ending);
+      assert.equal(fresh.json.startedAt, at(60), ending);
+      assert.equal(fresh.json.deadline, at(90), ending);
+      assert.deepEqual(fresh.json.cycles, { used: 0, limit: 3 }, ending);
+      const names = readdirSync(join(run, 'repair-pr')).filter((name) => name.endsWith('.json')).sort();
+      assert.deepEqual(names, ['run-1.json', 'run-2.json'], `${ending}: the earlier run stays apart`);
+    }
+  });
+
+  test('an automatic handoff after a run ended never grants a fresh budget', (t) => {
+    const run = runFolder(t);
+    monitor('start', run, { now: at(1), session: 's1', input: handoff(), args: ['--origin', 'handoff'] });
+    handoffReport(run, 3);
+    const again = monitor('start', run, { now: at(5), session: 's2', input: handoff(), args: ['--origin', 'handoff'] });
+    assert.equal(again.code, 0, again.stderr);
+    assert.equal(again.json.entry, 'ended');
+    assert.equal(again.json.run, 1);
+    assert.equal(again.json.next.action, 'handoff');
+    assert.deepEqual(readdirSync(join(run, 'repair-pr')).filter((name) => name.endsWith('.json')), ['run-1.json']);
+  });
+
+  test('a PR first handed off after its run ended is named with the command that monitors it', (t) => {
+    const run = runFolder(t);
+    monitor('start', run, { now: at(1), session: 's1', input: handoff(), args: ['--origin', 'handoff'] });
+    handoffReport(run, 3);
+    const again = monitor('start', run, { now: at(5), session: 's2', input: linkedHandoff(), args: ['--origin', 'handoff'] });
+    assert.deepEqual(again.json.notMonitored, [{ url: CART, command: `/repair-pr ${CART}` }]);
+  });
+
+  test('a record that does not add up is never used', (t) => {
+    const run = runFolder(t);
+    monitor('start', run, { now: at(1), session: 's1', input: handoff(), args: ['--origin', 'handoff'] });
+    const path = join(run, 'repair-pr', 'run-1.json');
+    const record = JSON.parse(readFileSync(path, 'utf8'));
+    writeFileSync(path, JSON.stringify({ ...record, deadline: at(300) }));
+    const result = monitor('start', run, { now: at(2), session: 's2', input: handoff(), args: ['--origin', 'explicit'] });
+    assert.equal(result.code, 1);
+    assert.equal(result.json.status, 'untrusted');
+    assert.match(result.json.reason, /deadline/);
+  });
+});
+
+describe('repair-pr monitoring helper: publication and the handoff from implement-issue (AC2, AC3)', () => {
+  test('the first publication time is kept as later PRs of the item appear', (t) => {
+    const run = runFolder(t);
+    const first = monitor('published', run, { now: at(0), args: ['--url', SHOP] });
+    assert.equal(first.code, 0, first.stderr);
+    const second = monitor('published', run, { now: at(6), args: ['--url', CART] });
+    assert.equal(second.json.publishedAt, T0);
+    assert.deepEqual(second.json.urls, [SHOP, CART]);
+    const started = monitor('start', run, { now: at(7), session: 's1', input: linkedHandoff({ publishedAt: at(6) }), args: ['--origin', 'handoff'] });
+    assert.equal(started.json.startedAt, T0, 'the clock starts at the first publication');
+  });
+
+  test('a partial publication hands off the known URLs and names the unfinished step with the command that resumes it', (t) => {
+    const run = runFolder(t);
+    const partial = linkedHandoff({
+      members: [
+        { repo: 'acme/shop', url: SHOP, checkout: '/work/shop', base: 'main', branch: 'feat-latency', verified: SHOP_HEAD },
+        { repo: 'acme/cart', checkout: '/work/cart', base: 'main', branch: 'feat-latency' },
+      ],
+      unfinished: { step: 'open-pr for acme/cart', reason: 'glab mr create failed: 403 Forbidden' },
+    });
+    const started = monitor('start', run, { now: at(1), session: 's1', input: partial, args: ['--origin', 'handoff'] });
+    assert.equal(started.code, 0, started.stderr);
+    assert.deepEqual(started.json.members.map((m) => [m.url, m.status]), [[SHOP, 'watching'], [null, 'unpublished']]);
+    const report = handoffReport(run, 2);
+    const cart = report.members[1];
+    assert.equal(cart.outcome, 'unpublished');
+    assert.match(cart.next.blocker, /open-pr for acme\/cart: glab mr create failed: 403 Forbidden/);
+    assert.equal(cart.next.command, '/implement-issue SHOP-9');
+    assert.deepEqual(report.unfinished, { step: 'open-pr for acme/cart', reason: 'glab mr create failed: 403 Forbidden' });
+  });
+
+  test('a resumed publication joins the same run and adds the PR it opened, without a fresh budget', (t) => {
+    const run = runFolder(t);
+    const partial = linkedHandoff({
+      members: [
+        { repo: 'acme/shop', url: SHOP, verified: SHOP_HEAD },
+        { repo: 'acme/cart' },
+      ],
+      unfinished: { step: 'open-pr for acme/cart', reason: 'network' },
+    });
+    monitor('start', run, { now: at(1), session: 's1', input: partial, args: ['--origin', 'handoff'] });
+    const joined = monitor('start', run, { now: at(9), session: 's2', input: linkedHandoff({ publishedAt: at(8) }), args: ['--origin', 'handoff'] });
+    assert.equal(joined.json.entry, 'resumed');
+    assert.equal(joined.json.deadline, at(30));
+    assert.deepEqual(joined.json.members.map((m) => [m.url, m.status]), [[SHOP, 'watching'], [CART, 'watching']]);
+    assert.equal(monitor('status', run, { now: at(9) }).json.members.length, 2);
+  });
+
+  test('the helper finds the run folder of the branch\'s own worktree, the one implement-issue uses', async (t) => {
+    const { execFileSync } = await import('node:child_process');
+    const root = runFolder(t);
+    const main = join(root, 'main');
+    const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    execFileSync('git', ['init', '-q', '-b', 'main', main]);
+    git(main, '-c', 'user.email=dev@example.test', '-c', 'user.name=dev', 'commit', '-q', '--allow-empty', '-m', 'init');
+    git(main, 'worktree', 'add', '-q', '-b', 'feat-latency', join(root, 'feat-latency'));
+    const own = join(git(join(root, 'feat-latency'), 'rev-parse', '--path-format=absolute', '--git-dir'), 'katana', 'feat-latency');
+    const found = monitor('folder', '', { args: ['--branch', 'feat-latency', '--cwd', main] });
+    assert.equal(found.code, 0, found.stderr);
+    assert.equal(found.json.run, own);
+    const elsewhere = monitor('folder', '', { args: ['--branch', 'feat-other', '--cwd', main] });
+    assert.equal(elsewhere.json.run, join(git(main, 'rev-parse', '--path-format=absolute', '--git-common-dir'), 'katana', 'feat-other'));
   });
 });
