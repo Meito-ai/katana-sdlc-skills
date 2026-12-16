@@ -75,6 +75,27 @@ test('re-review selects only outstanding claims across the three replay rounds',
   assert.equal(selectedCount, 11);
 });
 
+test('partial confirmation preserves each related location and the separate blocking claim', () => {
+  const base = FINDINGS[0];
+  const confirmed = [
+    { ...base, id: 'F1', location: 'src/position.mjs:2', evidence: 'AC2: position substitutes for stable ID.' },
+    { ...base, id: 'F2', location: 'src/grouped.mjs:7', evidence: 'AC2: group position substitutes for stable ID.' },
+    { ...base, id: 'F3', axis: 'Standards', location: 'src/preview.mjs:1', evidence: 'Standards require JSDoc on exports.' },
+  ];
+  // A sibling candidate about preview lookup was rejected. Its independent documentation finding remains.
+  const first = parseLedger(renderLedger(confirmed));
+  assert.deepEqual(first, confirmed);
+  const addressed = first.map((finding) => finding.id === 'F3' ? finding
+    : { ...finding, status: 'fixed', reason: 'abcdef1 looks up stable IDs' });
+  const settled = addressed.map((finding) => finding.id === 'F3' ? finding
+    : { ...finding, verdict: 'closed', round: 2 });
+  assert.equal(checkLedgerChange(first, addressed, 'implementer').ok, true);
+  assert.equal(checkLedgerChange(addressed, settled, 'review').ok, true);
+  const second = parseLedger(renderLedger(settled));
+  assert.deepEqual(second.filter((finding) => finding.verdict === 'open'), [confirmed[2]]);
+  assert.equal(computeOutcome(second), 'revision needed');
+});
+
 describe('renderLedger / parseLedger', () => {
   test('AC13: parsing a rendered ledger returns the same findings', () => {
     const markdown = renderLedger(FINDINGS);

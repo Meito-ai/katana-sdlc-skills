@@ -265,10 +265,12 @@ in the original spec, refine it separately with `/tech-design <id>`, or resolve 
 4. **Verify independently.** A fresh-context verifier reuses clean results for that commit, exercises
    applicable end-to-end scenarios (holding the change to the base verification map unless an approved
    source authorizes a change, and saving readable artifacts outside the checkout), reviews the spec,
-   standards, correctness and security, and checks affected contracts across repositories. Fixes get a
-   new committed handoff and recheck. After design approval no implementation choice goes back to a person: the
-   implementer decides any choice the spec left open by the nearest settled rule, and the PR lists it. The flow saves its progress across sessions and stops before the
-   PR if a blocker remains after three fix cycles.
+   standards, correctness and security, and records coverage and gaps for each axis. Reviewers look
+   for every instance of a confirmed cause in the reviewed change, and the implementer fixes and
+   tests related findings together in each owning repo. Routine choices follow the nearest settled
+   rule and appear in the PR. A blocker that recurs after two cycles requires a recorded design
+   reassessment before cycle three. The flow resumes from saved progress and stops before publication
+   if a blocker remains after three cycles.
 5. **Open the PR.** The PR carries evidence for the final commit and opens ready for review. It
    names any required scenarios or contracts that could not be checked, and opens as a draft whenever
    a required evidence gap remains. On GitHub, `visual-pr` adds a visual summary stamped with the
@@ -369,8 +371,8 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 
 ### Review and publish
 
-- **[`review-change`](./src/skills/sdlc/atomic/review-change)** <!-- stamp: 45c415589a56 --> [Atomic](./docs/atomic-skills.md#review-change) · Reviews the diff, or every diff of a work item across repos, from several angles, holding it to the verification pack when passed, and writes a findings ledger that names each finding's repo across repos.
-- **[`address-findings`](./src/skills/sdlc/atomic/address-findings)** <!-- stamp: 7417759a2fec --> [Atomic](./docs/atomic-skills.md#address-findings) · Fixes or answers each open finding, deciding an unsettled choice by the nearest settled rule and escalating only a fix it cannot make, one owning repo at a time across repos, and returns an updated ledger.
+- **[`review-change`](./src/skills/sdlc/atomic/review-change)** <!-- stamp: f88eaab7be85 --> [Atomic](./docs/atomic-skills.md#review-change) · Reports what each review axis examined and where coverage is missing. Searches the reviewed diffs for related defects and records each independently confirmed occurrence in the ledger.
+- **[`address-findings`](./src/skills/sdlc/atomic/address-findings)** <!-- stamp: ecd2b877c9aa --> [Atomic](./docs/atomic-skills.md#address-findings) · Tests and commits related fixes together in each owning repo, reuses committed progress on retry, and records a fix, answer or escalation for each open finding.
 - **[`open-pr`](./src/skills/sdlc/atomic/open-pr)** <!-- stamp: 7941ddcee6fc --> [Atomic](./docs/atomic-skills.md#open-pr) · Opens or updates a pull or merge request from any repo's worktree, linking a work item's sibling PRs, or writes just the description. A refresh keeps the PR's review status and writes only after confirming the PR, its open state, the expected head and the time left.
 - **[`visual-pr`](./src/skills/sdlc/atomic/visual-pr)** <!-- stamp: c571667f5025 --> [Atomic](./docs/atomic-skills.md#visual-pr) · Adds a visual summary stamped with the branch head to a GitHub PR or a local file, from any repo's worktree.
 - **[`repair-pr`](./src/skills/sdlc/flows/repair-pr)** <!-- stamp: 9aa0d1ea6e54 --> Flow · Monitors a PR or merge request and its linked PRs for one bounded run. `implement-issue` starts it right after publication, and you can start it with `/repair-pr <URL>`, a PR number or the current branch. A run lasts 30 minutes and allows three repair cycles, which observation never uses. It reports success only from an assessment taken after two quiet minutes. It retires merged and closed PRs, pauses on someone else's push, and resumes or joins an interrupted run with a single writer. It reconstructs the change's scope when Katana did not open the PR. It changes no branch, PR, review status or item, and hands back each PR's outcome, evidence and the exact command to continue.
@@ -394,7 +396,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 <!-- stats:start -->
 
 **34** published skills, including **19** atomic skills.
-**1246** offline tests passed in the full suite.
+**1249** offline tests passed in the full suite.
 
 **Evaluation inventory** · **108** mandatory scenarios (**103** across **20** atomic skills + **5** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
 

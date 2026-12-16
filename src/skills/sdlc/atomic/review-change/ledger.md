@@ -33,3 +33,8 @@ once written.
 
 Ownership: implementer owns `Status` and `Reason` (blank in round 1, copied verbatim in re-reviews);
 reviewer owns `Verdict` and `Round`.
+
+Use one block per independently confirmed claim. Related blocks cite the same violated rule and cause
+in `Evidence`, with their own locations and supporting observations. A coherent fix can put the same
+commit in several `Reason` fields. Existing single-ID commits and ledgers without grouped evidence
+remain valid.

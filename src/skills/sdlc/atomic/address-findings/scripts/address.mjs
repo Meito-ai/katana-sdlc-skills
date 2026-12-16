@@ -136,6 +136,28 @@ export function checkRevisions(markdown, repo, checkout) {
   return { ok: problems.length === 0, problems };
 }
 
+/** Candidate fix commits from this cycle only. The caller checks that they still fix HEAD. */
+function committedProgress(markdown, repo, checkout, start) {
+  const ids = new Set(owned(parseBlocks(markdown), repo)
+    .filter((block) => block.fields.get('Verdict') === 'open').map((block) => block.id));
+  if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(start)) throw new Error('--start needs a full commit SHA');
+  try {
+    execFileSync('git', ['-C', checkout, 'merge-base', '--is-ancestor', start, 'HEAD'], { stdio: 'ignore' });
+  } catch {
+    throw new Error('cycle start is not in checkout history');
+  }
+  const output = execFileSync('git', ['-C', checkout, 'log', '--first-parent', '-z',
+    '--format=%H%x00%(trailers:key=Finding,valueonly,separator=%x2c)', `${start}..HEAD`], { encoding: 'utf8' });
+  const fields = output.split('\0');
+  const commits = new Map();
+  for (let i = 0; i + 1 < fields.length; i += 2) {
+    for (const id of fields[i + 1].split(',').map((value) => value.trim())) {
+      if (ids.has(id) && !commits.has(id)) commits.set(id, fields[i]);
+    }
+  }
+  return Object.fromEntries(commits);
+}
+
 /**
  * The ledger with each update written into its finding's Status and Reason. `updates` is a list of
  * `{ id, status, reason }`. Throws, naming the finding, unless every open finding got exactly one valid
@@ -200,6 +222,8 @@ const USAGE = `Usage:
   address.mjs validate --ledger <ledger.md> [--repo <name> --checkout <path>]
       fail, naming the finding, unless the ledger parses; with --repo, also unless the checkout holds
       the revision each open finding of that repo was reviewed at
+  address.mjs progress --ledger <ledger.md> --start <sha> [--repo <name> --checkout <path>]
+      return the latest commit with a Finding trailer for each open ID in this repo and cycle
   address.mjs apply --ledger <ledger.md> --output <ledger.md> [--repo <name>] [--settled F2,F5] < updates.json
       read the updates as JSON on stdin; write the ledger with each update's Status and Reason set;
       fail unless every open finding (of --repo, on a ledger across repos) has one, and unless each
@@ -217,6 +241,11 @@ function parseOptions(args) {
 export async function main(argv) {
   const [command, ...rest] = argv;
   const options = parseOptions(rest);
+  if (command === 'progress') {
+    if (!options.ledger || !options.start) throw new Error(USAGE);
+    const markdown = await readFile(options.ledger, 'utf8');
+    return JSON.stringify(committedProgress(markdown, options.repo, options.checkout ?? '.', options.start));
+  }
   if (command === 'validate') {
     if (!options.ledger) throw new Error(USAGE);
     const markdown = await readFile(options.ledger, 'utf8');

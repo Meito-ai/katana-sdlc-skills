@@ -503,7 +503,7 @@ describe('MEI-284: offline positive and negative grader tests for new atomic ski
     });
 
     withScenarioWorkspace('journey/build-verify-review-address-pr', (scenario, ws) => {
-      assert.equal(ws.steps.length, 6);
+      assert.equal(ws.steps.length, 12);
       assert.throws(() => scenario.verify({ steps: [{}, {}, {}], externalOps: [], context: ws.context }));
     });
   });

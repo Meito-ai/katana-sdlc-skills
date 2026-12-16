@@ -26,14 +26,15 @@ HEAD: inspect that evidence and coverage, but do not inspect an empty diff again
 
 ## 3. Review
 
-Give each reviewer the existing findings (ID, location, summary — never `Status` or `Reason`) plus:
+Give each reviewer prior ID, repo when named, location, summary and evidence. Omit `Status` and `Reason`.
 
 - **Scope**: inspect `git diff <since>..HEAD` and the ledger; open earlier code only as needed to judge a
   changed line. Skip untouched lines already reviewed.
 - **Each finding once**: report new defects and independently confirmed regressions of closed findings.
   Settle existing open findings by ID.
-- **Name the class**: report the defect *class* and every instance in `since..HEAD` in one finding so the
-  implementer fixes the class in one round.
+- **Name the class**: for a discovered cause, search all of `since..HEAD` and return one claim per
+  instance. Reuse the earlier rule and cause wording where it still applies. Name related prior IDs
+  in the evidence, even when the new claim is at a different location or replaces a closed claim.
 
 ## 4. Validate
 

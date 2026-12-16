@@ -8,27 +8,26 @@ metadata:
 
 # Implement issue
 
-Take one **issue** (fetched or pasted in `draft-spec`'s template) to an open PR. Its seams are the testing
-seams; its criteria define done. Atomic katana skills execute each step; this flow owns tracker I/O, branch
-setup, gates, and fix rounds.
+Take a fetched or pasted issue to an open PR, using its test seams and criteria. This flow owns tracker
+I/O, branch setup, gates and fix rounds. Atomic skills execute the steps.
 
 ## Requirements
 
 - **`check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`,
-  `open-pr`, `repair-pr`**, and **`issue-tracker`** (operations named in bold; resolve adapter before first call; when
-  unreachable, issue arrives and design leaves as text). Verify each is deployed
-  (`.claude/skills/<name>/` or `.agents/skills/<name>/`) before step 1; if missing, stop and name it with
-  `/setup-katana-skills`.
-- **In a factory repo** (its `AGENTS.md` carries the `<!-- factory-repo:start -->` marker): `resolve-workspace`,
-  checked the same way. Without the marker the run needs no resolver.
-- **On GitHub** (a PR's `origin` there, map PR included): `visual-pr`, which `open-pr` needs, checked the same way.
+  `open-pr`, `repair-pr`**, and **`issue-tracker`**. Resolve the adapter before bold tracker operations.
+  Offline, take the issue and return the design as text.
+- **In a factory repo** (`<!-- factory-repo:start -->` in `AGENTS.md`): `resolve-workspace`.
+  Without the marker the run needs no resolver.
+- **On GitHub** (map PR included): `visual-pr` for `open-pr`.
 - **When installed:** `bare-clone-workflow`.
+
+Before step 1, check required skills in `.claude/skills/<name>/` or `.agents/skills/<name>/`; stop on
+missing skills and name them with `/setup-katana-skills`.
 
 ## Bindings & routing
 
-Pass session inputs inline (issue, PRD, criteria, blockers, approved design, settled
-`decisions` as `<question> -> <answer> (<who answered>)` lines). Use the [Run folder](#run-folder) `<run>`
-only for durable ports.
+Pass issue, PRD, criteria, blockers, design and `decisions` inline. Decisions use
+`<question> -> <answer> (<who answered>)` lines. Use the [run folder](#run-folder) for durable ports.
 
 Shared values when present: `base`, `checks` (`Checks:`), `verification-map` (`Verification:`), `adrs`
 (accepted ADRs, plus branch-proposed ADRs for review/address), `standards` (`AGENTS.md`/`CLAUDE.md` +
@@ -42,12 +41,11 @@ skills, stop only at [the design gate](design-gate.md), asking per [interview.md
 
 ## 1. Read input
 
-- **Issue** (id/URL): **Fetch an item** (state title, read labels, comments, parent, blockers) + **Epic PRD**
-  if under an epic. Pasted text needs no tracker.
+- **Issue** (id/URL): **Fetch an item**, state title, read labels, comments, parent, blockers and **Epic PRD**.
 - **Epic**: follow [epics.md](epics.md).
 - **Free text**: change description.
 
-Mark as **bug** if it carries `Severity:` or a `bug` label.
+`Severity:` or the `bug` label marks a bug.
 
 ## 2. Check ready
 
@@ -73,9 +71,8 @@ branch). If current branch belongs to this issue (carries key or user confirms) 
 - **Plain clone**: require clean tree (else stop naming dirty files), then `git switch -c <branch> <base>`
   from up-to-date `base`.
 
-Carry uncommitted katana-block edits into the new worktree (step 4 commits them). Branch name per
-`AGENTS.md`/`CLAUDE.md`, else `<prefix>-<key>-<slug>` (`fix` for bugs, `tech`, `doc`, else `feat`;
-lowercase key unless **PR link** parses it from branch name).
+Carry katana-block edits into the new worktree for step 4. Branch per `AGENTS.md`/`CLAUDE.md` or
+`<prefix>-<key>-<slug>` (`fix` for bugs, `tech`, `doc`, else `feat`; lowercase key unless **PR link** parses it).
 
 ## 4. Repo facts
 
@@ -88,10 +85,9 @@ read implementation commands via `node <skill-dir>/scripts/repo-facts.mjs read` 
 
 ## 5. Settle design
 
-Read the approved design in the issue and PRD (resolved choices, model answers, `## Proposed ADRs`)
-and restore settled answers to `decisions` with their source. On every pickup or resume, recheck
-interfaces, test seams and decisions against current code and accepted ADRs; keep valid ones and bring
-only new or conflicting choices back to the Engineer.
+Recover approved choices, model answers and `## Proposed ADRs` from the issue and PRD. Restore
+`decisions` with their sources. On pickup or resume, check interfaces, seams and decisions against
+current code and ADRs. Bring new or conflicting choices to the Engineer.
 
 Run `triage-tech-design` with `item` including labels, `level` (`epic` for epic-as-issue), `prd`,
 `adrs`, `adr-conventions` (if repo keeps ADRs), `label-map` and `decisions`. Stop on either skill's `blocked`.
@@ -123,23 +119,22 @@ configured), `base`, `decisions` and `output=<run>/build-0.md`:
 
 ## 7. Hand off the commit
 
-Number the initial verification 0 and fix cycles 1–3. The implementer calls `verify-change` with
+Number initial verification 0 and fix cycles 1–3. Call `verify-change` with
 `base`, `checks-report=<run>/build-<n>.md` when available, `output=<run>/checks-<n>.md` and, with
 `E2E:` configured, `criteria` and `evidence=<run>/build-evidence-<n>/`: the scenarios the change adds or
 edits and those of changed skills run before review; regression-only scenarios wait for the epic-end
 run or the user's request. Require passing scripted checks and any configured mutation run complete. A
 `fail` row reruns step 6 with `verification` set to that report, per
 [eval failures](fix-rounds.md#eval-failures); a budget block is a `gap` row naming the plan's estimate.
-Show the clean HEAD's full SHA and checks before dispatch; a fix with no new commit reuses the
-previous report.
+Show clean HEAD's full SHA and checks before dispatch. Reuse the report if HEAD stayed put.
 
 ## 8. Verify independently
 
-Read round state with `node <skill-dir>/scripts/rounds.mjs status <run>`. Start round 0 via `node <skill-dir>/scripts/rounds.mjs begin <run> 0 <sha>` before
-dispatch; resume an active round from its valid outputs. Dispatch a fresh-context verifier
-(none available: stop and report) with the base and clean HEAD SHAs, approved issue/PRD, criteria,
-standards and caller-owned reports. It confirms the pinned checkout and reuses the scripted results, or
-the [fallback](fix-rounds.md#stale-or-missing-checks) for missing or stale ones.
+Read state via `node <skill-dir>/scripts/rounds.mjs status <run>`. Before dispatch, run
+`node <skill-dir>/scripts/rounds.mjs begin <run> 0 <sha>` or resume valid outputs. Pass a fresh-context
+verifier base and clean HEAD SHAs, approved issue/PRD, criteria, standards and reports. It checks the
+pin and reuses scripted results or [repairs missing or stale ones](fix-rounds.md#stale-or-missing-checks).
+Stop if no independent verifier is available.
 
 1. Run `verify-change` with `mode=e2e-only`, `base`, `criteria`, `approvals` (approved issue,
    PRD and ADRs), `checks-report`, `previous-evidence=<run>/checks-<n>.md` when it holds evidence, `verification-map`
@@ -155,7 +150,7 @@ the [fallback](fix-rounds.md#stale-or-missing-checks) for missing or stale ones.
    checks, failed mutation runs, any `fail` row in `## Evidence` (criterion or mapped `Feature:`
    case), contract failures, or open Important or decision-needed findings start a
    [fix cycle](fix-rounds.md#fix-within-a-cycle) if budget remains. After three cycles, stop before
-   publishing and report open findings, prior attempts and the latest commit. If checks fail before
+   publishing per [the terminal report](fix-rounds.md#before-cycle-three). If checks fail before
    review, use the [incomplete-round branch](fix-rounds.md#incomplete-round).
 
 ## 9. Open PR
@@ -182,6 +177,5 @@ step. With no URL, start no run: report the blocker (failed step, reason), remed
 
 ## Run folder
 
-`<run>` = `<git-dir>/katana/<branch>/` (`git rev-parse --path-format=absolute --git-dir`), created with
-`mkdir -p` before the first disk port: outside the working tree, removed with a
-bare worktree or by `branch-shutdown` in plain clones.
+Create `<run>` at `<git-dir>/katana/<branch>/` before writing ports. Resolve `<git-dir>` with
+`git rev-parse --path-format=absolute --git-dir`. Worktree removal or `branch-shutdown` cleans it up.
