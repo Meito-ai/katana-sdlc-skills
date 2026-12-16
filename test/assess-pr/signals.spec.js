@@ -119,6 +119,18 @@ describe('assess-pr signals', () => {
     assert.deepEqual(result.feedback.stale.map(({ id }) => id).sort(), ['issue-comment-5', 'review-comment-3', 'review-comment-4']);
   });
 
+  test('F2: unpinned feedback is dated by instant, whatever UTC offset the head commit carries', () => {
+    const result = signals(snapshot({
+      head: { ref: 'feat-latency', sha: HEAD, committedAt: '2026-12-16T12:00:00.000+02:00' },
+      feedback: [
+        feedback('note-after', { revision: null, createdAt: '2026-12-16T10:30:00.000Z' }),
+        feedback('note-before', { revision: null, body: 'Other.', createdAt: '2026-12-16T09:30:00.000Z' }),
+      ],
+    }), HEAD);
+    assert.deepEqual(result.feedback.bot.map(({ id }) => id), ['note-after']);
+    assert.deepEqual(result.feedback.stale.map(({ id }) => id), ['note-before']);
+  });
+
   test('a malformed snapshot is named, field by field', () => {
     assert.deepEqual(validateSnapshot([]), ['not a JSON object']);
     const problems = validateSnapshot(snapshot({ format: 'other', checks: { status: 'maybe', items: [] }, feedback: [{ id: 'x', author: { type: 'robot' } }] }));

@@ -97,14 +97,20 @@ function sortFeedback(items, head, headCommittedAt) {
   const stale = [];
   const duplicates = [];
   const seen = new Map();
-  const ordered = [...items].sort((a, b) => String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? '')));
+  // Hosts give timestamps with differing UTC offsets: compare instants, never strings.
+  const at = (value) => {
+    const time = Date.parse(value ?? '');
+    return Number.isNaN(time) ? null : time;
+  };
+  const headTime = at(headCommittedAt);
+  const ordered = [...items].sort((a, b) => (at(a.createdAt) ?? 0) - (at(b.createdAt) ?? 0));
   for (const item of ordered) {
     const id = String(item.id);
     let why = null;
     if (item.resolved === true) why = 'resolved';
     else if (item.outdated === true) why = 'outdated';
     else if (item.revision && !sameRevision(item.revision, head)) why = `raised on ${item.revision}`;
-    else if (!item.revision && headCommittedAt && item.createdAt && item.createdAt < headCommittedAt) {
+    else if (!item.revision && headTime !== null && at(item.createdAt) !== null && at(item.createdAt) < headTime) {
       why = `raised before ${head} was committed`;
     }
     if (why) {
