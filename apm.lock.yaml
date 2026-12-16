@@ -39,14 +39,14 @@ dependencies:
   - .claude/skills/assess-pr/snapshot.md
   deployed_file_hashes:
     .agents/skills/assess-pr/SKILL.md: sha256:8ef1d4b036425bbcc237f74c660d748a86f69058cd5eea69c1921c2661f59ed2
-    .agents/skills/assess-pr/scripts/signals.mjs: sha256:dc5a873081240421e0ad2f22e4bed2814e5414f928525c02a57b09696389b284
-    .agents/skills/assess-pr/snapshot.md: sha256:13debf9f28134dc502ed6b8987f26d55ae5dad460cfb2e4aa64fc4fcd368820b
+    .agents/skills/assess-pr/scripts/signals.mjs: sha256:3f5e7afb7e308e337dbb3bdc2c010fb61cf7367ef43be805329b3455c64cde90
+    .agents/skills/assess-pr/snapshot.md: sha256:4c5993683bf917c61e2bdd0c1ba285b7e23d5d897495eebce0a4e37b1e441ae1
     .claude/skills/assess-pr/SKILL.md: sha256:8ef1d4b036425bbcc237f74c660d748a86f69058cd5eea69c1921c2661f59ed2
-    .claude/skills/assess-pr/scripts/signals.mjs: sha256:dc5a873081240421e0ad2f22e4bed2814e5414f928525c02a57b09696389b284
-    .claude/skills/assess-pr/snapshot.md: sha256:13debf9f28134dc502ed6b8987f26d55ae5dad460cfb2e4aa64fc4fcd368820b
+    .claude/skills/assess-pr/scripts/signals.mjs: sha256:3f5e7afb7e308e337dbb3bdc2c010fb61cf7367ef43be805329b3455c64cde90
+    .claude/skills/assess-pr/snapshot.md: sha256:4c5993683bf917c61e2bdd0c1ba285b7e23d5d897495eebce0a4e37b1e441ae1
   source: local
   local_path: ./src/skills/sdlc/atomic/assess-pr
-  content_hash: sha256:825a0c2b67081d348f079d7da4ac20272c7eaedc0eaa9a991de51e30ed32df5e
+  content_hash: sha256:9285c96c387b6f2a99086308d511d6c206bdbdfafcc27d26584d4ad07f219dcd
   is_dev: true
 - repo_url: _local/bare-clone-workflow
   name: bare-clone-workflow
@@ -789,16 +789,16 @@ dependencies:
   - .claude/skills/repair-pr/scripts/snapshot.mjs
   deployed_file_hashes:
     .agents/skills/repair-pr/SKILL.md: sha256:c7ea1d2b1f06f49159aac14c08c1f9771ab5a8c91a857a5352b35377f70f20bc
-    .agents/skills/repair-pr/scripts/host.mjs: sha256:f405faa9ff2b62b2135c0911b36a94773a93690b9f31930f7eb3cd41ef7100d1
-    .agents/skills/repair-pr/scripts/select.mjs: sha256:13dbf5d3b2f91c349893c492ac1f79d006a71408c844295c8d99420f542966b6
-    .agents/skills/repair-pr/scripts/snapshot.mjs: sha256:169e7b5c107a0daa9705569412e888b77019f0181534dbe15bb55c18dbd0b3a0
+    .agents/skills/repair-pr/scripts/host.mjs: sha256:96fbad48a45f733484575aedcd28c17bdee94f3e7d8ae6869df193c4e779edab
+    .agents/skills/repair-pr/scripts/select.mjs: sha256:28a30cd0aa45421cbea0048eebeb9ff45348830c44b61aaef6ae21b58cc0ecf2
+    .agents/skills/repair-pr/scripts/snapshot.mjs: sha256:116e050523984b47b30c202b508a7ad2125b53afd5b219f59ce681175ad06302
     .claude/skills/repair-pr/SKILL.md: sha256:c7ea1d2b1f06f49159aac14c08c1f9771ab5a8c91a857a5352b35377f70f20bc
-    .claude/skills/repair-pr/scripts/host.mjs: sha256:f405faa9ff2b62b2135c0911b36a94773a93690b9f31930f7eb3cd41ef7100d1
-    .claude/skills/repair-pr/scripts/select.mjs: sha256:13dbf5d3b2f91c349893c492ac1f79d006a71408c844295c8d99420f542966b6
-    .claude/skills/repair-pr/scripts/snapshot.mjs: sha256:169e7b5c107a0daa9705569412e888b77019f0181534dbe15bb55c18dbd0b3a0
+    .claude/skills/repair-pr/scripts/host.mjs: sha256:96fbad48a45f733484575aedcd28c17bdee94f3e7d8ae6869df193c4e779edab
+    .claude/skills/repair-pr/scripts/select.mjs: sha256:28a30cd0aa45421cbea0048eebeb9ff45348830c44b61aaef6ae21b58cc0ecf2
+    .claude/skills/repair-pr/scripts/snapshot.mjs: sha256:116e050523984b47b30c202b508a7ad2125b53afd5b219f59ce681175ad06302
   source: local
   local_path: ./src/skills/sdlc/flows/repair-pr
-  content_hash: sha256:aed0677f1c2f23e17affd82766876190e72af20f70e2ffe5c4ca3fbc740c89be
+  content_hash: sha256:956749bca42ecd878ffcee5420cf12d9f750856ed8a9b67f5ca535c5353330c8
   is_dev: true
 - repo_url: _local/reproduce-bug
   name: reproduce-bug
@@ -1825,7 +1825,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/assess-pr
   active_owner: ./src/skills/sdlc/atomic/assess-pr
-  content_hash: sha256:dc5a873081240421e0ad2f22e4bed2814e5414f928525c02a57b09696389b284
+  content_hash: sha256:3f5e7afb7e308e337dbb3bdc2c010fb61cf7367ef43be805329b3455c64cde90
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/assess-pr/snapshot.md
@@ -1834,7 +1834,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/assess-pr
   active_owner: ./src/skills/sdlc/atomic/assess-pr
-  content_hash: sha256:13debf9f28134dc502ed6b8987f26d55ae5dad460cfb2e4aa64fc4fcd368820b
+  content_hash: sha256:4c5993683bf917c61e2bdd0c1ba285b7e23d5d897495eebce0a4e37b1e441ae1
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/bare-clone-workflow
@@ -3490,7 +3490,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/repair-pr
   active_owner: ./src/skills/sdlc/flows/repair-pr
-  content_hash: sha256:f405faa9ff2b62b2135c0911b36a94773a93690b9f31930f7eb3cd41ef7100d1
+  content_hash: sha256:96fbad48a45f733484575aedcd28c17bdee94f3e7d8ae6869df193c4e779edab
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/repair-pr/scripts/select.mjs
@@ -3499,7 +3499,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/repair-pr
   active_owner: ./src/skills/sdlc/flows/repair-pr
-  content_hash: sha256:13dbf5d3b2f91c349893c492ac1f79d006a71408c844295c8d99420f542966b6
+  content_hash: sha256:28a30cd0aa45421cbea0048eebeb9ff45348830c44b61aaef6ae21b58cc0ecf2
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/repair-pr/scripts/snapshot.mjs
@@ -3508,7 +3508,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/repair-pr
   active_owner: ./src/skills/sdlc/flows/repair-pr
-  content_hash: sha256:169e7b5c107a0daa9705569412e888b77019f0181534dbe15bb55c18dbd0b3a0
+  content_hash: sha256:116e050523984b47b30c202b508a7ad2125b53afd5b219f59ce681175ad06302
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/reproduce-bug
@@ -4426,7 +4426,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/assess-pr
   active_owner: ./src/skills/sdlc/atomic/assess-pr
-  content_hash: sha256:dc5a873081240421e0ad2f22e4bed2814e5414f928525c02a57b09696389b284
+  content_hash: sha256:3f5e7afb7e308e337dbb3bdc2c010fb61cf7367ef43be805329b3455c64cde90
 - kind: project-relative
   target: claude
   value: .claude/skills/assess-pr/snapshot.md
@@ -4435,7 +4435,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/assess-pr
   active_owner: ./src/skills/sdlc/atomic/assess-pr
-  content_hash: sha256:13debf9f28134dc502ed6b8987f26d55ae5dad460cfb2e4aa64fc4fcd368820b
+  content_hash: sha256:4c5993683bf917c61e2bdd0c1ba285b7e23d5d897495eebce0a4e37b1e441ae1
 - kind: project-relative
   target: claude
   value: .claude/skills/bare-clone-workflow
@@ -6091,7 +6091,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/repair-pr
   active_owner: ./src/skills/sdlc/flows/repair-pr
-  content_hash: sha256:f405faa9ff2b62b2135c0911b36a94773a93690b9f31930f7eb3cd41ef7100d1
+  content_hash: sha256:96fbad48a45f733484575aedcd28c17bdee94f3e7d8ae6869df193c4e779edab
 - kind: project-relative
   target: claude
   value: .claude/skills/repair-pr/scripts/select.mjs
@@ -6100,7 +6100,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/repair-pr
   active_owner: ./src/skills/sdlc/flows/repair-pr
-  content_hash: sha256:13dbf5d3b2f91c349893c492ac1f79d006a71408c844295c8d99420f542966b6
+  content_hash: sha256:28a30cd0aa45421cbea0048eebeb9ff45348830c44b61aaef6ae21b58cc0ecf2
 - kind: project-relative
   target: claude
   value: .claude/skills/repair-pr/scripts/snapshot.mjs
@@ -6109,7 +6109,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/repair-pr
   active_owner: ./src/skills/sdlc/flows/repair-pr
-  content_hash: sha256:169e7b5c107a0daa9705569412e888b77019f0181534dbe15bb55c18dbd0b3a0
+  content_hash: sha256:116e050523984b47b30c202b508a7ad2125b53afd5b219f59ce681175ad06302
 - kind: project-relative
   target: claude
   value: .claude/skills/reproduce-bug
