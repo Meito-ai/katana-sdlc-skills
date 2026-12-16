@@ -237,6 +237,13 @@ describe('the refresh guard', () => {
     assert.equal(missing.err, `refresh withheld: cannot read ${GH_URL}: gh is not installed`);
   });
 
+  test('withholds when the checkout is not a directory, saying so', () => {
+    const c = checkout();
+    const res = spawnSync(process.execPath, [script, '--checkout', join(c.root, 'missing'), '--pr', GH_URL, '--expected-head', c.head], { encoding: 'utf8', env: { ...ENV, PATH: HOSTS } });
+    assert.equal(res.status, 1);
+    assert.equal(res.stderr.trim(), `refresh withheld: checkout ${join(c.root, 'missing')} is not a directory`);
+  });
+
   test('refuses a call without the PR or a full expected head', () => {
     const c = checkout();
     assert.equal(guard(c, { args: ['--expected-head', c.head] }).status, 2);

@@ -14,6 +14,7 @@
 // exit 2 is a usage error.
 
 import { execFileSync } from 'node:child_process';
+import { statSync } from 'node:fs';
 import process from 'node:process';
 import { parseArgs } from 'node:util';
 
@@ -104,6 +105,7 @@ function check({ pr: url, 'expected-head': expected, deadline, settle = '10', ch
     if (Date.now() >= until) withhold(`deadline ${deadline} has passed`);
   }
 
+  if (!statSync(cwd, { throwIfNoEntry: false })?.isDirectory()) withhold(`checkout ${cwd} is not a directory`);
   const pr = target(url);
   if (!pr) withhold(`${url} is not a GitHub PR or GitLab merge request URL`);
   const origin = run('git', ['remote', 'get-url', 'origin'], cwd);
