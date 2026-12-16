@@ -21,7 +21,7 @@ setup, gates, and fix rounds.
   `/setup-katana-skills`.
 - **In a factory repo** (its `AGENTS.md` carries the `<!-- factory-repo:start -->` marker): `resolve-workspace`,
   checked the same way. Without the marker the run needs no resolver and runs as before.
-- **On GitHub** (a target's `origin` there): `visual-pr`, which `open-pr` needs, checked the same way.
+- **On GitHub** (a PR's `origin` there, map PR included): `visual-pr`, which `open-pr` needs, checked the same way.
 - **When installed:** `bare-clone-workflow`.
 
 (`build-issue` brings `tdd` + `diagnosing-bugs` and `draft-design` brings `codebase-design` via their own

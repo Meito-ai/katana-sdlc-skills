@@ -56,8 +56,8 @@ again.
 
 ## 4. Publish the PR set
 
-When any target's `origin` is on GitHub and `visual-pr` is not deployed, stop and name it before
-anything is pushed. Get the item's link text with **PR link**, once with closing `yes` and once with closing `no`, for the
+When the `origin` of any repo the set publishes (a target, or the home when the map changed) is on
+GitHub and `visual-pr` is not deployed, stop and name it before anything is pushed. Get the item's link text with **PR link**, once with closing `yes` and once with closing `no`, for the
 code host most targets use, and again for each target on another host, passed as its own
 `references`. When the map changed, add a home
 worktree outside every checkout on the branch `home-map close` named (`git -C <home> worktree add
