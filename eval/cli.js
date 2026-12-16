@@ -428,7 +428,10 @@ export async function main(
       };
       if (options.reportPath) writeReportFile(options.reportPath, skippedReport);
       if (options.json) stdout(`${JSON.stringify(skippedReport, null, 2)}\n`);
-      else stdout(`${reason}\n`);
+      else {
+        const listed = deferred.map((entry) => `- ${entry.scenarioId} — ${entry.reasons.join('; ')}\n`).join('');
+        stdout(`${reason}\n${listed}`);
+      }
       return 0;
     }
     stderr('No eval scenarios matched the given filters.\n');

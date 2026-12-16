@@ -331,7 +331,7 @@ describe('MEI-320: build-tier runs and deferred regressions', () => {
     assert.equal(parseCliArgs(['--regressions']).regressions, true);
   });
 
-  test('R3: a change with only regression-tier dependents skips the build run with exit 0 and names what it deferred', async (t) => {
+  test('R3, R10: a change with only regression-tier dependents skips the build run with exit 0 and lists what it deferred with reasons', async (t) => {
     const repoDir = mkdtempSync(join(tmpdir(), 'katana-eval-fixture-only-'));
     t.after(() => rmSync(repoDir, { recursive: true, force: true }));
     const [baseSha] = initTempGitRepo(repoDir, [
@@ -349,6 +349,10 @@ describe('MEI-320: build-tier runs and deferred regressions', () => {
     });
     assert.equal(code, 0);
     assert.match(sink.out, /No build-tier scenarios changed since .*\d+ regression scenario\(s\) deferred \(--regressions\)/);
+
+    const plan = capture();
+    await main(['--changed-since', baseSha, '--plan'], { repoRoot: repoDir, stdout: plan.stdout, stderr: () => {} });
+    assert.match(plan.out, /^- verify-change\/\S+ — shared dependency changed \(test\/helpers\/verification-fixture\.js/m);
   });
 });
 
