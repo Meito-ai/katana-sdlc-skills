@@ -46,7 +46,8 @@ one pick of it is complete for its host.
   publication order, `verified` the full head the round verified, `url` left out when that PR was not
   published; `unfinished`, when publication stopped partway, is `{step, reason}`. `verifiedTogether: true`
   means one round verified every member, so each result rests on every sibling at its `verified` head; a
-  member can instead name `restsOn: [{url, revision}]`. Skip step 1.
+  member can instead name `restsOn: [{url, revision}]`. Make the scratch folder (`mktemp -d`) and skip
+  the rest of step 1.
 
 `<skill-dir>` below is this skill's directory, and `monitor.mjs` is `<skill-dir>/scripts/monitor.mjs`.
 

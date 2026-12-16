@@ -706,6 +706,23 @@ describe('MEI-316 merging the actual base into the feature branch (AC5-AC8)', ()
     assert.equal(gitIn(work, 'rev-parse', 'HEAD'), head);
   });
 
+  test('F32: an ignored file or directory where the base adds the other, or the same name in another case, is refused', (t) => {
+    const file = repos(t, { feature: { '.gitignore': 'out\n' }, base: { 'out/app.js': 'x\n' } });
+    writeFileSync(join(file.work, 'out'), 'build log\n');
+    assert.equal(mergeBase('merge', file.work, file.snapshot).json.status, 'dirty');
+    assert.equal(readFileSync(join(file.work, 'out'), 'utf8'), 'build log\n');
+    const dir = repos(t, { feature: { '.gitignore': 'cache/\n' }, base: { cache: 'x\n' } });
+    mkdirSync(join(dir.work, 'cache'));
+    writeFileSync(join(dir.work, 'cache', 'data.bin'), 'local\n');
+    assert.deepEqual(mergeBase('merge', dir.work, dir.snapshot).json.paths, ['cache']);
+    assert.equal(readFileSync(join(dir.work, 'cache', 'data.bin'), 'utf8'), 'local\n');
+    const cased = repos(t, { feature: { '.gitignore': 'config.local\n' }, base: { 'Config.local': 'x\n' } });
+    gitIn(cased.work, 'config', 'core.ignorecase', 'true');
+    writeFileSync(join(cased.work, 'config.local'), 'mine\n');
+    assert.deepEqual(mergeBase('merge', cased.work, cased.snapshot).json.paths, ['Config.local']);
+    assert.equal(readFileSync(join(cased.work, 'config.local'), 'utf8'), 'mine\n');
+  });
+
   test('F25: a file the branch stopped tracking, ignored here, does not block a base it did not change', (t) => {
     const { work, snapshot } = repos(t, { feature: { '.gitignore': 'lock.txt\n' }, untrackOnFeature: ['lock.txt'], base: { 'src/other.txt': 'x\n' } });
     writeFileSync(join(work, 'lock.txt'), 'deps: local\n');

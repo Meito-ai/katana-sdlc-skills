@@ -113,9 +113,13 @@ function merge({ checkout, snapshot: snapshotPath, remote }) {
   // An ignored local file (a .env, a build output) that the base starts tracking would be overwritten.
   // Paths the base side added, changed or retyped since the fork (a rename counts as an addition; only a
   // deletion leaves the file alone), present here as ignored files: the merge would write over each one.
-  const ignored = new Set(lines(git(checkout, ['ls-files', '--others', '--ignored', '--exclude-standard']).out));
+  // A path collides with an ignored one when they are equal or one lies inside the other (a file where
+  // the base adds a directory, or the reverse), compared without case where the checkout ignores case.
+  const fold = git(checkout, ['config', '--bool', 'core.ignorecase'], { allowFail: true }).out === 'true' ? (path) => path.toLowerCase() : (path) => path;
+  const ignored = lines(git(checkout, ['ls-files', '--others', '--ignored', '--exclude-standard']).out).map(fold);
+  const collides = (path) => ignored.some((local) => local === path || local.startsWith(`${path}/`) || path.startsWith(`${local}/`));
   const fork = git(checkout, ['merge-base', before, baseSha]).out;
-  const incoming = lines(git(checkout, ['diff', '--name-only', '--no-renames', '--diff-filter=d', fork, baseSha]).out).filter((path) => ignored.has(path));
+  const incoming = lines(git(checkout, ['diff', '--name-only', '--no-renames', '--diff-filter=d', fork, baseSha]).out).filter((path) => collides(fold(path)));
   if (incoming.length > 0) {
     throw new Refusal('dirty', 'the base starts tracking paths that exist here as ignored local files, which the merge would overwrite', { paths: incoming });
   }

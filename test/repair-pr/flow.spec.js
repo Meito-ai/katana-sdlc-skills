@@ -176,6 +176,7 @@ describe('MEI-316 repair-pr repairs what the change caused, in bounded cycles', 
     assert.match(verify, /detached home worktree/, 'F26');
     assert.match(verify, /Without a `workspace`[^.]*a linked\s+set cannot be verified as one: close the cycle `stopped`, naming the missing workspace/, 'F20');
     assert.match(verify, /<scratch>\/home/, 'F29');
+    assert.match(read('repair-pr/SKILL.md'), /Make the scratch folder \(`mktemp -d`\) and skip the rest of step 1/, 'F31: the automatic handoff has a scratch folder too');
     assert.match(verify, /a rerun verification also reruns the review/, 'F14');
   });
 
