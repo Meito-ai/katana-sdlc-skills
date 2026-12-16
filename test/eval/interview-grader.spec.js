@@ -141,6 +141,17 @@ describe('interview grader: compact replies', () => {
     assert.throws(() => mapReply(ROUND_1, 'B'), /names no question/);
   });
 
+  test('splits a reply at each question number, keeping commas inside a custom answer', () => {
+    assert.deepEqual(mapReply(ROUND_1, 'Q3 B Q4 No').answers, { 3: 'B', 4: 'No' });
+    assert.deepEqual(mapReply(ROUND_1, 'Q3 Three cycles, but only on weekdays').answers, {
+      3: 'Three cycles, but only on weekdays',
+    });
+  });
+
+  test('flags a question answered twice in one reply instead of keeping the last', () => {
+    assert.throws(() => mapReply(ROUND_1, 'Q3 A, Q3 B'), /answers Q3 twice/);
+  });
+
   test('accepts an earlier open question addressed by number', () => {
     assert.deepEqual(mapReply(ROUND_2, 'Q4 Yes', { open: { 4: ROUND_1 } }).answers, { 4: 'Yes' });
   });

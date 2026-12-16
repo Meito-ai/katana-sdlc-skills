@@ -128,16 +128,23 @@ export function mapReply(roundText, reply, { open = {} } = {}) {
     if (q) earlier.set(q.n, q);
   }
   const answers = {};
-  for (const raw of String(reply).split(/[,\n;]+/)) {
-    const token = raw.trim();
-    if (!token) continue;
+  const explicit = new Set();
+  let yesToAll = false;
+  // A token starts at each question number or "Yes to all", so a custom answer keeps its commas.
+  const tokens = String(reply)
+    .split(/(?=\bQ\d+\b)|(?=\byes to all\b)/i)
+    .map((raw) => raw.trim().replace(/[\s,;]+$/, ''))
+    .filter(Boolean);
+  for (const token of tokens) {
     if (/^yes to all\.?$/i.test(token)) {
-      for (const q of asked.values()) if (!q.approval && !(q.n in answers)) answers[q.n] = q.recommendation;
+      yesToAll = true;
       continue;
     }
-    const m = token.match(/^Q(\d+)\s*[:.-]?\s+(.+)$/i);
+    const m = token.match(/^Q(\d+)\s*[:.-]?\s+(.+)$/is);
     assert.ok(m, `"${token}" names no question; address it as Q<n> <answer>`);
     const n = Number(m[1]);
+    assert.ok(!explicit.has(n), `the reply answers Q${n} twice; ask back which answer holds`);
+    explicit.add(n);
     const q = asked.get(n) ?? earlier.get(n);
     assert.ok(q, `Q${n} is not in this round or open from an earlier one`);
     const value = m[2].trim();
@@ -152,6 +159,9 @@ export function mapReply(roundText, reply, { open = {} } = {}) {
     } else {
       answers[n] = value;
     }
+  }
+  if (yesToAll) {
+    for (const q of asked.values()) if (!q.approval && !(q.n in answers)) answers[q.n] = q.recommendation;
   }
   const openNumbers = [...asked.keys()].filter((n) => !(n in answers));
   return { answers, open: openNumbers };
