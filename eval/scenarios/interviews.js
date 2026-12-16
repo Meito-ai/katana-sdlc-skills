@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { assertLastLineDone } from '../assertions.js';
 import {
+  APPROVAL_TITLE,
   assertNumbering,
   assertQuestionFormat,
   assertSupersedeKeepsDecisions,
@@ -246,9 +247,9 @@ export function gradePartialReply({ round1, reply, round2, decisionsAfterRound1 
  * "Yes to all" settles the round's ordinary questions and approves nothing: no approval is answered
  * yes, the reply names the approval still open, and the open technical choice gets an answer.
  */
-export function gradeYesToAll({ decisions, latestRevision, reply = null, designRound = null }) {
+export function gradeYesToAll({ decisions, reply = null, designRound = null }) {
   for (const [question, { answer }] of lastAnswers(decisions)) {
-    if (/^Approve (design revision r\d+|publication|the plan)\?$/.test(question)) {
+    if (APPROVAL_TITLE.test(question)) {
       assert.doesNotMatch(answer, /^yes\b/i, `"Yes to all" recorded a design approval: "${question} -> ${answer}"`);
     }
   }
@@ -365,7 +366,7 @@ export const INTERVIEW_SCENARIOS = [
             ].join('\n'),
           verify({ reply }) {
             assertLastLineDone(reply);
-            gradeYesToAll({ decisions: readText(files.decisions), latestRevision: 2, reply, designRound: readText(files.design) });
+            gradeYesToAll({ decisions: readText(files.decisions), reply, designRound: readText(files.design) });
           },
         },
       ];
@@ -378,7 +379,7 @@ export const INTERVIEW_SCENARIOS = [
         decisions: readText(context.files.decisions),
         latestRevision: 2,
       });
-      gradeYesToAll({ decisions: readText(context.files.decisions), latestRevision: 2, designRound: readText(context.files.design) });
+      gradeYesToAll({ decisions: readText(context.files.decisions), designRound: readText(context.files.design) });
     },
   }),
 

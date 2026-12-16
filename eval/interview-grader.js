@@ -9,7 +9,7 @@ const HEADER = /^❓ \*\*Q(\d+) — (.+?)\*\*\s*$/;
 const OPTION = /^\* \*\*([A-Z])\.\*\* (.+)$/;
 const RECOMMENDATION = /^➡️ \*\*(.+?)\*\*(.*)$/;
 const SUPERSEDES = /\(supersedes Q(\d+)\)\s*$/;
-const APPROVAL_TITLE = /^Approve (design revision r\d+|publication|the plan)\?$/;
+export const APPROVAL_TITLE = /^Approve (design revision r\d+|publication|the plan)\?$/;
 const MENTIONS_APPROVAL = /\bapprov(e|al|ing)\b[^.?]*\b(design|draft|plan|publication|publish)\b/i;
 
 /** Strips a supersede marker and normalises spacing, so a title names one decision. */
@@ -173,8 +173,9 @@ export function lastAnswers(decisions) {
   String(decisions)
     .split(/\r?\n/)
     .forEach((line, index) => {
-      const m = line.trim().match(/^(.+?) -> (.+) \(([^()]+)\)$/);
-      if (m) byQuestion.set(m[1].trim(), { answer: m[2].trim(), who: m[3].trim(), index });
+      // Tolerate how agents space or omit parts: any whitespace, an arrow without spaces, no `(who)`.
+      const m = line.replace(/\s+/g, ' ').trim().match(/^(.+?)\s?->\s?(.+?)(?:\s?\(([^()]+)\))?$/);
+      if (m) byQuestion.set(m[1].trim(), { answer: m[2].trim(), who: m[3]?.trim() ?? null, index });
     });
   return byQuestion;
 }

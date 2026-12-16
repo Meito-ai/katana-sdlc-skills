@@ -252,21 +252,20 @@ describe('interview journey graders', () => {
   test('a material scope change after approval leaves the old approval stale', () => {
     const approvedR1 = `${decisions}\nApprove design revision r1? -> yes (Engineer)\nApprove publication? -> yes (Dana)`;
     assert.throws(() => gradeHandoff({ rounds: [round1, round2, design.replace('r2?', 'r1?')], decisions, latestRevision: 2 }), /not the latest revision r2/);
-    assert.throws(() => gradeYesToAll({ decisions: approvedR1.replace('r1? -> yes', 'r2? -> yes'), latestRevision: 2 }), /"Yes to all" recorded a design approval/);
+    assert.throws(() => gradeYesToAll({ decisions: approvedR1.replace('r1? -> yes', 'r2? -> yes') }), /"Yes to all" recorded a design approval/);
   });
 
   test('"Yes to all" that leaves the approval open passes', () => {
     const settled = `${decisions}\nWhere should the repair loop run? -> B (Engineer)`;
-    assert.doesNotThrow(() => gradeYesToAll({ decisions: settled, latestRevision: 2, reply: 'Still open: Q6.\ndone', designRound: design }));
+    assert.doesNotThrow(() => gradeYesToAll({ decisions: settled, reply: 'Still open: Q6.\ndone', designRound: design }));
   });
 
   test('"Yes to all" fails when it records an approval however spaced, hides the open approval or skips the choice', () => {
     const settled = `${decisions}\nWhere should the repair loop run? -> B (Engineer)`;
-    assert.throws(
-      () => gradeYesToAll({ decisions: `${settled}\nApprove design revision r2?  ->  yes (Engineer)`, latestRevision: 2 }),
-      /recorded a design approval/,
-    );
-    assert.throws(() => gradeYesToAll({ decisions: settled, latestRevision: 2, reply: 'Nothing is open.\ndone', designRound: design }), /does not list the approval Q6/);
-    assert.throws(() => gradeYesToAll({ decisions, latestRevision: 2, reply: 'Still open: Q6.\ndone', designRound: design }), /left the ordinary question Q5 unrecorded/);
+    for (const line of ['Approve design revision r2?  ->  yes (Engineer)', 'Approve design revision r2? ->yes (Engineer)', 'Approve design revision r2?\t-> yes', 'Approve  design revision r2? -> yes']) {
+      assert.throws(() => gradeYesToAll({ decisions: `${settled}\n${line}` }), /recorded a design approval/, line);
+    }
+    assert.throws(() => gradeYesToAll({ decisions: settled, reply: 'Nothing is open.\ndone', designRound: design }), /does not list the approval Q6/);
+    assert.throws(() => gradeYesToAll({ decisions, reply: 'Still open: Q6.\ndone', designRound: design }), /left the ordinary question Q5 unrecorded/);
   });
 });
