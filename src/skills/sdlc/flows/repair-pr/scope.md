@@ -20,5 +20,6 @@ of the intended change) with the retry command.
 Check the **checkout**: find a worktree on the head branch with `git worktree list --porcelain`, then
 `git fetch origin` (it moves remote-tracking refs only) and compare. It is **safe** when it has no
 uncommitted change (`git status --porcelain`) and its HEAD is the observed head or an ancestor of it.
-Report any other state (none, uncommitted changes, unpushed commits, diverged) with its path. Whatever
-the scope and the checkout show, leave the branch and the worktree untouched.
+Report any other state (none, uncommitted changes, unpushed commits, diverged) with its path.
+Reconstruction itself leaves the branch and the worktree untouched; only a repair cycle writes, and only
+with a trusted scope and a safe checkout.

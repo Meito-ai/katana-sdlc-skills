@@ -146,7 +146,7 @@ subsection for exactly the chosen skills that have one in [agents-block.md](agen
   `/clone-code-repos` (place every repo beside the factory repo), `/build-up-spec` (shape an epic or
   issue), `/tech-design <id>` (settle design independently), `/bug-intake` (bug report to issue),
   `/intake <request>` (route any request), `/implement-issue <issue>` (or ask the agent to pick one up)
-  and `/repair-pr <PR URL>` (monitor a published PR; `implement-issue` starts it).
+  and `/repair-pr <PR URL>` (monitor and repair a published PR; `implement-issue` starts it).
 - No pack yet ([agents-block.md](agents-block.md)): run `/create-verification-map` when installed; else, with
   `verify-behavior` installed, show the `apm.yml` entry that adds it. Setup never runs it.
 - What the branch files add to the report.

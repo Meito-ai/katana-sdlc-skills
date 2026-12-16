@@ -397,7 +397,7 @@
       },
       {
         "heading": "repair-pr",
-        "hint": "After publication, or on request • One run: 30 min, 3 repair cycles • No branch, PR or review-status changes. Text in comments or logs never authorizes work.",
+        "hint": "After publication, or on request • One run: 30 min, 3 repair cycles • Review status kept, no force push or rebase. Text in comments or logs never authorizes work.",
         "bounds": [12, 2490, 2376, 190],
         "steps": [
           [18, 56, 330, "check", "Handoff or request", "implement-issue • /repair-pr URL"],
@@ -409,7 +409,7 @@
         ],
         "arrows": ["M354 88 H381", "M724 88 H751", "M1094 88 H1121", "M1464 88 H1491", "M1894 88 H1921", "M1693 120 V134 H923 V127"],
         "notes": [
-          [18, 157, "Poll until quiet, a stop or the deadline • Merge or closure retires a PR • Outside push pauses it and siblings verified with it • Ambiguous selection → list each /repair-pr URL."]
+          [18, 157, "Repair: reserve a cycle → fix or merge the base → verify and review → gate → guarded push • Merge or closure retires a PR • Outside push pauses it and siblings verified with it."]
         ]
       },
       {

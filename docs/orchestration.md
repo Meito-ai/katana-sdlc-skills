@@ -269,14 +269,27 @@ for the work item. Observation uses no cycle. Pass `--now` to drive its clock fr
   starts a fresh, numbered run; an automatic handoff never does.
 - `observe` takes one `{url, verdict, snapshot}` row per watched PR from `assess-pr` and the snapshot.
   It retires merged and closed PRs. On an unexpected head it pauses that PR and every sibling verified
-  with it. A PR that needs a repair or cannot be read is blocked. It answers `poll`,
-  `final-assessment` or `handoff`. Success needs every remaining PR clean, at an unchanged head and
-  with no new automated feedback for two minutes, then an assessment taken after that window.
-- `handoff` lists each PR's revisions, outcome, review status, attempts, risks, evidence and next
-  action, that is a final status or the blocker, remedy and command. Overall success is withheld
-  while any PR is paused, blocked, unverified, unpublished or closed unmerged.
+  with it. A PR that needs a repair or cannot be read is blocked. It answers `repair` (with the URLs
+  to repair while cycles remain), `poll`, `final-assessment` or `handoff`. Success needs every
+  remaining PR clean, at an unchanged head and with no new automated feedback for two minutes, then
+  an assessment taken after that window. A due or active repair holds that window back.
+- `reserve-cycle` takes one of the three cycles for a coordinated attempt across the PRs it names,
+  before any edit, a conflict repair included. `decline` blocks a PR whose failure the change did not
+  cause, without a cycle. `check-write` clears one write right before it: the session holds the run,
+  time is left, the PR is still in the active cycle and was observed within the last minute. It prints
+  the head and deadline the write's own guard (`open-pr`'s) must confirm on the host. `record-write`
+  keeps what each write came to (`pushed`, `withheld`, `failed` or `uncertain`), even after a merge or
+  the deadline; a push makes the pushed commit the head to assess next and moves what linked PRs rest
+  on. `close-cycle` ends the cycle as `pushed`, `kept-local` (another cycle may try) or `stopped`.
+- `handoff` lists each PR's revisions, outcome, review status, attempts with their outcomes, writes,
+  risks (a repair kept local included), evidence and next action, that is a final status or the
+  blocker, remedy and command. Overall success is withheld while any PR is paused, blocked,
+  unverified, unpublished or closed unmerged.
 
-Monitoring changes no branch, PR, review status or item, and nothing runs after the session ends.
+A repair changes only the PR's own head branch: `scripts/merge-base.mjs` merges the PR's actual base
+into it (never a rebase, never into the base) and concludes a resolved conflict or abandons it, and
+`scripts/gate.mjs` passes a push only when every report is stamped for the commits to push and shows
+no failure or missing evidence. No review status changes, and nothing runs after the session ends.
 
 ### Reviewing and publishing across repos
 
