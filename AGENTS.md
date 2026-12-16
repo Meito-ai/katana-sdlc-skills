@@ -404,7 +404,7 @@ phrase ("never asks the user") pass, except for run directories and Warp names.
 ### Flow skills
 
 `src/skills/sdlc/flows/` holds only multi-step interactive flows (`intake`, `build-up-spec`,
-`bug-intake`, `tech-design`, `slice-spec`, `implement-issue`, `create-verification-map`). A flow delegates headless steps to atomic skills, holds
+`bug-intake`, `tech-design`, `slice-spec`, `implement-issue`, `create-verification-map`, `repair-pr`). A flow delegates headless steps to atomic skills, holds
 the human gates and tracker I/O (through `issue-tracker`), and hands every answer — including preset
 ones — through the atomic skill's `decisions` input. Material reached only on specific branches lives in
 a sibling file linked from `SKILL.md`, keeping both `SKILL.md` (<= 1,500 words) and the skill's
@@ -421,7 +421,7 @@ Testing splits into two seams:
   harness's selector, fingerprinting cache, budget policy, isolation, and negative grader tests
   (`test/eval/*.spec.js`).
 - **`npm run eval`** (`eval/cli.js`) is an opt-in behavioral eval harness kept strictly outside
-  `npm test` and CI (no nightly model runs). It covers **all 18 published atomic skills** plus **4
+  `npm test` and CI (no nightly model runs). It covers **all 19 published atomic skills** plus **4
   end-to-end workflow journeys** (mandatory suite) and separate targeted diagnostics (`--suite
   diagnostic`) inside isolated temporary workspaces with deterministic graders and simulated external
   writes (`gh`/`glab` shims and local bare Git remotes).
@@ -496,7 +496,7 @@ npm run eval -- --changed-since origin/main
 # Run the 5-category calibration pilot on both models ($5 ceiling)
 npm run eval -- --pilot --report /tmp/eval-pilot.json
 
-# Run a fresh comprehensive audit across all 18 atomic skills and 4 journeys ($15 ceiling)
+# Run a fresh comprehensive audit across all 19 atomic skills and 4 journeys ($15 ceiling)
 npm run eval -- --comprehensive --concurrency 4 --report /tmp/eval-comprehensive.json
 
 # Run a single scenario (keeping temp dirs for debugging)

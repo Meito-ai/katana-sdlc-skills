@@ -149,7 +149,8 @@ references `AGENTS.md`, the block has a subsection for exactly the chosen skills
 - Each installed entry point and what it is for: `/paas-pulumi-infra-setup` (scaffold infrastructure),
   `/clone-code-repos` (place every repo beside the factory repo), `/build-up-spec` (shape an epic or
   issue), `/tech-design <id>` (settle design independently), `/bug-intake` (bug report to issue),
-  `/intake <request>` (route any request) and `/implement-issue <issue>` (or ask the agent to pick one up).
+  `/intake <request>` (route any request), `/implement-issue <issue>` (or ask the agent to pick one up)
+  and `/repair-pr <PR URL>` (diagnose a published PR).
 - No pack yet ([agents-block.md](agents-block.md)): run `/create-verification-map` when installed; else, with
   `verify-change` installed, show the `apm.yml` entry that adds it. Setup never runs it.
 - What the branch files add to the report.

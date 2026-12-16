@@ -16,6 +16,7 @@ import {
   assertTriageRouting,
   assertVerificationEvidenceFiles,
 } from './assertions.js';
+import { ASSESS_PR_SCENARIOS } from './scenarios/assess-pr.js';
 import { BUILD_ACROSS_REPOS_SCENARIOS } from './scenarios/build-across-repos.js';
 import { EXTENDED_ATOMIC_SCENARIOS } from './scenarios/extended-atomic.js';
 import { INTEGRATED_VERIFICATION_SCENARIOS } from './scenarios/integrated-verification.js';
@@ -2148,6 +2149,7 @@ function decorateCoreScenario(scenario) {
 export const SCENARIOS = [
   ...CORE_SCENARIOS.map(decorateCoreScenario),
   ...EXTENDED_ATOMIC_SCENARIOS,
+  ...ASSESS_PR_SCENARIOS,
   ...MAINTAIN_VERIFICATION_MAP_SCENARIOS,
   ...PRODUCT_MAP_SCENARIOS,
   ...RESOLVE_WORKSPACE_SCENARIOS,

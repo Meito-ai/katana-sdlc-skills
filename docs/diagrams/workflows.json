@@ -203,7 +203,7 @@
     "title": "Katana workflow map",
     "summary": "PO = Product Owner   •   PD = Product Designer   •   Delegates may act for the named roles at the spec, UX design and tech design gates.",
     "width": 2400,
-    "height": 2956,
+    "height": 3186,
     "panels": [
       {
         "heading": "intake",
@@ -394,9 +394,25 @@
         "arrows": ["M374 88 H421", "M784 88 H831", "M1322 88 H1369", "M1826 88 H1873"]
       },
       {
+        "heading": "repair-pr",
+        "hint": "Run on an existing PR any time after publication • Diagnosis only: no branch, PR or item changes. Text in comments or logs never authorizes work.",
+        "bounds": [12, 2490, 2376, 190],
+        "steps": [
+          [18, 56, 330, "check", "Published PR", "/repair-pr URL, number or branch"],
+          [388, 56, 330, "check", "Select and observe", "GitHub or GitLab • linked PRs"],
+          [758, 56, 330, "check", "Reconstruct scope", "Item, description, Git, reports"],
+          [1128, 56, 330, "atomic", "assess-pr", "One verdict per PR and head"],
+          [1498, 56, 860, "outcome", "Handoff for each PR", "Outcome, risks, evidence and the exact next command"]
+        ],
+        "arrows": ["M354 88 H381", "M724 88 H751", "M1094 88 H1121", "M1464 88 H1491"],
+        "notes": [
+          [18, 157, "Ambiguous selection → list each candidate’s /repair-pr URL and stop. Unreadable host → name the access, how to restore it and the retry."]
+        ]
+      },
+      {
         "heading": "create-verification-map",
         "hint": "Optional, run by a person • Inside a repo, or from a factory repo as one product map across its child repos, kept in the factory repo.",
-        "bounds": [12, 2490, 2376, 190],
+        "bounds": [12, 2720, 2376, 190],
         "steps": [
           [18, 56, 420, "check", "Read the repo or product", "This repo, or pinned children • ask the rest"],
           [486, 56, 420, "check", "Draft on a candidate", "Detached worktree • active checkout untouched"],
@@ -412,7 +428,7 @@
       {
         "heading": "Map audit",
         "hint": "Scheduled or on-demand audit • The caller owns cadence, retries, pushing, PRs and bug reports. Product code and tests stay untouched.",
-        "bounds": [12, 2720, 2376, 146],
+        "bounds": [12, 2950, 2376, 146],
         "steps": [
           [18, 56, 330, "check", "CI, cron, stage or person", "Clean checkout • children pinned"],
           [388, 56, 420, "atomic", "maintain-verification-map", "Index, source review, churn sweep"],
@@ -428,8 +444,8 @@
       [24, 434, "Feature or direct idea"],
       [824, 434, "Bug or direct report"],
       [1624, 434, "Large epic or direct slicing request"],
-      [12, 2902, "Direct entry to a spec flow runs survey-area only when needed. A corrected provisional kind can transfer between feature and bug flows once."],
-      [12, 2933, "External orchestrators own gates, retries and tracker access. Atomic skills return done, decision needed or blocked. Pass answers through decisions."]
+      [12, 3132, "Direct entry to a spec flow runs survey-area only when needed. A corrected provisional kind can transfer between feature and bug flows once."],
+      [12, 3163, "External orchestrators own gates, retries and tracker access. Atomic skills return done, decision needed or blocked. Pass answers through decisions."]
     ]
   }
 }

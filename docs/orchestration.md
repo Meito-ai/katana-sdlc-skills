@@ -30,6 +30,7 @@ Your runner supplies these bindings. The skills won't infer them from a director
 | `review-change` | Pass `base`, the final `verification` report, `issue`, any `contracts` and the optional `verification-map`, which the Standards axis treats as a standard. Set separate `output` and `coverage` paths and save them with the reviewed SHA. Across repos, pass the build `handoff` in place of `base`, the integrated report as `verification`, the `participants` that `handoff.mjs resolve` printed and the worker's `workspace` bindings (see [Reviewing and publishing across repos](#reviewing-and-publishing-across-repos)). |
 | `address-findings` | Pass the last ledger and a fresh `output`, with `decisions`. When the ledger's findings name a `Repo`, run it once per owning repo with that `repo` and its worktree as `checkout`, each run reading the previous one's output. |
 | `open-pr` | Pass `base`, `title`, the final `ledger` and `verification`, `coverage`, `evidence` and `output`. Across repos, run it once per PR from `implement-issue`'s `scripts/pr-set.mjs plan`, with that repo's worktree as `checkout` and the plan's `related` section. |
+| `assess-pr` | After publication, write a `katana-pr-snapshot/1` file for the PR from your code host's API or event (`repair-pr`'s `scripts/snapshot.mjs collect` writes one through `gh` or `glab`). Pass it as `snapshot`, with the head you published as `expected-head` and the issue's scope and criteria as `issue`. Read `verdict:` from the reply. It reads only the snapshot and never waits, so your runner polls or reacts to host events and routes `repair` findings to its implementer. |
 
 ### Repositories a work item spans
 
@@ -244,6 +245,11 @@ then re-review using the previous reviewed commit as `since` and the **addressed
 `ledger`. Persist E2E results and coverage with the new findings ledger before routing again.
 The local flow allows three such cycles after the initial verification. At the cap, it stops
 before publishing if a blocker remains and reports the open failures, attempts and SHA.
+
+Once a PR is published, `/repair-pr <URL>` (or a PR number, or no argument on its branch) diagnoses
+it and its linked PRs at their current revision: it observes each on the code host, reconstructs the
+scope when no Katana run left one, calls `assess-pr`, and hands back each PR's outcome, evidence and
+the exact command to continue. It changes no branch, PR or item.
 
 ### Reviewing and publishing across repos
 
