@@ -201,6 +201,8 @@ describe('MEI-316 repair-pr repairs what the change caused, in bounded cycles', 
     assert.match(push, /monitor\.mjs record-write <run> --session <session> --url <url> --outcome <outcome> --head <sha>/);
     assert.match(push, /`uncertain`/);
     assert.match(push, /Any `blocked` result can come after the push landed, so read the branch on the\s+host/, 'review F8: the outcome comes from the host branch, not the result text');
+    assert.match(push, /When a PR's write did not land, collect a fresh snapshot of it and `observe` it before closing/, 'review F1: a merge that withheld the write is recorded');
+    assert.match(push, /`kept-local` when another cycle\s+could still push what is left[\s\S]*?`stopped` only when\s+none can/);
     assert.match(push, /monitor\.mjs close-cycle/);
     assert.match(push, /assessed\s+again at its new head/);
     assert.match(section(repair, '6. Hand off'), /\*\*writes\*\*/);

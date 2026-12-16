@@ -255,6 +255,20 @@ describe('MEI-316 repair cycles in the monitoring helper', () => {
     assert.notEqual(report.combined.result, 'success');
   });
 
+  test('review F1: a write withheld because the PR merged, observed before the cycle closes, hands off merged', (t) => {
+    const run = started(t, { ...linked, members: [linked.members[0]] });
+    observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }]);
+    monitor('reserve-cycle', run, { now: at(3), args: ['--reason', 'F1', '--url', SHOP] });
+    observe(run, 4, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair' }]);
+    assert.equal(monitor('check-write', run, { now: at(4.1), args: ['--url', SHOP] }).code, 0);
+    monitor('record-write', run, { now: at(4.3), args: ['--url', SHOP, '--outcome', 'withheld', '--head', SHOP_FIX, '--reason', 'refresh withheld: the PR is merged'] });
+    const seen = observe(run, 4.4, [{ url: SHOP, head: SHOP_HEAD, verdict: 'stopped', state: 'merged' }]);
+    assert.equal(member(seen, SHOP).status, 'merged');
+    const shop = member(monitor('handoff', run, { now: at(5) }).json, SHOP);
+    assert.equal(shop.outcome, 'merged');
+    assert.notEqual(shop.next?.command, `/repair-pr ${SHOP}`, 'a merged PR gets no repair command');
+  });
+
   test('AC12: a push that lands after the PR merged is reported as such', (t) => {
     const run = started(t, { ...linked, members: [linked.members[0]] });
     observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }]);
