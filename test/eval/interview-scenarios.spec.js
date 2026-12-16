@@ -153,6 +153,7 @@ describe('draft-spec recovery graders', () => {
     const report = (advice) => `Report:\n- Open placeholders, each with a recommendation:\n  - \`[add contributor-push recovery]\` (AC1): ${advice}\ndone: issue.md`;
     assert.doesNotThrow(() => gradeExternalIntervention(draft, report('a person starts a new run; CI from before the push is rerun on the new head.')));
     assert.throws(() => gradeExternalIntervention(draft, report('a person starts a new run.')), /revalidating evidence/);
+    assert.doesNotThrow(() => gradeExternalIntervention(draft, report('resuming is a fresh request that reruns CI on the new head.')));
   });
 
   test('a While criterion about a later conflict is a valid EARS line', () => {
@@ -208,6 +209,8 @@ describe('draft-spec recovery graders', () => {
     assert.doesNotThrow(() => gradeExhaustedBudget(good, 'done: issue.md'));
     const deferred = good.replace(/- \[ \] AC3[^\n]*\n/, '').replace('## Out of scope\n', '## Out of scope\n- Recovery after the budget is exhausted and a new request on the same PR, until a person answers (see Report).\n');
     assert.doesNotThrow(() => gradeExhaustedBudget(deferred, 'done: issue.md'));
+    const counted = good.replace('Automatic retries shall never reset the three-cycle limit.', 'If an automatic retry occurs, then the agent shall keep the cycles already spent counted against the three-cycle budget.');
+    assert.doesNotThrow(() => gradeExhaustedBudget(counted, 'done: issue.md'));
     const left = good.replace('it shall spend the remaining cycles of the same budget', "it shall get only the repair cycles left in the PR's existing budget");
     assert.doesNotThrow(() => gradeExhaustedBudget(left, 'done: issue.md'));
     const conflated = good.replace(/- \[ \] AC3[^\n]*\n/, '');
