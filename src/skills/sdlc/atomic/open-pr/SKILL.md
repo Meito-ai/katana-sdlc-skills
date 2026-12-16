@@ -129,8 +129,8 @@ there (`git -C <checkout>`), and `visual-pr` is given the same `checkout`.
   end `blocked: no PR on <host>`. Its CLI not installed: end `blocked: missing gh` or `missing glab`.
   On GitHub, `visual-pr` not deployed: end `blocked: missing visual-pr`.
 - Without `pr`, look for an open PR of the branch (`gh pr list --head <branch> --state open --json
-  url,headRefOid`, or `glab mr list --source-branch <branch>`). One found is refreshed as if passed
-  as `pr`, with its head as `expected-head`. None found: open a new PR.
+  url,headRefOid`, or `glab mr list --source-branch <branch> --output json`: `web_url`, `sha`). One
+  found is refreshed as if passed as `pr`, with its head as `expected-head`. None found: open a new PR.
 - **Guard.** Before each write to a PR being refreshed, run
   `node <skill-dir>/scripts/guard.mjs --pr <pr> --expected-head <expected-head>`, adding
   `--deadline <deadline>` and `--checkout <checkout>` when passed. Exit 1 ends the run

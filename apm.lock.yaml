@@ -637,15 +637,15 @@ dependencies:
   - .claude/skills/open-pr/scripts/evidence-risk.mjs
   - .claude/skills/open-pr/scripts/guard.mjs
   deployed_file_hashes:
-    .agents/skills/open-pr/SKILL.md: sha256:2fb46fd70c656b927e61566c2a245db3c97c62eb40616fda00dfbc4fd34400fb
+    .agents/skills/open-pr/SKILL.md: sha256:70430fc7411eb5b69c3eff24d6f3a6986c58c3962e35eec0601225549c80b31c
     .agents/skills/open-pr/scripts/evidence-risk.mjs: sha256:8ee0e82df6e53b489ce854fc78e918dd6a86b7219cfb9e644c55a5c827cf799b
     .agents/skills/open-pr/scripts/guard.mjs: sha256:f8ca437f9e41d83aa05bf9534dbd4f10eb90e816e694aac0dead55be2620d98c
-    .claude/skills/open-pr/SKILL.md: sha256:2fb46fd70c656b927e61566c2a245db3c97c62eb40616fda00dfbc4fd34400fb
+    .claude/skills/open-pr/SKILL.md: sha256:70430fc7411eb5b69c3eff24d6f3a6986c58c3962e35eec0601225549c80b31c
     .claude/skills/open-pr/scripts/evidence-risk.mjs: sha256:8ee0e82df6e53b489ce854fc78e918dd6a86b7219cfb9e644c55a5c827cf799b
     .claude/skills/open-pr/scripts/guard.mjs: sha256:f8ca437f9e41d83aa05bf9534dbd4f10eb90e816e694aac0dead55be2620d98c
   source: local
   local_path: ./src/skills/sdlc/atomic/open-pr
-  content_hash: sha256:90dafe9be9bb384cedad11def4ebd7cde1bf203d589964fb2d0cb657f2422783
+  content_hash: sha256:1cffc613ee401efd64f7be4334f53b706c17a1e2ef088c2940371c201b8d7b39
   is_dev: true
 - repo_url: _local/outcome-framing
   name: outcome-framing
@@ -3080,7 +3080,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/open-pr
   active_owner: ./src/skills/sdlc/atomic/open-pr
-  content_hash: sha256:2fb46fd70c656b927e61566c2a245db3c97c62eb40616fda00dfbc4fd34400fb
+  content_hash: sha256:70430fc7411eb5b69c3eff24d6f3a6986c58c3962e35eec0601225549c80b31c
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/open-pr/scripts/evidence-risk.mjs
@@ -5690,7 +5690,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/open-pr
   active_owner: ./src/skills/sdlc/atomic/open-pr
-  content_hash: sha256:2fb46fd70c656b927e61566c2a245db3c97c62eb40616fda00dfbc4fd34400fb
+  content_hash: sha256:70430fc7411eb5b69c3eff24d6f3a6986c58c3962e35eec0601225549c80b31c
 - kind: project-relative
   target: claude
   value: .claude/skills/open-pr/scripts/evidence-risk.mjs
