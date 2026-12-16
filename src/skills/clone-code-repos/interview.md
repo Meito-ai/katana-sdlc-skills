@@ -1,25 +1,52 @@
-# Settling decisions with the user
+# Settling decisions with a person
 
-Read this before the first question. Every decision this skill puts to the user goes through it.
+Read this before the first question. Every decision put to a person goes through it.
 
-Work the decisions as a **tree**: each one branches into the decisions that hang off it. Settle the
-tree in **rounds**.
+## Rounds
 
-The **frontier** is every decision whose prerequisites are already settled: the questions that can be
-asked now without guessing at answers not yet heard. Ask the whole frontier in one round, numbered,
-each with a recommended answer, then wait for the answers before the next round:
+Work the decisions as a tree. Each round asks the whole **frontier** (every decision whose
+prerequisites are settled), then waits; a question depending on an open one waits a round. Settle user
+journeys first, then failure recovery and re-entry, then other callers, engineering choices last.
+Look facts up (files, git, `gh`, cited sources), asking only decisions; a wide search goes to a
+sub-agent. Reuse settled answers; reopen one only when scope or evidence changes, saying which. Done
+when the frontier is empty and nothing is silently assumed.
+
+## Format
+
+One decision per question, separated by a horizontal rule:
 
 ```
-**Q1 - <question title>**: <question body, with the choices when there are several>
+❓ **Q3 — How many automatic repair cycles should the agent attempt?**
 
-Recommended: <your recommended answer>
+* **A.** One cycle
+* **B.** Three cycles
+* **C.** Five cycles
+
+➡️ **B.** Three cycles allow a follow-up fix while keeping retries bounded.
+
+---
+
+❓ **Q4 — Should monitoring wait two minutes after CI turns green?**
+
+➡️ **Yes.** A short wait gives review bots time to report late findings.
 ```
 
-- Word each question so "yes" accepts the recommendation.
-- Each answered round moves the frontier outward. Recompute it and ask the next round. A question
-  whose answer depends on one still open belongs to a later round.
-- Facts are the skill's to find, from the filesystem, git and `gh`: look them up, and put only the
-  decisions to the user. A wide search goes to a sub-agent with a fresh context, and only the
-  questions downstream of it wait for its report.
-- The session is done when the frontier is empty: every branch visited, nothing left silently assumed.
-  Act on the answers only after the user approves the plan.
+Offer 2-4 distinct lettered options when several answers are plausible; otherwise ask yes/no,
+worded so "yes" accepts the recommendation. A custom answer is always welcome.
+
+## Numbering and replies
+
+One `Q` sequence per session, across rounds, handoffs and redrafts. A new decision takes the next
+unused number; a clarification keeps its number and title; a changed decision takes a new number
+ending `(supersedes Q<n>)`, and both answers stay. Record `<question title> -> <answer> (<who answered>)`.
+
+`Q3 B, Q4 Yes` answers those; `Yes to all` accepts the round's recommendations except approvals.
+Unaddressed questions stay open. Ask back on an unknown number, an unoffered option or a reply that
+fits two questions.
+
+## Approvals
+
+An approval is its own yes/no question: `Approve the plan?`, `Approve design revision r<n>?` or
+`Approve publication?`. Only an explicit yes to that number approves. Number each draft shown
+(`r1`, `r2`, ...); a material edit makes the next revision, lists what changed and needs a new
+approval; unrelated answers stay settled.

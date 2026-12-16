@@ -40,17 +40,15 @@ deployed yet, fetch the procedure without touching the repo: in a scratch direct
 setup's ref (targets: `agent-skills`), run `apm install`, and read
 `.agents/skills/bare-clone-workflow/reference.md` there.
 
-Its precondition asks for a clean tree; setup relaxes that to "no tracked change except install
-residue" (step 1), and carries the residue across: the reference's step 5 checks out the default
-branch from `HEAD`, so right after it, copy each residue file from the backup directory into the new
-worktree. They stay uncommitted changes there, for the user to review with the rest of setup's output.
+Setup relaxes its clean-tree precondition to "no tracked change except install residue" and carries
+the residue across: right after the reference's step 5 checks out the default branch, copy each residue
+file from the backup directory into the new worktree, left uncommitted for the user to review.
 
 Run it to the end, including its bootstrap-and-verify step with the commands confirmed in step 2, the
 `git remote set-head origin --auto` check, and the workspace file when the user wanted one. Keep the
 backup directory until verification passes.
 
-From here on, the working tree is `<container>/<default-branch>/`. The session's own directory is now
-the container, so address every later file by absolute path inside the new worktree.
+From here on, address every file by absolute path inside `<container>/<default-branch>/`.
 
 Done when `git worktree list` starts with a `(bare)` line, `git status` in the new worktree shows the
 same residue changes as before the conversion, and the verify command passed there.

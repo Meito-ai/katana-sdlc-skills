@@ -11,8 +11,8 @@ change, then continues as `routine`.
 
 ## Formal-model question
 
-Ask once with the trigger in code terms, what the model checks, the recommendation, and tool from
-`Formal model:`. Record `Generate a formal model of this design? -> <yes|no> (<who answered>)` in
+`draft-design` raises it only when a model is necessary. Ask once with the trigger in code terms, what
+the model checks, the recommendation, and tool from `Formal model:`. Record `Generate a formal model of this design? -> <yes|no> (<who answered>)` in
 `decisions` and rerun `draft-design` (passing `model=<run>/model/` if `yes`).
 
 ## The gate
@@ -25,7 +25,9 @@ the drafted recommendation, append the answers (noting rejected alternatives) to
 `draft-design` so the chosen design becomes the draft and rejected alternatives appear as alternatives
 considered in `## Proposed ADRs`, and show the updated draft. If formally modelled, show model, result,
 bounds/assumptions/omissions (a pass covers the model, not the system), and added criteria; revise any
-counterexample before approval — the gate closes only on a passing model. Stop until approved.
+counterexample before approval — the gate closes only on a passing model. Number each draft shown
+(`r1`, `r2`, …), listing changes from the last; stop until the Engineer answers yes to its own question
+`Approve design revision r<n>?` for the latest, recorded in `decisions`.
 
 On approval:
 1. Merge `## Key interfaces`, `## Coupling` and `## Artifact lifecycle` alongside it, `## Testing seams`, `## Rollout` (before
@@ -44,12 +46,12 @@ On approval:
 
 ## Scope change
 
-From [scope.md](scope.md), before any branch exists: a new or dropped target, or a `resolve-workspace`
+From [scope.md](repos/scope.md), before any branch exists: a new or dropped target, or a `resolve-workspace`
 `decision needed`. Ask that question only, with the repo's evidence, the options
 (`target | dependency | unrelated`) and the recommendation. Append
 `Is <repo> a change target of this item? -> <answer> (<who answered>)` to `decisions`, write the row into
 the issue's `## Repository scope` with `decision: <answer> (<who answered>)` evidence (or drop it for
-`unrelated`), save as in step 2 of the approval above, and return to [scope.md](scope.md).
+`unrelated`), save as in step 2 of the approval above, and return to [scope.md](repos/scope.md).
 
 ## After approval
 

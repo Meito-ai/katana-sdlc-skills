@@ -17,17 +17,15 @@ Read this when `visual-pr` is picked or installed. It is unavailable off GitHub 
 - **PR workflow line** (a PR workflow doc found). Recommend adding one line to it: open the PR, then
   write its description with `visual-pr` (it needs the PR to exist and a run directory to write to),
   and refresh it after each push.
-- **Refresh hook** (the team uses Claude Code). Recommend yes: model invocation reliably covers opening
-  a PR but not refreshing it after a later push, and the hook reminds the agent whenever a push leaves
-  the description's stamp behind `HEAD`. Other agents ignore the file.
+- **Refresh hook** (the team uses Claude Code). Recommend yes: agents reliably describe a new PR but
+  not refresh it after a later push; the hook reminds them when the stamp falls behind `HEAD`.
 
 ## Step 6: wire
 
 **Write the PR workflow line** if the user wanted it; remove it when `visual-pr` was unselected.
 
-**Write the refresh hook** if the user wanted it: add this entry to the `hooks.PostToolUse` array of
-`.claude/settings.json`, creating the file or the array when missing and keeping every other setting
-and hook. Remove the entry when `visual-pr` was unselected or the user declined the hook.
+**Write the refresh hook** if wanted: add this entry to `hooks.PostToolUse` in `.claude/settings.json`,
+creating what is missing and keeping every other setting; remove it when unselected or declined.
 
 ```json
 {

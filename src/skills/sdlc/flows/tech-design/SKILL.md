@@ -2,6 +2,9 @@
 name: tech-design
 description: "Settle an existing issue or epic's technical design with an Engineer, preview the changes and save approved decisions without starting implementation or slicing."
 disable-model-invocation: true
+metadata:
+  adapted-from: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/productivity/grilling"
+  adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"
 ---
 
 # Technical design
@@ -9,7 +12,7 @@ disable-model-invocation: true
 Run `/tech-design <id or URL>` for one existing item. The Engineer or someone acting on their
 behalf approves technical choices. Keep the product spec, score and priority intact. Do not
 run a product interview, WSJF, slicing or implementation. Leave branches, code, ADR files and
-PRs untouched.
+PRs untouched. Ask every question per [interview.md](interview.md), in one `Q` sequence.
 
 ## Requirements
 
@@ -74,7 +77,7 @@ Handle the drafting result:
 
 - `decision needed`: explain the trigger, recommendation, checker and scope. Ask once,
   append `Generate a formal model of this design? -> <yes|no> (<who answered>)` and rerun drafting.
-- `done`: show the draft (including `## Artifact lifecycle`, and every alternative, its comparison and
+- `done`: show the draft as the next revision (`r1`, `r2`, …, listing changes since the last shown) (including `## Artifact lifecycle`, and every alternative, its comparison and
   recommendation when `## Alternatives` is present). Resolve every `open:` lifecycle row and unresolved
   choice before approval, giving options, tradeoffs and a recommendation for each. Append the Engineer's
   answers (recording rejected alternatives when an option was chosen) and redraft so the chosen design
@@ -108,9 +111,11 @@ JSON
 
 On error, stop. Show `remove`, `add`, the destination from `States:` if `move` is mapped,
 the original snapshot comment, adapter fallbacks and size warnings. Check **Labels** and get
-explicit consent for any necessary creation. Ask **approve / edit / stop**. Stop or no
-answer leaves the item unchanged. Edits return to step 2 and require another preview.
-Publish only after the Engineer or delegate explicitly approves the final preview.
+explicit consent for any necessary creation. Ask `Approve design revision r<n>?` (latest
+revision) and `Approve publication?` as separate questions with the preview shown; an edit is a
+custom answer. No or no answer leaves the item unchanged. Edits return to step 2, make the next
+revision and void both approvals. Publish only when `decisions` holds a yes from the Engineer or
+delegate to both, for the latest revision.
 
 ## 4. Publish once and stop
 

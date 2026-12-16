@@ -10,7 +10,7 @@ targets; read **every page** via the adapter's pagination). Skip the item itself
 - **Overlap (not duplicate)**:
   - *Step 2*: queue as a round-1 grilling question recommending one of **Refine it instead**
     ([refining.md](refining.md)), **Link as related** (written in step 8), or **Carry on**.
-  - *Step 8*: ask before the preview in grilling's round format with the same three options:
+  - *Step 8*: ask before the preview in [interview.md](interview.md) format with the same three options:
     **Refine it instead** ([refining.md](refining.md)), **Link as related** (included in the
     preview and written on _publish_), or **Carry on**.
 - **Candidate parent epic** (step 2): queue as a round-1 grilling question (file under it, or none).

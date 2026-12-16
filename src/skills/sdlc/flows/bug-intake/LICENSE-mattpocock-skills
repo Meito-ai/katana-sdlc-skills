@@ -1,3 +1,6 @@
+The round-based interview protocol in interview.md is adapted from the `grilling` skill of
+https://github.com/mattpocock/skills at v1.3.2 (https://github.com/mattpocock/skills/tree/v1.3.2/skills/productivity/grilling).
+
 The duplicate check in SKILL.md, and the choice it offers on a match, and the restatement of a bug
 report as steps, expected, actual and environment in restate.md, are adapted from the `triage` skill
 of https://github.com/mattpocock/skills at commit f3fc5632, under this licence:

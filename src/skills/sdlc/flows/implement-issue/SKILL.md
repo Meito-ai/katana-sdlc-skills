@@ -2,7 +2,7 @@
 name: implement-issue
 description: "Take one issue to an open PR, built test-first, verified and reviewed. Use when asked to implement or pick up an issue or an epic, or to make a trivial change."
 metadata:
-  adapted-from: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/engineering/implement"
+  adapted-from: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/engineering/implement; https://github.com/mattpocock/skills/tree/v1.3.2/skills/productivity/grilling"
   adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"
 ---
 
@@ -39,7 +39,7 @@ named standards/DoD), `label-map`, `knowledge-base`, `tool` (`Formal model:`), `
 `resolve-workspace` returned in step 3).
 
 Default routing: `done` advances; `blocked: <reason>` stops and reports. Apart from `blocked` and missing
-skills, stop only at [the design gate](design-gate.md); invoking this flow authorizes push and PR.
+skills, stop only at [the design gate](design-gate.md), asking per [interview.md](interview.md); invoking this flow authorizes push and PR.
 
 ## 1. Read input
 
@@ -62,7 +62,7 @@ Run `check-ready` with inline item, PRD, blockers (`<id>: <state>`), `label-map`
 ## 3. Branch
 
 When `AGENTS.md` carries the `<!-- factory-repo:start -->` marker, first revalidate the issue's repository
-scope per [scope.md](scope.md): a new dependency revises the issue before any branch is chosen. Then
+scope per [repos/scope.md](repos/scope.md): a new dependency revises the issue before any branch is chosen. Then
 settle the design (step 5) and build each target in its own worktree per [repos/build.md](repos/build.md),
 then review, fix and open one linked PR per changed repo per [repos/publish.md](repos/publish.md),
 instead of steps 8 and 9.

@@ -4,7 +4,7 @@ description: "Shape an idea, a backlog item or nothing into an epic with a PRD o
 disable-model-invocation: true
 metadata:
   requires: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/productivity/grilling"
-  adapted-from: "https://github.com/mattpocock/skills/tree/f3fc5632/skills/engineering/triage"
+  adapted-from: "https://github.com/mattpocock/skills/tree/f3fc5632/skills/engineering/triage; https://github.com/mattpocock/skills/tree/v1.3.2/skills/productivity/grilling"
   adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"
 ---
 
@@ -79,10 +79,10 @@ grilling round 1 (any `open` type becomes a round-1 question).
 
 ## 4. Grill
 
-Run `grilling` starting with step 3's restatement + all questions queued by steps 1–3, using
-**grilling's round format** (numbered, continuing the `Q` sequence, with options and a recommendation
-worded so "yes" accepts). Append every settled answer to `decisions` (`<question> -> <answer> (<who answered>)`).
-Settle scope, requirements and expected behaviour first. Run `triage-tech-design` per
+Run `grilling` starting with step 3's restatement + all questions queued by steps 1–3, in the format,
+numbering and reply rules of [interview.md](interview.md): one `Q` sequence from round 1 through design.
+Append every settled answer to `decisions` (`<question> -> <answer> (<who answered>)`).
+Settle scope, requirements, expected behaviour and the recovery walk in [branches.md](branches.md) first. Run `triage-tech-design` per
 [deferred.md](deferred.md) before asking about design timing or technical choices.
 Cover the applicable [branches](branches.md), settling level last (an issue failing `wsjf`'s value test
 is a **task** and needs a parent epic). When design is significant and settled now, run `draft-design` first
@@ -117,9 +117,10 @@ Tasks skip scoring (`Inherits <epic>'s priority.`). Otherwise **Search** open it
 ## 8. Preview & publish
 
 1. **Duplicate re-check**: run **Search** again and handle any match per [duplicates.md](duplicates.md).
-2. **Preview** per [preview.md](preview.md) and ask once: _publish / edit_ (edits route per
+2. **Preview** per [preview.md](preview.md) and ask `Approve publication?` (_edit_ routes per
    [edits.md](edits.md)).
-3. **Write** only after _publish_: **Create an item** or **Update an item** ([refining.md](refining.md);
+3. **Write** only when `decisions` holds `Approve publication? -> yes` and, for a design settled now,
+   `Approve design revision r<n>? -> yes` for the latest revision shown: **Create an item** or **Update an item** ([refining.md](refining.md);
    epic PRD per [epic.md](epic.md); amend parent PRD via **Epic PRD**; plus any separate item explicitly
    approved in grilling and listed in the preview), move per [moves.md](moves.md), embed WSJF block and
    write cold-start anchor blocks via `wsjf` `upsert` + **Update an item**. If tracker is unreachable,

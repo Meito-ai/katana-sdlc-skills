@@ -46,7 +46,7 @@ current head. Route each failure to the repo that owns it:
 - **Unattributed failures.** Read the failing case and `## Participants` in the integrated report,
   find which repo's change causes it, and rerun that repo's `build-issue` with
   `verification=<run>/integrated-<n-1>.md`. A cause in an unchanged repo revises the scope per
-  [scope.md](../scope.md) and brings the new target to the design gate.
+  [scope.md](scope.md) and brings the new target to the design gate.
 
 Then rerun build.md steps 4 to 7 with `<n>`: checks only for repos whose head moved, with
 `checks-report=<run>/<repo>/build-<n>.md` when this cycle rebuilt the repo and none when only

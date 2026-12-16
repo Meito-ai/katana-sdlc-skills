@@ -276,10 +276,10 @@ describe('scope.mjs check: revising scope at pickup (AC8)', () => {
 
 describe('implement-issue revises scope before choosing a branch (AC8)', () => {
   const step3 = sectionOf(readFileSync(join(IMPLEMENT, 'SKILL.md'), 'utf8'), '3. Branch') ?? '';
-  const pickup = readFileSync(join(IMPLEMENT, 'scope.md'), 'utf8');
+  const pickup = readFileSync(join(IMPLEMENT, 'repos', 'scope.md'), 'utf8');
 
   test('step 3 opens with the scope revalidation, ahead of every branch action', () => {
-    const revalidate = step3.indexOf('[scope.md](scope.md)');
+    const revalidate = step3.indexOf('[repos/scope.md](repos/scope.md)');
     assert.ok(revalidate !== -1, 'step 3 links scope.md');
     for (const action of ['[resuming.md](resuming.md)', '`bare-clone-workflow`', '`git switch -c']) {
       assert.ok(step3.indexOf(action) > revalidate, `${action} comes after the scope revalidation`);

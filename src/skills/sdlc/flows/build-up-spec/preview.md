@@ -32,4 +32,6 @@ Step 8's single check before publishing:
    and any adapter body-limit warning.
 4. **WSJF**: from `<tmp>/wsjf.json` in `wsjf` `callers.md` format + problems.
 
-Ask once: _publish / edit_ ([edits.md](edits.md)).
+Ask `Approve publication?` as its own question in [interview.md](interview.md) format, with the
+current draft shown; an edit is the custom answer ([edits.md](edits.md)). It approves this preview
+only, never a pending design revision.
