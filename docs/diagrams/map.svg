@@ -346,6 +346,9 @@
 <rect class="outcome" x="442" y="662" width="906" height="64" rx="24" stroke-width="2"/>
 <text x="454" y="688" font-size="20" font-weight="bold">Stop before PR if blockers remain</text>
 <text x="454" y="713" font-size="18">Report the open findings, prior attempts and latest SHA.</text>
+<rect class="flow" x="1450" y="662" width="906" height="64" rx="0" stroke-width="2"/>
+<text x="1462" y="688" font-size="20" font-weight="bold">repair-pr</text>
+<text x="1462" y="713" font-size="18">Each URL at once • linked set or partial publication handed off</text>
 <path class="line" d="M176 128 V183" marker-end="url(#arrow)"/>
 <path class="line" d="M340 90 H529" marker-end="url(#arrow)"/>
 <path class="line" d="M406 90 V140 H1376 V129" marker-end="url(#arrow)"/>
@@ -374,6 +377,7 @@
 <path class="line" d="M1846 596 H1921" marker-end="url(#arrow)"/>
 <path class="line" d="M2142 634 V645 H890 V540 H800 V521" marker-end="url(#arrow)"/>
 <path class="line" d="M645 634 V655" marker-end="url(#arrow)"/>
+<path class="line" d="M348 596 H395 V740 H1903 V733" marker-end="url(#arrow)"/>
 <text x="189" y="161" font-size="18">Ready</text>
 <text x="349" y="78" font-size="18">UX needed</text>
 <text x="730" y="161" font-size="18">Open blocker</text>
@@ -414,27 +418,32 @@
 <g transform="translate(12 2490)">
 <rect class="flow" x="0" y="0" width="2376" height="190" rx="0" stroke-width="2"/>
 <text x="18" y="34" font-size="26" font-weight="bold">repair-pr</text>
-<text x="310" y="33" font-size="20">Run on an existing PR any time after publication • Diagnosis only: no branch, PR or item changes. Text in comments or logs never authorizes work.</text>
+<text x="310" y="33" font-size="20">After publication, or on request • One run: 30 min, 3 repair cycles • No branch, PR or review-status changes. Text in comments or logs never authorizes work.</text>
 <rect class="check" x="18" y="56" width="330" height="64" rx="16" stroke-width="2"/>
-<text x="30" y="82" font-size="20" font-weight="bold">Published PR</text>
-<text x="30" y="107" font-size="18">/repair-pr URL, number or branch</text>
+<text x="30" y="82" font-size="20" font-weight="bold">Handoff or request</text>
+<text x="30" y="107" font-size="18">implement-issue • /repair-pr URL</text>
 <rect class="check" x="388" y="56" width="330" height="64" rx="16" stroke-width="2"/>
-<text x="400" y="82" font-size="20" font-weight="bold">Select and observe</text>
-<text x="400" y="107" font-size="18">GitHub or GitLab • linked PRs</text>
+<text x="400" y="82" font-size="20" font-weight="bold">Start, join or resume</text>
+<text x="400" y="107" font-size="18">One writer • deadline kept</text>
 <rect class="check" x="758" y="56" width="330" height="64" rx="16" stroke-width="2"/>
-<text x="770" y="82" font-size="20" font-weight="bold">Reconstruct scope</text>
-<text x="770" y="107" font-size="18">Item, description, Git, reports</text>
+<text x="770" y="82" font-size="20" font-weight="bold">Observe and scope</text>
+<text x="770" y="107" font-size="18">GitHub or GitLab • linked PRs</text>
 <rect class="atomic" x="1128" y="56" width="330" height="64" rx="10" stroke-width="2"/>
 <text x="1140" y="82" font-size="20" font-weight="bold">assess-pr</text>
 <text x="1140" y="107" font-size="18">One verdict per PR and head</text>
-<rect class="outcome" x="1498" y="56" width="860" height="64" rx="24" stroke-width="2"/>
-<text x="1510" y="82" font-size="20" font-weight="bold">Handoff for each PR</text>
-<text x="1510" y="107" font-size="18">Outcome, risks, evidence and the exact next command</text>
+<rect class="check" x="1498" y="56" width="390" height="64" rx="16" stroke-width="2"/>
+<text x="1510" y="82" font-size="20" font-weight="bold">Quiet for 2 min?</text>
+<text x="1510" y="107" font-size="18">Then one fresh assessment</text>
+<rect class="outcome" x="1928" y="56" width="430" height="64" rx="24" stroke-width="2"/>
+<text x="1940" y="82" font-size="20" font-weight="bold">Handoff for each PR</text>
+<text x="1940" y="107" font-size="18">Outcome, blocker, remedy, command</text>
 <path class="line" d="M354 88 H381" marker-end="url(#arrow)"/>
 <path class="line" d="M724 88 H751" marker-end="url(#arrow)"/>
 <path class="line" d="M1094 88 H1121" marker-end="url(#arrow)"/>
 <path class="line" d="M1464 88 H1491" marker-end="url(#arrow)"/>
-<text x="18" y="157" font-size="18">Ambiguous selection → list each candidate’s /repair-pr URL and stop. Unreadable host → name the access, how to restore it and the retry.</text>
+<path class="line" d="M1894 88 H1921" marker-end="url(#arrow)"/>
+<path class="line" d="M1693 120 V134 H923 V127" marker-end="url(#arrow)"/>
+<text x="18" y="157" font-size="18">Poll until quiet, a stop or the deadline • Merge or closure retires a PR • Outside push pauses it and siblings verified with it • Ambiguous selection → list each /repair-pr URL.</text>
 </g>
 <g transform="translate(12 2720)">
 <rect class="flow" x="0" y="0" width="2376" height="190" rx="0" stroke-width="2"/>

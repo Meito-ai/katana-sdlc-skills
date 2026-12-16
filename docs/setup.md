@@ -152,6 +152,9 @@ For a deferred issue the Engineer has two options.
 - **During implementation**, run `/implement-issue <id>`. After readiness checks, the agent
   drafts the missing design. The Engineer resolves open choices and approves the proposal
   before the agent writes code.
+- **After publication**, `implement-issue` hands the PR to `repair-pr`, which setup installs with
+  it, and watches it for up to 30 minutes. Run `/repair-pr <URL>` yourself to check a published PR
+  again later or to continue where a handoff stopped.
 
 The `needs-tech-design` label counts as a request for design. If it is the only reason a
 change is significant, `/tech-design` and `/implement-issue` ask whether to **draft anyway**
@@ -195,7 +198,7 @@ The subsequent `/setup-katana-skills` session shows a draft for approval before 
   tracker, backlog, state and scoring settings in `CLAUDE.local.md` and ignoring it via `.gitignore`
   if needed. In a bare clone, you can use the container's `CLAUDE.md` outside all worktrees.
   The shared instructions point to the file. Each teammate supplies their local values.
-- **PR reminders.** On GitHub, picking `implement-issue` or `open-pr` brings `visual-pr`, which they
+- **PR reminders.** On GitHub, picking `implement-issue`, `repair-pr` or `open-pr` brings `visual-pr`, which they
   need to publish. In a factory repo, a linked repo on GitHub is enough. Choosing it lets you add a line to an existing PR workflow
   guide and a refresh reminder in `.claude/settings.json`. You can decline the hook. Deselecting
   the skill removes its rule and hook.

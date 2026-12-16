@@ -246,10 +246,31 @@ then re-review using the previous reviewed commit as `since` and the **addressed
 The local flow allows three such cycles after the initial verification. At the cap, it stops
 before publishing if a blocker remains and reports the open failures, attempts and SHA.
 
-Once a PR is published, `/repair-pr <URL>` (or a PR number, or no argument on its branch) diagnoses
-it and its linked PRs at their current revision: it observes each on the code host, reconstructs the
-scope when no Katana run left one, calls `assess-pr`, and hands back each PR's outcome, evidence and
-the exact command to continue. It changes no branch, PR or item.
+After publication `implement-issue` records each URL and its first publication time with
+`repair-pr`'s `scripts/monitor.mjs published`. It then hands the PR, or the linked set, to `repair-pr`
+in the same session. The handoff carries each PR's checkout, base, branch, verified head and evidence,
+the original input, and the unfinished step when publication stopped partway. `/repair-pr <URL>` (or a
+PR number, or no argument on its branch) enters the same loop on request. It reconstructs the scope
+when no Katana run left one.
+
+`scripts/monitor.mjs` owns each run's limits, in `<git-dir>/katana/<branch>/repair-pr/run-<n>.json`.
+A run lasts 30 minutes from first publication, or from a fresh request, and allows three repair cycles
+for the work item. Observation uses no cycle. Pass `--now` to drive its clock from a runner.
+
+- `start` makes the session the writer, or joins as an observer while another session's writer
+  lease (three minutes since its last call) holds. Once that lease lapses, the next session resumes
+  the run with its deadline, used cycles and retired PRs. After a run ends, only an explicit request
+  starts a fresh, numbered run; an automatic handoff never does.
+- `observe` takes one `{url, verdict, snapshot}` row per watched PR from `assess-pr` and the snapshot.
+  It retires merged and closed PRs. On an unexpected head it pauses that PR and every sibling verified
+  with it. A PR that needs a repair or cannot be read is blocked. It answers `poll`,
+  `final-assessment` or `handoff`. Success needs every remaining PR clean, at an unchanged head and
+  with no new automated feedback for two minutes, then an assessment taken after that window.
+- `handoff` lists each PR's revisions, outcome, review status, attempts, risks, evidence and next
+  action, that is a final status or the blocker, remedy and command. Overall success is withheld
+  while any PR is paused, blocked, unverified, unpublished or closed unmerged.
+
+Monitoring changes no branch, PR, review status or item, and nothing runs after the session ends.
 
 ### Reviewing and publishing across repos
 
