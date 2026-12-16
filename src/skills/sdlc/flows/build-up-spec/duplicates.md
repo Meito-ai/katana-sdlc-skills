@@ -12,5 +12,5 @@ targets; read **every page** via the adapter's pagination). Skip the item itself
     ([refining.md](refining.md)), **Link as related** (written in step 8), or **Carry on**.
   - *Step 8*: ask before the preview in [interview.md](interview.md) format with the same three options:
     **Refine it instead** ([refining.md](refining.md)), **Link as related** (included in the
-    preview and written on _publish_), or **Carry on**.
+    preview and written once `Approve publication?` is answered yes), or **Carry on**.
 - **Candidate parent epic** (step 2): queue as a round-1 grilling question (file under it, or none).
