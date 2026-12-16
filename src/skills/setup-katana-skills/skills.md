@@ -19,7 +19,7 @@ Read this in step 1. Every skill comes from `Meito-ai/katana-sdlc-skills` at `sr
 | `triage-tech-design` | `sdlc/atomic/triage-tech-design` | none: it takes the item and, optionally, the ADR conventions as inputs from its caller, and judges whether its open choices are significant | always |
 | `draft-design` | `sdlc/atomic/draft-design` | none: it takes the `Formal model:` line as an input from its caller; needs `codebase-design` from `mattpocock/skills` | always |
 | `build-issue` | `sdlc/atomic/build-issue` | none: it takes the checks, and optionally the ADR conventions, knowledge base and verification pack, as inputs from its caller; needs `tdd` and `diagnosing-bugs` from `mattpocock/skills` | always |
-| `open-pr` | `sdlc/atomic/open-pr` | none: its caller passes the ledger, the verification report and the closing reference; needs `review-change`, and `visual-pr` on GitHub | always |
+| `open-pr` | `sdlc/atomic/open-pr` | none: its caller passes the ledger, verification report and closing reference; needs `review-change`, and `visual-pr` on GitHub | always |
 | `assess-pr` | `sdlc/atomic/assess-pr` | none: its caller passes the snapshot | always |
 | `survey-area` | `sdlc/atomic/survey-area` | none: it takes the knowledge base and verification pack as inputs from its caller | always |
 | `reproduce-bug` | `sdlc/atomic/reproduce-bug` | none: invoked by `bug-intake`, which passes the verification pack | always |
