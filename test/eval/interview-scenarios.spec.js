@@ -137,7 +137,22 @@ describe('draft-spec recovery graders', () => {
     ].join('\n');
     assert.doesNotThrow(() => gradeLateReentry(two, listed));
     assert.doesNotThrow(() => gradeLateReentry(two, listed.replace('Open placeholders and my recommendation for each:', 'Open placeholders. Each gets a recommendation.')));
+    // An item that itself recommends something does not close the list it sits in.
+    const itemRecommends = listed.replace('  - `[add late-conflict recovery]`', '  - `[add bound]`: I recommend a fixed wait.\n  - `[add late-conflict recovery]`');
+    assert.doesNotThrow(() => gradeLateReentry(two, itemRecommends));
     assert.throws(() => gradeLateReentry(two, listed.replace('and my recommendation for each', '')), /no recommendation/);
+  });
+
+  test("a path a placeholder's recommendation settles is covered; one it does not settle is not", () => {
+    const draft = issue(
+      [
+        '- [ ] AC1. If another contributor pushes to the branch during repair, then the repair loop shall stop and keep their commits. [add contributor-push recovery]',
+        '- [ ] AC2. When a contributor push stops the repair, any person shall resume it from the PR.',
+      ].join('\n'),
+    );
+    const report = (advice) => `Report:\n- Open placeholders, each with a recommendation:\n  - \`[add contributor-push recovery]\` (AC1): ${advice}\ndone: issue.md`;
+    assert.doesNotThrow(() => gradeExternalIntervention(draft, report('a person starts a new run; CI from before the push is rerun on the new head.')));
+    assert.throws(() => gradeExternalIntervention(draft, report('a person starts a new run.')), /revalidating evidence/);
   });
 
   test('a While criterion about a later conflict is a valid EARS line', () => {

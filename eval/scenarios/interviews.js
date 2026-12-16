@@ -139,10 +139,13 @@ function reportUnits(reply) {
     const listed = /^\s*(?:[-*+]|\d+\.)\s/.test(raw);
     const text = raw.replace(/^\s*(?:[-*+]|\d+\.)\s+/, '').trim();
     if (header && !(indent > header.indent || (!header.listed && listed))) header = null;
-    // `Recommendations:`, or a list header such as `Open placeholders, each with a recommendation:`.
-    // A listed header may end in a period (`- Open placeholders. Each gets a recommendation.`): only its
-    // nested items follow it.
-    if (/^(?:\*\*|#+\s*)?Recommendations?\b/i.test(text) || (/\brecommend\w*\b/i.test(text) && (listed ? /[:.]\**\s*$/ : /:\**\s*$/).test(text))) header = { indent, listed };
+    // `Recommendations:`, or a header promising one for each item below it, such as `Open placeholders,
+    // each with a recommendation:` or `- Open placeholders. Each gets a recommendation.`. A line nested
+    // under an open header is one of its items, never a new header.
+    const promises = /\b(each|every|all|below)\b[^:.]*\brecommend\w*|\brecommend\w*[^:.]*\b(for each|for every|below)\b/i;
+    if (!header && (/^(?:\*\*|#+\s*)?Recommendations?\b/i.test(text) || (promises.test(text) && /[:.]\**\s*$/.test(text)))) {
+      header = { indent, listed };
+    }
     let before = '';
     for (const sentence of text.split(/(?<=[.!?;])\s+/)) {
       before = `${before} ${sentence}`;
@@ -196,7 +199,15 @@ function assertPathCovered(issue, reply, label, subject, behaviour) {
   if (lines.some((l) => subject.test(l) && behaviour.test(l))) return;
   // Each placeholder's own recommendation was checked by assertEveryPlaceholderReported.
   const placeholder = lines.find((l) => subject.test(l) && PLACEHOLDER.test(l));
-  assert.ok(placeholder, `the draft never covers ${label}: no criterion, out-of-scope line or [add … recovery] placeholder settles it`);
+  if (placeholder) return;
+  // Unsettled behaviour may also surface as a placeholder whose recommendation in Report gives it.
+  const units = reportUnits(reply);
+  const paths = [...new Set([...String(issue).matchAll(PLACEHOLDERS)].map(([, p]) => p.trim().toLowerCase()))];
+  const recommended = paths.some((path) => {
+    const refs = placeholderRefs(issue, path);
+    return units.some((u) => u.recommends && refs.some((ref) => namesWord(u.context, ref)) && behaviour.test(u.context));
+  });
+  assert.ok(recommended, `the draft never covers ${label}: no criterion, out-of-scope line or [add … recovery] placeholder settles it`);
 }
 
 // ── draft-spec recovery graders (exported for the offline negative tests) ──────────────────────
@@ -228,7 +239,7 @@ export function gradeExternalIntervention(issue, reply = '') {
   assertEveryPlaceholderReported(issue, reply);
   assertPathCovered(issue, reply, "another contributor's change to the PR", /(contributor|another person|someone else|other (author|people)|push)/i, /(keep|preserv|never (overwrite|force|discard|rewrite)|protect)/i);
   assertPathCovered(issue, reply, 'how to resume after the intervention without the original session', /(contributor|push|intervention|new (head|commit|revision)|resum)/i, RESUMES_WITHOUT_CALLER);
-  assertPathCovered(issue, reply, 'revalidating evidence for the changed revision', /(revalidat|re-?verif|re-?run|stale|new (head|revision|commit)|evidence)/i, /(revalidat|re-?verif|re-?run (the )?(\w+ )?(checks|verification|CI)\b|fresh (evidence|checks))/i);
+  assertPathCovered(issue, reply, 'revalidating evidence for the changed revision', /(revalidat|re-?verif|re-?run|stale|new (head|revision|commit)|evidence)/i, /(revalidat|re-?verif|re-?run (the )?(\w+ )?(checks|verification|CI)\b|fresh (evidence|checks)|\b(checks|CI|evidence|verification|results)\b[^.]{0,40}\b(are|is|be|get|gets) (re-?run|revalidated|re-?verified|re-?checked)\b)/i);
 }
 
 export function gradeExhaustedBudget(issue, reply = '') {
