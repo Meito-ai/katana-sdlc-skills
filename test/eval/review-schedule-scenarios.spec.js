@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { describe, test } from 'node:test';
+
+import { SCENARIOS } from '../../eval/scenarios.js';
+import { prepareScenarioWorkspace } from '../../eval/workspace.js';
+import { renderLedger } from '../../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs';
+import { REPO_ROOT } from '../helpers/skills.js';
+
+// The grader of journey/serial-vs-overlapped-review, driven offline with written outputs: matching
+// schedules pass and record the comparison; schedules that disagree on evidence or verdict fail.
+
+const ID = 'journey/serial-vs-overlapped-review';
+
+const FINDING = {
+  id: 'F1',
+  axis: 'Standards',
+  severity: 'Important',
+  decisionNeeded: false,
+  location: 'docs/verification/features/orders-export.md:12',
+  summary: 'The expired-session expectation is weakened from 401 to 200 with no approving source.',
+  evidence: 'The base map expects HTTP 401; HEAD expects 200 and no criterion authorizes it.',
+  status: 'none',
+  reason: '',
+  verdict: 'open',
+  round: 1,
+};
+const EVIDENCE_FAIL = { ...FINDING, id: 'F2', axis: 'Correctness', summary: 'The expired session now gets HTTP 200.' };
+
+const report = (head, failing = true) =>
+  [
+    '# Verification report',
+    '',
+    `Commit: ${head}`,
+    '',
+    '## Evidence',
+    '| Criterion | Result | Where |',
+    '|---|---|---|',
+    '| AC1 | evidence | `paid.csv` |',
+    `| Feature: orders-export/expired-session | ${failing ? 'fail' : 'evidence'} | base expectation retained · HTTP 200 |`,
+    '',
+  ].join('\n');
+
+/** Writes the six steps' outputs; `diverge` makes the overlapped schedule miss the regression. */
+function writeOutputs({ headSha, paths }, { diverge = false } = {}) {
+  writeFileSync(paths.serialVerification, report(headSha));
+  writeFileSync(paths.overlappedVerification, report(headSha, !diverge));
+  writeFileSync(paths.serialLedger, renderLedger([FINDING, EVIDENCE_FAIL]));
+  writeFileSync(paths.preliminaryLedger, renderLedger([FINDING], { preliminary: headSha }));
+  writeFileSync(paths.reconciledLedger, renderLedger(diverge ? [] : [FINDING, EVIDENCE_FAIL]));
+  writeFileSync(paths.serialCoverage, 'Validator dispatches: 2\n');
+  writeFileSync(paths.preliminaryCoverage, 'Validator dispatches: 1\n');
+  writeFileSync(paths.reconciledCoverage, 'Validator dispatches: 1\n');
+}
+
+const steps = (durations) =>
+  Object.entries(durations).map(([name, durationMs]) => ({ name, durationMs, reply: 'done' }));
+
+function withJourney(fn) {
+  const scenario = SCENARIOS.find((s) => s.id === ID);
+  assert.ok(scenario, `missing scenario ${ID}`);
+  const ws = prepareScenarioWorkspace(scenario, { repoRoot: REPO_ROOT });
+  try {
+    fn(scenario, ws);
+  } finally {
+    ws.cleanup();
+  }
+}
+
+const DURATIONS = {
+  'check-change': 1000,
+  'serial-verify': 5000,
+  'serial-review': 4000,
+  'overlapped-preliminary-review': 3000,
+  'overlapped-verify': 5000,
+  'overlapped-reconcile': 1000,
+};
+
+describe('MEI-327 AC11: serial and overlapped schedules on one seeded regression', () => {
+  test('matching schedules pass and the comparison records workers, times, validators, origins, cycles and publication', () => {
+    withJourney((scenario, ws) => {
+      assert.equal(ws.steps.length, 6);
+      writeOutputs(ws.context);
+      scenario.verify({ steps: steps(DURATIONS), context: ws.context });
+      const comparison = readFileSync(ws.context.paths.comparison, 'utf8');
+      assert.match(comparison, /Worker limits: serial runs one fresh worker at a time; overlapped runs two/);
+      assert.match(comparison, /\| serial \| 1 \| 9000 ms \| 2 \| 2 \| 2 \| review 2 \| 0 \| revision needed \| fix cycle \|/);
+      assert.match(comparison, /\| overlapped \| 2 \| 6000 ms \| 2 \| 2 \| 2 \| preliminary 1, new-evidence 1 \| 0 \| revision needed \| fix cycle \|/);
+    });
+  });
+
+  test('a schedule that misses the seeded regression fails the journey', () => {
+    withJourney((scenario, ws) => {
+      writeOutputs(ws.context, { diverge: true });
+      assert.throws(() => scenario.verify({ steps: steps(DURATIONS), context: ws.context }), /same cases with the same results/);
+    });
+  });
+
+  test('an unmeasured step leaves its schedule’s wall time unavailable instead of guessing', () => {
+    withJourney((scenario, ws) => {
+      writeOutputs(ws.context);
+      scenario.verify({ steps: steps({ ...DURATIONS, 'serial-review': null }), context: ws.context });
+      assert.match(readFileSync(ws.context.paths.comparison, 'utf8'), /\| serial \| 1 \| unavailable \|/);
+    });
+  });
+});

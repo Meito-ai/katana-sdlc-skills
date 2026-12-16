@@ -55,6 +55,20 @@ function evidenceRows(path) {
     .sort();
 }
 
+/** `Validator dispatches: <n>` from a coverage report, or null when it reports none. */
+function validators(path) {
+  const match = readFileSync(path, 'utf8').match(/Validator dispatches:\s*(\d+)/);
+  return match ? Number(match[1]) : null;
+}
+
+const isBlocker = (finding) => finding.verdict === 'open' && /important|decision/i.test(`${finding.severity}`);
+
+/** The decision rounds.mjs route takes: a fail row or open blocker starts a fix cycle; gaps alone draft. */
+function publication(rows, findings) {
+  if (rows.some((row) => row.endsWith(': fail')) || findings.some(isBlocker)) return 'fix cycle';
+  return rows.some((row) => row.endsWith(': gap')) ? 'draft' : 'ready';
+}
+
 /** The duration of the named step, or null when the runner could not measure it. */
 const duration = (steps, name) => steps.find((step) => step.name === name)?.durationMs ?? null;
 const sum = (...values) => (values.every((value) => typeof value === 'number') ? values.reduce((a, b) => a + b, 0) : null);
@@ -80,7 +94,7 @@ export const REVIEW_SCHEDULE_SCENARIOS = [
       'eval/assertions.js',
     ],
     description:
-      'One change that weakens a mapped expectation, reviewed serially and overlapped from the same check-change report: both schedules reach the same evidence and review outcome, the overlapped ledger is preliminary until the reconcile, and the journey reports each schedule’s wall time and counts (MEI-327 AC7, AC9, AC11).',
+      'One change that weakens a mapped expectation, reviewed serially and overlapped from the same check-change report: both schedules reach the same evidence and review outcome, the overlapped ledger is preliminary until the reconcile, and the journey reports each schedule’s workers, wall time, validator dispatches, blocker origins, cycles and publication decision (MEI-327 AC7, AC9, AC11).',
     setup({ workDir, ioDir }) {
       const [baseSha, headSha] = initTempGitRepo(workDir, [
         { message: 'feat: initial fixture product and verification pack', files: FIXTURE_PRODUCT_FILES },
@@ -192,6 +206,19 @@ export const REVIEW_SCHEDULE_SCENARIOS = [
       };
       assert.deepEqual(overlapped.rows, serial.rows, 'both schedules verify the same cases with the same results');
       assert.equal(overlapped.outcome, serial.outcome, 'both schedules reach the same review outcome');
+      assert.equal(publication(overlapped.rows, overlapped.findings), publication(serial.rows, serial.findings), 'both schedules reach the same publication decision');
+      // Blocker origins: a serial blocker comes from the review; an overlapped one either from the
+      // preliminary review or, when the reconcile added it, from the new evidence.
+      const preliminaryIds = new Set(parseLedger(readFileSync(paths.preliminaryLedger, 'utf8')).map((f) => f.id));
+      const origins = (findings, of) => {
+        const counts = {};
+        for (const finding of findings.filter(isBlocker)) counts[of(finding)] = (counts[of(finding)] ?? 0) + 1;
+        return Object.entries(counts).map(([origin, count]) => `${origin} ${count}`).join(', ') || 'none';
+      };
+      const dispatches = {
+        serial: validators(paths.serialCoverage),
+        overlapped: sum(validators(paths.preliminaryCoverage), validators(paths.reconciledCoverage)),
+      };
       const verifyMs = { serial: duration(steps, 'serial-verify'), overlapped: duration(steps, 'overlapped-verify') };
       const wall = {
         serial: sum(verifyMs.serial, duration(steps, 'serial-review')),
@@ -206,10 +233,12 @@ export const REVIEW_SCHEDULE_SCENARIOS = [
         [
           '# Serial and overlapped review',
           '',
-          '| Schedule | Wall time | Evidence rows | Findings | Outcome |',
-          '|---|---|---|---|---|',
-          `| serial | ${ms(wall.serial)} | ${serial.rows.length} | ${serial.findings.length} | ${serial.outcome} |`,
-          `| overlapped | ${ms(wall.overlapped)} | ${overlapped.rows.length} | ${overlapped.findings.length} | ${overlapped.outcome} |`,
+          'Worker limits: serial runs one fresh worker at a time; overlapped runs two (verify-behavior beside the preliminary review).',
+          '',
+          '| Schedule | Workers | Wall time | Evidence rows | Validator dispatches | Findings | Blocker origins | Cycles to outcome | Outcome | Publication |',
+          '|---|---|---|---|---|---|---|---|---|---|',
+          `| serial | 1 | ${ms(wall.serial)} | ${serial.rows.length} | ${dispatches.serial ?? 'unavailable'} | ${serial.findings.length} | ${origins(serial.findings, () => 'review')} | 0 | ${serial.outcome} | ${publication(serial.rows, serial.findings)} |`,
+          `| overlapped | 2 | ${ms(wall.overlapped)} | ${overlapped.rows.length} | ${dispatches.overlapped ?? 'unavailable'} | ${overlapped.findings.length} | ${origins(overlapped.findings, (f) => (preliminaryIds.has(f.id) ? 'preliminary' : 'new-evidence'))} | 0 | ${overlapped.outcome} | ${publication(overlapped.rows, overlapped.findings)} |`,
           '',
         ].join('\n'),
       );
