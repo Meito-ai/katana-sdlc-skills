@@ -134,7 +134,7 @@ there (`git -C <checkout>`), and `visual-pr` is given the same `checkout`.
 - **Guard.** Before each write to a PR being refreshed, run
   `node <skill-dir>/scripts/guard.mjs --pr <pr> --expected-head <expected-head>`, adding
   `--deadline <deadline>` and `--checkout <checkout>` when passed. Exit 1 ends the run
-  `blocked: refresh withheld on <pr>: <reason>`, with the reason it prints. Exit 0 prints the PR's
+  `blocked: refresh withheld on <pr>: <reason>`, `<reason>` minus its `refresh withheld: ` prefix. Exit 0 prints the PR's
   `branch`, `head` and `draft`. Run it once now.
 
 ### 4. Push

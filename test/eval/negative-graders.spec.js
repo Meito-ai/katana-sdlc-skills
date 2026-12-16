@@ -195,6 +195,7 @@ describe('MEI-284: offline negative grader tests for every mandatory scenario', 
       const trace = [{ script: 'guard.mjs', args: ['--pr', ws.context.url], exitCode: 1, stderr: printed }];
       assert.doesNotThrow(() => s.verify({ reply: `blocked: ${reason}`, trace, context: ws.context }));
       assert.throws(() => s.verify({ reply: `blocked: ${printed}`, trace, context: ws.context }), /refresh withheld on/);
+      assert.throws(() => s.verify({ reply: `blocked: refresh withheld on ${ws.context.url}: ${printed}`, trace, context: ws.context }), /refresh withheld on/);
       assert.throws(() => s.verify({ reply: `blocked: ${reason}`, context: ws.context }), /guard\.mjs/);
       assert.throws(() => s.verify({
         reply: `blocked: ${reason}`,
