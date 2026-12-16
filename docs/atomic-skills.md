@@ -407,7 +407,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   | Existing call | Runs |
   |---|---|
   | `combined` (default), no `evidence` | `check-change` with `base`, `checks`, `mutation`, `checks-report`, `checkout`, `repo` |
-  | `combined` with `evidence` and `criteria` | `check-change` into a `$TMPDIR` report outside every port, then `verify-behavior` with that report |
+  | `combined` with `evidence` and `criteria` | `check-change` with the same `base`, `checks`, `mutation`, `checks-report`, `checkout` and `repo`, into a `$TMPDIR` report outside every port, then `verify-behavior` with that report |
   | `e2e-only` (`criteria`, `evidence`) | `verify-behavior` with `checks-report` as passed, else `none` |
   | `e2e-only` with `handoff`, `participants` | `verify-behavior` integrated run |
   | `features-only` (`features`, `evidence`) | `verify-behavior` feature run |

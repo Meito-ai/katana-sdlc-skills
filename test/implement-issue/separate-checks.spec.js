@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
-import { SKILLS_ROOT, sectionOf } from '../helpers/skills.js';
+import { REPO_ROOT, SKILLS_ROOT, sectionOf } from '../helpers/skills.js';
 
 // MEI-327: the implementer's scripted checks (check-change) are separate from the independent
 // verifier's runtime evidence (verify-behavior), review can overlap runtime verification, and
@@ -132,6 +132,14 @@ describe('MEI-327: verify-change keeps existing callers working', () => {
 
   test('AC10: when combined checks leave changes, the copied report keeps the caller’s evidence line', () => {
     assert.match(section(facade, '2. Delegate', 3), /copy it to `output` with `Evidence: <evidence>` and a `gap` row for each criterion/);
+  });
+
+  test('AC10: the docs row for combined with evidence gives check-change the bindings of the row above', () => {
+    const docs = flat(readFileSync(join(REPO_ROOT, 'docs/atomic-skills.md'), 'utf8'));
+    assert.match(
+      docs,
+      /\| `combined` with `evidence` and `criteria` \| `check-change` with the same `base`, `checks`, `mutation`, `checks-report`, `checkout` and `repo`, into a `\$TMPDIR` report outside every port, then `verify-behavior` with that report \|/,
+    );
   });
 
   test('AC10: combined with evidence keeps the checks report out of the ports until done', () => {
