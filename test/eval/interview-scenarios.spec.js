@@ -82,6 +82,28 @@ describe('draft-spec recovery graders', () => {
     assert.doesNotThrow(() => gradeLateReentry(placeholder, '**Report:** late-conflict: suggest reusing the verified build.\ndone: issue.md'));
   });
 
+  test('every placeholder needs its own recommendation; Report may be a heading and recommend in the next sentence', () => {
+    const two = issue(
+      '- [ ] AC1. When a conflict appears after the handoff, a person shall repair it from the PR; [add late-conflict recovery] and [add stale-build recovery].',
+    );
+    const onlyFirst = 'Report: late-conflict: recommend reusing the verified build.\ndone: issue.md';
+    assert.throws(() => gradeLateReentry(two, onlyFirst), /stale-build/);
+    const both = 'Report: late-conflict: recommend reusing the verified build. stale-build: suggest rebuilding only on a new head.\ndone: issue.md';
+    assert.doesNotThrow(() => gradeLateReentry(two, both));
+    const heading = '## Report\n\nOpen: [add late-conflict recovery]. We recommend reusing the verified build.\n\ndone: issue.md';
+    const one = issue('- [ ] AC1. When a conflict appears after the handoff, a person shall repair it from the PR; [add late-conflict recovery].');
+    assert.doesNotThrow(() => gradeLateReentry(one, heading));
+    assert.throws(
+      () => gradeLateReentry(one, 'Report: late-conflict is open; the proposed epic is unchanged.\ndone: issue.md'),
+      /no recommendation/,
+    );
+  });
+
+  test('a While criterion about a later conflict is a valid EARS line', () => {
+    const whileLine = issue('- [ ] AC1. While the PR waits for review after the hand-off, when a conflict appears, the repair shall start from that PR, reusing the verified build.');
+    assert.doesNotThrow(() => gradeLateReentry(whileLine, 'done: issue.md'));
+  });
+
   test('late re-entry: a conflict inside the running session is not a later one', () => {
     const inSession = issue('- [ ] AC1. When a conflict appears during repair, once CI is ready, the agent shall fix it, reusing the verified build.');
     assert.throws(() => gradeLateReentry(inSession, 'done: issue.md'), /after a successful handoff/);
@@ -101,6 +123,8 @@ describe('draft-spec recovery graders', () => {
     assert.throws(() => gradeExternalIntervention(sessionBound, 'done: issue.md'), /without the original session/);
     const notifyOnly = good.replace('any person shall resume it from the PR', 'the agent shall notify a person and continue');
     assert.throws(() => gradeExternalIntervention(notifyOnly, 'done: issue.md'), /without the original session/);
+    const newSession = good.replace('any person shall resume it from the PR', 'an engineer shall resume it in a new session');
+    assert.doesNotThrow(() => gradeExternalIntervention(newSession, 'done: issue.md'));
   });
 
   test('exhausted budget: retry, resume and fresh request each need their own budget rule', () => {
@@ -114,6 +138,10 @@ describe('draft-spec recovery graders', () => {
     assert.doesNotThrow(() => gradeExhaustedBudget(good, 'done: issue.md'));
     const conflated = good.replace(/- \[ \] AC3[^\n]*\n/, '');
     assert.throws(() => gradeExhaustedBudget(conflated, 'done: issue.md'), /fresh explicit request/);
+    for (const wording of ['a fresh explicit request to retry shall get a new budget of three cycles', 'a new repair run a person starts shall get a fresh budget']) {
+      const valid = good.replace(/a person makes a fresh explicit repair request, it shall get a new budget of three cycles/, wording);
+      assert.doesNotThrow(() => gradeExhaustedBudget(valid, 'done: issue.md'), wording);
+    }
     const retryAsNew = good.replace(/- \[ \] AC3[^\n]*\n/, '- [ ] AC3. Each automatic retry shall start a new request within the same budget, never a new budget.\n');
     assert.throws(() => gradeExhaustedBudget(retryAsNew, 'done: issue.md'), /fresh explicit request/);
   });
