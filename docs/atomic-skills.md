@@ -123,7 +123,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Credit** · Adapted from `triage` in `mattpocock/skills` (MIT).
 
 ## [`check-ready`](../src/skills/sdlc/atomic/check-ready)
-<!-- stamp: 29cfc476ec67 -->
+<!-- stamp: 52a28a9dd273 -->
 
 - **Inputs** · Pass **`item`** (issue, childless epic or free text), plus any `prd`, `area-notes`,
   `reproduction`, `decisions` and custom `label-map`. List `blockers` one per line as `<id>: open`
@@ -134,7 +134,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   2. `Bug: yes` or `Bug: no`
   3. Only after `Bug: yes`, `Spec review: required (<reasons>)` or `Spec review: not required`
   4. One line giving the reason
-- **Blocked** · `slice first`, `needs spec`, `needs reproduction`, `open blocker <id>`,
+- **Blocked** · `slice first (<what makes it too big>)` for an epic or issue one session can't
+  finish, `needs spec`, `needs reproduction`, `open blocker <id>`,
   `placeholder in criteria`, `needs-info`, `needs ui design` or `unconfirmed current behaviour`
   (plain `Unconfirmed:` blocks; `Unconfirmed (go-ahead: <who>, <date>):` from a named person is
   buildable).

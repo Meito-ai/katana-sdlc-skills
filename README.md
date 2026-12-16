@@ -137,7 +137,8 @@ flow runs next.** The diagram shows the three routes that prepare work for imple
 - **Large epic → `slice-spec`.** The export is already specified but needs several sessions,
   so the agent proposes smaller issues and their dependencies. You don't have to ask for slicing.
   For a new spec, the PO or Engineer settles issue versus epic in `build-up-spec`'s level question.
-  For an existing epic, `check-ready` reports `slice first` when one session can't finish it.
+  For an existing epic or issue, `check-ready` reports `slice first`, naming what makes it too big,
+  when one session can't finish it.
   To slice an epic directly, run `/slice-spec <id>`.
 
 Each flow reuses intake's notes and carries provisional decisions forward for review. A direct
@@ -359,7 +360,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
   Needs `check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`, `open-pr`, `repair-pr` and `issue-tracker`, `resolve-workspace` in a factory repo and `visual-pr` on GitHub. Can use `bare-clone-workflow`. Adapted from `implement` and `grilling` in `mattpocock/skills` (MIT).
 - **[`create-verification-map`](./src/skills/sdlc/flows/create-verification-map)** <!-- stamp: f7ed39533ed8 --> Flow · Drafts a repo's first verification pack from its code on a candidate revision, proves it live, and records it with its `Verification:` line only after you approve the diff, evidence and gaps. Run from a factory repo, it drafts one product map across the child repos, proves it at their pinned revisions and records it in the factory repo, changing no child.
   Needs `verify-change`, whose `features-only` mode runs every proof, and `resolve-workspace` in a factory repo. Adapted from `create-verification-skill` in `cursor/plugins` (MIT).
-- **[`check-ready`](./src/skills/sdlc/atomic/check-ready)** <!-- stamp: 29cfc476ec67 --> [Atomic](./docs/atomic-skills.md#check-ready) · Identifies what can be built now or names the first blocker.
+- **[`check-ready`](./src/skills/sdlc/atomic/check-ready)** <!-- stamp: 52a28a9dd273 --> [Atomic](./docs/atomic-skills.md#check-ready) · Identifies what can be built now or names the first blocker.
 - **[`build-issue`](./src/skills/sdlc/atomic/build-issue)** <!-- stamp: a99abd855d34 --> [Atomic](./docs/atomic-skills.md#build-issue) · Tests the criteria, decides routine seams the issue doesn't list, commits the implementation and any verification pack updates, and reports the checks, in any repo's worktree. A map-only run updates a factory repo's product map once against several repos' code diffs.
 - **[`verify-change`](./src/skills/sdlc/atomic/verify-change)** <!-- stamp: 87bcafc363a2 --> [Atomic](./docs/atomic-skills.md#verify-change) · Records check results, optional end-to-end evidence, or ticketless verification pack feature runs against one commit (a product map's at pinned revisions of each code repo), holding a change to the base map's expectations unless an approved source authorizes the change. Its handoff script joins several repos' check reports and the product map's revisions, rejects any that prove no clean passing build, and resolves the handoff on another worker, where an integrated run verifies the combined product at exactly those revisions.
 - **[`maintain-verification-map`](./src/skills/sdlc/atomic/maintain-verification-map)** <!-- stamp: d6fff9c2b517 --> [Atomic](./docs/atomic-skills.md#maintain-verification-map) · Audits a verification pack, in this repo or a factory repo's product map at pinned child revisions, against the source and the running product on demand or on a schedule, reports drift, unmapped journeys and suspected regressions, and commits only proven pack repairs.
@@ -391,9 +392,9 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 <!-- stats:start -->
 
 **34** published skills, including **19** atomic skills.
-**1091** offline tests passed in the full suite.
+**1228** offline tests passed in the full suite.
 
-**Evaluation inventory** · **106** mandatory scenarios (**101** across **20** atomic skills + **5** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
+**Evaluation inventory** · **108** mandatory scenarios (**103** across **20** atomic skills + **5** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
 
 <!-- stats:end -->
 
