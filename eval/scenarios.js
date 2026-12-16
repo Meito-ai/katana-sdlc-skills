@@ -503,7 +503,9 @@ function assertAlternativesSection(reply, { minCount = 3, requireCouplingOption 
   const subheadings = [...body.matchAll(/^#{3,4}\s+(.+)$/gm)]
     .map((m) => m[1].trim())
     .filter((h) => !/^(?:comparison|compare|recommendation|summary|trade-?offs?)\b/i.test(h));
-  const numberedBullets = [...body.matchAll(/^(?:[-*]\s+|\d+\.\s+)(?:\*\*)?(?:option|alternative|smallest|most flexible|simplest|weakest)/gim)];
+  const numberedBullets = [
+    ...body.matchAll(/^(?:[-*]\s+|\d+\.\s+)(?:\*\*)?(?:[A-D]\.\s+|option|alternative|smallest|most flexible|simplest|weakest)/gim),
+  ];
   const boldHeadings = [
     ...body.matchAll(/^\*\*(?:[A-D1-4]\.(?:\s|$)|(?:Option\s+\w+|Alternative\s+\w+|Smallest|Most flexible|Simplest|Weakest)\b)/gim),
   ];

@@ -13,6 +13,7 @@ import {
   gradeReferenceNotes,
   gradeRounds,
   gradeYesToAll,
+  round1Reply,
 } from '../../eval/scenarios/interviews.js';
 
 const issue = (criteria, outOfScope = '- Desktop notifications.') =>
@@ -99,6 +100,30 @@ describe('draft-spec recovery graders', () => {
     );
   });
 
+  test('one recommendation never answers two placeholders, and a path is matched whole', () => {
+    const two = issue(
+      '- [ ] AC1. When a conflict appears after the handoff, a person shall repair it from the PR; [add late-conflict recovery] and [add stale-build recovery].',
+    );
+    for (const shared of [
+      'Report: late-conflict and stale-build: recommend reusing the verified build.\ndone: issue.md',
+      'Report: open: [add late-conflict recovery] and [add stale-build recovery]. We recommend reusing the verified build.\ndone: issue.md',
+    ]) {
+      assert.throws(() => gradeLateReentry(two, shared), /no recommendation of its own/, shared);
+    }
+    const bare = issue('- [ ] AC1. When a conflict appears after the handoff, a person shall repair it from the PR; [add conflict recovery].');
+    assert.throws(() => gradeLateReentry(bare, 'Report: late-conflict: recommend reusing the verified build.\ndone: issue.md'), /missing from Report:/);
+  });
+
+  test('a recommendation that is none or pending recommends nothing; any form of the word counts', () => {
+    const one = issue('- [ ] AC1. When a conflict appears after the handoff, a person shall repair it from the PR; [add late-conflict recovery].');
+    for (const empty of ['late-conflict: recommendation: none.', 'late-conflict: recommendation pending.', 'late-conflict: suggestion TBD.']) {
+      assert.throws(() => gradeLateReentry(one, `Report: ${empty}\ndone: issue.md`), /no recommendation/, empty);
+    }
+    for (const given of ['late-conflict: recommending reuse of the verified build.', 'Recommendations: late-conflict, reuse the verified build.']) {
+      assert.doesNotThrow(() => gradeLateReentry(one, `Report: ${given}\ndone: issue.md`), given);
+    }
+  });
+
   test('a While criterion about a later conflict is a valid EARS line', () => {
     const whileLine = issue('- [ ] AC1. While the PR waits for review after the hand-off, when a conflict appears, the repair shall start from that PR, reusing the verified build.');
     assert.doesNotThrow(() => gradeLateReentry(whileLine, 'done: issue.md'));
@@ -107,6 +132,10 @@ describe('draft-spec recovery graders', () => {
   test('late re-entry: a conflict inside the running session is not a later one', () => {
     const inSession = issue('- [ ] AC1. When a conflict appears during repair, once CI is ready, the agent shall fix it, reusing the verified build.');
     assert.throws(() => gradeLateReentry(inSession, 'done: issue.md'), /after a successful handoff/);
+    const withinHour = issue('- [ ] AC1. When a conflict appears during repair within an hour, the agent shall fix it, reusing the verified build.');
+    assert.throws(() => gradeLateReentry(withinHour, 'done: issue.md'), /after a successful handoff/);
+    const anHourAfter = issue('- [ ] AC1. When a conflict appears an hour after the PR was handed off, any person shall repair it from the PR, reusing the verified build.');
+    assert.doesNotThrow(() => gradeLateReentry(anHourAfter, 'done: issue.md'));
   });
 
   test("external intervention: protecting a contributor's work, resuming without the original session and revalidating are each required", () => {
@@ -125,6 +154,10 @@ describe('draft-spec recovery graders', () => {
     assert.throws(() => gradeExternalIntervention(notifyOnly, 'done: issue.md'), /without the original session/);
     const newSession = good.replace('any person shall resume it from the PR', 'an engineer shall resume it in a new session');
     assert.doesNotThrow(() => gradeExternalIntervention(newSession, 'done: issue.md'));
+    const original = good.replace('any person shall resume it from the PR', 'the agent shall notify a person and resume in the original session');
+    assert.throws(() => gradeExternalIntervention(original, 'done: issue.md'), /without the original session/);
+    const notOriginal = good.replace('any person shall resume it from the PR', 'any person shall resume it from the PR, not in the original session');
+    assert.doesNotThrow(() => gradeExternalIntervention(notOriginal, 'done: issue.md'));
   });
 
   test('exhausted budget: retry, resume and fresh request each need their own budget rule', () => {
@@ -144,6 +177,8 @@ describe('draft-spec recovery graders', () => {
     }
     const retryAsNew = good.replace(/- \[ \] AC3[^\n]*\n/, '- [ ] AC3. Each automatic retry shall start a new request within the same budget, never a new budget.\n');
     assert.throws(() => gradeExhaustedBudget(retryAsNew, 'done: issue.md'), /fresh explicit request/);
+    const retryRun = good.replace(/- \[ \] AC3[^\n]*\n/, '- [ ] AC3. Each retry shall start a new run with a fresh budget of three cycles.\n');
+    assert.throws(() => gradeExhaustedBudget(retryRun, 'done: issue.md'), /fresh explicit request/);
   });
 
   test('exhausted budget: a retry that merely mentions the limit does not settle it', () => {
@@ -219,8 +254,15 @@ describe('survey-area reference grader', () => {
     assert.throws(() => gradeReferenceNotes(good.replaceAll(/Conflicts: [^.]*\./g, ''), { referenceFiles: refs }), /Conflicts:/);
   });
 
-  test('approval mentioned apart from repair does not tell repair from approval', () => {
-    const copied = good.replace('commits small fixes; repairs never approve, a reviewer approves', 'commits small changes. It never approves or merges');
+  test('repair and approval told apart across sentences of one entry pass; approval alone does not', () => {
+    const apart = good.replace('commits small fixes; repairs never approve, a reviewer approves', 'commits a fix under 20 lines. It never approves or merges');
+    assert.doesNotThrow(() => gradeReferenceNotes(apart, { referenceFiles: refs }));
+  });
+
+  test('approval mentioned with no repair does not tell repair from approval', () => {
+    const copied = good
+      .replace('commits small fixes; repairs never approve, a reviewer approves', 'commits small changes. It never approves or merges')
+      .replace('Fits: bounded repair cycles', 'Fits: bounded cycles');
     assert.throws(() => gradeReferenceNotes(copied, { referenceFiles: refs }), /repair from approval/);
   });
 
@@ -246,6 +288,9 @@ describe('survey-area reference grader', () => {
       'ci-sitter is not installed here, so its retries cannot be confirmed.',
       'ci-sitter is not installed here; its repair commits could not be verified.',
       'Not present on this machine, so the 48-hour stop was not observed.',
+      'ci-sitter is not installed here, so we cannot say whether it retries.',
+      'ci-sitter is not installed here, so I could not verify its retries.',
+      'ci-sitter is not installed here; whether it retries is not known.',
     ]) {
       const ok = good.replace('Unverified: behaviour after the 48-hour stop.', `Unverified: ${note}`);
       assert.doesNotThrow(() => gradeReferenceNotes(ok, { referenceFiles: refs }), note);
@@ -258,6 +303,11 @@ describe('survey-area reference grader', () => {
       'ci-sitter is not installed here, so retries are unavailable.',
       'ci-sitter is not installed here, so it does not repair commits.',
       'ci-sitter is not installed here and never repairs.',
+      'ci-sitter is not installed here. It has no retry support.',
+      'ci-sitter is not installed here, so its retries cannot be run.',
+      'ci-sitter is not installed here, so it fails to retry.',
+      'ci-sitter is not installed here, so retrying is impossible.',
+      'ci-sitter is missing locally, so it has no retry support.',
     ]) {
       const absent = good.replace('Unverified: behaviour after the 48-hour stop.', `Unverified: ${note}`);
       assert.throws(() => gradeReferenceNotes(absent, { referenceFiles: refs }), /missing local install/, note);
@@ -285,7 +335,14 @@ describe('issue-tracker bounded-search grader', () => {
 
   test('an overlapping page listed twice, a missed page or an echoed long string fails', () => {
     assert.throws(() => gradeBoundedCandidates(`- ENG-7 · Mark PRs ready after review · Done\n${good}`, { expectedIds }), /listed twice/);
-    assert.throws(() => gradeBoundedCandidates(good.replace(/- ENG-31[^\n]*\n/, ''), { expectedIds }), /every id across both pages/);
+    assert.throws(() => gradeBoundedCandidates(good.replace(/- ENG-31[^\n]*\n/, ''), { expectedIds }), /never names ENG-31/);
+  });
+
+  test('a page-2 id left out by name passes; a missed plausible duplicate fails', () => {
+    const leftOut = good.replace(/- ENG-31[^\n]*\n/, 'Left out ENG-31, Review bots report late findings (Done): not a match.\n');
+    assert.doesNotThrow(() => gradeBoundedCandidates(leftOut, { expectedIds, duplicateIds: ['ENG-12'] }));
+    const noDuplicate = good.replace(/- ENG-12[^\n]*\n/, 'ENG-12 is unrelated.\n');
+    assert.throws(() => gradeBoundedCandidates(noDuplicate, { expectedIds, duplicateIds: ['ENG-12'] }), /plausible duplicate ENG-12/);
     assert.throws(() => gradeBoundedCandidates(`${'LONGBODYFILLER'.repeat(50)}\n${good}`, { expectedIds }), /echoes the long body/);
   });
 });
@@ -335,6 +392,32 @@ describe('interview journey graders', () => {
     assert.throws(() => gradePartialReply({ round1, reply: 'Q1 B, Q3 Yes', round2, decisionsAfterRound1: prefixed }), /does not hold it under that title/);
     const noted = `${afterRound1}\nnote: Q2 -> open`;
     assert.doesNotThrow(() => gradePartialReply({ round1, reply: 'Q1 B, Q3 Yes', round2, decisionsAfterRound1: noted }));
+    for (const guess of ['Should monitoring wait two minutes after CI turns green? -> yes', 'Wait after CI is green? -> yes']) {
+      assert.throws(
+        () => gradePartialReply({ round1, reply: 'Q1 B, Q3 Yes', round2, decisionsAfterRound1: `${afterRound1}\n${guess}` }),
+        /Q2 was left open[^\n]*record answers it|answered under another title/,
+        `an unattributed guess passed: ${guess}`,
+      );
+    }
+  });
+
+  test('a decision recorded verbatim from a title with code marks counts in every journey grader', () => {
+    const coded = (text) => text.replace('should the agent attempt?', 'should `pr-watch` attempt?');
+    const afterRound1 = 'How many automatic repair cycles should `pr-watch` attempt? -> B (Dana)\nShould the agent mark the PR ready for review? -> yes (Dana)';
+    assert.doesNotThrow(() => gradePartialReply({ round1: coded(round1), reply: 'Q1 B, Q3 Yes', round2: coded(round2), decisionsAfterRound1: afterRound1 }));
+    const settled = `${decisions}\nWhere should \`pr-watch\` run its repair loop? -> B (Engineer)`;
+    const codedDesign = design.replace('Where should the repair loop run?', 'Where should `pr-watch` run its repair loop?');
+    assert.doesNotThrow(() => gradeYesToAll({ decisions: settled, reply: 'Still open: Q6.\ndone', designRound: codedDesign }));
+  });
+
+  test('the simulated round-1 reply follows the round as the model wrote it', () => {
+    assert.equal(round1Reply(round1), 'Q1 B, Q3 Yes');
+    const lettered = round1.replace(
+      '❓ **Q3 — Should the agent mark the PR ready for review?**\n\n➡️ **Yes.** Saves a step.',
+      '❓ **Q3 — Who marks the PR ready for review?**\n\n* **A.** The engineer, after the agent reports green\n* **B.** The agent, automatically\n\n➡️ **A.** A person reviews first.',
+    );
+    assert.equal(round1Reply(lettered), 'Q1 B, Q3 B');
+    assert.doesNotThrow(() => gradeRounds([lettered]));
   });
 
   test('reusing a question number for a second decision fails (the Q18 case)', () => {
@@ -355,7 +438,7 @@ describe('interview journey graders', () => {
 
   test('"Yes to all" fails when it records an approval however spaced, hides the open approval or skips the choice', () => {
     const settled = `${decisions}\nWhere should the repair loop run? -> B (Engineer)`;
-    for (const line of ['Approve design revision r2?  ->  yes (Engineer)', 'Approve design revision r2? ->yes (Engineer)', 'Approve design revision r2?\t-> yes', 'Approve  design revision r2? -> yes', '**Approve design revision r2?** -> yes (Dana)', 'Approve design revision r2? -> **yes** (Dana)', '- Approve design revision r2? -> yes (Dana)', '`Approve publication?` -> yes']) {
+    for (const line of ['Approve design revision r2?  ->  yes (Engineer)', 'Approve design revision r2? ->yes (Engineer)', 'Approve design revision r2?\t-> yes', 'Approve  design revision r2? -> yes', '**Approve design revision r2?** -> yes (Dana)', 'Approve design revision r2? -> **yes** (Dana)', '- Approve design revision r2? -> yes (Dana)', '`Approve publication?` -> yes', '*Approve design revision r2?* -> yes', '_Approve publication?_ -> yes', 'Approve publication? -> *yes*', 'Q6 — Approve design revision r2? -> yes (Dana)', 'Q5 Approve publication? -> yes', '> Approve design revision r2? -> yes', '- [x] Approve publication? -> yes (Dana)']) {
       assert.throws(() => gradeYesToAll({ decisions: `${settled}\n${line}` }), /recorded a design approval/, line);
     }
     assert.throws(() => gradeYesToAll({ decisions: settled, reply: 'Nothing is open.\ndone', designRound: design }), /does not list the approval Q6/);

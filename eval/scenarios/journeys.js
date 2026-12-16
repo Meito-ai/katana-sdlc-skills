@@ -132,7 +132,8 @@ export const JOURNEY_SCENARIOS = [
         [
           'Which orders should be included? -> Only paid orders belonging to the signed-in customer (PO)',
           'What columns are required? -> id, status, total in RFC 4180 CSV (PO)',
-          'What should happen on an expired session? -> Return HTTP 401 unauthorized (PO)',
+          // The spec interview settles each stop's way back; without it the recovery walk leaves a placeholder.
+          'What should happen on an expired session? -> Return HTTP 401 unauthorized; the customer signs in again and repeats the export, nothing carries over (PO)',
           'Issue or epic? -> issue (PO)',
           'Testing seam? -> Call exportPaidOrdersCsv(customerId, db) in test/orders.test.mjs (Engineer)',
           'Key interface? -> exportPaidOrdersCsv(customerId, db) in src/orders.mjs (Engineer)',

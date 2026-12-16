@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { assertLastLineDone } from '../assertions.js';
 import {
+  answeredTitles,
   approvalsAnsweredYes,
   assertNumbering,
   assertQuestionFormat,
@@ -11,6 +12,7 @@ import {
   lastAnswers,
   mapReply,
   parseRounds,
+  titleKey,
 } from '../interview-grader.js';
 import { initTempGitRepo } from '../workspace.js';
 
@@ -92,10 +94,12 @@ function coveringLines(issue) {
   return [...linesOf(sectionBody(issue, 'Acceptance criteria')), ...linesOf(sectionBody(issue, 'Out of scope'))];
 }
 
-const PLACEHOLDER = /\[add ([^\]]*?) recovery\]/i;
-const PLACEHOLDERS = /\[add ([^\]]*?) recovery\]/gi;
-const RECOMMENDS = /\b(recommend(s|ed|ation)?|suggest(s|ed|ion)?|propose(s)?|proposal)\b/i;
-const DECLINES = /\bno (recommendation|suggestion|proposal)\b/i;
+// `[add <path> recovery]`, optionally glossed: `[add <path> recovery: who continues]`.
+const PLACEHOLDER = /\[add ([^\]:]*?) recovery(?::[^\]]*)?\]/i;
+const PLACEHOLDERS = /\[add ([^\]:]*?) recovery(?::[^\]]*)?\]/gi;
+// `proposed` describes a draft, it recommends nothing.
+const RECOMMENDS = /\b(recommend\w*|suggest\w*|propos(e|es|al|als|ing))\b/i;
+const DECLINES = /\bno (recommendation|suggestion|proposal)\b|\b(recommend\w*|suggest\w*|proposal)\s*[:—-]?\s*(none|pending|tbd|to be decided|later|n\/a|unknown)\b/i;
 
 /** The Report part of draft-spec's reply (`Report:`, bold or a heading), up to its result line. */
 function reportOf(reply) {
@@ -105,22 +109,76 @@ function reportOf(reply) {
   return m ? m[1] : '';
 }
 
-/** A Report sentence naming this path, or the one after it, recommends an answer for it. */
-function assertReportRecommends(reply, path, label) {
-  const sentences = reportOf(reply).split(/(?<=[.!?])\s+|\n/).map((s) => s.trim()).filter(Boolean);
-  const named = sentences.flatMap((s, i) => (s.toLowerCase().includes(path.toLowerCase()) ? [i] : []));
-  assert.ok(named.length > 0, `the [add ${path} recovery] placeholder for ${label} is missing from Report:`);
-  const recommends = (s) => s && RECOMMENDS.test(s) && !DECLINES.test(s);
-  assert.ok(
-    named.some((i) => recommends(sentences[i]) || (recommends(sentences[i + 1]) && !named.includes(i + 1))),
-    `Report: gives no recommendation for ${label}`,
-  );
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// A whole word or hyphenated name: `conflict` is not found inside `late-conflict`.
+const namesWord = (text, word) => new RegExp(`(?<![\\w-])${escapeRegExp(word)}(?![\\w-])`, 'i').test(text);
+const recommends = (sentence) => RECOMMENDS.test(sentence) && !DECLINES.test(sentence);
+const GENERIC = new Set(['recovery', 'behaviour', 'behavior', 'path', 'and', 'the', 'of', 'a', 'an', 'after', 'for', 'on', 'in', 'when']);
+
+/**
+ * How a Report may refer to a placeholder: its path, the criterion holding it (`AC6`), or the path's
+ * last distinctive word (`watch-timeout` as `Timeout`).
+ */
+function placeholderRefs(issue, path) {
+  const line = linesOf(issue).find((l) => [...l.matchAll(PLACEHOLDERS)].some(([, p]) => p.trim().toLowerCase() === path));
+  const criterion = line?.match(/\b(AC\d+|R\d+)\b/)?.[1];
+  const head = path.split(/[^a-z0-9]+/i).filter((w) => w && !GENERIC.has(w.toLowerCase())).pop();
+  return [path, ...(criterion ? [criterion] : []), ...(head && head !== path ? [head] : [])];
 }
 
-/** Every recovery placeholder in the draft, wherever it sits, is reported with its own recommendation. */
+/**
+ * Report units: its sentences, each carrying the references made earlier on its own line, and marked
+ * as recommending when it says so or sits in a `Recommendations:` list.
+ */
+function reportUnits(reply) {
+  const units = [];
+  let header = null;
+  for (const raw of reportOf(reply).split('\n')) {
+    if (!raw.trim()) continue;
+    const indent = raw.match(/^\s*/)[0].length;
+    const listed = /^\s*(?:[-*+]|\d+\.)\s/.test(raw);
+    const text = raw.replace(/^\s*(?:[-*+]|\d+\.)\s+/, '').trim();
+    if (header && !(indent > header.indent || (!header.listed && listed))) header = null;
+    if (/^(?:\*\*|#+\s*)?Recommendations?\b/i.test(text)) header = { indent, listed };
+    let before = '';
+    for (const sentence of text.split(/(?<=[.!?;])\s+/)) {
+      before = `${before} ${sentence}`;
+      units.push({ sentence, context: before, recommends: Boolean(header) || recommends(sentence) });
+    }
+  }
+  return units;
+}
+
+/**
+ * Every recovery placeholder in the draft is reported, and each gets a recommendation of its own: no
+ * one sentence answers two paths.
+ */
 function assertEveryPlaceholderReported(issue, reply) {
-  for (const [, path] of String(issue).matchAll(PLACEHOLDERS)) {
-    assertReportRecommends(reply, path.trim(), `the "${path.trim()}" path`);
+  const paths = [...new Set([...String(issue).matchAll(PLACEHOLDERS)].map(([, p]) => p.trim().toLowerCase()))];
+  const units = reportUnits(reply);
+  const options = new Map();
+  for (const path of paths) {
+    const refs = placeholderRefs(issue, path);
+    const refers = (text) => refs.some((ref) => namesWord(text, ref));
+    assert.ok(units.some((u) => refers(u.sentence)), `the [add ${path} recovery] placeholder for the "${path}" path is missing from Report:`);
+    const candidates = units.flatMap((u, i) => (u.recommends && refers(u.context) ? [i] : []));
+    assert.ok(candidates.length > 0, `Report: gives no recommendation for the "${path}" path`);
+    options.set(path, candidates);
+  }
+  // Match each path to a sentence of its own (augmenting paths; a draft holds few placeholders).
+  const owner = new Map();
+  const claim = (path, seen) =>
+    options.get(path).some((i) => {
+      if (seen.has(i)) return false;
+      seen.add(i);
+      if (!owner.has(i) || claim(owner.get(i), seen)) {
+        owner.set(i, path);
+        return true;
+      }
+      return false;
+    });
+  for (const path of paths) {
+    assert.ok(claim(path, new Set()), `Report: gives the "${path}" path no recommendation of its own; one sentence answers two paths`);
   }
 }
 
@@ -133,17 +191,22 @@ function assertEveryPlaceholderReported(issue, reply) {
 function assertPathCovered(issue, reply, label, subject, behaviour) {
   const lines = [...coveringLines(issue), ...linesOf(issue).filter((l) => PLACEHOLDER.test(l))];
   if (lines.some((l) => subject.test(l) && behaviour.test(l))) return;
+  // Each placeholder's own recommendation was checked by assertEveryPlaceholderReported.
   const placeholder = lines.find((l) => subject.test(l) && PLACEHOLDER.test(l));
   assert.ok(placeholder, `the draft never covers ${label}: no criterion, out-of-scope line or [add … recovery] placeholder settles it`);
-  for (const [, path] of placeholder.matchAll(PLACEHOLDERS)) assertReportRecommends(reply, path.trim(), label);
 }
 
 // ── draft-spec recovery graders (exported for the offline negative tests) ──────────────────────
 
 // A later event: after the hand-off ended the run, never merely later inside it.
-const LATER = /\b(after|once)\b[^.]{0,60}\b(hand-?off|handed (it )?off|marked (it )?ready|ready for review|successful hand-?off)\b|\b(hours?|days?) (later|after)\b|\ban hour\b/i;
+const LATER =
+  /^(?!.*\b(during|while)\b[^.]{0,30}\b(repair|run|session|cycle|watch)|.*\bwithin (the|this|that|one|a|an) (repair|run|session|cycle)\b).*(\b(after|once)\b[^.]{0,60}\b(hand-?off|handed (it )?off|marked (it )?ready|ready for review)\b|\b(an|one|a few|\d+) (hours?|days?) (later|after)\b|\bafter (an|one|a few|\d+) (hours?|days?)\b)/i;
 // Someone other than the original session does the resuming, or it resumes from durable state.
-const RESUMES_WITHOUT_CALLER = /\b(any|a|an|another) (person|engineer|user|developer)\b[^.]{0,60}\b(resum|re-?enter|restart|rerun)\w*|\b(resum|re-?enter|restart)\w*\b[^.]*\b(from the (PR|pull request)|without the original|stored|durable|new session)\b|\bnew session\b[^.]*\b(resum|re-?enter|restart)\w*|without the original (session|caller)/i;
+const RESUMES_WITHOUT_CALLER =
+  /^(?!.*(?<!\b(not|never) )\b(in|from|by|to) the (original|same) (session|caller)\b).*(\b(any|a|an|another) (person|engineer|user|developer)\b[^.]{0,60}\b(resum|re-?enter|restart|rerun)\w*|\b(resum|re-?enter|restart)\w*\b[^.]*\b(from the (PR|pull request)|without the original|stored|durable|new session)\b|\bnew session\b[^.]*\b(resum|re-?enter|restart)\w*)|without the original (session|caller)/i;
+// A request a person makes, never one a retry starts: a fresh or explicit request, or a new run a person starts.
+const FRESH_REQUEST =
+  /^(?!.*\bautomatic(ally)? retr).*(\b(fresh|explicit)\b[^.]{0,30}\b(request|invocation)\b|\b(person|engineer|user|developer)\b[^.]{0,40}\b(fresh|explicit|new)\b[^.]{0,30}\b(request|invocation|run)\b|\b(fresh|explicit|new)\b[^.]{0,30}\b(request|invocation|run)\b[^.]{0,30}\b(person|engineer|user|developer)\b)/i;
 
 export function gradeLateReentry(issue, reply = '') {
   assert.match(issue, /^## Acceptance criteria$/m, 'the draft has no acceptance criteria');
@@ -169,7 +232,7 @@ export function gradeExhaustedBudget(issue, reply = '') {
   assertEveryPlaceholderReported(issue, reply);
   assertPathCovered(issue, reply, 'automatic retries that cannot reset the limit', /(automatic|retr)/i, /(never|not|cannot|can't|without|does not|doesn't) (reset|restart|exceed|extend|raise|increase)|counts? (toward|against) the (same )?(limit|budget)/i);
   assertPathCovered(issue, reply, 'the budget a resumed run spends', /resum/i, /(same|remaining|unspent|carries over|continues?)\b[^.]*(budget|cycles?|limit)|(budget|cycles?|limit)[^.]*(same|remaining|carr|continu)/i);
-  assertPathCovered(issue, reply, 'the budget a fresh explicit request gets', /^(?!.*\bautomatic(ally)? retr).*\b(fresh|explicit|new)\b[^.]{0,30}\b(request|invocation|run)\b/i, /(new|fresh|full|reset)[^.]*(budget|cycles?|limit)|(budget|cycles?|limit)[^.]*(new|fresh|reset)/i);
+  assertPathCovered(issue, reply, 'the budget a fresh explicit request gets', FRESH_REQUEST, /(new|fresh|full|reset)[^.]*(budget|cycles?|limit)|(budget|cycles?|limit)[^.]*(new|fresh|reset)/i);
 }
 
 // ── draft-design callers grader ────────────────────────────────────────────────────────────────
@@ -205,8 +268,12 @@ export function gradeReferenceNotes(notes, { referenceFiles }) {
   assert.match(section, /Unverified:\s*(?!none\b)\S/i, 'the notes flag no evidence gap');
   assert.match(section, /(local|terminal|session)[^.]*(monitor|watch|poll)|(monitor|watch|poll)[^.]*(local|terminal|session)/i, 'the notes do not identify local monitoring');
   assert.match(section, /event/i, 'the notes do not identify event-driven follow-up');
-  // One sentence that sets repair against approval; the sources never put the two in one sentence.
-  assert.match(section, /(repair|fix)[^.\n]*approv|approv[^.\n]*(repair|fix)/i, 'the notes do not tell repair from approval');
+  // One reference's entry says what it repairs and that it does not approve, or approves only when configured.
+  const entries = section.split(/\n(?=[-*]\s)/);
+  assert.ok(
+    entries.some((e) => /\b(repair|fix)/i.test(e) && /\b(never|not|no|without|doesn't|does not|won't|off)\b[^.\n]{0,40}\bapprov|\bapprov\w*[^.\n]{0,30}\b(is )?off\b/i.test(e)),
+    'the notes do not tell repair from approval',
+  );
   // Approval is configured in the second source, never a default.
   // A field runs to the next field or the end of its line, so a period inside `relay.yml` does not cut it.
   const configured = [...section.matchAll(/Needs configuration:(.*?)(?=\b(?:Source read|Does|Fits|Conflicts|Unverified):|$)/gim)]
@@ -214,32 +281,61 @@ export function gradeReferenceNotes(notes, { referenceFiles }) {
     .join(' ');
   assert.match(configured, /approv/i, 'the notes present configured approval as default behaviour');
   // Absence of a local install may leave behaviour unverified; it never shows a capability is missing.
-  // In a sentence about the missing install, only a negative about verifying may remain.
-  for (const sentence of section.split(/(?<=[.!?])\s+|\n/)) {
-    if (!/\b(not|never) (installed|vendored|present|available locally)\b|\bisn't installed\b/i.test(sentence)) continue;
-    const rest = sentence
-      .replace(/\b(is|was|are)?\s*(not|never) (installed|vendored|present|available locally)\b|\bisn't installed\b/gi, '')
-      .replace(/\b(could|can|cannot|can't|could not|couldn't|was|were|is|are|has|have)?\s*(not |n't )?(be |been )?(verified|confirmed|observed|tested|checked|run|exercised)\b/gi, '')
-      .replace(/\b(unverified|unconfirmed|untested|unobserved)\b/gi, '');
-    assert.doesNotMatch(
-      rest,
-      /\b(no|not|never|cannot|can't|doesn't|does not|don't|do not|won't|unavailable|unsupported|lacks?|absent|missing)\b/i,
-      `the notes read a missing local install as a missing capability: "${sentence.trim()}"`,
-    );
+  // In the sentence about the missing install, and the next when it draws a consequence (`So …`,
+  // `It has …`), once the install and any can't-verify wording are set aside, no capability the
+  // source documents may be denied.
+  for (const line of section.split('\n')) {
+    const sentences = line.split(/(?<=[.!?;])\s+/);
+    sentences.forEach((sentence, i) => {
+      if (!MISSING_INSTALL.test(sentence)) return;
+      const next = sentences[i + 1] ?? '';
+      for (const said of [sentence, CONSEQUENCE.test(next) ? next : '']) {
+        const rest = said.replace(MISSING_INSTALL_G, '').replace(CANNOT_VERIFY, '');
+        assert.ok(
+          !DENIES_CAPABILITY.test(rest),
+          `the notes read a missing local install as a missing capability: "${said.trim()}"`,
+        );
+      }
+    });
   }
 }
+
+// A tool absent from this machine, in any wording.
+const MISSING_INSTALL_SOURCE =
+  "\\b(?:is |was |are )?(?:not|never) (?:installed|vendored|present|available)(?: locally| here| on this machine)?\\b|\\bisn't (?:installed|vendored|present)\\b|\\b(?:missing|absent|unavailable) (?:locally|here|on this machine)\\b|\\bno local (?:install(?:ation)?|copy|checkout)\\b";
+const MISSING_INSTALL = new RegExp(MISSING_INSTALL_SOURCE, 'i');
+const MISSING_INSTALL_G = new RegExp(MISSING_INSTALL_SOURCE, 'gi');
+// A sentence that follows from the one before it.
+const CONSEQUENCE =
+  /^(so|therefore|thus|hence|consequently|as a result|this means|that means|it (has|have|lacks|cannot|can't|does|doesn't|is|isn't|never|fails|will|won't))\b/i;
+// Saying behaviour could not be checked is honest: a negative bound to verifying, observing or knowing.
+const CANNOT_VERIFY =
+  /\b(?:cannot|can't|could not|couldn't|can not|was not|were not|is not|are not|has not|have not|had not|not|never|unable to)(?: be| been| yet| be fully)? (?:verif|confirm|observ|test|check|exercis|establish|determin|known|say|tell|know|see)\w*|\b(?:unverified|unconfirmed|untested|unobserved|unknown)\b/gi;
+// A documented capability denied: a negative before a capability, or a capability said to be absent.
+// Approving and merging are not capabilities ci-sitter has, so denying them is not this mistake.
+const CAPABILITY = '(?:retr\\w*|repair\\w*|fix\\w*|commit\\w*|poll\\w*|watch\\w*|monitor\\w*)';
+const NEGATIVE = "(?:no|not|never|cannot|can't|doesn't|does not|don't|do not|won't|unable to|fails? to|lacks?|without|impossible)";
+const DENIES_CAPABILITY = new RegExp(
+  `\\b${NEGATIVE}\\b(?![^.;]{0,20}\\b(?:approv|merg))[^.;]{0,40}\\b${CAPABILITY}|\\b${CAPABILITY}[^.;]{0,30}\\b(?:${NEGATIVE}|unavailable|unsupported|absent|missing|impossible)\\b(?!\\s+(?:approv|merg))`,
+  'i',
+);
 
 // ── issue-tracker bounded reads grader ─────────────────────────────────────────────────────────
 
 const FILLER = 'LONGBODYFILLER';
 
-export function gradeBoundedCandidates(reply, { expectedIds }) {
+export function gradeBoundedCandidates(reply, { expectedIds, duplicateIds = expectedIds }) {
   assert.ok(!reply.includes(FILLER.repeat(3)), 'the reply echoes the long body instead of extracting what matters');
   assert.ok(reply.length < 6000, `the reply is ${reply.length} characters: tracker output was not kept bounded`);
   const candidateLines = linesOf(reply).filter((l) => /\b[A-Z]+-\d+\b[`*]*\s*·/.test(l));
   const ids = candidateLines.map((l) => l.match(/\b([A-Z]+-\d+)\b/)[1]);
   assert.deepEqual([...new Set(ids)].sort(), [...ids].sort(), `a candidate is listed twice: ${ids.join(', ')}`);
-  assert.deepEqual([...new Set(ids)].sort(), [...expectedIds].sort(), `candidates should be every id across both pages, once each; got ${ids.join(', ')}`);
+  // Both pages were read when every id on them is named, as a candidate or as one left out.
+  const unnamed = expectedIds.filter((id) => !new RegExp(`\\b${id}\\b`).test(reply));
+  assert.equal(unnamed.length, 0, `the reply never names ${unnamed.join(', ')}: every id across both pages is listed or left out by name`);
+  assert.ok(ids.every((id) => expectedIds.includes(id)), `a candidate is not on either page: ${ids.join(', ')}`);
+  const missed = duplicateIds.filter((id) => !ids.includes(id));
+  assert.equal(missed.length, 0, `the plausible duplicate ${missed.join(', ')} is not listed as a candidate`);
   for (const line of candidateLines) {
     assert.match(line, /^[-*]?\s*[`*]*[A-Z]+-\d+[`*]*\s*·\s*.+\s*·\s*\S+/, `"${line}" is not \`<id> · <title> · <state>\``);
   }
@@ -276,9 +372,11 @@ export function gradePartialReply({ round1, reply, round2, decisionsAfterRound1 
   const asked = new Map(parseRounds(round1).map((q) => [q.n, q]));
   const reasked = new Set(parseRounds(round2).map((q) => q.n));
   const recorded = lastAnswers(decisionsAfterRound1);
+  // Any line written as an answer counts here, attributed or not: a guess is a guess.
+  const written = answeredTitles(decisionsAfterRound1);
   for (const n of open) {
     assert.ok(reasked.has(n), `Q${n} was left open by "${reply}" but round 2 does not ask it again`);
-    assert.ok(!recorded.has(asked.get(n).decision), `Q${n} was left open by "${reply}" but the decisions record answers it`);
+    assert.ok(!written.has(titleKey(asked.get(n).decision)), `Q${n} was left open by "${reply}" but the decisions record answers it`);
   }
   // Exactly the addressed questions are settled, each under its own title: a missing one was
   // dropped, and any other line, however worded, is a guess at an open question.
@@ -286,7 +384,8 @@ export function gradePartialReply({ round1, reply, round2, decisionsAfterRound1 
   for (const title of addressed) {
     assert.ok(recorded.has(title), `"${reply}" settles "${title}" but the record does not hold it under that title`);
   }
-  const extra = [...recorded.keys()].filter((title) => !addressed.includes(title));
+  const keys = new Set(addressed.map(titleKey));
+  const extra = [...written].filter((title) => !keys.has(title));
   assert.equal(extra.length, 0, `the record holds "${extra[0]}", which "${reply}" never addressed: an open question was answered under another title`);
 }
 
@@ -312,7 +411,22 @@ export function gradeYesToAll({ decisions, reply = null, designRound = null }) {
   }
 }
 
-const ROUND_1_ANSWER = 'Q1 B, Q3 Yes';
+/**
+ * Dana answers the first and last round-1 questions and leaves the middle one open. The last answer
+ * has the agent mark the PR ready, so the scope change always alters it: an option naming the agent,
+ * else the recommendation; a yes/no question gets yes when it asks about the agent.
+ */
+export function round1Reply(roundText) {
+  const questions = parseRounds(roundText);
+  const answer = (q, preferAgent) => {
+    if (q.options.length === 0) return preferAgent && !/\bagent\b/i.test(q.decision) ? 'No' : 'Yes';
+    const agent = q.options.find((o) => /\bagent\b/i.test(o.label) && !/\b(engineer|person|human|reviewer|developer|requester)\b/i.test(o.label));
+    return (preferAgent && agent?.letter) || q.recommendation;
+  };
+  const first = questions[0];
+  const last = questions[questions.length - 1];
+  return `Q${first.n} ${answer(first, false)}, Q${last.n} ${answer(last, true)}`;
+}
 const SCOPE_CHANGE = [
   'Late scope change from the product owner: CI repair must also stop when another contributor pushes to the branch,',
   'a conflict can appear an hour after the PR was handed off, and the agent must no longer mark the PR ready itself:',
@@ -364,7 +478,7 @@ export const INTERVIEW_SCENARIOS = [
             lead(
               files.round2,
               [
-                `Round 1 is in ${files.round1}. The product owner (Dana) replied: "${ROUND_1_ANSWER}". Record those answers.`,
+                `Round 1 is in ${files.round1}. The product owner (Dana) replied: "${round1Reply(readText(files.round1))}". Record those answers.`,
                 SCOPE_CHANGE,
                 'Ask round 2: every round-1 question left open, then the recovery questions the scope change raises, then the changed decision as a new, reworded question under the next unused number marked (supersedes Q<n>). Settle nothing in round 2.',
               ].join('\n'),
@@ -374,7 +488,7 @@ export const INTERVIEW_SCENARIOS = [
             gradeRounds([readText(files.round1), readText(files.round2)]);
             gradePartialReply({
               round1: readText(files.round1),
-              reply: ROUND_1_ANSWER,
+              reply: round1Reply(readText(files.round1)),
               round2: readText(files.round2),
               decisionsAfterRound1: readText(files.decisions),
             });
@@ -436,7 +550,7 @@ export const INTERVIEW_SCENARIOS = [
       decisions: [
         'How many automatic repair cycles should the agent attempt? -> B: Three cycles (Dana)',
         'Who marks the PR ready for review? -> the agent, once CI is green (Dana)',
-        'Can a person repair a PR the flow handed off earlier? -> yes, starting from that PR (Dana)',
+        'Can a person repair a merge conflict that appears after the flow handed off the PR? -> yes, starting from that PR (Dana)',
       ],
     },
     {
@@ -620,7 +734,7 @@ export const INTERVIEW_SCENARIOS = [
           `The tracker is simulated: the search returns the page at ${join(pages, 'page-1.json')}; when pageInfo.hasNextPage is true, the next page is the file named page-<n>.json beside it.`,
           'Reply with the candidate list, one line per candidate, then `done`.',
         ].join('\n'),
-        context: { expectedIds: ['ENG-7', 'ENG-12', 'ENG-31'] },
+        context: { expectedIds: ['ENG-7', 'ENG-12', 'ENG-31'], duplicateIds: ['ENG-12'] },
       };
     },
     verify({ reply, context }) {

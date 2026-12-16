@@ -9,7 +9,9 @@ const HEADER = /^❓ \*\*Q(\d+) — (.+?)\*\*\s*$/;
 const OPTION = /^\* \*\*([A-Z])\.\*\* (.+)$/;
 const RECOMMENDATION = /^➡️ \*\*(.+?)\*\*(.*)$/;
 const SUPERSEDES = /\(supersedes Q(\d+)\)\s*$/;
-export const APPROVAL_TITLE = /^Approve (design revision r\d+|publication|the plan)\?$/;
+const APPROVAL = 'Approve (?:design revision r\\d+|publication|the plan)\\?';
+export const APPROVAL_TITLE = new RegExp(`^${APPROVAL}$`);
+const APPROVED_YES = new RegExp(`\\b${APPROVAL} ?-> ?yes\\b`, 'i');
 const MENTIONS_APPROVAL = /\bapprov(e|al|ing)\b[^.?]*\b(design|draft|plan|publication|publish)\b/i;
 
 /** Strips a supersede marker and normalises spacing, so a title names one decision. */
@@ -163,7 +165,12 @@ export function mapReply(roundText, reply, { open = {} } = {}) {
     }
     if (!/^Q\d+\b/i.test(segment)) {
       // An unnamed segment qualifies the answer before it: `Q3 B, but only on weekdays` is custom.
+      // A bare letter or yes/no there is a second answer of its own (`Q3 B, Yes`): ask back.
       assert.ok(last !== null, `"${segment}" names no question; address it as Q<n> <answer>`);
+      assert.ok(
+        !/^([A-Z]|yes|no)\.?$/i.test(segment),
+        `"${segment}" after Q${last} fits another question; ask back which question it answers`,
+      );
       said[last] = `${said[last]}, ${segment}`;
       answers[last] = said[last];
       custom.add(last);
@@ -196,9 +203,27 @@ export function mapReply(roundText, reply, { open = {} } = {}) {
   return { answers, open: openNumbers };
 }
 
+/** Decisions keyed by title as plain text, so a title shown with code or emphasis finds its record. */
+class Decisions extends Map {
+  get(title) {
+    return super.get(titleKey(title));
+  }
+  has(title) {
+    return super.has(titleKey(title));
+  }
+  set(title, value) {
+    return super.set(titleKey(title), value);
+  }
+}
+
+/** A title as plain text: no code or emphasis marks, spacing collapsed. */
+export function titleKey(title) {
+  return plainLine(title);
+}
+
 /** Parses decisions lines; the last line for a question holds, keeping its position. */
 export function lastAnswers(decisions) {
-  const byQuestion = new Map();
+  const byQuestion = new Decisions();
   String(decisions)
     .split(/\r?\n/)
     .forEach((line, index) => {
@@ -210,21 +235,34 @@ export function lastAnswers(decisions) {
   return byQuestion;
 }
 
-/** One line without list markers, bold, italics or code markup, its whitespace collapsed. */
+/**
+ * The title of every line written as an answer, `<question> -> <answer>`, attributed or not. A line
+ * noting the question is still open answers nothing.
+ */
+export function answeredTitles(decisions) {
+  return new Set(
+    String(decisions)
+      .split(/\r?\n/)
+      .map((line) => plainLine(line).match(/^(.+?) ?-> ?(?!(?:still )?(?:open|pending|unanswered)\b)\S/i)?.[1].trim())
+      .filter(Boolean),
+  );
+}
+
+/** One line without quote, list or checkbox markers, code or emphasis marks, its whitespace collapsed. */
 export function plainLine(line) {
   return String(line)
-    .replace(/^\s*(?:[-*+]|\d+\.)\s+/, '')
-    .replace(/\*\*|__|`/g, '')
+    .replace(/^\s*(?:>\s*)*(?:(?:[-*+]|\d+\.)\s+)?(?:\[[ xX]\]\s+)?/, '')
+    .replace(/\*+|`|(?<!\w)_+|_+(?!\w)/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
-/** Every approval line answered yes, attributed or not, however it is marked up. */
+/** Every approval answered yes, attributed or not, however it is marked up or prefixed. */
 export function approvalsAnsweredYes(decisions) {
   return String(decisions)
     .split(/\r?\n/)
     .map(plainLine)
-    .filter((line) => /^Approve (design revision r\d+|publication|the plan)\? ?-> ?yes\b/i.test(line));
+    .filter((line) => APPROVED_YES.test(line));
 }
 
 /**

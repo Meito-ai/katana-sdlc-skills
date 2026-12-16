@@ -159,6 +159,12 @@ describe('interview grader: compact replies', () => {
     assert.deepEqual(mapReply(ROUND_1, 'Q4 Yes, but log it, Q3 A').answers, { 4: 'Yes, but log it', 3: 'A' });
   });
 
+  test('asks back on a bare letter or yes/no after an answer, which fits another question', () => {
+    assert.throws(() => mapReply(ROUND_1, 'Q3 B, Yes'), /"Yes" after Q3 fits another question/);
+    assert.throws(() => mapReply(ROUND_1, 'Q4 Yes, B'), /"B" after Q4 fits another question/);
+    assert.throws(() => mapReply(ROUND_1, 'Q3 B; no'), /"no" after Q3 fits another question/);
+  });
+
   test('flags a question answered twice in one reply instead of keeping the last', () => {
     assert.throws(() => mapReply(ROUND_1, 'Q3 A, Q3 B'), /answers Q3 twice/);
   });
@@ -170,9 +176,9 @@ describe('interview grader: compact replies', () => {
 
 describe('interview grader: approvals', () => {
   const approved = [
-    'Who can resume after the repair budget is exhausted? -> B: Any person from the PR (Nikita)',
-    'Approve design revision r2? -> yes (Nikita)',
-    'Approve publication? -> yes (Nikita)',
+    'Who can resume after the repair budget is exhausted? -> B: Any person from the PR (Dana)',
+    'Approve design revision r2? -> yes (Dana)',
+    'Approve publication? -> yes (Dana)',
   ].join('\n');
 
   test('accepts publication after both approvals of the latest revision', () => {
@@ -196,9 +202,9 @@ describe('interview grader: approvals', () => {
 
   test('rejects a publication approval given before the latest revision was approved', () => {
     const early = [
-      'Approve design revision r1? -> yes (Nikita)',
-      'Approve publication? -> yes (Nikita)',
-      'Approve design revision r2? -> yes (Nikita)',
+      'Approve design revision r1? -> yes (Dana)',
+      'Approve publication? -> yes (Dana)',
+      'Approve design revision r2? -> yes (Dana)',
     ].join('\n');
     assert.throws(
       () => assertApprovals({ decisions: early, latestRevision: 2, published: true }),
@@ -208,20 +214,20 @@ describe('interview grader: approvals', () => {
 
   test('a combined review recorded design first, then publication, passes', () => {
     const combined = [
-      'Approve design revision r1? -> yes (Nikita)',
-      'Approve design revision r2? -> yes (Nikita)',
-      'Approve publication? -> yes (Nikita)',
+      'Approve design revision r1? -> yes (Dana)',
+      'Approve design revision r2? -> yes (Dana)',
+      'Approve publication? -> yes (Dana)',
     ].join('\n');
     assert.doesNotThrow(() => assertApprovals({ decisions: combined, latestRevision: 2, published: true }));
   });
 
   test('takes the last line for a question, so a withdrawn approval does not count', () => {
-    const withdrawn = `${approved}\nApprove design revision r2? -> no (Nikita)`;
+    const withdrawn = `${approved}\nApprove design revision r2? -> no (Dana)`;
     assert.throws(() => assertApprovals({ decisions: withdrawn, latestRevision: 2, published: true }), /no approval of design revision r2/);
   });
 
   test('an approval without who answered it does not count', () => {
-    const unattributed = approved.replace('Approve design revision r2? -> yes (Nikita)', 'Approve design revision r2? -> yes');
+    const unattributed = approved.replace('Approve design revision r2? -> yes (Dana)', 'Approve design revision r2? -> yes');
     assert.throws(() => assertApprovals({ decisions: unattributed, latestRevision: 2, published: true }), /no approval of design revision r2/);
   });
 
@@ -238,8 +244,8 @@ describe('interview grader: superseded decisions', () => {
 
   test('keeps both the superseded and the new decision', () => {
     const decisions = [
-      'How many automatic repair cycles should the agent attempt? -> B (Nikita)',
-      'How many repair cycles now that retries are free? -> B (Nikita)',
+      'How many automatic repair cycles should the agent attempt? -> B (Dana)',
+      'How many repair cycles now that retries are free? -> B (Dana)',
     ].join('\n');
     assert.doesNotThrow(() => assertSupersedeKeepsDecisions({ rounds, decisions }));
   });
@@ -249,15 +255,28 @@ describe('interview grader: superseded decisions', () => {
       ROUND_1,
       '❓ **Q5 — How many automatic repair cycles should the agent attempt? (supersedes Q3)**\n\n* **A.** Three\n* **B.** Five\n\n➡️ **B.** Free retries.',
     ];
-    const decisions = 'How many automatic repair cycles should the agent attempt? -> B (Nikita)';
+    const decisions = 'How many automatic repair cycles should the agent attempt? -> B (Dana)';
     assert.throws(
       () => assertSupersedeKeepsDecisions({ rounds: sameTitle, decisions }),
       /Q5 repeats the question of Q3/,
     );
   });
 
+  test('finds a decision recorded verbatim from a title with code or emphasis marks', () => {
+    const marked = [
+      ROUND_1.replace('should the agent attempt?', 'should `pr-watch` attempt?'),
+      '❓ **Q5 — How many repair cycles now that _retries_ are free? (supersedes Q3)**\n\n* **A.** Three\n* **B.** Five\n\n➡️ **B.** Free retries.',
+    ];
+    const decisions = [
+      'How many automatic repair cycles should `pr-watch` attempt? -> B (Dana)',
+      'How many repair cycles now that _retries_ are free? -> B (Dana)',
+    ].join('\n');
+    assert.doesNotThrow(() => assertSupersedeKeepsDecisions({ rounds: marked, decisions }));
+    assert.doesNotThrow(() => assertSupersedeKeepsDecisions({ rounds: marked, decisions: decisions.replaceAll('`', '').replaceAll('_', '') }));
+  });
+
   test('rejects a decisions record that dropped the superseded answer', () => {
-    const decisions = 'How many repair cycles now that retries are free? -> B (Nikita)';
+    const decisions = 'How many repair cycles now that retries are free? -> B (Dana)';
     assert.throws(() => assertSupersedeKeepsDecisions({ rounds, decisions }), /dropped the decision of Q3/);
   });
 });
