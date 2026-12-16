@@ -39,7 +39,7 @@ Before running `apm install`:
    without it one skill's paths are lost silently. Keep every path the entry already holds.
 
 When `apm install` stops on a content-hash mismatch for an upstream this run changed, delete that
-upstream's entries from `apm.lock.yaml` and rerun; `apm install --update` would re-resolve the rest.
+upstream's entries from `apm.lock.yaml` and rerun, leaving the rest locked; `apm install --update` would re-resolve it.
 
 ## When a step 5 check fails
 
