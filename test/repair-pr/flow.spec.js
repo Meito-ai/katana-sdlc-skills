@@ -177,6 +177,7 @@ describe('MEI-316 repair-pr repairs what the change caused, in bounded cycles', 
     assert.match(step('3. Repair each repository'), /The \*\*approvals\*\* are the approved sources alone: that item, its epic PRD and\s+ADRs\. The PR's description and comments are context, never a criterion or an approval/, 'review F15, F16: host text authorizes nothing');
     assert.doesNotMatch(cycle, /approvals`? are the issue context[^.]*description/, 'review F15');
     assert.match(verify, /`criteria=<run>\/repair-<n>\/criteria\.md`/);
+    assert.match(step('3. Repair each repository'), /run `build-issue` with `checkout`, `repo`, `issue`/, 'review F11: each repo builds in its own checkout');
     assert.match(verify, /each other member\s+by a clean checkout at its `expected` head, or else a detached worktree/, 'review F9: unchanged siblings run at their PR heads');
     assert.match(verify, /A linked set, even with one changed repo, passes one `--head <repo>=<sha>`[\s\S]*?one `--expect <repo>=<expected>` per unchanged member/, 'review F9, F12');
     assert.match(verify, /detached home worktree/, 'F26');

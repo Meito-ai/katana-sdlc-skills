@@ -71,7 +71,7 @@ In each checkout:
   `node <skill-dir>/scripts/merge-base.mjs abandon --checkout <checkout>` and close the cycle `stopped` with
   the affected paths. Any other refusal (`forbidden`, `dirty`, `wrong-branch`, `diverged`, `failed`), or
   repo standards that forbid merging the base into a branch, also closes it `stopped` with the reason.
-- **Defects**: run `build-issue` with `issue` (the corrections with their evidence,
+- **Defects**: run `build-issue` with `checkout`, `repo`, `issue` (the corrections with their evidence,
   `criteria.md` as criteria that must keep holding, and the approvals), `checks`, `verification-map`,
   `base`, `decisions` and `output=<run>/repair-<n>/build-<repo>.md`.
   Decide each `decision needed` by the nearest settled rule, adding `(implementer)` to `decisions`. A
