@@ -92,12 +92,25 @@ function coveringLines(issue) {
   return [...linesOf(sectionBody(issue, 'Acceptance criteria')), ...linesOf(sectionBody(issue, 'Out of scope'))];
 }
 
-const PLACEHOLDER = /\[add [^\]]*recovery\]/i;
+const PLACEHOLDER = /\[add ([^\]]*?) recovery\]/i;
 
-/** The `Report:` part of draft-spec's reply, up to its result line. */
+/** The `Report:` part of draft-spec's reply (bold or plain label), up to its result line. */
 function reportOf(reply) {
-  const m = String(reply).match(/^Report:([\s\S]*?)(?=^done\b|(?![\s\S]))/m);
+  const m = String(reply).match(/^\s*(?:\*\*)?Report(?:\*\*)?:(?:\*\*)?([\s\S]*?)(?=^\s*done\b|(?![\s\S]))/im);
   return m ? m[1] : '';
+}
+
+/** A Report: sentence naming this placeholder's path recommends an answer for it. */
+function assertReportRecommends(reply, placeholder, label) {
+  const path = placeholder.match(PLACEHOLDER)[1].trim().toLowerCase();
+  const sentences = reportOf(reply)
+    .split(/(?<=[.!?])\s+|\n/)
+    .filter((s) => s.toLowerCase().includes(path));
+  assert.ok(sentences.length > 0, `the [add ${path} recovery] placeholder for ${label} is missing from Report:`);
+  assert.ok(
+    sentences.some((s) => /\b(recommend|suggest|propos)\w*/i.test(s) && !/\bno (recommendation|suggestion|proposal)\b/i.test(s)),
+    `Report: gives no recommendation for ${label}`,
+  );
 }
 
 /**
@@ -111,15 +124,15 @@ function assertPathCovered(issue, reply, label, subject, behaviour) {
   if (lines.some((l) => subject.test(l) && behaviour.test(l))) return;
   const placeholder = lines.find((l) => subject.test(l) && PLACEHOLDER.test(l));
   assert.ok(placeholder, `the draft never covers ${label}: no criterion, out-of-scope line or [add … recovery] placeholder settles it`);
-  const report = reportOf(reply);
-  assert.match(report, /recovery/i, `the [add … recovery] placeholder for ${label} is missing from Report:`);
-  assert.match(report, /recommend/i, `Report: gives no recommendation for ${label}`);
+  assertReportRecommends(reply, placeholder, label);
 }
 
 // ── draft-spec recovery graders (exported for the offline negative tests) ──────────────────────
 
-const LATER = /(after|later|hour|once)[^.]*(hand-?off|handed|success|ready)/i;
-const CALLER_FREE = /\b(any|a|another) (person|engineer|user)\b|from the (PR|pull request)|without the original|new session|stored|durable/i;
+// A later event, never one inside the running session.
+const LATER = /^(?!.*\b(during|while|in-session|mid-repair)\b).*(\b(after|once)\b[^.]{0,60}\b(hand-?off|handed (it )?off|marked ready|ready for review|successful)|\blater\b|\bhours? after\b|\ban hour\b)/i;
+// Someone other than the original session does the resuming, or it resumes from durable state.
+const RESUMES_WITHOUT_CALLER = /\b(any|a|another) (person|engineer|user) (shall |can |may |then )?(resumes?|re-?enters?|restarts?|continues?|reruns?)\b|\b(resum|re-?enter|restart)\w*\b[^.]*\b(from the (PR|pull request)|without the original|stored|durable)|without the original (session|caller)/i;
 
 export function gradeLateReentry(issue, reply = '') {
   assert.match(issue, /^## Acceptance criteria$/m, 'the draft has no acceptance criteria');
@@ -135,14 +148,14 @@ export function gradeLateReentry(issue, reply = '') {
 
 export function gradeExternalIntervention(issue, reply = '') {
   assertPathCovered(issue, reply, "another contributor's change to the PR", /(contributor|another person|someone else|other (author|people)|push)/i, /(keep|preserv|never (overwrite|force|discard|rewrite)|protect)/i);
-  assertPathCovered(issue, reply, 'how to resume after the intervention without the original session', /(contributor|push|intervention|new (head|commit|revision)|resum)/i, new RegExp(`(resum|re-?enter|continue|rerun)[^.]*(${CALLER_FREE.source})|(${CALLER_FREE.source})[^.]*(resum|re-?enter|continue|rerun)`, 'i'));
+  assertPathCovered(issue, reply, 'how to resume after the intervention without the original session', /(contributor|push|intervention|new (head|commit|revision)|resum)/i, RESUMES_WITHOUT_CALLER);
   assertPathCovered(issue, reply, 'revalidating evidence for the changed revision', /(revalidat|re-?verif|re-?run|stale|new (head|revision|commit)|evidence)/i, /(revalidat|re-?verif|re-?run (the )?(checks|verification)|fresh (evidence|checks))/i);
 }
 
 export function gradeExhaustedBudget(issue, reply = '') {
   assertPathCovered(issue, reply, 'automatic retries that cannot reset the limit', /(automatic|retr)/i, /(never|not|cannot|can't|without|does not|doesn't) (reset|restart|exceed|extend|raise|increase)|counts? (toward|against) the (same )?(limit|budget)/i);
   assertPathCovered(issue, reply, 'the budget a resumed run spends', /resum/i, /(same|remaining|unspent|carries over|continues?)\b[^.]*(budget|cycles?|limit)|(budget|cycles?|limit)[^.]*(same|remaining|carr|continu)/i);
-  assertPathCovered(issue, reply, 'the budget a fresh explicit request gets', /(fresh|explicit|new)\b[^.]*\b(request|run|invocation)/i, /(new|fresh|full|reset)[^.]*(budget|cycles?|limit)|(budget|cycles?|limit)[^.]*(new|fresh|reset)/i);
+  assertPathCovered(issue, reply, 'the budget a fresh explicit request gets', /^(?!.*\b(automatic|retr\w*)\b).*\b(fresh|explicit|new) (explicit )?(repair )?(request|invocation)\b/i, /(new|fresh|full|reset)[^.]*(budget|cycles?|limit)|(budget|cycles?|limit)[^.]*(new|fresh|reset)/i);
 }
 
 // ── draft-design callers grader ────────────────────────────────────────────────────────────────

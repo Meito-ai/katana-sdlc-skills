@@ -71,6 +71,20 @@ describe('draft-spec recovery graders', () => {
       () => gradeLateReentry(placeholder, 'Report: open placeholder [add late-conflict recovery].\ndone: issue.md'),
       /no recommendation/,
     );
+    assert.throws(
+      () => gradeLateReentry(placeholder, 'Report: open placeholder [add late-conflict recovery]; no recommendation made.\ndone: issue.md'),
+      /no recommendation/,
+    );
+    assert.throws(
+      () => gradeLateReentry(placeholder, 'Report: we recommend more tests. Open: [add retry recovery].\ndone: issue.md'),
+      /missing from Report:/,
+    );
+    assert.doesNotThrow(() => gradeLateReentry(placeholder, '**Report:** late-conflict: suggest reusing the verified build.\ndone: issue.md'));
+  });
+
+  test('late re-entry: a conflict inside the running session is not a later one', () => {
+    const inSession = issue('- [ ] AC1. When a conflict appears during repair, once CI is ready, the agent shall fix it, reusing the verified build.');
+    assert.throws(() => gradeLateReentry(inSession, 'done: issue.md'), /after a successful handoff/);
   });
 
   test("external intervention: protecting a contributor's work, resuming without the original session and revalidating are each required", () => {
@@ -85,6 +99,8 @@ describe('draft-spec recovery graders', () => {
     assert.throws(() => gradeExternalIntervention(RECOVERY_BLIND, 'done: issue.md'), /contributor's change/);
     const sessionBound = good.replace('any person shall resume it from the PR', 'the original session shall resume it');
     assert.throws(() => gradeExternalIntervention(sessionBound, 'done: issue.md'), /without the original session/);
+    const notifyOnly = good.replace('any person shall resume it from the PR', 'the agent shall notify a person and continue');
+    assert.throws(() => gradeExternalIntervention(notifyOnly, 'done: issue.md'), /without the original session/);
   });
 
   test('exhausted budget: retry, resume and fresh request each need their own budget rule', () => {
@@ -98,6 +114,8 @@ describe('draft-spec recovery graders', () => {
     assert.doesNotThrow(() => gradeExhaustedBudget(good, 'done: issue.md'));
     const conflated = good.replace(/- \[ \] AC3[^\n]*\n/, '');
     assert.throws(() => gradeExhaustedBudget(conflated, 'done: issue.md'), /fresh explicit request/);
+    const retryAsNew = good.replace(/- \[ \] AC3[^\n]*\n/, '- [ ] AC3. Each automatic retry shall start a new request within the same budget, never a new budget.\n');
+    assert.throws(() => gradeExhaustedBudget(retryAsNew, 'done: issue.md'), /fresh explicit request/);
   });
 
   test('exhausted budget: a retry that merely mentions the limit does not settle it', () => {
