@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import test from 'node:test';
 
+import { renderLedger } from '../../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs';
+
 const script = fileURLToPath(new URL(
   '../../src/skills/sdlc/flows/implement-issue/scripts/rounds.mjs', import.meta.url,
 ));
@@ -196,6 +198,37 @@ test('one publication decision: ready for review only with complete evidence and
   const blocking = read('route', '--verification', complete, '--ledger', ledger('revision needed'));
   assert.notEqual(blocking.action, 'open-pr', 'a blocking finding withholds publication');
   assert.ok(blocking.failures.includes('review ledger outcome: revision needed'));
+});
+
+test('an unresolved independent claim stops publication at cycle three and names the attempted correction', (t) => {
+  const run = mkdtempSync(join(tmpdir(), 'katana-rounds-blockers-'));
+  t.after(() => rmSync(run, { recursive: true, force: true }));
+  const call = (...[command, ...args]) => {
+    const result = spawnSync(process.execPath, [script, command, run, ...args], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  };
+  for (const round of ['0', '1', '2', '3']) {
+    call('begin', round, sha);
+    call('complete', round, sha);
+  }
+  const verification = join(run, 'verification.md');
+  const ledger = join(run, 'ledger.md');
+  const finding = {
+    axis: 'Correctness', severity: 'Important', decisionNeeded: false, location: 'src/index.mjs:2',
+    evidence: 'Observed after rename.', round: 1,
+  };
+  writeFileSync(verification, `Commit: ${sha}\n`);
+  writeFileSync(ledger, renderLedger([
+    { ...finding, id: 'F1', summary: 'Lookup by position', status: 'fixed', reason: 'abcdef1 use stable key', verdict: 'closed' },
+    { ...finding, id: 'F2', summary: 'No result for unknown key', status: 'escalated', reason: 'Targeted test failed after fallback', verdict: 'open' },
+  ]));
+  const result = call('route', '--verification', verification, '--ledger', ledger);
+  assert.equal(result.action, 'stop-before-publish');
+  assert.equal(result.remaining, 0);
+  assert.deepEqual(result.blockers, [{
+    id: 'F2', summary: 'No result for unknown key', status: 'escalated', reason: 'Targeted test failed after fallback',
+  }]);
 });
 
 test('MEI-291 AC9: implement-issue resolves Verification: and preserves it when recording missing repo facts', (t) => {

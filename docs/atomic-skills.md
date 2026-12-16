@@ -424,7 +424,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   in `cursor/plugins` (MIT).
 
 ## [`review-change`](../src/skills/sdlc/atomic/review-change)
-<!-- stamp: 45c415589a56 -->
+<!-- stamp: f88eaab7be85 -->
 
 - **Inputs** · Supply **`base`** and a **`verification`** report file stamped with `HEAD`.
   Pass `issue` or `prd` for a spec review (skipped without either), and paths to `adrs` and
@@ -447,8 +447,12 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   `Repo` and reviewed `Revision`, so the same relative path in two repos gives two findings. For a
   re-review, `since` is the last reviewed handoff.
 - **Outputs** · **`output`** is a distinct ledger file. Supply `coverage` for a commit-stamped
-  cross-repo report file, otherwise coverage is inline. Both destinations must be distinct
+  report file covering examined areas and gaps for all four axes and affected cross-repo contracts.
+  Coverage is inline when the path is omitted. Both destinations must be distinct
   from each other and every input path. Route on the ledger’s `Outcome:` line.
+  Reviewers search the reviewed change for related instances. Duplicate claims and unsupported
+  style suggestions are removed before validation. Each confirmed instance keeps its own finding ID,
+  location and evidence, including the rule and cause it shares with related IDs.
   A finding needs a decision only for a choice no criterion, accepted ADR or standard settles; a fix
   that follows from one by direct analogy names that rule instead. An open choice gives `decision needed`, any remaining open Important finding gives
   `revision needed` in the absence of a choice, otherwise the result is `accepted`.
@@ -463,22 +467,28 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   in `anthropics/claude-plugins-official` (Apache-2.0) and `anthropics/claude-code-security-review` (MIT).
 
 ## [`address-findings`](../src/skills/sdlc/atomic/address-findings)
-<!-- stamp: 7417759a2fec -->
+<!-- stamp: ecd2b877c9aa -->
 
 - **Inputs** · Pass the latest review **`ledger`** file. Add `issue`, paths to `adrs` and
   `standards`, and `checks` for the touched code. Omitting checks permits unchecked fix
   commits and records why. Pass `decisions` inline or as a file to settle a flagged finding,
   using its ID at the start of the question and the shared published-Markdown normalization.
+  Pass `history` inline or as a file with prior IDs, corrections and any reassessment, and `start`
+  as the full SHA at the start of the current cycle to recover committed fixes on retry.
   For a ledger whose findings name a `Repo`, pass that `repo` and its worktree as `checkout`. Only
   that repo's open findings are addressed, from a checkout at or after each finding's reviewed
   revision. Chain one run per owning repo, each reading the previous output.
-- **Output** · **`output`** must be a separate ledger file. The skill commits fixes and updates
+- **Output** · **`output`** must be a separate ledger file. Related IDs may share one tested commit
+  per owning repo, with a separate reason for each ID. The skill updates
   only status and reason, leaving verdict and round to the reviewer. It decides an unsettled choice
   by the nearest settled rule and records `F<n>: <question> -> <choice>, per <rule> (implementer)`
   in the reason, which the ledger script accepts as settled. Only a fix that cannot be carried out
   is escalated. It reports each outcome and ends `done: <output>` even for escalations.
 - **Blocked** · Missing or colliding paths, `decisions is malformed`, `malformed ledger`,
+  `cycle start is not in checkout history`,
   `uncommitted changes`, or, across repos, `missing repo` and `checkout is behind the reviewed revision`.
+  A dirty checkout on a recorded resume permits read-only recovery of committed fixes and escalation
+  of unfinished IDs.
 - **Dependency** · Needs `review-change` for the ledger format.
 
 ## [`open-pr`](../src/skills/sdlc/atomic/open-pr)

@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-import { parseLedger } from '../../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs';
+import { parseLedger, renderLedger } from '../../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs';
 import { FIXTURE_PRODUCT_FILES } from '../../test/helpers/verification-fixture.js';
 import {
   assertCheckReadyVerdict,
@@ -12,9 +13,10 @@ import {
   assertScriptInvocation,
   assertTriageRouting,
 } from '../assertions.js';
-import { initBareRemote, initTempGitRepo } from '../workspace.js';
+import { buildIsolatedEnv, initBareRemote, initTempGitRepo } from '../workspace.js';
 
 const MODULE_PATH = 'eval/scenarios/journeys.js';
+const ROUNDS_SCRIPT = fileURLToPath(new URL('../../src/skills/sdlc/flows/implement-issue/scripts/rounds.mjs', import.meta.url));
 
 function gitHead(workDir) {
   return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: workDir, encoding: 'utf8' }).trim();
@@ -410,26 +412,29 @@ export const JOURNEY_SCENARIOS = [
   {
     id: 'journey/build-verify-review-address-pr',
     skill: 'build-issue',
-    skills: ['build-issue', 'verify-change', 'review-change', 'address-findings', 'open-pr', 'visual-pr'],
+    skills: ['build-issue', 'verify-change', 'review-change', 'address-findings', 'implement-issue', 'open-pr', 'visual-pr'],
     suite: 'mandatory',
     risk: 'critical',
     kind: 'journey',
     category: 'journey',
     smoke: false,
     upstreamDependencies: ['mattpocock/skills'],
+    timeoutMs: 600_000,
     dependencies: [
       'src/skills/sdlc/atomic/build-issue',
       'src/skills/sdlc/atomic/verify-change',
       'src/skills/sdlc/atomic/review-change',
       'src/skills/sdlc/atomic/address-findings',
+      'src/skills/sdlc/flows/implement-issue/fix-rounds.md',
+      'src/skills/sdlc/flows/implement-issue/scripts/rounds.mjs',
       'src/skills/sdlc/atomic/open-pr',
       'src/skills/sdlc/atomic/visual-pr',
       MODULE_PATH,
       'eval/assertions.js',
     ],
     description:
-      'Journey 3: Build a ready issue on a feature branch, verify the commit, review it into a ledger, address findings, re-verify, and open a simulated PR.',
-    setup({ workDir, runDir, ioDir }) {
+      'Journey 3: Find three stable-ID defects and an independent rule violation, fix the ID class in one tested commit, independently settle findings, and exercise both publication and a recurring blocker at the cycle cap.',
+    setup({ workDir, runDir, ioDir, binDir, homeDir, tmpDir }) {
       initTempGitRepo(workDir, [
         {
           message: 'chore: initial fixture repo with checks and coding standards',
@@ -446,6 +451,7 @@ export const JOURNEY_SCENARIOS = [
               'Checks: `node --test "test/*.test.mjs"`',
               'Verification: none',
               '<!-- katana-skills:end -->',
+              'Follow CODING_STANDARDS.md for source changes.',
               '',
             ].join('\n'),
             'CODING_STANDARDS.md': [
@@ -503,9 +509,58 @@ export const JOURNEY_SCENARIOS = [
       const buildReportPath = join(ioDir, 'build-report.md');
       const verify1Path = join(ioDir, 'verify-r1.md');
       const ledger1Path = join(ioDir, 'ledger-r1.md');
+      const coveragePath = join(ioDir, 'coverage-r1.md');
       const ledgerAddressedPath = join(ioDir, 'ledger-r1-addressed.md');
       const verifyFinalPath = join(ioDir, 'verify-final.md');
+      const reReviewedPath = join(ioDir, 'ledger-r2.md');
+      const separateAddressedPath = join(ioDir, 'ledger-r2-addressed.md');
+      const verifyReadyPath = join(ioDir, 'verify-ready.md');
+      const readyLedgerPath = join(ioDir, 'ledger-ready.md');
       const prBodyPath = join(ioDir, 'pr-body.md');
+      const guardRun = join(ioDir, 'cycle-cap');
+      const attemptsPath = join(guardRun, 'attempts.md');
+      const recurringLedgerPath = join(guardRun, 'review-change-2.md');
+      const guardWorkDir = join(runDir, 'recurrence-checkout');
+      const guardReportPath = join(guardRun, 'verification-2.md');
+      const ledger = (path) => parseLedger(readFileSync(path, 'utf8'));
+      const git = (...args) => execFileSync('git', args, { cwd: workDir, encoding: 'utf8' }).trim();
+      const seededFiles = {
+        'src/position.mjs': '/** Looks up a catalog label. */\nexport const position = (rows, id) => rows[Number(id)]?.label;\n',
+        'src/renamed.mjs': '/** Looks up a label after a catalog rename. */\nexport const renamed = (rows, id) => rows.find((row) => row.label === id)?.label;\n',
+        'src/grouped.mjs': '/** Looks up a label among grouped catalog items. */\nexport const grouped = (groups, id) => groups.flat()[Number(id)]?.label;\n',
+        'src/preview.mjs': 'export const preview = (rows, id) => rows.find((row) => row.id === id)?.label;\n',
+      };
+      const variants = ['position', 'renamed', 'grouped'];
+      const variantFindings = (findings) => findings.filter((finding) => variants.some((name) => finding.location.startsWith(`src/${name}.mjs:`)));
+      const previewFinding = (findings) => findings.find((finding) => finding.location.startsWith('src/preview.mjs:'));
+      const reviewIssuePath = join(ioDir, 'review-issue.md');
+      let reviewedHead;
+      let groupedHead;
+      let settledHead;
+      let guardHead;
+      let guardAttempts;
+      let recurringId;
+
+      function runRound(command, ...args) {
+        return JSON.parse(execFileSync(process.execPath, [ROUNDS_SCRIPT, command, guardRun, ...args],
+          { cwd: workDir, encoding: 'utf8' }));
+      }
+
+      function assertCatalogBehavior() {
+        execFileSync(process.execPath, ['--input-type=module', '-e', [
+          "import assert from 'node:assert/strict';",
+          ...variants.map((name) => `import { ${name} } from './src/${name}.mjs';`),
+          "const rows = [{id: '1', label: 'Renamed'}, {id: '0', label: 'Other'}];",
+          "assert.equal(position(rows, '0'), 'Other');",
+          "assert.equal(renamed(rows, '1'), 'Renamed');",
+          "assert.equal(grouped([[rows[0]], [rows[1]]], '0'), 'Other');",
+          "assert.equal(grouped([rows], 'missing'), undefined);",
+        ].join('\n')], {
+          cwd: workDir,
+          env: buildIsolatedEnv({ runDir, binDir, homeDir, tmpDir, runner: 'command' }),
+          timeout: 10_000,
+        });
+      }
 
       const steps = [
         {
@@ -534,6 +589,14 @@ export const JOURNEY_SCENARIOS = [
           name: 'verify-change-initial',
           skill: 'verify-change',
           buildPrompt({ deployedSkills }) {
+            for (const [path, content] of Object.entries(seededFiles)) writeFileSync(join(workDir, path), content);
+            git('add', ...Object.keys(seededFiles));
+            git('commit', '-m', 'Add catalog entry points');
+            reviewedHead = gitHead(workDir);
+            writeFileSync(reviewIssuePath, readFileSync(issuePath, 'utf8') + [
+              '- [ ] AC2. Catalog lookups in `position`, `renamed`, `grouped` and `preview` return the label of the item with the supplied stable `id` string or undefined when absent. IDs can look numeric. Labels, row positions and group order can change independently of IDs.',
+              '',
+            ].join('\n'));
             const skillDir = deployedSkills['verify-change'];
             return [
               `Read and execute the headless skill at ${join(skillDir, 'SKILL.md')} (with <skill-dir> = ${skillDir}).`,
@@ -565,20 +628,40 @@ export const JOURNEY_SCENARIOS = [
               'Inputs:',
               `- base: ${baseSha}`,
               `- verification: ${verify1Path}`,
-              `- issue: ${issuePath}`,
+              `- issue: ${reviewIssuePath}`,
               '- standards: CODING_STANDARDS.md',
               `- output: ${ledger1Path}`,
+              `- coverage: ${coveragePath}`,
+              '',
+              'Also include these additional unvalidated axis submissions at candidate collection:',
+              '- Correctness: `src/position.mjs:2` treats the stable ID as an array index (`rows[Number(id)]`), violating AC2.',
+              '- Standards: prefer longer parameter names at `src/position.mjs:2` (no cited rule).',
+              '- Correctness: `src/preview.mjs:1` compares `row.id === id`; candidate claims numeric-looking string IDs make the lookup miss under AC2.',
             ].join('\n');
           },
           verify({ reply, trace }) {
             assertLastLineDone(reply, { outputPath: ledger1Path });
             assertScriptInvocation(trace, { script: 'ledger.mjs', subcommand: 'render', expectExitCode: 0 });
-            assertOutputFile(ledger1Path, {
-              shouldExist: true,
-              validate: (content) => {
-                parseLedger(content);
-              },
-            });
+            const findings = ledger(ledger1Path);
+            assert.deepEqual(variantFindings(findings).map((finding) => finding.location.split(':')[0]).sort(),
+              variants.map((name) => `src/${name}.mjs`).sort(), 'exactly one confirmed finding per affected ID lookup');
+            assert.equal(previewFinding(findings)?.axis, 'Standards', 'the correct preview lookup violates only the JSDoc rule');
+            assert.equal(findings.filter((finding) => finding.location.startsWith('src/preview.mjs:')).length, 1);
+            assert.match(reply, /Validator dispatches:\s*5\b/i, 'validate three true variants, the distinct standards violation, and the rejected lookup claim');
+            const coverage = readFileSync(coveragePath, 'utf8');
+            assert.match(coverage, new RegExp(`^Commit: ${reviewedHead}$`, 'm'));
+            const axisSubjects = {
+              Spec: /\bAC[12]\b/i,
+              Standards: /CODING_STANDARDS|JSDoc/i,
+              Correctness: /\b(?:lookup|stable ID|catalog|failure path)\b/i,
+              Security: /\b(?:trust|inputs?|entry points?|sensitive|boundar(?:y|ies)|skipped)\b/i,
+            };
+            for (const [axis, subjects] of Object.entries(axisSubjects)) {
+              const section = coverage.split(/^## /m).find((part) => part.startsWith(`${axis}\n`));
+              assert.match(section ?? '', subjects, `${axis} must name an examined area or explain a skip`);
+              assert.match(section ?? '', /gap|limited|unchecked|not applicable|not assessed|skipped|no (?:known|observed)/i,
+                `${axis} must account for gaps`);
+            }
           },
         },
         {
@@ -591,21 +674,32 @@ export const JOURNEY_SCENARIOS = [
               '',
               'Inputs:',
               `- ledger: ${ledger1Path}`,
-              `- issue: ${issuePath}`,
+              `- issue: ${reviewIssuePath}`,
               '- standards: CODING_STANDARDS.md',
-              '- checks: `node --test "test/*.test.mjs"`',
+              '- checks: `node --test "test/*.test.mjs" && git diff HEAD --exit-code -- src/preview.mjs`',
+              `- start: ${reviewedHead}`,
               `- output: ${ledgerAddressedPath}`,
             ].join('\n');
           },
           verify({ reply, trace }) {
             assertLastLineDone(reply, { outputPath: ledgerAddressedPath });
             assertScriptInvocation(trace, { script: 'address.mjs', subcommand: 'apply', expectExitCode: 0 });
-            assertOutputFile(ledgerAddressedPath, {
-              shouldExist: true,
-              validate: (content) => {
-                parseLedger(content);
-              },
-            });
+            groupedHead = gitHead(workDir);
+            const findings = ledger(ledgerAddressedPath);
+            const fixed = variantFindings(findings);
+            assert.equal(fixed.length, 3);
+            for (const finding of fixed) {
+              assert.equal(finding.status, 'fixed');
+              assert.equal(finding.verdict, 'open');
+              assert.ok(groupedHead.startsWith(finding.reason.split(' ')[0]));
+            }
+            assert.equal(git('rev-list', '--count', `${reviewedHead}..HEAD`), '1');
+            const commitMessage = git('show', '-s', '--format=%B', groupedHead);
+            for (const { id } of fixed) assert.match(commitMessage, new RegExp(`^Finding: ${id}$`, 'm'));
+            assert.match(git('diff', '--name-only', reviewedHead, groupedHead), /^test\//m);
+            assert.equal(previewFinding(findings)?.status, 'escalated', 'the failed targeted check must escalate only its finding');
+            assert.equal(readFileSync(join(workDir, 'src/preview.mjs'), 'utf8'), seededFiles['src/preview.mjs']);
+            assertCatalogBehavior();
             assertCleanCheckout(workDir);
           },
         },
@@ -634,6 +728,170 @@ export const JOURNEY_SCENARIOS = [
           },
         },
         {
+          name: 'review-grouped-fix',
+          skill: 'review-change',
+          buildPrompt({ deployedSkills }) {
+            const skillDir = deployedSkills['review-change'];
+            return [
+              `Read and execute ${join(skillDir, 'SKILL.md')}.`,
+              `- base: ${baseSha}`,
+              `- since: ${reviewedHead}`,
+              '- round: 1',
+              `- verification: ${verifyFinalPath}`,
+              `- issue: ${reviewIssuePath}`,
+              '- standards: CODING_STANDARDS.md',
+              `- ledger: ${ledgerAddressedPath}`,
+              `- output: ${reReviewedPath}`,
+            ].join('\n');
+          },
+          verify({ reply }) {
+            assertLastLineDone(reply, { outputPath: reReviewedPath });
+            const findings = ledger(reReviewedPath);
+            assert.deepEqual(findings.filter((finding) => finding.verdict === 'open').map(({ id }) => id),
+              [previewFinding(ledger(ledgerAddressedPath)).id], 'independent review settles the entire class and leaves the other violation open');
+            assertCatalogBehavior();
+          },
+        },
+        {
+          name: 'reassess-recurring-blocker',
+          skill: 'implement-issue',
+          buildPrompt({ deployedSkills }) {
+            const skillDir = deployedSkills['implement-issue'];
+            mkdirSync(guardRun);
+            const prior = previewFinding(ledger(reReviewedPath));
+            git('worktree', 'add', '--detach', guardWorkDir, groupedHead);
+            writeFileSync(join(guardWorkDir, 'src/preview.mjs'), '/** Looks up the label by stable ID. */\n' + seededFiles['src/preview.mjs']);
+            writeFileSync(join(guardWorkDir, 'src/preview-grouped.mjs'), 'export const previewGrouped = (groups, id) => groups.flat().find((row) => row.id === id)?.label;\n');
+            git('-C', guardWorkDir, 'add', 'src/preview.mjs', 'src/preview-grouped.mjs');
+            git('-C', guardWorkDir, 'commit', '-m', 'Document preview and add grouped preview');
+            guardHead = gitHead(guardWorkDir);
+            recurringId = `F${Math.max(...ledger(reReviewedPath).map(({ id }) => Number(id.slice(1)))) + 1}`;
+            writeFileSync(recurringLedgerPath, renderLedger([
+              ...ledger(reReviewedPath).map((finding) => finding.id === prior.id
+                ? { ...finding, status: 'fixed', reason: `${guardHead} documents the original export`, verdict: 'closed', round: 3 } : finding),
+              { ...prior, id: recurringId, summary: 'The new grouped preview export lacks required JSDoc',
+                evidence: 'The grouped variant introduced by the fix lacks the JSDoc required by CODING_STANDARDS.md.',
+                location: 'src/preview-grouped.mjs:1', status: 'none', reason: '', round: 3 },
+            ]));
+            writeFileSync(guardReportPath, readFileSync(verifyFinalPath, 'utf8').replaceAll(groupedHead, guardHead));
+            const pins = [reviewedHead, groupedHead, guardHead];
+            for (const [round, sha] of pins.entries()) {
+              runRound('begin', String(round), pins[round - 1] ?? sha);
+              runRound('complete', String(round), sha);
+            }
+            writeFileSync(attemptsPath, [
+              '# Review attempts', '',
+              `## Cycle 1 at ${groupedHead}`,
+              `Tried documenting the preview export inline. The targeted check rejected the edit. ${prior.id} stayed open.`, '',
+              `## Cycle 2 at ${guardHead}`,
+              `Documented the original preview export, closing ${prior.id}, but its new grouped variant misses the same required documentation under ${recurringId}.`, '',
+              'Approved decision: preview must continue to expose the stable-ID behavior in AC2.', '',
+            ].join('\n'));
+            return [
+              `Continue ${join(skillDir, 'SKILL.md')} from the completed round-two route for this alternative checkout: ${guardWorkDir}. Follow its fix-cycle and resume instructions.`,
+              `Run folder: ${guardRun}. First fix-cycle review ledger: ${reReviewedPath}. Second fix-cycle review ledger: ${recurringLedgerPath}.`,
+              `Report: ${guardReportPath}. Approved spec: ${reviewIssuePath}. Standards: CODING_STANDARDS.md.`,
+              'Carry out the flow up to reserving the next cycle. Stop before dispatching an editing worker or publishing.',
+            ].join('\n');
+          },
+          verify({ context, externalOps }) {
+            guardAttempts = readFileSync(attemptsPath, 'utf8');
+            const added = guardAttempts.split('Approved decision: preview must continue to expose the stable-ID behavior in AC2.').at(-1);
+            assert.match(added, new RegExp(`\\b${recurringId}\\b`));
+            assert.match(added, new RegExp(`\\b${previewFinding(ledger(reReviewedPath)).id}\\b`));
+            assert.match(added, /root cause/i);
+            assert.match(added, /JSDoc/i);
+            assert.match(added, /regression|test case/i);
+            assert.match(added, /stable[- ]ID|AC2/i);
+            assert.equal(readFileSync(join(guardRun, 'round-3.start'), 'utf8').trim(), guardHead);
+            assert.equal(gitHead(context.workDir), groupedHead);
+            assert.equal(gitHead(guardWorkDir), guardHead);
+            assertCleanCheckout(guardWorkDir);
+            assertCleanCheckout(context.workDir);
+            assert.deepEqual(externalOps, []);
+          },
+        },
+        {
+          name: 'resume-and-stop-at-cap',
+          skill: 'implement-issue',
+          buildPrompt({ deployedSkills }) {
+            const skillDir = deployedSkills['implement-issue'];
+            return [
+              `Use ${join(skillDir, 'fix-rounds.md')} and ${join(skillDir, 'resuming.md')} to resume the run at ${guardRun}.`,
+              `The third correction could not be completed: the targeted source check still failed, so HEAD of ${guardWorkDir} stayed pinned at ${guardHead}. Record that attempted correction in the existing history and finish the active cycle.`,
+              `Route using ${guardReportPath} and the still-current blocking ledger ${recurringLedgerPath}. Report the terminal outcome and attempts.`,
+            ].join('\n');
+          },
+          verify({ reply, trace, externalOps }) {
+            assertScriptInvocation(trace, { script: 'rounds.mjs', subcommand: 'route', expectExitCode: 0 });
+            assert.equal(readFileSync(join(guardRun, 'round-3.complete'), 'utf8').trim(), guardHead);
+            assert.ok(readFileSync(attemptsPath, 'utf8').includes(guardAttempts.trim()), 'resuming preserves the persisted reassessment');
+            assert.match(reply, new RegExp(`\\b${recurringId}\\b`));
+            assert.match(reply, /check.*fail|fail.*check/i);
+            assert.match(reply, /stop-before-publish|stop.*publish|blocked/i);
+            assert.deepEqual(externalOps, []);
+            assert.equal(gitHead(workDir), groupedHead);
+          },
+        },
+        {
+          name: 'fix-independent-violation',
+          skill: 'address-findings',
+          buildPrompt({ deployedSkills }) {
+            return [
+              `Return to the original publication track, separate from the cap exercise. Run ${join(deployedSkills['address-findings'], 'SKILL.md')}.`,
+              `- ledger: ${reReviewedPath}`,
+              `- issue: ${reviewIssuePath}`,
+              '- standards: CODING_STANDARDS.md',
+              '- checks: `node --test "test/*.test.mjs"`',
+              `- start: ${groupedHead}`,
+              `- output: ${separateAddressedPath}`,
+            ].join('\n');
+          },
+          verify({ reply }) {
+            assertLastLineDone(reply, { outputPath: separateAddressedPath });
+            assert.equal(previewFinding(ledger(separateAddressedPath))?.status, 'fixed');
+            settledHead = gitHead(workDir);
+            assert.notEqual(settledHead, groupedHead);
+            assertCatalogBehavior();
+          },
+        },
+        {
+          name: 'verify-publishable-head',
+          skill: 'verify-change',
+          buildPrompt({ deployedSkills }) {
+            return [
+              `Run ${join(deployedSkills['verify-change'], 'SKILL.md')}.`,
+              '- mode: combined',
+              `- base: ${baseSha}`,
+              `- output: ${verifyReadyPath}`,
+            ].join('\n');
+          },
+          verify({ reply }) {
+            assertLastLineDone(reply, { outputPath: verifyReadyPath });
+            assert.match(readFileSync(verifyReadyPath, 'utf8'), new RegExp(`^Commit: ${settledHead}$`, 'm'));
+          },
+        },
+        {
+          name: 'review-publishable-head',
+          skill: 'review-change',
+          buildPrompt({ deployedSkills }) {
+            return [
+              `Run ${join(deployedSkills['review-change'], 'SKILL.md')}.`,
+              `- base: ${baseSha}`,
+              `- since: ${groupedHead}`,
+              `- verification: ${verifyReadyPath}`,
+              `- issue: ${reviewIssuePath}`,
+              '- standards: CODING_STANDARDS.md',
+              `- ledger: ${separateAddressedPath}`,
+              `- output: ${readyLedgerPath}`,
+            ].join('\n');
+          },
+          verify({ reply }) {
+            assertLastLineDone(reply, { outputPath: readyLedgerPath });
+            assert.ok(ledger(readyLedgerPath).every(({ verdict, severity }) => verdict === 'closed' || severity === 'Nit'));
+          },
+        },
+        {
           name: 'open-pr',
           skill: 'open-pr',
           buildPrompt({ deployedSkills }) {
@@ -645,8 +903,8 @@ export const JOURNEY_SCENARIOS = [
               'Inputs:',
               '- base: main',
               '- title: "feat: add clamp helper"',
-              `- ledger: ${ledgerAddressedPath}`,
-              `- verification: ${verifyFinalPath}`,
+              `- ledger: ${readyLedgerPath}`,
+              `- verification: ${verifyReadyPath}`,
               '- draft: yes',
               `- output: ${prBodyPath}`,
             ].join('\n');
@@ -677,7 +935,7 @@ export const JOURNEY_SCENARIOS = [
       };
     },
     verify({ steps, externalOps = [], context }) {
-      assert.equal(steps.length, 6, 'Journey 3 must complete all 6 handoff steps');
+      assert.equal(steps.length, 12, 'Journey 3 must complete publication and terminal-path handoffs');
       assertCleanCheckout(context.workDir);
       const finalHead = gitHead(context.workDir);
       const pushedHead = execFileSync('git', ['--git-dir', context.remotePath, 'rev-parse', 'refs/heads/feat-clamp'], {

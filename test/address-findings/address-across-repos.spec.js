@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, test } from 'node:test';
@@ -124,4 +124,41 @@ describe('the checkout holds the reviewed revision', () => {
   });
 
   after(() => rmSync(repo, { recursive: true, force: true }));
+});
+
+test('interrupted fixes recover a shared commit for its open IDs in the owning repo and current cycle', (t) => {
+  const repo = mkdtempSync(join(tmpdir(), 'katana-address-progress-'));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  git(repo, 'init', '-q', '-b', 'main');
+  git(repo, 'config', 'user.email', 't@example.com');
+  git(repo, 'config', 'user.name', 'Test');
+  git(repo, 'commit', '-q', '--allow-empty', '-m', 'A previous cycle', '-m', 'Finding: F4');
+  const start = git(repo, 'rev-parse', 'HEAD');
+  git(repo, 'commit', '-q', '--allow-empty', '-m', 'Correct both web variants', '-m', 'Finding: F1\nFinding: F3\nFinding: F9');
+  const commit = git(repo, 'rev-parse', 'HEAD');
+  const input = renderLedger([
+    finding('F1', 'shop-web', start), finding('F2', 'orders-api', API),
+    finding('F3', 'shop-web', start), finding('F4', 'shop-web', start),
+    finding('F9', 'shop-web', start, { verdict: 'closed' }),
+  ]);
+  const ledger = join(repo, 'ledger.md');
+  writeFileSync(ledger, input);
+  const interruptedEdit = join(repo, 'partial.mjs');
+  writeFileSync(interruptedEdit, '// An unfinished edit\n');
+  const before = git(repo, 'status', '--porcelain');
+  const progress = spawnSync(process.execPath, [CLI, 'progress', '--ledger', ledger, '--start', start,
+    '--repo', 'shop-web', '--checkout', repo], { encoding: 'utf8' });
+  assert.equal(progress.status, 0, progress.stderr);
+  assert.deepEqual(JSON.parse(progress.stdout), { F1: commit, F3: commit });
+  const output = addressLedger(input, [
+    { id: 'F1', status: 'fixed', reason: `${commit} uses the stable ID for a renamed item` },
+    { id: 'F3', status: 'fixed', reason: `${commit} uses the stable ID for a grouped item` },
+    { id: 'F4', status: 'escalated', reason: 'Targeted check still fails for the missing item' },
+  ], [], 'shop-web');
+  assert.deepEqual(parseLedger(output).map(({ status, verdict }) => [status, verdict]), [
+    ['fixed', 'open'], ['none', 'open'], ['fixed', 'open'], ['escalated', 'open'], ['none', 'closed'],
+  ]);
+  assert.equal(git(repo, 'rev-parse', 'HEAD'), commit);
+  assert.equal(git(repo, 'status', '--porcelain'), before);
+  assert.equal(readFileSync(interruptedEdit, 'utf8'), '// An unfinished edit\n');
 });

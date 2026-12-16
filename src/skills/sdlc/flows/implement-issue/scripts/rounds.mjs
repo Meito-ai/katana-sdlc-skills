@@ -128,27 +128,26 @@ function parseVerificationReport(markdown) {
   return { failures, gaps, owners, unattributed };
 }
 
-/**
- * The open findings of a ledger across repos that block publication (Important or decision needed),
- * by the repo that owns them. A single-repo ledger names no repo and gives none.
- */
-function ledgerOwners(ledgerPath) {
-  if (!ledgerPath) return {};
-  const owners = {};
-  const text = readFileSync(ledgerPath, 'utf8').replaceAll('\r\n', '\n');
+/** Open Important and decision-needed claims, including the implementer's latest reason. */
+function blockingFindings(text) {
+  const findings = [];
   for (const block of text.split(/^## /m).slice(1)) {
     const field = (label) => new RegExp(`^- ${label}:[ \\t]*(.*?)[ \\t]*$`, 'm').exec(block)?.[1] ?? '';
-    const repo = field('Repo');
     const blocking = field('Severity') === 'Important' || field('Decision needed') === 'yes';
-    if (!repo || field('Verdict') !== 'open' || !blocking) continue;
-    (owners[repo] ??= []).push(`${block.split('\n', 1)[0].trim()}: ${field('Summary')}`);
+    if (field('Verdict') !== 'open' || !blocking) continue;
+    const repo = field('Repo');
+    findings.push({
+      id: block.split('\n', 1)[0].trim(),
+      ...(repo ? { repo } : {}),
+      summary: field('Summary'),
+      status: field('Status'),
+      reason: field('Reason'),
+    });
   }
-  return owners;
+  return findings;
 }
 
-function readLedgerOutcome(ledgerPath) {
-  if (!ledgerPath) return null;
-  const text = readFileSync(ledgerPath, 'utf8').replaceAll('\r\n', '\n');
+function ledgerOutcomeFrom(text) {
   const firstBlock = text.search(/^## /m);
   const preamble = firstBlock === -1 ? text : text.slice(0, firstBlock);
   const match = /^Outcome:[ \t]*(accepted|revision needed|decision needed)[ \t]*$/m.exec(preamble);
@@ -187,11 +186,15 @@ function route(run, options) {
   failures.push(...coverage.failures);
   unattributed.push(...coverage.failures);
   gaps.push(...coverage.gaps);
-  const ledgerOutcome = readLedgerOutcome(options.ledger);
+  const ledger = options.ledger ? readFileSync(options.ledger, 'utf8').replaceAll('\r\n', '\n') : null;
+  const ledgerOutcome = ledger === null ? null : ledgerOutcomeFrom(ledger);
+  const blockers = ledger === null ? [] : blockingFindings(ledger);
   if (ledgerOutcome && ledgerOutcome !== 'accepted') {
     failures.push(`review ledger outcome: ${ledgerOutcome}`);
   }
-  for (const [repo, findings] of Object.entries(ledgerOwners(options.ledger))) ownerOf(owners, repo).findings.push(...findings);
+  for (const { repo, id, summary } of blockers) {
+    if (repo) ownerOf(owners, repo).findings.push(`${id}: ${summary}`);
+  }
   const routed = { owners, unattributed };
   if (failures.length > 0) {
     if (current.remaining > 0) {
@@ -212,6 +215,7 @@ function route(run, options) {
       failures,
       gaps,
       ledgerOutcome,
+      blockers,
       ...routed,
     };
   }

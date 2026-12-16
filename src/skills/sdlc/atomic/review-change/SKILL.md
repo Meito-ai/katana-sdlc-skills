@@ -43,7 +43,7 @@ before step 1 — it modifies steps 1–3, 6 and 7.
 
 - **`output`** (required): destination ledger path (distinct from `ledger` so re-reviews can diff versions).
 
-- **`coverage`** (optional): destination for the commit-stamped cross-repo coverage report.
+- **`coverage`** (optional): destination for the commit-stamped axis and cross-repo coverage report.
   Returns the coverage inline when omitted.
 
 Writes its ports only on `done`, overwriting any file there, and no other file.
@@ -99,17 +99,22 @@ command, and never start further agents. Do the work yourself, with your own too
 - **Standards**: `standards` + `adrs` + mutation results from `verification`; with `verification-map`,
   also its path, `<base>`, and the spec, read only to tell whether a pack change is approved.
 - **Correctness**: diff + `verification` + [provider/consumer review](contracts.md), using `contracts` and named standards.
-- **Security**: diff.
+- **Security**: diff + affected entry points and trust boundaries.
 
-Done when every started reviewer has returned. Collect cross-repo coverage separately from findings
-and retain the named refs for their validators.
+Collect each reviewer's examined areas and gaps even when they found nothing. Retain named counterpart
+refs for validation. Each reviewer searches the whole reviewed change for variants of any cause they find.
 
 ### 4. Validate
 
-Launch one fresh-context validator per candidate in parallel with the verbatim rule, the single candidate,
-its file/line, and the cited spec/rule (omit reviewer reasoning and other candidates). Each checks `HEAD`
-and returns `confirmed` or `rejected` + one-line reason, plus whether the diff touched that line. Only
-`confirmed` findings survive; one validator's word is final.
+Before dispatch, group candidates by violated rule and underlying cause. Merge repeated claims about
+the same occurrence across axes, preserving supporting evidence, and drop style/cleanup without a
+cited standard or ADR and smell-only claims without concrete harm. Keep independently falsifiable
+claims separate within a group, with their own severity, axis, location, evidence and owner. In
+particular, one owner or location can have several distinct violations.
+
+Launch one fresh-context validator per retained claim with the verbatim rule, its location and cited
+rule. Omit sibling claims and reviewer conclusions. Each checks `HEAD` and returns `confirmed` or
+`rejected` with a reason and whether the diff touched that line. Keep or discard each claim independently.
 
 Align cross-repo rows with validation: a row is `fail` only for a confirmed incompatibility.
 On rejection, record checked compatibility with the validator's observations, or record a gap if
@@ -121,8 +126,7 @@ Done when every candidate is `confirmed` or `rejected`.
 
 For each confirmed finding:
 
-1. **Filter style/cleanup**: drop unless required by a cited repo standard/ADR. Drop smell-baseline items
-   unless the validator named concrete harm in this change (max severity `Nit`).
+1. **Smell baseline**: a confirmed smell with concrete harm is at most a `Nit`.
 2. **Severity** (exactly one):
    - `Important`: user-facing bug, missing/wrong requirement, breached standard/ADR, missing, stale or
      unapproved weakened verification pack coverage, or exploitable vulnerability (blocks change).
@@ -138,7 +142,8 @@ Cap `Nit`s at the 5 most useful across all axes; report how many were dropped.
 
 ### 6. Ledger
 
-Assign IDs `F1`, `F2`, ... ordered Spec -> Standards -> Correctness -> Security. Pipe JSON on stdin (no
+Assign one ID per confirmed claim, ordered Spec -> Standards -> Correctness -> Security. Cite its
+violated rule and underlying cause in `Evidence`, using consistent wording across related IDs. Pipe JSON on stdin (no
 scratch file), with `status: "none"`, `reason: ""`, `verdict: "open"`, `round: 1`:
 
 ```json
@@ -158,7 +163,8 @@ Fix any script validation error and re-run until `ledger.mjs` writes and parses 
 
 ### 7. Report
 
-Write or return the [coverage report](contracts.md#coverage-report). Present all four axes **side by side** (no cross-axis ranking) under headings Spec, Standards, Correctness,
-Security (`no findings` or `skipped, no spec was passed` where empty). End with one summary line per axis
-(count + worst severity). Report the reviewed revision, actual validator dispatch count and measured
-review and validation elapsed durations; label estimates or unavailable values explicitly. Then `done: <output>`.
+Write or return the [coverage report](contracts.md#coverage-report) with Spec, Standards, Correctness
+and Security side by side. Include examined areas, gaps or skip reasons, and confirmed IDs and locations
+under each axis. Show which IDs share a rule and cause. Summarize each axis by count and worst severity.
+Label the initial summary round 0. Report revision, `Validator dispatches: <actual count>`, and stage durations, marking estimates
+and unavailable values. Then `done: <output>`.

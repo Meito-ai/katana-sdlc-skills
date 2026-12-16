@@ -43,7 +43,7 @@ participants are counterparts, read at their pinned revisions and never reviewed
   touch per [contracts.md](contracts.md), each counterpart at its participant revision: a changed
   repo at its head, an unchanged one at its pinned revision. A provider and a consumer that each pass
   their own checks but disagree with each other are a finding.
-- **Security**: one reviewer over every diff together.
+- **Security**: one reviewer over every diff together, including affected trust boundaries between repos.
 
 Each validator gets its candidate's repo, revision and path, and checks the code there.
 
@@ -65,4 +65,5 @@ Stamp the coverage report with the verification report's `Commit:` and name each
 
 ## 7. Report
 
-Under each axis, group the findings by repo.
+Under each axis, identify which repos and paths were examined and which had gaps. List findings by
+owning repo, keeping the shared rule and cause visible when it spans multiple repos.

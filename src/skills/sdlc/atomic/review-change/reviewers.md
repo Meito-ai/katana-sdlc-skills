@@ -1,10 +1,17 @@
 # Reviewer briefs
 
 Read this header and your own axis section only. Return candidates with: file and line, summary, cited
-evidence (code quote + spec line or rule), and whether fixing requires an unsettled choice (not decided by
-acceptance criteria, accepted ADRs, or standards). Report only what you can cite.
+evidence (code quote + spec line or rule), underlying cause, proposed severity, owning repo when
+applicable, and whether fixing requires an unsettled choice. For each cause, search the entire reviewed
+range across files and paths for other occurrences, including differently expressed variants. Return each
+location as a separate claim with its evidence. Report only what you can cite.
+
+Return examined areas and gaps for your axis, including when no claims survive. Name the checks you
+made and what remained inaccessible, untested or inapplicable.
 
 ## Spec
+
+Account for each applicable criterion and the evidence or gap for it.
 
 Report missing/partial requirements, unrequested behaviour in the diff, and requirements built wrong,
 quoting the spec line for each. A surviving mutant is Important only when it demonstrates a concrete
@@ -13,6 +20,8 @@ without a blocking finding. A missing E2E observation is evidence coverage, even
 criterion is required. A demonstrated defect can enter the ledger with a cited criterion and result.
 
 ## Standards
+
+Name the applicable rules, ADRs and affected surfaces checked.
 
 Accepted and branch-proposed ADRs count as standards. Report violations of documented repo standards or
 ADRs (citing file and rule); skip anything enforced by repo tooling. Report a surviving mutant as
@@ -53,12 +62,16 @@ suppressed wherever a repo standard endorses the pattern:
 
 ## Correctness
 
+Account for changed behavior, edge cases and failure paths, and the affected provider/consumer contracts.
+
 Focus on the diff. Report practical bugs/logic errors: wrong results, broken edge cases, unhandled failures,
 desynced state. On bug fixes, flag if only the symptom rather than the root cause was fixed. Ignore:
 linter/typechecker/compiler catches, non-bugs, intentional behaviour changes, untouched-line issues
 (`Pre-existing`), and general code-quality/coverage remarks not required by a documented standard.
 
 ## Security
+
+Account for changed trust boundaries, entry points, sensitive data paths and applicable controls.
 
 Report only vulnerabilities **introduced** by this change with a concrete exploit path and >=80% confidence:
 input validation (SQL/command/template/NoSQL/XXE injection, path traversal), authn/authz (bypass, privilege

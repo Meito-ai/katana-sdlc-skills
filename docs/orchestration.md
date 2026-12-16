@@ -28,7 +28,7 @@ Your runner supplies these bindings. The skills won't infer them from a director
 | `verify-change` | In the implementer worker, pass the build report as `checks-report`, set `output` and omit evidence. For a linked repo, add `checkout`, `repo`, `checks` and any `mutation`, then join the reports with `scripts/handoff.mjs`. In the verifier, pass the scripted report as `checks-report`, set `mode=e2e-only` and bind `base`, `criteria`, optional `approvals` (the approved issue, PRD and ADRs that may authorize a changed map expectation), optional `verification-map`, `output` and `evidence` (criteria plus diff-affected verification-pack journeys from the base and HEAD maps go into `## Evidence`). For a ticketless feature run against a verification pack, pass `mode=features-only`, `features` (IDs or `all`), optional `verification-map`, `output` and `evidence`; for a product map in a factory repo, also `participants`, one `<name>@<revision>: <path>` line per code repo, with paths recomputed on each worker. For an integrated run across repos, pass `mode=e2e-only`, `handoff`, the `participants` that `handoff.mjs resolve` prints, `criteria`, `approvals`, `output` and `evidence`, from a home checkout at the map candidate, and no `base`. |
 | `maintain-verification-map` | On a clean checkout of the branch a repair should land on, pass optional `verification-map`, `surfaces` and `base`. For a factory repo's product map, optionally pass `participants`; by default each code repo is pinned at its fetched remote default branch. Read `Outcome:` and `Repair:` from the inline report, or pass `output` for a copy. See [Scheduled verification map maintenance](#scheduled-verification-map-maintenance). |
 | `review-change` | Pass `base`, the final `verification` report, `issue`, any `contracts` and the optional `verification-map`, which the Standards axis treats as a standard. Set separate `output` and `coverage` paths and save them with the reviewed SHA. Across repos, pass the build `handoff` in place of `base`, the integrated report as `verification`, the `participants` that `handoff.mjs resolve` printed and the worker's `workspace` bindings (see [Reviewing and publishing across repos](#reviewing-and-publishing-across-repos)). |
-| `address-findings` | Pass the last ledger and a fresh `output`, with `decisions`. When the ledger's findings name a `Repo`, run it once per owning repo with that `repo` and its worktree as `checkout`, each run reading the previous one's output. |
+| `address-findings` | Pass the last ledger and a fresh `output`, with `decisions`, relevant finding `history` and the original cycle `start` SHA. When findings name a `Repo`, run it once per owning repo with that `repo` and its worktree as `checkout`, each run reading the previous one's output. |
 | `open-pr` | Pass `base`, `title`, the final `ledger` and `verification`, `coverage`, `evidence`, `output` and `draft` (`no` for a PR ready for review, `yes` on an evidence gap). To refresh a known PR, also pass its URL as `pr`, the head its branch should hold on the code host as `expected-head` and any `deadline`: it then keeps the PR's review status and ends `refresh withheld on <url>` rather than write what it cannot confirm. Across repos, run it once per PR from `implement-issue`'s `scripts/pr-set.mjs plan`, with that repo's worktree as `checkout` and the plan's `related` section. |
 | `assess-pr` | After publication, write a `katana-pr-snapshot/1` file for the PR from your code host's API or event (`repair-pr`'s `scripts/snapshot.mjs collect` writes one through `gh` or `glab`). Pass it as `snapshot`, with the head you published as `expected-head` and the issue's scope and criteria as `issue`. Read `verdict:` from the reply. It reads only the snapshot and never waits, so your runner polls or reacts to host events and routes `repair` findings to its implementer. |
 
@@ -239,12 +239,16 @@ decides each flagged choice by the nearest settled criterion, ADR or standard an
 `decisions`; the PR lists them as decisions of the change. Unavailable required evidence alone opens it as a draft with the risk and reasons shown.
 
 For each cycle, reserve its number before authorizing edits. Run `address-findings` on the last
-ledger with a fresh output path, passing decisions. Commit the fixes, run scripted verification
-and transfer that report for the new SHA. Recheck affected scenarios with `previous-evidence`,
+ledger with a fresh output path, passing decisions, prior attempts and the cycle's start SHA.
+Fix related IDs together per owner and keep their separate reasons. Run scripted verification
+on the final SHA and recheck affected scenarios with `previous-evidence`,
 then re-review using the previous reviewed commit as `since` and the **addressed** ledger as
 `ledger`. Persist E2E results and coverage with the new findings ledger before routing again.
-The local flow allows three such cycles after the initial verification. At the cap, it stops
-before publishing if a blocker remains and reports the open failures, attempts and SHA.
+The local flow allows three cycles after initial verification. If a class still blocks after two
+cycles, compare its rule and cause across IDs and record the reassessed design, correction and
+regression cases in `attempts.md` before cycle-three edits. Resume from that record and the existing
+markers. If a blocker remains at the cap, report outstanding IDs, attempted corrections and SHA
+before any publication.
 
 After publication `implement-issue` records each URL and its first publication time with
 `repair-pr`'s `scripts/monitor.mjs published`. It then hands the PR, or the linked set, to `repair-pr`
@@ -288,7 +292,7 @@ One work item over several repos keeps one round history and gets one outcome. T
    initial round and three fix cycles are shared by all repos, and a resumed run continues the
    active cycle. `route` makes one decision for the item and lists `owners` (failed checks and
    blocking findings by repo, as `checks` and `findings`) and `unattributed` failures (journeys,
-   contracts, handoff rejections).
+   contracts, handoff rejections). At the cap, `blockers` lists outstanding IDs and reasons.
 3. **Fix in the owning repo.** Run `address-findings` once per owning repo, each in its worktree from
    the reviewed revision. Rebuild a repo whose checks failed. Trace an unattributed failure to the
    repo whose change causes it. Recheck with a new handoff, the previous integrated report as
