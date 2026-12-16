@@ -66,7 +66,8 @@ marker, run `resolve-workspace` (`item`=input, `scope` from the item or its epic
 `decisions`) and keep its bindings as `workspace`. On `decision needed`, append its recommendation as
 `(provisional)`, rerun, and queue the question for grilling round 1; an answer that differs reruns
 `resolve-workspace` and `survey-area`. Skip `survey-area` if caller passed `area-notes`; otherwise run
-`survey-area` (`item`=input, `verification-map` when set, `workspace` when held). Every `open:` line
+`survey-area` (`item`=input, `verification-map` when set, `workspace` when held). A reference supplied later
+reruns it with that reference: reopen only the decisions it affects. Every `open:` line
 under the notes' `## Repository scope` is a round-1 question too, and so is every `(provisional)` line the
 caller handed on in `decisions`. **Search** open
 items for duplicates and candidate parent epics per [duplicates.md](duplicates.md). If `Backlog:` is absent,
