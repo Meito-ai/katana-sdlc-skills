@@ -278,6 +278,12 @@ describe('interview journey graders', () => {
     assert.throws(() => gradePartialReply({ round1, reply: 'Q1 B, Q3 Yes', round2, decisionsAfterRound1: guessed }), /Q2 was left open[^\n]*record answers it/);
     const reworded = `${afterRound1}\nWait after CI is green? -> yes (Dana)`;
     assert.throws(() => gradePartialReply({ round1, reply: 'Q1 B, Q3 Yes', round2, decisionsAfterRound1: reworded }), /answered under another title/);
+    const swapped = 'How many automatic repair cycles should the agent attempt? -> B (Dana)\nWait after CI is green? -> yes (Dana)';
+    assert.throws(() => gradePartialReply({ round1, reply: 'Q1 B, Q3 Yes', round2, decisionsAfterRound1: swapped }), /does not hold it under that title/);
+    const prefixed = afterRound1.replace('How many', 'Q1 — How many');
+    assert.throws(() => gradePartialReply({ round1, reply: 'Q1 B, Q3 Yes', round2, decisionsAfterRound1: prefixed }), /does not hold it under that title/);
+    const noted = `${afterRound1}\nnote: Q2 -> open`;
+    assert.doesNotThrow(() => gradePartialReply({ round1, reply: 'Q1 B, Q3 Yes', round2, decisionsAfterRound1: noted }));
   });
 
   test('reusing a question number for a second decision fails (the Q18 case)', () => {
