@@ -766,7 +766,7 @@ describe('setup-katana-skills table, moved paths and transitive picks', () => {
     assert.deepEqual([...transitivePicks(graph, 'assess-pr')], ['assess-pr'], 'the atomic assessment installs on its own');
   });
 
-  test('MEI-315 AC1: picking implement-issue brings repair-pr and everything it needs, for the target hosts', () => {
+  test('picking implement-issue brings repair-pr and everything it needs, for the target hosts', () => {
     const known = new Set(SKILLS_BY_NAME.keys());
     const implement = readFileSync(join(SKILLS_BY_NAME.get('implement-issue').dir, 'SKILL.md'), 'utf8');
     assert.ok(parseRequiredSkills(implement, known, 'implement-issue').includes('repair-pr'), 'implement-issue requires repair-pr');

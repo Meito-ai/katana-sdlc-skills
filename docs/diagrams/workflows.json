@@ -404,7 +404,7 @@
           [388, 56, 330, "check", "Start, join or resume", "One writer • deadline kept"],
           [758, 56, 330, "check", "Observe and scope", "GitHub or GitLab • linked PRs"],
           [1128, 56, 330, "atomic", "assess-pr", "One verdict per PR and head"],
-          [1498, 56, 390, "check", "Quiet for 2 min?", "Then one fresh assessment"],
+          [1498, 56, 390, "check", "Quiet for 2 min?", "The pass after it counts"],
           [1928, 56, 430, "outcome", "Handoff for each PR", "Outcome, blocker, remedy, command"]
         ],
         "arrows": ["M354 88 H381", "M724 88 H751", "M1094 88 H1121", "M1464 88 H1491", "M1894 88 H1921", "M1693 120 V134 H923 V127"],
