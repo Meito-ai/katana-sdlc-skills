@@ -223,6 +223,13 @@ export function assertSupersedeKeepsDecisions({ rounds, decisions }) {
     for (const q of parseRounds(round)) {
       if (q.supersedes === null) continue;
       const old = titles.get(q.supersedes);
+      // Decisions are keyed by question title, so a changed decision asks a different question:
+      // with the same title its answer would replace the one it supersedes.
+      assert.notEqual(
+        q.decision,
+        old,
+        `Q${q.n} repeats the question of Q${q.supersedes}; a changed decision asks a new question so both answers stay`,
+      );
       assert.ok(answers.has(old), `the decisions record dropped the decision of Q${q.supersedes} ("${old}")`);
       assert.ok(answers.has(q.decision), `the decisions record lacks the decision of Q${q.n}`);
     }

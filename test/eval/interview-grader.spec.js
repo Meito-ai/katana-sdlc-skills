@@ -219,6 +219,18 @@ describe('interview grader: superseded decisions', () => {
     assert.doesNotThrow(() => assertSupersedeKeepsDecisions({ rounds, decisions }));
   });
 
+  test('rejects a superseding question that repeats the title it supersedes', () => {
+    const sameTitle = [
+      ROUND_1,
+      '❓ **Q5 — How many automatic repair cycles should the agent attempt? (supersedes Q3)**\n\n* **A.** Three\n* **B.** Five\n\n➡️ **B.** Free retries.',
+    ];
+    const decisions = 'How many automatic repair cycles should the agent attempt? -> B (Nikita)';
+    assert.throws(
+      () => assertSupersedeKeepsDecisions({ rounds: sameTitle, decisions }),
+      /Q5 repeats the question of Q3/,
+    );
+  });
+
   test('rejects a decisions record that dropped the superseded answer', () => {
     const decisions = 'How many repair cycles now that retries are free? -> B (Nikita)';
     assert.throws(() => assertSupersedeKeepsDecisions({ rounds, decisions }), /dropped the decision of Q3/);
