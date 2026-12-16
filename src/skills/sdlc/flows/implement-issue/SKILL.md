@@ -167,8 +167,8 @@ Run `open-pr` with the route's `draft`, `base`, `title` (issue title + **PR link
 `Decided:` trailers in `git log <base>..HEAD`), and `footer` (`Close <id> on merge` when needed).
 First recheck HEAD against the completed round.
 
-- `done: <url>`: report the URL and any evidence gaps at once, record it with
-  `node <repair-pr dir>/scripts/monitor.mjs published <run> --url <url>`, then step 10.
+- `done: <url>`: report the URL and evidence gaps at once; record it with
+  `node <repair-pr dir>/scripts/monitor.mjs published <run> --url <url>`; step 10.
 - `blocked: visual-pr on <url>: <reason>` or `refresh withheld on <url>: <reason>`: report URL and
   reason, not a refreshed visual; record the URL; step 10 with that step unfinished.
 - Other `blocked`: report branch, base and `<run>/open-pr.md` when written; step 10.
@@ -176,8 +176,8 @@ First recheck HEAD against the completed round.
 ## 10. Hand off
 
 Run `repair-pr` as its automatic handoff: issue context, this flow's argument as `input`, each PR in
-publication order with checkout, base, branch, verified head and evidence, and `verifiedTogether: true`
-(one round verified them all). A partial publication keeps every known URL and names the unfinished
+publication order with checkout, base, branch, verified head and evidence, and `verifiedTogether: true`.
+A partial publication keeps every known URL and names the unfinished
 step. With no URL, start no run: report the blocker (failed step, reason), remedy, branch and
 `/implement-issue <input>`.
 
