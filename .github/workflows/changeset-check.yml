@@ -44,7 +44,7 @@ jobs:
           CHANGESETS="$(git diff --name-only --diff-filter=AM "$BASE...$HEAD" -- '.changeset/*.md' \
             | grep -v '^\.changeset/README\.md$' || true)"
           if [ -z "$CHANGESETS" ]; then
-            echo "::error::This PR changes src/skills/ but adds no changeset. Run \`npm run changeset\` (or \`npx changeset --empty\` if nothing should be released). See \"Writing a changeset\" in AGENTS.md."
+            echo "::error::This PR changes src/skills/ but adds no changeset. Run \`npm run changeset\` (or \`npx changeset --empty\` if nothing should be released). See \"Writing a changeset\" in docs/contributing/releasing.md."
             echo "Changed under src/skills/:"
             echo "$SKILLS"
             exit 1

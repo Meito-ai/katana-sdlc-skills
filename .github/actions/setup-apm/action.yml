@@ -3,7 +3,7 @@ description: Install the pinned, checksum-verified apm CLI and put it on PATH.
 
 inputs:
   version:
-    # The one CI pin. Must match the version documented in AGENTS.md: this
+    # The one CI pin. Must match the version documented in docs/contributing/apm.md: this
     # repo's apm.yml uses `ref:` semver ranges, which do not exist before apm
     # 0.16.0.
     description: apm release tag to install

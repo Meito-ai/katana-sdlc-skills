@@ -9,7 +9,7 @@
  * the same number because apm mandates a semver `version:` and consumers pin
  * this repo by the matching git tag.
  *
- * It also keeps the install examples that pin this repo (README.md, the guides, AGENTS.md,
+ * It also keeps the install examples that pin this repo (README.md, the guides, AGENTS.md, docs/contributing/,
  * the skills' Markdown) on the version being released.
  *
  * And it writes the apm marketplace, .claude-plugin/marketplace.json: one entry
@@ -169,7 +169,8 @@ function findMarkdown(dir) {
   });
 }
 
-for (const doc of [...guides, "AGENTS.md", ...findMarkdown(SKILLS_ROOT)].filter((f) => existsSync(f))) {
+const contributing = existsSync("docs/contributing") ? findMarkdown("docs/contributing") : [];
+for (const doc of [...guides, "AGENTS.md", ...contributing, ...findMarkdown(SKILLS_ROOT)].filter((f) => existsSync(f))) {
   const lines = readFileSync(doc, "utf8").split("\n");
   let ownDependency = false;
   let changed = false;
