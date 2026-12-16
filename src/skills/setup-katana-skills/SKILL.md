@@ -126,14 +126,15 @@ One that references it (`@AGENTS.md` or a mention) already leads there: leave it
 delete a block an earlier run left. A missing `CLAUDE.md` stays missing.
 
 **Write the block** into each picked file between the `<!-- katana-skills:start -->` and
-`<!-- katana-skills:end -->` markers, replacing one in place or appending at the end; both files get the
-same block. Leave everything outside the markers byte-for-byte.
+`<!-- katana-skills:end -->` markers, replacing one in place or appending at the end. Leave everything
+outside them byte-for-byte.
 
 Then take the branch files' wiring: the tracker lines' local file and adapter, the PR workflow line and
 the refresh hook.
 
-Done when the picked files hold the block, with a subsection for exactly the chosen skills that have one
-in [agents-block.md](agents-block.md) and no `{{` left, and each branch file's wiring is done.
+Done when the picked files hold the same block and no other `CLAUDE.md` does, it has a
+subsection for exactly the chosen skills that have one in [agents-block.md](agents-block.md) and no
+`{{` left, and each branch file's wiring is done.
 
 ## 7. Report
 
