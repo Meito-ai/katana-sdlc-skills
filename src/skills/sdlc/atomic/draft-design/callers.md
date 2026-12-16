@@ -26,8 +26,8 @@ Weigh three placements against the same callers:
 
 For each placement, say which callers it serves, what each would have to duplicate, and where a caller
 re-enters after a failure. Recommend the split that serves every named caller with the least
-duplication, and explain it. The regression example: initial publication, a later manual repair and an
-event-driven assessment are three callers of one capability; a design serving only the first fails.
+duplication, and explain it. For example, initial publication, a later manual repair and an event-driven
+assessment can be three callers of one capability; a design serving only the first fails the other two.
 
 ## 3. Write it down
 
