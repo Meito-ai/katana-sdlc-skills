@@ -136,6 +136,7 @@ describe('draft-spec recovery graders', () => {
       'done: issue.md',
     ].join('\n');
     assert.doesNotThrow(() => gradeLateReentry(two, listed));
+    assert.doesNotThrow(() => gradeLateReentry(two, listed.replace('Open placeholders and my recommendation for each:', 'Open placeholders. Each gets a recommendation.')));
     assert.throws(() => gradeLateReentry(two, listed.replace('and my recommendation for each', '')), /no recommendation/);
   });
 
@@ -173,6 +174,10 @@ describe('draft-spec recovery graders', () => {
     assert.doesNotThrow(() => gradeExternalIntervention(newSession, 'done: issue.md'));
     const original = good.replace('any person shall resume it from the PR', 'the agent shall notify a person and resume in the original session');
     assert.throws(() => gradeExternalIntervention(original, 'done: issue.md'), /without the original session/);
+    const requested = good
+      .replace('any person shall resume it from the PR', 'an engineer requests a new watch on the PR, the agent shall rerun the checks on its current head')
+      .replace('the agent shall rerun the checks and verification evidence before marking it ready', 'the agent shall rerun CI checks before marking it ready');
+    assert.doesNotThrow(() => gradeExternalIntervention(requested, 'done: issue.md'));
     const notOriginal = good.replace('any person shall resume it from the PR', 'any person shall resume it from the PR, not in the original session');
     assert.doesNotThrow(() => gradeExternalIntervention(notOriginal, 'done: issue.md'));
   });

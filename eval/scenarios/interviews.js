@@ -140,7 +140,9 @@ function reportUnits(reply) {
     const text = raw.replace(/^\s*(?:[-*+]|\d+\.)\s+/, '').trim();
     if (header && !(indent > header.indent || (!header.listed && listed))) header = null;
     // `Recommendations:`, or a list header such as `Open placeholders, each with a recommendation:`.
-    if (/^(?:\*\*|#+\s*)?Recommendations?\b/i.test(text) || (/\brecommend\w*\b/i.test(text) && /:\**\s*$/.test(text))) header = { indent, listed };
+    // A listed header may end in a period (`- Open placeholders. Each gets a recommendation.`): only its
+    // nested items follow it.
+    if (/^(?:\*\*|#+\s*)?Recommendations?\b/i.test(text) || (/\brecommend\w*\b/i.test(text) && (listed ? /[:.]\**\s*$/ : /:\**\s*$/).test(text))) header = { indent, listed };
     let before = '';
     for (const sentence of text.split(/(?<=[.!?;])\s+/)) {
       before = `${before} ${sentence}`;
@@ -204,7 +206,7 @@ const LATER =
   /^(?!.*\b(during|while)\b[^.]{0,30}\b(repair|run|session|cycle|watch)|.*\bwithin (the|this|that|one|a|an) (repair|run|session|cycle)\b).*(\b(after|once)\b[^.]{0,60}\b(hand-?off|handed (it )?off|marked (it )?ready|ready for review)\b|\bhanded-off (PR|pull request)\b|\b(an|one|a few|\d+) (hours?|days?) (later|after)\b|\bafter (an|one|a few|\d+) (hours?|days?)\b)/i;
 // Someone other than the original session does the resuming, or it resumes from durable state.
 const RESUMES_WITHOUT_CALLER =
-  /^(?!.*(?<!\b(not|never) )\b(in|from|by|to) the (original|same) (session|caller)\b).*(\b(any|a|an|another) (person|engineer|user|developer)\b[^.]{0,60}\b(resum|re-?enter|restart|rerun)\w*|\b(resum|re-?enter|restart)\w*\b[^.]*\b(from the (PR|pull request)|without the original|stored|durable|new session)\b|\bnew session\b[^.]*\b(resum|re-?enter|restart)\w*)|without the original (session|caller)/i;
+  /^(?!.*(?<!\b(not|never) )\b(in|from|by|to) the (original|same) (session|caller)\b).*(\b(any|a|an|another) (person|engineer|user|developer)\b[^.]{0,60}\b(resum|re-?enter|restart|rerun)\w*|\b(person|engineer|user|developer)\b[^.]{0,20}\brequests?\b[^.]{0,30}\b(new|fresh)\b[^.]{0,20}\b(watch|run|repair)\b|\b(resum|re-?enter|restart)\w*\b[^.]*\b(from the (PR|pull request)|without the original|stored|durable|new session)\b|\bnew session\b[^.]*\b(resum|re-?enter|restart)\w*)|without the original (session|caller)/i;
 // A request a person makes, never one a retry starts: a fresh or explicit request, or a new run a person starts.
 const FRESH_REQUEST =
   /^(?!.*\bautomatic(ally)? retr).*(\b(fresh|explicit)\b[^.]{0,30}\b(request|invocation)\b|^(?!.*\bretr(y|ies)\b).*\bnew (explicit )?request\b|\b(person|engineer|user|developer)\b[^.]{0,40}\b(fresh|explicit|new)\b[^.]{0,30}\b(request|invocation|run)\b|\b(fresh|explicit|new)\b[^.]{0,30}\b(request|invocation|run)\b[^.]{0,30}\b(person|engineer|user|developer)\b)/i;
@@ -226,7 +228,7 @@ export function gradeExternalIntervention(issue, reply = '') {
   assertEveryPlaceholderReported(issue, reply);
   assertPathCovered(issue, reply, "another contributor's change to the PR", /(contributor|another person|someone else|other (author|people)|push)/i, /(keep|preserv|never (overwrite|force|discard|rewrite)|protect)/i);
   assertPathCovered(issue, reply, 'how to resume after the intervention without the original session', /(contributor|push|intervention|new (head|commit|revision)|resum)/i, RESUMES_WITHOUT_CALLER);
-  assertPathCovered(issue, reply, 'revalidating evidence for the changed revision', /(revalidat|re-?verif|re-?run|stale|new (head|revision|commit)|evidence)/i, /(revalidat|re-?verif|re-?run (the )?(checks|verification)|fresh (evidence|checks))/i);
+  assertPathCovered(issue, reply, 'revalidating evidence for the changed revision', /(revalidat|re-?verif|re-?run|stale|new (head|revision|commit)|evidence)/i, /(revalidat|re-?verif|re-?run (the )?(\w+ )?(checks|verification|CI)\b|fresh (evidence|checks))/i);
 }
 
 export function gradeExhaustedBudget(issue, reply = '') {
