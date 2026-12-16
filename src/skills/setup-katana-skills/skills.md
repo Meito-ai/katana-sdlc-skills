@@ -6,7 +6,7 @@ Read this in step 1. Every skill comes from `Meito-ai/katana-sdlc-skills` at `sr
 |---|---|---|---|
 | `bare-clone-workflow` | `sdlc/utilities/bare-clone-workflow` | worktree rules, bootstrap commands, the layout itself | always |
 | `branch-shutdown` | `sdlc/utilities/branch-shutdown` | one rule naming the default branch | always |
-| `visual-pr` | `sdlc/atomic/visual-pr` | the PR description rule | `origin` is on GitHub |
+| `visual-pr` | `sdlc/atomic/visual-pr` | the PR description rule | on GitHub |
 | `outcome-framing` | `sdlc/atomic/outcome-framing` | none: invoked on demand or by `build-up-spec` | always |
 | `issue-tracker` | `sdlc/adapters/issue-tracker` | the tracker line, and where the tracker lines live | always |
 | `wsjf` | `sdlc/atomic/wsjf` | the default comparison scope the calling flows read | always |
@@ -19,7 +19,7 @@ Read this in step 1. Every skill comes from `Meito-ai/katana-sdlc-skills` at `sr
 | `triage-tech-design` | `sdlc/atomic/triage-tech-design` | none: it takes the item and, optionally, the ADR conventions as inputs from its caller, and judges whether its open choices are significant | always |
 | `draft-design` | `sdlc/atomic/draft-design` | none: it takes the `Formal model:` line as an input from its caller; needs `codebase-design` from `mattpocock/skills` | always |
 | `build-issue` | `sdlc/atomic/build-issue` | none: it takes the checks, and optionally the ADR conventions, knowledge base and verification pack, as inputs from its caller; needs `tdd` and `diagnosing-bugs` from `mattpocock/skills` | always |
-| `open-pr` | `sdlc/atomic/open-pr` | none: it takes the ledger, the verification report and the closing reference as inputs from its caller; needs `review-change`, and `visual-pr` on GitHub | always |
+| `open-pr` | `sdlc/atomic/open-pr` | none: its caller passes the ledger, the verification report and the closing reference; needs `review-change`, and `visual-pr` on GitHub | always |
 | `assess-pr` | `sdlc/atomic/assess-pr` | none: its caller passes the snapshot | always |
 | `survey-area` | `sdlc/atomic/survey-area` | none: it takes the knowledge base and verification pack as inputs from its caller | always |
 | `reproduce-bug` | `sdlc/atomic/reproduce-bug` | none: invoked by `bug-intake`, which passes the verification pack | always |
@@ -47,7 +47,7 @@ Picking `bug-intake` also picks `survey-area`, `reproduce-bug`, `draft-spec`, `w
 `slice-spec` and `implement-issue`, and so what those pick. Picking `implement-issue` also picks `check-ready`, `triage-tech-design`,
 `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings` and `open-pr`. Picking `repair-pr` also picks `assess-pr`, `build-issue`, `verify-change`, `review-change`, `open-pr` and, when `origin` is on GitHub, `visual-pr`. Picking `maintain-verification-map` also picks `verify-change`. Picking
 `draft-spec` also picks `draft-design`; picking `address-findings` or `open-pr`
-also picks `review-change`. On GitHub, picking `open-pr` or `implement-issue` also picks `visual-pr`. Picking `create-verification-map` also picks `verify-change`. Picking any of `build-up-spec`, `slice-spec`, `bug-intake`, `intake`,
+also picks `review-change`. On GitHub, picking `open-pr` or `implement-issue` also picks `visual-pr`. On GitHub: `origin` or a factory repo's linked repo `remote` is there. Picking `create-verification-map` also picks `verify-change`. Picking any of `build-up-spec`, `slice-spec`, `bug-intake`, `intake`,
 `implement-issue` and `repair-pr` also picks `issue-tracker`. In a factory repo, picking any of `intake`, `build-up-spec`, `bug-intake`,
 `tech-design`, `slice-spec`, `implement-issue` and `create-verification-map` also picks `resolve-workspace`. A skill that a picked skill needs stays picked: when the
 user unselects one, name the skill that needs it.

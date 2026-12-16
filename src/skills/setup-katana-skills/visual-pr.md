@@ -1,6 +1,6 @@
 # visual-pr
 
-Read this when `visual-pr` is picked or installed. It is unavailable when `origin` is not on GitHub.
+Read this when `visual-pr` is picked or installed. It is unavailable off GitHub ([skills.md](skills.md)).
 
 ## Step 1: explore
 

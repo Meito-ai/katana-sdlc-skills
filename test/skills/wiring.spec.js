@@ -818,6 +818,8 @@ describe('setup-katana-skills table, moved paths and transitive picks', () => {
       assert.ok(transitivePicks(parsePickGraph(skillsMd, known, { github: true }), name).has('visual-pr'), `${name} brings visual-pr on GitHub`);
       assert.ok(!transitivePicks(parsePickGraph(skillsMd, known), name).has('visual-pr'), `${name} brings no visual-pr off GitHub`);
     }
+    // A factory repo publishes to its linked repos, so a linked repo on GitHub counts as GitHub.
+    assert.match(sectionOf(skillsMd, 'What a pick brings with it').replace(/\s+/g, ' '), /On GitHub: `origin` or a factory repo's linked repo `remote` is there\./);
   });
 
   test('a single-repo setup leaves out the resolver, and a factory repo offers it', () => {

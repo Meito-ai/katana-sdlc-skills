@@ -196,7 +196,7 @@ The subsequent `/setup-katana-skills` session shows a draft for approval before 
   if needed. In a bare clone, you can use the container's `CLAUDE.md` outside all worktrees.
   The shared instructions point to the file. Each teammate supplies their local values.
 - **PR reminders.** On GitHub, picking `implement-issue` or `open-pr` brings `visual-pr`, which they
-  need to publish. Choosing it lets you add a line to an existing PR workflow
+  need to publish. In a factory repo, a linked repo on GitHub is enough. Choosing it lets you add a line to an existing PR workflow
   guide and a refresh reminder in `.claude/settings.json`. You can decline the hook. Deselecting
   the skill removes its rule and hook.
 - **Verification pack.** `create-verification-map` is an optional pick, offered beside
