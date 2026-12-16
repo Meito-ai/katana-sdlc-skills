@@ -142,10 +142,11 @@ Push in publication order, a PR its siblings rest on first. For each PR:
    GitHub visual for the pushed commit and keeps the review status.
 4. Record the actual outcome with
    `node <skill-dir>/scripts/monitor.mjs record-write <run> --session <session> --url <url> --outcome <outcome> --head <sha>`:
-   `pushed` on `done`, and on `blocked: visual-pr on <url>: <reason>` add
-   `--reason "visual not refreshed: <reason>"`. `refresh withheld` is `withheld`. When a push fails,
-   read the branch on the host (`git ls-remote origin <branch>`): it is `pushed` if it holds the new
-   head, `failed` if it holds the expected one, and `uncertain` otherwise.
+   `pushed` on `done`. Any `blocked` result can come after the push landed, so read the branch on the
+   host (`git ls-remote origin <branch>`): it is `pushed` if it holds the new head, with
+   `--reason "visual not refreshed: <reason>"` after `blocked: visual-pr on <url>: <reason>`, else
+   `--reason "description not refreshed: <reason>"`; `withheld` (`refresh withheld`) or `failed`
+   if it holds the expected one; and `uncertain` otherwise.
 
 Close the cycle with
 `node <skill-dir>/scripts/monitor.mjs close-cycle <run> --session <session> --outcome <pushed|kept-local|stopped> --reason "<what happened>" --evidence <report>`:

@@ -200,6 +200,7 @@ describe('MEI-316 repair-pr repairs what the change caused, in bounded cycles', 
     const push = step('5. Push');
     assert.match(push, /monitor\.mjs record-write <run> --session <session> --url <url> --outcome <outcome> --head <sha>/);
     assert.match(push, /`uncertain`/);
+    assert.match(push, /Any `blocked` result can come after the push landed, so read the branch on the\s+host/, 'review F8: the outcome comes from the host branch, not the result text');
     assert.match(push, /monitor\.mjs close-cycle/);
     assert.match(push, /assessed\s+again at its new head/);
     assert.match(section(repair, '6. Hand off'), /\*\*writes\*\*/);
