@@ -124,6 +124,21 @@ describe('draft-spec recovery graders', () => {
     }
   });
 
+  test('items under a header promising a recommendation for each count as recommendations', () => {
+    const two = issue(
+      '- [ ] AC1. When a conflict appears after the handoff, a person shall repair it from the PR; [add late-conflict recovery] and [add stale-build recovery].',
+    );
+    const listed = [
+      'Report:',
+      '- Open placeholders and my recommendation for each:',
+      '  - `[add late-conflict recovery]`: a person starts the repair from the PR, reusing the verified build.',
+      '  - `[add stale-build recovery]`: rebuild only on a new head.',
+      'done: issue.md',
+    ].join('\n');
+    assert.doesNotThrow(() => gradeLateReentry(two, listed));
+    assert.throws(() => gradeLateReentry(two, listed.replace('and my recommendation for each', '')), /no recommendation/);
+  });
+
   test('a While criterion about a later conflict is a valid EARS line', () => {
     const whileLine = issue('- [ ] AC1. While the PR waits for review after the hand-off, when a conflict appears, the repair shall start from that PR, reusing the verified build.');
     assert.doesNotThrow(() => gradeLateReentry(whileLine, 'done: issue.md'));
@@ -134,6 +149,8 @@ describe('draft-spec recovery graders', () => {
     assert.throws(() => gradeLateReentry(inSession, 'done: issue.md'), /after a successful handoff/);
     const withinHour = issue('- [ ] AC1. When a conflict appears during repair within an hour, the agent shall fix it, reusing the verified build.');
     assert.throws(() => gradeLateReentry(withinHour, 'done: issue.md'), /after a successful handoff/);
+    const handedOff = issue('- [ ] AC1. When a merge conflict appears on a handed-off PR, any person shall repair it from that PR, reusing the verified build.');
+    assert.doesNotThrow(() => gradeLateReentry(handedOff, 'done: issue.md'));
     const anHourAfter = issue('- [ ] AC1. When a conflict appears an hour after the PR was handed off, any person shall repair it from the PR, reusing the verified build.');
     assert.doesNotThrow(() => gradeLateReentry(anHourAfter, 'done: issue.md'));
   });
@@ -169,6 +186,10 @@ describe('draft-spec recovery graders', () => {
       ].join('\n'),
     );
     assert.doesNotThrow(() => gradeExhaustedBudget(good, 'done: issue.md'));
+    const deferred = good.replace(/- \[ \] AC3[^\n]*\n/, '').replace('## Out of scope\n', '## Out of scope\n- Recovery after the budget is exhausted and a new request on the same PR, until a person answers (see Report).\n');
+    assert.doesNotThrow(() => gradeExhaustedBudget(deferred, 'done: issue.md'));
+    const left = good.replace('it shall spend the remaining cycles of the same budget', "it shall get only the repair cycles left in the PR's existing budget");
+    assert.doesNotThrow(() => gradeExhaustedBudget(left, 'done: issue.md'));
     const conflated = good.replace(/- \[ \] AC3[^\n]*\n/, '');
     assert.throws(() => gradeExhaustedBudget(conflated, 'done: issue.md'), /fresh explicit request/);
     for (const wording of ['a fresh explicit request to retry shall get a new budget of three cycles', 'a new repair run a person starts shall get a fresh budget']) {
