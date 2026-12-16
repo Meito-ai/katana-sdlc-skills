@@ -79,6 +79,10 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   never a target: a possible new target is an `open:` line for the caller to settle.
   With a pack, a `## Verification map` section cites the relevant feature IDs, their entry points and
   testing seams, or says none is relevant; an unreadable pack is noted, not blocked on.
+  When the item cites a workflow, product or implementation as a model, a `## Reference behaviour`
+  section records, from its primary documentation or source, what it does, what needs configuration,
+  what fits, what conflicts and what stays unverified; a missing local install never proves a
+  capability absent.
   They return inline with `done`. Supply `output` to also save them and receive `done: <output>`.
 - **Blocked** · An empty `item`.
 - **Credit** · Adapted from `triage` in `mattpocock/skills` (MIT).
@@ -164,6 +168,9 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   `## Current behaviour` in an issue): a slice keeps the repos its **Repos** line names with their
   evidence and ADRs, and a new target needs a `decision:` line. A single-repo item has none.
   Pass `available-labels` for inline `Labels:` JSON with additions, removals and missing labels.
+  Every wait, timeout, retry limit, failure, interruption and handoff names its way back (who
+  continues, what they do, where they re-enter, what carries over) or is marked `(terminal)`; an
+  unsettled path leaves a `[add <path> recovery]` placeholder and a `Report:` gap.
   Read `Report:` for corrections, gaps and PRD amendments before `done: <output>`.
 - **Decision** · Which of two bug severities applies, or should the design have a formal model?
 - **Blocked** · `level is malformed`, `missing prd`, `missing design`, `<input> is for level <level>`,
@@ -192,14 +199,17 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   to receive `done: <output>`.
 
 ## [`draft-design`](../src/skills/sdlc/atomic/draft-design)
-<!-- stamp: d134084183a1 -->
+<!-- stamp: 93e54f127bc4 -->
 
 - **Inputs** · Pass **`item`**, with `level` of `issue` (default) or `epic`. Add `prd`, `area-notes`,
   `adrs` paths, `decisions`, the assessment as `gaps` and modeling `tool` (default TLA+). Add
   `workspace` (bindings from `resolve-workspace` or in its format) for work across repos: interfaces
   and coupling lines are qualified by repo, and a repo the design would change beyond the targets
   appears under `## Open choices`.
-- **Output** · The draft includes interfaces, `## Coupling` (one line per cross-module integration
+- **Output** · The draft opens with `## Callers` (per `callers.md`: the initiating flow, people who
+  need the capability on their own and any external orchestrator, what each supplies, resumes and
+  owns, and the chosen split between keeping it in the flow, a standalone flow and a headless step),
+  then interfaces, `## Coupling` (one line per cross-module integration
   judged by `coupling.md` on strength, distance and volatility, or `none`; critical strong, distant
   and volatile imbalances are revised or listed under `## Open choices`), `## Artifact lifecycle`
   (one nine-row table per added or changed durable artifact per `lifecycle.md`, with unanswerable rows
@@ -213,8 +223,10 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   one (`## Alternatives` is shown at the gate and not saved; omitted when no fan-out runs). Expect
   the draft inline before `done` or pass `output` to receive `done: <output>`. A `yes` model answer
   requires a `model` directory for the formal specification, checker files and `report.md`.
-- **Decision** · Generate a formal model of this design? This arises when testing alone cannot
-  adequately cover invariants and no model answer exists.
+- **Decision** · Generate a formal model of this design? Raised only when a model is necessary: the
+  question names the invariant, the mechanism that would enforce it and what ordinary tests and evals
+  leave uncertain, and no model answer exists. When the risk is whether an agent follows instructions,
+  the skill drafts without a model and asks nothing.
 - **Blocked** · `missing model`, `missing codebase-design` or `no checker for <tool>`.
 - **Dependency** · Installs `codebase-design` from `mattpocock/skills` at `^1.3.2`. `coupling.md`
   credits Khononov's *Balancing Coupling in Software Design*.

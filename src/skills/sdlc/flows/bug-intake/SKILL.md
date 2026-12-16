@@ -4,7 +4,7 @@ description: "Turn a bug report into an agent-sized issue: find duplicates, repr
 disable-model-invocation: true
 metadata:
   adapted-from: "https://github.com/mattpocock/skills/tree/f3fc5632/skills/engineering/triage; https://github.com/mattpocock/skills/tree/v1.3.2/skills/productivity/grilling"
-  adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"
+  adapted-license: "MIT, Matt Pocock, see LICENSE-mattpocock-skills; MIT, Matt Pocock, see LICENSE-mattpocock-skills"
 ---
 
 # Bug intake

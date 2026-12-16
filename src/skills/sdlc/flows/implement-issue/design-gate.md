@@ -26,7 +26,7 @@ the drafted recommendation, append the answers (noting rejected alternatives) to
 considered in `## Proposed ADRs`, and show the updated draft. If formally modelled, show model, result,
 bounds/assumptions/omissions (a pass covers the model, not the system), and added criteria; revise any
 counterexample before approval — the gate closes only on a passing model. Number each draft shown
-(`r1`, `r2`, …), listing changes from the last; stop until the Engineer answers yes to its own question
+(`r1`, `r2`, …), listing changes from the last. Stop until approved: the Engineer answers yes to its own question
 `Approve design revision r<n>?` for the latest, recorded in `decisions`.
 
 On approval:

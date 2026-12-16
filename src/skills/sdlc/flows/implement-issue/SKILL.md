@@ -3,7 +3,7 @@ name: implement-issue
 description: "Take one issue to an open PR, built test-first, verified and reviewed. Use when asked to implement or pick up an issue or an epic, or to make a trivial change."
 metadata:
   adapted-from: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/engineering/implement; https://github.com/mattpocock/skills/tree/v1.3.2/skills/productivity/grilling"
-  adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"
+  adapted-license: "MIT, Matt Pocock, see LICENSE-mattpocock-skills; MIT, Matt Pocock, see LICENSE-mattpocock-skills"
 ---
 
 # Implement issue

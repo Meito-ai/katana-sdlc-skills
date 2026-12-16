@@ -5,7 +5,7 @@ disable-model-invocation: true
 metadata:
   requires: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/productivity/grilling"
   adapted-from: "https://github.com/mattpocock/skills/tree/f3fc5632/skills/engineering/triage; https://github.com/mattpocock/skills/tree/v1.3.2/skills/productivity/grilling"
-  adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"
+  adapted-license: "MIT, Matt Pocock, see LICENSE-mattpocock-skills; MIT, Matt Pocock, see LICENSE-mattpocock-skills"
 ---
 
 # Build up spec
