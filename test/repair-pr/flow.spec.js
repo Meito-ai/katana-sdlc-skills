@@ -74,3 +74,43 @@ describe('repair-pr monitors within the run the helper bounds (AC4-AC14)', () =>
     assert.match(handoff, /merged/);
   });
 });
+
+describe('fix round: wiring the helper\'s facts and keeping the guardrails', () => {
+  const skill = read('implement-issue/SKILL.md');
+  const publish = read('implement-issue/repos/publish.md');
+  const resuming = read('implement-issue/resuming.md');
+  const repair = read('repair-pr/SKILL.md');
+
+  test('every entry passes what each verified result rests on (AC8)', () => {
+    assert.match(section(repair, 'Invocation'), /`verifiedTogether: true` means one round verified every member/);
+    assert.match(section(repair, 'Invocation'), /`restsOn: \[\{url, revision\}\]`/);
+    assert.match(section(skill, '10. Hand off'), /`verifiedTogether: (?:false|true)`/);
+    assert.match(publish, /`verifiedTogether: true`/, 'a linked set verified in one integrated run');
+    assert.match(section(repair, '1. Select'), /`verifiedTogether: true`/, 'explicit entry decides it from the Work item section');
+  });
+
+  test('with no URL, implement-issue starts no run and prints the blocker, remedy, branch and command itself (AC3, AC14)', () => {
+    const handoff = section(skill, '10. Hand off');
+    assert.match(handoff, /no URL[^.]*start(?:s)? no run/i);
+    for (const part of ['blocker', 'remedy', 'branch', '/implement-issue <input>']) assert.ok(handoff.includes(part), part);
+  });
+
+  test('a repair verdict hands off each actionable finding with its correction (R27)', () => {
+    assert.match(section(repair, '5. Assess'), /reason, links, findings\}`[^.]*`\{id, correction, evidence\}`/);
+    assert.match(section(repair, '6. Hand off'), /finding[^.]*correction/);
+  });
+
+  test('the writer beats around long steps so a slow pass keeps its lease', () => {
+    assert.match(repair, /scripts\/monitor\.mjs beat <run> --session <session>/);
+  });
+
+  test('an explicit request finds a linked set\'s run wherever the handoff kept it (AC12)', () => {
+    assert.match(section(repair, '2. Start the run'), /pointer/);
+  });
+
+  test('the guardrails the trims dropped are back, stated as the behaviour wanted', () => {
+    assert.match(resuming, /deleting old state never gains cycles/);
+    assert.match(skill, /Without the marker the run needs no resolver/);
+    assert.doesNotMatch(repair, /never replay|do not re-judge/i);
+  });
+});

@@ -20,7 +20,7 @@ setup, gates, and fix rounds.
   (`.claude/skills/<name>/` or `.agents/skills/<name>/`) before step 1; if missing, stop and name it with
   `/setup-katana-skills`.
 - **In a factory repo** (its `AGENTS.md` carries the `<!-- factory-repo:start -->` marker): `resolve-workspace`,
-  checked the same way.
+  checked the same way. Without the marker the run needs no resolver.
 - **On GitHub** (a PR's `origin` there, map PR included): `visual-pr`, which `open-pr` needs, checked the same way.
 - **When installed:** `bare-clone-workflow`.
 
@@ -61,11 +61,10 @@ Run `check-ready` with inline item, PRD, blockers (`<id>: <state>`), `label-map`
 
 ## 3. Branch
 
-When `AGENTS.md` carries the `<!-- factory-repo:start -->` marker, first revalidate the issue's repository
-scope per [repos/scope.md](repos/scope.md): a new dependency revises the issue before any branch is chosen. Then
-settle the design (step 5) and build each target in its own worktree per [repos/build.md](repos/build.md),
-then review, fix and open one linked PR per changed repo per [repos/publish.md](repos/publish.md),
-instead of steps 8 and 9.
+In a factory repo, first revalidate the issue's repository scope per [repos/scope.md](repos/scope.md): a
+new dependency revises the issue before any branch is chosen. Then settle the design (step 5), build each
+target in its own worktree per [repos/build.md](repos/build.md), and review, fix and open one linked PR
+per changed repo per [repos/publish.md](repos/publish.md) instead of steps 8 and 9.
 
 One issue, one branch, one PR from `base` (default, stacked blocker or shared integration
 branch). If current branch belongs to this issue (carries key or user confirms) and has commits ahead of
@@ -108,7 +107,7 @@ from either skill.
   `level`, `prd`, `adrs`, `gaps` (the assessment), `decisions`, `workspace` (when held), `tool` and `model=<run>/model/`
   when modelling is approved. Skip the timing question. On `decision needed`, handle the formal
   model question per [design-gate.md](design-gate.md) and rerun drafting. On `done`, bring the
-  draft to the Engineer at that gate. Only after approval and recording, proceed to step 6 with
+  draft to the Engineer at that gate; after approval and recording, go to step 6 with
   PR triage line = `Design: approved at pickup in <issue>`.
 
 ## 6. Build
@@ -122,23 +121,23 @@ configured), `base`, `decisions` and `output=<run>/build-0.md`:
 - `decision needed`: decide it as the implementer by the nearest settled rule (the criterion, ADR,
   standard or approved design that settles the most similar situation), append
   `<question> -> <choice>, per <rule> (implementer)` to `decisions` and rerun (resumes from commits).
-  After design approval no implementation choice goes back to a person; the PR lists each such decision.
+  No implementation choice goes back to a person; the PR lists each.
   An `(implementer)` answer never replaces a person's: when the build contradicts an approved decision,
   answer with that decision, and stop as `blocked` if the build still cannot follow it.
 
 ## 7. Hand off the commit
 
-Number the initial verification 0 and any fix cycles 1–3. The implementer calls `verify-change`
+Number the initial verification 0 and fix cycles 1–3. The implementer calls `verify-change`
 with `base`, `checks-report=<run>/build-<n>.md` when available, `output=<run>/checks-<n>.md` and
 no evidence. Require every scripted check to pass and any configured mutation run to complete.
-Confirm the stamp is clean HEAD and show its full SHA and passing checks before dispatch. For a
+Confirm the stamp is clean HEAD; show its full SHA and passing checks before dispatch. For a
 fix with no new commit, reuse the previous scripted report.
 
 ## 8. Verify independently
 
 Read round state with `node <skill-dir>/scripts/rounds.mjs status <run>` (`<skill-dir>` is this skill's
 directory). Start round 0 via `node <skill-dir>/scripts/rounds.mjs begin <run> 0 <sha>` before
-dispatch. Resume any active round using its valid outputs. Dispatch a fresh-context verifier
+dispatch; resume an active round from its valid outputs. Dispatch a fresh-context verifier
 with the base and clean HEAD SHAs, approved issue/PRD, criteria, standards and caller-owned reports.
 If fresh context is unavailable, stop and report it. The verifier confirms the pinned checkout and
 reuses the scripted results. For missing or stale results, use the [fallback](fix-rounds.md#stale-or-missing-checks).
@@ -166,20 +165,21 @@ Run `open-pr` with the route's `draft`, `base`, `title` (issue title + **PR link
 `verification`, `coverage` and `evidence` from [fix-rounds.md](fix-rounds.md), `output=<run>/open-pr.md`,
 `closing-reference` (**PR link**), `triage-line`, `design` (approved design if offline and
 `Decided:` trailers in `git log <base>..HEAD`), and `footer` (`Close <id> on merge` when needed).
-Recheck HEAD against the completed round before invoking.
+First recheck HEAD against the completed round.
 
-- `done: <url>`: report the URL and any evidence gaps at once and record it:
-  `node <repair-pr dir>/scripts/monitor.mjs published <run> --url <url>`. Then step 10.
-- `blocked: visual-pr on <url>: <reason>` or `refresh withheld on <url>: <reason>`: report the URL and
-  reason, not a refreshed visual; record the URL, then step 10, that step unfinished.
-- Other `blocked`: hand back branch, base, and `<run>/open-pr.md` when written, then step 10.
+- `done: <url>`: report the URL and any evidence gaps at once, record it with
+  `node <repair-pr dir>/scripts/monitor.mjs published <run> --url <url>`, then step 10.
+- `blocked: visual-pr on <url>: <reason>` or `refresh withheld on <url>: <reason>`: report URL and
+  reason, not a refreshed visual; record the URL; step 10 with that step unfinished.
+- Other `blocked`: report branch, base and `<run>/open-pr.md` when written; step 10.
 
 ## 10. Hand off
 
-Run `repair-pr` here as its automatic handoff: the issue context, this flow's argument as
-`input`, and each PR in publication order with its checkout, base, branch, verified head and evidence.
-A partial publication keeps every known URL and names the unfinished step; with no URL, report
-the branch, the failed step and `/implement-issue <input>`.
+Run `repair-pr` as its automatic handoff: issue context, this flow's argument as `input`, each PR in
+publication order with checkout, base, branch, verified head and evidence, and `verifiedTogether: true`
+(one round verified them all). A partial publication keeps every known URL and names the unfinished
+step. With no URL, start no run: report the blocker (failed step, reason), remedy, branch and
+`/implement-issue <input>`.
 
 ## Run folder
 

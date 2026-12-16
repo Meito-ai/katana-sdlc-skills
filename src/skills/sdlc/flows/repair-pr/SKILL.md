@@ -34,11 +34,13 @@ one pick of it is complete for its host.
 - `/repair-pr <number>`: that number in the repository of the current checkout's `origin`.
 - `/repair-pr`: the one open PR whose source branch is the current branch.
 - **Automatic handoff** from `implement-issue`, in its session, with its `<run>`, the issue context and
-  `{item, input, publishedAt, unfinished, members}`: `input` is the argument that implementation was
-  invoked with; `publishedAt` is optional, since `implement-issue` recorded the first publication in
-  `<run>`; each member is `{repo, url, checkout, base, branch, verified, evidence}` in publication
-  order, `verified` the full head the round verified, `url` left out when that PR was not published;
-  `unfinished`, when publication stopped partway, is `{step, reason}`. Skip step 1.
+  `{item, input, publishedAt, unfinished, verifiedTogether, members}`: `input` is the argument that
+  implementation was invoked with; `publishedAt` is optional, since `implement-issue` recorded the first
+  publication in `<run>`; each member is `{repo, url, checkout, base, branch, verified, evidence}` in
+  publication order, `verified` the full head the round verified, `url` left out when that PR was not
+  published; `unfinished`, when publication stopped partway, is `{step, reason}`. `verifiedTogether: true`
+  means one round verified every member, so each result rests on every sibling at its `verified` head; a
+  member can instead name `restsOn: [{url, revision}]`. Skip step 1.
 
 `<skill-dir>` below is this skill's directory, and `monitor.mjs` is `<skill-dir>/scripts/monitor.mjs`.
 
@@ -58,12 +60,14 @@ Make a scratch folder outside every working tree (`mktemp -d`) and run
 rows are the PR's established linked set, read from the `## Work item` section of its description. The
 members are the selected PR at `expectedHead` and each linked row with a URL at the head its own
 snapshot shows; a row whose head differs from that snapshot changed since publication: report it as a
-risk.
+risk. The round that published a linked set verified it as one, so start with `verifiedTogether: true`.
 
 ## 2. Start the run
 
 The run folder `<run>` is the handoff's, or, on request, what
-`node <skill-dir>/scripts/monitor.mjs folder --branch <headRef>` prints as `run`. Pipe the start input
+`node <skill-dir>/scripts/monitor.mjs folder --branch <headRef>` prints as `run`. A run leaves a pointer
+in each member's own run folder, so a request from any member's checkout, or from the home of a linked
+set, finds the same run. Pipe the start input
 (the handoff, or `{item, members}` from step 1) to
 `node <skill-dir>/scripts/monitor.mjs start <run> --origin <handoff|explicit>`, `handoff` only for the
 automatic handoff. Keep the printed `session` and pass `--session <session>` to every later call. The
@@ -71,7 +75,8 @@ helper owns the deadline (30 minutes from first publication, or from a fresh req
 cycles of the work item, which observation never charges, and the one writer.
 
 - `role: writer`: continue. `entry` says whether the run is `fresh` or was `joined` or `resumed`, with
-  its original deadline, its used cycles and its retired PRs: never replay a step the record shows done.
+  its original deadline, its used cycles and its retired PRs: continue from the next step the record
+  has not done.
 - `role: observer`, `entry: joined`: another session is this run's writer. Report the run's members,
   writer and deadline, make no write, and say to rerun the same command once that session has ended.
 - `entry: ended`: the handoff arrived after its run ended, and an automatic handoff never grants a new
@@ -96,8 +101,9 @@ On the first pass only: an automatic handoff carries the issue context; on reque
 
 For each snapshot, run `assess-pr` with `snapshot`, `expected-head` set to that member's `expected`
 and `issue` set to the context from step 4. A `blocked: <reason>` is the verdict `incomplete` with the
-reason. The verdict and findings are assess-pr's; do not re-judge them here. Pipe one row per member,
-`{url, verdict, snapshot, reason, links}` (the first reason, the cited links), to
+reason. Pass assess-pr's verdict and findings through as it gives them. Pipe one row per member,
+`{url, verdict, snapshot, reason, links, findings}` (the first reason, the cited links, and each
+`## Actionable findings` entry as `{id, correction, evidence}`), to
 `node <skill-dir>/scripts/monitor.mjs observe <run> --session <session>`. It retires a merged or
 closed PR at once, pauses a PR whose head moved and every sibling verified with it, blocks a PR that
 needs a repair or cannot be read, and keeps the quiet period. Follow its `next`:
@@ -107,7 +113,9 @@ needs a repair or cannot be read, and keeps the quiet period. Follow its `next`:
   after `due` is the fresh assessment that verifies them; any change restarts the quiet period.
 - `handoff`: step 6.
 
-An exit 1 with `status: not-writer` means this session lost the run: make no write and go to step 6 as
+The writer holds the run for 3 minutes after its last helper call. Around a long step, such as an
+`assess-pr` pass over many PRs, run `node <skill-dir>/scripts/monitor.mjs beat <run> --session <session>`
+between PRs so a slow pass keeps it. An exit 1 with `status: not-writer` means this session lost the run: make no write and go to step 6 as
 an observer.
 
 ## 6. Hand off
@@ -122,7 +130,8 @@ run; anyone else only reads it. Report each member, in its order:
 - **Attempts**, **risks** (with an uncertain scope, an unsafe checkout, an outstanding approval and
   each item assess-pr deferred) and **evidence** links.
 - **Next action**: a `final` status alone, or the `blocker`, the `remedy` and the `command`, as printed:
-  the real URL, or `/implement-issue <input>` for a PR never published. For a paused PR, add the
+  the real URL, or `/implement-issue <input>` for a PR never published. A PR that needs a repair lists
+  each actionable finding with its correction (`findings`). For a paused PR, add the
   checkout that keeps the local work and summarize the commits between the expected and observed heads
   when the snapshot lists them.
 

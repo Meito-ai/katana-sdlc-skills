@@ -80,6 +80,6 @@ open. Report every URL and any evidence gaps; for a `blocked: visual-pr on <url>
 `refresh withheld on <url>: <reason>`, that URL and reason, without claiming its visual was refreshed.
 
 Then [hand off](../SKILL.md#10-hand-off) the whole set, the map PR included, each member with its
-`checkout`, `base`, `branch` and the round's verified head. When an `open-pr` stopped the set partway,
+`checkout`, `base`, `branch` and the round's verified head, and `verifiedTogether: true`. When an `open-pr` stopped the set partway,
 the members already published keep their URLs, the rest go without one, and the unfinished step is
 that `open-pr` and its reason. A resumed run hands off again: it joins the same monitoring run.

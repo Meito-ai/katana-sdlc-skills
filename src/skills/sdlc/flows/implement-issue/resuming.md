@@ -10,4 +10,5 @@ Use [round status](SKILL.md#8-verify-independently) before retrying a build, fix
 round is active, continue within it. Locate existing build and address outputs, verify committed
 progress since the start SHA, and rerun only unfinished phases or stale outputs. When the last round
 is complete, route from its reports and count. If HEAD changed after completion, verify the new
-commit in the next available cycle before publishing. If the budget is exhausted, stop and report.
+commit in the next available cycle before publishing. If the budget is exhausted or cannot be
+established, stop and report; keep every marker and report, since deleting old state never gains cycles.

@@ -21,8 +21,8 @@ import { git } from './host.mjs';
 const USAGE = `usage:
   monitor.mjs folder --branch <head branch> [--cwd <dir>]
   monitor.mjs published <run> --url <url> [--now <ISO>]
-  monitor.mjs start <run> --origin handoff|explicit [--session <id>] [--now <ISO>] < <json: {item?, input?, publishedAt?, unfinished?, verifiedTogether?, members: [...]}>
-  monitor.mjs observe <run> --session <id> [--now <ISO>] < <json: [{url, verdict, snapshot?, head?, state?, reason?, need?, restore?, links?}]>
+  monitor.mjs start <run> --origin handoff|explicit [--session <id>] [--now <ISO>] < <json: {item?, input?, publishedAt?, unfinished?, verifiedTogether?, members: [{repo?, url?, checkout?, base?, branch?, verified?, evidence?, restsOn?}]}>
+  monitor.mjs observe <run> --session <id> [--now <ISO>] < <json: [{url, verdict, snapshot?, head?, state?, reason?, need?, restore?, links?, findings?}]>
   monitor.mjs beat <run> --session <id> [--now <ISO>]
   monitor.mjs reserve-cycle <run> --session <id> --reason <text> [--url <url>]... [--now <ISO>]
   monitor.mjs status <run> [--session <id>] [--now <ISO>]
