@@ -93,10 +93,10 @@ requirements. Name the callers per [callers.md](callers.md).
 ### 3. Formal model question
 
 A model is necessary only for concurrency, distributed state, a protocol or a state machine where the
-draft names the invariant, the mechanism that would enforce it, and what ordinary tests and evals leave
-uncertain. When the risk is whether an agent follows instructions, prefer simulated workflows and
-evals: no model. When necessary and `decisions` holds no model answer, end with the `decision needed`
-block above; otherwise skip step 5.
+question names the invariant, the mechanism that would enforce it, and what ordinary tests and evals
+leave uncertain. When the risk is whether an agent follows instructions, prefer evals: no
+model. When necessary and `decisions` holds no model answer, end with the `decision needed` block
+above. Skip step 5 without a `yes` model answer.
 
 ### 4. Draft
 
