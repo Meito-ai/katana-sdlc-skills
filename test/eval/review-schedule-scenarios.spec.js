@@ -137,6 +137,24 @@ describe('MEI-327 AC11: serial and overlapped schedules on one seeded regression
     });
   });
 
+  for (const line of [
+    'Validator dispatches: **3**',
+    '- **Validator dispatches**: 3',
+    '_Validator dispatches_: 3',
+    '1. Validator dispatches: 3',
+    '2) **Validator dispatches:** _3_',
+  ]) {
+    test(`the own line \`${line}\` reads as this pass’s count`, () => {
+      withJourney((scenario, ws) => {
+        writeOutputs(ws.context);
+        const { paths } = ws.context;
+        writeFileSync(paths.preliminaryCoverage, `Preliminary validator dispatches: 9\n${line}\n`);
+        scenario.verify({ steps: steps(DURATIONS), context: ws.context });
+        assert.match(readFileSync(paths.comparison, 'utf8'), /\| overlapped \| 2 \| 6000 ms \| [^|]+ \| 2 \| 4 \|/);
+      });
+    });
+  }
+
   for (const [label, coverage] of [
     ['a line ending in preliminary', 'Coverage: preliminary\nValidator dispatches: 3\n'],
     ['a preliminary heading and a blank line', '## Coverage, preliminary\n\nValidator dispatches: 3\n'],

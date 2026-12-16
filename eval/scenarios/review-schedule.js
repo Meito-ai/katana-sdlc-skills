@@ -57,10 +57,12 @@ function evidenceRows(path) {
 
 /**
  * A `Validator dispatches: <n>` line as review-change's coverage report pins it: the label and count on
- * a line of their own, allowing only list, quote and emphasis markers around them. A reconcile's
- * `Preliminary validator dispatches:` line does not match.
+ * a line of their own, allowing only a quote or list marker (bulleted or numbered) before them and
+ * emphasis around the label or the number. A reconcile's `Preliminary
+ * validator dispatches:` line does not match.
  */
-const DISPATCHES_LINE = /^[ \t>*_+-]*Validator dispatches:[*_]*[ \t]*(\d+)[ \t*_.]*$/i;
+const DISPATCHES_LINE =
+  /^[ \t>]*(?:(?:[-*+]|\d+[.)])[ \t]+)?[*_]*Validator dispatches[*_]*:[*_]*[ \t]*[*_]*(\d+)[*_]*[ \t.]*$/i;
 
 /**
  * This pass's validator count from a coverage report, read line by line, or null when no line gives
