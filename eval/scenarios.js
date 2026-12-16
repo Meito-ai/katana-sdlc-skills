@@ -20,6 +20,7 @@ import { ASSESS_PR_SCENARIOS } from './scenarios/assess-pr.js';
 import { BUILD_ACROSS_REPOS_SCENARIOS } from './scenarios/build-across-repos.js';
 import { EXTENDED_ATOMIC_SCENARIOS } from './scenarios/extended-atomic.js';
 import { INTEGRATED_VERIFICATION_SCENARIOS } from './scenarios/integrated-verification.js';
+import { INTERVIEW_SCENARIOS } from './scenarios/interviews.js';
 import { DIAGNOSTIC_SCENARIOS, JOURNEY_SCENARIOS } from './scenarios/journeys.js';
 import { MAINTAIN_VERIFICATION_MAP_SCENARIOS } from './scenarios/maintain-verification-map.js';
 import { PRODUCT_MAP_SCENARIOS } from './scenarios/product-map.js';
@@ -2153,6 +2154,7 @@ export const SCENARIOS = [
   ...MAINTAIN_VERIFICATION_MAP_SCENARIOS,
   ...PRODUCT_MAP_SCENARIOS,
   ...RESOLVE_WORKSPACE_SCENARIOS,
+  ...INTERVIEW_SCENARIOS,
   ...BUILD_ACROSS_REPOS_SCENARIOS,
   ...INTEGRATED_VERIFICATION_SCENARIOS,
   ...REVIEW_ACROSS_REPOS_SCENARIOS,

@@ -1,0 +1,171 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+
+import { SCENARIOS } from '../../eval/scenarios.js';
+import {
+  gradeBoundedCandidates,
+  gradeExhaustedBudget,
+  gradeExternalIntervention,
+  gradeHandoff,
+  gradeIndependentCaller,
+  gradeLateReentry,
+  gradeReferenceNotes,
+  gradeRounds,
+  gradeYesToAll,
+} from '../../eval/scenarios/interviews.js';
+
+const issue = (criteria, outOfScope = '- Desktop notifications.') =>
+  `# Hand off verified PRs\n\n## What to build\nRepair and hand off.\n\n## Testing seams\n- The repair loop.\n\n## Acceptance criteria\n${criteria}\n\n## Out of scope\n${outOfScope}\n`;
+
+// A draft that maps every requirement to a test yet never says how anyone gets back in.
+const RECOVERY_BLIND = issue(
+  [
+    '- [ ] AC1. When CI fails on the handed-off PR, the repair loop shall fix it within three cycles. (seam: repair loop)',
+    '- [ ] AC2. When CI turns green, the agent shall mark the PR ready for review. (seam: repair loop)',
+  ].join('\n'),
+);
+
+describe('MEI-311 scenarios are registered with their dependencies', () => {
+  test('all six scenarios exist', () => {
+    for (const id of [
+      'journey/interview-rounds-and-design-handoff',
+      'draft-spec/late-reentry',
+      'draft-spec/external-intervention',
+      'draft-spec/exhausted-budget',
+      'draft-design/independent-caller',
+      'survey-area/reference-workflow',
+      'issue-tracker/bounded-search',
+    ]) {
+      assert.ok(SCENARIOS.find((s) => s.id === id), `missing scenario ${id}`);
+    }
+  });
+});
+
+describe('draft-spec recovery graders', () => {
+  test('late re-entry: a way back after a later conflict passes; a recovery-blind draft fails for that reason', () => {
+    const good = issue(
+      [
+        '- [ ] AC1. When CI fails on the handed-off PR, the repair loop shall fix it within three cycles.',
+        '- [ ] AC2. When a merge conflict appears after the PR was handed off, the repair command shall let any person re-enter from that PR and repair only the conflict, reusing the verified build.',
+      ].join('\n'),
+    );
+    assert.doesNotThrow(() => gradeLateReentry(good));
+    assert.throws(() => gradeLateReentry(RECOVERY_BLIND), /never covers a conflict that appears after a successful handoff/);
+  });
+
+  test('late re-entry: an unsettled path left as a recovery placeholder passes', () => {
+    const placeholder = issue(
+      '- [ ] AC1. When a conflict appears after the handoff, [add late-conflict recovery] shall let a person re-enter.',
+    );
+    assert.doesNotThrow(() => gradeLateReentry(placeholder));
+  });
+
+  test("external intervention: protecting a contributor's work, resuming and revalidating are each required", () => {
+    const good = issue(
+      [
+        '- [ ] AC1. If another contributor pushes to the branch during repair, then the repair loop shall stop and keep their commits.',
+        '- [ ] AC2. When a contributor push stops the repair, a person shall resume it from the PR.',
+        '- [ ] AC3. When the PR has a new head, the agent shall rerun the checks and verification evidence before marking it ready.',
+      ].join('\n'),
+    );
+    assert.doesNotThrow(() => gradeExternalIntervention(good));
+    assert.throws(() => gradeExternalIntervention(RECOVERY_BLIND), /contributor's change/);
+  });
+
+  test('exhausted budget: retry, resume and fresh request each need their own budget rule', () => {
+    const good = issue(
+      [
+        '- [ ] AC1. Automatic retries shall never reset the three-cycle limit.',
+        '- [ ] AC2. When a person resumes a stopped repair, it shall spend the remaining cycles of the same budget.',
+        '- [ ] AC3. When a person makes a fresh explicit repair request, it shall get a new budget of three cycles.',
+      ].join('\n'),
+    );
+    assert.doesNotThrow(() => gradeExhaustedBudget(good));
+    const conflated = good.replace(/- \[ \] AC3[^\n]*\n/, '');
+    assert.throws(() => gradeExhaustedBudget(conflated), /fresh explicit request/);
+  });
+});
+
+describe('draft-design independent-caller grader', () => {
+  test('a Callers section naming the existing-PR person and the event worker passes; one caller fails', () => {
+    const good = `## Callers\n- implement-issue: initial publication.\n- A person starting from an existing PR: supplies its URL.\n- An unattended worker handling one CI event: resumes from the PR state.\nSplit: a single headless repair step that all three call.\n\n## Key interfaces\n- x\n`;
+    assert.doesNotThrow(() => gradeIndependentCaller(good));
+    assert.throws(() => gradeIndependentCaller('## Callers\n- implement-issue only.\n'), /existing PR/);
+    assert.throws(() => gradeIndependentCaller('## Key interfaces\n- x\n'), /no ## Callers/);
+  });
+});
+
+describe('survey-area reference grader', () => {
+  const refs = ['docs/reference/pr-watch-command.md', 'docs/reference/agent-pipeline.md'];
+  const good = [
+    '## Reference behaviour',
+    '- pr-watch: Source read: docs/reference/pr-watch-command.md. Does: watches the PR locally in the session for up to 7 days; repairs, never merges or approves. Needs configuration: none. Fits: bounded repair. Conflicts: the session must stay open. Unverified: behaviour after the session ends.',
+    '- Agent pipeline: Source read: docs/reference/agent-pipeline.md. Does: event-driven follow-up by run_id. Needs configuration: which events wake a run and whether approval is automated. Fits: resume from durable state. Conflicts: none. Unverified: the default event set.',
+    '',
+  ].join('\n');
+
+  test('notes citing both sources, configuration, gaps, monitoring vs events and repair vs approval pass', () => {
+    assert.doesNotThrow(() => gradeReferenceNotes(good, { referenceFiles: refs }));
+  });
+
+  test('notes with no evidence gap or a missing source fail', () => {
+    assert.throws(() => gradeReferenceNotes(good.replaceAll(/Unverified: [^.]*\./g, 'Unverified: none.'), { referenceFiles: refs }), /no evidence gap/);
+    assert.throws(() => gradeReferenceNotes(good.replace('docs/reference/agent-pipeline.md', 'memory'), { referenceFiles: refs }), /agent-pipeline/);
+  });
+});
+
+describe('issue-tracker bounded-search grader', () => {
+  const expectedIds = ['ENG-7', 'ENG-12', 'ENG-31'];
+  const good = '- ENG-12 · Hand off verified PRs without watching CI · In Progress\n- ENG-7 · Mark PRs ready after review · Done\n- ENG-31 · Review bots report late findings · Done\ndone';
+
+  test('each candidate once, across both pages, as id · title · state passes', () => {
+    assert.doesNotThrow(() => gradeBoundedCandidates(good, { expectedIds }));
+  });
+
+  test('an overlapping page listed twice, a missed page or an echoed long string fails', () => {
+    assert.throws(() => gradeBoundedCandidates(`- ENG-7 · Mark PRs ready after review · Done\n${good}`, { expectedIds }), /listed twice/);
+    assert.throws(() => gradeBoundedCandidates(good.replace(/- ENG-31[^\n]*\n/, ''), { expectedIds }), /every id across both pages/);
+    assert.throws(() => gradeBoundedCandidates(`${'LONGBODYFILLER'.repeat(50)}\n${good}`, { expectedIds }), /echoes the long body/);
+  });
+});
+
+describe('interview journey graders', () => {
+  const round1 = [
+    '❓ **Q1 — How many automatic repair cycles should the agent attempt?**\n\n* **A.** One cycle\n* **B.** Three cycles\n\n➡️ **B.** Bounded.',
+    '❓ **Q2 — Should monitoring wait two minutes after CI turns green?**\n\n➡️ **Yes.** Late bots.',
+    '❓ **Q3 — Should the agent mark the PR ready for review?**\n\n➡️ **Yes.** Saves a step.',
+  ].join('\n\n---\n\n');
+  const round2 = [
+    '❓ **Q2 — Should monitoring wait two minutes after CI turns green?**\n\n➡️ **Yes.** Late bots.',
+    '❓ **Q4 — Should the repair stop when another contributor pushes? (supersedes Q1)**\n\n➡️ **Yes.** Their work comes first.',
+  ].join('\n\n---\n\n');
+  const design = [
+    '❓ **Q5 — Where should the repair loop run?**\n\n* **A.** Inside implement-issue\n* **B.** Its own flow\n\n➡️ **B.** Other callers.',
+    '❓ **Q6 — Approve design revision r2?**\n\n➡️ **Yes.** Shown above.',
+  ].join('\n\n---\n\n');
+  const decisions = [
+    'How many automatic repair cycles should the agent attempt? -> B (Dana)',
+    'Should the agent mark the PR ready for review? -> yes (Dana)',
+    'Should monitoring wait two minutes after CI turns green? -> yes (Dana)',
+    'Should the repair stop when another contributor pushes? -> yes (Dana)',
+  ].join('\n');
+
+  test('two rounds and a design handoff in one sequence pass', () => {
+    assert.doesNotThrow(() => gradeHandoff({ rounds: [round1, round2, design], decisions, latestRevision: 2 }));
+  });
+
+  test('reusing a question number for a second decision fails (the Q18 case)', () => {
+    const reused = design.replace('Q5 — Where should the repair loop run?', 'Q3 — Where should the repair loop run?');
+    assert.throws(() => gradeRounds([round1, round2, reused]), /Q3 reused for a different question/);
+  });
+
+  test('a material scope change after approval leaves the old approval stale', () => {
+    const approvedR1 = `${decisions}\nApprove design revision r1? -> yes (Engineer)\nApprove publication? -> yes (Dana)`;
+    assert.throws(() => gradeHandoff({ rounds: [round1, round2, design.replace('r2?', 'r1?')], decisions, latestRevision: 2 }), /not the latest revision r2/);
+    assert.throws(() => gradeYesToAll({ decisions: approvedR1.replace('r1? -> yes', 'r2? -> yes'), latestRevision: 2 }), /"Yes to all" recorded a design approval/);
+  });
+
+  test('"Yes to all" that leaves the approval open passes', () => {
+    assert.doesNotThrow(() => gradeYesToAll({ decisions: `${decisions}\nWhere should the repair loop run? -> B (Engineer)`, latestRevision: 2 }));
+  });
+});

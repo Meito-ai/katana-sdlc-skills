@@ -43,6 +43,7 @@ describe('MEI-284: complete atomic-skill coverage, metadata, and dependency grap
         'journey/build-across-linked-repos',
         'journey/build-verify-review-address-pr',
         'journey/feature-classify-draft-ready',
+        'journey/interview-rounds-and-design-handoff',
       ],
     );
 

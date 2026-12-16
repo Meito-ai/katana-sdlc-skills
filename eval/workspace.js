@@ -320,8 +320,14 @@ if (tool === 'glab') {
 `;
 }
 
+/** An atomic skill's directory, else a flow's or adapter's of that name (an interview or tracker scenario). */
+function sourceDirOf(repoRoot, skillName) {
+  const candidates = ['atomic', 'flows', 'adapters', 'utilities'].map((kind) => resolve(repoRoot, 'src/skills/sdlc', kind, skillName));
+  return candidates.find((dir) => existsSync(join(dir, 'SKILL.md'))) ?? candidates[0];
+}
+
 function deploySkillWithTracing({ repoRoot, skillName, destDir, traceFile }) {
-  const sourceSkillDir = resolve(repoRoot, 'src/skills/sdlc/atomic', skillName);
+  const sourceSkillDir = sourceDirOf(repoRoot, skillName);
   if (!existsSync(join(sourceSkillDir, 'SKILL.md'))) {
     throw new Error(`Skill "${skillName}" not found at ${sourceSkillDir}`);
   }
