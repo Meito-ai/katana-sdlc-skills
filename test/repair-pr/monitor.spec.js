@@ -205,3 +205,162 @@ describe('repair-pr monitoring helper: the quiet period (AC5, AC6)', () => {
     assert.equal(pass(t, run, 4, [{ url: SHOP, head: SHOP_HEAD }]).quietSince, null);
   });
 });
+
+const handoffReport = (run, minute, session = 's1') => {
+  const result = monitor('handoff', run, { now: at(minute), session });
+  assert.equal(result.code, 0, result.stderr || JSON.stringify(result.json));
+  return result.json;
+};
+const row = (report, url) => report.members.find((member) => member.url === url);
+
+describe('repair-pr monitoring helper: merges, closures and outside pushes (AC7, AC8)', () => {
+  test('a merge retires that PR at once and its open sibling goes on to verified success, reported apart', (t) => {
+    const run = runFolder(t);
+    monitor('start', run, { now: at(1), session: 's1', input: linkedHandoff(), args: ['--origin', 'handoff'] });
+    const merged = pass(t, run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'pending' }, { url: CART, head: CART_HEAD, state: 'merged', verdict: 'stopped' }]);
+    assert.equal(row(merged, CART).status, 'merged');
+    assert.equal(merged.status, 'active', 'the open sibling is still monitored');
+    pass(t, run, 3, [{ url: SHOP, head: SHOP_HEAD }]);
+    pass(t, run, 5, [{ url: SHOP, head: SHOP_HEAD }]);
+    const report = handoffReport(run, 5);
+    assert.equal(report.combined.result, 'success');
+    assert.equal(row(report, SHOP).outcome, 'verified');
+    assert.equal(row(report, CART).outcome, 'merged');
+    assert.equal(row(report, CART).next.final, 'merged before monitoring verified it');
+    assert.equal(row(report, CART).next.command, null, 'a merged PR gets a final status, no repair loop');
+  });
+
+  test('an unmerged closure is final for that PR but withholds overall success', (t) => {
+    const run = runFolder(t);
+    monitor('start', run, { now: at(1), session: 's1', input: linkedHandoff(), args: ['--origin', 'handoff'] });
+    pass(t, run, 2, [{ url: SHOP, head: SHOP_HEAD }, { url: CART, head: CART_HEAD, state: 'closed', verdict: 'stopped' }]);
+    pass(t, run, 4, [{ url: SHOP, head: SHOP_HEAD }]);
+    const report = handoffReport(run, 4);
+    assert.equal(row(report, CART).outcome, 'closed');
+    assert.equal(row(report, CART).next.final, 'closed without merging');
+    assert.equal(row(report, SHOP).outcome, 'verified');
+    assert.equal(report.combined.result, 'incomplete');
+    assert.match(report.combined.reasons.join('\n'), /closed without merging/);
+  });
+
+  test('when every PR has merged, the run ends at once with final statuses and no success claim', (t) => {
+    const run = runFolder(t);
+    monitor('start', run, { now: at(1), session: 's1', input: handoff(), args: ['--origin', 'handoff'] });
+    const merged = pass(t, run, 2, [{ url: SHOP, head: SHOP_HEAD, state: 'merged', verdict: 'stopped' }]);
+    assert.equal(merged.status, 'ended');
+    assert.equal(merged.next.action, 'handoff');
+    assert.equal(handoffReport(run, 2).combined.result, 'final');
+  });
+
+  test('an outside push pauses that PR and the siblings verified with it, and with none left the run hands off at once', (t) => {
+    const run = runFolder(t);
+    monitor('start', run, { now: at(1), session: 's1', input: linkedHandoff(), args: ['--origin', 'handoff'] });
+    const pushed = pass(t, run, 2, [{ url: SHOP, head: PUSHED, verdict: 'stopped' }, { url: CART, head: CART_HEAD }]);
+    assert.deepEqual(pushed.members.map((m) => m.status), ['paused', 'paused']);
+    assert.equal(pushed.status, 'ended');
+    assert.equal(pushed.next.action, 'handoff');
+    const report = handoffReport(run, 2);
+    const shop = row(report, SHOP);
+    assert.equal(shop.outcome, 'paused');
+    assert.equal(shop.expectedHead, SHOP_HEAD);
+    assert.equal(shop.observedHead, PUSHED);
+    assert.equal(shop.checkout, '/work/shop', 'the local work stays where it was, and the report says where');
+    assert.match(shop.next.blocker, new RegExp(`${SHOP_HEAD}.*${PUSHED}`));
+    assert.equal(shop.next.command, `/repair-pr ${SHOP}`);
+    assert.match(row(report, CART).next.blocker, new RegExp(`rests on ${SHOP.replaceAll('.', '\\.')}`));
+    assert.equal(report.combined.result, 'incomplete');
+  });
+
+  test('an independent sibling goes on after an outside push to another PR', (t) => {
+    const run = runFolder(t);
+    monitor('start', run, { now: at(1), session: 's1', input: linkedHandoff({ verifiedTogether: false }), args: ['--origin', 'handoff'] });
+    const pushed = pass(t, run, 2, [{ url: SHOP, head: PUSHED, verdict: 'stopped' }, { url: CART, head: CART_HEAD }]);
+    assert.equal(row(pushed, SHOP).status, 'paused');
+    assert.equal(row(pushed, CART).status, 'watching');
+    assert.equal(pushed.status, 'active');
+    assert.equal(pass(t, run, 4, [{ url: CART, head: CART_HEAD }]).status, 'ended');
+    const report = handoffReport(run, 4);
+    assert.equal(row(report, CART).outcome, 'verified');
+    assert.equal(report.combined.result, 'incomplete', 'a paused sibling withholds overall success');
+  });
+
+  test('a paused PR takes no more observations in this run', (t) => {
+    const run = runFolder(t);
+    monitor('start', run, { now: at(1), session: 's1', input: linkedHandoff({ verifiedTogether: false }), args: ['--origin', 'handoff'] });
+    pass(t, run, 2, [{ url: SHOP, head: PUSHED, verdict: 'stopped' }, { url: CART, head: CART_HEAD, verdict: 'pending' }]);
+    const later = pass(t, run, 3, [{ url: SHOP, head: SHOP_HEAD }, { url: CART, head: CART_HEAD, verdict: 'pending' }]);
+    assert.equal(row(later, SHOP).status, 'paused');
+    assert.equal(row(later, SHOP).observed, PUSHED);
+  });
+});
+
+describe('repair-pr monitoring helper: the handoff (AC10, AC11, AC14)', () => {
+  test('at the deadline every unverified PR is unfinished, with blocker, remedy and its real URL, and its review status kept', (t) => {
+    const run = runFolder(t);
+    monitor('start', run, { now: at(1), session: 's1', input: handoff(), args: ['--origin', 'handoff'] });
+    pass(t, run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'pending', reason: 'test is still running', links: ['https://github.com/acme/shop/actions/runs/5'], draft: true }]);
+    pass(t, run, 31, [{ url: SHOP, head: SHOP_HEAD, verdict: 'pending' }]);
+    const report = handoffReport(run, 31);
+    const shop = row(report, SHOP);
+    assert.equal(report.ended.status, 'expired');
+    assert.equal(shop.outcome, 'unverified');
+    assert.equal(shop.lastVerdict, 'pending');
+    assert.equal(shop.reviewStatus, 'draft', 'the review status is reported as it was observed, never changed');
+    assert.match(shop.next.blocker, /deadline/);
+    assert.match(shop.next.blocker, /test is still running/);
+    assert.ok(shop.next.remedy);
+    assert.equal(shop.next.command, `/repair-pr ${SHOP}`);
+    assert.deepEqual(shop.evidence, ['verification-0.md', 'https://github.com/acme/shop/actions/runs/5']);
+    assert.equal(report.combined.result, 'incomplete');
+  });
+
+  test('used-up repair cycles are the blocker, and the attempts are listed', (t) => {
+    const run = runFolder(t);
+    monitor('start', run, { now: at(1), session: 's1', input: handoff(), args: ['--origin', 'handoff'] });
+    for (const n of [1, 2, 3]) monitor('reserve-cycle', run, { now: at(1 + n), session: 's1', args: ['--reason', `retry flaky test ${n}`, '--url', SHOP] });
+    pass(t, run, 5, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', reason: 'test fails: cart total off by one' }]);
+    const report = handoffReport(run, 5);
+    const shop = row(report, SHOP);
+    assert.equal(shop.outcome, 'blocked');
+    assert.deepEqual(shop.attempts.map((a) => a.reason), ['retry flaky test 1', 'retry flaky test 2', 'retry flaky test 3']);
+    assert.match(shop.next.blocker, /3 of 3 repair cycles/);
+    assert.match(shop.next.blocker, /cart total off by one/);
+    assert.equal(shop.next.command, `/repair-pr ${SHOP}`);
+  });
+
+  test('a PR that cannot be read is blocked with the access it needs and how to restore it', (t) => {
+    const run = runFolder(t);
+    monitor('start', run, { now: at(1), session: 's1', input: handoff(), args: ['--origin', 'handoff'] });
+    const blocked = monitor('observe', run, { now: at(2), session: 's1', input: [{ url: SHOP, verdict: 'unavailable', reason: 'HTTP 401', need: 'a signed-in gh session for github.com', restore: 'run gh auth login' }] });
+    assert.equal(blocked.json.status, 'ended');
+    const shop = row(handoffReport(run, 2), SHOP);
+    assert.equal(shop.next.blocker, 'HTTP 401: needs a signed-in gh session for github.com');
+    assert.equal(shop.next.remedy, 'run gh auth login');
+    assert.equal(shop.next.command, `/repair-pr ${SHOP}`);
+  });
+
+  test('the report lists every member in publication order with URL, revision, outcome, attempts, risks, evidence and next action', (t) => {
+    const run = runFolder(t);
+    monitor('start', run, { now: at(1), session: 's1', input: linkedHandoff(), args: ['--origin', 'handoff'] });
+    pass(t, run, 2, [{ url: SHOP, head: SHOP_HEAD }, { url: CART, head: CART_HEAD }]);
+    pass(t, run, 4, [{ url: SHOP, head: SHOP_HEAD }, { url: CART, head: CART_HEAD }]);
+    const report = handoffReport(run, 4);
+    assert.deepEqual(report.members.map((m) => m.url), [SHOP, CART]);
+    for (const member of report.members) {
+      for (const key of ['url', 'observedHead', 'outcome', 'attempts', 'risks', 'evidence', 'next']) assert.ok(key in member, `${member.url} has ${key}`);
+      assert.equal(member.next.command, null, 'a verified PR needs no next command');
+    }
+    assert.equal(report.combined.result, 'success');
+  });
+
+  test('a writer\'s handoff before monitoring finishes ends the run and leaves each open PR unverified', (t) => {
+    const run = runFolder(t);
+    monitor('start', run, { now: at(1), session: 's1', input: handoff(), args: ['--origin', 'handoff'] });
+    pass(t, run, 2, [{ url: SHOP, head: SHOP_HEAD }]);
+    const report = handoffReport(run, 3);
+    assert.equal(report.ended.status, 'stopped');
+    assert.equal(row(report, SHOP).outcome, 'unverified');
+    assert.equal(row(report, SHOP).next.command, `/repair-pr ${SHOP}`);
+    assert.equal(report.combined.result, 'incomplete');
+  });
+});

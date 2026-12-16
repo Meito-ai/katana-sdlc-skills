@@ -488,6 +488,129 @@ function settle(record, now, seen) {
   }
 }
 
+// ---------------------------------------------------------------------------------------------------------
+// The handoff
+// ---------------------------------------------------------------------------------------------------------
+
+const retry = (url) => `/repair-pr ${url}`;
+
+/** The outcome of one member and, unless it is final or verified, its blocker, remedy and command. */
+function memberReport(record, member) {
+  const attempts = record.cycles.entries.filter((entry) => entry.urls.length === 0 || entry.urls.includes(member.url));
+  const capped = record.cycles.used >= record.cycles.limit;
+  const risks = [];
+  if (member.status === 'merged' && member.verified) risks.push('merged before a quiet period verified it');
+  if (member.observed && member.verified && member.observed !== member.verified && member.status !== 'paused') {
+    risks.push(`head ${member.observed} is not the verified ${member.verified}`);
+  }
+  const base = {
+    url: member.url,
+    repo: member.repo,
+    checkout: member.checkout,
+    branch: member.branch,
+    observedHead: member.observed,
+    expectedHead: member.expected,
+    verifiedHead: member.verified,
+    reviewStatus: member.draft == null ? 'unknown' : member.draft ? 'draft' : 'ready for review',
+    lastVerdict: member.verdict,
+    attempts: attempts.map(({ cycle, at, reason }) => ({ cycle, at, reason })),
+    risks,
+    evidence: [...new Set([...member.evidence, ...member.links])],
+  };
+  const why = member.reason ? `: ${member.reason}` : '';
+  const capNote = capped ? `${record.cycles.used} of ${record.cycles.limit} repair cycles are used` : null;
+  const join = (...parts) => parts.filter(Boolean).join('; ');
+  switch (member.status) {
+    case 'verified':
+      return { ...base, outcome: 'verified', next: { final: null, blocker: null, remedy: null, command: null } };
+    case 'merged':
+      return { ...base, outcome: 'merged', next: { final: member.reason, blocker: null, remedy: null, command: null } };
+    case 'closed':
+      return { ...base, outcome: 'closed', next: { final: member.reason, blocker: null, remedy: null, command: null } };
+    case 'paused':
+      return {
+        ...base,
+        outcome: 'paused',
+        next: {
+          final: null,
+          blocker: member.reason,
+          remedy: 'review the commits since the verified head; the command takes up the new head, keeps the contributor\'s commits and verifies it again',
+          command: retry(member.url),
+        },
+      };
+    case 'blocked': {
+      const access = member.need ? `${member.reason ?? 'the PR cannot be read'}: needs ${member.need}` : null;
+      return {
+        ...base,
+        outcome: 'blocked',
+        next: {
+          final: null,
+          blocker: access ?? join(capNote, `${member.verdict === 'repair' ? 'repair needed' : member.verdict}${why}`),
+          remedy: member.restore ?? (capped ? 'authorize another bounded attempt' : 'repair each actionable finding on the head branch and push'),
+          command: retry(member.url),
+        },
+      };
+    }
+    case 'unpublished':
+      return {
+        ...base,
+        outcome: 'unpublished',
+        next: {
+          final: null,
+          blocker: member.reason,
+          remedy: 'clear the reason publication stopped, then resume the implementation: it publishes the rest without repeating verified work',
+          command: record.input ? `/implement-issue ${record.input}` : '/implement-issue <original input>',
+        },
+      };
+    default: {
+      const stoppedBy = record.ended?.status === 'expired' ? `the deadline ${record.deadline} passed before a quiet period verified it` : `monitoring stopped before a quiet period verified it`;
+      return {
+        ...base,
+        outcome: 'unverified',
+        next: {
+          final: null,
+          blocker: join(capNote, `${stoppedBy} (last verdict ${member.verdict ?? 'none'}${why})`),
+          remedy: 'once what it waits for has finished or been fixed, authorize another bounded attempt',
+          command: retry(member.url),
+        },
+      };
+    }
+  }
+}
+
+/** The combined result: success only when nothing is blocked, paused, unverified or closed unmerged. */
+function combined(members) {
+  const reasons = members
+    .filter((member) => !['verified', 'merged'].includes(member.outcome))
+    .map((member) => `${member.url ?? member.repo}: ${member.outcome}${member.next.final ? ` (${member.next.final})` : member.next.blocker ? ` (${member.next.blocker})` : ''}`);
+  if (members.every((member) => ['merged', 'closed'].includes(member.outcome))) return { result: 'final', reasons };
+  if (reasons.length === 0) return { result: 'success', reasons };
+  return { result: 'incomplete', reasons };
+}
+
+function report(record, now, extra) {
+  const members = record.members.map((member) => memberReport(record, member));
+  return { ...summary(record, now, extra), unfinished: record.unfinished, combined: combined(members), members };
+}
+
+/**
+ * The handoff: the writer ends the run (anything still watched stays unverified) and releases it; any
+ * other session only reads where the run stands.
+ */
+function handoff(run, { session, now }) {
+  return locked(run, () => {
+    const record = latest(run);
+    if (!record) throw new Refusal('missing', 'no monitoring run has started here');
+    expireIfDue(record, now);
+    const writer = liveWriter(record, now);
+    if (!writer || writer.session !== session) return report(record, now, { role: 'observer', session });
+    if (!record.ended) end(record, now, 'stopped', 'handed off before monitoring finished');
+    record.writer = null;
+    writeRecord(run, record);
+    return report(record, now, { role: 'writer', session });
+  });
+}
+
 function status(run, { session, now }) {
   const record = latest(run);
   if (!record) throw new Refusal('missing', 'no monitoring run has started here');
@@ -531,6 +654,8 @@ async function main() {
       return reserveCycle(run, { session, now, reason: options.reason, urls: options.url });
     case 'status':
       return status(run, { session: options.session, now });
+    case 'handoff':
+      return handoff(run, { session: options.session, now });
     default:
       throw new Error(USAGE);
   }
