@@ -29,11 +29,20 @@ const SETUP_DIR = join(SKILLS_ROOT, 'setup-katana-skills');
  * Ignores optional bullets ("When installed:") and non-bullet prose paragraphs.
  */
 export function parseRequiredSkills(skillMd, knownSkillNames, selfName) {
-  return requirementBullets(skillMd, knownSkillNames, selfName, (bullet) => !/\bwhen installed\b/i.test(bullet) && !FACTORY_ONLY.test(bullet));
+  return requirementBullets(skillMd, knownSkillNames, selfName, (bullet) =>
+    !/\bwhen installed\b/i.test(bullet) && !FACTORY_ONLY.test(bullet) && !GITHUB_ONLY.test(bullet));
 }
 
 /** A `## Requirements` bullet that applies only in a factory repo opens with `**In a factory repo`. */
 const FACTORY_ONLY = /^\s*[-*] \*\*In a factory repo\b/;
+
+/** A `## Requirements` bullet that applies only when `origin` is on GitHub opens with `**On GitHub`. */
+const GITHUB_ONLY = /^\s*[-*] \*\*On GitHub\b/;
+
+/** Extracts the katana skills a skill requires only on GitHub (bullets opening `**On GitHub`). */
+export function parseGithubRequiredSkills(skillMd, knownSkillNames, selfName) {
+  return requirementBullets(skillMd, knownSkillNames, selfName, (bullet) => GITHUB_ONLY.test(bullet));
+}
 
 /** Extracts the katana skills a skill requires only in a factory repo (bullets opening `**In a factory repo`). */
 export function parseFactoryRequiredSkills(skillMd, knownSkillNames, selfName) {
@@ -77,14 +86,15 @@ function requirementBullets(skillMd, knownSkillNames, selfName, keep) {
  * Parses `setup-katana-skills/skills.md`'s `## What a pick brings with it` section into
  * an adjacency map `Map<skillName, Set<pickedSkillName>>`.
  */
-export function parsePickGraph(skillsMd, knownSkillNames, { factory = false } = {}) {
+export function parsePickGraph(skillsMd, knownSkillNames, { factory = false, github = false } = {}) {
   const body = sectionOf(skillsMd, 'What a pick brings with it');
   assert.ok(body, 'setup-katana-skills/skills.md has no "## What a pick brings with it" section');
 
   const graph = new Map();
   const flat = body.replace(/\s+/g, ' ');
-  for (const [, factoryOnly, sourcesText, targetsText] of flat.matchAll(/(In a factory repo, )?[Pp]icking\s+([^.;]+?)\s+also picks\s+([^.;]+)/g)) {
-    if (factoryOnly && !factory) continue;
+  for (const [, condition, sourcesText, targetsText] of flat.matchAll(/(In a factory repo, |On GitHub, )?[Pp]icking\s+([^.;]+?)\s+also picks\s+([^.;]+)/g)) {
+    if (condition === 'In a factory repo, ' && !factory) continue;
+    if (condition === 'On GitHub, ' && !github) continue;
     const sources = [...sourcesText.matchAll(/`([a-z0-9-]+)`/g)].map((m) => m[1]).filter((n) => knownSkillNames.has(n));
     const targets = [...targetsText.matchAll(/`([a-z0-9-]+)`/g)].map((m) => m[1]).filter((n) => knownSkillNames.has(n));
     for (const source of sources) {
@@ -550,6 +560,33 @@ describe('wiring checker unit tests', () => {
     );
   });
 
+  test('a pick that applies only on GitHub joins the graph only for a GitHub origin', () => {
+    const known = new Set(['flow-a', 'atomic-x', 'atomic-g']);
+    const skillsMd = [
+      '## What a pick brings with it',
+      '',
+      'Picking `flow-a` also picks `atomic-x`. On GitHub, picking `flow-a` also picks `atomic-g`.',
+    ].join('\n');
+
+    assert.deepEqual([...transitivePicks(parsePickGraph(skillsMd, known), 'flow-a')].sort(), ['atomic-x', 'flow-a']);
+    assert.deepEqual(
+      [...transitivePicks(parsePickGraph(skillsMd, known, { github: true }), 'flow-a')].sort(),
+      ['atomic-g', 'atomic-x', 'flow-a'],
+    );
+  });
+
+  test('a requirement that applies only on GitHub is read apart from the unconditional ones', () => {
+    const known = new Set(['flow-a', 'atomic-x', 'atomic-g']);
+    const skillMd = [
+      '## Requirements',
+      '',
+      '- **`atomic-x`**, required steps.',
+      '- **On GitHub**: **`atomic-g`**, checked before the first push.',
+    ].join('\n');
+    assert.deepEqual(parseRequiredSkills(skillMd, known, 'flow-a'), ['atomic-x']);
+    assert.deepEqual(parseGithubRequiredSkills(skillMd, known, 'flow-a'), ['atomic-g']);
+  });
+
   test('findOrphanedSkillTableRows flags rows whose skill was removed or moved', () => {
     const md = [
       '| Skill | `<path>` | Wiring it needs | Available when |',
@@ -756,6 +793,31 @@ describe('setup-katana-skills table, moved paths and transitive picks', () => {
     }
 
     assert.deepEqual(findMissingTransitivePicks(requirements, pickGraph), []);
+  });
+
+  test('on GitHub, every skill requirement, the GitHub-only ones included, is covered by its picks', () => {
+    const known = new Set(SKILLS_BY_NAME.keys());
+    const pickGraph = parsePickGraph(skillsMd, known, { github: true });
+    const requirements = new Map();
+
+    for (const { name, dir } of SKILLS) {
+      const skillMd = readFileSync(join(dir, 'SKILL.md'), 'utf8');
+      const reqs = [...parseRequiredSkills(skillMd, known, name), ...parseGithubRequiredSkills(skillMd, known, name)];
+      if (reqs.length > 0) requirements.set(name, reqs);
+    }
+
+    assert.deepEqual(findMissingTransitivePicks(requirements, pickGraph), []);
+  });
+
+  test('MEI-313 AC4, AC5: implement-issue and open-pr require visual-pr on GitHub, and setup brings it only there', () => {
+    const known = new Set(SKILLS_BY_NAME.keys());
+    for (const name of ['implement-issue', 'open-pr']) {
+      const skillMd = readFileSync(join(SKILLS_BY_NAME.get(name).dir, 'SKILL.md'), 'utf8');
+      assert.ok(parseGithubRequiredSkills(skillMd, known, name).includes('visual-pr'), `${name} requires visual-pr on GitHub`);
+      assert.ok(!parseRequiredSkills(skillMd, known, name).includes('visual-pr'), `${name} needs no visual-pr off GitHub`);
+      assert.ok(transitivePicks(parsePickGraph(skillsMd, known, { github: true }), name).has('visual-pr'), `${name} brings visual-pr on GitHub`);
+      assert.ok(!transitivePicks(parsePickGraph(skillsMd, known), name).has('visual-pr'), `${name} brings no visual-pr off GitHub`);
+    }
   });
 
   test('a single-repo setup leaves out the resolver, and a factory repo offers it', () => {

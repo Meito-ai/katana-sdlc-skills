@@ -21,7 +21,8 @@ setup, gates, and fix rounds.
   `/setup-katana-skills`.
 - **In a factory repo** (its `AGENTS.md` carries the `<!-- factory-repo:start -->` marker): `resolve-workspace`,
   checked the same way. Without the marker the run needs no resolver and runs as before.
-- **When installed:** `bare-clone-workflow`; `visual-pr` (used by `open-pr`).
+- **On GitHub** (a target's `origin` there): `visual-pr`, which `open-pr` needs, checked the same way.
+- **When installed:** `bare-clone-workflow`.
 
 (`build-issue` brings `tdd` + `diagnosing-bugs` and `draft-design` brings `codebase-design` via their own
 `apm.yml`.)
@@ -155,8 +156,8 @@ reuses the scripted results. For missing or stale results, use the [fallback](fi
    `node <review-change dir>/scripts/ledger.mjs parse --input <path>`. Save results and attempts in
    `<run>/attempts.md`, run `node <skill-dir>/scripts/rounds.mjs complete <run> <n> <verified-sha>`,
    then decide the route with `node <skill-dir>/scripts/rounds.mjs route <run> --verification <run>/verification-<n>.md --ledger <run>/review-change-<n>.md --coverage <run>/coverage-<n>.md`
-   (omit `--coverage` when no cross-repo coverage file was produced). Evidence gaps alone allow a
-   draft (reaching `open-pr`, whose `evidence-risk.mjs` names each gap in the draft warning). Failed
+   (omit `--coverage` when no cross-repo coverage file was produced). Route `open-pr` publishes:
+   `draft` is `yes` on evidence gaps alone (`open-pr` names each), else `no`. Failed
    checks, failed mutation runs, any `fail` row in `## Evidence` (criterion or mapped `Feature:`
    case), contract failures, or open Important or decision-needed findings start a
    [fix cycle](fix-rounds.md#fix-within-a-cycle) if budget remains. After three cycles, stop before
@@ -165,14 +166,14 @@ reuses the scripted results. For missing or stale results, use the [fallback](fi
 
 ## 9. Open PR
 
-Run `open-pr` with `draft=yes`, `base`, `title` (issue title + **PR link** ref), final `ledger`,
+Run `open-pr` with the route's `draft`, `base`, `title` (issue title + **PR link** ref), final `ledger`,
 `verification`, `coverage` and `evidence` from [fix-rounds.md](fix-rounds.md), `output=<run>/open-pr.md`,
 `closing-reference` (**PR link**), `triage-line`, `design` (approved design if offline and
 `Decided:` trailers in `git log <base>..HEAD`), and `footer` (`Close <id> on merge` when needed).
 Recheck HEAD against the completed round before invoking.
 
 - `done: <url>`: report URL and any evidence gaps.
-- `blocked: visual-pr: <reason>`: report and stop (PR stays open).
+- `blocked: visual-pr on <url>: <reason>`: report the URL and reason, not a refreshed visual; stop.
 - Other `blocked`: hand back branch, base, and `<run>/open-pr.md` when written.
 
 ## Run folder

@@ -8,5 +8,6 @@ outcome as a criterion. If there is no visible behavior, skip E2E and use the sc
 `verification`; omit `issue` and `prd` for the review.
 
 If a check or scenario fails, any Important or decision-needed finding remains, or behavior changes,
-stop and route to spec or bug intake. Otherwise run step 9 without `closing-reference` and with
+stop and route to spec or bug intake. Otherwise run step 9 with the `draft` that step 8's
+`rounds.mjs route` printed, without `closing-reference` and with
 `triage-line: Trivial: <what changed and why it touches no behaviour>`.
