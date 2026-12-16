@@ -56,13 +56,20 @@ function evidenceRows(path) {
 }
 
 /**
- * This pass's `Validator dispatches: <n>` from a coverage report, anywhere on a line, or null when it
- * reports none. A reconcile also reports `Preliminary validator dispatches:`, which is skipped.
+ * A `Validator dispatches: <n>` line as review-change's coverage report pins it: the label and count on
+ * a line of their own, allowing only list, quote and emphasis markers around them. A reconcile's
+ * `Preliminary validator dispatches:` line does not match.
+ */
+const DISPATCHES_LINE = /^[ \t>*_+-]*Validator dispatches:[*_]*[ \t]*(\d+)[ \t*_.]*$/i;
+
+/**
+ * This pass's validator count from a coverage report, read line by line, or null when no line gives
+ * it, so a count written only inside prose is reported unavailable rather than guessed.
  */
 function validators(path) {
-  const text = readFileSync(path, 'utf8');
-  for (const match of text.matchAll(/(preliminary\s+)?validator dispatches:\W*(\d+)/gi)) {
-    if (!match[1]) return Number(match[2]);
+  for (const line of readFileSync(path, 'utf8').split(/\r?\n/)) {
+    const match = DISPATCHES_LINE.exec(line);
+    if (match) return Number(match[1]);
   }
   return null;
 }

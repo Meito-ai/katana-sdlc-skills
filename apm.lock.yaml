@@ -937,28 +937,28 @@ dependencies:
     .agents/skills/review-change/LICENSE-anthropic-code-review: sha256:90d24b0ea5c5e2aed9c5520352cbb54bd7c3398b1d4e9ef309df172b452e243d
     .agents/skills/review-change/LICENSE-anthropic-security-review: sha256:320059c0501a5aee438b37ea859157970444a123e695ea8ea2133de8a08b98bd
     .agents/skills/review-change/LICENSE-mattpocock-skills: sha256:02d7678fa723e3a6f40ccfc7b2b987f69e44827d89e1cc489160cbcc764d4c18
-    .agents/skills/review-change/SKILL.md: sha256:3fd1aaeeb630d4c0b8d4d77f0836c07122ede421c9476acbfe3104ef92898a9e
-    .agents/skills/review-change/contracts.md: sha256:fa3cc1d42c3b6bec4520d4b9de5d672ecc1b13f6b8e5ec0bbc632567f6888c9a
+    .agents/skills/review-change/SKILL.md: sha256:9c432e0a7f4c9bd4b671767da913f6f866a9d6d90c03890b9b3f3c1b7d709c79
+    .agents/skills/review-change/contracts.md: sha256:b06caa906831d04a3b28694c4d5efa8d475b89142f718faf166bdeaa574b6ba7
     .agents/skills/review-change/ledger.md: sha256:9b9377d4fffff346b6295bb746b0d486a20dcda258a319ea61755f612ca3286d
-    .agents/skills/review-change/preliminary.md: sha256:316649c898d49e8d6889ec7cf8ad0eb749cd831d00126af265fbeeca932303ac
-    .agents/skills/review-change/re-review.md: sha256:569cab4bb1d0914ee5318c39002e4ba1b3d2ea28f208de4bdc8338a00f07035d
+    .agents/skills/review-change/preliminary.md: sha256:b25e3341a76355d05fd6ab5b225cc3403ba9793af3eafbe54795432ca4768c05
+    .agents/skills/review-change/re-review.md: sha256:805d94e4b3247d10948b0d386e56f69a07817ead85e60bddbb4a24c0d7b4011e
     .agents/skills/review-change/repos.md: sha256:a37d357b0a8eabb0c9147fe153bacd638d9a65f6d56d3bc8ffe4470674865ec1
     .agents/skills/review-change/reviewers.md: sha256:5d909402bd43f9159bbf800f91a4cfc02d9baf16104ee3ddffc33a6488e13b08
     .agents/skills/review-change/scripts/ledger.mjs: sha256:d8cec4f1b5fd8a14ea80c9e0ff71e8803beeade987527d1e3506d77d1d0a4723
     .claude/skills/review-change/LICENSE-anthropic-code-review: sha256:90d24b0ea5c5e2aed9c5520352cbb54bd7c3398b1d4e9ef309df172b452e243d
     .claude/skills/review-change/LICENSE-anthropic-security-review: sha256:320059c0501a5aee438b37ea859157970444a123e695ea8ea2133de8a08b98bd
     .claude/skills/review-change/LICENSE-mattpocock-skills: sha256:02d7678fa723e3a6f40ccfc7b2b987f69e44827d89e1cc489160cbcc764d4c18
-    .claude/skills/review-change/SKILL.md: sha256:3fd1aaeeb630d4c0b8d4d77f0836c07122ede421c9476acbfe3104ef92898a9e
-    .claude/skills/review-change/contracts.md: sha256:fa3cc1d42c3b6bec4520d4b9de5d672ecc1b13f6b8e5ec0bbc632567f6888c9a
+    .claude/skills/review-change/SKILL.md: sha256:9c432e0a7f4c9bd4b671767da913f6f866a9d6d90c03890b9b3f3c1b7d709c79
+    .claude/skills/review-change/contracts.md: sha256:b06caa906831d04a3b28694c4d5efa8d475b89142f718faf166bdeaa574b6ba7
     .claude/skills/review-change/ledger.md: sha256:9b9377d4fffff346b6295bb746b0d486a20dcda258a319ea61755f612ca3286d
-    .claude/skills/review-change/preliminary.md: sha256:316649c898d49e8d6889ec7cf8ad0eb749cd831d00126af265fbeeca932303ac
-    .claude/skills/review-change/re-review.md: sha256:569cab4bb1d0914ee5318c39002e4ba1b3d2ea28f208de4bdc8338a00f07035d
+    .claude/skills/review-change/preliminary.md: sha256:b25e3341a76355d05fd6ab5b225cc3403ba9793af3eafbe54795432ca4768c05
+    .claude/skills/review-change/re-review.md: sha256:805d94e4b3247d10948b0d386e56f69a07817ead85e60bddbb4a24c0d7b4011e
     .claude/skills/review-change/repos.md: sha256:a37d357b0a8eabb0c9147fe153bacd638d9a65f6d56d3bc8ffe4470674865ec1
     .claude/skills/review-change/reviewers.md: sha256:5d909402bd43f9159bbf800f91a4cfc02d9baf16104ee3ddffc33a6488e13b08
     .claude/skills/review-change/scripts/ledger.mjs: sha256:d8cec4f1b5fd8a14ea80c9e0ff71e8803beeade987527d1e3506d77d1d0a4723
   source: local
   local_path: ./src/skills/sdlc/atomic/review-change
-  content_hash: sha256:084f2da48de7b19e3fd5699bf4399a431d97bf5ac883114867a64d1b29d1ee5f
+  content_hash: sha256:60e018a07eafa874770c07f90f37088e64b15e2a15647f3dd9037fd20e04f2b2
   is_dev: true
 - repo_url: _local/setup-factory-repo
   name: setup-factory-repo
@@ -3825,7 +3825,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/review-change
   active_owner: ./src/skills/sdlc/atomic/review-change
-  content_hash: sha256:3fd1aaeeb630d4c0b8d4d77f0836c07122ede421c9476acbfe3104ef92898a9e
+  content_hash: sha256:9c432e0a7f4c9bd4b671767da913f6f866a9d6d90c03890b9b3f3c1b7d709c79
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/review-change/contracts.md
@@ -3834,7 +3834,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/review-change
   active_owner: ./src/skills/sdlc/atomic/review-change
-  content_hash: sha256:fa3cc1d42c3b6bec4520d4b9de5d672ecc1b13f6b8e5ec0bbc632567f6888c9a
+  content_hash: sha256:b06caa906831d04a3b28694c4d5efa8d475b89142f718faf166bdeaa574b6ba7
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/review-change/ledger.md
@@ -3852,7 +3852,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/review-change
   active_owner: ./src/skills/sdlc/atomic/review-change
-  content_hash: sha256:316649c898d49e8d6889ec7cf8ad0eb749cd831d00126af265fbeeca932303ac
+  content_hash: sha256:b25e3341a76355d05fd6ab5b225cc3403ba9793af3eafbe54795432ca4768c05
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/review-change/re-review.md
@@ -3861,7 +3861,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/review-change
   active_owner: ./src/skills/sdlc/atomic/review-change
-  content_hash: sha256:569cab4bb1d0914ee5318c39002e4ba1b3d2ea28f208de4bdc8338a00f07035d
+  content_hash: sha256:805d94e4b3247d10948b0d386e56f69a07817ead85e60bddbb4a24c0d7b4011e
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/review-change/repos.md
@@ -6597,7 +6597,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/review-change
   active_owner: ./src/skills/sdlc/atomic/review-change
-  content_hash: sha256:3fd1aaeeb630d4c0b8d4d77f0836c07122ede421c9476acbfe3104ef92898a9e
+  content_hash: sha256:9c432e0a7f4c9bd4b671767da913f6f866a9d6d90c03890b9b3f3c1b7d709c79
 - kind: project-relative
   target: claude
   value: .claude/skills/review-change/contracts.md
@@ -6606,7 +6606,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/review-change
   active_owner: ./src/skills/sdlc/atomic/review-change
-  content_hash: sha256:fa3cc1d42c3b6bec4520d4b9de5d672ecc1b13f6b8e5ec0bbc632567f6888c9a
+  content_hash: sha256:b06caa906831d04a3b28694c4d5efa8d475b89142f718faf166bdeaa574b6ba7
 - kind: project-relative
   target: claude
   value: .claude/skills/review-change/ledger.md
@@ -6624,7 +6624,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/review-change
   active_owner: ./src/skills/sdlc/atomic/review-change
-  content_hash: sha256:316649c898d49e8d6889ec7cf8ad0eb749cd831d00126af265fbeeca932303ac
+  content_hash: sha256:b25e3341a76355d05fd6ab5b225cc3403ba9793af3eafbe54795432ca4768c05
 - kind: project-relative
   target: claude
   value: .claude/skills/review-change/re-review.md
@@ -6633,7 +6633,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/review-change
   active_owner: ./src/skills/sdlc/atomic/review-change
-  content_hash: sha256:569cab4bb1d0914ee5318c39002e4ba1b3d2ea28f208de4bdc8338a00f07035d
+  content_hash: sha256:805d94e4b3247d10948b0d386e56f69a07817ead85e60bddbb4a24c0d7b4011e
 - kind: project-relative
   target: claude
   value: .claude/skills/review-change/repos.md

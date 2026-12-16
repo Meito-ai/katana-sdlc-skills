@@ -37,5 +37,5 @@ A re-review with `since` at the pin (across repos, the same handoff), the prelim
   origin `new-evidence`, citing the observation. Render with `--before <ledger>` and without
   `--preliminary`.
 - **7. Report.** Merge `preliminary-coverage` with what the evidence settled. Report this pass's
-  `Validator dispatches: <count>` and, on its own line, `Preliminary validator dispatches: <count>` as
-  `preliminary-coverage` reports it.
+  `Validator dispatches: <count>` and `Preliminary validator dispatches: <count>` as
+  `preliminary-coverage` reports it, each on its own [coverage report](contracts.md#coverage-report) line.

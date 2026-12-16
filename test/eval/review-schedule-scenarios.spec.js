@@ -114,17 +114,54 @@ describe('MEI-327 AC11: serial and overlapped schedules on one seeded regression
     });
   });
 
-  test('a validator count reported inline, mid-line, is read in every coverage', () => {
+  // The coverage report gives each pass's count on its own line (review-change contracts.md, Coverage
+  // report); the grader reads exactly those lines, one at a time.
+  test('a count on its own line reads as that pass’s count', () => {
+    withJourney((scenario, ws) => {
+      writeOutputs(ws.context);
+      const { paths } = ws.context;
+      writeFileSync(paths.serialCoverage, 'Commit: abc\n\n## Spec\nGaps: none\n\nValidator dispatches: 5\n');
+      scenario.verify({ steps: steps(DURATIONS), context: ws.context });
+      assert.match(readFileSync(paths.comparison, 'utf8'), /\| serial \| 1 \| 9000 ms \| [^|]+ \| 2 \| 5 \|/);
+    });
+  });
+
+  test('a reconcile reporting both own lines, preliminary first, counts only this pass', () => {
+    withJourney((scenario, ws) => {
+      writeOutputs(ws.context);
+      const { paths } = ws.context;
+      writeFileSync(paths.preliminaryCoverage, 'Validator dispatches: 3\n');
+      writeFileSync(paths.reconciledCoverage, 'Preliminary validator dispatches: 3\nValidator dispatches: 1\n');
+      scenario.verify({ steps: steps(DURATIONS), context: ws.context });
+      assert.match(readFileSync(paths.comparison, 'utf8'), /\| overlapped \| 2 \| 6000 ms \| [^|]+ \| 2 \| 4 \|/);
+    });
+  });
+
+  for (const [label, coverage] of [
+    ['a line ending in preliminary', 'Coverage: preliminary\nValidator dispatches: 3\n'],
+    ['a preliminary heading and a blank line', '## Coverage, preliminary\n\nValidator dispatches: 3\n'],
+  ]) {
+    test(`the count below ${label} reads as this pass’s count`, () => {
+      withJourney((scenario, ws) => {
+        writeOutputs(ws.context);
+        const { paths } = ws.context;
+        writeFileSync(paths.preliminaryCoverage, coverage);
+        scenario.verify({ steps: steps(DURATIONS), context: ws.context });
+        assert.match(readFileSync(paths.comparison, 'utf8'), /\| overlapped \| 2 \| 6000 ms \| [^|]+ \| 2 \| 4 \|/);
+      });
+    });
+  }
+
+  test('a count mentioned only inside prose reads as unavailable, not guessed', () => {
     withJourney((scenario, ws) => {
       writeOutputs(ws.context);
       const { paths } = ws.context;
       writeFileSync(paths.serialCoverage, 'Round 0 · revision abc · Validator dispatches: 2\n');
-      writeFileSync(paths.preliminaryCoverage, 'Revision abc. Validator dispatches: 3.\n');
-      writeFileSync(paths.reconciledCoverage, 'Round 0 · Preliminary validator dispatches: 3 · Validator dispatches: 1\n');
+      writeFileSync(paths.preliminaryCoverage, 'Revision abc. Validator dispatches: 3 across both axes.\n');
       scenario.verify({ steps: steps(DURATIONS), context: ws.context });
       const comparison = readFileSync(paths.comparison, 'utf8');
-      assert.match(comparison, /\| serial \| 1 \| 9000 ms \| [^|]+ \| 2 \| 2 \|/);
-      assert.match(comparison, /\| overlapped \| 2 \| 6000 ms \| [^|]+ \| 2 \| 4 \|/);
+      assert.match(comparison, /\| serial \| 1 \| 9000 ms \| [^|]+ \| 2 \| unavailable \|/);
+      assert.match(comparison, /\| overlapped \| 2 \| 6000 ms \| [^|]+ \| 2 \| unavailable \|/);
     });
   });
 

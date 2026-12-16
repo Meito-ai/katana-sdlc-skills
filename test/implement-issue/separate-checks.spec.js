@@ -103,7 +103,14 @@ describe('MEI-327: review overlaps runtime verification without approving early'
     assert.match(reconcile, /Review no diff/);
     assert.match(reconcile, /dispatch no validator for it/);
     assert.match(reconcile, /origin `new-evidence`/);
-    assert.match(reconcile, /`Validator dispatches: <count>` and, on its own line, `Preliminary validator dispatches: <count>`/);
+    assert.match(reconcile, /`Validator dispatches: <count>` and `Preliminary validator dispatches: <count>` as `preliminary-coverage` reports it, each on its own \[coverage report\]\(contracts\.md#coverage-report\) line/);
+  });
+
+  test('AC11: the coverage report gives each pass’s validator count on a line of its own', () => {
+    const coverage = section(read('sdlc/atomic/review-change/contracts.md'), 'Coverage report');
+    assert.match(coverage, /Give each pass's validator count on a line of its own holding only the label and the number: `Validator dispatches: <n>` for this pass and, in a reconcile, `Preliminary validator dispatches: <n>`/);
+    assert.match(coverage, /A count written only inside a sentence is not reported/);
+    assert.match(review, /`Validator dispatches: <actual count>` on its own line/);
   });
 });
 

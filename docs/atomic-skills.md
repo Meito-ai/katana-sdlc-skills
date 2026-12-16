@@ -506,7 +506,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   re-review, `since` is the last reviewed handoff.
 - **Outputs** · **`output`** is a distinct ledger file. Supply `coverage` for a commit-stamped
   report file covering examined areas and gaps for all four axes and affected cross-repo contracts.
-  Coverage is inline when the path is omitted. Both destinations must be distinct
+  It gives each pass's count on a line of its own, `Validator dispatches: <n>` and, after a
+  reconcile, `Preliminary validator dispatches: <n>`. Coverage is inline when the path is omitted. Both destinations must be distinct
   from each other and every input path. Route on the ledger’s `Outcome:` line.
   Reviewers search the reviewed change for related instances. Duplicate claims and unsupported
   style suggestions are removed before validation. Each confirmed instance keeps its own finding ID,
