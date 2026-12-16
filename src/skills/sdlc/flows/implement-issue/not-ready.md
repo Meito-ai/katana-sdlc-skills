@@ -3,7 +3,7 @@
 Stop and direct the user to the next step:
 
 - `open blocker <id>`: name blocker; if user approves stacking, rerun `check-ready` with `ignore-blockers`.
-- `slice first`: `/slice-spec <epic id>`.
+- `slice first (<reason>)`: report the reason, then `/slice-spec <id>`, for an issue as for an epic.
 - `needs spec`: for an otherwise specified epic awaiting technical design, suggest
   `/tech-design <epic id>`. Otherwise use `/build-up-spec <id or text>`.
 - `needs reproduction`: `/bug-intake <text>`.

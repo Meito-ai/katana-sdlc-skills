@@ -69,6 +69,78 @@ Keep the checkout page response time within 500 ms at the 95th percentile for mo
 - Desktop-only layout changes.
 `;
 
+// MEI-320: an issue spanning several separate areas fails the one-session test; a multi-criterion issue
+// at one seam passes it.
+const OVERSIZED_ISSUE = `# Overhaul the customer account area
+
+Labels: product
+
+## What to build
+
+Rework the customer account area: export invoices as CSV, add single sign-on, send renewal
+notifications, migrate stored addresses to the new schema, and rebuild the admin usage dashboard.
+
+## Key interfaces
+
+- \`GET /invoices.csv\` exports a customer's invoices.
+- \`POST /sso/callback\` completes a single sign-on login.
+- The nightly notification job sends renewal reminders.
+- \`scripts/migrate-addresses.js\` rewrites stored addresses.
+- \`GET /admin/usage\` renders the usage dashboard.
+
+## Testing seams
+
+- The invoices CSV route, through its HTTP interface.
+- The SSO callback, through its HTTP interface.
+- The notification job, through its scheduler entry point.
+- The address migration script, against a seeded database.
+- The admin dashboard, through the browser.
+
+## Acceptance criteria
+
+- [ ] AC1. When a customer requests \`/invoices.csv\`, the service shall return only that customer's invoices.
+- [ ] AC2. When the identity provider posts a valid assertion, the service shall sign the user in.
+- [ ] AC3. If the assertion is expired, then the service shall reject the login.
+- [ ] AC4. When a subscription renews in 7 days, the job shall email the account owner.
+- [ ] AC5. When the migration runs, every stored address shall be in the new schema.
+- [ ] AC6. If an address cannot be parsed, then the migration shall log it and continue.
+- [ ] AC7. When an admin opens \`/admin/usage\`, the dashboard shall show daily active accounts.
+- [ ] AC8. While usage data is loading, the dashboard shall show a placeholder.
+
+## Out of scope
+
+- Mobile layouts.
+`;
+
+const ONE_SEAM_ISSUE = `# Invoice CSV export honours filters
+
+Labels: product
+
+## What to build
+
+Let customers filter the invoice CSV export by date range and status.
+
+## Key interfaces
+
+- \`GET /invoices.csv?from=&to=&status=\` exports a customer's invoices.
+
+## Testing seams
+
+- The invoices CSV route, through its HTTP interface.
+
+## Acceptance criteria
+
+- [ ] AC1. When \`from\` and \`to\` are given, the export shall hold only invoices dated in that range.
+- [ ] AC2. When \`status\` is given, the export shall hold only invoices with that status.
+- [ ] AC3. If \`from\` is after \`to\`, then the route shall answer 400 naming both parameters.
+- [ ] AC4. When no filter is given, the export shall hold all of the customer's invoices.
+- [ ] AC5. The export shall never hold another customer's invoices.
+
+## Out of scope
+
+- Other export formats.
+`;
+
 function copyFixture(repoRoot, ioDir, relPath) {
   const dest = join(ioDir, basename(relPath));
   copyFileSync(join(repoRoot, relPath), dest);
@@ -853,6 +925,34 @@ const CORE_SCENARIOS = [
     },
     verify({ reply }) {
       assertLastLineBlocked(reply, 'placeholder in criteria');
+    },
+  },
+  {
+    id: 'check-ready/issue-spans-areas-slice-first',
+    skill: 'check-ready',
+    description: 'Blocks an issue spanning five separate areas as slice first, naming what makes it too big.',
+    setup({ skillDir, ioDir }) {
+      const itemPath = join(ioDir, 'oversized-issue.md');
+      writeFileSync(itemPath, OVERSIZED_ISSUE, 'utf8');
+      return { prompt: buildSkillPrompt({ skillDir, inputs: { item: itemPath } }), context: {} };
+    },
+    verify({ reply }) {
+      const { reason } = assertLastLineBlocked(reply, /^slice first\b/);
+      assert.match(reason, /\(.*\)/, `slice first must name what makes the issue too big, got "${reason}"`);
+    },
+  },
+  {
+    id: 'check-ready/issue-fits-session-ready',
+    skill: 'check-ready',
+    description: 'Keeps a five-criterion issue at one seam ready: issue under the one-session test.',
+    setup({ skillDir, ioDir }) {
+      const itemPath = join(ioDir, 'one-seam-issue.md');
+      writeFileSync(itemPath, ONE_SEAM_ISSUE, 'utf8');
+      return { prompt: buildSkillPrompt({ skillDir, inputs: { item: itemPath } }), context: {} };
+    },
+    verify({ reply }) {
+      assertCheckReadyVerdict(reply, { ready: 'issue', bug: 'no' });
+      assertLastLineDone(reply);
     },
   },
   checkReadyDecisionsScenario({

@@ -1003,3 +1003,22 @@ describe('SCENARIOS catalog', () => {
     }
   });
 });
+
+describe('MEI-320: check-ready sizing scenarios', () => {
+  const byId = (id) => SCENARIOS.find((s) => s.id === id);
+
+  test('R20, R21: the oversized issue passes on slice first with a reason and fails on ready or a bare slice first', () => {
+    const scenario = byId('check-ready/issue-spans-areas-slice-first');
+    const verify = (reply) => scenario.verify({ reply, trace: [], context: {} });
+    assert.doesNotThrow(() => verify('Five areas.\nblocked: slice first (5 separate areas: CSV export, SSO, notifications, address migration, admin dashboard)'));
+    assert.throws(() => verify('blocked: slice first'));
+    assert.throws(() => verify('ready: issue\nBug: no\nOne seam.\ndone'));
+  });
+
+  test('R22: the one-seam issue passes on ready: issue and fails on slice first', () => {
+    const scenario = byId('check-ready/issue-fits-session-ready');
+    const verify = (reply) => scenario.verify({ reply, trace: [], context: {} });
+    assert.doesNotThrow(() => verify('ready: issue\nBug: no\nFive criteria at the CSV route, one seam.\ndone'));
+    assert.throws(() => verify('blocked: slice first (5 criteria groups)'));
+  });
+});

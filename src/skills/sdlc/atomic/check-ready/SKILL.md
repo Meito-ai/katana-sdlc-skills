@@ -55,7 +55,7 @@ Ends with exactly one result, as the last line of its reply.
 - `decision needed`: none. Each judgment is made by the rules below and stated as the report's reason
   or the blocked reason.
 - `blocked`: `blocked: <reason>`, one of:
-  - `blocked: slice first`: an epic one fresh session cannot finish.
+  - `blocked: slice first (<what makes it too big>)`: an epic or an issue one fresh session cannot finish.
   - `blocked: needs spec`: free text that is neither trivial nor a bug report, or an epic labelled
     `needs-tech-design`.
   - `blocked: needs reproduction`: free text that reports a bug.
@@ -84,13 +84,18 @@ bump, or a docs-only edit, and touches no behaviour, contract, state, observabil
 `ready: trivial`. Free text that reports something broken is `blocked: needs reproduction`; any other
 free text is `blocked: needs spec`.
 
-### 3. An epic with no children
+### 3. One session
 
-An epic labelled `needs-tech-design` is `blocked: needs spec`. Otherwise judge whether one fresh session can
-finish it end to end and verify it, from its PRD's requirements and seams: one demoable slice, decisions
-at one seam, and work one session can hold. When it can, it is `ready: epic-as-issue`: the PRD's
-requirements are its criteria, the PRD's seams its testing seams, and the card's success measures are
-judged after release rather than by the build. Otherwise `blocked: slice first`.
+An epic labelled `needs-tech-design` is `blocked: needs spec`. Otherwise, for an epic with no children or an
+issue, judge whether one fresh session can finish it end to end and verify it, from its requirements or
+criteria and its seams: one demoable slice, decisions at one seam, and work one session can hold. When it
+cannot, end `blocked: slice first (<what makes it too big>)`, naming the separate areas, seams or criteria
+groups it spans, such as `(4 separate areas: export, sign-in, notifications, data migration)`.
+
+An issue that fits stays `ready: issue`: several criteria at one seam are one slice, and length alone
+is no reason to slice. An epic that fits is `ready: epic-as-issue`: the PRD's requirements are its
+criteria, the PRD's seams its testing seams, and the card's success measures are judged after release
+rather than by the build.
 
 An epic labelled `needs-ui-design` does not block slicing: only an epic that would be built as one issue
 takes step 4's `blocked: needs ui design`, since that is a build.
