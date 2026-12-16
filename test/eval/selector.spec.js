@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, test } from 'node:test';
 
 import {
@@ -401,12 +401,17 @@ describe('MEI-320: the base scenario registry', () => {
 });
 
 // One registry shaped like eval/scenarios.js: literal and factory elements, id sets read by a decorator, a
-// module of positional-id factory scenarios and one of spread multi-id elements and template-literal
-// arguments. A scenario is added or edited by its fingerprint; an edit no fingerprint sees (a value a
-// scenario closes over) selects every scenario of its file. No edited scenario is ever left out.
+// module of positional-id factory scenarios, one of spread multi-id elements and template-literal
+// arguments, and a chain of modules importing a constant and a helper from one another. A scenario is added
+// or edited by its fingerprint; an edit no fingerprint sees (a value a scenario closes over) selects every
+// scenario of its file, and a changed module selects every scenario of the modules importing it, directly or
+// transitively. No edited scenario is ever left out.
 describe('MEI-320: scenario edits by fingerprint, with a per-file fallback', () => {
   const CORE = `import { ASSESS_PR_SCENARIOS } from './scenarios/assess-pr.js';
+import { INTEGRATED_SCENARIOS } from './scenarios/integrated.js';
 import { INTERVIEW_SCENARIOS } from './scenarios/interviews.js';
+import { NESTED_SCENARIOS } from './scenarios/nested.js';
+import { SHOP_SCENARIOS } from './scenarios/shop.js';
 
 const ISSUE = 'one seam';
 
@@ -471,6 +476,9 @@ export const SCENARIOS = [
   ...CORE_SCENARIOS.map(decorate),
   ...ASSESS_PR_SCENARIOS,
   ...INTERVIEW_SCENARIOS,
+  ...SHOP_SCENARIOS,
+  ...INTEGRATED_SCENARIOS,
+  ...NESTED_SCENARIOS,
 ];
 `;
   const ASSESS_PR_LIST = `export const ASSESS_PR_SCENARIOS = [
@@ -533,20 +541,79 @@ done
   }),
 ];
 `;
+  // Shaped like eval/scenarios/product-map.js and integrated-verification.js: a module whose scenarios close
+  // over another module's constant, and a third whose scenario uses the second's helper.
+  const SHOP = `export const SHOP_CLI = 'prints totals';
+
+export const SHOP_SCENARIOS = [
+  {
+    id: 'verify-change/shop-map',
+    skill: 'verify-change',
+    suite: 'mandatory',
+    setup: () => SHOP_CLI,
+  },
+];
+`;
+  const INTEGRATED = `import { SHOP_CLI, SHOP_SCENARIOS } from './shop.js';
+
+export const regressedCli = () => SHOP_CLI.toUpperCase();
+
+export const INTEGRATED_SCENARIOS = [
+  {
+    id: 'verify-change/integrated-regression',
+    skill: 'verify-change',
+    suite: 'mandatory',
+    setup: () => SHOP_CLI,
+  },
+  {
+    id: 'verify-change/integrated-gap',
+    skill: 'verify-change',
+    suite: 'mandatory',
+    setup: () => SHOP_SCENARIOS.length,
+  },
+];
+`;
+  const NESTED = `import {
+  regressedCli as cli,
+} from './integrated.js';
+
+export const NESTED_SCENARIOS = [
+  {
+    id: 'verify-change/nested',
+    skill: 'verify-change',
+    suite: 'mandatory',
+    setup: () => cli(),
+  },
+];
+`;
   const CORE_IDS = ['check-ready/blocked', 'check-ready/ready', 'open-pr/refresh', 'open-pr/visual', 'triage-request/answer-inline', 'wsjf/rank'];
   const ASSESS_IDS = ['assess-pr/bot-provenance', 'assess-pr/merged-overrides-failure', 'assess-pr/stale-ci'];
   const INTERVIEW_IDS = ['draft-spec/alpha', 'draft-spec/external-intervention', 'draft-spec/late-reentry'];
   const SMOKE = ['triage-request/answer-inline', 'wsjf/rank'];
+  const INTEGRATED_IDS = ['verify-change/integrated-gap', 'verify-change/integrated-regression'];
   const CORE_FILE = 'eval/scenarios.js';
   const ASSESS_FILE = 'eval/scenarios/assess-pr.js';
   const INTERVIEW_FILE = 'eval/scenarios/interviews.js';
+  const SHOP_FILE = 'eval/scenarios/shop.js';
+  const INTEGRATED_FILE = 'eval/scenarios/integrated.js';
+  const NESTED_FILE = 'eval/scenarios/nested.js';
+  const FILES = {
+    'package.json': '{ "type": "module" }\n',
+    [CORE_FILE]: CORE,
+    [ASSESS_FILE]: ASSESS_PR,
+    [INTERVIEW_FILE]: INTERVIEWS,
+    [SHOP_FILE]: SHOP,
+    [INTEGRATED_FILE]: INTEGRATED,
+    [NESTED_FILE]: NESTED,
+  };
 
   // Commits the base and the edited registry, loads both and the head's module map as the CLI does, and
-  // returns the build tier, the scenarios marked added or edited, and those the file fallback selects.
+  // returns the build tier, the scenarios marked added or edited, those the file fallback selects and those an
+  // import of a changed module selects.
   const selectAfter = async (t, edit) => {
     const repoDir = mkdtempSync(join(tmpdir(), 'katana-selector-neighbours-'));
     t.after(() => rmSync(repoDir, { recursive: true, force: true }));
-    const base = { 'package.json': '{ "type": "module" }\n', [CORE_FILE]: CORE, [ASSESS_FILE]: ASSESS_PR, [INTERVIEW_FILE]: INTERVIEWS };
+    const base = FILES;
     const head = { ...base };
     for (const [file, [from, to]] of Object.entries(edit)) {
       assert.ok(head[file].includes(from), `fixture edit must apply: ${from}`);
@@ -572,24 +639,32 @@ done
       build: ids((s) => s.tier === 'build'),
       edited: because(/scenario (added|edited) on this branch/),
       fallback: because(/edit not attributable by fingerprint/),
+      importer: because(/imports changed scenario module/),
     };
   };
-  const attributed = (ids) => ({ build: ids, edited: ids, fallback: [] });
-  const wholeFile = (ids) => ({ build: ids, edited: [], fallback: ids });
+  const attributed = (ids) => ({ build: ids, edited: ids, fallback: [], importer: [] });
+  const wholeFile = (ids) => ({ build: ids, edited: [], fallback: ids, importer: [] });
 
-  test('reads which scenarios each module defines from its exports, the rest belonging to eval/scenarios.js', async (t) => {
+  test('reads which scenarios each module defines from its exports, the rest belonging to eval/scenarios.js, and which modules it imports a value from', async (t) => {
     const repoDir = mkdtempSync(join(tmpdir(), 'katana-selector-modules-'));
     t.after(() => rmSync(repoDir, { recursive: true, force: true }));
-    const files = { 'package.json': '{ "type": "module" }\n', [CORE_FILE]: CORE, [ASSESS_FILE]: ASSESS_PR, [INTERVIEW_FILE]: INTERVIEWS };
-    for (const [file, text] of Object.entries(files)) {
+    for (const [file, text] of Object.entries(FILES)) {
       mkdirSync(join(repoDir, file, '..'), { recursive: true });
       writeFileSync(join(repoDir, file), text);
     }
     const { SCENARIOS } = await import(pathToFileURL(join(repoDir, CORE_FILE)).href);
     const modules = await scenarioModules(join(repoDir, 'eval'), SCENARIOS);
     assert.deepEqual(
-      Object.fromEntries([...modules].map(([file, ids]) => [file, [...ids].sort()])),
-      { [ASSESS_FILE]: ASSESS_IDS, [INTERVIEW_FILE]: INTERVIEW_IDS, [CORE_FILE]: CORE_IDS },
+      Object.fromEntries([...modules].map(([file, { ids, imports }]) => [file, { ids: [...ids].sort(), imports: [...imports] }])),
+      {
+        [ASSESS_FILE]: { ids: ASSESS_IDS, imports: [] },
+        [INTEGRATED_FILE]: { ids: INTEGRATED_IDS, imports: [SHOP_FILE] },
+        [INTERVIEW_FILE]: { ids: INTERVIEW_IDS, imports: [] },
+        [NESTED_FILE]: { ids: ['verify-change/nested'], imports: [INTEGRATED_FILE] },
+        [SHOP_FILE]: { ids: ['verify-change/shop-map'], imports: [] },
+        // Importing only the modules' scenario arrays lists those scenarios; it closes over no value.
+        [CORE_FILE]: { ids: CORE_IDS, imports: [] },
+      },
     );
   });
 
@@ -629,7 +704,7 @@ done
       [CORE_FILE]: ["id: 'open-pr/refresh',\n    skill: 'open-pr',", "id: 'open-pr/refresh',\n    skill: 'open-pr',\n    description: 'refreshes a moved head',"],
       [ASSESS_FILE]: ["const OLD = 'b'", "const OLD = 'c'"],
     });
-    assert.deepEqual(result, { build: [...ASSESS_IDS, 'open-pr/refresh'], edited: ['open-pr/refresh'], fallback: ASSESS_IDS });
+    assert.deepEqual(result, { build: [...ASSESS_IDS, 'open-pr/refresh'], edited: ['open-pr/refresh'], fallback: ASSESS_IDS, importer: [] });
   });
 
   test('a deletion selects the scenarios left in its file, and the smoke set when none is left', async (t) => {
@@ -643,7 +718,7 @@ done
       wholeFile(ASSESS_IDS.filter((id) => id !== 'assess-pr/merged-overrides-failure')),
     );
     const emptied = await selectAfter(t, { [ASSESS_FILE]: [ASSESS_PR_LIST, 'export const ASSESS_PR_SCENARIOS = [];\n'] });
-    assert.deepEqual(emptied, { build: SMOKE, edited: [], fallback: [] });
+    assert.deepEqual(emptied, { build: SMOKE, edited: [], fallback: [], importer: [] });
   });
 
   test('R11: a renamed scenario is selected as added and its neighbours are not', async (t) => {
@@ -662,5 +737,45 @@ done
 
   test('R1: an edited positional-id scenario is the only one selected', async (t) => {
     assert.deepEqual(await selectAfter(t, { [ASSESS_FILE]: ["'critical'", "'high'"] }), attributed(['assess-pr/bot-provenance']));
+  });
+
+  test('R1: a changed constant selects the scenarios of every module importing it, directly or transitively', async (t) => {
+    const importers = [...INTEGRATED_IDS, 'verify-change/nested'];
+    assert.deepEqual(await selectAfter(t, { [SHOP_FILE]: ["'prints totals'", "'prints a total'"] }), {
+      build: [...importers, 'verify-change/shop-map'],
+      edited: [],
+      fallback: ['verify-change/shop-map'],
+      importer: importers,
+    });
+    // An edit a fingerprint does see in the imported module still selects its importers: the same commit
+    // may change a value they close over.
+    assert.deepEqual(
+      await selectAfter(t, { [SHOP_FILE]: ["suite: 'mandatory',\n    setup", "suite: 'mandatory',\n    description: 'maps the shop',\n    setup"] }),
+      { build: [...importers, 'verify-change/shop-map'], edited: ['verify-change/shop-map'], fallback: [], importer: importers },
+    );
+    assert.deepEqual(await selectAfter(t, { [INTEGRATED_FILE]: ['SHOP_CLI.toUpperCase()', 'SHOP_CLI.toLowerCase()'] }), {
+      build: ['verify-change/integrated-gap', 'verify-change/integrated-regression', 'verify-change/nested'],
+      edited: [],
+      fallback: INTEGRATED_IDS,
+      importer: ['verify-change/nested'],
+    });
+  });
+});
+
+describe("MEI-320: this repo's scenario modules", () => {
+  const EVAL_DIR = fileURLToPath(new URL('../../eval/', import.meta.url));
+
+  test('R1: an edit to a product-map.js constant selects the integrated-verification scenarios that import it', async () => {
+    const { SCENARIOS } = await import(pathToFileURL(join(EVAL_DIR, 'scenarios.js')).href);
+    // The base registry equals the head's: an edit such as REGRESSED_SHOP_CLI changes no fingerprint.
+    const analysis = selectScenariosForChangedFiles(SCENARIOS, ['eval/scenarios/product-map.js'], {
+      baseScenarios: SCENARIOS,
+      scenarioModules: await scenarioModules(EVAL_DIR, SCENARIOS),
+    });
+    for (const id of ['verify-change/integrated-regression', 'verify-change/integrated-dependency-gap']) {
+      const entry = analysis.selected.find((s) => s.scenario.id === id);
+      assert.equal(entry?.tier, 'build', id);
+      assert.ok(entry.reasons.includes('imports changed scenario module (eval/scenarios/product-map.js)'), id);
+    }
   });
 });

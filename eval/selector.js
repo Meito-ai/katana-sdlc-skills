@@ -217,29 +217,78 @@ export function scenarioFingerprint(scenario) {
 
 const isScenarioModule = (file) => file === 'eval/scenarios.js' || /^eval\/scenarios\/[^/]+\.js$/.test(file);
 
+// A static `import … from './x.js'` or `export … from './x.js'` statement starting a line, its clause up to `from`.
+const RELATIVE_IMPORT = /^[ \t]*(?:import|export)\s+([^;'"`]*?)\s*from\s*(['"])(\.\.?\/[^'"]+)\2/gm;
+
 /**
- * Which scenario ids each scenario module defines, as `file -> Set<id>`, read from the loaded modules rather
- * than their source: a module under `<evalDir>/scenarios/` defines the `registry` ids found in the arrays it
- * exports, and `eval/scenarios.js` defines the rest of the registry.
+ * The scenario modules `source` (the module at `file`) takes a binding from, other than the scenario lists
+ * `lists` names (`file -> Set<export>`): an import of a module's scenario list only lists scenarios its own
+ * module accounts for. A default, namespace or `export *` binding counts, since the scan cannot name it.
+ */
+function scenarioImports(file, source, lists) {
+  const imports = new Set();
+  for (const [, clause, , specifier] of source.matchAll(RELATIVE_IMPORT)) {
+    const target = posix.normalize(posix.join(posix.dirname(file), specifier));
+    if (!lists.has(target) || target === file) continue;
+    const braces = /\{([^}]*)\}/.exec(clause);
+    const named = (braces?.[1] ?? '').split(',').map((part) => part.trim().split(/\s+as\s+/)[0]).filter(Boolean);
+    const unnamed = clause.replace(/\{[^}]*\}/, '').replace(/,/g, '').trim() !== '';
+    if (unnamed || named.some((name) => !lists.get(target).has(name))) imports.add(target);
+  }
+  return imports;
+}
+
+/**
+ * Each scenario module as `file -> { ids, imports }`, read from the loaded modules rather than their source.
+ * `ids` are the scenarios it defines: a module under `<evalDir>/scenarios/` defines the `registry` ids found in
+ * the arrays it exports, and `eval/scenarios.js` defines the rest of the registry. `imports` are the scenario
+ * modules it takes a binding from other than a scenario list (an exported array holding only `registry`
+ * scenarios, or none), such as a constant or a helper its scenarios may close over. They are found by a scan
+ * of its static relative `import`/`export … from` lines; a dynamic `import()` is not seen.
  */
 export async function scenarioModules(evalDir, registry) {
   const known = new Set(registry.map((scenario) => scenario.id));
-  const modules = new Map();
-  const owned = new Set();
   const dir = join(evalDir, 'scenarios');
   const names = existsSync(dir) ? readdirSync(dir).filter((name) => name.endsWith('.js')).sort() : [];
-  for (const name of names) {
-    const exported = await import(pathToFileURL(join(dir, name)).href);
-    const ids = Object.values(exported)
-      .filter(Array.isArray)
-      .flat()
-      .map((value) => value?.id)
-      .filter((id) => known.has(id));
-    modules.set(`eval/scenarios/${name}`, new Set(ids));
-    for (const id of ids) owned.add(id);
+  const paths = new Map(names.map((name) => [`eval/scenarios/${name}`, join(dir, name)]));
+  if (existsSync(join(evalDir, 'scenarios.js'))) paths.set('eval/scenarios.js', join(evalDir, 'scenarios.js'));
+  const defines = new Map();
+  const exportsOf = new Map([['eval/scenarios.js', new Set()]]);
+  for (const [file, path] of paths) {
+    const exported = await import(pathToFileURL(path).href);
+    const arrays = Object.entries(exported).filter(([, value]) => Array.isArray(value));
+    defines.set(file, new Set(arrays.flatMap(([, value]) => value.map((item) => item?.id)).filter((id) => known.has(id))));
+    exportsOf.set(file, new Set(arrays.filter(([, value]) => value.every((item) => known.has(item?.id))).map(([name]) => name)));
   }
-  modules.set('eval/scenarios.js', new Set([...known].filter((id) => !owned.has(id))));
+  const owned = new Set();
+  const modules = new Map();
+  for (const [file, ids] of defines) {
+    if (file === 'eval/scenarios.js') continue;
+    for (const id of ids) owned.add(id);
+    modules.set(file, { ids, imports: scenarioImports(file, readFileSync(paths.get(file), 'utf8'), exportsOf) });
+  }
+  modules.set('eval/scenarios.js', {
+    ids: new Set([...known].filter((id) => !owned.has(id))),
+    imports: paths.has('eval/scenarios.js')
+      ? scenarioImports('eval/scenarios.js', readFileSync(paths.get('eval/scenarios.js'), 'utf8'), exportsOf)
+      : new Set(),
+  });
   return modules;
+}
+
+/** The scenario modules that import `file`, directly or through other scenario modules. */
+function importersOf(file, modules) {
+  const found = new Set();
+  const queue = [file];
+  while (queue.length > 0) {
+    const current = queue.shift();
+    for (const [importer, { imports }] of modules) {
+      if (importer === file || found.has(importer) || !imports.has(current)) continue;
+      found.add(importer);
+      queue.push(importer);
+    }
+  }
+  return found;
 }
 
 /** Whether `file` lies inside the folder of the skill named `skill` (`src/skills/**\/<skill>/`). */
@@ -256,9 +305,10 @@ function isOwnSkillFile(file, skill) {
  * execution-semantics change). `baseScenarios` is the registry at the base; without it, scenario
  * files fall back to the file-level rule at build tier. A scenario is added when its id is not in the base
  * registry and edited when its fingerprint differs from the base's. `scenarioModules` (see
- * `scenarioModules()`) names the scenarios each scenario module defines: a changed module none of whose
- * scenarios was added or edited selects all of them at build tier, since a fingerprint cannot see a value a
- * scenario closes over, and the smoke set when it defines none.
+ * `scenarioModules()`) names the scenarios each scenario module defines and the scenario modules it imports.
+ * Since a fingerprint cannot see a value a scenario closes over, a changed module none of whose scenarios was
+ * added or edited selects all of them at build tier, and the smoke set when it defines none; and a changed
+ * module selects at build tier every scenario of the modules that import it, directly or transitively.
  */
 export function selectScenariosForChangedFiles(
   scenarios,
@@ -398,7 +448,12 @@ export function selectScenariosForChangedFiles(
         }
       }
       if (knowsEdits && moduleIds && isScenarioModule(file)) {
-        const defined = moduleIds.get(file) ?? new Set();
+        for (const importer of importersOf(file, moduleIds)) {
+          for (const scenario of eligible.filter((s) => moduleIds.get(importer).ids.has(s.id))) {
+            addSelection(scenario, `imports changed scenario module (${file})`, 'build');
+          }
+        }
+        const defined = moduleIds.get(file)?.ids ?? new Set();
         if ([...defined].some((id) => addedOrEdited.has(id))) continue;
         const remaining = eligible.filter((scenario) => defined.has(scenario.id));
         for (const scenario of remaining) {
