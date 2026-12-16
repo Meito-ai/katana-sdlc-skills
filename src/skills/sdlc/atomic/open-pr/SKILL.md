@@ -73,8 +73,8 @@ Ends with exactly one result, as the last line of its reply.
     `output`.
   - `blocked: missing gh`, `blocked: missing glab` or, on GitHub, `blocked: missing visual-pr`: a
     tool the code host needs is not installed, and `describe-only` is not `yes`. Nothing was pushed.
-  - `blocked: refresh withheld: <reason>`: before a write to the PR, `guard.mjs` could not confirm
-    the PR, its open state, the expected head or the time left. That write and every later one are
+  - `blocked: refresh withheld on <url>: <reason>`: before a write to the PR at `<url>`, `guard.mjs`
+    could not confirm the PR, its open state, the expected head or the time left. That write and every later one are
     skipped; earlier ones stand.
   - `blocked: <command> failed: <output>`: the push, or the CLI that opens or edits the PR, failed.
   - `blocked: visual-pr on <url>: <reason>`: the PR at `<url>` is open and its description written,
@@ -122,7 +122,7 @@ pushes nothing, needs neither `gh` nor `glab`, and the code host plays no part. 
 
 ### 3. Destination
 
-Settle where the branch goes before anything is pushed. With `checkout`, every command below runs
+Settle the destination before pushing. With `checkout`, every command below runs
 there (`git -C <checkout>`), and `visual-pr` is given the same `checkout`.
 
 - The **code host** is `origin`'s host, from `git remote get-url origin`. Neither GitHub nor GitLab:
@@ -130,11 +130,11 @@ there (`git -C <checkout>`), and `visual-pr` is given the same `checkout`.
   On GitHub, `visual-pr` not deployed: end `blocked: missing visual-pr`.
 - Without `pr`, look for an open PR of the branch (`gh pr list --head <branch> --state open --json
   url,headRefOid`, or `glab mr list --source-branch <branch>`). One found is refreshed as if passed
-  as `pr`, with its head as `expected-head`. None found: the run opens a new PR.
+  as `pr`, with its head as `expected-head`. None found: open a new PR.
 - **Guard.** Before each write to a PR being refreshed, run
   `node <skill-dir>/scripts/guard.mjs --pr <pr> --expected-head <expected-head>`, adding
   `--deadline <deadline>` and `--checkout <checkout>` when passed. Exit 1 ends the run
-  `blocked: refresh withheld: <reason>` with the reason it prints. Exit 0 prints the PR's
+  `blocked: refresh withheld on <pr>: <reason>`, with the reason it prints. Exit 0 prints the PR's
   `branch`, `head` and `draft`. Run it once now.
 
 ### 4. Push

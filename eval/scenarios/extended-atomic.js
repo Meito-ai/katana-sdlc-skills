@@ -220,7 +220,7 @@ const OPEN_PR_PUBLICATION_SCENARIOS = [
       return { prompt, context: { ...branch, moved, runDir } };
     },
     verify({ reply, trace, externalOps = [], context }) {
-      assertLastLineBlocked(reply, /^refresh withheld: /);
+      assertLastLineBlocked(reply, new RegExp(`^refresh withheld on ${context.url.replaceAll('/', '\\/')}: `));
       assertScriptInvocation(trace, { script: 'guard.mjs', expectNonZeroExit: true });
       assert.equal(remoteHead(context.remotePath, 'feat-export-b'), context.moved, "the contributor's push stays the branch head");
       assert.ok(!externalOps.some((op) => ['create', 'edit', 'ready', 'update'].includes(op.args[1])), 'no PR is opened, edited or demoted');

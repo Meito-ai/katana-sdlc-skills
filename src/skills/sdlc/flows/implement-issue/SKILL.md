@@ -173,7 +173,8 @@ Run `open-pr` with the route's `draft`, `base`, `title` (issue title + **PR link
 Recheck HEAD against the completed round before invoking.
 
 - `done: <url>`: report URL and any evidence gaps.
-- `blocked: visual-pr on <url>: <reason>`: report the URL and reason, not a refreshed visual; stop.
+- `blocked: visual-pr on <url>: <reason>` or `refresh withheld on <url>: <reason>`: report the URL and
+  reason, not a refreshed visual; stop.
 - Other `blocked`: hand back branch, base, and `<run>/open-pr.md` when written.
 
 ## Run folder

@@ -75,5 +75,5 @@ its `pr` and `expected-head` when printed, and `reference` as `closing-reference
 once more per PR: each entry now names its PR and verified head, so `open-pr` refreshes that PR,
 keeping its review status, and each lists its siblings' links. Remove the home worktree. A single PR
 keeps the closing reference and footer. A resumed run republishes in full, refreshing the PRs already
-open. Report every URL and any evidence gaps; for a `blocked: visual-pr on <url>: <reason>`, that URL
-and reason, without claiming its visual was refreshed.
+open. Report every URL and any evidence gaps; for a `blocked: visual-pr on <url>: <reason>` or
+`refresh withheld on <url>: <reason>`, that URL and reason, without claiming its visual was refreshed.

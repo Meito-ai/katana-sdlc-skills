@@ -467,7 +467,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Dependency** · Needs `review-change` for the ledger format.
 
 ## [`open-pr`](../src/skills/sdlc/atomic/open-pr)
-<!-- stamp: 41fa04f33e28 -->
+<!-- stamp: 7941ddcee6fc -->
 
 - **Inputs** · Pass **`base`**, **`title`**, the last review **`ledger`** file and the final
   **`verification`** report file. Add `closing-reference`, a design or trivial-change
@@ -498,7 +498,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   There is no push, host check, PR operation or requirement for `gh` or `glab`.
 - **Blocked** · `missing review-change` prevents ledger parsing. `pr` without `expected-head` is
   `missing expected-head`. For `no PR on <host>`, `missing gh`, `missing glab` or, on GitHub,
-  `missing visual-pr`, nothing is pushed. `refresh withheld: <reason>` names what the guard could not
+  `missing visual-pr`, nothing is pushed. `refresh withheld on <url>: <reason>` names the PR and what the guard could not
   confirm, and skips that write and every later one. For these and `<command> failed: <output>`, the
   description remains available at the output path. Invalid report data or differing stamps yield
   `malformed evidence` or `stale coverage`. `visual-pr on <url>: <reason>` leaves the PR open with its

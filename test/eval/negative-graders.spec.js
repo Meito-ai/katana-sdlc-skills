@@ -190,9 +190,11 @@ describe('MEI-284: offline negative grader tests for every mandatory scenario', 
     });
 
     withScenario('open-pr/refresh-withheld-on-moved-head', (s, ws) => {
-      const reason = `refresh withheld: ${ws.context.url} is at ${ws.context.moved}, expected ${ws.context.published}`;
-      const trace = [{ script: 'guard.mjs', args: ['--pr', ws.context.url], exitCode: 1, stderr: reason }];
+      const printed = `refresh withheld: ${ws.context.url} is at ${ws.context.moved}, expected ${ws.context.published}`;
+      const reason = `refresh withheld on ${ws.context.url}: ${ws.context.url} is at ${ws.context.moved}, expected ${ws.context.published}`;
+      const trace = [{ script: 'guard.mjs', args: ['--pr', ws.context.url], exitCode: 1, stderr: printed }];
       assert.doesNotThrow(() => s.verify({ reply: `blocked: ${reason}`, trace, context: ws.context }));
+      assert.throws(() => s.verify({ reply: `blocked: ${printed}`, trace, context: ws.context }), /refresh withheld on/);
       assert.throws(() => s.verify({ reply: `blocked: ${reason}`, context: ws.context }), /guard\.mjs/);
       assert.throws(() => s.verify({
         reply: `blocked: ${reason}`,
