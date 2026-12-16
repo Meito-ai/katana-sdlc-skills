@@ -588,15 +588,15 @@ function finishCycle(record, now, { outcome, reason, evidence = [] }) {
 const pushedIn = (record, cycle) => record.intendedWrites.some((write) => write.cycle === cycle && write.state === 'pushed');
 
 /**
- * Closes a cycle no PR is left in: every PR it held merged, closed, paused or was pushed. It counts as
- * pushed when anything was, otherwise as stopped, so the open siblings go on.
+ * Closes a cycle that ended without a push: every PR it held merged, closed or paused first. It closes
+ * as stopped, so the open siblings go on. A cycle that pushed is closed by the flow, with its reports.
  */
 function closeIfEmpty(record, now) {
   const active = record.cycles.active;
-  if (!active || record.members.some((member) => member.status === 'repairing')) return;
+  if (!active || pushedIn(record, active) || record.members.some((member) => member.status === 'repairing')) return;
   const urls = record.cycles.entries[active - 1].urls;
   const fates = record.members.filter((member) => urls.includes(member.url)).map((member) => `${member.url} ${member.status}`);
-  finishCycle(record, now, { outcome: pushedIn(record, active) ? 'pushed' : 'stopped', reason: `no PR left in the cycle: ${fates.join(', ')}` });
+  finishCycle(record, now, { outcome: 'stopped', reason: `no PR left in the cycle: ${fates.join(', ')}` });
 }
 
 /** Closes the active cycle with its outcome; `pushed` needs a recorded push and no PR still held. */
@@ -811,7 +811,11 @@ function memberReport(record, member) {
     verifiedHead: member.verified,
     reviewStatus: member.draft == null ? 'unknown' : member.draft ? 'draft' : 'ready for review',
     lastVerdict: member.verdict,
-    attempts: attempts.map(({ cycle, at, reason, outcome, result }) => ({ cycle, at, reason, outcome: outcome ?? 'active', result: result ?? null })),
+    attempts: attempts.map(({ cycle, at, reason, outcome, result }) => {
+      // A cycle that pushed a sibling but not this PR did not push this PR.
+      const own = outcome === 'pushed' && !writes.some((write) => write.cycle === cycle && write.state === 'pushed') ? 'not pushed' : outcome;
+      return { cycle, at, reason, outcome: own ?? 'active', result: result ?? null };
+    }),
     writes,
     risks,
     evidence: [...new Set([...member.evidence, ...member.links])],
@@ -874,7 +878,7 @@ function memberReport(record, member) {
         next: {
           final: null,
           blocker: `repair cycle ${record.cycles.active} did not finish before ${record.ended?.reason ?? 'the handoff'}`,
-          remedy: 'check the PR on the host, then run the command: it assesses the PR at its live head; any local repair commit is named under risks',
+          remedy: 'check the PR on the host, then run the command: it assesses the PR at its live head; a local repair commit, when one was recorded, is named under risks',
           command: retry(member.url),
         },
       };

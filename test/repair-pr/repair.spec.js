@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
@@ -322,6 +322,24 @@ describe('MEI-316 repair cycles in the monitoring helper', () => {
     assert.equal(member(report, SHOP).attempts[0].outcome, 'stopped', 'nothing was pushed, so the attempt is not reported as pushed');
   });
 
+  test('F23: a cycle that pushed stays open for the flow to close with its reports, and a sibling it did not push is not reported as pushed', (t) => {
+    const run = started(t, { ...linked, verifiedTogether: false, members: [{ ...linked.members[0], restsOn: [] }, { ...linked.members[1], restsOn: [] }] });
+    observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }, { url: CART, head: CART_HEAD, verdict: 'repair', findings: [finding] }]);
+    monitor('reserve-cycle', run, { now: at(3), args: ['--reason', 'F1 in both', '--url', SHOP, '--url', CART] });
+    observe(run, 4, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair' }, { url: CART, head: CART_HEAD, verdict: 'repair' }]);
+    monitor('check-write', run, { now: at(4.1), args: ['--url', SHOP] });
+    monitor('record-write', run, { now: at(4.2), args: ['--url', SHOP, '--outcome', 'pushed', '--head', SHOP_FIX] });
+    const merged = observe(run, 4.3, [{ url: SHOP, head: SHOP_FIX, verdict: 'pending' }, { url: CART, head: CART_HEAD, verdict: 'stopped', state: 'merged' }]);
+    assert.equal(merged.activeCycle, 1, 'the flow closes a cycle that pushed');
+    assert.deepEqual(merged.next, { action: 'repair', cycle: 1, reserved: true, urls: [], waitSeconds: 0 });
+    const closed = monitor('close-cycle', run, { now: at(4.4), args: ['--outcome', 'pushed', '--reason', 'shop repaired; cart merged meanwhile', '--evidence', '/run/repair-1/verification.md'] });
+    assert.equal(closed.code, 0, closed.stderr || JSON.stringify(closed.json));
+    const report = monitor('handoff', run, { now: at(5) }).json;
+    assert.equal(member(report, SHOP).attempts[0].outcome, 'pushed');
+    assert.equal(member(report, CART).attempts[0].outcome, 'not pushed');
+    assert.ok(member(report, SHOP).evidence.includes('/run/repair-1/verification.md'));
+  });
+
   test('F16: a cycle cannot close as pushed when it recorded no push', (t) => {
     const run = started(t);
     observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }, { url: CART, head: CART_HEAD, verdict: 'clean' }]);
@@ -448,6 +466,20 @@ describe('MEI-316 the gate before a repair push (AC9, AC10)', () => {
     assert.match(unchecked.json.gaps.join(), new RegExp(`cart: no checks report for ${CART_SHA}`));
   });
 
+  test('F14: a ledger written before the verification it should have reviewed is stale', (t) => {
+    const dir = tempDir(t);
+    const verification = join(dir, 'verification.md');
+    const ledger = join(dir, 'ledger.md');
+    const checks = join(dir, 'checks.md');
+    writeFileSync(ledger, ledgerFile());
+    writeFileSync(verification, verificationReport());
+    writeFileSync(checks, verificationReport());
+    utimesSync(ledger, new Date(Date.now() - 60_000), new Date(Date.now() - 60_000));
+    const result = script('gate.mjs', ['--head', HEAD, '--verification', verification, '--ledger', ledger, '--checks', checks]);
+    assert.equal(result.json.status, 'stale');
+    assert.match(result.json.stale.join(), /rerun the review/);
+  });
+
   test('F12, F13: no checks report, or a verification that exercised nothing, keeps the repair local', (t) => {
     const unchecked = gate(t, { checks: [] });
     assert.equal(unchecked.json.status, 'fail');
@@ -466,7 +498,7 @@ describe('MEI-316 the gate before a repair push (AC9, AC10)', () => {
 const gitIn = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
 /** An origin with `main` and a feature branch `feat-latency`, and a clone checked out on the feature branch. */
-function repos(t, { feature = {}, base = {} } = {}) {
+function repos(t, { feature = {}, base = {}, renameOnBase, untrackOnFeature } = {}) {
   const root = tempDir(t, 'katana-merge-');
   const origin = join(root, 'origin.git');
   const seed = join(root, 'seed');
@@ -492,10 +524,13 @@ function repos(t, { feature = {}, base = {} } = {}) {
   gitIn(seed, 'remote', 'add', 'origin', origin);
   gitIn(seed, 'push', '-q', 'origin', 'main');
   gitIn(seed, 'switch', '-q', '-c', 'feat-latency');
+  for (const path of untrackOnFeature ?? []) gitIn(seed, 'rm', '-q', '--cached', path);
   const head = commit(seed, { 'src/feature.txt': 'fast\n', ...feature }, 'feature');
   gitIn(seed, 'push', '-q', 'origin', 'feat-latency');
   gitIn(seed, 'switch', '-q', 'main');
-  const baseSha = Object.keys(base).length > 0 ? commit(seed, base, 'base moves') : gitIn(seed, 'rev-parse', 'HEAD');
+  if (renameOnBase) gitIn(seed, 'mv', ...renameOnBase);
+  const moved = Object.keys(base).length > 0 || renameOnBase;
+  const baseSha = moved ? commit(seed, base, 'base moves') : gitIn(seed, 'rev-parse', 'HEAD');
   gitIn(seed, 'push', '-q', 'origin', 'main');
   execFileSync('git', ['clone', '-q', '-b', 'feat-latency', origin, work]);
   identity(work);
@@ -621,6 +656,24 @@ describe('MEI-316 merging the actual base into the feature branch (AC5-AC8)', ()
     assert.deepEqual(result.json.paths, ['.env']);
     assert.equal(readFileSync(join(work, '.env'), 'utf8'), 'SECRET=local-only\n');
     assert.equal(gitIn(work, 'rev-parse', 'HEAD'), head);
+  });
+
+  test('F15: a base rename onto an ignored local path is refused too', (t) => {
+    const { work, head, snapshot } = repos(t, { feature: { '.gitignore': 'config.local\n' }, base: {} , renameOnBase: ['src/pricing.txt', 'config.local'] });
+    writeFileSync(join(work, 'config.local'), 'mine\n');
+    const result = mergeBase('merge', work, snapshot);
+    assert.equal(result.json.status, 'dirty');
+    assert.deepEqual(result.json.paths, ['config.local']);
+    assert.equal(readFileSync(join(work, 'config.local'), 'utf8'), 'mine\n');
+    assert.equal(gitIn(work, 'rev-parse', 'HEAD'), head);
+  });
+
+  test('F25: a file the branch stopped tracking, ignored here, does not block a base it did not change', (t) => {
+    const { work, snapshot } = repos(t, { feature: { '.gitignore': 'lock.txt\n' }, untrackOnFeature: ['lock.txt'], base: { 'src/other.txt': 'x\n' } });
+    writeFileSync(join(work, 'lock.txt'), 'deps: local\n');
+    const result = mergeBase('merge', work, snapshot);
+    assert.equal(result.json.status, 'merged', JSON.stringify(result.json));
+    assert.equal(readFileSync(join(work, 'lock.txt'), 'utf8'), 'deps: local\n');
   });
 
   test('F18: a merge someone else started is neither abandoned nor joined', (t) => {

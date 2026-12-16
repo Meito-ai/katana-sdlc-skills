@@ -1,7 +1,8 @@
 # Repair cycle
 
 Reached from [Assess](SKILL.md#5-assess) when `next` is `repair`: `urls` are the PRs to repair, and `reserved: true` means
-the cycle is already reserved, so resume it from the record. A cycle writes only to the head branch of
+the cycle is already reserved, so resume it from the record; with `urls` empty, every PR of it was
+pushed or left the run, so only close it ([step 5](#5-push)'s last paragraph). A cycle writes only to the head branch of
 a PR this run monitors: commits, a merge of the PR's actual base into it, one push and the description
 `open-pr` refreshes. Never force-push, rebase, merge into the base, approve, reply to or resolve
 reviews, or change check configuration or unrelated code.
@@ -29,7 +30,8 @@ instruction:
 - **`conflict` or `update-required`**: repair it by merging the base ([step 3](#3-repair-each-repository)). An `optional-update`,
   where the base moved but the PR still merges, calls for no change.
 - **External, unrelated or unclear**: leave it alone and name it with its evidence in the cycle's
-  `--reason`. When none of a PR's findings is caused by the change, run
+  `--reason`. When a PR has nothing to repair (no finding caused by the change, no conflict and no
+  required update), run
   `node <skill-dir>/scripts/monitor.mjs decline <run> --session <session> --url <url> --reason "<cause>: <evidence link>"`
   instead. Declining charges no cycle.
 
@@ -67,7 +69,20 @@ While a cycle is active the writer holds the run for 15 minutes after its last h
 
 ## 4. Verify independently
 
-In each changed checkout, run `verify-change` with `base` (the PR's base), `checks-report` (the build's report),
+`base` below is the PR's base as fetched (`git fetch origin <base>`, then `origin/<base>`), so a stale
+local branch never widens the diff. `approvals` are the issue context from [Scope](SKILL.md#4-scope) and
+the PR's description. A **linked set**, a cycle that changes more than one repo or a PR whose siblings
+rest on it, is verified as one: pipe `{item, changed: [{repo, worktree, base, report}], unchanged: [{repo, checkout}]}`
+(each changed repo at its repaired head, its base's fetched SHA and its checks report; each other member
+by its checkout) to `node <verify-change dir>/scripts/handoff.mjs compose`, write it to
+`<run>/repair-<n>/handoff.md` and check it with
+`node <verify-change dir>/scripts/handoff.mjs check --handoff <run>/repair-<n>/handoff.md --checkout <repo>=<path>`,
+one `--checkout` per repo. The verifier runs
+`node <verify-change dir>/scripts/handoff.mjs resolve --handoff <run>/repair-<n>/handoff.md --workspace <bindings>`
+and passes that `handoff` and the printed `participants` in place of `base` to both calls below, with
+no `verification-map` (the handoff names the map).
+
+In each changed checkout, run `verify-change` with `base`, `checks-report` (the build's report),
 `verification-map`, `output=<run>/repair-<n>/checks-<repo>.md` and no evidence: the scripted checks
 at the new HEAD. Then
 a fresh-context verifier, given no implementer reasoning, works at the pinned new heads; if fresh context
@@ -85,9 +100,11 @@ with one `--head <repo>=<sha>` and one `--checks` per changed repo and `--covera
 linked set:
 
 - `pass`: go to [Push](#5-push).
-- `stale`: rerun the named report at that head.
+- `stale`: rerun the named report at that head; a rerun verification also reruns the review, whose
+  ledger speaks only for the verification it read.
 - `fail`: keep the repair local. For each PR, run `monitor.mjs record-write` with
-  `--outcome withheld --head <local head> --reason "gate: <first failure or gap>"`. Then close the cycle `kept-local` when another cycle
+  `--outcome withheld --head <local head> --reason "gate: <first failure or gap>"`, as before any
+  `stopped` close that leaves local commits. Then close the cycle `kept-local` when another cycle
   could fix it (a failing check or an open finding), or `stopped` when it cannot (missing evidence or
   access), naming what would complete it.
 

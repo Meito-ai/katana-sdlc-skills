@@ -142,7 +142,7 @@ describe('MEI-316 repair-pr repairs what the change caused, in bounded cycles', 
 
   test('AC3, AC4: change-caused findings are batched by owning repository; anything else is declined, leaving code and check policy alone', () => {
     assert.match(step('1. Diagnose'), /by the repository that owns/);
-    assert.match(step('1. Diagnose'), /External, unrelated or unclear[\s\S]*When none of a PR's findings is caused by the change[^.]*monitor\.mjs decline/, 'F4: one external finding never blocks a change-caused fix on the same PR');
+    assert.match(step('1. Diagnose'), /External, unrelated or unclear[\s\S]*When a PR has nothing to repair[\s\S]*?monitor\.mjs decline/, 'F4: one external finding never blocks a change-caused fix on the same PR');
     assert.match(cycle, /never[^.]*change check configuration or unrelated code/i);
   });
 
@@ -151,6 +151,7 @@ describe('MEI-316 repair-pr repairs what the change caused, in bounded cycles', 
     assert.match(base, /only when a finding is `conflict` or `update-required`: run `node <skill-dir>\/scripts\/merge-base\.mjs merge --checkout <checkout> --snapshot <snapshot>`/, 'F3: no merge for an optional update');
     assert.match(step('1. Diagnose'), /recorded `localRepair`[^.]*safe too/, 'F6: a later cycle builds on the kept-local commit');
     assert.match(step('5. Push'), /`withheld` with the reason and `--head <local head>`/, 'F7');
+    assert.match(step('1. Diagnose'), /nothing to repair \(no finding caused by the change, no conflict and no\s+required update\)/, 'F19: a conflict alone is repaired, not declined');
     assert.match(step('1. Diagnose'), /`optional-update`[^.]*no change/);
     assert.match(base, /keep both independent additions/);
     assert.match(base, /regenerate a derived file/);
@@ -169,6 +170,9 @@ describe('MEI-316 repair-pr repairs what the change caused, in bounded cycles', 
     assert.match(verify, /gate\.mjs --head <sha> --verification <verification> --ledger <ledger> --checks <checks>/);
     assert.match(verify, /`fail`: keep the repair local/);
     assert.match(verify, /never enters the review ledger/);
+    assert.match(verify, /handoff\.mjs compose[\s\S]*handoff\.mjs resolve[\s\S]*`participants`/, 'F2, F20: a linked set is verified and reviewed through one handoff');
+    assert.match(verify, /`origin\/<base>`/, 'F24: the fetched base, never a stale local branch');
+    assert.match(verify, /a rerun verification also reruns the review/, 'F14');
   });
 
   test('AC11, AC14, AC16: open-pr refreshes the original PR at the expected head and deadline, refreshes the visual and keeps the review status', () => {

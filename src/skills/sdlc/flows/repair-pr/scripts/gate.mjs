@@ -7,13 +7,13 @@
 // mapped feature or contract failed or went unexercised, and the review ledger is `accepted`. Every head
 // needs its own checks report, and several heads need an integrated verification that names each one. The
 // ledger carries no stamp of its own: `review-change` refuses a verification stamped for another commit,
-// so an accepted ledger is bound to the head through the verification it reviewed, and the flow writes
-// both fresh in the cycle's folder. It reads only the files named and writes nothing.
+// so an accepted ledger is bound to the head through the verification it reviewed, and must not be older
+// than that verification. It reads only the files named and writes nothing.
 //
 // Exit 0 prints {status: pass, heads}; exit 1 prints {status: stale | fail, heads, stale, failures, gaps};
 // exit 2 is a usage error.
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -120,6 +120,8 @@ export function gate({ heads, verification, ledger, checks = [], coverage }) {
     failures.push(...found.failures);
     gaps.push(...found.gaps);
   }
+  // The ledger speaks for the verification it reviewed: a verification rerun after it leaves it stale.
+  if (statSync(ledger).mtimeMs < statSync(verification).mtimeMs) stale.push('ledger: written before the verification it should have reviewed: rerun the review');
   const outcome = ledgerOutcome(read(ledger));
   if (outcome === null) failures.push('review ledger has no Outcome line');
   else if (outcome !== 'accepted') failures.push(`review ledger outcome: ${outcome}`);

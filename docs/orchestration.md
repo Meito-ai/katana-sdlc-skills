@@ -264,7 +264,7 @@ A run lasts 30 minutes from first publication, or from a fresh request, and allo
 for the work item. Observation uses no cycle. Pass `--now` to drive its clock from a runner.
 
 - `start` makes the session the writer, or joins as an observer while another session's writer
-  lease (three minutes since its last call) holds. Once that lease lapses, the next session resumes
+  lease (three minutes since its last call, fifteen while a repair cycle is active) holds. Once that lease lapses, the next session resumes
   the run with its deadline, used cycles and retired PRs. After a run ends, only an explicit request
   starts a fresh, numbered run; an automatic handoff never does.
 - `observe` takes one `{url, verdict, snapshot}` row per watched PR from `assess-pr` and the snapshot.
