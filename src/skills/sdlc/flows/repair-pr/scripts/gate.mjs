@@ -4,8 +4,11 @@
 // commits about to be pushed and show nothing failing or missing. Every scripted check report and the
 // verification report carry the head they ran on (`Commit:`, or an integrated run's `## Participants`
 // revisions), the checks passed and left no changes, a configured mutation run completed, no criterion,
-// mapped feature or contract failed or went unexercised, and the review ledger is `accepted`. It reads
-// only the files named and writes nothing.
+// mapped feature or contract failed or went unexercised, and the review ledger is `accepted`. Every head
+// needs its own checks report, and several heads need an integrated verification that names each one. The
+// ledger carries no stamp of its own: `review-change` refuses a verification stamped for another commit,
+// so an accepted ledger is bound to the head through the verification it reviewed, and the flow writes
+// both fresh in the cycle's folder. It reads only the files named and writes nothing.
 //
 // Exit 0 prints {status: pass, heads}; exit 1 prints {status: stale | fail, heads, stale, failures, gaps};
 // exit 2 is a usage error.
@@ -15,7 +18,7 @@ import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
-const USAGE = 'usage: gate.mjs --head <sha> | --head <repo>=<sha>... --verification <report> --ledger <ledger> [--checks <report>]... [--coverage <report>]';
+const USAGE = 'usage: gate.mjs --head <sha> | --head <repo>=<sha>... --verification <report> --ledger <ledger> --checks <report>... [--coverage <report>]';
 const FULL_SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i;
 
 const sections = (markdown) => markdown.replaceAll('\r\n', '\n').split(/^## /m);
@@ -40,10 +43,11 @@ export function parseHeads(values) {
 }
 
 /** What a report's stamp disagrees with: its `Commit:` line, or an integrated run's participant revisions. */
-export function staleness(name, markdown, heads) {
+export function staleness(name, markdown, heads, { integrated = true } = {}) {
   const commit = /^Commit:[ \t]*(\S+)/m.exec(markdown)?.[1]?.toLowerCase();
   if (!commit) return [`${name}: no Commit line`];
   const participants = tableRows(section(markdown, 'Participants')).slice(1);
+  if (integrated && heads.length > 1 && participants.length === 0) return [`${name}: one commit stamp cannot speak for ${heads.length} heads: run it integrated`];
   if (participants.length > 0 && heads.some((head) => head.repo)) {
     return heads.flatMap(({ repo, sha }) => {
       const row = participants.find(([participant]) => participant.replaceAll('`', '') === repo);
@@ -84,6 +88,13 @@ export function reportFindings(markdown) {
   return { failures, gaps };
 }
 
+/** Whether a verification report exercised anything: an evidence table with at least one row. */
+export function exercised(markdown) {
+  const evidence = section(markdown, 'Evidence');
+  if (!evidence || /^Evidence:[ \t]*off[ \t]*$/m.test(evidence)) return false;
+  return tableRows(evidence).slice(1).some((cells) => cells.length === 3);
+}
+
 /** The ledger's outcome, from the line before its first finding. */
 export function ledgerOutcome(markdown) {
   const text = markdown.replaceAll('\r\n', '\n');
@@ -94,13 +105,17 @@ export function ledgerOutcome(markdown) {
 
 export function gate({ heads, verification, ledger, checks = [], coverage }) {
   const read = (path) => readFileSync(path, 'utf8');
-  const stamped = [['verification', verification], ...checks.map((path) => [`checks ${path}`, path]), ...(coverage ? [['coverage', coverage]] : [])];
+  const checkStamps = checks.map((path) => /^Commit:[ \t]*(\S+)/m.exec(read(path))?.[1]?.toLowerCase());
+  const unchecked = heads.filter((head) => !checkStamps.includes(head.sha)).map((head) => `${head.repo ? `${head.repo}: ` : ''}no checks report for ${head.sha}`);
+  // A checks report speaks for its own repo's head; the verification must speak for every head.
+  const stamped = [['verification', verification, true], ...checks.map((path) => [`checks ${path}`, path, false]), ...(coverage ? [['coverage', coverage, false]] : [])];
   const stale = [];
   const failures = [];
-  const gaps = [];
-  for (const [name, path] of stamped) {
+  const gaps = [...unchecked];
+  if (!exercised(read(verification))) gaps.push('verification exercised nothing: Evidence is off or has no rows');
+  for (const [name, path, integrated] of stamped) {
     const markdown = read(path);
-    stale.push(...staleness(name, markdown, heads));
+    stale.push(...staleness(name, markdown, heads, { integrated }));
     const found = reportFindings(markdown);
     failures.push(...found.failures);
     gaps.push(...found.gaps);

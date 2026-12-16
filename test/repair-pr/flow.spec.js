@@ -142,13 +142,15 @@ describe('MEI-316 repair-pr repairs what the change caused, in bounded cycles', 
 
   test('AC3, AC4: change-caused findings are batched by owning repository; anything else is declined, leaving code and check policy alone', () => {
     assert.match(step('1. Diagnose'), /by the repository that owns/);
-    assert.match(step('1. Diagnose'), /External, unrelated or unclear[^.]*monitor\.mjs decline/);
+    assert.match(step('1. Diagnose'), /External, unrelated or unclear[\s\S]*When none of a PR's findings is caused by the change[^.]*monitor\.mjs decline/, 'F4: one external finding never blocks a change-caused fix on the same PR');
     assert.match(cycle, /never[^.]*change check configuration or unrelated code/i);
   });
 
   test('AC5-AC8: the actual base merges into the feature branch only when required; mechanical results keep both sides; anything else is abandoned', () => {
     const base = step('3. Repair each repository');
-    assert.match(base, /merge-base\.mjs merge --checkout <checkout> --snapshot <snapshot>/);
+    assert.match(base, /only when a finding is `conflict` or `update-required`: run `node <skill-dir>\/scripts\/merge-base\.mjs merge --checkout <checkout> --snapshot <snapshot>`/, 'F3: no merge for an optional update');
+    assert.match(step('1. Diagnose'), /recorded `localRepair`[^.]*safe too/, 'F6: a later cycle builds on the kept-local commit');
+    assert.match(step('5. Push'), /`withheld` with the reason and `--head <local head>`/, 'F7');
     assert.match(step('1. Diagnose'), /`optional-update`[^.]*no change/);
     assert.match(base, /keep both independent additions/);
     assert.match(base, /regenerate a derived file/);
@@ -161,7 +163,8 @@ describe('MEI-316 repair-pr repairs what the change caused, in bounded cycles', 
     const verify = step('4. Verify independently');
     assert.match(verify, /`verify-change`/);
     assert.match(verify, /fresh-context verifier/);
-    assert.match(verify, /`review-change`[^.]*`since`/);
+    assert.match(verify, /`verify-change` with `mode=e2e-only`[\s\S]*?`evidence=<run>\/repair-<n>\/evidence\/`/, 'F1: e2e-only gets its evidence folder');
+    assert.match(verify, /`review-change` with `base`[\s\S]*?a full review of the PR at its new head/, 'F2: a full review, needing no prior ledger');
     assert.match(verify, /integrated\s+scenarios/);
     assert.match(verify, /gate\.mjs --head <sha> --verification <verification> --ledger <ledger> --checks <checks>/);
     assert.match(verify, /`fail`: keep the repair local/);

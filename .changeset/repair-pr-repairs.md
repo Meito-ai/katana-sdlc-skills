@@ -1,5 +1,5 @@
 ---
-"katana-sdlc-skills": patch
+"katana-sdlc-skills": minor
 ---
 
 - `repair-pr` now repairs a published PR instead of only reporting on it. A failing check or a current bot finding that the change caused, a conflict, or a required base update gets one of the run's three repair cycles. The cycle is reserved before any edit and covers every linked PR the attempt changes. A cause outside the change is reported with its evidence and uses no cycle; unrelated code and check configuration stay as they are.

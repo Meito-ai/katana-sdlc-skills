@@ -304,7 +304,52 @@ describe('MEI-316 repair cycles in the monitoring helper', () => {
     const moved = observe(run, 4, [{ url: SHOP, head: OUTSIDE, verdict: 'stopped' }, { url: CART, head: CART_HEAD, verdict: 'repair' }]);
     assert.equal(member(moved, CART).status, 'paused');
     assert.match(member(moved, CART).reason, /rests on/);
-    assert.equal(monitor('check-write', run, { now: at(4.1), args: ['--url', CART] }).json.status, 'withheld');
+    const refused = monitor('check-write', run, { now: at(4.1), args: ['--url', CART] });
+    assert.equal(refused.code, 1, 'no write to a paused PR');
+    assert.deepEqual(member(moved, CART).dependsOn, [{ url: SHOP, revision: SHOP_HEAD }]);
+  });
+
+  test('AC12 (F5): a cycle whose PRs all merged, closed or paused closes itself, so the open siblings go on to verify', (t) => {
+    const run = started(t, { ...linked, verifiedTogether: false, members: [{ ...linked.members[0], restsOn: [] }, { ...linked.members[1], restsOn: [] }] });
+    observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }, { url: CART, head: CART_HEAD, verdict: 'clean' }]);
+    monitor('reserve-cycle', run, { now: at(3), args: ['--reason', 'F1', '--url', SHOP] });
+    const merged = observe(run, 4, [{ url: SHOP, head: SHOP_HEAD, verdict: 'stopped', state: 'merged' }, { url: CART, head: CART_HEAD, verdict: 'clean' }]);
+    assert.equal(merged.activeCycle, null);
+    assert.equal(merged.next.action, 'final-assessment', 'cart\'s quiet period starts');
+    observe(run, 6, [{ url: CART, head: CART_HEAD, verdict: 'clean' }]);
+    const report = monitor('handoff', run, { now: at(6.1) }).json;
+    assert.equal(member(report, CART).outcome, 'verified');
+    assert.equal(member(report, SHOP).attempts[0].outcome, 'stopped', 'nothing was pushed, so the attempt is not reported as pushed');
+  });
+
+  test('F16: a cycle cannot close as pushed when it recorded no push', (t) => {
+    const run = started(t);
+    observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }, { url: CART, head: CART_HEAD, verdict: 'clean' }]);
+    monitor('reserve-cycle', run, { now: at(3), args: ['--reason', 'F1', '--url', SHOP, '--url', CART] });
+    observe(run, 4, [{ url: SHOP, head: OUTSIDE, verdict: 'stopped' }, { url: CART, head: CART_HEAD, verdict: 'clean' }]);
+    const refused = monitor('close-cycle', run, { now: at(4.1), args: ['--outcome', 'pushed', '--reason', 'done'] });
+    assert.equal(refused.code, 1);
+  });
+
+  test('F11: the writer holds the run through a long repair step; the short lease applies again once the cycle closes', (t) => {
+    const run = started(t, { ...linked, members: [linked.members[0]] });
+    observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }]);
+    monitor('reserve-cycle', run, { now: at(3), args: ['--reason', 'F1', '--url', SHOP] });
+    assert.equal(monitor('start', run, { now: at(12), session: 's2', input: linked, args: ['--origin', 'handoff'] }).json.role, 'observer', 'a second session cannot take the run during the build');
+    observe(run, 14, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair' }]);
+    assert.equal(monitor('check-write', run, { now: at(14.2), args: ['--url', SHOP] }).code, 0, 'eleven minutes into the cycle, the writer still holds the run');
+    monitor('close-cycle', run, { now: at(15), args: ['--outcome', 'kept-local', '--reason', 'checks fail'] });
+    assert.equal(monitor('start', run, { now: at(18.5), session: 's2', input: linked, args: ['--origin', 'handoff'] }).json.role, 'writer');
+  });
+
+  test('F17: an observation that confirms no head does not count as fresh for a write', (t) => {
+    const run = started(t, { ...linked, members: [linked.members[0]] });
+    observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }]);
+    monitor('reserve-cycle', run, { now: at(3), args: ['--reason', 'F1', '--url', SHOP] });
+    observe(run, 5, [{ url: SHOP, verdict: 'unavailable', reason: 'HTTP 502' }]);
+    const refused = monitor('check-write', run, { now: at(5.1), args: ['--url', SHOP] });
+    assert.equal(refused.json.status, 'withheld');
+    assert.match(refused.json.reason, /observe it again first/);
   });
 
   test('AC16: a stopped repair leaves each PR\'s review status as last observed', (t) => {
@@ -342,7 +387,7 @@ const verificationReport = ({ commit = HEAD, checks = 'pass', evidence = [['AC1'
 
 const ledgerFile = (outcome = 'accepted') => `# Review ledger\n\n<!-- katana:review-ledger:v1 -->\n\nOutcome: ${outcome}\n`;
 
-function gate(t, { verification = verificationReport(), ledger = ledgerFile(), checks, coverage, heads = [HEAD] } = {}) {
+function gate(t, { verification = verificationReport(), ledger = ledgerFile(), checks = [verificationReport()], coverage, heads = [HEAD] } = {}) {
   const dir = tempDir(t);
   const write = (name, text) => {
     const path = join(dir, name);
@@ -350,15 +395,15 @@ function gate(t, { verification = verificationReport(), ledger = ledgerFile(), c
     return path;
   };
   const args = [...heads.flatMap((head) => ['--head', head]), '--verification', write('verification.md', verification), '--ledger', write('ledger.md', ledger)];
-  if (checks) args.push('--checks', write('checks.md', checks));
+  checks.forEach((text, k) => args.push('--checks', write(`checks-${k}.md`, text)));
   if (coverage) args.push('--coverage', write('coverage.md', coverage));
   return script('gate.mjs', args);
 }
 
 describe('MEI-316 the gate before a repair push (AC9, AC10)', () => {
   test('reports stamped for the head, passing checks, full evidence and an accepted review let the push go', (t) => {
-    const result = gate(t, { checks: verificationReport() });
-    assert.equal(result.code, 0, result.stderr);
+    const result = gate(t);
+    assert.equal(result.code, 0, result.stderr || JSON.stringify(result.json));
     assert.equal(result.json.status, 'pass');
   });
 
@@ -370,7 +415,7 @@ describe('MEI-316 the gate before a repair push (AC9, AC10)', () => {
   });
 
   test('a failing check, a failing criterion, a failed contract or a review that is not accepted keeps the repair local', (t) => {
-    assert.match(gate(t, { checks: verificationReport({ checks: 'fail' }) }).json.failures.join(), /check failed: `npm test` \(exit 1\)/);
+    assert.match(gate(t, { checks: [verificationReport({ checks: 'fail' })] }).json.failures.join(), /check failed: `npm test` \(exit 1\)/);
     assert.match(gate(t, { verification: verificationReport({ evidence: [['AC1', 'fail', 'total is 10.01']] }) }).json.failures.join(), /AC1: total is 10.01/);
     const coverage = `Commit: ${HEAD}\n\n## Cross-repo\n| Contract | Result | Where |\n|---|---|---|\n| cart API | fail | shape changed |\n`;
     assert.match(gate(t, { coverage }).json.failures.join(), /contract failed: cart API/);
@@ -387,13 +432,30 @@ describe('MEI-316 the gate before a repair push (AC9, AC10)', () => {
   });
 
   test('an integrated run is checked repo by repo against the heads of the linked set', (t) => {
-    const heads = [`shop=${HEAD}`, `cart=${'3'.repeat(40)}`];
-    const fresh = verificationReport({ participants: [['shop', HEAD], ['cart', '3'.repeat(40)]] });
-    assert.equal(gate(t, { verification: fresh, heads }).json.status, 'pass');
+    const CART_SHA = '3'.repeat(40);
+    const heads = [`shop=${HEAD}`, `cart=${CART_SHA}`];
+    const checks = [verificationReport(), verificationReport({ commit: CART_SHA })];
+    const fresh = verificationReport({ participants: [['shop', HEAD], ['cart', CART_SHA]] });
+    assert.equal(gate(t, { verification: fresh, heads, checks }).json.status, 'pass');
     const stale = verificationReport({ participants: [['shop', HEAD], ['cart', OLD]] });
-    const result = gate(t, { verification: stale, heads });
+    const result = gate(t, { verification: stale, heads, checks });
     assert.equal(result.json.status, 'stale');
     assert.match(result.json.stale.join(), /cart was tested at/);
+    const single = gate(t, { verification: verificationReport(), heads, checks });
+    assert.equal(single.json.status, 'stale', 'one commit stamp cannot speak for two heads');
+    const unchecked = gate(t, { verification: fresh, heads, checks: [verificationReport()] });
+    assert.equal(unchecked.json.status, 'fail');
+    assert.match(unchecked.json.gaps.join(), new RegExp(`cart: no checks report for ${CART_SHA}`));
+  });
+
+  test('F12, F13: no checks report, or a verification that exercised nothing, keeps the repair local', (t) => {
+    const unchecked = gate(t, { checks: [] });
+    assert.equal(unchecked.json.status, 'fail');
+    assert.match(unchecked.json.gaps.join(), /no checks report/);
+    const off = verificationReport({ evidence: [] }).replace('Evidence: e', 'Evidence: off');
+    const result = gate(t, { verification: off });
+    assert.equal(result.json.status, 'fail');
+    assert.match(result.json.gaps.join(), /exercised nothing/);
   });
 });
 
@@ -544,8 +606,35 @@ describe('MEI-316 merging the actual base into the feature branch (AC5-AC8)', ()
   test('the merge\'s starting point is kept in the git dir, outside the working tree', (t) => {
     const { work, snapshot } = repos(t, { feature: { 'src/routes.txt': 'a\n' }, base: { 'src/routes.txt': 'b\n' } });
     mergeBase('merge', work, snapshot);
-    assert.ok(existsSync(join(work, '.git', 'katana', 'merge-base.json')));
+    const state = join(work, '.git', 'katana', 'feat-latency', 'merge-base.json');
+    assert.ok(existsSync(state), 'in the branch\'s run folder, which branch-shutdown removes');
     mergeBase('abandon', work);
-    assert.ok(!existsSync(join(work, '.git', 'katana', 'merge-base.json')));
+    assert.ok(!existsSync(state));
+  });
+
+  test('F15: an ignored local file the base starts tracking is never overwritten', (t) => {
+    const { work, head, snapshot } = repos(t, { feature: { '.gitignore': '.env\n' }, base: { '.env': 'SHARED=1\n' } });
+    writeFileSync(join(work, '.env'), 'SECRET=local-only\n');
+    const result = mergeBase('merge', work, snapshot);
+    assert.equal(result.code, 1);
+    assert.equal(result.json.status, 'dirty');
+    assert.deepEqual(result.json.paths, ['.env']);
+    assert.equal(readFileSync(join(work, '.env'), 'utf8'), 'SECRET=local-only\n');
+    assert.equal(gitIn(work, 'rev-parse', 'HEAD'), head);
+  });
+
+  test('F18: a merge someone else started is neither abandoned nor joined', (t) => {
+    const { work, snapshot } = repos(t, { feature: { 'src/routes.txt': 'a\n' }, base: { 'src/routes.txt': 'b\n' } });
+    gitIn(work, 'fetch', '-q', 'origin', 'main');
+    spawnSync('git', ['-C', work, 'merge', '--no-edit', 'FETCH_HEAD'], { encoding: 'utf8' });
+    writeFileSync(join(work, 'src/routes.txt'), 'a\nb\n');
+    gitIn(work, 'add', 'src/routes.txt');
+    const abandoned = mergeBase('abandon', work);
+    assert.equal(abandoned.code, 1);
+    assert.equal(abandoned.json.status, 'nothing-to-abandon');
+    assert.equal(readFileSync(join(work, 'src/routes.txt'), 'utf8'), 'a\nb\n', 'the staged resolution stays');
+    const merged = mergeBase('merge', work, snapshot);
+    assert.equal(merged.json.status, 'merge-in-progress');
+    assert.match(merged.json.reason, /did not start/);
   });
 });

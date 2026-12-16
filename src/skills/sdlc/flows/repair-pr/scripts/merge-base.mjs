@@ -5,11 +5,12 @@
 // A clean merge commits at once; a conflict stays in progress for the flow to resolve mechanically, then
 // `conclude` commits it after checking every path is resolved, or `abandon` aborts it and confirms the
 // branch is back where it was. Nothing here pushes. The merge's starting point is kept in the checkout's
-// own git dir (`<git-dir>/katana/merge-base.json`), outside the working tree.
+// branch's run folder (`<git-dir>/katana/<branch>/merge-base.json`), outside the working tree, and
+// `abandon` aborts only a merge this script started.
 //
 // Every command prints one JSON object. Exit 0: `up-to-date`, `merged`, `conflict` or `abandoned`.
 // Exit 1: a refusal (`forbidden`, `dirty`, `wrong-branch`, `diverged`, `merge-in-progress`, `unresolved`,
-// `markers`, `unstaged`, `nothing-to-abandon`, `unclean`, `failed`). Exit 2: a usage error.
+// `markers`, `unstaged`, `nothing-to-conclude`, `nothing-to-abandon`, `unclean`, `failed`). Exit 2: a usage error.
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -43,7 +44,10 @@ function git(cwd, args, { allowFail = false } = {}) {
 const lines = (text) => text.split('\n').map((line) => line.trim()).filter(Boolean);
 /** Porcelain status lines, whose leading status columns a trim would eat. */
 const statusLines = (cwd, args = []) => git(cwd, ['status', '--porcelain', ...args]).raw.split('\n').filter((line) => line.length > 3);
-const statePath = (cwd) => join(git(cwd, ['rev-parse', '--path-format=absolute', '--git-dir']).out, 'katana', 'merge-base.json');
+function statePath(cwd) {
+  const branch = git(cwd, ['symbolic-ref', '--short', 'HEAD'], { allowFail: true }).out || 'detached';
+  return join(git(cwd, ['rev-parse', '--path-format=absolute', '--git-dir']).out, 'katana', branch, 'merge-base.json');
+}
 const merging = (cwd) => git(cwd, ['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { allowFail: true }).ok;
 
 /** Paths that differ from HEAD or are untracked: the local work a merge must never touch. */
@@ -87,7 +91,12 @@ function merge({ checkout, snapshot: snapshotPath, remote }) {
 
   const current = git(checkout, ['symbolic-ref', '--short', 'HEAD'], { allowFail: true });
   if (!current.ok || current.out !== branch) throw new Refusal('wrong-branch', `${checkout} is not on ${branch}`, { branch: current.out || null });
-  if (merging(checkout)) throw new Refusal('merge-in-progress', 'a merge is already in progress: conclude or abandon it first');
+  if (merging(checkout)) {
+    const ours = readState(checkout);
+    throw new Refusal('merge-in-progress', ours
+      ? 'this script\'s merge of the base is still in progress: conclude or abandon it first'
+      : 'a merge this script did not start is in progress: leave it to whoever started it');
+  }
   const dirty = localChanges(checkout);
   if (dirty.length > 0) throw new Refusal('dirty', 'the checkout has local changes a merge could mix in or overwrite', { paths: dirty });
   const before = git(checkout, ['rev-parse', 'HEAD']).out;
@@ -100,6 +109,12 @@ function merge({ checkout, snapshot: snapshotPath, remote }) {
   const baseSha = git(checkout, ['rev-parse', `refs/remotes/${ref}`]).out;
   if (git(checkout, ['merge-base', '--is-ancestor', baseSha, 'HEAD'], { allowFail: true }).ok) {
     return { status: 'up-to-date', base, baseSha, head: before };
+  }
+  // An ignored local file (a .env, a build output) that the base starts tracking would be overwritten.
+  const ignored = new Set(lines(git(checkout, ['ls-files', '--others', '--ignored', '--exclude-standard']).out));
+  const incoming = lines(git(checkout, ['diff', '--name-only', '--diff-filter=A', before, baseSha]).out).filter((path) => ignored.has(path));
+  if (incoming.length > 0) {
+    throw new Refusal('dirty', 'the base starts tracking paths that exist here as ignored local files, which the merge would overwrite', { paths: incoming });
   }
 
   const state = statePath(checkout);
@@ -154,6 +169,7 @@ function abandon({ checkout }) {
     if (state) rmSync(state.path, { force: true });
     throw new Refusal('nothing-to-abandon', 'no merge is in progress here', { head: git(checkout, ['rev-parse', 'HEAD']).out });
   }
+  if (!state) throw new Refusal('nothing-to-abandon', 'the merge in progress is not one this script started: it is left as it is');
   git(checkout, ['merge', '--abort']);
   const head = git(checkout, ['rev-parse', 'HEAD']).out;
   const left = localChanges(checkout);

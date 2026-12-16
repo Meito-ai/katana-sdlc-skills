@@ -385,7 +385,8 @@ describe('repair-pr monitoring helper: resuming, joining and fresh budgets (AC9,
     pass(t, run, 3, [{ url: SHOP, head: SHOP_HEAD, verdict: 'pending' }, { url: CART, head: CART_HEAD, state: 'merged', verdict: 'stopped' }]);
 
     // s1 stops beating; after its lease a new session takes the same run over.
-    const resumed = monitor('start', run, { now: at(10), session: 's2', input: { members: [{ url: SHOP, verified: PUSHED }] }, args: ['--origin', 'explicit'] });
+    // A cycle is active, so its writer's lease is the longer one.
+    const resumed = monitor('start', run, { now: at(19), session: 's2', input: { members: [{ url: SHOP, verified: PUSHED }] }, args: ['--origin', 'explicit'] });
     assert.equal(resumed.code, 0, resumed.stderr);
     assert.equal(resumed.json.entry, 'resumed');
     assert.equal(resumed.json.role, 'writer');
@@ -395,7 +396,7 @@ describe('repair-pr monitoring helper: resuming, joining and fresh budgets (AC9,
     assert.equal(row(resumed.json, CART).status, 'merged', 'a retired PR is not taken up again');
     assert.equal(row(resumed.json, SHOP).expected, SHOP_HEAD, 'the recorded progress governs, not the new request');
 
-    const stale = monitor('observe', run, { now: at(11), session: 's1', input: [{ url: SHOP, verdict: 'clean', head: SHOP_HEAD }] });
+    const stale = monitor('observe', run, { now: at(20), session: 's1', input: [{ url: SHOP, verdict: 'clean', head: SHOP_HEAD }] });
     assert.equal(stale.code, 1);
     assert.equal(stale.json.status, 'not-writer', 'the interrupted session writes nothing more');
   });
