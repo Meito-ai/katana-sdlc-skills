@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
 import { REPO_ROOT } from '../helpers/skills.js';
-import { main, parseCliArgs, selectScenariosForChangedFiles } from '../../eval/cli.js';
+import { main, parseCliArgs, resolveMergeBase, selectScenariosForChangedFiles } from '../../eval/cli.js';
 import { buildClaudeArgs, createClaudeRunner, createCommandRunner, parseClaudeJsonOutput, runEvalSuite } from '../../eval/runner.js';
 import { SCENARIOS } from '../../eval/scenarios.js';
 import { initTempGitRepo } from '../../eval/workspace.js';
@@ -353,6 +353,38 @@ describe('MEI-320: build-tier runs and deferred regressions', () => {
     const plan = capture();
     await main(['--changed-since', baseSha, '--plan'], { repoRoot: repoDir, stdout: plan.stdout, stderr: () => {} });
     assert.match(plan.out, /^- verify-change\/\S+ — shared dependency changed \(test\/helpers\/verification-fixture\.js/m);
+  });
+});
+
+// Changed files come from `git diff <ref>...HEAD` (the merge-base); base reads use the same point, so
+// a change made on <ref> after the branch point never reads as a branch edit.
+describe('MEI-320: base reads use the merge-base', () => {
+  test('a dependency bump on the base after the branch point does not count against a version-only branch bump', async (t) => {
+    const repoDir = mkdtempSync(join(tmpdir(), 'katana-eval-merge-base-'));
+    t.after(() => rmSync(repoDir, { recursive: true, force: true }));
+    const manifest = (version, dep) => `${JSON.stringify({ name: 'x', version, dependencies: { dep } }, null, 2)}\n`;
+    const [branchPoint] = initTempGitRepo(repoDir, [{ message: 'base', files: { 'package.json': manifest('1.0.0', '1.0.0') } }]);
+    const git = (...args) => execFileSync('git', args, { cwd: repoDir, encoding: 'utf8' }).trim();
+    git('checkout', '-q', '-b', 'feature');
+    writeFileSync(join(repoDir, 'package.json'), manifest('1.1.0', '1.0.0'));
+    git('commit', '-qam', 'bump the version only');
+    git('checkout', '-q', 'main');
+    writeFileSync(join(repoDir, 'package.json'), manifest('1.0.0', '2.0.0'));
+    git('commit', '-qam', 'bump a dependency on main');
+    git('checkout', '-q', 'feature');
+    assert.equal(resolveMergeBase(repoDir, 'main'), branchPoint);
+
+    let out = '';
+    const code = await main(['--changed-since', 'main', '--plan', '--json'], {
+      repoRoot: repoDir,
+      stdout: (chunk) => {
+        out += chunk;
+      },
+      stderr: () => {},
+    });
+    assert.equal(code, 0);
+    const report = JSON.parse(out);
+    assert.equal(report.skipped, true, 'a version-only bump on the branch selects nothing');
   });
 });
 

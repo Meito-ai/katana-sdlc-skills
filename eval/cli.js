@@ -229,6 +229,23 @@ export function getChangedFilesSince(repoRoot, ref) {
   return [...new Set(lines.map((line) => line.trim().replaceAll('\\', '/')).filter(Boolean))];
 }
 
+/**
+ * The merge-base of `ref` and HEAD: the point `getChangedFilesSince` diffs from, so base reads (the
+ * scenario registry, the lockfile, manifests) skip what changed on `ref` after the branch point.
+ * Falls back to `ref` when the two share no history.
+ */
+export function resolveMergeBase(repoRoot, ref) {
+  try {
+    return execFileSync('git', ['merge-base', ref, 'HEAD'], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim();
+  } catch {
+    return ref;
+  }
+}
+
 /** Dependency-aware changed-file selector returning the matching scenarios array. */
 export function selectScenariosForChangedFiles(scenarios, changedFiles, opts = {}) {
   return selectWithReasons(scenarios, changedFiles, opts).selected.map((entry) => entry.scenario);
@@ -368,11 +385,12 @@ export async function main(
       stderr(`${error.message}\n`);
       return 1;
     }
+    const baseRef = resolveMergeBase(repoRoot, options.changedSince);
     const scenarioFileChanged = changedFiles.some(isScenarioDefinitionFile);
-    const baseScenarios = scenarioFileChanged ? await loadScenariosAt(repoRoot, options.changedSince) : undefined;
+    const baseScenarios = scenarioFileChanged ? await loadScenariosAt(repoRoot, baseRef) : undefined;
     const analysis = selectWithReasons(pool, changedFiles, {
       repoRoot,
-      baseRef: options.changedSince,
+      baseRef,
       suite: options.suite,
       baseScenarios: baseScenarios ?? undefined,
     });
