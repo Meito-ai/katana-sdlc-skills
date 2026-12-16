@@ -11,7 +11,7 @@ Write one backlog item at `level`:
   a `reproduction` (bug), or one approved `slice`.
 - **`epic`**: multi-session work as card + PRD ([templates.md](templates.md)); read [epic.md](epic.md).
 
-Write criteria/requirements in [EARS](ears.md). Ground every statement in an input; mark gaps with
+Write criteria/requirements in [EARS](ears.md), including its recovery walk. Ground every statement in an input; mark gaps with
 placeholders (`[add bound]`, `[add baseline]`, …). Caller publishes.
 
 ## Inputs
