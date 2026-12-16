@@ -1,5 +1,53 @@
 # katana-sdlc-skills
 
+## 0.18.0
+
+### Minor Changes
+
+- [#128](https://github.com/Meito-ai/katana-sdlc-skills/pull/128) - `implement-issue` now runs from design approval to an open PR without asking you about implementation choices; only a change of repository scope still comes back to you. You decide at the spec and design gates; the PR is where you validate the result.
+  
+  - `address-findings` no longer escalates a decision-needed finding. It decides the choice by the nearest settled criterion, ADR, standard or prior art, fixes or answers the finding, and records `F<n>: <question> -> <choice>, per <rule> (implementer)` in its reason. The ledger script accepts that as settled. Only a fix it cannot make is escalated. If you call `address-findings` from your own orchestrator, expect decided findings where you used to get escalations.
+  - A `build-issue` `decision needed` is decided the same way, and `build-issue` records the answer as a `Decided: <question> -> <answer> (implementer)` commit trailer. An implementer answer never replaces one a person gave: a build that cannot follow an approved decision stops instead.
+  - `open-pr` lists every implementer decision with the settled decisions and the rule it followed. They are facts of the change, not questions.
+  - `review-change` marks a finding `Decision needed: no` when its fix follows by direct analogy from a criterion, accepted ADR or standard, and names that rule.
+  - `draft-spec` lists every entry path of a failure-case (EARS *Unwanted*) criterion, such as setup, reconfigure, refresh, retry or resume. It covers each path or puts it under Out of scope, so a gap becomes a question at the spec gate.
+  - `(implementer)` is a new answerer in `decisions`. The go-ahead rules in `check-ready`, `bug-intake` and `draft-spec` still reject it, as they reject any agent.
+
+- [#125](https://github.com/Meito-ai/katana-sdlc-skills/pull/125) - `issue-tracker` gains a `Board:` line and checks each item's own workflow before moving it:
+  
+  - **GitHub board moves now need `Board: <owner>/<number>`**, which names the Project the moves use, apart from where items are filed. Run `/setup-katana-skills tracker` to set it; without it, GitHub moves are skipped and reported. An issue from outside the `Backlog:` repo moves only when it is already on that Project.
+  - Every adapter's **Move an item** checks the item's own workflow (its team, project or board). An item filed outside the default project still moves when its workflow has the state. Otherwise the move is skipped and reported, and the tracker lines stay unchanged.
+  - `States: none` records a deliberate labels-only choice: flows set labels and move nothing.
+
+### Patch Changes
+
+- [#127](https://github.com/Meito-ai/katana-sdlc-skills/pull/127) - `setup-katana-skills` now connects a custom tracker by discovery instead of a written description:
+  
+  - Choose **Other** and connect the tracker's MCP server, point setup at its HTTP API documentation and base URL, or both. Setup reads the tools and documentation first and asks only about what they leave open.
+  - A compatibility report maps all 12 tracker operations to native support, a fallback, missing, or documented but untested. When a required operation is missing, setup explains the gap and offers to save an inactive draft, and your current settings stay.
+  - Setup previews the generated Markdown adapter and its path (for example `docs/agents/trackers/orbit.md`) before writing it. Credentials are referenced by source name only.
+  - **Refresh adapter** rediscovers the tracker and shows a diff that keeps your manual edits and lists conflicts. A refresh that finds a required operation missing is refused, and the current adapter stays.
+  
+  `issue-tracker` documents the custom adapter format, including connections, credential sources and each operation's connection, in its new `custom.md`.
+
+- [#129](https://github.com/Meito-ai/katana-sdlc-skills/pull/129) - - `draft-spec` adds a placeholder only for an unsettled entry path into a situation a criterion already covers. A failure case no input raises, such as an empty result or an unrecognised value, becomes a recommendation in `Report:` instead of a placeholder criterion, so a fully decided issue no longer drafts as unready. An issue's `## WSJF` heading stays empty for the caller to score, never `[add WSJF]`.
+  - `check-ready` keeps its spec review reasons inside the `Spec review:` parentheses and ends with the result line.
+  - `maintain-verification-map` runs `verify-change` in full for the live pass and the recheck: its plan, every case, then `confirm`. A case that fails on the pack's steps is driven again with the current source's steps, and passing only then makes it drift rather than a suspected regression. The report keeps the template's lines, including the filtered `Scope:` line and `path:line` source references.
+
+- [#125](https://github.com/Meito-ai/katana-sdlc-skills/pull/125) - `setup-katana-skills` can now change tracker settings without reinstalling anything:
+  
+  - Run `/setup-katana-skills tracker`, or ask during setup to change tracker settings. Focused mode skips skill selection and installation. It lets you keep, change or remove the tracker, change the team, project or board, edit state mappings or WSJF scope, move the settings between the committed block and a local file, refresh a custom adapter, or verify access. Every change is previewed first and nothing is written until you confirm.
+  - Full setup now shows the current tracker settings and recommends keeping them. It flags state mappings the workflow no longer has, and still asks for settings a newly picked skill needs. Declining lets you change the settings in the same run, then setup carries on.
+  - The state mapping step shows current and proposed destinations for all six states, and records a deliberate labels-only choice as `States: none`.
+
+- [#129](https://github.com/Meito-ai/katana-sdlc-skills/pull/129) - `setup-katana-skills` now offers three ways to verify a tracker connection, built-in or custom, once you pick the backlog, board and state mappings, and later through **Verify access** in `/setup-katana-skills tracker`:
+  
+  - **Skip** makes no calls and saves the configuration unverified when its documented support covers the required operations. Flows still check access before they use the tracker.
+  - **Read-only** checks access, lists targets and reads issues, labels and workflow states, writing nothing.
+  - **End-to-end** lists the writes and their possible notifications, webhooks and automation, then asks you to choose a destination (a sandbox when there is one) and approve. It works only on test issues titled `[katana verification]` and a test label of its own. Afterwards it deletes or closes the issues, deletes the label where the tracker allows it, and links anything left behind.
+  
+  The report marks each of the 12 operations verified, documented but untested, failed or unsupported. On failure you can retry, fix the connection and continue, save unverified when eligible, or cancel. A failed check never replaces your current configuration. `issue-tracker` documents the procedure in its new `verify.md`.
+
 ## 0.17.0
 
 ### Minor Changes
