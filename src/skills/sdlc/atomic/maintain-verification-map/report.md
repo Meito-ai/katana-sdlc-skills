@@ -16,7 +16,7 @@ Churn base: <sha> (<input | pack-last-change>)
 ## Features
 | Feature | Surface | Source review | Live | Where |
 |---|---|---|---|---|
-| <id> | <surface> | current, drift or suspect, with source refs | evidence, fail or gap per case | route attempted, prerequisite, artifact |
+| <id> | <surface> | current, drift or suspect, with `path:line` refs | evidence, fail or gap per case | route attempted, prerequisite, artifact |
 
 ## Drift
 - <feature or index> · documentation | harness · <what> · <source ref> · repaired | proposed
@@ -32,4 +32,5 @@ Churn base: <sha> (<input | pack-last-change>)
 - Recheck: <report path> at <candidate sha> | none
 ```
 
-Write `none` under an empty section. A blocked report lists every blocked reason that applied.
+Keep the header lines and the `## Features` columns as written, filling only the `<…>` slots: a
+filtered run's `Scope:` line reads `surfaces <list> (filtered: no claim about other surfaces)`. Write `none` under an empty section. A blocked report lists every blocked reason that applied.

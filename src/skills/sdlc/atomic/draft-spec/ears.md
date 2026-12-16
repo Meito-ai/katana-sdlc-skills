@@ -19,11 +19,13 @@ Syntax for requirements and acceptance criteria (Alistair Mavin, <https://alista
 - **One response**: independently verifiable per statement.
 - **False today**: fails against `## Current behaviour` / `## Problem`, passes after; keep already-true
   checks only as `(guard)`.
-- **Every `When` gets an `If`**: pair triggers with failure/timeout/malformed error handling.
+- **Every `When` gets an `If`**: pair triggers with the failure/timeout/malformed handling an input settles.
 - **Every `If` names its paths**: for each Unwanted criterion, list every entry path that reaches the same
   situation (first setup, reconfigure, refresh, retry, resume, …) and cover each in the criteria or name it
   under `## Out of scope`. A path no input settles gets a placeholder, `[add <path> behaviour]`, and a
-  recommendation in `Report:`, so the spec gate asks it.
+  recommendation in `Report:`, so the spec gate asks it. Only an entry path into a situation a criterion
+  already covers gets one: a situation no input raises, such as an empty result or an unrecognised value,
+  adds no criterion and no placeholder, only a recommendation in `Report:`.
 - **Observable**: testable status, output, message, or bound (replace vague words with bounds or `[add bound]`).
 - **Compliance**: regulation, clause, deadline, evidence stay in success measures; EARS covers behaviour.
 
