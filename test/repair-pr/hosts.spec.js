@@ -283,6 +283,19 @@ describe('repair-pr snapshots (AC2, AC3 inputs, AC13)', () => {
     assert.notEqual(run.json.linked.find(({ repo }) => repo === 'acme/cart').head, run.json.head.sha);
   });
 
+  test('F4: every page of feedback is read, so a busy PR keeps its newest comments', (t) => {
+    const comment = (id) => ({ id, user: { login: 'alice', type: 'User' }, body: `comment ${id}`, html_url: `${GH_PR.url}#issuecomment-${id}`, created_at: '2026-12-16T11:00:00Z' });
+    const host = simulatedHost(t, githubRoutes([
+      ['gh', /^api repos\/acme\/shop\/issues\/12\/comments\?per_page=100&page=1$/, { stdout: Array.from({ length: 100 }, (_, i) => comment(i + 1)) }],
+      ['gh', /^api repos\/acme\/shop\/issues\/12\/comments\?per_page=100&page=2$/, { stdout: [{ ...comment(101), user: { login: 'ci-bot[bot]', type: 'Bot' } }] }],
+    ]));
+    const run = script('snapshot.mjs', ['collect', '--url', GH_PR.url], { env: host.env, cwd: host.root });
+    const comments = run.json.feedback.filter(({ kind }) => kind === 'comment');
+    assert.equal(comments.length, 101);
+    assert.equal(comments.at(-1).author.type, 'bot');
+    assert.deepEqual(run.json.gaps, []);
+  });
+
   test('GitLab: jobs, approvals, merge status and discussion provenance normalize to the same format', (t) => {
     const host = simulatedHost(t, gitlabRoutes());
     const run = script('snapshot.mjs', ['collect', '--url', GL_URL], { env: host.env, cwd: host.root });

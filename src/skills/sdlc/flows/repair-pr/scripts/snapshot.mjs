@@ -19,6 +19,7 @@ const USAGE = `usage:
 export const FORMAT = 'katana-pr-snapshot/1';
 const LOG_LINES = 80;
 const PAGE = 100;
+const MAX_PAGES = 20;
 
 const lower = (value) => String(value ?? '').toLowerCase();
 const tail = (text, lines = LOG_LINES) => String(text ?? '').replace(/\s+$/, '').split(/\r?\n/).slice(-lines).join('\n');
@@ -41,6 +42,19 @@ export function parseWorkItem(body) {
       self: /\(this PR\)/.test(name),
     };
   }).filter(({ repo }) => repo.length > 0);
+}
+
+/** Every page of a list endpoint, read through `read`; a list longer than MAX_PAGES pages also leaves a gap. */
+function readPages(read, gaps, what, path) {
+  const all = [];
+  for (let page = 1; page <= MAX_PAGES; page += 1) {
+    const items = read(what, `${path}${path.includes('?') ? '&' : '?'}per_page=${PAGE}&page=${page}`);
+    if (items === undefined) return undefined;
+    all.push(...(items ?? []));
+    if ((items ?? []).length < PAGE) return all;
+  }
+  gaps.push({ what, reason: `only the first ${MAX_PAGES * PAGE} were read` });
+  return all;
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -187,12 +201,9 @@ function collectGitHub(parsed) {
   } else {
     raw.workflows = null;
   }
-  raw.issueComments = read('feedback: comments', `repos/${repo}/issues/${pr.number}/comments?per_page=${PAGE}`) ?? [];
-  raw.reviews = read('feedback: reviews', `repos/${repo}/pulls/${pr.number}/reviews?per_page=${PAGE}`) ?? [];
-  raw.reviewComments = read('feedback: review comments', `repos/${repo}/pulls/${pr.number}/comments?per_page=${PAGE}`) ?? [];
-  for (const [what, list] of [['comments', raw.issueComments], ['reviews', raw.reviews], ['review comments', raw.reviewComments]]) {
-    if (list.length >= PAGE) raw.gaps.push({ what: `feedback: ${what}`, reason: `only the first ${PAGE} were read` });
-  }
+  raw.issueComments = readPages(read, raw.gaps, 'feedback: comments', `repos/${repo}/issues/${pr.number}/comments`) ?? [];
+  raw.reviews = readPages(read, raw.gaps, 'feedback: reviews', `repos/${repo}/pulls/${pr.number}/reviews`) ?? [];
+  raw.reviewComments = readPages(read, raw.gaps, 'feedback: review comments', `repos/${repo}/pulls/${pr.number}/comments`) ?? [];
   for (const item of pr.statusCheckRollup ?? []) {
     const check = githubCheck(item, pr.headRefOid);
     const job = /\/actions\/runs\/\d+\/job\/(\d+)/.exec(String(item.detailsUrl ?? ''));
@@ -328,9 +339,9 @@ function collectGitLab(parsed) {
   raw.project = read('policy: merge method', project);
   const branch = read('detail: target branch', `${project}/repository/branches/${encodeURIComponent(mr.target_branch)}`);
   raw.baseSha = branch?.commit?.id ?? null;
-  raw.commits = read('detail: commits', `${project}/merge_requests/${parsed.number}/commits?per_page=${PAGE}`) ?? [];
+  raw.commits = readPages(read, raw.gaps, 'detail: commits', `${project}/merge_requests/${parsed.number}/commits`) ?? [];
   if (mr.head_pipeline?.id) {
-    const jobs = read('checks: pipeline jobs', `${project}/pipelines/${mr.head_pipeline.id}/jobs?per_page=${PAGE}`);
+    const jobs = readPages(read, raw.gaps, 'checks: pipeline jobs', `${project}/pipelines/${mr.head_pipeline.id}/jobs`);
     if (jobs === undefined) raw.checksError = 'the pipeline jobs could not be read';
     raw.jobs = jobs ?? undefined;
     for (const job of jobs ?? []) {
@@ -349,8 +360,7 @@ function collectGitLab(parsed) {
     }
   }
   raw.approvals = read('detail: approvals', `${project}/merge_requests/${parsed.number}/approvals`);
-  raw.discussions = read('feedback: discussions', `${project}/merge_requests/${parsed.number}/discussions?per_page=${PAGE}`) ?? [];
-  if (raw.discussions.length >= PAGE) raw.gaps.push({ what: 'feedback: discussions', reason: `only the first ${PAGE} were read` });
+  raw.discussions = readPages(read, raw.gaps, 'feedback: discussions', `${project}/merge_requests/${parsed.number}/discussions`) ?? [];
   return { raw };
 }
 
