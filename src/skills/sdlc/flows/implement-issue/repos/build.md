@@ -82,7 +82,7 @@ compose and the check once more. A second reject stops the run with the handoff 
 Read `node <skill-dir>/scripts/rounds.mjs status <run>` and resume an active round. Otherwise start
 round 0 with `node <skill-dir>/scripts/rounds.mjs begin <run> 0 <repo>=<head>...`, one pin per changed
 repo at its handoff head. Hand the verification to a fresh sub-agent given only the handoff, its
-reports, the issue, the PRD and `decisions`, as another worker would get them. It resolves its own bindings and runs
+reports, the issue, the PRD and `decisions`. It resolves its own bindings and runs
 `node <verify-change dir>/scripts/handoff.mjs resolve --handoff <run>/handoff-0.md --workspace <bindings>`;
 a reject sends the named repo back to step 6's rerun. It adds a detached home worktree outside every
 checkout at the map candidate (`git -C <home> worktree add --detach <tmp>/home <candidate>`; with no
