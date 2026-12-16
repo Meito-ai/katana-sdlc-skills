@@ -296,6 +296,22 @@ describe('repair-pr snapshots (AC2, AC3 inputs, AC13)', () => {
     assert.deepEqual(run.json.gaps, []);
   });
 
+  test('F5: workflows that never run on a PR confirm absence; one that does keeps the PR awaiting checks', (t) => {
+    const b64 = (text) => Buffer.from(text).toString('base64');
+    const routes = (release) => githubRoutes([
+      ['gh', /^pr view https:\/\/github\.com\/acme\/cart\/pull\/5 /, { stdout: GH_SIBLING }],
+      ['gh', /^api repos\/acme\/cart\/actions\/workflows$/, { stdout: { total_count: 2 } }],
+      ['gh', /^api repos\/acme\/cart\/contents\/\.github\/workflows\?ref=/, { stdout: [{ name: 'release.yml', path: '.github/workflows/release.yml' }, { name: 'nightly.yml', path: '.github/workflows/nightly.yml' }] }],
+      ['gh', /contents\/\.github\/workflows\/release\.yml\?ref=/, { stdout: { content: b64(release) } }],
+      ['gh', /contents\/\.github\/workflows\/nightly\.yml\?ref=/, { stdout: { content: b64('on:\n  schedule:\n    - cron: "0 3 * * *"\n') } }],
+    ]);
+    const url = 'https://github.com/acme/cart/pull/5';
+    const quiet = simulatedHost(t, routes('on:\n  push:\n    tags: ["v*"]\n'));
+    assert.equal(script('snapshot.mjs', ['collect', '--url', url], { env: quiet.env, cwd: quiet.root }).json.checks.status, 'none-configured');
+    const onPr = simulatedHost(t, routes('on:\n  pull_request:\n    branches: [main]\n'));
+    assert.equal(script('snapshot.mjs', ['collect', '--url', url], { env: onPr.env, cwd: onPr.root }).json.checks.status, 'awaiting');
+  });
+
   test('GitLab: jobs, approvals, merge status and discussion provenance normalize to the same format', (t) => {
     const host = simulatedHost(t, gitlabRoutes());
     const run = script('snapshot.mjs', ['collect', '--url', GL_URL], { env: host.env, cwd: host.root });

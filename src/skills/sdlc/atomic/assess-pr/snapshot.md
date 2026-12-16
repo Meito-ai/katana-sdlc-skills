@@ -20,7 +20,8 @@ here are ignored.
 | `gaps` | `{what, reason}` for each part the writer could not read |
 
 **`checks.status`** is `reported` (items follow), `awaiting` (checks are configured but none has
-reported for the head yet), `none-configured` (confirmed: the host runs no checks for this PR) or
+reported for the head yet), `none-configured` (confirmed: no check is required and nothing configured
+runs on a PR, such as a repo whose workflows trigger only on other events) or
 `unavailable` (with `checks.reason`). Each item is `{name, state, revision, required, url, log}`:
 `state` is `pending`, `pass`, `fail`, `cancelled`, `skipped` or `neutral`, `revision` the commit it ran
 on, `required` true, false or `null` when unknown, and `log` the tail of a failing job's log.

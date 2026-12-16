@@ -111,7 +111,7 @@ export function normalizeGitHub(raw, { observedAt = new Date().toISOString() } =
     checks = { status: 'reported', items };
   } else if (raw.workflows === undefined || required === null) {
     checks = { status: 'unavailable', reason: 'no check reported and the configured checks could not be read', items };
-  } else if ((raw.workflows ?? 0) === 0 && required.size === 0) {
+  } else if (required.size === 0 && ((raw.workflows ?? 0) === 0 || raw.prWorkflows === 0)) {
     checks = { status: 'none-configured', items };
   } else {
     checks = { status: 'awaiting', items };
@@ -198,6 +198,23 @@ function collectGitHub(parsed) {
   if ((pr.statusCheckRollup ?? []).length === 0) {
     const workflows = read('checks: workflows', `repos/${repo}/actions/workflows`);
     raw.workflows = workflows === undefined ? undefined : workflows?.total_count ?? 0;
+    // Workflows exist but none may run on a PR: count the workflow files at the head that trigger on one.
+    if (raw.workflows > 0 && pr.headRefOid) {
+      const files = read('checks: workflow files', `repos/${repo}/contents/.github/workflows?ref=${pr.headRefOid}`, { optional404: true });
+      if (files === null) raw.prWorkflows = 0;
+      else if (files !== undefined) {
+        let count = 0;
+        for (const file of files.filter(({ name }) => /\.ya?ml$/.test(name ?? ''))) {
+          const blob = read('checks: workflow files', `repos/${repo}/contents/${file.path}?ref=${pr.headRefOid}`);
+          if (blob === undefined) {
+            count = undefined;
+            break;
+          }
+          if (/\bpull_request(?:_target)?\b/.test(Buffer.from(blob?.content ?? '', 'base64').toString('utf8'))) count += 1;
+        }
+        raw.prWorkflows = count;
+      }
+    }
   } else {
     raw.workflows = null;
   }
