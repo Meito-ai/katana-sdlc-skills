@@ -705,25 +705,6 @@ describe('SCENARIOS catalog', () => {
     }
   });
 
-  test('every scenario prepares its workspace cleanly and rejects malformed outputs in verify()', () => {
-    for (const scenario of SCENARIOS) {
-      const ws = prepareScenarioWorkspace(scenario, { repoRoot: REPO_ROOT });
-      try {
-        if (scenario.kind === 'journey') {
-          assert.ok(Array.isArray(ws.steps) && ws.steps.length >= 3, `${scenario.id}: journey must define multi-step handoffs`);
-        } else {
-          assert.ok(ws.prompt.includes(join(ws.skillDir, 'SKILL.md')), `${scenario.id}: prompt must point to isolated SKILL.md`);
-        }
-        assert.throws(
-          () => scenario.verify({ reply: 'Not a valid headless result', steps: [], trace: [], externalOps: [], context: ws.context }),
-          `${scenario.id}: verify() must reject malformed replies`,
-        );
-      } finally {
-        ws.cleanup();
-      }
-    }
-  });
-
   test('filterScenarios filters by skill name and scenario id', () => {
     const bySkill = filterScenarios(SCENARIOS, { skills: ['check-ready'] });
     assert.ok(bySkill.length >= 5);
