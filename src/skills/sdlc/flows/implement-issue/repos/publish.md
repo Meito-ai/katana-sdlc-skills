@@ -14,8 +14,8 @@ scope's cross-repo ADRs), `standards` (the home's), any known `contracts`,
 On the overlapped [schedule](../fix-rounds.md#schedule), the preliminary review takes
 `verification=<run>/handoff-<n>.md` and the reconcile `since=<run>/handoff-<n>.md`. Parse the ledger with
 `node <review-change dir>/scripts/ledger.mjs parse --input <run>/review-change-<n>.md`.
-Save the returned review summary and measurements in the same round's `attempts.md` entry as in
-[round measurements](../fix-rounds.md#round-measurements), keyed by all reviewed repo heads.
+Record [round measurements](../fix-rounds.md#round-measurements) in the round's `attempts.md` entry,
+keyed by all reviewed repo heads.
 
 ## 2. Route
 
@@ -47,7 +47,8 @@ current head. Route each failure to the repo that owns it:
   SHAs and the addressed ledger path. Copy the last output to
   `<run>/address-findings-<n>.md` and check it with
   `node <review-change dir>/scripts/ledger.mjs check --before <last-reviewed-ledger> --after <run>/address-findings-<n>.md --by implementer`.
-  Save per-ID reasons in attempt history.
+  Save per-ID reasons in attempt history. On resume, reuse each checkout's valid outputs and commits
+  before dispatching unfinished work.
 - **Failed checks.** For each repo whose entry lists `checks`, rerun its `build-issue` (build.md step 3)
   with `verification=<run>/<repo>/checks-<n-1>.md`.
 - **Unattributed failures.** Read the failing case and `## Participants` in the integrated report,
@@ -81,11 +82,11 @@ its `pr` and `expected-head` when printed, and `reference` as `closing-reference
 `output=<run>/<repo>/open-pr.md`. Report each URL the moment `open-pr` prints it and record it with
 `node <repair-pr dir>/scripts/monitor.mjs published <run> --url <url>`. Then rerun `plan` with `urls: {<repo>: <url>}` and run `open-pr`
 once more per PR: each entry now names its PR and verified head, so `open-pr` refreshes that PR,
-keeping its review status, and each lists its siblings' links. Remove the home worktree. A single PR
+and each lists its siblings' links. Remove the home worktree. A single PR
 keeps the closing reference and footer. A resumed run republishes in full, refreshing the PRs already
 open. Report each result as SKILL.md step 9 does.
 
 Then [hand off](../SKILL.md#10-hand-off) the whole set, the map PR included, each member with its
 `checkout`, `base`, `branch` and the round's verified head, and `verifiedTogether: true`. When an `open-pr` stopped the set partway,
-the members already published keep their URLs, the rest go without one, and the unfinished step is
+the members published keep their URLs, the rest go without one, and the unfinished step is
 that `open-pr` and its reason. A resumed run hands off again: it joins the same monitoring run.

@@ -529,7 +529,7 @@ dependencies:
     .agents/skills/implement-issue/not-ready.md: sha256:2b388ecf57cd47c6c221bc2fc5ba84f76e8d533845b1a1fdaf246c1992182127
     .agents/skills/implement-issue/repo-facts.md: sha256:6d1851d224558cb5e78d6173ded76f9efd032c3b4bbedb04bf002118894c5466
     .agents/skills/implement-issue/repos/build.md: sha256:3ae233139fccf2cef56b4fef7dc89921be7bec1e5b6e29d14a31a8e3eeebdae2
-    .agents/skills/implement-issue/repos/publish.md: sha256:074fc565dcd10b7799245822b2208337137de2db2bb496f30c053e2e18536387
+    .agents/skills/implement-issue/repos/publish.md: sha256:348a5c80d68e97b9f203fdeee5ebd1746e882ad3474c0f28b71f25a852728d9e
     .agents/skills/implement-issue/repos/scope.md: sha256:863cb94b9ead780388806f4e78b907eaf5fe14a229e4d6bae8c3a32a0fa2feda
     .agents/skills/implement-issue/resuming.md: sha256:3f7485f00a772cf2c3571158d050b4e5e8279b74da51ad537fe6af3d1ef2759b
     .agents/skills/implement-issue/scripts/home-map.mjs: sha256:ba735d020056bb88eb13711c0e93326fc13f34501aa3ba9c77e4b2c161151c7a
@@ -549,7 +549,7 @@ dependencies:
     .claude/skills/implement-issue/not-ready.md: sha256:2b388ecf57cd47c6c221bc2fc5ba84f76e8d533845b1a1fdaf246c1992182127
     .claude/skills/implement-issue/repo-facts.md: sha256:6d1851d224558cb5e78d6173ded76f9efd032c3b4bbedb04bf002118894c5466
     .claude/skills/implement-issue/repos/build.md: sha256:3ae233139fccf2cef56b4fef7dc89921be7bec1e5b6e29d14a31a8e3eeebdae2
-    .claude/skills/implement-issue/repos/publish.md: sha256:074fc565dcd10b7799245822b2208337137de2db2bb496f30c053e2e18536387
+    .claude/skills/implement-issue/repos/publish.md: sha256:348a5c80d68e97b9f203fdeee5ebd1746e882ad3474c0f28b71f25a852728d9e
     .claude/skills/implement-issue/repos/scope.md: sha256:863cb94b9ead780388806f4e78b907eaf5fe14a229e4d6bae8c3a32a0fa2feda
     .claude/skills/implement-issue/resuming.md: sha256:3f7485f00a772cf2c3571158d050b4e5e8279b74da51ad537fe6af3d1ef2759b
     .claude/skills/implement-issue/scripts/home-map.mjs: sha256:ba735d020056bb88eb13711c0e93326fc13f34501aa3ba9c77e4b2c161151c7a
@@ -561,7 +561,7 @@ dependencies:
     .claude/skills/implement-issue/trivial.md: sha256:5a199b5804ef7175f2a61b0002ed2d80765f6549264edc44d7b10532af0ca803
   source: local
   local_path: ./src/skills/sdlc/flows/implement-issue
-  content_hash: sha256:f45646c6e2da14005abaf729ede6bd46961eb11b17c0101f966b939999e953cd
+  content_hash: sha256:df6ae0cbcd33b4fb92d625e2d1cf82eca291b8ec3c0c00f25d82b9ccdb741956
   is_dev: true
 - repo_url: _local/intake
   name: intake
@@ -2970,7 +2970,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/implement-issue
   active_owner: ./src/skills/sdlc/flows/implement-issue
-  content_hash: sha256:074fc565dcd10b7799245822b2208337137de2db2bb496f30c053e2e18536387
+  content_hash: sha256:348a5c80d68e97b9f203fdeee5ebd1746e882ad3474c0f28b71f25a852728d9e
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/implement-issue/repos/scope.md
@@ -5742,7 +5742,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/implement-issue
   active_owner: ./src/skills/sdlc/flows/implement-issue
-  content_hash: sha256:074fc565dcd10b7799245822b2208337137de2db2bb496f30c053e2e18536387
+  content_hash: sha256:348a5c80d68e97b9f203fdeee5ebd1746e882ad3474c0f28b71f25a852728d9e
 - kind: project-relative
   target: claude
   value: .claude/skills/implement-issue/repos/scope.md
