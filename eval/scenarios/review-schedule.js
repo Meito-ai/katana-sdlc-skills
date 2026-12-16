@@ -55,9 +55,12 @@ function evidenceRows(path) {
     .sort();
 }
 
-/** `Validator dispatches: <n>` from a coverage report, or null when it reports none. */
+/**
+ * This pass's `Validator dispatches: <n>` from a coverage report, or null when it reports none. A
+ * reconcile also reports `Preliminary validator dispatches:`, which the line anchor leaves out.
+ */
 function validators(path) {
-  const match = readFileSync(path, 'utf8').match(/Validator dispatches:\s*(\d+)/);
+  const match = readFileSync(path, 'utf8').match(/^\W*Validator dispatches:\W*(\d+)/m);
   return match ? Number(match[1]) : null;
 }
 

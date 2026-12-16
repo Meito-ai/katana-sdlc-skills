@@ -35,5 +35,6 @@ A re-review with `since` at the pin (across repos, the same handoff), the prelim
 - **6. Ledger.** New findings take the preliminary ledger's highest `Round` (1 when empty) and the
   origin `new-evidence`, citing the observation. Render with `--before <ledger>` and without
   `--preliminary`.
-- **7. Report.** Merge `preliminary-coverage` with what the evidence settled; count validator
-  dispatches of both passes separately.
+- **7. Report.** Merge `preliminary-coverage` with what the evidence settled. Report this pass's
+  `Validator dispatches: <count>` and, on its own line, `Preliminary validator dispatches: <count>` as
+  `preliminary-coverage` reports it.

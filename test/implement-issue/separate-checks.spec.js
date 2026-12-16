@@ -98,6 +98,7 @@ describe('MEI-327: review overlaps runtime verification without approving early'
     assert.match(reconcile, /Review no diff/);
     assert.match(reconcile, /dispatch no validator for it/);
     assert.match(reconcile, /origin `new-evidence`/);
+    assert.match(reconcile, /`Validator dispatches: <count>` and, on its own line, `Preliminary validator dispatches: <count>`/);
   });
 });
 

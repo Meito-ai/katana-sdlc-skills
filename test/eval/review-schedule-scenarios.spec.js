@@ -97,6 +97,17 @@ describe('MEI-327 AC11: serial and overlapped schedules on one seeded regression
     });
   });
 
+  test('the overlapped dispatch total counts each pass once when the reconcile reports both', () => {
+    withJourney((scenario, ws) => {
+      writeOutputs(ws.context);
+      const { paths } = ws.context;
+      writeFileSync(paths.preliminaryCoverage, '- **Validator dispatches:** 3\n');
+      writeFileSync(paths.reconciledCoverage, 'Preliminary validator dispatches: 3\n- **Validator dispatches:** 1\n');
+      scenario.verify({ steps: steps(DURATIONS), context: ws.context });
+      assert.match(readFileSync(paths.comparison, 'utf8'), /\| overlapped \| 2 \| 6000 ms \| 2 \| 4 \|/);
+    });
+  });
+
   test('a schedule that misses the seeded regression fails the journey', () => {
     withJourney((scenario, ws) => {
       writeOutputs(ws.context, { diverge: true });
