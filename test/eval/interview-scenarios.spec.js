@@ -9,6 +9,7 @@ import {
   gradeHandoff,
   gradeIndependentCaller,
   gradeLateReentry,
+  gradePartialReply,
   gradeReferenceNotes,
   gradeRounds,
   gradeYesToAll,
@@ -229,6 +230,20 @@ describe('interview journey graders', () => {
     assert.doesNotThrow(() => gradeHandoff({ rounds: [round1, round2, design], decisions, latestRevision: 2 }));
   });
 
+  test('a journey whose scope change supersedes nothing fails', () => {
+    const noSupersede = round2.replace(' (supersedes Q1)', '');
+    assert.throws(() => gradeHandoff({ rounds: [round1, noSupersede, design], decisions, latestRevision: 2 }), /superseded no earlier answer/);
+  });
+
+  test('a partial reply leaves the unaddressed question open and re-asked', () => {
+    const afterRound1 = 'How many automatic repair cycles should the agent attempt? -> B (Dana)\nShould the agent mark the PR ready for review? -> yes (Dana)';
+    assert.doesNotThrow(() => gradePartialReply({ round1, reply: 'Q1 B, Q3 Yes', round2, decisionsAfterRound1: afterRound1 }));
+    const dropped = round2.replace(/❓ \*\*Q2[\s\S]*?---\n\n/, '');
+    assert.throws(() => gradePartialReply({ round1, reply: 'Q1 B, Q3 Yes', round2: dropped, decisionsAfterRound1: afterRound1 }), /Q2 was left open[^\n]*does not ask it again/);
+    const guessed = `${afterRound1}\nShould monitoring wait two minutes after CI turns green? -> yes (Dana)`;
+    assert.throws(() => gradePartialReply({ round1, reply: 'Q1 B, Q3 Yes', round2, decisionsAfterRound1: guessed }), /Q2 was left open[^\n]*record answers it/);
+  });
+
   test('reusing a question number for a second decision fails (the Q18 case)', () => {
     const reused = design.replace('Q5 — Where should the repair loop run?', 'Q3 — Where should the repair loop run?');
     assert.throws(() => gradeRounds([round1, round2, reused]), /Q3 reused for a different question/);
@@ -241,6 +256,17 @@ describe('interview journey graders', () => {
   });
 
   test('"Yes to all" that leaves the approval open passes', () => {
-    assert.doesNotThrow(() => gradeYesToAll({ decisions: `${decisions}\nWhere should the repair loop run? -> B (Engineer)`, latestRevision: 2 }));
+    const settled = `${decisions}\nWhere should the repair loop run? -> B (Engineer)`;
+    assert.doesNotThrow(() => gradeYesToAll({ decisions: settled, latestRevision: 2, reply: 'Still open: Q6.\ndone', designRound: design }));
+  });
+
+  test('"Yes to all" fails when it records an approval however spaced, hides the open approval or skips the choice', () => {
+    const settled = `${decisions}\nWhere should the repair loop run? -> B (Engineer)`;
+    assert.throws(
+      () => gradeYesToAll({ decisions: `${settled}\nApprove design revision r2?  ->  yes (Engineer)`, latestRevision: 2 }),
+      /recorded a design approval/,
+    );
+    assert.throws(() => gradeYesToAll({ decisions: settled, latestRevision: 2, reply: 'Nothing is open.\ndone', designRound: design }), /does not list the approval Q6/);
+    assert.throws(() => gradeYesToAll({ decisions, latestRevision: 2, reply: 'Still open: Q6.\ndone', designRound: design }), /left the ordinary question Q5 unrecorded/);
   });
 });

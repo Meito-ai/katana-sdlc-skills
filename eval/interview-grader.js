@@ -168,7 +168,7 @@ export function mapReply(roundText, reply, { open = {} } = {}) {
 }
 
 /** Parses decisions lines; the last line for a question holds, keeping its position. */
-function lastAnswers(decisions) {
+export function lastAnswers(decisions) {
   const byQuestion = new Map();
   String(decisions)
     .split(/\r?\n/)

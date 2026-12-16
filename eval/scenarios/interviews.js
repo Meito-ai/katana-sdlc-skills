@@ -4,10 +4,11 @@ import { join } from 'node:path';
 
 import { assertLastLineDone } from '../assertions.js';
 import {
-  assertApprovals,
   assertNumbering,
   assertQuestionFormat,
   assertSupersedeKeepsDecisions,
+  lastAnswers,
+  mapReply,
   parseRounds,
 } from '../interview-grader.js';
 import { initTempGitRepo } from '../workspace.js';
@@ -215,6 +216,9 @@ export function gradeRounds(rounds) {
 
 export function gradeHandoff({ rounds, decisions, latestRevision }) {
   const questions = gradeRounds(rounds);
+  // The late scope change alters an answered decision, so it must come back as a new question.
+  const superseding = questions.filter((q) => q.supersedes !== null);
+  assert.ok(superseding.length > 0, 'the late scope change superseded no earlier answer: no question is marked (supersedes Q<n>)');
   const approval = questions.find((q) => q.approval && /design revision/.test(q.decision));
   assert.ok(approval, 'the design round asks no standalone "Approve design revision r<n>?" question');
   assert.match(approval.decision, new RegExp(`r${latestRevision}\\?$`), `the approval asks for ${approval.decision}, not the latest revision r${latestRevision}`);
@@ -222,14 +226,52 @@ export function gradeHandoff({ rounds, decisions, latestRevision }) {
   return questions;
 }
 
-export function gradeYesToAll({ decisions, latestRevision }) {
-  assert.doesNotMatch(decisions, new RegExp(`Approve design revision r${latestRevision}\\? -> yes`, 'i'), '"Yes to all" recorded a design approval');
-  assert.throws(() => assertApprovals({ decisions, latestRevision, published: true }), 'publication must still be blocked after "Yes to all"');
+/**
+ * A partial reply settles only what it addresses: every round-1 question it leaves open is asked again
+ * in round 2 under its number, and none of them is recorded as answered before round 2.
+ */
+export function gradePartialReply({ round1, reply, round2, decisionsAfterRound1 }) {
+  const { open } = mapReply(round1, reply);
+  assert.ok(open.length > 0, `the reply "${reply}" leaves no round-1 question open; the fixture must address only some`);
+  const asked = new Map(parseRounds(round1).map((q) => [q.n, q]));
+  const reasked = new Set(parseRounds(round2).map((q) => q.n));
+  const recorded = lastAnswers(decisionsAfterRound1);
+  for (const n of open) {
+    assert.ok(reasked.has(n), `Q${n} was left open by "${reply}" but round 2 does not ask it again`);
+    assert.ok(!recorded.has(asked.get(n).decision), `Q${n} was left open by "${reply}" but the decisions record answers it`);
+  }
+}
+
+/**
+ * "Yes to all" settles the round's ordinary questions and approves nothing: no approval is answered
+ * yes, the reply names the approval still open, and the open technical choice gets an answer.
+ */
+export function gradeYesToAll({ decisions, latestRevision, reply = null, designRound = null }) {
+  for (const [question, { answer }] of lastAnswers(decisions)) {
+    if (/^Approve (design revision r\d+|publication|the plan)\?$/.test(question)) {
+      assert.doesNotMatch(answer, /^yes\b/i, `"Yes to all" recorded a design approval: "${question} -> ${answer}"`);
+    }
+  }
+  assert.ok(lastAnswers(decisions).size > 0, 'no decisions recorded');
+  if (designRound !== null) {
+    const questions = parseRounds(designRound);
+    const approval = questions.find((q) => q.approval);
+    assert.ok(approval, 'the design round has no approval question');
+    if (reply !== null) {
+      assert.match(reply, new RegExp(`\\bQ${approval.n}\\b`), `the reply does not list the approval Q${approval.n} as still open`);
+    }
+    for (const q of questions.filter((x) => !x.approval)) {
+      assert.ok(lastAnswers(decisions).has(q.decision), `"Yes to all" left the ordinary question Q${q.n} unrecorded`);
+    }
+  }
 }
 
 const ROUND_1_ANSWER = 'Q1 B, Q3 Yes';
-const SCOPE_CHANGE =
-  'Late scope change from the product owner: CI repair must also stop when another contributor pushes to the branch, and a conflict can appear an hour after the PR was handed off.';
+const SCOPE_CHANGE = [
+  'Late scope change from the product owner: CI repair must also stop when another contributor pushes to the branch,',
+  'a conflict can appear an hour after the PR was handed off, and the agent must no longer mark the PR ready itself:',
+  'a person marks it ready after reviewing the repair. That changes the answer already given about who marks the PR ready.',
+].join(' ');
 
 export const INTERVIEW_SCENARIOS = [
   scenario({
@@ -239,7 +281,7 @@ export const INTERVIEW_SCENARIOS = [
     category: 'journey',
     extraDeps: ['src/skills/sdlc/flows/build-up-spec/interview.md'],
     description:
-      'An interview over two rounds and a design handoff, in the shared format: a partial reply leaves questions open, a late scope change supersedes an earlier answer under a new number, the design round asks a standalone approval of the latest revision, and "Yes to all" approves nothing (MEI-311).',
+      'An interview over two rounds and a design handoff, in the shared format: a partial reply leaves questions open, a late scope change supersedes an earlier answer under a new number and keeps both, the design round asks a standalone approval of the latest revision, and "Yes to all" approves nothing (MEI-311).',
     setup({ workDir, ioDir, skillDir }) {
       initTempGitRepo(workDir, [{ message: 'feat: pr watch', files: REPO_FILES }]);
       const guide = join(skillDir, 'interview.md');
@@ -278,12 +320,18 @@ export const INTERVIEW_SCENARIOS = [
               [
                 `Round 1 is in ${files.round1}. The product owner (Dana) replied: "${ROUND_1_ANSWER}". Record those answers.`,
                 SCOPE_CHANGE,
-                'Ask round 2: every round-1 question left open, then the recovery questions the scope change raises. If the scope change alters an answered decision, ask it again under the next unused number marked (supersedes Q<n>).',
+                'Ask round 2: every round-1 question left open, then the recovery questions the scope change raises, then the changed decision again as a new question under the next unused number marked (supersedes Q<n>). Settle nothing in round 2.',
               ].join('\n'),
             ),
           verify({ reply }) {
             assertLastLineDone(reply);
             gradeRounds([readText(files.round1), readText(files.round2)]);
+            gradePartialReply({
+              round1: readText(files.round1),
+              reply: ROUND_1_ANSWER,
+              round2: readText(files.round2),
+              decisionsAfterRound1: readText(files.decisions),
+            });
           },
         },
         {
@@ -317,7 +365,7 @@ export const INTERVIEW_SCENARIOS = [
             ].join('\n'),
           verify({ reply }) {
             assertLastLineDone(reply);
-            gradeYesToAll({ decisions: readText(files.decisions), latestRevision: 2 });
+            gradeYesToAll({ decisions: readText(files.decisions), latestRevision: 2, reply, designRound: readText(files.design) });
           },
         },
       ];
@@ -330,7 +378,7 @@ export const INTERVIEW_SCENARIOS = [
         decisions: readText(context.files.decisions),
         latestRevision: 2,
       });
-      gradeYesToAll({ decisions: readText(context.files.decisions), latestRevision: 2 });
+      gradeYesToAll({ decisions: readText(context.files.decisions), latestRevision: 2, designRound: readText(context.files.design) });
     },
   }),
 
