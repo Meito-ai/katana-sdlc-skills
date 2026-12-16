@@ -4,9 +4,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import test from 'node:test';
+import test, { describe } from 'node:test';
 
-import { renderLedger } from '../../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs';
+import { parseLedger, renderLedger } from '../../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs';
 
 const script = fileURLToPath(new URL(
   '../../src/skills/sdlc/flows/implement-issue/scripts/rounds.mjs', import.meta.url,
@@ -294,4 +294,110 @@ test('MEI-291 AC9: implement-issue resolves Verification: and preserves it when 
   const readNone = spawnSync(process.execPath, [repoFactsScript, 'read', '--repo', repo], { encoding: 'utf8' });
   assert.equal(readNone.status, 0, readNone.stderr);
   assert.equal(JSON.parse(readNone.stdout).verificationMap, null);
+});
+
+// MEI-327 AC3: the flow withholds the verifier's handoff until check-change's report is clean and passing
+// at the pinned commit. A budget-blocked eval stays an explicit gap and never withholds it.
+const checksReport = ({ commit = sha, checks = [['npm test', 0, 'pass']], left = 'none', mutation = null, evidence = null } = {}) => [
+  '# Verification report', '', `Commit: ${commit}`, 'Branch: feat-x', 'Base:   main', '',
+  '## Checks', '| Command | Exit | Result |', '|---|---|---|',
+  ...checks.map(([command, exit, result]) => `| \`${command}\` | ${exit} | ${result} |`),
+  `Checks left changes: ${left}`, '',
+  '## Mutation', ...(mutation ?? ['Surviving mutants: not recorded']), '',
+  '## Evidence', ...(evidence ?? ['Evidence: off']), '',
+].join('\n');
+
+describe('ready: the handoff guard', () => {
+  const ready = (t, report, commit = sha) => {
+    const dir = mkdtempSync(join(tmpdir(), 'katana-ready-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const path = join(dir, 'checks-0.md');
+    writeFileSync(path, report);
+    const result = spawnSync(process.execPath, [script, 'ready', path, '--commit', commit], { encoding: 'utf8' });
+    return { status: result.status, stderr: result.stderr, json: result.stdout ? JSON.parse(result.stdout) : null };
+  };
+
+  test('a clean, passing report at the pinned commit is ready', (t) => {
+    const res = ready(t, checksReport({ mutation: ['Mutation command: npx stryker run', `Mutation base: ${sha}`, 'Mutation run: completed', 'Surviving mutants: none'] }));
+    assert.equal(res.status, 0, res.stderr);
+    assert.deepEqual(res.json, { ready: true, commit: sha, reasons: [], gaps: [] });
+  });
+
+  test('a budget-blocked eval is a gap, not a reason to withhold', (t) => {
+    const res = ready(t, checksReport({ evidence: ['Evidence: <run>/build-evidence-0', '| Criterion | Result | Where |', '|---|---|---|', '| AC1 | gap | eval budget: estimate $4.10 over the $2 cap |'] }));
+    assert.equal(res.status, 0, res.stderr);
+    assert.deepEqual(res.json.gaps, ['AC1: eval budget: estimate $4.10 over the $2 cap']);
+  });
+
+  const withheld = [
+    ['a failed check', { checks: [['npm test', 1, 'fail']] }, /check failed: npm test \(exit 1\)/],
+    ['tooling that dirtied the checkout', { left: 'src/gen.js' }, /checks left changes: src\/gen.js/],
+    ['a failed mutation run', { mutation: ['Mutation command: npx stryker run', `Mutation base: ${sha}`, 'Mutation run: failed'] }, /mutation run failed/],
+    ['a configured mutation run that never completed', { mutation: ['Mutation command: npx stryker run', `Mutation base: ${sha}`] }, /mutation run incomplete/],
+    ['a failing build-time eval', { evidence: ['Evidence: <run>/build-evidence-0', '| Criterion | Result | Where |', '|---|---|---|', '| AC2 | fail | journey/x: expected 3 rows, saw 2 |'] }, /AC2: journey\/x: expected 3 rows, saw 2/],
+    ['a report from another commit', { commit: 'f'.repeat(40) }, /report ran on f{40}, pinned commit is 0123/],
+  ];
+  for (const [what, fields, reason] of withheld) {
+    test(`withholds the handoff for ${what}`, (t) => {
+      const res = ready(t, checksReport(fields));
+      assert.equal(res.status, 3, res.stderr);
+      assert.equal(res.json.ready, false);
+      assert.match(res.json.reasons.join('\n'), reason);
+    });
+  }
+
+  test('withholds a report with no Checks section', (t) => {
+    const res = ready(t, `# Verification report\n\nCommit: ${sha}\n`);
+    assert.equal(res.status, 3);
+    assert.match(res.json.reasons.join('\n'), /no Checks section/);
+  });
+});
+
+// MEI-327 AC7, AC9, AC10: a preliminary ledger never routes; serial and overlapped schedules that
+// confirm the same findings reach the same route and publication decision.
+describe('route: preliminary and reconciled ledgers', () => {
+  const evidence = (rows) => ['Evidence: <run>/evidence-0', '| Criterion | Result | Where |', '|---|---|---|', ...rows];
+  const open = {
+    id: 'F1', axis: 'Correctness', severity: 'Important', decisionNeeded: false, location: 'src/a.js:3',
+    summary: 'Positional IDs collide after a rename.', evidence: 'Selector keys rows by index; rule: stable IDs.',
+    status: 'none', reason: '', verdict: 'open', round: 1,
+  };
+  const nit = { ...open, id: 'F2', severity: 'Nit', summary: 'Variable name is vague.', evidence: 'Standards: naming.' };
+
+  const routeWith = (t, report, ledgerText) => {
+    const run = mkdtempSync(join(tmpdir(), 'katana-route-pre-'));
+    t.after(() => rmSync(run, { recursive: true, force: true }));
+    writeFileSync(join(run, 'round-0.start'), `${sha}\n`);
+    writeFileSync(join(run, 'verification-0.md'), report);
+    writeFileSync(join(run, 'review-change-0.md'), ledgerText);
+    const result = spawnSync(process.execPath, [script, 'route', run, '--verification', join(run, 'verification-0.md'), '--ledger', join(run, 'review-change-0.md')], { encoding: 'utf8' });
+    return { status: result.status, stderr: result.stderr, json: result.stdout ? JSON.parse(result.stdout) : null };
+  };
+
+  test('route refuses a preliminary ledger', (t) => {
+    const res = routeWith(t, checksReport(), renderLedger([nit], { preliminary: sha }));
+    assert.notEqual(res.status, 0);
+    assert.match(res.stderr, new RegExp(`ledger is preliminary at ${sha}: reconcile the final evidence first`));
+  });
+
+  const cases = [
+    ['an evidence failure', evidence(['| AC1 | fail | export shows 2 rows, expected 3 · commit x |']), [nit], 'fix-cycle'],
+    ['an open blocker', evidence(['| AC1 | evidence | `<run>/evidence-0/AC1.txt` |']), [open], 'fix-cycle'],
+    ['gaps alone', evidence(['| AC1 | gap | browser unavailable |']), [nit], 'open-pr'],
+    ['a complete accepted run', evidence(['| AC1 | evidence | `<run>/evidence-0/AC1.txt` |']), [nit], 'open-pr'],
+  ];
+  for (const [what, rows, findings, action] of cases) {
+    test(`serial and reconciled ledgers route alike for ${what}`, (t) => {
+      const report = checksReport({ evidence: rows });
+      const serial = routeWith(t, report, renderLedger(findings));
+      // The overlapped schedule: preliminary at the pin, then the reconcile re-renders it as final.
+      const preliminary = renderLedger(findings, { preliminary: sha });
+      const reconciled = renderLedger(parseLedger(preliminary));
+      const overlapped = routeWith(t, report, reconciled);
+      assert.equal(serial.status, 0, serial.stderr);
+      assert.equal(serial.json.action, action);
+      assert.deepEqual(overlapped.json, serial.json);
+      if (action === 'open-pr') assert.equal(serial.json.draft, what === 'gaps alone' ? 'yes' : 'no');
+    });
+  }
 });

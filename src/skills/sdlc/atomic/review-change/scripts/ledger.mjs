@@ -89,10 +89,14 @@ export function computeOutcome(findings) {
   return 'accepted';
 }
 
-/** The ledger as markdown: the marker, the outcome line, then one fixed block per finding. */
-export function renderLedger(findings) {
+/**
+ * The ledger as markdown: the marker, the outcome line, then one fixed block per finding. With
+ * `preliminary`, the commit reviewed before the runtime evidence was final goes under the outcome line.
+ */
+export function renderLedger(findings, { preliminary } = {}) {
   findings.forEach(assertFinding);
   assertQualified(findings);
+  if (preliminary !== undefined && !FULL_SHA.test(preliminary)) throw new Error('Preliminary must be a full commit SHA');
   const blocks = findings.map((finding) =>
     [
       `## ${finding.id}`,
@@ -101,7 +105,36 @@ export function renderLedger(findings) {
       ),
     ].join('\n'),
   );
-  return [`# Review ledger`, LEDGER_MARKER, `Outcome: ${computeOutcome(findings)}`, ...blocks].join('\n\n') + '\n';
+  const stamp = preliminary === undefined ? [] : [`Preliminary: ${preliminary}`];
+  return [`# Review ledger`, LEDGER_MARKER, `Outcome: ${computeOutcome(findings)}`, ...stamp, ...blocks].join('\n\n') + '\n';
+}
+
+/**
+ * The commit a preliminary ledger reviewed, or null for a final ledger. A preliminary ledger was written
+ * while the runtime evidence was pending: no route or publication may read it, only a reconcile at that commit.
+ */
+export function readPreliminary(markdown) {
+  const lines = markdown.split(/\r?\n/);
+  const firstBlock = lines.findIndex((line) => /^## /.test(line));
+  const preamble = firstBlock === -1 ? lines : lines.slice(0, firstBlock);
+  const found = preamble.filter((line) => /^Preliminary:/.test(line)).map((line) => line.slice('Preliminary:'.length).trim());
+  if (found.length > 1) throw new Error('Preliminary appears twice');
+  if (found.length === 0) return null;
+  if (!FULL_SHA.test(found[0])) throw new Error('Preliminary must be a full commit SHA');
+  return found[0];
+}
+
+/** The findings of a ledger a caller may read: a final one, or a preliminary one reconciled at its own commit. */
+function readableFindings(markdown, reconcileAt) {
+  const preliminary = readPreliminary(markdown);
+  if (reconcileAt === undefined && preliminary !== null) {
+    throw new Error(`ledger is preliminary at ${preliminary}: reconcile the final evidence first`);
+  }
+  if (reconcileAt !== undefined && preliminary === null) throw new Error('not a preliminary ledger: nothing to reconcile');
+  if (reconcileAt !== undefined && preliminary !== reconcileAt.trim().toLowerCase()) {
+    throw new Error(`preliminary ledger reviewed ${preliminary}, not ${reconcileAt.trim()}: review again at the current commit`);
+  }
+  return parseLedger(markdown);
 }
 
 function parseValue(key, text) {
@@ -271,11 +304,15 @@ function parseOptions(args) {
 }
 
 const USAGE = `Usage:
-  ledger.mjs render --output <ledger.md> [--before <ledger.md>] < findings.json
+  ledger.mjs render --output <ledger.md> [--before <ledger.md>] [--preliminary <sha>] < findings.json
                                                  read the findings as JSON on stdin; write the ledger only when every one is valid
-                                                 and, with --before, only when it changed no more than a review owns
-  ledger.mjs parse  --input <ledger.md>          write the findings as JSON; fail on a malformed block
-  ledger.mjs outstanding --input <ledger.md>     write only open findings as JSON
+                                                 and, with --before, only when it changed no more than a review owns;
+                                                 --preliminary stamps a ledger written while the runtime evidence is pending
+  ledger.mjs parse  --input <ledger.md> [--preliminary <sha>]
+                                                 write the findings as JSON; fail on a malformed block, or on a preliminary
+                                                 ledger unless --preliminary names the commit it reviewed
+  ledger.mjs outstanding --input <ledger.md> [--preliminary <sha>]
+                                                 write only open findings as JSON; preliminary as for parse
   ledger.mjs stamp  --report <report.md> --commit <sha>   fail unless the report ran on that commit
   ledger.mjs stamp  --report <report.md> --handoff <handoff.md>
                                                  fail, naming the repo, unless the integrated report tested
@@ -292,7 +329,7 @@ export async function main(argv) {
     // A terminal on stdin means nothing was piped in: reading it would wait for typing.
     const input = process.stdin.isTTY ? '' : await text(process.stdin);
     if (input.trim() === '') throw new Error('render needs the findings as JSON on stdin');
-    const ledger = renderLedger(JSON.parse(input));
+    const ledger = renderLedger(JSON.parse(input), { preliminary: options.preliminary });
     if (options.before) {
       const result = checkLedgerChange(parseLedger(await readFile(options.before, 'utf8')), parseLedger(ledger), 'review');
       if (!result.ok) throw new Error(result.problems.join('\n'));
@@ -302,11 +339,12 @@ export async function main(argv) {
   }
   if (command === 'parse') {
     if (!options.input) throw new Error('parse needs --input <ledger.md>');
-    return JSON.stringify(parseLedger(await readFile(options.input, 'utf8')), null, 2);
+    return JSON.stringify(readableFindings(await readFile(options.input, 'utf8'), options.preliminary), null, 2);
   }
   if (command === 'outstanding') {
     if (!options.input) throw new Error('outstanding needs --input <ledger.md>');
-    return JSON.stringify(parseLedger(await readFile(options.input, 'utf8')).filter((finding) => finding.verdict === 'open'), null, 2);
+    const findings = readableFindings(await readFile(options.input, 'utf8'), options.preliminary);
+    return JSON.stringify(findings.filter((finding) => finding.verdict === 'open'), null, 2);
   }
   if (command === 'stamp' && options.handoff) {
     if (!options.report) throw new Error('stamp needs --report <report.md> --handoff <handoff.md>');
