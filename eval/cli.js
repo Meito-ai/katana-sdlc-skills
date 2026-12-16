@@ -14,7 +14,13 @@ import {
   runEvalSuite,
 } from './runner.js';
 import { filterScenarios, SCENARIOS } from './scenarios.js';
-import { selectScenariosForChangedFiles as selectWithReasons } from './selector.js';
+import {
+  isScenarioDefinitionFile,
+  loadScenariosAt,
+  scenarioModules,
+  selectionScope,
+  selectScenariosForChangedFiles as selectWithReasons,
+} from './selector.js';
 
 const REPO_ROOT = fileURLToPath(new URL('../', import.meta.url));
 
@@ -28,7 +34,10 @@ Options:
   --scenario <id[,id]>             Filter scenarios by id or substring (repeatable)
   --suite <mandatory|diagnostic|all>
                                    Select suite (default: mandatory)
-  --changed-since <ref>            Select dependent scenarios changed since git <ref>
+  --changed-since <ref>            Select the build tier changed since git <ref>: added or edited scenarios,
+                                   scenarios of changed skills or upstream packages, harness smoke
+  --regressions                    With --changed-since, also run the deferred regression tier (shared
+                                   dependencies, fixtures, journeys); run on request, expected at epic end
   --comprehensive                  Fresh full audit of all mandatory skills + journeys on Sonnet and Terra ($15 ceiling)
   --pilot                          Calibration pilot across all 5 categories on Sonnet and Terra ($5 ceiling)
   --scope <routine-pr|significant|comprehensive|pilot>
@@ -67,6 +76,7 @@ export function parseCliArgs(argv, env = process.env) {
     scenarios: [],
     suite: 'mandatory',
     changedSince: undefined,
+    regressions: false,
     comprehensive: false,
     pilot: false,
     scope: undefined,
@@ -97,6 +107,10 @@ export function parseCliArgs(argv, env = process.env) {
     }
     if (arg === '--list') {
       options.list = true;
+      continue;
+    }
+    if (arg === '--regressions') {
+      options.regressions = true;
       continue;
     }
     if (arg === '--plan' || arg === '--dry-run') {
@@ -216,6 +230,23 @@ export function getChangedFilesSince(repoRoot, ref) {
   return [...new Set(lines.map((line) => line.trim().replaceAll('\\', '/')).filter(Boolean))];
 }
 
+/**
+ * The merge-base of `ref` and HEAD: the point `getChangedFilesSince` diffs from, so base reads (the
+ * scenario registry, the lockfile, manifests) skip what changed on `ref` after the branch point.
+ * Falls back to `ref` when the two share no history.
+ */
+export function resolveMergeBase(repoRoot, ref) {
+  try {
+    return execFileSync('git', ['merge-base', ref, 'HEAD'], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim();
+  } catch {
+    return ref;
+  }
+}
+
 /** Dependency-aware changed-file selector returning the matching scenarios array. */
 export function selectScenariosForChangedFiles(scenarios, changedFiles, opts = {}) {
   return selectWithReasons(scenarios, changedFiles, opts).selected.map((entry) => entry.scenario);
@@ -291,7 +322,12 @@ function formatPlanText(plan) {
     const reuse = item.cached
       ? `REUSE (commit ${item.cached.provenance.originalCommit.slice(0, 8)} @ ${item.cached.provenance.recordedAt})`
       : `FRESH × ${item.freshTrials} (~$${item.estimatedCostUsd.toFixed(4)})`;
-    lines.push(`- ${item.scenarioId} [${item.risk}] ${item.model}: ${reuse} — ${item.reasons.join('; ')}`);
+    const tier = item.tier ? ` {${item.tier}}` : '';
+    lines.push(`- ${item.scenarioId} [${item.risk}] ${item.model}${tier}: ${reuse} — ${item.reasons.join('; ')}`);
+  }
+  if (plan.deferred?.length > 0) {
+    lines.push('', `Deferred to the regression run (--regressions): ${plan.deferred.length}`);
+    for (const entry of plan.deferred) lines.push(`- ${entry.scenarioId} — ${entry.reasons.join('; ')}`);
   }
   return `${lines.join('\n')}\n`;
 }
@@ -326,6 +362,8 @@ export async function main(
   }
 
   const selectionReasons = new Map();
+  const tiers = new Map();
+  let deferred = [];
   let pool = SCENARIOS;
   let inferredScope = options.comprehensive
     ? 'comprehensive'
@@ -348,15 +386,30 @@ export async function main(
       stderr(`${error.message}\n`);
       return 1;
     }
+    const baseRef = resolveMergeBase(repoRoot, options.changedSince);
+    const scenarioFileChanged = changedFiles.some(isScenarioDefinitionFile);
+    const baseScenarios = scenarioFileChanged ? await loadScenariosAt(repoRoot, baseRef) : undefined;
+    const moduleIds = baseScenarios ? await scenarioModules(join(REPO_ROOT, 'eval'), SCENARIOS) : undefined;
     const analysis = selectWithReasons(pool, changedFiles, {
       repoRoot,
-      baseRef: options.changedSince,
+      baseRef,
       suite: options.suite,
+      baseScenarios: baseScenarios ?? undefined,
+      scenarioModules: moduleIds,
     });
-    inferredScope = analysis.scope;
     offlineTestsRequired = analysis.offlineTestsRequired;
-    pool = analysis.selected.map((entry) => {
+    const runSet = options.regressions ? analysis.selected : analysis.selected.filter((entry) => entry.tier === 'build');
+    deferred = options.regressions
+      ? []
+      : analysis.selected
+          .filter((entry) => entry.tier !== 'build')
+          .map((entry) => ({ scenarioId: entry.scenario.id, reasons: entry.reasons }));
+    inferredScope = selectionScope(runSet, {
+      executionSemanticsChanged: options.regressions && analysis.executionSemanticsChanged,
+    });
+    pool = runSet.map((entry) => {
       selectionReasons.set(entry.scenario.id, entry.reasons);
+      tiers.set(entry.scenario.id, entry.tier);
       return entry.scenario;
     });
   } else {
@@ -373,13 +426,17 @@ export async function main(
 
   if (selected.length === 0) {
     if (options.changedSince) {
-      const reason = `No evaluated skills changed since ${options.changedSince}; skipping behavioral evals.`;
+      const reason =
+        deferred.length > 0
+          ? `No build-tier scenarios changed since ${options.changedSince}; ${deferred.length} regression scenario(s) deferred (--regressions).`
+          : `No evaluated skills changed since ${options.changedSince}; skipping behavioral evals.`;
       const skippedReport = {
         skipped: true,
         status: 'pass',
         changedSince: options.changedSince,
         offlineTestsRequired,
         reason,
+        deferred,
         total: 0,
         passed: 0,
         failed: 0,
@@ -393,7 +450,10 @@ export async function main(
       };
       if (options.reportPath) writeReportFile(options.reportPath, skippedReport);
       if (options.json) stdout(`${JSON.stringify(skippedReport, null, 2)}\n`);
-      else stdout(`${reason}\n`);
+      else {
+        const listed = deferred.map((entry) => `- ${entry.scenarioId} — ${entry.reasons.join('; ')}\n`).join('');
+        stdout(`${reason}\n${listed}`);
+      }
       return 0;
     }
     stderr('No eval scenarios matched the given filters.\n');
@@ -462,6 +522,11 @@ export async function main(
     stderr(`${error.message}\n`);
     return 1;
   }
+
+  for (const item of plan.items) {
+    if (tiers.has(item.scenarioId)) item.tier = tiers.get(item.scenarioId);
+  }
+  plan.deferred = deferred;
 
   if (options.planOnly) {
     const payload = { dryRun: true, offlineTestsRequired, plan };

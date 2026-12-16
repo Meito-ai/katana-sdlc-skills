@@ -24,19 +24,16 @@ setup, gates, and fix rounds.
 - **On GitHub** (a PR's `origin` there, map PR included): `visual-pr`, which `open-pr` needs, checked the same way.
 - **When installed:** `bare-clone-workflow`.
 
-(`build-issue` brings `tdd` + `diagnosing-bugs` and `draft-design` brings `codebase-design` via their own
-`apm.yml`.)
-
 ## Bindings & routing
 
 Pass session inputs inline (issue, PRD, criteria, blockers, approved design, settled
 `decisions` as `<question> -> <answer> (<who answered>)` lines). Use the [Run folder](#run-folder) `<run>`
-only for durable ports: design model, per-round verification and ledger files, and PR description.
+only for durable ports.
 
 Shared values when present: `base`, `checks` (`Checks:`), `verification-map` (`Verification:`), `adrs`
 (accepted ADRs, plus branch-proposed ADRs for review/address), `standards` (`AGENTS.md`/`CLAUDE.md` +
-named standards/DoD), `label-map`, `knowledge-base`, `tool` (`Formal model:`), `workspace` (what
-`resolve-workspace` returned in step 3).
+named standards/DoD), `label-map`, `knowledge-base`, `tool` (`Formal model:`), `workspace` (step 3's
+`resolve-workspace` result).
 
 Default routing: `done` advances; `blocked: <reason>` stops and reports. Apart from `blocked` and missing
 skills, stop only at [the design gate](design-gate.md), asking per [interview.md](interview.md); invoking this flow authorizes push and PR.
@@ -44,16 +41,16 @@ skills, stop only at [the design gate](design-gate.md), asking per [interview.md
 ## 1. Read input
 
 - **Issue** (id/URL): **Fetch an item** (state title, read labels, comments, parent, blockers) + **Epic PRD**
-  if under an epic. Pasted issue text runs without a tracker.
+  if under an epic. Pasted text needs no tracker.
 - **Epic**: follow [epics.md](epics.md).
 - **Free text**: change description.
 
-Keep everything in context. Mark as **bug** if it carries `Severity:` or a `bug` label.
+Mark as **bug** if it carries `Severity:` or a `bug` label.
 
 ## 2. Check ready
 
 Run `check-ready` with inline item, PRD, blockers (`<id>: <state>`), `label-map`, and `ignore-blockers`
-(user-approved stack overrides):
+(approved stacking):
 
 - `done`: `ready: issue` continues; `ready: epic-as-issue` -> [epics.md](epics.md); `ready: trivial` ->
   [trivial.md](trivial.md).
@@ -61,9 +58,8 @@ Run `check-ready` with inline item, PRD, blockers (`<id>: <state>`), `label-map`
 
 ## 3. Branch
 
-In a factory repo, first revalidate the issue's repository scope per [repos/scope.md](repos/scope.md): a
-new dependency revises the issue before any branch is chosen. Then settle the design (step 5), build each
-target in its own worktree per [repos/build.md](repos/build.md), and review, fix and open one linked PR
+In a factory repo, revalidate the issue's repository scope per [repos/scope.md](repos/scope.md) before
+choosing a branch, settle the design (step 5), build each target in its own worktree per [repos/build.md](repos/build.md), and review, fix and open one linked PR
 per changed repo per [repos/publish.md](repos/publish.md) instead of steps 8 and 9.
 
 One issue, one branch, one PR from `base` (default, stacked blocker or shared integration
@@ -81,12 +77,12 @@ lowercase key unless **PR link** parses it from branch name).
 
 ## 4. Repo facts
 
-Read `Knowledge base:` from the katana block (else `docs/`; if none, continue and note in PR), and
+Read `Knowledge base:` from the katana block (else `docs/`; if none, note it in the PR), and
 read implementation commands via `node <skill-dir>/scripts/repo-facts.mjs read` (fallback
 `AGENTS.md`/`CLAUDE.md`): `Checks:` (lint, typecheck, build, tests and single-test command),
-`E2E:`, `Mutation:`, `Verification:` (passes `verification-map` to `build-issue`, `verify-change` and
-`review-change` when set and not `none`), and `Formal model:` (overrides TLA+). Fill any missing configured checks per
-[repo-facts.md](repo-facts.md) while keeping any existing `Verification:` line.
+`E2E:`, `Mutation:`, `Verification:` (`verification-map` when set and not `none`), and `Formal model:`
+(overrides TLA+). Fill any missing configured checks per
+[repo-facts.md](repo-facts.md).
 
 ## 5. Settle design
 
@@ -96,16 +92,14 @@ interfaces, test seams and decisions against current code and accepted ADRs; kee
 only new or conflicting choices back to the Engineer.
 
 Run `triage-tech-design` with `item` including labels, `level` (`epic` for epic-as-issue), `prd`,
-`adrs`, `adr-conventions` (if repo keeps ADRs), `label-map` and `decisions`. Stop on `blocked`
-from either skill.
+`adrs`, `adr-conventions` (if repo keeps ADRs), `label-map` and `decisions`. Stop on either skill's `blocked`.
 
-- `verdict: routine`: no gate. PR triage line = `Design: routine in <issue>`. Go straight to
-  step 6; `build-issue` decides any routine seam the issue doesn't list.
+- `verdict: routine`: no gate. PR triage line = `Design: routine in <issue>`. Then step 6; `build-issue` decides any routine seam the issue doesn't list.
 - `verdict: significant` whose only entry is `requested`: ask at the
   [design gate](design-gate.md#label-only) whether to draft anyway or clear the label.
-- Any other `verdict: significant`, or draft anyway: immediately run `draft-design` with `item`,
+- Any other `verdict: significant`, or draft anyway: run `draft-design` with `item`,
   `level`, `prd`, `adrs`, `gaps` (the assessment), `decisions`, `workspace` (when held), `tool` and `model=<run>/model/`
-  when modelling is approved. Skip the timing question. On `decision needed`, handle the formal
+  when modelling is approved. On `decision needed`, handle the formal
   model question per [design-gate.md](design-gate.md) and rerun drafting. On `done`, bring the
   draft to the Engineer at that gate; after approval and recording, go to step 6 with
   PR triage line = `Design: approved at pickup in <issue>`.
@@ -118,8 +112,8 @@ Run `build-issue` with inline `issue`, `checks`, `prd`, `design` (if approved in
 `adr-conventions` (if repo keeps ADRs), `knowledge-base` (if present), `verification-map` (when
 configured), `base`, `decisions` and `output=<run>/build-0.md`:
 
-- `decision needed`: decide it as the implementer by the nearest settled rule (the criterion, ADR,
-  standard or approved design that settles the most similar situation), append
+- `decision needed`: decide it as the implementer by the nearest settled rule (the closest criterion,
+  ADR, standard or approved design), append
   `<question> -> <choice>, per <rule> (implementer)` to `decisions` and rerun (resumes from commits).
   No implementation choice goes back to a person; the PR lists each.
   An `(implementer)` answer never replaces a person's: when the build contradicts an approved decision,
@@ -127,31 +121,34 @@ configured), `base`, `decisions` and `output=<run>/build-0.md`:
 
 ## 7. Hand off the commit
 
-Number the initial verification 0 and fix cycles 1–3. The implementer calls `verify-change`
-with `base`, `checks-report=<run>/build-<n>.md` when available, `output=<run>/checks-<n>.md` and
-no evidence. Require every scripted check to pass and any configured mutation run to complete.
-Confirm the stamp is clean HEAD; show its full SHA and passing checks before dispatch. For a
-fix with no new commit, reuse the previous scripted report.
+Number the initial verification 0 and fix cycles 1–3. The implementer calls `verify-change` with
+`base`, `checks-report=<run>/build-<n>.md` when available, `output=<run>/checks-<n>.md` and, with
+`E2E:` configured, `criteria` and `evidence=<run>/build-evidence-<n>/`: the scenarios the change adds or
+edits and those of changed skills run before review; regression-only scenarios wait for the epic-end
+run or the user's request. Require passing scripted checks and any configured mutation run complete. A
+`fail` row reruns step 6 with `verification` set to that report, per
+[eval failures](fix-rounds.md#eval-failures); a budget block is a `gap` row naming the plan's estimate.
+Show the clean HEAD's full SHA and checks before dispatch; a fix with no new commit reuses the
+previous report.
 
 ## 8. Verify independently
 
-Read round state with `node <skill-dir>/scripts/rounds.mjs status <run>` (`<skill-dir>` is this skill's
-directory). Start round 0 via `node <skill-dir>/scripts/rounds.mjs begin <run> 0 <sha>` before
+Read round state with `node <skill-dir>/scripts/rounds.mjs status <run>`. Start round 0 via `node <skill-dir>/scripts/rounds.mjs begin <run> 0 <sha>` before
 dispatch; resume an active round from its valid outputs. Dispatch a fresh-context verifier
-with the base and clean HEAD SHAs, approved issue/PRD, criteria, standards and caller-owned reports.
-If fresh context is unavailable, stop and report it. The verifier confirms the pinned checkout and
-reuses the scripted results. For missing or stale results, use the [fallback](fix-rounds.md#stale-or-missing-checks).
+(none available: stop and report) with the base and clean HEAD SHAs, approved issue/PRD, criteria,
+standards and caller-owned reports. It confirms the pinned checkout and reuses the scripted results, or
+the [fallback](fix-rounds.md#stale-or-missing-checks) for missing or stale ones.
 
-1. Run `verify-change` with `mode=e2e-only`, `base`, `criteria`, `approvals` (the approved issue,
-   PRD and ADRs), `checks-report`, `verification-map` (when configured), `output=<run>/verification-<n>.md`, and
-   `evidence=<run>/evidence-<n>/`. Complete the scenario results for this SHA during this round.
+1. Run `verify-change` with `mode=e2e-only`, `base`, `criteria`, `approvals` (approved issue,
+   PRD and ADRs), `checks-report`, `previous-evidence=<run>/checks-<n>.md` when it holds evidence, `verification-map`
+   (when configured), `output=<run>/verification-<n>.md`, and `evidence=<run>/evidence-<n>/`. Complete the scenario results for this SHA.
 2. Run `review-change` with `base`, that `verification`, `issue`, `prd`, `adrs`, `standards`,
    `verification-map` (when configured), `workspace` (when held), any known `contracts`, `output=<run>/review-change-<n>.md` and `coverage=<run>/coverage-<n>.md`.
-3. Check returned report stamps against HEAD and parse the ledger with
+3. Check report stamps against HEAD and parse the ledger with
    `node <review-change dir>/scripts/ledger.mjs parse --input <path>`. Save results and attempts in
    `<run>/attempts.md`, run `node <skill-dir>/scripts/rounds.mjs complete <run> <n> <verified-sha>`,
    then decide the route with `node <skill-dir>/scripts/rounds.mjs route <run> --verification <run>/verification-<n>.md --ledger <run>/review-change-<n>.md --coverage <run>/coverage-<n>.md`
-   (omit `--coverage` without a cross-repo coverage file). Route `open-pr` publishes:
+   (omit `--coverage` without one). Route `open-pr` publishes:
    `draft` is `yes` on evidence gaps alone (`open-pr` names each), else `no`. Failed
    checks, failed mutation runs, any `fail` row in `## Evidence` (criterion or mapped `Feature:`
    case), contract failures, or open Important or decision-needed findings start a
@@ -165,7 +162,7 @@ Run `open-pr` with the route's `draft`, `base`, `title` (issue title + **PR link
 `verification`, `coverage` and `evidence` from [fix-rounds.md](fix-rounds.md), `output=<run>/open-pr.md`,
 `closing-reference` (**PR link**), `triage-line`, `design` (approved design if offline and
 `Decided:` trailers in `git log <base>..HEAD`), and `footer` (`Close <id> on merge` when needed).
-First recheck HEAD against the completed round.
+First recheck HEAD against the completed round. `## Evidence` names each eval scenario the build ran and its result.
 
 - `done: <url>`: report the URL and evidence gaps at once; record it with
   `node <repair-pr dir>/scripts/monitor.mjs published <run> --url <url>`; step 10.
@@ -184,5 +181,5 @@ step. With no URL, start no run: report the blocker (failed step, reason), remed
 ## Run folder
 
 `<run>` = `<git-dir>/katana/<branch>/` (`git rev-parse --path-format=absolute --git-dir`), created with
-`mkdir -p` before the first disk port: outside the working tree, kept across sessions, removed with a
+`mkdir -p` before the first disk port: outside the working tree, removed with a
 bare worktree or by `branch-shutdown` in plain clones.

@@ -315,7 +315,7 @@
 <text x="1940" y="355" font-size="18">At agreed or routine seams</text>
 <rect class="atomic" x="1928" y="450" width="428" height="64" rx="10" stroke-width="2"/>
 <text x="1940" y="476" font-size="20" font-weight="bold">verify-change</text>
-<text x="1940" y="501" font-size="18">Scripted checks on clean HEAD</text>
+<text x="1940" y="501" font-size="18">Checks and changed evals on clean HEAD</text>
 <rect class="atomic" x="1450" y="450" width="390" height="64" rx="10" stroke-width="2"/>
 <text x="1462" y="476" font-size="20" font-weight="bold">verify-change (E2E-only)</text>
 <text x="1462" y="501" font-size="18">Artifacts vs base map</text>
@@ -339,7 +339,7 @@
 <text x="950" y="615" font-size="18">Fix findings and failed scenarios</text>
 <rect class="atomic" x="1450" y="564" width="390" height="64" rx="10" stroke-width="2"/>
 <text x="1462" y="590" font-size="20" font-weight="bold">verify-change</text>
-<text x="1462" y="615" font-size="18">Scripted checks on fix commit</text>
+<text x="1462" y="615" font-size="18">Checks and evals on fix commit</text>
 <rect class="atomic" x="1928" y="564" width="428" height="64" rx="10" stroke-width="2"/>
 <text x="1940" y="590" font-size="20" font-weight="bold">Independent recheck</text>
 <text x="1940" y="615" font-size="18">Review fixes and affected E2E</text>

@@ -132,12 +132,14 @@ agents here with none of the installed skills.
 ```bash
 apm --version                                  # must report 0.39.x (apm self-update)
 apm install                                    # after any edit under src/skills/; commit apm.lock.yaml
+apm install --frozen                           # the lockfile check CI runs; run it before pushing
 npm run validate-skills                        # skill layout, frontmatter and word budgets
 npm test                                       # offline suite; one file: node --test test/<path>.spec.js
 npm run docs:check                             # read-only doc checks plus the full offline suite
 npm run docs:refresh                           # rebuild generated art, diagrams and README statistics
 npm run readme:stamp                           # restamp catalog entries, after reviewing them
-npm run eval -- --changed-since origin/main --plan   # then without --plan, before a PR
+npm run eval -- --changed-since origin/main --plan   # build tier; then without --plan, before a PR
+npm run eval -- --changed-since <base> --regressions  # adds the regression tier: epic end or on request
 npm run changeset                              # or npx changeset --empty
 ```
 
@@ -146,15 +148,16 @@ npm run changeset                              # or npx changeset --empty
 Before opening a PR:
 
 1. **Lockfile.** After editing anything under `src/skills/`, run `apm install` and commit
-   `apm.lock.yaml`; CI's `apm install --frozen` fails on a stale one. A new skill needs its
-   self-reference in the root `apm.yml` `devDependencies`.
+   `apm.lock.yaml`, then run `apm install --frozen` as CI does; after a rebase that adds skill files,
+   re-record it per [apm.md](docs/contributing/apm.md#re-recording-the-lockfile-after-a-rebase). A new
+   skill needs its self-reference in the root `apm.yml` `devDependencies`.
 2. **Validators.** `npm run validate-skills` and `npm run docs:check` pass. Atomic skills keep the
    headless contract and flows their declared wiring; `npm test` enforces both.
 3. **Changeset.** A PR that touches `src/skills/` carries a changeset; CI fails without one.
 4. **Docs.** A changed skill description, Inputs, Outputs or Results gets its README and
    `docs/atomic-skills.md` entries reviewed, then `npm run readme:stamp`.
-5. **Evals.** Preview and run the dependency-selected evals and record the result in the PR's
-   `## Evidence`.
+5. **Evals.** Preview and run the build-tier evals (`--changed-since`) and record the result in the
+   PR's `## Evidence`. The regression tier (`--regressions`) runs at epic end or on request.
 6. **Never** declare another katana skill in a skill's `apm.yml`, and never tag or move a `v*` tag by hand.
 
 ## References

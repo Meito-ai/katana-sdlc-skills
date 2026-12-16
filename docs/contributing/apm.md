@@ -24,6 +24,18 @@ apm self-update        # or: brew upgrade apm
 > `declared_license`, `resolved_tag`, …), so `apm install` there churns the lockfile until the
 > consumer moves to 0.32.x or later.
 
+## Re-recording the lockfile after a rebase
+
+A rebase that brings in or adds skill files leaves `apm.lock.yaml` out of step with `src/skills/`,
+and CI's `apm install --frozen` rejects it. Run `apm install --frozen` locally before pushing (the
+local Checks include it), and when it fails:
+
+1. Move the deployed copies the lockfile does not record (`.claude/skills/<name>/` and
+   `.agents/skills/<name>/`) out of the working tree, for example into `"$TMPDIR"`, so the next
+   install deploys and records them afresh.
+2. Run `apm install` and commit `apm.lock.yaml`.
+3. Rerun `apm install --frozen`: it passes once the lockfile matches.
+
 ## Upstream dependencies — load-bearing
 
 | Where | Reaches consumers? | Use for |

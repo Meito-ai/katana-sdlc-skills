@@ -47,9 +47,27 @@ Testing splits into two seams:
 - **Optional environment variables / CLI flags:**
   - `--plan` / `--dry-run`: model-free execution plan (selection reasons, reused evidence, fresh trials
     by model, estimated cost, remaining budgets).
-  - `--changed-since <ref>`: dependency-aware selection (skips version-only `package.json`/`apm.yml`
-    bumps, docs, and generated assets; follows shared deps; smoke suite for shared harness changes;
-    broader validation for execution-semantics edits).
+  - `--changed-since <ref>`: dependency-aware selection of the **build tier**: scenarios the branch
+    adds or edits, scenarios whose own skill changed, scenarios declaring an upstream package whose
+    lockfile entry changed, and the smoke suite for a harness change. A scenario is added when its id
+    is missing from the base's scenario registry and edited when its fingerprint (its data and function
+    source) differs from the base's. A fingerprint cannot see a value a scenario closes over, such as a
+    module constant or a factory argument, so a changed scenario file (`eval/scenarios.js` or
+    `eval/scenarios/*.js`) none of whose scenarios, in any suite, was added or edited runs every
+    scenario of the selected suite it defines, and the smoke suite when it defines none in that suite
+    (such as when all of its scenarios were deleted). A changed scenario file also runs every scenario of the scenario files that
+    import it, directly or through another scenario file: a static `import … from` (or
+    `export … from`) of anything but its scenario lists, the exported arrays holding only scenarios.
+    A module under `eval/scenarios/` defines the scenarios in the arrays it exports;
+    `eval/scenarios.js` defines the rest. A change to `eval/assertions.js` or
+    `eval/interview-grader.js` defers the scenarios declaring it
+    to the regression tier and runs the smoke suite when no scenario declares it or the branch adds or
+    edits no scenario at all. It skips version-only `package.json`/`apm.yml` bumps, docs, generated assets and
+    lockfile changes that only touch this repo's own deployed-file hashes. `--plan` gives each
+    scenario's reasons and lists the deferred **regression tier** (shared dependencies, fixtures,
+    secondary journey skills, the full set on an execution-semantics edit).
+  - `--regressions`: with `--changed-since`, also run the regression tier. It runs at epic end or on
+    request, never on every PR; the offline suite (`npm test`) always runs in full.
   - `--runner <policy|codex|claude|command>` / `EVAL_RUNNER`, `--model <pinned>` / `EVAL_MODEL`,
     `--cmd <shell>` / `EVAL_CMD`, `--concurrency <1..8>`, `--timeout <ms>` / `EVAL_TIMEOUT_MS`,
     `--fresh`, `--cache-dir`, `--budget-ledger`, `--report <path>`, `--keep-temp`.
@@ -57,8 +75,10 @@ Testing splits into two seams:
 ### Pre-PR verification gate and PR evidence
 
 1. Before opening a PR, preview the plan with `npm run eval -- --changed-since origin/main --plan` and
-   run `npm run eval -- --changed-since origin/main`. When only version fields, docs, or generated
-   assets changed, `--changed-since` exits `0` with zero model calls.
+   run `npm run eval -- --changed-since origin/main`: `implement-issue` runs it in the implementer's
+   own verification, before the first review. When nothing in the build tier changed,
+   `--changed-since` exits `0` with zero model calls and names any deferred regression scenarios. At
+   epic end, run `npm run eval -- --changed-since <epic base> --regressions`.
 2. Exact SHA-256 content-fingerprint matches (covering all dependencies, harness files, isolation, risk
    policy, model, CLI version, and runner config) may reuse complete passing evidence with provenance
    (original commit, timestamp, trials). Unknown or changed inputs force fresh evaluation. Ordinary

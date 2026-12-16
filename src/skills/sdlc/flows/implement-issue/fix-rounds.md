@@ -25,19 +25,28 @@ settled rule. Append each `F<n>: … (implementer)` line its reasons record to `
 `node <skill-dir>/scripts/rounds.mjs begin <run> <n> <sha>` (use the full current HEAD SHA). If a cycle
 is active, resume it in place.
 
-1. When there is a prior ledger, call `address-findings` with that `ledger`,
-   `output=<run>/address-findings-<n>.md`, `issue`, `adrs`, `standards`, and settled `decisions`.
-   Run its ownership check (using the latest reviewed ledger as `--before`):
+1. When there is a prior ledger, dispatch a fresh-context subagent to run `address-findings` with
+   the ledger as a file, `output=<run>/address-findings-<n>.md`, `issue`, `adrs`, `standards`, settled
+   `decisions` and `checks` set to the single-test command from `Checks:`. It returns only its result
+   line, the commit SHAs and the addressed ledger path; the caller reads no diff. Check ownership
+   (latest reviewed ledger as `--before`):
    `node <review-change dir>/scripts/ledger.mjs check --before <prior-ledger> --after <addressed> --by implementer`.
-   The full checks run on the final fix commit at handoff.
+   The full Checks run once, on the cycle's final commit at hand-off.
 2. For failed scripted checks or any `fail` row in `## Evidence` (criterion or mapped `Feature:`
    regression), run step 6 with `verification` pointing to the report that recorded the failure
-   (scripted report when verification stopped before E2E). Write `output=<run>/build-<n>.md` within
+   (scripted report when verification stopped before E2E); an eval scenario's failure goes through
+   [eval failures](#eval-failures). Write `output=<run>/build-<n>.md` within
    this same cycle. Decide a new build decision as in step 6. Without a previous review
    ledger, the verifier runs full review on this first reviewable commit.
-3. Repeat steps 7–8 within this cycle. Pass `verification-map` when configured, bind
+3. Repeat steps 7–8 within this cycle. Bind
    `previous-evidence` to the most recent E2E report if one exists, and transfer the artifacts it
    names. When a prior review exists, pass `since` as its reviewed SHA and
    `ledger=<run>/address-findings-<n>.md`. The last reviewed commit may be older than the last
-   attempt. Transfer the approved spec and reports with the SHA. Fresh verifiers receive the
-   artifacts without implementer reasoning.
+   attempt. Transfer the approved spec and reports with the SHA.
+
+## Eval failures
+
+A fresh-context subagent takes an eval scenario's `fail` row, the report path and `build-issue`'s
+inputs, commits the fix to the skill or the grader, and returns one line per failure,
+`<scenario>: skill defect | grader defect | flake: <what changed>`, with its commit SHAs; run
+directories and reply excerpts stay in the subagent.

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
 import { REPO_ROOT } from '../helpers/skills.js';
-import { main, parseCliArgs, selectScenariosForChangedFiles } from '../../eval/cli.js';
+import { main, parseCliArgs, resolveMergeBase, selectScenariosForChangedFiles } from '../../eval/cli.js';
 import { buildClaudeArgs, createClaudeRunner, createCommandRunner, parseClaudeJsonOutput, runEvalSuite } from '../../eval/runner.js';
 import { SCENARIOS } from '../../eval/scenarios.js';
 import { initTempGitRepo } from '../../eval/workspace.js';
@@ -265,6 +265,126 @@ describe('eval CLI', () => {
     });
     assert.equal(badRefCode, 1);
     assert.match(errOut, /Failed to resolve git ref "nonexistent-ref-xyz"/);
+  });
+});
+
+// MEI-320: `--changed-since` runs the build tier; regression-only scenarios are listed as deferred
+// with their reasons and run only with `--regressions` (on request, expected at epic end).
+describe('MEI-320: build-tier runs and deferred regressions', () => {
+  const sharedOnlyRepo = (t) => {
+    const repoDir = mkdtempSync(join(tmpdir(), 'katana-eval-tiers-'));
+    t.after(() => rmSync(repoDir, { recursive: true, force: true }));
+    const [baseSha] = initTempGitRepo(repoDir, [
+      { message: 'chore: base', files: { 'src/skills/sdlc/atomic/draft-spec/ears.md': '# ears\n' } },
+      { message: 'feat: edit ears', files: { 'src/skills/sdlc/atomic/draft-spec/ears.md': '# ears v2\n' } },
+    ]);
+    return { repoDir, baseSha };
+  };
+  const capture = () => {
+    const sink = { out: '' };
+    sink.stdout = (chunk) => {
+      sink.out += chunk;
+    };
+    return sink;
+  };
+
+  test('R3, R10: --plan lists regression-only scenarios as deferred, each with its reason', async (t) => {
+    const { repoDir, baseSha } = sharedOnlyRepo(t);
+    const sink = capture();
+    const code = await main(['--changed-since', baseSha, '--plan', '--json'], {
+      repoRoot: repoDir,
+      stdout: sink.stdout,
+      stderr: () => {},
+      runnerFactory: () => {
+        throw new Error('no runner in a plan');
+      },
+    });
+    assert.equal(code, 0);
+    const { plan } = JSON.parse(sink.out);
+    const runIds = plan.items.map((item) => item.scenarioId);
+    assert.ok(runIds.some((id) => id.startsWith('draft-spec/')), 'the changed skill runs');
+    assert.ok(plan.items.every((item) => item.tier === 'build'));
+    assert.ok(plan.deferred.length > 0, 'shared dependents are deferred');
+    assert.ok(plan.deferred.every((d) => !runIds.includes(d.scenarioId) && /shared dependency changed/.test(d.reasons.join())));
+
+    const text = capture();
+    await main(['--changed-since', baseSha, '--plan'], { repoRoot: repoDir, stdout: text.stdout, stderr: () => {} });
+    assert.match(text.out, /Deferred to the regression run \(--regressions\): \d+/);
+  });
+
+  test('R3: --regressions adds the deferred scenarios to the run', async (t) => {
+    const { repoDir, baseSha } = sharedOnlyRepo(t);
+    const build = capture();
+    await main(['--changed-since', baseSha, '--plan', '--json'], { repoRoot: repoDir, stdout: build.stdout, stderr: () => {} });
+    const all = capture();
+    // The wider run may exceed the routine budget (exit 1 with BUDGET BLOCK); the plan is still written.
+    await main(['--changed-since', baseSha, '--regressions', '--plan', '--json'], {
+      repoRoot: repoDir,
+      stdout: all.stdout,
+      stderr: () => {},
+    });
+    const buildPlan = JSON.parse(build.out).plan;
+    const fullPlan = JSON.parse(all.out).plan;
+    const fullIds = new Set(fullPlan.items.map((item) => item.scenarioId));
+    for (const d of buildPlan.deferred) assert.ok(fullIds.has(d.scenarioId), `${d.scenarioId} runs with --regressions`);
+    assert.deepEqual(fullPlan.deferred, []);
+    assert.equal(parseCliArgs(['--regressions']).regressions, true);
+  });
+
+  test('R3, R10: a change with only regression-tier dependents skips the build run with exit 0 and lists what it deferred with reasons', async (t) => {
+    const repoDir = mkdtempSync(join(tmpdir(), 'katana-eval-fixture-only-'));
+    t.after(() => rmSync(repoDir, { recursive: true, force: true }));
+    const [baseSha] = initTempGitRepo(repoDir, [
+      { message: 'chore: base', files: { 'test/helpers/verification-fixture.js': 'export const A = 1;\n' } },
+      { message: 'fix: fixture', files: { 'test/helpers/verification-fixture.js': 'export const A = 2;\n' } },
+    ]);
+    const sink = capture();
+    const code = await main(['--changed-since', baseSha], {
+      repoRoot: repoDir,
+      stdout: sink.stdout,
+      stderr: () => {},
+      runnerFactory: () => {
+        throw new Error('runner must not be called');
+      },
+    });
+    assert.equal(code, 0);
+    assert.match(sink.out, /No build-tier scenarios changed since .*\d+ regression scenario\(s\) deferred \(--regressions\)/);
+
+    const plan = capture();
+    await main(['--changed-since', baseSha, '--plan'], { repoRoot: repoDir, stdout: plan.stdout, stderr: () => {} });
+    assert.match(plan.out, /^- verify-change\/\S+ — shared dependency changed \(test\/helpers\/verification-fixture\.js/m);
+  });
+});
+
+// Changed files come from `git diff <ref>...HEAD` (the merge-base); base reads use the same point, so
+// a change made on <ref> after the branch point never reads as a branch edit.
+describe('MEI-320: base reads use the merge-base', () => {
+  test('a dependency bump on the base after the branch point does not count against a version-only branch bump', async (t) => {
+    const repoDir = mkdtempSync(join(tmpdir(), 'katana-eval-merge-base-'));
+    t.after(() => rmSync(repoDir, { recursive: true, force: true }));
+    const manifest = (version, dep) => `${JSON.stringify({ name: 'x', version, dependencies: { dep } }, null, 2)}\n`;
+    const [branchPoint] = initTempGitRepo(repoDir, [{ message: 'base', files: { 'package.json': manifest('1.0.0', '1.0.0') } }]);
+    const git = (...args) => execFileSync('git', args, { cwd: repoDir, encoding: 'utf8' }).trim();
+    git('checkout', '-q', '-b', 'feature');
+    writeFileSync(join(repoDir, 'package.json'), manifest('1.1.0', '1.0.0'));
+    git('commit', '-qam', 'bump the version only');
+    git('checkout', '-q', 'main');
+    writeFileSync(join(repoDir, 'package.json'), manifest('1.0.0', '2.0.0'));
+    git('commit', '-qam', 'bump a dependency on main');
+    git('checkout', '-q', 'feature');
+    assert.equal(resolveMergeBase(repoDir, 'main'), branchPoint);
+
+    let out = '';
+    const code = await main(['--changed-since', 'main', '--plan', '--json'], {
+      repoRoot: repoDir,
+      stdout: (chunk) => {
+        out += chunk;
+      },
+      stderr: () => {},
+    });
+    assert.equal(code, 0);
+    const report = JSON.parse(out);
+    assert.equal(report.skipped, true, 'a version-only bump on the branch selects nothing');
   });
 });
 

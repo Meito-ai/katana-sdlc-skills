@@ -5,7 +5,7 @@ Applies to the draft or formal model question after `verdict: significant`, and 
 ## Label only
 
 When `needs-tech-design` is the only significance, show the routine choices with their reasons and ask
-**draft anyway / clear the label**. Draft anyway runs `draft-design` as usual. Clear
+**draft anyway / clear the label**. Clear
 the label swaps the labels and moves the item as in step 3 of the approval below, with no design or PRD
 change, then continues as `routine`.
 
@@ -55,7 +55,4 @@ the issue's `## Repository scope` with `decision: <answer> (<who answered>)` evi
 ## After approval
 
 No implementation choice returns to this gate after design approval; only a [scope change](#scope-change)
-does. The implementer decides a `build-issue` decision
-([step 6](SKILL.md#6-build)) or a decision-needed finding ([fix rounds](fix-rounds.md#fix-within-a-cycle))
-by the nearest settled rule and records it `(implementer)`. The PR lists each one among the settled
-decisions, for the person to validate with the change.
+does: [step 6](SKILL.md#6-build) and [fix rounds](fix-rounds.md#fix-within-a-cycle) decide the rest.
