@@ -443,7 +443,7 @@
 <path class="line" d="M1464 88 H1491" marker-end="url(#arrow)"/>
 <path class="line" d="M1894 88 H1921" marker-end="url(#arrow)"/>
 <path class="line" d="M1693 120 V134 H923 V127" marker-end="url(#arrow)"/>
-<text x="18" y="157" font-size="18">Repair: reserve a cycle → fix or merge the base → verify and review → gate → guarded push • Merge or closure retires a PR • Outside push pauses it and siblings verified with it.</text>
+<text x="18" y="157" font-size="18">Repair verdict, ≤ 3 cycles: build-issue or base merge → check-change → verify-behavior + review-change → gate → open-pr guarded push → observe again • Merge or closure retires a PR • Outside push pauses it and siblings verified with it.</text>
 </g>
 <g transform="translate(12 2720)">
 <rect class="flow" x="0" y="0" width="2376" height="190" rx="0" stroke-width="2"/>

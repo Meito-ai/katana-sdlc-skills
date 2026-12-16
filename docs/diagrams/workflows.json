@@ -90,7 +90,7 @@
   },
   "implementation": {
     "title": "From a ready issue to a reviewed PR",
-    "summary": "A Product Designer (PD) supplies missing UX design. An Engineer approves any significant technical design; the agent decides routine choices. The implementer hands a checked commit to a fresh verifier. The flow stops after three fix cycles if a blocker remains. repair-pr then watches the published PR for up to 30 minutes and hands off each outcome. An Engineer, Product Owner (PO) or PD checks the PR before merge.",
+    "summary": "A Product Designer (PD) supplies missing UX design. An Engineer approves any significant technical design; the agent decides routine choices. The implementer hands a checked commit to a fresh verifier. The flow stops after three fix cycles if a blocker remains. repair-pr then watches the published PR for up to 30 minutes, repairs what the change caused in up to three cycles, and hands off each outcome. An Engineer, Product Owner (PO) or PD checks the PR before merge.",
     "height": 804,
     "panels": [
       {
@@ -133,7 +133,7 @@
       [
         "05   Hand off, then the verification gate",
         ["atomic", "Open PR", "Draft on gap"],
-        ["flow", "repair-pr", "Watch ≤ 30 min"],
+        ["flow", "repair-pr", "Watch and repair"],
         ["human", "Eng., PO or PD", "Verify vs spec"]
       ]
     ]
@@ -409,7 +409,7 @@
         ],
         "arrows": ["M354 88 H381", "M724 88 H751", "M1094 88 H1121", "M1464 88 H1491", "M1894 88 H1921", "M1693 120 V134 H923 V127"],
         "notes": [
-          [18, 157, "Repair: reserve a cycle → fix or merge the base → verify and review → gate → guarded push • Merge or closure retires a PR • Outside push pauses it and siblings verified with it."]
+          [18, 157, "Repair verdict, ≤ 3 cycles: build-issue or base merge → check-change → verify-behavior + review-change → gate → open-pr guarded push → observe again • Merge or closure retires a PR • Outside push pauses it and siblings verified with it."]
         ]
       },
       {
