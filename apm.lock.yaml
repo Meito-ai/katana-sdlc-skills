@@ -1258,11 +1258,11 @@ dependencies:
   - .claude/skills/verify-change
   - .claude/skills/verify-change/SKILL.md
   deployed_file_hashes:
-    .agents/skills/verify-change/SKILL.md: sha256:dbdf1c04d9ec4d0be4f618eecd843920de3368d13c631f2f19513adc02a7ec07
-    .claude/skills/verify-change/SKILL.md: sha256:dbdf1c04d9ec4d0be4f618eecd843920de3368d13c631f2f19513adc02a7ec07
+    .agents/skills/verify-change/SKILL.md: sha256:73d50ee672bf4cf93838f8cffd37db70a5312c19b4a0e58f01c89f4777f82e8e
+    .claude/skills/verify-change/SKILL.md: sha256:73d50ee672bf4cf93838f8cffd37db70a5312c19b4a0e58f01c89f4777f82e8e
   source: local
   local_path: ./src/skills/sdlc/atomic/verify-change
-  content_hash: sha256:fc9980fab4b496e3578d54c36a923628e85c091dc89fabd6df154548ac5e7182
+  content_hash: sha256:ca99499ed9530d00f2d31a0b6c5e749658b82c95dfe34ed570a1d9f40f3e1a78
   is_dev: true
 - repo_url: _local/visual-pr
   name: visual-pr
@@ -4464,7 +4464,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/verify-change
   active_owner: ./src/skills/sdlc/atomic/verify-change
-  content_hash: sha256:dbdf1c04d9ec4d0be4f618eecd843920de3368d13c631f2f19513adc02a7ec07
+  content_hash: sha256:73d50ee672bf4cf93838f8cffd37db70a5312c19b4a0e58f01c89f4777f82e8e
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/visual-pr
@@ -7236,7 +7236,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/verify-change
   active_owner: ./src/skills/sdlc/atomic/verify-change
-  content_hash: sha256:dbdf1c04d9ec4d0be4f618eecd843920de3368d13c631f2f19513adc02a7ec07
+  content_hash: sha256:73d50ee672bf4cf93838f8cffd37db70a5312c19b4a0e58f01c89f4777f82e8e
 - kind: project-relative
   target: claude
   value: .claude/skills/visual-pr

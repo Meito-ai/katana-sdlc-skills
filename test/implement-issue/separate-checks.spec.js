@@ -130,6 +130,10 @@ describe('MEI-327: verify-change keeps existing callers working', () => {
     assert.doesNotMatch(delegate, /every caller binding that owner declares/);
   });
 
+  test('AC10: when combined checks leave changes, the copied report keeps the caller’s evidence line', () => {
+    assert.match(section(facade, '2. Delegate', 3), /copy it to `output` with `Evidence: <evidence>` and a `gap` row for each criterion/);
+  });
+
   test('AC10: combined with evidence keeps the checks report out of the ports until done', () => {
     const mapping = flat(sectionOf(facade, 'Caller mapping', 2) ?? '');
     assert.match(mapping, /`output` a fresh file under `\$TMPDIR`, outside every port/);

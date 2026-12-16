@@ -87,8 +87,8 @@ Run the owner the [caller mapping](#caller-mapping) names. `check-change` gets o
 row lists, never the caller's `evidence` or `criteria`; `verify-behavior` gets every caller binding it
 declares (`output`, `evidence`, `criteria` and the rest), plus the bindings its row sets. For
 `combined` with `evidence`: when `check-change`'s report records `Checks left changes` other than
-`none`, copy it to `output` with a `gap` row for each criterion (the committed version could not be
-exercised) instead of running `verify-behavior`.
+`none`, copy it to `output` with `Evidence: <evidence>` and a `gap` row for each criterion (the
+committed version could not be exercised) instead of running `verify-behavior`.
 
 ### 3. Return
 
