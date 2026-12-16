@@ -57,14 +57,13 @@ Writes `output` and `model` only on `done`, overwriting any file at `output` and
 Ends with exactly one result on the last line of its reply.
 
 - `done`: return the draft inline and end `done`, or write it to `output` and end `done: <output>`.
-- `decision needed`: when the design involves concurrency, distributed state, a protocol or a
-  state machine whose invariants tests can't cover well, and `decisions` holds no model answer. Comes
-  before drafting; nothing is written.
+- `decision needed`: only when a model is necessary (step 3) and `decisions` holds no model answer.
+  Comes before drafting; nothing is written.
 
   ```
   Options: yes | no
   Recommendation: <option> - <why>
-  decision needed: Generate a formal model of this design? <the trigger, and what a model would check>
+  decision needed: Generate a formal model of this design? <the invariant, its enforcing mechanism, and what tests leave uncertain>
   ```
 
   The caller adds the answer to `decisions` and runs the skill again. The modelling tool is `tool`, else
@@ -87,15 +86,17 @@ Confirm `codebase-design` is deployed (`blocked: missing codebase-design` if abs
 
 ### 2. Ground the draft
 
-Read `item`, `gaps`, `prd`, `adrs`, `area-notes`, `workspace` and `decisions`. Locate the affected interfaces
-and tests in the code. Use the evidence to constrain the proposal. Flag conflicts and
-new decisions under open choices instead of silently changing accepted requirements.
+Read every input, then locate the affected interfaces and tests in the code to constrain the proposal.
+Flag conflicts and new decisions under open choices instead of silently changing accepted
+requirements. Name the callers per [callers.md](callers.md).
 
 ### 3. Formal model question
 
-Decide whether the design involves concurrency, distributed state, a protocol or a state machine whose
-invariants tests can't cover well. When it does and `decisions` holds no model answer, end with the
-`decision needed` block above. With a model answer of `no` or no trigger, skip step 5.
+A model is necessary only for concurrency, distributed state, a protocol or a state machine where the
+draft names the invariant, the mechanism that would enforce it, and what ordinary tests and evals leave
+uncertain. When the risk is whether an agent follows instructions, prefer simulated workflows and
+evals: no model. When necessary and `decisions` holds no model answer, end with the `decision needed`
+block above; otherwise skip step 5.
 
 ### 4. Draft
 
@@ -114,10 +115,9 @@ pattern. Otherwise draft a single design with no fan-out and omit `## Alternativ
    launch a **fourth fresh sub-agent in parallel**:
    - **Weakest integration strength across boundaries**: contract-level seams / ports and adapters per
      [coupling.md](coupling.md).
-3. **No sub-agents available**: draft those same three (or four) alternatives sequentially one after
-   another in your own context instead of ending `blocked`.
+3. **No sub-agents available**: draft the same alternatives sequentially in your own context.
 4. Synthesize them in `## Alternatives`: each alternative's interface sketch and trade-offs, a comparison
-   explicitly covering all four axes — **depth**, **locality**, **seam placement**, and **coupling** — and a recommendation.
+   covering **depth**, **locality**, **seam placement** and **coupling**, and a recommendation.
 5. Build the rest of the draft from the recommended alternative (or a clear hybrid) and list the choice
    in `## Open choices` for the caller's gate. `## Alternatives` is shown at the gate and not saved; on a
    rerun with the choice settled in `decisions`, emit the chosen design without `## Alternatives`.
@@ -158,6 +158,9 @@ Return the draft inline and end `done`, or write it to `output` and end `done: <
 ## Design draft
 
 ```markdown
+## Callers
+- <caller>: supplies <...>; resumes <...>; owns <timing, persistence, retries, approval>. Split: <placement and why>
+
 ## Key interfaces
 - `<TypeName>`: <what changes, and why>
 
