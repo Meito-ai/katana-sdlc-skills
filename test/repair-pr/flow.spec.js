@@ -114,3 +114,76 @@ describe('fix round: wiring the helper\'s facts and keeping the guardrails', () 
     assert.doesNotMatch(repair, /never replay|do not re-judge/i);
   });
 });
+
+describe('MEI-316 repair-pr repairs what the change caused, in bounded cycles', () => {
+  const repair = read('repair-pr/SKILL.md');
+  const cycle = read('repair-pr/repair.md');
+  const step = (heading) => cycle.split(/ (?=## )/).find((part) => part.startsWith(`## ${heading}`)) ?? '';
+
+  test('AC1: every skill a repair needs is a requirement checked before any push, with visual-pr on GitHub', () => {
+    const requirements = section(repair, 'Requirements');
+    for (const skill of ['assess-pr', 'build-issue', 'verify-change', 'review-change', 'open-pr', 'issue-tracker', 'visual-pr']) {
+      assert.match(requirements, new RegExp(`\`${skill}\``), skill);
+    }
+    assert.match(requirements, /before any push/);
+  });
+
+  test('the helper\'s repair step routes to the cycle, and a reserved cycle resumes', () => {
+    assert.match(section(repair, '5. Assess'), /`repair`: repair `urls` per \[repair\.md\]\(repair\.md\)/);
+    assert.match(section(repair, '5. Assess'), /`reserved: true`/);
+  });
+
+  test('stop conditions are rechecked before diagnosis and before every write, and a cycle is reserved before any edit (AC2, AC11, AC12)', () => {
+    assert.match(step('1. Diagnose'), /fresh snapshot[^.]*`observe`/);
+    assert.match(step('2. Reserve'), /Before the first edit[^.]*monitor\.mjs reserve-cycle/);
+    assert.match(step('2. Reserve'), /whole coordinated attempt, a conflict repair included/);
+    assert.match(step('5. Push'), /fresh snapshot and `observe`[\s\S]*monitor\.mjs check-write/);
+  });
+
+  test('AC3, AC4: change-caused findings are batched by owning repository; anything else is declined, leaving code and check policy alone', () => {
+    assert.match(step('1. Diagnose'), /by the repository that owns/);
+    assert.match(step('1. Diagnose'), /External, unrelated or unclear[^.]*monitor\.mjs decline/);
+    assert.match(cycle, /never[^.]*change check configuration or unrelated code/i);
+  });
+
+  test('AC5-AC8: the actual base merges into the feature branch only when required; mechanical results keep both sides; anything else is abandoned', () => {
+    const base = step('3. Repair each repository');
+    assert.match(base, /merge-base\.mjs merge --checkout <checkout> --snapshot <snapshot>/);
+    assert.match(step('1. Diagnose'), /`optional-update`[^.]*no change/);
+    assert.match(base, /keep both independent additions/);
+    assert.match(base, /regenerate a derived file/);
+    assert.match(base, /merge-base\.mjs conclude/);
+    assert.match(base, /merge-base\.mjs abandon[^.]*`stopped` with\s+the affected paths/);
+    assert.match(cycle, /Never force-push, rebase, merge into the base/);
+  });
+
+  test('AC9, AC10: a push needs passing checks and an independent, fresh-context verification and review stamped for the new commits', () => {
+    const verify = step('4. Verify independently');
+    assert.match(verify, /`verify-change`/);
+    assert.match(verify, /fresh-context verifier/);
+    assert.match(verify, /`review-change`[^.]*`since`/);
+    assert.match(verify, /integrated\s+scenarios/);
+    assert.match(verify, /gate\.mjs --head <sha> --verification <verification> --ledger <ledger> --checks <checks>/);
+    assert.match(verify, /`fail`: keep the repair local/);
+    assert.match(verify, /never enters the review ledger/);
+  });
+
+  test('AC11, AC14, AC16: open-pr refreshes the original PR at the expected head and deadline, refreshes the visual and keeps the review status', () => {
+    const push = step('5. Push');
+    assert.match(push, /`open-pr` with `pr=<url>`, taking `expected-head` and `deadline`/);
+    assert.match(push, /never recreates a deleted branch/);
+    assert.match(push, /visual for the pushed commit/);
+    assert.match(push, /keeps the review status/);
+    assert.match(push, /visual not refreshed: <reason>/);
+  });
+
+  test('AC12, AC15, AC17: every write outcome is recorded, the cycle closes, and the pushed head is assessed again', () => {
+    const push = step('5. Push');
+    assert.match(push, /monitor\.mjs record-write <run> --session <session> --url <url> --outcome <outcome> --head <sha>/);
+    assert.match(push, /`uncertain`/);
+    assert.match(push, /monitor\.mjs close-cycle/);
+    assert.match(push, /assessed\s+again at its new head/);
+    assert.match(section(repair, '6. Hand off'), /\*\*writes\*\*/);
+    assert.match(section(repair, '6. Hand off'), /repair kept local/);
+  });
+});

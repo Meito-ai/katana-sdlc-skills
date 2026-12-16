@@ -87,6 +87,7 @@ describe('repair-pr monitoring helper: one bounded run (AC4)', () => {
       const reserved = monitor('reserve-cycle', run, { now: at(5 + used), session: 's1', args: ['--reason', `fix failing test, try ${used}`, '--url', SHOP] });
       assert.equal(reserved.code, 0, reserved.stderr);
       assert.deepEqual(reserved.json.cycles, { used, limit: 3 });
+      closeCycle(run, 5 + used, 'kept-local', `try ${used} failed its checks`);
     }
     const refused = monitor('reserve-cycle', run, { now: at(9), session: 's1', args: ['--reason', 'one more', '--url', SHOP] });
     assert.equal(refused.code, 1);
@@ -207,6 +208,13 @@ describe('repair-pr monitoring helper: the quiet period (AC5, AC6)', () => {
   });
 });
 
+/** Closes the active repair cycle at minute `minute` with `outcome`. */
+function closeCycle(run, minute, outcome, reason, session = 's1') {
+  const closed = monitor('close-cycle', run, { now: at(minute), session, args: ['--outcome', outcome, '--reason', reason] });
+  assert.equal(closed.code, 0, closed.stderr || JSON.stringify(closed.json));
+  return closed.json;
+}
+
 const handoffReport = (run, minute, session = 's1') => {
   const result = monitor('handoff', run, { now: at(minute), session });
   assert.equal(result.code, 0, result.stderr || JSON.stringify(result.json));
@@ -318,7 +326,10 @@ describe('repair-pr monitoring helper: the handoff (AC10, AC11, AC14)', () => {
   test('used-up repair cycles are the blocker, and the attempts are listed', (t) => {
     const run = runFolder(t);
     monitor('start', run, { now: at(1), session: 's1', input: handoff(), args: ['--origin', 'handoff'] });
-    for (const n of [1, 2, 3]) monitor('reserve-cycle', run, { now: at(1 + n), session: 's1', args: ['--reason', `retry flaky test ${n}`, '--url', SHOP] });
+    for (const n of [1, 2, 3]) {
+      monitor('reserve-cycle', run, { now: at(1 + n), session: 's1', args: ['--reason', `retry flaky test ${n}`, '--url', SHOP] });
+      closeCycle(run, 1 + n, 'kept-local', `try ${n} still fails`);
+    }
     pass(t, run, 5, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', reason: 'test fails: cart total off by one' }]);
     const report = handoffReport(run, 5);
     const shop = row(report, SHOP);
