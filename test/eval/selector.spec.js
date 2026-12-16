@@ -8,6 +8,7 @@ import { describe, test } from 'node:test';
 import {
   isVersionOnlyManifestChange,
   loadScenariosAt,
+  scenariosEditedInSource,
   selectScenariosForChangedFiles,
 } from '../../eval/selector.js';
 import { initTempGitRepo } from '../../eval/workspace.js';
@@ -384,5 +385,66 @@ describe('MEI-320: the base scenario registry', () => {
     const base = await loadScenariosAt(repoDir, baseSha);
     assert.deepEqual(base.map((s) => s.id), ['wsjf/a']);
     assert.equal(await loadScenariosAt(repoDir, docsOnly), null);
+  });
+});
+
+// A fingerprint serialises data and function source only; an edit to a value a scenario closes over
+// (a factory argument at its call site, a module constant) is found in the scenario modules' source.
+describe('MEI-320: edits a scenario closes over', () => {
+  const source = ({ reason, issue }) => `const ISSUE = '${issue}';
+function blockedScenario({ id, blockedReason }) {
+  return { id, skill: 'check-ready', verify: ({ reply }) => reply.endsWith(blockedReason) };
+}
+export const SCENARIOS = [
+  blockedScenario({
+    id: 'check-ready/blocked',
+    blockedReason: '${reason}',
+  }),
+  {
+    id: 'check-ready/ready',
+    skill: 'check-ready',
+    setup: () => ISSUE,
+  },
+  {
+    id: 'wsjf/rank',
+    skill: 'wsjf',
+  },
+];
+`;
+  const registry = () => [scenario('check-ready/blocked', 'check-ready'), scenario('check-ready/ready', 'check-ready'), scenario('wsjf/rank', 'wsjf')];
+
+  const selectAfter = (t, edit) => {
+    const repoDir = mkdtempSync(join(tmpdir(), 'katana-selector-closure-'));
+    t.after(() => rmSync(repoDir, { recursive: true, force: true }));
+    const before = { reason: 'decisions is malformed', issue: 'one seam' };
+    const [baseSha] = initTempGitRepo(repoDir, [
+      { message: 'base', files: { 'eval/scenarios.js': source(before) } },
+      { message: 'edit', files: { 'eval/scenarios.js': source({ ...before, ...edit }) } },
+    ]);
+    return selectScenariosForChangedFiles(registry(), ['eval/scenarios.js'], {
+      repoRoot: repoDir,
+      baseRef: baseSha,
+      baseScenarios: registry(),
+    });
+  };
+
+  test('R1: a changed factory argument makes that scenario build tier, and only that one', (t) => {
+    const analysis = selectAfter(t, { reason: 'decisions is broken' });
+    assert.equal(tierOf(analysis, 'check-ready/blocked'), 'build');
+    assert.match(analysis.selected.find((s) => s.scenario.id === 'check-ready/blocked').reasons.join(), /edited/);
+    assert.equal(tierOf(analysis, 'check-ready/ready'), 'regression');
+    assert.equal(tierOf(analysis, 'wsjf/rank'), 'regression');
+  });
+
+  test('R1: a changed module constant makes the scenarios that use it build tier', (t) => {
+    const analysis = selectAfter(t, { issue: 'two seams' });
+    assert.equal(tierOf(analysis, 'check-ready/ready'), 'build');
+    assert.equal(tierOf(analysis, 'check-ready/blocked'), 'regression');
+  });
+
+  test('a comment-only edit edits no scenario', () => {
+    const text = source({ reason: 'r', issue: 'i' });
+    const commented = text.replace('const ISSUE', '// the issue text\nconst ISSUE');
+    assert.deepEqual([...scenariosEditedInSource(new Map([['eval/scenarios.js', text]]), new Map([['eval/scenarios.js', commented]]))], []);
   });
 });

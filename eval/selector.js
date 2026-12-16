@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, posix, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -209,6 +209,120 @@ export function scenarioFingerprint(scenario) {
   return stableJson(walk(scenario));
 }
 
+const DECLARATION = /^(export\s+)?(?:async\s+)?(?:const|let|var|function\*?|class)\s+([A-Za-z_$][\w$]*)/;
+const COMMENT_LINE = /^\s*(?:\/\/|\/\*)|^\s+\*(?:\s|\/|$)/;
+const ID_LITERAL = /\bid:\s*(['"`])([^'"`]+)\1/g;
+const indentOf = (line) => /^\s*/.exec(line)[0].length;
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Splits a scenario module's source into its top-level declarations, and a declared scenario list
+ * (an array literal holding `id:` literals) into its elements, each keyed by the scenario ids it holds.
+ * Blank and comment lines are dropped, so a comment edit changes nothing.
+ */
+function moduleUnits(text) {
+  const chunks = [];
+  let current = null;
+  for (const line of String(text ?? '').split(/\r?\n/)) {
+    if (!line.trim() || COMMENT_LINE.test(line)) continue;
+    const declaration = DECLARATION.exec(line);
+    if (declaration || /^(?:import|export)\b/.test(line)) {
+      current = { name: declaration?.[2] ?? null, exported: Boolean(declaration?.[1]), lines: [] };
+      chunks.push(current);
+    }
+    current?.lines.push(line);
+  }
+  const declarations = [];
+  const elements = [];
+  for (const chunk of chunks) {
+    const isList = /\[\s*$/.test(chunk.lines[0]) && chunk.lines.some((line) => /\bid:\s*['"`]/.test(line));
+    if (!isList) {
+      if (chunk.name) declarations.push({ ...chunk, text: chunk.lines.join('\n') });
+      continue;
+    }
+    const indent = indentOf(chunk.lines[1] ?? '');
+    const parts = [];
+    for (const line of chunk.lines.slice(1)) {
+      const starts = indentOf(line) === indent && !/^\s*[}\])]/.test(line);
+      if (starts || parts.length === 0) parts.push([]);
+      parts.at(-1).push(line);
+    }
+    for (const lines of parts) {
+      const text = lines.join('\n');
+      const ids = [...text.matchAll(ID_LITERAL)].map((match) => match[2]);
+      if (ids.length === 0 && elements.length > 0 && elements.at(-1).list === chunk) {
+        const previous = elements.at(-1);
+        previous.text = `${previous.text}\n${text}`;
+      } else {
+        elements.push({ list: chunk, ids, text });
+      }
+    }
+  }
+  return { declarations, elements };
+}
+
+/**
+ * Ids of scenarios whose definition source differs between two versions of the scenario modules
+ * (`file -> text` maps), or whose source names a top-level declaration of their module, or an export of
+ * another, that changed, directly or through another declaration. It sees what a fingerprint cannot:
+ * a factory argument at the call site and a module constant a scenario closes over.
+ */
+export function scenariosEditedInSource(baseSources, headSources) {
+  const modules = [...headSources].map(([file, text]) => ({
+    head: moduleUnits(text),
+    base: moduleUnits(baseSources.get(file) ?? ''),
+    affected: new Set(),
+  }));
+  const exported = new Set();
+  const mark = (module, declaration) => {
+    module.affected.add(declaration.name);
+    if (declaration.exported) exported.add(declaration.name);
+  };
+  const names = (module) => [...module.affected, ...exported];
+  const references = (text, list) => list.some((name) => new RegExp(`(?<![\\w$])${escapeRegex(name)}(?![\\w$])`).test(text));
+
+  for (const module of modules) {
+    const before = new Map(module.base.declarations.map((d) => [d.name, d.text]));
+    for (const declaration of module.head.declarations) {
+      if (before.get(declaration.name) !== declaration.text) mark(module, declaration);
+    }
+  }
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const module of modules) {
+      for (const declaration of module.head.declarations) {
+        if (module.affected.has(declaration.name) || !references(declaration.text, names(module))) continue;
+        mark(module, declaration);
+        grew = true;
+      }
+    }
+  }
+
+  const edited = new Set();
+  for (const module of modules) {
+    const before = new Set(module.base.elements.flatMap((element) => element.ids.map((id) => `${id}\n${element.text}`)));
+    for (const element of module.head.elements) {
+      const changed = references(element.text, names(module));
+      for (const id of element.ids) if (changed || !before.has(`${id}\n${element.text}`)) edited.add(id);
+    }
+  }
+  return edited;
+}
+
+const isScenarioModule = (file) => file === 'eval/scenarios.js' || /^eval\/scenarios\/[^/]+\.js$/.test(file);
+
+/** The scenario modules' source at `baseRef` and in the working tree, as `file -> text` maps. */
+function scenarioSources(repoRoot, baseRef) {
+  const dir = join(repoRoot, 'eval', 'scenarios');
+  const files = [
+    'eval/scenarios.js',
+    ...(existsSync(dir) ? readdirSync(dir).map((name) => `eval/scenarios/${name}`) : []),
+  ].filter((file) => isScenarioModule(file) && existsSync(join(repoRoot, file)));
+  const head = new Map(files.map((file) => [file, readFileSync(join(repoRoot, file), 'utf8')]));
+  const base = new Map(files.map((file) => [file, readBaseFile(repoRoot, baseRef, file) ?? '']));
+  return { base, head };
+}
+
 /** Whether `file` lies inside the folder of the skill named `skill` (`src/skills/**\/<skill>/`). */
 function isOwnSkillFile(file, skill) {
   return Boolean(skill) && file.startsWith('src/skills/') && file.includes(`/${skill}/`);
@@ -266,6 +380,12 @@ export function selectScenariosForChangedFiles(
       if (!basePrints.has(scenario.id)) addedOrEdited.set(scenario.id, 'scenario added on this branch');
       else if (basePrints.get(scenario.id) !== scenarioFingerprint(scenario)) {
         addedOrEdited.set(scenario.id, 'scenario edited on this branch');
+      }
+    }
+    if (repoRoot && baseRef) {
+      const { base, head } = scenarioSources(repoRoot, baseRef);
+      for (const id of scenariosEditedInSource(base, head)) {
+        if (scenarioById.has(id) && !addedOrEdited.has(id)) addedOrEdited.set(id, 'scenario edited on this branch');
       }
     }
     for (const [id, reason] of addedOrEdited) addSelection(scenarioById.get(id), reason, 'build');

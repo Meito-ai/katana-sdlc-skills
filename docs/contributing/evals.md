@@ -48,7 +48,8 @@ Testing splits into two seams:
   - `--plan` / `--dry-run`: model-free execution plan (selection reasons, reused evidence, fresh trials
     by model, estimated cost, remaining budgets).
   - `--changed-since <ref>`: dependency-aware selection of the **build tier**: scenarios the branch
-    adds or edits (compared with the base's scenario registry), scenarios whose own skill changed,
+    adds or edits (compared with the base's scenario registry, and with its source for the factory
+    arguments and module constants a scenario closes over), scenarios whose own skill changed,
     scenarios declaring an upstream package whose lockfile entry changed, and the smoke suite for a
     harness change. It skips version-only `package.json`/`apm.yml` bumps, docs, generated assets and
     lockfile changes that only touch this repo's own deployed-file hashes. `--plan` gives each
