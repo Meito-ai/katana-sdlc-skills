@@ -269,6 +269,34 @@ describe('MEI-316 repair cycles in the monitoring helper', () => {
     assert.notEqual(shop.next?.command, `/repair-pr ${SHOP}`, 'a merged PR gets no repair command');
   });
 
+  test('review F2: a cycle that pushed one PR and kept a sibling local reports each PR by its own write', (t) => {
+    const run = started(t);
+    observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }, { url: CART, head: CART_HEAD, verdict: 'repair', findings: [finding] }]);
+    monitor('reserve-cycle', run, { now: at(3), args: ['--reason', 'F1 in both', '--url', SHOP, '--url', CART] });
+    observe(run, 4, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair' }, { url: CART, head: CART_HEAD, verdict: 'repair' }]);
+    monitor('check-write', run, { now: at(4.1), args: ['--url', SHOP] });
+    monitor('record-write', run, { now: at(4.2), args: ['--url', SHOP, '--outcome', 'pushed', '--head', SHOP_FIX] });
+    monitor('check-write', run, { now: at(4.3), args: ['--url', CART] });
+    monitor('record-write', run, { now: at(4.4), args: ['--url', CART, '--outcome', 'withheld', '--head', CART_FIX, '--reason', 'gate: lint fails'] });
+    const closed = monitor('close-cycle', run, { now: at(4.5), args: ['--outcome', 'kept-local', '--reason', 'shop pushed, cart kept local'] });
+    assert.equal(closed.code, 0, closed.stderr || JSON.stringify(closed.json));
+    const report = monitor('handoff', run, { now: at(5) }).json;
+    assert.equal(member(report, SHOP).attempts[0].outcome, 'pushed');
+    assert.equal(member(report, CART).attempts[0].outcome, 'kept-local');
+  });
+
+  test('review F3: a write cleared but never recorded is reported as unknown when the PR merges, not as unwritten', (t) => {
+    const run = started(t, { ...linked, members: [linked.members[0]] });
+    observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }]);
+    monitor('reserve-cycle', run, { now: at(3), args: ['--reason', 'F1', '--url', SHOP] });
+    observe(run, 4, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair' }]);
+    monitor('check-write', run, { now: at(4.1), args: ['--url', SHOP] });
+    observe(run, 4.2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'stopped', state: 'merged' }]);
+    const shop = member(monitor('handoff', run, { now: at(5) }).json, SHOP);
+    assert.ok(shop.risks.some((risk) => /in flight when the PR was merged, and no outcome was recorded: reconcile with the host/.test(risk)), shop.risks.join('\n'));
+    assert.ok(!shop.risks.some((risk) => /nothing more was written/.test(risk)));
+  });
+
   test('AC12: a push that lands after the PR merged is reported as such', (t) => {
     const run = started(t, { ...linked, members: [linked.members[0]] });
     observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }]);

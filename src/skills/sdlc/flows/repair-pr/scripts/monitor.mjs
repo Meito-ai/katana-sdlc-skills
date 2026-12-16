@@ -787,8 +787,11 @@ function memberReport(record, member) {
     risks.push(`repair commit ${member.localRepair.head} of cycle ${member.localRepair.cycle} is kept local, unpushed${member.localRepair.checkout ? `, in ${member.localRepair.checkout}` : ''}`);
   }
   for (const write of writes) {
-    if (write.state === 'in-flight' || write.state === 'intended') {
-      if (['merged', 'closed', 'paused'].includes(member.status)) risks.push(`cycle ${write.cycle}: its write was ${write.state === 'in-flight' ? 'in flight' : 'not started'} when the PR was ${member.status}; nothing more was written`);
+    if (write.state === 'in-flight') {
+      // Cleared and never recorded: the push may or may not have landed.
+      if (['merged', 'closed', 'paused'].includes(member.status)) risks.push(`cycle ${write.cycle}: its write was cleared and in flight when the PR was ${member.status}, and no outcome was recorded: reconcile with the host (read the branch head) before anything else`);
+    } else if (write.state === 'intended') {
+      if (['merged', 'closed', 'paused'].includes(member.status)) risks.push(`cycle ${write.cycle}: its write was not started when the PR was ${member.status}; nothing was written`);
     } else if (write.state === 'uncertain') {
       risks.push(`cycle ${write.cycle}: the outcome of its write is uncertain${write.reason ? ` (${write.reason})` : ''}: reconcile with the host before anything else`);
     } else if (write.state === 'pushed' && ['merged', 'closed'].includes(member.status) && record.history.findLast((event) => event.url === member.url && ['merged', 'closed'].includes(event.event))?.at < record.history.findLast((event) => event.event === 'write' && event.url === member.url)?.at) {
@@ -812,8 +815,10 @@ function memberReport(record, member) {
     reviewStatus: member.draft == null ? 'unknown' : member.draft ? 'draft' : 'ready for review',
     lastVerdict: member.verdict,
     attempts: attempts.map(({ cycle, at, reason, outcome, result }) => {
-      // A cycle that pushed a sibling but not this PR did not push this PR.
-      const own = outcome === 'pushed' && !writes.some((write) => write.cycle === cycle && write.state === 'pushed') ? 'not pushed' : outcome;
+      // Each PR reports its own write: a cycle that pushed a sibling but not this PR did not push it, and
+      // one that kept a sibling local still pushed this PR when its own push landed.
+      const pushedHere = writes.some((write) => write.cycle === cycle && write.state === 'pushed');
+      const own = outcome === 'pushed' && !pushedHere ? 'not pushed' : outcome && outcome !== 'pushed' && pushedHere ? 'pushed' : outcome;
       return { cycle, at, reason, outcome: own ?? 'active', result: result ?? null };
     }),
     writes,

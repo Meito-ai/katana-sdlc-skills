@@ -153,5 +153,5 @@ merge or closure that withheld the write is recorded as the outcome. Close the c
 `node <skill-dir>/scripts/monitor.mjs close-cycle <run> --session <session> --outcome <pushed|kept-local|stopped> --reason "<what happened>" --evidence <report>`:
 `pushed` when a push landed and no PR of the cycle is left unpushed; `kept-local` when another cycle
 could still push what is left (a moved head, a stale observation, a failed push); `stopped` only when
-none can. When observation already closed it (every PR of the cycle merged, closed or paused), skip this. Then go to [Observe](SKILL.md#3-observe):
+none can. Each PR's attempt reports its own write. When observation already closed it (every PR of the cycle merged, closed or paused), skip this. Then go to [Observe](SKILL.md#3-observe):
 each pushed PR is assessed again at its new head.
