@@ -26,7 +26,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 
 - [Resolve the workspace](#resolve-workspace) · [Survey](#survey-area) · [Triage](#triage-request) · [Reproduce](#reproduce-bug) · [Check readiness](#check-ready)
 - [Draft spec](#draft-spec) · [Assess design](#triage-tech-design) · [Draft design](#draft-design) · [Frame outcomes](#outcome-framing) · [Rank](#wsjf) · [Slice](#draft-slices)
-- [Build](#build-issue) · [Verify](#verify-change) · [Maintain the map](#maintain-verification-map) · [Review](#review-change) · [Address findings](#address-findings)
+- [Build](#build-issue) · [Check](#check-change) · [Verify behavior](#verify-behavior) · [Verify in one call](#verify-change) · [Maintain the map](#maintain-verification-map) · [Review](#review-change) · [Address findings](#address-findings)
 - [Open a PR](#open-pr) · [Add a visual](#visual-pr)
 
 <!-- atomic-contracts:start -->
@@ -303,22 +303,45 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Dependencies and credit** · Installs `tdd` and `diagnosing-bugs` from `mattpocock/skills`
   at `^1.3.2`. Adapted from `implement` in `mattpocock/skills` (MIT).
 
-## [`verify-change`](../src/skills/sdlc/atomic/verify-change)
-<!-- stamp: 87bcafc363a2 -->
+## [`check-change`](../src/skills/sdlc/atomic/check-change)
+<!-- stamp: a566d5569df0 -->
 
-- **Inputs** · `mode` defaults to `combined`. It requires the host's `Checks:`, or `checks` (inline or
-  a file) that win over it, and runs any configured `Mutation:` or `mutation` input. `checkout` names the
-  worktree to verify (default: the current repository), where every git command and check runs, and
-  `repo` the name stamped as `Repo:`, so a repo with no katana block can be checked from anywhere;
-  `base` sets the mutation diff and verification-map regression diff,
-  defaulting to the repo's default branch. Pass a `checks-report` path to reuse matching commands
-  at clean HEAD. Stale or missing results are run in combined mode. `mode=e2e-only` requires inline
-  or file `criteria`, with an ID such as `AC1` or `AC1 (R10)` per item, and an `evidence`
-  directory. This mode runs no scripted checks or mutation testing and can carry results from a
-  current clean `checks-report`. Both modes collect E2E when given `evidence` and `criteria`,
-  resolving an explicit `verification-map` or the `Verification:` line under `### Implementation`
+- **Role** · The implementer's verification step: the scripted work a build owes before an
+  independent verifier takes it. Observing the running product belongs to [`verify-behavior`](#verify-behavior).
+- **Inputs** · It requires the host's `Checks:`, or `checks` (inline or a file) that win over it, and
+  runs any configured `Mutation:` or `mutation` input. `checkout` names the worktree to check
+  (default: the current repository), where every git command and check runs, and `repo` the name
+  stamped as `Repo:`, so a repo with no katana block can be checked from anywhere; `base` sets the
+  mutation diff, defaulting to the repo's default branch. Pass a `checks-report` path to reuse its
+  results at clean HEAD, failures included; only missing or stale commands run, and a report stamped
+  at another commit or whose run changed the checkout is reused for nothing. With `criteria` (an ID
+  such as `AC1` or `AC1 (R10)` per item) and an `evidence` directory, it runs the configured `E2E:`
+  command as configured, with its own scenario selection, and records each criterion it covers.
+  It drives no map and no product: that is `verify-behavior`'s.
+- **Outputs** · Required **`output`** holds the full SHA, `Repo:` when given, the `Worktree:` where
+  the commands ran, every check's exit and result, `Checks left changes`, the mutation result and,
+  with `evidence`, one `## Evidence` row per covered criterion: `evidence`, `fail` on an observed
+  assertion mismatch, or `gap` naming the obstacle (a budget block names the plan's estimate). The
+  format is `verification-report.md`, shared with `verify-behavior`. Results including failures and
+  gaps end `done: <output>`. No decision result. A caller withholds the verifier's handoff until the
+  report is clean and passing at the pinned commit; `implement-issue` checks it with `rounds.mjs ready`.
+- **Blocked** · Missing bindings, colliding ports, `evidence` without `criteria`, `missing Checks
+  line`, `invalid base <ref>` or `uncommitted changes`.
+
+## [`verify-behavior`](../src/skills/sdlc/atomic/verify-behavior)
+<!-- stamp: 837d4f31c86f -->
+
+- **Role** · The independent verifier's step: observes the running product at pinned revisions from
+  the inputs alone, never implementer reasoning, and never runs the checks or mutation testing.
+- **Inputs** · A criteria run takes **`criteria`** (an ID such as `AC1` or `AC1 (R10)` per item),
+  the **`evidence`** directory and `checks-report`: [`check-change`](#check-change)'s report at
+  HEAD, whose Checks and Mutation sections it copies verbatim, or `none` when the caller has no
+  scripted results. A report from another commit, or whose run changed the checkout, ends
+  `checks report is stale` for the caller to repair with `check-change`. `checkout` and `repo` name
+  the worktree and the `Repo:` stamp; `base` sets the verification-map regression diff. It reads
+  the map by resolving an explicit `verification-map` or the `Verification:` line under `### Implementation`
   in the katana block of `AGENTS.md` / `CLAUDE.md` (absent or `none` leaves no-pack behavior
-  unchanged). When a pack resolves, `verify-change` exercises each user-visible criterion through
+  unchanged). When a pack resolves, it exercises each user-visible criterion through
   its matching case (falling back to direct or scripted driving when unmatched) and drives affected
   existing feature cases whose entry points, source paths, or shared dependencies the diff touches.
   If a configured pack is unreadable, it records a `gap` row for the missing pack coverage and still
@@ -327,7 +350,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   a disabled pointer, deleted cases, altered assertions), selecting regression cases from the union
   of both maps and widening to the affected surface or full map when impact is uncertain. A removed
   or changed expectation counts as approved only when a `criteria` item or the optional `approvals`
-  (approved issue, PRD, ADRs; forbidden in `features-only`) explicitly authorizes it; otherwise
+  (approved issue, PRD, ADRs; forbidden with `features`) explicitly authorizes it; otherwise
   the base expectation is exercised, and an undeterminable authorization is a `gap` carrying both
   versions. The base map follows the `Verification:` pointer at the merge base, falling back to
   `verification-map` (or the directory it was renamed from) when the base has no pointer. An
@@ -335,32 +358,31 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   `previous-evidence` is a prior report path allowed only
   with evidence enabled; rechecks rerun prior failures, gaps, and any case whose expectation,
   recipe, dependencies, relevant code, environment, or artifact changed or cannot be confirmed.
-  `mode=features-only` runs selected verification pack features without `criteria`, scripted checks
-  or mutation testing (forbids `criteria`, `checks-report` and `previous-evidence`). It requires a
-  readable pack, a nonempty `features` selection (comma-separated feature IDs or `all`), `output`
-  and `evidence`. `features` is forbidden outside `features-only`. For a product map, a pack in a
+  A feature run (`features`, comma-separated feature IDs or `all`) runs selected verification pack features without `criteria`, scripted checks
+  or mutation testing (forbids `criteria`, `checks-report`, `approvals` and `previous-evidence`). It requires a
+  readable pack, a nonempty `features` selection, `output` and `evidence`. For a product map, a pack in a
   home repo whose `## Repositories` table lists the code repos it spans, optional `participants`
-  (inline or a file, one `<name>@<revision>: <path>` line per repo, `features-only` only) pins each
+  (inline or a file, one `<name>@<revision>: <path>` line per repo, with `features` or `handoff`) pins each
   repo: the run drives it from a detached worktree of its own at exactly that revision, checks no
   pinned worktree changed and removes them at teardown. A listed repo with no line, or one that is
   not on disk or cannot start, leaves the cases that need it a `gap` naming the repo and why.
-  An integrated run across repos is `e2e-only` with `handoff` (a build handoff, without `base`) and
+  An integrated run across repos takes `criteria` with `handoff` (a build handoff, without `base`) and
   `participants` (the lines `handoff.mjs resolve` prints on this worker), from a home checkout at the
   handoff's map candidate. It compares the map at its own handed-off base and candidate, selects
   journeys from both versions by every changed repo's diff, qualified as `<repo>:<path>`, and drives
   the combined product from the pinned revisions; with no map it exercises each criterion by
   fallback. A recheck also compares each participant's revision with the previous report.
-- **Outputs** · Required **`output`** holds the full SHA, `Repo:` when given, the `Worktree:` where
-  the commands ran and observed results for the selected mode. Across repos, the caller joins the
-  per-repo reports with `scripts/handoff.mjs compose` into one build handoff (each changed repo's base,
-  head, status and commands, each unchanged repo's revision); `handoff.mjs check` rejects it as proof of
-  a clean passing build, naming the repo, when a command failed, tooling left changes, a report is
+- **Outputs** · Required **`output`** holds the full SHA, `Repo:` when given, the `Worktree:`, the
+  copied scripted results and the observed results. Across repos, the caller joins
+  `check-change`'s per-repo reports with this skill's `scripts/handoff.mjs compose` into one build
+  handoff (each changed repo's base, head, status and commands, each unchanged repo's revision);
+  `handoff.mjs check` rejects it as proof of a clean passing build, naming the repo, when a command failed, tooling left changes, a report is
   stale or ran in another checkout, or a given local checkout sits at another revision. With the
   home's `map` (path, base and candidate) it adds a `## Map` section. On another worker,
   `handoff.mjs resolve --workspace <bindings>` finds each repo's local path, rejects the handoff when
   a target or revision is missing there or a changed repo's recorded commands differ from that
   worker's, prints `participants` lines, and lists an unavailable dependency instead of rejecting.
-  Optional **`evidence`** (required in `e2e-only` and `features-only`) holds browser, computer-use
+  Required **`evidence`** holds browser, computer-use
   or equivalent scripted artifacts outside the checkout. Each criterion (`AC<n> (R<m>)` or `AC<n>`)
   or regression case (`Feature: <feature-id>/<case-id>`) is recorded in `## Evidence` (no separate
   features table) as `evidence`, `fail`, `gap`, or `not user-visible`, citing feature/case IDs,
@@ -372,13 +394,38 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   with every participating code revision, unavailable repos included with their reason; an
   integrated run also gives each repo's role and base, the map's base, and the handoff's checks. Results
   including failures and gaps end `done: <output>`. No decision result.
-- **Blocked** · Missing bindings, colliding ports, `invalid mode`, `unknown feature <id>`,
-  `participants is malformed`, `unknown participant <name>`, `handoff mismatch: <why>`,
-  `invalid base <ref>`, `missing Checks line` in combined mode, `uncommitted changes` or an E2E-only
-  `checks report is stale`.
+- **Blocked** · Missing bindings, colliding ports, `invalid mode`, `checks report is stale`,
+  `unknown feature <id>`, `participants is malformed`, `unknown participant <name>`,
+  `handoff mismatch: <why>`, `invalid base <ref>` or `uncommitted changes`.
+
+## [`verify-change`](../src/skills/sdlc/atomic/verify-change)
+<!-- stamp: cb4c0b38b5f4 -->
+
+- **Role** · The single-call entry point existing callers keep. It accepts the same `mode`, inputs,
+  results and report as before and runs each through the skill that owns the work:
+
+  | Existing call | Runs |
+  |---|---|
+  | `combined` (default), no `evidence` | `check-change` with `base`, `checks`, `mutation`, `checks-report`, `checkout`, `repo` |
+  | `combined` with `evidence` and `criteria` | `check-change` into `<evidence>/checks.md`, then `verify-behavior` with that report |
+  | `e2e-only` (`criteria`, `evidence`) | `verify-behavior` with `checks-report` as passed, else `none` |
+  | `e2e-only` with `handoff`, `participants` | `verify-behavior` integrated run |
+  | `features-only` (`features`, `evidence`) | `verify-behavior` feature run |
+
+  New callers use [`check-change`](#check-change) for the implementer's step and
+  [`verify-behavior`](#verify-behavior) for the independent verifier's.
+- **Inputs** · `mode` defaults to `combined`; `criteria`, `verification-map`, `approvals`,
+  `features`, `base`, `checks-report`, `previous-evidence`, `handoff`, `participants`, `checkout`,
+  `repo`, `checks` and `mutation` keep their mode rules and pass through to the owner.
+- **Outputs** · Required **`output`** and, in `e2e-only` and `features-only`, **`evidence`**, written
+  by the owner in the shared format. When combined mode's checks dirty the checkout, the report gets a
+  `gap` row per criterion instead of a runtime run. Results end `done: <output>`. No decision result.
+- **Blocked** · `missing check-change` or `missing verify-behavior`, `invalid mode` by the old mode
+  rules, missing bindings, colliding ports, or the owner's own `blocked` line unchanged.
+- **Dependencies** · Needs `check-change` and `verify-behavior`.
 
 ## [`maintain-verification-map`](../src/skills/sdlc/atomic/maintain-verification-map)
-<!-- stamp: d6fff9c2b517 -->
+<!-- stamp: 3421551129a8 -->
 
 - **Inputs** · All optional. `verification-map` names the pack directory and wins over the
   `Verification:` line under `### Implementation` in the katana block of `AGENTS.md` /
@@ -391,12 +438,12 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   table lists) pins the code repos; by default each is found through the home repo's
   `## Other Repos`, fetched and pinned at its remote default branch, and one not on disk is
   unpinned with its reason. No code repo checkout is read or changed: code is read at the pinned
-  revisions with `git show` and `git grep`, and run from worktrees `verify-change` pins.
-- **What it does** · Checks the index with the same checker as `verify-change`, reviews every
+  revisions with `git show` and `git grep`, and run from worktrees `verify-behavior` pins.
+- **What it does** · Checks the index with the same checker as `verify-behavior`, reviews every
   in-scope feature against the source (one read-only worker per feature when the harness has
   sub-agents, sequentially otherwise, with the same coverage), sweeps recent changes for user
-  journeys no case covers, then drives every in-scope case through `verify-change`
-  `mode=features-only`. Documentation and harness drift is repaired in a detached candidate
+  journeys no case covers, then drives every in-scope case through `verify-behavior`
+  as a feature run. Documentation and harness drift is repaired in a detached candidate
   worktree under `$TMPDIR`, scope-checked to the pack, rechecked live and fast-forwarded onto the
   current branch as one commit: in the home repo, for a product map, whose churn sweep also covers
   each pinned repo since the map last changed, as `<repo>:<path>`. The live pass and the recheck
@@ -413,18 +460,18 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   repair, no commit) or `Outcome: changed` (one proved pack-only commit). A product map run adds
   `Participants:` to the header. No decision result.
 - **Blocked** · With the report and no repair commit: `uncommitted changes`,
-  `missing verification-map`, `missing verify-change`, `unknown surface <name>`, `no features in scope`,
+  `missing verification-map`, `missing verify-behavior`, `unknown surface <name>`, `no features in scope`,
   `invalid base <ref>`, `output overwrites verification-map`, `participants is malformed`,
   `unknown participant <name>`, `suspected regression`,
   `repair escapes verification-map`, `repair not proved`, `incomplete coverage`, `checkout changed`
   or `live pass blocked: <reason>`. The first that applies is the result line; the report lists the rest.
   `incomplete coverage` also covers a live report that did not pin a participant at its planned
   revision.
-- **Dependencies and credit** · Needs `verify-change`. Adapted from `maintain-verification-skill`
+- **Dependencies and credit** · Needs `verify-behavior`. Adapted from `maintain-verification-skill`
   in `cursor/plugins` (MIT).
 
 ## [`review-change`](../src/skills/sdlc/atomic/review-change)
-<!-- stamp: f88eaab7be85 -->
+<!-- stamp: d5c65584384a -->
 
 - **Inputs** · Supply **`base`** and a **`verification`** report file stamped with `HEAD`.
   Pass `issue` or `prd` for a spec review (skipped without either), and paths to `adrs` and
@@ -437,6 +484,13 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   and the previous **addressed** `ledger` file. The ledger is required with `since`; optional `round`
   labels the caller's round in the summary. At `since` equal to `HEAD`, there is no new diff review.
   Open claims, current evidence and cross-repo coverage still get checked; closed entries are preserved.
+  `evidence-pending` set to `yes` starts a preliminary review.
+- **Preliminary review** · With `evidence-pending: yes`, review starts while runtime evidence is still
+  collected at the same pins: `verification` is `check-change`'s report (across repos, the handoff),
+  reviewers judge the diff and scripted results, and evidence-dependent claims wait. The ledger is
+  stamped `Preliminary: <sha>`, which `ledger.mjs parse` and routing refuse. A reconcile is a re-review
+  with `since` at that pin, the preliminary `ledger` and the final report: no diff review, preliminary
+  entries carried without new validators, and evidence findings marked `new-evidence` at the same round.
 - **Across repos** · For one work item over several repos, pass the build **`handoff`** in place of
   `base`, its integrated report as `verification`, the **`participants`** lines `handoff.mjs resolve`
   printed on this worker, and optional `workspace` bindings. Each changed repo must sit clean at its
@@ -492,7 +546,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Dependency** · Needs `review-change` for the ledger format.
 
 ## [`open-pr`](../src/skills/sdlc/atomic/open-pr)
-<!-- stamp: 7941ddcee6fc -->
+<!-- stamp: 398d842a7fd6 -->
 
 - **Inputs** · Pass **`base`**, **`title`**, the last review **`ledger`** file and the final
   **`verification`** report file. Add `closing-reference`, a design or trivial-change
@@ -526,7 +580,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   `missing visual-pr`, nothing is pushed. `refresh withheld on <url>: <reason>` names the PR and what the guard could not
   confirm, and skips that write and every later one. For these and `<command> failed: <output>`, the
   description remains available at the output path. Invalid report data or differing stamps yield
-  `malformed evidence` or `stale coverage`. `visual-pr on <url>: <reason>` leaves the PR open with its
+  `malformed evidence` or `stale coverage`; a ledger written before the runtime evidence was final
+  yields `preliminary ledger`. `visual-pr on <url>: <reason>` leaves the PR open with its
   description but no refreshed visual; file-only mode returns `visual-pr: <reason>` and leaves the
   text without the visual.
 - **Dependencies** · Needs `review-change` for its ledger parser, and `visual-pr` on GitHub unless

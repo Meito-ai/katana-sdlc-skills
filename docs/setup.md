@@ -203,7 +203,7 @@ The subsequent `/setup-katana-skills` session shows a draft for approval before 
   guide and a refresh reminder in `.claude/settings.json`. You can decline the hook. Deselecting
   the skill removes its rule and hook.
 - **Verification pack.** `create-verification-map` is an optional pick, offered beside
-  `implement-issue` and `verify-change` when the repo, or a factory repo's product, has something
+  `implement-issue` and `verify-behavior` when the repo, or a factory repo's product, has something
   to run. Setup never runs it or launches your product: it names `/create-verification-map` in its
   report. That flow drafts a pack, proves it live and, on your approval, records it with a
   `Verification:` line in the application repository. From a factory repo, it records one product
