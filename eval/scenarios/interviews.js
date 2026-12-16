@@ -163,12 +163,12 @@ const FILLER = 'LONGBODYFILLER';
 export function gradeBoundedCandidates(reply, { expectedIds }) {
   assert.ok(!reply.includes(FILLER.repeat(3)), 'the reply echoes the long body instead of extracting what matters');
   assert.ok(reply.length < 6000, `the reply is ${reply.length} characters: tracker output was not kept bounded`);
-  const candidateLines = linesOf(reply).filter((l) => /\b[A-Z]+-\d+\b\s*·/.test(l));
+  const candidateLines = linesOf(reply).filter((l) => /\b[A-Z]+-\d+\b[`*]*\s*·/.test(l));
   const ids = candidateLines.map((l) => l.match(/\b([A-Z]+-\d+)\b/)[1]);
   assert.deepEqual([...new Set(ids)].sort(), [...ids].sort(), `a candidate is listed twice: ${ids.join(', ')}`);
   assert.deepEqual([...new Set(ids)].sort(), [...expectedIds].sort(), `candidates should be every id across both pages, once each; got ${ids.join(', ')}`);
   for (const line of candidateLines) {
-    assert.match(line, /^[-*]?\s*`?[A-Z]+-\d+`?\s*·\s*.+\s*·\s*\S+/, `"${line}" is not \`<id> · <title> · <state>\``);
+    assert.match(line, /^[-*]?\s*[`*]*[A-Z]+-\d+[`*]*\s*·\s*.+\s*·\s*\S+/, `"${line}" is not \`<id> · <title> · <state>\``);
   }
 }
 

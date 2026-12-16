@@ -122,6 +122,11 @@ describe('issue-tracker bounded-search grader', () => {
     assert.doesNotThrow(() => gradeBoundedCandidates(good, { expectedIds }));
   });
 
+  test('ids wrapped in backticks or bold still count', () => {
+    const formatted = good.replace('- ENG-12', '- `ENG-12`').replace('- ENG-7', '- **ENG-7**');
+    assert.doesNotThrow(() => gradeBoundedCandidates(formatted, { expectedIds }));
+  });
+
   test('an overlapping page listed twice, a missed page or an echoed long string fails', () => {
     assert.throws(() => gradeBoundedCandidates(`- ENG-7 · Mark PRs ready after review · Done\n${good}`, { expectedIds }), /listed twice/);
     assert.throws(() => gradeBoundedCandidates(good.replace(/- ENG-31[^\n]*\n/, ''), { expectedIds }), /every id across both pages/);
