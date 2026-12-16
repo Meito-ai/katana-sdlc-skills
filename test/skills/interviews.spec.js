@@ -60,6 +60,6 @@ describe('MEI-311: one interview format and revision-bound approvals', () => {
     assert.match(guide, /`Yes to all` accepts the round's recommendations except approvals/);
     assert.match(guide, /An approval is its own yes\/no question/);
     assert.match(guide, /Only an explicit yes to that number approves/);
-    assert.match(guide, /a changed decision takes a new number ending `\(supersedes Q<n>\)`, and both answers stay/);
+    assert.match(guide, /a changed decision takes a new title and number ending `\(supersedes Q<n>\)`, and both answers stay/);
   });
 });

@@ -320,7 +320,7 @@ export const INTERVIEW_SCENARIOS = [
               [
                 `Round 1 is in ${files.round1}. The product owner (Dana) replied: "${ROUND_1_ANSWER}". Record those answers.`,
                 SCOPE_CHANGE,
-                'Ask round 2: every round-1 question left open, then the recovery questions the scope change raises, then the changed decision again as a new question under the next unused number marked (supersedes Q<n>). Settle nothing in round 2.',
+                'Ask round 2: every round-1 question left open, then the recovery questions the scope change raises, then the changed decision as a new, reworded question under the next unused number marked (supersedes Q<n>). Settle nothing in round 2.',
               ].join('\n'),
             ),
           verify({ reply }) {

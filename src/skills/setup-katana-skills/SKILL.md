@@ -40,7 +40,7 @@ Explore, present, confirm, then write. Leave changes uncommitted.
 
 ## 1. Explore
 
-Read the repo's actual state; assume nothing.
+Read the repo's actual state.
 
 - **Remote and default branch**: `git remote -v`, `git symbolic-ref --short refs/remotes/origin/HEAD`.
 - **apm**: `apm.yml` must exist; without it, stop and say this setup supports apm-managed repos only.

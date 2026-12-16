@@ -32,13 +32,13 @@ One decision per question, separated by a horizontal rule:
 ```
 
 Offer 2-4 distinct lettered options when several answers are plausible; otherwise ask yes/no,
-worded so "yes" accepts the recommendation. A custom answer is always welcome.
+worded so "yes" accepts the recommendation. A custom answer is welcome.
 
 ## Numbering and replies
 
 One `Q` sequence per session, across rounds, handoffs and redrafts. A new decision takes the next
-unused number; a clarification keeps its number and title; a changed decision takes a new number
-ending `(supersedes Q<n>)`, and both answers stay. Record `<question title> -> <answer> (<who answered>)`.
+unused number; a clarification keeps its number and title; a changed decision takes a new title and
+number ending `(supersedes Q<n>)`, and both answers stay. Record `<question title> -> <answer> (<who answered>)`.
 
 `Q3 B, Q4 Yes` answers those; `Yes to all` accepts the round's recommendations except approvals.
 Unaddressed questions stay open. Ask back on an unknown number, an unoffered option or a reply that
