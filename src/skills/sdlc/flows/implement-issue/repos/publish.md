@@ -71,9 +71,15 @@ For each printed PR, run `open-pr` with its `checkout`, `base`, `title`, `draft`
 its `pr` and `expected-head` when printed, and `reference` as `closing-reference`, plus `ledger=<run>/review-change-<n>.md`,
 `verification=<run>/integrated-<n>.md`, `coverage=<run>/coverage-<n>.md`,
 `evidence=<run>/evidence-<n>/`, `triage-line`, `design` as in SKILL.md step 9, and
-`output=<run>/<repo>/open-pr.md`. Then rerun `plan` with `urls: {<repo>: <url>}` and run `open-pr`
+`output=<run>/<repo>/open-pr.md`. Report each URL the moment `open-pr` prints it and record it with
+`node <repair-pr dir>/scripts/monitor.mjs published <run> --url <url>`. Then rerun `plan` with `urls: {<repo>: <url>}` and run `open-pr`
 once more per PR: each entry now names its PR and verified head, so `open-pr` refreshes that PR,
 keeping its review status, and each lists its siblings' links. Remove the home worktree. A single PR
 keeps the closing reference and footer. A resumed run republishes in full, refreshing the PRs already
 open. Report every URL and any evidence gaps; for a `blocked: visual-pr on <url>: <reason>` or
 `refresh withheld on <url>: <reason>`, that URL and reason, without claiming its visual was refreshed.
+
+Then [hand off](../SKILL.md#10-hand-off) the whole set, the map PR included, each member with its
+`checkout`, `base`, `branch` and the round's verified head. When an `open-pr` stopped the set partway,
+the members already published keep their URLs, the rest go without one, and the unfinished step is
+that `open-pr` and its reason. A resumed run hands off again: it joins the same monitoring run.

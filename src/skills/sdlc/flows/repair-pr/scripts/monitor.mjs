@@ -699,24 +699,14 @@ async function main() {
   };
   if (command === 'folder') return folder({ branch: options.branch, cwd: options.cwd ?? process.cwd() });
   if (!run) throw new Error(USAGE);
-  switch (command) {
-    case 'published':
-      return published(run, { now, urls: options.url });
-    case 'start':
-      return start(run, { origin: options.origin, session, now }, (await readInput()) ?? {});
-    case 'observe':
-      return observe(run, { session, now }, await readInput());
-    case 'beat':
-      return asWriter(run, session, now, () => {});
-    case 'reserve-cycle':
-      return reserveCycle(run, { session, now, reason: options.reason, urls: options.url });
-    case 'status':
-      return status(run, { session: options.session, now });
-    case 'handoff':
-      return handoff(run, { session: options.session, now });
-    default:
-      throw new Error(USAGE);
-  }
+  if (command === 'published') return published(run, { now, urls: options.url });
+  if (command === 'start') return start(run, { origin: options.origin, session, now }, (await readInput()) ?? {});
+  if (command === 'observe') return observe(run, { session, now }, await readInput());
+  if (command === 'beat') return asWriter(run, session, now, () => {});
+  if (command === 'reserve-cycle') return reserveCycle(run, { session, now, reason: options.reason, urls: options.url });
+  if (command === 'status') return status(run, { session: options.session, now });
+  if (command === 'handoff') return handoff(run, { session: options.session, now });
+  throw new Error(USAGE);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

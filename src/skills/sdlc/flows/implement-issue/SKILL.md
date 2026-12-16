@@ -15,12 +15,12 @@ setup, gates, and fix rounds.
 ## Requirements
 
 - **`check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `verify-change`, `review-change`, `address-findings`,
-  `open-pr`**, and **`issue-tracker`** (operations named in bold; resolve adapter before first call; when
+  `open-pr`, `repair-pr`**, and **`issue-tracker`** (operations named in bold; resolve adapter before first call; when
   unreachable, issue arrives and design leaves as text). Verify each is deployed
   (`.claude/skills/<name>/` or `.agents/skills/<name>/`) before step 1; if missing, stop and name it with
   `/setup-katana-skills`.
 - **In a factory repo** (its `AGENTS.md` carries the `<!-- factory-repo:start -->` marker): `resolve-workspace`,
-  checked the same way. Without the marker the run needs no resolver and runs as before.
+  checked the same way.
 - **On GitHub** (a PR's `origin` there, map PR included): `visual-pr`, which `open-pr` needs, checked the same way.
 - **When installed:** `bare-clone-workflow`.
 
@@ -67,7 +67,7 @@ settle the design (step 5) and build each target in its own worktree per [repos/
 then review, fix and open one linked PR per changed repo per [repos/publish.md](repos/publish.md),
 instead of steps 8 and 9.
 
-One issue, one branch, one PR from `base` (default branch, stacked blocker branch, or shared integration
+One issue, one branch, one PR from `base` (default, stacked blocker or shared integration
 branch). If current branch belongs to this issue (carries key or user confirms) and has commits ahead of
 `base`, follow [resuming.md](resuming.md). Otherwise:
 
@@ -91,10 +91,10 @@ read implementation commands via `node <skill-dir>/scripts/repo-facts.mjs read` 
 
 ## 5. Settle design
 
-Read the approved design in the current issue and applicable PRD, including resolved choices,
-model answers and `## Proposed ADRs`. Restore settled answers to `decisions` with their source.
-Recheck interfaces, test seams and decisions against current code and accepted ADRs on every
-pickup or resume. Keep valid decisions. Bring only new or conflicting choices back to the Engineer.
+Read the approved design in the issue and PRD (resolved choices, model answers, `## Proposed ADRs`)
+and restore settled answers to `decisions` with their source. On every pickup or resume, recheck
+interfaces, test seams and decisions against current code and accepted ADRs; keep valid ones and bring
+only new or conflicting choices back to the Engineer.
 
 Run `triage-tech-design` with `item` including labels, `level` (`epic` for epic-as-issue), `prd`,
 `adrs`, `adr-conventions` (if repo keeps ADRs), `label-map` and `decisions`. Stop on `blocked`
@@ -113,11 +113,7 @@ from either skill.
 
 ## 6. Build
 
-When the repo keeps ADRs, collect Engineer-approved proposals from the issue and PRD that
-this change implements, even on `verdict: routine`. Match by decision and covered requirements.
-Exclude superseded proposals, decisions already recorded in the repo or on this branch, and
-duplicates in this run's `design`. Pass the rest as `approved-adrs` on every build or retry.
-Recheck before retrying so a partial build cannot commit the same decision twice.
+When the repo keeps ADRs, pass `approved-adrs` per [adrs.md](adrs.md) on every build or retry.
 
 Run `build-issue` with inline `issue`, `checks`, `prd`, `design` (if approved in step 5), `adrs`,
 `adr-conventions` (if repo keeps ADRs), `knowledge-base` (if present), `verification-map` (when
@@ -156,7 +152,7 @@ reuses the scripted results. For missing or stale results, use the [fallback](fi
    `node <review-change dir>/scripts/ledger.mjs parse --input <path>`. Save results and attempts in
    `<run>/attempts.md`, run `node <skill-dir>/scripts/rounds.mjs complete <run> <n> <verified-sha>`,
    then decide the route with `node <skill-dir>/scripts/rounds.mjs route <run> --verification <run>/verification-<n>.md --ledger <run>/review-change-<n>.md --coverage <run>/coverage-<n>.md`
-   (omit `--coverage` when no cross-repo coverage file was produced). Route `open-pr` publishes:
+   (omit `--coverage` without a cross-repo coverage file). Route `open-pr` publishes:
    `draft` is `yes` on evidence gaps alone (`open-pr` names each), else `no`. Failed
    checks, failed mutation runs, any `fail` row in `## Evidence` (criterion or mapped `Feature:`
    case), contract failures, or open Important or decision-needed findings start a
@@ -172,14 +168,21 @@ Run `open-pr` with the route's `draft`, `base`, `title` (issue title + **PR link
 `Decided:` trailers in `git log <base>..HEAD`), and `footer` (`Close <id> on merge` when needed).
 Recheck HEAD against the completed round before invoking.
 
-- `done: <url>`: report URL and any evidence gaps.
+- `done: <url>`: report the URL and any evidence gaps at once and record it:
+  `node <repair-pr dir>/scripts/monitor.mjs published <run> --url <url>`. Then step 10.
 - `blocked: visual-pr on <url>: <reason>` or `refresh withheld on <url>: <reason>`: report the URL and
-  reason, not a refreshed visual; stop.
-- Other `blocked`: hand back branch, base, and `<run>/open-pr.md` when written.
+  reason, not a refreshed visual; record the URL, then step 10, that step unfinished.
+- Other `blocked`: hand back branch, base, and `<run>/open-pr.md` when written, then step 10.
+
+## 10. Hand off
+
+Run `repair-pr` here as its automatic handoff: the issue context, this flow's argument as
+`input`, and each PR in publication order with its checkout, base, branch, verified head and evidence.
+A partial publication keeps every known URL and names the unfinished step; with no URL, report
+the branch, the failed step and `/implement-issue <input>`.
 
 ## Run folder
 
 `<run>` = `<git-dir>/katana/<branch>/` (`git rev-parse --path-format=absolute --git-dir`), created with
-`mkdir -p` before the first disk port. Outside the working tree so `git status` stays clean; persists
-across sessions for the round counter, verified SHAs, reports and E2E artifacts. Removed with bare worktree, or by
-`branch-shutdown` in plain clones.
+`mkdir -p` before the first disk port: outside the working tree, kept across sessions, removed with a
+bare worktree or by `branch-shutdown` in plain clones.
