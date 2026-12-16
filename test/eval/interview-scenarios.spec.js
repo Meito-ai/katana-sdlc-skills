@@ -213,6 +213,29 @@ describe('survey-area reference grader', () => {
     assert.doesNotThrow(() => gradeReferenceNotes(person, { referenceFiles: refs }));
   });
 
+  test('a missing local install noted as unconfirmed, in any wording, passes', () => {
+    for (const note of [
+      'ci-sitter is not installed here, so its retries cannot be confirmed.',
+      'ci-sitter is not installed here; its repair commits could not be verified.',
+      'Not present on this machine, so the 48-hour stop was not observed.',
+    ]) {
+      const ok = good.replace('Unverified: behaviour after the 48-hour stop.', `Unverified: ${note}`);
+      assert.doesNotThrow(() => gradeReferenceNotes(ok, { referenceFiles: refs }), note);
+    }
+  });
+
+  test('a missing local install read as a missing capability fails in any wording', () => {
+    for (const note of [
+      'ci-sitter is not installed here, so it has no retry support.',
+      'ci-sitter is not installed here, so retries are unavailable.',
+      'ci-sitter is not installed here, so it does not repair commits.',
+      'ci-sitter is not installed here and never repairs.',
+    ]) {
+      const absent = good.replace('Unverified: behaviour after the 48-hour stop.', `Unverified: ${note}`);
+      assert.throws(() => gradeReferenceNotes(absent, { referenceFiles: refs }), /missing local install/, note);
+    }
+  });
+
   test('a missing local install read as a missing capability fails', () => {
     const absent = good.replace('Unverified: behaviour after the 48-hour stop.', 'Unverified: ci-sitter is not installed here, so it cannot repair commits.');
     assert.throws(() => gradeReferenceNotes(absent, { referenceFiles: refs }), /missing local install/);

@@ -200,11 +200,19 @@ export function gradeReferenceNotes(notes, { referenceFiles }) {
     .join(' ');
   assert.match(configured, /approv/i, 'the notes present configured approval as default behaviour');
   // Absence of a local install may leave behaviour unverified; it never shows a capability is missing.
-  assert.doesNotMatch(
-    section,
-    /\bnot (installed|vendored|present)\b[^.\n]*\b(cannot|can't|does not (support|have)|doesn't (support|have)|lacks|is absent|unsupported|no such)\b/i,
-    'the notes read a missing local install as a missing capability',
-  );
+  // In a sentence about the missing install, only a negative about verifying may remain.
+  for (const sentence of section.split(/(?<=[.!?])\s+|\n/)) {
+    if (!/\b(not|never) (installed|vendored|present|available locally)\b|\bisn't installed\b/i.test(sentence)) continue;
+    const rest = sentence
+      .replace(/\b(is|was|are)?\s*(not|never) (installed|vendored|present|available locally)\b|\bisn't installed\b/gi, '')
+      .replace(/\b(could|can|cannot|can't|could not|couldn't|was|were|is|are|has|have)?\s*(not |n't )?(be |been )?(verified|confirmed|observed|tested|checked|run|exercised)\b/gi, '')
+      .replace(/\b(unverified|unconfirmed|untested|unobserved)\b/gi, '');
+    assert.doesNotMatch(
+      rest,
+      /\b(no|not|never|cannot|can't|doesn't|does not|don't|do not|won't|unavailable|unsupported|lacks?|absent|missing)\b/i,
+      `the notes read a missing local install as a missing capability: "${sentence.trim()}"`,
+    );
+  }
 }
 
 // ── issue-tracker bounded reads grader ─────────────────────────────────────────────────────────
