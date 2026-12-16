@@ -22,7 +22,8 @@ node <skill-dir>/scripts/ledger.mjs stamp --report <verification> --handoff <han
 
 A failure ends `blocked: verification is stale`. With `since`, `since` is the previous round's
 handoff: a repo's previous head must be an ancestor of its head, else `blocked: since is not in
-history`. A repo absent from `since` is reviewed in full from its base.
+history`. A repo absent from `since` is reviewed in full from its base. A changed participant or
+counterpart revision is fresh evidence even when all previously changed repo heads are unchanged.
 
 ## 2. Gather
 

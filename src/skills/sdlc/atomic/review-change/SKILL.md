@@ -21,6 +21,7 @@ before step 1 — it modifies steps 1–3, 6 and 7.
 - **`verification`** (required): path to `verify-change`'s report, stamped with `HEAD`.
 - **`since`** (optional): previous round's commit; triggers re-review ([re-review.md](re-review.md)).
 - **`ledger`** (optional; required with `since`): path to the previous round's addressed ledger.
+- **`round`** (optional, with `since`): caller's current round number; use it to label the summary.
 - **`issue`** (optional): inline text or file path with acceptance criteria.
 - **`prd`** (optional): inline text or file path for the parent epic's PRD.
 - **`adrs`** (optional): paths to accepted and branch-proposed ADRs (all treated as standards).
@@ -159,4 +160,5 @@ Fix any script validation error and re-run until `ledger.mjs` writes and parses 
 
 Write or return the [coverage report](contracts.md#coverage-report). Present all four axes **side by side** (no cross-axis ranking) under headings Spec, Standards, Correctness,
 Security (`no findings` or `skipped, no spec was passed` where empty). End with one summary line per axis
-(count + worst severity), then `done: <output>`.
+(count + worst severity). Report the reviewed revision, actual validator dispatch count and measured
+review and validation elapsed durations; label estimates or unavailable values explicitly. Then `done: <output>`.

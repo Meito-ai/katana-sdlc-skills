@@ -424,7 +424,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   in `cursor/plugins` (MIT).
 
 ## [`review-change`](../src/skills/sdlc/atomic/review-change)
-<!-- stamp: a39e9de3ba58 -->
+<!-- stamp: 45c415589a56 -->
 
 - **Inputs** · Supply **`base`** and a **`verification`** report file stamped with `HEAD`.
   Pass `issue` or `prd` for a spec review (skipped without either), and paths to `adrs` and
@@ -434,9 +434,9 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   reviewer compares it at `base` and `HEAD` and raises an Important finding naming the behaviour and
   its source for a changed user-facing surface whose coverage is missing, stale or weakened without
   an approving criterion, ADR or decision. For re-review, supply the previous commit as `since`
-  and the previous **addressed** `ledger` file. The ledger is required with `since`.
-  At `since` equal to `HEAD`, there is no new diff review. Prior findings and current evidence and
-  cross-repo coverage still get checked.
+  and the previous **addressed** `ledger` file. The ledger is required with `since`; optional `round`
+  labels the caller's round in the summary. At `since` equal to `HEAD`, there is no new diff review.
+  Open claims, current evidence and cross-repo coverage still get checked; closed entries are preserved.
 - **Across repos** · For one work item over several repos, pass the build **`handoff`** in place of
   `base`, its integrated report as `verification`, the **`participants`** lines `handoff.mjs resolve`
   printed on this worker, and optional `workspace` bindings. Each changed repo must sit clean at its
@@ -445,13 +445,15 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   `Standards` and `ADRs`. Spec, Correctness and Security review the diffs together, checking each
   shared contract with every counterpart at its tested revision. Every finding names its owning
   `Repo` and reviewed `Revision`, so the same relative path in two repos gives two findings. For a
-  re-review, `since` is the previous round's handoff.
+  re-review, `since` is the last reviewed handoff.
 - **Outputs** · **`output`** is a distinct ledger file. Supply `coverage` for a commit-stamped
   cross-repo report file, otherwise coverage is inline. Both destinations must be distinct
   from each other and every input path. Route on the ledger’s `Outcome:` line.
   A finding needs a decision only for a choice no criterion, accepted ADR or standard settles; a fix
   that follows from one by direct analogy names that rule instead. An open choice gives `decision needed`, any remaining open Important finding gives
   `revision needed` in the absence of a choice, otherwise the result is `accepted`.
+  Re-review reports selected axes and reasons, validator counts and new finding origins with support;
+  stage durations distinguish measurements, estimates and unavailable values.
   The reply ends `done: <output>` in all three cases.
 - **Blocked** · Missing bindings, `output overwrites <input>` (including `coverage`),
   `needs sub-agents`, `uncommitted changes`, `no changes`,

@@ -369,7 +369,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 
 ### Review and publish
 
-- **[`review-change`](./src/skills/sdlc/atomic/review-change)** <!-- stamp: a39e9de3ba58 --> [Atomic](./docs/atomic-skills.md#review-change) · Reviews the diff, or every diff of a work item across repos, from several angles, holding it to the verification pack when passed, and writes a findings ledger that names each finding's repo across repos.
+- **[`review-change`](./src/skills/sdlc/atomic/review-change)** <!-- stamp: 45c415589a56 --> [Atomic](./docs/atomic-skills.md#review-change) · Reviews the diff, or every diff of a work item across repos, from several angles, holding it to the verification pack when passed, and writes a findings ledger that names each finding's repo across repos.
 - **[`address-findings`](./src/skills/sdlc/atomic/address-findings)** <!-- stamp: 7417759a2fec --> [Atomic](./docs/atomic-skills.md#address-findings) · Fixes or answers each open finding, deciding an unsettled choice by the nearest settled rule and escalating only a fix it cannot make, one owning repo at a time across repos, and returns an updated ledger.
 - **[`open-pr`](./src/skills/sdlc/atomic/open-pr)** <!-- stamp: 7941ddcee6fc --> [Atomic](./docs/atomic-skills.md#open-pr) · Opens or updates a pull or merge request from any repo's worktree, linking a work item's sibling PRs, or writes just the description. A refresh keeps the PR's review status and writes only after confirming the PR, its open state, the expected head and the time left.
 - **[`visual-pr`](./src/skills/sdlc/atomic/visual-pr)** <!-- stamp: c571667f5025 --> [Atomic](./docs/atomic-skills.md#visual-pr) · Adds a visual summary stamped with the branch head to a GitHub PR or a local file, from any repo's worktree.
@@ -394,7 +394,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 <!-- stats:start -->
 
 **34** published skills, including **19** atomic skills.
-**1245** offline tests passed in the full suite.
+**1246** offline tests passed in the full suite.
 
 **Evaluation inventory** · **108** mandatory scenarios (**103** across **20** atomic skills + **5** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
 

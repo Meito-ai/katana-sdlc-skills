@@ -59,6 +59,22 @@ const FINDINGS = [
   },
 ];
 
+test('re-review selects only outstanding claims across the three replay rounds', async () => {
+  let selectedCount = 0;
+  for (const [total, closed] of [[9, 0], [10, 9], [11, 10]]) {
+    const findings = Array.from({ length: total }, (_, i) => ({
+      ...FINDINGS[0], id: `F${i + 1}`, verdict: i < closed ? 'closed' : 'open',
+    }));
+    const path = join(await mkdtemp(join(tmpdir(), 'review-selection-')), 'ledger.md');
+    await writeFile(path, renderLedger(findings));
+    const { stdout } = await run('node', [CLI, 'outstanding', '--input', path]);
+    const selected = JSON.parse(stdout);
+    assert.deepEqual(selected.map((finding) => finding.id), findings.slice(closed).map((finding) => finding.id));
+    selectedCount += selected.length;
+  }
+  assert.equal(selectedCount, 11);
+});
+
 describe('renderLedger / parseLedger', () => {
   test('AC13: parsing a rendered ledger returns the same findings', () => {
     const markdown = renderLedger(FINDINGS);

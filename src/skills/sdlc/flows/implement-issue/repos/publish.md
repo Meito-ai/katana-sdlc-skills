@@ -12,8 +12,11 @@ On the verifier of build.md step 7, still in fresh context, run `review-change` 
 scope's cross-repo ADRs), `standards` (the home's), any known `contracts`,
 `output=<run>/review-change-<n>.md` and `coverage=<run>/coverage-<n>.md`, and no `verification-map`
 (the handoff names the map). In a fix cycle, add
-`since=<run>/handoff-<n-1>.md` and `ledger=<run>/address-findings-<n>.md`. Parse the ledger with
+`since` as the last reviewed handoff, `ledger=<run>/address-findings-<n>.md` and `round=<n>`.
+An incomplete round may leave the last reviewed handoff older than `<n-1>`. Parse the ledger with
 `node <review-change dir>/scripts/ledger.mjs parse --input <run>/review-change-<n>.md`.
+Save the returned review summary and measurements in the same round's `attempts.md` entry as in
+[round measurements](../fix-rounds.md#round-measurements), keyed by all reviewed repo heads.
 
 ## 2. Route
 
@@ -38,11 +41,11 @@ current head. Route each failure to the repo that owns it:
 - **Findings.** For each repo whose `owners` entry lists `findings`, in turn, dispatch a fresh-context
   subagent to run `address-findings` with that `repo`, `checkout=<worktree>`, `checks` set to the
   repo's single-test command, `standards` and `adrs` as in build.md step 3, `issue`, `decisions`,
-  `ledger` as a file (`<run>/review-change-<n-1>.md` for the first repo, the previous repo's output
+  `ledger` as a file (the last reviewed ledger for the first repo, the previous repo's output
   after) and `output=<run>/<repo>/address-findings-<n>.md`. It returns only its result line, the commit
   SHAs and the addressed ledger path; the caller reads no diff. Copy the last output to
   `<run>/address-findings-<n>.md` and check it with
-  `node <review-change dir>/scripts/ledger.mjs check --before <run>/review-change-<n-1>.md --after <run>/address-findings-<n>.md --by implementer`.
+  `node <review-change dir>/scripts/ledger.mjs check --before <last-reviewed-ledger> --after <run>/address-findings-<n>.md --by implementer`.
 - **Failed checks.** For each repo whose entry lists `checks`, rerun its `build-issue` (build.md step 3)
   with `verification=<run>/<repo>/checks-<n-1>.md`.
 - **Unattributed failures.** Read the failing case and `## Participants` in the integrated report,
