@@ -303,6 +303,20 @@ describe('repair-pr snapshots (AC2, AC3 inputs, AC13)', () => {
     assertReadOnly(host.calls());
   });
 
+  test('F3: GitLab merged-results pipeline jobs count for the MR head, a branch pipeline of an older head does not', (t) => {
+    const MERGE_SHA = '5'.repeat(40);
+    const merged = { ...GL_MR, head_pipeline: { ...GL_MR.head_pipeline, sha: MERGE_SHA, ref: 'refs/merge-requests/7/merge' } };
+    const host = simulatedHost(t, gitlabRoutes([['glab', /merge_requests\/7\?include_diverged_commits_count=true$/, { stdout: merged }]]));
+    const run = script('snapshot.mjs', ['collect', '--url', GL_URL], { env: host.env, cwd: host.root });
+    assert.ok(run.json.checks.items.every(({ revision }) => revision === HEAD));
+    assert.deepEqual(signals(run.json, HEAD).checks.failing.map(({ name }) => name), ['test / unit']);
+
+    const older = { ...GL_MR, head_pipeline: { ...GL_MR.head_pipeline, sha: OLD, ref: 'feat-latency' } };
+    const lagging = simulatedHost(t, gitlabRoutes([['glab', /merge_requests\/7\?include_diverged_commits_count=true$/, { stdout: older }]]));
+    const stale = script('snapshot.mjs', ['collect', '--url', GL_URL], { env: lagging.env, cwd: lagging.root });
+    assert.equal(signals(stale.json, HEAD).checks.disregarded.length, 3);
+  });
+
   test('GitLab: no pipeline and no CI file is confirmed absence; an unreadable file is a gap', (t) => {
     const noPipeline = { ...GL_MR, head_pipeline: null, detailed_merge_status: 'mergeable', diverged_commits_count: 0 };
     const absent = simulatedHost(t, gitlabRoutes([

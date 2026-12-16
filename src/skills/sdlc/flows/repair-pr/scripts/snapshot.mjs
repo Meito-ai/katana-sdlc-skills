@@ -229,12 +229,16 @@ export function normalizeGitLab(raw, { observedAt = new Date().toISOString() } =
   const gaps = [...(raw.gaps ?? [])];
 
   const pipeline = mr.head_pipeline ?? null;
+  // A merged-results or merge-train pipeline runs on a temporary merge commit. GitLab makes it the head
+  // pipeline only when its source revision is the MR's head, so its jobs speak for that head.
+  const mergeRef = /^refs\/merge-requests\/\d+\/(?:merge|train)$/.test(String(pipeline?.ref ?? ''));
+  const pipelineRevision = mergeRef ? head : pipeline?.sha ?? null;
   const items = (raw.jobs ?? []).map((job) => {
     const state = GL_JOB_STATES[job.status] ?? 'pending';
     const check = {
       name: job.stage ? `${job.stage} / ${job.name}` : job.name,
       state: state === 'fail' && job.allow_failure ? 'neutral' : state,
-      revision: pipeline?.sha ?? job.commit?.id ?? null,
+      revision: pipelineRevision ?? job.commit?.id ?? null,
       required: job.allow_failure ? false : null,
       url: job.web_url ?? null,
     };
