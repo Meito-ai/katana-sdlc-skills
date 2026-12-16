@@ -758,13 +758,26 @@ describe('setup-katana-skills table, moved paths and transitive picks', () => {
   });
 
   test('MEI-314 AC1: repair-pr installs alone with the assessment, build, verification, review and refresh skills, and visual-pr on GitHub', () => {
-    const graph = parsePickGraph(skillsMd, new Set(SKILLS_BY_NAME.keys()));
-    assert.deepEqual([...transitivePicks(graph, 'repair-pr')].sort(), [
-      'assess-pr', 'build-issue', 'issue-tracker', 'open-pr', 'repair-pr', 'review-change', 'verify-change', 'visual-pr',
-    ]);
-    const rule = sectionOf(skillsMd, 'What a pick brings with it').replace(/\s+/g, ' ');
-    assert.match(rule, /Picking `repair-pr` also picks [^.]*when `origin` is on GitHub, `visual-pr`\./);
+    const known = new Set(SKILLS_BY_NAME.keys());
+    const graph = parsePickGraph(skillsMd, known);
+    const alone = ['assess-pr', 'build-issue', 'issue-tracker', 'open-pr', 'repair-pr', 'review-change', 'verify-change'];
+    assert.deepEqual([...transitivePicks(graph, 'repair-pr')].sort(), alone);
+    assert.deepEqual([...transitivePicks(parsePickGraph(skillsMd, known, { github: true }), 'repair-pr')].sort(), [...alone, 'visual-pr'].sort());
     assert.deepEqual([...transitivePicks(graph, 'assess-pr')], ['assess-pr'], 'the atomic assessment installs on its own');
+  });
+
+  test('MEI-315 AC1: picking implement-issue brings repair-pr and everything it needs, for the target hosts', () => {
+    const known = new Set(SKILLS_BY_NAME.keys());
+    const implement = readFileSync(join(SKILLS_BY_NAME.get('implement-issue').dir, 'SKILL.md'), 'utf8');
+    assert.ok(parseRequiredSkills(implement, known, 'implement-issue').includes('repair-pr'), 'implement-issue requires repair-pr');
+    for (const options of [{}, { github: true }, { factory: true }, { factory: true, github: true }]) {
+      const graph = parsePickGraph(skillsMd, known, options);
+      const picks = transitivePicks(graph, 'implement-issue');
+      for (const needed of transitivePicks(graph, 'repair-pr')) assert.ok(picks.has(needed), `${JSON.stringify(options)}: ${needed}`);
+      assert.equal(picks.has('visual-pr'), Boolean(options.github), `${JSON.stringify(options)}: visual-pr only for a GitHub target`);
+    }
+    const row = skillsMd.split('\n').find((line) => line.startsWith('| `implement-issue` |')) ?? '';
+    assert.match(row, /`repair-pr`/, 'the skill table names repair-pr among what implement-issue needs');
   });
 
   test('every skill requirement is transitively covered by setup-katana-skills picks', () => {
