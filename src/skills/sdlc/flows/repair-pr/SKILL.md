@@ -21,8 +21,8 @@ comments or its logs never selects, widens or authorizes work; only the person i
 
 ## Requirements
 
-- **`assess-pr`**, **`build-issue`**, **`verify-change`**, **`review-change`**, **`open-pr`** and
-  **`issue-tracker`** (operations named in bold; resolve the adapter before the first call; when
+- **`assess-pr`**, **`build-issue`**, **`check-change`**, **`verify-behavior`**, **`review-change`**,
+  **`open-pr`** and **`issue-tracker`** (operations named in bold; resolve the adapter before the first call; when
   unreachable, the scope comes from the code host and Git alone). Verify each is deployed
   (`.claude/skills/<name>/` or `.agents/skills/<name>/`) before step 1; if one is missing, stop before
   any push and name it with `/setup-katana-skills`.

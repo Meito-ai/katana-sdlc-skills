@@ -76,11 +76,11 @@ rest on it, is verified as one: pipe `{item, changed: [{repo, worktree, base, re
 (each changed repo at its repaired head, its base's fetched SHA and its checks report; each other member
 by its checkout), adding `map: {repo, checkout, path, base, candidate}` for the home's verification pack
 when `workspace`'s `Map` is not `none` (a repair changes no map: `base` and `candidate` are the home's
-HEAD), to `node <verify-change dir>/scripts/handoff.mjs compose`, write it to
+HEAD), to `node <verify-behavior dir>/scripts/handoff.mjs compose`, write it to
 `<run>/repair-<n>/handoff.md` and check it with
-`node <verify-change dir>/scripts/handoff.mjs check --handoff <run>/repair-<n>/handoff.md --checkout <repo>=<path>`,
+`node <verify-behavior dir>/scripts/handoff.mjs check --handoff <run>/repair-<n>/handoff.md --checkout <repo>=<path>`,
 one `--checkout` per repo. The verifier runs
-`node <verify-change dir>/scripts/handoff.mjs resolve --handoff <run>/repair-<n>/handoff.md --workspace <bindings>`
+`node <verify-behavior dir>/scripts/handoff.mjs resolve --handoff <run>/repair-<n>/handoff.md --workspace <bindings>`
 with `workspace`'s bindings. Without a `workspace` (the run started outside a factory repo), a linked
 set cannot be verified as one: close the cycle `stopped`, naming the missing workspace, and push
 nothing. It runs both calls below in a detached home worktree at the map candidate, or the home's
@@ -88,11 +88,11 @@ HEAD (`git -C <home> worktree add --detach <scratch>/home <candidate>`, removed 
 `handoff` and the printed `participants` in place of `base`, with no `verification-map` (the handoff
 names the map).
 
-In each changed checkout, run `verify-change` with `base`, `checks-report` (the build's report),
-`verification-map`, `output=<run>/repair-<n>/checks-<repo>.md` and no evidence: the scripted checks
-at the new HEAD. Then
+In each changed checkout, run `check-change` with `checkout`, `repo`, `base`, `checks`,
+`checks-report` (the build's report), `output=<run>/repair-<n>/checks-<repo>.md` and no evidence: the
+scripted checks at the new HEAD. Then
 a fresh-context verifier, given no implementer reasoning, works at the pinned new heads; if fresh context
-is unavailable, close the cycle `stopped`. The verifier runs `verify-change` with `mode=e2e-only`, `base`
+is unavailable, close the cycle `stopped`. The verifier runs `verify-behavior` with `base`
 (or a linked set's `handoff` for the affected integrated scenarios), `criteria`, `approvals`,
 `checks-report`, `verification-map`, `output=<run>/repair-<n>/verification.md` and
 `evidence=<run>/repair-<n>/evidence/`. Then it runs `review-change` with `base` (or that `handoff`),

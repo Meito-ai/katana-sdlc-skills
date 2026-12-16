@@ -382,7 +382,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 - **[`open-pr`](./src/skills/sdlc/atomic/open-pr)** <!-- stamp: 9e55b4a84b4b --> [Atomic](./docs/atomic-skills.md#open-pr) · Opens or updates a pull or merge request from any repo's worktree, linking a work item's sibling PRs, or writes just the description. A refresh keeps the PR's review status and writes only after confirming the PR, its open state, the expected head and the time left.
 - **[`visual-pr`](./src/skills/sdlc/atomic/visual-pr)** <!-- stamp: c571667f5025 --> [Atomic](./docs/atomic-skills.md#visual-pr) · Adds a visual summary stamped with the branch head to a GitHub PR or a local file, from any repo's worktree.
 - **[`repair-pr`](./src/skills/sdlc/flows/repair-pr)** <!-- stamp: 42cee0ec11d6 --> Flow · Monitors a PR or merge request and its linked PRs for one bounded run. `implement-issue` starts it right after publication, and you can start it with `/repair-pr <URL>`, a PR number or the current branch. A run lasts 30 minutes and allows three repair cycles, which observation never uses. It reports success only from an assessment taken after two quiet minutes. It retires merged and closed PRs, pauses on someone else's push, and resumes or joins an interrupted run with a single writer. It reconstructs the change's scope when Katana did not open the PR. It repairs failing checks and bot findings the change caused, and conflicts or required base updates it can resolve mechanically, verifying and reviewing each repair before a guarded push to the same PR. It never force-pushes, rebases or changes a review status, and hands back each PR's outcome, attempts, evidence and the exact command to continue.
-  Needs `assess-pr`, `build-issue`, `verify-change`, `review-change`, `open-pr` and `issue-tracker`, `resolve-workspace` in a factory repo and `visual-pr` on GitHub.
+  Needs `assess-pr`, `build-issue`, `check-change`, `verify-behavior`, `review-change`, `open-pr` and `issue-tracker`, `resolve-workspace` in a factory repo and `visual-pr` on GitHub.
 - **[`assess-pr`](./src/skills/sdlc/atomic/assess-pr)** <!-- stamp: c30c7d1f92b3 --> [Atomic](./docs/atomic-skills.md#assess-pr) · Judges one PR snapshot at an expected revision as stopped, incomplete, repair, pending or clean, with reasons, actionable findings and deferred feedback, without waiting, editing or publishing.
 
 ### Manage local branches
@@ -402,7 +402,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 <!-- stats:start -->
 
 **36** published skills, including **21** atomic skills.
-**1322** offline tests passed in the full suite.
+**1374** offline tests passed in the full suite.
 
 **Evaluation inventory** · **109** mandatory scenarios (**103** across **22** atomic skills + **6** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
 

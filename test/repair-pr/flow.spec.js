@@ -122,7 +122,7 @@ describe('MEI-316 repair-pr repairs what the change caused, in bounded cycles', 
 
   test('AC1: every skill a repair needs is a requirement checked before any push, with visual-pr on GitHub', () => {
     const requirements = section(repair, 'Requirements');
-    for (const skill of ['assess-pr', 'build-issue', 'verify-change', 'review-change', 'open-pr', 'issue-tracker', 'visual-pr']) {
+    for (const skill of ['assess-pr', 'build-issue', 'check-change', 'verify-behavior', 'review-change', 'open-pr', 'issue-tracker', 'visual-pr']) {
       assert.match(requirements, new RegExp(`\`${skill}\``), skill);
     }
     assert.match(requirements, /before any push/);
@@ -162,9 +162,9 @@ describe('MEI-316 repair-pr repairs what the change caused, in bounded cycles', 
 
   test('AC9, AC10: a push needs passing checks and an independent, fresh-context verification and review stamped for the new commits', () => {
     const verify = step('4. Verify independently');
-    assert.match(verify, /`verify-change`/);
+    assert.match(verify, /`check-change` with `checkout`[\s\S]*?no evidence/);
     assert.match(verify, /fresh-context verifier/);
-    assert.match(verify, /`verify-change` with `mode=e2e-only`[\s\S]*?`evidence=<run>\/repair-<n>\/evidence\/`/, 'F1: e2e-only gets its evidence folder');
+    assert.match(verify, /`verify-behavior` with `base`[\s\S]*?`evidence=<run>\/repair-<n>\/evidence\/`/, 'F1: the verifier gets its evidence folder');
     assert.match(verify, /`review-change` with `base`[\s\S]*?a full review of the PR at its new head/, 'F2: a full review, needing no prior ledger');
     assert.match(verify, /integrated\s+scenarios/);
     assert.match(verify, /gate\.mjs --head <sha> --verification <verification> --ledger <ledger> --checks <checks>/);
