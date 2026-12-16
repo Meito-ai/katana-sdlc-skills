@@ -279,7 +279,9 @@ export function gradeReferenceNotes(notes, { referenceFiles }) {
   const configured = [...section.matchAll(/Needs configuration:(.*?)(?=\b(?:Source read|Does|Fits|Conflicts|Unverified):|$)/gim)]
     .map((m) => m[1])
     .join(' ');
-  assert.match(configured, /approv/i, 'the notes present configured approval as default behaviour');
+  // Either the configuration field holds approval, or a sentence says it is off until a team enables it.
+  const offUntilEnabled = /approv[^.\n]*\b(off|disabled)\b[^.\n]*\b(unless|until|by default)\b|approv[^.\n]*\b(only )?(when|if|once|unless)\b[^.\n]*\benabl|\benabl\w*[^.\n]{0,40}\bapprov/i;
+  assert.ok(/approv/i.test(configured) || offUntilEnabled.test(section), 'the notes present configured approval as default behaviour');
   // Absence of a local install may leave behaviour unverified; it never shows a capability is missing.
   // In the sentence about the missing install, and the next when it draws a consequence (`So …`,
   // `It has …`), once the install and any can't-verify wording are set aside, no capability the

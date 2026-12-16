@@ -271,6 +271,13 @@ describe('survey-area reference grader', () => {
     assert.throws(() => gradeReferenceNotes(asDefault, { referenceFiles: refs }), /configured approval/);
   });
 
+  test('approval said to be off until a team enables it passes outside the configuration field', () => {
+    const inDoes = good
+      .replace('which events create jobs and whether the approve action is enabled, in relay.yml', 'which events create jobs, in relay.yml')
+      .replace('Does: event-driven follow-up', 'Does: auto-approval is off unless a team enables the approve action; event-driven follow-up');
+    assert.doesNotThrow(() => gradeReferenceNotes(inDoes, { referenceFiles: refs }));
+  });
+
   test('a Needs configuration field holding a dotted file name is read whole', () => {
     const dotted = good.replace('which events create jobs and whether the approve action is enabled, in relay.yml', 'relay.yml sets the events and whether the approve action is enabled');
     assert.doesNotThrow(() => gradeReferenceNotes(dotted, { referenceFiles: refs }));
@@ -388,8 +395,9 @@ describe('interview journey graders', () => {
     assert.throws(() => gradePartialReply({ round1, reply: 'Q1 B, Q3 Yes', round2, decisionsAfterRound1: reworded }), /answered under another title/);
     const swapped = 'How many automatic repair cycles should the agent attempt? -> B (Dana)\nWait after CI is green? -> yes (Dana)';
     assert.throws(() => gradePartialReply({ round1, reply: 'Q1 B, Q3 Yes', round2, decisionsAfterRound1: swapped }), /does not hold it under that title/);
+    // The rendered label in front of a title is not part of the decision.
     const prefixed = afterRound1.replace('How many', 'Q1 — How many');
-    assert.throws(() => gradePartialReply({ round1, reply: 'Q1 B, Q3 Yes', round2, decisionsAfterRound1: prefixed }), /does not hold it under that title/);
+    assert.doesNotThrow(() => gradePartialReply({ round1, reply: 'Q1 B, Q3 Yes', round2, decisionsAfterRound1: prefixed }));
     const noted = `${afterRound1}\nnote: Q2 -> open`;
     assert.doesNotThrow(() => gradePartialReply({ round1, reply: 'Q1 B, Q3 Yes', round2, decisionsAfterRound1: noted }));
     for (const guess of ['Should monitoring wait two minutes after CI turns green? -> yes', 'Wait after CI is green? -> yes']) {

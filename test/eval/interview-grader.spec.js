@@ -250,6 +250,14 @@ describe('interview grader: superseded decisions', () => {
     assert.doesNotThrow(() => assertSupersedeKeepsDecisions({ rounds, decisions }));
   });
 
+  test('finds a decision recorded with its Q label or supersede marker', () => {
+    const decisions = [
+      'Q3 — How many automatic repair cycles should the agent attempt? -> B (Dana)',
+      'How many repair cycles now that retries are free? (supersedes Q3) -> B (Dana)',
+    ].join('\n');
+    assert.doesNotThrow(() => assertSupersedeKeepsDecisions({ rounds, decisions }));
+  });
+
   test('rejects a superseding question that repeats the title it supersedes', () => {
     const sameTitle = [
       ROUND_1,

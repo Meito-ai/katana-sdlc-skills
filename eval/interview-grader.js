@@ -216,9 +216,12 @@ class Decisions extends Map {
   }
 }
 
-/** A title as plain text: no code or emphasis marks, spacing collapsed. */
+/**
+ * A title as plain text: no code or emphasis marks, no `Q<n> —` label in front and no supersede
+ * marker after, both of which belong to the rendered question rather than the decision.
+ */
 export function titleKey(title) {
-  return plainLine(title);
+  return decisionTitle(plainLine(title).replace(/^Q\d+\s*[—–:-]\s*/, ''));
 }
 
 /** Parses decisions lines; the last line for a question holds, keeping its position. */
@@ -243,8 +246,9 @@ export function answeredTitles(decisions) {
   return new Set(
     String(decisions)
       .split(/\r?\n/)
-      .map((line) => plainLine(line).match(/^(.+?) ?-> ?(?!(?:still )?(?:open|pending|unanswered)\b)\S/i)?.[1].trim())
-      .filter(Boolean),
+      .map((line) => plainLine(line).match(/^(.+?) ?-> ?(?!(?:still )?(?:open|pending|unanswered)\b)\S/i)?.[1])
+      .filter(Boolean)
+      .map(titleKey),
   );
 }
 
