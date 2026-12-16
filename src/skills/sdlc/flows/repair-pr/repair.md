@@ -9,7 +9,8 @@ reviews, or change check configuration or unrelated code.
 
 **Repo facts.** Read each repository's `Checks:` and `Verification:` lines from its katana block
 (`AGENTS.md` or `CLAUDE.md`): `checks` is the first, and `verification-map` the second when it is set
-and not `none`. In a factory repo (its `AGENTS.md` carries the `<!-- factory-repo:start -->` marker),
+and not `none`. `base` is always the PR's base as fetched (`git fetch origin <base>`, then
+`origin/<base>`), so a stale local branch never widens a diff. In a factory repo (its `AGENTS.md` carries the `<!-- factory-repo:start -->` marker),
 run `resolve-workspace` once and bind `workspace` to what it returns. A repair asks nothing: a
 `decision needed` or `blocked` from `resolve-workspace` declines each PR with it as the reason.
 
@@ -63,24 +64,28 @@ While a cycle is active the writer holds the run for 15 minutes after its last h
   repo standards that forbid merging the base into a branch, also closes it `stopped` with the reason.
 - **Defects**: run `build-issue` with `issue` (the corrections with their evidence, and the context
   from [Scope](SKILL.md#4-scope) as criteria that must keep holding), `checks`, `verification-map`,
-  `base` (the PR's base), `decisions` and `output=<run>/repair-<n>/build-<repo>.md`.
+  `base`, `decisions` and `output=<run>/repair-<n>/build-<repo>.md`.
   Decide each `decision needed` by the nearest settled rule, adding `(implementer)` to `decisions`. A
   `blocked` result closes the cycle `stopped`.
 
 ## 4. Verify independently
 
-`base` below is the PR's base as fetched (`git fetch origin <base>`, then `origin/<base>`), so a stale
-local branch never widens the diff. `approvals` are the issue context from [Scope](SKILL.md#4-scope) and
+`approvals` are the issue context from [Scope](SKILL.md#4-scope) and
 the PR's description. A **linked set**, a cycle that changes more than one repo or a PR whose siblings
 rest on it, is verified as one: pipe `{item, changed: [{repo, worktree, base, report}], unchanged: [{repo, checkout}]}`
 (each changed repo at its repaired head, its base's fetched SHA and its checks report; each other member
-by its checkout) to `node <verify-change dir>/scripts/handoff.mjs compose`, write it to
+by its checkout), adding `map: {repo, checkout, path, base, candidate}` for the home's verification pack
+when `workspace`'s `Map` is not `none` (a repair changes no map: `base` and `candidate` are the home's
+HEAD), to `node <verify-change dir>/scripts/handoff.mjs compose`, write it to
 `<run>/repair-<n>/handoff.md` and check it with
 `node <verify-change dir>/scripts/handoff.mjs check --handoff <run>/repair-<n>/handoff.md --checkout <repo>=<path>`,
 one `--checkout` per repo. The verifier runs
 `node <verify-change dir>/scripts/handoff.mjs resolve --handoff <run>/repair-<n>/handoff.md --workspace <bindings>`
-and passes that `handoff` and the printed `participants` in place of `base` to both calls below, with
-no `verification-map` (the handoff names the map).
+with `workspace`'s bindings (a linked set always holds a `workspace`: its `## Work item` comes from a
+factory repo). It runs both calls below in a detached home worktree at the map candidate, or the home's
+HEAD (`git -C <home> worktree add --detach <tmp>/home <candidate>`, removed afterwards), passing that
+`handoff` and the printed `participants` in place of `base`, with no `verification-map` (the handoff
+names the map).
 
 In each changed checkout, run `verify-change` with `base`, `checks-report` (the build's report),
 `verification-map`, `output=<run>/repair-<n>/checks-<repo>.md` and no evidence: the scripted checks

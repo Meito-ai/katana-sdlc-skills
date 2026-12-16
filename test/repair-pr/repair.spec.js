@@ -449,6 +449,20 @@ describe('MEI-316 the gate before a repair push (AC9, AC10)', () => {
     assert.deepEqual(result.json.gaps, ['AC1: the browser could not start']);
   });
 
+  test('F20: a linked set passes with its coverage stamped as its integrated verification, the home commit', (t) => {
+    const CART_SHA = '3'.repeat(40);
+    const HOME = '4'.repeat(40);
+    const heads = [`shop=${HEAD}`, `cart=${CART_SHA}`];
+    const checks = [verificationReport(), verificationReport({ commit: CART_SHA })];
+    const verification = verificationReport({ commit: HOME, participants: [['shop', HEAD], ['cart', CART_SHA]] });
+    const coverage = (commit) => `Commit: ${commit}\n\n## Cross-repo\n| Contract | Result | Where |\n|---|---|---|\n| cart API | pass | e/cart.txt |\n`;
+    const fresh = gate(t, { verification, heads, checks, coverage: coverage(HOME) });
+    assert.equal(fresh.json.status, 'pass', JSON.stringify(fresh.json));
+    const stale = gate(t, { verification, heads, checks, coverage: coverage(OLD) });
+    assert.equal(stale.json.status, 'stale');
+    assert.match(stale.json.stale.join(), /coverage: stamped/);
+  });
+
   test('an integrated run is checked repo by repo against the heads of the linked set', (t) => {
     const CART_SHA = '3'.repeat(40);
     const heads = [`shop=${HEAD}`, `cart=${CART_SHA}`];
@@ -665,6 +679,16 @@ describe('MEI-316 merging the actual base into the feature branch (AC5-AC8)', ()
     assert.equal(result.json.status, 'dirty');
     assert.deepEqual(result.json.paths, ['config.local']);
     assert.equal(readFileSync(join(work, 'config.local'), 'utf8'), 'mine\n');
+    assert.equal(gitIn(work, 'rev-parse', 'HEAD'), head);
+  });
+
+  test('F27: a file the branch stopped tracking, ignored here, blocks a base that changed it', (t) => {
+    const { work, head, snapshot } = repos(t, { feature: { '.gitignore': 'lock.txt\n' }, untrackOnFeature: ['lock.txt'], base: { 'lock.txt': 'deps: base\n' } });
+    writeFileSync(join(work, 'lock.txt'), 'deps: local\n');
+    const result = mergeBase('merge', work, snapshot);
+    assert.equal(result.json.status, 'dirty', JSON.stringify(result.json));
+    assert.deepEqual(result.json.paths, ['lock.txt']);
+    assert.equal(readFileSync(join(work, 'lock.txt'), 'utf8'), 'deps: local\n');
     assert.equal(gitIn(work, 'rev-parse', 'HEAD'), head);
   });
 

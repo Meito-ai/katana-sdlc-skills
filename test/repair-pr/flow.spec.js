@@ -171,7 +171,9 @@ describe('MEI-316 repair-pr repairs what the change caused, in bounded cycles', 
     assert.match(verify, /`fail`: keep the repair local/);
     assert.match(verify, /never enters the review ledger/);
     assert.match(verify, /handoff\.mjs compose[\s\S]*handoff\.mjs resolve[\s\S]*`participants`/, 'F2, F20: a linked set is verified and reviewed through one handoff');
-    assert.match(verify, /`origin\/<base>`/, 'F24: the fetched base, never a stale local branch');
+    assert.match(read('repair-pr/repair.md'), /`base` is always the PR's base as fetched[^.]*`origin\/<base>`/, 'F24, F28: every call gets the fetched base');
+    assert.match(verify, /`map: \{repo, checkout, path, base, candidate\}`/, 'F26: the linked-set handoff names the map');
+    assert.match(verify, /detached home worktree/, 'F26');
     assert.match(verify, /a rerun verification also reruns the review/, 'F14');
   });
 

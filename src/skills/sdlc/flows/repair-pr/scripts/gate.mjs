@@ -108,7 +108,7 @@ export function gate({ heads, verification, ledger, checks = [], coverage }) {
   const checkStamps = checks.map((path) => /^Commit:[ \t]*(\S+)/m.exec(read(path))?.[1]?.toLowerCase());
   const unchecked = heads.filter((head) => !checkStamps.includes(head.sha)).map((head) => `${head.repo ? `${head.repo}: ` : ''}no checks report for ${head.sha}`);
   // A checks report speaks for its own repo's head; the verification must speak for every head.
-  const stamped = [['verification', verification, true], ...checks.map((path) => [`checks ${path}`, path, false]), ...(coverage ? [['coverage', coverage, false]] : [])];
+  const stamped = [['verification', verification, true], ...checks.map((path) => [`checks ${path}`, path, false])];
   const stale = [];
   const failures = [];
   const gaps = [...unchecked];
@@ -122,6 +122,16 @@ export function gate({ heads, verification, ledger, checks = [], coverage }) {
   }
   // The ledger speaks for the verification it reviewed: a verification rerun after it leaves it stale.
   if (statSync(ledger).mtimeMs < statSync(verification).mtimeMs) stale.push('ledger: written before the verification it should have reviewed: rerun the review');
+  if (coverage) {
+    // The coverage report repeats the verification's own stamp (an integrated run's home commit).
+    const markdown = read(coverage);
+    const own = /^Commit:[ \t]*(\S+)/m.exec(markdown)?.[1]?.toLowerCase();
+    const verified = /^Commit:[ \t]*(\S+)/m.exec(read(verification))?.[1]?.toLowerCase();
+    if (!own || own !== verified) stale.push(`coverage: stamped ${own ?? 'nothing'}, the verification ${verified ?? 'nothing'}`);
+    const found = reportFindings(markdown);
+    failures.push(...found.failures);
+    gaps.push(...found.gaps);
+  }
   const outcome = ledgerOutcome(read(ledger));
   if (outcome === null) failures.push('review ledger has no Outcome line');
   else if (outcome !== 'accepted') failures.push(`review ledger outcome: ${outcome}`);
