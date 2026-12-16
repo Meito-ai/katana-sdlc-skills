@@ -34,16 +34,30 @@ class Refusal extends Error {
 }
 
 function git(cwd, args, { allowFail = false } = {}) {
-  const result = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8' });
+  // A listing of a large tree outgrows Node's 1 MiB default; a buffer overflow is reported, never parsed.
+  const result = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  if (result.error) throw new Refusal('failed', `git ${args.join(' ')} failed: ${result.error.code ?? result.error.message}`);
   if (result.status !== 0 && !allowFail) {
-    throw new Refusal('failed', `git ${args.join(' ')} failed: ${(result.stderr || result.stdout).trim().split('\n')[0]}`);
+    throw new Refusal('failed', `git ${args.join(' ')} failed: ${(result.stderr || result.stdout).trim().split(/[\n\0]/)[0]}`);
   }
   return { ok: result.status === 0, raw: result.stdout ?? '', out: (result.stdout ?? '').trim(), err: (result.stderr ?? '').trim() };
 }
 
-const lines = (text) => text.split('\n').map((line) => line.trim()).filter(Boolean);
-/** Porcelain status lines, whose leading status columns a trim would eat. */
-const statusLines = (cwd, args = []) => git(cwd, ['status', '--porcelain', ...args]).raw.split('\n').filter((line) => line.length > 3);
+/** NUL-separated path listings (`-z`), so a name git would quote is read as itself. */
+const zPaths = (cwd, args) => git(cwd, args).raw.split('\0').filter(Boolean);
+/** Porcelain status entries `{code, path}` read with `-z`; a rename or copy carries its source as an extra field. */
+function statusEntries(cwd, args = []) {
+  const fields = git(cwd, ['status', '--porcelain', '-z', ...args]).raw.split('\0');
+  const entries = [];
+  for (let i = 0; i < fields.length; i += 1) {
+    const field = fields[i];
+    if (field.length < 4) continue;
+    const code = field.slice(0, 2);
+    entries.push({ code, path: field.slice(3) });
+    if (code.includes('R') || code.includes('C')) i += 1;
+  }
+  return entries;
+}
 function statePath(cwd) {
   const branch = git(cwd, ['symbolic-ref', '--short', 'HEAD'], { allowFail: true }).out || 'detached';
   return join(git(cwd, ['rev-parse', '--path-format=absolute', '--git-dir']).out, 'katana', branch, 'merge-base.json');
@@ -52,7 +66,7 @@ const merging = (cwd) => git(cwd, ['rev-parse', '-q', '--verify', 'MERGE_HEAD'],
 
 /** Paths that differ from HEAD or are untracked: the local work a merge must never touch. */
 function localChanges(cwd) {
-  return statusLines(cwd, ['--untracked-files=all']).map((line) => line.slice(3));
+  return statusEntries(cwd, ['--untracked-files=all']).map(({ path }) => path);
 }
 
 /** Each unmerged path with how both sides touched it. */
@@ -60,9 +74,9 @@ function conflicts(cwd) {
   const kinds = {
     UU: 'both modified', AA: 'both added', DD: 'both deleted', AU: 'added by us', UA: 'added by them', DU: 'deleted by us', UD: 'deleted by them',
   };
-  return statusLines(cwd)
-    .filter((line) => kinds[line.slice(0, 2)])
-    .map((line) => ({ path: line.slice(3), kind: kinds[line.slice(0, 2)] }));
+  return statusEntries(cwd)
+    .filter(({ code }) => kinds[code])
+    .map(({ code, path }) => ({ path, kind: kinds[code] }));
 }
 
 /** Refuses a merge that would introduce a merge commit the host's only merge method rejects. */
@@ -117,12 +131,13 @@ function merge({ checkout, snapshot: snapshotPath, remote }) {
   // the base adds a directory, or the reverse), compared without case where the checkout ignores case.
   const fold = git(checkout, ['config', '--bool', 'core.ignorecase'], { allowFail: true }).out === 'true' ? (path) => path.toLowerCase() : (path) => path;
   // Both listings are NUL-separated, so a name git would quote (non-ASCII, special characters) is compared
-  // as itself; an ignored nested repository is listed with a trailing slash, which is dropped.
+  // as itself; an ignored nested repository is listed with a trailing slash, which is dropped. Every
+  // ignored file is listed, so only a file actually present here blocks the merge.
   const paths = (out) => out.split('\0').filter(Boolean).map((path) => path.replace(/\/$/, ''));
-  const ignored = paths(git(checkout, ['ls-files', '-z', '--others', '--ignored', '--exclude-standard']).out).map(fold);
+  const ignored = paths(git(checkout, ['ls-files', '-z', '--others', '--ignored', '--exclude-standard']).raw).map(fold);
   const collides = (path) => ignored.some((local) => local === path || local.startsWith(`${path}/`) || path.startsWith(`${local}/`));
   const fork = git(checkout, ['merge-base', before, baseSha]).out;
-  const incoming = paths(git(checkout, ['diff', '-z', '--name-only', '--no-renames', '--diff-filter=d', fork, baseSha]).out).filter((path) => collides(fold(path)));
+  const incoming = paths(git(checkout, ['diff', '-z', '--name-only', '--no-renames', '--diff-filter=d', fork, baseSha]).raw).filter((path) => collides(fold(path)));
   if (incoming.length > 0) {
     throw new Refusal('dirty', 'the base starts tracking paths that exist here as ignored local files, which the merge would overwrite', { paths: incoming });
   }
@@ -132,7 +147,7 @@ function merge({ checkout, snapshot: snapshotPath, remote }) {
   const attempt = git(checkout, ['merge', '--no-ff', '--no-edit', '-m', `Merge ${ref} into ${branch}`, `refs/remotes/${ref}`], { allowFail: true });
   if (attempt.ok) {
     const head = git(checkout, ['rev-parse', 'HEAD']).out;
-    return { status: 'merged', base, baseSha, before, head, paths: lines(git(checkout, ['diff', '--name-only', before, head]).out) };
+    return { status: 'merged', base, baseSha, before, head, paths: zPaths(checkout, ['diff', '-z', '--name-only', before, head]) };
   }
   const found = conflicts(checkout);
   if (!merging(checkout) || found.length === 0) {
@@ -158,8 +173,8 @@ function conclude({ checkout }) {
     .map(({ path }) => path)
     .filter((path) => existsSync(join(checkout, path)) && MARKER.test(readFileSync(join(checkout, path), 'utf8')));
   if (marked.length > 0) throw new Refusal('markers', 'conflict markers remain', { paths: marked });
-  const unstaged = lines(git(checkout, ['diff', '--name-only']).out);
-  const untracked = lines(git(checkout, ['ls-files', '--others', '--exclude-standard']).out);
+  const unstaged = zPaths(checkout, ['diff', '-z', '--name-only']);
+  const untracked = zPaths(checkout, ['ls-files', '-z', '--others', '--exclude-standard']);
   if (unstaged.length + untracked.length > 0) {
     throw new Refusal('unstaged', 'stage the resolution, and only the resolution, before concluding', { paths: [...unstaged, ...untracked] });
   }

@@ -742,6 +742,26 @@ describe('MEI-316 merging the actual base into the feature branch (AC5-AC8)', ()
     assert.equal(readFileSync(join(lib, 'local.js'), 'utf8'), 'mine\n');
   });
 
+  test('review F6: an ignored tree whose listing outgrows 1 MiB, such as installed dependencies, does not stop the merge', (t) => {
+    const { work, snapshot } = repos(t, { feature: { '.gitignore': 'node_modules/\n' }, base: { 'src/other.txt': 'x\n' } });
+    const deep = join(work, 'node_modules', 'a-package-with-a-fairly-long-name', 'lib', 'distribution');
+    mkdirSync(deep, { recursive: true });
+    for (let i = 0; i < 12_000; i += 1) writeFileSync(join(deep, `module-file-with-a-long-name-${i}.js`), '');
+    const result = mergeBase('merge', work, snapshot);
+    assert.equal(result.json?.status, 'merged', result.stderr || JSON.stringify(result.json)?.slice(0, 300));
+  });
+
+  test('review F7: a conflicted name git would quote is reported as itself, and conclude refuses its markers', (t) => {
+    const { work, snapshot } = repos(t, { feature: { 'my notes.txt': 'feature\n', 'café.txt': 'feature\n' }, base: { 'my notes.txt': 'base\n', 'café.txt': 'base\n' } });
+    const conflict = mergeBase('merge', work, snapshot);
+    assert.equal(conflict.json.status, 'conflict');
+    assert.deepEqual(conflict.json.conflicts.map(({ path }) => path).sort(), ['café.txt', 'my notes.txt']);
+    gitIn(work, 'add', '-A');
+    const refused = mergeBase('conclude', work);
+    assert.equal(refused.json.status, 'markers', JSON.stringify(refused.json));
+    assert.deepEqual(refused.json.paths.sort(), ['café.txt', 'my notes.txt']);
+  });
+
   test('F25: a file the branch stopped tracking, ignored here, does not block a base it did not change', (t) => {
     const { work, snapshot } = repos(t, { feature: { '.gitignore': 'lock.txt\n' }, untrackOnFeature: ['lock.txt'], base: { 'src/other.txt': 'x\n' } });
     writeFileSync(join(work, 'lock.txt'), 'deps: local\n');
