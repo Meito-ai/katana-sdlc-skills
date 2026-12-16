@@ -16,6 +16,7 @@ const section = (markdown, title, level = 2) => flat(sectionOf(markdown, title, 
 
 const flow = read('sdlc/flows/implement-issue/SKILL.md');
 const rounds = read('sdlc/flows/implement-issue/fix-rounds.md');
+const publish = read('sdlc/flows/implement-issue/repos/publish.md');
 const notReady = read('sdlc/flows/implement-issue/not-ready.md');
 const address = read('sdlc/atomic/address-findings/SKILL.md');
 const checkReady = read('sdlc/atomic/check-ready/SKILL.md');
@@ -64,6 +65,13 @@ describe('MEI-320: fix cycles and eval diagnosis run in fresh subagents', () => 
     assert.match(evals, /fresh-context subagent/);
     assert.match(evals, /`<scenario>: skill defect \| grader defect \| flake: <what changed>`/);
     assert.match(evals, /run directories and reply excerpts stay in the subagent/);
+  });
+
+  test('R12, R14, R15: across repos, each repo\'s fix cycle runs in a fresh-context subagent with its single-test command', () => {
+    const findings = flat(publish);
+    assert.match(findings, /dispatch a fresh-context subagent to run `address-findings` with that `repo`/);
+    assert.match(findings, /`checks` set to the repo's single-test command/);
+    assert.match(findings, /returns only its result line, the commit SHAs and the addressed ledger path/);
   });
 
   test('R15, R16: each fix gets the targeted single-test command; the full Checks run once per cycle', () => {

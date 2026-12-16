@@ -35,10 +35,12 @@ Read `rounds.mjs status <run>` and resume an active cycle in place. Otherwise re
 `node <skill-dir>/scripts/rounds.mjs begin <run> <n> <repo>=<head>...`, each changed repo at its
 current head. Route each failure to the repo that owns it:
 
-- **Findings.** For each repo whose `owners` entry lists `findings`, in turn, run `address-findings` with that
-  `repo`, `checkout=<worktree>`, the repo's `checks`, `standards` and `adrs` as in build.md step 3,
-  `issue`, `decisions`, `ledger` (`<run>/review-change-<n-1>.md` for the first repo, the previous
-  repo's output after) and `output=<run>/<repo>/address-findings-<n>.md`. Copy the last output to
+- **Findings.** For each repo whose `owners` entry lists `findings`, in turn, dispatch a fresh-context
+  subagent to run `address-findings` with that `repo`, `checkout=<worktree>`, `checks` set to the
+  repo's single-test command, `standards` and `adrs` as in build.md step 3, `issue`, `decisions`,
+  `ledger` as a file (`<run>/review-change-<n-1>.md` for the first repo, the previous repo's output
+  after) and `output=<run>/<repo>/address-findings-<n>.md`. It returns only its result line, the commit
+  SHAs and the addressed ledger path; the caller reads no diff. Copy the last output to
   `<run>/address-findings-<n>.md` and check it with
   `node <review-change dir>/scripts/ledger.mjs check --before <run>/review-change-<n-1>.md --after <run>/address-findings-<n>.md --by implementer`.
 - **Failed checks.** For each repo whose entry lists `checks`, rerun its `build-issue` (build.md step 3)
