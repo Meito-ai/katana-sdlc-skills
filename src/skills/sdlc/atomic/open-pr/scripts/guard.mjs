@@ -144,6 +144,8 @@ function check({ pr: url, 'expected-head': expected, deadline, settle = '10', ch
   if (!run('git', ['merge-base', '--is-ancestor', expected, 'HEAD'], cwd).ok) {
     withhold(`HEAD ${head.out} does not build on ${expected}`);
   }
+  // The wait or the reads may have run past the deadline: confirm the time left last.
+  if (Date.now() >= until) withhold(`deadline ${deadline} has passed`);
   return { host: pr.host, url, branch: live.branch, head: live.head, draft: live.draft };
 }
 

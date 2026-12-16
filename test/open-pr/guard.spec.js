@@ -184,6 +184,15 @@ describe('the refresh guard', () => {
     assert.equal(calls.length, 3);
   });
 
+  test('withholds when the deadline passes while waiting for the host, even if it then catches up', () => {
+    const c = checkout();
+    const old = 'e'.repeat(40);
+    const deadline = new Date(Date.now() + 2000).toISOString();
+    const { status, err } = guard(c, { prs: { [GH_URL]: [ghPr(old), ghPr(old), ghPr(c.head)] }, args: ['--pr', GH_URL, '--expected-head', c.head, '--deadline', deadline, '--settle', '10'] });
+    assert.equal(status, 1);
+    assert.equal(err, `refresh withheld: deadline ${deadline} has passed`);
+  });
+
   test('withholds at once, without waiting, when the PR is closed while catching up', () => {
     const c = checkout();
     const old = 'e'.repeat(40);
