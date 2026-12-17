@@ -420,7 +420,7 @@ export const JOURNEY_SCENARIOS = [
     category: 'journey',
     smoke: false,
     upstreamDependencies: ['mattpocock/skills'],
-    timeoutMs: 600_000,
+    timeoutMs: 900_000,
     dependencies: [
       'src/skills/sdlc/atomic/build-issue',
       'src/skills/sdlc/atomic/check-change',

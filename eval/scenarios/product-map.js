@@ -89,6 +89,8 @@ const maintainScenario = ({ id, description, change, inputs, verify }) => ({
   risk: 'high',
   kind: 'atomic',
   category: 'verification',
+  // A full live pass through verify-behavior, and a second one on the repair candidate: past 180 s.
+  timeoutMs: 600_000,
   smoke: false,
   dependencies: dependencies(['maintain-verification-map', 'verify-behavior']),
   description,
