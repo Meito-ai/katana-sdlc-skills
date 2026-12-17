@@ -70,7 +70,10 @@ Read `<pack.path>/README.md` and the feature files needed for the criteria and `
    [Independent expectations](#3-independent-expectations). Add each case
    as a row named `Feature: <feature-id>/<case-id>` (with no AC ID) in the same `## Evidence` table,
    with `<selection reason> · <observed outcome> · \`<artifact>\` · commit <head>` in `Where` (or
-   `<selection reason> · <gap reason> · commit <head>` on `gap`). A shared artifact may support both
+   `<selection reason> · <gap reason> · commit <head>` on `gap`). The selection reason names what
+   selected the feature, by path or name: the touched file (`src/seed.mjs changed`), entry point,
+   dependency, changed expectation or widening; a category such as `shared seed changed` alone does
+   not say which. A shared artifact may support both
    a criterion row and a regression row when it demonstrates each assertion.
 4. **Teardown**: always stop only processes started by this run, remove only temporary data and
    profiles created by this run, and confirm every cited artifact remains readable outside the
