@@ -291,12 +291,12 @@
         "arrows": ["M234 86 H275", "M498 86 H539", "M651 124 V151", "M540 190 H499", "M276 190 H235", "M651 48 V41 H387 V47"],
         "notes": [
           [18, 272, "needs-tech-design → stop and suggest tech-design, then rerun slice-spec."],
-          [18, 300, "Reuse notes from intake or build-up-spec. Direct entry surveys as needed."],
-          [18, 328, "Revise until approved. Publish without another preview."],
+          [18, 300, "Ask once for optional max new tickets and granularity before drafting."],
+          [18, 328, "Revise until approved (resolve infeasible caps). Publish without preview."],
           [18, 364, "needs-ui-design allows slicing. Tag only tickets that touch the UI."],
-          [18, 392, "Open choices or placeholders → needs-info. Tasks inherit priority."],
-          [18, 420, "Report the unblocked tickets and move the epic to ready after publishing."],
-          [18, 460, "If the tracker is unreachable, return tickets as pasteable text."]
+          [18, 392, "Order by dependencies then WSJF (unscored/ties keep approved order)."],
+          [18, 420, "Prefix n/N ·, place in column (or report fallback), refresh Execution plan."],
+          [18, 460, "Pause on cycles; on partial stop, report progress and reconcile on rerun."]
         ]
       },
       {

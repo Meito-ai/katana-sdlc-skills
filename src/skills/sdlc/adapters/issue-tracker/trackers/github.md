@@ -89,6 +89,10 @@ joins with `gh project item-add <number> --owner <owner> --url <url> --format js
 item id; an issue from any other repo moves only when already on that Project. Set via `gh project
 item-edit --id <item> --project-id <project> --field-id <field> --single-select-option-id <option>`,
 which changes only the Project field and preserves all issue labels. `gh project item-edit` exposes no
-conditional guard; read the item's field back via `gh project item-list` to verify the option holds and
-report any observed conflict. `Board:` missing, an item not on the board, or a missing field, option,
-mapping or `project` scope leaves state unchanged and reports it.
+conditional guard; read the item's field back via `gh project item-list` to verify the option holds and report any observed conflict. For ordered
+column placement within a status column, position each batch item via `gh api graphql`
+`updateProjectV2ItemPosition` (`projectId`, `itemId`, `afterId`: `null` for the first item, previous
+item id for each subsequent item); if `Board:` is unset, the mutation is unavailable or it fails, keep
+the moved items and report placement unavailable/failed for the numbering fallback. `Board:` missing, an
+item not on the board, or a missing field, option, mapping or `project` scope leaves state unchanged and
+reports it.
