@@ -489,11 +489,19 @@ function needVerification(member, reason, now) {
 
 /**
  * Takes up `head` as the PR's new starting point on an explicit request: the evidence of the former head no
- * longer counts, the findings are assessed again, and a repair kept local is set aside, never replayed.
+ * longer counts, the findings are assessed again, and a repair kept local is set aside, never replayed. The
+ * run's own push still `pending` an outcome is superseded by that head: its commit is set aside the same
+ * way, and observation no longer reconciles it.
  */
-function adopt(member, head, reason, now) {
+function adopt(member, head, reason, now, pending = null) {
   member.adopted = { from: member.verified ?? member.expected, to: head, at: iso(now) };
-  member.preserved = member.localRepair ?? member.preserved ?? null;
+  const unsettled = pending ? { head: pending.to, checkout: member.checkout, cycle: pending.cycle } : null;
+  member.preserved = member.localRepair ?? unsettled ?? member.preserved ?? null;
+  if (pending) {
+    Object.assign(pending, {
+      state: 'superseded', reason: `outcome unknown: the host moved to ${head}, taken up on request; recover.mjs inspect shows whether it holds ${pending.to}`, reconciledAt: iso(now),
+    });
+  }
   Object.assign(member, {
     status: 'watching', expected: head, verdict: null, findings: [], reason: null, need: null, restore: null,
     declined: null, localRepair: null, evidence: [], refresh: null,
@@ -520,8 +528,9 @@ function adoptHeads(record, members, now) {
     const member = given.url && record.members.find((known) => known.url === given.url);
     const head = given.verified;
     if (!member || !['watching', 'blocked', 'paused'].includes(member.status) || head === member.expected) continue;
-    if (unsettledWrite(record, member.url)?.to === head) continue;
-    adopt(member, head, `head moved from ${member.expected} to ${head}; taken up on request`, now);
+    const pending = unsettledWrite(record, member.url);
+    if (pending?.to === head) continue;
+    adopt(member, head, `head moved from ${member.expected} to ${head}; taken up on request`, now, pending);
     const dependents = [];
     for (const other of record.members) {
       const rest = other !== member && other.dependsOn.find((entry) => entry.url === member.url);
@@ -587,7 +596,7 @@ function carryOver(record, previous, prior, now) {
     member.preserved = before.preserved ?? null;
     member.verified = before.verified ?? null;
     member.expected = before.expected ?? head;
-    adopt(member, head, `head moved from ${before.verified ?? before.expected} to ${head} after run ${previous.number}`, now);
+    adopt(member, head, `head moved from ${before.verified ?? before.expected} to ${head} after run ${previous.number}`, now, write);
     taken.push(member);
   }
   // A result verified with a sibling at a revision the host no longer holds is verified again with it.

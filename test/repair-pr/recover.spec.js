@@ -597,6 +597,16 @@ describe('verifying and adopting heads keep the run safe', () => {
     });
   }
 
+  test('taking up a head settles the run\'s earlier unsettled push, so observation stops reporting it', (t) => {
+    const run = inFlight(t);
+    const moved = observe(run, 5, [{ url: SHOP, head: OUTSIDE, verdict: 'stopped', reason: 'head moved' }]);
+    assert.deepEqual(moved.reconciled.map((entry) => entry.outcome), ['unexplained']);
+    const taken = monitor('start', run, { now: at(6), input: request({ [SHOP]: OUTSIDE }), args: ['--origin', 'explicit'] });
+    assert.equal(member(taken.json, SHOP).preserved.head, SHOP_FIX, 'its commit is set aside, not replayed');
+    for (const minute of [7, 8]) assert.equal(observe(run, minute, [{ url: SHOP, head: OUTSIDE, verdict: 'clean' }]).reconciled, undefined);
+    const report = monitor('handoff', run, { now: at(8.5) }).json;
+    assert.ok(!member(report, SHOP).risks.some((risk) => /reconcile with the host/.test(risk)), JSON.stringify(member(report, SHOP).risks));
+  });
 });
 
 // ---------------------------------------------------------------------------------------------------------
