@@ -280,5 +280,47 @@ describe('MEI-334 AC7-AC9: attempt budget recovery across retries and replacemen
       run('node', [CLI, 'attempts', '--ledger', ledgerPath, '--history', historyPath, '--cycle', '1']),
       (e) => e.code === 1 && /Attempt 4|1\.\.3|exceeds/i.test(e.stderr),
     );
+
+    // Corrupt attempt heading inside ## Attempts must also fail rather than inferring unused budget
+    await writeFile(historyPath, '## Attempts\n\n### Bad Heading\n- IDs: F1\n', 'utf8');
+    await assert.rejects(
+      run('node', [CLI, 'attempts', '--ledger', ledgerPath, '--history', historyPath, '--cycle', '1']),
+      (e) => e.code === 1 && /malformed attempt heading/i.test(e.stderr),
+    );
+  });
+
+  test('review fixes: supports inline history, transitive recurrence chains (F1->F2->F3), scope-conflict without prior attempts, and passing attempt without forcing materially different', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'address-chain-'));
+    const ledgerPath = join(dir, 'ledger.md');
+    await writeFile(ledgerPath, renderLedger([
+      finding('F3', { summary: 'Third hop variant', evidence: 'Still fails check.' }),
+      finding('F8', { summary: 'Signature freeze', evidence: 'Conflicts with frozen API signature.' }),
+    ]));
+    const inlineHistory = [
+      '# Review attempts', '',
+      '## Attempts', '',
+      '### Cycle 3 · Attempt 1 · Stable key rule',
+      '- IDs: F1', '- Owners: shop-web', '- Approach: fix web key', '- Result: passed', '- Check: npm test (pass)', '- Commit: 1234567', '- Evidence: passed in shop-web', '',
+      '## Reassessment cycle 2',
+      '- Status: recurrence', '',
+      '### Recurrence · Stable key rule',
+      '- Prior: F1', '- Current: F2', '',
+      '## Reassessment cycle 3',
+      '- Status: recurrence', '',
+      '### Recurrence · Stable key rule',
+      '- Prior: F2', '- Current: F3', '',
+      '## Reassessment cycle 3',
+      '- Status: scope-conflict',
+      '- Class: frozen API signature',
+      '- Conflict: breaks ADR-002',
+      '- Evidence: incompatible', '',
+    ].join('\n');
+
+    const res = await run('node', [CLI, 'attempts', '--ledger', ledgerPath, '--history', inlineHistory, '--cycle', '3']);
+    const data = JSON.parse(res.stdout);
+    assert.equal(data.findings.F3.used, 1, 'F3 inherits F1 attempt transitively via F1->F2->F3');
+    assert.equal(data.findings.F3.remaining, 2);
+    assert.equal(data.findings.F3.requiresMateriallyDifferent, false, 'passing attempt in another repo does not force a materially different approach');
+    assert.equal(data.findings.F8.scopeConflict, true, 'scope-conflict reassessment without prior attempts is detected via class matching');
   });
 });

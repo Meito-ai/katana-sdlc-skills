@@ -100,6 +100,7 @@ function parseVerificationReport(markdown) {
   const unattributed = [];
   const participants = {};
   const commit = /^Commit:[ \t]*(\S+)/m.exec(text)?.[1] ?? null;
+  const handoff = /^Handoff:[ \t]*(\S+)/m.exec(text)?.[1] ?? null;
 
   const checksSection = sections.find((s) => s.startsWith('Checks\n'));
   if (checksSection) {
@@ -114,10 +115,10 @@ function parseVerificationReport(markdown) {
       failures.push(failure);
       ownerOf(owners, row[1]).checks.push(failure);
     }
-    const handoff = /^Handoff checks:[ \t]*(.+?)[ \t]*$/m.exec(body)?.[1];
-    if (handoff && handoff !== 'pass') {
-      failures.push(`handoff checks: ${handoff}`);
-      unattributed.push(`handoff checks: ${handoff}`);
+    const handoffChecks = /^Handoff checks:[ \t]*(.+?)[ \t]*$/m.exec(body)?.[1];
+    if (handoffChecks && handoffChecks !== 'pass') {
+      failures.push(`handoff checks: ${handoffChecks}`);
+      unattributed.push(`handoff checks: ${handoffChecks}`);
     }
     const dirty = /^Checks left changes:[ \t]*(.+)$/m.exec(body);
     if (dirty && dirty[1].trim() !== 'none') {
@@ -163,7 +164,7 @@ function parseVerificationReport(markdown) {
     }
   }
 
-  return { commit, participants, failures, gaps, owners, unattributed };
+  return { commit, handoff, participants, failures, gaps, owners, unattributed };
 }
 
 /** Parses every finding block of a review ledger, refusing preliminary ledgers. */
@@ -294,7 +295,8 @@ function parseStructuredFields(lines) {
   return fields;
 }
 
-const normalizeClass = (value) => String(value ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+// Kept identical to address.mjs normalizeClass so both tools agree on class identity.
+const normalizeClass = (value) => String(value ?? '').toLowerCase().replace(/[^a-z0-9._-]+/g, ' ').trim();
 
 /** Extracts recorded attempt entries from `## Attempts` in attempts.md. */
 function parseAttemptsHistory(markdown) {
@@ -303,10 +305,14 @@ function parseAttemptsHistory(markdown) {
     if (sec.heading !== 'Attempts') continue;
     let current = null;
     for (const line of sec.lines) {
-      const h3 = /^### Cycle (\d+)\s*[·|-]\s*Attempt (\d+)\s*[·|-]\s*(.+)$/.exec(line.trim());
-      if (h3) {
-        current = { cycle: Number(h3[1]), attempt: Number(h3[2]), className: h3[3].trim(), fields: new Map() };
-        attempts.push(current);
+      if (line.startsWith('### ')) {
+        const h3 = /^### Cycle (\d+)\s*[·|-]\s*Attempt (\d+)\s*[·|-]\s*(.+)$/.exec(line.trim());
+        if (h3) {
+          current = { cycle: Number(h3[1]), attempt: Number(h3[2]), className: h3[3].trim(), fields: new Map() };
+          attempts.push(current);
+        } else {
+          current = null;
+        }
       } else if (current) {
         const field = /^- ([^:]+):(.*)$/.exec(line);
         if (field) current.fields.set(field[1].trim(), field[2].trim());
@@ -314,6 +320,31 @@ function parseAttemptsHistory(markdown) {
     }
   }
   return attempts;
+}
+
+/** Returns any terminal `scope-conflict` recorded in `<run>/attempts.md` (either reassessment or attempt). */
+function activeScopeConflicts(run) {
+  const historyPath = join(run, 'attempts.md');
+  if (!existsSync(historyPath)) return [];
+  const markdown = readFileSync(historyPath, 'utf8');
+  const conflicts = [];
+  for (const sec of splitH2Sections(markdown)) {
+    if (/^Reassessment cycle \d+$/.test(sec.heading)) {
+      const fields = parseStructuredFields(sec.lines);
+      if ((fields.get('Status')?.value ?? '').toLowerCase() === 'scope-conflict') {
+        const cls = fields.get('Class')?.value ?? sec.heading;
+        const detail = fields.get('Conflict')?.value ?? 'no viable correction fits approved scope';
+        conflicts.push(`scope-conflict (${cls}): ${detail}`);
+      }
+    }
+  }
+  for (const a of parseAttemptsHistory(markdown)) {
+    if ((a.fields.get('Result') ?? '').toLowerCase() === 'scope-conflict') {
+      const detail = a.fields.get('Evidence') || 'no viable correction fits approved scope';
+      conflicts.push(`scope-conflict (${a.className}): ${detail}`);
+    }
+  }
+  return conflicts;
 }
 
 function parseIdList(raw) {
@@ -425,88 +456,43 @@ function parseOriginsField(field, errors) {
   return origins;
 }
 
-/** Validates round `<round>` record in `attempts.md` against pins, verification, ledger and coverage before writing the completion marker. */
-function validateRoundCompletion(run, round, pinned, options) {
-  const historyPath = options.history ?? join(run, 'attempts.md');
-  if (!existsSync(historyPath)) {
-    throw new Error(`cannot complete round ${round}: missing attempt history at ${historyPath}`);
-  }
-  const historyText = readFileSync(historyPath, 'utf8');
-  const roundSections = splitH2Sections(historyText).filter((s) => s.heading === `Round ${round}`);
-  if (roundSections.length === 0) {
-    throw new Error(`cannot complete round ${round}: missing "## Round ${round}" record in ${historyPath}`);
-  }
-  if (roundSections.length > 1) {
-    throw new Error(`cannot complete round ${round}: duplicate "## Round ${round}" record in ${historyPath}`);
-  }
-
-  const fields = parseStructuredFields(roundSections[0].lines);
-  const errors = [];
-
-  // 1. Schedule and worker limit
-  const schedule = fields.get('Schedule')?.value ?? '';
-  if (!SCHEDULES.includes(schedule)) {
-    errors.push(`Schedule must be one of ${SCHEDULES.join(', ')} (got "${schedule}")`);
-  }
-  const workerLimitRaw = fields.get('Worker limit')?.value ?? '';
-  const workerLimit = /^\d+$/.test(workerLimitRaw) ? Number(workerLimitRaw) : NaN;
-  if (!Number.isInteger(workerLimit) || workerLimit < 1) {
-    errors.push(`Worker limit must be a positive integer (got "${workerLimitRaw}")`);
-  } else if (schedule === 'overlapped' && workerLimit < 2) {
-    errors.push(`overlapped schedule requires worker limit >= 2 (got ${workerLimit})`);
-  }
-
-  // 2. Reviewed commits match CLI pins
-  const recordedPinsRaw = fields.get('Reviewed commits')?.value ?? '';
-  try {
-    const recordedPins = parsePinList(recordedPinsRaw, `round ${round} Reviewed commits`);
-    if (!pinsEqual(recordedPins, pinned)) {
-      errors.push(`Reviewed commits in attempts.md (${recordedPinsRaw}) do not match completed pin(s)`);
+/** Verifies that `verification` matches `pinned` commits (single-repo `Commit:` or multi-repo `## Participants`). */
+function reconcileVerificationPins(verification, pinned, reviewSkipped, errors) {
+  if (pinned.commit) {
+    if (!verification.commit || verification.commit.toLowerCase() !== pinned.commit.toLowerCase()) {
+      errors.push(`verification report commit (${verification.commit ?? 'none'}) does not match pinned commit ${pinned.commit}`);
     }
-  } catch (err) {
-    errors.push(err.message);
+    return;
   }
-
-  // 3. Stage dispatch/return times
-  const stages = {};
-  for (const stage of STAGES) {
-    stages[stage] = parseStageEntry(stage, fields.get(stage), errors);
+  const partKeys = Object.keys(verification.participants);
+  if (partKeys.length === 0) {
+    // Allow a single-repo checks report only on failure-before-review when its Commit matches one pinned repo head.
+    const matchesOneRepo = reviewSkipped && verification.commit
+      && Object.values(pinned.commits).some((sha) => sha.toLowerCase() === verification.commit.toLowerCase());
+    if (!matchesOneRepo) {
+      errors.push('multi-repo verification report missing ## Participants pins');
+    }
+    return;
   }
-
-  // 4. Verification report reconciliation
-  if (!options.verification) {
-    errors.push('missing --verification report for round completion');
-  } else if (!existsSync(options.verification)) {
-    errors.push(`verification report not found: ${options.verification}`);
-  }
-  const verification = options.verification && existsSync(options.verification)
-    ? parseVerificationReport(readFileSync(options.verification, 'utf8'))
-    : null;
-
-  if (verification) {
-    if (pinned.commit) {
-      if (!verification.commit || verification.commit.toLowerCase() !== pinned.commit.toLowerCase()) {
-        errors.push(`verification report commit (${verification.commit ?? 'none'}) does not match pinned commit ${pinned.commit}`);
-      }
-    } else if (pinned.commits) {
-      const partKeys = Object.keys(verification.participants);
-      if (partKeys.length > 0) {
-        for (const [repo, sha] of Object.entries(pinned.commits)) {
-          const part = verification.participants[repo];
-          if (!part) {
-            errors.push(`verification report missing participant pin for ${repo}`);
-          } else if (part.revision.toLowerCase() !== sha.toLowerCase()) {
-            errors.push(`verification report ${repo} revision (${part.revision}) does not match pinned head ${sha}`);
-          }
-        }
-      }
+  for (const [repo, sha] of Object.entries(pinned.commits)) {
+    const part = verification.participants[repo];
+    if (!part) {
+      errors.push(`verification report missing participant pin for ${repo}`);
+    } else if (part.revision.toLowerCase() !== sha.toLowerCase()) {
+      errors.push(`verification report ${repo} revision (${part.revision}) does not match pinned head ${sha}`);
     }
   }
+}
 
-  // 5. Ledger reconciliation (or valid failure-before-review without ledger)
+/** Reconciles ledger IDs, closure transitions and new finding origins against the round record. */
+function reconcileLedger(round, pinned, fields, stages, verification, options, errors) {
   const reviewSkipped = stages.Review?.kind === 'skipped';
-  const closedRecorded = parseIdList(fields.get('Closed IDs')?.value);
-  const remainingRecorded = parseIdList(fields.get('Remaining IDs')?.value);
+  const closedField = fields.get('Closed IDs');
+  const remainingField = fields.get('Remaining IDs');
+  if (!closedField || !closedField.value) errors.push('missing Closed IDs');
+  if (!remainingField || !remainingField.value) errors.push('missing Remaining IDs');
+  const closedRecorded = parseIdList(closedField?.value);
+  const remainingRecorded = parseIdList(remainingField?.value);
   const origins = parseOriginsField(fields.get('New finding origins'), errors);
 
   if (!options.ledger) {
@@ -526,133 +512,154 @@ function validateRoundCompletion(run, round, pinned, options) {
         errors.push('New finding origins must be none when review was skipped');
       }
     }
-  } else {
-    if (reviewSkipped) {
-      errors.push('Review stage is marked skipped even though --ledger was provided');
-    }
-    if (!existsSync(options.ledger)) {
-      errors.push(`ledger not found: ${options.ledger}`);
+    return null;
+  }
+
+  if (reviewSkipped) {
+    errors.push('Review stage is marked skipped even though --ledger was provided');
+  }
+  if (!existsSync(options.ledger)) {
+    errors.push(`ledger not found: ${options.ledger}`);
+    return null;
+  }
+
+  let current = null;
+  try {
+    current = parseLedgerFindings(readFileSync(options.ledger, 'utf8'));
+  } catch (err) {
+    errors.push(`ledger error: ${err.message}`);
+    return null;
+  }
+
+  let prior = null;
+  if (options['prior-ledger']) {
+    if (!existsSync(options['prior-ledger'])) {
+      errors.push(`prior ledger not found: ${options['prior-ledger']}`);
     } else {
-      let current;
       try {
-        current = parseLedgerFindings(readFileSync(options.ledger, 'utf8'));
+        prior = parseLedgerFindings(readFileSync(options['prior-ledger'], 'utf8'));
       } catch (err) {
-        errors.push(`ledger error: ${err.message}`);
-      }
-      let prior = null;
-      if (options['prior-ledger']) {
-        if (!existsSync(options['prior-ledger'])) {
-          errors.push(`prior ledger not found: ${options['prior-ledger']}`);
-        } else {
-          try {
-            prior = parseLedgerFindings(readFileSync(options['prior-ledger'], 'utf8'));
-          } catch (err) {
-            errors.push(`prior ledger error: ${err.message}`);
-          }
-        }
-      }
-
-      if (current) {
-        if (round > 0 && !prior && current.findings.some((f) => f.verdict === 'closed' || (f.round ?? 1) > 1)) {
-          errors.push(`missing --prior-ledger for re-review round ${round}`);
-        }
-
-        // Reconcile Closed IDs
-        let expectedClosed;
-        if (prior) {
-          const priorOpen = new Set(prior.findings.filter((f) => f.verdict === 'open').map((f) => f.id));
-          expectedClosed = current.findings.filter((f) => f.verdict === 'closed' && priorOpen.has(f.id)).map((f) => f.id).sort();
-        } else {
-          expectedClosed = current.findings.filter((f) => f.verdict === 'closed').map((f) => f.id).sort();
-        }
-        const actualClosed = [...closedRecorded].sort();
-        if (actualClosed.join(',') !== expectedClosed.join(',')) {
-          errors.push(`Closed IDs (${actualClosed.join(', ') || 'none'}) do not match ledger (${expectedClosed.join(', ') || 'none'})`);
-        }
-
-        // Reconcile Remaining IDs
-        const expectedRemaining = current.findings.filter((f) => f.verdict === 'open').map((f) => f.id).sort();
-        const actualRemaining = [...remainingRecorded].sort();
-        if (actualRemaining.join(',') !== expectedRemaining.join(',')) {
-          errors.push(`Remaining IDs (${actualRemaining.join(', ') || 'none'}) do not match open findings (${expectedRemaining.join(', ') || 'none'})`);
-        }
-
-        // Reconcile New finding origins
-        const priorIds = new Set((prior?.findings ?? []).map((f) => f.id));
-        const closedPool = new Set([
-          ...(prior?.findings ?? []).filter((f) => f.verdict === 'closed').map((f) => f.id),
-          ...current.findings.filter((f) => f.verdict === 'closed').map((f) => f.id),
-        ]);
-        const newIds = current.findings.filter((f) => !priorIds.has(f.id)).map((f) => f.id).sort();
-        const originIds = [...origins.keys()].sort();
-        if (originIds.join(',') !== newIds.join(',')) {
-          errors.push(`New finding origins (${originIds.join(', ') || 'none'}) do not match new findings (${newIds.join(', ') || 'none'})`);
-        }
-        const isInitialDiscovery = round === 0 || !prior;
-        for (const [id, { origin, evidence }] of origins.entries()) {
-          const finding = current.findings.find((f) => f.id === id);
-          if (pinned.commits && finding?.repo && finding.revision) {
-            const expectedRev = pinned.commits[finding.repo];
-            if (expectedRev && finding.revision.toLowerCase() !== expectedRev.toLowerCase()) {
-              errors.push(`New finding ${id} revision (${finding.revision}) does not match pinned ${finding.repo} head ${expectedRev}`);
-            }
-          }
-          if (isInitialDiscovery) {
-            if (origin !== 'initial') {
-              errors.push(`New finding ${id} in initial review must have origin "initial" (got "${origin}")`);
-            }
-          } else {
-            if (origin === 'initial') {
-              errors.push(`New finding ${id} in cycle ${round} cannot use origin "initial"; use ${LATER_ORIGINS.join(', ')}`);
-            } else if (!LATER_ORIGINS.includes(origin)) {
-              errors.push(`New finding ${id} has invalid origin "${origin}" (expected ${LATER_ORIGINS.join(', ')})`);
-            }
-            if (origin === 'regression-of-closed-finding') {
-              const cited = [...evidence.matchAll(/\b(F\d+)\b/g)].map((m) => m[1]);
-              if (cited.length === 0 || !cited.some((cid) => closedPool.has(cid))) {
-                errors.push(`New finding ${id} (regression-of-closed-finding) must cite a closed finding ID in evidence (got "${evidence}")`);
-              }
-            }
-          }
-        }
+        errors.push(`prior ledger error: ${err.message}`);
       }
     }
   }
 
-  // 6. Coverage validator dispatch reconciliation
-  if (options.coverage) {
-    if (!existsSync(options.coverage)) {
-      errors.push(`coverage report not found: ${options.coverage}`);
-    } else {
-      const cov = parseCoverageReport(options.coverage);
-      if (pinned.commit && cov.commit && cov.commit.toLowerCase() !== pinned.commit.toLowerCase()) {
-        errors.push(`coverage report commit (${cov.commit}) does not match pinned commit ${pinned.commit}`);
+  if (round > 0 && !prior && current.findings.some((f) => f.verdict === 'closed' || (f.round ?? 1) > 1)) {
+    errors.push(`missing --prior-ledger for re-review round ${round}`);
+  }
+
+  const expectedClosed = prior
+    ? (() => {
+        const priorOpen = new Set(prior.findings.filter((f) => f.verdict === 'open').map((f) => f.id));
+        return current.findings.filter((f) => f.verdict === 'closed' && priorOpen.has(f.id)).map((f) => f.id).sort();
+      })()
+    : current.findings.filter((f) => f.verdict === 'closed').map((f) => f.id).sort();
+
+  const actualClosed = [...closedRecorded].sort();
+  if (closedField?.value && actualClosed.join(',') !== expectedClosed.join(',')) {
+    errors.push(`Closed IDs (${actualClosed.join(', ') || 'none'}) do not match ledger (${expectedClosed.join(', ') || 'none'})`);
+  }
+
+  const expectedRemaining = current.findings.filter((f) => f.verdict === 'open').map((f) => f.id).sort();
+  const actualRemaining = [...remainingRecorded].sort();
+  if (remainingField?.value && actualRemaining.join(',') !== expectedRemaining.join(',')) {
+    errors.push(`Remaining IDs (${actualRemaining.join(', ') || 'none'}) do not match open findings (${expectedRemaining.join(', ') || 'none'})`);
+  }
+
+  const priorIds = new Set((prior?.findings ?? []).map((f) => f.id));
+  const closedPool = new Set([
+    ...(prior?.findings ?? []).filter((f) => f.verdict === 'closed').map((f) => f.id),
+    ...current.findings.filter((f) => f.verdict === 'closed').map((f) => f.id),
+  ]);
+  const newIds = current.findings.filter((f) => !priorIds.has(f.id)).map((f) => f.id).sort();
+  const originIds = [...origins.keys()].sort();
+  if (originIds.join(',') !== newIds.join(',')) {
+    errors.push(`New finding origins (${originIds.join(', ') || 'none'}) do not match new findings (${newIds.join(', ') || 'none'})`);
+  }
+
+  const isInitialDiscovery = round === 0 || !prior;
+  for (const [id, { origin, evidence }] of origins.entries()) {
+    const finding = current.findings.find((f) => f.id === id);
+    if (pinned.commits && finding?.repo && finding.revision) {
+      const expectedRev = pinned.commits[finding.repo];
+      if (expectedRev && finding.revision.toLowerCase() !== expectedRev.toLowerCase()) {
+        errors.push(`New finding ${id} revision (${finding.revision}) does not match pinned ${finding.repo} head ${expectedRev}`);
       }
-      if (cov.validatorDispatches !== null && stages.Validation && stages.Validation.kind !== 'unavailable') {
-        const expected = schedule === 'overlapped' && cov.preliminaryValidatorDispatches !== null
-          ? cov.validatorDispatches + cov.preliminaryValidatorDispatches
-          : cov.validatorDispatches;
-        if (stages.Validation.count !== expected) {
-          errors.push(`Validation validator dispatches (${stages.Validation.count}) do not match coverage report (${expected})`);
-        }
+    }
+    if (isInitialDiscovery) {
+      if (origin !== 'initial') {
+        errors.push(`New finding ${id} in initial review must have origin "initial" (got "${origin}")`);
+      }
+    } else if (origin === 'initial') {
+      errors.push(`New finding ${id} in cycle ${round} cannot use origin "initial"; use ${LATER_ORIGINS.join(', ')}`);
+    } else if (!LATER_ORIGINS.includes(origin)) {
+      errors.push(`New finding ${id} has invalid origin "${origin}" (expected ${LATER_ORIGINS.join(', ')})`);
+    } else if (origin === 'regression-of-closed-finding') {
+      const cited = [...evidence.matchAll(/\b(F\d+)\b/g)].map((m) => m[1]);
+      if (cited.length === 0 || !cited.some((cid) => closedPool.has(cid))) {
+        errors.push(`New finding ${id} (regression-of-closed-finding) must cite a closed finding ID in evidence (got "${evidence}")`);
       }
     }
   }
 
-  // 7. Attempts, Recurrences, Duration, Tokens, Outcome
+  return current;
+}
+
+/** Reconciles coverage commit pin and validator dispatch count. */
+function reconcileCoverage(pinned, schedule, stages, options, errors) {
+  if (!options.coverage) return null;
+  if (!existsSync(options.coverage)) {
+    errors.push(`coverage report not found: ${options.coverage}`);
+    return null;
+  }
+  const cov = parseCoverageReport(options.coverage);
+  if (pinned.commit && cov.commit && cov.commit.toLowerCase() !== pinned.commit.toLowerCase()) {
+    errors.push(`coverage report commit (${cov.commit}) does not match pinned commit ${pinned.commit}`);
+  }
+  if (cov.validatorDispatches !== null && stages.Validation && stages.Validation.kind !== 'unavailable') {
+    const expected = schedule === 'overlapped' && cov.preliminaryValidatorDispatches !== null
+      ? cov.validatorDispatches + cov.preliminaryValidatorDispatches
+      : cov.validatorDispatches;
+    if (stages.Validation.count !== expected) {
+      errors.push(`Validation validator dispatches (${stages.Validation.count}) do not match coverage report (${expected})`);
+    }
+  }
+  return cov;
+}
+
+/** Reconciles Attempts, Recurrences, Duration, Tokens and Outcome against recorded evidence. */
+function reconcileSummary(round, fields, historyText, stages, verification, currentLedger, coverage, errors) {
   const attemptsRaw = fields.get('Attempts')?.value ?? '';
   if (!/^\d+$/.test(attemptsRaw)) {
     errors.push(`Attempts must be a non-negative integer (got "${attemptsRaw}")`);
   } else {
+    const hasAttemptsSection = splitH2Sections(historyText).some((s) => s.heading === 'Attempts');
     const recordedAttempts = parseAttemptsHistory(historyText).filter((a) => a.cycle === round);
-    if (recordedAttempts.length > 0 && Number(attemptsRaw) !== recordedAttempts.length) {
+    const recordedCount = Number(attemptsRaw);
+    if ((hasAttemptsSection || recordedCount > 0) && recordedCount !== recordedAttempts.length) {
       errors.push(`Attempts (${attemptsRaw}) disagrees with ${recordedAttempts.length} recorded attempt(s) for cycle ${round}`);
     }
   }
 
   const recurrencesRaw = fields.get('Recurrences')?.value ?? '';
-  if (!/^(?:none|\d+(?:\s*\(.+\))?)$/i.test(recurrencesRaw)) {
+  const recMatch = /^(?:(none)|(\d+)(?:\s*\(.+\))?)$/i.exec(recurrencesRaw);
+  if (!recMatch) {
     errors.push(`Recurrences must be "none" or a non-negative integer (got "${recurrencesRaw}")`);
+  } else {
+    const recCount = recMatch[1] ? 0 : Number(recMatch[2]);
+    const reassessSec = splitH2Sections(historyText).find((s) => s.heading === `Reassessment cycle ${round}`);
+    if (reassessSec) {
+      const rFields = parseStructuredFields(reassessSec.lines);
+      const rStatus = (rFields.get('Status')?.value ?? '').toLowerCase();
+      const expectedRec = rStatus === 'no-recurrence'
+        ? 0
+        : rStatus === 'scope-conflict'
+          ? 1
+          : reassessSec.lines.filter((l) => /^### Recurrence\s*[·|-]\s*/.test(l.trim())).length;
+      if (recCount !== expectedRec) {
+        errors.push(`Recurrences (${recCount}) disagrees with Reassessment cycle ${round} (${expectedRec})`);
+      }
+    }
   }
 
   const durationRaw = fields.get('Duration')?.value ?? '';
@@ -669,7 +676,92 @@ function validateRoundCompletion(run, round, pinned, options) {
   const outcomeRaw = fields.get('Outcome')?.value ?? '';
   if (!VALID_OUTCOMES.includes(outcomeRaw)) {
     errors.push(`Outcome must be one of ${VALID_OUTCOMES.join(', ')} (got "${outcomeRaw}")`);
+    return;
   }
+
+  const reviewSkipped = stages.Review?.kind === 'skipped';
+  if (reviewSkipped) {
+    if (!['failed-before-review', 'incomplete', 'stop-before-publish'].includes(outcomeRaw)) {
+      errors.push(`Outcome "${outcomeRaw}" is inconsistent with skipped review before failure`);
+    }
+    return;
+  }
+
+  if (verification && currentLedger) {
+    const hasFailure = verification.failures.length > 0
+      || (coverage?.failures.length ?? 0) > 0
+      || currentLedger.outcome !== 'accepted';
+    if (hasFailure && ['open-pr', 'accepted'].includes(outcomeRaw)) {
+      errors.push(`Outcome "${outcomeRaw}" disagrees with failing verification or non-accepted ledger (${currentLedger.outcome})`);
+    } else if (!hasFailure && !['open-pr', 'accepted'].includes(outcomeRaw)) {
+      errors.push(`Outcome "${outcomeRaw}" disagrees with passing verification and accepted ledger`);
+    }
+  }
+}
+
+/** Validates round `<round>` record in `attempts.md` against pins, verification, ledger and coverage before writing the completion marker. */
+function validateRoundCompletion(run, round, pinned, options) {
+  const historyPath = options.history ?? join(run, 'attempts.md');
+  if (!existsSync(historyPath)) {
+    throw new Error(`cannot complete round ${round}: missing attempt history at ${historyPath}`);
+  }
+  const historyText = readFileSync(historyPath, 'utf8');
+  const roundSections = splitH2Sections(historyText).filter((s) => s.heading === `Round ${round}`);
+  if (roundSections.length === 0) {
+    throw new Error(`cannot complete round ${round}: missing "## Round ${round}" record in ${historyPath}`);
+  }
+  if (roundSections.length > 1) {
+    throw new Error(`cannot complete round ${round}: duplicate "## Round ${round}" record in ${historyPath}`);
+  }
+
+  const fields = parseStructuredFields(roundSections[0].lines);
+  const errors = [];
+
+  const schedule = fields.get('Schedule')?.value ?? '';
+  if (!SCHEDULES.includes(schedule)) {
+    errors.push(`Schedule must be one of ${SCHEDULES.join(', ')} (got "${schedule}")`);
+  }
+  const workerLimitRaw = fields.get('Worker limit')?.value ?? '';
+  const workerLimit = /^\d+$/.test(workerLimitRaw) ? Number(workerLimitRaw) : NaN;
+  if (!Number.isInteger(workerLimit) || workerLimit < 1) {
+    errors.push(`Worker limit must be a positive integer (got "${workerLimitRaw}")`);
+  } else if (schedule === 'overlapped' && workerLimit < 2) {
+    errors.push(`overlapped schedule requires worker limit >= 2 (got ${workerLimit})`);
+  }
+
+  const recordedPinsRaw = fields.get('Reviewed commits')?.value ?? '';
+  try {
+    const recordedPins = parsePinList(recordedPinsRaw, `round ${round} Reviewed commits`);
+    if (!pinsEqual(recordedPins, pinned)) {
+      errors.push(`Reviewed commits in attempts.md (${recordedPinsRaw}) do not match completed pin(s)`);
+    }
+  } catch (err) {
+    errors.push(err.message);
+  }
+
+  const stages = {};
+  for (const stage of STAGES) {
+    stages[stage] = parseStageEntry(stage, fields.get(stage), errors);
+  }
+  if (stages.Verification?.kind === 'skipped') {
+    errors.push('Verification stage cannot be skipped when completing a round');
+  }
+
+  if (!options.verification) {
+    errors.push('missing --verification report for round completion');
+  } else if (!existsSync(options.verification)) {
+    errors.push(`verification report not found: ${options.verification}`);
+  }
+  const verification = options.verification && existsSync(options.verification)
+    ? parseVerificationReport(readFileSync(options.verification, 'utf8'))
+    : null;
+  if (verification) {
+    reconcileVerificationPins(verification, pinned, stages.Review?.kind === 'skipped', errors);
+  }
+
+  const currentLedger = reconcileLedger(round, pinned, fields, stages, verification, options, errors);
+  const coverage = reconcileCoverage(pinned, schedule, stages, options, errors);
+  reconcileSummary(round, fields, historyText, stages, verification, currentLedger, coverage, errors);
 
   if (errors.length > 0) {
     throw new Error(`round ${round} record invalid:\n- ${errors.join('\n- ')}`);
@@ -695,6 +787,19 @@ function checkReassessment(run, cycle, pinned, options) {
   }
   if (options.verification && !existsSync(options.verification)) {
     throw new Error(`required reassessment evidence missing: ${options.verification}`);
+  }
+
+  // Validate supplied evidence files rather than merely checking file existence.
+  if (hasLedger) {
+    parseLedgerFindings(readFileSync(options.ledger, 'utf8'));
+  }
+  if (hasVerification) {
+    const vReport = parseVerificationReport(readFileSync(options.verification, 'utf8'));
+    const pinErrors = [];
+    reconcileVerificationPins(vReport, pinned, !hasLedger, pinErrors);
+    if (pinErrors.length > 0) {
+      return { valid: false, reuse: false, status: 'stale', cycle, reasons: pinErrors };
+    }
   }
 
   const historyText = readFileSync(historyPath, 'utf8');
@@ -747,14 +852,17 @@ function checkReassessment(run, cycle, pinned, options) {
     return { valid: true, reuse: true, status: 'scope-conflict', stop: true, cycle };
   }
 
-  // Status: recurrence -> parse every `### Recurrence · <Class>` sub-block
   const entries = [];
   let current = null;
   for (const line of section.lines) {
-    const h3 = /^### Recurrence\s*[·|-]\s*(.+)$/.exec(line.trim());
-    if (h3) {
-      current = { className: h3[1].trim(), fields: new Map() };
-      entries.push(current);
+    if (line.startsWith('### ')) {
+      const h3 = /^### Recurrence\s*[·|-]\s*(.+)$/.exec(line.trim());
+      if (h3) {
+        current = { className: h3[1].trim(), fields: new Map() };
+        entries.push(current);
+      } else {
+        current = null;
+      }
     } else if (current) {
       const m = /^- ([^:]+):(.*)$/.exec(line);
       if (m) current.fields.set(m[1].trim(), m[2].trim());
@@ -778,7 +886,8 @@ function checkReassessment(run, cycle, pinned, options) {
     const idSet = idsByCycleClass.get(key) ?? new Set();
     for (const id of parseIdList(a.fields.get('IDs'))) idSet.add(id);
     idsByCycleClass.set(key, idSet);
-    if (countsByCycleClass.get(key) >= 3 || (a.attempt >= 3 && a.fields.get('Result') === 'escalated')) {
+    const resLower = (a.fields.get('Result') ?? '').toLowerCase();
+    if (countsByCycleClass.get(key) >= 3 || (a.attempt >= 3 && resLower === 'escalated')) {
       exhaustedClasses.add(norm);
       for (const id of idSet) exhaustedIds.add(id);
     }
@@ -812,9 +921,11 @@ function checkReassessment(run, cycle, pinned, options) {
         reasons.push(err.message);
       }
     }
+    // Require Design retention unless the entry explicitly declares a revised design.
     const designVal = (entry.fields.get('Design') ?? '').toLowerCase();
-    if (/retained|unchanged|keep/.test(designVal) && !(entry.fields.get('Design retention') ?? '')) {
-      reasons.push(`${entry.className}: missing Design retention explanation for retained design`);
+    const designRevised = /\brevised\b|\bchanged\b|\bredesign/.test(designVal);
+    if (!designRevised && !(entry.fields.get('Design retention') ?? '')) {
+      reasons.push(`${entry.className}: missing Design retention explanation (or set Design: revised)`);
     }
     const priorMentioned = [...(entry.fields.get('Prior') ?? '').matchAll(/\b(F\d+)\b/g)].map((m) => m[1]);
     const wasExhausted = exhaustedClasses.has(normalizeClass(entry.className))
@@ -857,6 +968,23 @@ function route(run, options) {
   }
   for (const { repo, id, summary } of blockers) {
     if (repo) ownerOf(owners, repo).findings.push(`${id}: ${summary}`);
+  }
+  const conflicts = activeScopeConflicts(run);
+  if (conflicts.length > 0) {
+    failures.push(...conflicts);
+    unattributed.push(...conflicts);
+    return {
+      action: 'stop-before-publish',
+      scopeConflict: true,
+      remaining: current.remaining,
+      nextRound: null,
+      failures,
+      gaps,
+      ledgerOutcome,
+      blockers,
+      owners,
+      unattributed,
+    };
   }
   const routed = { owners, unattributed };
   if (failures.length > 0) {
@@ -952,8 +1080,14 @@ try {
     if (round > limit) throw new Error('fix cycle limit reached');
     const pinned = parsePins(pins, `round ${round}`);
     const { active, completed } = status(run);
-    if (command === 'begin' && (active || round !== (completed?.round ?? -1) + 1)) {
-      throw new Error('resume the active round or start the next round in order');
+    if (command === 'begin') {
+      const conflicts = activeScopeConflicts(run);
+      if (conflicts.length > 0) {
+        throw new Error(`cannot begin round ${round}: terminal ${conflicts[0]}`);
+      }
+      if (active || round !== (completed?.round ?? -1) + 1) {
+        throw new Error('resume the active round or start the next round in order');
+      }
     }
     if (command === 'complete' && round !== active?.round) throw new Error('round is not active');
     if (command === 'complete' && Boolean(active.commits) !== Boolean(pinned.commits)) {

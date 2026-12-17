@@ -282,8 +282,11 @@ function parseAttemptHistory(markdown) {
     }
 
     if (section === 'attempts') {
-      const h3 = /^### Cycle (\d+)\s*[·|-]\s*Attempt (\d+)\s*[·|-]\s*(.+)$/.exec(line.trim());
-      if (h3) {
+      if (line.startsWith('### ')) {
+        const h3 = /^### Cycle (\d+)\s*[·|-]\s*Attempt (\d+)\s*[·|-]\s*(.+)$/.exec(line.trim());
+        if (!h3) {
+          throw new Error(`malformed attempt heading: "${line.trim()}" (expected "### Cycle <1..3> · Attempt <1..3> · <Class>")`);
+        }
         const cycle = Number(h3[1]);
         const attempt = Number(h3[2]);
         const className = h3[3].trim();
@@ -298,16 +301,20 @@ function parseAttemptHistory(markdown) {
         if (f) currentAttempt.fields.set(f[1].trim(), f[2].trim());
       }
     } else if (section === 'reassessment') {
-      const h3 = /^### Recurrence\s*[·|-]\s*(.+)$/.exec(line.trim());
-      if (h3) {
+      if (line.startsWith('### ')) {
         flushReassessHeader();
-        currentRecurrence = {
-          cycle: reassessCycle,
-          className: h3[1].trim(),
-          normClass: normalizeClass(h3[1].trim()),
-          fields: new Map(),
-        };
-        recurrences.push(currentRecurrence);
+        const h3 = /^### Recurrence\s*[·|-]\s*(.+)$/.exec(line.trim());
+        if (h3) {
+          currentRecurrence = {
+            cycle: reassessCycle,
+            className: h3[1].trim(),
+            normClass: normalizeClass(h3[1].trim()),
+            fields: new Map(),
+          };
+          recurrences.push(currentRecurrence);
+        } else {
+          currentRecurrence = null;
+        }
       } else {
         const f = /^- ([^:]+):(.*)$/.exec(line);
         if (f) {
@@ -320,6 +327,7 @@ function parseAttemptHistory(markdown) {
   flushReassessHeader();
 
   const seen = new Set();
+  const validResults = new Set(['passed', 'failed', 'escalated', 'scope-conflict']);
   for (const a of attempts) {
     const key = `${a.cycle}|${a.normClass}|${a.attempt}`;
     if (seen.has(key)) throw new Error(`Cycle ${a.cycle} Attempt ${a.attempt} (${a.className}): duplicate attempt record`);
@@ -331,6 +339,11 @@ function parseAttemptHistory(markdown) {
     a.check = a.fields.get('Check') ?? '';
     a.commit = a.fields.get('Commit') ?? 'none';
     a.evidence = a.fields.get('Evidence') ?? '';
+    if (a.ids.length === 0) throw new Error(`Cycle ${a.cycle} Attempt ${a.attempt} (${a.className}): missing IDs`);
+    if (!a.approach) throw new Error(`Cycle ${a.cycle} Attempt ${a.attempt} (${a.className}): missing Approach`);
+    if (!validResults.has(a.result)) {
+      throw new Error(`Cycle ${a.cycle} Attempt ${a.attempt} (${a.className}): invalid Result "${a.result}"`);
+    }
     if (a.result === 'scope-conflict') {
       scopeConflictClasses.add(a.normClass);
       for (const id of a.ids) scopeConflictIds.add(id);
@@ -356,20 +369,64 @@ export function attemptBudget(ledgerMarkdown, historyMarkdown, cycle, repo = nul
   const openMine = owned(blocks, repo).filter((b) => b.fields.get('Verdict') === 'open');
   const { attempts, recurrences, scopeConflictClasses, scopeConflictIds } = parseAttemptHistory(historyMarkdown);
 
-  // Build known classes map: normClass -> display name
+  // Build known classes map: normClass -> display name (include scope-conflict classes too)
   const knownClasses = new Map();
   for (const a of attempts) if (!knownClasses.has(a.normClass)) knownClasses.set(a.normClass, a.className);
   for (const r of recurrences) if (!knownClasses.has(r.normClass)) knownClasses.set(r.normClass, r.className);
+  for (const sc of scopeConflictClasses) if (!knownClasses.has(sc)) knownClasses.set(sc, sc);
+
+  /** Expands an ID transitively across all recurrence links (e.g. F1 -> F2 -> F3). */
+  const transitiveRecurrence = (seedId) => {
+    const linkedIds = new Set([seedId]);
+    const linkedClasses = new Set();
+    let canonical = null;
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const r of recurrences) {
+        const allIds = [...r.priorIds, ...r.currentIds];
+        const touches = allIds.some((id) => linkedIds.has(id)) || linkedClasses.has(r.normClass);
+        if (!touches) continue;
+        if (!canonical) canonical = r;
+        if (!linkedClasses.has(r.normClass)) {
+          linkedClasses.add(r.normClass);
+          changed = true;
+        }
+        for (const id of allIds) {
+          if (!linkedIds.has(id)) {
+            linkedIds.add(id);
+            changed = true;
+          }
+        }
+      }
+    }
+    return canonical ? { canonical, linkedIds, linkedClasses } : null;
+  };
 
   const matchFindingClass = (block) => {
     const id = block.id;
-    // 1. Reassessment mapping (handles explicit replacement IDs and cross-repo links)
-    const rec = recurrences.find((r) => r.currentIds.includes(id) || r.priorIds.includes(id));
-    if (rec) return { normClass: rec.normClass, className: knownClasses.get(rec.normClass) ?? rec.className, linkedIds: new Set([...rec.priorIds, ...rec.currentIds]) };
+    // 1. Transitive reassessment mapping (handles multi-hop replacement chains and cross-repo links)
+    const chain = transitiveRecurrence(id);
+    if (chain) {
+      const normClass = chain.canonical.normClass;
+      return {
+        normClass,
+        className: knownClasses.get(normClass) ?? chain.canonical.className,
+        linkedIds: chain.linkedIds,
+        linkedClasses: chain.linkedClasses,
+      };
+    }
 
     // 2. Direct ID match in attempts
     const direct = attempts.find((a) => a.ids.includes(id));
-    if (direct) return { normClass: direct.normClass, className: knownClasses.get(direct.normClass) ?? direct.className, linkedIds: new Set([id]) };
+    if (direct) {
+      return {
+        normClass: direct.normClass,
+        className: knownClasses.get(direct.normClass) ?? direct.className,
+        linkedIds: new Set([id]),
+        linkedClasses: new Set([direct.normClass]),
+      };
+    }
 
     // 3. Normalized rule/cause token overlap (handles replacement IDs without reassessment)
     const text = normalizeClass(`${block.fields.get('Evidence') ?? ''} ${block.fields.get('Summary') ?? ''}`);
@@ -377,7 +434,7 @@ export function attemptBudget(ledgerMarkdown, historyMarkdown, cycle, repo = nul
     let best = null;
     for (const [normClass, className] of knownClasses.entries()) {
       if (text.includes(normClass) && normClass.length >= 4) {
-        return { normClass, className, linkedIds: new Set([id]) };
+        return { normClass, className, linkedIds: new Set([id]), linkedClasses: new Set([normClass]) };
       }
       const cTokens = classTokens(className);
       if (cTokens.length === 0) continue;
@@ -385,13 +442,13 @@ export function attemptBudget(ledgerMarkdown, historyMarkdown, cycle, repo = nul
       const ratio = overlap / cTokens.length;
       const threshold = cTokens.length === 1 ? 1 : Math.max(2, Math.ceil(cTokens.length * 0.6));
       if (overlap >= threshold && (!best || ratio > best.ratio || (ratio === best.ratio && overlap > best.overlap))) {
-        best = { normClass, className, ratio, overlap, linkedIds: new Set([id]) };
+        best = { normClass, className, ratio, overlap, linkedIds: new Set([id]), linkedClasses: new Set([normClass]) };
       }
     }
     if (best) return best;
 
     const freshName = block.fields.get('Summary') || id;
-    return { normClass: `unmatched:${id}`, className: freshName, linkedIds: new Set([id]) };
+    return { normClass: `unmatched:${id}`, className: freshName, linkedIds: new Set([id]), linkedClasses: new Set([`unmatched:${id}`]) };
   };
 
   const classGroups = new Map();
@@ -404,16 +461,18 @@ export function attemptBudget(ledgerMarkdown, historyMarkdown, cycle, repo = nul
       normClass: matched.normClass,
       ids: [],
       linkedIds: new Set(),
+      linkedClasses: new Set([matched.normClass]),
     };
     group.ids.push(block.id);
     for (const lid of matched.linkedIds) group.linkedIds.add(lid);
+    for (const lc of matched.linkedClasses) group.linkedClasses.add(lc);
     classGroups.set(matched.normClass, group);
   }
 
   const classes = [];
   for (const group of classGroups.values()) {
     const relatedAttempts = attempts.filter(
-      (a) => a.normClass === group.normClass || a.ids.some((id) => group.linkedIds.has(id)),
+      (a) => group.linkedClasses.has(a.normClass) || a.ids.some((id) => group.linkedIds.has(id)),
     );
     const inCycle = relatedAttempts.filter((a) => a.cycle === cycle);
     const used = inCycle.length;
@@ -430,10 +489,11 @@ export function attemptBudget(ledgerMarkdown, historyMarkdown, cycle, repo = nul
       }
     }
 
-    const scopeConflict = scopeConflictClasses.has(group.normClass)
-      || group.ids.some((id) => scopeConflictIds.has(id))
+    const scopeConflict = [...group.linkedClasses].some((c) => scopeConflictClasses.has(c))
+      || [...group.linkedIds].some((id) => scopeConflictIds.has(id))
       || relatedAttempts.some((a) => a.result === 'scope-conflict');
 
+    const hasFailedInCycle = inCycle.some((a) => a.result !== 'passed');
     const owners = [...new Set(relatedAttempts.flatMap((a) => a.owners))];
     const priorApproaches = relatedAttempts
       .filter((a) => a.cycle <= cycle)
@@ -455,7 +515,7 @@ export function attemptBudget(ledgerMarkdown, historyMarkdown, cycle, repo = nul
       remaining,
       exhausted,
       previouslyExhausted,
-      requiresMateriallyDifferent: used > 0 || previouslyExhausted,
+      requiresMateriallyDifferent: hasFailedInCycle || previouslyExhausted,
       scopeConflict,
       priorApproaches,
     };
@@ -511,9 +571,10 @@ export async function main(argv) {
   if (command === 'attempts') {
     if (!options.ledger || !options.history || !options.cycle) throw new Error(USAGE);
     if (!/^[123]$/.test(options.cycle)) throw new Error(`--cycle must be 1, 2, or 3 (got ${options.cycle})`);
+    const isInlineHistory = options.history.includes('\n') || /^\s*#/.test(options.history);
     const [ledgerMarkdown, historyMarkdown] = await Promise.all([
       readFile(options.ledger, 'utf8'),
-      readFile(options.history, 'utf8'),
+      isInlineHistory ? Promise.resolve(options.history) : readFile(options.history, 'utf8'),
     ]);
     return JSON.stringify(attemptBudget(ledgerMarkdown, historyMarkdown, Number(options.cycle), options.repo ?? null));
   }

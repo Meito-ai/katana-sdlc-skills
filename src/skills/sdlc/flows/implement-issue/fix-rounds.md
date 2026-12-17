@@ -36,8 +36,8 @@ Run `check-change` in verifier checkout with `checks-report`, no evidence and fr
 ## Incomplete round
 
 When checks fail before review, record `Review: skipped (<reason>)`, `Validation: skipped (<reason>)`
-and failure evidence in `attempts.md`, then complete without `--ledger` (carrying last ledger forward)
-if valid; else keep round active and report blocker. At cap, stop before publication.
+and failure evidence in `attempts.md`, then complete without `--ledger` if valid; else keep round
+active and report blocker. At cap, stop before publication.
 
 ## Fix within a cycle
 
@@ -73,13 +73,14 @@ missing evidence.
 Record `## Reassessment cycle <n>` in `attempts.md` (`Pins`, `Status`: `recurrence` | `no-recurrence` |
 `scope-conflict`, `Checked`). For each recurrence (`### Recurrence · <Class>`), record `Prior`,
 `Current`, `Owners`, `Pins`, `Root cause`, `Why prior fix failed`, `Alternatives`,
-`Selected correction`, `Regression cases`, `Design retention:` (when retaining design) and
-`Materially different:` (after prior exhaustion). With none, record `Status: no-recurrence` and
-`Result: none recur`. If no viable fix fits approved scope, record `Status: scope-conflict` and stop
-terminally. Pass history to fix workers and correction/cases to build retries.
+`Selected correction`, `Design` (`retained` | `revised`), `Design retention:` (unless `Design: revised`),
+`Regression cases`, and `Materially different:` (after prior exhaustion). With none, record
+`Status: no-recurrence` and `Result: none recur`. If no viable fix fits approved scope, record
+`Status: scope-conflict` and stop terminally. Pass history to fix workers and correction/cases to
+build retries.
 
 At cap or `scope-conflict`, stop before publication and report blockers, failed checks/cases,
-attempts, measurements and repo heads (labeling last-known verdicts after incomplete review).
+attempts, measurements and repo heads (marking last-known verdicts after incomplete review).
 
 ## Eval failures
 

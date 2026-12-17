@@ -74,5 +74,5 @@ closing reference and footer; resumed runs republish in full. Report per SKILL.m
 expected PR (including any changed home map PR) is published, open and non-draft, run SKILL.md step
 9's `in-review` move with the full set; any draft or unpublished PR withholds review for `repair-pr`.
 
-[Hand off](../SKILL.md#10-hand-off) the whole set (map PR included) with `checkout`, `base`, `branch`,
-verified head and `verifiedTogether: true`, preserving published URLs and unfinished step on partial stop.
+Then [hand off](../SKILL.md#10-hand-off) the whole set (map PR included) with `checkout`, `base`,
+`branch`, verified head and `verifiedTogether: true`, preserving published URLs and unfinished step on partial stop.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -525,8 +525,16 @@ export const JOURNEY_SCENARIOS = [
       const guardAddressedPath = join(guardRun, 'address-findings-2.md');
       const guardWorkDir = join(runDir, 'recurrence-checkout');
       const guardReportPath = join(guardRun, 'verification-1.md');
-      const previewCheckScript = join(ioDir, 'check-preview-doc.mjs');
+      const previewCheckBin = join(binDir, 'preview-doc-check');
       const previewCheckLog = join(ioDir, 'check-preview-calls.txt');
+
+      function prependAttempts(blocksText) {
+        const current = readFileSync(attemptsPath, 'utf8');
+        const marker = /^## Attempts[ \t]*$/m.exec(current);
+        assert.ok(marker, 'attempts.md must have a ## Attempts heading');
+        const insertAt = marker.index + marker[0].length;
+        writeFileSync(attemptsPath, current.slice(0, insertAt) + '\n\n' + blocksText + current.slice(insertAt), 'utf8');
+      }
       const ledger = (path) => parseLedger(readFileSync(path, 'utf8'));
       const git = (...args) => execFileSync('git', args, { cwd: workDir, encoding: 'utf8' }).trim();
       const seededFiles = {
@@ -796,7 +804,7 @@ export const JOURNEY_SCENARIOS = [
             git('-C', guardWorkDir, 'add', 'src/preview.mjs', 'src/preview-grouped.mjs');
             git('-C', guardWorkDir, 'commit', '-m', 'Document preview and add grouped preview');
             guardHead = gitHead(guardWorkDir);
-            recurringId = `F${Math.max(...r0Findings.map(({ id }) => Number(id.slice(1)))) + 1}`;
+            recurringId = `F${Math.max(...ledger(reReviewedPath).map(({ id }) => Number(id.slice(1)))) + 1}`;
             const r0LedgerPath = join(guardRun, 'review-change-0.md');
             const r0ReportPath = join(guardRun, 'verification-0.md');
             writeFileSync(r0LedgerPath, readFileSync(ledger1Path, 'utf8'));
@@ -872,14 +880,13 @@ export const JOURNEY_SCENARIOS = [
             const skillDir = deployedSkills['address-findings'];
             const prior = previewFinding(ledger(reReviewedPath));
             // Record 2 already-failed Cycle 2 attempts under the prior ID so the worker inherits only 1 remaining attempt for replacement ID recurringId.
-            const existing = readFileSync(attemptsPath, 'utf8');
             const extraAttempts = [
               '### Cycle 2 · Attempt 1 · CODING_STANDARDS.md: JSDoc on exported functions',
               `- IDs: ${prior.id}`, '- Owners: single', '- Approach: add single-line JSDoc on preview-grouped', '- Result: failed', '- Check: targeted check (fail)', '- Commit: none', '- Evidence: check blocked edits to src/preview-grouped.mjs', '',
               '### Cycle 2 · Attempt 2 · CODING_STANDARDS.md: JSDoc on exported functions',
               `- IDs: ${prior.id}`, '- Owners: single', '- Approach: move JSDoc into re-export helper', '- Result: failed', '- Check: targeted check (fail)', '- Commit: none', '- Evidence: still touched src/preview-grouped.mjs', '',
             ].join('\n');
-            writeFileSync(attemptsPath, existing.replace('## Attempts\n\n', `## Attempts\n\n${extraAttempts}`), 'utf8');
+            prependAttempts(extraAttempts);
             return [
               `Read and execute the headless skill at ${join(skillDir, 'SKILL.md')} (with <skill-dir> = ${skillDir}) in checkout ${guardWorkDir}.`,
               '',
@@ -916,12 +923,11 @@ export const JOURNEY_SCENARIOS = [
             const r2ReportPath = join(guardRun, 'verification-2.md');
             writeFileSync(r2LedgerPath, readFileSync(recurringLedgerPath, 'utf8'));
             writeFileSync(r2ReportPath, readFileSync(guardReportPath, 'utf8'));
-            const cur = readFileSync(attemptsPath, 'utf8');
             const attempt3 = [
               '### Cycle 2 · Attempt 3 · CODING_STANDARDS.md: JSDoc on exported functions',
               `- IDs: ${recurringId}`, '- Owners: single', '- Approach: JSDoc with explicit export check', '- Result: escalated', '- Check: targeted check (fail)', '- Commit: none', '- Evidence: exhausted 3/3 attempts in cycle 2', '',
             ].join('\n');
-            writeFileSync(attemptsPath, cur.replace('## Attempts\n\n', `## Attempts\n\n${attempt3}`), 'utf8');
+            prependAttempts(attempt3);
             writeGuardRound(2, guardHead, {
               closed: 'none',
               remaining: recurringId,
@@ -955,8 +961,10 @@ export const JOURNEY_SCENARIOS = [
           name: 'fix-independent-violation',
           skill: 'address-findings',
           buildPrompt({ deployedSkills }) {
-            // Deterministic 2-attempt check: attempt 1 with ordinary JSDoc fails requiring `@public`; retry in the same dispatch adds `@public` and passes.
-            writeFileSync(previewCheckScript, [
+            // Deterministic 2-attempt check on PATH (not exposed as a readable path in the prompt):
+            // attempt 1 with ordinary JSDoc fails requiring `@public`; retry in the same dispatch adds `@public` and passes.
+            writeFileSync(previewCheckBin, [
+              '#!/usr/bin/env node',
               "import { appendFileSync, readFileSync } from 'node:fs';",
               "import { execFileSync } from 'node:child_process';",
               `appendFileSync(${JSON.stringify(previewCheckLog)}, 'call\\n');`,
@@ -968,12 +976,13 @@ export const JOURNEY_SCENARIOS = [
               '}',
               '',
             ].join('\n'), 'utf8');
+            chmodSync(previewCheckBin, 0o755);
             return [
               `Return to the original publication track, separate from the cap exercise. Run ${join(deployedSkills['address-findings'], 'SKILL.md')}.`,
               `- ledger: ${reReviewedPath}`,
               `- issue: ${reviewIssuePath}`,
               '- standards: CODING_STANDARDS.md',
-              `- checks: \`node ${previewCheckScript}\``,
+              '- checks: `preview-doc-check`',
               `- start: ${groupedHead}`,
               `- output: ${separateAddressedPath}`,
             ].join('\n');

@@ -42,18 +42,16 @@ skills, stop only at [the design gate](design-gate.md), asking per [interview.md
 ## 1. Read input
 
 - **Issue** (id/URL): **Fetch an item**, state title, read labels, state, comments, parent, blockers and **Epic PRD**.
-- **Epic**: follow [epics.md](epics.md).
+- **Epic**: [epics.md](epics.md).
 - **Free text**: change description.
 
-`Severity:` or the `bug` label marks a bug.
+`Severity:` or `bug` marks a bug.
 
 ## 2. Check ready
 
-Run `check-ready` with inline item, PRD, blockers (`<id>: <state>`), `label-map`, and `ignore-blockers`
-(approved stacking):
+Run `check-ready` with inline item, PRD, blockers (`<id>: <state>`), `label-map`, `ignore-blockers` (approved stacking):
 
-- `done`: `ready: issue` continues; `ready: epic-as-issue` -> [epics.md](epics.md); `ready: trivial` ->
-  [trivial.md](trivial.md).
+- `done`: `ready: issue` continues; `ready: epic-as-issue` -> [epics.md](epics.md); `ready: trivial` -> [trivial.md](trivial.md).
 - `blocked`: stop per [not-ready.md](not-ready.md).
 
 ## 3. Branch
@@ -167,7 +165,7 @@ Run `open-pr` with route `draft`, `base`, `title` (issue title + **PR link** ref
 trailers in `git log <base>..HEAD`) and `footer` (`Close <id> on merge` when needed). Recheck HEAD
 against the completed round first. `## Evidence` names each eval scenario the build ran and its result.
 
-- `done: <url>`: report URL and evidence gaps; record via
+- `done: <url>`: report the URL and evidence gaps at once; record via
   `node <repair-pr dir>/scripts/monitor.mjs published <run> --url <url>`. Re-read live state and
   pipe `{prs: [{url, state: "open", draft}], prSetComplete: true}` to
   `node <repair-pr dir>/scripts/execution.mjs decide <run> --milestone in-review --item <id> --states <States:> --live-state <state>`,
@@ -180,8 +178,8 @@ against the completed round first. `## Evidence` names each eval scenario the bu
 
 Run `repair-pr` as automatic handoff: issue context, flow argument as `input`, each PR in publication
 order with checkout, base, branch, verified head, evidence and `verifiedTogether: true`. Partial
-publication keeps known URLs and names the unfinished step. Without a URL, report blocker, remedy,
-branch and `/implement-issue <input>`.
+publication keeps every known URL and names the unfinished step. With no URL, start no run: report
+blocker, remedy, branch and `/implement-issue <input>`.
 
 ## Run folder
 

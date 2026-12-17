@@ -35,6 +35,8 @@ function harness(t) {
     const attemptsPath = join(run, 'attempts.md');
     const existing = existsSync(attemptsPath) ? readFileSync(attemptsPath, 'utf8') : '# Review attempts\n';
     const [webPin, apiPin] = pins.map((p) => p.split('=')[1]);
+    const hasOpenBlocker = findings.some((f) => f.verdict === 'open' && (f.severity === 'Important' || f.decisionNeeded));
+    const outcome = reviewSkipped ? 'failed-before-review' : (checks !== 'pass' || hasOpenBlocker ? 'fix-cycle' : 'open-pr');
     const section = [
       '',
       `## Round ${round}`,
@@ -54,7 +56,7 @@ function harness(t) {
       '- Recurrences: 0',
       '- Duration: measured 120000ms',
       '- Tokens: unavailable (harness does not expose token usage)',
-      `- Outcome: ${reviewSkipped ? 'failed-before-review' : 'fix-cycle'}`,
+      `- Outcome: ${outcome}`,
       '',
     ].join('\n');
     writeFileSync(attemptsPath, existing + section, 'utf8');
@@ -194,12 +196,20 @@ test('MEI-334 AC1, AC3, AC4, AC5: multi-repo completion reconciles every repo pi
   assert.match(bad.stderr, /shop-web.*revision|pin/i);
   assert.equal(existsSync(join(run, 'round-0.complete')), false);
 
+  // Missing ## Participants on multi-repo integrated report must also withhold round-0.complete
+  const noParts = file('no-parts.md', integrated({ web: WEB[0], api: API[0] }).split('## Participants')[0] + '## Evidence\n| Criterion | Result | Where |\n|---|---|---|\n| AC1 | evidence | ok |\n');
+  const badNoParts = call('complete', '0', ...heads(0), '--verification', noParts, '--ledger', ledgerPath);
+  assert.notEqual(badNoParts.status, 0);
+  assert.match(badNoParts.stderr, /Participants/i);
+  assert.equal(existsSync(join(run, 'round-0.complete')), false);
+
   // Matching pins pass
   const ok = call('complete', '0', ...heads(0), '--verification', verificationPath, '--ledger', ledgerPath);
   assert.equal(ok.status, 0, ok.stderr);
   assert.equal(existsSync(join(run, 'round-0.complete')), true);
 
   // Multi-repo reassessment for cycle 2 matching across repo change (shop-web -> orders-api)
+  const cycle1Report = file('integrated-1.md', integrated({ web: WEB[1], api: API[1] }));
   const existing = readFileSync(join(run, 'attempts.md'), 'utf8');
   writeFileSync(join(run, 'attempts.md'), existing + [
     '## Reassessment cycle 2',
@@ -216,11 +226,12 @@ test('MEI-334 AC1, AC3, AC4, AC5: multi-repo completion reconciles every repo pi
     '- Why prior fix failed: Updated shop-web only while orders-api serializer kept total.',
     '- Alternatives: Rename serializer in orders-api vs alias both fields.',
     '- Selected correction: Rename serializer field to amount and update consumer contract test.',
+    '- Design: revised',
     '- Regression cases: Cross-repo contract test asserting amount across both repos.',
     '',
   ].join('\n'), 'utf8');
 
-  const reassessed = call('reassess', '2', `shop-web=${WEB[1]}`, `orders-api=${API[1]}`, '--verification', verificationPath, '--ledger', ledgerPath);
+  const reassessed = call('reassess', '2', `shop-web=${WEB[1]}`, `orders-api=${API[1]}`, '--verification', cycle1Report, '--ledger', ledgerPath);
   assert.equal(reassessed.status, 0, reassessed.stderr + reassessed.stdout);
   assert.equal(JSON.parse(reassessed.stdout).valid, true);
 });

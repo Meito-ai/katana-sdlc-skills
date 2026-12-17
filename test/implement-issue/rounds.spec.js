@@ -24,7 +24,7 @@ function seedRoundArtifacts(run, round, {
   commit = sha,
   schedule = 'serial',
   workers = 1,
-  outcome = 'fix-cycle',
+  outcome = null,
   tokens = 'unavailable (harness does not report token usage)',
   duration = 'measured 120000ms',
   closed = 'none',
@@ -40,6 +40,7 @@ function seedRoundArtifacts(run, round, {
   verificationBody = null,
   coverageBody = null,
 } = {}) {
+  const effectiveOutcome = outcome ?? (findings.some((f) => f.verdict === 'open' && (f.severity === 'Important' || f.decisionNeeded)) ? 'fix-cycle' : 'open-pr');
   const attemptsPath = join(run, 'attempts.md');
   const existing = existsSync(attemptsPath) ? readFileSync(attemptsPath, 'utf8') : '# Review attempts\n';
   const formatStage = (label, value) => (Array.isArray(value)
@@ -65,7 +66,7 @@ function seedRoundArtifacts(run, round, {
     `- Recurrences: ${recurrences}`,
     `- Duration: ${duration}`,
     `- Tokens: ${tokens}`,
-    `- Outcome: ${outcome}`,
+    `- Outcome: ${effectiveOutcome}`,
     '',
   ].join('\n');
   writeFileSync(attemptsPath, existing + section, 'utf8');
@@ -167,7 +168,7 @@ test('MEI-291 AC4: a mapped feature fail routes through fix cycles and stops bef
 
   // Round 0 completes with mapped feature fail -> must route to fix-cycle 1
   read('begin', '0', sha);
-  seedRoundArtifacts(run, 0);
+  seedRoundArtifacts(run, 0, { outcome: 'fix-cycle' });
   read('complete', '0', sha, '--verification', failingReport, '--ledger', acceptedLedger);
   const r0 = read('route', '--verification', failingReport, '--ledger', acceptedLedger);
   assert.equal(r0.action, 'fix-cycle');
@@ -177,7 +178,7 @@ test('MEI-291 AC4: a mapped feature fail routes through fix cycles and stops bef
   // Exhaust all 3 fix cycles with mapped fail still unresolved -> stop before publication
   for (const n of ['1', '2', '3']) {
     read('begin', n, sha);
-    seedRoundArtifacts(run, Number(n));
+    seedRoundArtifacts(run, Number(n), { outcome: n === '3' ? 'stop-before-publish' : 'fix-cycle' });
     read('complete', n, sha, '--verification', failingReport, '--ledger', acceptedLedger, '--prior-ledger', acceptedLedger);
   }
   const r3 = read('route', '--verification', failingReport, '--ledger', acceptedLedger);
@@ -594,9 +595,13 @@ describe('MEI-334 AC1-AC3: round measurement reconciliation before completion', 
     assert.match(rej.stderr, /F4.*F99|closed/i);
     assert.equal(existsSync(join(run, 'round-1.complete')), false);
 
-    // Replace Round 1 section with valid later-discovery origins -> accepted
+    // Replace Round 1 section with valid later-discovery origins + matching attempt record -> accepted
     const text = readFileSync(join(run, 'attempts.md'), 'utf8').split('## Round 1')[0];
-    writeFileSync(join(run, 'attempts.md'), text, 'utf8');
+    writeFileSync(join(run, 'attempts.md'), text + [
+      '## Attempts', '',
+      '### Cycle 1 · Attempt 1 · AC2 stable ID lookup',
+      '- IDs: F1', '- Owners: single', '- Approach: key by id', '- Result: passed', '- Check: npm test (pass)', `- Commit: ${sha1}`, '- Evidence: passed', '',
+    ].join('\n'), 'utf8');
     const good = seedRoundArtifacts(run, 1, {
       commit: sha1,
       findings: cycle1Findings,
@@ -857,5 +862,45 @@ describe('MEI-334 AC4-AC6, AC9: cycle 2 and 3 recurrence reassessment gate', () 
     const confJson = JSON.parse(conflict.stdout);
     assert.equal(confJson.status, 'scope-conflict');
     assert.equal(confJson.stop, true);
+
+    // AC9: scope-conflict is terminal — route stops before publication even with cycles remaining, and begin refuses a new cycle.
+    assert.equal(call('begin', '0', sha1).status, 1);
+    writeFileSync(join(run, 'round-0.start'), `${sha1}\n`);
+    writeFileSync(join(run, 'round-0.complete'), `${sha1}\n`);
+    const stopRoute = call('route', '--verification', verification);
+    assert.equal(stopRoute.status, 0, stopRoute.stderr);
+    const stopJson = JSON.parse(stopRoute.stdout);
+    assert.equal(stopJson.action, 'stop-before-publish');
+    assert.equal(stopJson.scopeConflict, true);
+  });
+
+  test('review fixes: rejects absent Closed/Remaining IDs, Outcome mismatch, skipped Verification, and stale verification in reassess', (t) => {
+    const { run, call } = makeRun(t);
+    assert.equal(call('begin', '0', sha).status, 0);
+    const art = seedRoundArtifacts(run, 0);
+
+    // Drop Closed IDs and Remaining IDs -> rejected even when 0 findings closed/open
+    const stripped = readFileSync(art.attemptsPath, 'utf8')
+      .replace(/^- Closed IDs:.*\n/m, '')
+      .replace(/^- Remaining IDs:.*\n/m, '');
+    writeFileSync(art.attemptsPath, stripped, 'utf8');
+    const noIds = call('complete', '0', sha, '--verification', art.verificationPath, '--ledger', art.ledgerPath);
+    assert.notEqual(noIds.status, 0);
+    assert.match(noIds.stderr, /missing Closed IDs/);
+    assert.match(noIds.stderr, /missing Remaining IDs/);
+
+    // Outcome mismatch ("fix-cycle" on passing accepted round) & Verification skipped -> rejected
+    writeFileSync(art.attemptsPath, '# Review attempts\n', 'utf8');
+    seedRoundArtifacts(run, 0, { outcome: 'fix-cycle', verification: 'skipped (not needed)' });
+    const badSummary = call('complete', '0', sha, '--verification', art.verificationPath, '--ledger', art.ledgerPath);
+    assert.notEqual(badSummary.status, 0);
+    assert.match(badSummary.stderr, /Verification stage cannot be skipped/);
+    assert.match(badSummary.stderr, /Outcome "fix-cycle" disagrees/);
+
+    // Stale verification commit in reassess -> returns stale (exit 3)
+    writeFileSync(art.attemptsPath, `# Review attempts\n\n## Reassessment cycle 2\n- Pins: ${sha1}\n- Status: no-recurrence\n- Checked: cycle 1\n- Result: none recur\n`, 'utf8');
+    const staleReassess = call('reassess', '2', sha1, '--verification', art.verificationPath, '--ledger', art.ledgerPath);
+    assert.equal(staleReassess.status, 3);
+    assert.equal(JSON.parse(staleReassess.stdout).status, 'stale');
   });
 });
