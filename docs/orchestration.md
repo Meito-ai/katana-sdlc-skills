@@ -266,20 +266,29 @@ for the work item. Observation uses no cycle. Pass `--now` to drive its clock fr
 - `start` makes the session the writer, or joins as an observer while another session's writer
   lease (three minutes since its last call, fifteen while a repair cycle is active) holds. Once that lease lapses, the next session resumes
   the run with its deadline, used cycles and retired PRs. After a run ends, only an explicit request
-  starts a fresh, numbered run; an automatic handoff never does.
+  starts a fresh, numbered run; an automatic handoff never does. An explicit request also takes up a
+  head that moved (`adopted`): it drops that PR's evidence, sets any local repair aside and asks for
+  a fresh verification of it and of every PR resting on it. A fresh run carries over what the previous
+  one verified at the same head, settles that run's unrecorded writes against the live head
+  (`reconciled`), and verifies any head no run here verified. An untrusted record is never used: an
+  explicit request starts a run beside it and reports it under `prior`.
 - `observe` takes one `{url, verdict, snapshot}` row per watched PR from `assess-pr` and the snapshot.
   It retires merged and closed PRs. On an unexpected head it pauses that PR and every sibling verified
   with it. A PR that needs a repair or cannot be read is blocked. It answers `repair` (with the URLs
-  to repair while cycles remain), `poll`, `final-assessment` or `handoff`. Success needs every
+  to repair while cycles remain), `verify` (heads owed an independent verification, recorded with
+  `record-verification`), `refresh` (a landed push's description), `poll`, `final-assessment` or
+  `handoff`. A push whose outcome was unknown is settled here against the observed head: its own
+  commit means it landed, the starting head means it did not. Success needs every
   remaining PR clean, at an unchanged head and with no new automated feedback for two minutes, then
   an assessment taken after that window. A due or active repair holds that window back.
 - `reserve-cycle` takes one of the three cycles for a coordinated attempt across the PRs it names,
   before any edit, a conflict repair included. `decline` blocks a PR whose failure the change did not
-  cause, without a cycle. `check-write` clears one write right before it: the session holds the run,
-  time is left, the PR is still in the active cycle and was observed within the last minute. It prints
-  the head and deadline the write's own guard (`open-pr`'s) must confirm on the host. `record-write`
-  keeps what each write came to (`pushed`, `withheld`, `failed` or `uncertain`), even after a merge or
-  the deadline; a push makes the pushed commit the head to assess next and moves what linked PRs rest
+  cause, without a cycle. `check-write --head <sha>` clears one write right before it and records the
+  commit it leaves: the session holds the run, time is left, the PR is still in the active cycle (or
+  owes a refresh), was observed open at its expected head within the last minute, and has no earlier
+  push of unknown outcome. It prints the head and deadline the write's own guard (`open-pr`'s) must
+  confirm on the host. `record-write` keeps what each write came to (`pushed`, `refreshed`, `withheld`,
+  `failed` or `uncertain`), even after a merge or the deadline; a push makes the pushed commit the head to assess next and moves what linked PRs rest
   on. `close-cycle` ends the cycle as `pushed`, `kept-local` (another cycle may try) or `stopped`.
 - `handoff` lists each PR's revisions, outcome, review status, attempts with their outcomes, writes,
   risks (a repair kept local included), evidence and next action, that is a final status or the
@@ -289,7 +298,10 @@ for the work item. Observation uses no cycle. Pass `--now` to drive its clock fr
 A repair changes only the PR's own head branch: `scripts/merge-base.mjs` merges the PR's actual base
 into it (never a rebase, never into the base) and concludes a resolved conflict or abandons it, and
 `scripts/gate.mjs` passes a push only when every report is stamped for the commits to push and shows
-no failure or missing evidence. No review status changes, and nothing runs after the session ends.
+no failure or missing evidence. After a moved head, `scripts/recover.mjs inspect` lists the commits and
+files since the expected head, and `align` moves a checkout to the new head only by a fast-forward, or by
+keeping the run's own unpushed repair under `refs/katana/preserved/<branch>/`; otherwise it leaves the
+checkout untouched. No review status changes, and nothing runs after the session ends.
 
 ### Reviewing and publishing across repos
 

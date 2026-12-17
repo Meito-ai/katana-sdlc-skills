@@ -20,7 +20,8 @@ Before diagnosis, collect a fresh snapshot of each PR in `urls` and pipe its row
 [Assess](SKILL.md#5-assess). If `next` is no longer `repair`, follow it.
 
 Repair only with a **trusted** scope and a **safe** checkout ([scope.md](scope.md)) at the PR's
-expected head. A checkout whose only extra commits end at this run's recorded `localRepair` for the
+expected head. For a head taken up on request, first align the checkout per
+[recover.md](recover.md#a-moved-head-taken-up-on-request). A checkout whose only extra commits end at this run's recorded `localRepair` for the
 PR is safe too: the next cycle builds on that commit instead of repeating it. Otherwise decline
 (below), naming the uncertain scope or the checkout's state and path.
 In that checkout, read each actionable finding against its evidence (the failing log, the bot comment
@@ -130,9 +131,12 @@ one `--checks` per changed repo, one `--expect <repo>=<expected>` per unchanged 
 Push in publication order, a PR its siblings rest on first. For each PR:
 
 1. Collect a fresh snapshot and `observe` it.
-2. Run `node <skill-dir>/scripts/monitor.mjs check-write <run> --session <session> --url <url>`. Exit 1
-   withholds every write to that PR: record it `withheld` with the reason and `--head <local head>`,
-   keep the local commits, and continue with independent siblings.
+2. Run `node <skill-dir>/scripts/monitor.mjs check-write <run> --session <session> --url <url> --head <local head>`,
+   which records the commit the push leaves before it starts. Exit 1 withholds every write to that PR:
+   record it `withheld` with the reason and `--head <local head>`, keep the local commits, and continue
+   with independent siblings. A withholding for an earlier push whose outcome is unknown is settled by a
+   fresh snapshot and `observe`, which reconciles it with the host ([recover.md](recover.md#an-interrupted-or-uncertain-write)):
+   never push again before that.
 3. Run `open-pr` with `pr=<url>`, taking `expected-head` and `deadline` from the printed `write`, and
    `checkout`, `base`, `ledger`, `verification`, `coverage` and `evidence` from steps 3 and 4 above. Keep the
    PR's current `title`, and the `closing-reference`, `triage-line`, `footer` and `related` (its
@@ -146,7 +150,7 @@ Push in publication order, a PR its siblings rest on first. For each PR:
    host (`git ls-remote origin <branch>`): it is `pushed` if it holds the new head, with
    `--reason "visual not refreshed: <reason>"` after `blocked: visual-pr on <url>: <reason>`, else
    `--reason "description not refreshed: <reason>"`; `withheld` (`refresh withheld`) or `failed`
-   if it holds the expected one; and `uncertain` otherwise.
+   if it holds the expected one; and `uncertain` otherwise, which the next observation reconciles.
 
 When a PR's write did not land, collect a fresh snapshot of it and `observe` it before closing, so a
 merge or closure that withheld the write is recorded as the outcome. Close the cycle with

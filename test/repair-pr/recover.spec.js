@@ -1,0 +1,618 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const SCRIPTS = fileURLToPath(new URL('../../src/skills/sdlc/flows/repair-pr/scripts/', import.meta.url));
+
+const SHOP = 'https://github.com/acme/shop/pull/12';
+const CART = 'https://gitlab.example.test/acme/cart/-/merge_requests/5';
+const SHOP_HEAD = 'a'.repeat(40);
+const CART_HEAD = 'b'.repeat(40);
+const SHOP_FIX = 'c'.repeat(40);
+const OUTSIDE = 'e'.repeat(40);
+const AGAIN = 'f'.repeat(40);
+const T0 = '2026-12-16T10:00:00.000Z';
+const at = (minutes) => new Date(Date.parse(T0) + minutes * 60_000).toISOString();
+
+function tempDir(t, prefix = 'katana-recover-') {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+function script(name, args, { input } = {}) {
+  const result = spawnSync(process.execPath, [join(SCRIPTS, name), ...args], { input: input === undefined ? '' : JSON.stringify(input), encoding: 'utf8' });
+  let json = null;
+  try {
+    json = JSON.parse(result.stdout);
+  } catch {
+    // not JSON: the caller asserts on stderr
+  }
+  return { code: result.status, json, stderr: result.stderr };
+}
+
+const monitor = (command, run, { now, session = 's1', input, args = [] } = {}) =>
+  script('monitor.mjs', [command, run, ...(now ? ['--now', now] : []), ...(session ? ['--session', session] : []), ...args], { input });
+
+const shopMember = { repo: 'acme/shop', url: SHOP, checkout: '/work/shop', base: 'main', branch: 'feat-latency', verified: SHOP_HEAD, evidence: ['verification-0.md'] };
+const cartMember = { repo: 'acme/cart', url: CART, checkout: '/work/cart', base: 'main', branch: 'feat-latency', verified: CART_HEAD, evidence: ['verification-0.md'] };
+const single = { item: 'SHOP-9', input: 'SHOP-9', publishedAt: T0, members: [shopMember] };
+const linked = { item: 'SHOP-9', input: 'SHOP-9', publishedAt: T0, verifiedTogether: true, members: [shopMember, cartMember] };
+const independent = {
+  ...linked,
+  members: [{ ...shopMember, restsOn: [] }, { ...cartMember, restsOn: [] }],
+};
+
+/** The input step 1 builds for an explicit request: each member at the head the host shows now. */
+const request = (heads) => ({
+  item: 'SHOP-9',
+  members: Object.entries(heads).map(([url, head]) => ({ ...(url === SHOP ? shopMember : cartMember), verified: head, evidence: [] })),
+});
+
+function started(t, input = single) {
+  const run = tempDir(t, 'katana-run-');
+  const result = monitor('start', run, { now: at(1), input, args: ['--origin', 'handoff'] });
+  assert.equal(result.code, 0, result.stderr || JSON.stringify(result.json));
+  return run;
+}
+
+function observe(run, minute, rows, session = 's1') {
+  const result = monitor('observe', run, {
+    now: at(minute),
+    session,
+    input: rows.map((row) => ({ state: 'open', observedAt: at(minute), links: [`${row.url}/checks`], ...row })),
+  });
+  assert.equal(result.code, 0, result.stderr || JSON.stringify(result.json));
+  return result.json;
+}
+
+const member = (report, url) => report.members.find((entry) => entry.url === url);
+const finding = { id: 'F1', correction: 'round the cart total before tax', evidence: 'https://github.com/acme/shop/actions/runs/5' };
+
+/** A run whose one repair cycle cleared the push of SHOP_FIX and then lost the session. */
+function inFlight(t) {
+  const run = started(t);
+  observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }]);
+  assert.equal(monitor('reserve-cycle', run, { now: at(3), args: ['--reason', 'F1', '--url', SHOP] }).code, 0);
+  observe(run, 4, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }]);
+  const cleared = monitor('check-write', run, { now: at(4.1), args: ['--url', SHOP, '--head', SHOP_FIX] });
+  assert.equal(cleared.code, 0, cleared.stderr || JSON.stringify(cleared.json));
+  return run;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Interrupted and uncertain writes (R28, R14)
+// ---------------------------------------------------------------------------------------------------------
+
+describe('MEI-317 an interrupted or uncertain write is reconciled with the host first (AC1-AC3)', () => {
+  test('AC1: a cleared write records the commit it pushes, and no second write is cleared until the host settles the first', (t) => {
+    const run = inFlight(t);
+    const status = monitor('status', run, { now: at(4.2) }).json;
+    assert.equal(status.intendedWrites[0].state, 'in-flight');
+    assert.equal(status.intendedWrites[0].to, SHOP_FIX, 'the intended commit is recorded before the push');
+
+    const again = monitor('check-write', run, { now: at(4.3), args: ['--url', SHOP, '--head', SHOP_FIX] });
+    assert.equal(again.code, 1);
+    assert.equal(again.json.status, 'withheld');
+    assert.match(again.json.reason, /outcome is unknown/);
+
+    const settled = observe(run, 5, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }]);
+    assert.deepEqual(settled.reconciled, [{ url: SHOP, cycle: 1, outcome: 'not-landed', head: SHOP_HEAD }]);
+    assert.equal(settled.intendedWrites[0].state, 'failed');
+    assert.match(settled.intendedWrites[0].reason, /not landed/);
+    assert.equal(member(settled, SHOP).status, 'repairing', 'the cycle still holds the PR');
+
+    const retry = monitor('check-write', run, { now: at(5.1), args: ['--url', SHOP, '--head', SHOP_FIX] });
+    assert.equal(retry.code, 0, JSON.stringify(retry.json));
+    assert.equal(retry.json.write.head, SHOP_FIX);
+  });
+
+  test('check-write needs the full commit the write leaves on the branch', (t) => {
+    const run = inFlight(t);
+    const missing = monitor('check-write', run, { now: at(4.2), args: ['--url', SHOP] });
+    assert.equal(missing.json.status, 'malformed');
+    assert.match(missing.json.reason, /--head/);
+  });
+
+  test('AC2: a resumed session finds the push landed: it records it without pushing again and leaves only the description refresh', (t) => {
+    const run = inFlight(t);
+    const resumed = monitor('start', run, { now: at(20), session: 's2', input: single, args: ['--origin', 'handoff'] });
+    assert.equal(resumed.json.role, 'writer');
+    assert.equal(resumed.json.entry, 'resumed');
+    assert.deepEqual(resumed.json.next, { action: 'repair', cycle: 1, reserved: true, urls: [SHOP], waitSeconds: 0 });
+
+    const landed = observe(run, 20.2, [{ url: SHOP, head: SHOP_FIX, verdict: 'stopped', reason: 'head moved' }], 's2');
+    assert.deepEqual(landed.reconciled, [{ url: SHOP, cycle: 1, outcome: 'landed', head: SHOP_FIX }]);
+    const shop = member(landed, SHOP);
+    assert.equal(shop.status, 'watching', 'its own push is no outside change: nothing pauses');
+    assert.equal(shop.expected, SHOP_FIX);
+    assert.equal(shop.verified, SHOP_FIX, 'the gate verified the pushed commit before it was cleared');
+    assert.equal(shop.refresh.head, SHOP_FIX);
+    assert.equal(landed.intendedWrites[0].state, 'pushed');
+    assert.match(landed.intendedWrites[0].reason, /landed/);
+    assert.deepEqual(landed.next.urls, [], 'the cycle has nothing left but to close');
+
+    const closed = monitor('close-cycle', run, { now: at(20.3), session: 's2', args: ['--outcome', 'pushed', '--reason', 'push reconciled as landed'] });
+    assert.equal(closed.code, 0, JSON.stringify(closed.json));
+    assert.deepEqual(closed.json.next, { action: 'refresh', urls: [SHOP], waitSeconds: 0 });
+
+    observe(run, 20.5, [{ url: SHOP, head: SHOP_FIX, verdict: 'pending' }], 's2');
+    const refresh = monitor('check-write', run, { now: at(20.6), session: 's2', args: ['--url', SHOP, '--head', SHOP_FIX] });
+    assert.equal(refresh.code, 0, JSON.stringify(refresh.json));
+    assert.equal(refresh.json.write.expectedHead, SHOP_FIX);
+    assert.equal(refresh.json.write.kind, 'refresh');
+    const done = monitor('record-write', run, { now: at(20.8), session: 's2', args: ['--url', SHOP, '--outcome', 'refreshed', '--head', SHOP_FIX] });
+    assert.equal(done.code, 0, JSON.stringify(done.json));
+    assert.equal(member(done.json, SHOP).refresh, null);
+    assert.equal(done.json.next.action, 'poll');
+    const pushes = done.json.intendedWrites.filter((write) => write.kind !== 'refresh');
+    assert.equal(pushes.length, 1, 'the push was never repeated');
+  });
+
+  test('AC2: an uncertain push that a fresh explicit run finds on the host is carried over, verified, with only its refresh left', (t) => {
+    const run = inFlight(t);
+    monitor('record-write', run, { now: at(4.5), args: ['--url', SHOP, '--outcome', 'uncertain', '--head', SHOP_FIX, '--reason', 'push timed out'] });
+    assert.equal(monitor('status', run, { now: at(31) }).json.status, 'ended');
+
+    const fresh = monitor('start', run, { now: at(40), session: 's2', input: request({ [SHOP]: SHOP_FIX }), args: ['--origin', 'explicit'] });
+    assert.equal(fresh.json.entry, 'fresh');
+    assert.equal(fresh.json.run, 2);
+    assert.deepEqual(fresh.json.reconciled, [{ url: SHOP, run: 1, cycle: 1, outcome: 'landed', head: SHOP_FIX }]);
+    const shop = member(fresh.json, SHOP);
+    assert.equal(shop.verified, SHOP_FIX);
+    assert.equal(shop.pendingVerification, null, 'the repair was verified before its push');
+    assert.equal(shop.refresh.head, SHOP_FIX);
+  });
+
+  test('AC2: an interrupted push a fresh run finds missing keeps the verified head and repeats nothing', (t) => {
+    const run = inFlight(t);
+    const fresh = monitor('start', run, { now: at(40), session: 's2', input: request({ [SHOP]: SHOP_HEAD }), args: ['--origin', 'explicit'] });
+    assert.deepEqual(fresh.json.reconciled, [{ url: SHOP, run: 1, cycle: 1, outcome: 'not-landed', head: SHOP_HEAD }]);
+    const shop = member(fresh.json, SHOP);
+    assert.equal(shop.verified, SHOP_HEAD);
+    assert.equal(shop.pendingVerification, null);
+    assert.equal(shop.refresh, null);
+    assert.deepEqual(fresh.json.cycles, { used: 0, limit: 3 }, 'an explicit request after the run ended grants a fresh budget');
+  });
+
+  test('AC3: no write is cleared while the PR\'s open state or live head is not established, or once time is up', (t) => {
+    const run = started(t);
+    observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }]);
+    monitor('reserve-cycle', run, { now: at(3), args: ['--reason', 'F1', '--url', SHOP] });
+
+    observe(run, 4, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', state: null, findings: [finding] }]);
+    const unknownState = monitor('check-write', run, { now: at(4.1), args: ['--url', SHOP, '--head', SHOP_FIX] });
+    assert.equal(unknownState.json.status, 'withheld');
+    assert.match(unknownState.json.reason, /open state/);
+
+    observe(run, 5, [{ url: SHOP, verdict: 'unavailable', reason: 'the host refused', need: 'repo read access' }]);
+    const unknownHead = monitor('check-write', run, { now: at(5.1), args: ['--url', SHOP, '--head', SHOP_FIX] });
+    assert.equal(unknownHead.json.status, 'withheld');
+
+    for (const minute of [15, 25]) assert.equal(monitor('beat', run, { now: at(minute) }).code, 0);
+    observe(run, 29.5, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }]);
+    const late = monitor('check-write', run, { now: at(30.1), args: ['--url', SHOP, '--head', SHOP_FIX] });
+    assert.equal(late.json.status, 'ended');
+    assert.equal(monitor('status', run, { now: at(30.2) }).json.intendedWrites[0].state, 'intended', 'nothing was cleared');
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------
+// Outside pushes and explicit re-entry (R18, R25, R24)
+// ---------------------------------------------------------------------------------------------------------
+
+/** A run paused by an outside push during its repair, with the repair kept local. */
+function pausedByOutsidePush(t, input = single) {
+  const run = started(t, input);
+  const others = input.members.filter((each) => each.url !== SHOP).map((each) => ({ url: each.url, head: each.verified, verdict: 'clean' }));
+  observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }, ...others]);
+  monitor('reserve-cycle', run, { now: at(3), args: ['--reason', 'F1', '--url', SHOP] });
+  const moved = observe(run, 5, [{ url: SHOP, head: OUTSIDE, verdict: 'stopped', reason: 'head moved' }, ...others]);
+  assert.equal(member(moved, SHOP).status, 'paused');
+  const withheld = monitor('check-write', run, { now: at(5.1), args: ['--url', SHOP, '--head', SHOP_FIX] });
+  assert.equal(withheld.code, 1, 'no write follows an outside push');
+  assert.ok(['withheld', 'ended'].includes(withheld.json.status), JSON.stringify(withheld.json));
+  monitor('record-write', run, { now: at(5.2), args: ['--url', SHOP, '--outcome', 'withheld', '--head', SHOP_FIX, '--reason', 'head moved'] });
+  return run;
+}
+
+describe('MEI-317 an outside push pauses, and following the printed command takes up the new head (AC4-AC7)', () => {
+  test('AC4: the paused PR is handed off with both revisions, the preserved local repair and the exact command', (t) => {
+    const run = pausedByOutsidePush(t);
+    const report = monitor('handoff', run, { now: at(5.5) }).json;
+    const shop = member(report, SHOP);
+    assert.equal(shop.outcome, 'paused');
+    assert.equal(shop.expectedHead, SHOP_HEAD);
+    assert.equal(shop.observedHead, OUTSIDE);
+    assert.ok(shop.risks.some((risk) => risk.includes(SHOP_FIX) && risk.includes('/work/shop')), 'the local repair and its checkout are named');
+    assert.equal(shop.next.command, `/repair-pr ${SHOP}`);
+    assert.equal(report.combined.result, 'incomplete');
+  });
+
+  test('AC5, AC6: the explicit request adopts the observed head, drops stale evidence and verifies it before any success', (t) => {
+    const run = pausedByOutsidePush(t);
+    monitor('handoff', run, { now: at(5.5) });
+
+    const fresh = monitor('start', run, { now: at(8), session: 's2', input: request({ [SHOP]: OUTSIDE }), args: ['--origin', 'explicit'] });
+    assert.equal(fresh.json.role, 'writer');
+    const shop = member(fresh.json, SHOP);
+    assert.deepEqual(shop.adopted, { from: SHOP_HEAD, to: OUTSIDE, at: at(8) });
+    assert.equal(shop.expected, OUTSIDE);
+    assert.match(shop.pendingVerification.reason, /moved from a{40} to e{40}/);
+    assert.deepEqual(shop.preserved, { head: SHOP_FIX, checkout: '/work/shop', cycle: 1 }, 'the saved repair is kept, never replayed');
+    assert.equal(shop.localRepair, null);
+
+    const clean = observe(run, 9, [{ url: SHOP, head: OUTSIDE, verdict: 'clean' }], 's2');
+    assert.deepEqual(clean.next, { action: 'verify', urls: [SHOP], waitSeconds: 0 });
+    assert.equal(clean.quietSince, null, 'no success can begin before the new head is verified');
+    observe(run, 11.5, [{ url: SHOP, head: OUTSIDE, verdict: 'clean' }], 's2');
+    assert.equal(member(monitor('status', run, { now: at(11.6) }).json, SHOP).status, 'watching', 'quiet CI alone does not verify it');
+
+    const stale = monitor('record-verification', run, { now: at(12.5), session: 's2', args: ['--url', SHOP, '--head', SHOP_HEAD, '--outcome', 'pass', '--reason', 'verified'] });
+    assert.equal(stale.code, 1);
+    assert.equal(stale.json.status, 'stale');
+
+    const passed = monitor('record-verification', run, {
+      now: at(13), session: 's2', args: ['--url', SHOP, '--head', OUTSIDE, '--outcome', 'pass', '--reason', 'verified at the adopted head', '--evidence', 'repair-r/verification.md'],
+    });
+    assert.equal(passed.code, 0, JSON.stringify(passed.json));
+    const verified = member(passed.json, SHOP);
+    assert.equal(verified.verified, OUTSIDE);
+    assert.equal(verified.pendingVerification, null);
+    assert.equal(passed.json.next.action, 'poll');
+
+    observe(run, 13.5, [{ url: SHOP, head: OUTSIDE, verdict: 'clean' }], 's2');
+    const done = observe(run, 15.6, [{ url: SHOP, head: OUTSIDE, verdict: 'clean' }], 's2');
+    assert.equal(member(done, SHOP).status, 'verified');
+    const report = monitor('handoff', run, { now: at(15.7), session: 's2' }).json;
+    assert.equal(report.combined.result, 'success');
+    assert.deepEqual(member(report, SHOP).evidence.filter((path) => path.endsWith('.md')), ['repair-r/verification.md'], 'the former head\'s evidence no longer counts');
+  });
+
+  test('AC7: a contributor fix needs no repair; a second move pauses again without replaying the saved patch', (t) => {
+    const run = pausedByOutsidePush(t);
+    monitor('handoff', run, { now: at(5.5) });
+    monitor('start', run, { now: at(8), session: 's2', input: request({ [SHOP]: OUTSIDE }), args: ['--origin', 'explicit'] });
+    const fixed = observe(run, 9, [{ url: SHOP, head: OUTSIDE, verdict: 'clean' }], 's2');
+    assert.notEqual(fixed.next.action, 'repair', 'the defect the saved patch fixed no longer fails');
+    assert.equal(fixed.cycles.used, 0);
+
+    const again = observe(run, 10, [{ url: SHOP, head: AGAIN, verdict: 'stopped', reason: 'head moved' }], 's2');
+    const shop = member(again, SHOP);
+    assert.equal(shop.status, 'paused');
+    assert.match(shop.reason, /moved from e{40} to f{40}/);
+    assert.equal(shop.localRepair, null, 'nothing is queued to replay');
+    assert.equal(again.next.action, 'handoff');
+    const report = monitor('handoff', run, { now: at(10.1), session: 's2' }).json;
+    assert.equal(member(report, SHOP).next.command, `/repair-pr ${SHOP}`);
+  });
+
+  test('AC6: siblings verified with the moved PR are verified again with it, and the set stays incomplete until they are', (t) => {
+    const run = pausedByOutsidePush(t, linked);
+    const first = monitor('handoff', run, { now: at(5.5) }).json;
+    assert.equal(member(first, CART).outcome, 'paused');
+
+    const fresh = monitor('start', run, { now: at(8), session: 's2', input: request({ [SHOP]: OUTSIDE, [CART]: CART_HEAD }), args: ['--origin', 'explicit'] });
+    assert.ok(member(fresh.json, CART).pendingVerification, 'the sibling rests on the moved head');
+    assert.match(member(fresh.json, CART).pendingVerification.reason, /rests on/);
+
+    const both = observe(run, 9, [{ url: SHOP, head: OUTSIDE, verdict: 'clean' }, { url: CART, head: CART_HEAD, verdict: 'clean' }], 's2');
+    assert.deepEqual(both.next, { action: 'verify', urls: [SHOP, CART], waitSeconds: 0 });
+
+    const unfinished = monitor('handoff', run, { now: at(9.5), session: 's3' }).json;
+    assert.equal(unfinished.combined.result, 'incomplete');
+    for (const url of [SHOP, CART]) {
+      const entry = member(unfinished, url);
+      assert.ok(entry.observedHead && entry.attempts && entry.risks && entry.evidence, `${url} lists head, attempts, risks and evidence`);
+      assert.match(entry.next.blocker, /not verified/);
+      assert.equal(entry.next.command, `/repair-pr ${url}`);
+    }
+
+    const passed = monitor('record-verification', run, {
+      now: at(10), session: 's2', args: ['--url', SHOP, '--head', OUTSIDE, '--url', CART, '--head', CART_HEAD, '--outcome', 'pass', '--reason', 'the set verified together'],
+    });
+    assert.equal(passed.code, 0, JSON.stringify(passed.json));
+    assert.deepEqual(member(passed.json, CART).dependsOn, [{ url: SHOP, revision: OUTSIDE }]);
+    assert.ok([SHOP, CART].every((url) => member(passed.json, url).pendingVerification === null));
+  });
+
+  test('a failed verification of the adopted head blocks it there, is not retried at that head, and names the remedy', (t) => {
+    const run = pausedByOutsidePush(t);
+    monitor('handoff', run, { now: at(5.5) });
+    monitor('start', run, { now: at(8), session: 's2', input: request({ [SHOP]: OUTSIDE }), args: ['--origin', 'explicit'] });
+    observe(run, 9, [{ url: SHOP, head: OUTSIDE, verdict: 'clean' }], 's2');
+    const failed = monitor('record-verification', run, {
+      now: at(10), session: 's2', args: ['--url', SHOP, '--head', OUTSIDE, '--outcome', 'fail', '--reason', 'AC2 fails: the total is not rounded', '--evidence', 'repair-r/verification.md'],
+    });
+    assert.equal(failed.code, 0, JSON.stringify(failed.json));
+    assert.equal(member(failed.json, SHOP).status, 'blocked');
+    const later = observe(run, 11, [{ url: SHOP, head: OUTSIDE, verdict: 'clean' }], 's2');
+    assert.equal(member(later, SHOP).status, 'blocked', 'clean CI does not clear a failed verification');
+    assert.notEqual(later.next.action, 'verify');
+    const report = monitor('handoff', run, { now: at(11.1), session: 's2' }).json;
+    const shop = member(report, SHOP);
+    assert.match(shop.next.blocker, /AC2 fails/);
+    assert.match(shop.next.remedy, /push/);
+    assert.equal(shop.next.command, `/repair-pr ${SHOP}`);
+  });
+});
+
+describe('MEI-317 recovery shares the run with active siblings, and a new run needs a fresh request (AC9, AC10)', () => {
+  test('AC9: while an independent sibling is still watched, recovery joins the run: the same budget and deadline, one writer', (t) => {
+    const run = pausedByOutsidePush(t, independent);
+    const status = monitor('status', run, { now: at(5.3) }).json;
+    assert.equal(member(status, CART).status, 'watching', 'the independent sibling goes on');
+
+    const second = monitor('start', run, { now: at(6), session: 's2', input: request({ [SHOP]: OUTSIDE }), args: ['--origin', 'explicit'] });
+    assert.equal(second.json.role, 'observer', 'the live writer keeps the run');
+    assert.equal(member(second.json, SHOP).status, 'paused', 'an observer adopts nothing');
+
+    const resumed = monitor('start', run, { now: at(9), session: 's2', input: request({ [SHOP]: OUTSIDE }), args: ['--origin', 'explicit'] });
+    assert.equal(resumed.json.role, 'writer');
+    assert.equal(resumed.json.entry, 'resumed');
+    assert.equal(resumed.json.run, 1);
+    assert.equal(resumed.json.deadline, at(30));
+    assert.deepEqual(resumed.json.cycles, { used: 1, limit: 3 });
+    assert.deepEqual(resumed.json.adopted.map((entry) => [entry.url, entry.to]), [[SHOP, OUTSIDE]]);
+    assert.equal(member(resumed.json, SHOP).status, 'watching');
+    assert.ok(member(resumed.json, SHOP).pendingVerification);
+    assert.equal(member(resumed.json, CART).pendingVerification ?? null, null, 'the independent sibling keeps its verification');
+  });
+
+  test('AC10: once the run has ended only a fresh explicit request opens a new bounded run, and earlier runs stay on record', (t) => {
+    const run = pausedByOutsidePush(t);
+    monitor('handoff', run, { now: at(5.5) });
+    const auto = monitor('start', run, { now: at(7), session: 's2', input: { ...single, members: [{ ...shopMember, verified: OUTSIDE }] }, args: ['--origin', 'handoff'] });
+    assert.equal(auto.json.entry, 'ended', 'an automatic retry grants no budget');
+    const fresh = monitor('start', run, { now: at(8), session: 's2', input: request({ [SHOP]: OUTSIDE }), args: ['--origin', 'explicit'] });
+    assert.equal(fresh.json.entry, 'fresh');
+    assert.equal(fresh.json.run, 2);
+    assert.equal(fresh.json.deadline, at(38));
+    assert.ok(existsSync(join(run, 'repair-pr', 'run-1.json')), 'the earlier run is kept');
+    assert.equal(JSON.parse(readFileSync(join(run, 'repair-pr', 'run-2.json'), 'utf8')).previous, 1);
+  });
+});
+
+describe('MEI-317 lost or untrusted state is rebuilt only on an explicit request (AC8, AC11, AC12, AC14)', () => {
+  function untrusted(t, { recent = false } = {}) {
+    const run = tempDir(t, 'katana-run-');
+    mkdirSync(join(run, 'repair-pr'), { recursive: true });
+    const path = join(run, 'repair-pr', 'run-1.json');
+    writeFileSync(path, '{"format": "katana-repair-run/1", "cycles": {"used": 7');
+    if (!recent) {
+      const hourAgo = new Date(Date.now() - 60 * 60_000);
+      utimesSync(path, hourAgo, hourAgo);
+    }
+    return run;
+  }
+
+  test('AC8, AC14: a handoff never resets an untrusted run; it names the record and the command that starts a fresh one', (t) => {
+    const run = untrusted(t);
+    const handed = monitor('start', run, { now: at(1), input: single, args: ['--origin', 'handoff'] });
+    assert.equal(handed.code, 1);
+    assert.equal(handed.json.status, 'untrusted');
+    assert.deepEqual(handed.json.commands, [`/repair-pr ${SHOP}`]);
+    assert.equal(readFileSync(join(run, 'repair-pr', 'run-1.json'), 'utf8').length > 0, true, 'the record is left as it is');
+  });
+
+  test('AC8, AC12: an explicit request reports the earlier run incomplete with what is missing, then rebuilds evidence from the live head', (t) => {
+    const run = untrusted(t);
+    const fresh = monitor('start', run, { now: at(1), input: request({ [SHOP]: OUTSIDE }), args: ['--origin', 'explicit'] });
+    assert.equal(fresh.code, 0, JSON.stringify(fresh.json));
+    assert.equal(fresh.json.run, 2);
+    assert.equal(fresh.json.prior.run, 1);
+    assert.equal(fresh.json.prior.status, 'incomplete');
+    assert.ok(fresh.json.prior.missing.length > 0);
+    assert.deepEqual(fresh.json.cycles, { used: 0, limit: 3 });
+    assert.match(member(fresh.json, SHOP).pendingVerification.reason, /cannot be trusted/);
+    const report = monitor('handoff', run, { now: at(1.5), session: fresh.json.session }).json;
+    assert.equal(report.prior.status, 'incomplete');
+  });
+
+  test('AC12: an untrusted record written moments ago may still have a writer, so nothing starts', (t) => {
+    const run = untrusted(t, { recent: true });
+    const busy = monitor('start', run, { input: request({ [SHOP]: OUTSIDE }), args: ['--origin', 'explicit'] });
+    assert.equal(busy.code, 1);
+    assert.equal(busy.json.status, 'busy');
+    assert.deepEqual(busy.json.commands, [`/repair-pr ${SHOP}`]);
+  });
+
+  test('AC12: with no earlier run here, the live head is verified before success is claimed', (t) => {
+    const run = tempDir(t, 'katana-run-');
+    const fresh = monitor('start', run, { now: at(1), input: request({ [SHOP]: SHOP_HEAD }), args: ['--origin', 'explicit'] });
+    assert.match(member(fresh.json, SHOP).pendingVerification.reason, /no earlier run/);
+    observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'clean' }], fresh.json.session);
+    const later = observe(run, 4.5, [{ url: SHOP, head: SHOP_HEAD, verdict: 'clean' }], fresh.json.session);
+    assert.equal(member(later, SHOP).status, 'watching');
+    assert.equal(later.next.action, 'verify');
+  });
+
+  test('an explicit request after a run that verified the same head carries that verification over', (t) => {
+    const run = started(t);
+    observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'clean' }]);
+    observe(run, 4.5, [{ url: SHOP, head: SHOP_HEAD, verdict: 'clean' }]);
+    monitor('handoff', run, { now: at(5) });
+    const fresh = monitor('start', run, { now: at(60), session: 's2', input: request({ [SHOP]: SHOP_HEAD }), args: ['--origin', 'explicit'] });
+    const shop = member(fresh.json, SHOP);
+    assert.equal(shop.pendingVerification, null);
+    assert.equal(shop.verified, SHOP_HEAD);
+    const record = JSON.parse(readFileSync(join(run, 'repair-pr', 'run-2.json'), 'utf8'));
+    assert.deepEqual(record.members[0].evidence, ['verification-0.md'], 'the evidence for that head still counts');
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------
+// The checkout: what changed, and a safe place to continue (R25, R26)
+// ---------------------------------------------------------------------------------------------------------
+
+const run = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const IDENTITY = ['-c', 'user.name=Katana', '-c', 'user.email=katana@example.test'];
+
+function commit(cwd, file, content, message, who = IDENTITY) {
+  writeFileSync(join(cwd, file), content);
+  run(cwd, 'add', file);
+  execFileSync('git', ['-C', cwd, ...who, 'commit', '-q', '-m', message]);
+  return run(cwd, 'rev-parse', 'HEAD');
+}
+
+/** An origin with a verified feature branch, our checkout of it and a contributor's clone. */
+function repos(t) {
+  const root = tempDir(t, 'katana-recover-git-');
+  const origin = join(root, 'origin.git');
+  execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin]);
+  const seed = join(root, 'seed');
+  execFileSync('git', ['clone', '-q', origin, seed]);
+  commit(seed, 'cart.js', 'total\n', 'base');
+  run(seed, 'push', '-q', 'origin', 'HEAD:main');
+  run(seed, 'switch', '-q', '-c', 'feat-latency');
+  const verified = commit(seed, 'cart.js', 'total\nround\n', 'feat: round totals');
+  run(seed, 'push', '-q', 'origin', 'feat-latency');
+  const ours = join(root, 'ours');
+  execFileSync('git', ['clone', '-q', '-b', 'feat-latency', origin, ours]);
+  const theirs = join(root, 'theirs');
+  execFileSync('git', ['clone', '-q', '-b', 'feat-latency', origin, theirs]);
+  return { root, origin, ours, theirs, verified };
+}
+
+const CONTRIBUTOR = ['-c', 'user.name=Dana Contributor', '-c', 'user.email=dana@example.test'];
+const recover = (...args) => script('recover.mjs', args);
+
+describe('MEI-317 recover.mjs reads what changed and aligns a checkout only when nothing is lost (AC4, AC5, AC11)', () => {
+  test('AC4, AC5: inspect lists the contributor\'s commits since the verified head and the checkout\'s own unpushed repair', (t) => {
+    const { ours, theirs, verified } = repos(t);
+    const local = commit(ours, 'cart.js', 'total\nround\ntax\n', 'fix: tax after rounding');
+    const pushed = commit(theirs, 'notes.md', 'why\n', 'docs: explain rounding', CONTRIBUTOR);
+    run(theirs, 'push', '-q', 'origin', 'feat-latency');
+
+    const seen = recover('inspect', '--checkout', ours, '--branch', 'feat-latency', '--base', 'main', '--from', verified, '--to', pushed);
+    assert.equal(seen.code, 0, seen.stderr || JSON.stringify(seen.json));
+    assert.equal(seen.json.ancestry, 'descendant');
+    assert.deepEqual(seen.json.commits, [{ sha: pushed, author: 'Dana Contributor', subject: 'docs: explain rounding' }]);
+    assert.deepEqual(seen.json.files, ['notes.md']);
+    assert.equal(seen.json.checkout.clean, true);
+    assert.equal(seen.json.checkout.head, local);
+    assert.equal(seen.json.checkout.relation, 'diverged');
+    assert.deepEqual(seen.json.checkout.extra, [local]);
+    assert.equal(run(ours, 'rev-parse', 'HEAD'), local, 'inspecting moves nothing');
+  });
+
+  test('AC5: align keeps the run\'s own repair under a preserved ref and moves the checkout to the contributor\'s head', (t) => {
+    const { ours, theirs, verified } = repos(t);
+    const local = commit(ours, 'cart.js', 'total\nround\ntax\n', 'fix: tax after rounding');
+    const pushed = commit(theirs, 'notes.md', 'why\n', 'docs: explain rounding', CONTRIBUTOR);
+    run(theirs, 'push', '-q', 'origin', 'feat-latency');
+    recover('inspect', '--checkout', ours, '--branch', 'feat-latency', '--base', 'main', '--from', verified, '--to', pushed);
+
+    const aligned = recover('align', '--checkout', ours, '--branch', 'feat-latency', '--to', pushed, '--from', verified, '--local', local);
+    assert.equal(aligned.code, 0, aligned.stderr || JSON.stringify(aligned.json));
+    assert.equal(aligned.json.status, 'aligned');
+    assert.equal(aligned.json.preserved.head, local);
+    assert.match(aligned.json.preserved.ref, /^refs\/katana\/preserved\/feat-latency\//);
+    assert.equal(run(ours, 'rev-parse', aligned.json.preserved.ref), local, 'the saved repair is still reachable');
+    assert.equal(run(ours, 'rev-parse', 'HEAD'), pushed, 'the checkout continues from the contributor\'s head');
+    assert.equal(run(ours, 'symbolic-ref', '--short', 'HEAD'), 'feat-latency');
+  });
+
+  test('a checkout behind the new head fast-forwards; one already there is left as it is', (t) => {
+    const { ours, theirs, verified } = repos(t);
+    const pushed = commit(theirs, 'notes.md', 'why\n', 'docs: explain rounding', CONTRIBUTOR);
+    run(theirs, 'push', '-q', 'origin', 'feat-latency');
+    recover('inspect', '--checkout', ours, '--branch', 'feat-latency', '--base', 'main', '--from', verified, '--to', pushed);
+    const forward = recover('align', '--checkout', ours, '--branch', 'feat-latency', '--to', pushed);
+    assert.equal(forward.json.status, 'fast-forwarded', JSON.stringify(forward.json));
+    assert.equal(run(ours, 'rev-parse', 'HEAD'), pushed);
+    assert.equal(recover('align', '--checkout', ours, '--branch', 'feat-latency', '--to', pushed).json.status, 'at-head');
+  });
+
+  test('AC11: someone else\'s unpushed work, local changes or rewritten history leave the checkout untouched', (t) => {
+    const { ours, theirs, verified } = repos(t);
+    const mine = commit(ours, 'cart.js', 'total\nround\nmine\n', 'wip: not the run\'s repair');
+    const pushed = commit(theirs, 'notes.md', 'why\n', 'docs: explain rounding', CONTRIBUTOR);
+    run(theirs, 'push', '-q', 'origin', 'feat-latency');
+    recover('inspect', '--checkout', ours, '--branch', 'feat-latency', '--base', 'main', '--from', verified, '--to', pushed);
+
+    const unpushed = recover('align', '--checkout', ours, '--branch', 'feat-latency', '--to', pushed, '--from', verified, '--local', 'f'.repeat(40));
+    assert.equal(unpushed.code, 1);
+    assert.equal(unpushed.json.status, 'unpushed');
+    assert.deepEqual(unpushed.json.extra, [mine]);
+    assert.equal(run(ours, 'rev-parse', 'HEAD'), mine);
+
+    writeFileSync(join(ours, 'cart.js'), 'edited\n');
+    const dirty = recover('align', '--checkout', ours, '--branch', 'feat-latency', '--to', pushed, '--from', verified, '--local', mine);
+    assert.equal(dirty.json.status, 'dirty');
+    assert.equal(readFileSync(join(ours, 'cart.js'), 'utf8'), 'edited\n');
+  });
+
+  test('AC11: a force-pushed head that drops the verified commit reads as diverged and is never aligned to', (t) => {
+    const { ours, theirs, verified } = repos(t);
+    run(theirs, 'reset', '-q', '--hard', 'HEAD~1');
+    const rewritten = commit(theirs, 'cart.js', 'total\nrewritten\n', 'feat: another approach', CONTRIBUTOR);
+    run(theirs, 'push', '-q', '--force', 'origin', 'feat-latency');
+
+    const seen = recover('inspect', '--checkout', ours, '--branch', 'feat-latency', '--base', 'main', '--from', verified, '--to', rewritten);
+    assert.equal(seen.json.ancestry, 'diverged');
+    assert.deepEqual(seen.json.dropped, [verified], 'the commits the new head no longer holds are named');
+    const refused = recover('align', '--checkout', ours, '--branch', 'feat-latency', '--to', rewritten, '--from', verified);
+    assert.equal(refused.code, 1);
+    assert.equal(refused.json.status, 'diverged');
+    assert.equal(run(ours, 'rev-parse', 'HEAD'), verified);
+  });
+
+  test('a head the remote does not hold is reported as unreadable, with what restores it', (t) => {
+    const { ours, verified } = repos(t);
+    const missing = recover('inspect', '--checkout', ours, '--branch', 'feat-latency', '--base', 'main', '--from', verified, '--to', '9'.repeat(40));
+    assert.equal(missing.code, 1);
+    assert.equal(missing.json.status, 'unavailable');
+    assert.ok(missing.json.need);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------
+// The flow's instructions
+// ---------------------------------------------------------------------------------------------------------
+
+const read = (path) => readFileSync(new URL(`../../src/skills/sdlc/flows/repair-pr/${path}`, import.meta.url), 'utf8').replace(/\s+/g, ' ');
+const section = (markdown, heading) => markdown.split(/ (?=## )/).find((part) => part.startsWith(`## ${heading}`)) ?? '';
+
+describe('MEI-317 the flow follows the recovery the helper records', () => {
+  const skill = read('SKILL.md');
+  const repair = read('repair.md');
+  const recovery = read('recover.md');
+
+  test('the start step reports reconciled writes, adopted heads and an incomplete prior run, and routes to recovery', () => {
+    const start = section(skill, '2. Start the run');
+    for (const word of ['`reconciled`', '`adopted`', '`prior`', 'recover.md', '`busy`']) assert.ok(start.includes(word), `step 2 names ${word}`);
+  });
+
+  test('the helper\'s verify and refresh steps are followed', () => {
+    const assess = section(skill, '5. Assess');
+    assert.match(assess, /`verify`/);
+    assert.match(assess, /`refresh`/);
+    assert.match(recovery, /monitor\.mjs record-verification/);
+    assert.match(recovery, /check-write <run> --session <session> --url <url> --head/);
+  });
+
+  test('recovery inspects before adopting, aligns only safely, and never replays the saved patch', () => {
+    assert.match(recovery, /recover\.mjs inspect/);
+    assert.match(recovery, /recover\.mjs align/);
+    assert.match(recovery, /never replay/i);
+    assert.match(recovery, /contributor/i);
+    assert.match(recovery, /untouched/);
+  });
+
+  test('every write names the commit it leaves, and an unknown outcome is settled by observing the host', () => {
+    assert.match(repair, /check-write <run> --session <session> --url <url> --head <local head>/);
+    assert.match(repair, /reconcil/);
+  });
+
+  test('a paused PR is handed off with the commits between its heads and the preserved work', () => {
+    const handoff = section(skill, '6. Hand off');
+    assert.match(handoff, /recover\.mjs inspect/);
+    assert.match(handoff, /preserved/);
+    assert.match(handoff, /`prior`/);
+  });
+});

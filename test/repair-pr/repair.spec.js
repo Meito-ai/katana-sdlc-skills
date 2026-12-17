@@ -123,27 +123,27 @@ describe('MEI-316 repair cycles in the monitoring helper', () => {
   test('AC11, AC12: a write is cleared only in an active cycle, for a PR still repaired, right after a fresh observation and before the deadline', (t) => {
     const run = started(t);
     observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }, { url: CART, head: CART_HEAD, verdict: 'clean' }]);
-    const none = monitor('check-write', run, { now: at(2.5), args: ['--url', SHOP] });
+    const none = monitor('check-write', run, { now: at(2.5), args: ['--url', SHOP, '--head', SHOP_FIX] });
     assert.equal(none.code, 1);
     assert.match(none.json.reason, /no repair cycle is active/);
 
     monitor('reserve-cycle', run, { now: at(3), args: ['--reason', 'F1', '--url', SHOP] });
-    const outside = monitor('check-write', run, { now: at(3), args: ['--url', CART] });
+    const outside = monitor('check-write', run, { now: at(3), args: ['--url', CART, '--head', CART_FIX] });
     assert.equal(outside.json.status, 'withheld');
     assert.match(outside.json.reason, /not part of repair cycle 1/);
 
-    const stale = monitor('check-write', run, { now: at(3.5), args: ['--url', SHOP] });
+    const stale = monitor('check-write', run, { now: at(3.5), args: ['--url', SHOP, '--head', SHOP_FIX] });
     assert.equal(stale.json.status, 'withheld');
     assert.match(stale.json.reason, /observe it again first/);
 
     observe(run, 4, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }]);
-    const cleared = monitor('check-write', run, { now: at(4.2), args: ['--url', SHOP] });
+    const cleared = monitor('check-write', run, { now: at(4.2), args: ['--url', SHOP, '--head', SHOP_FIX] });
     assert.equal(cleared.code, 0, cleared.stderr);
-    assert.deepEqual(cleared.json.write, { url: SHOP, expectedHead: SHOP_HEAD, deadline: at(30), checkout: '/work/shop', branch: 'feat-latency', base: 'main' });
+    assert.deepEqual(cleared.json.write, { url: SHOP, kind: 'push', head: SHOP_FIX, expectedHead: SHOP_HEAD, deadline: at(30), checkout: '/work/shop', branch: 'feat-latency', base: 'main' });
     assert.equal(cleared.json.intendedWrites[0].state, 'in-flight');
 
-    assert.equal(monitor('check-write', run, { now: at(4.3), session: 's2', args: ['--url', SHOP] }).json.status, 'not-writer');
-    const late = monitor('check-write', run, { now: at(30), args: ['--url', SHOP] });
+    assert.equal(monitor('check-write', run, { now: at(4.3), session: 's2', args: ['--url', SHOP, '--head', SHOP_FIX] }).json.status, 'not-writer');
+    const late = monitor('check-write', run, { now: at(30), args: ['--url', SHOP, '--head', SHOP_FIX] });
     assert.equal(late.code, 1);
     assert.equal(late.json.status, 'ended', 'no time left: the write is withheld');
   });
@@ -153,7 +153,7 @@ describe('MEI-316 repair cycles in the monitoring helper', () => {
     observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }, { url: CART, head: CART_HEAD, verdict: 'clean' }]);
     monitor('reserve-cycle', run, { now: at(3), args: ['--reason', 'F1', '--url', SHOP] });
     observe(run, 4, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }, { url: CART, head: CART_HEAD, verdict: 'clean' }]);
-    monitor('check-write', run, { now: at(4.1), args: ['--url', SHOP] });
+    monitor('check-write', run, { now: at(4.1), args: ['--url', SHOP, '--head', SHOP_FIX] });
     const pushed = monitor('record-write', run, { now: at(4.3), args: ['--url', SHOP, '--outcome', 'pushed', '--head', SHOP_FIX] });
     assert.equal(pushed.code, 0, pushed.stderr);
     const shop = member(pushed.json, SHOP);
@@ -175,7 +175,7 @@ describe('MEI-316 repair cycles in the monitoring helper', () => {
     const report = monitor('handoff', run, { now: at(7.1) }).json;
     assert.equal(report.combined.result, 'success');
     assert.deepEqual(member(report, SHOP).attempts, [{ cycle: 1, at: at(3), reason: 'F1', outcome: 'pushed', result: 'F1 fixed and verified' }]);
-    assert.deepEqual(member(report, SHOP).writes, [{ cycle: 1, from: SHOP_HEAD, to: SHOP_FIX, state: 'pushed', reason: null }]);
+    assert.deepEqual(member(report, SHOP).writes, [{ cycle: 1, kind: 'push', from: SHOP_HEAD, to: SHOP_FIX, state: 'pushed', reason: null }]);
     assert.ok(member(report, SHOP).evidence.includes('/run/repair-1/verification.md'));
   });
 
@@ -239,19 +239,19 @@ describe('MEI-316 repair cycles in the monitoring helper', () => {
     observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }, { url: CART, head: CART_HEAD, verdict: 'repair', findings: [finding] }]);
     monitor('reserve-cycle', run, { now: at(3), args: ['--reason', 'F1 in both', '--url', SHOP, '--url', CART] });
     observe(run, 4, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair' }, { url: CART, head: CART_HEAD, verdict: 'repair' }]);
-    assert.equal(monitor('check-write', run, { now: at(4.1), args: ['--url', SHOP] }).code, 0);
+    assert.equal(monitor('check-write', run, { now: at(4.1), args: ['--url', SHOP, '--head', SHOP_FIX] }).code, 0);
     const merged = observe(run, 4.2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'stopped', state: 'merged' }, { url: CART, head: CART_HEAD, verdict: 'repair' }]);
     assert.equal(member(merged, SHOP).status, 'merged');
     assert.match(member(merged, SHOP).reason, /during repair cycle 1/);
-    const after = monitor('check-write', run, { now: at(4.3), args: ['--url', SHOP] });
+    const after = monitor('check-write', run, { now: at(4.3), args: ['--url', SHOP, '--head', SHOP_FIX] });
     assert.equal(after.json.status, 'withheld');
     assert.match(after.json.reason, /merged/);
-    assert.equal(monitor('check-write', run, { now: at(4.3), args: ['--url', CART] }).code, 0, 'the open sibling goes on');
+    assert.equal(monitor('check-write', run, { now: at(4.3), args: ['--url', CART, '--head', CART_FIX] }).code, 0, 'the open sibling goes on');
     monitor('record-write', run, { now: at(4.4), args: ['--url', SHOP, '--outcome', 'withheld', '--reason', 'guard: the PR is merged'] });
     const report = monitor('handoff', run, { now: at(5) }).json;
     const shop = member(report, SHOP);
     assert.equal(shop.outcome, 'merged');
-    assert.deepEqual(shop.writes, [{ cycle: 1, from: SHOP_HEAD, to: null, state: 'withheld', reason: 'guard: the PR is merged' }]);
+    assert.deepEqual(shop.writes, [{ cycle: 1, kind: 'push', from: SHOP_HEAD, to: SHOP_FIX, state: 'withheld', reason: 'guard: the PR is merged' }], 'the commit it meant to push is kept');
     assert.notEqual(report.combined.result, 'success');
   });
 
@@ -260,7 +260,7 @@ describe('MEI-316 repair cycles in the monitoring helper', () => {
     observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }]);
     monitor('reserve-cycle', run, { now: at(3), args: ['--reason', 'F1', '--url', SHOP] });
     observe(run, 4, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair' }]);
-    assert.equal(monitor('check-write', run, { now: at(4.1), args: ['--url', SHOP] }).code, 0);
+    assert.equal(monitor('check-write', run, { now: at(4.1), args: ['--url', SHOP, '--head', SHOP_FIX] }).code, 0);
     monitor('record-write', run, { now: at(4.3), args: ['--url', SHOP, '--outcome', 'withheld', '--head', SHOP_FIX, '--reason', 'refresh withheld: the PR is merged'] });
     const seen = observe(run, 4.4, [{ url: SHOP, head: SHOP_HEAD, verdict: 'stopped', state: 'merged' }]);
     assert.equal(member(seen, SHOP).status, 'merged');
@@ -274,9 +274,9 @@ describe('MEI-316 repair cycles in the monitoring helper', () => {
     observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }, { url: CART, head: CART_HEAD, verdict: 'repair', findings: [finding] }]);
     monitor('reserve-cycle', run, { now: at(3), args: ['--reason', 'F1 in both', '--url', SHOP, '--url', CART] });
     observe(run, 4, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair' }, { url: CART, head: CART_HEAD, verdict: 'repair' }]);
-    monitor('check-write', run, { now: at(4.1), args: ['--url', SHOP] });
+    monitor('check-write', run, { now: at(4.1), args: ['--url', SHOP, '--head', SHOP_FIX] });
     monitor('record-write', run, { now: at(4.2), args: ['--url', SHOP, '--outcome', 'pushed', '--head', SHOP_FIX] });
-    monitor('check-write', run, { now: at(4.3), args: ['--url', CART] });
+    monitor('check-write', run, { now: at(4.3), args: ['--url', CART, '--head', CART_FIX] });
     monitor('record-write', run, { now: at(4.4), args: ['--url', CART, '--outcome', 'withheld', '--head', CART_FIX, '--reason', 'gate: lint fails'] });
     const closed = monitor('close-cycle', run, { now: at(4.5), args: ['--outcome', 'kept-local', '--reason', 'shop pushed, cart kept local'] });
     assert.equal(closed.code, 0, closed.stderr || JSON.stringify(closed.json));
@@ -290,9 +290,9 @@ describe('MEI-316 repair cycles in the monitoring helper', () => {
     observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }, { url: CART, head: CART_HEAD, verdict: 'repair', findings: [finding] }]);
     monitor('reserve-cycle', run, { now: at(3), args: ['--reason', 'F1 in both', '--url', SHOP, '--url', CART] });
     observe(run, 4, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair' }, { url: CART, head: CART_HEAD, verdict: 'repair' }]);
-    monitor('check-write', run, { now: at(4.1), args: ['--url', SHOP] });
+    monitor('check-write', run, { now: at(4.1), args: ['--url', SHOP, '--head', SHOP_FIX] });
     monitor('record-write', run, { now: at(4.2), args: ['--url', SHOP, '--outcome', 'pushed', '--head', SHOP_FIX] });
-    monitor('check-write', run, { now: at(4.3), args: ['--url', CART] });
+    monitor('check-write', run, { now: at(4.3), args: ['--url', CART, '--head', CART_FIX] });
     monitor('record-write', run, { now: at(4.4), args: ['--url', CART, '--outcome', 'withheld', '--head', CART_FIX, '--reason', 'guard: head moved'] });
     const closed = monitor('close-cycle', run, { now: at(4.5), args: ['--outcome', 'kept-local', '--reason', 'shop pushed, cart kept local'] });
     assert.equal(closed.code, 0, closed.stderr || JSON.stringify(closed.json));
@@ -320,7 +320,7 @@ describe('MEI-316 repair cycles in the monitoring helper', () => {
     observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }]);
     monitor('reserve-cycle', run, { now: at(3), args: ['--reason', 'F1', '--url', SHOP] });
     observe(run, 4, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair' }]);
-    monitor('check-write', run, { now: at(4.1), args: ['--url', SHOP] });
+    monitor('check-write', run, { now: at(4.1), args: ['--url', SHOP, '--head', SHOP_FIX] });
     observe(run, 4.2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'stopped', state: 'merged' }]);
     const shop = member(monitor('handoff', run, { now: at(5) }).json, SHOP);
     assert.ok(shop.risks.some((risk) => /in flight when the PR was merged, and no outcome was recorded: reconcile with the host/.test(risk)), shop.risks.join('\n'));
@@ -332,7 +332,7 @@ describe('MEI-316 repair cycles in the monitoring helper', () => {
     observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }]);
     monitor('reserve-cycle', run, { now: at(3), args: ['--reason', 'F1', '--url', SHOP] });
     observe(run, 4, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair' }]);
-    monitor('check-write', run, { now: at(4.1), args: ['--url', SHOP] });
+    monitor('check-write', run, { now: at(4.1), args: ['--url', SHOP, '--head', SHOP_FIX] });
     observe(run, 4.2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'stopped', state: 'merged' }]);
     const recorded = monitor('record-write', run, { now: at(4.5), args: ['--url', SHOP, '--outcome', 'pushed', '--head', SHOP_FIX] });
     assert.equal(recorded.code, 0, 'the outcome of a write in flight is recorded even after the run ended');
@@ -357,8 +357,8 @@ describe('MEI-316 repair cycles in the monitoring helper', () => {
     const moved = observe(run, 4.1, [{ url: SHOP, head: OUTSIDE, verdict: 'stopped' }, { url: CART, head: CART_HEAD, verdict: 'repair' }]);
     assert.equal(member(moved, SHOP).status, 'paused');
     assert.equal(member(moved, CART).status, 'repairing', 'cart rests on nothing shop holds');
-    assert.equal(monitor('check-write', run, { now: at(4.2), args: ['--url', SHOP] }).json.status, 'withheld');
-    assert.equal(monitor('check-write', run, { now: at(4.2), args: ['--url', CART] }).code, 0);
+    assert.equal(monitor('check-write', run, { now: at(4.2), args: ['--url', SHOP, '--head', SHOP_FIX] }).json.status, 'withheld');
+    assert.equal(monitor('check-write', run, { now: at(4.2), args: ['--url', CART, '--head', CART_FIX] }).code, 0);
     monitor('record-write', run, { now: at(4.3), args: ['--url', CART, '--outcome', 'pushed', '--head', CART_FIX] });
     monitor('close-cycle', run, { now: at(4.4), args: ['--outcome', 'pushed', '--reason', 'cart repaired; shop paused by an outside push'] });
     const report = monitor('handoff', run, { now: at(5) }).json;
@@ -376,7 +376,7 @@ describe('MEI-316 repair cycles in the monitoring helper', () => {
     const moved = observe(run, 4, [{ url: SHOP, head: OUTSIDE, verdict: 'stopped' }, { url: CART, head: CART_HEAD, verdict: 'repair' }]);
     assert.equal(member(moved, CART).status, 'paused');
     assert.match(member(moved, CART).reason, /rests on/);
-    const refused = monitor('check-write', run, { now: at(4.1), args: ['--url', CART] });
+    const refused = monitor('check-write', run, { now: at(4.1), args: ['--url', CART, '--head', CART_FIX] });
     assert.equal(refused.code, 1, 'no write to a paused PR');
     assert.deepEqual(member(moved, CART).dependsOn, [{ url: SHOP, revision: SHOP_HEAD }]);
   });
@@ -399,7 +399,7 @@ describe('MEI-316 repair cycles in the monitoring helper', () => {
     observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }, { url: CART, head: CART_HEAD, verdict: 'repair', findings: [finding] }]);
     monitor('reserve-cycle', run, { now: at(3), args: ['--reason', 'F1 in both', '--url', SHOP, '--url', CART] });
     observe(run, 4, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair' }, { url: CART, head: CART_HEAD, verdict: 'repair' }]);
-    monitor('check-write', run, { now: at(4.1), args: ['--url', SHOP] });
+    monitor('check-write', run, { now: at(4.1), args: ['--url', SHOP, '--head', SHOP_FIX] });
     monitor('record-write', run, { now: at(4.2), args: ['--url', SHOP, '--outcome', 'pushed', '--head', SHOP_FIX] });
     const merged = observe(run, 4.3, [{ url: SHOP, head: SHOP_FIX, verdict: 'pending' }, { url: CART, head: CART_HEAD, verdict: 'stopped', state: 'merged' }]);
     assert.equal(merged.activeCycle, 1, 'the flow closes a cycle that pushed');
@@ -427,7 +427,7 @@ describe('MEI-316 repair cycles in the monitoring helper', () => {
     monitor('reserve-cycle', run, { now: at(3), args: ['--reason', 'F1', '--url', SHOP] });
     assert.equal(monitor('start', run, { now: at(12), session: 's2', input: linked, args: ['--origin', 'handoff'] }).json.role, 'observer', 'a second session cannot take the run during the build');
     observe(run, 14, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair' }]);
-    assert.equal(monitor('check-write', run, { now: at(14.2), args: ['--url', SHOP] }).code, 0, 'eleven minutes into the cycle, the writer still holds the run');
+    assert.equal(monitor('check-write', run, { now: at(14.2), args: ['--url', SHOP, '--head', SHOP_FIX] }).code, 0, 'eleven minutes into the cycle, the writer still holds the run');
     monitor('close-cycle', run, { now: at(15), args: ['--outcome', 'kept-local', '--reason', 'checks fail'] });
     assert.equal(monitor('start', run, { now: at(18.5), session: 's2', input: linked, args: ['--origin', 'handoff'] }).json.role, 'writer');
   });
@@ -437,7 +437,7 @@ describe('MEI-316 repair cycles in the monitoring helper', () => {
     observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }]);
     monitor('reserve-cycle', run, { now: at(3), args: ['--reason', 'F1', '--url', SHOP] });
     observe(run, 5, [{ url: SHOP, verdict: 'unavailable', reason: 'HTTP 502' }]);
-    const refused = monitor('check-write', run, { now: at(5.1), args: ['--url', SHOP] });
+    const refused = monitor('check-write', run, { now: at(5.1), args: ['--url', SHOP, '--head', SHOP_FIX] });
     assert.equal(refused.json.status, 'withheld');
     assert.match(refused.json.reason, /observe it again first/);
   });

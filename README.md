@@ -287,7 +287,9 @@ in the original spec, refine it separately with `/tech-design <id>`, or resolve 
    leave the session: the handoff lists each PR's outcome, evidence and, for anything unfinished, the
    blocker, the remedy and the exact `/repair-pr <URL>` command to continue. Running that command
    later starts a fresh 30-minute run, and a second invocation during a run joins it without a
-   second writer.
+   second writer. After someone else's push it takes up their head with their commits intact, sets
+   its own unpushed repair aside instead of replaying it, and verifies the new head before it claims
+   success. A push whose outcome was lost is checked on the host first, never repeated.
 
 After merge, an Engineer can run `branch-shutdown` from the default branch to check that the
 work survived and retire the named branch and its worktree.
@@ -381,7 +383,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 - **[`address-findings`](./src/skills/sdlc/atomic/address-findings)** <!-- stamp: ecd2b877c9aa --> [Atomic](./docs/atomic-skills.md#address-findings) · Tests and commits related fixes together in each owning repo, reuses committed progress on retry, and records a fix, answer or escalation for each open finding.
 - **[`open-pr`](./src/skills/sdlc/atomic/open-pr)** <!-- stamp: 50087aef1cad --> [Atomic](./docs/atomic-skills.md#open-pr) · Opens or updates a pull or merge request from any repo's worktree, linking a work item's sibling PRs, or writes just the description. A refresh keeps the PR's review status and writes only after confirming the PR, its open state, the expected head and the time left.
 - **[`visual-pr`](./src/skills/sdlc/atomic/visual-pr)** <!-- stamp: c571667f5025 --> [Atomic](./docs/atomic-skills.md#visual-pr) · Adds a visual summary stamped with the branch head to a GitHub PR or a local file, from any repo's worktree.
-- **[`repair-pr`](./src/skills/sdlc/flows/repair-pr)** <!-- stamp: 42cee0ec11d6 --> Flow · Monitors a PR or merge request and its linked PRs for one bounded run. `implement-issue` starts it right after publication, and you can start it with `/repair-pr <URL>`, a PR number or the current branch. A run lasts 30 minutes and allows three repair cycles, which observation never uses. It reports success only from an assessment taken after two quiet minutes. It retires merged and closed PRs, pauses on someone else's push, and resumes or joins an interrupted run with a single writer. It reconstructs the change's scope when Katana did not open the PR. It repairs failing checks and bot findings the change caused, and conflicts or required base updates it can resolve mechanically, verifying and reviewing each repair before a guarded push to the same PR. It never force-pushes, rebases or changes a review status, and hands back each PR's outcome, attempts, evidence and the exact command to continue.
+- **[`repair-pr`](./src/skills/sdlc/flows/repair-pr)** <!-- stamp: 42cee0ec11d6 --> Flow · Monitors a PR or merge request and its linked PRs for one bounded run. `implement-issue` starts it right after publication, and you can start it with `/repair-pr <URL>`, a PR number or the current branch. A run lasts 30 minutes and allows three repair cycles, which observation never uses. It reports success only from an assessment taken after two quiet minutes. It retires merged and closed PRs, pauses on someone else's push, and resumes or joins an interrupted run with a single writer. On request it takes up a head someone else pushed, keeping their commits and setting its own saved repair aside, and verifies that head independently before claiming success. It checks an interrupted or uncertain push against the host before any other write, so a push that landed is never repeated. It reconstructs the change's scope when Katana did not open the PR. It repairs failing checks and bot findings the change caused, and conflicts or required base updates it can resolve mechanically, verifying and reviewing each repair before a guarded push to the same PR. It never force-pushes, rebases or changes a review status, and hands back each PR's outcome, attempts, evidence and the exact command to continue.
   Needs `assess-pr`, `build-issue`, `check-change`, `verify-behavior`, `review-change`, `open-pr` and `issue-tracker`, `resolve-workspace` in a factory repo and `visual-pr` on GitHub.
 - **[`assess-pr`](./src/skills/sdlc/atomic/assess-pr)** <!-- stamp: c30c7d1f92b3 --> [Atomic](./docs/atomic-skills.md#assess-pr) · Judges one PR snapshot at an expected revision as stopped, incomplete, repair, pending or clean, with reasons, actionable findings and deferred feedback, without waiting, editing or publishing.
 
@@ -402,7 +404,7 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 <!-- stats:start -->
 
 **36** published skills, including **21** atomic skills.
-**1386** offline tests passed in the full suite.
+**1415** offline tests passed in the full suite.
 
 **Evaluation inventory** · **109** mandatory scenarios (**103** across **22** atomic skills + **6** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
 
