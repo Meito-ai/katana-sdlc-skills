@@ -21,12 +21,12 @@ choices. Return significant unsettled choices as `decision needed`.
 
 ## Inputs
 
-- **`issue`** (required): inline text or file path of the issue as it now stands, with any design
-  approved for it.
+- **`issue`** (required): inline text or file path of the issue, with any design approved for it.
 - **`checks`** (required): the required lint, typecheck, build and test commands, plus the
-  single-test-file command (run with a file during development, never as a final check).
-- **`checkout`** (optional): the worktree to build in (default: the current repository's root);
-  every git command, edit and check runs there.
+  single-test-file command (for one file during development, never a final check). The only
+  checks run: a standards file's `Checks:` line belongs to its own repo.
+- **`checkout`** (optional): the worktree where every git command, edit and check runs (default: the
+  repository root).
 - **`repo`** (optional): the repo's name across repos, stamped as `Repo:`.
 - **`standards`** (optional): paths of the standards that hold here: a factory repo's shared ones,
   then this repo's own conventions. A local convention wins on local code, a shared decision on a
@@ -45,17 +45,16 @@ choices. Return significant unsettled choices as `decision needed`.
   `none` means no pack. Passing it enables step 4's pack updates, even without `knowledge-base`.
 - **`code-diffs`** (optional): the changed code repos a product map follows, for a map-only run per
   [product-map.md](product-map.md).
-- **`base`** (optional): ref the change is measured from (`git diff <base>...HEAD` in step 4); the
-  repo's default branch when absent.
-- **`verification`** (optional): path of a verification report whose failed checks or scenarios the build fixes
-  first.
+- **`base`** (optional): ref the change is measured from (`git diff <base>...HEAD` in step 4);
+  default: the repo's default branch.
+- **`verification`** (optional): path of a report whose failed checks or scenarios the build fixes first.
 - **`decisions`** (optional): inline text or file path with one `<question> -> <answer> (<who answered>)`
   line per settled answer (last line for a question holds; `(provisional)` holds until a person answers;
   normalized published Markdown: unwrap one code fence, unescape `\` before punctuation). A line
   answering a question this skill returned earlier settles it. Any other non-blank line ends
   `blocked: decisions is malformed`.
 
-A missing or unreadable required input ends the run as `blocked: missing <input>`.
+A missing or unreadable required input ends `blocked: missing <input>`.
 
 ## Outputs
 
