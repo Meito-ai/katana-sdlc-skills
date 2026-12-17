@@ -428,7 +428,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Dependencies** · Needs `check-change` and `verify-behavior`.
 
 ## [`maintain-verification-map`](../src/skills/sdlc/atomic/maintain-verification-map)
-<!-- stamp: 3421551129a8 -->
+<!-- stamp: ca892adbccf6 -->
 
 - **Inputs** · All optional. `verification-map` names the pack directory and wins over the
   `Verification:` line under `### Implementation` in the katana block of `AGENTS.md` /
