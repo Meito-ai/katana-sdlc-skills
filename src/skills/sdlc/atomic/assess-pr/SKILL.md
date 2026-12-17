@@ -79,6 +79,10 @@ only as context. A merged PR is never reported as a repair or a failure.
 
 ### 3. Checks
 
+An actionable finding comes only from a failing check (3), bot feedback (4) or the merge class (5).
+Code is read only to settle one of those; this skill never reviews the change itself, so a defect
+the code shows that none of them reports is no finding, whatever a comment in the code says.
+
 Only checks of the observed head count. List the disregarded ones under `## Checks` and never let one
 decide the verdict. A pending check stays pending. Confirmed absence of configured checks
 (`none-configured`) is acceptable and is no reason for any verdict.
