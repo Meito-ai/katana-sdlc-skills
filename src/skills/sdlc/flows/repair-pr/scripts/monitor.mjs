@@ -837,7 +837,7 @@ function recordWrite(run, { session, now, url, outcome, head, reason }) {
     if (!leave) Object.assign(write, { state: outcome, ...(head ? { to: head } : {}), ...(reason ? { reason } : {}), recordedAt: iso(now) });
     record.history.push({ at: iso(now), event: 'write', url, outcome, head: head ?? null, reason: reason ?? null, ...(leave ? { left: 'its push is unsettled: the host settles it' } : {}) });
     if (outcome === 'pushed' && member.status === 'repairing') {
-      landPush(record, member, head);
+      landPush(record, member, head, write.cycle);
     } else if (outcome !== 'pushed' && head) {
       member.localRepair = { head, checkout: member.checkout, cycle: write.cycle };
     }
@@ -846,15 +846,19 @@ function recordWrite(run, { session, now, url, outcome, head, reason }) {
 
 /**
  * A push of a repair the gate verified landed: the pushed commit is the head to assess next, verified, and
- * what siblings rest on moves with it.
+ * what siblings rest on moves with it. A verification owed since `cycle` was reserved (a sibling taken up
+ * during it) stays owed: the gate may have verified the push with the sibling's former head.
  */
-function landPush(record, member, head) {
+function landPush(record, member, head, cycle) {
   for (const other of record.members) {
     for (const rest of other.dependsOn) if (rest.url === member.url && other.url !== member.url) rest.revision = head;
   }
+  const reserved = Date.parse(record.cycles.entries[cycle - 1]?.at ?? NaN);
+  const owed = member.pendingVerification;
+  const keep = owed && !owed.failed && Date.parse(owed.since) >= reserved ? owed : null;
   Object.assign(member, {
     status: 'watching', verified: head, expected: head, verdict: null, findings: [], reason: null, need: null, restore: null,
-    declined: null, localRepair: null, pendingVerification: null, refresh: null,
+    declined: null, localRepair: null, pendingVerification: keep, refresh: null,
   });
   record.quiet = null;
 }
@@ -1022,7 +1026,7 @@ function reconcileWrite(record, member, row, now, reconciled) {
   };
   if (row.head === write.to) {
     settle('landed', `landed: the host holds ${write.to}, reconciled after an interrupted or uncertain write`);
-    landPush(record, member, write.to);
+    landPush(record, member, write.to, write.cycle);
     member.refresh = { head: write.to, reason: `the push of cycle ${write.cycle} landed, but its description refresh was not confirmed`, failed: null };
     Object.assign(member, { observed: row.head, observedAt: row.observedAt ?? iso(now), observedState: row.state ?? null });
     return true;

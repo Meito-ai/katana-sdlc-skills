@@ -552,6 +552,21 @@ describe('verifying and adopting heads keep the run safe', () => {
     assert.equal(member(passed.json, SHOP).pendingVerification, null);
   });
 
+  test('a dependent pushed during its cycle is still verified with the sibling taken up meanwhile', (t) => {
+    const run = started(t, linked);
+    observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'clean' }, { url: CART, head: CART_HEAD, verdict: 'repair', findings: [finding] }]);
+    assert.equal(monitor('reserve-cycle', run, { now: at(3), args: ['--reason', 'F1', '--url', CART] }).code, 0);
+    const taken = monitor('start', run, { now: at(4), input: request({ [SHOP]: OUTSIDE, [CART]: CART_HEAD }), args: ['--origin', 'explicit'] });
+    assert.deepEqual(taken.json.adopted.map((entry) => entry.dependents), [[CART]]);
+    observe(run, 5, [{ url: SHOP, head: OUTSIDE, verdict: 'clean' }, { url: CART, head: CART_HEAD, verdict: 'repair', findings: [finding] }]);
+    assert.equal(monitor('check-write', run, { now: at(5.1), args: ['--url', CART, '--head', CART_FIX] }).code, 0);
+    const pushed = monitor('record-write', run, { now: at(5.3), args: ['--url', CART, '--outcome', 'pushed', '--head', CART_FIX] });
+    assert.ok(member(pushed.json, CART).pendingVerification, 'its push was verified before the sibling was taken up');
+    monitor('close-cycle', run, { now: at(5.4), args: ['--outcome', 'pushed', '--reason', 'pushed'] });
+    const both = observe(run, 6, [{ url: SHOP, head: OUTSIDE, verdict: 'clean' }, { url: CART, head: CART_FIX, verdict: 'clean' }]);
+    assert.deepEqual(both.next, { action: 'verify', urls: [SHOP, CART], waitSeconds: 0 });
+  });
+
   const BILLING = 'https://github.com/acme/shop/pull/1';
   const BILLING_HEAD = '1'.repeat(40);
   const BILLING_MOVED = '2'.repeat(40);
