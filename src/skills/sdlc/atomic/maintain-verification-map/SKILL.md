@@ -112,8 +112,8 @@ the selected surfaces. Configuration, tests and internal refactors are not journ
 
 Call `verify-behavior` with `verification-map=<pack.rel>`, `features` set to the
 in-scope feature IDs, and a fresh `output` and `evidence` under `$TMPDIR`. Follow its steps in full:
-its `feature-plan.mjs plan`, driving every case, then `confirm`. A report written without them is no
-live pass. A case that fails on the pack's steps is driven again with steps that match the current
+its `feature-plan.mjs plan`, driving every case, then `confirm`, also when a case fails. A report
+written without them is no live pass. A case that fails on the pack's steps is driven again with steps that match the current
 source: passing only then makes it drift, not a regression. Then check its report:
 
 ```bash

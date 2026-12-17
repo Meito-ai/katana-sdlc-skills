@@ -8,4 +8,4 @@
 - `assess-pr` takes actionable findings only from failing checks, bot feedback and the merge state. It never reviews the code itself.
 - `build-issue` runs only its `checks` input as checks, never a `Checks:` line found in a shared standards file.
 - `open-pr` writes nothing when it blocks in step 1.
-- `maintain-verification-map` passes the absolute participant lines from its plan to every later step, so a recheck run from the candidate worktree still finds the code repos.
+- `maintain-verification-map` passes the absolute participant lines from its plan to every later step, so a recheck run from the candidate worktree still finds the code repos. A live pass that finds a failing case still runs `confirm` before its report.

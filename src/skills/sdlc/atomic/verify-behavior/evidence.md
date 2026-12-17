@@ -138,7 +138,7 @@ Use `plan.recheck` from Step 1 to decide what to rerun:
 
 ## 7. Checkout integrity
 
-Before the report, confirm HEAD and a clean working tree:
+Before the report, whatever the cases showed (a `fail` included), confirm HEAD and a clean working tree:
 
 ```bash
 node <skill-dir>/scripts/feature-plan.mjs confirm \
