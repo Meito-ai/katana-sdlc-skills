@@ -16,7 +16,9 @@ none of their checkouts changes.
 - `unpinned`: each listed repository that cannot be pinned, with its reason (`not on disk`, `not a git
   repository`, `not listed under Other Repos`, `no remote default branch`, `revision <ref> not found`,
   `no participants line`). Its cases become gaps. A repository is never pinned at a local checkout.
-- `lines`: the pinned participants at their full revisions, ready to pass on.
+- `lines`: the pinned participants at their full revisions and absolute paths, ready to pass on. Pass
+  these `lines` to every later step, never the `participants` input as given: its relative paths
+  resolve against whichever worktree runs the step, so the candidate's recheck would miss them.
 
 Every later step uses these pins, so the source review, the live pass and the recheck see the same code.
 
