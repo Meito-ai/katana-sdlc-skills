@@ -93,5 +93,6 @@ project>`), then `glab issue update <iid> -l <label> -u <other labels in scope>`
 labels in that scope while preserving all other labels including `ready-for-agent`. Open/close:
 `glab issue reopen`/`close <iid>`. `glab issue update` exposes no conditional guard; read the item back
 via `glab issue view <iid> --output json` to verify the target label or state holds and report any
-observed conflict. Unmapped, or a label the item's own project lacks, leaves state unchanged and reports
-it.
+observed conflict. `glab` exposes no board column-position command; report column placement unavailable
+so the numbering fallback applies. Unmapped, or a label the item's own project lacks, leaves state
+unchanged and reports it.

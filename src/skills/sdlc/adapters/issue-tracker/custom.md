@@ -103,8 +103,10 @@ Each operation opens with its support marker and `Connection:`, then its calls: 
 arguments, or the HTTP method, path, authentication header and a request example; the response fields
 it reads; pagination; errors; and for a fallback the exact text it writes. **Move an item** follows
 `## Workflow` for transitions (a `Board:` it needs is named there), preserves non-workflow labels, uses a
-conditional write where supported (ETag/`If-Match`, version or expected-state guard), and reads the item
-back to verify the target state and report any observed conflict.
+conditional write where supported (ETag/`If-Match`, version or expected-state guard), reads the item
+back to verify the target state and report any observed conflict, and optionally orders a batch within a
+column when the API/MCP supports explicit positioning (otherwise reporting placement unavailable for the
+numbering fallback).
 
 ## Refresh
 

@@ -255,14 +255,22 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   `<input> is malformed: <why>`, including a target that is a task without independent value.
 
 ## [`draft-slices`](../src/skills/sdlc/atomic/draft-slices)
-<!-- stamp: 6142ef701920 -->
+<!-- stamp: c59a8595d023 -->
 
-- **Inputs** · Pass the epic **`card`**. Add `prd`, existing `children`, `area-notes` and edits
-  in `decisions`. Without a PRD the skill derives provisional requirements from the card.
-- **Output** · **`output`** lists new slices, blocking edges and coverage including existing
-  children. Uncovered requirements stay visible for the caller even on `done: <output>`. When the PRD
-  or area notes carry `## Repository scope`, each slice names its `**Repos**` with their roles, and a
-  scope repo no slice touches is listed like an uncovered requirement.
+- **Inputs** · Pass the epic **`card`**. Add `prd`, existing `children`, `area-notes` and `decisions`
+  (carrying session-only granularity `fine`, `balanced` (default) or `coarse`, an optional positive
+  whole-number maximum for new slices or `none`, and merge/split/coverage edits). Without a PRD the
+  skill derives provisional requirements from the card.
+- **Output** · **`output`** opens with a `Sizing:` header and lists new slices, blocking edges and
+  coverage including unchanged existing children (existing children never count against the max-new
+  cap). When a requested maximum cannot be met without losing requirement coverage, one-session
+  verifiability or unchanged existing children, it proposes the smallest feasible breakdown and marks
+  `cap-infeasible` with the reason. Uncovered requirements stay visible for the caller even on
+  `done: <output>`. When the PRD or area notes carry `## Repository scope`, each slice names its
+  `**Repos**` with their roles, and a scope repo no slice touches is listed like an uncovered
+  requirement.
+- **Blocked** · `missing <input>`, `decisions is malformed`, `invalid sizing in decisions (<detail>)`,
+  or `output overwrites <input>`.
 - **Credit** · Adapted from `to-tickets` in `mattpocock/skills` (MIT).
 
 ## [`build-issue`](../src/skills/sdlc/atomic/build-issue)

@@ -8,8 +8,9 @@ metadata:
 
 # Slice spec
 
-Break an epic into tracer-bullet **tickets** (each declaring blockers and covered requirements) without
-editing the epic's card or PRD. Atomic skills draft and score; this flow owns tracker I/O and the quiz.
+Break an epic into tracer-bullet **tickets** (each declaring blockers and covered requirements), ordered
+for execution and summarized in the epic's `## Execution plan` diagram without editing the epic's card,
+WSJF or PRD. Atomic skills draft and score; this flow owns sizing, ordering, tracker I/O and the quiz.
 
 ## Requirements
 
@@ -57,29 +58,50 @@ Skip if caller handed on `area-notes`. Otherwise locate KB (`Knowledge base:` ->
 -> `docs/` -> none, noting absence in report) and run `survey-area` (`item`=card,
 `verification-map` when set, `workspace` when held).
 
-## 3. Draft breakdown
+## 3. Choose sizing and draft breakdown
+
+After analysing the epic card, PRD (or provisional requirements), existing children and area notes,
+recommend a **new-ticket count** and **granularity** (`fine`: smallest verifiable units; `balanced`:
+group related work, default; `coarse`: fewest feasible one-session tickets) based on the uncovered
+scope. Ask **once** for an optional positive whole-number maximum (applying only to **new** tickets;
+omitted or `none` means no cap) and an optional granularity (defaults to `balanced` if omitted, for
+this session only — never save preferences).
+
+Validate the user's answer with `<skill-dir>/scripts/execution-plan.mjs sizing --granularity <value> --max-new <value>`.
+If the maximum is invalid (not a positive whole number or omitted), explain why and ask for a
+correction before drafting. Record the settled session preferences in `decisions` (`Slice granularity? -> <value> (user)`, `Maximum new tickets? -> <N|none> (user)`) and pass `decisions` on **every** `draft-slices` run.
 
 Run `draft-slices` with card, PRD, children, `area-notes`, `decisions`, and `output=<tmp>/breakdown.md`.
 
 ## 4. Quiz user
 
-Show `<tmp>/breakdown.md` as a numbered list — **Title**, **Blocked by**, **Covers** (`none (prefactoring)`
-if none), **Seams** (new ones marked `(new)`), **What it delivers**, **Repos** (when present), **UI**
-(`yes`/`no`) — plus the coverage table highlighting uncovered requirements and repos.
+Show `<tmp>/breakdown.md` (including its `Sizing:` line) as a numbered list — **Title**, **Blocked by**,
+**Covers** (`none (prefactoring)` if none), **Seams** (new ones marked `(new)`), **What it delivers**,
+**Repos** (when present), **UI** (`yes`/`no`) — plus the coverage table highlighting uncovered
+requirements and repos.
+
+Check cap feasibility with `<skill-dir>/scripts/execution-plan.mjs sizing --granularity <value> --max-new <value> --proposed <new-count> --existing <existing-count>`.
+If the breakdown reports an infeasible cap (or proposed new slices exceed the cap), explain why fewer
+tickets would break coverage, independent one-session verifiability or unchanged existing children, and
+request either a corrected maximum (or removing the cap) or explicit approval of the smallest feasible
+count before continuing.
 
 Ask:
-- Granularity right (too coarse / too fine)?
+- Sizing and granularity right (or adjust maximum / granularity for this session)?
 - Blocking edges minimal and accurate?
 - Any tickets to merge or split?
 - Every `(new)` seam necessary?
-- Every requirement covered, or explicitly left uncovered with a reason?
+- Every requirement covered (or explicitly left uncovered with a reason), every slice independently
+  verifiable in one session, and existing children unchanged?
 - Each slice's **Repos** right, and every `open:` scope line in the area notes settled?
 - Each `(provisional)` line in `decisions`, such as a repo role `intake` recommended, confirmed or
   overridden? Show its options and recommendation.
 
-Append answers to `decisions`, replacing each `(provisional)` line with the user's answer, and rerun
-`draft-slices` until approved. Done when the user approves and
-every requirement is covered or explicitly excluded; from here, ask nothing.
+Append answers to `decisions` (replacing each `(provisional)` line and updating any sizing change —
+last line for a question holds) and rerun `draft-slices` until approved. Done when the user approves,
+any infeasible cap is resolved or its smallest feasible count is explicitly approved, every requirement
+is covered or explicitly excluded, every slice is independently verifiable in one session, and existing
+children remain unchanged; from here, ask nothing.
 
 ## 5. Write tickets
 
@@ -99,18 +121,33 @@ epic's target), write `<tmp>/reference-items.json` and `<tmp>/targets.json`, and
 (`level=issue`, today's date, `output=<tmp>/wsjf.json`). On `blocked: missing reference items`, note no
 open issues and publish unscored.
 
-## 7. Publish
+## 7. Order and publish
 
-No preview. Publish blockers first. If a ticket has placeholder criteria or an open choice in
-`<tmp>/design-<n>/design.md`, label `needs-info` instead of `ready-for-agent`. Handle missing labels per
-[labels.md](labels.md).
+No preview. Follow [publication.md](publication.md) to:
 
-- **Create an item** per ticket (parent=epic, blockers, labels, WSJF block), then move per
-  [moves.md](moves.md).
-- Move the epic to `ready` per [moves.md](moves.md) once all tickets are published.
-- Write any cold-start anchor WSJF blocks (**Update an item** via `wsjf`'s `upsert` script).
-- If tracker is unreachable, return pasteable tickets with `Blocked by:` lines.
+1. **Order and validate dependencies** (`execution-plan.mjs order`): blockers first; among available
+   tickets, scored entries sort by descending WSJF while keeping unscored positions and ties in approved
+   order; prefix new titles with `n/N ·` for this batch. On any dependency cycle or unresolvable
+   blocker, identify the affected tickets and pause before writing anything.
+2. **Reconcile existing children** (`execution-plan.mjs reconcile`): fetch live children first on any
+   rerun, keep existing children unchanged, reuse their real IDs for blocker links, and create only
+   missing tickets.
+3. **Publish, move and place**: handle missing labels per [labels.md](labels.md); label placeholder or
+   open-choice tickets (`<tmp>/design-<n>/design.md`) `needs-info` instead of `ready-for-agent`;
+   **Create an item** in publication order (parent=epic, blockers, labels, WSJF block); move per
+   [moves.md](moves.md); place newly published tickets in publication order within each column where the
+   adapter supports it, reporting the `n/N ·` numbering fallback when placement is unavailable or fails.
+   On any partial stop, halt immediately, leave the epic unmoved, and report completed and pending work.
+4. **Refresh `## Execution plan` and finish**: re-fetch published children (live relations override any
+   existing diagram), check drift (`execution-plan.mjs validate`), upsert one `## Execution plan`
+   Mermaid diagram (`execution-plan.mjs upsert`, preserving card, WSJF and `# Spec` PRD) via
+   **Update an item**, write any cold-start anchor WSJF blocks (`wsjf` `upsert`), and move the epic to
+   `ready` per [moves.md](moves.md). If tracker is unreachable, return pasteable tickets in execution
+   order with `n/N ·` titles and `Blocked by:` lines.
 
-Report: ticket links, **Frontier**, `needs-info` tickets (with placeholders/open choices), failed moves
-(item + state), grounding corrections, WSJF rankings (`callers.md` format + problems), and uncovered
-requirements with reasons. Done when every ticket is published or handed back with the report.
+Report: ticket links (in execution order), column placement result (or numbering fallback),
+`## Execution plan` status (created/refreshed/drift fixed), completed and pending work if stopped
+partway, **Frontier**, `needs-info` tickets (with placeholders/open choices), failed moves (item +
+state), grounding corrections, WSJF rankings (`callers.md` format + problems), and uncovered
+requirements with reasons. Done when every ticket is published and the plan is refreshed, or handed back
+with the report.

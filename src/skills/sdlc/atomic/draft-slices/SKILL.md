@@ -28,10 +28,13 @@ Each input that holds text takes it inline or as the path of a file holding it.
 - **`area-notes`** (optional): the area notes `survey-area` returned: the code, the
   vocabulary, the recorded decisions and the prefactoring.
 - **`decisions`** (optional): the settled answers, one line each:
-  `<question> -> <answer> (<who answered>)`. Edits to an earlier breakdown (merge, split, a blocking
-  edge, a requirement left uncovered with its reason) are applied as given.
+  `<question> -> <answer> (<who answered>)`. Carries session-only sizing preferences (granularity:
+  `fine`, `balanced` (default), or `coarse`; optional positive whole-number maximum for new slices, or
+  `none` for no cap) and edits to an earlier breakdown (merge, split, a blocking edge, a requirement
+  left uncovered with its reason), applied as given (last line for a question holds).
   Read as published Markdown: unwrap one code fence, and ignore a backslash before punctuation. Any
-  other non-blank line ends `blocked: decisions is malformed`.
+  other non-blank line ends `blocked: decisions is malformed`. An invalid granularity or non-positive
+  / non-whole-number maximum ends `blocked: invalid sizing in decisions (<detail>)`.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
@@ -49,8 +52,9 @@ Ends with exactly one result, as the last line of its reply.
   cover or leave uncovered.
 - `decision needed`: none. A choice the inputs leave open (a seam no listed one reaches, a requirement
   no slice covers) is marked in the breakdown, where the caller's person settles it.
-- `blocked`: `blocked: <reason>`: `missing <input>`, `decisions is malformed`, or
-  `output overwrites <input>` when `output` is the path of one of the inputs.
+- `blocked`: `blocked: <reason>`: `missing <input>`, `decisions is malformed`,
+  `invalid sizing in decisions (<detail>)`, or `output overwrites <input>` when `output` is the path
+  of one of the inputs.
 
 ## Steps
 
@@ -62,6 +66,21 @@ what each already covers, the area notes and the decisions. Slice titles use the
 and respect the recorded decisions.
 
 ### 2. Slice
+
+Apply the session-only sizing preferences from `decisions` (read nothing outside the inputs):
+
+- **Granularity** (default `balanced` when omitted):
+  - `fine` — smallest independently verifiable vertical units.
+  - `balanced` — group closely related requirements into cohesive one-session slices (default).
+  - `coarse` — fewest feasible one-session tickets that still stay independently verifiable.
+- **Maximum new tickets** (optional): when given a positive whole number `M`, keep proposed **new**
+  slices at or below `M`. Existing `children` stay unchanged and never count against `M`. Without a
+  maximum (`none` or omitted), no cap applies.
+- **Guard and infeasibility**: never drop requirements, merge unrelated areas into a multi-session
+  ticket, break independent verifiability, or alter existing `children` to hit `coarse` or `M`. If
+  `M` cannot be met without breaking these rules, propose the **smallest feasible** count of new
+  slices instead and record why `M` is infeasible in the breakdown's `Sizing:` header so the caller's
+  person can correct `M` or approve the smallest feasible count.
 
 Break the work into **tracer bullet** slices.
 
@@ -109,7 +128,12 @@ Write the [breakdown](#breakdown) to `output`. Then `done: <output>`.
 
 ## Breakdown
 
-A numbered list of the slices, blockers first. For each:
+Open with a one-line `Sizing:` header:
+`Sizing: granularity=<fine|balanced|coarse>, max-new=<N|none>, proposed=<count> new (<existing> existing unchanged)` — adding `; cap-infeasible: requested <N>, smallest feasible <count> — <reason>`
+whenever a requested maximum cannot be met without breaking coverage, one-session verifiability, or
+unchanged existing children.
+
+Then a numbered list of the slices, blockers first. For each:
 
 - **Title**: a short descriptive name.
 - **Blocked by**: the slices that must complete first, or `none`.
