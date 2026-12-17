@@ -52,8 +52,8 @@ function dirtyPaths(cwd) {
   const paths = [];
   for (let index = 0; index < entries.length; index += 1) {
     paths.push(entries[index].slice(3));
-    // A rename or copy is followed by the path it came from.
-    if (/^[RC]/.test(entries[index])) index += 1;
+    // A rename or copy, staged or seen only in the work tree, is followed by the path it came from.
+    if (/[RC]/.test(entries[index].slice(0, 2))) index += 1;
   }
   return paths;
 }

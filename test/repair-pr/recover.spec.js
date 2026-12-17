@@ -880,6 +880,18 @@ describe('MEI-317 recover.mjs reads what changed and aligns a checkout only when
     assert.deepEqual(dirty.json.paths, ['cart.js', 'zeta.txt']);
   });
 
+  test('a dirty checkout names a rename seen only in the work tree by its new path alone', (t) => {
+    const { ours, theirs } = repos(t);
+    const pushed = commit(theirs, 'notes.md', 'why\n', 'docs: explain rounding', CONTRIBUTOR);
+    run(theirs, 'push', '-q', 'origin', 'feat-latency');
+    run(ours, 'mv', 'cart.js', 'basket.js');
+    run(ours, 'reset', '-q');
+    run(ours, 'add', '-N', 'basket.js');
+    const dirty = recover('align', '--checkout', ours, '--branch', 'feat-latency', '--to', pushed);
+    assert.equal(dirty.json.status, 'dirty');
+    assert.deepEqual(dirty.json.paths, ['basket.js']);
+  });
+
   test('a head the remote does not hold is reported as unreadable, with what restores it', (t) => {
     const { ours, verified } = repos(t);
     const missing = recover('inspect', '--checkout', ours, '--branch', 'feat-latency', '--base', 'main', '--from', verified, '--to', '9'.repeat(40));
