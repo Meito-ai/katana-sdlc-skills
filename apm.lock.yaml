@@ -950,7 +950,7 @@ dependencies:
     .agents/skills/review-change/LICENSE-anthropic-security-review: sha256:320059c0501a5aee438b37ea859157970444a123e695ea8ea2133de8a08b98bd
     .agents/skills/review-change/LICENSE-mattpocock-skills: sha256:02d7678fa723e3a6f40ccfc7b2b987f69e44827d89e1cc489160cbcc764d4c18
     .agents/skills/review-change/SKILL.md: sha256:1f7c4ef167589a9fb458f15643ac6b70470813a7c62d739e34a445b9f4070d68
-    .agents/skills/review-change/contracts.md: sha256:578b950ed34c67aab918d9546eec52c5d1c31b538f8e75629d4aa3ae6772be4a
+    .agents/skills/review-change/contracts.md: sha256:912694f795483b6048718eb101fff789bbbc12fcfab2b136cf02ee3e31274d26
     .agents/skills/review-change/ledger.md: sha256:9b9377d4fffff346b6295bb746b0d486a20dcda258a319ea61755f612ca3286d
     .agents/skills/review-change/preliminary.md: sha256:b25e3341a76355d05fd6ab5b225cc3403ba9793af3eafbe54795432ca4768c05
     .agents/skills/review-change/re-review.md: sha256:805d94e4b3247d10948b0d386e56f69a07817ead85e60bddbb4a24c0d7b4011e
@@ -961,7 +961,7 @@ dependencies:
     .claude/skills/review-change/LICENSE-anthropic-security-review: sha256:320059c0501a5aee438b37ea859157970444a123e695ea8ea2133de8a08b98bd
     .claude/skills/review-change/LICENSE-mattpocock-skills: sha256:02d7678fa723e3a6f40ccfc7b2b987f69e44827d89e1cc489160cbcc764d4c18
     .claude/skills/review-change/SKILL.md: sha256:1f7c4ef167589a9fb458f15643ac6b70470813a7c62d739e34a445b9f4070d68
-    .claude/skills/review-change/contracts.md: sha256:578b950ed34c67aab918d9546eec52c5d1c31b538f8e75629d4aa3ae6772be4a
+    .claude/skills/review-change/contracts.md: sha256:912694f795483b6048718eb101fff789bbbc12fcfab2b136cf02ee3e31274d26
     .claude/skills/review-change/ledger.md: sha256:9b9377d4fffff346b6295bb746b0d486a20dcda258a319ea61755f612ca3286d
     .claude/skills/review-change/preliminary.md: sha256:b25e3341a76355d05fd6ab5b225cc3403ba9793af3eafbe54795432ca4768c05
     .claude/skills/review-change/re-review.md: sha256:805d94e4b3247d10948b0d386e56f69a07817ead85e60bddbb4a24c0d7b4011e
@@ -970,7 +970,7 @@ dependencies:
     .claude/skills/review-change/scripts/ledger.mjs: sha256:d8cec4f1b5fd8a14ea80c9e0ff71e8803beeade987527d1e3506d77d1d0a4723
   source: local
   local_path: ./src/skills/sdlc/atomic/review-change
-  content_hash: sha256:9aaf66726de56d29093090d0c22e5f839d1c41ab88e2330e5d701990b815765d
+  content_hash: sha256:3243438bebdd1b1028ae83628f200396b3da3adea88c6840851ff8007fc5f392
   is_dev: true
 - repo_url: _local/setup-factory-repo
   name: setup-factory-repo
@@ -1237,7 +1237,7 @@ dependencies:
   - .claude/skills/verify-behavior/verification-report.md
   deployed_file_hashes:
     .agents/skills/verify-behavior/SKILL.md: sha256:e2ab41a8c1b08988eb3052a3a08552f43079fc9d517761c77801485de19e5719
-    .agents/skills/verify-behavior/evidence.md: sha256:55ca0be1cfb7bbc2dafa6587df898d87e975e7993edd2ebd762cf98dd347d206
+    .agents/skills/verify-behavior/evidence.md: sha256:d227eb5b7e183a9e55664817309cee936a6c99767e065038cd68a4dc1ddc703a
     .agents/skills/verify-behavior/modes/features.md: sha256:9d2b020c1cd1b3b905c948c41b222b3ef4616e8c400e0899f815691d2c66566b
     .agents/skills/verify-behavior/modes/integrated.md: sha256:b8d634fc56dc27eaabdda63e9d65d0079dc257799b571410338b4ecfd04b0c11
     .agents/skills/verify-behavior/pack-contract.md: sha256:814b3e05cc450d0731afea480554861e8b7080ddef0d4e3149c42b29df44972c
@@ -1247,7 +1247,7 @@ dependencies:
     .agents/skills/verify-behavior/scripts/map-diff.mjs: sha256:2b4237478b5f9d45faee77315acd9b985c1d04eb005dc0ee1380b0125c4f544e
     .agents/skills/verify-behavior/verification-report.md: sha256:1047bac3548144051dba2b3aa2cf6d95cd708468a51eae63a90326e6dbb6f626
     .claude/skills/verify-behavior/SKILL.md: sha256:e2ab41a8c1b08988eb3052a3a08552f43079fc9d517761c77801485de19e5719
-    .claude/skills/verify-behavior/evidence.md: sha256:55ca0be1cfb7bbc2dafa6587df898d87e975e7993edd2ebd762cf98dd347d206
+    .claude/skills/verify-behavior/evidence.md: sha256:d227eb5b7e183a9e55664817309cee936a6c99767e065038cd68a4dc1ddc703a
     .claude/skills/verify-behavior/modes/features.md: sha256:9d2b020c1cd1b3b905c948c41b222b3ef4616e8c400e0899f815691d2c66566b
     .claude/skills/verify-behavior/modes/integrated.md: sha256:b8d634fc56dc27eaabdda63e9d65d0079dc257799b571410338b4ecfd04b0c11
     .claude/skills/verify-behavior/pack-contract.md: sha256:814b3e05cc450d0731afea480554861e8b7080ddef0d4e3149c42b29df44972c
@@ -1258,7 +1258,7 @@ dependencies:
     .claude/skills/verify-behavior/verification-report.md: sha256:1047bac3548144051dba2b3aa2cf6d95cd708468a51eae63a90326e6dbb6f626
   source: local
   local_path: ./src/skills/sdlc/atomic/verify-behavior
-  content_hash: sha256:98f7d0890c8a61d44d3639b49f27f4f04c22e79bfe840e514c7d43c67aafdc4e
+  content_hash: sha256:b3e12f55ccbad68da78aa5aaf575fde9eeb034b99ee5877f823be9be63d32365
   is_dev: true
 - repo_url: _local/verify-change
   name: verify-change
@@ -3873,7 +3873,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/review-change
   active_owner: ./src/skills/sdlc/atomic/review-change
-  content_hash: sha256:578b950ed34c67aab918d9546eec52c5d1c31b538f8e75629d4aa3ae6772be4a
+  content_hash: sha256:912694f795483b6048718eb101fff789bbbc12fcfab2b136cf02ee3e31274d26
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/review-change/ledger.md
@@ -4413,7 +4413,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/verify-behavior
   active_owner: ./src/skills/sdlc/atomic/verify-behavior
-  content_hash: sha256:55ca0be1cfb7bbc2dafa6587df898d87e975e7993edd2ebd762cf98dd347d206
+  content_hash: sha256:d227eb5b7e183a9e55664817309cee936a6c99767e065038cd68a4dc1ddc703a
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/verify-behavior/modes/features.md
@@ -6672,7 +6672,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/review-change
   active_owner: ./src/skills/sdlc/atomic/review-change
-  content_hash: sha256:578b950ed34c67aab918d9546eec52c5d1c31b538f8e75629d4aa3ae6772be4a
+  content_hash: sha256:912694f795483b6048718eb101fff789bbbc12fcfab2b136cf02ee3e31274d26
 - kind: project-relative
   target: claude
   value: .claude/skills/review-change/ledger.md
@@ -7212,7 +7212,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/verify-behavior
   active_owner: ./src/skills/sdlc/atomic/verify-behavior
-  content_hash: sha256:55ca0be1cfb7bbc2dafa6587df898d87e975e7993edd2ebd762cf98dd347d206
+  content_hash: sha256:d227eb5b7e183a9e55664817309cee936a6c99767e065038cd68a4dc1ddc703a
 - kind: project-relative
   target: claude
   value: .claude/skills/verify-behavior/modes/features.md
