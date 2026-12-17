@@ -583,6 +583,20 @@ describe('verifying and adopting heads keep the run safe', () => {
     ],
   };
 
+  for (const order of [[SHOP, BILLING], [BILLING, SHOP]]) {
+    test(`a dependent stays paused while another sibling it rests on is still moved (${order.map((url) => url.split('/').pop()).join(' moved first, then ')})`, (t) => {
+      const run = started(t, restingOnBoth);
+      const moved = { [SHOP]: OUTSIDE, [BILLING]: BILLING_MOVED };
+      observe(run, 2, [...order.map((url) => ({ url, head: moved[url], verdict: 'clean' })), { url: CART, head: CART_HEAD, verdict: 'clean' }, { url: WEB, head: WEB_HEAD, verdict: 'clean' }]);
+      const taken = monitor('start', run, { now: at(3), input: { item: 'SHOP-9', members: [{ ...billingMember, verified: BILLING_MOVED }] }, args: ['--origin', 'explicit'] });
+      assert.deepEqual(taken.json.adopted.map((entry) => entry.url), [BILLING]);
+      const cart = member(taken.json, CART);
+      assert.equal(cart.status, 'paused', 'the other sibling it rests on is still moved');
+      assert.match(cart.reason, new RegExp(`rests on ${SHOP.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')} at`));
+      assert.equal(monitor('reserve-cycle', run, { now: at(3.5), args: ['--reason', 'F1', '--url', CART] }).json.status, 'not-repairable');
+    });
+  }
+
 });
 
 // ---------------------------------------------------------------------------------------------------------

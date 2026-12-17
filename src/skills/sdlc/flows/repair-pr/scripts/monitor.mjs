@@ -501,6 +501,14 @@ function adopt(member, head, reason, now) {
   needVerification(member, reason, now);
 }
 
+/** What `member` rests on that is still moved: a paused sibling whose head moved, or one at another revision. */
+const movedRest = (record, member) => member.dependsOn.find((rest) => {
+  const sibling = record.members.find((other) => other.url === rest.url);
+  if (!sibling) return false;
+  const moved = sibling.status === 'paused' && sibling.observed && sibling.observed !== sibling.expected;
+  return Boolean(moved || (sibling.expected && sibling.expected !== rest.revision));
+});
+
 /**
  * The explicit request's heads, against an active run: a PR whose head moved is taken up, and every PR
  * whose verified result rests on it is verified again with it. A PR in a cycle, merged or closed, or whose
@@ -519,7 +527,12 @@ function adoptHeads(record, members, now) {
       const rest = other !== member && other.dependsOn.find((entry) => entry.url === member.url);
       if (!rest || ['merged', 'closed', 'unpublished'].includes(other.status)) continue;
       rest.revision = head;
-      if (other.status === 'paused' && other.reason?.startsWith(`rests on ${member.url}`)) Object.assign(other, { status: 'watching', reason: null });
+      if (other.status === 'paused' && other.reason?.startsWith(`rests on ${member.url} at `)) {
+        // Paused for this PR alone: it goes on. Paused also for a sibling still moved: it waits for that one.
+        const off = movedRest(record, other);
+        if (off) other.reason = `rests on ${off.url} at ${off.revision}, which moved`;
+        else Object.assign(other, { status: 'watching', reason: null });
+      }
       needVerification(other, `rests on ${member.url}, taken up at ${head}`, now);
       dependents.push(other.url);
     }
