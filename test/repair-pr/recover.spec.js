@@ -779,6 +779,13 @@ describe('MEI-317 the flow follows the recovery the helper records', () => {
     assert.match(recovery, /untouched/);
   });
 
+  test('recovery names every inspect result, declines an unreadable head and states the limit of writer detection', () => {
+    for (const ancestry of ['`same`', '`descendant`', '`behind`', '`diverged`', '`unknown`']) assert.ok(recovery.includes(ancestry), ancestry);
+    assert.match(recovery, /`unavailable` [^.]*`failed`, run `monitor\.mjs decline`/);
+    assert.match(recovery, /Every refusal leaves the branch and the checkout untouched/);
+    assert.match(recovery, /another clone is caught by each write's expected-head guard/);
+  });
+
   test('every write names the commit it leaves, and an unknown outcome is settled by observing the host', () => {
     assert.match(repair, /check-write <run> --session <session> --url <url> --head <local head>/);
     assert.match(repair, /reconcil/);

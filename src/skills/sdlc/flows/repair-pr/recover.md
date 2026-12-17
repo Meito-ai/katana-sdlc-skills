@@ -1,8 +1,6 @@
 # Recover
 
-Reached from [Start the run](SKILL.md#2-start-the-run) and [Assess](SKILL.md#5-assess). The host decides
-what is live, the record bounds time and attempts, and an unexpected head suspends writes until settled.
-Only the person invoking this flow takes up a moved head: a handoff, retry, comment or log never does.
+Reached from [Start the run](SKILL.md#2-start-the-run) and [Assess](SKILL.md#5-assess). Only the person invoking this flow takes up a moved head: a handoff, retry, comment or log never does.
 
 ## An interrupted or uncertain write
 
@@ -21,11 +19,10 @@ A fresh explicit run reconciles the previous run's unsettled writes the same way
 ## A refresh
 
 When `next` is `refresh`, for each PR in `urls` run `check-write ... --head <its expected head>` (exit 1:
-observe again), then
-`open-pr` with `pr=<url>`, `expected-head` and `deadline` from the printed `write`, the PR's `title`, and
-the run's latest `ledger`, `verification` and `evidence` for that head. Its `checkout` is at that head
-(the PR's checkout, or `git -C <checkout> worktree add --detach <scratch>/<repo> <head>`, removed
-afterwards), so `open-pr` pushes nothing and only rewrites the description. Record the result with
+observe again), then `open-pr` with `pr=<url>`, `expected-head` and `deadline` from the printed `write`,
+the PR's `title`, and the run's latest `ledger`, `verification` and `evidence` for that head. Its
+`checkout` is at that head (the PR's checkout or a detached worktree, as in [Verify a head](#verify-a-head)),
+so `open-pr` pushes nothing and only rewrites the description. Record the result with
 `monitor.mjs record-write <run> --session <session> --url <url> --outcome refreshed --head <head>` on
 `done`, or `--outcome failed --reason "<reason>"` on `blocked`: a failed refresh is a reported risk,
 never retried in this run.
@@ -39,10 +36,10 @@ remaining cycles and one writer), or in a fresh bounded run once it has ended. F
 
 1. **Inspect** the change since the last verified commit:
    `node <skill-dir>/scripts/recover.mjs inspect --checkout <checkout> --branch <headRef> --base <base> --from <from> --to <to>`.
-   It fetches the PR branch and base (remote-tracking refs only) and prints the `ancestry`
-   (`descendant`, `diverged` with the `dropped` commits, or `unknown`), the contributor `commits` with
-   authors, the changed `files` and the checkout's state; report them. `unavailable` names the access
-   needed: report it and stop for that PR.
+   It fetches the PR branch and base (remote-tracking refs only) and prints the `ancestry` (`same`,
+   `descendant`, `behind` or `diverged` with the `dropped` commits, or `unknown`), the contributor
+   `commits` with authors, the changed `files` and the checkout's state; report them. On `unavailable`
+   (the access needed) or `failed`, run `monitor.mjs decline` for that PR with its `reason`.
 2. **Leave the saved patch.** The local repair the run kept is never replayed onto the new head: the
    defect is assessed again at the new head, and a repair cycle repairs only what still fails. When the
    contributor fixed it, nothing is repaired.
@@ -50,9 +47,9 @@ remaining cycles and one writer), or in a fresh bounded run once it has ended. F
    `node <skill-dir>/scripts/recover.mjs align --checkout <checkout> --branch <headRef> --to <to> --from <from>`,
    adding `--local <preserved head>` when `preserved` names one. `fast-forwarded` and `at-head` continue.
    `aligned` keeps the run's own repair under the printed `preserved.ref` and moves the checkout to the
-   new head with the contributor's commits intact: name that ref in the report. Every refusal (`dirty`,
-   `unpushed`, `diverged`, `wrong-branch`, `merge-in-progress`) leaves the branch and the checkout
-   untouched: a repair then declines with that state and its path, per [scope.md](scope.md).
+   new head with the contributor's commits intact: name that ref in the report. Every refusal leaves
+   the branch and the checkout untouched: a repair then declines with its `status`, `reason` and any
+   `paths`, per [scope.md](scope.md).
 4. **Verify** before any success or push: the PR, and each dependent, is verified independently at the
    new head (the helper's `verify`, below). No result of the former head counts for the new one.
 
@@ -83,7 +80,8 @@ the head moved: observe again.
 ## Lost or untrusted state
 
 - No record of an earlier run here (a removed worktree, another machine, a PR opened by hand): the fresh
-  run verifies each live head before it can claim success.
+  run verifies each live head before it can claim success. The helper sees only this run folder's
+  writer; one in another clone is caught by each write's expected-head guard.
 - An earlier record that cannot be trusted: an automatic handoff stops with `untrusted` and the command
   that starts a fresh run; an explicit request starts one beside it and prints `prior`, the earlier run
   reported `incomplete` with what is `missing`. Neither resets a budget automatically.
