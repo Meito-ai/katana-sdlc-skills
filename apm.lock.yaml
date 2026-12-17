@@ -652,7 +652,7 @@ dependencies:
   - .claude/skills/maintain-verification-map/source-review.md
   deployed_file_hashes:
     .agents/skills/maintain-verification-map/LICENSE-cursor-plugins: sha256:7597d7bc7156338d35c4ca515cea2d63cf2d1380d75709b1640cfb0d53d41aa3
-    .agents/skills/maintain-verification-map/SKILL.md: sha256:1d0457f1eb5d98bb480d388affbfd12a4f35b9b54f4f180a0b2f0b0644b25985
+    .agents/skills/maintain-verification-map/SKILL.md: sha256:5c21e5e401894d60712f630bbf27cf3fa712216bc7a79ffa083a658a6d4d01a0
     .agents/skills/maintain-verification-map/pack-contract.md: sha256:814b3e05cc450d0731afea480554861e8b7080ddef0d4e3149c42b29df44972c
     .agents/skills/maintain-verification-map/product-map.md: sha256:cf4a60df05fc97bc9d9604135fa5c145f10c6a6b162ae54b098487b166b47797
     .agents/skills/maintain-verification-map/report.md: sha256:2ab8ea2027daedb96c002259c1fcc191166a901bb667f3fbf09f1cf9d3d26187
@@ -660,7 +660,7 @@ dependencies:
     .agents/skills/maintain-verification-map/scripts/check-pack-index.mjs: sha256:7099e216ad3b6559fc6701721f1ed6732e9118a2f72cb37d82e16f4919e4c8e5
     .agents/skills/maintain-verification-map/source-review.md: sha256:8e778ab29a6202a682ed8d9f355424c2180d5e3b67f2c7920a11a083a29b0dd3
     .claude/skills/maintain-verification-map/LICENSE-cursor-plugins: sha256:7597d7bc7156338d35c4ca515cea2d63cf2d1380d75709b1640cfb0d53d41aa3
-    .claude/skills/maintain-verification-map/SKILL.md: sha256:1d0457f1eb5d98bb480d388affbfd12a4f35b9b54f4f180a0b2f0b0644b25985
+    .claude/skills/maintain-verification-map/SKILL.md: sha256:5c21e5e401894d60712f630bbf27cf3fa712216bc7a79ffa083a658a6d4d01a0
     .claude/skills/maintain-verification-map/pack-contract.md: sha256:814b3e05cc450d0731afea480554861e8b7080ddef0d4e3149c42b29df44972c
     .claude/skills/maintain-verification-map/product-map.md: sha256:cf4a60df05fc97bc9d9604135fa5c145f10c6a6b162ae54b098487b166b47797
     .claude/skills/maintain-verification-map/report.md: sha256:2ab8ea2027daedb96c002259c1fcc191166a901bb667f3fbf09f1cf9d3d26187
@@ -669,7 +669,7 @@ dependencies:
     .claude/skills/maintain-verification-map/source-review.md: sha256:8e778ab29a6202a682ed8d9f355424c2180d5e3b67f2c7920a11a083a29b0dd3
   source: local
   local_path: ./src/skills/sdlc/atomic/maintain-verification-map
-  content_hash: sha256:a446fe730b4fa5d36a1894ea7bccba17144364f237b9ef32ce8953a7f1642772
+  content_hash: sha256:7f552fccbb4542c53297171c395f9d356f323e9842078cc511c9f95e2d2d4828
   is_dev: true
 - repo_url: _local/open-pr
   name: open-pr
@@ -1237,7 +1237,7 @@ dependencies:
   - .claude/skills/verify-behavior/verification-report.md
   deployed_file_hashes:
     .agents/skills/verify-behavior/SKILL.md: sha256:e2ab41a8c1b08988eb3052a3a08552f43079fc9d517761c77801485de19e5719
-    .agents/skills/verify-behavior/evidence.md: sha256:d227eb5b7e183a9e55664817309cee936a6c99767e065038cd68a4dc1ddc703a
+    .agents/skills/verify-behavior/evidence.md: sha256:b843465262e9e43813d815ac7c5159ce2387bda0facf78af810fc46238f98e31
     .agents/skills/verify-behavior/modes/features.md: sha256:9d2b020c1cd1b3b905c948c41b222b3ef4616e8c400e0899f815691d2c66566b
     .agents/skills/verify-behavior/modes/integrated.md: sha256:b8d634fc56dc27eaabdda63e9d65d0079dc257799b571410338b4ecfd04b0c11
     .agents/skills/verify-behavior/pack-contract.md: sha256:814b3e05cc450d0731afea480554861e8b7080ddef0d4e3149c42b29df44972c
@@ -1247,7 +1247,7 @@ dependencies:
     .agents/skills/verify-behavior/scripts/map-diff.mjs: sha256:2b4237478b5f9d45faee77315acd9b985c1d04eb005dc0ee1380b0125c4f544e
     .agents/skills/verify-behavior/verification-report.md: sha256:1047bac3548144051dba2b3aa2cf6d95cd708468a51eae63a90326e6dbb6f626
     .claude/skills/verify-behavior/SKILL.md: sha256:e2ab41a8c1b08988eb3052a3a08552f43079fc9d517761c77801485de19e5719
-    .claude/skills/verify-behavior/evidence.md: sha256:d227eb5b7e183a9e55664817309cee936a6c99767e065038cd68a4dc1ddc703a
+    .claude/skills/verify-behavior/evidence.md: sha256:b843465262e9e43813d815ac7c5159ce2387bda0facf78af810fc46238f98e31
     .claude/skills/verify-behavior/modes/features.md: sha256:9d2b020c1cd1b3b905c948c41b222b3ef4616e8c400e0899f815691d2c66566b
     .claude/skills/verify-behavior/modes/integrated.md: sha256:b8d634fc56dc27eaabdda63e9d65d0079dc257799b571410338b4ecfd04b0c11
     .claude/skills/verify-behavior/pack-contract.md: sha256:814b3e05cc450d0731afea480554861e8b7080ddef0d4e3149c42b29df44972c
@@ -1258,7 +1258,7 @@ dependencies:
     .claude/skills/verify-behavior/verification-report.md: sha256:1047bac3548144051dba2b3aa2cf6d95cd708468a51eae63a90326e6dbb6f626
   source: local
   local_path: ./src/skills/sdlc/atomic/verify-behavior
-  content_hash: sha256:b3e12f55ccbad68da78aa5aaf575fde9eeb034b99ee5877f823be9be63d32365
+  content_hash: sha256:54fc4cbb37007b0712f2bec98cf6d89a1af8aa5d7ab56931b15e7caa1825dcd5
   is_dev: true
 - repo_url: _local/verify-change
   name: verify-change
@@ -3198,7 +3198,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/maintain-verification-map
   active_owner: ./src/skills/sdlc/atomic/maintain-verification-map
-  content_hash: sha256:1d0457f1eb5d98bb480d388affbfd12a4f35b9b54f4f180a0b2f0b0644b25985
+  content_hash: sha256:5c21e5e401894d60712f630bbf27cf3fa712216bc7a79ffa083a658a6d4d01a0
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/maintain-verification-map/pack-contract.md
@@ -4413,7 +4413,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/verify-behavior
   active_owner: ./src/skills/sdlc/atomic/verify-behavior
-  content_hash: sha256:d227eb5b7e183a9e55664817309cee936a6c99767e065038cd68a4dc1ddc703a
+  content_hash: sha256:b843465262e9e43813d815ac7c5159ce2387bda0facf78af810fc46238f98e31
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/verify-behavior/modes/features.md
@@ -5997,7 +5997,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/maintain-verification-map
   active_owner: ./src/skills/sdlc/atomic/maintain-verification-map
-  content_hash: sha256:1d0457f1eb5d98bb480d388affbfd12a4f35b9b54f4f180a0b2f0b0644b25985
+  content_hash: sha256:5c21e5e401894d60712f630bbf27cf3fa712216bc7a79ffa083a658a6d4d01a0
 - kind: project-relative
   target: claude
   value: .claude/skills/maintain-verification-map/pack-contract.md
@@ -7212,7 +7212,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/verify-behavior
   active_owner: ./src/skills/sdlc/atomic/verify-behavior
-  content_hash: sha256:d227eb5b7e183a9e55664817309cee936a6c99767e065038cd68a4dc1ddc703a
+  content_hash: sha256:b843465262e9e43813d815ac7c5159ce2387bda0facf78af810fc46238f98e31
 - kind: project-relative
   target: claude
   value: .claude/skills/verify-behavior/modes/features.md
