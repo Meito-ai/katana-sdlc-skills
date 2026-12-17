@@ -205,8 +205,9 @@ const repairWork = (record) => Boolean(record.cycles.active) || dueRepairs(recor
 /** Who holds the writer: a session whose last beat is within the lease. */
 function liveWriter(record, now) {
   const { writer } = record;
-  // A repair cycle runs long steps (a build, a verification, a review): its writer holds the run longer.
-  const lease = record.cycles?.active ? CYCLE_LEASE_MS : LEASE_MS;
+  // A repair, a verification or a refresh runs long steps (a build, a verification, a review): while one
+  // is under way or owed, its writer holds the run longer.
+  const lease = repairWork(record) ? CYCLE_LEASE_MS : LEASE_MS;
   return writer && now - Date.parse(writer.beat) < lease ? writer : null;
 }
 

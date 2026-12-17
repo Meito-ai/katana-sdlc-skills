@@ -121,9 +121,9 @@ period. Follow its `next`:
   after `due` is the fresh assessment that verifies them; any change restarts the quiet period.
 - `handoff`: step 6.
 
-The writer holds the run for 3 minutes after its last helper call, 15 during a repair cycle. Around a long step, such as an
-`assess-pr` pass over many PRs, run `node <skill-dir>/scripts/monitor.mjs beat <run> --session <session>`
-between PRs so a slow pass keeps it. An exit 1 with `status: not-writer` means this session lost the run: make no write and go to step 6 as
+The writer holds the run for 3 minutes after its last helper call, 15 while a repair, verification or
+refresh is owed. Around a long step (an `assess-pr` pass over many PRs, a skill call), run
+`node <skill-dir>/scripts/monitor.mjs beat <run> --session <session>` so it keeps the run. An exit 1 with `status: not-writer` means this session lost the run: make no write and go to step 6 as
 an observer.
 
 ## 6. Hand off

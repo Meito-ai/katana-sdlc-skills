@@ -542,6 +542,16 @@ describe('a fresh run carries over the earlier run\'s unfinished work', () => {
 });
 
 describe('verifying and adopting heads keep the run safe', () => {
+  test('the writer keeps the run through a long verification of a taken-up head', (t) => {
+    const run = pausedByOutsidePush(t);
+    monitor('handoff', run, { now: at(5.5) });
+    monitor('start', run, { now: at(8), session: 's2', input: request({ [SHOP]: OUTSIDE }), args: ['--origin', 'explicit'] });
+    assert.equal(observe(run, 9, [{ url: SHOP, head: OUTSIDE, verdict: 'clean' }], 's2').next.action, 'verify');
+    const passed = monitor('record-verification', run, { now: at(12.4), session: 's2', args: ['--url', SHOP, '--head', OUTSIDE, '--outcome', 'pass', '--reason', 'verified'] });
+    assert.equal(passed.code, 0, JSON.stringify(passed.json));
+    assert.equal(member(passed.json, SHOP).pendingVerification, null);
+  });
+
   const BILLING = 'https://github.com/acme/shop/pull/1';
   const BILLING_HEAD = '1'.repeat(40);
   const BILLING_MOVED = '2'.repeat(40);
