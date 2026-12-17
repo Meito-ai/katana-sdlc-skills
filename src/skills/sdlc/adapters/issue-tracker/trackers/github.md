@@ -87,6 +87,8 @@ merge to default branch. GitLab MR: `Refs <issue URL>` (manual close). Closing `
 --json url` gives the URL of an issue from any repo). An issue from the `Backlog:` repo that is missing
 joins with `gh project item-add <number> --owner <owner> --url <url> --format json`, which returns its
 item id; an issue from any other repo moves only when already on that Project. Set via `gh project
-item-edit --id <item> --project-id <project> --field-id <field> --single-select-option-id <option>`.
-`Board:` missing, an item not on the board, or a missing field, option, mapping or `project` scope leaves
-state unchanged and reports it.
+item-edit --id <item> --project-id <project> --field-id <field> --single-select-option-id <option>`,
+which changes only the Project field and preserves all issue labels. `gh project item-edit` exposes no
+conditional guard; read the item's field back via `gh project item-list` to verify the option holds and
+report any observed conflict. `Board:` missing, an item not on the board, or a missing field, option,
+mapping or `project` scope leaves state unchanged and reports it.

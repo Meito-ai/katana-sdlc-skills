@@ -71,4 +71,6 @@ reachable from Linear); `Refs <ID>` links without closing, the text for closing 
 
 **Native, with fallback:** no `Board:` line; the board is the team workflow. Verify the mapped `States:`
 value against `list_issue_statuses` for the item's own team (from `get_issue`), then call `save_issue`
-(`id`, `state`). Unmapped, or a state the item's own team lacks, leaves state unchanged and reports it.
+(`id`, `state` only — preserving all labels). Linear MCP exposes no conditional state guard; read the item
+back via `get_issue` to verify `status` matches the target and report any observed conflict. Unmapped, or
+a state the item's own team lacks, leaves state unchanged and reports it.

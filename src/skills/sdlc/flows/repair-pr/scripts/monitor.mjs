@@ -170,6 +170,15 @@ const latest = (run) => {
   return numbers.length === 0 ? null : readRecord(run, numbers.at(-1));
 };
 
+/** Reads and validates the latest monitoring run record for `run` (following any pointer), or null. */
+export function readLatestRun(run) {
+  try {
+    return latest(resolveRun(run));
+  } catch {
+    return null;
+  }
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // Status
 // ---------------------------------------------------------------------------------------------------------
@@ -256,8 +265,8 @@ function summary(record, now, extra = {}) {
     activeCycle: record.cycles.active ?? null,
     writer: liveWriter(record, now)?.session ?? null,
     quietSince: record.quiet?.since ?? null,
-    members: record.members.map(({ url, repo, checkout, branch, base, status, verified, expected, observed, verdict, reason, dependsOn, handledFeedback, declined, localRepair, pendingVerification, adopted, preserved, refresh }) => ({
-      url, repo, checkout, branch, base, status, verified, expected, observed, verdict, reason, dependsOn, handledFeedback,
+    members: record.members.map(({ url, repo, checkout, branch, base, status, verified, expected, observed, observedState, draft, verdict, reason, dependsOn, handledFeedback, declined, localRepair, pendingVerification, adopted, preserved, refresh }) => ({
+      url, repo, checkout, branch, base, status, verified, expected, observed, observedState: observedState ?? null, draft: draft ?? null, verdict, reason, dependsOn, handledFeedback,
       declined: declined ?? null, localRepair: localRepair ?? null, pendingVerification: pendingVerification ?? null,
       adopted: adopted ?? null, preserved: preserved ?? null, refresh: refresh ?? null,
     })),

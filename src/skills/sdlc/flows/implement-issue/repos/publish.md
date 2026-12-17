@@ -76,17 +76,17 @@ SKILL.md step 9 sets it. Exit 1 withholds publication from every repo: report it
 also refuses a worktree whose HEAD is not the head the round verified.
 
 For each printed PR, run `open-pr` with its `checkout`, `base`, `title`, `draft`, `related`, `footer`,
-its `pr` and `expected-head` when printed, and `reference` as `closing-reference`, plus `ledger=<run>/review-change-<n>.md`,
+its `pr` and `expected-head` when printed, `reference` as `closing-reference`, `ledger=<run>/review-change-<n>.md`,
 `verification=<run>/integrated-<n>.md`, `coverage=<run>/coverage-<n>.md`,
-`evidence=<run>/evidence-<n>/`, `triage-line`, `design` as in SKILL.md step 9, and
-`output=<run>/<repo>/open-pr.md`. Report each URL the moment `open-pr` prints it and record it with
-`node <repair-pr dir>/scripts/monitor.mjs published <run> --url <url>`. Then rerun `plan` with `urls: {<repo>: <url>}` and run `open-pr`
-once more per PR: each entry now names its PR and verified head, so `open-pr` refreshes that PR,
-and each lists its siblings' links. Remove the home worktree. A single PR
-keeps the closing reference and footer. A resumed run republishes in full, refreshing the PRs already
-open. Report each result as SKILL.md step 9 does.
+`evidence=<run>/evidence-<n>/`, `triage-line`, `design` (SKILL.md step 9), and
+`output=<run>/<repo>/open-pr.md`. Report each URL at once and record it with
+`node <repair-pr dir>/scripts/monitor.mjs published <run> --url <url>`. Rerun `plan` with `urls: {<repo>: <url>}` and `open-pr`
+once more per PR so each lists its siblings. Remove the home worktree. A single PR
+keeps the closing reference and footer. Resumed runs republish in full. Report results per SKILL.md step 9.
+Once every expected PR (including any changed home map PR) is published, open and non-draft, run SKILL.md
+step 9's `in-review` move with the full set; any draft or unpublished PR withholds review for `repair-pr`.
 
-Then [hand off](../SKILL.md#10-hand-off) the whole set, the map PR included, each member with its
-`checkout`, `base`, `branch` and the round's verified head, and `verifiedTogether: true`. When an `open-pr` stopped the set partway,
-the members published keep their URLs, the rest go without one, and the unfinished step is
-that `open-pr` and its reason. A resumed run hands off again: it joins the same monitoring run.
+Then [hand off](../SKILL.md#10-hand-off) the whole set, map PR included, each member with `checkout`,
+`base`, `branch`, the round's verified head, and `verifiedTogether: true`. When `open-pr` stopped the set
+partway, published members keep their URLs, the rest go without one, and the unfinished step is that
+`open-pr` and its reason. Resumed runs hand off again to join the same monitoring run.

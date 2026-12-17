@@ -20,17 +20,15 @@ when the repo is not a bare clone yet (`git worktree list` does not start with a
 
 ## Step 2: questions
 
-- **Conversion** (not yet bare). Recommend converting this clone to the bare-clone layout now: the wiring describes
-  that layout. It moves every file in the repo, so get an explicit yes. A tracked change other than
-  install residue blocks it: name the files, and the user commits or discards them first, then re-runs.
-- **Workspace file** (converting). Recommend yes when the user works in VS Code or Cursor, else no.
-- **Bootstrap**. Propose the install command, the
-  files a new worktree takes from a sibling worktree, and a verify command (build or test), from the
-  bootstrap signals. Per file, propose copy or symlink (symlink for a symlink candidate), and add any
-  condition the user names on a copy.
+- **Conversion** (not yet bare). Recommend converting to the bare-clone layout now: the wiring describes
+  it. Conversion moves every file, so get an explicit yes. A tracked change other than install residue
+  blocks it: name the files so the user commits or discards them first.
+- **Workspace file** (converting). Recommend yes for VS Code or Cursor, else no.
+- **Bootstrap**. Propose the install command, files copied from a sibling worktree, and a verify command
+  (build or test) from the signals. Per file, propose copy or symlink (symlink for a symlink candidate),
+  with any copy condition the user names.
 
-Read every file in this skill folder before step 4: conversion moves this folder along with the rest of
-the repo.
+Read every file in this skill folder before step 4: conversion moves this folder with the repo.
 
 ## Step 4: convert
 

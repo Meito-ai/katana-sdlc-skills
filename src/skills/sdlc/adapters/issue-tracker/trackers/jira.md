@@ -78,6 +78,8 @@ GitHub/GitLab Jira integration; merging does not auto-close by default (close ma
 
 ## 12. Move an item
 
-**Native, with fallback:** no `Board:` line. `getTransitionsForJiraIssue` reads the item's own workflow,
-then `transitionJiraIssue` to the mapped `States:` target status. Unmapped or unreachable transition leaves
-state unchanged and reports it.
+**Native, with fallback:** no `Board:` line. `getTransitionsForJiraIssue` reads transitions reachable
+from the item's own live workflow status (guarding the transition conditionally), then
+`transitionJiraIssue` moves to the mapped `States:` target status while preserving all labels. Read back
+via `getJiraIssue` to verify `status` matches the target and report any observed conflict (including a
+rejected transition). Unmapped or unreachable transition leaves state unchanged and reports it.

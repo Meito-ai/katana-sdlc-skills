@@ -41,7 +41,7 @@ skills, stop only at [the design gate](design-gate.md), asking per [interview.md
 
 ## 1. Read input
 
-- **Issue** (id/URL): **Fetch an item**, state title, read labels, comments, parent, blockers and **Epic PRD**.
+- **Issue** (id/URL): **Fetch an item**, state title, read labels, state, comments, parent, blockers and **Epic PRD**.
 - **Epic**: follow [epics.md](epics.md).
 - **Free text**: change description.
 
@@ -58,64 +58,65 @@ Run `check-ready` with inline item, PRD, blockers (`<id>: <state>`), `label-map`
 
 ## 3. Branch
 
-In a factory repo, revalidate the issue's repository scope per [repos/scope.md](repos/scope.md) before
-choosing a branch, settle the design (step 5), build each target in its own worktree per [repos/build.md](repos/build.md), and review, fix and open one linked PR
-per changed repo per [repos/publish.md](repos/publish.md) instead of steps 8 and 9.
+In a factory repo, revalidate repository scope per [repos/scope.md](repos/scope.md) before branching,
+settle design (step 5), build targets in worktrees per [repos/build.md](repos/build.md), and review, fix
+and open linked PRs per [repos/publish.md](repos/publish.md) instead of steps 8–9.
 
-One issue, one branch, one PR from `base` (default, stacked blocker or shared integration
-branch). If current branch belongs to this issue (carries key or user confirms) and has commits ahead of
-`base`, follow [resuming.md](resuming.md). Otherwise:
+One issue, one branch, one PR from `base` (default, stacked blocker or shared integration branch). If the
+current branch belongs to this issue (carries key or user confirms) with commits ahead of `base`, follow
+[resuming.md](resuming.md). Otherwise:
 
 - **Bare-clone** (`### Worktrees` in katana block or `git worktree list` line 1 ends `(bare)`): add
   worktree from `base` via `bare-clone-workflow`, report its path, and stop to continue there.
 - **Plain clone**: require clean tree (else stop naming dirty files), then `git switch -c <branch> <base>`
   from up-to-date `base`.
 
+On fresh pickup (never on resume), capture step 1's pickup state once `<run>` exists:
+`node <repair-pr dir>/scripts/execution.mjs capture <run> --item <id> --state <state>`.
+
 Carry katana-block edits into the new worktree for step 4. Branch per `AGENTS.md`/`CLAUDE.md` or
 `<prefix>-<key>-<slug>` (`fix` for bugs, `tech`, `doc`, else `feat`; lowercase key unless **PR link** parses it).
 
 ## 4. Repo facts
 
-Read `Knowledge base:` from the katana block (else `docs/`; if none, note it in the PR), and
-read implementation commands via `node <skill-dir>/scripts/repo-facts.mjs read` (fallback
-`AGENTS.md`/`CLAUDE.md`): `Checks:` (lint, typecheck, build, tests and single-test command),
-`E2E:`, `Mutation:`, `Verification:` (`verification-map` when set and not `none`), and `Formal model:`
-(overrides TLA+). Fill any missing configured checks per
-[repo-facts.md](repo-facts.md).
+Read `Knowledge base:` from the katana block (else `docs/`; note in PR if none) and commands via
+`node <skill-dir>/scripts/repo-facts.mjs read` (fallback `AGENTS.md`/`CLAUDE.md`): `Checks:` (lint,
+typecheck, build, tests, single-test), `E2E:`, `Mutation:`, `Verification:` (`verification-map` when set
+and not `none`), `Formal model:` (overrides TLA+). Fill missing commands per [repo-facts.md](repo-facts.md).
 
 ## 5. Settle design
 
-Recover approved choices, model answers and `## Proposed ADRs` from the issue and PRD. Restore
-`decisions` with their sources. On pickup or resume, check interfaces, seams and decisions against
-current code and ADRs. Bring new or conflicting choices to the Engineer.
+Recover approved choices, model answers and `## Proposed ADRs` from issue and PRD; restore `decisions` with
+sources. On pickup or resume, check interfaces, seams and decisions against code and ADRs; bring new or
+conflicting choices to the Engineer.
 
-Run `triage-tech-design` with `item` including labels, `level` (`epic` for epic-as-issue), `prd`,
-`adrs`, `adr-conventions` (if repo keeps ADRs), `label-map` and `decisions`. Stop on either skill's `blocked`.
+Run `triage-tech-design` with `item` (with labels), `level` (`epic` for epic-as-issue), `prd`, `adrs`,
+`adr-conventions` (if kept), `label-map` and `decisions`. Stop on `blocked`.
 
-- `verdict: routine`: no gate. PR triage line = `Design: routine in <issue>`. Then step 6; `build-issue` decides any routine seam the issue doesn't list.
-- `verdict: significant` whose only entry is `requested`: ask at the
-  [design gate](design-gate.md#label-only) whether to draft anyway or clear the label.
-- Any other `verdict: significant`, or draft anyway: run `draft-design` with `item`,
-  `level`, `prd`, `adrs`, `gaps` (the assessment), `decisions`, `workspace` (when held), `tool` and `model=<run>/model/`
-  when modelling is approved. On `decision needed`, handle the formal
-  model question per [design-gate.md](design-gate.md) and rerun drafting. On `done`, bring the
-  draft to the Engineer at that gate; after approval and recording, go to step 6 with
-  PR triage line = `Design: approved at pickup in <issue>`.
+- `verdict: routine`: no gate. PR triage line = `Design: routine in <issue>`. Then step 6 (`build-issue` decides unlisted routine seams).
+- `verdict: significant` with only `requested`: ask at [design gate](design-gate.md#label-only) to draft anyway or clear the label.
+- Other `verdict: significant`, or draft anyway: run `draft-design` with `item`, `level`, `prd`, `adrs`,
+  `gaps`, `decisions`, `workspace` (when held), `tool`, `model=<run>/model/` (if approved). Handle
+  `decision needed` per [design-gate.md](design-gate.md) and redraft. On `done`, bring the draft to the
+  Engineer at that gate; after approval, go to step 6 with `Design: approved at pickup in <issue>`.
 
 ## 6. Build
 
-When the repo keeps ADRs, pass `approved-adrs` per [adrs.md](adrs.md) on every build or retry.
+Immediately before the first build (design settled or unnecessary), re-read live state and run
+`node <repair-pr dir>/scripts/execution.mjs decide <run> --milestone in-progress --item <id> --states <States:> --live-state <state>`:
+on `move`, run `node <repair-pr dir>/scripts/execution.mjs begin <run> --item <id> --milestone in-progress --from <from> --to <to>`,
+**Move an item**, and `node <repair-pr dir>/scripts/execution.mjs confirm <run> --item <id> --milestone in-progress --outcome <confirmed|failed|conflict> --state <observed> --reason <text>`.
+Report failures, conflicts, uncertainty or unexpected changes and continue.
 
-Run `build-issue` with inline `issue`, `checks`, `prd`, `design` (if approved in step 5), `adrs`,
-`adr-conventions` (if repo keeps ADRs), `knowledge-base` (if present), `verification-map` (when
-configured), `base`, `decisions` and `output=<run>/build-0.md`:
+Pass `approved-adrs` per [adrs.md](adrs.md) when the repo keeps ADRs. Run `build-issue` with inline `issue`,
+`checks`, `prd`, `design` (if approved), `adrs`, `adr-conventions` (if kept), `knowledge-base` (if present),
+`verification-map` (when configured), `base`, `decisions` and `output=<run>/build-0.md`:
 
-- `decision needed`: decide it as the implementer by the nearest settled rule (the closest criterion,
-  ADR, standard or approved design), append
-  `<question> -> <choice>, per <rule> (implementer)` to `decisions` and rerun (resumes from commits).
-  No implementation choice goes back to a person; the PR lists each.
-  An `(implementer)` answer never replaces a person's: when the build contradicts an approved decision,
-  answer with that decision, and stop as `blocked` if the build still cannot follow it.
+- `decision needed`: decide it as the implementer by the nearest settled rule (criterion, ADR, standard or
+  approved design), append `<question> -> <choice>, per <rule> (implementer)` to `decisions` and rerun. No
+  build choice returns to a person; the PR lists each. An `(implementer)` answer never replaces a person's:
+  when the build contradicts an approved decision, answer with that decision, and stop as `blocked` if it
+  still cannot follow it.
 
 ## 7. Hand off the commit
 
@@ -127,8 +128,7 @@ skills run before review; regression-only scenarios wait for the epic-end run or
 Hand off only when `node <skill-dir>/scripts/rounds.mjs ready <run>/checks-<n>.md --commit <sha>`
 exits 0; its `reasons` return to step 6. A `fail` row reruns step 6 with `verification` set to that
 report, per [eval failures](fix-rounds.md#eval-failures); a budget block is a `gap` row naming the
-plan's estimate and never withholds it. Show clean HEAD's full SHA and checks before dispatch. Reuse
-the report if HEAD stayed put.
+plan's estimate and never withholds it. Show clean HEAD SHA and checks before dispatch. Reuse if HEAD stayed put.
 
 ## 8. Verify independently
 
@@ -153,7 +153,8 @@ until one resumes from the pinned reports.
    Route `open-pr` publishes with its `draft`, `yes` on evidence gaps
    alone (`open-pr` names each); any failure, `fail` row or open blocker starts a
    [fix cycle](fix-rounds.md#fix-within-a-cycle) while budget remains, then stops before publishing per
-   [the terminal report](fix-rounds.md#before-cycle-three). If checks fail before
+   [the terminal report](fix-rounds.md#before-cycle-three); if work stops before publication, leave the
+   board state in place. If checks fail before
    review, use the [incomplete-round branch](fix-rounds.md#incomplete-round).
 
 ## 9. Open PR
@@ -165,7 +166,10 @@ Run `open-pr` with the route's `draft`, `base`, `title` (issue title + **PR link
 First recheck HEAD against the completed round. `## Evidence` names each eval scenario the build ran and its result.
 
 - `done: <url>`: report the URL and evidence gaps at once; record it with
-  `node <repair-pr dir>/scripts/monitor.mjs published <run> --url <url>`; step 10.
+  `node <repair-pr dir>/scripts/monitor.mjs published <run> --url <url>`. Re-read the item's live state and
+  pipe `{prs: [{url, state: "open", draft}], prSetComplete: true}` to
+  `node <repair-pr dir>/scripts/execution.mjs decide <run> --milestone in-review --item <id> --states <States:> --live-state <state>`,
+  applying `move` as in step 6 only when open and non-draft (draft withholds review for `repair-pr`); step 10.
 - `blocked: visual-pr on <url>: <reason>` or `refresh withheld on <url>: <reason>`: report URL and
   reason, not a refreshed visual; record the URL; step 10 with that step unfinished.
 - Other `blocked`: report branch, base and `<run>/open-pr.md` when written; step 10.
@@ -180,5 +184,5 @@ step. With no URL, start no run: report the blocker (failed step, reason), remed
 
 ## Run folder
 
-Create `<run>` at `<git-dir>/katana/<branch>/` before writing ports. Resolve `<git-dir>` with
-`git rev-parse --path-format=absolute --git-dir`. Worktree removal or `branch-shutdown` cleans it up.
+Create `<run>` at `<git-dir>/katana/<branch>/` (`git rev-parse --path-format=absolute --git-dir`).
+Worktree removal or `branch-shutdown` removes `<run>` and `<run>/execution.json`.

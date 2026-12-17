@@ -42,16 +42,18 @@ The adapters `issue-tracker` ships, in its directory:
 - **Board** (the adapter's **Move an item** reads `Board:`). Ask for it apart from the filing target: on
   GitHub, list the owner's Projects (`gh project list --owner <owner> --format json`) and record one as
   `Board: <owner>/<number>`.
-- **States** (`issue-tracker` picked, a tracker chosen). From the workflow states of the board, else of
-  the `Backlog:` target, show the six katana states (`needs-info`, `needs-spec`, `needs-tech-design`,
-  `needs-ui-design`, `ready`, `wontfix`) with current and proposed destinations: keep each valid one,
-  flag one the workflow lacks and suggest a match, and propose the rest. The user may add, edit or remove
-  one at a time, let states share a destination, or choose no moves at all (`States: none`). A flow
-  always sets the label, for agents; a destination also moves the item, for people. If a waiting state
-  (the first four) gets a column and `ready` does not, ask for a `ready` column: only a move to `ready`
-  takes an item out of a waiting column. Record `States: <katana state>=<tracker state>, …` only once
-  `ready` has a column or no waiting state has one; a tracker with no workflow states records
-  `States: none` (labels only). On GitHub, a destination is `<field>/<option>` of the `Board:` Project.
+- **States** (`issue-tracker` picked, a tracker chosen). From the board's workflow states, else the
+  `Backlog:` target's, show the six spec states (`needs-info`, `needs-spec`, `needs-tech-design`,
+  `needs-ui-design`, `ready`, `wontfix`) and the two execution states (`in-progress` and `in-review`,
+  offered independently so either can be left unmapped to native automation without requiring `ready`) with
+  current and proposed destinations: keep each valid one, flag one the workflow lacks and suggest a match,
+  and propose the rest. The user may add, edit or remove one at a time, let states share a destination, or
+  choose no moves at all (`States: none`). A flow always sets the label, for agents; a destination moves
+  the item, for people (execution moves add no labels). If a waiting state (the first four) gets a column
+  and `ready` does not, ask for a `ready` column: only a move to `ready` takes an item out of a waiting
+  column. Record `States: <katana state>=<tracker state>, …` only once `ready` has a column or no waiting
+  state has one; a tracker with no workflow states records `States: none` (labels only). On GitHub, a
+  destination is `<field>/<option>` of the `Board:` Project.
 - **Verify** (a tracker chosen, not an inactive draft). Once `Board:` and `States:` are answered, and
   `Backlog:` when step 2 asks it, verify it by `verify.md` in `issue-tracker`'s directory.
 - **Tracker lines** (the repo is public, or its visibility is unknown, and the lines are not local
