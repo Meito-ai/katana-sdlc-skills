@@ -523,6 +523,8 @@ function owedAfterGate(record, member, cycle) {
 function adopt(member, head, reason, now, pending = null) {
   member.adopted = { from: member.verified ?? member.expected, to: head, at: iso(now) };
   member.preserved = ownRepair(member, pending) ?? member.preserved ?? null;
+  // A push whose outcome is unknown may be in the head taken up: only inspect and align tell.
+  if (pending && member.preserved?.head === pending.to) member.preserved = { ...member.preserved, unsettled: true };
   if (pending) {
     Object.assign(pending, {
       state: 'superseded', reason: `outcome unknown: the host moved to ${head}, taken up on request; recover.mjs inspect shows whether it holds ${pending.to}`, reconciledAt: iso(now),
@@ -1265,8 +1267,12 @@ function memberReport(record, member) {
       : `repair commit ${own.head} of cycle ${own.cycle} is kept local, unpushed${where}`);
   }
   if (member.preserved) {
-    const ref = member.branch ? ` (at ${preservedRef(member.branch, member.preserved.head)} once the checkout is aligned)` : '';
-    risks.push(`repair commit ${member.preserved.head} of an earlier cycle is set aside, not replayed${member.preserved.checkout ? `, in ${member.preserved.checkout}` : ''}${ref}: the new head is repaired only where it still fails`);
+    const { head, cycle, checkout, unsettled } = member.preserved;
+    const ref = member.branch ? ` (at ${preservedRef(member.branch, head)} once the checkout is aligned)` : '';
+    const where = checkout ? `, in ${checkout}` : '';
+    risks.push(unsettled
+      ? `repair commit ${head} of cycle ${cycle} was pushed with no known outcome before ${member.adopted?.to ?? 'the new head'} was taken up: unless ${member.adopted?.to ?? 'that head'} holds it, it is set aside, not replayed${where}${ref}`
+      : `repair commit ${head} of an earlier cycle is set aside, not replayed${where}${ref}: the new head is repaired only where it still fails`);
   }
   if (member.adopted) risks.push(`head ${member.adopted.to} was taken up on request in place of ${member.adopted.from}; the evidence of the former head no longer counts`);
   if (member.refresh) {

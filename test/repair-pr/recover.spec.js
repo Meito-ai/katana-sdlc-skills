@@ -709,6 +709,17 @@ describe('verifying and adopting heads keep the run safe', () => {
     const report = monitor('handoff', run, { now: at(8.5) }).json;
     assert.ok(!member(report, SHOP).risks.some((risk) => /reconcile with the host/.test(risk)), JSON.stringify(member(report, SHOP).risks));
   });
+
+  test('a taken-up head may hold the superseded push, so the handoff does not call that push set aside', (t) => {
+    const run = inFlight(t);
+    observe(run, 5, [{ url: SHOP, head: OUTSIDE, verdict: 'stopped', reason: 'head moved' }]);
+    const taken = monitor('start', run, { now: at(6), input: request({ [SHOP]: OUTSIDE }), args: ['--origin', 'explicit'] });
+    assert.equal(member(taken.json, SHOP).preserved.unsettled, true, 'its outcome was never known');
+    const risks = member(monitor('handoff', run, { now: at(6.5) }).json, SHOP).risks.filter((risk) => risk.includes(SHOP_FIX));
+    assert.equal(risks.length, 1, JSON.stringify(risks));
+    assert.match(risks[0], /no known outcome/);
+    assert.match(risks[0], new RegExp(`unless ${OUTSIDE} holds it`));
+  });
 });
 
 // ---------------------------------------------------------------------------------------------------------
