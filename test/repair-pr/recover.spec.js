@@ -244,7 +244,7 @@ describe('MEI-317 an outside push pauses, and following the printed command take
     assert.deepEqual(shop.adopted, { from: SHOP_HEAD, to: OUTSIDE, at: at(8) });
     assert.equal(shop.expected, OUTSIDE);
     assert.match(shop.pendingVerification.reason, /moved from a{40} to e{40}/);
-    assert.deepEqual(shop.preserved, { head: SHOP_FIX, checkout: '/work/shop', cycle: 1 }, 'the saved repair is kept, never replayed');
+    assert.deepEqual(shop.preserved, { head: SHOP_FIX, checkout: '/work/shop', cycle: 1, at: at(5.2) }, 'the saved repair is kept, never replayed');
     assert.equal(shop.localRepair, null);
 
     const clean = observe(run, 9, [{ url: SHOP, head: OUTSIDE, verdict: 'clean' }], 's2');
@@ -509,7 +509,7 @@ describe('a fresh run carries over the earlier run\'s unfinished work', () => {
   test('a push found not landed leaves its commit on record as the repair kept local', (t) => {
     const run = inFlight(t);
     const fresh = monitor('start', run, { now: at(40), session: 's2', input: request({ [SHOP]: SHOP_HEAD }), args: ['--origin', 'explicit'] });
-    assert.deepEqual(member(fresh.json, SHOP).localRepair, { head: SHOP_FIX, checkout: '/work/shop', cycle: 1 });
+    assert.deepEqual(member(fresh.json, SHOP).localRepair, { head: SHOP_FIX, checkout: '/work/shop', cycle: 1, at: at(4.1) });
     const report = monitor('handoff', run, { now: at(41), session: 's2' }).json;
     assert.ok(member(report, SHOP).risks.some((risk) => risk.includes(SHOP_FIX)), 'the handoff names it');
   });
@@ -522,14 +522,14 @@ describe('a fresh run carries over the earlier run\'s unfinished work', () => {
     assert.equal(monitor('close-cycle', run, { now: at(4.2), args: ['--outcome', 'kept-local', '--reason', 'gate failed'] }).code, 0);
     monitor('handoff', run, { now: at(5) });
     const fresh = monitor('start', run, { now: at(40), session: 's2', input: request({ [SHOP]: SHOP_HEAD }), args: ['--origin', 'explicit'] });
-    assert.deepEqual(member(fresh.json, SHOP).localRepair, { head: SHOP_FIX, checkout: '/work/shop', cycle: 1 });
+    assert.deepEqual(member(fresh.json, SHOP).localRepair, { head: SHOP_FIX, checkout: '/work/shop', cycle: 1, at: at(4) });
   });
 
   test('a fresh run lists the head it takes up under adopted, with the repair set aside and its dependents', (t) => {
     const run = pausedByOutsidePush(t, linked);
     monitor('handoff', run, { now: at(5.5) });
     const fresh = monitor('start', run, { now: at(8), session: 's2', input: request({ [SHOP]: OUTSIDE, [CART]: CART_HEAD }), args: ['--origin', 'explicit'] });
-    assert.deepEqual(fresh.json.adopted, [{ url: SHOP, from: SHOP_HEAD, to: OUTSIDE, preserved: { head: SHOP_FIX, checkout: '/work/shop', cycle: 1 }, dependents: [CART] }]);
+    assert.deepEqual(fresh.json.adopted, [{ url: SHOP, from: SHOP_HEAD, to: OUTSIDE, preserved: { head: SHOP_FIX, checkout: '/work/shop', cycle: 1, at: at(5.2) }, dependents: [CART] }]);
   });
 
   test('the handoff names where an aligned checkout keeps the repair set aside', (t) => {
@@ -643,6 +643,61 @@ describe('verifying and adopting heads keep the run safe', () => {
       assert.equal(monitor('reserve-cycle', run, { now: at(3.5), args: ['--reason', 'F1', '--url', CART] }).json.status, 'not-repairable');
     });
   }
+
+  /** Cycle 1 keeps SHOP_FIX local; cycle 2 clears a push of AGAIN, built on it, and never records it. */
+  function newerPushOnKeptRepair(t) {
+    const run = started(t);
+    observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }]);
+    monitor('reserve-cycle', run, { now: at(3), args: ['--reason', 'F1', '--url', SHOP] });
+    monitor('record-write', run, { now: at(3.5), args: ['--url', SHOP, '--outcome', 'withheld', '--head', SHOP_FIX, '--reason', 'gate: lint fails'] });
+    assert.equal(monitor('close-cycle', run, { now: at(3.6), args: ['--outcome', 'kept-local', '--reason', 'gate failed'] }).code, 0);
+    observe(run, 4, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }]);
+    assert.equal(monitor('reserve-cycle', run, { now: at(4.5), args: ['--reason', 'F1', '--url', SHOP] }).code, 0);
+    observe(run, 5, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }]);
+    assert.equal(monitor('check-write', run, { now: at(5.1), args: ['--url', SHOP, '--head', AGAIN] }).code, 0);
+    return run;
+  }
+  const keptLocal = (risks, head) => risks.some((risk) => risk.includes(head) && /kept local/.test(risk));
+
+  test('a push found not landed names its newer commit as the repair, not the older kept-local one it builds on', (t) => {
+    const run = newerPushOnKeptRepair(t);
+    const settled = observe(run, 6, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }]);
+    assert.deepEqual(settled.reconciled.map((entry) => entry.outcome), ['not-landed']);
+    assert.equal(member(settled, SHOP).localRepair.head, AGAIN);
+    const risks = member(monitor('handoff', run, { now: at(6.5) }).json, SHOP).risks;
+    assert.ok(keptLocal(risks, AGAIN) && !keptLocal(risks, SHOP_FIX), JSON.stringify(risks));
+  });
+
+  test('a fresh run carries the newer not-landed push over the older kept-local repair', (t) => {
+    const run = newerPushOnKeptRepair(t);
+    assert.equal(monitor('status', run, { now: at(31) }).json.status, 'ended');
+    const fresh = monitor('start', run, { now: at(40), session: 's2', input: request({ [SHOP]: SHOP_HEAD }), args: ['--origin', 'explicit'] });
+    assert.equal(member(fresh.json, SHOP).localRepair.head, AGAIN);
+    const risks = member(monitor('handoff', run, { now: at(41), session: 's2' }).json, SHOP).risks;
+    assert.ok(keptLocal(risks, AGAIN) && !keptLocal(risks, SHOP_FIX), JSON.stringify(risks));
+  });
+
+  test('taking up a head sets aside the newer unsettled push, not the older kept-local repair', (t) => {
+    const run = newerPushOnKeptRepair(t);
+    observe(run, 6, [{ url: SHOP, head: OUTSIDE, verdict: 'stopped', reason: 'head moved' }]);
+    const taken = monitor('start', run, { now: at(7), input: request({ [SHOP]: OUTSIDE }), args: ['--origin', 'explicit'] });
+    assert.equal(taken.json.adopted[0].preserved.head, AGAIN);
+    assert.equal(member(taken.json, SHOP).preserved.head, AGAIN);
+  });
+
+  test('a fresh run that takes up a head sets aside the newer unsettled push', (t) => {
+    const run = newerPushOnKeptRepair(t);
+    assert.equal(monitor('status', run, { now: at(31) }).json.status, 'ended');
+    const fresh = monitor('start', run, { now: at(40), session: 's2', input: request({ [SHOP]: OUTSIDE }), args: ['--origin', 'explicit'] });
+    assert.equal(fresh.json.adopted[0].preserved.head, AGAIN);
+  });
+
+  test('the handoff of an interrupted cycle names the newer unsettled push, not the older kept-local repair, as the run\'s repair', (t) => {
+    const run = newerPushOnKeptRepair(t);
+    const risks = member(monitor('handoff', run, { now: at(5.5) }).json, SHOP).risks;
+    assert.ok(risks.some((risk) => risk.includes(AGAIN)), JSON.stringify(risks));
+    assert.ok(!keptLocal(risks, SHOP_FIX), JSON.stringify(risks));
+  });
 
   test('taking up a head settles the run\'s earlier unsettled push, so observation stops reporting it', (t) => {
     const run = inFlight(t);

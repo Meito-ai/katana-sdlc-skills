@@ -195,7 +195,7 @@ describe('MEI-316 repair cycles in the monitoring helper', () => {
     monitor('record-write', run, { now: at(6), args: ['--url', SHOP, '--outcome', 'withheld', '--head', SHOP_FIX, '--reason', 'gate: check failed: npm test (exit 1)'] });
     const closed = monitor('close-cycle', run, { now: at(6.1), args: ['--outcome', 'kept-local', '--reason', 'npm test still fails: the rounding is off for negative totals'] });
     assert.equal(member(closed.json, SHOP).status, 'watching');
-    assert.deepEqual(member(closed.json, SHOP).localRepair, { head: SHOP_FIX, checkout: '/work/shop', cycle: 1 });
+    assert.deepEqual(member(closed.json, SHOP).localRepair, { head: SHOP_FIX, checkout: '/work/shop', cycle: 1, at: '2026-12-16T10:06:00.000Z' });
     observe(run, 7, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }]);
     const report = monitor('handoff', run, { now: at(7.5) }).json;
     const shop = member(report, SHOP);

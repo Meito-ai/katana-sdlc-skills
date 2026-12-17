@@ -482,6 +482,20 @@ const unsettledWrite = (record, url) => {
   return write && UNSETTLED.has(write.state) && write.to ? write : null;
 };
 
+/**
+ * The run's own repair of `member` that the host may not hold: the newer, by when each was recorded, of
+ * its kept-local repair and the commit of `write`, its push whose outcome is open, so a push built on a
+ * repair kept earlier names the newer commit. A not-landed reconcile, a fresh run's carry-over, a take-up
+ * and the handoff all read it here.
+ */
+function ownRepair(member, write) {
+  const local = member.localRepair ?? null;
+  if (!write?.to) return local;
+  const at = write.recordedAt ?? write.clearedAt ?? write.at;
+  if (local && Date.parse(local.at) > Date.parse(at)) return local;
+  return { head: write.to, checkout: member.checkout, cycle: write.cycle, at };
+}
+
 /** Marks a head as one no verification here speaks for yet. */
 function needVerification(member, reason, now) {
   member.pendingVerification = { reason, since: iso(now), failed: null };
@@ -508,8 +522,7 @@ function owedAfterGate(record, member, cycle) {
  */
 function adopt(member, head, reason, now, pending = null) {
   member.adopted = { from: member.verified ?? member.expected, to: head, at: iso(now) };
-  const unsettled = pending ? { head: pending.to, checkout: member.checkout, cycle: pending.cycle } : null;
-  member.preserved = member.localRepair ?? unsettled ?? member.preserved ?? null;
+  member.preserved = ownRepair(member, pending) ?? member.preserved ?? null;
   if (pending) {
     Object.assign(pending, {
       state: 'superseded', reason: `outcome unknown: the host moved to ${head}, taken up on request; recover.mjs inspect shows whether it holds ${pending.to}`, reconciledAt: iso(now),
@@ -594,8 +607,8 @@ function carryOver(record, previous, prior, now) {
       continue;
     }
     if (write) reconciled.push({ url: member.url, run: previous.number, cycle: write.cycle, outcome: write.from === head ? 'not-landed' : 'unexplained', head });
-    // A repair the run before kept local, or the commit of its push that did not land, stays on record.
-    member.localRepair = before.localRepair ?? (write?.from === head ? { head: write.to, checkout: before.checkout, cycle: write.cycle } : null);
+    // A repair the run before kept local, or the newer commit of its push that did not land, stays on record.
+    member.localRepair = (write?.from === head ? ownRepair(before, write) : before.localRepair) ?? null;
     if (before.pendingVerification && before.expected === head) {
       // Still owed from the run before: the same head, the same verification.
       Object.assign(member, { verified: before.verified ?? null, adopted: before.adopted ?? null, preserved: before.preserved ?? null });
@@ -881,7 +894,7 @@ function recordWrite(run, { session, now, url, outcome, head, reason }) {
     if (outcome === 'pushed' && member.status === 'repairing') {
       landPush(record, member, head, write.cycle);
     } else if (outcome !== 'pushed' && head) {
-      member.localRepair = { head, checkout: member.checkout, cycle: write.cycle };
+      member.localRepair = { head, checkout: member.checkout, cycle: write.cycle, at: iso(now) };
     }
   });
 }
@@ -1073,7 +1086,7 @@ function reconcileWrite(record, member, row, now, reconciled) {
   if (row.head === write.from) {
     settle('not-landed', `not landed: the host still holds ${write.from}`);
     // Its commit is still local: a later cycle builds on it, and the handoff names it.
-    member.localRepair ??= { head: write.to, checkout: member.checkout, cycle: write.cycle };
+    member.localRepair = ownRepair(member, write);
   } else reconciled.push({ url: member.url, cycle: write.cycle, outcome: 'unexplained', head: row.head });
   return false;
 }
@@ -1243,8 +1256,13 @@ function memberReport(record, member) {
     .filter((write) => write.url === member.url)
     .map(({ cycle, kind, from, to, state, reason }) => ({ cycle, kind: kind ?? 'push', from, to: to ?? null, state, reason: reason ?? null }));
   const risks = [];
-  if (member.localRepair) {
-    risks.push(`repair commit ${member.localRepair.head} of cycle ${member.localRepair.cycle} is kept local, unpushed${member.localRepair.checkout ? `, in ${member.localRepair.checkout}` : ''}`);
+  const unsettled = unsettledWrite(record, member.url);
+  const own = ownRepair(member, unsettled);
+  if (own) {
+    const where = own.checkout ? `, in ${own.checkout}` : '';
+    risks.push(own.head === unsettled?.to
+      ? `repair commit ${own.head} of cycle ${own.cycle} is local${where}, and whether its push landed is not recorded`
+      : `repair commit ${own.head} of cycle ${own.cycle} is kept local, unpushed${where}`);
   }
   if (member.preserved) {
     const ref = member.branch ? ` (at ${preservedRef(member.branch, member.preserved.head)} once the checkout is aligned)` : '';
