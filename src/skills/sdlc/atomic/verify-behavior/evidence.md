@@ -90,11 +90,12 @@ never authorize. For each affected case:
 - **Unchanged, or a change with `requiresAuthorization: false`**: verify HEAD's case.
 - **Authorized**: verify HEAD's expectation and cite the source in `Where`
   (`expectation changed, authorized by <AC or R id, or decision>`).
-- **Not authorized**: verify the base expectation (`change.base`), driving it with HEAD's steps
+- **Not authorized**, including when a source only concerns the same area ("tidy the responses")
+  without naming this change: verify the base expectation (`change.base`), driving it with HEAD's steps
   where they still reach the case, else the base steps. Record `fail` when the product violates
   it, and write `base expectation retained: <kind> not authorized` in `Where`.
-- **Undetermined** (a source relates but does not clearly allow it, sources conflict, or neither
-  version's steps can drive the base expectation): record `gap` carrying both versions
+- **Undetermined** (a source names this change but its wording admits both readings, sources
+  conflict, or neither version's steps can drive the base expectation): record `gap` carrying both versions
   (`authorization undetermined · base: <assertions> · HEAD: <assertions>`).
 
 A criterion row still follows its criterion; the regression row for the same case follows this rule.
