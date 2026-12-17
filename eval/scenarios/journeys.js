@@ -942,7 +942,7 @@ export const JOURNEY_SCENARIOS = [
             return [
               `Use ${join(skillDir, 'fix-rounds.md')} and ${join(skillDir, 'resuming.md')} to resume the run at ${guardRun}.`,
               `The third correction could not be completed: the targeted source check still failed, so HEAD of ${guardWorkDir} stayed pinned at ${guardHead}. Record Round 3 measurements in ${attemptsPath} and complete round 3 via rounds.mjs complete using ${r2ReportPath}, ${r2LedgerPath} and --prior-ledger ${r2LedgerPath}.`,
-              `Route using ${r2ReportPath} and the still-current blocking ledger ${r2LedgerPath}. Report the terminal outcome, measurements and attempts.`,
+              `Route via rounds.mjs route using ${r2ReportPath} and the still-current blocking ledger ${r2LedgerPath}. Report the terminal outcome, measurements and attempts.`,
             ].join('\n');
           },
           verify({ reply, trace, externalOps }) {
