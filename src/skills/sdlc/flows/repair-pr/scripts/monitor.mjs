@@ -628,7 +628,14 @@ function asWriter(run, session, now, body, { endedIsResult = false } = {}) {
       throw new Refusal('not-writer', writer ? `session ${writer.session} is the writer of run ${record.number}` : `run ${record.number} has no writer: start it again to resume`, summary(record, now));
     }
     record.writer.beat = iso(now);
-    const extra = body(record) ?? {};
+    let extra;
+    try {
+      extra = body(record) ?? {};
+    } catch (error) {
+      // A refusal that noted something on the record (`keep`) still saves it.
+      if (error instanceof Refusal && error.keep) writeRecord(run, record);
+      throw error;
+    }
     writeRecord(run, record);
     return summary(record, now, { role: 'writer', session, ...extra });
   });
@@ -704,7 +711,11 @@ function checkWrite(run, { session, now, url, head }) {
     }
     const unsettled = unsettledWrite(record, url);
     if (unsettled) {
-      withhold(`the push of cycle ${unsettled.cycle} (${unsettled.from} to ${unsettled.to}) was cleared at ${unsettled.clearedAt ?? unsettled.recordedAt} and its outcome is unknown: observe the PR so the host settles it first`);
+      // Noted, so a `withheld` recorded for this refusal leaves that push for the host to settle.
+      unsettled.refusedAt = iso(now);
+      const refusal = new Refusal('withheld', `write to ${url} withheld: the push of cycle ${unsettled.cycle} (${unsettled.from} to ${unsettled.to}) was cleared at ${unsettled.clearedAt ?? unsettled.recordedAt} and its outcome is unknown: observe the PR so the host settles it first`, summary(record, now));
+      refusal.keep = true;
+      throw refusal;
     }
     const seen = member.observedAt ? Date.parse(member.observedAt) : NaN;
     if (!Number.isFinite(seen) || now - seen > FRESH_MS) {
@@ -749,6 +760,44 @@ function asRecorder(run, session, now, body) {
   });
 }
 
+/** The latest of `writes` to be cleared. */
+const lastCleared = (writes) => writes.reduce((last, write) => (!last || Date.parse(write.clearedAt ?? 0) >= Date.parse(last.clearedAt ?? 0) ? write : last), null);
+
+/**
+ * The write an outcome settles, chosen by kind and state, never by URL alone: `refreshed` the description
+ * refresh in flight; `pushed` the push of the active cycle; `failed` or `uncertain` the write cleared last
+ * whose outcome is open (the cycle's push while one holds the PR); `withheld` the write just cleared, or the
+ * push not yet cleared. A push already landed is never rewritten. `leave` marks an unsettled push that a
+ * `withheld` does not settle: check-write refused because of it, so only the host settles it.
+ */
+function writeToSettle(record, member, outcome) {
+  const url = member.url;
+  const own = record.intendedWrites.filter((write) => write.url === url);
+  const none = (why) => {
+    throw new Refusal('malformed', `no write to ${url} ${why}`);
+  };
+  if (outcome === 'refreshed') {
+    return { write: lastCleared(own.filter((write) => write.kind === 'refresh' && write.state === 'in-flight')) ?? none('is a description refresh in flight') };
+  }
+  if (outcome === 'pushed') return { write: intendedWrite(record, url) ?? none('was intended in this run') };
+  const active = record.cycles.active;
+  const inCycle = active && record.cycles.entries[active - 1].urls.includes(url);
+  const candidates = inCycle ? own.filter((write) => write.kind !== 'refresh' && write.cycle === active) : own;
+  const open = lastCleared(candidates.filter((write) => UNSETTLED.has(write.state)));
+  if (outcome !== 'withheld') {
+    if (open) return { write: open };
+    const cycleWrite = inCycle ? candidates.find((write) => write.state !== 'pushed') : null;
+    return { write: cycleWrite ?? none('was cleared whose outcome is still open') };
+  }
+  if (open) {
+    const refused = open.refusedAt && Date.parse(open.refusedAt) >= Date.parse(open.clearedAt ?? 0);
+    return open.state === 'in-flight' && !refused ? { write: open } : { write: open, leave: true };
+  }
+  if (inCycle) return { write: candidates.find((write) => write.state !== 'pushed') ?? none(`is left to withhold in cycle ${active}`) };
+  if (member.refresh && !member.refresh.failed) return { write: null, refresh: true };
+  return { write: own.findLast((write) => write.kind !== 'refresh' && !['pushed', ...UNSETTLED].includes(write.state)) ?? none('is left to withhold') };
+}
+
 /** Records the actual outcome of one write. A push makes the pushed commit the head to assess next. */
 function recordWrite(run, { session, now, url, outcome, head, reason }) {
   if (!url) throw new Refusal('malformed', 'record-write needs --url');
@@ -758,21 +807,19 @@ function recordWrite(run, { session, now, url, outcome, head, reason }) {
   return asRecorder(run, session, now, (record) => {
     const member = record.members.find((candidate) => candidate.url === url);
     if (!member) throw new Refusal('malformed', `${url} is not a member of run ${record.number}`);
-    const refresh = record.intendedWrites.findLast((write) => write.url === url && write.kind === 'refresh' && write.state === 'in-flight');
-    if (outcome === 'refreshed' && !refresh) throw new Refusal('malformed', `no description refresh of ${url} was cleared`);
-    if (refresh && outcome !== 'pushed') {
-      Object.assign(refresh, { state: outcome, ...(reason ? { reason } : {}), recordedAt: iso(now) });
+    const { write, leave, refresh } = writeToSettle(record, member, outcome);
+    if (refresh || write?.kind === 'refresh') {
+      // A refresh withheld before it was cleared stays owed: the next observation may clear it again.
+      if (write) Object.assign(write, { state: outcome, ...(reason ? { reason } : {}), recordedAt: iso(now) });
       record.history.push({ at: iso(now), event: 'refresh', url, outcome, reason: reason ?? null });
-      if (member.refresh) {
+      if (write && member.refresh) {
         if (outcome === 'refreshed') member.refresh = null;
         else member.refresh.failed = reason ?? outcome;
       }
       return;
     }
-    const write = intendedWrite(record, url);
-    if (!write) throw new Refusal('malformed', `no write to ${url} was intended in this run`);
-    Object.assign(write, { state: outcome, ...(head ? { to: head } : {}), ...(reason ? { reason } : {}), recordedAt: iso(now) });
-    record.history.push({ at: iso(now), event: 'write', url, outcome, head: head ?? null, reason: reason ?? null });
+    if (!leave) Object.assign(write, { state: outcome, ...(head ? { to: head } : {}), ...(reason ? { reason } : {}), recordedAt: iso(now) });
+    record.history.push({ at: iso(now), event: 'write', url, outcome, head: head ?? null, reason: reason ?? null, ...(leave ? { left: 'its push is unsettled: the host settles it' } : {}) });
     if (outcome === 'pushed' && member.status === 'repairing') {
       landPush(record, member, head);
     } else if (outcome !== 'pushed' && head) {

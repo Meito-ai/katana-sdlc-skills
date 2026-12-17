@@ -20,14 +20,15 @@ A fresh explicit run reconciles the previous run's unsettled writes the same way
 
 ## A refresh
 
-When `next` is `refresh`, for each PR in `urls` run `check-write ... --head <its expected head>`, then
+When `next` is `refresh`, for each PR in `urls` run `check-write ... --head <its expected head>` (exit 1:
+observe again), then
 `open-pr` with `pr=<url>`, `expected-head` and `deadline` from the printed `write`, the PR's `title`, and
 the run's latest `ledger`, `verification` and `evidence` for that head. Its `checkout` is at that head
 (the PR's checkout, or `git -C <checkout> worktree add --detach <scratch>/<repo> <head>`, removed
 afterwards), so `open-pr` pushes nothing and only rewrites the description. Record the result with
 `monitor.mjs record-write <run> --session <session> --url <url> --outcome refreshed --head <head>` on
-`done`, or `--outcome failed --reason "<reason>"` on `blocked`: a refresh that failed is a risk in the
-report, never retried in this run.
+`done`, or `--outcome failed --reason "<reason>"` on `blocked`: a failed refresh is a reported risk,
+never retried in this run.
 
 ## A moved head, taken up on request
 

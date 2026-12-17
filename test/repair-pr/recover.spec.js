@@ -462,6 +462,47 @@ function refreshOwed(t) {
 const pushes = (json) => json.intendedWrites.filter((write) => write.kind !== 'refresh');
 
 describe('a recorded outcome settles the write it belongs to', () => {
+  test('a failed push of a later cycle is recorded on that push, not on an earlier refresh still in flight', (t) => {
+    const run = refreshOwed(t);
+    observe(run, 20.5, [{ url: SHOP, head: SHOP_FIX, verdict: 'pending' }], 's2');
+    assert.equal(monitor('check-write', run, { now: at(20.6), session: 's2', args: ['--url', SHOP, '--head', SHOP_FIX] }).json.write.kind, 'refresh');
+    observe(run, 21, [{ url: SHOP, head: SHOP_FIX, verdict: 'repair', findings: [finding] }], 's2');
+    assert.equal(monitor('reserve-cycle', run, { now: at(21.5), session: 's2', args: ['--reason', 'F1', '--url', SHOP] }).code, 0);
+    observe(run, 22, [{ url: SHOP, head: SHOP_FIX, verdict: 'repair', findings: [finding] }], 's2');
+    assert.equal(monitor('check-write', run, { now: at(22.1), session: 's2', args: ['--url', SHOP, '--head', AGAIN] }).code, 0);
+    const failed = monitor('record-write', run, { now: at(22.5), session: 's2', args: ['--url', SHOP, '--outcome', 'failed', '--head', AGAIN, '--reason', 'push rejected'] });
+    assert.equal(failed.code, 0, JSON.stringify(failed.json));
+    assert.equal(pushes(failed.json).find((write) => write.cycle === 2).state, 'failed');
+    assert.equal(failed.json.intendedWrites.find((write) => write.kind === 'refresh').state, 'in-flight');
+    assert.equal(member(failed.json, SHOP).localRepair.head, AGAIN, 'the repair kept local is on record');
+  });
+
+  test('recording withheld after check-write refused for the PR\'s own unsettled push leaves that push for the host to settle', (t) => {
+    const run = inFlight(t);
+    const refused = monitor('check-write', run, { now: at(4.3), args: ['--url', SHOP, '--head', SHOP_FIX] });
+    assert.equal(refused.json.status, 'withheld');
+    const recorded = monitor('record-write', run, { now: at(4.4), args: ['--url', SHOP, '--outcome', 'withheld', '--head', SHOP_FIX, '--reason', refused.json.reason] });
+    assert.equal(recorded.code, 0, JSON.stringify(recorded.json));
+    assert.equal(recorded.json.intendedWrites[0].state, 'in-flight');
+    const landed = observe(run, 5, [{ url: SHOP, head: SHOP_FIX, verdict: 'pending' }]);
+    assert.deepEqual(landed.reconciled, [{ url: SHOP, cycle: 1, outcome: 'landed', head: SHOP_FIX }]);
+    const shop = member(landed, SHOP);
+    assert.equal(shop.status, 'watching', 'its own push is no outside change');
+    assert.equal(shop.localRepair, null);
+  });
+
+  test('an outcome for a refresh that is not in flight never rewrites a push already settled', (t) => {
+    const run = refreshOwed(t);
+    const withheld = monitor('record-write', run, { now: at(20.4), session: 's2', args: ['--url', SHOP, '--outcome', 'withheld', '--reason', 'refresh withheld: stale observation'] });
+    assert.equal(withheld.code, 0, JSON.stringify(withheld.json));
+    assert.equal(pushes(withheld.json)[0].state, 'pushed');
+    assert.equal(member(withheld.json, SHOP).localRepair, null);
+    assert.equal(member(withheld.json, SHOP).refresh.failed, null, 'a withheld refresh is cleared again after a fresh observation');
+    const failed = monitor('record-write', run, { now: at(20.45), session: 's2', args: ['--url', SHOP, '--outcome', 'failed', '--reason', 'nothing was cleared'] });
+    assert.equal(failed.code, 1);
+    assert.equal(failed.json.status, 'malformed');
+    assert.equal(pushes(monitor('status', run, { now: at(20.5) }).json)[0].state, 'pushed');
+  });
 });
 
 describe('a fresh run carries over the earlier run\'s unfinished work', () => {
