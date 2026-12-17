@@ -496,10 +496,15 @@ describe('repair-pr monitoring helper: resuming, joining and fresh budgets (AC9,
     const path = join(run, 'repair-pr', 'run-1.json');
     const record = JSON.parse(readFileSync(path, 'utf8'));
     writeFileSync(path, JSON.stringify({ ...record, deadline: at(300) }));
-    const result = monitor('start', run, { now: at(2), session: 's2', input: handoff(), args: ['--origin', 'explicit'] });
+    const result = monitor('start', run, { now: at(2), session: 's2', input: handoff(), args: ['--origin', 'handoff'] });
     assert.equal(result.code, 1);
     assert.equal(result.json.status, 'untrusted');
     assert.match(result.json.reason, /deadline/);
+    const live = monitor('start', run, { now: at(2), session: 's2', input: handoff(), args: ['--origin', 'explicit'] });
+    assert.equal(live.json.status, 'busy', 'its writer may still be alive, so an explicit request waits too');
+    const later = monitor('start', run, { now: at(20), session: 's2', input: handoff(), args: ['--origin', 'explicit'] });
+    assert.equal(later.json.run, 2, 'the untrusted record is kept and never used');
+    assert.match(later.json.prior.reason, /deadline/);
   });
 });
 

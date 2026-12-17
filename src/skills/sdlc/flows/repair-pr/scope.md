@@ -20,6 +20,8 @@ of the intended change) with the retry command.
 Check the **checkout**: find a worktree on the head branch with `git worktree list --porcelain`, then
 `git fetch origin` (it moves remote-tracking refs only) and compare. It is **safe** when it has no
 uncommitted change (`git status --porcelain`) and its HEAD is the observed head or an ancestor of it.
-Report any other state (none, uncommitted changes, unpushed commits, diverged) with its path.
+Report any other state (none, uncommitted changes, unpushed commits, diverged) with its path. After a
+head moved, `recover.mjs align` ([recover.md](recover.md)) can make a checkout safe without losing
+anything; it refuses, and leaves the checkout as it is, in every other case.
 Reconstruction itself leaves the branch and the worktree untouched; only a repair cycle writes, and only
 with a trusted scope and a safe checkout.

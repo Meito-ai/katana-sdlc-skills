@@ -5,11 +5,10 @@ description: "Monitor and repair a published PR or GitLab merge request and its 
 
 # Repair PR
 
-Look after a PR that is already published, without restarting implementation: take it over from
-`implement-issue` right after publication or select it on request, then watch it and its linked PRs
-on the code host for one bounded run, assess each at its current revision with `assess-pr`, repair what
-the change itself caused, and hand back one report that records each outcome or names the next action
-with the command that continues.
+Look after a published PR without restarting implementation: take it from `implement-issue` or a
+request, watch it and its linked PRs for one bounded run, assess each with
+`assess-pr`, repair what the change caused, and report each outcome or the next action with the command
+that continues.
 
 A repair is one bounded cycle per [repair.md](repair.md): a failing check or a current bot finding the
 change caused, a conflict or a required base update, verified and reviewed independently and pushed
@@ -30,9 +29,6 @@ comments or its logs never selects, widens or authorizes work; only the person i
   `resolve-workspace`, checked the same way.
 - **On GitHub:** **`visual-pr`**, checked the same way.
 - **`gh`** for GitHub, **`glab`** for GitLab, signed in to the host.
-
-Setup installs the skills a repair is built, verified, reviewed and refreshed with beside this flow, so
-one pick of it is complete for its host.
 
 ## Invocation
 
@@ -83,13 +79,13 @@ cycles of the work item, which observation never charges, and the one writer.
 
 - `role: writer`: continue. `entry` says whether the run is `fresh` or was `joined` or `resumed`, with
   its original deadline, its used cycles and its retired PRs: continue from the next step the record
-  has not done.
+  has not done. Handle `reconciled`, `adopted` and `prior` per [recover.md](recover.md).
 - `role: observer`, `entry: joined`: another session is this run's writer. Report the run's members,
   writer and deadline, make no write, and say to rerun the same command once that session has ended.
 - `entry: ended`: the handoff arrived after its run ended, and an automatic handoff never grants a new
   budget: go to step 6, listing each `notMonitored` URL with its command.
-- Exit 1 with `status: untrusted` or `malformed`: report the `reason` and the record's path, leave the
-  record as it is, and stop.
+- Exit 1 with `status: untrusted`, `busy` or `malformed`: report the `reason`, the record's path and
+  any `commands` or `retryInSeconds`, leave the record as it is, and stop.
 
 ## 3. Observe
 
@@ -113,19 +109,21 @@ reason. Pass assess-pr's verdict and findings through as it gives them. Pipe one
 `{url, verdict, snapshot, reason, links, findings}` (the first reason, the cited links, and each
 `## Actionable findings` entry as `{id, correction, evidence}`), to
 `node <skill-dir>/scripts/monitor.mjs observe <run> --session <session>`. It retires a merged or
-closed PR at once, pauses a PR whose head moved and every sibling verified with it, blocks a PR that
-needs a repair or cannot be read, and keeps the quiet period. Follow its `next`:
+closed PR at once, settles a write of unknown outcome (`reconciled`), pauses a PR whose head moved and
+every sibling verified with it, blocks a PR that needs a repair or cannot be read, and keeps the quiet
+period. Follow its `next`:
 
 - `repair`: repair `urls` per [repair.md](repair.md); with `reserved: true` its cycle is already
   reserved, so resume it.
+- `verify` or `refresh`: per [recover.md](recover.md).
 - `poll`: wait `waitSeconds` (`sleep`), then step 3.
 - `final-assessment`: every remaining PR is quiet; wait `waitSeconds`, then step 3. The pass taken
   after `due` is the fresh assessment that verifies them; any change restarts the quiet period.
 - `handoff`: step 6.
 
-The writer holds the run for 3 minutes after its last helper call, 15 during a repair cycle. Around a long step, such as an
-`assess-pr` pass over many PRs, run `node <skill-dir>/scripts/monitor.mjs beat <run> --session <session>`
-between PRs so a slow pass keeps it. An exit 1 with `status: not-writer` means this session lost the run: make no write and go to step 6 as
+The writer holds the run for 3 minutes after its last helper call, 15 while a repair, verification or
+refresh is owed. Around a long step (an `assess-pr` pass over many PRs, a skill call), run
+`node <skill-dir>/scripts/monitor.mjs beat <run> --session <session>` so it keeps the run. An exit 1 with `status: not-writer` means this session lost the run: make no write and go to step 6 as
 an observer.
 
 ## 6. Hand off
@@ -145,9 +143,10 @@ run; anyone else only reads it. Report each member, in its order:
   the real URL, or `/implement-issue <input>` for a PR never published. A PR that needs a repair lists
   each actionable finding with its correction (`findings`). For a paused PR, add the
   checkout that keeps the local work and summarize the commits between the expected and observed heads
-  when the snapshot lists them.
+  with their authors and files, from `recover.mjs inspect` per [recover.md](recover.md) (or the
+  snapshot's commits without a checkout); `risks` names any repair `preserved`.
 
-Then the combined result as printed: `success` only when every PR is verified or merged early,
+Name a `prior` run incomplete with what is `missing`. Then the combined result as printed: `success` only when every PR is verified or merged early,
 `final` when all merged or closed, otherwise `incomplete` with each reason. When step 1 stopped before
 any run, the report is the blocker (`reason` or `detail`), the access or input it needs (`need`), how to
 restore it (`restore`) and the exact retry command (`retry`), with the actual URL wherever one is known.

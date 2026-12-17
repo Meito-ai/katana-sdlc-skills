@@ -9,6 +9,13 @@
 // outcome. Every command prints one JSON object. The flow reads the host and judges each PR; this helper
 // only records what it is told, and decides what comes next from that and the clock. It reads no code
 // host and writes nothing outside `<run>/repair-pr/`.
+//
+// Recovery: a write records the commit it leaves on the branch before it starts, so an interrupted or
+// uncertain write is settled by the next observation of the host (landed, not landed, or an outside
+// change) before any other write is cleared. An explicit request takes up a head that moved: it keeps
+// the PR, drops the evidence of the former head, sets aside the local repair without replaying it, and
+// asks for an independent verification before the PR can be verified again. A head no earlier run here
+// verified, an earlier record that cannot be trusted included, is verified the same way.
 
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -19,6 +26,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { git } from './host.mjs';
+import { preservedRef } from './recover.mjs';
 
 const USAGE = `usage:
   monitor.mjs folder --branch <head branch> [--cwd <dir>]
@@ -27,10 +35,11 @@ const USAGE = `usage:
   monitor.mjs observe <run> --session <id> [--now <ISO>] < <json: [{url, verdict, snapshot?, head?, state?, reason?, need?, restore?, links?, findings?}]>
   monitor.mjs beat <run> --session <id> [--now <ISO>]
   monitor.mjs reserve-cycle <run> --session <id> --reason <text> --url <url>... [--now <ISO>]
-  monitor.mjs check-write <run> --session <id> --url <url> [--now <ISO>]
-  monitor.mjs record-write <run> --session <id> --url <url> --outcome pushed|withheld|failed|uncertain [--head <sha>] [--reason <text>] [--now <ISO>]
+  monitor.mjs check-write <run> --session <id> --url <url> --head <sha> [--now <ISO>]
+  monitor.mjs record-write <run> --session <id> --url <url> --outcome pushed|refreshed|withheld|failed|uncertain [--head <sha>] [--reason <text>] [--now <ISO>]
+  monitor.mjs record-verification <run> --session <id> (--url <url> --head <sha>)... --outcome pass|fail --reason <text> [--evidence <path>]... [--now <ISO>]
   monitor.mjs close-cycle <run> --session <id> --outcome pushed|kept-local|stopped --reason <text> [--evidence <path>]... [--now <ISO>]
-  monitor.mjs decline <run> --session <id> --url <url> --reason <text> [--now <ISO>]
+  monitor.mjs decline <run> --session <id> --url <url> --reason <text> [--need <text>] [--restore <text>] [--unverifiable] [--now <ISO>]
   monitor.mjs status <run> [--session <id>] [--now <ISO>]
   monitor.mjs handoff <run> [--session <id>] [--now <ISO>]`;
 
@@ -46,7 +55,8 @@ export const FRESH_MS = 60_000;
 const FULL_SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 const VERDICTS = new Set(['clean', 'pending', 'repair', 'incomplete', 'stopped', 'unavailable']);
 const LIVE = new Set(['watching', 'blocked', 'repairing']);
-const WRITE_OUTCOMES = new Set(['pushed', 'withheld', 'failed', 'uncertain']);
+const WRITE_OUTCOMES = new Set(['pushed', 'refreshed', 'withheld', 'failed', 'uncertain']);
+const UNSETTLED = new Set(['in-flight', 'uncertain']);
 const CYCLE_OUTCOMES = new Set(['pushed', 'kept-local', 'stopped']);
 
 class Refusal extends Error {
@@ -103,7 +113,7 @@ export function validateRecord(record) {
     for (const key of ['verified', 'expected', 'observed']) {
       if (member[key] != null && !FULL_SHA.test(member[key])) fail(`${member.url ?? member.repo}: ${key} revision ${member[key]} is not a full commit SHA`);
     }
-    if (member.url && !member.verified) fail(`${member.url}: no verified revision`);
+    if (member.url && !member.verified && !member.pendingVerification) fail(`${member.url}: no verified revision`);
     for (const rest of member.dependsOn ?? []) {
       if (!rest?.url || !FULL_SHA.test(rest.revision ?? '')) fail(`${member.url}: what its result rests on names no full revision`);
     }
@@ -166,8 +176,15 @@ const latest = (run) => {
 
 const watching = (record) => record.members.filter((member) => member.status === 'watching');
 
+/**
+ * The decline that holds `member` at its current head, or null: `{head, reason, need, restore,
+ * holdsVerification}`. Only `decline` and a stopped cycle write it, and only a move of the head (taking it
+ * up, a push, a landed reconcile) clears it, so observation never rewrites why the PR is declined.
+ */
+const declinedAt = (member) => (member.declined?.head === member.expected ? member.declined : null);
+
 /** A blocked PR whose findings this run may still repair: a repair verdict nobody declined at its head. */
-const repairable = (member) => member.status === 'blocked' && member.verdict === 'repair' && member.declined?.head !== member.expected;
+const repairable = (member) => member.status === 'blocked' && member.verdict === 'repair' && !declinedAt(member);
 
 /** The PRs the next repair cycle takes up, when the budget allows one. */
 function dueRepairs(record) {
@@ -175,14 +192,29 @@ function dueRepairs(record) {
   return record.members.filter(repairable);
 }
 
-/** True while a repair is under way or another one is due. */
-const repairWork = (record) => Boolean(record.cycles.active) || dueRepairs(record).length > 0;
+/**
+ * The watched PRs whose head no verification here speaks for yet (taken up after an outside push, or never
+ * verified by an earlier run), once each is observed at that head: they are verified together.
+ */
+function dueVerification(record) {
+  const pending = record.members.filter((member) => member.status === 'watching' && member.pendingVerification && !member.pendingVerification.failed);
+  return pending.every((member) => member.observed === member.expected) ? pending : [];
+}
+
+/** The watched PRs whose push landed without its description refresh, observed at that head. */
+const dueRefresh = (record) => record.members.filter((member) => member.status === 'watching' && member.refresh && !member.refresh.failed
+  && member.refresh.head === member.expected && member.observed === member.expected);
+
+/** True while a repair is under way or due, or a verification or a refresh is still owed. */
+const repairWork = (record) => Boolean(record.cycles.active) || dueRepairs(record).length > 0
+  || record.members.some((member) => member.status === 'watching' && ((member.pendingVerification && !member.pendingVerification.failed) || (member.refresh && !member.refresh.failed)));
 
 /** Who holds the writer: a session whose last beat is within the lease. */
 function liveWriter(record, now) {
   const { writer } = record;
-  // A repair cycle runs long steps (a build, a verification, a review): its writer holds the run longer.
-  const lease = record.cycles?.active ? CYCLE_LEASE_MS : LEASE_MS;
+  // A repair, a verification or a refresh runs long steps (a build, a verification, a review): while one
+  // is under way or owed, its writer holds the run longer.
+  const lease = repairWork(record) ? CYCLE_LEASE_MS : LEASE_MS;
   return writer && now - Date.parse(writer.beat) < lease ? writer : null;
 }
 
@@ -199,6 +231,10 @@ function nextStep(record, now) {
   if (due.length > 0) {
     return { action: 'repair', cycle: record.cycles.used + 1, reserved: false, urls: due.map((member) => member.url), waitSeconds: 0 };
   }
+  const verify = dueVerification(record);
+  if (verify.length > 0) return { action: 'verify', urls: verify.map((member) => member.url), waitSeconds: 0 };
+  const refresh = dueRefresh(record);
+  if (refresh.length > 0) return { action: 'refresh', urls: refresh.map((member) => member.url), waitSeconds: 0 };
   if (record.quiet?.since) {
     const due = Date.parse(record.quiet.since) + QUIET_MS;
     const wait = Math.max(0, Math.min(due - now, POLL_MS, left));
@@ -220,11 +256,13 @@ function summary(record, now, extra = {}) {
     activeCycle: record.cycles.active ?? null,
     writer: liveWriter(record, now)?.session ?? null,
     quietSince: record.quiet?.since ?? null,
-    members: record.members.map(({ url, repo, checkout, branch, base, status, verified, expected, observed, verdict, reason, dependsOn, handledFeedback, declined, localRepair }) => ({
+    members: record.members.map(({ url, repo, checkout, branch, base, status, verified, expected, observed, verdict, reason, dependsOn, handledFeedback, declined, localRepair, pendingVerification, adopted, preserved, refresh }) => ({
       url, repo, checkout, branch, base, status, verified, expected, observed, verdict, reason, dependsOn, handledFeedback,
-      declined: declined ?? null, localRepair: localRepair ?? null,
+      declined: declined ?? null, localRepair: localRepair ?? null, pendingVerification: pendingVerification ?? null,
+      adopted: adopted ?? null, preserved: preserved ?? null, refresh: refresh ?? null,
     })),
     intendedWrites: record.intendedWrites,
+    prior: record.prior ?? null,
     ended: record.ended ?? null,
     ...extra,
     next: nextStep(record, now),
@@ -272,8 +310,13 @@ function membersOf(input) {
       restsOn: member.restsOn ?? null,
       dependsOn: [],
       observedAt: null,
+      observedState: null,
       declined: null,
       localRepair: null,
+      pendingVerification: null,
+      adopted: null,
+      preserved: null,
+      refresh: null,
     };
   });
   if (members.length === 0) throw new Refusal('malformed', 'a run needs at least one member');
@@ -298,7 +341,7 @@ function linkRevisions(members, together) {
     } else if (together) {
       member.dependsOn = members
         .filter((other) => other.url && other.url !== member.url)
-        .map((other) => ({ url: other.url, revision: other.verified }));
+        .map((other) => ({ url: other.url, revision: other.expected ?? other.verified }));
     }
   }
 }
@@ -321,12 +364,59 @@ function publishedAt(run) {
   }
 }
 
+/**
+ * The latest record, or, on an explicit request, a note that it cannot be trusted: the request then starts
+ * a fresh run beside it, once no writer can still be using it. An automatic handoff never gets past it.
+ */
+function previousRun(run, { origin, now, members }) {
+  const commands = members.filter((member) => member.url).map((member) => retry(member.url));
+  try {
+    return { previous: latest(run), prior: null };
+  } catch (error) {
+    if (!(error instanceof Refusal) || error.result.status !== 'untrusted') throw error;
+    if (origin !== 'explicit') {
+      error.result.commands = commands;
+      error.result.remedy = 'leave the record as it is; an explicit request starts a fresh run beside it, which reports this one incomplete';
+      throw error;
+    }
+    const number = runNumbers(run).at(-1);
+    const path = join(folderOf(run), `run-${number}.json`);
+    // A record that cannot be trusted may still name a writer that is alive, or may be being written now.
+    let beat = NaN;
+    try {
+      beat = Date.parse(JSON.parse(readFileSync(path, 'utf8'))?.writer?.beat);
+    } catch {
+      // unreadable: only its file time can tell
+    }
+    const busyUntil = Number.isFinite(beat)
+      ? beat + CYCLE_LEASE_MS - now
+      : statSync(path).mtimeMs + CYCLE_LEASE_MS - Date.now();
+    if (busyUntil > 0) {
+      throw new Refusal('busy', `run ${number}'s record cannot be trusted and was written in the last ${CYCLE_LEASE_MS / 60_000} minutes, so another writer may still hold it`, {
+        retryInSeconds: Math.ceil(busyUntil / 1000), commands,
+      });
+    }
+    return {
+      previous: null,
+      prior: {
+        run: number,
+        status: 'incomplete',
+        reason: error.result.reason,
+        missing: [
+          `a trustworthy record of run ${number} (${path}): its deadline, used cycles, writes and what it verified`,
+          'an independent verification of each PR at its live head, which this run rebuilds',
+        ],
+      },
+    };
+  }
+}
+
 function start(run, { origin, session, now }, input) {
   if (!['handoff', 'explicit'].includes(origin)) throw new Refusal('malformed', '--origin must be handoff or explicit');
   const identity = identityOf(input);
   const members = membersOf(input);
   return locked(run, () => {
-    const previous = latest(run);
+    const { previous, prior } = previousRun(run, { origin, now, members });
     const same = previous && sharesWork(previous, identity, members);
     if (same) expireIfDue(previous, now);
     if (same && !previous.ended) {
@@ -337,10 +427,12 @@ function start(run, { origin, session, now }, input) {
       }
       const entry = writer ? 'joined' : 'resumed';
       if (origin === 'handoff') mergeMembers(previous, members);
+      // Only an explicit request takes up a head that moved; it shares the run's remaining budget.
+      const adopted = origin === 'explicit' ? adoptHeads(previous, members, now) : [];
       claim(previous, session, now);
       writeRecord(run, previous);
       pointMembers(run, previous);
-      return summary(previous, now, { role: 'writer', entry, session });
+      return summary(previous, now, { role: 'writer', entry, session, ...(adopted.length > 0 ? { adopted } : {}) });
     }
     if (same && origin === 'handoff') {
       // An automatic handoff never grants a fresh budget: the ended run stands.
@@ -376,12 +468,195 @@ function start(run, { origin, session, now }, input) {
       history: [{ at: iso(now), event: 'start', origin, session }],
     };
     if (previous) record.previous = previous.number;
+    if (prior) {
+      record.prior = prior;
+      record.previous = prior.run;
+    }
+    const { reconciled, adopted } = origin === 'explicit' ? carryOver(record, same ? previous : null, prior, now) : { reconciled: [], adopted: [] };
     claim(record, session, now);
     expireIfDue(record, now);
     writeRecord(run, record);
     pointMembers(run, record);
-    return summary(record, now, { role: 'writer', entry: 'fresh', session });
+    return summary(record, now, {
+      role: 'writer', entry: 'fresh', session, ...(reconciled.length > 0 ? { reconciled } : {}), ...(adopted.length > 0 ? { adopted } : {}),
+    });
   });
+}
+
+/** The latest push intended to `url` whose outcome nobody has settled: cleared and in flight, or uncertain. */
+const unsettledWrite = (record, url) => {
+  const write = record.intendedWrites.findLast((each) => each.url === url && each.kind !== 'refresh');
+  return write && UNSETTLED.has(write.state) && write.to ? write : null;
+};
+
+/**
+ * The run's own repair of `member` that the host may not hold: the newer, by when each was recorded, of
+ * its kept-local repair and the commit of `write`, its push whose outcome is open, so a push built on a
+ * repair kept earlier names the newer commit. A not-landed reconcile, a fresh run's carry-over, a take-up
+ * and the handoff all read it here.
+ */
+function ownRepair(member, write) {
+  const local = member.localRepair ?? null;
+  if (!write?.to) return local;
+  const at = write.recordedAt ?? write.clearedAt ?? write.at;
+  if (local && Date.parse(local.at) > Date.parse(at)) return local;
+  return { head: write.to, checkout: member.checkout, cycle: write.cycle, at };
+}
+
+/** Marks a head as one no verification here speaks for yet. */
+function needVerification(member, reason, now) {
+  member.pendingVerification = { reason, since: iso(now), failed: null };
+}
+
+/**
+ * The verification `member` owes that the gate of `cycle` cannot have covered: one owed since the cycle was
+ * reserved (a sibling taken up during it, so the gate may have verified with the sibling's former head).
+ * Every path keeps it: no push of that cycle is cleared and a landed one keeps it owed. Only a passing
+ * `record-verification`, or the push of a cycle reserved after it (its gate verifies with the heads the
+ * host holds then), settles it.
+ */
+function owedAfterGate(record, member, cycle) {
+  const owed = member.pendingVerification;
+  const reserved = Date.parse(record.cycles.entries[cycle - 1]?.at);
+  return owed && !(Date.parse(owed.since) < reserved) ? owed : null;
+}
+
+/**
+ * Takes up `head` as the PR's new starting point on an explicit request: the evidence of the former head no
+ * longer counts, the findings are assessed again, and a repair kept local is set aside, never replayed. The
+ * run's own push still `pending` an outcome is superseded by that head: its commit is set aside the same
+ * way, and observation no longer reconciles it.
+ */
+function adopt(member, head, reason, now, pending = null) {
+  member.adopted = { from: member.verified ?? member.expected, to: head, at: iso(now) };
+  member.preserved = ownRepair(member, pending) ?? member.preserved ?? null;
+  // A push whose outcome is unknown may be in the head taken up: only inspect and align tell.
+  if (pending && member.preserved?.head === pending.to) member.preserved = { ...member.preserved, unsettled: true };
+  if (pending) {
+    Object.assign(pending, {
+      state: 'superseded', reason: `outcome unknown: the host moved to ${head}, taken up on request; recover.mjs inspect shows whether it holds ${pending.to}`, reconciledAt: iso(now),
+    });
+  }
+  Object.assign(member, {
+    status: 'watching', expected: head, verdict: null, findings: [], reason: null, need: null, restore: null,
+    declined: null, localRepair: null, evidence: [], refresh: null,
+  });
+  needVerification(member, reason, now);
+}
+
+/** What `member` rests on that is still moved: a paused sibling whose head moved, or one at another revision. */
+const movedRest = (record, member) => member.dependsOn.find((rest) => {
+  const sibling = record.members.find((other) => other.url === rest.url);
+  if (!sibling) return false;
+  const moved = sibling.status === 'paused' && sibling.observed && sibling.observed !== sibling.expected;
+  return Boolean(moved || (sibling.expected && sibling.expected !== rest.revision));
+});
+
+/**
+ * The explicit request's heads, against an active run: a PR whose head moved is taken up, and every PR
+ * whose verified result rests on it is verified again with it. A PR in a cycle, merged or closed, or whose
+ * own uncertain push is that head (observation settles it), is left to the run.
+ */
+function adoptHeads(record, members, now) {
+  const adopted = [];
+  for (const given of members) {
+    const member = given.url && record.members.find((known) => known.url === given.url);
+    const head = given.verified;
+    if (!member || !['watching', 'blocked', 'paused'].includes(member.status) || head === member.expected) continue;
+    const pending = unsettledWrite(record, member.url);
+    if (pending?.to === head) continue;
+    adopt(member, head, `head moved from ${member.expected} to ${head}; taken up on request`, now, pending);
+    const dependents = [];
+    for (const other of record.members) {
+      const rest = other !== member && other.dependsOn.find((entry) => entry.url === member.url);
+      if (!rest || ['merged', 'closed', 'unpublished'].includes(other.status)) continue;
+      rest.revision = head;
+      if (other.status === 'paused' && other.reason?.startsWith(`rests on ${member.url} at `)) {
+        // Paused for this PR alone: it goes on. Paused also for a sibling still moved: it waits for that one.
+        const off = movedRest(record, other);
+        if (off) other.reason = `rests on ${off.url} at ${off.revision}, which moved`;
+        else Object.assign(other, { status: 'watching', reason: null });
+      }
+      needVerification(other, `rests on ${member.url}, taken up at ${head}`, now);
+      dependents.push(other.url);
+    }
+    record.quiet = null;
+    record.history.push({ at: iso(now), event: 'adopted', url: member.url, from: member.adopted.from, to: head, dependents });
+    adopted.push({ url: member.url, from: member.adopted.from, to: head, preserved: member.preserved, dependents });
+  }
+  return adopted;
+}
+
+/**
+ * A fresh explicit run against what the previous one recorded, PR by PR: a head that run verified keeps
+ * its evidence; a head its own unsettled push left is that push, landed (only the description refresh is
+ * owed); any other head, or one no earlier run here verified, is verified independently before success.
+ */
+function carryOver(record, previous, prior, now) {
+  const reconciled = [];
+  const taken = [];
+  for (const member of record.members) {
+    if (!member.url) continue;
+    const head = member.expected;
+    const before = previous?.members.find((known) => known.url === member.url);
+    if (!before) {
+      const why = prior ? `run ${prior.run}'s record cannot be trusted` : previous ? `run ${previous.number} did not monitor it` : 'no earlier run here verified this head';
+      member.verified = null;
+      needVerification(member, why, now);
+      continue;
+    }
+    const write = unsettledWrite(previous, member.url);
+    if (write?.to === head) {
+      const cycle = previous.cycles.entries[write.cycle - 1];
+      Object.assign(member, { verified: head, evidence: [...new Set([...before.evidence, ...(cycle?.evidence ?? [])])] });
+      member.refresh = { head, reason: `the push of cycle ${write.cycle} in run ${previous.number} landed, but its description refresh was not confirmed`, failed: null };
+      const owed = owedAfterGate(previous, before, write.cycle);
+      if (owed) needVerification(member, owed.reason, now);
+      reconciled.push({ url: member.url, run: previous.number, cycle: write.cycle, outcome: 'landed', head });
+      continue;
+    }
+    if (write) reconciled.push({ url: member.url, run: previous.number, cycle: write.cycle, outcome: write.from === head ? 'not-landed' : 'unexplained', head });
+    // A repair the run before kept local, or the newer commit of its push that did not land, stays on record.
+    member.localRepair = (write?.from === head ? ownRepair(before, write) : before.localRepair) ?? null;
+    if (before.pendingVerification && before.expected === head) {
+      // Still owed from the run before: the same head, the same verification.
+      Object.assign(member, { verified: before.verified ?? null, adopted: before.adopted ?? null, preserved: before.preserved ?? null });
+      needVerification(member, before.pendingVerification.reason, now);
+      continue;
+    }
+    if (before.verified && before.verified === head && !before.pendingVerification) {
+      member.evidence = [...before.evidence];
+      if (before.refresh?.head === head && !before.refresh.failed) member.refresh = { ...before.refresh };
+      member.preserved = before.preserved ?? null;
+      continue;
+    }
+    member.preserved = before.preserved ?? null;
+    member.verified = before.verified ?? null;
+    member.expected = before.expected ?? head;
+    adopt(member, head, `head moved from ${before.verified ?? before.expected} to ${head} after run ${previous.number}`, now, write);
+    taken.push(member);
+  }
+  // A result verified with a sibling at a revision the host no longer holds is verified again with it.
+  for (const member of record.members) {
+    const before = previous?.members.find((known) => known.url === member.url);
+    if (!member.url || member.pendingVerification || !before) continue;
+    const moved = before.dependsOn.find((rest) => {
+      const sibling = record.members.find((other) => other.url === rest.url);
+      return sibling?.expected && sibling.expected !== rest.revision;
+    });
+    if (moved) needVerification(member, `rests on ${moved.url} at ${moved.revision}, which moved to ${record.members.find((other) => other.url === moved.url).expected}`, now);
+  }
+  if (reconciled.length > 0) record.history.push({ at: iso(now), event: 'reconciled', writes: reconciled });
+  // Listed as an active run's adoption is: the head taken up, the repair set aside, the PRs verified again with it.
+  const adopted = taken.map((member) => {
+    const dependents = record.members
+      .filter((other) => other !== member && other.pendingVerification
+        && previous.members.find((known) => known.url === other.url)?.dependsOn.some((rest) => rest.url === member.url))
+      .map((other) => other.url);
+    record.history.push({ at: iso(now), event: 'adopted', url: member.url, from: member.adopted.from, to: member.expected, dependents });
+    return { url: member.url, from: member.adopted.from, to: member.expected, preserved: member.preserved, dependents };
+  });
+  return { reconciled, adopted };
 }
 
 /** A repeated handoff adds the PRs published since; members already known keep their progress. */
@@ -428,7 +703,14 @@ function asWriter(run, session, now, body, { endedIsResult = false } = {}) {
       throw new Refusal('not-writer', writer ? `session ${writer.session} is the writer of run ${record.number}` : `run ${record.number} has no writer: start it again to resume`, summary(record, now));
     }
     record.writer.beat = iso(now);
-    const extra = body(record) ?? {};
+    let extra;
+    try {
+      extra = body(record) ?? {};
+    } catch (error) {
+      // A refusal that noted something on the record (`keep`) still saves it.
+      if (error instanceof Refusal && error.keep) writeRecord(run, record);
+      throw error;
+    }
     writeRecord(run, record);
     return summary(record, now, { role: 'writer', session, ...extra });
   });
@@ -452,8 +734,8 @@ function reserveCycle(run, { session, now, reason, urls }) {
     const members = urls.map((url) => {
       const member = record.members.find((candidate) => candidate.url === url);
       if (!member) throw new Refusal('malformed', `${url} is not a member of run ${record.number}`);
-      if (!['watching', 'blocked'].includes(member.status) || member.declined?.head === member.expected) {
-        const why = member.declined?.head === member.expected ? `declined: ${member.declined.reason}` : `${member.status}${member.reason ? `: ${member.reason}` : ''}`;
+      if (!['watching', 'blocked'].includes(member.status) || declinedAt(member)) {
+        const why = declinedAt(member) ? `declined: ${member.declined.reason}` : `${member.status}${member.reason ? `: ${member.reason}` : ''}`;
         throw new Refusal('not-repairable', `${url} cannot be repaired in this run (${why})`, summary(record, now));
       }
       return member;
@@ -470,20 +752,24 @@ function reserveCycle(run, { session, now, reason, urls }) {
   });
 }
 
-/** The latest intended write of `url`, in the active cycle when one is. */
+/** The latest intended push of `url`, in the active cycle when one is. */
 function intendedWrite(record, url) {
-  return record.intendedWrites.findLast((write) => write.url === url && (!record.cycles.active || write.cycle === record.cycles.active))
-    ?? record.intendedWrites.findLast((write) => write.url === url);
+  const pushes = record.intendedWrites.filter((write) => write.url === url && write.kind !== 'refresh');
+  return pushes.findLast((write) => !record.cycles.active || write.cycle === record.cycles.active) ?? pushes.at(-1);
 }
 
 /**
- * Clears one remote write to a PR of the active cycle, immediately before it: the session still holds
- * the run, time is left, the PR is still being repaired (not merged, closed or paused by the last
- * observation) and that observation is fresh. Prints the head the host must still hold and the deadline,
- * for the guard of the write itself.
+ * Clears one remote write immediately before it: a push of the active cycle to a PR it still repairs, or the
+ * description refresh a landed push still owes. Either needs the session to hold the run with time left, a
+ * fresh observation that confirmed the PR open at the head it is expected at, and no earlier push to it
+ * whose outcome is unknown: that one is settled by observing the host first. A push also needs no
+ * verification its cycle's gate did not cover (`owedAfterGate`). Records the commit the write
+ * leaves on the branch, so an interruption can be reconciled, and prints the head the host must still hold
+ * and the deadline, for the guard of the write itself.
  */
-function checkWrite(run, { session, now, url }) {
+function checkWrite(run, { session, now, url, head }) {
   if (!url) throw new Refusal('malformed', 'check-write needs --url');
+  if (!FULL_SHA.test(head ?? '')) throw new Refusal('malformed', 'check-write needs --head, the full commit SHA the write leaves on the branch');
   return asWriter(run, session, now, (record) => {
     const member = record.members.find((candidate) => candidate.url === url);
     if (!member) throw new Refusal('malformed', `${url} is not a member of run ${record.number}`);
@@ -491,18 +777,44 @@ function checkWrite(run, { session, now, url }) {
       throw new Refusal('withheld', `write to ${url} withheld: ${why}`, summary(record, now));
     };
     const active = record.cycles.active;
-    if (!active) withhold('no repair cycle is active');
-    if (!record.cycles.entries[active - 1].urls.includes(url)) withhold(`it is not part of repair cycle ${active}`);
-    if (member.status !== 'repairing') withhold(`it is ${member.status}${member.reason ? `: ${member.reason}` : ''}`);
+    const refreshing = !active && member.status === 'watching' && member.refresh && !member.refresh.failed;
+    if (refreshing) {
+      if (head !== member.refresh.head) withhold(`its outstanding refresh is for ${member.refresh.head}, not ${head}`);
+    } else {
+      if (!active) withhold('no repair cycle is active');
+      if (!record.cycles.entries[active - 1].urls.includes(url)) withhold(`it is not part of repair cycle ${active}`);
+      if (member.status !== 'repairing') withhold(`it is ${member.status}${member.reason ? `: ${member.reason}` : ''}`);
+    }
+    const unsettled = unsettledWrite(record, url);
+    if (unsettled) {
+      // Noted, so a `withheld` recorded for this refusal leaves that push for the host to settle.
+      unsettled.refusedAt = iso(now);
+      const refusal = new Refusal('withheld', `write to ${url} withheld: the push of cycle ${unsettled.cycle} (${unsettled.from} to ${unsettled.to}) was cleared at ${unsettled.clearedAt ?? unsettled.recordedAt} and its outcome is unknown: observe the PR so the host settles it first`, summary(record, now));
+      refusal.keep = true;
+      throw refusal;
+    }
+    const owed = !refreshing && owedAfterGate(record, member, active);
+    if (owed) {
+      withhold(`it owes a verification (${owed.reason}) that repair cycle ${active}'s gate did not cover: record it withheld and close the cycle kept-local, so a later cycle's gate verifies it with the current heads`);
+    }
     const seen = member.observedAt ? Date.parse(member.observedAt) : NaN;
     if (!Number.isFinite(seen) || now - seen > FRESH_MS) {
       withhold(`its last observation (${member.observedAt ?? 'none'}) is older than ${FRESH_MS / 1000} seconds: observe it again first`);
     }
-    const write = intendedWrite(record, url);
-    if (write) Object.assign(write, { state: 'in-flight', clearedAt: iso(now) });
+    if (member.observedState !== 'open') withhold(`the last observation did not confirm its open state (${member.observedState ?? 'unknown'})`);
+    if (member.observed !== member.expected) withhold(`the host head ${member.observed ?? 'unknown'} is not the expected ${member.expected}`);
+    let write;
+    if (refreshing) {
+      write = { cycle: null, kind: 'refresh', url, from: head, at: iso(now), state: 'intended' };
+      record.intendedWrites.push(write);
+    } else {
+      write = intendedWrite(record, url);
+    }
+    if (write) Object.assign(write, { state: 'in-flight', to: head, clearedAt: iso(now) });
     return {
       write: {
-        url, expectedHead: member.expected, deadline: record.deadline, checkout: member.checkout, branch: member.branch, base: member.base,
+        url, kind: refreshing ? 'refresh' : 'push', head, expectedHead: member.expected, deadline: record.deadline,
+        checkout: member.checkout, branch: member.branch, base: member.base,
       },
     };
   });
@@ -528,6 +840,44 @@ function asRecorder(run, session, now, body) {
   });
 }
 
+/** The latest of `writes` to be cleared. */
+const lastCleared = (writes) => writes.reduce((last, write) => (!last || Date.parse(write.clearedAt ?? 0) >= Date.parse(last.clearedAt ?? 0) ? write : last), null);
+
+/**
+ * The write an outcome settles, chosen by kind and state, never by URL alone: `refreshed` the description
+ * refresh in flight; `pushed` the push of the active cycle; `failed` or `uncertain` the write cleared last
+ * whose outcome is open (the cycle's push while one holds the PR); `withheld` the write just cleared, or the
+ * push not yet cleared. A push already landed is never rewritten. `leave` marks an unsettled push that a
+ * `withheld` does not settle: check-write refused because of it, so only the host settles it.
+ */
+function writeToSettle(record, member, outcome) {
+  const url = member.url;
+  const own = record.intendedWrites.filter((write) => write.url === url);
+  const none = (why) => {
+    throw new Refusal('malformed', `no write to ${url} ${why}`);
+  };
+  if (outcome === 'refreshed') {
+    return { write: lastCleared(own.filter((write) => write.kind === 'refresh' && write.state === 'in-flight')) ?? none('is a description refresh in flight') };
+  }
+  if (outcome === 'pushed') return { write: intendedWrite(record, url) ?? none('was intended in this run') };
+  const active = record.cycles.active;
+  const inCycle = active && record.cycles.entries[active - 1].urls.includes(url);
+  const candidates = inCycle ? own.filter((write) => write.kind !== 'refresh' && write.cycle === active) : own;
+  const open = lastCleared(candidates.filter((write) => UNSETTLED.has(write.state)));
+  if (outcome !== 'withheld') {
+    if (open) return { write: open };
+    const cycleWrite = inCycle ? candidates.find((write) => write.state !== 'pushed') : null;
+    return { write: cycleWrite ?? none('was cleared whose outcome is still open') };
+  }
+  if (open) {
+    const refused = open.refusedAt && Date.parse(open.refusedAt) >= Date.parse(open.clearedAt ?? 0);
+    return open.state === 'in-flight' && !refused ? { write: open } : { write: open, leave: true };
+  }
+  if (inCycle) return { write: candidates.find((write) => write.state !== 'pushed') ?? none(`is left to withhold in cycle ${active}`) };
+  if (member.refresh && !member.refresh.failed) return { write: null, refresh: true };
+  return { write: own.findLast((write) => write.kind !== 'refresh' && !['pushed', ...UNSETTLED].includes(write.state)) ?? none('is left to withhold') };
+}
+
 /** Records the actual outcome of one write. A push makes the pushed commit the head to assess next. */
 function recordWrite(run, { session, now, url, outcome, head, reason }) {
   if (!url) throw new Refusal('malformed', 'record-write needs --url');
@@ -537,23 +887,41 @@ function recordWrite(run, { session, now, url, outcome, head, reason }) {
   return asRecorder(run, session, now, (record) => {
     const member = record.members.find((candidate) => candidate.url === url);
     if (!member) throw new Refusal('malformed', `${url} is not a member of run ${record.number}`);
-    const write = intendedWrite(record, url);
-    if (!write) throw new Refusal('malformed', `no write to ${url} was intended in this run`);
-    Object.assign(write, { state: outcome, ...(head ? { to: head } : {}), ...(reason ? { reason } : {}), recordedAt: iso(now) });
-    record.history.push({ at: iso(now), event: 'write', url, outcome, head: head ?? null, reason: reason ?? null });
-    if (outcome === 'pushed' && member.status === 'repairing') {
-      for (const other of record.members) {
-        for (const rest of other.dependsOn) if (rest.url === url && other.url !== url) rest.revision = head;
+    const { write, leave, refresh } = writeToSettle(record, member, outcome);
+    if (refresh || write?.kind === 'refresh') {
+      // A refresh withheld before it was cleared stays owed: the next observation may clear it again.
+      if (write) Object.assign(write, { state: outcome, ...(reason ? { reason } : {}), recordedAt: iso(now) });
+      record.history.push({ at: iso(now), event: 'refresh', url, outcome, reason: reason ?? null });
+      if (write && member.refresh) {
+        if (outcome === 'refreshed') member.refresh = null;
+        else member.refresh.failed = reason ?? outcome;
       }
-      Object.assign(member, {
-        status: 'watching', verified: head, expected: head, verdict: null, findings: [], reason: null, need: null, restore: null,
-        declined: null, localRepair: null,
-      });
-      record.quiet = null;
+      return;
+    }
+    if (!leave) Object.assign(write, { state: outcome, ...(head ? { to: head } : {}), ...(reason ? { reason } : {}), recordedAt: iso(now) });
+    record.history.push({ at: iso(now), event: 'write', url, outcome, head: head ?? null, reason: reason ?? null, ...(leave ? { left: 'its push is unsettled: the host settles it' } : {}) });
+    if (outcome === 'pushed' && member.status === 'repairing') {
+      landPush(record, member, head, write.cycle);
     } else if (outcome !== 'pushed' && head) {
-      member.localRepair = { head, checkout: member.checkout, cycle: write.cycle };
+      member.localRepair = { head, checkout: member.checkout, cycle: write.cycle, at: iso(now) };
     }
   });
+}
+
+/**
+ * A push of a repair the gate verified landed: the pushed commit is the head to assess next, verified, and
+ * what siblings rest on moves with it. A verification the gate did not cover stays owed at the new head.
+ */
+function landPush(record, member, head, cycle) {
+  for (const other of record.members) {
+    for (const rest of other.dependsOn) if (rest.url === member.url && other.url !== member.url) rest.revision = head;
+  }
+  const owed = owedAfterGate(record, member, cycle);
+  Object.assign(member, {
+    status: 'watching', verified: head, expected: head, verdict: null, findings: [], reason: null, need: null, restore: null,
+    declined: null, localRepair: null, pendingVerification: owed ? { ...owed, failed: null } : null, refresh: null,
+  });
+  record.quiet = null;
 }
 
 /**
@@ -576,7 +944,7 @@ function finishCycle(record, now, { outcome, reason, evidence = [] }) {
     member.reason = `repair cycle ${active} ${outcome === 'stopped' ? 'stopped' : 'kept its repair local'}: ${reason}`;
     if (outcome === 'stopped') {
       member.status = 'blocked';
-      member.declined = { head: member.expected, reason };
+      member.declined = { head: member.expected, reason: member.reason, need: null, restore: null, holdsVerification: false };
     } else {
       member.status = 'watching';
     }
@@ -649,8 +1017,13 @@ function closeCycle(run, { session, now, outcome, reason, evidence }) {
   });
 }
 
-/** Declines a repair this run will not attempt (a cause outside the change, or one it cannot settle). */
-function decline(run, { session, now, url, reason }) {
+/**
+ * Declines a repair this run will not attempt (a cause outside the change, or one it cannot settle), with
+ * the access or checkout it `need`s and how to `restore` it when a helper named them. An `unverifiable`
+ * head (unreadable, or unsafe to align) also holds back a verification it owes until it moves; any other
+ * decline lets that verification go on once the PR is observed clean.
+ */
+function decline(run, { session, now, url, reason, need, restore, unverifiable }) {
   if (!url || !reason) throw new Refusal('malformed', 'decline needs --url and --reason');
   return asWriter(run, session, now, (record) => {
     const member = record.members.find((candidate) => candidate.url === url);
@@ -658,7 +1031,8 @@ function decline(run, { session, now, url, reason }) {
     if (!['watching', 'blocked'].includes(member.status)) {
       throw new Refusal('not-repairable', `${url} is ${member.status}: close its cycle instead`, summary(record, now));
     }
-    Object.assign(member, { status: 'blocked', reason, declined: { head: member.expected, reason } });
+    const declined = { head: member.expected, reason, need: need || null, restore: restore || null, holdsVerification: Boolean(unverifiable) };
+    Object.assign(member, { status: 'blocked', reason, declined });
     record.history.push({ at: iso(now), event: 'declined', url, reason });
     settle(record, now, new Map());
   });
@@ -704,9 +1078,38 @@ function pause(record, member, reason) {
   }
 }
 
+/**
+ * Settles a push whose outcome is unknown against the head the host shows: that push's commit means it
+ * landed, so it is recorded without being repeated and only its description refresh is owed; the head it
+ * started from means it did not, so it may be cleared again. Any other head is left to the pause.
+ */
+function reconcileWrite(record, member, row, now, reconciled) {
+  const write = row.head && row.state !== 'merged' && row.state !== 'closed' ? unsettledWrite(record, member.url) : null;
+  if (!write) return false;
+  const settle = (outcome, reason) => {
+    Object.assign(write, { state: outcome === 'landed' ? 'pushed' : 'failed', reason, reconciledAt: iso(now) });
+    record.history.push({ at: iso(now), event: 'reconciled', url: member.url, cycle: write.cycle, outcome, head: row.head });
+    reconciled.push({ url: member.url, cycle: write.cycle, outcome, head: row.head });
+  };
+  if (row.head === write.to) {
+    settle('landed', `landed: the host holds ${write.to}, reconciled after an interrupted or uncertain write`);
+    landPush(record, member, write.to, write.cycle);
+    member.refresh = { head: write.to, reason: `the push of cycle ${write.cycle} landed, but its description refresh was not confirmed`, failed: null };
+    Object.assign(member, { observed: row.head, observedAt: row.observedAt ?? iso(now), observedState: row.state ?? null });
+    return true;
+  }
+  if (row.head === write.from) {
+    settle('not-landed', `not landed: the host still holds ${write.from}`);
+    // Its commit is still local: a later cycle builds on it, and the handoff names it.
+    member.localRepair = ownRepair(member, write);
+  } else reconciled.push({ url: member.url, cycle: write.cycle, outcome: 'unexplained', head: row.head });
+  return false;
+}
+
 function observe(run, { session, now }, rows) {
   if (!Array.isArray(rows)) throw new Refusal('malformed', 'an observation is a JSON array of rows');
   const facts = rows.map(readRow);
+  const reconciled = [];
   return asWriter(run, session, now, (record) => {
     const seen = new Map();
     for (const row of facts) {
@@ -714,18 +1117,23 @@ function observe(run, { session, now }, rows) {
       if (!member) throw new Refusal('malformed', `${row.url} is not a member of run ${record.number}`);
       seen.set(member.url, row);
       if (!LIVE.has(member.status)) continue;
+      // The run's own push, landed: its assessment was made against the former head, so take the next one.
+      if (reconcileWrite(record, member, row, now, reconciled)) continue;
       const repairing = member.status === 'repairing';
       const cycle = repairing ? ` during repair cycle ${record.cycles.active}` : '';
       member.verdict = row.verdict;
       member.observed = row.head ?? member.observed;
       // Only a row that confirms a head counts as a fresh observation for clearing a write.
-      if (row.head) member.observedAt = row.observedAt ?? iso(now);
+      if (row.head) {
+        member.observedAt = row.observedAt ?? iso(now);
+        member.observedState = row.state ?? null;
+      }
       if (row.draft != null) member.draft = row.draft;
       member.links = [...new Set([...member.links, ...row.links])];
       member.handledFeedback = [...new Set([...member.handledFeedback, ...row.bots])];
       if (!repairing) {
         member.findings = row.verdict === 'repair' ? row.findings : [];
-        const declined = row.verdict === 'repair' && member.declined?.head === member.expected;
+        const declined = row.verdict === 'repair' && declinedAt(member);
         member.reason = declined ? `declined: ${member.declined.reason}` : row.reason ?? null;
       }
       if (row.state === 'merged') {
@@ -742,6 +1150,12 @@ function observe(run, { session, now }, rows) {
         member.status = 'blocked';
         member.need = row.need ?? null;
         member.restore = row.restore ?? null;
+      } else if (member.pendingVerification?.failed?.head === member.expected) {
+        // Clean CI does not clear a verification that failed at this head.
+        Object.assign(member, { status: 'blocked', reason: member.pendingVerification.failed.reason, need: null, restore: null });
+      } else if (member.pendingVerification && declinedAt(member)?.holdsVerification) {
+        // Nor a head declined as unverifiable (unreadable or unsafe to align): it waits for a move.
+        Object.assign(member, { status: 'blocked', reason: `declined: ${member.declined.reason}` });
       } else {
         Object.assign(member, { status: 'watching', need: null, restore: null });
       }
@@ -753,7 +1167,53 @@ function observe(run, { session, now }, rows) {
     }
     closeIfEmpty(record, now);
     settle(record, now, seen);
+    return reconciled.length > 0 ? { reconciled } : {};
   }, { endedIsResult: true });
+}
+
+/**
+ * Records the independent verification of PRs whose head no verification here spoke for: `pass` makes
+ * each head verified with the new evidence alone, the former head's no longer counting; `fail` blocks
+ * each at that head, which is not verified again until it moves. A head that moved since is refused.
+ */
+function recordVerification(run, { session, now, urls, heads, outcome, reason, evidence = [] }) {
+  if (!['pass', 'fail'].includes(outcome)) throw new Refusal('malformed', '--outcome must be pass or fail');
+  if (!reason) throw new Refusal('malformed', 'record-verification needs --reason');
+  if (!urls?.length || urls.length !== (heads ?? []).length) throw new Refusal('malformed', 'give one --head after each --url');
+  for (const head of heads) if (!FULL_SHA.test(head)) throw new Refusal('malformed', `--head ${head} is not a full commit SHA`);
+  return asWriter(run, session, now, (record) => {
+    const verified = urls.map((url, index) => {
+      const member = record.members.find((candidate) => candidate.url === url);
+      if (!member) throw new Refusal('malformed', `${url} is not a member of run ${record.number}`);
+      if (!member.pendingVerification) throw new Refusal('malformed', `${url} owes no verification`, summary(record, now));
+      if (heads[index] !== member.expected) {
+        throw new Refusal('stale', `${url}: ${heads[index]} is not the head to verify, ${member.expected}: verify again at that head`, summary(record, now));
+      }
+      return member;
+    });
+    for (const member of verified) {
+      if (outcome === 'pass') {
+        Object.assign(member, { verified: member.expected, pendingVerification: null, evidence: [...evidence] });
+        for (const rest of member.dependsOn) {
+          const sibling = record.members.find((other) => other.url === rest.url);
+          if (sibling?.expected) rest.revision = sibling.expected;
+        }
+        for (const other of record.members) {
+          for (const rest of other.dependsOn) if (rest.url === member.url) rest.revision = member.expected;
+        }
+      } else {
+        member.pendingVerification.failed = { head: member.expected, reason, evidence: [...evidence] };
+        member.evidence = [...new Set([...member.evidence, ...evidence])];
+        if (LIVE.has(member.status) && member.status !== 'repairing') {
+          Object.assign(member, { status: 'blocked', reason: `verification of ${member.expected} failed: ${reason}` });
+          member.pendingVerification.failed.reason = member.reason;
+        }
+      }
+    }
+    record.history.push({ at: iso(now), event: 'verification', outcome, reason, urls: [...urls], heads: [...heads], evidence: [...evidence] });
+    record.quiet = null;
+    settle(record, now, new Map());
+  });
 }
 
 /**
@@ -812,12 +1272,30 @@ function memberReport(record, member) {
   const capped = record.cycles.used >= record.cycles.limit;
   const writes = record.intendedWrites
     .filter((write) => write.url === member.url)
-    .map(({ cycle, from, to, state, reason }) => ({ cycle, from, to: to ?? null, state, reason: reason ?? null }));
+    .map(({ cycle, kind, from, to, state, reason }) => ({ cycle, kind: kind ?? 'push', from, to: to ?? null, state, reason: reason ?? null }));
   const risks = [];
-  if (member.localRepair) {
-    risks.push(`repair commit ${member.localRepair.head} of cycle ${member.localRepair.cycle} is kept local, unpushed${member.localRepair.checkout ? `, in ${member.localRepair.checkout}` : ''}`);
+  const unsettled = unsettledWrite(record, member.url);
+  const own = ownRepair(member, unsettled);
+  if (own) {
+    const where = own.checkout ? `, in ${own.checkout}` : '';
+    risks.push(own.head === unsettled?.to
+      ? `repair commit ${own.head} of cycle ${own.cycle} is local${where}, and whether its push landed is not recorded`
+      : `repair commit ${own.head} of cycle ${own.cycle} is kept local, unpushed${where}`);
+  }
+  if (member.preserved) {
+    const { head, cycle, checkout, unsettled } = member.preserved;
+    const ref = member.branch ? ` (at ${preservedRef(member.branch, head)} once the checkout is aligned)` : '';
+    const where = checkout ? `, in ${checkout}` : '';
+    risks.push(unsettled
+      ? `repair commit ${head} of cycle ${cycle} was pushed with no known outcome before ${member.adopted?.to ?? 'the new head'} was taken up: unless ${member.adopted?.to ?? 'that head'} holds it, it is set aside, not replayed${where}${ref}`
+      : `repair commit ${head} of an earlier cycle is set aside, not replayed${where}${ref}: the new head is repaired only where it still fails`);
+  }
+  if (member.adopted) risks.push(`head ${member.adopted.to} was taken up on request in place of ${member.adopted.from}; the evidence of the former head no longer counts`);
+  if (member.refresh) {
+    risks.push(`the description is not refreshed for ${member.refresh.head}${member.refresh.failed ? `: ${member.refresh.failed}` : ` (${member.refresh.reason})`}`);
   }
   for (const write of writes) {
+    if (write.kind === 'refresh') continue;
     if (write.state === 'in-flight') {
       // Cleared and never recorded: the push may or may not have landed.
       if (['merged', 'closed', 'paused'].includes(member.status)) risks.push(`cycle ${write.cycle}: its write was cleared and in flight when the PR was ${member.status}, and no outcome was recorded: reconcile with the host (read the branch head) before anything else`);
@@ -832,7 +1310,7 @@ function memberReport(record, member) {
     }
   }
   if (member.status === 'merged' && member.verified) risks.push('merged before a quiet period verified it');
-  if (member.observed && member.verified && member.observed !== member.verified && member.status !== 'paused') {
+  if (member.observed && member.verified && !member.pendingVerification && member.observed !== member.verified && member.status !== 'paused') {
     risks.push(`head ${member.observed} is not the verified ${member.verified}`);
   }
   const base = {
@@ -845,6 +1323,9 @@ function memberReport(record, member) {
     verifiedHead: member.verified,
     reviewStatus: member.draft == null ? 'unknown' : member.draft ? 'draft' : 'ready for review',
     lastVerdict: member.verdict,
+    adopted: member.adopted ?? null,
+    preserved: member.preserved ?? null,
+    pendingVerification: member.pendingVerification ?? null,
     attempts: attempts.map(({ cycle, at, reason, outcome, result }) => {
       // Each PR reports its own write: a cycle that pushed a sibling but not this PR did not push it, and
       // one that kept a sibling local still pushed this PR when its own push landed.
@@ -875,22 +1356,47 @@ function memberReport(record, member) {
         next: {
           final: null,
           blocker: member.reason,
-          remedy: 'review the commits since the verified head; the command takes up the new head, keeps the contributor\'s commits and verifies it again',
+          remedy: 'review the commits since the expected head; the command takes up the new head, keeps the contributor\'s commits, sets any local repair aside without replaying it and verifies the new head again',
           command: retry(member.url),
         },
       };
     case 'blocked': {
+      const declined = declinedAt(member);
+      if (declined) {
+        // Why it is declined comes from the decline itself, never from the latest verdict.
+        return {
+          ...base,
+          outcome: 'blocked',
+          next: {
+            final: null,
+            blocker: join(declined.need ? `${declined.reason}: needs ${declined.need}` : declined.reason, fixes),
+            remedy: declined.restore ?? 'a person settles what the blocker names (a cause outside the change, an ambiguous conflict or a repository rule), then authorize another bounded attempt',
+            command: retry(member.url),
+            findings,
+          },
+        };
+      }
       const access = member.need ? `${member.reason ?? 'the PR cannot be read'}: needs ${member.need}` : null;
-      const declined = member.declined?.head === member.expected;
+      if (!access && member.pendingVerification?.failed?.head === member.expected) {
+        return {
+          ...base,
+          outcome: 'blocked',
+          next: {
+            final: null,
+            blocker: join(member.pendingVerification.failed.reason, fixes),
+            remedy: 'fix what the verification names on the head branch and push, or have a person settle it, then run the command: it takes up and verifies the new head',
+            command: retry(member.url),
+            findings,
+          },
+        };
+      }
       return {
         ...base,
         outcome: 'blocked',
         next: {
           final: null,
-          blocker: access ?? join(capNote, `${member.verdict === 'repair' ? 'repair needed' : member.verdict}${why}`, fixes),
-          remedy: member.restore ?? (declined
-            ? 'a person settles what the blocker names (a cause outside the change, an ambiguous conflict or a repository rule), then authorize another bounded attempt'
-            : capped ? 'authorize another bounded attempt' : 'make each correction listed on the head branch and push'),
+          blocker: access ?? join(capNote, member.verdict ? `${member.verdict === 'repair' ? 'repair needed' : member.verdict}${why}` : member.reason, fixes),
+          remedy: member.restore ?? (capped ? 'authorize another bounded attempt' : 'make each correction listed on the head branch and push'),
           command: retry(member.url),
           findings,
         },
@@ -919,6 +1425,18 @@ function memberReport(record, member) {
         },
       };
     default: {
+      if (member.pendingVerification) {
+        return {
+          ...base,
+          outcome: 'unverified',
+          next: {
+            final: null,
+            blocker: join(capNote, `head ${member.expected} is not verified yet: ${member.pendingVerification.reason}`),
+            remedy: 'once what it waits for is settled, run the command: it verifies the live head independently before it claims success',
+            command: retry(member.url),
+          },
+        };
+      }
       const stoppedBy = record.ended?.status === 'expired' ? `the deadline ${record.deadline} passed before a quiet period verified it` : `monitoring stopped before a quiet period verified it`;
       return {
         ...base,
@@ -1076,8 +1594,8 @@ async function main() {
     allowPositionals: true,
     options: {
       now: { type: 'string' }, session: { type: 'string' }, origin: { type: 'string' }, url: { type: 'string', multiple: true },
-      reason: { type: 'string' }, branch: { type: 'string' }, cwd: { type: 'string' }, outcome: { type: 'string' }, head: { type: 'string' },
-      evidence: { type: 'string', multiple: true },
+      reason: { type: 'string' }, need: { type: 'string' }, restore: { type: 'string' }, unverifiable: { type: 'boolean' }, branch: { type: 'string' }, cwd: { type: 'string' }, outcome: { type: 'string' },
+      evidence: { type: 'string', multiple: true }, head: { type: 'string', multiple: true },
     },
   });
   const [command, given] = positionals;
@@ -1099,10 +1617,13 @@ async function main() {
   if (command === 'observe') return observe(run, { session, now }, await readInput());
   if (command === 'beat') return asWriter(run, session, now, () => {});
   if (command === 'reserve-cycle') return reserveCycle(run, { session, now, reason: options.reason, urls: options.url });
-  if (command === 'check-write') return checkWrite(run, { session, now, url: options.url?.[0] });
-  if (command === 'record-write') return recordWrite(run, { session, now, url: options.url?.[0], outcome: options.outcome, head: options.head, reason: options.reason });
+  if (command === 'check-write') return checkWrite(run, { session, now, url: options.url?.[0], head: options.head?.[0] });
+  if (command === 'record-write') return recordWrite(run, { session, now, url: options.url?.[0], outcome: options.outcome, head: options.head?.[0], reason: options.reason });
+  if (command === 'record-verification') {
+    return recordVerification(run, { session, now, urls: options.url, heads: options.head, outcome: options.outcome, reason: options.reason, evidence: options.evidence });
+  }
   if (command === 'close-cycle') return closeCycle(run, { session, now, outcome: options.outcome, reason: options.reason, evidence: options.evidence });
-  if (command === 'decline') return decline(run, { session, now, url: options.url?.[0], reason: options.reason });
+  if (command === 'decline') return decline(run, { session, now, url: options.url?.[0], reason: options.reason, need: options.need, restore: options.restore, unverifiable: options.unverifiable });
   if (command === 'status') return status(run, { session: options.session, now });
   if (command === 'handoff') return handoff(run, { session: options.session, now });
   throw new Error(USAGE);
