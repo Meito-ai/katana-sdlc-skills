@@ -241,16 +241,20 @@ decides each flagged choice by the nearest settled criterion, ADR or standard an
 `decisions`; the PR lists them as decisions of the change. Unavailable required evidence alone opens it as a draft with the risk and reasons shown.
 
 For each cycle, reserve its number before authorizing edits. Run `address-findings` on the last
-ledger with a fresh output path, passing decisions, prior attempts and the cycle's start SHA.
-Fix related IDs together per owner and keep their separate reasons. Run scripted verification
-on the final SHA and recheck affected scenarios with `previous-evidence`,
-then re-review using the previous reviewed commit as `since` and the **addressed** ledger as
-`ledger`. Persist E2E results and coverage with the new findings ledger before routing again.
-The local flow allows three cycles after initial verification. If a class still blocks after two
-cycles, compare its rule and cause across IDs and record the reassessed design, correction and
-regression cases in `attempts.md` before cycle-three edits. Resume from that record and the existing
-markers. If a blocker remains at the cap, report outstanding IDs, attempted corrections and SHA
-before any publication.
+ledger with a fresh output path, passing decisions, prior attempts (`history`), the current `cycle`
+and the cycle's start SHA. Each defect class gets up to three internal correction attempts per outer
+cycle (persisted in `attempts.md` even when uncommitted attempts fail, and recovered across retries
+and replacement IDs). Fix related IDs together per owner, require passing targeted checks before
+marking a fix as fixed, and keep separate reasons. Run scripted verification on the final SHA and
+recheck affected scenarios with `previous-evidence`, then re-review using the previous reviewed
+commit as `since` and the **addressed** ledger as `ledger`. Reconcile round measurements in
+`attempts.md` via `rounds.mjs complete` before routing again (any missing or inconsistent record
+withholds the completion marker). The local flow allows three outer cycles after initial
+verification. Before cycle 2 or 3 edits (including on resume), match blockers against prior open and
+closed findings across ID, location and repo changes, record the reassessment in `attempts.md`, and
+validate it via `rounds.mjs reassess`. Resume from that record and the existing markers. If a
+blocker remains at the cap or hits an approved-scope conflict, report outstanding IDs, attempted
+corrections, measurements and SHA before any publication.
 
 After publication `implement-issue` records each URL and its first publication time with
 `repair-pr`'s `scripts/monitor.mjs published`. It then hands the PR, or the linked set, to `repair-pr`

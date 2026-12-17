@@ -162,3 +162,45 @@ test('interrupted fixes recover a shared commit for its open IDs in the owning r
   assert.equal(git(repo, 'status', '--porcelain'), before);
   assert.equal(readFileSync(interruptedEdit, 'utf8'), '// An unfinished edit\n');
 });
+
+test('MEI-334 AC8: multi-repo runs share one per-class attempt budget across owning repos and replacement IDs', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'katana-address-m334-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const ledgerPath = join(dir, 'ledger.md');
+  const historyPath = join(dir, 'attempts.md');
+  writeFileSync(ledgerPath, renderLedger([
+    finding('F3', 'orders-api', API, {
+      summary: 'orders-api still returns total instead of amount.',
+      evidence: 'Order contract amount field violated by orders-api serializer.',
+    }),
+  ]));
+  writeFileSync(historyPath, [
+    '# Review attempts', '',
+    '## Attempts', '',
+    '### Cycle 2 · Attempt 1 · Order contract amount field',
+    '- IDs: F1', '- Owners: shop-web', '- Approach: read amount in web', '- Result: failed', '- Check: npm test (fail)', '- Commit: none', '- Evidence: api sent total', '',
+    '### Cycle 2 · Attempt 2 · Order contract amount field',
+    '- IDs: F1, F2', '- Owners: orders-api', '- Approach: alias total and amount', '- Result: failed', '- Check: sh test.sh (fail)', '- Commit: none', '- Evidence: contract rejects total', '',
+    '## Reassessment cycle 2',
+    `- Pins: shop-web=${WEB}, orders-api=${API}`,
+    '- Status: recurrence',
+    '- Checked: cycle 1', '',
+    '### Recurrence · Order contract amount field',
+    '- Prior: F1, F2',
+    '- Current: F3',
+    '- Owners: shop-web, orders-api',
+    `- Pins: shop-web=${WEB}, orders-api=${API}`,
+    '- Root cause: Serializer field mismatch.',
+    '- Why prior fix failed: Alias broke strict schema.',
+    '- Alternatives: Rename serializer field.',
+    '- Selected correction: Emit amount only.',
+    '- Regression cases: Contract schema check.', '',
+  ].join('\n'));
+
+  const res = spawnSync(process.execPath, [CLI, 'attempts', '--ledger', ledgerPath, '--history', historyPath, '--cycle', '2', '--repo', 'orders-api'], { encoding: 'utf8' });
+  assert.equal(res.status, 0, res.stderr);
+  const data = JSON.parse(res.stdout);
+  assert.equal(data.findings.F3.used, 2, 'attempts across shop-web and orders-api share the same class budget');
+  assert.equal(data.findings.F3.remaining, 1);
+  assert.equal(data.findings.F3.exhausted, false);
+});

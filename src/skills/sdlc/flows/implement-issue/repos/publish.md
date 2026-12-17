@@ -4,89 +4,75 @@ After [build.md](build.md), every repo shares round 0 and up to three fix cycles
 
 ## 1. Review the combined change
 
-On the verifier of build.md step 7, still in fresh context, run `review-change` with
-`handoff=<run>/handoff-<n>.md`, the `participants` that `handoff.mjs resolve` printed, its bindings as
-`workspace`, `verification=<run>/integrated-<n>.md`, `issue`, `prd`, `adrs` (the shared ones and the
-scope's cross-repo ADRs), `standards` (the home's), any known `contracts`,
-`output=<run>/review-change-<n>.md` and `coverage=<run>/coverage-<n>.md`, and no `verification-map`
-(the handoff names the map). In a fix cycle, add
-`since` as the last reviewed handoff, `ledger=<run>/address-findings-<n>.md` and `round=<n>`.
-On the overlapped [schedule](../fix-rounds.md#schedule), the preliminary review takes
-`verification=<run>/handoff-<n>.md` and the reconcile `since=<run>/handoff-<n>.md`. Parse the ledger with
-`node <review-change dir>/scripts/ledger.mjs parse --input <run>/review-change-<n>.md`.
-Record [round measurements](../fix-rounds.md#round-measurements) in the round's `attempts.md` entry,
-keyed by all reviewed repo heads.
+On build.md step 7's fresh verifier, run `review-change` with `handoff=<run>/handoff-<n>.md`,
+`participants` (`handoff.mjs resolve`), `workspace`, `verification=<run>/integrated-<n>.md`, `issue`,
+`prd`, `adrs` (shared + cross-repo), `standards` (home's), `contracts`, `output=<run>/review-change-<n>.md`,
+`coverage=<run>/coverage-<n>.md`, no `verification-map`. In fix cycles add `since` (last reviewed
+handoff), `ledger=<run>/address-findings-<n>.md`, `round=<n>`. On the overlapped
+[schedule](../fix-rounds.md#schedule), the preliminary review takes `verification=<run>/handoff-<n>.md`
+and reconcile `since=<run>/handoff-<n>.md`. Parse via
+`node <review-change dir>/scripts/ledger.mjs parse --input <run>/review-change-<n>.md`. Record
+[round measurements](../fix-rounds.md#round-measurements) in `attempts.md` keyed by all reviewed heads.
 
 ## 2. Route
 
-Run `node <skill-dir>/scripts/rounds.mjs complete <run> <n> <repo>=<head>...` with every repo the round
-began with at its verified head, then `node <skill-dir>/scripts/rounds.mjs route <run> --verification <run>/integrated-<n>.md --ledger <run>/review-change-<n>.md --coverage <run>/coverage-<n>.md`.
-The route is one decision for the whole item, with `owners` (repo-attributed failures) and
-`unattributed` (failed journeys, contracts and handoff rejections):
+Run `node <skill-dir>/scripts/rounds.mjs complete <run> <n> <repo>=<head>... --verification <run>/integrated-<n>.md --ledger <run>/review-change-<n>.md --coverage <run>/coverage-<n>.md`
+(`--prior-ledger <run>/review-change-<n-1>.md` for cycles 1–3; omit `--ledger` only on failure before
+review) with every repo the round began with, then
+`node <skill-dir>/scripts/rounds.mjs route <run> --verification <run>/integrated-<n>.md --ledger <run>/review-change-<n>.md --coverage <run>/coverage-<n>.md`.
+The route is one decision for the item (`owners` and `unattributed`):
 
-- `open-pr`: publish (step 4) with the route's `draft`: `no` opens every PR ready for review; evidence
-  gaps alone make it `yes`, so every PR of the set is a draft that names them.
-- `fix-cycle`: run step 3 as cycle `nextRound`. `address-findings` decides
-  decision-needed findings ([fix rounds](../fix-rounds.md#fix-within-a-cycle)).
-- `stop-before-publish`: report per [the terminal report](../fix-rounds.md#before-cycle-three), with
-  failed checks by owner and unattributed failures. Withhold every PR.
+- `open-pr`: publish (step 4) with `draft` (`no` opens ready; evidence gaps alone make every PR a draft naming them).
+- `fix-cycle`: run step 3 as `nextRound`. `address-findings` decides decision-needed findings ([fix rounds](../fix-rounds.md#fix-within-a-cycle)).
+- `stop-before-publish`: report per [the terminal report](../fix-rounds.md#reassessment-and-stop) with owners and unattributed failures; withhold every PR.
 
 ## 3. Fix cycle
 
-Read `rounds.mjs status <run>`. Before reserving cycle three or resuming its edits, apply
-[the reassessment gate](../fix-rounds.md#before-cycle-three) across all repos. Resume an active cycle in place. Otherwise reserve it with
-`node <skill-dir>/scripts/rounds.mjs begin <run> <n> <repo>=<head>...`, each changed repo at its
-current head. Route each failure to the repo that owns it:
+Read `rounds.mjs status <run>`. Before cycle 2 or 3 edits (resume included), apply
+[the reassessment gate](../fix-rounds.md#reassessment-and-stop) across all repos via
+`node <skill-dir>/scripts/rounds.mjs reassess <run> <n> <repo>=<head>... --verification <run>/integrated-<n-1>.md --ledger <run>/review-change-<n-1>.md`.
+Resume an active cycle in place; else reserve it via
+`node <skill-dir>/scripts/rounds.mjs begin <run> <n> <repo>=<head>...`. All repos share one 3-attempt
+class budget per cycle in `<run>/attempts.md`. Route each failure to its owning repo:
 
-- **Findings.** For each repo whose `owners` entry lists `findings`, in turn, dispatch a fresh-context
-  subagent to run `address-findings` with that `repo`, `checkout=<worktree>`, `checks` set to the
-  repo's single-test command, `standards` and `adrs` as in build.md step 3, `issue`, `decisions`,
-  `history=<run>/attempts.md`, `start` as that repo's head at the start of the cycle,
-  `ledger` as a file (the last reviewed ledger for the first repo, the previous repo's output
-  after) and `output=<run>/<repo>/address-findings-<n>.md`. It returns only its result line, the commit
-  SHAs and the addressed ledger path. Copy the last output to
-  `<run>/address-findings-<n>.md` and check it with
+- **Findings.** For each repo listing `findings`, dispatch a fresh-context subagent to run
+  `address-findings` with that `repo`, `checkout=<worktree>`, `checks` set to the repo's single-test
+  command, `standards`, `adrs`, `issue`, `decisions`, `history=<run>/attempts.md`, `cycle=<n>`,
+  `start` (repo head at cycle start), `ledger` (last reviewed ledger for first repo, previous output
+  after), `output=<run>/<repo>/address-findings-<n>.md`. It returns only its result line, the commit
+  SHAs and the addressed ledger path (plus attempt records and any `scope-conflict`). Persist all
+  returned attempts in `attempts.md`; stop terminally on `scope-conflict`. Copy last output to
+  `<run>/address-findings-<n>.md` and verify via
   `node <review-change dir>/scripts/ledger.mjs check --before <last-reviewed-ledger> --after <run>/address-findings-<n>.md --by implementer`.
-  Save per-ID reasons in attempt history. On resume, reuse each checkout's valid outputs and commits
-  before dispatching unfinished work.
-- **Failed checks.** For each repo whose entry lists `checks`, rerun its `build-issue` (build.md step 3)
-  with `verification=<run>/<repo>/checks-<n-1>.md`.
-- **Unattributed failures.** Read the failing case and `## Participants` in the integrated report,
-  find which repo's change causes it, and rerun that repo's `build-issue` with
-  `verification=<run>/integrated-<n-1>.md`. A cause in an unchanged repo revises the scope per
-  [scope.md](scope.md) and brings the new target to the design gate.
+  On resume, reuse each checkout's valid outputs and commits before dispatching unfinished work.
+- **Failed checks.** For each repo listing `checks`, rerun `build-issue` (build.md step 3) with
+  `verification=<run>/<repo>/checks-<n-1>.md`.
+- **Unattributed failures.** Inspect the failing case and `## Participants` in `integrated-<n-1>.md`
+  and rerun the causing repo's `build-issue` with `verification=<run>/integrated-<n-1>.md`. A cause in
+  an unchanged repo revises scope per [scope.md](scope.md) and enters the design gate.
 
-Then rerun build.md steps 4 to 7 with `<n>`: checks only for repos whose head moved, with
-`checks-report=<run>/<repo>/build-<n>.md` when this cycle rebuilt the repo and none when only
-`address-findings` changed it (reuse the other repos' reports), the map update, the handoff and its
-check, and the integrated run with `previous-evidence=<run>/integrated-<n-1>.md`. Then steps 1 and 2
-again.
+Rerun build.md steps 4–7 with `<n>`: checks only for moved heads (`checks-report=<run>/<repo>/build-<n>.md`
+when rebuilt; reuse unchanged repos), map update, handoff check, and integrated run with
+`previous-evidence=<run>/integrated-<n-1>.md`. Then steps 1–2.
 
 ## 4. Publish the PR set
 
-When the `origin` of any repo the set publishes (a target, or the home when the map changed) is on
-GitHub and `visual-pr` is not deployed, stop and name it before anything is pushed. Get the item's link text with **PR link**, once with closing `yes` and once with closing `no`, for the
-code host most targets use, and again for each target on another host, passed as its own
-`references`. When the map changed, add a home
-worktree outside every checkout on the branch `home-map close` named (`git -C <home> worktree add
-<tmp>/home-pr <branch>`). Pipe
+If any published repo's `origin` (target or changed home) is GitHub and `visual-pr` is absent, stop
+and name it before pushing. Fetch **PR link** (`closing: yes` and `no`) per host (`references`). If
+the map changed, add a home worktree outside checkouts on `home-map close`'s branch (`git -C <home> worktree add <tmp>/home-pr <branch>`). Pipe
 `{item, title, route, handoff: <run>/handoff-<n>.md, references: {closing, related}, footer, targets: [{repo, worktree, base, branch}], home?: {repo, worktree, base, branch}}`
-to `node <skill-dir>/scripts/pr-set.mjs plan`, with `route` as step 2 printed it and `footer` as
-SKILL.md step 9 sets it. Exit 1 withholds publication from every repo: report its reason and stop. It
-also refuses a worktree whose HEAD is not the head the round verified.
+to `node <skill-dir>/scripts/pr-set.mjs plan` (exit 1 withholds every PR, including on head drift).
 
-For each printed PR, run `open-pr` with its `checkout`, `base`, `title`, `draft`, `related`, `footer`,
-its `pr` and `expected-head` when printed, `reference` as `closing-reference`, `ledger=<run>/review-change-<n>.md`,
+For each printed PR, run `open-pr` with `checkout`, `base`, `title`, `draft`, `related`, `footer`,
+printed `pr`/`expected-head`, `closing-reference`, `ledger=<run>/review-change-<n>.md`,
 `verification=<run>/integrated-<n>.md`, `coverage=<run>/coverage-<n>.md`,
-`evidence=<run>/evidence-<n>/`, `triage-line`, `design` (SKILL.md step 9), and
-`output=<run>/<repo>/open-pr.md`. Report each URL at once and record it with
-`node <repair-pr dir>/scripts/monitor.mjs published <run> --url <url>`. Rerun `plan` with `urls: {<repo>: <url>}` and `open-pr`
-once more per PR so each lists its siblings. Remove the home worktree. A single PR
-keeps the closing reference and footer. Resumed runs republish in full. Report results per SKILL.md step 9.
-Once every expected PR (including any changed home map PR) is published, open and non-draft, run SKILL.md
-step 9's `in-review` move with the full set; any draft or unpublished PR withholds review for `repair-pr`.
+`evidence=<run>/evidence-<n>/`, `triage-line`, `design` (SKILL.md step 9),
+`output=<run>/<repo>/open-pr.md`. Report each URL and record via
+`node <repair-pr dir>/scripts/monitor.mjs published <run> --url <url>`. Rerun `plan` with
+`urls: {<repo>: <url>}` and `open-pr` per PR for sibling links. Remove home worktree. Single PR keeps
+closing reference and footer; resumed runs republish in full. Report per SKILL.md step 9. Once every
+expected PR (including any changed home map PR) is published, open and non-draft, run SKILL.md step
+9's `in-review` move with the full set; any draft or unpublished PR withholds review for `repair-pr`.
 
-Then [hand off](../SKILL.md#10-hand-off) the whole set, map PR included, each member with `checkout`,
-`base`, `branch`, the round's verified head, and `verifiedTogether: true`. When `open-pr` stopped the set
-partway, published members keep their URLs, the rest go without one, and the unfinished step is that
-`open-pr` and its reason. Resumed runs hand off again to join the same monitoring run.
+[Hand off](../SKILL.md#10-hand-off) the whole set (map PR included) with `checkout`, `base`, `branch`,
+verified head and `verifiedTogether: true`, preserving published URLs and unfinished step on partial stop.

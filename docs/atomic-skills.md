@@ -526,25 +526,31 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   in `anthropics/claude-plugins-official` (Apache-2.0) and `anthropics/claude-code-security-review` (MIT).
 
 ## [`address-findings`](../src/skills/sdlc/atomic/address-findings)
-<!-- stamp: ecd2b877c9aa -->
+<!-- stamp: ddc80ea4baf3 -->
 
 - **Inputs** · Pass the latest review **`ledger`** file. Add `issue`, paths to `adrs` and
   `standards`, and `checks` for the touched code. Omitting checks permits unchecked fix
   commits and records why. Pass `decisions` inline or as a file to settle a flagged finding,
   using its ID at the start of the question and the shared published-Markdown normalization.
-  Pass `history` inline or as a file with prior IDs, corrections and any reassessment, and `start`
-  as the full SHA at the start of the current cycle to recover committed fixes on retry.
+  Pass `history` inline or as a file with prior IDs, recorded attempts and any reassessment,
+  `cycle` (`1`–`3`) to recover remaining per-class attempts (max 3 per defect class per outer
+  cycle across retries, replacement IDs and owning repos), and `start` as the full SHA at the
+  start of the current cycle to recover committed fixes on retry.
   For a ledger whose findings name a `Repo`, pass that `repo` and its worktree as `checkout`. Only
   that repo's open findings are addressed, from a checkout at or after each finding's reviewed
   revision. Chain one run per owning repo, each reading the previous output.
 - **Output** · **`output`** must be a separate ledger file. Related IDs may share one tested commit
-  per owning repo, with a separate reason for each ID. The skill updates
-  only status and reason, leaving verdict and round to the reviewer. It decides an unsettled choice
-  by the nearest settled rule and records `F<n>: <question> -> <choice>, per <rule> (implementer)`
-  in the reason, which the ledger script accepts as settled. Only a fix that cannot be carried out
-  is escalated. It reports each outcome and ends `done: <output>` even for escalations.
+  per owning repo, with a separate reason for each ID. A failed targeted check counts the attempt,
+  rolls back only that uncommitted attempt's edits and retries with a materially different in-scope
+  approach while attempts remain; a finding is marked `fixed` only after final targeted checks pass.
+  The skill updates only status and reason, leaving verdict and round to the reviewer. It decides an
+  unsettled choice by the nearest settled rule and records `F<n>: <question> -> <choice>, per <rule> (implementer)`
+  in the reason, which the ledger script accepts as settled. A class that exhausts its 3-attempt
+  budget or hits an approved-scope conflict (`scope-conflict`) is escalated with its evidence. The
+  reply includes per-class attempt records and any `scope-conflict`, and ends `done: <output>` even
+  for escalations.
 - **Blocked** · Missing or colliding paths, `decisions is malformed`, `malformed ledger`,
-  `cycle start is not in checkout history`,
+  `cycle start is not in checkout history`, `history is malformed`,
   `uncommitted changes`, or, across repos, `missing repo` and `checkout is behind the reviewed revision`.
   A dirty checkout on a recorded resume permits read-only recovery of committed fixes and escalation
   of unfinished IDs.

@@ -165,3 +165,120 @@ describe('address-findings validate', () => {
     await assert.rejects(run('node', [CLI, 'validate', '--ledger', join(dir, 'bad.md')]), (e) => e.code === 1 && /F1: missing Axis/.test(e.stderr));
   });
 });
+
+describe('MEI-334 AC7-AC9: attempt budget recovery across retries and replacement IDs', () => {
+  test('AC7, AC8: after two failed attempts, a retry or resumed worker has one attempt left, even under a replacement ID', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'address-attempts-'));
+    const ledgerPath = join(dir, 'ledger.md');
+    const historyPath = join(dir, 'attempts.md');
+
+    // F5 replaces F2 under the same violated rule (CODING_STANDARDS.md JSDoc on exported functions); F6 is a fresh unrelated class.
+    const currentLedger = renderLedger([
+      finding('F5', {
+        axis: 'Standards',
+        location: 'src/preview-grouped.mjs:1',
+        summary: 'New grouped preview export lacks JSDoc.',
+        evidence: 'Exported function misses JSDoc required by CODING_STANDARDS.md.',
+      }),
+      finding('F6', {
+        axis: 'Correctness',
+        location: 'src/math.mjs:4',
+        summary: 'Clamp ignores negative min.',
+        evidence: 'AC1 requires returning min when value < min.',
+      }),
+    ]);
+    await writeFile(ledgerPath, currentLedger);
+    await writeFile(historyPath, [
+      '# Review attempts', '',
+      '## Attempts', '',
+      '### Cycle 2 · Attempt 1 · CODING_STANDARDS.md: JSDoc on exported functions',
+      '- IDs: F2',
+      '- Owners: single',
+      '- Approach: Add inline JSDoc to src/preview.mjs',
+      '- Result: failed',
+      '- Check: node --test "test/*.test.mjs" (fail)',
+      '- Commit: none',
+      '- Evidence: targeted check failed', '',
+      '### Cycle 2 · Attempt 2 · CODING_STANDARDS.md: JSDoc on exported functions',
+      '- IDs: F2',
+      '- Owners: single',
+      '- Approach: Add wrapper helper with JSDoc',
+      '- Result: failed',
+      '- Check: node --test "test/*.test.mjs" (fail)',
+      '- Commit: none',
+      '- Evidence: wrapper changed import path', '',
+    ].join('\n'));
+
+    const res = await run('node', [CLI, 'attempts', '--ledger', ledgerPath, '--history', historyPath, '--cycle', '2']);
+    const data = JSON.parse(res.stdout);
+    assert.equal(data.cycle, 2);
+    assert.equal(data.limit, 3);
+    assert.equal(data.findings.F5.used, 2, 'replacement ID F5 inherits 2 consumed attempts for the same violated rule');
+    assert.equal(data.findings.F5.remaining, 1);
+    assert.equal(data.findings.F5.exhausted, false);
+    assert.equal(data.findings.F5.requiresMateriallyDifferent, true);
+    assert.equal(data.findings.F6.used, 0, 'unrelated class starts with full budget of 3');
+    assert.equal(data.findings.F6.remaining, 3);
+  });
+
+  test('AC9: flags exhaustion at 3 attempts, requires materially different approach in later cycle, and surfaces scope conflict', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'address-exhaust-'));
+    const ledgerPath = join(dir, 'ledger.md');
+    const historyPath = join(dir, 'attempts.md');
+
+    await writeFile(ledgerPath, renderLedger([
+      finding('F1', { evidence: 'Violates AC2 stable ID lookup.' }),
+      finding('F2', { evidence: 'Conflicts with ADR-002 frozen signature.' }),
+    ]));
+    await writeFile(historyPath, [
+      '# Review attempts', '',
+      '## Attempts', '',
+      '### Cycle 1 · Attempt 1 · AC2 stable ID lookup',
+      '- IDs: F1', '- Owners: single', '- Approach: switch to map', '- Result: failed', '- Check: npm test (fail)', '- Commit: none', '- Evidence: failed 1', '',
+      '### Cycle 1 · Attempt 2 · AC2 stable ID lookup',
+      '- IDs: F1', '- Owners: single', '- Approach: normalize string keys', '- Result: failed', '- Check: npm test (fail)', '- Commit: none', '- Evidence: failed 2', '',
+      '### Cycle 1 · Attempt 3 · AC2 stable ID lookup',
+      '- IDs: F1', '- Owners: single', '- Approach: dual index lookup', '- Result: escalated', '- Check: npm test (fail)', '- Commit: none', '- Evidence: exhausted in cycle 1', '',
+      '### Cycle 2 · Attempt 1 · ADR-002 frozen signature',
+      '- IDs: F2', '- Owners: single', '- Approach: overload parameter', '- Result: scope-conflict', '- Check: npm test (fail)', '- Commit: none', '- Evidence: requires breaking ADR-002', '',
+    ].join('\n'));
+
+    // Cycle 1 shows F1 exhausted (3 used, 0 remaining)
+    const c1 = JSON.parse((await run('node', [CLI, 'attempts', '--ledger', ledgerPath, '--history', historyPath, '--cycle', '1'])).stdout);
+    assert.equal(c1.findings.F1.used, 3);
+    assert.equal(c1.findings.F1.remaining, 0);
+    assert.equal(c1.findings.F1.exhausted, true);
+
+    // Cycle 2 grants a fresh 3-attempt cycle budget for F1 but flags previouslyExhausted + requiresMateriallyDifferent,
+    // and marks F2 as scopeConflict.
+    const c2 = JSON.parse((await run('node', [CLI, 'attempts', '--ledger', ledgerPath, '--history', historyPath, '--cycle', '2'])).stdout);
+    assert.equal(c2.findings.F1.used, 0);
+    assert.equal(c2.findings.F1.remaining, 3);
+    assert.equal(c2.findings.F1.previouslyExhausted, true);
+    assert.equal(c2.findings.F1.requiresMateriallyDifferent, true);
+    assert.equal(c2.findings.F1.priorApproaches.length, 3);
+    assert.equal(c2.findings.F2.scopeConflict, true);
+  });
+
+  test('AC8: rejects malformed or missing history rather than inferring unused budget', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'address-bad-hist-'));
+    const ledgerPath = join(dir, 'ledger.md');
+    const historyPath = join(dir, 'attempts.md');
+    await writeFile(ledgerPath, renderLedger([finding('F1')]));
+
+    await assert.rejects(
+      run('node', [CLI, 'attempts', '--ledger', ledgerPath, '--history', historyPath, '--cycle', '1']),
+      (e) => e.code === 1 && /ENOENT|history/i.test(e.stderr),
+    );
+
+    await writeFile(historyPath, [
+      '## Attempts', '',
+      '### Cycle 1 · Attempt 4 · Off-by-one',
+      '- IDs: F1', '- Owners: single', '- Approach: x', '- Result: failed', '- Check: npm test (fail)', '- Commit: none', '- Evidence: over cap', '',
+    ].join('\n'));
+    await assert.rejects(
+      run('node', [CLI, 'attempts', '--ledger', ledgerPath, '--history', historyPath, '--cycle', '1']),
+      (e) => e.code === 1 && /Attempt 4|1\.\.3|exceeds/i.test(e.stderr),
+    );
+  });
+});
