@@ -1,5 +1,48 @@
 # katana-sdlc-skills
 
+## 0.20.0
+
+### Minor Changes
+
+- [#136](https://github.com/Meito-ai/katana-sdlc-skills/pull/136) - `check-ready` now applies the one-session test to issues as well as epics. An issue that spans several separate areas, seams or criteria groups ends `blocked: slice first (<what makes it too big>)`, and an epic's `slice first` names its reason the same way. An issue whose criteria sit at one seam stays `ready: issue`. `implement-issue` reports the reason and points to `/slice-spec <id>` for an issue as for an epic.
+
+- [#139](https://github.com/Meito-ai/katana-sdlc-skills/pull/139) - - `repair-pr` now repairs a published PR instead of only reporting on it. A failing check or a current bot finding that the change caused, a conflict, or a required base update gets one of the run's three repair cycles. The cycle is reserved before any edit and covers every linked PR the attempt changes. A cause outside the change is reported with its evidence and uses no cycle; unrelated code and check configuration stay as they are.
+  - A conflict or required update merges the PR's actual base into its own branch, never the other way round, and never by rebase or force push. The flow resolves a conflict only when the result follows mechanically from both sides, such as keeping two independent additions or regenerating a lockfile. Otherwise it abandons the merge, restores the branch and names the affected paths. A newer base alone changes nothing while the PR still merges.
+  - A repair is pushed only after its checks pass and a fresh-context verification and review, stamped for the new commits, show no failure or missing evidence. Otherwise it stays local and the handoff names its commit and checkout. Each push goes through `open-pr` with the PR's URL, expected head and deadline, refreshes the GitHub visual for that commit and keeps the review status. A merge or closure seen during a repair stops further writes to that PR, and the handoff lists each cycle, write and outcome per URL.
+  - `repair-pr` now requires `build-issue`, `check-change`, `verify-behavior`, `review-change` and `open-pr`, plus `resolve-workspace` in a factory repo. Rerun `/setup-katana-skills` to install them.
+
+- [#137](https://github.com/Meito-ai/katana-sdlc-skills/pull/137) - `review-change` re-reviews outstanding claims and reports why new blockers appeared; `implement-issue` records round measurements for resumed and linked changes.
+
+- [#140](https://github.com/Meito-ai/katana-sdlc-skills/pull/140) - - New `check-change` runs the implementer's checks: the required commands, configured mutation testing and the changed eval scenarios. It reuses current results, failures included, and writes a commit-stamped report.
+  - New `verify-behavior` is the independent verifier's step. It observes criteria, affected map journeys and feature runs in the running product, and it copies the build's scripted results without rerunning them.
+  - `verify-change` keeps its `combined`, `e2e-only` and `features-only` calls and runs each one through `check-change` or `verify-behavior`. Install both alongside it.
+  - `implement-issue` hands a build off only once `rounds.mjs ready` finds the checks report clean and passing at the pinned commit. When two fresh workers are available, review runs beside runtime verification (`review-change` with `evidence-pending: yes`) and is then reconciled against the final report. `rounds.mjs route` and `open-pr` refuse the preliminary ledger.
+
+### Patch Changes
+
+- [#136](https://github.com/Meito-ai/katana-sdlc-skills/pull/136) - `implement-issue` runs the changed evals before the first review. With `E2E:` configured, the implementer's own `verify-change` call collects evidence, so the scenarios a change adds or edits and those of changed skills run at hand-off. A failing scenario reruns the build, a budget block is a `gap` naming the plan's estimate, and the verifier receives that report as `previous-evidence`. Regression-only scenarios wait for the epic-end run or your request.
+
+- [#139](https://github.com/Meito-ai/katana-sdlc-skills/pull/139) - - `review-change` no longer ends `blocked: needs sub-agents` when the harness caps how many sub-agents run at once. It launches reviewers and validators in batches up to that limit and blocks only when it cannot start any. Its coverage report now names what each axis examined: criteria by number, each standards file and rule, the code paths, and the entry points and trust boundaries, each section with its own `Gaps:` line, and the reply repeats its `Validator dispatches:` line.
+  - `verify-behavior` names what selected each affected map journey (the touched file, entry point or dependency), not just a category. A source that only concerns the same area, without naming a weakened map expectation, no longer leaves it undetermined: the base expectation is kept and checked.
+  - `address-findings` runs a fix's checks on the uncommitted change and commits only when they pass.
+  - `assess-pr` takes actionable findings only from failing checks, bot feedback and the merge state. It never reviews the code itself.
+  - `build-issue` runs only its `checks` input as checks, never a `Checks:` line found in a shared standards file.
+  - `open-pr` writes nothing when it blocks in step 1.
+  - `maintain-verification-map` passes the absolute participant lines from its plan to every later step, so a recheck run from the candidate worktree still finds the code repos. A live pass that finds a failing case still runs `confirm` before its report, and a suspected regression counts only when that full live pass observed it.
+
+- [#136](https://github.com/Meito-ai/katana-sdlc-skills/pull/136) - - `implement-issue` runs each fix cycle, in every repo of the work item, and each eval failure's diagnosis in a fresh subagent, so long review rounds no longer fill the session's context. Each fix is checked with the single-test command your `Checks:` line names, and the full Checks run once per cycle.
+  - `address-findings` checks each fix with the specs that cover the files it touched, using the `checks` you pass.
+
+- [#134](https://github.com/Meito-ai/katana-sdlc-skills/pull/134) - - `implement-issue` now shows each PR URL as soon as it exists and then hands the PR, or the whole linked set, to `repair-pr` in the same session. It requires `repair-pr`: rerun `/setup-katana-skills`, which now installs it with `implement-issue`. If publication stops partway, the handoff keeps every URL already opened and names the step that stopped. With no URL at all, no monitoring run starts: `implement-issue` itself reports the blocker, the remedy, the branch, the failed step and the `/implement-issue <input>` command that resumes it.
+  - `repair-pr` now watches a PR set for one bounded run of 30 minutes and three repair cycles; observing never uses a cycle. The run starts at first publication when `implement-issue` hands off, or when you run `/repair-pr <URL>`. It reports success only from an assessment taken after every remaining PR has stayed clean for two minutes: the pass that counts is the first one after that window. A merge or closure retires that PR at once. A push by someone else pauses that PR and the PRs verified with it, and the run hands off at once when nothing else is left to watch.
+  - `repair-pr` keeps each run in the branch's run folder. A second invocation during a run joins it without becoming a second writer, including one started from another repository's checkout of a linked set. A later invocation after the session stopped resumes the run with its deadline and used cycles. Running `/repair-pr <URL>` after a run has ended starts a fresh run and keeps the old one. Every unfinished PR in the handoff names its blocker, the remedy and the exact command to continue, merged and closed PRs get a final status, and no PR's review status changes.
+
+- [#138](https://github.com/Meito-ai/katana-sdlc-skills/pull/138) - - `review-change` reports examined areas and gaps for each axis, then records each independently confirmed instance of a defect.
+  - `address-findings` tests and commits related fixes together per owning repo, with a separate outcome for each finding.
+  - `implement-issue` records a design reassessment before the third fix cycle when a blocker recurs.
+
+- [#136](https://github.com/Meito-ai/katana-sdlc-skills/pull/136) - `verify-change` escapes literal pipes in every report table cell, not only in check commands, so quoted output such as `Orders: 2 | Paid: 1` in an evidence row no longer splits the row and drops its evidence file.
+
 ## 0.19.0
 
 ### Minor Changes
