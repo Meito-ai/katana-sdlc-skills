@@ -39,7 +39,7 @@ remaining cycles and one writer), or in a fresh bounded run once it has ended. F
    It fetches the PR branch and base (remote-tracking refs only) and prints the `ancestry` (`same`,
    `descendant`, `behind` or `diverged` with the `dropped` commits, or `unknown`), the contributor
    `commits` with authors, the changed `files` and the checkout's state; report them. On `unavailable`
-   (the access needed) or `failed`, run `monitor.mjs decline` for that PR with its `reason`.
+   or `failed`, run `monitor.mjs decline` for that PR with its `--reason`, `--need` and `--restore`.
 2. **Leave the saved patch.** The local repair the run kept is never replayed onto the new head: the
    defect is assessed again at the new head, and a repair cycle repairs only what still fails. When the
    contributor fixed it, nothing is repaired.

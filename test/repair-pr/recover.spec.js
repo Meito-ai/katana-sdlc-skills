@@ -321,6 +321,36 @@ describe('MEI-317 an outside push pauses, and following the printed command take
     assert.ok([SHOP, CART].every((url) => member(passed.json, url).pendingVerification === null));
   });
 
+  test('a taken-up head declined because inspect cannot read it stays declined and is handed off with the access needed and how to restore it', (t) => {
+    const run = pausedByOutsidePush(t, independent);
+    monitor('start', run, { now: at(8), input: request({ [SHOP]: OUTSIDE }), args: ['--origin', 'explicit'] });
+    const declined = monitor('decline', run, {
+      now: at(8.5),
+      args: ['--url', SHOP, '--reason', '/work/shop is not a git checkout', '--need', 'a local checkout of the PR\'s repository', '--restore', 'clone the repository or name its checkout'],
+    });
+    assert.equal(declined.code, 0, JSON.stringify(declined.json));
+    assert.notEqual(declined.json.next.action, 'verify', 'a declined head is not verified');
+    for (const minute of [9, 10]) {
+      const later = observe(run, minute, [{ url: SHOP, head: OUTSIDE, verdict: 'clean' }, { url: CART, head: CART_HEAD, verdict: 'clean' }]);
+      assert.equal(later.status, 'active');
+      assert.equal(member(later, SHOP).status, 'blocked', 'clean CI does not undo the decline at that head');
+      assert.notEqual(later.next.action, 'verify');
+    }
+    const shop = member(monitor('handoff', run, { now: at(10.5) }).json, SHOP);
+    assert.equal(shop.outcome, 'blocked');
+    assert.equal(shop.next.blocker, '/work/shop is not a git checkout: needs a local checkout of the PR\'s repository');
+    assert.equal(shop.next.remedy, 'clone the repository or name its checkout');
+  });
+
+  test('a taken-up head declined before any observation names the reason as its blocker', (t) => {
+    const run = pausedByOutsidePush(t);
+    monitor('handoff', run, { now: at(5.5) });
+    monitor('start', run, { now: at(8), session: 's2', input: request({ [SHOP]: OUTSIDE }), args: ['--origin', 'explicit'] });
+    monitor('decline', run, { now: at(8.5), session: 's2', args: ['--url', SHOP, '--reason', 'dirty: the checkout has local changes (cart.js)'] });
+    const shop = member(monitor('handoff', run, { now: at(9), session: 's2' }).json, SHOP);
+    assert.equal(shop.next.blocker, 'dirty: the checkout has local changes (cart.js)');
+  });
+
   test('a failed verification of the adopted head blocks it there, is not retried at that head, and names the remedy', (t) => {
     const run = pausedByOutsidePush(t);
     monitor('handoff', run, { now: at(5.5) });
@@ -894,7 +924,7 @@ describe('MEI-317 the flow follows the recovery the helper records', () => {
 
   test('recovery names every inspect result, declines an unreadable head and states the limit of writer detection', () => {
     for (const ancestry of ['`same`', '`descendant`', '`behind`', '`diverged`', '`unknown`']) assert.ok(recovery.includes(ancestry), ancestry);
-    assert.match(recovery, /`unavailable` [^.]*`failed`, run `monitor\.mjs decline`/);
+    assert.match(recovery, /`unavailable` [^.]*`failed`, run `monitor\.mjs decline` for that PR with its `--reason`, `--need` and `--restore`/);
     assert.match(recovery, /Every refusal leaves the branch and the checkout untouched/);
     assert.match(recovery, /another clone is caught by each write's expected-head guard/);
   });

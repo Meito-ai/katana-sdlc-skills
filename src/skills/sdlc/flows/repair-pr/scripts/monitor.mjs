@@ -39,7 +39,7 @@ const USAGE = `usage:
   monitor.mjs record-write <run> --session <id> --url <url> --outcome pushed|refreshed|withheld|failed|uncertain [--head <sha>] [--reason <text>] [--now <ISO>]
   monitor.mjs record-verification <run> --session <id> (--url <url> --head <sha>)... --outcome pass|fail --reason <text> [--evidence <path>]... [--now <ISO>]
   monitor.mjs close-cycle <run> --session <id> --outcome pushed|kept-local|stopped --reason <text> [--evidence <path>]... [--now <ISO>]
-  monitor.mjs decline <run> --session <id> --url <url> --reason <text> [--now <ISO>]
+  monitor.mjs decline <run> --session <id> --url <url> --reason <text> [--need <text>] [--restore <text>] [--now <ISO>]
   monitor.mjs status <run> [--session <id>] [--now <ISO>]
   monitor.mjs handoff <run> [--session <id>] [--now <ISO>]`;
 
@@ -1010,8 +1010,11 @@ function closeCycle(run, { session, now, outcome, reason, evidence }) {
   });
 }
 
-/** Declines a repair this run will not attempt (a cause outside the change, or one it cannot settle). */
-function decline(run, { session, now, url, reason }) {
+/**
+ * Declines a repair this run will not attempt (a cause outside the change, or one it cannot settle), with
+ * the access or checkout it `need`s and how to `restore` it when a helper named them.
+ */
+function decline(run, { session, now, url, reason, need = null, restore = null }) {
   if (!url || !reason) throw new Refusal('malformed', 'decline needs --url and --reason');
   return asWriter(run, session, now, (record) => {
     const member = record.members.find((candidate) => candidate.url === url);
@@ -1019,7 +1022,7 @@ function decline(run, { session, now, url, reason }) {
     if (!['watching', 'blocked'].includes(member.status)) {
       throw new Refusal('not-repairable', `${url} is ${member.status}: close its cycle instead`, summary(record, now));
     }
-    Object.assign(member, { status: 'blocked', reason, declined: { head: member.expected, reason } });
+    Object.assign(member, { status: 'blocked', reason, need, restore, declined: { head: member.expected, reason } });
     record.history.push({ at: iso(now), event: 'declined', url, reason });
     settle(record, now, new Map());
   });
@@ -1140,6 +1143,9 @@ function observe(run, { session, now }, rows) {
       } else if (member.pendingVerification?.failed?.head === member.expected) {
         // Clean CI does not clear a verification that failed at this head.
         Object.assign(member, { status: 'blocked', reason: member.pendingVerification.failed.reason, need: null, restore: null });
+      } else if (member.pendingVerification && member.declined?.head === member.expected) {
+        // Nor a head declined before it could be verified (unreadable or unsafe to align): it waits for a move.
+        Object.assign(member, { status: 'blocked', reason: member.declined.reason });
       } else {
         Object.assign(member, { status: 'watching', need: null, restore: null });
       }
@@ -1365,7 +1371,7 @@ function memberReport(record, member) {
         outcome: 'blocked',
         next: {
           final: null,
-          blocker: access ?? join(capNote, `${member.verdict === 'repair' ? 'repair needed' : member.verdict}${why}`, fixes),
+          blocker: access ?? join(capNote, member.verdict ? `${member.verdict === 'repair' ? 'repair needed' : member.verdict}${why}` : member.reason, fixes),
           remedy: member.restore ?? (declined
             ? 'a person settles what the blocker names (a cause outside the change, an ambiguous conflict or a repository rule), then authorize another bounded attempt'
             : capped ? 'authorize another bounded attempt' : 'make each correction listed on the head branch and push'),
@@ -1566,7 +1572,7 @@ async function main() {
     allowPositionals: true,
     options: {
       now: { type: 'string' }, session: { type: 'string' }, origin: { type: 'string' }, url: { type: 'string', multiple: true },
-      reason: { type: 'string' }, branch: { type: 'string' }, cwd: { type: 'string' }, outcome: { type: 'string' },
+      reason: { type: 'string' }, need: { type: 'string' }, restore: { type: 'string' }, branch: { type: 'string' }, cwd: { type: 'string' }, outcome: { type: 'string' },
       evidence: { type: 'string', multiple: true }, head: { type: 'string', multiple: true },
     },
   });
@@ -1595,7 +1601,7 @@ async function main() {
     return recordVerification(run, { session, now, urls: options.url, heads: options.head, outcome: options.outcome, reason: options.reason, evidence: options.evidence });
   }
   if (command === 'close-cycle') return closeCycle(run, { session, now, outcome: options.outcome, reason: options.reason, evidence: options.evidence });
-  if (command === 'decline') return decline(run, { session, now, url: options.url?.[0], reason: options.reason });
+  if (command === 'decline') return decline(run, { session, now, url: options.url?.[0], reason: options.reason, need: options.need, restore: options.restore });
   if (command === 'status') return status(run, { session: options.session, now });
   if (command === 'handoff') return handoff(run, { session: options.session, now });
   throw new Error(USAGE);
