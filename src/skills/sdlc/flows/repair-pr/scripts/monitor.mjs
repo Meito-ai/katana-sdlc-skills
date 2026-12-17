@@ -26,6 +26,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { git } from './host.mjs';
+import { preservedRef } from './recover.mjs';
 
 const USAGE = `usage:
   monitor.mjs folder --branch <head branch> [--cwd <dir>]
@@ -1202,7 +1203,8 @@ function memberReport(record, member) {
     risks.push(`repair commit ${member.localRepair.head} of cycle ${member.localRepair.cycle} is kept local, unpushed${member.localRepair.checkout ? `, in ${member.localRepair.checkout}` : ''}`);
   }
   if (member.preserved) {
-    risks.push(`repair commit ${member.preserved.head} of an earlier cycle is set aside, not replayed${member.preserved.ref ? ` at ${member.preserved.ref}` : ''}${member.preserved.checkout ? `, in ${member.preserved.checkout}` : ''}: the new head is repaired only where it still fails`);
+    const ref = member.branch ? ` (at ${preservedRef(member.branch, member.preserved.head)} once the checkout is aligned)` : '';
+    risks.push(`repair commit ${member.preserved.head} of an earlier cycle is set aside, not replayed${member.preserved.checkout ? `, in ${member.preserved.checkout}` : ''}${ref}: the new head is repaired only where it still fails`);
   }
   if (member.adopted) risks.push(`head ${member.adopted.to} was taken up on request in place of ${member.adopted.from}; the evidence of the former head no longer counts`);
   if (member.refresh) {

@@ -23,6 +23,9 @@ const USAGE = `usage:
 
 const FULL_SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 
+/** Where `align` keeps the run's own repair commit `sha` of `branch`; the handoff names the same ref. */
+export const preservedRef = (branch, sha) => `refs/katana/preserved/${branch}/${sha.slice(0, 12)}`;
+
 class Refusal extends Error {
   constructor(status, reason, extra = {}) {
     super(reason);
@@ -150,7 +153,7 @@ function align({ checkout, branch, from, to, local, remote }) {
   if (!ours || !extra.every((sha) => ours.has(sha))) {
     throw new Refusal('unpushed', 'the checkout holds commits that are neither on the new head nor the run\'s recorded repair: it is left untouched', { head, extra });
   }
-  const ref = `refs/katana/preserved/${branch}/${local.slice(0, 12)}`;
+  const ref = preservedRef(branch, local);
   git(checkout, ['update-ref', ref, local]);
   // The branch moves to the new head; the saved repair stays reachable at `ref` and is never replayed.
   git(checkout, ['reset', '--keep', '--quiet', to]);

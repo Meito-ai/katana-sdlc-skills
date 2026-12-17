@@ -532,6 +532,13 @@ describe('a fresh run carries over the earlier run\'s unfinished work', () => {
     assert.deepEqual(fresh.json.adopted, [{ url: SHOP, from: SHOP_HEAD, to: OUTSIDE, preserved: { head: SHOP_FIX, checkout: '/work/shop', cycle: 1 }, dependents: [CART] }]);
   });
 
+  test('the handoff names where an aligned checkout keeps the repair set aside', (t) => {
+    const run = pausedByOutsidePush(t);
+    monitor('handoff', run, { now: at(5.5) });
+    monitor('start', run, { now: at(8), session: 's2', input: request({ [SHOP]: OUTSIDE }), args: ['--origin', 'explicit'] });
+    const report = monitor('handoff', run, { now: at(9), session: 's2' }).json;
+    assert.ok(member(report, SHOP).risks.some((risk) => risk.includes(`refs/katana/preserved/feat-latency/${SHOP_FIX.slice(0, 12)}`)));
+  });
 });
 
 describe('verifying and adopting heads keep the run safe', () => {
