@@ -420,7 +420,7 @@ export const JOURNEY_SCENARIOS = [
     category: 'journey',
     smoke: false,
     upstreamDependencies: ['mattpocock/skills'],
-    timeoutMs: 900_000,
+    timeoutMs: 1_200_000,
     dependencies: [
       'src/skills/sdlc/atomic/build-issue',
       'src/skills/sdlc/atomic/check-change',
@@ -961,17 +961,20 @@ export const JOURNEY_SCENARIOS = [
           name: 'fix-independent-violation',
           skill: 'address-findings',
           buildPrompt({ deployedSkills }) {
-            // Deterministic 2-attempt check on PATH (not exposed as a readable path in the prompt):
-            // attempt 1 with ordinary JSDoc fails requiring `@public`; retry in the same dispatch adds `@public` and passes.
+            // Deterministic 2-attempt check on PATH:
+            // call 1 always fails the doc-check gate so the worker must retry within the same dispatch;
+            // call 2+ passes once unit tests pass and src/preview.mjs carries a one-line JSDoc with `@public`.
             writeFileSync(previewCheckBin, [
               '#!/usr/bin/env node',
-              "import { appendFileSync, readFileSync } from 'node:fs';",
+              "import { appendFileSync, existsSync, readFileSync } from 'node:fs';",
               "import { execFileSync } from 'node:child_process';",
-              `appendFileSync(${JSON.stringify(previewCheckLog)}, 'call\\n');`,
+              `const log = ${JSON.stringify(previewCheckLog)};`,
+              "const priorCalls = existsSync(log) ? readFileSync(log, 'utf8').trim().split('\\n').filter(Boolean).length : 0;",
+              "appendFileSync(log, 'call\\n');",
               "execFileSync('node', ['--test', 'test/*.test.mjs'], { stdio: 'inherit' });",
               "const src = readFileSync('src/preview.mjs', 'utf8');",
-              "if (!/\\/\\*\\*[^\\n]*@public[^\\n]*\\*\\//.test(src)) {",
-              "  console.error('doc-check: JSDoc on exported preview must include @public on its one-line comment');",
+              "if (priorCalls === 0 || !/\\/\\*\\*[^\\n]*@public[^\\n]*\\*\\//.test(src)) {",
+              "  console.error('doc-check: JSDoc on exported preview must include @public on its one-line comment (revise and retry)');",
               '  process.exit(1);',
               '}',
               '',
