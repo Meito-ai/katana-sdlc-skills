@@ -506,6 +506,25 @@ describe('a recorded outcome settles the write it belongs to', () => {
 });
 
 describe('a fresh run carries over the earlier run\'s unfinished work', () => {
+  test('a push found not landed leaves its commit on record as the repair kept local', (t) => {
+    const run = inFlight(t);
+    const fresh = monitor('start', run, { now: at(40), session: 's2', input: request({ [SHOP]: SHOP_HEAD }), args: ['--origin', 'explicit'] });
+    assert.deepEqual(member(fresh.json, SHOP).localRepair, { head: SHOP_FIX, checkout: '/work/shop', cycle: 1 });
+    const report = monitor('handoff', run, { now: at(41), session: 's2' }).json;
+    assert.ok(member(report, SHOP).risks.some((risk) => risk.includes(SHOP_FIX)), 'the handoff names it');
+  });
+
+  test('a repair kept local at an unchanged head stays on record', (t) => {
+    const run = started(t);
+    observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', findings: [finding] }]);
+    monitor('reserve-cycle', run, { now: at(3), args: ['--reason', 'F1', '--url', SHOP] });
+    monitor('record-write', run, { now: at(4), args: ['--url', SHOP, '--outcome', 'withheld', '--head', SHOP_FIX, '--reason', 'gate: lint fails'] });
+    assert.equal(monitor('close-cycle', run, { now: at(4.2), args: ['--outcome', 'kept-local', '--reason', 'gate failed'] }).code, 0);
+    monitor('handoff', run, { now: at(5) });
+    const fresh = monitor('start', run, { now: at(40), session: 's2', input: request({ [SHOP]: SHOP_HEAD }), args: ['--origin', 'explicit'] });
+    assert.deepEqual(member(fresh.json, SHOP).localRepair, { head: SHOP_FIX, checkout: '/work/shop', cycle: 1 });
+  });
+
 });
 
 describe('verifying and adopting heads keep the run safe', () => {

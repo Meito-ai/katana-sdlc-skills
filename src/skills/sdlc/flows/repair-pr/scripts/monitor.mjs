@@ -552,6 +552,8 @@ function carryOver(record, previous, prior, now) {
       continue;
     }
     if (write) reconciled.push({ url: member.url, run: previous.number, cycle: write.cycle, outcome: write.from === head ? 'not-landed' : 'unexplained', head });
+    // A repair the run before kept local, or the commit of its push that did not land, stays on record.
+    member.localRepair = before.localRepair ?? (write?.from === head ? { head: write.to, checkout: before.checkout, cycle: write.cycle } : null);
     if (before.pendingVerification && before.expected === head) {
       // Still owed from the run before: the same head, the same verification.
       Object.assign(member, { verified: before.verified ?? null, adopted: before.adopted ?? null, preserved: before.preserved ?? null });
@@ -564,7 +566,6 @@ function carryOver(record, previous, prior, now) {
       member.preserved = before.preserved ?? null;
       continue;
     }
-    member.localRepair = before.localRepair ?? null;
     member.preserved = before.preserved ?? null;
     member.verified = before.verified ?? null;
     member.expected = before.expected ?? head;
@@ -1011,8 +1012,11 @@ function reconcileWrite(record, member, row, now, reconciled) {
     Object.assign(member, { observed: row.head, observedAt: row.observedAt ?? iso(now), observedState: row.state ?? null });
     return true;
   }
-  if (row.head === write.from) settle('not-landed', `not landed: the host still holds ${write.from}`);
-  else reconciled.push({ url: member.url, cycle: write.cycle, outcome: 'unexplained', head: row.head });
+  if (row.head === write.from) {
+    settle('not-landed', `not landed: the host still holds ${write.from}`);
+    // Its commit is still local: a later cycle builds on it, and the handoff names it.
+    member.localRepair ??= { head: write.to, checkout: member.checkout, cycle: write.cycle };
+  } else reconciled.push({ url: member.url, cycle: write.cycle, outcome: 'unexplained', head: row.head });
   return false;
 }
 
