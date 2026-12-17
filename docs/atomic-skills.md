@@ -266,7 +266,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Credit** · Adapted from `to-tickets` in `mattpocock/skills` (MIT).
 
 ## [`build-issue`](../src/skills/sdlc/atomic/build-issue)
-<!-- stamp: a99abd855d34 -->
+<!-- stamp: e575e0c9fb7e -->
 
 - **Inputs** · Supply the approved **`issue`** and **`checks`** (required lint, typecheck, build and test commands, plus
   the single-file test command for development). Add `prd`, `design`, accepted `adrs` paths and `decisions`. An
@@ -551,7 +551,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Dependency** · Needs `review-change` for the ledger format.
 
 ## [`open-pr`](../src/skills/sdlc/atomic/open-pr)
-<!-- stamp: 9e55b4a84b4b -->
+<!-- stamp: 50087aef1cad -->
 
 - **Inputs** · Pass **`base`**, **`title`**, the last review **`ledger`** file and the final
   **`verification`** report file. Add `closing-reference`, a design or trivial-change

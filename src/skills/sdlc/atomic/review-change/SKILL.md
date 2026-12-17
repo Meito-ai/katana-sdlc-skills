@@ -76,7 +76,8 @@ Ends with exactly one result on the last line of the reply.
    `blocked: missing <input>`.
 2. `output` or `coverage` matches an input file path: `blocked: output overwrites <input>`.
    If both output paths match, end `blocked: output overwrites coverage`.
-3. Harness cannot launch sub-agents: `blocked: needs sub-agents` (never review in-context).
+3. Harness cannot launch any sub-agent: `blocked: needs sub-agents` (never review in-context). A cap on
+   how many run at once is not a block: launch them in batches (step 3).
 4. `git status --porcelain` shows anything outside passed paths/directories: `blocked: uncommitted changes`.
 5. `git rev-parse <base>` fails or `git diff <base>...HEAD` is empty: `blocked: no changes`.
 6. If `since` is passed: run the two checks in [re-review.md](re-review.md) (`since is not in history`,
@@ -94,7 +95,8 @@ changed files. If neither `issue` nor `prd` was passed, skip the Spec reviewer a
 
 ### 3. Review
 
-Launch one foreground, fresh-context sub-agent per active axis in parallel. Give each only: the diff
+Launch one foreground, fresh-context sub-agent per active axis, in parallel up to the harness's limit
+on concurrent sub-agents and in batches beyond it; the same holds for validators. Give each only: the diff
 command, its axis inputs below, the verbatim rule, and `<skill-dir>/reviewers.md` with its axis heading
 (see [reviewers.md](reviewers.md)). Omit implementer reasoning, commit-message claims, and other axes.
 
