@@ -552,18 +552,65 @@ describe('verifying and adopting heads keep the run safe', () => {
     assert.equal(member(passed.json, SHOP).pendingVerification, null);
   });
 
-  test('a dependent pushed during its cycle is still verified with the sibling taken up meanwhile', (t) => {
+  /** A linked run whose cycle 1 repairs the cart while the shop is taken up at OUTSIDE at minute 4. */
+  function siblingTakenUpDuringCycle(t, { clearBefore = false } = {}) {
     const run = started(t, linked);
     observe(run, 2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'clean' }, { url: CART, head: CART_HEAD, verdict: 'repair', findings: [finding] }]);
     assert.equal(monitor('reserve-cycle', run, { now: at(3), args: ['--reason', 'F1', '--url', CART] }).code, 0);
+    if (clearBefore) {
+      observe(run, 3.2, [{ url: SHOP, head: SHOP_HEAD, verdict: 'clean' }, { url: CART, head: CART_HEAD, verdict: 'repair', findings: [finding] }]);
+      assert.equal(monitor('check-write', run, { now: at(3.3), args: ['--url', CART, '--head', CART_FIX] }).code, 0);
+    }
     const taken = monitor('start', run, { now: at(4), input: request({ [SHOP]: OUTSIDE, [CART]: CART_HEAD }), args: ['--origin', 'explicit'] });
     assert.deepEqual(taken.json.adopted.map((entry) => entry.dependents), [[CART]]);
+    return run;
+  }
+
+  test('a dependent owing verification with a sibling taken up during its cycle is not pushed; the next cycle\'s gate verifies it with that head', (t) => {
+    const run = siblingTakenUpDuringCycle(t);
     observe(run, 5, [{ url: SHOP, head: OUTSIDE, verdict: 'clean' }, { url: CART, head: CART_HEAD, verdict: 'repair', findings: [finding] }]);
-    assert.equal(monitor('check-write', run, { now: at(5.1), args: ['--url', CART, '--head', CART_FIX] }).code, 0);
-    const pushed = monitor('record-write', run, { now: at(5.3), args: ['--url', CART, '--outcome', 'pushed', '--head', CART_FIX] });
-    assert.ok(member(pushed.json, CART).pendingVerification, 'its push was verified before the sibling was taken up');
+    const refused = monitor('check-write', run, { now: at(5.1), args: ['--url', CART, '--head', CART_FIX] });
+    assert.equal(refused.code, 1, 'its gate may have verified it with the sibling\'s former head');
+    assert.equal(refused.json.status, 'withheld');
+    assert.match(refused.json.reason, /owes a verification/);
+    assert.equal(pushes(refused.json).find((write) => write.url === CART).state, 'intended', 'nothing was cleared');
+    monitor('record-write', run, { now: at(5.2), args: ['--url', CART, '--outcome', 'withheld', '--head', CART_FIX, '--reason', refused.json.reason] });
+    assert.equal(monitor('close-cycle', run, { now: at(5.3), args: ['--outcome', 'kept-local', '--reason', 'owes a verification'] }).code, 0);
+
+    const again = observe(run, 6, [{ url: SHOP, head: OUTSIDE, verdict: 'clean' }, { url: CART, head: CART_HEAD, verdict: 'repair', findings: [finding] }]);
+    assert.ok(member(again, CART).pendingVerification, 'still owed');
+    assert.equal(monitor('reserve-cycle', run, { now: at(6.5), args: ['--reason', 'F1', '--url', CART] }).code, 0);
+    observe(run, 7, [{ url: SHOP, head: OUTSIDE, verdict: 'clean' }, { url: CART, head: CART_HEAD, verdict: 'repair', findings: [finding] }]);
+    const cleared = monitor('check-write', run, { now: at(7.1), args: ['--url', CART, '--head', AGAIN] });
+    assert.equal(cleared.code, 0, JSON.stringify(cleared.json));
+    const pushed = monitor('record-write', run, { now: at(7.3), args: ['--url', CART, '--outcome', 'pushed', '--head', AGAIN] });
+    assert.equal(member(pushed.json, CART).pendingVerification, null, 'a cycle reserved after the take-up verified it with the sibling\'s new head');
+  });
+
+  test('a push cleared before a sibling was taken up keeps the owed verification when observation finds it landed', (t) => {
+    const run = siblingTakenUpDuringCycle(t, { clearBefore: true });
+    const landed = observe(run, 5, [{ url: SHOP, head: OUTSIDE, verdict: 'clean' }, { url: CART, head: CART_FIX, verdict: 'pending' }]);
+    assert.deepEqual(landed.reconciled.map((entry) => entry.outcome), ['landed']);
+    assert.ok(member(landed, CART).pendingVerification, 'its gate ran before the sibling was taken up');
     monitor('close-cycle', run, { now: at(5.4), args: ['--outcome', 'pushed', '--reason', 'pushed'] });
     const both = observe(run, 6, [{ url: SHOP, head: OUTSIDE, verdict: 'clean' }, { url: CART, head: CART_FIX, verdict: 'clean' }]);
+    assert.deepEqual(both.next, { action: 'verify', urls: [SHOP, CART], waitSeconds: 0 });
+  });
+
+  test('a push recorded after a sibling was taken up keeps the owed verification', (t) => {
+    const run = siblingTakenUpDuringCycle(t, { clearBefore: true });
+    const pushed = monitor('record-write', run, { now: at(5.3), args: ['--url', CART, '--outcome', 'pushed', '--head', CART_FIX] });
+    assert.equal(pushed.code, 0, JSON.stringify(pushed.json));
+    assert.ok(member(pushed.json, CART).pendingVerification);
+  });
+
+  test('a fresh run keeps the verification a landed dependent owed with a sibling taken up during its cycle', (t) => {
+    const run = siblingTakenUpDuringCycle(t, { clearBefore: true });
+    assert.equal(monitor('status', run, { now: at(31) }).json.status, 'ended');
+    const fresh = monitor('start', run, { now: at(40), session: 's2', input: request({ [SHOP]: OUTSIDE, [CART]: CART_FIX }), args: ['--origin', 'explicit'] });
+    assert.deepEqual(fresh.json.reconciled, [{ url: CART, run: 1, cycle: 1, outcome: 'landed', head: CART_FIX }]);
+    assert.ok(member(fresh.json, CART).pendingVerification, 'the landed push was verified with the sibling\'s former head');
+    const both = observe(run, 41, [{ url: SHOP, head: OUTSIDE, verdict: 'clean' }, { url: CART, head: CART_FIX, verdict: 'clean' }], 's2');
     assert.deepEqual(both.next, { action: 'verify', urls: [SHOP, CART], waitSeconds: 0 });
   });
 

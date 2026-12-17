@@ -488,6 +488,19 @@ function needVerification(member, reason, now) {
 }
 
 /**
+ * The verification `member` owes that the gate of `cycle` cannot have covered: one owed since the cycle was
+ * reserved (a sibling taken up during it, so the gate may have verified with the sibling's former head).
+ * Every path keeps it: no push of that cycle is cleared and a landed one keeps it owed. Only a passing
+ * `record-verification`, or the push of a cycle reserved after it (its gate verifies with the heads the
+ * host holds then), settles it.
+ */
+function owedAfterGate(record, member, cycle) {
+  const owed = member.pendingVerification;
+  const reserved = Date.parse(record.cycles.entries[cycle - 1]?.at);
+  return owed && !(Date.parse(owed.since) < reserved) ? owed : null;
+}
+
+/**
  * Takes up `head` as the PR's new starting point on an explicit request: the evidence of the former head no
  * longer counts, the findings are assessed again, and a repair kept local is set aside, never replayed. The
  * run's own push still `pending` an outcome is superseded by that head: its commit is set aside the same
@@ -575,6 +588,8 @@ function carryOver(record, previous, prior, now) {
       const cycle = previous.cycles.entries[write.cycle - 1];
       Object.assign(member, { verified: head, evidence: [...new Set([...before.evidence, ...(cycle?.evidence ?? [])])] });
       member.refresh = { head, reason: `the push of cycle ${write.cycle} in run ${previous.number} landed, but its description refresh was not confirmed`, failed: null };
+      const owed = owedAfterGate(previous, before, write.cycle);
+      if (owed) needVerification(member, owed.reason, now);
       reconciled.push({ url: member.url, run: previous.number, cycle: write.cycle, outcome: 'landed', head });
       continue;
     }
@@ -725,7 +740,8 @@ function intendedWrite(record, url) {
  * Clears one remote write immediately before it: a push of the active cycle to a PR it still repairs, or the
  * description refresh a landed push still owes. Either needs the session to hold the run with time left, a
  * fresh observation that confirmed the PR open at the head it is expected at, and no earlier push to it
- * whose outcome is unknown: that one is settled by observing the host first. Records the commit the write
+ * whose outcome is unknown: that one is settled by observing the host first. A push also needs no
+ * verification its cycle's gate did not cover (`owedAfterGate`). Records the commit the write
  * leaves on the branch, so an interruption can be reconciled, and prints the head the host must still hold
  * and the deadline, for the guard of the write itself.
  */
@@ -754,6 +770,10 @@ function checkWrite(run, { session, now, url, head }) {
       const refusal = new Refusal('withheld', `write to ${url} withheld: the push of cycle ${unsettled.cycle} (${unsettled.from} to ${unsettled.to}) was cleared at ${unsettled.clearedAt ?? unsettled.recordedAt} and its outcome is unknown: observe the PR so the host settles it first`, summary(record, now));
       refusal.keep = true;
       throw refusal;
+    }
+    const owed = !refreshing && owedAfterGate(record, member, active);
+    if (owed) {
+      withhold(`it owes a verification (${owed.reason}) that repair cycle ${active}'s gate did not cover: record it withheld and close the cycle kept-local, so a later cycle's gate verifies it with the current heads`);
     }
     const seen = member.observedAt ? Date.parse(member.observedAt) : NaN;
     if (!Number.isFinite(seen) || now - seen > FRESH_MS) {
@@ -868,19 +888,16 @@ function recordWrite(run, { session, now, url, outcome, head, reason }) {
 
 /**
  * A push of a repair the gate verified landed: the pushed commit is the head to assess next, verified, and
- * what siblings rest on moves with it. A verification owed since `cycle` was reserved (a sibling taken up
- * during it) stays owed: the gate may have verified the push with the sibling's former head.
+ * what siblings rest on moves with it. A verification the gate did not cover stays owed at the new head.
  */
 function landPush(record, member, head, cycle) {
   for (const other of record.members) {
     for (const rest of other.dependsOn) if (rest.url === member.url && other.url !== member.url) rest.revision = head;
   }
-  const reserved = Date.parse(record.cycles.entries[cycle - 1]?.at ?? NaN);
-  const owed = member.pendingVerification;
-  const keep = owed && !owed.failed && Date.parse(owed.since) >= reserved ? owed : null;
+  const owed = owedAfterGate(record, member, cycle);
   Object.assign(member, {
     status: 'watching', verified: head, expected: head, verdict: null, findings: [], reason: null, need: null, restore: null,
-    declined: null, localRepair: null, pendingVerification: keep, refresh: null,
+    declined: null, localRepair: null, pendingVerification: owed ? { ...owed, failed: null } : null, refresh: null,
   });
   record.quiet = null;
 }
