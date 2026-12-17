@@ -36,13 +36,24 @@ function git(cwd, args, { allowFail = false } = {}) {
   if (result.status !== 0 && !allowFail) {
     throw new Refusal('failed', `git ${args.join(' ')} failed: ${(result.stderr || result.stdout).trim().split('\n')[0]}`);
   }
-  return { ok: result.status === 0, out: (result.stdout ?? '').trim(), err: (result.stderr ?? '').trim() };
+  return { ok: result.status === 0, raw: result.stdout ?? '', out: (result.stdout ?? '').trim(), err: (result.stderr ?? '').trim() };
 }
 
 const has = (cwd, sha) => git(cwd, ['cat-file', '-e', `${sha}^{commit}`], { allowFail: true }).ok;
 const isAncestor = (cwd, older, newer) => git(cwd, ['merge-base', '--is-ancestor', older, newer], { allowFail: true }).ok;
 const revList = (cwd, range) => git(cwd, ['rev-list', '--reverse', range]).out.split('\n').filter(Boolean);
-const dirtyPaths = (cwd) => git(cwd, ['status', '--porcelain', '--untracked-files=all']).out.split('\n').filter(Boolean).map((line) => line.slice(3));
+
+/** Each changed path in full: `-z` output, untrimmed, since a blank index column starts an entry with a space. */
+function dirtyPaths(cwd) {
+  const entries = git(cwd, ['status', '--porcelain', '-z', '--untracked-files=all']).raw.split('\0').filter(Boolean);
+  const paths = [];
+  for (let index = 0; index < entries.length; index += 1) {
+    paths.push(entries[index].slice(3));
+    // A rename or copy is followed by the path it came from.
+    if (/^[RC]/.test(entries[index])) index += 1;
+  }
+  return paths;
+}
 
 /** Fetches the PR branch (and base) so the new head is readable; a head the remote does not hold is a refusal. */
 function fetchHead(checkout, { remote, branch, base, to }) {

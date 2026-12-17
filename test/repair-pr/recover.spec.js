@@ -13,6 +13,7 @@ const CART = 'https://gitlab.example.test/acme/cart/-/merge_requests/5';
 const SHOP_HEAD = 'a'.repeat(40);
 const CART_HEAD = 'b'.repeat(40);
 const SHOP_FIX = 'c'.repeat(40);
+const CART_FIX = 'd'.repeat(40);
 const OUTSIDE = 'e'.repeat(40);
 const AGAIN = 'f'.repeat(40);
 const T0 = '2026-12-16T10:00:00.000Z';
@@ -446,6 +447,46 @@ describe('MEI-317 lost or untrusted state is rebuilt only on an explicit request
 });
 
 // ---------------------------------------------------------------------------------------------------------
+// Review regressions: what each write settles, carried state and adoption edges
+// ---------------------------------------------------------------------------------------------------------
+
+/** A run whose cycle-1 push landed and was reconciled, leaving its description refresh owed (session s2). */
+function refreshOwed(t) {
+  const run = inFlight(t);
+  monitor('start', run, { now: at(20), session: 's2', input: single, args: ['--origin', 'handoff'] });
+  observe(run, 20.2, [{ url: SHOP, head: SHOP_FIX, verdict: 'pending' }], 's2');
+  assert.equal(monitor('close-cycle', run, { now: at(20.3), session: 's2', args: ['--outcome', 'pushed', '--reason', 'landed'] }).code, 0);
+  return run;
+}
+
+const pushes = (json) => json.intendedWrites.filter((write) => write.kind !== 'refresh');
+
+describe('a recorded outcome settles the write it belongs to', () => {
+});
+
+describe('a fresh run carries over the earlier run\'s unfinished work', () => {
+});
+
+describe('verifying and adopting heads keep the run safe', () => {
+  const BILLING = 'https://github.com/acme/shop/pull/1';
+  const BILLING_HEAD = '1'.repeat(40);
+  const BILLING_MOVED = '2'.repeat(40);
+  const billingMember = { repo: 'acme/shop', url: BILLING, checkout: '/work/billing', base: 'main', branch: 'feat-billing', verified: BILLING_HEAD, evidence: [], restsOn: [] };
+  // An independent fourth PR keeps the run going while the other three are paused.
+  const WEB = 'https://github.com/acme/web/pull/7';
+  const WEB_HEAD = '3'.repeat(40);
+  const restingOnBoth = {
+    ...single,
+    members: [
+      billingMember, { ...shopMember, restsOn: [] },
+      { ...cartMember, restsOn: [{ url: BILLING, revision: BILLING_HEAD }, { url: SHOP, revision: SHOP_HEAD }] },
+      { repo: 'acme/web', url: WEB, verified: WEB_HEAD, evidence: [], restsOn: [] },
+    ],
+  };
+
+});
+
+// ---------------------------------------------------------------------------------------------------------
 // The checkout: what changed, and a safe place to continue (R25, R26)
 // ---------------------------------------------------------------------------------------------------------
 
@@ -560,6 +601,17 @@ describe('MEI-317 recover.mjs reads what changed and aligns a checkout only when
     assert.equal(refused.code, 1);
     assert.equal(refused.json.status, 'diverged');
     assert.equal(run(ours, 'rev-parse', 'HEAD'), verified);
+  });
+
+  test('a dirty checkout names each changed path in full, an unstaged edit included', (t) => {
+    const { ours, theirs } = repos(t);
+    const pushed = commit(theirs, 'notes.md', 'why\n', 'docs: explain rounding', CONTRIBUTOR);
+    run(theirs, 'push', '-q', 'origin', 'feat-latency');
+    writeFileSync(join(ours, 'cart.js'), 'edited\n');
+    writeFileSync(join(ours, 'zeta.txt'), 'new\n');
+    const dirty = recover('align', '--checkout', ours, '--branch', 'feat-latency', '--to', pushed);
+    assert.equal(dirty.json.status, 'dirty');
+    assert.deepEqual(dirty.json.paths, ['cart.js', 'zeta.txt']);
   });
 
   test('a head the remote does not hold is reported as unreadable, with what restores it', (t) => {
