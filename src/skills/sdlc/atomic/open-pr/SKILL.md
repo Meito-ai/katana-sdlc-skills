@@ -61,7 +61,7 @@ A missing or unreadable required input ends the run as `blocked: missing <input>
 - **`output`** (required): the path the description is written to, as sent.
 
 Writes its ports only on `done`, overwriting any file there, and no other file. It also writes `output`
-when it ends `blocked` after step 1, so the caller can hand the description back to paste.
+when it ends `blocked` after step 1, for the caller to paste; a step-1 block writes nothing.
 
 ## Results
 
@@ -70,7 +70,7 @@ Ends with exactly one result, as the last line of its reply.
 - `done`: `done: <PR or merge request url>`, or `done: <output>` when `describe-only` is `yes`.
 - `decision needed`: none. Every part of the description comes from an input.
 - `blocked`: `blocked: <reason>`:
-  - `blocked: no PR on <host>`: `origin` is neither on GitHub nor on GitLab. The description is at
+  - `blocked: no PR on <host>`: `origin` is on neither GitHub nor GitLab. The description is at
     `output`.
   - `blocked: missing gh`, `blocked: missing glab` or, on GitHub, `blocked: missing visual-pr`: a
     tool the code host needs is not installed, and `describe-only` is not `yes`. Nothing was pushed.
