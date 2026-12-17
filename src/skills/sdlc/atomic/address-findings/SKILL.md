@@ -94,9 +94,9 @@ unfinished IDs keeping the worktree intact, and continue at step 4.
 
 ### 3. Address
 
-Group unfinished IDs by violated rule and underlying cause in this repo, using the evidence, prior
-attempts and any reassessment. Inspect related paths in the reviewed change for variants. Keep
-independent causes in separate groups and give each ID exactly one outcome.
+Group unfinished IDs by shared violated rule (even when technical causes differ across variants) in
+this repo, using the evidence, prior attempts and any reassessment. Inspect related paths in the
+reviewed change for variants. Keep unrelated rules in separate groups and give each ID one outcome.
 
 1. **Unsettled choice: decide it.** When `Decision needed: yes` and `decisions` settles this
    finding's question, apply that answer as a fix or answer below and cite it in the reason, an
