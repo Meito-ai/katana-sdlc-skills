@@ -284,10 +284,13 @@ for the work item. Observation uses no cycle. Pass `--now` to drive its clock fr
   an assessment taken after that window. A due or active repair holds that window back.
 - `reserve-cycle` takes one of the three cycles for a coordinated attempt across the PRs it names,
   before any edit, a conflict repair included. `decline` blocks a PR whose failure the change did not
-  cause, without a cycle. `check-write --head <sha>` clears one write right before it and records the
+  cause, without a cycle, keeping its reason, `--need` and `--restore` until the head moves; with
+  `--unverifiable` (an unreadable head, or a checkout `align` refused) it also holds back a verification
+  the head owes. `check-write --head <sha>` clears one write right before it and records the
   commit it leaves: the session holds the run, time is left, the PR is still in the active cycle (or
   owes a refresh), was observed open at its expected head within the last minute, and has no earlier
-  push of unknown outcome. It prints the head and deadline the write's own guard (`open-pr`'s) must
+  push of unknown outcome; a push also needs the PR to owe no verification its cycle's gate did not
+  cover. It prints the head and deadline the write's own guard (`open-pr`'s) must
   confirm on the host. `record-write` keeps what each write came to (`pushed`, `refreshed`, `withheld`,
   `failed` or `uncertain`), even after a merge or the deadline; a push makes the pushed commit the head to assess next and moves what linked PRs rest
   on. `close-cycle` ends the cycle as `pushed`, `kept-local` (another cycle may try) or `stopped`.

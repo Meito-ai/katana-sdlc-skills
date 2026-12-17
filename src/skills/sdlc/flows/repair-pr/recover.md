@@ -39,17 +39,17 @@ remaining cycles and one writer), or in a fresh bounded run once it has ended. F
    It fetches the PR branch and base (remote-tracking refs only) and prints the `ancestry` (`same`,
    `descendant`, `behind` or `diverged` with the `dropped` commits, or `unknown`), the contributor
    `commits` with authors, the changed `files` and the checkout's state; report them. On `unavailable`
-   or `failed`, run `monitor.mjs decline` for that PR with its `--reason`, `--need` and `--restore`.
-2. **Leave the saved patch.** The local repair the run kept is never replayed onto the new head: the
-   defect is assessed again at the new head, and a repair cycle repairs only what still fails. When the
-   contributor fixed it, nothing is repaired.
+   or `failed`, run `monitor.mjs decline` for that PR `--unverifiable` with its `--reason`, adding `--need`
+   and `--restore` only when printed.
+2. **Leave the saved patch.** The run's kept local repair is never replayed onto the new head: a repair
+   cycle repairs only what still fails there, so a contributor's fix needs nothing.
 3. **Align the checkout**, only before a repair cycle needs it:
    `node <skill-dir>/scripts/recover.mjs align --checkout <checkout> --branch <headRef> --to <to> --from <from>`,
    adding `--local <preserved head>` when `preserved` names one. `fast-forwarded` and `at-head` continue.
    `aligned` keeps the run's own repair under the printed `preserved.ref` and moves the checkout to the
    new head with the contributor's commits intact: name that ref in the report. Every refusal leaves
-   the branch and the checkout untouched: a repair then declines with its `status`, `reason` and any
-   `paths`, per [scope.md](scope.md).
+   the branch and the checkout untouched: decline the PR `--unverifiable` with its `status`, `reason` and
+   any `paths`, and `--need` and `--restore` when printed, per [scope.md](scope.md).
 4. **Verify** before any success or push: the PR, and each dependent, is verified independently at the
    new head (the helper's `verify`, below). No result of the former head counts for the new one.
 

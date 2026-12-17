@@ -326,7 +326,7 @@ describe('MEI-317 an outside push pauses, and following the printed command take
     monitor('start', run, { now: at(8), input: request({ [SHOP]: OUTSIDE }), args: ['--origin', 'explicit'] });
     const declined = monitor('decline', run, {
       now: at(8.5),
-      args: ['--url', SHOP, '--reason', '/work/shop is not a git checkout', '--need', 'a local checkout of the PR\'s repository', '--restore', 'clone the repository or name its checkout'],
+      args: ['--url', SHOP, '--reason', '/work/shop is not a git checkout', '--need', 'a local checkout of the PR\'s repository', '--restore', 'clone the repository or name its checkout', '--unverifiable'],
     });
     assert.equal(declined.code, 0, JSON.stringify(declined.json));
     assert.notEqual(declined.json.next.action, 'verify', 'a declined head is not verified');
@@ -369,6 +369,100 @@ describe('MEI-317 an outside push pauses, and following the printed command take
     assert.match(shop.next.blocker, /AC2 fails/);
     assert.match(shop.next.remedy, /push/);
     assert.equal(shop.next.command, `/repair-pr ${SHOP}`);
+  });
+});
+
+describe('a decline keeps why it holds a PR back until the head moves', () => {
+  const unreadable = '/work/shop is not a git checkout';
+  const access = 'a local checkout of the PR\'s repository';
+  const restore = 'clone the repository or name its checkout';
+
+  /** An independent pair whose SHOP head moved and was taken up on request, owing a verification. */
+  function takenUp(t) {
+    const run = pausedByOutsidePush(t, independent);
+    const fresh = monitor('start', run, { now: at(8), input: request({ [SHOP]: OUTSIDE }), args: ['--origin', 'explicit'] });
+    assert.equal(fresh.code, 0, JSON.stringify(fresh.json));
+    return run;
+  }
+  const decline = (run, minute, args) => {
+    const result = monitor('decline', run, { now: at(minute), args: ['--url', SHOP, ...args] });
+    assert.equal(result.code, 0, result.stderr || JSON.stringify(result.json));
+    return result.json;
+  };
+  const cart = { url: CART, head: CART_HEAD, verdict: 'clean' };
+
+  test('an align refusal declined with what it needs keeps that need and its remedy into the handoff', (t) => {
+    const run = takenUp(t);
+    observe(run, 9, [{ url: SHOP, head: OUTSIDE, verdict: 'repair', findings: [finding] }, cart]);
+    decline(run, 9.5, ['--reason', unreadable, '--need', access, '--restore', restore, '--unverifiable']);
+    observe(run, 10, [{ url: SHOP, head: OUTSIDE, verdict: 'repair', findings: [finding] }, cart]);
+    const shop = member(monitor('handoff', run, { now: at(10.5) }).json, SHOP);
+    assert.match(shop.next.blocker, new RegExp(`^${unreadable}: needs ${access}`));
+    assert.equal(shop.next.remedy, restore);
+    const align = section(read('recover.md'), 'A moved head, taken up on request');
+    assert.match(align, /Every refusal leaves the branch and the checkout untouched: [^.]*decline[^.]*`--unverifiable`[^.]*`--need` and `--restore` when printed/);
+  });
+
+  test('a decline keeps its need and remedy through later repair and unavailable observations at the same head', (t) => {
+    const run = takenUp(t);
+    decline(run, 8.5, ['--reason', unreadable, '--need', access, '--restore', restore, '--unverifiable']);
+    observe(run, 9, [{ url: SHOP, head: OUTSIDE, verdict: 'repair', findings: [finding] }, cart]);
+    observe(run, 10, [{ url: SHOP, head: OUTSIDE, verdict: 'unavailable', reason: 'checks cannot be read', need: 'a host token', restore: 'sign in again' }, cart]);
+    const status = monitor('status', run, { now: at(10.2) }).json;
+    assert.deepEqual(member(status, SHOP).declined, { head: OUTSIDE, reason: unreadable, need: access, restore, holdsVerification: true });
+    const shop = member(monitor('handoff', run, { now: at(10.5) }).json, SHOP);
+    assert.equal(shop.next.blocker, `${unreadable}: needs ${access}`);
+    assert.equal(shop.next.remedy, restore);
+  });
+
+  test('a decline with only a reason, then a clean observation, is handed off with the decline as its blocker', (t) => {
+    const run = takenUp(t);
+    decline(run, 8.5, ['--reason', 'git fetch origin failed: timed out', '--unverifiable']);
+    observe(run, 9, [{ url: SHOP, head: OUTSIDE, verdict: 'clean' }, cart]);
+    const shop = member(monitor('handoff', run, { now: at(9.5) }).json, SHOP);
+    assert.equal(shop.next.blocker, 'git fetch origin failed: timed out');
+  });
+
+  test('an inspect failure declined without a need still names a remedy, and the flow passes need and restore only when printed', (t) => {
+    const run = takenUp(t);
+    decline(run, 8.5, ['--reason', 'git fetch origin failed: timed out', '--unverifiable']);
+    observe(run, 9, [{ url: SHOP, head: OUTSIDE, verdict: 'pending' }, cart]);
+    const shop = member(monitor('handoff', run, { now: at(9.5) }).json, SHOP);
+    assert.doesNotMatch(shop.next.blocker, /needs/);
+    assert.ok(shop.next.remedy && shop.next.remedy !== 'null', JSON.stringify(shop.next));
+    const inspect = section(read('recover.md'), 'A moved head, taken up on request');
+    assert.match(inspect, /On `unavailable` or `failed`, run `monitor\.mjs decline` [^.]*`--unverifiable`[^.]*`--reason`, adding `--need` and `--restore` only when printed/);
+  });
+
+  test('a head declined for a cause outside the change is still verified once it is observed clean', (t) => {
+    const run = takenUp(t);
+    observe(run, 9, [{ url: SHOP, head: OUTSIDE, verdict: 'repair', findings: [finding] }, cart]);
+    decline(run, 9.5, ['--reason', 'external: flaky runner']);
+    const clean = observe(run, 10, [{ url: SHOP, head: OUTSIDE, verdict: 'clean' }, cart]);
+    assert.equal(member(clean, SHOP).status, 'watching');
+    assert.deepEqual(clean.next, { action: 'verify', urls: [SHOP], waitSeconds: 0 });
+  });
+
+  test('a head declined as unverifiable stays blocked until it moves, and the moved head is verified', (t) => {
+    const run = takenUp(t);
+    const declined = decline(run, 8.5, ['--reason', unreadable, '--unverifiable']);
+    assert.equal(member(declined, SHOP).declined.holdsVerification, true);
+    for (const [minute, verdict] of [[9, 'clean'], [9.5, 'pending'], [10, 'clean']]) {
+      const later = observe(run, minute, [{ url: SHOP, head: OUTSIDE, verdict }, cart]);
+      assert.equal(member(later, SHOP).status, 'blocked', `${verdict} at minute ${minute}`);
+      assert.notEqual(later.next.action, 'verify');
+    }
+    const moved = observe(run, 10.5, [{ url: SHOP, head: AGAIN, verdict: 'stopped', reason: 'head moved' }, cart]);
+    assert.equal(member(moved, SHOP).status, 'paused');
+    const takenAgain = monitor('start', run, { now: at(11), input: request({ [SHOP]: AGAIN }), args: ['--origin', 'explicit'] });
+    assert.equal(member(takenAgain.json, SHOP).declined, null, 'the decline belonged to the former head');
+    const clean = observe(run, 11.5, [{ url: SHOP, head: AGAIN, verdict: 'clean' }, cart]);
+    assert.deepEqual(clean.next, { action: 'verify', urls: [SHOP], waitSeconds: 0 });
+  });
+
+  test('the orchestration guide names every condition check-write clears a write on', () => {
+    const guide = readFileSync(new URL('../../docs/orchestration.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+    assert.match(guide, /`check-write --head <sha>` clears one write[^]*?no earlier push of unknown outcome[^.]*verification its cycle's gate did not cover/);
   });
 });
 
@@ -936,7 +1030,7 @@ describe('MEI-317 the flow follows the recovery the helper records', () => {
 
   test('recovery names every inspect result, declines an unreadable head and states the limit of writer detection', () => {
     for (const ancestry of ['`same`', '`descendant`', '`behind`', '`diverged`', '`unknown`']) assert.ok(recovery.includes(ancestry), ancestry);
-    assert.match(recovery, /`unavailable` [^.]*`failed`, run `monitor\.mjs decline` for that PR with its `--reason`, `--need` and `--restore`/);
+    assert.match(recovery, /`unavailable` [^.]*`failed`, run `monitor\.mjs decline` for that PR `--unverifiable` with its `--reason`/);
     assert.match(recovery, /Every refusal leaves the branch and the checkout untouched/);
     assert.match(recovery, /another clone is caught by each write's expected-head guard/);
   });

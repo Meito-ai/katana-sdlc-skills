@@ -39,7 +39,7 @@ const USAGE = `usage:
   monitor.mjs record-write <run> --session <id> --url <url> --outcome pushed|refreshed|withheld|failed|uncertain [--head <sha>] [--reason <text>] [--now <ISO>]
   monitor.mjs record-verification <run> --session <id> (--url <url> --head <sha>)... --outcome pass|fail --reason <text> [--evidence <path>]... [--now <ISO>]
   monitor.mjs close-cycle <run> --session <id> --outcome pushed|kept-local|stopped --reason <text> [--evidence <path>]... [--now <ISO>]
-  monitor.mjs decline <run> --session <id> --url <url> --reason <text> [--need <text>] [--restore <text>] [--now <ISO>]
+  monitor.mjs decline <run> --session <id> --url <url> --reason <text> [--need <text>] [--restore <text>] [--unverifiable] [--now <ISO>]
   monitor.mjs status <run> [--session <id>] [--now <ISO>]
   monitor.mjs handoff <run> [--session <id>] [--now <ISO>]`;
 
@@ -176,8 +176,15 @@ const latest = (run) => {
 
 const watching = (record) => record.members.filter((member) => member.status === 'watching');
 
+/**
+ * The decline that holds `member` at its current head, or null: `{head, reason, need, restore,
+ * holdsVerification}`. Only `decline` and a stopped cycle write it, and only a move of the head (taking it
+ * up, a push, a landed reconcile) clears it, so observation never rewrites why the PR is declined.
+ */
+const declinedAt = (member) => (member.declined?.head === member.expected ? member.declined : null);
+
 /** A blocked PR whose findings this run may still repair: a repair verdict nobody declined at its head. */
-const repairable = (member) => member.status === 'blocked' && member.verdict === 'repair' && member.declined?.head !== member.expected;
+const repairable = (member) => member.status === 'blocked' && member.verdict === 'repair' && !declinedAt(member);
 
 /** The PRs the next repair cycle takes up, when the budget allows one. */
 function dueRepairs(record) {
@@ -727,8 +734,8 @@ function reserveCycle(run, { session, now, reason, urls }) {
     const members = urls.map((url) => {
       const member = record.members.find((candidate) => candidate.url === url);
       if (!member) throw new Refusal('malformed', `${url} is not a member of run ${record.number}`);
-      if (!['watching', 'blocked'].includes(member.status) || member.declined?.head === member.expected) {
-        const why = member.declined?.head === member.expected ? `declined: ${member.declined.reason}` : `${member.status}${member.reason ? `: ${member.reason}` : ''}`;
+      if (!['watching', 'blocked'].includes(member.status) || declinedAt(member)) {
+        const why = declinedAt(member) ? `declined: ${member.declined.reason}` : `${member.status}${member.reason ? `: ${member.reason}` : ''}`;
         throw new Refusal('not-repairable', `${url} cannot be repaired in this run (${why})`, summary(record, now));
       }
       return member;
@@ -937,7 +944,7 @@ function finishCycle(record, now, { outcome, reason, evidence = [] }) {
     member.reason = `repair cycle ${active} ${outcome === 'stopped' ? 'stopped' : 'kept its repair local'}: ${reason}`;
     if (outcome === 'stopped') {
       member.status = 'blocked';
-      member.declined = { head: member.expected, reason };
+      member.declined = { head: member.expected, reason: member.reason, need: null, restore: null, holdsVerification: false };
     } else {
       member.status = 'watching';
     }
@@ -1012,9 +1019,11 @@ function closeCycle(run, { session, now, outcome, reason, evidence }) {
 
 /**
  * Declines a repair this run will not attempt (a cause outside the change, or one it cannot settle), with
- * the access or checkout it `need`s and how to `restore` it when a helper named them.
+ * the access or checkout it `need`s and how to `restore` it when a helper named them. An `unverifiable`
+ * head (unreadable, or unsafe to align) also holds back a verification it owes until it moves; any other
+ * decline lets that verification go on once the PR is observed clean.
  */
-function decline(run, { session, now, url, reason, need = null, restore = null }) {
+function decline(run, { session, now, url, reason, need, restore, unverifiable }) {
   if (!url || !reason) throw new Refusal('malformed', 'decline needs --url and --reason');
   return asWriter(run, session, now, (record) => {
     const member = record.members.find((candidate) => candidate.url === url);
@@ -1022,7 +1031,8 @@ function decline(run, { session, now, url, reason, need = null, restore = null }
     if (!['watching', 'blocked'].includes(member.status)) {
       throw new Refusal('not-repairable', `${url} is ${member.status}: close its cycle instead`, summary(record, now));
     }
-    Object.assign(member, { status: 'blocked', reason, need, restore, declined: { head: member.expected, reason } });
+    const declined = { head: member.expected, reason, need: need || null, restore: restore || null, holdsVerification: Boolean(unverifiable) };
+    Object.assign(member, { status: 'blocked', reason, declined });
     record.history.push({ at: iso(now), event: 'declined', url, reason });
     settle(record, now, new Map());
   });
@@ -1123,7 +1133,7 @@ function observe(run, { session, now }, rows) {
       member.handledFeedback = [...new Set([...member.handledFeedback, ...row.bots])];
       if (!repairing) {
         member.findings = row.verdict === 'repair' ? row.findings : [];
-        const declined = row.verdict === 'repair' && member.declined?.head === member.expected;
+        const declined = row.verdict === 'repair' && declinedAt(member);
         member.reason = declined ? `declined: ${member.declined.reason}` : row.reason ?? null;
       }
       if (row.state === 'merged') {
@@ -1143,9 +1153,9 @@ function observe(run, { session, now }, rows) {
       } else if (member.pendingVerification?.failed?.head === member.expected) {
         // Clean CI does not clear a verification that failed at this head.
         Object.assign(member, { status: 'blocked', reason: member.pendingVerification.failed.reason, need: null, restore: null });
-      } else if (member.pendingVerification && member.declined?.head === member.expected) {
-        // Nor a head declined before it could be verified (unreadable or unsafe to align): it waits for a move.
-        Object.assign(member, { status: 'blocked', reason: member.declined.reason });
+      } else if (member.pendingVerification && declinedAt(member)?.holdsVerification) {
+        // Nor a head declined as unverifiable (unreadable or unsafe to align): it waits for a move.
+        Object.assign(member, { status: 'blocked', reason: `declined: ${member.declined.reason}` });
       } else {
         Object.assign(member, { status: 'watching', need: null, restore: null });
       }
@@ -1351,8 +1361,22 @@ function memberReport(record, member) {
         },
       };
     case 'blocked': {
+      const declined = declinedAt(member);
+      if (declined) {
+        // Why it is declined comes from the decline itself, never from the latest verdict.
+        return {
+          ...base,
+          outcome: 'blocked',
+          next: {
+            final: null,
+            blocker: join(declined.need ? `${declined.reason}: needs ${declined.need}` : declined.reason, fixes),
+            remedy: declined.restore ?? 'a person settles what the blocker names (a cause outside the change, an ambiguous conflict or a repository rule), then authorize another bounded attempt',
+            command: retry(member.url),
+            findings,
+          },
+        };
+      }
       const access = member.need ? `${member.reason ?? 'the PR cannot be read'}: needs ${member.need}` : null;
-      const declined = member.declined?.head === member.expected;
       if (!access && member.pendingVerification?.failed?.head === member.expected) {
         return {
           ...base,
@@ -1372,9 +1396,7 @@ function memberReport(record, member) {
         next: {
           final: null,
           blocker: access ?? join(capNote, member.verdict ? `${member.verdict === 'repair' ? 'repair needed' : member.verdict}${why}` : member.reason, fixes),
-          remedy: member.restore ?? (declined
-            ? 'a person settles what the blocker names (a cause outside the change, an ambiguous conflict or a repository rule), then authorize another bounded attempt'
-            : capped ? 'authorize another bounded attempt' : 'make each correction listed on the head branch and push'),
+          remedy: member.restore ?? (capped ? 'authorize another bounded attempt' : 'make each correction listed on the head branch and push'),
           command: retry(member.url),
           findings,
         },
@@ -1572,7 +1594,7 @@ async function main() {
     allowPositionals: true,
     options: {
       now: { type: 'string' }, session: { type: 'string' }, origin: { type: 'string' }, url: { type: 'string', multiple: true },
-      reason: { type: 'string' }, need: { type: 'string' }, restore: { type: 'string' }, branch: { type: 'string' }, cwd: { type: 'string' }, outcome: { type: 'string' },
+      reason: { type: 'string' }, need: { type: 'string' }, restore: { type: 'string' }, unverifiable: { type: 'boolean' }, branch: { type: 'string' }, cwd: { type: 'string' }, outcome: { type: 'string' },
       evidence: { type: 'string', multiple: true }, head: { type: 'string', multiple: true },
     },
   });
@@ -1601,7 +1623,7 @@ async function main() {
     return recordVerification(run, { session, now, urls: options.url, heads: options.head, outcome: options.outcome, reason: options.reason, evidence: options.evidence });
   }
   if (command === 'close-cycle') return closeCycle(run, { session, now, outcome: options.outcome, reason: options.reason, evidence: options.evidence });
-  if (command === 'decline') return decline(run, { session, now, url: options.url?.[0], reason: options.reason, need: options.need, restore: options.restore });
+  if (command === 'decline') return decline(run, { session, now, url: options.url?.[0], reason: options.reason, need: options.need, restore: options.restore, unverifiable: options.unverifiable });
   if (command === 'status') return status(run, { session: options.session, now });
   if (command === 'handoff') return handoff(run, { session: options.session, now });
   throw new Error(USAGE);
