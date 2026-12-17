@@ -129,9 +129,9 @@ from the default branch, and only then delete the worktree, the local branch and
 dependencies:
   apm:
     - git: Meito-ai/katana-sdlc-skills/src/skills/sdlc/utilities/bare-clone-workflow
-      ref: "^0.20.0"
+      ref: "^0.21.0"
     - git: Meito-ai/katana-sdlc-skills/src/skills/sdlc/utilities/branch-shutdown
-      ref: "^0.20.0"
+      ref: "^0.21.0"
 ```
 
 ## Converting an existing clone

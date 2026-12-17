@@ -1,8 +1,0 @@
----
-"katana-sdlc-skills": minor
----
-
-- `repair-pr` now recovers safely after outside pushes and interrupted writes. Each push records the commit it means to leave before it starts. A push whose outcome was lost or uncertain is checked against the host before any other write: if it landed, it is recorded without pushing again and only the description refresh is left; if it did not, the cycle may retry it.
-- Following the printed `/repair-pr <URL>` after someone else pushed takes up their head with their commits intact. The run's own unpushed repair is set aside, never replayed onto the new head, and kept under `refs/katana/preserved/<branch>/` when the checkout is moved. The new head, and every linked PR verified with the old one, is verified and reviewed independently before success or another push. The evidence of the former head no longer counts. If the contributor already fixed the defect, nothing is repaired; if the head moves again, the PR pauses again.
-- A fresh explicit run carries over what the previous run verified at the same head, and verifies any head no earlier run here verified. A monitoring record that cannot be trusted is never used: an automatic handoff stops with the command that starts a fresh run, and an explicit request starts one beside it, reporting the earlier run incomplete with what is missing. Neither resets a budget automatically.
-- New `scripts/recover.mjs` reads the commits and files since the expected head, and moves a checkout to the new head only by a fast-forward or by setting the run's own repair aside. Local changes, someone else's unpushed commits and rewritten history leave the checkout untouched.

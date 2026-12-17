@@ -243,7 +243,7 @@ wiring, install `setup-katana-skills@katana` too and invoke `/setup-katana-skill
 doesn't deploy the published skills.
 
 ```bash
-apm install "Meito-ai/katana-sdlc-skills/src/skills/setup-katana-skills#v0.20.0" --target claude
+apm install "Meito-ai/katana-sdlc-skills/src/skills/setup-katana-skills#v0.21.0" --target claude
 ```
 
 Alternatively, add the dependency to `apm.yml` and run `apm install`.
@@ -253,7 +253,7 @@ targets: [agent-skills, claude]
 dependencies:
   apm:
     - git: Meito-ai/katana-sdlc-skills/src/skills/setup-katana-skills
-      ref: v0.20.0
+      ref: v0.21.0
 ```
 
 To use `/tech-design` alone, select it during setup or install it alongside `survey-area`,
