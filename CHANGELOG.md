@@ -1,5 +1,22 @@
 # katana-sdlc-skills
 
+## 0.21.1
+
+### Patch Changes
+
+- [#143](https://github.com/Meito-ai/katana-sdlc-skills/pull/143) - `implement-issue`, `repair-pr`, `setup-katana-skills` and `issue-tracker` now support optional, independent `in-progress` and `in-review` board transitions under `States:`:
+  
+  - `setup-katana-skills` offers `in-progress` and `in-review` independently during fresh setup and `/setup-katana-skills tracker` reconfiguration, so either move can be opted into or left to native automation.
+  - `implement-issue` moves eligible items to `in-progress` immediately before the first build (including across repositories), leaves the board state unchanged if work stops before publication, and moves to `in-review` once every expected PR (including any home map PR) is published, open and non-draft.
+  - `repair-pr` reconciles later observations as writer (such as a draft PR promoted to ready for review or a pending tracker write after an interrupted run) without consuming repair cycles.
+  - `issue-tracker` Move an item preserves non-workflow labels (including `ready-for-agent`), uses conditional writes where supported, and verifies moves by reading the item back to report observed conflicts. Existing configurations remain unchanged until you opt in.
+
+- [#145](https://github.com/Meito-ai/katana-sdlc-skills/pull/145) - `slice-spec`, `draft-slices` and `issue-tracker` now support pre-draft slice sizing, execution-order ticket publication, and an epic dependency diagram:
+  
+  - `slice-spec` recommends a ticket count and granularity (`fine`, `balanced` default, or `coarse`) after analysing the epic and asks once for an optional positive whole-number maximum (for new tickets only) and granularity before drafting, passing sizing preferences through `decisions` on every draft.
+  - `draft-slices` respects session-only granularity and optional max-new caps while guarding requirement coverage, one-session verifiability, and unchanged existing children; infeasible caps return the smallest feasible breakdown with a clear explanation, and invalid caps block before writing.
+  - `slice-spec` orders approved tickets by dependencies and descending WSJF (keeping unscored positions and ties in approved order), pauses before writing on cycles or unresolved blockers, prefixes new batch titles with `n/N ·`, places tickets in execution order within each column where supported (reporting the numbering fallback otherwise), reconciles existing children on partial reruns, and refreshes one `## Execution plan` Mermaid diagram in the epic body while preserving card, WSJF and `# Spec` sections.
+
 ## 0.21.0
 
 ### Minor Changes
