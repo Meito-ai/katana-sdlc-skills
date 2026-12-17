@@ -16,11 +16,13 @@ re-review inspect the affected contracts against the current SHAs and retry unav
 ## Coverage report
 
 Start with `Commit: <full SHA of reviewed HEAD>`. Follow with `## Spec`, `## Standards`,
-`## Correctness` and `## Security`. Under each, name what was examined and any gaps, or why
-the axis was skipped. Name things by what they are, not by category: the criteria by number
-(Spec), each standards file and the rules applied (Standards), the code paths and contracts
-(Correctness), and the entry points, inputs and trust boundaries (Security). Use `Gaps: none` where all applicable areas were examined. List each confirmed finding ID and its location (qualified by repo across repos),
-or state that there were no confirmed findings. Give every affected contract/counterpart a row under `## Cross-repo`.
+`## Correctness` and `## Security`. Under each, name what was examined, or why the axis was
+skipped. Name things by what they are, not by category: the criteria by number (Spec), each
+standards file and the rules applied (Standards), the code paths and contracts (Correctness), and
+the entry points, inputs and trust boundaries (Security). Every section then has its own `Gaps:`
+line naming what could not be examined, such as unrecorded mutation results, or `Gaps: none`. List
+each confirmed finding ID and its location (qualified by repo across repos), or state that there
+were no confirmed findings. Give every affected contract/counterpart a row under `## Cross-repo`.
 Use the full counterpart name and intended ref even if inaccessible, or identify what could not be
 resolved. Write `Cross-repo: none applicable` when the diff has no shared contract.
 
