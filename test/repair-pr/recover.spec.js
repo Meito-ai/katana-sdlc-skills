@@ -525,6 +525,13 @@ describe('a fresh run carries over the earlier run\'s unfinished work', () => {
     assert.deepEqual(member(fresh.json, SHOP).localRepair, { head: SHOP_FIX, checkout: '/work/shop', cycle: 1 });
   });
 
+  test('a fresh run lists the head it takes up under adopted, with the repair set aside and its dependents', (t) => {
+    const run = pausedByOutsidePush(t, linked);
+    monitor('handoff', run, { now: at(5.5) });
+    const fresh = monitor('start', run, { now: at(8), session: 's2', input: request({ [SHOP]: OUTSIDE, [CART]: CART_HEAD }), args: ['--origin', 'explicit'] });
+    assert.deepEqual(fresh.json.adopted, [{ url: SHOP, from: SHOP_HEAD, to: OUTSIDE, preserved: { head: SHOP_FIX, checkout: '/work/shop', cycle: 1 }, dependents: [CART] }]);
+  });
+
 });
 
 describe('verifying and adopting heads keep the run safe', () => {

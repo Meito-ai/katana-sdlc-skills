@@ -463,12 +463,14 @@ function start(run, { origin, session, now }, input) {
       record.prior = prior;
       record.previous = prior.run;
     }
-    const reconciled = origin === 'explicit' ? carryOver(record, same ? previous : null, prior, now) : [];
+    const { reconciled, adopted } = origin === 'explicit' ? carryOver(record, same ? previous : null, prior, now) : { reconciled: [], adopted: [] };
     claim(record, session, now);
     expireIfDue(record, now);
     writeRecord(run, record);
     pointMembers(run, record);
-    return summary(record, now, { role: 'writer', entry: 'fresh', session, ...(reconciled.length > 0 ? { reconciled } : {}) });
+    return summary(record, now, {
+      role: 'writer', entry: 'fresh', session, ...(reconciled.length > 0 ? { reconciled } : {}), ...(adopted.length > 0 ? { adopted } : {}),
+    });
   });
 }
 
@@ -533,6 +535,7 @@ function adoptHeads(record, members, now) {
  */
 function carryOver(record, previous, prior, now) {
   const reconciled = [];
+  const taken = [];
   for (const member of record.members) {
     if (!member.url) continue;
     const head = member.expected;
@@ -570,6 +573,7 @@ function carryOver(record, previous, prior, now) {
     member.verified = before.verified ?? null;
     member.expected = before.expected ?? head;
     adopt(member, head, `head moved from ${before.verified ?? before.expected} to ${head} after run ${previous.number}`, now);
+    taken.push(member);
   }
   // A result verified with a sibling at a revision the host no longer holds is verified again with it.
   for (const member of record.members) {
@@ -582,7 +586,16 @@ function carryOver(record, previous, prior, now) {
     if (moved) needVerification(member, `rests on ${moved.url} at ${moved.revision}, which moved to ${record.members.find((other) => other.url === moved.url).expected}`, now);
   }
   if (reconciled.length > 0) record.history.push({ at: iso(now), event: 'reconciled', writes: reconciled });
-  return reconciled;
+  // Listed as an active run's adoption is: the head taken up, the repair set aside, the PRs verified again with it.
+  const adopted = taken.map((member) => {
+    const dependents = record.members
+      .filter((other) => other !== member && other.pendingVerification
+        && previous.members.find((known) => known.url === other.url)?.dependsOn.some((rest) => rest.url === member.url))
+      .map((other) => other.url);
+    record.history.push({ at: iso(now), event: 'adopted', url: member.url, from: member.adopted.from, to: member.expected, dependents });
+    return { url: member.url, from: member.adopted.from, to: member.expected, preserved: member.preserved, dependents };
+  });
+  return { reconciled, adopted };
 }
 
 /** A repeated handoff adds the PRs published since; members already known keep their progress. */
