@@ -70,7 +70,10 @@ Read `<pack.path>/README.md` and the feature files needed for the criteria and `
    [Independent expectations](#3-independent-expectations). Add each case
    as a row named `Feature: <feature-id>/<case-id>` (with no AC ID) in the same `## Evidence` table,
    with `<selection reason> · <observed outcome> · \`<artifact>\` · commit <head>` in `Where` (or
-   `<selection reason> · <gap reason> · commit <head>` on `gap`). A shared artifact may support both
+   `<selection reason> · <gap reason> · commit <head>` on `gap`). The selection reason names what
+   selected the feature, by path or name: the touched file (`src/seed.mjs changed`), entry point,
+   dependency, changed expectation or widening; a category such as `shared seed changed` alone does
+   not say which. A shared artifact may support both
    a criterion row and a regression row when it demonstrates each assertion.
 4. **Teardown**: always stop only processes started by this run, remove only temporary data and
    profiles created by this run, and confirm every cited artifact remains readable outside the
@@ -87,11 +90,12 @@ never authorize. For each affected case:
 - **Unchanged, or a change with `requiresAuthorization: false`**: verify HEAD's case.
 - **Authorized**: verify HEAD's expectation and cite the source in `Where`
   (`expectation changed, authorized by <AC or R id, or decision>`).
-- **Not authorized**: verify the base expectation (`change.base`), driving it with HEAD's steps
+- **Not authorized**, including when a source only concerns the same area ("tidy the responses")
+  without naming this change: verify the base expectation (`change.base`), driving it with HEAD's steps
   where they still reach the case, else the base steps. Record `fail` when the product violates
   it, and write `base expectation retained: <kind> not authorized` in `Where`.
-- **Undetermined** (a source relates but does not clearly allow it, sources conflict, or neither
-  version's steps can drive the base expectation): record `gap` carrying both versions
+- **Undetermined** (a source names this change but its wording admits both readings, sources
+  conflict, or neither version's steps can drive the base expectation): record `gap` carrying both versions
   (`authorization undetermined · base: <assertions> · HEAD: <assertions>`).
 
 A criterion row still follows its criterion; the regression row for the same case follows this rule.
@@ -134,7 +138,7 @@ Use `plan.recheck` from Step 1 to decide what to rerun:
 
 ## 7. Checkout integrity
 
-Before the report, confirm HEAD and a clean working tree:
+Before the report, whatever the cases showed (a `fail` included), confirm HEAD and a clean working tree:
 
 ```bash
 node <skill-dir>/scripts/feature-plan.mjs confirm \

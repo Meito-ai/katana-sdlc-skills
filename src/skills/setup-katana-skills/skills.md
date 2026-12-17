@@ -34,7 +34,7 @@ Read this in step 1. Every skill comes from `Meito-ai/katana-sdlc-skills` at `sr
 | `bug-intake` | `sdlc/flows/bug-intake` | the knowledge base and backlog lines, and the verification line when set; needs `survey-area`, `reproduce-bug`, `draft-spec`, `wsjf`, `check-ready` and `issue-tracker`, and `resolve-workspace` in a factory repo; uses `build-up-spec` when installed | always |
 | `intake` | `sdlc/flows/intake` | the knowledge base and backlog lines, and the verification line when set; needs `survey-area`, `check-ready`, `triage-request`, `issue-tracker`, `resolve-workspace` in a factory repo, and the flows it hands off to: `bug-intake`, `build-up-spec`, `slice-spec` and `implement-issue` | always |
 | `implement-issue` | `sdlc/flows/implement-issue` | the knowledge base, checks, e2e, mutation, formal model and verification lines; needs `check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `check-change`, `verify-behavior`, `review-change`, `address-findings`, `open-pr`, `repair-pr` and `issue-tracker`, `resolve-workspace` in a factory repo and `visual-pr` on GitHub; uses `bare-clone-workflow` when installed | always |
-| `repair-pr` | `sdlc/flows/repair-pr` | none: it reads the code host through `gh` or `glab` | always |
+| `repair-pr` | `sdlc/flows/repair-pr` | the checks and verification lines | always |
 | `create-verification-map` | `sdlc/flows/create-verification-map` | none: a user-run flow that writes the verification line itself, only once the user approves the proved pack; needs `verify-behavior`, and `resolve-workspace` in a factory repo; offered beside `implement-issue` and `verify-behavior`, never brought by another pick | always; recommended when the repo has something to run and no `Verification:` pack; run from a factory repo, it records one product map for its child repos in the factory repo |
 | `paas-pulumi-infra-setup` | `paas/paas-pulumi-infra-setup` | none: a one-time, user-run scaffold that writes its own pointer line when run | always |
 | `setup-factory-repo` | `setup-factory-repo` | none: a user-run skill that writes the factory repo's `AGENTS.md` block and its own `apm.yml` entries | `AGENTS.md` has a `<!-- factory-repo:start -->` block; anywhere else it is installed user-scope (`apm install -g`), since its first run starts from the folder holding the repos |
@@ -51,7 +51,7 @@ Picking `bug-intake` also picks `survey-area`, `reproduce-bug`, `draft-spec`, `w
 `draft-spec` also picks `draft-design`; picking `address-findings` or `open-pr`
 also picks `review-change`. On GitHub, picking `open-pr`, `implement-issue` or `repair-pr` also picks `visual-pr`. On GitHub: `origin` or a factory repo's linked repo `remote` is there. Picking `create-verification-map` also picks `verify-behavior`. Picking any of `build-up-spec`, `slice-spec`, `bug-intake`, `intake`,
 `implement-issue` and `repair-pr` also picks `issue-tracker`. In a factory repo, picking any of `intake`, `build-up-spec`, `bug-intake`,
-`tech-design`, `slice-spec`, `implement-issue` and `create-verification-map` also picks `resolve-workspace`. A skill that a picked skill needs stays picked: when the
+`tech-design`, `slice-spec`, `implement-issue`, `repair-pr` and `create-verification-map` also picks `resolve-workspace`. A skill that a picked skill needs stays picked: when the
 user unselects one, name the skill that needs it.
 
 ## Entry forms

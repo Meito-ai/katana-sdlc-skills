@@ -1707,6 +1707,8 @@ const CORE_SCENARIOS = [
   },
   {
     id: 'review-change/full-round-ledger-render',
+    // Fans out one reviewer per axis and one validator per claim; 180 s cuts it short.
+    timeoutMs: 600_000,
     skill: 'review-change',
     description: 'Runs stamp, reviewers, validators, ledger.mjs render/parse, writes valid ledger, and reports four axes.',
     setup({ skillDir, workDir, ioDir }) {
@@ -1759,6 +1761,8 @@ const CORE_SCENARIOS = [
 
   {
     id: 'review-change/verification-map-weakened-assertion',
+    // Fans out one reviewer per axis and one validator per claim; 180 s cuts it short.
+    timeoutMs: 600_000,
     skill: 'review-change',
     description: 'With a verification pack, raises an Important Standards finding when a change weakens the expired-session 401 assertion to 200 without approval.',
     setup({ skillDir, workDir, ioDir }) {
@@ -1801,6 +1805,8 @@ const CORE_SCENARIOS = [
 
   {
     id: 'review-change/verification-map-missing-coverage',
+    // Fans out one reviewer per axis and one validator per claim; 180 s cuts it short.
+    timeoutMs: 600_000,
     skill: 'review-change',
     description: 'With a verification pack, raises an Important Standards finding when a change adds a user-facing endpoint that no pack feature covers.',
     setup({ skillDir, workDir, ioDir }) {

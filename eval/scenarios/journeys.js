@@ -136,6 +136,7 @@ export const JOURNEY_SCENARIOS = [
           'What columns are required? -> id, status, total in RFC 4180 CSV (PO)',
           // The spec interview settles each stop's way back; without it the recovery walk leaves a placeholder.
           'What should happen on an expired session? -> Return HTTP 401 unauthorized; the customer signs in again and repeats the export, nothing carries over (PO)',
+          'What should happen with no session at all? -> The same as an expired session: HTTP 401, sign in and repeat the export (PO)',
           'Issue or epic? -> issue (PO)',
           'Testing seam? -> Call exportPaidOrdersCsv(customerId, db) in test/orders.test.mjs (Engineer)',
           'Key interface? -> exportPaidOrdersCsv(customerId, db) in src/orders.mjs (Engineer)',
@@ -419,7 +420,7 @@ export const JOURNEY_SCENARIOS = [
     category: 'journey',
     smoke: false,
     upstreamDependencies: ['mattpocock/skills'],
-    timeoutMs: 600_000,
+    timeoutMs: 900_000,
     dependencies: [
       'src/skills/sdlc/atomic/build-issue',
       'src/skills/sdlc/atomic/check-change',

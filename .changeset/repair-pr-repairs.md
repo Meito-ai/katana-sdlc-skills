@@ -1,0 +1,8 @@
+---
+"katana-sdlc-skills": minor
+---
+
+- `repair-pr` now repairs a published PR instead of only reporting on it. A failing check or a current bot finding that the change caused, a conflict, or a required base update gets one of the run's three repair cycles. The cycle is reserved before any edit and covers every linked PR the attempt changes. A cause outside the change is reported with its evidence and uses no cycle; unrelated code and check configuration stay as they are.
+- A conflict or required update merges the PR's actual base into its own branch, never the other way round, and never by rebase or force push. The flow resolves a conflict only when the result follows mechanically from both sides, such as keeping two independent additions or regenerating a lockfile. Otherwise it abandons the merge, restores the branch and names the affected paths. A newer base alone changes nothing while the PR still merges.
+- A repair is pushed only after its checks pass and a fresh-context verification and review, stamped for the new commits, show no failure or missing evidence. Otherwise it stays local and the handoff names its commit and checkout. Each push goes through `open-pr` with the PR's URL, expected head and deadline, refreshes the GitHub visual for that commit and keeps the review status. A merge or closure seen during a repair stops further writes to that PR, and the handoff lists each cycle, write and outcome per URL.
+- `repair-pr` now requires `build-issue`, `check-change`, `verify-behavior`, `review-change` and `open-pr`, plus `resolve-workspace` in a factory repo. Rerun `/setup-katana-skills` to install them.

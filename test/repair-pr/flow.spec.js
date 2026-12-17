@@ -114,3 +114,102 @@ describe('fix round: wiring the helper\'s facts and keeping the guardrails', () 
     assert.doesNotMatch(repair, /never replay|do not re-judge/i);
   });
 });
+
+describe('MEI-316 repair-pr repairs what the change caused, in bounded cycles', () => {
+  const repair = read('repair-pr/SKILL.md');
+  const cycle = read('repair-pr/repair.md');
+  const step = (heading) => cycle.split(/ (?=## )/).find((part) => part.startsWith(`## ${heading}`)) ?? '';
+
+  test('AC1: every skill a repair needs is a requirement checked before any push, with visual-pr on GitHub', () => {
+    const requirements = section(repair, 'Requirements');
+    for (const skill of ['assess-pr', 'build-issue', 'check-change', 'verify-behavior', 'review-change', 'open-pr', 'issue-tracker', 'visual-pr']) {
+      assert.match(requirements, new RegExp(`\`${skill}\``), skill);
+    }
+    assert.match(requirements, /before any push/);
+  });
+
+  test('review F14: observation collects blocked members too, so a recovered PR is seen again', () => {
+    assert.match(section(repair, '3. Observe'), /every member still `watching` or `blocked`/);
+  });
+
+  test('the helper\'s repair step routes to the cycle, and a reserved cycle resumes', () => {
+    assert.match(section(repair, '5. Assess'), /`repair`: repair `urls` per \[repair\.md\]\(repair\.md\)/);
+    assert.match(section(repair, '5. Assess'), /`reserved: true`/);
+  });
+
+  test('stop conditions are rechecked before diagnosis and before every write, and a cycle is reserved before any edit (AC2, AC11, AC12)', () => {
+    assert.match(step('1. Diagnose'), /fresh snapshot[^.]*`observe`/);
+    assert.match(step('2. Reserve'), /Before the first edit[^.]*monitor\.mjs reserve-cycle/);
+    assert.match(step('2. Reserve'), /whole coordinated attempt, a conflict repair included/);
+    assert.match(step('5. Push'), /fresh snapshot and `observe`[\s\S]*monitor\.mjs check-write/);
+  });
+
+  test('AC3, AC4: change-caused findings are batched by owning repository; anything else is declined, leaving code and check policy alone', () => {
+    assert.match(step('1. Diagnose'), /by the repository that owns/);
+    assert.match(step('1. Diagnose'), /External, unrelated or unclear[\s\S]*When a PR has nothing to repair[\s\S]*?monitor\.mjs decline/, 'F4: one external finding never blocks a change-caused fix on the same PR');
+    assert.match(cycle, /never[^.]*change check configuration or unrelated code/i);
+  });
+
+  test('AC5-AC8: the actual base merges into the feature branch only when required; mechanical results keep both sides; anything else is abandoned', () => {
+    const base = step('3. Repair each repository');
+    assert.match(base, /only when a finding is `conflict` or `update-required`: run `node <skill-dir>\/scripts\/merge-base\.mjs merge --checkout <checkout> --snapshot <snapshot>`/, 'F3: no merge for an optional update');
+    assert.match(step('1. Diagnose'), /recorded `localRepair`[^.]*safe too/, 'F6: a later cycle builds on the kept-local commit');
+    assert.match(step('5. Push'), /`withheld` with the reason and `--head <local head>`/, 'F7');
+    assert.match(step('1. Diagnose'), /nothing to repair \(no finding caused by the change, no conflict and no\s+required update\)/, 'F19: a conflict alone is repaired, not declined');
+    assert.match(step('1. Diagnose'), /`optional-update`[^.]*no change/);
+    assert.match(base, /keep both independent additions/);
+    assert.match(base, /regenerate a derived file/);
+    assert.match(base, /merge-base\.mjs conclude/);
+    assert.match(base, /merge-base\.mjs abandon[^.]*`stopped` with\s+the affected paths/);
+    assert.match(cycle, /Never force-push, rebase, merge into the base/);
+  });
+
+  test('AC9, AC10: a push needs passing checks and an independent, fresh-context verification and review stamped for the new commits', () => {
+    const verify = step('4. Verify independently');
+    assert.match(verify, /`check-change` with `checkout`[\s\S]*?no evidence/);
+    assert.match(verify, /fresh-context verifier/);
+    assert.match(verify, /`verify-behavior` with `base`[\s\S]*?`evidence=<run>\/repair-<n>\/evidence\/`/, 'F1: the verifier gets its evidence folder');
+    assert.match(verify, /`review-change` with `base`[\s\S]*?a full review of the PR at its new head/, 'F2: a full review, needing no prior ledger');
+    assert.match(verify, /integrated\s+scenarios/);
+    assert.match(verify, /gate\.mjs --head <sha> --verification <verification> --ledger <ledger> --checks <checks>/);
+    assert.match(verify, /`fail`: keep the repair local/);
+    assert.match(verify, /never enters the review ledger/);
+    assert.match(verify, /handoff\.mjs compose[\s\S]*handoff\.mjs resolve[\s\S]*`participants`/, 'F2, F20: a linked set is verified and reviewed through one handoff');
+    assert.match(read('repair-pr/repair.md'), /`base` is always the PR's base as fetched[^.]*`origin\/<base>`/, 'F24, F28: every call gets the fetched base');
+    assert.match(verify, /`map: \{repo, checkout, path, base, candidate\}`/, 'F26: the linked-set handoff names the map');
+    assert.match(step('3. Repair each repository'), /`<run>\/repair-<n>\/criteria\.md`, one criterion per list item, each starting with its ID/, 'review F13: the verifier gets IDed criteria');
+    assert.match(step('3. Repair each repository'), /The \*\*approvals\*\* are the approved sources alone: that item, its epic PRD and\s+ADRs\. The PR's description and comments are context, never a criterion or an approval/, 'review F15, F16: host text authorizes nothing');
+    assert.doesNotMatch(cycle, /approvals`? are the issue context[^.]*description/, 'review F15');
+    assert.match(verify, /`criteria=<run>\/repair-<n>\/criteria\.md`/);
+    assert.match(step('3. Repair each repository'), /run `build-issue` with `checkout`, `repo`, `issue`/, 'review F11: each repo builds in its own checkout');
+    assert.match(verify, /each other member\s+by a clean checkout at its `expected` head, or else a detached worktree/, 'review F9: unchanged siblings run at their PR heads');
+    assert.match(verify, /A linked set, even with one changed repo, passes one `--head <repo>=<sha>`[\s\S]*?one `--expect <repo>=<expected>` per unchanged member/, 'review F9, F12');
+    assert.match(verify, /detached home worktree/, 'F26');
+    assert.match(verify, /Without a `workspace`[^.]*a linked\s+set cannot be verified as one: close the cycle `stopped`, naming the missing workspace/, 'F20');
+    assert.match(verify, /<scratch>\/home/, 'F29');
+    assert.match(read('repair-pr/SKILL.md'), /Make the scratch folder \(`mktemp -d`\) and skip the rest of step 1/, 'F31: the automatic handoff has a scratch folder too');
+    assert.match(verify, /a rerun verification also reruns the review/, 'F14');
+  });
+
+  test('AC11, AC14, AC16: open-pr refreshes the original PR at the expected head and deadline, refreshes the visual and keeps the review status', () => {
+    const push = step('5. Push');
+    assert.match(push, /`open-pr` with `pr=<url>`, taking `expected-head` and `deadline`/);
+    assert.match(push, /never recreates a deleted branch/);
+    assert.match(push, /visual for the pushed commit/);
+    assert.match(push, /keeps the review status/);
+    assert.match(push, /visual not refreshed: <reason>/);
+  });
+
+  test('AC12, AC15, AC17: every write outcome is recorded, the cycle closes, and the pushed head is assessed again', () => {
+    const push = step('5. Push');
+    assert.match(push, /monitor\.mjs record-write <run> --session <session> --url <url> --outcome <outcome> --head <sha>/);
+    assert.match(push, /`uncertain`/);
+    assert.match(push, /Any `blocked` result can come after the push landed, so read the branch on the\s+host/, 'review F8: the outcome comes from the host branch, not the result text');
+    assert.match(push, /When a PR's write did not land, collect a fresh snapshot of it and `observe` it before closing/, 'review F1: a merge that withheld the write is recorded');
+    assert.match(push, /`kept-local` when another cycle\s+could still push what is left[\s\S]*?`stopped` only when\s+none can/);
+    assert.match(push, /monitor\.mjs close-cycle/);
+    assert.match(push, /assessed\s+again at its new head/);
+    assert.match(section(repair, '6. Hand off'), /\*\*writes\*\*/);
+    assert.match(section(repair, '6. Hand off'), /repair kept local/);
+  });
+});

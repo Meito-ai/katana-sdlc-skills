@@ -448,4 +448,20 @@ describe('per-scenario environment and timeout', () => {
     const review = SCENARIOS.find((s) => s.id === 'review-change/across-repos-contract-in-combination');
     assert.ok(review.timeoutMs >= 420_000);
   });
+
+  test('every scenario that runs a full review-change round or a full live pass gets the longer timeout', () => {
+    for (const id of [
+      'review-change/full-round-ledger-render',
+      'review-change/verification-map-weakened-assertion',
+      'review-change/verification-map-missing-coverage',
+      'journey/serial-vs-overlapped-review',
+      'journey/build-verify-review-address-pr',
+      'maintain-verification-map/home-map-changed',
+      'maintain-verification-map/home-regression-blocked',
+    ]) {
+      const scenario = SCENARIOS.find((s) => s.id === id);
+      assert.ok(scenario, `${id} exists`);
+      assert.ok(scenario.timeoutMs >= 420_000, `${id} needs a longer timeout`);
+    }
+  });
 });

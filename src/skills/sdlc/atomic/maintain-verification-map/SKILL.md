@@ -58,7 +58,7 @@ Ends with exactly one result, as the last line of its reply, after the report.
   - `missing verification-map`, `missing verify-behavior`;
   - `unknown surface <name>`, `no features in scope`, `invalid base <ref>`,
     `output overwrites verification-map`, `participants is malformed`, `unknown participant <name>`;
-  - `suspected regression`: a case observed behaviour that contradicts its expectation;
+  - `suspected regression`: a case in step 5's live pass contradicts its expectation;
   - `repair escapes verification-map`: a repair touches a path outside the pack;
   - `repair not proved`: a repaired or proposed case did not pass its live recheck;
   - `incomplete coverage`: an in-scope case ended `gap` or never ran, or the live report did not pin a
@@ -112,8 +112,8 @@ the selected surfaces. Configuration, tests and internal refactors are not journ
 
 Call `verify-behavior` with `verification-map=<pack.rel>`, `features` set to the
 in-scope feature IDs, and a fresh `output` and `evidence` under `$TMPDIR`. Follow its steps in full:
-its `feature-plan.mjs plan`, driving every case, then `confirm`. A report written without them is no
-live pass. A case that fails on the pack's steps is driven again with steps that match the current
+its `feature-plan.mjs plan`, driving every case, then `confirm`, also when a case fails. A report
+written without them is no live pass. A case that fails on the pack's steps is driven again with steps that match the current
 source: passing only then makes it drift, not a regression. Then check its report:
 
 ```bash
@@ -137,7 +137,8 @@ Sort every disagreement found:
   changes, commit messages and updated product tests never count as such a record.
 - **Suspected regression**: following steps that match the current source, a case observes behaviour
   that contradicts an observable assertion, and no record approves it. Keep the expectation, cite the
-  evidence and the suspect change, and stop repairing: go to step 8 with `suspected regression`.
+  evidence from step 5's live report and the suspect change, and stop repairing: go to step 8 with
+  `suspected regression`. A case driven by hand outside that report does not count.
 - **Gap**: a prerequisite or credential source is missing. Keep the case and its expectation, and
   name the prerequisite and the route attempted.
 

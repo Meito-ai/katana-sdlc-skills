@@ -4,9 +4,11 @@
 // writer of one bounded monitoring run, kept as a record in the branch-scoped run folder
 // (`<run>/repair-pr/run-<n>.json`, one file per run so earlier runs stay apart). A run lasts 30 minutes
 // from first publication (automatic handoff) or from invocation (fresh explicit run) and allows three
-// repair cycles; observing and assessing consume none. Every command prints one JSON object. The flow
-// reads the host and judges each PR; this helper only records what it is told, and decides what comes
-// next from that and the clock. It reads no code host and writes nothing outside `<run>/repair-pr/`.
+// repair cycles; observing and assessing consume none. A repair cycle is one coordinated attempt across
+// the PRs it names: reserved before any edit, cleared before each remote write and closed with its
+// outcome. Every command prints one JSON object. The flow reads the host and judges each PR; this helper
+// only records what it is told, and decides what comes next from that and the clock. It reads no code
+// host and writes nothing outside `<run>/repair-pr/`.
 
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -24,7 +26,11 @@ const USAGE = `usage:
   monitor.mjs start <run> --origin handoff|explicit [--session <id>] [--now <ISO>] < <json: {item?, input?, publishedAt?, unfinished?, verifiedTogether?, members: [{repo?, url?, checkout?, base?, branch?, verified?, evidence?, restsOn?}]}>
   monitor.mjs observe <run> --session <id> [--now <ISO>] < <json: [{url, verdict, snapshot?, head?, state?, reason?, need?, restore?, links?, findings?}]>
   monitor.mjs beat <run> --session <id> [--now <ISO>]
-  monitor.mjs reserve-cycle <run> --session <id> --reason <text> [--url <url>]... [--now <ISO>]
+  monitor.mjs reserve-cycle <run> --session <id> --reason <text> --url <url>... [--now <ISO>]
+  monitor.mjs check-write <run> --session <id> --url <url> [--now <ISO>]
+  monitor.mjs record-write <run> --session <id> --url <url> --outcome pushed|withheld|failed|uncertain [--head <sha>] [--reason <text>] [--now <ISO>]
+  monitor.mjs close-cycle <run> --session <id> --outcome pushed|kept-local|stopped --reason <text> [--evidence <path>]... [--now <ISO>]
+  monitor.mjs decline <run> --session <id> --url <url> --reason <text> [--now <ISO>]
   monitor.mjs status <run> [--session <id>] [--now <ISO>]
   monitor.mjs handoff <run> [--session <id>] [--now <ISO>]`;
 
@@ -33,10 +39,15 @@ export const DEADLINE_MS = 30 * 60_000;
 export const CYCLE_LIMIT = 3;
 export const QUIET_MS = 2 * 60_000;
 export const LEASE_MS = 3 * 60_000;
+export const CYCLE_LEASE_MS = 15 * 60_000;
 export const POLL_MS = 30_000;
+export const FRESH_MS = 60_000;
 
 const FULL_SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 const VERDICTS = new Set(['clean', 'pending', 'repair', 'incomplete', 'stopped', 'unavailable']);
+const LIVE = new Set(['watching', 'blocked', 'repairing']);
+const WRITE_OUTCOMES = new Set(['pushed', 'withheld', 'failed', 'uncertain']);
+const CYCLE_OUTCOMES = new Set(['pushed', 'kept-local', 'stopped']);
 
 class Refusal extends Error {
   constructor(status, reason, extra = {}) {
@@ -86,6 +97,7 @@ export function validateRecord(record) {
   if (limit !== CYCLE_LIMIT || !Number.isInteger(used) || used < 0 || used > limit || !Array.isArray(entries) || entries.length !== used) {
     fail('its repair cycles do not add up');
   }
+  if (record.cycles.active != null && record.cycles.active !== used) fail('its active repair cycle is not its latest');
   if (!Array.isArray(record.members) || record.members.length === 0) fail('it names no PR');
   for (const member of record.members) {
     for (const key of ['verified', 'expected', 'observed']) {
@@ -154,10 +166,24 @@ const latest = (run) => {
 
 const watching = (record) => record.members.filter((member) => member.status === 'watching');
 
+/** A blocked PR whose findings this run may still repair: a repair verdict nobody declined at its head. */
+const repairable = (member) => member.status === 'blocked' && member.verdict === 'repair' && member.declined?.head !== member.expected;
+
+/** The PRs the next repair cycle takes up, when the budget allows one. */
+function dueRepairs(record) {
+  if (record.cycles.active || record.cycles.used >= record.cycles.limit) return [];
+  return record.members.filter(repairable);
+}
+
+/** True while a repair is under way or another one is due. */
+const repairWork = (record) => Boolean(record.cycles.active) || dueRepairs(record).length > 0;
+
 /** Who holds the writer: a session whose last beat is within the lease. */
 function liveWriter(record, now) {
   const { writer } = record;
-  return writer && now - Date.parse(writer.beat) < LEASE_MS ? writer : null;
+  // A repair cycle runs long steps (a build, a verification, a review): its writer holds the run longer.
+  const lease = record.cycles?.active ? CYCLE_LEASE_MS : LEASE_MS;
+  return writer && now - Date.parse(writer.beat) < lease ? writer : null;
 }
 
 /** What the writer does next: poll again, take the final assessment, or hand off. */
@@ -165,6 +191,14 @@ function nextStep(record, now) {
   if (record.ended) return { action: 'handoff', reason: record.ended.reason };
   const deadline = Date.parse(record.deadline);
   const left = deadline - now;
+  if (record.cycles.active) {
+    const urls = record.members.filter((member) => member.status === 'repairing').map((member) => member.url);
+    return { action: 'repair', cycle: record.cycles.active, reserved: true, urls, waitSeconds: 0 };
+  }
+  const due = dueRepairs(record);
+  if (due.length > 0) {
+    return { action: 'repair', cycle: record.cycles.used + 1, reserved: false, urls: due.map((member) => member.url), waitSeconds: 0 };
+  }
   if (record.quiet?.since) {
     const due = Date.parse(record.quiet.since) + QUIET_MS;
     const wait = Math.max(0, Math.min(due - now, POLL_MS, left));
@@ -183,10 +217,12 @@ function summary(record, now, extra = {}) {
     deadline: record.deadline,
     secondsLeft: Math.max(0, Math.floor((Date.parse(record.deadline) - now) / 1000)),
     cycles: { used: record.cycles.used, limit: record.cycles.limit },
+    activeCycle: record.cycles.active ?? null,
     writer: liveWriter(record, now)?.session ?? null,
     quietSince: record.quiet?.since ?? null,
-    members: record.members.map(({ url, repo, status, verified, expected, observed, verdict, reason, dependsOn, handledFeedback }) => ({
-      url, repo, status, verified, expected, observed, verdict, reason, dependsOn, handledFeedback,
+    members: record.members.map(({ url, repo, checkout, branch, base, status, verified, expected, observed, verdict, reason, dependsOn, handledFeedback, declined, localRepair }) => ({
+      url, repo, checkout, branch, base, status, verified, expected, observed, verdict, reason, dependsOn, handledFeedback,
+      declined: declined ?? null, localRepair: localRepair ?? null,
     })),
     intendedWrites: record.intendedWrites,
     ended: record.ended ?? null,
@@ -236,6 +272,8 @@ function membersOf(input) {
       restsOn: member.restsOn ?? null,
       dependsOn: [],
       observedAt: null,
+      declined: null,
+      localRepair: null,
     };
   });
   if (members.length === 0) throw new Refusal('malformed', 'a run needs at least one member');
@@ -330,7 +368,7 @@ function start(run, { origin, session, now }, input) {
       unfinished: input.unfinished ?? null,
       verifiedTogether: input.verifiedTogether ?? true,
       intendedWrites: [],
-      cycles: { used: 0, limit: CYCLE_LIMIT, entries: [] },
+      cycles: { used: 0, limit: CYCLE_LIMIT, entries: [], active: null },
       members,
       quiet: null,
       writer: null,
@@ -396,22 +434,233 @@ function asWriter(run, session, now, body, { endedIsResult = false } = {}) {
   });
 }
 
+/**
+ * Reserves the next repair cycle for the PRs it repairs, before any edit: one cycle for the whole
+ * coordinated attempt, a conflict repair included. Refuses a fourth cycle, a second active one and a PR
+ * that has merged, closed, paused or been declined.
+ */
 function reserveCycle(run, { session, now, reason, urls }) {
-  if (!reason) throw new Refusal('malformed', 'a repair cycle needs --reason');
   return asWriter(run, session, now, (record) => {
+    if (!reason) throw new Refusal('malformed', 'a repair cycle needs --reason');
+    if (!urls?.length) throw new Refusal('malformed', 'a repair cycle needs the --url of each PR it repairs');
+    if (record.cycles.active) {
+      throw new Refusal('cycle-active', `repair cycle ${record.cycles.active} is still active: close it first`, summary(record, now));
+    }
     if (record.cycles.used >= record.cycles.limit) {
       throw new Refusal('cycle-cap', `all ${record.cycles.limit} repair cycles of run ${record.number} are used`, summary(record, now));
     }
-    for (const url of urls ?? []) {
-      if (!record.members.some((member) => member.url === url)) throw new Refusal('malformed', `${url} is not a member of run ${record.number}`);
-    }
-    record.cycles.used += 1;
-    record.cycles.entries.push({ cycle: record.cycles.used, at: iso(now), reason, urls: urls ?? [] });
-    for (const url of urls ?? []) {
+    const members = urls.map((url) => {
       const member = record.members.find((candidate) => candidate.url === url);
-      record.intendedWrites.push({ cycle: record.cycles.used, url, from: member.expected, at: iso(now), state: 'intended' });
+      if (!member) throw new Refusal('malformed', `${url} is not a member of run ${record.number}`);
+      if (!['watching', 'blocked'].includes(member.status) || member.declined?.head === member.expected) {
+        const why = member.declined?.head === member.expected ? `declined: ${member.declined.reason}` : `${member.status}${member.reason ? `: ${member.reason}` : ''}`;
+        throw new Refusal('not-repairable', `${url} cannot be repaired in this run (${why})`, summary(record, now));
+      }
+      return member;
+    });
+    record.cycles.used += 1;
+    record.cycles.active = record.cycles.used;
+    record.cycles.entries.push({ cycle: record.cycles.used, at: iso(now), reason, urls: [...urls], outcome: null });
+    for (const member of members) {
+      member.status = 'repairing';
+      record.intendedWrites.push({ cycle: record.cycles.used, url: member.url, from: member.expected, at: iso(now), state: 'intended' });
     }
-    record.history.push({ at: iso(now), event: 'cycle', cycle: record.cycles.used, reason });
+    record.quiet = null;
+    record.history.push({ at: iso(now), event: 'cycle', cycle: record.cycles.used, reason, urls: [...urls] });
+  });
+}
+
+/** The latest intended write of `url`, in the active cycle when one is. */
+function intendedWrite(record, url) {
+  return record.intendedWrites.findLast((write) => write.url === url && (!record.cycles.active || write.cycle === record.cycles.active))
+    ?? record.intendedWrites.findLast((write) => write.url === url);
+}
+
+/**
+ * Clears one remote write to a PR of the active cycle, immediately before it: the session still holds
+ * the run, time is left, the PR is still being repaired (not merged, closed or paused by the last
+ * observation) and that observation is fresh. Prints the head the host must still hold and the deadline,
+ * for the guard of the write itself.
+ */
+function checkWrite(run, { session, now, url }) {
+  if (!url) throw new Refusal('malformed', 'check-write needs --url');
+  return asWriter(run, session, now, (record) => {
+    const member = record.members.find((candidate) => candidate.url === url);
+    if (!member) throw new Refusal('malformed', `${url} is not a member of run ${record.number}`);
+    const withhold = (why) => {
+      throw new Refusal('withheld', `write to ${url} withheld: ${why}`, summary(record, now));
+    };
+    const active = record.cycles.active;
+    if (!active) withhold('no repair cycle is active');
+    if (!record.cycles.entries[active - 1].urls.includes(url)) withhold(`it is not part of repair cycle ${active}`);
+    if (member.status !== 'repairing') withhold(`it is ${member.status}${member.reason ? `: ${member.reason}` : ''}`);
+    const seen = member.observedAt ? Date.parse(member.observedAt) : NaN;
+    if (!Number.isFinite(seen) || now - seen > FRESH_MS) {
+      withhold(`its last observation (${member.observedAt ?? 'none'}) is older than ${FRESH_MS / 1000} seconds: observe it again first`);
+    }
+    const write = intendedWrite(record, url);
+    if (write) Object.assign(write, { state: 'in-flight', clearedAt: iso(now) });
+    return {
+      write: {
+        url, expectedHead: member.expected, deadline: record.deadline, checkout: member.checkout, branch: member.branch, base: member.base,
+      },
+    };
+  });
+}
+
+/**
+ * The session that wrote last may record what its writes and cycles came to even after the deadline,
+ * a merge or a lost lease: the outcome of a write in flight is a fact for the handoff.
+ */
+function asRecorder(run, session, now, body) {
+  return locked(run, () => {
+    const record = latest(run);
+    if (!record) throw new Refusal('missing', 'no monitoring run has started here');
+    if (!session || record.writer?.session !== session) {
+      throw new Refusal('not-writer', `session ${session} is not the writer of run ${record.number}`, summary(record, now));
+    }
+    const live = !record.ended && now < Date.parse(record.deadline);
+    if (live) record.writer.beat = iso(now);
+    const extra = body(record) ?? {};
+    expireIfDue(record, now);
+    writeRecord(run, record);
+    return summary(record, now, { role: 'writer', session, ...extra });
+  });
+}
+
+/** Records the actual outcome of one write. A push makes the pushed commit the head to assess next. */
+function recordWrite(run, { session, now, url, outcome, head, reason }) {
+  if (!url) throw new Refusal('malformed', 'record-write needs --url');
+  if (!WRITE_OUTCOMES.has(outcome)) throw new Refusal('malformed', `--outcome must be one of ${[...WRITE_OUTCOMES].join(', ')}`);
+  if (head != null && !FULL_SHA.test(head)) throw new Refusal('malformed', `--head ${head} is not a full commit SHA`);
+  if (outcome === 'pushed' && !head) throw new Refusal('malformed', 'a push needs --head, the commit pushed');
+  return asRecorder(run, session, now, (record) => {
+    const member = record.members.find((candidate) => candidate.url === url);
+    if (!member) throw new Refusal('malformed', `${url} is not a member of run ${record.number}`);
+    const write = intendedWrite(record, url);
+    if (!write) throw new Refusal('malformed', `no write to ${url} was intended in this run`);
+    Object.assign(write, { state: outcome, ...(head ? { to: head } : {}), ...(reason ? { reason } : {}), recordedAt: iso(now) });
+    record.history.push({ at: iso(now), event: 'write', url, outcome, head: head ?? null, reason: reason ?? null });
+    if (outcome === 'pushed' && member.status === 'repairing') {
+      for (const other of record.members) {
+        for (const rest of other.dependsOn) if (rest.url === url && other.url !== url) rest.revision = head;
+      }
+      Object.assign(member, {
+        status: 'watching', verified: head, expected: head, verdict: null, findings: [], reason: null, need: null, restore: null,
+        declined: null, localRepair: null,
+      });
+      record.quiet = null;
+    } else if (outcome !== 'pushed' && head) {
+      member.localRepair = { head, checkout: member.checkout, cycle: write.cycle };
+    }
+  });
+}
+
+/**
+ * Closes the active cycle with its outcome. A PR it still holds goes back to watching when the repair was
+ * kept local and another cycle may try (`kept-local`), or is declined for this run (`stopped`).
+ */
+/**
+ * Ends the active cycle. A PR it still holds goes back to watching when the repair was kept local and
+ * another cycle may try (`kept-local`), or is declined for this run (`stopped`).
+ */
+function finishCycle(record, now, { outcome, reason, evidence = [] }) {
+  const active = record.cycles.active;
+  const entry = record.cycles.entries[active - 1];
+  const held = record.members.filter((member) => member.status === 'repairing');
+  Object.assign(entry, { outcome, result: reason, closedAt: iso(now), evidence: [...evidence] });
+  for (const member of record.members) {
+    if (entry.urls.includes(member.url)) member.evidence = [...new Set([...member.evidence, ...evidence])];
+  }
+  for (const member of held) {
+    member.reason = `repair cycle ${active} ${outcome === 'stopped' ? 'stopped' : 'kept its repair local'}: ${reason}`;
+    if (outcome === 'stopped') {
+      member.status = 'blocked';
+      member.declined = { head: member.expected, reason };
+    } else {
+      member.status = 'watching';
+    }
+  }
+  settlePartialPush(record, entry, active);
+  record.cycles.active = null;
+  record.history.push({ at: iso(now), event: 'cycle-closed', cycle: active, outcome, reason });
+}
+
+/**
+ * A cycle that pushed some of its PRs and kept others local leaves the host holding a combination no
+ * round verified: each pushed PR was verified with its siblings' repaired heads, and each unpushed one
+ * at its old head was verified with the pushed PR's old head. Record what each really rests on, then
+ * pause every PR whose sibling's head on the host is not that revision.
+ */
+function settlePartialPush(record, entry, active) {
+  const inCycle = record.members.filter((member) => entry.urls.includes(member.url));
+  const pushedWrite = (member) => record.intendedWrites.findLast((write) => write.url === member.url && write.cycle === active && write.state === 'pushed');
+  const pushed = inCycle.filter(pushedWrite);
+  const local = inCycle.filter((member) => !pushedWrite(member));
+  if (pushed.length === 0 || local.length === 0) return;
+  for (const member of pushed) {
+    for (const other of local) {
+      const onOther = member.dependsOn.find((rest) => rest.url === other.url);
+      if (onOther && other.localRepair?.cycle === active) onOther.revision = other.localRepair.head;
+      const onMember = other.dependsOn.find((rest) => rest.url === member.url);
+      if (onMember) onMember.revision = pushedWrite(member).from;
+    }
+  }
+  for (const member of inCycle) {
+    if (!LIVE.has(member.status)) continue;
+    const off = member.dependsOn.find((rest) => {
+      const sibling = record.members.find((candidate) => candidate.url === rest.url);
+      return sibling?.expected && sibling.expected !== rest.revision;
+    });
+    if (off) pause(record, member, `rests on ${off.url} at ${off.revision}, which the host does not hold: repair cycle ${active} pushed only part of the set`);
+  }
+}
+
+const pushedIn = (record, cycle) => record.intendedWrites.some((write) => write.cycle === cycle && write.state === 'pushed');
+
+/**
+ * Closes a cycle that ended without a push: every PR it held merged, closed or paused first. It closes
+ * as stopped, so the open siblings go on. A cycle that pushed is closed by the flow, with its reports.
+ */
+function closeIfEmpty(record, now) {
+  const active = record.cycles.active;
+  if (!active || pushedIn(record, active) || record.members.some((member) => member.status === 'repairing')) return;
+  const urls = record.cycles.entries[active - 1].urls;
+  const fates = record.members.filter((member) => urls.includes(member.url)).map((member) => `${member.url} ${member.status}`);
+  finishCycle(record, now, { outcome: 'stopped', reason: `no PR left in the cycle: ${fates.join(', ')}` });
+}
+
+/** Closes the active cycle with its outcome; `pushed` needs a recorded push and no PR still held. */
+function closeCycle(run, { session, now, outcome, reason, evidence }) {
+  if (!CYCLE_OUTCOMES.has(outcome)) throw new Refusal('malformed', `--outcome must be one of ${[...CYCLE_OUTCOMES].join(', ')}`);
+  if (!reason) throw new Refusal('malformed', 'closing a cycle needs --reason');
+  return asRecorder(run, session, now, (record) => {
+    const active = record.cycles.active;
+    if (!active) throw new Refusal('malformed', 'no repair cycle is active');
+    const held = record.members.filter((member) => member.status === 'repairing');
+    if (outcome === 'pushed' && held.length > 0) {
+      throw new Refusal('malformed', `cycle ${active} cannot close as pushed: ${held.map((member) => member.url).join(', ')} has no recorded push`);
+    }
+    if (outcome === 'pushed' && !pushedIn(record, active)) {
+      throw new Refusal('malformed', `cycle ${active} cannot close as pushed: it recorded no push`);
+    }
+    finishCycle(record, now, { outcome, reason, evidence });
+    if (!record.ended) settle(record, now, new Map());
+  });
+}
+
+/** Declines a repair this run will not attempt (a cause outside the change, or one it cannot settle). */
+function decline(run, { session, now, url, reason }) {
+  if (!url || !reason) throw new Refusal('malformed', 'decline needs --url and --reason');
+  return asWriter(run, session, now, (record) => {
+    const member = record.members.find((candidate) => candidate.url === url);
+    if (!member) throw new Refusal('malformed', `${url} is not a member of run ${record.number}`);
+    if (!['watching', 'blocked'].includes(member.status)) {
+      throw new Refusal('not-repairable', `${url} is ${member.status}: close its cycle instead`, summary(record, now));
+    }
+    Object.assign(member, { status: 'blocked', reason, declined: { head: member.expected, reason } });
+    record.history.push({ at: iso(now), event: 'declined', url, reason });
+    settle(record, now, new Map());
   });
 }
 
@@ -447,7 +696,7 @@ function pause(record, member, reason) {
   member.status = 'paused';
   member.reason = reason;
   for (const other of record.members) {
-    const rest = other.status === 'watching' && other.dependsOn.find((entry) => entry.url === member.url);
+    const rest = LIVE.has(other.status) && other.dependsOn.find((entry) => entry.url === member.url);
     if (rest) {
       other.status = 'paused';
       other.reason = `rests on ${member.url} at ${rest.revision}, which moved`;
@@ -464,27 +713,37 @@ function observe(run, { session, now }, rows) {
       const member = record.members.find((candidate) => candidate.url === row.url);
       if (!member) throw new Refusal('malformed', `${row.url} is not a member of run ${record.number}`);
       seen.set(member.url, row);
-      if (member.status !== 'watching') continue;
+      if (!LIVE.has(member.status)) continue;
+      const repairing = member.status === 'repairing';
+      const cycle = repairing ? ` during repair cycle ${record.cycles.active}` : '';
       member.verdict = row.verdict;
       member.observed = row.head ?? member.observed;
-      member.observedAt = row.observedAt ?? iso(now);
+      // Only a row that confirms a head counts as a fresh observation for clearing a write.
+      if (row.head) member.observedAt = row.observedAt ?? iso(now);
       if (row.draft != null) member.draft = row.draft;
       member.links = [...new Set([...member.links, ...row.links])];
       member.handledFeedback = [...new Set([...member.handledFeedback, ...row.bots])];
-      member.findings = row.verdict === 'repair' ? row.findings : [];
-      member.reason = row.reason ?? null;
+      if (!repairing) {
+        member.findings = row.verdict === 'repair' ? row.findings : [];
+        const declined = row.verdict === 'repair' && member.declined?.head === member.expected;
+        member.reason = declined ? `declined: ${member.declined.reason}` : row.reason ?? null;
+      }
       if (row.state === 'merged') {
         member.status = 'merged';
-        member.reason = 'merged before monitoring verified it';
+        member.reason = `merged${cycle || ' before monitoring verified it'}`;
       } else if (row.state === 'closed') {
         member.status = 'closed';
-        member.reason = 'closed without merging';
+        member.reason = `closed without merging${cycle}`;
       } else if (row.head && row.head !== member.expected) {
-        pause(record, member, `head moved from ${member.expected} to ${row.head}`);
+        pause(record, member, `head moved from ${member.expected} to ${row.head}${cycle}`);
+      } else if (repairing) {
+        // A cycle holds it: only a stop condition changes it until the cycle closes.
       } else if (row.verdict === 'repair' || row.verdict === 'unavailable') {
         member.status = 'blocked';
         member.need = row.need ?? null;
         member.restore = row.restore ?? null;
+      } else {
+        Object.assign(member, { status: 'watching', need: null, restore: null });
       }
     }
     for (const member of record.members) {
@@ -492,6 +751,7 @@ function observe(run, { session, now }, rows) {
         record.history.push({ at: iso(now), event: member.status, url: member.url, reason: member.reason });
       }
     }
+    closeIfEmpty(record, now);
     settle(record, now, seen);
   }, { endedIsResult: true });
 }
@@ -502,6 +762,11 @@ function observe(run, { session, now }, rows) {
  */
 function settle(record, now, seen) {
   const remaining = watching(record);
+  if (repairWork(record)) {
+    // A repair under way or due holds the set: its siblings verify with the repaired revision.
+    record.quiet = null;
+    return;
+  }
   if (remaining.length === 0) {
     const blocked = record.members.some((member) => ['paused', 'blocked', 'unpublished'].includes(member.status));
     end(record, now, blocked ? 'stopped' : 'completed', blocked ? 'no PR is left to monitor' : 'every PR has merged or closed');
@@ -545,7 +810,27 @@ const retry = (url) => `/repair-pr ${url}`;
 function memberReport(record, member) {
   const attempts = record.cycles.entries.filter((entry) => entry.urls.length === 0 || entry.urls.includes(member.url));
   const capped = record.cycles.used >= record.cycles.limit;
+  const writes = record.intendedWrites
+    .filter((write) => write.url === member.url)
+    .map(({ cycle, from, to, state, reason }) => ({ cycle, from, to: to ?? null, state, reason: reason ?? null }));
   const risks = [];
+  if (member.localRepair) {
+    risks.push(`repair commit ${member.localRepair.head} of cycle ${member.localRepair.cycle} is kept local, unpushed${member.localRepair.checkout ? `, in ${member.localRepair.checkout}` : ''}`);
+  }
+  for (const write of writes) {
+    if (write.state === 'in-flight') {
+      // Cleared and never recorded: the push may or may not have landed.
+      if (['merged', 'closed', 'paused'].includes(member.status)) risks.push(`cycle ${write.cycle}: its write was cleared and in flight when the PR was ${member.status}, and no outcome was recorded: reconcile with the host (read the branch head) before anything else`);
+    } else if (write.state === 'intended') {
+      if (['merged', 'closed', 'paused'].includes(member.status)) risks.push(`cycle ${write.cycle}: its write was not started when the PR was ${member.status}; nothing was written`);
+    } else if (write.state === 'uncertain') {
+      risks.push(`cycle ${write.cycle}: the outcome of its write is uncertain${write.reason ? ` (${write.reason})` : ''}: reconcile with the host before anything else`);
+    } else if (write.state === 'pushed' && ['merged', 'closed'].includes(member.status) && record.history.findLast((event) => event.url === member.url && ['merged', 'closed'].includes(event.event))?.at < record.history.findLast((event) => event.event === 'write' && event.url === member.url)?.at) {
+      risks.push(`cycle ${write.cycle}: ${write.to} was pushed after the PR was observed ${member.status}`);
+    } else if (write.state === 'pushed' && write.reason) {
+      risks.push(`cycle ${write.cycle}: pushed ${write.to}, but ${write.reason}`);
+    }
+  }
   if (member.status === 'merged' && member.verified) risks.push('merged before a quiet period verified it');
   if (member.observed && member.verified && member.observed !== member.verified && member.status !== 'paused') {
     risks.push(`head ${member.observed} is not the verified ${member.verified}`);
@@ -560,7 +845,14 @@ function memberReport(record, member) {
     verifiedHead: member.verified,
     reviewStatus: member.draft == null ? 'unknown' : member.draft ? 'draft' : 'ready for review',
     lastVerdict: member.verdict,
-    attempts: attempts.map(({ cycle, at, reason }) => ({ cycle, at, reason })),
+    attempts: attempts.map(({ cycle, at, reason, outcome, result }) => {
+      // Each PR reports its own write: a cycle that pushed a sibling but not this PR did not push it, and
+      // one that kept a sibling local still pushed this PR when its own push landed.
+      const pushedHere = writes.some((write) => write.cycle === cycle && write.state === 'pushed');
+      const own = outcome === 'pushed' && !pushedHere ? 'not pushed' : outcome && outcome !== 'pushed' && pushedHere ? 'pushed' : outcome;
+      return { cycle, at, reason, outcome: own ?? 'active', result: result ?? null };
+    }),
+    writes,
     risks,
     evidence: [...new Set([...member.evidence, ...member.links])],
   };
@@ -589,13 +881,16 @@ function memberReport(record, member) {
       };
     case 'blocked': {
       const access = member.need ? `${member.reason ?? 'the PR cannot be read'}: needs ${member.need}` : null;
+      const declined = member.declined?.head === member.expected;
       return {
         ...base,
         outcome: 'blocked',
         next: {
           final: null,
           blocker: access ?? join(capNote, `${member.verdict === 'repair' ? 'repair needed' : member.verdict}${why}`, fixes),
-          remedy: member.restore ?? (capped ? 'authorize another bounded attempt' : 'make each correction listed on the head branch and push'),
+          remedy: member.restore ?? (declined
+            ? 'a person settles what the blocker names (a cause outside the change, an ambiguous conflict or a repository rule), then authorize another bounded attempt'
+            : capped ? 'authorize another bounded attempt' : 'make each correction listed on the head branch and push'),
           command: retry(member.url),
           findings,
         },
@@ -610,6 +905,17 @@ function memberReport(record, member) {
           blocker: member.reason,
           remedy: 'clear the reason publication stopped, then resume the implementation: it publishes the rest without repeating verified work',
           command: record.input ? `/implement-issue ${record.input}` : '/implement-issue <original input>',
+        },
+      };
+    case 'repairing':
+      return {
+        ...base,
+        outcome: 'unverified',
+        next: {
+          final: null,
+          blocker: `repair cycle ${record.cycles.active} did not finish before ${record.ended?.reason ?? 'the handoff'}`,
+          remedy: 'check the PR on the host, then run the command: it assesses the PR at its live head; a local repair commit, when one was recorded, is named under risks',
+          command: retry(member.url),
         },
       };
     default: {
@@ -770,7 +1076,8 @@ async function main() {
     allowPositionals: true,
     options: {
       now: { type: 'string' }, session: { type: 'string' }, origin: { type: 'string' }, url: { type: 'string', multiple: true },
-      reason: { type: 'string' }, branch: { type: 'string' }, cwd: { type: 'string' },
+      reason: { type: 'string' }, branch: { type: 'string' }, cwd: { type: 'string' }, outcome: { type: 'string' }, head: { type: 'string' },
+      evidence: { type: 'string', multiple: true },
     },
   });
   const [command, given] = positionals;
@@ -792,6 +1099,10 @@ async function main() {
   if (command === 'observe') return observe(run, { session, now }, await readInput());
   if (command === 'beat') return asWriter(run, session, now, () => {});
   if (command === 'reserve-cycle') return reserveCycle(run, { session, now, reason: options.reason, urls: options.url });
+  if (command === 'check-write') return checkWrite(run, { session, now, url: options.url?.[0] });
+  if (command === 'record-write') return recordWrite(run, { session, now, url: options.url?.[0], outcome: options.outcome, head: options.head, reason: options.reason });
+  if (command === 'close-cycle') return closeCycle(run, { session, now, outcome: options.outcome, reason: options.reason, evidence: options.evidence });
+  if (command === 'decline') return decline(run, { session, now, url: options.url?.[0], reason: options.reason });
   if (command === 'status') return status(run, { session: options.session, now });
   if (command === 'handoff') return handoff(run, { session: options.session, now });
   throw new Error(USAGE);

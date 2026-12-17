@@ -105,9 +105,11 @@ independent causes in separate groups and give each ID exactly one outcome.
    that settles the most similar situation. Fix or answer it below, and end the reason with
    `F<n>: <question> -> <choice>, per <rule> (implementer)`.
 2. **Fix: `fixed`.** State the violated rule, add regression tests for the group's in-scope variants
-   and make one coherent correction. Then run `checks` on the specs that cover the touched files. Stage only the
-   group's paths by name and commit once for the group in this repo, with one `Finding: F<n>` trailer
-   per applicable ID and `Decided:` trailers for any new implementer decisions. Start each reason
+   and make one coherent correction. Then run `checks` on the specs that cover the touched files, on the
+   uncommitted fix: a check that fails there escalates the group (4), however it would run after a commit.
+   Only when they pass, stage only the group's paths by name and commit once for the group in this
+   repo, with one `Finding: F<n>` trailer per applicable ID and `Decided:` trailers for any new
+   implementer decisions. Start each reason
    with the same commit SHA and explain what changed for that finding.
 3. **Answer: `answered`.** When the finding is wrong, already handled or out of this change's scope, make
    no change. The reason states why in one line and cites the code, the criterion or the rule that

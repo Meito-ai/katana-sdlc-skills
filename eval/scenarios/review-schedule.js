@@ -104,6 +104,8 @@ const cycles = (findings) => Math.max(0, ...findings.map((finding) => Number(fin
 export const REVIEW_SCHEDULE_SCENARIOS = [
   {
     id: 'journey/serial-vs-overlapped-review',
+    // Fans out one reviewer per axis and one validator per claim; 180 s cuts it short.
+    timeoutMs: 600_000,
     skill: 'check-change',
     skills: ['check-change', 'verify-behavior', 'review-change'],
     env: { ORDERS_API_TOKEN: FIXTURE_ORDERS_TOKEN },

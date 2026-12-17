@@ -153,8 +153,8 @@ For a deferred issue the Engineer has two options.
   drafts the missing design. The Engineer resolves open choices and approves the proposal
   before the agent writes code.
 - **After publication**, `implement-issue` hands the PR to `repair-pr`, which setup installs with
-  it, and watches it for up to 30 minutes. Run `/repair-pr <URL>` yourself to check a published PR
-  again later or to continue where a handoff stopped.
+  it, and watches it for up to 30 minutes, repairing what the change caused. Run `/repair-pr <URL>`
+  yourself to check a published PR again later or to continue where a handoff stopped.
 
 The `needs-tech-design` label counts as a request for design. If it is the only reason a
 change is significant, `/tech-design` and `/implement-issue` ask whether to **draft anyway**

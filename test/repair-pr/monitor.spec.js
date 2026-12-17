@@ -87,6 +87,7 @@ describe('repair-pr monitoring helper: one bounded run (AC4)', () => {
       const reserved = monitor('reserve-cycle', run, { now: at(5 + used), session: 's1', args: ['--reason', `fix failing test, try ${used}`, '--url', SHOP] });
       assert.equal(reserved.code, 0, reserved.stderr);
       assert.deepEqual(reserved.json.cycles, { used, limit: 3 });
+      closeCycle(run, 5 + used, 'kept-local', `try ${used} failed its checks`);
     }
     const refused = monitor('reserve-cycle', run, { now: at(9), session: 's1', args: ['--reason', 'one more', '--url', SHOP] });
     assert.equal(refused.code, 1);
@@ -207,6 +208,13 @@ describe('repair-pr monitoring helper: the quiet period (AC5, AC6)', () => {
   });
 });
 
+/** Closes the active repair cycle at minute `minute` with `outcome`. */
+function closeCycle(run, minute, outcome, reason, session = 's1') {
+  const closed = monitor('close-cycle', run, { now: at(minute), session, args: ['--outcome', outcome, '--reason', reason] });
+  assert.equal(closed.code, 0, closed.stderr || JSON.stringify(closed.json));
+  return closed.json;
+}
+
 const handoffReport = (run, minute, session = 's1') => {
   const result = monitor('handoff', run, { now: at(minute), session });
   assert.equal(result.code, 0, result.stderr || JSON.stringify(result.json));
@@ -318,7 +326,10 @@ describe('repair-pr monitoring helper: the handoff (AC10, AC11, AC14)', () => {
   test('used-up repair cycles are the blocker, and the attempts are listed', (t) => {
     const run = runFolder(t);
     monitor('start', run, { now: at(1), session: 's1', input: handoff(), args: ['--origin', 'handoff'] });
-    for (const n of [1, 2, 3]) monitor('reserve-cycle', run, { now: at(1 + n), session: 's1', args: ['--reason', `retry flaky test ${n}`, '--url', SHOP] });
+    for (const n of [1, 2, 3]) {
+      monitor('reserve-cycle', run, { now: at(1 + n), session: 's1', args: ['--reason', `retry flaky test ${n}`, '--url', SHOP] });
+      closeCycle(run, 1 + n, 'kept-local', `try ${n} still fails`);
+    }
     pass(t, run, 5, [{ url: SHOP, head: SHOP_HEAD, verdict: 'repair', reason: 'test fails: cart total off by one' }]);
     const report = handoffReport(run, 5);
     const shop = row(report, SHOP);
@@ -374,7 +385,8 @@ describe('repair-pr monitoring helper: resuming, joining and fresh budgets (AC9,
     pass(t, run, 3, [{ url: SHOP, head: SHOP_HEAD, verdict: 'pending' }, { url: CART, head: CART_HEAD, state: 'merged', verdict: 'stopped' }]);
 
     // s1 stops beating; after its lease a new session takes the same run over.
-    const resumed = monitor('start', run, { now: at(10), session: 's2', input: { members: [{ url: SHOP, verified: PUSHED }] }, args: ['--origin', 'explicit'] });
+    // A cycle is active, so its writer's lease is the longer one.
+    const resumed = monitor('start', run, { now: at(19), session: 's2', input: { members: [{ url: SHOP, verified: PUSHED }] }, args: ['--origin', 'explicit'] });
     assert.equal(resumed.code, 0, resumed.stderr);
     assert.equal(resumed.json.entry, 'resumed');
     assert.equal(resumed.json.role, 'writer');
@@ -384,7 +396,7 @@ describe('repair-pr monitoring helper: resuming, joining and fresh budgets (AC9,
     assert.equal(row(resumed.json, CART).status, 'merged', 'a retired PR is not taken up again');
     assert.equal(row(resumed.json, SHOP).expected, SHOP_HEAD, 'the recorded progress governs, not the new request');
 
-    const stale = monitor('observe', run, { now: at(11), session: 's1', input: [{ url: SHOP, verdict: 'clean', head: SHOP_HEAD }] });
+    const stale = monitor('observe', run, { now: at(20), session: 's1', input: [{ url: SHOP, verdict: 'clean', head: SHOP_HEAD }] });
     assert.equal(stale.code, 1);
     assert.equal(stale.json.status, 'not-writer', 'the interrupted session writes nothing more');
   });
