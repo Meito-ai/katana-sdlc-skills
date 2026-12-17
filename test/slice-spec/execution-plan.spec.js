@@ -193,6 +193,39 @@ describe('orderBatch (MEI-312 AC6, AC7, AC9)', () => {
     assert.equal(stripBatchPrefix('Plain title'), 'Plain title');
   });
 
+  test('resolves explicit non-sequential numeric refs without colliding with 1-based positions', () => {
+    const result = orderBatch({
+      tickets: [
+        { ref: '1', title: 'First slice', blockedBy: [] },
+        { ref: '3', title: 'Third slice', blockedBy: ['1'] },
+        { ref: '4', title: 'Fourth slice', blockedBy: ['3'] },
+      ],
+    });
+    assert.equal(result.ok, true);
+    assert.deepEqual(
+      result.ordered.map((t) => t.ref),
+      ['1', '3', '4'],
+    );
+  });
+
+  test('resolves title-based blockers cleanly on rerun when live existingChildren already holds a partially created batch ticket', () => {
+    const result = orderBatch({
+      existingChildren: [
+        { id: 'MEI-313', title: '1/3 · Publication', blockedBy: [] },
+      ],
+      tickets: [
+        { ref: 'T1', title: 'Publication', blockedBy: [] },
+        { ref: 'T2', title: 'Monitoring', blockedBy: ['Publication'] },
+        { ref: 'T3', title: 'Repairs', blockedBy: ['Monitoring'] },
+      ],
+    });
+    assert.equal(result.ok, true);
+    assert.deepEqual(
+      result.ordered.map((t) => t.ref),
+      ['T1', 'T2', 'T3'],
+    );
+  });
+
   test('detects dependency cycles and identifies affected tickets before writing (AC9)', () => {
     const result = orderBatch({
       tickets: [
@@ -382,6 +415,38 @@ describe('renderExecutionPlan, upsertExecutionPlan and validateExecutionPlan (ME
     const plainCard = '## Goal\n\nSummary.\n';
     const appended = upsertExecutionPlan(plainCard, sampleChildren.slice(0, 2));
     assert.ok(appended.indexOf('## Goal') < appended.indexOf('## Execution plan'));
+  });
+
+  test('ignores a ## Execution plan heading inside the embedded # Spec PRD', () => {
+    const epicWithPrdPlan = [
+      '## Goal',
+      '',
+      'Summary.',
+      '',
+      '## WSJF',
+      '',
+      '<!-- katana:wsjf:v1 -->',
+      '| BV | RR/OE | TC | CoD | Size | WSJF | Scored |',
+      '|---|---|---|---|---|---|---|',
+      '| 3 | 2 | 1 | 5 | 2 | 2.5 | 2026-12-16 |',
+      '',
+      '# Spec',
+      '',
+      '## Execution plan',
+      '',
+      'Author prose inside the PRD describing rollout phases.',
+    ].join('\n');
+
+    // Before upsert, validate must report missingSection (must NOT read the PRD's ## Execution plan!)
+    const beforeValidation = validateExecutionPlan(epicWithPrdPlan, sampleChildren.slice(0, 2));
+    assert.equal(beforeValidation.valid, false);
+    assert.equal(beforeValidation.missingSection, true);
+
+    // Upsert must insert a new ## Execution plan before ## WSJF and leave the PRD section intact!
+    const updated = upsertExecutionPlan(epicWithPrdPlan, sampleChildren.slice(0, 2));
+    assert.ok(updated.indexOf('## Execution plan') < updated.indexOf('## WSJF'));
+    assert.ok(updated.includes('Author prose inside the PRD describing rollout phases.'));
+    assert.equal(validateExecutionPlan(updated, sampleChildren.slice(0, 2)).valid, true);
   });
 
   test('validates execution plan against published children and detects drift', () => {

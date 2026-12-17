@@ -1467,6 +1467,90 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
       assertOutputFile(context.outputPath, { shouldExist: false });
     },
   },
+  {
+    id: 'draft-slices/sizing-fine-on-baseline-scope',
+    skill: 'draft-slices',
+    suite: 'mandatory',
+    risk: 'standard',
+    kind: 'atomic',
+    category: 'document',
+    smoke: false,
+    dependencies: ['src/skills/sdlc/atomic/draft-slices', MODULE_PATH, 'eval/assertions.js'],
+    description:
+      'Applies fine granularity with no cap on the MEI-246-style multi-area baseline scope, producing fine-grained vertical slices with full coverage.',
+    setup({ skillDir, ioDir }) {
+      const cardPath = join(ioDir, 'epic-card.md');
+      const prdPath = join(ioDir, 'prd.md');
+      const decisionsPath = join(ioDir, 'decisions.md');
+      const outputPath = join(ioDir, 'slices.md');
+      writeFileSync(
+        cardPath,
+        '# Automated PR handoff and repair\n\nDeliver PR publication, read-only diagnosis, bounded monitoring, automated conflict/CI repairs, and crash recovery.\n',
+        'utf8',
+      );
+      writeFileSync(
+        prdPath,
+        [
+          '# PRD: Automated PR handoff and repair',
+          '',
+          '## Requirements',
+          '- R1: Open verified PRs ready for review with draft fallback for missing evidence.',
+          '- R2: Refresh GitHub PR visuals at the published commit.',
+          '- R3: Assess CI checks, bot reviews and mergeability at one revision without edits.',
+          '- R4: Return stop reason when a PR merged, closed or moved head unexpectedly.',
+          '- R5: Monitor one or more published PRs for up to 30 minutes with quiet-period confirmation.',
+          '- R6: Pause writes on an unexpected external push and print the exact recovery command.',
+          '- R7: Batch attributable CI or bot defect repairs by owning repo and reverify before pushing.',
+          '- R8: Resolve mechanical merge conflicts locally and abandon ambiguous semantic conflicts safely.',
+          '- R9: Resume interrupted monitoring runs without resetting elapsed time or cycle budgets.',
+          '- R10: Reconcile uncertain remote writes against live host state before retrying.',
+          '',
+          '## Testing seams',
+          '- Publication seam: open-pr / visual-pr simulated host tests (R1-R2).',
+          '- Assessment seam: assess-pr snapshot grading tests (R3-R4).',
+          '- Monitoring seam: simulated host clock and quiet-period journey tests (R5-R6).',
+          '- Repair seam: temporary git repo conflict and check-fix tests (R7-R8).',
+          '- Recovery seam: interrupted write and resume reconciliation tests (R9-R10).',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+      writeFileSync(
+        decisionsPath,
+        [
+          'Slice granularity? -> fine (user)',
+          'Maximum new tickets? -> none (user)',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          card: cardPath,
+          prd: prdPath,
+          decisions: decisionsPath,
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { outputPath } };
+    },
+    verify({ reply, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => {
+          assert.match(content, /^Sizing:.*granularity=fine.*max-new=none/im, 'Sizing header must record fine and max-new=none');
+          assert.doesNotMatch(content, /cap-infeasible/i, 'uncapped fine run must not flag cap-infeasible');
+          const sliceCount = (content.match(/\*\*Blocked by\*\*\s*:/gi) ?? []).length;
+          assert.ok(sliceCount >= 4, `expected >= 4 fine-grained slices on five-area baseline scope, found ${sliceCount}`);
+          for (const req of ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10']) {
+            assert.match(content, new RegExp(`\\b${req}\\b`), `fine breakdown must cover ${req}`);
+          }
+        },
+      });
+    },
+  },
 
   // ── outcome-framing ─────────────────────────────────────────────────────────
   {

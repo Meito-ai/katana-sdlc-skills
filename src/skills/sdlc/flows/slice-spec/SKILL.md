@@ -98,10 +98,13 @@ Ask:
   overridden? Show its options and recommendation.
 
 Append answers to `decisions` (replacing each `(provisional)` line and updating any sizing change —
-last line for a question holds) and rerun `draft-slices` until approved. Done when the user approves,
-any infeasible cap is resolved or its smallest feasible count is explicitly approved, every requirement
-is covered or explicitly excluded, every slice is independently verifiable in one session, and existing
-children remain unchanged; from here, ask nothing.
+last line for a question holds). Whenever the user adjusts granularity or maximum, re-validate with
+`<skill-dir>/scripts/execution-plan.mjs sizing --granularity <value> --max-new <value>` before
+rerunning `draft-slices`; if invalid, explain why and ask for a correction rather than calling
+`draft-slices`. Rerun `draft-slices` until approved. Done when the user approves, any infeasible cap is
+resolved or its smallest feasible count is explicitly approved, every requirement is covered or
+explicitly excluded, every slice is independently verifiable in one session, and existing children
+remain unchanged; from here, ask nothing.
 
 ## 5. Write tickets
 
@@ -123,27 +126,32 @@ open issues and publish unscored.
 
 ## 7. Order and publish
 
-No preview. Follow [publication.md](publication.md) to:
+No preview. On dependency errors, partial stops, reruns with partial children, or diagram drift, follow
+[recovery.md](recovery.md).
 
-1. **Order and validate dependencies** (`execution-plan.mjs order`): blockers first; among available
-   tickets, scored entries sort by descending WSJF while keeping unscored positions and ties in approved
-   order; prefix new titles with `n/N ·` for this batch. On any dependency cycle or unresolvable
-   blocker, identify the affected tickets and pause before writing anything.
-2. **Reconcile existing children** (`execution-plan.mjs reconcile`): fetch live children first on any
-   rerun, keep existing children unchanged, reuse their real IDs for blocker links, and create only
-   missing tickets.
-3. **Publish, move and place**: handle missing labels per [labels.md](labels.md); label placeholder or
-   open-choice tickets (`<tmp>/design-<n>/design.md`) `needs-info` instead of `ready-for-agent`;
-   **Create an item** in publication order (parent=epic, blockers, labels, WSJF block); move per
-   [moves.md](moves.md); place newly published tickets in publication order within each column where the
-   adapter supports it, reporting the `n/N ·` numbering fallback when placement is unavailable or fails.
-   On any partial stop, halt immediately, leave the epic unmoved, and report completed and pending work.
-4. **Refresh `## Execution plan` and finish**: re-fetch published children (live relations override any
-   existing diagram), check drift (`execution-plan.mjs validate`), upsert one `## Execution plan`
-   Mermaid diagram (`execution-plan.mjs upsert`, preserving card, WSJF and `# Spec` PRD) via
-   **Update an item**, write any cold-start anchor WSJF blocks (`wsjf` `upsert`), and move the epic to
-   `ready` per [moves.md](moves.md). If tracker is unreachable, return pasteable tickets in execution
-   order with `n/N ·` titles and `Blocked by:` lines.
+1. **Order batch**: write `<tmp>/batch.json` (`existingChildren` + approved `tickets` with `ref`,
+   `title`, `blockedBy`, numeric `wsjf` or `null`, and target `column` via [moves.md](moves.md)) and run
+   `node <skill-dir>/scripts/execution-plan.mjs order --input <tmp>/batch.json`. Dependencies come
+   first; among available tickets, scored entries sort by descending WSJF while unscored positions and
+   ties stay in approved order; new batch titles receive `n/N ·` (`N` = this batch only). On cycle or
+   unresolvable/ambiguous blockers, pause before writing per [recovery.md](recovery.md).
+2. **Reconcile and create**: re-fetch live children (**Fetch an item**), write `<tmp>/reconcile.json`
+   and run `node <skill-dir>/scripts/execution-plan.mjs reconcile --input <tmp>/reconcile.json`. Handle
+   missing labels per [labels.md](labels.md). Keep pre-existing children untouched; for each pending
+   ticket in publication order, **Create an item** (`prefixedTitle`, parent=epic, real blocker IDs,
+   `needs-info` if `<tmp>/design-<n>/design.md` has placeholder criteria or open choices else
+   `ready-for-agent`, WSJF block) and move per [moves.md](moves.md).
+3. **Place in column**: group published batch tickets by column (`byColumn`) and place them in
+   publication order within each column via **Move an item** where supported; if unavailable or it
+   fails, keep the tickets and report the `n/N ·` numbering fallback.
+4. **Refresh `## Execution plan`**: re-fetch the epic and all live published children (**Fetch an item**;
+   published relations override any existing diagram), check drift (`node <skill-dir>/scripts/execution-plan.mjs validate --description <tmp>/epic.md --children <tmp>/children.json`),
+   generate the updated description (`node <skill-dir>/scripts/execution-plan.mjs upsert --description <tmp>/epic.md --children <tmp>/children.json` —
+   one Mermaid `flowchart LR` with real IDs, short titles, direct child dependencies, parallel
+   independent tickets, inserted before `## WSJF` or `# Spec` else appended, replacing only
+   `## Execution plan` on reruns), write via **Update an item**, write any cold-start anchor WSJF
+   blocks (`wsjf` `upsert`), and move the epic to `ready` per [moves.md](moves.md). If tracker is
+   unreachable, return pasteable tickets in execution order with `n/N ·` titles and `Blocked by:` lines.
 
 Report: ticket links (in execution order), column placement result (or numbering fallback),
 `## Execution plan` status (created/refreshed/drift fixed), completed and pending work if stopped

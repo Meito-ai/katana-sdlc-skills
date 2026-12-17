@@ -117,19 +117,30 @@ function buildLookup(entries, kind) {
     const bucket = map.get(key);
     if (!bucket.includes(entry)) bucket.push(entry);
   };
-  for (const entry of entries) {
-    if (kind === 'new') {
-      if (entry.ref) addKey(String(entry.ref).trim(), entry);
-      addKey(String(entry.approvedIndex + 1), entry);
+  if (kind === 'new') {
+    const explicitRefs = new Set();
+    for (const entry of entries) {
+      if (entry.explicitRef) {
+        explicitRefs.add(entry.ref);
+        addKey(entry.ref, entry);
+      } else {
+        addKey(entry.ref, entry);
+      }
       if (entry.id) addKey(String(entry.id).trim(), entry);
       addKey(entry.title.trim(), entry);
       addKey(normalizeTitle(entry.title), entry);
-    } else {
-      if (entry.id) addKey(String(entry.id).trim(), entry);
-      if (entry.title) {
-        addKey(entry.title.trim(), entry);
-        addKey(normalizeTitle(entry.title), entry);
-      }
+    }
+    for (const entry of entries) {
+      const posKey = String(entry.approvedIndex + 1);
+      if (!explicitRefs.has(posKey)) addKey(posKey, entry);
+    }
+    return map;
+  }
+  for (const entry of entries) {
+    if (entry.id) addKey(String(entry.id).trim(), entry);
+    if (entry.title) {
+      addKey(entry.title.trim(), entry);
+      addKey(normalizeTitle(entry.title), entry);
     }
   }
   return map;
@@ -147,6 +158,15 @@ function resolveBlockerRef(rawRef, newLookup, existingLookup) {
   }
   if (existingMatches.length === 1 && newMatches.length === 0) {
     return { kind: 'existing', target: existingMatches[0] };
+  }
+  // On rerun after partial publication, an existing child can be the already-created copy of
+  // the same batch ticket (same normalized title); resolve it to the batch ticket cleanly.
+  if (
+    newMatches.length === 1 &&
+    existingMatches.length === 1 &&
+    normalizeTitle(newMatches[0].title) === normalizeTitle(existingMatches[0].title)
+  ) {
+    return { kind: 'new', target: newMatches[0] };
   }
   if (newMatches.length === 0 && existingMatches.length === 0) {
     return { kind: 'unresolved', ref: trimmed };
@@ -224,13 +244,13 @@ export function orderBatch({ tickets, existingChildren = [] } = {}) {
 
   const normalizedTickets = tickets.map((ticket, approvedIndex) => {
     const baseTitle = stripBatchPrefix(ticket.title);
-    const ref = ticket.ref !== undefined && ticket.ref !== null && String(ticket.ref).trim() !== ''
-      ? String(ticket.ref).trim()
-      : `slice-${approvedIndex + 1}`;
+    const hasExplicitRef = ticket.ref !== undefined && ticket.ref !== null && String(ticket.ref).trim() !== '';
+    const ref = hasExplicitRef ? String(ticket.ref).trim() : `slice-${approvedIndex + 1}`;
     const wsjf = typeof ticket.wsjf === 'number' && Number.isFinite(ticket.wsjf) ? ticket.wsjf : null;
     return {
       ...ticket,
       ref,
+      explicitRef: hasExplicitRef,
       title: String(ticket.title ?? '').trim(),
       baseTitle,
       approvedIndex,
@@ -293,17 +313,19 @@ export function orderBatch({ tickets, existingChildren = [] } = {}) {
   const availableScored = [];
   const availableScoredSlots = [];
 
+  const enqueueAvailable = (ticket) => {
+    if (ticket.hasScore) {
+      availableScored.push(ticket);
+      availableScoredSlots.push(ticket.approvedIndex);
+    } else {
+      availableUnscored.push(ticket);
+    }
+  };
+
   for (const t of normalizedTickets) {
     const deg = blockedByNew.get(t.approvedIndex).size;
     inDegree.set(t.approvedIndex, deg);
-    if (deg === 0) {
-      if (t.hasScore) {
-        availableScored.push(t);
-        availableScoredSlots.push(t.approvedIndex);
-      } else {
-        availableUnscored.push(t);
-      }
-    }
+    if (deg === 0) enqueueAvailable(t);
   }
 
   const sorted = [];
@@ -327,15 +349,7 @@ export function orderBatch({ tickets, existingChildren = [] } = {}) {
     for (const depIdx of dependentsOf.get(chosen.approvedIndex)) {
       const nextDeg = inDegree.get(depIdx) - 1;
       inDegree.set(depIdx, nextDeg);
-      if (nextDeg === 0) {
-        const dep = normalizedTickets[depIdx];
-        if (dep.hasScore) {
-          availableScored.push(dep);
-          availableScoredSlots.push(dep.approvedIndex);
-        } else {
-          availableUnscored.push(dep);
-        }
-      }
+      if (nextDeg === 0) enqueueAvailable(normalizedTickets[depIdx]);
     }
   }
 
@@ -592,10 +606,25 @@ function findHeadingsOutsideFences(lines) {
   return headings;
 }
 
+function cardHeadingsBeforeSpec(headings) {
+  const specHeading = headings.find((h) => h.text === '# Spec');
+  return specHeading ? headings.filter((h) => h.index < specHeading.index) : headings;
+}
+
+function joinSections(before, section, after) {
+  const trimmedBefore = [...before];
+  while (trimmedBefore.length > 0 && trimmedBefore.at(-1).trim() === '') trimmedBefore.pop();
+  const parts = [];
+  if (trimmedBefore.length > 0) parts.push(trimmedBefore.join('\n'));
+  parts.push(section);
+  if (after.length > 0) parts.push(after.join('\n'));
+  return `${parts.join('\n\n')}\n`;
+}
+
 /**
- * Replaces `## Execution plan` in place when present; otherwise inserts before the earliest
- * `## WSJF` or `# Spec` heading outside fenced code blocks, or appends at the end.
- * Preserves card, `## WSJF`, and `# Spec` PRD lines untouched.
+ * Replaces `## Execution plan` in place when present in the epic card (never inside `# Spec`);
+ * otherwise inserts before the earliest `## WSJF` or `# Spec` heading outside fenced code blocks,
+ * or appends at the end. Preserves card, `## WSJF`, and `# Spec` PRD lines untouched.
  */
 export function upsertExecutionPlan(epicBody, children, options) {
   const section = renderExecutionPlan(children, options);
@@ -604,44 +633,35 @@ export function upsertExecutionPlan(epicBody, children, options) {
 
   const lines = normalized.split('\n');
   const headings = findHeadingsOutsideFences(lines);
+  const cardHeadings = cardHeadingsBeforeSpec(headings);
 
-  const existingHeading = headings.find((h) => h.text === EXECUTION_PLAN_HEADING);
+  const existingHeading = cardHeadings.find((h) => h.text === EXECUTION_PLAN_HEADING);
   if (existingHeading) {
     const nextHeading = headings.find((h) => h.index > existingHeading.index);
-    const before = lines.slice(0, existingHeading.index);
-    const after = nextHeading ? lines.slice(nextHeading.index) : [];
-    while (before.length > 0 && before.at(-1).trim() === '') before.pop();
-    const parts = [];
-    if (before.length > 0) parts.push(before.join('\n'));
-    parts.push(section);
-    if (after.length > 0) parts.push(after.join('\n'));
-    return `${parts.join('\n\n')}\n`;
+    return joinSections(
+      lines.slice(0, existingHeading.index),
+      section,
+      nextHeading ? lines.slice(nextHeading.index) : [],
+    );
   }
 
   const insertBefore = headings.find((h) => h.text === '## WSJF' || h.text === '# Spec');
   if (insertBefore) {
-    const before = lines.slice(0, insertBefore.index);
-    const after = lines.slice(insertBefore.index);
-    while (before.length > 0 && before.at(-1).trim() === '') before.pop();
-    const parts = [];
-    if (before.length > 0) parts.push(before.join('\n'));
-    parts.push(section);
-    parts.push(after.join('\n'));
-    return `${parts.join('\n\n')}\n`;
+    return joinSections(lines.slice(0, insertBefore.index), section, lines.slice(insertBefore.index));
   }
 
   return `${normalized}\n\n${section}\n`;
 }
 
 /**
- * Validates an epic body's `## Execution plan` Mermaid diagram against live published children
- * and reports any drift in ticket IDs or direct child-to-child blocker edges.
+ * Validates an epic card's `## Execution plan` Mermaid diagram (before `# Spec`) against live
+ * published children and reports any drift in ticket IDs or direct child-to-child blocker edges.
  */
 export function validateExecutionPlan(epicBody, children) {
   const normalized = String(epicBody ?? '').replace(/\r\n/g, '\n');
   const lines = normalized.split('\n');
   const headings = findHeadingsOutsideFences(lines);
-  const planHeading = headings.find((h) => h.text === EXECUTION_PLAN_HEADING);
+  const planHeading = cardHeadingsBeforeSpec(headings).find((h) => h.text === EXECUTION_PLAN_HEADING);
 
   const expectedIds = new Set(children.map((c) => String(c.id).trim()));
   const expectedEdges = new Set();
@@ -773,22 +793,14 @@ export async function main(argv) {
       granularity: options.granularity,
       maxNew: options['max-new'],
     });
-    if (!sizing.ok) {
-      const error = new Error(sizing.errors.join('; '));
-      error.payload = sizing;
-      throw error;
-    }
+    if (!sizing.ok) throw new Error(sizing.errors.join('; '));
     if (options.proposed !== undefined) {
       const feasibility = checkFeasibility({
         maxNew: sizing.maxNew,
         proposedNewCount: Number(options.proposed),
         existingChildrenCount: options.existing !== undefined ? Number(options.existing) : 0,
       });
-      if (!feasibility.ok) {
-        const error = new Error(feasibility.reason);
-        error.payload = feasibility;
-        throw error;
-      }
+      if (!feasibility.ok) throw new Error(feasibility.reason);
       return JSON.stringify({ ...sizing, ...feasibility }, null, 2);
     }
     return JSON.stringify(sizing, null, 2);
@@ -797,22 +809,14 @@ export async function main(argv) {
   if (command === 'order') {
     const payload = await readJsonInput(options.input, 'order');
     const result = orderBatch(payload);
-    if (!result.ok) {
-      const error = new Error(JSON.stringify(result, null, 2));
-      error.payload = result;
-      throw error;
-    }
+    if (!result.ok) throw new Error(JSON.stringify(result, null, 2));
     return JSON.stringify(result, null, 2);
   }
 
   if (command === 'reconcile') {
     const payload = await readJsonInput(options.input, 'reconcile');
     const result = reconcileChildren(payload);
-    if (!result.ok) {
-      const error = new Error(JSON.stringify(result, null, 2));
-      error.payload = result;
-      throw error;
-    }
+    if (!result.ok) throw new Error(JSON.stringify(result, null, 2));
     return JSON.stringify(result, null, 2);
   }
 

@@ -502,6 +502,30 @@ describe('MEI-284: offline positive and negative grader tests for new atomic ski
       );
     });
 
+    withScenarioWorkspace('draft-slices/sizing-fine-on-baseline-scope', (scenario, ws) => {
+      writeFileSync(
+        ws.context.outputPath,
+        [
+          'Sizing: granularity=fine, max-new=none, proposed=5 new (0 existing unchanged)',
+          '1. **Blocked by**: none',
+          '2. **Blocked by**: none',
+          '3. **Blocked by**: 1, 2',
+          '4. **Blocked by**: 3',
+          '5. **Blocked by**: 4',
+          'R1 R2 R3 R4 R5 R6 R7 R8 R9 R10',
+        ].join('\n'),
+        'utf8',
+      );
+      assert.doesNotThrow(() => scenario.verify({ reply: `done: ${ws.context.outputPath}`, context: ws.context }));
+      // Too few slices for fine granularity must fail
+      writeFileSync(
+        ws.context.outputPath,
+        'Sizing: granularity=fine, max-new=none, proposed=2 new (0 existing unchanged)\n1. **Blocked by**: none\n2. **Blocked by**: 1\nR1 R2 R3 R4 R5 R6 R7 R8 R9 R10\n',
+        'utf8',
+      );
+      assert.throws(() => scenario.verify({ reply: `done: ${ws.context.outputPath}`, context: ws.context }), />= 4/);
+    });
+
     withScenarioWorkspace('outcome-framing/product-activity-to-outcome', (scenario, ws) => {
       writeFileSync(
         ws.context.outputPath,

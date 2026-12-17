@@ -20,7 +20,7 @@ const read = (...parts) => readFileSync(join(...parts), 'utf8');
 const flat = (text) => text.replace(/\s+/g, ' ');
 
 const sliceSpecMd = read(SLICE_SPEC, 'SKILL.md');
-const publicationMd = read(SLICE_SPEC, 'publication.md');
+const recoveryMd = read(SLICE_SPEC, 'recovery.md');
 const draftSlicesMd = read(DRAFT_SLICES, 'SKILL.md');
 const trackerMd = read(TRACKER, 'SKILL.md');
 const trackerCustomMd = read(TRACKER, 'custom.md');
@@ -44,6 +44,7 @@ describe('MEI-312 skill contracts (AC1-AC10)', () => {
     assert.match(step4, /infeasible cap/i);
     assert.match(step4, /smallest feasible count/i);
     assert.match(step4, /existing children.*unchanged/i);
+    assert.match(step4, /re-validate.*execution-plan\.mjs sizing/i);
   });
 
   test('AC2, AC3, AC4, AC5: draft-slices supports session-only fine/balanced/coarse, cap on new tickets only, guard, and infeasible cap note', () => {
@@ -59,7 +60,7 @@ describe('MEI-312 skill contracts (AC1-AC10)', () => {
   });
 
   test('AC6, AC7, AC8, AC9, AC10: slice-spec publication covers ordering, n/N numbering, column placement fallback, cycle pause, partial stop reconciliation, and Execution plan refresh', () => {
-    const combined = flat(`${sliceSpecMd}\n${publicationMd}`);
+    const combined = flat(`${sliceSpecMd}\n${recoveryMd}`);
     assert.match(combined, /descending WSJF/i);
     assert.match(combined, /unscored.*approved (?:positions|order)/i);
     assert.match(combined, /n\/N ·/);
@@ -67,11 +68,12 @@ describe('MEI-312 skill contracts (AC1-AC10)', () => {
     assert.match(combined, /numbering fallback/i);
     assert.match(combined, /## Execution plan/);
     assert.match(combined, /flowchart LR/);
-    assert.match(combined, /independent tickets.*parallel/i);
+    assert.match(combined, /parallel independent tickets/i);
     assert.match(combined, /cycle.*unresolvable|unresolvable.*cycle/i);
     assert.match(combined, /pause before writing/i);
     assert.match(combined, /completed and pending work|Completed.*Pending/i);
-    assert.match(combined, /reconciles? existing children before creating/i);
+    assert.match(combined, /missingBlockers/);
+    assert.match(combined, /reconcile/i);
   });
 
   test('AC7: issue-tracker and every shipped adapter document optional column placement and numbering fallback under Move an item', () => {
