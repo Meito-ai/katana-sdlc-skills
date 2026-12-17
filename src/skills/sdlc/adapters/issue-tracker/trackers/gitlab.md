@@ -89,6 +89,9 @@ on merge unless disabled. GitHub PR: `Refs <issue URL>` (manual close). Closing 
 
 **Native, with fallback:** no `Board:` line. `States:` maps to scoped label (`workflow::ready`) or
 `opened`/`closed`. Scoped label: check it exists in the item's own project (`glab label list -R <its
-project>`), then `glab issue update <iid> -l <label> -u <other labels in scope>`. Open/close:
-`glab issue reopen`/`close <iid>`. Unmapped, or a label the item's own project lacks, leaves state
-unchanged and reports it.
+project>`), then `glab issue update <iid> -l <label> -u <other labels in scope>`, replacing only other
+labels in that scope while preserving all other labels including `ready-for-agent`. Open/close:
+`glab issue reopen`/`close <iid>`. `glab issue update` exposes no conditional guard; read the item back
+via `glab issue view <iid> --output json` to verify the target label or state holds and report any
+observed conflict. Unmapped, or a label the item's own project lacks, leaves state unchanged and reports
+it.

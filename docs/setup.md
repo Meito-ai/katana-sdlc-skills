@@ -85,7 +85,14 @@ technical design is the only open question.
 | `needs-tech-design` | Todo / Ready | Only technical design remains open on the issue. |
 | `needs-ui-design` | Backlog / In Design | A Product Designer still needs to supply the UX design. |
 | `ready` | Todo / Ready | An issue is ready for implementation or an epic has been sliced. |
+| `in-progress` | In Progress | Optional execution move: `implement-issue` starts its first build once design is settled. |
+| `in-review` | In Review | Optional execution move: every expected PR (including any home map PR) is published, open and non-draft. |
 | `wontfix` | Canceled | The team has decided to close the item without a change. |
+
+`in-progress` and `in-review` are offered independently during setup and reconfiguration: map either,
+both, or neither (leaving them unmapped to rely on native tracker/PR automation). Execution moves
+preserve all existing labels (including `ready-for-agent`), except GitLab scoped workflow labels in the
+same scope.
 
 **Check for overlapping labels before enabling automatic moves.** The current
 [move rules](../src/skills/sdlc/flows/build-up-spec/moves.md) pick `needs-tech-design`

@@ -27,13 +27,8 @@ Take each target's `checks` (lint, typecheck, build, test and single-test) and `
 
 ## 3. Build each target
 
-A target whose change uses another target's new interface (per the approved design's key interfaces
-and coupling) builds after that one; independent targets may build at once, each in its own sub-agent.
-For each, run `build-issue` with `checkout=<worktree>`, `repo=<name>`, its `checks`, `standards` (the
-header's `Standards` plus the repo's `Instructions` and `Standards`), `adrs` (the header's plus the
-repo's), `adr-conventions` when the repo keeps ADRs, `approved-adrs` the scope's ADRs column assigns to
-that repo, `issue`, `prd`, `design`, `base=<baseSha>`, `decisions`, `output=<run>/<repo>/build-0.md`,
-and no `knowledge-base` or `verification-map`; report home-owned approved ADRs to the Engineer. Route `decision needed` via step 6. A target with no commit ahead joins unchanged repos.
+Immediately before the first build, run [SKILL.md](../SKILL.md#6-build)'s `in-progress` execution move once for the issue. A target whose change uses another target's new interface (per approved interfaces and coupling) builds after that one; independent targets may build in parallel sub-agents.
+For each, run `build-issue` with `checkout=<worktree>`, `repo=<name>`, its `checks`, `standards` (header's `Standards` + repo's `Instructions`/`Standards`), `adrs` (header's + repo's), `adr-conventions` when kept, `approved-adrs` assigned to that repo, `issue`, `prd`, `design`, `base=<baseSha>`, `decisions`, `output=<run>/<repo>/build-0.md`, and no `knowledge-base` or `verification-map`; report home-owned approved ADRs to the Engineer. Route `decision needed` via step 6. Targets without commits join unchanged repos.
 
 ## 4. Check each target
 
@@ -62,15 +57,13 @@ these stops the run with it.
 
 Compose the build handoff: pipe
 `{item, changed: [{repo, worktree, base, report, mutation?}], unchanged: [{repo, checkout} | {repo, unavailable}], map?}`
-to `node <verify-behavior dir>/scripts/handoff.mjs compose`, with `item` the issue key, each changed
-target with `baseSha` as `base`, its checks report and its `mutation` command when it has one, each
-`dependency` in `workspace` as unchanged, by its checkout or its `Available` reason, and, after step 5,
-`map: {repo: <home>, checkout: <home Checkout>, path: <map>, base, candidate}`.
-Write it to `<run>/handoff-0.md` and run
-`node <verify-behavior dir>/scripts/handoff.mjs check --handoff <run>/handoff-0.md --checkout <repo>=<path>`,
-with one `--checkout` per target worktree and available dependency checkout. On a reject,
-rerun that repo's `build-issue` with `verification=<run>/<repo>/checks-0.md`, then its check, the
-compose and the check once more. A second reject stops the run with the handoff and its problems.
+to `node <verify-behavior dir>/scripts/handoff.mjs compose` (`item` = issue key; each changed target with
+`baseSha` as `base`, report, optional `mutation`; each `dependency` in `workspace` as unchanged by checkout
+or `Available` reason; after step 5, `map: {repo: <home>, checkout: <home Checkout>, path: <map>, base, candidate}`).
+Write `<run>/handoff-0.md` and run
+`node <verify-behavior dir>/scripts/handoff.mjs check --handoff <run>/handoff-0.md --checkout <repo>=<path>`
+per target worktree and available dependency. On reject, rerun that repo's `build-issue` with
+`verification=<run>/<repo>/checks-0.md`, recheck, recompose and recheck once; a second reject stops.
 
 ## 7. Verify the combined product
 

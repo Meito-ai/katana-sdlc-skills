@@ -13,24 +13,26 @@ When `draft-design` requires a model, ask once with the code trigger, what it ch
 
 ## The gate
 
-Show changes from the approved design, the draft (including `## Artifact lifecycle`, and `## Alternatives`
-and its recommendation when present), each new or conflicting choice or `open:` lifecycle row (options +
-recommendation), any adapter text fallbacks, and body-limit warnings. Resolve all open rows and choices before approval. For choices against the recommendation, append answers and rejected alternatives to `decisions`, redraft with `draft-design` (putting rejected alternatives in `## Proposed ADRs`) and show it. For a formal model, show it, the result, bounds/assumptions/omissions and added criteria; a pass covers the model, not the system. Revise counterexamples until it passes. Number each draft shown (`r1`, `r2`, …), listing changes. Stop until approved: the Engineer answers yes to `Approve design revision r<n>?` for the latest, recorded in `decisions`.
+Show changes from the approved design, the draft (including `## Artifact lifecycle`, `## Alternatives`
+and its recommendation), each new/conflicting choice or `open:` row (options + recommendation), adapter
+text fallbacks, and body-limit warnings. Resolve all open rows and choices before approval. For choices
+against the recommendation, append answers and rejected alternatives to `decisions`, redraft with
+`draft-design` (putting rejected alternatives in `## Proposed ADRs`) and show it. For a formal model, show
+it, the result, bounds/assumptions/omissions and added criteria (a pass covers the model, not the system);
+revise counterexamples until it passes. Number each draft shown (`r1`, `r2`, …), listing changes. Stop until approved: the Engineer answers yes to `Approve design revision r<n>?` for the latest, recorded in `decisions`.
 
 On approval:
-1. Merge `## Key interfaces`, `## Coupling` and `## Artifact lifecycle` alongside it, `## Testing seams`, `## Rollout` (before
-   `## Out of scope`), new `AC`s, and new `R`s in `Covers:` into the issue — or for epic-as-issue, into
-   its PRD in place (`## Implementation decisions`, `## Coupling`, `## Artifact lifecycle`, `## Further notes`, `R` numbers). Omit
-   `## Alternatives` from the saved issue or PRD. Persist the settled answers and applicable
-   `## Proposed ADRs` with Engineer approval, rationale, alternatives considered (including every rejected
-   alternative from `## Alternatives`) and the criteria they cover. Retain valid prior decisions and mark
-   replaced proposals superseded.
-2. **Comment** `Original before implement-issue, <date>` with the original body, then **Update an item**.
+1. Merge `## Key interfaces`, `## Coupling`, `## Artifact lifecycle`, `## Testing seams`, `## Rollout`
+   (before `## Out of scope`), new `AC`s and `R`s in `Covers:` into the issue — or for epic-as-issue, its
+   PRD (`## Implementation decisions`, `## Coupling`, `## Artifact lifecycle`, `## Further notes`, `R`
+   numbers). Omit `## Alternatives`. Persist settled answers and `## Proposed ADRs` with approval,
+   rationale, alternatives considered (rejected ones included) and covered criteria. Keep valid prior
+   decisions; mark replaced proposals superseded.
+2. **Comment** `Original before implement-issue, <date>` with original body, then **Update an item**.
 3. Replace `needs-tech-design` with `ready-for-agent` (epic-as-issue only drops `needs-tech-design`),
    **Move an item** to `ready` if `States:` ([Tracker lines](../issue-tracker/SKILL.md#tracker-lines)) maps
-   it (report item + state if move fails), and patch any amended PRD (**Epic PRD**).
-4. Tracker unreachable: hand back the text; step 9 puts design in the PR. Keep issue/PRD in
-   context.
+   it (report item + state on failure), and patch amended PRD (**Epic PRD**).
+4. Tracker unreachable: hand back text; step 9 puts design in the PR. Keep issue/PRD in context.
 
 ## Scope change
 

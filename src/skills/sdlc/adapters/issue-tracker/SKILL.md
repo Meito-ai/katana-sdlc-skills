@@ -32,7 +32,8 @@ Lines: `Tracker:`, `Board:`, `States:` (under `### Issue tracker`), `Backlog:` (
 `WSJF scope:` (`### WSJF`). `Backlog:` is where items are filed; `Board:` is the board moves use, only
 when the adapter's **Move an item** keeps moves apart from filing (a GitHub Project as `<owner>/<number>`).
 `States: <katana state>=<tracker state>, …` maps `needs-info`, `needs-spec`, `needs-tech-design`,
-`needs-ui-design`, `ready`, and `wontfix`; `States: none` records a deliberate labels-only choice.
+`needs-ui-design`, `ready`, `in-progress`, `in-review`, and `wontfix` (`in-progress` and `in-review` are
+optional, independent execution moves); `States: none` records a deliberate labels-only choice.
 To change existing tracker settings, name `/setup-katana-skills tracker`.
 
 - **Local file**: if `Tracker lines: local, see <file>` is set, read/write all tracker lines in that file's
@@ -99,10 +100,16 @@ An **id** is the tracker's key (`ENG-12`, `#42`, `PROJ-7`); a **target** matches
   close line.
 
 ### 12. Move an item
-- **In**: id, katana state. **Out**: new state (from `States:` mapping).
+- **In**: id, katana state, optional expected live state. **Out**: new state (from `States:` mapping) or
+  conflict report.
 - Check the mapped state against the item's own workflow (its team, project or board), not the repo
   default: an item filed elsewhere still moves when its workflow holds that state; otherwise skip the
   move and report it. Never change a tracker line.
+- **Labels**: preserves all labels (including `ready-for-agent`), except scoped workflow labels in the
+  same scope representing the board column.
+- **Conditional write & verification**: use a conditional write (optimistic concurrency, expected-state
+  guard or live transition check) where the tracker supports it, then read the item's state back to verify
+  the target holds and report any observed conflict.
 - **Fallback**: unmapped state, `States: none` or no workflow states -> leave unchanged and report it.
 
 ## Bounded reads
@@ -116,11 +123,11 @@ read (same `updated` time), but the pre-publication duplicate search still runs.
 
 ## Verified writes
 
-After **Create an item**, **Update an item** or an **Epic PRD** patch, read the item back and compare it
-with the approved fields: title, body, labels, parent and relations. Report any difference; a relation
-the tracker created from a link in the body that the preview did not approve is one, removed where the
-adapter can. An update fetches first and changes only the approved fields, keeping unrelated edits a
-person made since the preview.
+After **Create an item**, **Update an item**, an **Epic PRD** patch or **Move an item**, read the item
+back and compare it with the approved fields (title, body, labels, parent, relations) or moved state.
+Report any difference or observed conflict; a relation the tracker created from a link in the body that
+the preview did not approve is one, removed where the adapter can. An update fetches first and changes
+only the approved fields, keeping unrelated edits a person made since the preview.
 
 ## Body limit & Unreachable
 

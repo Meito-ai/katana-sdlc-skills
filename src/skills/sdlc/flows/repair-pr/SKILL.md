@@ -60,10 +60,10 @@ invocation has no argument. It prints one JSON object:
 
 Make a scratch folder outside every working tree (`mktemp -d`) and run
 `node <skill-dir>/scripts/snapshot.mjs collect --url <url> --output <scratch>/pr-1.json`. Its `linked`
-rows are the PR's established linked set, read from the `## Work item` section of its description. The
-members are the selected PR at `expectedHead` and each linked row with a URL at the head its own
-snapshot shows; a row whose head differs from that snapshot changed since publication: report it as a
-risk. The round that published a linked set verified it as one, so start with `verifiedTogether: true`.
+rows are the PR's established linked set from `## Work item`. Members are the selected PR at
+`expectedHead`, each linked row with a URL at its snapshot's head, and each unpublished (`pending`) row as
+`{repo}`; a head differing from that snapshot changed since publication: report it as a risk. A linked set
+was verified as one, so start with `verifiedTogether: true`.
 
 ## 2. Start the run
 
@@ -104,50 +104,51 @@ On the first pass only: an automatic handoff carries the issue context; on reque
 ## 5. Assess
 
 For each snapshot, run `assess-pr` with `snapshot`, `expected-head` set to that member's `expected`
-and `issue` set to the context from step 4. A `blocked: <reason>` is the verdict `incomplete` with the
-reason. Pass assess-pr's verdict and findings through as it gives them. Pipe one row per member,
-`{url, verdict, snapshot, reason, links, findings}` (the first reason, the cited links, and each
+and `issue` from step 4. A `blocked: <reason>` is verdict `incomplete` with that reason; pass assess-pr's
+verdict and findings through. Pipe one row per member,
+`{url, verdict, snapshot, reason, links, findings}` (first reason, cited links, and each
 `## Actionable findings` entry as `{id, correction, evidence}`), to
-`node <skill-dir>/scripts/monitor.mjs observe <run> --session <session>`. It retires a merged or
-closed PR at once, settles a write of unknown outcome (`reconciled`), pauses a PR whose head moved and
-every sibling verified with it, blocks a PR that needs a repair or cannot be read, and keeps the quiet
-period. Follow its `next`:
+`node <skill-dir>/scripts/monitor.mjs observe <run> --session <session>`. It retires merged/closed PRs,
+settles unknown writes (`reconciled`), pauses moved heads and dependent siblings, blocks PRs needing
+repair or unreadable, and keeps the quiet period.
 
-- `repair`: repair `urls` per [repair.md](repair.md); with `reserved: true` its cycle is already
-  reserved, so resume it.
+As writer, reconcile `in-review` by re-reading live tracker state and running
+`node <skill-dir>/scripts/execution.mjs decide <run> --milestone in-review --item <id> --states <States:> --live-state <state> --from-monitor`
+(omit `--item` if unknown; add `--complete` only when the full PR set is established): on `move`, run
+`node <skill-dir>/scripts/execution.mjs begin <run> --item <id> --milestone in-review --from <from> --to <to>`,
+**Move an item**, and `node <skill-dir>/scripts/execution.mjs confirm <run> --item <id> --milestone in-review --outcome <confirmed|failed|conflict> --state <observed> --reason <text>`.
+Report failures, conflicts, uncertainty or unexpected state and continue; tracker retries consume no repair cycle.
+
+Follow `observe`'s `next`:
+
+- `repair`: repair `urls` per [repair.md](repair.md); with `reserved: true` its cycle is already reserved, so resume it.
 - `verify` or `refresh`: per [recover.md](recover.md).
 - `poll`: wait `waitSeconds` (`sleep`), then step 3.
-- `final-assessment`: every remaining PR is quiet; wait `waitSeconds`, then step 3. The pass taken
-  after `due` is the fresh assessment that verifies them; any change restarts the quiet period.
+- `final-assessment`: every remaining PR is quiet; wait `waitSeconds`, then step 3 (after `due` verifies them; any change restarts quiet).
 - `handoff`: step 6.
 
-The writer holds the run for 3 minutes after its last helper call, 15 while a repair, verification or
-refresh is owed. Around a long step (an `assess-pr` pass over many PRs, a skill call), run
-`node <skill-dir>/scripts/monitor.mjs beat <run> --session <session>` so it keeps the run. An exit 1 with `status: not-writer` means this session lost the run: make no write and go to step 6 as
-an observer.
+The writer holds the run 3 minutes after its last helper call, 15 while a repair, verification or
+refresh is owed. Around long steps, run `node <skill-dir>/scripts/monitor.mjs beat <run> --session <session>`.
+Exit 1 with `status: not-writer` means this session lost the run: make no write and go to step 6 as observer.
 
 ## 6. Hand off
 
-Run `node <skill-dir>/scripts/monitor.mjs handoff <run> --session <session>`. As the writer it ends the
-run; anyone else only reads it. Report each member, in its order:
+Run `node <skill-dir>/scripts/monitor.mjs handoff <run> --session <session>` (writer ends the run;
+others only read). Report each member in order:
 
-- **URL**, **observed head** and, when they differ, the expected one; the **review status** as last
-  observed, unchanged by this run.
-- **Outcome**: `verified`, `merged` (before monitoring verified it, reported apart from success),
-  `closed` (without merging), `paused`, `blocked`, `unverified` or `unpublished`, with the last verdict.
-- **Attempts**, each cycle with its outcome; **writes**, each push or withheld, failed or uncertain
-  write with its reason, a visual not refreshed included; **risks** (with an uncertain scope, an unsafe
-  checkout, a repair kept local with its commit and checkout, an outstanding approval and each item
-  assess-pr deferred) and **evidence** links.
-- **Next action**: a `final` status alone, or the `blocker`, the `remedy` and the `command`, as printed:
-  the real URL, or `/implement-issue <input>` for a PR never published. A PR that needs a repair lists
-  each actionable finding with its correction (`findings`). For a paused PR, add the
-  checkout that keeps the local work and summarize the commits between the expected and observed heads
-  with their authors and files, from `recover.mjs inspect` per [recover.md](recover.md) (or the
-  snapshot's commits without a checkout); `risks` names any repair `preserved`.
+- **URL**, **observed head** (and expected if different), and **review status** as last observed, unchanged.
+- **Outcome**: `verified`, `merged` (reported apart from success), `closed`, `paused`, `blocked`,
+  `unverified` or `unpublished`, with last verdict.
+- **Attempts**, each cycle and outcome; **writes**, each push or withheld/failed/uncertain write with
+  reason (unrefreshed visual included); **risks** (uncertain scope, unsafe checkout, repair kept local
+  with commit/checkout, outstanding approval, deferred items) and **evidence** links.
+- **Next action**: `final` status alone, or `blocker`, `remedy` and `command`, as printed (real URL, or
+  `/implement-issue <input>` if unpublished). A PR needing repair lists each finding with its correction
+  (`findings`). For a paused PR, name the checkout keeping local work and summarize commits between
+  expected and observed heads (authors, files) from `recover.mjs inspect` ([recover.md](recover.md)) or
+  snapshot commits; `risks` names any `preserved` repair.
 
-Name a `prior` run incomplete with what is `missing`. Then the combined result as printed: `success` only when every PR is verified or merged early,
-`final` when all merged or closed, otherwise `incomplete` with each reason. When step 1 stopped before
-any run, the report is the blocker (`reason` or `detail`), the access or input it needs (`need`), how to
-restore it (`restore`) and the exact retry command (`retry`), with the actual URL wherever one is known.
+Name a `prior` run incomplete with what is `missing`. Print combined result: `success` only when all PRs
+are verified or merged early, `final` when all merged or closed, else `incomplete` with reasons. If step 1
+stopped before a run, report `reason`/`detail`, `need`, `restore` and exact `retry` command with real URL.
 Remove the scratch folder.

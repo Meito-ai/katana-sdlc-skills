@@ -102,7 +102,9 @@ Epic label: <yes|no>
 Each operation opens with its support marker and `Connection:`, then its calls: the MCP tool and
 arguments, or the HTTP method, path, authentication header and a request example; the response fields
 it reads; pagination; errors; and for a fallback the exact text it writes. **Move an item** follows
-`## Workflow` for transitions; a `Board:` it needs is named there.
+`## Workflow` for transitions (a `Board:` it needs is named there), preserves non-workflow labels, uses a
+conditional write where supported (ETag/`If-Match`, version or expected-state guard), and reads the item
+back to verify the target state and report any observed conflict.
 
 ## Refresh
 
