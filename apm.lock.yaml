@@ -652,7 +652,7 @@ dependencies:
   - .claude/skills/maintain-verification-map/source-review.md
   deployed_file_hashes:
     .agents/skills/maintain-verification-map/LICENSE-cursor-plugins: sha256:7597d7bc7156338d35c4ca515cea2d63cf2d1380d75709b1640cfb0d53d41aa3
-    .agents/skills/maintain-verification-map/SKILL.md: sha256:5c21e5e401894d60712f630bbf27cf3fa712216bc7a79ffa083a658a6d4d01a0
+    .agents/skills/maintain-verification-map/SKILL.md: sha256:c4c687d618177c6e292c3dccc7024838a060f284813a222d538a95a6c8f897a9
     .agents/skills/maintain-verification-map/pack-contract.md: sha256:814b3e05cc450d0731afea480554861e8b7080ddef0d4e3149c42b29df44972c
     .agents/skills/maintain-verification-map/product-map.md: sha256:cf4a60df05fc97bc9d9604135fa5c145f10c6a6b162ae54b098487b166b47797
     .agents/skills/maintain-verification-map/report.md: sha256:2ab8ea2027daedb96c002259c1fcc191166a901bb667f3fbf09f1cf9d3d26187
@@ -660,7 +660,7 @@ dependencies:
     .agents/skills/maintain-verification-map/scripts/check-pack-index.mjs: sha256:7099e216ad3b6559fc6701721f1ed6732e9118a2f72cb37d82e16f4919e4c8e5
     .agents/skills/maintain-verification-map/source-review.md: sha256:8e778ab29a6202a682ed8d9f355424c2180d5e3b67f2c7920a11a083a29b0dd3
     .claude/skills/maintain-verification-map/LICENSE-cursor-plugins: sha256:7597d7bc7156338d35c4ca515cea2d63cf2d1380d75709b1640cfb0d53d41aa3
-    .claude/skills/maintain-verification-map/SKILL.md: sha256:5c21e5e401894d60712f630bbf27cf3fa712216bc7a79ffa083a658a6d4d01a0
+    .claude/skills/maintain-verification-map/SKILL.md: sha256:c4c687d618177c6e292c3dccc7024838a060f284813a222d538a95a6c8f897a9
     .claude/skills/maintain-verification-map/pack-contract.md: sha256:814b3e05cc450d0731afea480554861e8b7080ddef0d4e3149c42b29df44972c
     .claude/skills/maintain-verification-map/product-map.md: sha256:cf4a60df05fc97bc9d9604135fa5c145f10c6a6b162ae54b098487b166b47797
     .claude/skills/maintain-verification-map/report.md: sha256:2ab8ea2027daedb96c002259c1fcc191166a901bb667f3fbf09f1cf9d3d26187
@@ -669,7 +669,7 @@ dependencies:
     .claude/skills/maintain-verification-map/source-review.md: sha256:8e778ab29a6202a682ed8d9f355424c2180d5e3b67f2c7920a11a083a29b0dd3
   source: local
   local_path: ./src/skills/sdlc/atomic/maintain-verification-map
-  content_hash: sha256:7f552fccbb4542c53297171c395f9d356f323e9842078cc511c9f95e2d2d4828
+  content_hash: sha256:5091f14a66c318bf64a69001493d671702b2c47b66ce0dce25fbb6b9b54e191f
   is_dev: true
 - repo_url: _local/open-pr
   name: open-pr
@@ -949,7 +949,7 @@ dependencies:
     .agents/skills/review-change/LICENSE-anthropic-code-review: sha256:90d24b0ea5c5e2aed9c5520352cbb54bd7c3398b1d4e9ef309df172b452e243d
     .agents/skills/review-change/LICENSE-anthropic-security-review: sha256:320059c0501a5aee438b37ea859157970444a123e695ea8ea2133de8a08b98bd
     .agents/skills/review-change/LICENSE-mattpocock-skills: sha256:02d7678fa723e3a6f40ccfc7b2b987f69e44827d89e1cc489160cbcc764d4c18
-    .agents/skills/review-change/SKILL.md: sha256:1f7c4ef167589a9fb458f15643ac6b70470813a7c62d739e34a445b9f4070d68
+    .agents/skills/review-change/SKILL.md: sha256:a26cfaa16d3b34c67b4bbc6c97d2f55f211aa4b289cb8e286f609fa8ab855a3c
     .agents/skills/review-change/contracts.md: sha256:912694f795483b6048718eb101fff789bbbc12fcfab2b136cf02ee3e31274d26
     .agents/skills/review-change/ledger.md: sha256:9b9377d4fffff346b6295bb746b0d486a20dcda258a319ea61755f612ca3286d
     .agents/skills/review-change/preliminary.md: sha256:b25e3341a76355d05fd6ab5b225cc3403ba9793af3eafbe54795432ca4768c05
@@ -960,7 +960,7 @@ dependencies:
     .claude/skills/review-change/LICENSE-anthropic-code-review: sha256:90d24b0ea5c5e2aed9c5520352cbb54bd7c3398b1d4e9ef309df172b452e243d
     .claude/skills/review-change/LICENSE-anthropic-security-review: sha256:320059c0501a5aee438b37ea859157970444a123e695ea8ea2133de8a08b98bd
     .claude/skills/review-change/LICENSE-mattpocock-skills: sha256:02d7678fa723e3a6f40ccfc7b2b987f69e44827d89e1cc489160cbcc764d4c18
-    .claude/skills/review-change/SKILL.md: sha256:1f7c4ef167589a9fb458f15643ac6b70470813a7c62d739e34a445b9f4070d68
+    .claude/skills/review-change/SKILL.md: sha256:a26cfaa16d3b34c67b4bbc6c97d2f55f211aa4b289cb8e286f609fa8ab855a3c
     .claude/skills/review-change/contracts.md: sha256:912694f795483b6048718eb101fff789bbbc12fcfab2b136cf02ee3e31274d26
     .claude/skills/review-change/ledger.md: sha256:9b9377d4fffff346b6295bb746b0d486a20dcda258a319ea61755f612ca3286d
     .claude/skills/review-change/preliminary.md: sha256:b25e3341a76355d05fd6ab5b225cc3403ba9793af3eafbe54795432ca4768c05
@@ -970,7 +970,7 @@ dependencies:
     .claude/skills/review-change/scripts/ledger.mjs: sha256:d8cec4f1b5fd8a14ea80c9e0ff71e8803beeade987527d1e3506d77d1d0a4723
   source: local
   local_path: ./src/skills/sdlc/atomic/review-change
-  content_hash: sha256:3243438bebdd1b1028ae83628f200396b3da3adea88c6840851ff8007fc5f392
+  content_hash: sha256:e56fe1da67e200c00b3de63ac465e93b756f3b533078816a5c30c19513660760
   is_dev: true
 - repo_url: _local/setup-factory-repo
   name: setup-factory-repo
@@ -3198,7 +3198,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/maintain-verification-map
   active_owner: ./src/skills/sdlc/atomic/maintain-verification-map
-  content_hash: sha256:5c21e5e401894d60712f630bbf27cf3fa712216bc7a79ffa083a658a6d4d01a0
+  content_hash: sha256:c4c687d618177c6e292c3dccc7024838a060f284813a222d538a95a6c8f897a9
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/maintain-verification-map/pack-contract.md
@@ -3864,7 +3864,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/review-change
   active_owner: ./src/skills/sdlc/atomic/review-change
-  content_hash: sha256:1f7c4ef167589a9fb458f15643ac6b70470813a7c62d739e34a445b9f4070d68
+  content_hash: sha256:a26cfaa16d3b34c67b4bbc6c97d2f55f211aa4b289cb8e286f609fa8ab855a3c
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/review-change/contracts.md
@@ -5997,7 +5997,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/maintain-verification-map
   active_owner: ./src/skills/sdlc/atomic/maintain-verification-map
-  content_hash: sha256:5c21e5e401894d60712f630bbf27cf3fa712216bc7a79ffa083a658a6d4d01a0
+  content_hash: sha256:c4c687d618177c6e292c3dccc7024838a060f284813a222d538a95a6c8f897a9
 - kind: project-relative
   target: claude
   value: .claude/skills/maintain-verification-map/pack-contract.md
@@ -6663,7 +6663,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/review-change
   active_owner: ./src/skills/sdlc/atomic/review-change
-  content_hash: sha256:1f7c4ef167589a9fb458f15643ac6b70470813a7c62d739e34a445b9f4070d68
+  content_hash: sha256:a26cfaa16d3b34c67b4bbc6c97d2f55f211aa4b289cb8e286f609fa8ab855a3c
 - kind: project-relative
   target: claude
   value: .claude/skills/review-change/contracts.md
