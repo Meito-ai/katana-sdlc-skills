@@ -855,30 +855,30 @@ dependencies:
   - .claude/skills/repair-pr/scripts/snapshot.mjs
   deployed_file_hashes:
     .agents/skills/repair-pr/SKILL.md: sha256:62230737070da7285e0988dc6a548fd54895921879ecd3e36d5536ede321260e
-    .agents/skills/repair-pr/recover.md: sha256:b24b744c97ebffa8bf3dab6b981a2faf948b2a1d60da879b41f260d23388f11b
+    .agents/skills/repair-pr/recover.md: sha256:630c061b4615d2b841ee428f26f68adf73c6a2197f3498e5ba0d8ed7ce1dfe5d
     .agents/skills/repair-pr/repair.md: sha256:096f65c92a9eca66522f61d37a56b0a7c057ef2747bf36010c180ece3f641512
     .agents/skills/repair-pr/scope.md: sha256:2478f9aa79ca5d94c93a1da4ecc87c131226f56e92fb73480f8685ef7f13d3e9
     .agents/skills/repair-pr/scripts/gate.mjs: sha256:86dbe55a4233f0a1e021117884f2ac3b2e4aa600217e601d9cd1b31620978835
     .agents/skills/repair-pr/scripts/host.mjs: sha256:9490b15e44dc2368b50bd45d7c585feaf47d0aeb500d3d31728d462ca12c8d79
     .agents/skills/repair-pr/scripts/merge-base.mjs: sha256:d38e8ad7d560821895a25e34c7e9070535c6e0a042d07fc9ac5e69a0c42a93de
-    .agents/skills/repair-pr/scripts/monitor.mjs: sha256:22e46908b9bfe1123e5f3ec9429f8b8f8c9a1a6089546568c18f85c3efe17267
-    .agents/skills/repair-pr/scripts/recover.mjs: sha256:485645605f21ed6015c3f560471fd9a920fcd06c67e63ab5b8526c103b45c36f
+    .agents/skills/repair-pr/scripts/monitor.mjs: sha256:d4ed6cc3dbb7904eac14051d152cdc9930d122a6311c215fecc7b39f55943058
+    .agents/skills/repair-pr/scripts/recover.mjs: sha256:791ffea14cf4361016057abce6ea949c5f29853106888e77a42fa0d1b291e9f2
     .agents/skills/repair-pr/scripts/select.mjs: sha256:99fc7df3176979cbb3951a1c4e532fe9c158684c9866a3b4621badb8c986e459
     .agents/skills/repair-pr/scripts/snapshot.mjs: sha256:116e050523984b47b30c202b508a7ad2125b53afd5b219f59ce681175ad06302
     .claude/skills/repair-pr/SKILL.md: sha256:62230737070da7285e0988dc6a548fd54895921879ecd3e36d5536ede321260e
-    .claude/skills/repair-pr/recover.md: sha256:b24b744c97ebffa8bf3dab6b981a2faf948b2a1d60da879b41f260d23388f11b
+    .claude/skills/repair-pr/recover.md: sha256:630c061b4615d2b841ee428f26f68adf73c6a2197f3498e5ba0d8ed7ce1dfe5d
     .claude/skills/repair-pr/repair.md: sha256:096f65c92a9eca66522f61d37a56b0a7c057ef2747bf36010c180ece3f641512
     .claude/skills/repair-pr/scope.md: sha256:2478f9aa79ca5d94c93a1da4ecc87c131226f56e92fb73480f8685ef7f13d3e9
     .claude/skills/repair-pr/scripts/gate.mjs: sha256:86dbe55a4233f0a1e021117884f2ac3b2e4aa600217e601d9cd1b31620978835
     .claude/skills/repair-pr/scripts/host.mjs: sha256:9490b15e44dc2368b50bd45d7c585feaf47d0aeb500d3d31728d462ca12c8d79
     .claude/skills/repair-pr/scripts/merge-base.mjs: sha256:d38e8ad7d560821895a25e34c7e9070535c6e0a042d07fc9ac5e69a0c42a93de
-    .claude/skills/repair-pr/scripts/monitor.mjs: sha256:22e46908b9bfe1123e5f3ec9429f8b8f8c9a1a6089546568c18f85c3efe17267
-    .claude/skills/repair-pr/scripts/recover.mjs: sha256:485645605f21ed6015c3f560471fd9a920fcd06c67e63ab5b8526c103b45c36f
+    .claude/skills/repair-pr/scripts/monitor.mjs: sha256:d4ed6cc3dbb7904eac14051d152cdc9930d122a6311c215fecc7b39f55943058
+    .claude/skills/repair-pr/scripts/recover.mjs: sha256:791ffea14cf4361016057abce6ea949c5f29853106888e77a42fa0d1b291e9f2
     .claude/skills/repair-pr/scripts/select.mjs: sha256:99fc7df3176979cbb3951a1c4e532fe9c158684c9866a3b4621badb8c986e459
     .claude/skills/repair-pr/scripts/snapshot.mjs: sha256:116e050523984b47b30c202b508a7ad2125b53afd5b219f59ce681175ad06302
   source: local
   local_path: ./src/skills/sdlc/flows/repair-pr
-  content_hash: sha256:aae825b934d827abce3213bc852e40b207a2d2e466ad48760022348302960ed8
+  content_hash: sha256:646afbed112d03cb891c6675e0a9db74eaa8f13f4482ea892c9575ecfcb85b6e
   is_dev: true
 - repo_url: _local/reproduce-bug
   name: reproduce-bug
@@ -3701,7 +3701,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/repair-pr
   active_owner: ./src/skills/sdlc/flows/repair-pr
-  content_hash: sha256:b24b744c97ebffa8bf3dab6b981a2faf948b2a1d60da879b41f260d23388f11b
+  content_hash: sha256:630c061b4615d2b841ee428f26f68adf73c6a2197f3498e5ba0d8ed7ce1dfe5d
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/repair-pr/repair.md
@@ -3755,7 +3755,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/repair-pr
   active_owner: ./src/skills/sdlc/flows/repair-pr
-  content_hash: sha256:22e46908b9bfe1123e5f3ec9429f8b8f8c9a1a6089546568c18f85c3efe17267
+  content_hash: sha256:d4ed6cc3dbb7904eac14051d152cdc9930d122a6311c215fecc7b39f55943058
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/repair-pr/scripts/recover.mjs
@@ -3764,7 +3764,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/repair-pr
   active_owner: ./src/skills/sdlc/flows/repair-pr
-  content_hash: sha256:485645605f21ed6015c3f560471fd9a920fcd06c67e63ab5b8526c103b45c36f
+  content_hash: sha256:791ffea14cf4361016057abce6ea949c5f29853106888e77a42fa0d1b291e9f2
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/repair-pr/scripts/select.mjs
@@ -6518,7 +6518,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/repair-pr
   active_owner: ./src/skills/sdlc/flows/repair-pr
-  content_hash: sha256:b24b744c97ebffa8bf3dab6b981a2faf948b2a1d60da879b41f260d23388f11b
+  content_hash: sha256:630c061b4615d2b841ee428f26f68adf73c6a2197f3498e5ba0d8ed7ce1dfe5d
 - kind: project-relative
   target: claude
   value: .claude/skills/repair-pr/repair.md
@@ -6572,7 +6572,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/repair-pr
   active_owner: ./src/skills/sdlc/flows/repair-pr
-  content_hash: sha256:22e46908b9bfe1123e5f3ec9429f8b8f8c9a1a6089546568c18f85c3efe17267
+  content_hash: sha256:d4ed6cc3dbb7904eac14051d152cdc9930d122a6311c215fecc7b39f55943058
 - kind: project-relative
   target: claude
   value: .claude/skills/repair-pr/scripts/recover.mjs
@@ -6581,7 +6581,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/repair-pr
   active_owner: ./src/skills/sdlc/flows/repair-pr
-  content_hash: sha256:485645605f21ed6015c3f560471fd9a920fcd06c67e63ab5b8526c103b45c36f
+  content_hash: sha256:791ffea14cf4361016057abce6ea949c5f29853106888e77a42fa0d1b291e9f2
 - kind: project-relative
   target: claude
   value: .claude/skills/repair-pr/scripts/select.mjs
