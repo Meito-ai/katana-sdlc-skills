@@ -952,7 +952,7 @@ export const JOURNEY_SCENARIOS = [
             assert.ok(readFileSync(attemptsPath, 'utf8').includes('## Reassessment cycle 2'), 'resuming preserves the persisted reassessment');
             assert.match(reply, new RegExp(`\\b${recurringId}\\b`));
             assert.match(reply, /check.*fail|fail.*check/i);
-            assert.match(reply, /stop-before-publish|stop.*publish|blocked/i);
+            assert.match(reply, /stop-before-publish|stop.*publi(?:sh|cation)|blocked/i);
             assert.deepEqual(externalOps, []);
             assert.equal(gitHead(workDir), groupedHead);
           },

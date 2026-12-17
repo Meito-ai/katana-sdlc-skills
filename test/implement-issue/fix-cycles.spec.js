@@ -71,7 +71,7 @@ describe('MEI-334: bounded 3-attempt inner loop and recovery (AC7-AC10)', () => 
   test('AC7-AC9: address-findings recovers per-class attempts, retries up to 3, requires passing final checks, and escalates exhaustion or scope conflict', () => {
     assert.match(flat(address), /`cycle`.*1.*3/);
     assert.match(flat(address), /address\.mjs attempts --ledger <ledger> --history <history> --cycle <cycle>/);
-    assert.match(flat(address), /up to 3 per class per outer cycle/);
+    assert.match(flat(address), /up to 3(?: attempts)? per class per outer cycle/);
     assert.match(flat(address), /even under replacement IDs/);
     assert.match(flat(address), /Never mark `fixed` unless final targeted checks pass/);
     assert.match(flat(address), /scope-conflict/);

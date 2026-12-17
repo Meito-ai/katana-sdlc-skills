@@ -107,12 +107,12 @@ independent causes in separate groups and give each ID exactly one outcome.
 2. **Fix: `fixed`.** State the violated rule and defect class, add regression tests for the group's
    in-scope variants and make one coherent correction (explaining a materially different approach
    when prior attempts or cycles failed). Then run `checks` on the specs that cover the touched
-   files, on the uncommitted fix. If a check fails, count the attempt (up to 3 per class per outer
-   cycle, counting attempt 1 and prior `history` attempts even under replacement IDs), undo only
-   that uncommitted attempt's edits and retry per [attempts.md](attempts.md); at exhaustion or scope
-   conflict, escalate the group (4). Never mark `fixed` unless final targeted checks pass. Once they
-   pass, stage only the group's paths by name and commit once for the group in this repo, with
-   `Finding: F<n>` trailers and any new `Decided:` trailers. Start each reason with that commit SHA.
+   files, on the uncommitted fix. On failure, retry up to 3 attempts per class per outer cycle (counting
+   attempt 1 and prior `history` attempts even under replacement IDs) per [attempts.md](attempts.md),
+   undoing only that uncommitted attempt's edits; at exhaustion or scope conflict, escalate (4). Never
+   mark `fixed` unless final targeted checks pass. Once they pass, stage only the group's paths by
+   name and commit once for the group in this repo, including one `Finding: F<n>` trailer per fixed
+   ID and `Decided:` trailers for any new implementer decisions. Start each reason with that commit SHA.
 3. **Answer: `answered`.** When the finding is wrong, already handled or out of this change's scope, make
    no change. The reason states why in one line and cites the code, the criterion or the rule that
    shows it.
