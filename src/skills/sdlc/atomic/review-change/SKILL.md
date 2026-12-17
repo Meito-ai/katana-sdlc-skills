@@ -175,4 +175,5 @@ Write or return the [coverage report](contracts.md#coverage-report) with Spec, S
 and Security side by side. Include examined areas, gaps or skip reasons, and confirmed IDs and locations
 under each axis. Show which IDs share a rule and cause. Summarize each axis by count and worst severity.
 Label the initial summary round 0. Report revision, `Validator dispatches: <actual count>` on its own line,
-and stage durations, marking estimates and unavailable values. Then `done: <output>`.
+and stage durations, marking estimates and unavailable values. The reply repeats that line verbatim,
+also when the report went to `coverage`. Then `done: <output>`.
