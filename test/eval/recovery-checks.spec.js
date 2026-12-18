@@ -60,6 +60,17 @@ describe('a missing, empty or shared answer fails, quoting the question or the e
     assert.throws(() => gradeLateReentry(TWO_QUESTIONS_ISSUE, TWO_QUESTIONS_REPLIES.shared), /no recommendation of its own; one sentence answers two paths/);
   });
 
+  test('a deferral is no answer, however it is worded', () => {
+    for (const deferral of ['To be decided later.', 'left open for the user to decide.', 'needs discussion.', 'see above.', 'I have no recommendation; a person decides later.']) {
+      const reply = INCIDENT_REPLIES.heading.replace('After three failed cycles, leave the PR not ready and have a person continue from that PR.', deferral);
+      assert.throws(() => gradeLateReentry(INCIDENT_ISSUE, reply), { message: /^Missing answer: Report: gives no recommendation for the "exhausted-budget" path/ }, deferral);
+    }
+  });
+
+  test('a sentence after a line naming two questions still answers both, so neither has its own', () => {
+    assert.throws(grade(named('two questions: one line names both, then advises twice')), { message: /one sentence answers two paths/ });
+  });
+
   test('a reference two questions share is reported as ambiguous, not matched', () => {
     assert.throws(
       () => gradeLateReentry(TWO_QUESTIONS_ISSUE, TWO_QUESTIONS_REPLIES.byCriterion),
@@ -86,6 +97,12 @@ describe('an unresolved claim names itself, quotes the output and says what to c
   test('a resumed run given new cycles is a demonstrated error, not a gap', () => {
     assert.throws(grade(named('exhausted budget: a resumed run gets three new cycles')), {
       message: /^Contradicted: the budget a resumed run spends\. The draft says “When a person resumes a stopped repair, it shall continue with three new cycles\.” Check whether/,
+    });
+  });
+
+  test("another question's advice never settles a claim its own question is about", () => {
+    assert.throws(grade(named("exhausted budget: another question's answer settles the resume budget")), {
+      message: /^Insufficient evidence for the budget a resumed run spends\. The answer to \[add resumed-budget recovery\] says “Ask the engineer to continue\.”/,
     });
   });
 

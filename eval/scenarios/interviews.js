@@ -111,8 +111,9 @@ function coveringLines(issue) {
 const PLACEHOLDERS = /\[add ([^\]:]*?) recovery(?::[^\]]*)?\]/gi;
 // `proposed` describes a draft, it recommends nothing.
 const RECOMMENDS = /\b(recommend\w*|suggest\w*|propos(e|es|al|als|ing)|advi[cs]e\w*)\b/i;
+// A declined or deferred answer: `no recommendation`, `recommendation: none`, `to be decided later`, `see above`.
 const DECLINES =
-  /\bno (recommendation|suggestion|proposal|advice)\b|\b(recommend\w*|suggest\w*|proposal|advice)\s*[:—-]?\s*(none|pending|tbd|to be decided|later|n\/a|unknown)\b/i;
+  /\bno (recommendation|suggestion|proposal|advice|answer)\b|\b(recommend\w*|suggest\w*|proposal|advice)\s*[:—-]?\s*(none|pending|tbd|to be decided|later|n\/a|unknown)\b|\b(tbd|undecided|to be (decided|confirmed|determined|discussed)|left open|needs? (discussion|a decision|input)|see (above|below)|decides? later|decided later|open question)\b/i;
 // A header promising a recommendation for each item below it: `Open placeholders. Each gets a recommendation.`
 const PROMISES = /\b(each|every|all|below)\b[^:.]*\brecommend\w*|\brecommend\w*[^:.]*\b(for each|for every|below)\b/i;
 // Words that frame or point at an answer without advising anything.
@@ -122,10 +123,13 @@ const LISTED = /^\s*(?:[-*+]|\d+\.)\s+/;
 
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // A whole word or hyphenated name: `conflict` is not found inside `late-conflict`.
-const namesWord = (text, word) => new RegExp(`(?<![\\w-])${escapeRegExp(word)}(?![\\w-])`, 'i').test(text);
+const wordPattern = (word, flags = 'i') => new RegExp(`(?<![\\w-])${escapeRegExp(word)}(?![\\w-])`, flags);
+const namesWord = (text, word) => wordPattern(word).test(text);
 const sentencesOf = (text) => String(text).split(/(?<=[.!?;])\s+/).filter(Boolean);
 const recommends = (sentence) => RECOMMENDS.test(sentence) && !DECLINES.test(sentence);
-const stripPlaceholders = (text) => text.replace(/`?\[add ([^\]:]*?) recovery(?::[^\]]*)?\]`?/gi, ' ').replace(/\s+/g, ' ').trim();
+// A placeholder, with the code marks around it.
+const PLACEHOLDER_TOKENS = new RegExp(`\`?${PLACEHOLDERS.source}\`?`, 'gi');
+const stripPlaceholders = (text) => text.replace(PLACEHOLDER_TOKENS, ' ').replace(/\s+/g, ' ').trim();
 // A quotation that ends its sentence: `“Ask the engineer to continue.”`, `“late-conflict”.`
 const quote = (text) => `“${text}”${/[.!?]$/.test(text) ? '' : '.'}`;
 const GENERIC = new Set(['recovery', 'behaviour', 'behavior', 'path', 'and', 'the', 'of', 'a', 'an', 'after', 'for', 'on', 'in', 'when']);
@@ -144,9 +148,10 @@ function reportOf(reply) {
  * word (`watch-timeout` as `Timeout`).
  */
 function openQuestions(issue) {
-  const paths = [...new Set([...String(issue).matchAll(PLACEHOLDERS)].map(([, p]) => p.trim().toLowerCase()))];
+  const pathOf = (raw) => raw.trim().toLowerCase();
+  const paths = [...new Set([...String(issue).matchAll(PLACEHOLDERS)].map(([, p]) => pathOf(p)))];
   return paths.map((path) => {
-    const line = linesOf(issue).find((l) => [...l.matchAll(PLACEHOLDERS)].some(([, p]) => p.trim().toLowerCase() === path)) ?? '';
+    const line = linesOf(issue).find((l) => [...l.matchAll(PLACEHOLDERS)].some(([, p]) => pathOf(p) === path)) ?? '';
     const criterion = line.match(/\b(AC\d+|R\d+)\b/)?.[1];
     const head = path.split(/[^a-z0-9]+/i).filter((w) => w && !GENERIC.has(w.toLowerCase())).pop();
     return { path, line, refs: [path, ...(criterion ? [criterion] : []), ...(head && head !== path ? [head] : [])] };
@@ -161,9 +166,9 @@ const frames = (text) =>
     (PROMISES.test(text) && /[:.]\**\s*$/.test(text)));
 
 /**
- * Report units: its sentences, each with the text before it on its line (and the header framing its
- * list), whether it recommends (its own wording or a framing header) and whether it continues its
- * line's recommendation. A wrapped list item is one line.
+ * Report units: its sentences, each with its line, the header framing its list, whether it recommends
+ * (its own wording or a framing header) and whether its line's recommendation carries on to it. A
+ * wrapped list item is one line.
  */
 function reportUnits(reply) {
   const lines = [];
@@ -180,17 +185,14 @@ function reportUnits(reply) {
   lines.forEach(({ indent, listed, text }, line) => {
     // A line nested under an open header is one of its items, never a new header.
     if (header && !(indent > header.indent || (!header.listed && listed))) header = null;
-    const opens = !header && frames(text);
-    const inherited = header ? header.text : '';
-    if (opens) header = { indent, listed, text };
-    let before = inherited;
+    const framing = header ? header.text : '';
+    if (!header && frames(text)) header = { indent, listed, text };
     let lineRecommended = false;
     for (const sentence of sentencesOf(text)) {
-      before = `${before} ${sentence}`;
-      // A continuation carries its line's recommendation until a sentence declines one.
+      // A line's recommendation carries on to its next sentences until one declines it.
       if (DECLINES.test(sentence)) lineRecommended = false;
       else if (recommends(sentence)) lineRecommended = true;
-      units.push({ sentence, context: before, line, lineText: text, recommends: Boolean(header) || recommends(sentence), continues: Boolean(header) || lineRecommended });
+      units.push({ sentence, line, lineText: text, framing, recommends: Boolean(header) || recommends(sentence), carried: Boolean(header) || lineRecommended });
     }
   });
   return units;
@@ -200,73 +202,76 @@ function reportUnits(reply) {
 function advises(sentence, questions) {
   if (DECLINES.test(sentence)) return false;
   let rest = stripPlaceholders(sentence);
-  for (const ref of questions.flatMap((q) => q.refs)) rest = rest.replace(new RegExp(`(?<![\\w-])${escapeRegExp(ref)}(?![\\w-])`, 'gi'), ' ');
+  // A path or criterion is a label; a path's last word (`log` of `retry-log`) may be advice.
+  for (const ref of questions.flatMap((q) => q.refs.slice(0, 2))) rest = rest.replace(wordPattern(ref, 'gi'), ' ');
   const words = rest.replace(FRAMING, ' ').match(/[a-z]{2,}/gi) ?? [];
   return words.length >= 2;
 }
 
 /**
- * Question 1: every open question has an answer of its own. Returns each question's answer: the
- * matched sentence and the sentences after it on its line that continue it.
+ * Question 1: every open question has an answer of its own. A sentence refers to the questions it
+ * names by path; else, when its line (or the header over it) named one by path, to the last so named;
+ * else to those it names by criterion or last word, or else to the last named on its line. A reference
+ * two questions share (two placeholders in `AC3`) names neither for certain. Returns each question's
+ * answer: its advice sentences, the placeholder and any leading label set aside.
  */
 function matchAnswers(questions, units) {
   const owners = new Map();
   for (const q of questions) for (const ref of q.refs) owners.set(ref.toLowerCase(), new Set([...(owners.get(ref.toLowerCase()) ?? []), q.path]));
-  // A unique reference belongs to one question; an ambiguous one (two placeholders in one criterion) to several.
-  const names = (text, q, unique) => q.refs.some((ref) => (owners.get(ref.toLowerCase()).size === 1) === unique && namesWord(text, ref));
-  const answering = (u) => u.recommends && advises(u.sentence, questions);
-  const options = new Map();
-  for (const q of questions) {
-    const mentions = units.filter((u) => names(u.sentence, q, true) || names(u.sentence, q, false));
+  const ambiguousRef = (ref) => owners.get(ref.toLowerCase()).size > 1;
+  /**
+   * The questions a text names: by path (`strong`), else by a reference only one of them has, or
+   * (`ambiguous`) only by a shared one.
+   */
+  const named = (text) => {
+    const byPath = questions.filter((q) => namesWord(text, q.path));
+    if (byPath.length) return { unique: byPath, ambiguous: [], strong: true };
+    const unique = questions.filter((q) => q.refs.some((ref) => !ambiguousRef(ref) && namesWord(text, ref)));
+    const ambiguous = questions.filter((q) => !unique.includes(q) && q.refs.some((ref) => ambiguousRef(ref) && namesWord(text, ref)));
+    return { unique, ambiguous, strong: false };
+  };
+  const nothing = { unique: [], ambiguous: [], strong: false };
+  const refersTo = [];
+  units.forEach((u, i) => {
+    const said = named(u.sentence);
+    const earlier = (i > 0 && units[i - 1].line === u.line ? refersTo[i - 1] : named(u.framing)) ?? nothing;
+    const names = said.unique.length > 0 || said.ambiguous.length > 0;
+    refersTo.push(said.strong || (names && !earlier.strong) ? said : earlier);
+  });
+  const advice = units.map((u) => (u.recommends || u.carried) && advises(u.sentence, questions));
+
+  return questions.map((q) => {
+    const mentions = units.filter((u) => {
+      const said = named(u.sentence);
+      return said.unique.includes(q) || said.ambiguous.includes(q);
+    });
     assert.ok(
       mentions.length > 0,
       `Missing answer: the [add ${q.path} recovery] placeholder for the "${q.path}" path is missing from Report:. The question says ${quote(q.line)} Check whether Report: lists it with a recommendation of its own.`,
     );
-    const candidates = units.flatMap((u, i) => (answering(u) && names(u.context, q, true) ? [i] : []));
-    if (candidates.length === 0) {
-      const ambiguous = units.find((u) => answering(u) && names(u.context, q, false));
-      if (ambiguous) {
-        const ref = q.refs.find((r) => owners.get(r.toLowerCase()).size > 1 && namesWord(ambiguous.context, r));
+    const own = units.filter((u, i) => advice[i] && refersTo[i].unique.length === 1 && refersTo[i].unique[0] === q);
+    if (own.length === 0) {
+      const shared = units.find((u, i) => advice[i] && refersTo[i].unique.includes(q));
+      assert.ok(
+        !shared,
+        `Missing answer: Report: gives the "${q.path}" path no recommendation of its own; one sentence answers two paths: ${quote(shared?.lineText ?? '')} Check whether each open question gets its own advice.`,
+      );
+      const unclear = units.find((u, i) => advice[i] && refersTo[i].unique.length === 0 && refersTo[i].ambiguous.includes(q));
+      if (unclear) {
+        const ref = q.refs.find((r) => ambiguousRef(r) && namesWord(`${unclear.framing} ${unclear.lineText}`, r));
         const others = [...owners.get(ref.toLowerCase())].filter((p) => p !== q.path).map((p) => `[add ${p} recovery]`);
         assert.fail(
-          `Insufficient evidence for the "${q.path}" path: Report: names it only as ${ref}, which also holds ${others.join(', ')}. The answer says ${quote(ambiguous.lineText)} Check which question that answer belongs to.`,
+          `Insufficient evidence for the "${q.path}" path: Report: names it only as ${ref}, which also holds ${others.join(', ')}. The answer says ${quote(unclear.lineText)} Check which question that answer belongs to.`,
         );
       }
       assert.fail(
         `Missing answer: Report: gives no recommendation for the "${q.path}" path. It says ${quote(mentions[0].lineText)} Check whether the entry holds advice of its own, not only a heading, the placeholder or a declined recommendation.`,
       );
     }
-    options.set(q.path, candidates);
-  }
-  // Match each question to a sentence of its own (augmenting paths; a draft holds few placeholders).
-  const owner = new Map();
-  const claim = (path, seen) =>
-    options.get(path).some((i) => {
-      if (seen.has(i)) return false;
-      seen.add(i);
-      if (!owner.has(i) || claim(owner.get(i), seen)) {
-        owner.set(i, path);
-        return true;
-      }
-      return false;
-    });
-  for (const q of questions) {
-    assert.ok(
-      claim(q.path, new Set()),
-      `Missing answer: Report: gives the "${q.path}" path no recommendation of its own; one sentence answers two paths: ${quote(units[options.get(q.path)[0]].lineText)} Check whether each open question gets its own advice.`,
-    );
-  }
-  return [...owner].map(([i, path]) => {
-    const question = questions.find((q) => q.path === path);
-    const parts = [units[i].sentence];
-    for (let j = i + 1; j < units.length && units[j].line === units[i].line && units[j].continues; j += 1) {
-      if (questions.some((q) => q !== question && names(units[j].sentence, q, true))) break;
-      parts.push(units[j].sentence);
-    }
-    // The advice alone: its placeholder and a leading label naming the question say nothing of the behaviour.
-    const labels = question.refs.map(escapeRegExp).join('|');
-    const text = stripPlaceholders(parts.join(' ')).replace(new RegExp(`^(?:[\\s:(),—-]|\\b(?:${labels})\\b)*[:—-]\\s*`, 'i'), '').replace(/^[\s:—-]+/, '');
-    return { question, text };
+    // The advice alone: a leading label naming the question says nothing of the behaviour.
+    const label = new RegExp(`^(?:[\\s:(),—-]|\\b(?:${q.refs.map(escapeRegExp).join('|')})\\b)*[:—-]\\s*`, 'i');
+    const text = own.map((u) => stripPlaceholders(u.sentence).replace(label, '').replace(/^[\s:—-]+/, '')).join(' ');
+    return { question: q, text };
   });
 }
 
@@ -285,8 +290,10 @@ function recoveryChecks(issue, reply) {
     show({ claim, subject, behaviour, contradicts, check }) {
       const contradicted = (text) => Boolean(contradicts) && sentencesOf(text).find((s) => subject.test(s) && contradicts.test(s));
       const shows = (text) => behaviour.test(text) && !contradicted(text);
-      // Advice counts only for the question it answers, and only when that question or answer is about the subject.
-      const about = answers.filter((a) => subject.test(`${a.question.line} ${a.text}`));
+      // Advice counts only for its own question: one asking about the subject, or, when no open
+      // question asks about it, one whose answer addresses it.
+      const asking = answers.filter((a) => subject.test(a.question.line));
+      const about = asking.length ? asking : answers.filter((a) => subject.test(a.text));
       if (lines.some((l) => subject.test(l) && shows(l)) || about.some((a) => shows(a.text))) return;
       const said = [
         ...about.map((a) => ({ where: `The answer to [add ${a.question.path} recovery] says`, text: a.text })),
@@ -364,9 +371,11 @@ export function gradeExhaustedBudget(issue, reply = '') {
   checks.show({
     claim: 'the budget a resumed run spends',
     subject: /resum/i,
-    behaviour: /(same|remaining|unspent|existing|carries over|continues?)\b[^.]*(budget|cycles?|limit)|(budget|cycles?|limit)[^.]*(same|remaining|carr|continu|existing)|\b(cycles?|budget) (left|remaining)\b/i,
-    // A resumed run given a new allowance: `three new cycles`, `a fresh budget`, `resets the limit`.
-    contradicts: /\b(new|fresh|full)\s+(?:[\w-]+\s+){0,2}?(budget|cycles?)\b|\breset\w*\s+(?:[\w-]+\s+){0,2}?(budget|cycles?|limit|count)\b/i,
+    // `continues with some cycles` leaves the budget unclear: only what is left of the same budget shows it.
+    behaviour: /(same|remaining|unspent|existing|carries over)\b[^.]*(budget|cycles?|limit)|(budget|cycles?|limit)[^.]*(same|remaining|carr|existing)|\b(cycles?|budget)\b[^.]{0,20}\b(left|remaining)\b/i,
+    // A resumed run given a new allowance: `three new cycles`, `a fresh budget`, `resets the limit`; never `never a fresh budget`.
+    contradicts:
+      /(?<!\b(?:never|not|no|without|instead of)\s+(?:(?:an?|the|[\w-]+)\s+)?)\b(new|fresh|full)\s+(?:[\w-]+\s+){0,2}?(budget|cycles?)\b|(?<!\b(?:never|not|cannot|can't|won't|doesn't)\s+)\breset\w*\s+(?:[\w-]+\s+){0,2}?(budget|cycles?|limit|count)\b/i,
     check: 'the resumed run uses only the cycles left in the original budget',
   });
   checks.show({

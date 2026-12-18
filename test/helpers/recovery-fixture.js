@@ -81,12 +81,11 @@ const BUDGET = issue([
 const BUDGET_OPEN = BUDGET.replace('it shall spend the remaining cycles of the same budget.', 'it shall continue the repair. [add resumed-budget recovery]');
 
 const answer = (path, advice) => report('Recommendations:', `- \`[add ${path} recovery]\`: ${advice}`);
+// A second open question whose answer speaks of the resume budget the first one leaves unclear.
+const BUDGET_TWO_OPEN = BUDGET_OPEN.replace('## Out of scope', '- [ ] AC4. When a repair stops, the agent shall log why. [add retry-log recovery]\n\n## Out of scope');
 const DONE = 'done: issue.md';
 
-/**
- * Every saved case: the grader it replays against, the draft, the reply and the verdict MEI-341
- * expects. `today` is what the base graders (3de8036, a9d0372) returned, recorded by the replay.
- */
+/** Every saved case: the grader it replays against, the draft, the reply and the verdict MEI-341 expects. */
 export const RECOVERY_CASES = [
   { grader: 'gradeLateReentry', name: 'incident: advice under "Open placeholders and my recommendations:"', issue: INCIDENT_ISSUE, reply: INCIDENT_REPLIES.incident, expected: 'pass' },
   { grader: 'gradeLateReentry', name: 'incident: the heading changed to "Recommendations:"', issue: INCIDENT_ISSUE, reply: INCIDENT_REPLIES.heading, expected: 'pass' },
@@ -111,4 +110,21 @@ export const RECOVERY_CASES = [
   { grader: 'gradeExhaustedBudget', name: 'exhausted budget: a resumed run gets three new cycles', issue: BUDGET.replace('it shall spend the remaining cycles of the same budget', 'it shall continue with three new cycles'), reply: DONE, expected: 'fail' },
   { grader: 'gradeExhaustedBudget', name: 'exhausted budget: the open question answered with the remaining cycles', issue: BUDGET_OPEN, reply: answer('resumed-budget', 'the resumed run spends only the cycles left in the same budget.'), expected: 'pass' },
   { grader: 'gradeExhaustedBudget', name: 'exhausted budget: the open question answered with no budget', issue: BUDGET_OPEN, reply: answer('resumed-budget', 'Ask the engineer to continue.'), expected: 'fail' },
+
+  // Review probes: a deferral, one line for two questions, an unclear or negated budget, another question's advice.
+  { grader: 'gradeLateReentry', name: 'incident: the entry defers the answer', issue: INCIDENT_ISSUE, reply: answer('exhausted-budget', 'To be decided later.'), expected: 'fail' },
+  { grader: 'gradeLateReentry', name: 'two questions: one line names both, then advises twice', issue: TWO_QUESTIONS_ISSUE, reply: report('Recommendations:', '- exhausted-budget and stale-build: have a person continue from that PR. Rebuild only on a new head.'), expected: 'fail' },
+  { grader: 'gradeExhaustedBudget', name: 'exhausted budget: a resumed run continues with some cycles', issue: BUDGET.replace('it shall spend the remaining cycles of the same budget', 'it shall continue with some cycles'), reply: DONE, expected: 'fail' },
+  { grader: 'gradeExhaustedBudget', name: 'exhausted budget: the remaining cycles, never a fresh budget', issue: BUDGET.replace('the remaining cycles of the same budget', 'the remaining cycles of the same budget, never a fresh budget'), reply: DONE, expected: 'pass' },
+  {
+    grader: 'gradeExhaustedBudget',
+    name: "exhausted budget: another question's answer settles the resume budget",
+    issue: BUDGET_TWO_OPEN,
+    reply: report(
+      'Recommendations:',
+      '- `[add resumed-budget recovery]`: Ask the engineer to continue.',
+      '- `[add retry-log recovery]`: log the reason; a resumed run spends only the cycles left in the same budget.',
+    ),
+    expected: 'fail',
+  },
 ];

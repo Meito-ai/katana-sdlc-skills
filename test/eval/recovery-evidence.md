@@ -70,7 +70,7 @@ Change one fact at a time:
 
 | Message starts with | Meaning | Blocks a pass |
 | -- | -- | -- |
-| `Missing answer` | A question is not named in `Report:`, has no advice, or shares one sentence with another question. | yes |
+| `Missing answer` | A question is not named in `Report:`, its entry is empty or deferred ("to be decided later"), or it shares its advice with another question. | yes |
 | `Contradicted:` | A sentence about the subject says the opposite of the claim. | yes |
 | `Insufficient evidence for` | Nothing shows the claim, or a reference such as `AC3` could belong to two questions. | yes |
 
@@ -89,8 +89,13 @@ cached as passing evidence.
 
 - These checks use patterns, not a parser. A claim stated in words the pattern lacks fails as
   insufficient evidence. The quoted text shows that it was the check that missed.
-- Relevance is lexical. A question whose line shares a word with another claim's subject, such as
-  "repair", can supply evidence for that claim.
+- Relevance is lexical. A claim uses the answers to the open questions whose own line names its
+  subject. Only when no open question asks about the subject does an answer that addresses it count.
+  So a question whose line shares a word with the subject, such as "repair", is treated as asking
+  about it.
+- A sentence refers to the question it names by path. A criterion id or a path's last word (`AC3`,
+  `budget`) counts only when nothing on the line names a question by path. A label that two questions
+  share is reported as ambiguous.
 - A sentence that contrasts a resume with a new budget can read as a contradiction, for example
   "Unlike a resumed run, a fresh request gets a new budget". Each sentence is checked separately, which
   limits this.
