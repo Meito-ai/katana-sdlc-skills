@@ -48,8 +48,6 @@ const DECISION_OPENER = DECISION_TRAILER_KEYS[0].toLowerCase();
 const MODEL_OPENER = MODEL_TRAILER_KEYS[0].toLowerCase();
 
 const FULL_SHA_RE = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i;
-// The pin `render` appends to a decision's Evidence line; free-text commit mentions are evidence, not pins.
-const EVIDENCE_PIN_RE = /\(commit `([^`\s]+)`\)\s*$/i;
 const MISSING_CONTEXT = 'missing commit verification context: pass --base <ref>';
 const VISUAL_PR_START_RE = /^<!--\s*katana:visual-pr:start(?:\s+v\d+)?\s*-->$/;
 const VISUAL_PR_END_RE = /^<!--\s*katana:visual-pr:end\s*-->$/;
@@ -196,6 +194,13 @@ export function validateSignificantDecisions({ decisions = [], models = [], vali
   return { ok: errors.length === 0, errors };
 }
 
+/** Appends the dedicated `Commit:` pin line, the one pin carrier `validate` reads, as the entry's last line. */
+function pushCommitLine(lines, entry) {
+  if (cleanStr(entry.commit)) {
+    lines.push(`- **Commit:** \`${cleanStr(entry.commit)}\``);
+  }
+}
+
 /** Renders `## Significant decisions` Markdown, or empty string when none exist (AC7). */
 export function renderSignificantDecisions({ decisions = [], models = [], validCommits } = {}) {
   if ((!decisions || decisions.length === 0) && (!models || models.length === 0)) {
@@ -212,15 +217,15 @@ export function renderSignificantDecisions({ decisions = [], models = [], validC
     const entry = decisions[i];
     const title = cleanStr(entry.title) || cleanStr(entry.decision);
     const alts = normalizeAlternatives(entry.alternatives);
-    const commitSuffix = cleanStr(entry.commit) ? ` (commit \`${cleanStr(entry.commit)}\`)` : '';
     const lines = [
       '',
       `### ${title}`,
       `- **Choice:** ${cleanStr(entry.decision)}`,
       `- **Alternatives:** ${alts.join('; ')}`,
       `- **Trade-offs:** ${cleanStr(entry.tradeoffs)}`,
-      `- **Evidence:** ${cleanStr(entry.evidence)}${commitSuffix}`,
+      `- **Evidence:** ${cleanStr(entry.evidence)}`,
     ];
+    pushCommitLine(lines, entry);
     blocks.push(lines.join('\n'));
   }
 
@@ -239,9 +244,7 @@ export function renderSignificantDecisions({ decisions = [], models = [], validC
       `- **Remaining uncertainty:** ${cleanStr(entry.remainingUncertainty)}`,
       `- **Executable sequence tests:** ${cleanStr(entry.sequenceTests)}`,
     ];
-    if (cleanStr(entry.commit)) {
-      lines.push(`- **Commit:** \`${cleanStr(entry.commit)}\``);
-    }
+    pushCommitLine(lines, entry);
     blocks.push(lines.join('\n'));
   }
 
@@ -313,15 +316,15 @@ export function upsertSignificantDecisions(body, payload = {}) {
   }
 
   const before = lines.slice(0, insertAt).join('\n').trimEnd();
-  const after = lines.slice(insertAt).join('\n').trimStart();
+  const after = lines.slice(insertAt).join('\n').trim();
   const parts = [before, rendered, after].filter((part) => part.length > 0);
   return `${parts.join('\n\n')}\n`;
 }
 
-function findFieldLineValue(subLines, label) {
+function findFieldLineValue(subLines, label, { last = false } = {}) {
   const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const re = new RegExp(`^(?:-[ \\t]+)?(?:\\*\\*)?${escaped}(?:\\*\\*)?[ \\t]*(.*)$`, 'i');
-  for (const rawLine of subLines) {
+  for (const rawLine of last ? [...subLines].reverse() : subLines) {
     const trimmed = rawLine.trim();
     const match = re.exec(trimmed);
     if (match) {
@@ -395,21 +398,14 @@ export function validatePrSignificantDecisions(body, { validCommits } = {}) {
       }
     }
 
-    // Pins come only from a `Commit:` line or the rendered trailing `(commit `<sha>`)` Evidence suffix.
-    const pinnedShas = new Set();
-    const commitLineValue = findFieldLineValue(subLines, 'Commit:');
-    if (commitLineValue) {
-      const token = commitLineValue.split(/\s+/)[0].replace(/^`+|`+$/g, '');
-      if (token) pinnedShas.add(token.toLowerCase());
-    }
-    const evidencePin = EVIDENCE_PIN_RE.exec(findFieldLineValue(subLines, 'Evidence:'));
-    if (evidencePin) pinnedShas.add(evidencePin[1].toLowerCase());
-    if (pinnedShas.size === 0) {
+    // The pin is the entry's last `Commit:` line, which `render` writes for decisions and models alike;
+    // a commit cited in Evidence or Results text, even on a continuation line, stays evidence.
+    const commitLineValue = findFieldLineValue(subLines, 'Commit:', { last: true });
+    const pin = commitLineValue.split(/\s+/)[0].replace(/^`+|`+$/g, '');
+    if (!pin) {
       errors.push(`${title}: missing commit pin for current verification`);
     } else {
-      for (const sha of pinnedShas) {
-        errors.push(...validateCommitPin(sha, title, pinContext));
-      }
+      errors.push(...validateCommitPin(pin.toLowerCase(), title, pinContext));
     }
   }
 

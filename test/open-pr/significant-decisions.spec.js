@@ -56,6 +56,8 @@ const COMPLETE_MODEL = {
   commit: SHA_A,
 };
 
+const COMPLETE_MODEL_AT = (commit) => ({ ...COMPLETE_MODEL, commit });
+
 function initTempRepo(t) {
   const dir = mkdtempSync(join(tmpdir(), 'katana-sig-dec-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -588,6 +590,50 @@ describe('MEI-335 AC7-AC9: significant decisions and formal model PR evidence', 
     assert.equal(val.status, 0, val.stderr);
   });
 
+  test('F26: decisions carry the same dedicated Commit: line as models, the only pin validate reads', (t) => {
+    const { dir, git, baseSha } = initTempRepo(t);
+    writeFileSync(join(dir, 'app.mjs'), 'export const v = 2;\n', 'utf8');
+    git('add', 'app.mjs');
+    git('commit', '-q', '-m', 'feat: decision commit');
+    const sha = git('rev-parse', 'HEAD');
+    const cli = (args, input) => spawnSync(process.execPath, [CLI, ...args, '--checkout', dir, '--base', baseSha], { input, encoding: 'utf8' });
+
+    // Multi-line evidence round-trips render -> validate with --base
+    const multiLine = { ...VALID_CHOICE, evidence: 'test/q.spec.js\n- more: test/r.spec.js', commit: sha };
+    const ren = cli(['render'], JSON.stringify({ decisions: [multiLine], models: [COMPLETE_MODEL_AT(sha)] }));
+    assert.equal(ren.status, 0, ren.stderr);
+    assert.equal(ren.stdout.match(/^- \*\*Commit:\*\* `[a-f0-9]+`$/gm).length, 2, 'one Commit: line per entry');
+    assert.doesNotMatch(ren.stdout, /\(commit `/, 'no pin suffix on Evidence');
+    assert.equal(cli(['validate'], ren.stdout).status, 0);
+
+    // A decision with no Commit: line fails, even when Evidence carries the old suffix shape
+    const suffixOnly = ren.stdout.replace(/^- \*\*Commit:\*\* .*\n/m, '').replace('test/r.spec.js', `test/r.spec.js (commit \`${sha}\`)`);
+    const noPin = cli(['validate'], suffixOnly);
+    assert.notEqual(noPin.status, 0);
+    assert.match(noPin.stderr, /missing commit pin/);
+
+    // A commit cited in Evidence text, even on a Commit:-shaped continuation line, is not a pin
+    const cited = { ...multiLine, evidence: `regressed at ${baseSha}\n- Commit: ${baseSha} (counterexample)` };
+    const renCited = cli(['render'], JSON.stringify({ decisions: [cited] }));
+    assert.equal(renCited.status, 0, renCited.stderr);
+    assert.equal(cli(['validate'], renCited.stdout).status, 0, 'the dedicated last Commit: line is the pin');
+
+    // A stale dedicated Commit: line still fails
+    const stale = cli(['validate'], renCited.stdout.replace(`\`${sha}\``, `\`${SHA_STALE}\``));
+    assert.notEqual(stale.status, 0);
+    assert.match(stale.stderr, /stale commit pin/);
+
+    // Repeated upsert stays idempotent
+    const bodyPath = join(dir, 'pr.md');
+    writeFileSync(bodyPath, 'Closes MEI-335\n\n## Evidence\n- ok\n', 'utf8');
+    const payload = JSON.stringify({ decisions: [multiLine] });
+    assert.equal(cli(['upsert', '--body', bodyPath], payload).status, 0);
+    const once = readFileSync(bodyPath, 'utf8');
+    assert.equal(cli(['upsert', '--body', bodyPath], payload).status, 0);
+    assert.equal(readFileSync(bodyPath, 'utf8'), once);
+    assert.equal(cli(['validate'], once).status, 0);
+  });
+
   test('F22: SHA-256 repositories round-trip recover -> render -> validate with full 64-hex pins', (t) => {
     const dir = mkdtempSync(join(tmpdir(), 'katana-sig-dec-256-'));
     t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -622,7 +668,7 @@ describe('MEI-335 AC7-AC9: significant decisions and formal model PR evidence', 
     assert.equal(rec.status, 0, rec.stderr);
     const ren = spawnSync(process.execPath, [CLI, 'render', '--checkout', dir, '--base', baseSha], { input: rec.stdout, encoding: 'utf8' });
     assert.equal(ren.status, 0, ren.stderr);
-    assert.match(ren.stdout, new RegExp(`\\(commit \`${sha}\`\\)`));
+    assert.match(ren.stdout, new RegExp(`^- \\*\\*Commit:\\*\\* \`${sha}\`$`, 'm'));
     const val = spawnSync(process.execPath, [CLI, 'validate', '--checkout', dir, '--base', baseSha], { input: ren.stdout, encoding: 'utf8' });
     assert.equal(val.status, 0, val.stderr);
 
@@ -748,7 +794,8 @@ describe('MEI-335 AC7-AC9: significant decisions and formal model PR evidence', 
       '### Separate blocker fields',
       '- **Alternatives:**',
       '- **Trade-offs:**',
-      `- **Evidence:** test/decline.spec.js (commit \`${SHA_A}\`)`,
+      '- **Evidence:** test/decline.spec.js',
+      `- **Commit:** \`${SHA_A}\``,
     ].join('\n');
     const choiceCheck = validatePrSignificantDecisions(emptyChoiceFields, { head: SHA_A, validCommits: [SHA_A] });
     assert.equal(choiceCheck.ok, false);

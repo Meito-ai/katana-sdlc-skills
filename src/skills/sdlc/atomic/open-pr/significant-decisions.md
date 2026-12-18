@@ -49,9 +49,9 @@ place by piping JSON on stdin to
 
 `render`, `upsert` and `validate` need `--base` whenever entries exist: pins are checked against
 git's `<base>..HEAD` only (`--head` merely asserts the checkout HEAD; payload `head`/`validCommits`
-are ignored). A pin is an entry's `commit`, a `Commit:` line or the trailing ``(commit `<sha>`)`` that
-`render` appends to Evidence, as a full SHA; a commit cited elsewhere in Evidence or Results stays
-evidence.
+are ignored). A pin is an entry's `commit`, which `render` writes as its own last `Commit:` line for
+decisions and models alike, as a full SHA; `validate` reads only that line, so a commit cited in Evidence
+or Results stays evidence.
 
 Stale or missing commit pins, duplicate entries, or missing required fields exit non-zero: end
 immediately with `blocked: malformed significant decisions` without writing `output`. Never rerun
