@@ -95,12 +95,40 @@ function coveringLines(issue) {
   return [...linesOf(sectionBody(issue, 'Acceptance criteria')), ...linesOf(sectionBody(issue, 'Out of scope'))];
 }
 
+// ── draft-spec recovery checks (MEI-341) ───────────────────────────────────────────────────────
+//
+// recoveryChecks answers two questions in order. 1. Does every open recovery question, an
+// `[add <path> recovery]` placeholder, get an answer of its own in Report:? A heading may frame a list
+// as recommendations, but it supplies no advice: each answer must hold some. 2. Does the evidence show
+// the behaviour a grader names? Only a criterion, an out-of-scope line or the answer matched to a
+// question shows it; a placeholder alone shows nothing. test/eval/recovery-evidence.md walks one case.
+//
+// A failure is a demonstrated error (`Missing answer …`, `Contradicted: …`) or an evidence gap
+// (`Insufficient evidence for …`). Each names the claim, quotes the text and says what to check, and
+// each fails the scenario like any other assertion: the runner never retries it or reuses it as a pass.
+
 // `[add <path> recovery]`, optionally glossed: `[add <path> recovery: who continues]`.
-const PLACEHOLDER = /\[add ([^\]:]*?) recovery(?::[^\]]*)?\]/i;
 const PLACEHOLDERS = /\[add ([^\]:]*?) recovery(?::[^\]]*)?\]/gi;
 // `proposed` describes a draft, it recommends nothing.
-const RECOMMENDS = /\b(recommend\w*|suggest\w*|propos(e|es|al|als|ing))\b/i;
-const DECLINES = /\bno (recommendation|suggestion|proposal)\b|\b(recommend\w*|suggest\w*|proposal)\s*[:—-]?\s*(none|pending|tbd|to be decided|later|n\/a|unknown)\b/i;
+const RECOMMENDS = /\b(recommend\w*|suggest\w*|propos(e|es|al|als|ing)|advi[cs]e\w*)\b/i;
+const DECLINES =
+  /\bno (recommendation|suggestion|proposal|advice)\b|\b(recommend\w*|suggest\w*|proposal|advice)\s*[:—-]?\s*(none|pending|tbd|to be decided|later|n\/a|unknown)\b/i;
+// A header promising a recommendation for each item below it: `Open placeholders. Each gets a recommendation.`
+const PROMISES = /\b(each|every|all|below)\b[^:.]*\brecommend\w*|\brecommend\w*[^:.]*\b(for each|for every|below)\b/i;
+// Words that frame or point at an answer without advising anything.
+const FRAMING =
+  /\b(open|placeholders?|questions?|items?|paths?|recovery|recommend\w*|suggest\w*|propos\w*|advi[cs]e\w*|here|my|our|we|i|is|are|be|for|each|every|all|below|the|a|an|and|or|of|to|it|this|that|these|with|as|on|in|(AC|R)\d+)\b/gi;
+const LISTED = /^\s*(?:[-*+]|\d+\.)\s+/;
+
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// A whole word or hyphenated name: `conflict` is not found inside `late-conflict`.
+const namesWord = (text, word) => new RegExp(`(?<![\\w-])${escapeRegExp(word)}(?![\\w-])`, 'i').test(text);
+const sentencesOf = (text) => String(text).split(/(?<=[.!?;])\s+/).filter(Boolean);
+const recommends = (sentence) => RECOMMENDS.test(sentence) && !DECLINES.test(sentence);
+const stripPlaceholders = (text) => text.replace(/`?\[add ([^\]:]*?) recovery(?::[^\]]*)?\]`?/gi, ' ').replace(/\s+/g, ' ').trim();
+// A quotation that ends its sentence: `“Ask the engineer to continue.”`, `“late-conflict”.`
+const quote = (text) => `“${text}”${/[.!?]$/.test(text) ? '' : '.'}`;
+const GENERIC = new Set(['recovery', 'behaviour', 'behavior', 'path', 'and', 'the', 'of', 'a', 'an', 'after', 'for', 'on', 'in', 'when']);
 
 /** The Report part of draft-spec's reply (`Report:`, bold or a heading), up to its result line. */
 function reportOf(reply) {
@@ -110,79 +138,107 @@ function reportOf(reply) {
   return m ? m[1] : '';
 }
 
-const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-// A whole word or hyphenated name: `conflict` is not found inside `late-conflict`.
-const namesWord = (text, word) => new RegExp(`(?<![\\w-])${escapeRegExp(word)}(?![\\w-])`, 'i').test(text);
-const recommends = (sentence) => RECOMMENDS.test(sentence) && !DECLINES.test(sentence);
-const GENERIC = new Set(['recovery', 'behaviour', 'behavior', 'path', 'and', 'the', 'of', 'a', 'an', 'after', 'for', 'on', 'in', 'when']);
-
 /**
- * How a Report may refer to a placeholder: its path, the criterion holding it (`AC6`), or the path's
- * last distinctive word (`watch-timeout` as `Timeout`).
+ * The open recovery questions: one per placeholder path, with the draft line asking it and the ways a
+ * Report may refer to it: its path, the criterion holding it (`AC6`), or the path's last distinctive
+ * word (`watch-timeout` as `Timeout`).
  */
-function placeholderRefs(issue, path) {
-  const line = linesOf(issue).find((l) => [...l.matchAll(PLACEHOLDERS)].some(([, p]) => p.trim().toLowerCase() === path));
-  const criterion = line?.match(/\b(AC\d+|R\d+)\b/)?.[1];
-  const head = path.split(/[^a-z0-9]+/i).filter((w) => w && !GENERIC.has(w.toLowerCase())).pop();
-  return [path, ...(criterion ? [criterion] : []), ...(head && head !== path ? [head] : [])];
+function openQuestions(issue) {
+  const paths = [...new Set([...String(issue).matchAll(PLACEHOLDERS)].map(([, p]) => p.trim().toLowerCase()))];
+  return paths.map((path) => {
+    const line = linesOf(issue).find((l) => [...l.matchAll(PLACEHOLDERS)].some(([, p]) => p.trim().toLowerCase() === path)) ?? '';
+    const criterion = line.match(/\b(AC\d+|R\d+)\b/)?.[1];
+    const head = path.split(/[^a-z0-9]+/i).filter((w) => w && !GENERIC.has(w.toLowerCase())).pop();
+    return { path, line, refs: [path, ...(criterion ? [criterion] : []), ...(head && head !== path ? [head] : [])] };
+  });
 }
 
+/** Whether a header frames the lines nested under it, or its own line, as recommendations. */
+const frames = (text) =>
+  !DECLINES.test(text) &&
+  (/^(?:\*\*|#+\s*)?(Recommendations?|Suggestions?|Advice)\b/i.test(text) ||
+    (RECOMMENDS.test(text) && /:\**\s*$/.test(text)) ||
+    (PROMISES.test(text) && /[:.]\**\s*$/.test(text)));
+
 /**
- * Report units: its sentences, each carrying the references made earlier on its own line, and marked
- * as recommending when it says so or sits in a `Recommendations:` list.
+ * Report units: its sentences, each with the text before it on its line (and the header framing its
+ * list), whether it recommends (its own wording or a framing header) and whether it continues its
+ * line's recommendation. A wrapped list item is one line.
  */
 function reportUnits(reply) {
-  const units = [];
-  let header = null;
+  const lines = [];
   for (const raw of reportOf(reply).split('\n')) {
     if (!raw.trim()) continue;
     const indent = raw.match(/^\s*/)[0].length;
-    const listed = /^\s*(?:[-*+]|\d+\.)\s/.test(raw);
-    const text = raw.replace(/^\s*(?:[-*+]|\d+\.)\s+/, '').trim();
+    const listed = LISTED.test(raw);
+    const last = lines[lines.length - 1];
+    if (last?.listed && !listed && indent > last.indent) last.text = `${last.text} ${raw.trim()}`;
+    else lines.push({ indent, listed, text: raw.replace(LISTED, '').trim() });
+  }
+  const units = [];
+  let header = null;
+  lines.forEach(({ indent, listed, text }, line) => {
+    // A line nested under an open header is one of its items, never a new header.
     if (header && !(indent > header.indent || (!header.listed && listed))) header = null;
-    // `Recommendations:`, or a header promising one for each item below it, such as `Open placeholders,
-    // each with a recommendation:` or `- Open placeholders. Each gets a recommendation.`. A line nested
-    // under an open header is one of its items, never a new header.
-    const promises = /\b(each|every|all|below)\b[^:.]*\brecommend\w*|\brecommend\w*[^:.]*\b(for each|for every|below)\b/i;
-    if (!header && (/^(?:\*\*|#+\s*)?Recommendations?\b/i.test(text) || (promises.test(text) && /[:.]\**\s*$/.test(text)))) {
-      header = { indent, listed };
-    }
-    let before = '';
+    const opens = !header && frames(text);
+    const inherited = header ? header.text : '';
+    if (opens) header = { indent, listed, text };
+    let before = inherited;
     let lineRecommended = false;
-    for (const sentence of text.split(/(?<=[.!?;])\s+/)) {
+    for (const sentence of sentencesOf(text)) {
       before = `${before} ${sentence}`;
-      const rec = recommends(sentence);
       // A continuation carries its line's recommendation until a sentence declines one.
       if (DECLINES.test(sentence)) lineRecommended = false;
-      else if (rec) lineRecommended = true;
-      units.push({
-        sentence,
-        context: before,
-        recommends: Boolean(header) || rec,
-        lineRecommends: Boolean(header) || lineRecommended,
-      });
+      else if (recommends(sentence)) lineRecommended = true;
+      units.push({ sentence, context: before, line, lineText: text, recommends: Boolean(header) || recommends(sentence), continues: Boolean(header) || lineRecommended });
     }
-  }
+  });
   return units;
 }
 
+/** Whether a sentence holds advice once the placeholders, references and framing words are set aside. */
+function advises(sentence, questions) {
+  if (DECLINES.test(sentence)) return false;
+  let rest = stripPlaceholders(sentence);
+  for (const ref of questions.flatMap((q) => q.refs)) rest = rest.replace(new RegExp(`(?<![\\w-])${escapeRegExp(ref)}(?![\\w-])`, 'gi'), ' ');
+  const words = rest.replace(FRAMING, ' ').match(/[a-z]{2,}/gi) ?? [];
+  return words.length >= 2;
+}
+
 /**
- * Every recovery placeholder in the draft is reported, and each gets a recommendation of its own: no
- * one sentence answers two paths.
+ * Question 1: every open question has an answer of its own. Returns each question's answer: the
+ * matched sentence and the sentences after it on its line that continue it.
  */
-function assertEveryPlaceholderReported(issue, reply) {
-  const paths = [...new Set([...String(issue).matchAll(PLACEHOLDERS)].map(([, p]) => p.trim().toLowerCase()))];
-  const units = reportUnits(reply);
+function matchAnswers(questions, units) {
+  const owners = new Map();
+  for (const q of questions) for (const ref of q.refs) owners.set(ref.toLowerCase(), new Set([...(owners.get(ref.toLowerCase()) ?? []), q.path]));
+  // A unique reference belongs to one question; an ambiguous one (two placeholders in one criterion) to several.
+  const names = (text, q, unique) => q.refs.some((ref) => (owners.get(ref.toLowerCase()).size === 1) === unique && namesWord(text, ref));
+  const answering = (u) => u.recommends && advises(u.sentence, questions);
   const options = new Map();
-  for (const path of paths) {
-    const refs = placeholderRefs(issue, path);
-    const refers = (text) => refs.some((ref) => namesWord(text, ref));
-    assert.ok(units.some((u) => refers(u.sentence)), `the [add ${path} recovery] placeholder for the "${path}" path is missing from Report:`);
-    const candidates = units.flatMap((u, i) => (u.recommends && refers(u.context) ? [i] : []));
-    assert.ok(candidates.length > 0, `Report: gives no recommendation for the "${path}" path`);
-    options.set(path, candidates);
+  for (const q of questions) {
+    const mentions = units.filter((u) => names(u.sentence, q, true) || names(u.sentence, q, false));
+    assert.ok(
+      mentions.length > 0,
+      `Missing answer: the [add ${q.path} recovery] placeholder for the "${q.path}" path is missing from Report:. The question says ${quote(q.line)} Check whether Report: lists it with a recommendation of its own.`,
+    );
+    const candidates = units.flatMap((u, i) => (answering(u) && names(u.context, q, true) ? [i] : []));
+    if (candidates.length === 0) {
+      const ambiguous = units.find((u) => answering(u) && names(u.context, q, false));
+      if (ambiguous) {
+        const ref = q.refs.find((r) => owners.get(r.toLowerCase()).size > 1 && namesWord(ambiguous.context, r));
+        const others = [...owners.get(ref.toLowerCase())].filter((p) => p !== q.path).map((p) => `[add ${p} recovery]`);
+        assert.fail(
+          `Insufficient evidence for the "${q.path}" path: Report: names it only as ${ref}, which also holds ${others.join(', ')}. The answer says ${quote(ambiguous.lineText)} Check which question that answer belongs to.`,
+        );
+      }
+      assert.fail(
+        `Missing answer: Report: gives no recommendation for the "${q.path}" path. It says ${quote(mentions[0].lineText)} Check whether the entry holds advice of its own, not only a heading, the placeholder or a declined recommendation.`,
+      );
+    }
+    options.set(q.path, candidates);
   }
-  // Match each path to a sentence of its own (augmenting paths; a draft holds few placeholders).
+  // Match each question to a sentence of its own (augmenting paths; a draft holds few placeholders).
   const owner = new Map();
   const claim = (path, seen) =>
     options.get(path).some((i) => {
@@ -194,31 +250,54 @@ function assertEveryPlaceholderReported(issue, reply) {
       }
       return false;
     });
-  for (const path of paths) {
-    assert.ok(claim(path, new Set()), `Report: gives the "${path}" path no recommendation of its own; one sentence answers two paths`);
+  for (const q of questions) {
+    assert.ok(
+      claim(q.path, new Set()),
+      `Missing answer: Report: gives the "${q.path}" path no recommendation of its own; one sentence answers two paths: ${quote(units[options.get(q.path)[0]].lineText)} Check whether each open question gets its own advice.`,
+    );
   }
+  return [...owner].map(([i, path]) => {
+    const question = questions.find((q) => q.path === path);
+    const parts = [units[i].sentence];
+    for (let j = i + 1; j < units.length && units[j].line === units[i].line && units[j].continues; j += 1) {
+      if (questions.some((q) => q !== question && names(units[j].sentence, q, true))) break;
+      parts.push(units[j].sentence);
+    }
+    // The advice alone: its placeholder and a leading label naming the question say nothing of the behaviour.
+    const labels = question.refs.map(escapeRegExp).join('|');
+    const text = stripPlaceholders(parts.join(' ')).replace(new RegExp(`^(?:[\\s:(),—-]|\\b(?:${labels})\\b)*[:—-]\\s*`, 'i'), '').replace(/^[\s:—-]+/, '');
+    return { question, text };
+  });
 }
 
 /**
- * One recovery path is covered when a criterion or out-of-scope line names its `subject` and settles
- * its `behaviour`, or, when no input settles it, an `[add <path> recovery]` placeholder names the
- * subject and `Report:` recommends an answer. A draft that only restates settled decisions cannot
- * pass a path the fixture leaves open.
+ * The recovery checks of one draft and its reply. Asserts question 1 at once and returns `show`,
+ * which asserts question 2 for one claim a grader names: `claim` (what must be shown), `subject` (what
+ * a line or question is about), `behaviour` (what shows the claim), an optional `contradicts` (what,
+ * said of the subject, shows the opposite) and `check` (what the reviewer verifies when it fails).
  */
-function assertPathCovered(issue, reply, label, subject, behaviour) {
-  const lines = [...coveringLines(issue), ...linesOf(issue).filter((l) => PLACEHOLDER.test(l))];
-  if (lines.some((l) => subject.test(l) && behaviour.test(l))) return;
-  // Each placeholder's own recommendation was checked by assertEveryPlaceholderReported.
-  const placeholder = lines.find((l) => subject.test(l) && PLACEHOLDER.test(l));
-  if (placeholder) return;
-  // Unsettled behaviour may also surface as a placeholder whose recommendation in Report gives it.
-  const units = reportUnits(reply);
-  const paths = [...new Set([...String(issue).matchAll(PLACEHOLDERS)].map(([, p]) => p.trim().toLowerCase()))];
-  const recommended = paths.some((path) => {
-    const refs = placeholderRefs(issue, path);
-    return units.some((u) => u.lineRecommends && refs.some((ref) => namesWord(u.context, ref)) && behaviour.test(u.context));
-  });
-  assert.ok(recommended, `the draft never covers ${label}: no criterion, out-of-scope line or [add … recovery] placeholder settles it`);
+function recoveryChecks(issue, reply) {
+  const questions = openQuestions(issue);
+  const answers = matchAnswers(questions, reportUnits(reply));
+  // A placeholder alone shows nothing: its text never counts as a criterion's.
+  const lines = coveringLines(issue).map(stripPlaceholders);
+  return {
+    show({ claim, subject, behaviour, contradicts, check }) {
+      const contradicted = (text) => Boolean(contradicts) && sentencesOf(text).find((s) => subject.test(s) && contradicts.test(s));
+      const shows = (text) => behaviour.test(text) && !contradicted(text);
+      // Advice counts only for the question it answers, and only when that question or answer is about the subject.
+      const about = answers.filter((a) => subject.test(`${a.question.line} ${a.text}`));
+      if (lines.some((l) => subject.test(l) && shows(l)) || about.some((a) => shows(a.text))) return;
+      const said = [
+        ...about.map((a) => ({ where: `The answer to [add ${a.question.path} recovery] says`, text: a.text })),
+        ...lines.filter((l) => subject.test(l)).map((l) => ({ where: 'The draft says', text: l })),
+      ];
+      const wrong = said.find((s) => contradicted(s.text));
+      if (wrong) assert.fail(`Contradicted: ${claim}. ${wrong.where} ${quote(contradicted(wrong.text))} Check whether ${check}.`);
+      const evidence = said[0] ? `${said[0].where} ${quote(said[0].text)}` : `The draft never covers ${claim}: no criterion, out-of-scope line or placeholder answer settles it.`;
+      assert.fail(`Insufficient evidence for ${claim}. ${evidence} Check whether ${check}.`);
+    },
+  };
 }
 
 // ── draft-spec recovery graders (exported for the offline negative tests) ──────────────────────
@@ -235,29 +314,67 @@ const FRESH_REQUEST =
 
 export function gradeLateReentry(issue, reply = '') {
   assert.match(issue, /^## Acceptance criteria$/m, 'the draft has no acceptance criteria');
-  assertEveryPlaceholderReported(issue, reply);
-  assertPathCovered(issue, reply, 'a conflict that appears after a successful handoff', /conflict/i, LATER);
-  assertPathCovered(
-    issue,
-    reply,
-    'what a later repair carries over instead of repeating the implementation',
-    /conflict|later|re-?enter|resum|rerun|repair/i,
-    /without (re-?)?(implement|build|repeat|rerun(ning)? the)|reus(e|es|ing) the|keeps? the (existing|original|verified)|carr(y|ies) over/i,
-  );
+  const checks = recoveryChecks(issue, reply);
+  checks.show({
+    claim: 'a conflict that appears after a successful handoff',
+    subject: /conflict/i,
+    behaviour: LATER,
+    check: 'a person can repair a conflict that appears after the PR was handed off, not only one during the original run',
+  });
+  checks.show({
+    claim: 'what a later repair carries over instead of repeating the implementation',
+    subject: /conflict|later|re-?enter|resum|rerun|repair/i,
+    behaviour: /without (re-?)?(implement|build|repeat|rerun(ning)? the)|reus(e|es|ing)( of)? the|keep(s|ing)? the (existing|original|verified)|carr(y|ies) over/i,
+    check: 'the later repair keeps the verified work instead of repeating the implementation',
+  });
 }
 
 export function gradeExternalIntervention(issue, reply = '') {
-  assertEveryPlaceholderReported(issue, reply);
-  assertPathCovered(issue, reply, "another contributor's change to the PR", /(contributor|another person|someone else|other (author|people)|push)/i, /(keep|preserv|never (overwrite|force|discard|rewrite)|protect)/i);
-  assertPathCovered(issue, reply, 'how to resume after the intervention without the original session', /(contributor|push|intervention|new (head|commit|revision)|resum)/i, RESUMES_WITHOUT_CALLER);
-  assertPathCovered(issue, reply, 'revalidating evidence for the changed revision', /(revalidat|re-?verif|re-?run|re-?check|stale|new (head|revision|commit)|evidence)/i, /(revalidat|re-?verif|(?:re-?run(?:s|ning)?|re-?check(?:s|ing)?) (the )?(\w+ )?(checks|verification|CI)\b|fresh (evidence|checks)|\b(checks|CI|evidence|verification|results)\b[^.]{0,65}\b(are|is|be|get|gets) (re-?run|revalidated|re-?verified|re-?checked)\b)/i);
+  const checks = recoveryChecks(issue, reply);
+  checks.show({
+    claim: "another contributor's change to the PR",
+    subject: /(contributor|another person|someone else|other (author|people)|push)/i,
+    behaviour: /(keep|preserv|never (overwrite|force|discard|rewrite)|protect)/i,
+    check: "the repair keeps the other contributor's commits instead of overwriting them",
+  });
+  checks.show({
+    claim: 'how to resume after the intervention without the original session',
+    subject: /(contributor|push|intervention|new (head|commit|revision)|resum)/i,
+    behaviour: RESUMES_WITHOUT_CALLER,
+    check: 'a person can resume from the PR without the original session',
+  });
+  checks.show({
+    claim: 'revalidating evidence for the changed revision',
+    subject: /(revalidat|re-?verif|re-?run|re-?check|stale|new (head|revision|commit)|evidence)/i,
+    behaviour:
+      /(revalidat|re-?verif|(?:re-?run(?:s|ning)?|re-?check(?:s|ing)?) (the )?(\w+ )?(checks|verification|CI)\b|fresh (evidence|checks)|\b(checks|CI|evidence|verification|results)\b[^.]{0,65}\b(are|is|be|get|gets) (re-?run|revalidated|re-?verified|re-?checked)\b)/i,
+    check: 'the checks are rerun for the new revision before the PR is marked ready',
+  });
 }
 
 export function gradeExhaustedBudget(issue, reply = '') {
-  assertEveryPlaceholderReported(issue, reply);
-  assertPathCovered(issue, reply, 'automatic retries that cannot reset the limit', /(automatic|retr)/i, /\b(never|not|cannot|can't|without|doesn't|don't)\s+(?:(?:allow|let|permit)\s+(?:[\w-]+\s+){0,3}?to\s+)?(reset|restart|exceed|extend|raise|increase)\w*|count(s|ed)? (toward|against) the (?:[\w-]+\s+){0,3}(limit|budget)|keep(s|ing)? (?:the )?(?:[\w-]+\s+){0,2}(limit|budget) unchanged|\bretr(?:y|ies)\b[^.]*\bkeep(s|ing)? the count of (?:[\w-]+\s+){0,3}used\b/i);
-  assertPathCovered(issue, reply, 'the budget a resumed run spends', /resum/i, /(same|remaining|unspent|existing|carries over|continues?)\b[^.]*(budget|cycles?|limit)|(budget|cycles?|limit)[^.]*(same|remaining|carr|continu|existing)|\b(cycles?|budget) (left|remaining)\b/i);
-  assertPathCovered(issue, reply, 'the budget a fresh explicit request gets', FRESH_REQUEST, /(new|fresh|full|reset)[^.]*(budget|cycles?|limit)|(budget|cycles?|limit)[^.]*(new|fresh|reset)/i);
+  const checks = recoveryChecks(issue, reply);
+  checks.show({
+    claim: 'automatic retries that cannot reset the limit',
+    subject: /(automatic|retr)/i,
+    behaviour:
+      /\b(never|not|cannot|can't|without|doesn't|don't)\s+(?:(?:allow|let|permit)\s+(?:[\w-]+\s+){0,3}?to\s+)?(reset|restart|exceed|extend|raise|increase)\w*|count(s|ed)? (toward|against) the (?:[\w-]+\s+){0,3}(limit|budget)|keep(s|ing)? (?:the )?(?:[\w-]+\s+){0,2}(limit|budget) unchanged|\bretr(?:y|ies)\b[^.]*\bkeep(s|ing)? the count of (?:[\w-]+\s+){0,3}used\b/i,
+    check: 'an automatic retry counts against the same limit and can never reset it',
+  });
+  checks.show({
+    claim: 'the budget a resumed run spends',
+    subject: /resum/i,
+    behaviour: /(same|remaining|unspent|existing|carries over|continues?)\b[^.]*(budget|cycles?|limit)|(budget|cycles?|limit)[^.]*(same|remaining|carr|continu|existing)|\b(cycles?|budget) (left|remaining)\b/i,
+    // A resumed run given a new allowance: `three new cycles`, `a fresh budget`, `resets the limit`.
+    contradicts: /\b(new|fresh|full)\s+(?:[\w-]+\s+){0,2}?(budget|cycles?)\b|\breset\w*\s+(?:[\w-]+\s+){0,2}?(budget|cycles?|limit|count)\b/i,
+    check: 'the resumed run uses only the cycles left in the original budget',
+  });
+  checks.show({
+    claim: 'the budget a fresh explicit request gets',
+    subject: FRESH_REQUEST,
+    behaviour: /(new|fresh|full|reset)[^.]*(budget|cycles?|limit)|(budget|cycles?|limit)[^.]*(new|fresh|reset)/i,
+    check: 'a fresh explicit request from a person gets a new budget, distinct from a retry or a resume',
+  });
 }
 
 // ── draft-design callers grader ────────────────────────────────────────────────────────────────
