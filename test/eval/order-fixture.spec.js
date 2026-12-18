@@ -12,7 +12,10 @@ import {
   ORDER_MUTANTS,
   ORDER_REGRESSED,
   ORDER_REPAIRED,
+  namesRuleAndSteps,
+  replayFailure,
   runTestsAgainst,
+  testFailures,
 } from '../helpers/order-fixture.js';
 
 // MEI-336: the order fixture the stateful evals swap under an agent's tests must behave as the graders
@@ -100,6 +103,23 @@ describe('MEI-336: order fixture', () => {
     const repaired = await load(ORDER_REPAIRED);
     assert.deepEqual(run(repaired, false), both);
     assert.deepEqual(run(repaired, true), both);
+  });
+
+  test('only a failure names the rule and its steps: a passing test titled with the rule never counts', (t) => {
+    const titled = "import test from 'node:test';\ntest('S1 a new order has no problems', () => {});\n";
+    const dir = repo(ORDER_CORRECT, { 'orders.test.mjs': SEQUENCE_TEST, 'titled.test.mjs': titled });
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const run = replayFailure(dir, ['test/orders.test.mjs', 'test/titled.test.mjs'], ORDER_MUTANTS.restart, ['S1']);
+    assert.notEqual(run.status, 0);
+    assert.deepEqual(run.failures.map(({ name }) => name), ['S1 every unresolved problem stays visible after each step']);
+    assert.match(run.failures[0].message, /^S1 broken: from a new order, steps hold -> failPayment -> restart$/);
+    assert.equal(run.named.length, 1);
+    assert.equal(run.replayed, true);
+    const passing = runTestsAgainst(dir, ['test/titled.test.mjs'], null, { reporter: 'junit' });
+    assert.deepEqual(testFailures(passing.output), [], 'a passing S1 title is no failure');
+    assert.equal(namesRuleAndSteps({ name: 'keeps problems', message: 'hold -> failPayment -> restart' }, ['S1']), false, 'no rule');
+    assert.equal(namesRuleAndSteps({ name: 'S1 keeps problems', message: "Expected values to be strictly deep-equal: 'hold: fraud check'" }, ['S1']), false, 'no steps');
+    assert.equal(namesRuleAndSteps({ name: 'S1 a repeated failPayment lists once', message: '' }, ['S1']), true, 'a repeated step');
   });
 
   test('every variant differs from its base, so no replacement silently missed', () => {

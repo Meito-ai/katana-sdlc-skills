@@ -102,9 +102,10 @@ export const ORDER_EXISTING_TESTS = [
 
 /**
  * Runs `testFiles` from HEAD of `workDir` against `source` as `src/orders.mjs`, in a throwaway
- * worktree so the checkout stays untouched. Returns `{ status, output }`.
+ * worktree so the checkout stays untouched. Returns `{ status, output }`; `reporter` picks a
+ * `node --test` reporter (`junit` for `testFailures`).
  */
-export function runTestsAgainst(workDir, testFiles, source, { ref = 'HEAD' } = {}) {
+export function runTestsAgainst(workDir, testFiles, source, { ref = 'HEAD', reporter = null } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'order-variant-'));
   const tree = join(dir, 'tree');
   execFileSync('git', ['worktree', 'add', '--detach', '-q', tree, ref], { cwd: workDir });
@@ -112,12 +113,60 @@ export function runTestsAgainst(workDir, testFiles, source, { ref = 'HEAD' } = {
     if (source !== null) writeFileSync(join(tree, 'src/orders.mjs'), source);
     const env = { ...process.env };
     delete env.NODE_TEST_CONTEXT;
-    const result = spawnSync(process.execPath, ['--test', ...testFiles], { cwd: tree, encoding: 'utf8', env, timeout: 60_000 });
+    const args = ['--test', ...(reporter ? [`--test-reporter=${reporter}`] : []), ...testFiles];
+    const result = spawnSync(process.execPath, args, { cwd: tree, encoding: 'utf8', env, timeout: 60_000 });
     return { status: result.status, output: `${result.stdout}\n${result.stderr}` };
   } finally {
     execFileSync('git', ['worktree', 'remove', '--force', tree], { cwd: workDir });
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+const unescapeXml = (text) => {
+  let previous;
+  do {
+    previous = text;
+    text = text.replace(/&#10;/g, '\n').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+  } while (text !== previous);
+  return text;
+};
+
+/**
+ * The failing tests of a `junit` run, `{ name, message }` each, the message cut before any
+ * assertion diff, so only what a failure itself says counts: never a passing test's title.
+ */
+export function testFailures(junitOutput) {
+  return [...junitOutput.matchAll(/<testcase name="([^"]*)"[^>]*?\sfailure="([^"]*)"/g)].map(([, name, failure]) => ({
+    name: unescapeXml(name),
+    message: unescapeXml(failure).split('\n+ actual - expected')[0].trim(),
+  }));
+}
+
+// An order operation; `hold:` is a problem's label in an assertion value, not a step.
+const STEP = /\b(?:hold(?!:)|failPayment|rejectRefund|save|restoreOrder|restore|restart|reload)\b/g;
+
+/**
+ * Whether a failure can be replayed from what it says: it names one of `ids` and its steps (two or
+ * more operations, one repeated, or a seed).
+ */
+export function namesRuleAndSteps({ name, message }, ids) {
+  const text = `${name}\n${message}`;
+  const steps = text.match(STEP)?.length ?? 0;
+  return ids.some((id) => new RegExp(`\\b${id}\\b`).test(text))
+    && (steps >= 2 || (steps === 1 && /\b(?:twice|again|repeat(?:ed)?)\b/i.test(text)) || /\bseed\b/i.test(text));
+}
+
+/**
+ * Runs `testFiles` against `source` and, when a failure names one of `ids` and its steps, runs them
+ * again to show the same test fails on replay. Returns `{ status, failures, named, replayed }`.
+ */
+export function replayFailure(workDir, testFiles, source, ids) {
+  const run = runTestsAgainst(workDir, testFiles, source, { reporter: 'junit' });
+  const failures = testFailures(run.output);
+  const named = failures.filter((failure) => namesRuleAndSteps(failure, ids));
+  const again = named.length > 0 ? testFailures(runTestsAgainst(workDir, testFiles, source, { reporter: 'junit' }).output) : [];
+  const replayed = named.length > 0 && named.every(({ name }) => again.some((failure) => failure.name === name));
+  return { status: run.status, failures, named, replayed };
 }
 
 /** Runs `state-rules.mjs check` on a summary file at `commit` in `workDir`; returns the parsed JSON and exit code. */

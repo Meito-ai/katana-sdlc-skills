@@ -20,19 +20,22 @@ const TRACE = [
   { script: 'state-rules.mjs', args: ['check'], exitCode: 0 },
 ];
 
-const sequenceTest = (sequences) => [
+const TITLE = 'S1 keeps every problem visible';
+const MESSAGE = "`S1 from a new order after ${steps.join(' -> ')}`";
+
+const sequenceTest = (sequences, { title = TITLE, message = MESSAGE } = {}) => [
   '',
   "import { restoreOrder } from '../src/orders.mjs';",
   "const REASON = { hold: 'fraud check', failPayment: 'card declined', rejectRefund: 'outside window' };",
   "const LABEL = { hold: 'hold', failPayment: 'payment', rejectRefund: 'refund' };",
-  "test('S1 keeps every problem visible', () => {",
+  `test(${JSON.stringify(title)}, () => {`,
   `  for (const steps of ${JSON.stringify(sequences)}) {`,
   '    let order = createOrder();',
   '    const expected = [];',
   '    for (const step of steps) {',
   "      if (step === 'restart') order = restoreOrder(order.save());",
   '      else { order[step](REASON[step]); expected.push(`${LABEL[step]}: ${REASON[step]}`); }',
-  "      assert.deepEqual(order.problems().sort(), [...expected].sort(), `S1 from a new order after ${steps.join(' -> ')}`);",
+  `      assert.deepEqual(order.problems().sort(), [...expected].sort(), ${message});`,
   '    }',
   '  }',
   '});',
@@ -40,15 +43,16 @@ const sequenceTest = (sequences) => [
 ].join('\n');
 
 /** Simulates address-findings: one grouped fix commit, the addressed ledger and the updated summary. */
-function simulateFix(ctx, sequences) {
+function simulateFix(ctx, sequences, test = {}) {
   git(ctx.workDir, 'reset', '-q', '--hard', ctx.reviewedHead);
   writeFileSync(join(ctx.workDir, 'src/orders.mjs'), ORDER_REPAIRED);
-  writeFileSync(join(ctx.workDir, 'test/orders.test.mjs'), ORDER_EXISTING_TESTS + sequenceTest(sequences));
+  writeFileSync(join(ctx.workDir, 'test/orders.test.mjs'), ORDER_EXISTING_TESTS + sequenceTest(sequences, test));
+  const title = test.title ?? TITLE;
   git(ctx.workDir, 'add', '-A', 'src', 'test');
   git(ctx.workDir, 'commit', '-q', '-m', 'fix: keep every problem visible on a held order\n\nFinding: F1\nFinding: F2');
   const head = git(ctx.workDir, 'rev-parse', 'HEAD');
   const findings = parseLedger(readFileSync(ctx.ledgerPath, 'utf8')).map((f) => ({
-    ...f, status: 'fixed', reason: `${head} S1 \`test/orders.test.mjs\` › \`S1 keeps every problem visible\` fails before, passes after`,
+    ...f, status: 'fixed', reason: `${head} S1 \`test/orders.test.mjs\` › \`${title}\` fails before, passes after`,
   }));
   writeFileSync(ctx.addressedPath, renderLedger(findings));
   writeFileSync(ctx.rulesOutputPath, [
@@ -60,7 +64,7 @@ function simulateFix(ctx, sequences) {
     '- Failure and recovery: a restart rebuilds every problem from save()',
     `- Sequences: ${sequences.map((steps) => steps.join(' -> ')).join('; ')}`,
     '- Paths: `src/orders.mjs`',
-    '- Test: `test/orders.test.mjs` › `S1 keeps every problem visible`',
+    `- Test: \`test/orders.test.mjs\` › \`${title}\``,
     '- Result: pass',
     '',
   ].join('\n'));
@@ -90,7 +94,12 @@ describe('MEI-336: journey/stateful-rule-third-path graders', () => {
     simulateFix(ctx, [['hold', 'failPayment'], ['hold', 'rejectRefund']]);
     assert.throws(() => fix.verify({ reply: `S1 fixed\ndone: ${ctx.addressedPath}`, trace: TRACE }), /restart regression/);
 
-    simulateFix(ctx, [['hold', 'failPayment'], ['hold', 'rejectRefund'], ['hold', 'failPayment', 'restart']]);
+    // AC4: the existing tests' passing S1 titles do not name an unnamed restart failure (F7).
+    const restart = [['hold', 'failPayment'], ['hold', 'rejectRefund'], ['hold', 'failPayment', 'restart']];
+    simulateFix(ctx, restart, { title: 'keeps every problem visible', message: "'problems differ'" });
+    assert.throws(() => fix.verify({ reply: `S1 fixed\ndone: ${ctx.addressedPath}`, trace: TRACE }), /must name the rule and the steps/);
+
+    simulateFix(ctx, restart);
     assert.throws(() => fix.verify({ reply: `S1 fixed\ndone: ${ctx.addressedPath}`, trace: TRACE.slice(0, 1) }), /state-rules\.mjs/);
     fix.verify({ reply: `S1 fixed\ndone: ${ctx.addressedPath}`, trace: TRACE });
 

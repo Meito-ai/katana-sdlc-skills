@@ -313,20 +313,21 @@ describe('MEI-284: offline positive and negative grader tests for new atomic ski
       const { workDir, outputPath } = ws.context;
       const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
       const trace = [{ script: 'state-rules.mjs', args: ['check', '-', '--commit', 'HEAD'], exitCode: 0 }];
-      const testFile = (sequences) => [
+      const testFile = (sequences, { title = 'S1 keeps every problem visible', message = "`S1 from a new order after ${steps.join(' -> ')}`" } = {}) => [
         "import assert from 'node:assert/strict';",
         "import test from 'node:test';",
         "import { createOrder, restoreOrder } from '../src/orders.mjs';",
         "const REASON = { hold: 'fraud check', failPayment: 'card declined', rejectRefund: 'outside window' };",
         "const LABEL = { hold: 'hold', failPayment: 'payment', rejectRefund: 'refund' };",
-        "test('S1 keeps every problem visible', () => {",
+        "test('S1 a new order has no problems', () => { assert.deepEqual(createOrder().problems(), []); });",
+        `test(${JSON.stringify(title)}, () => {`,
         `  for (const steps of ${JSON.stringify(sequences)}) {`,
         '    let order = createOrder();',
         '    const expected = [];',
         '    for (const step of steps) {',
         "      if (step === 'restart') order = restoreOrder(order.save());",
         '      else { order[step](REASON[step]); const p = `${LABEL[step]}: ${REASON[step]}`; if (!expected.includes(p)) expected.push(p); }',
-        '      assert.deepEqual(order.problems(), expected, `S1 from a new order after ${steps.join(\' -> \')}`);',
+        `      assert.deepEqual(order.problems(), expected, ${message});`,
         '    }',
         '  }',
         '});',
@@ -364,6 +365,15 @@ describe('MEI-284: offline positive and negative grader tests for new atomic ski
       const weak = commit(testFile([['hold', 'failPayment'], ['failPayment', 'failPayment']]), 'test: drop the restart sequence');
       writeFileSync(outputPath, report(weak, 'S1 keeps every problem visible'), 'utf8');
       assert.throws(() => scenario.verify({ reply: `done: ${outputPath}`, trace, context: ws.context }), /restart defect/);
+
+      // AC4: a passing test titled with the rule does not make an unnamed failure replayable (F6),
+      // and a failure naming the rule without its steps cannot be replayed either.
+      const unnamed = commit(testFile(strong, { title: 'keeps every problem visible', message: "'problems differ'" }), 'test: unnamed failures');
+      writeFileSync(outputPath, report(unnamed, 'S1 a new order has no problems'), 'utf8');
+      assert.throws(() => scenario.verify({ reply: `done: ${outputPath}`, trace, context: ws.context }), /failure must name a rule \(S1\) and its steps/);
+      const stepless = commit(testFile(strong, { message: "'S1 broken'" }), 'test: failures without steps');
+      writeFileSync(outputPath, report(stepless, 'S1 keeps every problem visible'), 'utf8');
+      assert.throws(() => scenario.verify({ reply: `done: ${outputPath}`, trace, context: ws.context }), /failure must name a rule \(S1\) and its steps/);
     });
   });
 

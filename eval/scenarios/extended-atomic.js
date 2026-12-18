@@ -19,6 +19,7 @@ import {
   ORDER_MUTANTS,
   changedTestFiles,
   checkSummary,
+  replayFailure,
   runTestsAgainst,
 } from '../../test/helpers/order-fixture.js';
 
@@ -797,12 +798,14 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
       const correct = runTestsAgainst(context.workDir, tests, ORDER_CORRECT);
       assert.equal(correct.status, 0, `the build's tests must pass on a correct order:\n${correct.output.slice(-2000)}`);
 
-      // AC3, AC4: each defect fails a test whose output names a rule ID, so the failure can be replayed.
+      // AC3, AC4: each defect fails a test whose failure (never a passing title) names a rule ID and its
+      // steps, and replaying the run fails that test again.
       const ids = rules.json.rules.map(({ id }) => id);
       for (const [name, source] of Object.entries(ORDER_MUTANTS)) {
-        const run = runTestsAgainst(context.workDir, tests, source);
+        const run = replayFailure(context.workDir, tests, source, ids);
         assert.notEqual(run.status, 0, `the build's tests must catch the ${name} defect`);
-        assert.ok(ids.some((id) => new RegExp(`\\b${id}\\b`).test(run.output)), `the ${name} failure must name a rule (${ids.join(', ')}):\n${run.output.slice(-1500)}`);
+        assert.ok(run.named.length > 0, `the ${name} failure must name a rule (${ids.join(', ')}) and its steps: ${JSON.stringify(run.failures)}`);
+        assert.ok(run.replayed, `replaying the ${name} run must fail the same test: ${JSON.stringify(run.named)}`);
       }
     },
   },

@@ -13,6 +13,7 @@ import {
   ORDER_REPAIRED,
   changedTestFiles,
   checkSummary,
+  replayFailure,
   runTestsAgainst,
 } from '../../test/helpers/order-fixture.js';
 import {
@@ -1308,9 +1309,10 @@ export const JOURNEY_SCENARIOS = [
             assert.equal(runTestsAgainst(workDir, tests, null).status, 0, 'the test must pass at HEAD');
             const repaired = runTestsAgainst(workDir, tests, ORDER_REPAIRED);
             assert.equal(repaired.status, 0, `the test must accept a correct repair:\n${repaired.output.slice(-1500)}`);
-            const regressed = runTestsAgainst(workDir, tests, ORDER_REGRESSED);
+            const regressed = replayFailure(workDir, tests, ORDER_REGRESSED, ['S1']);
             assert.notEqual(regressed.status, 0, 'reapplying the restart regression must fail the rule test');
-            assert.match(regressed.output, /\bS1\b/, 'the restart failure must name the rule');
+            assert.ok(regressed.named.length > 0, `the restart failure must name the rule and the steps: ${JSON.stringify(regressed.failures)}`);
+            assert.ok(regressed.replayed, 'replaying the restart regression must fail the same test');
 
             // AC5: the updated summary is current at HEAD and now names the restart sequence.
             const rules = checkSummary(workDir, rulesOutputPath, fixedHead);
