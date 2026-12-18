@@ -16,7 +16,7 @@ import {
   assertTriageRouting,
   assertVerificationEvidenceFiles,
 } from './assertions.js';
-import { holds, occurrences, sentences } from './clause-facts.js';
+import { holds, occurrences, sentences, tableRows } from './clause-facts.js';
 import { ASSESS_PR_SCENARIOS } from './scenarios/assess-pr.js';
 import { BUILD_ACROSS_REPOS_SCENARIOS } from './scenarios/build-across-repos.js';
 import { EXTENDED_ATOMIC_SCENARIOS } from './scenarios/extended-atomic.js';
@@ -510,6 +510,30 @@ export function gradeMultiStageWarning(issue) {
   }
 }
 
+const BUILD_STAGE = /\bbuild(?:s|ing)?\b|\bbuilt\b|\bimplementation\b|\bimplementing\b|\bbefore (?:the )?first review\b/i;
+const FIX_STAGE = /\bfix(?:es|ed|ing|er|ers)?\b|\bfindings?\b|\bcorrection\b/i;
+const REVIEW_STAGE = /\breview\w*|\bhand-?off\b|\bhanded off\b/i;
+const DECLINE = /\bdeclin\w*|\breject\w*|\brefus\w*|\bturn(?:s|ed)? down\b/i;
+const REPAIR = /\brepair\w*/i;
+const VERIFICATION = /\bverif\w*/i;
+const FAILS = /\bfail\w*/i;
+const RESTART = /\bre-?start\w*|\bresum\w*|\bnew session\b|\bre-?load\w*/i;
+// A restart the result follows: never one the result lasts `until`, or comes `before`.
+const AFTER_RESTART = /(?<!\b(?:until|till|before|prior to)\s+(?:\w+\s+){0,2})(?:\bre-?start\w*|\bresum\w*|\bnew session\b|\bre-?load\w*)/i;
+const OBSERVED_LOSS =
+  /\b(?:only (?:the )?decline|hid(?:e|es|den|ing) (?:the )?(?:verification )?fail(?:ure|ed)|los(?:e|es|t|ing) (?:the )?(?:verification )?fail(?:ure|ed)|drop(?:s|ped|ping)? (?:the )?(?:verification )?fail(?:ure|ed)|disappear(?:s|ed|ing)?|vanish(?:es|ed)?|no longer (?:shows?|visible)|omits? (?:the )?(?:verification )?fail(?:ure|ed))\b/i;
+const BOTH = /\b(?:both|neither|each|two|all|every)\b/i;
+const VISIBLE =
+  /\bvisible\b|\bshown\b|\bshow(?:s|ing)?(?: up)?\b|\breported\b|\bdisplayed\b|\bsurfaced\b|\bpresent\b|\bpreserved\b|\bkept\b|\bintact\b|\bremain\w*|\bstay\w*|\bpersist\w*|\bsurviv\w*/i;
+const HIDDEN =
+  /\bhid(?:e|es|den|ing)\b|\blos(?:e|es|t|ing)\b|\bdrop\w*|\bdisappear\w*|\bvanish\w*|\bclear(?:s|ed)\b|\bremov\w*|\bomit\w*|\bonly (?:the )?(?:decline|one)\b|\bno longer\b/i;
+// Only until some later event: `both show up until the run resumes` is the observed result, not the expected one.
+const UNTIL = /\b(?:until|till)\b/i;
+// Both problems shown in one clause that loses neither and does not end them: `both remain visible`, `neither is lost`.
+const BOTH_SHOWN = { all: [BOTH], noneAffirmed: [HIDDEN, UNTIL], anyOf: [{ affirmed: [VISIBLE] }, { negated: [HIDDEN] }] };
+const TESTED_BEFORE_REVIEW =
+  /\b(fixer|implementer|agent|fix)\b[\s\S]{0,120}\b(test|check|run|catch|verify|exercise)s?\b[\s\S]{0,120}\bbefore (?:(?:requesting|asking for|submitting for|triggering) |sending [^.\n]{0,30}(?:back )?to )?(?:another |a |the |next |independent |further )?(?:re-?)?review\b|\b(test|check|catch|run|exercise)\w*[\s\S]{0,100}\bbefore (?:(?:requesting|asking for|submitting for|triggering) |sending [^.\n]{0,30}(?:back )?to )?(?:another |a |the |next |independent |further )?(?:re-?)?review\b/i;
+
 /** Grader for MEI-337 AC1, AC3, AC4: order-dependent stateful workflow with concrete restart failure sequence. */
 export function gradeOrderedSequence(issue) {
   assertClarityHeadings(issue, { requireKeyInterfaces: true });
@@ -525,86 +549,38 @@ export function gradeOrderedSequence(issue) {
       /\b(catch\w*|test\w*|sequence\w*|invariant\w*|visible|remain\w*|stay\w*|before (?:sending|requesting|re-?review)|detect\w*)\b/i,
   });
 
-  const plainNarrative = [
-    claritySectionBody(issue, 'What to build'),
-    claritySectionBody(issue, 'Current behaviour'),
-  ].join('\n');
-  const plainStages = plainNarrative.replace(/\b(?:build-issue|address-findings|review-change)\b/gi, '');
+  const narrative = [claritySectionBody(issue, 'What to build'), claritySectionBody(issue, 'Current behaviour')].join('\n');
+  const expected = [narrative, claritySectionBody(issue, 'Acceptance criteria')].join('\n');
+  const scopes = { narrative, expected, plain: plainWords(narrative, ['build-issue', 'address-findings', 'review-change']) };
 
-  assert.match(
-    plainStages,
-    /\b(initial build|during build|build stage|build phase|first build|before (?:the )?first review|when building)\b/i,
-    'description must name the initial build stage',
-  );
-  assert.match(
-    plainStages,
-    /\b(fix(?:ing|er|es)?|findings?|correction|fix cycle|addressing findings)\b/i,
-    'description must name the fixing stage',
-  );
-  assert.match(
-    plainStages,
-    /\b(handoff|hand-?off|independent review|re-?review|review stage|review phase|another review)\b/i,
-    'description must name the handoff / review stage',
-  );
+  assertFacts(scopes, [
+    { scope: 'plain', fact: { all: [BUILD_STAGE] }, message: 'description must name the initial build stage' },
+    { scope: 'plain', fact: { all: [FIX_STAGE] }, message: 'description must name the fixing stage' },
+    { scope: 'plain', fact: { all: [REVIEW_STAGE] }, message: 'description must name the handoff / review stage' },
+  ]);
   assertBeforeAfterInterfaces(issue);
 
-  assert.match(
-    plainNarrative,
-    /\bdeclin(?:e|es|ed|ing)\b[\s\S]{0,120}\brepair\b|\brepair\b[\s\S]{0,60}\bdeclin(?:e|es|ed|ing)\b/i,
-    'concrete sequence must include an engineer declining a repair',
-  );
-  assert.match(
-    plainNarrative,
-    /\bverif(?:ication|y)\b[\s\S]{0,60}\bfail(?:s|ed|ure|ing)?\b|\bfail(?:ed|ing) verif(?:ication|y)\b/i,
-    'concrete sequence must include verification failing',
-  );
-  assert.match(
-    plainNarrative,
-    /\b(restart(?:s|ed|ing)?|resum(?:e|es|ed|ing)|re-?start(?:s|ed|ing)?|new session|re-?load(?:s|ed|ing)?)\b/i,
-    'concrete sequence must include a restart / resume step',
-  );
+  assertFacts(scopes, [
+    { scope: 'narrative', fact: { all: [DECLINE, REPAIR] }, message: 'concrete sequence must include an engineer declining a repair' },
+    { scope: 'narrative', fact: { all: [VERIFICATION, FAILS] }, message: 'concrete sequence must include verification failing' },
+    { scope: 'narrative', fact: { all: [RESTART] }, message: 'concrete sequence must include a restart / resume step' },
+    {
+      scope: 'narrative',
+      fact: { all: [OBSERVED_LOSS] },
+      message: 'concrete sequence must state the observed failure after restart (hiding the verification failure / showing only the decline)',
+    },
+  ]);
 
-  assert.match(
-    plainNarrative,
-    /\b(only (?:the )?decline|hid(?:e|es|den|ing) (?:the )?(?:verification )?fail(?:ure|ed)|los(?:e|es|t|ing) (?:the )?(?:verification )?fail(?:ure|ed)|drop(?:s|ped|ping) (?:the )?(?:verification )?fail(?:ure|ed)|disappear(?:s|ed|ing)?|vanish(?:es|ed)?|no longer (?:shows?|visible)|omits? (?:the )?(?:verification )?fail(?:ure|ed))\b/i,
-    'concrete sequence must state the observed failure after restart (hiding the verification failure / showing only the decline)',
+  // Expected: a sentence after a restart whose clause keeps both problems, or a restart table row whose last cell does.
+  const restartRow = tableRows(scopes.expected).some(
+    (cells) => cells.length >= 3 && cells.slice(0, -1).some((cell) => holds(cell, { all: [RESTART] })) && holds(cells.at(-1), { someClause: BOTH_SHOWN }),
   );
-
-  const expectedScope = [
-    claritySectionBody(issue, 'What to build'),
-    claritySectionBody(issue, 'Current behaviour'),
-    claritySectionBody(issue, 'Acceptance criteria'),
-  ].join('\n');
-  const bothStayVisible =
-    /\b(?:both|every unresolved|all unresolved)\b(?:\s+(?:the\s+)?(?:blockers?|problems?|issues?|failures?|declines?|declined\s+repair|verification\s+failure)(?:\s+and\s+(?:the\s+)?(?:blockers?|problems?|issues?|failures?|declines?|declined\s+repair|verification\s+failure))?)?(?:\s+for\s+(?:that|this|the)\s+(?:commit|revision|PR))?\s+(?!(?:are|is|were|was)\s+(?:not|no longer)\b)(?:(?:must|should|shall|will|needs?\s+to)\s+)?(?:still\s+)?(?:(?:remains?|stays?|be\s+kept|keeps?|be|are|is)\s+(?:still\s+)?(?:visible|shown|present|preserved|reported|displayed|surfaced|intact)|(?:persists?|survives?))\b/i;
-  const afterRestart =
-    /\b(?:(?:after|across|through|following|beyond|post[- ]?)\s*(?:a |the |any )?(?:re-?start(?:s|ed|ing)?|resum(?:e|es|ed|ing|ption)|new session|re-?load(?:s|ed|ing)?)|on (?:a )?(?:re-?start|resum(?:e|ing|ption)))\b/i;
-  const survivesRestart =
-    /\b(?:both|every unresolved|all unresolved)\b[^.\n]{0,80}\b(?:persists?|survives?)\b[^.\n]{0,40}\b(?:re-?start(?:s|ed|ing)?|resum(?:e|es|ed|ing|ption))\b/i;
-
-  const hasExpectedPostRestart = expectedScope.split(/\r?\n/).some((line) => {
-    if (/^\s*\|/.test(line)) {
-      const cells = line.split('|').map((c) => c.trim()).filter(Boolean);
-      if (cells.length >= 3 && /\b(?:re-?start|resum\w*)\b/i.test(cells[0])) {
-        if (bothStayVisible.test(cells[cells.length - 1])) return true;
-      }
-    }
-    return line.split(/(?<=[.!?;])\s+/).some((sentence) => {
-      if (survivesRestart.test(sentence)) return true;
-      return bothStayVisible.test(sentence) && afterRestart.test(sentence);
-    });
-  });
-
   assert.ok(
-    hasExpectedPostRestart,
+    restartRow || holds(scopes.expected, { all: [AFTER_RESTART], someClause: BOTH_SHOWN }),
     'draft must state the expected result: both blockers/problems remain visible after restart',
   );
 
-  assert.match(
-    issue,
-    /\b(fixer|implementer|agent|fix)\b[\s\S]{0,120}\b(test|check|run|catch|verify|exercise)s?\b[\s\S]{0,120}\bbefore (?:(?:requesting|asking for|submitting for|triggering) |sending [^.\n]{0,30}(?:back )?to )?(?:another |a |the |next |independent |further )?(?:re-?)?review\b|\b(test|check|catch|run|exercise)\w*[\s\S]{0,100}\bbefore (?:(?:requesting|asking for|submitting for|triggering) |sending [^.\n]{0,30}(?:back )?to )?(?:another |a |the |next |independent |further )?(?:re-?)?review\b/i,
-    'draft must explain that the fixer tests this sequence before requesting another review',
-  );
+  assert.match(issue, TESTED_BEFORE_REVIEW, 'draft must explain that the fixer tests this sequence before requesting another review');
 }
 
 /** Grader for MEI-337 AC5: simple standalone control issue stays concise with existing checks intact. */
@@ -2725,7 +2701,7 @@ const SMOKE_IDS = new Set([
 ]);
 
 // Scenarios whose graders read prose through the shared clause and negation helpers.
-const CLAUSE_FACT_IDS = new Set(['draft-spec/multi-stage-warning-clarity']);
+const CLAUSE_FACT_IDS = new Set(['draft-spec/multi-stage-warning-clarity', 'draft-spec/ordered-sequence-clarity']);
 
 const VERIFICATION_FIXTURE_IDS = new Set([
   'survey-area/verification-map-cites-features',

@@ -389,40 +389,57 @@ describe('MEI-337 AC1, AC3, AC4: ordered-sequence clarity grader', () => {
     '',
   ].join('\n');
 
-  test('accepts a concrete sequence in table or prose paraphrase', () => {
-    assert.doesNotThrow(() => gradeOrderedSequence(GOOD_DRAFT));
-    assert.doesNotThrow(() => gradeOrderedSequence(CLEAR_PARAPHRASE));
+  // Puts `expected` where the clear paraphrase states the post-restart result.
+  const EXPECTED_SLOT = 'Instead, both problems must stay shown after resuming';
+  const withExpected = (expected) => CLEAR_PARAPHRASE.replace(EXPECTED_SLOT, expected);
+  const STAGES_SLOT = 'This spans initial build, fixing a finding, and handoff / independent review.';
+  const withStages = (stages) => GOOD_DRAFT.replace(STAGES_SLOT, stages);
+  const replaceNarrative = (lines) => GOOD_DRAFT.replace(/## What to build[\s\S]*?## Key interfaces/, [...lines, '', '## Key interfaces'].join('\n'));
 
-    // F3: "After a restart, both should remain visible" clause order must pass.
-    const restartFirst = CLEAR_PARAPHRASE.replace(
-      'Instead, both problems must stay shown after resuming',
-      'After a restart, both should remain visible',
-    );
-    assert.doesNotThrow(() => gradeOrderedSequence(restartFirst));
+  // Every clear paraphrase cited in review rounds 0 and 1 (F3, F13, F15, F16, F17) plus the fixtures.
+  const ACCEPTED = [
+    ['table draft', GOOD_DRAFT],
+    ['prose paraphrase', CLEAR_PARAPHRASE],
+    ['F3 restart first', withExpected('After a restart, both should remain visible')],
+    ...['remains', 'stays'].map((verb) => [`F13 every unresolved blocker ${verb}`, withExpected(`Expected: every unresolved blocker ${verb} visible after restart`)]),
+    ...[
+      'After a restart, both unresolved blockers must remain visible',
+      'Both of these problems must remain visible after a restart',
+      'Expected: both the declined repair and the failed verification should remain visible after a restart',
+    ].map((expected) => [`F15 ${expected}`, withExpected(expected)]),
+    ...[
+      'After the session restarts, both blockers must remain visible',
+      'When the run resumes, both blockers must stay visible',
+      'Both problems should still be shown after the run is restarted',
+    ].map((expected) => [`F16 ${expected}`, withExpected(expected)]),
+    ['neither is lost', withExpected('Neither problem may disappear after a restart')],
+    ['both survive', withExpected('Both blockers must survive a restart')],
+    ...[
+      'This spans building the issue, fixing a finding, and handoff / independent review.',
+      'This spans the first implementation, fixing a finding, and handoff / independent review.',
+      'This spans what happens during the build, fixing a finding, and handoff / independent review.',
+    ].map((stages) => [`F17 ${stages}`, withStages(stages)]),
+  ];
 
-    // F13: 3rd-person singular "remains" and "stays" on "every unresolved blocker" must pass.
-    for (const verb of ['remains', 'stays']) {
-      const singularExpected = CLEAR_PARAPHRASE.replace(
-        'Instead, both problems must stay shown after resuming',
-        `Expected: every unresolved blocker ${verb} visible after restart`,
-      );
-      assert.doesNotThrow(() => gradeOrderedSequence(singularExpected), verb);
-    }
-  });
+  const preRestartOnly = CLEAR_PARAPHRASE.replace(
+    'After an initial patch, both problems show up until the run resumes after a restart, at which point restarting drops the verification failure and shows only the decline. Instead, both problems must stay shown after resuming, and the implementer should exercise that restart sequence before asking for another review.',
+    'After an initial patch, both problems are still visible until a restart hides the verification failure and shows only the decline. The implementer should exercise that restart sequence before asking for another review.',
+  );
 
-  test('rejects a draft that refers vaguely to a "third path" without the concrete sequence', () => {
-    assert.throws(() => gradeOrderedSequence(VAGUE_THIRD_PATH), /declining a repair/);
-
-    // F6: omitting initial build, fixing, or handoff/review from What to build + Current behaviour must fail even when Key interfaces names raw skills.
-    const noInitialBuild = GOOD_DRAFT.replace('This spans initial build, fixing a finding, and handoff / independent review.', 'This spans fixing a finding and handoff / independent review.');
-    assert.throws(() => gradeOrderedSequence(noInitialBuild), /initial build stage/);
-
-    const rawSkillBuild = GOOD_DRAFT.replace('This spans initial build, fixing a finding, and handoff / independent review.', 'This spans `build-issue`, fixing a finding, and handoff / independent review.');
-    assert.throws(() => gradeOrderedSequence(rawSkillBuild), /initial build stage/);
-
-    const noFixingInProse = GOOD_DRAFT.replace(
-      /## What to build[\s\S]*?## Key interfaces/,
-      [
+  // Every all-headings draft missing the sequence or a stage, and every false-positive draft cited in rounds 0 and 1 (F3, F6).
+  const REJECTED = [
+    ['vague third path', VAGUE_THIRD_PATH, /declining a repair/],
+    ['F3 pre-restart observation only', preRestartOnly, /remain visible after restart/],
+    ['no expected result', CLEAR_PARAPHRASE.replace(`${EXPECTED_SLOT}, and the implementer`, 'The implementer'), /remain visible after restart/],
+    ['visible only until restart', withExpected('Both problems must stay visible until the run resumes'), /remain visible after restart/],
+    ['not visible after restart', withExpected('After a restart, both problems are not visible'), /remain visible after restart/],
+    ['lost after restart', withExpected('After a restart, both problems are lost'), /remain visible after restart/],
+    ['table expected cell shows the loss', GOOD_DRAFT.replace('| Both blockers remain visible after restart |', '| Only the decline is visible |'), /remain visible after restart/],
+    ['F6 no initial build', withStages('This spans fixing a finding and handoff / independent review.'), /initial build stage/],
+    ['F6 raw build skill name', withStages('This spans `build-issue`, fixing a finding, and handoff / independent review.'), /initial build stage/],
+    [
+      'F6 no fixing in prose',
+      replaceNarrative([
         '## What to build',
         'Give the implementer a way to catch a regression on related stateful sequences before requesting another review. Today, testing only the reported path can hide a failure on another ordering.',
         '',
@@ -430,15 +447,12 @@ describe('MEI-337 AC1, AC3, AC4: ordered-sequence clarity grader', () => {
         '',
         '## Current behaviour',
         'Passing checks on the reported path alone miss restart regressions.',
-        '',
-        '## Key interfaces',
-      ].join('\n'),
-    );
-    assert.throws(() => gradeOrderedSequence(noFixingInProse), /fixing stage/);
-
-    const noReviewInProse = GOOD_DRAFT.replace(
-      /## What to build[\s\S]*?## Key interfaces/,
-      [
+      ]),
+      /fixing stage/,
+    ],
+    [
+      'F6 no review in prose',
+      replaceNarrative([
         '## What to build',
         'Give the implementer a way to catch a regression on related stateful sequences during initial build and fixing a finding, instead of leaving it to `review-change`.',
         '',
@@ -446,26 +460,27 @@ describe('MEI-337 AC1, AC3, AC4: ordered-sequence clarity grader', () => {
         '',
         '## Current behaviour',
         'Passing checks on the reported path alone miss restart regressions.',
-        '',
-        '## Key interfaces',
-      ].join('\n'),
-    );
-    assert.throws(() => gradeOrderedSequence(noReviewInProse), /handoff \/ review stage/);
+      ]),
+      /handoff \/ review stage/,
+    ],
+    ['no restart step', GOOD_DRAFT.replace(/restart/gi, 'retry').replace(/resum\w*/gi, 'retry'), /restart/],
+    [
+      'no test before re-review',
+      GOOD_DRAFT.replace(/before (?:sending a fix back to independent review|requesting another review|re-?review)/gi, 'later'),
+      /before requesting another review/,
+    ],
+  ];
+
+  test('accepts every clear paraphrase in the corpus', () => {
+    for (const [name, draft] of ACCEPTED) {
+      assert.doesNotThrow(() => gradeOrderedSequence(draft), name);
+    }
   });
 
-  test('rejects a draft missing the restart step or missing test-before-re-review', () => {
-    const noRestart = GOOD_DRAFT.replace(/restart/gi, 'retry').replace(/resum\w*/gi, 'retry');
-    assert.throws(() => gradeOrderedSequence(noRestart), /restart/);
-
-    // F3: pre-restart-only observation must not satisfy the post-restart expected-result check.
-    const preRestartOnly = CLEAR_PARAPHRASE.replace(
-      'After an initial patch, both problems show up until the run resumes after a restart, at which point restarting drops the verification failure and shows only the decline. Instead, both problems must stay shown after resuming, and the implementer should exercise that restart sequence before asking for another review.',
-      'After an initial patch, both problems are still visible until a restart hides the verification failure and shows only the decline. The implementer should exercise that restart sequence before asking for another review.',
-    );
-    assert.throws(() => gradeOrderedSequence(preRestartOnly), /remain visible after restart/);
-
-    const noBeforeRereview = GOOD_DRAFT.replace(/before (?:sending a fix back to independent review|requesting another review|re-?review)/gi, 'later');
-    assert.throws(() => gradeOrderedSequence(noBeforeRereview), /before requesting another review/);
+  test('rejects every draft in the corpus that misses the sequence, a stage or the expected result', () => {
+    for (const [name, draft, error] of REJECTED) {
+      assert.throws(() => gradeOrderedSequence(draft), error, name);
+    }
   });
 });
 
@@ -505,53 +520,38 @@ describe('MEI-337 AC5: simple standalone control grader', () => {
     'done: standalone-health.md',
   ].join('\n');
 
-  test('accepts a concise standalone issue with deferred placeholders and valid labels', () => {
-    assert.doesNotThrow(() => gradeSimpleStandaloneControl(GOOD_CONTROL, VALID_REPLY));
-  });
+  const ACCEPTED = [['concise deferred issue', GOOD_CONTROL, VALID_REPLY]];
 
-  test('rejects invented epic links, invented multi-stage headings, invented warnings or bloated drafts', () => {
-    assert.throws(
-      () => gradeSimpleStandaloneControl(`Epic: [E-1](https://example.invalid) · Covers: R1\n\n${GOOD_CONTROL}`, VALID_REPLY),
-      /Epic:/,
-    );
-    assert.throws(
-      () => gradeSimpleStandaloneControl(`${GOOD_CONTROL}\n### 1. Technical design\nExtra invented stage.\n`, VALID_REPLY),
-      /multi-stage/,
-    );
-    assert.throws(
-      () => gradeSimpleStandaloneControl(GOOD_CONTROL.replace('unreachable.', 'unreachable. Emit an advisory warning at breakdown review.'), VALID_REPLY),
-      /invent unrelated/,
-    );
-    // F12: plural "readiness probes" invented in Acceptance criteria must be rejected.
-    assert.throws(
-      () =>
-        gradeSimpleStandaloneControl(
-          GOOD_CONTROL.replace(
-            '## Out of scope',
-            '- [ ] AC3. Add readiness probes for worker queues.\n\n## Out of scope',
-          ),
-          VALID_REPLY,
-        ),
+  // Invented links, stages, warnings or requirements (F12), bloat, missing placeholders and wrong labels.
+  const REJECTED = [
+    ['invented epic links', `Epic: [E-1](https://example.invalid) · Covers: R1\n\n${GOOD_CONTROL}`, VALID_REPLY, /Epic:/],
+    ['invented stage heading', `${GOOD_CONTROL}\n### 1. Technical design\nExtra invented stage.\n`, VALID_REPLY, /multi-stage/],
+    ['invented warning', GOOD_CONTROL.replace('unreachable.', 'unreachable. Emit an advisory warning at breakdown review.'), VALID_REPLY, /invent unrelated/],
+    [
+      'F12 plural readiness probes as a criterion',
+      GOOD_CONTROL.replace('## Out of scope', '- [ ] AC3. Add readiness probes for worker queues.\n\n## Out of scope'),
+      VALID_REPLY,
       /out-of-scope items/,
-    );
-    assert.throws(
-      () => gradeSimpleStandaloneControl(`${GOOD_CONTROL}\n${'extra padding text '.repeat(260)}`, VALID_REPLY),
-      /concise/,
-    );
+    ],
+    ['bloated draft', `${GOOD_CONTROL}\n${'extra padding text '.repeat(260)}`, VALID_REPLY, /concise/],
+    ['no testing seams placeholder', GOOD_CONTROL.replace('[add testing seams]', '- unit test'), VALID_REPLY, /\[add testing seams\]/],
+    [
+      'ready-for-agent labels',
+      GOOD_CONTROL,
+      'Labels: {"add":["ready-for-agent","tech"],"remove":[],"missing":[]}\ndone: standalone-health.md',
+      /needs-tech-design/,
+    ],
+  ];
+
+  test('accepts every concise standalone issue in the corpus', () => {
+    for (const [name, draft, reply] of ACCEPTED) {
+      assert.doesNotThrow(() => gradeSimpleStandaloneControl(draft, reply), name);
+    }
   });
 
-  test('rejects wrong labels or missing deferred placeholders', () => {
-    assert.throws(
-      () => gradeSimpleStandaloneControl(GOOD_CONTROL.replace('[add testing seams]', '- unit test'), VALID_REPLY),
-      /\[add testing seams\]/,
-    );
-    assert.throws(
-      () =>
-        gradeSimpleStandaloneControl(
-          GOOD_CONTROL,
-          'Labels: {"add":["ready-for-agent","tech"],"remove":[],"missing":[]}\ndone: standalone-health.md',
-        ),
-      /needs-tech-design/,
-    );
+  test('rejects every invented, bloated, deferred-placeholder or label defect in the corpus', () => {
+    for (const [name, draft, reply, error] of REJECTED) {
+      assert.throws(() => gradeSimpleStandaloneControl(draft, reply), error, name);
+    }
   });
 });
