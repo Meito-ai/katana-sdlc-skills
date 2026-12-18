@@ -103,7 +103,8 @@ reviewed change for variants. Keep unrelated rules in separate groups and give e
    `(implementer)` answer by its full line. When it
    does not, decide it yourself by the nearest settled rule: the criterion, ADR, standard or prior art
    that settles the most similar situation. Fix or answer it below, and end the reason with
-   `F<n>: <question> -> <choice>, per <rule> (implementer)`.
+   `F<n>: <question> -> <choice>, per <rule> (implementer)`. Record significant choices and any
+   focused formal model per [attempts.md](attempts.md#significant-decisions-and-formal-models).
 2. **Fix: `fixed`.** State the violated rule and defect class, add regression tests for the group's
    in-scope variants and make one coherent correction (explaining a materially different approach
    when prior attempts or cycles failed). Then run `checks` on the specs that cover the touched
@@ -111,8 +112,10 @@ reviewed change for variants. Keep unrelated rules in separate groups and give e
    attempt 1 and prior `history` attempts even under replacement IDs) per [attempts.md](attempts.md),
    undoing only that uncommitted attempt's edits; at exhaustion or scope conflict, escalate (4). Never
    mark `fixed` unless final targeted checks pass. Once they pass, stage only the group's paths by
-   name and commit once for the group in this repo, including one `Finding: F<n>` trailer per fixed
-   ID and `Decided:` trailers for any new implementer decisions. Start each reason with that commit SHA.
+   name and commit once per group, including `Finding: F<n>` per fixed ID, `Decided:` for new
+   implementer decisions, and any significant-choice or focused formal-model trailers per
+   [attempts.md](attempts.md#significant-decisions-and-formal-models). Start each reason with that
+   commit SHA.
 3. **Answer: `answered`.** When the finding is wrong, already handled or out of this change's scope, make
    no change. The reason states why in one line and cites the code, the criterion or the rule that
    shows it.

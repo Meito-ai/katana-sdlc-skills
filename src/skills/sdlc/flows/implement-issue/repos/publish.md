@@ -66,7 +66,8 @@ to `node <skill-dir>/scripts/pr-set.mjs plan` (exit 1 withholds every PR, includ
 For each printed PR, run `open-pr` with `checkout`, `base`, `title`, `draft`, `related`, `footer`,
 printed `pr`/`expected-head`, `closing-reference`, `ledger=<run>/review-change-<n>.md`,
 `verification=<run>/integrated-<n>.md`, `coverage=<run>/coverage-<n>.md`,
-`evidence=<run>/evidence-<n>/`, `triage-line`, `design` (SKILL.md step 9),
+`evidence=<run>/evidence-<n>/`, `triage-line`, `design` (SKILL.md step 9), `significant-decisions`
+(recovered and commit-verified per SKILL.md step 9 when any exist),
 `output=<run>/<repo>/open-pr.md`. Report each URL and record via
 `node <repair-pr dir>/scripts/monitor.mjs published <run> --url <url>`. Rerun `plan` with
 `urls: {<repo>: <url>}` and `open-pr` per PR for sibling links. Remove home worktree. Single PR keeps

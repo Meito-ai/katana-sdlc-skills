@@ -3,7 +3,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
-import { discoverSkills, frontmatterOf } from '../helpers/skills.js';
+import { discoverSkills, frontmatterOf, sectionOf } from '../helpers/skills.js';
+import { COMMIT_TRAILER_KEYS } from '../../src/skills/sdlc/atomic/open-pr/scripts/significant-decisions.mjs';
 
 // Intentionally duplicated files that must stay byte-identical across whichever skills ship a copy.
 // Discovered dynamically so adding, moving, or merging skills requires no allowlist updates.
@@ -80,6 +81,42 @@ describe('byte-equality of intentionally copied files', () => {
     for (const rule of ['❓ **Q3 — ', '➡️ **B.**', '(supersedes Q<n>)', 'Yes to all', 'Approve design revision r<n>?']) {
       assert.ok(guide.includes(rule), `interview.md lacks ${rule}`);
     }
+  });
+
+  test('F11: 15-field significant-decision and formal-model commit trailers stay in parity across build-issue, address-findings and open-pr', () => {
+    assert.equal(COMMIT_TRAILER_KEYS.length, 15);
+
+    const buildDoc = readFileSync(
+      join(SKILLS.find((s) => s.name === 'build-issue').dir, 'significant-decisions.md'),
+      'utf8',
+    );
+    const buildKeys = [];
+    for (const [, block] of buildDoc.matchAll(/```text\n([\s\S]*?)```/g)) {
+      for (const line of block.split('\n')) {
+        const match = /^([A-Za-z-]+):/.exec(line.trim());
+        if (match) buildKeys.push(match[1]);
+      }
+    }
+    assert.deepEqual(
+      buildKeys,
+      COMMIT_TRAILER_KEYS,
+      'build-issue/significant-decisions.md commit trailers must match open-pr significant-decisions.mjs',
+    );
+
+    const attemptsDoc = readFileSync(
+      join(SKILLS.find((s) => s.name === 'address-findings').dir, 'attempts.md'),
+      'utf8',
+    );
+    const sigSection = sectionOf(attemptsDoc, 'Significant decisions and formal models');
+    assert.ok(sigSection, 'address-findings/attempts.md must have Significant decisions and formal models section');
+    const fixKeys = [...sigSection.matchAll(/`([A-Za-z-]+):`/g)]
+      .map((m) => m[1])
+      .filter((key) => key !== 'Decided');
+    assert.deepEqual(
+      fixKeys,
+      COMMIT_TRAILER_KEYS,
+      'address-findings/attempts.md commit trailers must match open-pr significant-decisions.mjs',
+    );
   });
 });
 

@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
+  AC_WARNING_THRESHOLD,
   DEFAULT_GRANULARITY,
   EXECUTION_PLAN_HEADING,
   EXECUTION_PLAN_MARKER,
+  checkAcAdvisory,
   checkFeasibility,
   orderBatch,
   reconcileChildren,
@@ -526,5 +528,169 @@ describe('execution-plan.mjs CLI', () => {
     const validated = runCli(['validate', '--description', descFile, '--children', childrenFile]);
     assert.equal(validated.exitCode, 0);
     assert.equal(JSON.parse(validated.stdout).valid, true);
+  });
+});
+
+describe('MEI-335 AC4-AC5: AC-count advisory and revised-cap feasibility', () => {
+  test('AC4: 10 or fewer ACs emit no count warning; 11+ ACs flag advisory keep vs split recommendations', () => {
+    assert.equal(AC_WARNING_THRESHOLD, 11);
+
+    const noWarn = checkAcAdvisory([
+      { ref: 'S1', title: 'Decline and verification sequence', estimatedAcs: 10 },
+    ]);
+    assert.equal(noWarn.ok, true);
+    assert.equal(noWarn.warnings.length, 0);
+    assert.equal(noWarn.slices[0].flagged, false);
+
+    const keepTogether = checkAcAdvisory([
+      {
+        ref: 'S1',
+        title: 'Preserve blockers across decline and verification',
+        estimatedAcs: 11,
+        behaviors: ['decline-then-verification-fail sequence'],
+        singleSessionVerifiable: true,
+        recommendation: 'keep',
+        reason: 'All 11 criteria exercise variations of the same decline and verification sequence in one test suite.',
+      },
+    ]);
+    assert.equal(keepTogether.ok, true);
+    assert.equal(keepTogether.warnings.length, 1);
+    assert.equal(keepTogether.warnings[0].recommendation, 'keep');
+    assert.equal(keepTogether.warnings[0].advisoryOnly, true);
+
+    const splitRecommended = checkAcAdvisory([
+      {
+        ref: 'S2',
+        title: 'Decline blockers and interrupted push recovery',
+        estimatedAcs: 11,
+        behaviors: ['displaying blockers after a decline', 'recovering an interrupted push'],
+        singleSessionVerifiable: false,
+        recommendation: 'split',
+        splitProposal: [
+          { title: 'Display blockers after decline', criteria: ['AC1-AC6'] },
+          { title: 'Recover interrupted push', criteria: ['AC7-AC11'] },
+        ],
+        reason: 'Two independent lifecycles can be built and verified separately in one session each.',
+      },
+    ]);
+    assert.equal(splitRecommended.ok, true);
+    assert.equal(splitRecommended.warnings.length, 1);
+    assert.equal(splitRecommended.warnings[0].recommendation, 'split');
+    assert.equal(splitRecommended.warnings[0].splitProposal.length, 2);
+    assert.equal(splitRecommended.warnings[0].advisoryOnly, true);
+
+    // Split without concrete criteria moves or missing behaviors/reason fails validation
+    const invalidSplit = checkAcAdvisory([
+      {
+        ref: 'S3',
+        title: 'Oversized without split detail',
+        estimatedAcs: 12,
+        behaviors: ['behavior A', 'behavior B'],
+        singleSessionVerifiable: false,
+        recommendation: 'split',
+        reason: 'Too big',
+      },
+    ]);
+    assert.equal(invalidSplit.ok, false);
+    assert.match(invalidSplit.errors.join(' '), /splitProposal|criteria/i);
+  });
+
+  test('AC4-AC5 CLI: ac-check and revised breakdown sizing cap-infeasibility leave existing children unchanged', () => {
+    const acRes = runCli(['ac-check'], {
+      stdin: JSON.stringify([
+        { ref: 'S1', title: 'Ten ACs', estimatedAcs: 10 },
+        {
+          ref: 'S2',
+          title: 'Eleven ACs cohesive',
+          estimatedAcs: 11,
+          behaviors: ['decline-verification ordering'],
+          singleSessionVerifiable: true,
+          recommendation: 'keep',
+          reason: 'One interacting sequence tested together.',
+        },
+      ]),
+    });
+    assert.equal(acRes.exitCode, 0, acRes.stderr);
+    const acJson = JSON.parse(acRes.stdout);
+    assert.equal(acJson.ok, true);
+    assert.equal(acJson.warnings.length, 1);
+    assert.equal(acJson.warnings[0].ref, 'S2');
+
+    // Revised breakdown after splitting pushes proposed count past max-new
+    const revised = checkFeasibility({
+      maxNew: 2,
+      proposedNewCount: 3,
+      existingChildrenCount: 2,
+      revised: true,
+    });
+    assert.equal(revised.ok, true);
+    assert.equal(revised.feasible, false);
+    assert.equal(revised.smallestFeasible, 3);
+    assert.equal(revised.existingChildrenCount, 2);
+    assert.match(revised.reason, /revised/i);
+    assert.match(revised.reason, /unchanged existing children/i);
+  });
+
+  test('F16 & F17: ac-check accepts literal "keep together", rejects coerced non-integers, and slice-spec documents stdin schema', () => {
+    // F16: literal "keep together" works in both JS API and CLI
+    const keepTogetherRes = checkAcAdvisory([
+      {
+        ref: 'S1',
+        title: 'Decline and verification sequence',
+        estimatedAcs: 11,
+        behaviors: ['decline-then-verification-fail sequence'],
+        singleSessionVerifiable: true,
+        recommendation: 'keep together',
+        reason: 'Interacting operations tested on one sequence seam.',
+      },
+    ]);
+    assert.equal(keepTogetherRes.ok, true);
+    assert.equal(keepTogetherRes.warnings.length, 1);
+    assert.equal(keepTogetherRes.warnings[0].recommendation, 'keep');
+
+    const cliKeepTogether = runCli(['ac-check'], {
+      stdin: JSON.stringify([
+        {
+          ref: 'S1',
+          title: 'Decline sequence',
+          estimatedAcs: 11,
+          behaviors: ['decline-verification ordering'],
+          singleSessionVerifiable: true,
+          recommendation: 'Keep  Together',
+          reason: 'One sequence seam covers all 11 criteria.',
+        },
+      ]),
+    });
+    assert.equal(cliKeepTogether.exitCode, 0, cliKeepTogether.stderr);
+    assert.equal(JSON.parse(cliKeepTogether.stdout).warnings[0].recommendation, 'keep');
+
+    // F16: slice-spec/SKILL.md documents the ac-check stdin JSON schema keys
+    const sliceSpecMd = readFileSync(
+      new URL('../../src/skills/sdlc/flows/slice-spec/SKILL.md', import.meta.url),
+      'utf8',
+    );
+    for (const key of ['estimatedAcs', 'behaviors', 'singleSessionVerifiable', 'recommendation', 'splitProposal', 'reason']) {
+      assert.ok(sliceSpecMd.includes(`\`${key}\``), `slice-spec/SKILL.md must document ac-check key ${key}`);
+    }
+
+    // F17: strict non-negative integer parsing rejects null, "", " ", booleans, arrays, floats, negatives
+    for (const bad of [null, undefined, '', ' ', false, true, [], {}, -1, 1.5, '1e2', '01']) {
+      const acBad = checkAcAdvisory([{ ref: 'S-bad', title: 'Invalid AC count', estimatedAcs: bad }]);
+      assert.equal(acBad.ok, false, `expected estimatedAcs=${JSON.stringify(bad)} to be rejected`);
+      assert.match(acBad.errors.join(' '), /estimatedAcs must be a non-negative integer/);
+
+      const feasBad = checkFeasibility({ maxNew: 3, proposedNewCount: bad, existingChildrenCount: 0 });
+      assert.equal(feasBad.ok, false, `expected proposedNewCount=${JSON.stringify(bad)} to be rejected`);
+
+      if (bad !== undefined) {
+        const existBad = checkFeasibility({ maxNew: 3, proposedNewCount: 1, existingChildrenCount: bad });
+        assert.equal(existBad.ok, false, `expected existingChildrenCount=${JSON.stringify(bad)} to be rejected`);
+      }
+    }
+
+    const cliNullAcs = runCli(['ac-check'], {
+      stdin: JSON.stringify([{ ref: 'S1', title: 'Missing ACs', estimatedAcs: null }]),
+    });
+    assert.equal(cliNullAcs.exitCode, 1);
   });
 });
