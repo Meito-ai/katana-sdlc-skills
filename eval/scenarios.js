@@ -269,7 +269,9 @@ function parseLabelsJson(reply) {
 //   representative examples (the fixtures, the issue's own example wording, one prose paraphrase);
 // - so a draft with every heading but one missing fact fails with that fact's message.
 // They do not read polarity, negation or contradictions (a draft that states a fact and then denies it
-// passes), and they do not recognise every paraphrase. Those stay with the person reviewing the draft.
+// passes), and they do not recognise every paraphrase. Nor do they tie a phrase to its subject or step: a
+// choice word near a "reviewer" in another statement meets the reviewer-choice fact, and input wording
+// copied onto the wrong step meets the observed-failure fact. Those stay with the person reviewing the draft.
 // Widen a vocabulary only for a wording a real eval run produced, with a test row for it.
 
 const CLARITY_REPO_FILES = {
