@@ -1,6 +1,7 @@
 # Attempt budget and recovery
 
-Read when `history` or `cycle` is passed, or when a targeted check fails.
+Read when `history` or `cycle` is passed, when a targeted check fails, or when a fix records a
+significant choice or considers a focused formal model.
 
 ## Budget
 

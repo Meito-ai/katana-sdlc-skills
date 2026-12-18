@@ -86,6 +86,13 @@ describe('MEI-335 AC6-AC9: implementation decisions, formal modelling and PR rep
     const fixAll = flat(`${addressSkill}\n${addressAttempts}`);
     assert.match(fixAll, /formal model/i);
     assert.match(fixAll, /executable sequence tests/i);
+
+    // F5 regression: address-findings step 3.2 (Fix: fixed) links significant-choice and formal-model
+    // commit trailers directly (even when Decision needed is no), and attempts.md triggers reading for them.
+    const step3 = section(addressSkill, '3. Address', 3);
+    const fixStep = step3.slice(step3.indexOf('2. **Fix: `fixed`.**'));
+    assert.match(fixStep, /significant-choice or focused formal-model trailers.*attempts\.md#significant-decisions-and-formal-models/i);
+    assert.match(flat(addressAttempts), /Read when.*significant choice or considers a focused formal model/i);
   });
 
   test('AC9: formal model under ## Significant decisions carries all required fields and refreshes without duplicating', () => {
