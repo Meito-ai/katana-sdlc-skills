@@ -14,7 +14,7 @@ const REQUIRED = ['Source', 'Operations', 'Shared state', 'Failure and recovery'
 const FIELDS = [...REQUIRED, 'Run', 'Replay'];
 const SOURCE = /^(?:(?:AC|R|F)\d+(?:\s*\(\s*R\d+(?:\s*,\s*R\d+)*\s*\))?|(?:design|adr|domain|contract):\s*\S.*)$/i;
 const TEST_REF = /`([^`]+)`\s*(?:›|>)\s*`([^`]+)`/;
-const MARKERS = /^(?:>[ \t]*|(?:[-*+]|\d+[.)])[ \t]+)+/;
+const QUOTE_OR_LIST_MARKERS = /^(?:>[ \t]*|(?:[-*+]|\d+[.)])[ \t]+)+/;
 const RUN = /^Run:[ \t]*(.*?)[ \t]*$/;
 const RUN_UNSUPPORTED = "is not supported: name a sequence test in the owning repo's normal suite; dropping the Run line alone adds no coverage";
 
@@ -70,7 +70,7 @@ export function parseStateRules(markdown) {
       if (field === 'none') stateless = `${stateless} ${line.trim()}`.trim();
       else current.fields[field] = `${current.fields[field]} ${line.trim()}`.trim();
     } else {
-      const run = RUN.exec(line.trim().replace(MARKERS, ''));
+      const run = RUN.exec(line.trim().replace(QUOTE_OR_LIST_MARKERS, ''));
       malformed.push(run ? `${current?.id ?? 'State rules'}: Run: ${run[1]} ${RUN_UNSUPPORTED}`
         : /^#/.test(line.trim()) ? `malformed rule heading "${line.trim()}": write ### S<n> · <rule>`
         : `malformed line "${line.trim()}" in State rules: write ### S<n> · <rule>, a known field, none: <reason> or an indented continuation`);
@@ -81,12 +81,12 @@ export function parseStateRules(markdown) {
   return { commit, hasSection: true, stateless, rules, malformed };
 }
 
-/** Whether a line, its indentation and blockquote or list markers gone, reads as a heading, a known field
- * or a none line: never a continuation. */
+/** Whether a line, its indentation and blockquote or list markers gone, reads as a heading, a none line,
+ * a Run line or, behind a marker, a known field: never a continuation. */
 function structural(text) {
-  const bare = text.replace(MARKERS, '');
-  const entry = /^([A-Za-z][A-Za-z ]*?):/.exec(bare);
-  return bare.startsWith('#') || NONE.test(bare) || (entry !== null && FIELDS.includes(entry[1]));
+  const bare = text.replace(QUOTE_OR_LIST_MARKERS, '');
+  const field = /^([A-Za-z][A-Za-z ]*?):/.exec(bare)?.[1];
+  return bare.startsWith('#') || NONE.test(bare) || RUN.test(bare) || (bare !== text && FIELDS.includes(field));
 }
 
 function gitIn(checkout) {

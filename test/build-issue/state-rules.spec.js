@@ -284,6 +284,10 @@ describe('MEI-336: state-rules.mjs check', () => {
     assert.equal(check(dir, summary(first, listed), first).code, 0);
     assert.equal(parseStateRules(summary(first, listed)).rules[0].fields.Sequences, '- pay → failPayment - pay → failPayment → restart');
     assert.equal(check(dir, summary(first, 'none: a pure formatter;\n  > no operation reads state another writes'), first).code, 0);
+    const prose = rule('S1').replace('- Failure and recovery: restore rebuilds every stored problem',
+      '- Failure and recovery: restore rebuilds every stored problem;\n  Result: no problem is lost');
+    const wrappedProse = check(dir, summary(first, prose), first);
+    assert.equal(wrappedProse.code, 0, `a wrap that opens with a field name and no marker: ${JSON.stringify(wrappedProse.out)}`);
   });
 
   test('an indented Run line is rejected as obsolete, never read as a continuation of the field above', () => {
