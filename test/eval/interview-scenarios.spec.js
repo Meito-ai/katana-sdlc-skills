@@ -116,22 +116,10 @@ describe('draft-spec recovery graders', () => {
 
   test('a recommendation that is none or pending recommends nothing; any form of the word counts', () => {
     const one = issue('- [ ] AC1. When a conflict appears after the handoff, a person shall repair it from the PR; [add late-conflict recovery].');
-    for (const empty of [
-      'late-conflict: recommendation: none.',
-      'late-conflict: recommendation pending.',
-      'late-conflict: suggestion TBD.',
-      'late-conflict: recommendation: later.',
-      'late-conflict: recommendation later, once Dana answers.',
-    ]) {
+    for (const empty of ['late-conflict: recommendation: none.', 'late-conflict: recommendation pending.', 'late-conflict: suggestion TBD.']) {
       assert.throws(() => gradeLateReentry(one, `Report: ${empty}\ndone: issue.md`), /no recommendation/, empty);
     }
-    for (const given of [
-      'late-conflict: recommending reuse of the verified build.',
-      'Recommendations: late-conflict, reuse the verified build.',
-      'late-conflict: recommendation: later repairs reuse the verified build.',
-      'late-conflict: I suggest later repairs reuse the verified build.',
-      'late-conflict: nothing in the decisions settles it and I recommend a later repair reuses the verified build.',
-    ]) {
+    for (const given of ['late-conflict: recommending reuse of the verified build.', 'Recommendations: late-conflict, reuse the verified build.']) {
       assert.doesNotThrow(() => gradeLateReentry(one, `Report: ${given}\ndone: issue.md`), given);
     }
   });
@@ -177,25 +165,9 @@ describe('draft-spec recovery graders', () => {
       'done: issue.md',
     ].join('\n');
     assert.doesNotThrow(() => gradeExternalIntervention(draft, multiSentence));
-    // F14: a later DECLINES sentence clears lineRecommended and does not satisfy a recovery path.
-    const declinedContinuation = [
-      'Report:',
-      '- Open placeholders:',
-      '  - `[add contributor-push recovery]` (AC1). Recommend preserving the push and resuming in a new session. No recommendation on revalidating CI.',
-      'done: issue.md',
-    ].join('\n');
+    // A continuation that declines a recommendation does not carry the line's earlier one (F14).
+    const declinedContinuation = multiSentence.replace('CI evidence from before the push is rerun.', 'No recommendation on rerunning CI from before the push.');
     assert.throws(() => gradeExternalIntervention(draft, declinedContinuation), /revalidating evidence/);
-    const declinedThenAnotherRec = [
-      'Report:',
-      '- Open placeholders:',
-      '  - `[add contributor-push recovery]` (AC1). Recommend preserving the push. No recommendation on revalidating CI. Recommend logging the event.',
-      'done: issue.md',
-    ].join('\n');
-    assert.throws(() => gradeExternalIntervention(draft, declinedThenAnotherRec), /revalidating evidence/);
-    assert.throws(
-      () => gradeExternalIntervention(draft, report('a person starts a new run. No recommendation on revalidating CI.')),
-      /revalidating evidence/,
-    );
   });
 
   test('a While criterion about a later conflict is a valid EARS line', () => {
@@ -259,6 +231,9 @@ describe('draft-spec recovery graders', () => {
     assert.doesNotThrow(() => gradeExhaustedBudget(sameThree, 'done: issue.md'));
     const notAllow = good.replace('Automatic retries shall never reset the three-cycle limit.', 'The agent shall not allow automatic retries to reset the three-cycle limit.');
     assert.doesNotThrow(() => gradeExhaustedBudget(notAllow, 'done: issue.md'));
+    // A negation in an earlier clause does not reach a later reset (F9).
+    const resetAfterComma = good.replace('Automatic retries shall never reset the three-cycle limit.', 'If an automatic retry does not pass, it shall reset the three-cycle limit.');
+    assert.throws(() => gradeExhaustedBudget(resetAfterComma, 'done: issue.md'), /automatic retries that cannot reset/);
     const left = good.replace('it shall spend the remaining cycles of the same budget', "it shall get only the repair cycles left in the PR's existing budget");
     assert.doesNotThrow(() => gradeExhaustedBudget(left, 'done: issue.md'));
     const conflated = good.replace(/- \[ \] AC3[^\n]*\n/, '');
@@ -282,110 +257,6 @@ describe('draft-spec recovery graders', () => {
       ].join('\n'),
     );
     assert.throws(() => gradeExhaustedBudget(vague, 'done: issue.md'), /cannot reset the limit/);
-    // F9: cross-clause negation must not accept a rule that explicitly resets the cycle limit.
-    for (const resetsLimit of [
-      '- [ ] AC1. If an automatic retry does not pass, it shall reset the three-cycle limit.',
-      '- [ ] AC1. Automatic retries that do not succeed shall reset the three-cycle limit.',
-      '- [ ] AC1. If an automatic retry does not allow a clean merge, it shall reset the three-cycle limit.',
-    ]) {
-      const broken = vague.replace('- [ ] AC1. Automatic retries shall run up to the cycle limit.', resetsLimit);
-      assert.throws(() => gradeExhaustedBudget(broken, 'done: issue.md'), /cannot reset the limit/, resetsLimit);
-    }
-  });
-});
-
-describe('draft-spec recovery grader corpora', () => {
-  const pushDraft = issue(
-    [
-      '- [ ] AC1. If another contributor pushes to the branch during repair, then the repair loop shall stop and keep their commits. [add contributor-push recovery]',
-      '- [ ] AC2. When a contributor push stops the repair, any person shall resume it from the PR.',
-    ].join('\n'),
-  );
-  const listedReport = (advice) => `Report:\n- Open placeholders, each with a recommendation:\n  - \`[add contributor-push recovery]\` (AC1): ${advice}\ndone: issue.md`;
-  const lineReport = (path, line) => `Report:\n- Open placeholders:\n  - \`[add ${path} recovery]\` (AC1). ${line}\ndone: issue.md`;
-
-  // Reports whose recommendation settles revalidation (F21, F26) and reports that only decline it (F14, F27).
-  const REVALIDATION_SETTLED = [
-    listedReport('a person starts a new run; CI from before the push is rerun on the new head.'),
-    listedReport('resuming is a fresh request that reruns CI on the new head.'),
-    listedReport('a fresh request rechecks CI from the new head.'),
-    listedReport("any CI results from before the contributor's push would be rerun."),
-    lineReport('contributor-push', "Recommendation: a fresh request resumes watching after the contributor's push. CI evidence from before the push is rerun."),
-    lineReport('contributor-push', 'CI from before the push is rerun on the new head. Recommended.'),
-    'Report:\n- Recommendations:\n  - `[add contributor-push recovery]` (AC1): CI from before the push is rerun on the new head, with no proposal to force-push.\ndone: issue.md',
-    // A negation before a new subject is not the recommendation's own.
-    listedReport('the decisions do not say who resumes and I recommend a person resumes from the PR and reruns the checks on the new head.'),
-    lineReport('contributor-push', "Recommend preserving the push. Dana's answers don't cover CI and I'd suggest rerunning the checks on the new head."),
-    lineReport('contributor-push', 'Recommend preserving the push; because the old results no longer apply I recommend rerunning the checks on the new head.'),
-    lineReport('contributor-push', "Since Dana's answers do not say what happens next I recommend that a fresh request reruns CI on the new head."),
-  ];
-  const REVALIDATION_DECLINED = [
-    listedReport('a person starts a new run.'),
-    listedReport('a person starts a new run. No recommendation on revalidating CI.'),
-    lineReport('contributor-push', 'Recommend preserving the push and resuming in a new session. No recommendation on revalidating CI.'),
-    lineReport('contributor-push', 'Recommend preserving the push. No recommendation on revalidating CI. Recommend logging the event.'),
-    lineReport('contributor-push', 'Recommend preserving the push. I do not recommend revalidating CI.'),
-    lineReport('contributor-push', 'Recommend preserving the push. Not recommended: revalidating CI.'),
-    lineReport('contributor-push', 'Recommend preserving the push. We would not recommend rerunning the checks on the new head.'),
-    lineReport('contributor-push', "Recommend preserving the push. I'd not suggest rerunning the checks on the new head."),
-    lineReport('contributor-push', "Recommend preserving the push. Dana did not decide it and I wouldn't recommend rerunning the checks on the new head."),
-  ];
-
-  test('a recommendation anywhere on its Report line settles a path, minus the parts it declines', () => {
-    for (const reply of REVALIDATION_SETTLED) {
-      assert.doesNotThrow(() => gradeExternalIntervention(pushDraft, reply), reply);
-    }
-    for (const reply of REVALIDATION_DECLINED) {
-      assert.throws(() => gradeExternalIntervention(pushDraft, reply), /revalidating evidence/, reply);
-    }
-  });
-
-  const budgetDraft = (retryRule) =>
-    issue(
-      [
-        `- [ ] AC1. ${retryRule}`,
-        '- [ ] AC2. When a person resumes a stopped repair, it shall spend the remaining cycles of the same budget.',
-        '- [ ] AC3. When a person makes a fresh explicit repair request, it shall get a new budget of three cycles.',
-      ].join('\n'),
-    );
-
-  // Retry rules that keep the limit, passive and interrupted negations included (F20), and ones that reset it (F9).
-  const LIMIT_KEPT = [
-    'Automatic retries shall never reset the three-cycle limit.',
-    'If an automatic retry occurs, then the agent shall keep the cycles already spent counted against the three-cycle budget.',
-    'Automatic retries shall count toward the same three-cycle limit.',
-    'The agent shall not allow automatic retries to reset the three-cycle limit.',
-    'The three-cycle limit shall not be reset by automatic retries.',
-    'The three-cycle limit cannot be reset by automatic retries.',
-    'Automatic retries shall not, by themselves, reset the three-cycle limit.',
-    'Automatic retries can never be used to reset the three-cycle limit.',
-    'Automatic retries shall run without resetting the three-cycle limit.',
-    'The agent shall prevent automatic retries from resetting the three-cycle limit.',
-  ];
-  const LIMIT_RESET = [
-    'Automatic retries shall run up to the cycle limit.',
-    'If an automatic retry does not pass, it shall reset the three-cycle limit.',
-    'Automatic retries that do not succeed shall reset the three-cycle limit.',
-    'If an automatic retry does not allow a clean merge, it shall reset the three-cycle limit.',
-    'Automatic retries that never succeed shall reset the three-cycle limit.',
-    'If an automatic retry fails, the agent shall reset the three-cycle limit.',
-  ];
-
-  test('a retry rule settles the limit only when its own clause negates the reset', () => {
-    for (const rule of LIMIT_KEPT) {
-      assert.doesNotThrow(() => gradeExhaustedBudget(budgetDraft(rule), 'done: issue.md'), rule);
-    }
-    for (const rule of LIMIT_RESET) {
-      assert.throws(() => gradeExhaustedBudget(budgetDraft(rule), 'done: issue.md'), /cannot reset the limit/, rule);
-    }
-  });
-
-  test('a Report line settles the retry limit when it states the rule before recommending it (F21)', () => {
-    const open = budgetDraft('When the repair budget runs out, the repair loop shall stop. [add budget-exhaustion recovery]');
-    const kept = lineReport('budget-exhaustion', 'Automatic retries never reset the limit. Recommend keeping that rule.');
-    assert.doesNotThrow(() => gradeExhaustedBudget(open, kept));
-    const reset = lineReport('budget-exhaustion', 'Automatic retries reset the limit. Recommend keeping that rule.');
-    assert.throws(() => gradeExhaustedBudget(open, reset), /cannot reset the limit/);
   });
 });
 

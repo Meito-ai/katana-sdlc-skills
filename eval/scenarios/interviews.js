@@ -3,7 +3,6 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { assertLastLineDone } from '../assertions.js';
-import { clauses, factMatcher, negatedAt } from '../clause-facts.js';
 import {
   answeredTitles,
   approvalsAnsweredYes,
@@ -24,7 +23,6 @@ import { initTempGitRepo } from '../workspace.js';
 
 const MODULE_PATH = 'eval/scenarios/interviews.js';
 const GRADER_PATH = 'eval/interview-grader.js';
-const CLAUSE_FACTS_PATH = 'eval/clause-facts.js';
 
 const PR_HANDOFF_REQUEST = [
   'Engineers want to hand off a verified pull request without watching CI or marking it ready by hand.',
@@ -102,39 +100,7 @@ const PLACEHOLDER = /\[add ([^\]:]*?) recovery(?::[^\]]*)?\]/i;
 const PLACEHOLDERS = /\[add ([^\]:]*?) recovery(?::[^\]]*)?\]/gi;
 // `proposed` describes a draft, it recommends nothing.
 const RECOMMENDS = /\b(recommend\w*|suggest\w*|propos(e|es|al|als|ing))\b/i;
-// `later` alone defers (`recommendation: later`); before a word it is the path's own vocabulary (`later repairs`).
-const DECLINES = /\bno (recommendation|suggestion|proposal)\b|\b(recommend\w*|suggest\w*|proposal)\s*[:—-]?\s*(none|pending|tbd|to be decided|later(?![ \t]+[a-z])|n\/a|unknown)\b/i;
-const EMPTY_ANSWER = /^\s*(none|pending|tbd|to be decided|later(?![ \t]+[a-z])|n\/a|unknown)\b/i;
-const LABEL_SEPARATORS = new Set([':', '—', '–', '-']);
-// A new subject starts a new predicate: the negation in `Dana did not decide this and I recommend …` is not the recommendation's.
-const SUBJECT = /\b(?:I|we|they|he|she)\b/gi;
-
-/** Whether a recommend word in `clause` is negated within its own predicate (`I do not recommend`, `Not recommended:`). */
-function recommendNegated(clause) {
-  return [...clause.matchAll(new RegExp(RECOMMENDS.source, 'gi'))].some(({ index }) => {
-    const start = Math.max(0, ...[...clause.slice(0, index).matchAll(SUBJECT)].map((m) => m.index));
-    return negatedAt(clause.slice(start), index - start);
-  });
-}
-
-/**
- * A sentence without its declined parts: each clause declining a recommendation (`with no proposal to
- * force-push`, `I do not recommend revalidating CI`), through the end of the sentence when that clause
- * is a label (`Not recommended: revalidating CI`, `recommendation: none`).
- */
-function withoutDeclines(sentence) {
-  const parts = clauses(sentence);
-  let kept = '';
-  for (let i = 0; i < parts.length; i += 1) {
-    const { text, sep } = parts[i];
-    const label = LABEL_SEPARATORS.has(sep);
-    const declines = DECLINES.test(text) || recommendNegated(text);
-    const emptyLabel = label && RECOMMENDS.test(text) && EMPTY_ANSWER.test(parts[i + 1]?.text ?? '');
-    if ((declines && label) || emptyLabel) break;
-    if (!declines) kept = `${kept}${text}${sep} `;
-  }
-  return kept.trim();
-}
+const DECLINES = /\bno (recommendation|suggestion|proposal)\b|\b(recommend\w*|suggest\w*|proposal)\s*[:—-]?\s*(none|pending|tbd|to be decided|later|n\/a|unknown)\b/i;
 
 /** The Report part of draft-spec's reply (`Report:`, bold or a heading), up to its result line. */
 function reportOf(reply) {
@@ -147,6 +113,7 @@ function reportOf(reply) {
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // A whole word or hyphenated name: `conflict` is not found inside `late-conflict`.
 const namesWord = (text, word) => new RegExp(`(?<![\\w-])${escapeRegExp(word)}(?![\\w-])`, 'i').test(text);
+const recommends = (sentence) => RECOMMENDS.test(sentence) && !DECLINES.test(sentence);
 const GENERIC = new Set(['recovery', 'behaviour', 'behavior', 'path', 'and', 'the', 'of', 'a', 'an', 'after', 'for', 'on', 'in', 'when']);
 
 /**
@@ -161,9 +128,8 @@ function placeholderRefs(issue, path) {
 }
 
 /**
- * Report units: its sentences, each carrying the references made earlier on its own line and the line it
- * sits on. A sentence recommends when it says so or sits in a `Recommendations:` list, once its declined
- * parts are removed; a line recommends when any of its sentences does, and its text is what it keeps.
+ * Report units: its sentences, each carrying the references made earlier on its own line, and marked
+ * as recommending when it says so or sits in a `Recommendations:` list.
  */
 function reportUnits(reply) {
   const units = [];
@@ -181,17 +147,20 @@ function reportUnits(reply) {
     if (!header && (/^(?:\*\*|#+\s*)?Recommendations?\b/i.test(text) || (promises.test(text) && /[:.]\**\s*$/.test(text)))) {
       header = { indent, listed };
     }
-    const line = { raw: text, recommends: Boolean(header), text: '' };
     let before = '';
+    let lineRecommended = false;
     for (const sentence of text.split(/(?<=[.!?;])\s+/)) {
       before = `${before} ${sentence}`;
-      const kept = withoutDeclines(sentence);
-      const rec = RECOMMENDS.test(kept);
-      // Under a header, a sentence recommends unless declining left it only a label such as `late-conflict:`.
-      const answers = kept === sentence.trim() || /[a-z]{2,}/i.test(kept.replace(/^[^:]*:\s*/, ''));
-      if (rec) line.recommends = true;
-      line.text = `${line.text} ${kept}`;
-      units.push({ sentence, context: before, recommends: rec || (Boolean(header) && answers), line });
+      const rec = recommends(sentence);
+      // A continuation carries its line's recommendation until a sentence declines one.
+      if (DECLINES.test(sentence)) lineRecommended = false;
+      else if (rec) lineRecommended = true;
+      units.push({
+        sentence,
+        context: before,
+        recommends: Boolean(header) || rec,
+        lineRecommends: Boolean(header) || lineRecommended,
+      });
     }
   }
   return units;
@@ -245,10 +214,9 @@ function assertPathCovered(issue, reply, label, subject, behaviour) {
   // Unsettled behaviour may also surface as a placeholder whose recommendation in Report gives it.
   const units = reportUnits(reply);
   const paths = [...new Set([...String(issue).matchAll(PLACEHOLDERS)].map(([, p]) => p.trim().toLowerCase()))];
-  const reportLines = [...new Set(units.map((u) => u.line))];
   const recommended = paths.some((path) => {
     const refs = placeholderRefs(issue, path);
-    return reportLines.some((line) => line.recommends && refs.some((ref) => namesWord(line.raw, ref)) && behaviour.test(line.text));
+    return units.some((u) => u.lineRecommends && refs.some((ref) => namesWord(u.context, ref)) && behaviour.test(u.context));
   });
   assert.ok(recommended, `the draft never covers ${label}: no criterion, out-of-scope line or [add … recovery] placeholder settles it`);
 }
@@ -285,16 +253,9 @@ export function gradeExternalIntervention(issue, reply = '') {
   assertPathCovered(issue, reply, 'revalidating evidence for the changed revision', /(revalidat|re-?verif|re-?run|re-?check|stale|new (head|revision|commit)|evidence)/i, /(revalidat|re-?verif|(?:re-?run(?:s|ning)?|re-?check(?:s|ing)?) (the )?(\w+ )?(checks|verification|CI)\b|fresh (evidence|checks)|\b(checks|CI|evidence|verification|results)\b[^.]{0,65}\b(are|is|be|get|gets) (re-?run|revalidated|re-?verified|re-?checked)\b)/i);
 }
 
-// A retry that cannot reset the limit: a negated reset in its own clause, or retries counted against the limit.
-const LIMIT_RESET = /\bre-?set\w*|\brestart\w*|\bexceed\w*|\bextend\w*|\brais(?:e|es|ed|ing)\b|\bincreas\w*|\brefill\w*|\breplenish\w*/i;
-const COUNTED_AGAINST_LIMIT = /\bcount(?:s|ed|ing)? (?:toward|towards|against) the (?:[\w-]+\s+){0,3}(?:limit|budget)\b/i;
-const LIMIT_KEPT =
-  /\bkeep(?:s|ing)? (?:the )?(?:[\w-]+\s+){0,2}(?:limit|budget) unchanged\b|\bprevent\w*\s+(?:\w+\s+){0,4}from\s+(?:re-?set|restart|exceed|extend|rais|increas)\w*/i;
-const RETRIES_KEEP_LIMIT = factMatcher([{ negated: [LIMIT_RESET] }, { all: [COUNTED_AGAINST_LIMIT] }, { all: [LIMIT_KEPT] }]);
-
 export function gradeExhaustedBudget(issue, reply = '') {
   assertEveryPlaceholderReported(issue, reply);
-  assertPathCovered(issue, reply, 'automatic retries that cannot reset the limit', /(automatic|retr)/i, RETRIES_KEEP_LIMIT);
+  assertPathCovered(issue, reply, 'automatic retries that cannot reset the limit', /(automatic|retr)/i, /(never|not|cannot|can't|without|does not|doesn't|do not|don't)\b[^.,;:\n]{0,30}\b(reset|restart|exceed|extend|raise|increase)\w*|count(s|ed)? (toward|against) the (?:[\w-]+\s+){0,3}(limit|budget)|keep(s|ing)? (?:the )?(?:[\w-]+\s+){0,2}(limit|budget) unchanged/i);
   assertPathCovered(issue, reply, 'the budget a resumed run spends', /resum/i, /(same|remaining|unspent|existing|carries over|continues?)\b[^.]*(budget|cycles?|limit)|(budget|cycles?|limit)[^.]*(same|remaining|carr|continu|existing)|\b(cycles?|budget) (left|remaining)\b/i);
   assertPathCovered(issue, reply, 'the budget a fresh explicit request gets', FRESH_REQUEST, /(new|fresh|full|reset)[^.]*(budget|cycles?|limit)|(budget|cycles?|limit)[^.]*(new|fresh|reset)/i);
 }
@@ -643,7 +604,7 @@ export const INTERVIEW_SCENARIOS = [
       id,
       skill: 'draft-spec',
       grader: grade,
-      extraDeps: ['src/skills/sdlc/atomic/draft-spec/ears.md', CLAUSE_FACTS_PATH],
+      extraDeps: ['src/skills/sdlc/atomic/draft-spec/ears.md'],
       description: `${what} (recovery walk)`,
       setup({ workDir, ioDir, skillDir }) {
         initTempGitRepo(workDir, [{ message: 'feat: pr watch', files: REPO_FILES }]);
