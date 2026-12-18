@@ -86,11 +86,14 @@ Last line of the reply is exactly one result:
 1. **Read.** Validate inputs/preconditions. Derive scope from `slice`, or from `decisions`, `restatement`,
    and `reproduction`. With `reproduction`, read [bug.md](bug.md).
 2. **Body.** For `epic`, follow [epic.md](epic.md) and [templates.md](templates.md). For `issue`, fill
-   [issue-template.md](issue-template.md) in glossary terms from `area-notes`: append `· Covers: <Rs>` to
-   `links`; cite every covered `R` (`AC2 (R5)`); assign next free `R` number for new behaviour absent from
-   `parent-prd` (log as amendment); prefactoring slices state `(guard)` criteria + observable unblocking
-   change; list excluded sibling slices in `## Out of scope`. When an input carries
-   `## Repository scope`, carry it per [scope.md](scope.md).
+   [issue-template.md](issue-template.md) in glossary terms from `area-notes`: make the description
+   self-contained per its clarity rules (plain-language problem, who is affected, and intended outcome
+   before technical details; affected stages, warning details, order-dependent sequences and existing vs
+   proposed interfaces when the inputs call for them, while keeping simple standalone issues concise);
+   append `· Covers: <Rs>` to `links`; cite every covered `R` (`AC2 (R5)`); assign next free `R` number
+   for new behaviour absent from `parent-prd` (log as amendment); prefactoring slices state `(guard)`
+   criteria + observable unblocking change; list excluded sibling slices in `## Out of scope`. When an
+   input carries `## Repository scope`, carry it per [scope.md](scope.md).
 3. **Design.** Follow exactly one instruction from the caller. Multiple sources (including a
    `design` port alongside deferral or context) end `blocked: conflicting design inputs`.
    - `deferred=yes`: write placeholders (`[add key interfaces]` or `[add implementation decisions]`,
@@ -121,7 +124,9 @@ Last line of the reply is exactly one result:
    `none`) and, for a slice, its entry has `UI: yes`. `--epic-label` is epic-only. Only a designer removes
    `needs-ui-design`.
 5. **Ground & write.** Re-read every statement against its source (especially current behaviour / problem)
-   and check decisions against knowledge-base rules in `area-notes` (especially release/compatibility). Fix
-   and log misquotes in `Report:`; report conflicts with settled decisions as questions without changing
-   them. Done when every statement has been re-read against its source. Write `output` (and `prd` for
-   epics), return `Labels:` and `Report:` inline, end `done: <output>`.
+   and check decisions against knowledge-base rules in `area-notes` (especially release/compatibility). For
+   issues, verify the draft stands on its own without a parent spec (covering only what the inputs raise,
+   with no invented stages, warnings or requirements). Fix and log misquotes in `Report:`; report conflicts
+   with settled decisions as questions without changing them. Done when every statement has been re-read
+   against its source. Write `output` (and `prd` for epics), return `Labels:` and `Report:` inline, end
+   `done: <output>`.
