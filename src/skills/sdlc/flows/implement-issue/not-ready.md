@@ -10,5 +10,3 @@ Stop and direct the user to the next step:
 - `needs ui design`: waits on designer to attach design and remove `needs-ui-design` (name no flow).
 - Other (`placeholder in criteria`, `needs-info`, `unconfirmed current behaviour`): name it and point to
   `/bug-intake <id>` (bug) or `/build-up-spec <id>`.
-
-(`needs-tech-design` and design placeholders do not block here — step 5 settles them.)

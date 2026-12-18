@@ -6,7 +6,8 @@ After [build.md](build.md), every repo shares round 0 and up to three fix cycles
 
 On build.md step 7's fresh verifier, run `review-change` with `handoff=<run>/handoff-<n>.md`,
 `participants` (`handoff.mjs resolve`), `workspace`, `verification=<run>/integrated-<n>.md`, `issue`,
-`prd`, `adrs` (shared + cross-repo), `standards` (home's), `contracts`, `output=<run>/review-change-<n>.md`,
+`prd`, `adrs` (shared + cross-repo), `standards` (home's), `contracts`, `state-rules` (each repo's newest),
+`output=<run>/review-change-<n>.md`,
 `coverage=<run>/coverage-<n>.md`, no `verification-map`. In fix cycles add `since` (last reviewed
 handoff), `ledger=<run>/address-findings-<n>.md`, `round=<n>`. On the overlapped
 [schedule](../fix-rounds.md#schedule), the preliminary review takes `verification=<run>/handoff-<n>.md`
@@ -39,7 +40,8 @@ class budget per cycle in `<run>/attempts.md`. Route each failure to its owning 
   `address-findings` with that `repo`, `checkout=<worktree>`, `checks` set to the repo's single-test
   command, `standards`, `adrs`, `issue`, `decisions`, `history=<run>/attempts.md`, `cycle=<n>`,
   `start` (repo head at cycle start), `ledger` (last reviewed ledger for first repo, previous output
-  after), `output=<run>/<repo>/address-findings-<n>.md`. It returns only its result line, the commit
+  after), `state-rules` (that repo's newest summary), `state-rules-output=<run>/<repo>/state-rules-<n>.md`,
+  `output=<run>/<repo>/address-findings-<n>.md`. It returns only its result line, the commit
   SHAs and the addressed ledger path (plus attempt records and any `scope-conflict`). Persist all
   returned attempts in `attempts.md`; stop terminally on `scope-conflict`. Copy last output to
   `<run>/address-findings-<n>.md` and verify via

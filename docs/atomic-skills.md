@@ -297,6 +297,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   feature files are updated, a new user-facing feature gets its feature file and index row, the
   copied `check-pack-index.mjs` must add no finding, and an assertion changes only where a criterion
   or decision approves it. Pass a `verification` report path to fix failed checks or demonstrated scenario defects first.
+  On a rerun, pass the latest `state-rules` summary to carry its rules forward.
   Across repos, pass `checkout` (the target's worktree, where every git command, edit and check runs),
   `repo` (its name, stamped as `Repo:`) and `standards` (a factory repo's shared standards, then the
   target's own conventions). The target needs no katana block: `checks` comes from the caller.
@@ -314,7 +315,13 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   suffice; keeping executable sequence tests either way). Returns inline with `done` or writes the report instead
   with `done: <output>` when given `output`. Code and tests, ADRs, documentation and the
   verification pack go into separate commits, the pack's before the final checks, and the report's
-  Docs line lists each pack file.
+  Docs line lists each pack file. When one operation reads state another writes and correctness depends
+  on their order, repetition, interruption or recovery, the report's `## State rules` lists each rule
+  with its source, operations, shared state, failure and recovery, sequences, paths, test and result,
+  and the rule's sequence tests sit in the normal suite (or the `E2E:` run, marked `Run: e2e`). A change
+  with no such operation records `none: <reason>`. Before `done`, the bundled
+  `scripts/state-rules.mjs check` validates the summary at HEAD: IDs, sources, fields, the test file and
+  name, the result, drift since the summary's commit and, for `e2e` rules, a passing evidence row.
 - **Decision** · Which significant choice, design change or unsettled question does the build
   need answered, or what behaviour could not be reproduced when a go-ahead bug's regression test
   passes before any fix? A routine seam the issue doesn't list is decided without asking.
@@ -497,7 +504,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   in `cursor/plugins` (MIT).
 
 ## [`review-change`](../src/skills/sdlc/atomic/review-change)
-<!-- stamp: 62faae9094bb -->
+<!-- stamp: 66cc0126498d -->
 
 - **Inputs** · Supply **`base`** and a **`verification`** report file stamped with `HEAD`.
   Pass `issue` or `prd` for a spec review (skipped without either), and paths to `adrs` and
@@ -506,7 +513,10 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   Pass `verification-map` (resolved by the caller) to make the pack a standard: the Standards
   reviewer compares it at `base` and `HEAD` and raises an Important finding naming the behaviour and
   its source for a changed user-facing surface whose coverage is missing, stale or weakened without
-  an approving criterion, ADR or decision. For re-review, supply the previous commit as `since`
+  an approving criterion, ADR or decision. Pass `state-rules` (one summary per reviewed repo) so the
+  Spec and Correctness reviewers compare each rule's operations and sequences with the code and the
+  approved sources, reporting omitted sequences and tests that reject valid behaviour; a missing test
+  is Important (Standards) only with its named rule and a shown coverage gap. For re-review, supply the previous commit as `since`
   and the previous **addressed** `ledger` file. The ledger is required with `since`; optional `round`
   labels the caller's round in the summary. At `since` equal to `HEAD`, there is no new diff review.
   Open claims, current evidence and cross-repo coverage still get checked; closed entries are preserved.
@@ -549,7 +559,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   in `anthropics/claude-plugins-official` (Apache-2.0) and `anthropics/claude-code-security-review` (MIT).
 
 ## [`address-findings`](../src/skills/sdlc/atomic/address-findings)
-<!-- stamp: ddc80ea4baf3 -->
+<!-- stamp: 0fad23847465 -->
 
 - **Inputs** · Pass the latest review **`ledger`** file. Add `issue`, paths to `adrs` and
   `standards`, and `checks` for the touched code. Omitting checks permits unchecked fix
@@ -561,11 +571,16 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   start of the current cycle to recover committed fixes on retry.
   For a ledger whose findings name a `Repo`, pass that `repo` and its worktree as `checkout`. Only
   that repo's open findings are addressed, from a checkout at or after each finding's reviewed
-  revision. Chain one run per owning repo, each reading the previous output.
+  revision. Chain one run per owning repo, each reading the previous output. Pass the current
+  `state-rules` summary with `state-rules-output` for its updated copy.
 - **Output** · **`output`** must be a separate ledger file. Related IDs may share one tested commit
   per owning repo, with a separate reason for each ID. A failed targeted check counts the attempt,
   rolls back only that uncommitted attempt's edits and retries with a materially different in-scope
   approach while attempts remain; a finding is marked `fixed` only after final targeted checks pass.
+  For a rule that depends on earlier operations, the fix extends or adds the rule's sequence test,
+  shows it failing at the reviewed revision and passing after the correction, and reruns related
+  sequences, so a correction that breaks another path fails the attempt. Reasons name the rule and test
+  after the commit, and the updated summary must pass the shared `state-rules.mjs check`.
   The skill updates only status and reason, leaving verdict and round to the reviewer. It decides an
   unsettled choice by the nearest settled rule and records `F<n>: <question> -> <choice>, per <rule> (implementer)`
   in the reason, which the ledger script accepts as settled. When a fix resolves a significant

@@ -34,6 +34,7 @@ before step 1 — it modifies steps 1–3, 6 and 7.
 - **`contracts`** (optional): inline text or file path naming affected shared contracts and known
   provider/consumer repositories, roles and refs. Inspect the diff for other affected contracts.
 - **`standards`** (optional): paths to repo standards (`CODING_STANDARDS.md`, `CONTRIBUTING.md`, `AGENTS.md`).
+- **`state-rules`** (optional): paths of the state-rule summaries at the reviewed heads, one per repo.
 - **`verification-map`** (optional): path of the repo's verification pack directory, as the caller
   resolved it; absent or `none` means no pack. The pack counts as a standard.
 - **`handoff`** (optional): path of the build handoff of a work item across repos; `verification` is
@@ -89,7 +90,7 @@ Ends with exactly one result on the last line of the reply.
 
 ### 2. Gather
 
-Read `verification`, `issue`, `prd`, `adrs`, `standards`, `contracts` and `verification-map`. Capture `git log <base>..HEAD --oneline` and
+Read `verification`, `issue`, `prd`, `adrs`, `standards`, `contracts`, `state-rules` and `verification-map`. Capture `git log <base>..HEAD --oneline` and
 changed files. If neither `issue` nor `prd` was passed, skip the Spec reviewer and report
 `Spec: skipped, no spec was passed`.
 
@@ -103,10 +104,10 @@ command, its axis inputs below, the verbatim rule, and `<skill-dir>/reviewers.md
 **Verbatim rule for every reviewer and validator:** "Never call a review, a code-review skill or any review
 command, and never start further agents. Do the work yourself, with your own tools."
 
-- **Spec**: spec + `verification` + `standards` (for mutation rules).
+- **Spec**: spec + `verification` + `standards` (for mutation rules) + `state-rules`.
 - **Standards**: `standards` + `adrs` + mutation results from `verification`; with `verification-map`,
   also its path, `<base>`, and the spec, read only to tell whether a pack change is approved.
-- **Correctness**: diff + `verification` + [provider/consumer review](contracts.md), using `contracts` and named standards.
+- **Correctness**: diff + `verification` + `state-rules` + [provider/consumer review](contracts.md), using `contracts` and named standards.
 - **Security**: diff + affected entry points and trust boundaries.
 
 Collect each reviewer's examined areas and gaps even when they found nothing. Retain named counterpart
@@ -137,7 +138,8 @@ For each confirmed finding:
 1. **Smell baseline**: a confirmed smell with concrete harm is at most a `Nit`.
 2. **Severity** (exactly one):
    - `Important`: user-facing bug, missing/wrong requirement, breached standard/ADR, missing, stale or
-     unapproved weakened verification pack coverage, or exploitable vulnerability (blocks change).
+     unapproved weakened verification pack coverage, or exploitable vulnerability (blocks change). A
+     missing state-rule test is Important (Standards) only with its named rule and a shown coverage gap.
    - `Nit`: real, small, non-blocking.
    - `Pre-existing`: real, on untouched lines (informational). Pack coverage of a surface the diff
      changes is never `Pre-existing`, even when the pack file is untouched.

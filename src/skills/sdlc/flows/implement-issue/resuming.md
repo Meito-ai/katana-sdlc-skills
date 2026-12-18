@@ -6,7 +6,7 @@ Recover approved decisions from issue, PRD or PR first. Restore `(implementer)` 
 
 Check [round status](SKILL.md#8-verify-independently) before retrying a build, fix or verification.
 Continue active rounds, verifying committed progress since `start`, rerunning only unfinished or
-stale work, and keeping consumed per-class attempts in `<run>/attempts.md` intact (uncommitted
+stale work (`state-rules` included), and keeping consumed per-class attempts in `<run>/attempts.md` intact (uncommitted
 failures included). Before cycle 2 or 3 edits, validate and reuse the saved
 [reassessment](fix-rounds.md#reassessment-and-stop) at matching pins via `rounds.mjs reassess`.
 Reconcile pending tracker writes in `<run>/execution.json` via `execution.mjs`; never run `capture`

@@ -20,7 +20,7 @@ durations, dispatches, origins, attempts, recurrences, tokens, cycles and outcom
 
 ## Schedule
 
-Both schedules route alike. With two fresh workers at once (**overlapped**), run `review-change` beside
+With two fresh workers at once (**overlapped**), run `review-change` beside
 `verify-behavior` with `evidence-pending: yes`, `verification=<run>/checks-<n>.md`,
 `output=<run>/review-change-<n>.pre.md`, `coverage=<run>/coverage-<n>.pre.md` and cycle `since`,
 `ledger`, `round`; reconcile after `verify-behavior`: `since` at pinned HEAD, that `ledger` and
@@ -48,7 +48,7 @@ Resume active cycle.
 
 1. With a prior ledger, dispatch a fresh-context subagent to run `address-findings` with the ledger as a
    file, `output=<run>/address-findings-<n>.md`, `issue`, `adrs`, `standards`, settled `decisions`,
-   `history=<run>/attempts.md`, `cycle=<n>`, `start` (cycle start marker) and `checks` set to the
+   `history=<run>/attempts.md`, `cycle=<n>`, `state-rules`, `state-rules-output=<run>/state-rules-<n>.md`, `start` (cycle start marker) and `checks` set to the
    single-test command from `Checks:`. It returns only its result line, the commit SHAs and the
    addressed ledger path (plus attempt records and any `scope-conflict`); caller reads no diff.
    Persist all returned attempts (failed included) in `attempts.md`, check ownership via

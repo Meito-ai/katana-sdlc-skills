@@ -9,6 +9,12 @@ location as a separate claim with its evidence. Report only what you can cite.
 Return examined areas and gaps for your axis, including when no claims survive. Name the checks you
 made and what remained inaccessible, untested or inapplicable.
 
+**State rules**, when given: derive each rule's expected behaviour from the approved sources, then
+compare its operations, shared state and sequences with the operations the code performs. Report an
+omitted operation or sequence (invalid, repeated, interrupted, interacting or recovering) and a test
+that rejects behaviour the sources allow. Claim a missing test only by naming the required rule with
+its source and a sequence the code allows that no existing test exercises.
+
 ## Spec
 
 Account for each applicable criterion and the evidence or gap for it.
@@ -45,20 +51,10 @@ Name the behaviour, its source (the diff's file and line) and the feature and ca
 one. A pack change the spec approves is no finding.
 
 Also apply Fowler's **smell baseline** (_Refactoring_, ch. 3) as judgement calls ("possible Feature Envy"),
-suppressed wherever a repo standard endorses the pattern:
-
-- **Mysterious Name**: unclear what it does or holds.
-- **Duplicated Code**: same logic repeated across hunks/files in the change.
-- **Feature Envy**: method accessing another object's data more than its own.
-- **Data Clumps**: same fields/parameters repeatedly travelling together.
-- **Primitive Obsession**: primitive/string standing in for a domain concept.
-- **Repeated Switches**: same type-based `switch`/`if` cascade recurring.
-- **Shotgun Surgery**: one logical change requiring scattered edits across files.
-- **Divergent Change**: one file edited for unrelated reasons.
-- **Speculative Generality**: abstractions/hooks/params unused by the spec.
-- **Message Chains**: long `a.b().c().d()` caller navigation.
-- **Middle Man**: class/function mostly delegating onward.
-- **Refused Bequest**: subclass ignoring/overriding most inherited behaviour.
+suppressed wherever a repo standard endorses the pattern: Mysterious Name, Duplicated Code (across hunks
+or files in the change), Feature Envy, Data Clumps, Primitive Obsession, Repeated Switches, Shotgun
+Surgery, Divergent Change, Speculative Generality (unused by the spec), Message Chains, Middle Man and
+Refused Bequest.
 
 ## Correctness
 

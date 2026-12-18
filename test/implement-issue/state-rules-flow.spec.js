@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, test } from 'node:test';
+
+import { SKILLS_ROOT, sectionOf } from '../helpers/skills.js';
+
+// MEI-336: state rules travel from the build through the fix to independent review, and the flow
+// checks their evidence at every handoff, retry and resume, on one repo or across repos.
+
+const read = (...parts) => readFileSync(join(SKILLS_ROOT, ...parts), 'utf8');
+const flat = (text) => text.replace(/\s+/g, ' ');
+const section = (markdown, title, level = 2) => flat(sectionOf(markdown, title, level) ?? '');
+
+const flow = read('sdlc/flows/implement-issue/SKILL.md');
+const rounds = read('sdlc/flows/implement-issue/fix-rounds.md');
+const resuming = read('sdlc/flows/implement-issue/resuming.md');
+const repoBuild = read('sdlc/flows/implement-issue/repos/build.md');
+const publish = read('sdlc/flows/implement-issue/repos/publish.md');
+const build = read('sdlc/atomic/build-issue/SKILL.md');
+const rulesDoc = read('sdlc/atomic/build-issue/state-rules.md');
+const address = read('sdlc/atomic/address-findings/SKILL.md');
+const review = read('sdlc/atomic/review-change/SKILL.md');
+const reviewers = read('sdlc/atomic/review-change/reviewers.md');
+
+describe('MEI-336: the build records state rules (AC1-AC4, AC10)', () => {
+  test('AC1: a rule records its source, operations, shared state, failure and recovery, sequences and test', () => {
+    const format = section(rulesDoc, 'Summary format');
+    for (const field of ['Source:', 'Operations:', 'Shared state:', 'Failure and recovery:', 'Sequences:', 'Paths:', 'Test:', 'Result:']) {
+      assert.ok(format.includes(field), `summary format lacks ${field}`);
+    }
+    assert.match(section(rulesDoc, 'When a rule is needed'), /reads state another operation writes, and correctness depends on their order, repetition, interruption or recovery/);
+  });
+
+  test('AC2: rules trace to an approved source and live in the normal suite before first review', () => {
+    assert.match(section(rulesDoc, 'When a rule is needed'), /criterion \(`AC2`\), requirement \(`R4`\), confirmed finding \(`F3`\), `design:`, `adr:`, `domain:` or `contract:`/);
+    assert.match(section(rulesDoc, 'Sequence tests'), /in the project's normal suite/);
+    assert.match(section(rulesDoc, 'Sequence tests'), /Test first/);
+    assert.match(section(build, '3. Build', 3), /follow \[state-rules\.md\]\(state-rules\.md\) first/);
+  });
+
+  test('AC3, AC4: sequences check the rule after each step, prefer bounded properties, and replay', () => {
+    const tests = section(rulesDoc, 'Sequence tests');
+    assert.match(tests, /after every applicable step/);
+    assert.match(tests, /invalid, repeated, interrupted and interacting operations and the recovery path/);
+    assert.match(tests, /bounded property-based tests only where the project already has a library/);
+    assert.match(tests, /names the rule ID, the starting state, the exact steps and any seed/);
+    assert.match(tests, /replaying them on the same revision reproduces it/);
+  });
+
+  test('AC10: a change with no state keeps ordinary tests and says why', () => {
+    assert.match(section(rulesDoc, 'When a rule is needed'), /`none: <why no operation depends on prior state>` and keep ordinary tests/);
+    assert.match(section(build, '3. Build', 3), /otherwise the report says `none` and why/);
+    assert.match(section(build, 'Build report'), /\*\*State rules\*\*/);
+    assert.match(section(build, '5. Check the committed build and report', 3), /scripts\/state-rules\.mjs check - --commit <HEAD>/);
+  });
+});
+
+describe('MEI-336: handoff, retry and resume check the evidence (AC5)', () => {
+  test('the handoff waits for the state-rule check against the checks report at the same commit', () => {
+    const handOff = section(flow, '7. Hand off the commit');
+    assert.match(handOff, /state-rules\.mjs check <state-rules> --commit <sha> --checks <run>\/checks-<n>\.md/);
+    assert.match(handOff, /their `reasons` return to step 6/);
+    assert.match(flat(flow), /`state-rules` \(newest `<run>\/state-rules-<n>\.md` or `<run>\/build-<n>\.md`\)/);
+    assert.match(section(flow, '6. Build'), /`state-rules` and `output=<run>\/build-0\.md`/);
+  });
+
+  test('review gets the summary for the same commits; resume and the multi-repo path recheck it', () => {
+    assert.match(section(flow, '8. Verify independently'), /`standards`, `state-rules`, `verification-map`/);
+    assert.match(flat(resuming), /stale work \(`state-rules` included\)/);
+    assert.match(flat(repoBuild), /state-rules\.mjs check <run>\/<repo>\/build-0\.md --commit <head> --checkout <worktree>/);
+    assert.match(flat(publish), /`state-rules` \(each repo's newest\)/);
+    assert.match(flat(review), /\*\*`state-rules`\*\* \(optional\): paths of the state-rule summaries at the reviewed heads/);
+  });
+});
+
+describe('MEI-336: a stateful fix proves itself before re-review (AC6, AC7)', () => {
+  const fix = flat(sectionOf(address, '3. Address', 3) ?? '');
+
+  test('AC6: the fixer extends the rule test, shows it fail before and pass after, and cites it', () => {
+    assert.match(fix, /extend or add its sequence test, show it failing at the reviewed revision and passing after the correction/);
+    assert.match(fix, /follow it with the rule ID and test/);
+    assert.match(fix, /Group unfinished IDs by shared violated rule \(even when technical causes differ/);
+  });
+
+  test('AC7: related sequences that passed before rerun, and a new failure spends an attempt in the same cycle', () => {
+    assert.match(fix, /run the related sequences, ones that passed before included; a sequence that now fails fails the attempt/);
+    assert.match(fix, /retry up to 3 attempts per class per outer cycle/);
+    assert.match(flat(rounds), /`state-rules`, `state-rules-output=<run>\/state-rules-<n>\.md`/);
+    assert.match(flat(publish), /`state-rules-output=<run>\/<repo>\/state-rules-<n>\.md`/);
+    assert.match(flat(address), /`state-rules-output` that passes `node <skill-dir>\/scripts\/state-rules\.mjs check <state-rules-output> --commit <HEAD>`/);
+    assert.match(section(address, '5. Report', 3), /each rule's test and its before\/after result/);
+  });
+});
+
+describe('MEI-336: independent review challenges the rules (AC8-AC10)', () => {
+  test('AC8, AC9: reviewers derive rules from approved sources and report omissions and over-restrictive tests', () => {
+    const brief = flat(reviewers);
+    assert.match(brief, /derive each rule's expected behaviour from the approved sources/);
+    assert.match(brief, /Report an omitted operation or sequence/);
+    assert.match(brief, /a test that rejects behaviour the sources allow/);
+    assert.match(brief, /Claim a missing test only by naming the required rule with its source and a sequence the code allows that no existing test exercises/);
+    assert.match(section(review, '3. Review', 3), /\*\*Spec\*\*: spec \+ `verification` \+ `standards` \(for mutation rules\) \+ `state-rules`/);
+    assert.match(section(review, '3. Review', 3), /\*\*Correctness\*\*: diff \+ `verification` \+ `state-rules`/);
+    assert.match(section(review, '5. Triage', 3), /missing state-rule test is Important \(Standards\) only with its named rule and a shown coverage gap/);
+  });
+
+  test('AC10: only independent review closes findings', () => {
+    assert.match(flat(address), /Only independent review changes verdicts/);
+    assert.match(flat(address), /The reviewer owns \*\*Verdict\*\* and \*\*Round\*\*/);
+  });
+});
