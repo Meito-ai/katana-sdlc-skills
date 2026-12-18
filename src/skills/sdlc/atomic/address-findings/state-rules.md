@@ -16,8 +16,8 @@ Trace each rule to an approved source: a criterion (`AC2`), requirement (`R4`), 
 
 ## Sequence tests
 
-Put each rule's test in the project's normal suite; a rule whose only seam is the `E2E:` run marks
-`Run: e2e` and names its scenario. Test first: the test fails before the behaviour exists.
+Put each rule's test in the project's normal suite; a rule whose only seam is an end-to-end scenario
+outside the `checks` commands marks `Run: e2e` and names its scenario. Test first: the test fails before the behaviour exists.
 
 - Check the rule after every applicable step, not only at the end.
 - Cover the relevant invalid, repeated, interrupted and interacting operations and the recovery path
@@ -46,7 +46,7 @@ The report holds one `## State rules` section, before `## Checks`, under a heade
 ```
 
 `Test` names a file and the test as written in that file: a function name, a `describe`/`it` label or a
-table entry's name. Add `- Run: e2e` when the test is an `E2E:` scenario. `Result` is `pass`, or
+table entry's name. Add `- Run: e2e` when the test is such a scenario. `Result` is `pass`, or
 `fail` with `- Replay: <command, steps and seed>`. Number rules `S1`, `S2`, … and keep IDs stable.
 
 When a fix changes a rule's behaviour, sequences or test, update that entry, keep the rest, and stamp

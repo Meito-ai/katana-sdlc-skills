@@ -319,7 +319,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   Docs line lists each pack file. When one operation reads state another writes and correctness depends
   on their order, repetition, interruption or recovery, the report's `## State rules` lists each rule
   with its source, operations, shared state, failure and recovery, sequences, paths, test and result,
-  and the rule's sequence tests sit in the normal suite (or the `E2E:` run, marked `Run: e2e`). A change
+  and the rule's sequence tests sit in the normal suite (or an end-to-end scenario outside `checks`,
+  marked `Run: e2e`). A change
   with no such operation records `none: <reason>`. Before `done`, the bundled
   `scripts/state-rules.mjs check` validates the summary at HEAD: IDs, sources, fields, the test file and
   name, the result and drift since the summary's commit; an `e2e` rule's passing evidence row is

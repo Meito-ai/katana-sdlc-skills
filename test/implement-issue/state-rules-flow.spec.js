@@ -38,6 +38,9 @@ describe('MEI-336: the build records state rules (AC1-AC4, AC10)', () => {
   test('AC2: rules trace to an approved source and live in the normal suite before first review', () => {
     assert.match(section(rulesDoc, 'When a rule is needed'), /criterion \(`AC2`\), requirement \(`R4`\), confirmed finding \(`F3`\), `design:`, `adr:`, `domain:` or `contract:`/);
     assert.match(section(rulesDoc, 'Sequence tests'), /in the project's normal suite/);
+    // Neither build-issue nor address-findings takes the E2E: setting, so the format keys Run: e2e on their `checks` input.
+    assert.match(section(rulesDoc, 'Sequence tests'), /a rule whose only seam is an end-to-end scenario outside the `checks` commands marks `Run: e2e`/);
+    assert.doesNotMatch(rulesDoc, /`E2E:`/);
     assert.match(section(rulesDoc, 'Sequence tests'), /Test first/);
     assert.match(section(build, '3. Build', 3), /follow \[state-rules\.md\]\(state-rules\.md\) first/);
   });
