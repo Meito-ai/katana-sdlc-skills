@@ -55,7 +55,11 @@ describe('MEI-335 AC6-AC9: implementation decisions, formal modelling and PR rep
 
     const step9 = section(flow, '9. Open PR');
     assert.match(step9, /significant-decisions/i);
+    // F19 regression: PR creation and refresh check recovered decisions against HEAD and the
+    // approved constraints (Artifact lifecycle), not only commit pins.
+    assert.match(step9, /significant-decisions` \([^)]*verified against HEAD and approved constraints/i);
     assert.match(flat(publish), /significant-decisions/i);
+    assert.match(flat(publish), /significant-decisions` \(recovered and commit-verified per SKILL\.md step 9/i);
 
     const openPrAll = flat(`${openPr}\n${openPrDecisions}`);
     assert.match(openPrAll, /## Significant decisions/);

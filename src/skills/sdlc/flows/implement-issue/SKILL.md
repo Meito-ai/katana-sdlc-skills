@@ -159,8 +159,8 @@ until one resumes from the pinned reports.
 Run `open-pr` with route `draft`, `base`, `title` (issue title + **PR link** ref), final `ledger`,
 `verification`, `coverage` and `evidence` ([fix-rounds.md](fix-rounds.md)), `output=<run>/open-pr.md`,
 `closing-reference` (**PR link**), `triage-line`, `design` (offline approved design and `Decided:`
-trailers in `git log <base>..HEAD`), `significant-decisions` (recovered from commits/history, verified against HEAD — rerunning stale/missing
-checks first — or omitted when none), and `footer` (`Close <id> on merge` when needed). Recheck HEAD
+trailers in `git log <base>..HEAD`), `significant-decisions` (recovered from commits/history, verified against HEAD and approved
+constraints after rerunning stale/missing checks, or omitted when none), and `footer` (`Close <id> on merge` when needed). Recheck HEAD
 against the completed round first. `## Evidence` names each eval scenario the build ran and its result.
 
 - `done: <url>`: report the URL and evidence gaps at once; record via

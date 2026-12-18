@@ -528,7 +528,7 @@ dependencies:
   - .claude/skills/implement-issue/trivial.md
   deployed_file_hashes:
     .agents/skills/implement-issue/LICENSE-mattpocock-skills: sha256:50117ebafdada50f6866e7159d2c99a1fa5f2427dcc8bdb9626ff205be429b28
-    .agents/skills/implement-issue/SKILL.md: sha256:70dda51620c8a6ebeb0f02266aefff0033e8858b7e8fe0b044adb84383b2068a
+    .agents/skills/implement-issue/SKILL.md: sha256:346e5163e0079b16c1a445fb45a4fd37b457480e53db0546a34a6be83782fd5a
     .agents/skills/implement-issue/adrs.md: sha256:14e058707b0385aa43786b218c0b6dcdf22c4c8858fb8ef36192d6fa5382def3
     .agents/skills/implement-issue/design-gate.md: sha256:6821fab9bb3fcaa9eaa39c50c5455775d4cf646777ee432d8e0613bac9f12c7c
     .agents/skills/implement-issue/epics.md: sha256:efad38e379763ed3fc4f425db437489b6e77f273b0b08c371ff316df69ec67e8
@@ -548,7 +548,7 @@ dependencies:
     .agents/skills/implement-issue/scripts/targets.mjs: sha256:d2a6460bf1d8d6ae1e376beae46d77765b2eaf30505a4e93ef024743699a5002
     .agents/skills/implement-issue/trivial.md: sha256:b86b6330dfea0ccca7179752b9f31c88a961418153fee56e3cf5dd144d30b023
     .claude/skills/implement-issue/LICENSE-mattpocock-skills: sha256:50117ebafdada50f6866e7159d2c99a1fa5f2427dcc8bdb9626ff205be429b28
-    .claude/skills/implement-issue/SKILL.md: sha256:70dda51620c8a6ebeb0f02266aefff0033e8858b7e8fe0b044adb84383b2068a
+    .claude/skills/implement-issue/SKILL.md: sha256:346e5163e0079b16c1a445fb45a4fd37b457480e53db0546a34a6be83782fd5a
     .claude/skills/implement-issue/adrs.md: sha256:14e058707b0385aa43786b218c0b6dcdf22c4c8858fb8ef36192d6fa5382def3
     .claude/skills/implement-issue/design-gate.md: sha256:6821fab9bb3fcaa9eaa39c50c5455775d4cf646777ee432d8e0613bac9f12c7c
     .claude/skills/implement-issue/epics.md: sha256:efad38e379763ed3fc4f425db437489b6e77f273b0b08c371ff316df69ec67e8
@@ -569,7 +569,7 @@ dependencies:
     .claude/skills/implement-issue/trivial.md: sha256:b86b6330dfea0ccca7179752b9f31c88a961418153fee56e3cf5dd144d30b023
   source: local
   local_path: ./src/skills/sdlc/flows/implement-issue
-  content_hash: sha256:91cc17f36707c9bdfdadac4553618617dc92da70494714f47d0ae6f402649897
+  content_hash: sha256:017f3cae9215f78f1998ca8b0545560eafa6d1bcae3439a765d5405ccc72809d
   is_dev: true
 - repo_url: _local/intake
   name: intake
@@ -2955,7 +2955,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/implement-issue
   active_owner: ./src/skills/sdlc/flows/implement-issue
-  content_hash: sha256:70dda51620c8a6ebeb0f02266aefff0033e8858b7e8fe0b044adb84383b2068a
+  content_hash: sha256:346e5163e0079b16c1a445fb45a4fd37b457480e53db0546a34a6be83782fd5a
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/implement-issue/adrs.md
@@ -5835,7 +5835,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/flows/implement-issue
   active_owner: ./src/skills/sdlc/flows/implement-issue
-  content_hash: sha256:70dda51620c8a6ebeb0f02266aefff0033e8858b7e8fe0b044adb84383b2068a
+  content_hash: sha256:346e5163e0079b16c1a445fb45a4fd37b457480e53db0546a34a6be83782fd5a
 - kind: project-relative
   target: claude
   value: .claude/skills/implement-issue/adrs.md
