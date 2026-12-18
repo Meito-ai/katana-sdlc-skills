@@ -172,6 +172,11 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   Every wait, timeout, retry limit, failure, interruption and handoff names its way back (who
   continues, what they do, where they re-enter, what carries over) or is marked `(terminal)`; an
   unsettled path leaves a `[add <path> recovery]` placeholder, named in `Report:` with its own recommendation.
+  Issue descriptions stand on their own without opening a parent spec: `## What to build` opens with
+  the plain-language problem, who is affected and intended outcome before technical details, naming
+  affected stages, warning triggers/options/blocking status, concrete order-dependent sequences and
+  existing-vs-proposed interfaces only when inputs call for them, while keeping simple standalone
+  issues concise.
   Read `Report:` for corrections, gaps and PRD amendments before `done: <output>`.
 - **Decision** · Which of two bug severities applies, or should the design have a formal model?
 - **Blocked** · `level is malformed`, `missing prd`, `missing design`, `<input> is for level <level>`,
