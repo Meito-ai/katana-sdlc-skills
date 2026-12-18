@@ -225,7 +225,7 @@ function assertPathCovered(issue, reply, label, subject, behaviour) {
 
 // A later event: after the hand-off ended the run (a PR the flow already handed off), never merely later inside it.
 const LATER =
-  /^(?!.*\b(during|while)\b[^.]{0,30}\b(repair|run|session|cycle|watch)|.*\bwithin (the|this|that|one|a|an) (repair|run|session|cycle)\b).*(\b(after|once)\b[^.]{0,60}\b(hand-?off|hand(?:s|ed|ing)?(?: (?:it|the PR|the pull request))? off|mark(?:s|ed|ing)? (?:it|the PR|the pull request) ready|ready for review)\b|\b(?:handed-off|post-hand-?off) (PR|pull request)\b|\balready (?:handed (?:it )?off|marked (?:it )?ready)\b|\b(an|one|a few|\d+) (hours?|days?) (later|after)\b|\bafter (an|one|a few|\d+) (hours?|days?)\b)/i;
+  /^(?!.*\b(during|while)\b[^.]{0,30}\b(repair|run|session|cycle|watch)|.*\bwithin (the|this|that|one|a|an) (repair|run|session|cycle)\b).*(\b(after|once)\b[^.]{0,60}\b(hand-?off|handed(?: (?:it|the PR|the pull request))? off|marked(?: (?:it|the PR|the pull request))? ready|ready for review)\b|\b(?:handed-off|post-hand-?off) (PR|pull request)\b|\bthe flow already (?:handed (?:it )?off|marked (?:it )?ready)\b|\b(an|one|a few|\d+) (hours?|days?) (later|after)\b|\bafter (an|one|a few|\d+) (hours?|days?)\b)/i;
 // Someone other than the original session does the resuming, or it resumes from durable state.
 const RESUMES_WITHOUT_CALLER =
   /^(?!.*(?<!\b(not|never) )\b(in|from|by|to) the (original|same) (session|caller)\b).*(\b(any|a|an|another) (person|engineer|user|developer)\b[^.]{0,60}\b(resum|re-?enter|restart|rerun)\w*|\b(person|engineer|user|developer)\b[^.]{0,20}\brequests?\b[^.]{0,30}\b(new|fresh)\b[^.]{0,20}\b(watch|run|repair)\b|\b(resum|re-?enter|restart)\w*\b[^.]*\b(from the (PR|pull request)|without the original|stored|durable|new session)\b|\bnew session\b[^.]*\b(resum|re-?enter|restart)\w*)|without the original (session|caller)/i;
@@ -255,7 +255,7 @@ export function gradeExternalIntervention(issue, reply = '') {
 
 export function gradeExhaustedBudget(issue, reply = '') {
   assertEveryPlaceholderReported(issue, reply);
-  assertPathCovered(issue, reply, 'automatic retries that cannot reset the limit', /(automatic|retr)/i, /(never|not|cannot|can't|without|does not|doesn't|do not|don't)\b[^.,;:\n]{0,30}\b(reset|restart|exceed|extend|raise|increase)\w*|count(s|ed)? (toward|against) the (?:[\w-]+\s+){0,3}(limit|budget)|keep(s|ing)? (?:the )?(?:[\w-]+\s+){0,2}(limit|budget) unchanged|keep(s|ing)? the count of (?:[\w-]+\s+){0,3}used\b/i);
+  assertPathCovered(issue, reply, 'automatic retries that cannot reset the limit', /(automatic|retr)/i, /\b(never|not|cannot|can't|without|doesn't|don't)\s+(?:(?:allow|let|permit)\s+(?:[\w-]+\s+){0,3}?to\s+)?(reset|restart|exceed|extend|raise|increase)\w*|count(s|ed)? (toward|against) the (?:[\w-]+\s+){0,3}(limit|budget)|keep(s|ing)? (?:the )?(?:[\w-]+\s+){0,2}(limit|budget) unchanged|\bretr(?:y|ies)\b[^.]*\bkeep(s|ing)? the count of (?:[\w-]+\s+){0,3}used\b/i);
   assertPathCovered(issue, reply, 'the budget a resumed run spends', /resum/i, /(same|remaining|unspent|existing|carries over|continues?)\b[^.]*(budget|cycles?|limit)|(budget|cycles?|limit)[^.]*(same|remaining|carr|continu|existing)|\b(cycles?|budget) (left|remaining)\b/i);
   assertPathCovered(issue, reply, 'the budget a fresh explicit request gets', FRESH_REQUEST, /(new|fresh|full|reset)[^.]*(budget|cycles?|limit)|(budget|cycles?|limit)[^.]*(new|fresh|reset)/i);
 }
