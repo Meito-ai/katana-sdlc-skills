@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { inventory } from '../../scripts/doc-stats.js';
+
 const script = fileURLToPath(new URL('../../scripts/doc-stats.js', import.meta.url));
 
 function fixture(t) {
@@ -48,4 +50,21 @@ test('only a successful suite can replace the README count, and checks never wri
   assert.equal(failure.status, 1);
   assert.match(failure.stderr, /broken/);
   assert.equal(read(), fresh);
+});
+
+test('a multi-step scenario of one atomic skill counts as that skill\'s coverage, not as a workflow journey', () => {
+  // The runner needs kind journey to run steps; the published inventory counts what the scenario covers.
+  const scenarios = [
+    { id: 'one/basic', skill: 'one', kind: 'atomic' },
+    { id: 'one/two-builds', skill: 'one', skills: ['one'], kind: 'journey' },
+    { id: 'journey/flow-rounds', skill: 'a-flow', kind: 'journey' },
+    { id: 'journey/handoff', skill: 'one', skills: ['one', 'other'], kind: 'journey' },
+    { id: 'one/diagnostic', skill: 'one', suite: 'diagnostic' },
+  ];
+  const { mandatory, atomic, journeys, diagnostics, evaluated } = inventory(scenarios, new Set(['one', 'other']));
+  assert.equal(mandatory.length, 4);
+  assert.deepEqual(atomic.map(({ id }) => id), ['one/basic', 'one/two-builds']);
+  assert.deepEqual(journeys.map(({ id }) => id), ['journey/flow-rounds', 'journey/handoff']);
+  assert.deepEqual(diagnostics.map(({ id }) => id), ['one/diagnostic']);
+  assert.deepEqual([...evaluated], ['one']);
 });

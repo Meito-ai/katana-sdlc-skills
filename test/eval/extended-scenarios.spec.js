@@ -12,6 +12,7 @@ import { SCENARIOS } from '../../eval/scenarios.js';
 import { selectScenariosForChangedFiles } from '../../eval/selector.js';
 import { initTempGitRepo, prepareScenarioWorkspace } from '../../eval/workspace.js';
 import { ORDER_CORRECT } from '../helpers/order-fixture.js';
+import { inventory } from '../../scripts/doc-stats.js';
 
 function withScenarioWorkspace(id, fn) {
   const scenario = SCENARIOS.find((s) => s.id === id);
@@ -36,11 +37,13 @@ describe('MEI-284: complete atomic-skill coverage, metadata, and dependency grap
       assert.ok(coveredSkills.has(skill), `atomic skill "${skill}" has no mandatory eval scenario`);
     }
 
-    const journeys = SCENARIOS.filter((s) => s.suite === 'mandatory' && s.kind === 'journey');
+    // Workflow journeys as the README counts them: build-issue/stateful-rule-summary runs two steps
+    // but covers one atomic skill, so it is build-issue's coverage.
+    const { atomic, journeys } = inventory(SCENARIOS, new Set(publishedAtomic));
+    assert.ok(atomic.some((s) => s.id === 'build-issue/stateful-rule-summary'));
     assert.deepEqual(
       journeys.map((j) => j.id).sort(),
       [
-        'build-issue/stateful-rule-summary',
         'journey/bug-reproduce-go-ahead-ready',
         'journey/build-across-linked-repos',
         'journey/build-verify-review-address-pr',
