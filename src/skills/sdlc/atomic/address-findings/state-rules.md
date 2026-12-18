@@ -16,10 +16,11 @@ Trace each rule to an approved source: a criterion (`AC2`), requirement (`R4`), 
 
 ## Sequence tests
 
-Put each rule's test in the project's normal suite; a rule whose only seam is an end-to-end scenario
-outside the `checks` commands marks `Run: e2e` and names its scenario. Across repos (`repo` passed)
-every rule's test sits in that repo's own suite: the check rejects `Run: e2e` there. Test first: the
-test fails before the behaviour exists.
+Put each rule's test in the project's normal suite, the one the `checks` commands run, in the repo
+that owns the behaviour; it may drive the whole system when that suite runs it. An end-to-end
+verification scenario never stands in for it. When the suite cannot exercise a rule, write the rule
+without `Test` and say why in `Sequences`: the check fails it, so the run ends blocked and the handoff
+waits until a suite test exists. Test first: the test fails before the behaviour exists.
 
 - Check the rule after every applicable step, not only at the end.
 - Cover the relevant invalid, repeated, interrupted and interacting operations and the recovery path
@@ -48,21 +49,18 @@ The report holds one `## State rules` section, before `## Checks`, under a heade
 ```
 
 `Test` names a file and the test as written in that file: a function name, a `describe`/`it` label or a
-table entry's name. Add `- Run: e2e` when the test is such a scenario. `Result` is `pass`, or
-`fail` with `- Replay: <command, steps and seed>`. Number rules `S1`, `S2`, … and keep IDs stable.
+table entry's name. `Result` is `pass`, or `fail` with `- Replay: <command, steps and seed>`. Number
+rules `S1`, `S2`, … and keep IDs stable.
 
 When a fix changes a rule's behaviour, sequences or test, update that entry, keep the rest, and stamp
 the new `Commit:`. Check the summary before handing it on:
 
 ```bash
-node <skill-dir>/scripts/state-rules.mjs check <summary> --commit <sha> [--checks <report>] [--checkout <dir>] [--repo <name>]
+node <skill-dir>/scripts/state-rules.mjs check <summary> --commit <sha> [--checkout <dir>]
 ```
 
 It fails on a missing section or field, a malformed rule heading or other line outside this format,
-a repeated field, a duplicate ID, an unknown source, a
-test or path absent at the commit, any `fail` result (naming its `Replay`, which a `fail` needs), a
-stale rule (its `Paths` or test changed since the summary's commit) and an `e2e` rule whose scenario
-has a `fail` row in the `--checks` report at that commit. An `evidence` row naming the scenario
-passes it. A `gap` row naming the scenario, or recorded for one of its source criteria (a budget block), passes and stays in the report; no row, as with `Evidence: off`, is invalid:
-the build's E2E run must execute the scenario, or its sequence test moves into the suite. Without
-`--checks`, as in build and fix runs, the row is left to the handoff. With `--repo`, any `e2e` rule fails.
+a repeated field, a duplicate ID, an unknown source, a test or path absent at the commit, any `fail` result (naming its `Replay`, which a `fail` needs), a
+stale rule (its `Paths` or test changed since the summary's commit) and a `Run` line: the obsolete
+`Run: e2e` marker fails with a request for a suite test, and dropping the line alone adds no coverage.
+It runs no tests and reads no verification evidence.

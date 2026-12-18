@@ -6,8 +6,10 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const USAGE = `usage:
-  state-rules.mjs check <summary | -> --commit <sha> [--checks <report>] [--checkout <dir>] [--repo <name>]`;
+  state-rules.mjs check <summary | -> --commit <sha> [--checkout <dir>]`;
 const fullSha = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i;
+const HEADING = /^###[ \t]+(\S+)[ \t]+[·-][ \t]+(.*?)[ \t]*$/;
+const NONE = /^none:[ \t]*(.*?)[ \t]*$/i;
 const REQUIRED = ['Source', 'Operations', 'Shared state', 'Failure and recovery', 'Sequences', 'Paths', 'Test', 'Result'];
 const FIELDS = [...REQUIRED, 'Run', 'Replay'];
 const SOURCE = /^(?:(?:AC|R|F)\d+(?:\s*\(\s*R\d+(?:\s*,\s*R\d+)*\s*\))?|(?:design|adr|domain|contract):\s*\S.*)$/i;
@@ -22,13 +24,12 @@ function asMarkdownLine(line) {
   return heading ? (heading[2] ? `${heading[1]} ${heading[2]}` : heading[1]) : text;
 }
 
-const asMarkdown = (markdown) => markdown.replaceAll('\r\n', '\n').split('\n').map(asMarkdownLine).join('\n');
-
 /**
  * Parses a report's state-rule summary: the header `Commit:` (before the first `## `) and the
  * `## State rules` section, which runs to the next `## ` heading that is not a rule. Inside it every
  * non-blank line is a `### S<n> · <rule>` heading, a `- <Field>: <value>` line, a `none: <reason>`
- * line or an indented continuation of the field above; any other line, and a repeated field, is
+ * line or an indented continuation of the field or none line above; any other line, an indented one
+ * that reads as a heading, field or none line once its indentation is gone, and a repeated field, is
  * kept in `malformed`, and the fields after a malformed line belong to no rule.
  */
 export function parseStateRules(markdown) {
@@ -48,9 +49,9 @@ export function parseStateRules(markdown) {
     const line = lines[index];
     if (/^## /.test(line) && !/^## S\d+\b/.test(line)) break;
     if (line.trim() === '') continue;
-    const heading = /^###[ \t]+(\S+)[ \t]+[·-][ \t]+(.*?)[ \t]*$/.exec(line);
+    const heading = HEADING.exec(line);
     const entry = /^[-*][ \t]+([A-Za-z][A-Za-z ]*?):[ \t]*(.*?)[ \t]*$/.exec(line);
-    const none = /^none:[ \t]*(.*?)[ \t]*$/i.exec(line);
+    const none = NONE.exec(line);
     if (heading) {
       current = { id: heading[1], title: heading[2], fields: {} };
       rules.push(current);
@@ -61,16 +62,24 @@ export function parseStateRules(markdown) {
       field = entry[1];
     } else if (none && !current) {
       stateless ??= none[1];
-    } else if (field && /^[ \t]/.test(raw[index]) && !line.startsWith('#')) {
-      current.fields[field] = `${current.fields[field]} ${line.trim()}`.trim();
+      field = 'none';
+    } else if (field && /^[ \t]/.test(raw[index]) && !structural(line.trim())) {
+      if (field === 'none') stateless = `${stateless} ${line.trim()}`.trim();
+      else current.fields[field] = `${current.fields[field]} ${line.trim()}`.trim();
     } else {
-      malformed.push(/^#/.test(line) ? `malformed rule heading "${line.trim()}": write ### S<n> · <rule>`
+      malformed.push(/^#/.test(line.trim()) ? `malformed rule heading "${line.trim()}": write ### S<n> · <rule>`
         : `malformed line "${line.trim()}" in State rules: write ### S<n> · <rule>, a known field, none: <reason> or an indented continuation`);
       current = { fields: {} };
       field = null;
     }
   }
   return { commit, hasSection: true, stateless, rules, malformed };
+}
+
+/** Whether a line, its indentation gone, reads as a heading, a known field or a none line: never a continuation. */
+function structural(text) {
+  const entry = /^[-*][ \t]+([A-Za-z][A-Za-z ]*?):/.exec(text);
+  return text.startsWith('#') || NONE.test(text) || (entry !== null && FIELDS.includes(entry[1]));
 }
 
 function gitIn(checkout) {
@@ -86,57 +95,12 @@ function succeeds(run, ...args) {
   }
 }
 
-/** Whether a report cell names `scenario` whole, not as part of a longer name. */
-function names(where, scenario) {
-  const escaped = scenario.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(?<![\\w./-])${escaped}(?![\\w/-]|\\.[\\w/-])`).test(where);
-}
-
-/**
- * The `## Evidence` section of a verification report: whether it reads `Evidence: off`, and
- * `{ criterion, result, where }` per row of its table.
- */
-function evidenceOf(report) {
-  const section = report.split(/^## /m).find((part) => part.startsWith('Evidence\n')) ?? '';
-  const rows = [...section.matchAll(/^\|([^|\n]*)\|([^|\n]*)\|(.*)\|[ \t]*$/gm)]
-    .map(([, criterion, result, where]) => ({ criterion: criterion.trim(), result: result.trim().toLowerCase(), where: where.trim() }))
-    .filter(({ result }) => result && !/^-+$/.test(result) && result !== 'result');
-  return { off: /^Evidence:[ \t]*off[ \t]*$/m.test(section), rows };
-}
-
-/**
- * Why a `Run: e2e` rule fails against the checks report, or null: a `fail` row naming its scenario
- * fails it, an `evidence`, `pass` or `gap` row naming it passes it, and so does a `gap` row recorded
- * for one of its `criteria` (a budget-blocked run executes no scenario, so its gap rows name only the
- * obstacle). A gap stays in the report, which the route reads. No such row, as with `Evidence: off`,
- * makes the rule invalid.
- */
-/** The criterion and requirement IDs a `Source` value or a criterion cell names (`AC2 (R4)` → AC2, R4); prose sources name none. */
-function criterionIds(text) {
-  return text.split(/[,;](?![^(]*\))/).map((item) => item.trim())
-    .filter((item) => /^(?:AC|R|F)\d+\b/i.test(item))
-    .flatMap((item) => item.match(/\b(?:AC|R|F)\d+\b/gi) ?? [])
-    .map((id) => id.toUpperCase());
-}
-
-function e2eFailure(evidence, scenario, criteria) {
-  const rows = evidence.rows.filter(({ where }) => names(where, scenario));
-  const failed = rows.find(({ result }) => result === 'fail');
-  if (failed) return `${scenario} fails in the checks report: ${failed.where}`;
-  if (rows.some(({ result }) => ['evidence', 'pass', 'gap'].includes(result))) return null;
-  if (evidence.rows.some(({ criterion, result }) => result === 'gap' && criterionIds(criterion).some((id) => criteria.includes(id)))) return null;
-  return `no row in the checks report names ${scenario}: ${evidence.off ? 'the report has Evidence: off; ' : ''}`
-    + "the build's E2E run must execute it, or move the sequence test into the suite and drop Run: e2e";
-}
-
 /**
  * Checks a state-rule summary against `commit`: each rule's ID, source, required fields, test
- * reference at the commit and result, drift since the summary's own commit and, for `Run: e2e`
- * rules, the row naming its scenario in the `checks` report stamped at the commit (see e2eFailure;
- * without a report the row is left to the handoff). With `repo` (across repos) a `Run: e2e` rule is
- * invalid: its test belongs in that repo's own suite. Runs no tests.
+ * reference at the commit and result, and drift since the summary's own commit. A `Run` line is
+ * obsolete and fails its rule: every rule's test runs in the owning repo's normal suite. Runs no tests.
  */
-export function checkStateRules({ summary, commit, checkout = '.', checks = null, repo = null }) {
+export function checkStateRules({ summary, commit, checkout = '.' }) {
   const git = gitIn(checkout);
   const parsed = parseStateRules(summary);
   const reasons = [];
@@ -166,14 +130,6 @@ export function checkStateRules({ summary, commit, checkout = '.', checks = null
   if (parsed.commit) {
     if (succeeds(git, 'merge-base', '--is-ancestor', parsed.commit, commit)) summaryCommit = parsed.commit;
     else reasons.push(`summary commit ${parsed.commit} is not in history of ${commit}`);
-  }
-
-  let evidence = null;
-  if (checks !== null) {
-    checks = asMarkdown(checks);
-    const stamped = /^Commit:[ \t]*(\S+)/m.exec(checks)?.[1];
-    if (stamped?.toLowerCase() !== commit.toLowerCase()) reasons.push(`checks report ran on ${stamped ?? 'no commit'}, pinned commit is ${commit}`);
-    else evidence = evidenceOf(checks);
   }
 
   const seen = new Set();
@@ -208,13 +164,9 @@ export function checkStateRules({ summary, commit, checkout = '.', checks = null
     if (fields.Result && !['pass', 'fail'].includes(outcome)) invalid.push('Result must be pass or fail');
     if (outcome === 'fail') invalid.push(fields.Replay ? `Result is fail: replay ${fields.Replay}` : 'a fail Result needs Replay');
 
-    const run = (fields.Run ?? 'checks').toLowerCase();
-    if (!['checks', 'e2e'].includes(run)) invalid.push('Run must be checks or e2e');
-    if (run === 'e2e' && repo !== null) invalid.push(`Run: e2e is not allowed across repos: put the sequence test in ${repo}'s own suite`);
-    else if (run === 'e2e' && ref && evidence) {
-      const criteria = criterionIds(fields.Source ?? '');
-      const failure = e2eFailure(evidence, ref[2], criteria);
-      if (failure) invalid.push(failure);
+    if ('Run' in fields) {
+      invalid.push(`Run: ${fields.Run} is not supported: name a sequence test in the owning repo's normal suite; `
+        + 'dropping the Run line alone adds no coverage');
     }
 
     if (summaryCommit && summaryCommit.toLowerCase() !== commit.toLowerCase() && paths.length > 0) {
@@ -232,7 +184,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const { values: options, positionals } = parseArgs({
       allowPositionals: true,
-      options: { commit: { type: 'string' }, checks: { type: 'string' }, checkout: { type: 'string' }, repo: { type: 'string' } },
+      options: { commit: { type: 'string' }, checkout: { type: 'string' } },
     });
     const [command, summaryPath] = positionals;
     if (command !== 'check' || !summaryPath || !fullSha.test(options.commit ?? '')) throw new Error(USAGE);
@@ -242,8 +194,6 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       summary: readFileSync(summaryPath === '-' ? 0 : summaryPath, 'utf8'),
       commit,
       checkout,
-      checks: options.checks ? readFileSync(options.checks, 'utf8') : null,
-      repo: options.repo ?? null,
     });
     console.log(JSON.stringify(result));
     if (!result.valid) process.exitCode = 3;

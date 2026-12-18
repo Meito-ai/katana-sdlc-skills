@@ -166,84 +166,43 @@ describe('MEI-336: state-rules.mjs check', () => {
     assert.match(check(dir, summary(first, rule('S1')).replace(/^Commit:.*$/m, ''), first).out.reasons.join('\n'), /summary has no Commit line/);
   });
 
-  const E2E = rule('S1', { Run: 'e2e', Test: '`eval/orders.scenario.js` › `orders/restart-keeps-problems`' });
-  const evidenceReport = (commit, rows, mode = 'evidence') => ['# Verification report', '', `Commit: ${commit}`, '', '## Checks', '| Command | Exit | Result |', '|---|---|---|',
-    '| `npm test` | 0 | pass |', 'Checks left changes: none', '', '## Evidence', `Evidence: ${mode}`, '| Criterion | Result | Where |', '|---|---|---|', ...rows, ''].join('\n');
-  const writeReport = (text) => { const path = join(mkdtempSync(join(tmpdir(), 'checks-')), 'checks.md'); writeFileSync(path, text); return path; };
-
-  test("in one repo an e2e rule is read from its scenario's row in the checks report: evidence or a gap row passes, fail fails", () => {
+  test('an obsolete Run line fails its rule with a request for a suite test, whatever its value', () => {
+    // Amendment r3: every rule's test runs in the owning repo's normal suite; a scenario cannot stand in.
     const { dir, first } = repo(ORDERS);
-    const passed = check(dir, summary(first, E2E), first, ['--checks', writeReport(evidenceReport(first, ['| AC2 | evidence | orders/restart-keeps-problems: `evidence/AC2.txt` |']))]);
-    assert.equal(passed.code, 0, JSON.stringify(passed.out));
-    assert.equal(passed.out.gaps, undefined, 'the check returns no gaps of its own: a gap lives in the checks report');
-    // A gap row (a budget block, a harness error) stays in the persisted checks report, which the
-    // route and the PR read; the rule passes and never loops back to the build.
-    for (const where of ['Budget-blocked: orders/restart-keeps-problems needs $3.60', 'orders/restart-keeps-problems: harness error']) {
-      const gap = check(dir, summary(first, E2E), first, ['--checks', writeReport(evidenceReport(first, [`| AC2 | gap | ${where} |`]))]);
-      assert.equal(gap.code, 0, `${where}: ${JSON.stringify(gap.out)}`);
-      assert.equal(gap.out.rules[0].status, 'current');
-    }
-    // A budget-blocked run executes no scenario, so check-change records one gap row per criterion
-    // naming only the obstacle: the row for the rule's source criterion carries the rule's gap.
-    const blocked = check(dir, summary(first, E2E), first, ['--checks', writeReport(evidenceReport(first, [
-      '| AC1 | gap | budget block: estimated $3.60 exceeds the $2.50 ceiling |',
-      '| AC2 | gap | budget block: estimated $3.60 exceeds the $2.50 ceiling |',
-    ]))]);
-    assert.equal(blocked.code, 0, `a budget block never withholds the handoff: ${JSON.stringify(blocked.out)}`);
-    assert.equal(blocked.out.rules[0].status, 'current');
-    // Criteria carry their requirement tags (`AC2 (R4)`), in the report and in the rule's Source alike.
-    const tagged = writeReport(evidenceReport(first, ['| AC2 (R4) | gap | budget block: estimated $3.60 exceeds the $2.50 ceiling |']));
-    for (const source of ['AC2', 'AC2 (R4)', 'R4']) {
-      const run = check(dir, summary(first, rule('S1', { Run: 'e2e', Source: source, Test: '`eval/orders.scenario.js` › `orders/restart-keeps-problems`' })), first, ['--checks', tagged]);
-      assert.equal(run.code, 0, `${source}: ${JSON.stringify(run.out)}`);
-    }
-    // A design note that mentions a criterion is not that criterion.
-    const prose = check(dir, summary(first, rule('S1', { Run: 'e2e', Source: 'design: AC2-era retries', Test: '`eval/orders.scenario.js` › `orders/restart-keeps-problems`' })), first, ['--checks', tagged]);
-    assert.equal(prose.code, 3, JSON.stringify(prose.out));
-    const failed = check(dir, summary(first, E2E), first, ['--checks', writeReport(evidenceReport(first, [
-      '| AC2 | fail | orders/restart-keeps-problems: hold lost after restart |',
-      '| AC3 | gap | budget block: estimated $3.60 exceeds the $2.50 ceiling |',
-    ]))]);
-    assert.equal(failed.code, 3);
-    assert.match(failed.out.reasons.join('\n'), /S1: orders\/restart-keeps-problems fails in the checks report: orders\/restart-keeps-problems: hold lost after restart/);
-    assert.match(check(dir, summary(first, E2E), first, ['--checks', writeReport(evidenceReport('c'.repeat(40), ['| AC2 | evidence | orders/restart-keeps-problems |']))]).out.reasons.join('\n'),
-      /checks report ran on c{40}/);
-  });
-
-  test('an e2e rule whose scenario has no row in the checks report is invalid: move its sequence test into the suite', () => {
-    // The build's own E2E run must execute the scenario; otherwise the rule's test belongs in the suite.
-    const { dir, first } = repo(ORDERS);
-    const cases = {
-      'Evidence: off': evidenceReport(first, [], 'off'),
-      "another scenario's gap": evidenceReport(first, ['| AC3 | gap | orders/export: missing credential |']),
-      "another criterion's budget block": evidenceReport(first, ['| AC3 | gap | budget block: estimated $3.60 exceeds the $2.50 ceiling |']),
-      "evidence for the source criterion from another scenario": evidenceReport(first, ['| AC2 | evidence | orders/export: `evidence/AC2.txt` |']),
-      'a longer scenario name': evidenceReport(first, ['| AC2 | evidence | orders/restart-keeps-problems-extended: `evidence/AC2.txt` |']),
-    };
-    for (const [name, text] of Object.entries(cases)) {
-      const { code, out } = check(dir, summary(first, E2E), first, ['--checks', writeReport(text)]);
-      assert.equal(code, 3, `${name}: ${JSON.stringify(out)}`);
-      assert.equal(out.rules[0].status, 'invalid', name);
-      assert.match(out.reasons.join('\n'), /S1: no row in the checks report names orders\/restart-keeps-problems: .*move the sequence test into the suite/, name);
+    for (const value of ['e2e', 'checks', '']) {
+      const scenario = rule('S1', { Run: value, Test: '`eval/orders.scenario.js` › `orders/restart-keeps-problems`' });
+      const { code, out } = check(dir, summary(first, scenario), first);
+      assert.equal(code, 3, `Run: ${value}: ${JSON.stringify(out)}`);
+      assert.equal(out.rules[0].status, 'invalid');
+      assert.match(out.reasons.join('\n'), /S1: Run: .*is not supported: name a sequence test in the owning repo's normal suite; dropping the Run line alone adds no coverage/);
     }
   });
 
-  test('without --checks, as in build and fix runs in one repo, the e2e row is left to the handoff', () => {
+  test('neither an obsolete Run: e2e rule nor a missing suite test can be rescued by a verification report or budget gap', () => {
     const { dir, first } = repo(ORDERS);
-    const { code, out } = check(dir, summary(first, E2E), first);
-    assert.equal(code, 0, JSON.stringify(out));
-    assert.equal(out.rules[0].status, 'current');
+    const report = join(mkdtempSync(join(tmpdir(), 'checks-')), 'checks.md');
+    writeFileSync(report, [`Commit: ${first}`, '', '## Evidence', 'Evidence: on', '| Criterion | Result | Where |', '|---|---|---|',
+      '| AC2 | evidence | orders/restart-keeps-problems |', '| AC3 | gap | budget block: estimated $3.60 exceeds the $2.50 ceiling |', ''].join('\n'));
+    const e2e = rule('S1', { Run: 'e2e', Test: '`eval/orders.scenario.js` › `orders/restart-keeps-problems`' });
+    const untested = rule('S1', { Test: undefined, Sequences: 'pay → failPayment → restart; the suite cannot drive a restart yet' });
+    for (const [name, body] of [['Run: e2e', e2e], ['no suite test', untested]]) {
+      for (const extra of [['--checks', report], ['--repo', 'orders-api']]) {
+        const offered = check(dir, summary(first, body), first, extra);
+        assert.equal(offered.code, 1, `${name} with ${extra[0]} must be a usage error, not a pass`);
+      }
+      assert.equal(check(dir, summary(first, body), first).code, 3, name);
+    }
+    assert.match(check(dir, summary(first, untested), first).out.reasons.join('\n'), /S1: no Test/);
   });
 
-  test("across repos (--repo) a Run: e2e rule is rejected: its test belongs in that repo's own suite", () => {
+  test('a suite test passes for any approved source, in one repo and in a target checkout across repos', () => {
     const { dir, first } = repo(ORDERS);
-    const report = writeReport(evidenceReport(first, ['| AC2 | evidence | orders/restart-keeps-problems: `evidence/AC2.txt` |']));
-    for (const extra of [['--repo', 'orders-api'], ['--repo', 'orders-api', '--checks', report]]) {
-      const { code, out } = check(dir, summary(first, E2E), first, extra);
-      assert.equal(code, 3, `${extra.join(' ')}: ${JSON.stringify(out)}`);
-      assert.match(out.reasons.join('\n'), /S1: Run: e2e is not allowed across repos: put the sequence test in orders-api's own suite/);
-    }
-    assert.equal(check(dir, summary(first, rule('S1')), first, ['--repo', 'orders-api']).code, 0);
+    const body = ['F3', 'design: retries', 'domain: refunds', 'adr: 0007-order-storage'].map((source, index) => rule(`S${index + 1}`, { Source: source })).join('\n');
+    const path = join(mkdtempSync(join(tmpdir(), 'summary-')), 'build.md');
+    writeFileSync(path, summary(first, body));
+    const single = spawnSync(process.execPath, [CLI, 'check', path, '--commit', first], { cwd: dir, encoding: 'utf8' });
+    assert.equal(single.status, 0, single.stdout + single.stderr);
+    assert.equal(check(dir, summary(first, body), first).code, 0, 'from the home repo with --checkout <target>');
   });
 
   test('the check fails closed where the format is not met: a malformed heading, a missing path', () => {
@@ -275,10 +234,34 @@ describe('MEI-336: state-rules.mjs check', () => {
     const closed = check(dir, summary(first, rule('S1').replace(' · Every unresolved problem stays visible', ' · Every unresolved problem stays visible ###')), first);
     assert.equal(closed.code, 0, JSON.stringify(closed.out));
     assert.equal(parseStateRules(summary(first, rule('S1').replace('visible', 'visible ##'))).rules[0].title, 'Every unresolved problem stays visible');
-    // Four spaces make body text, not a heading, so S2 is not a rule, and its fields repeat S1's.
+    // Four spaces make body text, not a heading, so S2 is not a rule, and its heading is malformed.
     const code = parseStateRules(summary(first, [rule('S1'), `    ${rule('S2')}`].join('\n')));
     assert.deepEqual(code.rules.map(({ id }) => id), ['S1']);
-    assert.ok(code.malformed.includes('S1: repeated field Test'), JSON.stringify(code.malformed));
+    assert.ok(code.malformed.some((reason) => reason.startsWith('malformed rule heading "### S2')), JSON.stringify(code.malformed));
+  });
+
+  test('a rule block indented four spaces or a tab is malformed, never a continuation of the field above', () => {
+    // F20: S1 ends with Test, so an appended S2 block would leave S1's reference intact and pass.
+    const { dir, first } = repo(ORDERS);
+    const s1 = rule('S1', { Result: undefined }).replace('- Test:', '- Result: pass\n- Test:');
+    const s2 = rule('S2', { Test: '`test/gone.test.js` › `S2 restart keeps holds`' });
+    for (const indent of ['    ', '\t']) {
+      const nested = s2.split('\n').map((line) => (line ? `${indent}${line}` : line)).join('\n');
+      const { code, out } = check(dir, summary(first, [s1, nested].join('\n')), first);
+      assert.equal(code, 3, `indent ${JSON.stringify(indent)}: ${JSON.stringify(out)}`);
+      assert.match(out.reasons.join('\n'), /malformed rule heading "### S2/);
+      assert.equal(parseStateRules(summary(first, [s1, nested].join('\n'))).rules[0].fields.Test, '`test/orders.test.js` › `S1 keeps every unresolved problem visible`');
+    }
+  });
+
+  test('a none reason may wrap onto an indented line', () => {
+    // F37: the reason continues as a field does.
+    const { dir, first } = repo(ORDERS);
+    const { code, out } = check(dir, summary(first, 'none: the change adds a pure formatter; no operation reads state\n  another writes'), first);
+    assert.equal(code, 0, JSON.stringify(out));
+    assert.equal(parseStateRules(summary(first, 'none: a pure formatter; no operation reads state\n  another writes')).stateless,
+      'a pure formatter; no operation reads state another writes');
+    assert.equal(check(dir, summary(first, 'none: a pure formatter\n- Test: `test/orders.test.js` › `S1 keeps every unresolved problem visible`'), first).code, 3);
   });
 
   test('every other line in State rules is malformed, and a repeated field is never overwritten', () => {

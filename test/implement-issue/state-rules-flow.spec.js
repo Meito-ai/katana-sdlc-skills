@@ -38,9 +38,11 @@ describe('MEI-336: the build records state rules (AC1-AC4, AC10)', () => {
   test('AC2: rules trace to an approved source and live in the normal suite before first review', () => {
     assert.match(section(rulesDoc, 'When a rule is needed'), /criterion \(`AC2`\), requirement \(`R4`\), confirmed finding \(`F3`\), `design:`, `adr:`, `domain:` or `contract:`/);
     assert.match(section(rulesDoc, 'Sequence tests'), /in the project's normal suite/);
-    // Neither build-issue nor address-findings takes the E2E: setting, so the format keys Run: e2e on their `checks` input.
-    assert.match(section(rulesDoc, 'Sequence tests'), /a rule whose only seam is an end-to-end scenario outside the `checks` commands marks `Run: e2e`/);
-    assert.doesNotMatch(rulesDoc, /`E2E:`/);
+    // Amendment r3: the test runs in the owning repo's normal suite; no end-to-end scenario substitutes.
+    assert.match(section(rulesDoc, 'Sequence tests'), /the one the `checks` commands run, in the repo that owns the behaviour; it may drive the whole system when that suite runs it/);
+    assert.match(section(rulesDoc, 'Sequence tests'), /An end-to-end verification scenario never stands in for it/);
+    assert.match(section(rulesDoc, 'Sequence tests'), /When the suite cannot exercise a rule, write the rule without `Test` and say why in `Sequences`: the check fails it, so the run ends blocked and the handoff waits/);
+    assert.doesNotMatch(rulesDoc, /`E2E:`|--checks|--repo|`gap` row/);
     assert.match(section(rulesDoc, 'Sequence tests'), /Test first/);
     assert.match(section(build, '3. Build', 3), /follow \[state-rules\.md\]\(state-rules\.md\) first/);
   });
@@ -69,24 +71,23 @@ describe('MEI-336: the build records state rules (AC1-AC4, AC10)', () => {
 });
 
 describe('MEI-336: handoff, retry and resume check the evidence (AC5)', () => {
-  test('the handoff waits for the state-rule check against the checks report at the same commit', () => {
+  test('the handoff waits for the state-rule check at the same commit, which reads no verification evidence', () => {
     const handOff = section(flow, '7. Hand off the commit');
-    assert.match(handOff, /state-rules\.mjs check <state-rules> --commit <sha> --checks <run>\/checks-<n>\.md/);
+    assert.match(handOff, /state-rules\.mjs check <state-rules> --commit <sha>`;/);
+    assert.match(section(rulesDoc, 'Summary format'), /It runs no tests and reads no verification evidence/);
     assert.match(handOff, /their `reasons` return to step 6/);
     assert.match(flat(flow), /`state-rules` \(newest `<run>\/state-rules-<n>\.md` or `<run>\/build-<n>\.md`\)/);
     assert.match(section(flow, '6. Build'), /`state-rules` and `output=<run>\/build-0\.md`/);
   });
 
-  test('an e2e rule is read from the persisted checks report in one repo and rejected across repos, and no step keeps gaps outside a port', () => {
-    // Per the person's F25 decision: across repos a state rule's test sits in its own repo's suite;
-    // in one repo a gap row stays in <run>/checks-<n>.md, which route and resume read.
-    assert.match(section(rulesDoc, 'Sequence tests'), /Across repos \(`repo` passed\) every rule's test sits in that repo's own suite: the check rejects `Run: e2e` there/);
-    assert.match(section(rulesDoc, 'Summary format'), /A `gap` row naming the scenario, or recorded for one of its source criteria \(a budget block\), passes and stays in the report; no row, as with `Evidence: off`, is invalid/);
-    assert.match(section(rulesDoc, 'Summary format'), /Without `--checks`, as in build and fix runs, the row is left to the handoff/);
-    assert.match(section(repoBuild, '4. Check each target'), /state-rules\.mjs check <state-rules> --commit <head> --checkout <worktree> --repo <name>`/);
-    assert.match(section(build, '5. Check the committed build and report', 3), /\(with `--checkout <checkout>` and `--repo <repo>` when passed\)/);
-    for (const [name, text] of [['flow', flow], ['repos/build.md', repoBuild], ['repos/publish.md', publish]]) {
-      assert.doesNotMatch(flat(text), /the check's `gaps`|state-rule gaps?/, `${name} promises state-rule gaps no port carries`);
+  test('no caller passes the check a checks report or a repo, and no step keeps state-rule gaps', () => {
+    // Amendment r3 removes Run: e2e, so no state rule reads an evidence row or yields a gap.
+    assert.match(section(rulesDoc, 'Summary format'), /a `Run` line: the obsolete `Run: e2e` marker fails with a request for a suite test, and dropping the line alone adds no coverage/);
+    assert.match(section(repoBuild, '4. Check each target'), /state-rules\.mjs check <state-rules> --commit <head> --checkout <worktree>`/);
+    assert.match(section(build, '5. Check the committed build and report', 3), /\(with `--checkout <checkout>` when passed\)/);
+    for (const [name, text] of [['flow', flow], ['repos/build.md', repoBuild], ['repos/publish.md', publish], ['build-issue', build], ['address-findings', address]]) {
+      assert.doesNotMatch(flat(text), /state-rules\.mjs check[^.;]*--(?:checks|repo)\b/, `${name} passes the state-rule check an option it no longer takes`);
+      assert.doesNotMatch(flat(text), /the check's `gaps`|state-rule gaps?|Run: e2e/, `${name} still carries e2e state-rule handling`);
     }
   });
 
@@ -118,7 +119,7 @@ describe('MEI-336: the multi-repo path wires state rules as the single-repo path
   });
 
   test("across repos the fixer checks its summary in the repo's checkout", () => {
-    assert.match(flat(address), /state-rules\.mjs check [^.]*--commit <HEAD>[^.]*\(adding `--checkout <checkout> --repo <repo>` across repos\)/);
+    assert.match(flat(address), /state-rules\.mjs check [^.]*--commit <HEAD>[^.]*\(adding `--checkout <checkout>` across repos\)/);
   });
 });
 

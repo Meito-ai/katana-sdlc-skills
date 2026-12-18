@@ -121,7 +121,7 @@ when available, `output=<run>/checks-<n>.md` and, with `E2E:` configured, `crite
 `evidence=<run>/build-evidence-<n>/`: the scenarios the change adds or edits and those of changed
 skills run before review; regression-only scenarios wait for the epic-end run or the user's request.
 Hand off only when `node <skill-dir>/scripts/rounds.mjs ready <run>/checks-<n>.md --commit <sha>` exits 0,
-as does `node <build-issue dir>/scripts/state-rules.mjs check <state-rules> --commit <sha> --checks <run>/checks-<n>.md`;
+as does `node <build-issue dir>/scripts/state-rules.mjs check <state-rules> --commit <sha>`;
 their `reasons` return to step 6. A `fail` row reruns step 6 with `verification` set to that
 report, per [eval failures](fix-rounds.md#eval-failures); a budget block is a `gap` row naming the
 plan's estimate and never withholds it. Show clean HEAD SHA and checks before dispatch. Reuse if HEAD stayed put.
