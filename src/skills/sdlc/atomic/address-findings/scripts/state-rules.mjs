@@ -81,12 +81,14 @@ export function parseStateRules(markdown) {
   return { commit, hasSection: true, stateless, rules, malformed };
 }
 
-/** Whether a line, its indentation and blockquote or list markers gone, reads as a heading, a none line,
- * a Run line or, behind a marker, a known field: never a continuation. */
+/** Whether a line, its indentation and blockquote or list markers gone, reads as a heading, a rule title
+ * (`S<n> · ` in any emphasis), a none line, a Run line or, behind a marker, a known field: never a
+ * continuation, so the fields after it never reach the rule above. */
 function structural(text) {
   const bare = text.replace(QUOTE_OR_LIST_MARKERS, '');
   const field = /^([A-Za-z][A-Za-z ]*?):/.exec(bare)?.[1];
-  return bare.startsWith('#') || NONE.test(bare) || RUN.test(bare) || (bare !== text && FIELDS.includes(field));
+  return bare.startsWith('#') || /^[*_]*S\d+[ \t]+[·-][ \t]/.test(bare) || NONE.test(bare) || RUN.test(bare)
+    || (bare !== text && FIELDS.includes(field));
 }
 
 function gitIn(checkout) {

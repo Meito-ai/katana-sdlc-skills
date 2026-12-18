@@ -290,6 +290,28 @@ describe('MEI-336: state-rules.mjs check', () => {
     assert.equal(wrappedProse.code, 0, `a wrap that opens with a field name and no marker: ${JSON.stringify(wrappedProse.out)}`);
   });
 
+  test('an indented rule title in another form is malformed, so the rule above never takes the next rule\'s evidence', () => {
+    // F20, AC5: S1 lacks Test and Result; folding S2's title into S1's Paths would hand S2's evidence to S1.
+    const { dir, first } = repo(ORDERS);
+    const s1 = rule('S1', { Test: undefined, Result: undefined }).trimEnd();
+    const evidence = '- Test: `test/orders.test.js` › `S1 keeps every unresolved problem visible`\n- Result: pass';
+    const titles = {
+      'a bold title': '  **S2 · Restart keeps holds**',
+      'an underscored bold title': '  __S2 · Restart keeps holds__',
+      'a setext title': '  S2 · Restart keeps holds\n  ---',
+      'a setext title with =': '  S2 · Restart keeps holds\n  ===',
+      'a bold title in a blockquote': '  > **S2 · Restart keeps holds**',
+    };
+    for (const [name, title] of Object.entries(titles)) {
+      const body = [s1, title, evidence].join('\n');
+      const { code, out } = check(dir, summary(first, body), first);
+      assert.equal(code, 3, `${name}: ${JSON.stringify(out)}`);
+      assert.match(out.reasons.join('\n'), /malformed /, name);
+      assert.match(out.reasons.join('\n'), /S1: no Test/, name);
+      assert.equal(parseStateRules(summary(first, body)).rules[0].fields.Result, undefined, name);
+    }
+  });
+
   test('an indented Run line is rejected as obsolete, never read as a continuation of the field above', () => {
     // Amendment r3: a Run line hidden as a continuation must fail with the same request for a suite test.
     const { dir, first } = repo(ORDERS);
