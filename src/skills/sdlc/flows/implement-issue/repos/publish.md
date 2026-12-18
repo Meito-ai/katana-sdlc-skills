@@ -23,7 +23,7 @@ review) with every repo the round began with, then
 `node <skill-dir>/scripts/rounds.mjs route <run> --verification <run>/integrated-<n>.md --ledger <run>/review-change-<n>.md --coverage <run>/coverage-<n>.md`.
 The route is one decision for the item (`owners` and `unattributed`):
 
-- `open-pr`: publish (step 4) with `draft` (`no` opens ready; evidence gaps alone make every PR a draft naming them).
+- `open-pr`: publish (step 4) with `draft` (`no` opens ready; evidence gaps alone, each repo's state-rule gaps from build.md step 4 included, make every PR a draft naming them).
 - `fix-cycle`: run step 3 as `nextRound`. `address-findings` decides decision-needed findings ([fix rounds](../fix-rounds.md#fix-within-a-cycle)).
 - `stop-before-publish`: report per [the terminal report](../fix-rounds.md#reassessment-and-stop) with owners and unattributed failures; withhold every PR.
 

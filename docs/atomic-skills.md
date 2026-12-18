@@ -323,8 +323,9 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   marked `Run: e2e`). A change
   with no such operation records `none: <reason>`. Before `done`, the bundled
   `scripts/state-rules.mjs check` validates the summary at HEAD: IDs, sources, fields, the test file and
-  name, the result and drift since the summary's commit; an `e2e` rule's passing evidence row is
-  checked at the handoff, where the checks report exists.
+  name, the result and drift since the summary's commit. An `e2e` rule's scenario row is read at
+  the handoff, where the checks report exists: a `fail` row fails the rule, and any other outcome
+  short of evidence is a gap the PR names.
 - **Decision** · Which significant choice, design change or unsettled question does the build
   need answered, or what behaviour could not be reproduced when a go-ahead bug's regression test
   passes before any fix? A routine seam the issue doesn't list is decided without asking.

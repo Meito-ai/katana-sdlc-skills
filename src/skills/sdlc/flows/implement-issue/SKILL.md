@@ -8,7 +8,7 @@ metadata:
 
 # Implement issue
 
-Take a fetched or pasted issue to an open PR, using its test seams and criteria. This flow owns tracker
+Take an issue to an open PR, using its test seams and criteria. This flow owns tracker
 I/O, branch setup, gates and fix rounds. Atomic skills execute the steps.
 
 ## Requirements
@@ -122,7 +122,7 @@ when available, `output=<run>/checks-<n>.md` and, with `E2E:` configured, `crite
 skills run before review; regression-only scenarios wait for the epic-end run or the user's request.
 Hand off only when `node <skill-dir>/scripts/rounds.mjs ready <run>/checks-<n>.md --commit <sha>` exits 0,
 as does `node <build-issue dir>/scripts/state-rules.mjs check <state-rules> --commit <sha> --checks <run>/checks-<n>.md`;
-their `reasons` return to step 6. A `fail` row reruns step 6 with `verification` set to that
+their `reasons` return to step 6; keep the check's `gaps` for step 9. A `fail` row reruns step 6 with `verification` set to that
 report, per [eval failures](fix-rounds.md#eval-failures); a budget block is a `gap` row naming the
 plan's estimate and never withholds it. Show clean HEAD SHA and checks before dispatch. Reuse if HEAD stayed put.
 
@@ -163,7 +163,7 @@ Run `open-pr` with route `draft`, `base`, `title` (issue title + **PR link** ref
 `closing-reference` (**PR link**), `triage-line`, `design` (offline approved design and `Decided:`
 trailers in `git log <base>..HEAD`), `significant-decisions` (recovered from commits/history, verified against HEAD and approved
 constraints after rerunning stale/missing checks, or omitted when none), and `footer` (`Close <id> on merge` when needed). Recheck HEAD
-against the completed round first. `## Evidence` names each eval scenario the build ran and its result.
+against the completed round first. `## Evidence` names each eval scenario the build ran and its result, and each state-rule gap step 7 kept (`draft=yes`).
 
 - `done: <url>`: report the URL and evidence gaps at once; record via
   `node <repair-pr dir>/scripts/monitor.mjs published <run> --url <url>`. Re-read live state and

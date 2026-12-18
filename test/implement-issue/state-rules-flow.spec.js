@@ -71,6 +71,16 @@ describe('MEI-336: handoff, retry and resume check the evidence (AC5)', () => {
     assert.match(section(flow, '6. Build'), /`state-rules` and `output=<run>\/build-0\.md`/);
   });
 
+  test("the check's gaps never withhold the handoff and reach the PR as evidence gaps that make it a draft, on one repo or across repos", () => {
+    // An e2e rule whose scenario has no evidence row (Evidence: off, a budget block, the per-repo gate
+    // without a checks report) cannot be cleared by a rebuild: it is named in the PR, never looped.
+    assert.match(section(flow, '7. Hand off the commit'), /their `reasons` return to step 6; keep the check's `gaps` for step 9/);
+    assert.match(section(flow, '9. Open PR'), /and each state-rule gap step 7 kept \(`draft=yes`\)/);
+    assert.match(section(repoBuild, '4. Check each target'), /their `reasons` rerun that repo's `build-issue`; keep the check's `gaps` for step 8/);
+    assert.match(section(publish, '2. Route'), /evidence gaps alone, each repo's state-rule gaps from build\.md step 4 included, make every PR a draft naming them/);
+    assert.match(section(rulesDoc, 'Summary format'), /Anything else, such as no `--checks` \(as in build and fix runs\), `Evidence: off`, a `gap` row or no row, lists the rule under `gaps`, which never fail the check/);
+  });
+
   test('a build rerun may refresh the summary it was given in place, so state-rules equal to output never blocks', () => {
     // Round 0 reruns pass state-rules=<run>/build-0.md with output=<run>/build-0.md; a second rerun in
     // cycle n passes the build-<n>.md it wrote with the same output. Neither may end `output overwrites`.

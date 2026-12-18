@@ -166,46 +166,59 @@ describe('MEI-336: state-rules.mjs check', () => {
     assert.match(check(dir, summary(first, rule('S1')).replace(/^Commit:.*$/m, ''), first).out.reasons.join('\n'), /summary has no Commit line/);
   });
 
-  test('an e2e rule needs a passing evidence row naming its scenario in the checks report at the commit', () => {
+  const E2E = rule('S1', { Run: 'e2e', Test: '`eval/orders.scenario.js` › `orders/restart-keeps-problems`' });
+  const evidenceReport = (commit, rows, mode = 'evidence') => ['# Verification report', '', `Commit: ${commit}`, '', '## Checks', '| Command | Exit | Result |', '|---|---|---|',
+    '| `npm test` | 0 | pass |', 'Checks left changes: none', '', '## Evidence', `Evidence: ${mode}`, '| Criterion | Result | Where |', '|---|---|---|', ...rows, ''].join('\n');
+  const writeReport = (text) => { const path = join(mkdtempSync(join(tmpdir(), 'checks-')), 'checks.md'); writeFileSync(path, text); return path; };
+
+  test("an e2e rule is classified by its own scenario's row: evidence passes, fail fails", () => {
     const { dir, first } = repo(ORDERS);
-    const e2e = rule('S1', { Run: 'e2e', Test: '`eval/orders.scenario.js` › `orders/restart-keeps-problems`' });
-    const report = (commit, result) => ['# Verification report', '', `Commit: ${commit}`, '', '## Checks', '| Command | Exit | Result |', '|---|---|---|',
-      '| `npm test` | 0 | pass |', 'Checks left changes: none', '', '## Evidence', 'Evidence: evidence', '| Criterion | Result | Where |', '|---|---|---|',
-      `| AC2 | ${result} | orders/restart-keeps-problems: \`evidence/AC2.txt\` |`, ''].join('\n');
-    const write = (text) => { const path = join(mkdtempSync(join(tmpdir(), 'checks-')), 'checks.md'); writeFileSync(path, text); return path; };
-    assert.equal(check(dir, summary(first, e2e), first, ['--checks', write(report(first, 'evidence'))]).code, 0);
-    assert.match(check(dir, summary(first, e2e), first, ['--checks', write(report(first, 'fail'))]).out.reasons.join('\n'),
-      /S1: no passing evidence row for orders\/restart-keeps-problems/);
-    assert.match(check(dir, summary(first, e2e), first, ['--checks', write(report('c'.repeat(40), 'evidence'))]).out.reasons.join('\n'),
+    const passed = check(dir, summary(first, E2E), first, ['--checks', writeReport(evidenceReport(first, ['| AC2 | evidence | orders/restart-keeps-problems: `evidence/AC2.txt` |']))]);
+    assert.equal(passed.code, 0, JSON.stringify(passed.out));
+    assert.deepEqual(passed.out.gaps, []);
+    const failed = check(dir, summary(first, E2E), first, ['--checks', writeReport(evidenceReport(first, [
+      '| AC2 | fail | orders/restart-keeps-problems: hold lost after restart |',
+      '| AC3 | gap | budget block: estimated $3.60 exceeds the $2.50 ceiling |',
+    ]))]);
+    assert.equal(failed.code, 3);
+    assert.match(failed.out.reasons.join('\n'), /S1: orders\/restart-keeps-problems fails in the checks report: orders\/restart-keeps-problems: hold lost after restart/);
+    assert.match(check(dir, summary(first, E2E), first, ['--checks', writeReport(evidenceReport('c'.repeat(40), ['| AC2 | evidence | orders/restart-keeps-problems |']))]).out.reasons.join('\n'),
       /checks report ran on c{40}/);
   });
 
-  test('a budget-blocked or gap row for an e2e rule stays a gap and never withholds the handoff', () => {
+  test('every other e2e outcome is a gap that never withholds the handoff, whatever its wording', () => {
+    // A rebuild cannot produce a missing row (Evidence: off, a budget block, a harness error), so
+    // the check names it as a gap for the PR instead of returning it to the build.
     const { dir, first } = repo(ORDERS);
-    const e2e = rule('S1', { Run: 'e2e', Test: '`eval/orders.scenario.js` › `orders/restart-keeps-problems`' });
-    const report = (row) => ['# Verification report', '', `Commit: ${first}`, '', '## Checks', '| Command | Exit | Result |', '|---|---|---|',
-      '| `npm test` | 0 | pass |', 'Checks left changes: none', '', '## Evidence', 'Evidence: evidence', '| Criterion | Result | Where |', '|---|---|---|', row, ''].join('\n');
-    const write = (text) => { const path = join(mkdtempSync(join(tmpdir(), 'checks-')), 'checks.md'); writeFileSync(path, text); return path; };
-    const budget = check(dir, summary(first, e2e), first, ['--checks', write(report('| AC2 | gap | budget block: estimated $3.60 exceeds the $2.50 ceiling (`npm run eval -- --plan`) |'))]);
-    assert.equal(budget.code, 0, JSON.stringify(budget.out));
-    assert.match(budget.out.gaps.join('\n'), /S1: orders\/restart-keeps-problems: budget block/);
-    const named = check(dir, summary(first, e2e), first, ['--checks', write(report('| AC2 | gap | orders/restart-keeps-problems: harness error |'))]);
-    assert.equal(named.code, 0, JSON.stringify(named.out));
-    const other = check(dir, summary(first, e2e), first, ['--checks', write(report('| AC3 | gap | orders/export: missing credential |'))]);
-    assert.equal(other.code, 3);
-    assert.match(other.out.reasons.join('\n'), /S1: no passing evidence row for orders\/restart-keeps-problems/);
+    const cases = {
+      'Evidence: off': evidenceReport(first, [], 'off'),
+      'a Budget-blocked row': evidenceReport(first, ['| AC2 | gap | Budget-blocked: orders/restart-keeps-problems needs $3.60 |']),
+      "a plan estimate's budget block": evidenceReport(first, ['| AC2 | gap | plan estimate $3.60 over the $2.50 ceiling (budget block) |']),
+      'a harness error': evidenceReport(first, ['| AC2 | gap | orders/restart-keeps-problems: harness error |']),
+      "another scenario's gap": evidenceReport(first, ['| AC3 | gap | orders/export: missing credential |']),
+      'a longer scenario name': evidenceReport(first, ['| AC2 | evidence | orders/restart-keeps-problems-extended: `evidence/AC2.txt` |']),
+    };
+    for (const [name, text] of Object.entries(cases)) {
+      const { code, out } = check(dir, summary(first, E2E), first, ['--checks', writeReport(text)]);
+      assert.equal(code, 0, `${name}: ${JSON.stringify(out)}`);
+      assert.equal(out.rules[0].status, 'current', name);
+      assert.match(out.gaps.join('\n'), /^S1: no e2e evidence for orders\/restart-keeps-problems: /, name);
+    }
+    const off = check(dir, summary(first, E2E), first, ['--checks', writeReport(cases['Evidence: off'])]);
+    assert.match(off.out.gaps[0], /Evidence: off/);
+    const harness = check(dir, summary(first, E2E), first, ['--checks', writeReport(cases['a harness error'])]);
+    assert.match(harness.out.gaps[0], /gap: orders\/restart-keeps-problems: harness error/);
   });
 
-  test('without --checks an e2e rule passes the build and fix checks and its evidence is left to the handoff', () => {
+  test('without --checks, as in build and fix runs and the per-repo gate, an e2e rule is a gap', () => {
     const { dir, first } = repo(ORDERS);
-    const e2e = rule('S1', { Run: 'e2e', Test: '`eval/orders.scenario.js` › `orders/restart-keeps-problems`' });
-    const { code, out } = check(dir, summary(first, e2e), first);
+    const { code, out } = check(dir, summary(first, E2E), first);
     assert.equal(code, 0, JSON.stringify(out));
     assert.equal(out.rules[0].status, 'current');
-    assert.match(out.gaps.join('\n'), /S1: e2e evidence for orders\/restart-keeps-problems is read at handoff with --checks/);
+    assert.match(out.gaps.join('\n'), /S1: no e2e evidence for orders\/restart-keeps-problems: no checks report/);
   });
 
-  test('the check fails closed where the format is not met: a malformed heading, a missing path, a longer scenario name', () => {
+  test('the check fails closed where the format is not met: a malformed heading, a missing path', () => {
     const { dir, first } = repo(ORDERS);
     const dashed = [rule('S1', { Test: '`test/gone.test.js` › `S1 keeps every unresolved problem visible`' }), rule('S2').replace('### S2 ·', '### S2 —')].join('\n');
     const heading = check(dir, summary(first, dashed), first);
@@ -215,13 +228,6 @@ describe('MEI-336: state-rules.mjs check', () => {
     const typo = check(dir, summary(first, rule('S1', { Paths: '`src/order.js`' })), first);
     assert.equal(typo.code, 3);
     assert.match(typo.out.reasons.join('\n'), new RegExp(`S1: path src/order.js is missing at ${first}`));
-    const e2e = rule('S1', { Run: 'e2e', Test: '`eval/orders.scenario.js` › `orders/restart-keeps-problems`' });
-    const report = ['# Verification report', '', `Commit: ${first}`, '', '## Checks', '| Command | Exit | Result |', '|---|---|---|',
-      '| `npm test` | 0 | pass |', 'Checks left changes: none', '', '## Evidence', 'Evidence: evidence', '| Criterion | Result | Where |', '|---|---|---|',
-      '| AC2 | evidence | orders/restart-keeps-problems-extended: `evidence/AC2.txt` |', ''].join('\n');
-    const path = join(mkdtempSync(join(tmpdir(), 'checks-')), 'checks.md');
-    writeFileSync(path, report);
-    assert.match(check(dir, summary(first, e2e), first, ['--checks', path]).out.reasons.join('\n'), /S1: no passing evidence row for orders\/restart-keeps-problems/);
   });
 
   test('headings are read as Markdown reads them: up to three leading spaces and closing hashes', () => {

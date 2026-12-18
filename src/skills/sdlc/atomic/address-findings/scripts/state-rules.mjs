@@ -83,19 +83,39 @@ function names(where, scenario) {
   return new RegExp(`(?<![\\w./-])${escaped}(?![\\w/-]|\\.[\\w/-])`).test(where);
 }
 
-/** Evidence rows of a verification report: `{ result, where }` per row of its `## Evidence` table. */
-function evidenceRows(report) {
+/**
+ * The `## Evidence` section of a verification report: whether it reads `Evidence: off`, and
+ * `{ result, where }` per row of its table.
+ */
+function evidenceOf(report) {
   const section = report.split(/^## /m).find((part) => part.startsWith('Evidence\n')) ?? '';
-  return [...section.matchAll(/^\|([^|\n]*)\|([^|\n]*)\|(.*)\|[ \t]*$/gm)]
-    .map(([, , result, where]) => ({ result: result.trim().toLowerCase(), where }))
+  const rows = [...section.matchAll(/^\|([^|\n]*)\|([^|\n]*)\|(.*)\|[ \t]*$/gm)]
+    .map(([, , result, where]) => ({ result: result.trim().toLowerCase(), where: where.trim() }))
     .filter(({ result }) => result && !/^-+$/.test(result) && result !== 'result');
+  return { off: /^Evidence:[ \t]*off[ \t]*$/m.test(section), rows };
+}
+
+/**
+ * Classifies a `Run: e2e` rule by the rows naming its scenario: a `fail` row fails the rule, an
+ * `evidence` (or `pass`) row passes it, and anything else is a gap the caller names and never
+ * withholds on: no report, `Evidence: off`, a gap row or no row at all.
+ */
+function e2eOutcome(evidence, scenario) {
+  if (evidence === null) return { gap: 'no checks report at the commit' };
+  const rows = evidence.rows.filter(({ where }) => names(where, scenario));
+  const failed = rows.find(({ result }) => result === 'fail');
+  if (failed) return { fail: failed.where };
+  if (rows.some(({ result }) => ['evidence', 'pass'].includes(result))) return {};
+  if (evidence.off) return { gap: 'the checks report has Evidence: off' };
+  const gap = rows.find(({ result }) => result === 'gap');
+  return { gap: gap ? `gap: ${gap.where}` : 'no evidence row in the checks report names it' };
 }
 
 /**
  * Checks a state-rule summary against `commit`: each rule's ID, source, required fields, test
  * reference at the commit and result, drift since the summary's own commit and, for `Run: e2e`
- * rules given a `checks` report, a passing evidence row in that report stamped at the commit.
- * Without `checks` an e2e rule's evidence is a gap left to the handoff. Runs no tests.
+ * rules, the row naming its scenario in the `checks` report stamped at the commit (see
+ * e2eOutcome). Runs no tests.
  */
 export function checkStateRules({ summary, commit, checkout = '.', checks = null }) {
   const git = gitIn(checkout);
@@ -136,7 +156,7 @@ export function checkStateRules({ summary, commit, checkout = '.', checks = null
     checks = asMarkdown(checks);
     const stamped = /^Commit:[ \t]*(\S+)/m.exec(checks)?.[1];
     if (stamped?.toLowerCase() !== commit.toLowerCase()) reasons.push(`checks report ran on ${stamped ?? 'no commit'}, pinned commit is ${commit}`);
-    else evidence = evidenceRows(checks);
+    else evidence = evidenceOf(checks);
   }
 
   const seen = new Set();
@@ -174,13 +194,9 @@ export function checkStateRules({ summary, commit, checkout = '.', checks = null
     const run = (fields.Run ?? 'checks').toLowerCase();
     if (!['checks', 'e2e'].includes(run)) invalid.push('Run must be checks or e2e');
     if (run === 'e2e' && ref) {
-      if (checks === null) gaps.push(`${id}: e2e evidence for ${ref[2]} is read at handoff with --checks`);
-      else if (evidence && !evidence.some(({ result: row, where }) => ['evidence', 'pass'].includes(row) && names(where, ref[2]))) {
-        // A gap (a budget block, say) stays explicit and never withholds the handoff, as in `rounds.mjs ready`.
-        const gap = evidence.find(({ result: row, where }) => row === 'gap' && (names(where, ref[2]) || /^\s*budget block\b/i.test(where)));
-        if (gap) gaps.push(`${id}: ${ref[2]}: ${gap.where.trim()}`);
-        else invalid.push(`no passing evidence row for ${ref[2]} in the checks report`);
-      }
+      const { fail, gap } = e2eOutcome(evidence, ref[2]);
+      if (fail) invalid.push(`${ref[2]} fails in the checks report: ${fail}`);
+      else if (gap) gaps.push(`${id}: no e2e evidence for ${ref[2]}: ${gap}`);
     }
 
     if (summaryCommit && summaryCommit.toLowerCase() !== commit.toLowerCase() && paths.length > 0) {
