@@ -114,12 +114,13 @@ Pass `approved-adrs` per [adrs.md](adrs.md) when the repo keeps ADRs. Run `build
 
 The implementer's step is `check-change`; the fresh verifier's is `verify-behavior`. Number initial
 verification 0 and fix cycles 1–3. Run `check-change` with `base`, `checks-report=<run>/build-<n>.md`
-when available, `output=<run>/checks-<n>.md` and, with `E2E:`, `criteria` and `evidence=<run>/build-evidence-<n>/`:
-added/edited scenarios and changed-skill scenarios run before review; regression-only scenarios wait
-for epic-end or request. Hand off only when `node <skill-dir>/scripts/rounds.mjs ready <run>/checks-<n>.md --commit <sha>`
-exits 0; `reasons` return to step 6. A `fail` row reruns step 6 with `verification` set to that report
-per [eval failures](fix-rounds.md#eval-failures); a budget block is a `gap` row naming the estimate
-and never withholds it. Show clean HEAD SHA and checks before dispatch. Reuse if HEAD stayed put.
+when available, `output=<run>/checks-<n>.md` and, with `E2E:` configured, `criteria` and
+`evidence=<run>/build-evidence-<n>/`: the scenarios the change adds or edits and those of changed
+skills run before review; regression-only scenarios wait for the epic-end run or the user's request.
+Hand off only when `node <skill-dir>/scripts/rounds.mjs ready <run>/checks-<n>.md --commit <sha>`
+exits 0; its `reasons` return to step 6. A `fail` row reruns step 6 with `verification` set to that
+report, per [eval failures](fix-rounds.md#eval-failures); a budget block is a `gap` row naming the
+plan's estimate and never withholds it. Show clean HEAD SHA and checks before dispatch. Reuse if HEAD stayed put.
 
 ## 8. Verify independently
 

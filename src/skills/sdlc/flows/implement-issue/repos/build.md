@@ -18,13 +18,18 @@ On resume rerun the script; it reuses prepared worktrees.
 
 ## 2. Commands per target
 
-Take each target's `checks` (lint, typecheck, build, test and single-test) and `mutation` from its
-`Commands:` in `workspace`. Infer missing kinds from CI and manifests per [repo-facts.md](../repo-facts.md), confirm with the Engineer, and keep them in context. Confirm again on resume; neither repo records them.
+Take each target's `checks` (lint, typecheck, build, test, single-test) and `mutation` from `workspace`
+`Commands:`. Infer missing kinds per [repo-facts.md](../repo-facts.md), confirm with the Engineer
+(including on resume), and keep in context.
 
 ## 3. Build each target
 
-Immediately before the first build, run [SKILL.md](../SKILL.md#6-build)'s `in-progress` execution move once for the issue. A target whose change uses another target's new interface (per approved interfaces and coupling) builds after that one; independent targets may build in parallel sub-agents.
-For each, run `build-issue` with `checkout=<worktree>`, `repo=<name>`, its `checks`, `standards` (header's `Standards` + repo's `Instructions`/`Standards`), `adrs` (header's + repo's), `adr-conventions` when kept, `approved-adrs` assigned to that repo, `issue`, `prd`, `design`, `base=<baseSha>`, `decisions`, `output=<run>/<repo>/build-0.md`, and no `knowledge-base` or `verification-map`; report home-owned approved ADRs to the Engineer. Route `decision needed` via step 6. Targets without commits join unchanged repos.
+Before the first build, run [SKILL.md](../SKILL.md#6-build)'s `in-progress` move once. Build
+dependent targets after the interface they use; independent targets may build in parallel.
+For each, run `build-issue` with `checkout=<worktree>`, `repo=<name>`, `checks`, `standards`
+(shared + repo), `adrs` (shared + repo), `adr-conventions`, `approved-adrs`, `issue`, `prd`, `design`,
+`base=<baseSha>`, `decisions`, `output=<run>/<repo>/build-0.md`, no `knowledge-base` or `verification-map`;
+report home-owned approved ADRs. Route `decision needed` via step 6. Targets without commits stay unchanged.
 
 ## 4. Check each target
 
