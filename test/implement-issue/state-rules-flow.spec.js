@@ -119,6 +119,15 @@ describe('MEI-336: a stateful fix proves itself before re-review (AC6, AC7)', ()
   });
 });
 
+describe('MEI-336: a state-rule check that cannot pass ends in a declared result', () => {
+  test('build-issue and address-findings each declare `state rules fail: <rule>` and their steps end with it', () => {
+    for (const [name, text, step] of [['build-issue', build, '5. Check the committed build and report'], ['address-findings', address, '4. Record']]) {
+      assert.match(section(text, 'Results'), /`state rules fail: <rule>`: a rule still fails the state-rule check/, `${name} declares no result for a failing state-rule check`);
+      assert.match(section(text, step, 3), /`blocked: state rules fail: <rule>`/, `${name}'s step does not end with the declared result`);
+    }
+  });
+});
+
 describe('MEI-336: independent review challenges the rules (AC8-AC10)', () => {
   test('AC8, AC9: reviewers derive rules from approved sources and report omissions and over-restrictive tests', () => {
     const brief = flat(reviewers);

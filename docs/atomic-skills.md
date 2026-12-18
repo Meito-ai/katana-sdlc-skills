@@ -329,7 +329,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   passes before any fix? A routine seam the issue doesn't list is decided without asking.
   Significance follows the `adr-conventions` criteria, else the same rubric as
   `triage-tech-design`. Resume from the existing commits after answering.
-- **Blocked** · `missing <skill>`, `uncommitted changes` or `checks fail: <check>`; with `code-diffs`,
+- **Blocked** · `missing <skill>`, `uncommitted changes`, `checks fail: <check>` or
+  `state rules fail: <rule>` (a rule the state-rule check still names); with `code-diffs`,
   `missing verification-map`, `code-diffs is malformed`, `unknown repository <name>` or
   `missing code diff <repo>: <why>`.
 - **Dependencies and credit** · Installs `tdd` and `diagnosing-bugs` from `mattpocock/skills`
@@ -561,7 +562,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   in `anthropics/claude-plugins-official` (Apache-2.0) and `anthropics/claude-code-security-review` (MIT).
 
 ## [`address-findings`](../src/skills/sdlc/atomic/address-findings)
-<!-- stamp: 0fad23847465 -->
+<!-- stamp: 4c4734080c41 -->
 
 - **Inputs** · Pass the latest review **`ledger`** file. Add `issue`, paths to `adrs` and
   `standards`, and `checks` for the touched code. Omitting checks permits unchecked fix
@@ -598,7 +599,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   for escalations.
 - **Blocked** · Missing or colliding paths, `decisions is malformed`, `malformed ledger`,
   `cycle start is not in checkout history`, `history is malformed`,
-  `uncommitted changes`, or, across repos, `missing repo` and `checkout is behind the reviewed revision`.
+  `uncommitted changes`, `state rules fail: <rule>` (the updated summary still fails the state-rule
+  check), or, across repos, `missing repo` and `checkout is behind the reviewed revision`.
   A dirty checkout on a recorded resume permits read-only recovery of committed fixes and escalation
   of unfinished IDs.
 - **Dependency** · Needs `review-change` for the ledger format.

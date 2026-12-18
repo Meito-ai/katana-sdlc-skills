@@ -84,6 +84,7 @@ Ends with exactly one result on the last line of its reply.
   - `uncommitted changes`: the working tree holds changes apart from paths passed to the skill.
   - `checks fail: <check>`: a check still fails after the build for reasons outside the issue's criteria,
     such as a broken test the change did not touch.
+  - `state rules fail: <rule>`: a rule still fails the state-rule check.
   - A `code-diffs` failure from [product-map.md](product-map.md).
 
 ## Steps
@@ -119,8 +120,8 @@ test that passes today and must keep passing. Then:
 - Run `tdd` at the issue's testing seams for every criterion still failing: those seams are agreed,
   so `tdd` starts without asking.
 
-When an operation depends on earlier ones, follow [state-rules.md](state-rules.md) first, carrying
-`state-rules` forward; otherwise the report says `none` and why.
+When an operation depends on earlier ones, follow [state-rules.md](state-rules.md) first;
+otherwise the report says `none` and why.
 
 Whenever `tdd` or `diagnosing-bugs` raises a question, resolve it from the inputs (`issue`, `design`,
 `prd`, `adrs`, `standards` and `decisions`). Record an `(implementer)` answer in the commit that
@@ -145,8 +146,7 @@ holds (on a shared integration branch, except what the issue defers to the final
 
 ### 4. Update docs and the verification pack (optional)
 
-Run only with `knowledge-base` or `verification-map`. Read `git diff <base>...HEAD` (the default
-branch when `base` is absent).
+Run only with `knowledge-base` or `verification-map`. Read `git diff <base>...HEAD`.
 
 With `knowledge-base`, update each existing doc in it whose contract, concept or procedure the change
 altered so it describes the built code. Leave accurate docs and the pack alone; decisions belong in ADRs. Commit
@@ -161,7 +161,7 @@ Require a clean working tree apart from the passed ports. Run every required com
 included, on this final HEAD. If a check fails, fix it within scope, commit, and check the new HEAD.
 End `blocked: checks fail: <check>` for an unresolved failure. Pipe the report to
 `node <skill-dir>/scripts/state-rules.mjs check - --commit <HEAD>` (with `--checkout <checkout>` when
-passed) and refresh each rule it names. Confirm HEAD and the tree still match before returning the
+passed) and refresh each rule it names, else end `blocked: state rules fail: <rule>`. Confirm HEAD and the tree still match before returning the
 [build report](#build-report) per Results.
 
 ## Build report

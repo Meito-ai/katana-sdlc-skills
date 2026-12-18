@@ -43,8 +43,7 @@ into commits.
 
 Ends with exactly one result, as the last line of its reply.
 
-- `done`: `done: <output>`, the ledger with every open finding addressed. The reply lists, per finding,
-  its outcome and reason.
+- `done`: `done: <output>`, the ledger with every open finding addressed.
 - `decision needed`: none. An unsettled choice is decided by the nearest settled rule and recorded
   `(implementer)`. Only a fix that cannot be carried out is `escalated`; the run still ends `done` and
   the caller decides what it needs.
@@ -59,6 +58,7 @@ Ends with exactly one result, as the last line of its reply.
   - `missing repo` or `checkout is behind the reviewed revision`: on a ledger across repos, as in step 1.
   - `cycle start is not in checkout history`: `start` is malformed or is not an ancestor of HEAD.
   - `history is malformed`: `history` is unreadable or breaks the 1–3 attempt cap.
+  - `state rules fail: <rule>`: a rule still fails the state-rule check.
 
 ## Steps
 
@@ -71,7 +71,7 @@ In this order, ending the run at the first that fails:
    path in `issue`, `adrs`, `standards`, `history` or `decisions`): `blocked: output overwrites <input>`.
 3. Validate `decisions` as described in Inputs.
 4. `git status --porcelain` is dirty outside input/output paths: `blocked: uncommitted changes`,
-   except when `start` and `history` identify a resumed dispatch. In that case, recover read-only.
+   except on a dispatch `start` and `history` show resumed, which recovers read-only.
 5. The ledger does not parse: `blocked: malformed ledger`, naming the finding. Check it with
    `node <skill-dir>/scripts/address.mjs validate --ledger <ledger>`, which fails on a malformed block
    and on an `Outcome:` line that disagrees with the findings. On a ledger across repos, add
@@ -128,7 +128,7 @@ reviewed change for variants. Keep unrelated rules in separate groups and give e
    `scope-conflict` with evidence). Record tried approaches, failure and recommended option, keeping
    earlier commits, unrelated work and input files.
 
-Finish when each open finding has an outcome and every `fixed` one cites its commit. Only independent
+Finish when each open finding has an outcome. Only independent
 review changes verdicts.
 
 ### 4. Record
@@ -156,7 +156,7 @@ reason, a `fixed` reason not starting with a commit, a decision-needed finding t
 `escalated`, `--settled`, nor records its own `(implementer)` decision, or an update to a finding that
 is not open; fix that outcome and rerun. The skill ends `done` only with a ledger the script wrote, and
 with `state-rules-output` that passes `node <skill-dir>/scripts/state-rules.mjs check <state-rules-output> --commit <HEAD>`
-(adding `--checkout <checkout>` across repos).
+(adding `--checkout <checkout>` across repos), else ends `blocked: state rules fail: <rule>`.
 
 ### 5. Report
 
