@@ -146,7 +146,10 @@ export function checkStateRules({ summary, commit, checkout = '.', checks = null
     if (run === 'e2e' && ref) {
       if (checks === null) gaps.push(`${id}: e2e evidence for ${ref[2]} is read at handoff with --checks`);
       else if (evidence && !evidence.some(({ result: row, where }) => ['evidence', 'pass'].includes(row) && where.includes(ref[2]))) {
-        invalid.push(`no passing evidence row for ${ref[2]} in the checks report`);
+        // A gap (a budget block, say) stays explicit and never withholds the handoff, as in `rounds.mjs ready`.
+        const gap = evidence.find(({ result: row, where }) => row === 'gap' && (where.includes(ref[2]) || /^\s*budget block\b/i.test(where)));
+        if (gap) gaps.push(`${id}: ${ref[2]}: ${gap.where.trim()}`);
+        else invalid.push(`no passing evidence row for ${ref[2]} in the checks report`);
       }
     }
 

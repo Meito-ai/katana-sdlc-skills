@@ -180,6 +180,22 @@ describe('MEI-336: state-rules.mjs check', () => {
       /checks report ran on c{40}/);
   });
 
+  test('a budget-blocked or gap row for an e2e rule stays a gap and never withholds the handoff', () => {
+    const { dir, first } = repo(ORDERS);
+    const e2e = rule('S1', { Run: 'e2e', Test: '`eval/orders.scenario.js` › `orders/restart-keeps-problems`' });
+    const report = (row) => ['# Verification report', '', `Commit: ${first}`, '', '## Checks', '| Command | Exit | Result |', '|---|---|---|',
+      '| `npm test` | 0 | pass |', 'Checks left changes: none', '', '## Evidence', 'Evidence: evidence', '| Criterion | Result | Where |', '|---|---|---|', row, ''].join('\n');
+    const write = (text) => { const path = join(mkdtempSync(join(tmpdir(), 'checks-')), 'checks.md'); writeFileSync(path, text); return path; };
+    const budget = check(dir, summary(first, e2e), first, ['--checks', write(report('| AC2 | gap | budget block: estimated $3.60 exceeds the $2.50 ceiling (`npm run eval -- --plan`) |'))]);
+    assert.equal(budget.code, 0, JSON.stringify(budget.out));
+    assert.match(budget.out.gaps.join('\n'), /S1: orders\/restart-keeps-problems: budget block/);
+    const named = check(dir, summary(first, e2e), first, ['--checks', write(report('| AC2 | gap | orders/restart-keeps-problems: harness error |'))]);
+    assert.equal(named.code, 0, JSON.stringify(named.out));
+    const other = check(dir, summary(first, e2e), first, ['--checks', write(report('| AC3 | gap | orders/export: missing credential |'))]);
+    assert.equal(other.code, 3);
+    assert.match(other.out.reasons.join('\n'), /S1: no passing evidence row for orders\/restart-keeps-problems/);
+  });
+
   test('without --checks an e2e rule passes the build and fix checks and its evidence is left to the handoff', () => {
     const { dir, first } = repo(ORDERS);
     const e2e = rule('S1', { Run: 'e2e', Test: '`eval/orders.scenario.js` › `orders/restart-keeps-problems`' });
