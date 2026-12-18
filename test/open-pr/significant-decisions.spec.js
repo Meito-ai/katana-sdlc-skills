@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +14,9 @@ import {
   validateSignificantDecisions,
   validatePrSignificantDecisions,
 } from '../../src/skills/sdlc/atomic/open-pr/scripts/significant-decisions.mjs';
+import { BLOCK_START, BLOCK_END, buildBlock } from '../../src/skills/sdlc/atomic/visual-pr/scripts/contract.mjs';
+import { renderLedger } from '../../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs';
+import { addressLedger } from '../../src/skills/sdlc/atomic/address-findings/scripts/address.mjs';
 
 const CLI = fileURLToPath(new URL(
   '../../src/skills/sdlc/atomic/open-pr/scripts/significant-decisions.mjs',
@@ -472,5 +475,174 @@ describe('MEI-335 AC7-AC9: significant decisions and formal model PR evidence', 
     const staleRecover = recoverSignificantDecisions({ checkout: dir, base: baseSha });
     assert.equal(staleRecover.ok, false);
     assert.match(staleRecover.errors.join(' '), /stale commit pin/i);
+  });
+
+  test('F12: skips real visual-pr v1 blocks so ## Significant decisions is never injected inside visual-pr', () => {
+    const visualBlock = buildBlock({
+      sha: SHA_A,
+      content: [
+        '## Summary',
+        '_No visual: script-only contract fix._',
+        '',
+        '## Evidence',
+        '**Before:** heading injected inside visual-pr.',
+        '**After:** heading inserted outside visual-pr.',
+        '',
+        '## Merge Danger',
+        '**Door:** two-way',
+        '**Blast Radius:** narrow',
+      ].join('\n'),
+    });
+    assert.ok(visualBlock.startsWith(BLOCK_START));
+    assert.ok(visualBlock.endsWith(BLOCK_END));
+
+    const prBody = [
+      visualBlock,
+      '',
+      'Closes MEI-335',
+      '',
+      '## Evidence',
+      '- `npm test` — pass',
+    ].join('\n');
+
+    const upserted = upsertSignificantDecisions(prBody, {
+      decisions: [VALID_CHOICE],
+      models: [],
+    });
+    const visualEndIdx = upserted.indexOf(BLOCK_END);
+    const sigIdx = upserted.indexOf(SIGNIFICANT_DECISIONS_HEADING);
+    const outerEvidenceIdx = upserted.lastIndexOf('## Evidence');
+    assert.ok(visualEndIdx > 0, 'visual-pr end marker must remain');
+    assert.ok(sigIdx > visualEndIdx, '## Significant decisions must appear AFTER visual-pr block');
+    assert.ok(sigIdx < outerEvidenceIdx, '## Significant decisions must appear before outer ## Evidence');
+
+    // Visual-pr block contents remain byte-identical
+    assert.ok(upserted.includes(visualBlock), 'visual-pr block must remain intact');
+  });
+
+  test('F13: recovers (implementer) decisions from real review-change and address-findings ledger format', (t) => {
+    const { dir, git, baseSha } = initTempRepo(t);
+    writeFileSync(join(dir, 'app.mjs'), 'export const v = 2;\n', 'utf8');
+    git('add', 'app.mjs');
+    git('commit', '-q', '-m', 'fix: apply implementer decision');
+    const fixSha = git('rev-parse', 'HEAD');
+
+    const rawLedger = renderLedger([
+      {
+        id: 'F1',
+        axis: 'Spec',
+        severity: 'Important',
+        decisionNeeded: true,
+        location: 'app.mjs:1',
+        summary: 'Choose field layout',
+        evidence: 'Rule: AC1',
+        status: 'none',
+        reason: '',
+        verdict: 'open',
+        round: 1,
+      },
+    ]);
+    const addressed = addressLedger(rawLedger, [
+      {
+        id: 'F1',
+        status: 'fixed',
+        reason: `${fixSha.slice(0, 7)} kept fields separate; F1: Field layout? -> separate fields, per AC1 (implementer)`,
+      },
+    ]);
+    assert.match(addressed, /^- Reason: /m, 'real ledger uses plain - Reason:');
+    const ledgerPath = join(dir, 'addressed-ledger.md');
+    writeFileSync(ledgerPath, addressed, 'utf8');
+
+    const recovered = recoverSignificantDecisions({ checkout: dir, base: baseSha, ledgerPath });
+    assert.equal(recovered.ok, true);
+    assert.equal(recovered.ledgerDecisions.length, 1);
+    assert.match(recovered.ledgerDecisions[0], /separate fields, per AC1 \(implementer\)/);
+  });
+
+  test('F14: validatePrSignificantDecisions rejects empty required fields without bleeding onto the next bullet line', () => {
+    const emptyChoiceFields = [
+      '## Significant decisions',
+      '',
+      '### Separate blocker fields',
+      '- **Alternatives:**',
+      '- **Trade-offs:**',
+      `- **Evidence:** test/decline.spec.js (commit \`${SHA_A}\`)`,
+    ].join('\n');
+    const choiceCheck = validatePrSignificantDecisions(emptyChoiceFields, { head: SHA_A, validCommits: [SHA_A] });
+    assert.equal(choiceCheck.ok, false);
+    assert.match(choiceCheck.errors.join(' '), /missing Alternatives:/);
+    assert.match(choiceCheck.errors.join(' '), /missing Trade-offs:/);
+
+    const emptyModelFields = [
+      '## Significant decisions',
+      '',
+      '### Formal model: RepairBlockerVisibility (TLA+)',
+      '- **Rule and failure:**',
+      '- **Why ordinary checks were insufficient:**',
+      '- **What the model checked more effectively:**',
+      '- **Assumptions:**',
+      '- **Bounds:**',
+      '- **Actual results:** pass',
+      '- **Limitations:**',
+      '- **Remaining uncertainty:**',
+      '- **Executable sequence tests:**',
+      `- **Commit:** \`${SHA_A}\``,
+    ].join('\n');
+    const modelCheck = validatePrSignificantDecisions(emptyModelFields, { head: SHA_A, validCommits: [SHA_A] });
+    assert.equal(modelCheck.ok, false);
+    for (const label of [
+      'Rule and failure:',
+      'Why ordinary checks were insufficient:',
+      'What the model checked more effectively:',
+      'Assumptions:',
+      'Bounds:',
+      'Limitations:',
+      'Remaining uncertainty:',
+      'Executable sequence tests:',
+    ]) {
+      assert.ok(
+        modelCheck.errors.some((e) => e.includes(label)),
+        `expected missing error for empty ${label}; got: ${modelCheck.errors.join('; ')}`,
+      );
+    }
+  });
+
+  test('F15: CLI upsert writes updated PR body to --body (or --output) so subsequent validate checks the upserted section', (t) => {
+    const { dir, git, baseSha } = initTempRepo(t);
+    writeFileSync(join(dir, 'app.mjs'), 'export const v = 2;\n', 'utf8');
+    git('add', 'app.mjs');
+    git('commit', '-q', '-m', [
+      'feat: add significant choice',
+      '',
+      'Significant-Decision: Separate decline and verification blockers',
+      'Alternatives: combined status | separate fields',
+      'Trade-offs: prevents silent loss of verification failures',
+      'Evidence: test/decline.spec.js pass',
+    ].join('\n'));
+    const sha = git('rev-parse', 'HEAD');
+
+    const prBodyPath = join(dir, 'pr-body.md');
+    writeFileSync(prBodyPath, 'Closes MEI-335\n\n## Evidence\n- `npm test` — pass\n', 'utf8');
+
+    const rec = spawnSync(process.execPath, [CLI, 'recover', '--checkout', dir, '--base', baseSha], { encoding: 'utf8' });
+    assert.equal(rec.status, 0, rec.stderr);
+
+    const up = spawnSync(process.execPath, [CLI, 'upsert', '--body', prBodyPath, '--checkout', dir, '--base', baseSha], {
+      input: rec.stdout,
+      encoding: 'utf8',
+    });
+    assert.equal(up.status, 0, up.stderr);
+
+    const onDisk = readFileSync(prBodyPath, 'utf8');
+    assert.match(onDisk, /^## Significant decisions$/m);
+    assert.match(onDisk, new RegExp(sha));
+
+    const val = spawnSync(process.execPath, [CLI, 'validate', '--body', prBodyPath, '--checkout', dir, '--base', baseSha], {
+      encoding: 'utf8',
+    });
+    assert.equal(val.status, 0, val.stderr);
+    const parsed = JSON.parse(val.stdout);
+    assert.equal(parsed.ok, true);
+    assert.equal(parsed.present, true);
   });
 });

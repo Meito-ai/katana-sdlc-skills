@@ -4,7 +4,7 @@
 // `## Significant decisions` (including optional focused formal models) for `open-pr`.
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { text } from 'node:stream/consumers';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -13,8 +13,8 @@ export const SIGNIFICANT_DECISIONS_HEADING = '## Significant decisions';
 
 const FULL_SHA_RE = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i;
 const EMBEDDED_COMMIT_RE = /\bcommit\s+`?([a-f0-9]{40}|[a-f0-9]{64})`?/gi;
-const VISUAL_PR_START = '<!-- katana:visual-pr:start -->';
-const VISUAL_PR_END = '<!-- katana:visual-pr:end -->';
+const VISUAL_PR_START_RE = /^<!--\s*katana:visual-pr:start(?:\s+v\d+)?\s*-->$/;
+const VISUAL_PR_END_RE = /^<!--\s*katana:visual-pr:end\s*-->$/;
 
 const REQUIRED_MODEL_FIELDS = [
   ['name', 'Model name'],
@@ -235,11 +235,11 @@ function findLevel2Headings(lines) {
   let inVisualBlock = false;
   for (let i = 0; i < lines.length; i += 1) {
     const trimmed = lines[i].trim();
-    if (trimmed === VISUAL_PR_START) {
+    if (VISUAL_PR_START_RE.test(trimmed)) {
       inVisualBlock = true;
       continue;
     }
-    if (trimmed === VISUAL_PR_END) {
+    if (VISUAL_PR_END_RE.test(trimmed)) {
       inVisualBlock = false;
       continue;
     }
@@ -298,6 +298,19 @@ export function upsertSignificantDecisions(body, payload = {}) {
   return `${parts.join('\n\n')}\n`;
 }
 
+function findFieldLineValue(subLines, label) {
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`^(?:-[ \\t]+)?(?:\\*\\*)?${escaped}(?:\\*\\*)?[ \\t]*(.*)$`, 'i');
+  for (const rawLine of subLines) {
+    const trimmed = rawLine.trim();
+    const match = re.exec(trimmed);
+    if (match) {
+      return match[1].replace(/^\*\*\s*/, '').trim();
+    }
+  }
+  return '';
+}
+
 /** Validates an already-composed PR body's `## Significant decisions` section against AC7 & AC9. */
 export function validatePrSignificantDecisions(body, { head, validCommits } = {}) {
   const normalized = String(body ?? '').replaceAll('\r\n', '\n');
@@ -346,32 +359,28 @@ export function validatePrSignificantDecisions(body, { head, validCommits } = {}
       errors.push(`duplicate subsection "${title}"`);
     }
     seenSubsections.add(titleKey);
-    const content = sectionLines.slice(subStart + 1, subEnd).join('\n');
+    const subLines = sectionLines.slice(subStart + 1, subEnd);
+    const content = subLines.join('\n');
 
     if (/^Formal model:/i.test(title)) {
       for (const label of REQUIRED_MODEL_PR_LABELS) {
-        const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const re = new RegExp(`(?:-\\s*)?(?:\\*\\*)?${escaped}(?:\\*\\*)?\\s*(.+)`, 'i');
-        const match = re.exec(content);
-        if (!match || !cleanStr(match[1])) {
+        if (!findFieldLineValue(subLines, label)) {
           errors.push(`${title}: missing ${label}`);
         }
       }
     } else {
       for (const label of ['Alternatives:', 'Trade-offs:', 'Evidence:']) {
-        const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const re = new RegExp(`(?:-\\s*)?(?:\\*\\*)?${escaped}(?:\\*\\*)?\\s*(.+)`, 'i');
-        const match = re.exec(content);
-        if (!match || !cleanStr(match[1])) {
+        if (!findFieldLineValue(subLines, label)) {
           errors.push(`${title}: missing ${label}`);
         }
       }
     }
 
-    const commitLineMatch = /^(?:-\s+)?(?:\*\*)?Commit:(?:\*\*)?[ \t]*`?([^\s`]+)`?/im.exec(content);
+    const commitLineValue = findFieldLineValue(subLines, 'Commit:');
     const pinnedShas = new Set();
-    if (commitLineMatch) {
-      pinnedShas.add(commitLineMatch[1].trim());
+    if (commitLineValue) {
+      const token = commitLineValue.replace(/^`|`$/g, '').split(/\s+/)[0];
+      if (token) pinnedShas.add(token);
     }
     for (const sha of extractEmbeddedCommitShas(content)) {
       pinnedShas.add(sha);
@@ -539,7 +548,7 @@ export function recoverSignificantDecisions({ checkout = process.cwd(), base, le
   if (ledgerPath) {
     const ledgerText = readFileSync(ledgerPath, 'utf8').replaceAll('\r\n', '\n');
     for (const line of ledgerText.split('\n')) {
-      const m = /-\s*\*\*Reason:\*\*\s*(.+)$/.exec(line.trim());
+      const m = /^-\s+(?:\*\*)?Reason(?:\*\*)?:(?:\*\*)?[ \t]+(.+)$/i.exec(line.trim());
       if (m && /\(implementer\)/i.test(m[1])) {
         ledgerDecisions.push(m[1].trim());
       }
@@ -581,7 +590,7 @@ async function readTextInput(filePath) {
 const USAGE = `Usage:
   significant-decisions.mjs recover  --base <ref> [--checkout <dir>] [--ledger <path>]
   significant-decisions.mjs render   [--base <ref>] [--checkout <dir>] [--head <sha>] [--input <payload.json>]
-  significant-decisions.mjs upsert   --body <pr-body.md> [--base <ref>] [--checkout <dir>] [--head <sha>] [--input <payload.json>]
+  significant-decisions.mjs upsert   --body <pr-body.md> [--output <pr-body.md>] [--base <ref>] [--checkout <dir>] [--head <sha>] [--input <payload.json>]
   significant-decisions.mjs validate [--body <pr-body.md>] [--base <ref>] [--checkout <dir>] [--head <sha>]`;
 
 function resolveCliPayload(payload, options) {
@@ -633,7 +642,9 @@ export async function main(argv) {
     const raw = await readTextInput(options.input);
     if (!raw.trim()) throw new Error('upsert needs --input <payload.json> or JSON on stdin');
     const payload = resolveCliPayload(JSON.parse(raw), options);
-    return upsertSignificantDecisions(body, payload).trimEnd();
+    const updated = upsertSignificantDecisions(body, payload);
+    writeFileSync(options.output || options.body, updated, 'utf8');
+    return updated.trimEnd();
   }
 
   if (command === 'validate') {
