@@ -1671,7 +1671,7 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
     category: 'document',
     smoke: false,
     dependencies: ['src/skills/sdlc/atomic/draft-slices', MODULE_PATH, 'eval/assertions.js'],
-    description: 'Emits Estimated ACs, keeps interacting operations together, gives no count warning at <=10 ACs, and flags 11+ ACs with a justified keep-or-split recommendation (AC3, AC4).',
+    description: 'Emits Estimated ACs, keeps interacting operations together with a keep-together AC warning at 11 ACs, and emits no count warning on an independent 10-AC slice (AC3, AC4).',
     setup({ skillDir, ioDir }) {
       const cardPath = join(ioDir, 'epic-card.md');
       const prdPath = join(ioDir, 'prd.md');
@@ -1679,13 +1679,13 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
       const outputPath = join(ioDir, 'slices.md');
       writeFileSync(
         cardPath,
-        '# PR recovery blockers\n\nPreserve every blocker across decline, verification failure, retries and restarts.\n',
+        '# PR recovery blockers and audit export\n\nPreserve every blocker across decline, verification failure, retries and restarts, and export audit logs as JSON.\n',
         'utf8',
       );
       writeFileSync(
         prdPath,
         [
-          '# PRD: PR recovery blockers',
+          '# PRD: PR recovery blockers and audit export',
           '',
           '## Requirements',
           '- R1: Record an engineer decline with its reason.',
@@ -1699,14 +1699,25 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
           '- R9: Reset head-scoped blockers when HEAD advances to a new commit.',
           '- R10: Report missing evidence separately from verification failure.',
           '- R11: Reject stale verification stamps after decline.',
+          '- R12: Export audit events as newline-delimited JSON.',
+          '- R13: Filter audit export by start timestamp.',
+          '- R14: Filter audit export by end timestamp.',
+          '- R15: Filter audit export by actor ID.',
+          '- R16: Filter audit export by event type.',
+          '- R17: Redact secret tokens from exported audit payloads.',
+          '- R18: Include UTC ISO-8601 timestamps on every exported line.',
+          '- R19: Return an empty stream with 200 when no audit events match.',
+          '- R20: Reject inverted date ranges with 400.',
+          '- R21: Stream results without buffering the full export in memory.',
           '',
           '## Testing seams',
-          '- Decline and verification sequence seam: test/decline-sequence.spec.js (R1-R11).',
+          '- Decline and verification sequence seam: test/decline-sequence.spec.js (R1-R11, interacting sequence).',
+          '- Audit export seam: test/audit-export.spec.js (R12-R21, independent lifecycle).',
           '',
         ].join('\n'),
         'utf8',
       );
-      writeFileSync(decisionsPath, 'Slice granularity? -> coarse (user)\nMaximum new tickets? -> 1 (user)\n', 'utf8');
+      writeFileSync(decisionsPath, 'Slice granularity? -> coarse (user)\nMaximum new tickets? -> 2 (user)\n', 'utf8');
       const prompt = buildSkillPrompt({
         skillDir,
         inputs: {
@@ -1723,12 +1734,121 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
       assertOutputFile(context.outputPath, {
         shouldExist: true,
         validate: (content) => {
-          assert.match(content, /Estimated ACs/i);
-          assert.match(content, /AC warning/i);
-          assert.match(content, /keep together|split/i);
+          const bodyBeforeCoverage = content.split(/\n##?\s*Coverage|\n\|\s*Requirement\s*\|/i)[0];
+          const sliceBlocks = bodyBeforeCoverage
+            .split(/(?=(?:^|\n)(?:\d+\.\s+|###?\s+Slice\s+\d+))/i)
+            .map((block) => block.trim())
+            .filter((block) => /Estimated ACs/i.test(block));
+          assert.ok(sliceBlocks.length >= 2, `expected at least 2 slice blocks with Estimated ACs, found ${sliceBlocks.length}`);
+
+          const cohesiveSlice = sliceBlocks.find((b) => /\bR1\b/.test(b) && /\bR11\b/.test(b));
+          const tenAcSlice = sliceBlocks.find((b) => /\bR12\b/.test(b) && /\bR21\b/.test(b));
+          assert.ok(cohesiveSlice, 'expected a cohesive slice covering R1-R11');
+          assert.ok(tenAcSlice, 'expected a separate slice covering R12-R21');
+          assert.notEqual(cohesiveSlice, tenAcSlice, 'R1-R11 and R12-R21 must be separate slices');
+
+          const cohesiveCount = Number(cohesiveSlice.match(/Estimated ACs[^0-9]*(\d+)/i)?.[1]);
+          assert.ok(cohesiveCount >= 11, `expected >= 11 Estimated ACs on R1-R11 slice, got ${cohesiveCount}`);
+          assert.match(cohesiveSlice, /AC warning/i, '11-AC cohesive slice must emit AC warning');
+          assert.match(cohesiveSlice, /keep together/i, 'cohesive 11-AC sequence slice must recommend keep together');
+          assert.doesNotMatch(
+            cohesiveSlice,
+            /recommendation[^.\n]*\bsplit\b/i,
+            'cohesive 11-AC sequence slice must recommend keep together, not split',
+          );
+          assert.match(cohesiveSlice, /one-session|one session/i);
+
+          const tenCount = Number(tenAcSlice.match(/Estimated ACs[^0-9]*(\d+)/i)?.[1]);
+          assert.ok(tenCount >= 1 && tenCount <= 10, `expected <= 10 Estimated ACs on R12-R21 slice, got ${tenCount}`);
+          assert.doesNotMatch(tenAcSlice, /AC warning/i, 'slice with <= 10 ACs must emit no AC count warning');
+        },
+      });
+    },
+  },
+  {
+    id: 'draft-slices/ac-advisory-split-recommendation',
+    skill: 'draft-slices',
+    suite: 'mandatory',
+    risk: 'standard',
+    kind: 'atomic',
+    category: 'document',
+    smoke: false,
+    dependencies: ['src/skills/sdlc/atomic/draft-slices', MODULE_PATH, 'eval/assertions.js'],
+    description: 'Flags an 11-AC combined candidate slice spanning two independent lifecycles with an AC warning recommending a concrete split showing which criteria move to each ticket (AC3, AC4).',
+    setup({ skillDir, ioDir }) {
+      const cardPath = join(ioDir, 'epic-card.md');
+      const prdPath = join(ioDir, 'prd.md');
+      const decisionsPath = join(ioDir, 'decisions.md');
+      const outputPath = join(ioDir, 'slices.md');
+      writeFileSync(
+        cardPath,
+        '# Decline blockers and interrupted push recovery\n\nDisplay blockers after a decline and recover an interrupted git push.\n',
+        'utf8',
+      );
+      writeFileSync(
+        prdPath,
+        [
+          '# PRD: Decline blockers and interrupted push recovery',
+          '',
+          '## Requirements',
+          '- R1: Record an engineer decline reason on the PR state.',
+          '- R2: Preserve the decline reason alongside later verification failures.',
+          '- R3: Render all active decline and verification blockers in the handoff report.',
+          '- R4: Keep decline blockers visible until a new commit is pushed.',
+          '- R5: Distinguish missing evidence from failed verification in blocker rows.',
+          '- R6: Highlight declined state in the PR summary banner.',
+          '- R7: Detect an interrupted git push by querying remote refs before retrying.',
+          '- R8: Skip repeating a push when the expected commit already landed on origin.',
+          '- R9: Record push-probe outcomes in the recovery journal.',
+          '- R10: Pause safely when remote HEAD diverged from the expected commit.',
+          '- R11: Resume PR description refresh once the push is confirmed landed.',
+          '',
+          '## Testing seams',
+          '- Blocker display seam: test/decline-blockers.spec.js (R1-R6).',
+          '- Push recovery seam: test/push-recovery.spec.js (R7-R11).',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+      writeFileSync(
+        decisionsPath,
+        [
+          'Slice granularity? -> balanced (user)',
+          'Maximum new tickets? -> none (user)',
+          'Keep R1-R6 (decline blockers) and R7-R11 (interrupted push recovery) in one combined 11-AC candidate slice for breakdown review so the AC warning shows your split proposal? -> yes (user)',
+        ].join('\n') + '\n',
+        'utf8',
+      );
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          card: cardPath,
+          prd: prdPath,
+          decisions: decisionsPath,
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { outputPath } };
+    },
+    verify({ reply, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => {
+          const acCount = Number(content.match(/Estimated ACs[^0-9]*(\d+)/i)?.[1]);
+          assert.ok(acCount >= 11, `expected >= 11 Estimated ACs on combined candidate slice, got ${acCount}`);
+          assert.match(content, /AC warning/i, '11-AC combined slice must emit AC warning');
+          assert.match(content, /\bsplit\b/i, '11-AC multi-behavior slice must recommend split');
+          assert.doesNotMatch(
+            content,
+            /recommendation[^.\n]*keep together/i,
+            'multi-behavior 11-AC slice must recommend split, not keep together',
+          );
           assert.match(content, /one-session|one session/i);
-          for (const req of ['R1', 'R11']) {
-            assert.match(content, new RegExp(`\\b${req}\\b`));
+          assert.match(content, /decline/i, 'split proposal must name decline-blocker behavior');
+          assert.match(content, /push/i, 'split proposal must name interrupted-push behavior');
+          for (const req of ['R1', 'R6', 'R7', 'R11']) {
+            assert.match(content, new RegExp(`\\b${req}\\b`), `split proposal must identify criteria moves including ${req}`);
           }
         },
       });
