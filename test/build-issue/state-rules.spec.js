@@ -205,6 +205,31 @@ describe('MEI-336: state-rules.mjs check', () => {
     assert.match(out.gaps.join('\n'), /S1: e2e evidence for orders\/restart-keeps-problems is read at handoff with --checks/);
   });
 
+  test('the check fails closed where the format is not met: a malformed heading, a missing path, a longer scenario name', () => {
+    const { dir, first } = repo(ORDERS);
+    const dashed = [rule('S1', { Test: '`test/gone.test.js` › `S1 keeps every unresolved problem visible`' }), rule('S2').replace('### S2 ·', '### S2 —')].join('\n');
+    const heading = check(dir, summary(first, dashed), first);
+    assert.equal(heading.code, 3);
+    assert.match(heading.out.reasons.join('\n'), /malformed rule heading "### S2 — Every unresolved problem stays visible"/);
+    assert.match(heading.out.reasons.join('\n'), /S1: test file test\/gone.test.js is missing/);
+    const typo = check(dir, summary(first, rule('S1', { Paths: '`src/order.js`' })), first);
+    assert.equal(typo.code, 3);
+    assert.match(typo.out.reasons.join('\n'), new RegExp(`S1: path src/order.js is missing at ${first}`));
+    const e2e = rule('S1', { Run: 'e2e', Test: '`eval/orders.scenario.js` › `orders/restart-keeps-problems`' });
+    const report = ['# Verification report', '', `Commit: ${first}`, '', '## Checks', '| Command | Exit | Result |', '|---|---|---|',
+      '| `npm test` | 0 | pass |', 'Checks left changes: none', '', '## Evidence', 'Evidence: evidence', '| Criterion | Result | Where |', '|---|---|---|',
+      '| AC2 | evidence | orders/restart-keeps-problems-extended: `evidence/AC2.txt` |', ''].join('\n');
+    const path = join(mkdtempSync(join(tmpdir(), 'checks-')), 'checks.md');
+    writeFileSync(path, report);
+    assert.match(check(dir, summary(first, e2e), first, ['--checks', path]).out.reasons.join('\n'), /S1: no passing evidence row for orders\/restart-keeps-problems/);
+  });
+
+  test('a criterion with its parent requirements is a known source', () => {
+    const { dir, first } = repo(ORDERS);
+    const { code, out } = check(dir, summary(first, [rule('S1', { Source: 'AC1 (R10)' }), rule('S2', { Source: 'AC2 (R5, R6); design: retries' })].join('\n')), first);
+    assert.equal(code, 0, JSON.stringify(out));
+  });
+
   test('reads the summary from stdin when its path is -', () => {
     const { dir, first } = repo(ORDERS);
     const result = spawnSync(process.execPath, [CLI, 'check', '-', '--commit', first, '--checkout', dir],

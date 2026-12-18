@@ -29,6 +29,9 @@ describe('MEI-336: the build records state rules (AC1-AC4, AC10)', () => {
     for (const field of ['Source:', 'Operations:', 'Shared state:', 'Failure and recovery:', 'Sequences:', 'Paths:', 'Test:', 'Result:']) {
       assert.ok(format.includes(field), `summary format lacks ${field}`);
     }
+    assert.match(format, /any `fail` result \(naming its `Replay`, which a `fail` needs\)/, 'the format must say every fail result fails the check, as the script does');
+    assert.match(format, /a malformed rule heading/);
+    assert.match(format, /test or path absent at the commit/);
     assert.match(section(rulesDoc, 'When a rule is needed'), /reads state another operation writes, and correctness depends on their order, repetition, interruption or recovery/);
   });
 

@@ -10,25 +10,34 @@ const USAGE = `usage:
 const fullSha = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i;
 const REQUIRED = ['Source', 'Operations', 'Shared state', 'Failure and recovery', 'Sequences', 'Paths', 'Test', 'Result'];
 const FIELDS = [...REQUIRED, 'Run', 'Replay'];
-const SOURCE = /^(?:(?:AC|R|F)\d+|(?:design|adr|domain|contract):\s*\S.*)$/i;
+const SOURCE = /^(?:(?:AC|R|F)\d+(?:\s*\(\s*R\d+(?:\s*,\s*R\d+)*\s*\))?|(?:design|adr|domain|contract):\s*\S.*)$/i;
 const TEST_REF = /`([^`]+)`\s*(?:›|>)\s*`([^`]+)`/;
 
 /**
  * Parses a report's state-rule summary: the header `Commit:` (before the first `## `), the
  * `## State rules` section, its `none: <reason>` line and each `### S<n> · <rule>` block's fields.
+ * Any other `###` line is kept as malformed, and the fields under it belong to no rule.
  */
 export function parseStateRules(markdown) {
   const text = markdown.replaceAll('\r\n', '\n');
   const [header, ...sections] = text.split(/^## /m);
   const commit = /^Commit:[ \t]*(\S+)/m.exec(header)?.[1] ?? null;
   const section = sections.find((part) => /^State rules[ \t]*\n/.test(part));
-  if (section === undefined) return { commit, hasSection: false, stateless: null, rules: [] };
+  if (section === undefined) return { commit, hasSection: false, stateless: null, rules: [], malformed: [] };
   let stateless = null;
   const rules = [];
+  const malformed = [];
+  let current = null;
   for (const line of section.split('\n').slice(1)) {
     const heading = /^###[ \t]+(\S+)[ \t]+[·-][ \t]+(.*?)[ \t]*$/.exec(line);
     if (heading) {
-      rules.push({ id: heading[1], title: heading[2], fields: {} });
+      current = { id: heading[1], title: heading[2], fields: {} };
+      rules.push(current);
+      continue;
+    }
+    if (/^###/.test(line)) {
+      malformed.push(line.trim());
+      current = { fields: {} };
       continue;
     }
     const none = /^none:[ \t]*(.*?)[ \t]*$/i.exec(line);
@@ -37,10 +46,9 @@ export function parseStateRules(markdown) {
       continue;
     }
     const field = /^[-*][ \t]+([A-Za-z][A-Za-z ]*?):[ \t]*(.*?)[ \t]*$/.exec(line);
-    const current = rules.at(-1);
     if (field && current && FIELDS.includes(field[1])) current.fields[field[1]] = field[2];
   }
-  return { commit, hasSection: true, stateless, rules };
+  return { commit, hasSection: true, stateless, rules, malformed };
 }
 
 function gitIn(checkout) {
@@ -54,6 +62,12 @@ function succeeds(run, ...args) {
   } catch {
     return false;
   }
+}
+
+/** Whether a report cell names `scenario` whole, not as part of a longer name. */
+function names(where, scenario) {
+  const escaped = scenario.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?<![\\w./-])${escaped}(?![\\w/-]|\\.[\\w/-])`).test(where);
 }
 
 /** Evidence rows of a verification report: `{ result, where }` per row of its `## Evidence` table. */
@@ -90,6 +104,7 @@ export function checkStateRules({ summary, commit, checkout = '.', checks = null
     reasons.push('report has no State rules section');
     return result();
   }
+  for (const line of parsed.malformed) reasons.push(`malformed rule heading "${line}": write ### S<n> · <rule>`);
   if (parsed.stateless !== null && parsed.rules.length > 0) reasons.push('State rules: none and rules are both present');
   if (parsed.rules.length === 0) {
     if (parsed.stateless === null) reasons.push('State rules holds neither a rule nor a none line');
@@ -119,7 +134,7 @@ export function checkStateRules({ summary, commit, checkout = '.', checks = null
     seen.add(id);
     for (const name of REQUIRED) if (!fields[name]) invalid.push(`no ${name}`);
 
-    for (const source of (fields.Source ?? '').split(/[,;]/).map((item) => item.trim()).filter(Boolean)) {
+    for (const source of (fields.Source ?? '').split(/[,;](?![^(]*\))/).map((item) => item.trim()).filter(Boolean)) {
       if (!SOURCE.test(source)) {
         invalid.push(`source "${source}" is not a criterion, requirement, finding, design, adr, domain or contract reference`);
       }
@@ -127,6 +142,7 @@ export function checkStateRules({ summary, commit, checkout = '.', checks = null
 
     const paths = [...(fields.Paths ?? '').matchAll(/`([^`]+)`/g)].map(([, path]) => path);
     if (fields.Paths && paths.length === 0) invalid.push('Paths must list backticked files');
+    for (const path of paths) if (!succeeds(git, 'cat-file', '-e', `${commit}:${path}`)) invalid.push(`path ${path} is missing at ${commit}`);
 
     const ref = fields.Test ? TEST_REF.exec(fields.Test) : null;
     if (fields.Test && !ref) invalid.push('Test must name `<path>` › `<test>`');
@@ -145,9 +161,9 @@ export function checkStateRules({ summary, commit, checkout = '.', checks = null
     if (!['checks', 'e2e'].includes(run)) invalid.push('Run must be checks or e2e');
     if (run === 'e2e' && ref) {
       if (checks === null) gaps.push(`${id}: e2e evidence for ${ref[2]} is read at handoff with --checks`);
-      else if (evidence && !evidence.some(({ result: row, where }) => ['evidence', 'pass'].includes(row) && where.includes(ref[2]))) {
+      else if (evidence && !evidence.some(({ result: row, where }) => ['evidence', 'pass'].includes(row) && names(where, ref[2]))) {
         // A gap (a budget block, say) stays explicit and never withholds the handoff, as in `rounds.mjs ready`.
-        const gap = evidence.find(({ result: row, where }) => row === 'gap' && (where.includes(ref[2]) || /^\s*budget block\b/i.test(where)));
+        const gap = evidence.find(({ result: row, where }) => row === 'gap' && (names(where, ref[2]) || /^\s*budget block\b/i.test(where)));
         if (gap) gaps.push(`${id}: ${ref[2]}: ${gap.where.trim()}`);
         else invalid.push(`no passing evidence row for ${ref[2]} in the checks report`);
       }

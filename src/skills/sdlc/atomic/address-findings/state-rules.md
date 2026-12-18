@@ -56,8 +56,9 @@ the new `Commit:`. Check the summary before handing it on:
 node <skill-dir>/scripts/state-rules.mjs check <summary> --commit <sha> [--checks <report>] [--checkout <dir>]
 ```
 
-It fails on a missing section or field, a duplicate ID, an unknown source, a test absent at the commit,
-a `fail` without `Replay`, a stale rule (its `Paths` or test changed since the summary's commit) and,
+It fails on a missing section or field, a malformed rule heading, a duplicate ID, an unknown source, a
+test or path absent at the commit, any `fail` result (naming its `Replay`, which a `fail` needs), a
+stale rule (its `Paths` or test changed since the summary's commit) and,
 with `--checks`, an `e2e` rule without a passing evidence row in that commit's report (a `gap` row
 naming its scenario or a budget block is listed under `gaps` and passes). Without
 `--checks`, as in build and fix runs, it lists an `e2e` rule under `gaps` for the handoff to check.
