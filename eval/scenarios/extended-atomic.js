@@ -569,7 +569,7 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
     category: 'script',
     smoke: false,
     upstreamDependencies: ['mattpocock/skills'],
-    dependencies: ['src/skills/sdlc/atomic/build-issue', MODULE_PATH, 'eval/assertions.js'],
+    dependencies: ['src/skills/sdlc/atomic/build-issue', MODULE_PATH, 'eval/assertions.js', 'test/helpers/order-fixture.js'],
     description: 'Builds a ready issue test-first at the agreed seam, proves RED -> GREEN test trace, commits clean changes, runs checks, and reports accurate HEAD commit.',
     setup({ workDir, skillDir, ioDir }) {
       const testTracePath = join(ioDir, 'tdd-trace.jsonl');

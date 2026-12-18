@@ -68,6 +68,15 @@ describe('MEI-284: complete atomic-skill coverage, metadata, and dependency grap
     }
   });
 
+  test('MEI-336: a scenario whose graders use the order fixture declares it, so editing the helper reruns it', () => {
+    const uses = /\b(?:checkSummary|runTestsAgainst|replayFailure|changedTestFiles|testFailures|namesRuleAndSteps|ORDER_[A-Z_]+)\b/;
+    const users = SCENARIOS.filter((scenario) => uses.test(`${scenario.setup}\n${scenario.verify}`));
+    assert.ok(users.length >= 4, `expected the order-fixture users, found ${users.map((s) => s.id).join(', ')}`);
+    for (const scenario of users) {
+      assert.ok(scenario.dependencies.includes('test/helpers/order-fixture.js'), `${scenario.id} uses test/helpers/order-fixture.js without declaring it`);
+    }
+  });
+
   test('selector follows shared dependencies and skips version-only releases on the real SCENARIOS catalog', (t) => {
     const earsSelection = selectScenariosForChangedFiles(SCENARIOS, ['src/skills/sdlc/atomic/draft-spec/ears.md']);
     const earsIds = new Set(earsSelection.selected.map((e) => e.scenario.id));

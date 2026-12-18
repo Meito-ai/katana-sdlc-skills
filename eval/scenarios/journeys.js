@@ -441,6 +441,7 @@ export const JOURNEY_SCENARIOS = [
       'src/skills/sdlc/flows/implement-issue/scripts/rounds.mjs',
       'src/skills/sdlc/atomic/open-pr',
       'src/skills/sdlc/atomic/visual-pr',
+      'test/helpers/order-fixture.js',
       MODULE_PATH,
       'eval/assertions.js',
     ],
