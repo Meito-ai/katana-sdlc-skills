@@ -71,9 +71,24 @@ describe('MEI-336: handoff, retry and resume check the evidence (AC5)', () => {
   test('review gets the summary for the same commits; resume and the multi-repo path recheck it', () => {
     assert.match(section(flow, '8. Verify independently'), /`standards`, `state-rules`, `verification-map`/);
     assert.match(flat(resuming), /stale work \(`state-rules` included\)/);
-    assert.match(flat(repoBuild), /state-rules\.mjs check <run>\/<repo>\/build-0\.md --commit <head> --checkout <worktree>/);
+    assert.match(flat(publish), /`state-rules` \(that repo's newest summary\)/);
     assert.match(flat(publish), /`state-rules` \(each repo's newest\)/);
     assert.match(flat(review), /\*\*`state-rules`\*\* \(optional\): paths of the state-rule summaries at the reviewed heads/);
+  });
+});
+
+describe('MEI-336: the multi-repo path wires state rules as the single-repo path does (AC5)', () => {
+  test("each repo's build reruns carry its newest summary, and its gate checks that summary, not round 0's", () => {
+    // The flow binds `state-rules` to the newest `<run>/state-rules-<n>.md` or `<run>/build-<n>.md`;
+    // across repos the same binding reads that repo's run paths.
+    assert.match(flat(repoBuild), /\[SKILL\.md\]\(\.\.\/SKILL\.md\) bindings apply, with run paths under `<run>\/<repo>\/`/);
+    assert.match(section(repoBuild, '3. Build each target'), /`decisions`, `state-rules`, `output=<run>\/<repo>\/build-0\.md`/);
+    assert.match(section(repoBuild, '4. Check each target'), /state-rules\.mjs check <state-rules> --commit <head> --checkout <worktree>/);
+    assert.doesNotMatch(flat(repoBuild), /state-rules\.mjs check <run>\/<repo>\/build-0\.md/);
+  });
+
+  test("across repos the fixer checks its summary in the repo's checkout", () => {
+    assert.match(flat(address), /state-rules\.mjs check [^.]*--commit <HEAD>[^.]*\(adding `--checkout <checkout>` across repos\)/);
   });
 });
 

@@ -66,7 +66,7 @@ Ends with exactly one result, as the last line of its reply.
 
 In this order, ending the run at the first that fails:
 
-1. A required input is missing: `blocked: missing <input>`, such as `missing ledger` or `missing output`.
+1. A required input is missing: `blocked: missing <input>`.
 2. `output` or `state-rules-output` is the path of an input file (`ledger`, `state-rules`, or a file
    path in `issue`, `adrs`, `standards`, `history` or `decisions`): `blocked: output overwrites <input>`.
 3. Validate `decisions` as described in Inputs.
@@ -155,7 +155,8 @@ The script sets only Status and Reason. It fails, naming the finding, on a missi
 reason, a `fixed` reason not starting with a commit, a decision-needed finding that is neither
 `escalated`, `--settled`, nor records its own `(implementer)` decision, or an update to a finding that
 is not open; fix that outcome and rerun. The skill ends `done` only with a ledger the script wrote, and
-with `state-rules-output` that passes `node <skill-dir>/scripts/state-rules.mjs check <state-rules-output> --commit <HEAD>`.
+with `state-rules-output` that passes `node <skill-dir>/scripts/state-rules.mjs check <state-rules-output> --commit <HEAD>`
+(adding `--checkout <checkout>` across repos).
 
 ### 5. Report
 
