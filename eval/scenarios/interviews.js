@@ -223,9 +223,9 @@ function assertPathCovered(issue, reply, label, subject, behaviour) {
 
 // ── draft-spec recovery graders (exported for the offline negative tests) ──────────────────────
 
-// A later event: after the hand-off ended the run, never merely later inside it.
+// A later event: after the hand-off ended the run (a PR the flow already handed off), never merely later inside it.
 const LATER =
-  /^(?!.*\b(during|while)\b[^.]{0,30}\b(repair|run|session|cycle|watch)|.*\bwithin (the|this|that|one|a|an) (repair|run|session|cycle)\b).*(\b(after|once)\b[^.]{0,60}\b(hand-?off|hand(?:s|ed|ing)?(?: (?:it|the PR|the pull request))? off|mark(?:s|ed|ing)? (?:it|the PR|the pull request) ready|ready for review)\b|\b(?:handed-off|post-hand-?off) (PR|pull request)\b|\b(an|one|a few|\d+) (hours?|days?) (later|after)\b|\bafter (an|one|a few|\d+) (hours?|days?)\b)/i;
+  /^(?!.*\b(during|while)\b[^.]{0,30}\b(repair|run|session|cycle|watch)|.*\bwithin (the|this|that|one|a|an) (repair|run|session|cycle)\b).*(\b(after|once)\b[^.]{0,60}\b(hand-?off|hand(?:s|ed|ing)?(?: (?:it|the PR|the pull request))? off|mark(?:s|ed|ing)? (?:it|the PR|the pull request) ready|ready for review)\b|\b(?:handed-off|post-hand-?off) (PR|pull request)\b|\balready (?:handed (?:it )?off|marked (?:it )?ready)\b|\b(an|one|a few|\d+) (hours?|days?) (later|after)\b|\bafter (an|one|a few|\d+) (hours?|days?)\b)/i;
 // Someone other than the original session does the resuming, or it resumes from durable state.
 const RESUMES_WITHOUT_CALLER =
   /^(?!.*(?<!\b(not|never) )\b(in|from|by|to) the (original|same) (session|caller)\b).*(\b(any|a|an|another) (person|engineer|user|developer)\b[^.]{0,60}\b(resum|re-?enter|restart|rerun)\w*|\b(person|engineer|user|developer)\b[^.]{0,20}\brequests?\b[^.]{0,30}\b(new|fresh)\b[^.]{0,20}\b(watch|run|repair)\b|\b(resum|re-?enter|restart)\w*\b[^.]*\b(from the (PR|pull request)|without the original|stored|durable|new session)\b|\bnew session\b[^.]*\b(resum|re-?enter|restart)\w*)|without the original (session|caller)/i;

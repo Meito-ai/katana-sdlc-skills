@@ -186,6 +186,11 @@ describe('draft-spec recovery graders', () => {
     assert.doesNotThrow(() => gradeLateReentry(anHourAfter, 'done: issue.md'));
     const handedPrOff = issue('- [ ] AC1. When a merge conflict appears after the flow handed the PR off, any person shall repair it from that PR, reusing the verified build.');
     assert.doesNotThrow(() => gradeLateReentry(handedPrOff, 'done: issue.md'));
+    // Real eval wordings: a PR the flow already handed off or marked ready is a later event.
+    const alreadyHandedOff = issue('- [ ] AC1. When a person starts a merge-conflict repair on a PR the flow already handed off, the agent shall accept that PR as the starting point of the repair, reusing the verified build.');
+    assert.doesNotThrow(() => gradeLateReentry(alreadyHandedOff, 'done: issue.md'));
+    const alreadyReady = issue('- [ ] AC1. When a merge conflict appears on a PR the flow already marked ready, the PR watch step shall let a person start a conflict repair from that PR, reusing the verified build.');
+    assert.doesNotThrow(() => gradeLateReentry(alreadyReady, 'done: issue.md'));
   });
 
   test("external intervention: protecting a contributor's work, resuming without the original session and revalidating are each required", () => {
