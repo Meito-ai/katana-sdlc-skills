@@ -1,0 +1,197 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { describe, test } from 'node:test';
+
+import { parseStateRules } from '../../src/skills/sdlc/atomic/build-issue/scripts/state-rules.mjs';
+
+// MEI-336 (AC1, AC2, AC4, AC5): the state-rule summary and its mechanical check.
+
+const CLI = new URL('../../src/skills/sdlc/atomic/build-issue/scripts/state-rules.mjs', import.meta.url).pathname;
+
+function repo(files) {
+  const dir = mkdtempSync(join(tmpdir(), 'state-rules-'));
+  const git = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+  git('init', '-q');
+  git('config', 'user.email', 'spec@katana.local');
+  git('config', 'user.name', 'Spec');
+  const commit = (changes, message) => {
+    for (const [path, content] of Object.entries(changes)) {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), content);
+    }
+    git('add', '-A');
+    git('commit', '-q', '-m', message);
+    return git('rev-parse', 'HEAD');
+  };
+  return { dir, commit, first: commit(files, 'initial') };
+}
+
+const ORDERS = {
+  'src/orders.js': 'export const orders = {};\n',
+  'src/format.js': 'export const format = (n) => `${n}`;\n',
+  'test/orders.test.js': "test('S1 keeps every unresolved problem visible', () => {});\n",
+  'tests/test_orders.py': '@pytest.mark.parametrize("steps", CASES)\ndef test_s2_refund_survives_restart(steps):\n    pass\n',
+  'orders_test.go': 'func TestRules(t *testing.T) {\n\tcases := []struct{ name string }{{name: "S3 retry keeps one charge"}}\n\t_ = cases\n}\n',
+  'src/test/java/OrdersTest.java': 'class OrdersTest {\n  @Test void s4KeepsStatusAfterReload() {}\n}\n',
+  'eval/orders.scenario.js': "export const scenario = { id: 'orders/restart-keeps-problems' };\n",
+};
+
+const rule = (id, overrides = {}) => {
+  const fields = {
+    Source: 'AC2',
+    Operations: 'pay (open → paid); failPayment (paid → payment-failed); restart (stored → reloaded)',
+    'Shared state': '`problems` written by failPayment, read by visibleProblems and restore',
+    'Failure and recovery': 'restore rebuilds every stored problem',
+    Sequences: 'pay → failPayment; pay → failPayment → restart',
+    Paths: '`src/orders.js`',
+    Test: '`test/orders.test.js` › `S1 keeps every unresolved problem visible`',
+    Result: 'pass',
+    ...overrides,
+  };
+  return [`### ${id} · Every unresolved problem stays visible`,
+    ...Object.entries(fields).filter(([, value]) => value !== undefined).map(([key, value]) => `- ${key}: ${value}`), ''].join('\n');
+};
+
+const summary = (commit, body) => [
+  '# Build report', '', `Commit: ${commit}`, '', '## Criteria', '- AC1: test', '', '## State rules', '', body, '',
+  '## Checks', '| Command | Exit | Result |', '|---|---|---|', '| `npm test` | 0 | pass |', 'Checks left changes: none', '',
+].join('\n');
+
+function check(dir, text, commit, extra = []) {
+  const path = join(mkdtempSync(join(tmpdir(), 'summary-')), 'build.md');
+  writeFileSync(path, text);
+  const result = spawnSync(process.execPath, [CLI, 'check', path, '--commit', commit, '--checkout', dir, ...extra], { encoding: 'utf8' });
+  return { code: result.status, stderr: result.stderr, out: result.stdout ? JSON.parse(result.stdout) : null };
+}
+
+describe('MEI-336: parseStateRules', () => {
+  test('reads the header commit, every rule with its fields, and ignores sections around it', () => {
+    const parsed = parseStateRules(summary('a'.repeat(40), [rule('S1'), rule('S2', { Source: 'F3, design: retries' })].join('\n')));
+    assert.equal(parsed.commit, 'a'.repeat(40));
+    assert.equal(parsed.stateless, null);
+    assert.deepEqual(parsed.rules.map((r) => r.id), ['S1', 'S2']);
+    assert.equal(parsed.rules[1].fields.Source, 'F3, design: retries');
+    assert.equal(parsed.rules[0].title, 'Every unresolved problem stays visible');
+  });
+
+  test('reads a none line as a change with no state', () => {
+    const parsed = parseStateRules(summary('a'.repeat(40), 'none: a pure formatter; no operation reads state another writes'));
+    assert.equal(parsed.stateless, 'a pure formatter; no operation reads state another writes');
+    assert.deepEqual(parsed.rules, []);
+  });
+});
+
+describe('MEI-336: state-rules.mjs check', () => {
+  test('a complete summary at the commit is valid, with test names as written in JS, Python, Go and Java', () => {
+    const { dir, first } = repo(ORDERS);
+    const body = [
+      rule('S1'),
+      rule('S2', { Test: '`tests/test_orders.py` › `test_s2_refund_survives_restart`' }),
+      rule('S3', { Source: 'R4', Paths: '`src/orders.js`', Test: '`orders_test.go` › `S3 retry keeps one charge`' }),
+      rule('S4', { Source: 'contract: orders API v2', Test: '`src/test/java/OrdersTest.java` › `s4KeepsStatusAfterReload`' }),
+    ].join('\n');
+    const { code, out } = check(dir, summary(first, body), first);
+    assert.equal(code, 0, JSON.stringify(out));
+    assert.equal(out.valid, true);
+    assert.deepEqual(out.rules.map(({ id, status }) => [id, status]), [['S1', 'current'], ['S2', 'current'], ['S3', 'current'], ['S4', 'current']]);
+  });
+
+  test('none with a reason is valid; none without one and a missing section are not', () => {
+    const { dir, first } = repo(ORDERS);
+    assert.equal(check(dir, summary(first, 'none: a pure formatter'), first).out.stateless, true);
+    const bare = check(dir, summary(first, 'none:'), first);
+    assert.equal(bare.code, 3);
+    assert.match(bare.out.reasons.join('\n'), /none needs a reason/);
+    const missing = check(dir, summary(first, '').replace('## State rules', '## Notes'), first);
+    assert.equal(missing.code, 3);
+    assert.match(missing.out.reasons.join('\n'), /no State rules section/);
+  });
+
+  test('a duplicate ID, an unknown source and an incomplete rule are named', () => {
+    const { dir, first } = repo(ORDERS);
+    const body = [rule('S1'), rule('S1'), rule('S2', { Source: 'gut feeling' }), rule('S3', { Sequences: undefined, 'Shared state': undefined })].join('\n');
+    const { code, out } = check(dir, summary(first, body), first);
+    assert.equal(code, 3);
+    const reasons = out.reasons.join('\n');
+    assert.match(reasons, /S1: duplicate rule ID/);
+    assert.match(reasons, /S2: source "gut feeling" is not/);
+    assert.match(reasons, /S3: no Sequences/);
+    assert.match(reasons, /S3: no Shared state/);
+  });
+
+  test('a test file or test name absent at the commit is missing evidence', () => {
+    const { dir, first } = repo(ORDERS);
+    const body = [
+      rule('S1', { Test: '`test/gone.test.js` › `S1 keeps every unresolved problem visible`' }),
+      rule('S2', { Test: '`test/orders.test.js` › `S2 a test nobody wrote`' }),
+      rule('S3', { Test: 'the orders test' }),
+    ].join('\n');
+    const { out } = check(dir, summary(first, body), first);
+    const reasons = out.reasons.join('\n');
+    assert.match(reasons, new RegExp(`S1: test file test/gone.test.js is missing at ${first}`));
+    assert.match(reasons, /S2: test "S2 a test nobody wrote" is not in test\/orders.test.js/);
+    assert.match(reasons, /S3: Test must name `<path>` › `<test>`/);
+    assert.deepEqual(out.rules.map((r) => r.status), ['invalid', 'invalid', 'invalid']);
+  });
+
+  test('a failing result must carry replay steps; any result but pass withholds handoff', () => {
+    const { dir, first } = repo(ORDERS);
+    const noReplay = check(dir, summary(first, rule('S1', { Result: 'fail' })), first);
+    assert.match(noReplay.out.reasons.join('\n'), /S1: a fail Result needs Replay/);
+    const replayed = check(dir, summary(first, rule('S1', { Result: 'fail', Replay: '`node --test test/orders.test.js` steps pay → failPayment → restart, seed 42' })), first);
+    assert.equal(replayed.code, 3);
+    assert.match(replayed.out.reasons.join('\n'), /S1: Result is fail: replay `node --test test\/orders.test.js` steps pay → failPayment → restart, seed 42/);
+    assert.match(check(dir, summary(first, rule('S1', { Result: 'unknown' })), first).out.reasons.join('\n'), /S1: Result must be pass or fail/);
+  });
+
+  test('a rule whose paths or test changed since the summary commit is stale; untouched rules stay current', () => {
+    const { dir, first, commit } = repo(ORDERS);
+    const later = commit({ 'src/orders.js': 'export const orders = { changed: true };\n' }, 'change orders');
+    const body = [rule('S1'), rule('S2', { Paths: '`src/format.js`', Test: '`tests/test_orders.py` › `test_s2_refund_survives_restart`' })].join('\n');
+    const { code, out } = check(dir, summary(first, body), later);
+    assert.equal(code, 3);
+    assert.deepEqual(out.rules.map(({ id, status }) => [id, status]), [['S1', 'stale'], ['S2', 'current']]);
+    assert.match(out.reasons.join('\n'), new RegExp(`S1: src/orders.js changed since ${first}; refresh the entry`));
+    const testOnly = commit({ 'test/orders.test.js': "test('S1 keeps every unresolved problem visible', () => { /* more */ });\n" }, 'extend test');
+    assert.equal(check(dir, summary(later, rule('S1')), testOnly).out.rules[0].status, 'stale');
+    assert.equal(check(dir, summary(testOnly, rule('S1')), testOnly).code, 0);
+  });
+
+  test('a summary stamped at an unknown commit or with no Commit line is rejected', () => {
+    const { dir, first } = repo(ORDERS);
+    assert.match(check(dir, summary('b'.repeat(40), rule('S1')), first).out.reasons.join('\n'), /summary commit b{40} is not in history/);
+    assert.match(check(dir, summary(first, rule('S1')).replace(/^Commit:.*$/m, ''), first).out.reasons.join('\n'), /summary has no Commit line/);
+  });
+
+  test('an e2e rule needs a passing evidence row naming its scenario in the checks report at the commit', () => {
+    const { dir, first } = repo(ORDERS);
+    const e2e = rule('S1', { Run: 'e2e', Test: '`eval/orders.scenario.js` › `orders/restart-keeps-problems`' });
+    const report = (commit, result) => ['# Verification report', '', `Commit: ${commit}`, '', '## Checks', '| Command | Exit | Result |', '|---|---|---|',
+      '| `npm test` | 0 | pass |', 'Checks left changes: none', '', '## Evidence', 'Evidence: evidence', '| Criterion | Result | Where |', '|---|---|---|',
+      `| AC2 | ${result} | orders/restart-keeps-problems: \`evidence/AC2.txt\` |`, ''].join('\n');
+    const write = (text) => { const path = join(mkdtempSync(join(tmpdir(), 'checks-')), 'checks.md'); writeFileSync(path, text); return path; };
+    assert.match(check(dir, summary(first, e2e), first).out.reasons.join('\n'), /S1: an e2e rule needs --checks/);
+    assert.equal(check(dir, summary(first, e2e), first, ['--checks', write(report(first, 'evidence'))]).code, 0);
+    assert.match(check(dir, summary(first, e2e), first, ['--checks', write(report(first, 'fail'))]).out.reasons.join('\n'),
+      /S1: no passing evidence row for orders\/restart-keeps-problems/);
+    assert.match(check(dir, summary(first, e2e), first, ['--checks', write(report('c'.repeat(40), 'evidence'))]).out.reasons.join('\n'),
+      /checks report ran on c{40}/);
+  });
+
+  test('reads the summary from stdin when its path is -', () => {
+    const { dir, first } = repo(ORDERS);
+    const result = spawnSync(process.execPath, [CLI, 'check', '-', '--commit', first, '--checkout', dir],
+      { encoding: 'utf8', input: summary(first, rule('S1')) });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.equal(JSON.parse(result.stdout).rules[0].status, 'current');
+  });
+
+  test('usage errors exit 1', () => {
+    const result = spawnSync(process.execPath, [CLI, 'check'], { encoding: 'utf8' });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /usage/);
+  });
+});

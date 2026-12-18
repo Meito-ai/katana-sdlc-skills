@@ -41,6 +41,7 @@ choices. Return significant unsettled choices as `decision needed`.
 - **`code-diffs`** (optional): changed code repos for a map-only run per [product-map.md](product-map.md).
 - **`base`** (optional): ref for step 4's `git diff <base>...HEAD` (default: default branch).
 - **`verification`** (optional): report path whose failed checks or scenarios are fixed first.
+- **`state-rules`** (optional): path of an earlier [state-rule summary](state-rules.md) to carry forward.
 - **`decisions`** (optional): inline text or path, one `<question> -> <answer> (<who answered>)` per
   line (last holds; `(provisional)` yields to a person; normalized published Markdown: unwrap one code
   fence, unescape `\` before punctuation; malformed line ends `blocked: decisions is malformed`).
@@ -62,7 +63,7 @@ Ends with exactly one result on the last line of its reply.
 
 - `done`: returns the build report inline and ends `done`, or writes it to `output` and ends
   `done: <output>`, once every criterion except `Repo DoD` passes a test at its seam, any requested ADRs
-  and doc updates are committed, and the checks pass.
+  and doc updates are committed, and the checks and the state-rule check pass.
 - `decision needed`: the build needs a significant unsettled choice (step 3), contradicts an
   approved decision, or a go-ahead bug's regression test passes before any fix (name the
   unreproduced behaviour). Commits stay. Reply with that change, ending with this exact
@@ -74,7 +75,7 @@ Ends with exactly one result on the last line of its reply.
   decision needed: <the change the build needs, and why>
   ```
 
-  The caller adds the answer to `decisions` and runs the skill again; the build resumes from its commits.
+  The caller adds the answer to `decisions` and reruns; the build resumes from its commits.
 - `blocked`: `blocked: <reason>`:
   - `missing <input>` or `missing <skill>`.
   - `output overwrites <input>`: `output` matches an input file path.
@@ -111,12 +112,14 @@ test that passes today and must keep passing. Then:
 
 - A bug starts with `diagnosing-bugs`: its loop from `## Current behaviour`, and its regression test at
   the issue's seam. For a go-ahead bug (`## Current behaviour` headed `Unconfirmed (go-ahead: …):`), the
-  failing regression test is the reproduction: write the regression test at the issue's seam and commit it
-  while failing before changing production code. If that regression test passes before any fix, discard the
-  uncommitted test, change no production code, and end `decision needed`,
-  naming the behaviour it could not reproduce.
+  failing regression test is the reproduction: commit it, failing, before changing production code. If it
+  passes before any fix, discard it, change no production code, and end `decision needed`, naming the
+  behaviour it could not reproduce.
 - Run `tdd` at the issue's testing seams for every criterion still failing: those seams are agreed,
   so `tdd` starts without asking.
+
+When an operation depends on earlier ones, follow [state-rules.md](state-rules.md) first, carrying
+`state-rules` forward; otherwise the report says `none` and why.
 
 Whenever `tdd` or `diagnosing-bugs` raises a question, resolve it from the inputs (`issue`, `design`,
 `prd`, `adrs`, `standards` and `decisions`). Record an `(implementer)` answer in the commit that
@@ -141,22 +144,24 @@ holds (on a shared integration branch, except what the issue defers to the final
 
 ### 4. Update docs and the verification pack (optional)
 
-Run only when `knowledge-base` or `verification-map` was passed. Read the committed diff
-(`git diff <base>...HEAD`, using the repo's default branch when `base` is absent).
+Run only with `knowledge-base` or `verification-map`. Read `git diff <base>...HEAD` (the default
+branch when `base` is absent).
 
 With `knowledge-base`, update each existing doc in it whose contract, concept or procedure the change
 altered so it describes the built code. Leave accurate docs and the pack alone; decisions belong in ADRs. Commit
 changed docs, staged by name, apart: `docs: update <docs> for <the change>`.
 
 With `verification-map`, update the pack per [pack-updates.md](pack-updates.md) (its shape:
-[pack-contract.md](pack-contract.md)) in its own commit. Then continue to step 5.
+[pack-contract.md](pack-contract.md)) in its own commit.
 
 ### 5. Check the committed build and report
 
 Require a clean working tree apart from the passed ports. Run every required command, the full suite
 included, on this final HEAD. If a check fails, fix it within scope, commit, and check the new HEAD.
-End `blocked: checks fail: <check>` for an unresolved failure. Confirm HEAD and the tree still match
-before returning the [build report](#build-report) per Results.
+End `blocked: checks fail: <check>` for an unresolved failure. Pipe the report to
+`node <skill-dir>/scripts/state-rules.mjs check - --commit <HEAD>` (with `--checkout <checkout>` when
+passed) and refresh each rule it names. Confirm HEAD and the tree still match before returning the
+[build report](#build-report) per Results.
 
 ## Build report
 
@@ -169,7 +174,8 @@ before returning the [build report](#build-report) per Results.
   not passed).
 - **Commits**: each commit with short sha and subject.
 - **Docs**: each doc and pack file updated or added (path, what changed, commit), `none`, or
-  `skipped` (when neither `knowledge-base` nor `verification-map` was passed).
+  `skipped` (no `knowledge-base` or `verification-map`).
+- **State rules**: the `## State rules` section per [state-rules.md](state-rules.md).
 Write `Commit: <full SHA>`, then `Repo: <repo>` when passed and `Worktree: <checkout path>`, above
 the sections. End with `## Checks`, a Command / Exit / Result
 table with backticked commands, escaped pipes and `0 | pass` results, then `Checks left changes: none`.
