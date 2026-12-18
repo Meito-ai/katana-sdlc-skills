@@ -381,9 +381,9 @@ function assertClarityHeadings(issue, { requireKeyInterfaces = true, requireSour
 function assertBeforeAfterInterfaces(issue) {
   const interfaces = claritySectionBody(issue, 'Key interfaces');
   assert.ok(interfaces.trim().length > 0, '## Key interfaces must not be empty');
-  const hasExisting = /\b(existing|today|currently|current\b|before|previously|already)\b/i.test(interfaces);
+  const hasExisting = /\b(?:existing|today|currently|current|before|previously|already)\b/i.test(interfaces);
   const hasProposed =
-    /\b(proposed|after(?: this change)?|add(?:s|ed|ing)?|new(?:ly)?|chang(?:e|es|ed|ing)|extend(?:s|ed|ing)?|updat(?:e|es|ed|ing)|now\b|->|→)\b/i.test(
+    /\b(?:proposed|after(?: this change)?|add(?:s|ed|ing)?|new(?:ly)?|chang(?:e|es|ed|ing)|extend(?:s|ed|ing)?|updat(?:e|es|ed|ing)|now)\b|->|→/i.test(
       interfaces,
     );
   assert.ok(
@@ -413,71 +413,105 @@ export function gradeMultiStageWarning(issue) {
       /\b(flag\w*|warn\w*|spot\w*|split\w*|recommend\w*|explain\w*|record\w*|show\w*|surface\w*|help\w*|clear\w*|visible|review\w*)\b/i,
   });
 
-  const narrative = [
+  const plainNarrative = [
     claritySectionBody(issue, 'What to build'),
     claritySectionBody(issue, 'Current behaviour'),
-    claritySectionBody(issue, 'Key interfaces'),
   ].join('\n');
+  const plainStages = plainNarrative.replace(/\b(?:triage-tech-design|draft-slices|open-pr)\b/gi, '');
 
   assert.match(
-    narrative,
-    /\b(technical design|design triage|design review|triage-tech-design|during design)\b/i,
+    plainStages,
+    /\b(technical design|design triage|design review|during design|design stage|design phase)\b/i,
     'description must name the technical design stage',
   );
   assert.match(
-    narrative,
-    /\b(slic(?:e|ing)|breakdown(?: review)?|draft-slices|ticket sizing|proposed tickets)\b/i,
+    plainStages,
+    /\b(slic(?:e|ing)|breakdown(?: review)?|ticket sizing|proposed tickets)\b/i,
     'description must name the slicing / breakdown review stage',
   );
   assert.match(
-    narrative,
-    /\b(PR review|pull request|implementation|open-pr|reviewing the PR|PR description)\b/i,
+    plainStages,
+    /\b(PR review|pull request|implementation|reviewing (?:the )?PR|PR description|opening (?:or refreshing )?(?:a )?PR)\b/i,
     'description must name the implementation / PR review stage',
   );
   assert.match(
-    narrative,
-    /\b(engineer|reviewer|agent|implementer|planner|person|human)\b/i,
+    plainStages,
+    /\b(engineers?|reviewers?|agents?|implementers?|planners?|person|people|humans?|developers?|users?)\b/i,
     'description must name who acts at the affected stages',
   );
   assert.match(
-    narrative,
-    /\b(today|currently|previously|before|already|existing|compared with|instead of)\b/i,
+    plainNarrative,
+    /\b(today|currently|previously|before|already|existing|compared with|instead of|right now)\b/i,
     'description must explain what changes compared with today',
   );
 
   assertBeforeAfterInterfaces(issue);
 
+  const warningScope = [
+    claritySectionBody(issue, 'What to build'),
+    claritySectionBody(issue, 'Acceptance criteria'),
+  ].join('\n');
+
   assert.match(
-    issue,
-    /\b(?:11|eleven)\s*(?:\+|or more|or higher|plus|and above|acceptance criteria|criteria|\s*ACs?)\b|(?:>=|≥)\s*11\b|\bmore than (?:10|ten)\b/i,
+    warningScope,
+    /\b(?:11|eleven)\s*(?:\+(?!\w)|(?:or more|or higher|plus|and above|acceptance criteria|criteria|ACs?)\b)|(?:>=|≥)\s*11\b|\bmore than (?:10|ten)\b/i,
     'warning must state its trigger (11 or more acceptance criteria)',
   );
   assert.match(
-    issue,
+    warningScope,
     /\b(too (?:large|big)|one(?: implementation| fresh)? session|single session|fit(?:s|ting)? in one session|build and verify in one|session (?:limit|capacity|size)|hard to (?:build|verify|finish))\b/i,
     'warning must explain why it matters (too large to build and verify in one session)',
   );
-  assert.match(
-    issue,
-    /\b(accept|follow|keep(?:ing)? (?:related|them|it) together|adjust|modify|override|edit|change|decline|ignore|split(?:ting)?)\b[\s\S]{0,160}\b(breakdown|recommendation|split|ticket|slice|keep(?:ing)? (?:related|them|it) together|adjust|override)\b/i,
+
+  const warningSentences = warningScope
+    .split(/\r?\n/)
+    .flatMap((line) => line.split(/(?<=[.!?])\s+/))
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const recipientAction =
+    /\b(?:accept(?:s|ing)?|follow(?:s|ing)?|take(?:s|ing)?|adopt(?:s|ing)?|act(?:s|ing)? on|adjust(?:s|ing)?|modif(?:y|ies|ying)|edit(?:s|ing)?|revis(?:e|es|ing)|rework(?:s|ing)?|overrid(?:e|es|ing)|dismiss(?:es|ing)?|ignor(?:e|es|ing)|declin(?:e|es|ing))\b[^.\n]{0,90}\b(?:recommendation|advice|suggestion|breakdown|split|warning|flag|proposed (?:tickets?|slices?|breakdown))\b|\b(?:recommendation|advice|suggestion|breakdown|split|warning)\b[^.\n]{0,60}\b(?:accept(?:ed)?|follow(?:ed)?|adjust(?:ed)?|modif(?:ied)?|overrid(?:den)?|dismiss(?:ed)?|ignor(?:ed)?|declin(?:ed)?)\b|\b(?:proceed(?:s|ing)? (?:as[- ]is|without splitting)|(?:keep|leave)(?:s|ing)? (?:it|the (?:ticket|slice|breakdown)) as[- ]is)\b|\b(?:recommend\w*|suggest\w*|advis\w*|offer\w*|option\w*|show(?:s|ing)?|guid(?:e|es|ing)|choose|decide|let(?:s|ting)?|can|may)\b[^.\n]{0,120}\b(?:keep-or-split|keep(?:ing)?(?:\s+(?:related|interacting|tightly related|connected|them|it|cases|checks|work|behaviours?|behaviors?)){0,3}\s+together[^.\n]{0,80}\b(?:split(?:ting)?|separat(?:e|ing)|break(?:ing)?\s+(?:up|apart|down|into))|split(?:ting)?[^.\n]{0,80}\bkeep(?:ing)?(?:\s+(?:related|interacting|tightly related|connected|them|it|cases|checks|work|behaviours?|behaviors?)){0,3}\s+together)\b/i;
+
+  assert.ok(
+    warningSentences.some((s) => recipientAction.test(s)),
     'warning must explain what the recipient can do (accept the recommendation or adjust the breakdown)',
   );
 
-  const forcesSplit =
-    /\b(blocks? progress|must split|forces? a split|hard block|cannot proceed until split|automatically splits?)\b/i;
-  const negatedForce =
-    /\b(never|not|no|doesn't|does not|won't|will not|without)\b[^.\n]{0,45}\b(block\w*|forc\w* a split|mandat\w*|prevent\w*)/i;
-  const leavesChoice =
-    /\b(advisory|non-?blocking|does not block|doesn't block|never blocks?|never forces? a split|count alone (?:never|does not|doesn't) force|leaves? the (?:choice|decision) (?:with|to) the (?:reviewer|person|engineer|human)|reviewer (?:decides|chooses|can accept|may accept|stays in control)|up to the (?:reviewer|person|engineer))\b/i;
+  const nonBlocking =
+    /\b(?:advisory|non-?blocking)\b|\b(?:never|not|doesn't|does not|won't|will not|cannot|can't|without|neither)\b[^.,;:\n]{0,35}\b(?:block(?:s|ing)?(?:\s+progress)?|forc(?:e|es|ing)\s+a\s+split|mandat(?:e|es|ing)\s+a\s+split|prevent(?:s|ing)\s+progress)\b|\bno\s+(?:hard block|forced split|mandatory split)\b/i;
+  const reviewerChoice =
+    /\b(?:leav(?:e|es|ing)\s+(?:the\s+)?(?:final\s+)?(?:choice|decision)\s+(?:with|to)\s+(?:the\s+)?(?:reviewers?|people|person|engineers?|humans?|users?)|(?:reviewers?|people|person|engineers?|humans?|users?|you)\b[^.,;:\n]{0,40}\b(?:decides?|chooses?|can\s+(?:accept|choose|decide|keep|override|adjust|follow|modify)|may\s+(?:accept|choose|decide|keep|override|adjust|follow|modify)|stays?\s+in\s+control|remains?\s+in\s+control|has\s+the\s+final\s+say)|up\s+to\s+(?:the\s+)?(?:reviewers?|people|person|engineers?|humans?|users?)|let(?:s|ting)?\s+(?:the\s+)?(?:reviewers?|people|person|engineers?|humans?|users?)\s+(?:decide|choose|accept|follow|keep|override|adjust|modify)|(?:choice|decision)\s+(?:remains?|stays?|is)\s+with\s+(?:the\s+)?(?:reviewers?|people|person|engineers?|humans?|users?))\b/i;
 
   assert.ok(
-    leavesChoice.test(issue) || negatedForce.test(issue),
+    warningSentences.some((s) => nonBlocking.test(s)) && warningSentences.some((s) => reviewerChoice.test(s)),
     'warning must state that it does not block progress and leaves the choice with the reviewer',
   );
-  for (const line of issue.split(/\r?\n/)) {
+
+  const forceCheckScope = [
+    claritySectionBody(issue, 'What to build'),
+    claritySectionBody(issue, 'Key interfaces'),
+    claritySectionBody(issue, 'Acceptance criteria'),
+  ].join('\n');
+  const forcesSplit =
+    /\b(blocks? progress|must split|forces? a split|hard block|cannot proceed until split|automatically splits?)\b/gi;
+  const directNegation =
+    /\b(?:never|not|doesn't|does not|don't|do not|won't|will not|cannot|can't|without|neither)(?:\s+(?:a|an|the|itself|alone|ever|actually))?\s*$/i;
+  const coordinatedNegation =
+    /\b(?:never|not|doesn't|does not|don't|do not|won't|will not|cannot|can't|neither)\s+(?:block(?:s|ing)?(?:\s+progress)?|forc(?:e|es|ing)\s+a\s+split|mandat(?:e|es|ing)(?:\s+a\s+split)?|prevent(?:s|ing)(?:\s+progress)?)\s+(?:or|nor)\s*$/i;
+
+  for (const line of forceCheckScope.split(/\r?\n/)) {
     for (const sentence of line.split(/(?<=[.!?])\s+/)) {
-      if (forcesSplit.test(sentence) && !negatedForce.test(sentence) && !/\b(?:not|never|no)\b/i.test(sentence)) {
-        assert.fail(`sizing warning must not block progress or force a split: "${sentence.trim()}"`);
+      for (const clause of sentence.split(/[,;:—–]/)) {
+        for (const match of clause.matchAll(forcesSplit)) {
+          const before = clause.slice(0, match.index);
+          const negated =
+            directNegation.test(before) ||
+            coordinatedNegation.test(before) ||
+            (/^hard block$/i.test(match[0]) && /\bno\s+$/i.test(before));
+          if (!negated) {
+            assert.fail(`sizing warning must not block progress or force a split: "${sentence.trim()}"`);
+          }
+        }
       }
     }
   }

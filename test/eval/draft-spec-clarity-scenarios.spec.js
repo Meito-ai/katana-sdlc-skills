@@ -122,10 +122,84 @@ describe('MEI-337 AC1, AC2, AC4: multi-stage warning clarity grader', () => {
   test('accepts a clear draft and a clear paraphrase without requiring exact wording', () => {
     assert.doesNotThrow(() => gradeMultiStageWarning(GOOD_DRAFT));
     assert.doesNotThrow(() => gradeMultiStageWarning(CLEAR_PARAPHRASE));
+
+    // F4: plural actor nouns only (engineers, reviewers, agents, people) must pass.
+    const pluralActorsOnly = GOOD_DRAFT.replace(/\breviewer\b/g, 'reviewers')
+      .replace(/\bthe agent\b/g, 'agents')
+      .replace(/\bengineer\b/g, 'engineers')
+      .replace(/when reviewers inspects/g, 'when reviewers inspect')
+      .replace(/agents makes significant in-scope choices, it records/g, 'agents make significant in-scope choices, they record');
+    assert.doesNotThrow(() => gradeMultiStageWarning(pluralActorsOnly));
+    const peopleOnly = pluralActorsOnly.replace(/\b(engineers|reviewers|agents)\b/gi, 'people');
+    assert.doesNotThrow(() => gradeMultiStageWarning(peopleOnly));
+
+    // F10: 11+ acceptance criteria, 11+ criteria, and 11+ ACs must each pass without needing "11 or more".
+    for (const phrasing of ['11+ acceptance criteria', '11+ criteria', '11+ ACs']) {
+      const plusTrigger = GOOD_DRAFT.replaceAll('11 or more acceptance criteria', phrasing);
+      assert.doesNotThrow(() => gradeMultiStageWarning(plusTrigger), phrasing);
+    }
+
+    // F11: spaced arrow notation from issue-template.md (`->` and `→`) must satisfy hasProposed on its own.
+    for (const arrow of ['->', '→']) {
+      const arrowInterfaces = GOOD_DRAFT.replace(
+        /## Key interfaces[\s\S]*?## Coupling/,
+        [
+          '## Key interfaces',
+          `- \`triage-tech-design\` (existing): default rubric ${arrow} order-sensitive rubric.`,
+          `- \`draft-slices\` (existing): plain slices ${arrow} advisory sizing flag.`,
+          `- \`open-pr\` (existing): summary ${arrow} summary with Significant decisions.`,
+          '',
+          '## Coupling',
+        ].join('\n'),
+      );
+      assert.doesNotThrow(() => gradeMultiStageWarning(arrowInterfaces), arrow);
+    }
   });
 
   test('rejects a draft with all headings that omits warning rationale, reviewer choice or interface before/after', () => {
     assert.throws(() => gradeMultiStageWarning(HEADINGS_ONLY_STUB));
+
+    // F1: omitting recipient options must fail even when template boilerplate contains "after this change ... ticket/breakdown".
+    const noRecipientOptions = GOOD_DRAFT.replace(
+      'It recommends keeping related cases together or splitting independent work. The reviewer can accept the recommendation or adjust the breakdown, and the count alone',
+      'The count alone',
+    )
+      .replace('recommend keeping together or splitting, and ', '')
+      .replace('with a keep-together or split recommendation ', '');
+    assert.throws(() => gradeMultiStageWarning(noRecipientOptions), /what the recipient can do/);
+
+    // F2: omitting non-blocking status and reviewer choice must fail even when Out of scope has "- No blocking approval gate.".
+    const onlyOutOfScopeNoBlock = GOOD_DRAFT.replace(
+      ', and the count alone never blocks progress or forces a split.',
+      '.',
+    )
+      .replace('The reviewer can accept the recommendation or adjust the breakdown', 'The recommendation suggests keeping related cases together or splitting independent work')
+      .replace('an advisory sizing warning explaining one-session limits, recommend keeping together or splitting, and leave the choice with the reviewer without blocking progress.', 'a sizing warning explaining one-session limits and recommending keeping together or splitting.')
+      .replace('## Out of scope\n- Fix-cycle accounting and executable sequence tests.', '## Out of scope\n- No blocking approval gate.');
+    assert.throws(() => gradeMultiStageWarning(onlyOutOfScopeNoBlock), /does not block progress|leaves the choice/);
+
+    // F5: omitting technical design or PR review from What to build + Current behaviour must fail even when Key interfaces names raw skills.
+    const noTechDesignInProse = GOOD_DRAFT.replace(
+      'miss order-sensitive state interactions during design, ',
+      '',
+    )
+      .replace(/- \*\*Technical design\*\*:[^\n]*\n/, '')
+      .replace('Design triage can miss order-dependent interactions, ', '');
+    assert.throws(() => gradeMultiStageWarning(noTechDesignInProse), /technical design stage/);
+
+    const rawSkillOnlyInProse = noTechDesignInProse.replace(
+      'three stages:',
+      'three stages (`triage-tech-design`, breakdown review, PR review):',
+    );
+    assert.throws(() => gradeMultiStageWarning(rawSkillOnlyInProse), /technical design stage/);
+
+    const noPrReviewInProse = GOOD_DRAFT.replace(
+      ', or be left guessing why the agent chose a fix during PR review',
+      '',
+    )
+      .replace(/- \*\*Implementation and PR review\*\*:[^\n]*\n/, '')
+      .replace(', and PR descriptions omit rationale for significant in-scope choices', '');
+    assert.throws(() => gradeMultiStageWarning(noPrReviewInProse), /implementation \/ PR review stage/);
   });
 
   test('rejects a draft that omits why the warning matters or says it forces a split', () => {
@@ -136,6 +210,19 @@ describe('MEI-337 AC1, AC2, AC4: multi-stage warning clarity grader', () => {
       .replace(/and the count alone never blocks progress or forces a split/i, 'and the warning blocks progress until split')
       .replace(/without blocking progress/i, 'and forces a split');
     assert.throws(() => gradeMultiStageWarning(hardBlock), /block progress|force a split|leaves the choice/);
+
+    // F8: cross-clause negation must not mask an explicitly blocking or forced-split warning.
+    for (const deceptiveBlock of [
+      'If the ticket is not split, the warning blocks progress.',
+      'With no exception, the warning blocks progress and forces a split.',
+      'The warning blocks progress if the ticket is not split.',
+    ]) {
+      const blocked = GOOD_DRAFT.replace(
+        'and the count alone never blocks progress or forces a split.',
+        deceptiveBlock,
+      );
+      assert.throws(() => gradeMultiStageWarning(blocked), /must not block progress or force a split/, deceptiveBlock);
+    }
   });
 
   test('rejects Key interfaces that do not distinguish existing from proposed changes', () => {
