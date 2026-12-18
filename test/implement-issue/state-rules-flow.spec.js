@@ -58,7 +58,7 @@ describe('MEI-336: the build records state rules (AC1-AC4, AC10)', () => {
 
   test('AC10: test-first building still runs typecheck and the single-test command as it goes', () => {
     // `checks` requires the single-test-file command for development; a budget trim must not drop its use.
-    assert.match(flat(build), /the single-test-file command \(development only, never a final check\)/);
+    assert.match(flat(build), /single-test-file commands \(single-test is dev-only, never final; run only these\)/);
     assert.match(section(build, '3. Build', 3), /Run typecheck and single tests as you go/);
   });
 

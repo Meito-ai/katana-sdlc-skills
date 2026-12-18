@@ -47,8 +47,7 @@ Ends with exactly one result, as the last line of its reply.
   `(implementer)`. Only a fix that cannot be carried out is `escalated`; the run still ends `done` and
   the caller decides what it needs.
 - `blocked`: `blocked: <reason>`:
-  - `missing <input>`: a required input is absent or unreadable, or no `output` was passed, such as
-    `missing ledger`.
+  - `missing <input>`: a required input or `output` is absent or unreadable, such as `missing ledger`.
   - `output overwrites <input>`: a port is the path of an input.
   - `decisions is malformed`: a nonblank line fails normalization.
   - `malformed ledger`: the ledger does not parse, or its `Outcome:` line disagrees with its findings;
@@ -119,8 +118,7 @@ reviewed change for variants. Keep unrelated rules in separate groups and give e
    [attempts.md](attempts.md#significant-decisions-and-formal-models). Start each reason with that
    commit SHA; for a rule, follow it with the rule ID and test, and update its summary entry.
 3. **Answer: `answered`.** When the finding is wrong, already handled or out of this change's scope, make
-   no change. The reason states why in one line and cites the code, the criterion or the rule that
-   shows it.
+   no change. The reason states why in one line, citing the code, criterion or rule that shows it.
 4. **Escalate what you cannot carry out.** A failed or incomplete fix is `escalated` for each affected
    ID once its 3-attempt class budget is exhausted or no viable fix fits approved scope (recording
    `scope-conflict` with evidence). Record tried approaches, failure and recommended option, keeping
@@ -151,7 +149,7 @@ JSON
 ```
 
 For findings settled through `decisions`, add `--settled F2,F5` using only the IDs matched to their
-specific questions. With `repo`, add `--repo <repo>`: only that repo's open findings need an outcome.
+questions. With `repo`, add `--repo <repo>`: only that repo's open findings need an outcome.
 It fails, naming the finding, on a missing outcome, an empty
 reason, a `fixed` reason not starting with a commit, a decision-needed finding that is neither
 `escalated`, `--settled`, nor records its own `(implementer)` decision, or an update to a finding that
