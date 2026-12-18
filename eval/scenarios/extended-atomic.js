@@ -30,6 +30,72 @@ function buildSkillPrompt({ skillDir, inputs, extra = [] }) {
   ].join('\n');
 }
 
+const SLICE_FIELD_LINE_RE =
+  /^\s*(?:[-*]\s+)?\*\*(?:Title|Blocked by|Covers|Seams|What it delivers|Value test|Repos|UI|Estimated ACs)\*\*/i;
+
+/**
+ * Returns the AC warning's recommendation and any split proposal that follows it, stopping at the
+ * next slice field, numbered slice or heading, so requirement IDs on the Covers line never count.
+ */
+function acRecommendationText(content) {
+  const warningAt = content.search(/AC warning/i);
+  if (warningAt === -1) return '';
+  const fromWarning = content.slice(warningAt);
+  const recommendAt = fromWarning.search(/\brecommend/i);
+  if (recommendAt === -1) return '';
+  const lines = fromWarning.slice(recommendAt).split('\n');
+  const kept = [lines[0]];
+  for (const line of lines.slice(1)) {
+    if (SLICE_FIELD_LINE_RE.test(line) || /^\s*\d+\.\s/.test(line) || /^#/.test(line)) break;
+    kept.push(line);
+  }
+  return kept.join('\n');
+}
+
+/** Requirement numbers a text names, with ranges such as `R1-R6` expanded. */
+function requirementNumbers(text) {
+  const numbers = new Set();
+  const withoutRanges = text.replace(/\bR(\d+)\s*(?:-|–|—|to|through)\s*R?(\d+)\b/gi, (_, from, to) => {
+    for (let n = Number(from); n <= Number(to); n += 1) numbers.add(n);
+    return ' ';
+  });
+  for (const match of withoutRanges.matchAll(/\bR(\d+)\b/gi)) numbers.add(Number(match[1]));
+  return numbers;
+}
+
+/**
+ * Asserts the recommendation proposes at least two tickets and moves `groups` of criteria to
+ * different tickets: each proposal clause names criteria from one group only, and every group's
+ * required criteria appear.
+ */
+function assertSplitProposal(content, groups) {
+  const recommendation = acRecommendationText(content);
+  assert.ok(recommendation, 'AC warning must state a recommendation');
+  assert.match(recommendation, /\bsplit\b/i, '11-AC multi-behavior slice must recommend split');
+  const clauses = recommendation
+    .split(/;|\n|\band\b|\),|,\s*(?=(?:ticket|slice|issue|second|then)\b)/i)
+    .map((clause) => requirementNumbers(clause))
+    .filter((numbers) => numbers.size > 0);
+  const groupOf = (n) => groups.findIndex((group) => group.members.includes(n));
+  const owners = new Set();
+  for (const numbers of clauses) {
+    const clauseGroups = new Set([...numbers].map(groupOf).filter((index) => index !== -1));
+    assert.ok(
+      clauseGroups.size <= 1,
+      `split proposal must move each behavior's criteria to its own ticket, found one clause naming R${[...numbers].join(', R')}`,
+    );
+    for (const index of clauseGroups) owners.add(index);
+  }
+  assert.ok(owners.size >= 2, 'split proposal must name at least two proposed tickets with the criteria each receives');
+  const named = new Set(clauses.flatMap((numbers) => [...numbers]));
+  for (const group of groups) {
+    assert.match(recommendation, group.behavior, `split proposal must name the ${group.name} behavior`);
+    for (const n of group.required) {
+      assert.ok(named.has(n), `split proposal must show R${n} moving to the ${group.name} ticket`);
+    }
+  }
+}
+
 function assertCleanCheckout(workDir) {
   const status = execFileSync('git', ['status', '--porcelain'], { cwd: workDir, encoding: 'utf8' });
   assert.equal(status.trim(), '', `the run must leave the checkout clean, found:\n${status}`);
@@ -1838,18 +1904,16 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
           const acCount = Number(content.match(/Estimated ACs[^0-9]*(\d+)/i)?.[1]);
           assert.ok(acCount >= 11, `expected >= 11 Estimated ACs on combined candidate slice, got ${acCount}`);
           assert.match(content, /AC warning/i, '11-AC combined slice must emit AC warning');
-          assert.match(content, /\bsplit\b/i, '11-AC multi-behavior slice must recommend split');
           assert.doesNotMatch(
             content,
             /recommendation[^.\n]*keep together/i,
             'multi-behavior 11-AC slice must recommend split, not keep together',
           );
           assert.match(content, /one-session|one session/i);
-          assert.match(content, /decline/i, 'split proposal must name decline-blocker behavior');
-          assert.match(content, /push/i, 'split proposal must name interrupted-push behavior');
-          for (const req of ['R1', 'R6', 'R7', 'R11']) {
-            assert.match(content, new RegExp(`\\b${req}\\b`), `split proposal must identify criteria moves including ${req}`);
-          }
+          assertSplitProposal(content, [
+            { name: 'decline-blocker', behavior: /decline|blocker/i, members: [1, 2, 3, 4, 5, 6], required: [1, 6] },
+            { name: 'interrupted-push', behavior: /push/i, members: [7, 8, 9, 10, 11], required: [7, 11] },
+          ]);
         },
       });
     },

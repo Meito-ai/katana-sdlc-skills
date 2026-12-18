@@ -584,6 +584,47 @@ describe('MEI-284: offline positive and negative grader tests for new atomic ski
         'utf8',
       );
       assert.throws(() => scenario.verify({ reply: `done: ${ws.context.outputPath}`, context: ws.context }), /split/i);
+
+      // F20 regression: the Covers line lists R1-R11, so the grader reads only the recommendation.
+      const withRecommendation = (recommendation) => validSplit.replace(
+        /recommendation: split into Ticket A[^\n]*/,
+        `recommendation: ${recommendation}`,
+      );
+      const verifyWith = (text) => {
+        writeFileSync(ws.context.outputPath, text, 'utf8');
+        return () => scenario.verify({ reply: `done: ${ws.context.outputPath}`, context: ws.context });
+      };
+
+      // Negative: a bare split recommendation naming no tickets and moving no criteria fails
+      assert.throws(
+        verifyWith(withRecommendation('split this into smaller tickets because it is large.')),
+        /two proposed tickets|R1 moving/i,
+      );
+      // Negative: one proposal clause holding both behaviors' criteria is not a split
+      assert.throws(
+        verifyWith(withRecommendation('split R1-R11 into two tickets for decline blockers or push recovery.')),
+        /its own ticket/i,
+      );
+      // Negative: only one behavior's criteria moved
+      assert.throws(
+        verifyWith(withRecommendation('split out Ticket A (decline blockers: R1-R6) because it is large.')),
+        /two proposed tickets/i,
+      );
+
+      // Positive: a split proposal listed as sub-bullets under the warning passes
+      const bulleted = [
+        'Sizing: granularity=balanced, max-new=none, proposed=1 new (0 existing unchanged)',
+        '',
+        '1. **Title**: Decline blockers and interrupted push recovery',
+        '   - **Blocked by**: none',
+        '   - **Covers**: R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11',
+        '   - **Estimated ACs**: 11',
+        '   - **AC warning**: 11 ACs; behaviours: decline blockers, push recovery; one-session verifiable: no; recommendation: split',
+        '     - New ticket "Show decline blockers": R1, R2, R3, R4, R5, R6',
+        '     - New ticket "Recover an interrupted push": R7, R8, R9, R10, R11',
+        '   - **Seams**: test/decline-blockers.spec.js, test/push-recovery.spec.js',
+      ].join('\n');
+      assert.doesNotThrow(verifyWith(bulleted));
     });
 
     withScenarioWorkspace('outcome-framing/product-activity-to-outcome', (scenario, ws) => {
