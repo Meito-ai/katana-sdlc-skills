@@ -224,6 +224,29 @@ describe('MEI-336: state-rules.mjs check', () => {
     assert.match(check(dir, summary(first, e2e), first, ['--checks', path]).out.reasons.join('\n'), /S1: no passing evidence row for orders\/restart-keeps-problems/);
   });
 
+  test('headings are read as Markdown reads them: up to three leading spaces and closing hashes', () => {
+    const { dir, first } = repo(ORDERS);
+    // An indented heading is still a heading: its rule stands alone and is checked, never merged into S1.
+    for (const indent of [' ', '  ', '   ']) {
+      const body = [rule('S1'), `${indent}${rule('S2', { Test: '`test/gone.test.js` › `S2 restart keeps holds`' })}`].join('\n');
+      const { code, out } = check(dir, summary(first, body), first);
+      assert.equal(code, 3, `indent ${indent.length}: ${JSON.stringify(out)}`);
+      assert.deepEqual(out.rules.map(({ id, status }) => [id, status]), [['S1', 'current'], ['S2', 'invalid']], `indent ${indent.length}`);
+      assert.match(out.reasons.join('\n'), /S2: test file test\/gone.test.js is missing/);
+      const dashed = check(dir, summary(first, [rule('S1'), `${indent}${rule('S2').replace('### S2 ·', '### S2 —')}`].join('\n')), first);
+      assert.match(dashed.out.reasons.join('\n'), /malformed rule heading "### S2 — Every unresolved problem stays visible"/, `indent ${indent.length}`);
+    }
+    const section = summary(first, rule('S1')).replace('## State rules', '  ## State rules');
+    assert.deepEqual(check(dir, section, first).out.rules.map(({ id }) => id), ['S1'], 'an indented section heading is the section');
+    const closed = check(dir, summary(first, rule('S1').replace(' · Every unresolved problem stays visible', ' · Every unresolved problem stays visible ###')), first);
+    assert.equal(closed.code, 0, JSON.stringify(closed.out));
+    assert.equal(parseStateRules(summary(first, rule('S1').replace('visible', 'visible ##'))).rules[0].title, 'Every unresolved problem stays visible');
+    // Four spaces make an indented code block: body text, not a heading, so S2 is not a rule.
+    const code = parseStateRules(summary(first, [rule('S1'), `    ${rule('S2')}`].join('\n')));
+    assert.deepEqual(code.rules.map(({ id }) => id), ['S1']);
+    assert.deepEqual(code.malformed, []);
+  });
+
   test('a criterion with its parent requirements is a known source', () => {
     const { dir, first } = repo(ORDERS);
     const { code, out } = check(dir, summary(first, [rule('S1', { Source: 'AC1 (R10)' }), rule('S2', { Source: 'AC2 (R5, R6); design: retries' })].join('\n')), first);

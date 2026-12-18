@@ -14,12 +14,25 @@ const SOURCE = /^(?:(?:AC|R|F)\d+(?:\s*\(\s*R\d+(?:\s*,\s*R\d+)*\s*\))?|(?:desig
 const TEST_REF = /`([^`]+)`\s*(?:›|>)\s*`([^`]+)`/;
 
 /**
+ * Reads lines as Markdown does: up to three leading spaces carry no meaning, and an ATX heading
+ * loses its closing hashes. Four or more spaces make body text, left as it is.
+ */
+function asMarkdown(markdown) {
+  return markdown.replaceAll('\r\n', '\n').split('\n').map((line) => {
+    if (/^ {4}/.test(line)) return line;
+    const text = line.replace(/^ {1,3}/, '');
+    const heading = /^(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/.exec(text);
+    return heading ? (heading[2] ? `${heading[1]} ${heading[2]}` : heading[1]) : text;
+  }).join('\n');
+}
+
+/**
  * Parses a report's state-rule summary: the header `Commit:` (before the first `## `), the
  * `## State rules` section, its `none: <reason>` line and each `### S<n> · <rule>` block's fields.
  * Any other `###` line is kept as malformed, and the fields under it belong to no rule.
  */
 export function parseStateRules(markdown) {
-  const text = markdown.replaceAll('\r\n', '\n');
+  const text = asMarkdown(markdown);
   const [header, ...sections] = text.split(/^## /m);
   const commit = /^Commit:[ \t]*(\S+)/m.exec(header)?.[1] ?? null;
   const section = sections.find((part) => /^State rules[ \t]*\n/.test(part));
@@ -120,6 +133,7 @@ export function checkStateRules({ summary, commit, checkout = '.', checks = null
 
   let evidence = null;
   if (checks !== null) {
+    checks = asMarkdown(checks);
     const stamped = /^Commit:[ \t]*(\S+)/m.exec(checks)?.[1];
     if (stamped?.toLowerCase() !== commit.toLowerCase()) reasons.push(`checks report ran on ${stamped ?? 'no commit'}, pinned commit is ${commit}`);
     else evidence = evidenceRows(checks);
@@ -194,7 +208,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       summary: readFileSync(summaryPath === '-' ? 0 : summaryPath, 'utf8'),
       commit,
       checkout,
-      checks: options.checks ? readFileSync(options.checks, 'utf8').replaceAll('\r\n', '\n') : null,
+      checks: options.checks ? readFileSync(options.checks, 'utf8') : null,
     });
     console.log(JSON.stringify(result));
     if (!result.valid) process.exitCode = 3;
