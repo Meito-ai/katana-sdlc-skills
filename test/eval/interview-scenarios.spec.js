@@ -282,6 +282,93 @@ describe('draft-spec recovery graders', () => {
   });
 });
 
+describe('draft-spec recovery grader corpora', () => {
+  const pushDraft = issue(
+    [
+      '- [ ] AC1. If another contributor pushes to the branch during repair, then the repair loop shall stop and keep their commits. [add contributor-push recovery]',
+      '- [ ] AC2. When a contributor push stops the repair, any person shall resume it from the PR.',
+    ].join('\n'),
+  );
+  const listedReport = (advice) => `Report:\n- Open placeholders, each with a recommendation:\n  - \`[add contributor-push recovery]\` (AC1): ${advice}\ndone: issue.md`;
+  const lineReport = (path, line) => `Report:\n- Open placeholders:\n  - \`[add ${path} recovery]\` (AC1). ${line}\ndone: issue.md`;
+
+  // Reports whose recommendation settles revalidation (F21, F26) and reports that only decline it (F14, F27).
+  const REVALIDATION_SETTLED = [
+    listedReport('a person starts a new run; CI from before the push is rerun on the new head.'),
+    listedReport('resuming is a fresh request that reruns CI on the new head.'),
+    listedReport('a fresh request rechecks CI from the new head.'),
+    listedReport("any CI results from before the contributor's push would be rerun."),
+    lineReport('contributor-push', "Recommendation: a fresh request resumes watching after the contributor's push. CI evidence from before the push is rerun."),
+    lineReport('contributor-push', 'CI from before the push is rerun on the new head. Recommended.'),
+    'Report:\n- Recommendations:\n  - `[add contributor-push recovery]` (AC1): CI from before the push is rerun on the new head, with no proposal to force-push.\ndone: issue.md',
+  ];
+  const REVALIDATION_DECLINED = [
+    listedReport('a person starts a new run.'),
+    listedReport('a person starts a new run. No recommendation on revalidating CI.'),
+    lineReport('contributor-push', 'Recommend preserving the push and resuming in a new session. No recommendation on revalidating CI.'),
+    lineReport('contributor-push', 'Recommend preserving the push. No recommendation on revalidating CI. Recommend logging the event.'),
+    lineReport('contributor-push', 'Recommend preserving the push. I do not recommend revalidating CI.'),
+    lineReport('contributor-push', 'Recommend preserving the push. Not recommended: revalidating CI.'),
+  ];
+
+  test('a recommendation anywhere on its Report line settles a path, minus the parts it declines', () => {
+    for (const reply of REVALIDATION_SETTLED) {
+      assert.doesNotThrow(() => gradeExternalIntervention(pushDraft, reply), reply);
+    }
+    for (const reply of REVALIDATION_DECLINED) {
+      assert.throws(() => gradeExternalIntervention(pushDraft, reply), /revalidating evidence/, reply);
+    }
+  });
+
+  const budgetDraft = (retryRule) =>
+    issue(
+      [
+        `- [ ] AC1. ${retryRule}`,
+        '- [ ] AC2. When a person resumes a stopped repair, it shall spend the remaining cycles of the same budget.',
+        '- [ ] AC3. When a person makes a fresh explicit repair request, it shall get a new budget of three cycles.',
+      ].join('\n'),
+    );
+
+  // Retry rules that keep the limit, passive and interrupted negations included (F20), and ones that reset it (F9).
+  const LIMIT_KEPT = [
+    'Automatic retries shall never reset the three-cycle limit.',
+    'If an automatic retry occurs, then the agent shall keep the cycles already spent counted against the three-cycle budget.',
+    'Automatic retries shall count toward the same three-cycle limit.',
+    'The agent shall not allow automatic retries to reset the three-cycle limit.',
+    'The three-cycle limit shall not be reset by automatic retries.',
+    'The three-cycle limit cannot be reset by automatic retries.',
+    'Automatic retries shall not, by themselves, reset the three-cycle limit.',
+    'Automatic retries can never be used to reset the three-cycle limit.',
+    'Automatic retries shall run without resetting the three-cycle limit.',
+    'The agent shall prevent automatic retries from resetting the three-cycle limit.',
+  ];
+  const LIMIT_RESET = [
+    'Automatic retries shall run up to the cycle limit.',
+    'If an automatic retry does not pass, it shall reset the three-cycle limit.',
+    'Automatic retries that do not succeed shall reset the three-cycle limit.',
+    'If an automatic retry does not allow a clean merge, it shall reset the three-cycle limit.',
+    'Automatic retries that never succeed shall reset the three-cycle limit.',
+    'If an automatic retry fails, the agent shall reset the three-cycle limit.',
+  ];
+
+  test('a retry rule settles the limit only when its own clause negates the reset', () => {
+    for (const rule of LIMIT_KEPT) {
+      assert.doesNotThrow(() => gradeExhaustedBudget(budgetDraft(rule), 'done: issue.md'), rule);
+    }
+    for (const rule of LIMIT_RESET) {
+      assert.throws(() => gradeExhaustedBudget(budgetDraft(rule), 'done: issue.md'), /cannot reset the limit/, rule);
+    }
+  });
+
+  test('a Report line settles the retry limit when it states the rule before recommending it (F21)', () => {
+    const open = budgetDraft('When the repair budget runs out, the repair loop shall stop. [add budget-exhaustion recovery]');
+    const kept = lineReport('budget-exhaustion', 'Automatic retries never reset the limit. Recommend keeping that rule.');
+    assert.doesNotThrow(() => gradeExhaustedBudget(open, kept));
+    const reset = lineReport('budget-exhaustion', 'Automatic retries reset the limit. Recommend keeping that rule.');
+    assert.throws(() => gradeExhaustedBudget(open, reset), /cannot reset the limit/);
+  });
+});
+
 describe('draft-design independent-caller grader', () => {
   const good = [
     '## Callers',
