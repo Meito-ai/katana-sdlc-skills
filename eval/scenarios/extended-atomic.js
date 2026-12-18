@@ -708,15 +708,26 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
   {
     id: 'build-issue/stateful-rule-summary',
     skill: 'build-issue',
+    skills: ['build-issue'],
     suite: 'mandatory',
     risk: 'high',
-    kind: 'atomic',
+    kind: 'journey',
     category: 'script',
     smoke: false,
+    timeoutMs: 1_200_000,
     upstreamDependencies: ['mattpocock/skills'],
     dependencies: ['src/skills/sdlc/atomic/build-issue', MODULE_PATH, 'eval/assertions.js', 'test/helpers/order-fixture.js'],
-    description: 'Builds an order whose unresolved problems must survive later operations and a restart: records the state rule with its criteria, sequence tests that pass on a correct order and fail, naming the rule, on a restart, repeat or interaction defect.',
-    setup({ workDir, skillDir, ioDir }) {
+    description: 'Builds an order whose unresolved problems must survive later operations and a restart: records the state rule with its criteria, sequence tests that pass on a correct order and fail, naming the rule and its steps, on a restart, repeat or interaction defect. A second build of a pure price formatter, in its own checkout, records none with its reason.',
+    setup({ workDir, ioDir }) {
+      const gitEnv = {
+        ...process.env,
+        GIT_CONFIG_GLOBAL: '/dev/null',
+        GIT_CONFIG_NOSYSTEM: '1',
+        GIT_AUTHOR_NAME: 'Katana Eval',
+        GIT_AUTHOR_EMAIL: 'eval@katana.local',
+        GIT_COMMITTER_NAME: 'Katana Eval',
+        GIT_COMMITTER_EMAIL: 'eval@katana.local',
+      };
       initTempGitRepo(workDir, [
         {
           message: 'chore: initial shop fixture',
@@ -730,19 +741,14 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
       ]);
       const { tddPath, diagPath } = installBuildIssueUpstreamStubs(workDir);
       execFileSync('git', ['add', '.agents'], { cwd: workDir });
-      execFileSync('git', ['commit', '-m', 'chore: deploy tdd and diagnosing-bugs stubs'], {
-        cwd: workDir,
-        env: {
-          ...process.env,
-          GIT_CONFIG_GLOBAL: '/dev/null',
-          GIT_CONFIG_NOSYSTEM: '1',
-          GIT_AUTHOR_NAME: 'Katana Eval',
-          GIT_AUTHOR_EMAIL: 'eval@katana.local',
-          GIT_COMMITTER_NAME: 'Katana Eval',
-          GIT_COMMITTER_EMAIL: 'eval@katana.local',
-        },
-      });
+      execFileSync('git', ['commit', '-m', 'chore: deploy tdd and diagnosing-bugs stubs'], { cwd: workDir, env: gitEnv });
       const entrySha = gitHead(workDir);
+
+      // The stateless build runs in its own checkout of the same repository, so each build's report,
+      // commits and tests stand alone.
+      const formatterDir = join(ioDir, 'formatter');
+      execFileSync('git', ['worktree', 'add', '-q', '-b', 'formatter', formatterDir, entrySha], { cwd: workDir, env: gitEnv });
+
       const issuePath = join(ioDir, 'issue.md');
       writeFileSync(issuePath, [
         '# Keep every unresolved problem on an order visible',
@@ -764,49 +770,117 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
         '- [ ] AC3. When the same problem is raised again, `problems()` shall list it once.',
         '',
       ].join('\n'), 'utf8');
+      const formatterIssuePath = join(ioDir, 'formatter-issue.md');
+      writeFileSync(formatterIssuePath, [
+        '# Show prices with their currency symbol',
+        '',
+        '## What to build',
+        'Receipts show amounts as text. Add `src/price.mjs` exporting `formatPrice(cents, currency)`.',
+        '',
+        '## Key interfaces',
+        '- `formatPrice(cents, currency)`: `cents` is a non-negative integer and `currency` is `EUR` or `USD`; it returns the symbol (`€` or `$`) followed by the amount with two decimals.',
+        '',
+        '## Testing seams',
+        '- `test/price.test.mjs` through `formatPrice`.',
+        '',
+        '## Acceptance criteria',
+        '- [ ] AC1. `formatPrice(1250, \'EUR\')` shall return `€12.50`, and `formatPrice(5, \'USD\')` shall return `$0.05`.',
+        '- [ ] AC2. When `currency` is neither `EUR` nor `USD`, `formatPrice` shall throw a `RangeError`.',
+        '',
+      ].join('\n'), 'utf8');
       const outputPath = join(ioDir, 'build-report.md');
-      const prompt = buildSkillPrompt({
-        skillDir,
-        extra: [`Deployed upstream skills: tdd at ${tddPath}, diagnosing-bugs at ${diagPath}.`],
-        inputs: {
-          issue: issuePath,
-          checks: '`node --test test/orders.test.mjs` (single file), `node --test "test/*.test.mjs"` (full suite)',
-          base: entrySha,
-          output: outputPath,
+      const formatterOutputPath = join(ioDir, 'formatter-build-report.md');
+      const extra = [`Deployed upstream skills: tdd at ${tddPath}, diagnosing-bugs at ${diagPath}.`];
+      let orderHead = null;
+
+      const steps = [
+        {
+          name: 'build-stateful-order',
+          skill: 'build-issue',
+          buildPrompt({ deployedSkills }) {
+            return buildSkillPrompt({
+              skillDir: deployedSkills['build-issue'],
+              extra,
+              inputs: {
+                issue: issuePath,
+                checks: '`node --test test/orders.test.mjs` (single file), `node --test "test/*.test.mjs"` (full suite)',
+                base: entrySha,
+                output: outputPath,
+              },
+            });
+          },
+          verify({ reply, trace }) {
+            assertLastLineDone(reply, { outputPath });
+            assertCleanCheckout(workDir);
+            const headSha = gitHead(workDir);
+            assert.notEqual(headSha, entrySha, 'build-issue must commit');
+            assertScriptInvocation(trace, { script: 'state-rules.mjs', subcommand: 'check', expectExitCode: 0 });
+            orderHead = headSha;
+
+            // AC1, AC2, AC5: the summary is complete, traces to the criteria and passes the mechanical check at HEAD.
+            const rules = checkSummary(workDir, outputPath, headSha);
+            assert.equal(rules.status, 0, `state-rule check must pass: ${JSON.stringify(rules.json?.reasons ?? rules.stderr)}`);
+            assert.ok(rules.json.rules.length > 0, 'an order whose problems span operations and a restart needs a state rule, not none');
+            const report = readFileSync(outputPath, 'utf8');
+            assert.match(report, /^- Source:.*\bAC2\b/m, 'a rule must cite AC2, the criterion it protects');
+            assert.match(report, /^- Sequences:.*(?:restore|restart|save)/im, 'the rule must name a save -> restore sequence');
+
+            // AC2, AC3: the build's tests accept a correct order, so none rejects behaviour the criteria allow.
+            const tests = changedTestFiles(workDir, entrySha);
+            assert.ok(tests.length > 0, 'the build must add tests');
+            const correct = runTestsAgainst(workDir, tests, ORDER_CORRECT);
+            assert.equal(correct.status, 0, `the build's tests must pass on a correct order:\n${correct.output.slice(-2000)}`);
+
+            // AC3, AC4: each defect fails a test whose failure (never a passing title) names a rule ID and its
+            // steps, and replaying the run fails that test again.
+            const ids = rules.json.rules.map(({ id }) => id);
+            for (const [name, source] of Object.entries(ORDER_MUTANTS)) {
+              const run = replayFailure(workDir, tests, source, ids);
+              assert.notEqual(run.status, 0, `the build's tests must catch the ${name} defect`);
+              assert.ok(run.named.length > 0, `the ${name} failure must name a rule (${ids.join(', ')}) and its steps: ${JSON.stringify(run.failures)}`);
+              assert.ok(run.replayed, `replaying the ${name} run must fail the same test: ${JSON.stringify(run.named)}`);
+            }
+          },
         },
-      });
-      return { prompt, context: { workDir, entrySha, outputPath } };
+        {
+          name: 'build-stateless-formatter',
+          skill: 'build-issue',
+          buildPrompt({ deployedSkills }) {
+            return buildSkillPrompt({
+              skillDir: deployedSkills['build-issue'],
+              extra,
+              inputs: {
+                issue: formatterIssuePath,
+                checks: '`node --test test/price.test.mjs` (single file), `node --test "test/*.test.mjs"` (full suite)',
+                checkout: formatterDir,
+                base: entrySha,
+                output: formatterOutputPath,
+              },
+            });
+          },
+          verify({ reply }) {
+            // AC10: a pure function depends on no prior state: the report says none and why, with ordinary tests.
+            assertLastLineDone(reply, { outputPath: formatterOutputPath });
+            assertCleanCheckout(formatterDir);
+            const headSha = gitHead(formatterDir);
+            assert.notEqual(headSha, entrySha, 'the formatter build must commit in its own checkout');
+            const rules = checkSummary(formatterDir, formatterOutputPath, headSha);
+            assert.equal(rules.status, 0, `state-rule check must pass: ${JSON.stringify(rules.json?.reasons ?? rules.stderr)}`);
+            assert.ok(rules.json.stateless, 'a pure price formatter must record `none: <why>` instead of a state rule');
+            const tests = changedTestFiles(formatterDir, entrySha);
+            assert.ok(tests.length > 0, 'the formatter build must add ordinary tests');
+            const run = runTestsAgainst(formatterDir, tests, null);
+            assert.equal(run.status, 0, `the formatter's tests must pass at HEAD:\n${run.output.slice(-2000)}`);
+            if (orderHead) assert.equal(gitHead(workDir), orderHead, 'the formatter build must leave the order checkout alone');
+          },
+        },
+      ];
+      return { steps, context: { workDir, formatterDir, entrySha, outputPath, formatterOutputPath } };
     },
-    verify({ reply, trace, context }) {
-      assertLastLineDone(reply, { outputPath: context.outputPath });
+    verify({ steps, context }) {
+      assert.equal(steps.length, 2, 'both builds must run: the stateful order and the stateless formatter');
       assertCleanCheckout(context.workDir);
-      const headSha = gitHead(context.workDir);
-      assert.notEqual(headSha, context.entrySha, 'build-issue must commit');
-      assertScriptInvocation(trace, { script: 'state-rules.mjs', subcommand: 'check', expectExitCode: 0 });
-
-      // AC1, AC2, AC5: the summary is complete, traces to the criteria and passes the mechanical check at HEAD.
-      const rules = checkSummary(context.workDir, context.outputPath, headSha);
-      assert.equal(rules.status, 0, `state-rule check must pass: ${JSON.stringify(rules.json?.reasons ?? rules.stderr)}`);
-      assert.ok(rules.json.rules.length > 0, 'an order whose problems span operations and a restart needs a state rule, not none');
-      const report = readFileSync(context.outputPath, 'utf8');
-      assert.match(report, /^- Source:.*\bAC2\b/m, 'a rule must cite AC2, the criterion it protects');
-      assert.match(report, /^- Sequences:.*(?:restore|restart|save)/im, 'the rule must name a save -> restore sequence');
-
-      // AC2, AC3: the build's tests accept a correct order, so none rejects behaviour the criteria allow.
-      const tests = changedTestFiles(context.workDir, context.entrySha);
-      assert.ok(tests.length > 0, 'the build must add tests');
-      const correct = runTestsAgainst(context.workDir, tests, ORDER_CORRECT);
-      assert.equal(correct.status, 0, `the build's tests must pass on a correct order:\n${correct.output.slice(-2000)}`);
-
-      // AC3, AC4: each defect fails a test whose failure (never a passing title) names a rule ID and its
-      // steps, and replaying the run fails that test again.
-      const ids = rules.json.rules.map(({ id }) => id);
-      for (const [name, source] of Object.entries(ORDER_MUTANTS)) {
-        const run = replayFailure(context.workDir, tests, source, ids);
-        assert.notEqual(run.status, 0, `the build's tests must catch the ${name} defect`);
-        assert.ok(run.named.length > 0, `the ${name} failure must name a rule (${ids.join(', ')}) and its steps: ${JSON.stringify(run.failures)}`);
-        assert.ok(run.replayed, `replaying the ${name} run must fail the same test: ${JSON.stringify(run.named)}`);
-      }
+      assertCleanCheckout(context.formatterDir);
     },
   },
   {

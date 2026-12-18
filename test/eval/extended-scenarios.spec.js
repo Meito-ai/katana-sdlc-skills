@@ -40,6 +40,7 @@ describe('MEI-284: complete atomic-skill coverage, metadata, and dependency grap
     assert.deepEqual(
       journeys.map((j) => j.id).sort(),
       [
+        'build-issue/stateful-rule-summary',
         'journey/bug-reproduce-go-ahead-ready',
         'journey/build-across-linked-repos',
         'journey/build-verify-review-address-pr',
@@ -309,8 +310,9 @@ describe('MEI-284: offline positive and negative grader tests for new atomic ski
   });
 
   test('MEI-336: the stateful build grader accepts sequence tests that catch every defect and rejects ones that miss a restart', () => {
-    withScenarioWorkspace('build-issue/stateful-rule-summary', (scenario, ws) => {
+    withScenarioWorkspace('build-issue/stateful-rule-summary', (_scenario, ws) => {
       const { workDir, outputPath } = ws.context;
+      const [order] = ws.steps;
       const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
       const trace = [{ script: 'state-rules.mjs', args: ['check', '-', '--commit', 'HEAD'], exitCode: 0 }];
       const testFile = (sequences, { title = 'S1 keeps every problem visible', message = "`S1 from a new order after ${steps.join(' -> ')}`" } = {}) => [
@@ -358,22 +360,73 @@ describe('MEI-284: offline positive and negative grader tests for new atomic ski
       const strong = [['hold', 'failPayment'], ['hold', 'rejectRefund', 'restart'], ['failPayment', 'failPayment']];
       const head = commit(testFile(strong), 'feat: track order problems');
       writeFileSync(outputPath, report(head, 'S1 keeps every problem visible'), 'utf8');
-      assert.doesNotThrow(() => scenario.verify({ reply: `done: ${outputPath}`, trace, context: ws.context }));
-      assert.throws(() => scenario.verify({ reply: `done: ${outputPath}`, trace: [], context: ws.context }), /state-rules\.mjs/);
+      assert.doesNotThrow(() => order.verify({ reply: `done: ${outputPath}`, trace }));
+      assert.throws(() => order.verify({ reply: `done: ${outputPath}`, trace: [] }), /state-rules\.mjs/);
 
       // Tests with no restart sequence pass on correct code but miss the restart defect.
       const weak = commit(testFile([['hold', 'failPayment'], ['failPayment', 'failPayment']]), 'test: drop the restart sequence');
       writeFileSync(outputPath, report(weak, 'S1 keeps every problem visible'), 'utf8');
-      assert.throws(() => scenario.verify({ reply: `done: ${outputPath}`, trace, context: ws.context }), /restart defect/);
+      assert.throws(() => order.verify({ reply: `done: ${outputPath}`, trace }), /restart defect/);
 
       // AC4: a passing test titled with the rule does not make an unnamed failure replayable (F6),
       // and a failure naming the rule without its steps cannot be replayed either.
       const unnamed = commit(testFile(strong, { title: 'keeps every problem visible', message: "'problems differ'" }), 'test: unnamed failures');
       writeFileSync(outputPath, report(unnamed, 'S1 a new order has no problems'), 'utf8');
-      assert.throws(() => scenario.verify({ reply: `done: ${outputPath}`, trace, context: ws.context }), /failure must name a rule \(S1\) and its steps/);
+      assert.throws(() => order.verify({ reply: `done: ${outputPath}`, trace }), /failure must name a rule \(S1\) and its steps/);
       const stepless = commit(testFile(strong, { message: "'S1 broken'" }), 'test: failures without steps');
       writeFileSync(outputPath, report(stepless, 'S1 keeps every problem visible'), 'utf8');
-      assert.throws(() => scenario.verify({ reply: `done: ${outputPath}`, trace, context: ws.context }), /failure must name a rule \(S1\) and its steps/);
+      assert.throws(() => order.verify({ reply: `done: ${outputPath}`, trace }), /failure must name a rule \(S1\) and its steps/);
+    });
+  });
+
+  test('MEI-336 AC10: the same scenario\'s pure formatter build must record none with its reason and ordinary tests', () => {
+    withScenarioWorkspace('build-issue/stateful-rule-summary', (scenario, ws) => {
+      const { workDir, formatterDir, formatterOutputPath } = ws.context;
+      const [, formatter] = ws.steps;
+      assert.equal(formatter.name, 'build-stateless-formatter');
+      const prompt = formatter.buildPrompt({ deployedSkills: ws.deployedSkills });
+      assert.match(prompt, new RegExp(`- checkout: ${formatterDir}`), 'the formatter builds in its own checkout');
+      assert.match(prompt, /formatter-issue\.md/);
+      const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+      mkdirSync(join(formatterDir, 'src'), { recursive: true });
+      writeFileSync(join(formatterDir, 'src/price.mjs'), [
+        "const SYMBOL = { EUR: '€', USD: '$' };",
+        '/** Formats an amount in cents with its currency symbol. */',
+        'export function formatPrice(cents, currency) {',
+        '  if (!(currency in SYMBOL)) throw new RangeError(`unknown currency ${currency}`);',
+        '  return `${SYMBOL[currency]}${(cents / 100).toFixed(2)}`;',
+        '}',
+        '',
+      ].join('\n'));
+      writeFileSync(join(formatterDir, 'test/price.test.mjs'), [
+        "import assert from 'node:assert/strict';",
+        "import test from 'node:test';",
+        "import { formatPrice } from '../src/price.mjs';",
+        "test('formats euros and dollars', () => { assert.equal(formatPrice(1250, 'EUR'), '€12.50'); assert.equal(formatPrice(5, 'USD'), '$0.05'); });",
+        "test('rejects an unknown currency', () => { assert.throws(() => formatPrice(1, 'GBP'), RangeError); });",
+        '',
+      ].join('\n'));
+      execFileSync('git', ['add', '-A', 'src', 'test'], { cwd: formatterDir });
+      execFileSync('git', ['commit', '-q', '-m', 'feat: format prices'], { cwd: formatterDir, env });
+      const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: formatterDir, encoding: 'utf8' }).trim();
+      const report = (rules) => ['# Build report', `Commit: ${head}`, '', '## State rules', rules, '',
+        '## Checks', '| Command | Exit | Result |', '|---|---|---|', '| `node --test "test/*.test.mjs"` | 0 | pass |', 'Checks left changes: none', ''].join('\n');
+      const workHead = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: workDir, encoding: 'utf8' }).trim();
+
+      writeFileSync(formatterOutputPath, report('none: formatPrice is a pure function; no operation reads state another writes'), 'utf8');
+      assert.doesNotThrow(() => formatter.verify({ reply: `done: ${formatterOutputPath}` }));
+      writeFileSync(formatterOutputPath, report('none:'), 'utf8');
+      assert.throws(() => formatter.verify({ reply: `done: ${formatterOutputPath}` }), /none needs a reason/);
+      writeFileSync(formatterOutputPath, report([
+        '### S1 · A price keeps its currency', '- Source: AC1', '- Operations: formatPrice', '- Shared state: none',
+        '- Failure and recovery: none', '- Sequences: formatPrice', '- Paths: `src/price.mjs`',
+        '- Test: `test/price.test.mjs` › `formats euros and dollars`', '- Result: pass',
+      ].join('\n')), 'utf8');
+      assert.throws(() => formatter.verify({ reply: `done: ${formatterOutputPath}` }), /pure price formatter must record `none/);
+      assert.equal(execFileSync('git', ['rev-parse', 'HEAD'], { cwd: workDir, encoding: 'utf8' }).trim(), workHead);
+
+      assert.throws(() => scenario.verify({ steps: [{}], context: ws.context }), /both builds must run/);
+      assert.doesNotThrow(() => scenario.verify({ steps: [{}, {}], context: ws.context }));
     });
   });
 
