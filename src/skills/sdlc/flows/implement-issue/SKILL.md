@@ -8,7 +8,7 @@ metadata:
 
 # Implement issue
 
-Take a fetched or pasted issue to an open PR, using its test seams and criteria. This flow owns tracker
+Take an issue to an open PR, using its test seams and criteria. This flow owns tracker
 I/O, branch setup, gates and fix rounds. Atomic skills execute the steps.
 
 ## Requirements
@@ -29,7 +29,8 @@ missing skills and name them with `/setup-katana-skills`.
 Pass issue, PRD, criteria, blockers, design and `decisions` inline (`<question> -> <answer> (<who answered>)`).
 Use the [run folder](#run-folder) for durable ports. Shared values when present: `base`, `checks` (`Checks:`),
 `verification-map` (`Verification:`), `adrs` (accepted + branch-proposed for review/address), `standards`
-(`AGENTS.md`/`CLAUDE.md` + DoD), `label-map`, `knowledge-base`, `tool` (`Formal model:`), `workspace`.
+(`AGENTS.md`/`CLAUDE.md` + DoD), `label-map`, `knowledge-base`, `tool` (`Formal model:`), `workspace`,
+`state-rules` (newest `<run>/state-rules-<n>.md` or `<run>/build-<n>.md`).
 Capture stage timing from the first build onward per [round measurements](fix-rounds.md#round-measurements).
 Default routing: `done` advances; `blocked: <reason>` stops. Apart from `blocked` and missing skills,
 stop only at [the design gate](design-gate.md) per [interview.md](interview.md); invoking this flow authorizes push and PR.
@@ -104,7 +105,7 @@ Report failures, conflicts, uncertainty or unexpected changes and continue.
 
 Pass `approved-adrs` per [adrs.md](adrs.md) when the repo keeps ADRs. Run `build-issue` with inline `issue`,
 `checks`, `prd`, `design` (if approved), `adrs`, `adr-conventions` (if kept), `knowledge-base` (if present),
-`verification-map` (when configured), `base`, `decisions` and `output=<run>/build-0.md`:
+`verification-map` (when configured), `base`, `decisions`, `state-rules` and `output=<run>/build-0.md`:
 
 - `decision needed`: decide it as the implementer by the nearest settled rule (criterion, ADR, standard or
   approved design), append `<question> -> <choice>, per <rule> (implementer)` to `decisions` and rerun. No
@@ -119,8 +120,9 @@ verification 0 and fix cycles 1–3. Run `check-change` with `base`, `checks-rep
 when available, `output=<run>/checks-<n>.md` and, with `E2E:` configured, `criteria` and
 `evidence=<run>/build-evidence-<n>/`: the scenarios the change adds or edits and those of changed
 skills run before review; regression-only scenarios wait for the epic-end run or the user's request.
-Hand off only when `node <skill-dir>/scripts/rounds.mjs ready <run>/checks-<n>.md --commit <sha>`
-exits 0; its `reasons` return to step 6. A `fail` row reruns step 6 with `verification` set to that
+Hand off only when `node <skill-dir>/scripts/rounds.mjs ready <run>/checks-<n>.md --commit <sha>` exits 0,
+as does `node <build-issue dir>/scripts/state-rules.mjs check <state-rules> --commit <sha>`;
+their `reasons` return to step 6. A `fail` row reruns step 6 with `verification` set to that
 report, per [eval failures](fix-rounds.md#eval-failures); a budget block is a `gap` row naming the
 plan's estimate and never withholds it. Show clean HEAD SHA and checks before dispatch. Reuse if HEAD stayed put.
 
@@ -137,7 +139,7 @@ until one resumes from the pinned reports.
    `verification-map` (when configured),
    `output=<run>/verification-<n>.md`, and `evidence=<run>/evidence-<n>/`. Complete the scenario results for this SHA.
 2. Run `review-change` with `base`, `verification=<run>/verification-<n>.md`, `issue`, `prd`, `adrs`,
-   `standards`, `verification-map` (when configured), `workspace` (when held), any known `contracts`,
+   `standards`, `state-rules`, `verification-map` (when configured), `workspace` (when held), any known `contracts`,
    `output=<run>/review-change-<n>.md` and `coverage=<run>/coverage-<n>.md`, on the
    [schedule](fix-rounds.md#schedule).
 3. Check report stamps against HEAD and parse the ledger with

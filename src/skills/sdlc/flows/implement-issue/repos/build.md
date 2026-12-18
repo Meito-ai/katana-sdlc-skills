@@ -1,6 +1,6 @@
 # Building across repos
 
-After [scope.md](scope.md) revises a factory issue, this replaces steps 3, 4, 6 and 7 for its targets. Step 5 settles the design; [SKILL.md](../SKILL.md) bindings apply. Keep the home branch and commands separate from targets; use step 3's branch name.
+After [scope.md](scope.md) revises a factory issue, this replaces steps 3, 4, 6 and 7 for its targets. Step 5 settles the design; [SKILL.md](../SKILL.md) bindings apply, with run paths under `<run>/<repo>/`. Keep the home branch and commands separate from targets; use step 3's branch name.
 
 ## 1. Bind each target
 
@@ -28,7 +28,7 @@ Before the first build, run [SKILL.md](../SKILL.md#6-build)'s `in-progress` move
 dependent targets after the interface they use; independent targets may build in parallel.
 For each, run `build-issue` with `checkout=<worktree>`, `repo=<name>`, `checks`, `standards`
 (shared + repo), `adrs` (shared + repo), `adr-conventions`, `approved-adrs`, `issue`, `prd`, `design`,
-`base=<baseSha>`, `decisions`, `output=<run>/<repo>/build-0.md`, no `knowledge-base` or `verification-map`;
+`base=<baseSha>`, `decisions`, `state-rules`, `output=<run>/<repo>/build-0.md`, no `knowledge-base` or `verification-map`;
 report home-owned approved ADRs. Route `decision needed` via step 6. Targets without commits stay unchanged.
 
 ## 4. Check each target
@@ -36,8 +36,9 @@ report home-owned approved ADRs. Route `decision needed` via step 6. Targets wit
 For each changed target, run `check-change` with `checkout=<worktree>`, `repo`, `checks`, `mutation`
 (when found), `base=<baseSha>`, `checks-report=<run>/<repo>/build-0.md`,
 `output=<run>/<repo>/checks-0.md`, and no evidence. Independent targets may run at once. Withhold step 6
-until `node <skill-dir>/scripts/rounds.mjs ready <run>/<repo>/checks-0.md --commit <head>` exits 0; its
-`reasons` rerun that repo's `build-issue`.
+until `node <skill-dir>/scripts/rounds.mjs ready <run>/<repo>/checks-0.md --commit <head>` and
+`node <build-issue dir>/scripts/state-rules.mjs check <state-rules> --commit <head> --checkout <worktree>`
+exit 0; their `reasons` rerun that repo's `build-issue`.
 
 ## 5. Update the product map
 
@@ -50,9 +51,8 @@ line per changed target, `checks` set to `node <build-issue dir>/scripts/check-p
 <worktree>/<map>`, `issue`, `prd`, `design`, `decisions` and `output=<run>/home/build-0.md`. Then run
 `node <skill-dir>/scripts/home-map.mjs close --dir <dir> --map <map>`. `map: changed` names the home
 branch holding the map-only commit; `unchanged` leaves the home's history and branches as they were.
-Keep `base` and `candidate`. Run `close` whatever `build-issue` ends with, so the worktree goes and a
-map commit already made survives on the branch for a resumed run; then a `blocked` result from any of
-these stops the run with it.
+Keep `base` and `candidate`. Run `close` whatever `build-issue` ends with, so the worktree goes and any
+map commit survives for a resume; then a `blocked` result from any of these stops the run.
 
 ## 6. Hand off
 

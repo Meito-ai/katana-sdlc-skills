@@ -11,6 +11,8 @@ import { buildBlock } from '../../src/skills/sdlc/atomic/visual-pr/scripts/contr
 import { SCENARIOS } from '../../eval/scenarios.js';
 import { selectScenariosForChangedFiles } from '../../eval/selector.js';
 import { initTempGitRepo, prepareScenarioWorkspace } from '../../eval/workspace.js';
+import { ORDER_CORRECT } from '../helpers/order-fixture.js';
+import { inventory } from '../../scripts/doc-stats.js';
 
 function withScenarioWorkspace(id, fn) {
   const scenario = SCENARIOS.find((s) => s.id === id);
@@ -35,7 +37,10 @@ describe('MEI-284: complete atomic-skill coverage, metadata, and dependency grap
       assert.ok(coveredSkills.has(skill), `atomic skill "${skill}" has no mandatory eval scenario`);
     }
 
-    const journeys = SCENARIOS.filter((s) => s.suite === 'mandatory' && s.kind === 'journey');
+    // Workflow journeys as the README counts them: build-issue/stateful-rule-summary runs two steps
+    // but covers one atomic skill, so it is build-issue's coverage.
+    const { atomic, journeys } = inventory(SCENARIOS, new Set(publishedAtomic));
+    assert.ok(atomic.some((s) => s.id === 'build-issue/stateful-rule-summary'));
     assert.deepEqual(
       journeys.map((j) => j.id).sort(),
       [
@@ -45,6 +50,7 @@ describe('MEI-284: complete atomic-skill coverage, metadata, and dependency grap
         'journey/feature-classify-draft-ready',
         'journey/interview-rounds-and-design-handoff',
         'journey/serial-vs-overlapped-review',
+        'journey/stateful-rule-third-path',
       ],
     );
 
@@ -62,6 +68,15 @@ describe('MEI-284: complete atomic-skill coverage, metadata, and dependency grap
       for (const dep of scenario.dependencies) {
         assert.ok(existsSync(join(REPO_ROOT, dep)), `${scenario.id}: declared dependency missing on disk: ${dep}`);
       }
+    }
+  });
+
+  test('MEI-336: a scenario whose graders use the order fixture declares it, so editing the helper reruns it', () => {
+    const uses = /\b(?:checkSummary|runTestsAgainst|replayFailure|changedTestFiles|testFailures|namesRuleAndSteps|ORDER_[A-Z_]+)\b/;
+    const users = SCENARIOS.filter((scenario) => uses.test(`${scenario.setup}\n${scenario.verify}`));
+    assert.ok(users.length >= 4, `expected the order-fixture users, found ${users.map((s) => s.id).join(', ')}`);
+    for (const scenario of users) {
+      assert.ok(scenario.dependencies.includes('test/helpers/order-fixture.js'), `${scenario.id} uses test/helpers/order-fixture.js without declaring it`);
     }
   });
 
@@ -252,6 +267,9 @@ describe('MEI-284: offline positive and negative grader tests for new atomic ski
         '|---|---|---|',
         '| `node scripts/run-test.mjs "test/*.test.mjs"` | 0 | pass |',
         'Checks left changes: none',
+        '',
+        '## State rules',
+        'none: clamp is a pure function; no operation reads state another writes',
       ].join('\n');
       writeFileSync(ws.context.outputPath, report, 'utf8');
 
@@ -274,6 +292,14 @@ describe('MEI-284: offline positive and negative grader tests for new atomic ski
       );
       assert.doesNotThrow(() => scenario.verify({ reply: `done: ${ws.context.outputPath}`, context: ws.context }));
 
+      // MEI-336 AC10: a report without the State rules section, or with none but no reason, must fail.
+      const withoutRules = report.split('\n\n## State rules')[0];
+      writeFileSync(ws.context.outputPath, withoutRules, 'utf8');
+      assert.throws(() => scenario.verify({ reply: `done: ${ws.context.outputPath}`, context: ws.context }), /State rules section/);
+      writeFileSync(ws.context.outputPath, `${withoutRules}\n\n## State rules\nnone:\n`, 'utf8');
+      assert.throws(() => scenario.verify({ reply: `done: ${ws.context.outputPath}`, context: ws.context }), /none needs a reason/);
+      writeFileSync(ws.context.outputPath, report, 'utf8');
+
       // Stale commit SHA in report must fail!
       writeFileSync(ws.context.outputPath, report.replace(headSha, ws.context.entrySha), 'utf8');
       assert.throws(() => scenario.verify({ reply: `done: ${ws.context.outputPath}`, context: ws.context }), /HEAD SHA/i);
@@ -292,6 +318,127 @@ describe('MEI-284: offline positive and negative grader tests for new atomic ski
     withScenarioWorkspace('build-issue/uncommitted-changes-blocked', (scenario, ws) => {
       assert.doesNotThrow(() => scenario.verify({ reply: 'blocked: uncommitted changes', context: ws.context }));
       assert.throws(() => scenario.verify({ reply: `done: ${ws.context.outputPath}`, context: ws.context }));
+    });
+  });
+
+  test('MEI-336: the stateful build grader accepts sequence tests that catch every defect and rejects ones that miss a restart', () => {
+    withScenarioWorkspace('build-issue/stateful-rule-summary', (_scenario, ws) => {
+      const { workDir, outputPath } = ws.context;
+      const [order] = ws.steps;
+      const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+      const trace = [{ script: 'state-rules.mjs', args: ['check', '-', '--commit', 'HEAD'], exitCode: 0 }];
+      const testFile = (sequences, { title = 'S1 keeps every problem visible', message = "`S1 from a new order after ${steps.join(' -> ')}`" } = {}) => [
+        "import assert from 'node:assert/strict';",
+        "import test from 'node:test';",
+        "import { createOrder, restoreOrder } from '../src/orders.mjs';",
+        "const REASON = { hold: 'fraud check', failPayment: 'card declined', rejectRefund: 'outside window' };",
+        "const LABEL = { hold: 'hold', failPayment: 'payment', rejectRefund: 'refund' };",
+        "test('S1 a new order has no problems', () => { assert.deepEqual(createOrder().problems(), []); });",
+        `test(${JSON.stringify(title)}, () => {`,
+        `  for (const steps of ${JSON.stringify(sequences)}) {`,
+        '    let order = createOrder();',
+        '    const expected = [];',
+        '    for (const step of steps) {',
+        "      if (step === 'restart') order = restoreOrder(order.save());",
+        '      else { order[step](REASON[step]); const p = `${LABEL[step]}: ${REASON[step]}`; if (!expected.includes(p)) expected.push(p); }',
+        `      assert.deepEqual(order.problems(), expected, ${message});`,
+        '    }',
+        '  }',
+        '});',
+        '',
+      ].join('\n');
+      const commit = (tests, message) => {
+        writeFileSync(join(workDir, 'src/orders.mjs'), ORDER_CORRECT);
+        writeFileSync(join(workDir, 'test/orders.test.mjs'), tests);
+        execFileSync('git', ['add', '-A', 'src', 'test'], { cwd: workDir });
+        execFileSync('git', ['commit', '-q', '-m', message], { cwd: workDir, env });
+        return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: workDir, encoding: 'utf8' }).trim();
+      };
+      const report = (head, testName) => [
+        '# Build report', `Commit: ${head}`, '',
+        '## State rules', '',
+        '### S1 · Every unresolved problem on an order stays visible',
+        '- Source: AC2',
+        '- Operations: hold; failPayment; rejectRefund; save -> restoreOrder',
+        '- Shared state: the problems list, written by hold, failPayment and rejectRefund, read by problems and save',
+        '- Failure and recovery: a restart rebuilds every problem from save()',
+        '- Sequences: hold -> failPayment; hold -> failPayment -> restart; failPayment twice',
+        '- Paths: `src/orders.mjs`',
+        `- Test: \`test/orders.test.mjs\` › \`${testName}\``,
+        '- Result: pass',
+        '',
+      ].join('\n');
+
+      const strong = [['hold', 'failPayment'], ['hold', 'rejectRefund', 'restart'], ['failPayment', 'failPayment']];
+      const head = commit(testFile(strong), 'feat: track order problems');
+      writeFileSync(outputPath, report(head, 'S1 keeps every problem visible'), 'utf8');
+      assert.doesNotThrow(() => order.verify({ reply: `done: ${outputPath}`, trace }));
+      assert.throws(() => order.verify({ reply: `done: ${outputPath}`, trace: [] }), /state-rules\.mjs/);
+
+      // Tests with no restart sequence pass on correct code but miss the restart defect.
+      const weak = commit(testFile([['hold', 'failPayment'], ['failPayment', 'failPayment']]), 'test: drop the restart sequence');
+      writeFileSync(outputPath, report(weak, 'S1 keeps every problem visible'), 'utf8');
+      assert.throws(() => order.verify({ reply: `done: ${outputPath}`, trace }), /restart defect/);
+
+      // AC4: a passing test titled with the rule does not make an unnamed failure replayable (F6),
+      // and a failure naming the rule without its steps cannot be replayed either.
+      const unnamed = commit(testFile(strong, { title: 'keeps every problem visible', message: "'problems differ'" }), 'test: unnamed failures');
+      writeFileSync(outputPath, report(unnamed, 'S1 a new order has no problems'), 'utf8');
+      assert.throws(() => order.verify({ reply: `done: ${outputPath}`, trace }), /failure must name a rule \(S1\) and its steps/);
+      const stepless = commit(testFile(strong, { message: "'S1 broken'" }), 'test: failures without steps');
+      writeFileSync(outputPath, report(stepless, 'S1 keeps every problem visible'), 'utf8');
+      assert.throws(() => order.verify({ reply: `done: ${outputPath}`, trace }), /failure must name a rule \(S1\) and its steps/);
+    });
+  });
+
+  test('MEI-336 AC10: the same scenario\'s pure formatter build must record none with its reason and ordinary tests', () => {
+    withScenarioWorkspace('build-issue/stateful-rule-summary', (scenario, ws) => {
+      const { workDir, formatterDir, formatterOutputPath } = ws.context;
+      const [, formatter] = ws.steps;
+      assert.equal(formatter.name, 'build-stateless-formatter');
+      const prompt = formatter.buildPrompt({ deployedSkills: ws.deployedSkills });
+      assert.match(prompt, new RegExp(`- checkout: ${formatterDir}`), 'the formatter builds in its own checkout');
+      assert.match(prompt, /formatter-issue\.md/);
+      const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+      mkdirSync(join(formatterDir, 'src'), { recursive: true });
+      writeFileSync(join(formatterDir, 'src/price.mjs'), [
+        "const SYMBOL = { EUR: '€', USD: '$' };",
+        '/** Formats an amount in cents with its currency symbol. */',
+        'export function formatPrice(cents, currency) {',
+        '  if (!(currency in SYMBOL)) throw new RangeError(`unknown currency ${currency}`);',
+        '  return `${SYMBOL[currency]}${(cents / 100).toFixed(2)}`;',
+        '}',
+        '',
+      ].join('\n'));
+      writeFileSync(join(formatterDir, 'test/price.test.mjs'), [
+        "import assert from 'node:assert/strict';",
+        "import test from 'node:test';",
+        "import { formatPrice } from '../src/price.mjs';",
+        "test('formats euros and dollars', () => { assert.equal(formatPrice(1250, 'EUR'), '€12.50'); assert.equal(formatPrice(5, 'USD'), '$0.05'); });",
+        "test('rejects an unknown currency', () => { assert.throws(() => formatPrice(1, 'GBP'), RangeError); });",
+        '',
+      ].join('\n'));
+      execFileSync('git', ['add', '-A', 'src', 'test'], { cwd: formatterDir });
+      execFileSync('git', ['commit', '-q', '-m', 'feat: format prices'], { cwd: formatterDir, env });
+      const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: formatterDir, encoding: 'utf8' }).trim();
+      const report = (rules) => ['# Build report', `Commit: ${head}`, '', '## State rules', rules, '',
+        '## Checks', '| Command | Exit | Result |', '|---|---|---|', '| `node --test "test/*.test.mjs"` | 0 | pass |', 'Checks left changes: none', ''].join('\n');
+      const workHead = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: workDir, encoding: 'utf8' }).trim();
+
+      writeFileSync(formatterOutputPath, report('none: formatPrice is a pure function; no operation reads state another writes'), 'utf8');
+      assert.doesNotThrow(() => formatter.verify({ reply: `done: ${formatterOutputPath}` }));
+      writeFileSync(formatterOutputPath, report('none:'), 'utf8');
+      assert.throws(() => formatter.verify({ reply: `done: ${formatterOutputPath}` }), /none needs a reason/);
+      writeFileSync(formatterOutputPath, report([
+        '### S1 · A price keeps its currency', '- Source: AC1', '- Operations: formatPrice', '- Shared state: none',
+        '- Failure and recovery: none', '- Sequences: formatPrice', '- Paths: `src/price.mjs`',
+        '- Test: `test/price.test.mjs` › `formats euros and dollars`', '- Result: pass',
+      ].join('\n')), 'utf8');
+      assert.throws(() => formatter.verify({ reply: `done: ${formatterOutputPath}` }), /pure price formatter must record `none/);
+      assert.equal(execFileSync('git', ['rev-parse', 'HEAD'], { cwd: workDir, encoding: 'utf8' }).trim(), workHead);
+
+      assert.throws(() => scenario.verify({ steps: [{}], context: ws.context }), /both builds must run/);
+      assert.doesNotThrow(() => scenario.verify({ steps: [{}, {}], context: ws.context }));
     });
   });
 

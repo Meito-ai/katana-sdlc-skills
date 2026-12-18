@@ -8,4 +8,4 @@ Applies when the input is an epic or `check-ready` returns `ready: epic-as-issue
 
 On `ready: epic-as-issue`, report why one session suffices and build the epic as the issue: PRD requirements
 are criteria, PRD seams are testing seams, step 5 passes `level=epic`, design gate writes to the PRD, and
-the PR closes the epic (card measures are evaluated post-release).
+the PR closes the epic.

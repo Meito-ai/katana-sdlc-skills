@@ -22,7 +22,8 @@ export function registerWorkspaceShard(index) {
       const ws = prepareScenarioWorkspace(scenario, { repoRoot: REPO_ROOT });
       try {
         if (scenario.kind === 'journey') {
-          assert.ok(Array.isArray(ws.steps) && ws.steps.length >= 3, `${scenario.id}: journey must define multi-step handoffs`);
+          // Two steps suffice: build-issue/stateful-rule-summary runs a stateful and a stateless build.
+          assert.ok(Array.isArray(ws.steps) && ws.steps.length >= 2, `${scenario.id}: journey must define multi-step handoffs`);
         } else {
           assert.ok(ws.prompt.includes(join(ws.skillDir, 'SKILL.md')), `${scenario.id}: prompt must point to isolated SKILL.md`);
         }

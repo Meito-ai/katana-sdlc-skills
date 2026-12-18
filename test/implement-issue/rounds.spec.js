@@ -718,6 +718,53 @@ describe('MEI-334 AC1-AC3: round measurement reconciliation before completion', 
   });
 });
 
+describe('MEI-336 AC7: a correction that breaks a third path is repaired in the same outer cycle', () => {
+  const sha1 = '1'.repeat(40);
+  const finding = (id, location) => ({
+    id, axis: 'Correctness', severity: 'Important', decisionNeeded: false, location,
+    summary: 'A later problem hides behind an earlier one.',
+    evidence: 'S1: every unresolved problem on an order stays visible (AC2).',
+    status: 'none', reason: '', verdict: 'open', round: 1,
+  });
+
+  test('a failed first attempt and a passing second attempt complete cycle 1 and route to publication', (t) => {
+    const run = mkdtempSync(join(tmpdir(), 'katana-m336-third-path-'));
+    t.after(() => rmSync(run, { recursive: true, force: true }));
+    const call = (command, ...args) => spawnSync(process.execPath, [script, command, run, ...args], { encoding: 'utf8' });
+    const f1 = finding('F1', 'src/orders.js:12');
+    const f2 = finding('F2', 'src/orders.js:20');
+
+    assert.equal(call('begin', '0', sha).status, 0);
+    const r0 = seedRoundArtifacts(run, 0, {
+      findings: [f1, f2], remaining: 'F1, F2',
+      origins: ['F1: initial (review-change-0.md)', 'F2: initial (review-change-0.md)'],
+    });
+    assert.equal(call('complete', '0', sha, '--verification', r0.verificationPath, '--ledger', r0.ledgerPath).status, 0);
+
+    assert.equal(call('begin', '1', sha).status, 0);
+    writeFileSync(join(run, 'attempts.md'), readFileSync(join(run, 'attempts.md'), 'utf8') + [
+      '', '## Attempts', '',
+      '### Cycle 1 · Attempt 1 · S1 every unresolved problem stays visible',
+      '- IDs: F1, F2', '- Owners: single', '- Approach: keep problems in memory only', '- Result: failed',
+      '- Check: node --test test/orders.test.js (fail: S1 pay → failPayment → restart shows one problem)',
+      '- Commit: none', '- Evidence: replay pay → failPayment → restart, seed none', '',
+      '### Cycle 1 · Attempt 2 · S1 every unresolved problem stays visible',
+      '- IDs: F1, F2', '- Owners: single', '- Approach: store every problem and rebuild them on restore', '- Result: passed',
+      '- Check: node --test test/orders.test.js (pass)', `- Commit: ${sha1}`, '- Evidence: all S1 sequences pass', '',
+    ].join('\n'), 'utf8');
+    const closed = [f1, f2].map((f) => ({ ...f, status: 'fixed', reason: `${sha1} S1 \`test/orders.test.js\` fails before, passes after`, verdict: 'closed', round: 2 }));
+    const r1 = seedRoundArtifacts(run, 1, { commit: sha1, findings: closed, closed: 'F1, F2', remaining: 'none', attempts: 2 });
+    const done = call('complete', '1', sha1, '--verification', r1.verificationPath, '--ledger', r1.ledgerPath, '--prior-ledger', r0.ledgerPath);
+    assert.equal(done.status, 0, done.stderr);
+
+    const status = JSON.parse(call('status').stdout);
+    assert.equal(status.completed.round, 1, 'the repair stayed inside outer cycle 1');
+    assert.equal(status.active, null);
+    const routed = JSON.parse(call('route', '--verification', r1.verificationPath, '--ledger', r1.ledgerPath).stdout);
+    assert.equal(routed.action, 'open-pr');
+  });
+});
+
 describe('MEI-334 AC4-AC6, AC9: cycle 2 and 3 recurrence reassessment gate', () => {
   const sha1 = '1'.repeat(40);
   const sha2 = '2'.repeat(40);

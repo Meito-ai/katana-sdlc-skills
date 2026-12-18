@@ -18,6 +18,8 @@ const COPIED_FILES = [
   'restate.md',
   'scripts/check-pack-index.mjs',
   'significance.md',
+  'state-rules.md',
+  'scripts/state-rules.mjs',
 ];
 
 const SKILLS = discoverSkills();
