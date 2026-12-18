@@ -177,6 +177,7 @@ dependencies:
   - .agents/skills/build-issue/scripts/state-rules.mjs
   - .agents/skills/build-issue/significance.md
   - .agents/skills/build-issue/significant-decisions.md
+  - .agents/skills/build-issue/state-rules.md
   - .claude/skills/build-issue
   - .claude/skills/build-issue/LICENSE-mattpocock-skills
   - .claude/skills/build-issue/SKILL.md
@@ -189,6 +190,7 @@ dependencies:
   - .claude/skills/build-issue/scripts/state-rules.mjs
   - .claude/skills/build-issue/significance.md
   - .claude/skills/build-issue/significant-decisions.md
+  - .claude/skills/build-issue/state-rules.md
   deployed_file_hashes:
     .agents/skills/build-issue/LICENSE-mattpocock-skills: sha256:9c60bb827641eda51e8a00b8a86d9175105814b80a70a52f626cfec92faf6b75
     .agents/skills/build-issue/SKILL.md: sha256:de481ecdc3df3266aa0044c9bbc7090e8e020347c909979a20ed84fdba222b67
@@ -201,6 +203,7 @@ dependencies:
     .agents/skills/build-issue/scripts/state-rules.mjs: sha256:c09e9b2d7acb8c000c48e46d6f7c1083c5bab0b457f5f12de0a9b6bca618e484
     .agents/skills/build-issue/significance.md: sha256:3401f84e0aa995c977efbf4ef8e279cf5fa42869e958dffefb8df86bfdd1e816
     .agents/skills/build-issue/significant-decisions.md: sha256:074f8a3d1de27acaadb45a11c9b8e5e9dffca9676e9878423634080d881b716a
+    .agents/skills/build-issue/state-rules.md: sha256:45adab6e04479cfb4976ac5f1f14dff2fb374609408a98f0ec5b6f8670ac453d
     .claude/skills/build-issue/LICENSE-mattpocock-skills: sha256:9c60bb827641eda51e8a00b8a86d9175105814b80a70a52f626cfec92faf6b75
     .claude/skills/build-issue/SKILL.md: sha256:de481ecdc3df3266aa0044c9bbc7090e8e020347c909979a20ed84fdba222b67
     .claude/skills/build-issue/apm.yml: sha256:681cb6609a5a4c73e291a5484bdd024b04eff75b3ef78e518efa7df1ea6fa39d
@@ -212,6 +215,7 @@ dependencies:
     .claude/skills/build-issue/scripts/state-rules.mjs: sha256:c09e9b2d7acb8c000c48e46d6f7c1083c5bab0b457f5f12de0a9b6bca618e484
     .claude/skills/build-issue/significance.md: sha256:3401f84e0aa995c977efbf4ef8e279cf5fa42869e958dffefb8df86bfdd1e816
     .claude/skills/build-issue/significant-decisions.md: sha256:074f8a3d1de27acaadb45a11c9b8e5e9dffca9676e9878423634080d881b716a
+    .claude/skills/build-issue/state-rules.md: sha256:45adab6e04479cfb4976ac5f1f14dff2fb374609408a98f0ec5b6f8670ac453d
   source: local
   local_path: ./src/skills/sdlc/atomic/build-issue
   content_hash: sha256:decf5656a5c48a05a99161de1683fc020fe8c85a9c26e2e8b1bd77d0bbc6a521
@@ -2293,6 +2297,15 @@ deployments:
   - ./src/skills/sdlc/atomic/build-issue
   active_owner: ./src/skills/sdlc/atomic/build-issue
   content_hash: sha256:074f8a3d1de27acaadb45a11c9b8e5e9dffca9676e9878423634080d881b716a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/build-issue/state-rules.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/build-issue
+  active_owner: ./src/skills/sdlc/atomic/build-issue
+  content_hash: sha256:45adab6e04479cfb4976ac5f1f14dff2fb374609408a98f0ec5b6f8670ac453d
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/build-up-spec
@@ -5200,6 +5213,15 @@ deployments:
   - ./src/skills/sdlc/atomic/build-issue
   active_owner: ./src/skills/sdlc/atomic/build-issue
   content_hash: sha256:074f8a3d1de27acaadb45a11c9b8e5e9dffca9676e9878423634080d881b716a
+- kind: project-relative
+  target: claude
+  value: .claude/skills/build-issue/state-rules.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/atomic/build-issue
+  active_owner: ./src/skills/sdlc/atomic/build-issue
+  content_hash: sha256:45adab6e04479cfb4976ac5f1f14dff2fb374609408a98f0ec5b6f8670ac453d
 - kind: project-relative
   target: claude
   value: .claude/skills/build-up-spec
