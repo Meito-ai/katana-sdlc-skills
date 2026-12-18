@@ -13,53 +13,62 @@ const FIELDS = [...REQUIRED, 'Run', 'Replay'];
 const SOURCE = /^(?:(?:AC|R|F)\d+(?:\s*\(\s*R\d+(?:\s*,\s*R\d+)*\s*\))?|(?:design|adr|domain|contract):\s*\S.*)$/i;
 const TEST_REF = /`([^`]+)`\s*(?:›|>)\s*`([^`]+)`/;
 
-/**
- * Reads lines as Markdown does: up to three leading spaces carry no meaning, and an ATX heading
- * loses its closing hashes. Four or more spaces make body text, left as it is.
- */
-function asMarkdown(markdown) {
-  return markdown.replaceAll('\r\n', '\n').split('\n').map((line) => {
-    if (/^ {4}/.test(line)) return line;
-    const text = line.replace(/^ {1,3}/, '');
-    const heading = /^(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/.exec(text);
-    return heading ? (heading[2] ? `${heading[1]} ${heading[2]}` : heading[1]) : text;
-  }).join('\n');
+/** Reads a line as Markdown does: up to three leading spaces carry no meaning, and an ATX heading
+ * loses its closing hashes. Four or more spaces make body text, left as it is. */
+function asMarkdownLine(line) {
+  if (/^ {4}/.test(line)) return line;
+  const text = line.replace(/^ {1,3}/, '');
+  const heading = /^(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/.exec(text);
+  return heading ? (heading[2] ? `${heading[1]} ${heading[2]}` : heading[1]) : text;
 }
 
+const asMarkdown = (markdown) => markdown.replaceAll('\r\n', '\n').split('\n').map(asMarkdownLine).join('\n');
+
 /**
- * Parses a report's state-rule summary: the header `Commit:` (before the first `## `), the
- * `## State rules` section, its `none: <reason>` line and each `### S<n> · <rule>` block's fields.
- * Any other `###` line is kept as malformed, and the fields under it belong to no rule.
+ * Parses a report's state-rule summary: the header `Commit:` (before the first `## `) and the
+ * `## State rules` section, which runs to the next `## ` heading that is not a rule. Inside it every
+ * non-blank line is a `### S<n> · <rule>` heading, a `- <Field>: <value>` line, a `none: <reason>`
+ * line or an indented continuation of the field above; any other line, and a repeated field, is
+ * kept in `malformed`, and the fields after a malformed line belong to no rule.
  */
 export function parseStateRules(markdown) {
-  const text = asMarkdown(markdown);
-  const [header, ...sections] = text.split(/^## /m);
-  const commit = /^Commit:[ \t]*(\S+)/m.exec(header)?.[1] ?? null;
-  const section = sections.find((part) => /^State rules[ \t]*\n/.test(part));
-  if (section === undefined) return { commit, hasSection: false, stateless: null, rules: [], malformed: [] };
+  const raw = markdown.replaceAll('\r\n', '\n').split('\n');
+  const lines = raw.map(asMarkdownLine);
+  const firstSection = lines.findIndex((line) => line.startsWith('## '));
+  const header = firstSection === -1 ? lines : lines.slice(0, firstSection);
+  const commit = header.map((line) => /^Commit:[ \t]*(\S+)/.exec(line)?.[1]).find(Boolean) ?? null;
+  const start = lines.findIndex((line) => /^## State rules[ \t]*$/.test(line));
+  if (start === -1) return { commit, hasSection: false, stateless: null, rules: [], malformed: [] };
   let stateless = null;
   const rules = [];
   const malformed = [];
   let current = null;
-  for (const line of section.split('\n').slice(1)) {
+  let field = null;
+  for (let index = start + 1; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (/^## /.test(line) && !/^## S\d+\b/.test(line)) break;
+    if (line.trim() === '') continue;
     const heading = /^###[ \t]+(\S+)[ \t]+[·-][ \t]+(.*?)[ \t]*$/.exec(line);
+    const entry = /^[-*][ \t]+([A-Za-z][A-Za-z ]*?):[ \t]*(.*?)[ \t]*$/.exec(line);
+    const none = /^none:[ \t]*(.*?)[ \t]*$/i.exec(line);
     if (heading) {
       current = { id: heading[1], title: heading[2], fields: {} };
       rules.push(current);
-      continue;
-    }
-    if (/^###/.test(line)) {
-      malformed.push(line.trim());
+      field = null;
+    } else if (entry && current && FIELDS.includes(entry[1])) {
+      if (entry[1] in current.fields) malformed.push(`${current.id ?? 'a malformed rule'}: repeated field ${entry[1]}`);
+      else current.fields[entry[1]] = entry[2];
+      field = entry[1];
+    } else if (none && !current) {
+      stateless ??= none[1];
+    } else if (field && /^[ \t]/.test(raw[index]) && !line.startsWith('#')) {
+      current.fields[field] = `${current.fields[field]} ${line.trim()}`.trim();
+    } else {
+      malformed.push(/^#/.test(line) ? `malformed rule heading "${line.trim()}": write ### S<n> · <rule>`
+        : `malformed line "${line.trim()}" in State rules: write ### S<n> · <rule>, a known field, none: <reason> or an indented continuation`);
       current = { fields: {} };
-      continue;
+      field = null;
     }
-    const none = /^none:[ \t]*(.*?)[ \t]*$/i.exec(line);
-    if (none && rules.length === 0) {
-      stateless = none[1];
-      continue;
-    }
-    const field = /^[-*][ \t]+([A-Za-z][A-Za-z ]*?):[ \t]*(.*?)[ \t]*$/.exec(line);
-    if (field && current && FIELDS.includes(field[1])) current.fields[field[1]] = field[2];
   }
   return { commit, hasSection: true, stateless, rules, malformed };
 }
@@ -137,7 +146,7 @@ export function checkStateRules({ summary, commit, checkout = '.', checks = null
     reasons.push('report has no State rules section');
     return result();
   }
-  for (const line of parsed.malformed) reasons.push(`malformed rule heading "${line}": write ### S<n> · <rule>`);
+  reasons.push(...parsed.malformed);
   if (parsed.stateless !== null && parsed.rules.length > 0) reasons.push('State rules: none and rules are both present');
   if (parsed.rules.length === 0) {
     if (parsed.stateless === null) reasons.push('State rules holds neither a rule nor a none line');

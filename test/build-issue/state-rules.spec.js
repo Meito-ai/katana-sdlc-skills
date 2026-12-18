@@ -247,10 +247,38 @@ describe('MEI-336: state-rules.mjs check', () => {
     const closed = check(dir, summary(first, rule('S1').replace(' · Every unresolved problem stays visible', ' · Every unresolved problem stays visible ###')), first);
     assert.equal(closed.code, 0, JSON.stringify(closed.out));
     assert.equal(parseStateRules(summary(first, rule('S1').replace('visible', 'visible ##'))).rules[0].title, 'Every unresolved problem stays visible');
-    // Four spaces make an indented code block: body text, not a heading, so S2 is not a rule.
+    // Four spaces make body text, not a heading, so S2 is not a rule, and its fields repeat S1's.
     const code = parseStateRules(summary(first, [rule('S1'), `    ${rule('S2')}`].join('\n')));
     assert.deepEqual(code.rules.map(({ id }) => id), ['S1']);
-    assert.deepEqual(code.malformed, []);
+    assert.ok(code.malformed.includes('S1: repeated field Test'), JSON.stringify(code.malformed));
+  });
+
+  test('every other line in State rules is malformed, and a repeated field is never overwritten', () => {
+    // Any other way of writing S2's heading must fail the check, never merge S2's fields into S1.
+    const { dir, first } = repo(ORDERS);
+    const s2 = rule('S2', { Test: '`test/gone.test.js` › `S2 restart keeps holds`' });
+    const title = 'S2 · Every unresolved problem stays visible';
+    const forms = {
+      'a level-1 heading': s2.replace(`### ${title}`, `# ${title}`),
+      'a level-2 heading': s2.replace(`### ${title}`, `## ${title}`),
+      'a setext heading': s2.replace(`### ${title}`, `${title}\n---`),
+      'a blockquote heading': s2.replace(`### ${title}`, `> ### ${title}`),
+      'a list-item heading': s2.replace(`### ${title}`, `- ### ${title}`),
+      'a bold title': s2.replace(`### ${title}`, `**${title}**`),
+    };
+    for (const [name, form] of Object.entries(forms)) {
+      const { code, out } = check(dir, summary(first, [rule('S1'), form].join('\n')), first);
+      assert.equal(code, 3, `${name}: ${JSON.stringify(out)}`);
+      assert.match(out.reasons.join('\n'), /malformed /, name);
+      assert.deepEqual(out.rules.map(({ id }) => id), ['S1'], name);
+      assert.ok(!out.rules[0].reasons.some((reason) => reason.includes('gone.test.js')), `${name}: S2's fields merged into S1`);
+    }
+    const repeated = check(dir, summary(first, `${rule('S1')}- Test: \`test/gone.test.js\` › \`S2 restart keeps holds\`\n`), first);
+    assert.equal(repeated.code, 3, JSON.stringify(repeated.out));
+    assert.match(repeated.out.reasons.join('\n'), /S1: repeated field Test/);
+    // A field may wrap onto an indented continuation line; it stays part of that field.
+    const wrapped = rule('S1').replace('- Sequences: pay → failPayment;', '- Sequences: pay → failPayment;\n  pay → rejectRefund;');
+    assert.equal(check(dir, summary(first, wrapped), first).code, 0);
   });
 
   test('a criterion with its parent requirements is a known source', () => {

@@ -56,7 +56,8 @@ the new `Commit:`. Check the summary before handing it on:
 node <skill-dir>/scripts/state-rules.mjs check <summary> --commit <sha> [--checks <report>] [--checkout <dir>]
 ```
 
-It fails on a missing section or field, a malformed rule heading, a duplicate ID, an unknown source, a
+It fails on a missing section or field, a malformed rule heading or other line outside this format,
+a repeated field, a duplicate ID, an unknown source, a
 test or path absent at the commit, any `fail` result (naming its `Replay`, which a `fail` needs), a
 stale rule (its `Paths` or test changed since the summary's commit) and an `e2e` rule whose scenario
 has a `fail` row in the `--checks` report at that commit. An `evidence` row naming the scenario
