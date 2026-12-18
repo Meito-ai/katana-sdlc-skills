@@ -278,16 +278,28 @@ describe('MEI-336: state-rules.mjs check', () => {
       const parsed = parseStateRules(summary(first, [s1, hidden].join('\n')));
       assert.equal(parsed.rules[0].fields.Test, '`test/orders.test.js` › `S1 keeps every unresolved problem visible`', name);
     }
-    // Legitimate wrapped values keep wrapping, a wrapped list of sequences and a quoted reason included.
-    const listed = rule('S1').replace('- Sequences: pay → failPayment; pay → failPayment → restart',
-      '- Sequences:\n  - pay → failPayment\n  - pay → failPayment → restart');
-    assert.equal(check(dir, summary(first, listed), first).code, 0);
-    assert.equal(parseStateRules(summary(first, listed)).rules[0].fields.Sequences, '- pay → failPayment - pay → failPayment → restart');
-    assert.equal(check(dir, summary(first, 'none: a pure formatter;\n  > no operation reads state another writes'), first).code, 0);
-    const prose = rule('S1').replace('- Failure and recovery: restore rebuilds every stored problem',
-      '- Failure and recovery: restore rebuilds every stored problem;\n  Result: no problem is lost');
-    const wrappedProse = check(dir, summary(first, prose), first);
-    assert.equal(wrappedProse.code, 0, `a wrap that opens with a field name and no marker: ${JSON.stringify(wrappedProse.out)}`);
+  });
+
+  test('a field takes one line: a wrapped field value is malformed, whatever it opens with (r4)', () => {
+    const { dir, first } = repo(ORDERS);
+    const wraps = {
+      'a wrapped list of sequences': ['- Sequences: pay → failPayment; pay → failPayment → restart',
+        '- Sequences:\n  - pay → failPayment\n  - pay → failPayment → restart'],
+      'a wrap that opens with a field name': ['- Failure and recovery: restore rebuilds every stored problem',
+        '- Failure and recovery: restore rebuilds every stored problem;\n  Result: no problem is lost'],
+      'a plain prose wrap': ['- Sequences: pay → failPayment;', '- Sequences: pay → failPayment;\n  pay → rejectRefund;'],
+      'a test reference wrapped at its separator': ['- Test: `test/orders.test.js` › `S1', '- Test: `test/orders.test.js`\n  › `S1'],
+    };
+    for (const [name, [from, to]] of Object.entries(wraps)) {
+      const { code, out } = check(dir, summary(first, rule('S1').replace(from, to)), first);
+      assert.equal(code, 3, `${name}: ${JSON.stringify(out)}`);
+      assert.match(out.reasons.join('\n'), /malformed line ".*" in State rules: .*a field takes one line/, name);
+    }
+    // On its one line, a test reference keeps either separator.
+    for (const separator of ['›', '>']) {
+      const ref = rule('S1', { Test: `\`test/orders.test.js\` ${separator} \`S1 keeps every unresolved problem visible\`` });
+      assert.equal(check(dir, summary(first, ref), first).code, 0, separator);
+    }
   });
 
   test('an indented rule title in another form is malformed, so the rule above never takes the next rule\'s evidence', () => {
@@ -301,6 +313,10 @@ describe('MEI-336: state-rules.mjs check', () => {
       'a setext title': '  S2 · Restart keeps holds\n  ---',
       'a setext title with =': '  S2 · Restart keeps holds\n  ===',
       'a bold title in a blockquote': '  > **S2 · Restart keeps holds**',
+      'a bold ID only': '  **S2** · Restart keeps holds',
+      'an em dash': '  **S2 — Restart keeps holds**',
+      'a colon': '  S2: Restart keeps holds',
+      'a title with no ID': '  **Restart keeps holds**',
     };
     for (const [name, title] of Object.entries(titles)) {
       const body = [s1, title, evidence].join('\n');
@@ -323,14 +339,17 @@ describe('MEI-336: state-rules.mjs check', () => {
     }
   });
 
-  test('a none reason may wrap onto an indented line', () => {
-    // F37: the reason continues as a field does.
+  test('a none reason may wrap onto an indented plain-text line, never one that opens with a marker or a field', () => {
+    // F37 and r4: only a none reason wraps; a wrap that could hide a rule block is malformed.
     const { dir, first } = repo(ORDERS);
     const { code, out } = check(dir, summary(first, 'none: the change adds a pure formatter; no operation reads state\n  another writes'), first);
     assert.equal(code, 0, JSON.stringify(out));
     assert.equal(parseStateRules(summary(first, 'none: a pure formatter; no operation reads state\n  another writes')).stateless,
       'a pure formatter; no operation reads state another writes');
     assert.equal(check(dir, summary(first, 'none: a pure formatter\n- Test: `test/orders.test.js` › `S1 keeps every unresolved problem visible`'), first).code, 3);
+    for (const wrap of ['  > no operation reads state', '  - no operation reads state', '  **S2 · Restart keeps holds**', '  Test: `test/orders.test.js` › `S1`']) {
+      assert.equal(check(dir, summary(first, `none: a pure formatter\n${wrap}`), first).code, 3, JSON.stringify(wrap));
+    }
   });
 
   test('every other line in State rules is malformed, and a repeated field is never overwritten', () => {
@@ -356,9 +375,6 @@ describe('MEI-336: state-rules.mjs check', () => {
     const repeated = check(dir, summary(first, `${rule('S1')}- Test: \`test/gone.test.js\` › \`S2 restart keeps holds\`\n`), first);
     assert.equal(repeated.code, 3, JSON.stringify(repeated.out));
     assert.match(repeated.out.reasons.join('\n'), /S1: repeated field Test/);
-    // A field may wrap onto an indented continuation line; it stays part of that field.
-    const wrapped = rule('S1').replace('- Sequences: pay → failPayment;', '- Sequences: pay → failPayment;\n  pay → rejectRefund;');
-    assert.equal(check(dir, summary(first, wrapped), first).code, 0);
   });
 
   test('a criterion with its parent requirements is a known source', () => {

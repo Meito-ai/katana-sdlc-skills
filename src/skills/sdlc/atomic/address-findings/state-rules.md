@@ -48,7 +48,9 @@ The report holds one `## State rules` section, before `## Checks`, under a heade
 - Result: pass
 ```
 
-`Test` names a file and the test as written in that file: a function name, a `describe`/`it` label or a
+Each field takes one line, however long; only a `none:` reason may wrap onto indented plain text. Any
+other line inside a rule ends it, and the fields after it belong to no rule, so one rule never takes
+another's evidence. `Test` names a file and the test as written in that file: a function name, a `describe`/`it` label or a
 table entry's name. `Result` is `pass`, or `fail` with `- Replay: <command, steps and seed>`. Number
 rules `S1`, `S2`, … and keep IDs stable.
 
@@ -59,7 +61,7 @@ the new `Commit:`. Check the summary before handing it on:
 node <skill-dir>/scripts/state-rules.mjs check <summary> --commit <sha> [--checkout <dir>]
 ```
 
-It fails on a missing section or field, a malformed rule heading or other line outside this format,
+It fails on a missing section or field, a malformed rule heading, a wrapped field or other line outside this format,
 a repeated field, a duplicate ID, an unknown source, a test or path absent at the commit, any `fail` result (naming its `Replay`, which a `fail` needs), a
 stale rule (its `Paths` or test changed since the summary's commit) and a `Run` line: the obsolete
 `Run: e2e` marker fails with a request for a suite test, and dropping the line alone adds no coverage.
