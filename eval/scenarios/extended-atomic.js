@@ -33,67 +33,101 @@ function buildSkillPrompt({ skillDir, inputs, extra = [] }) {
 const SLICE_FIELD_LINE_RE =
   /^\s*(?:[-*]\s+)?\*\*(?:Title|Blocked by|Covers|Seams|What it delivers|Value test|Repos|UI|Estimated ACs)\*\*/i;
 
+const indentOf = (line) => line.match(/^\s*/)[0].length;
+
 /**
- * Returns the AC warning's recommendation and any split proposal that follows it, stopping at the
- * next slice field, numbered slice or heading, so requirement IDs on the Covers line never count.
+ * Returns the AC warning's recommendation and the split proposal under it. The region ends only at
+ * top-level slice structure: a heading, a line at or left of the slice's own list indentation (the
+ * next slice, the coverage table), or a sibling field of the slice, so indented sub-lists of any
+ * marker stay in and the Covers line never counts.
  */
 function acRecommendationText(content) {
-  const warningAt = content.search(/AC warning/i);
-  if (warningAt === -1) return '';
-  const fromWarning = content.slice(warningAt);
-  const recommendAt = fromWarning.search(/\brecommend/i);
-  if (recommendAt === -1) return '';
-  const lines = fromWarning.slice(recommendAt).split('\n');
-  const kept = [lines[0]];
-  for (const line of lines.slice(1)) {
-    if (SLICE_FIELD_LINE_RE.test(line) || /^\s*\d+\.\s/.test(line) || /^#/.test(line)) break;
-    kept.push(line);
+  const lines = content.split('\n');
+  const warningIndex = lines.findIndex((line) => /AC warning/i.test(line));
+  if (warningIndex === -1) return '';
+  const sliceItem = lines.slice(0, warningIndex + 1).reverse().find((line) => /^\s*\d+\.\s/.test(line));
+  const sliceIndent = sliceItem === undefined ? null : indentOf(sliceItem);
+  const warningIndent = indentOf(lines[warningIndex]);
+  const kept = [];
+  let started = false;
+  for (let i = warningIndex; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (i > warningIndex && line.trim()) {
+      const indent = indentOf(line);
+      const topLevel = sliceIndent !== null && indent <= sliceIndent;
+      const siblingField = SLICE_FIELD_LINE_RE.test(line) && indent <= warningIndent;
+      if (/^\s*#/.test(line) || topLevel || siblingField) break;
+    }
+    if (!started) {
+      const recommendAt = line.search(/\brecommend/i);
+      if (recommendAt === -1) continue;
+      started = true;
+      kept.push(line.slice(recommendAt));
+    } else {
+      kept.push(line);
+    }
   }
   return kept.join('\n');
 }
 
-/** Requirement numbers a text names, with ranges such as `R1-R6` expanded. */
-function requirementNumbers(text) {
-  const numbers = new Set();
-  const withoutRanges = text.replace(/\bR(\d+)\s*(?:-|–|—|to|through)\s*R?(\d+)\b/gi, (_, from, to) => {
-    for (let n = Number(from); n <= Number(to); n += 1) numbers.add(n);
-    return ' ';
-  });
-  for (const match of withoutRanges.matchAll(/\bR(\d+)\b/gi)) numbers.add(Number(match[1]));
-  return numbers;
+/** Requirement mentions in order: each `R<n>` or range such as `R1-R6`, with its position and numbers. */
+function requirementMentions(text) {
+  const mentions = [];
+  for (const match of text.matchAll(/\bR(\d+)(?:\s*(?:-|–|—|to|through)\s*R?(\d+))?\b/gi)) {
+    const from = Number(match[1]);
+    const to = match[2] === undefined ? from : Number(match[2]);
+    const numbers = [];
+    for (let n = from; n <= to; n += 1) numbers.push(n);
+    mentions.push({ at: match.index, numbers });
+  }
+  return mentions;
 }
 
 /**
- * Asserts the recommendation proposes at least two tickets and moves `groups` of criteria to
- * different tickets: each proposal clause names criteria from one group only, and every group's
- * required criteria appear.
+ * Asserts the recommendation splits `groups` of criteria by association, whatever its layout: each
+ * requirement mention belongs to the behavior keyword next to it, read in one direction across the
+ * proposal (`decline: R1-R6` or `R1-R6 (decline)`). In one reading, each group's required criteria
+ * must belong to its own behavior and no mention may carry another group's criteria. Reasons after
+ * `because` or `since` are ignored, so naming both groups there neither helps nor hurts.
  */
 function assertSplitProposal(content, groups) {
   const recommendation = acRecommendationText(content);
   assert.ok(recommendation, 'AC warning must state a recommendation');
   assert.match(recommendation, /\bsplit\b/i, '11-AC multi-behavior slice must recommend split');
-  const clauses = recommendation
-    .split(/;|\n|\band\b|\),|,\s*(?=(?:ticket|slice|issue|second|then)\b)/i)
-    .map((clause) => requirementNumbers(clause))
-    .filter((numbers) => numbers.size > 0);
-  const groupOf = (n) => groups.findIndex((group) => group.members.includes(n));
-  const owners = new Set();
-  for (const numbers of clauses) {
-    const clauseGroups = new Set([...numbers].map(groupOf).filter((index) => index !== -1));
-    assert.ok(
-      clauseGroups.size <= 1,
-      `split proposal must move each behavior's criteria to its own ticket, found one clause naming R${[...numbers].join(', R')}`,
-    );
-    for (const index of clauseGroups) owners.add(index);
-  }
-  assert.ok(owners.size >= 2, 'split proposal must name at least two proposed tickets with the criteria each receives');
-  const named = new Set(clauses.flatMap((numbers) => [...numbers]));
+  const proposal = recommendation.replace(/\b(?:because|since)\b[^\n;]*/gi, ' ');
+  const mentions = requirementMentions(proposal);
+  assert.ok(mentions.length > 0, 'split proposal must show which criteria move to each proposed ticket');
   for (const group of groups) {
-    assert.match(recommendation, group.behavior, `split proposal must name the ${group.name} behavior`);
-    for (const n of group.required) {
-      assert.ok(named.has(n), `split proposal must show R${n} moving to the ${group.name} ticket`);
-    }
+    assert.match(proposal, group.behavior, `split proposal must name the ${group.name} behavior`);
   }
+  const keywords = groups
+    .flatMap((group, index) => [...proposal.matchAll(new RegExp(group.behavior.source, 'gi'))].map((m) => ({ at: m.index, index })))
+    .sort((a, b) => a.at - b.at);
+  const groupOf = (n) => groups.findIndex((group) => group.members.includes(n));
+
+  const readings = ['before', 'after'].map((direction) => {
+    const problems = [];
+    const owned = groups.map(() => new Set());
+    for (const mention of mentions) {
+      const keyword = direction === 'before'
+        ? keywords.filter((k) => k.at < mention.at).at(-1)
+        : keywords.find((k) => k.at > mention.at);
+      if (!keyword) continue;
+      const foreign = mention.numbers.filter((n) => groupOf(n) !== -1 && groupOf(n) !== keyword.index);
+      if (foreign.length > 0) {
+        problems.push(`split proposal must move each behavior's criteria to its own ticket, found R${foreign.join(', R')} under ${groups[keyword.index].name}`);
+      }
+      for (const n of mention.numbers) owned[keyword.index].add(n);
+    }
+    groups.forEach((group, index) => {
+      for (const n of group.required) {
+        if (!owned[index].has(n)) problems.push(`split proposal must show R${n} moving to the ${group.name} ticket`);
+      }
+    });
+    return problems;
+  });
+  const passing = readings.find((problems) => problems.length === 0);
+  assert.ok(passing, readings.map((problems) => problems[0]).join('; or '));
 }
 
 function assertCleanCheckout(workDir) {

@@ -598,7 +598,7 @@ describe('MEI-284: offline positive and negative grader tests for new atomic ski
       // Negative: a bare split recommendation naming no tickets and moving no criteria fails
       assert.throws(
         verifyWith(withRecommendation('split this into smaller tickets because it is large.')),
-        /two proposed tickets|R1 moving/i,
+        /which criteria move/i,
       );
       // Negative: one proposal clause holding both behaviors' criteria is not a split
       assert.throws(
@@ -608,8 +608,28 @@ describe('MEI-284: offline positive and negative grader tests for new atomic ski
       // Negative: only one behavior's criteria moved
       assert.throws(
         verifyWith(withRecommendation('split out Ticket A (decline blockers: R1-R6) because it is large.')),
-        /two proposed tickets/i,
+        /interrupted-push/i,
       );
+      // Negative: naming the other group only in the reason moves none of its criteria
+      assert.throws(
+        verifyWith(withRecommendation('split out Ticket A (decline blockers: R1-R6) because push recovery R7-R11 can wait.')),
+        /interrupted-push/i,
+      );
+      // Negative: overlapping tickets move a criterion to both behaviors
+      assert.throws(
+        verifyWith(withRecommendation('split into decline blockers: R1-R11 and push recovery: R7-R11.')),
+        /its own ticket/i,
+      );
+
+      // F24 regression: the split's layout and its reason do not decide the grade
+      for (const recommendation of [
+        'split R1-R6 (decline blockers) from R7-R11 (interrupted push recovery).',
+        'split — decline blockers: R1–R6 / interrupted push: R7–R11.',
+        'split into Ticket A (decline blockers: R1-R6) and Ticket B (interrupted push recovery: R7-R11) because R1-R6 share the decline state while R7-R11 share push recovery.',
+        'split the 11 criteria (R1-R11) into Ticket A (decline blockers: R1-R6) and Ticket B (interrupted push recovery: R7-R11).',
+      ]) {
+        assert.doesNotThrow(verifyWith(withRecommendation(recommendation)), recommendation);
+      }
 
       // Positive: a split proposal listed as sub-bullets under the warning passes
       const bulleted = [
@@ -625,6 +645,30 @@ describe('MEI-284: offline positive and negative grader tests for new atomic ski
         '   - **Seams**: test/decline-blockers.spec.js, test/push-recovery.spec.js',
       ].join('\n');
       assert.doesNotThrow(verifyWith(bulleted));
+
+      // F25 regression: a numbered sub-list under the warning stays in the proposal
+      const subList = (marker) => [
+        'Sizing: granularity=balanced, max-new=none, proposed=1 new (0 existing unchanged)',
+        '',
+        '1. **Title**: Decline blockers and interrupted push recovery',
+        '   - **Blocked by**: none',
+        '   - **Covers**: R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11',
+        '   - **Estimated ACs**: 11',
+        '   - **AC warning**: 11 ACs; one-session verifiable: no; recommendation: split into two tickets:',
+        `     ${marker(1)} Show decline blockers: R1-R6`,
+        `     ${marker(2)} Recover interrupted push: R7-R11`,
+        '   - **Seams**: test/decline-blockers.spec.js, test/push-recovery.spec.js',
+        '',
+        '2. **Title**: Export audit logs',
+        '   - **Covers**: R12',
+      ].join('\n');
+      assert.doesNotThrow(verifyWith(subList((n) => `${n}.`)));
+      assert.doesNotThrow(verifyWith(subList(() => '-')));
+      // The next top-level slice and its Covers line stay out of the proposal
+      assert.throws(
+        verifyWith(subList((n) => `${n}.`).replace('Recover interrupted push: R7-R11', 'Recover interrupted push')),
+        /R7 moving to the interrupted-push ticket/i,
+      );
     });
 
     withScenarioWorkspace('outcome-framing/product-activity-to-outcome', (scenario, ws) => {
