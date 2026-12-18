@@ -79,10 +79,12 @@ and not `none`), `Formal model:` (overrides TLA+). Fill missing commands per [re
 ## 5. Settle design
 
 Recover approved choices, model answers and `## Proposed ADRs` from issue and PRD; restore `decisions` with
-sources. On pickup or resume, check interfaces, seams and decisions against code and ADRs; bring new or
-conflicting choices to the Engineer.
+sources. On pickup, check interfaces, seams and decisions against code and ADRs; bring new or conflicting
+choices to the Engineer. On resume with settled design, restore decisions per [resuming.md](resuming.md)
+and skip the gate below for in-scope choices (resolve autonomously without another approval step);
+escalate only a [scope change](design-gate.md#scope-change) or contradiction.
 
-Run `triage-tech-design` with `item` (with labels), `level` (`epic` for epic-as-issue), `prd`, `adrs`,
+On pickup (or unsettled design), run `triage-tech-design` with `item` (with labels), `level` (`epic` for epic-as-issue), `prd`, `adrs`,
 `adr-conventions` (if kept), `label-map` and `decisions`. Stop on `blocked`.
 
 - `verdict: routine`: no gate. PR triage line = `Design: routine in <issue>`. Then step 6 (`build-issue` decides unlisted routine seams).
@@ -157,8 +159,7 @@ until one resumes from the pinned reports.
 Run `open-pr` with route `draft`, `base`, `title` (issue title + **PR link** ref), final `ledger`,
 `verification`, `coverage` and `evidence` ([fix-rounds.md](fix-rounds.md)), `output=<run>/open-pr.md`,
 `closing-reference` (**PR link**), `triage-line`, `design` (offline approved design and `Decided:`
-trailers in `git log <base>..HEAD`), `significant-decisions` (recovered from commits and review
-history, evidence verified against current HEAD and approved constraints — rerunning stale or missing
+trailers in `git log <base>..HEAD`), `significant-decisions` (recovered from commits/history, verified against HEAD — rerunning stale/missing
 checks first — or omitted when none), and `footer` (`Close <id> on merge` when needed). Recheck HEAD
 against the completed round first. `## Evidence` names each eval scenario the build ran and its result.
 

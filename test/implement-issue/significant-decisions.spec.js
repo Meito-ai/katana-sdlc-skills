@@ -32,6 +32,18 @@ describe('MEI-335 AC6-AC9: implementation decisions, formal modelling and PR rep
     assert.match(flat(addressAttempts), /Scope conflict.*make no out-of-scope edit/i);
     assert.match(flat(resuming), /significant decisions/i);
     assert.match(flat(resuming), /missing or stale/i);
+
+    // F1/F2 regression: resume restores (implementer) decisions before any step-5 check and
+    // skips the design approval gate for resumed in-scope implementation choices.
+    const resumingText = flat(resuming);
+    assert.doesNotMatch(resumingText, /recheck per step 5/i);
+    assert.match(resumingText, /Restore `\(implementer\)` decisions.*skip step 5's approval gate/i);
+    assert.match(resumingText, /resolve autonomously.*scope change/i);
+
+    const step5 = section(flow, '5. Settle design');
+    assert.doesNotMatch(step5, /On pickup or resume.*bring new or conflicting choices to the Engineer/i);
+    assert.match(step5, /On resume with settled design.*skip the gate below for in-scope choices/i);
+    assert.match(step5, /resolve autonomously without another approval step/i);
   });
 
   test('AC7: build, fix, implement-issue and open-pr record, recover, validate and render ## Significant decisions (omitted when none)', () => {
