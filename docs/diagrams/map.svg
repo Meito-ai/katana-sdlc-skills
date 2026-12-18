@@ -207,12 +207,12 @@
 <path class="line" d="M276 190 H235" marker-end="url(#arrow)"/>
 <path class="line" d="M651 48 V41 H387 V47" marker-end="url(#arrow)"/>
 <text x="18" y="272" font-size="18">needs-tech-design → stop and suggest tech-design, then rerun slice-spec.</text>
-<text x="18" y="300" font-size="18">Reuse notes from intake or build-up-spec. Direct entry surveys as needed.</text>
-<text x="18" y="328" font-size="18">Revise until approved. Publish without another preview.</text>
+<text x="18" y="300" font-size="18">Ask once for optional max new tickets and granularity before drafting.</text>
+<text x="18" y="328" font-size="18">Revise until approved (resolve infeasible caps). Publish without preview.</text>
 <text x="18" y="364" font-size="18">needs-ui-design allows slicing. Tag only tickets that touch the UI.</text>
-<text x="18" y="392" font-size="18">Open choices or placeholders → needs-info. Tasks inherit priority.</text>
-<text x="18" y="420" font-size="18">Report the unblocked tickets and move the epic to ready after publishing.</text>
-<text x="18" y="460" font-size="18">If the tracker is unreachable, return tickets as pasteable text.</text>
+<text x="18" y="392" font-size="18">Order by dependencies then WSJF (unscored/ties keep approved order).</text>
+<text x="18" y="420" font-size="18">Prefix n/N ·, place in column (or report fallback), refresh Execution plan.</text>
+<text x="18" y="460" font-size="18">Pause on cycles; on partial stop, report progress and reconcile on rerun.</text>
 </g>
 <g transform="translate(12 1094)">
 <rect class="flow" x="0" y="0" width="2376" height="140" rx="0" stroke-width="2"/>

@@ -110,6 +110,10 @@ An **id** is the tracker's key (`ENG-12`, `#42`, `PROJ-7`); a **target** matches
 - **Conditional write & verification**: use a conditional write (optimistic concurrency, expected-state
   guard or live transition check) where the tracker supports it, then read the item's state back to verify
   the target holds and report any observed conflict.
+- **Column placement (optional)**: when a caller supplies an ordered batch of items sharing a target
+  column, place them in that order within the column where the adapter supports explicit positioning. If
+  placement is unavailable or fails, leave the moved items intact and report placement unavailable or
+  failed so the caller's numbering fallback applies.
 - **Fallback**: unmapped state, `States: none` or no workflow states -> leave unchanged and report it.
 
 ## Bounded reads

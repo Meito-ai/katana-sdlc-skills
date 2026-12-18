@@ -82,4 +82,6 @@ GitHub/GitLab Jira integration; merging does not auto-close by default (close ma
 from the item's own live workflow status (guarding the transition conditionally), then
 `transitionJiraIssue` moves to the mapped `States:` target status while preserving all labels. Read back
 via `getJiraIssue` to verify `status` matches the target and report any observed conflict (including a
-rejected transition). Unmapped or unreachable transition leaves state unchanged and reports it.
+rejected transition). Atlassian Rovo MCP v2 exposes no board column-position or rank tool; report column
+placement unavailable so the numbering fallback applies. Unmapped or unreachable transition leaves state
+unchanged and reports it.

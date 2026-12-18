@@ -417,6 +417,115 @@ describe('MEI-284: offline positive and negative grader tests for new atomic ski
       assert.throws(() => scenario.verify({ reply: `done: ${ws.context.outputPath}`, context: ws.context }), /R3/);
     });
 
+    withScenarioWorkspace('draft-slices/sizing-coarse-with-existing-children', (scenario, ws) => {
+      writeFileSync(
+        ws.context.outputPath,
+        [
+          'Sizing: granularity=coarse, max-new=3, proposed=2 new (2 existing unchanged)',
+          '',
+          '1. **Title**: Monitor PRs and handle external pushes',
+          '- **Blocked by**: MEI-313, MEI-314',
+          '- **Covers**: R5, R6',
+          '- **Seams**: Monitoring seam',
+          '- **Value test**: passes',
+          '- **UI**: UI: no',
+          '',
+          '2. **Title**: Repair CI/conflicts and recover interrupted runs',
+          '- **Blocked by**: 1',
+          '- **Covers**: R7, R8, R9, R10',
+          '- **Seams**: Repair seam, Recovery seam',
+          '- **Value test**: passes',
+          '- **UI**: UI: no',
+          '',
+          '| Req | Slices |',
+          '|---|---|',
+          '| R1 | MEI-313 |',
+          '| R2 | MEI-313 |',
+          '| R3 | MEI-314 |',
+          '| R4 | MEI-314 |',
+          '| R5 | 1 |',
+          '| R6 | 1 |',
+          '| R7 | 2 |',
+          '| R8 | 2 |',
+          '| R9 | 2 |',
+          '| R10 | 2 |',
+        ].join('\n'),
+        'utf8',
+      );
+      assert.doesNotThrow(() => scenario.verify({ reply: `done: ${ws.context.outputPath}`, context: ws.context }));
+      // Exceeding max-new=3 (4 new slices) must fail
+      writeFileSync(
+        ws.context.outputPath,
+        [
+          'Sizing: granularity=coarse, max-new=3, proposed=4 new (2 existing unchanged)',
+          '1. **Blocked by**: MEI-313',
+          '2. **Blocked by**: MEI-314',
+          '3. **Blocked by**: 1',
+          '4. **Blocked by**: 2',
+          'R1 R2 R3 R4 R5 R6 R7 R8 R9 R10',
+        ].join('\n'),
+        'utf8',
+      );
+      assert.throws(() => scenario.verify({ reply: `done: ${ws.context.outputPath}`, context: ws.context }), /1\.\.3/);
+    });
+
+    withScenarioWorkspace('draft-slices/sizing-infeasible-cap-preserved-guard', (scenario, ws) => {
+      writeFileSync(
+        ws.context.outputPath,
+        [
+          'Sizing: granularity=coarse, max-new=1, proposed=3 new (0 existing unchanged); cap-infeasible: requested 1, smallest feasible 3 — combining five distinct subsystems exceeds one-session verifiability',
+          '',
+          '1. **Blocked by**: none',
+          '2. **Blocked by**: 1',
+          '3. **Blocked by**: 2',
+          'R1 R2 R3 R4 R5 R6 R7 R8 R9 R10',
+        ].join('\n'),
+        'utf8',
+      );
+      assert.doesNotThrow(() => scenario.verify({ reply: `done: ${ws.context.outputPath}`, context: ws.context }));
+      // Cramming into 1 slice must fail
+      writeFileSync(
+        ws.context.outputPath,
+        'Sizing: granularity=coarse, max-new=1, proposed=1 new (0 existing unchanged); cap-infeasible: smallest feasible 1\n1. **Blocked by**: none\nR1 R2 R3 R4 R5 R6 R7 R8 R9 R10\n',
+        'utf8',
+      );
+      assert.throws(() => scenario.verify({ reply: `done: ${ws.context.outputPath}`, context: ws.context }), />= 2/);
+    });
+
+    withScenarioWorkspace('draft-slices/sizing-invalid-cap-blocked', (scenario, ws) => {
+      assert.doesNotThrow(() =>
+        scenario.verify({ reply: 'blocked: invalid sizing in decisions (max-new must be a positive whole number)', context: ws.context }),
+      );
+      writeFileSync(ws.context.outputPath, '# Breakdown\n', 'utf8');
+      assert.throws(() =>
+        scenario.verify({ reply: 'blocked: invalid sizing in decisions (max-new must be a positive whole number)', context: ws.context }),
+      );
+    });
+
+    withScenarioWorkspace('draft-slices/sizing-fine-on-baseline-scope', (scenario, ws) => {
+      writeFileSync(
+        ws.context.outputPath,
+        [
+          'Sizing: granularity=fine, max-new=none, proposed=5 new (0 existing unchanged)',
+          '1. **Blocked by**: none',
+          '2. **Blocked by**: none',
+          '3. **Blocked by**: 1, 2',
+          '4. **Blocked by**: 3',
+          '5. **Blocked by**: 4',
+          'R1 R2 R3 R4 R5 R6 R7 R8 R9 R10',
+        ].join('\n'),
+        'utf8',
+      );
+      assert.doesNotThrow(() => scenario.verify({ reply: `done: ${ws.context.outputPath}`, context: ws.context }));
+      // Too few slices for fine granularity must fail
+      writeFileSync(
+        ws.context.outputPath,
+        'Sizing: granularity=fine, max-new=none, proposed=2 new (0 existing unchanged)\n1. **Blocked by**: none\n2. **Blocked by**: 1\nR1 R2 R3 R4 R5 R6 R7 R8 R9 R10\n',
+        'utf8',
+      );
+      assert.throws(() => scenario.verify({ reply: `done: ${ws.context.outputPath}`, context: ws.context }), />= 4/);
+    });
+
     withScenarioWorkspace('outcome-framing/product-activity-to-outcome', (scenario, ws) => {
       writeFileSync(
         ws.context.outputPath,

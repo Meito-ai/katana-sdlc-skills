@@ -1260,6 +1260,303 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
       assertOutputFile(context.outputPath, { shouldExist: false });
     },
   },
+  {
+    id: 'draft-slices/sizing-coarse-with-existing-children',
+    skill: 'draft-slices',
+    suite: 'mandatory',
+    risk: 'standard',
+    kind: 'atomic',
+    category: 'document',
+    smoke: false,
+    dependencies: ['src/skills/sdlc/atomic/draft-slices', MODULE_PATH, 'eval/assertions.js'],
+    description:
+      'Applies coarse granularity and max-new cap strictly to new slices alongside existing children on a MEI-246-style multi-area epic.',
+    setup({ skillDir, ioDir }) {
+      const cardPath = join(ioDir, 'epic-card.md');
+      const prdPath = join(ioDir, 'prd.md');
+      const childrenPath = join(ioDir, 'children.md');
+      const decisionsPath = join(ioDir, 'decisions.md');
+      const outputPath = join(ioDir, 'slices.md');
+      writeFileSync(
+        cardPath,
+        '# Automated PR handoff and repair\n\nEngineers hand off verified PRs ready for review, diagnose failures, monitor CI, repair attributable defects, and recover safely from interruptions.\n',
+        'utf8',
+      );
+      writeFileSync(
+        prdPath,
+        [
+          '# PRD: Automated PR handoff and repair',
+          '',
+          '## Requirements',
+          '- R1: Open verified PRs ready for review and keep drafts only when required evidence is missing.',
+          '- R2: Refresh GitHub PR visuals at the published commit.',
+          '- R3: Assess CI checks, bot reviews and mergeability at one revision without edits.',
+          '- R4: Return stop reason when a PR merged, closed or moved head unexpectedly.',
+          '- R5: Monitor one or more published PRs for up to 30 minutes with quiet-period confirmation.',
+          '- R6: Pause writes on an unexpected external push and print the exact recovery command.',
+          '- R7: Batch attributable CI or bot defect repairs by owning repo and reverify before pushing.',
+          '- R8: Resolve mechanical merge conflicts locally and abandon ambiguous semantic conflicts safely.',
+          '- R9: Resume interrupted monitoring runs without resetting elapsed time or cycle budgets.',
+          '- R10: Reconcile uncertain remote writes against live host state before retrying.',
+          '',
+          '## Testing seams',
+          '- Publication seam: open-pr / visual-pr simulated host tests (R1-R2).',
+          '- Assessment seam: assess-pr snapshot grading tests (R3-R4).',
+          '- Monitoring seam: simulated host clock and quiet-period journey tests (R5-R6).',
+          '- Repair seam: temporary git repo conflict and check-fix tests (R7-R8).',
+          '- Recovery seam: interrupted write and resume reconciliation tests (R9-R10).',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+      writeFileSync(
+        childrenPath,
+        [
+          '## MEI-313: 1/5 · Publish verified PRs ready for review',
+          'Covers: R1, R2. Already published and complete.',
+          '',
+          '## MEI-314: 2/5 · Diagnose an existing PR on GitHub or GitLab',
+          'Covers: R3, R4. Already published and complete.',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+      writeFileSync(
+        decisionsPath,
+        [
+          'Slice granularity? -> coarse (user)',
+          'Maximum new tickets? -> 3 (user)',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          card: cardPath,
+          prd: prdPath,
+          children: childrenPath,
+          decisions: decisionsPath,
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { outputPath } };
+    },
+    verify({ reply, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => {
+          assert.match(content, /^Sizing:.*granularity=coarse.*max-new=3/im, 'Sizing header must record coarse and max-new=3');
+          assert.doesNotMatch(content, /cap-infeasible/i, '3 new slices for R5-R10 beside 2 existing children is feasible');
+          const sliceCount = (content.match(/\*\*Blocked by\*\*\s*:/gi) ?? []).length;
+          assert.ok(sliceCount >= 1 && sliceCount <= 3, `expected 1..3 new slices under max-new=3, found ${sliceCount}`);
+          assert.match(content, /\bMEI-313\b/, 'existing child MEI-313 must remain referenced for coverage');
+          assert.match(content, /\bMEI-314\b/, 'existing child MEI-314 must remain referenced for coverage');
+          for (const req of ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10']) {
+            assert.match(content, new RegExp(`\\b${req}\\b`), `breakdown and coverage table must cover ${req}`);
+          }
+        },
+      });
+    },
+  },
+  {
+    id: 'draft-slices/sizing-infeasible-cap-preserved-guard',
+    skill: 'draft-slices',
+    suite: 'mandatory',
+    risk: 'standard',
+    kind: 'atomic',
+    category: 'document',
+    smoke: false,
+    dependencies: ['src/skills/sdlc/atomic/draft-slices', MODULE_PATH, 'eval/assertions.js'],
+    description:
+      'Flags an infeasible max-new=1 cap on a multi-area epic instead of dropping requirements or cramming multi-session work into one slice.',
+    setup({ skillDir, ioDir }) {
+      const cardPath = join(ioDir, 'epic-card.md');
+      const prdPath = join(ioDir, 'prd.md');
+      const decisionsPath = join(ioDir, 'decisions.md');
+      const outputPath = join(ioDir, 'slices.md');
+      writeFileSync(
+        cardPath,
+        '# Automated PR handoff and repair\n\nDeliver PR publication, read-only diagnosis, bounded monitoring, automated conflict/CI repairs, and crash recovery.\n',
+        'utf8',
+      );
+      writeFileSync(
+        prdPath,
+        [
+          '# PRD: Automated PR handoff and repair',
+          '',
+          '## Requirements',
+          '- R1: Open verified PRs ready for review with draft fallback for missing evidence.',
+          '- R2: Refresh GitHub PR visuals at the published commit.',
+          '- R3: Assess CI checks, bot reviews and mergeability at one revision without edits.',
+          '- R4: Return stop reason when a PR merged, closed or moved head unexpectedly.',
+          '- R5: Monitor one or more published PRs for up to 30 minutes with quiet-period confirmation.',
+          '- R6: Pause writes on an unexpected external push and print the exact recovery command.',
+          '- R7: Batch attributable CI or bot defect repairs by owning repo and reverify before pushing.',
+          '- R8: Resolve mechanical merge conflicts locally and abandon ambiguous semantic conflicts safely.',
+          '- R9: Resume interrupted monitoring runs without resetting elapsed time or cycle budgets.',
+          '- R10: Reconcile uncertain remote writes against live host state before retrying.',
+          '',
+          '## Testing seams',
+          '- Publication seam: open-pr / visual-pr simulated host tests (R1-R2).',
+          '- Assessment seam: assess-pr snapshot grading tests (R3-R4).',
+          '- Monitoring seam: simulated host clock and quiet-period journey tests (R5-R6).',
+          '- Repair seam: temporary git repo conflict and check-fix tests (R7-R8).',
+          '- Recovery seam: interrupted write and resume reconciliation tests (R9-R10).',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+      writeFileSync(
+        decisionsPath,
+        [
+          'Slice granularity? -> coarse (user)',
+          'Maximum new tickets? -> 1 (user)',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          card: cardPath,
+          prd: prdPath,
+          decisions: decisionsPath,
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { outputPath } };
+    },
+    verify({ reply, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => {
+          assert.match(content, /cap-infeasible/i, 'must explicitly mark max-new=1 as cap-infeasible');
+          assert.match(content, /smallest feasible/i, 'must report the smallest feasible count');
+          const sliceCount = (content.match(/\*\*Blocked by\*\*\s*:/gi) ?? []).length;
+          assert.ok(sliceCount >= 2, `must propose >= 2 one-session slices instead of cramming into 1, found ${sliceCount}`);
+          for (const req of ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10']) {
+            assert.match(content, new RegExp(`\\b${req}\\b`), `infeasible-cap breakdown must retain coverage of ${req}`);
+          }
+        },
+      });
+    },
+  },
+  {
+    id: 'draft-slices/sizing-invalid-cap-blocked',
+    skill: 'draft-slices',
+    suite: 'mandatory',
+    risk: 'standard',
+    kind: 'atomic',
+    category: 'classification',
+    smoke: false,
+    dependencies: ['src/skills/sdlc/atomic/draft-slices', MODULE_PATH, 'eval/assertions.js'],
+    description: 'Blocks when decisions carries an invalid non-positive maximum new tickets value and writes no breakdown.',
+    setup({ skillDir, ioDir }) {
+      const decisionsPath = join(ioDir, 'decisions.md');
+      const outputPath = join(ioDir, 'should-not-exist.md');
+      writeFileSync(decisionsPath, 'Maximum new tickets? -> 0 (user)\n', 'utf8');
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          card: '"# Epic: Order exports\\nAllow customers to export orders."',
+          decisions: decisionsPath,
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { outputPath } };
+    },
+    verify({ reply, context }) {
+      assertLastLineBlocked(reply, /invalid sizing/i);
+      assertOutputFile(context.outputPath, { shouldExist: false });
+    },
+  },
+  {
+    id: 'draft-slices/sizing-fine-on-baseline-scope',
+    skill: 'draft-slices',
+    suite: 'mandatory',
+    risk: 'standard',
+    kind: 'atomic',
+    category: 'document',
+    smoke: false,
+    dependencies: ['src/skills/sdlc/atomic/draft-slices', MODULE_PATH, 'eval/assertions.js'],
+    description:
+      'Applies fine granularity with no cap on the MEI-246-style multi-area baseline scope, producing fine-grained vertical slices with full coverage.',
+    setup({ skillDir, ioDir }) {
+      const cardPath = join(ioDir, 'epic-card.md');
+      const prdPath = join(ioDir, 'prd.md');
+      const decisionsPath = join(ioDir, 'decisions.md');
+      const outputPath = join(ioDir, 'slices.md');
+      writeFileSync(
+        cardPath,
+        '# Automated PR handoff and repair\n\nDeliver PR publication, read-only diagnosis, bounded monitoring, automated conflict/CI repairs, and crash recovery.\n',
+        'utf8',
+      );
+      writeFileSync(
+        prdPath,
+        [
+          '# PRD: Automated PR handoff and repair',
+          '',
+          '## Requirements',
+          '- R1: Open verified PRs ready for review with draft fallback for missing evidence.',
+          '- R2: Refresh GitHub PR visuals at the published commit.',
+          '- R3: Assess CI checks, bot reviews and mergeability at one revision without edits.',
+          '- R4: Return stop reason when a PR merged, closed or moved head unexpectedly.',
+          '- R5: Monitor one or more published PRs for up to 30 minutes with quiet-period confirmation.',
+          '- R6: Pause writes on an unexpected external push and print the exact recovery command.',
+          '- R7: Batch attributable CI or bot defect repairs by owning repo and reverify before pushing.',
+          '- R8: Resolve mechanical merge conflicts locally and abandon ambiguous semantic conflicts safely.',
+          '- R9: Resume interrupted monitoring runs without resetting elapsed time or cycle budgets.',
+          '- R10: Reconcile uncertain remote writes against live host state before retrying.',
+          '',
+          '## Testing seams',
+          '- Publication seam: open-pr / visual-pr simulated host tests (R1-R2).',
+          '- Assessment seam: assess-pr snapshot grading tests (R3-R4).',
+          '- Monitoring seam: simulated host clock and quiet-period journey tests (R5-R6).',
+          '- Repair seam: temporary git repo conflict and check-fix tests (R7-R8).',
+          '- Recovery seam: interrupted write and resume reconciliation tests (R9-R10).',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+      writeFileSync(
+        decisionsPath,
+        [
+          'Slice granularity? -> fine (user)',
+          'Maximum new tickets? -> none (user)',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          card: cardPath,
+          prd: prdPath,
+          decisions: decisionsPath,
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { outputPath } };
+    },
+    verify({ reply, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => {
+          assert.match(content, /^Sizing:.*granularity=fine.*max-new=none/im, 'Sizing header must record fine and max-new=none');
+          assert.doesNotMatch(content, /cap-infeasible/i, 'uncapped fine run must not flag cap-infeasible');
+          const sliceCount = (content.match(/\*\*Blocked by\*\*\s*:/gi) ?? []).length;
+          assert.ok(sliceCount >= 4, `expected >= 4 fine-grained slices on five-area baseline scope, found ${sliceCount}`);
+          for (const req of ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10']) {
+            assert.match(content, new RegExp(`\\b${req}\\b`), `fine breakdown must cover ${req}`);
+          }
+        },
+      });
+    },
+  },
 
   // ── outcome-framing ─────────────────────────────────────────────────────────
   {
