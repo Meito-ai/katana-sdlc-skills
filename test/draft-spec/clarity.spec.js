@@ -20,6 +20,16 @@ describe('MEI-337: draft-spec writes self-contained issues clear without opening
     assert.match(skill, /self-contained/i);
   });
 
+  test('AC1, AC5: Key interfaces template lines carry no unconditional existing/proposed tag', () => {
+    // The distinction is a plain-language rule for settled designs, not a tag on every line.
+    assert.doesNotMatch(issueTemplate, /\(existing \| proposed\)/);
+  });
+
+  test('AC5: an agent-drafted design marks every interface and seam line it adds as agent-chosen', () => {
+    assert.match(skill, /end each `## Key interfaces` and `## Testing seams` line it adds with `\(agent-chosen; prior art: <what it follows>\)`/);
+    assert.match(skill, /a seam's own `prior art:` field does not replace the marker/i);
+  });
+
   test('AC2: issue template specifies trigger, why it matters, recipient actions and non-blocking status for warnings', () => {
     assert.match(issueTemplate, /warning/i);
     assert.match(issueTemplate, /what triggers it, why it matters, what the recipient can do, and whether it blocks progress/i);

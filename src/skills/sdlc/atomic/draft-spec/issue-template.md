@@ -21,8 +21,8 @@ Home: <factory repo>
 | <repo> | dependency | code: <module> calls <interface>; map: <feature-id> | none |
 
 ## Key interfaces
-- `<TypeName>` (existing | proposed): <today -> after this change>
-- `<functionName()>` (existing | proposed): <today -> after this change>
+- `<TypeName>`: <change and why>
+- `<functionName()>`: <before -> after>
 
 ## Coupling
 - <A> → <B>: shares <knowledge>; <strength>, <distance>, <volatility>; balanced | <action>
