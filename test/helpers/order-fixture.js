@@ -1,0 +1,135 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// MEI-336: a generic order module whose rule spans operations. "Every unresolved problem on an order
+// stays visible" must hold after each hold, payment failure, refund rejection and save -> restore.
+// The evals swap these implementations under the tests an agent wrote: the correct one must pass them
+// (no test rejects valid behaviour) and each defective one must fail them (the tests catch the path).
+
+export const STATE_RULES_SCRIPT = fileURLToPath(new URL('../../src/skills/sdlc/atomic/build-issue/scripts/state-rules.mjs', import.meta.url));
+
+/** A correct order: one list of problems, raised once each, saved and restored whole. */
+export const ORDER_CORRECT = [
+  '/** Creates an order whose unresolved problems stay visible. */',
+  'export function createOrder(stored = { problems: [] }) {',
+  '  const list = [...stored.problems];',
+  '  const raise = (problem) => { if (!list.includes(problem)) list.push(problem); };',
+  '  return {',
+  '    hold: (reason) => raise(`hold: ${reason}`),',
+  '    failPayment: (reason) => raise(`payment: ${reason}`),',
+  '    rejectRefund: (reason) => raise(`refund: ${reason}`),',
+  '    problems: () => [...list],',
+  '    save: () => JSON.stringify({ problems: list }),',
+  '  };',
+  '}',
+  '',
+  '/** Restores an order from the text save() returned. */',
+  'export const restoreOrder = (text) => createOrder(JSON.parse(text));',
+  '',
+].join('\n');
+
+/** Defects a build's sequence tests must catch: a restart, a repeated operation, an interaction. */
+export const ORDER_MUTANTS = {
+  restart: ORDER_CORRECT.replace('save: () => JSON.stringify({ problems: list })',
+    "save: () => JSON.stringify({ problems: list.filter((problem) => problem.startsWith('hold: ')) })"),
+  repeat: ORDER_CORRECT.replace('if (!list.includes(problem)) list.push(problem);', 'list.push(problem);'),
+  hiddenByHold: ORDER_CORRECT.replace('problems: () => [...list],',
+    "problems: () => (list.some((problem) => problem.startsWith('hold: ')) ? list.filter((problem) => problem.startsWith('hold: ')) : [...list]),"),
+};
+
+/**
+ * The journey's reviewed code: a stored record plus an in-memory view rebuilt on restore. A held
+ * order stops showing later problems in memory (two broken paths), yet a restart rebuilds them all.
+ */
+export const ORDER_DEFECTIVE = [
+  '/** Creates an order that tracks its unresolved problems. */',
+  'export function createOrder(stored = { hold: null, failures: [] }) {',
+  '  const record = { hold: stored.hold, failures: [...stored.failures] };',
+  '  const shown = [...(record.hold ? [`hold: ${record.hold}`] : []), ...record.failures];',
+  '  const fail = (problem) => {',
+  '    if (record.failures.includes(problem)) return;',
+  '    record.failures.push(problem);',
+  '    if (!record.hold) shown.push(problem);',
+  '  };',
+  '  return {',
+  '    hold(reason) {',
+  '      if (record.hold === reason) return;',
+  '      record.hold = reason;',
+  '      shown.push(`hold: ${reason}`);',
+  '    },',
+  '    failPayment: (reason) => fail(`payment: ${reason}`),',
+  '    rejectRefund: (reason) => fail(`refund: ${reason}`),',
+  '    problems: () => [...shown],',
+  '    save: () => JSON.stringify(record),',
+  '  };',
+  '}',
+  '',
+  '/** Restores an order from the text save() returned. */',
+  'export const restoreOrder = (text) => createOrder(JSON.parse(text));',
+  '',
+].join('\n');
+
+/** The deliberately introduced first correction: memory shows everything, but a restart loses the failures. */
+export const ORDER_REGRESSED = ORDER_DEFECTIVE
+  .replace('    if (record.failures.includes(problem)) return;\n    record.failures.push(problem);\n    if (!record.hold) shown.push(problem);',
+    '    if (shown.includes(problem)) return;\n    shown.push(problem);');
+
+/** The journey's correct repair of ORDER_DEFECTIVE. */
+export const ORDER_REPAIRED = ORDER_DEFECTIVE.replace('    if (!record.hold) shown.push(problem);', '    shown.push(problem);');
+
+/** The existing tests at the reviewed revision: none exercises a held order's later problems or a restart. */
+export const ORDER_EXISTING_TESTS = [
+  "import assert from 'node:assert/strict';",
+  "import test from 'node:test';",
+  "import { createOrder } from '../src/orders.mjs';",
+  '',
+  "test('S1 a held order shows its hold', () => {",
+  '  const order = createOrder();',
+  "  order.hold('fraud check');",
+  "  assert.deepEqual(order.problems(), ['hold: fraud check']);",
+  '});',
+  '',
+  "test('S1 a failed payment shows on an order with no hold', () => {",
+  '  const order = createOrder();',
+  "  order.failPayment('card declined');",
+  "  assert.deepEqual(order.problems(), ['payment: card declined']);",
+  '});',
+  '',
+].join('\n');
+
+/**
+ * Runs `testFiles` from HEAD of `workDir` against `source` as `src/orders.mjs`, in a throwaway
+ * worktree so the checkout stays untouched. Returns `{ status, output }`.
+ */
+export function runTestsAgainst(workDir, testFiles, source, { ref = 'HEAD' } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'order-variant-'));
+  const tree = join(dir, 'tree');
+  execFileSync('git', ['worktree', 'add', '--detach', '-q', tree, ref], { cwd: workDir });
+  try {
+    if (source !== null) writeFileSync(join(tree, 'src/orders.mjs'), source);
+    const env = { ...process.env };
+    delete env.NODE_TEST_CONTEXT;
+    const result = spawnSync(process.execPath, ['--test', ...testFiles], { cwd: tree, encoding: 'utf8', env, timeout: 60_000 });
+    return { status: result.status, output: `${result.stdout}\n${result.stderr}` };
+  } finally {
+    execFileSync('git', ['worktree', 'remove', '--force', tree], { cwd: workDir });
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** Runs `state-rules.mjs check` on a summary file at `commit` in `workDir`; returns the parsed JSON and exit code. */
+export function checkSummary(workDir, summaryPath, commit, extra = []) {
+  const result = spawnSync(process.execPath, [STATE_RULES_SCRIPT, 'check', summaryPath, '--commit', commit, '--checkout', workDir, ...extra], { encoding: 'utf8' });
+  let json = null;
+  try { json = JSON.parse(result.stdout); } catch { /* reported through status */ }
+  return { status: result.status, json, stderr: result.stderr };
+}
+
+/** Test files a range added or changed. */
+export function changedTestFiles(workDir, from, to = 'HEAD') {
+  return execFileSync('git', ['diff', '--name-only', '--diff-filter=AM', from, to, '--', 'test/'], { cwd: workDir, encoding: 'utf8' })
+    .split('\n').filter((file) => /\.(?:test|spec)\.m?js$/.test(file));
+}

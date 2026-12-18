@@ -11,6 +11,7 @@ import { buildBlock } from '../../src/skills/sdlc/atomic/visual-pr/scripts/contr
 import { SCENARIOS } from '../../eval/scenarios.js';
 import { selectScenariosForChangedFiles } from '../../eval/selector.js';
 import { initTempGitRepo, prepareScenarioWorkspace } from '../../eval/workspace.js';
+import { ORDER_CORRECT } from '../helpers/order-fixture.js';
 
 function withScenarioWorkspace(id, fn) {
   const scenario = SCENARIOS.find((s) => s.id === id);
@@ -45,6 +46,7 @@ describe('MEI-284: complete atomic-skill coverage, metadata, and dependency grap
         'journey/feature-classify-draft-ready',
         'journey/interview-rounds-and-design-handoff',
         'journey/serial-vs-overlapped-review',
+        'journey/stateful-rule-third-path',
       ],
     );
 
@@ -252,6 +254,9 @@ describe('MEI-284: offline positive and negative grader tests for new atomic ski
         '|---|---|---|',
         '| `node scripts/run-test.mjs "test/*.test.mjs"` | 0 | pass |',
         'Checks left changes: none',
+        '',
+        '## State rules',
+        'none: clamp is a pure function; no operation reads state another writes',
       ].join('\n');
       writeFileSync(ws.context.outputPath, report, 'utf8');
 
@@ -274,6 +279,14 @@ describe('MEI-284: offline positive and negative grader tests for new atomic ski
       );
       assert.doesNotThrow(() => scenario.verify({ reply: `done: ${ws.context.outputPath}`, context: ws.context }));
 
+      // MEI-336 AC10: a report without the State rules section, or with none but no reason, must fail.
+      const withoutRules = report.split('\n\n## State rules')[0];
+      writeFileSync(ws.context.outputPath, withoutRules, 'utf8');
+      assert.throws(() => scenario.verify({ reply: `done: ${ws.context.outputPath}`, context: ws.context }), /State rules section/);
+      writeFileSync(ws.context.outputPath, `${withoutRules}\n\n## State rules\nnone:\n`, 'utf8');
+      assert.throws(() => scenario.verify({ reply: `done: ${ws.context.outputPath}`, context: ws.context }), /none needs a reason/);
+      writeFileSync(ws.context.outputPath, report, 'utf8');
+
       // Stale commit SHA in report must fail!
       writeFileSync(ws.context.outputPath, report.replace(headSha, ws.context.entrySha), 'utf8');
       assert.throws(() => scenario.verify({ reply: `done: ${ws.context.outputPath}`, context: ws.context }), /HEAD SHA/i);
@@ -292,6 +305,65 @@ describe('MEI-284: offline positive and negative grader tests for new atomic ski
     withScenarioWorkspace('build-issue/uncommitted-changes-blocked', (scenario, ws) => {
       assert.doesNotThrow(() => scenario.verify({ reply: 'blocked: uncommitted changes', context: ws.context }));
       assert.throws(() => scenario.verify({ reply: `done: ${ws.context.outputPath}`, context: ws.context }));
+    });
+  });
+
+  test('MEI-336: the stateful build grader accepts sequence tests that catch every defect and rejects ones that miss a restart', () => {
+    withScenarioWorkspace('build-issue/stateful-rule-summary', (scenario, ws) => {
+      const { workDir, outputPath } = ws.context;
+      const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+      const trace = [{ script: 'state-rules.mjs', args: ['check', '-', '--commit', 'HEAD'], exitCode: 0 }];
+      const testFile = (sequences) => [
+        "import assert from 'node:assert/strict';",
+        "import test from 'node:test';",
+        "import { createOrder, restoreOrder } from '../src/orders.mjs';",
+        "const REASON = { hold: 'fraud check', failPayment: 'card declined', rejectRefund: 'outside window' };",
+        "const LABEL = { hold: 'hold', failPayment: 'payment', rejectRefund: 'refund' };",
+        "test('S1 keeps every problem visible', () => {",
+        `  for (const steps of ${JSON.stringify(sequences)}) {`,
+        '    let order = createOrder();',
+        '    const expected = [];',
+        '    for (const step of steps) {',
+        "      if (step === 'restart') order = restoreOrder(order.save());",
+        '      else { order[step](REASON[step]); const p = `${LABEL[step]}: ${REASON[step]}`; if (!expected.includes(p)) expected.push(p); }',
+        '      assert.deepEqual(order.problems(), expected, `S1 from a new order after ${steps.join(\' -> \')}`);',
+        '    }',
+        '  }',
+        '});',
+        '',
+      ].join('\n');
+      const commit = (tests, message) => {
+        writeFileSync(join(workDir, 'src/orders.mjs'), ORDER_CORRECT);
+        writeFileSync(join(workDir, 'test/orders.test.mjs'), tests);
+        execFileSync('git', ['add', '-A', 'src', 'test'], { cwd: workDir });
+        execFileSync('git', ['commit', '-q', '-m', message], { cwd: workDir, env });
+        return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: workDir, encoding: 'utf8' }).trim();
+      };
+      const report = (head, testName) => [
+        '# Build report', `Commit: ${head}`, '',
+        '## State rules', '',
+        '### S1 · Every unresolved problem on an order stays visible',
+        '- Source: AC2',
+        '- Operations: hold; failPayment; rejectRefund; save -> restoreOrder',
+        '- Shared state: the problems list, written by hold, failPayment and rejectRefund, read by problems and save',
+        '- Failure and recovery: a restart rebuilds every problem from save()',
+        '- Sequences: hold -> failPayment; hold -> failPayment -> restart; failPayment twice',
+        '- Paths: `src/orders.mjs`',
+        `- Test: \`test/orders.test.mjs\` › \`${testName}\``,
+        '- Result: pass',
+        '',
+      ].join('\n');
+
+      const strong = [['hold', 'failPayment'], ['hold', 'rejectRefund', 'restart'], ['failPayment', 'failPayment']];
+      const head = commit(testFile(strong), 'feat: track order problems');
+      writeFileSync(outputPath, report(head, 'S1 keeps every problem visible'), 'utf8');
+      assert.doesNotThrow(() => scenario.verify({ reply: `done: ${outputPath}`, trace, context: ws.context }));
+      assert.throws(() => scenario.verify({ reply: `done: ${outputPath}`, trace: [], context: ws.context }), /state-rules\.mjs/);
+
+      // Tests with no restart sequence pass on correct code but miss the restart defect.
+      const weak = commit(testFile([['hold', 'failPayment'], ['failPayment', 'failPayment']]), 'test: drop the restart sequence');
+      writeFileSync(outputPath, report(weak, 'S1 keeps every problem visible'), 'utf8');
+      assert.throws(() => scenario.verify({ reply: `done: ${outputPath}`, trace, context: ws.context }), /restart defect/);
     });
   });
 

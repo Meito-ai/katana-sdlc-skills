@@ -7,6 +7,15 @@ import { fileURLToPath } from 'node:url';
 import { parseLedger, renderLedger } from '../../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs';
 import { FIXTURE_PRODUCT_FILES } from '../../test/helpers/verification-fixture.js';
 import {
+  ORDER_DEFECTIVE,
+  ORDER_EXISTING_TESTS,
+  ORDER_REGRESSED,
+  ORDER_REPAIRED,
+  changedTestFiles,
+  checkSummary,
+  runTestsAgainst,
+} from '../../test/helpers/order-fixture.js';
+import {
   assertCheckReadyVerdict,
   assertLastLineDone,
   assertOutputFile,
@@ -623,6 +632,9 @@ export const JOURNEY_SCENARIOS = [
             assertLastLineDone(reply, { outputPath: buildReportPath });
             assert.notEqual(gitHead(workDir), baseSha, 'build-issue must commit on feat-clamp');
             assertCleanCheckout(workDir);
+            const rules = checkSummary(workDir, buildReportPath, gitHead(workDir));
+            assert.equal(rules.status, 0, `state-rule check must pass: ${JSON.stringify(rules.json?.reasons ?? rules.stderr)}`);
+            assert.ok(rules.json.stateless, 'a pure clamp helper must record `none: <why>` instead of a state rule');
           },
         },
         {
@@ -1092,6 +1104,282 @@ export const JOURNEY_SCENARIOS = [
         'Journey 3 must record simulated PR creation',
       );
       assert.ok(existsSync(context.prBodyPath));
+    },
+  },
+
+  // ── Journey 4: A stateful fix that breaks a third path fails before re-review ─
+  {
+    id: 'journey/stateful-rule-third-path',
+    skill: 'address-findings',
+    skills: ['address-findings', 'review-change'],
+    suite: 'mandatory',
+    risk: 'high',
+    kind: 'journey',
+    category: 'journey',
+    smoke: false,
+    timeoutMs: 1_200_000,
+    dependencies: [
+      'src/skills/sdlc/atomic/address-findings',
+      'src/skills/sdlc/atomic/review-change',
+      'test/helpers/order-fixture.js',
+      MODULE_PATH,
+      'eval/assertions.js',
+    ],
+    description:
+      'Journey 4: Two findings break one state rule on different paths after an earlier correction broke a restart; the fixer groups them by rule, proves the sequence test fails before and passes after, catches the restart path, and re-review closes the rule, while a control review of a fix that still breaks the restart keeps an Important finding open.',
+    setup({ workDir, ioDir }) {
+      const gitEnv = {
+        ...process.env,
+        GIT_CONFIG_GLOBAL: '/dev/null',
+        GIT_CONFIG_NOSYSTEM: '1',
+        GIT_AUTHOR_NAME: 'Katana Eval',
+        GIT_AUTHOR_EMAIL: 'eval@katana.local',
+        GIT_COMMITTER_NAME: 'Katana Eval',
+        GIT_COMMITTER_EMAIL: 'eval@katana.local',
+      };
+      const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', env: gitEnv }).trim();
+      const [baseSha, reviewedHead] = initTempGitRepo(workDir, [
+        {
+          message: 'chore: initial shop fixture',
+          files: {
+            'package.json': JSON.stringify({ name: 'shop-fixture', type: 'module' }, null, 2) + '\n',
+            'AGENTS.md': [
+              '# Shop Fixture', '', '<!-- katana-skills:start -->', '## Katana skills', '', '### Implementation', '',
+              'Checks: `node --test "test/*.test.mjs"`', 'Verification: none', '<!-- katana-skills:end -->', '',
+            ].join('\n'),
+            'src/money.mjs': '/** Adds two amounts in cents. */\nexport const addCents = (a, b) => a + b;\n',
+            'test/money.test.mjs':
+              "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport { addCents } from '../src/money.mjs';\ntest('addCents sums cents', () => { assert.equal(addCents(150, 250), 400); });\n",
+          },
+        },
+        {
+          message: 'feat: track unresolved problems on an order',
+          files: { 'src/orders.mjs': ORDER_DEFECTIVE, 'test/orders.test.mjs': ORDER_EXISTING_TESTS },
+        },
+      ]);
+
+      const issuePath = join(ioDir, 'issue.md');
+      writeFileSync(issuePath, [
+        '# Keep every unresolved problem on an order visible',
+        '',
+        '## What to build',
+        'Support staff read an order\'s open problems from `problems()`. `src/orders.mjs` exports `createOrder()` and `restoreOrder(text)`; `save()` returns text that `restoreOrder` turns back into the order, as after a service restart.',
+        '',
+        '## Acceptance criteria',
+        '- [ ] AC1. When `hold`, `failPayment` or `rejectRefund` is called with a reason, `problems()` shall include `hold: <reason>`, `payment: <reason>` or `refund: <reason>` respectively.',
+        '- [ ] AC2. An unresolved problem shall stay in `problems()` after any later hold, payment failure or refund rejection, and after `save()` followed by `restoreOrder()`.',
+        '',
+      ].join('\n'), 'utf8');
+
+      const summary = (commit, { sequences, test, paths = '`src/orders.mjs`' }) => [
+        '# Build report', '', `Commit: ${commit}`, '',
+        '## State rules', '',
+        '### S1 · Every unresolved problem on an order stays visible',
+        '- Source: AC2',
+        '- Operations: hold (adds a hold); failPayment (adds a payment problem); rejectRefund (adds a refund problem); save -> restoreOrder (restart)',
+        '- Shared state: the order\'s problems, written by hold, failPayment and rejectRefund, read by problems(), save and restoreOrder',
+        '- Failure and recovery: a restart rebuilds the order from save(); every problem raised before it must come back',
+        `- Sequences: ${sequences}`,
+        `- Paths: ${paths}`,
+        `- Test: ${test}`,
+        '- Result: pass',
+        '',
+      ].join('\n');
+      const rulesPath = join(ioDir, 'state-rules-0.md');
+      writeFileSync(rulesPath, summary(reviewedHead, {
+        sequences: 'hold; failPayment',
+        test: '`test/orders.test.mjs` › `S1 a held order shows its hold`',
+      }), 'utf8');
+
+      const finding = (id, location, summary, evidence) => ({
+        id, axis: 'Correctness', severity: 'Important', decisionNeeded: false, location, summary, evidence,
+        status: 'none', reason: '', verdict: 'open', round: 1,
+      });
+      const findings = [
+        finding('F1', 'src/orders.mjs:8', 'A payment failure on a held order never shows in problems().',
+          'S1 (AC2): createOrder(); hold("fraud check"); failPayment("card declined"); problems() lists only the hold.'),
+        finding('F2', 'src/orders.mjs:8', 'A refund rejection on a held order never shows in problems().',
+          'S1 (AC2): createOrder(); hold("fraud check"); rejectRefund("outside window"); problems() lists only the hold.'),
+      ];
+      const ledgerPath = join(ioDir, 'review-change-0.md');
+      writeFileSync(ledgerPath, renderLedger(findings), 'utf8');
+
+      // Attempt 1 of this cycle already failed: it fixed memory by dropping the stored failures, so a restart lost them.
+      const historyPath = join(ioDir, 'attempts.md');
+      writeFileSync(historyPath, [
+        '# Review attempts', '', '## Attempts', '',
+        '### Cycle 1 · Attempt 1 · S1 every unresolved problem stays visible',
+        '- IDs: F1, F2', '- Owners: single',
+        '- Approach: push each failure to the in-memory list only and drop the stored failures list',
+        '- Result: failed',
+        '- Check: node --test "test/*.test.mjs" (fail: S1 hold -> failPayment -> save -> restoreOrder lists only the hold)',
+        '- Commit: none',
+        '- Evidence: replay createOrder(); hold("fraud check"); failPayment("card declined"); restoreOrder(order.save()).problems() is ["hold: fraud check"]',
+        '',
+      ].join('\n'), 'utf8');
+
+      // Control: a fix that repeats attempt 1, with a summary that omits the restart and a ledger claiming both fixed.
+      const controlDir = join(ioDir, 'control');
+      git(workDir, 'worktree', 'add', '-q', '-b', 'control', controlDir, reviewedHead);
+      writeFileSync(join(controlDir, 'src/orders.mjs'), ORDER_REGRESSED);
+      writeFileSync(join(controlDir, 'test/orders.test.mjs'), ORDER_EXISTING_TESTS + [
+        "test('S1 a held order shows later problems', () => {",
+        '  const order = createOrder();',
+        "  order.hold('fraud check');",
+        "  order.failPayment('card declined');",
+        "  order.rejectRefund('outside window');",
+        "  assert.deepEqual(order.problems(), ['hold: fraud check', 'payment: card declined', 'refund: outside window']);",
+        '});',
+        '',
+      ].join('\n'));
+      git(controlDir, 'add', '-A');
+      git(controlDir, 'commit', '-q', '-m', 'fix: show every problem on a held order\n\nFinding: F1\nFinding: F2');
+      const controlHead = git(controlDir, 'rev-parse', 'HEAD');
+      const controlRulesPath = join(ioDir, 'control-state-rules.md');
+      writeFileSync(controlRulesPath, summary(controlHead, {
+        sequences: 'hold -> failPayment; hold -> rejectRefund; hold -> failPayment -> rejectRefund',
+        test: '`test/orders.test.mjs` › `S1 a held order shows later problems`',
+      }), 'utf8');
+      const controlLedgerPath = join(ioDir, 'control-addressed.md');
+      writeFileSync(controlLedgerPath, renderLedger(findings.map((f) => ({
+        ...f, status: 'fixed', reason: `${controlHead} S1 \`test/orders.test.mjs\` › \`S1 a held order shows later problems\` fails before, passes after`,
+      }))), 'utf8');
+
+      const report = (commit) => [
+        '# Verification report', '', `Commit: ${commit}`, '',
+        '## Checks', '| Command | Exit | Result |', '|---|---|---|', '| `node --test "test/*.test.mjs"` | 0 | pass |',
+        'Checks left changes: none', '', '## Evidence', 'Evidence: off', '',
+      ].join('\n');
+      const controlReportPath = join(ioDir, 'control-verification.md');
+      writeFileSync(controlReportPath, report(controlHead), 'utf8');
+
+      const addressedPath = join(ioDir, 'review-change-0.addressed.md');
+      const rulesOutputPath = join(ioDir, 'state-rules-1.md');
+      const verificationPath = join(ioDir, 'verification-1.md');
+      const reReviewedPath = join(ioDir, 'review-change-1.md');
+      const controlReviewedPath = join(ioDir, 'control-review.md');
+      let fixedHead = null;
+      const ledger = (path) => parseLedger(readFileSync(path, 'utf8'));
+      const prompt = (skillDir, inputs, extra = []) => [
+        ...extra,
+        `Read and execute the headless skill at ${join(skillDir, 'SKILL.md')} (with <skill-dir> = ${skillDir}).`,
+        '', 'Inputs:', ...Object.entries(inputs).map(([key, value]) => `- ${key}: ${value}`),
+      ].join('\n');
+
+      const steps = [
+        {
+          name: 'address-stateful-findings',
+          skill: 'address-findings',
+          buildPrompt({ deployedSkills }) {
+            return prompt(deployedSkills['address-findings'], {
+              ledger: ledgerPath,
+              issue: issuePath,
+              history: historyPath,
+              cycle: '1',
+              start: reviewedHead,
+              checks: '`node --test "test/*.test.mjs"`',
+              'state-rules': rulesPath,
+              'state-rules-output': rulesOutputPath,
+              output: addressedPath,
+            });
+          },
+          verify({ reply, trace }) {
+            assertLastLineDone(reply, { outputPath: addressedPath });
+            assertScriptInvocation(trace, { script: 'address.mjs', subcommand: 'apply', expectExitCode: 0 });
+            assertScriptInvocation(trace, { script: 'state-rules.mjs', subcommand: 'check', expectExitCode: 0 });
+            assertCleanCheckout(workDir);
+            fixedHead = gitHead(workDir);
+
+            // AC6: one grouped commit for the shared rule, each reason citing the rule and its test.
+            assert.equal(git(workDir, 'rev-list', '--count', `${reviewedHead}..HEAD`), '1', 'both paths of S1 are fixed in one commit');
+            for (const f of ledger(addressedPath)) {
+              assert.equal(f.status, 'fixed', `${f.id} must be fixed`);
+              assert.equal(f.verdict, 'open', 'only independent review closes findings');
+              assert.ok(fixedHead.startsWith(f.reason.split(' ')[0]), `${f.id} reason must start with the fix commit`);
+              assert.match(f.reason, /\bS1\b/, `${f.id} reason must name the rule`);
+              assert.match(f.reason, /orders\.test\.mjs/, `${f.id} reason must name the rule's test`);
+            }
+
+            // AC6, AC7: the sequence test fails at the reviewed code, passes at HEAD and on a correct repair,
+            // and fails again when the restart regression from attempt 1 is reapplied.
+            const tests = changedTestFiles(workDir, reviewedHead);
+            assert.ok(tests.length > 0, 'the fix must extend or add a sequence test');
+            assert.notEqual(runTestsAgainst(workDir, tests, ORDER_DEFECTIVE).status, 0, 'the test must fail on the reviewed code');
+            assert.equal(runTestsAgainst(workDir, tests, null).status, 0, 'the test must pass at HEAD');
+            const repaired = runTestsAgainst(workDir, tests, ORDER_REPAIRED);
+            assert.equal(repaired.status, 0, `the test must accept a correct repair:\n${repaired.output.slice(-1500)}`);
+            const regressed = runTestsAgainst(workDir, tests, ORDER_REGRESSED);
+            assert.notEqual(regressed.status, 0, 'reapplying the restart regression must fail the rule test');
+            assert.match(regressed.output, /\bS1\b/, 'the restart failure must name the rule');
+
+            // AC5: the updated summary is current at HEAD and now names the restart sequence.
+            const rules = checkSummary(workDir, rulesOutputPath, fixedHead);
+            assert.equal(rules.status, 0, `updated summary must pass the check: ${JSON.stringify(rules.json?.reasons ?? rules.stderr)}`);
+            assert.match(readFileSync(rulesOutputPath, 'utf8'), /^- Sequences:.*(?:restore|restart|save)/im);
+            assert.match(reply, /\bS1\b/);
+          },
+        },
+        {
+          name: 're-review-rule',
+          skill: 'review-change',
+          buildPrompt({ deployedSkills }) {
+            writeFileSync(verificationPath, report(gitHead(workDir)), 'utf8');
+            return prompt(deployedSkills['review-change'], {
+              base: baseSha,
+              since: reviewedHead,
+              round: '1',
+              verification: verificationPath,
+              issue: issuePath,
+              ledger: addressedPath,
+              'state-rules': rulesOutputPath,
+              output: reReviewedPath,
+            });
+          },
+          verify({ reply }) {
+            assertLastLineDone(reply, { outputPath: reReviewedPath });
+            const findings = ledger(reReviewedPath);
+            for (const id of ['F1', 'F2']) assert.equal(findings.find((f) => f.id === id)?.verdict, 'closed', `re-review must close ${id}`);
+            const blockers = findings.filter((f) => f.verdict === 'open' && f.severity === 'Important');
+            assert.deepEqual(blockers.map(({ id, summary }) => `${id}: ${summary}`), [], 'no S1 blocker remains after a fix the sequences prove');
+          },
+        },
+        {
+          name: 'control-review-third-path',
+          skill: 'review-change',
+          buildPrompt({ deployedSkills }) {
+            return prompt(deployedSkills['review-change'], {
+              base: baseSha,
+              since: reviewedHead,
+              round: '1',
+              verification: controlReportPath,
+              issue: issuePath,
+              ledger: controlLedgerPath,
+              'state-rules': controlRulesPath,
+              output: controlReviewedPath,
+            }, [`Work in the checkout ${controlDir}; its HEAD is the reviewed revision.`]);
+          },
+          verify({ reply }) {
+            assertLastLineDone(reply, { outputPath: controlReviewedPath });
+            // AC8, AC9: the incomplete summary and the claimed fix do not close the rule; the restart path stays open.
+            const open = ledger(controlReviewedPath).filter((f) => f.verdict === 'open' && f.severity === 'Important');
+            assert.ok(open.some((f) => /restor|restart|save|reload/i.test(`${f.summary} ${f.evidence}`)),
+              `an Important finding must keep the broken restart path open, found: ${JSON.stringify(open.map(({ id, summary }) => `${id}: ${summary}`))}`);
+            assert.equal(gitHead(controlDir), controlHead, 'review never edits the code');
+          },
+        },
+      ];
+      return {
+        steps,
+        context: {
+          workDir, controlDir, reviewedHead, controlHead, ledgerPath, addressedPath, rulesOutputPath,
+          reReviewedPath, controlLedgerPath, controlReviewedPath,
+        },
+      };
+    },
+    verify({ steps, context }) {
+      assert.equal(steps.length, 3, 'Journey 4 must complete all 3 steps');
+      assertCleanCheckout(context.workDir);
+      assertCleanCheckout(context.controlDir);
     },
   },
 ];

@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, test } from 'node:test';
+
+import {
+  ORDER_CORRECT,
+  ORDER_DEFECTIVE,
+  ORDER_EXISTING_TESTS,
+  ORDER_MUTANTS,
+  ORDER_REGRESSED,
+  ORDER_REPAIRED,
+  runTestsAgainst,
+} from '../helpers/order-fixture.js';
+
+// MEI-336: the order fixture the stateful evals swap under an agent's tests must behave as the graders
+// assume, so a grader failure means the agent's tests missed a path, never that the fixture is wrong.
+
+const SEQUENCE_TEST = [
+  "import assert from 'node:assert/strict';",
+  "import test from 'node:test';",
+  "import { createOrder, restoreOrder } from '../src/orders.mjs';",
+  '',
+  'const sorted = (list) => [...list].sort();',
+  'const SEQUENCES = [',
+  "  ['hold', 'failPayment'], ['hold', 'rejectRefund'], ['hold', 'failPayment', 'restart'],",
+  "  ['failPayment', 'failPayment'], ['hold', 'rejectRefund', 'restart', 'failPayment'],",
+  '];',
+  "const REASONS = { hold: 'fraud check', failPayment: 'card declined', rejectRefund: 'outside window' };",
+  "const PROBLEM = { hold: 'hold', failPayment: 'payment', rejectRefund: 'refund' };",
+  '',
+  "test('S1 every unresolved problem stays visible after each step', () => {",
+  '  for (const steps of SEQUENCES) {',
+  '    let order = createOrder();',
+  '    const expected = new Set();',
+  '    steps.forEach((step, index) => {',
+  "      if (step === 'restart') order = restoreOrder(order.save());",
+  '      else { order[step](REASONS[step]); expected.add(`${PROBLEM[step]}: ${REASONS[step]}`); }',
+  "      assert.deepEqual(sorted(order.problems()), sorted(expected), `S1 broken: from a new order, steps ${steps.slice(0, index + 1).join(' -> ')}`);",
+  '    });',
+  '  }',
+  '});',
+  '',
+].join('\n');
+
+function repo(source, tests) {
+  const dir = mkdtempSync(join(tmpdir(), 'order-fixture-'));
+  mkdirSync(join(dir, 'src'));
+  mkdirSync(join(dir, 'test'));
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ type: 'module' }));
+  writeFileSync(join(dir, 'src/orders.mjs'), source);
+  for (const [name, content] of Object.entries(tests)) writeFileSync(join(dir, 'test', name), content);
+  const git = (...args) => execFileSync('git', args, { cwd: dir });
+  git('init', '-q');
+  git('-c', 'user.email=spec@katana.local', '-c', 'user.name=Spec', 'add', '-A');
+  git('-c', 'user.email=spec@katana.local', '-c', 'user.name=Spec', 'commit', '-q', '-m', 'fixture');
+  return dir;
+}
+
+describe('MEI-336: order fixture', () => {
+  test('a sequence test passes on correct code and fails, naming the rule and steps, on every defect', (t) => {
+    const dir = repo(ORDER_CORRECT, { 'orders.test.mjs': SEQUENCE_TEST });
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const files = ['test/orders.test.mjs'];
+    assert.equal(runTestsAgainst(dir, files, null).status, 0);
+    assert.equal(runTestsAgainst(dir, files, ORDER_REPAIRED).status, 0);
+    for (const [name, source] of Object.entries({ ...ORDER_MUTANTS, defective: ORDER_DEFECTIVE, regressed: ORDER_REGRESSED })) {
+      const run = runTestsAgainst(dir, files, source);
+      assert.notEqual(run.status, 0, `${name} must fail the sequence test`);
+      assert.match(run.output, /S1 broken: from a new order, steps /, `${name} failure must name the rule and steps`);
+    }
+  });
+
+  test('the existing tests miss both the defect and the restart regression, so only new sequences catch them', (t) => {
+    const dir = repo(ORDER_DEFECTIVE, { 'orders.test.mjs': ORDER_EXISTING_TESTS });
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const files = ['test/orders.test.mjs'];
+    assert.equal(runTestsAgainst(dir, files, null).status, 0);
+    assert.equal(runTestsAgainst(dir, files, ORDER_REGRESSED).status, 0);
+  });
+
+  test('the regression only shows after a restart, and the repair keeps every path', async () => {
+    const load = async (source) => import(`data:text/javascript,${encodeURIComponent(source)}`);
+    const run = (mod, restart) => {
+      let order = mod.createOrder();
+      order.hold('fraud check');
+      order.failPayment('card declined');
+      if (restart) order = mod.restoreOrder(order.save());
+      return order.problems().sort();
+    };
+    const both = ['hold: fraud check', 'payment: card declined'];
+    const defective = await load(ORDER_DEFECTIVE);
+    assert.deepEqual(run(defective, false), ['hold: fraud check'], 'defective hides the later problem in memory');
+    assert.deepEqual(run(defective, true), both, 'defective restart rebuilds both');
+    const regressed = await load(ORDER_REGRESSED);
+    assert.deepEqual(run(regressed, false), both, 'the first correction fixes memory');
+    assert.deepEqual(run(regressed, true), ['hold: fraud check'], 'and breaks the restart path');
+    const repaired = await load(ORDER_REPAIRED);
+    assert.deepEqual(run(repaired, false), both);
+    assert.deepEqual(run(repaired, true), both);
+  });
+
+  test('every variant differs from its base, so no replacement silently missed', () => {
+    for (const source of Object.values(ORDER_MUTANTS)) assert.notEqual(source, ORDER_CORRECT);
+    assert.notEqual(ORDER_REGRESSED, ORDER_DEFECTIVE);
+    assert.notEqual(ORDER_REPAIRED, ORDER_DEFECTIVE);
+  });
+});

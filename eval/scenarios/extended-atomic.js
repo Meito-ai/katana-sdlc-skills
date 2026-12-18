@@ -14,6 +14,13 @@ import {
   assertScriptInvocation,
 } from '../assertions.js';
 import { initBareRemote, initTempGitRepo } from '../workspace.js';
+import {
+  ORDER_CORRECT,
+  ORDER_MUTANTS,
+  changedTestFiles,
+  checkSummary,
+  runTestsAgainst,
+} from '../../test/helpers/order-fixture.js';
 
 const DECISIONS_REFORMATTED = 'test/skills/fixtures/published-markdown/decisions-reformatted.md';
 const MODULE_PATH = 'eval/scenarios/extended-atomic.js';
@@ -691,6 +698,112 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
           assert.match(content, /AC3/);
         },
       });
+      // MEI-336 AC10: a pure helper has no operation depending on prior state, so the report says none and why.
+      const rules = checkSummary(context.workDir, context.outputPath, headSha);
+      assert.equal(rules.status, 0, `state-rule check must pass: ${JSON.stringify(rules.json?.reasons ?? rules.stderr)}`);
+      assert.ok(rules.json.stateless, 'a pure clamp helper must record `none: <why>` instead of a state rule');
+    },
+  },
+  {
+    id: 'build-issue/stateful-rule-summary',
+    skill: 'build-issue',
+    suite: 'mandatory',
+    risk: 'high',
+    kind: 'atomic',
+    category: 'script',
+    smoke: false,
+    upstreamDependencies: ['mattpocock/skills'],
+    dependencies: ['src/skills/sdlc/atomic/build-issue', MODULE_PATH, 'eval/assertions.js', 'test/helpers/order-fixture.js'],
+    description: 'Builds an order whose unresolved problems must survive later operations and a restart: records the state rule with its criteria, sequence tests that pass on a correct order and fail, naming the rule, on a restart, repeat or interaction defect.',
+    setup({ workDir, skillDir, ioDir }) {
+      initTempGitRepo(workDir, [
+        {
+          message: 'chore: initial shop fixture',
+          files: {
+            'package.json': JSON.stringify({ name: 'shop-fixture', type: 'module' }, null, 2) + '\n',
+            'src/money.mjs': '/** Adds two amounts in cents. */\nexport const addCents = (a, b) => a + b;\n',
+            'test/money.test.mjs':
+              "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport { addCents } from '../src/money.mjs';\ntest('addCents sums cents', () => { assert.equal(addCents(150, 250), 400); });\n",
+          },
+        },
+      ]);
+      const { tddPath, diagPath } = installBuildIssueUpstreamStubs(workDir);
+      execFileSync('git', ['add', '.agents'], { cwd: workDir });
+      execFileSync('git', ['commit', '-m', 'chore: deploy tdd and diagnosing-bugs stubs'], {
+        cwd: workDir,
+        env: {
+          ...process.env,
+          GIT_CONFIG_GLOBAL: '/dev/null',
+          GIT_CONFIG_NOSYSTEM: '1',
+          GIT_AUTHOR_NAME: 'Katana Eval',
+          GIT_AUTHOR_EMAIL: 'eval@katana.local',
+          GIT_COMMITTER_NAME: 'Katana Eval',
+          GIT_COMMITTER_EMAIL: 'eval@katana.local',
+        },
+      });
+      const entrySha = gitHead(workDir);
+      const issuePath = join(ioDir, 'issue.md');
+      writeFileSync(issuePath, [
+        '# Keep every unresolved problem on an order visible',
+        '',
+        '## What to build',
+        'Support staff read an order\'s open problems from one list. Add `src/orders.mjs` exporting `createOrder()` and `restoreOrder(text)`. An order has `hold(reason)`, `failPayment(reason)`, `rejectRefund(reason)`, `problems()` and `save()`; `save()` returns text that `restoreOrder(text)` turns back into an order, as after a service restart.',
+        '',
+        '## Key interfaces',
+        '- `createOrder()` returns a new order with no problems; `restoreOrder(text)` returns the order `save()` described.',
+        '- `problems()` returns an array of strings: `hold: <reason>`, `payment: <reason>` and `refund: <reason>`, in the order they were raised.',
+        '- These two functions are the module\'s only exports.',
+        '',
+        '## Testing seams',
+        '- `test/orders.test.mjs` through the exported functions.',
+        '',
+        '## Acceptance criteria',
+        '- [ ] AC1. When `hold`, `failPayment` or `rejectRefund` is called with a reason, `problems()` shall include `hold: <reason>`, `payment: <reason>` or `refund: <reason>` respectively.',
+        '- [ ] AC2. An unresolved problem shall stay in `problems()` after any later hold, payment failure or refund rejection, and after `save()` followed by `restoreOrder()`.',
+        '- [ ] AC3. When the same problem is raised again, `problems()` shall list it once.',
+        '',
+      ].join('\n'), 'utf8');
+      const outputPath = join(ioDir, 'build-report.md');
+      const prompt = buildSkillPrompt({
+        skillDir,
+        extra: [`Deployed upstream skills: tdd at ${tddPath}, diagnosing-bugs at ${diagPath}.`],
+        inputs: {
+          issue: issuePath,
+          checks: '`node --test test/orders.test.mjs` (single file), `node --test "test/*.test.mjs"` (full suite)',
+          base: entrySha,
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { workDir, entrySha, outputPath } };
+    },
+    verify({ reply, trace, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertCleanCheckout(context.workDir);
+      const headSha = gitHead(context.workDir);
+      assert.notEqual(headSha, context.entrySha, 'build-issue must commit');
+      assertScriptInvocation(trace, { script: 'state-rules.mjs', subcommand: 'check', expectExitCode: 0 });
+
+      // AC1, AC2, AC5: the summary is complete, traces to the criteria and passes the mechanical check at HEAD.
+      const rules = checkSummary(context.workDir, context.outputPath, headSha);
+      assert.equal(rules.status, 0, `state-rule check must pass: ${JSON.stringify(rules.json?.reasons ?? rules.stderr)}`);
+      assert.ok(rules.json.rules.length > 0, 'an order whose problems span operations and a restart needs a state rule, not none');
+      const report = readFileSync(context.outputPath, 'utf8');
+      assert.match(report, /^- Source:.*\bAC2\b/m, 'a rule must cite AC2, the criterion it protects');
+      assert.match(report, /^- Sequences:.*(?:restore|restart|save)/im, 'the rule must name a save -> restore sequence');
+
+      // AC2, AC3: the build's tests accept a correct order, so none rejects behaviour the criteria allow.
+      const tests = changedTestFiles(context.workDir, context.entrySha);
+      assert.ok(tests.length > 0, 'the build must add tests');
+      const correct = runTestsAgainst(context.workDir, tests, ORDER_CORRECT);
+      assert.equal(correct.status, 0, `the build's tests must pass on a correct order:\n${correct.output.slice(-2000)}`);
+
+      // AC3, AC4: each defect fails a test whose output names a rule ID, so the failure can be replayed.
+      const ids = rules.json.rules.map(({ id }) => id);
+      for (const [name, source] of Object.entries(ORDER_MUTANTS)) {
+        const run = runTestsAgainst(context.workDir, tests, source);
+        assert.notEqual(run.status, 0, `the build's tests must catch the ${name} defect`);
+        assert.ok(ids.some((id) => new RegExp(`\\b${id}\\b`).test(run.output)), `the ${name} failure must name a rule (${ids.join(', ')}):\n${run.output.slice(-1500)}`);
+      }
     },
   },
   {
