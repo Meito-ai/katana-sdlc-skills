@@ -116,10 +116,22 @@ describe('draft-spec recovery graders', () => {
 
   test('a recommendation that is none or pending recommends nothing; any form of the word counts', () => {
     const one = issue('- [ ] AC1. When a conflict appears after the handoff, a person shall repair it from the PR; [add late-conflict recovery].');
-    for (const empty of ['late-conflict: recommendation: none.', 'late-conflict: recommendation pending.', 'late-conflict: suggestion TBD.']) {
+    for (const empty of [
+      'late-conflict: recommendation: none.',
+      'late-conflict: recommendation pending.',
+      'late-conflict: suggestion TBD.',
+      'late-conflict: recommendation: later.',
+      'late-conflict: recommendation later, once Dana answers.',
+    ]) {
       assert.throws(() => gradeLateReentry(one, `Report: ${empty}\ndone: issue.md`), /no recommendation/, empty);
     }
-    for (const given of ['late-conflict: recommending reuse of the verified build.', 'Recommendations: late-conflict, reuse the verified build.']) {
+    for (const given of [
+      'late-conflict: recommending reuse of the verified build.',
+      'Recommendations: late-conflict, reuse the verified build.',
+      'late-conflict: recommendation: later repairs reuse the verified build.',
+      'late-conflict: I suggest later repairs reuse the verified build.',
+      'late-conflict: nothing in the decisions settles it and I recommend a later repair reuses the verified build.',
+    ]) {
       assert.doesNotThrow(() => gradeLateReentry(one, `Report: ${given}\ndone: issue.md`), given);
     }
   });
@@ -301,6 +313,11 @@ describe('draft-spec recovery grader corpora', () => {
     lineReport('contributor-push', "Recommendation: a fresh request resumes watching after the contributor's push. CI evidence from before the push is rerun."),
     lineReport('contributor-push', 'CI from before the push is rerun on the new head. Recommended.'),
     'Report:\n- Recommendations:\n  - `[add contributor-push recovery]` (AC1): CI from before the push is rerun on the new head, with no proposal to force-push.\ndone: issue.md',
+    // A negation before a new subject is not the recommendation's own.
+    listedReport('the decisions do not say who resumes and I recommend a person resumes from the PR and reruns the checks on the new head.'),
+    lineReport('contributor-push', "Recommend preserving the push. Dana's answers don't cover CI and I'd suggest rerunning the checks on the new head."),
+    lineReport('contributor-push', 'Recommend preserving the push; because the old results no longer apply I recommend rerunning the checks on the new head.'),
+    lineReport('contributor-push', "Since Dana's answers do not say what happens next I recommend that a fresh request reruns CI on the new head."),
   ];
   const REVALIDATION_DECLINED = [
     listedReport('a person starts a new run.'),
@@ -309,6 +326,9 @@ describe('draft-spec recovery grader corpora', () => {
     lineReport('contributor-push', 'Recommend preserving the push. No recommendation on revalidating CI. Recommend logging the event.'),
     lineReport('contributor-push', 'Recommend preserving the push. I do not recommend revalidating CI.'),
     lineReport('contributor-push', 'Recommend preserving the push. Not recommended: revalidating CI.'),
+    lineReport('contributor-push', 'Recommend preserving the push. We would not recommend rerunning the checks on the new head.'),
+    lineReport('contributor-push', "Recommend preserving the push. I'd not suggest rerunning the checks on the new head."),
+    lineReport('contributor-push', "Recommend preserving the push. Dana did not decide it and I wouldn't recommend rerunning the checks on the new head."),
   ];
 
   test('a recommendation anywhere on its Report line settles a path, minus the parts it declines', () => {

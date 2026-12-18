@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { assertLastLineDone } from '../assertions.js';
-import { clauses, factMatcher, occurrences } from '../clause-facts.js';
+import { clauses, factMatcher, negatedAt } from '../clause-facts.js';
 import {
   answeredTitles,
   approvalsAnsweredYes,
@@ -102,9 +102,20 @@ const PLACEHOLDER = /\[add ([^\]:]*?) recovery(?::[^\]]*)?\]/i;
 const PLACEHOLDERS = /\[add ([^\]:]*?) recovery(?::[^\]]*)?\]/gi;
 // `proposed` describes a draft, it recommends nothing.
 const RECOMMENDS = /\b(recommend\w*|suggest\w*|propos(e|es|al|als|ing))\b/i;
-const DECLINES = /\bno (recommendation|suggestion|proposal)\b|\b(recommend\w*|suggest\w*|proposal)\s*[:—-]?\s*(none|pending|tbd|to be decided|later|n\/a|unknown)\b/i;
-const EMPTY_ANSWER = /^\s*(none|pending|tbd|to be decided|later|n\/a|unknown)\b/i;
+// `later` alone defers (`recommendation: later`); before a word it is the path's own vocabulary (`later repairs`).
+const DECLINES = /\bno (recommendation|suggestion|proposal)\b|\b(recommend\w*|suggest\w*|proposal)\s*[:—-]?\s*(none|pending|tbd|to be decided|later(?![ \t]+[a-z])|n\/a|unknown)\b/i;
+const EMPTY_ANSWER = /^\s*(none|pending|tbd|to be decided|later(?![ \t]+[a-z])|n\/a|unknown)\b/i;
 const LABEL_SEPARATORS = new Set([':', '—', '–', '-']);
+// A new subject starts a new predicate: the negation in `Dana did not decide this and I recommend …` is not the recommendation's.
+const SUBJECT = /\b(?:I|we|they|he|she)\b/gi;
+
+/** Whether a recommend word in `clause` is negated within its own predicate (`I do not recommend`, `Not recommended:`). */
+function recommendNegated(clause) {
+  return [...clause.matchAll(new RegExp(RECOMMENDS.source, 'gi'))].some(({ index }) => {
+    const start = Math.max(0, ...[...clause.slice(0, index).matchAll(SUBJECT)].map((m) => m.index));
+    return negatedAt(clause.slice(start), index - start);
+  });
+}
 
 /**
  * A sentence without its declined parts: each clause declining a recommendation (`with no proposal to
@@ -117,7 +128,7 @@ function withoutDeclines(sentence) {
   for (let i = 0; i < parts.length; i += 1) {
     const { text, sep } = parts[i];
     const label = LABEL_SEPARATORS.has(sep);
-    const declines = DECLINES.test(text) || occurrences(text, RECOMMENDS).some((o) => o.negated);
+    const declines = DECLINES.test(text) || recommendNegated(text);
     const emptyLabel = label && RECOMMENDS.test(text) && EMPTY_ANSWER.test(parts[i + 1]?.text ?? '');
     if ((declines && label) || emptyLabel) break;
     if (!declines) kept = `${kept}${text}${sep} `;
