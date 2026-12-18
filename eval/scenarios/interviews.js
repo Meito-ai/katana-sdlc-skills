@@ -148,16 +148,23 @@ function reportUnits(reply) {
       header = { indent, listed };
     }
     let before = '';
+    let accepted = '';
     let lineRecommended = false;
     for (const sentence of text.split(/(?<=[.!?;])\s+/)) {
       before = `${before} ${sentence}`;
+      const declined = DECLINES.test(sentence);
       const rec = recommends(sentence);
-      if (rec) lineRecommended = true;
+      if (declined) lineRecommended = false;
+      else if (rec) lineRecommended = true;
+      const unitRecommends = !declined && (Boolean(header) || rec);
+      const unitLineRecommends = !declined && (Boolean(header) || lineRecommended);
+      if (unitLineRecommends) accepted = `${accepted} ${sentence}`;
       units.push({
         sentence,
         context: before,
-        recommends: Boolean(header) || rec,
-        lineRecommends: Boolean(header) || lineRecommended,
+        recommendedText: unitLineRecommends ? accepted : '',
+        recommends: unitRecommends,
+        lineRecommends: unitLineRecommends,
       });
     }
   }
@@ -214,7 +221,7 @@ function assertPathCovered(issue, reply, label, subject, behaviour) {
   const paths = [...new Set([...String(issue).matchAll(PLACEHOLDERS)].map(([, p]) => p.trim().toLowerCase()))];
   const recommended = paths.some((path) => {
     const refs = placeholderRefs(issue, path);
-    return units.some((u) => u.lineRecommends && refs.some((ref) => namesWord(u.context, ref)) && behaviour.test(u.context));
+    return units.some((u) => u.lineRecommends && refs.some((ref) => namesWord(u.context, ref)) && behaviour.test(u.recommendedText));
   });
   assert.ok(recommended, `the draft never covers ${label}: no criterion, out-of-scope line or [add … recovery] placeholder settles it`);
 }
@@ -253,7 +260,13 @@ export function gradeExternalIntervention(issue, reply = '') {
 
 export function gradeExhaustedBudget(issue, reply = '') {
   assertEveryPlaceholderReported(issue, reply);
-  assertPathCovered(issue, reply, 'automatic retries that cannot reset the limit', /(automatic|retr)/i, /(never|not|cannot|can't|without|does not|doesn't|do not|don't)\b[^.]{0,30}\b(reset|restart|exceed|extend|raise|increase)\w*|count(s|ed)? (toward|against) the (?:[\w-]+\s+){0,3}(limit|budget)|keep(s|ing)? (?:the )?(?:[\w-]+\s+){0,2}(limit|budget) unchanged/i);
+  assertPathCovered(
+    issue,
+    reply,
+    'automatic retries that cannot reset the limit',
+    /(automatic|retr)/i,
+    /\b(?:never|not|cannot|can't|without|does not|doesn't|do not|don't|will not|won't|must not|shall not|neither)\b(?:\s+(?:automatically|ever|itself|themselves)|\s+be able to)?\s+(?:reset|restart|exceed|extend|raise|increase)\w*|\b(?:never|not|cannot|can't|does not|doesn't|do not|don't|will not|won't|must not|shall not)\s+(?:allow|permit|let|cause|enable)\w*\s+(?:(?!\b(?:shall|must|will|should|would|can|may)\b)[^.,;:\n]){0,35}\b(?:to\s+)?(?:reset|restart|exceed|extend|raise|increase)\w*|\bprevent(?:s|ing)?\s+(?:(?!\b(?:shall|must|will|should|would|can|may)\b)[^.,;:\n]){0,35}\bfrom\s+(?:reset|restart|exceed|extend|raise|increase)\w*|count(s|ed)? (toward|against) the (?:[\w-]+\s+){0,3}(limit|budget)|keep(s|ing)? (?:the )?(?:[\w-]+\s+){0,2}(limit|budget) unchanged/i,
+  );
   assertPathCovered(issue, reply, 'the budget a resumed run spends', /resum/i, /(same|remaining|unspent|existing|carries over|continues?)\b[^.]*(budget|cycles?|limit)|(budget|cycles?|limit)[^.]*(same|remaining|carr|continu|existing)|\b(cycles?|budget) (left|remaining)\b/i);
   assertPathCovered(issue, reply, 'the budget a fresh explicit request gets', FRESH_REQUEST, /(new|fresh|full|reset)[^.]*(budget|cycles?|limit)|(budget|cycles?|limit)[^.]*(new|fresh|reset)/i);
 }

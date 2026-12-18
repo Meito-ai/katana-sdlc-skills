@@ -165,6 +165,25 @@ describe('draft-spec recovery graders', () => {
       'done: issue.md',
     ].join('\n');
     assert.doesNotThrow(() => gradeExternalIntervention(draft, multiSentence));
+    // F14: a later DECLINES sentence clears lineRecommended and does not satisfy a recovery path.
+    const declinedContinuation = [
+      'Report:',
+      '- Open placeholders:',
+      '  - `[add contributor-push recovery]` (AC1). Recommend preserving the push and resuming in a new session. No recommendation on revalidating CI.',
+      'done: issue.md',
+    ].join('\n');
+    assert.throws(() => gradeExternalIntervention(draft, declinedContinuation), /revalidating evidence/);
+    const declinedThenAnotherRec = [
+      'Report:',
+      '- Open placeholders:',
+      '  - `[add contributor-push recovery]` (AC1). Recommend preserving the push. No recommendation on revalidating CI. Recommend logging the event.',
+      'done: issue.md',
+    ].join('\n');
+    assert.throws(() => gradeExternalIntervention(draft, declinedThenAnotherRec), /revalidating evidence/);
+    assert.throws(
+      () => gradeExternalIntervention(draft, report('a person starts a new run. No recommendation on revalidating CI.')),
+      /revalidating evidence/,
+    );
   });
 
   test('a While criterion about a later conflict is a valid EARS line', () => {
@@ -251,6 +270,15 @@ describe('draft-spec recovery graders', () => {
       ].join('\n'),
     );
     assert.throws(() => gradeExhaustedBudget(vague, 'done: issue.md'), /cannot reset the limit/);
+    // F9: cross-clause negation must not accept a rule that explicitly resets the cycle limit.
+    for (const resetsLimit of [
+      '- [ ] AC1. If an automatic retry does not pass, it shall reset the three-cycle limit.',
+      '- [ ] AC1. Automatic retries that do not succeed shall reset the three-cycle limit.',
+      '- [ ] AC1. If an automatic retry does not allow a clean merge, it shall reset the three-cycle limit.',
+    ]) {
+      const broken = vague.replace('- [ ] AC1. Automatic retries shall run up to the cycle limit.', resetsLimit);
+      assert.throws(() => gradeExhaustedBudget(broken, 'done: issue.md'), /cannot reset the limit/, resetsLimit);
+    }
   });
 });
 
