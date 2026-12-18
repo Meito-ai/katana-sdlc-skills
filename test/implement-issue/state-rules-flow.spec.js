@@ -114,7 +114,12 @@ describe('MEI-336: a stateful fix proves itself before re-review (AC6, AC7)', ()
     assert.match(fix, /retry up to 3 attempts per class per outer cycle/);
     assert.match(flat(rounds), /`state-rules`, `state-rules-output=<run>\/state-rules-<n>\.md`/);
     assert.match(flat(publish), /`state-rules-output=<run>\/<repo>\/state-rules-<n>\.md`/);
-    assert.match(flat(address), /`state-rules-output` that passes `node <skill-dir>\/scripts\/state-rules\.mjs check <state-rules-output> --commit <HEAD>`/);
+    const record = section(address, '4. Record', 3);
+    const checked = record.indexOf('state-rules.mjs check - --commit <HEAD>');
+    assert.ok(checked >= 0, 'the fixer pipes its updated summary to the check on stdin');
+    assert.ok(checked < record.indexOf('address.mjs apply'), 'the summary is checked before any port is written');
+    assert.match(record, /ends `done` only with a ledger the script wrote, then writes the checked summary to `state-rules-output`/);
+    assert.doesNotMatch(fix, /write the updated summary to `state-rules-output`/, 'step 3 must not write the port before the check');
     assert.match(section(address, '5. Report', 3), /each rule's test and its before\/after result/);
   });
 });

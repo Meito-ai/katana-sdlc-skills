@@ -36,8 +36,7 @@ A missing or unreadable required input ends the run as `blocked: missing <input>
 - **`output`** (required): addressed ledger path, distinct from `ledger` for comparison on re-review.
 - **`state-rules-output`** (optional, with `state-rules`): path for the updated summary.
 
-Writes its ports only on `done`, overwriting any file there, and no other file. The fixes themselves go
-into commits.
+Writes its ports only on `done`, overwriting any file there, and no other file.
 
 ## Results
 
@@ -118,8 +117,7 @@ reviewed change for variants. Keep unrelated rules in separate groups and give e
    name and commit once per group, including `Finding: F<n>` per fixed ID, `Decided:` for new
    implementer decisions, and any significant-choice or focused formal-model trailers per
    [attempts.md](attempts.md#significant-decisions-and-formal-models). Start each reason with that
-   commit SHA; for a rule, follow it with the rule ID and test, and write the updated summary to
-   `state-rules-output`.
+   commit SHA; for a rule, follow it with the rule ID and test, and update its summary entry.
 3. **Answer: `answered`.** When the finding is wrong, already handled or out of this change's scope, make
    no change. The reason states why in one line and cites the code, the criterion or the rule that
    shows it.
@@ -133,7 +131,10 @@ review changes verdicts.
 
 ### 4. Record
 
-Pipe the outcomes to the script as JSON, one object per open finding, saved to no file:
+With `state-rules-output`, first pipe the updated summary, its `Commit:` at HEAD, to
+`node <skill-dir>/scripts/state-rules.mjs check - --commit <HEAD>` (adding `--checkout <checkout>` across
+repos); still failing, end `blocked: state rules fail: <rule>`. Then pipe the outcomes to the script as
+JSON, one object per open finding, saved to no file:
 
 ```json
 [
@@ -151,12 +152,11 @@ JSON
 
 For findings settled through `decisions`, add `--settled F2,F5` using only the IDs matched to their
 specific questions. With `repo`, add `--repo <repo>`: only that repo's open findings need an outcome.
-The script sets only Status and Reason. It fails, naming the finding, on a missing outcome, an empty
+It fails, naming the finding, on a missing outcome, an empty
 reason, a `fixed` reason not starting with a commit, a decision-needed finding that is neither
 `escalated`, `--settled`, nor records its own `(implementer)` decision, or an update to a finding that
-is not open; fix that outcome and rerun. The skill ends `done` only with a ledger the script wrote, and
-with `state-rules-output` that passes `node <skill-dir>/scripts/state-rules.mjs check <state-rules-output> --commit <HEAD>`
-(adding `--checkout <checkout>` across repos), else ends `blocked: state rules fail: <rule>`.
+is not open; fix that outcome and rerun. The skill ends `done` only with a ledger the script wrote, then
+writes the checked summary to `state-rules-output`.
 
 ### 5. Report
 
