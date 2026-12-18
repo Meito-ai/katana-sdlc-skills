@@ -158,6 +158,13 @@ describe('draft-spec recovery graders', () => {
     assert.doesNotThrow(() =>
       gradeExternalIntervention(draft, report("any CI results from before the contributor's push would be rerun.")),
     );
+    const multiSentence = [
+      'Report:',
+      '- Open placeholders:',
+      "  - `[add contributor-push recovery]` (AC1). Recommendation: a fresh request resumes watching after the contributor's push. CI evidence from before the push is rerun.",
+      'done: issue.md',
+    ].join('\n');
+    assert.doesNotThrow(() => gradeExternalIntervention(draft, multiSentence));
   });
 
   test('a While criterion about a later conflict is a valid EARS line', () => {

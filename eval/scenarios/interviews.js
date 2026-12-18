@@ -147,9 +147,17 @@ function reportUnits(reply) {
       header = { indent, listed };
     }
     let before = '';
+    let lineRecommended = false;
     for (const sentence of text.split(/(?<=[.!?;])\s+/)) {
       before = `${before} ${sentence}`;
-      units.push({ sentence, context: before, recommends: Boolean(header) || recommends(sentence) });
+      const rec = recommends(sentence);
+      if (rec) lineRecommended = true;
+      units.push({
+        sentence,
+        context: before,
+        recommends: Boolean(header) || rec,
+        lineRecommends: Boolean(header) || lineRecommended,
+      });
     }
   }
   return units;
@@ -205,7 +213,7 @@ function assertPathCovered(issue, reply, label, subject, behaviour) {
   const paths = [...new Set([...String(issue).matchAll(PLACEHOLDERS)].map(([, p]) => p.trim().toLowerCase()))];
   const recommended = paths.some((path) => {
     const refs = placeholderRefs(issue, path);
-    return units.some((u) => u.recommends && refs.some((ref) => namesWord(u.context, ref)) && behaviour.test(u.context));
+    return units.some((u) => u.lineRecommends && refs.some((ref) => namesWord(u.context, ref)) && behaviour.test(u.context));
   });
   assert.ok(recommended, `the draft never covers ${label}: no criterion, out-of-scope line or [add … recovery] placeholder settles it`);
 }
