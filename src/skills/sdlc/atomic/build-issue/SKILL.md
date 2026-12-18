@@ -109,7 +109,7 @@ Run only with `adr-conventions`; when resuming, skip any ADR already committed o
 
 ### 3. Build
 
-If `verification` was passed, fix its failed checks or observed E2E defects first. Pin each `(guard)` criterion first with a
+Fix any `verification` failures first. Pin each `(guard)` criterion first with a
 test that passes today and must keep passing. Then:
 
 - A bug starts with `diagnosing-bugs`: its loop from `## Current behaviour`, and its regression test at

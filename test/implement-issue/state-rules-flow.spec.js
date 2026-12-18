@@ -54,6 +54,12 @@ describe('MEI-336: the build records state rules (AC1-AC4, AC10)', () => {
     assert.match(tests, /replaying them on the same revision reproduces it/);
   });
 
+  test('AC10: test-first building still runs typecheck and the single-test command as it goes', () => {
+    // `checks` requires the single-test-file command for development; a budget trim must not drop its use.
+    assert.match(flat(build), /the single-test-file command \(development only, never a final check\)/);
+    assert.match(section(build, '3. Build', 3), /Run typecheck and single tests as you go/);
+  });
+
   test('AC10: a change with no state keeps ordinary tests and says why', () => {
     assert.match(section(rulesDoc, 'When a rule is needed'), /`none: <why no operation depends on prior state>` and keep ordinary tests/);
     assert.match(section(build, '3. Build', 3), /otherwise the report says `none` and why/);
