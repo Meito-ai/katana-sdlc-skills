@@ -563,7 +563,14 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   approach while attempts remain; a finding is marked `fixed` only after final targeted checks pass.
   The skill updates only status and reason, leaving verdict and round to the reviewer. It decides an
   unsettled choice by the nearest settled rule and records `F<n>: <question> -> <choice>, per <rule> (implementer)`
-  in the reason, which the ledger script accepts as settled. A class that exhausts its 3-attempt
+  in the reason, which the ledger script accepts as settled. When a fix resolves a significant
+  in-scope choice, its commit also records `Significant-Decision:`, `Alternatives:`, `Trade-offs:`
+  and `Evidence:` trailers alongside `Decided:`. A focused formal model may be added only with a
+  named rule at risk, a stated verification gap and added coverage (skipping the model when ordinary
+  checks suffice while keeping executable sequence tests in either case), recording `Formal-Model:`,
+  `Rule:`, `Failure:`, `Verification-Gap:`, `Model-Advantage:`, `Assumptions:`, `Bounds:`,
+  `Results:`, `Limitations:`, `Remaining-Uncertainty:` and `Sequence-Tests:` in the commit message
+  and finding reason. A class that exhausts its 3-attempt
   budget or hits an approved-scope conflict (`scope-conflict`) is escalated with its evidence. The
   reply includes per-class attempt records and any `scope-conflict`, and ends `done: <output>` even
   for escalations.
@@ -580,10 +587,11 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Inputs** · Pass **`base`**, **`title`**, the last review **`ledger`** file and the final
   **`verification`** report file. Add `closing-reference`, a design or trivial-change
   `triage-line`, any `design` the issue doesn't hold (approved, or decided in the build),
-  `significant-decisions` (significant choices and any focused formal model to render under
-  `## Significant decisions` via `scripts/significant-decisions.mjs`, recovered from commits and
-  `ledger` when omitted, omitted completely when none exist, and updated in place on refresh without
-  duplicating), `footer`,
+  `significant-decisions` (significant choices and any focused formal model validated on stdin before
+  writing `output` and rendered under `## Significant decisions` via
+  `scripts/significant-decisions.mjs`, recovered from commits and `ledger` when omitted, omitted
+  completely when none exist, and updated in place on refresh without duplicating; stale/missing pins
+  or missing fields end `blocked: malformed significant decisions` without rerunning checks), `footer`,
   the verification `evidence` directory and the cross-repo `coverage` report stamped with the
   same SHA as `verification`. `draft` defaults to `no`, which opens a new PR ready for review. Set
   it to `yes` to request a draft. Evidence gaps make a new PR a draft and add

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
-import { SKILLS_ROOT, sectionOf } from '../helpers/skills.js';
+import { REPO_ROOT, SKILLS_ROOT, sectionOf } from '../helpers/skills.js';
 
 // MEI-335 AC6-AC9 (R28, R29): resolve in-scope choices without extra approval steps, keep scope
 // changes on the existing gate, allow focused formal models only with a named rule and verification
@@ -93,6 +93,17 @@ describe('MEI-335 AC6-AC9: implementation decisions, formal modelling and PR rep
     const fixStep = step3.slice(step3.indexOf('2. **Fix: `fixed`.**'));
     assert.match(fixStep, /significant-choice or focused formal-model trailers.*attempts\.md#significant-decisions-and-formal-models/i);
     assert.match(flat(addressAttempts), /Read when.*significant choice or considers a focused formal model/i);
+
+    // F10 regression: docs/atomic-skills.md and README.md document address-findings's
+    // significant-decision trailers and optional focused formal-model procedure.
+    const atomicDocs = readFileSync(join(REPO_ROOT, 'docs/atomic-skills.md'), 'utf8');
+    const addrSection = flat(sectionOf(atomicDocs, '[`address-findings`](../src/skills/sdlc/atomic/address-findings)') ?? '');
+    assert.match(addrSection, /Significant-Decision:/);
+    assert.match(addrSection, /Formal-Model:/);
+    assert.match(addrSection, /executable sequence tests/i);
+    const readme = readFileSync(join(REPO_ROOT, 'README.md'), 'utf8');
+    const addrBullet = readme.split('\n').find((line) => line.includes('[`address-findings`]')) ?? '';
+    assert.match(addrBullet, /significant-choice.*formal-model/i);
   });
 
   test('AC9: formal model under ## Significant decisions carries all required fields and refreshes without duplicating', () => {
