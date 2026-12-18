@@ -94,26 +94,29 @@ function names(where, scenario) {
 
 /**
  * The `## Evidence` section of a verification report: whether it reads `Evidence: off`, and
- * `{ result, where }` per row of its table.
+ * `{ criterion, result, where }` per row of its table.
  */
 function evidenceOf(report) {
   const section = report.split(/^## /m).find((part) => part.startsWith('Evidence\n')) ?? '';
   const rows = [...section.matchAll(/^\|([^|\n]*)\|([^|\n]*)\|(.*)\|[ \t]*$/gm)]
-    .map(([, , result, where]) => ({ result: result.trim().toLowerCase(), where: where.trim() }))
+    .map(([, criterion, result, where]) => ({ criterion: criterion.trim(), result: result.trim().toLowerCase(), where: where.trim() }))
     .filter(({ result }) => result && !/^-+$/.test(result) && result !== 'result');
   return { off: /^Evidence:[ \t]*off[ \t]*$/m.test(section), rows };
 }
 
 /**
  * Why a `Run: e2e` rule fails against the checks report, or null: a `fail` row naming its scenario
- * fails it, an `evidence`, `pass` or `gap` row passes it (a gap stays in the report, which the route
- * reads), and no row naming it, as with `Evidence: off`, makes it invalid.
+ * fails it, an `evidence`, `pass` or `gap` row naming it passes it, and so does a `gap` row recorded
+ * for one of its `criteria` (a budget-blocked run executes no scenario, so its gap rows name only the
+ * obstacle). A gap stays in the report, which the route reads. No such row, as with `Evidence: off`,
+ * makes the rule invalid.
  */
-function e2eFailure(evidence, scenario) {
+function e2eFailure(evidence, scenario, criteria) {
   const rows = evidence.rows.filter(({ where }) => names(where, scenario));
   const failed = rows.find(({ result }) => result === 'fail');
   if (failed) return `${scenario} fails in the checks report: ${failed.where}`;
   if (rows.some(({ result }) => ['evidence', 'pass', 'gap'].includes(result))) return null;
+  if (evidence.rows.some(({ criterion, result }) => result === 'gap' && criteria.includes(criterion))) return null;
   return `no row in the checks report names ${scenario}: ${evidence.off ? 'the report has Evidence: off; ' : ''}`
     + "the build's E2E run must execute it, or move the sequence test into the suite and drop Run: e2e";
 }
@@ -201,7 +204,8 @@ export function checkStateRules({ summary, commit, checkout = '.', checks = null
     if (!['checks', 'e2e'].includes(run)) invalid.push('Run must be checks or e2e');
     if (run === 'e2e' && repo !== null) invalid.push(`Run: e2e is not allowed across repos: put the sequence test in ${repo}'s own suite`);
     else if (run === 'e2e' && ref && evidence) {
-      const failure = e2eFailure(evidence, ref[2]);
+      const criteria = (fields.Source ?? '').match(/[A-Za-z]+\d+/g) ?? [];
+      const failure = e2eFailure(evidence, ref[2], criteria);
       if (failure) invalid.push(failure);
     }
 

@@ -63,6 +63,6 @@ a repeated field, a duplicate ID, an unknown source, a
 test or path absent at the commit, any `fail` result (naming its `Replay`, which a `fail` needs), a
 stale rule (its `Paths` or test changed since the summary's commit) and an `e2e` rule whose scenario
 has a `fail` row in the `--checks` report at that commit. An `evidence` row naming the scenario
-passes it. A `gap` row naming the scenario passes and stays in the report; no row, as with `Evidence: off`, is invalid:
+passes it. A `gap` row naming the scenario, or recorded for one of its source criteria (a budget block), passes and stays in the report; no row, as with `Evidence: off`, is invalid:
 the build's E2E run must execute the scenario, or its sequence test moves into the suite. Without
 `--checks`, as in build and fix runs, the row is left to the handoff. With `--repo`, any `e2e` rule fails.

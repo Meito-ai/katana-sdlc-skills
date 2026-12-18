@@ -81,7 +81,7 @@ describe('MEI-336: handoff, retry and resume check the evidence (AC5)', () => {
     // Per the person's F25 decision: across repos a state rule's test sits in its own repo's suite;
     // in one repo a gap row stays in <run>/checks-<n>.md, which route and resume read.
     assert.match(section(rulesDoc, 'Sequence tests'), /Across repos \(`repo` passed\) every rule's test sits in that repo's own suite: the check rejects `Run: e2e` there/);
-    assert.match(section(rulesDoc, 'Summary format'), /A `gap` row naming the scenario passes and stays in the report; no row, as with `Evidence: off`, is invalid/);
+    assert.match(section(rulesDoc, 'Summary format'), /A `gap` row naming the scenario, or recorded for one of its source criteria \(a budget block\), passes and stays in the report; no row, as with `Evidence: off`, is invalid/);
     assert.match(section(rulesDoc, 'Summary format'), /Without `--checks`, as in build and fix runs, the row is left to the handoff/);
     assert.match(section(repoBuild, '4. Check each target'), /state-rules\.mjs check <state-rules> --commit <head> --checkout <worktree> --repo <name>`/);
     assert.match(section(build, '5. Check the committed build and report', 3), /\(with `--checkout <checkout>` and `--repo <repo>` when passed\)/);

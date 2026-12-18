@@ -183,6 +183,14 @@ describe('MEI-336: state-rules.mjs check', () => {
       assert.equal(gap.code, 0, `${where}: ${JSON.stringify(gap.out)}`);
       assert.equal(gap.out.rules[0].status, 'current');
     }
+    // A budget-blocked run executes no scenario, so check-change records one gap row per criterion
+    // naming only the obstacle: the row for the rule's source criterion carries the rule's gap.
+    const blocked = check(dir, summary(first, E2E), first, ['--checks', writeReport(evidenceReport(first, [
+      '| AC1 | gap | budget block: estimated $3.60 exceeds the $2.50 ceiling |',
+      '| AC2 | gap | budget block: estimated $3.60 exceeds the $2.50 ceiling |',
+    ]))]);
+    assert.equal(blocked.code, 0, `a budget block never withholds the handoff: ${JSON.stringify(blocked.out)}`);
+    assert.equal(blocked.out.rules[0].status, 'current');
     const failed = check(dir, summary(first, E2E), first, ['--checks', writeReport(evidenceReport(first, [
       '| AC2 | fail | orders/restart-keeps-problems: hold lost after restart |',
       '| AC3 | gap | budget block: estimated $3.60 exceeds the $2.50 ceiling |',
@@ -199,6 +207,8 @@ describe('MEI-336: state-rules.mjs check', () => {
     const cases = {
       'Evidence: off': evidenceReport(first, [], 'off'),
       "another scenario's gap": evidenceReport(first, ['| AC3 | gap | orders/export: missing credential |']),
+      "another criterion's budget block": evidenceReport(first, ['| AC3 | gap | budget block: estimated $3.60 exceeds the $2.50 ceiling |']),
+      "evidence for the source criterion from another scenario": evidenceReport(first, ['| AC2 | evidence | orders/export: `evidence/AC2.txt` |']),
       'a longer scenario name': evidenceReport(first, ['| AC2 | evidence | orders/restart-keeps-problems-extended: `evidence/AC2.txt` |']),
     };
     for (const [name, text] of Object.entries(cases)) {
