@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
@@ -629,5 +629,68 @@ describe('MEI-335 AC4-AC5: AC-count advisory and revised-cap feasibility', () =>
     assert.equal(revised.existingChildrenCount, 2);
     assert.match(revised.reason, /revised/i);
     assert.match(revised.reason, /unchanged existing children/i);
+  });
+
+  test('F16 & F17: ac-check accepts literal "keep together", rejects coerced non-integers, and slice-spec documents stdin schema', () => {
+    // F16: literal "keep together" works in both JS API and CLI
+    const keepTogetherRes = checkAcAdvisory([
+      {
+        ref: 'S1',
+        title: 'Decline and verification sequence',
+        estimatedAcs: 11,
+        behaviors: ['decline-then-verification-fail sequence'],
+        singleSessionVerifiable: true,
+        recommendation: 'keep together',
+        reason: 'Interacting operations tested on one sequence seam.',
+      },
+    ]);
+    assert.equal(keepTogetherRes.ok, true);
+    assert.equal(keepTogetherRes.warnings.length, 1);
+    assert.equal(keepTogetherRes.warnings[0].recommendation, 'keep');
+
+    const cliKeepTogether = runCli(['ac-check'], {
+      stdin: JSON.stringify([
+        {
+          ref: 'S1',
+          title: 'Decline sequence',
+          estimatedAcs: 11,
+          behaviors: ['decline-verification ordering'],
+          singleSessionVerifiable: true,
+          recommendation: 'Keep  Together',
+          reason: 'One sequence seam covers all 11 criteria.',
+        },
+      ]),
+    });
+    assert.equal(cliKeepTogether.exitCode, 0, cliKeepTogether.stderr);
+    assert.equal(JSON.parse(cliKeepTogether.stdout).warnings[0].recommendation, 'keep');
+
+    // F16: slice-spec/SKILL.md documents the ac-check stdin JSON schema keys
+    const sliceSpecMd = readFileSync(
+      new URL('../../src/skills/sdlc/flows/slice-spec/SKILL.md', import.meta.url),
+      'utf8',
+    );
+    for (const key of ['estimatedAcs', 'behaviors', 'singleSessionVerifiable', 'recommendation', 'splitProposal', 'reason']) {
+      assert.ok(sliceSpecMd.includes(`\`${key}\``), `slice-spec/SKILL.md must document ac-check key ${key}`);
+    }
+
+    // F17: strict non-negative integer parsing rejects null, "", " ", booleans, arrays, floats, negatives
+    for (const bad of [null, undefined, '', ' ', false, true, [], {}, -1, 1.5, '1e2', '01']) {
+      const acBad = checkAcAdvisory([{ ref: 'S-bad', title: 'Invalid AC count', estimatedAcs: bad }]);
+      assert.equal(acBad.ok, false, `expected estimatedAcs=${JSON.stringify(bad)} to be rejected`);
+      assert.match(acBad.errors.join(' '), /estimatedAcs must be a non-negative integer/);
+
+      const feasBad = checkFeasibility({ maxNew: 3, proposedNewCount: bad, existingChildrenCount: 0 });
+      assert.equal(feasBad.ok, false, `expected proposedNewCount=${JSON.stringify(bad)} to be rejected`);
+
+      if (bad !== undefined) {
+        const existBad = checkFeasibility({ maxNew: 3, proposedNewCount: 1, existingChildrenCount: bad });
+        assert.equal(existBad.ok, false, `expected existingChildrenCount=${JSON.stringify(bad)} to be rejected`);
+      }
+    }
+
+    const cliNullAcs = runCli(['ac-check'], {
+      stdin: JSON.stringify([{ ref: 'S1', title: 'Missing ACs', estimatedAcs: null }]),
+    });
+    assert.equal(cliNullAcs.exitCode, 1);
   });
 });

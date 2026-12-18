@@ -78,10 +78,11 @@ Run `draft-slices` with card, PRD, children, `area-notes`, `decisions`, and `out
 Show `<tmp>/breakdown.md` (including `Sizing:`) as a numbered list — **Title**, **Blocked by**,
 **Covers** (`none (prefactoring)` if none), **Seams** (new marked `(new)`), **What it delivers**,
 **Repos** (when present), **UI** (`yes`/`no`), **Estimated ACs** — plus the coverage table
-highlighting uncovered requirements and repos. Validate AC advisories with
-`node <skill-dir>/scripts/execution-plan.mjs ac-check` (stdin JSON): flag 11 or more estimated ACs
-with behaviours, one-session verifiability, keep together vs specific split (showing which criteria
-move to each) and why (no warning at 10 or fewer; count alone never forces a split).
+highlighting uncovered requirements and repos. Validate AC advisories with `node <skill-dir>/scripts/execution-plan.mjs ac-check` (stdin JSON
+array: `estimatedAcs`; for 11 or more, `behaviors`, boolean `singleSessionVerifiable`,
+`recommendation` (`"keep together"` or `"split"`), `splitProposal` with `title` and `criteria`
+showing which criteria move to each, and `reason`; no warning at 10 or fewer; count alone never
+forces a split).
 
 Check cap feasibility on initial or revised breakdowns with
 `node <skill-dir>/scripts/execution-plan.mjs sizing --granularity <value> --max-new <value> --proposed <new-count> --existing <existing-count>`

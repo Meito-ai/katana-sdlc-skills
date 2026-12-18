@@ -16,6 +16,20 @@ export const EXECUTION_PLAN_MARKER = '<!-- katana:execution-plan:v1 -->';
 
 const BATCH_PREFIX_RE = /^\d+\/\d+\s*·\s*/;
 const POSITIVE_INT_STRING_RE = /^[1-9]\d*$/;
+const NON_NEGATIVE_INT_STRING_RE = /^(?:0|[1-9]\d*)$/;
+
+function parseNonNegativeInteger(value) {
+  if (typeof value === 'number') {
+    return Number.isSafeInteger(value) && value >= 0 ? value : null;
+  }
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!NON_NEGATIVE_INT_STRING_RE.test(trimmed)) return null;
+    const parsed = Number(trimmed);
+    return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
+  }
+  return null;
+}
 
 /** Removes any leading `n/N · ` batch prefix from a ticket title. */
 export function stripBatchPrefix(title) {
@@ -82,12 +96,12 @@ export function checkFeasibility({ maxNew, proposedNewCount, existingChildrenCou
   if (!sizing.ok) {
     return { ok: false, invalid: true, errors: sizing.errors, reason: sizing.errors.join('; ') };
   }
-  const proposed = Number(proposedNewCount);
-  const existing = Number(existingChildrenCount);
-  if (!Number.isSafeInteger(proposed) || proposed < 0) {
+  const proposed = parseNonNegativeInteger(proposedNewCount);
+  const existing = parseNonNegativeInteger(existingChildrenCount);
+  if (proposed === null) {
     return { ok: false, invalid: true, reason: `proposed must be a non-negative integer; got ${proposedNewCount}` };
   }
-  if (!Number.isSafeInteger(existing) || existing < 0) {
+  if (existing === null) {
     return { ok: false, invalid: true, reason: `existing must be a non-negative integer; got ${existingChildrenCount}` };
   }
   if (sizing.maxNew === null || proposed <= sizing.maxNew) {
@@ -130,8 +144,8 @@ export function checkAcAdvisory(slices = []) {
   for (let i = 0; i < slices.length; i += 1) {
     const raw = slices[i];
     const label = String(raw?.ref ?? raw?.title ?? `slice #${i + 1}`).trim() || `slice #${i + 1}`;
-    const estimatedAcs = Number(raw?.estimatedAcs);
-    if (!Number.isSafeInteger(estimatedAcs) || estimatedAcs < 0) {
+    const estimatedAcs = parseNonNegativeInteger(raw?.estimatedAcs);
+    if (estimatedAcs === null) {
       errors.push(`${label}: estimatedAcs must be a non-negative integer`);
       continue;
     }
@@ -154,9 +168,12 @@ export function checkAcAdvisory(slices = []) {
     if (typeof raw?.singleSessionVerifiable !== 'boolean') {
       sliceErrors.push(`${label}: flagged slice (${estimatedAcs} ACs) must set singleSessionVerifiable boolean`);
     }
-    const recommendation = typeof raw?.recommendation === 'string' ? raw.recommendation.trim().toLowerCase() : '';
+    const rawRec = typeof raw?.recommendation === 'string'
+      ? raw.recommendation.trim().toLowerCase().replace(/\s+/g, ' ')
+      : '';
+    const recommendation = rawRec === 'keep together' ? 'keep' : rawRec;
     if (recommendation !== 'keep' && recommendation !== 'split') {
-      sliceErrors.push(`${label}: flagged slice (${estimatedAcs} ACs) must recommend "keep" or "split"`);
+      sliceErrors.push(`${label}: flagged slice (${estimatedAcs} ACs) must recommend "keep together" ("keep") or "split"`);
     }
     const reason = String(raw?.reason ?? '').trim();
     if (!reason) sliceErrors.push(`${label}: flagged slice (${estimatedAcs} ACs) must explain why`);
@@ -917,8 +934,8 @@ export async function main(argv) {
     if (options.proposed !== undefined) {
       const feasibility = checkFeasibility({
         maxNew: sizing.maxNew,
-        proposedNewCount: Number(options.proposed),
-        existingChildrenCount: options.existing !== undefined ? Number(options.existing) : 0,
+        proposedNewCount: options.proposed,
+        existingChildrenCount: options.existing !== undefined ? options.existing : 0,
         revised: options.revised !== undefined && String(options.revised).toLowerCase() !== 'false',
       });
       if (!feasibility.ok) throw new Error(feasibility.reason);
