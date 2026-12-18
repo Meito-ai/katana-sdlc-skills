@@ -42,12 +42,13 @@ const REPO_FILES = {
   'test/pr-watch.test.mjs': "import assert from 'node:assert/strict';\nassert.ok(true);\n",
 };
 
-function scenario({ id, skill, skills, description, risk = 'high', category = 'document', kind = 'atomic', extraDeps = [], upstream, setup, verify }) {
+function scenario({ id, skill, skills, description, risk = 'high', category = 'document', kind = 'atomic', extraDeps = [], upstream, grader, setup, verify }) {
   return {
     id,
     skill,
     ...(upstream ? { upstreamDependencies: upstream } : {}),
     ...(skills ? { skills } : {}),
+    ...(grader ? { grader } : {}),
     suite: 'mandatory',
     risk,
     kind,
@@ -600,6 +601,7 @@ export const INTERVIEW_SCENARIOS = [
     scenario({
       id,
       skill: 'draft-spec',
+      grader: grade,
       extraDeps: ['src/skills/sdlc/atomic/draft-spec/ears.md'],
       description: `${what} (recovery walk)`,
       setup({ workDir, ioDir, skillDir }) {
