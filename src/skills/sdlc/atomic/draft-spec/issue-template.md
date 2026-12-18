@@ -7,7 +7,7 @@ trimmed prototype snippet pinning a schema/type/state machine, noted as from a p
 Epic: <epic link> · Spec: <PRD link> · Covers: R2, R5
 
 ## What to build
-<end-to-end user-visible behaviour, not layers>
+<plain-language problem, who is affected, and intended outcome before technical details>
 
 ## Current behaviour
 <status quo making each AC false>
@@ -46,6 +46,25 @@ Home: <factory repo>
 ## WSJF
 <wsjf block, or: Inherits <epic>'s priority.>
 ```
+
+## Self-contained clarity
+
+Write the issue so an engineer can understand what goes wrong today, who is affected, and when and how
+the workflow changes without opening a parent spec or prior conversation. Put the plain-language problem
+and intended outcome first in `## What to build`, and put technical details in `## Key interfaces` and
+the sections that follow. Apply the rules below only when the inputs call for them; keep a simple
+standalone issue concise and add no unrequested stages, warnings or requirements.
+
+- **Multiple stages**: when a change spans several workflow stages, name each affected stage, who acts
+  there, and what changes compared with today (grouping by stage when clearer).
+- **Warnings and advisory flags**: for any warning or flag, state what triggers it, why it matters,
+  what the recipient can do, and whether it blocks progress or leaves the choice with them.
+- **Order-dependent sequences**: when event order, retries, restarts or interacting operations matter,
+  show a concrete step-by-step sequence (a short example or small table) with its observed and expected
+  results, plus who checks or verifies it before advancing.
+- **Existing vs proposed interfaces**: when `## Key interfaces` is present and design is settled, state
+  what each interface does today and what changes or is newly added, so readers can tell existing
+  behaviour from proposed changes.
 
 ## Sections
 

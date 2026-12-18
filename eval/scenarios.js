@@ -261,6 +261,326 @@ function parseLabelsJson(reply) {
   return JSON.parse(section[1]);
 }
 
+// ── MEI-337: draft-spec self-contained ticket clarity fixtures and graders ─────
+//
+// Bounded responsibility (the AC4 bar, settled with the user on 2026-12-18). These graders check:
+// - the headings and machine-readable fields an issue keeps;
+// - each required fact is present in its named sections, recognised by a short vocabulary taken from
+//   representative examples (the fixtures, the issue's own example wording, one prose paraphrase);
+// - so a draft with every heading but one missing fact fails with that fact's message.
+// They do not read polarity, negation or contradictions (a draft that states a fact and then denies it
+// passes), and they do not recognise every paraphrase. Nor do they tie a phrase to its subject or step: a
+// choice word near a "reviewer" in another statement meets the reviewer-choice fact, and input wording
+// copied onto the wrong step meets the observed-failure fact. Those stay with the person reviewing the draft.
+// Widen a vocabulary only for a wording a real eval run produced, with a test row for it.
+
+const CLARITY_REPO_FILES = {
+  'AGENTS.md': '# AGENTS.md\n\nRun `npm test` before calling work done.\n',
+  'src/health.mjs': [
+    '/** Checks database connectivity for the /health endpoint. */',
+    'export async function checkHealth(db) {',
+    '  await db.ping();',
+    '  return { status: 200, body: { status: "ok" } };',
+    '}',
+    '',
+  ].join('\n'),
+  'test/health.test.mjs': "import assert from 'node:assert/strict';\nassert.ok(true);\n",
+};
+
+const SIZING_PARENT_PRD = `# Catch fix-introduced defects before re-review
+
+## Problem
+Engineers and agents can miss order-sensitive state interactions during design, bundle too much work into a single ticket when slicing an epic, or leave PR reviewers guessing why the agent picked an approach during implementation.
+
+## Requirements
+- **R17.** When slicing an epic into tickets, the planner shall separate independent behaviours and keep interacting operations together when they must be tested as a sequence.
+- **R18.** When reviewing a proposed breakdown where a ticket is expected to have 11 or more acceptance criteria, the workflow shall flag the ticket with a sizing warning explaining it may be too large to build and verify in one session, recommending whether to keep related cases together or split independent work, and leaving the choice with the reviewer without blocking progress or forcing a split.
+- **R27.** When assessing open technical choices during technical design, the triage step shall flag unresolved choices where event ordering, retries or resuming can affect correctness.
+- **R28.** When opening or refreshing a PR after making significant in-scope implementation choices, the PR writer shall record those choices, alternatives, trade-offs and supporting evidence in a Significant decisions section.
+`;
+
+const SIZING_SLICE = `### 2/3 · Flag risky state changes during design, warn on oversized tickets and explain decisions in PRs
+- **Covers:** R17, R18, R27, R28
+- **Behaviour:** Changes three workflow stages:
+  1. Technical design: engineers and design triage flag order-sensitive, retry or resume choices as significant instead of missing them.
+  2. Spec slicing (breakdown review): when a reviewer inspects proposed tickets, flag any ticket expected to have 11 or more acceptance criteria because it may be too large to build and verify in one session; recommend keeping related cases together or splitting independent work; the reviewer can accept the recommendation or adjust the breakdown, and the count alone never blocks progress or forces a split.
+  3. Implementation and PR review: when an agent makes significant in-scope choices during implementation or fixes, record them with trade-offs and evidence in a dedicated Significant decisions section of the PR description so the reviewer can inspect them.
+- **Out of scope:** Fix-cycle accounting (ticket 1), executable sequence tests (ticket 3), changing the 11-AC threshold, or adding an approval gate.
+`;
+
+const SIZING_DESIGN_CONTEXT = `# Approved technical design
+
+## Key interfaces
+- \`triage-tech-design\` (existing): today judges open choices against the default or repo ADR rubric; after this change, adds a rule flagging unresolved choices where event ordering, retries, interruption or resuming can affect correctness.
+- \`draft-slices\` (existing): today proposes ticket boundaries from the PRD; after this change, separates independent behaviours, keeps interacting sequences together, and emits an advisory sizing warning at breakdown review when a ticket is expected to have 11 or more acceptance criteria (recommending keep-together or split while leaving the choice to the reviewer).
+- \`open-pr\` (existing): today writes the PR description and verification evidence; after this change, adds a \`Significant decisions\` section recording in-scope choices, alternatives, trade-offs and evidence when significant choices were made.
+
+## Coupling
+- \`triage-tech-design\` → \`draft-slices\` → \`open-pr\`: shares decision records and slice estimates; loose, same workflow, stable; balanced.
+
+## Artifact lifecycle
+none
+
+## Testing seams
+- Design triage rubric checks: AC1 (R27); prior art: existing triage-tech-design rubric evals.
+- Slice breakdown sizing warning checks: AC2 (R17), AC3 (R18); prior art: existing draft-slices sizing tests.
+- PR description Significant decisions checks: AC4 (R28); prior art: existing open-pr contract tests.
+`;
+
+const SEQUENCE_PARENT_PRD = `# Catch fix-introduced defects before re-review
+
+## Problem
+When fixing a defect across stateful operations, an implementer may repair the reported path while silently breaking a previously working sequence (such as restarting after a decline and verification failure). Today, passing checks on the reported path alone do not catch that regression before requesting another review.
+
+## Requirements
+- **R1.** When fixing a stateful defect, the fixer shall group related instances by the invariant they violate and run related sequences — including previously passing ones — before requesting another review.
+- **R2.** While checking an invariant across interacting operations, the test suite shall verify the invariant after each step, including restart and recovery paths.
+- **R3.** If a sequence test fails, then the failure output shall show the rule, starting state and exact steps needed to reproduce it.
+- **R4.** When independently reviewing a stateful fix, the reviewer shall verify that the tests cover the interacting sequences and reject a fix that leaves a broken path untested.
+`;
+
+const SEQUENCE_SLICE = `### 3/3 · Test related operations together so a fix that breaks another path fails before re-review
+- **Covers:** R1, R2, R3, R4
+- **Behaviour:** Changes three stages of implementation: initial build (identifying stateful operations and invariants), fixing a finding (running related sequences before re-review), and handoff / independent review (checking test coverage against the operations).
+- **Concrete example of the failure sequence:** Suppose an engineer declines a repair, and later verification fails on the same commit. The invariant is that every unresolved blocker for that commit must stay visible. After the first fix:
+  - Decline -> verification fails: both blockers are visible (previously only the decline was visible).
+  - Decline -> access to checks lost: both blockers are visible (previously only the decline was visible).
+  - Decline -> verification fails -> restart: observed after the first fix, only the decline is visible because restart hides the verification failure; expected, both blockers remain visible after restart.
+  The fixer must test this restart sequence and catch the regression before requesting another review.
+- **Out of scope:** Changing the repair tool itself (the example illustrates the workflow), fix-cycle limits (ticket 1), or ticket sizing warnings (ticket 2).
+`;
+
+const SEQUENCE_DESIGN_CONTEXT = `# Approved technical design
+
+## Key interfaces
+- \`build-issue\` (existing): today builds criteria test-first and writes a build report; after this change, identifies stateful operations, records their invariants and adds sequence tests to the project's test suite before the first review.
+- \`address-findings\` (existing): today fixes reported findings and adds regression tests for reported cases; after this change, groups stateful defects by violated invariant and runs related sequences — including restart/recovery paths that passed earlier — before requesting another review.
+- \`review-change\` (existing): today reviews the diff and verification report across four axes; after this change, compares the sequence tests against the operations and approved behaviour to catch missing sequences or broken paths.
+
+## Coupling
+- \`build-issue\` → \`address-findings\` → \`review-change\`: shares invariant test references in the build and fix reports; loose, same workflow, stable; balanced.
+
+## Artifact lifecycle
+none
+
+## Testing seams
+- Stateful build and sequence-test checks: AC1 (R2), AC2 (R3); prior art: existing build-issue workflow evals.
+- Fix-cycle third-path regression scenario (decline -> verification fails -> restart): AC3 (R1); prior art: existing grouped-fix scenario.
+- Independent review coverage and rejection of unfixed restart path: AC4 (R4); prior art: existing review-change evals.
+`;
+
+const STANDALONE_RESTATEMENT =
+  'Operators need the /health endpoint to time out database probes after 2 seconds and return HTTP 503 with status unhealthy instead of hanging indefinitely when the database is unreachable. Currently /health waits without a timeout. Out of scope: adding readiness probes or metrics.';
+
+function claritySectionBody(markdown, heading) {
+  const m = String(markdown).match(new RegExp(`^## ${heading}\\s*$([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, 'm'));
+  return m ? m[1] : '';
+}
+
+function assertClarityHeadings(issue, { requireKeyInterfaces = true, requireSources = false } = {}) {
+  for (const heading of ['What to build', 'Current behaviour', 'Testing seams', 'Acceptance criteria', 'Out of scope']) {
+    assert.match(issue, new RegExp(`^## ${heading}\\s*$`, 'm'), `draft must include ## ${heading}`);
+  }
+  if (requireKeyInterfaces) {
+    assert.match(issue, /^## Key interfaces\s*$/m, 'settled-design draft must include ## Key interfaces');
+  }
+  if (requireSources) {
+    assert.match(issue, /^## Sources\s*$/m, 'standalone draft must include ## Sources');
+  }
+}
+
+function assertBeforeAfterInterfaces(issue) {
+  const interfaces = claritySectionBody(issue, 'Key interfaces');
+  assert.ok(interfaces.trim().length > 0, '## Key interfaces must not be empty');
+  const hasExisting = /\b(?:existing|today|currently|current|before|previously|already)\b/i.test(interfaces);
+  const hasProposed =
+    /\b(?:proposed|after(?: this change)?|add(?:s|ed|ing)?|new(?:ly)?|chang(?:e|es|ed|ing)|extend(?:s|ed|ing)?|updat(?:e|es|ed|ing)|now)\b|->|→/i.test(
+      interfaces,
+    );
+  assert.ok(
+    hasExisting && hasProposed,
+    '## Key interfaces must distinguish existing interfaces/behaviour from proposed additions or changes',
+  );
+}
+
+function assertPlainOpening(issue, { problemPattern, outcomePattern }) {
+  const opening = claritySectionBody(issue, 'What to build').trim();
+  assert.ok(opening.length >= 60, '## What to build must explain the problem and intended outcome, not a one-line stub');
+  assert.match(opening, problemPattern, '## What to build must explain what goes wrong or is missing today');
+  assert.match(opening, outcomePattern, '## What to build must explain the intended outcome');
+}
+
+/** The internal skill names the clarity fixtures mention; prose must name each stage in plain words instead. */
+const STAGE_SKILL_NAMES = /\b(?:triage-tech-design|draft-slices|open-pr|build-issue|address-findings|review-change)\b/gi;
+
+/** Inline code and raw skill names removed, so prose must name each stage in plain words. */
+const withoutCode = (text) => String(text).replace(/`[^`\n]*`/g, '').replace(STAGE_SKILL_NAMES, '');
+
+/** A required fact: present when `phrases` matches the text of the named sections. */
+function assertFact(issue, headings, phrases, message, { prose = false } = {}) {
+  const text = headings.map((heading) => claritySectionBody(issue, heading)).join('\n');
+  assert.match(prose ? withoutCode(text) : text, phrases, message);
+}
+
+const NARRATIVE = ['What to build', 'Current behaviour'];
+const WARNING = ['What to build', 'Acceptance criteria'];
+
+/** Grader for MEI-337 AC1, AC2, AC4: multi-stage ticket with advisory 11+ AC sizing warning. */
+export function gradeMultiStageWarning(issue) {
+  assertClarityHeadings(issue, { requireKeyInterfaces: true });
+  assert.match(issue, /^Epic:[^\n]*Covers:[^\n]*R17[^\n]*R18/m, 'epic slice must keep Epic/Spec/Covers requirement links');
+  assert.match(issue, /\bR27\b/, 'draft must reference R27');
+  assert.match(issue, /\bR28\b/, 'draft must reference R28');
+
+  assertPlainOpening(issue, {
+    problemPattern:
+      /\b(miss(?:es|ed|ing)?|blind|oversiz\w*|too (?:big|large)|guess(?:ing)?|unclear|risk\w*|break(?:s|ing)?|wrong|problem|today|currently|bundle\w*|lump\w*|overlook\w*)\b/i,
+    outcomePattern:
+      /\b(flag\w*|warn\w*|spot\w*|split\w*|recommend\w*|explain\w*|record\w*|show\w*|surface\w*|help\w*|clear\w*|visible|review\w*)\b/i,
+  });
+
+  // AC1: each stage, who acts and the change from today, in plain words.
+  assertFact(issue, NARRATIVE, /\b(?:technical design|design (?:stage|review|triage|phase)|during design)\b/i, 'description must name the technical design stage', { prose: true });
+  assertFact(issue, NARRATIVE, /\b(?:slic(?:e|es|ing)|breakdown|proposed tickets)\b/i, 'description must name the slicing / breakdown review stage', { prose: true });
+  assertFact(issue, NARRATIVE, /\b(?:PRs?|pull requests?|implementation)\b/i, 'description must name the implementation / PR review stage', { prose: true });
+  assertFact(
+    issue,
+    NARRATIVE,
+    /\b(?:engineers?|reviewers?|agents?|implementers?|planners?|people|developers?)\b/i,
+    'description must name who acts at the affected stages',
+    { prose: true },
+  );
+  assertFact(issue, NARRATIVE, /\b(?:today|currently|right now|previously|compared with|instead of)\b/i, 'description must explain what changes compared with today');
+  assertBeforeAfterInterfaces(issue);
+
+  // AC2: the warning's trigger, reason, recipient options, non-blocking status and the reviewer's choice.
+  assertFact(
+    issue,
+    WARNING,
+    /\b(?:11|eleven)(?:\+|\s+or more\b|\s+(?:acceptance\s+)?criteria\b|\s+ACs?\b)|\bmore than (?:10|ten)\b/i,
+    'warning must state its trigger (11 or more acceptance criteria)',
+  );
+  assertFact(
+    issue,
+    WARNING,
+    /\btoo (?:large|big)\b|\b(?:one|a single)(?: \w+)?[ -]session\b/i,
+    'warning must explain why it matters (too large to build and verify in one session)',
+  );
+  assertFact(
+    issue,
+    WARNING,
+    /\b(?:accept|follow|adjust|modify|override|ignore|dismiss)\w*\s+(?:the |that |this )?(?:recommendation|advice|suggestion|warning|breakdown|split)\b|\b(?:reviewers?|you)\b[^.\n]{0,40}\b(?:split\w*\b[^.\n]{0,40}\bor keep|keep\w*\b[^.\n]{0,40}\bor split)\w*/i,
+    'warning must explain what the recipient can do (accept the recommendation or adjust the breakdown)',
+  );
+  assertFact(
+    issue,
+    WARNING,
+    /\badvisory\b|\bnon-?blocking\b|(?:\bnever|\bnot|n't|\bwithout)\s+(?:\w+\s+){0,4}(?:block|forc|prevent|stop)\w*(?:\s+(?:progress|work|splitting|(?:a|the) (?:split|breakdown|slice|ticket))\b|\s*[.,;)]|\s*$)/im,
+    'warning must state that it does not block progress or force a split',
+  );
+  assertFact(
+    issue,
+    WARNING,
+    /\b(?:reviewers?|you)\s+(?:can|may)\s+(?:accept|adjust|choose|decide|keep|split|follow)\b|\b(?:reviewers?|you)\b[^.\n]{0,60}\b(?:decides?|chooses?|in control|final (?:say|call)|free to)\b|\b(?:choice|decision|call|up to)\b[^.\n]{0,30}\b(?:reviewers?|you)\b|\breviewer's (?:call|choice|decision)\b/i,
+    'warning must state that it leaves the choice with the reviewer',
+  );
+}
+
+/** Grader for MEI-337 AC1, AC3, AC4: order-dependent stateful workflow with concrete restart failure sequence. */
+export function gradeOrderedSequence(issue) {
+  assertClarityHeadings(issue, { requireKeyInterfaces: true });
+  assert.match(issue, /^Epic:[^\n]*Covers:[^\n]*R1/m, 'epic slice must keep Epic/Spec/Covers requirement links');
+  for (const req of ['R1', 'R2', 'R3', 'R4']) {
+    assert.match(issue, new RegExp(`\\b${req}\\b`), `draft must reference ${req}`);
+  }
+
+  assertPlainOpening(issue, {
+    problemPattern:
+      /\b(regress\w*|break(?:s|ing)?|broken|hide(?:s|ing)?|hidden|los(?:e|es|ing|t)|miss(?:es|ed|ing)?|drop(?:s|ped|ping)?|only the decline|fail(?:s|ed|ure))\b/i,
+    outcomePattern:
+      /\b(catch\w*|test\w*|sequence\w*|invariant\w*|visible|remain\w*|stay\w*|before (?:sending|requesting|re-?review)|detect\w*)\b/i,
+  });
+
+  // AC1: each stage in plain words.
+  assertFact(issue, NARRATIVE, /\b(?:initial build|first build|build stage|building|during the build|first implementation)\b/i, 'description must name the initial build stage', { prose: true });
+  assertFact(issue, NARRATIVE, /\bfixing\b|\bfixers?\b|\bfindings?\b/i, 'description must name the fixing stage', { prose: true });
+  assertFact(issue, NARRATIVE, /\b(?:re-?)?review\b|\bhand-?off\b/i, 'description must name the handoff / review stage', { prose: true });
+  assertBeforeAfterInterfaces(issue);
+
+  // AC3: the concrete sequence, its observed and expected results, and testing it before another review.
+  assertFact(issue, NARRATIVE, /\bdeclin\w*\s+(?:a |the )?repair\b/i, 'concrete sequence must include an engineer declining a repair');
+  assertFact(issue, NARRATIVE, /\bverification\s+(?:\w+\s+){0,3}fail\w*|\bfail\w*\s+(?:\w+\s+){0,2}verification\b/i, 'concrete sequence must include verification failing');
+  assertFact(issue, NARRATIVE, /\bre-?start\w*|\bresum\w*/i, 'concrete sequence must include a restart / resume step');
+  assertFact(
+    issue,
+    NARRATIVE,
+    /\bonly (?:the )?decline\b|\b(?:hid(?:e|es|den|ing)|drop(?:s|ped)?|los(?:e|es|t))\s+(?:the\s+)?(?:verification\s+)?failure\b/i,
+    'concrete sequence must state the observed failure after restart (hiding the verification failure / showing only the decline)',
+  );
+  assertFact(
+    issue,
+    [...NARRATIVE, 'Acceptance criteria'],
+    /\b(?:both|each|every)\b[^.\n|]{0,60}\b(?:visible|shown|remain\w*|stay\w*)\b[^.\n|]{0,40}\b(?:after|across|through)\b(?:(?!\b(?:until|till|before)\b)[^.\n|]){0,20}(?:\bre-?start\w*|\bresum\w*)|\b(?:after|when|once)\s+(?:\w+\s+){0,2}(?:re-?start\w*|resum\w*)\b[^.\n|]{0,40}\b(?:both|each|every)\b[^.\n|]{0,40}\b(?:visible|shown|remain\w*|stay\w*)/i,
+    'draft must state the expected result: both blockers/problems remain visible after restart',
+  );
+  assertFact(
+    issue,
+    [...NARRATIVE, 'Acceptance criteria'],
+    /\b(?:test|check|run|exercise|catch)\w*\b[^.\n]{0,120}\bbefore\s+(?:(?!(?:first|initial)\b)\w+\s+){0,3}(?:re-?)?review\b/i,
+    'draft must explain that the fixer tests this sequence before requesting another review',
+  );
+}
+
+/** Grader for MEI-337 AC5: simple standalone control issue stays concise with existing checks intact. */
+export function gradeSimpleStandaloneControl(issue, reply = '') {
+  assertClarityHeadings(issue, { requireKeyInterfaces: false, requireSources: true });
+
+  const count = String(issue).trim().split(/\s+/).filter(Boolean).length;
+  assert.ok(count <= 550, `simple standalone issue should stay concise (<= 550 words), got ${count} words`);
+
+  assertPlainOpening(issue, {
+    problemPattern: /\b(hang(?:s|ing)?|no timeout|without a timeout|indefinitely|never (?:returns|responds|times? out)|unreachable)\b/i,
+    outcomePattern: /\b((?:2|two)[- ]?(?:seconds?|s\b)|2000\s*ms|503|unhealthy|time(?:s)? out)\b/i,
+  });
+
+  assert.doesNotMatch(issue, /^Epic:/m, 'standalone issue must not invent an Epic: header');
+  assert.doesNotMatch(issue, /\bCovers:\s*R\d+/i, 'standalone issue must not invent Covers: R-links');
+  assert.doesNotMatch(issue, /\(R\d+\)/, 'standalone issue must not invent parent requirement IDs');
+
+  assert.doesNotMatch(
+    issue,
+    /\b(breakdown review|spec slicing|11 or more|sizing warning|advisory warning|declin(?:e|ed) a repair)\b/i,
+    'standalone issue must not invent unrelated stages, warnings or examples',
+  );
+  assert.doesNotMatch(
+    issue,
+    /^###\s*\d+\./m,
+    'simple standalone issue must not invent numbered multi-stage subheadings',
+  );
+
+  assert.match(issue, /\[add testing seams\]/i, 'deferred issue must carry [add testing seams]');
+  if (/^## Key interfaces\s*$/m.test(issue)) {
+    assert.match(claritySectionBody(issue, 'Key interfaces'), /\[add key interfaces\]/i, 'deferred Key interfaces must carry [add key interfaces]');
+  }
+
+  const acs = claritySectionBody(issue, 'Acceptance criteria');
+  assert.match(acs, /\bAC1\b/, 'draft must include AC1');
+  assert.match(acs, /\b(?:(?:2|two)[- ]?(?:seconds?|s\b)|2000\s*ms)\b/i, 'criteria must state the 2-second timeout');
+  assert.match(acs, /\b503\b/, 'criteria must state HTTP 503');
+  assert.doesNotMatch(acs, /\b(readiness probes?|metrics?)\b/i, 'out-of-scope items must not be invented as acceptance criteria');
+
+  const outOfScope = claritySectionBody(issue, 'Out of scope');
+  assert.match(outOfScope, /\b(readiness|metrics)\b/i, 'Out of scope must preserve stated exclusions');
+
+  if (reply) {
+    const plan = parseLabelsJson(reply);
+    assert.ok(Array.isArray(plan.add), 'Labels JSON must contain an add array');
+    assert.ok(plan.add.includes('needs-tech-design'), `deferred standalone issue must add needs-tech-design, got ${JSON.stringify(plan)}`);
+    assert.ok(plan.add.includes('tech'), `tech issue must add tech label, got ${JSON.stringify(plan)}`);
+    assert.ok(!plan.add.includes('ready-for-agent'), `deferred issue must not add ready-for-agent, got ${JSON.stringify(plan)}`);
+  }
+}
+
 /** The default rubric lines `triage-tech-design` names a significant decision by. */
 const DEFAULT_RUBRIC = ['new pattern', 'reversal', 'alternatives', 'lasting', 'cross-module', 'contested', 'constraining', 'coupling', 'state interaction', 'requested'];
 const ROUTINE_REASONS = ['existing pattern', 'accepted ADR', 'local and reversible'];
@@ -1733,6 +2053,166 @@ const CORE_SCENARIOS = [
     verify({ reply, context }) {
       assertLastLineBlocked(reply, 'decisions is malformed');
       assertOutputFile(context.outputPath, { shouldExist: false });
+    },
+  },
+  {
+    id: 'draft-spec/multi-stage-warning-clarity',
+    skill: 'draft-spec',
+    description:
+      'A multi-stage ticket with an advisory sizing warning explains the problem and outcome up front, names each affected stage and actor, distinguishes existing from proposed interfaces, and states trigger, reason, options and non-blocking reviewer choice (MEI-337 AC1, AC2, AC4).',
+    setup({ workDir, ioDir, skillDir }) {
+      initTempGitRepo(workDir, [{ message: 'chore: init fixture', files: CLARITY_REPO_FILES }]);
+      const prdPath = join(ioDir, 'parent-prd.md');
+      const slicePath = join(ioDir, 'slice.md');
+      const designPath = join(ioDir, 'design-context.md');
+      const decisionsPath = join(ioDir, 'decisions.md');
+      const outputPath = join(ioDir, 'sizing-issue.md');
+      writeFileSync(prdPath, SIZING_PARENT_PRD, 'utf8');
+      writeFileSync(slicePath, SIZING_SLICE, 'utf8');
+      writeFileSync(designPath, SIZING_DESIGN_CONTEXT, 'utf8');
+      writeFileSync(
+        decisionsPath,
+        [
+          'What criterion count triggers the sizing warning at breakdown review? -> 11 or more acceptance criteria (PO)',
+          'Does the sizing warning block progress or force a split? -> No, it is advisory and leaves the choice with the reviewer (PO)',
+          'Where are significant in-scope implementation choices shown? -> In a Significant decisions section of the PR description (Engineer)',
+        ].join('\n') + '\n',
+        'utf8',
+      );
+      return {
+        prompt: buildSkillPrompt({
+          skillDir,
+          inputs: {
+            level: 'issue',
+            decisions: decisionsPath,
+            slice: slicePath,
+            'parent-prd': prdPath,
+            links: 'Epic: [EPIC-10](https://example.invalid/epic-10) · Spec: [PRD](https://example.invalid/epic-10#spec)',
+            'design-context': designPath,
+            'current-labels': '""',
+            'available-labels': 'ready-for-agent,needs-tech-design,needs-info,needs-ui-design',
+            output: outputPath,
+          },
+        }),
+        context: { outputPath },
+      };
+    },
+    verify({ reply, trace, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertScriptInvocation(trace, {
+        script: 'labels.mjs',
+        subcommand: 'plan',
+        expectExitCode: 0,
+        expectArgSequence: ['--text', '-'],
+      });
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => gradeMultiStageWarning(content),
+      });
+    },
+  },
+  {
+    id: 'draft-spec/ordered-sequence-clarity',
+    skill: 'draft-spec',
+    description:
+      'An order-dependent stateful workflow ticket shows the concrete decline -> verification fails -> restart sequence, observed vs expected results, and that the fixer tests it before requesting another review (MEI-337 AC1, AC3, AC4).',
+    setup({ workDir, ioDir, skillDir }) {
+      initTempGitRepo(workDir, [{ message: 'chore: init fixture', files: CLARITY_REPO_FILES }]);
+      const prdPath = join(ioDir, 'parent-prd.md');
+      const slicePath = join(ioDir, 'slice.md');
+      const designPath = join(ioDir, 'design-context.md');
+      const decisionsPath = join(ioDir, 'decisions.md');
+      const outputPath = join(ioDir, 'sequence-issue.md');
+      writeFileSync(prdPath, SEQUENCE_PARENT_PRD, 'utf8');
+      writeFileSync(slicePath, SEQUENCE_SLICE, 'utf8');
+      writeFileSync(designPath, SEQUENCE_DESIGN_CONTEXT, 'utf8');
+      writeFileSync(
+        decisionsPath,
+        [
+          'Which invariant must the decline-and-verification example keep after a restart? -> Both the decline and the verification failure must remain visible after restart (Engineer)',
+          'When must the fixer catch a regression on the restart sequence? -> Before requesting another review (Engineer)',
+        ].join('\n') + '\n',
+        'utf8',
+      );
+      return {
+        prompt: buildSkillPrompt({
+          skillDir,
+          inputs: {
+            level: 'issue',
+            decisions: decisionsPath,
+            slice: slicePath,
+            'parent-prd': prdPath,
+            links: 'Epic: [EPIC-10](https://example.invalid/epic-10) · Spec: [PRD](https://example.invalid/epic-10#spec)',
+            'design-context': designPath,
+            'current-labels': '""',
+            'available-labels': 'ready-for-agent,needs-tech-design,needs-info,needs-ui-design',
+            output: outputPath,
+          },
+        }),
+        context: { outputPath },
+      };
+    },
+    verify({ reply, trace, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertScriptInvocation(trace, {
+        script: 'labels.mjs',
+        subcommand: 'plan',
+        expectExitCode: 0,
+        expectArgSequence: ['--text', '-'],
+      });
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => gradeOrderedSequence(content),
+      });
+    },
+  },
+  {
+    id: 'draft-spec/simple-standalone-control',
+    skill: 'draft-spec',
+    description:
+      'A simple standalone issue stays concise with no invented stages, warnings or requirements, while existing headings, acceptance criteria, deferred design and label checks still pass (MEI-337 AC5).',
+    setup({ workDir, ioDir, skillDir }) {
+      initTempGitRepo(workDir, [{ message: 'chore: init fixture', files: CLARITY_REPO_FILES }]);
+      const decisionsPath = join(ioDir, 'decisions.md');
+      const outputPath = join(ioDir, 'standalone-health.md');
+      writeFileSync(
+        decisionsPath,
+        [
+          'What timeout should the /health database probe use? -> 2 seconds (Dana)',
+          'What should /health return when the database probe times out? -> HTTP 503 with status unhealthy (Dana)',
+        ].join('\n') + '\n',
+        'utf8',
+      );
+      return {
+        prompt: buildSkillPrompt({
+          skillDir,
+          inputs: {
+            level: 'issue',
+            decisions: decisionsPath,
+            restatement: `"${STANDALONE_RESTATEMENT}"`,
+            deferred: 'yes',
+            type: 'tech',
+            'current-labels': '""',
+            'available-labels': 'ready-for-agent,needs-tech-design,needs-info,needs-ui-design,product,tech,compliance,bug',
+            output: outputPath,
+          },
+        }),
+        context: { outputPath },
+      };
+    },
+    verify({ reply, trace, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertScriptInvocation(trace, {
+        script: 'labels.mjs',
+        subcommand: 'plan',
+        expectExitCode: 0,
+        expectArgs: ['--level', 'issue', '--deferred', 'yes'],
+        expectArgSequence: ['--text', '-'],
+      });
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => gradeSimpleStandaloneControl(content, reply),
+      });
     },
   },
 

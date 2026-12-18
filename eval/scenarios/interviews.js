@@ -42,12 +42,13 @@ const REPO_FILES = {
   'test/pr-watch.test.mjs': "import assert from 'node:assert/strict';\nassert.ok(true);\n",
 };
 
-function scenario({ id, skill, skills, description, risk = 'high', category = 'document', kind = 'atomic', extraDeps = [], upstream, setup, verify }) {
+function scenario({ id, skill, skills, description, risk = 'high', category = 'document', kind = 'atomic', extraDeps = [], upstream, grader, setup, verify }) {
   return {
     id,
     skill,
     ...(upstream ? { upstreamDependencies: upstream } : {}),
     ...(skills ? { skills } : {}),
+    ...(grader ? { grader } : {}),
     suite: 'mandatory',
     risk,
     kind,
@@ -147,9 +148,19 @@ function reportUnits(reply) {
       header = { indent, listed };
     }
     let before = '';
+    let lineRecommended = false;
     for (const sentence of text.split(/(?<=[.!?;])\s+/)) {
       before = `${before} ${sentence}`;
-      units.push({ sentence, context: before, recommends: Boolean(header) || recommends(sentence) });
+      const rec = recommends(sentence);
+      // A continuation carries its line's recommendation until a sentence declines one.
+      if (DECLINES.test(sentence)) lineRecommended = false;
+      else if (rec) lineRecommended = true;
+      units.push({
+        sentence,
+        context: before,
+        recommends: Boolean(header) || rec,
+        lineRecommends: Boolean(header) || lineRecommended,
+      });
     }
   }
   return units;
@@ -205,16 +216,16 @@ function assertPathCovered(issue, reply, label, subject, behaviour) {
   const paths = [...new Set([...String(issue).matchAll(PLACEHOLDERS)].map(([, p]) => p.trim().toLowerCase()))];
   const recommended = paths.some((path) => {
     const refs = placeholderRefs(issue, path);
-    return units.some((u) => u.recommends && refs.some((ref) => namesWord(u.context, ref)) && behaviour.test(u.context));
+    return units.some((u) => u.lineRecommends && refs.some((ref) => namesWord(u.context, ref)) && behaviour.test(u.context));
   });
   assert.ok(recommended, `the draft never covers ${label}: no criterion, out-of-scope line or [add … recovery] placeholder settles it`);
 }
 
 // ── draft-spec recovery graders (exported for the offline negative tests) ──────────────────────
 
-// A later event: after the hand-off ended the run, never merely later inside it.
+// A later event: after the hand-off ended the run (a PR the flow already handed off), never merely later inside it.
 const LATER =
-  /^(?!.*\b(during|while)\b[^.]{0,30}\b(repair|run|session|cycle|watch)|.*\bwithin (the|this|that|one|a|an) (repair|run|session|cycle)\b).*(\b(after|once)\b[^.]{0,60}\b(hand-?off|handed (it )?off|marked (it )?ready|ready for review)\b|\bhanded-off (PR|pull request)\b|\b(an|one|a few|\d+) (hours?|days?) (later|after)\b|\bafter (an|one|a few|\d+) (hours?|days?)\b)/i;
+  /^(?!.*\b(during|while)\b[^.]{0,30}\b(repair|run|session|cycle|watch)|.*\bwithin (the|this|that|one|a|an) (repair|run|session|cycle)\b).*(\b(after|once)\b[^.]{0,60}\b(hand-?off|handed(?: (?:it|the PR|the pull request))? off|marked(?: (?:it|the PR|the pull request))? ready|ready for review)\b|\b(?:handed-off|post-hand-?off) (PR|pull request)\b|\bthe flow already (?:handed (?:it )?off|marked (?:it )?ready)\b|\b(an|one|a few|\d+) (hours?|days?) (later|after)\b|\bafter (an|one|a few|\d+) (hours?|days?)\b)/i;
 // Someone other than the original session does the resuming, or it resumes from durable state.
 const RESUMES_WITHOUT_CALLER =
   /^(?!.*(?<!\b(not|never) )\b(in|from|by|to) the (original|same) (session|caller)\b).*(\b(any|a|an|another) (person|engineer|user|developer)\b[^.]{0,60}\b(resum|re-?enter|restart|rerun)\w*|\b(person|engineer|user|developer)\b[^.]{0,20}\brequests?\b[^.]{0,30}\b(new|fresh)\b[^.]{0,20}\b(watch|run|repair)\b|\b(resum|re-?enter|restart)\w*\b[^.]*\b(from the (PR|pull request)|without the original|stored|durable|new session)\b|\bnew session\b[^.]*\b(resum|re-?enter|restart)\w*)|without the original (session|caller)/i;
@@ -239,12 +250,12 @@ export function gradeExternalIntervention(issue, reply = '') {
   assertEveryPlaceholderReported(issue, reply);
   assertPathCovered(issue, reply, "another contributor's change to the PR", /(contributor|another person|someone else|other (author|people)|push)/i, /(keep|preserv|never (overwrite|force|discard|rewrite)|protect)/i);
   assertPathCovered(issue, reply, 'how to resume after the intervention without the original session', /(contributor|push|intervention|new (head|commit|revision)|resum)/i, RESUMES_WITHOUT_CALLER);
-  assertPathCovered(issue, reply, 'revalidating evidence for the changed revision', /(revalidat|re-?verif|re-?run|stale|new (head|revision|commit)|evidence)/i, /(revalidat|re-?verif|re-?run(s|ning)? (the )?(\w+ )?(checks|verification|CI)\b|fresh (evidence|checks)|\b(checks|CI|evidence|verification|results)\b[^.]{0,40}\b(are|is|be|get|gets) (re-?run|revalidated|re-?verified|re-?checked)\b)/i);
+  assertPathCovered(issue, reply, 'revalidating evidence for the changed revision', /(revalidat|re-?verif|re-?run|re-?check|stale|new (head|revision|commit)|evidence)/i, /(revalidat|re-?verif|(?:re-?run(?:s|ning)?|re-?check(?:s|ing)?) (the )?(\w+ )?(checks|verification|CI)\b|fresh (evidence|checks)|\b(checks|CI|evidence|verification|results)\b[^.]{0,65}\b(are|is|be|get|gets) (re-?run|revalidated|re-?verified|re-?checked)\b)/i);
 }
 
 export function gradeExhaustedBudget(issue, reply = '') {
   assertEveryPlaceholderReported(issue, reply);
-  assertPathCovered(issue, reply, 'automatic retries that cannot reset the limit', /(automatic|retr)/i, /(never|not|cannot|can't|without|does not|doesn't) (reset|restart|exceed|extend|raise|increase)|count(s|ed)? (toward|against) the (same |[\w-]+ )?(limit|budget)/i);
+  assertPathCovered(issue, reply, 'automatic retries that cannot reset the limit', /(automatic|retr)/i, /\b(never|not|cannot|can't|without|doesn't|don't)\s+(?:(?:allow|let|permit)\s+(?:[\w-]+\s+){0,3}?to\s+)?(reset|restart|exceed|extend|raise|increase)\w*|count(s|ed)? (toward|against) the (?:[\w-]+\s+){0,3}(limit|budget)|keep(s|ing)? (?:the )?(?:[\w-]+\s+){0,2}(limit|budget) unchanged|\bretr(?:y|ies)\b[^.]*\bkeep(s|ing)? the count of (?:[\w-]+\s+){0,3}used\b/i);
   assertPathCovered(issue, reply, 'the budget a resumed run spends', /resum/i, /(same|remaining|unspent|existing|carries over|continues?)\b[^.]*(budget|cycles?|limit)|(budget|cycles?|limit)[^.]*(same|remaining|carr|continu|existing)|\b(cycles?|budget) (left|remaining)\b/i);
   assertPathCovered(issue, reply, 'the budget a fresh explicit request gets', FRESH_REQUEST, /(new|fresh|full|reset)[^.]*(budget|cycles?|limit)|(budget|cycles?|limit)[^.]*(new|fresh|reset)/i);
 }
@@ -592,6 +603,7 @@ export const INTERVIEW_SCENARIOS = [
     scenario({
       id,
       skill: 'draft-spec',
+      grader: grade,
       extraDeps: ['src/skills/sdlc/atomic/draft-spec/ears.md'],
       description: `${what} (recovery walk)`,
       setup({ workDir, ioDir, skillDir }) {

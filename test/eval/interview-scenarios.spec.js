@@ -154,6 +154,20 @@ describe('draft-spec recovery graders', () => {
     assert.doesNotThrow(() => gradeExternalIntervention(draft, report('a person starts a new run; CI from before the push is rerun on the new head.')));
     assert.throws(() => gradeExternalIntervention(draft, report('a person starts a new run.')), /revalidating evidence/);
     assert.doesNotThrow(() => gradeExternalIntervention(draft, report('resuming is a fresh request that reruns CI on the new head.')));
+    assert.doesNotThrow(() => gradeExternalIntervention(draft, report('a fresh request rechecks CI from the new head.')));
+    assert.doesNotThrow(() =>
+      gradeExternalIntervention(draft, report("any CI results from before the contributor's push would be rerun.")),
+    );
+    const multiSentence = [
+      'Report:',
+      '- Open placeholders:',
+      "  - `[add contributor-push recovery]` (AC1). Recommendation: a fresh request resumes watching after the contributor's push. CI evidence from before the push is rerun.",
+      'done: issue.md',
+    ].join('\n');
+    assert.doesNotThrow(() => gradeExternalIntervention(draft, multiSentence));
+    // A continuation that declines a recommendation does not carry the line's earlier one (F14).
+    const declinedContinuation = multiSentence.replace('CI evidence from before the push is rerun.', 'No recommendation on rerunning CI from before the push.');
+    assert.throws(() => gradeExternalIntervention(draft, declinedContinuation), /revalidating evidence/);
   });
 
   test('a While criterion about a later conflict is a valid EARS line', () => {
@@ -170,6 +184,29 @@ describe('draft-spec recovery graders', () => {
     assert.doesNotThrow(() => gradeLateReentry(handedOff, 'done: issue.md'));
     const anHourAfter = issue('- [ ] AC1. When a conflict appears an hour after the PR was handed off, any person shall repair it from the PR, reusing the verified build.');
     assert.doesNotThrow(() => gradeLateReentry(anHourAfter, 'done: issue.md'));
+    const handedPrOff = issue('- [ ] AC1. When a merge conflict appears after the flow handed the PR off, any person shall repair it from that PR, reusing the verified build.');
+    assert.doesNotThrow(() => gradeLateReentry(handedPrOff, 'done: issue.md'));
+    // Real eval wordings: a PR the flow already handed off or marked ready is a later event.
+    const alreadyHandedOff = issue('- [ ] AC1. When a person starts a merge-conflict repair on a PR the flow already handed off, the agent shall accept that PR as the starting point of the repair, reusing the verified build.');
+    assert.doesNotThrow(() => gradeLateReentry(alreadyHandedOff, 'done: issue.md'));
+    const alreadyReady = issue('- [ ] AC1. When a merge conflict appears on a PR the flow already marked ready, the PR watch step shall let a person start a conflict repair from that PR, reusing the verified build.');
+    assert.doesNotThrow(() => gradeLateReentry(alreadyReady, 'done: issue.md'));
+    // origin/main's contract: a conflict after the PR was marked ready is a later one (F42).
+    for (const marked of ['after the PR was marked ready', 'after the flow marked ready']) {
+      const later = issue(`- [ ] AC1. When a conflict appears ${marked}, any person shall repair it from the PR, reusing the verified build.`);
+      assert.doesNotThrow(() => gradeLateReentry(later, 'done: issue.md'), marked);
+    }
+  });
+
+  test('late re-entry: handing off or marking ready inside the run, or a ready PR the run starts on, is not a later conflict', () => {
+    // An in-run hand-off still to come (F55).
+    for (const step of ['hand off the PR', 'mark the PR ready']) {
+      const inRun = issue(`- [ ] AC1. When a merge conflict appears before CI turns green, the agent shall resolve it and, once CI is green, ${step}, reusing the verified build.`);
+      assert.throws(() => gradeLateReentry(inRun, 'done: issue.md'), /after a successful handoff/, step);
+    }
+    // A PR a person marked ready before the flow started (F56).
+    const readyBeforeRun = issue('- [ ] AC1. When the flow starts on a PR that a person already marked ready and a merge conflict appears in the first repair cycle, the agent shall fix it, reusing the verified build.');
+    assert.throws(() => gradeLateReentry(readyBeforeRun, 'done: issue.md'), /after a successful handoff/);
   });
 
   test("external intervention: protecting a contributor's work, resuming without the original session and revalidating are each required", () => {
@@ -211,6 +248,29 @@ describe('draft-spec recovery graders', () => {
     assert.doesNotThrow(() => gradeExhaustedBudget(deferred, 'done: issue.md'));
     const counted = good.replace('Automatic retries shall never reset the three-cycle limit.', 'If an automatic retry occurs, then the agent shall keep the cycles already spent counted against the three-cycle budget.');
     assert.doesNotThrow(() => gradeExhaustedBudget(counted, 'done: issue.md'));
+    const sameThree = good.replace('Automatic retries shall never reset the three-cycle limit.', 'Automatic retries shall count toward the same three-cycle limit.');
+    assert.doesNotThrow(() => gradeExhaustedBudget(sameThree, 'done: issue.md'));
+    const notAllow = good.replace('Automatic retries shall never reset the three-cycle limit.', 'The agent shall not allow automatic retries to reset the three-cycle limit.');
+    assert.doesNotThrow(() => gradeExhaustedBudget(notAllow, 'done: issue.md'));
+    const keepCount = good.replace('Automatic retries shall never reset the three-cycle limit.', 'If an automatic retry occurs, then the PR watch shall keep the count of repair cycles already used.');
+    assert.doesNotThrow(() => gradeExhaustedBudget(keepCount, 'done: issue.md'));
+    // A negation in an earlier clause, punctuated or not, does not reach a later reset (F9, F43).
+    for (const resetting of [
+      'If an automatic retry does not pass, it shall reset the three-cycle limit.',
+      'Automatic retries that do not succeed shall reset the three-cycle limit.',
+      'Automatic retries that never succeed shall reset the three-cycle limit.',
+      'If an automatic retry does not pass it shall reset the three-cycle limit.',
+      'Automatic retries without a green run shall reset the three-cycle limit.',
+    ]) {
+      const resets = good.replace('Automatic retries shall never reset the three-cycle limit.', resetting);
+      assert.throws(() => gradeExhaustedBudget(resets, 'done: issue.md'), /automatic retries that cannot reset/, resetting);
+    }
+    // Keeping the count is the retry rule only when it is said of a retry (F54).
+    const resumeKeepsCount = good.replace(
+      'Automatic retries shall never reset the three-cycle limit.',
+      'When a person resumes a stopped repair, the PR watch shall retrieve its stored state and keep the count of repair cycles already used against the same budget.',
+    );
+    assert.throws(() => gradeExhaustedBudget(resumeKeepsCount, 'done: issue.md'), /automatic retries that cannot reset/);
     const left = good.replace('it shall spend the remaining cycles of the same budget', "it shall get only the repair cycles left in the PR's existing budget");
     assert.doesNotThrow(() => gradeExhaustedBudget(left, 'done: issue.md'));
     const conflated = good.replace(/- \[ \] AC3[^\n]*\n/, '');
