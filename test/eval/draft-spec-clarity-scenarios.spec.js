@@ -152,7 +152,11 @@ describe('MEI-337 AC1, AC2, AC4: multi-stage warning clarity grader', () => {
       ' The reviewers can accept the recommendation or adjust the breakdown.',
       ' The reviewer is free to follow that advice or adjust the breakdown.',
       " Whether to follow the recommendation or adjust the breakdown is the reviewer's call.",
+      ' The reviewer decides whether to split the ticket or keep it as one.',
+      ' The reviewer can split the ticket or keep it whole.',
     ].map((options) => [`choice: ${options.trim()}`, sizingDraft({ options })]),
+    // The reason given only in AC3's own wording (F48).
+    ['reason: one-session limits', sizingDraft({ reason: '.' }).replace(NEUTRAL_AC3, GOOD_DRAFT.match(AC3_LINE)[0])],
     ...[" Warnings don't block progress.", ' The warning is not a hard block.', ' Katana does not split the ticket or block progress.'].map((nonBlocking) => [
       `non-blocking: ${nonBlocking.trim()}`,
       sizingDraft({ nonBlocking }),
@@ -177,6 +181,22 @@ describe('MEI-337 AC1, AC2, AC4: multi-stage warning clarity grader', () => {
       /implementation \/ PR review stage/,
     ],
     ['no comparison with today', GOOD_DRAFT.replace('Today, engineers', 'Engineers'), /compared with today/],
+    // A raw skill name is not a plain-language stage (F51, F52).
+    [
+      'PR review stage only as a raw skill name',
+      GOOD_DRAFT.replace(', or be left guessing why the agent chose a fix during PR review', '')
+        .replace(/- \*\*Implementation and PR review\*\*:[^\n]*\n/, '- open-pr is unchanged here.\n')
+        .replace(', and PR descriptions omit rationale for significant in-scope choices', ''),
+      /implementation \/ PR review stage/,
+    ],
+    [
+      'slicing stage only as a raw skill name',
+      GOOD_DRAFT.replace(' at slicing', '')
+        .replace('**Spec slicing (breakdown review)**: when a reviewer inspects proposed tickets,', '**draft-slices**: when a reviewer inspects the plan,')
+        .replace('slicing gives no sizing warning', 'draft-slices gives no sizing warning')
+        .replace('or adjust the breakdown', 'or adjust the plan'),
+      /slicing \/ breakdown review stage/,
+    ],
     [
       'flat interfaces',
       GOOD_DRAFT.replace(
@@ -188,7 +208,27 @@ describe('MEI-337 AC1, AC2, AC4: multi-stage warning clarity grader', () => {
     ['no trigger', sizingDraft({ trigger: 'Katana flags any large ticket' }), /trigger/],
     ['no reason', sizingDraft({ reason: '.' }), /why it matters/],
     ['no recipient options', sizingDraft({ options: ' The reviewer decides.' }), /what the recipient can do/],
+    // The warning's own keep-or-split recommendation is not what the recipient can do (F45).
+    [
+      'recipient options only as the recommendation in AC3',
+      sizingDraft({ options: ' The reviewer decides.' }).replace(NEUTRAL_AC3, GOOD_DRAFT.match(AC3_LINE)[0]),
+      /what the recipient can do/,
+    ],
+    [
+      'recipient options only as the slicing rule in AC2',
+      sizingDraft({ options: ' The reviewer decides.' }).replace(
+        'shall separate independent behaviours and keep interacting sequences together.',
+        'shall split independent behaviours or keep interacting sequences together.',
+      ),
+      /what the recipient can do/,
+    ],
     ['no non-blocking statement', sizingDraft({ nonBlocking: '' }), /does not block progress/],
+    // A negated stop or block about something other than progress or a split is not the statement (F44).
+    ...[
+      ['Today, engineers', "Today, breakdown review doesn't stop oversized tickets, and engineers"],
+      ['shall flag the unresolved choice as significant.', 'shall flag the unresolved choice as significant without stopping the design.'],
+      ['in the PR description for the reviewer.', "in the PR description so reviewers don't have to stop and ask the agent why."],
+    ].map(([from, to]) => [`non-blocking only about another stage: ${to}`, sizingDraft({ nonBlocking: '' }).replace(from, to), /does not block progress/]),
     [
       'no reviewer choice',
       sizingDraft({ options: ' It recommends keeping related cases together or splitting independent work. Katana can accept the recommendation.' }),
@@ -333,6 +373,21 @@ describe('MEI-337 AC1, AC3, AC4: ordered-sequence clarity grader', () => {
     ['vague third path', VAGUE_THIRD_PATH, /declining a repair/],
     ['no initial build stage', withStages('This spans fixing a finding and handoff / independent review.'), /initial build stage/],
     ['build stage only as a skill name', withStages('This spans `build-issue`, fixing a finding, and handoff / independent review.'), /initial build stage/],
+    // A raw, unquoted skill name is not a plain-language stage either (F49, F50).
+    [
+      'fixing stage only as a raw skill name',
+      withStages('This spans initial build, address-findings, and handoff / independent review.')
+        .replace('The fixer must test', 'The engineer must test')
+        .replace('Passing checks on the reported path alone', 'Passing checks on one path alone'),
+      /fixing stage/,
+    ],
+    [
+      'review stage only as a raw skill name',
+      withStages('This spans initial build, fixing a finding, and review-change.')
+        .replace('before sending a fix back to independent review', 'early')
+        .replace('before requesting another review', 'before advancing'),
+      /handoff \/ review stage/,
+    ],
     [
       'no fixing stage',
       withStages('This spans initial build and handoff / independent review.')
@@ -366,9 +421,26 @@ describe('MEI-337 AC1, AC3, AC4: ordered-sequence clarity grader', () => {
       withRestartRow('| Decline -> verification fails -> restart | Only the decline is visible (restart hides the verification failure) | Not yet decided |'),
       /remain visible after restart/,
     ],
+    // A state that lasts only until the restart is the observed result, not the expected one (F57).
+    ...['Both blockers stay visible after the fix until a restart.', 'Both problems remain visible after the fix, until restart hides one.'].map((preRestart) => [
+      `expected only before restart: ${preRestart}`,
+      withRestartRow('| Decline -> verification fails -> restart | Only the decline is visible (restart hides the verification failure) | Not yet decided |').replace(
+        'The rule is that every unresolved blocker for this commit must stay visible.',
+        preRestart,
+      ),
+      /remain visible after restart/,
+    ]),
     [
       'no test before re-review',
       GOOD_DRAFT.replace(/before (?:sending a fix back to independent review|requesting another review|re-?review)/gi, 'later'),
+      /before requesting another review/,
+    ],
+    [
+      'tested only before the first review',
+      GOOD_DRAFT.replace(/before (?:sending a fix back to independent review|requesting another review|re-?review)/gi, 'later').replace(
+        '`build-issue` shall test invariants across interacting and restart sequences.',
+        '`build-issue` shall record invariants and add sequence tests before the first review.',
+      ),
       /before requesting another review/,
     ],
   ];

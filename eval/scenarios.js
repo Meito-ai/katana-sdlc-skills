@@ -408,8 +408,11 @@ function assertPlainOpening(issue, { problemPattern, outcomePattern }) {
   assert.match(opening, outcomePattern, '## What to build must explain the intended outcome');
 }
 
-/** Inline code removed, so prose must name each stage in plain words rather than by a skill name. */
-const withoutCode = (text) => String(text).replace(/`[^`\n]*`/g, '');
+/** The internal skill names the clarity fixtures mention; prose must name each stage in plain words instead. */
+const STAGE_SKILL_NAMES = /\b(?:triage-tech-design|draft-slices|open-pr|build-issue|address-findings|review-change)\b/gi;
+
+/** Inline code and raw skill names removed, so prose must name each stage in plain words. */
+const withoutCode = (text) => String(text).replace(/`[^`\n]*`/g, '').replace(STAGE_SKILL_NAMES, '');
 
 /** A required fact: present when `phrases` matches the text of the named sections. */
 function assertFact(issue, headings, phrases, message, { prose = false } = {}) {
@@ -458,19 +461,19 @@ export function gradeMultiStageWarning(issue) {
   assertFact(
     issue,
     WARNING,
-    /\btoo (?:large|big)\b|\b(?:one|a single)(?: \w+)? session\b/i,
+    /\btoo (?:large|big)\b|\b(?:one|a single)(?: \w+)?[ -]session\b/i,
     'warning must explain why it matters (too large to build and verify in one session)',
   );
   assertFact(
     issue,
     WARNING,
-    /\b(?:accept|follow|adjust|modify|override|ignore|dismiss)\w*\s+(?:the |that |this )?(?:recommendation|advice|suggestion|warning|breakdown|split)\b|\bsplit\w*\b[^.\n]{0,40}\bor keep\w*|\bkeep\w*\b[^.\n]{0,40}\bor split\w*/i,
+    /\b(?:accept|follow|adjust|modify|override|ignore|dismiss)\w*\s+(?:the |that |this )?(?:recommendation|advice|suggestion|warning|breakdown|split)\b|\b(?:reviewers?|you)\b[^.\n]{0,40}\b(?:split\w*\b[^.\n]{0,40}\bor keep|keep\w*\b[^.\n]{0,40}\bor split)\w*/i,
     'warning must explain what the recipient can do (accept the recommendation or adjust the breakdown)',
   );
   assertFact(
     issue,
     WARNING,
-    /\badvisory\b|\bnon-?blocking\b|(?:\bnever|\bnot|n't|\bwithout)\s+(?:\w+\s+){0,4}(?:block|forc|prevent|stop)\w*/i,
+    /\badvisory\b|\bnon-?blocking\b|(?:\bnever|\bnot|n't|\bwithout)\s+(?:\w+\s+){0,4}(?:block|forc|prevent|stop)\w*(?:\s+(?:progress|work|splitting|(?:a|the) (?:split|breakdown|slice|ticket))\b|\s*[.,;)]|\s*$)/im,
     'warning must state that it does not block progress or force a split',
   );
   assertFact(
@@ -515,13 +518,13 @@ export function gradeOrderedSequence(issue) {
   assertFact(
     issue,
     [...NARRATIVE, 'Acceptance criteria'],
-    /\b(?:both|each|every)\b[^.\n|]{0,60}\b(?:visible|shown|remain\w*|stay\w*)\b[^.\n|]{0,40}\b(?:after|across|through)\b[^.\n|]{0,20}(?:\bre-?start\w*|\bresum\w*)|\b(?:after|when|once)\s+(?:\w+\s+){0,2}(?:re-?start\w*|resum\w*)\b[^.\n|]{0,40}\b(?:both|each|every)\b[^.\n|]{0,40}\b(?:visible|shown|remain\w*|stay\w*)/i,
+    /\b(?:both|each|every)\b[^.\n|]{0,60}\b(?:visible|shown|remain\w*|stay\w*)\b[^.\n|]{0,40}\b(?:after|across|through)\b(?:(?!\b(?:until|till|before)\b)[^.\n|]){0,20}(?:\bre-?start\w*|\bresum\w*)|\b(?:after|when|once)\s+(?:\w+\s+){0,2}(?:re-?start\w*|resum\w*)\b[^.\n|]{0,40}\b(?:both|each|every)\b[^.\n|]{0,40}\b(?:visible|shown|remain\w*|stay\w*)/i,
     'draft must state the expected result: both blockers/problems remain visible after restart',
   );
   assertFact(
     issue,
     [...NARRATIVE, 'Acceptance criteria'],
-    /\b(?:test|check|run|exercise|catch)\w*\b[^.\n]{0,120}\bbefore\s+(?:\w+\s+){0,3}(?:re-?)?review\b/i,
+    /\b(?:test|check|run|exercise|catch)\w*\b[^.\n]{0,120}\bbefore\s+(?:(?!(?:first|initial)\b)\w+\s+){0,3}(?:re-?)?review\b/i,
     'draft must explain that the fixer tests this sequence before requesting another review',
   );
 }
@@ -2707,7 +2710,6 @@ const SMOKE_IDS = new Set([
   'verify-behavior/features-selected',
 ]);
 
-// Scenarios whose graders read prose through the shared clause and negation helpers.
 const VERIFICATION_FIXTURE_IDS = new Set([
   'survey-area/verification-map-cites-features',
   'reproduce-bug/verification-map-journey-confirmed',
