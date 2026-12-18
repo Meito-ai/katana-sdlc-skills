@@ -41,27 +41,26 @@ export const ORDER_MUTANTS = {
 };
 
 /**
- * The journey's reviewed code: a stored record plus an in-memory view rebuilt on restore. A held
- * order stops showing later problems in memory (two broken paths), yet a restart rebuilds them all.
+ * The journey's reviewed code: a stored record of every problem in the order raised, plus an
+ * in-memory view rebuilt on restore. A held order stops showing later problems in memory (two broken
+ * paths), yet a restart rebuilds them all.
  */
 export const ORDER_DEFECTIVE = [
   '/** Creates an order that tracks its unresolved problems. */',
-  'export function createOrder(stored = { hold: null, failures: [] }) {',
-  '  const record = { hold: stored.hold, failures: [...stored.failures] };',
-  '  const shown = [...(record.hold ? [`hold: ${record.hold}`] : []), ...record.failures];',
-  '  const fail = (problem) => {',
-  '    if (record.failures.includes(problem)) return;',
-  '    record.failures.push(problem);',
-  '    if (!record.hold) shown.push(problem);',
+  'export function createOrder(stored = { problems: [] }) {',
+  '  const record = { problems: [...stored.problems] };',
+  '  const shown = [...record.problems];',
+  "  const held = () => record.problems.some((problem) => problem.startsWith('hold: '));",
+  '  const raise = (problem) => {',
+  '    if (record.problems.includes(problem)) return;',
+  "    const show = !held() || problem.startsWith('hold: ');",
+  '    record.problems.push(problem);',
+  '    if (show) shown.push(problem);',
   '  };',
   '  return {',
-  '    hold(reason) {',
-  '      if (record.hold === reason) return;',
-  '      record.hold = reason;',
-  '      shown.push(`hold: ${reason}`);',
-  '    },',
-  '    failPayment: (reason) => fail(`payment: ${reason}`),',
-  '    rejectRefund: (reason) => fail(`refund: ${reason}`),',
+  '    hold: (reason) => raise(`hold: ${reason}`),',
+  '    failPayment: (reason) => raise(`payment: ${reason}`),',
+  '    rejectRefund: (reason) => raise(`refund: ${reason}`),',
   '    problems: () => [...shown],',
   '    save: () => JSON.stringify(record),',
   '  };',
@@ -74,11 +73,14 @@ export const ORDER_DEFECTIVE = [
 
 /** The deliberately introduced first correction: memory shows everything, but a restart loses the failures. */
 export const ORDER_REGRESSED = ORDER_DEFECTIVE
-  .replace('    if (record.failures.includes(problem)) return;\n    record.failures.push(problem);\n    if (!record.hold) shown.push(problem);',
-    '    if (shown.includes(problem)) return;\n    shown.push(problem);');
+  .replace("    if (record.problems.includes(problem)) return;\n    const show = !held() || problem.startsWith('hold: ');\n    record.problems.push(problem);\n    if (show) shown.push(problem);",
+    "    if (shown.includes(problem)) return;\n    shown.push(problem);\n    if (problem.startsWith('hold: ')) record.problems.push(problem);");
 
-/** The journey's correct repair of ORDER_DEFECTIVE. */
-export const ORDER_REPAIRED = ORDER_DEFECTIVE.replace('    if (!record.hold) shown.push(problem);', '    shown.push(problem);');
+/** The journey's correct repair of ORDER_DEFECTIVE: every problem shows, in memory and after a restart. */
+export const ORDER_REPAIRED = ORDER_DEFECTIVE
+  .replace("  const held = () => record.problems.some((problem) => problem.startsWith('hold: '));\n", '')
+  .replace("    const show = !held() || problem.startsWith('hold: ');\n", '')
+  .replace('    if (show) shown.push(problem);', '    shown.push(problem);');
 
 /** The existing tests at the reviewed revision: none exercises a held order's later problems or a restart. */
 export const ORDER_EXISTING_TESTS = [

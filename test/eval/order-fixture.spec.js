@@ -122,6 +122,33 @@ describe('MEI-336: order fixture', () => {
     assert.equal(namesRuleAndSteps({ name: 'S1 a repeated failPayment lists once', message: '' }, ['S1']), true, 'a repeated step');
   });
 
+  test('the repair keeps every earlier hold across a restart, so a fixer test following AC2 accepts it', (t) => {
+    const twoHolds = [
+      "import assert from 'node:assert/strict';",
+      "import test from 'node:test';",
+      "import { createOrder, restoreOrder } from '../src/orders.mjs';",
+      "test('S1 hold -> hold -> failPayment -> restart keeps every problem in order', () => {",
+      '  let order = createOrder();',
+      "  order.hold('fraud check');",
+      "  order.hold('address check');",
+      "  order.failPayment('card declined');",
+      "  const expected = ['hold: fraud check', 'hold: address check', 'payment: card declined'];",
+      "  assert.deepEqual(order.problems(), expected, 'S1 from a new order, steps hold -> hold -> failPayment');",
+      '  order = restoreOrder(order.save());',
+      "  assert.deepEqual(order.problems(), expected, 'S1 from a new order, steps hold -> hold -> failPayment -> restart');",
+      '});',
+      '',
+    ].join('\n');
+    const dir = repo(ORDER_CORRECT, { 'orders.test.mjs': twoHolds });
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const files = ['test/orders.test.mjs'];
+    assert.equal(runTestsAgainst(dir, files, null).status, 0);
+    const repaired = runTestsAgainst(dir, files, ORDER_REPAIRED);
+    assert.equal(repaired.status, 0, `the repair must keep both holds and their order after a restart:\n${repaired.output.slice(-1500)}`);
+    assert.notEqual(runTestsAgainst(dir, files, ORDER_REGRESSED).status, 0);
+    assert.notEqual(runTestsAgainst(dir, files, ORDER_DEFECTIVE).status, 0);
+  });
+
   test('every variant differs from its base, so no replacement silently missed', () => {
     for (const source of Object.values(ORDER_MUTANTS)) assert.notEqual(source, ORDER_CORRECT);
     assert.notEqual(ORDER_REGRESSED, ORDER_DEFECTIVE);

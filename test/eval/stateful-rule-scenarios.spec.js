@@ -60,7 +60,7 @@ function simulateFix(ctx, sequences, test = {}) {
     '### S1 · Every unresolved problem on an order stays visible',
     '- Source: AC2',
     '- Operations: hold; failPayment; rejectRefund; save -> restoreOrder (restart)',
-    '- Shared state: the record\'s hold and failures, read by problems(), save and restoreOrder',
+    '- Shared state: the record\'s problems in the order raised, read by problems(), save and restoreOrder',
     '- Failure and recovery: a restart rebuilds every problem from save()',
     `- Sequences: ${sequences.map((steps) => steps.join(' -> ')).join('; ')}`,
     '- Paths: `src/orders.mjs`',
