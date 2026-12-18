@@ -470,7 +470,7 @@ export function gradeMultiStageWarning(issue) {
   assertFact(
     issue,
     WARNING,
-    /\badvisory\b|\bnon-?blocking\b|(?:\bnever|\bnot|n't|\bwithout)\s+(?:\w+\s+){0,2}(?:block|forc|prevent|stop)\w*/i,
+    /\badvisory\b|\bnon-?blocking\b|(?:\bnever|\bnot|n't|\bwithout)\s+(?:\w+\s+){0,4}(?:block|forc|prevent|stop)\w*/i,
     'warning must state that it does not block progress or force a split',
   );
   assertFact(

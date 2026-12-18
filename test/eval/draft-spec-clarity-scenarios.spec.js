@@ -153,7 +153,7 @@ describe('MEI-337 AC1, AC2, AC4: multi-stage warning clarity grader', () => {
       ' The reviewer is free to follow that advice or adjust the breakdown.',
       " Whether to follow the recommendation or adjust the breakdown is the reviewer's call.",
     ].map((options) => [`choice: ${options.trim()}`, sizingDraft({ options })]),
-    ...[" Warnings don't block progress.", ' The warning is not a hard block.'].map((nonBlocking) => [
+    ...[" Warnings don't block progress.", ' The warning is not a hard block.', ' Katana does not split the ticket or block progress.'].map((nonBlocking) => [
       `non-blocking: ${nonBlocking.trim()}`,
       sizingDraft({ nonBlocking }),
     ]),
