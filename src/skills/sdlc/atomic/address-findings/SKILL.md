@@ -103,7 +103,8 @@ reviewed change for variants. Keep unrelated rules in separate groups and give e
    `(implementer)` answer by its full line. When it
    does not, decide it yourself by the nearest settled rule: the criterion, ADR, standard or prior art
    that settles the most similar situation. Fix or answer it below, and end the reason with
-   `F<n>: <question> -> <choice>, per <rule> (implementer)`.
+   `F<n>: <question> -> <choice>, per <rule> (implementer)`. Record significant choices and any
+   focused formal model per [attempts.md](attempts.md#significant-decisions-and-formal-models).
 2. **Fix: `fixed`.** State the violated rule and defect class, add regression tests for the group's
    in-scope variants and make one coherent correction (explaining a materially different approach
    when prior attempts or cycles failed). Then run `checks` on the specs that cover the touched

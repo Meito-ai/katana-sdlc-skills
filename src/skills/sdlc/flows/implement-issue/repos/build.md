@@ -8,15 +8,11 @@ Fetch each target (`git -C <Path> fetch`) so its default branch is current. Writ
 and `workspace` to a temporary directory outside every repo (`mktemp -d`) and run `node <skill-dir>/scripts/targets.mjs prepare --workspace <tmp>/workspace.md --scope <tmp>/issue.md --branch <branch>`,
 adding `--base <repo>=<ref>` for a target stacked on a blocker branch in that repo. Remove the directory.
 
-- Exit 1 prints `blocked`. A `scope differs` result lists `differences`: revise the issue per scope.md
-  and rerun. Any other result stops the run with `blocked: <that text>`: an unavailable target, or `no
-  implementation target` when the item changes no linked repo. The home checkout never stands in for a
-  target.
-- Exit 0 prints each target's `worktree`, `base`, `baseSha` and `branch`: keep them as `targets`. A
-  bare-clone target's worktree sits in its container; a plain clone's sits beside it, in
-  `<Path>.worktrees/<branch>`, and the clone itself keeps its branch. When a container holds a
-  `.code-workspace` file and `bare-clone-workflow` is installed, register each new worktree there per
-  that skill.
+- Exit 1 prints `blocked`. On `scope differs`, revise per scope.md and rerun. Other errors stop with
+  `blocked: <that text>` (unavailable target, or `no implementation target`; home never stands in for a target).
+- Exit 0 prints each target's `worktree`, `base`, `baseSha` and `branch` (`targets`). Bare-clone
+  worktrees sit in the container; plain-clone ones in `<Path>.worktrees/<branch>`. Register new
+  worktrees in any container `.code-workspace` via `bare-clone-workflow` when installed.
 
 On resume rerun the script; it reuses prepared worktrees.
 

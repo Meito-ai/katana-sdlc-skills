@@ -37,3 +37,16 @@ When `checks` fails on an uncommitted fix:
 - **Scope conflict**: if no viable correction fits approved scope (`scopeConflict` or discovered
   during a fix), make no out-of-scope edit, escalate the affected IDs, and report `scope-conflict`
   with the conflicting rule/decision and evidence so the caller stops this run.
+
+## Significant decisions and formal models
+
+When a fix resolves a significant in-scope choice (never changing scope), record its
+`Significant-Decision:`, `Alternatives:`, `Trade-offs:` and `Evidence:` lines alongside the
+`Decided:` trailer in the fix commit message so resume and PR reporting recover them intact.
+
+Add a focused formal model during a fix **only** when naming a specific rule at risk, explaining
+what ordinary tests or other checks leave uncertain, and showing how modelling adds meaningful
+coverage; skip the model when ordinary checks suffice, and keep executable sequence tests in either
+case. Record `Formal-Model:`, `Rule:`, `Failure:`, `Verification-Gap:`, `Model-Advantage:`,
+`Assumptions:`, `Bounds:`, `Results:`, `Limitations:`, `Remaining-Uncertainty:` and
+`Sequence-Tests:` in the commit message and finding reason.

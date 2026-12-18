@@ -14,45 +14,36 @@ choices. Return significant unsettled choices as `decision needed`.
 
 ## Requirements
 
-- **`tdd` and `diagnosing-bugs`** from `mattpocock/skills` >= v1.3.2. This skill's `apm.yml` declares
-  them, but a repo pinning `mattpocock/skills` keeps its own pin and subset silently: when one is not
-  deployed, end `blocked: missing <skill>`, naming the `engineering/<skill>` path to add to the
-  `mattpocock/skills` entry.
+- **`tdd` and `diagnosing-bugs`** from `mattpocock/skills` >= v1.3.2 (`apm.yml` declares them; a host
+  pin overrides silently, so if either is missing end `blocked: missing <skill>` naming
+  `engineering/<skill>`).
 
 ## Inputs
 
-- **`issue`** (required): inline text or file path of the issue, with any design approved for it.
-- **`checks`** (required): the required lint, typecheck, build and test commands, plus the
-  single-test-file command (for one file during development, never a final check). The only
-  checks run: a standards file's `Checks:` line belongs to its own repo.
-- **`checkout`** (optional): the worktree where every git command, edit and check runs (default: the
-  repository root).
-- **`repo`** (optional): the repo's name across repos, stamped as `Repo:`.
-- **`standards`** (optional): paths of the standards that hold here: a factory repo's shared ones,
-  then this repo's own conventions. A local convention wins on local code, a shared decision on a
-  cross-repo contract.
-- **`prd`** (optional): inline text or file path of its epic's PRD.
-- **`design`** (optional): inline text or file path of an approved design not yet in the issue (also
-  supplies approved `## Proposed ADRs` when recording ADRs).
-- **`adrs`** (optional): paths of the accepted ADRs.
-- **`adr-conventions`** (optional): path of the file stating where the repo keeps ADRs, their format,
-  statuses and criteria. Passing it enables step 2, and its significance criteria judge step 3.
-- **`approved-adrs`** (optional): inline text or paths of approved ADR drafts to record before code, in
-  addition to any approved `## Proposed ADRs` in `design`.
-- **`knowledge-base`** (optional): path of the repo's knowledge base (directory or file). Passing it
-  enables step 4 (post-build doc updates).
-- **`verification-map`** (optional): path of the repo's verification pack directory; absent or
-  `none` means no pack. Passing it enables step 4's pack updates, even without `knowledge-base`.
-- **`code-diffs`** (optional): the changed code repos a product map follows, for a map-only run per
-  [product-map.md](product-map.md).
-- **`base`** (optional): ref the change is measured from (`git diff <base>...HEAD` in step 4);
-  default: the repo's default branch.
-- **`verification`** (optional): path of a report whose failed checks or scenarios the build fixes first.
-- **`decisions`** (optional): inline text or file path with one `<question> -> <answer> (<who answered>)`
-  line per settled answer (last line for a question holds; `(provisional)` holds until a person answers;
-  normalized published Markdown: unwrap one code fence, unescape `\` before punctuation). A line
-  answering a question this skill returned earlier settles it. Any other non-blank line ends
-  `blocked: decisions is malformed`.
+- **`issue`** (required): inline text or path of the issue and any approved design.
+- **`checks`** (required): required lint, typecheck, build, test and single-test-file commands
+  (single-test is dev-only, never final; run only these).
+- **`checkout`** (optional): worktree for all git commands, edits and checks (default: repo root).
+- **`repo`** (optional): repo name across repos, stamped as `Repo:`.
+- **`standards`** (optional): paths of applicable standards (factory shared, then local; local wins on
+  local code, shared on cross-repo contracts).
+- **`prd`** (optional): inline text or path of its epic's PRD.
+- **`design`** (optional): inline text or path of approved design not yet in the issue (plus approved
+  `## Proposed ADRs`).
+- **`adrs`** (optional): paths of accepted ADRs.
+- **`adr-conventions`** (optional): path stating ADR location, format, statuses and significance
+  criteria; enables step 2 and governs step 3.
+- **`approved-adrs`** (optional): inline text or paths of approved ADR drafts to record before code,
+  besides `## Proposed ADRs` in `design`.
+- **`knowledge-base`** (optional): repo knowledge base path; enables step 4 doc updates.
+- **`verification-map`** (optional): verification pack directory (`none` or absent = no pack); enables
+  step 4 pack updates even without `knowledge-base`.
+- **`code-diffs`** (optional): changed code repos for a map-only run per [product-map.md](product-map.md).
+- **`base`** (optional): ref for step 4's `git diff <base>...HEAD` (default: default branch).
+- **`verification`** (optional): report path whose failed checks or scenarios are fixed first.
+- **`decisions`** (optional): inline text or path, one `<question> -> <answer> (<who answered>)` per
+  line (last holds; `(provisional)` yields to a person; normalized published Markdown: unwrap one code
+  fence, unescape `\` before punctuation; malformed line ends `blocked: decisions is malformed`).
 
 A missing or unreadable required input ends `blocked: missing <input>`.
 
@@ -129,13 +120,19 @@ test that passes today and must keep passing. Then:
 
 Whenever `tdd` or `diagnosing-bugs` raises a question, resolve it from the inputs (`issue`, `design`,
 `prd`, `adrs`, `standards` and `decisions`). Record an `(implementer)` answer in the commit that
-applies it, or an empty commit when none does, as a trailer line `Decided: <question> -> <answer> (implementer)`. Judge a seam or
-other choice they don't settle by [significance.md](significance.md).
+applies it, or an empty commit when none does, as a trailer line `Decided: <question> -> <answer> (implementer)`
+(including alternatives, trade-offs, evidence and any focused formal model per [significant-decisions.md](significant-decisions.md)).
+Judge a seam or other choice they don't settle by [significance.md](significance.md).
 
 - **Routine**: decide it, following its prior art, and keep building. Record it in the commit that
-  builds it as a trailer line `Decided: <choice> (prior art: <what it follows>)`.
+  builds it as a trailer line `Decided: <choice> (prior art: <what it follows>)` — and when
+  `adr-conventions` classify an order-sensitive, retry, interruption or concurrent choice as routine,
+  still name the affected operations and interaction risk.
 - **Significant**, an unsettled question, or a contradiction of an approved decision: end the run with
   `decision needed`.
+
+A focused formal model is optional and permitted only per [significant-decisions.md](significant-decisions.md),
+skipping it when ordinary checks suffice and keeping executable sequence tests either way.
 
 Run typecheck and single tests as you go. Commit in small steps, staging files by name.
 
@@ -166,6 +163,8 @@ before returning the [build report](#build-report) per Results.
 - **Criteria**: each criterion with the test that covers it at its seam; `Repo DoD` with how it holds.
 - **Decided in the build**: every `Decided:` trailer in `git log <base>..HEAD`, including those of
   earlier runs, or `none`.
+- **Significant decisions**: structured alternatives, trade-offs, evidence and any focused formal
+  model per [significant-decisions.md](significant-decisions.md), or `none`.
 - **ADRs**: each ADR committed (path, title, commit), `none`, or `skipped` (when `adr-conventions` was
   not passed).
 - **Commits**: each commit with short sha and subject.

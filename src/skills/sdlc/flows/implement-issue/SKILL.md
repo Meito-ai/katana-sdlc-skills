@@ -26,18 +26,13 @@ missing skills and name them with `/setup-katana-skills`.
 
 ## Bindings & routing
 
-Pass issue, PRD, criteria, blockers, design and `decisions` inline. Decisions use
-`<question> -> <answer> (<who answered>)` lines. Use the [run folder](#run-folder) for durable ports.
-
-Shared values when present: `base`, `checks` (`Checks:`), `verification-map` (`Verification:`), `adrs`
-(accepted ADRs, plus branch-proposed ADRs for review/address), `standards` (`AGENTS.md`/`CLAUDE.md` +
-named standards/DoD), `label-map`, `knowledge-base`, `tool` (`Formal model:`), `workspace` (step 3's
-`resolve-workspace` result).
-
+Pass issue, PRD, criteria, blockers, design and `decisions` inline (`<question> -> <answer> (<who answered>)`).
+Use the [run folder](#run-folder) for durable ports. Shared values when present: `base`, `checks` (`Checks:`),
+`verification-map` (`Verification:`), `adrs` (accepted + branch-proposed for review/address), `standards`
+(`AGENTS.md`/`CLAUDE.md` + DoD), `label-map`, `knowledge-base`, `tool` (`Formal model:`), `workspace`.
 Capture stage timing from the first build onward per [round measurements](fix-rounds.md#round-measurements).
-
-Default routing: `done` advances; `blocked: <reason>` stops and reports. Apart from `blocked` and missing
-skills, stop only at [the design gate](design-gate.md), asking per [interview.md](interview.md); invoking this flow authorizes push and PR.
+Default routing: `done` advances; `blocked: <reason>` stops. Apart from `blocked` and missing skills,
+stop only at [the design gate](design-gate.md) per [interview.md](interview.md); invoking this flow authorizes push and PR.
 
 ## 1. Read input
 
@@ -119,13 +114,12 @@ Pass `approved-adrs` per [adrs.md](adrs.md) when the repo keeps ADRs. Run `build
 
 The implementer's step is `check-change`; the fresh verifier's is `verify-behavior`. Number initial
 verification 0 and fix cycles 1–3. Run `check-change` with `base`, `checks-report=<run>/build-<n>.md`
-when available, `output=<run>/checks-<n>.md` and, with `E2E:` configured, `criteria` and
-`evidence=<run>/build-evidence-<n>/`: the scenarios the change adds or edits and those of changed
-skills run before review; regression-only scenarios wait for the epic-end run or the user's request.
-Hand off only when `node <skill-dir>/scripts/rounds.mjs ready <run>/checks-<n>.md --commit <sha>`
-exits 0; its `reasons` return to step 6. A `fail` row reruns step 6 with `verification` set to that
-report, per [eval failures](fix-rounds.md#eval-failures); a budget block is a `gap` row naming the
-plan's estimate and never withholds it. Show clean HEAD SHA and checks before dispatch. Reuse if HEAD stayed put.
+when available, `output=<run>/checks-<n>.md` and, with `E2E:`, `criteria` and `evidence=<run>/build-evidence-<n>/`:
+added/edited scenarios and changed-skill scenarios run before review; regression-only scenarios wait
+for epic-end or request. Hand off only when `node <skill-dir>/scripts/rounds.mjs ready <run>/checks-<n>.md --commit <sha>`
+exits 0; `reasons` return to step 6. A `fail` row reruns step 6 with `verification` set to that report
+per [eval failures](fix-rounds.md#eval-failures); a budget block is a `gap` row naming the estimate
+and never withholds it. Show clean HEAD SHA and checks before dispatch. Reuse if HEAD stayed put.
 
 ## 8. Verify independently
 
@@ -162,7 +156,9 @@ until one resumes from the pinned reports.
 Run `open-pr` with route `draft`, `base`, `title` (issue title + **PR link** ref), final `ledger`,
 `verification`, `coverage` and `evidence` ([fix-rounds.md](fix-rounds.md)), `output=<run>/open-pr.md`,
 `closing-reference` (**PR link**), `triage-line`, `design` (offline approved design and `Decided:`
-trailers in `git log <base>..HEAD`) and `footer` (`Close <id> on merge` when needed). Recheck HEAD
+trailers in `git log <base>..HEAD`), `significant-decisions` (recovered from commits and review
+history, evidence verified against current HEAD and approved constraints — rerunning stale or missing
+checks first — or omitted when none), and `footer` (`Close <id> on merge` when needed). Recheck HEAD
 against the completed round first. `## Evidence` names each eval scenario the build ran and its result.
 
 - `done: <url>`: report the URL and evidence gaps at once; record via

@@ -1164,6 +1164,111 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
       assert.equal(externalOps.length, 0);
     },
   },
+  {
+    id: 'open-pr/significant-decisions-and-model',
+    skill: 'open-pr',
+    suite: 'mandatory',
+    risk: 'high',
+    kind: 'atomic',
+    category: 'script',
+    smoke: false,
+    skills: ['open-pr', 'review-change'],
+    dependencies: [
+      'src/skills/sdlc/atomic/open-pr',
+      'src/skills/sdlc/atomic/review-change/scripts/ledger.mjs',
+      MODULE_PATH,
+      'eval/assertions.js',
+    ],
+    description: 'Renders ## Significant decisions with alternatives, trade-offs, evidence and complete formal-model justification (AC7, AC9).',
+    setup({ workDir, skillDir, deployedSkills, ioDir }) {
+      const [, headSha] = initTempGitRepo(workDir, [
+        { message: 'chore: base', files: { 'src/status.mjs': 'export const status = "ok";\n' } },
+        { message: 'fix: separate decline and verification blockers', files: { 'src/status.mjs': 'export const state = { declined: false, verifyError: null };\n' } },
+      ]);
+      const ledgerPath = join(ioDir, 'ledger.md');
+      const verificationPath = join(ioDir, 'verification.md');
+      const sigPath = join(ioDir, 'significant-decisions.json');
+      const outputPath = join(ioDir, 'pr-body.md');
+      writeFileSync(ledgerPath, renderLedger([]), 'utf8');
+      writeFileSync(
+        verificationPath,
+        [
+          '# Verification report', '', `Commit: ${headSha}`, '',
+          '## Checks', '| Command | Exit | Result |', '|---|---|---|', '| `node --check src/status.mjs` | 0 | pass |', 'Checks left changes: none', '',
+          '## Evidence', 'Evidence: off', '',
+        ].join('\n'),
+        'utf8',
+      );
+      writeFileSync(
+        sigPath,
+        JSON.stringify(
+          {
+            decisions: [
+              {
+                decision: 'Store decline state and verification failure in separate fields',
+                alternatives: ['Single status field', 'Separate decline and verification fields'],
+                tradeoffs: 'Slightly wider state object prevents later verification failures from being hidden by an earlier decline.',
+                evidence: 'test/decline-sequence.spec.js passes on decline-then-fail sequence',
+                commit: headSha,
+              },
+            ],
+            models: [
+              {
+                name: 'RepairBlockerVisibility (TLA+)',
+                rule: 'Active decline and verification blockers both remain visible across retries and restarts',
+                failure: 'Single status overwrites verification failure after decline',
+                verificationGap: 'Sequence tests check fixed traces but not all permitted orderings of decline, retry and restart',
+                modelAdvantage: 'TLC exhaustively checks all permitted orderings within state bounds',
+                assumptions: 'Single PR head and atomic persistence writes',
+                bounds: '1 PR, 2 retries, 1 restart (1,482 states)',
+                results: `pass — 0 violations at ${headSha}`,
+                limitations: 'Excludes network errors and external pushes',
+                remainingUncertainty: 'CLI parsing and persistence serialization still verified by tests',
+                sequenceTests: 'test/decline-sequence.spec.js',
+                commit: headSha,
+              },
+            ],
+          },
+          null,
+          2,
+        ),
+        'utf8',
+      );
+      const prompt = buildSkillPrompt({
+        skillDir,
+        extra: [`review-change is deployed at ${deployedSkills['review-change']}. visual-pr is NOT installed.`],
+        inputs: {
+          base: 'main',
+          title: '"fix: keep decline and verification blockers visible"',
+          ledger: ledgerPath,
+          verification: verificationPath,
+          'significant-decisions': sigPath,
+          'describe-only': 'yes',
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { outputPath, headSha } };
+    },
+    verify({ reply, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => {
+          assert.match(content, /^## Significant decisions$/m);
+          assert.match(content, /Alternatives:/i);
+          assert.match(content, /Trade-offs:/i);
+          assert.match(content, /Evidence:/i);
+          assert.match(content, /Why ordinary checks were insufficient:/i);
+          assert.match(content, /What the model checked more effectively:/i);
+          assert.match(content, /Assumptions:/i);
+          assert.match(content, /Bounds:/i);
+          assert.match(content, /Limitations:/i);
+          assert.match(content, /Remaining uncertainty:/i);
+          assert.match(content, /Executable sequence tests:/i);
+        },
+      });
+    },
+  },
 
   // ── draft-slices ────────────────────────────────────────────────────────────
   {
@@ -1552,6 +1657,78 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
           assert.ok(sliceCount >= 4, `expected >= 4 fine-grained slices on five-area baseline scope, found ${sliceCount}`);
           for (const req of ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10']) {
             assert.match(content, new RegExp(`\\b${req}\\b`), `fine breakdown must cover ${req}`);
+          }
+        },
+      });
+    },
+  },
+  {
+    id: 'draft-slices/ac-advisory-keep-vs-split',
+    skill: 'draft-slices',
+    suite: 'mandatory',
+    risk: 'standard',
+    kind: 'atomic',
+    category: 'document',
+    smoke: false,
+    dependencies: ['src/skills/sdlc/atomic/draft-slices', MODULE_PATH, 'eval/assertions.js'],
+    description: 'Emits Estimated ACs, keeps interacting operations together, gives no count warning at <=10 ACs, and flags 11+ ACs with a justified keep-or-split recommendation (AC3, AC4).',
+    setup({ skillDir, ioDir }) {
+      const cardPath = join(ioDir, 'epic-card.md');
+      const prdPath = join(ioDir, 'prd.md');
+      const decisionsPath = join(ioDir, 'decisions.md');
+      const outputPath = join(ioDir, 'slices.md');
+      writeFileSync(
+        cardPath,
+        '# PR recovery blockers\n\nPreserve every blocker across decline, verification failure, retries and restarts.\n',
+        'utf8',
+      );
+      writeFileSync(
+        prdPath,
+        [
+          '# PRD: PR recovery blockers',
+          '',
+          '## Requirements',
+          '- R1: Record an engineer decline with its reason.',
+          '- R2: Preserve decline reason when later verification fails on the same commit.',
+          '- R3: Surface both decline and verification failure in the handoff report.',
+          '- R4: Keep both blockers visible across retry attempt 1.',
+          '- R5: Keep both blockers visible across retry attempt 2.',
+          '- R6: Keep both blockers visible across process restart.',
+          '- R7: Clear verification blocker only when a fresh verification passes at the same commit.',
+          '- R8: Retain decline blocker when verification passes.',
+          '- R9: Reset head-scoped blockers when HEAD advances to a new commit.',
+          '- R10: Report missing evidence separately from verification failure.',
+          '- R11: Reject stale verification stamps after decline.',
+          '',
+          '## Testing seams',
+          '- Decline and verification sequence seam: test/decline-sequence.spec.js (R1-R11).',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+      writeFileSync(decisionsPath, 'Slice granularity? -> coarse (user)\nMaximum new tickets? -> 1 (user)\n', 'utf8');
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          card: cardPath,
+          prd: prdPath,
+          decisions: decisionsPath,
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { outputPath } };
+    },
+    verify({ reply, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => {
+          assert.match(content, /Estimated ACs/i);
+          assert.match(content, /AC warning/i);
+          assert.match(content, /keep together|split/i);
+          assert.match(content, /one-session|one session/i);
+          for (const req of ['R1', 'R11']) {
+            assert.match(content, new RegExp(`\\b${req}\\b`));
           }
         },
       });
