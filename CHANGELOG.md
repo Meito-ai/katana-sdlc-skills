@@ -1,5 +1,19 @@
 # katana-sdlc-skills
 
+## 0.21.2
+
+### Patch Changes
+
+- [#148](https://github.com/Meito-ai/katana-sdlc-skills/pull/148) - - `triage-tech-design` and `build-issue` now flag unresolved ordering, interruption, retry and concurrency interactions (`state interaction`) under default significance rules while keeping settled transitions routine, and still report affected operations and interaction risk when repository `adr-conventions` classify a choice as routine.
+  - `draft-slices` and `slice-spec` now split independent lifecycles while keeping interacting operations together, flag slices with 11 or more estimated acceptance criteria with advisory keep-together or split recommendations (no warning at 10 or fewer; count alone never forces a split), and recheck cap feasibility on initial and revised breakdowns without altering existing children.
+  - `build-issue`, `address-findings`, `implement-issue` and `open-pr` now record, recover, commit-verify and render `## Significant decisions` (alternatives, trade-offs, evidence and complete justification/bounds/results/limitations/uncertainty for optional focused formal models alongside executable sequence tests), omitting the section when none exist and refreshing it in place without duplication.
+
+- [#146](https://github.com/Meito-ai/katana-sdlc-skills/pull/146) - `implement-issue` and `address-findings` now track fix-cycle measurements and prevent repeated failed corrections:
+  
+  - `implement-issue` validates each round's measurements, stage dispatch and return times, finding origins and reviewed commit pins before completing a round, withholding completion on missing or inconsistent records while accepting valid round 0 runs, failures before review and justified unavailable observations.
+  - `implement-issue` runs recurrence reassessment before cycle 2 and cycle 3 edits (including on resume), matching blockers across prior open and closed findings, replacement IDs, locations and repositories, reusing valid assessments at matching pins and stopping terminally on approved-scope conflicts.
+  - `address-findings` allows up to three in-scope correction attempts per defect class per outer cycle (counting the first attempt and recovering consumed attempts across retries, replacement IDs and owning repositories), requires passing final targeted checks before marking a fix as fixed, and escalates exhaustion or scope conflicts while preserving unrelated work and prior commits.
+
 ## 0.21.1
 
 ### Patch Changes
