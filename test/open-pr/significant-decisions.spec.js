@@ -7,6 +7,9 @@ import { fileURLToPath } from 'node:url';
 import { describe, test } from 'node:test';
 
 import {
+  COMMIT_TRAILER_KEYS,
+  DECISION_TRAILER_KEYS,
+  MODEL_TRAILER_KEYS,
   SIGNIFICANT_DECISIONS_HEADING,
   recoverSignificantDecisions,
   renderSignificantDecisions,
@@ -627,6 +630,33 @@ describe('MEI-335 AC7-AC9: significant decisions and formal model PR evidence', 
     const truncated = ren.stdout.replace(sha, sha.slice(0, 40));
     const valTrunc = spawnSync(process.execPath, [CLI, 'validate', '--checkout', dir, '--base', baseSha], { input: truncated, encoding: 'utf8' });
     assert.notEqual(valTrunc.status, 0);
+  });
+
+  test('F11: a commit carrying every COMMIT_TRAILER_KEYS entry round-trips each value through recover', (t) => {
+    const { dir, git, baseSha } = initTempRepo(t);
+    assert.deepEqual(COMMIT_TRAILER_KEYS, [...DECISION_TRAILER_KEYS, ...MODEL_TRAILER_KEYS]);
+    const valueOf = (key) => `value of ${key}`;
+    writeFileSync(join(dir, 'app.mjs'), 'export const v = 2;\n', 'utf8');
+    git('add', 'app.mjs');
+    git('commit', '-q', '-m', [
+      'feat: every trailer',
+      '',
+      ...COMMIT_TRAILER_KEYS.map((key) => `${key}: ${valueOf(key)}`),
+    ].join('\n'));
+
+    const recovered = recoverSignificantDecisions({ checkout: dir, base: baseSha });
+    assert.equal(recovered.ok, true, recovered.errors.join('; '));
+    assert.equal(recovered.decisions.length, 1);
+    assert.equal(recovered.models.length, 1);
+    const fieldValues = (entry) => Object.values(entry).flat().map(String);
+    const decisionValues = fieldValues(recovered.decisions[0]);
+    const modelValues = fieldValues(recovered.models[0]);
+    for (const key of DECISION_TRAILER_KEYS) {
+      assert.ok(decisionValues.includes(valueOf(key)), `recover dropped the ${key} trailer`);
+    }
+    for (const key of MODEL_TRAILER_KEYS) {
+      assert.ok(modelValues.includes(valueOf(key)), `recover dropped the ${key} trailer`);
+    }
   });
 
   test('F12: skips real visual-pr v1 blocks so ## Significant decisions is never injected inside visual-pr', () => {

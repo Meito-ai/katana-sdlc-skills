@@ -11,42 +11,41 @@ import { fileURLToPath } from 'node:url';
 
 export const SIGNIFICANT_DECISIONS_HEADING = '## Significant decisions';
 
-export const DECISION_TRAILER_KEYS = [
-  'Significant-Decision',
-  'Alternatives',
-  'Trade-offs',
-  'Evidence',
+// The commit-trailer contract shared with build-issue and address-findings: each trailer key and the
+// entry field it fills. The first key opens a block. The parser and the exported keys both read these.
+const DECISION_TRAILER_FIELDS = [
+  ['Significant-Decision', 'decision'],
+  ['Alternatives', 'alternatives'],
+  ['Trade-offs', 'tradeoffs'],
+  ['Evidence', 'evidence'],
 ];
 
-export const MODEL_TRAILER_KEYS = [
-  'Formal-Model',
-  'Rule',
-  'Failure',
-  'Verification-Gap',
-  'Model-Advantage',
-  'Assumptions',
-  'Bounds',
-  'Results',
-  'Limitations',
-  'Remaining-Uncertainty',
-  'Sequence-Tests',
+const MODEL_TRAILER_FIELDS = [
+  ['Formal-Model', 'name'],
+  ['Rule', 'rule'],
+  ['Failure', 'failure'],
+  ['Verification-Gap', 'verificationGap'],
+  ['Model-Advantage', 'modelAdvantage'],
+  ['Assumptions', 'assumptions'],
+  ['Bounds', 'bounds'],
+  ['Results', 'results'],
+  ['Limitations', 'limitations'],
+  ['Remaining-Uncertainty', 'remainingUncertainty'],
+  ['Sequence-Tests', 'sequenceTests'],
 ];
 
+export const DECISION_TRAILER_KEYS = DECISION_TRAILER_FIELDS.map(([key]) => key);
+export const MODEL_TRAILER_KEYS = MODEL_TRAILER_FIELDS.map(([key]) => key);
 export const COMMIT_TRAILER_KEYS = [...DECISION_TRAILER_KEYS, ...MODEL_TRAILER_KEYS];
 
-const MODEL_TRAILER_FIELD_MAP = new Map([
-  ['rule', 'rule'],
-  ['failure', 'failure'],
-  ['verification-gap', 'verificationGap'],
-  ['model-advantage', 'modelAdvantage'],
-  ['assumptions', 'assumptions'],
-  ['bounds', 'bounds'],
-  ['results', 'results'],
-  ['limitations', 'limitations'],
-  ['remaining-uncertainty', 'remainingUncertainty'],
-  ['sequence-tests', 'sequenceTests'],
-  ['commit', 'commit'],
-]);
+// An optional explicit pin either block may carry; outside the 15-field contract.
+const COMMIT_PIN_TRAILER = 'commit';
+
+const fieldMap = (fields) => new Map(fields.map(([key, field]) => [key.toLowerCase(), field]));
+const DECISION_FIELD_BY_TRAILER = fieldMap(DECISION_TRAILER_FIELDS);
+const MODEL_FIELD_BY_TRAILER = fieldMap(MODEL_TRAILER_FIELDS);
+const DECISION_OPENER = DECISION_TRAILER_KEYS[0].toLowerCase();
+const MODEL_OPENER = MODEL_TRAILER_KEYS[0].toLowerCase();
 
 const FULL_SHA_RE = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i;
 // The pin `render` appends to a decision's Evidence line; free-text commit mentions are evidence, not pins.
@@ -441,67 +440,40 @@ function parseCommitMessage(message, sha) {
   };
 
   for (const rawLine of lines) {
-    const line = rawLine.trim();
-    if (!line) continue;
+    const trailer = /^([A-Za-z-]+):\s*(.+)$/.exec(rawLine.trim());
+    if (!trailer) continue;
+    const key = trailer[1].toLowerCase();
+    const value = trailer[2].trim();
 
-    let match;
-    if ((match = /^Decided:\s*(.+)$/i.exec(line))) {
-      implementerDecisions.push({ commit: sha, text: match[1].trim() });
+    if (key === 'decided') {
+      implementerDecisions.push({ commit: sha, text: value });
       continue;
     }
-    if ((match = /^Significant-Decision:\s*(.+)$/i.exec(line))) {
+    if (key === DECISION_OPENER) {
       flushDecision();
       flushModel();
-      currentDecision = {
-        source: hasFinding ? 'fix' : 'build',
-        decision: match[1].trim(),
-        alternatives: [],
-        tradeoffs: '',
-        evidence: '',
-        commit: sha,
-      };
+      currentDecision = { source: hasFinding ? 'fix' : 'build', commit: sha };
+      for (const [, field] of DECISION_TRAILER_FIELDS) currentDecision[field] = '';
+      currentDecision.decision = value;
+      currentDecision.alternatives = [];
       continue;
     }
-    if ((match = /^Formal-Model:\s*(.+)$/i.exec(line))) {
+    if (key === MODEL_OPENER) {
       flushDecision();
       flushModel();
-      currentModel = {
-        name: match[1].trim(),
-        rule: '',
-        failure: '',
-        verificationGap: '',
-        modelAdvantage: '',
-        assumptions: '',
-        bounds: '',
-        results: '',
-        limitations: '',
-        remainingUncertainty: '',
-        sequenceTests: '',
-        commit: sha,
-      };
+      currentModel = { commit: sha };
+      for (const [, field] of MODEL_TRAILER_FIELDS) currentModel[field] = '';
+      currentModel.name = value;
       continue;
     }
 
-    if (currentDecision) {
-      if ((match = /^Alternatives:\s*(.+)$/i.exec(line))) {
-        currentDecision.alternatives = normalizeAlternatives(match[1]);
-      } else if ((match = /^Trade-offs:\s*(.+)$/i.exec(line))) {
-        currentDecision.tradeoffs = match[1].trim();
-      } else if ((match = /^Evidence:\s*(.+)$/i.exec(line))) {
-        currentDecision.evidence = match[1].trim();
-      } else if ((match = /^Commit:\s*(.+)$/i.exec(line))) {
-        currentDecision.commit = match[1].trim();
-      }
-      continue;
-    }
-
-    if (currentModel) {
-      const trailerMatch = /^([A-Za-z-]+):\s*(.+)$/.exec(line);
-      const field = trailerMatch ? MODEL_TRAILER_FIELD_MAP.get(trailerMatch[1].toLowerCase()) : null;
-      if (field) {
-        currentModel[field] = trailerMatch[2].trim();
-      }
-    }
+    const current = currentDecision ?? currentModel;
+    if (!current) continue;
+    const field = key === COMMIT_PIN_TRAILER
+      ? 'commit'
+      : (currentDecision ? DECISION_FIELD_BY_TRAILER : MODEL_FIELD_BY_TRAILER).get(key);
+    if (!field) continue;
+    current[field] = field === 'alternatives' ? normalizeAlternatives(value) : value;
   }
 
   flushDecision();
