@@ -119,156 +119,64 @@ describe('MEI-337 AC1, AC2, AC4: multi-stage warning clarity grader', () => {
     '',
   ].join('\n');
 
-  // Builds a draft whose breakdown-review warning says only `parts`, with a neutral AC3, so one fact is isolated.
+  // The breakdown-review bullet and AC3 with one warning fact left out, so the draft keeps every heading.
   const SLICING_BULLET = /^- \*\*Spec slicing \(breakdown review\)\*\*:.*$/m;
   const AC3_LINE = /^- \[ \] AC3 \(R18\)\..*$/m;
-  const GOOD_AC3 = GOOD_DRAFT.match(AC3_LINE)[0];
   const NEUTRAL_AC3 =
-    '- [ ] AC3 (R18). When a proposed slice is expected to have 11 or more acceptance criteria at breakdown review, `draft-slices` shall show a sizing warning.';
+    '- [ ] AC3 (R18). When a proposed slice is large at breakdown review, `draft-slices` shall show a sizing warning.';
   const WARNING_PARTS = {
-    options: 'It recommends keeping related cases together or splitting independent work.',
-    choice: 'The reviewer decides.',
-    nonBlocking: 'The count alone never blocks progress or forces a split.',
-    ac3: NEUTRAL_AC3,
+    trigger: 'Katana flags any ticket expected to have 11 or more acceptance criteria',
+    reason: ' because it may be too large to build and verify in one session.',
+    options: ' It recommends keeping related cases together or splitting independent work. The reviewer can accept the recommendation or adjust the breakdown.',
+    nonBlocking: ' The count alone never blocks progress or forces a split.',
   };
   const sizingDraft = (parts = {}) => {
-    const { options, choice, nonBlocking, ac3 } = { ...WARNING_PARTS, ...parts };
-    const warning = [options, choice, nonBlocking].filter(Boolean).join(' ');
-    const bullet = `- **Spec slicing (breakdown review)**: when a reviewer inspects proposed tickets, Katana flags any ticket expected to have 11 or more acceptance criteria because it may be too large to build and verify in one session. ${warning}`;
-    return GOOD_DRAFT.replace(SLICING_BULLET, bullet).replace(AC3_LINE, ac3);
+    const p = { ...WARNING_PARTS, ...parts };
+    const bullet = `- **Spec slicing (breakdown review)**: when a reviewer inspects proposed tickets, ${p.trigger}${p.reason}${p.options}${p.nonBlocking}`;
+    return GOOD_DRAFT.replace(SLICING_BULLET, bullet).replace(AC3_LINE, NEUTRAL_AC3);
   };
 
-  const pluralActorsOnly = GOOD_DRAFT.replace(/\breviewer\b/g, 'reviewers')
-    .replace(/\bthe agent\b/g, 'agents')
-    .replace(/\bengineer\b/g, 'engineers')
-    .replace(/when reviewers inspects/g, 'when reviewers inspect')
-    .replace(/agents makes significant in-scope choices, it records/g, 'agents make significant in-scope choices, they record');
-  const arrowInterfaces = (arrow) =>
-    GOOD_DRAFT.replace(
-      /## Key interfaces[\s\S]*?## Coupling/,
-      [
-        '## Key interfaces',
-        `- \`triage-tech-design\` (existing): default rubric ${arrow} order-sensitive rubric.`,
-        `- \`draft-slices\` (existing): plain slices ${arrow} advisory sizing flag.`,
-        `- \`open-pr\` (existing): summary ${arrow} summary with Significant decisions.`,
-        '',
-        '## Coupling',
-      ].join('\n'),
-    );
-
-  // Every clear paraphrase cited in review rounds 0 and 1 (F4, F10, F11, F18, F19, F22, F23, F24) plus the fixtures.
+  // Representative clear drafts: the fixture-style draft, a prose paraphrase, and the issue's own example wording.
   const ACCEPTED = [
     ['good draft', GOOD_DRAFT],
     ['clear paraphrase', CLEAR_PARAPHRASE],
-    ['minimal warning', sizingDraft()],
     [
       'issue example wording',
       sizingDraft({
-        options: 'It recommends keeping related cases together or shows how to split independent work.',
-        choice: 'You can accept the recommendation or adjust the breakdown.',
-        nonBlocking: 'The count alone never forces a split.',
+        options: ' It recommends keeping related cases together or shows how to split independent work. You can accept the recommendation or adjust the breakdown.',
+        nonBlocking: ' The count alone never forces a split.',
       }),
     ],
-    ['F4 plural actors', pluralActorsOnly],
-    ['F4 people', pluralActorsOnly.replace(/\b(engineers|reviewers|agents)\b/gi, 'people')],
-    ...['11+ acceptance criteria', '11+ criteria', '11+ ACs'].map((p) => [`F10 ${p}`, GOOD_DRAFT.replaceAll('11 or more acceptance criteria', p)]),
-    ...['->', '→'].map((arrow) => [`F11 ${arrow} interfaces`, arrowInterfaces(arrow)]),
+    // Plain synonyms for the choice and the non-blocking status.
     ...[
-      'No ticket is automatically split.',
-      'Katana does not split the ticket or block progress.',
-      'Katana does not, on its own, block progress.',
-      'A warning does not mean the reviewer must split the ticket.',
-      'The warning is not a hard block.',
-      "The warning isn't a hard block.",
-    ].map((nonBlocking) => [`F18 ${nonBlocking}`, sizingDraft({ nonBlocking })]),
-    ...[
-      'The reviewer is free to follow that advice or change the split.',
-      "Whether to split is the reviewer's call.",
-      'Katana flags it, leaving the final call to the reviewer.',
-      'The choice stays with the reviewer.',
-      'It is up to the reviewer.',
-    ].map((choice) => [`F19 ${choice}`, sizingDraft({ choice })]),
-    ...["Warnings don't block progress or force a split.", 'The warning does not prevent progress.'].map((nonBlocking) => [
-      `F22 ${nonBlocking}`,
+      ' The reviewers can accept the recommendation or adjust the breakdown.',
+      ' The reviewer is free to follow that advice or adjust the breakdown.',
+      " Whether to follow the recommendation or adjust the breakdown is the reviewer's call.",
+    ].map((options) => [`choice: ${options.trim()}`, sizingDraft({ options })]),
+    ...[" Warnings don't block progress.", ' The warning is not a hard block.'].map((nonBlocking) => [
+      `non-blocking: ${nonBlocking.trim()}`,
       sizingDraft({ nonBlocking }),
     ]),
-    ...[
-      'The reviewer decides whether to split the ticket or keep it as one.',
-      'The reviewer can split the ticket or keep it whole.',
-      'The reviewer may accept or ignore the warning.',
-    ].map((options) => [`F23 ${options}`, sizingDraft({ options })]),
-    ['F24 does not prevent or block progress', sizingDraft({ nonBlocking: 'The warning does not prevent or block progress.' })],
-    ['advisory only', sizingDraft({ nonBlocking: 'The warning is advisory.' })],
   ];
 
-  const noRecipientOptions = GOOD_DRAFT.replace(
-    'It recommends keeping related cases together or splitting independent work. The reviewer can accept the recommendation or adjust the breakdown, and the count alone',
-    'The count alone',
-  )
-    .replace('recommend keeping together or splitting, and ', '')
-    .replace('with a keep-together or split recommendation ', '');
-  const onlyOutOfScopeNoBlock = GOOD_DRAFT.replace(', and the count alone never blocks progress or forces a split.', '.')
-    .replace('The reviewer can accept the recommendation or adjust the breakdown', 'The recommendation suggests keeping related cases together or splitting independent work')
-    .replace(
-      'an advisory sizing warning explaining one-session limits, recommend keeping together or splitting, and leave the choice with the reviewer without blocking progress.',
-      'a sizing warning explaining one-session limits and recommending keeping together or splitting.',
-    )
-    .replace('## Out of scope\n- Fix-cycle accounting and executable sequence tests.', '## Out of scope\n- No blocking approval gate.');
-  const noTechDesignInProse = GOOD_DRAFT.replace('miss order-sensitive state interactions during design, ', '')
-    .replace(/- \*\*Technical design\*\*:[^\n]*\n/, '')
-    .replace('Design triage can miss order-dependent interactions, ', '');
-
-  // Every all-headings draft missing a fact, and every false-positive draft cited in rounds 0 and 1 (F1, F2, F5, F8, F25).
+  // Every heading kept, one required fact missing.
   const REJECTED = [
     ['headings-only stub', HEADINGS_ONLY_STUB, /./],
-    ['F1 recipient options removed', noRecipientOptions, /what the recipient can do/],
-    ['no recipient options', sizingDraft({ options: '' }), /what the recipient can do/],
-    ['denied recipient options', sizingDraft({ options: 'The reviewer cannot accept the recommendation or adjust the breakdown.' }), /what the recipient can do/],
-    ['F2 only Out of scope says no blocking', onlyOutOfScopeNoBlock, /does not block progress|leaves the choice/],
-    ['no non-blocking statement', sizingDraft({ nonBlocking: '' }), /does not block progress/],
-    ['no reviewer choice', sizingDraft({ choice: '' }), /leaves the choice/],
-    ...['The reviewer cannot choose to keep the ticket whole.', 'The reviewer never decides.', 'It is not up to the reviewer.'].map((choice) => [
-      `F25 ${choice}`,
-      sizingDraft({ choice }),
-      /leaves the choice/,
-    ]),
     [
-      'no reason',
-      GOOD_DRAFT.replace(/because it may be too large to build and verify in one session/i, '').replace(/explaining one-session limits, /i, ''),
-      /why it matters/,
-    ],
-    [
-      'no trigger',
-      sizingDraft().replaceAll('11 or more acceptance criteria', 'many acceptance criteria'),
-      /trigger/,
-    ],
-    [
-      'hard block',
-      GOOD_DRAFT.replace(/and the count alone never blocks progress or forces a split/i, 'and the warning blocks progress until split').replace(
-        /without blocking progress/i,
-        'and forces a split',
-      ),
-      /block progress|force a split|leaves the choice/,
-    ],
-    ...[
-      'If the ticket is not split, the warning blocks progress.',
-      'With no exception, the warning blocks progress and forces a split.',
-      'The warning blocks progress if the ticket is not split.',
-      'The warning does not block progress and forces a split.',
-    ].map((nonBlocking) => [`F8 ${nonBlocking}`, sizingDraft({ nonBlocking, ac3: GOOD_AC3 }), /must not block progress or force a split/]),
-    ['F5 no technical design in prose', noTechDesignInProse, /technical design stage/],
-    [
-      'F5 raw skill name only',
-      noTechDesignInProse.replace('three stages:', 'three stages (`triage-tech-design`, breakdown review, PR review):'),
+      'no technical design stage',
+      GOOD_DRAFT.replace('miss order-sensitive state interactions during design, ', '')
+        .replace(/- \*\*Technical design\*\*:[^\n]*\n/, '')
+        .replace('Design triage can miss order-dependent interactions, ', ''),
       /technical design stage/,
     ],
     [
-      'F5 no PR review in prose',
+      'no PR review stage',
       GOOD_DRAFT.replace(', or be left guessing why the agent chose a fix during PR review', '')
         .replace(/- \*\*Implementation and PR review\*\*:[^\n]*\n/, '')
         .replace(', and PR descriptions omit rationale for significant in-scope choices', ''),
       /implementation \/ PR review stage/,
     ],
+    ['no comparison with today', GOOD_DRAFT.replace('Today, engineers', 'Engineers'), /compared with today/],
     [
       'flat interfaces',
       GOOD_DRAFT.replace(
@@ -277,15 +185,24 @@ describe('MEI-337 AC1, AC2, AC4: multi-stage warning clarity grader', () => {
       ),
       /existing interfaces/,
     ],
+    ['no trigger', sizingDraft({ trigger: 'Katana flags any large ticket' }), /trigger/],
+    ['no reason', sizingDraft({ reason: '.' }), /why it matters/],
+    ['no recipient options', sizingDraft({ options: ' The reviewer decides.' }), /what the recipient can do/],
+    ['no non-blocking statement', sizingDraft({ nonBlocking: '' }), /does not block progress/],
+    [
+      'no reviewer choice',
+      sizingDraft({ options: ' It recommends keeping related cases together or splitting independent work. Katana can accept the recommendation.' }),
+      /leaves the choice/,
+    ],
   ];
 
-  test('accepts every clear paraphrase in the corpus', () => {
+  test('accepts each representative clear draft', () => {
     for (const [name, draft] of ACCEPTED) {
       assert.doesNotThrow(() => gradeMultiStageWarning(draft), name);
     }
   });
 
-  test('rejects every draft in the corpus that misses or contradicts a fact', () => {
+  test('rejects a draft with every heading but one missing fact', () => {
     for (const [name, draft, error] of REJECTED) {
       assert.throws(() => gradeMultiStageWarning(draft), error, name);
     }
@@ -389,81 +306,66 @@ describe('MEI-337 AC1, AC3, AC4: ordered-sequence clarity grader', () => {
     '',
   ].join('\n');
 
-  // Puts `expected` where the clear paraphrase states the post-restart result.
-  const EXPECTED_SLOT = 'Instead, both problems must stay shown after resuming';
-  const withExpected = (expected) => CLEAR_PARAPHRASE.replace(EXPECTED_SLOT, expected);
   const STAGES_SLOT = 'This spans initial build, fixing a finding, and handoff / independent review.';
   const withStages = (stages) => GOOD_DRAFT.replace(STAGES_SLOT, stages);
-  const replaceNarrative = (lines) => GOOD_DRAFT.replace(/## What to build[\s\S]*?## Key interfaces/, [...lines, '', '## Key interfaces'].join('\n'));
+  const EXPECTED_ROW = '| Decline -> verification fails -> restart | Only the decline is visible (restart hides the verification failure) | Both blockers remain visible after restart |';
+  const withRestartRow = (row) => GOOD_DRAFT.replace(EXPECTED_ROW, row);
 
-  // Every clear paraphrase cited in review rounds 0 and 1 (F3, F13, F15, F16, F17) plus the fixtures.
+  // Representative clear drafts: the table draft, a prose paraphrase, and the issue's own AC3 wording.
   const ACCEPTED = [
     ['table draft', GOOD_DRAFT],
     ['prose paraphrase', CLEAR_PARAPHRASE],
-    ['F3 restart first', withExpected('After a restart, both should remain visible')],
-    ...['remains', 'stays'].map((verb) => [`F13 every unresolved blocker ${verb}`, withExpected(`Expected: every unresolved blocker ${verb} visible after restart`)]),
-    ...[
-      'After a restart, both unresolved blockers must remain visible',
-      'Both of these problems must remain visible after a restart',
-      'Expected: both the declined repair and the failed verification should remain visible after a restart',
-    ].map((expected) => [`F15 ${expected}`, withExpected(expected)]),
-    ...[
-      'After the session restarts, both blockers must remain visible',
-      'When the run resumes, both blockers must stay visible',
-      'Both problems should still be shown after the run is restarted',
-    ].map((expected) => [`F16 ${expected}`, withExpected(expected)]),
-    ['neither is lost', withExpected('Neither problem may disappear after a restart')],
-    ['both survive', withExpected('Both blockers must survive a restart')],
-    ...[
-      'This spans building the issue, fixing a finding, and handoff / independent review.',
-      'This spans the first implementation, fixing a finding, and handoff / independent review.',
-      'This spans what happens during the build, fixing a finding, and handoff / independent review.',
-    ].map((stages) => [`F17 ${stages}`, withStages(stages)]),
+    [
+      'issue example wording',
+      GOOD_DRAFT.replace(
+        /\| Sequence \|[\s\S]*?\n\n/,
+        'The first fix shows both problems until a restart hides the failure. Both should remain visible after restart.\n\n',
+      ),
+    ],
+    ...['After the session restarts, both blockers must remain visible', 'When the run resumes, both blockers must stay visible'].map((expected) => [
+      `expected: ${expected}`,
+      CLEAR_PARAPHRASE.replace('Instead, both problems must stay shown after resuming', expected),
+    ]),
   ];
 
-  const preRestartOnly = CLEAR_PARAPHRASE.replace(
-    'After an initial patch, both problems show up until the run resumes after a restart, at which point restarting drops the verification failure and shows only the decline. Instead, both problems must stay shown after resuming, and the implementer should exercise that restart sequence before asking for another review.',
-    'After an initial patch, both problems are still visible until a restart hides the verification failure and shows only the decline. The implementer should exercise that restart sequence before asking for another review.',
-  );
-
-  // Every all-headings draft missing the sequence or a stage, and every false-positive draft cited in rounds 0 and 1 (F3, F6).
+  // Every heading kept, one required fact missing.
   const REJECTED = [
     ['vague third path', VAGUE_THIRD_PATH, /declining a repair/],
-    ['F3 pre-restart observation only', preRestartOnly, /remain visible after restart/],
-    ['no expected result', CLEAR_PARAPHRASE.replace(`${EXPECTED_SLOT}, and the implementer`, 'The implementer'), /remain visible after restart/],
-    ['visible only until restart', withExpected('Both problems must stay visible until the run resumes'), /remain visible after restart/],
-    ['not visible after restart', withExpected('After a restart, both problems are not visible'), /remain visible after restart/],
-    ['lost after restart', withExpected('After a restart, both problems are lost'), /remain visible after restart/],
-    ['table expected cell shows the loss', GOOD_DRAFT.replace('| Both blockers remain visible after restart |', '| Only the decline is visible |'), /remain visible after restart/],
-    ['F6 no initial build', withStages('This spans fixing a finding and handoff / independent review.'), /initial build stage/],
-    ['F6 raw build skill name', withStages('This spans `build-issue`, fixing a finding, and handoff / independent review.'), /initial build stage/],
+    ['no initial build stage', withStages('This spans fixing a finding and handoff / independent review.'), /initial build stage/],
+    ['build stage only as a skill name', withStages('This spans `build-issue`, fixing a finding, and handoff / independent review.'), /initial build stage/],
     [
-      'F6 no fixing in prose',
-      replaceNarrative([
-        '## What to build',
-        'Give the implementer a way to catch a regression on related stateful sequences before requesting another review. Today, testing only the reported path can hide a failure on another ordering.',
-        '',
-        'An engineer declines a repair, and later verification fails on the same commit. After the initial patch, restarting hides the verification failure and shows only the decline. Expected: both blockers remain visible after restart. The implementer must test this restart sequence before requesting another review. This spans initial build, `address-findings`, and handoff / independent review.',
-        '',
-        '## Current behaviour',
-        'Passing checks on the reported path alone miss restart regressions.',
-      ]),
+      'no fixing stage',
+      withStages('This spans initial build and handoff / independent review.')
+        .replace('The fixer must test', 'The engineer must test')
+        .replace('Passing checks on the reported path alone', 'Passing checks on one path alone'),
       /fixing stage/,
     ],
     [
-      'F6 no review in prose',
-      replaceNarrative([
-        '## What to build',
-        'Give the implementer a way to catch a regression on related stateful sequences during initial build and fixing a finding, instead of leaving it to `review-change`.',
-        '',
-        'An engineer declines a repair, and later verification fails on the same commit. After the first fix, restarting hides the verification failure and shows only the decline. Expected: both blockers remain visible after restart. The fixer must test this restart sequence before advancing.',
-        '',
-        '## Current behaviour',
-        'Passing checks on the reported path alone miss restart regressions.',
-      ]),
+      'no review stage',
+      withStages('This spans initial build and fixing a finding.')
+        .replace('before sending a fix back to independent review', 'early')
+        .replace('before requesting another review', 'before advancing'),
       /handoff \/ review stage/,
     ],
+    [
+      'no declined repair',
+      GOOD_DRAFT.replace('An engineer declines a repair, and later', 'Later,')
+        .replace(/\| Decline -> /g, '| Start -> ')
+        .replace('after a declined repair and', 'after a'),
+      /declining a repair/,
+    ],
+    ['no verification failure', GOOD_DRAFT.replace(/verification fail\w*/gi, 'checks run'), /verification failing/],
     ['no restart step', GOOD_DRAFT.replace(/restart/gi, 'retry').replace(/resum\w*/gi, 'retry'), /restart/],
+    [
+      'no observed failure',
+      withRestartRow('| Decline -> verification fails -> restart | Not yet checked | Both blockers remain visible after restart |'),
+      /observed failure/,
+    ],
+    [
+      'no expected result',
+      withRestartRow('| Decline -> verification fails -> restart | Only the decline is visible (restart hides the verification failure) | Not yet decided |'),
+      /remain visible after restart/,
+    ],
     [
       'no test before re-review',
       GOOD_DRAFT.replace(/before (?:sending a fix back to independent review|requesting another review|re-?review)/gi, 'later'),
@@ -471,13 +373,13 @@ describe('MEI-337 AC1, AC3, AC4: ordered-sequence clarity grader', () => {
     ],
   ];
 
-  test('accepts every clear paraphrase in the corpus', () => {
+  test('accepts each representative clear draft', () => {
     for (const [name, draft] of ACCEPTED) {
       assert.doesNotThrow(() => gradeOrderedSequence(draft), name);
     }
   });
 
-  test('rejects every draft in the corpus that misses the sequence, a stage or the expected result', () => {
+  test('rejects a draft with every heading but one missing fact', () => {
     for (const [name, draft, error] of REJECTED) {
       assert.throws(() => gradeOrderedSequence(draft), error, name);
     }

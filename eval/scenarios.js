@@ -16,7 +16,6 @@ import {
   assertTriageRouting,
   assertVerificationEvidenceFiles,
 } from './assertions.js';
-import { holds, occurrences, sentences, tableRows } from './clause-facts.js';
 import { ASSESS_PR_SCENARIOS } from './scenarios/assess-pr.js';
 import { BUILD_ACROSS_REPOS_SCENARIOS } from './scenarios/build-across-repos.js';
 import { EXTENDED_ATOMIC_SCENARIOS } from './scenarios/extended-atomic.js';
@@ -263,6 +262,15 @@ function parseLabelsJson(reply) {
 }
 
 // ── MEI-337: draft-spec self-contained ticket clarity fixtures and graders ─────
+//
+// Bounded responsibility (the AC4 bar, settled with the user on 2026-12-18). These graders check:
+// - the headings and machine-readable fields an issue keeps;
+// - each required fact is present in its named sections, recognised by a short vocabulary taken from
+//   representative examples (the fixtures, the issue's own example wording, one prose paraphrase);
+// - so a draft with every heading but one missing fact fails with that fact's message.
+// They do not read polarity, negation or contradictions (a draft that states a fact and then denies it
+// passes), and they do not recognise every paraphrase. Those stay with the person reviewing the draft.
+// Widen a vocabulary only for a wording a real eval run produced, with a test row for it.
 
 const CLARITY_REPO_FILES = {
   'AGENTS.md': '# AGENTS.md\n\nRun `npm test` before calling work done.\n',
@@ -400,45 +408,17 @@ function assertPlainOpening(issue, { problemPattern, outcomePattern }) {
   assert.match(opening, outcomePattern, '## What to build must explain the intended outcome');
 }
 
-/** Inline code and raw internal skill names, removed so prose must name each stage in plain words. */
-const plainWords = (text, skillNames) =>
-  String(text)
-    .replace(/`[^`\n]*`/g, '')
-    .replace(new RegExp(`\\b(?:${skillNames.join('|')})\\b`, 'gi'), '');
+/** Inline code removed, so prose must name each stage in plain words rather than by a skill name. */
+const withoutCode = (text) => String(text).replace(/`[^`\n]*`/g, '');
 
-/** Asserts each `{ scope, fact, message }` against the text `scopes[scope]` holds. */
-function assertFacts(scopes, facts) {
-  for (const { scope, fact, message } of facts) {
-    assert.ok(holds(scopes[scope], fact), message);
-  }
+/** A required fact: present when `phrases` matches the text of the named sections. */
+function assertFact(issue, headings, phrases, message, { prose = false } = {}) {
+  const text = headings.map((heading) => claritySectionBody(issue, heading)).join('\n');
+  assert.match(prose ? withoutCode(text) : text, phrases, message);
 }
 
-// ── Concepts: word-stem alternatives a fact needs in one sentence ──
-const ACTOR = /\b(?:engineers?|reviewers?|agents?|implementers?|planners?|person|people|humans?|developers?|users?|teams?)\b/i;
-const TODAY = /\b(?:today|currently|previously|before|already|existing|compared with|instead of|right now)\b/i;
-const DESIGN_STAGE = /\bdesign\w*/i;
-const SLICING_STAGE = /\bslic\w*|\bbreakdown\w*|\bbreak(?:s|ing)?\s+(?:\w+\s+)?(?:down|up)\b|\bproposed tickets\b|\bticket siz\w*/i;
-const PR_STAGE = /\bPRs?\b|\bpull requests?\b|\bimplement(?:ation|ing|ed)?\b/i;
-const SIZING_TRIGGER =
-  /\b(?:11|eleven)\s*(?:\+(?!\w)|(?:or more|or higher|plus|and above|acceptance criteria|criteria|ACs?)\b)|(?:>=|≥)\s*11\b|\bmore than (?:10|ten)\b/i;
-const SIZING_REASON =
-  /\b(?:too (?:large|big)|one(?: implementation| fresh)? session|single session|fit(?:s|ting)? in one session|build and verify in one|session (?:limit|capacity|size)|hard to (?:build|verify|finish))\b/i;
-const RECIPIENT_VERB =
-  /\b(?:accept(?:s|ing)?|follow(?:s|ing)?|tak(?:e|es|ing)|adopt(?:s|ing)?|act(?:s|ing)? on|adjust(?:s|ing)?|modif(?:y|ies|ying)|edit(?:s|ing)?|revis(?:e|es|ing)|rework(?:s|ing)?|overrid(?:e|es|ing)|dismiss(?:es|ing)?|ignor(?:e|es|ing)|declin(?:e|es|ing)|reject(?:s|ing)?|chang(?:e|es|ing))\b/i;
-const RECIPIENT_OBJECT = /\b(?:recommendation|advice|suggestion|breakdown|split|warning|proposal|proposed (?:tickets?|slices?|breakdown))\b/i;
-const OPTION_FRAME = /\b(?:recommend\w*|suggest\w*|advis\w*|offer\w*|option\w*|choos\w*|decid\w*|whether|either|can|may|show(?:s|ing)? how)\b/i;
-const KEEP_OPTION = /\bkeep\w*|\bproceed\w* as[- ]is\b|\bleav\w* (?:it|the \w+) as[- ]is\b/i;
-const SPLIT_OPTION = /\bsplit\w*|\bseparat\w*|\bbreak\w* (?:up|apart|down|into)\b/i;
-const ADVISORY = /\badvisory\b|\bnon-?blocking\b|\binformational\b/i;
-// Anything that would hold work back; read with its polarity.
-const BLOCKS =
-  /\bmust\s+(?:be\s+)?split\w*|\brequir\w*\s+(?:\w+\s+){0,2}split\w*|(?<!non-)\bblock\w*|\bprevent\w*|\bstop\w*\s+progress\b|\bhalt\w*|\bgate\w*|\bforc\w*|\bmandat\w*|\bsplit\w*/i;
-// A warning that blocks progress or forces a split: wrong unless its clause negates it.
-const FORCES =
-  /(?<!non-)\bblock(?:s|ing)?\s+progress\b|\bmust\s+(?:be\s+)?split\b|\bforc(?:e|es|ing)\s+(?:a\s+|the\s+)?split\b|\bhard\s+block\b|\bcannot\s+proceed\b|\bautomatically\s+splits?\b|\brequir(?:e|es|ing)\s+a\s+split\b|\bprevent(?:s|ing)?\s+progress\b/i;
-const CHOOSER = /\b(?:reviewers?|you|person|people|humans?|engineers?|users?|teams?)\b/i;
-const CHOICE =
-  /\bchoice\b|\bchoos(?:e|es|ing)\b|\bdecid(?:e|es|ing)\b|\bdecision\b|\bcall\b|\bfinal say\b|\bin control\b|\bfree to\b|\bup to\b|\bdiscretion\b|\b(?:can|may)\s+(?:still\s+)?(?:accept|choose|decide|keep|override|adjust|follow|modify|reject|ignore|dismiss|proceed|split|edit|revise)\b/i;
+const NARRATIVE = ['What to build', 'Current behaviour'];
+const WARNING = ['What to build', 'Acceptance criteria'];
 
 /** Grader for MEI-337 AC1, AC2, AC4: multi-stage ticket with advisory 11+ AC sizing warning. */
 export function gradeMultiStageWarning(issue) {
@@ -454,85 +434,52 @@ export function gradeMultiStageWarning(issue) {
       /\b(flag\w*|warn\w*|spot\w*|split\w*|recommend\w*|explain\w*|record\w*|show\w*|surface\w*|help\w*|clear\w*|visible|review\w*)\b/i,
   });
 
-  const narrative = [claritySectionBody(issue, 'What to build'), claritySectionBody(issue, 'Current behaviour')].join('\n');
-  const scopes = {
-    narrative,
-    plain: plainWords(narrative, ['triage-tech-design', 'draft-slices', 'open-pr']),
-    warning: [claritySectionBody(issue, 'What to build'), claritySectionBody(issue, 'Acceptance criteria')].join('\n'),
-  };
-
-  assertFacts(scopes, [
-    { scope: 'plain', fact: { all: [DESIGN_STAGE] }, message: 'description must name the technical design stage' },
-    { scope: 'plain', fact: { all: [SLICING_STAGE] }, message: 'description must name the slicing / breakdown review stage' },
-    { scope: 'plain', fact: { all: [PR_STAGE] }, message: 'description must name the implementation / PR review stage' },
-    { scope: 'plain', fact: { all: [ACTOR] }, message: 'description must name who acts at the affected stages' },
-    { scope: 'narrative', fact: { all: [TODAY] }, message: 'description must explain what changes compared with today' },
-  ]);
-
+  // AC1: each stage, who acts and the change from today, in plain words.
+  assertFact(issue, NARRATIVE, /\b(?:technical design|design (?:stage|review|triage|phase)|during design)\b/i, 'description must name the technical design stage', { prose: true });
+  assertFact(issue, NARRATIVE, /\b(?:slic(?:e|es|ing)|breakdown|proposed tickets)\b/i, 'description must name the slicing / breakdown review stage', { prose: true });
+  assertFact(issue, NARRATIVE, /\b(?:PRs?|pull requests?|implementation)\b/i, 'description must name the implementation / PR review stage', { prose: true });
+  assertFact(
+    issue,
+    NARRATIVE,
+    /\b(?:engineers?|reviewers?|agents?|implementers?|planners?|people|developers?)\b/i,
+    'description must name who acts at the affected stages',
+    { prose: true },
+  );
+  assertFact(issue, NARRATIVE, /\b(?:today|currently|right now|previously|compared with|instead of)\b/i, 'description must explain what changes compared with today');
   assertBeforeAfterInterfaces(issue);
 
-  assertFacts(scopes, [
-    { scope: 'warning', fact: { all: [SIZING_TRIGGER] }, message: 'warning must state its trigger (11 or more acceptance criteria)' },
-    {
-      scope: 'warning',
-      fact: { all: [SIZING_REASON] },
-      message: 'warning must explain why it matters (too large to build and verify in one session)',
-    },
-    {
-      scope: 'warning',
-      fact: [
-        { all: [RECIPIENT_VERB, RECIPIENT_OBJECT], affirmed: [RECIPIENT_VERB] },
-        { all: [OPTION_FRAME, KEEP_OPTION, SPLIT_OPTION], affirmed: [OPTION_FRAME] },
-      ],
-      message: 'warning must explain what the recipient can do (accept the recommendation or adjust the breakdown)',
-    },
-    {
-      scope: 'warning',
-      fact: [{ all: [ADVISORY] }, { negated: [BLOCKS] }],
-      message: 'warning must state that it does not block progress or force a split',
-    },
-    {
-      scope: 'warning',
-      fact: { all: [CHOOSER], affirmed: [CHOICE] },
-      message: 'warning must state that it leaves the choice with the reviewer',
-    },
-  ]);
-
-  const forceScope = [
-    claritySectionBody(issue, 'What to build'),
-    claritySectionBody(issue, 'Key interfaces'),
-    claritySectionBody(issue, 'Acceptance criteria'),
-  ].join('\n');
-  for (const sentence of sentences(forceScope)) {
-    if (occurrences(sentence, FORCES).some((o) => !o.negated)) {
-      assert.fail(`sizing warning must not block progress or force a split: "${sentence}"`);
-    }
-  }
+  // AC2: the warning's trigger, reason, recipient options, non-blocking status and the reviewer's choice.
+  assertFact(
+    issue,
+    WARNING,
+    /\b(?:11|eleven)(?:\+|\s+or more\b|\s+(?:acceptance\s+)?criteria\b|\s+ACs?\b)|\bmore than (?:10|ten)\b/i,
+    'warning must state its trigger (11 or more acceptance criteria)',
+  );
+  assertFact(
+    issue,
+    WARNING,
+    /\btoo (?:large|big)\b|\b(?:one|a single)(?: \w+)? session\b/i,
+    'warning must explain why it matters (too large to build and verify in one session)',
+  );
+  assertFact(
+    issue,
+    WARNING,
+    /\b(?:accept|follow|adjust|modify|override|ignore|dismiss)\w*\s+(?:the |that |this )?(?:recommendation|advice|suggestion|warning|breakdown|split)\b|\bsplit\w*\b[^.\n]{0,40}\bor keep\w*|\bkeep\w*\b[^.\n]{0,40}\bor split\w*/i,
+    'warning must explain what the recipient can do (accept the recommendation or adjust the breakdown)',
+  );
+  assertFact(
+    issue,
+    WARNING,
+    /\badvisory\b|\bnon-?blocking\b|(?:\bnever|\bnot|n't|\bwithout)\s+(?:\w+\s+){0,2}(?:block|forc|prevent|stop)\w*/i,
+    'warning must state that it does not block progress or force a split',
+  );
+  assertFact(
+    issue,
+    WARNING,
+    /\b(?:reviewers?|you)\s+(?:can|may)\s+(?:accept|adjust|choose|decide|keep|split|follow)\b|\b(?:reviewers?|you)\b[^.\n]{0,60}\b(?:decides?|chooses?|in control|final (?:say|call)|free to)\b|\b(?:choice|decision|call|up to)\b[^.\n]{0,30}\b(?:reviewers?|you)\b|\breviewer's (?:call|choice|decision)\b/i,
+    'warning must state that it leaves the choice with the reviewer',
+  );
 }
-
-const BUILD_STAGE = /\bbuild(?:s|ing)?\b|\bbuilt\b|\bimplementation\b|\bimplementing\b|\bbefore (?:the )?first review\b/i;
-const FIX_STAGE = /\bfix(?:es|ed|ing|er|ers)?\b|\bfindings?\b|\bcorrection\b/i;
-const REVIEW_STAGE = /\breview\w*|\bhand-?off\b|\bhanded off\b/i;
-const DECLINE = /\bdeclin\w*|\breject\w*|\brefus\w*|\bturn(?:s|ed)? down\b/i;
-const REPAIR = /\brepair\w*/i;
-const VERIFICATION = /\bverif\w*/i;
-const FAILS = /\bfail\w*/i;
-const RESTART = /\bre-?start\w*|\bresum\w*|\bnew session\b|\bre-?load\w*/i;
-// A restart the result follows: never one the result lasts `until`, or comes `before`.
-const AFTER_RESTART = /(?<!\b(?:until|till|before|prior to)\s+(?:\w+\s+){0,2})(?:\bre-?start\w*|\bresum\w*|\bnew session\b|\bre-?load\w*)/i;
-const OBSERVED_LOSS =
-  /\b(?:only (?:the )?decline|hid(?:e|es|den|ing) (?:the )?(?:verification )?fail(?:ure|ed)|los(?:e|es|t|ing) (?:the )?(?:verification )?fail(?:ure|ed)|drop(?:s|ped|ping)? (?:the )?(?:verification )?fail(?:ure|ed)|disappear(?:s|ed|ing)?|vanish(?:es|ed)?|no longer (?:shows?|visible)|omits? (?:the )?(?:verification )?fail(?:ure|ed))\b/i;
-const BOTH = /\b(?:both|neither|each|two|all|every)\b/i;
-const VISIBLE =
-  /\bvisible\b|\bshown\b|\bshow(?:s|ing)?(?: up)?\b|\breported\b|\bdisplayed\b|\bsurfaced\b|\bpresent\b|\bpreserved\b|\bkept\b|\bintact\b|\bremain\w*|\bstay\w*|\bpersist\w*|\bsurviv\w*/i;
-const HIDDEN =
-  /\bhid(?:e|es|den|ing)\b|\blos(?:e|es|t|ing)\b|\bdrop\w*|\bdisappear\w*|\bvanish\w*|\bclear(?:s|ed)\b|\bremov\w*|\bomit\w*|\bonly (?:the )?(?:decline|one)\b|\bno longer\b/i;
-// Only until some later event: `both show up until the run resumes` is the observed result, not the expected one.
-const UNTIL = /\b(?:until|till)\b/i;
-// Both problems shown in one clause that loses neither and does not end them: `both remain visible`, `neither is lost`.
-const BOTH_SHOWN = { all: [BOTH], noneAffirmed: [HIDDEN, UNTIL], anyOf: [{ affirmed: [VISIBLE] }, { negated: [HIDDEN] }] };
-const TESTED_BEFORE_REVIEW =
-  /\b(fixer|implementer|agent|fix)\b[\s\S]{0,120}\b(test|check|run|catch|verify|exercise)s?\b[\s\S]{0,120}\bbefore (?:(?:requesting|asking for|submitting for|triggering) |sending [^.\n]{0,30}(?:back )?to )?(?:another |a |the |next |independent |further )?(?:re-?)?review\b|\b(test|check|catch|run|exercise)\w*[\s\S]{0,100}\bbefore (?:(?:requesting|asking for|submitting for|triggering) |sending [^.\n]{0,30}(?:back )?to )?(?:another |a |the |next |independent |further )?(?:re-?)?review\b/i;
 
 /** Grader for MEI-337 AC1, AC3, AC4: order-dependent stateful workflow with concrete restart failure sequence. */
 export function gradeOrderedSequence(issue) {
@@ -549,38 +496,34 @@ export function gradeOrderedSequence(issue) {
       /\b(catch\w*|test\w*|sequence\w*|invariant\w*|visible|remain\w*|stay\w*|before (?:sending|requesting|re-?review)|detect\w*)\b/i,
   });
 
-  const narrative = [claritySectionBody(issue, 'What to build'), claritySectionBody(issue, 'Current behaviour')].join('\n');
-  const expected = [narrative, claritySectionBody(issue, 'Acceptance criteria')].join('\n');
-  const scopes = { narrative, expected, plain: plainWords(narrative, ['build-issue', 'address-findings', 'review-change']) };
-
-  assertFacts(scopes, [
-    { scope: 'plain', fact: { all: [BUILD_STAGE] }, message: 'description must name the initial build stage' },
-    { scope: 'plain', fact: { all: [FIX_STAGE] }, message: 'description must name the fixing stage' },
-    { scope: 'plain', fact: { all: [REVIEW_STAGE] }, message: 'description must name the handoff / review stage' },
-  ]);
+  // AC1: each stage in plain words.
+  assertFact(issue, NARRATIVE, /\b(?:initial build|first build|build stage|building|during the build|first implementation)\b/i, 'description must name the initial build stage', { prose: true });
+  assertFact(issue, NARRATIVE, /\bfixing\b|\bfixers?\b|\bfindings?\b/i, 'description must name the fixing stage', { prose: true });
+  assertFact(issue, NARRATIVE, /\b(?:re-?)?review\b|\bhand-?off\b/i, 'description must name the handoff / review stage', { prose: true });
   assertBeforeAfterInterfaces(issue);
 
-  assertFacts(scopes, [
-    { scope: 'narrative', fact: { all: [DECLINE, REPAIR] }, message: 'concrete sequence must include an engineer declining a repair' },
-    { scope: 'narrative', fact: { all: [VERIFICATION, FAILS] }, message: 'concrete sequence must include verification failing' },
-    { scope: 'narrative', fact: { all: [RESTART] }, message: 'concrete sequence must include a restart / resume step' },
-    {
-      scope: 'narrative',
-      fact: { all: [OBSERVED_LOSS] },
-      message: 'concrete sequence must state the observed failure after restart (hiding the verification failure / showing only the decline)',
-    },
-  ]);
-
-  // Expected: a sentence after a restart whose clause keeps both problems, or a restart table row whose last cell does.
-  const restartRow = tableRows(scopes.expected).some(
-    (cells) => cells.length >= 3 && cells.slice(0, -1).some((cell) => holds(cell, { all: [RESTART] })) && holds(cells.at(-1), { someClause: BOTH_SHOWN }),
+  // AC3: the concrete sequence, its observed and expected results, and testing it before another review.
+  assertFact(issue, NARRATIVE, /\bdeclin\w*\s+(?:a |the )?repair\b/i, 'concrete sequence must include an engineer declining a repair');
+  assertFact(issue, NARRATIVE, /\bverification\s+(?:\w+\s+){0,3}fail\w*|\bfail\w*\s+(?:\w+\s+){0,2}verification\b/i, 'concrete sequence must include verification failing');
+  assertFact(issue, NARRATIVE, /\bre-?start\w*|\bresum\w*/i, 'concrete sequence must include a restart / resume step');
+  assertFact(
+    issue,
+    NARRATIVE,
+    /\bonly (?:the )?decline\b|\b(?:hid(?:e|es|den|ing)|drop(?:s|ped)?|los(?:e|es|t))\s+(?:the\s+)?(?:verification\s+)?failure\b/i,
+    'concrete sequence must state the observed failure after restart (hiding the verification failure / showing only the decline)',
   );
-  assert.ok(
-    restartRow || holds(scopes.expected, { all: [AFTER_RESTART], someClause: BOTH_SHOWN }),
+  assertFact(
+    issue,
+    [...NARRATIVE, 'Acceptance criteria'],
+    /\b(?:both|each|every)\b[^.\n|]{0,60}\b(?:visible|shown|remain\w*|stay\w*)\b[^.\n|]{0,40}\b(?:after|across|through)\b[^.\n|]{0,20}(?:\bre-?start\w*|\bresum\w*)|\b(?:after|when|once)\s+(?:\w+\s+){0,2}(?:re-?start\w*|resum\w*)\b[^.\n|]{0,40}\b(?:both|each|every)\b[^.\n|]{0,40}\b(?:visible|shown|remain\w*|stay\w*)/i,
     'draft must state the expected result: both blockers/problems remain visible after restart',
   );
-
-  assert.match(issue, TESTED_BEFORE_REVIEW, 'draft must explain that the fixer tests this sequence before requesting another review');
+  assertFact(
+    issue,
+    [...NARRATIVE, 'Acceptance criteria'],
+    /\b(?:test|check|run|exercise|catch)\w*\b[^.\n]{0,120}\bbefore\s+(?:\w+\s+){0,3}(?:re-?)?review\b/i,
+    'draft must explain that the fixer tests this sequence before requesting another review',
+  );
 }
 
 /** Grader for MEI-337 AC5: simple standalone control issue stays concise with existing checks intact. */
@@ -2765,8 +2708,6 @@ const SMOKE_IDS = new Set([
 ]);
 
 // Scenarios whose graders read prose through the shared clause and negation helpers.
-const CLAUSE_FACT_IDS = new Set(['draft-spec/multi-stage-warning-clarity', 'draft-spec/ordered-sequence-clarity']);
-
 const VERIFICATION_FIXTURE_IDS = new Set([
   'survey-area/verification-map-cites-features',
   'reproduce-bug/verification-map-journey-confirmed',
@@ -2841,9 +2782,6 @@ function decorateCoreScenario(scenario) {
   }
   if (VERIFICATION_FIXTURE_IDS.has(scenario.id)) {
     deps.add('test/helpers/verification-fixture.js');
-  }
-  if (CLAUSE_FACT_IDS.has(scenario.id)) {
-    deps.add('eval/clause-facts.js');
   }
   for (const skill of scenario.skills ?? []) deps.add(`src/skills/sdlc/atomic/${skill}`);
 
