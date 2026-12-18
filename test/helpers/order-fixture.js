@@ -142,7 +142,8 @@ const unescapeXml = (text) => {
 export function testFailures(junitOutput) {
   return [...junitOutput.matchAll(/<testcase name="([^"]*)"[^>]*?\sfailure="([^"]*)"/g)].map(([, name, failure]) => ({
     name: unescapeXml(name),
-    message: unescapeXml(failure).split('\n+ actual - expected')[0].trim(),
+    // Node 22's junit reporter drops the newline before the diff; later versions keep it.
+    message: unescapeXml(failure).split(/\s*\+ actual - expected/)[0].trim(),
   }));
 }
 
