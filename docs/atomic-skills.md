@@ -562,7 +562,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   in `anthropics/claude-plugins-official` (Apache-2.0) and `anthropics/claude-code-security-review` (MIT).
 
 ## [`address-findings`](../src/skills/sdlc/atomic/address-findings)
-<!-- stamp: 113e076314de -->
+<!-- stamp: 2137e777c0dd -->
 
 - **Inputs** · Pass the latest review **`ledger`** file. Add `issue`, paths to `adrs` and
   `standards`, and `checks` for the touched code. Omitting checks permits unchecked fix
@@ -582,8 +582,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   approach while attempts remain; a finding is marked `fixed` only after final targeted checks pass.
   For a rule that depends on earlier operations, the fix extends or adds the rule's sequence test,
   shows it failing at the reviewed revision and passing after the correction, and reruns related
-  sequences, so a correction that breaks another path fails the attempt. Reasons name the rule and test
-  after the commit, and the updated summary must pass the shared `state-rules.mjs check`.
+  sequences, so a correction that breaks another path fails the attempt. Reasons name the rule and its
+  summary's `Test` reference after the commit, and the updated summary must pass the shared `state-rules.mjs check`.
   The skill updates only status and reason, leaving verdict and round to the reviewer. It decides an
   unsettled choice by the nearest settled rule and records `F<n>: <question> -> <choice>, per <rule> (implementer)`
   in the reason, which the ledger script accepts as settled. When a fix resolves a significant

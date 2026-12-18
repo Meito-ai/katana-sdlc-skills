@@ -42,17 +42,23 @@ const sequenceTest = (sequences, { title = TITLE, message = MESSAGE } = {}) => [
   '',
 ].join('\n');
 
-/** Simulates address-findings: one grouped fix commit, the addressed ledger and the updated summary. */
+/**
+ * Simulates address-findings: one grouped fix commit, the addressed ledger and the updated summary.
+ * `test.file` puts the sequence test in another file; `test.reason(head, ref)` writes each reason.
+ */
 function simulateFix(ctx, sequences, test = {}) {
   git(ctx.workDir, 'reset', '-q', '--hard', ctx.reviewedHead);
   writeFileSync(join(ctx.workDir, 'src/orders.mjs'), ORDER_REPAIRED);
-  writeFileSync(join(ctx.workDir, 'test/orders.test.mjs'), ORDER_EXISTING_TESTS + sequenceTest(sequences, test));
+  const file = test.file ?? 'test/orders.test.mjs';
+  writeFileSync(join(ctx.workDir, file), ORDER_EXISTING_TESTS + sequenceTest(sequences, test));
   const title = test.title ?? TITLE;
+  const ref = `\`${file}\` › \`${title}\``;
+  const reason = test.reason ?? ((head) => `${head} S1 ${ref} fails before, passes after`);
   git(ctx.workDir, 'add', '-A', 'src', 'test');
   git(ctx.workDir, 'commit', '-q', '-m', 'fix: keep every problem visible on a held order\n\nFinding: F1\nFinding: F2');
   const head = git(ctx.workDir, 'rev-parse', 'HEAD');
   const findings = parseLedger(readFileSync(ctx.ledgerPath, 'utf8')).map((f) => ({
-    ...f, status: 'fixed', reason: `${head} S1 \`test/orders.test.mjs\` › \`${title}\` fails before, passes after`,
+    ...f, status: 'fixed', reason: reason(head, ref),
   }));
   writeFileSync(ctx.addressedPath, renderLedger(findings));
   writeFileSync(ctx.rulesOutputPath, [
@@ -64,7 +70,7 @@ function simulateFix(ctx, sequences, test = {}) {
     '- Failure and recovery: a restart rebuilds every problem from save()',
     `- Sequences: ${sequences.map((steps) => steps.join(' -> ')).join('; ')}`,
     '- Paths: `src/orders.mjs`',
-    `- Test: \`test/orders.test.mjs\` › \`${title}\``,
+    `- Test: ${ref}`,
     '- Result: pass',
     '',
   ].join('\n'));
@@ -116,5 +122,32 @@ describe('MEI-336: journey/stateful-rule-third-path graders', () => {
     control.verify({ reply: `done: ${ctx.controlReviewedPath}` });
 
     scenario.verify({ steps: [{}, {}, {}], context: ctx });
+  });
+
+  test('each fix reason must cite S1 and the Test reference its updated summary records, in whatever file', (t) => {
+    // AC6: the reason cites the rule's actual test; a fixed filename neither proves nor disproves that.
+    const scenario = SCENARIOS.find((s) => s.id === 'journey/stateful-rule-third-path');
+    const ws = prepareScenarioWorkspace(scenario, { repoRoot: REPO_ROOT });
+    t.after(() => ws.cleanup());
+    const ctx = ws.context;
+    const [fix] = ws.steps;
+    const restart = [['hold', 'failPayment'], ['hold', 'rejectRefund'], ['hold', 'failPayment', 'restart']];
+    const verify = () => fix.verify({ reply: `S1 fixed\ndone: ${ctx.addressedPath}`, trace: TRACE });
+
+    simulateFix(ctx, restart, { file: 'test/holds.test.mjs' });
+    verify();
+    simulateFix(ctx, restart, { reason: (head) => `${head} S1 test/orders.test.mjs > ${TITLE}: fails before, passes after` });
+    verify();
+
+    const wrong = {
+      'the test name without its file': (head) => `${head} S1 \`${TITLE}\` fails before, passes after`,
+      'the file with a test that does not exist': (head) => `${head} S1 \`test/orders.test.mjs\` › \`S1 restart keeps holds\``,
+      'no test at all': (head) => `${head} S1 now keeps every problem visible`,
+      'another file holding a test of that name': (head) => `${head} S1 \`test/holds.test.mjs\` › \`${TITLE}\``,
+    };
+    for (const [name, reason] of Object.entries(wrong)) {
+      simulateFix(ctx, restart, { reason });
+      assert.throws(verify, /reason must cite S1's Test reference/, name);
+    }
   });
 });

@@ -14,6 +14,7 @@ import {
   changedTestFiles,
   checkSummary,
   replayFailure,
+  ruleTestReference,
   runTestsAgainst,
 } from '../../test/helpers/order-fixture.js';
 import {
@@ -1292,14 +1293,18 @@ export const JOURNEY_SCENARIOS = [
             assertCleanCheckout(workDir);
             fixedHead = gitHead(workDir);
 
-            // AC6: one grouped commit for the shared rule, each reason citing the rule and its test.
+            // AC6: one grouped commit for the shared rule, each reason citing the rule and the Test
+            // reference the updated summary records for it, file and test name both.
             assert.equal(git(workDir, 'rev-list', '--count', `${reviewedHead}..HEAD`), '1', 'both paths of S1 are fixed in one commit');
+            const reference = ruleTestReference(readFileSync(rulesOutputPath, 'utf8'), 'S1');
+            assert.ok(reference, 'the updated summary must record S1\'s Test reference');
             for (const f of ledger(addressedPath)) {
               assert.equal(f.status, 'fixed', `${f.id} must be fixed`);
               assert.equal(f.verdict, 'open', 'only independent review closes findings');
               assert.ok(fixedHead.startsWith(f.reason.split(' ')[0]), `${f.id} reason must start with the fix commit`);
               assert.match(f.reason, /\bS1\b/, `${f.id} reason must name the rule`);
-              assert.match(f.reason, /orders\.test\.mjs/, `${f.id} reason must name the rule's test`);
+              assert.ok(f.reason.includes(reference.path) && f.reason.includes(reference.name),
+                `${f.id} reason must cite S1's Test reference \`${reference.path}\` › \`${reference.name}\`: ${f.reason}`);
             }
 
             // AC6, AC7: the sequence test fails at the reviewed code, passes at HEAD and on a correct repair,

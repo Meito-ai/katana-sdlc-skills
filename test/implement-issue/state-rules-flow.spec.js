@@ -128,7 +128,7 @@ describe('MEI-336: a stateful fix proves itself before re-review (AC6, AC7)', ()
 
   test('AC6: the fixer extends the rule test, shows it fail before and pass after, and cites it', () => {
     assert.match(fix, /extend or add its sequence test, show it failing at the reviewed revision and passing after the correction/);
-    assert.match(fix, /follow it with the rule ID and test/);
+    assert.match(fix, /update its summary entry and follow the SHA with the rule ID and that entry's `Test` reference as written \(`<path>` › `<test>`\)/);
     assert.match(fix, /Group unfinished IDs by shared violated rule \(even when technical causes differ/);
   });
 

@@ -16,7 +16,7 @@ columns. The caller owns the round count and the reviewer owns verdicts.
 - **`history`** (optional): inline prior history or path holding prior IDs, attempts and any
   reassessment ([attempts.md](attempts.md)).
 - **`cycle`** (optional): current outer fix cycle (`1`–`3`), used with `history` to recover
-  remaining per-class attempts (max 3 per defect class per outer cycle).
+  remaining per-class attempts.
 - **`start`** (optional): full SHA at the start of this fix cycle for recovering committed fixes on
   retry; reuse it throughout the cycle.
 - **`checks`** (optional): commands checking touched code. With none, commit unchecked and say why.
@@ -85,7 +85,7 @@ With `history` and `cycle`, recover consumed and remaining per-class attempts vi
 `node <skill-dir>/scripts/address.mjs attempts --ledger <ledger> --history <history> --cycle <cycle>`
 (add `--repo <repo>` across repos; see [attempts.md](attempts.md)). With `start`, run
 `node <skill-dir>/scripts/address.mjs progress --ledger <ledger> --start <start>` (add `--repo <repo> --checkout <checkout>` across repos).
-An invalid start or malformed history blocks. Inspect returned commits and verify their effects and
+Inspect returned commits and verify their effects and
 tests at HEAD; reconstruct `fixed` reasons before editing (check `git log <start>..HEAD` for legacy
 commits without trailers). On a dirty resume, recover check-backed commits read-only, escalate
 unfinished IDs keeping the worktree intact, and continue at step 4.
@@ -116,7 +116,8 @@ reviewed change for variants. Keep unrelated rules in separate groups and give e
    name and commit once per group, including `Finding: F<n>` per fixed ID, `Decided:` for new
    implementer decisions, and any significant-choice or focused formal-model trailers per
    [attempts.md](attempts.md#significant-decisions-and-formal-models). Start each reason with that
-   commit SHA; for a rule, follow it with the rule ID and test, and update its summary entry.
+   commit SHA; for a rule, update its summary entry and follow the SHA with the rule ID and that entry's
+   `Test` reference as written (`<path>` › `<test>`).
 3. **Answer: `answered`.** When the finding is wrong, already handled or out of this change's scope, make
    no change. The reason states why in one line, citing the code, criterion or rule that shows it.
 4. **Escalate what you cannot carry out.** A failed or incomplete fix is `escalated` for each affected

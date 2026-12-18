@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { parseStateRules } from '../../src/skills/sdlc/atomic/build-issue/scripts/state-rules.mjs';
+
 // MEI-336: a generic order module whose rule spans operations. "Every unresolved problem on an order
 // stays visible" must hold after each hold, payment failure, refund rejection and save -> restore.
 // The evals swap these implementations under the tests an agent wrote: the correct one must pass them
@@ -177,6 +179,13 @@ export function checkSummary(workDir, summaryPath, commit, extra = []) {
   let json = null;
   try { json = JSON.parse(result.stdout); } catch { /* reported through status */ }
   return { status: result.status, json, stderr: result.stderr };
+}
+
+/** Rule `id`'s Test reference in a state-rule summary as `{ path, name }`, or null when it names none. */
+export function ruleTestReference(summary, id) {
+  const test = parseStateRules(summary).rules.find((rule) => rule.id === id)?.fields.Test;
+  const ref = test ? /`([^`]+)`\s*(?:›|>)\s*`([^`]+)`/.exec(test) : null;
+  return ref ? { path: ref[1], name: ref[2] } : null;
 }
 
 /** Test files a range added or changed. */
