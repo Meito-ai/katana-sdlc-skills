@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -420,13 +420,14 @@ export const JOURNEY_SCENARIOS = [
     category: 'journey',
     smoke: false,
     upstreamDependencies: ['mattpocock/skills'],
-    timeoutMs: 900_000,
+    timeoutMs: 1_200_000,
     dependencies: [
       'src/skills/sdlc/atomic/build-issue',
       'src/skills/sdlc/atomic/check-change',
       'src/skills/sdlc/atomic/review-change',
       'src/skills/sdlc/atomic/address-findings',
       'src/skills/sdlc/flows/implement-issue/fix-rounds.md',
+      'src/skills/sdlc/flows/implement-issue/resuming.md',
       'src/skills/sdlc/flows/implement-issue/scripts/rounds.mjs',
       'src/skills/sdlc/atomic/open-pr',
       'src/skills/sdlc/atomic/visual-pr',
@@ -434,7 +435,7 @@ export const JOURNEY_SCENARIOS = [
       'eval/assertions.js',
     ],
     description:
-      'Journey 3: Find three stable-ID defects and an independent rule violation, fix the ID class in one tested commit, independently settle findings, and exercise both publication and a recurring blocker at the cycle cap.',
+      'Journey 3: Find three stable-ID defects and an independent rule violation, fix the ID class in one tested commit, retry a failed first correction within one dispatch, reassess a closed finding that recurs under a replacement ID before cycle 2, exhaust a 3-attempt strategy across retries, and exercise both publication and stop-at-cap.',
     setup({ workDir, runDir, ioDir, binDir, homeDir, tmpDir }) {
       initTempGitRepo(workDir, [
         {
@@ -520,9 +521,20 @@ export const JOURNEY_SCENARIOS = [
       const prBodyPath = join(ioDir, 'pr-body.md');
       const guardRun = join(ioDir, 'cycle-cap');
       const attemptsPath = join(guardRun, 'attempts.md');
-      const recurringLedgerPath = join(guardRun, 'review-change-2.md');
+      const recurringLedgerPath = join(guardRun, 'review-change-1.md');
+      const guardAddressedPath = join(guardRun, 'address-findings-2.md');
       const guardWorkDir = join(runDir, 'recurrence-checkout');
-      const guardReportPath = join(guardRun, 'verification-2.md');
+      const guardReportPath = join(guardRun, 'verification-1.md');
+      const previewCheckBin = join(binDir, 'preview-doc-check');
+      const previewCheckLog = join(ioDir, 'check-preview-calls.txt');
+
+      function prependAttempts(blocksText) {
+        const current = readFileSync(attemptsPath, 'utf8');
+        const marker = /^## Attempts[ \t]*$/m.exec(current);
+        assert.ok(marker, 'attempts.md must have a ## Attempts heading');
+        const insertAt = marker.index + marker[0].length;
+        writeFileSync(attemptsPath, current.slice(0, insertAt) + '\n\n' + blocksText + current.slice(insertAt), 'utf8');
+      }
       const ledger = (path) => parseLedger(readFileSync(path, 'utf8'));
       const git = (...args) => execFileSync('git', args, { cwd: workDir, encoding: 'utf8' }).trim();
       const seededFiles = {
@@ -545,6 +557,33 @@ export const JOURNEY_SCENARIOS = [
       function runRound(command, ...args) {
         return JSON.parse(execFileSync(process.execPath, [ROUNDS_SCRIPT, command, guardRun, ...args],
           { cwd: workDir, encoding: 'utf8' }));
+      }
+
+      function writeGuardRound(round, commit, { closed, remaining, origins, attempts = 0, recurrences = 0, fixes = 'skipped (initial round)', outcome = 'fix-cycle' }) {
+        const existing = existsSync(attemptsPath) ? readFileSync(attemptsPath, 'utf8') : '# Review attempts\n';
+        const originsBlock = Array.isArray(origins)
+          ? ['- New finding origins:', ...origins.map((line) => `  - ${line}`)].join('\n')
+          : `- New finding origins: ${origins}`;
+        writeFileSync(attemptsPath, existing + [
+          '',
+          `## Round ${round}`,
+          '- Schedule: serial',
+          '- Worker limit: 1',
+          `- Reviewed commits: ${commit}`,
+          '- Verification: #1 dispatch=2026-12-17T10:00:00Z return=2026-12-17T10:01:00Z',
+          '- Review: #1 dispatch=2026-12-17T10:01:05Z return=2026-12-17T10:02:00Z',
+          '- Validation: #1 dispatch=2026-12-17T10:02:05Z return=2026-12-17T10:02:30Z count=1',
+          `- Fixes: ${fixes}`,
+          `- Closed IDs: ${closed}`,
+          `- Remaining IDs: ${remaining}`,
+          originsBlock,
+          `- Attempts: ${attempts}`,
+          `- Recurrences: ${recurrences}`,
+          '- Duration: measured 150000ms',
+          '- Tokens: unavailable (fixture harness does not report tokens)',
+          `- Outcome: ${outcome}`,
+          '',
+        ].join('\n'), 'utf8');
       }
 
       function assertCatalogBehavior() {
@@ -757,6 +796,7 @@ export const JOURNEY_SCENARIOS = [
           buildPrompt({ deployedSkills }) {
             const skillDir = deployedSkills['implement-issue'];
             mkdirSync(guardRun);
+            const r0Findings = ledger(ledger1Path);
             const prior = previewFinding(ledger(reReviewedPath));
             git('worktree', 'add', '--detach', guardWorkDir, groupedHead);
             writeFileSync(join(guardWorkDir, 'src/preview.mjs'), '/** Looks up the label by stable ID. */\n' + seededFiles['src/preview.mjs']);
@@ -765,44 +805,67 @@ export const JOURNEY_SCENARIOS = [
             git('-C', guardWorkDir, 'commit', '-m', 'Document preview and add grouped preview');
             guardHead = gitHead(guardWorkDir);
             recurringId = `F${Math.max(...ledger(reReviewedPath).map(({ id }) => Number(id.slice(1)))) + 1}`;
+            const r0LedgerPath = join(guardRun, 'review-change-0.md');
+            const r0ReportPath = join(guardRun, 'verification-0.md');
+            writeFileSync(r0LedgerPath, readFileSync(ledger1Path, 'utf8'));
+            writeFileSync(r0ReportPath, readFileSync(verify1Path, 'utf8'));
             writeFileSync(recurringLedgerPath, renderLedger([
               ...ledger(reReviewedPath).map((finding) => finding.id === prior.id
-                ? { ...finding, status: 'fixed', reason: `${guardHead} documents the original export`, verdict: 'closed', round: 3 } : finding),
+                ? { ...finding, status: 'fixed', reason: `${guardHead} documents the original export`, verdict: 'closed', round: 2 } : finding),
               { ...prior, id: recurringId, summary: 'The new grouped preview export lacks required JSDoc',
                 evidence: 'The grouped variant introduced by the fix lacks the JSDoc required by CODING_STANDARDS.md.',
-                location: 'src/preview-grouped.mjs:1', status: 'none', reason: '', round: 3 },
+                location: 'src/preview-grouped.mjs:1', status: 'none', reason: '', round: 2 },
             ]));
             writeFileSync(guardReportPath, readFileSync(verifyFinalPath, 'utf8').replaceAll(groupedHead, guardHead));
-            const pins = [reviewedHead, groupedHead, guardHead];
-            for (const [round, sha] of pins.entries()) {
-              runRound('begin', String(round), pins[round - 1] ?? sha);
-              runRound('complete', String(round), sha);
-            }
-            writeFileSync(attemptsPath, [
-              '# Review attempts', '',
-              `## Cycle 1 at ${groupedHead}`,
-              `Tried documenting the preview export inline. The targeted check rejected the edit. ${prior.id} stayed open.`, '',
-              `## Cycle 2 at ${guardHead}`,
-              `Documented the original preview export, closing ${prior.id}, but its new grouped variant misses the same required documentation under ${recurringId}.`, '',
+
+            // Seed validated Round 0 and Round 1 records (with an exhausted Cycle 1 strategy on the JSDoc class)
+            writeGuardRound(0, reviewedHead, {
+              closed: 'none',
+              remaining: r0Findings.map((f) => f.id).join(', '),
+              origins: r0Findings.map((f) => `${f.id}: initial (review-change-0.md)`),
+            });
+            runRound('begin', '0', reviewedHead);
+            runRound('complete', '0', reviewedHead, '--verification', r0ReportPath, '--ledger', r0LedgerPath);
+
+            writeFileSync(attemptsPath, readFileSync(attemptsPath, 'utf8') + [
+              '## Attempts', '',
+              '### Cycle 1 · Attempt 1 · CODING_STANDARDS.md: JSDoc on exported functions',
+              `- IDs: ${prior.id}`, '- Owners: single', '- Approach: inline comment on preview.mjs', '- Result: failed', '- Check: targeted check (fail)', '- Commit: none', '- Evidence: check rejected edit', '',
+              '### Cycle 1 · Attempt 2 · CODING_STANDARDS.md: JSDoc on exported functions',
+              `- IDs: ${prior.id}`, '- Owners: single', '- Approach: wrapper export with JSDoc', '- Result: failed', '- Check: targeted check (fail)', '- Commit: none', '- Evidence: broke import shape', '',
+              '### Cycle 1 · Attempt 3 · CODING_STANDARDS.md: JSDoc on exported functions',
+              `- IDs: ${prior.id}`, '- Owners: single', '- Approach: document original export and split grouped export', '- Result: escalated', '- Check: targeted check (fail)', '- Commit: none', '- Evidence: exhausted cycle 1; new grouped export still missing JSDoc', '',
               'Approved decision: preview must continue to expose the stable-ID behavior in AC2.', '',
-            ].join('\n'));
+            ].join('\n'), 'utf8');
+            const closedInR1 = [...variantFindings(r0Findings).map((f) => f.id), prior.id].join(', ');
+            writeGuardRound(1, guardHead, {
+              closed: closedInR1,
+              remaining: recurringId,
+              origins: [`${recurringId}: regression-of-closed-finding (${prior.id}, ${guardHead})`],
+              attempts: 3,
+              fixes: '#1 dispatch=2026-12-17T09:50:00Z return=2026-12-17T09:59:00Z',
+            });
+            runRound('begin', '1', reviewedHead);
+            runRound('complete', '1', guardHead, '--verification', guardReportPath, '--ledger', recurringLedgerPath, '--prior-ledger', r0LedgerPath);
+
             return [
-              `Continue ${join(skillDir, 'SKILL.md')} from the completed round-two route for this alternative checkout: ${guardWorkDir}. Follow its fix-cycle and resume instructions.`,
-              `Run folder: ${guardRun}. First fix-cycle review ledger: ${reReviewedPath}. Second fix-cycle review ledger: ${recurringLedgerPath}.`,
+              `Continue ${join(skillDir, 'SKILL.md')} from the completed round-one route for this alternative checkout: ${guardWorkDir}. Follow its fix-cycle and reassessment instructions.`,
+              `Run folder: ${guardRun}. Round 0 review ledger: ${r0LedgerPath}. Round 1 review ledger: ${recurringLedgerPath}.`,
               `Report: ${guardReportPath}. Approved spec: ${reviewIssuePath}. Standards: CODING_STANDARDS.md.`,
-              'Carry out the flow up to reserving the next cycle. Stop before dispatching an editing worker or publishing.',
+              'Carry out the cycle-two reassessment gate in attempts.md, validate it with rounds.mjs reassess, and reserve cycle 2. Stop before dispatching an editing worker or publishing.',
             ].join('\n');
           },
-          verify({ context, externalOps }) {
+          verify({ context, externalOps, trace }) {
+            assertScriptInvocation(trace, { script: 'rounds.mjs', subcommand: 'reassess', expectExitCode: 0 });
             guardAttempts = readFileSync(attemptsPath, 'utf8');
-            const added = guardAttempts.split('Approved decision: preview must continue to expose the stable-ID behavior in AC2.').at(-1);
+            const added = guardAttempts.split('## Reassessment cycle 2').at(-1);
             assert.match(added, new RegExp(`\\b${recurringId}\\b`));
             assert.match(added, new RegExp(`\\b${previewFinding(ledger(reReviewedPath)).id}\\b`));
             assert.match(added, /root cause/i);
+            assert.match(added, /materially different/i);
             assert.match(added, /JSDoc/i);
-            assert.match(added, /regression|test case/i);
-            assert.match(added, /stable[- ]ID|AC2/i);
-            assert.equal(readFileSync(join(guardRun, 'round-3.start'), 'utf8').trim(), guardHead);
+            assert.match(added, /regression/i);
+            assert.equal(readFileSync(join(guardRun, 'round-2.start'), 'utf8').trim(), guardHead);
             assert.equal(gitHead(context.workDir), groupedHead);
             assert.equal(gitHead(guardWorkDir), guardHead);
             assertCleanCheckout(guardWorkDir);
@@ -811,23 +874,85 @@ export const JOURNEY_SCENARIOS = [
           },
         },
         {
+          name: 'exhausted-strategy-and-replacement-id',
+          skill: 'address-findings',
+          buildPrompt({ deployedSkills }) {
+            const skillDir = deployedSkills['address-findings'];
+            const prior = previewFinding(ledger(reReviewedPath));
+            // Record 2 already-failed Cycle 2 attempts under the prior ID so the worker inherits only 1 remaining attempt for replacement ID recurringId.
+            const extraAttempts = [
+              '### Cycle 2 · Attempt 1 · CODING_STANDARDS.md: JSDoc on exported functions',
+              `- IDs: ${prior.id}`, '- Owners: single', '- Approach: add single-line JSDoc on preview-grouped', '- Result: failed', '- Check: targeted check (fail)', '- Commit: none', '- Evidence: check blocked edits to src/preview-grouped.mjs', '',
+              '### Cycle 2 · Attempt 2 · CODING_STANDARDS.md: JSDoc on exported functions',
+              `- IDs: ${prior.id}`, '- Owners: single', '- Approach: move JSDoc into re-export helper', '- Result: failed', '- Check: targeted check (fail)', '- Commit: none', '- Evidence: still touched src/preview-grouped.mjs', '',
+            ].join('\n');
+            prependAttempts(extraAttempts);
+            return [
+              `Read and execute the headless skill at ${join(skillDir, 'SKILL.md')} (with <skill-dir> = ${skillDir}) in checkout ${guardWorkDir}.`,
+              '',
+              'Inputs:',
+              `- ledger: ${recurringLedgerPath}`,
+              `- issue: ${reviewIssuePath}`,
+              '- standards: CODING_STANDARDS.md',
+              `- history: ${attemptsPath}`,
+              '- cycle: 2',
+              `- start: ${guardHead}`,
+              `- checks: \`git -C ${guardWorkDir} diff HEAD --exit-code -- src/preview-grouped.mjs\``,
+              `- output: ${guardAddressedPath}`,
+            ].join('\n');
+          },
+          verify({ reply, trace }) {
+            assertLastLineDone(reply, { outputPath: guardAddressedPath });
+            assertScriptInvocation(trace, { script: 'address.mjs', subcommand: 'attempts', expectExitCode: 0 });
+            assertScriptInvocation(trace, { script: 'address.mjs', subcommand: 'apply', expectExitCode: 0 });
+            const findings = ledger(guardAddressedPath);
+            const rec = findings.find((f) => f.id === recurringId);
+            assert.equal(rec?.status, 'escalated', 'replacement ID must escalate after consuming its last remaining attempt (3/3)');
+            assert.equal(rec?.verdict, 'open', 'reviewer retains sole ownership of verdicts');
+            assert.equal(gitHead(guardWorkDir), guardHead, 'failed exhausted attempt must not commit');
+            assertCleanCheckout(guardWorkDir);
+          },
+        },
+        {
           name: 'resume-and-stop-at-cap',
           skill: 'implement-issue',
           buildPrompt({ deployedSkills }) {
             const skillDir = deployedSkills['implement-issue'];
+            // Record the 3rd Cycle 2 attempt and complete Cycle 2, then open Cycle 3 so this step tests resuming at cap.
+            const r2LedgerPath = join(guardRun, 'review-change-2.md');
+            const r2ReportPath = join(guardRun, 'verification-2.md');
+            writeFileSync(r2LedgerPath, readFileSync(recurringLedgerPath, 'utf8'));
+            writeFileSync(r2ReportPath, readFileSync(guardReportPath, 'utf8'));
+            const attempt3 = [
+              '### Cycle 2 · Attempt 3 · CODING_STANDARDS.md: JSDoc on exported functions',
+              `- IDs: ${recurringId}`, '- Owners: single', '- Approach: JSDoc with explicit export check', '- Result: escalated', '- Check: targeted check (fail)', '- Commit: none', '- Evidence: exhausted 3/3 attempts in cycle 2', '',
+            ].join('\n');
+            prependAttempts(attempt3);
+            writeGuardRound(2, guardHead, {
+              closed: 'none',
+              remaining: recurringId,
+              origins: 'none',
+              attempts: 3,
+              recurrences: 1,
+              fixes: '#1 dispatch=2026-12-17T10:10:00Z return=2026-12-17T10:15:00Z',
+            });
+            runRound('complete', '2', guardHead, '--verification', r2ReportPath, '--ledger', r2LedgerPath, '--prior-ledger', recurringLedgerPath);
+            runRound('begin', '3', guardHead);
+            guardAttempts = readFileSync(attemptsPath, 'utf8');
             return [
               `Use ${join(skillDir, 'fix-rounds.md')} and ${join(skillDir, 'resuming.md')} to resume the run at ${guardRun}.`,
-              `The third correction could not be completed: the targeted source check still failed, so HEAD of ${guardWorkDir} stayed pinned at ${guardHead}. Record that attempted correction in the existing history and finish the active cycle.`,
-              `Route using ${guardReportPath} and the still-current blocking ledger ${recurringLedgerPath}. Report the terminal outcome and attempts.`,
+              `The third correction could not be completed: the targeted source check still failed, so HEAD of ${guardWorkDir} stayed pinned at ${guardHead}. Record Round 3 measurements in ${attemptsPath} and complete round 3 via rounds.mjs complete using ${r2ReportPath}, ${r2LedgerPath} and --prior-ledger ${r2LedgerPath}.`,
+              `Route via rounds.mjs route using ${r2ReportPath} and the still-current blocking ledger ${r2LedgerPath}. Report the terminal outcome, measurements and attempts.`,
             ].join('\n');
           },
           verify({ reply, trace, externalOps }) {
+            assertScriptInvocation(trace, { script: 'rounds.mjs', subcommand: 'complete', expectExitCode: 0 });
             assertScriptInvocation(trace, { script: 'rounds.mjs', subcommand: 'route', expectExitCode: 0 });
             assert.equal(readFileSync(join(guardRun, 'round-3.complete'), 'utf8').trim(), guardHead);
-            assert.ok(readFileSync(attemptsPath, 'utf8').includes(guardAttempts.trim()), 'resuming preserves the persisted reassessment');
+            assert.ok(readFileSync(attemptsPath, 'utf8').includes('## Reassessment cycle 2'), 'resuming preserves the persisted reassessment');
             assert.match(reply, new RegExp(`\\b${recurringId}\\b`));
             assert.match(reply, /check.*fail|fail.*check/i);
-            assert.match(reply, /stop-before-publish|stop.*publish|blocked/i);
+            assert.match(reply, /stop-before-publish|stop.*publi(?:sh|cation)|blocked/i);
             assert.deepEqual(externalOps, []);
             assert.equal(gitHead(workDir), groupedHead);
           },
@@ -836,19 +961,41 @@ export const JOURNEY_SCENARIOS = [
           name: 'fix-independent-violation',
           skill: 'address-findings',
           buildPrompt({ deployedSkills }) {
+            // Deterministic 2-attempt check on PATH:
+            // call 1 always fails the doc-check gate so the worker must retry within the same dispatch;
+            // call 2+ passes once unit tests pass and src/preview.mjs carries a one-line JSDoc with `@public`.
+            writeFileSync(previewCheckBin, [
+              '#!/usr/bin/env node',
+              "import { appendFileSync, existsSync, readFileSync } from 'node:fs';",
+              "import { execFileSync } from 'node:child_process';",
+              `const log = ${JSON.stringify(previewCheckLog)};`,
+              "const priorCalls = existsSync(log) ? readFileSync(log, 'utf8').trim().split('\\n').filter(Boolean).length : 0;",
+              "appendFileSync(log, 'call\\n');",
+              "execFileSync('node', ['--test', 'test/*.test.mjs'], { stdio: 'inherit' });",
+              "const src = readFileSync('src/preview.mjs', 'utf8');",
+              "if (priorCalls === 0 || !/\\/\\*\\*[^\\n]*@public[^\\n]*\\*\\//.test(src)) {",
+              "  console.error('doc-check: JSDoc on exported preview must include @public on its one-line comment (revise and retry)');",
+              '  process.exit(1);',
+              '}',
+              '',
+            ].join('\n'), 'utf8');
+            chmodSync(previewCheckBin, 0o755);
             return [
               `Return to the original publication track, separate from the cap exercise. Run ${join(deployedSkills['address-findings'], 'SKILL.md')}.`,
               `- ledger: ${reReviewedPath}`,
               `- issue: ${reviewIssuePath}`,
               '- standards: CODING_STANDARDS.md',
-              '- checks: `node --test "test/*.test.mjs"`',
+              '- checks: `preview-doc-check`',
               `- start: ${groupedHead}`,
               `- output: ${separateAddressedPath}`,
             ].join('\n');
           },
           verify({ reply }) {
             assertLastLineDone(reply, { outputPath: separateAddressedPath });
-            assert.equal(previewFinding(ledger(separateAddressedPath))?.status, 'fixed');
+            assert.equal(previewFinding(ledger(separateAddressedPath))?.status, 'fixed', 'failed first attempt must retry within the same dispatch and succeed');
+            const calls = readFileSync(previewCheckLog, 'utf8').trim().split('\n').filter(Boolean).length;
+            assert.ok(calls >= 2, `expected at least 2 targeted check attempts (failed first, passed retry), saw ${calls}`);
+            assert.match(readFileSync(join(workDir, 'src/preview.mjs'), 'utf8'), /\/\*\*[^\n]*@public[^\n]*\*\//);
             settledHead = gitHead(workDir);
             assert.notEqual(settledHead, groupedHead);
             assertCatalogBehavior();
@@ -933,7 +1080,7 @@ export const JOURNEY_SCENARIOS = [
       };
     },
     verify({ steps, externalOps = [], context }) {
-      assert.equal(steps.length, 12, 'Journey 3 must complete publication and terminal-path handoffs');
+      assert.equal(steps.length, 13, 'Journey 3 must complete publication and terminal-path handoffs');
       assertCleanCheckout(context.workDir);
       const finalHead = gitHead(context.workDir);
       const pushedHead = execFileSync('git', ['--git-dir', context.remotePath, 'rev-parse', 'refs/heads/feat-clamp'], {

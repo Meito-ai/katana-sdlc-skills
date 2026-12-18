@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
@@ -19,6 +19,76 @@ const evidenceRisk = fileURLToPath(new URL(
 ));
 const sha = '0123456789abcdef0123456789abcdef01234567';
 
+/** Writes a valid minimal single-repo round record into `<run>/attempts.md` and returns its verification and ledger paths. */
+function seedRoundArtifacts(run, round, {
+  commit = sha,
+  schedule = 'serial',
+  workers = 1,
+  outcome = null,
+  tokens = 'unavailable (harness does not report token usage)',
+  duration = 'measured 120000ms',
+  closed = 'none',
+  remaining = 'none',
+  origins = 'none',
+  attempts = 0,
+  recurrences = 0,
+  verification = '#1 dispatch=2026-12-17T10:00:00Z return=2026-12-17T10:01:00Z',
+  review = '#1 dispatch=2026-12-17T10:01:05Z return=2026-12-17T10:02:00Z',
+  validation = '#1 dispatch=2026-12-17T10:02:05Z return=2026-12-17T10:02:30Z count=0',
+  fixes = round === 0 ? 'skipped (initial round)' : '#1 dispatch=2026-12-17T09:50:00Z return=2026-12-17T09:59:00Z',
+  findings = [],
+  verificationBody = null,
+  coverageBody = null,
+} = {}) {
+  const effectiveOutcome = outcome ?? (findings.some((f) => f.verdict === 'open' && (f.severity === 'Important' || f.decisionNeeded)) ? 'fix-cycle' : 'open-pr');
+  const attemptsPath = join(run, 'attempts.md');
+  const existing = existsSync(attemptsPath) ? readFileSync(attemptsPath, 'utf8') : '# Review attempts\n';
+  const formatStage = (label, value) => (Array.isArray(value)
+    ? [`- ${label}:`, ...value.map((line) => `  - ${line}`)].join('\n')
+    : `- ${label}: ${value}`);
+  const formatOrigins = (value) => (Array.isArray(value)
+    ? ['- New finding origins:', ...value.map((line) => `  - ${line}`)].join('\n')
+    : `- New finding origins: ${value}`);
+  const section = [
+    '',
+    `## Round ${round}`,
+    `- Schedule: ${schedule}`,
+    `- Worker limit: ${workers}`,
+    `- Reviewed commits: ${commit}`,
+    formatStage('Verification', verification),
+    formatStage('Review', review),
+    formatStage('Validation', validation),
+    formatStage('Fixes', fixes),
+    `- Closed IDs: ${closed}`,
+    `- Remaining IDs: ${remaining}`,
+    formatOrigins(origins),
+    `- Attempts: ${attempts}`,
+    `- Recurrences: ${recurrences}`,
+    `- Duration: ${duration}`,
+    `- Tokens: ${tokens}`,
+    `- Outcome: ${effectiveOutcome}`,
+    '',
+  ].join('\n');
+  writeFileSync(attemptsPath, existing + section, 'utf8');
+
+  const verificationPath = join(run, `verification-${round}.md`);
+  writeFileSync(
+    verificationPath,
+    verificationBody ?? [
+      '# Verification report', '', `Commit: ${commit}`, '',
+      '## Checks', '| Command | Exit | Result |', '|---|---|---|', '| `npm test` | 0 | pass |',
+      'Checks left changes: none', '',
+      '## Evidence', 'Evidence: off', '',
+    ].join('\n'),
+    'utf8',
+  );
+  const ledgerPath = join(run, `review-change-${round}.md`);
+  writeFileSync(ledgerPath, renderLedger(findings), 'utf8');
+  const coveragePath = join(run, `coverage-${round}.md`);
+  if (coverageBody !== null) writeFileSync(coveragePath, coverageBody, 'utf8');
+  return { attemptsPath, verificationPath, ledgerPath, coveragePath };
+}
+
 test('the fix budget survives an interrupted cycle and allows no fourth cycle', (t) => {
   const run = mkdtempSync(join(tmpdir(), 'katana-rounds-'));
   t.after(() => rmSync(run, { recursive: true, force: true }));
@@ -30,22 +100,27 @@ test('the fix budget survives an interrupted cycle and allows no fourth cycle', 
     assert.equal(result.status, 0, result.stderr);
     return JSON.parse(result.stdout);
   };
+  const completeRound = (n) => {
+    const { verificationPath, ledgerPath } = seedRoundArtifacts(run, n);
+    const priorArgs = n > 0 ? ['--prior-ledger', join(run, `review-change-${n - 1}.md`)] : [];
+    return read('complete', String(n), sha, '--verification', verificationPath, '--ledger', ledgerPath, ...priorArgs);
+  };
 
   assert.deepEqual(read('status'), { completed: null, active: null, remaining: 3 });
   assert.deepEqual(read('begin', '0', sha), {
     completed: null, active: { round: 0, commit: sha }, remaining: 3,
   });
-  read('complete', '0', sha);
+  completeRound(0);
   read('begin', '1', sha);
   assert.deepEqual(read('status'), {
     completed: { round: 0, commit: sha }, active: { round: 1, commit: sha }, remaining: 2,
   });
   assert.notEqual(call('begin', '2', sha).status, 0);
-  read('complete', '1', sha);
+  completeRound(1);
   read('begin', '2', sha);
-  read('complete', '2', sha);
+  completeRound(2);
   read('begin', '3', sha);
-  assert.deepEqual(read('complete', '3', sha), {
+  assert.deepEqual(completeRound(3), {
     completed: { round: 3, commit: sha }, active: null, remaining: 0,
   });
   assert.match(call('begin', '4', sha).stderr, /limit/);
@@ -93,7 +168,8 @@ test('MEI-291 AC4: a mapped feature fail routes through fix cycles and stops bef
 
   // Round 0 completes with mapped feature fail -> must route to fix-cycle 1
   read('begin', '0', sha);
-  read('complete', '0', sha);
+  seedRoundArtifacts(run, 0, { outcome: 'fix-cycle' });
+  read('complete', '0', sha, '--verification', failingReport, '--ledger', acceptedLedger);
   const r0 = read('route', '--verification', failingReport, '--ledger', acceptedLedger);
   assert.equal(r0.action, 'fix-cycle');
   assert.equal(r0.nextRound, 1);
@@ -102,7 +178,8 @@ test('MEI-291 AC4: a mapped feature fail routes through fix cycles and stops bef
   // Exhaust all 3 fix cycles with mapped fail still unresolved -> stop before publication
   for (const n of ['1', '2', '3']) {
     read('begin', n, sha);
-    read('complete', n, sha);
+    seedRoundArtifacts(run, Number(n), { outcome: n === '3' ? 'stop-before-publish' : 'fix-cycle' });
+    read('complete', n, sha, '--verification', failingReport, '--ledger', acceptedLedger, '--prior-ledger', acceptedLedger);
   }
   const r3 = read('route', '--verification', failingReport, '--ledger', acceptedLedger);
   assert.equal(r3.action, 'stop-before-publish');
@@ -174,7 +251,8 @@ test('one publication decision: ready for review only with complete evidence and
   const ledger = (outcome, findings = '') => file(`ledger-${outcome.replace(' ', '-')}.md`,
     `# Review ledger\n\n<!-- katana:review-ledger:v1 -->\n\nOutcome: ${outcome}\n${findings}`);
   read('begin', '0', sha);
-  read('complete', '0', sha);
+  const { verificationPath, ledgerPath } = seedRoundArtifacts(run, 0);
+  read('complete', '0', sha, '--verification', verificationPath, '--ledger', ledgerPath);
 
   const complete = report([
     `| AC1 | evidence | journey · \`${join(run, 'evidence/a.txt')}\` · commit ${sha} |`,
@@ -210,7 +288,9 @@ test('an unresolved independent claim stops publication at cycle three and names
   };
   for (const round of ['0', '1', '2', '3']) {
     call('begin', round, sha);
-    call('complete', round, sha);
+    const { verificationPath, ledgerPath } = seedRoundArtifacts(run, Number(round));
+    const priorArgs = Number(round) > 0 ? ['--prior-ledger', join(run, `review-change-${Number(round) - 1}.md`)] : [];
+    call('complete', round, sha, '--verification', verificationPath, '--ledger', ledgerPath, ...priorArgs);
   }
   const verification = join(run, 'verification.md');
   const ledger = join(run, 'ledger.md');
@@ -407,4 +487,420 @@ describe('route: preliminary and reconciled ledgers', () => {
       if (action === 'open-pr') assert.equal(serial.json.draft, what === 'gaps alone' ? 'yes' : 'no');
     });
   }
+});
+
+// MEI-334 AC1-AC6, AC9-AC10: round measurement reconciliation, withholding completion markers on
+// missing or inconsistent records, failure-before-review acceptance, justified unavailable
+// observations, and cycle 2/3 recurrence reassessment validation.
+describe('MEI-334 AC1-AC3: round measurement reconciliation before completion', () => {
+  const sha1 = '1'.repeat(40);
+  const finding = (id, extra = {}) => ({
+    id, axis: 'Correctness', severity: 'Important', decisionNeeded: false, location: 'src/a.mjs:4',
+    summary: 'Positional lookup.', evidence: 'Uses index instead of stable ID (AC2).',
+    status: 'none', reason: '', verdict: 'open', round: 1, ...extra,
+  });
+
+  const makeRun = (t) => {
+    const run = mkdtempSync(join(tmpdir(), 'katana-m334-complete-'));
+    t.after(() => rmSync(run, { recursive: true, force: true }));
+    const call = (command, ...args) => spawnSync(process.execPath, [script, command, run, ...args], { encoding: 'utf8' });
+    return { run, call };
+  };
+
+  test('AC3: withholds round-0.complete when attempts.md is missing, then succeeds on retry once restored', (t) => {
+    const { run, call } = makeRun(t);
+    assert.equal(call('begin', '0', sha).status, 0);
+    const verification = join(run, 'verification-0.md');
+    const ledger = join(run, 'review-change-0.md');
+    writeFileSync(verification, checksReport({ commit: sha }), 'utf8');
+    writeFileSync(ledger, renderLedger([]), 'utf8');
+
+    const missing = call('complete', '0', sha, '--verification', verification, '--ledger', ledger);
+    assert.notEqual(missing.status, 0);
+    assert.match(missing.stderr, /attempts\.md|history/i);
+    assert.equal(existsSync(join(run, 'round-0.complete')), false, 'must withhold completion marker');
+
+    // Restore valid round 0 record and retry completion -> succeeds
+    seedRoundArtifacts(run, 0);
+    const retry = call('complete', '0', sha, '--verification', verification, '--ledger', ledger);
+    assert.equal(retry.status, 0, retry.stderr);
+    assert.equal(existsSync(join(run, 'round-0.complete')), true);
+  });
+
+  test('AC1, AC2: reconciles round 0 initial findings, coverage validator counts, retries counted once, and justified unavailable observations', (t) => {
+    const { run, call } = makeRun(t);
+    assert.equal(call('begin', '0', sha).status, 0);
+    const f1 = finding('F1');
+    const f2 = finding('F2', { location: 'src/b.mjs:8' });
+    const coverage = `Commit: ${sha}\n\nValidator dispatches: 4\n`;
+    const { verificationPath, ledgerPath, coveragePath } = seedRoundArtifacts(run, 0, {
+      schedule: 'overlapped',
+      workers: 2,
+      findings: [f1, f2],
+      remaining: 'F1, F2',
+      origins: ['F1: initial (review-change-0.md)', 'F2: initial (review-change-0.md)'],
+      verification: [
+        '#1 dispatch=2026-12-17T10:00:00Z return=2026-12-17T10:00:40Z label=initial',
+        '#2 dispatch=2026-12-17T10:00:50Z return=2026-12-17T10:01:30Z label=retry',
+      ],
+      review: [
+        '#1 dispatch=2026-12-17T10:00:00Z return=2026-12-17T10:01:00Z label=preliminary',
+        '#2 dispatch=2026-12-17T10:01:35Z return=2026-12-17T10:02:00Z label=reconcile',
+      ],
+      validation: [
+        '#1 dispatch=2026-12-17T10:00:20Z return=2026-12-17T10:00:55Z count=3 label=preliminary',
+        '#2 dispatch=2026-12-17T10:01:40Z return=2026-12-17T10:01:55Z count=1 label=reconcile',
+      ],
+      tokens: 'unavailable (CLI does not emit token counts)',
+      coverageBody: `Commit: ${sha}\n\nPreliminary validator dispatches: 3\nValidator dispatches: 1\n`,
+    });
+    const res = call('complete', '0', sha, '--verification', verificationPath, '--ledger', ledgerPath, '--coverage', coveragePath);
+    assert.equal(res.status, 0, res.stderr);
+    assert.equal(existsSync(join(run, 'round-0.complete')), true);
+  });
+
+  test('AC1, AC3: distinguishes initial findings from later discoveries and validates regression closed-ID references', (t) => {
+    const { run, call } = makeRun(t);
+    const f1 = finding('F1');
+    const f2 = finding('F2', { location: 'src/b.mjs:8' });
+    assert.equal(call('begin', '0', sha).status, 0);
+    const r0 = seedRoundArtifacts(run, 0, {
+      findings: [f1, f2],
+      remaining: 'F1, F2',
+      origins: ['F1: initial (review-change-0.md)', 'F2: initial (review-change-0.md)'],
+    });
+    assert.equal(call('complete', '0', sha, '--verification', r0.verificationPath, '--ledger', r0.ledgerPath).status, 0);
+
+    // Cycle 1 closes F1, keeps F2 open, introduces F3 (introduced-by-fix) and F4 (regression-of-closed-finding citing F1)
+    assert.equal(call('begin', '1', sha).status, 0);
+    const cycle1Findings = [
+      { ...f1, status: 'fixed', reason: `${sha1} fixed`, verdict: 'closed', round: 2 },
+      f2,
+      finding('F3', { location: 'src/c.mjs:2', round: 2 }),
+      finding('F4', { location: 'src/d.mjs:5', round: 2 }),
+    ];
+
+    // Wrong origin (`initial` in cycle 1) must be rejected and withhold round-1.complete
+    const bad = seedRoundArtifacts(run, 1, {
+      commit: sha1,
+      findings: cycle1Findings,
+      closed: 'F1',
+      remaining: 'F2, F3, F4',
+      origins: ['F3: initial (bad)', 'F4: regression-of-closed-finding (F99, missing)'],
+      attempts: 1,
+    });
+    const rej = call('complete', '1', sha1, '--verification', bad.verificationPath, '--ledger', bad.ledgerPath, '--prior-ledger', r0.ledgerPath);
+    assert.notEqual(rej.status, 0);
+    assert.match(rej.stderr, /F3.*initial|origin/i);
+    assert.match(rej.stderr, /F4.*F99|closed/i);
+    assert.equal(existsSync(join(run, 'round-1.complete')), false);
+
+    // Replace Round 1 section with valid later-discovery origins + matching attempt record -> accepted
+    const text = readFileSync(join(run, 'attempts.md'), 'utf8').split('## Round 1')[0];
+    writeFileSync(join(run, 'attempts.md'), text + [
+      '## Attempts', '',
+      '### Cycle 1 · Attempt 1 · AC2 stable ID lookup',
+      '- IDs: F1', '- Owners: single', '- Approach: key by id', '- Result: passed', '- Check: npm test (pass)', `- Commit: ${sha1}`, '- Evidence: passed', '',
+    ].join('\n'), 'utf8');
+    const good = seedRoundArtifacts(run, 1, {
+      commit: sha1,
+      findings: cycle1Findings,
+      closed: 'F1',
+      remaining: 'F2, F3, F4',
+      origins: [
+        `F3: introduced-by-fix (${sha1})`,
+        `F4: regression-of-closed-finding (F1, ${sha1})`,
+      ],
+      attempts: 1,
+    });
+    const ok = call('complete', '1', sha1, '--verification', good.verificationPath, '--ledger', good.ledgerPath, '--prior-ledger', r0.ledgerPath);
+    assert.equal(ok.status, 0, ok.stderr);
+    assert.equal(existsSync(join(run, 'round-1.complete')), true);
+  });
+
+  test('AC1-AC3: rejects mismatched pins, closed/remaining IDs, duplicate retries, missing reasons, preliminary ledger, and validator count drift', (t) => {
+    const cases = [
+      ['mismatched reviewed commit pin', { commit: 'f'.repeat(40) }, {}, /commit|pin/i],
+      ['overlapped schedule with worker limit 1', { schedule: 'overlapped', workers: 1 }, {}, /worker limit/i],
+      ['duplicate dispatch ID (retry double-counted)', {
+        verification: [
+          '#1 dispatch=2026-12-17T10:00:00Z return=2026-12-17T10:01:00Z',
+          '#1 dispatch=2026-12-17T10:02:00Z return=2026-12-17T10:03:00Z',
+        ],
+      }, {}, /duplicate/i],
+      ['return timestamp before dispatch timestamp', {
+        verification: '#1 dispatch=2026-12-17T10:05:00Z return=2026-12-17T10:01:00Z',
+      }, {}, /return.*before|timestamp/i],
+      ['bare unavailable without reason', { tokens: 'unavailable' }, {}, /reason/i],
+      ['bare skipped stage without reason', { fixes: 'skipped' }, {}, /reason/i],
+      ['remaining IDs disagree with ledger', { remaining: 'F1' }, {}, /Remaining IDs/i],
+      ['validator dispatch count disagrees with coverage', {
+        validation: '#1 dispatch=2026-12-17T10:02:05Z return=2026-12-17T10:02:30Z count=2',
+        coverageBody: `Commit: ${sha}\n\nValidator dispatches: 5\n`,
+      }, { useCoverage: true }, /validator dispatches/i],
+    ];
+
+    for (const [label, overrides, opts, pattern] of cases) {
+      const { run, call } = makeRun(t);
+      assert.equal(call('begin', '0', sha).status, 0);
+      const art = seedRoundArtifacts(run, 0, overrides);
+      // Keep verification report pinned to `sha` so commit mismatch in attempts.md triggers!
+      if (overrides.commit) {
+        writeFileSync(art.verificationPath, checksReport({ commit: sha }), 'utf8');
+      }
+      const args = ['complete', '0', sha, '--verification', art.verificationPath, '--ledger', art.ledgerPath];
+      if (opts.useCoverage) args.push('--coverage', art.coveragePath);
+      const res = call(...args);
+      assert.notEqual(res.status, 0, `expected failure for ${label}`);
+      assert.match(res.stderr, pattern, `expected ${pattern} for ${label}, got: ${res.stderr}`);
+      assert.equal(existsSync(join(run, 'round-0.complete')), false, `must withhold marker for ${label}`);
+    }
+
+    // Preliminary ledger also rejected by complete (AC10)
+    const { run, call } = makeRun(t);
+    assert.equal(call('begin', '0', sha).status, 0);
+    const art = seedRoundArtifacts(run, 0);
+    writeFileSync(art.ledgerPath, renderLedger([], { preliminary: sha }), 'utf8');
+    const pre = call('complete', '0', sha, '--verification', art.verificationPath, '--ledger', art.ledgerPath);
+    assert.notEqual(pre.status, 0);
+    assert.match(pre.stderr, /preliminary/i);
+    assert.equal(existsSync(join(run, 'round-0.complete')), false);
+  });
+
+  test('AC3: accepts valid failure-before-review record without a ledger, and rejects skipped review when verification passed', (t) => {
+    const { run, call } = makeRun(t);
+    assert.equal(call('begin', '0', sha).status, 0);
+    const failedChecks = checksReport({ commit: sha, checks: [['npm test', 1, 'fail']] });
+    const art = seedRoundArtifacts(run, 0, {
+      schedule: 'skipped',
+      workers: 1,
+      review: 'skipped (checks failed before review)',
+      validation: 'skipped (review skipped)',
+      outcome: 'failed-before-review',
+      verificationBody: failedChecks,
+    });
+    const ok = call('complete', '0', sha, '--verification', art.verificationPath);
+    assert.equal(ok.status, 0, ok.stderr);
+    assert.equal(existsSync(join(run, 'round-0.complete')), true);
+
+    // Passing verification with skipped review must be rejected
+    const { run: run2, call: call2 } = makeRun(t);
+    assert.equal(call2('begin', '0', sha).status, 0);
+    const art2 = seedRoundArtifacts(run2, 0, {
+      schedule: 'skipped',
+      workers: 1,
+      review: 'skipped (no reason to skip passing checks)',
+      validation: 'skipped (review skipped)',
+      outcome: 'failed-before-review',
+    });
+    const bad = call2('complete', '0', sha, '--verification', art2.verificationPath);
+    assert.notEqual(bad.status, 0);
+    assert.match(bad.stderr, /passing|failure|review/i);
+    assert.equal(existsSync(join(run2, 'round-0.complete')), false);
+  });
+
+  test('AC3, AC10: a justified unavailable observation alone does not block publication', (t) => {
+    const { run, call } = makeRun(t);
+    assert.equal(call('begin', '0', sha).status, 0);
+    const art = seedRoundArtifacts(run, 0, {
+      tokens: 'unavailable (harness does not expose token count)',
+      duration: 'unavailable (resumed across restart without monotonic clock)',
+      outcome: 'open-pr',
+    });
+    const done = call('complete', '0', sha, '--verification', art.verificationPath, '--ledger', art.ledgerPath);
+    assert.equal(done.status, 0, done.stderr);
+
+    const routed = call('route', '--verification', art.verificationPath, '--ledger', art.ledgerPath);
+    assert.equal(routed.status, 0, routed.stderr);
+    const json = JSON.parse(routed.stdout);
+    assert.equal(json.action, 'open-pr');
+    assert.equal(json.draft, 'no');
+  });
+});
+
+describe('MEI-334 AC4-AC6, AC9: cycle 2 and 3 recurrence reassessment gate', () => {
+  const sha1 = '1'.repeat(40);
+  const sha2 = '2'.repeat(40);
+
+  const makeRun = (t) => {
+    const run = mkdtempSync(join(tmpdir(), 'katana-m334-reassess-'));
+    t.after(() => rmSync(run, { recursive: true, force: true }));
+    const call = (command, ...args) => spawnSync(process.execPath, [script, command, run, ...args], { encoding: 'utf8' });
+    return { run, call };
+  };
+
+  test('AC6: stops before edits when required evidence (attempts.md or ledger/verification) is missing', (t) => {
+    const { run, call } = makeRun(t);
+    const missing = call('reassess', '2', sha1);
+    assert.equal(missing.status, 1);
+    assert.match(missing.stderr, /attempts\.md|evidence/i);
+
+    writeFileSync(join(run, 'attempts.md'), '# Review attempts\n', 'utf8');
+    const noSource = call('reassess', '2', sha1);
+    assert.equal(noSource.status, 1);
+    assert.match(noSource.stderr, /--ledger|--verification|evidence/i);
+  });
+
+  test('AC4, AC5, AC6: validates required recurrence fields, design retention, materially different approach after exhaustion, and reuses valid assessment on resume', (t) => {
+    const { run, call } = makeRun(t);
+    const verification = join(run, 'verification-1.md');
+    const ledger = join(run, 'review-change-1.md');
+    writeFileSync(verification, checksReport({ commit: sha1 }), 'utf8');
+    writeFileSync(ledger, renderLedger([]), 'utf8');
+
+    // Absent reassessment returns status missing (exit 3)
+    writeFileSync(join(run, 'attempts.md'), [
+      '# Review attempts', '',
+      '## Attempts', '',
+      '### Cycle 1 · Attempt 1 · CODING_STANDARDS.md: JSDoc on exported functions',
+      '- IDs: F4', '- Owners: single', '- Approach: inline comment', '- Result: failed', '- Check: npm test (fail)', '- Commit: none', '- Evidence: failed', '',
+      '### Cycle 1 · Attempt 2 · CODING_STANDARDS.md: JSDoc on exported functions',
+      '- IDs: F4', '- Owners: single', '- Approach: wrapper', '- Result: failed', '- Check: npm test (fail)', '- Commit: none', '- Evidence: failed', '',
+      '### Cycle 1 · Attempt 3 · CODING_STANDARDS.md: JSDoc on exported functions',
+      '- IDs: F4', '- Owners: single', '- Approach: re-export', '- Result: escalated', '- Check: npm test (fail)', '- Commit: none', '- Evidence: exhausted', '',
+    ].join('\n'), 'utf8');
+
+    const absent = call('reassess', '2', sha1, '--verification', verification, '--ledger', ledger);
+    assert.equal(absent.status, 3);
+    assert.equal(JSON.parse(absent.stdout).status, 'missing');
+
+    // Incomplete recurrence (missing Design retention and Materially different after exhaustion) -> invalid (exit 3)
+    const baseAttempts = readFileSync(join(run, 'attempts.md'), 'utf8');
+    writeFileSync(join(run, 'attempts.md'), baseAttempts + [
+      '## Reassessment cycle 2',
+      `- Pins: ${sha1}`,
+      '- Status: recurrence',
+      '- Checked: round 0 and cycle 1',
+      '',
+      '### Recurrence · CODING_STANDARDS.md: JSDoc on exported functions',
+      '- Prior: F4 (closed)',
+      '- Current: F5',
+      '- Owners: single',
+      `- Pins: ${sha1}`,
+      '- Root cause: New exports omit JSDoc.',
+      '- Why prior fix failed: Only patched one file.',
+      '- Alternatives: Add JSDoc per file vs lint script.',
+      '- Selected correction: Document every new export in diff.',
+      '- Design: retained',
+      '- Regression cases: Check JSDoc on all exported functions.',
+      '',
+    ].join('\n'), 'utf8');
+
+    const incomplete = call('reassess', '2', sha1, '--verification', verification, '--ledger', ledger);
+    assert.equal(incomplete.status, 3);
+    const incJson = JSON.parse(incomplete.stdout);
+    assert.equal(incJson.status, 'invalid');
+    assert.match(incJson.reasons.join('\n'), /Design retention/i);
+    assert.match(incJson.reasons.join('\n'), /Materially different/i);
+
+    // Complete recurrence with Design retention + Materially different -> valid and reusable on resume
+    writeFileSync(join(run, 'attempts.md'), baseAttempts + [
+      '## Reassessment cycle 2',
+      `- Pins: ${sha1}`,
+      '- Status: recurrence',
+      '- Checked: round 0 and cycle 1',
+      '',
+      '### Recurrence · CODING_STANDARDS.md: JSDoc on exported functions',
+      '- Prior: F4 (closed)',
+      '- Current: F5',
+      '- Owners: single',
+      `- Pins: ${sha1}`,
+      '- Root cause: New exports omit JSDoc.',
+      '- Why prior fix failed: Only patched one file.',
+      '- Alternatives: Add JSDoc per file vs lint script.',
+      '- Selected correction: Document every new export in diff.',
+      '- Design: retained',
+      '- Design retention: Local doc comments satisfy CODING_STANDARDS.md without changing module boundaries.',
+      '- Materially different: Audits all diff exports together instead of patching one file at a time.',
+      '- Regression cases: Check JSDoc on all exported functions.',
+      '',
+    ].join('\n'), 'utf8');
+
+    const valid = call('reassess', '2', sha1, '--verification', verification, '--ledger', ledger);
+    assert.equal(valid.status, 0, valid.stderr + valid.stdout);
+    const validJson = JSON.parse(valid.stdout);
+    assert.equal(validJson.valid, true);
+    assert.equal(validJson.reuse, true);
+    assert.equal(validJson.status, 'recurrence');
+
+    // Pin drift on resume -> stale (exit 3)
+    const stale = call('reassess', '2', sha2, '--verification', verification, '--ledger', ledger);
+    assert.equal(stale.status, 3);
+    assert.equal(JSON.parse(stale.stdout).status, 'stale');
+  });
+
+  test('AC6, AC9: accepts no-recurrence without new review (verification failures only) and terminal scope-conflict', (t) => {
+    const { run, call } = makeRun(t);
+    const verification = join(run, 'verification-1.md');
+    writeFileSync(verification, checksReport({ commit: sha1, checks: [['npm test', 1, 'fail']] }), 'utf8');
+    writeFileSync(join(run, 'attempts.md'), [
+      '# Review attempts', '',
+      '## Reassessment cycle 2',
+      `- Pins: ${sha1}`,
+      '- Status: no-recurrence',
+      '- Checked: round 0 ledger and cycle 1 failed checks',
+      '- Result: none recur',
+      '',
+      '## Reassessment cycle 3',
+      `- Pins: ${sha1}`,
+      '- Status: scope-conflict',
+      '- Checked: round 0, cycle 1, cycle 2',
+      '- Class: AC2 stable IDs vs approved API freeze',
+      '- Prior: F2',
+      '- Current: F6',
+      '- Conflict: Fixing F6 requires breaking the approved public signature frozen by ADR-002.',
+      '- Evidence: Exhausted 3 in-scope attempts without satisfying both AC2 and ADR-002.',
+      '',
+    ].join('\n'), 'utf8');
+
+    const noRec = call('reassess', '2', sha1, '--verification', verification);
+    assert.equal(noRec.status, 0, noRec.stderr + noRec.stdout);
+    assert.equal(JSON.parse(noRec.stdout).status, 'no-recurrence');
+
+    const conflict = call('reassess', '3', sha1, '--verification', verification);
+    assert.equal(conflict.status, 0, conflict.stderr + conflict.stdout);
+    const confJson = JSON.parse(conflict.stdout);
+    assert.equal(confJson.status, 'scope-conflict');
+    assert.equal(confJson.stop, true);
+
+    // AC9: scope-conflict is terminal — route stops before publication even with cycles remaining, and begin refuses a new cycle.
+    assert.equal(call('begin', '0', sha1).status, 1);
+    writeFileSync(join(run, 'round-0.start'), `${sha1}\n`);
+    writeFileSync(join(run, 'round-0.complete'), `${sha1}\n`);
+    const stopRoute = call('route', '--verification', verification);
+    assert.equal(stopRoute.status, 0, stopRoute.stderr);
+    const stopJson = JSON.parse(stopRoute.stdout);
+    assert.equal(stopJson.action, 'stop-before-publish');
+    assert.equal(stopJson.scopeConflict, true);
+  });
+
+  test('review fixes: rejects absent Closed/Remaining IDs, Outcome mismatch, skipped Verification, and stale verification in reassess', (t) => {
+    const { run, call } = makeRun(t);
+    assert.equal(call('begin', '0', sha).status, 0);
+    const art = seedRoundArtifacts(run, 0);
+
+    // Drop Closed IDs and Remaining IDs -> rejected even when 0 findings closed/open
+    const stripped = readFileSync(art.attemptsPath, 'utf8')
+      .replace(/^- Closed IDs:.*\n/m, '')
+      .replace(/^- Remaining IDs:.*\n/m, '');
+    writeFileSync(art.attemptsPath, stripped, 'utf8');
+    const noIds = call('complete', '0', sha, '--verification', art.verificationPath, '--ledger', art.ledgerPath);
+    assert.notEqual(noIds.status, 0);
+    assert.match(noIds.stderr, /missing Closed IDs/);
+    assert.match(noIds.stderr, /missing Remaining IDs/);
+
+    // Outcome mismatch ("fix-cycle" on passing accepted round) & Verification skipped -> rejected
+    writeFileSync(art.attemptsPath, '# Review attempts\n', 'utf8');
+    seedRoundArtifacts(run, 0, { outcome: 'fix-cycle', verification: 'skipped (not needed)' });
+    const badSummary = call('complete', '0', sha, '--verification', art.verificationPath, '--ledger', art.ledgerPath);
+    assert.notEqual(badSummary.status, 0);
+    assert.match(badSummary.stderr, /Verification stage cannot be skipped/);
+    assert.match(badSummary.stderr, /Outcome "fix-cycle" disagrees/);
+
+    // Stale verification commit in reassess -> returns stale (exit 3)
+    writeFileSync(art.attemptsPath, `# Review attempts\n\n## Reassessment cycle 2\n- Pins: ${sha1}\n- Status: no-recurrence\n- Checked: cycle 1\n- Result: none recur\n`, 'utf8');
+    const staleReassess = call('reassess', '2', sha1, '--verification', art.verificationPath, '--ledger', art.ledgerPath);
+    assert.equal(staleReassess.status, 3);
+    assert.equal(JSON.parse(staleReassess.stdout).status, 'stale');
+  });
 });

@@ -836,8 +836,14 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
 
       const newHead = gitHead(context.workDir);
       assert.notEqual(newHead, context.entrySha, 'fixing F1 must create a new commit');
-      const subjects = gitLogSubjects(context.workDir, `${context.entrySha}..HEAD`);
-      assert.ok(subjects.some((s) => /\bF1\b/.test(s)), `fix commit message must reference F1, got ${JSON.stringify(subjects)}`);
+      const commitMessages = execFileSync('git', ['log', '--format=%B', `${context.entrySha}..HEAD`], {
+        cwd: context.workDir,
+        encoding: 'utf8',
+      });
+      assert.ok(
+        /\bF1\b/.test(commitMessages),
+        `fix commit message must reference F1, got ${JSON.stringify(gitLogSubjects(context.workDir, `${context.entrySha}..HEAD`))}`,
+      );
 
       // Verify F1 fix actually works!
       const fixedOut = execFileSync(

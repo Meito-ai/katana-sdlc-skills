@@ -1,0 +1,39 @@
+# Attempt budget and recovery
+
+Read when `history` or `cycle` is passed, or when a targeted check fails.
+
+## Budget
+
+Each defect class (shared violated rule and underlying cause) gets up to **three** internal correction
+attempts per outer fix cycle across the work item, counting the first attempt. When `history` and
+`cycle` are passed, run:
+
+```bash
+node <skill-dir>/scripts/address.mjs attempts --ledger <ledger> --history <history> --cycle <cycle> [--repo <repo>]
+```
+
+The script matches each open finding to recorded attempts by finding ID, reassessment link or shared
+rule/cause — even under a replacement ID or across owning repos — and returns `used`, `remaining`,
+`exhausted`, `previouslyExhausted`, `requiresMateriallyDifferent`, `scopeConflict` and
+`priorApproaches`. Never infer unused budget when `history` is unreadable or malformed; end
+`blocked: history is malformed`.
+
+## Retrying a failed attempt
+
+When `checks` fails on an uncommitted fix:
+
+1. Count the attempt and undo only edits introduced by that uncommitted attempt (staging and test
+   files included); preserve earlier commits, unrelated work and input files.
+2. Record the attempt (`cycle`, `attempt`, `class`, `ids`, `owners`, `approach`, `result: failed`,
+   `check`, `commit: none`, `evidence`) for the reply.
+3. If `remaining > 0`, try a materially different in-scope correction within this dispatch and rerun
+   `checks`. Never mark a finding `fixed` unless final targeted checks pass (or `checks` was omitted).
+
+## Exhaustion and scope conflict
+
+- **Exhausted (`used >= 3`)**: make no further edits to that class in this cycle. Escalate every open
+  ID of the class with all attempted approaches, failure evidence and recommended option. A correction
+  in a later cycle must explain a materially different approach.
+- **Scope conflict**: if no viable correction fits approved scope (`scopeConflict` or discovered
+  during a fix), make no out-of-scope edit, escalate the affected IDs, and report `scope-conflict`
+  with the conflicting rule/decision and evidence so the caller stops this run.

@@ -15,9 +15,14 @@ import { fileURLToPath } from 'node:url';
 
 export const LEDGER_MARKER = '<!-- katana:review-ledger:v1 -->';
 export const OUTCOMES = ['fixed', 'answered', 'escalated'];
+export const ATTEMPT_LIMIT = 3;
 // The ledger's own outcome line, which review-change computes and a stage routes on. This skill ships
 // without review-change, so the rule is repeated here; test/address-findings keeps the two equal.
 export const LEDGER_OUTCOMES = ['accepted', 'revision needed', 'decision needed'];
+const STOPWORDS = new Set([
+  'the', 'and', 'for', 'with', 'that', 'this', 'from', 'not', 'are', 'was', 'has', 'have',
+  'on', 'in', 'of', 'to', 'by', 'as', 'at', 'is', 'be', 'or', 'an', 'a', 'it', 'its', 'no',
+]);
 
 const LABELS = [
   ['axis', 'Axis'],
@@ -218,12 +223,329 @@ export function assertVerdictsUnchanged(before, after) {
   });
 }
 
+const normalizeClass = (value) => String(value ?? '').toLowerCase().replace(/[^a-z0-9._-]+/g, ' ').trim();
+const stemToken = (token) => {
+  const cleaned = token.replace(/^[._-]+|[._-]+$/g, '');
+  return cleaned.length >= 5 && cleaned.endsWith('s') && !cleaned.endsWith('ss') ? cleaned.slice(0, -1) : cleaned;
+};
+const classTokens = (value) => normalizeClass(value)
+  .split(/\s+/)
+  .map(stemToken)
+  .filter((t) => t.length >= 2 && !STOPWORDS.has(t));
+const extractFindingIds = (raw) => [...String(raw ?? '').matchAll(/\b(F\d+)\b/g)].map((m) => m[1]);
+
+function parseAttemptHistory(markdown) {
+  const lines = markdown.replaceAll('\r\n', '\n').split('\n');
+  const attempts = [];
+  const recurrences = [];
+  const scopeConflictClasses = new Set();
+  const scopeConflictIds = new Set();
+
+  let section = null;
+  let reassessCycle = null;
+  let reassessFields = null;
+  let currentAttempt = null;
+  let currentRecurrence = null;
+
+  const flushReassessHeader = () => {
+    if (reassessFields && (reassessFields.get('Status') ?? '').toLowerCase() === 'scope-conflict') {
+      const cls = reassessFields.get('Class');
+      if (cls) scopeConflictClasses.add(normalizeClass(cls));
+      for (const id of [...extractFindingIds(reassessFields.get('Prior')), ...extractFindingIds(reassessFields.get('Current'))]) {
+        scopeConflictIds.add(id);
+      }
+    }
+    reassessFields = null;
+  };
+
+  for (const line of lines) {
+    if (line.startsWith('## ')) {
+      flushReassessHeader();
+      currentAttempt = null;
+      currentRecurrence = null;
+      const heading = line.slice(3).trim();
+      if (heading === 'Attempts') {
+        section = 'attempts';
+        reassessCycle = null;
+      } else {
+        const rm = /^Reassessment cycle (\d+)$/.exec(heading);
+        if (rm) {
+          section = 'reassessment';
+          reassessCycle = Number(rm[1]);
+          reassessFields = new Map();
+        } else {
+          section = null;
+          reassessCycle = null;
+        }
+      }
+      continue;
+    }
+
+    if (section === 'attempts') {
+      if (line.startsWith('### ')) {
+        const h3 = /^### Cycle (\d+)\s*[·|-]\s*Attempt (\d+)\s*[·|-]\s*(.+)$/.exec(line.trim());
+        if (!h3) {
+          throw new Error(`malformed attempt heading: "${line.trim()}" (expected "### Cycle <1..3> · Attempt <1..3> · <Class>")`);
+        }
+        const cycle = Number(h3[1]);
+        const attempt = Number(h3[2]);
+        const className = h3[3].trim();
+        if (cycle < 1 || cycle > 3) throw new Error(`Cycle ${cycle} Attempt ${attempt}: cycle must be 1..3`);
+        if (attempt < 1 || attempt > ATTEMPT_LIMIT) {
+          throw new Error(`Cycle ${cycle} Attempt ${attempt} (${className}): attempt exceeds 1..${ATTEMPT_LIMIT} cap`);
+        }
+        currentAttempt = { cycle, attempt, className, normClass: normalizeClass(className), fields: new Map() };
+        attempts.push(currentAttempt);
+      } else if (currentAttempt) {
+        const f = /^- ([^:]+):(.*)$/.exec(line);
+        if (f) currentAttempt.fields.set(f[1].trim(), f[2].trim());
+      }
+    } else if (section === 'reassessment') {
+      if (line.startsWith('### ')) {
+        flushReassessHeader();
+        const h3 = /^### Recurrence\s*[·|-]\s*(.+)$/.exec(line.trim());
+        if (h3) {
+          currentRecurrence = {
+            cycle: reassessCycle,
+            className: h3[1].trim(),
+            normClass: normalizeClass(h3[1].trim()),
+            fields: new Map(),
+          };
+          recurrences.push(currentRecurrence);
+        } else {
+          currentRecurrence = null;
+        }
+      } else {
+        const f = /^- ([^:]+):(.*)$/.exec(line);
+        if (f) {
+          if (currentRecurrence) currentRecurrence.fields.set(f[1].trim(), f[2].trim());
+          else if (reassessFields) reassessFields.set(f[1].trim(), f[2].trim());
+        }
+      }
+    }
+  }
+  flushReassessHeader();
+
+  const seen = new Set();
+  const validResults = new Set(['passed', 'failed', 'escalated', 'scope-conflict']);
+  for (const a of attempts) {
+    const key = `${a.cycle}|${a.normClass}|${a.attempt}`;
+    if (seen.has(key)) throw new Error(`Cycle ${a.cycle} Attempt ${a.attempt} (${a.className}): duplicate attempt record`);
+    seen.add(key);
+    a.ids = extractFindingIds(a.fields.get('IDs'));
+    a.owners = (a.fields.get('Owners') ?? 'single').split(/[,\s]+/).map((s) => s.trim()).filter(Boolean);
+    a.approach = a.fields.get('Approach') ?? '';
+    a.result = (a.fields.get('Result') ?? '').toLowerCase();
+    a.check = a.fields.get('Check') ?? '';
+    a.commit = a.fields.get('Commit') ?? 'none';
+    a.evidence = a.fields.get('Evidence') ?? '';
+    if (a.ids.length === 0) throw new Error(`Cycle ${a.cycle} Attempt ${a.attempt} (${a.className}): missing IDs`);
+    if (!a.approach) throw new Error(`Cycle ${a.cycle} Attempt ${a.attempt} (${a.className}): missing Approach`);
+    if (!validResults.has(a.result)) {
+      throw new Error(`Cycle ${a.cycle} Attempt ${a.attempt} (${a.className}): invalid Result "${a.result}"`);
+    }
+    if (a.result === 'scope-conflict') {
+      scopeConflictClasses.add(a.normClass);
+      for (const id of a.ids) scopeConflictIds.add(id);
+    }
+  }
+  for (const r of recurrences) {
+    r.priorIds = extractFindingIds(r.fields.get('Prior'));
+    r.currentIds = extractFindingIds(r.fields.get('Current'));
+  }
+
+  return { attempts, recurrences, scopeConflictClasses, scopeConflictIds };
+}
+
+/**
+ * Recovers per-class and per-finding remaining attempts in `cycle` from `history` and `ledger`,
+ * including across replacement IDs and multiple repos sharing one work-item budget.
+ */
+export function attemptBudget(ledgerMarkdown, historyMarkdown, cycle, repo = null) {
+  if (!Number.isInteger(cycle) || cycle < 1 || cycle > 3) {
+    throw new Error(`--cycle must be 1, 2, or 3 (got ${cycle})`);
+  }
+  const blocks = parseBlocks(ledgerMarkdown);
+  const openMine = owned(blocks, repo).filter((b) => b.fields.get('Verdict') === 'open');
+  const { attempts, recurrences, scopeConflictClasses, scopeConflictIds } = parseAttemptHistory(historyMarkdown);
+
+  // Build known classes map: normClass -> display name (include scope-conflict classes too)
+  const knownClasses = new Map();
+  for (const a of attempts) if (!knownClasses.has(a.normClass)) knownClasses.set(a.normClass, a.className);
+  for (const r of recurrences) if (!knownClasses.has(r.normClass)) knownClasses.set(r.normClass, r.className);
+  for (const sc of scopeConflictClasses) if (!knownClasses.has(sc)) knownClasses.set(sc, sc);
+
+  /** Expands an ID transitively across all recurrence links (e.g. F1 -> F2 -> F3). */
+  const transitiveRecurrence = (seedId) => {
+    const linkedIds = new Set([seedId]);
+    const linkedClasses = new Set();
+    let canonical = null;
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const r of recurrences) {
+        const allIds = [...r.priorIds, ...r.currentIds];
+        const touches = allIds.some((id) => linkedIds.has(id)) || linkedClasses.has(r.normClass);
+        if (!touches) continue;
+        if (!canonical) canonical = r;
+        if (!linkedClasses.has(r.normClass)) {
+          linkedClasses.add(r.normClass);
+          changed = true;
+        }
+        for (const id of allIds) {
+          if (!linkedIds.has(id)) {
+            linkedIds.add(id);
+            changed = true;
+          }
+        }
+      }
+    }
+    return canonical ? { canonical, linkedIds, linkedClasses } : null;
+  };
+
+  const matchFindingClass = (block) => {
+    const id = block.id;
+    // 1. Transitive reassessment mapping (handles multi-hop replacement chains and cross-repo links)
+    const chain = transitiveRecurrence(id);
+    if (chain) {
+      const normClass = chain.canonical.normClass;
+      return {
+        normClass,
+        className: knownClasses.get(normClass) ?? chain.canonical.className,
+        linkedIds: chain.linkedIds,
+        linkedClasses: chain.linkedClasses,
+      };
+    }
+
+    // 2. Direct ID match in attempts
+    const direct = attempts.find((a) => a.ids.includes(id));
+    if (direct) {
+      return {
+        normClass: direct.normClass,
+        className: knownClasses.get(direct.normClass) ?? direct.className,
+        linkedIds: new Set([id]),
+        linkedClasses: new Set([direct.normClass]),
+      };
+    }
+
+    // 3. Normalized rule/cause token overlap (handles replacement IDs without reassessment)
+    const text = normalizeClass(`${block.fields.get('Evidence') ?? ''} ${block.fields.get('Summary') ?? ''}`);
+    const fTokens = new Set(classTokens(text));
+    let best = null;
+    for (const [normClass, className] of knownClasses.entries()) {
+      if (text.includes(normClass) && normClass.length >= 4) {
+        return { normClass, className, linkedIds: new Set([id]), linkedClasses: new Set([normClass]) };
+      }
+      const cTokens = classTokens(className);
+      if (cTokens.length === 0) continue;
+      const overlap = cTokens.filter((t) => fTokens.has(t)).length;
+      const ratio = overlap / cTokens.length;
+      const threshold = cTokens.length === 1 ? 1 : Math.max(2, Math.ceil(cTokens.length * 0.6));
+      if (overlap >= threshold && (!best || ratio > best.ratio || (ratio === best.ratio && overlap > best.overlap))) {
+        best = { normClass, className, ratio, overlap, linkedIds: new Set([id]), linkedClasses: new Set([normClass]) };
+      }
+    }
+    if (best) return best;
+
+    const freshName = block.fields.get('Summary') || id;
+    return { normClass: `unmatched:${id}`, className: freshName, linkedIds: new Set([id]), linkedClasses: new Set([`unmatched:${id}`]) };
+  };
+
+  const classGroups = new Map();
+  const findings = {};
+
+  for (const block of openMine) {
+    const matched = matchFindingClass(block);
+    const group = classGroups.get(matched.normClass) ?? {
+      class: matched.className,
+      normClass: matched.normClass,
+      ids: [],
+      linkedIds: new Set(),
+      linkedClasses: new Set([matched.normClass]),
+    };
+    group.ids.push(block.id);
+    for (const lid of matched.linkedIds) group.linkedIds.add(lid);
+    for (const lc of matched.linkedClasses) group.linkedClasses.add(lc);
+    classGroups.set(matched.normClass, group);
+  }
+
+  const classes = [];
+  for (const group of classGroups.values()) {
+    const relatedAttempts = attempts.filter(
+      (a) => group.linkedClasses.has(a.normClass) || a.ids.some((id) => group.linkedIds.has(id)),
+    );
+    const inCycle = relatedAttempts.filter((a) => a.cycle === cycle);
+    const used = inCycle.length;
+    const remaining = Math.max(0, ATTEMPT_LIMIT - used);
+    const exhausted = used >= ATTEMPT_LIMIT;
+
+    const priorCounts = new Map();
+    let previouslyExhausted = false;
+    for (const a of relatedAttempts.filter((item) => item.cycle < cycle)) {
+      const next = (priorCounts.get(a.cycle) ?? 0) + 1;
+      priorCounts.set(a.cycle, next);
+      if (next >= ATTEMPT_LIMIT || (a.attempt >= ATTEMPT_LIMIT && a.result === 'escalated')) {
+        previouslyExhausted = true;
+      }
+    }
+
+    const scopeConflict = [...group.linkedClasses].some((c) => scopeConflictClasses.has(c))
+      || [...group.linkedIds].some((id) => scopeConflictIds.has(id))
+      || relatedAttempts.some((a) => a.result === 'scope-conflict');
+
+    const hasFailedInCycle = inCycle.some((a) => a.result !== 'passed');
+    const owners = [...new Set(relatedAttempts.flatMap((a) => a.owners))];
+    const priorApproaches = relatedAttempts
+      .filter((a) => a.cycle <= cycle)
+      .map((a) => ({
+        cycle: a.cycle,
+        attempt: a.attempt,
+        owners: a.owners,
+        approach: a.approach,
+        result: a.result,
+        evidence: a.evidence,
+      }));
+
+    const summary = {
+      class: group.class,
+      ids: group.ids,
+      owners,
+      used,
+      limit: ATTEMPT_LIMIT,
+      remaining,
+      exhausted,
+      previouslyExhausted,
+      requiresMateriallyDifferent: hasFailedInCycle || previouslyExhausted,
+      scopeConflict,
+      priorApproaches,
+    };
+    classes.push(summary);
+    for (const id of group.ids) {
+      findings[id] = {
+        class: summary.class,
+        used: summary.used,
+        limit: summary.limit,
+        remaining: summary.remaining,
+        exhausted: summary.exhausted,
+        previouslyExhausted: summary.previouslyExhausted,
+        requiresMateriallyDifferent: summary.requiresMateriallyDifferent,
+        scopeConflict: summary.scopeConflict,
+        priorApproaches: summary.priorApproaches,
+      };
+    }
+  }
+
+  return { cycle, limit: ATTEMPT_LIMIT, classes, findings };
+}
+
 const USAGE = `Usage:
   address.mjs validate --ledger <ledger.md> [--repo <name> --checkout <path>]
       fail, naming the finding, unless the ledger parses; with --repo, also unless the checkout holds
       the revision each open finding of that repo was reviewed at
   address.mjs progress --ledger <ledger.md> --start <sha> [--repo <name> --checkout <path>]
       return the latest commit with a Finding trailer for each open ID in this repo and cycle
+  address.mjs attempts --ledger <ledger.md> --history <attempts.md> --cycle <n> [--repo <name>]
+      recover per-class consumed and remaining attempts (max 3) for open findings, across retries and replacement IDs
   address.mjs apply --ledger <ledger.md> --output <ledger.md> [--repo <name>] [--settled F2,F5] < updates.json
       read the updates as JSON on stdin; write the ledger with each update's Status and Reason set;
       fail unless every open finding (of --repo, on a ledger across repos) has one, and unless each
@@ -245,6 +567,16 @@ export async function main(argv) {
     if (!options.ledger || !options.start) throw new Error(USAGE);
     const markdown = await readFile(options.ledger, 'utf8');
     return JSON.stringify(committedProgress(markdown, options.repo, options.checkout ?? '.', options.start));
+  }
+  if (command === 'attempts') {
+    if (!options.ledger || !options.history || !options.cycle) throw new Error(USAGE);
+    if (!/^[123]$/.test(options.cycle)) throw new Error(`--cycle must be 1, 2, or 3 (got ${options.cycle})`);
+    const isInlineHistory = options.history.includes('\n') || /^\s*#/.test(options.history);
+    const [ledgerMarkdown, historyMarkdown] = await Promise.all([
+      readFile(options.ledger, 'utf8'),
+      isInlineHistory ? Promise.resolve(options.history) : readFile(options.history, 'utf8'),
+    ]);
+    return JSON.stringify(attemptBudget(ledgerMarkdown, historyMarkdown, Number(options.cycle), options.repo ?? null));
   }
   if (command === 'validate') {
     if (!options.ledger) throw new Error(USAGE);

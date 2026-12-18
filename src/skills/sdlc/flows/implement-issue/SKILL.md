@@ -42,32 +42,29 @@ skills, stop only at [the design gate](design-gate.md), asking per [interview.md
 ## 1. Read input
 
 - **Issue** (id/URL): **Fetch an item**, state title, read labels, state, comments, parent, blockers and **Epic PRD**.
-- **Epic**: follow [epics.md](epics.md).
+- **Epic**: [epics.md](epics.md).
 - **Free text**: change description.
 
-`Severity:` or the `bug` label marks a bug.
+`Severity:` or `bug` marks a bug.
 
 ## 2. Check ready
 
-Run `check-ready` with inline item, PRD, blockers (`<id>: <state>`), `label-map`, and `ignore-blockers`
-(approved stacking):
+Run `check-ready` with inline item, PRD, blockers (`<id>: <state>`), `label-map`, `ignore-blockers` (approved stacking):
 
-- `done`: `ready: issue` continues; `ready: epic-as-issue` -> [epics.md](epics.md); `ready: trivial` ->
-  [trivial.md](trivial.md).
+- `done`: `ready: issue` continues; `ready: epic-as-issue` -> [epics.md](epics.md); `ready: trivial` -> [trivial.md](trivial.md).
 - `blocked`: stop per [not-ready.md](not-ready.md).
 
 ## 3. Branch
 
-In a factory repo, revalidate repository scope per [repos/scope.md](repos/scope.md) before branching,
-settle design (step 5), build targets in worktrees per [repos/build.md](repos/build.md), and review, fix
-and open linked PRs per [repos/publish.md](repos/publish.md) instead of steps 8–9.
+In a factory repo, revalidate scope per [repos/scope.md](repos/scope.md) before branching, settle
+design (step 5), build targets per [repos/build.md](repos/build.md), and review, fix and open linked
+PRs per [repos/publish.md](repos/publish.md) instead of steps 8–9.
 
-One issue, one branch, one PR from `base` (default, stacked blocker or shared integration branch). If the
-current branch belongs to this issue (carries key or user confirms) with commits ahead of `base`, follow
-[resuming.md](resuming.md). Otherwise:
+One issue, one branch, one PR from `base`. If the current branch belongs to this issue with commits
+ahead of `base`, follow [resuming.md](resuming.md). Otherwise:
 
 - **Bare-clone** (`### Worktrees` in katana block or `git worktree list` line 1 ends `(bare)`): add
-  worktree from `base` via `bare-clone-workflow`, report its path, and stop to continue there.
+  worktree from `base` via `bare-clone-workflow`, report path and stop to continue there.
 - **Plain clone**: require clean tree (else stop naming dirty files), then `git switch -c <branch> <base>`
   from up-to-date `base`.
 
@@ -148,39 +145,41 @@ until one resumes from the pinned reports.
    [schedule](fix-rounds.md#schedule).
 3. Check report stamps against HEAD and parse the ledger with
    `node <review-change dir>/scripts/ledger.mjs parse --input <path>`. Record
-   [round measurements](fix-rounds.md#round-measurements) in `<run>/attempts.md`, run `node <skill-dir>/scripts/rounds.mjs complete <run> <n> <verified-sha>`,
+   [round measurements](fix-rounds.md#round-measurements) in `<run>/attempts.md`, run
+   `node <skill-dir>/scripts/rounds.mjs complete <run> <n> <verified-sha> --verification <run>/verification-<n>.md --ledger <run>/review-change-<n>.md --coverage <run>/coverage-<n>.md`
+   (adding `--prior-ledger <run>/review-change-<n-1>.md` for cycles 1–3; omitting `--ledger` only on
+   failure before review — any missing or inconsistent record withholds `round-<n>.complete`),
    then decide the route with `node <skill-dir>/scripts/rounds.mjs route <run> --verification <run>/verification-<n>.md --ledger <run>/review-change-<n>.md --coverage <run>/coverage-<n>.md`.
    Route `open-pr` publishes with its `draft`, `yes` on evidence gaps
    alone (`open-pr` names each); any failure, `fail` row or open blocker starts a
    [fix cycle](fix-rounds.md#fix-within-a-cycle) while budget remains, then stops before publishing per
-   [the terminal report](fix-rounds.md#before-cycle-three); if work stops before publication, leave the
+   [the terminal report](fix-rounds.md#reassessment-and-stop); if work stops before publication, leave the
    board state in place. If checks fail before
    review, use the [incomplete-round branch](fix-rounds.md#incomplete-round).
 
 ## 9. Open PR
 
-Run `open-pr` with the route's `draft`, `base`, `title` (issue title + **PR link** ref), final `ledger`,
-`verification`, `coverage` and `evidence` from [fix-rounds.md](fix-rounds.md), `output=<run>/open-pr.md`,
-`closing-reference` (**PR link**), `triage-line`, `design` (approved design if offline and
-`Decided:` trailers in `git log <base>..HEAD`), and `footer` (`Close <id> on merge` when needed).
-First recheck HEAD against the completed round. `## Evidence` names each eval scenario the build ran and its result.
+Run `open-pr` with route `draft`, `base`, `title` (issue title + **PR link** ref), final `ledger`,
+`verification`, `coverage` and `evidence` ([fix-rounds.md](fix-rounds.md)), `output=<run>/open-pr.md`,
+`closing-reference` (**PR link**), `triage-line`, `design` (offline approved design and `Decided:`
+trailers in `git log <base>..HEAD`) and `footer` (`Close <id> on merge` when needed). Recheck HEAD
+against the completed round first. `## Evidence` names each eval scenario the build ran and its result.
 
-- `done: <url>`: report the URL and evidence gaps at once; record it with
-  `node <repair-pr dir>/scripts/monitor.mjs published <run> --url <url>`. Re-read the item's live state and
+- `done: <url>`: report the URL and evidence gaps at once; record via
+  `node <repair-pr dir>/scripts/monitor.mjs published <run> --url <url>`. Re-read live state and
   pipe `{prs: [{url, state: "open", draft}], prSetComplete: true}` to
   `node <repair-pr dir>/scripts/execution.mjs decide <run> --milestone in-review --item <id> --states <States:> --live-state <state>`,
-  applying `move` as in step 6 only when open and non-draft (draft withholds review for `repair-pr`); step 10.
+  applying `move` (step 6) only when open and non-draft (draft withholds review for `repair-pr`); step 10.
 - `blocked: visual-pr on <url>: <reason>` or `refresh withheld on <url>: <reason>`: report URL and
-  reason, not a refreshed visual; record the URL; step 10 with that step unfinished.
-- Other `blocked`: report branch, base and `<run>/open-pr.md` when written; step 10.
+  reason, record URL, step 10 with that step unfinished.
+- Other `blocked`: report branch, base and `<run>/open-pr.md`; step 10.
 
 ## 10. Hand off
 
-Run `repair-pr` as its automatic handoff: issue context, this flow's argument as `input`, each PR in
-publication order with checkout, base, branch, verified head and evidence, and `verifiedTogether: true`.
-A partial publication keeps every known URL and names the unfinished
-step. With no URL, start no run: report the blocker (failed step, reason), remedy, branch and
-`/implement-issue <input>`.
+Run `repair-pr` as automatic handoff: issue context, flow argument as `input`, each PR in publication
+order with checkout, base, branch, verified head, evidence and `verifiedTogether: true`. Partial
+publication keeps every known URL and names the unfinished step. With no URL, start no run: report
+blocker, remedy, branch and `/implement-issue <input>`.
 
 ## Run folder
 
