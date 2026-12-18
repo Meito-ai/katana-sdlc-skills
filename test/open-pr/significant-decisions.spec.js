@@ -304,10 +304,173 @@ describe('MEI-335 AC7-AC9: significant decisions and formal model PR evidence', 
     assert.equal(renderCli.status, 0, renderCli.stderr);
     assert.match(renderCli.stdout, /^## Significant decisions$/m);
 
-    const valCli = spawnSync(process.execPath, [CLI, 'validate'], {
+    const valCli = spawnSync(process.execPath, [CLI, 'validate', '--checkout', dir, '--base', baseSha], {
       input: renderCli.stdout,
       encoding: 'utf8',
     });
     assert.equal(valCli.status, 0, valCli.stderr);
+  });
+
+  test('F3: recover supersedes earlier entries for the same decision or model and validators reject duplicates', (t) => {
+    const { dir, git, baseSha } = initTempRepo(t);
+    writeFileSync(join(dir, 'app.mjs'), 'export const v = 2;\n', 'utf8');
+    git('add', 'app.mjs');
+    git('commit', '-q', '-m', [
+      'feat: initial decision and model',
+      '',
+      'Significant-Decision: Separate decline and verification fields',
+      'Alternatives: combined status | separate fields',
+      'Trade-offs: initial schema trade-off',
+      'Evidence: test/v1.spec.js pass',
+      'Formal-Model: RepairBlockerVisibility (TLA+)',
+      'Rule: Active blockers stay visible',
+      'Failure: Overwrite hides verification failure',
+      'Verification-Gap: Hand tests miss interleavings',
+      'Model-Advantage: TLC explores reachable orderings',
+      'Assumptions: Single PR head',
+      'Bounds: 1 PR, 1 retry (400 states)',
+      'Results: pass — 0 violations across 400 states',
+      'Limitations: No API pagination',
+      'Remaining-Uncertainty: Serialization paths',
+      'Sequence-Tests: test/seq-v1.spec.js',
+    ].join('\n'));
+
+    writeFileSync(join(dir, 'app.mjs'), 'export const v = 3;\n', 'utf8');
+    git('add', 'app.mjs');
+    git('commit', '-q', '-m', [
+      'fix: refresh decision evidence and formal model bounds',
+      '',
+      'Significant-Decision: Separate decline and verification fields',
+      'Alternatives: combined status | separate fields',
+      'Trade-offs: updated schema trade-off after fix',
+      'Evidence: test/v2.spec.js pass',
+      'Formal-Model: RepairBlockerVisibility (TLA+)',
+      'Rule: Active blockers stay visible',
+      'Failure: Overwrite hides verification failure',
+      'Verification-Gap: Hand tests miss interleavings',
+      'Model-Advantage: TLC explores reachable orderings',
+      'Assumptions: Single PR head',
+      'Bounds: 1 PR, 2 retries (1,640 states)',
+      'Results: pass — 0 violations across 1,640 states',
+      'Limitations: No API pagination',
+      'Remaining-Uncertainty: Serialization paths',
+      'Sequence-Tests: test/seq-v2.spec.js',
+    ].join('\n'));
+    const sha2 = git('rev-parse', 'HEAD');
+
+    const recovered = recoverSignificantDecisions({ checkout: dir, base: baseSha });
+    assert.equal(recovered.ok, true);
+    assert.equal(recovered.decisions.length, 1);
+    assert.equal(recovered.decisions[0].commit, sha2);
+    assert.match(recovered.decisions[0].evidence, /test\/v2\.spec\.js/);
+    assert.equal(recovered.models.length, 1);
+    assert.equal(recovered.models[0].commit, sha2);
+    assert.match(recovered.models[0].results, /1,640 states/);
+
+    // Duplicate payload entries and duplicate PR subsections are rejected
+    const dupPayload = validateSignificantDecisions({
+      decisions: [VALID_CHOICE, { ...VALID_CHOICE }],
+      models: [COMPLETE_MODEL, { ...COMPLETE_MODEL }],
+      head: SHA_A,
+      validCommits: [SHA_A],
+    });
+    assert.equal(dupPayload.ok, false);
+    assert.match(dupPayload.errors.join(' '), /duplicate significant decision/i);
+    assert.match(dupPayload.errors.join(' '), /duplicate formal model/i);
+
+    const single = renderSignificantDecisions({ decisions: [], models: [COMPLETE_MODEL] });
+    const dupModelBody = `${single}\n${single.replace(/^## Significant decisions\n+/m, '')}`;
+    const dupPrCheck = validatePrSignificantDecisions(dupModelBody, { head: SHA_A, validCommits: [SHA_A] });
+    assert.equal(dupPrCheck.ok, false);
+    assert.match(dupPrCheck.errors.join(' '), /duplicate subsection/i);
+  });
+
+  test('F4 & F18: recover enforces --base and checks explicit/embedded pins; CLI render/upsert/validate reject stale or unverified pins', (t) => {
+    const { dir, git, baseSha } = initTempRepo(t);
+    writeFileSync(join(dir, 'app.mjs'), 'export const v = 2;\n', 'utf8');
+    git('add', 'app.mjs');
+    git('commit', '-q', '-m', [
+      'feat: add decision',
+      '',
+      'Significant-Decision: Separate blockers',
+      'Alternatives: single | separate',
+      'Trade-offs: clarity vs width',
+      'Evidence: test/a.spec.js pass',
+    ].join('\n'));
+    const commitSha = git('rev-parse', 'HEAD');
+
+    // F18: recover without --base throws / exits non-zero
+    assert.throws(() => recoverSignificantDecisions({ checkout: dir }), /--base/);
+    const noBaseCli = spawnSync(process.execPath, [CLI, 'recover', '--checkout', dir], { encoding: 'utf8' });
+    assert.notEqual(noBaseCli.status, 0);
+    assert.match(noBaseCli.stderr, /--base/);
+
+    // F4: omitted commit pin fails even without head/validCommits
+    const omittedPin = validateSignificantDecisions({
+      decisions: [{ ...VALID_CHOICE, commit: '' }],
+      models: [],
+    });
+    assert.equal(omittedPin.ok, false);
+    assert.match(omittedPin.errors.join(' '), /missing commit pin/i);
+
+    // F4: CLI render/upsert/validate reject stale 40-char SHA or omitted verification context
+    const stalePayload = JSON.stringify({ decisions: [{ ...VALID_CHOICE, commit: SHA_STALE }], models: [] });
+    const renderNoCtx = spawnSync(process.execPath, [CLI, 'render'], { input: stalePayload, encoding: 'utf8' });
+    assert.notEqual(renderNoCtx.status, 0);
+    assert.match(renderNoCtx.stderr, /--base|--head|commit verification/i);
+
+    const renderStale = spawnSync(process.execPath, [CLI, 'render', '--checkout', dir, '--base', baseSha], {
+      input: stalePayload,
+      encoding: 'utf8',
+    });
+    assert.notEqual(renderStale.status, 0);
+    assert.match(renderStale.stderr, /stale commit pin/i);
+
+    const bodyPath = join(dir, 'pr.md');
+    writeFileSync(bodyPath, 'Closes MEI-335\n\n## Evidence\n- ok\n', 'utf8');
+    const upsertStale = spawnSync(process.execPath, [CLI, 'upsert', '--body', bodyPath, '--checkout', dir, '--base', baseSha], {
+      input: stalePayload,
+      encoding: 'utf8',
+    });
+    assert.notEqual(upsertStale.status, 0);
+    assert.match(upsertStale.stderr, /stale commit pin/i);
+
+    const staleRendered = renderSignificantDecisions({ decisions: [{ ...VALID_CHOICE, commit: SHA_STALE }], models: [] });
+    const valNoCtx = spawnSync(process.execPath, [CLI, 'validate'], { input: staleRendered, encoding: 'utf8' });
+    assert.notEqual(valNoCtx.status, 0);
+    const valStale = spawnSync(process.execPath, [CLI, 'validate', '--checkout', dir, '--base', baseSha], {
+      input: staleRendered,
+      encoding: 'utf8',
+    });
+    assert.notEqual(valStale.status, 0);
+    assert.match(valStale.stderr, /stale commit pin/i);
+
+    // Valid commit passes render and validate with --base
+    const freshPayload = JSON.stringify({ decisions: [{ ...VALID_CHOICE, commit: commitSha }], models: [] });
+    const renderOk = spawnSync(process.execPath, [CLI, 'render', '--checkout', dir, '--base', baseSha], {
+      input: freshPayload,
+      encoding: 'utf8',
+    });
+    assert.equal(renderOk.status, 0, renderOk.stderr);
+    const valOk = spawnSync(process.execPath, [CLI, 'validate', '--checkout', dir, '--base', baseSha], {
+      input: renderOk.stdout,
+      encoding: 'utf8',
+    });
+    assert.equal(valOk.status, 0, valOk.stderr);
+
+    // F4: recover rejects explicit stale Commit: trailer or embedded stale commit SHA in Results
+    writeFileSync(join(dir, 'app.mjs'), 'export const v = 3;\n', 'utf8');
+    git('add', 'app.mjs');
+    git('commit', '-q', '-m', [
+      'fix: stale embedded pin',
+      '',
+      'Significant-Decision: Stale pin decision',
+      'Alternatives: a | b',
+      'Trade-offs: x vs y',
+      `Evidence: verified at commit ${SHA_STALE}`,
+    ].join('\n'));
+    const staleRecover = recoverSignificantDecisions({ checkout: dir, base: baseSha });
+    assert.equal(staleRecover.ok, false);
+    assert.match(staleRecover.errors.join(' '), /stale commit pin/i);
   });
 });

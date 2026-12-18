@@ -700,16 +700,16 @@ dependencies:
     .agents/skills/open-pr/SKILL.md: sha256:c72c99b3469e3668af5c5b37fbe8b8818243f04d53cf559664a9215e54300154
     .agents/skills/open-pr/scripts/evidence-risk.mjs: sha256:8ee0e82df6e53b489ce854fc78e918dd6a86b7219cfb9e644c55a5c827cf799b
     .agents/skills/open-pr/scripts/guard.mjs: sha256:dc6acf51fc566e5a1575e9eb03ae96ec9d3d559924709795bddf65fa835d5369
-    .agents/skills/open-pr/scripts/significant-decisions.mjs: sha256:8194a479a223a0056a8f1f5b8abee942bd35830085ab53337c8f9d41f526d1a5
+    .agents/skills/open-pr/scripts/significant-decisions.mjs: sha256:c746587533d8608325d42376d89118a5804ceca792bbd899a17365650438f153
     .agents/skills/open-pr/significant-decisions.md: sha256:2515dc7b9d85ccebc5fd3b2d07960aafd652436a2b17b0c11c600d8fd21f0bca
     .claude/skills/open-pr/SKILL.md: sha256:c72c99b3469e3668af5c5b37fbe8b8818243f04d53cf559664a9215e54300154
     .claude/skills/open-pr/scripts/evidence-risk.mjs: sha256:8ee0e82df6e53b489ce854fc78e918dd6a86b7219cfb9e644c55a5c827cf799b
     .claude/skills/open-pr/scripts/guard.mjs: sha256:dc6acf51fc566e5a1575e9eb03ae96ec9d3d559924709795bddf65fa835d5369
-    .claude/skills/open-pr/scripts/significant-decisions.mjs: sha256:8194a479a223a0056a8f1f5b8abee942bd35830085ab53337c8f9d41f526d1a5
+    .claude/skills/open-pr/scripts/significant-decisions.mjs: sha256:c746587533d8608325d42376d89118a5804ceca792bbd899a17365650438f153
     .claude/skills/open-pr/significant-decisions.md: sha256:2515dc7b9d85ccebc5fd3b2d07960aafd652436a2b17b0c11c600d8fd21f0bca
   source: local
   local_path: ./src/skills/sdlc/atomic/open-pr
-  content_hash: sha256:72e83d906af7442329be6648d5e3fc9efc216b781e7392eaf97e44d6bd1f5ad5
+  content_hash: sha256:3aa0f9ce865a9ad9c4b5c0677b70d65ffaec90cd1a42943a9d75d34122705ad9
   is_dev: true
 - repo_url: _local/outcome-framing
   name: outcome-framing
@@ -3351,7 +3351,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/open-pr
   active_owner: ./src/skills/sdlc/atomic/open-pr
-  content_hash: sha256:8194a479a223a0056a8f1f5b8abee942bd35830085ab53337c8f9d41f526d1a5
+  content_hash: sha256:c746587533d8608325d42376d89118a5804ceca792bbd899a17365650438f153
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/open-pr/significant-decisions.md
@@ -6231,7 +6231,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/open-pr
   active_owner: ./src/skills/sdlc/atomic/open-pr
-  content_hash: sha256:8194a479a223a0056a8f1f5b8abee942bd35830085ab53337c8f9d41f526d1a5
+  content_hash: sha256:c746587533d8608325d42376d89118a5804ceca792bbd899a17365650438f153
 - kind: project-relative
   target: claude
   value: .claude/skills/open-pr/significant-decisions.md
