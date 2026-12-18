@@ -191,6 +191,15 @@ describe('MEI-336: state-rules.mjs check', () => {
     ]))]);
     assert.equal(blocked.code, 0, `a budget block never withholds the handoff: ${JSON.stringify(blocked.out)}`);
     assert.equal(blocked.out.rules[0].status, 'current');
+    // Criteria carry their requirement tags (`AC2 (R4)`), in the report and in the rule's Source alike.
+    const tagged = writeReport(evidenceReport(first, ['| AC2 (R4) | gap | budget block: estimated $3.60 exceeds the $2.50 ceiling |']));
+    for (const source of ['AC2', 'AC2 (R4)', 'R4']) {
+      const run = check(dir, summary(first, rule('S1', { Run: 'e2e', Source: source, Test: '`eval/orders.scenario.js` › `orders/restart-keeps-problems`' })), first, ['--checks', tagged]);
+      assert.equal(run.code, 0, `${source}: ${JSON.stringify(run.out)}`);
+    }
+    // A design note that mentions a criterion is not that criterion.
+    const prose = check(dir, summary(first, rule('S1', { Run: 'e2e', Source: 'design: AC2-era retries', Test: '`eval/orders.scenario.js` › `orders/restart-keeps-problems`' })), first, ['--checks', tagged]);
+    assert.equal(prose.code, 3, JSON.stringify(prose.out));
     const failed = check(dir, summary(first, E2E), first, ['--checks', writeReport(evidenceReport(first, [
       '| AC2 | fail | orders/restart-keeps-problems: hold lost after restart |',
       '| AC3 | gap | budget block: estimated $3.60 exceeds the $2.50 ceiling |',

@@ -111,12 +111,20 @@ function evidenceOf(report) {
  * obstacle). A gap stays in the report, which the route reads. No such row, as with `Evidence: off`,
  * makes the rule invalid.
  */
+/** The criterion and requirement IDs a `Source` value or a criterion cell names (`AC2 (R4)` → AC2, R4); prose sources name none. */
+function criterionIds(text) {
+  return text.split(/[,;](?![^(]*\))/).map((item) => item.trim())
+    .filter((item) => /^(?:AC|R|F)\d+\b/i.test(item))
+    .flatMap((item) => item.match(/\b(?:AC|R|F)\d+\b/gi) ?? [])
+    .map((id) => id.toUpperCase());
+}
+
 function e2eFailure(evidence, scenario, criteria) {
   const rows = evidence.rows.filter(({ where }) => names(where, scenario));
   const failed = rows.find(({ result }) => result === 'fail');
   if (failed) return `${scenario} fails in the checks report: ${failed.where}`;
   if (rows.some(({ result }) => ['evidence', 'pass', 'gap'].includes(result))) return null;
-  if (evidence.rows.some(({ criterion, result }) => result === 'gap' && criteria.includes(criterion))) return null;
+  if (evidence.rows.some(({ criterion, result }) => result === 'gap' && criterionIds(criterion).some((id) => criteria.includes(id)))) return null;
   return `no row in the checks report names ${scenario}: ${evidence.off ? 'the report has Evidence: off; ' : ''}`
     + "the build's E2E run must execute it, or move the sequence test into the suite and drop Run: e2e";
 }
@@ -204,7 +212,7 @@ export function checkStateRules({ summary, commit, checkout = '.', checks = null
     if (!['checks', 'e2e'].includes(run)) invalid.push('Run must be checks or e2e');
     if (run === 'e2e' && repo !== null) invalid.push(`Run: e2e is not allowed across repos: put the sequence test in ${repo}'s own suite`);
     else if (run === 'e2e' && ref && evidence) {
-      const criteria = (fields.Source ?? '').match(/[A-Za-z]+\d+/g) ?? [];
+      const criteria = criterionIds(fields.Source ?? '');
       const failure = e2eFailure(evidence, ref[2], criteria);
       if (failure) invalid.push(failure);
     }
