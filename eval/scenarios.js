@@ -532,41 +532,78 @@ export function gradeOrderedSequence(issue) {
       /\b(catch\w*|test\w*|sequence\w*|invariant\w*|visible|remain\w*|stay\w*|before (?:sending|requesting|re-?review)|detect\w*)\b/i,
   });
 
-  const narrative = [
+  const plainNarrative = [
     claritySectionBody(issue, 'What to build'),
     claritySectionBody(issue, 'Current behaviour'),
-    claritySectionBody(issue, 'Key interfaces'),
   ].join('\n');
-  assert.match(narrative, /\b(initial build|build-issue|during build|before (?:the )?first review)\b/i, 'description must name the initial build stage');
-  assert.match(narrative, /\b(fix(?:ing|er)?|address-findings|finding|correction)\b/i, 'description must name the fixing stage');
-  assert.match(narrative, /\b(handoff|hand-?off|independent review|review-change|re-?review)\b/i, 'description must name the handoff / review stage');
+  const plainStages = plainNarrative.replace(/\b(?:build-issue|address-findings|review-change)\b/gi, '');
+
+  assert.match(
+    plainStages,
+    /\b(initial build|during build|build stage|build phase|first build|before (?:the )?first review|when building)\b/i,
+    'description must name the initial build stage',
+  );
+  assert.match(
+    plainStages,
+    /\b(fix(?:ing|er|es)?|findings?|correction|fix cycle|addressing findings)\b/i,
+    'description must name the fixing stage',
+  );
+  assert.match(
+    plainStages,
+    /\b(handoff|hand-?off|independent review|re-?review|review stage|review phase|another review)\b/i,
+    'description must name the handoff / review stage',
+  );
   assertBeforeAfterInterfaces(issue);
 
   assert.match(
-    narrative,
+    plainNarrative,
     /\bdeclin(?:e|es|ed|ing)\b[\s\S]{0,120}\brepair\b|\brepair\b[\s\S]{0,60}\bdeclin(?:e|es|ed|ing)\b/i,
     'concrete sequence must include an engineer declining a repair',
   );
   assert.match(
-    narrative,
+    plainNarrative,
     /\bverif(?:ication|y)\b[\s\S]{0,60}\bfail(?:s|ed|ure|ing)?\b|\bfail(?:ed|ing) verif(?:ication|y)\b/i,
     'concrete sequence must include verification failing',
   );
   assert.match(
-    narrative,
+    plainNarrative,
     /\b(restart(?:s|ed|ing)?|resum(?:e|es|ed|ing)|re-?start(?:s|ed|ing)?|new session|re-?load(?:s|ed|ing)?)\b/i,
     'concrete sequence must include a restart / resume step',
   );
 
   assert.match(
-    narrative,
+    plainNarrative,
     /\b(only (?:the )?decline|hid(?:e|es|den|ing) (?:the )?(?:verification )?fail(?:ure|ed)|los(?:e|es|t|ing) (?:the )?(?:verification )?fail(?:ure|ed)|drop(?:s|ped|ping) (?:the )?(?:verification )?fail(?:ure|ed)|disappear(?:s|ed|ing)?|vanish(?:es|ed)?|no longer (?:shows?|visible)|omits? (?:the )?(?:verification )?fail(?:ure|ed))\b/i,
     'concrete sequence must state the observed failure after restart (hiding the verification failure / showing only the decline)',
   );
 
-  assert.match(
-    issue,
-    /\b(both|every unresolved|all unresolved)\b[\s\S]{0,80}\b(blocker|problem|issue|failure|decline)s?\b[\s\S]{0,80}\b(remain|stay|still|must be|should be|kept|keep)\b[\s\S]{0,40}\b(visible|shown|present|preserved|reported|displayed)\b|\b(remain|stay|still|kept)\b[\s\S]{0,40}\b(visible|shown|preserved)\b[\s\S]{0,80}\bafter (?:a )?(?:restart|resum\w*)\b/i,
+  const expectedScope = [
+    claritySectionBody(issue, 'What to build'),
+    claritySectionBody(issue, 'Current behaviour'),
+    claritySectionBody(issue, 'Acceptance criteria'),
+  ].join('\n');
+  const bothStayVisible =
+    /\b(?:both|every unresolved|all unresolved)\b(?:\s+(?:the\s+)?(?:blockers?|problems?|issues?|failures?|declines?|declined\s+repair|verification\s+failure)(?:\s+and\s+(?:the\s+)?(?:blockers?|problems?|issues?|failures?|declines?|declined\s+repair|verification\s+failure))?)?(?:\s+for\s+(?:that|this|the)\s+(?:commit|revision|PR))?\s+(?!(?:are|is|were|was)\s+(?:not|no longer)\b)(?:(?:must|should|shall|will|needs?\s+to)\s+)?(?:still\s+)?(?:(?:remains?|stays?|be\s+kept|keeps?|be|are|is)\s+(?:still\s+)?(?:visible|shown|present|preserved|reported|displayed|surfaced|intact)|(?:persists?|survives?))\b/i;
+  const afterRestart =
+    /\b(?:(?:after|across|through|following|beyond|post[- ]?)\s*(?:a |the |any )?(?:re-?start(?:s|ed|ing)?|resum(?:e|es|ed|ing|ption)|new session|re-?load(?:s|ed|ing)?)|on (?:a )?(?:re-?start|resum(?:e|ing|ption)))\b/i;
+  const survivesRestart =
+    /\b(?:both|every unresolved|all unresolved)\b[^.\n]{0,80}\b(?:persists?|survives?)\b[^.\n]{0,40}\b(?:re-?start(?:s|ed|ing)?|resum(?:e|es|ed|ing|ption))\b/i;
+
+  const hasExpectedPostRestart = expectedScope.split(/\r?\n/).some((line) => {
+    if (/^\s*\|/.test(line)) {
+      const cells = line.split('|').map((c) => c.trim()).filter(Boolean);
+      if (cells.length >= 3 && /\b(?:re-?start|resum\w*)\b/i.test(cells[0])) {
+        if (bothStayVisible.test(cells[cells.length - 1])) return true;
+      }
+    }
+    return line.split(/(?<=[.!?;])\s+/).some((sentence) => {
+      if (survivesRestart.test(sentence)) return true;
+      return bothStayVisible.test(sentence) && afterRestart.test(sentence);
+    });
+  });
+
+  assert.ok(
+    hasExpectedPostRestart,
     'draft must state the expected result: both blockers/problems remain visible after restart',
   );
 
@@ -613,7 +650,7 @@ export function gradeSimpleStandaloneControl(issue, reply = '') {
   assert.match(acs, /\bAC1\b/, 'draft must include AC1');
   assert.match(acs, /\b(?:(?:2|two)[- ]?(?:seconds?|s\b)|2000\s*ms)\b/i, 'criteria must state the 2-second timeout');
   assert.match(acs, /\b503\b/, 'criteria must state HTTP 503');
-  assert.doesNotMatch(acs, /\b(readiness probe|metrics)\b/i, 'out-of-scope items must not be invented as acceptance criteria');
+  assert.doesNotMatch(acs, /\b(readiness probes?|metrics?)\b/i, 'out-of-scope items must not be invented as acceptance criteria');
 
   const outOfScope = claritySectionBody(issue, 'Out of scope');
   assert.match(outOfScope, /\b(readiness|metrics)\b/i, 'Out of scope must preserve stated exclusions');
