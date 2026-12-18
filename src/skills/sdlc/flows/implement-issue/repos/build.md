@@ -8,27 +8,28 @@ Fetch each target (`git -C <Path> fetch`) so its default branch is current. Writ
 and `workspace` to a temporary directory outside every repo (`mktemp -d`) and run `node <skill-dir>/scripts/targets.mjs prepare --workspace <tmp>/workspace.md --scope <tmp>/issue.md --branch <branch>`,
 adding `--base <repo>=<ref>` for a target stacked on a blocker branch in that repo. Remove the directory.
 
-- Exit 1 prints `blocked`. A `scope differs` result lists `differences`: revise the issue per scope.md
-  and rerun. Any other result stops the run with `blocked: <that text>`: an unavailable target, or `no
-  implementation target` when the item changes no linked repo. The home checkout never stands in for a
-  target.
-- Exit 0 prints each target's `worktree`, `base`, `baseSha` and `branch`: keep them as `targets`. A
-  bare-clone target's worktree sits in its container; a plain clone's sits beside it, in
-  `<Path>.worktrees/<branch>`, and the clone itself keeps its branch. When a container holds a
-  `.code-workspace` file and `bare-clone-workflow` is installed, register each new worktree there per
-  that skill.
+- Exit 1 prints `blocked`. On `scope differs`, revise per scope.md and rerun. Other errors stop with
+  `blocked: <that text>` (unavailable target, or `no implementation target`; home never stands in for a target).
+- Exit 0 prints each target's `worktree`, `base`, `baseSha` and `branch` (`targets`). Bare-clone
+  worktrees sit in the container; plain-clone ones in `<Path>.worktrees/<branch>`. Register new
+  worktrees in any container `.code-workspace` via `bare-clone-workflow` when installed.
 
 On resume rerun the script; it reuses prepared worktrees.
 
 ## 2. Commands per target
 
-Take each target's `checks` (lint, typecheck, build, test and single-test) and `mutation` from its
-`Commands:` in `workspace`. Infer missing kinds from CI and manifests per [repo-facts.md](../repo-facts.md), confirm with the Engineer, and keep them in context. Confirm again on resume; neither repo records them.
+Take each target's `checks` (lint, typecheck, build, test, single-test) and `mutation` from `workspace`
+`Commands:`. Infer missing kinds per [repo-facts.md](../repo-facts.md), confirm with the Engineer
+(including on resume), and keep in context.
 
 ## 3. Build each target
 
-Immediately before the first build, run [SKILL.md](../SKILL.md#6-build)'s `in-progress` execution move once for the issue. A target whose change uses another target's new interface (per approved interfaces and coupling) builds after that one; independent targets may build in parallel sub-agents.
-For each, run `build-issue` with `checkout=<worktree>`, `repo=<name>`, its `checks`, `standards` (header's `Standards` + repo's `Instructions`/`Standards`), `adrs` (header's + repo's), `adr-conventions` when kept, `approved-adrs` assigned to that repo, `issue`, `prd`, `design`, `base=<baseSha>`, `decisions`, `output=<run>/<repo>/build-0.md`, and no `knowledge-base` or `verification-map`; report home-owned approved ADRs to the Engineer. Route `decision needed` via step 6. Targets without commits join unchanged repos.
+Before the first build, run [SKILL.md](../SKILL.md#6-build)'s `in-progress` move once. Build
+dependent targets after the interface they use; independent targets may build in parallel.
+For each, run `build-issue` with `checkout=<worktree>`, `repo=<name>`, `checks`, `standards`
+(shared + repo), `adrs` (shared + repo), `adr-conventions`, `approved-adrs`, `issue`, `prd`, `design`,
+`base=<baseSha>`, `decisions`, `output=<run>/<repo>/build-0.md`, no `knowledge-base` or `verification-map`;
+report home-owned approved ADRs. Route `decision needed` via step 6. Targets without commits stay unchanged.
 
 ## 4. Check each target
 

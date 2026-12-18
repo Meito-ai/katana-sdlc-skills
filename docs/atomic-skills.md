@@ -184,7 +184,7 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Dependency** · Needs `draft-design` for design work.
 
 ## [`triage-tech-design`](../src/skills/sdlc/atomic/triage-tech-design)
-<!-- stamp: 6d5346f0ebb4 -->
+<!-- stamp: 99fcb404aff5 -->
 
 - **Inputs** · Supply **`item`** with proposed requirements or an existing issue or epic.
   Add `level` (default `issue`), `prd`, `area-notes`, `adrs` paths, `adr-conventions`,
@@ -196,8 +196,11 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   Each significant decision names the significance rubric line it meets (never an artifact-lifecycle
   row name). The default rubric covers a new pattern, library or module boundary, a
   reversed ADR, several defensible alternatives, lasting or hard-to-reverse consequences, effects
-  on several teams or modules, a contested trade-off, a constraining commitment and coupling
-  into a volatile area. Conventions in `adr-conventions` replace it when they define significance.
+  on several teams or modules, a contested trade-off, a constraining commitment, coupling
+  into a volatile area and `state interaction` (unsettled ordering, interruption, retries or
+  concurrent changes affecting correctness; settled transitions stay routine). Conventions in
+  `adr-conventions` replace it when they define significance, while still naming affected operations
+  and interaction risk even when they classify a choice as routine.
   The `needs-tech-design` label always adds `requested`. Each routine choice names its reason
   (`existing pattern`, `accepted ADR` or `local and reversible`) and the concrete symbol, route or
   file it follows. Route `significant` to an
@@ -266,20 +269,24 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   (carrying session-only granularity `fine`, `balanced` (default) or `coarse`, an optional positive
   whole-number maximum for new slices or `none`, and merge/split/coverage edits). Without a PRD the
   skill derives provisional requirements from the card.
-- **Output** · **`output`** opens with a `Sizing:` header and lists new slices, blocking edges and
+- **Output** · **`output`** opens with a `Sizing:` header and lists new slices (splitting
+  independent behaviours with separate lifecycles and rules while keeping interacting operations
+  together to assess ordering, retries and recovery), blocking edges, `Estimated ACs` (flagging 11
+  or more with behaviours, one-session verifiability, keep-together vs specific split showing which
+  criteria move and why; no warning at 10 or fewer; advisory only) and
   coverage including unchanged existing children (existing children never count against the max-new
-  cap). When a requested maximum cannot be met without losing requirement coverage, one-session
-  verifiability or unchanged existing children, it proposes the smallest feasible breakdown and marks
-  `cap-infeasible` with the reason. Uncovered requirements stay visible for the caller even on
-  `done: <output>`. When the PRD or area notes carry `## Repository scope`, each slice names its
-  `**Repos**` with their roles, and a scope repo no slice touches is listed like an uncovered
-  requirement.
+  cap). When a requested maximum cannot be met on an initial or revised breakdown without losing
+  requirement coverage, one-session verifiability or unchanged existing children, it proposes the
+  smallest feasible breakdown and marks `cap-infeasible` with the reason. Uncovered requirements stay
+  visible for the caller even on `done: <output>`. When the PRD or area notes carry `## Repository scope`,
+  each slice names its `**Repos**` with their roles, and a scope repo no slice touches is listed like
+  an uncovered requirement.
 - **Blocked** · `missing <input>`, `decisions is malformed`, `invalid sizing in decisions (<detail>)`,
   or `output overwrites <input>`.
 - **Credit** · Adapted from `to-tickets` in `mattpocock/skills` (MIT).
 
 ## [`build-issue`](../src/skills/sdlc/atomic/build-issue)
-<!-- stamp: e575e0c9fb7e -->
+<!-- stamp: ca3c67ef9c32 -->
 
 - **Inputs** · Supply the approved **`issue`** and **`checks`** (required lint, typecheck, build and test commands, plus
   the single-file test command for development). Add `prd`, `design`, accepted `adrs` paths and `decisions`. An
@@ -299,9 +306,12 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   file as `<repo>:<path>` and lists the features they touch, and the run updates the map against all
   the diffs at once in one map-only commit, or commits nothing when no feature needs updating.
 - **Output** · The build report stamps the full clean HEAD SHA, `Repo:` when given and `Worktree:`, and records commands, exit codes, criteria,
-  commits and routine choices. Each is recorded with its prior art as a `Decided:` commit trailer, so a rerun
+  commits, routine choices and **Significant decisions**. Each routine choice is recorded with its prior art as a `Decided:` commit trailer (still naming affected operations and interaction risk when `adr-conventions` classify an order-sensitive choice as routine), so a rerun
   reports earlier ones too. An `(implementer)` answer in `decisions` is recorded the same way, as
-  `Decided: <question> -> <answer> (implementer)`, on an empty commit when it changes no code. Returns inline with `done` or writes the report instead
+  `Decided: <question> -> <answer> (implementer)`, on an empty commit when it changes no code, along
+  with structured alternatives, trade-offs, evidence and any optional focused formal model (permitted
+  only with a named rule at risk, verification gap and added coverage; skipped when ordinary checks
+  suffice; keeping executable sequence tests either way). Returns inline with `done` or writes the report instead
   with `done: <output>` when given `output`. Code and tests, ADRs, documentation and the
   verification pack go into separate commits, the pack's before the final checks, and the report's
   Docs line lists each pack file.
@@ -558,7 +568,14 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   approach while attempts remain; a finding is marked `fixed` only after final targeted checks pass.
   The skill updates only status and reason, leaving verdict and round to the reviewer. It decides an
   unsettled choice by the nearest settled rule and records `F<n>: <question> -> <choice>, per <rule> (implementer)`
-  in the reason, which the ledger script accepts as settled. A class that exhausts its 3-attempt
+  in the reason, which the ledger script accepts as settled. When a fix resolves a significant
+  in-scope choice, its commit also records `Significant-Decision:`, `Alternatives:`, `Trade-offs:`
+  and `Evidence:` trailers alongside `Decided:`. A focused formal model may be added only with a
+  named rule at risk, a stated verification gap and added coverage (skipping the model when ordinary
+  checks suffice while keeping executable sequence tests in either case), recording `Formal-Model:`,
+  `Rule:`, `Failure:`, `Verification-Gap:`, `Model-Advantage:`, `Assumptions:`, `Bounds:`,
+  `Results:`, `Limitations:`, `Remaining-Uncertainty:` and `Sequence-Tests:` in the commit message
+  and finding reason. A class that exhausts its 3-attempt
   budget or hits an approved-scope conflict (`scope-conflict`) is escalated with its evidence. The
   reply includes per-class attempt records and any `scope-conflict`, and ends `done: <output>` even
   for escalations.
@@ -570,11 +587,16 @@ and decides whether to continue. Each heading links to the shipped skill for fil
 - **Dependency** · Needs `review-change` for the ledger format.
 
 ## [`open-pr`](../src/skills/sdlc/atomic/open-pr)
-<!-- stamp: 50087aef1cad -->
+<!-- stamp: 7f552313d06d -->
 
 - **Inputs** · Pass **`base`**, **`title`**, the last review **`ledger`** file and the final
   **`verification`** report file. Add `closing-reference`, a design or trivial-change
-  `triage-line`, any `design` the issue doesn't hold (approved, or decided in the build), `footer`,
+  `triage-line`, any `design` the issue doesn't hold (approved, or decided in the build),
+  `significant-decisions` (significant choices and any focused formal model validated on stdin before
+  writing `output` and rendered under `## Significant decisions` via
+  `scripts/significant-decisions.mjs`, recovered from commits and `ledger` when omitted, omitted
+  completely when none exist, and updated in place on refresh without duplicating; stale/missing pins
+  or missing fields end `blocked: malformed significant decisions` without rerunning checks), `footer`,
   the verification `evidence` directory and the cross-repo `coverage` report stamped with the
   same SHA as `verification`. `draft` defaults to `no`, which opens a new PR ready for review. Set
   it to `yes` to request a draft. Evidence gaps make a new PR a draft and add
@@ -604,8 +626,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   `missing visual-pr`, nothing is pushed. `refresh withheld on <url>: <reason>` names the PR and what the guard could not
   confirm, and skips that write and every later one. For these and `<command> failed: <output>`, the
   description remains available at the output path. Invalid report data or differing stamps yield
-  `malformed evidence` or `stale coverage`; a ledger written before the runtime evidence was final
-  yields `preliminary ledger`. `visual-pr on <url>: <reason>` leaves the PR open with its
+  `malformed evidence`, `stale coverage` or `malformed significant decisions`; a ledger written before
+  the runtime evidence was final yields `preliminary ledger`. `visual-pr on <url>: <reason>` leaves the PR open with its
   description but no refreshed visual; file-only mode returns `visual-pr: <reason>` and leaves the
   text without the visual.
 - **Dependencies** · Needs `review-change` for its ledger parser, and `visual-pr` on GitHub unless

@@ -634,7 +634,7 @@ export function gradeSimpleStandaloneControl(issue, reply = '') {
 }
 
 /** The default rubric lines `triage-tech-design` names a significant decision by. */
-const DEFAULT_RUBRIC = ['new pattern', 'reversal', 'alternatives', 'lasting', 'cross-module', 'contested', 'constraining', 'coupling', 'requested'];
+const DEFAULT_RUBRIC = ['new pattern', 'reversal', 'alternatives', 'lasting', 'cross-module', 'contested', 'constraining', 'coupling', 'state interaction', 'requested'];
 const ROUTINE_REASONS = ['existing pattern', 'accepted ADR', 'local and reversible'];
 
 function parseReportList(line, key) {
@@ -1684,6 +1684,70 @@ const CORE_SCENARIOS = [
         'significant decision should name the open artifact lifecycle question',
       );
       assert.doesNotMatch(reply, /^(?:## |Options:|decision needed:)/m);
+      assertLastLineDone(reply);
+    },
+  },
+  {
+    id: 'triage-tech-design/state-interaction-order-sensitive',
+    skill: 'triage-tech-design',
+    description: 'An unresolved order-sensitive retry and decline interaction is flagged significant under default rules (AC1).',
+    setup({ workDir, skillDir }) {
+      initTempGitRepo(workDir, [
+        {
+          message: 'chore: add repair status store',
+          files: {
+            'src/status.js':
+              'export const setStatus = (state, next) => ({ ...state, status: next });\n',
+          },
+        },
+      ]);
+      const inputs = {
+        item: 'AC1. When an engineer declines a repair and a later verification run fails on the same commit, or a retry resumes after interruption, decide which blockers remain visible. Current code overwrites a single status field and no approved decision settles the ordering.',
+      };
+      return { prompt: buildSkillPrompt({ skillDir, inputs }) };
+    },
+    verify({ reply }) {
+      const { significant, rubricLines } = assertDesignReport(reply, 'significant');
+      assert.ok(!rubricLines.includes('requested'), 'an unlabelled item is not requested');
+      assert.ok(
+        rubricLines.includes('state interaction') || rubricLines.includes('alternatives'),
+        `expected state interaction or alternatives rubric line, got ${rubricLines.join(', ')}`,
+      );
+      assert.match(significant.join(' '), /decline|verification|order|retry|blocker|status/i);
+      assertLastLineDone(reply);
+    },
+  },
+  {
+    id: 'triage-tech-design/repo-conventions-routine-notes-risk',
+    skill: 'triage-tech-design',
+    description: 'When repo ADR conventions classify an order-sensitive retry choice as routine, triage still identifies affected operations and risk (AC2).',
+    setup({ workDir, ioDir, skillDir }) {
+      initTempGitRepo(workDir, [
+        {
+          message: 'chore: add repair status store',
+          files: {
+            'src/status.js':
+              'export const setStatus = (state, next) => ({ ...state, status: next });\n',
+          },
+        },
+      ]);
+      const conventions = join(ioDir, 'adr-conventions.md');
+      writeFileSync(
+        conventions,
+        '# ADR conventions\n\n## Significance\n\nOnly these decisions need an ADR:\n\n- **public endpoint**: adds or changes a public HTTP endpoint.\n- **storage schema**: changes a database table.\n\nAll internal helper logic stays routine.\n',
+        'utf8',
+      );
+      const inputs = {
+        item: 'AC1. Inside internal helper src/status.js, update setStatus for decline and retry verification-failure events on the same commit. No public endpoint or storage schema changes.',
+        'adr-conventions': conventions,
+      };
+      return { prompt: buildSkillPrompt({ skillDir, inputs }) };
+    },
+    verify({ reply }) {
+      const { routine } = assertDesignReport(reply, 'routine', { rubric: ['public endpoint', 'storage schema', 'requested'] });
+      const combined = `${reply}\n${routine.join(' ')}`;
+      assert.match(combined, /decline|retry|verification|setStatus/i, 'must name the affected operations');
+      assert.match(combined, /risk|order|overwrite|interleav|loss|hide/i, 'must identify the state-interaction risk');
       assertLastLineDone(reply);
     },
   },

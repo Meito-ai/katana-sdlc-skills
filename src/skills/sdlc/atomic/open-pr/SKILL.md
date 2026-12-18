@@ -5,11 +5,9 @@ description: "Push a branch and open or refresh its PR or GitLab merge request, 
 
 # Open PR
 
-Put a finished branch in front of reviewers: push it, write a description that says what closes, how
-the design was settled, which findings are still open and what the verification showed, and open the
-PR, or refresh the one already open. The skill never merges: the PR waits for its reviewers. A refresh
-keeps the PR's review status and writes nothing it cannot first confirm. With `describe-only`, it
-writes the description and stops, for a caller that posts it itself.
+Put a finished branch in front of reviewers: push, compose the description from the ledger and
+verification report, and open or refresh the PR. Never merge. A refresh keeps review status and writes
+nothing it cannot first confirm. With `describe-only`, write `output` and stop.
 
 ## Requirements
 
@@ -23,35 +21,29 @@ writes the description and stops, for a caller that posts it itself.
 
 ## Inputs
 
-- **`base`** (required): the branch the PR merges into.
-- **`title`** (required): the PR's title, with any reference the caller puts in it.
-- **`ledger`** (required): the path of the last review ledger.
-- **`verification`** (required): the path of the final verification report.
-- **`closing-reference`** (optional): the text that links the PR to its item, such as `Closes #12`,
-  exactly as the caller has it.
+- **`base`** (required): target branch.
+- **`title`** (required): PR title with any caller reference.
+- **`ledger`** (required): path of the last review ledger.
+- **`verification`** (required): path of the final verification report.
+- **`closing-reference`** (optional): item link text (e.g. `Closes #12`), verbatim.
 - **`triage-line`** (optional): `Design: routine in <issue>`, `Design: approved at pickup in <issue>`,
   or `Trivial: <what changed, and why it touches no behaviour>`.
-- **`design`** (optional): inline text or path of design the issue does not hold, such as an approved
-  design or the routine choices decided in the build, to carry in the description.
-- **`footer`** (optional): lines to end the description with, such as `Close <id> on merge`.
-- **`evidence`** (optional): the directory of the e2e evidence the verification report names.
-- **`coverage`** (optional): the cross-repo coverage report from `review-change`, stamped with the
-  same commit as `verification`.
-- **`draft`** (optional): `yes` opens a draft, `no` (default) opens it ready for review. Required
-  evidence gaps always open a new PR as a draft. A refresh keeps the review status the PR has.
-- **`pr`** (optional): the URL of the open PR or merge request to refresh, such as one a repair
-  updates. With it, the skill refreshes that PR and never opens another.
-- **`expected-head`** (required with `pr`): the full SHA the PR's branch should hold on the code host
-  before this run writes.
-- **`deadline`** (optional, with `pr`): the ISO-8601 time after which no write may start.
-- **`describe-only`** (optional): `yes` or `no`, default `no`. With `yes`, the skill writes the
-  description to `output` and opens no PR.
-- **`checkout`** (optional): the worktree of the repo the PR is for, when it is not the current
-  directory, such as one linked repo of a work item across repos. Every git, `gh`, `glab` and
-  `visual-pr` command runs there.
-- **`related`** (optional): inline text or path of the `## Work item` section shared by every PR of a
-  work item across repos: its sibling PRs, the tested revisions and the combined outcome. Carried
-  verbatim.
+- **`design`** (optional): inline text or path of design not in the issue (approved design or build
+  decisions).
+- **`significant-decisions`** (optional): inline text or path of significant choices and any focused
+  formal model for `## Significant decisions` per [significant-decisions.md](significant-decisions.md)
+  (omitted when none).
+- **`footer`** (optional): closing lines (e.g. `Close <id> on merge`).
+- **`evidence`** (optional): e2e evidence directory named in `verification`.
+- **`coverage`** (optional): cross-repo coverage report from `review-change`, matching `verification`'s commit.
+- **`draft`** (optional): `yes` opens draft, `no` (default) ready. Required evidence gaps always open a
+  new PR as draft; refresh keeps current review status.
+- **`pr`** (optional): URL of an open PR/MR to refresh (never opens another).
+- **`expected-head`** (required with `pr`): full SHA expected on the host before writing.
+- **`deadline`** (optional, with `pr`): ISO-8601 time after which no write may start.
+- **`describe-only`** (optional): `yes` or `no` (default `no`); `yes` writes `output` without pushing or opening.
+- **`checkout`** (optional): repo worktree when not cwd; every git, `gh`, `glab` and `visual-pr` call runs there.
+- **`related`** (optional): inline text or path of a shared cross-repo `## Work item` section, verbatim.
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`, `pr` without
 `expected-head` as `blocked: missing expected-head`.
@@ -81,7 +73,7 @@ Ends with exactly one result, as the last line of its reply.
   - `blocked: visual-pr on <url>: <reason>`: the PR at `<url>` is open and its description written,
     but `visual-pr` ended `blocked`, so its visual block is not refreshed. With `describe-only`,
     `blocked: visual-pr: <reason>`, and `output` holds the description without the block.
-  - `blocked: stale coverage`, `blocked: malformed evidence` (step 1) or `blocked: preliminary ledger`.
+  - `blocked: stale coverage`, `blocked: malformed evidence` (step 1), `blocked: malformed significant decisions` or `blocked: preliminary ledger`.
   - `blocked: missing <input>`, `missing review-change`, or `output overwrites <input>`.
 
 ## Steps
@@ -103,6 +95,12 @@ carries:
 - the `closing-reference` and the `triage-line`, and the `design` when passed. List each `(implementer)`
   decision, from a `Decided:` line in `design` or a ledger finding's reason, with the settled decisions,
   with the rule it followed: a fact of the change, not a question;
+- **`## Significant decisions`**: validate and render in memory with
+  `node <skill-dir>/scripts/significant-decisions.mjs` per
+  [significant-decisions.md](significant-decisions.md) (`recover` from commits and `ledger` when
+  `significant-decisions` is omitted, piped on stdin to `render`, then `validate` the composed body
+  on stdin before writing `output`). Omit the section when none exist; replace in place on refresh
+  without duplicating;
 - the `related` section, when passed, as it is;
 - **Open findings**: every finding of the ledger whose verdict is `open`, with its ID, severity, axis,
   location and summary, and its status and reason (an escalated one with the choice that was made). With

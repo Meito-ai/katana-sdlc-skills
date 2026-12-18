@@ -26,18 +26,13 @@ missing skills and name them with `/setup-katana-skills`.
 
 ## Bindings & routing
 
-Pass issue, PRD, criteria, blockers, design and `decisions` inline. Decisions use
-`<question> -> <answer> (<who answered>)` lines. Use the [run folder](#run-folder) for durable ports.
-
-Shared values when present: `base`, `checks` (`Checks:`), `verification-map` (`Verification:`), `adrs`
-(accepted ADRs, plus branch-proposed ADRs for review/address), `standards` (`AGENTS.md`/`CLAUDE.md` +
-named standards/DoD), `label-map`, `knowledge-base`, `tool` (`Formal model:`), `workspace` (step 3's
-`resolve-workspace` result).
-
+Pass issue, PRD, criteria, blockers, design and `decisions` inline (`<question> -> <answer> (<who answered>)`).
+Use the [run folder](#run-folder) for durable ports. Shared values when present: `base`, `checks` (`Checks:`),
+`verification-map` (`Verification:`), `adrs` (accepted + branch-proposed for review/address), `standards`
+(`AGENTS.md`/`CLAUDE.md` + DoD), `label-map`, `knowledge-base`, `tool` (`Formal model:`), `workspace`.
 Capture stage timing from the first build onward per [round measurements](fix-rounds.md#round-measurements).
-
-Default routing: `done` advances; `blocked: <reason>` stops and reports. Apart from `blocked` and missing
-skills, stop only at [the design gate](design-gate.md), asking per [interview.md](interview.md); invoking this flow authorizes push and PR.
+Default routing: `done` advances; `blocked: <reason>` stops. Apart from `blocked` and missing skills,
+stop only at [the design gate](design-gate.md) per [interview.md](interview.md); invoking this flow authorizes push and PR.
 
 ## 1. Read input
 
@@ -84,10 +79,12 @@ and not `none`), `Formal model:` (overrides TLA+). Fill missing commands per [re
 ## 5. Settle design
 
 Recover approved choices, model answers and `## Proposed ADRs` from issue and PRD; restore `decisions` with
-sources. On pickup or resume, check interfaces, seams and decisions against code and ADRs; bring new or
-conflicting choices to the Engineer.
+sources. On pickup, check interfaces, seams and decisions against code and ADRs; bring new or conflicting
+choices to the Engineer. On resume with settled design, restore decisions per [resuming.md](resuming.md)
+and skip the gate below for in-scope choices (resolve autonomously without another approval step);
+escalate only a [scope change](design-gate.md#scope-change) or contradiction.
 
-Run `triage-tech-design` with `item` (with labels), `level` (`epic` for epic-as-issue), `prd`, `adrs`,
+On pickup (or unsettled design), run `triage-tech-design` with `item` (with labels), `level` (`epic` for epic-as-issue), `prd`, `adrs`,
 `adr-conventions` (if kept), `label-map` and `decisions`. Stop on `blocked`.
 
 - `verdict: routine`: no gate. PR triage line = `Design: routine in <issue>`. Then step 6 (`build-issue` decides unlisted routine seams).
@@ -162,7 +159,8 @@ until one resumes from the pinned reports.
 Run `open-pr` with route `draft`, `base`, `title` (issue title + **PR link** ref), final `ledger`,
 `verification`, `coverage` and `evidence` ([fix-rounds.md](fix-rounds.md)), `output=<run>/open-pr.md`,
 `closing-reference` (**PR link**), `triage-line`, `design` (offline approved design and `Decided:`
-trailers in `git log <base>..HEAD`) and `footer` (`Close <id> on merge` when needed). Recheck HEAD
+trailers in `git log <base>..HEAD`), `significant-decisions` (recovered from commits/history, verified against HEAD and approved
+constraints after rerunning stale/missing checks, or omitted when none), and `footer` (`Close <id> on merge` when needed). Recheck HEAD
 against the completed round first. `## Evidence` names each eval scenario the build ran and its result.
 
 - `done: <url>`: report the URL and evidence gaps at once; record via

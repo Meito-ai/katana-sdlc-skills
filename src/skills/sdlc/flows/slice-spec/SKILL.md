@@ -75,27 +75,29 @@ Run `draft-slices` with card, PRD, children, `area-notes`, `decisions`, and `out
 
 ## 4. Quiz user
 
-Show `<tmp>/breakdown.md` (including its `Sizing:` line) as a numbered list — **Title**, **Blocked by**,
-**Covers** (`none (prefactoring)` if none), **Seams** (new ones marked `(new)`), **What it delivers**,
-**Repos** (when present), **UI** (`yes`/`no`) — plus the coverage table highlighting uncovered
-requirements and repos.
+Show `<tmp>/breakdown.md` (including `Sizing:`) as a numbered list — **Title**, **Blocked by**,
+**Covers** (`none (prefactoring)` if none), **Seams** (new marked `(new)`), **What it delivers**,
+**Repos** (when present), **UI** (`yes`/`no`), **Estimated ACs** — plus the coverage table
+highlighting uncovered requirements and repos. Validate AC advisories with `node <skill-dir>/scripts/execution-plan.mjs ac-check` (stdin JSON
+array: `estimatedAcs`; for 11 or more, `behaviors`, boolean `singleSessionVerifiable`,
+`recommendation` (`"keep together"` or `"split"`), `splitProposal` with `title` and `criteria`
+showing which criteria move to each, and `reason`; no warning at 10 or fewer; count alone never
+forces a split).
 
-Check cap feasibility with `<skill-dir>/scripts/execution-plan.mjs sizing --granularity <value> --max-new <value> --proposed <new-count> --existing <existing-count>`.
-If the breakdown reports an infeasible cap (or proposed new slices exceed the cap), explain why fewer
-tickets would break coverage, independent one-session verifiability or unchanged existing children, and
-request either a corrected maximum (or removing the cap) or explicit approval of the smallest feasible
-count before continuing.
+Check cap feasibility on initial or revised breakdowns with
+`node <skill-dir>/scripts/execution-plan.mjs sizing --granularity <value> --max-new <value> --proposed <new-count> --existing <existing-count>`
+(add `--revised` after edits). If a requested limit makes a safe initial or revised breakdown
+impossible, explain why and ask for a corrected maximum (or removal) or explicit approval of the
+smallest feasible count before publication, leaving existing children unchanged.
 
-Ask:
-- Sizing and granularity right (or adjust maximum / granularity for this session)?
-- Blocking edges minimal and accurate?
-- Any tickets to merge or split?
+Ask in this review (accept recommendations or adjust):
+- Sizing, granularity and any 11+ AC warning (keep together or split)?
+- Blocking edges minimal and accurate; any tickets to merge or split?
 - Every `(new)` seam necessary?
-- Every requirement covered (or explicitly left uncovered with a reason), every slice independently
-  verifiable in one session, and existing children unchanged?
-- Each slice's **Repos** right, and every `open:` scope line in the area notes settled?
-- Each `(provisional)` line in `decisions`, such as a repo role `intake` recommended, confirmed or
-  overridden? Show its options and recommendation.
+- Every requirement covered (or excluded with reason), every slice independently verifiable in one
+  session, and existing children unchanged?
+- Slice **Repos**, `open:` scope lines and `(provisional)` decisions confirmed or overridden (showing
+  options and recommendation)?
 
 Append answers to `decisions` (replacing each `(provisional)` line and updating any sizing change —
 last line for a question holds). Whenever the user adjusts granularity or maximum, re-validate with

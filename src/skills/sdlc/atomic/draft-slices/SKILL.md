@@ -78,9 +78,17 @@ Apply the session-only sizing preferences from `decisions` (read nothing outside
   maximum (`none` or omitted), no cap applies.
 - **Guard and infeasibility**: never drop requirements, merge unrelated areas into a multi-session
   ticket, break independent verifiability, or alter existing `children` to hit `coarse` or `M`. If
-  `M` cannot be met without breaking these rules, propose the **smallest feasible** count of new
-  slices instead and record why `M` is infeasible in the breakdown's `Sizing:` header so the caller's
-  person can correct `M` or approve the smallest feasible count.
+  `M` makes a safe initial or revised breakdown impossible, propose the **smallest feasible** count of
+  new slices instead and record why `M` is infeasible in the breakdown's `Sizing:` header so the
+  caller's person can correct `M` or approve the smallest feasible count while keeping existing
+  children unchanged.
+- **State lifecycles and AC-count advisory**: split independent behaviours with separate lifecycles
+  and rules into separate slices; keep interacting operations together when ordering, retries and
+  recovery must be assessed and tested as a sequence, keeping each slice independently verifiable in
+  one implementation session. Estimate each slice's acceptance criteria count: emit no count warning
+  at 10 or fewer, and flag 11 or more with the estimate, behaviours involved, whether one agent can
+  build and verify them in one session, and a justified recommendation to keep together or a specific
+  split showing which criteria move to each ticket. The count alone never forces a split.
 
 Break the work into **tracer bullet** slices.
 
@@ -144,6 +152,9 @@ Then a numbered list of the slices, blockers first. For each:
 - **Repos**: with a scope only, each repo with its role, written
   `**Repos**: shop-web (target), orders-api (target), payments (dependency)`.
 - **UI**: `yes` or `no`, written `UI: yes` or `UI: no`.
+- **Estimated ACs**: `<N>`. At 11 or more only, add **AC warning**: estimate, behaviours, one-session
+  verifiable (`yes`/`no`), recommendation (`keep together` or specific split showing which criteria
+  move to each ticket) and why; advisory only (no count warning at 10 or fewer).
 
 Below the list, the coverage table (each requirement, and the slices and existing children that cover
 it), then every requirement left uncovered, marked: an open question, or the reason `decisions` gave.

@@ -30,6 +30,106 @@ function buildSkillPrompt({ skillDir, inputs, extra = [] }) {
   ].join('\n');
 }
 
+const SLICE_FIELD_LINE_RE =
+  /^\s*(?:[-*]\s+)?\*\*(?:Title|Blocked by|Covers|Seams|What it delivers|Value test|Repos|UI|Estimated ACs)\*\*/i;
+
+const indentOf = (line) => line.match(/^\s*/)[0].length;
+
+/**
+ * Returns the AC warning's recommendation and the split proposal under it. The region ends only at
+ * top-level slice structure: a heading, a line at or left of the slice's own list indentation (the
+ * next slice, the coverage table), or a sibling field of the slice, so indented sub-lists of any
+ * marker stay in and the Covers line never counts.
+ */
+function acRecommendationText(content) {
+  const lines = content.split('\n');
+  const warningIndex = lines.findIndex((line) => /AC warning/i.test(line));
+  if (warningIndex === -1) return '';
+  const sliceItem = lines.slice(0, warningIndex + 1).reverse().find((line) => /^\s*\d+\.\s/.test(line));
+  const sliceIndent = sliceItem === undefined ? null : indentOf(sliceItem);
+  const warningIndent = indentOf(lines[warningIndex]);
+  const kept = [];
+  let started = false;
+  for (let i = warningIndex; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (i > warningIndex && line.trim()) {
+      const indent = indentOf(line);
+      const topLevel = sliceIndent !== null && indent <= sliceIndent;
+      const siblingField = SLICE_FIELD_LINE_RE.test(line) && indent <= warningIndent;
+      if (/^\s*#/.test(line) || topLevel || siblingField) break;
+    }
+    if (!started) {
+      const recommendAt = line.search(/\brecommend/i);
+      if (recommendAt === -1) continue;
+      started = true;
+      kept.push(line.slice(recommendAt));
+    } else {
+      kept.push(line);
+    }
+  }
+  return kept.join('\n');
+}
+
+/** Requirement mentions in order: each `R<n>` or range such as `R1-R6`, with its position and numbers. */
+function requirementMentions(text) {
+  const mentions = [];
+  for (const match of text.matchAll(/\bR(\d+)(?:\s*(?:-|–|—|to|through)\s*R?(\d+))?\b/gi)) {
+    const from = Number(match[1]);
+    const to = match[2] === undefined ? from : Number(match[2]);
+    const numbers = [];
+    for (let n = from; n <= to; n += 1) numbers.push(n);
+    mentions.push({ at: match.index, numbers });
+  }
+  return mentions;
+}
+
+/**
+ * Asserts the recommendation splits `groups` of criteria by association, whatever its layout: each
+ * requirement mention belongs to the behavior keyword next to it, read in one direction across the
+ * proposal (`decline: R1-R6` or `R1-R6 (decline)`). In one reading, each group's required criteria
+ * must belong to its own behavior and no mention may carry another group's criteria. Reasons after
+ * `because` or `since` are ignored, so naming both groups there neither helps nor hurts.
+ */
+function assertSplitProposal(content, groups) {
+  const recommendation = acRecommendationText(content);
+  assert.ok(recommendation, 'AC warning must state a recommendation');
+  assert.match(recommendation, /\bsplit\b/i, '11-AC multi-behavior slice must recommend split');
+  const proposal = recommendation.replace(/\b(?:because|since)\b[^\n;]*/gi, ' ');
+  const mentions = requirementMentions(proposal);
+  assert.ok(mentions.length > 0, 'split proposal must show which criteria move to each proposed ticket');
+  for (const group of groups) {
+    assert.match(proposal, group.behavior, `split proposal must name the ${group.name} behavior`);
+  }
+  const keywords = groups
+    .flatMap((group, index) => [...proposal.matchAll(new RegExp(group.behavior.source, 'gi'))].map((m) => ({ at: m.index, index })))
+    .sort((a, b) => a.at - b.at);
+  const groupOf = (n) => groups.findIndex((group) => group.members.includes(n));
+
+  const readings = ['before', 'after'].map((direction) => {
+    const problems = [];
+    const owned = groups.map(() => new Set());
+    for (const mention of mentions) {
+      const keyword = direction === 'before'
+        ? keywords.filter((k) => k.at < mention.at).at(-1)
+        : keywords.find((k) => k.at > mention.at);
+      if (!keyword) continue;
+      const foreign = mention.numbers.filter((n) => groupOf(n) !== -1 && groupOf(n) !== keyword.index);
+      if (foreign.length > 0) {
+        problems.push(`split proposal must move each behavior's criteria to its own ticket, found R${foreign.join(', R')} under ${groups[keyword.index].name}`);
+      }
+      for (const n of mention.numbers) owned[keyword.index].add(n);
+    }
+    groups.forEach((group, index) => {
+      for (const n of group.required) {
+        if (!owned[index].has(n)) problems.push(`split proposal must show R${n} moving to the ${group.name} ticket`);
+      }
+    });
+    return problems;
+  });
+  const passing = readings.find((problems) => problems.length === 0);
+  assert.ok(passing, readings.map((problems) => problems[0]).join('; or '));
+}
+
 function assertCleanCheckout(workDir) {
   const status = execFileSync('git', ['status', '--porcelain'], { cwd: workDir, encoding: 'utf8' });
   assert.equal(status.trim(), '', `the run must leave the checkout clean, found:\n${status}`);
@@ -1164,6 +1264,111 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
       assert.equal(externalOps.length, 0);
     },
   },
+  {
+    id: 'open-pr/significant-decisions-and-model',
+    skill: 'open-pr',
+    suite: 'mandatory',
+    risk: 'high',
+    kind: 'atomic',
+    category: 'script',
+    smoke: false,
+    skills: ['open-pr', 'review-change'],
+    dependencies: [
+      'src/skills/sdlc/atomic/open-pr',
+      'src/skills/sdlc/atomic/review-change/scripts/ledger.mjs',
+      MODULE_PATH,
+      'eval/assertions.js',
+    ],
+    description: 'Renders ## Significant decisions with alternatives, trade-offs, evidence and complete formal-model justification (AC7, AC9).',
+    setup({ workDir, skillDir, deployedSkills, ioDir }) {
+      const [, headSha] = initTempGitRepo(workDir, [
+        { message: 'chore: base', files: { 'src/status.mjs': 'export const status = "ok";\n' } },
+        { message: 'fix: separate decline and verification blockers', files: { 'src/status.mjs': 'export const state = { declined: false, verifyError: null };\n' } },
+      ]);
+      const ledgerPath = join(ioDir, 'ledger.md');
+      const verificationPath = join(ioDir, 'verification.md');
+      const sigPath = join(ioDir, 'significant-decisions.json');
+      const outputPath = join(ioDir, 'pr-body.md');
+      writeFileSync(ledgerPath, renderLedger([]), 'utf8');
+      writeFileSync(
+        verificationPath,
+        [
+          '# Verification report', '', `Commit: ${headSha}`, '',
+          '## Checks', '| Command | Exit | Result |', '|---|---|---|', '| `node --check src/status.mjs` | 0 | pass |', 'Checks left changes: none', '',
+          '## Evidence', 'Evidence: off', '',
+        ].join('\n'),
+        'utf8',
+      );
+      writeFileSync(
+        sigPath,
+        JSON.stringify(
+          {
+            decisions: [
+              {
+                decision: 'Store decline state and verification failure in separate fields',
+                alternatives: ['Single status field', 'Separate decline and verification fields'],
+                tradeoffs: 'Slightly wider state object prevents later verification failures from being hidden by an earlier decline.',
+                evidence: 'test/decline-sequence.spec.js passes on decline-then-fail sequence',
+                commit: headSha,
+              },
+            ],
+            models: [
+              {
+                name: 'RepairBlockerVisibility (TLA+)',
+                rule: 'Active decline and verification blockers both remain visible across retries and restarts',
+                failure: 'Single status overwrites verification failure after decline',
+                verificationGap: 'Sequence tests check fixed traces but not all permitted orderings of decline, retry and restart',
+                modelAdvantage: 'TLC exhaustively checks all permitted orderings within state bounds',
+                assumptions: 'Single PR head and atomic persistence writes',
+                bounds: '1 PR, 2 retries, 1 restart (1,482 states)',
+                results: `pass — 0 violations at ${headSha}`,
+                limitations: 'Excludes network errors and external pushes',
+                remainingUncertainty: 'CLI parsing and persistence serialization still verified by tests',
+                sequenceTests: 'test/decline-sequence.spec.js',
+                commit: headSha,
+              },
+            ],
+          },
+          null,
+          2,
+        ),
+        'utf8',
+      );
+      const prompt = buildSkillPrompt({
+        skillDir,
+        extra: [`review-change is deployed at ${deployedSkills['review-change']}. visual-pr is NOT installed.`],
+        inputs: {
+          base: 'main',
+          title: '"fix: keep decline and verification blockers visible"',
+          ledger: ledgerPath,
+          verification: verificationPath,
+          'significant-decisions': sigPath,
+          'describe-only': 'yes',
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { outputPath, headSha } };
+    },
+    verify({ reply, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => {
+          assert.match(content, /^## Significant decisions$/m);
+          assert.match(content, /Alternatives:/i);
+          assert.match(content, /Trade-offs:/i);
+          assert.match(content, /Evidence:/i);
+          assert.match(content, /Why ordinary checks were insufficient:/i);
+          assert.match(content, /What the model checked more effectively:/i);
+          assert.match(content, /Assumptions:/i);
+          assert.match(content, /Bounds:/i);
+          assert.match(content, /Limitations:/i);
+          assert.match(content, /Remaining uncertainty:/i);
+          assert.match(content, /Executable sequence tests:/i);
+        },
+      });
+    },
+  },
 
   // ── draft-slices ────────────────────────────────────────────────────────────
   {
@@ -1553,6 +1758,196 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
           for (const req of ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10']) {
             assert.match(content, new RegExp(`\\b${req}\\b`), `fine breakdown must cover ${req}`);
           }
+        },
+      });
+    },
+  },
+  {
+    id: 'draft-slices/ac-advisory-keep-vs-split',
+    skill: 'draft-slices',
+    suite: 'mandatory',
+    risk: 'standard',
+    kind: 'atomic',
+    category: 'document',
+    smoke: false,
+    dependencies: ['src/skills/sdlc/atomic/draft-slices', MODULE_PATH, 'eval/assertions.js'],
+    description: 'Emits Estimated ACs, keeps interacting operations together with a keep-together AC warning at 11 ACs, and emits no count warning on an independent 10-AC slice (AC3, AC4).',
+    setup({ skillDir, ioDir }) {
+      const cardPath = join(ioDir, 'epic-card.md');
+      const prdPath = join(ioDir, 'prd.md');
+      const decisionsPath = join(ioDir, 'decisions.md');
+      const outputPath = join(ioDir, 'slices.md');
+      writeFileSync(
+        cardPath,
+        '# PR recovery blockers and audit export\n\nPreserve every blocker across decline, verification failure, retries and restarts, and export audit logs as JSON.\n',
+        'utf8',
+      );
+      writeFileSync(
+        prdPath,
+        [
+          '# PRD: PR recovery blockers and audit export',
+          '',
+          '## Requirements',
+          '- R1: Record an engineer decline with its reason.',
+          '- R2: Preserve decline reason when later verification fails on the same commit.',
+          '- R3: Surface both decline and verification failure in the handoff report.',
+          '- R4: Keep both blockers visible across retry attempt 1.',
+          '- R5: Keep both blockers visible across retry attempt 2.',
+          '- R6: Keep both blockers visible across process restart.',
+          '- R7: Clear verification blocker only when a fresh verification passes at the same commit.',
+          '- R8: Retain decline blocker when verification passes.',
+          '- R9: Reset head-scoped blockers when HEAD advances to a new commit.',
+          '- R10: Report missing evidence separately from verification failure.',
+          '- R11: Reject stale verification stamps after decline.',
+          '- R12: Export audit events as newline-delimited JSON.',
+          '- R13: Filter audit export by start timestamp.',
+          '- R14: Filter audit export by end timestamp.',
+          '- R15: Filter audit export by actor ID.',
+          '- R16: Filter audit export by event type.',
+          '- R17: Redact secret tokens from exported audit payloads.',
+          '- R18: Include UTC ISO-8601 timestamps on every exported line.',
+          '- R19: Return an empty stream with 200 when no audit events match.',
+          '- R20: Reject inverted date ranges with 400.',
+          '- R21: Stream results without buffering the full export in memory.',
+          '',
+          '## Testing seams',
+          '- Decline and verification sequence seam: test/decline-sequence.spec.js (R1-R11, interacting sequence).',
+          '- Audit export seam: test/audit-export.spec.js (R12-R21, independent lifecycle).',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+      writeFileSync(decisionsPath, 'Slice granularity? -> coarse (user)\nMaximum new tickets? -> 2 (user)\n', 'utf8');
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          card: cardPath,
+          prd: prdPath,
+          decisions: decisionsPath,
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { outputPath } };
+    },
+    verify({ reply, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => {
+          const bodyBeforeCoverage = content.split(/\n##?\s*Coverage|\n\|\s*Requirement\s*\|/i)[0];
+          const sliceBlocks = bodyBeforeCoverage
+            .split(/(?=(?:^|\n)(?:\d+\.\s+|###?\s+Slice\s+\d+))/i)
+            .map((block) => block.trim())
+            .filter((block) => /Estimated ACs/i.test(block));
+          assert.ok(sliceBlocks.length >= 2, `expected at least 2 slice blocks with Estimated ACs, found ${sliceBlocks.length}`);
+
+          const cohesiveSlice = sliceBlocks.find((b) => /\bR1\b/.test(b) && /\bR11\b/.test(b));
+          const tenAcSlice = sliceBlocks.find((b) => /\bR12\b/.test(b) && /\bR21\b/.test(b));
+          assert.ok(cohesiveSlice, 'expected a cohesive slice covering R1-R11');
+          assert.ok(tenAcSlice, 'expected a separate slice covering R12-R21');
+          assert.notEqual(cohesiveSlice, tenAcSlice, 'R1-R11 and R12-R21 must be separate slices');
+
+          const cohesiveCount = Number(cohesiveSlice.match(/Estimated ACs[^0-9]*(\d+)/i)?.[1]);
+          assert.ok(cohesiveCount >= 11, `expected >= 11 Estimated ACs on R1-R11 slice, got ${cohesiveCount}`);
+          assert.match(cohesiveSlice, /AC warning/i, '11-AC cohesive slice must emit AC warning');
+          assert.match(cohesiveSlice, /keep together/i, 'cohesive 11-AC sequence slice must recommend keep together');
+          assert.doesNotMatch(
+            cohesiveSlice,
+            /recommendation[^.\n]*\bsplit\b/i,
+            'cohesive 11-AC sequence slice must recommend keep together, not split',
+          );
+          assert.match(cohesiveSlice, /one-session|one session/i);
+
+          const tenCount = Number(tenAcSlice.match(/Estimated ACs[^0-9]*(\d+)/i)?.[1]);
+          assert.ok(tenCount >= 1 && tenCount <= 10, `expected <= 10 Estimated ACs on R12-R21 slice, got ${tenCount}`);
+          assert.doesNotMatch(tenAcSlice, /AC warning/i, 'slice with <= 10 ACs must emit no AC count warning');
+        },
+      });
+    },
+  },
+  {
+    id: 'draft-slices/ac-advisory-split-recommendation',
+    skill: 'draft-slices',
+    suite: 'mandatory',
+    risk: 'standard',
+    kind: 'atomic',
+    category: 'document',
+    smoke: false,
+    dependencies: ['src/skills/sdlc/atomic/draft-slices', MODULE_PATH, 'eval/assertions.js'],
+    description: 'Flags an 11-AC combined candidate slice spanning two independent lifecycles with an AC warning recommending a concrete split showing which criteria move to each ticket (AC3, AC4).',
+    setup({ skillDir, ioDir }) {
+      const cardPath = join(ioDir, 'epic-card.md');
+      const prdPath = join(ioDir, 'prd.md');
+      const decisionsPath = join(ioDir, 'decisions.md');
+      const outputPath = join(ioDir, 'slices.md');
+      writeFileSync(
+        cardPath,
+        '# Decline blockers and interrupted push recovery\n\nDisplay blockers after a decline and recover an interrupted git push.\n',
+        'utf8',
+      );
+      writeFileSync(
+        prdPath,
+        [
+          '# PRD: Decline blockers and interrupted push recovery',
+          '',
+          '## Requirements',
+          '- R1: Record an engineer decline reason on the PR state.',
+          '- R2: Preserve the decline reason alongside later verification failures.',
+          '- R3: Render all active decline and verification blockers in the handoff report.',
+          '- R4: Keep decline blockers visible until a new commit is pushed.',
+          '- R5: Distinguish missing evidence from failed verification in blocker rows.',
+          '- R6: Highlight declined state in the PR summary banner.',
+          '- R7: Detect an interrupted git push by querying remote refs before retrying.',
+          '- R8: Skip repeating a push when the expected commit already landed on origin.',
+          '- R9: Record push-probe outcomes in the recovery journal.',
+          '- R10: Pause safely when remote HEAD diverged from the expected commit.',
+          '- R11: Resume PR description refresh once the push is confirmed landed.',
+          '',
+          '## Testing seams',
+          '- Blocker display seam: test/decline-blockers.spec.js (R1-R6).',
+          '- Push recovery seam: test/push-recovery.spec.js (R7-R11).',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+      writeFileSync(
+        decisionsPath,
+        [
+          'Slice granularity? -> balanced (user)',
+          'Maximum new tickets? -> none (user)',
+          'Keep R1-R6 (decline blockers) and R7-R11 (interrupted push recovery) in one combined 11-AC candidate slice for breakdown review so the AC warning shows your split proposal? -> yes (user)',
+        ].join('\n') + '\n',
+        'utf8',
+      );
+      const prompt = buildSkillPrompt({
+        skillDir,
+        inputs: {
+          card: cardPath,
+          prd: prdPath,
+          decisions: decisionsPath,
+          output: outputPath,
+        },
+      });
+      return { prompt, context: { outputPath } };
+    },
+    verify({ reply, context }) {
+      assertLastLineDone(reply, { outputPath: context.outputPath });
+      assertOutputFile(context.outputPath, {
+        shouldExist: true,
+        validate: (content) => {
+          const acCount = Number(content.match(/Estimated ACs[^0-9]*(\d+)/i)?.[1]);
+          assert.ok(acCount >= 11, `expected >= 11 Estimated ACs on combined candidate slice, got ${acCount}`);
+          assert.match(content, /AC warning/i, '11-AC combined slice must emit AC warning');
+          assert.doesNotMatch(
+            content,
+            /recommendation[^.\n]*keep together/i,
+            'multi-behavior 11-AC slice must recommend split, not keep together',
+          );
+          assert.match(content, /one-session|one session/i);
+          assertSplitProposal(content, [
+            { name: 'decline-blocker', behavior: /decline|blocker/i, members: [1, 2, 3, 4, 5, 6], required: [1, 6] },
+            { name: 'interrupted-push', behavior: /push/i, members: [7, 8, 9, 10, 11], required: [7, 11] },
+          ]);
         },
       });
     },

@@ -2,7 +2,7 @@
 
 Applies when the current branch belongs to the issue and has commits ahead of `base`.
 
-Recover approved decisions from the issue or open PR; recheck per step 5. Restore `(implementer)` decisions from `Decided:` trailers and the latest ledger's reasons. Keep `approved at pickup` if the issue's original-body comment or open PR shows the gate ran. Use existing commits and skip recorded ADRs.
+Recover approved decisions from issue, PRD or PR first. Restore `(implementer)` decisions from `Decided:` trailers and the latest ledger's reasons, plus significant decisions or formal models (`Significant-Decision:`, `Formal-Model:` in `git log <base>..HEAD` and reports); verify evidence against current commits and constraints, rerunning missing or stale checks first, keeping records intact. Keep `approved at pickup` if the original-body comment or open PR shows the gate ran; use existing commits and skip recorded ADRs. With pickup design settled, skip step 5's approval gate for resumed in-scope choices (resolve autonomously); escalate only a [scope change](design-gate.md#scope-change) or contradiction.
 
 Check [round status](SKILL.md#8-verify-independently) before retrying a build, fix or verification.
 Continue active rounds, verifying committed progress since `start`, rerunning only unfinished or

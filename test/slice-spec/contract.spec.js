@@ -92,6 +92,34 @@ describe('MEI-312 skill contracts (AC1-AC10)', () => {
   });
 });
 
+describe('MEI-335 AC3-AC5: lifecycle slicing, 11+ AC advisory and revised-cap guard', () => {
+  test('AC3: draft-slices splits independent behaviors by lifecycle/rules and keeps interacting operations together for ordering, retries and recovery', () => {
+    const text = flat(draftSlicesMd);
+    assert.match(text, /separate lifecycles and rules/i);
+    assert.match(text, /ordering, retries and recovery/i);
+    assert.match(text, /independently verifiable in one/i);
+  });
+
+  test('AC4: draft-slices and slice-spec flag 11+ estimated ACs with behaviors, single-session check, keep/split recommendation, no warning at <= 10, and count alone never forces a split', () => {
+    for (const md of [draftSlicesMd, sliceSpecMd]) {
+      const text = flat(md);
+      assert.match(text, /11 or more/i);
+      assert.match(text, /10 or fewer/i);
+      assert.match(text, /count alone never forces a split/i);
+      assert.match(text, /keep together/i);
+      assert.match(text, /which criteria move/i);
+    }
+    assert.match(flat(sliceSpecMd), /execution-plan\.mjs ac-check/);
+  });
+
+  test('AC5 (guard): infeasible cap on initial or revised breakdown explains why, asks approval for smallest feasible count and leaves existing children unchanged', () => {
+    assert.match(flat(draftSlicesMd), /initial or revised/i);
+    assert.match(flat(sliceSpecMd), /initial or revised/i);
+    assert.match(flat(sliceSpecMd), /smallest feasible count/i);
+    assert.match(flat(sliceSpecMd), /existing children unchanged/i);
+  });
+});
+
 describe('MEI-312 simulated publication journey (AC6-AC10)', () => {
   test('handles mixed scores, parallel blockers, partial failure retry, embedded PRD + WSJF, and plan drift validation', () => {
     const existingFromEarlier = [
