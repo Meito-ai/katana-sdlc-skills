@@ -11,6 +11,43 @@ import { fileURLToPath } from 'node:url';
 
 export const SIGNIFICANT_DECISIONS_HEADING = '## Significant decisions';
 
+export const DECISION_TRAILER_KEYS = [
+  'Significant-Decision',
+  'Alternatives',
+  'Trade-offs',
+  'Evidence',
+];
+
+export const MODEL_TRAILER_KEYS = [
+  'Formal-Model',
+  'Rule',
+  'Failure',
+  'Verification-Gap',
+  'Model-Advantage',
+  'Assumptions',
+  'Bounds',
+  'Results',
+  'Limitations',
+  'Remaining-Uncertainty',
+  'Sequence-Tests',
+];
+
+export const COMMIT_TRAILER_KEYS = [...DECISION_TRAILER_KEYS, ...MODEL_TRAILER_KEYS];
+
+const MODEL_TRAILER_FIELD_MAP = new Map([
+  ['rule', 'rule'],
+  ['failure', 'failure'],
+  ['verification-gap', 'verificationGap'],
+  ['model-advantage', 'modelAdvantage'],
+  ['assumptions', 'assumptions'],
+  ['bounds', 'bounds'],
+  ['results', 'results'],
+  ['limitations', 'limitations'],
+  ['remaining-uncertainty', 'remainingUncertainty'],
+  ['sequence-tests', 'sequenceTests'],
+  ['commit', 'commit'],
+]);
+
 const FULL_SHA_RE = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i;
 const EMBEDDED_COMMIT_RE = /\bcommit\s+`?([a-f0-9]{40}|[a-f0-9]{64})`?/gi;
 const VISUAL_PR_START_RE = /^<!--\s*katana:visual-pr:start(?:\s+v\d+)?\s*-->$/;
@@ -476,17 +513,11 @@ function parseCommitMessage(message, sha) {
     }
 
     if (currentModel) {
-      if ((match = /^Rule:\s*(.+)$/i.exec(line))) currentModel.rule = match[1].trim();
-      else if ((match = /^Failure:\s*(.+)$/i.exec(line))) currentModel.failure = match[1].trim();
-      else if ((match = /^Verification-Gap:\s*(.+)$/i.exec(line))) currentModel.verificationGap = match[1].trim();
-      else if ((match = /^Model-Advantage:\s*(.+)$/i.exec(line))) currentModel.modelAdvantage = match[1].trim();
-      else if ((match = /^Assumptions:\s*(.+)$/i.exec(line))) currentModel.assumptions = match[1].trim();
-      else if ((match = /^Bounds:\s*(.+)$/i.exec(line))) currentModel.bounds = match[1].trim();
-      else if ((match = /^Results:\s*(.+)$/i.exec(line))) currentModel.results = match[1].trim();
-      else if ((match = /^Limitations:\s*(.+)$/i.exec(line))) currentModel.limitations = match[1].trim();
-      else if ((match = /^Remaining-Uncertainty:\s*(.+)$/i.exec(line))) currentModel.remainingUncertainty = match[1].trim();
-      else if ((match = /^Sequence-Tests:\s*(.+)$/i.exec(line))) currentModel.sequenceTests = match[1].trim();
-      else if ((match = /^Commit:\s*(.+)$/i.exec(line))) currentModel.commit = match[1].trim();
+      const trailerMatch = /^([A-Za-z-]+):\s*(.+)$/.exec(line);
+      const field = trailerMatch ? MODEL_TRAILER_FIELD_MAP.get(trailerMatch[1].toLowerCase()) : null;
+      if (field) {
+        currentModel[field] = trailerMatch[2].trim();
+      }
     }
   }
 
