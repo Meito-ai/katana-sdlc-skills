@@ -27,12 +27,14 @@ columns. The caller owns the round count and the reviewer owns verdicts.
 - **`standards`** (optional): paths of repo standards (`CODING_STANDARDS.md`, `AGENTS.md`).
 - **`repo`** (required when the ledger names a `Repo`): owning repo to fix; other repos stay untouched.
 - **`checkout`** (optional, with `repo`): that repo's worktree (default: current directory).
+- **`state-rules`** (optional): path of the current [state-rule summary](state-rules.md).
 
 A missing or unreadable required input ends the run as `blocked: missing <input>`.
 
 ## Outputs
 
 - **`output`** (required): addressed ledger path, distinct from `ledger` for comparison on re-review.
+- **`state-rules-output`** (optional, with `state-rules`): path for the updated summary.
 
 Writes its ports only on `done`, overwriting any file there, and no other file. The fixes themselves go
 into commits.
@@ -44,12 +46,12 @@ Ends with exactly one result, as the last line of its reply.
 - `done`: `done: <output>`, the ledger with every open finding addressed. The reply lists, per finding,
   its outcome and reason.
 - `decision needed`: none. An unsettled choice is decided by the nearest settled rule and recorded
-  `(implementer)`. Only a fix that cannot be carried out is `escalated`, and the run still ends `done`;
-  whoever calls the skill decides what an escalated finding needs.
+  `(implementer)`. Only a fix that cannot be carried out is `escalated`; the run still ends `done` and
+  the caller decides what it needs.
 - `blocked`: `blocked: <reason>`:
   - `missing <input>`: a required input is absent or unreadable, or no `output` was passed, such as
     `missing ledger`.
-  - `output overwrites <input>`: `output` is the path of one of the inputs.
+  - `output overwrites <input>`: a port is the path of an input.
   - `decisions is malformed`: a nonblank line fails normalization.
   - `malformed ledger`: the ledger does not parse, or its `Outcome:` line disagrees with its findings;
     the reason names the finding or the line.
@@ -64,19 +66,17 @@ Ends with exactly one result, as the last line of its reply.
 
 In this order, ending the run at the first that fails:
 
-1. A required input is missing: `blocked: missing <input>`. With no ledger passed, that is
-   `blocked: missing ledger`, and with no `output`, `blocked: missing output`.
-2. `output` is the path of an input file (`ledger`, or a file path in `issue`, `adrs`, `standards`, `history` or `decisions`):
-   `blocked: output overwrites <input>`.
+1. A required input is missing: `blocked: missing <input>`, such as `missing ledger` or `missing output`.
+2. `output` or `state-rules-output` is the path of an input file (`ledger`, `state-rules`, or a file
+   path in `issue`, `adrs`, `standards`, `history` or `decisions`): `blocked: output overwrites <input>`.
 3. Validate `decisions` as described in Inputs.
 4. `git status --porcelain` is dirty outside input/output paths: `blocked: uncommitted changes`,
    except when `start` and `history` identify a resumed dispatch. In that case, recover read-only.
 5. The ledger does not parse: `blocked: malformed ledger`, naming the finding. Check it with
    `node <skill-dir>/scripts/address.mjs validate --ledger <ledger>`, which fails on a malformed block
    and on an `Outcome:` line that disagrees with the findings. On a ledger across repos, add
-   `--repo <repo> --checkout <checkout>`: it also fails when no `repo` was passed
-   (`blocked: missing repo`) or when the checkout does not hold the `Revision` a finding was reviewed
-   at (`blocked: checkout is behind the reviewed revision`, naming the finding).
+   `--repo <repo> --checkout <checkout>`: it also fails without `repo` (`blocked: missing repo`) or when
+   the checkout lacks a finding's reviewed `Revision` (`blocked: checkout is behind the reviewed revision`).
 
 ### 2. Read
 
@@ -108,29 +108,32 @@ reviewed change for variants. Keep unrelated rules in separate groups and give e
 2. **Fix: `fixed`.** State the violated rule and defect class, add regression tests for the group's
    in-scope variants and make one coherent correction (explaining a materially different approach
    when prior attempts or cycles failed). Then run `checks` on the specs that cover the touched
-   files, on the uncommitted fix. On failure, retry up to 3 attempts per class per outer cycle (counting
+   files, on the uncommitted fix. For a rule depending on earlier operations, follow
+   [state-rules.md](state-rules.md): extend or add its sequence test, show it failing at the reviewed
+   revision and passing after the correction, and run the related sequences, ones that passed before
+   included; a sequence that now fails fails the attempt. On failure, retry up to 3 attempts per class per outer cycle (counting
    attempt 1 and prior `history` attempts even under replacement IDs) per [attempts.md](attempts.md),
    undoing only that uncommitted attempt's edits; at exhaustion or scope conflict, escalate (4). Never
    mark `fixed` unless final targeted checks pass. Once they pass, stage only the group's paths by
    name and commit once per group, including `Finding: F<n>` per fixed ID, `Decided:` for new
    implementer decisions, and any significant-choice or focused formal-model trailers per
    [attempts.md](attempts.md#significant-decisions-and-formal-models). Start each reason with that
-   commit SHA.
+   commit SHA; for a rule, follow it with the rule ID and test, and write the updated summary to
+   `state-rules-output`.
 3. **Answer: `answered`.** When the finding is wrong, already handled or out of this change's scope, make
    no change. The reason states why in one line and cites the code, the criterion or the rule that
    shows it.
 4. **Escalate what you cannot carry out.** A failed or incomplete fix is `escalated` for each affected
    ID once its 3-attempt class budget is exhausted or no viable fix fits approved scope (recording
-   `scope-conflict` with evidence). Record tried approaches, failure and recommended option. Undo
-   only that uncommitted attempt's edits, preserving earlier commits, unrelated work and input files.
+   `scope-conflict` with evidence). Record tried approaches, failure and recommended option, keeping
+   earlier commits, unrelated work and input files.
 
 Finish when each open finding has an outcome and every `fixed` one cites its commit. Only independent
 review changes verdicts.
 
 ### 4. Record
 
-Write the outcomes as JSON, one object per open finding. They are passed to the script on stdin and
-are not saved to a file:
+Pipe the outcomes to the script as JSON, one object per open finding, saved to no file:
 
 ```json
 [
@@ -140,8 +143,6 @@ are not saved to a file:
 ]
 ```
 
-Write the ledger by piping them in:
-
 ```bash
 node <skill-dir>/scripts/address.mjs apply --ledger <ledger> --output <output> <<'JSON'
 [ ...the outcomes... ]
@@ -150,18 +151,18 @@ JSON
 
 For findings settled through `decisions`, add `--settled F2,F5` using only the IDs matched to their
 specific questions. With `repo`, add `--repo <repo>`: only that repo's open findings need an outcome.
-The script sets Status and Reason and nothing else. It fails, naming the finding, when an open finding
-has no outcome, a reason is empty, a `fixed` reason does not start with a commit, a decision-needed
-finding is neither `escalated`, `--settled`, nor records its own `(implementer)` decision, or an update
-names a finding that is not open. When it fails, fix the outcome
-it names and run it again. The skill ends `done` only with a ledger the script wrote.
+The script sets only Status and Reason. It fails, naming the finding, on a missing outcome, an empty
+reason, a `fixed` reason not starting with a commit, a decision-needed finding that is neither
+`escalated`, `--settled`, nor records its own `(implementer)` decision, or an update to a finding that
+is not open; fix that outcome and rerun. The skill ends `done` only with a ledger the script wrote, and
+with `state-rules-output` that passes `node <skill-dir>/scripts/state-rules.mjs check <state-rules-output> --commit <HEAD>`.
 
 ### 5. Report
 
 Reply with one line per open finding (ID, outcome, reason), counts fixed/answered/escalated, each
 `(implementer)` decision, each escalated finding, per-class attempt records (`cycle`, `attempt`,
-`class`, `ids`, `owners`, `approach`, `result`, `check`, `commit`/`none`, `evidence`) and any
-`scope-conflict`. Then `done: <output>`.
+`class`, `ids`, `owners`, `approach`, `result`, `check`, `commit`/`none`, `evidence`), each rule's test
+and its before/after result, and any `scope-conflict`. Then `done: <output>`.
 
 ## Ledger
 
