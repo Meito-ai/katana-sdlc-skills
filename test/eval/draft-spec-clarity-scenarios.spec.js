@@ -119,118 +119,176 @@ describe('MEI-337 AC1, AC2, AC4: multi-stage warning clarity grader', () => {
     '',
   ].join('\n');
 
-  test('accepts a clear draft and a clear paraphrase without requiring exact wording', () => {
-    assert.doesNotThrow(() => gradeMultiStageWarning(GOOD_DRAFT));
-    assert.doesNotThrow(() => gradeMultiStageWarning(CLEAR_PARAPHRASE));
+  // Builds a draft whose breakdown-review warning says only `parts`, with a neutral AC3, so one fact is isolated.
+  const SLICING_BULLET = /^- \*\*Spec slicing \(breakdown review\)\*\*:.*$/m;
+  const AC3_LINE = /^- \[ \] AC3 \(R18\)\..*$/m;
+  const GOOD_AC3 = GOOD_DRAFT.match(AC3_LINE)[0];
+  const NEUTRAL_AC3 =
+    '- [ ] AC3 (R18). When a proposed slice is expected to have 11 or more acceptance criteria at breakdown review, `draft-slices` shall show a sizing warning.';
+  const WARNING_PARTS = {
+    options: 'It recommends keeping related cases together or splitting independent work.',
+    choice: 'The reviewer decides.',
+    nonBlocking: 'The count alone never blocks progress or forces a split.',
+    ac3: NEUTRAL_AC3,
+  };
+  const sizingDraft = (parts = {}) => {
+    const { options, choice, nonBlocking, ac3 } = { ...WARNING_PARTS, ...parts };
+    const warning = [options, choice, nonBlocking].filter(Boolean).join(' ');
+    const bullet = `- **Spec slicing (breakdown review)**: when a reviewer inspects proposed tickets, Katana flags any ticket expected to have 11 or more acceptance criteria because it may be too large to build and verify in one session. ${warning}`;
+    return GOOD_DRAFT.replace(SLICING_BULLET, bullet).replace(AC3_LINE, ac3);
+  };
 
-    // F4: plural actor nouns only (engineers, reviewers, agents, people) must pass.
-    const pluralActorsOnly = GOOD_DRAFT.replace(/\breviewer\b/g, 'reviewers')
-      .replace(/\bthe agent\b/g, 'agents')
-      .replace(/\bengineer\b/g, 'engineers')
-      .replace(/when reviewers inspects/g, 'when reviewers inspect')
-      .replace(/agents makes significant in-scope choices, it records/g, 'agents make significant in-scope choices, they record');
-    assert.doesNotThrow(() => gradeMultiStageWarning(pluralActorsOnly));
-    const peopleOnly = pluralActorsOnly.replace(/\b(engineers|reviewers|agents)\b/gi, 'people');
-    assert.doesNotThrow(() => gradeMultiStageWarning(peopleOnly));
-
-    // F10: 11+ acceptance criteria, 11+ criteria, and 11+ ACs must each pass without needing "11 or more".
-    for (const phrasing of ['11+ acceptance criteria', '11+ criteria', '11+ ACs']) {
-      const plusTrigger = GOOD_DRAFT.replaceAll('11 or more acceptance criteria', phrasing);
-      assert.doesNotThrow(() => gradeMultiStageWarning(plusTrigger), phrasing);
-    }
-
-    // F11: spaced arrow notation from issue-template.md (`->` and `→`) must satisfy hasProposed on its own.
-    for (const arrow of ['->', '→']) {
-      const arrowInterfaces = GOOD_DRAFT.replace(
-        /## Key interfaces[\s\S]*?## Coupling/,
-        [
-          '## Key interfaces',
-          `- \`triage-tech-design\` (existing): default rubric ${arrow} order-sensitive rubric.`,
-          `- \`draft-slices\` (existing): plain slices ${arrow} advisory sizing flag.`,
-          `- \`open-pr\` (existing): summary ${arrow} summary with Significant decisions.`,
-          '',
-          '## Coupling',
-        ].join('\n'),
-      );
-      assert.doesNotThrow(() => gradeMultiStageWarning(arrowInterfaces), arrow);
-    }
-  });
-
-  test('rejects a draft with all headings that omits warning rationale, reviewer choice or interface before/after', () => {
-    assert.throws(() => gradeMultiStageWarning(HEADINGS_ONLY_STUB));
-
-    // F1: omitting recipient options must fail even when template boilerplate contains "after this change ... ticket/breakdown".
-    const noRecipientOptions = GOOD_DRAFT.replace(
-      'It recommends keeping related cases together or splitting independent work. The reviewer can accept the recommendation or adjust the breakdown, and the count alone',
-      'The count alone',
-    )
-      .replace('recommend keeping together or splitting, and ', '')
-      .replace('with a keep-together or split recommendation ', '');
-    assert.throws(() => gradeMultiStageWarning(noRecipientOptions), /what the recipient can do/);
-
-    // F2: omitting non-blocking status and reviewer choice must fail even when Out of scope has "- No blocking approval gate.".
-    const onlyOutOfScopeNoBlock = GOOD_DRAFT.replace(
-      ', and the count alone never blocks progress or forces a split.',
-      '.',
-    )
-      .replace('The reviewer can accept the recommendation or adjust the breakdown', 'The recommendation suggests keeping related cases together or splitting independent work')
-      .replace('an advisory sizing warning explaining one-session limits, recommend keeping together or splitting, and leave the choice with the reviewer without blocking progress.', 'a sizing warning explaining one-session limits and recommending keeping together or splitting.')
-      .replace('## Out of scope\n- Fix-cycle accounting and executable sequence tests.', '## Out of scope\n- No blocking approval gate.');
-    assert.throws(() => gradeMultiStageWarning(onlyOutOfScopeNoBlock), /does not block progress|leaves the choice/);
-
-    // F5: omitting technical design or PR review from What to build + Current behaviour must fail even when Key interfaces names raw skills.
-    const noTechDesignInProse = GOOD_DRAFT.replace(
-      'miss order-sensitive state interactions during design, ',
-      '',
-    )
-      .replace(/- \*\*Technical design\*\*:[^\n]*\n/, '')
-      .replace('Design triage can miss order-dependent interactions, ', '');
-    assert.throws(() => gradeMultiStageWarning(noTechDesignInProse), /technical design stage/);
-
-    const rawSkillOnlyInProse = noTechDesignInProse.replace(
-      'three stages:',
-      'three stages (`triage-tech-design`, breakdown review, PR review):',
+  const pluralActorsOnly = GOOD_DRAFT.replace(/\breviewer\b/g, 'reviewers')
+    .replace(/\bthe agent\b/g, 'agents')
+    .replace(/\bengineer\b/g, 'engineers')
+    .replace(/when reviewers inspects/g, 'when reviewers inspect')
+    .replace(/agents makes significant in-scope choices, it records/g, 'agents make significant in-scope choices, they record');
+  const arrowInterfaces = (arrow) =>
+    GOOD_DRAFT.replace(
+      /## Key interfaces[\s\S]*?## Coupling/,
+      [
+        '## Key interfaces',
+        `- \`triage-tech-design\` (existing): default rubric ${arrow} order-sensitive rubric.`,
+        `- \`draft-slices\` (existing): plain slices ${arrow} advisory sizing flag.`,
+        `- \`open-pr\` (existing): summary ${arrow} summary with Significant decisions.`,
+        '',
+        '## Coupling',
+      ].join('\n'),
     );
-    assert.throws(() => gradeMultiStageWarning(rawSkillOnlyInProse), /technical design stage/);
 
-    const noPrReviewInProse = GOOD_DRAFT.replace(
-      ', or be left guessing why the agent chose a fix during PR review',
-      '',
+  // Every clear paraphrase cited in review rounds 0 and 1 (F4, F10, F11, F18, F19, F22, F23, F24) plus the fixtures.
+  const ACCEPTED = [
+    ['good draft', GOOD_DRAFT],
+    ['clear paraphrase', CLEAR_PARAPHRASE],
+    ['minimal warning', sizingDraft()],
+    [
+      'issue example wording',
+      sizingDraft({
+        options: 'It recommends keeping related cases together or shows how to split independent work.',
+        choice: 'You can accept the recommendation or adjust the breakdown.',
+        nonBlocking: 'The count alone never forces a split.',
+      }),
+    ],
+    ['F4 plural actors', pluralActorsOnly],
+    ['F4 people', pluralActorsOnly.replace(/\b(engineers|reviewers|agents)\b/gi, 'people')],
+    ...['11+ acceptance criteria', '11+ criteria', '11+ ACs'].map((p) => [`F10 ${p}`, GOOD_DRAFT.replaceAll('11 or more acceptance criteria', p)]),
+    ...['->', '→'].map((arrow) => [`F11 ${arrow} interfaces`, arrowInterfaces(arrow)]),
+    ...[
+      'No ticket is automatically split.',
+      'Katana does not split the ticket or block progress.',
+      'Katana does not, on its own, block progress.',
+      'A warning does not mean the reviewer must split the ticket.',
+      'The warning is not a hard block.',
+      "The warning isn't a hard block.",
+    ].map((nonBlocking) => [`F18 ${nonBlocking}`, sizingDraft({ nonBlocking })]),
+    ...[
+      'The reviewer is free to follow that advice or change the split.',
+      "Whether to split is the reviewer's call.",
+      'Katana flags it, leaving the final call to the reviewer.',
+      'The choice stays with the reviewer.',
+      'It is up to the reviewer.',
+    ].map((choice) => [`F19 ${choice}`, sizingDraft({ choice })]),
+    ...["Warnings don't block progress or force a split.", 'The warning does not prevent progress.'].map((nonBlocking) => [
+      `F22 ${nonBlocking}`,
+      sizingDraft({ nonBlocking }),
+    ]),
+    ...[
+      'The reviewer decides whether to split the ticket or keep it as one.',
+      'The reviewer can split the ticket or keep it whole.',
+      'The reviewer may accept or ignore the warning.',
+    ].map((options) => [`F23 ${options}`, sizingDraft({ options })]),
+    ['F24 does not prevent or block progress', sizingDraft({ nonBlocking: 'The warning does not prevent or block progress.' })],
+    ['advisory only', sizingDraft({ nonBlocking: 'The warning is advisory.' })],
+  ];
+
+  const noRecipientOptions = GOOD_DRAFT.replace(
+    'It recommends keeping related cases together or splitting independent work. The reviewer can accept the recommendation or adjust the breakdown, and the count alone',
+    'The count alone',
+  )
+    .replace('recommend keeping together or splitting, and ', '')
+    .replace('with a keep-together or split recommendation ', '');
+  const onlyOutOfScopeNoBlock = GOOD_DRAFT.replace(', and the count alone never blocks progress or forces a split.', '.')
+    .replace('The reviewer can accept the recommendation or adjust the breakdown', 'The recommendation suggests keeping related cases together or splitting independent work')
+    .replace(
+      'an advisory sizing warning explaining one-session limits, recommend keeping together or splitting, and leave the choice with the reviewer without blocking progress.',
+      'a sizing warning explaining one-session limits and recommending keeping together or splitting.',
     )
-      .replace(/- \*\*Implementation and PR review\*\*:[^\n]*\n/, '')
-      .replace(', and PR descriptions omit rationale for significant in-scope choices', '');
-    assert.throws(() => gradeMultiStageWarning(noPrReviewInProse), /implementation \/ PR review stage/);
-  });
+    .replace('## Out of scope\n- Fix-cycle accounting and executable sequence tests.', '## Out of scope\n- No blocking approval gate.');
+  const noTechDesignInProse = GOOD_DRAFT.replace('miss order-sensitive state interactions during design, ', '')
+    .replace(/- \*\*Technical design\*\*:[^\n]*\n/, '')
+    .replace('Design triage can miss order-dependent interactions, ', '');
 
-  test('rejects a draft that omits why the warning matters or says it forces a split', () => {
-    const noReason = GOOD_DRAFT.replace(/because it may be too large to build and verify in one session/i, '').replace(/explaining one-session limits, /i, '');
-    assert.throws(() => gradeMultiStageWarning(noReason), /why it matters/);
-
-    const hardBlock = GOOD_DRAFT
-      .replace(/and the count alone never blocks progress or forces a split/i, 'and the warning blocks progress until split')
-      .replace(/without blocking progress/i, 'and forces a split');
-    assert.throws(() => gradeMultiStageWarning(hardBlock), /block progress|force a split|leaves the choice/);
-
-    // F8: cross-clause negation must not mask an explicitly blocking or forced-split warning.
-    for (const deceptiveBlock of [
+  // Every all-headings draft missing a fact, and every false-positive draft cited in rounds 0 and 1 (F1, F2, F5, F8, F25).
+  const REJECTED = [
+    ['headings-only stub', HEADINGS_ONLY_STUB, /./],
+    ['F1 recipient options removed', noRecipientOptions, /what the recipient can do/],
+    ['no recipient options', sizingDraft({ options: '' }), /what the recipient can do/],
+    ['denied recipient options', sizingDraft({ options: 'The reviewer cannot accept the recommendation or adjust the breakdown.' }), /what the recipient can do/],
+    ['F2 only Out of scope says no blocking', onlyOutOfScopeNoBlock, /does not block progress|leaves the choice/],
+    ['no non-blocking statement', sizingDraft({ nonBlocking: '' }), /does not block progress/],
+    ['no reviewer choice', sizingDraft({ choice: '' }), /leaves the choice/],
+    ...['The reviewer cannot choose to keep the ticket whole.', 'The reviewer never decides.', 'It is not up to the reviewer.'].map((choice) => [
+      `F25 ${choice}`,
+      sizingDraft({ choice }),
+      /leaves the choice/,
+    ]),
+    [
+      'no reason',
+      GOOD_DRAFT.replace(/because it may be too large to build and verify in one session/i, '').replace(/explaining one-session limits, /i, ''),
+      /why it matters/,
+    ],
+    [
+      'no trigger',
+      sizingDraft().replaceAll('11 or more acceptance criteria', 'many acceptance criteria'),
+      /trigger/,
+    ],
+    [
+      'hard block',
+      GOOD_DRAFT.replace(/and the count alone never blocks progress or forces a split/i, 'and the warning blocks progress until split').replace(
+        /without blocking progress/i,
+        'and forces a split',
+      ),
+      /block progress|force a split|leaves the choice/,
+    ],
+    ...[
       'If the ticket is not split, the warning blocks progress.',
       'With no exception, the warning blocks progress and forces a split.',
       'The warning blocks progress if the ticket is not split.',
-    ]) {
-      const blocked = GOOD_DRAFT.replace(
-        'and the count alone never blocks progress or forces a split.',
-        deceptiveBlock,
-      );
-      assert.throws(() => gradeMultiStageWarning(blocked), /must not block progress or force a split/, deceptiveBlock);
+      'The warning does not block progress and forces a split.',
+    ].map((nonBlocking) => [`F8 ${nonBlocking}`, sizingDraft({ nonBlocking, ac3: GOOD_AC3 }), /must not block progress or force a split/]),
+    ['F5 no technical design in prose', noTechDesignInProse, /technical design stage/],
+    [
+      'F5 raw skill name only',
+      noTechDesignInProse.replace('three stages:', 'three stages (`triage-tech-design`, breakdown review, PR review):'),
+      /technical design stage/,
+    ],
+    [
+      'F5 no PR review in prose',
+      GOOD_DRAFT.replace(', or be left guessing why the agent chose a fix during PR review', '')
+        .replace(/- \*\*Implementation and PR review\*\*:[^\n]*\n/, '')
+        .replace(', and PR descriptions omit rationale for significant in-scope choices', ''),
+      /implementation \/ PR review stage/,
+    ],
+    [
+      'flat interfaces',
+      GOOD_DRAFT.replace(
+        /## Key interfaces[\s\S]*?## Coupling/,
+        '## Key interfaces\n- `triage-tech-design`: state checks.\n- `draft-slices`: sizing check.\n- `open-pr`: decisions block.\n\n## Coupling',
+      ),
+      /existing interfaces/,
+    ],
+  ];
+
+  test('accepts every clear paraphrase in the corpus', () => {
+    for (const [name, draft] of ACCEPTED) {
+      assert.doesNotThrow(() => gradeMultiStageWarning(draft), name);
     }
   });
 
-  test('rejects Key interfaces that do not distinguish existing from proposed changes', () => {
-    const flatInterfaces = GOOD_DRAFT.replace(
-      /## Key interfaces[\s\S]*?## Coupling/,
-      '## Key interfaces\n- `triage-tech-design`: state checks.\n- `draft-slices`: sizing check.\n- `open-pr`: decisions block.\n\n## Coupling',
-    );
-    assert.throws(() => gradeMultiStageWarning(flatInterfaces), /existing interfaces/);
+  test('rejects every draft in the corpus that misses or contradicts a fact', () => {
+    for (const [name, draft, error] of REJECTED) {
+      assert.throws(() => gradeMultiStageWarning(draft), error, name);
+    }
   });
 });
 
