@@ -14,6 +14,9 @@ const REQUIRED = ['Source', 'Operations', 'Shared state', 'Failure and recovery'
 const FIELDS = [...REQUIRED, 'Run', 'Replay'];
 const SOURCE = /^(?:(?:AC|R|F)\d+(?:\s*\(\s*R\d+(?:\s*,\s*R\d+)*\s*\))?|(?:design|adr|domain|contract):\s*\S.*)$/i;
 const TEST_REF = /`([^`]+)`\s*(?:›|>)\s*`([^`]+)`/;
+const MARKERS = /^(?:>[ \t]*|(?:[-*+]|\d+[.)])[ \t]+)+/;
+const RUN = /^Run:[ \t]*(.*?)[ \t]*$/;
+const RUN_UNSUPPORTED = "is not supported: name a sequence test in the owning repo's normal suite; dropping the Run line alone adds no coverage";
 
 /** Reads a line as Markdown does: up to three leading spaces carry no meaning, and an ATX heading
  * loses its closing hashes. Four or more spaces make body text, left as it is. */
@@ -29,8 +32,8 @@ function asMarkdownLine(line) {
  * `## State rules` section, which runs to the next `## ` heading that is not a rule. Inside it every
  * non-blank line is a `### S<n> · <rule>` heading, a `- <Field>: <value>` line, a `none: <reason>`
  * line or an indented continuation of the field or none line above; any other line, an indented one
- * that reads as a heading, field or none line once its indentation is gone, and a repeated field, is
- * kept in `malformed`, and the fields after a malformed line belong to no rule.
+ * that reads as a heading, field or none line once its indentation and blockquote or list markers are
+ * gone, and a repeated field, is kept in `malformed`, and the fields after a malformed line belong to no rule.
  */
 export function parseStateRules(markdown) {
   const raw = markdown.replaceAll('\r\n', '\n').split('\n');
@@ -67,7 +70,9 @@ export function parseStateRules(markdown) {
       if (field === 'none') stateless = `${stateless} ${line.trim()}`.trim();
       else current.fields[field] = `${current.fields[field]} ${line.trim()}`.trim();
     } else {
-      malformed.push(/^#/.test(line.trim()) ? `malformed rule heading "${line.trim()}": write ### S<n> · <rule>`
+      const run = RUN.exec(line.trim().replace(MARKERS, ''));
+      malformed.push(run ? `${current?.id ?? 'State rules'}: Run: ${run[1]} ${RUN_UNSUPPORTED}`
+        : /^#/.test(line.trim()) ? `malformed rule heading "${line.trim()}": write ### S<n> · <rule>`
         : `malformed line "${line.trim()}" in State rules: write ### S<n> · <rule>, a known field, none: <reason> or an indented continuation`);
       current = { fields: {} };
       field = null;
@@ -76,10 +81,12 @@ export function parseStateRules(markdown) {
   return { commit, hasSection: true, stateless, rules, malformed };
 }
 
-/** Whether a line, its indentation gone, reads as a heading, a known field or a none line: never a continuation. */
+/** Whether a line, its indentation and blockquote or list markers gone, reads as a heading, a known field
+ * or a none line: never a continuation. */
 function structural(text) {
-  const entry = /^[-*][ \t]+([A-Za-z][A-Za-z ]*?):/.exec(text);
-  return text.startsWith('#') || NONE.test(text) || (entry !== null && FIELDS.includes(entry[1]));
+  const bare = text.replace(MARKERS, '');
+  const entry = /^([A-Za-z][A-Za-z ]*?):/.exec(bare);
+  return bare.startsWith('#') || NONE.test(bare) || (entry !== null && FIELDS.includes(entry[1]));
 }
 
 function gitIn(checkout) {
@@ -165,8 +172,7 @@ export function checkStateRules({ summary, commit, checkout = '.' }) {
     if (outcome === 'fail') invalid.push(fields.Replay ? `Result is fail: replay ${fields.Replay}` : 'a fail Result needs Replay');
 
     if ('Run' in fields) {
-      invalid.push(`Run: ${fields.Run} is not supported: name a sequence test in the owning repo's normal suite; `
-        + 'dropping the Run line alone adds no coverage');
+      invalid.push(`Run: ${fields.Run} ${RUN_UNSUPPORTED}`);
     }
 
     if (summaryCommit && summaryCommit.toLowerCase() !== commit.toLowerCase() && paths.length > 0) {

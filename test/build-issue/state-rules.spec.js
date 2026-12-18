@@ -254,6 +254,49 @@ describe('MEI-336: state-rules.mjs check', () => {
     }
   });
 
+  test('a rule block behind blockquote or list markers is malformed under a field or a none line, never a continuation', () => {
+    // F20: an absorbed S2 would leave S1's Test reference, or the none reason, intact and the check passing.
+    const { dir, first } = repo(ORDERS);
+    const s1 = rule('S1', { Result: undefined }).replace('- Test:', '- Result: pass\n- Test:');
+    const s2 = rule('S2', { Test: '`test/gone.test.js` › `S2 restart keeps holds`' });
+    const prefixes = {
+      'an indented blockquote': '  > ',
+      'a blockquote with no space': '  >',
+      'a nested blockquote': '  > > ',
+      'an indented list item': '  - ',
+      'an ordered list item': '  1. ',
+      'a list item in a blockquote': '  > - ',
+      'a blockquote in a list item': '    + > ',
+    };
+    for (const [name, prefix] of Object.entries(prefixes)) {
+      const hidden = s2.split('\n').map((line) => (line ? `${prefix}${line}` : line)).join('\n');
+      for (const [above, body] of [['a field', [s1, hidden].join('\n')], ['a none line', `none: a pure formatter\n${hidden}`]]) {
+        const { code, out } = check(dir, summary(first, body), first);
+        assert.equal(code, 3, `${name} under ${above}: ${JSON.stringify(out)}`);
+        assert.match(out.reasons.join('\n'), /malformed /, `${name} under ${above}`);
+      }
+      const parsed = parseStateRules(summary(first, [s1, hidden].join('\n')));
+      assert.equal(parsed.rules[0].fields.Test, '`test/orders.test.js` › `S1 keeps every unresolved problem visible`', name);
+    }
+    // Legitimate wrapped values keep wrapping, a wrapped list of sequences and a quoted reason included.
+    const listed = rule('S1').replace('- Sequences: pay → failPayment; pay → failPayment → restart',
+      '- Sequences:\n  - pay → failPayment\n  - pay → failPayment → restart');
+    assert.equal(check(dir, summary(first, listed), first).code, 0);
+    assert.equal(parseStateRules(summary(first, listed)).rules[0].fields.Sequences, '- pay → failPayment - pay → failPayment → restart');
+    assert.equal(check(dir, summary(first, 'none: a pure formatter;\n  > no operation reads state another writes'), first).code, 0);
+  });
+
+  test('an indented Run line is rejected as obsolete, never read as a continuation of the field above', () => {
+    // Amendment r3: a Run line hidden as a continuation must fail with the same request for a suite test.
+    const { dir, first } = repo(ORDERS);
+    const s1 = rule('S1', { Result: undefined }).replace('- Test:', '- Result: pass\n- Test:');
+    for (const line of ['  Run: e2e', '    - Run: e2e', '  > - Run: e2e', '\tRun: e2e']) {
+      const { code, out } = check(dir, summary(first, `${s1}${line}\n`), first);
+      assert.equal(code, 3, `${JSON.stringify(line)}: ${JSON.stringify(out)}`);
+      assert.match(out.reasons.join('\n'), /S1: Run: e2e is not supported: name a sequence test in the owning repo's normal suite/, JSON.stringify(line));
+    }
+  });
+
   test('a none reason may wrap onto an indented line', () => {
     // F37: the reason continues as a field does.
     const { dir, first } = repo(ORDERS);

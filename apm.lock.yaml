@@ -28,7 +28,7 @@ dependencies:
     .claude/skills/address-findings/SKILL.md: sha256:d5809765dacdf93da5c252e0f3cc8f2cbd3f2fe35152ee9c9544681ac6859ca1
     .claude/skills/address-findings/attempts.md: sha256:f430145b5e9d9f85869bbb4036e6018bea8a61d43c138d61582947079ad591d7
     .claude/skills/address-findings/scripts/address.mjs: sha256:3de051a6b878aa3693fe14f7b82da18cfd9b4566a83718b39359ee1e805886e9
-    .claude/skills/address-findings/scripts/state-rules.mjs: sha256:77ace0c2625878455b247687cf94e2d6c96bdbee1a173f2659c93b3efc860997
+    .claude/skills/address-findings/scripts/state-rules.mjs: sha256:8c45034c6484192bf523a017e2b9b63e5d8a9810b56d87a1915436a10e659daa
     .claude/skills/address-findings/state-rules.md: sha256:f06c6b081adeb84de3874faed039bf3cc735e4250df42e23f7e9433b28372fb9
   source: local
   local_path: ./src/skills/sdlc/atomic/address-findings
@@ -1964,7 +1964,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/address-findings
   active_owner: ./src/skills/sdlc/atomic/address-findings
-  content_hash: sha256:77ace0c2625878455b247687cf94e2d6c96bdbee1a173f2659c93b3efc860997
+  content_hash: sha256:8c45034c6484192bf523a017e2b9b63e5d8a9810b56d87a1915436a10e659daa
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/address-findings/state-rules.md
@@ -2270,7 +2270,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/build-issue
   active_owner: ./src/skills/sdlc/atomic/build-issue
-  content_hash: sha256:77ace0c2625878455b247687cf94e2d6c96bdbee1a173f2659c93b3efc860997
+  content_hash: sha256:8c45034c6484192bf523a017e2b9b63e5d8a9810b56d87a1915436a10e659daa
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/build-issue/significance.md
@@ -4880,7 +4880,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/address-findings
   active_owner: ./src/skills/sdlc/atomic/address-findings
-  content_hash: sha256:77ace0c2625878455b247687cf94e2d6c96bdbee1a173f2659c93b3efc860997
+  content_hash: sha256:8c45034c6484192bf523a017e2b9b63e5d8a9810b56d87a1915436a10e659daa
 - kind: project-relative
   target: claude
   value: .claude/skills/address-findings/state-rules.md
@@ -5186,7 +5186,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/build-issue
   active_owner: ./src/skills/sdlc/atomic/build-issue
-  content_hash: sha256:77ace0c2625878455b247687cf94e2d6c96bdbee1a173f2659c93b3efc860997
+  content_hash: sha256:8c45034c6484192bf523a017e2b9b63e5d8a9810b56d87a1915436a10e659daa
 - kind: project-relative
   target: claude
   value: .claude/skills/build-issue/significance.md
