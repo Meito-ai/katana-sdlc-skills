@@ -132,9 +132,9 @@ review changes verdicts.
 ### 4. Record
 
 With `state-rules-output`, first pipe the updated summary, its `Commit:` at HEAD, to
-`node <skill-dir>/scripts/state-rules.mjs check - --commit <HEAD>` (adding `--checkout <checkout>` across
-repos); still failing, end `blocked: state rules fail: <rule>`. Then pipe the outcomes to the script as
-JSON, one object per open finding, saved to no file:
+`node <skill-dir>/scripts/state-rules.mjs check - --commit <HEAD>` (adding `--checkout <checkout> --repo <repo>`
+across repos); still failing, end `blocked: state rules fail: <rule>`. Then pipe the outcomes as JSON,
+one object per open finding, saved to no file:
 
 ```json
 [

@@ -17,7 +17,9 @@ Trace each rule to an approved source: a criterion (`AC2`), requirement (`R4`), 
 ## Sequence tests
 
 Put each rule's test in the project's normal suite; a rule whose only seam is an end-to-end scenario
-outside the `checks` commands marks `Run: e2e` and names its scenario. Test first: the test fails before the behaviour exists.
+outside the `checks` commands marks `Run: e2e` and names its scenario. Across repos (`repo` passed)
+every rule's test sits in that repo's own suite: the check rejects `Run: e2e` there. Test first: the
+test fails before the behaviour exists.
 
 - Check the rule after every applicable step, not only at the end.
 - Cover the relevant invalid, repeated, interrupted and interacting operations and the recovery path
@@ -53,7 +55,7 @@ When a fix changes a rule's behaviour, sequences or test, update that entry, kee
 the new `Commit:`. Check the summary before handing it on:
 
 ```bash
-node <skill-dir>/scripts/state-rules.mjs check <summary> --commit <sha> [--checks <report>] [--checkout <dir>]
+node <skill-dir>/scripts/state-rules.mjs check <summary> --commit <sha> [--checks <report>] [--checkout <dir>] [--repo <name>]
 ```
 
 It fails on a missing section or field, a malformed rule heading or other line outside this format,
@@ -61,5 +63,6 @@ a repeated field, a duplicate ID, an unknown source, a
 test or path absent at the commit, any `fail` result (naming its `Replay`, which a `fail` needs), a
 stale rule (its `Paths` or test changed since the summary's commit) and an `e2e` rule whose scenario
 has a `fail` row in the `--checks` report at that commit. An `evidence` row naming the scenario
-passes it. Anything else, such as no `--checks` (as in build and fix runs), `Evidence: off`, a `gap`
-row or no row, lists the rule under `gaps`, which never fail the check: the caller names each gap.
+passes it. A `gap` row naming the scenario passes and stays in the report; no row, as with `Evidence: off`, is invalid:
+the build's E2E run must execute the scenario, or its sequence test moves into the suite. Without
+`--checks`, as in build and fix runs, the row is left to the handoff. With `--repo`, any `e2e` rule fails.

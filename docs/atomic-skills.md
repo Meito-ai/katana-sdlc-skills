@@ -319,13 +319,13 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   Docs line lists each pack file. When one operation reads state another writes and correctness depends
   on their order, repetition, interruption or recovery, the report's `## State rules` lists each rule
   with its source, operations, shared state, failure and recovery, sequences, paths, test and result,
-  and the rule's sequence tests sit in the normal suite (or an end-to-end scenario outside `checks`,
-  marked `Run: e2e`). A change
+  and the rule's sequence tests sit in the normal suite (or, in a single repo, an end-to-end scenario
+  outside `checks`, marked `Run: e2e`; across repos the check rejects it). A change
   with no such operation records `none: <reason>`. Before `done`, the bundled
   `scripts/state-rules.mjs check` validates the summary at HEAD: IDs, sources, fields, the test file and
   name, the result and drift since the summary's commit. An `e2e` rule's scenario row is read at
-  the handoff, where the checks report exists: a `fail` row fails the rule, and any other outcome
-  short of evidence is a gap the PR names.
+  the handoff, where the checks report exists: a `fail` row or no row fails the rule, and a `gap`
+  row stays in that report.
 - **Decision** · Which significant choice, design change or unsettled question does the build
   need answered, or what behaviour could not be reproduced when a go-ahead bug's regression test
   passes before any fix? A routine seam the issue doesn't list is decided without asking.

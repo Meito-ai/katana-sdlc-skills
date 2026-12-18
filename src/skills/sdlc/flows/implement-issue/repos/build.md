@@ -37,8 +37,8 @@ For each changed target, run `check-change` with `checkout=<worktree>`, `repo`, 
 (when found), `base=<baseSha>`, `checks-report=<run>/<repo>/build-0.md`,
 `output=<run>/<repo>/checks-0.md`, and no evidence. Independent targets may run at once. Withhold step 6
 until `node <skill-dir>/scripts/rounds.mjs ready <run>/<repo>/checks-0.md --commit <head>` and
-`node <build-issue dir>/scripts/state-rules.mjs check <state-rules> --commit <head> --checkout <worktree>`
-exit 0; their `reasons` rerun that repo's `build-issue`; keep the check's `gaps` for step 8.
+`node <build-issue dir>/scripts/state-rules.mjs check <state-rules> --commit <head> --checkout <worktree> --repo <name>`
+exit 0; their `reasons` rerun that repo's `build-issue`.
 
 ## 5. Update the product map
 

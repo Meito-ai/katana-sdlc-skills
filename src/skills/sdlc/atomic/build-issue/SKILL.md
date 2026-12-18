@@ -160,8 +160,8 @@ With `verification-map`, update the pack per [pack-updates.md](pack-updates.md) 
 Require a clean working tree apart from the passed ports. Run every required command, the full suite
 included, on this final HEAD. If a check fails, fix it within scope, commit, and check the new HEAD.
 End `blocked: checks fail: <check>` for an unresolved failure. Pipe the report to
-`node <skill-dir>/scripts/state-rules.mjs check - --commit <HEAD>` (with `--checkout <checkout>` when
-passed) and refresh each rule it names, else end `blocked: state rules fail: <rule>`. Confirm HEAD and the tree still match before returning the
+`node <skill-dir>/scripts/state-rules.mjs check - --commit <HEAD>` (with `--checkout <checkout>` and
+`--repo <repo>` when passed) and refresh each rule it names, else end `blocked: state rules fail: <rule>`. Confirm HEAD and the tree still match before returning the
 [build report](#build-report) per Results.
 
 ## Build report

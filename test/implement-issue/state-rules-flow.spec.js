@@ -77,14 +77,17 @@ describe('MEI-336: handoff, retry and resume check the evidence (AC5)', () => {
     assert.match(section(flow, '6. Build'), /`state-rules` and `output=<run>\/build-0\.md`/);
   });
 
-  test("the check's gaps never withhold the handoff and reach the PR as evidence gaps that make it a draft, on one repo or across repos", () => {
-    // An e2e rule whose scenario has no evidence row (Evidence: off, a budget block, the per-repo gate
-    // without a checks report) cannot be cleared by a rebuild: it is named in the PR, never looped.
-    assert.match(section(flow, '7. Hand off the commit'), /their `reasons` return to step 6; keep the check's `gaps` for step 9/);
-    assert.match(section(flow, '9. Open PR'), /and each state-rule gap step 7 kept \(`draft=yes`\)/);
-    assert.match(section(repoBuild, '4. Check each target'), /their `reasons` rerun that repo's `build-issue`; keep the check's `gaps` for step 8/);
-    assert.match(section(publish, '2. Route'), /evidence gaps alone, each repo's state-rule gaps from build\.md step 4 included, make every PR a draft naming them/);
-    assert.match(section(rulesDoc, 'Summary format'), /Anything else, such as no `--checks` \(as in build and fix runs\), `Evidence: off`, a `gap` row or no row, lists the rule under `gaps`, which never fail the check/);
+  test('an e2e rule is read from the persisted checks report in one repo and rejected across repos, and no step keeps gaps outside a port', () => {
+    // Per the person's F25 decision: across repos a state rule's test sits in its own repo's suite;
+    // in one repo a gap row stays in <run>/checks-<n>.md, which route and resume read.
+    assert.match(section(rulesDoc, 'Sequence tests'), /Across repos \(`repo` passed\) every rule's test sits in that repo's own suite: the check rejects `Run: e2e` there/);
+    assert.match(section(rulesDoc, 'Summary format'), /A `gap` row naming the scenario passes and stays in the report; no row, as with `Evidence: off`, is invalid/);
+    assert.match(section(rulesDoc, 'Summary format'), /Without `--checks`, as in build and fix runs, the row is left to the handoff/);
+    assert.match(section(repoBuild, '4. Check each target'), /state-rules\.mjs check <state-rules> --commit <head> --checkout <worktree> --repo <name>`/);
+    assert.match(section(build, '5. Check the committed build and report', 3), /\(with `--checkout <checkout>` and `--repo <repo>` when passed\)/);
+    for (const [name, text] of [['flow', flow], ['repos/build.md', repoBuild], ['repos/publish.md', publish]]) {
+      assert.doesNotMatch(flat(text), /the check's `gaps`|state-rule gaps?/, `${name} promises state-rule gaps no port carries`);
+    }
   });
 
   test('a build rerun may refresh the summary it was given in place, so state-rules equal to output never blocks', () => {
@@ -115,7 +118,7 @@ describe('MEI-336: the multi-repo path wires state rules as the single-repo path
   });
 
   test("across repos the fixer checks its summary in the repo's checkout", () => {
-    assert.match(flat(address), /state-rules\.mjs check [^.]*--commit <HEAD>[^.]*\(adding `--checkout <checkout>` across repos\)/);
+    assert.match(flat(address), /state-rules\.mjs check [^.]*--commit <HEAD>[^.]*\(adding `--checkout <checkout> --repo <repo>` across repos\)/);
   });
 });
 

@@ -171,11 +171,18 @@ describe('MEI-336: state-rules.mjs check', () => {
     '| `npm test` | 0 | pass |', 'Checks left changes: none', '', '## Evidence', `Evidence: ${mode}`, '| Criterion | Result | Where |', '|---|---|---|', ...rows, ''].join('\n');
   const writeReport = (text) => { const path = join(mkdtempSync(join(tmpdir(), 'checks-')), 'checks.md'); writeFileSync(path, text); return path; };
 
-  test("an e2e rule is classified by its own scenario's row: evidence passes, fail fails", () => {
+  test("in one repo an e2e rule is read from its scenario's row in the checks report: evidence or a gap row passes, fail fails", () => {
     const { dir, first } = repo(ORDERS);
     const passed = check(dir, summary(first, E2E), first, ['--checks', writeReport(evidenceReport(first, ['| AC2 | evidence | orders/restart-keeps-problems: `evidence/AC2.txt` |']))]);
     assert.equal(passed.code, 0, JSON.stringify(passed.out));
-    assert.deepEqual(passed.out.gaps, []);
+    assert.equal(passed.out.gaps, undefined, 'the check returns no gaps of its own: a gap lives in the checks report');
+    // A gap row (a budget block, a harness error) stays in the persisted checks report, which the
+    // route and the PR read; the rule passes and never loops back to the build.
+    for (const where of ['Budget-blocked: orders/restart-keeps-problems needs $3.60', 'orders/restart-keeps-problems: harness error']) {
+      const gap = check(dir, summary(first, E2E), first, ['--checks', writeReport(evidenceReport(first, [`| AC2 | gap | ${where} |`]))]);
+      assert.equal(gap.code, 0, `${where}: ${JSON.stringify(gap.out)}`);
+      assert.equal(gap.out.rules[0].status, 'current');
+    }
     const failed = check(dir, summary(first, E2E), first, ['--checks', writeReport(evidenceReport(first, [
       '| AC2 | fail | orders/restart-keeps-problems: hold lost after restart |',
       '| AC3 | gap | budget block: estimated $3.60 exceeds the $2.50 ceiling |',
@@ -186,36 +193,38 @@ describe('MEI-336: state-rules.mjs check', () => {
       /checks report ran on c{40}/);
   });
 
-  test('every other e2e outcome is a gap that never withholds the handoff, whatever its wording', () => {
-    // A rebuild cannot produce a missing row (Evidence: off, a budget block, a harness error), so
-    // the check names it as a gap for the PR instead of returning it to the build.
+  test('an e2e rule whose scenario has no row in the checks report is invalid: move its sequence test into the suite', () => {
+    // The build's own E2E run must execute the scenario; otherwise the rule's test belongs in the suite.
     const { dir, first } = repo(ORDERS);
     const cases = {
       'Evidence: off': evidenceReport(first, [], 'off'),
-      'a Budget-blocked row': evidenceReport(first, ['| AC2 | gap | Budget-blocked: orders/restart-keeps-problems needs $3.60 |']),
-      "a plan estimate's budget block": evidenceReport(first, ['| AC2 | gap | plan estimate $3.60 over the $2.50 ceiling (budget block) |']),
-      'a harness error': evidenceReport(first, ['| AC2 | gap | orders/restart-keeps-problems: harness error |']),
       "another scenario's gap": evidenceReport(first, ['| AC3 | gap | orders/export: missing credential |']),
       'a longer scenario name': evidenceReport(first, ['| AC2 | evidence | orders/restart-keeps-problems-extended: `evidence/AC2.txt` |']),
     };
     for (const [name, text] of Object.entries(cases)) {
       const { code, out } = check(dir, summary(first, E2E), first, ['--checks', writeReport(text)]);
-      assert.equal(code, 0, `${name}: ${JSON.stringify(out)}`);
-      assert.equal(out.rules[0].status, 'current', name);
-      assert.match(out.gaps.join('\n'), /^S1: no e2e evidence for orders\/restart-keeps-problems: /, name);
+      assert.equal(code, 3, `${name}: ${JSON.stringify(out)}`);
+      assert.equal(out.rules[0].status, 'invalid', name);
+      assert.match(out.reasons.join('\n'), /S1: no row in the checks report names orders\/restart-keeps-problems: .*move the sequence test into the suite/, name);
     }
-    const off = check(dir, summary(first, E2E), first, ['--checks', writeReport(cases['Evidence: off'])]);
-    assert.match(off.out.gaps[0], /Evidence: off/);
-    const harness = check(dir, summary(first, E2E), first, ['--checks', writeReport(cases['a harness error'])]);
-    assert.match(harness.out.gaps[0], /gap: orders\/restart-keeps-problems: harness error/);
   });
 
-  test('without --checks, as in build and fix runs and the per-repo gate, an e2e rule is a gap', () => {
+  test('without --checks, as in build and fix runs in one repo, the e2e row is left to the handoff', () => {
     const { dir, first } = repo(ORDERS);
     const { code, out } = check(dir, summary(first, E2E), first);
     assert.equal(code, 0, JSON.stringify(out));
     assert.equal(out.rules[0].status, 'current');
-    assert.match(out.gaps.join('\n'), /S1: no e2e evidence for orders\/restart-keeps-problems: no checks report/);
+  });
+
+  test("across repos (--repo) a Run: e2e rule is rejected: its test belongs in that repo's own suite", () => {
+    const { dir, first } = repo(ORDERS);
+    const report = writeReport(evidenceReport(first, ['| AC2 | evidence | orders/restart-keeps-problems: `evidence/AC2.txt` |']));
+    for (const extra of [['--repo', 'orders-api'], ['--repo', 'orders-api', '--checks', report]]) {
+      const { code, out } = check(dir, summary(first, E2E), first, extra);
+      assert.equal(code, 3, `${extra.join(' ')}: ${JSON.stringify(out)}`);
+      assert.match(out.reasons.join('\n'), /S1: Run: e2e is not allowed across repos: put the sequence test in orders-api's own suite/);
+    }
+    assert.equal(check(dir, summary(first, rule('S1')), first, ['--repo', 'orders-api']).code, 0);
   });
 
   test('the check fails closed where the format is not met: a malformed heading, a missing path', () => {

@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const USAGE = `usage:
-  state-rules.mjs check <summary | -> --commit <sha> [--checks <report>] [--checkout <dir>]`;
+  state-rules.mjs check <summary | -> --commit <sha> [--checks <report>] [--checkout <dir>] [--repo <name>]`;
 const fullSha = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i;
 const REQUIRED = ['Source', 'Operations', 'Shared state', 'Failure and recovery', 'Sequences', 'Paths', 'Test', 'Result'];
 const FIELDS = [...REQUIRED, 'Run', 'Replay'];
@@ -105,32 +105,30 @@ function evidenceOf(report) {
 }
 
 /**
- * Classifies a `Run: e2e` rule by the rows naming its scenario: a `fail` row fails the rule, an
- * `evidence` (or `pass`) row passes it, and anything else is a gap the caller names and never
- * withholds on: no report, `Evidence: off`, a gap row or no row at all.
+ * Why a `Run: e2e` rule fails against the checks report, or null: a `fail` row naming its scenario
+ * fails it, an `evidence`, `pass` or `gap` row passes it (a gap stays in the report, which the route
+ * reads), and no row naming it, as with `Evidence: off`, makes it invalid.
  */
-function e2eOutcome(evidence, scenario) {
-  if (evidence === null) return { gap: 'no checks report at the commit' };
+function e2eFailure(evidence, scenario) {
   const rows = evidence.rows.filter(({ where }) => names(where, scenario));
   const failed = rows.find(({ result }) => result === 'fail');
-  if (failed) return { fail: failed.where };
-  if (rows.some(({ result }) => ['evidence', 'pass'].includes(result))) return {};
-  if (evidence.off) return { gap: 'the checks report has Evidence: off' };
-  const gap = rows.find(({ result }) => result === 'gap');
-  return { gap: gap ? `gap: ${gap.where}` : 'no evidence row in the checks report names it' };
+  if (failed) return `${scenario} fails in the checks report: ${failed.where}`;
+  if (rows.some(({ result }) => ['evidence', 'pass', 'gap'].includes(result))) return null;
+  return `no row in the checks report names ${scenario}: ${evidence.off ? 'the report has Evidence: off; ' : ''}`
+    + "the build's E2E run must execute it, or move the sequence test into the suite and drop Run: e2e";
 }
 
 /**
  * Checks a state-rule summary against `commit`: each rule's ID, source, required fields, test
  * reference at the commit and result, drift since the summary's own commit and, for `Run: e2e`
- * rules, the row naming its scenario in the `checks` report stamped at the commit (see
- * e2eOutcome). Runs no tests.
+ * rules, the row naming its scenario in the `checks` report stamped at the commit (see e2eFailure;
+ * without a report the row is left to the handoff). With `repo` (across repos) a `Run: e2e` rule is
+ * invalid: its test belongs in that repo's own suite. Runs no tests.
  */
-export function checkStateRules({ summary, commit, checkout = '.', checks = null }) {
+export function checkStateRules({ summary, commit, checkout = '.', checks = null, repo = null }) {
   const git = gitIn(checkout);
   const parsed = parseStateRules(summary);
   const reasons = [];
-  const gaps = [];
   const result = (rules = []) => ({
     valid: reasons.length === 0,
     commit,
@@ -138,7 +136,6 @@ export function checkStateRules({ summary, commit, checkout = '.', checks = null
     stateless: parsed.stateless !== null && parsed.stateless !== '' && parsed.rules.length === 0,
     rules,
     reasons,
-    gaps,
   });
 
   if (!parsed.commit) reasons.push('summary has no Commit line');
@@ -202,10 +199,10 @@ export function checkStateRules({ summary, commit, checkout = '.', checks = null
 
     const run = (fields.Run ?? 'checks').toLowerCase();
     if (!['checks', 'e2e'].includes(run)) invalid.push('Run must be checks or e2e');
-    if (run === 'e2e' && ref) {
-      const { fail, gap } = e2eOutcome(evidence, ref[2]);
-      if (fail) invalid.push(`${ref[2]} fails in the checks report: ${fail}`);
-      else if (gap) gaps.push(`${id}: no e2e evidence for ${ref[2]}: ${gap}`);
+    if (run === 'e2e' && repo !== null) invalid.push(`Run: e2e is not allowed across repos: put the sequence test in ${repo}'s own suite`);
+    else if (run === 'e2e' && ref && evidence) {
+      const failure = e2eFailure(evidence, ref[2]);
+      if (failure) invalid.push(failure);
     }
 
     if (summaryCommit && summaryCommit.toLowerCase() !== commit.toLowerCase() && paths.length > 0) {
@@ -223,7 +220,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const { values: options, positionals } = parseArgs({
       allowPositionals: true,
-      options: { commit: { type: 'string' }, checks: { type: 'string' }, checkout: { type: 'string' } },
+      options: { commit: { type: 'string' }, checks: { type: 'string' }, checkout: { type: 'string' }, repo: { type: 'string' } },
     });
     const [command, summaryPath] = positionals;
     if (command !== 'check' || !summaryPath || !fullSha.test(options.commit ?? '')) throw new Error(USAGE);
@@ -234,6 +231,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       commit,
       checkout,
       checks: options.checks ? readFileSync(options.checks, 'utf8') : null,
+      repo: options.repo ?? null,
     });
     console.log(JSON.stringify(result));
     if (!result.valid) process.exitCode = 3;
