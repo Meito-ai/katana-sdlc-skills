@@ -7,9 +7,11 @@ import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
+  AC_WARNING_THRESHOLD,
   DEFAULT_GRANULARITY,
   EXECUTION_PLAN_HEADING,
   EXECUTION_PLAN_MARKER,
+  checkAcAdvisory,
   checkFeasibility,
   orderBatch,
   reconcileChildren,
@@ -526,5 +528,106 @@ describe('execution-plan.mjs CLI', () => {
     const validated = runCli(['validate', '--description', descFile, '--children', childrenFile]);
     assert.equal(validated.exitCode, 0);
     assert.equal(JSON.parse(validated.stdout).valid, true);
+  });
+});
+
+describe('MEI-335 AC4-AC5: AC-count advisory and revised-cap feasibility', () => {
+  test('AC4: 10 or fewer ACs emit no count warning; 11+ ACs flag advisory keep vs split recommendations', () => {
+    assert.equal(AC_WARNING_THRESHOLD, 11);
+
+    const noWarn = checkAcAdvisory([
+      { ref: 'S1', title: 'Decline and verification sequence', estimatedAcs: 10 },
+    ]);
+    assert.equal(noWarn.ok, true);
+    assert.equal(noWarn.warnings.length, 0);
+    assert.equal(noWarn.slices[0].flagged, false);
+
+    const keepTogether = checkAcAdvisory([
+      {
+        ref: 'S1',
+        title: 'Preserve blockers across decline and verification',
+        estimatedAcs: 11,
+        behaviors: ['decline-then-verification-fail sequence'],
+        singleSessionVerifiable: true,
+        recommendation: 'keep',
+        reason: 'All 11 criteria exercise variations of the same decline and verification sequence in one test suite.',
+      },
+    ]);
+    assert.equal(keepTogether.ok, true);
+    assert.equal(keepTogether.warnings.length, 1);
+    assert.equal(keepTogether.warnings[0].recommendation, 'keep');
+    assert.equal(keepTogether.warnings[0].advisoryOnly, true);
+
+    const splitRecommended = checkAcAdvisory([
+      {
+        ref: 'S2',
+        title: 'Decline blockers and interrupted push recovery',
+        estimatedAcs: 11,
+        behaviors: ['displaying blockers after a decline', 'recovering an interrupted push'],
+        singleSessionVerifiable: false,
+        recommendation: 'split',
+        splitProposal: [
+          { title: 'Display blockers after decline', criteria: ['AC1-AC6'] },
+          { title: 'Recover interrupted push', criteria: ['AC7-AC11'] },
+        ],
+        reason: 'Two independent lifecycles can be built and verified separately in one session each.',
+      },
+    ]);
+    assert.equal(splitRecommended.ok, true);
+    assert.equal(splitRecommended.warnings.length, 1);
+    assert.equal(splitRecommended.warnings[0].recommendation, 'split');
+    assert.equal(splitRecommended.warnings[0].splitProposal.length, 2);
+    assert.equal(splitRecommended.warnings[0].advisoryOnly, true);
+
+    // Split without concrete criteria moves or missing behaviors/reason fails validation
+    const invalidSplit = checkAcAdvisory([
+      {
+        ref: 'S3',
+        title: 'Oversized without split detail',
+        estimatedAcs: 12,
+        behaviors: ['behavior A', 'behavior B'],
+        singleSessionVerifiable: false,
+        recommendation: 'split',
+        reason: 'Too big',
+      },
+    ]);
+    assert.equal(invalidSplit.ok, false);
+    assert.match(invalidSplit.errors.join(' '), /splitProposal|criteria/i);
+  });
+
+  test('AC4-AC5 CLI: ac-check and revised breakdown sizing cap-infeasibility leave existing children unchanged', () => {
+    const acRes = runCli(['ac-check'], {
+      stdin: JSON.stringify([
+        { ref: 'S1', title: 'Ten ACs', estimatedAcs: 10 },
+        {
+          ref: 'S2',
+          title: 'Eleven ACs cohesive',
+          estimatedAcs: 11,
+          behaviors: ['decline-verification ordering'],
+          singleSessionVerifiable: true,
+          recommendation: 'keep',
+          reason: 'One interacting sequence tested together.',
+        },
+      ]),
+    });
+    assert.equal(acRes.exitCode, 0, acRes.stderr);
+    const acJson = JSON.parse(acRes.stdout);
+    assert.equal(acJson.ok, true);
+    assert.equal(acJson.warnings.length, 1);
+    assert.equal(acJson.warnings[0].ref, 'S2');
+
+    // Revised breakdown after splitting pushes proposed count past max-new
+    const revised = checkFeasibility({
+      maxNew: 2,
+      proposedNewCount: 3,
+      existingChildrenCount: 2,
+      revised: true,
+    });
+    assert.equal(revised.ok, true);
+    assert.equal(revised.feasible, false);
+    assert.equal(revised.smallestFeasible, 3);
+    assert.equal(revised.existingChildrenCount, 2);
+    assert.match(revised.reason, /revised/i);
+    assert.match(revised.reason, /unchanged existing children/i);
   });
 });

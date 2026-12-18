@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 export const GRANULARITIES = ['fine', 'balanced', 'coarse'];
 export const DEFAULT_GRANULARITY = 'balanced';
+export const AC_WARNING_THRESHOLD = 11;
 export const EXECUTION_PLAN_HEADING = '## Execution plan';
 export const EXECUTION_PLAN_MARKER = '<!-- katana:execution-plan:v1 -->';
 
@@ -76,7 +77,7 @@ export function validateSizing({ granularity, maxNew } = {}) {
  * Checks whether `proposedNewCount` satisfies `maxNew`.
  * The cap applies strictly to new tickets; `existingChildrenCount` never counts against `maxNew`.
  */
-export function checkFeasibility({ maxNew, proposedNewCount, existingChildrenCount = 0 } = {}) {
+export function checkFeasibility({ maxNew, proposedNewCount, existingChildrenCount = 0, revised = false } = {}) {
   const sizing = validateSizing({ maxNew });
   if (!sizing.ok) {
     return { ok: false, invalid: true, errors: sizing.errors, reason: sizing.errors.join('; ') };
@@ -96,8 +97,10 @@ export function checkFeasibility({ maxNew, proposedNewCount, existingChildrenCou
       maxNew: sizing.maxNew,
       proposedNewCount: proposed,
       existingChildrenCount: existing,
+      revised: Boolean(revised),
     };
   }
+  const kind = revised ? 'revised' : 'initial';
   return {
     ok: true,
     feasible: false,
@@ -105,7 +108,113 @@ export function checkFeasibility({ maxNew, proposedNewCount, existingChildrenCou
     requested: sizing.maxNew,
     smallestFeasible: proposed,
     existingChildrenCount: existing,
-    reason: `requested maximum of ${sizing.maxNew} new ticket(s) is infeasible; smallest feasible breakdown needs ${proposed} new ticket(s) to preserve requirement coverage, one-session verifiability, and unchanged existing children`,
+    revised: Boolean(revised),
+    reason: `requested maximum of ${sizing.maxNew} new ticket(s) makes a safe ${kind} breakdown impossible; smallest feasible breakdown needs ${proposed} new ticket(s) to preserve requirement coverage, one-session verifiability, and unchanged existing children`,
+  };
+}
+
+/**
+ * Evaluates estimated acceptance criteria counts per slice at breakdown review.
+ * Emits no count warning at 10 or fewer ACs. Flags 11+ ACs as advisory only (count alone
+ * never forces a split), verifying that each flagged slice states behaviors, single-session
+ * verifiability, a keep/split recommendation, split criteria moves (when splitting), and why.
+ */
+export function checkAcAdvisory(slices = []) {
+  if (!Array.isArray(slices)) {
+    return { ok: false, threshold: AC_WARNING_THRESHOLD, slices: [], warnings: [], errors: ['slices must be an array'] };
+  }
+  const errors = [];
+  const evaluated = [];
+  const warnings = [];
+
+  for (let i = 0; i < slices.length; i += 1) {
+    const raw = slices[i];
+    const label = String(raw?.ref ?? raw?.title ?? `slice #${i + 1}`).trim() || `slice #${i + 1}`;
+    const estimatedAcs = Number(raw?.estimatedAcs);
+    if (!Number.isSafeInteger(estimatedAcs) || estimatedAcs < 0) {
+      errors.push(`${label}: estimatedAcs must be a non-negative integer`);
+      continue;
+    }
+    if (estimatedAcs < AC_WARNING_THRESHOLD) {
+      evaluated.push({
+        ref: raw?.ref ?? null,
+        title: String(raw?.title ?? ''),
+        estimatedAcs,
+        flagged: false,
+        warning: null,
+      });
+      continue;
+    }
+
+    const sliceErrors = [];
+    const behaviors = Array.isArray(raw?.behaviors)
+      ? raw.behaviors.map((b) => String(b ?? '').trim()).filter(Boolean)
+      : [];
+    if (behaviors.length === 0) sliceErrors.push(`${label}: flagged slice (${estimatedAcs} ACs) must list behaviors`);
+    if (typeof raw?.singleSessionVerifiable !== 'boolean') {
+      sliceErrors.push(`${label}: flagged slice (${estimatedAcs} ACs) must set singleSessionVerifiable boolean`);
+    }
+    const recommendation = typeof raw?.recommendation === 'string' ? raw.recommendation.trim().toLowerCase() : '';
+    if (recommendation !== 'keep' && recommendation !== 'split') {
+      sliceErrors.push(`${label}: flagged slice (${estimatedAcs} ACs) must recommend "keep" or "split"`);
+    }
+    const reason = String(raw?.reason ?? '').trim();
+    if (!reason) sliceErrors.push(`${label}: flagged slice (${estimatedAcs} ACs) must explain why`);
+
+    let splitProposal = null;
+    if (recommendation === 'split') {
+      if (!Array.isArray(raw?.splitProposal) || raw.splitProposal.length < 2) {
+        sliceErrors.push(`${label}: split recommendation requires splitProposal with at least 2 proposed tickets`);
+      } else {
+        const normalized = [];
+        for (let j = 0; j < raw.splitProposal.length; j += 1) {
+          const part = raw.splitProposal[j];
+          const partTitle = String(part?.title ?? '').trim();
+          const criteria = Array.isArray(part?.criteria)
+            ? part.criteria.map((c) => String(c ?? '').trim()).filter(Boolean)
+            : [];
+          if (!partTitle || criteria.length === 0) {
+            sliceErrors.push(`${label}: splitProposal[${j}] must name a title and which criteria move to it`);
+          } else {
+            normalized.push({ title: partTitle, criteria });
+          }
+        }
+        splitProposal = normalized;
+      }
+    }
+
+    if (sliceErrors.length > 0) {
+      errors.push(...sliceErrors);
+      continue;
+    }
+
+    const warning = {
+      ref: raw?.ref ?? null,
+      title: String(raw?.title ?? ''),
+      estimatedAcs,
+      behaviors,
+      singleSessionVerifiable: raw.singleSessionVerifiable,
+      recommendation,
+      ...(splitProposal ? { splitProposal } : {}),
+      reason,
+      advisoryOnly: true,
+    };
+    warnings.push(warning);
+    evaluated.push({
+      ref: raw?.ref ?? null,
+      title: String(raw?.title ?? ''),
+      estimatedAcs,
+      flagged: true,
+      warning,
+    });
+  }
+
+  return {
+    ok: errors.length === 0,
+    threshold: AC_WARNING_THRESHOLD,
+    slices: evaluated,
+    warnings,
+    errors,
   };
 }
 
@@ -754,13 +863,23 @@ export function validateExecutionPlan(epicBody, children) {
 
 function parseOptions(values) {
   const options = {};
-  for (let index = 0; index < values.length; index += 2) {
+  for (let index = 0; index < values.length; ) {
     const name = values[index];
-    const value = values[index + 1];
-    if (!name?.startsWith('--') || value === undefined) {
+    if (!name?.startsWith('--')) {
       throw new Error(`Invalid argument near ${name ?? 'end of command'}`);
     }
-    options[name.slice(2)] = value;
+    const key = name.slice(2);
+    const next = values[index + 1];
+    if (key === 'revised' && (next === undefined || next.startsWith('--'))) {
+      options[key] = 'true';
+      index += 1;
+      continue;
+    }
+    if (next === undefined) {
+      throw new Error(`Invalid argument near ${name ?? 'end of command'}`);
+    }
+    options[key] = next;
+    index += 2;
   }
   return options;
 }
@@ -778,7 +897,8 @@ async function readJsonInput(inputPath, commandName) {
 }
 
 const USAGE = `Usage:
-  execution-plan.mjs sizing    [--granularity fine|balanced|coarse] [--max-new N|none] [--proposed N] [--existing N]
+  execution-plan.mjs sizing    [--granularity fine|balanced|coarse] [--max-new N|none] [--proposed N] [--existing N] [--revised]
+  execution-plan.mjs ac-check  [--input <slices.json>]
   execution-plan.mjs order     [--input <batch.json>]
   execution-plan.mjs reconcile [--input <reconcile.json>]
   execution-plan.mjs upsert    --description <epic.md> --children <children.json>
@@ -799,11 +919,20 @@ export async function main(argv) {
         maxNew: sizing.maxNew,
         proposedNewCount: Number(options.proposed),
         existingChildrenCount: options.existing !== undefined ? Number(options.existing) : 0,
+        revised: options.revised !== undefined && String(options.revised).toLowerCase() !== 'false',
       });
       if (!feasibility.ok) throw new Error(feasibility.reason);
       return JSON.stringify({ ...sizing, ...feasibility }, null, 2);
     }
     return JSON.stringify(sizing, null, 2);
+  }
+
+  if (command === 'ac-check') {
+    const payload = await readJsonInput(options.input, 'ac-check');
+    const slices = Array.isArray(payload) ? payload : payload?.slices;
+    const result = checkAcAdvisory(slices);
+    if (!result.ok) throw new Error(JSON.stringify(result, null, 2));
+    return JSON.stringify(result, null, 2);
   }
 
   if (command === 'order') {
