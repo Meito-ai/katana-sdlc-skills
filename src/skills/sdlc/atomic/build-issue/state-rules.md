@@ -58,4 +58,5 @@ node <skill-dir>/scripts/state-rules.mjs check <summary> --commit <sha> [--check
 
 It fails on a missing section or field, a duplicate ID, an unknown source, a test absent at the commit,
 a `fail` without `Replay`, a stale rule (its `Paths` or test changed since the summary's commit) and,
-with `--checks`, an `e2e` rule without a passing evidence row in that commit's report.
+with `--checks`, an `e2e` rule without a passing evidence row in that commit's report. Without
+`--checks`, as in build and fix runs, it lists an `e2e` rule under `gaps` for the handoff to check.

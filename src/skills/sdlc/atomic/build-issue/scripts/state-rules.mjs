@@ -67,12 +67,14 @@ function evidenceRows(report) {
 /**
  * Checks a state-rule summary against `commit`: each rule's ID, source, required fields, test
  * reference at the commit and result, drift since the summary's own commit and, for `Run: e2e`
- * rules, a passing evidence row in the checks report stamped at the commit. Runs no tests.
+ * rules given a `checks` report, a passing evidence row in that report stamped at the commit.
+ * Without `checks` an e2e rule's evidence is a gap left to the handoff. Runs no tests.
  */
 export function checkStateRules({ summary, commit, checkout = '.', checks = null }) {
   const git = gitIn(checkout);
   const parsed = parseStateRules(summary);
   const reasons = [];
+  const gaps = [];
   const result = (rules = []) => ({
     valid: reasons.length === 0,
     commit,
@@ -80,6 +82,7 @@ export function checkStateRules({ summary, commit, checkout = '.', checks = null
     stateless: parsed.stateless !== null && parsed.stateless !== '' && parsed.rules.length === 0,
     rules,
     reasons,
+    gaps,
   });
 
   if (!parsed.commit) reasons.push('summary has no Commit line');
@@ -141,7 +144,7 @@ export function checkStateRules({ summary, commit, checkout = '.', checks = null
     const run = (fields.Run ?? 'checks').toLowerCase();
     if (!['checks', 'e2e'].includes(run)) invalid.push('Run must be checks or e2e');
     if (run === 'e2e' && ref) {
-      if (checks === null) invalid.push('an e2e rule needs --checks <report> at the commit');
+      if (checks === null) gaps.push(`${id}: e2e evidence for ${ref[2]} is read at handoff with --checks`);
       else if (evidence && !evidence.some(({ result: row, where }) => ['evidence', 'pass'].includes(row) && where.includes(ref[2]))) {
         invalid.push(`no passing evidence row for ${ref[2]} in the checks report`);
       }

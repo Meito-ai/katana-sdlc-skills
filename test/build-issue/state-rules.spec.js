@@ -173,12 +173,20 @@ describe('MEI-336: state-rules.mjs check', () => {
       '| `npm test` | 0 | pass |', 'Checks left changes: none', '', '## Evidence', 'Evidence: evidence', '| Criterion | Result | Where |', '|---|---|---|',
       `| AC2 | ${result} | orders/restart-keeps-problems: \`evidence/AC2.txt\` |`, ''].join('\n');
     const write = (text) => { const path = join(mkdtempSync(join(tmpdir(), 'checks-')), 'checks.md'); writeFileSync(path, text); return path; };
-    assert.match(check(dir, summary(first, e2e), first).out.reasons.join('\n'), /S1: an e2e rule needs --checks/);
     assert.equal(check(dir, summary(first, e2e), first, ['--checks', write(report(first, 'evidence'))]).code, 0);
     assert.match(check(dir, summary(first, e2e), first, ['--checks', write(report(first, 'fail'))]).out.reasons.join('\n'),
       /S1: no passing evidence row for orders\/restart-keeps-problems/);
     assert.match(check(dir, summary(first, e2e), first, ['--checks', write(report('c'.repeat(40), 'evidence'))]).out.reasons.join('\n'),
       /checks report ran on c{40}/);
+  });
+
+  test('without --checks an e2e rule passes the build and fix checks and its evidence is left to the handoff', () => {
+    const { dir, first } = repo(ORDERS);
+    const e2e = rule('S1', { Run: 'e2e', Test: '`eval/orders.scenario.js` › `orders/restart-keeps-problems`' });
+    const { code, out } = check(dir, summary(first, e2e), first);
+    assert.equal(code, 0, JSON.stringify(out));
+    assert.equal(out.rules[0].status, 'current');
+    assert.match(out.gaps.join('\n'), /S1: e2e evidence for orders\/restart-keeps-problems is read at handoff with --checks/);
   });
 
   test('reads the summary from stdin when its path is -', () => {
