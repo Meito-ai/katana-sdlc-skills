@@ -49,7 +49,9 @@ const MODEL_TRAILER_FIELD_MAP = new Map([
 ]);
 
 const FULL_SHA_RE = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i;
-const EMBEDDED_COMMIT_RE = /\bcommit\s+`?([a-f0-9]{40}|[a-f0-9]{64})`?/gi;
+// The pin `render` appends to a decision's Evidence line; free-text commit mentions are evidence, not pins.
+const EVIDENCE_PIN_RE = /\(commit `([^`\s]+)`\)\s*$/i;
+const MISSING_CONTEXT = 'missing commit verification context: pass --base <ref>';
 const VISUAL_PR_START_RE = /^<!--\s*katana:visual-pr:start(?:\s+v\d+)?\s*-->$/;
 const VISUAL_PR_END_RE = /^<!--\s*katana:visual-pr:end\s*-->$/;
 
@@ -117,19 +119,13 @@ function upsertByKey(list, item, keyFn) {
   list.push(item);
 }
 
-function extractEmbeddedCommitShas(text) {
-  const shas = [];
-  const source = String(text ?? '');
-  for (const match of source.matchAll(EMBEDDED_COMMIT_RE)) {
-    shas.push(match[1].toLowerCase());
-  }
-  return [...new Set(shas)];
-}
-
-function validateCommitPin(commit, label, { head, validCommits } = {}) {
+/**
+ * Checks one pin as a whole token: a full 40- or 64-hex SHA, and, when `validCommits` (the
+ * git-resolved `<base>..HEAD` list) is given, one of those commits.
+ */
+function validateCommitPin(commit, label, { validCommits } = {}) {
   const errors = [];
-  const normalizedHead = cleanStr(head).toLowerCase();
-  const commitSet = Array.isArray(validCommits) && validCommits.length > 0
+  const commitSet = Array.isArray(validCommits)
     ? new Set(validCommits.map((sha) => cleanStr(sha).toLowerCase()).filter(Boolean))
     : null;
   const sha = cleanStr(commit).toLowerCase();
@@ -144,31 +140,21 @@ function validateCommitPin(commit, label, { head, validCommits } = {}) {
   }
   if (commitSet && !commitSet.has(sha)) {
     errors.push(`${label}: stale commit pin ${sha} is not in current branch commits`);
-  } else if (!commitSet && normalizedHead && sha !== normalizedHead) {
-    errors.push(`${label}: stale commit pin ${sha} differs from HEAD ${normalizedHead}`);
-  }
-  return errors;
-}
-
-function validateEmbeddedCommitPins(text, label, pinContext) {
-  const errors = [];
-  for (const sha of extractEmbeddedCommitShas(text)) {
-    errors.push(...validateCommitPin(sha, label, pinContext));
   }
   return errors;
 }
 
 /**
  * Validates significant implementation choices (AC7) and optional focused formal models (AC8-AC9),
- * including commit-pin freshness against `head` / `validCommits` when supplied.
+ * including each entry's `commit` pin against `validCommits` when supplied.
  */
-export function validateSignificantDecisions({ decisions = [], models = [], head, validCommits } = {}) {
+export function validateSignificantDecisions({ decisions = [], models = [], validCommits } = {}) {
   const errors = [];
   if (!Array.isArray(decisions)) errors.push('decisions must be an array');
   if (!Array.isArray(models)) errors.push('models must be an array');
   if (errors.length > 0) return { ok: false, errors };
 
-  const pinContext = { head, validCommits };
+  const pinContext = { validCommits };
   const seenDecisions = new Set();
   const seenModels = new Set();
 
@@ -188,7 +174,6 @@ export function validateSignificantDecisions({ decisions = [], models = [], head
     if (!cleanStr(entry.tradeoffs)) errors.push(`${label}: missing trade-offs`);
     if (!cleanStr(entry.evidence)) errors.push(`${label}: missing supporting evidence`);
     errors.push(...validateCommitPin(entry.commit, label, pinContext));
-    errors.push(...validateEmbeddedCommitPins(entry.evidence, label, pinContext));
   }
 
   for (let i = 0; i < models.length; i += 1) {
@@ -207,18 +192,17 @@ export function validateSignificantDecisions({ decisions = [], models = [], head
       }
     }
     errors.push(...validateCommitPin(entry.commit, label, pinContext));
-    errors.push(...validateEmbeddedCommitPins(entry.results, label, pinContext));
   }
 
   return { ok: errors.length === 0, errors };
 }
 
 /** Renders `## Significant decisions` Markdown, or empty string when none exist (AC7). */
-export function renderSignificantDecisions({ decisions = [], models = [], head, validCommits } = {}) {
+export function renderSignificantDecisions({ decisions = [], models = [], validCommits } = {}) {
   if ((!decisions || decisions.length === 0) && (!models || models.length === 0)) {
     return '';
   }
-  const check = validateSignificantDecisions({ decisions, models, head, validCommits });
+  const check = validateSignificantDecisions({ decisions, models, validCommits });
   if (!check.ok) {
     throw new Error(`invalid significant decisions: ${check.errors.join('; ')}`);
   }
@@ -349,7 +333,7 @@ function findFieldLineValue(subLines, label) {
 }
 
 /** Validates an already-composed PR body's `## Significant decisions` section against AC7 & AC9. */
-export function validatePrSignificantDecisions(body, { head, validCommits } = {}) {
+export function validatePrSignificantDecisions(body, { validCommits } = {}) {
   const normalized = String(body ?? '').replaceAll('\r\n', '\n');
   const lines = normalized.split('\n');
   const headings = findLevel2Headings(lines);
@@ -384,7 +368,7 @@ export function validatePrSignificantDecisions(body, { head, validCommits } = {}
     return { ok: false, present: true, errors };
   }
 
-  const pinContext = { head, validCommits };
+  const pinContext = { validCommits };
   const seenSubsections = new Set();
 
   for (let s = 0; s < subIndices.length; s += 1) {
@@ -397,7 +381,6 @@ export function validatePrSignificantDecisions(body, { head, validCommits } = {}
     }
     seenSubsections.add(titleKey);
     const subLines = sectionLines.slice(subStart + 1, subEnd);
-    const content = subLines.join('\n');
 
     if (/^Formal model:/i.test(title)) {
       for (const label of REQUIRED_MODEL_PR_LABELS) {
@@ -413,15 +396,15 @@ export function validatePrSignificantDecisions(body, { head, validCommits } = {}
       }
     }
 
-    const commitLineValue = findFieldLineValue(subLines, 'Commit:');
+    // Pins come only from a `Commit:` line or the rendered trailing `(commit `<sha>`)` Evidence suffix.
     const pinnedShas = new Set();
+    const commitLineValue = findFieldLineValue(subLines, 'Commit:');
     if (commitLineValue) {
-      const token = commitLineValue.replace(/^`|`$/g, '').split(/\s+/)[0];
-      if (token) pinnedShas.add(token);
+      const token = commitLineValue.split(/\s+/)[0].replace(/^`+|`+$/g, '');
+      if (token) pinnedShas.add(token.toLowerCase());
     }
-    for (const sha of extractEmbeddedCommitShas(content)) {
-      pinnedShas.add(sha);
-    }
+    const evidencePin = EVIDENCE_PIN_RE.exec(findFieldLineValue(subLines, 'Evidence:'));
+    if (evidencePin) pinnedShas.add(evidencePin[1].toLowerCase());
     if (pinnedShas.size === 0) {
       errors.push(`${title}: missing commit pin for current verification`);
     } else {
@@ -526,26 +509,22 @@ function parseCommitMessage(message, sha) {
   return { decisions, models, implementerDecisions };
 }
 
+/**
+ * The one commit context pins are checked against: `<base>..HEAD` resolved by git in `checkout`.
+ * `--base` is required; an optional `head` only asserts it equals the checkout HEAD.
+ */
 function readGitCommitContext({ checkout = process.cwd(), base, head } = {}) {
   const normalizedBase = cleanStr(base);
-  const normalizedHead = cleanStr(head);
-  if (normalizedBase) {
-    const git = (...args) => execFileSync('git', ['-C', checkout, ...args], { encoding: 'utf8' }).trim();
-    const resolvedHead = git('rev-parse', 'HEAD');
-    if (normalizedHead && normalizedHead.toLowerCase() !== resolvedHead.toLowerCase()) {
-      throw new Error(`--head ${normalizedHead} differs from checkout HEAD ${resolvedHead}`);
-    }
-    const revList = git('rev-list', '--reverse', `${normalizedBase}..HEAD`);
-    const validCommits = revList ? revList.split('\n').map((s) => s.trim()).filter(Boolean) : [];
-    return { head: resolvedHead, validCommits };
+  if (!normalizedBase) throw new Error(MISSING_CONTEXT);
+  const git = (...args) => execFileSync('git', ['-C', checkout, ...args], { encoding: 'utf8' }).trim();
+  const resolvedHead = git('rev-parse', 'HEAD').toLowerCase();
+  const normalizedHead = cleanStr(head).toLowerCase();
+  if (normalizedHead && normalizedHead !== resolvedHead) {
+    throw new Error(`--head ${normalizedHead} differs from checkout HEAD ${resolvedHead}`);
   }
-  if (normalizedHead) {
-    if (!FULL_SHA_RE.test(normalizedHead)) {
-      throw new Error(`invalid --head commit pin "${head}"`);
-    }
-    return { head: normalizedHead.toLowerCase(), validCommits: undefined };
-  }
-  return { head: undefined, validCommits: undefined };
+  const revList = git('rev-list', '--reverse', `${normalizedBase}..HEAD`);
+  const validCommits = revList ? revList.split('\n').map((s) => s.trim().toLowerCase()).filter(Boolean) : [];
+  return { head: resolvedHead, validCommits };
 }
 
 /**
@@ -586,7 +565,7 @@ export function recoverSignificantDecisions({ checkout = process.cwd(), base, le
     }
   }
 
-  const validation = validateSignificantDecisions({ decisions, models, head, validCommits });
+  const validation = validateSignificantDecisions({ decisions, models, validCommits });
   return {
     ok: validation.ok,
     head,
@@ -620,34 +599,33 @@ async function readTextInput(filePath) {
 
 const USAGE = `Usage:
   significant-decisions.mjs recover  --base <ref> [--checkout <dir>] [--ledger <path>]
-  significant-decisions.mjs render   [--base <ref>] [--checkout <dir>] [--head <sha>] [--input <payload.json>]
-  significant-decisions.mjs upsert   --body <pr-body.md> [--output <pr-body.md>] [--base <ref>] [--checkout <dir>] [--head <sha>] [--input <payload.json>]
-  significant-decisions.mjs validate [--body <pr-body.md>] [--base <ref>] [--checkout <dir>] [--head <sha>]`;
+  significant-decisions.mjs render   --base <ref> [--checkout <dir>] [--head <sha>] [--input <payload.json>]
+  significant-decisions.mjs upsert   --body <pr-body.md> --base <ref> [--output <pr-body.md>] [--checkout <dir>] [--head <sha>] [--input <payload.json>]
+  significant-decisions.mjs validate --base <ref> [--body <pr-body.md>] [--checkout <dir>] [--head <sha>]
+Pins are checked against git's <base>..HEAD only (--head merely asserts the checkout HEAD); payload head/validCommits are ignored.`;
 
+const gitContextOptions = (options) => ({
+  checkout: options.checkout || process.cwd(),
+  base: options.base,
+  head: options.head,
+});
+
+/** Replaces any payload-supplied pin context with the git-resolved one; entries need `--base`. */
 function resolveCliPayload(payload, options) {
-  const hasEntries = (Array.isArray(payload?.decisions) && payload.decisions.length > 0)
-    || (Array.isArray(payload?.models) && payload.models.length > 0);
-  if (!hasEntries) return payload;
-
-  const cliContext = readGitCommitContext({
-    checkout: options.checkout || process.cwd(),
-    base: options.base,
-    head: options.head,
-  });
-  if (cliContext.head || cliContext.validCommits) {
-    return { ...payload, head: cliContext.head, validCommits: cliContext.validCommits };
-  }
-  const hasPayloadPinContext = Boolean(cleanStr(payload?.head))
-    || (Array.isArray(payload?.validCommits) && payload.validCommits.length > 0);
-  if (!hasPayloadPinContext) {
-    throw new Error('missing commit verification context: pass --base <ref> or --head <sha>');
-  }
-  return payload;
+  const { head: _head, validCommits: _validCommits, ...entries } = payload ?? {};
+  const hasEntries = (Array.isArray(entries.decisions) && entries.decisions.length > 0)
+    || (Array.isArray(entries.models) && entries.models.length > 0);
+  if (!hasEntries) return entries;
+  const { validCommits } = readGitCommitContext(gitContextOptions(options));
+  return { ...entries, validCommits };
 }
 
 export async function main(argv) {
   const [command, ...rest] = argv;
   const options = parseOptions(rest);
+  if (cleanStr(options.head) && !cleanStr(options.base)) {
+    throw new Error(`${MISSING_CONTEXT} (--head only asserts the checkout HEAD)`);
+  }
 
   if (command === 'recover') {
     if (!cleanStr(options.base)) throw new Error('recover needs --base <ref>');
@@ -680,15 +658,11 @@ export async function main(argv) {
 
   if (command === 'validate') {
     const body = await readTextInput(options.body);
-    const cliContext = readGitCommitContext({
-      checkout: options.checkout || process.cwd(),
-      base: options.base,
-      head: options.head,
-    });
-    const result = validatePrSignificantDecisions(body, cliContext);
-    if (result.present && !cliContext.head && !cliContext.validCommits) {
+    const cliContext = cleanStr(options.base) ? readGitCommitContext(gitContextOptions(options)) : null;
+    const result = validatePrSignificantDecisions(body, cliContext ?? {});
+    if (result.present && !cliContext) {
       result.ok = false;
-      result.errors.push('missing commit verification context: pass --base <ref> or --head <sha>');
+      result.errors.push(MISSING_CONTEXT);
     }
     if (!result.ok) throw new Error(JSON.stringify(result, null, 2));
     return JSON.stringify(result, null, 2);

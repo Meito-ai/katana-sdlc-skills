@@ -300,7 +300,7 @@ describe('MEI-335 AC7-AC9: significant decisions and formal model PR evidence', 
     });
     assert.equal(recCli.status, 0, recCli.stderr);
     const payload = JSON.parse(recCli.stdout);
-    const renderCli = spawnSync(process.execPath, [CLI, 'render'], {
+    const renderCli = spawnSync(process.execPath, [CLI, 'render', '--checkout', dir, '--base', baseSha], {
       input: JSON.stringify(payload),
       encoding: 'utf8',
     });
@@ -388,7 +388,7 @@ describe('MEI-335 AC7-AC9: significant decisions and formal model PR evidence', 
     assert.match(dupPrCheck.errors.join(' '), /duplicate subsection/i);
   });
 
-  test('F4 & F18: recover enforces --base and checks explicit/embedded pins; CLI render/upsert/validate reject stale or unverified pins', (t) => {
+  test('F4 & F18: recover enforces --base and checks explicit pins; CLI render/upsert/validate reject stale or unverified pins', (t) => {
     const { dir, git, baseSha } = initTempRepo(t);
     writeFileSync(join(dir, 'app.mjs'), 'export const v = 2;\n', 'utf8');
     git('add', 'app.mjs');
@@ -420,7 +420,7 @@ describe('MEI-335 AC7-AC9: significant decisions and formal model PR evidence', 
     const stalePayload = JSON.stringify({ decisions: [{ ...VALID_CHOICE, commit: SHA_STALE }], models: [] });
     const renderNoCtx = spawnSync(process.execPath, [CLI, 'render'], { input: stalePayload, encoding: 'utf8' });
     assert.notEqual(renderNoCtx.status, 0);
-    assert.match(renderNoCtx.stderr, /--base|--head|commit verification/i);
+    assert.match(renderNoCtx.stderr, /missing commit verification context: pass --base <ref>/);
 
     const renderStale = spawnSync(process.execPath, [CLI, 'render', '--checkout', dir, '--base', baseSha], {
       input: stalePayload,
@@ -461,20 +461,172 @@ describe('MEI-335 AC7-AC9: significant decisions and formal model PR evidence', 
     });
     assert.equal(valOk.status, 0, valOk.stderr);
 
-    // F4: recover rejects explicit stale Commit: trailer or embedded stale commit SHA in Results
+    // F4: recover rejects an explicit stale Commit: trailer
     writeFileSync(join(dir, 'app.mjs'), 'export const v = 3;\n', 'utf8');
     git('add', 'app.mjs');
     git('commit', '-q', '-m', [
-      'fix: stale embedded pin',
+      'fix: stale explicit pin',
       '',
       'Significant-Decision: Stale pin decision',
       'Alternatives: a | b',
       'Trade-offs: x vs y',
-      `Evidence: verified at commit ${SHA_STALE}`,
+      'Evidence: test/a.spec.js pass',
+      `Commit: ${SHA_STALE}`,
     ].join('\n'));
     const staleRecover = recoverSignificantDecisions({ checkout: dir, base: baseSha });
     assert.equal(staleRecover.ok, false);
     assert.match(staleRecover.errors.join(' '), /stale commit pin/i);
+    const staleRecoverCli = spawnSync(process.execPath, [CLI, 'recover', '--checkout', dir, '--base', baseSha], { encoding: 'utf8' });
+    assert.notEqual(staleRecoverCli.status, 0);
+    assert.match(staleRecoverCli.stderr, /stale commit pin/i);
+  });
+
+  test('F4 & F23: render, upsert and validate take pin context only from git with --base; payload context and --head alone are refused', (t) => {
+    const { dir, git, baseSha } = initTempRepo(t);
+    writeFileSync(join(dir, 'app.mjs'), 'export const v = 2;\n', 'utf8');
+    git('add', 'app.mjs');
+    git('commit', '-q', '-m', 'feat: decision commit');
+    const decisionSha = git('rev-parse', 'HEAD');
+    const fresh = { ...VALID_CHOICE, commit: decisionSha };
+
+    // Payload head/validCommits never stand in for --base
+    const payloadCtx = JSON.stringify({ decisions: [fresh], models: [], head: decisionSha, validCommits: [decisionSha] });
+    const bodyPath = join(dir, 'pr.md');
+    writeFileSync(bodyPath, 'Closes MEI-335\n\n## Evidence\n- ok\n', 'utf8');
+    for (const args of [['render'], ['upsert', '--body', bodyPath], ['render', '--checkout', dir]]) {
+      const run = spawnSync(process.execPath, [CLI, ...args], { input: payloadCtx, encoding: 'utf8' });
+      assert.notEqual(run.status, 0, `${args.join(' ')} must need --base`);
+      assert.match(run.stderr, /pass --base <ref>/);
+      assert.doesNotMatch(run.stderr, /or --head/);
+    }
+    assert.equal(readFileSync(bodyPath, 'utf8'), 'Closes MEI-335\n\n## Evidence\n- ok\n', 'refused upsert writes nothing');
+
+    // A forged payload validCommits cannot make a stale pin current
+    const forged = JSON.stringify({ decisions: [{ ...VALID_CHOICE, commit: SHA_STALE }], validCommits: [SHA_STALE] });
+    const forgedRun = spawnSync(process.execPath, [CLI, 'render', '--checkout', dir, '--base', baseSha], { input: forged, encoding: 'utf8' });
+    assert.notEqual(forgedRun.status, 0);
+    assert.match(forgedRun.stderr, /stale commit pin/i);
+
+    // --head without --base exits 1 for every command, even when it names the tip
+    const rendered = renderSignificantDecisions({ decisions: [fresh], models: [] });
+    for (const args of [['render'], ['validate']]) {
+      const run = spawnSync(process.execPath, [CLI, ...args, '--checkout', dir, '--head', decisionSha], {
+        input: args[0] === 'render' ? JSON.stringify({ decisions: [fresh] }) : rendered,
+        encoding: 'utf8',
+      });
+      assert.notEqual(run.status, 0, `${args[0]} --head alone must exit 1`);
+      assert.match(run.stderr, /pass --base <ref>/);
+    }
+    const valNoCtx = spawnSync(process.execPath, [CLI, 'validate'], { input: rendered, encoding: 'utf8' });
+    assert.notEqual(valNoCtx.status, 0);
+    assert.match(valNoCtx.stderr, /pass --base <ref>/);
+
+    // F23: a decision on a non-tip commit (base -> A (decision) -> B) validates with --base and --head B
+    writeFileSync(join(dir, 'app.mjs'), 'export const v = 3;\n', 'utf8');
+    git('add', 'app.mjs');
+    git('commit', '-q', '-m', 'chore: later commit');
+    const tipSha = git('rev-parse', 'HEAD');
+    const renderNonTip = spawnSync(process.execPath, [CLI, 'render', '--checkout', dir, '--base', baseSha, '--head', tipSha], {
+      input: JSON.stringify({ decisions: [fresh] }),
+      encoding: 'utf8',
+    });
+    assert.equal(renderNonTip.status, 0, renderNonTip.stderr);
+    const valNonTip = spawnSync(process.execPath, [CLI, 'validate', '--checkout', dir, '--base', baseSha, '--head', tipSha], {
+      input: renderNonTip.stdout,
+      encoding: 'utf8',
+    });
+    assert.equal(valNonTip.status, 0, valNonTip.stderr);
+
+    // --head that is not the checkout HEAD is refused
+    const wrongHead = spawnSync(process.execPath, [CLI, 'validate', '--checkout', dir, '--base', baseSha, '--head', decisionSha], {
+      input: renderNonTip.stdout,
+      encoding: 'utf8',
+    });
+    assert.notEqual(wrongHead.status, 0);
+    assert.match(wrongHead.stderr, /differs from checkout HEAD/);
+
+    // A stale Commit: pin in a composed PR body still exits 1
+    const staleModel = renderSignificantDecisions({ decisions: [], models: [{ ...COMPLETE_MODEL, commit: SHA_STALE }] });
+    const staleVal = spawnSync(process.execPath, [CLI, 'validate', '--checkout', dir, '--base', baseSha], { input: staleModel, encoding: 'utf8' });
+    assert.notEqual(staleVal.status, 0);
+    assert.match(staleVal.stderr, /stale commit pin/i);
+  });
+
+  test('F21: Evidence or Results citing a commit outside base..HEAD is evidence, not a pin', (t) => {
+    const { dir, git, baseSha } = initTempRepo(t);
+    writeFileSync(join(dir, 'app.mjs'), 'export const v = 2;\n', 'utf8');
+    git('add', 'app.mjs');
+    git('commit', '-q', '-m', [
+      'fix: separate blockers',
+      '',
+      'Significant-Decision: Separate decline and verification blockers',
+      'Alternatives: combined status | separate fields',
+      'Trade-offs: wider schema vs silent blocker loss',
+      `Evidence: regression introduced in commit ${baseSha}; test/decline.spec.js passes`,
+      'Formal-Model: BlockerVisibility (TLA+)',
+      'Rule: Active blockers stay visible',
+      'Failure: Overwrite hides verification failure',
+      'Verification-Gap: Hand tests miss interleavings',
+      'Model-Advantage: TLC explores reachable orderings',
+      'Assumptions: Single PR head',
+      'Bounds: 1 PR, 2 retries',
+      `Results: pass, unlike the counterexample found at commit \`${baseSha}\``,
+      'Limitations: No API pagination',
+      'Remaining-Uncertainty: Serialization paths',
+      'Sequence-Tests: test/seq.spec.js',
+    ].join('\n'));
+
+    const rec = spawnSync(process.execPath, [CLI, 'recover', '--checkout', dir, '--base', baseSha], { encoding: 'utf8' });
+    assert.equal(rec.status, 0, rec.stderr);
+    const ren = spawnSync(process.execPath, [CLI, 'render', '--checkout', dir, '--base', baseSha], { input: rec.stdout, encoding: 'utf8' });
+    assert.equal(ren.status, 0, ren.stderr);
+    assert.match(ren.stdout, new RegExp(`regression introduced in commit ${baseSha}`), 'ordinary evidence stays intact');
+    const val = spawnSync(process.execPath, [CLI, 'validate', '--checkout', dir, '--base', baseSha], { input: ren.stdout, encoding: 'utf8' });
+    assert.equal(val.status, 0, val.stderr);
+  });
+
+  test('F22: SHA-256 repositories round-trip recover -> render -> validate with full 64-hex pins', (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'katana-sig-dec-256-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const env = {
+      ...process.env,
+      GIT_AUTHOR_NAME: 'Test',
+      GIT_AUTHOR_EMAIL: 'test@example.com',
+      GIT_COMMITTER_NAME: 'Test',
+      GIT_COMMITTER_EMAIL: 'test@example.com',
+      GIT_CONFIG_GLOBAL: '/dev/null',
+    };
+    const git = (...args) => execFileSync('git', args, { cwd: dir, env, encoding: 'utf8' }).trim();
+    git('init', '-q', '--object-format=sha256', '-b', 'main');
+    writeFileSync(join(dir, 'app.mjs'), 'export const v = 1;\n', 'utf8');
+    git('add', 'app.mjs');
+    git('commit', '-q', '-m', 'chore: base');
+    const baseSha = git('rev-parse', 'HEAD');
+    assert.equal(baseSha.length, 64);
+    writeFileSync(join(dir, 'app.mjs'), 'export const v = 2;\n', 'utf8');
+    git('add', 'app.mjs');
+    git('commit', '-q', '-m', [
+      'feat: decision',
+      '',
+      'Significant-Decision: Separate blockers',
+      'Alternatives: single | separate',
+      'Trade-offs: clarity vs width',
+      'Evidence: test/a.spec.js pass',
+    ].join('\n'));
+    const sha = git('rev-parse', 'HEAD');
+
+    const rec = spawnSync(process.execPath, [CLI, 'recover', '--checkout', dir, '--base', baseSha], { encoding: 'utf8' });
+    assert.equal(rec.status, 0, rec.stderr);
+    const ren = spawnSync(process.execPath, [CLI, 'render', '--checkout', dir, '--base', baseSha], { input: rec.stdout, encoding: 'utf8' });
+    assert.equal(ren.status, 0, ren.stderr);
+    assert.match(ren.stdout, new RegExp(`\\(commit \`${sha}\`\\)`));
+    const val = spawnSync(process.execPath, [CLI, 'validate', '--checkout', dir, '--base', baseSha], { input: ren.stdout, encoding: 'utf8' });
+    assert.equal(val.status, 0, val.stderr);
+
+    // A 64-hex pin truncated to its 40-hex prefix is invalid, never silently accepted
+    const truncated = ren.stdout.replace(sha, sha.slice(0, 40));
+    const valTrunc = spawnSync(process.execPath, [CLI, 'validate', '--checkout', dir, '--base', baseSha], { input: truncated, encoding: 'utf8' });
+    assert.notEqual(valTrunc.status, 0);
   });
 
   test('F12: skips real visual-pr v1 blocks so ## Significant decisions is never injected inside visual-pr', () => {

@@ -700,16 +700,16 @@ dependencies:
     .agents/skills/open-pr/SKILL.md: sha256:dd23de2ef46521369f606a9a71679f0bf85fb6c001931f233fc69e8743040d03
     .agents/skills/open-pr/scripts/evidence-risk.mjs: sha256:8ee0e82df6e53b489ce854fc78e918dd6a86b7219cfb9e644c55a5c827cf799b
     .agents/skills/open-pr/scripts/guard.mjs: sha256:dc6acf51fc566e5a1575e9eb03ae96ec9d3d559924709795bddf65fa835d5369
-    .agents/skills/open-pr/scripts/significant-decisions.mjs: sha256:d44982a1fc8afbf94435fe08d85437ab213ded0bc3bcbb05be3f7074dca5c79e
-    .agents/skills/open-pr/significant-decisions.md: sha256:aea0abfa7ed25bf07864e9041a9c7699ff17cfa5ebbe93aea8f8890b44ac07d7
+    .agents/skills/open-pr/scripts/significant-decisions.mjs: sha256:cc10222668c8ddf197f0dfbdd23078ab8b3ce18e517bf30f16610d9764a7e200
+    .agents/skills/open-pr/significant-decisions.md: sha256:6655f9e486cf2d8fe5fd17623877a7b95c9e34658fc9d0bfccce10316782175d
     .claude/skills/open-pr/SKILL.md: sha256:dd23de2ef46521369f606a9a71679f0bf85fb6c001931f233fc69e8743040d03
     .claude/skills/open-pr/scripts/evidence-risk.mjs: sha256:8ee0e82df6e53b489ce854fc78e918dd6a86b7219cfb9e644c55a5c827cf799b
     .claude/skills/open-pr/scripts/guard.mjs: sha256:dc6acf51fc566e5a1575e9eb03ae96ec9d3d559924709795bddf65fa835d5369
-    .claude/skills/open-pr/scripts/significant-decisions.mjs: sha256:d44982a1fc8afbf94435fe08d85437ab213ded0bc3bcbb05be3f7074dca5c79e
-    .claude/skills/open-pr/significant-decisions.md: sha256:aea0abfa7ed25bf07864e9041a9c7699ff17cfa5ebbe93aea8f8890b44ac07d7
+    .claude/skills/open-pr/scripts/significant-decisions.mjs: sha256:cc10222668c8ddf197f0dfbdd23078ab8b3ce18e517bf30f16610d9764a7e200
+    .claude/skills/open-pr/significant-decisions.md: sha256:6655f9e486cf2d8fe5fd17623877a7b95c9e34658fc9d0bfccce10316782175d
   source: local
   local_path: ./src/skills/sdlc/atomic/open-pr
-  content_hash: sha256:4b1cec4f6b1d8a0910c46917d37fbd54dc6f4cdd80eaef3b1f56e5dcc1c966e4
+  content_hash: sha256:aa59ef6028befec2588b333ba4893272261f689f960cde0726773dd34765704e
   is_dev: true
 - repo_url: _local/outcome-framing
   name: outcome-framing
@@ -3351,7 +3351,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/open-pr
   active_owner: ./src/skills/sdlc/atomic/open-pr
-  content_hash: sha256:d44982a1fc8afbf94435fe08d85437ab213ded0bc3bcbb05be3f7074dca5c79e
+  content_hash: sha256:cc10222668c8ddf197f0dfbdd23078ab8b3ce18e517bf30f16610d9764a7e200
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/open-pr/significant-decisions.md
@@ -3360,7 +3360,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/open-pr
   active_owner: ./src/skills/sdlc/atomic/open-pr
-  content_hash: sha256:aea0abfa7ed25bf07864e9041a9c7699ff17cfa5ebbe93aea8f8890b44ac07d7
+  content_hash: sha256:6655f9e486cf2d8fe5fd17623877a7b95c9e34658fc9d0bfccce10316782175d
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/outcome-framing
@@ -6231,7 +6231,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/open-pr
   active_owner: ./src/skills/sdlc/atomic/open-pr
-  content_hash: sha256:d44982a1fc8afbf94435fe08d85437ab213ded0bc3bcbb05be3f7074dca5c79e
+  content_hash: sha256:cc10222668c8ddf197f0dfbdd23078ab8b3ce18e517bf30f16610d9764a7e200
 - kind: project-relative
   target: claude
   value: .claude/skills/open-pr/significant-decisions.md
@@ -6240,7 +6240,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/atomic/open-pr
   active_owner: ./src/skills/sdlc/atomic/open-pr
-  content_hash: sha256:aea0abfa7ed25bf07864e9041a9c7699ff17cfa5ebbe93aea8f8890b44ac07d7
+  content_hash: sha256:6655f9e486cf2d8fe5fd17623877a7b95c9e34658fc9d0bfccce10316782175d
 - kind: project-relative
   target: claude
   value: .claude/skills/outcome-framing
