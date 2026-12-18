@@ -10,7 +10,7 @@ metadata:
 # Build issue
 
 Build at the issue's agreed testing seams, commit applicable ADRs and doc updates, and report routine
-choices. Return significant unsettled choices as `decision needed`.
+choices.
 
 ## Requirements
 
@@ -41,7 +41,8 @@ choices. Return significant unsettled choices as `decision needed`.
 - **`code-diffs`** (optional): changed code repos for a map-only run per [product-map.md](product-map.md).
 - **`base`** (optional): ref for step 4's `git diff <base>...HEAD` (default: default branch).
 - **`verification`** (optional): report path whose failed checks or scenarios are fixed first.
-- **`state-rules`** (optional): path of an earlier [state-rule summary](state-rules.md) to carry forward.
+- **`state-rules`** (optional): path of an earlier [state-rule summary](state-rules.md) to carry forward,
+  possibly `output` itself.
 - **`decisions`** (optional): inline text or path, one `<question> -> <answer> (<who answered>)` per
   line (last holds; `(provisional)` yields to a person; normalized published Markdown: unwrap one code
   fence, unescape `\` before punctuation; malformed line ends `blocked: decisions is malformed`).
@@ -78,7 +79,7 @@ Ends with exactly one result on the last line of its reply.
   The caller adds the answer to `decisions` and reruns; the build resumes from its commits.
 - `blocked`: `blocked: <reason>`:
   - `missing <input>` or `missing <skill>`.
-  - `output overwrites <input>`: `output` matches an input file path.
+  - `output overwrites <input>`: `output` matches an input file path but `state-rules`.
   - `decisions is malformed`: a non-blank line of `decisions` does not match the answer format.
   - `uncommitted changes`: the working tree holds changes apart from paths passed to the skill.
   - `checks fail: <check>`: a check still fails after the build for reasons outside the issue's criteria,
@@ -89,7 +90,7 @@ Ends with exactly one result on the last line of its reply.
 
 ### 1. Preconditions
 
-Check in order, ending at the first failure: missing required input; `output` matching an input path;
+Check in order, ending at the first failure: missing required input; `output` matching an input path but `state-rules`;
 malformed `decisions`; `tdd` or `diagnosing-bugs` not deployed; a dirty tree apart from passed paths.
 
 ### 2. Record ADRs (optional)

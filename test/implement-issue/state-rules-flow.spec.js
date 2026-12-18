@@ -68,6 +68,14 @@ describe('MEI-336: handoff, retry and resume check the evidence (AC5)', () => {
     assert.match(section(flow, '6. Build'), /`state-rules` and `output=<run>\/build-0\.md`/);
   });
 
+  test('a build rerun may refresh the summary it was given in place, so state-rules equal to output never blocks', () => {
+    // Round 0 reruns pass state-rules=<run>/build-0.md with output=<run>/build-0.md; a second rerun in
+    // cycle n passes the build-<n>.md it wrote with the same output. Neither may end `output overwrites`.
+    assert.match(flat(build), /\*\*`state-rules`\*\* \(optional\): path of an earlier \[state-rule summary\]\(state-rules\.md\) to carry forward, possibly `output` itself/);
+    assert.match(section(build, '1. Preconditions', 3), /`output` matching an input path but `state-rules`/);
+    assert.match(section(build, 'Results'), /`output overwrites <input>`: `output` matches an input file path but `state-rules`/);
+  });
+
   test('review gets the summary for the same commits; resume and the multi-repo path recheck it', () => {
     assert.match(section(flow, '8. Verify independently'), /`standards`, `state-rules`, `verification-map`/);
     assert.match(flat(resuming), /stale work \(`state-rules` included\)/);

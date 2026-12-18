@@ -297,7 +297,8 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   feature files are updated, a new user-facing feature gets its feature file and index row, the
   copied `check-pack-index.mjs` must add no finding, and an assertion changes only where a criterion
   or decision approves it. Pass a `verification` report path to fix failed checks or demonstrated scenario defects first.
-  On a rerun, pass the latest `state-rules` summary to carry its rules forward.
+  On a rerun, pass the latest `state-rules` summary to carry its rules forward; it may be the
+  rerun's own `output`, which the new report refreshes in place.
   Across repos, pass `checkout` (the target's worktree, where every git command, edit and check runs),
   `repo` (its name, stamped as `Repo:`) and `standards` (a factory repo's shared standards, then the
   target's own conventions). The target needs no katana block: `checks` comes from the caller.
