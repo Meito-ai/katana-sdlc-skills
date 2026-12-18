@@ -24,18 +24,29 @@ Read during step 1 when composing or refreshing the PR description.
 
 ## Script commands
 
-Recover decisions from commit records and review history when not passed pre-structured:
+Keep all intermediate data on stdin (write no scratch files and never write `output` before step-1
+validation passes).
+
+Recover from commit records and review history when `significant-decisions` is omitted, and pipe the
+JSON on stdin to `render` (or pipe pre-structured JSON directly to `render`):
 
 ```bash
 node <skill-dir>/scripts/significant-decisions.mjs recover --base <base> [--checkout <checkout>] --ledger <ledger>
+node <skill-dir>/scripts/significant-decisions.mjs render --base <base> [--checkout <checkout>]
 ```
 
-Upsert into the composed description and validate the result before publishing:
+Compose the description in memory (omitting `## Significant decisions` when `render` outputs nothing,
+or replacing any prior `## Significant decisions` section in place on refresh), then validate the
+composed Markdown on stdin **before** writing `output`:
 
 ```bash
-node <skill-dir>/scripts/significant-decisions.mjs upsert --body <output> --input <payload.json>
-node <skill-dir>/scripts/significant-decisions.mjs validate --body <output>
+node <skill-dir>/scripts/significant-decisions.mjs validate --base <base> [--checkout <checkout>]
 ```
 
-Stale commit pins or missing required fields fail with a non-zero exit: recover or rerun the missing
-or stale check before claiming verification, or end `blocked: malformed significant decisions`.
+Only after step-1 validation passes, write `output` (or refresh an already-written `output` file in
+place by piping JSON on stdin to
+`node <skill-dir>/scripts/significant-decisions.mjs upsert --body <output> --base <base> [--checkout <checkout>]`).
+
+Stale or missing commit pins, duplicate entries, or missing required fields exit non-zero: end
+immediately with `blocked: malformed significant decisions` without writing `output`. Never rerun
+missing or stale checks here; verification loops belong to the caller.

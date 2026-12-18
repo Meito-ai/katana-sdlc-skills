@@ -64,6 +64,15 @@ describe('MEI-335 AC6-AC9: implementation decisions, formal modelling and PR rep
     assert.match(openPrAll, /evidence/i);
     assert.match(openPrAll, /omit.*when.*no significant/i);
     assert.match(openPrAll, /significant-decisions\.mjs/);
+
+    // F7/F8/F9 regression: open-pr keeps intermediate JSON on stdin (no scratch payload.json),
+    // validates on stdin before writing output in step 1, and never reruns checks in headless open-pr.
+    assert.doesNotMatch(openPrAll, /--input\s+<payload\.json>/i);
+    assert.match(openPrAll, /stdin/i);
+    assert.match(flat(openPr), /validate.*on stdin before writing `output`/i);
+    assert.doesNotMatch(flat(openPrDecisions), /recover or rerun the missing or stale check/i);
+    assert.match(flat(openPrDecisions), /Never rerun missing or stale checks/i);
+    assert.match(flat(openPrDecisions), /blocked: malformed significant decisions/i);
   });
 
   test('AC8: focused formal model is permitted only with a named rule, verification gap and added coverage; skipped when ordinary checks suffice; sequence tests kept', () => {

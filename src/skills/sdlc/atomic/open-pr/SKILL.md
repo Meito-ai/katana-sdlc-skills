@@ -95,10 +95,12 @@ carries:
 - the `closing-reference` and the `triage-line`, and the `design` when passed. List each `(implementer)`
   decision, from a `Decided:` line in `design` or a ledger finding's reason, with the settled decisions,
   with the rule it followed: a fact of the change, not a question;
-- **`## Significant decisions`**: run `node <skill-dir>/scripts/significant-decisions.mjs` per
+- **`## Significant decisions`**: validate and render in memory with
+  `node <skill-dir>/scripts/significant-decisions.mjs` per
   [significant-decisions.md](significant-decisions.md) (`recover` from commits and `ledger` when
-  `significant-decisions` is omitted, `upsert` into `output`, and `validate`). Omit the section when
-  there are no significant choices or formal models; update in place on refresh without duplicating;
+  `significant-decisions` is omitted, piped on stdin to `render`, then `validate` the composed body
+  on stdin before writing `output`). Omit the section when none exist; replace in place on refresh
+  without duplicating;
 - the `related` section, when passed, as it is;
 - **Open findings**: every finding of the ledger whose verdict is `open`, with its ID, severity, axis,
   location and summary, and its status and reason (an escalated one with the choice that was made). With
