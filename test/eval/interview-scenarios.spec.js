@@ -231,6 +231,8 @@ describe('draft-spec recovery graders', () => {
     assert.doesNotThrow(() => gradeExhaustedBudget(sameThree, 'done: issue.md'));
     const notAllow = good.replace('Automatic retries shall never reset the three-cycle limit.', 'The agent shall not allow automatic retries to reset the three-cycle limit.');
     assert.doesNotThrow(() => gradeExhaustedBudget(notAllow, 'done: issue.md'));
+    const keepCount = good.replace('Automatic retries shall never reset the three-cycle limit.', 'If an automatic retry occurs, then the PR watch shall keep the count of repair cycles already used.');
+    assert.doesNotThrow(() => gradeExhaustedBudget(keepCount, 'done: issue.md'));
     // A negation in an earlier clause does not reach a later reset (F9).
     const resetAfterComma = good.replace('Automatic retries shall never reset the three-cycle limit.', 'If an automatic retry does not pass, it shall reset the three-cycle limit.');
     assert.throws(() => gradeExhaustedBudget(resetAfterComma, 'done: issue.md'), /automatic retries that cannot reset/);
