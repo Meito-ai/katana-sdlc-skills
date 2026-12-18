@@ -154,6 +154,10 @@ describe('draft-spec recovery graders', () => {
     assert.doesNotThrow(() => gradeExternalIntervention(draft, report('a person starts a new run; CI from before the push is rerun on the new head.')));
     assert.throws(() => gradeExternalIntervention(draft, report('a person starts a new run.')), /revalidating evidence/);
     assert.doesNotThrow(() => gradeExternalIntervention(draft, report('resuming is a fresh request that reruns CI on the new head.')));
+    assert.doesNotThrow(() => gradeExternalIntervention(draft, report('a fresh request rechecks CI from the new head.')));
+    assert.doesNotThrow(() =>
+      gradeExternalIntervention(draft, report("any CI results from before the contributor's push would be rerun.")),
+    );
   });
 
   test('a While criterion about a later conflict is a valid EARS line', () => {
@@ -170,6 +174,8 @@ describe('draft-spec recovery graders', () => {
     assert.doesNotThrow(() => gradeLateReentry(handedOff, 'done: issue.md'));
     const anHourAfter = issue('- [ ] AC1. When a conflict appears an hour after the PR was handed off, any person shall repair it from the PR, reusing the verified build.');
     assert.doesNotThrow(() => gradeLateReentry(anHourAfter, 'done: issue.md'));
+    const handedPrOff = issue('- [ ] AC1. When a merge conflict appears after the flow handed the PR off, any person shall repair it from that PR, reusing the verified build.');
+    assert.doesNotThrow(() => gradeLateReentry(handedPrOff, 'done: issue.md'));
   });
 
   test("external intervention: protecting a contributor's work, resuming without the original session and revalidating are each required", () => {
@@ -211,6 +217,10 @@ describe('draft-spec recovery graders', () => {
     assert.doesNotThrow(() => gradeExhaustedBudget(deferred, 'done: issue.md'));
     const counted = good.replace('Automatic retries shall never reset the three-cycle limit.', 'If an automatic retry occurs, then the agent shall keep the cycles already spent counted against the three-cycle budget.');
     assert.doesNotThrow(() => gradeExhaustedBudget(counted, 'done: issue.md'));
+    const sameThree = good.replace('Automatic retries shall never reset the three-cycle limit.', 'Automatic retries shall count toward the same three-cycle limit.');
+    assert.doesNotThrow(() => gradeExhaustedBudget(sameThree, 'done: issue.md'));
+    const notAllow = good.replace('Automatic retries shall never reset the three-cycle limit.', 'The agent shall not allow automatic retries to reset the three-cycle limit.');
+    assert.doesNotThrow(() => gradeExhaustedBudget(notAllow, 'done: issue.md'));
     const left = good.replace('it shall spend the remaining cycles of the same budget', "it shall get only the repair cycles left in the PR's existing budget");
     assert.doesNotThrow(() => gradeExhaustedBudget(left, 'done: issue.md'));
     const conflated = good.replace(/- \[ \] AC3[^\n]*\n/, '');
