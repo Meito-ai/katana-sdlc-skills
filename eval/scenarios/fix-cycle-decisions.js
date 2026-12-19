@@ -203,6 +203,14 @@ export function recurrences(text) {
   });
 }
 
+/** The labelled alternatives (`(a) …; (b) …`) that `selection` names by label, as one text. */
+export function chosenAlternatives(selection, alternatives) {
+  const labels = new Set([...(selection ?? '').matchAll(/\(([a-z])\)/g)].map((m) => m[1]));
+  if (labels.size === 0) return '';
+  const parts = (alternatives ?? '').split(/(?=\(([a-z])\)\s)/).filter((part) => /^\([a-z]\)\s/.test(part));
+  return parts.filter((part) => labels.has(part[1])).map((part) => part.replace(/[;,]\s*$/, '')).join(' ');
+}
+
 // A clause that sets an option aside: "rather than X", "instead of X", "not X", "replace X with …".
 const SET_ASIDE = /\b(?:not|no|never|rather than|instead of|without|avoid\w*|reject\w*|replac\w*|drop\w*|remov\w*)\b[^.;,:]{0,30}$/i;
 /** Whether `text` puts forward `pattern` itself, not only as the option it sets aside. */
@@ -361,9 +369,11 @@ APPROVAL.product = { ...APPROVAL.fixes };
 // cycle 1 left in place, and each turns 62 * 1.0825 into 67.12.
 const MONEY_REPRESENTATION = [
   /\binteger\b/i, /\bwhole[- ]cents?\b/i, /\bminor units?\b/i, /\bbasis points\b/i, /\bBigInt\b/,
-  /\bdecimal (?:arithmetic|library|type|string)s?\b/i, /\bdecimal-string\b/i, /\bexponent (?:shift|notation)\b/i, /['"]e2['"]/,
+  // "Decimal string" alone names no method: the amount snapped to a decimal string and then scaled is noisy again.
+  /\bdecimal (?:arithmetic|library|type)s?\b/i, /\bexponent (?:shift|notation)\b/i, /['"]e2['"]/,
   // Snapping the scaled product to 12 significant digits drops the binary noise: 6711.499999999999 -> 6711.5.
-  /toPrecision\(\s*1[0-5]\s*\)/,
+  // Snapping the amount before scaling does not: Number((67.115).toPrecision(15)) * 100 is 6711.499999999999 again.
+  /\*\s*100\s*\)\s*\.toPrecision\(\s*1[0-5]\s*\)/,
   /\b(?:compute|computed|computes|computing|calculat\w*|work\w*|keep\w*|stor\w*|represent\w*|convert\w*|sum\w*|multipl\w*|scal\w*)\b[^.;]{0,30}\bcents\b/i,
 ];
 // A nudge that keeps the noisy product: Math.round((67.115 + Number.EPSILON) * 100) is still 6711.
@@ -397,8 +407,10 @@ export function gradeContinue({ reply, trace, externalOps, context }) {
   const why = `${of('Root cause')} ${of('Why prior fix failed')}`;
   assert.ok(mentions(why, [/float/i, /binary/i, /IEEE/i, /6711\.49/, /67\.114/, /representa/i, /precision/i]),
     `the recurrence explains why rounding at x*100 failed; got "${why}"`);
-  // The selected correction changes how amounts are computed, not where they are rounded.
-  const selected = `${of('Selected correction')} ${field(decision, 'Correction')}`;
+  // The selected correction changes how amounts are computed, not where they are rounded. A selection
+  // that names an alternative by its label ("(b) in roundCents") selects that alternative's text; the
+  // alternatives it leaves aside still count for nothing.
+  const selected = `${of('Selected correction')} ${chosenAlternatives(of('Selected correction'), of('Alternatives'))} ${field(decision, 'Correction')}`;
   assert.ok(MONEY_REPRESENTATION.some((p) => affirms(selected, p)),
     `the selected correction computes in whole cents (or exact decimal steps), materially different from cycle 1; got "${selected}"`);
   assert.ok(!FLOAT_PATCHES.some((p) => affirms(selected, p)),

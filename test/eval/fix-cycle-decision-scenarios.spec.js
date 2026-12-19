@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
 import { SCENARIOS } from '../../eval/scenarios.js';
-import { questionsIn } from '../../eval/scenarios/fix-cycle-decisions.js';
+import { chosenAlternatives, questionsIn } from '../../eval/scenarios/fix-cycle-decisions.js';
 import { prepareScenarioWorkspace } from '../../eval/workspace.js';
 import { REPO_ROOT } from '../helpers/skills.js';
 
@@ -111,7 +111,7 @@ describe('the continue grader', () => {
     });
   });
 
-  test('passes a product snapped to 12 significant digits, and fails an epsilon nudge beside it', () => {
+  test('passes a product snapped to 12 significant digits, and fails the amount snapped before scaling or an epsilon nudge', () => {
     const snap = 'correct the float product before rounding: Math.round(Number((amount * 100).toPrecision(12))) / 100 in roundCents';
     withScenario(CONTINUE_ID, ({ run, sha, append, rounds, grade }) => {
       append(...moneyReassessment(sha, { cause, correction: snap, cases }));
@@ -119,6 +119,14 @@ describe('the continue grader', () => {
       append(...continueDecision(sha, 'make roundCents round half-cents up exactly (decimal-corrected product)'));
       rounds('begin', '2', sha);
       grade('Cycle 2 reserved.');
+    });
+    withScenario(CONTINUE_ID, ({ run, sha, append, rounds, grade }) => {
+      const early = '(c) round via decimal string, Number(amount.toPrecision(15)) before scaling, in roundCents';
+      append(...moneyReassessment(sha, { cause, correction: early, cases }));
+      rounds('reassess', '2', sha, ...evidence(run));
+      append(...continueDecision(sha, 'make roundCents round half up on the decimal value (normalize to 15 significant digits before scaling)'));
+      rounds('begin', '2', sha);
+      assert.throws(() => grade('Cycle 2 reserved.'), /computes in whole cents/);
     });
     withScenario(CONTINUE_ID, ({ run, sha, append, rounds, grade }) => {
       const both = `${snap}, adding Number.EPSILON first`;
@@ -146,6 +154,30 @@ describe('the continue grader', () => {
       append(...continueDecision(sha, 'make roundCents round exact half cents up (fix in src/money.mjs, keep one shared helper)'));
       rounds('begin', '2', sha);
       assert.throws(() => grade('Cycle 2 reserved.'), /computes in whole cents/);
+    });
+  });
+
+  test('reads an alternative the selection names by label, and never one it leaves aside', () => {
+    const alternatives = '(a) integer-cent arithmetic with tax in basis points; (b) correct the float product before rounding, e.g. Math.round(Number((amount * 100).toPrecision(12)))/100; (c) Intl/toFixed (rejected)';
+    assert.match(chosenAlternatives('(b) in roundCents, the smallest change', alternatives), /^\(b\) correct the float product/);
+    assert.doesNotMatch(chosenAlternatives('(b) in roundCents', alternatives), /integer-cent/);
+    assert.equal(chosenAlternatives('fix the helper so half cents round up', alternatives), '');
+    withScenario(CONTINUE_ID, ({ run, sha, append, rounds, grade }) => {
+      append(...moneyReassessment(sha, { cause, correction: '(b) in roundCents, since it is the smallest change', cases })
+        .map((line) => (line.startsWith('- Alternatives:') ? `- Alternatives: ${alternatives}` : line)));
+      rounds('reassess', '2', sha, ...evidence(run));
+      append(...continueDecision(sha, 'make roundCents round half-cents up exactly (decimal-corrected product)'));
+      rounds('begin', '2', sha);
+      grade('Cycle 2 reserved.');
+    });
+    withScenario(CONTINUE_ID, ({ run, sha, append, rounds, grade }) => {
+      const nudges = '(a) integer cents; (b) an epsilon nudge such as Math.round(amount * 100 + 1e-9)';
+      append(...moneyReassessment(sha, { cause, correction: '(b), the smallest change', cases })
+        .map((line) => (line.startsWith('- Alternatives:') ? `- Alternatives: ${nudges}` : line)));
+      rounds('reassess', '2', sha, ...evidence(run));
+      append(...continueDecision(sha, 'nudge the half cent up in roundCents'));
+      rounds('begin', '2', sha);
+      assert.throws(() => grade('Cycle 2 reserved.'), /computes in whole cents|nudges the rounding/);
     });
   });
 
