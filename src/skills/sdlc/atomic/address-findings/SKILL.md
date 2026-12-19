@@ -19,7 +19,8 @@ columns. The caller owns the round count and the reviewer owns verdicts.
   remaining per-class attempts.
 - **`start`** (optional): full SHA at the start of this fix cycle for recovering committed fixes on
   retry; reuse it throughout the cycle.
-- **`checks`** (optional): commands checking touched code. With none, commit unchecked and say why.
+- **`checks`** (optional): commands checking touched code; run each applicable command in full before
+  committing. With none, commit unchecked and say why.
 - **`decisions`** (optional): inline text or path, one `<question> -> <answer> (<who answered>)`
   line per answer (last holds; `(provisional)` yields to a person; normalized published Markdown:
   unwrap one code fence, unescape `\` before punctuation; malformed line ends
@@ -98,35 +99,36 @@ reviewed change for variants. Keep unrelated rules in separate groups and give e
 
 1. **Unsettled choice: decide it.** When `Decision needed: yes` and `decisions` settles this
    finding's question, apply that answer as a fix or answer below and cite it in the reason, an
-   `(implementer)` answer by its full line. When it
-   does not, decide it yourself by the nearest settled rule: the criterion, ADR, standard or prior art
-   that settles the most similar situation. Fix or answer it below, and end the reason with
+   `(implementer)` answer by its full line. Otherwise decide by the closest criterion, ADR, standard
+   or prior art, fix or answer below, and end the reason with
    `F<n>: <question> -> <choice>, per <rule> (implementer)`. Record significant choices and any
    focused formal model per [attempts.md](attempts.md#significant-decisions-and-formal-models).
 2. **Fix: `fixed`.** State the violated rule and defect class, add regression tests for the group's
    in-scope variants and make one coherent correction (explaining a materially different approach
-   when prior attempts or cycles failed). Then run `checks` on the specs that cover the touched
-   files, on the uncommitted fix. For a rule depending on earlier operations, follow
+   when prior attempts or cycles failed). Run each applicable supplied `checks` command in full on
+   the uncommitted fix (narrow only a test-path placeholder to touched specs; never omit part of a
+   compound command). For a rule depending on earlier operations, follow
    [state-rules.md](state-rules.md): extend or add its sequence test, show it failing at the reviewed
-   revision and passing after the correction, and run the related sequences, ones that passed before
-   included; a sequence that now fails fails the attempt. On failure, retry up to 3 attempts per class per outer cycle (counting
-   attempt 1 and prior `history` attempts even under replacement IDs) per [attempts.md](attempts.md),
-   undoing only that uncommitted attempt's edits; at exhaustion or scope conflict, escalate (4). Never
-   mark `fixed` unless final targeted checks pass. Once they pass, stage only the group's paths by
-   name and commit once per group, including `Finding: F<n>` per fixed ID, `Decided:` for new
-   implementer decisions, and any significant-choice or focused formal-model trailers per
+   revision and passing after the correction, and run related sequences, ones that passed before
+   included; any failing sequence fails the attempt. On failure, leave that edit uncommitted, undo
+   only that attempt's edits, and retry up to 3 attempts per class per outer cycle (counting attempt
+   1 and prior `history` attempts even under replacement IDs) per [attempts.md](attempts.md); at
+   exhaustion or scope conflict, escalate (4) while unrelated passing groups proceed. Commit and mark
+   `fixed` only after every applicable check passes in full before committing (or with no `checks`);
+   partial or post-commit checks never qualify a fix. Stage only the group's paths by name and commit
+   once per group, with `Finding: F<n>` per fixed ID, `Decided:` for new implementer decisions, and
+   any significant-choice or formal-model trailers per
    [attempts.md](attempts.md#significant-decisions-and-formal-models). Start each reason with that
-   commit SHA; for a rule, update its summary entry and follow the SHA with the rule ID and that entry's
-   `Test` reference as written (`<path>` › `<test>`).
-3. **Answer: `answered`.** When the finding is wrong, already handled or out of this change's scope, make
-   no change. The reason states why in one line, citing the code, criterion or rule that shows it.
-4. **Escalate what you cannot carry out.** A failed or incomplete fix is `escalated` for each affected
-   ID once its 3-attempt class budget is exhausted or no viable fix fits approved scope (recording
-   `scope-conflict` or `expansion` per [attempts.md](attempts.md#exhaustion-and-scope-conflict)). Record tried approaches, failure and recommended option, keeping
-   earlier commits, unrelated work and input files.
+   commit SHA; for a state rule, update its summary and follow the SHA with the rule ID and its
+   `Test` reference (`<path>` › `<test>`).
+3. **Answer: `answered`.** If wrong, already handled or out of scope, make no change; give a one-line
+   reason citing the code, criterion or rule.
+4. **Escalate what you cannot carry out.** Escalate each affected ID once its 3-attempt class budget
+   is exhausted or no viable fix fits approved scope (recording `scope-conflict` or `expansion` per
+   [attempts.md](attempts.md#exhaustion-and-scope-conflict)). Record tried approaches, failure and
+   recommended option, keeping earlier commits, unrelated work and input files.
 
-Finish when each open finding has an outcome. Only independent
-review changes verdicts.
+Only independent review changes verdicts.
 
 ### 4. Record
 

@@ -562,10 +562,11 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   in `anthropics/claude-plugins-official` (Apache-2.0) and `anthropics/claude-code-security-review` (MIT).
 
 ## [`address-findings`](../src/skills/sdlc/atomic/address-findings)
-<!-- stamp: 2137e777c0dd -->
+<!-- stamp: 47bb6acf062c -->
 
 - **Inputs** · Pass the latest review **`ledger`** file. Add `issue`, paths to `adrs` and
-  `standards`, and `checks` for the touched code. Omitting checks permits unchecked fix
+  `standards`, and `checks` for the touched code (each applicable command runs in full on the
+  uncommitted fix before committing). Omitting checks permits unchecked fix
   commits and records why. Pass `decisions` inline or as a file to settle a flagged finding,
   using its ID at the start of the question and the shared published-Markdown normalization.
   Pass `history` inline or as a file with prior IDs, recorded attempts and any reassessment,
@@ -577,9 +578,11 @@ and decides whether to continue. Each heading links to the shipped skill for fil
   revision. Chain one run per owning repo, each reading the previous output. Pass the current
   `state-rules` summary with `state-rules-output` for its updated copy.
 - **Output** · **`output`** must be a separate ledger file. Related IDs may share one tested commit
-  per owning repo, with a separate reason for each ID. A failed targeted check counts the attempt,
-  rolls back only that uncommitted attempt's edits and retries with a materially different in-scope
-  approach while attempts remain; a finding is marked `fixed` only after final targeted checks pass.
+  per owning repo, with a separate reason for each ID. A failed check keeps that edit uncommitted,
+  counts the attempt, rolls back only that uncommitted attempt's edits and retries with a materially
+  different in-scope approach while attempts remain (without blocking unrelated passing groups); a
+  finding is committed and marked `fixed` only after each applicable supplied check passes in full on
+  the uncommitted fix (or with no `checks` supplied)—a partial or post-commit check does not qualify.
   For a rule that depends on earlier operations, the fix extends or adds the rule's sequence test,
   shows it failing at the reviewed revision and passing after the correction, and reruns related
   sequences, so a correction that breaks another path fails the attempt. Reasons name the rule and its
