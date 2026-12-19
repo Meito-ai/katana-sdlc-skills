@@ -162,6 +162,8 @@ describe('the continue grader', () => {
     assert.match(chosenAlternatives('(b) in roundCents, the smallest change', alternatives), /^\(b\) correct the float product/);
     assert.doesNotMatch(chosenAlternatives('(b) in roundCents', alternatives), /integer-cent/);
     assert.equal(chosenAlternatives('fix the helper so half cents round up', alternatives), '');
+    assert.match(chosenAlternatives('fix roundCents (alternative 2, or 3 if 2 fails the cases)', '(1) add epsilon; (2) round via exponent notation; (3) integer cents.'),
+      /^\(2\) round via exponent notation$/);
     withScenario(CONTINUE_ID, ({ run, sha, append, rounds, grade }) => {
       append(...moneyReassessment(sha, { cause, correction: '(b) in roundCents, since it is the smallest change', cases })
         .map((line) => (line.startsWith('- Alternatives:') ? `- Alternatives: ${alternatives}` : line)));

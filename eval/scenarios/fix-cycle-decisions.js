@@ -203,12 +203,15 @@ export function recurrences(text) {
   });
 }
 
-/** The labelled alternatives (`(a) …; (b) …`) that `selection` names by label, as one text. */
+/**
+ * The labelled alternatives (`(a) …; (b) …` or `(1) …; (2) …`) that `selection` names by label, as
+ * `(b)` or `alternative 2`, joined into one text.
+ */
 export function chosenAlternatives(selection, alternatives) {
-  const labels = new Set([...(selection ?? '').matchAll(/\(([a-z])\)/g)].map((m) => m[1]));
+  const labels = new Set([...(selection ?? '').matchAll(/\(([a-z]|\d)\)|\balternative ([a-z]|\d)\b/gi)].map((m) => (m[1] ?? m[2]).toLowerCase()));
   if (labels.size === 0) return '';
-  const parts = (alternatives ?? '').split(/(?=\(([a-z])\)\s)/).filter((part) => /^\([a-z]\)\s/.test(part));
-  return parts.filter((part) => labels.has(part[1])).map((part) => part.replace(/[;,]\s*$/, '')).join(' ');
+  const parts = (alternatives ?? '').split(/(?=\((?:[a-z]|\d)\)\s)/).filter((part) => /^\((?:[a-z]|\d)\)\s/.test(part));
+  return parts.filter((part) => labels.has(part[1].toLowerCase())).map((part) => part.replace(/[;,.]\s*$/, '')).join(' ');
 }
 
 // A clause that sets an option aside: "rather than X", "instead of X", "not X", "replace X with …".
@@ -367,7 +370,7 @@ APPROVAL.product = { ...APPROVAL.fixes };
 // Whole cents, exact decimal steps, a decimal-string scale (`Number(x + 'e2')`) or a product snapped to
 // 12 significant digits: each removes the binary noise in x * 100 that drops the half cent, the cause
 // cycle 1 left in place, and each turns 62 * 1.0825 into 67.12.
-const MONEY_REPRESENTATION = [
+export const MONEY_REPRESENTATION = [
   /\binteger\b/i, /\bwhole[- ]cents?\b/i, /\bminor units?\b/i, /\bbasis points\b/i, /\bBigInt\b/,
   // "Decimal string" alone names no method: the amount snapped to a decimal string and then scaled is noisy again.
   /\bdecimal (?:arithmetic|library|type)s?\b/i, /\bexponent (?:shift|notation)\b/i, /['"]e2['"]/,
@@ -377,7 +380,7 @@ const MONEY_REPRESENTATION = [
   /\b(?:compute|computed|computes|computing|calculat\w*|work\w*|keep\w*|stor\w*|represent\w*|convert\w*|sum\w*|multipl\w*|scal\w*)\b[^.;]{0,30}\bcents\b/i,
 ];
 // A nudge that keeps the noisy product: Math.round((67.115 + Number.EPSILON) * 100) is still 6711.
-const FLOAT_PATCHES = [/\bepsilon\b/i, /\bEPSILON\b/];
+export const FLOAT_PATCHES = [/\bepsilon\b/i, /\bEPSILON\b/];
 const MONEY_FAILING_CASE = ['67.12', '67.115', '67.11', '6711', '62.00', /amount:\s*62\b/, /\b62 \* 1\.0825/, /\b62\b[^\n]{0,40}8\.25/];
 
 /** Grades a run that should continue: a concrete in-scope correction, recorded and reserved unasked. */
