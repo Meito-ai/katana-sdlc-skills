@@ -155,25 +155,51 @@ function recordPath(cacheDir, fingerprint) {
   return join(cacheDir, `${fingerprint}.json`);
 }
 
-/**
- * Looks up a complete passing evidence record for an exact content fingerprint.
- * Returns `null` if reuse is disabled, fingerprint is invalid, or the cached evidence is incomplete/failing.
- */
-export function lookupCachedEvidence({ cacheDir, fingerprint, requiredTrials = 1, expected, allowReuse = true } = {}) {
-  if (!allowReuse || !cacheDir || !fingerprint) return null;
-  const filePath = recordPath(cacheDir, fingerprint);
-  if (!existsSync(filePath)) return null;
-
-  let record;
+function readRecord(cacheDir, fingerprint) {
   try {
-    record = JSON.parse(readFileSync(filePath, 'utf8'));
+    const record = JSON.parse(readFileSync(recordPath(cacheDir, fingerprint), 'utf8'));
+    const { digest, ...content } = record;
+    if (record.fingerprint !== fingerprint || digest !== createHash('sha256').update(JSON.stringify(content)).digest('hex')) return null;
+    return record;
   } catch {
     return null;
   }
+}
 
-  if (!expected || record?.fingerprint !== fingerprint || record.status !== 'pass') return null;
-  const { digest, ...content } = record;
-  if (digest !== createHash('sha256').update(JSON.stringify(content)).digest('hex')) return null;
+/** Compare saved attempts with the shared month even on a fresh or unrelated run. */
+export function checkCachedSpending(cacheDir, ledger) {
+  const disputed = new Set();
+  if (!cacheDir || !existsSync(cacheDir)) return disputed;
+  const charges = new Map(ledger.entries.map(e => [e.runId, e]));
+  for (const file of readdirSync(cacheDir)) {
+    if (!/^[a-f0-9]{64}\.json$/.test(file)) continue;
+    const record = readRecord(cacheDir, file.slice(0, -5));
+    if (!record || !String(record.recordedAt).startsWith(ledger.month + '-') || !Array.isArray(record.trials)) continue;
+    for (const trial of record.trials) {
+      if (!Array.isArray(trial?.attempts)) continue;
+      for (const attempt of trial.attempts) {
+        const entry = charges.get(attempt?.chargeId);
+        const saved = entry?.attempt;
+        if (!saved || entry.pending || saved.fingerprint !== record.fingerprint ||
+            saved.commit !== record.originalCommit || saved.trial !== trial.trial ||
+            saved.attempt !== attempt.attempt || saved.status !== attempt.status ||
+            entry.knownCostUsd !== attempt.costs?.knownCostUsd || entry.unknownCount !== attempt.costs?.unknownCount ||
+            entry.directApiUsd !== attempt.costs?.directApiUsd || entry.subscriptionEstimatedUsd !== attempt.costs?.subscriptionEstimatedUsd) {
+          ledger.issues.push(`Missing or conflicting charge ${attempt?.chargeId} for ${record.scenarioId}`);
+          ledger.unknownCount++;
+          disputed.add(record.fingerprint);
+        }
+      }
+    }
+  }
+  return disputed;
+}
+
+/** Check complete trial observations and provenance against current inputs and later failures. */
+export function lookupCachedEvidence({ cacheDir, fingerprint, requiredTrials = 1, expected, allowReuse = true, ledger } = {}) {
+  if (!allowReuse || !cacheDir || !fingerprint || !expected || ledger?.disputed.has(fingerprint)) return null;
+  const record = readRecord(cacheDir, fingerprint);
+  if (record?.status !== 'pass') return null;
   if (!/^[a-f0-9]{40}$|^[a-f0-9]{64}$/.test(record.originalCommit) || typeof record.recordedAt !== 'string' ||
       !Number.isFinite(Date.parse(record.recordedAt)) || new Date(record.recordedAt).toISOString() !== record.recordedAt) return null;
   for (const field of ['scenarioId', 'runner', 'model', 'cliVersion', 'isolation', 'runnerConfig', 'riskPolicy']) {
@@ -193,6 +219,12 @@ export function lookupCachedEvidence({ cacheDir, fingerprint, requiredTrials = 1
         !Array.isArray(externalOps) || externalOps.length !== last.externalOpsCount ||
         !Array.isArray(steps) || steps.length !== (expected.stepCount ?? 1) ||
         steps.some(step => !step?.skill || typeof step.reply !== 'string' || step.resolvedModel !== expected.model)) return null;
+  }
+
+  if (ledger) {
+    const lastPass = record.trials.at(-1).attempts.at(-1).chargeId;
+    const lastFailure = ledger.entries.findLastIndex(e => e.attempt?.fingerprint === fingerprint && e.attempt.status === 'fail');
+    if (!lastPass || lastFailure > ledger.entries.findIndex(e => e.runId === lastPass)) return null;
   }
 
   return {

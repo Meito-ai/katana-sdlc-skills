@@ -1,10 +1,10 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, mkdirSync, rmdirSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
 
-import { computeScenarioFingerprint, lookupCachedEvidence, writeCachedEvidence } from './cache.js';
+import { checkCachedSpending, computeScenarioFingerprint, lookupCachedEvidence, writeCachedEvidence } from './cache.js';
 import {
   DEFAULT_CLAUDE_MODEL,
   DEFAULT_CODEX_MODEL,
@@ -12,6 +12,7 @@ import {
   checkBudgetFit,
   estimateCostFromTokens,
   estimateScenarioCost,
+  lockMonthlyLedger,
   readMonthlyLedger,
   recordMonthlySpend,
   resolveTrialMatrix,
@@ -22,12 +23,13 @@ import { buildIsolatedEnv, prepareScenarioWorkspace, readExternalOps, readTrace 
 
 /** Error thrown by a model CLI/provider (timeout, non-zero exit, malformed CLI output) — distinct from contract violations. */
 export class EvalProviderError extends Error {
-  constructor(message, { retryable = true, code = 'PROVIDER_ERROR', costUsd = null } = {}) {
+  constructor(message, { retryable = true, code = 'PROVIDER_ERROR', costUsd = null, billingMode } = {}) {
     super(message);
     this.name = 'EvalProviderError';
     this.retryable = retryable;
     this.code = code;
     this.costUsd = costUsd;
+    this.billingMode = billingMode;
   }
 }
 
@@ -225,6 +227,7 @@ export function parseClaudeJsonOutput(stdout, model = DEFAULT_CLAUDE_MODEL, bill
     const detail = parsed.result ?? JSON.stringify(parsed);
     const isQuotaLimit = isQuotaLimitMessage(detail);
     throw new EvalProviderError(`claude returned an error: ${detail}`, {
+      costUsd: parsed.total_cost_usd ?? null, billingMode,
       retryable: !isQuotaLimit,
       code: isQuotaLimit ? 'QUOTA_LIMIT' : 'PROVIDER_ERROR',
     });
@@ -521,6 +524,18 @@ export function createCommandRunner({ command, timeoutMs = 180_000, isolation = 
   return run;
 }
 
+function runHistory(path, cacheDir, now) {
+  const ledger = readMonthlyLedger(path, { now });
+  ledger.disputed = checkCachedSpending(cacheDir, ledger);
+  return ledger;
+}
+
+function outstanding(item, reason) {
+  const { scenarioId, runner, model, requiredTrials, perTrialEstimateUsd } = item;
+  return { scenarioId, runner, model, requiredTrials, reason,
+    estimatedCostUsd: Number((requiredTrials * perTrialEstimateUsd).toFixed(5)) };
+}
+
 /**
  * Builds a model-free execution plan detailing selection reasons, cache reuse,
  * fresh trials by model, API-equivalent cost estimates, and budget checks.
@@ -544,7 +559,7 @@ export function buildExecutionPlan({
 } = {}) {
   const effectiveAllowReuse = allowReuse && (mode === 'standard' || (mode === 'comprehensive' && allowReuseInComprehensive));
   const commit = repoRoot ? currentGitHead(repoRoot) : 'unknown';
-  const ledger = readMonthlyLedger(budgetLedgerPath, { now });
+  const ledger = runHistory(budgetLedgerPath, cacheDir, now);
 
   const items = [];
   const freshTrialsByModel = {};
@@ -581,7 +596,7 @@ export function buildExecutionPlan({
       const cached =
         effectiveAllowReuse && fp.fingerprint
           ? lookupCachedEvidence({
-              cacheDir,
+              cacheDir, ledger,
               fingerprint: fp.fingerprint,
               expected: { ...meta, scenarioId: scenario.id, riskPolicy, stepCount: scenario.stepCount },
               requiredTrials: entry.trials,
@@ -590,13 +605,10 @@ export function buildExecutionPlan({
           : null;
 
       const stepCount = scenario.stepCount ?? 1;
-      const perStep = estimateScenarioCost({
-        category: scenario.category ?? (scenario.kind === 'journey' ? 'journey' : 'classification'),
+      const perTrialEstimate = estimateScenarioCost({
+        id: scenario.id, stepCount, category: scenario.category ?? (scenario.kind === 'journey' ? 'journey' : 'classification'),
         model: entry.model,
       });
-      // PR 151 measured $1.03937 for the corrected three-step Sonnet trial.
-      const observed = scenario.id === 'journey/stateful-rule-third-path' && entry.model === DEFAULT_CLAUDE_MODEL;
-      const perTrialEstimate = observed ? 1.03937 : perStep * stepCount;
       const freshTrials = cached ? 0 : entry.trials;
       const itemEstimatedUsd = Math.round(perTrialEstimate * freshTrials * 100_000) / 100_000;
 
@@ -643,15 +655,8 @@ export function buildExecutionPlan({
   });
 
   const outstandingCases = items
-        .filter(item => !item.cached && (!budget.fits || item.unknownInputs.length))
-        .map((item) => ({
-          scenarioId: item.scenarioId,
-          runner: item.runner,
-          model: item.model,
-          requiredTrials: item.requiredTrials,
-          estimatedCostUsd: item.estimatedCostUsd,
-          reason: item.unknownInputs.join(', ') || budget.reason,
-        }));
+    .filter(item => !item.cached && (!budget.fits || item.unknownInputs.length))
+    .map(item => outstanding(item, item.unknownInputs.join(', ') || budget.reason));
 
   return {
     timestamp: now.toISOString(),
@@ -724,7 +729,7 @@ async function runSingleWorkspaceTrial({ scenario, runnerFn, repoRoot, keepTemp,
   } catch (error) {
     const provider = error instanceof EvalProviderError;
     const quota = provider && error.code === 'QUOTA_LIMIT';
-    if (pending && !quota) charges.push({ costUsd: error.costUsd ?? null });
+    if (pending) charges.push({ costUsd: error.costUsd ?? null, billingMode: error.billingMode });
     result = {
       status: quota ? 'quota-limited' : provider ? 'provider-error' : 'fail',
       errorCode: provider ? error.code : null, retryable: provider && error.retryable,
@@ -760,17 +765,11 @@ export async function runEvalSuite(options = {}) {
   if (!plan) return executeSuite(options);
   if (plan.budgetLedgerPath !== budgetLedgerPath) throw new Error('Ledger changed since preview, replan');
   if (!budgetLedgerPath || !existsSync(budgetLedgerPath)) return executeSuite({ ...options, budgetLedgerPath });
-  const lock = budgetLedgerPath + '.lock';
-  try {
-    mkdirSync(lock);
-  } catch (error) {
-    if (error.code !== 'EEXIST') throw error;
-    throw new Error(`Eval ledger locked at ${lock}. Check active runs and reconcile pending charges before removing a stale lock.`);
-  }
+  const unlock = lockMonthlyLedger(budgetLedgerPath);
   try {
     return await executeSuite({ ...options, budgetLedgerPath });
   } finally {
-    rmdirSync(lock);
+    unlock();
   }
 }
 
@@ -787,7 +786,8 @@ async function executeSuite({
   concurrency = 1,
   onResult,
   signal,
-  now = new Date(),
+  clock = () => new Date(),
+  now = clock(),
 } = {}) {
   const suiteStart = Date.now();
 
@@ -846,7 +846,7 @@ async function executeSuite({
   }
 
   // Plan-driven execution
-  const ledger = readMonthlyLedger(budgetLedgerPath, { now });
+  const ledger = runHistory(budgetLedgerPath, cacheDir, now);
   const results = [];
   const allCostEntries = [];
   const outstandingCases = [];
@@ -863,9 +863,14 @@ async function executeSuite({
   let runSpentUsd = 0;
   let reservedUsd = 0;
 
-  const tryReserve = (estimateUsd) => {
+  const stopped = () => {
     if (signal?.aborted) budgetExhaustedReason = 'Interrupted, replan before resuming';
-    if (budgetExhaustedReason) return false;
+    if (!clock().toISOString().startsWith(ledger.month + '-')) budgetExhaustedReason = 'UTC month changed, reconcile and replan';
+    return Boolean(budgetExhaustedReason);
+  };
+
+  const tryReserve = (estimateUsd) => {
+    if (stopped()) return false;
     budgetExhaustedReason = fit(runSpentUsd + reservedUsd + estimateUsd).reason;
     if (budgetExhaustedReason) return false;
     reservedUsd += estimateUsd;
@@ -891,7 +896,7 @@ async function executeSuite({
     const unavailable = item.unknownInputs.length ? item.unknownInputs.join(', ')
       : current().fingerprint !== item.fingerprint ? 'inputs changed since preview' : null;
     const cached = !unavailable && item.cached && allowReuse && lookupCachedEvidence({
-      cacheDir, fingerprint: item.fingerprint, requiredTrials: item.requiredTrials,
+      cacheDir, ledger, fingerprint: item.fingerprint, requiredTrials: item.requiredTrials,
       expected: { ...item.meta, scenarioId: item.scenarioId, riskPolicy: item.riskPolicy, stepCount: item.stepCount },
     });
     if (cached) {
@@ -924,14 +929,8 @@ async function executeSuite({
     }
 
     if (unavailable || item.cached || budgetExhaustedReason) {
-      outstandingCases.push({
-        scenarioId: item.scenarioId,
-        runner: item.runner,
-        model: item.model,
-        requiredTrials: item.requiredTrials,
-        estimatedCostUsd: item.requiredTrials * item.perTrialEstimateUsd,
-        reason: unavailable || (item.cached ? 'Evidence changed since preview, replan' : budgetExhaustedReason),
-      });
+      outstandingCases.push(outstanding(item,
+        unavailable || (item.cached ? 'Evidence changed since preview, replan' : budgetExhaustedReason)));
       return;
     }
 
@@ -977,8 +976,7 @@ async function executeSuite({
     if (runnerFn?.meta && cacheDir && computeScenarioFingerprint({
       scenario: item.scenario, repoRoot, ...runnerFn.meta, riskPolicy: item.riskPolicy,
     }).fingerprint !== item.fingerprint) {
-      outstandingCases.push({ scenarioId: item.scenarioId, runner: item.runner, model: item.model,
-        requiredTrials: item.requiredTrials, estimatedCostUsd: item.estimatedCostUsd, reason: 'Runner changed since preview' });
+      outstandingCases.push(outstanding(item, 'Runner changed since preview'));
       return;
     }
     const itemStart = Date.now();
@@ -995,14 +993,7 @@ async function executeSuite({
       }
       if (!tryReserve(item.perTrialEstimateUsd)) {
         itemIncomplete = true;
-        outstandingCases.push({
-          scenarioId: item.scenarioId,
-          runner: item.runner,
-          model: item.model,
-          requiredTrials: item.requiredTrials,
-          estimatedCostUsd: item.estimatedCostUsd,
-          reason: budgetExhaustedReason,
-        });
+        outstandingCases.push(outstanding(item, budgetExhaustedReason));
         break;
       }
 
@@ -1021,13 +1012,12 @@ async function executeSuite({
 
         const identity = { scenarioId: item.scenarioId, fingerprint: item.fingerprint, model: item.model,
           trial: t, attempt: attemptNum, commit: plan.commit };
-        const charge = { now, scope: plan.scope, runId: `${runId}/${idx}/${t}/${attemptNum}` };
+        const charge = { now: clock(), scope: plan.scope, runId: `${runId}/${idx}/${t}/${attemptNum}` };
         if (budgetLedgerPath) recordMonthlySpend(budgetLedgerPath, { ...charge, pending: true, attempt: identity });
         const attemptRes = await runSingleWorkspaceTrial({
           scenario: item.scenario, model: item.model, runnerFn, repoRoot, keepTemp,
           beforeStep(steps) {
-            if (signal?.aborted) budgetExhaustedReason = 'Interrupted, replan before resuming';
-            if (budgetExhaustedReason) return false;
+            if (stopped()) return false;
             const spent = summarizeCosts(steps);
             const remaining = item.perTrialEstimateUsd * (1 - steps.length / item.stepCount);
             budgetExhaustedReason = fit(runSpentUsd + reservedUsd - item.perTrialEstimateUsd +
@@ -1041,7 +1031,11 @@ async function executeSuite({
           recordMonthlySpend(budgetLedgerPath, { ...charge, ...attemptRes.costs, attempt: { ...identity, ...details } });
         }
 
-        attempts.push({ attempt: attemptNum, ...attemptRes });
+        if (cacheDir && attemptRes.status === 'fail') {
+          // Revoke before starting any sibling trial. The ledger also rejects a restored older pass.
+          writeCachedEvidence({ cacheDir, record: { fingerprint: item.fingerprint, status: 'fail' } });
+        }
+        attempts.push({ attempt: attemptNum, chargeId: charge.runId, ...attemptRes });
         itemCostEntries.push(attemptRes);
         allCostEntries.push(attemptRes);
         if (attemptRes.resolvedModel) resolvedModel = attemptRes.resolvedModel;
@@ -1081,8 +1075,7 @@ async function executeSuite({
 
       if (budgetExhaustedReason && finalTrialStatus === 'inconclusive') {
         itemIncomplete = true;
-        outstandingCases.push({ scenarioId: item.scenarioId, runner: item.runner, model: item.model,
-          requiredTrials: item.requiredTrials, estimatedCostUsd: item.estimatedCostUsd, reason: budgetExhaustedReason });
+        outstandingCases.push(outstanding(item, budgetExhaustedReason));
       }
       if (itemQuotaLimited || itemIncomplete) break;
     }
@@ -1144,7 +1137,7 @@ async function executeSuite({
       entry.status = 'inconclusive';
       entry.error = 'Inputs changed during execution, replan';
     }
-    if (cacheDir && item.fingerprint && (entry.status === 'pass' || hasFail)) {
+    if (cacheDir && item.fingerprint && entry.status === 'pass') {
       writeCachedEvidence({
         cacheDir,
         record: {

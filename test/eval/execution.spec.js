@@ -215,7 +215,7 @@ describe('multi-trial execution, retries, unknown costs, caching, and budget cei
           codexCalls += 1;
           throw new EvalProviderError("codex returned an error: You've hit your usage limit. Try again later.", {
             retryable: false,
-            code: 'QUOTA_LIMIT',
+            code: 'QUOTA_LIMIT', costUsd: 0.07,
           });
         }
         claudeCalls += 1;
@@ -265,11 +265,13 @@ describe('multi-trial execution, retries, unknown costs, caching, and budget cei
     assert.equal(report.quotaLimitedCases.length, 3);
     assert.equal(codexCalls, 1, 'must short-circuit codex after first QUOTA_LIMIT instead of spawning for remaining cases');
     assert.equal(claudeCalls, 7, 'primary model (Sonnet) runs all 7 required trials unaffected');
+    assert.equal(report.costs.knownCostUsd, 0.34, 'quota includes usage before the refusal');
     assert.equal(report.costs.verifiable, true, 'quota-limited entries must not corrupt unknown cost count');
     assert.ok(report.warnings.some((w) => /gpt-6\.1-terra/i.test(w)));
 
     // Quota-limited entries must NOT be cached, while passing Sonnet entries ARE cached
     const followUpPlan = buildExecutionPlan({
+      budgetLedgerPath: plan.budgetLedgerPath,
       scenarios: MINI_SCENARIOS,
       mode: 'comprehensive',
       scope: 'comprehensive',
@@ -622,14 +624,22 @@ test('interrupting after a pass leaves its cost and proof available on resume wi
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const budgetLedgerPath = join(dir, 'shared.json');
   reconcileMonthlyLedger(budgetLedgerPath, []);
+  const before = readFileSync(budgetLedgerPath);
   const options = { cacheDir: dir, budgetLedgerPath, repoRoot: REPO_ROOT, scenarios: MINI_SCENARIOS.slice(0, 2),
     runnerMetaResolver: (runner, model) => ({ runner, model, cliVersion: '1', isolation: { mode: 'isolated-home' }, runnerConfig: {} }) };
   const runner = async () => {
     assert.equal(readMonthlyLedger(budgetLedgerPath).unknownCount, 1, 'crashing now leaves a pending charge');
+    assert.throws(() => reconcileMonthlyLedger(budgetLedgerPath, []), /locked/);
     return { reply: 'Route: answer\ndone', costUsd: 0.1 };
   };
   await assert.rejects(runEvalSuite({ ...options, plan: buildExecutionPlan(options), runner,
     onResult() { throw new Error('interrupted'); } }), /interrupted/);
+  const settled = readFileSync(budgetLedgerPath);
+  writeFileSync(budgetLedgerPath, before);
+  const lost = buildExecutionPlan({ ...options, allowReuse: false });
+  assert.equal(lost.budget.remainingMonthlyUsd, null);
+  assert.match(lost.ledgerIssues.join(), /charge/);
+  writeFileSync(budgetLedgerPath, settled);
   const resume = buildExecutionPlan(options);
   assert.equal(resume.budget.monthlySpentUsd, 0.1);
   assert.equal(resume.totals.reusedCount, 1);
@@ -681,4 +691,48 @@ test('an unconfigured planner cannot declare a balance and partial provider usag
   assert.equal(report.results[0].trials[0].attempts.length, 1);
   assert.equal(readMonthlyLedger(budgetLedgerPath).totalEstimatedUsd, 0.24);
   assert.equal(buildExecutionPlan({ ...options, budgetLedgerPath }).budget.fits, false);
+});
+
+test('a fresh failure invalidates old proof before the next trial can be interrupted', async t => {
+  const cacheDir = mkdtempSync(join(tmpdir(), 'katana-contradiction-'));
+  t.after(() => rmSync(cacheDir, { recursive: true, force: true }));
+  const options = { budgetLedgerPath: unusedLedger(t), cacheDir, repoRoot: REPO_ROOT, scenarios: [MINI_SCENARIOS[1]],
+    runnerMetaResolver: (runner, model) => ({ runner, model, cliVersion: '1', isolation: { mode: 'isolated-home' }, runnerConfig: {} }) };
+  const ok = async () => ({ reply: 'ready: trivial\ndone', costUsd: 0.01 });
+  await runEvalSuite({ ...options, plan: buildExecutionPlan(options), runner: ok });
+  const old = buildExecutionPlan(options);
+  assert.equal(old.totals.reusedCount, 1);
+  const file = join(cacheDir, old.items[0].fingerprint + '.json');
+  const original = readFileSync(file);
+  let count = 0, atSecondTrial, restored;
+  const runner = async () => {
+    if (++count === 1) return { reply: 'wrong', costUsd: 0.01 };
+    if (count === 2) {
+      atSecondTrial = buildExecutionPlan(options).totals.reusedCount;
+      writeFileSync(file, original);
+      restored = buildExecutionPlan(options).totals.reusedCount;
+    }
+    return ok();
+  };
+  await runEvalSuite({ ...options, plan: buildExecutionPlan({ ...options, allowReuse: false }), runner });
+  assert.equal(atSecondTrial, 0);
+  assert.equal(restored, 0);
+});
+
+test('a run crossing UTC midnight stops before charging January to December', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'katana-expiry-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const budgetLedgerPath = join(dir, 'month.json');
+  let now = new Date('2026-12-31T23:59:59Z');
+  reconcileMonthlyLedger(budgetLedgerPath, [], { now });
+  const options = { budgetLedgerPath, repoRoot: REPO_ROOT, scenarios: [MINI_SCENARIOS[1]], ticket: 'MEI-347', now,
+    runnerMetaResolver: (runner, model) => ({ runner, model, cliVersion: '1', isolation: { mode: 'isolated-home' }, runnerConfig: {} }) };
+  const report = await runEvalSuite({ ...options, plan: buildExecutionPlan(options), clock: () => now,
+    runner: async () => {
+      now = new Date('2027-01-01T00:00:00Z');
+      return { reply: 'ready: trivial\ndone', costUsd: 0.1 };
+    } });
+  assert.equal(report.status, 'incomplete');
+  assert.match(report.budgetStopReason, /month/i);
+  assert.equal(report.costs.knownCostUsd, 0.1);
 });

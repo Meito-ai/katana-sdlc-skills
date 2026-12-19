@@ -383,6 +383,7 @@ export async function main(
   let gaps = [];
   let invalidated = [];
   let combinedScope;
+  let baseRef;
   let pool = SCENARIOS;
   let inferredScope = options.comprehensive
     ? 'comprehensive'
@@ -405,7 +406,7 @@ export async function main(
       stderr(`${error.message}\n`);
       return 1;
     }
-    const baseRef = resolveMergeBase(repoRoot, options.changedSince);
+    baseRef = resolveMergeBase(repoRoot, options.changedSince);
     const scenarioFileChanged = changedFiles.some(isScenarioDefinitionFile);
     const baseScenarios = scenarioFileChanged ? await loadScenariosAt(repoRoot, baseRef) : undefined;
     const moduleIds = baseScenarios ? await scenarioModules(join(REPO_ROOT, 'eval'), SCENARIOS) : undefined;
@@ -484,7 +485,7 @@ export async function main(
     const settings = {
       selectionReasons, mode, scope, ticket: options.ticket,
       runner: options.runner, model: options.model, diagnosticTrials: options.trials ?? 1,
-      cacheDir: allowReuse ? cacheDir : undefined, budgetLedgerPath,
+      cacheDir: writeCacheDir, budgetLedgerPath,
       allowReuse, allowReuseInComprehensive: options.reuseCache, repoRoot,
       runnerMetaResolver: (runner, model) => live
         ? defaultRunnerFactory({ ...options, runner, model }).meta
@@ -508,10 +509,17 @@ export async function main(
     }
     plan.gaps = gaps;
     plan.invalidated = invalidated;
-    const args = argv.filter((arg, i) => !['--report', '--json', '--plan', '--dry-run'].includes(arg) && argv[i-1] !== '--report');
+    const settingsToKeep = {
+      '--changed-since': baseRef, '--budget-ledger': budgetLedgerPath, '--cache-dir': cacheDir,
+      '--runner': options.runner, '--model': options.model, '--timeout': options.timeoutMs,
+      '--max-budget-usd': options.maxBudgetUsd, '--concurrency': options.concurrency,
+    };
+    const omit = ['--report', '--json', '--plan', '--dry-run', ...Object.keys(settingsToKeep)];
+    const args = argv.filter((arg, i) => !omit.includes(arg) && argv[i - 1] !== '--report' && !Object.hasOwn(settingsToKeep, argv[i - 1]));
+    for (const [flag, value] of Object.entries(settingsToKeep)) {
+      if (value !== undefined) args.push(flag, String(value));
+    }
     const quote = value => /^[a-zA-Z0-9_/.=-]+$/.test(value) ? value : "'" + value.replaceAll("'", "'\\''") + "'";
-    if (options.budgetLedgerPath && !args.includes('--budget-ledger')) args.push('--budget-ledger', budgetLedgerPath);
-    if (options.cacheDir && !args.includes('--cache-dir')) args.push('--cache-dir', cacheDir);
     plan.nextCommand = 'npm run eval -- ' + [...args, '--plan'].map(quote).join(' ');
   } catch (error) {
     stderr(`${error.message}\n`);

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { renameSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { rmdirSync, renameSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 export const DEFAULT_CODEX_MODEL = 'gpt-6.1-terra';
@@ -151,9 +151,11 @@ export function estimateCostFromTokens({ model, usage } = {}) {
 }
 
 /** Returns the pre-run baseline API-equivalent cost estimate for one trial of a scenario category/model. */
-export function estimateScenarioCost({ category = 'classification', model = DEFAULT_CLAUDE_MODEL } = {}) {
+export function estimateScenarioCost({ id, category = 'classification', model = DEFAULT_CLAUDE_MODEL, stepCount = 1 } = {}) {
+  // PR 151 measured $1.03937 for this three-step Sonnet trial.
+  if (id === 'journey/stateful-rule-third-path' && model === DEFAULT_CLAUDE_MODEL && stepCount === 3) return 1.03937;
   const bucket = BASELINE_TRIAL_ESTIMATES_USD[category] ?? BASELINE_TRIAL_ESTIMATES_USD.classification;
-  return bucket[model] ?? bucket[DEFAULT_CLAUDE_MODEL] ?? 0.032;
+  return (bucket[model] ?? bucket[DEFAULT_CLAUDE_MODEL] ?? 0.032) * stepCount;
 }
 
 /** Aggregates cost entries while explicitly tracking unknown costs and subscription vs direct API spend. */
@@ -260,14 +262,32 @@ function saveMonth(path, month, entries) {
   return current;
 }
 
+/** Serialize live runs and imports. Leave a crash lock for manual inspection. */
+export function lockMonthlyLedger(path) {
+  mkdirSync(dirname(path), { recursive: true });
+  const lock = path + '.lock';
+  try {
+    mkdirSync(lock);
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    throw new Error(`Ledger locked at ${lock}. Check active runs and reconcile pending charges before removing a stale lock.`);
+  }
+  return () => rmdirSync(lock);
+}
+
 /** Import reviewed sources once. An explicitly empty list attests to a genuinely unused month. */
 export function reconcileMonthlyLedger(path, sources, { now = new Date() } = {}) {
-  const month = monthKey(now);
-  const paths = [...sources];
-  if (existsSync(path) && JSON.parse(readFileSync(path, 'utf8')).months[month]) paths.push(path);
-  const history = readMonthlyLedger(paths, { now });
-  if (history.issues.length) throw new Error(history.issues.join('; '));
-  return saveMonth(path, month, history.entries);
+  const unlock = lockMonthlyLedger(path);
+  try {
+    const month = monthKey(now);
+    const paths = [...sources];
+    if (existsSync(path) && JSON.parse(readFileSync(path, 'utf8')).months[month]) paths.push(path);
+    const history = readMonthlyLedger(paths, { now });
+    if (history.issues.length) throw new Error(history.issues.join('; '));
+    return saveMonth(path, month, history.entries);
+  } finally {
+    unlock();
+  }
 }
 
 /** Write ahead of a provider call. Only a pending charge may be replaced by its settlement. */

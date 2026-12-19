@@ -123,12 +123,16 @@ JS
 - Remove `--plan` only after reconciliation and approval within budget. Use `--report` with a new path
   to keep each run. One invocation holds the ledger lock. The configured workers still run within it.
   Each attempt records a pending charge before calling the provider, then settles it before saving a
-  pass. A crash can leave a pending charge. Verify that no invocation is active before removing an
+  pass. Each saved attempt points to its ledger charge. A missing or conflicting current-month
+  charge blocks the balance even under `--fresh`. A failed trial immediately revokes an older pass.
+  A crash can leave a pending charge. Verify that no invocation is active before removing an
   abandoned empty `.lock` directory. Reconcile the specific attempt from provider records or leave
   its cost unknown. Never delete the ledger to recover.
 - Recheck with the printed command on the same reviewed revision and base. Inspect `--json` for
   `previousAttempts`, gaps, input errors, deferred entries and matching evidence. A partial trial set
-  needs the full set again. Reuse saves future work only. It never refunds past attempts.
+  needs the full set again. The printed command pins the merge base and shared paths. A UTC month
+  change stops new calls until the next month is reconciled. A confirmed free refusal costs zero.
+  If quota or provider usage is unknown, reconcile before another call. Reuse saves future work only. It never refunds past attempts.
 - A coverage gap means the change has no dependent check. A regression entry has a check that will
   run later. Selection indicates a dependency, never proof of the specific decision. Only a complete
   graded result can count. For example, editing `implement-issue/SKILL.md` affects the build-to-PR
@@ -142,7 +146,8 @@ journey calls in `stepCount`. Workspace setup checks actual steps against those 
 fixtures, private grading files and non-imported inputs in `fixtures` and `dependencies`. List relevant
 APM repositories in `upstreamDependencies`. Pin changes expire proof even when a fixture uses a local
 stub. The harness follows static relative imports with a `from` clause transitively and conservatively
-includes helper bindings used by the same module. Declare dynamic imports and runtime file reads
+includes helper bindings used by the same module. For example, an imported WSJF script change
+can defer unrelated-looking core scenarios because their definitions share a module. Declare dynamic imports and runtime file reads
 explicitly. Scenario-list imports are for registration. Only skill directories and fixture setup
 outputs enter the workspace. The grader runs outside it.
 

@@ -33,19 +33,23 @@ run identities before authorizing either preview for execution.
 
 Apply each exact edit from #154 separately on a clean snapshot, with the harness under test already
 in the snapshot. Use the snapshot SHA as the change base. Run both tiers independently with empty
-evidence, then repeat with synthetic complete records for that plan in disposable storage, then from
+evidence, then repeat with synthetic complete records and matching fixture charges in disposable storage, then from
 a new linked worktree at the edited commit. Never seed a real evidence store. Node 24.19.0.
 All 36 previews used zero live calls, retries or direct charges. Observed model cost for these edits
 is unknown. Times below are single wall-clock samples for the offline CLI in milliseconds.
 
 | Edit and tier | Selected / deferred | Fresh trials | Cold estimate before → after | Reused entries on rerun | Fresh worktree reuse before → after | Before ms cold / repeat / linked | After ms cold / repeat / linked |
 | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
-| Wording build | 7 / 1 | 21 | $1.092 → $1.092 | 7 | 0 → 7 | 172 / 161 / 194 | 217 / 215 / 217 |
-| Wording combined | 8 / 0 | 24 | $1.248 → $1.248 | 8 | 0 → 8 | 168 / 169 / 190 | 216 / 211 / 222 |
-| Observer build | 0 / 0 | 0 | $0 → gap | 0 | 0 → 0 | 120 / 123 / 141 | 167 / 163 / 186 |
-| Observer combined | 0 / 0 | 0 | $0 → gap | 0 | 0 → 0 | 126 / 122 / 138 | 162 / 163 / 183 |
-| Recovery build | 4 / 12 | 13 | $0.950 → $3.57311 | 5 | 0 → 5 | 176 / 173 / 197 | 262 / 258 / 284 |
-| Recovery combined | 16 / 0 | 50 | $3.345 → $12.92811 | 18 | 0 → 18 | 213 / 208 / 239 | 279 / 279 / 311 |
+| Wording build | 7 / 1 | 21 | $1.092 → $1.092 | 7 | 0 → 7 | 219 / 206 / 261 | 229 / 222 / 251 |
+| Wording combined | 8 / 0 | 24 | $1.248 → $1.248 | 8 | 0 → 8 | 172 / 174 / 203 | 224 / 225 / 258 |
+| Observer build | 0 / 0 | 0 | $0 → gap | 0 | 0 → 0 | 128 / 130 / 152 | 187 / 193 / 191 |
+| Observer combined | 0 / 0 | 0 | $0 → gap | 0 | 0 → 0 | 131 / 131 / 149 | 179 / 168 / 209 |
+| Recovery build | 4 / 12 | 13 | $0.950 → $3.57311 | 5 | 0 → 5 | 184 / 178 / 202 | 268 / 269 / 309 |
+| Recovery combined | 16 / 0 | 50 | $3.345 → $12.92811 | 18 | 0 → 18 | 226 / 221 / 245 | 264 / 267 / 303 |
+
+A separate fake CLI run passed the real `triage-request/answer-inline` grader. The printed preview
+in a new linked checkout reused that result and retained one synthetic $0.05 charge. A README edit
+kept the hit. A skill edit expired it. This checks runner plumbing only.
 
 Repeat and linked plans with all matching proof have zero fresh trials. The baseline linked
 plans repeat cold work. The improvement is conditional on complete evidence. It saves no calls

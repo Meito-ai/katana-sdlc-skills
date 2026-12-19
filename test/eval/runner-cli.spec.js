@@ -477,10 +477,13 @@ test('the CLI exposes missing coverage separately from deferred cost and refuses
     { message: 'edit', files: { [observer]: 'write', [fix]: 'resume' } },
   ]);
   const ledger = join(repoRoot, 'missing.json');
-  const args = ['--changed-since', base, '--budget-ledger', ledger, '--ticket', 'MEI-347', '--json'];
+  const args = ['--changed-since', 'HEAD^', '--budget-ledger', ledger, '--ticket', 'MEI-347', '--json'];
   const run = async flags => {
     let out = '';
-    const code = await main([...args, ...flags], { repoRoot, stdout: chunk => out += chunk });
+    const code = await main([...args, ...flags], {
+      repoRoot, stdout: chunk => out += chunk, env: { EVAL_TIMEOUT_MS: '9999' },
+      runnerFactory: () => { throw new Error('a missing ledger must block execution'); },
+    });
     assert.equal(code, 1);
     return JSON.parse(out);
   };
@@ -496,5 +499,6 @@ test('the CLI exposes missing coverage separately from deferred cost and refuses
   assert.equal(report.remainingUsd, plan.totals.estimatedCostUsd);
   assert.match(report.nextCommand, /--plan/);
   assert.ok(report.nextCommand.includes(base));
+  assert.ok(report.nextCommand.includes('--timeout 9999'));
   assert.equal(report.results.length, 0);
 });
