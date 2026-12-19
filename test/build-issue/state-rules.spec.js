@@ -1,22 +1,22 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { describe, test } from 'node:test';
+import { after, describe, test } from 'node:test';
 
-import { parseStateRules } from '../../src/skills/sdlc/atomic/build-issue/scripts/state-rules.mjs';
+import { checkStateRules, parseStateRules } from '../../src/skills/sdlc/atomic/build-issue/scripts/state-rules.mjs';
 
 // MEI-336 (AC1, AC2, AC4, AC5): the state-rule summary and its mechanical check.
 
 const CLI = new URL('../../src/skills/sdlc/atomic/build-issue/scripts/state-rules.mjs', import.meta.url).pathname;
 
-function repo(files) {
-  const dir = mkdtempSync(join(tmpdir(), 'state-rules-'));
+const SCRATCH = mkdtempSync(join(tmpdir(), 'state-rules-suite-'));
+after(() => rmSync(SCRATCH, { recursive: true, force: true }));
+let scratchSeq = 0;
+
+function repoHandle(dir) {
   const git = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
-  git('init', '-q');
-  git('config', 'user.email', 'spec@katana.local');
-  git('config', 'user.name', 'Spec');
   const commit = (changes, message) => {
     for (const [path, content] of Object.entries(changes)) {
       mkdirSync(dirname(join(dir, path)), { recursive: true });
@@ -26,7 +26,28 @@ function repo(files) {
     git('commit', '-q', '-m', message);
     return git('rev-parse', 'HEAD');
   };
+  return { dir, git, commit };
+}
+
+function makeRepo(files, dir) {
+  mkdirSync(dir, { recursive: true });
+  const { git, commit } = repoHandle(dir);
+  git('init', '-q');
+  git('config', 'user.email', 'spec@katana.local');
+  git('config', 'user.name', 'Spec');
   return { dir, commit, first: commit(files, 'initial') };
+}
+
+let ordersTemplate = null;
+function repo(files) {
+  const dir = join(SCRATCH, `repo-${scratchSeq++}`);
+  if (files === ORDERS) {
+    if (!ordersTemplate) ordersTemplate = makeRepo(ORDERS, join(SCRATCH, 'orders-template'));
+    cpSync(ordersTemplate.dir, dir, { recursive: true });
+    const { commit } = repoHandle(dir);
+    return { dir, commit, first: ordersTemplate.first };
+  }
+  return makeRepo(files, dir);
 }
 
 const ORDERS = {
@@ -61,7 +82,11 @@ const summary = (commit, body) => [
 ].join('\n');
 
 function check(dir, text, commit, extra = []) {
-  const path = join(mkdtempSync(join(tmpdir(), 'summary-')), 'build.md');
+  if (extra.length === 0) {
+    const out = checkStateRules({ summary: text, commit, checkout: dir });
+    return { code: out.valid ? 0 : 3, stderr: '', out };
+  }
+  const path = join(SCRATCH, `summary-${scratchSeq++}.md`);
   writeFileSync(path, text);
   const result = spawnSync(process.execPath, [CLI, 'check', path, '--commit', commit, '--checkout', dir, ...extra], { encoding: 'utf8' });
   return { code: result.status, stderr: result.stderr, out: result.stdout ? JSON.parse(result.stdout) : null };
@@ -389,6 +414,16 @@ describe('MEI-336: state-rules.mjs check', () => {
       { encoding: 'utf8', input: summary(first, rule('S1')) });
     assert.equal(result.status, 0, result.stdout + result.stderr);
     assert.equal(JSON.parse(result.stdout).rules[0].status, 'current');
+  });
+
+  test('invalid summaries exit 3 from the CLI with structured JSON violations', () => {
+    const { dir, first } = repo(ORDERS);
+    const result = spawnSync(process.execPath, [CLI, 'check', '-', '--commit', first, '--checkout', dir],
+      { encoding: 'utf8', input: summary(first, rule('S1', { Result: 'fail' })) });
+    assert.equal(result.status, 3, result.stdout + result.stderr);
+    const out = JSON.parse(result.stdout);
+    assert.equal(out.valid, false);
+    assert.equal(out.rules[0].status, 'invalid');
   });
 
   test('usage errors exit 1', () => {

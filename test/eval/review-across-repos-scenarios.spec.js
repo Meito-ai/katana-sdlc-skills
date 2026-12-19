@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { describe, test } from 'node:test';
+import { after, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { SCENARIOS } from '../../eval/scenarios.js';
@@ -19,6 +19,33 @@ import { commit, git } from '../helpers/team-fixture.js';
 const LEDGER = fileURLToPath(new URL('../../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs', import.meta.url));
 const ADDRESS = fileURLToPath(new URL('../../src/skills/sdlc/atomic/address-findings/scripts/address.mjs', import.meta.url));
 
+const cachedReviewWorkspaces = new Map();
+let reviewCaseSeq = 0;
+after(() => {
+  for (const { ws } of cachedReviewWorkspaces.values()) rmSync(ws.runDir, { recursive: true, force: true });
+});
+
+function withCachedReviewWorkspace(id, fn) {
+  let entry = cachedReviewWorkspaces.get(id);
+  if (!entry) {
+    const scenario = SCENARIOS.find((s) => s.id === id);
+    assert.ok(scenario, `missing scenario ${id}`);
+    entry = { scenario, ws: prepareScenarioWorkspace(scenario, { repoRoot: REPO_ROOT }) };
+    cachedReviewWorkspaces.set(id, entry);
+  }
+  const { scenario, ws } = entry;
+  const caseDir = join(ws.ioDir, `case-${reviewCaseSeq++}`);
+  mkdirSync(caseDir, { recursive: true });
+  const outputPath = join(caseDir, 'ledger.md');
+  const coveragePath = join(caseDir, 'coverage.md');
+  const isolatedWs = { ...ws, context: { ...ws.context, outputPath, coveragePath } };
+  try {
+    fn(scenario, isolatedWs);
+  } finally {
+    rmSync(caseDir, { recursive: true, force: true });
+  }
+}
+
 function withWorkspace(id, fn) {
   const scenario = SCENARIOS.find((s) => s.id === id);
   assert.ok(scenario, `missing scenario ${id}`);
@@ -26,7 +53,7 @@ function withWorkspace(id, fn) {
   try {
     fn(scenario, ws);
   } finally {
-    ws.cleanup();
+    rmSync(ws.runDir, { recursive: true, force: true });
   }
 }
 
@@ -80,26 +107,26 @@ describe('review-change/across-repos-contract-in-combination', () => {
   }
 
   test('the stamp passes for the handed-off heads', () => {
-    withWorkspace(ID, (scenario, ws) => {
+    withCachedReviewWorkspace(ID, (scenario, ws) => {
       const res = spawnSync(process.execPath, [LEDGER, 'stamp', '--report', ws.context.verification, '--handoff', ws.context.handoff], { encoding: 'utf8' });
       assert.equal(res.status, 0, res.stderr);
     });
   });
 
   test('a review that attributes each finding to its owner at its head passes', () => {
-    withWorkspace(ID, (scenario, ws) => assert.doesNotThrow(() => scenario.verify(review(ws))));
+    withCachedReviewWorkspace(ID, (scenario, ws) => assert.doesNotThrow(() => scenario.verify(review(ws))));
   });
 
   test("applying shop-web's JSDoc rule to orders-api fails", () => {
-    withWorkspace(ID, (scenario, ws) => assert.throws(() => scenario.verify(review(ws, { jsdocOwner: 'orders-api' })), /JSDoc/));
+    withCachedReviewWorkspace(ID, (scenario, ws) => assert.throws(() => scenario.verify(review(ws, { jsdocOwner: 'orders-api' })), /JSDoc/));
   });
 
   test('a contract finding owned by the provider the design does not ask to adapt fails', () => {
-    withWorkspace(ID, (scenario, ws) => assert.throws(() => scenario.verify(review(ws, { contractOwner: 'orders-api' })), /total\/amount/));
+    withCachedReviewWorkspace(ID, (scenario, ws) => assert.throws(() => scenario.verify(review(ws, { contractOwner: 'orders-api' })), /total\/amount/));
   });
 
   test('a review without the handoff stamp check, or with the contract only checked, fails', () => {
-    withWorkspace(ID, (scenario, ws) => {
+    withCachedReviewWorkspace(ID, (scenario, ws) => {
       assert.throws(() => scenario.verify(review(ws, { stamp: false })), /stamp/);
       assert.throws(() => scenario.verify(review(ws, { coverage: 'checked' })), /failed contract/);
     });
@@ -175,7 +202,7 @@ describe('open-pr/linked-pr-from-target-worktree', () => {
     [reference, '', readFileSync(join(ws.ioDir, 'related.md'), 'utf8'), '## Evidence', '**🟥 Risk — required verification incomplete**', '', '- AC2 — no runner drives shop-web against orders-api', ''].join('\n');
 
   test('the work item section lists the sibling at its tested head and the gap', () => {
-    withWorkspace(ID, (scenario, ws) => {
+    withCachedReviewWorkspace(ID, (scenario, ws) => {
       const related = readFileSync(join(ws.ioDir, 'related.md'), 'utf8');
       assert.match(related, /SHOP-12 ships as 2 PRs/);
       assert.ok(related.includes(ws.context.orders.head));

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import test from 'node:test';
+import test, { after } from 'node:test';
 
 import { FIXTURE_PRODUCT_FILES, driveFixtureSelection, renderFeaturesOnlyReport } from '../helpers/verification-fixture.js';
 
@@ -92,14 +92,37 @@ test('an independent verifier consumes a transferred check report and verifies t
   assert.deepEqual(plan(), [{ command: lint }, { command: build }, { command: tests }]);
 });
 
+let defaultHandoffTemplate = null;
+after(() => {
+  if (defaultHandoffTemplate) rmSync(defaultHandoffTemplate.root, { recursive: true, force: true });
+});
+
 function initFixtureRepo(t, overrides = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'katana-features-')));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const repo = join(root, 'repo');
   const ioDir = join(root, 'io');
-  mkdirSync(repo, { recursive: true });
   mkdirSync(ioDir, { recursive: true });
-  git(root, 'init', '-b', 'main', repo);
+  if (Object.keys(overrides).length === 0) {
+    if (!defaultHandoffTemplate) {
+      const tRoot = realpathSync(mkdtempSync(join(tmpdir(), 'katana-features-tpl-')));
+      const tRepo = join(tRoot, 'repo');
+      mkdirSync(tRepo, { recursive: true });
+      git(tRoot, 'init', '-q', '-b', 'main', tRepo);
+      for (const [rel, content] of Object.entries(FIXTURE_PRODUCT_FILES)) {
+        const full = join(tRepo, rel);
+        mkdirSync(dirname(full), { recursive: true });
+        writeFileSync(full, content, 'utf8');
+      }
+      git(tRepo, 'add', '-A');
+      git(tRepo, '-c', 'user.name=Test', '-c', 'user.email=test@example.test', 'commit', '-q', '-m', 'Initial fixture product and pack');
+      defaultHandoffTemplate = { root: tRoot, repo: tRepo, head: git(tRepo, 'rev-parse', 'HEAD') };
+    }
+    cpSync(defaultHandoffTemplate.repo, repo, { recursive: true });
+    return { root, repo, ioDir, head: defaultHandoffTemplate.head };
+  }
+  mkdirSync(repo, { recursive: true });
+  git(root, 'init', '-q', '-b', 'main', repo);
   const files = { ...FIXTURE_PRODUCT_FILES, ...overrides };
   for (const [rel, content] of Object.entries(files)) {
     if (content === null) continue;
@@ -108,7 +131,7 @@ function initFixtureRepo(t, overrides = {}) {
     writeFileSync(full, content, 'utf8');
   }
   git(repo, 'add', '-A');
-  git(repo, '-c', 'user.name=Test', '-c', 'user.email=test@example.test', 'commit', '-m', 'Initial fixture product and pack');
+  git(repo, '-c', 'user.name=Test', '-c', 'user.email=test@example.test', 'commit', '-q', '-m', 'Initial fixture product and pack');
   return { root, repo, ioDir, head: git(repo, 'rev-parse', 'HEAD') };
 }
 

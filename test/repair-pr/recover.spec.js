@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, test } from 'node:test';
+import { after, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const SCRIPTS = fileURLToPath(new URL('../../src/skills/sdlc/flows/repair-pr/scripts/', import.meta.url));
@@ -399,8 +399,6 @@ describe('a decline keeps why it holds a PR back until the head moves', () => {
     const shop = member(monitor('handoff', run, { now: at(10.5) }).json, SHOP);
     assert.match(shop.next.blocker, new RegExp(`^${unreadable}: needs ${access}`));
     assert.equal(shop.next.remedy, restore);
-    const align = section(read('recover.md'), 'A moved head, taken up on request');
-    assert.match(align, /Every refusal leaves the branch and the checkout untouched: [^.]*decline[^.]*`--unverifiable`[^.]*`--need` and `--restore` when printed/);
   });
 
   test('a decline keeps its need and remedy through later repair and unavailable observations at the same head', (t) => {
@@ -430,8 +428,6 @@ describe('a decline keeps why it holds a PR back until the head moves', () => {
     const shop = member(monitor('handoff', run, { now: at(9.5) }).json, SHOP);
     assert.doesNotMatch(shop.next.blocker, /needs/);
     assert.ok(shop.next.remedy && shop.next.remedy !== 'null', JSON.stringify(shop.next));
-    const inspect = section(read('recover.md'), 'A moved head, taken up on request');
-    assert.match(inspect, /On `unavailable` or `failed`, run `monitor\.mjs decline` [^.]*`--unverifiable`[^.]*`--reason`, adding `--need` and `--restore` only when printed/);
   });
 
   test('a head declined for a cause outside the change is still verified once it is observed clean', (t) => {
@@ -458,11 +454,6 @@ describe('a decline keeps why it holds a PR back until the head moves', () => {
     assert.equal(member(takenAgain.json, SHOP).declined, null, 'the decline belonged to the former head');
     const clean = observe(run, 11.5, [{ url: SHOP, head: AGAIN, verdict: 'clean' }, cart]);
     assert.deepEqual(clean.next, { action: 'verify', urls: [SHOP], waitSeconds: 0 });
-  });
-
-  test('the orchestration guide names every condition check-write clears a write on', () => {
-    const guide = readFileSync(new URL('../../docs/orchestration.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
-    assert.match(guide, /`check-write --head <sha>` clears one write[^]*?no earlier push of unknown outcome[^.]*verification its cycle's gate did not cover/);
   });
 });
 
@@ -860,23 +851,42 @@ function commit(cwd, file, content, message, who = IDENTITY) {
   return run(cwd, 'rev-parse', 'HEAD');
 }
 
+let recoverTemplate = null;
+after(() => {
+  if (recoverTemplate) rmSync(recoverTemplate.root, { recursive: true, force: true });
+});
+
 /** An origin with a verified feature branch, our checkout of it and a contributor's clone. */
 function repos(t) {
+  if (!recoverTemplate) {
+    const tRoot = mkdtempSync(join(tmpdir(), 'katana-recover-tpl-'));
+    const tOrigin = join(tRoot, 'origin.git');
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main', tOrigin]);
+    const seed = join(tRoot, 'seed');
+    execFileSync('git', ['clone', '-q', tOrigin, seed]);
+    commit(seed, 'cart.js', 'total\n', 'base');
+    run(seed, 'push', '-q', 'origin', 'HEAD:main');
+    run(seed, 'switch', '-q', '-c', 'feat-latency');
+    const verified = commit(seed, 'cart.js', 'total\nround\n', 'feat: round totals');
+    run(seed, 'push', '-q', 'origin', 'feat-latency');
+    const tOurs = join(tRoot, 'ours');
+    execFileSync('git', ['clone', '-q', '-b', 'feat-latency', tOrigin, tOurs]);
+    const tTheirs = join(tRoot, 'theirs');
+    execFileSync('git', ['clone', '-q', '-b', 'feat-latency', tOrigin, tTheirs]);
+    recoverTemplate = { root: tRoot, origin: tOrigin, ours: tOurs, theirs: tTheirs, verified };
+  }
   const root = tempDir(t, 'katana-recover-git-');
   const origin = join(root, 'origin.git');
-  execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin]);
-  const seed = join(root, 'seed');
-  execFileSync('git', ['clone', '-q', origin, seed]);
-  commit(seed, 'cart.js', 'total\n', 'base');
-  run(seed, 'push', '-q', 'origin', 'HEAD:main');
-  run(seed, 'switch', '-q', '-c', 'feat-latency');
-  const verified = commit(seed, 'cart.js', 'total\nround\n', 'feat: round totals');
-  run(seed, 'push', '-q', 'origin', 'feat-latency');
   const ours = join(root, 'ours');
-  execFileSync('git', ['clone', '-q', '-b', 'feat-latency', origin, ours]);
   const theirs = join(root, 'theirs');
-  execFileSync('git', ['clone', '-q', '-b', 'feat-latency', origin, theirs]);
-  return { root, origin, ours, theirs, verified };
+  cpSync(recoverTemplate.origin, origin, { recursive: true });
+  cpSync(recoverTemplate.ours, ours, { recursive: true });
+  cpSync(recoverTemplate.theirs, theirs, { recursive: true });
+  for (const work of [ours, theirs]) {
+    const cfg = join(work, '.git', 'config');
+    writeFileSync(cfg, readFileSync(cfg, 'utf8').replaceAll(recoverTemplate.origin, origin));
+  }
+  return { root, origin, ours, theirs, verified: recoverTemplate.verified };
 }
 
 const CONTRIBUTOR = ['-c', 'user.name=Dana Contributor', '-c', 'user.email=dana@example.test'];
@@ -992,58 +1002,5 @@ describe('MEI-317 recover.mjs reads what changed and aligns a checkout only when
     assert.equal(missing.code, 1);
     assert.equal(missing.json.status, 'unavailable');
     assert.ok(missing.json.need);
-  });
-});
-
-// ---------------------------------------------------------------------------------------------------------
-// The flow's instructions
-// ---------------------------------------------------------------------------------------------------------
-
-const read = (path) => readFileSync(new URL(`../../src/skills/sdlc/flows/repair-pr/${path}`, import.meta.url), 'utf8').replace(/\s+/g, ' ');
-const section = (markdown, heading) => markdown.split(/ (?=## )/).find((part) => part.startsWith(`## ${heading}`)) ?? '';
-
-describe('MEI-317 the flow follows the recovery the helper records', () => {
-  const skill = read('SKILL.md');
-  const repair = read('repair.md');
-  const recovery = read('recover.md');
-
-  test('the start step reports reconciled writes, adopted heads and an incomplete prior run, and routes to recovery', () => {
-    const start = section(skill, '2. Start the run');
-    for (const word of ['`reconciled`', '`adopted`', '`prior`', 'recover.md', '`busy`']) assert.ok(start.includes(word), `step 2 names ${word}`);
-  });
-
-  test('the helper\'s verify and refresh steps are followed', () => {
-    const assess = section(skill, '5. Assess');
-    assert.match(assess, /`verify`/);
-    assert.match(assess, /`refresh`/);
-    assert.match(recovery, /monitor\.mjs record-verification/);
-    assert.match(recovery, /check-write <run> --session <session> --url <url> --head/);
-  });
-
-  test('recovery inspects before adopting, aligns only safely, and never replays the saved patch', () => {
-    assert.match(recovery, /recover\.mjs inspect/);
-    assert.match(recovery, /recover\.mjs align/);
-    assert.match(recovery, /never replay/i);
-    assert.match(recovery, /contributor/i);
-    assert.match(recovery, /untouched/);
-  });
-
-  test('recovery names every inspect result, declines an unreadable head and states the limit of writer detection', () => {
-    for (const ancestry of ['`same`', '`descendant`', '`behind`', '`diverged`', '`unknown`']) assert.ok(recovery.includes(ancestry), ancestry);
-    assert.match(recovery, /`unavailable` [^.]*`failed`, run `monitor\.mjs decline` for that PR `--unverifiable` with its `--reason`/);
-    assert.match(recovery, /Every refusal leaves the branch and the checkout untouched/);
-    assert.match(recovery, /another clone is caught by each write's expected-head guard/);
-  });
-
-  test('every write names the commit it leaves, and an unknown outcome is settled by observing the host', () => {
-    assert.match(repair, /check-write <run> --session <session> --url <url> --head <local head>/);
-    assert.match(repair, /reconcil/);
-  });
-
-  test('a paused PR is handed off with the commits between its heads and the preserved work', () => {
-    const handoff = section(skill, '6. Hand off');
-    assert.match(handoff, /recover\.mjs inspect/);
-    assert.match(handoff, /preserved/);
-    assert.match(handoff, /`prior`/);
   });
 });

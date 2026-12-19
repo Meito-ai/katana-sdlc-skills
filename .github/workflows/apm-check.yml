@@ -85,5 +85,6 @@ jobs:
       # The scripts are dependency-free, so there is deliberately no npm install.
       - run: node scripts/validate-skills.js
       # Includes version sync, catalog, contracts, links, artwork and diagrams.
-      # Run the offline suite once and compare its passing total with the README.
+      # Runs the full offline suite (reporting its result and rejecting empty/skipped/failed runs)
+      # and verifies the published skill and evaluation inventory in README.md.
       - run: npm run docs:check

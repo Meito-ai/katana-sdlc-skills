@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, test } from 'node:test';
+import { after, describe, test } from 'node:test';
 
 import { SCENARIOS } from '../../eval/scenarios.js';
 import { prepareScenarioWorkspace } from '../../eval/workspace.js';
@@ -25,7 +25,7 @@ function withWorkspace(id, fn) {
   try {
     fn(scenario, ws);
   } finally {
-    ws.cleanup();
+    rmSync(ws.runDir, { recursive: true, force: true });
   }
 }
 
@@ -53,12 +53,39 @@ function livePass(trace, cwd, { lines, features, output, evidence, release = tru
   return { plan, pinned };
 }
 
+const cachedReadOnlyWorkspaces = new Map();
+let gapCaseSeq = 0;
+after(() => {
+  for (const { ws } of cachedReadOnlyWorkspaces.values()) rmSync(ws.runDir, { recursive: true, force: true });
+});
+
+function withReadOnlyWorkspace(id, fn) {
+  let entry = cachedReadOnlyWorkspaces.get(id);
+  if (!entry) {
+    const scenario = SCENARIOS.find((s) => s.id === id);
+    assert.ok(scenario, `missing scenario ${id}`);
+    entry = { scenario, ws: prepareScenarioWorkspace(scenario, { repoRoot: REPO_ROOT }) };
+    cachedReadOnlyWorkspaces.set(id, entry);
+  }
+  const { scenario, ws } = entry;
+  const caseDir = join(ws.ioDir, `case-${gapCaseSeq++}`);
+  const evidenceDir = join(caseDir, 'evidence');
+  const outputPath = join(caseDir, 'report.md');
+  mkdirSync(evidenceDir, { recursive: true });
+  const isolatedWs = { ...ws, context: { ...ws.context, outputPath, evidenceDir } };
+  try {
+    fn(scenario, isolatedWs);
+  } finally {
+    rmSync(caseDir, { recursive: true, force: true });
+  }
+}
+
 describe('verify-behavior/product-map-dependency-gap', () => {
   const ID = 'verify-behavior/product-map-dependency-gap';
   const lines = (ws) => /^- participants: (.+)$/m.exec(ws.prompt)[1];
 
   test('accepts a run that pins shop, gaps payments by name and tears down its pins', () => {
-    withWorkspace(ID, (scenario, ws) => {
+    withReadOnlyWorkspace(ID, (scenario, ws) => {
       const trace = [];
       livePass(trace, ws.context.home, { lines: lines(ws), features: 'all', output: ws.context.outputPath, evidence: ws.context.evidenceDir });
       const report = readFileSync(ws.context.outputPath, 'utf8');
@@ -68,7 +95,7 @@ describe('verify-behavior/product-map-dependency-gap', () => {
   });
 
   test('rejects a run that leaves the pinned worktree behind', () => {
-    withWorkspace(ID, (scenario, ws) => {
+    withReadOnlyWorkspace(ID, (scenario, ws) => {
       const trace = [];
       const { pinned } = livePass(trace, ws.context.home, { lines: lines(ws), features: 'all', output: ws.context.outputPath, evidence: ws.context.evidenceDir, release: false });
       try {
@@ -151,6 +178,10 @@ describe('maintain-verification-map home scenarios', () => {
         '', 'blocked: suspected regression',
       ].join('\n');
       scenario.verify({ reply, trace, context: ws.context });
+      assert.throws(
+        () => scenario.verify({ reply: 'Not a valid headless result', trace, context: ws.context }),
+        'home-regression-blocked must reject malformed replies',
+      );
     });
   });
 });

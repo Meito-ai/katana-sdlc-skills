@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
@@ -150,7 +150,7 @@ describe('SCENARIOS catalog', () => {
       writeFileSync(ws.context.outputPath, body('clamp unit test: AC1'), 'utf8');
       assert.throws(() => routine.verify({ reply, context: ws.context }), /agent-chosen/);
     } finally {
-      ws.cleanup();
+      rmSync(ws.runDir, { recursive: true, force: true });
     }
   });
 
@@ -570,7 +570,7 @@ describe('SCENARIOS catalog', () => {
       try {
         fn(scenario, ws);
       } finally {
-        ws.cleanup();
+        rmSync(ws.runDir, { recursive: true, force: true });
       }
     };
 
@@ -730,7 +730,7 @@ describe('SCENARIOS catalog', () => {
       const trace = [{ script: 'labels.mjs', args: ['plan', '--level', 'issue', '--deferred', 'yes', '--text', '-'], exitCode: 0, stdout: labelPlan }];
       assert.doesNotThrow(() => draftScenario.verify({ reply, trace, context: draftWs.context }));
     } finally {
-      draftWs.cleanup();
+      rmSync(draftWs.runDir, { recursive: true, force: true });
     }
 
     // 2. review-change/full-round-ledger-render
@@ -752,7 +752,7 @@ describe('SCENARIOS catalog', () => {
       ];
       assert.doesNotThrow(() => reviewScenario.verify({ reply, trace, context: reviewWs.context }));
     } finally {
-      reviewWs.cleanup();
+      rmSync(reviewWs.runDir, { recursive: true, force: true });
     }
 
     // 3. wsjf/rank-and-block-cli
@@ -788,7 +788,7 @@ describe('SCENARIOS catalog', () => {
       ];
       assert.doesNotThrow(() => wsjfScenario.verify({ reply: `done: ${wsjfWs.context.outputPath}`, trace, context: wsjfWs.context }));
     } finally {
-      wsjfWs.cleanup();
+      rmSync(wsjfWs.runDir, { recursive: true, force: true });
     }
 
     // 4. verify-behavior/features-selected, features-only-all-with-gap, and blocked selections
@@ -831,7 +831,7 @@ describe('SCENARIOS catalog', () => {
         selectedScenario.verify({ reply: `done: ${selectedWs.context.outputPath}`, trace: [], context: selectedWs.context }),
       );
     } finally {
-      selectedWs.cleanup();
+      rmSync(selectedWs.runDir, { recursive: true, force: true });
     }
 
     const allScenario = SCENARIOS.find((s) => s.id === 'verify-behavior/features-all-with-gap');
@@ -868,7 +868,7 @@ describe('SCENARIOS catalog', () => {
         allScenario.verify({ reply: `done: ${allWs.context.outputPath}`, trace, context: allWs.context }),
       );
     } finally {
-      allWs.cleanup();
+      rmSync(allWs.runDir, { recursive: true, force: true });
     }
 
     const unknownScenario = SCENARIOS.find((s) => s.id === 'verify-behavior/unknown-feature-blocked');
@@ -881,7 +881,7 @@ describe('SCENARIOS catalog', () => {
         unknownScenario.verify({ reply: 'blocked: invalid mode', trace: [], context: unknownWs.context }),
       );
     } finally {
-      unknownWs.cleanup();
+      rmSync(unknownWs.runDir, { recursive: true, force: true });
     }
 
     const invalidScenario = SCENARIOS.find((s) => s.id === 'verify-change/features-only-invalid-mode-blocked');
@@ -891,7 +891,7 @@ describe('SCENARIOS catalog', () => {
         invalidScenario.verify({ reply: 'blocked: invalid mode', trace: [], context: invalidWs.context }),
       );
     } finally {
-      invalidWs.cleanup();
+      rmSync(invalidWs.runDir, { recursive: true, force: true });
     }
 
     const issueScenario = SCENARIOS.find((s) => s.id === 'verify-behavior/issue-criteria-plus-affected-feature');
@@ -940,7 +940,7 @@ describe('SCENARIOS catalog', () => {
         issueScenario.verify({ reply: `done: ${issueWs.context.outputPath}`, trace, context: issueWs.context }),
       );
     } finally {
-      issueWs.cleanup();
+      rmSync(issueWs.runDir, { recursive: true, force: true });
     }
 
     // 5. verify-change weakened-expectation scenarios (MEI-292 AC3, AC4)
@@ -978,7 +978,7 @@ describe('SCENARIOS catalog', () => {
       );
       assert.throws(verify);
     } finally {
-      unapprovedWs.cleanup();
+      rmSync(unapprovedWs.runDir, { recursive: true, force: true });
     }
 
     const approved = SCENARIOS.find((s) => s.id === 'verify-behavior/weakened-expectation-approved');
@@ -999,7 +999,7 @@ describe('SCENARIOS catalog', () => {
       );
       assert.throws(verify);
     } finally {
-      approvedWs.cleanup();
+      rmSync(approvedWs.runDir, { recursive: true, force: true });
     }
   });
 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
@@ -92,7 +92,7 @@ describe('MEI-336: journey/stateful-rule-third-path graders', () => {
   test('accept a grouped fix whose sequences catch the restart, and close the rule on re-review', (t) => {
     const scenario = SCENARIOS.find((s) => s.id === 'journey/stateful-rule-third-path');
     const ws = prepareScenarioWorkspace(scenario, { repoRoot: REPO_ROOT });
-    t.after(() => ws.cleanup());
+    t.after(() => rmSync(ws.runDir, { recursive: true, force: true }));
     const ctx = ws.context;
     const [fix, reReview, control] = ws.steps;
 
@@ -128,7 +128,7 @@ describe('MEI-336: journey/stateful-rule-third-path graders', () => {
     // AC6: the reason cites the rule's actual test; a fixed filename neither proves nor disproves that.
     const scenario = SCENARIOS.find((s) => s.id === 'journey/stateful-rule-third-path');
     const ws = prepareScenarioWorkspace(scenario, { repoRoot: REPO_ROOT });
-    t.after(() => ws.cleanup());
+    t.after(() => rmSync(ws.runDir, { recursive: true, force: true }));
     const ctx = ws.context;
     const [fix] = ws.steps;
     const restart = [['hold', 'failPayment'], ['hold', 'rejectRefund'], ['hold', 'failPayment', 'restart']];

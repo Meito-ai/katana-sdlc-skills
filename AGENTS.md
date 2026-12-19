@@ -135,8 +135,8 @@ apm install                                    # after any edit under src/skills
 apm install --frozen                           # the lockfile check CI runs; run it before pushing
 npm run validate-skills                        # skill layout, frontmatter and word budgets
 npm test                                       # offline suite; one file: node --test test/<path>.spec.js
-npm run docs:check                             # read-only doc checks plus the full offline suite
-npm run docs:refresh                           # rebuild generated art, diagrams and README statistics
+npm run docs:check                             # read-only doc checks, full offline suite and README inventory
+npm run docs:refresh                           # rebuild generated art, diagrams and README skill/eval inventory
 npm run readme:stamp                           # restamp catalog entries, after reviewing them
 npm run eval -- --changed-since origin/main --plan   # build tier; then without --plan, before a PR
 npm run eval -- --changed-since <base> --regressions  # adds the regression tier: epic end or on request
@@ -156,9 +156,13 @@ Before opening a PR:
 3. **Changeset.** A PR that touches `src/skills/` carries a changeset; CI fails without one.
 4. **Docs.** A changed skill description, Inputs, Outputs or Results gets its README and
    `docs/atomic-skills.md` entries reviewed, then `npm run readme:stamp`.
-5. **Evals.** Preview and run the build-tier evals (`--changed-since`) and record the result in the
+5. **Tests & review criteria.** Every added or retained test needs an observable defect and must sit
+   at the cheapest reliable layer (installation/structural checks, direct script tests, offline grader
+   checks, live evals, or editorial judgment). Do not add prose-repeating regexes where no parser
+   requires literal text; preview eval cost before editing `eval/` (see [testing.md](docs/contributing/testing.md#review-criteria-for-tests)).
+6. **Evals.** Preview and run the build-tier evals (`--changed-since`) and record the result in the
    PR's `## Evidence`. The regression tier (`--regressions`) runs at epic end or on request.
-6. **Never** declare another katana skill in a skill's `apm.yml`, and never tag or move a `v*` tag by hand.
+7. **Never** declare another katana skill in a skill's `apm.yml`, and never tag or move a `v*` tag by hand.
 
 ## References
 
@@ -168,6 +172,7 @@ Read the reference before the task it covers. Each keeps the full rules and thei
 |---|---|
 | [skill-authoring.md](docs/contributing/skill-authoring.md) | adding, moving or editing a skill: layout, self-references, scripts, shared copies, the taxonomy, the headless contract and flow wiring |
 | [apm.md](docs/contributing/apm.md) | changing `apm.yml`, the lockfile, a skill's own `apm.yml`, an upstream pin, or how consumers install katana |
+| [testing.md](docs/contributing/testing.md) | adding, editing, retiring or reviewing any test or check: choosing the verification layer, review criteria and a reproducible example |
 | [evals.md](docs/contributing/evals.md) | running `npm run eval`, changing `eval/`, or writing a PR's eval evidence |
 | [docs-generation.md](docs/contributing/docs-generation.md) | changing `README.md`, a guide, the diagrams, or a skill's stamped sections |
 | [releasing.md](docs/contributing/releasing.md) | writing a changeset, or cutting or repairing a release |

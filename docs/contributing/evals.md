@@ -1,6 +1,6 @@
 # Behavioral evals
 
-Read this before running `npm run eval`, adding or changing an eval scenario under `eval/`, or writing a PR's eval evidence.
+Read this before running `npm run eval`, adding or changing an eval scenario under `eval/`, or writing a PR's eval evidence. For choosing between structural checks, direct script tests, offline grader tests, live evals and editorial review, see [testing.md](testing.md).
 
 ## Behavioral evals (`npm run eval`)
 

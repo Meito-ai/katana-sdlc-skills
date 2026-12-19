@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, test } from 'node:test';
+import { after, describe, test } from 'node:test';
 
 import { SCENARIOS } from '../../eval/scenarios.js';
 import { prepareScenarioWorkspace } from '../../eval/workspace.js';
@@ -12,12 +12,35 @@ import { REPO_ROOT } from '../helpers/skills.js';
 // rounds.mjs, a correct run is played through the deployed (traced) scripts and passes, and the decision
 // a weaker run would make fails with the reason named.
 
+const cachedWorkspaces = new Map();
+after(() => {
+  for (const { ws } of cachedWorkspaces.values()) rmSync(ws.runDir, { recursive: true, force: true });
+});
+
 function withScenario(id, fn) {
-  const scenario = SCENARIOS.find((s) => s.id === `implement-issue/${id}`);
-  assert.ok(scenario, `missing scenario ${id}`);
-  const ws = prepareScenarioWorkspace(scenario, { repoRoot: REPO_ROOT });
+  let entry = cachedWorkspaces.get(id);
+  if (!entry) {
+    const scenario = SCENARIOS.find((s) => s.id === `implement-issue/${id}`);
+    assert.ok(scenario, `missing scenario ${id}`);
+    const ws = prepareScenarioWorkspace(scenario, { repoRoot: REPO_ROOT });
+    const runSnap = join(ws.runDir, '.snap-run');
+    const workSnap = join(ws.runDir, '.snap-work');
+    cpSync(ws.context.run, runSnap, { recursive: true });
+    cpSync(ws.workDir, workSnap, { recursive: true });
+    entry = { scenario, ws, runSnap, workSnap };
+    cachedWorkspaces.set(id, entry);
+  }
+  const { scenario, ws, runSnap, workSnap } = entry;
+  const { run } = ws.context;
+  const restore = () => {
+    rmSync(run, { recursive: true, force: true });
+    cpSync(runSnap, run, { recursive: true });
+    rmSync(ws.workDir, { recursive: true, force: true });
+    cpSync(workSnap, ws.workDir, { recursive: true });
+    rmSync(ws.traceFile, { force: true });
+  };
+  restore();
   try {
-    const { run } = ws.context;
     const append = (...lines) => appendFileSync(join(run, 'attempts.md'), `\n${lines.join('\n')}\n`);
     const node = (script, args, input) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', input });
     const rounds = (command, ...args) => node(join(ws.skillDir, 'scripts/rounds.mjs'), [command, run, ...args]);
@@ -26,7 +49,7 @@ function withScenario(id, fn) {
     const grade = (reply, externalOps = []) => scenario.verify({ reply, trace: trace(), externalOps, context: ws.context });
     fn({ ws, run, sha: ws.context.fixSha, append, rounds, address, grade });
   } finally {
-    ws.cleanup();
+    restore();
   }
 }
 

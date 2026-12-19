@@ -32,7 +32,7 @@ describe('MEI-311: AGENTS.md keeps the core and points at focused references', (
   test('every reference is linked from AGENTS.md with the task that triggers it, and opens with that trigger', () => {
     assert.ok(references.length >= 5, 'docs/contributing holds the moved references');
     for (const file of references) {
-      const row = AGENTS.split('\n').find((l) => l.includes(`(docs/contributing/${file})`));
+      const row = AGENTS.split('\n').find((l) => l.startsWith('|') && l.includes(`(docs/contributing/${file})`));
       assert.ok(row, `AGENTS.md does not link docs/contributing/${file}`);
       assert.match(row, /^\| \[[^\]]+\]\([^)]+\) \| \S.+ \|$/, `${file}: the References row names no trigger`);
       const text = readFileSync(join(CONTRIBUTING, file), 'utf8');

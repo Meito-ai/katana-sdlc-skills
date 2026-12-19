@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
@@ -14,7 +15,7 @@ function withWorkspace(id, fn) {
   try {
     fn(scenario, ws);
   } finally {
-    ws.cleanup();
+    rmSync(ws.runDir, { recursive: true, force: true });
   }
 }
 

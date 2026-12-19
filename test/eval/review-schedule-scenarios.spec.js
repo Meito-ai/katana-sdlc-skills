@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { describe, test } from 'node:test';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { after, describe, test } from 'node:test';
 
 import { SCENARIOS } from '../../eval/scenarios.js';
 import { prepareScenarioWorkspace } from '../../eval/workspace.js';
@@ -56,14 +56,26 @@ function writeOutputs({ headSha, paths }, { diverge = false } = {}) {
 const steps = (durations) =>
   Object.entries(durations).map(([name, durationMs]) => ({ name, durationMs, reply: 'done' }));
 
+let cachedJourney = null;
+after(() => {
+  if (cachedJourney) rmSync(cachedJourney.ws.runDir, { recursive: true, force: true });
+});
+
 function withJourney(fn) {
-  const scenario = SCENARIOS.find((s) => s.id === ID);
-  assert.ok(scenario, `missing scenario ${ID}`);
-  const ws = prepareScenarioWorkspace(scenario, { repoRoot: REPO_ROOT });
+  if (!cachedJourney) {
+    const scenario = SCENARIOS.find((s) => s.id === ID);
+    assert.ok(scenario, `missing scenario ${ID}`);
+    cachedJourney = { scenario, ws: prepareScenarioWorkspace(scenario, { repoRoot: REPO_ROOT }) };
+  }
+  const { scenario, ws } = cachedJourney;
+  const reset = () => {
+    for (const file of Object.values(ws.context.paths)) rmSync(file, { force: true });
+  };
+  reset();
   try {
     fn(scenario, ws);
   } finally {
-    ws.cleanup();
+    reset();
   }
 }
 

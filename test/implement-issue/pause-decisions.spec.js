@@ -8,7 +8,6 @@ import { describe, test } from 'node:test';
 
 import { renderLedger } from '../../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs';
 import { allowCycle } from '../helpers/decisions.js';
-import { SKILLS_ROOT, sectionOf } from '../helpers/skills.js';
 
 // Before a fix cycle reserves its number, the run records what the checks must demonstrate and
 // whether the next correction continues or pauses; a pause holds every later cycle and publication.
@@ -536,69 +535,5 @@ describe('reassessment compares blockers and explains growth', () => {
     const { status, json } = reassess(t, reassessment('no-recurrence', 'more than before'));
     assert.equal(status, 3);
     assert.match(json.reasons.join('\n'), /Blockers must read/);
-  });
-});
-
-describe('the flow wires the boundary, decisions and pause', () => {
-  const read = (...parts) => readFileSync(join(SKILLS_ROOT, 'sdlc/flows/implement-issue', ...parts), 'utf8');
-  const flat = (text) => text.replace(/\s+/g, ' ');
-  const rounds = read('fix-rounds.md');
-  const decisions = flat(sectionOf(rounds, 'Boundary and decisions', 2) ?? '');
-  const flow = flat(read('SKILL.md'));
-
-  test('the boundary is recorded before the first build, separating supplied examples from every paraphrase', () => {
-    for (const field of ['`Requirements`', '`Obligations`', '`Cases`', '`Limits`']) assert.ok(decisions.includes(field), field);
-    assert.match(decisions, /Before the first build, append `## Verification boundary`/);
-    assert.match(decisions, /supplied examples, not every paraphrase/);
-    assert.match(decisions, /passing sample never outweighs a real counterexample/);
-    assert.match(flat(sectionOf(read('SKILL.md'), '6. Build', 2)), /verification boundary\]\(fix-rounds\.md#boundary-and-decisions\)/);
-  });
-
-  test('an unjustified blocker goes back to review open, once, and a new example alone widens nothing', () => {
-    assert.match(decisions, /deciding every open blocker\. First, blockers lacking obligation, evidence or consequence take `Status: clarify`/);
-    assert.match(decisions, /never a pause or cycle: mark them `answered` \(`<address-findings dir>\/scripts\/address\.mjs apply --only <IDs>`\), re-review at HEAD/);
-    assert.match(decisions, /each ID once/);
-    assert.match(decisions, /new example alone widens nothing/);
-  });
-
-  test('reassessment records the blocker trend and explains growth or recurrence', () => {
-    const reassess = flat(sectionOf(rounds, 'Reassessment and stop', 2));
-    for (const field of ['`Blockers`', '`Growth`', '`Simpler design`']) assert.ok(reassess.includes(field), field);
-    assert.match(reassess, /Nits, checks and gaps apart/);
-    assert.match(reassess, /distinct new defects skip redesign/);
-    assert.match(reassess, /proven conflict.*scope-conflict.*uncertainty pauses instead/);
-    const decisions = flat(sectionOf(rounds, 'Boundary and decisions', 2));
-    assert.match(decisions, /Before `begin` for cycle `<n>`, after any cycle 2–3 \[reassessment\]\(#reassessment-and-stop\) \(even to pause\)/);
-  });
-
-  test('a decision precedes begin; continue asks nobody, pause names its question and stops', () => {
-    assert.match(decisions, /Before `begin` for cycle `<n>`.*append `## Decision cycle <n>`/);
-    assert.match(decisions, /`continue` with a specific in-scope `Correction`, unasked/);
-    for (const field of ['`scope`', '`expansion`', '`no-credible-fix`', '`Attempts`', '`Budget`', '`Recommendation`', '`Question`']) {
-      assert.ok(decisions.includes(field), field);
-    }
-    assert.match(decisions, /stop without edits, publication or retries/);
-    assert.match(decisions, /once `rounds\.mjs status` lists it `pending`/, 'a pause is asked only once its record is on file');
-    assert.match(flow, /Route `pause` \[stops\]\(fix-rounds\.md#boundary-and-decisions\)/);
-    assert.match(flat(read('repos/publish.md')), /`pause`: stop per .*withhold every PR/);
-    assert.match(flat(read('repos/publish.md')), /one \[decision\]\(\.\.\/fix-rounds\.md#boundary-and-decisions\) pinned to every repo head/);
-  });
-
-  test('a resolution only reopens the question; resume holds an open pause and never recharges a cycle', () => {
-    assert.match(decisions, /`## Resolution cycle <n>` \(`By: engineer`, `Answer`, `Evidence`/);
-    assert.match(decisions, /decide again \(cycle 0: rebuild\)\. A resolution closes no finding/);
-    // A build pause leaves no commit, so a fresh session finds the run by its records, not its commits.
-    assert.match(flat(sectionOf(read('SKILL.md'), '3. Branch', 2)), /commits ahead of `base` or a `<run>\/attempts\.md`, follow \[resuming\.md\]/);
-    const resuming = flat(read('resuming.md'));
-    assert.match(resuming, /open pause holds until \[resolved\]/);
-    assert.match(resuming, /Continue active rounds/);
-  });
-
-  test('work beyond the boundary takes the simplest option, and only the Engineer authorizes expansion', () => {
-    assert.match(decisions, /code, tests or eval tooling/);
-    assert.match(decisions, /judged on the cumulative change/);
-    assert.match(decisions, /new capability, broader guarantee or design departure pauses for the Engineer \(`expansion`, cycle 0 during the first build\)/);
-    assert.match(decisions, /`no-credible-fix`\s+also takes `By: implementer`/, 'every other pause needs the engineer');
-    assert.match(flat(sectionOf(read('SKILL.md'), '6. Build', 2)), /an expanding or criterion-breaking choice \[pauses\]\(fix-rounds\.md#boundary-and-decisions\) instead/);
   });
 });

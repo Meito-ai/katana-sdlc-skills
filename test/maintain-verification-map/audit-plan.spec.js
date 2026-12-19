@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, test } from 'node:test';
+import { after, describe, test } from 'node:test';
 
 import { MAP, MAP_FILES, SHOP_FILES, advanceOrigin, homeWorkspace, renderProductReport } from '../helpers/product-map-fixture.js';
 import { FIXTURE_PRODUCT_FILES } from '../helpers/verification-fixture.js';
@@ -29,11 +29,28 @@ function commitAll(repo, message) {
   return git(repo, 'rev-parse', 'HEAD');
 }
 
+let defaultFixtureTemplate = null;
+after(() => {
+  if (defaultFixtureTemplate) rmSync(defaultFixtureTemplate.root, { recursive: true, force: true });
+});
+
 /** A temp repo holding the fixture product and pack; returns `{ root, repo, initial }`. */
 function fixtureRepo(t, files = FIXTURE_PRODUCT_FILES) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'katana-maintain-')));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const repo = join(root, 'repo');
+  if (files === FIXTURE_PRODUCT_FILES) {
+    if (!defaultFixtureTemplate) {
+      const tRoot = realpathSync(mkdtempSync(join(tmpdir(), 'katana-maintain-tpl-')));
+      const tRepo = join(tRoot, 'repo');
+      git(tRoot, 'init', '-q', '-b', 'main', tRepo);
+      writeFiles(tRepo, FIXTURE_PRODUCT_FILES);
+      const initial = commitAll(tRepo, 'feat: fixture product and verification pack');
+      defaultFixtureTemplate = { root: tRoot, repo: tRepo, initial };
+    }
+    cpSync(defaultFixtureTemplate.repo, repo, { recursive: true });
+    return { root, repo, initial: defaultFixtureTemplate.initial };
+  }
   git(root, 'init', '-q', '-b', 'main', repo);
   writeFiles(repo, files);
   const initial = commitAll(repo, 'feat: fixture product and verification pack');

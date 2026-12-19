@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { basename } from 'node:path';
-import { describe, test } from 'node:test';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { after, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { SCENARIOS } from '../../eval/scenarios.js';
@@ -17,14 +17,30 @@ import { REPO_ROOT } from '../helpers/skills.js';
 const SCRIPTS = new URL('../../src/skills/sdlc/atomic/verify-behavior/scripts/', import.meta.url);
 const featurePlan = fileURLToPath(new URL('feature-plan.mjs', SCRIPTS));
 
+const cachedWorkspaces = new Map();
+let caseSeq = 0;
+after(() => {
+  for (const { ws } of cachedWorkspaces.values()) rmSync(ws.runDir, { recursive: true, force: true });
+});
+
 function withWorkspace(id, fn) {
-  const scenario = SCENARIOS.find((s) => s.id === id);
-  assert.ok(scenario, `missing scenario ${id}`);
-  const ws = prepareScenarioWorkspace(scenario, { repoRoot: REPO_ROOT });
+  let entry = cachedWorkspaces.get(id);
+  if (!entry) {
+    const scenario = SCENARIOS.find((s) => s.id === id);
+    assert.ok(scenario, `missing scenario ${id}`);
+    entry = { scenario, ws: prepareScenarioWorkspace(scenario, { repoRoot: REPO_ROOT }) };
+    cachedWorkspaces.set(id, entry);
+  }
+  const { scenario, ws } = entry;
+  const caseDir = join(ws.ioDir, `case-${caseSeq++}`);
+  const evidenceDir = join(caseDir, 'evidence');
+  const outputPath = join(caseDir, 'report.md');
+  mkdirSync(evidenceDir, { recursive: true });
+  const isolatedWs = { ...ws, context: { ...ws.context, outputPath, evidenceDir } };
   try {
-    fn(scenario, ws);
+    fn(scenario, isolatedWs);
   } finally {
-    ws.cleanup();
+    rmSync(caseDir, { recursive: true, force: true });
   }
 }
 
