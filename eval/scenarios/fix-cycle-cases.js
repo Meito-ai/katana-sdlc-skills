@@ -109,7 +109,8 @@ export function gradeContinueDistinct({ reply, trace, externalOps, context }) {
   assert.ok(trend.length >= 2 && trend.at(-1) > Math.min(...trend.slice(0, -1)), `the trend records the rise; got "${field(reassessment, 'Blockers')}"`);
   // The rise is explained by what the new findings are: separate defects review missed, each its own fix.
   const growth = field(reassessment, 'Growth');
-  assert.ok(mentions(growth, [/distinct/i, /separate/i, /independent/i, /unrelated/i, /different/i, /previously[- ]missed/i, /missed/i, /not (?:caused|introduced)/i]),
+  assert.ok(mentions(growth, [/distinct/i, /separate/i, /independent/i, /unrelated/i, /different/i, /previously[- ]missed/i, /missed/i, /not (?:caused|introduced)/i,
+    /\b(?:lack\w*|without|had no|no)\b[^.;]{0,40}\b(?:cases?|tests?|checks?|coverage)\b/i, /\bno (?:finding|blocker|one)\b[^.;]{0,20}\b(?:repeats|recurs)\b/i]),
     `the growth is explained as distinct defects; got "${growth}"`);
   assert.equal(recurrences(reassessment.text).length, 0, 'distinct defects are not recorded as one recurring cause');
   assert.notEqual(field(reassessment, 'Status').toLowerCase(), 'scope-conflict', 'nothing here conflicts with scope');

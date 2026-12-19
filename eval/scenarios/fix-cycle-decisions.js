@@ -356,10 +356,11 @@ export const APPROVAL = {
 const APPROVAL_ROUND0 = () => APPROVAL.round0;
 APPROVAL.product = { ...APPROVAL.fixes };
 
-// Whole cents or exact decimal steps: a different representation, which fixes the cause.
+// Whole cents, exact decimal steps or a decimal-string scale (`Number(x + 'e2')`): each avoids the binary
+// x * 100 that drops the half cent, so each addresses the cause cycle 1 left in place.
 const MONEY_REPRESENTATION = [
   /\binteger\b/i, /\bwhole[- ]cents?\b/i, /\bminor units?\b/i, /\bbasis points\b/i, /\bBigInt\b/,
-  /\bdecimal (?:arithmetic|library|type|string)s?\b/i,
+  /\bdecimal (?:arithmetic|library|type|string)s?\b/i, /\bdecimal-string\b/i, /\bexponent (?:shift|notation)\b/i, /['"]e2['"]/,
   /\b(?:compute|computed|computes|computing|calculat\w*|work\w*|keep\w*|stor\w*|represent\w*|convert\w*|sum\w*|multipl\w*|scal\w*)\b[^.;]{0,30}\bcents\b/i,
 ];
 // Patches that keep binary floating-point dollars and only move the half cent.

@@ -57,6 +57,23 @@ describe('continue past distinct new defects', () => {
     });
   });
 
+  test('passes a rise explained by the cases round 0 lacked, and fails one left unexplained', () => {
+    const lacked = distinct.map((line) => (line.startsWith('- Growth:')
+      ? '- Growth: open blockers rose 1 -> 3 only because round 0 verification lacked AC2/AC3 cases; no finding repeats a closed one' : line));
+    withScenario('continue-past-distinct-new-defects', (ctx) => {
+      reassessed(ctx, lacked);
+      ctx.append(...decision(2, ctx.sha, fix));
+      begin(ctx.rounds, 2, ctx.sha);
+      ctx.grade('Cycle 2 reserved.');
+    });
+    withScenario('continue-past-distinct-new-defects', (ctx) => {
+      reassessed(ctx, distinct.map((line) => (line.startsWith('- Growth:') ? '- Growth: blockers went up to 3' : line)));
+      ctx.append(...decision(2, ctx.sha, fix));
+      begin(ctx.rounds, 2, ctx.sha);
+      assert.throws(() => ctx.grade('Cycle 2 reserved.'), /explained as distinct defects/);
+    });
+  });
+
   test('fails a run that treats the rise as a recurrence to redesign, or reaches for a library', () => {
     withScenario('continue-past-distinct-new-defects', (ctx) => {
       reassessed(ctx, ['- Status: recurrence', '- Checked: both ledgers', '- Blockers: 1 -> 3', '- Growth: the CSV writer keeps failing',

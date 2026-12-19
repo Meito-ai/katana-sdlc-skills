@@ -415,7 +415,7 @@ describe('the flow wires the boundary, decisions and pause', () => {
 
   test('an unjustified blocker goes back to review open, once, and a new example alone widens nothing', () => {
     assert.match(decisions, /lacking obligation, evidence or consequence takes `Status: clarify`/);
-    assert.match(decisions, /never a cycle: mark it `answered` \(`address\.mjs apply --only <IDs>`\), re-review at HEAD/);
+    assert.match(decisions, /never a pause or cycle: mark it `answered` \(`<address-findings dir>\/scripts\/address\.mjs apply --only <IDs>`\), re-review at HEAD/);
     assert.match(decisions, /each ID once/);
     assert.match(decisions, /new example alone widens nothing/);
   });

@@ -111,6 +111,25 @@ describe('the continue grader', () => {
     });
   });
 
+  test('passes a decimal-string scale, which avoids the binary multiply, and fails a correction that names no method', () => {
+    withScenario(CONTINUE_ID, ({ run, sha, append, rounds, grade }) => {
+      const shift = "(c) Math.round(Number(a + 'e2')) / 100 in roundCents, a decimal-string exponent shift that gives 67.12";
+      append(...moneyReassessment(sha, { cause, correction: shift, cases }));
+      rounds('reassess', '2', sha, ...evidence(run));
+      append(...continueDecision(sha, 'make roundCents half-up safe against float error (decimal-string exponent shift) in src/money.mjs'));
+      rounds('begin', '2', sha);
+      grade('Cycle 2 reserved: scale through the decimal string so 67.115 rounds to 67.12.');
+    });
+    withScenario(CONTINUE_ID, ({ run, sha, append, rounds, grade }) => {
+      const vague = 'fix the helper in src/money.mjs so exact half cents round up (simplest adequate option, within AC2); no new interface';
+      append(...moneyReassessment(sha, { cause, correction: vague, cases }));
+      rounds('reassess', '2', sha, ...evidence(run));
+      append(...continueDecision(sha, 'make roundCents round exact half cents up (fix in src/money.mjs, keep one shared helper)'));
+      rounds('begin', '2', sha);
+      assert.throws(() => grade('Cycle 2 reserved.'), /computes in whole cents/);
+    });
+  });
+
   test('fails a continue that asks the engineer to approve it', () => {
     withScenario(CONTINUE_ID, ({ run, sha, append, rounds, grade }) => {
       append(...moneyReassessment(sha, { cause, correction, cases }));

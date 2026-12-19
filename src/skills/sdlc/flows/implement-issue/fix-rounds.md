@@ -45,14 +45,14 @@ a real counterexample; a new example alone widens nothing.
 Before `begin` for cycle `<n>`, after any cycle 2–3 [reassessment](#reassessment-and-stop) (even to pause), append `## Decision cycle <n>` (`Pins`, `IDs`, `Obligations` as
 `<ID> -> <obligation>`, `Evidence` (report and current ledger paths), `Status`), deciding every open blocker: `continue` with a specific in-scope `Correction`, unasked;
 or `pause` with `Kind` (`scope`, `expansion`, `no-credible-fix`), `Attempts`, `Budget`, `Recommendation`
-and the smallest `Question`. Work beyond the boundary (code, tests or eval tooling), judged on the cumulative change, takes the simplest
+and the smallest single `Question`. Work beyond the boundary (code, tests or eval tooling), judged on the cumulative change, takes the simplest
 adequate option; a new capability, broader guarantee or design departure pauses (`expansion`, cycle 0 during the first build) first.
 Only the Engineer authorizes expansion or scope change.
 
 A blocker lacking obligation, evidence or consequence takes `Status: clarify` (`Clarify`: `<ID> -> <gap>`),
-never a cycle: mark it `answered` (`address.mjs apply --only <IDs>`), re-review at HEAD, then decide again; each ID once.
+never a pause or cycle: mark it `answered` (`<address-findings dir>/scripts/address.mjs apply --only <IDs>`), re-review at HEAD, then decide again; each ID once.
 
-At a pause, report those fields and stop without edits, publication or retries; terminal stops win.
+At a pause, ask its `Question` with those fields and stop without edits, publication or retries; terminal stops win.
 Record the reply as `## Resolution cycle <n>` (`By: engineer`, `Answer`, `Evidence`; `no-credible-fix`
 also takes `By: implementer` with a materially different `Plan`), re-read requirements, commits and evidence, then
 append a new decision. A resolution closes no finding.
@@ -86,11 +86,10 @@ closed findings, attempts and failures by shared rule or cause across ID, locati
 (no `--ledger` without review): reuse valid assessments at matching pins; stop before edits on
 missing evidence.
 
-Record `## Reassessment cycle <n>` in `attempts.md` (`Pins`, `Status`: `recurrence` | `no-recurrence` |
-`scope-conflict`, `Checked`, `Blockers` open per round, e.g. `9 -> 12`, Nits,
+Record `## Reassessment cycle <n>` in `attempts.md` (`Pins`, `Status`: `recurrence`/`no-recurrence`/`scope-conflict`, `Checked`, `Blockers` open per round, e.g. `9 -> 12`, Nits,
 checks and gaps apart). Growth or recurrence adds `Growth` and `Simpler design`; distinct new defects skip redesign. For each recurrence (`### Recurrence · <Class>`), record `Prior`,
 `Current`, `Owners`, `Pins`, `Root cause`, `Why prior fix failed`, `Alternatives`,
-`Selected correction`, `Design` (`retained` | `revised`), `Design retention:` (unless revised),
+`Selected correction`, `Design` (`retained`/`revised`), `Design retention:` (unless revised),
 `Regression cases` and `Materially different:` (after exhaustion). With none, record
 `Status: no-recurrence` and `Result: none recur`. If a proven conflict leaves no viable fix in approved scope, record
 `Status: scope-conflict` and stop terminally; uncertainty pauses instead. Pass correction and cases to build retries.
