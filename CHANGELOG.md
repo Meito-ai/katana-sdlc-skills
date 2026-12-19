@@ -1,5 +1,11 @@
 # katana-sdlc-skills
 
+## 0.21.5
+
+### Patch Changes
+
+- [#158](https://github.com/Meito-ai/katana-sdlc-skills/pull/158) - `address-findings` now runs each applicable supplied `checks` command in full against the uncommitted fix before staging or committing, rather than running only tests before committing or relying on a post-commit check. Failed checks keep that fix uncommitted and follow the existing retry and escalation rules while unrelated passing groups proceed; callers that supply no `checks` keep the existing unchecked-commit behavior.
+
 ## 0.21.4
 
 ### Patch Changes
