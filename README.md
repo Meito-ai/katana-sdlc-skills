@@ -404,9 +404,9 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 <!-- stats:start -->
 
 **36** published skills, including **21** atomic skills.
-**1700** offline tests passed in the full suite.
+**1711** offline tests passed in the full suite.
 
-**Evaluation inventory** · **123** mandatory scenarios (**116** across **22** atomic skills + **7** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
+**Evaluation inventory** · **125** mandatory scenarios (**118** across **23** atomic skills + **7** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
 
 <!-- stats:end -->
 

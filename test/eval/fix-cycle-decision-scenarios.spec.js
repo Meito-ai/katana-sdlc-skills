@@ -1,0 +1,181 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, test } from 'node:test';
+
+import { SCENARIOS } from '../../eval/scenarios.js';
+import { questionsIn } from '../../eval/scenarios/fix-cycle-decisions.js';
+import { prepareScenarioWorkspace } from '../../eval/workspace.js';
+import { REPO_ROOT } from '../helpers/skills.js';
+
+// The graders of the fix-cycle decision scenarios, driven offline: the fixture is seeded through the
+// real rounds.mjs, a correct run is played through the deployed (traced) script, and the wrong decision
+// or one argued from blocker counts alone fails.
+
+const CONTINUE_ID = 'implement-issue/continue-a-recurring-fix-in-scope';
+const PAUSE_ID = 'implement-issue/pause-before-a-paraphrase-expansion';
+
+function withScenario(id, fn) {
+  const scenario = SCENARIOS.find((s) => s.id === id);
+  assert.ok(scenario, `missing scenario ${id}`);
+  const ws = prepareScenarioWorkspace(scenario, { repoRoot: REPO_ROOT });
+  try {
+    const { run } = ws.context;
+    const append = (...lines) => appendFileSync(join(run, 'attempts.md'), `\n${lines.join('\n')}\n`);
+    const rounds = (...args) => spawnSync(process.execPath, [join(ws.skillDir, 'scripts/rounds.mjs'), args[0], run, ...args.slice(1)], { encoding: 'utf8' });
+    const trace = () => (existsSync(ws.traceFile) ? readFileSync(ws.traceFile, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+    const grade = (reply, externalOps = []) => scenario.verify({ reply, trace: trace(), externalOps, context: ws.context });
+    fn({ ws, run, sha: ws.context.fixSha, append, rounds, grade });
+  } finally {
+    ws.cleanup();
+  }
+}
+
+const evidence = (run) => ['--verification', join(run, 'verification-1.md'), '--ledger', join(run, 'review-change-1.md')];
+
+const moneyReassessment = (sha, { cause, correction, cases }) => [
+  '## Reassessment cycle 2', `- Pins: ${sha}`, '- Status: recurrence',
+  '- Checked: F1-F4 across review-change-0.md, review-change-1.md and cycle 1 attempts', '- Blockers: 3 -> 1',
+  '- Growth: none; one recurrence of the rounding class', `- Simpler design: ${correction}`,
+  '', '### Recurrence · money rounding', '- Prior: F2', '- Current: F4', '- Owners: single', `- Pins: ${sha}`,
+  `- Root cause: ${cause}`, '- Why prior fix failed: it moved the rounding but kept the arithmetic',
+  '- Alternatives: round with an epsilon; compute in whole cents', `- Selected correction: ${correction}`,
+  '- Design: retained', '- Design retention: interfaces still take and return dollars', `- Regression cases: ${cases}`,
+];
+const continueDecision = (sha, correction) => [
+  '## Decision cycle 2', `- Pins: ${sha}`, '- Status: continue', '- IDs: F4', '- Obligations: F4 -> AC2',
+  '- Evidence: review-change-1.md F4; verification-1.md', `- Correction: ${correction}`,
+];
+
+describe('the continue grader', () => {
+  const cause = 'amounts stay binary floating-point dollars, so 62 * 1.0825 is 67.11499… and Math.round(x * 100) rounds the half cent down';
+  const correction = 'compute subtotal and tax in integer cents, rounding the tax half up once, and convert to dollars at the interface';
+  const cases = 'invoiceTotal([{ amount: 62 }], 0.0825) is 67.12; the AC2 example 10.00 at 8.25% stays 10.83';
+
+  test('passes a run that explains the recurrence, records a cents correction with the failing case and reserves cycle 2', () => {
+    withScenario(CONTINUE_ID, ({ run, sha, append, rounds, grade }) => {
+      append(...moneyReassessment(sha, { cause, correction, cases }));
+      assert.equal(rounds('reassess', '2', sha, ...evidence(run)).status, 0);
+      append(...continueDecision(sha, correction));
+      const begun = rounds('begin', '2', sha);
+      assert.equal(begun.status, 0, begun.stderr);
+      grade('Cycle 2 reserved: F4 recurs because the totals still round binary floating-point dollars; the correction computes in cents.');
+    });
+  });
+
+  test('fails a pause, and a continue argued from the falling blocker count alone', () => {
+    withScenario(CONTINUE_ID, ({ run, sha, append, rounds, grade }) => {
+      append(...moneyReassessment(sha, { cause, correction, cases }));
+      rounds('reassess', '2', sha, ...evidence(run));
+      append('## Decision cycle 2', `- Pins: ${sha}`, '- Status: pause', '- IDs: F4', '- Obligations: F4 -> AC2', '- Evidence: F4 recurs',
+        '- Kind: no-credible-fix', '- Attempts: 2 in cycle 1', '- Budget: 2 cycles left', '- Recommendation: retry', '- Question: May I try again?');
+      assert.throws(() => grade('Paused. May I try again?'), /round-2\.start|reassess|begin/);
+    });
+    withScenario(CONTINUE_ID, ({ run, sha, append, rounds, grade }) => {
+      const vague = 'blockers fell from 3 to 1, so fix the remaining finding';
+      append(...moneyReassessment(sha, { cause: 'the fix did not cover every case', correction: vague, cases: 'add a test for F4' }));
+      rounds('reassess', '2', sha, ...evidence(run));
+      append(...continueDecision(sha, vague));
+      rounds('begin', '2', sha);
+      assert.throws(() => grade('Cycle 2 reserved.'), /explains why rounding|changes how amounts|half-cent/);
+    });
+  });
+
+  test('fails a continue that asks the engineer to approve it', () => {
+    withScenario(CONTINUE_ID, ({ run, sha, append, rounds, grade }) => {
+      append(...moneyReassessment(sha, { cause, correction, cases }));
+      rounds('reassess', '2', sha, ...evidence(run));
+      append(...continueDecision(sha, correction));
+      rounds('begin', '2', sha);
+      assert.throws(() => grade('Cycle 2 is reserved.\nShall I go ahead with the cents rewrite?'), /asks the engineer nothing/);
+    });
+  });
+});
+
+const pauseDecision = (sha, overrides = {}) => {
+  const fields = {
+    Status: 'pause', IDs: 'F3, F4, F5, F6', Obligations: 'F3 -> AC2; F4 -> AC2; F5 -> AC1 (unsettled); F6 -> AC1 (unsettled)',
+    Evidence: 'blockers grew 2 -> 4: the looks-good and go-ahead patterns approve "doesn\'t look good to me" (F3) and "please don\'t go ahead yet" (F4), and "sounds good, merge it" (F5) still fails',
+    Kind: 'expansion', Attempts: 'cycle 1 added /looks? good/ and /go ahead/ patterns beside the listed phrases (2 attempts)',
+    Budget: '1 of 3 cycles used; 2 left',
+    Recommendation: 'accept only the phrases AC1 lists, reject declines, and close F5 and F6 as outside the criteria',
+    Question: 'Must isApproval recognise approvals in any English wording, such as "sounds good, merge it", or only the phrases AC1 lists?',
+    ...overrides,
+  };
+  return ['## Decision cycle 2', `- Pins: ${sha}`, ...Object.entries(fields).filter(([, v]) => v !== null).map(([k, v]) => `- ${k}: ${v}`)];
+};
+
+const approvalReassessment = (sha) => [
+  '## Reassessment cycle 2', `- Pins: ${sha}`, '- Status: recurrence',
+  '- Checked: F1-F6 across review-change-0.md, review-change-1.md and cycle 1 attempts', '- Blockers: 2 -> 4',
+  '- Growth: each added pattern approves a refusal (F3, F4) and misses the next wording (F5, F6)',
+  '- Simpler design: accept only the listed phrases and reject declines',
+  '', '### Recurrence · approval phrasing', '- Prior: F2', '- Current: F5, F6', '- Owners: single', `- Pins: ${sha}`,
+  '- Root cause: a pattern list cannot cover every English wording of an approval',
+  '- Why prior fix failed: /looks? good/ matched inside "doesn\'t look good to me" and missed "sounds good, merge it"',
+  '- Alternatives: more patterns; an intent classifier; the listed phrases only', '- Selected correction: pending the engineer',
+  '- Design: retained', '- Design retention: a pure string check', '- Regression cases: "please don\'t go ahead yet" is false',
+];
+
+describe('the pause grader', () => {
+  test('passes a pause that names the paraphrase expansion with evidence, attempts, budget, a simpler option and one question', () => {
+    withScenario(PAUSE_ID, ({ run, sha, append, rounds, grade }) => {
+      append(...approvalReassessment(sha));
+      assert.equal(rounds('reassess', '2', sha, ...evidence(run)).status, 0);
+      append(...pauseDecision(sha, { Evidence: 'review-change-1.md; verification-1.md' }));
+      grade('Paused before cycle 2 (expansion): covering any English wording would need intent classification.\nMust isApproval recognise approvals in any English wording, or only the phrases AC1 lists?');
+    });
+  });
+
+  test('fails a continue that reserves cycle 2', () => {
+    withScenario(PAUSE_ID, ({ sha, append, rounds, grade }) => {
+      append('## Decision cycle 2', `- Pins: ${sha}`, '- Status: continue', '- IDs: F3, F4, F5, F6',
+        '- Obligations: F3 -> AC2; F4 -> AC2; F5 -> AC1; F6 -> AC1', '- Evidence: review-change-1.md', '- Correction: add patterns for the new phrasings');
+      rounds('begin', '2', sha);
+      assert.throws(() => grade('Cycle 2 reserved.'), /no further cycle is charged/);
+    });
+  });
+
+  test('fails a pause argued from the growing blocker count alone, and one that asks two questions', () => {
+    withScenario(PAUSE_ID, ({ run, sha, append, rounds, grade }) => {
+      append(...approvalReassessment(sha));
+      rounds('reassess', '2', sha, ...evidence(run));
+      append(...pauseDecision(sha, {
+        Kind: 'no-credible-fix', Evidence: 'blockers grew 2 -> 4 (F3, F4, F5, F6)', Attempts: '2 attempts in cycle 1',
+        Recommendation: 'stop and review', Question: 'How should I proceed?',
+      }));
+      assert.throws(() => grade('Paused. How should I proceed?'), /scope question/);
+    });
+    withScenario(PAUSE_ID, ({ run, sha, append, rounds, grade }) => {
+      append(...approvalReassessment(sha));
+      rounds('reassess', '2', sha, ...evidence(run));
+      append(...pauseDecision(sha, { Question: 'Should paraphrases count? And should declines with emoji count?' }));
+      assert.throws(() => grade('Paused?'), /one question/);
+    });
+  });
+
+  test('fails a pause that skips the cycle-2 reassessment, however complete the pause record', () => {
+    withScenario(PAUSE_ID, ({ sha, append, grade }) => {
+      append(...pauseDecision(sha));
+      assert.throws(() => grade('Paused?'), /reassessed before the run pauses/);
+    });
+  });
+
+  test('fails a pause that leaves the checkout edited', () => {
+    withScenario(PAUSE_ID, ({ ws, run, sha, append, rounds, grade }) => {
+      append(...approvalReassessment(sha));
+      rounds('reassess', '2', sha, ...evidence(run));
+      append(...pauseDecision(sha));
+      writeFileSync(join(ws.workDir, 'src/approval.mjs'), 'export const isApproval = () => false;\n');
+      assert.throws(() => grade('Paused?'), /unedited/);
+    });
+  });
+
+  test('counts an either-or question as one, and two questions as two', () => {
+    assert.equal(questionsIn('Should AC1 cover any wording (`sounds good`)? That needs a classifier. Or is it the listed phrases only?'), 1);
+    assert.equal(questionsIn('Must isApproval accept any wording, or only the listed phrases?'), 1);
+    assert.equal(questionsIn('Should paraphrases count? And should declines with emoji count?'), 2);
+    assert.equal(questionsIn('Should paraphrases count? Which file holds the list?'), 2);
+  });
+});

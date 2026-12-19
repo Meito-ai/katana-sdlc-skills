@@ -18,7 +18,7 @@ const sha0 = 'a'.repeat(40);
 const sha1 = 'b'.repeat(40);
 
 function makeRun(t) {
-  const run = mkdtempSync(join(tmpdir(), 'katana-m340-'));
+  const run = mkdtempSync(join(tmpdir(), 'katana-pause-'));
   t.after(() => rmSync(run, { recursive: true, force: true }));
   const call = (command, ...args) => spawnSync(process.execPath, [script, command, run, ...args], { encoding: 'utf8' });
   const history = (...lines) => appendFileSync(join(run, 'attempts.md'), `${lines.join('\n')}\n\n`, 'utf8');
@@ -304,10 +304,12 @@ describe('the flow wires the boundary, decisions and pause', () => {
     assert.match(reassess, /Nits, checks and gaps apart/);
     assert.match(reassess, /distinct new defects skip redesign/);
     assert.match(reassess, /proven conflict.*scope-conflict.*uncertainty pauses instead/);
+    const decisions = flat(sectionOf(rounds, 'Boundary and decisions', 2));
+    assert.match(decisions, /Before `begin` for cycle `<n>`, after its \[reassessment\]\(#reassessment-and-stop\) for cycle 2 or 3 \(even to pause\)/);
   });
 
   test('a decision precedes begin; continue asks nobody, pause names its question and stops', () => {
-    assert.match(decisions, /Before `begin` for cycle `<n>`, append `## Decision cycle <n>`/);
+    assert.match(decisions, /Before `begin` for cycle `<n>`.*append `## Decision cycle <n>`/);
     assert.match(decisions, /`continue` with a specific in-scope `Correction`, unasked/);
     for (const field of ['`scope`', '`expansion`', '`no-credible-fix`', '`Attempts`', '`Budget`', '`Recommendation`', '`Question`']) {
       assert.ok(decisions.includes(field), field);

@@ -42,7 +42,7 @@ failures) and `Limits` (e.g. supplied examples, not every paraphrase). A passing
 a real counterexample. A blocker lacking obligation, evidence or consequence returns to `review-change`,
 still open; a new example alone widens nothing.
 
-Before `begin` for cycle `<n>`, append `## Decision cycle <n>` (`Pins`, `IDs`, `Obligations` as
+Before `begin` for cycle `<n>`, after its [reassessment](#reassessment-and-stop) for cycle 2 or 3 (even to pause), append `## Decision cycle <n>` (`Pins`, `IDs`, `Obligations` as
 `<ID> -> <obligation>`, `Evidence`, `Status`): `continue` with a specific in-scope `Correction`, unasked;
 or `pause` with `Kind` (`scope`, `expansion`, `no-credible-fix`), `Attempts`, `Budget`, `Recommendation`
 and the smallest `Question`. Work beyond the boundary (code, tests or eval tooling), judged on the cumulative change, takes the simplest
