@@ -2,13 +2,14 @@
 
 ## Round measurements
 
-Before `rounds.mjs complete`, record `## Round <n>` in `<run>/attempts.md`: `Schedule`,
+Capturing times as stages run, before `rounds.mjs complete` record `## Round <n>` in `<run>/attempts.md`: `Schedule`,
 `Worker limit`, `Reviewed commits`, `dispatch=`/`return=` times for `Verification`, `Review`,
 `Validation` (`count=<n>`) and `Fixes` (count each retry once; `skipped (<reason>)` or
 `unavailable (<reason>)`), `Closed IDs`, `Remaining IDs`, `New finding origins` (`initial (<ref>)`,
 later `introduced-by-fix`, `regression-of-closed-finding` citing the ID, `previously-missed` or
 `new-evidence`), `Attempts`, `Recurrences`, `Duration`, `Tokens` and `Outcome`. Persist every fix
-attempt (failed uncommitted included) under `## Attempts` as workers return them.
+attempt (failed uncommitted included) under `## Attempts` (`### Cycle <n> · Attempt <1..3> · <Class>`
+with `IDs`, `Owners`, `Approach`, `Result`, `Check`, `Commit`, `Evidence`) as workers return.
 
 Restore evidence before retrying a withheld `complete`. A justified `unavailable (<reason>)` never blocks publication. At acceptance or stop,
 report these measurements.
@@ -44,8 +45,8 @@ still open; a new example alone widens nothing.
 Before `begin` for cycle `<n>`, append `## Decision cycle <n>` (`Pins`, `IDs`, `Obligations` as
 `<ID> -> <obligation>`, `Evidence`, `Status`): `continue` with a specific in-scope `Correction`, unasked;
 or `pause` with `Kind` (`scope`, `expansion`, `no-credible-fix`), `Attempts`, `Budget`, `Recommendation`
-and the smallest `Question`. Work beyond the boundary (code, tests or eval tooling) takes the simplest
-adequate option; a new capability, broader guarantee or design departure pauses (`expansion`) first.
+and the smallest `Question`. Work beyond the boundary (code, tests or eval tooling), judged on the cumulative change, takes the simplest
+adequate option; a new capability, broader guarantee or design departure pauses (`expansion`, cycle 0 during the first build) first.
 Only the Engineer authorizes expansion or scope change.
 
 At a pause, report those fields and stop without edits, publication or retries; terminal stops win.
@@ -80,7 +81,7 @@ Before cycle 2 or 3 edits (resume included), match blockers and failed cases aga
 closed findings, attempts and failures by shared rule or cause across ID, location and repo changes
 (without a new review, use last ledger and failures). Validate via
 `node <skill-dir>/scripts/rounds.mjs reassess <run> <n> <pins...> --verification <report> --ledger <ledger>`
-(omit `--ledger` without review): reuse valid assessments at matching pins; stop before edits on
+(no `--ledger` without review): reuse valid assessments at matching pins; stop before edits on
 missing evidence.
 
 Record `## Reassessment cycle <n>` in `attempts.md` (`Pins`, `Status`: `recurrence` | `no-recurrence` |

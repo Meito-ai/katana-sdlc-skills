@@ -60,7 +60,8 @@ when rebuilt; reuse unchanged repos), map update, handoff check, and integrated 
 
 ## 4. Publish the PR set
 
-Fetch **PR link** (`closing: yes` and `no`) per host (`references`). If
+If any published repo's `origin` (target or changed home) is GitHub and `visual-pr` is absent, stop
+and name it before pushing. Fetch **PR link** (`closing: yes` and `no`) per host (`references`). If
 the map changed, add a home worktree outside checkouts on `home-map close`'s branch (`git -C <home> worktree add <tmp>/home-pr <branch>`). Pipe
 `{item, title, route, handoff: <run>/handoff-<n>.md, references: {closing, related}, footer, targets: [{repo, worktree, base, branch}], home?: {repo, worktree, base, branch}}`
 to `node <skill-dir>/scripts/pr-set.mjs plan` (exit 1 withholds every PR, including on head drift).

@@ -8,7 +8,7 @@ import { describe, test } from 'node:test';
 
 import { SKILLS_ROOT, sectionOf } from '../helpers/skills.js';
 
-// MEI-340: before a fix cycle reserves its number, the run records what the checks must demonstrate and
+// Before a fix cycle reserves its number, the run records what the checks must demonstrate and
 // whether the next correction continues or pauses; a pause holds every later cycle and publication.
 
 const script = fileURLToPath(new URL(
@@ -48,7 +48,7 @@ const continueDecision = (cycle, pins, extra = []) => [
   ...extra,
 ];
 
-describe('MEI-340 AC4: a fix cycle starts only from a justified, current decision', () => {
+describe('a fix cycle starts only from a justified, current decision', () => {
   test('begin 1 names the missing boundary, then the missing decision, and reserves once a continue decision matches the pins', (t) => {
     const { call, history, completeRound } = makeRun(t);
     completeRound(0, sha0);
@@ -110,7 +110,7 @@ const failingReport = (commit) => [
 ].join('\n');
 const passingReport = (commit) => failingReport(commit).replace('| 1 | fail |', '| 0 | pass |');
 
-describe('MEI-340 AC5-AC6: a pause holds the next cycle and publication until resolved', () => {
+describe('a pause holds the next cycle and publication until resolved', () => {
   const pausedRun = (t, kind) => {
     const fixture = makeRun(t);
     fixture.completeRound(0, sha0);
@@ -182,7 +182,7 @@ describe('MEI-340 AC5-AC6: a pause holds the next cycle and publication until re
   });
 });
 
-describe('MEI-340 AC6: resume, terminal stops and integrated runs', () => {
+describe('resume, terminal stops and integrated runs', () => {
   test('a terminal scope-conflict or an exhausted budget outranks a pause', (t) => {
     const { run, call, history, completeRound } = makeRun(t);
     completeRound(0, sha0);
@@ -234,7 +234,7 @@ describe('MEI-340 AC6: resume, terminal stops and integrated runs', () => {
   });
 });
 
-describe('MEI-340 AC3: reassessment compares blockers and explains growth', () => {
+describe('reassessment compares blockers and explains growth', () => {
   const reassessment = (status, blockers, extra = []) => [
     '## Reassessment cycle 2', `- Pins: ${sha1}`, `- Status: ${status}`,
     '- Checked: round 0 and cycle 1 ledgers; nits, failed checks and gaps counted apart',
@@ -278,14 +278,14 @@ describe('MEI-340 AC3: reassessment compares blockers and explains growth', () =
   });
 });
 
-describe('MEI-340: the flow wires the boundary, decisions and pause', () => {
+describe('the flow wires the boundary, decisions and pause', () => {
   const read = (...parts) => readFileSync(join(SKILLS_ROOT, 'sdlc/flows/implement-issue', ...parts), 'utf8');
   const flat = (text) => text.replace(/\s+/g, ' ');
   const rounds = read('fix-rounds.md');
   const decisions = flat(sectionOf(rounds, 'Boundary and decisions', 2) ?? '');
   const flow = flat(read('SKILL.md'));
 
-  test('AC1: the boundary is recorded before the first build, separating supplied examples from every paraphrase', () => {
+  test('the boundary is recorded before the first build, separating supplied examples from every paraphrase', () => {
     for (const field of ['`Requirements`', '`Obligations`', '`Cases`', '`Limits`']) assert.ok(decisions.includes(field), field);
     assert.match(decisions, /Before the first build, append `## Verification boundary`/);
     assert.match(decisions, /supplied examples, not every paraphrase/);
@@ -293,12 +293,12 @@ describe('MEI-340: the flow wires the boundary, decisions and pause', () => {
     assert.match(flat(sectionOf(read('SKILL.md'), '6. Build', 2)), /verification boundary\]\(fix-rounds\.md#boundary-and-decisions\)/);
   });
 
-  test('AC2: an unjustified blocker goes back to review open, and a new example alone widens nothing', () => {
+  test('an unjustified blocker goes back to review open, and a new example alone widens nothing', () => {
     assert.match(decisions, /lacking obligation, evidence or consequence returns to `review-change`, still open/);
     assert.match(decisions, /new example alone widens nothing/);
   });
 
-  test('AC3: reassessment records the blocker trend and explains growth or recurrence', () => {
+  test('reassessment records the blocker trend and explains growth or recurrence', () => {
     const reassess = flat(sectionOf(rounds, 'Reassessment and stop', 2));
     for (const field of ['`Blockers`', '`Growth`', '`Simpler design`']) assert.ok(reassess.includes(field), field);
     assert.match(reassess, /Nits, checks and gaps apart/);
@@ -306,7 +306,7 @@ describe('MEI-340: the flow wires the boundary, decisions and pause', () => {
     assert.match(reassess, /proven conflict.*scope-conflict.*uncertainty pauses instead/);
   });
 
-  test('AC4-AC5: a decision precedes begin; continue asks nobody, pause names its question and stops', () => {
+  test('a decision precedes begin; continue asks nobody, pause names its question and stops', () => {
     assert.match(decisions, /Before `begin` for cycle `<n>`, append `## Decision cycle <n>`/);
     assert.match(decisions, /`continue` with a specific in-scope `Correction`, unasked/);
     for (const field of ['`scope`', '`expansion`', '`no-credible-fix`', '`Attempts`', '`Budget`', '`Recommendation`', '`Question`']) {
@@ -318,7 +318,7 @@ describe('MEI-340: the flow wires the boundary, decisions and pause', () => {
     assert.match(flat(read('repos/publish.md')), /one \[decision\]\(\.\.\/fix-rounds\.md#boundary-and-decisions\) pinned to every repo head/);
   });
 
-  test('AC6: a resolution only reopens the question; resume holds an open pause and never recharges a cycle', () => {
+  test('a resolution only reopens the question; resume holds an open pause and never recharges a cycle', () => {
     assert.match(decisions, /`## Resolution cycle <n>` \(`By: engineer`, `Answer`, `Evidence`/);
     assert.match(decisions, /append a new decision\. A resolution closes no finding/);
     const resuming = flat(read('resuming.md'));
@@ -326,9 +326,10 @@ describe('MEI-340: the flow wires the boundary, decisions and pause', () => {
     assert.match(resuming, /Continue active rounds/);
   });
 
-  test('AC7: work beyond the boundary takes the simplest option, and only the Engineer authorizes expansion', () => {
+  test('work beyond the boundary takes the simplest option, and only the Engineer authorizes expansion', () => {
     assert.match(decisions, /code, tests or eval tooling/);
-    assert.match(decisions, /new capability, broader guarantee or design departure pauses \(`expansion`\) first/);
+    assert.match(decisions, /judged on the cumulative change/);
+    assert.match(decisions, /new capability, broader guarantee or design departure pauses \(`expansion`, cycle 0 during the first build\) first/);
     assert.match(decisions, /Only the Engineer authorizes expansion/);
     assert.match(flat(sectionOf(read('SKILL.md'), '6. Build', 2)), /an expanding choice pauses instead/);
   });
