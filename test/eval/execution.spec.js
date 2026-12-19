@@ -7,7 +7,7 @@ import { describe, test } from 'node:test';
 
 import { REPO_ROOT } from '../helpers/skills.js';
 import { main } from '../../eval/cli.js';
-import { readMonthlyLedger, reconcileMonthlyLedger, recordMonthlySpend } from '../../eval/policy.js';
+import { readMonthlyLedger, reconcileMonthlyLedger, recordMonthlySpend, resolveTimeoutSpend } from '../../eval/policy.js';
 import {
   EvalProviderError,
   buildClaudeArgs,
@@ -681,7 +681,7 @@ test('an unconfigured planner cannot declare a balance and partial provider usag
   reconcileMonthlyLedger(budgetLedgerPath, []);
   const plan = buildExecutionPlan({ ...options, budgetLedgerPath });
   const runner = async ({ step }) => {
-    if (step.name === 'b') throw new EvalProviderError('provider timed out');
+    if (step.name === 'b') throw new EvalProviderError('provider timed out', { code: 'TIMEOUT' });
     return { reply: 'first', costUsd: 0.24 };
   };
   const report = await runEvalSuite({ plan, runner, repoRoot: REPO_ROOT });
@@ -691,6 +691,24 @@ test('an unconfigured planner cannot declare a balance and partial provider usag
   assert.equal(report.results[0].trials[0].attempts.length, 1);
   assert.equal(readMonthlyLedger(budgetLedgerPath).totalEstimatedUsd, 0.24);
   assert.equal(buildExecutionPlan({ ...options, budgetLedgerPath }).budget.fits, false);
+
+  const [original] = readMonthlyLedger(budgetLedgerPath).entries;
+  const { runId, timestamp } = original;
+  const verified = { runId, timestamp, additionalSubscriptionUsd: 0.07, evidence: 'provider statement row 18' };
+  assert.throws(() => recordMonthlySpend(budgetLedgerPath, { runId, knownCostUsd: 0.31, subscriptionEstimatedUsd: 0.31 }), /conflict/);
+  resolveTimeoutSpend(budgetLedgerPath, verified);
+  const recovered = readMonthlyLedger(budgetLedgerPath);
+  assert.equal(recovered.entries.length, 1);
+  assert.deepEqual(recovered.entries[0].attempt, original.attempt);
+  assert.equal(recovered.entries[0].timestamp, timestamp);
+  assert.equal(recovered.entries[0].timeoutCorrection.evidence, verified.evidence);
+  assert.equal(recovered.subscriptionEstimatedUsd, 0.31);
+  assert.equal(recovered.unknownCount, 0);
+  const resumed = buildExecutionPlan({ ...options, budgetLedgerPath });
+  assert.equal(resumed.budget.fits, true);
+  assert.equal(resumed.totals.reusedCount, 0);
+  assert.throws(() => resolveTimeoutSpend(budgetLedgerPath, verified));
+  assert.equal(reconcileMonthlyLedger(budgetLedgerPath, [budgetLedgerPath]).totalEstimatedUsd, 0.31);
 });
 
 test('a fresh failure invalidates old proof before the next trial can be interrupted', async t => {

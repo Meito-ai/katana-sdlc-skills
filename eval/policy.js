@@ -304,6 +304,33 @@ export function reconcileMonthlyLedger(path, sources, { now = new Date() } = {})
   }
 }
 
+/** Resolve only the missing subscription call. The original attempt and its costs stay intact. */
+export function resolveTimeoutSpend(path, { runId, timestamp, additionalSubscriptionUsd, evidence }) {
+  if (!Number.isFinite(additionalSubscriptionUsd) || additionalSubscriptionUsd < 0 ||
+      roundUsd(additionalSubscriptionUsd) !== additionalSubscriptionUsd || typeof evidence !== 'string' || !evidence.trim()) {
+    throw new Error('Provide the verified missing subscription amount (up to five decimal places) and its evidence reference');
+  }
+  const unlock = lockMonthlyLedger(path);
+  try {
+    const history = readMonthlyLedger(path, { now: new Date(timestamp) });
+    if (history.issues.length) throw new Error(history.issues.join('; '));
+    const entry = history.entries.find(e => e.runId === runId);
+    const attempt = entry?.attempt;
+    if (!entry || entry.timestamp !== timestamp || entry.pending || entry.timeoutCorrection || entry.unknownCount !== 1 ||
+        attempt?.status !== 'provider-error' || attempt.errorCode !== 'TIMEOUT' ||
+        attempt.billingMode !== 'subscription-estimate' || !attempt.costs || !sameSpend(entry, attempt.costs)) {
+      throw new Error('Expected one unresolved, settled subscription timeout at the original run ID and timestamp');
+    }
+    entry.timeoutCorrection = { additionalSubscriptionUsd, evidence: evidence.trim(), recordedAt: new Date().toISOString() };
+    entry.subscriptionEstimatedUsd = roundUsd(entry.subscriptionEstimatedUsd + additionalSubscriptionUsd);
+    entry.knownCostUsd = roundUsd(entry.subscriptionEstimatedUsd + entry.directApiUsd);
+    entry.unknownCount = 0;
+    return saveMonth(path, history.month, history.entries);
+  } finally {
+    unlock();
+  }
+}
+
 /** Write ahead of a provider call. Only a pending charge may be replaced by its settlement. */
 export function recordMonthlySpend(path, {
   now = new Date(), scope = 'routine-pr', knownCostUsd = 0, subscriptionEstimatedUsd = 0,

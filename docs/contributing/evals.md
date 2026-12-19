@@ -145,6 +145,30 @@ JS
   journey even though its first step uses `build-issue`. Editing an unrelated README preserves the
   same matching proof.
 
+### Recover a settled subscription timeout
+
+When a provider record identifies the exact missing call, use `resolveTimeoutSpend` from
+`eval/policy.js` against the shared ledger. Match the original charge ID and timestamp, including
+the UTC month. Supply only the **additional** amount for the timed-out call, in USD to at most
+five decimal places. Supply zero only for a verified free call. The person reconciling the charge
+checks the provider evidence and records its reference. An estimate or a missing receipt cannot
+resolve the charge.
+
+```js
+// Illustrative values for a synthetic ledger only.
+import { resolveTimeoutSpend } from './eval/policy.js';
+resolveTimeoutSpend('/path/to/synthetic-ledger.json', {
+  runId: 'fixture/3/2/1', timestamp: '2026-12-20T01:02:03.000Z',
+  additionalSubscriptionUsd: 0.07, evidence: 'provider statement row 18',
+});
+```
+
+The operation holds the writer lock and updates one settled charge once. The nested attempt
+retains its original costs, failure and provenance. The entry records the correction separately
+and includes it in the totals. For example, $0.24 already known plus $0.07 verified becomes
+$0.31. Ordinary imports and writes still reject conflicting copies. Replan against the corrected
+ledger. The timeout stays unverified as a behavioral result and any other unknown still blocks spending.
+
 ### Declaring inputs
 
 Keep the primary skill in `skill`, additional deployed skills in `skills`, and the exact number of

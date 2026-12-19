@@ -5,6 +5,35 @@ The [two preview commands](../contributing/evals.md#preview-reconcile-and-resume
 Run them again on the integrated changes. The first comparison uses synthetic cache records. The follow-up
 below uses real subscription trials and the shared ledger.
 
+## After the timeout recovery fix
+
+The [recovery procedure](../contributing/evals.md#recover-a-settled-subscription-timeout) was
+tested with synthetic charges only. The real missing charge below still has no verified amount.
+The policy file participates in every evidence fingerprint. The corrected revision preserves the
+original evidence but matches **zero** of the ten prior passes. Model-free previews now show
+33 fresh build trials ($21.33111) or 331 combined trials ($36.60111, including the build).
+Both previews block new spending. No live trials were repeated.
+
+### Investigation of the four mixed results
+
+Compared Git archives of the epic baseline `81bd7c9d`, the pre-change base `7b3a7df` and
+the live revision `cc5ca57`. The four scenarios had identical setup, step grader and final
+grader functions. Shipped skills, interview grading and the order fixture were unchanged.
+An offline runner captured the inputs through each failing step, eight calls per revision
+(1 build, 3 interview, 3 build-to-PR, 1 third path). It used fixed fake replies, a synthetic
+first interview round and stops in place of step grading. Prompts, Claude flags, skill paths,
+deployed files, shims and non-Git fixture contents matched after normalizing temporary roots
+and generated Git IDs. The live report records six Sonnet contract failures at the expected
+grader assertions. **No MEI-347 execution regression was reproduced.** This comparison cannot
+reconstruct missing model-generated files or measure the frequency of nondeterministic failures.
+
+| Scenario | What the evidence establishes | MEI-348 follow-up |
+| --- | --- | --- |
+| Stateful build summary | The original `namesRuleAndSteps` rejected the saved repeat and restart failure records, too. The required diagnostics were absent from those records. No earlier live failure was found for this scenario. | Retain generated tests and raw JUnit to distinguish missing diagnostics from reporter truncation. |
+| Interview handoff | The original grader rejects a synthetic Q8 repeating Q3 with the same diagnostic. The earlier Sonnet trials at `781358ba` passed. The live round files are unavailable. | Capture both round titles and the decision log to check the model output and title normalization. |
+| Build through PR | Retained Sonnet reports at `781358ba` on 17 December already show both the Correctness and Security failures under the same vocabulary checks. The failure pattern predates MEI-347. | Keep both coverage sections to distinguish omitted areas from equivalent wording. |
+| Stateful third path | The saved F2 reason omitted the required test file and name. Sonnet also omitted the test reference at `1b438d6c` on 18 December, when the grader only required the filename. This behavior predates MEI-347. | Check each grouped reason against the summary's test reference, including F2. |
+
 ## Live build and linked checkout, 19 December 2026 UTC
 
 **The build failed.** At `cc5ca5799fd0d4b39d4f2fdff5a69442d70b12e0`, 9 of 14 scenarios passed,

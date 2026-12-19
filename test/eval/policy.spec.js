@@ -13,6 +13,9 @@ import {
   estimateScenarioCost,
   readMonthlyLedger,
   recordMonthlySpend,
+  reconcileMonthlyLedger,
+  resolveTimeoutSpend,
+  lockMonthlyLedger,
   resolveTrialMatrix,
   summarizeCosts,
   validateModelSelection,
@@ -199,4 +202,39 @@ test('only eligible December stabilization gets higher ceilings, never with unkn
     { monthlyUnknownCount: 1, estimatedRunUsd: 0.1, monthlySpentUsd: 1 }]) {
     assert.equal(checkBudgetFit({ ...args, ...changes }).fits, false);
   }
+});
+
+test('timeout recovery needs explicit evidence even for zero and cannot clear another unknown charge', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'katana-timeout-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'ledger.json');
+  const now = new Date('2026-12-19T13:04:14.947Z');
+  const costs = { knownCostUsd: 0.55063, subscriptionEstimatedUsd: 0.55063, directApiUsd: 0, unknownCount: 1 };
+  const attempt = { status: 'provider-error', errorCode: 'TIMEOUT', billingMode: 'subscription-estimate', costs };
+  const charge = { runId: 'timeout', now, attempt, ...costs };
+  recordMonthlySpend(path, charge);
+  recordMonthlySpend(path, { ...charge, runId: 'pending', pending: true });
+  recordMonthlySpend(path, { ...charge, runId: 'other', attempt: { ...attempt, errorCode: 'PROVIDER_ERROR' } });
+  const correction = { runId: 'timeout', timestamp: now.toISOString(), additionalSubscriptionUsd: 0, evidence: 'confirmed free call #42' };
+  const before = readMonthlyLedger(path, { now });
+  for (const invalid of [
+    { evidence: ' ' }, { additionalSubscriptionUsd: undefined }, { additionalSubscriptionUsd: null },
+    { additionalSubscriptionUsd: -0.1 }, { additionalSubscriptionUsd: 0.000001 }, { additionalSubscriptionUsd: NaN },
+    { timestamp: '2026-12-19T13:04:14.948Z' }, { runId: 'pending' }, { runId: 'other' }, { runId: 'missing' },
+  ]) assert.throws(() => resolveTimeoutSpend(path, { ...correction, ...invalid }));
+  const unlock = lockMonthlyLedger(path);
+  try {
+    assert.throws(() => resolveTimeoutSpend(path, correction), /locked/);
+  } finally {
+    unlock();
+  }
+  assert.deepEqual(readMonthlyLedger(path, { now }), before);
+  resolveTimeoutSpend(path, correction);
+  const copy = join(dir, 'copy.json');
+  reconcileMonthlyLedger(copy, [path], { now });
+  const history = readMonthlyLedger([path, copy], { now });
+  assert.equal(history.unknownCount, 2);
+  assert.equal(history.totalEstimatedUsd, 1.65189);
+  assert.equal(history.entries[0].timeoutCorrection.additionalSubscriptionUsd, 0);
+  assert.throws(() => resolveTimeoutSpend(copy, { ...correction, additionalSubscriptionUsd: 0.01 }));
 });
