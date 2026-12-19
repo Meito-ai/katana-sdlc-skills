@@ -1,5 +1,38 @@
 # katana-sdlc-skills
 
+## 0.21.3
+
+### Patch Changes
+
+- [#153](https://github.com/Meito-ai/katana-sdlc-skills/pull/153) - `implement-issue` now checks that each fix still serves the approved requirements before it spends another fix cycle, and pauses for the engineer when it cannot say how the next fix will make progress:
+  
+  - Before the first build it records what the checks must demonstrate: the obligations, representative passing and failing cases, and the limits of those checks (for example, the supplied examples rather than every paraphrase).
+  - Before each fix cycle it records a decision. It continues without asking when a specific fix fits the approved scope. It pauses with one concrete question, the evidence, the attempts so far, the remaining budget and a recommendation when scope is unclear, an obligation would change, or no credible fix exists.
+  - Work that would add a new capability, a broader guarantee or a departure from the approved design pauses before it starts; only the engineer can approve it.
+  - A pause holds until the engineer answers, even across sessions: the run starts no further fix cycle and publishes no PR meanwhile. An answer reopens the question but never closes findings; a terminal scope conflict or an exhausted budget still stops the run.
+  - Reassessment before cycles 2 and 3 comes before that decision, so a pause carries it too, and records the open-blocker trend. When blockers grow or a cause recurs, it also records what supporting code grew and whether a simpler design would meet the same obligations.
+  - A continue decision must name every open blocking finding and cite the verification report and current review ledger it rests on, at the current commits. A decision made before the verification boundary changed, or resting on a report that changed or went missing, no longer starts a cycle. Cycles 2 and 3 cannot start without their reassessment.
+  - A blocking finding that names no obligation, evidence or consequence goes back to review once with `Status: clarify`, still open and without spending a cycle; if review keeps it open, the next decision fixes it or pauses.
+  - `address-findings` records `Result: expansion` when the only viable fix needs work beyond approved scope that nothing forbids; `implement-issue` then pauses for the engineer instead of stopping. Only a proven conflict with an approved rule or decision stays a terminal `scope-conflict`. `address.mjs apply --only <IDs>` answers just the findings sent back to review.
+  - A mistyped decision status blocks the cycle until a corrected decision is appended; it no longer opens a pause that only an engineer answer could clear.
+  - After a clarify, the next decision rests on the clarifying re-review's ledger, including any blocker it raises; a worker's `expansion` clears only with an engineer answer to a pause that names its finding; `address.mjs apply --only` refuses IDs that are not open.
+  - A pause raised during the first build needs no finding IDs or obligations, and a build choice that breaks a criterion pauses like an expanding one. After a pause is answered, the earlier reassessment no longer serves: a fresh one is appended, never edited in, and the latest one counts.
+  - A pause is asked only once `rounds.mjs status` lists it as pending, so a pause stated only in the reply can no longer be lost between sessions. A branch with run records but no commits yet resumes, so a fresh session finds a pause the first build raised. Once the engineer answers that pause, the build reruns with the answer. A build-pause record too malformed to read now holds round 0 instead of counting as no pause.
+
+- [#149](https://github.com/Meito-ai/katana-sdlc-skills/pull/149) - `draft-spec` now writes self-contained issue descriptions so engineers can understand what goes wrong today, who is affected, and when and how the workflow changes without opening the parent spec or prior conversation:
+  
+  - Opens `## What to build` with the plain-language problem and intended outcome before technical details, keeping the existing issue headings and machine-readable fields unchanged.
+  - Names each affected stage, who acts there, and what changes compared with today for multi-stage work, and distinguishes existing interfaces from proposed additions or changes when `## Key interfaces` is settled.
+  - Explains trigger, rationale, recipient choices, and non-blocking status for warnings, and shows a concrete step-by-step sequence with observed and expected results when event order, retries, or restarts matter, while keeping simple standalone issues concise with no invented stages, warnings, or requirements.
+  - Marks every `## Key interfaces` and `## Testing seams` line of an agent-drafted design `(agent-chosen; prior art: …)`; a seam's own `prior art:` field no longer stands in for the marker.
+
+- [#151](https://github.com/Meito-ai/katana-sdlc-skills/pull/151) - `build-issue`, `address-findings`, `review-change` and `implement-issue` now test related operations together, so a fix that breaks another path fails before re-review:
+  
+  - `build-issue` records a state rule whenever one operation reads state another writes and correctness depends on order, repetition, interruption or recovery. It names the rule's source, operations, shared state, failure and recovery, sequences and test, and writes sequence tests that check the rule after every step and name the rule, start state and steps when they fail. A change with no such operation says `none` and why, and keeps its ordinary tests. A new `state-rules.mjs check` validates the summary against the commit: sources, test files and names as written (in any language), results and drift since the summary. Every rule's test sits in the owning repo's normal suite; an end-to-end verification scenario never stands in for it.
+  - `address-findings` groups findings by the rule they break, extends the rule's sequence test, shows it failing at the reviewed code and passing after the fix, and reruns the related sequences, so a regression on a third path spends an attempt in the same cycle. It takes `state-rules` and writes the updated summary to `state-rules-output`.
+  - `review-change` takes `state-rules`: its reviewers derive each rule from the approved sources and report omitted operations or sequences and tests that reject allowed behaviour. A missing test is Important only with its named rule and a shown coverage gap.
+  - `implement-issue` hands off, retries and resumes only when the state-rule check passes at the same commit, on one repo and per repo across repos, and passes the newest summary to the build, fix and review steps.
+
 ## 0.21.2
 
 ### Patch Changes
