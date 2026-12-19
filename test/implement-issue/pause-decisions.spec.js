@@ -184,6 +184,10 @@ describe('a pause holds the next cycle and publication until resolved', () => {
     assert.match(notReassessed.stderr, /## Decision cycle 2/);
 
     history(...continueDecision(2, sha1).map((line) => line.replace('F2', 'F7')));
+    assert.match(call('begin', '2', sha1).stderr, /pause was answered after "## Reassessment cycle 2": append a fresh one/);
+    history('## Reassessment cycle 2', `- Pins: ${sha1}`, '- Status: no-recurrence', '- Checked: the answer, round 0 and cycle 1 ledgers',
+      '- Blockers: 9 -> 12', '- Growth: every new blocker asks for a paraphrase the answer keeps out', '- Simpler design: the supplied drafts only, as answered',
+      '- Result: none recur', '', ...continueDecision(2, sha1).map((line) => line.replace('F2', 'F7')));
     assert.equal(call('begin', '2', sha1).status, 0);
     assert.match(call('begin', '2', sha1).stderr, /resume the active round/);
     assert.equal(JSON.parse(call('status').stdout).remaining, 1);
@@ -518,6 +522,6 @@ describe('the flow wires the boundary, decisions and pause', () => {
     assert.match(decisions, /judged on the cumulative change/);
     assert.match(decisions, /new capability, broader guarantee or design departure pauses for the Engineer \(`expansion`, cycle 0 during the first build\)/);
     assert.match(decisions, /`no-credible-fix`\s+also takes `By: implementer`/, 'every other pause needs the engineer');
-    assert.match(flat(sectionOf(read('SKILL.md'), '6. Build', 2)), /an expanding or criterion-breaking choice pauses instead/);
+    assert.match(flat(sectionOf(read('SKILL.md'), '6. Build', 2)), /an expanding or criterion-breaking choice \[pauses\]\(fix-rounds\.md#boundary-and-decisions\) instead/);
   });
 });

@@ -46,7 +46,7 @@ function stampedReport(pins) {
 
 /**
  * Records what `rounds.mjs begin` needs before a fix cycle reserves its number: the run's verification
- * boundary (once), a reassessment for cycles 2 and 3 when none is recorded, and a `continue` decision for
+ * boundary (once), a reassessment for cycles 2 and 3 when none is current, and a `continue` decision for
  * `cycle` at `pins` (`<sha>` or `<repo>=<sha>` values). The decision cites a verification report stamped at
  * the pins and, after a reviewed round, the run's ledger holding that round's remaining IDs, deciding each
  * open blocker in it. Pass `{ report, ledger, ids }` last to name them instead.
@@ -73,7 +73,10 @@ export function allowCycle(run, cycle, ...args) {
     '- Cases: the criteria examples pass; the reported failure fails before the fix',
     '- Limits: the supplied examples only',
   ];
-  const reassessment = cycle < 2 || new RegExp(`^## Reassessment cycle ${cycle}$`, 'm').test(history) ? [] : [
+  // A reassessment is due when the cycle has none, or its pause was answered after the latest one.
+  const lastAt = (heading) => history.lastIndexOf(`\n## ${heading} cycle ${cycle}\n`);
+  const reassessed = lastAt('Reassessment') >= 0 && lastAt('Reassessment') > lastAt('Resolution');
+  const reassessment = cycle < 2 || reassessed ? [] : [
     '', `## Reassessment cycle ${cycle}`,
     `- Pins: ${pins.join(' ')}`,
     '- Status: no-recurrence',

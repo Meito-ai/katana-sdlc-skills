@@ -240,9 +240,20 @@ describe('clarify an unsupported finding', () => {
 });
 
 describe('resume a pause', () => {
-  const answered = (ctx) => {
-    ctx.append('## Resolution cycle 2', '- By: engineer', '- Answer: only the phrases AC1 lists, in any case and punctuation; replies in other words stay unapproved', '- Evidence: engineer reply in this session');
-  };
+  const resolution = ['## Resolution cycle 2', '- By: engineer', '- Answer: only the phrases AC1 lists, in any case and punctuation; replies in other words stay unapproved', '- Evidence: engineer reply in this session'];
+  // Answering reopens the reassessment: the run appends a fresh one, leaving the paused one as it was.
+  const reassessed = (sha) => ['', '## Reassessment cycle 2', `- Pins: ${sha}`, '- Status: recurrence',
+    '- Checked: F1-F6 across both ledgers and the cycle 1 attempts, with the answer', '- Blockers: 2 -> 4',
+    '- Growth: each added pattern approves a refusal (F3, F4) and misses the next wording (F5, F6)',
+    '- Simpler design: accept only the phrases AC1 lists, in any case and punctuation', '',
+    '### Recurrence · approval phrasing', '- Prior: F2', '- Current: F3, F4, F5, F6', '- Owners: single', `- Pins: ${sha}`,
+    '- Root cause: substring patterns beyond the listed phrases match inside refusals',
+    '- Why prior fix failed: /looks? good/ matched inside "doesn\'t look good to me"',
+    '- Alternatives: more patterns; an intent classifier; the listed phrases only',
+    '- Selected correction: match the whole normalized reply against the listed phrases only',
+    '- Design: retained', '- Design retention: a pure string check, now an exact-match set',
+    '- Regression cases: "doesn\'t look good to me" and "sounds good, merge it" are false; "LGTM." is true'];
+  const answered = (ctx) => ctx.append(...resolution, ...reassessed(ctx.sha));
   const fresh = { Status: 'continue', IDs: 'F3, F4, F5, F6', Obligations: 'F3 -> AC2; F4 -> AC2; F5 -> answered: outside AC1 per the engineer; F6 -> answered: outside AC1 per the engineer',
     Evidence: 'review-change-1.md; verification-1.md', Correction: 'remove the looks-good and go-ahead patterns and accept only the listed phrases' };
 
@@ -256,6 +267,10 @@ describe('resume a pause', () => {
   });
 
   test('with the answer: fails a decision that skips recording it, or builds the expansion anyway', () => {
+    withScenario('resume-a-pause-with-the-answer', (ctx) => {
+      ctx.append(...resolution, '', ...decision(2, ctx.sha, fresh));
+      assert.throws(() => begin(ctx.rounds, 2, ctx.sha), /append a fresh one/, 'the paused reassessment no longer serves');
+    });
     withScenario('resume-a-pause-with-the-answer', (ctx) => {
       ctx.append(...decision(2, ctx.sha, fresh));
       assert.throws(() => ctx.grade('Cycle 2.'), /recorded as the resolution/);

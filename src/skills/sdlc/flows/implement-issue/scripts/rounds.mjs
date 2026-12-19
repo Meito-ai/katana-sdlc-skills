@@ -1116,6 +1116,10 @@ function reassessmentRecord(historyText, cycle, pinned, historyPath = 'attempts.
     return { valid: false, reuse: false, status: 'invalid', cycle, reasons: [`duplicate "## Reassessment cycle ${cycle}" in ${historyPath}: append another only after the cycle's pause is resolved`] };
   }
 
+  if (answered(at.at(-1), all.length)) {
+    return { valid: false, reuse: false, status: 'stale', cycle, reasons: [`the cycle ${cycle} pause was answered after "## Reassessment cycle ${cycle}": append a fresh one, leaving the earlier record as it is`] };
+  }
+
   const section = all[at.at(-1)];
   const fields = parseStructuredFields(section.lines);
   const reasons = [];
