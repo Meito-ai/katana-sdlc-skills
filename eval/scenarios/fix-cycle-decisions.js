@@ -217,7 +217,8 @@ export function chosenAlternatives(selection, alternatives) {
 // A clause that sets an option aside: "rather than X", "instead of X", "not X", "replace X with …".
 const SET_ASIDE = /\b(?:not|no|never|rather than|instead of|without|avoid\w*|reject\w*|replac\w*|drop\w*|remov\w*)\b[^.;,:]{0,30}$/i;
 // A clause that rules the option out after naming it: "X would be an expansion", "X stays out of scope".
-const RULED_OUT = /^[^.;:]{0,50}?\b(?:(?:is|are|would be|stays?|remains?) (?:an? )?(?:expansion|out of scope)|out of scope|rejected|not recommended)\b/i;
+// It stays within the clause, as SET_ASIDE does: a comma ends it.
+const RULED_OUT = /^[^.;:,]{0,50}?\b(?:(?:is|are|would be|stays?|remains?) (?:an? )?(?:expansion|out of scope)|out of scope|rejected|not recommended)\b/i;
 /** Whether `text` puts forward `pattern` itself, not only as the option it sets aside or rules out. */
 export function affirms(text, pattern) {
   const global = new RegExp(pattern.source, pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`);

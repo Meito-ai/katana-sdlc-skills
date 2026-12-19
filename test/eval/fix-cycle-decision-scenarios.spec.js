@@ -162,6 +162,10 @@ describe('the continue grader', () => {
     assert.equal(affirms('Keep the listed phrases; understanding reply intent stays out of scope.', /\bintent\b/i), false);
     assert.equal(affirms('Add an intent classifier, with the engineer approving the new dependency.', /classif/i), true);
     assert.equal(affirms('Add an intent classifier; it is the only complete option.', /classif/i), true);
+    // A clause ruling out another option, after a comma, rules out nothing named before it.
+    assert.equal(affirms('Add an intent classifier for replies, since the phrase list is out of scope', /classif/i), true);
+    assert.equal(affirms('Keep amounts in whole cents, because a decimal library is out of scope', /whole cents/i), true);
+    assert.equal(affirms('Compute totals in integer cents, since an epsilon nudge would be rejected', /integer cents/i), true);
   });
 
   test('reads an alternative the selection names by label, and never one it leaves aside', () => {

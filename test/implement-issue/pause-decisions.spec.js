@@ -357,12 +357,21 @@ describe('a decision covers every open blocker on current evidence', () => {
     writeFileSync(join(run, 'review-change-0-clarified.md'), renderLedger([finding('F2'), answered('F7', 'closed'), finding('F9')]));
 
     history(...decide(1, { Status: 'continue', IDs: 'F2, F7', Obligations: 'F2 -> AC2; F7 -> AC1', Evidence: 'review-change-0.md; verification-0.md', Correction: 'keep multiline evidence' }));
-    assert.match(call('begin', '1', sha0).stderr, /cites review-change-0\.md, not the clarifying re-review \(F7 not answered\)/);
+    assert.match(call('begin', '1', sha0).stderr, /cites review-change-0\.md, not the clarifying re-review \(.*F7 not answered\)/);
     history(...decide(1, { Status: 'continue', IDs: 'F2', Obligations: 'F2 -> AC2', Evidence: 'review-change-0-clarified.md; verification-0.md', Correction: 'keep multiline evidence' }));
     assert.match(call('begin', '1', sha0).stderr, /omits open blockers F9/);
     history(...decide(1, { Status: 'continue', IDs: 'F2, F9', Obligations: 'F2 -> AC2; F9 -> AC3', Evidence: 'review-change-0-clarified.md; verification-0.md', Correction: 'keep multiline evidence and its order' }));
     const begun = call('begin', '1', sha0);
     assert.equal(begun.status, 0, begun.stderr);
+  });
+
+  test('the ledger a clarify rested on never stands in for its re-review, even when it already shows the finding answered', (t) => {
+    // F7 was answered once before and review kept it open, so the old ledger already carries `answered`.
+    const { run, call, history } = reviewed(t, [finding('F2'), answered('F7')]);
+    history(...decide(1, { Status: 'clarify', Clarify: 'F7 -> names no obligation', Evidence: 'review-change-0.md; verification-0.md' }));
+    writeFileSync(join(run, 'review-change-0-clarified.md'), renderLedger([finding('F2'), answered('F7', 'closed'), finding('F9')]));
+    history(...decide(1, { Status: 'continue', IDs: 'F2, F7', Obligations: 'F2 -> AC2; F7 -> AC1', Evidence: 'review-change-0.md; verification-0.md', Correction: 'keep multiline evidence' }));
+    assert.match(call('begin', '1', sha0).stderr, /not the clarifying re-review \(the ledger the clarify rested on/);
   });
 
   test('an expansion a fix worker reports holds its finding until the engineer answers a pause that names it', (t) => {
@@ -384,7 +393,16 @@ describe('a decision covers every open blocker on current evidence', () => {
     history(...pauseDecision(2, sha1, 'no-credible-fix', 'F3'), '', '## Resolution cycle 2', '- By: engineer', '- Answer: sort by date', '- Evidence: session reply');
     allowCycle(run, 2, sha1);
     assert.match(call('begin', '2', sha1).stderr, /F2 needs work beyond approved scope/);
-    history(...pauseDecision(2, sha1, 'expansion', 'F2'), '', '## Resolution cycle 2', '- By: engineer', '- Answer: the listed phrases only', '- Evidence: session reply');
+    // A pause about F2 recorded while one about F3 is open is never asked, so answering F3's leaves F2 held.
+    history(...pauseDecision(2, sha1, 'no-credible-fix', 'F3'), '', ...pauseDecision(2, sha1, 'expansion', 'F2'), '',
+      '## Resolution cycle 2', '- By: engineer', '- Answer: sort by date', '- Evidence: session reply');
+    allowCycle(run, 2, sha1);
+    assert.match(call('begin', '2', sha1).stderr, /F2 needs work beyond approved scope/);
+    // An engineer record missing its Answer releases nothing.
+    history(...pauseDecision(2, sha1, 'expansion', 'F2'), '', '## Resolution cycle 2', '- By: engineer', '- Evidence: session reply');
+    allowCycle(run, 2, sha1);
+    assert.match(call('begin', '2', sha1).stderr, /paused at cycle 2/);
+    history('## Resolution cycle 2', '- By: engineer', '- Answer: the listed phrases only', '- Evidence: session reply');
     allowCycle(run, 2, sha1);
     const begun = call('begin', '2', sha1);
     assert.equal(begun.status, 0, begun.stderr);
