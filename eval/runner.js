@@ -524,8 +524,8 @@ export function createCommandRunner({ command, timeoutMs = 180_000, isolation = 
   return run;
 }
 
-function runHistory(path, cacheDir, now) {
-  const ledger = readMonthlyLedger(path, { now });
+function runHistory(path, cacheDir, now, ticket) {
+  const ledger = readMonthlyLedger(path, { now, ticket });
   ledger.disputed = checkCachedSpending(cacheDir, ledger);
   return ledger;
 }
@@ -559,7 +559,7 @@ export function buildExecutionPlan({
 } = {}) {
   const effectiveAllowReuse = allowReuse && (mode === 'standard' || (mode === 'comprehensive' && allowReuseInComprehensive));
   const commit = repoRoot ? currentGitHead(repoRoot) : 'unknown';
-  const ledger = runHistory(budgetLedgerPath, cacheDir, now);
+  const ledger = runHistory(budgetLedgerPath, cacheDir, now, ticket);
 
   const items = [];
   const freshTrialsByModel = {};
@@ -846,7 +846,7 @@ async function executeSuite({
   }
 
   // Plan-driven execution
-  const ledger = runHistory(budgetLedgerPath, cacheDir, now);
+  const ledger = runHistory(budgetLedgerPath, cacheDir, now, plan.ticket);
   const results = [];
   const allCostEntries = [];
   const outstandingCases = [];

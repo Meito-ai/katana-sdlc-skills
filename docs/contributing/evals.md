@@ -88,10 +88,16 @@ One call can cost more than expected. The runner checks again before starting mo
 unaffordable work open, even when the immediate plan fits. Do not split a run to reset a ceiling.
 See the [December comparison and outstanding cases](../research/mei-347-evidence.md).
 
-- The ordinary limits above apply by default. Only `--ticket MEI-346`, `MEI-347`, `MEI-342`,
-  `MEI-330` or `MEI-348` on eligible stabilization work in December 2026 UTC gets a $35 run
-  ceiling and a **project-wide $75 monthly ceiling including prior spend**. Use local subscriptions
-  only. No direct charges. Ordinary limits return at 00:00 UTC on 1 January 2027.
+- The ordinary limits above apply by default. A one-time MEI-339 authorization replaces the
+  earlier December $35/$75 limits for the remaining stabilization work. Only `--ticket MEI-347`,
+  `MEI-342`, `MEI-330` or `MEI-348` can use it, from **19 December 2026 at 12:55 UTC** until
+  **1 January 2027 at 00:00 UTC**. The subscription-only allowance is **$100 shared across all
+  remaining work, $50 maximum per run**. No direct API charges. The shared December ledger
+  contains one fixed zero-cost `MEI-339-stabilization` marker. Preserve it and all earlier records.
+  Earlier consumption remains uncertain. The allowance counts all spending since this marker,
+  including other worktrees, failures and retries. Missing markers, unresolved pending charges,
+  conflicting records and unknown new costs block spending. Never create another starting point.
+  Outside this exception the entire UTC month still counts.
 - Every linked worktree defaults to `eval/monthly-spend.json` and `eval/evidence/` under
   `git rev-parse --git-common-dir`. Across clones set the same absolute `EVAL_BUDGET_LEDGER`
   (or `--budget-ledger`) and `EVAL_CACHE_DIR` (or `--cache-dir`) outside disposable checkouts.

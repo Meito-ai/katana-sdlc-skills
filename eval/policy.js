@@ -207,8 +207,15 @@ function totals(entries) {
     directApiUsd: sum('directApiUsd'), unknownCount: sum('unknownCount'), entries };
 }
 
+// Fixed once for the remaining MEI-339 work. Never infer a new start from an empty checkout.
+const stabilizationStart = '2026-12-19T12:55:00.000Z';
+function stabilization(ticket, now) {
+  return now.toISOString() >= stabilizationStart && monthKey(now) === '2026-12' &&
+    ['MEI-347', 'MEI-342', 'MEI-330', 'MEI-348'].includes(ticket);
+}
+
 /** Read one shared ledger or compare legacy copies without modifying the originals. */
-export function readMonthlyLedger(ledgerPath, { now = new Date() } = {}) {
+export function readMonthlyLedger(ledgerPath, { now = new Date(), ticket } = {}) {
   const month = monthKey(now);
   const issues = [];
   const runs = new Map();
@@ -246,8 +253,15 @@ export function readMonthlyLedger(ledgerPath, { now = new Date() } = {}) {
       issues.push(`Stored totals disagree with entries in ${path}`);
     }
   }
-  const summary = totals([...runs.values()]);
-  return { month, ...summary, issues, unknownCount: issues.length + summary.unknownCount,
+  const entries = [...runs.values()];
+  let summary = totals(entries);
+  if (stabilization(ticket, now)) {
+    const marker = runs.get('MEI-339-stabilization');
+    if (marker?.timestamp !== stabilizationStart) issues.push('Missing MEI-339 stabilization starting point');
+    // Keep all original charges available for proof checks. Only the allowance starts here.
+    summary = totals(entries.filter(e => !(Date.parse(e.timestamp) < Date.parse(stabilizationStart)) || e.pending));
+  }
+  return { month, ...summary, entries, issues, unknownCount: issues.length + summary.unknownCount,
     totalEstimatedUsd: issues.length ? null : summary.totalEstimatedUsd };
 }
 
@@ -311,7 +325,7 @@ export function recordMonthlySpend(path, {
 /** Checks whether an estimated run fits within both the scope ceiling and the monthly ceiling. */
 export function checkBudgetFit({ scope = 'routine-pr', estimatedRunUsd = 0, monthlySpentUsd = 0, monthlyUnknownCount = 0,
   ticket, now = new Date() } = {}) {
-  const temporary = monthKey(now) === '2026-12' && ['MEI-346', 'MEI-347', 'MEI-342', 'MEI-330', 'MEI-348'].includes(ticket);
+  const temporary = stabilization(ticket, now);
   const scopeBudget = BUDGET_SCOPES[scope] && { ...BUDGET_SCOPES[scope] };
   const verified = monthlyUnknownCount === 0 && Number.isFinite(monthlySpentUsd) && monthlySpentUsd >= 0;
   if (!scopeBudget) {
@@ -319,8 +333,8 @@ export function checkBudgetFit({ scope = 'routine-pr', estimatedRunUsd = 0, mont
   }
   const monthlyBudget = { ...BUDGET_SCOPES.monthly };
   if (temporary) {
-    scopeBudget.ceilingUsd = 35;
-    monthlyBudget.ceilingUsd = 75;
+    scopeBudget.ceilingUsd = 50;
+    monthlyBudget.ceilingUsd = 100;
   }
   const remainingScopeUsd = roundUsd(scopeBudget.ceilingUsd - estimatedRunUsd);
   const remainingMonthlyUsd = roundUsd(monthlyBudget.ceilingUsd - (monthlySpentUsd + estimatedRunUsd));

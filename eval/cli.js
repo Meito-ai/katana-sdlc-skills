@@ -315,8 +315,9 @@ function formatPlanText(plan) {
   );
   lines.push(`Model steps: ${plan.totals.freshSteps}. With one retry per fresh trial: $${plan.totals.withRetriesUsd.toFixed(5)} (estimate only).`);
   lines.push(`Ledger: ${plan.budgetLedgerPath ?? 'offline fixture'} (${plan.budget.temporary ? plan.ticket : 'ordinary limits'})`);
+  if (plan.budget.temporary) lines.push('MEI-339 allowance since 19 Dec 2026 12:55 UTC. Earlier spending remains uncertain and excluded.');
   lines.push(plan.budget.budgetVerifiable
-    ? `Monthly budget: spent $${plan.budget.monthlySpentUsd.toFixed(5)}, after run $${plan.budget.remainingMonthlyUsd.toFixed(5)} left of $${plan.budget.monthlyCeilingUsd}`
+    ? `${plan.budget.temporary ? 'Stabilization allowance' : 'Monthly budget'}: spent $${plan.budget.monthlySpentUsd.toFixed(5)}, after run $${plan.budget.remainingMonthlyUsd.toFixed(5)} left of $${plan.budget.monthlyCeilingUsd}`
     : `Monthly balance unknown (ceiling $${plan.budget.monthlyCeilingUsd}). ${plan.ledgerIssues.join('; ')}`);
   if (plan.budget.monthlySpentUsd !== null) {
     lines.push(`Recorded: $${plan.monthlyCosts.subscriptionEstimatedUsd} subscription estimate, $${plan.monthlyCosts.directApiUsd} direct, ${plan.monthlyCosts.unknownCount} unknown.`);

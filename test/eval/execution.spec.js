@@ -616,7 +616,7 @@ test('a forecast prices each journey step and shows retry exposure separately', 
   assert.equal(plan.totals.freshSteps, 52);
   assert.equal(plan.totals.estimatedCostUsd, 7.54);
   assert.equal(plan.totals.withRetriesUsd, 15.08);
-  assert.equal(plan.budget.ceilingUsd, 35);
+  assert.equal(plan.budget.ceilingUsd, 50);
 });
 
 test('interrupting after a pass leaves its cost and proof available on resume without recharging it', async t => {
@@ -724,7 +724,7 @@ test('a run crossing UTC midnight stops before charging January to December', as
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const budgetLedgerPath = join(dir, 'month.json');
   let now = new Date('2026-12-31T23:59:59Z');
-  reconcileMonthlyLedger(budgetLedgerPath, [], { now });
+  recordMonthlySpend(budgetLedgerPath, { now: new Date('2026-12-19T12:55:00Z'), runId: 'MEI-339-stabilization' });
   const options = { budgetLedgerPath, repoRoot: REPO_ROOT, scenarios: [MINI_SCENARIOS[1]], ticket: 'MEI-347', now,
     runnerMetaResolver: (runner, model) => ({ runner, model, cliVersion: '1', isolation: { mode: 'isolated-home' }, runnerConfig: {} }) };
   const report = await runEvalSuite({ ...options, plan: buildExecutionPlan(options), clock: () => now,
@@ -735,4 +735,28 @@ test('a run crossing UTC midnight stops before charging January to December', as
   assert.equal(report.status, 'incomplete');
   assert.match(report.budgetStopReason, /month/i);
   assert.equal(report.costs.knownCostUsd, 0.1);
+});
+
+test('one shared starting point preserves prior uncertainty and charges every later attempt once', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'katana-stabilization-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const budgetLedgerPath = join(dir, 'month.json');
+  const now = new Date('2026-12-20Z');
+  const options = { budgetLedgerPath, repoRoot: REPO_ROOT, scenarios: [MINI_SCENARIOS[0]], ticket: 'MEI-347', now,
+    runnerMetaResolver: (runner, model) => ({ runner, model, cliVersion: '1', isolation: { mode: 'isolated-home' }, runnerConfig: {} }) };
+  reconcileMonthlyLedger(budgetLedgerPath, [], { now });
+  assert.equal(buildExecutionPlan(options).budget.fits, false);
+  recordMonthlySpend(budgetLedgerPath, { now: new Date('2026-12-17Z'), runId: 'prior', unknownCount: 14 });
+  const start = { now: new Date('2026-12-19T12:55:00Z'), runId: 'MEI-339-stabilization' };
+  recordMonthlySpend(budgetLedgerPath, start);
+  const plan = buildExecutionPlan(options);
+  assert.equal(plan.budget.remainingMonthlyUsd, 99.968);
+  const report = await runEvalSuite({ ...options, plan, runner: async () => ({ reply: 'Route: answer\ndone', costUsd: 0.1 }) });
+  assert.equal(report.status, 'pass');
+  recordMonthlySpend(budgetLedgerPath, start);
+  assert.equal(buildExecutionPlan({ ...options, ticket: 'MEI-348' }).budget.monthlySpentUsd, 0.1);
+  assert.equal(readMonthlyLedger(budgetLedgerPath, { now }).unknownCount, 14);
+  assert.equal(buildExecutionPlan({ ...options, ticket: undefined }).budget.fits, false);
+  recordMonthlySpend(budgetLedgerPath, { now, runId: 'later', pending: true });
+  assert.equal(buildExecutionPlan(options).budget.fits, false);
 });

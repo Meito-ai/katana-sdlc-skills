@@ -5,7 +5,12 @@ The [two preview commands](../contributing/evals.md#preview-reconcile-and-resume
 Run them again on the integrated changes. No live trials were authorized against the unresolved
 balance. This comparison uses offline checks, model-free plans and disposable synthetic cache records.
 
-## December budget
+## Original December preview
+
+These figures predate the [one-time stabilization allowance](../contributing/evals.md#preview-reconcile-and-resume).
+The original spending history remains uncertain. The new allowance begins on 19 December 2026 at
+12:55 UTC and expires on 1 January 2027 UTC. It preserves the earlier records and supersedes
+the original budget decision below.
 
 | Current plan | Scenarios | Sonnet / Terra trials | Model calls before retries | Estimate | All trials retry once |
 | --- | ---: | ---: | ---: | ---: | ---: |

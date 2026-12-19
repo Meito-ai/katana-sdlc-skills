@@ -192,10 +192,10 @@ test('reconciliation counts identical December entries once and rejects missing,
 });
 
 test('only eligible December stabilization gets higher ceilings, never with unknown spend', () => {
-  const args = { ticket: 'MEI-347', now: new Date('2026-12-31T23:59:59Z'), estimatedRunUsd: 35, monthlySpentUsd: 40 };
+  const args = { ticket: 'MEI-347', now: new Date('2026-12-31T23:59:59Z'), estimatedRunUsd: 50, monthlySpentUsd: 50 };
   assert.equal(checkBudgetFit(args).fits, true);
-  for (const changes of [{ estimatedRunUsd: 35.01, monthlySpentUsd: 1 }, { monthlySpentUsd: 40.01 },
-    { ticket: undefined }, { ticket: 'MEI-328' }, { now: new Date('2027-01-01T00:00:00Z') },
+  for (const changes of [{ estimatedRunUsd: 50.01, monthlySpentUsd: 1 }, { monthlySpentUsd: 50.01 },
+    { ticket: undefined }, { ticket: 'MEI-328' }, { ticket: 'MEI-346' }, { now: new Date('2027-01-01T00:00:00Z') },
     { monthlyUnknownCount: 1, estimatedRunUsd: 0.1, monthlySpentUsd: 1 }]) {
     assert.equal(checkBudgetFit({ ...args, ...changes }).fits, false);
   }
