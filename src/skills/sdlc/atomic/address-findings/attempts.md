@@ -1,6 +1,6 @@
 # Attempt budget and recovery
 
-Read when `history` or `cycle` is passed, when a targeted check fails, or when a fix records a
+Read when `history` or `cycle` is passed, when a supplied check fails, or when a fix records a
 significant choice or considers a focused formal model.
 
 ## Budget
@@ -28,7 +28,9 @@ When `checks` fails on an uncommitted fix:
 2. Record the attempt (`cycle`, `attempt`, `class`, `ids`, `owners`, `approach`, `result: failed`,
    `check`, `commit: none`, `evidence`) for the reply.
 3. If `remaining > 0`, try a materially different in-scope correction within this dispatch and rerun
-   `checks`. Never mark a finding `fixed` unless final targeted checks pass (or `checks` was omitted).
+   each applicable supplied check command in full while the edit is still uncommitted. Commit and
+   mark `fixed` only after every applicable check passes in full before committing (or when `checks`
+   was omitted); a partial or post-commit check does not verify a fix.
 
 ## Exhaustion and scope conflict
 
