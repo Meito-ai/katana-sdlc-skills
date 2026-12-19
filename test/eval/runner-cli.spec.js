@@ -1,3 +1,4 @@
+import { unusedLedger } from '../helpers/eval-budget.js';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -113,12 +114,12 @@ describe('eval CLI', () => {
     assert.match(out, /wsjf\/rank-and-block-cli/);
   });
 
-  test('executes end-to-end via CLI with --report and fake runnerFactory', async () => {
+  test('executes end-to-end via CLI with --report and fake runnerFactory', async (t) => {
     const tempDir = mkdtempSync(join(tmpdir(), 'katana-eval-cli-'));
     const reportPath = join(tempDir, 'report.json');
     let out = '';
     try {
-      const exitCode = await main(['--scenario', 'triage-request/bug-output-file', '--report', reportPath], {
+      const exitCode = await main(['--budget-ledger', unusedLedger(t), '--scenario', 'triage-request/bug-output-file', '--report', reportPath], {
         stdout: (chunk) => {
           out += chunk;
         },
@@ -291,7 +292,7 @@ describe('MEI-320: build-tier runs and deferred regressions', () => {
   test('R3, R10: --plan lists regression-only scenarios as deferred, each with its reason', async (t) => {
     const { repoDir, baseSha } = sharedOnlyRepo(t);
     const sink = capture();
-    const code = await main(['--changed-since', baseSha, '--plan', '--json'], {
+    const code = await main(['--budget-ledger', unusedLedger(t), '--changed-since', baseSha, '--plan', '--json'], {
       repoRoot: repoDir,
       stdout: sink.stdout,
       stderr: () => {},
@@ -464,4 +465,40 @@ describe('per-scenario environment and timeout', () => {
       assert.ok(scenario.timeoutMs >= 420_000, `${id} needs a longer timeout`);
     }
   });
+});
+
+test('the CLI exposes missing coverage separately from deferred cost and refuses a missing ledger', async t => {
+  const repoRoot = mkdtempSync(join(tmpdir(), 'katana-eval-plan-'));
+  t.after(() => rmSync(repoRoot, { recursive: true, force: true }));
+  const observer = 'src/skills/sdlc/flows/repair-pr/SKILL.md';
+  const fix = 'src/skills/sdlc/atomic/address-findings/SKILL.md';
+  const [base] = initTempGitRepo(repoRoot, [
+    { message: 'base', files: { [observer]: 'read', [fix]: 'fix' } },
+    { message: 'edit', files: { [observer]: 'write', [fix]: 'resume' } },
+  ]);
+  const ledger = join(repoRoot, 'missing.json');
+  const args = ['--changed-since', 'HEAD^', '--budget-ledger', ledger, '--ticket', 'MEI-347', '--json'];
+  const run = async flags => {
+    let out = '';
+    const code = await main([...args, ...flags], {
+      repoRoot, stdout: chunk => out += chunk, env: { EVAL_TIMEOUT_MS: '9999' },
+      runnerFactory: () => { throw new Error('a missing ledger must block execution'); },
+    });
+    assert.equal(code, 1);
+    return JSON.parse(out);
+  };
+  const { plan } = await run(['--plan']);
+  assert.deepEqual(plan.gaps, [observer]);
+  assert.equal(plan.budget.remainingMonthlyUsd, null);
+  assert.equal(plan.budgetLedgerPath, ledger);
+  const journey = plan.deferred.find(d => d.scenarioId === 'journey/build-verify-review-address-pr');
+  assert.equal(journey.estimatedCostUsd, 7.54);
+  assert.ok(journey.unknownInputs.includes('dependency:src/skills/sdlc/flows/implement-issue/SKILL.md'));
+  const report = await run([]);
+  assert.equal(report.status, 'incomplete');
+  assert.equal(report.remainingUsd, plan.totals.estimatedCostUsd);
+  assert.match(report.nextCommand, /--plan/);
+  assert.ok(report.nextCommand.includes(base));
+  assert.ok(report.nextCommand.includes('--timeout 9999'));
+  assert.equal(report.results.length, 0);
 });

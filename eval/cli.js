@@ -10,9 +10,9 @@ import {
   createClaudeRunner,
   createCodexRunner,
   createCommandRunner,
-  resolveCliVersion,
   runEvalSuite,
 } from './runner.js';
+import { checkBudgetFit } from './policy.js';
 import { filterScenarios, SCENARIOS } from './scenarios.js';
 import {
   isScenarioDefinitionFile,
@@ -50,8 +50,9 @@ Options:
   --concurrency <1..8>             Concurrent scenario/model workers (default: 1)
   --fresh, --no-cache              Force fresh trials and disable content-fingerprint reuse
   --reuse-cache                    Allow carrying forward matching audit cache entries during --comprehensive reruns
-  --cache-dir <path>               Evidence cache directory (default: .eval-cache/evidence)
-  --budget-ledger <path>           Monthly spend ledger JSON (default: .eval-cache/monthly-spend.json)
+  --ticket <MEI-id>                Apply eligible December 2026 stabilization ceilings
+  --cache-dir <path>               Trusted evidence (default: alongside shared ledger)
+  --budget-ledger <path>           Monthly spend ledger JSON (default: Git common directory)
   --timeout <ms>                   Per-trial timeout in ms (default: $EVAL_TIMEOUT_MS or 180000)
   --max-budget-usd <amount>        Per-trial cap passed to claude CLI (default: $EVAL_MAX_BUDGET_USD)
   --plan, --dry-run                Print model-free execution plan and exit 0 without invoking models
@@ -164,6 +165,9 @@ export function parseCliArgs(argv, env = process.env) {
       i += 1;
     } else if (arg === '--changed-since') {
       options.changedSince = next;
+      i += 1;
+    } else if (arg === '--ticket') {
+      options.ticket = next;
       i += 1;
     } else if (arg === '--scope') {
       options.scope = next;
@@ -309,11 +313,17 @@ function formatPlanText(plan) {
       `(scope target $${plan.budget.targetUsd.toFixed(2)}, ceiling $${plan.budget.ceilingUsd.toFixed(2)}, ` +
       `remaining scope $${plan.budget.remainingScopeUsd.toFixed(4)})`,
   );
-  lines.push(
-    `Monthly budget: spent $${plan.budget.monthlySpentUsd.toFixed(4)}, ` +
-      `remaining after run $${plan.budget.remainingMonthlyUsd.toFixed(4)} / $${plan.budget.monthlyCeilingUsd.toFixed(2)}` +
-      `${plan.budget.budgetVerifiable ? '' : ' [WARNING: prior unknown spend; budget not fully verifiable]'}`,
-  );
+  lines.push(`Model steps: ${plan.totals.freshSteps}. With one retry per fresh trial: $${plan.totals.withRetriesUsd.toFixed(5)} (estimate only).`);
+  lines.push(`Ledger: ${plan.budgetLedgerPath ?? 'offline fixture'} (${plan.budget.temporary ? plan.ticket : 'ordinary limits'})`);
+  if (plan.budget.temporary) lines.push('MEI-339 allowance since 19 Dec 2026 12:55 UTC. Earlier spending remains uncertain and excluded.');
+  lines.push(plan.budget.budgetVerifiable
+    ? `${plan.budget.temporary ? 'Stabilization allowance' : 'Monthly budget'}: spent $${plan.budget.monthlySpentUsd.toFixed(5)}, after run $${plan.budget.remainingMonthlyUsd.toFixed(5)} left of $${plan.budget.monthlyCeilingUsd}`
+    : `Monthly balance unknown (ceiling $${plan.budget.monthlyCeilingUsd}). ${plan.ledgerIssues.join('; ')}`);
+  if (plan.budget.monthlySpentUsd !== null) {
+    lines.push(`Recorded: $${plan.monthlyCosts.subscriptionEstimatedUsd} subscription estimate, $${plan.monthlyCosts.directApiUsd} direct, ${plan.monthlyCosts.unknownCount} unknown.`);
+  }
+  for (const file of plan.gaps) lines.push(`COVERAGE GAP: no dependent scenario for ${file}`);
+  if (plan.invalidated?.length) lines.push(`Prior inputs affected for ${plan.invalidated.length} scenarios, including deferred work. Only exact current matches count.`);
   if (!plan.budget.fits) {
     lines.push(`BUDGET BLOCK: ${plan.budget.reason}`);
   }
@@ -322,13 +332,19 @@ function formatPlanText(plan) {
     const reuse = item.cached
       ? `REUSE (commit ${item.cached.provenance.originalCommit.slice(0, 8)} @ ${item.cached.provenance.recordedAt})`
       : `FRESH × ${item.freshTrials} (~$${item.estimatedCostUsd.toFixed(4)})`;
+    if (item.unknownInputs.length) lines.push(`  Missing for ${item.scenarioId}: ${item.unknownInputs.join(', ')}`);
     const tier = item.tier ? ` {${item.tier}}` : '';
-    lines.push(`- ${item.scenarioId} [${item.risk}] ${item.model}${tier}: ${reuse} — ${item.reasons.join('; ')}`);
+    lines.push(`- ${item.scenarioId} [${item.risk}] ${item.model}${tier}: ${reuse} (${item.stepCount} step(s) per trial, ${item.reuseReason}) — ${item.reasons.join('; ')}`);
   }
   if (plan.deferred?.length > 0) {
     lines.push('', `Deferred to the regression run (--regressions): ${plan.deferred.length}`);
-    for (const entry of plan.deferred) lines.push(`- ${entry.scenarioId} — ${entry.reasons.join('; ')}`);
+    for (const entry of plan.deferred) {
+      lines.push(`- ${entry.scenarioId} — ${entry.reasons.join('; ')} (${entry.reused} reusable, $${entry.estimatedCostUsd.toFixed(5)} fresh)`);
+      if (entry.unknownInputs.length) lines.push(`  Missing: ${entry.unknownInputs.join(', ')}`);
+    }
+    lines.push(`Combined at this base: $${plan.combined.estimatedRunUsd.toFixed(5)} / $${plan.combined.ceilingUsd}. ${plan.combined.reason ?? 'Fits'}`);
   }
+  if (plan.nextCommand) lines.push(`Recheck: ${plan.nextCommand}`);
   return `${lines.join('\n')}\n`;
 }
 
@@ -342,6 +358,7 @@ export async function main(
   argv,
   {
     env = process.env,
+    signal,
     stdout = (chunk) => process.stdout.write(chunk),
     stderr = (chunk) => process.stderr.write(chunk),
     runnerFactory = defaultRunnerFactory,
@@ -364,6 +381,10 @@ export async function main(
   const selectionReasons = new Map();
   const tiers = new Map();
   let deferred = [];
+  let gaps = [];
+  let invalidated = [];
+  let combinedScope;
+  let baseRef;
   let pool = SCENARIOS;
   let inferredScope = options.comprehensive
     ? 'comprehensive'
@@ -386,7 +407,7 @@ export async function main(
       stderr(`${error.message}\n`);
       return 1;
     }
-    const baseRef = resolveMergeBase(repoRoot, options.changedSince);
+    baseRef = resolveMergeBase(repoRoot, options.changedSince);
     const scenarioFileChanged = changedFiles.some(isScenarioDefinitionFile);
     const baseScenarios = scenarioFileChanged ? await loadScenariosAt(repoRoot, baseRef) : undefined;
     const moduleIds = baseScenarios ? await scenarioModules(join(REPO_ROOT, 'eval'), SCENARIOS) : undefined;
@@ -398,17 +419,20 @@ export async function main(
       scenarioModules: moduleIds,
     });
     offlineTestsRequired = analysis.offlineTestsRequired;
+    gaps = analysis.gaps;
+    invalidated = analysis.invalidated;
+    combinedScope = analysis.scope;
     const runSet = options.regressions ? analysis.selected : analysis.selected.filter((entry) => entry.tier === 'build');
     deferred = options.regressions
       ? []
       : analysis.selected
           .filter((entry) => entry.tier !== 'build')
-          .map((entry) => ({ scenarioId: entry.scenario.id, reasons: entry.reasons }));
+          .map(entry => entry.scenario);
+    for (const entry of analysis.selected) selectionReasons.set(entry.scenario.id, entry.reasons);
     inferredScope = selectionScope(runSet, {
       executionSemanticsChanged: options.regressions && analysis.executionSemanticsChanged,
     });
     pool = runSet.map((entry) => {
-      selectionReasons.set(entry.scenario.id, entry.reasons);
       tiers.set(entry.scenario.id, entry.tier);
       return entry.scenario;
     });
@@ -424,38 +448,7 @@ export async function main(
     scenarios: options.scenarios,
   });
 
-  if (selected.length === 0) {
-    if (options.changedSince) {
-      const reason =
-        deferred.length > 0
-          ? `No build-tier scenarios changed since ${options.changedSince}; ${deferred.length} regression scenario(s) deferred (--regressions).`
-          : `No evaluated skills changed since ${options.changedSince}; skipping behavioral evals.`;
-      const skippedReport = {
-        skipped: true,
-        status: 'pass',
-        changedSince: options.changedSince,
-        offlineTestsRequired,
-        reason,
-        deferred,
-        total: 0,
-        passed: 0,
-        failed: 0,
-        inconclusive: 0,
-        incomplete: 0,
-        quotaLimited: 0,
-        reused: 0,
-        durationMs: 0,
-        totalCostUsd: 0,
-        results: [],
-      };
-      if (options.reportPath) writeReportFile(options.reportPath, skippedReport);
-      if (options.json) stdout(`${JSON.stringify(skippedReport, null, 2)}\n`);
-      else {
-        const listed = deferred.map((entry) => `- ${entry.scenarioId} — ${entry.reasons.join('; ')}\n`).join('');
-        stdout(`${reason}\n${listed}`);
-      }
-      return 0;
-    }
+  if (!selected.length && !options.changedSince) {
     stderr('No eval scenarios matched the given filters.\n');
     return 1;
   }
@@ -478,8 +471,11 @@ export async function main(
         : 'standard';
 
   const scope = options.scope || inferredScope;
-  const cacheDir = options.cacheDir || join(repoRoot, '.eval-cache/evidence');
-  const budgetLedgerPath = options.budgetLedgerPath || join(repoRoot, '.eval-cache/monthly-spend.json');
+  const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'],
+    { cwd: repoRoot, encoding: 'utf8' }).trim();
+  const budgetLedgerPath = resolve(options.budgetLedgerPath || join(common, 'eval/monthly-spend.json'));
+  const cacheDir = resolve(options.cacheDir || join(dirname(budgetLedgerPath), 'evidence'));
+  const live = runnerFactory === defaultRunnerFactory;
   const allowReuse =
     runnerFactory === defaultRunnerFactory &&
     ((mode === 'standard' && !options.fresh) || (mode === 'comprehensive' && options.reuseCache));
@@ -487,37 +483,45 @@ export async function main(
 
   let plan;
   try {
-    plan = buildExecutionPlan({
-      scenarios: selected,
-      selectionReasons,
-      mode,
-      scope,
-      runner: options.runner,
-      model: options.model,
-      diagnosticTrials: options.trials ?? 1,
-      cacheDir: allowReuse ? cacheDir : undefined,
-      budgetLedgerPath: runnerFactory === defaultRunnerFactory ? budgetLedgerPath : undefined,
-      allowReuse,
-      allowReuseInComprehensive: options.reuseCache,
-      repoRoot,
-      runnerMetaResolver: (entryRunner, entryModel) => ({
-        runner: entryRunner,
-        model: entryModel,
-        cliVersion:
-          entryRunner === 'codex'
-            ? resolveCliVersion('codex')
-            : entryRunner === 'claude'
-              ? resolveCliVersion('claude')
-              : 'command',
-        isolation: { mode: 'isolated-home', container: false },
-        runnerConfig: {
-          timeoutMs: options.timeoutMs,
-          maxBudgetUsd: entryRunner === 'claude' ? (options.maxBudgetUsd ?? null) : null,
-          sandbox: entryRunner === 'codex' ? 'danger-full-access' : null,
-          cmd: entryRunner === 'command' ? (options.cmd ?? null) : null,
-        },
-      }),
+    const settings = {
+      selectionReasons, mode, scope, ticket: options.ticket,
+      runner: options.runner, model: options.model, diagnosticTrials: options.trials ?? 1,
+      cacheDir: writeCacheDir, budgetLedgerPath,
+      allowReuse, allowReuseInComprehensive: options.reuseCache, repoRoot,
+      runnerMetaResolver: (runner, model) => live
+        ? defaultRunnerFactory({ ...options, runner, model }).meta
+        : { runner, model, cliVersion: 'offline', isolation: { mode: 'isolated-home' }, runnerConfig: {} },
+    };
+    plan = buildExecutionPlan({ ...settings, scenarios: selected });
+    const later = buildExecutionPlan({ ...settings, scenarios: filterScenarios(deferred, options) });
+    plan.deferred = [...new Set(later.items.map(i => i.scenarioId))].map(scenarioId => {
+      const items = later.items.filter(i => i.scenarioId === scenarioId);
+      return { scenarioId, tier: 'regression', reasons: items[0].reasons,
+        estimatedCostUsd: Number(items.reduce((sum, i) => sum + i.estimatedCostUsd, 0).toFixed(5)),
+        reused: items.filter(i => i.cached).length,
+        unknownInputs: [...new Set(items.flatMap(i => i.unknownInputs))],
+        entries: items.map(i => ({ model: i.model, freshTrials: i.freshTrials, stepCount: i.stepCount, reuseReason: i.reuseReason })),
+      };
     });
+    if (plan.deferred.length) {
+      plan.combined = checkBudgetFit({ scope: options.scope || combinedScope, ticket: options.ticket,
+        estimatedRunUsd: plan.totals.estimatedCostUsd + later.totals.estimatedCostUsd,
+        monthlySpentUsd: plan.budget.monthlySpentUsd, monthlyUnknownCount: plan.budget.budgetVerifiable ? 0 : 1 });
+    }
+    plan.gaps = gaps;
+    plan.invalidated = invalidated;
+    const settingsToKeep = {
+      '--changed-since': baseRef, '--budget-ledger': budgetLedgerPath, '--cache-dir': cacheDir,
+      '--runner': options.runner, '--model': options.model, '--timeout': options.timeoutMs,
+      '--max-budget-usd': options.maxBudgetUsd, '--concurrency': options.concurrency,
+    };
+    const omit = ['--report', '--json', '--plan', '--dry-run', ...Object.keys(settingsToKeep)];
+    const args = argv.filter((arg, i) => !omit.includes(arg) && argv[i - 1] !== '--report' && !Object.hasOwn(settingsToKeep, argv[i - 1]));
+    for (const [flag, value] of Object.entries(settingsToKeep)) {
+      if (value !== undefined) args.push(flag, String(value));
+    }
+    const quote = value => /^[a-zA-Z0-9_/.=-]+$/.test(value) ? value : "'" + value.replaceAll("'", "'\\''") + "'";
+    plan.nextCommand = 'npm run eval -- ' + [...args, '--plan'].map(quote).join(' ');
   } catch (error) {
     stderr(`${error.message}\n`);
     return 1;
@@ -526,7 +530,16 @@ export async function main(
   for (const item of plan.items) {
     if (tiers.has(item.scenarioId)) item.tier = tiers.get(item.scenarioId);
   }
-  plan.deferred = deferred;
+  if (!selected.length) {
+    const reason = gaps.length ? 'No checks selected. Missing coverage remains unverified.'
+      : plan.deferred.length ? `No build-tier scenarios changed since ${options.changedSince}; ${plan.deferred.length} regression scenario(s) deferred (--regressions).`
+      : `No evaluated skills changed since ${options.changedSince}; skipping behavioral evals.`;
+    const skipped = { skipped: true, status: 'skipped', changedSince: options.changedSince, offlineTestsRequired,
+      reason, deferred: plan.deferred, gaps, plan, total: 0, passed: 0, failed: 0, totalCostUsd: 0, results: [] };
+    if (options.reportPath) writeReportFile(options.reportPath, skipped);
+    stdout(options.json ? JSON.stringify(skipped, null, 2) + '\n' : reason + '\n' + formatPlanText(plan));
+    return 0;
+  }
 
   if (options.planOnly) {
     const payload = { dryRun: true, offlineTestsRequired, plan };
@@ -536,6 +549,10 @@ export async function main(
     return plan.budget.fits ? 0 : 1;
   }
 
+  if (live && options.ticket && (options.runner === 'command' || process.env.OPENAI_API_KEY || process.env.ANTHROPIC_API_KEY)) {
+    stderr('Stabilization allows subscription runs only. Remove API keys and custom commands.\n');
+    return 1;
+  }
   const runnersByKey = new Map();
   const runnerFor = ({ runner: entryRunner, model: entryModel }) => {
     const key = `${entryRunner}:${entryModel}`;
@@ -574,9 +591,10 @@ export async function main(
     repoRoot,
     keepTemp: options.keepTemp,
     cacheDir: writeCacheDir,
-    budgetLedgerPath: runnerFactory === defaultRunnerFactory ? budgetLedgerPath : undefined,
+    budgetLedgerPath,
     allowReuse,
     concurrency: options.concurrency,
+    signal,
     onResult: options.json
       ? undefined
       : (entry) => {
@@ -601,6 +619,9 @@ export async function main(
         `${report.failed} failed, ${report.inconclusive} inconclusive, ${report.incomplete} incomplete${quotaPart} ` +
         `(${secs}s, ${costLabel})\n`,
     );
+    stdout(`Remaining estimate $${report.remainingUsd.toFixed(5)}. Recheck: ${report.nextCommand}\n`);
+    for (const gap of report.gaps) stdout(`COVERAGE GAP: ${gap}\n`);
+    if (report.budgetStopReason) stdout(`Budget stop: ${report.budgetStopReason}\n`);
     if (report.warnings?.length > 0) {
       for (const warning of report.warnings) {
         stdout(`Warning: ${warning}\n`);
@@ -624,8 +645,10 @@ export async function main(
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  main(process.argv.slice(2)).then(
-    (code) => process.exit(code),
+  const controller = new AbortController();
+  process.once('SIGINT', () => controller.abort());
+  main(process.argv.slice(2), { signal: controller.signal }).then(
+    (code) => { process.exitCode = code; },
     (error) => {
       console.error(error instanceof Error ? error.message : String(error));
       process.exit(1);

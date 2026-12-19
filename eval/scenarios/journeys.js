@@ -88,6 +88,7 @@ export const JOURNEY_SCENARIOS = [
     suite: 'mandatory',
     risk: 'high',
     kind: 'journey',
+    stepCount: 3,
     category: 'journey',
     smoke: false,
     dependencies: [
@@ -259,6 +260,7 @@ export const JOURNEY_SCENARIOS = [
     suite: 'mandatory',
     risk: 'high',
     kind: 'journey',
+    stepCount: 3,
     category: 'journey',
     smoke: false,
     dependencies: [
@@ -434,6 +436,7 @@ export const JOURNEY_SCENARIOS = [
     suite: 'mandatory',
     risk: 'critical',
     kind: 'journey',
+    stepCount: 13,
     category: 'journey',
     smoke: false,
     upstreamDependencies: ['mattpocock/skills'],
@@ -1126,6 +1129,7 @@ export const JOURNEY_SCENARIOS = [
     suite: 'mandatory',
     risk: 'high',
     kind: 'journey',
+    stepCount: 3,
     category: 'journey',
     smoke: false,
     timeoutMs: 1_200_000,

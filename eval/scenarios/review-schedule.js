@@ -112,6 +112,7 @@ export const REVIEW_SCHEDULE_SCENARIOS = [
     suite: 'mandatory',
     risk: 'high',
     kind: 'journey',
+    stepCount: 6,
     category: 'journey',
     smoke: false,
     dependencies: [

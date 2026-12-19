@@ -339,6 +339,7 @@ export const BUILD_ACROSS_REPOS_SCENARIOS = [
     skills: ['build-issue', 'check-change'],
     risk: 'high',
     kind: 'journey',
+    stepCount: 4,
     category: 'journey',
     upstreamDependencies: ['mattpocock/skills'],
     dependencies: ['src/skills/sdlc/atomic/build-issue', 'src/skills/sdlc/atomic/check-change', 'src/skills/sdlc/atomic/verify-behavior'],

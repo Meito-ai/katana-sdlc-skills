@@ -118,37 +118,44 @@ describe('eval cache: content fingerprinting and evidence reuse', () => {
     t.after(() => rmSync(cacheDir, { recursive: true, force: true }));
 
     const fp = 'a'.repeat(64);
-    writeCachedEvidence({
-      cacheDir,
-      record: {
-        fingerprint: fp,
-        scenarioId: 'triage-request/answer-inline',
-        status: 'pass',
-        originalCommit: 'edc530c1234567890abcdef1234567890abcdef1',
-        recordedAt: '2026-12-13T10:00:00.000Z',
-        runner: 'codex',
-        model: 'gpt-6.1-terra',
-        resolvedModel: 'gpt-6.1-terra',
-        cliVersion: 'codex-cli 0.177.1',
-        trials: [
-          { trial: 1, status: 'pass', durationMs: 1200, costUsd: 0.01 },
-          { trial: 2, status: 'pass', durationMs: 1300, costUsd: 0.01 },
-          { trial: 3, status: 'pass', durationMs: 1100, costUsd: 0.01 },
-        ],
-      },
-    });
-
-    const hit = lookupCachedEvidence({ cacheDir, fingerprint: fp, requiredTrials: 3, allowReuse: true });
+    const expected = {
+      scenarioId: 'triage-request/answer-inline', runner: 'codex', model: 'gpt-6.1-terra',
+      cliVersion: 'codex-cli 0.177.1', isolation: { mode: 'isolated-home' },
+      runnerConfig: { timeoutMs: 1 }, riskPolicy: { risk: 'high', trials: 3, mode: 'standard' },
+    };
+    const record = {
+      ...expected, fingerprint: fp, status: 'pass', resolvedModel: expected.model,
+      originalCommit: 'edc530c1234567890abcdef1234567890abcdef1', recordedAt: '2026-12-13T10:00:00.000Z',
+      trials: [1, 2, 3].map(trial => ({
+        trial, status: 'pass', attempts: [{
+          attempt: 1, status: 'pass', resolvedModel: expected.model, traceCount: 0, externalOpsCount: 0,
+          observation: { steps: [{ skill: 'triage-request', reply: 'done', resolvedModel: expected.model }], trace: [], externalOps: [] },
+        }],
+      })),
+    };
+    const lookup = (changes = {}) => {
+      writeCachedEvidence({ cacheDir, record: { ...record, ...changes } });
+      return lookupCachedEvidence({ cacheDir, fingerprint: fp, requiredTrials: 3, expected });
+    };
+    for (const changes of [{ originalCommit: 'unknown' }, { recordedAt: 'invalid' }, { scenarioId: 'other' },
+      { runnerConfig: {} }, { model: 'other' }, { cliVersion: 'other' }, { riskPolicy: {} }, { isolation: {} },
+      { trials: Array(3).fill(record.trials[0]) }]) assert.equal(lookup(changes), null);
+    for (const changes of [{ status: 'fail' }, { observation: {} }, { externalOpsCount: 1 }, { resolvedModel: 'other' }]) {
+      const trials = structuredClone(record.trials);
+      Object.assign(trials[1].attempts[0], changes);
+      assert.equal(lookup({ trials }), null);
+    }
+    const hit = lookup();
     assert.ok(hit);
     assert.equal(hit.reused, true);
     assert.equal(hit.originalCommit, 'edc530c1234567890abcdef1234567890abcdef1');
     assert.equal(hit.trials.length, 3);
 
     // Not enough passing trials invalidates reuse
-    assert.equal(lookupCachedEvidence({ cacheDir, fingerprint: fp, requiredTrials: 4, allowReuse: true }), null);
+    assert.equal(lookupCachedEvidence({ cacheDir, fingerprint: fp, requiredTrials: 4, expected, allowReuse: true }), null);
 
     // allowReuse=false (fresh / reliability / comprehensive / diagnostic) never reuses
-    assert.equal(lookupCachedEvidence({ cacheDir, fingerprint: fp, requiredTrials: 3, allowReuse: false }), null);
+    assert.equal(lookupCachedEvidence({ cacheDir, fingerprint: fp, requiredTrials: 3, expected, allowReuse: false }), null);
 
     // Failing or incomplete records are never reused
     const failFp = 'b'.repeat(64);
@@ -168,4 +175,43 @@ describe('eval cache: content fingerprinting and evidence reuse', () => {
     });
     assert.equal(lookupCachedEvidence({ cacheDir, fingerprint: failFp, requiredTrials: 1, allowReuse: true }), null);
   });
+});
+
+test('only relevant module, transitive helper, deployed flow, fixture and upstream changes expire proof', t => {
+  const repoRoot = createMiniRepo(t);
+  const save = (path, text) => writeFileSync(join(repoRoot, path), text);
+  const flow = 'src/skills/sdlc/flows/implement-issue';
+  mkdirSync(join(repoRoot, flow), { recursive: true });
+  save(flow + '/SKILL.md', 'first');
+  save('eval/helper.js', "export { grade } from './nested.js';");
+  save('eval/nested.js', 'export const grade = 1;');
+  save('fixture', 'fixture');
+  const lock = (pin, other) => save('apm.lock.yaml', `dependencies:
+- repo_url: team/dep
+  resolved_commit: ${pin}
+- repo_url: team/other
+  resolved_commit: ${other}
+`);
+  lock('a', 1);
+  const fingerprint = () => computeScenarioFingerprint({
+    scenario: { id: 'test', skill: 'triage-request', skills: ['implement-issue'],
+      dependencies: ['eval/helper.js'], fixtures: ['fixture'], upstreamDependencies: ['team/dep'] },
+    repoRoot, runner: 'claude', model: 'claude-sonnet-5-5', cliVersion: '1',
+    isolation: { mode: 'isolated-home' }, riskPolicy: { trials: 1 }, harnessFiles: ['eval/runner.js'],
+  }).fingerprint;
+  const before = fingerprint();
+  assert.ok(before);
+  lock('a', 2);
+  save('README.md', 'unrelated');
+  assert.equal(fingerprint(), before);
+  for (const file of [flow + '/SKILL.md', 'eval/nested.js', 'fixture']) {
+    const previous = fingerprint();
+    save(file, 'changed');
+    assert.notEqual(fingerprint(), previous, file);
+  }
+  const previous = fingerprint();
+  lock('b', 2);
+  assert.notEqual(fingerprint(), previous);
+  save('apm.lock.yaml', 'dependencies:\n');
+  assert.equal(fingerprint(), null);
 });

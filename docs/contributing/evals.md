@@ -30,7 +30,7 @@ Testing splits into two seams:
   - Significant change: $1.00 target / $2.50 ceiling
   - Calibration pilot (`--pilot`): $2.50 target / $5.00 ceiling
   - Comprehensive evaluation (`--comprehensive`): $8.00 target / $15.00 ceiling
-  - Monthly total (`.eval-cache/monthly-spend.json`, gitignored): $15.00 target / $25.00 ceiling
+  - Monthly total (shared UTC ledger): $15.00 target / $25.00 ceiling
   - Pre-run (`--plan` / `--dry-run`) and live ceiling checks stop with `incomplete` and list all
     outstanding cases rather than silently dropping trials. Unknown costs stay `null` (never `$0`) and
     flag the budget as unverifiable.
@@ -71,6 +71,115 @@ Testing splits into two seams:
   - `--runner <policy|codex|claude|command>` / `EVAL_RUNNER`, `--model <pinned>` / `EVAL_MODEL`,
     `--cmd <shell>` / `EVAL_CMD`, `--concurrency <1..8>`, `--timeout <ms>` / `EVAL_TIMEOUT_MS`,
     `--fresh`, `--cache-dir`, `--budget-ledger`, `--report <path>`, `--keep-temp`.
+
+### Preview, reconcile and resume
+
+Run both previews before choosing an edit. Substitute your ticket and the reviewed base for
+the change. MEI-339 keeps the same original epic base through stabilization.
+
+```bash
+npm run eval -- --changed-since origin/main --ticket MEI-347 --plan
+npm run eval -- --changed-since 81bd7c9d080e98c890b5b322d065cf95e70c8870 --regressions --ticket MEI-347 --plan
+```
+
+The second plan includes overlapping build work. Never add the two prices. Check each run and the
+whole month, including the remaining verification and possible retries. A forecast is an estimate.
+One call can cost more than expected. The runner checks again before starting more work. Leave
+unaffordable work open, even when the immediate plan fits. Do not split a run to reset a ceiling.
+See the [December comparison and outstanding cases](../research/mei-347-evidence.md).
+
+- The ordinary limits above apply by default. A one-time MEI-339 authorization replaces the
+  earlier December $35/$75 limits for the remaining stabilization work. Only `--ticket MEI-347`,
+  `MEI-342`, `MEI-330` or `MEI-348` can use it, from **19 December 2026 at 12:55 UTC** until
+  **1 January 2027 at 00:00 UTC**. The subscription-only allowance is **$100 shared across all
+  remaining work, $50 maximum per run**. No direct API charges. The shared December ledger
+  contains one fixed zero-cost `MEI-339-stabilization` marker. Preserve it and all earlier records.
+  Earlier consumption remains uncertain. The allowance counts all spending since this marker,
+  including other worktrees, failures and retries. Missing markers, unresolved pending charges,
+  conflicting records and unknown new costs block spending. Never create another starting point.
+  Outside this exception the entire UTC month still counts.
+- Every linked worktree defaults to `eval/monthly-spend.json` and `eval/evidence/` under
+  `git rev-parse --git-common-dir`. Across clones set the same absolute `EVAL_BUDGET_LEDGER`
+  (or `--budget-ledger`) and `EVAL_CACHE_DIR` (or `--cache-dir`) outside disposable checkouts.
+  Check the path in the preview. Use private, trusted local storage. Records contain model replies and
+  operation traces. A content digest detects accidental changes. Anyone able to replace both data and
+  digest can forge a result. Never import evidence from a PR or a model workspace.
+- A missing file or UTC month blocks spending. Compare **original** ledgers against retained run
+  reports, including failed and interrupted attempts. Match run identities, timestamps, revisions
+  and billing breakdowns. Never add overlapping PR totals. Preserve originals. To compare and then
+  import reviewed files, use the existing policy module from the repo root.
+
+```bash
+# Set EVAL_BUDGET_LEDGER to the shared destination first.
+node --input-type=module - /absolute/first.json /absolute/second.json <<'JS'
+import { readMonthlyLedger, reconcileMonthlyLedger } from './eval/policy.js';
+const sources = process.argv.slice(2);
+const history = readMonthlyLedger(sources);
+console.log(history);
+// After matching the entries to retained reports, run again with this line enabled.
+// reconcileMonthlyLedger(process.env.EVAL_BUDGET_LEDGER, sources);
+JS
+```
+
+  Import counts identical month and run IDs once, includes existing destination entries, and rejects
+  conflicting amounts or mismatched totals. Unknown charges still block spending. Only for a confirmed
+  unused month, initialize it by explicitly passing an empty source array to `reconcileMonthlyLedger`.
+  A fresh checkout alone never establishes that fact.
+
+- Remove `--plan` only after reconciliation and approval within budget. Use `--report` with a new path
+  to keep each run. One invocation holds the ledger lock. The configured workers still run within it.
+  Each attempt records a pending charge before calling the provider, then settles it before saving a
+  pass. Each saved attempt points to its ledger charge. A missing or conflicting current-month
+  charge blocks the balance even under `--fresh`. A failed trial immediately revokes an older pass.
+  A crash can leave a pending charge. Verify that no invocation is active before removing an
+  abandoned empty `.lock` directory. Reconcile the specific attempt from provider records or leave
+  its cost unknown. Never delete the ledger to recover.
+- Recheck with the printed command on the same reviewed revision and base. Inspect `--json` for
+  `previousAttempts`, gaps, input errors, deferred entries and matching evidence. A partial trial set
+  needs the full set again. The printed command pins the merge base and shared paths. A UTC month
+  change stops new calls until the next month is reconciled. A confirmed free refusal costs zero.
+  If quota or provider usage is unknown, reconcile before another call. Reuse saves future work only. It never refunds past attempts.
+- A coverage gap means the change has no dependent check. A regression entry has a check that will
+  run later. Selection indicates a dependency, never proof of the specific decision. Only a complete
+  graded result can count. For example, editing `implement-issue/SKILL.md` affects the build-to-PR
+  journey even though its first step uses `build-issue`. Editing an unrelated README preserves the
+  same matching proof.
+
+### Recover a settled subscription timeout
+
+When a provider record identifies the exact missing call, use `resolveTimeoutSpend` from
+`eval/policy.js` against the shared ledger. Match the original charge ID and timestamp, including
+the UTC month. Supply only the **additional** amount for the timed-out call, in USD to at most
+five decimal places. Supply zero only for a verified free call. The person reconciling the charge
+checks the provider evidence and records its reference. An estimate or a missing receipt cannot
+resolve the charge.
+
+```js
+// Illustrative values for a synthetic ledger only.
+import { resolveTimeoutSpend } from './eval/policy.js';
+resolveTimeoutSpend('/path/to/synthetic-ledger.json', {
+  runId: 'fixture/3/2/1', timestamp: '2026-12-20T01:02:03.000Z',
+  additionalSubscriptionUsd: 0.07, evidence: 'provider statement row 18',
+});
+```
+
+The operation holds the writer lock and updates one settled charge once. The nested attempt
+retains its original costs, failure and provenance. The entry records the correction separately
+and includes it in the totals. For example, $0.24 already known plus $0.07 verified becomes
+$0.31. Ordinary imports and writes still reject conflicting copies. Replan against the corrected
+ledger. The timeout stays unverified as a behavioral result and any other unknown still blocks spending.
+
+### Declaring inputs
+
+Keep the primary skill in `skill`, additional deployed skills in `skills`, and the exact number of
+journey calls in `stepCount`. Workspace setup checks actual steps against those declarations. Declare
+fixtures, private grading files and non-imported inputs in `fixtures` and `dependencies`. List relevant
+APM repositories in `upstreamDependencies`. Pin changes expire proof even when a fixture uses a local
+stub. The harness follows static relative imports with a `from` clause transitively and conservatively
+includes helper bindings used by the same module. For example, an imported WSJF script change
+can defer unrelated-looking core scenarios because their definitions share a module. Declare dynamic imports and runtime file reads
+explicitly. Scenario-list imports are for registration. Only skill directories and fixture setup
+outputs enter the workspace. The grader runs outside it.
 
 ### Pre-PR verification gate and PR evidence
 

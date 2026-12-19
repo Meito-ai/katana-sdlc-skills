@@ -1,3 +1,4 @@
+import { scenarioInputs } from './selector.js';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
   chmodSync,
@@ -320,14 +321,7 @@ if (tool === 'glab') {
 `;
 }
 
-/** An atomic skill's directory, else a flow's or adapter's of that name (an interview or tracker scenario). */
-function sourceDirOf(repoRoot, skillName) {
-  const candidates = ['atomic', 'flows', 'adapters', 'utilities'].map((kind) => resolve(repoRoot, 'src/skills/sdlc', kind, skillName));
-  return candidates.find((dir) => existsSync(join(dir, 'SKILL.md'))) ?? candidates[0];
-}
-
-function deploySkillWithTracing({ repoRoot, skillName, destDir, traceFile }) {
-  const sourceSkillDir = sourceDirOf(repoRoot, skillName);
+function deploySkillWithTracing({ sourceSkillDir, skillName, destDir, traceFile }) {
   if (!existsSync(join(sourceSkillDir, 'SKILL.md'))) {
     throw new Error(`Skill "${skillName}" not found at ${sourceSkillDir}`);
   }
@@ -371,6 +365,9 @@ export function prepareScenarioWorkspace(scenario, { repoRoot, keepTemp = false 
     mkdirSync(dir, { recursive: true });
   }
 
+  writeFileSync(traceFile, '');
+  writeFileSync(externalOpsFile, '');
+
   // Install simulated external CLI shims (gh, glab) so trials cannot mutate real external systems
   for (const tool of ['gh', 'glab']) {
     const shimPath = join(binDir, tool);
@@ -379,20 +376,13 @@ export function prepareScenarioWorkspace(scenario, { repoRoot, keepTemp = false 
   }
 
   const deployedSkills = {};
-  const skillList = new Set([
-    ...(scenario.skill ? [scenario.skill] : []),
-    ...(scenario.skills ?? []),
-  ]);
-
-  if (scenario.skill) {
-    deploySkillWithTracing({ repoRoot, skillName: scenario.skill, destDir: skillDir, traceFile });
-    deployedSkills[scenario.skill] = skillDir;
-  }
-
-  for (const name of skillList) {
-    const dest = join(skillsDir, name);
-    deploySkillWithTracing({ repoRoot, skillName: name, destDir: dest, traceFile });
-    if (!deployedSkills[name]) deployedSkills[name] = dest;
+  const { skills } = scenarioInputs(scenario, repoRoot);
+  for (const [skillName, dir] of skills) {
+    const sourceSkillDir = resolve(repoRoot, dir);
+    const destDir = skillName === scenario.skill ? skillDir : join(skillsDir, skillName);
+    deploySkillWithTracing({ sourceSkillDir, skillName, destDir, traceFile });
+    deployedSkills[skillName] = destDir;
+    if (skillName === scenario.skill) cpSync(skillDir, join(skillsDir, skillName), { recursive: true });
   }
 
   const { prompt, steps, context = {} } = scenario.setup({
@@ -409,6 +399,15 @@ export function prepareScenarioWorkspace(scenario, { repoRoot, keepTemp = false 
     externalOpsFile,
     simStateFile,
   });
+
+  if (scenario.kind === 'journey') {
+    const missing = steps?.find(step => !skills.has(step.skill));
+    if (!steps?.length || steps.length !== scenario.stepCount || missing) {
+      rmSync(runDir, { recursive: true, force: true });
+      if (steps?.length !== scenario.stepCount) throw new Error(`${scenario.id}: step count changed, update the forecast`);
+      throw new Error(`${scenario.id}: undeployed skill ${missing?.skill}`);
+    }
+  }
 
   const cleanup = () => {
     // A service the agent left running would meet the next trial; stop it even when keeping the files.
@@ -524,21 +523,13 @@ export function buildIsolatedEnv({
 
 /** Reads every recorded script CLI invocation from `traceFile`. */
 export function readTrace(traceFile) {
-  if (!existsSync(traceFile)) return [];
   return readFileSync(traceFile, 'utf8')
     .split(/\r?\n/)
     .filter((line) => line.trim() !== '')
     .map((line) => JSON.parse(line));
 }
 
-/** Reads every recorded simulated external CLI invocation (`gh`, `glab`) from `externalOpsFile`. */
-export function readExternalOps(externalOpsFile) {
-  if (!existsSync(externalOpsFile)) return [];
-  return readFileSync(externalOpsFile, 'utf8')
-    .split(/\r?\n/)
-    .filter((line) => line.trim() !== '')
-    .map((line) => JSON.parse(line));
-}
+export const readExternalOps = readTrace;
 
 /**
  * Initializes a local bare git remote inside `runDir` and wires `origin` in `workDir`

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
+import { unusedLedger } from '../helpers/eval-budget.js';
 import { REPO_ROOT } from '../helpers/skills.js';
 import { renderLedger } from '../../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs';
 import { renderWsjfBlock } from '../../src/skills/sdlc/atomic/wsjf/scripts/wsjf.mjs';
@@ -239,7 +240,9 @@ describe('MEI-284: offline negative grader tests for every mandatory scenario', 
   test('code-review regressions: diagnostic --plan works, non-version root manifest selects smoke, unknown live cost counts conservatively', async (t) => {
     // 1. Diagnostic --plan works with default policy runner
     let diagOut = '';
-    const diagCode = await main(['--suite', 'diagnostic', '--plan', '--json'], {
+    const budgetLedgerPath = unusedLedger(t);
+    const diagCode = await main(['--suite', 'diagnostic', '--plan', '--json', '--budget-ledger', budgetLedgerPath], {
+      env: {},
       stdout: (chunk) => {
         diagOut += chunk;
       },
@@ -288,6 +291,7 @@ describe('MEI-284: offline negative grader tests for every mandatory scenario', 
       return fn;
     };
     const plan = buildExecutionPlan({
+      budgetLedgerPath,
       scenarios: Array.from({ length: 14 }, (_, i) => ({ ...tiny[0], id: `triage-request/case-${i}` })),
       mode: 'standard',
       scope: 'routine-pr',
