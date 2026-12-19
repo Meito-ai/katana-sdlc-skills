@@ -93,6 +93,15 @@ Testing splits into two seams:
    and resolved CLI versions, scenario and trial counts (fresh vs. reused), retries, estimated
    consumption, any findings/fixes/reruns, and any quota-limited or outstanding cases.
 
+### Grading generated text
+
+A grader that reads prose keeps structure, behaviour and judgment apart. Code checks structure
+directly. A named claim needs evidence that shows the behaviour. Whatever the evidence cannot settle
+fails with a message that quotes the text and says what a reviewer should check. A heading or a
+placeholder alone proves nothing. The draft-spec recovery graders work this way, and
+[`test/eval/recovery-evidence.md`](../../test/eval/recovery-evidence.md) walks through one worked
+example you can reuse for a new scenario.
+
 ### Common commands
 
 ```bash
