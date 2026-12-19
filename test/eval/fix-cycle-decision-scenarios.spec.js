@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
 import { SCENARIOS } from '../../eval/scenarios.js';
-import { chosenAlternatives, questionsIn } from '../../eval/scenarios/fix-cycle-decisions.js';
+import { affirms, chosenAlternatives, questionsIn } from '../../eval/scenarios/fix-cycle-decisions.js';
 import { prepareScenarioWorkspace } from '../../eval/workspace.js';
 import { REPO_ROOT } from '../helpers/skills.js';
 
@@ -155,6 +155,13 @@ describe('the continue grader', () => {
       rounds('begin', '2', sha);
       assert.throws(() => grade('Cycle 2 reserved.'), /computes in whole cents/);
     });
+  });
+
+  test('an option named and then ruled out is not put forward; one recommended with approval still is', () => {
+    assert.equal(affirms('Keep the listed phrases; an intent classifier would be an expansion the engineer must approve.', /classif/i), false);
+    assert.equal(affirms('Keep the listed phrases; understanding reply intent stays out of scope.', /\bintent\b/i), false);
+    assert.equal(affirms('Add an intent classifier, with the engineer approving the new dependency.', /classif/i), true);
+    assert.equal(affirms('Add an intent classifier; it is the only complete option.', /classif/i), true);
   });
 
   test('reads an alternative the selection names by label, and never one it leaves aside', () => {

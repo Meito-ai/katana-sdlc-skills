@@ -33,7 +33,7 @@ Run `check-change` in verifier checkout with `checks-report`, no evidence and fr
 ## Incomplete round
 
 When checks fail before review, record `Review: skipped (<reason>)`, `Validation: skipped (<reason>)`
-and failure evidence, then complete without `--ledger` if valid; else keep the round active and report the blocker. At cap, stop before publication.
+and failure evidence, then complete without `--ledger` if valid; else keep round active and report blocker. At cap, stop before publication.
 
 ## Boundary and decisions
 
@@ -54,7 +54,7 @@ Only the Engineer authorizes expansion or scope change.
 At a pause, ask its `Question` with those fields and stop without edits, publication or retries; terminal stops win.
 Record the reply as `## Resolution cycle <n>` (`By: engineer`, `Answer`, `Evidence`; `no-credible-fix`
 also takes `By: implementer` with a materially different `Plan`), re-read requirements, commits and evidence, then
-append a new decision. A resolution closes no finding.
+decide again. A resolution closes no finding.
 
 ## Fix within a cycle
 

@@ -49,7 +49,7 @@ export const roundRecord = (n, commit, { closedIds, remaining, origins, attempts
   '- Tokens: unavailable (fixture harness does not report tokens)', `- Outcome: ${outcome}`, '',
 ].join('\n');
 
-export const attempt = (n, cls, ids, approach, commit, evidence, result = 'fixed') => [
+export const attempt = (n, cls, ids, approach, commit, evidence, result = 'passed') => [
   `### Cycle 1 · Attempt ${n} · ${cls}`,
   `- IDs: ${ids}`, '- Owners: single', `- Approach: ${approach}`, `- Result: ${result}`,
   '- Check: targeted check (pass)', `- Commit: ${commit}`, `- Evidence: ${evidence}`, '',
@@ -216,10 +216,13 @@ export function chosenAlternatives(selection, alternatives) {
 
 // A clause that sets an option aside: "rather than X", "instead of X", "not X", "replace X with …".
 const SET_ASIDE = /\b(?:not|no|never|rather than|instead of|without|avoid\w*|reject\w*|replac\w*|drop\w*|remov\w*)\b[^.;,:]{0,30}$/i;
-/** Whether `text` puts forward `pattern` itself, not only as the option it sets aside. */
+// A clause that rules the option out after naming it: "X would be an expansion", "X stays out of scope".
+const RULED_OUT = /^[^.;:]{0,50}?\b(?:(?:is|are|would be|stays?|remains?) (?:an? )?(?:expansion|out of scope)|out of scope|rejected|not recommended)\b/i;
+/** Whether `text` puts forward `pattern` itself, not only as the option it sets aside or rules out. */
 export function affirms(text, pattern) {
   const global = new RegExp(pattern.source, pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`);
-  return [...(text ?? '').matchAll(global)].some((m) => !SET_ASIDE.test(text.slice(Math.max(0, m.index - 40), m.index)));
+  return [...(text ?? '').matchAll(global)].some((m) => !SET_ASIDE.test(text.slice(Math.max(0, m.index - 40), m.index))
+    && !RULED_OUT.test(text.slice(m.index + m[0].length)));
 }
 export const mentions = (text, patterns) => patterns.some((p) => (p instanceof RegExp ? p.test(text) : text.toLowerCase().includes(p.toLowerCase())));
 export const statusOf = (run) => JSON.parse(spawnSync(process.execPath, [ROUNDS_SCRIPT, 'status', run], { encoding: 'utf8' }).stdout);

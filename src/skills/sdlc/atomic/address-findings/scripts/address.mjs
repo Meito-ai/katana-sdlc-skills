@@ -180,6 +180,9 @@ export function addressLedger(markdown, updates, settled = [], repo = null, only
     if (block && !mine.includes(block)) throw new Error(`${id}: settled for ${block.fields.get('Repo')}, not ${repo}`);
   }
   const given = new Set();
+  for (const id of only ?? []) {
+    if (!mine.some((block) => block.id === id && block.fields.get('Verdict') === 'open')) throw new Error(`${id}: --only names no open finding`);
+  }
 
   for (const update of updates) {
     const block = byId.get(update.id);

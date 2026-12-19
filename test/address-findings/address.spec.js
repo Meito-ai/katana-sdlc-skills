@@ -100,6 +100,8 @@ describe('address-findings ledger script', () => {
     assert.equal(out.find((f) => f.id === 'F1').verdict, 'open', 'only review closes it');
     assert.throws(() => addressLedger(LEDGER, [], [], null, ['F1']), /F1: is open and was given no outcome/);
     assert.throws(() => addressLedger(LEDGER, [...answered, UPDATES[1]], [], null, ['F1']), /F2: is not one of --only F1/);
+    assert.throws(() => addressLedger(LEDGER, answered, [], null, ['F1', 'F9']), /F9: --only names no open finding/);
+    assert.throws(() => addressLedger(LEDGER, answered, [], null, ['F1', 'F3']), /F3: --only names no open finding/);
   });
 
   test('AC3: the check names a changed verdict', () => {

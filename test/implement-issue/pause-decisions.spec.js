@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, test } from 'node:test';
 
 import { renderLedger } from '../../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs';
+import { allowCycle } from '../helpers/decisions.js';
 import { SKILLS_ROOT, sectionOf } from '../helpers/skills.js';
 
 // Before a fix cycle reserves its number, the run records what the checks must demonstrate and
@@ -108,12 +109,12 @@ describe('a fix cycle starts only from a justified, current decision', () => {
   });
 });
 
-const pauseDecision = (cycle, pins, kind = 'scope') => [
+const pauseDecision = (cycle, pins, kind = 'scope', ids = 'F7') => [
   `## Decision cycle ${cycle}`,
   `- Pins: ${pins}`,
   '- Status: pause',
   `- Kind: ${kind}`,
-  '- IDs: F7',
+  `- IDs: ${ids}`,
   '- Obligations: F7 -> AC1 asks for the supplied drafts; F7 asks for any English paraphrase',
   '- Evidence: review-change-1.md F7; blockers 9 -> 12 -> 21, all in the eval grader',
   '- Attempts: cycle 1 attempts 1-3 widened the grader vocabulary',
@@ -259,6 +260,8 @@ const finding = (id, severity = 'Important', verdict = 'open') => ({
   id, axis: 'Correctness', severity, decisionNeeded: false, location: 'src/writer.mjs:4', summary: `${id} summary`,
   evidence: `${id} evidence`, status: 'none', reason: '', verdict, round: 1,
 });
+/** A finding as the clarifying re-review carries it: answered, then closed or kept open. */
+const answered = (id, verdict = 'open') => ({ ...finding(id, 'Important', verdict), status: 'answered', reason: 'names no obligation or consequence' });
 
 describe('a decision covers every open blocker on current evidence', () => {
   const reviewed = (t, findings) => {
@@ -303,30 +306,55 @@ describe('a decision covers every open blocker on current evidence', () => {
     assert.equal(status.invalid[0].cycle, 1);
 
     // Review keeps F7 open with its obligation: it now counts as a blocker like any other.
-    writeFileSync(join(run, 'review-change-0-clarified.md'), renderLedger([finding('F2'), finding('F7')]));
+    writeFileSync(join(run, 'review-change-0-clarified.md'), renderLedger([finding('F2'), answered('F7')]));
     history(...decide(1, { Status: 'continue', IDs: 'F2', Obligations: 'F2 -> AC2', Evidence: 'review-change-0-clarified.md; verification-0.md', Correction: 'keep multiline evidence' }));
     assert.match(call('begin', '1', sha0).stderr, /omits open blockers F7/);
     history(...decide(1, { Status: 'clarify', Clarify: 'F7 -> still no obligation', Evidence: 'review-change-0-clarified.md; verification-0.md' }));
     assert.match(call('begin', '1', sha0).stderr, /F7 already went back to review in cycle 1/);
 
     // Review closes F7 instead: the decision covers what is left and reserves the cycle.
-    writeFileSync(join(run, 'review-change-0-clarified.md'), renderLedger([finding('F2'), finding('F7', 'Important', 'closed')]));
+    writeFileSync(join(run, 'review-change-0-clarified.md'), renderLedger([finding('F2'), answered('F7', 'closed')]));
     history(...decide(1, { Status: 'continue', IDs: 'F2', Obligations: 'F2 -> AC2', Evidence: 'review-change-0-clarified.md; verification-0.md', Correction: 'keep multiline evidence' }));
     const begun = call('begin', '1', sha0);
     assert.equal(begun.status, 0, begun.stderr);
   });
 
-  test('an expansion a fix worker reports holds its findings until the engineer answers', (t) => {
-    const { call, history } = reviewed(t, [finding('F2')]);
-    history('## Attempts', '', '### Cycle 0 · Attempt 1 · reply wording', '- IDs: F2', '- Owners: single',
-      '- Approach: none: the only fix found classifies free-form replies', '- Result: expansion', '- Check: none', '- Commit: none',
-      '- Evidence: AC1 lists four phrases; F2 cites a fifth wording');
-    const decision = decide(1, { Status: 'continue', IDs: 'F2', Obligations: 'F2 -> AC1', Evidence: 'review-change-0.md; verification-0.md', Correction: 'match the listed phrases only' });
-    history(...decision);
-    assert.match(call('begin', '1', sha0).stderr, /F2 needs work beyond approved scope/);
-    history(...pauseDecision(1, sha0, 'expansion'), '', '## Resolution cycle 1', '- By: engineer', '- Answer: the listed phrases only', '- Evidence: session reply');
-    history(...decision);
+  test('a clarifying re-review that raises a new blocker becomes the current ledger, and the stale one no longer serves', (t) => {
+    const { run, call, history } = reviewed(t, [finding('F2'), finding('F7')]);
+    history(...decide(1, { Status: 'clarify', Clarify: 'F7 -> names no obligation', Evidence: 'review-change-0.md; verification-0.md' }));
+    writeFileSync(join(run, 'review-change-0-clarified.md'), renderLedger([finding('F2'), answered('F7', 'closed'), finding('F9')]));
+
+    history(...decide(1, { Status: 'continue', IDs: 'F2, F7', Obligations: 'F2 -> AC2; F7 -> AC1', Evidence: 'review-change-0.md; verification-0.md', Correction: 'keep multiline evidence' }));
+    assert.match(call('begin', '1', sha0).stderr, /cites review-change-0\.md, not the clarifying re-review \(F7 not answered\)/);
+    history(...decide(1, { Status: 'continue', IDs: 'F2', Obligations: 'F2 -> AC2', Evidence: 'review-change-0-clarified.md; verification-0.md', Correction: 'keep multiline evidence' }));
+    assert.match(call('begin', '1', sha0).stderr, /omits open blockers F9/);
+    history(...decide(1, { Status: 'continue', IDs: 'F2, F9', Obligations: 'F2 -> AC2; F9 -> AC3', Evidence: 'review-change-0-clarified.md; verification-0.md', Correction: 'keep multiline evidence and its order' }));
     const begun = call('begin', '1', sha0);
+    assert.equal(begun.status, 0, begun.stderr);
+  });
+
+  test('an expansion a fix worker reports holds its finding until the engineer answers a pause that names it', (t) => {
+    const { run, call, history, completeRound } = reviewed(t, [finding('F2'), finding('F3')]);
+    allowCycle(run, 1, sha0);
+    assert.equal(call('begin', '1', sha0).status, 0);
+    history('## Attempts', '', '### Cycle 1 · Attempt 1 · reply wording', '- IDs: F2', '- Owners: single',
+      '- Approach: none: the only fix found classifies free-form replies', '- Result: expansion', '- Check: none', '- Commit: none',
+      '- Evidence: AC1 lists four phrases; F2 cites a fifth wording', '',
+      '### Cycle 1 · Attempt 2 · writer order', '- IDs: F3', '- Owners: single', '- Approach: sort entries before writing',
+      '- Result: failed', '- Check: npm test (fail)', '- Commit: none', '- Evidence: the order test still fails');
+    completeRound(1, sha1);
+    writeFileSync(join(run, 'review-change-1.md'), renderLedger([finding('F2'), finding('F3')]));
+    history('## Round 1', '- Review: #1 dispatch=2026-12-17T11:01:05Z return=2026-12-17T11:02:00Z', '- Remaining IDs: F2, F3');
+
+    allowCycle(run, 2, sha1);
+    assert.match(call('begin', '2', sha1).stderr, /F2 needs work beyond approved scope/);
+    // An answer to a pause about F3 alone leaves F2's expansion unanswered.
+    history(...pauseDecision(2, sha1, 'no-credible-fix', 'F3'), '', '## Resolution cycle 2', '- By: engineer', '- Answer: sort by date', '- Evidence: session reply');
+    allowCycle(run, 2, sha1);
+    assert.match(call('begin', '2', sha1).stderr, /F2 needs work beyond approved scope/);
+    history(...pauseDecision(2, sha1, 'expansion', 'F2'), '', '## Resolution cycle 2', '- By: engineer', '- Answer: the listed phrases only', '- Evidence: session reply');
+    allowCycle(run, 2, sha1);
+    const begun = call('begin', '2', sha1);
     assert.equal(begun.status, 0, begun.stderr);
   });
 
@@ -444,7 +472,7 @@ describe('the flow wires the boundary, decisions and pause', () => {
 
   test('a resolution only reopens the question; resume holds an open pause and never recharges a cycle', () => {
     assert.match(decisions, /`## Resolution cycle <n>` \(`By: engineer`, `Answer`, `Evidence`/);
-    assert.match(decisions, /append a new decision\. A resolution closes no finding/);
+    assert.match(decisions, /decide again\. A resolution closes no finding/);
     const resuming = flat(read('resuming.md'));
     assert.match(resuming, /open pause holds until \[resolved\]/);
     assert.match(resuming, /Continue active rounds/);

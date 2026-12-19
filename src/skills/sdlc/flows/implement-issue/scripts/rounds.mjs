@@ -459,16 +459,17 @@ const roundRecord = (historyText, round) => {
 
 /**
  * A decided finding must still be open after the previous round, when that round's record exists,
- * and the decision must name the obligation it violates.
+ * and the decision must name the obligation it violates. After a clarifying re-review, the evidence
+ * check holds the decided IDs to that re-review's ledger instead.
  */
-function decidedIdGaps(historyText, cycle, fields) {
+function decidedIdGaps(historyText, cycle, fields, clarified) {
   const ids = parseIdList(fieldText(fields, 'IDs'));
   const obligations = fieldText(fields, 'Obligations');
   const gaps = ids
     .filter((id) => !findingIds(obligations).includes(id))
     .map((id) => `Decision cycle ${cycle}: ${id} is not tied to an obligation`);
   const previous = roundRecord(historyText, cycle - 1);
-  if (previous) {
+  if (previous && clarified.length === 0) {
     const open = new Set(parseIdList(fieldText(previous, 'Remaining IDs')));
     for (const id of ids.filter((each) => !open.has(each))) {
       gaps.push(`Decision cycle ${cycle}: ${id} is not an open finding of round ${cycle - 1}`);
@@ -485,9 +486,11 @@ const citedPaths = (run, evidence) => [...new Set([...evidence.matchAll(/(?:^|[\
 /**
  * The evidence a continue decision rests on must still hold at its pins: every cited report exists, a
  * verification report is stamped at the pins, and after a reviewed round the cited ledger is the current
- * one and every open blocker in it is decided. A clarifying re-review may since have closed some findings.
+ * one and every open blocker in it is decided. After a clarify, the current ledger is the re-review's:
+ * it carries each clarified finding as `answered` (closed, or kept open), keeps every other remaining
+ * finding open, and may add new ones.
  */
-function evidenceGaps(run, historyText, cycle, fields, pinned, clarifiedFirst) {
+function evidenceGaps(run, historyText, cycle, fields, pinned, clarified) {
   const label = `Decision cycle ${cycle}`;
   const cited = citedPaths(run, fieldText(fields, 'Evidence'));
   if (cited.length === 0) return [`${label} Evidence must cite the reports it rests on (paths in the run folder)`];
@@ -525,14 +528,22 @@ function evidenceGaps(run, historyText, cycle, fields, pinned, clarifiedFirst) {
     return [...gaps, `${label} cites ${ledger.path}, which does not parse: ${err.message}`];
   }
   const openIds = findings.filter((f) => f.verdict === 'open').map((f) => f.id).sort();
-  if (reviewed) {
+  const decided = new Set(parseIdList(fieldText(fields, 'IDs')));
+  if (reviewed && clarified.length > 0) {
+    const status = new Map(findings.map((f) => [f.id, (f.status ?? '').toLowerCase()]));
+    const stale = [
+      ...clarified.filter((id) => status.get(id) !== 'answered').map((id) => `${id} not answered`),
+      ...parseIdList(fieldText(previous, 'Remaining IDs')).filter((id) => !clarified.includes(id) && !openIds.includes(id))
+        .map((id) => `${id} no longer open`),
+    ];
+    if (stale.length > 0) gaps.push(`${label} cites ${ledger.path}, not the clarifying re-review (${stale.join(', ')}): cite the ledger that re-review wrote`);
+    for (const id of [...decided].filter((each) => !openIds.includes(each))) gaps.push(`${label}: ${id} is not open in ${ledger.path}`);
+  } else if (reviewed) {
     const remaining = parseIdList(fieldText(previous, 'Remaining IDs')).sort();
-    const current = clarifiedFirst ? openIds.every((id) => remaining.includes(id)) : openIds.join(',') === remaining.join(',');
-    if (!current) {
+    if (openIds.join(',') !== remaining.join(',')) {
       gaps.push(`${label} cites ${ledger.path}, whose open findings (${openIds.join(', ') || 'none'}) are not round ${cycle - 1}'s (${remaining.join(', ') || 'none'}): cite the current ledger`);
     }
   }
-  const decided = new Set(parseIdList(fieldText(fields, 'IDs')));
   const omitted = blockingFindings(ledger.text).map((f) => f.id).filter((id) => !decided.has(id));
   if (omitted.length > 0) {
     gaps.push(`${label} omits open blockers ${omitted.join(', ')}: decide each in IDs, or return an unsupported one to review with Status: clarify`);
@@ -540,23 +551,29 @@ function evidenceGaps(run, historyText, cycle, fields, pinned, clarifiedFirst) {
   return gaps;
 }
 
-/** IDs a fix worker found to need a capability beyond approved scope, with no engineer answer recorded since. */
+/**
+ * IDs a fix worker found to need a capability beyond approved scope, with no engineer answer since. An
+ * expansion from cycle `<a>` is answered only by an engineer resolution of a later cycle's pause that
+ * names its ID, wherever in `attempts.md` the attempt was written.
+ */
 function expansionGaps(historyText, cycle, fields) {
-  const sections = splitH2Sections(historyText);
-  const lastAnswer = sections.reduce((at, sec, index) => {
-    if (!/^Resolution cycle \d+$/.test(sec.heading)) return at;
-    const by = fieldText(parseStructuredFields(sec.lines), 'By').toLowerCase();
-    return by === 'engineer' ? index : at;
-  }, -1);
-  const pending = new Set();
-  sections.forEach((sec, index) => {
-    if (sec.heading !== 'Attempts' || index < lastAnswer) return;
-    for (const attempt of parseAttemptsHistory(`## Attempts\n${sec.lines.join('\n')}`)) {
-      if ((attempt.fields.get('Result') ?? '').toLowerCase() === 'expansion') {
-        for (const id of parseIdList(attempt.fields.get('IDs'))) pending.add(id);
-      }
+  const pauseIds = new Map();
+  const answered = [];
+  for (const sec of splitH2Sections(historyText)) {
+    const record = /^(Decision|Resolution) cycle (\d+)$/.exec(sec.heading);
+    if (!record) continue;
+    const at = Number(record[2]);
+    const recordFields = parseStructuredFields(sec.lines);
+    if (record[1] === 'Decision' && fieldText(recordFields, 'Status').toLowerCase() === 'pause') {
+      pauseIds.set(at, parseIdList(fieldText(recordFields, 'IDs')));
+    } else if (record[1] === 'Resolution' && fieldText(recordFields, 'By').toLowerCase() === 'engineer') {
+      for (const id of pauseIds.get(at) ?? []) answered.push({ id, cycle: at });
     }
-  });
+  }
+  const pending = new Set(parseAttemptsHistory(historyText)
+    .filter((attempt) => (attempt.fields.get('Result') ?? '').toLowerCase() === 'expansion')
+    .flatMap((attempt) => parseIdList(attempt.fields.get('IDs'))
+      .filter((id) => !answered.some((answer) => answer.id === id && answer.cycle > attempt.cycle))));
   return parseIdList(fieldText(fields, 'IDs'))
     .filter((id) => pending.has(id))
     .map((id) => `Decision cycle ${cycle}: ${id} needs work beyond approved scope (a fix attempt returned expansion); pause for the engineer first`);
@@ -584,7 +601,11 @@ function decisionGate(run, historyText, round, pinned) {
   }
   const { fields } = decision;
   const reasons = missingFields(fields, [...DECISION_FIELDS, ...CONTINUE_FIELDS]).map((key) => `Decision cycle ${round} missing ${key}`);
-  reasons.push(...decidedIdGaps(historyText, round, fields));
+  const clarified = sections.filter((s, index) => index < decision.index && s.heading === `Decision cycle ${round}`)
+    .map((s) => parseStructuredFields(s.lines))
+    .filter((f) => fieldText(f, 'Status').toLowerCase() === 'clarify')
+    .flatMap((f) => findingIds(fieldText(f, 'Clarify')));
+  reasons.push(...decidedIdGaps(historyText, round, fields, clarified));
   const pinsRaw = fieldText(fields, 'Pins');
   if (pinsRaw) {
     try {
@@ -601,9 +622,7 @@ function decisionGate(run, historyText, round, pinned) {
     if (!reassessment.valid) reasons.push(...reassessment.reasons.map((reason) => `reassessment: ${reason}`));
     else if (reassessedAt > decision.index) reasons.push(`"## Reassessment cycle ${round}" must precede its decision: decide again`);
   }
-  const clarifiedFirst = sections.some((s, index) => index < decision.index && s.heading === `Decision cycle ${round}`
-    && fieldText(parseStructuredFields(s.lines), 'Status').toLowerCase() === 'clarify');
-  if (fieldText(fields, 'Evidence')) reasons.push(...evidenceGaps(run, historyText, round, fields, pinned, clarifiedFirst));
+  if (fieldText(fields, 'Evidence')) reasons.push(...evidenceGaps(run, historyText, round, fields, pinned, clarified));
   reasons.push(...expansionGaps(historyText, round, fields));
   return reasons;
 }
