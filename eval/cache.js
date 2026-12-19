@@ -1,9 +1,10 @@
+import { scenarioFingerprint, scenarioInputs, upstreamLockEntries } from './selector.js';
+import { isDeepStrictEqual } from 'node:util';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, posix, resolve } from 'node:path';
 
 export const DEFAULT_HARNESS_FILES = Object.freeze([
-  'eval/assertions.js',
   'eval/cache.js',
   'eval/cli.js',
   'eval/policy.js',
@@ -86,11 +87,18 @@ export function computeScenarioFingerprint({
   if (!isolation || typeof isolation !== 'object' || !isolation.mode) unknownInputs.push('isolation');
   if (!riskPolicy || typeof riskPolicy !== 'object' || !riskPolicy.trials) unknownInputs.push('riskPolicy');
 
-  const rawPaths = [
-    ...(scenario?.dependencies ?? []),
-    ...(scenario?.fixtures ?? []),
-    ...(harnessFiles ?? []),
-  ];
+  const { paths, upstream } = scenarioInputs(scenario ?? {}, repoRoot);
+  const rawPaths = [...paths, ...(harnessFiles ?? [])];
+  const pins = {};
+  if (upstream.length) {
+    const lock = repoRoot && resolve(repoRoot, 'apm.lock.yaml');
+    const entries = lock && existsSync(lock) && upstreamLockEntries(readFileSync(lock, 'utf8'));
+    for (const name of upstream) {
+      const pin = entries && entries.get(name);
+      if (!pin || !/(resolved_commit|content_hash)=\S+/.test(pin)) unknownInputs.push(`apm.lock.yaml:${name}`);
+      else pins[name] = pin;
+    }
+  }
 
   const uniqueFiles = new Set();
   for (const rel of rawPaths) {
@@ -109,7 +117,9 @@ export function computeScenarioFingerprint({
 
   const hash = createHash('sha256');
   const metadata = {
-    version: 1,
+    version: 2,
+    pins,
+    definition: createHash('sha256').update(scenarioFingerprint(scenario)).digest('hex'),
     scenarioId: scenario.id,
     suite: scenario.suite ?? 'mandatory',
     risk: scenario.risk ?? 'standard',
@@ -149,7 +159,7 @@ function recordPath(cacheDir, fingerprint) {
  * Looks up a complete passing evidence record for an exact content fingerprint.
  * Returns `null` if reuse is disabled, fingerprint is invalid, or the cached evidence is incomplete/failing.
  */
-export function lookupCachedEvidence({ cacheDir, fingerprint, requiredTrials = 1, allowReuse = true } = {}) {
+export function lookupCachedEvidence({ cacheDir, fingerprint, requiredTrials = 1, expected, allowReuse = true } = {}) {
   if (!allowReuse || !cacheDir || !fingerprint) return null;
   const filePath = recordPath(cacheDir, fingerprint);
   if (!existsSync(filePath)) return null;
@@ -161,11 +171,29 @@ export function lookupCachedEvidence({ cacheDir, fingerprint, requiredTrials = 1
     return null;
   }
 
-  if (!record || record.fingerprint !== fingerprint) return null;
-  if (record.status !== 'pass') return null;
-  if (!record.originalCommit || !record.recordedAt || !record.cliVersion || !record.model) return null;
-  if (!Array.isArray(record.trials) || record.trials.length < requiredTrials) return null;
-  if (!record.trials.every((trial) => trial?.status === 'pass')) return null;
+  if (!expected || record?.fingerprint !== fingerprint || record.status !== 'pass') return null;
+  const { digest, ...content } = record;
+  if (digest !== createHash('sha256').update(JSON.stringify(content)).digest('hex')) return null;
+  if (!/^[a-f0-9]{40}$|^[a-f0-9]{64}$/.test(record.originalCommit) || typeof record.recordedAt !== 'string' ||
+      !Number.isFinite(Date.parse(record.recordedAt)) || new Date(record.recordedAt).toISOString() !== record.recordedAt) return null;
+  for (const field of ['scenarioId', 'runner', 'model', 'cliVersion', 'isolation', 'runnerConfig', 'riskPolicy']) {
+    if (!expected[field] || !isDeepStrictEqual(record[field], expected[field])) return null;
+  }
+  if (record.resolvedModel !== expected.model || requiredTrials !== expected.riskPolicy.trials) return null;
+  if (!Array.isArray(record.trials) || record.trials.length !== requiredTrials) return null;
+  for (const [index, trial] of record.trials.entries()) {
+    if (trial?.trial !== index + 1 || trial.status !== 'pass' || trial.error) return null;
+    const attempts = trial.attempts;
+    if (!Array.isArray(attempts) || ![1, 2].includes(attempts.length)) return null;
+    if (attempts.length === 2 && (attempts[0]?.attempt !== 1 || attempts[0].status !== 'provider-error' || !attempts[0].retryable)) return null;
+    const last = attempts.at(-1);
+    if (last?.attempt !== attempts.length || last.status !== 'pass' || last.error || last.resolvedModel !== expected.model) return null;
+    const { steps, trace, externalOps } = last.observation ?? {};
+    if (!Array.isArray(trace) || trace.length !== last.traceCount ||
+        !Array.isArray(externalOps) || externalOps.length !== last.externalOpsCount ||
+        !Array.isArray(steps) || steps.length !== (expected.stepCount ?? 1) ||
+        steps.some(step => !step?.skill || typeof step.reply !== 'string' || step.resolvedModel !== expected.model)) return null;
+  }
 
   return {
     ...record,
@@ -187,6 +215,9 @@ export function writeCachedEvidence({ cacheDir, record } = {}) {
   if (!cacheDir || !record?.fingerprint) return null;
   mkdirSync(cacheDir, { recursive: true });
   const filePath = recordPath(cacheDir, record.fingerprint);
-  writeFileSync(filePath, `${JSON.stringify(record, null, 2)}\n`, 'utf8');
+  const digest = createHash('sha256').update(JSON.stringify(record)).digest('hex');
+  const tmp = filePath + '.tmp';
+  writeFileSync(tmp, JSON.stringify({ ...record, digest }) + '\n', { mode: 0o600 });
+  renameSync(tmp, filePath);
   return filePath;
 }

@@ -350,3 +350,20 @@ describe('workspace cleanup stops processes left inside the workspace', () => {
     }
   });
 });
+
+test('a healthy empty recording differs from a lost observation channel', t => {
+  const ws = prepareScenarioWorkspace({ skill: 'triage-request', setup: () => ({}) }, { repoRoot: REPO_ROOT });
+  t.after(() => rmSync(ws.runDir, { recursive: true, force: true }));
+  for (const [path, read] of [[ws.traceFile, readTrace], [ws.externalOpsFile, readExternalOps]]) {
+    assert.deepEqual(read(path), []);
+    rmSync(path, { force: true });
+    assert.throws(() => read(path), /ENOENT/);
+  }
+});
+
+test('journey setup cannot silently add an unpriced or undeployed step', t => {
+  const scenario = { id: 'journey/drift', skill: 'triage-request', kind: 'journey', stepCount: 1,
+    setup: () => ({ steps: [{ skill: 'triage-request' }, { skill: 'implement-issue' }] }) };
+  assert.throws(() => prepareScenarioWorkspace(scenario, { repoRoot: REPO_ROOT }), /step count/);
+  assert.throws(() => prepareScenarioWorkspace({ ...scenario, stepCount: 2 }, { repoRoot: REPO_ROOT }), /implement-issue/);
+});

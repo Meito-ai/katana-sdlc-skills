@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { renameSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 export const DEFAULT_CODEX_MODEL = 'gpt-6.1-terra';
@@ -163,6 +164,13 @@ export function summarizeCosts(entries) {
   let unknownCount = 0;
 
   for (const entry of entries ?? []) {
+    if (entry?.costs) {
+      knownCostUsd += entry.costs.knownCostUsd;
+      subscriptionEstimatedUsd += entry.costs.subscriptionEstimatedUsd;
+      directApiUsd += entry.costs.directApiUsd;
+      unknownCount += entry.costs.unknownCount;
+      continue;
+    }
     const cost = entry?.costUsd;
     if (typeof cost !== 'number' || !Number.isFinite(cost) || cost < 0) {
       unknownCount += 1;
@@ -188,82 +196,118 @@ function monthKey(now = new Date()) {
   return `${year}-${month}`;
 }
 
-/** Reads the current UTC month's spend ledger without throwing when absent. */
-export function readMonthlyLedger(ledgerPath, { now = new Date() } = {}) {
-  const month = monthKey(now);
-  const empty = {
-    month,
-    totalEstimatedUsd: 0,
-    subscriptionEstimatedUsd: 0,
-    directApiUsd: 0,
-    unknownCount: 0,
-    entries: [],
-  };
-  if (!ledgerPath || !existsSync(ledgerPath)) return empty;
+const amounts = ['knownCostUsd', 'subscriptionEstimatedUsd', 'directApiUsd', 'unknownCount'];
+const sameSpend = (a, b) => amounts.every(key => a[key] === b[key]) && !!a.pending === !!b.pending;
 
-  const parsed = JSON.parse(readFileSync(ledgerPath, 'utf8'));
-  const monthRecord = parsed?.months?.[month];
-  if (!monthRecord) return empty;
-
-  return {
-    month,
-    totalEstimatedUsd: roundUsd(Number(monthRecord.totalEstimatedUsd ?? 0)),
-    subscriptionEstimatedUsd: roundUsd(Number(monthRecord.subscriptionEstimatedUsd ?? 0)),
-    directApiUsd: roundUsd(Number(monthRecord.directApiUsd ?? 0)),
-    unknownCount: Number(monthRecord.unknownCount ?? 0),
-    entries: Array.isArray(monthRecord.entries) ? monthRecord.entries : [],
-  };
+function totals(entries) {
+  const sum = key => roundUsd(entries.reduce((n, e) => n + e[key], 0));
+  return { totalEstimatedUsd: sum('knownCostUsd'), subscriptionEstimatedUsd: sum('subscriptionEstimatedUsd'),
+    directApiUsd: sum('directApiUsd'), unknownCount: sum('unknownCount'), entries };
 }
 
-/** Appends a completed or partial run's consumption to the monthly spend ledger. */
-export function recordMonthlySpend(
-  ledgerPath,
-  { now = new Date(), scope = 'routine-pr', knownCostUsd = 0, subscriptionEstimatedUsd = 0, directApiUsd = 0, unknownCount = 0, runId } = {},
-) {
+/** Read one shared ledger or compare legacy copies without modifying the originals. */
+export function readMonthlyLedger(ledgerPath, { now = new Date() } = {}) {
   const month = monthKey(now);
-  const payload = existsSync(ledgerPath) ? JSON.parse(readFileSync(ledgerPath, 'utf8')) : { version: 1, months: {} };
-  if (!payload.months) payload.months = {};
-  const current = payload.months[month] ?? {
-    totalEstimatedUsd: 0,
-    subscriptionEstimatedUsd: 0,
-    directApiUsd: 0,
-    unknownCount: 0,
-    entries: [],
-  };
+  const issues = [];
+  const runs = new Map();
+  for (const path of new Set([ledgerPath].flat())) {
+    let record;
+    try {
+      record = JSON.parse(readFileSync(path, 'utf8')).months[month];
+    } catch {
+      issues.push(`Missing or unreadable ledger: ${path}`);
+      continue;
+    }
+    if (!Array.isArray(record?.entries)) {
+      issues.push(`Missing history for ${month} in ${path}`);
+      continue;
+    }
+    const local = new Map();
+    for (const e of record.entries) {
+      if (typeof e?.runId !== 'string' || !e.runId.trim() || !e.timestamp?.startsWith?.(month + '-') ||
+          !amounts.every(k => Number.isFinite(e[k]) && e[k] >= 0) || !Number.isInteger(e.unknownCount) ||
+          roundUsd(e.subscriptionEstimatedUsd + e.directApiUsd) !== e.knownCostUsd || (e.pending && !e.unknownCount)) {
+        issues.push(`Invalid spending entry in ${path}`);
+        continue;
+      }
+      local.set(e.runId, e);
+      const previous = runs.get(e.runId);
+      if (previous && !sameSpend(previous, e)) issues.push(`Spend conflict for ${e.runId} in ${path}`);
+      else runs.set(e.runId, e);
+    }
+    // Older writers added duplicate entries to both the list and the stored totals.
+    if (local.size && record.entries.some(e => !local.has(e?.runId))) continue;
+    if (!local.size && record.entries.length) continue;
+    const matches = summary => ['totalEstimatedUsd', 'subscriptionEstimatedUsd', 'directApiUsd', 'unknownCount']
+      .every(key => summary[key] === record[key]);
+    if (!matches(totals([...local.values()])) && !matches(totals(record.entries))) {
+      issues.push(`Stored totals disagree with entries in ${path}`);
+    }
+  }
+  const summary = totals([...runs.values()]);
+  return { month, ...summary, issues, unknownCount: issues.length + summary.unknownCount,
+    totalEstimatedUsd: issues.length ? null : summary.totalEstimatedUsd };
+}
 
-  const entry = {
-    runId: runId || `${month}-${Date.now()}`,
-    timestamp: now.toISOString(),
-    scope,
-    knownCostUsd: roundUsd(knownCostUsd),
-    subscriptionEstimatedUsd: roundUsd(subscriptionEstimatedUsd),
-    directApiUsd: roundUsd(directApiUsd),
-    unknownCount: Number(unknownCount) || 0,
-  };
-
-  current.totalEstimatedUsd = roundUsd(current.totalEstimatedUsd + entry.knownCostUsd);
-  current.subscriptionEstimatedUsd = roundUsd(current.subscriptionEstimatedUsd + entry.subscriptionEstimatedUsd);
-  current.directApiUsd = roundUsd(current.directApiUsd + entry.directApiUsd);
-  current.unknownCount += entry.unknownCount;
-  current.entries.push(entry);
+function saveMonth(path, month, entries) {
+  const payload = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : { version: 1, months: {} };
+  const current = totals(entries);
   payload.months[month] = current;
-
-  mkdirSync(dirname(ledgerPath), { recursive: true });
-  writeFileSync(ledgerPath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+  mkdirSync(dirname(path), { recursive: true });
+  const tmp = path + '.tmp';
+  writeFileSync(tmp, JSON.stringify(payload, null, 2) + '\n', { mode: 0o600 });
+  renameSync(tmp, path);
   return current;
 }
 
+/** Import reviewed sources once. An explicitly empty list attests to a genuinely unused month. */
+export function reconcileMonthlyLedger(path, sources, { now = new Date() } = {}) {
+  const month = monthKey(now);
+  const paths = [...sources];
+  if (existsSync(path) && JSON.parse(readFileSync(path, 'utf8')).months[month]) paths.push(path);
+  const history = readMonthlyLedger(paths, { now });
+  if (history.issues.length) throw new Error(history.issues.join('; '));
+  return saveMonth(path, month, history.entries);
+}
+
+/** Write ahead of a provider call. Only a pending charge may be replaced by its settlement. */
+export function recordMonthlySpend(path, {
+  now = new Date(), scope = 'routine-pr', knownCostUsd = 0, subscriptionEstimatedUsd = 0,
+  directApiUsd = 0, unknownCount = 0, runId = randomUUID(), pending = false, attempt,
+} = {}) {
+  const month = monthKey(now);
+  const history = existsSync(path) ? readMonthlyLedger(path, { now }) : { entries: [], issues: [] };
+  if (history.issues.length) throw new Error(history.issues.join('; '));
+  const entry = { runId, timestamp: now.toISOString(), scope, knownCostUsd: roundUsd(knownCostUsd),
+    subscriptionEstimatedUsd: roundUsd(subscriptionEstimatedUsd), directApiUsd: roundUsd(directApiUsd),
+    unknownCount: pending ? 1 : unknownCount, pending, attempt };
+  const previous = history.entries.find(e => e.runId === runId);
+  if (!previous) history.entries.push(entry);
+  else if (previous.pending && !pending) Object.assign(previous, entry);
+  else if (!sameSpend(previous, entry)) throw new Error(`Spend conflict for ${runId}`);
+  return saveMonth(path, month, history.entries);
+}
+
 /** Checks whether an estimated run fits within both the scope ceiling and the monthly ceiling. */
-export function checkBudgetFit({ scope = 'routine-pr', estimatedRunUsd = 0, monthlySpentUsd = 0, monthlyUnknownCount = 0 } = {}) {
-  const scopeBudget = BUDGET_SCOPES[scope];
+export function checkBudgetFit({ scope = 'routine-pr', estimatedRunUsd = 0, monthlySpentUsd = 0, monthlyUnknownCount = 0,
+  ticket, now = new Date() } = {}) {
+  const temporary = monthKey(now) === '2026-12' && ['MEI-346', 'MEI-347', 'MEI-342', 'MEI-330', 'MEI-348'].includes(ticket);
+  const scopeBudget = BUDGET_SCOPES[scope] && { ...BUDGET_SCOPES[scope] };
+  const verified = monthlyUnknownCount === 0 && Number.isFinite(monthlySpentUsd) && monthlySpentUsd >= 0;
   if (!scopeBudget) {
     throw new Error(`Unknown budget scope "${scope}".`);
   }
-  const monthlyBudget = BUDGET_SCOPES.monthly;
+  const monthlyBudget = { ...BUDGET_SCOPES.monthly };
+  if (temporary) {
+    scopeBudget.ceilingUsd = 35;
+    monthlyBudget.ceilingUsd = 75;
+  }
   const remainingScopeUsd = roundUsd(scopeBudget.ceilingUsd - estimatedRunUsd);
   const remainingMonthlyUsd = roundUsd(monthlyBudget.ceilingUsd - (monthlySpentUsd + estimatedRunUsd));
 
   const reasons = [];
+  if (!verified) reasons.push('monthly spend unknown, reconcile before running');
+  if (!Number.isFinite(estimatedRunUsd) || estimatedRunUsd < 0) reasons.push('unknown run estimate');
   if (estimatedRunUsd > scopeBudget.ceilingUsd) {
     reasons.push(
       `estimated cost $${estimatedRunUsd.toFixed(4)} exceeds ${scope} ceiling of $${scopeBudget.ceilingUsd.toFixed(2)}`,
@@ -282,12 +326,13 @@ export function checkBudgetFit({ scope = 'routine-pr', estimatedRunUsd = 0, mont
     monthlyTargetUsd: monthlyBudget.targetUsd,
     monthlyCeilingUsd: monthlyBudget.ceilingUsd,
     estimatedRunUsd: roundUsd(estimatedRunUsd),
-    monthlySpentUsd: roundUsd(monthlySpentUsd),
+    monthlySpentUsd: monthlySpentUsd === null ? null : roundUsd(monthlySpentUsd),
     remainingScopeUsd,
-    remainingMonthlyUsd,
+    remainingMonthlyUsd: verified ? remainingMonthlyUsd : null,
+    temporary,
     exceedsTarget: estimatedRunUsd > scopeBudget.targetUsd,
     exceedsMonthlyTarget: monthlySpentUsd + estimatedRunUsd > monthlyBudget.targetUsd,
-    budgetVerifiable: monthlyUnknownCount === 0,
+    budgetVerifiable: verified,
     fits: reasons.length === 0,
     reason: reasons.length > 0 ? reasons.join('; ') : null,
   };

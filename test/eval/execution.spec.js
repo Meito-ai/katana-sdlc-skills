@@ -1,3 +1,4 @@
+import { unusedLedger } from '../helpers/eval-budget.js';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -6,7 +7,7 @@ import { describe, test } from 'node:test';
 
 import { REPO_ROOT } from '../helpers/skills.js';
 import { main } from '../../eval/cli.js';
-import { recordMonthlySpend } from '../../eval/policy.js';
+import { readMonthlyLedger, reconcileMonthlyLedger, recordMonthlySpend } from '../../eval/policy.js';
 import {
   EvalProviderError,
   buildClaudeArgs,
@@ -131,7 +132,7 @@ describe('codex and claude runner builders & parsers', () => {
 });
 
 describe('multi-trial execution, retries, unknown costs, caching, and budget ceilings', () => {
-  test('executes risk-based trial counts, retries provider error once preserving attempts, and never retries contract violations', async () => {
+  test('executes risk-based trial counts, retries provider error once preserving attempts, and never retries contract violations', async (t) => {
     const calls = [];
     const runnerFor = ({ runner, model }) => {
       const fn = async ({ scenario }) => {
@@ -139,7 +140,7 @@ describe('multi-trial execution, retries, unknown costs, caching, and budget cei
         if (scenario.id === 'triage-request/answer-inline') {
           // First attempt times out (retryable), second attempt passes
           const attempt = calls.filter((c) => c.id === scenario.id).length;
-          if (attempt === 1) throw new EvalProviderError('runner timed out after 1000 ms', { retryable: true });
+          if (attempt === 1) throw new EvalProviderError('runner timed out after 1000 ms', { retryable: true, costUsd: 0.02 });
           return { reply: 'Route: answer\ndone', costUsd: 0.01, billingMode: 'subscription-estimate' };
         }
         if (scenario.id === 'check-ready/trivial-inline') {
@@ -149,7 +150,7 @@ describe('multi-trial execution, retries, unknown costs, caching, and budget cei
           return { reply: 'ready: trivial\ndone', costUsd: 0.01, billingMode: 'subscription-estimate' };
         }
         // Critical scenario: always provider error -> retries once per trial -> inconclusive
-        throw new EvalProviderError('provider 503 unavailable', { retryable: true });
+        throw new EvalProviderError('provider 503 unavailable', { retryable: true, costUsd: 0 });
       };
       fn.meta = {
         runner,
@@ -162,6 +163,7 @@ describe('multi-trial execution, retries, unknown costs, caching, and budget cei
     };
 
     const plan = buildExecutionPlan({
+      budgetLedgerPath: unusedLedger(t),
       scenarios: MINI_SCENARIOS,
       mode: 'standard',
       scope: 'significant',
@@ -236,6 +238,7 @@ describe('multi-trial execution, retries, unknown costs, caching, and budget cei
     };
 
     const plan = buildExecutionPlan({
+      budgetLedgerPath: unusedLedger(t),
       scenarios: MINI_SCENARIOS,
       mode: 'comprehensive',
       scope: 'comprehensive',
@@ -281,7 +284,7 @@ describe('multi-trial execution, retries, unknown costs, caching, and budget cei
 
     // CLI returns exit code 0 when only quota-limit occurs (non-blocking)
     let cliOut = '';
-    const cliCode = await main(['--skill', 'triage-request', '--runner', 'codex'], {
+    const cliCode = await main(['--budget-ledger', unusedLedger(t), '--skill', 'triage-request', '--runner', 'codex'], {
       stdout: (chunk) => {
         cliOut += chunk;
       },
@@ -293,7 +296,7 @@ describe('multi-trial execution, retries, unknown costs, caching, and budget cei
     assert.match(cliOut, /non-blocking/i);
   });
 
-  test('preserves unknown cost as null and flags budget as unverifiable', async () => {
+  test('preserves unknown cost as null and flags budget as unverifiable', async (t) => {
     const runnerFor = ({ runner, model }) => {
       const fn = async () => ({ reply: 'Route: answer\ndone', costUsd: null, billingMode: 'subscription-estimate' });
       fn.meta = {
@@ -307,6 +310,7 @@ describe('multi-trial execution, retries, unknown costs, caching, and budget cei
     };
 
     const plan = buildExecutionPlan({
+      budgetLedgerPath: unusedLedger(t),
       scenarios: [MINI_SCENARIOS[0]],
       mode: 'standard',
       scope: 'routine-pr',
@@ -322,7 +326,7 @@ describe('multi-trial execution, retries, unknown costs, caching, and budget cei
     assert.equal(report.costs.verifiable, false);
   });
 
-  test('preserves accumulated step cost when a multi-step journey fails mid-way', async () => {
+  test('preserves accumulated step cost when a multi-step journey fails mid-way', async (t) => {
     const journeyScenario = {
       id: 'journey/mid-fail-cost-check',
       skill: 'triage-request',
@@ -330,6 +334,7 @@ describe('multi-trial execution, retries, unknown costs, caching, and budget cei
       suite: 'mandatory',
       risk: 'standard',
       kind: 'journey',
+      stepCount: 2,
       category: 'journey',
       dependencies: ['src/skills/sdlc/atomic/triage-request'],
       setup() {
@@ -369,6 +374,7 @@ describe('multi-trial execution, retries, unknown costs, caching, and budget cei
     };
 
     const plan = buildExecutionPlan({
+      budgetLedgerPath: unusedLedger(t),
       scenarios: [journeyScenario],
       mode: 'standard',
       scope: 'routine-pr',
@@ -452,6 +458,7 @@ describe('multi-trial execution, retries, unknown costs, caching, and budget cei
       return fn;
     };
     const planRoutine = buildExecutionPlan({
+      budgetLedgerPath: unusedLedger(t),
       scenarios: [MINI_SCENARIOS[0], MINI_SCENARIOS[1]],
       mode: 'standard',
       scope: 'routine-pr',
@@ -490,7 +497,9 @@ describe('multi-trial execution, retries, unknown costs, caching, and budget cei
       return fn;
     };
 
+    const budgetLedgerPath = unusedLedger(t);
     const plan1 = buildExecutionPlan({
+      budgetLedgerPath,
       scenarios: [MINI_SCENARIOS[0]],
       mode: 'standard',
       scope: 'routine-pr',
@@ -511,6 +520,7 @@ describe('multi-trial execution, retries, unknown costs, caching, and budget cei
 
     // Second run with identical inputs reuses cached evidence with zero model calls
     const plan2 = buildExecutionPlan({
+      budgetLedgerPath,
       scenarios: [MINI_SCENARIOS[0]],
       mode: 'standard',
       scope: 'routine-pr',
@@ -534,6 +544,7 @@ describe('multi-trial execution, retries, unknown costs, caching, and budget cei
 
     // CLI version bump invalidates fingerprint and forces fresh evaluation
     const plan3 = buildExecutionPlan({
+      budgetLedgerPath,
       scenarios: [MINI_SCENARIOS[0]],
       mode: 'standard',
       scope: 'routine-pr',
@@ -554,10 +565,10 @@ describe('multi-trial execution, retries, unknown costs, caching, and budget cei
     assert.equal(calls, 2);
   });
 
-  test('--plan / --dry-run invokes zero models and prints selection reasons, trials, cost, and budgets', async () => {
+  test('--plan / --dry-run invokes zero models and prints selection reasons, trials, cost, and budgets', async (t) => {
     let out = '';
     let invoked = false;
-    const code = await main(['--skill', 'triage-request', '--plan', '--json'], {
+    const code = await main(['--budget-ledger', unusedLedger(t), '--scenario', 'triage-request/answer-inline', '--plan', '--json'], {
       stdout: (chunk) => {
         out += chunk;
       },
@@ -574,4 +585,100 @@ describe('multi-trial execution, retries, unknown costs, caching, and budget cei
     assert.ok(payload.plan.items.length > 0);
     assert.ok(payload.plan.budget);
   });
+});
+
+test('lost recording or mismatched model cannot establish a pass, even with a valid reply', async t => {
+  const cacheDir = mkdtempSync(join(tmpdir(), 'katana-missing-trace-'));
+  t.after(() => rmSync(cacheDir, { recursive: true, force: true }));
+  const options = { budgetLedgerPath: unusedLedger(t), scenarios: MINI_SCENARIOS.slice(0, 1), cacheDir, repoRoot: REPO_ROOT,
+    runnerMetaResolver: (runner, model) => ({ runner, model, cliVersion: '1', isolation: { mode: 'isolated-home' }, runnerConfig: {} }) };
+  for (const lost of [true, false]) {
+    const runner = async ({ runDir }) => {
+      if (lost) rmSync(join(runDir, 'external-ops.jsonl'));
+      return { reply: 'Route: answer\ndone', costUsd: 0.1, resolvedModel: lost ? 'claude-sonnet-5-5' : 'other' };
+    };
+    const report = await runEvalSuite({ ...options, plan: buildExecutionPlan(options), runner });
+    assert.notEqual(report.status, 'pass');
+    assert.equal(report.costs.knownCostUsd, 0.1);
+    assert.equal(buildExecutionPlan(options).totals.reusedCount, 0);
+  }
+});
+
+test('a forecast prices each journey step and shows retry exposure separately', async () => {
+  const { SCENARIOS } = await import('../../eval/scenarios.js');
+  const plan = buildExecutionPlan({
+    scenarios: SCENARIOS.filter(s => s.id === 'journey/build-verify-review-address-pr'),
+    repoRoot: REPO_ROOT, ticket: 'MEI-347', now: new Date('2026-12-20Z'),
+    runnerMetaResolver: (runner, model) => ({ runner, model, cliVersion: '1', isolation: { mode: 'isolated-home' } }),
+  });
+  assert.equal(plan.totals.freshSteps, 52);
+  assert.equal(plan.totals.estimatedCostUsd, 7.54);
+  assert.equal(plan.totals.withRetriesUsd, 15.08);
+  assert.equal(plan.budget.ceilingUsd, 35);
+});
+
+test('interrupting after a pass leaves its cost and proof available on resume without recharging it', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'katana-resume-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const budgetLedgerPath = join(dir, 'shared.json');
+  reconcileMonthlyLedger(budgetLedgerPath, []);
+  const options = { cacheDir: dir, budgetLedgerPath, repoRoot: REPO_ROOT, scenarios: MINI_SCENARIOS.slice(0, 2),
+    runnerMetaResolver: (runner, model) => ({ runner, model, cliVersion: '1', isolation: { mode: 'isolated-home' }, runnerConfig: {} }) };
+  const runner = async () => {
+    assert.equal(readMonthlyLedger(budgetLedgerPath).unknownCount, 1, 'crashing now leaves a pending charge');
+    return { reply: 'Route: answer\ndone', costUsd: 0.1 };
+  };
+  await assert.rejects(runEvalSuite({ ...options, plan: buildExecutionPlan(options), runner,
+    onResult() { throw new Error('interrupted'); } }), /interrupted/);
+  const resume = buildExecutionPlan(options);
+  assert.equal(resume.budget.monthlySpentUsd, 0.1);
+  assert.equal(resume.totals.reusedCount, 1);
+  assert.equal(resume.totals.freshTrialsByModel['claude-sonnet-5-5'], 3);
+  const result = await runEvalSuite({ ...options, plan: resume,
+    runner: async () => ({ reply: 'ready: trivial\ndone', costUsd: 0.1 }) });
+  assert.equal(result.passed, 2);
+  assert.equal(result.reused, 1);
+  assert.equal(readMonthlyLedger(budgetLedgerPath).totalEstimatedUsd, 0.4);
+});
+
+test('fresh contradictory evidence revokes a pass and a stale preview cannot spend or reuse it', async t => {
+  const cacheDir = mkdtempSync(join(tmpdir(), 'katana-revoke-'));
+  t.after(() => rmSync(cacheDir, { recursive: true, force: true }));
+  const options = { budgetLedgerPath: unusedLedger(t), cacheDir, repoRoot: REPO_ROOT, scenarios: [MINI_SCENARIOS[0]],
+    runnerMetaResolver: (runner, model) => ({ runner, model, cliVersion: '1', isolation: { mode: 'isolated-home' }, runnerConfig: {} }) };
+  const initial = buildExecutionPlan(options);
+  await runEvalSuite({ ...options, plan: initial, runner: async () => ({ reply: 'Route: answer\ndone', costUsd: 0.1 }) });
+  const preview = buildExecutionPlan(options);
+  assert.equal(preview.totals.reusedCount, 1);
+  const failed = await runEvalSuite({ ...options, plan: buildExecutionPlan({ ...options, allowReuse: false }),
+    runner: async () => ({ reply: 'wrong', costUsd: 0.1 }) });
+  assert.equal(failed.failed, 1);
+  assert.equal(buildExecutionPlan(options).totals.reusedCount, 0);
+  const stale = await runEvalSuite({ ...options, plan: preview });
+  assert.equal(stale.status, 'incomplete');
+  assert.equal(stale.remainingUsd, 0.032);
+});
+
+test('an unconfigured planner cannot declare a balance and partial provider usage survives a stop', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'katana-partial-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const scenario = { ...MINI_SCENARIOS[0], kind: 'journey', stepCount: 2,
+    setup: () => ({ steps: ['a', 'b'].map(name => ({ name, skill: 'triage-request', buildPrompt: () => name })) }) };
+  const options = { scenarios: [scenario], repoRoot: REPO_ROOT,
+    runnerMetaResolver: (runner, model) => ({ runner, model, cliVersion: '1', isolation: { mode: 'isolated-home' }, runnerConfig: {} }) };
+  assert.equal(buildExecutionPlan(options).budget.fits, false);
+  const budgetLedgerPath = join(dir, 'month.json');
+  reconcileMonthlyLedger(budgetLedgerPath, []);
+  const plan = buildExecutionPlan({ ...options, budgetLedgerPath });
+  const runner = async ({ step }) => {
+    if (step.name === 'b') throw new EvalProviderError('provider timed out');
+    return { reply: 'first', costUsd: 0.24 };
+  };
+  const report = await runEvalSuite({ plan, runner, repoRoot: REPO_ROOT });
+  assert.equal(report.status, 'incomplete');
+  assert.equal(report.costs.knownCostUsd, 0.24);
+  assert.equal(report.costs.unknownCount, 1);
+  assert.equal(report.results[0].trials[0].attempts.length, 1);
+  assert.equal(readMonthlyLedger(budgetLedgerPath).totalEstimatedUsd, 0.24);
+  assert.equal(buildExecutionPlan({ ...options, budgetLedgerPath }).budget.fits, false);
 });

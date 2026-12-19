@@ -121,8 +121,8 @@ describe('eval policy: pinned models and risk trial matrix', () => {
 
     const empty = readMonthlyLedger(ledgerPath, { now: new Date('2026-12-13T10:00:00Z') });
     assert.equal(empty.month, '2026-12');
-    assert.equal(empty.totalEstimatedUsd, 0);
-    assert.equal(empty.unknownCount, 0);
+    assert.equal(empty.totalEstimatedUsd, null);
+    assert.ok(empty.unknownCount > 0);
 
     recordMonthlySpend(ledgerPath, {
       now: new Date('2026-12-13T10:05:00Z'),
@@ -165,4 +165,38 @@ describe('eval policy: pinned models and risk trial matrix', () => {
 
     assert.ok(estimateScenarioCost({ category: 'classification', model: 'gpt-6.1-terra' }) > 0);
   });
+});
+
+test('reconciliation counts identical December entries once and rejects missing, conflicting and interrupted history', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'katana-ledgers-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const paths = ['a', 'b', 'c'].map(name => join(dir, name));
+  const now = new Date('2026-12-19T00:00:00Z');
+  const spend = { now, runId: 'original', knownCostUsd: 17.23, subscriptionEstimatedUsd: 17.23 };
+  for (const path of paths.slice(0, 2)) recordMonthlySpend(path, spend);
+  recordMonthlySpend(paths[0], spend);
+  const shared = readMonthlyLedger([paths[0], paths[0], paths[1]], { now });
+  assert.equal(shared.totalEstimatedUsd, 17.23);
+  assert.equal(shared.entries.length, 1);
+  assert.equal(shared.unknownCount, 0);
+  assert.ok(readMonthlyLedger(paths, { now }).unknownCount);
+  recordMonthlySpend(paths[2], { ...spend, knownCostUsd: 19, subscriptionEstimatedUsd: 19 });
+  assert.match(readMonthlyLedger(paths, { now }).issues.join(), /conflict.*original/);
+  recordMonthlySpend(paths[0], { now, runId: 'unfinished', pending: true });
+  assert.equal(readMonthlyLedger(paths[0], { now }).unknownCount, 1);
+  const settled = { now, runId: 'unfinished', knownCostUsd: 0.1, subscriptionEstimatedUsd: 0.1 };
+  recordMonthlySpend(paths[0], settled);
+  recordMonthlySpend(paths[0], settled);
+  assert.equal(readMonthlyLedger(paths[0], { now }).totalEstimatedUsd, 17.33);
+  assert.equal(readMonthlyLedger(paths[0], { now }).unknownCount, 0);
+});
+
+test('only eligible December stabilization gets higher ceilings, never with unknown spend', () => {
+  const args = { ticket: 'MEI-347', now: new Date('2026-12-31T23:59:59Z'), estimatedRunUsd: 35, monthlySpentUsd: 40 };
+  assert.equal(checkBudgetFit(args).fits, true);
+  for (const changes of [{ estimatedRunUsd: 35.01, monthlySpentUsd: 1 }, { monthlySpentUsd: 40.01 },
+    { ticket: undefined }, { ticket: 'MEI-328' }, { now: new Date('2027-01-01T00:00:00Z') },
+    { monthlyUnknownCount: 1, estimatedRunUsd: 0.1, monthlySpentUsd: 1 }]) {
+    assert.equal(checkBudgetFit({ ...args, ...changes }).fits, false);
+  }
 });

@@ -1,3 +1,4 @@
+import { unusedLedger } from '../helpers/eval-budget.js';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -130,9 +131,10 @@ describe('the runner treats an unresolved claim as a failure', () => {
       fn.meta = { runner, model, cliVersion: '2.1.332 (Claude Code)', isolation: { mode: 'isolated-home', container: false }, runnerConfig: {} };
       return fn;
     };
+    const budgetLedgerPath = unusedLedger(t);
     const planFor = (allowReuse) =>
       buildExecutionPlan({
-        scenarios,
+        scenarios, budgetLedgerPath,
         mode: 'standard',
         scope: 'significant',
         repoRoot: REPO_ROOT,

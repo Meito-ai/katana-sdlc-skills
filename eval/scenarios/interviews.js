@@ -42,7 +42,7 @@ const REPO_FILES = {
   'test/pr-watch.test.mjs': "import assert from 'node:assert/strict';\nassert.ok(true);\n",
 };
 
-function scenario({ id, skill, skills, description, risk = 'high', category = 'document', kind = 'atomic', extraDeps = [], upstream, grader, setup, verify }) {
+function scenario({ id, skill, skills, description, risk = 'high', category = 'document', kind = 'atomic', stepCount, extraDeps = [], upstream, grader, setup, verify }) {
   return {
     id,
     skill,
@@ -52,6 +52,7 @@ function scenario({ id, skill, skills, description, risk = 'high', category = 'd
     suite: 'mandatory',
     risk,
     kind,
+    ...(stepCount ? { stepCount } : {}),
     category,
     smoke: false,
     dependencies: [
@@ -591,6 +592,7 @@ export const INTERVIEW_SCENARIOS = [
     id: 'journey/interview-rounds-and-design-handoff',
     skill: 'build-up-spec',
     kind: 'journey',
+    stepCount: 4,
     category: 'journey',
     extraDeps: ['src/skills/sdlc/flows/build-up-spec/interview.md'],
     description:

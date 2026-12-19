@@ -144,17 +144,29 @@ function matchesDependency(changedFile, dependency) {
   return changedFile === dep || changedFile.startsWith(`${dep}/`);
 }
 
-function scenarioDependencies(scenario) {
-  const deps = new Set();
-  if (scenario.skill) {
-    deps.add(`src/skills/sdlc/atomic/${scenario.skill}`);
+/** Resolve deployed skills and private grading inputs from the same scenario declarations. */
+export function scenarioInputs(scenario, repoRoot, imports = new Map()) {
+  const paths = new Set([...(scenario.dependencies ?? []), ...(scenario.fixtures ?? [])].map(normalizePath));
+  const skills = new Map();
+  for (const name of new Set([scenario.skill, ...(scenario.skills ?? [])].filter(Boolean))) {
+    const candidates = ['sdlc/atomic/', 'sdlc/flows/', 'sdlc/adapters/', 'sdlc/utilities/', '']
+      .map(prefix => `src/skills/${prefix}${name}`);
+    const dir = candidates.find(path => repoRoot && existsSync(join(repoRoot, path, 'SKILL.md')))
+      ?? candidates.find(path => [...paths].some(dep => matchesDependency(dep, path))) ?? candidates[0];
+    skills.set(name, dir);
+    paths.add(dir);
+    paths.add(`${dir}/SKILL.md`);
   }
-  for (const skill of scenario.skills ?? []) {
-    deps.add(`src/skills/sdlc/atomic/${skill}`);
+  // Follow helper imports transitively. A module can close over any of its bindings.
+  for (const file of paths) {
+    if (!repoRoot || !/\.m?js$/.test(file) || EXECUTION_SEMANTICS_FILES.has(file)) continue;
+    if (!imports.has(file)) {
+      const path = resolve(repoRoot, file);
+      imports.set(file, existsSync(path) ? scenarioImports(file, readFileSync(path, 'utf8')) : []);
+    }
+    for (const dep of imports.get(file)) paths.add(dep);
   }
-  for (const dep of scenario.dependencies ?? []) deps.add(normalizePath(dep));
-  for (const fixture of scenario.fixtures ?? []) deps.add(normalizePath(fixture));
-  return [...deps];
+  return { skills, paths: [...paths], upstream: scenario.upstreamDependencies ?? [] };
 }
 
 /** Whether a change to `file` can add or edit a scenario definition, so the base registry is worth loading. */
@@ -229,11 +241,12 @@ function scenarioImports(file, source, lists) {
   const imports = new Set();
   for (const [, clause, , specifier] of source.matchAll(RELATIVE_IMPORT)) {
     const target = posix.normalize(posix.join(posix.dirname(file), specifier));
-    if (!lists.has(target) || target === file) continue;
+    if ((lists && !lists.has(target)) || target === file) continue;
     const braces = /\{([^}]*)\}/.exec(clause);
     const named = (braces?.[1] ?? '').split(',').map((part) => part.trim().split(/\s+as\s+/)[0]).filter(Boolean);
     const unnamed = clause.replace(/\{[^}]*\}/, '').replace(/,/g, '').trim() !== '';
-    if (unnamed || named.some((name) => !lists.get(target).has(name))) imports.add(target);
+    const isList = name => lists ? lists.get(target).has(name) : isScenarioModule(target) && name.endsWith('_SCENARIOS');
+    if (unnamed || !named.length || named.some(name => !isList(name))) imports.add(target);
   }
   return imports;
 }
@@ -320,6 +333,9 @@ export function selectScenariosForChangedFiles(
       ? scenarios
       : scenarios.filter((scenario) => (scenario.suite ?? 'mandatory') === suite);
 
+  const gaps = [];
+  const imports = new Map();
+  const inputs = new Map(eligible.map(s => [s, scenarioInputs(s, repoRoot, imports)]));
   const selectedReasons = new Map();
   const addSelection = (scenario, reason, tier) => {
     let entry = selectedReasons.get(scenario.id);
@@ -402,7 +418,7 @@ export function selectScenariosForChangedFiles(
       }
       let matchedUpstream = false;
       for (const scenario of eligible) {
-        const hits = upstream.filter((repo) => (scenario.upstreamDependencies ?? []).includes(repo));
+        const hits = upstream.filter((repo) => inputs.get(scenario).upstream.includes(repo));
         if (hits.length > 0) {
           addSelection(scenario, `upstream dependency changed (${hits.join(', ')} in ${file})`, 'build');
           matchedUpstream = true;
@@ -444,7 +460,7 @@ export function selectScenariosForChangedFiles(
       const knowsEdits = Array.isArray(baseScenarios);
       let matched = false;
       for (const scenario of eligible) {
-        if ((scenario.dependencies ?? []).some((dep) => matchesDependency(file, dep))) {
+        if (inputs.get(scenario).paths.some((dep) => matchesDependency(file, dep))) {
           addSelection(scenario, `grader/scenario file changed (${file})`, !knowsEdits || addedOrEdited.has(scenario.id) ? 'build' : 'regression');
           matched = true;
         }
@@ -479,7 +495,7 @@ export function selectScenariosForChangedFiles(
     // 5. Explicit dependencies (skills, scripts, shared references, fixtures)
     let matchedExplicit = false;
     for (const scenario of eligible) {
-      const deps = scenarioDependencies(scenario);
+      const deps = inputs.get(scenario).paths;
       const hit = deps.find((dep) => matchesDependency(file, dep));
       if (hit) {
         if (isOwnSkillFile(file, scenario.skill)) {
@@ -493,6 +509,7 @@ export function selectScenariosForChangedFiles(
     }
 
     if (matchedExplicit) continue;
+    if (file.startsWith('src/skills/')) gaps.push(file);
 
     // 6. Unrelated docs, generated assets, or non-evaluated tooling
     if (isUnrelatedDocOrAsset(file)) {
@@ -514,6 +531,9 @@ export function selectScenariosForChangedFiles(
   return {
     selected,
     ignoredFiles,
+    gaps,
+    invalidated: (sharedHarnessChanged || normalizedChanges.includes('eval/scenarios.js'))
+      ? eligible.map(s => s.id) : selected.map(e => e.scenario.id),
     offlineTestsRequired,
     executionSemanticsChanged,
     sharedHarnessChanged,

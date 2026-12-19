@@ -712,6 +712,7 @@ export const EXTENDED_ATOMIC_SCENARIOS = [
     suite: 'mandatory',
     risk: 'high',
     kind: 'journey',
+    stepCount: 2,
     category: 'script',
     smoke: false,
     timeoutMs: 1_200_000,

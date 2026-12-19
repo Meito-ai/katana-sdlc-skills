@@ -797,3 +797,21 @@ describe("MEI-320: this repo's scenario modules", () => {
     assert.deepEqual(diagnostic.selected.filter((s) => s.tier === 'build').map((s) => s.scenario.id), [ablation]);
   });
 });
+
+test('every published instruction change explains its tier or a gap, including secondary flow steps', async () => {
+  const { SCENARIOS } = await import('../../eval/scenarios.js');
+  const { discoverSkills, REPO_ROOT: repoRoot } = await import('../helpers/skills.js');
+  const journey = SCENARIOS.find(s => s.id === 'journey/build-verify-review-address-pr');
+  for (const { name, relPath } of discoverSkills()) {
+    const file = 'src/skills/' + relPath + '/SKILL.md';
+    const { selected, gaps } = selectScenariosForChangedFiles(SCENARIOS, [file], { repoRoot });
+    if (journey.skills.includes(name)) {
+      assert.equal(selected.find(e => e.scenario === journey)?.tier, name === 'build-issue' ? 'build' : 'regression', file);
+    }
+    if (name === 'repair-pr') assert.equal(selected.length, 0);
+    if (!selected.length) assert.deepEqual(gaps, [file]);
+    for (const entry of selected) assert.ok(entry.reasons.some(reason => reason.includes(file)));
+  }
+  const helpers = selectScenariosForChangedFiles(SCENARIOS, ['test/helpers/decisions.js'], { repoRoot });
+  assert.ok(helpers.selected.some(e => e.scenario === journey && e.tier === 'regression'));
+});

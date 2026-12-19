@@ -1,5 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { existsSync, readFileSync, mkdirSync, rmdirSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
 
@@ -21,11 +22,12 @@ import { buildIsolatedEnv, prepareScenarioWorkspace, readExternalOps, readTrace 
 
 /** Error thrown by a model CLI/provider (timeout, non-zero exit, malformed CLI output) — distinct from contract violations. */
 export class EvalProviderError extends Error {
-  constructor(message, { retryable = true, code = 'PROVIDER_ERROR' } = {}) {
+  constructor(message, { retryable = true, code = 'PROVIDER_ERROR', costUsd = null } = {}) {
     super(message);
     this.name = 'EvalProviderError';
     this.retryable = retryable;
     this.code = code;
+    this.costUsd = costUsd;
   }
 }
 
@@ -528,6 +530,7 @@ export function buildExecutionPlan({
   selectionReasons = new Map(),
   mode = 'standard',
   scope = 'routine-pr',
+  ticket,
   runner,
   model,
   diagnosticTrials = 1,
@@ -562,6 +565,7 @@ export function buildExecutionPlan({
     const reasons = selectionReasons.get(scenario.id) ?? ['explicitly requested'];
 
     for (const entry of matrix) {
+      const riskPolicy = { risk, trials: entry.trials, mode };
       const meta = runnerMetaResolver
         ? runnerMetaResolver(entry.runner, entry.model)
         : {
@@ -572,31 +576,27 @@ export function buildExecutionPlan({
             runnerConfig: {},
           };
 
-      const fp = computeScenarioFingerprint({
-        scenario,
-        repoRoot,
-        runner: meta.runner,
-        model: meta.model,
-        cliVersion: meta.cliVersion,
-        isolation: meta.isolation,
-        riskPolicy: { risk, trials: entry.trials, mode },
-        runnerConfig: meta.runnerConfig,
-      });
+      const fp = computeScenarioFingerprint({ scenario, repoRoot, ...meta, riskPolicy });
 
       const cached =
         effectiveAllowReuse && fp.fingerprint
           ? lookupCachedEvidence({
               cacheDir,
               fingerprint: fp.fingerprint,
+              expected: { ...meta, scenarioId: scenario.id, riskPolicy, stepCount: scenario.stepCount },
               requiredTrials: entry.trials,
               allowReuse: true,
             })
           : null;
 
-      const perTrialEstimate = estimateScenarioCost({
+      const stepCount = scenario.stepCount ?? 1;
+      const perStep = estimateScenarioCost({
         category: scenario.category ?? (scenario.kind === 'journey' ? 'journey' : 'classification'),
         model: entry.model,
       });
+      // PR 151 measured $1.03937 for the corrected three-step Sonnet trial.
+      const observed = scenario.id === 'journey/stateful-rule-third-path' && entry.model === DEFAULT_CLAUDE_MODEL;
+      const perTrialEstimate = observed ? 1.03937 : perStep * stepCount;
       const freshTrials = cached ? 0 : entry.trials;
       const itemEstimatedUsd = Math.round(perTrialEstimate * freshTrials * 100_000) / 100_000;
 
@@ -620,10 +620,14 @@ export function buildExecutionPlan({
         model: entry.model,
         meta,
         requiredTrials: entry.trials,
+        riskPolicy,
         freshTrials,
         fingerprint: fp.fingerprint,
         unknownInputs: fp.unknownInputs,
         cached,
+        reuseReason: cached ? 'complete exact match' : !effectiveAllowReuse ? 'reuse disabled'
+          : fp.unknownInputs.length ? 'missing inputs' : 'no complete matching evidence',
+        stepCount,
         perTrialEstimateUsd: perTrialEstimate,
         estimatedCostUsd: itemEstimatedUsd,
       });
@@ -632,34 +636,42 @@ export function buildExecutionPlan({
 
   estimatedRunUsd = Math.round(estimatedRunUsd * 100_000) / 100_000;
   const budget = checkBudgetFit({
-    scope,
+    scope, ticket, now,
     estimatedRunUsd,
     monthlySpentUsd: ledger.totalEstimatedUsd,
     monthlyUnknownCount: ledger.unknownCount,
   });
 
-  const outstandingCases = budget.fits
-    ? []
-    : items
-        .filter((item) => !item.cached)
+  const outstandingCases = items
+        .filter(item => !item.cached && (!budget.fits || item.unknownInputs.length))
         .map((item) => ({
           scenarioId: item.scenarioId,
           runner: item.runner,
           model: item.model,
           requiredTrials: item.requiredTrials,
           estimatedCostUsd: item.estimatedCostUsd,
-          reason: budget.reason,
+          reason: item.unknownInputs.join(', ') || budget.reason,
         }));
 
   return {
     timestamp: now.toISOString(),
     commit,
+    ticket,
+    budgetLedgerPath,
+    ledgerIssues: ledger.issues,
+    monthlyCosts: { subscriptionEstimatedUsd: ledger.subscriptionEstimatedUsd, directApiUsd: ledger.directApiUsd,
+      unknownCount: ledger.unknownCount },
+    previousAttempts: ledger.entries.filter(e => e.attempt && items.some(i => i.scenarioId === e.attempt.scenarioId))
+      .map(e => ({ runId: e.runId, scenarioId: e.attempt.scenarioId, model: e.attempt.model,
+        status: e.pending ? 'pending' : e.attempt.status, knownCostUsd: e.knownCostUsd, unknownCount: e.unknownCount })),
     mode,
     scope,
     allowReuse: effectiveAllowReuse,
     items,
     totals: {
       scenarioCount: scenarios.length,
+      freshSteps: items.reduce((sum, item) => sum + item.freshTrials * item.stepCount, 0),
+      withRetriesUsd: Math.round(estimatedRunUsd * (1 + MAX_PROVIDER_RETRIES) * 100_000) / 100_000,
       entryCount: items.length,
       reusedCount,
       freshEntryCount,
@@ -671,225 +683,71 @@ export function buildExecutionPlan({
   };
 }
 
-async function runSingleWorkspaceTrial({ scenario, runnerFn, repoRoot, keepTemp }) {
+async function runSingleWorkspaceTrial({ scenario, runnerFn, repoRoot, keepTemp, model, beforeStep }) {
   const started = Date.now();
-  const ws = prepareScenarioWorkspace(scenario, { repoRoot, keepTemp });
-
+  const steps = [];
+  const charges = [];
+  let ws, trace, externalOps, pending = false;
+  let result;
   try {
-    if (scenario.kind === 'journey' && Array.isArray(ws.steps) && ws.steps.length > 0) {
-      const stepResults = [];
-      let totalCost = 0;
-      let anyUnknownCost = false;
-      let billingMode = 'subscription-estimate';
-      let resolvedModel = null;
-      const totalUsage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 };
-      let anyUsage = false;
-
-      for (const step of ws.steps) {
-        const stepPrompt = step.buildPrompt({
-          workDir: ws.workDir,
-          ioDir: ws.ioDir,
-          runDir: ws.runDir,
-          deployedSkills: ws.deployedSkills,
-          prevResults: stepResults,
-          context: ws.context,
-        });
-        let runOutput;
-        try {
-          runOutput = await runnerFn({
-            scenario,
-            step,
-            prompt: stepPrompt,
-            workDir: ws.workDir,
-            skillDir: ws.deployedSkills[step.skill] ?? ws.skillDir,
-            ioDir: ws.ioDir,
-            runDir: ws.runDir,
-            binDir: ws.binDir,
-            homeDir: ws.homeDir,
-            tmpDir: ws.tmpDir,
-            context: ws.context,
-          });
-        } catch (stepError) {
-          const isQuotaLimit = stepError instanceof EvalProviderError && stepError.code === 'QUOTA_LIMIT';
-          if (isQuotaLimit) {
-            return {
-              status: 'quota-limited',
-              errorCode: 'QUOTA_LIMIT',
-              retryable: false,
-              contractViolation: false,
-              durationMs: Date.now() - started,
-              costUsd: anyUnknownCost ? null : Math.round(totalCost * 100_000) / 100_000,
-              billingMode,
-              usage: anyUsage ? totalUsage : null,
-              resolvedModel,
-              traceCount: readTrace(ws.traceFile).length,
-              externalOpsCount: readExternalOps(ws.externalOpsFile).length,
-              error: stepError.message,
-              ...(keepTemp ? { runDir: ws.runDir } : {}),
-            };
-          }
-          throw stepError;
-        }
-        const trace = readTrace(ws.traceFile);
-        const externalOps = readExternalOps(ws.externalOpsFile);
-        if (typeof runOutput?.costUsd === 'number' && Number.isFinite(runOutput.costUsd)) {
-          totalCost += runOutput.costUsd;
-        } else {
-          anyUnknownCost = true;
-        }
-        if (runOutput?.billingMode) billingMode = runOutput.billingMode;
-        if (runOutput?.resolvedModel) resolvedModel = runOutput.resolvedModel;
-        if (runOutput?.usage) {
-          anyUsage = true;
-          totalUsage.inputTokens += runOutput.usage.inputTokens ?? 0;
-          totalUsage.cachedInputTokens += runOutput.usage.cachedInputTokens ?? 0;
-          totalUsage.outputTokens += runOutput.usage.outputTokens ?? 0;
-        }
-        const stepRecord = {
-          name: step.name,
-          skill: step.skill,
-          reply: runOutput?.reply ?? '',
-          costUsd: typeof runOutput?.costUsd === 'number' ? runOutput.costUsd : null,
-          durationMs: runOutput?.durationMs ?? null,
-        };
-        if (step.verify) {
-          try {
-            step.verify({ reply: stepRecord.reply, trace, externalOps, context: ws.context, prevResults: stepResults });
-          } catch (verifyError) {
-            return {
-              status: 'fail',
-              contractViolation: true,
-              durationMs: Date.now() - started,
-              costUsd: anyUnknownCost ? null : Math.round(totalCost * 100_000) / 100_000,
-              billingMode,
-              usage: anyUsage ? totalUsage : null,
-              resolvedModel,
-              traceCount: trace.length,
-              externalOpsCount: externalOps.length,
-              error: verifyError instanceof Error ? verifyError.message : String(verifyError),
-              replyPreview: String(stepRecord.reply ?? '').slice(0, 2000),
-              ...(keepTemp ? { runDir: ws.runDir } : {}),
-            };
-          }
-        }
-        stepResults.push(stepRecord);
-      }
-
-      const trace = readTrace(ws.traceFile);
-      const externalOps = readExternalOps(ws.externalOpsFile);
-      try {
-        scenario.verify({
-          steps: stepResults,
-          reply: stepResults[stepResults.length - 1]?.reply ?? '',
-          trace,
-          externalOps,
-          context: ws.context,
-        });
-      } catch (verifyError) {
-        return {
-          status: 'fail',
-          contractViolation: true,
-          durationMs: Date.now() - started,
-          costUsd: anyUnknownCost ? null : Math.round(totalCost * 100_000) / 100_000,
-          billingMode,
-          usage: anyUsage ? totalUsage : null,
-          resolvedModel,
-          traceCount: trace.length,
-          externalOpsCount: externalOps.length,
-          error: verifyError instanceof Error ? verifyError.message : String(verifyError),
-          replyPreview: String(stepResults[stepResults.length - 1]?.reply ?? '').slice(0, 2000),
-          ...(keepTemp ? { runDir: ws.runDir } : {}),
-        };
-      }
-
-      return {
-        status: 'pass',
-        durationMs: Date.now() - started,
-        costUsd: anyUnknownCost ? null : Math.round(totalCost * 100_000) / 100_000,
-        billingMode,
-        usage: anyUsage ? totalUsage : null,
-        resolvedModel,
-        traceCount: trace.length,
-        externalOpsCount: externalOps.length,
-        error: null,
-        ...(keepTemp ? { runDir: ws.runDir } : {}),
-      };
-    }
-
-    const runOutput = await runnerFn({
-      scenario,
-      prompt: ws.prompt,
-      workDir: ws.workDir,
-      skillDir: ws.skillDir,
-      ioDir: ws.ioDir,
-      runDir: ws.runDir,
-      binDir: ws.binDir,
-      homeDir: ws.homeDir,
-      tmpDir: ws.tmpDir,
-      context: ws.context,
-    });
-    const trace = readTrace(ws.traceFile);
-    const externalOps = readExternalOps(ws.externalOpsFile);
-    const costUsd = typeof runOutput?.costUsd === 'number' && Number.isFinite(runOutput.costUsd) ? runOutput.costUsd : null;
-
-    try {
-      scenario.verify({
-        reply: runOutput?.reply ?? '',
-        trace,
-        externalOps,
-        context: ws.context,
+    ws = prepareScenarioWorkspace(scenario, { repoRoot, keepTemp });
+    const journey = scenario.kind === 'journey';
+    const sequence = journey ? ws.steps : [{ skill: scenario.skill, buildPrompt: () => ws.prompt }];
+    for (const step of sequence) {
+      const prompt = step.buildPrompt({ workDir: ws.workDir, ioDir: ws.ioDir, runDir: ws.runDir,
+        deployedSkills: ws.deployedSkills, prevResults: steps, context: ws.context });
+      if (beforeStep && !beforeStep(steps)) throw new EvalProviderError('Budget stopped before next step', {
+        retryable: false, code: 'BUDGET',
       });
-    } catch (verifyError) {
-      return {
-        status: 'fail',
-        contractViolation: true,
-        durationMs: Date.now() - started,
-        costUsd,
-        billingMode: runOutput?.billingMode ?? 'subscription-estimate',
-        usage: runOutput?.usage ?? null,
-        resolvedModel: runOutput?.resolvedModel ?? null,
-        traceCount: trace.length,
-        externalOpsCount: externalOps.length,
-        error: verifyError instanceof Error ? verifyError.message : String(verifyError),
-        replyPreview: String(runOutput?.reply ?? '').slice(0, 2000),
-        ...(keepTemp ? { runDir: ws.runDir } : {}),
-      };
+      pending = true;
+      const output = await runnerFn({
+        scenario, ...(journey ? { step } : {}), prompt,
+        workDir: ws.workDir, skillDir: ws.deployedSkills[step.skill] ?? ws.skillDir,
+        ioDir: ws.ioDir, runDir: ws.runDir, binDir: ws.binDir, homeDir: ws.homeDir,
+        tmpDir: ws.tmpDir, context: ws.context,
+      });
+      pending = false;
+      charges.push(output);
+      trace = readTrace(ws.traceFile);
+      externalOps = readExternalOps(ws.externalOpsFile);
+      if (model && output.resolvedModel && output.resolvedModel !== model) {
+        throw new Error(`Expected model ${model}, got ${output.resolvedModel}`);
+      }
+      const record = { name: step.name, skill: step.skill, reply: output.reply ?? '',
+        costUsd: output.costUsd ?? null, durationMs: output.durationMs ?? null,
+        resolvedModel: output.resolvedModel ?? model, traceCount: trace.length, externalOpsCount: externalOps.length };
+      step.verify?.({ reply: record.reply, trace, externalOps, context: ws.context, prevResults: steps });
+      steps.push(record);
     }
-
-    return {
-      status: 'pass',
-      durationMs: Date.now() - started,
-      costUsd,
-      billingMode: runOutput?.billingMode ?? 'subscription-estimate',
-      usage: runOutput?.usage ?? null,
-      resolvedModel: runOutput?.resolvedModel ?? null,
-      traceCount: trace.length,
-      externalOpsCount: externalOps.length,
-      error: null,
-      ...(keepTemp ? { runDir: ws.runDir } : {}),
-    };
+    scenario.verify({ ...(journey ? { steps } : {}), reply: steps.at(-1).reply, trace, externalOps, context: ws.context });
+    result = { status: 'pass', error: null, observation: { steps, trace, externalOps } };
   } catch (error) {
-    const isProvider = error instanceof EvalProviderError;
-    const isQuotaLimit = isProvider && error.code === 'QUOTA_LIMIT';
-    const retryable = isProvider ? error.retryable : false;
-    return {
-      status: isQuotaLimit ? 'quota-limited' : isProvider ? 'provider-error' : 'fail',
-      errorCode: isProvider ? error.code : null,
-      retryable,
-      contractViolation: !isProvider,
-      durationMs: Date.now() - started,
-      costUsd: isQuotaLimit ? 0 : null,
-      billingMode: 'subscription-estimate',
-      usage: null,
-      resolvedModel: null,
-      traceCount: readTrace(ws.traceFile).length,
-      externalOpsCount: readExternalOps(ws.externalOpsFile).length,
-      error: error instanceof Error ? error.message : String(error),
-      ...(keepTemp ? { runDir: ws.runDir } : {}),
+    const provider = error instanceof EvalProviderError;
+    const quota = provider && error.code === 'QUOTA_LIMIT';
+    if (pending && !quota) charges.push({ costUsd: error.costUsd ?? null });
+    result = {
+      status: quota ? 'quota-limited' : provider ? 'provider-error' : 'fail',
+      errorCode: provider ? error.code : null, retryable: provider && error.retryable,
+      contractViolation: !provider, error: error.message ?? String(error),
+      replyPreview: charges.at(-1)?.reply?.slice(0, 2000),
     };
   } finally {
-    ws.cleanup();
+    ws?.cleanup();
   }
+  const costs = summarizeCosts(charges);
+  const usage = {};
+  for (const charge of charges) {
+    for (const [key, count] of Object.entries(charge.usage ?? {})) usage[key] = (usage[key] ?? 0) + count;
+  }
+  return {
+    ...result, durationMs: Date.now() - started, costs,
+    costUsd: costs.verifiable ? costs.knownCostUsd : null,
+    billingMode: charges[0]?.billingMode ?? 'subscription-estimate',
+    usage: Object.keys(usage).length ? usage : null,
+    resolvedModel: charges.at(-1)?.resolvedModel ?? model ?? null,
+    traceCount: trace?.length ?? null, externalOpsCount: externalOps?.length ?? null,
+    ...(keepTemp && ws ? { runDir: ws.runDir } : {}),
+  };
 }
 
 /**
@@ -897,7 +755,26 @@ async function runSingleWorkspaceTrial({ scenario, runnerFn, repoRoot, keepTemp 
  * with multi-trial execution, retry-once-within-budget for provider/timeout failures,
  * strict unknown-cost preservation, live budget enforcement, and content-addressed evidence reuse.
  */
-export async function runEvalSuite({
+export async function runEvalSuite(options = {}) {
+  const { plan, budgetLedgerPath = plan?.budgetLedgerPath } = options;
+  if (!plan) return executeSuite(options);
+  if (plan.budgetLedgerPath !== budgetLedgerPath) throw new Error('Ledger changed since preview, replan');
+  if (!budgetLedgerPath || !existsSync(budgetLedgerPath)) return executeSuite({ ...options, budgetLedgerPath });
+  const lock = budgetLedgerPath + '.lock';
+  try {
+    mkdirSync(lock);
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    throw new Error(`Eval ledger locked at ${lock}. Check active runs and reconcile pending charges before removing a stale lock.`);
+  }
+  try {
+    return await executeSuite({ ...options, budgetLedgerPath });
+  } finally {
+    rmdirSync(lock);
+  }
+}
+
+async function executeSuite({
   plan,
   scenarios,
   runner,
@@ -909,6 +786,7 @@ export async function runEvalSuite({
   allowReuse = true,
   concurrency = 1,
   onResult,
+  signal,
   now = new Date(),
 } = {}) {
   const suiteStart = Date.now();
@@ -975,89 +853,21 @@ export async function runEvalSuite({
   const quotaLimitedCases = [];
   const quotaLimitedModels = new Map();
 
-  // Pre-run budget check: if the required plan exceeds scope or monthly ceiling, stop before running.
-  if (!plan.budget.fits) {
-    for (const item of plan.items) {
-      if (item.cached) {
-        results.push({
-          id: item.scenarioId,
-          skill: item.skill,
-          suite: item.suite,
-          risk: item.risk,
-          kind: item.kind,
-          runner: item.runner,
-          model: item.model,
-          resolvedModel: item.cached.resolvedModel ?? item.model,
-          cliVersion: item.cached.cliVersion,
-          isolation: item.meta.isolation,
-          runnerConfig: item.meta.runnerConfig,
-          status: 'pass',
-          reused: true,
-          inconsistent: false,
-          provenance: item.cached.provenance,
-          fingerprint: item.fingerprint,
-          trials: item.cached.trials,
-          durationMs: 0,
-          costUsd: 0,
-          billingMode: 'reused',
-          error: null,
-        });
-      } else {
-        outstandingCases.push({
-          scenarioId: item.scenarioId,
-          runner: item.runner,
-          model: item.model,
-          requiredTrials: item.requiredTrials,
-          estimatedCostUsd: item.estimatedCostUsd,
-          reason: plan.budget.reason,
-        });
-      }
-    }
-
-    const costs = summarizeCosts([]);
-    return {
-      timestamp: now.toISOString(),
-      commit: plan.commit,
-      mode: plan.mode,
-      scope: plan.scope,
-      status: 'incomplete',
-      budgetStopReason: plan.budget.reason,
-      total: results.length,
-      passed: results.length,
-      failed: 0,
-      inconclusive: 0,
-      incomplete: outstandingCases.length,
-      quotaLimited: 0,
-      reused: results.length,
-      inconsistentCount: 0,
-      durationMs: Date.now() - suiteStart,
-      totalCostUsd: 0,
-      costs,
-      budget: plan.budget,
-      outstandingCases,
-      quotaLimitedCases: [],
-      warnings: [],
-      missingCoverage: outstandingCases.map((c) => `${c.scenarioId} (${c.model}, ${c.requiredTrials} trial(s)): ${c.reason}`),
-      results,
-    };
-  }
-
+  const runId = randomUUID();
+  const fit = (estimatedRunUsd, unknown = 0) => checkBudgetFit({
+    scope: plan.scope, ticket: plan.ticket, now,
+    estimatedRunUsd, monthlySpentUsd: ledger.totalEstimatedUsd, monthlyUnknownCount: ledger.unknownCount + unknown,
+  });
+  const preflight = fit(plan.totals.estimatedCostUsd);
+  let budgetExhaustedReason = preflight.reason;
   let runSpentUsd = 0;
   let reservedUsd = 0;
-  let budgetExhaustedReason = null;
 
   const tryReserve = (estimateUsd) => {
+    if (signal?.aborted) budgetExhaustedReason = 'Interrupted, replan before resuming';
     if (budgetExhaustedReason) return false;
-    const projectedFit = checkBudgetFit({
-      scope: plan.scope,
-      estimatedRunUsd: runSpentUsd + reservedUsd + estimateUsd,
-      monthlySpentUsd: ledger.totalEstimatedUsd,
-      monthlyUnknownCount: ledger.unknownCount,
-    });
-    if (!projectedFit.fits) {
-      budgetExhaustedReason = projectedFit.reason;
-      return false;
-    }
+    budgetExhaustedReason = fit(runSpentUsd + reservedUsd + estimateUsd).reason;
+    if (budgetExhaustedReason) return false;
     reservedUsd += estimateUsd;
     return true;
   };
@@ -1067,7 +877,7 @@ export async function runEvalSuite({
     if (typeof actualCostUsd === 'number' && Number.isFinite(actualCostUsd)) {
       runSpentUsd += actualCostUsd;
     } else {
-      // Never treat an unknown cost as $0 against live budget ceilings; hold the conservative estimate.
+      budgetExhaustedReason = 'Unknown attempt cost, reconcile the ledger';
       runSpentUsd += estimateUsd;
     }
   };
@@ -1077,7 +887,14 @@ export async function runEvalSuite({
   const executeItem = async (idx) => {
     const item = plan.items[idx];
 
-    if (item.cached && allowReuse) {
+    const current = () => computeScenarioFingerprint({ scenario: item.scenario, repoRoot, ...item.meta, riskPolicy: item.riskPolicy });
+    const unavailable = item.unknownInputs.length ? item.unknownInputs.join(', ')
+      : current().fingerprint !== item.fingerprint ? 'inputs changed since preview' : null;
+    const cached = !unavailable && item.cached && allowReuse && lookupCachedEvidence({
+      cacheDir, fingerprint: item.fingerprint, requiredTrials: item.requiredTrials,
+      expected: { ...item.meta, scenarioId: item.scenarioId, riskPolicy: item.riskPolicy, stepCount: item.stepCount },
+    });
+    if (cached) {
       const reusedEntry = {
         id: item.scenarioId,
         skill: item.skill,
@@ -1086,16 +903,16 @@ export async function runEvalSuite({
         kind: item.kind,
         runner: item.runner,
         model: item.model,
-        resolvedModel: item.cached.resolvedModel ?? item.model,
-        cliVersion: item.cached.cliVersion,
+        resolvedModel: cached.resolvedModel ?? item.model,
+        cliVersion: cached.cliVersion,
         isolation: item.meta.isolation,
         runnerConfig: item.meta.runnerConfig,
         status: 'pass',
         reused: true,
         inconsistent: false,
-        provenance: item.cached.provenance,
+        provenance: cached.provenance,
         fingerprint: item.fingerprint,
-        trials: item.cached.trials,
+        trials: cached.trials,
         durationMs: 0,
         costUsd: 0,
         billingMode: 'reused',
@@ -1106,14 +923,14 @@ export async function runEvalSuite({
       return;
     }
 
-    if (budgetExhaustedReason) {
+    if (unavailable || item.cached || budgetExhaustedReason) {
       outstandingCases.push({
         scenarioId: item.scenarioId,
         runner: item.runner,
         model: item.model,
         requiredTrials: item.requiredTrials,
-        estimatedCostUsd: item.estimatedCostUsd,
-        reason: budgetExhaustedReason,
+        estimatedCostUsd: item.requiredTrials * item.perTrialEstimateUsd,
+        reason: unavailable || (item.cached ? 'Evidence changed since preview, replan' : budgetExhaustedReason),
       });
       return;
     }
@@ -1157,6 +974,13 @@ export async function runEvalSuite({
     }
 
     const runnerFn = runnerFor ? runnerFor({ runner: item.runner, model: item.model }) : runner;
+    if (runnerFn?.meta && cacheDir && computeScenarioFingerprint({
+      scenario: item.scenario, repoRoot, ...runnerFn.meta, riskPolicy: item.riskPolicy,
+    }).fingerprint !== item.fingerprint) {
+      outstandingCases.push({ scenarioId: item.scenarioId, runner: item.runner, model: item.model,
+        requiredTrials: item.requiredTrials, estimatedCostUsd: item.estimatedCostUsd, reason: 'Runner changed since preview' });
+      return;
+    }
     const itemStart = Date.now();
     const trials = [];
     const itemCostEntries = [];
@@ -1175,8 +999,8 @@ export async function runEvalSuite({
           scenarioId: item.scenarioId,
           runner: item.runner,
           model: item.model,
-          requiredTrials: item.requiredTrials - (t - 1),
-          estimatedCostUsd: Math.round(item.perTrialEstimateUsd * (item.requiredTrials - (t - 1)) * 100_000) / 100_000,
+          requiredTrials: item.requiredTrials,
+          estimatedCostUsd: item.estimatedCostUsd,
           reason: budgetExhaustedReason,
         });
         break;
@@ -1185,48 +1009,41 @@ export async function runEvalSuite({
       const attempts = [];
       let finalTrialStatus = 'fail';
       let finalTrialError = null;
-      let reservedForAttempt = true;
 
       for (let attemptNum = 1; attemptNum <= 1 + MAX_PROVIDER_RETRIES; attemptNum += 1) {
         if (attemptNum > 1) {
           if (!tryReserve(item.perTrialEstimateUsd)) {
             finalTrialStatus = 'inconclusive';
             finalTrialError = `${finalTrialError} (retry skipped: ${budgetExhaustedReason})`;
-            reservedForAttempt = false;
             break;
           }
-          reservedForAttempt = true;
         }
 
+        const identity = { scenarioId: item.scenarioId, fingerprint: item.fingerprint, model: item.model,
+          trial: t, attempt: attemptNum, commit: plan.commit };
+        const charge = { now, scope: plan.scope, runId: `${runId}/${idx}/${t}/${attemptNum}` };
+        if (budgetLedgerPath) recordMonthlySpend(budgetLedgerPath, { ...charge, pending: true, attempt: identity });
         const attemptRes = await runSingleWorkspaceTrial({
-          scenario: item.scenario,
-          runnerFn,
-          repoRoot,
-          keepTemp,
+          scenario: item.scenario, model: item.model, runnerFn, repoRoot, keepTemp,
+          beforeStep(steps) {
+            if (signal?.aborted) budgetExhaustedReason = 'Interrupted, replan before resuming';
+            if (budgetExhaustedReason) return false;
+            const spent = summarizeCosts(steps);
+            const remaining = item.perTrialEstimateUsd * (1 - steps.length / item.stepCount);
+            budgetExhaustedReason = fit(runSpentUsd + reservedUsd - item.perTrialEstimateUsd +
+              spent.knownCostUsd + remaining, spent.unknownCount).reason;
+            return !budgetExhaustedReason;
+          },
         });
-
-        if (reservedForAttempt) {
-          settleReservation(item.perTrialEstimateUsd, attemptRes.costUsd);
-          reservedForAttempt = false;
+        settleReservation(item.perTrialEstimateUsd, attemptRes.costUsd);
+        if (budgetLedgerPath) {
+          const { observation, ...details } = attemptRes;
+          recordMonthlySpend(budgetLedgerPath, { ...charge, ...attemptRes.costs, attempt: { ...identity, ...details } });
         }
 
-        attempts.push({
-          attempt: attemptNum,
-          status: attemptRes.status,
-          durationMs: attemptRes.durationMs,
-          costUsd: attemptRes.costUsd,
-          billingMode: attemptRes.billingMode,
-          usage: attemptRes.usage,
-          resolvedModel: attemptRes.resolvedModel,
-          traceCount: attemptRes.traceCount,
-          externalOpsCount: attemptRes.externalOpsCount,
-          error: attemptRes.error,
-          ...(attemptRes.replyPreview ? { replyPreview: attemptRes.replyPreview } : {}),
-          ...(attemptRes.runDir ? { runDir: attemptRes.runDir } : {}),
-        });
-
-        itemCostEntries.push({ costUsd: attemptRes.costUsd, billingMode: attemptRes.billingMode });
-        allCostEntries.push({ costUsd: attemptRes.costUsd, billingMode: attemptRes.billingMode });
+        attempts.push({ attempt: attemptNum, ...attemptRes });
+        itemCostEntries.push(attemptRes);
+        allCostEntries.push(attemptRes);
         if (attemptRes.resolvedModel) resolvedModel = attemptRes.resolvedModel;
 
         if (attemptRes.status === 'pass') {
@@ -1262,7 +1079,12 @@ export async function runEvalSuite({
         error: finalTrialError,
       });
 
-      if (itemQuotaLimited) break;
+      if (budgetExhaustedReason && finalTrialStatus === 'inconclusive') {
+        itemIncomplete = true;
+        outstandingCases.push({ scenarioId: item.scenarioId, runner: item.runner, model: item.model,
+          requiredTrials: item.requiredTrials, estimatedCostUsd: item.estimatedCostUsd, reason: budgetExhaustedReason });
+      }
+      if (itemQuotaLimited || itemIncomplete) break;
     }
 
     const hasFail = trials.some((t) => t.status === 'fail');
@@ -1318,14 +1140,19 @@ export async function runEvalSuite({
       error: firstError,
     };
 
-    if (entryStatus === 'pass' && !inconsistent && cacheDir && item.fingerprint) {
+    if (entry.status === 'pass' && current().fingerprint !== item.fingerprint) {
+      entry.status = 'inconclusive';
+      entry.error = 'Inputs changed during execution, replan';
+    }
+    if (cacheDir && item.fingerprint && (entry.status === 'pass' || hasFail)) {
       writeCachedEvidence({
         cacheDir,
         record: {
           fingerprint: item.fingerprint,
           scenarioId: item.scenarioId,
-          status: 'pass',
+          status: entry.status,
           originalCommit: plan.commit,
+          riskPolicy: item.riskPolicy,
           recordedAt: now.toISOString(),
           runner: entry.runner,
           model: entry.model,
@@ -1352,22 +1179,18 @@ export async function runEvalSuite({
       await executeItem(idx);
     }
   });
-  await Promise.all(workers);
+  const settled = await Promise.allSettled(workers);
+  const error = settled.find(worker => worker.status === 'rejected');
+  if (error) throw error.reason;
   for (const entry of orderedResults) {
     if (entry) results.push(entry);
   }
 
   const costs = summarizeCosts(allCostEntries);
-  if (budgetLedgerPath && allCostEntries.length > 0) {
-    recordMonthlySpend(budgetLedgerPath, {
-      now,
-      scope: plan.scope,
-      knownCostUsd: costs.knownCostUsd,
-      subscriptionEstimatedUsd: costs.subscriptionEstimatedUsd,
-      directApiUsd: costs.directApiUsd,
-      unknownCount: costs.unknownCount,
-    });
-  }
+  const unfinished = plan.items.filter((item, i) => orderedResults[i]?.status !== 'pass');
+  const remainingUsd = unfinished.reduce((sum, item) => sum + item.requiredTrials * item.perTrialEstimateUsd, 0);
+  const budget = fit(costs.knownCostUsd, costs.unknownCount);
+  budgetExhaustedReason ??= budget.reason;
 
   const passed = results.filter((r) => r.status === 'pass').length;
   const failed = results.filter((r) => r.status === 'fail').length;
@@ -1380,7 +1203,7 @@ export async function runEvalSuite({
   // Usage/quota limits on a model are recorded transparently and short-circuited, but do not block the run.
   let status = 'pass';
   if (failed > 0) status = 'fail';
-  else if (incomplete > 0) status = 'incomplete';
+  else if (incomplete > 0 || (budgetLedgerPath && budgetExhaustedReason && plan.totals.freshEntryCount)) status = 'incomplete';
   else if (inconclusive > 0) status = 'inconclusive';
 
   const warnings = [];
@@ -1420,12 +1243,10 @@ export async function runEvalSuite({
     durationMs: Date.now() - suiteStart,
     totalCostUsd: costs.verifiable ? costs.knownCostUsd : null,
     costs,
-    budget: checkBudgetFit({
-      scope: plan.scope,
-      estimatedRunUsd: costs.knownCostUsd,
-      monthlySpentUsd: ledger.totalEstimatedUsd,
-      monthlyUnknownCount: ledger.unknownCount + costs.unknownCount,
-    }),
+    runId, budgetLedgerPath, budget, preflight,
+    deferred: plan.deferred ?? [], gaps: plan.gaps ?? [],
+    remainingUsd: Math.round(remainingUsd * 100_000) / 100_000,
+    nextCommand: plan.nextCommand,
     outstandingCases,
     quotaLimitedCases,
     warnings,
