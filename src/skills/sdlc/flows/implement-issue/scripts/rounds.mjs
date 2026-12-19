@@ -1415,8 +1415,10 @@ try {
       if (active || round !== (completed?.round ?? -1) + 1) {
         throw new Error('resume the active round or start the next round in order');
       }
-      // Round 0 needs no decision, but a pause raised during the first build still holds it.
-      const held = round > 0 ? decisionGate(run, historyOf(run), round, pinned) : pendingDecisions(run).map(describePause);
+      // Round 0 needs no decision, but a pause raised during the first build still holds it, and so does
+      // a build decision too malformed to read: it may be a pause, so it never counts as none.
+      const held = round > 0 ? decisionGate(run, historyOf(run), round, pinned)
+        : [...pendingDecisions(run).map(describePause), ...(decisionState(historyOf(run)).invalid.get(0) ?? [])];
       if (held.length > 0) throw new Error(`cannot begin round ${round}:\n- ${held.join('\n- ')}`);
     }
     if (command === 'complete' && round !== active?.round) throw new Error('round is not active');

@@ -38,7 +38,7 @@ and failure evidence, then complete without `--ledger` if valid; else keep round
 ## Boundary and decisions
 
 Before the first build, append `## Verification boundary` to `attempts.md`: `Requirements`,
-`Obligations` (criteria, required safety and regression checks), `Cases` (representative passes and
+`Obligations` (criteria, safety and regression checks), `Cases` (representative passes and
 failures) and `Limits` (e.g. supplied examples, not every paraphrase). A passing sample never outweighs
 a real counterexample; a new example alone widens nothing.
 
@@ -47,13 +47,13 @@ Before `begin` for cycle `<n>`, after any cycle 2–3 [reassessment](#reassessme
 consequence take `Status: clarify` (`Clarify`: `<ID> -> <gap>`), never a pause or cycle: mark them `answered`
 (`<address-findings dir>/scripts/address.mjs apply --only <IDs>`), re-review at HEAD, then decide again; each ID once.
 Otherwise `continue` with a specific in-scope `Correction`, unasked; or `pause` with `Kind`
-(`scope`/`expansion`/`no-credible-fix`), `Attempts`, `Budget`, `Recommendation` and the smallest single `Question`. Work beyond the boundary (code, tests or eval tooling), judged on the cumulative change, takes the simplest
+(`scope`/`expansion`/`no-credible-fix`), `Attempts`, `Budget`, `Recommendation` and the smallest `Question`. Work beyond the boundary (code, tests or eval tooling), judged on the cumulative change, takes the simplest
 adequate option; a new capability, broader guarantee or design departure pauses for the Engineer (`expansion`, cycle 0 during the first build).
 
-At a pause, ask its `Question` with those fields and stop without edits, publication or retries; terminal stops win.
+At a pause, ask its `Question` with those fields once `rounds.mjs status` lists it `pending`, and stop without edits, publication or retries; terminal stops win.
 Record the reply as `## Resolution cycle <n>` (`By: engineer`, `Answer`, `Evidence`; `no-credible-fix`
 also takes `By: implementer` with a materially different `Plan`), re-read requirements, commits and evidence, then
-decide again. A resolution closes no finding.
+decide again (cycle 0: rebuild). A resolution closes no finding.
 
 ## Fix within a cycle
 
@@ -84,7 +84,7 @@ closed findings, attempts and failures by shared rule or cause across ID, locati
 (no `--ledger` without review): reuse valid assessments at matching pins; stop before edits on
 missing evidence.
 
-Record `## Reassessment cycle <n>` in `attempts.md` (`Pins`, `Status`: `recurrence`/`no-recurrence`/`scope-conflict`, `Checked`, `Blockers` open per round, e.g. `9 -> 12`, Nits,
+Record `## Reassessment cycle <n>` (`Pins`, `Status`: `recurrence`/`no-recurrence`/`scope-conflict`, `Checked`, `Blockers` open per round, Nits,
 checks and gaps apart). Growth or recurrence adds `Growth` and `Simpler design`; distinct new defects skip redesign. For each recurrence (`### Recurrence · <Class>`), record `Prior`,
 `Current`, `Owners`, `Pins`, `Root cause`, `Why prior fix failed`, `Alternatives`,
 `Selected correction`, `Design` (`retained`/`revised`), `Design retention:` (unless revised),

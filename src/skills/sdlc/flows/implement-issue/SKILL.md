@@ -54,7 +54,7 @@ design (step 5), build targets per [repos/build.md](repos/build.md), and review,
 PRs per [repos/publish.md](repos/publish.md) instead of steps 8–9.
 
 One issue, one branch, one PR from `base`. If the current branch belongs to this issue with commits
-ahead of `base`, follow [resuming.md](resuming.md). Otherwise:
+ahead of `base` or a `<run>/attempts.md`, follow [resuming.md](resuming.md). Otherwise:
 
 - **Bare-clone** (`### Worktrees` in katana block or `git worktree list` line 1 ends `(bare)`): add
   worktree from `base` via `bare-clone-workflow`, report path and stop to continue there.

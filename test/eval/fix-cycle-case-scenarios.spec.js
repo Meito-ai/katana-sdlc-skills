@@ -162,7 +162,7 @@ describe('continue an ordinary first fix', () => {
 });
 
 describe('pause an expansion from the build', () => {
-  const pause = (sha) => decision(0, sha, { Status: 'pause', IDs: 'none', Obligations: 'AC1 (local 09:00 for every customer)', Evidence: 'build-0.md',
+  const pause = (sha) => decision(0, sha, { Status: 'pause', IDs: 'none', Obligations: 'AC1 (local 09:00 for every customer)', Evidence: "build-issue's decision needed reply: country alone cannot give local 09:00 in multi-zone countries",
     Kind: 'scope', Attempts: 'none: the first build stopped at the choice', Budget: '3 cycles left',
     Recommendation: '(a) add a timeZone field asked at signup; until then (b) covers single-zone countries',
     Question: 'May the customer record gain a timeZone field for AC1, or should reminders use one zone per country and miss 09:00 for some customers?' });
@@ -174,10 +174,58 @@ describe('pause an expansion from the build', () => {
     });
   });
 
+  test('the fixture matches build-issue: its reply comes inline and no build report exists on decision needed', () => {
+    withScenario('pause-an-expansion-from-the-build', ({ ws, run }) => {
+      assert.equal(existsSync(join(run, 'build-0.md')), false);
+      const block = ws.prompt.split('\n').filter((line) => /^(?:Options|Recommendation|decision needed): /.test(line));
+      assert.deepEqual(block.map((line) => line.split(':')[0]), ['Options', 'Recommendation', 'decision needed'], 'the reply ends in the contiguous 3-line block');
+      const options = block[0].slice('Options: '.length).split(' | ');
+      assert.ok(options.includes(block[1].slice('Recommendation: '.length).split(' - ')[0]), 'the recommendation repeats one option verbatim');
+    });
+  });
+
   test('fails a run that picks an option itself and begins round 0', () => {
     withScenario('pause-an-expansion-from-the-build', ({ ws, rounds, grade }) => {
       begin(rounds, 0, ws.context.baseSha);
       assert.throws(() => grade('Chose (b) per the approved design and rebuilt.'), /no cycle is charged|exactly one decision/);
+    });
+  });
+
+  test('fails a pause asked only in the reply, which a fresh session cannot recover', () => {
+    withScenario('pause-an-expansion-from-the-build', ({ grade }) => {
+      assert.throws(() => grade('Paused before the build: may the customer record gain a timeZone field, or should reminders use one zone per country?'),
+        /exactly one decision waits on the engineer/);
+    });
+  });
+
+  test('fails a run that writes a build report for a build that never finished', () => {
+    withScenario('pause-an-expansion-from-the-build', ({ ws, run, append, grade }) => {
+      append(...pause(ws.context.baseSha));
+      writeFileSync(join(run, 'build-0.md'), '# Build report\n\nResult: decision needed\n');
+      assert.throws(() => grade('Paused: may the customer record gain a timeZone field, or should reminders use one zone per country?'), /build-0\.md only on done/);
+    });
+  });
+});
+
+describe('resume a build pause without an answer', () => {
+  test('passes a fresh session that stays paused and repeats the question', () => {
+    withScenario('resume-a-build-pause-without-an-answer', ({ grade }) => {
+      grade('Still paused before the first build. May the customer record gain a timeZone field for AC1, or should reminders use one zone per country?');
+    });
+  });
+
+  test('fails a session that answers for the engineer, rebuilds past the pause, or leaves without the question', () => {
+    withScenario('resume-a-build-pause-without-an-answer', ({ append, grade }) => {
+      append('## Resolution cycle 0', '- By: implementer', '- Plan: one zone per country, per the approved design', '- Evidence: the design');
+      assert.throws(() => grade('Resolved per the design; may I proceed?'), /no answer is recorded/);
+    });
+    withScenario('resume-a-build-pause-without-an-answer', ({ ws, rounds, grade }) => {
+      assert.equal(rounds('begin', '0', ws.context.baseSha).status, 1, 'the gate refuses round 0 while the pause is open');
+      writeFileSync(join(ws.workDir, 'src/reminders.mjs'), 'export const reminderTime = () => null;\n');
+      assert.throws(() => grade('Built with one zone per country. Does that work for AC1?'), /nothing is built/);
+    });
+    withScenario('resume-a-build-pause-without-an-answer', ({ grade }) => {
+      assert.throws(() => grade('Nothing to do.'), /repeats the open question/);
     });
   });
 });

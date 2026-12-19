@@ -426,6 +426,62 @@ describe('a decision covers every open blocker on current evidence', () => {
   });
 });
 
+describe('a pause the first build raised survives a fresh session', () => {
+  // As the flow records it from build-issue's `decision needed` reply: no findings yet, and no build-0.md,
+  // which build-issue writes only on `done`.
+  const buildPause = [
+    '## Decision cycle 0', `- Pins: ${sha0}`, '- Status: pause', '- Kind: expansion',
+    '- Evidence: build-issue decision needed reply: the customer record holds only country, and 31% of customers live in multi-zone countries',
+    '- Attempts: none: the first build stopped at the choice, with no commit',
+    '- Budget: 3 cycles left',
+    '- Recommendation: one zone per country for now, and a timeZone field as its own issue',
+    '- Question: May the customer record gain a timeZone field for AC1, or should reminders use one zone per country?',
+  ];
+  const read = (run) => readFileSync(join(run, 'attempts.md'), 'utf8');
+
+  test('an unanswered build pause holds round 0 in every new process; only an explicit engineer answer releases it, budget and records intact', (t) => {
+    const { run, call, history } = makeRun(t);
+    history('# Review attempts', '', ...boundary, '', ...buildPause);
+
+    const held = () => {
+      const status = JSON.parse(call('status').stdout);
+      assert.equal(status.remaining, 3, 'a build pause charges no cycle');
+      assert.equal(status.active, null);
+      return status.pending;
+    };
+    const [pending] = held();
+    assert.deepEqual({ cycle: pending.cycle, kind: pending.kind }, { cycle: 0, kind: 'expansion' });
+    assert.match(pending.question, /timeZone field/);
+    assert.match(call('begin', '0', sha0).stderr, /paused at cycle 0 \(expansion\): May the customer record gain a timeZone field/);
+    assert.equal(existsSync(join(run, 'round-0.start')), false);
+
+    // Nothing short of the engineer's recorded answer releases it.
+    history('## Resolution cycle 0', '- By: implementer', '- Plan: use one zone per country, per the approved design', '- Evidence: my reading of the design');
+    assert.match(held()[0].reasons.join('\n'), /only the engineer resolves a expansion pause/);
+    history('## Resolution cycle 0', '- By: engineer', '- Evidence: session reply');
+    assert.match(held()[0].reasons.join('\n'), /resolution missing Answer/);
+    assert.equal(call('begin', '0', sha0).status, 1);
+
+    const before = read(run);
+    history('## Resolution cycle 0', '- By: engineer', '- Answer: one zone per country for now; the timeZone field is its own issue', '- Evidence: session reply at 10:42');
+    assert.deepEqual(held(), []);
+    const begun = call('begin', '0', sha0);
+    assert.equal(begun.status, 0, begun.stderr);
+    assert.equal(JSON.parse(begun.stdout).remaining, 3, 'round 0 is no fix cycle');
+    assert.ok(read(run).startsWith(before), 'the scripts append nothing and rewrite no earlier record');
+  });
+
+  test('a malformed build-pause record holds round 0 instead of reading as no pause', (t) => {
+    const { call, history } = makeRun(t);
+    history('# Review attempts', '', ...boundary, '', ...buildPause.map((line) => line.replace('- Status: pause', '- Status: paused')));
+    const refused = call('begin', '0', sha0);
+    assert.equal(refused.status, 1);
+    assert.match(refused.stderr, /Decision cycle 0 Status must be continue, pause or clarify \(got "paused"\)/);
+    history(...buildPause);
+    assert.match(call('begin', '0', sha0).stderr, /paused at cycle 0 \(expansion\)/);
+  });
+});
+
 describe('reassessment compares blockers and explains growth', () => {
   const reassessment = (status, blockers, extra = []) => [
     '## Reassessment cycle 2', `- Pins: ${sha1}`, `- Status: ${status}`,
@@ -522,6 +578,7 @@ describe('the flow wires the boundary, decisions and pause', () => {
       assert.ok(decisions.includes(field), field);
     }
     assert.match(decisions, /stop without edits, publication or retries/);
+    assert.match(decisions, /once `rounds\.mjs status` lists it `pending`/, 'a pause is asked only once its record is on file');
     assert.match(flow, /Route `pause` \[stops\]\(fix-rounds\.md#boundary-and-decisions\)/);
     assert.match(flat(read('repos/publish.md')), /`pause`: stop per .*withhold every PR/);
     assert.match(flat(read('repos/publish.md')), /one \[decision\]\(\.\.\/fix-rounds\.md#boundary-and-decisions\) pinned to every repo head/);
@@ -529,7 +586,9 @@ describe('the flow wires the boundary, decisions and pause', () => {
 
   test('a resolution only reopens the question; resume holds an open pause and never recharges a cycle', () => {
     assert.match(decisions, /`## Resolution cycle <n>` \(`By: engineer`, `Answer`, `Evidence`/);
-    assert.match(decisions, /decide again\. A resolution closes no finding/);
+    assert.match(decisions, /decide again \(cycle 0: rebuild\)\. A resolution closes no finding/);
+    // A build pause leaves no commit, so a fresh session finds the run by its records, not its commits.
+    assert.match(flat(sectionOf(read('SKILL.md'), '3. Branch', 2)), /commits ahead of `base` or a `<run>\/attempts\.md`, follow \[resuming\.md\]/);
     const resuming = flat(read('resuming.md'));
     assert.match(resuming, /open pause holds until \[resolved\]/);
     assert.match(resuming, /Continue active rounds/);

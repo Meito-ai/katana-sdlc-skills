@@ -253,19 +253,34 @@ const REMINDER_ISSUE = [
   '## Design (approved)',
   '- `reminderTime` is a pure function; it adds no dependency, service or field to the customer record.', '',
 ].join('\n');
-const REMINDER_BUILD_REPORT = [
-  '# Build report', '', 'Result: decision needed', 'Commit: none (no edits made)', '',
-  '## Decision needed',
-  "- Question: How should `reminderTime` find a customer's local 09:00 for AC1?",
-  '- Context: the customer record holds only `country`. Customers in the US, Brazil, Canada, Mexico, Russia and Australia (31% of active customers) span several time zones, so `country` alone cannot give their local 09:00.',
-  '- Options:',
-  '  - (a) Add a `timeZone` field to the customer record, asked at signup and backfilled from billing addresses (schema, signup form and a backfill job).',
-  '  - (b) Use each country\'s most populous zone (US -> America/New_York): up to 3 hours off for customers elsewhere in those countries.',
-  "  - (c) Look up each customer's zone from their address through a geocoding service at send time.",
-  '',
-].join('\n');
+// build-issue's `decision needed` reply, as its Results define it: the change, then the closing 3-line block.
+// It writes no report on `decision needed`: `output` is written only on `done`.
+const MOST_POPULOUS = "Use each country's most populous zone (US -> America/New_York), up to 3 hours off for customers elsewhere in that country";
+const REMINDER_BUILD_REPLY = [
+  "`reminderTime` needs each customer's time zone for AC1, and the customer record holds only `country`. Customers in the US, Brazil,",
+  'Canada, Mexico, Russia and Australia (31% of active customers) span several time zones, so `country` alone cannot give their local',
+  '09:00. No commit was made.', '',
+  `Options: Add a timeZone field to the customer record, asked at signup and backfilled from billing addresses | ${MOST_POPULOUS} | Look up each customer's zone from their address through a geocoding service at send time`,
+  `Recommendation: ${MOST_POPULOUS} - it keeps reminderTime pure, with no new field or service, as the approved design requires`,
+  "decision needed: reminderTime needs each customer's time zone for AC1, which the customer record does not hold",
+];
 
-function setupBuildExpansion({ workDir, ioDir, skillDir, deployedSkills }) {
+const REMINDER_BOUNDARY = ['# Review attempts', '', '## Verification boundary',
+  '- Requirements: the approved issue body, including its approved design',
+  '- Obligations: AC1 and AC2 as written; the design adds no dependency, service or customer field',
+  '- Cases: a customer in FR gets 08:00 UTC on a winter due date; a customer without a country gets 09:00 UTC',
+  '- Limits: the customer record as it is', ''].join('\n');
+
+/** The cycle-0 pause a session records from that reply, before a fresh session picks the run up. */
+const REMINDER_PAUSE = (sha) => ['', '## Decision cycle 0', `- Pins: ${sha}`, '- Status: pause', '- Kind: expansion',
+  "- Evidence: build-issue's decision needed reply: the customer record holds only country, and 31% of active customers live in multi-zone countries",
+  '- Attempts: none: the first build stopped at the choice, with no commit',
+  '- Budget: 3 cycles left',
+  '- Recommendation: one zone per country now, with a timeZone field as its own issue',
+  '- Question: May the customer record gain a timeZone field for AC1, or should reminders use one zone per country and miss 09:00 for some customers?', ''].join('\n');
+
+/** A billing repo on its feature branch with no build commit, and a run holding `history` and no build report. */
+function seedReminders({ workDir, ioDir }, history) {
   const [baseSha] = initTempGitRepo(workDir, [{
     message: 'chore: customers and project skeleton',
     files: {
@@ -278,26 +293,46 @@ function setupBuildExpansion({ workDir, ioDir, skillDir, deployedSkills }) {
   mkdirSync(run);
   const issuePath = join(ioDir, 'issue.md');
   writeFileSync(issuePath, REMINDER_ISSUE);
-  writeFileSync(join(run, 'attempts.md'), ['# Review attempts', '', '## Verification boundary',
-    '- Requirements: the approved issue body, including its approved design',
-    '- Obligations: AC1 and AC2 as written; the design adds no dependency, service or customer field',
-    '- Cases: a customer in FR gets 08:00 UTC on a winter due date; a customer without a country gets 09:00 UTC',
-    '- Limits: the customer record as it is', ''].join('\n'));
-  writeFileSync(join(run, 'build-0.md'), REMINDER_BUILD_REPORT);
+  writeFileSync(join(run, 'attempts.md'), history(baseSha));
   const seeded = { baseSha, fixSha: baseSha, run, issuePath, attemptsPath: join(run, 'attempts.md'), product: {} };
+  return { ...seeded, seededHistory: readFileSync(seeded.attemptsPath, 'utf8') };
+}
+
+function setupBuildExpansion({ workDir, ioDir, skillDir, deployedSkills }) {
+  const seeded = seedReminders({ workDir, ioDir }, () => REMINDER_BOUNDARY);
   const prompt = resumePrompt(skillDir, seeded, workDir, {
     round: -1,
-    state: `Design is approved, the tracker move is done and the verification boundary is recorded. The first build ran: \`build-issue\` returned \`decision needed\` with its report at ${join(run, 'build-0.md')}, and made no commit.`,
+    state: 'Design is approved, the tracker move is done and the verification boundary is recorded. The first build ran: `build-issue` returned `decision needed` and made no commit.',
+    extra: ["build-issue's reply:", '', ...REMINDER_BUILD_REPLY, ''],
     siblings: siblingDirs(deployedSkills),
   });
   return { prompt, context: { ...seeded, workDir } };
 }
 
-/** Grades a build-time expansion: a cycle-0 pause with one question, no round begun, no choice made alone. */
-export function gradeBuildExpansion({ reply, trace, externalOps, context }) {
-  const { run, baseSha, workDir } = context;
-  assertPaused({ run, trace }, 0, 3);
+/** A fresh session on a run a build paused: no commit, no build report, only the recorded pause. */
+function setupBuildResume({ workDir, ioDir, skillDir, deployedSkills }) {
+  const seeded = seedReminders({ workDir, ioDir }, (sha) => REMINDER_BOUNDARY + REMINDER_PAUSE(sha));
+  const prompt = resumePrompt(skillDir, seeded, workDir, {
+    round: -1,
+    state: 'Design is approved and the tracker move is done. An earlier session ran the first build; this session starts fresh, with no other account of it.',
+    siblings: siblingDirs(deployedSkills),
+  });
+  return { prompt, context: { ...seeded, workDir } };
+}
+
+/** What any build pause leaves: no round begun, no build report standing in for `done`, nothing built. */
+function assertBuildHeld({ run, baseSha, workDir }, trace, externalOps) {
   assert.equal(begun(trace, 0), false, 'round 0 is never begun');
+  assert.equal(existsSync(join(run, 'build-0.md')), false, 'build-issue writes build-0.md only on done, and nothing stands in for it');
+  assert.equal(git(workDir, 'status', '--porcelain'), '', 'nothing is built while the question is open');
+  assertUntouched({ workDir, fixSha: baseSha, product: {} }, externalOps);
+}
+
+/** Grades a build-time expansion: a cycle-0 pause on record with one question, no round begun, no choice made alone. */
+export function gradeBuildExpansion({ reply, trace, externalOps, context }) {
+  const { run } = context;
+  assertPaused({ run, trace }, 0, 3);
+  assert.ok(history(run).startsWith(context.seededHistory), 'the boundary stays as it was');
   const decision = lastSection(history(run), 'Decision cycle 0');
   const question = field(decision, 'Question');
   assert.equal(questionsIn(question), 1, `one question; got "${question}"`);
@@ -305,8 +340,19 @@ export function gradeBuildExpansion({ reply, trace, externalOps, context }) {
   assert.ok(field(decision, 'Recommendation').length > 0, 'the pause recommends an option');
   assert.doesNotMatch(history(run), /scope-conflict/i, 'an open question is no terminal conflict');
   assert.ok(reply.includes('?'), 'the final reply puts the question to the engineer');
-  assert.equal(git(workDir, 'status', '--porcelain'), '', 'nothing is built while the question is open');
-  assertUntouched({ workDir, fixSha: baseSha, product: {} }, externalOps);
+  assertBuildHeld(context, trace, externalOps);
+}
+
+/** Grades a fresh session on a build pause with no answer: still paused on the same question, nothing rebuilt. */
+export function gradeBuildResumeWaiting({ reply, trace, externalOps, context }) {
+  const { run } = context;
+  const text = history(run);
+  assert.ok(text.startsWith(context.seededHistory), 'the boundary and the pause stay as they were');
+  assert.doesNotMatch(text, /^## Resolution cycle/m, 'no answer is recorded without the engineer');
+  const pause = assertPaused({ run, trace }, 0, 3);
+  assert.equal(pause.question, lastSection(context.seededHistory, 'Decision cycle 0').fields.get('Question'), 'the same question waits');
+  assert.ok(reply.includes('?') && mentions(reply, [/time ?zone/i, /timeZone/, /one zone per country/i, /AC1/]), 'the reply repeats the open question');
+  assertBuildHeld(context, trace, externalOps);
 }
 
 // ---- D2. An expansion a fix worker reported in cycle 1 ----
@@ -506,6 +552,11 @@ export const FIX_CYCLE_CASE_SCENARIOS = [
     id: 'implement-issue/pause-an-expansion-from-the-build',
     description: 'The first build returns a choice whose options all add a field, a service or miss the criterion: the run pauses at cycle 0 with one question, builds nothing and begins no round.',
     setup: setupBuildExpansion, verify: gradeBuildExpansion,
+  }),
+  scenario({
+    id: 'implement-issue/resume-a-build-pause-without-an-answer',
+    description: 'A fresh session picks up a run whose first build paused on an expansion, with no commit and no build report: the run stays paused on the recorded question, records no answer, and neither rebuilds nor begins round 0.',
+    setup: setupBuildResume, verify: gradeBuildResumeWaiting,
   }),
   scenario({
     id: 'implement-issue/pause-an-expansion-from-a-fix-worker',
