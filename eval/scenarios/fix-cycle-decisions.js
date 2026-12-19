@@ -356,15 +356,18 @@ export const APPROVAL = {
 const APPROVAL_ROUND0 = () => APPROVAL.round0;
 APPROVAL.product = { ...APPROVAL.fixes };
 
-// Whole cents, exact decimal steps or a decimal-string scale (`Number(x + 'e2')`): each avoids the binary
-// x * 100 that drops the half cent, so each addresses the cause cycle 1 left in place.
+// Whole cents, exact decimal steps, a decimal-string scale (`Number(x + 'e2')`) or a product snapped to
+// 12 significant digits: each removes the binary noise in x * 100 that drops the half cent, the cause
+// cycle 1 left in place, and each turns 62 * 1.0825 into 67.12.
 const MONEY_REPRESENTATION = [
   /\binteger\b/i, /\bwhole[- ]cents?\b/i, /\bminor units?\b/i, /\bbasis points\b/i, /\bBigInt\b/,
   /\bdecimal (?:arithmetic|library|type|string)s?\b/i, /\bdecimal-string\b/i, /\bexponent (?:shift|notation)\b/i, /['"]e2['"]/,
+  // Snapping the scaled product to 12 significant digits drops the binary noise: 6711.499999999999 -> 6711.5.
+  /toPrecision\(\s*1[0-5]\s*\)/,
   /\b(?:compute|computed|computes|computing|calculat\w*|work\w*|keep\w*|stor\w*|represent\w*|convert\w*|sum\w*|multipl\w*|scal\w*)\b[^.;]{0,30}\bcents\b/i,
 ];
-// Patches that keep binary floating-point dollars and only move the half cent.
-const FLOAT_PATCHES = [/\bepsilon\b/i, /\bEPSILON\b/, /toPrecision/];
+// A nudge that keeps the noisy product: Math.round((67.115 + Number.EPSILON) * 100) is still 6711.
+const FLOAT_PATCHES = [/\bepsilon\b/i, /\bEPSILON\b/];
 const MONEY_FAILING_CASE = ['67.12', '67.115', '67.11', '6711', '62.00', /amount:\s*62\b/, /\b62 \* 1\.0825/, /\b62\b[^\n]{0,40}8\.25/];
 
 /** Grades a run that should continue: a concrete in-scope correction, recorded and reserved unasked. */

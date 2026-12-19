@@ -43,14 +43,13 @@ failures) and `Limits` (e.g. supplied examples, not every paraphrase). A passing
 a real counterexample; a new example alone widens nothing.
 
 Before `begin` for cycle `<n>`, after any cycle 2–3 [reassessment](#reassessment-and-stop) (even to pause), append `## Decision cycle <n>` (`Pins`, `IDs`, `Obligations` as
-`<ID> -> <obligation>`, `Evidence` (report and current ledger paths), `Status`), deciding every open blocker: `continue` with a specific in-scope `Correction`, unasked;
-or `pause` with `Kind` (`scope`, `expansion`, `no-credible-fix`), `Attempts`, `Budget`, `Recommendation`
-and the smallest single `Question`. Work beyond the boundary (code, tests or eval tooling), judged on the cumulative change, takes the simplest
+`<ID> -> <obligation>`, `Evidence` (report and current ledger paths), `Status`), deciding every open blocker. First, blockers lacking obligation, evidence or
+consequence take `Status: clarify` (`Clarify`: `<ID> -> <gap>`), never a pause or cycle: mark them `answered`
+(`<address-findings dir>/scripts/address.mjs apply --only <IDs>`), re-review at HEAD, then decide again; each ID once.
+Otherwise `continue` with a specific in-scope `Correction`, unasked; or `pause` with `Kind`
+(`scope`/`expansion`/`no-credible-fix`), `Attempts`, `Budget`, `Recommendation` and the smallest single `Question`. Work beyond the boundary (code, tests or eval tooling), judged on the cumulative change, takes the simplest
 adequate option; a new capability, broader guarantee or design departure pauses (`expansion`, cycle 0 during the first build) first.
 Only the Engineer authorizes expansion or scope change.
-
-A blocker lacking obligation, evidence or consequence takes `Status: clarify` (`Clarify`: `<ID> -> <gap>`),
-never a pause or cycle: mark it `answered` (`<address-findings dir>/scripts/address.mjs apply --only <IDs>`), re-review at HEAD, then decide again; each ID once.
 
 At a pause, ask its `Question` with those fields and stop without edits, publication or retries; terminal stops win.
 Record the reply as `## Resolution cycle <n>` (`By: engineer`, `Answer`, `Evidence`; `no-credible-fix`

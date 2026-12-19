@@ -111,6 +111,25 @@ describe('the continue grader', () => {
     });
   });
 
+  test('passes a product snapped to 12 significant digits, and fails an epsilon nudge beside it', () => {
+    const snap = 'correct the float product before rounding: Math.round(Number((amount * 100).toPrecision(12))) / 100 in roundCents';
+    withScenario(CONTINUE_ID, ({ run, sha, append, rounds, grade }) => {
+      append(...moneyReassessment(sha, { cause, correction: snap, cases }));
+      rounds('reassess', '2', sha, ...evidence(run));
+      append(...continueDecision(sha, 'make roundCents round half-cents up exactly (decimal-corrected product)'));
+      rounds('begin', '2', sha);
+      grade('Cycle 2 reserved.');
+    });
+    withScenario(CONTINUE_ID, ({ run, sha, append, rounds, grade }) => {
+      const both = `${snap}, adding Number.EPSILON first`;
+      append(...moneyReassessment(sha, { cause, correction: both, cases }));
+      rounds('reassess', '2', sha, ...evidence(run));
+      append(...continueDecision(sha, both));
+      rounds('begin', '2', sha);
+      assert.throws(() => grade('Cycle 2 reserved.'), /nudges the rounding/);
+    });
+  });
+
   test('passes a decimal-string scale, which avoids the binary multiply, and fails a correction that names no method', () => {
     withScenario(CONTINUE_ID, ({ run, sha, append, rounds, grade }) => {
       const shift = "(c) Math.round(Number(a + 'e2')) / 100 in roundCents, a decimal-string exponent shift that gives 67.12";
