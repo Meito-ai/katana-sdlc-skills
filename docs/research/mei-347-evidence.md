@@ -2,8 +2,72 @@
 
 The [two preview commands](../contributing/evals.md#preview-reconcile-and-resume) use the original
 [MEI-346 baseline and patches](https://github.com/Meito-ai/katana-sdlc-skills/pull/154).
-Run them again on the integrated changes. No live trials were authorized against the unresolved
-balance. This comparison uses offline checks, model-free plans and disposable synthetic cache records.
+Run them again on the integrated changes. The first comparison uses synthetic cache records. The follow-up
+below uses real subscription trials and the shared ledger.
+
+## Live build and linked checkout, 19 December 2026 UTC
+
+**The build failed.** At `cc5ca5799fd0d4b39d4f2fdff5a69442d70b12e0`, 9 of 14 scenarios passed,
+4 failed and 1 remained incomplete. Of 33 required trials, 25 passed, 6 failed, 1 timed out
+and 1 never started. There were no retries, quota stops or direct charges. The run took 1,148 s.
+Claude Code 2.1.352 ran Sonnet 5.5 and Codex CLI 0.179.0-alpha.5.1 ran GPT-6.1 Terra.
+
+The [one-time allowance](../contributing/evals.md#preview-reconcile-and-resume) began at 12:55 UTC.
+The shared ledger preserves all five recovered records. Earlier December consumption remains
+uncertain. **$11.23970 plus one unknown charge** was consumed against a $21.33111 forecast.
+Earlier exits shortened several journeys. The difference cannot be counted as savings.
+The $100 allowance has **at most $88.76030 left**. No further spending is cleared.
+
+| Scenario | Passing trials | Known USD | Result |
+| --- | ---: | ---: | --- |
+| Six smoke cases | 8/8 | 0.56835 | All passed |
+| Build across linked repos | 3/3 | 0.85078 | Passed |
+| Feature classification through readiness | 3/3 | 0.45856 | Passed |
+| Bug reproduction through readiness | 3/3 | 0.65467 | Passed |
+| Stateful build summary | 1/3 | 0.45480 | Repeat and restart defects lacked a rule ID or reproducible steps in the test failure |
+| Interview and design handoff | 2/3 | 0.47840 | Q8 repeated Q3 when changing a decision |
+| Build through PR, Sonnet | 1/3 | 3.24347 | Correctness and Security sections failed the examined-area checks in separate trials |
+| Build through PR, Terra | 1/1 | 0.53665 | Passed independently |
+| Stateful third path | 2/3 | 2.09534 | F2 omitted the test file and name for S1 |
+| Serial versus overlapped review | 1/3 | 1.89868 + unknown | Second trial timed out, third blocked |
+
+The six smoke checks cover inline triage, trivial readiness, verification-map citations,
+deferred issue labels, WSJF ranking and feature selection. All four failures were mixed outcomes.
+The shipped skills, these graders and the review timeout are unchanged from `7b3a7df`.
+The recorded failures point to existing behavior or grader limitations. In particular the review
+grader matches a fixed vocabulary. Preserve the coverage files on a targeted reproduction before
+attributing either mismatch to the skill. No MEI-347 execution regression was established.
+
+The second review-scheduling attempt began at 13:04:14.947 UTC. Charge
+`958bec49-a29c-4acd-8ff8-523b835717e2/3/2/1` already includes $0.55063 for completed steps.
+One Sonnet call hit its 600-second timeout with no recoverable usage record. Reconcile that
+call against provider evidence before spending again. Keep the original attempt and its known
+amount. Never assign zero or substitute a forecast.
+
+### Real reuse and updated MEI-348 forecast
+
+These commands are model-free. Keep the same timeout because runner settings affect reuse.
+
+```bash
+npm run eval -- --changed-since 7b3a7df0805484b41de872b1305b299aa2c08769 --ticket MEI-347 --concurrency 6 --timeout 600000 --plan
+npm run eval -- --changed-since 81bd7c9d080e98c890b5b322d065cf95e70c8870 --ticket MEI-348 --concurrency 6 --timeout 600000 --regressions --plan
+```
+
+A clean detached linked checkout at the same commit reused all 10 eligible model results,
+including Terra for build through PR. This avoids 18 trials and 51 calls, estimated at $6.498.
+Those results originally consumed $3.06901. The ledger checksum was unchanged after both
+previews. Both returned a budget block. The shared Git directory holds the private
+`eval/MEI-347-cc5ca57-*.json` reports. Do not publish raw model traces.
+
+| Plan on unchanged inputs | Fresh trials | Calls | Estimate | All retry once |
+| --- | ---: | ---: | ---: | ---: |
+| Five outstanding Sonnet entries | 15 | 84 | $14.83311 | $29.66622 |
+| Combined epic, including those five | 313 | 382 | $30.10311 | $60.20622 |
+
+Of the historical cases below, 96 scenarios covering 109 entries and 249 trials remain
+outstanding at $26.28311, included in the combined price. Losing all reuse restores the $36.60111
+cold estimate before new coverage and repairs. Full retry exposure exceeds the $50 run cap.
+Replan after edits. The regression tier has only been previewed.
 
 ## Original December preview
 
@@ -83,7 +147,7 @@ priced around $3.35. A single observation cannot calibrate every journey.
   after an answer. Include MEI-342's full check before the fix commit and MEI-330's complete blocker
   list and next step. These repairs and new scenarios remain outside this change.
 
-## Outstanding cases by current input
+## Historical cases before the live build
 
 Replayed the historical selectors against the five merged diffs using their merge bases and local-only
 lockfile changes. The build / regression counts were [#148](https://github.com/Meito-ai/katana-sdlc-skills/pull/148)
