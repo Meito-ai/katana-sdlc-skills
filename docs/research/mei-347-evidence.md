@@ -1,6 +1,6 @@
 # MEI-347 verification handoff
 
-The [two preview commands](evals.md#preview-reconcile-and-resume) use the original
+The [two preview commands](../contributing/evals.md#preview-reconcile-and-resume) use the original
 [MEI-346 baseline and patches](https://github.com/Meito-ai/katana-sdlc-skills/pull/154).
 Run them again on the integrated changes. No live trials were authorized against the unresolved
 balance. This comparison uses offline checks, model-free plans and disposable synthetic cache records.

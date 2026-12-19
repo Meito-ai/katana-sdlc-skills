@@ -86,7 +86,7 @@ The second plan includes overlapping build work. Never add the two prices. Check
 whole month, including the remaining verification and possible retries. A forecast is an estimate.
 One call can cost more than expected. The runner checks again before starting more work. Leave
 unaffordable work open, even when the immediate plan fits. Do not split a run to reset a ceiling.
-See the [December comparison and outstanding cases](mei-347-evidence.md).
+See the [December comparison and outstanding cases](../research/mei-347-evidence.md).
 
 - The ordinary limits above apply by default. Only `--ticket MEI-346`, `MEI-347`, `MEI-342`,
   `MEI-330` or `MEI-348` on eligible stabilization work in December 2026 UTC gets a $35 run
