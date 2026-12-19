@@ -104,7 +104,7 @@ Pass `approved-adrs` per [adrs.md](adrs.md) when the repo keeps ADRs. Run `build
 `verification-map` (when configured), `base`, `decisions`, `state-rules` and `output=<run>/build-0.md`:
 
 - `decision needed`: decide it as the implementer by the nearest settled rule (criterion, ADR, standard or
-  approved design), append `<question> -> <choice>, per <rule> (implementer)` to `decisions` and rerun; an expanding choice pauses instead. No
+  approved design), append `<question> -> <choice>, per <rule> (implementer)` to `decisions` and rerun; an expanding or criterion-breaking choice pauses instead. No
   build choice returns to a person; the PR lists each. An `(implementer)` answer never replaces a person's:
   when the build contradicts an approved decision, answer with that decision, and stop as `blocked` if it
   still cannot follow it.

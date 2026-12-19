@@ -10,5 +10,5 @@ failures included). Before cycle 2 or 3 edits, validate and reuse the saved
 Reconcile pending tracker writes in `<run>/execution.json` via `execution.mjs`; never run `capture`
 on resume or infer a missing pickup state. When the last round is complete, route from its reports; if HEAD
 moved, verify in the next cycle. An open pause holds until
-[resolved](fix-rounds.md#boundary-and-decisions), then reassess. Stop and report when budget is exhausted, unavailable or on
+[resolved](fix-rounds.md#boundary-and-decisions), then append a fresh reassessment. Stop and report when budget is exhausted, unavailable or on
 `scope-conflict`: deleting old state never gains cycles.

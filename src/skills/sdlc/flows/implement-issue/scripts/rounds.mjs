@@ -431,7 +431,9 @@ function decisionState(historyText) {
       if (reasons.length === 0) invalid.set(cycle, [`Decision cycle ${cycle} returned ${ids.join(', ')} to review: after the clarifying re-review, append a new decision`]);
     } else if (status === 'pause') {
       const kind = fieldText(fields, 'Kind').toLowerCase();
-      const reasons = missingFields(fields, [...DECISION_FIELDS, ...PAUSE_FIELDS]).map((key) => `Decision cycle ${cycle} missing ${key}`);
+      // Before the first review there are no findings to name: a build pause needs no IDs or Obligations.
+      const required = [...DECISION_FIELDS, ...PAUSE_FIELDS].filter((key) => cycle > 0 || !['IDs', 'Obligations'].includes(key));
+      const reasons = missingFields(fields, required).map((key) => `Decision cycle ${cycle} missing ${key}`);
       if (kind && !PAUSE_KINDS.includes(kind)) reasons.push(`Decision cycle ${cycle} Kind must be one of ${PAUSE_KINDS.join(', ')}`);
       open.set(cycle, { cycle, kind, question: fieldText(fields, 'Question'), reasons });
     } else {
@@ -618,7 +620,7 @@ function decisionGate(run, historyText, round, pinned) {
   }
   if (round >= 2) {
     const reassessment = reassessmentRecord(historyText, round, pinned);
-    const reassessedAt = sections.findIndex((s) => s.heading === `Reassessment cycle ${round}`);
+    const reassessedAt = sections.findLastIndex((s) => s.heading === `Reassessment cycle ${round}`);
     if (!reassessment.valid) reasons.push(...reassessment.reasons.map((reason) => `reassessment: ${reason}`));
     else if (reassessedAt > decision.index) reasons.push(`"## Reassessment cycle ${round}" must precede its decision: decide again`);
   }
@@ -1103,15 +1105,18 @@ function checkReassessment(run, cycle, pinned, options) {
 
 /** Validates the `## Reassessment cycle <n>` record itself at `pinned`; `begin` and `reassess` share it. */
 function reassessmentRecord(historyText, cycle, pinned, historyPath = 'attempts.md') {
-  const sections = splitH2Sections(historyText).filter((s) => s.heading === `Reassessment cycle ${cycle}`);
-  if (sections.length === 0) {
+  const all = splitH2Sections(historyText);
+  const at = all.flatMap((s, index) => (s.heading === `Reassessment cycle ${cycle}` ? [index] : []));
+  if (at.length === 0) {
     return { valid: false, reuse: false, status: 'missing', cycle, reasons: [`missing "## Reassessment cycle ${cycle}" in ${historyPath}`] };
   }
-  if (sections.length > 1) {
-    return { valid: false, reuse: false, status: 'invalid', cycle, reasons: [`duplicate "## Reassessment cycle ${cycle}" in ${historyPath}`] };
+  // A fresh reassessment appended after the cycle's pause was resolved replaces the earlier one.
+  const answered = (from, to) => all.slice(from, to).some((s) => s.heading === `Resolution cycle ${cycle}`);
+  if (at.some((index, k) => k > 0 && !answered(at[k - 1], index))) {
+    return { valid: false, reuse: false, status: 'invalid', cycle, reasons: [`duplicate "## Reassessment cycle ${cycle}" in ${historyPath}: append another only after the cycle's pause is resolved`] };
   }
 
-  const section = sections[0];
+  const section = all[at.at(-1)];
   const fields = parseStructuredFields(section.lines);
   const reasons = [];
 

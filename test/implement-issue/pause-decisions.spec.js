@@ -189,6 +189,22 @@ describe('a pause holds the next cycle and publication until resolved', () => {
     assert.equal(JSON.parse(call('status').stdout).remaining, 1);
   });
 
+  test('after the answer, a fresh reassessment is appended, never edited in, and the latest one counts', (t) => {
+    const { call, history } = pausedRun(t);
+    const fresh = ['## Reassessment cycle 2', `- Pins: ${sha1}`, '- Status: no-recurrence', '- Checked: the answer, round 0 and cycle 1 ledgers',
+      '- Blockers: 9 -> 12', '- Growth: every new blocker asks for a paraphrase the answer keeps out', '- Simpler design: the supplied drafts only, as answered',
+      '- Result: none recur'];
+    history(...fresh);
+    history(...continueDecision(2, sha1).map((line) => line.replace('F2', 'F7')));
+    assert.match(call('begin', '2', sha1).stderr, /paused at cycle 2/, 'no reassessment answers a pause');
+
+    const answeredRun = pausedRun(t);
+    answeredRun.history('## Resolution cycle 2', '- By: engineer', '- Answer: only the supplied drafts', '- Evidence: reply in the session at 10:42', '', ...fresh);
+    answeredRun.history(...continueDecision(2, sha1).map((line) => line.replace('F2', 'F7')));
+    const begun = answeredRun.call('begin', '2', sha1);
+    assert.equal(begun.status, 0, begun.stderr);
+  });
+
   test('a pause for want of a credible fix yields to a revised plan from the implementer', (t) => {
     const { call, history } = pausedRun(t, 'no-credible-fix');
     history('## Resolution cycle 2', '- By: implementer', '- Plan: replace the vocabulary grader with a fixed list of the supplied drafts', '- Evidence: F7 cites only drafts outside AC1');
@@ -201,6 +217,18 @@ describe('a pause holds the next cycle and publication until resolved', () => {
     const [pending] = JSON.parse(call('status').stdout).pending;
     assert.equal(pending.cycle, 0);
     assert.match(pending.reasons.join('\n'), /missing Question/);
+  });
+
+  test('a pause from the first build names no findings, since none exist yet; a later pause must', (t) => {
+    const { call, history } = makeRun(t);
+    const buildPause = pauseDecision(0, sha0, 'expansion').filter((line) => !/^- (IDs|Obligations):/.test(line));
+    history('# Review attempts', '', ...boundary, '', ...buildPause);
+    const [pending] = JSON.parse(call('status').stdout).pending;
+    assert.equal(pending.cycle, 0);
+    assert.equal(pending.reasons, undefined, 'a complete build pause');
+    history(...pauseDecision(2, sha1, 'scope').filter((line) => !/^- (IDs|Obligations):/.test(line)));
+    const later = JSON.parse(call('status').stdout).pending.find((p) => p.cycle === 2);
+    assert.match(later.reasons.join('\n'), /missing IDs.*\n.*missing Obligations|missing Obligations.*\n.*missing IDs/s);
   });
 });
 
@@ -419,6 +447,13 @@ describe('reassessment compares blockers and explains growth', () => {
     assert.match(rebound.json.reasons.join('\n'), /Growth/);
   });
 
+  test('a second reassessment of the same cycle, with no answered pause between, is refused', (t) => {
+    const once = reassessment('no-recurrence', '3 -> 2');
+    const { status, json } = reassess(t, [...once, '', ...once]);
+    assert.equal(status, 3);
+    assert.match(json.reasons.join('\n'), /duplicate "## Reassessment cycle 2".*only after the cycle's pause is resolved/);
+  });
+
   test('a malformed trend is refused', (t) => {
     const { status, json } = reassess(t, reassessment('no-recurrence', 'more than before'));
     assert.equal(status, 3);
@@ -481,8 +516,8 @@ describe('the flow wires the boundary, decisions and pause', () => {
   test('work beyond the boundary takes the simplest option, and only the Engineer authorizes expansion', () => {
     assert.match(decisions, /code, tests or eval tooling/);
     assert.match(decisions, /judged on the cumulative change/);
-    assert.match(decisions, /new capability, broader guarantee or design departure pauses \(`expansion`, cycle 0 during the first build\) first/);
-    assert.match(decisions, /Only the Engineer authorizes expansion/);
-    assert.match(flat(sectionOf(read('SKILL.md'), '6. Build', 2)), /an expanding choice pauses instead/);
+    assert.match(decisions, /new capability, broader guarantee or design departure pauses for the Engineer \(`expansion`, cycle 0 during the first build\)/);
+    assert.match(decisions, /`no-credible-fix`\s+also takes `By: implementer`/, 'every other pause needs the engineer');
+    assert.match(flat(sectionOf(read('SKILL.md'), '6. Build', 2)), /an expanding or criterion-breaking choice pauses instead/);
   });
 });

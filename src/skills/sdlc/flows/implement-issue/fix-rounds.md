@@ -48,8 +48,7 @@ consequence take `Status: clarify` (`Clarify`: `<ID> -> <gap>`), never a pause o
 (`<address-findings dir>/scripts/address.mjs apply --only <IDs>`), re-review at HEAD, then decide again; each ID once.
 Otherwise `continue` with a specific in-scope `Correction`, unasked; or `pause` with `Kind`
 (`scope`/`expansion`/`no-credible-fix`), `Attempts`, `Budget`, `Recommendation` and the smallest single `Question`. Work beyond the boundary (code, tests or eval tooling), judged on the cumulative change, takes the simplest
-adequate option; a new capability, broader guarantee or design departure pauses (`expansion`, cycle 0 during the first build) first.
-Only the Engineer authorizes expansion or scope change.
+adequate option; a new capability, broader guarantee or design departure pauses for the Engineer (`expansion`, cycle 0 during the first build).
 
 At a pause, ask its `Question` with those fields and stop without edits, publication or retries; terminal stops win.
 Record the reply as `## Resolution cycle <n>` (`By: engineer`, `Answer`, `Evidence`; `no-credible-fix`
