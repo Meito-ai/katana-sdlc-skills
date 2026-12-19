@@ -340,6 +340,27 @@ describe('repair-pr monitoring helper: the handoff (AC10, AC11, AC14)', () => {
     assert.equal(shop.next.command, `/repair-pr ${SHOP}`);
   });
 
+  test('AC3 (F33): a declined PR keeps the repair-cycle cap note when all cycles are used', (t) => {
+    const run = runFolder(t);
+    monitor('start', run, { now: at(1), session: 's1', input: handoff(), args: ['--origin', 'handoff'] });
+    for (const n of [1, 2, 3]) {
+      assert.equal(monitor('reserve-cycle', run, { now: at(1 + n), session: 's1', args: ['--reason', `retry flaky test ${n}`, '--url', SHOP] }).code, 0);
+      closeCycle(run, 1 + n, 'kept-local', `try ${n} still fails`);
+    }
+    const declined = monitor('decline', run, {
+      now: at(5), session: 's1', args: ['--url', SHOP, '--reason', 'external: upstream outage', '--need', 'upstream fix', '--restore', 'wait for upstream'],
+    });
+    assert.equal(declined.code, 0, declined.stderr || JSON.stringify(declined.json));
+    assert.equal(monitor('reserve-cycle', run, { now: at(5.1), session: 's1', args: ['--reason', 'fourth', '--url', SHOP] }).json.status, 'ended');
+    const shop = row(handoffReport(run, 5.2), SHOP);
+    assert.equal(shop.outcome, 'blocked');
+    assert.match(shop.next.blocker, /external: upstream outage: needs upstream fix/);
+    assert.match(shop.next.blocker, /3 of 3 repair cycles are used/);
+    assert.match(shop.next.remedy, /wait for upstream/);
+    assert.match(shop.next.remedy, /authorize another bounded attempt/);
+    assert.equal(shop.next.command, `/repair-pr ${SHOP}`);
+  });
+
   test('a PR that cannot be read is blocked with the access it needs and how to restore it', (t) => {
     const run = runFolder(t);
     monitor('start', run, { now: at(1), session: 's1', input: handoff(), args: ['--origin', 'handoff'] });

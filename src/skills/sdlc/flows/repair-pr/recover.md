@@ -48,8 +48,10 @@ remaining cycles and one writer), or in a fresh bounded run once it has ended. F
    adding `--local <preserved head>` when `preserved` names one. `fast-forwarded` and `at-head` continue.
    `aligned` keeps the run's own repair under the printed `preserved.ref` and moves the checkout to the
    new head with the contributor's commits intact: name that ref in the report. Every refusal leaves
-   the branch and the checkout untouched: decline the PR `--unverifiable` with its `status`, `reason` and
-   any `paths`, and `--need` and `--restore` when printed, per [scope.md](scope.md).
+   the branch and the checkout untouched: run
+   `node <skill-dir>/scripts/monitor.mjs decline <run> --session <session> --url <url> --unverifiable --reason "<status>: <reason> (<paths>)"`,
+   putting the refusal's `status`, `reason` and any `paths` in `--reason` and adding `--need` and `--restore`
+   only when printed, per [scope.md](scope.md).
 4. **Verify** before any success or push: the PR, and each dependent, is verified independently at the
    new head (the helper's `verify`, below). No result of the former head counts for the new one.
 

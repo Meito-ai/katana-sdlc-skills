@@ -401,16 +401,196 @@ describe('a decline keeps why it holds a PR back until the head moves', () => {
     assert.equal(shop.next.remedy, restore);
   });
 
-  test('a decline keeps its need and remedy through later repair and unavailable observations at the same head', (t) => {
+  test('AC2 (F31): a decline followed by lost host access at the same head names both blockers, both remedies and the retry command, and clears host access once restored', (t) => {
     const run = takenUp(t);
     decline(run, 8.5, ['--reason', unreadable, '--need', access, '--restore', restore, '--unverifiable']);
     observe(run, 9, [{ url: SHOP, head: OUTSIDE, verdict: 'repair', findings: [finding] }, cart]);
-    observe(run, 10, [{ url: SHOP, head: OUTSIDE, verdict: 'unavailable', reason: 'checks cannot be read', need: 'a host token', restore: 'sign in again' }, cart]);
+    observe(run, 10, [{ url: SHOP, verdict: 'unavailable', reason: 'checks cannot be read', need: 'a host token', restore: 'sign in again' }, cart]);
     const status = monitor('status', run, { now: at(10.2) }).json;
     assert.deepEqual(member(status, SHOP).declined, { head: OUTSIDE, reason: unreadable, need: access, restore, holdsVerification: true });
+    // Observer read during active run shows both the decline and the host-access need without ending the run.
+    const view = member(monitor('handoff', run, { now: at(10.3), session: 'observer' }).json, SHOP);
+    assert.equal(view.outcome, 'blocked');
+    assert.match(view.next.blocker, new RegExp(`${unreadable}: needs ${access}`));
+    assert.match(view.next.blocker, /checks cannot be read: needs a host token/);
+    assert.match(view.next.remedy, new RegExp(restore));
+    assert.match(view.next.remedy, /sign in again/);
+    assert.equal(view.next.command, `/repair-pr ${SHOP}`);
+
+    // Once host access returns, the stale host-access blocker clears while the unverifiable decline still holds.
+    observe(run, 10.4, [{ url: SHOP, head: OUTSIDE, verdict: 'clean' }, cart]);
+    const afterRestore = member(monitor('handoff', run, { now: at(10.5) }).json, SHOP);
+    assert.equal(afterRestore.next.blocker, `${unreadable}: needs ${access}`);
+    assert.equal(afterRestore.next.remedy, restore);
+    assert.doesNotMatch(afterRestore.next.blocker, /host token/);
+    assert.doesNotMatch(afterRestore.next.remedy, /sign in again/);
+  });
+
+  test('AC1 (F30): a decline followed by failed verification at the same head names both blockers and remedies and keeps writes refused', (t) => {
+    const run = takenUp(t);
+    observe(run, 9, [{ url: SHOP, head: OUTSIDE, verdict: 'repair', findings: [finding] }, cart]);
+    decline(run, 9.2, ['--reason', 'external: flaky runner']);
+    const clean = observe(run, 9.5, [{ url: SHOP, head: OUTSIDE, verdict: 'clean' }, cart]);
+    assert.deepEqual(clean.next, { action: 'verify', urls: [SHOP], waitSeconds: 0 });
+    const failed = monitor('record-verification', run, {
+      now: at(10), args: ['--url', SHOP, '--head', OUTSIDE, '--outcome', 'fail', '--reason', 'AC2 fails: total not rounded', '--evidence', 'verify-1/verification.md'],
+    });
+    assert.equal(failed.code, 0, JSON.stringify(failed.json));
+
+    assert.equal(monitor('reserve-cycle', run, { now: at(10.1), args: ['--reason', 'retry', '--url', SHOP] }).json.status, 'not-repairable');
+    assert.equal(monitor('check-write', run, { now: at(10.2), args: ['--url', SHOP, '--head', AGAIN] }).json.status, 'withheld');
+
     const shop = member(monitor('handoff', run, { now: at(10.5) }).json, SHOP);
-    assert.equal(shop.next.blocker, `${unreadable}: needs ${access}`);
-    assert.equal(shop.next.remedy, restore);
+    assert.equal(shop.outcome, 'blocked');
+    assert.match(shop.next.blocker, /external: flaky runner/);
+    assert.match(shop.next.blocker, /verification of e{40} failed: AC2 fails: total not rounded/);
+    assert.match(shop.next.remedy, /a person settles what the blocker names/);
+    assert.match(shop.next.remedy, /fix what the verification names on the head branch and push/);
+    assert.equal(shop.next.command, `/repair-pr ${SHOP}`);
+  });
+
+  for (const order of ['fail-then-unavailable', 'unavailable-then-fail']) {
+    test(`MEI-330: multiple simultaneous blockers (${order}) all appear with remedies while safeguards remain enforced`, (t) => {
+      const run = takenUp(t);
+      // Exhaust all 3 repair cycles in this run (1 was already used by pausedByOutsidePush).
+      for (const n of [2, 3]) {
+        assert.equal(monitor('reserve-cycle', run, { now: at(8.2 + n * 0.2), args: ['--reason', `cart try ${n}`, '--url', CART] }).code, 0);
+        assert.equal(monitor('close-cycle', run, { now: at(8.3 + n * 0.2), args: ['--outcome', 'kept-local', '--reason', `try ${n} kept local`] }).code, 0);
+      }
+      observe(run, 9, [{ url: SHOP, head: OUTSIDE, verdict: 'repair', findings: [finding] }, cart]);
+      decline(run, 9.2, ['--reason', 'external: upstream outage', '--need', 'upstream status', '--restore', 'wait for upstream recovery']);
+      if (order === 'fail-then-unavailable') {
+        observe(run, 9.4, [{ url: SHOP, head: OUTSIDE, verdict: 'clean' }, cart]);
+        assert.equal(monitor('record-verification', run, {
+          now: at(9.6), args: ['--url', SHOP, '--head', OUTSIDE, '--outcome', 'fail', '--reason', 'AC2 fails: total not rounded'],
+        }).code, 0);
+        observe(run, 9.8, [{ url: SHOP, verdict: 'unavailable', reason: 'HTTP 401', need: 'a signed-in gh session', restore: 'run gh auth login' }, cart]);
+      } else {
+        observe(run, 9.4, [{ url: SHOP, verdict: 'unavailable', reason: 'HTTP 401', need: 'a signed-in gh session', restore: 'run gh auth login' }, cart]);
+        assert.equal(monitor('record-verification', run, {
+          now: at(9.6), args: ['--url', SHOP, '--head', OUTSIDE, '--outcome', 'fail', '--reason', 'AC2 fails: total not rounded'],
+        }).code, 0);
+      }
+
+      // Single-writer, cycle-cap and write safeguards remain intact.
+      assert.equal(monitor('observe', run, { now: at(9.9), session: 's2', input: [{ url: SHOP, head: OUTSIDE, verdict: 'clean' }] }).json.status, 'not-writer');
+      assert.equal(monitor('reserve-cycle', run, { now: at(9.9), args: ['--reason', 'fourth', '--url', SHOP] }).json.status, 'cycle-cap');
+      assert.equal(monitor('check-write', run, { now: at(9.9), args: ['--url', SHOP, '--head', AGAIN] }).json.status, 'withheld');
+
+      const report = monitor('handoff', run, { now: at(10) }).json;
+      const shop = member(report, SHOP);
+      assert.equal(shop.outcome, 'blocked');
+      assert.match(shop.next.blocker, /external: upstream outage: needs upstream status/);
+      assert.match(shop.next.blocker, /verification of e{40} failed: AC2 fails: total not rounded/);
+      assert.match(shop.next.blocker, /HTTP 401: needs a signed-in gh session/);
+      assert.match(shop.next.blocker, /3 of 3 repair cycles are used/);
+      assert.match(shop.next.remedy, /wait for upstream recovery/);
+      assert.match(shop.next.remedy, /fix what the verification names on the head branch and push/);
+      assert.match(shop.next.remedy, /run gh auth login/);
+      assert.match(shop.next.remedy, /authorize another bounded attempt/);
+      assert.equal(shop.next.command, `/repair-pr ${SHOP}`);
+    });
+  }
+
+  test('MEI-330: a subsequent commit invalidates old decline, failed verification and host-access blockers', (t) => {
+    const run = takenUp(t);
+    observe(run, 9, [{ url: SHOP, head: OUTSIDE, verdict: 'repair', findings: [finding] }, cart]);
+    decline(run, 9.2, ['--reason', unreadable, '--need', access, '--restore', restore, '--unverifiable']);
+    assert.equal(monitor('record-verification', run, {
+      now: at(9.4), args: ['--url', SHOP, '--head', OUTSIDE, '--outcome', 'fail', '--reason', 'AC2 fails: total not rounded'],
+    }).code, 0);
+    observe(run, 9.6, [{ url: SHOP, verdict: 'unavailable', reason: 'HTTP 401', need: 'a signed-in gh session', restore: 'run gh auth login' }, cart]);
+
+    const moved = observe(run, 10, [{ url: SHOP, head: AGAIN, verdict: 'stopped', reason: 'head moved' }, cart]);
+    assert.equal(member(moved, SHOP).status, 'paused');
+    const pausedReport = member(monitor('handoff', run, { now: at(10.1), session: 'observer' }).json, SHOP);
+    assert.equal(pausedReport.outcome, 'paused');
+    assert.doesNotMatch(pausedReport.next.blocker, /not a git checkout|AC2 fails|HTTP 401/);
+
+    const adopted = monitor('start', run, { now: at(10.5), input: request({ [SHOP]: AGAIN }), args: ['--origin', 'explicit'] });
+    assert.equal(adopted.code, 0, JSON.stringify(adopted.json));
+    const shop = member(adopted.json, SHOP);
+    assert.equal(shop.declined, null);
+    assert.equal(shop.pendingVerification.failed, null);
+
+    const clean = observe(run, 11, [{ url: SHOP, head: AGAIN, verdict: 'clean' }, cart]);
+    assert.deepEqual(clean.next, { action: 'verify', urls: [SHOP], waitSeconds: 0 });
+    const unverified = member(monitor('handoff', run, { now: at(11.1), session: 'observer' }).json, SHOP);
+    assert.equal(unverified.outcome, 'unverified');
+    assert.doesNotMatch(unverified.next.blocker, /not a git checkout|AC2 fails|HTTP 401/);
+    assert.doesNotMatch(unverified.next.remedy, /clone the repository|sign in|gh auth login/);
+  });
+
+  test('AC4 (F32): decline rejects unknown --status and --paths flags while carrying them in --reason', (t) => {
+    const run = takenUp(t);
+    const rejectedStatus = monitor('decline', run, { now: at(8.5), args: ['--url', SHOP, '--unverifiable', '--status', 'dirty', '--reason', 'local changes'] });
+    assert.equal(rejectedStatus.code, 2);
+    const rejectedPaths = monitor('decline', run, { now: at(8.5), args: ['--url', SHOP, '--unverifiable', '--paths', 'cart.js', '--reason', 'local changes'] });
+    assert.equal(rejectedPaths.code, 2);
+    const accepted = decline(run, 8.6, ['--unverifiable', '--reason', 'dirty: the checkout has local changes (cart.js)']);
+    assert.equal(member(accepted, SHOP).declined.reason, 'dirty: the checkout has local changes (cart.js)');
+  });
+
+  test('AC5 (F34): an interrupted takeover followed by a fresh explicit run lists the adopted commit under top-level adopted so the flow inspects it before verifying', (t) => {
+    const run = pausedByOutsidePush(t, linked);
+    monitor('handoff', run, { now: at(5.5) });
+    // Run 2 takes over OUTSIDE, then ends before verification completes.
+    const takeover = monitor('start', run, { now: at(8), session: 's2', input: request({ [SHOP]: OUTSIDE, [CART]: CART_HEAD }), args: ['--origin', 'explicit'] });
+    assert.deepEqual(takeover.json.adopted, [{ url: SHOP, from: SHOP_HEAD, to: OUTSIDE, preserved: { head: SHOP_FIX, checkout: '/work/shop', cycle: 1, at: at(5.2) }, dependents: [CART] }]);
+    monitor('handoff', run, { now: at(9), session: 's2' });
+
+    // Run 3 starts fresh at the SAME adopted head OUTSIDE: it must still list SHOP under top-level adopted.
+    const fresh = monitor('start', run, { now: at(12), session: 's3', input: request({ [SHOP]: OUTSIDE, [CART]: CART_HEAD }), args: ['--origin', 'explicit'] });
+    assert.equal(fresh.code, 0, JSON.stringify(fresh.json));
+    assert.equal(fresh.json.entry, 'fresh');
+    assert.equal(fresh.json.run, 3);
+    assert.deepEqual(fresh.json.adopted, [{ url: SHOP, from: SHOP_HEAD, to: OUTSIDE, preserved: { head: SHOP_FIX, checkout: '/work/shop', cycle: 1, at: at(5.2) }, dependents: [CART] }]);
+    assert.ok(member(fresh.json, SHOP).pendingVerification);
+    assert.ok(member(fresh.json, CART).pendingVerification);
+  });
+
+  test('AC5 (F34): an interrupted takeover resumed in the same active run after writer lease expiry also lists the unverified adopted commit under adopted', (t) => {
+    const run = pausedByOutsidePush(t, linked);
+    // Still active? No, linked paused both and ended run 1; start run 2 with session s2 adopting OUTSIDE.
+    const takeover = monitor('start', run, { now: at(8), session: 's2', input: request({ [SHOP]: OUTSIDE, [CART]: CART_HEAD }), args: ['--origin', 'explicit'] });
+    assert.equal(takeover.json.run, 2);
+    // s2 disappears without inspecting or verifying; after the 15-minute lease (and before the 30-minute deadline), s3 resumes run 2.
+    const resumed = monitor('start', run, { now: at(25), session: 's3', input: request({ [SHOP]: OUTSIDE, [CART]: CART_HEAD }), args: ['--origin', 'explicit'] });
+    assert.equal(resumed.code, 0, JSON.stringify(resumed.json));
+    assert.equal(resumed.json.entry, 'resumed');
+    assert.equal(resumed.json.run, 2);
+    assert.deepEqual(resumed.json.adopted, [{ url: SHOP, from: SHOP_HEAD, to: OUTSIDE, preserved: { head: SHOP_FIX, checkout: '/work/shop', cycle: 1, at: at(5.2) }, dependents: [CART] }]);
+  });
+
+  test('MEI-330: host access lost during an active repair cycle that closes stopped reports both the stopped decline and the host-access need', (t) => {
+    const run = takenUp(t);
+    observe(run, 9, [{ url: SHOP, head: OUTSIDE, verdict: 'repair', findings: [finding] }, cart]);
+    assert.equal(monitor('reserve-cycle', run, { now: at(9.2), args: ['--reason', 'F1', '--url', SHOP] }).code, 0);
+    observe(run, 9.4, [{ url: SHOP, verdict: 'unavailable', reason: 'HTTP 401', need: 'a signed-in gh session', restore: 'run gh auth login' }, cart]);
+    assert.equal(monitor('close-cycle', run, { now: at(9.6), args: ['--outcome', 'stopped', '--reason', 'ambiguous conflict in cart.js'] }).code, 0);
+    const shop = member(monitor('handoff', run, { now: at(9.8) }).json, SHOP);
+    assert.equal(shop.outcome, 'blocked');
+    assert.match(shop.next.blocker, /repair cycle 2 stopped: ambiguous conflict in cart\.js/);
+    assert.match(shop.next.blocker, /HTTP 401: needs a signed-in gh session/);
+    assert.doesNotMatch(shop.next.blocker, /unavailable: repair cycle 2 stopped/);
+    assert.match(shop.next.remedy, /run gh auth login/);
+    assert.equal(shop.next.command, `/repair-pr ${SHOP}`);
+  });
+
+  test('AC5 (F34): resuming skips an already-declined unverifiable PR and omits merged siblings from adopted dependents', (t) => {
+    const run = pausedByOutsidePush(t, linked);
+    monitor('start', run, { now: at(8), session: 's2', input: request({ [SHOP]: OUTSIDE, [CART]: CART_HEAD }), args: ['--origin', 'explicit'] });
+    observe(run, 9, [{ url: SHOP, head: OUTSIDE, verdict: 'pending' }, { url: CART, head: CART_HEAD, state: 'merged', verdict: 'stopped' }], 's2');
+    const resumed = monitor('start', run, { now: at(25), session: 's3', input: request({ [SHOP]: OUTSIDE, [CART]: CART_HEAD }), args: ['--origin', 'explicit'] });
+    assert.equal(resumed.json.entry, 'resumed');
+    assert.deepEqual(resumed.json.adopted, [{ url: SHOP, from: SHOP_HEAD, to: OUTSIDE, preserved: { head: SHOP_FIX, checkout: '/work/shop', cycle: 1, at: at(5.2) }, dependents: [] }]);
+
+    // Declining SHOP as unverifiable (with another watching sibling) means a later resume does not re-list it under adopted.
+    const ind = takenUp(t);
+    decline(ind, 8.5, ['--reason', unreadable, '--unverifiable']);
+    const afterDecline = monitor('start', ind, { now: at(25), session: 's2', input: request({ [SHOP]: OUTSIDE, [CART]: CART_HEAD }), args: ['--origin', 'explicit'] });
+    assert.equal(afterDecline.json.entry, 'resumed');
+    assert.equal(afterDecline.json.adopted, undefined);
   });
 
   test('a decline with only a reason, then a clean observation, is handed off with the decline as its blocker', (t) => {
