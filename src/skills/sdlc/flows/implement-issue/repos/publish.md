@@ -25,6 +25,7 @@ The route is one decision for the item (`owners` and `unattributed`):
 
 - `open-pr`: publish (step 4) with `draft` (`no` opens ready; evidence gaps alone make every PR a draft naming them).
 - `fix-cycle`: run step 3 as `nextRound`. `address-findings` decides decision-needed findings ([fix rounds](../fix-rounds.md#fix-within-a-cycle)).
+- `pause`: stop per [the pause](../fix-rounds.md#boundary-and-decisions); withhold every PR.
 - `stop-before-publish`: report per [the terminal report](../fix-rounds.md#reassessment-and-stop) with owners and unattributed failures; withhold every PR.
 
 ## 3. Fix cycle
@@ -32,7 +33,8 @@ The route is one decision for the item (`owners` and `unattributed`):
 Read `rounds.mjs status <run>`. Before cycle 2 or 3 edits (resume included), apply
 [the reassessment gate](../fix-rounds.md#reassessment-and-stop) across all repos via
 `node <skill-dir>/scripts/rounds.mjs reassess <run> <n> <repo>=<head>... --verification <run>/integrated-<n-1>.md --ledger <run>/review-change-<n-1>.md`.
-Resume an active cycle in place; else reserve it via
+Resume an active cycle in place; else record one [decision](../fix-rounds.md#boundary-and-decisions)
+pinned to every repo head and reserve it via
 `node <skill-dir>/scripts/rounds.mjs begin <run> <n> <repo>=<head>...`. All repos share one 3-attempt
 class budget per cycle in `<run>/attempts.md`. Route each failure to its owning repo:
 
@@ -42,8 +44,7 @@ class budget per cycle in `<run>/attempts.md`. Route each failure to its owning 
   `start` (repo head at cycle start), `ledger` (last reviewed ledger for first repo, previous output
   after), `state-rules` (that repo's newest summary), `state-rules-output=<run>/<repo>/state-rules-<n>.md`,
   `output=<run>/<repo>/address-findings-<n>.md`. It returns only its result line, the commit
-  SHAs and the addressed ledger path (plus attempt records and any `scope-conflict`). Persist all
-  returned attempts in `attempts.md`; stop terminally on `scope-conflict`. Copy last output to
+  SHAs and the addressed ledger path (plus attempt records and any `scope-conflict`). Stop terminally on `scope-conflict`. Copy last output to
   `<run>/address-findings-<n>.md` and verify via
   `node <review-change dir>/scripts/ledger.mjs check --before <last-reviewed-ledger> --after <run>/address-findings-<n>.md --by implementer`.
   On resume, reuse each checkout's valid outputs and commits before dispatching unfinished work.
@@ -59,8 +60,7 @@ when rebuilt; reuse unchanged repos), map update, handoff check, and integrated 
 
 ## 4. Publish the PR set
 
-If any published repo's `origin` (target or changed home) is GitHub and `visual-pr` is absent, stop
-and name it before pushing. Fetch **PR link** (`closing: yes` and `no`) per host (`references`). If
+Fetch **PR link** (`closing: yes` and `no`) per host (`references`). If
 the map changed, add a home worktree outside checkouts on `home-map close`'s branch (`git -C <home> worktree add <tmp>/home-pr <branch>`). Pipe
 `{item, title, route, handoff: <run>/handoff-<n>.md, references: {closing, related}, footer, targets: [{repo, worktree, base, branch}], home?: {repo, worktree, base, branch}}`
 to `node <skill-dir>/scripts/pr-set.mjs plan` (exit 1 withholds every PR, including on head drift).

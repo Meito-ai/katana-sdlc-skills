@@ -8,14 +8,12 @@ metadata:
 
 # Implement issue
 
-Take an issue to an open PR, using its test seams and criteria. This flow owns tracker
-I/O, branch setup, gates and fix rounds. Atomic skills execute the steps.
+Take an issue to an open PR, using its test seams and criteria. Atomic skills execute the steps.
 
 ## Requirements
 
 - **`check-ready`, `triage-tech-design`, `draft-design`, `build-issue`, `check-change`, `verify-behavior`, `review-change`,
   `address-findings`, `open-pr`, `repair-pr`**, and **`issue-tracker`**. Resolve the adapter before bold tracker operations.
-  Offline, take the issue and return the design as text.
 - **In a factory repo** (`<!-- factory-repo:start -->` in `AGENTS.md`): `resolve-workspace`.
   Without the marker the run needs no resolver.
 - **On GitHub** (map PR included): `visual-pr` for `open-pr`.
@@ -31,9 +29,8 @@ Use the [run folder](#run-folder) for durable ports. Shared values when present:
 `verification-map` (`Verification:`), `adrs` (accepted + branch-proposed for review/address), `standards`
 (`AGENTS.md`/`CLAUDE.md` + DoD), `label-map`, `knowledge-base`, `tool` (`Formal model:`), `workspace`,
 `state-rules` (newest `<run>/state-rules-<n>.md` or `<run>/build-<n>.md`).
-Capture stage timing from the first build onward per [round measurements](fix-rounds.md#round-measurements).
 Default routing: `done` advances; `blocked: <reason>` stops. Apart from `blocked` and missing skills,
-stop only at [the design gate](design-gate.md) per [interview.md](interview.md); invoking this flow authorizes push and PR.
+stop only at [the design gate](design-gate.md) per [interview.md](interview.md) or a [pause](fix-rounds.md#boundary-and-decisions); invoking this flow authorizes push and PR.
 
 ## 1. Read input
 
@@ -81,9 +78,7 @@ and not `none`), `Formal model:` (overrides TLA+). Fill missing commands per [re
 
 Recover approved choices, model answers and `## Proposed ADRs` from issue and PRD; restore `decisions` with
 sources. On pickup, check interfaces, seams and decisions against code and ADRs; bring new or conflicting
-choices to the Engineer. On resume with settled design, restore decisions per [resuming.md](resuming.md)
-and skip the gate below for in-scope choices (resolve autonomously without another approval step);
-escalate only a [scope change](design-gate.md#scope-change) or contradiction.
+choices to the Engineer. On resume with settled design, skip the gate below for in-scope choices per [resuming.md](resuming.md).
 
 On pickup (or unsettled design), run `triage-tech-design` with `item` (with labels), `level` (`epic` for epic-as-issue), `prd`, `adrs`,
 `adr-conventions` (if kept), `label-map` and `decisions`. Stop on `blocked`.
@@ -103,12 +98,13 @@ on `move`, run `node <repair-pr dir>/scripts/execution.mjs begin <run> --item <i
 **Move an item**, and `node <repair-pr dir>/scripts/execution.mjs confirm <run> --item <id> --milestone in-progress --outcome <confirmed|failed|conflict> --state <observed> --reason <text>`.
 Report failures, conflicts, uncertainty or unexpected changes and continue.
 
+First record the [verification boundary](fix-rounds.md#boundary-and-decisions).
 Pass `approved-adrs` per [adrs.md](adrs.md) when the repo keeps ADRs. Run `build-issue` with inline `issue`,
 `checks`, `prd`, `design` (if approved), `adrs`, `adr-conventions` (if kept), `knowledge-base` (if present),
 `verification-map` (when configured), `base`, `decisions`, `state-rules` and `output=<run>/build-0.md`:
 
 - `decision needed`: decide it as the implementer by the nearest settled rule (criterion, ADR, standard or
-  approved design), append `<question> -> <choice>, per <rule> (implementer)` to `decisions` and rerun. No
+  approved design), append `<question> -> <choice>, per <rule> (implementer)` to `decisions` and rerun; an expanding choice pauses instead. No
   build choice returns to a person; the PR lists each. An `(implementer)` answer never replaces a person's:
   when the build contradicts an approved decision, answer with that decision, and stop as `blocked` if it
   still cannot follow it.
@@ -124,7 +120,7 @@ Hand off only when `node <skill-dir>/scripts/rounds.mjs ready <run>/checks-<n>.m
 as does `node <build-issue dir>/scripts/state-rules.mjs check <state-rules> --commit <sha>`;
 their `reasons` return to step 6. A `fail` row reruns step 6 with `verification` set to that
 report, per [eval failures](fix-rounds.md#eval-failures); a budget block is a `gap` row naming the
-plan's estimate and never withholds it. Show clean HEAD SHA and checks before dispatch. Reuse if HEAD stayed put.
+plan's estimate and never withholds it. Show clean HEAD SHA and checks before dispatch.
 
 ## 8. Verify independently
 
@@ -149,7 +145,7 @@ until one resumes from the pinned reports.
    (adding `--prior-ledger <run>/review-change-<n-1>.md` for cycles 1–3; omitting `--ledger` only on
    failure before review — any missing or inconsistent record withholds `round-<n>.complete`),
    then decide the route with `node <skill-dir>/scripts/rounds.mjs route <run> --verification <run>/verification-<n>.md --ledger <run>/review-change-<n>.md --coverage <run>/coverage-<n>.md`.
-   Route `open-pr` publishes with its `draft`, `yes` on evidence gaps
+   Route `pause` [stops](fix-rounds.md#boundary-and-decisions). Route `open-pr` publishes with its `draft`, `yes` on evidence gaps
    alone (`open-pr` names each); any failure, `fail` row or open blocker starts a
    [fix cycle](fix-rounds.md#fix-within-a-cycle) while budget remains, then stops before publishing per
    [the terminal report](fix-rounds.md#reassessment-and-stop); if work stops before publication, leave the
@@ -184,4 +180,3 @@ blocker, remedy, branch and `/implement-issue <input>`.
 ## Run folder
 
 Create `<run>` at `<git-dir>/katana/<branch>/` (`git rev-parse --path-format=absolute --git-dir`).
-Worktree removal or `branch-shutdown` removes `<run>` and `<run>/execution.json`.

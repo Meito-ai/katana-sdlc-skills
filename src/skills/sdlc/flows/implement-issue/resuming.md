@@ -8,7 +8,7 @@ stale work (`state-rules` included), and keeping consumed per-class attempts in 
 failures included). Before cycle 2 or 3 edits, validate and reuse the saved
 [reassessment](fix-rounds.md#reassessment-and-stop) at matching pins via `rounds.mjs reassess`.
 Reconcile pending tracker writes in `<run>/execution.json` via `execution.mjs`; never run `capture`
-on resume or infer a missing pickup state. Restore missing or inconsistent round records before
-retrying `rounds.mjs complete`. When the last round is complete, route from its reports; if HEAD
-moved, verify in the next cycle. Stop and report when budget is exhausted, unavailable or on
+on resume or infer a missing pickup state. When the last round is complete, route from its reports; if HEAD
+moved, verify in the next cycle. An open pause holds until
+[resolved](fix-rounds.md#boundary-and-decisions), then reassess. Stop and report when budget is exhausted, unavailable or on
 `scope-conflict`: deleting old state never gains cycles.

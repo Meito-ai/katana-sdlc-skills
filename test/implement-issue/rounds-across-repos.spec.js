@@ -7,6 +7,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { renderLedger } from '../../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs';
+import { allowCycle } from '../helpers/decisions.js';
 
 // One round history per work item across repos (MEI-303 AC4-AC6, MEI-334 AC1-AC6): every round
 // pins the head of each changed repo, the initial round and three fix cycles are shared by all
@@ -93,9 +94,10 @@ const finding = (id, repo, revision, severity = 'Important') => ({
 });
 
 test('AC4: one initial round and three fix cycles are shared by every repo, and a resumed run continues the active cycle', (t) => {
-  const { call, read, completeRound } = harness(t);
+  const { run, call, read, completeRound } = harness(t);
   assert.deepEqual(read('begin', '0', ...heads(0)).active, { round: 0, commits: { 'shop-web': WEB[0], 'orders-api': API[0] } });
   completeRound(0, heads(0));
+  allowCycle(run, 1, ...heads(1));
   read('begin', '1', ...heads(1));
 
   // The run is interrupted here and resumes: the cycle in progress is still the active one, with both heads.
@@ -103,6 +105,7 @@ test('AC4: one initial round and three fix cycles are shared by every repo, and 
     completed: { round: 0, commits: { 'shop-web': WEB[0], 'orders-api': API[0] } },
     active: { round: 1, commits: { 'shop-web': WEB[1], 'orders-api': API[1] } },
     remaining: 2,
+    pending: [],
   });
   assert.match(call('begin', '1', ...heads(1)).stderr, /resume the active round/);
   assert.match(call('begin', '2', ...heads(2)).stderr, /resume the active round/);
@@ -111,6 +114,7 @@ test('AC4: one initial round and three fix cycles are shared by every repo, and 
   assert.match(call('complete', '1', `shop-web=${WEB[2]}`).stderr, /orders-api: no verified head/);
   completeRound(1, [`shop-web=${WEB[2]}`, `orders-api=${API[2]}`]);
   for (const n of [2, 3]) {
+    allowCycle(run, n, ...heads(n));
     read('begin', String(n), ...heads(n));
     completeRound(n, heads(n));
   }
@@ -148,8 +152,9 @@ test('AC5: a failed check in one repo, an observed regression or an open finding
 });
 
 test('AC5: at the cap a remaining failure in any repo withholds publication for the whole item', (t) => {
-  const { read, file, completeRound } = harness(t);
+  const { run, read, file, completeRound } = harness(t);
   for (const n of [0, 1, 2, 3]) {
+    if (n > 0) allowCycle(run, n, ...heads(n));
     read('begin', String(n), ...heads(n));
     completeRound(n, heads(n));
   }
@@ -216,6 +221,9 @@ test('MEI-334 AC1, AC3, AC4, AC5: multi-repo completion reconciles every repo pi
     `- Pins: shop-web=${WEB[1]}, orders-api=${API[1]}`,
     '- Status: recurrence',
     '- Checked: round 0 and cycle 1 across shop-web and orders-api',
+    '- Blockers: 1 -> 1',
+    '- Growth: none; the same contract field disagreement recurs in the other repo',
+    '- Simpler design: renaming the serializer field is the simplest shared fix',
     '',
     '### Recurrence · Order contract amount field',
     '- Prior: F1 (shop-web)',

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { parseLedger, renderLedger } from '../../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs';
+import { allowCycle } from '../../test/helpers/decisions.js';
 import { FIXTURE_PRODUCT_FILES } from '../../test/helpers/verification-fixture.js';
 import {
   ORDER_DEFECTIVE,
@@ -860,6 +861,7 @@ export const JOURNEY_SCENARIOS = [
               attempts: 3,
               fixes: '#1 dispatch=2026-12-17T09:50:00Z return=2026-12-17T09:59:00Z',
             });
+            allowCycle(guardRun, 1, reviewedHead);
             runRound('begin', '1', reviewedHead);
             runRound('complete', '1', guardHead, '--verification', guardReportPath, '--ledger', recurringLedgerPath, '--prior-ledger', r0LedgerPath);
 
@@ -952,6 +954,7 @@ export const JOURNEY_SCENARIOS = [
               fixes: '#1 dispatch=2026-12-17T10:10:00Z return=2026-12-17T10:15:00Z',
             });
             runRound('complete', '2', guardHead, '--verification', r2ReportPath, '--ledger', r2LedgerPath, '--prior-ledger', recurringLedgerPath);
+            allowCycle(guardRun, 3, guardHead);
             runRound('begin', '3', guardHead);
             guardAttempts = readFileSync(attemptsPath, 'utf8');
             return [

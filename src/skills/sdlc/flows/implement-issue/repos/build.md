@@ -9,9 +9,8 @@ and `workspace` to a temporary directory outside every repo (`mktemp -d`) and ru
 adding `--base <repo>=<ref>` for a target stacked on a blocker branch in that repo. Remove the directory.
 
 - Exit 1 prints `blocked`. On `scope differs`, revise per scope.md and rerun. Other errors stop with
-  `blocked: <that text>` (unavailable target, or `no implementation target`; home never stands in for a target).
-- Exit 0 prints each target's `worktree`, `base`, `baseSha` and `branch` (`targets`). Bare-clone
-  worktrees sit in the container; plain-clone ones in `<Path>.worktrees/<branch>`. Register new
+  `blocked: <that text>`; home never stands in for a target.
+- Exit 0 prints each target's `worktree`, `base`, `baseSha` and `branch` (`targets`). Register new
   worktrees in any container `.code-workspace` via `bare-clone-workflow` when installed.
 
 On resume rerun the script; it reuses prepared worktrees.
@@ -20,22 +19,23 @@ On resume rerun the script; it reuses prepared worktrees.
 
 Take each target's `checks` (lint, typecheck, build, test, single-test) and `mutation` from `workspace`
 `Commands:`. Infer missing kinds per [repo-facts.md](../repo-facts.md), confirm with the Engineer
-(including on resume), and keep in context.
+and keep in context.
 
 ## 3. Build each target
 
-Before the first build, run [SKILL.md](../SKILL.md#6-build)'s `in-progress` move once. Build
+Before the first build, run [SKILL.md](../SKILL.md#6-build)'s `in-progress` move once and record the
+[verification boundary](../fix-rounds.md#boundary-and-decisions). Build
 dependent targets after the interface they use; independent targets may build in parallel.
 For each, run `build-issue` with `checkout=<worktree>`, `repo=<name>`, `checks`, `standards`
 (shared + repo), `adrs` (shared + repo), `adr-conventions`, `approved-adrs`, `issue`, `prd`, `design`,
 `base=<baseSha>`, `decisions`, `state-rules`, `output=<run>/<repo>/build-0.md`, no `knowledge-base` or `verification-map`;
-report home-owned approved ADRs. Route `decision needed` via step 6. Targets without commits stay unchanged.
+report home-owned approved ADRs. Route `decision needed` via step 6.
 
 ## 4. Check each target
 
 For each changed target, run `check-change` with `checkout=<worktree>`, `repo`, `checks`, `mutation`
 (when found), `base=<baseSha>`, `checks-report=<run>/<repo>/build-0.md`,
-`output=<run>/<repo>/checks-0.md`, and no evidence. Independent targets may run at once. Withhold step 6
+`output=<run>/<repo>/checks-0.md`, and no evidence. Withhold step 6
 until `node <skill-dir>/scripts/rounds.mjs ready <run>/<repo>/checks-0.md --commit <head>` and
 `node <build-issue dir>/scripts/state-rules.mjs check <state-rules> --commit <head> --checkout <worktree>`
 exit 0; their `reasons` rerun that repo's `build-issue`.
@@ -44,15 +44,13 @@ exit 0; their `reasons` rerun that repo's `build-issue`.
 
 Only when `workspace`'s `Map` is not `none`; `<map>` is that path relative to the home checkout.
 Run `node <skill-dir>/scripts/home-map.mjs open --home <home Checkout> --branch <branch>`: it prints a
-detached home `worktree` outside every checkout (at the branch when a resumed run made one) and its
-`dir`. There, run `build-issue` with `checkout=<worktree>`, `repo=<home>`,
+detached home `worktree` outside every checkout and its `dir`. There, run `build-issue` with `checkout=<worktree>`, `repo=<home>`,
 `verification-map` set to `<worktree>/<map>`, `code-diffs` holding one `<repo>@<baseSha>..<head>: <worktree>`
 line per changed target, `checks` set to `node <build-issue dir>/scripts/check-pack-index.mjs
 <worktree>/<map>`, `issue`, `prd`, `design`, `decisions` and `output=<run>/home/build-0.md`. Then run
-`node <skill-dir>/scripts/home-map.mjs close --dir <dir> --map <map>`. `map: changed` names the home
-branch holding the map-only commit; `unchanged` leaves the home's history and branches as they were.
-Keep `base` and `candidate`. Run `close` whatever `build-issue` ends with, so the worktree goes and any
-map commit survives for a resume; then a `blocked` result from any of these stops the run.
+`node <skill-dir>/scripts/home-map.mjs close --dir <dir> --map <map>`: `map: changed` names the home
+branch holding the map-only commit, else `unchanged`.
+Keep `base` and `candidate`. Always run `close`, so any map commit survives for a resume; then any `blocked` result stops the run.
 
 ## 6. Hand off
 
@@ -68,19 +66,17 @@ per target worktree and available dependency. On reject, rerun that repo's `buil
 
 ## 7. Verify the combined product
 
-Read `node <skill-dir>/scripts/rounds.mjs status <run>` and resume an active round. Otherwise start
-round 0 with `node <skill-dir>/scripts/rounds.mjs begin <run> 0 <repo>=<head>...`, one pin per changed
-repo at its handoff head. Hand the verification to a fresh sub-agent given only the handoff, its
-reports, the issue, the PRD and `decisions`. It resolves its own bindings and runs
-`node <verify-behavior dir>/scripts/handoff.mjs resolve --handoff <run>/handoff-0.md --workspace <bindings>`;
-a reject sends the named repo back to step 6's rerun. It adds a detached home worktree outside every
-checkout at the map candidate (`git -C <home> worktree add --detach <tmp>/home <candidate>`; with no
-map, at the home's HEAD) and runs `verify-behavior` there with the `handoff`, the
+Read `node <skill-dir>/scripts/rounds.mjs status <run>` and resume an active round; else start round 0
+with `node <skill-dir>/scripts/rounds.mjs begin <run> 0 <repo>=<head>...`, one pin per changed repo at
+its handoff head. A fresh sub-agent, given only the handoff, its reports, the issue, the PRD and
+`decisions`, resolves its own bindings via
+`node <verify-behavior dir>/scripts/handoff.mjs resolve --handoff <run>/handoff-0.md --workspace <bindings>`
+(a reject sends the named repo back to step 6's rerun), adds a detached home worktree outside every
+checkout at the map candidate (else the home's HEAD), runs `verify-behavior` there with the `handoff`,
 printed `participants`, `criteria` (the issue's), `approvals` (issue, PRD and ADRs),
-`output=<run>/integrated-0.md` and `evidence=<run>/evidence-0/`, and no `verification-map` (the
-handoff names the map), then removes the worktree.
+`output=<run>/integrated-0.md`, `evidence=<run>/evidence-0/` and no `verification-map`, then removes the worktree.
 
 ## 8. Review and publish
 
 Continue with [publish.md](publish.md): it reviews the combined change on the same fresh sub-agent,
-routes any fix cycle back to the owning repos, and opens the linked PRs. Skip flow steps 8 and 9 for targets. In cycle `<n>`, rerun publish.md step 3 with `<n>` replacing `0` in paths.
+routes any fix cycle back to the owning repos, and opens the linked PRs.

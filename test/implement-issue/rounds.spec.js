@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import test, { describe } from 'node:test';
 
 import { parseLedger, renderLedger } from '../../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs';
+import { allowCycle } from '../helpers/decisions.js';
 
 const script = fileURLToPath(new URL(
   '../../src/skills/sdlc/flows/implement-issue/scripts/rounds.mjs', import.meta.url,
@@ -106,22 +107,25 @@ test('the fix budget survives an interrupted cycle and allows no fourth cycle', 
     return read('complete', String(n), sha, '--verification', verificationPath, '--ledger', ledgerPath, ...priorArgs);
   };
 
-  assert.deepEqual(read('status'), { completed: null, active: null, remaining: 3 });
+  assert.deepEqual(read('status'), { completed: null, active: null, remaining: 3, pending: [] });
   assert.deepEqual(read('begin', '0', sha), {
-    completed: null, active: { round: 0, commit: sha }, remaining: 3,
+    completed: null, active: { round: 0, commit: sha }, remaining: 3, pending: [],
   });
   completeRound(0);
+  allowCycle(run, 1, sha);
   read('begin', '1', sha);
   assert.deepEqual(read('status'), {
-    completed: { round: 0, commit: sha }, active: { round: 1, commit: sha }, remaining: 2,
+    completed: { round: 0, commit: sha }, active: { round: 1, commit: sha }, remaining: 2, pending: [],
   });
+  allowCycle(run, 2, sha);
   assert.notEqual(call('begin', '2', sha).status, 0);
   completeRound(1);
   read('begin', '2', sha);
   completeRound(2);
+  allowCycle(run, 3, sha);
   read('begin', '3', sha);
   assert.deepEqual(completeRound(3), {
-    completed: { round: 3, commit: sha }, active: null, remaining: 0,
+    completed: { round: 3, commit: sha }, active: null, remaining: 0, pending: [],
   });
   assert.match(call('begin', '4', sha).stderr, /limit/);
 });
@@ -177,6 +181,7 @@ test('MEI-291 AC4: a mapped feature fail routes through fix cycles and stops bef
 
   // Exhaust all 3 fix cycles with mapped fail still unresolved -> stop before publication
   for (const n of ['1', '2', '3']) {
+    allowCycle(run, n, sha);
     read('begin', n, sha);
     seedRoundArtifacts(run, Number(n), { outcome: n === '3' ? 'stop-before-publish' : 'fix-cycle' });
     read('complete', n, sha, '--verification', failingReport, '--ledger', acceptedLedger, '--prior-ledger', acceptedLedger);
@@ -287,6 +292,7 @@ test('an unresolved independent claim stops publication at cycle three and names
     return JSON.parse(result.stdout);
   };
   for (const round of ['0', '1', '2', '3']) {
+    if (round !== '0') allowCycle(run, round, sha);
     call('begin', round, sha);
     const { verificationPath, ledgerPath } = seedRoundArtifacts(run, Number(round));
     const priorArgs = Number(round) > 0 ? ['--prior-ledger', join(run, `review-change-${Number(round) - 1}.md`)] : [];
@@ -572,6 +578,7 @@ describe('MEI-334 AC1-AC3: round measurement reconciliation before completion', 
     assert.equal(call('complete', '0', sha, '--verification', r0.verificationPath, '--ledger', r0.ledgerPath).status, 0);
 
     // Cycle 1 closes F1, keeps F2 open, introduces F3 (introduced-by-fix) and F4 (regression-of-closed-finding citing F1)
+    allowCycle(run, 1, sha);
     assert.equal(call('begin', '1', sha).status, 0);
     const cycle1Findings = [
       { ...f1, status: 'fixed', reason: `${sha1} fixed`, verdict: 'closed', round: 2 },
@@ -741,6 +748,7 @@ describe('MEI-336 AC7: a correction that breaks a third path is repaired in the 
     });
     assert.equal(call('complete', '0', sha, '--verification', r0.verificationPath, '--ledger', r0.ledgerPath).status, 0);
 
+    allowCycle(run, 1, sha);
     assert.equal(call('begin', '1', sha).status, 0);
     writeFileSync(join(run, 'attempts.md'), readFileSync(join(run, 'attempts.md'), 'utf8') + [
       '', '## Attempts', '',
@@ -818,6 +826,9 @@ describe('MEI-334 AC4-AC6, AC9: cycle 2 and 3 recurrence reassessment gate', () 
       `- Pins: ${sha1}`,
       '- Status: recurrence',
       '- Checked: round 0 and cycle 1',
+      '- Blockers: 1 -> 1',
+      '- Growth: none; the same JSDoc rule recurs on a new export',
+      '- Simpler design: a per-export doc comment is already the simplest fix',
       '',
       '### Recurrence · CODING_STANDARDS.md: JSDoc on exported functions',
       '- Prior: F4 (closed)',
@@ -846,6 +857,9 @@ describe('MEI-334 AC4-AC6, AC9: cycle 2 and 3 recurrence reassessment gate', () 
       `- Pins: ${sha1}`,
       '- Status: recurrence',
       '- Checked: round 0 and cycle 1',
+      '- Blockers: 1 -> 1',
+      '- Growth: none; the same JSDoc rule recurs on a new export',
+      '- Simpler design: a per-export doc comment is already the simplest fix',
       '',
       '### Recurrence · CODING_STANDARDS.md: JSDoc on exported functions',
       '- Prior: F4 (closed)',
@@ -886,12 +900,14 @@ describe('MEI-334 AC4-AC6, AC9: cycle 2 and 3 recurrence reassessment gate', () 
       `- Pins: ${sha1}`,
       '- Status: no-recurrence',
       '- Checked: round 0 ledger and cycle 1 failed checks',
+      '- Blockers: 0 -> 0',
       '- Result: none recur',
       '',
       '## Reassessment cycle 3',
       `- Pins: ${sha1}`,
       '- Status: scope-conflict',
       '- Checked: round 0, cycle 1, cycle 2',
+      '- Blockers: 2 -> 1 -> 1',
       '- Class: AC2 stable IDs vs approved API freeze',
       '- Prior: F2',
       '- Current: F6',
