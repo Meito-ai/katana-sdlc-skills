@@ -312,6 +312,7 @@ function membersOf(input) {
       reason: member.url ? null : (input.unfinished ? `publication stopped at ${input.unfinished.step}: ${input.unfinished.reason}` : 'not published'),
       need: null,
       restore: null,
+      unavailable: null,
       evidence: [...(member.evidence ?? [])],
       links: [],
       handledFeedback: [],
@@ -438,6 +439,14 @@ function start(run, { origin, session, now }, input) {
       if (origin === 'handoff') mergeMembers(previous, members);
       // Only an explicit request takes up a head that moved; it shares the run's remaining budget.
       const adopted = origin === 'explicit' ? adoptHeads(previous, members, now) : [];
+      if (origin === 'explicit' && entry === 'resumed') {
+        const listed = new Set(adopted.map((item) => item.url));
+        for (const member of previous.members) {
+          if (listed.has(member.url) || !['watching', 'blocked'].includes(member.status)) continue;
+          if (member.adopted?.to !== member.expected || !member.pendingVerification || member.pendingVerification.failed || declinedAt(member)?.holdsVerification) continue;
+          adopted.push(adoptionEntry(member, dependentsOf(previous, member)));
+        }
+      }
       claim(previous, session, now);
       writeRecord(run, previous);
       pointMembers(run, previous);
@@ -548,7 +557,7 @@ function adopt(member, head, reason, now, pending = null) {
   }
   Object.assign(member, {
     status: 'watching', expected: head, verdict: null, findings: [], reason: null, need: null, restore: null,
-    declined: null, localRepair: null, evidence: [], refresh: null,
+    unavailable: null, declined: null, localRepair: null, evidence: [], refresh: null,
   });
   needVerification(member, reason, now);
 }
@@ -591,10 +600,21 @@ function adoptHeads(record, members, now) {
     }
     record.quiet = null;
     record.history.push({ at: iso(now), event: 'adopted', url: member.url, from: member.adopted.from, to: head, dependents });
-    adopted.push({ url: member.url, from: member.adopted.from, to: head, preserved: member.preserved, dependents });
+    adopted.push(adoptionEntry(member, dependents));
   }
   return adopted;
 }
+
+/** One entry in the top-level `adopted` list returned by `start`. */
+const adoptionEntry = (member, dependents) => ({
+  url: member.url, from: member.adopted.from, to: member.expected, preserved: member.preserved, dependents,
+});
+
+/** Live siblings that still owe verification because they depend on `member`. */
+const dependentsOf = (record, member, sourceMembers = record.members) => record.members
+  .filter((other) => other !== member && LIVE.has(other.status) && other.pendingVerification
+    && sourceMembers.find((known) => known.url === other.url)?.dependsOn.some((rest) => rest.url === member.url))
+  .map((other) => other.url);
 
 /**
  * A fresh explicit run against what the previous one recorded, PR by PR: a head that run verified keeps
@@ -631,6 +651,7 @@ function carryOver(record, previous, prior, now) {
       // Still owed from the run before: the same head, the same verification.
       Object.assign(member, { verified: before.verified ?? null, adopted: before.adopted ?? null, preserved: before.preserved ?? null });
       needVerification(member, before.pendingVerification.reason, now);
+      if (before.adopted?.to === head) taken.push(member);
       continue;
     }
     if (before.verified && before.verified === head && !before.pendingVerification) {
@@ -658,12 +679,9 @@ function carryOver(record, previous, prior, now) {
   if (reconciled.length > 0) record.history.push({ at: iso(now), event: 'reconciled', writes: reconciled });
   // Listed as an active run's adoption is: the head taken up, the repair set aside, the PRs verified again with it.
   const adopted = taken.map((member) => {
-    const dependents = record.members
-      .filter((other) => other !== member && other.pendingVerification
-        && previous.members.find((known) => known.url === other.url)?.dependsOn.some((rest) => rest.url === member.url))
-      .map((other) => other.url);
+    const dependents = dependentsOf(record, member, previous.members);
     record.history.push({ at: iso(now), event: 'adopted', url: member.url, from: member.adopted.from, to: member.expected, dependents });
-    return { url: member.url, from: member.adopted.from, to: member.expected, preserved: member.preserved, dependents };
+    return adoptionEntry(member, dependents);
   });
   return { reconciled, adopted };
 }
@@ -928,7 +946,7 @@ function landPush(record, member, head, cycle) {
   const owed = owedAfterGate(record, member, cycle);
   Object.assign(member, {
     status: 'watching', verified: head, expected: head, verdict: null, findings: [], reason: null, need: null, restore: null,
-    declined: null, localRepair: null, pendingVerification: owed ? { ...owed, failed: null } : null, refresh: null,
+    unavailable: null, declined: null, localRepair: null, pendingVerification: owed ? { ...owed, failed: null } : null, refresh: null,
   });
   record.quiet = null;
 }
@@ -1132,6 +1150,9 @@ function observe(run, { session, now }, rows) {
       const cycle = repairing ? ` during repair cycle ${record.cycles.active}` : '';
       member.verdict = row.verdict;
       member.observed = row.head ?? member.observed;
+      member.unavailable = row.verdict === 'unavailable'
+        ? { head: member.expected, reason: row.reason ?? null, need: row.need ?? null, restore: row.restore ?? null }
+        : null;
       // Only a row that confirms a head counts as a fresh observation for clearing a write.
       if (row.head) {
         member.observedAt = row.observedAt ?? iso(now);
@@ -1164,7 +1185,7 @@ function observe(run, { session, now }, rows) {
         Object.assign(member, { status: 'blocked', reason: member.pendingVerification.failed.reason, need: null, restore: null });
       } else if (member.pendingVerification && declinedAt(member)?.holdsVerification) {
         // Nor a head declined as unverifiable (unreadable or unsafe to align): it waits for a move.
-        Object.assign(member, { status: 'blocked', reason: `declined: ${member.declined.reason}` });
+        Object.assign(member, { status: 'blocked', reason: `declined: ${member.declined.reason}`, need: null, restore: null });
       } else {
         Object.assign(member, { status: 'watching', need: null, restore: null });
       }
@@ -1211,11 +1232,11 @@ function recordVerification(run, { session, now, urls, heads, outcome, reason, e
           for (const rest of other.dependsOn) if (rest.url === member.url) rest.revision = member.expected;
         }
       } else {
-        member.pendingVerification.failed = { head: member.expected, reason, evidence: [...evidence] };
+        const failure = `verification of ${member.expected} failed: ${reason}`;
+        member.pendingVerification.failed = { head: member.expected, reason: failure, evidence: [...evidence] };
         member.evidence = [...new Set([...member.evidence, ...evidence])];
         if (LIVE.has(member.status) && member.status !== 'repairing') {
-          Object.assign(member, { status: 'blocked', reason: `verification of ${member.expected} failed: ${reason}` });
-          member.pendingVerification.failed.reason = member.reason;
+          Object.assign(member, { status: 'blocked', reason: failure });
         }
       }
     }
@@ -1370,42 +1391,56 @@ function memberReport(record, member) {
         },
       };
     case 'blocked': {
+      const needText = (reason, need, fallback) => (need ? `${reason ?? fallback}: needs ${need}` : reason);
       const declined = declinedAt(member);
+      const failedVerification = member.pendingVerification?.failed?.head === member.expected ? member.pendingVerification.failed : null;
+      const unavailable = member.unavailable?.head === member.expected
+        ? member.unavailable
+        : (member.need ? { reason: member.reason, need: member.need, restore: member.restore } : null);
+      const blockers = [];
+      const remedies = [];
+      let coversNewAttempt = false;
+      const addRemedy = (text) => {
+        if (text && !remedies.includes(text)) remedies.push(text);
+      };
       if (declined) {
-        // Why it is declined comes from the decline itself, never from the latest verdict.
-        return {
-          ...base,
-          outcome: 'blocked',
-          next: {
-            final: null,
-            blocker: join(declined.need ? `${declined.reason}: needs ${declined.need}` : declined.reason, fixes),
-            remedy: declined.restore ?? 'a person settles what the blocker names (a cause outside the change, an ambiguous conflict or a repository rule), then authorize another bounded attempt',
-            command: retry(member.url),
-            findings,
-          },
-        };
+        blockers.push(needText(declined.reason, declined.need, 'repair declined'));
+        if (declined.restore) {
+          addRemedy(declined.restore);
+        } else {
+          addRemedy('a person settles what the blocker names (a cause outside the change, an ambiguous conflict or a repository rule), then authorize another bounded attempt');
+          coversNewAttempt = true;
+        }
       }
-      const access = member.need ? `${member.reason ?? 'the PR cannot be read'}: needs ${member.need}` : null;
-      if (!access && member.pendingVerification?.failed?.head === member.expected) {
-        return {
-          ...base,
-          outcome: 'blocked',
-          next: {
-            final: null,
-            blocker: join(member.pendingVerification.failed.reason, fixes),
-            remedy: 'fix what the verification names on the head branch and push, or have a person settle it, then run the command: it takes up and verifies the new head',
-            command: retry(member.url),
-            findings,
-          },
-        };
+      if (failedVerification) {
+        blockers.push(failedVerification.reason);
+        addRemedy('fix what the verification names on the head branch and push, or have a person settle it, then run the command: it takes up and verifies the new head');
       }
+      if (unavailable) {
+        blockers.push(
+          unavailable.need
+            ? needText(unavailable.reason, unavailable.need, 'the PR cannot be read')
+            : (unavailable.reason ? `unavailable: ${unavailable.reason}` : 'the PR cannot be read'),
+        );
+        addRemedy(unavailable.restore ?? 'restore host access, then run the command again');
+      }
+      if (capNote) {
+        blockers.push(capNote);
+        if (!coversNewAttempt) addRemedy('authorize another bounded attempt');
+      }
+      if (blockers.length === 0 || (blockers.length === 1 && capNote)) {
+        const verdictNote = member.verdict ? `${member.verdict === 'repair' ? 'repair needed' : member.verdict}${why}` : member.reason;
+        if (verdictNote) blockers.push(verdictNote);
+        if (remedies.length === 0) addRemedy('make each correction listed on the head branch and push');
+      }
+      if (fixes) blockers.push(fixes);
       return {
         ...base,
         outcome: 'blocked',
         next: {
           final: null,
-          blocker: access ?? join(capNote, member.verdict ? `${member.verdict === 'repair' ? 'repair needed' : member.verdict}${why}` : member.reason, fixes),
-          remedy: member.restore ?? (capped ? 'authorize another bounded attempt' : 'make each correction listed on the head branch and push'),
+          blocker: join(...blockers),
+          remedy: join(...remedies),
           command: retry(member.url),
           findings,
         },
