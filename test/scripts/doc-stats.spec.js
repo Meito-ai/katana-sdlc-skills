@@ -68,3 +68,14 @@ test('a multi-step scenario of one atomic skill counts as that skill\'s coverage
   assert.deepEqual(diagnostics.map(({ id }) => id), ['one/diagnostic']);
   assert.deepEqual([...evaluated], ['one']);
 });
+
+test('a single-step scenario of a flow skill counts as a workflow scenario, not as atomic coverage', () => {
+  const scenarios = [
+    { id: 'one/basic', skill: 'one', kind: 'atomic' },
+    { id: 'a-flow/decision-gate', skill: 'a-flow', kind: 'atomic' },
+  ];
+  const { atomic, journeys, evaluated } = inventory(scenarios, new Set(['one']), new Set(['a-flow']));
+  assert.deepEqual(atomic.map(({ id }) => id), ['one/basic']);
+  assert.deepEqual(journeys.map(({ id }) => id), ['a-flow/decision-gate']);
+  assert.deepEqual([...evaluated], ['one']);
+});

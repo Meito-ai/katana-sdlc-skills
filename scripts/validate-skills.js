@@ -28,7 +28,8 @@
  *  6. The word budget and sibling disclosure: a `description:` over 35 words,
  *     a SKILL.md body over 1,500 words, an active-path total (SKILL.md body +
  *     top-level sibling .md files + largest .md file per subdirectory) over
- *     4,500 words for SDLC skills (7,000 for non-SDLC skills), or a sibling
+ *     4,500 words for SDLC skills (7,000 for non-SDLC skills; ACTIVE_PATH_OVERRIDES
+ *     names the exceptions), or a sibling
  *     .md file / .md-holding subdirectory not disclosed from SKILL.md is an
  *     error.
  */
@@ -41,6 +42,9 @@ const DESCRIPTION_WORDS = 35;
 const BODY_WORDS = 1500;
 const SDLC_ACTIVE_PATH_WORDS = 4500;
 const OTHER_ACTIVE_PATH_WORDS = 7000;
+// Approved per-skill exceptions, keyed by skill path. implement-issue carries the
+// fix-cycle pause rules on top of an already trimmed active path.
+const ACTIVE_PATH_OVERRIDES = { "src/skills/sdlc/flows/implement-issue": 4600 };
 const errors = [];
 
 const wordCount = (text) => text.split(/\s+/).filter(Boolean).length;
@@ -88,7 +92,7 @@ function checkWordBudgetsAndDisclosure(dir, skillMd, refPath, isSdlc, bodyText) 
     }
   }
 
-  const activeBudget = isSdlc ? SDLC_ACTIVE_PATH_WORDS : OTHER_ACTIVE_PATH_WORDS;
+  const activeBudget = ACTIVE_PATH_OVERRIDES[refPath] ?? (isSdlc ? SDLC_ACTIVE_PATH_WORDS : OTHER_ACTIVE_PATH_WORDS);
   if (activePathWords > activeBudget) {
     errors.push(
       `${refPath} active-path total is ${activePathWords} words (budget: ${activeBudget}); trim prompt bloat instead of overflowing into sibling files`

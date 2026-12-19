@@ -26,13 +26,14 @@ function offlineCount() {
  * Splits the scenarios into the published inventory: mandatory atomic-skill coverage, workflow
  * journeys and diagnostics. A workflow journey runs a flow or hands off between skills; a multi-step
  * scenario naming one atomic skill alone covers that skill, though the runner needs `kind: journey`
- * to run its steps.
+ * to run its steps. A single-step scenario of a flow skill (in `flowSkills`) is a workflow scenario.
  */
-export function inventory(scenarios, atomicSkills) {
+export function inventory(scenarios, atomicSkills, flowSkills = new Set()) {
   const mandatory = scenarios.filter((scenario) => (scenario.suite ?? "mandatory") === "mandatory");
   const named = (scenario) => [...new Set([scenario.skill, ...(scenario.skills ?? [])].filter(Boolean))];
   const coversOneAtomic = (scenario) => named(scenario).length === 1 && atomicSkills.has(named(scenario)[0]);
-  const journeys = mandatory.filter((scenario) => scenario.kind === "journey" && !coversOneAtomic(scenario));
+  const runsFlow = (scenario) => named(scenario).some((skill) => flowSkills.has(skill));
+  const journeys = mandatory.filter((scenario) => (scenario.kind === "journey" && !coversOneAtomic(scenario)) || runsFlow(scenario));
   const atomic = mandatory.filter((scenario) => !journeys.includes(scenario));
   return {
     mandatory,
@@ -50,7 +51,7 @@ function main() {
   const skills = findSkills();
   const atomic = skills.filter((path) => path.startsWith("src/skills/sdlc/atomic/"));
   const { mandatory, atomic: atomicScenarios, journeys: journeyScenarios, diagnostics: diagnosticScenarios, evaluated } =
-    inventory(SCENARIOS, new Set(atomic.map((path) => basename(path))));
+    inventory(SCENARIOS, new Set(atomic.map((path) => basename(path))), new Set(skills.filter((path) => path.startsWith("src/skills/sdlc/flows/")).map((path) => basename(path))));
   const stats = [
     "<!-- stats:start -->",
     "",

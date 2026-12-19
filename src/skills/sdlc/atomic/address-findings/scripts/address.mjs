@@ -168,9 +168,10 @@ function committedProgress(markdown, repo, checkout, start) {
  * `{ id, status, reason }`. Throws, naming the finding, unless every open finding got exactly one valid
  * update and no update names a finding that is not open. On a ledger across repos, `repo` names the
  * repo this run addresses: only its open findings need an update, and an update for another repo's
- * finding is refused.
+ * finding is refused. With `only`, just those findings need and may take an update: the caller returns
+ * them to review without addressing the rest.
  */
-export function addressLedger(markdown, updates, settled = [], repo = null) {
+export function addressLedger(markdown, updates, settled = [], repo = null, only = null) {
   const blocks = parseBlocks(markdown);
   const mine = owned(blocks, repo);
   const byId = new Map(blocks.map((block) => [block.id, block]));
@@ -179,6 +180,9 @@ export function addressLedger(markdown, updates, settled = [], repo = null) {
     if (block && !mine.includes(block)) throw new Error(`${id}: settled for ${block.fields.get('Repo')}, not ${repo}`);
   }
   const given = new Set();
+  for (const id of only ?? []) {
+    if (!mine.some((block) => block.id === id && block.fields.get('Verdict') === 'open')) throw new Error(`${id}: --only names no open finding${repo ? ` of ${repo}` : ''}`);
+  }
 
   for (const update of updates) {
     const block = byId.get(update.id);
@@ -186,6 +190,7 @@ export function addressLedger(markdown, updates, settled = [], repo = null) {
     if (given.has(update.id)) throw new Error(`${update.id}: given two outcomes`);
     given.add(update.id);
     if (!mine.includes(block)) throw new Error(`${update.id}: belongs to ${block.fields.get('Repo')}, not ${repo}`);
+    if (only && !only.includes(update.id)) throw new Error(`${update.id}: is not one of --only ${only.join(',')}`);
     if (block.fields.get('Verdict') !== 'open') throw new Error(`${update.id}: is not open, and only the reviewer closes a finding`);
     if (!OUTCOMES.includes(update.status)) throw new Error(`${update.id}: Status must be one of ${OUTCOMES.join(', ')}`);
     const reason = oneLine(update.reason);
@@ -200,7 +205,8 @@ export function addressLedger(markdown, updates, settled = [], repo = null) {
     block.fields.set('Reason', reason);
   }
 
-  const missing = mine.filter((block) => block.fields.get('Verdict') === 'open' && !given.has(block.id));
+  const missing = mine.filter((block) => block.fields.get('Verdict') === 'open' && !given.has(block.id)
+    && (!only || only.includes(block.id)));
   if (missing.length > 0) throw new Error(`${missing[0].id}: is open and was given no outcome`);
   return renderBlocks(blocks);
 }
@@ -327,7 +333,8 @@ function parseAttemptHistory(markdown) {
   flushReassessHeader();
 
   const seen = new Set();
-  const validResults = new Set(['passed', 'failed', 'escalated', 'scope-conflict']);
+  // `expansion`: the only viable fix needs work beyond approved scope, so the caller pauses for the engineer.
+  const validResults = new Set(['passed', 'failed', 'escalated', 'scope-conflict', 'expansion']);
   for (const a of attempts) {
     const key = `${a.cycle}|${a.normClass}|${a.attempt}`;
     if (seen.has(key)) throw new Error(`Cycle ${a.cycle} Attempt ${a.attempt} (${a.className}): duplicate attempt record`);
@@ -546,9 +553,9 @@ const USAGE = `Usage:
       return the latest commit with a Finding trailer for each open ID in this repo and cycle
   address.mjs attempts --ledger <ledger.md> --history <attempts.md> --cycle <n> [--repo <name>]
       recover per-class consumed and remaining attempts (max 3) for open findings, across retries and replacement IDs
-  address.mjs apply --ledger <ledger.md> --output <ledger.md> [--repo <name>] [--settled F2,F5] < updates.json
+  address.mjs apply --ledger <ledger.md> --output <ledger.md> [--repo <name>] [--settled F2,F5] [--only F7] < updates.json
       read the updates as JSON on stdin; write the ledger with each update's Status and Reason set;
-      fail unless every open finding (of --repo, on a ledger across repos) has one, and unless each
+      fail unless every open finding (of --repo, on a ledger across repos; of --only, when given) has one, and unless each
       decision-needed one is escalated, --settled, or its Reason records "F<n>: <question> -> <choice> (implementer)"`;
 
 function parseOptions(args) {
@@ -594,7 +601,9 @@ export async function main(argv) {
   const before = await readFile(options.ledger, 'utf8');
   const settled = options.settled?.split(',') ?? [];
   if (settled.some((id) => !/^F\d+$/.test(id))) throw new Error('--settled needs comma-separated finding IDs');
-  const after = addressLedger(before, JSON.parse(await text(process.stdin)), settled, options.repo ?? null);
+  const only = options.only?.split(',') ?? null;
+  if (only?.some((id) => !/^F\d+$/.test(id))) throw new Error('--only needs comma-separated finding IDs');
+  const after = addressLedger(before, JSON.parse(await text(process.stdin)), settled, options.repo ?? null, only);
   assertVerdictsUnchanged(before, after);
   await writeFile(options.output, after);
   return `ok: ${options.output}`;

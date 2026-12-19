@@ -42,8 +42,7 @@ describe('MEI-335 AC6-AC9: implementation decisions, formal modelling and PR rep
 
     const step5 = section(flow, '5. Settle design');
     assert.doesNotMatch(step5, /On pickup or resume.*bring new or conflicting choices to the Engineer/i);
-    assert.match(step5, /On resume with settled design.*skip the gate below for in-scope choices/i);
-    assert.match(step5, /resolve autonomously without another approval step/i);
+    assert.match(step5, /On resume with settled design.*skip the gate below for in-scope choices per \[resuming\.md\]/i);
   });
 
   test('AC7: build, fix, implement-issue and open-pr record, recover, validate and render ## Significant decisions (omitted when none)', () => {

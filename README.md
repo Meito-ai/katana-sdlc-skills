@@ -244,7 +244,7 @@ An Engineer can [settle technical design](./docs/setup.md#when-to-settle-technic
 in the original spec, refine it separately with `/tech-design <id>`, or resolve it during
 `/implement-issue <id>` before coding.
 
-![The PD supplies missing UX design. An Engineer approves any new technical design. The implementer hands passing checks and a clean commit to an independent verifier. Up to three fix cycles precede opening the PR, ready for review, or a draft when required evidence has gaps. An Engineer, PO or PD verifies the change against the spec.](./docs/diagrams/implementation.svg)
+![The PD supplies missing UX design. An Engineer approves any new technical design. The implementer hands passing checks and a clean commit to an independent verifier. Up to three fix cycles, each decided first and paused for an Engineer when it needs new scope, precede opening the PR, ready for review, or a draft when required evidence has gaps. An Engineer, PO or PD verifies the change against the spec.](./docs/diagrams/implementation.svg)
 
 1. **Check readiness and UX design.** An open blocker stops the build unless an Engineer
    approves stacking on the blocker's branch. If the issue carries `needs-ui-design`, the PD attaches
@@ -268,8 +268,11 @@ in the original spec, refine it separately with `/tech-design <id>`, or resolve 
    standards, correctness and security, and records coverage and gaps for each axis. Reviewers look
    for every instance of a confirmed cause in the reviewed change, and the implementer fixes and
    tests related findings together in each owning repo. Routine choices follow the nearest settled
-   rule and appear in the PR. A blocker that recurs after two cycles requires a recorded design
-   reassessment before cycle three. The flow resumes from saved progress and stops before publication
+   rule and appear in the PR. Before each fix cycle the agent records whether it continues, citing the
+   reports and every open blocker, or pauses with one question for an Engineer when the fix needs a
+   new capability, a scope change or has no credible plan; it resumes only after the answer. An
+   unsupported finding goes back to review once instead of starting a cycle. A blocker that recurs
+   after two cycles requires a recorded design reassessment before cycle three. The flow resumes from saved progress and stops before publication
    if a blocker remains after three cycles.
 5. **Open the PR.** The PR carries evidence for the final commit and opens ready for review. It
    names any required scenarios or contracts that could not be checked, and opens as a draft whenever
@@ -404,9 +407,9 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 <!-- stats:start -->
 
 **36** published skills, including **21** atomic skills.
-**1680** offline tests passed in the full suite.
+**1772** offline tests passed in the full suite.
 
-**Evaluation inventory** · **123** mandatory scenarios (**116** across **22** atomic skills + **7** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
+**Evaluation inventory** · **134** mandatory scenarios (**116** across **22** atomic skills + **18** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
 
 <!-- stats:end -->
 

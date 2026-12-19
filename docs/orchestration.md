@@ -252,7 +252,20 @@ commit as `since` and the **addressed** ledger as `ledger`. Reconcile round meas
 withholds the completion marker). The local flow allows three outer cycles after initial
 verification. Before cycle 2 or 3 edits (including on resume), match blockers against prior open and
 closed findings across ID, location and repo changes, record the reassessment in `attempts.md`, and
-validate it via `rounds.mjs reassess`. Resume from that record and the existing markers. If a
+validate it via `rounds.mjs reassess`. Resume from that record and the existing markers.
+
+Before the first build the flow records the verification boundary (requirements, obligations,
+representative cases, limits) in `attempts.md`. Before reserving each cycle it appends a decision
+pinned to the heads: `continue` names every open blocker, the stamped reports and current ledger it
+rests on, and a specific in-scope correction, with no approval asked; `pause` records the kind
+(`scope`, `expansion`, `no-credible-fix`), attempts, remaining budget, a recommendation and one
+question, and withholds every cycle and publication. A fix worker that finds only an expanding fix
+records an `expansion` attempt, which pauses the same way; a proven conflict with an approved rule
+stays a terminal `scope-conflict`. A blocker that lacks an obligation, evidence or consequence takes
+`clarify`: it is answered and re-reviewed at the same head once, never starting a cycle. The pause
+survives sessions in `attempts.md`; only a recorded Engineer resolution releases it, after which the
+flow re-reads requirements, commits and evidence and decides again. `rounds.mjs begin` refuses a
+cycle whose decision is missing, stale, malformed or older than the boundary. If a
 blocker remains at the cap or hits an approved-scope conflict, report outstanding IDs, attempted
 corrections, measurements and SHA before any publication.
 

@@ -223,6 +223,27 @@ describe('rule 6: the word budget and sibling disclosure', () => {
     assert.match(over.stderr, /src\/skills\/sdlc\/atomic\/a active-path total is 4501 words \(budget: 4500\)/);
   });
 
+  test('implement-issue alone may reach 4,600 active-path words', () => {
+    const flow = (extra) => validate(
+      createRepo(['sdlc/flows/implement-issue'], {
+        body: `See [ref](reference.md).\n${words(998)}\n`,
+        siblings: { 'reference.md': words(3550 + extra) },
+      }),
+    );
+    assert.equal(flow(50).status, 0, flow(50).stderr);
+    const over = flow(51);
+    assert.equal(over.status, 1);
+    assert.match(over.stderr, /implement-issue active-path total is 4601 words \(budget: 4600\)/);
+
+    const sibling = validate(
+      createRepo(['sdlc/flows/other-flow'], {
+        body: `See [ref](reference.md).\n${words(998)}\n`,
+        siblings: { 'reference.md': words(3550) },
+      }),
+    );
+    assert.match(sibling.stderr, /other-flow active-path total is 4550 words \(budget: 4500\)/);
+  });
+
   test('counts only the largest markdown file per subdirectory in active-path total', () => {
     const result = validate(
       createRepo(['sdlc/adapters/a'], {

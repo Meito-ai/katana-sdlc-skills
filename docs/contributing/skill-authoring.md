@@ -34,7 +34,7 @@ that does not match its directory, on non-ASCII frontmatter, on an SDLC skill ou
 `sdlc/{flows,atomic,adapters,utilities}/`, on a missing `description:` or one over 35 words / 1,024 chars,
 on a `SKILL.md` body over 1,500 words, on an active-path total (`SKILL.md` body + top-level `.md`
 siblings + largest `.md` file per subdirectory) over 4,500 words for SDLC skills (7,000 for non-SDLC
-skills), and on any sibling `.md` file or `.md`-holding subdirectory not disclosed from `SKILL.md`.
+skills; `implement-issue` alone has an approved 4,600 in `ACTIVE_PATH_OVERRIDES`), and on any sibling `.md` file or `.md`-holding subdirectory not disclosed from `SKILL.md`.
 Use sibling files only for genuine branch-only disclosure (templates, adapters, rare branches), not to
 hide core steps behind an unbounded overflow file. Run it locally with `npm run validate-skills`.
 
@@ -219,6 +219,6 @@ phrase ("never asks the user") pass, except for run directories and Warp names.
 the human gates and tracker I/O (through `issue-tracker`), and hands every answer — including preset
 ones — through the atomic skill's `decisions` input. Material reached only on specific branches lives in
 a sibling file linked from `SKILL.md`, keeping both `SKILL.md` (<= 1,500 words) and the skill's
-active-path total (<= 4,500 words) within budget. `test/skills/wiring.spec.js` dynamically verifies
+active-path total (<= 4,500 words; `implement-issue` has an approved 4,600) within budget. `test/skills/wiring.spec.js` dynamically verifies
 every flow's declared requirements against `setup-katana-skills` transitive picks, documented script CLI
 flags, upstream union pins, and flat-deployment relative links.
