@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { symlinkSync, writeFileSync } from 'node:fs';
+import { rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
@@ -18,7 +18,7 @@ function withWorkspace(id, fn) {
   try {
     fn(scenario, ws);
   } finally {
-    ws.cleanup();
+    rmSync(ws.runDir, { recursive: true, force: true });
   }
 }
 

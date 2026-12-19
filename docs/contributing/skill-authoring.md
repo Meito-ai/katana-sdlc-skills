@@ -1,6 +1,6 @@
 # Authoring skills
 
-Read this before adding, moving or editing a skill under `src/skills/`, or a test that checks a skill's contract. [AGENTS.md](../../AGENTS.md) holds the rules every session needs.
+Read this before adding, moving or editing a skill under `src/skills/`, or a test that checks a skill's contract. [AGENTS.md](../../AGENTS.md) holds the rules every session needs, and [testing.md](testing.md) states how to choose and review tests.
 
 ## Layout
 

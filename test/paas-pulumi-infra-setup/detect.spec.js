@@ -215,7 +215,10 @@ describe('detect', () => {
   test('the CLI prints the report as JSON for the given directory', () => {
     const root = createRepo({ 'package.json': { name: 'shop' } });
 
-    const result = spawnSync(process.execPath, [DETECT_PATH, root], { encoding: 'utf8' });
+    const result = spawnSync(process.execPath, [DETECT_PATH, root], {
+      encoding: 'utf8',
+      env: { ...process.env, PATH: dirname(process.execPath) },
+    });
 
     assert.equal(result.status, 0, result.stderr);
     assert.equal(JSON.parse(result.stdout).root, root);

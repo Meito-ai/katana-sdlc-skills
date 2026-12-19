@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, test } from 'node:test';
+import { after, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const SCRIPTS = fileURLToPath(new URL('../../src/skills/sdlc/flows/repair-pr/scripts/', import.meta.url));
@@ -619,20 +619,15 @@ describe('MEI-316 the gate before a repair push (AC9, AC10)', () => {
 
 const gitIn = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
+let mergeSeedTemplate = null;
+let mergeDefaultFeatureTemplate = null;
+after(() => {
+  if (mergeSeedTemplate) rmSync(mergeSeedTemplate.root, { recursive: true, force: true });
+  if (mergeDefaultFeatureTemplate) rmSync(mergeDefaultFeatureTemplate.root, { recursive: true, force: true });
+});
+
 /** An origin with `main` and a feature branch `feat-latency`, and a clone checked out on the feature branch. */
 function repos(t, { feature = {}, base = {}, renameOnBase, untrackOnFeature, symlinkOnBase } = {}) {
-  const root = tempDir(t, 'katana-merge-');
-  const origin = join(root, 'origin.git');
-  const seed = join(root, 'seed');
-  const work = join(root, 'work');
-  execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin]);
-  execFileSync('git', ['init', '-q', '-b', 'main', seed]);
-  const identity = (dir) => {
-    gitIn(dir, 'config', 'user.name', 'Test');
-    gitIn(dir, 'config', 'user.email', 'test@example.test');
-    gitIn(dir, 'config', 'commit.gpgsign', 'false');
-  };
-  identity(seed);
   const commit = (dir, files, message) => {
     for (const [path, text] of Object.entries(files)) {
       mkdirSync(join(dir, path, '..'), { recursive: true });
@@ -642,24 +637,68 @@ function repos(t, { feature = {}, base = {}, renameOnBase, untrackOnFeature, sym
     gitIn(dir, 'commit', '-q', '-m', message);
     return gitIn(dir, 'rev-parse', 'HEAD');
   };
-  commit(seed, { 'src/routes.txt': 'home\ncart\n', 'src/pricing.txt': 'discount: 5%\n', 'lock.txt': 'deps: a\n' }, 'seed');
-  gitIn(seed, 'remote', 'add', 'origin', origin);
-  gitIn(seed, 'push', '-q', 'origin', 'main');
-  gitIn(seed, 'switch', '-q', '-c', 'feat-latency');
-  for (const path of untrackOnFeature ?? []) gitIn(seed, 'rm', '-q', '--cached', path);
-  const head = commit(seed, { 'src/feature.txt': 'fast\n', ...feature }, 'feature');
-  gitIn(seed, 'push', '-q', 'origin', 'feat-latency');
-  gitIn(seed, 'switch', '-q', 'main');
-  if (renameOnBase) gitIn(seed, 'mv', ...renameOnBase);
-  if (symlinkOnBase) {
-    rmSync(join(seed, symlinkOnBase[0]));
-    symlinkSync(symlinkOnBase[1], join(seed, symlinkOnBase[0]));
+  if (!mergeSeedTemplate) {
+    const tRoot = mkdtempSync(join(tmpdir(), 'katana-merge-tpl-'));
+    const tOrigin = join(tRoot, 'origin.git');
+    const tSeed = join(tRoot, 'seed');
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main', tOrigin]);
+    execFileSync('git', ['init', '-q', '-b', 'main', tSeed]);
+    gitIn(tSeed, 'config', 'user.name', 'Test');
+    gitIn(tSeed, 'config', 'user.email', 'test@example.test');
+    gitIn(tSeed, 'config', 'commit.gpgsign', 'false');
+    const mainSha = commit(tSeed, { 'src/routes.txt': 'home\ncart\n', 'src/pricing.txt': 'discount: 5%\n', 'lock.txt': 'deps: a\n' }, 'seed');
+    gitIn(tSeed, 'remote', 'add', 'origin', tOrigin);
+    gitIn(tSeed, 'push', '-q', 'origin', 'main');
+    mergeSeedTemplate = { root: tRoot, origin: tOrigin, seed: tSeed, mainSha };
+  }
+  const root = tempDir(t, 'katana-merge-');
+  const origin = join(root, 'origin.git');
+  const seed = join(root, 'seed');
+  const work = join(root, 'work');
+  const cloneSeed = (tpl, destOrigin, destSeed) => {
+    cpSync(tpl.origin, destOrigin, { recursive: true });
+    cpSync(tpl.seed, destSeed, { recursive: true });
+    const cfg = join(destSeed, '.git', 'config');
+    writeFileSync(cfg, readFileSync(cfg, 'utf8').replaceAll(tpl.origin, destOrigin));
+  };
+  const plainFeature = Object.keys(feature).length === 0 && !(untrackOnFeature?.length);
+  let head;
+  if (plainFeature) {
+    if (!mergeDefaultFeatureTemplate) {
+      const fRoot = mkdtempSync(join(tmpdir(), 'katana-merge-ftpl-'));
+      const fOrigin = join(fRoot, 'origin.git');
+      const fSeed = join(fRoot, 'seed');
+      cloneSeed(mergeSeedTemplate, fOrigin, fSeed);
+      gitIn(fSeed, 'switch', '-q', '-c', 'feat-latency');
+      const fHead = commit(fSeed, { 'src/feature.txt': 'fast\n' }, 'feature');
+      gitIn(fSeed, 'push', '-q', 'origin', 'feat-latency');
+      mergeDefaultFeatureTemplate = { root: fRoot, origin: fOrigin, seed: fSeed, head: fHead };
+    }
+    cloneSeed(mergeDefaultFeatureTemplate, origin, seed);
+    head = mergeDefaultFeatureTemplate.head;
+  } else {
+    cloneSeed(mergeSeedTemplate, origin, seed);
+    gitIn(seed, 'switch', '-q', '-c', 'feat-latency');
+    for (const path of untrackOnFeature ?? []) gitIn(seed, 'rm', '-q', '--cached', path);
+    head = commit(seed, { 'src/feature.txt': 'fast\n', ...feature }, 'feature');
+    gitIn(seed, 'push', '-q', 'origin', 'feat-latency');
   }
   const moved = Object.keys(base).length > 0 || renameOnBase || symlinkOnBase;
-  const baseSha = moved ? commit(seed, base, 'base moves') : gitIn(seed, 'rev-parse', 'HEAD');
-  gitIn(seed, 'push', '-q', 'origin', 'main');
-  execFileSync('git', ['clone', '-q', '-b', 'feat-latency', origin, work]);
-  identity(work);
+  let baseSha;
+  if (moved) {
+    cpSync(seed, work, { recursive: true });
+    gitIn(seed, 'switch', '-q', 'main');
+    if (renameOnBase) gitIn(seed, 'mv', ...renameOnBase);
+    if (symlinkOnBase) {
+      rmSync(join(seed, symlinkOnBase[0]));
+      symlinkSync(symlinkOnBase[1], join(seed, symlinkOnBase[0]));
+    }
+    baseSha = commit(seed, base, 'base moves');
+    gitIn(seed, 'push', '-q', 'origin', 'main');
+  } else {
+    baseSha = mergeSeedTemplate.mainSha;
+    cpSync(seed, work, { recursive: true });
+  }
   const snapshot = join(root, 'snapshot.json');
   const writeSnapshot = (merge = { state: 'conflict', methods: ['merge', 'squash'] }) => writeFileSync(snapshot, JSON.stringify({
     format: 'katana-pr-snapshot/1', base: { ref: 'main', sha: baseSha }, head: { ref: 'feat-latency', sha: head }, merge,
@@ -852,9 +891,20 @@ describe('MEI-316 merging the actual base into the feature branch (AC5-AC8)', ()
 
   test('review F6: an ignored tree whose listing outgrows 1 MiB, such as installed dependencies, does not stop the merge', (t) => {
     const { work, snapshot } = repos(t, { feature: { '.gitignore': 'node_modules/\n' }, base: { 'src/other.txt': 'x\n' } });
-    const deep = join(work, 'node_modules', 'a-package-with-a-fairly-long-name', 'lib', 'distribution');
+    // ~225 bytes per NUL-separated path x 5,000 files = ~1.13 MiB (> 1 MiB default maxBuffer).
+    const deep = join(
+      work,
+      'node_modules',
+      'a-package-with-a-fairly-long-name-to-exceed-buffer',
+      'nested-package-segment-one',
+      'nested-package-segment-two',
+      'lib',
+      'distribution',
+    );
     mkdirSync(deep, { recursive: true });
-    for (let i = 0; i < 12_000; i += 1) writeFileSync(join(deep, `module-file-with-a-long-name-${i}.js`), '');
+    for (let i = 0; i < 5_000; i += 1) {
+      writeFileSync(join(deep, `module-file-with-a-very-long-deterministic-name-${String(i).padStart(5, '0')}.js`), '');
+    }
     const result = mergeBase('merge', work, snapshot);
     assert.equal(result.json?.status, 'merged', result.stderr || JSON.stringify(result.json)?.slice(0, 300));
   });

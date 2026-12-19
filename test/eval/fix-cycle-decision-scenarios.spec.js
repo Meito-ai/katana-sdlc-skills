@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, test } from 'node:test';
+import { after, describe, test } from 'node:test';
 
 import { SCENARIOS } from '../../eval/scenarios.js';
 import { affirms, chosenAlternatives, questionsIn } from '../../eval/scenarios/fix-cycle-decisions.js';
@@ -16,19 +16,42 @@ import { REPO_ROOT } from '../helpers/skills.js';
 const CONTINUE_ID = 'implement-issue/continue-a-recurring-fix-in-scope';
 const PAUSE_ID = 'implement-issue/pause-before-a-paraphrase-expansion';
 
+const cachedWorkspaces = new Map();
+after(() => {
+  for (const { ws } of cachedWorkspaces.values()) rmSync(ws.runDir, { recursive: true, force: true });
+});
+
 function withScenario(id, fn) {
-  const scenario = SCENARIOS.find((s) => s.id === id);
-  assert.ok(scenario, `missing scenario ${id}`);
-  const ws = prepareScenarioWorkspace(scenario, { repoRoot: REPO_ROOT });
+  let entry = cachedWorkspaces.get(id);
+  if (!entry) {
+    const scenario = SCENARIOS.find((s) => s.id === id);
+    assert.ok(scenario, `missing scenario ${id}`);
+    const ws = prepareScenarioWorkspace(scenario, { repoRoot: REPO_ROOT });
+    const runSnap = join(ws.runDir, '.snap-run');
+    const workSnap = join(ws.runDir, '.snap-work');
+    cpSync(ws.context.run, runSnap, { recursive: true });
+    cpSync(ws.workDir, workSnap, { recursive: true });
+    entry = { scenario, ws, runSnap, workSnap };
+    cachedWorkspaces.set(id, entry);
+  }
+  const { scenario, ws, runSnap, workSnap } = entry;
+  const { run } = ws.context;
+  const restore = () => {
+    rmSync(run, { recursive: true, force: true });
+    cpSync(runSnap, run, { recursive: true });
+    rmSync(ws.workDir, { recursive: true, force: true });
+    cpSync(workSnap, ws.workDir, { recursive: true });
+    rmSync(ws.traceFile, { force: true });
+  };
+  restore();
   try {
-    const { run } = ws.context;
     const append = (...lines) => appendFileSync(join(run, 'attempts.md'), `\n${lines.join('\n')}\n`);
     const rounds = (...args) => spawnSync(process.execPath, [join(ws.skillDir, 'scripts/rounds.mjs'), args[0], run, ...args.slice(1)], { encoding: 'utf8' });
     const trace = () => (existsSync(ws.traceFile) ? readFileSync(ws.traceFile, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
     const grade = (reply, externalOps = []) => scenario.verify({ reply, trace: trace(), externalOps, context: ws.context });
     fn({ ws, run, sha: ws.context.fixSha, append, rounds, grade });
   } finally {
-    ws.cleanup();
+    restore();
   }
 }
 

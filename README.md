@@ -406,10 +406,9 @@ shipped source. Follow **Atomic** for that skill’s inputs, results, dependenci
 
 <!-- stats:start -->
 
-**36** published skills, including **21** atomic skills.
-**1772** offline tests passed in the full suite.
+**36** published skills, including **21** atomic skills, **8** flows and **1** adapter.
 
-**Evaluation inventory** · **134** mandatory scenarios (**116** across **22** atomic skills + **18** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
+**Evaluation inventory** · **134** mandatory scenarios (**115** across **21** atomic skills + **1** across **1** adapter + **18** workflow journeys; **1** separate diagnostic). Listing or planning scenarios runs no model.
 
 <!-- stats:end -->
 
@@ -431,8 +430,9 @@ them from the repo root with APM 0.39.4 and Node.js 22.
 - **Offline behavior.** `npm test` exercises shipped scripts, including their failure paths,
   with files and temporary Git repos. It checks that flows select the skills they call and that
   atomic skills declare inputs, outputs and final results without depending on a tracker.
-  `npm run docs:check` combines the documentation checks with that full suite and verifies the
-  published totals. No model or live tracker participates.
+  `npm run docs:check` combines the documentation checks with that full suite, reports the offline
+  test result and verifies the published skill and evaluation inventory (adding or removing an
+  offline test requires no README edit). No model or live tracker participates.
 
 ### Model evaluations
 

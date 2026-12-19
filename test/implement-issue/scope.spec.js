@@ -6,11 +6,8 @@ import { join } from 'node:path';
 import { after, describe, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { sectionOf } from '../helpers/skills.js';
-
 const SCOPE = fileURLToPath(new URL('../../src/skills/sdlc/flows/implement-issue/scripts/scope.mjs', import.meta.url));
 const DRAFT_SPEC = fileURLToPath(new URL('../../src/skills/sdlc/atomic/draft-spec/', import.meta.url));
-const IMPLEMENT = fileURLToPath(new URL('../../src/skills/sdlc/flows/implement-issue/', import.meta.url));
 const SURVEY_AREA = fileURLToPath(new URL('../../src/skills/sdlc/atomic/survey-area/', import.meta.url));
 const RESOLVE_WORKSPACE = fileURLToPath(new URL('../../src/skills/sdlc/atomic/resolve-workspace/', import.meta.url));
 
@@ -271,25 +268,5 @@ describe('scope.mjs check: revising scope at pickup (AC8)', () => {
     });
     const decided = file('pickup-decided.md', issue([SHOP_WEB, row('code: CheckoutTotal reads stock; decision: inventory shows stock (Engineer)')]));
     assert.deepEqual(check(prd, [decided], '--slice'), { ...CLEAN, added: [{ repo: 'inventory', role: 'target' }] });
-  });
-});
-
-describe('implement-issue revises scope before choosing a branch (AC8)', () => {
-  const step3 = sectionOf(readFileSync(join(IMPLEMENT, 'SKILL.md'), 'utf8'), '3. Branch') ?? '';
-  const pickup = readFileSync(join(IMPLEMENT, 'repos', 'scope.md'), 'utf8');
-
-  test('step 3 opens with the scope revalidation, ahead of every branch action', () => {
-    const revalidate = step3.indexOf('[repos/scope.md](repos/scope.md)');
-    assert.ok(revalidate !== -1, 'step 3 links scope.md');
-    for (const action of ['[resuming.md](resuming.md)', '`bare-clone-workflow`', '`git switch -c']) {
-      assert.ok(step3.indexOf(action) > revalidate, `${action} comes after the scope revalidation`);
-    }
-  });
-
-  test('the pickup resolves the workspace, checks the slice against its PRD, and saves a new dependency first', () => {
-    assert.match(pickup, /`resolve-workspace` with `item` \(the issue\), `scope`/);
-    assert.match(pickup, /scope\.mjs check --from <tmp>\/prd\.md --to <tmp>\/issue\.md --slice/);
-    assert.match(pickup, /new dependency[\s\S]*is a fact[\s\S]*only then choose the branch/);
-    assert.match(pickup, /new or dropped target\*\* is a decision[\s\S]*design-gate\.md#scope-change/);
   });
 });

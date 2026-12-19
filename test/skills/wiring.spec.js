@@ -279,7 +279,7 @@ export function parseScriptInterface(scriptPath, source = readFileSync(scriptPat
   }
 
   const commands = new Set(
-    [...source.matchAll(/\bcommand\s*[!=]==?\s*['"]([a-z][a-z0-9-]*)['"]/g)].map((m) => m[1]),
+    [...source.matchAll(/(?<!\btypeof\s+)\bcommand\s*[!=]==?\s*['"]([a-z][a-z0-9-]*)['"]/g)].map((m) => m[1]),
   );
 
   const flags = new Set([
@@ -291,32 +291,65 @@ export function parseScriptInterface(scriptPath, source = readFileSync(scriptPat
     ),
   ]);
 
-  // Extract per-subcommand flag sets from `USAGE = \`...\`` (or `'...'`) and intersect with real parser flags
-  // so a flag valid only on subcommand A is rejected when documented on subcommand B.
+  // Extract per-subcommand accepted and required flag sets from `USAGE = \`...\`` (or `'...'`)
+  // intersected with real parser flags so a flag valid only on subcommand A is rejected on B, and
+  // omitting a required flag from an executable `node <...>/scripts/<script>.mjs ...` command fails.
   const commandFlags = new Map();
+  const commandRequiredFlagSets = new Map();
+  const requiredFlagSets = [];
+  const stripOptional = (segment) => {
+    let out = segment;
+    while (/\[[^[\]]*\]/.test(out)) out = out.replace(/\[[^[\]]*\]/g, ' ');
+    return out;
+  };
+  const extractRequired = (segment) => {
+    const syntax = segment.trim().split(/\s{3,}/)[0];
+    return new Set([...stripOptional(syntax).matchAll(/(--[a-z][a-z0-9-]*)/g)].map((m) => m[1]).filter((f) => flags.has(f)));
+  };
   const usageMatch = source.match(/\bUSAGE\s*=\s*(?:`([\s\S]*?)`|'([^']*)')/);
-  if (usageMatch && commands.size > 0) {
+  if (usageMatch) {
     const usageText = usageMatch[1] ?? usageMatch[2] ?? '';
     let activeCommand = null;
+    let activeRequired = null;
     for (const line of usageText.split(/\r?\n/)) {
-      const cmdLine = line.match(/[a-z0-9._-]+\.mjs\s+([a-z][a-z0-9-]*)\b(.*)/);
+      const cmdLine = commands.size > 0 ? line.match(/[a-z0-9._-]+\.mjs\s+([a-z][a-z0-9-]*)\b(.*)/) : null;
+      const plainLine = commands.size === 0 ? line.match(/[a-z0-9._-]+\.mjs\s+(.*)/) : null;
       if (cmdLine && commands.has(cmdLine[1])) {
         activeCommand = cmdLine[1];
         if (!commandFlags.has(activeCommand)) commandFlags.set(activeCommand, new Set());
+        if (!commandRequiredFlagSets.has(activeCommand)) commandRequiredFlagSets.set(activeCommand, []);
         for (const [, flag] of cmdLine[2].matchAll(/(--[a-z][a-z0-9-]*)/g)) {
           if (flags.has(flag)) commandFlags.get(activeCommand).add(flag);
         }
+        activeRequired = extractRequired(cmdLine[2]);
+        commandRequiredFlagSets.get(activeCommand).push(activeRequired);
+      } else if (plainLine) {
+        activeCommand = null;
+        activeRequired = extractRequired(plainLine[1]);
+        requiredFlagSets.push(activeRequired);
       } else if (activeCommand && /^\s+\[?--/.test(line)) {
         for (const [, flag] of line.matchAll(/(--[a-z][a-z0-9-]*)/g)) {
           if (flags.has(flag)) commandFlags.get(activeCommand).add(flag);
         }
-      } else if (line.trim() === '') {
+        if (activeRequired && /^\s+\[?--[a-z][a-z0-9-]*\s+[<[]/.test(line)) {
+          for (const flag of extractRequired(line)) activeRequired.add(flag);
+        }
+      } else if (activeRequired && /^\s+\[?--[a-z][a-z0-9-]*\s+[<[]/.test(line)) {
+        for (const flag of extractRequired(line)) activeRequired.add(flag);
+      } else if (line.trim() === '' || /^\s{10,}\S/.test(line)) {
         activeCommand = null;
+        activeRequired = null;
       }
     }
   }
 
-  return { commands: commands.size > 0 ? commands : null, flags, commandFlags };
+  return {
+    commands: commands.size > 0 ? commands : null,
+    flags,
+    commandFlags,
+    requiredFlagSets,
+    commandRequiredFlagSets,
+  };
 }
 
 /**
@@ -329,9 +362,9 @@ export function extractScriptInvocations(markdown, currentSkillName) {
   const invocations = [];
 
   for (const match of joined.matchAll(
-    /(?:<([a-z0-9-]+)(?:\s+dir)?>|([a-z0-9-]+))\/scripts\/([a-z0-9._-]+\.(?:mjs|sh))([^\n`]*)/g,
+    /(node\s+)?(?:<([a-z0-9-]+)(?:\s+dir)?>|([a-z0-9-]+))\/scripts\/([a-z0-9._-]+\.(?:mjs|sh))([^\n`]*)/g,
   )) {
-    const [, placeholderDir, literalDir, scriptFile, rawArgs] = match;
+    const [, hasNode, placeholderDir, literalDir, scriptFile, rawArgs] = match;
     const ownerSkill = placeholderDir === 'skill-dir' ? currentSkillName : (placeholderDir ?? literalDir);
     // Strip trailing heredocs, redirects, quotes, or prose after punctuation like `;` or `),`
     const argText = rawArgs
@@ -345,7 +378,15 @@ export function extractScriptInvocations(markdown, currentSkillName) {
       firstToken && /^[a-z][a-z0-9-]*$/.test(firstToken) && !firstToken.startsWith('-') ? firstToken : null;
     const flags = [...new Set([...argText.matchAll(/(--[a-z][a-z0-9-]*)/g)].map((m) => m[1]))];
 
-    invocations.push({ ownerSkill, scriptFile, subcommand, flags, raw: match[0].trim() });
+    invocations.push({
+      ownerSkill,
+      scriptFile,
+      subcommand,
+      flags,
+      hasNode: Boolean(hasNode),
+      hasArgs: tokens.length > 0,
+      raw: match[0].trim(),
+    });
   }
 
   return invocations;
@@ -366,6 +407,10 @@ export function findScriptFlagMismatches(docs, resolveScript, readSource = (p) =
         problems.push(
           `${skillName}/${file}: ${inv.scriptFile} does not accept subcommand "${inv.subcommand}" (accepted: ${[...iface.commands].join(', ')})`,
         );
+      } else if (iface.commands && inv.hasNode && inv.hasArgs && !inv.subcommand) {
+        problems.push(
+          `${skillName}/${file}: ${inv.scriptFile} requires a subcommand (accepted: ${[...iface.commands].join(', ')})`,
+        );
       }
       const acceptedFlags =
         inv.subcommand && iface.commandFlags.has(inv.subcommand)
@@ -377,6 +422,18 @@ export function findScriptFlagMismatches(docs, resolveScript, readSource = (p) =
           problems.push(
             `${skillName}/${file}: ${scope} does not accept flag "${flag}" (accepted: ${[...acceptedFlags].join(', ') || 'none'})`,
           );
+        }
+      }
+      if (inv.hasNode && inv.hasArgs && (!iface.commands || (inv.subcommand && iface.commands.has(inv.subcommand)))) {
+        const requiredForms = inv.subcommand
+          ? (iface.commandRequiredFlagSets?.get(inv.subcommand) ?? [])
+          : (iface.requiredFlagSets ?? []);
+        if (requiredForms.length > 0 && !requiredForms.some((reqSet) => [...reqSet].every((f) => inv.flags.includes(f)))) {
+          const scope = inv.subcommand ? `${inv.scriptFile} ${inv.subcommand}` : inv.scriptFile;
+          const missing = requiredForms
+            .map((reqSet) => [...reqSet].filter((f) => !inv.flags.includes(f)).join(' '))
+            .join(' or ');
+          problems.push(`${skillName}/${file}: ${scope} is missing required flag(s): ${missing}`);
         }
       }
     }
@@ -621,16 +678,17 @@ describe('wiring checker unit tests', () => {
     assert.deepEqual(findMissingUpstreamUnionPaths(root, skillManifests), ['owner/upstream: cat/two']);
   });
 
-  test('findScriptFlagMismatches catches unknown flags, wrong-subcommand flags, unknown subcommands, and missing scripts', () => {
+  test('findScriptFlagMismatches catches unknown flags, wrong-subcommand flags, missing required flags, unknown subcommands, and missing scripts', () => {
     const fakeScript = [
       'const USAGE = `Usage:',
-      '  tool.mjs run   --input <file>',
-      '  tool.mjs stamp --commit <sha>`;',
+      '  tool.mjs run   --input <file> [--extra <v>]',
+      '  tool.mjs stamp --report <r> --commit <sha>',
+      '  tool.mjs stamp --report <r> --handoff <h>`;',
       "if (command === 'run') {",
-      '  const x = options.input;',
+      '  const x = options.input; const e = options.extra;',
       '}',
       "if (command === 'stamp') {",
-      '  const c = options.commit;',
+      '  const r = options.report; const c = options.commit; const h = options.handoff;',
       '}',
     ].join('\n');
     const docs = [
@@ -639,21 +697,27 @@ describe('wiring checker unit tests', () => {
         file: 'SKILL.md',
         text: [
           '```bash',
+          'node <skill-dir>/scripts/tool.mjs run --input a.md',
+          'node <skill-dir>/scripts/tool.mjs stamp --report r.md --handoff h.md',
+          'node <skill-dir>/scripts/tool.mjs run <run>',
           'node <skill-dir>/scripts/tool.mjs run --input a.md --bogus b.md',
           'node <skill-dir>/scripts/tool.mjs run --commit abc1234',
           'node <skill-dir>/scripts/tool.mjs nope --input a.md',
           'node <skill-dir>/scripts/missing.mjs run',
           '```',
+          'Refer to `node <skill-dir>/scripts/tool.mjs` as above.',
         ].join('\n'),
       },
     ];
     const resolve = (skill, file) => (skill === 'demo' && file === 'tool.mjs' ? '/virtual/tool.mjs' : null);
     const problems = findScriptFlagMismatches(docs, resolve, () => fakeScript);
-    assert.equal(problems.length, 4);
-    assert.match(problems[0], /does not accept flag "--bogus"/);
-    assert.match(problems[1], /tool\.mjs run does not accept flag "--commit"/);
-    assert.match(problems[2], /does not accept subcommand "nope"/);
-    assert.match(problems[3], /missing\.mjs does not exist/);
+    assert.equal(problems.length, 6, problems.join('\n'));
+    assert.match(problems[0], /tool\.mjs run is missing required flag\(s\): --input/);
+    assert.match(problems[1], /does not accept flag "--bogus"/);
+    assert.match(problems[2], /tool\.mjs run does not accept flag "--commit"/);
+    assert.match(problems[3], /tool\.mjs run is missing required flag\(s\): --input/);
+    assert.match(problems[4], /does not accept subcommand "nope"/);
+    assert.match(problems[5], /missing\.mjs does not exist/);
   });
 
   test('parseRetiredSkills and findRetiredSkillMentions catch a skill that still names a retired one', () => {

@@ -41,12 +41,16 @@ Check each handoff against the flow source. Distinguish direct entry from reused
 gates from automatic checks, and conditional paths from required steps. Label retry limits,
 outcomes and upstream calls. Keep text alternatives and non-color cues in both themes.
 
-- Run `npm run docs:refresh` to rebuild pixel art and SVGs and refresh the README statistics
-  after a successful full offline run. This leaves stamps and editorial prose alone. Commit
-  the generated diff. Check the page and diagrams at desktop and phone widths in both themes.
+- Run `npm run docs:refresh` to rebuild pixel art and SVGs and refresh the README skill and
+  evaluation inventory after a successful full offline run. This leaves stamps and editorial prose
+  alone. Commit the generated diff. Check the page and diagrams at desktop and phone widths in both
+  themes.
 - `npm run readme:check` and the Claude Stop hook use the same fast read-only checks for the
   catalog, contracts, artwork, diagrams, guide links and release pins. The hook watches branch
   changes including untracked docs. It runs neither tests nor model evaluations.
-- `npm run docs:check` also runs the complete offline suite and checks the published counts.
-  The evaluation inventory comes from `eval/scenarios.js`. Keep the separate pre-PR evaluation
-  policy in [evals.md](evals.md#pre-pr-verification-gate-and-pr-evidence). Never infer behavioral results from the inventory.
+- `npm run docs:check` also runs the complete offline suite (reporting its actual result and
+  rejecting an empty, skipped or failed suite) and verifies the published skill and evaluation
+  inventory. Adding or removing an offline test requires no README edit. The evaluation inventory
+  comes from `eval/scenarios.js` and distinguishes adapters from atomic skills. Keep the separate
+  pre-PR evaluation policy in [evals.md](evals.md#pre-pr-verification-gate-and-pr-evidence). Never
+  infer behavioral results from the inventory.

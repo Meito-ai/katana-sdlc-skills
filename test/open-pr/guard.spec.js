@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, test } from 'node:test';
@@ -49,23 +49,36 @@ function bin(name, tools) {
 const HOSTS = bin('bin', ['gh', 'glab']);
 const NO_GH = bin('bin-no-gh', ['glab']);
 
+const TEMPLATE_ORIGIN = 'https://github.com/acme/template-origin.git';
+const TEMPLATE_ROOT = join(dir, 'template');
+const TEMPLATE_REMOTE = join(TEMPLATE_ROOT, 'remote.git');
+const TEMPLATE_WORK = join(TEMPLATE_ROOT, 'work');
+mkdirSync(TEMPLATE_WORK, { recursive: true });
+git(TEMPLATE_ROOT, 'init', '-q', '--bare', TEMPLATE_REMOTE);
+git(TEMPLATE_WORK, 'init', '-q', '-b', 'main');
+git(TEMPLATE_WORK, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'base');
+git(TEMPLATE_WORK, 'switch', '-q', '-c', 'feat-x');
+git(TEMPLATE_WORK, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'change');
+git(TEMPLATE_WORK, 'remote', 'add', 'origin', TEMPLATE_ORIGIN);
+git(TEMPLATE_WORK, 'remote', 'set-url', '--push', 'origin', TEMPLATE_REMOTE);
+git(TEMPLATE_WORK, 'push', '-q', 'origin', 'feat-x');
+const TEMPLATE_HEAD = git(TEMPLATE_WORK, 'rev-parse', 'HEAD');
+
 let count = 0;
-/** A checkout on `feat-x` whose origin is the given host URL, pushing to a local bare repo. */
+/** A checkout on `feat-x` whose origin is the given host URL, pushing to an isolated local bare repo. */
 function checkout(originUrl = 'https://github.com/acme/shop.git') {
   const root = join(dir, `case-${count++}`);
   const remote = join(root, 'remote.git');
   const work = join(root, 'work');
-  mkdirSync(work, { recursive: true });
-  git(root, 'init', '-q', '--bare', remote);
-  git(work, 'init', '-q', '-b', 'main');
-  git(work, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'base');
-  git(work, 'switch', '-q', '-c', 'feat-x');
-  git(work, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'change');
-  git(work, 'remote', 'add', 'origin', originUrl);
-  git(work, 'remote', 'set-url', '--push', 'origin', remote);
-  git(work, 'push', '-q', 'origin', 'feat-x');
-  const head = git(work, 'rev-parse', 'HEAD');
-  return { root, remote, work, head };
+  mkdirSync(root, { recursive: true });
+  cpSync(TEMPLATE_REMOTE, remote, { recursive: true });
+  cpSync(TEMPLATE_WORK, work, { recursive: true });
+  const cfgPath = join(work, '.git', 'config');
+  const cfg = readFileSync(cfgPath, 'utf8')
+    .replaceAll(TEMPLATE_ORIGIN, originUrl)
+    .replaceAll(TEMPLATE_REMOTE, remote);
+  writeFileSync(cfgPath, cfg);
+  return { root, remote, work, head: TEMPLATE_HEAD };
 }
 
 const GH_URL = 'https://github.com/acme/shop/pull/3';

@@ -21,7 +21,7 @@ function withScenarioWorkspace(id, fn) {
   try {
     fn(scenario, ws);
   } finally {
-    ws.cleanup();
+    rmSync(ws.runDir, { recursive: true, force: true });
   }
 }
 
