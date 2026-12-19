@@ -219,6 +219,6 @@ phrase ("never asks the user") pass, except for run directories and Warp names.
 the human gates and tracker I/O (through `issue-tracker`), and hands every answer — including preset
 ones — through the atomic skill's `decisions` input. Material reached only on specific branches lives in
 a sibling file linked from `SKILL.md`, keeping both `SKILL.md` (<= 1,500 words) and the skill's
-active-path total (<= 4,500 words) within budget. `test/skills/wiring.spec.js` dynamically verifies
+active-path total (<= 4,500 words; `implement-issue` has an approved 4,600) within budget. `test/skills/wiring.spec.js` dynamically verifies
 every flow's declared requirements against `setup-katana-skills` transitive picks, documented script CLI
 flags, upstream union pins, and flat-deployment relative links.

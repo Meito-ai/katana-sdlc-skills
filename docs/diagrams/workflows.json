@@ -90,7 +90,7 @@
   },
   "implementation": {
     "title": "From a ready issue to a reviewed PR",
-    "summary": "A Product Designer (PD) supplies missing UX design. An Engineer approves any significant technical design; the agent decides routine choices. The implementer hands a checked commit to a fresh verifier. The flow stops after three fix cycles if a blocker remains. repair-pr then watches the published PR for up to 30 minutes, repairs what the change caused in up to three cycles, and hands off each outcome. An Engineer, Product Owner (PO) or PD checks the PR before merge.",
+    "summary": "A Product Designer (PD) supplies missing UX design. An Engineer approves any significant technical design; the agent decides routine choices. The implementer hands a checked commit to a fresh verifier. Before each fix cycle the agent decides to continue, or pauses for an Engineer when the fix needs new scope or no credible fix remains. The flow stops after three fix cycles if a blocker remains. repair-pr then watches the published PR for up to 30 minutes, repairs what the change caused in up to three cycles, and hands off each outcome. An Engineer, Product Owner (PO) or PD checks the PR before merge.",
     "height": 804,
     "panels": [
       {
@@ -125,10 +125,10 @@
         ["atomic", "Review + E2E", "Fresh verifier"]
       ],
       [
-        "04   Up to three fix cycles, then stop on blockers",
-        ["atomic", "Fix", "Commit changes"],
-        ["atomic", "Run checks", "Check new SHA"],
-        ["atomic", "Recheck", "Review + E2E"]
+        "04   Up to three fix cycles, each decided first",
+        ["check", "Decide", "Continue or pause"],
+        ["human", "Engineer", "Answer a pause"],
+        ["atomic", "Fix + recheck", "Checks, review, E2E"]
       ],
       [
         "05   Hand off, then the verification gate",

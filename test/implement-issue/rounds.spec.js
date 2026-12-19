@@ -117,9 +117,9 @@ test('the fix budget survives an interrupted cycle and allows no fourth cycle', 
   assert.deepEqual(read('status'), {
     completed: { round: 0, commit: sha }, active: { round: 1, commit: sha }, remaining: 2, pending: [],
   });
-  allowCycle(run, 2, sha);
-  assert.notEqual(call('begin', '2', sha).status, 0);
+  assert.match(call('begin', '2', sha).stderr, /resume the active round/);
   completeRound(1);
+  allowCycle(run, 2, sha);
   read('begin', '2', sha);
   completeRound(2);
   allowCycle(run, 3, sha);

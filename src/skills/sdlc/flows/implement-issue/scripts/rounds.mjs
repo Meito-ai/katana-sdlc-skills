@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { parseArgs } from 'node:util';
 
 const limit = 3;
@@ -85,7 +85,11 @@ function status(run) {
     if (finished) completed = finished;
     else active = begun;
   }
-  return { completed, active, remaining: limit - (active?.round ?? completed?.round ?? 0), pending: pendingDecisions(run) };
+  const invalid = invalidDecisions(run);
+  return {
+    completed, active, remaining: limit - (active?.round ?? completed?.round ?? 0), pending: pendingDecisions(run),
+    ...(invalid.length > 0 ? { invalid } : {}),
+  };
 }
 
 /** The failures one repo owns: failed checks to rerun, and open findings to address. */
@@ -351,18 +355,29 @@ const BOUNDARY_FIELDS = ['Requirements', 'Obligations', 'Cases', 'Limits'];
 const DECISION_FIELDS = ['Pins', 'Status', 'IDs', 'Obligations', 'Evidence'];
 const CONTINUE_FIELDS = ['Correction'];
 const PAUSE_FIELDS = ['Kind', 'Attempts', 'Budget', 'Recommendation', 'Question'];
+const CLARIFY_FIELDS = ['Pins', 'Status', 'Clarify', 'Evidence'];
 const PAUSE_KINDS = ['scope', 'expansion', 'no-credible-fix'];
+const LEDGER_MARKER = '<!-- katana:review-ledger:v1 -->';
 
 const historyOf = (run) => {
   const path = join(run, 'attempts.md');
   return existsSync(path) ? readFileSync(path, 'utf8') : '';
 };
 
-const missingFields = (fields, required) => required.filter((key) => !(fields.get(key)?.value ?? ''));
+/** A field's inline value, or its indented sub-bullets joined when the value is written below the key. */
+const fieldText = (fields, key) => {
+  const field = fields.get(key);
+  if (!field) return '';
+  return field.value || field.items.join('; ');
+};
+
+const missingFields = (fields, required) => required.filter((key) => !fieldText(fields, key));
+
+const findingIds = (text) => [...new Set([...String(text ?? '').matchAll(/\bF\d+\b/g)].map((m) => m[0]))];
 
 /** Why a resolution cannot release `pause`: scope and expansion need the engineer's answer; a missing fix also yields to a revised plan. */
 function resolutionGaps(pause, fields) {
-  const by = (fields.get('By')?.value ?? '').toLowerCase();
+  const by = fieldText(fields, 'By').toLowerCase();
   const answer = { engineer: 'Answer', implementer: 'Plan' }[by];
   const gaps = missingFields(fields, answer ? ['Evidence', answer] : ['Evidence']).map((key) => `resolution missing ${key}`);
   if (!answer) gaps.push(`resolution By must be engineer or implementer (got "${by}")`);
@@ -371,41 +386,60 @@ function resolutionGaps(pause, fields) {
 }
 
 /**
- * Replays `## Decision cycle <n>` and `## Resolution cycle <n>` records in history order. A pause stays
- * pending until a valid resolution follows it; only a continue recorded after every pause of its cycle
- * is resolved may start that cycle. Returns `{ pending, continues }`, mapping each cycle to that continue.
+ * Replays `## Decision cycle <n>` and `## Resolution cycle <n>` records in history order.
+ *
+ * - A `pause` stays pending until a valid resolution follows it; nothing else releases it.
+ * - Only a `continue` recorded after every pause of its cycle is resolved may start that cycle.
+ * - A `clarify` returns unsupported blockers to review once each and starts nothing.
+ * - Any other Status is a malformed record: it blocks its cycle until a later, well-formed decision
+ *   replaces it, and never opens a pause, so correcting a typo needs no engineer answer.
+ *
+ * Returns `{ pending, continues, invalid, clarified }`; `continues` maps each cycle to `{ fields, index }`.
  */
 function decisionState(historyText) {
   const open = new Map();
   const continues = new Map();
-  for (const sec of splitH2Sections(historyText)) {
+  const invalid = new Map();
+  const clarified = new Map();
+  splitH2Sections(historyText).forEach((sec, index) => {
     const heading = /^(Decision|Resolution) cycle (\d+)$/.exec(sec.heading);
-    if (!heading) continue;
+    if (!heading) return;
     const cycle = Number(heading[2]);
     const fields = parseStructuredFields(sec.lines);
     const pause = open.get(cycle);
     if (heading[1] === 'Resolution') {
-      if (!pause) continue;
+      if (!pause) return;
       const gaps = resolutionGaps(pause, fields);
       if (gaps.length === 0) open.delete(cycle);
       else pause.reasons.push(...gaps);
-      continue;
+      return;
     }
-    const status = (fields.get('Status')?.value ?? '').toLowerCase();
-    if (status === 'continue') {
-      if (!pause) continues.set(cycle, fields);
-      continue;
-    }
+    if (pause) return;
+    const status = fieldText(fields, 'Status').toLowerCase();
     continues.delete(cycle);
-    if (pause) continue;
-    const kind = (fields.get('Kind')?.value ?? '').toLowerCase();
-    const reasons = missingFields(fields, [...DECISION_FIELDS, ...PAUSE_FIELDS]).map((key) => `Decision cycle ${cycle} missing ${key}`);
-    if (status !== 'pause') reasons.push(`Decision cycle ${cycle} Status must be continue or pause (got "${status}")`);
-    if (kind && !PAUSE_KINDS.includes(kind)) reasons.push(`Decision cycle ${cycle} Kind must be one of ${PAUSE_KINDS.join(', ')}`);
-    open.set(cycle, { cycle, kind, question: fields.get('Question')?.value ?? '', reasons });
-  }
+    invalid.delete(cycle);
+    if (status === 'continue') {
+      continues.set(cycle, { fields, index });
+    } else if (status === 'clarify') {
+      const ids = findingIds(fieldText(fields, 'Clarify'));
+      const reasons = missingFields(fields, CLARIFY_FIELDS).map((key) => `Decision cycle ${cycle} missing ${key}`);
+      for (const id of ids.filter((each) => clarified.has(each))) {
+        reasons.push(`Decision cycle ${cycle}: ${id} already went back to review in cycle ${clarified.get(id)}; decide it (fix or pause) instead`);
+      }
+      if (reasons.length > 0) invalid.set(cycle, reasons);
+      for (const id of ids) if (!clarified.has(id)) clarified.set(id, cycle);
+      if (reasons.length === 0) invalid.set(cycle, [`Decision cycle ${cycle} returned ${ids.join(', ')} to review: after the clarifying re-review, append a new decision`]);
+    } else if (status === 'pause') {
+      const kind = fieldText(fields, 'Kind').toLowerCase();
+      const reasons = missingFields(fields, [...DECISION_FIELDS, ...PAUSE_FIELDS]).map((key) => `Decision cycle ${cycle} missing ${key}`);
+      if (kind && !PAUSE_KINDS.includes(kind)) reasons.push(`Decision cycle ${cycle} Kind must be one of ${PAUSE_KINDS.join(', ')}`);
+      open.set(cycle, { cycle, kind, question: fieldText(fields, 'Question'), reasons });
+    } else {
+      invalid.set(cycle, [`Decision cycle ${cycle} Status must be continue, pause or clarify (got "${status}"): append a corrected decision`]);
+    }
+  });
   const pending = [...open.values()].map(({ reasons, ...rest }) => (reasons.length > 0 ? { ...rest, reasons } : rest));
-  return { pending, continues };
+  return { pending, continues, invalid, clarified };
 }
 
 const describePause = (p) => `paused at cycle ${p.cycle} (${p.kind || 'unknown'}): ${p.question || 'no question recorded'}`
@@ -414,19 +448,28 @@ const describePause = (p) => `paused at cycle ${p.cycle} (${p.kind || 'unknown'}
 /** The pauses still open in `<run>/attempts.md`. */
 const pendingDecisions = (run) => decisionState(historyOf(run)).pending;
 
+/** The decisions that block their cycle until a later record replaces them (malformed, or awaiting review). */
+const invalidDecisions = (run) => [...decisionState(historyOf(run)).invalid].map(([cycle, reasons]) => ({ cycle, reasons }));
+
+/** The latest `## Round <n>` record's fields, or null. */
+const roundRecord = (historyText, round) => {
+  const section = splitH2Sections(historyText).filter((s) => s.heading === `Round ${round}`).at(-1);
+  return section ? parseStructuredFields(section.lines) : null;
+};
+
 /**
  * A decided finding must still be open after the previous round, when that round's record exists,
  * and the decision must name the obligation it violates.
  */
 function decidedIdGaps(historyText, cycle, fields) {
-  const ids = parseIdList(fields.get('IDs')?.value);
-  const obligations = fields.get('Obligations')?.value ?? '';
+  const ids = parseIdList(fieldText(fields, 'IDs'));
+  const obligations = fieldText(fields, 'Obligations');
   const gaps = ids
-    .filter((id) => !new RegExp(`\\b${id}\\b`).test(obligations))
+    .filter((id) => !findingIds(obligations).includes(id))
     .map((id) => `Decision cycle ${cycle}: ${id} is not tied to an obligation`);
-  const previous = splitH2Sections(historyText).filter((s) => s.heading === `Round ${cycle - 1}`).at(-1);
+  const previous = roundRecord(historyText, cycle - 1);
   if (previous) {
-    const open = new Set(parseIdList(parseStructuredFields(previous.lines).get('Remaining IDs')?.value));
+    const open = new Set(parseIdList(fieldText(previous, 'Remaining IDs')));
     for (const id of ids.filter((each) => !open.has(each))) {
       gaps.push(`Decision cycle ${cycle}: ${id} is not an open finding of round ${cycle - 1}`);
     }
@@ -434,23 +477,115 @@ function decidedIdGaps(historyText, cycle, fields) {
   return gaps;
 }
 
+/** Report paths a decision's `Evidence` cites, resolved against the run folder. */
+const citedPaths = (run, evidence) => [...new Set([...evidence.matchAll(/(?:^|[\s;,(`])([^\s;,()`]+\.md)\b/g)].map((m) => m[1]))]
+  .filter((path) => !/(^|\/)attempts\.md$/.test(path))
+  .map((path) => ({ cited: path, full: isAbsolute(path) ? path : join(run, path) }));
+
 /**
- * Why cycle `<round>` (1-3) may not reserve its number at `pinned`: the latest verification boundary
- * and the latest decision for that cycle must be complete, and the decision must continue at these pins.
+ * The evidence a continue decision rests on must still hold at its pins: every cited report exists, a
+ * verification report is stamped at the pins, and after a reviewed round the cited ledger is the current
+ * one and every open blocker in it is decided. A clarifying re-review may since have closed some findings.
  */
-function decisionGate(historyText, round, pinned) {
-  const { pending, continues } = decisionState(historyText);
+function evidenceGaps(run, historyText, cycle, fields, pinned, clarifiedFirst) {
+  const label = `Decision cycle ${cycle}`;
+  const cited = citedPaths(run, fieldText(fields, 'Evidence'));
+  if (cited.length === 0) return [`${label} Evidence must cite the reports it rests on (paths in the run folder)`];
+  const gaps = [];
+  const previous = roundRecord(historyText, cycle - 1);
+  const reviewSkipped = /^skipped\b/i.test(fieldText(previous ?? new Map(), 'Review'));
+  const ledgers = [];
+  let stamped = 0;
+  for (const { cited: path, full } of cited) {
+    if (!existsSync(full)) {
+      gaps.push(`${label} cites ${path}, which is missing: reverify, then decide again`);
+      continue;
+    }
+    const text = readFileSync(full, 'utf8').replaceAll('\r\n', '\n');
+    if (text.includes(LEDGER_MARKER)) {
+      ledgers.push({ path, text });
+      continue;
+    }
+    const report = parseVerificationReport(text);
+    if (!report.commit && Object.keys(report.participants).length === 0) continue;
+    const pinErrors = [];
+    reconcileVerificationPins(report, pinned, reviewSkipped, pinErrors);
+    if (pinErrors.length > 0) gaps.push(`${label} cites ${path}, not current at the decision pins: ${pinErrors.join('; ')}`);
+    else stamped += 1;
+  }
+  if (gaps.length === 0 && stamped === 0) gaps.push(`${label} Evidence must cite a verification report stamped at the decision pins`);
+  const reviewed = previous && !reviewSkipped && fieldText(previous, 'Remaining IDs');
+  if (reviewed && ledgers.length === 0) gaps.push(`${label} Evidence must cite the review ledger of round ${cycle - 1}`);
+  const ledger = ledgers.at(-1);
+  if (!ledger) return gaps;
+  let findings;
+  try {
+    findings = parseLedgerFindings(ledger.text).findings;
+  } catch (err) {
+    return [...gaps, `${label} cites ${ledger.path}, which does not parse: ${err.message}`];
+  }
+  const openIds = findings.filter((f) => f.verdict === 'open').map((f) => f.id).sort();
+  if (reviewed) {
+    const remaining = parseIdList(fieldText(previous, 'Remaining IDs')).sort();
+    const current = clarifiedFirst ? openIds.every((id) => remaining.includes(id)) : openIds.join(',') === remaining.join(',');
+    if (!current) {
+      gaps.push(`${label} cites ${ledger.path}, whose open findings (${openIds.join(', ') || 'none'}) are not round ${cycle - 1}'s (${remaining.join(', ') || 'none'}): cite the current ledger`);
+    }
+  }
+  const decided = new Set(parseIdList(fieldText(fields, 'IDs')));
+  const omitted = blockingFindings(ledger.text).map((f) => f.id).filter((id) => !decided.has(id));
+  if (omitted.length > 0) {
+    gaps.push(`${label} omits open blockers ${omitted.join(', ')}: decide each in IDs, or return an unsupported one to review with Status: clarify`);
+  }
+  return gaps;
+}
+
+/** IDs a fix worker found to need a capability beyond approved scope, with no engineer answer recorded since. */
+function expansionGaps(historyText, cycle, fields) {
+  const sections = splitH2Sections(historyText);
+  const lastAnswer = sections.reduce((at, sec, index) => {
+    if (!/^Resolution cycle \d+$/.test(sec.heading)) return at;
+    const by = fieldText(parseStructuredFields(sec.lines), 'By').toLowerCase();
+    return by === 'engineer' ? index : at;
+  }, -1);
+  const pending = new Set();
+  sections.forEach((sec, index) => {
+    if (sec.heading !== 'Attempts' || index < lastAnswer) return;
+    for (const attempt of parseAttemptsHistory(`## Attempts\n${sec.lines.join('\n')}`)) {
+      if ((attempt.fields.get('Result') ?? '').toLowerCase() === 'expansion') {
+        for (const id of parseIdList(attempt.fields.get('IDs'))) pending.add(id);
+      }
+    }
+  });
+  return parseIdList(fieldText(fields, 'IDs'))
+    .filter((id) => pending.has(id))
+    .map((id) => `Decision cycle ${cycle}: ${id} needs work beyond approved scope (a fix attempt returned expansion); pause for the engineer first`);
+}
+
+/**
+ * Why cycle `<round>` (1-3) may not reserve its number at `pinned`. The latest verification boundary
+ * precedes the cycle's latest decision, which continues at these pins on current evidence; cycles 2 and 3
+ * also need their reassessment, recorded before that decision.
+ */
+function decisionGate(run, historyText, round, pinned) {
+  const { pending, continues, invalid } = decisionState(historyText);
   if (pending.length > 0) return pending.map(describePause);
-  const boundaries = splitH2Sections(historyText).filter((s) => s.heading === 'Verification boundary');
-  if (boundaries.length === 0) return ['missing "## Verification boundary": record what the checks must demonstrate before any fix'];
-  const boundaryGaps = missingFields(parseStructuredFields(boundaries.at(-1).lines), BOUNDARY_FIELDS);
+  if (invalid.has(round)) return invalid.get(round);
+  const sections = splitH2Sections(historyText);
+  const boundaryAt = sections.findLastIndex((s) => s.heading === 'Verification boundary');
+  if (boundaryAt < 0) return ['missing "## Verification boundary": record what the checks must demonstrate before any fix'];
+  const boundaryGaps = missingFields(parseStructuredFields(sections[boundaryAt].lines), BOUNDARY_FIELDS);
   if (boundaryGaps.length > 0) return [`Verification boundary missing ${boundaryGaps.join(', ')}`];
 
-  const fields = continues.get(round);
-  if (!fields) return [`missing "## Decision cycle ${round}" with Status: continue, recorded after any pause of that cycle is resolved`];
+  const decision = continues.get(round);
+  if (!decision) return [`missing "## Decision cycle ${round}" with Status: continue, recorded after any pause of that cycle is resolved`];
+  if (boundaryAt > decision.index) {
+    return [`the verification boundary changed after "## Decision cycle ${round}": re-read the requirements and decide again`];
+  }
+  const { fields } = decision;
   const reasons = missingFields(fields, [...DECISION_FIELDS, ...CONTINUE_FIELDS]).map((key) => `Decision cycle ${round} missing ${key}`);
   reasons.push(...decidedIdGaps(historyText, round, fields));
-  const pinsRaw = fields.get('Pins')?.value ?? '';
+  const pinsRaw = fieldText(fields, 'Pins');
   if (pinsRaw) {
     try {
       if (!pinsEqual(parsePinList(pinsRaw, `Decision cycle ${round} Pins`), pinned)) {
@@ -460,6 +595,16 @@ function decisionGate(historyText, round, pinned) {
       reasons.push(err.message);
     }
   }
+  if (round >= 2) {
+    const reassessment = reassessmentRecord(historyText, round, pinned);
+    const reassessedAt = sections.findIndex((s) => s.heading === `Reassessment cycle ${round}`);
+    if (!reassessment.valid) reasons.push(...reassessment.reasons.map((reason) => `reassessment: ${reason}`));
+    else if (reassessedAt > decision.index) reasons.push(`"## Reassessment cycle ${round}" must precede its decision: decide again`);
+  }
+  const clarifiedFirst = sections.some((s, index) => index < decision.index && s.heading === `Decision cycle ${round}`
+    && fieldText(parseStructuredFields(s.lines), 'Status').toLowerCase() === 'clarify');
+  if (fieldText(fields, 'Evidence')) reasons.push(...evidenceGaps(run, historyText, round, fields, pinned, clarifiedFirst));
+  reasons.push(...expansionGaps(historyText, round, fields));
   return reasons;
 }
 
@@ -894,7 +1039,8 @@ function trendGaps(fields, statusVal) {
   if (!raw) return ['missing Blockers trend ("<round 0> -> ... -> <latest>" open blockers)'];
   if (!/^\d+(?:\s*->\s*\d+)+$/.test(raw)) return [`Blockers must read "<n> -> <n>" across rounds (got "${raw}")`];
   const counts = raw.split('->').map(Number);
-  const grew = counts.at(-1) > counts.at(-2);
+  // Growth is measured against the lowest earlier round, so 2 -> 9 -> 8 still grew.
+  const grew = counts.at(-1) > Math.min(...counts.slice(0, -1));
   if (!grew && statusVal !== 'recurrence') return [];
   return missingFields(fields, ['Growth', 'Simpler design']).map((key) => `missing ${key} (blockers ${grew ? 'grew' : 'recur'})`);
 }
@@ -933,7 +1079,11 @@ function checkReassessment(run, cycle, pinned, options) {
     }
   }
 
-  const historyText = readFileSync(historyPath, 'utf8');
+  return reassessmentRecord(readFileSync(historyPath, 'utf8'), cycle, pinned, historyPath);
+}
+
+/** Validates the `## Reassessment cycle <n>` record itself at `pinned`; `begin` and `reassess` share it. */
+function reassessmentRecord(historyText, cycle, pinned, historyPath = 'attempts.md') {
   const sections = splitH2Sections(historyText).filter((s) => s.heading === `Reassessment cycle ${cycle}`);
   if (sections.length === 0) {
     return { valid: false, reuse: false, status: 'missing', cycle, reasons: [`missing "## Reassessment cycle ${cycle}" in ${historyPath}`] };
@@ -1234,7 +1384,8 @@ try {
       if (active || round !== (completed?.round ?? -1) + 1) {
         throw new Error('resume the active round or start the next round in order');
       }
-      const held = round > 0 ? decisionGate(historyOf(run), round, pinned) : [];
+      // Round 0 needs no decision, but a pause raised during the first build still holds it.
+      const held = round > 0 ? decisionGate(run, historyOf(run), round, pinned) : pendingDecisions(run).map(describePause);
       if (held.length > 0) throw new Error(`cannot begin round ${round}:\n- ${held.join('\n- ')}`);
     }
     if (command === 'complete' && round !== active?.round) throw new Error('round is not active');

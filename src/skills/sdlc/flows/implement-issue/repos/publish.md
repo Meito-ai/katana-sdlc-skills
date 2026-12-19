@@ -44,7 +44,8 @@ class budget per cycle in `<run>/attempts.md`. Route each failure to its owning 
   `start` (repo head at cycle start), `ledger` (last reviewed ledger for first repo, previous output
   after), `state-rules` (that repo's newest summary), `state-rules-output=<run>/<repo>/state-rules-<n>.md`,
   `output=<run>/<repo>/address-findings-<n>.md`. It returns only its result line, the commit
-  SHAs and the addressed ledger path (plus attempt records and any `scope-conflict`). Stop terminally on `scope-conflict`. Copy last output to
+  SHAs and the addressed ledger path (plus attempt records and any `scope-conflict`). Persist all
+  returned attempts in `attempts.md`; stop terminally on `scope-conflict`; `expansion` pauses after the cycle. Copy last output to
   `<run>/address-findings-<n>.md` and verify via
   `node <review-change dir>/scripts/ledger.mjs check --before <last-reviewed-ledger> --after <run>/address-findings-<n>.md --by implementer`.
   On resume, reuse each checkout's valid outputs and commits before dispatching unfinished work.

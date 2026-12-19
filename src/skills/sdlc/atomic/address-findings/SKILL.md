@@ -122,7 +122,7 @@ reviewed change for variants. Keep unrelated rules in separate groups and give e
    no change. The reason states why in one line, citing the code, criterion or rule that shows it.
 4. **Escalate what you cannot carry out.** A failed or incomplete fix is `escalated` for each affected
    ID once its 3-attempt class budget is exhausted or no viable fix fits approved scope (recording
-   `scope-conflict` with evidence). Record tried approaches, failure and recommended option, keeping
+   `scope-conflict` or `expansion` per [attempts.md](attempts.md#exhaustion-and-scope-conflict)). Record tried approaches, failure and recommended option, keeping
    earlier commits, unrelated work and input files.
 
 Finish when each open finding has an outcome. Only independent
@@ -162,7 +162,7 @@ writes the checked summary to `state-rules-output`.
 Reply with one line per open finding (ID, outcome, reason), counts fixed/answered/escalated, each
 `(implementer)` decision, each escalated finding, per-class attempt records (`cycle`, `attempt`,
 `class`, `ids`, `owners`, `approach`, `result`, `check`, `commit`/`none`, `evidence`), each rule's test
-and its before/after result, and any `scope-conflict`. Then `done: <output>`.
+and its before/after result, and any `scope-conflict`/`expansion`. Then `done: <output>`.
 
 ## Ledger
 

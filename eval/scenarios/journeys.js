@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import { parseLedger, renderLedger } from '../../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs';
 import { allowCycle } from '../../test/helpers/decisions.js';
+import { FIX_CYCLE_CASE_SCENARIOS } from './fix-cycle-cases.js';
 import { FIX_CYCLE_DECISION_SCENARIOS } from './fix-cycle-decisions.js';
 import { FIXTURE_PRODUCT_FILES } from '../../test/helpers/verification-fixture.js';
 import {
@@ -78,6 +79,7 @@ function unreachableLedgerFiles() {
 // The fix-cycle decisions start this journey's implement-issue run at the gate before cycle 2.
 export const JOURNEY_SCENARIOS = [
   ...FIX_CYCLE_DECISION_SCENARIOS,
+  ...FIX_CYCLE_CASE_SCENARIOS,
   // ── Journey 1: Classify feature -> draft spec -> check readiness ────────────
   {
     id: 'journey/feature-classify-draft-ready',

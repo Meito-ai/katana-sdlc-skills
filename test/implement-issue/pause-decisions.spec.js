@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, test } from 'node:test';
 
+import { renderLedger } from '../../src/skills/sdlc/atomic/review-change/scripts/ledger.mjs';
 import { SKILLS_ROOT, sectionOf } from '../helpers/skills.js';
 
 // Before a fix cycle reserves its number, the run records what the checks must demonstrate and
@@ -17,11 +18,22 @@ const script = fileURLToPath(new URL(
 const sha0 = 'a'.repeat(40);
 const sha1 = 'b'.repeat(40);
 
+/** A verification report stamped at one commit, or at each `<repo>=<sha>` participant. */
+const stamped = (...pins) => ['# Verification report', '',
+  ...(pins.some((pin) => pin.includes('='))
+    ? ['## Participants', '| Repository | Role | Base | Revision |', '|---|---|---|---|',
+      ...pins.map((pin) => `| ${pin.split('=')[0]} | target | base | ${pin.split('=')[1]} |`)]
+    : [`Commit: ${pins[0]}`]),
+  '', '## Checks', '| Command | Exit | Result |', '|---|---|---|', '| `npm test` | 1 | fail |', ''].join('\n');
+
 function makeRun(t) {
   const run = mkdtempSync(join(tmpdir(), 'katana-pause-'));
   t.after(() => rmSync(run, { recursive: true, force: true }));
   const call = (command, ...args) => spawnSync(process.execPath, [script, command, run, ...args], { encoding: 'utf8' });
   const history = (...lines) => appendFileSync(join(run, 'attempts.md'), `${lines.join('\n')}\n\n`, 'utf8');
+  writeFileSync(join(run, 'verification-0.md'), stamped(sha0));
+  writeFileSync(join(run, 'verification-1.md'), stamped(sha1));
+  writeFileSync(join(run, 'integrated-1.md'), stamped(`shop-web=${sha0}`, `orders-api=${sha1}`));
   const completeRound = (round, pins) => {
     writeFileSync(join(run, `round-${round}.start`), `${pins}\n`);
     writeFileSync(join(run, `round-${round}.complete`), `${pins}\n`);
@@ -37,13 +49,14 @@ const boundary = [
   '- Limits: checks the supplied examples, not every paraphrase of them',
 ];
 
+const reportFor = (pins) => (pins.includes('=') ? 'integrated-1.md' : pins.includes(sha1) ? 'verification-1.md' : 'verification-0.md');
 const continueDecision = (cycle, pins, extra = []) => [
   `## Decision cycle ${cycle}`,
   `- Pins: ${pins}`,
   '- Status: continue',
   '- IDs: F2',
   '- Obligations: F2 -> AC2 (the writer drops multiline evidence)',
-  '- Evidence: review-change-0.md F2; verification-0.md',
+  `- Evidence: ${reportFor(pins)}`,
   '- Correction: read back a generated entry in the writer test, then keep multiline evidence',
   ...extra,
 ];
@@ -71,12 +84,17 @@ describe('a fix cycle starts only from a justified, current decision', () => {
   test('a decision taken at other commits is stale, and every decided ID is an open finding tied to an obligation', (t) => {
     const { run, call, history, completeRound } = makeRun(t);
     completeRound(0, sha0);
+    writeFileSync(join(run, 'review-change-0.md'), renderLedger([
+      { id: 'F2', axis: 'Correctness', severity: 'Important', decisionNeeded: false, location: 'src/writer.mjs:4', summary: 'drops multiline evidence', evidence: 'AC2', status: 'none', reason: '', verdict: 'open', round: 1 },
+      { id: 'F3', axis: 'Standards', severity: 'Nit', decisionNeeded: false, location: 'src/writer.mjs:9', summary: 'long line', evidence: 'style', status: 'none', reason: '', verdict: 'open', round: 1 },
+    ]));
     history('# Review attempts', '', '## Round 0', '- Remaining IDs: F2, F3', '', ...boundary);
+    const withLedger = (lines) => lines.map((line) => (line.startsWith('- Evidence:') ? `${line}; review-change-0.md` : line));
 
-    history(...continueDecision(1, sha1));
+    history(...withLedger(continueDecision(1, sha1)));
     assert.match(call('begin', '1', sha0).stderr, /pins .* stale/);
 
-    history(...continueDecision(1, sha0).map((line) => (line === '- IDs: F2' ? '- IDs: F2, F3, F9' : line)));
+    history(...withLedger(continueDecision(1, sha0)).map((line) => (line === '- IDs: F2' ? '- IDs: F2, F3, F9' : line)));
     const untied = call('begin', '1', sha0);
     assert.equal(untied.status, 1);
     assert.match(untied.stderr, /F9 is not an open finding of round 0/);
@@ -115,7 +133,10 @@ describe('a pause holds the next cycle and publication until resolved', () => {
     const fixture = makeRun(t);
     fixture.completeRound(0, sha0);
     fixture.completeRound(1, sha1);
-    fixture.history('# Review attempts', '', ...boundary, '', ...continueDecision(1, sha0), '', ...pauseDecision(2, sha1, kind));
+    fixture.history('# Review attempts', '', ...boundary, '', ...continueDecision(1, sha0), '',
+      '## Reassessment cycle 2', `- Pins: ${sha1}`, '- Status: no-recurrence', '- Checked: round 0 and cycle 1 ledgers',
+      '- Blockers: 9 -> 12', '- Growth: every new blocker is in the eval grader vocabulary', '- Simpler design: check the supplied drafts only',
+      '- Result: none recur', '', ...pauseDecision(2, sha1, kind));
     writeFileSync(join(fixture.run, 'failing.md'), failingReport(sha1));
     writeFileSync(join(fixture.run, 'passing.md'), passingReport(sha1));
     return fixture;
@@ -234,6 +255,99 @@ describe('resume, terminal stops and integrated runs', () => {
   });
 });
 
+const finding = (id, severity = 'Important', verdict = 'open') => ({
+  id, axis: 'Correctness', severity, decisionNeeded: false, location: 'src/writer.mjs:4', summary: `${id} summary`,
+  evidence: `${id} evidence`, status: 'none', reason: '', verdict, round: 1,
+});
+
+describe('a decision covers every open blocker on current evidence', () => {
+  const reviewed = (t, findings) => {
+    const fixture = makeRun(t);
+    fixture.completeRound(0, sha0);
+    writeFileSync(join(fixture.run, 'review-change-0.md'), renderLedger(findings));
+    const open = findings.filter((f) => f.verdict === 'open').map((f) => f.id).join(', ') || 'none';
+    fixture.history('# Review attempts', '', '## Round 0', '- Review: #1 dispatch=2026-12-17T10:01:05Z return=2026-12-17T10:02:00Z',
+      `- Remaining IDs: ${open}`, '', ...boundary);
+    return fixture;
+  };
+  const decide = (cycle, fields) => [`## Decision cycle ${cycle}`, `- Pins: ${sha0}`,
+    ...Object.entries(fields).map(([key, value]) => `- ${key}: ${value}`)];
+
+  test('failures before review need no ledger: a decision on the checks report alone reserves the cycle', (t) => {
+    const { call, history, completeRound } = makeRun(t);
+    completeRound(0, sha0);
+    history('# Review attempts', '', '## Round 0', '- Review: skipped (checks failed before review)', '- Remaining IDs: none', '', ...boundary);
+    history(...decide(1, { Status: 'continue', IDs: 'none', Obligations: 'the failing npm test, against AC1', Evidence: 'verification-0.md', Correction: 'restore the parser import the build dropped' }));
+    const begun = call('begin', '1', sha0);
+    assert.equal(begun.status, 0, begun.stderr);
+  });
+
+  test('after a review, the decision cites the current ledger and decides each open blocker, never a Nit it may leave', (t) => {
+    const { call, history } = reviewed(t, [finding('F2'), finding('F3', 'Nit')]);
+    history(...decide(1, { Status: 'continue', IDs: 'F2', Obligations: 'F2 -> AC2', Evidence: 'verification-0.md', Correction: 'keep multiline evidence' }));
+    assert.match(call('begin', '1', sha0).stderr, /must cite the review ledger of round 0/);
+    history(...decide(1, { Status: 'continue', IDs: 'F2', Obligations: 'F2 -> AC2', Evidence: 'review-change-0.md; verification-0.md', Correction: 'keep multiline evidence' }));
+    const begun = call('begin', '1', sha0);
+    assert.equal(begun.status, 0, begun.stderr);
+  });
+
+  test('an unsupported blocker goes back to review once, starts no cycle, and must be decided if review keeps it open', (t) => {
+    const { run, call, history } = reviewed(t, [finding('F2'), finding('F7')]);
+    history(...decide(1, { Status: 'clarify', Clarify: 'F7 -> cites a reply outside AC1 and names no obligation or consequence', Evidence: 'review-change-0.md; verification-0.md' }));
+    const held = call('begin', '1', sha0);
+    assert.equal(held.status, 1);
+    assert.match(held.stderr, /returned F7 to review/);
+    const status = JSON.parse(call('status').stdout);
+    assert.deepEqual(status.pending, [], 'a clarification is no pause');
+    assert.equal(status.remaining, 3, 'and charges no cycle');
+    assert.equal(status.invalid[0].cycle, 1);
+
+    // Review keeps F7 open with its obligation: it now counts as a blocker like any other.
+    writeFileSync(join(run, 'review-change-0-clarified.md'), renderLedger([finding('F2'), finding('F7')]));
+    history(...decide(1, { Status: 'continue', IDs: 'F2', Obligations: 'F2 -> AC2', Evidence: 'review-change-0-clarified.md; verification-0.md', Correction: 'keep multiline evidence' }));
+    assert.match(call('begin', '1', sha0).stderr, /omits open blockers F7/);
+    history(...decide(1, { Status: 'clarify', Clarify: 'F7 -> still no obligation', Evidence: 'review-change-0-clarified.md; verification-0.md' }));
+    assert.match(call('begin', '1', sha0).stderr, /F7 already went back to review in cycle 1/);
+
+    // Review closes F7 instead: the decision covers what is left and reserves the cycle.
+    writeFileSync(join(run, 'review-change-0-clarified.md'), renderLedger([finding('F2'), finding('F7', 'Important', 'closed')]));
+    history(...decide(1, { Status: 'continue', IDs: 'F2', Obligations: 'F2 -> AC2', Evidence: 'review-change-0-clarified.md; verification-0.md', Correction: 'keep multiline evidence' }));
+    const begun = call('begin', '1', sha0);
+    assert.equal(begun.status, 0, begun.stderr);
+  });
+
+  test('an expansion a fix worker reports holds its findings until the engineer answers', (t) => {
+    const { call, history } = reviewed(t, [finding('F2')]);
+    history('## Attempts', '', '### Cycle 0 · Attempt 1 · reply wording', '- IDs: F2', '- Owners: single',
+      '- Approach: none: the only fix found classifies free-form replies', '- Result: expansion', '- Check: none', '- Commit: none',
+      '- Evidence: AC1 lists four phrases; F2 cites a fifth wording');
+    const decision = decide(1, { Status: 'continue', IDs: 'F2', Obligations: 'F2 -> AC1', Evidence: 'review-change-0.md; verification-0.md', Correction: 'match the listed phrases only' });
+    history(...decision);
+    assert.match(call('begin', '1', sha0).stderr, /F2 needs work beyond approved scope/);
+    history(...pauseDecision(1, sha0, 'expansion'), '', '## Resolution cycle 1', '- By: engineer', '- Answer: the listed phrases only', '- Evidence: session reply');
+    history(...decision);
+    const begun = call('begin', '1', sha0);
+    assert.equal(begun.status, 0, begun.stderr);
+  });
+
+  test('fields written as sub-bullets count as written', (t) => {
+    const { call, history, completeRound } = makeRun(t);
+    completeRound(0, sha0);
+    history('# Review attempts', '', '## Verification boundary', '- Requirements: the approved issue', '- Obligations: AC1-AC3',
+      '- Cases:', '  - pass: the three supplied drafts', '  - fail: a draft without a scope line', '- Limits: the supplied examples');
+    history(`## Decision cycle 1`, `- Pins: ${sha0}`, '- Status: continue', '- IDs: none', '- Obligations:', '  - the failing parser test -> AC1',
+      '- Evidence: verification-0.md', '- Correction: restore the parser import');
+    const begun = call('begin', '1', sha0);
+    assert.equal(begun.status, 0, begun.stderr);
+  });
+
+  test('a pause raised during the first build holds round 0 too', (t) => {
+    const { call, history } = makeRun(t);
+    history('# Review attempts', '', ...boundary, '', ...pauseDecision(0, sha0, 'expansion'));
+    assert.match(call('begin', '0', sha0).stderr, /paused at cycle 0 \(expansion\)/);
+  });
+});
+
 describe('reassessment compares blockers and explains growth', () => {
   const reassessment = (status, blockers, extra = []) => [
     '## Reassessment cycle 2', `- Pins: ${sha1}`, `- Status: ${status}`,
@@ -271,6 +385,12 @@ describe('reassessment compares blockers and explains growth', () => {
     assert.equal(explained.status, 0, JSON.stringify(explained.json));
   });
 
+  test('growth counts from the lowest earlier round, so a rise that eases off still owes an explanation', (t) => {
+    const rebound = reassess(t, reassessment('no-recurrence', '2 -> 9 -> 8'));
+    assert.equal(rebound.status, 3);
+    assert.match(rebound.json.reasons.join('\n'), /Growth/);
+  });
+
   test('a malformed trend is refused', (t) => {
     const { status, json } = reassess(t, reassessment('no-recurrence', 'more than before'));
     assert.equal(status, 3);
@@ -293,8 +413,10 @@ describe('the flow wires the boundary, decisions and pause', () => {
     assert.match(flat(sectionOf(read('SKILL.md'), '6. Build', 2)), /verification boundary\]\(fix-rounds\.md#boundary-and-decisions\)/);
   });
 
-  test('an unjustified blocker goes back to review open, and a new example alone widens nothing', () => {
-    assert.match(decisions, /lacking obligation, evidence or consequence returns to `review-change`, still open/);
+  test('an unjustified blocker goes back to review open, once, and a new example alone widens nothing', () => {
+    assert.match(decisions, /lacking obligation, evidence or consequence takes `Status: clarify`/);
+    assert.match(decisions, /never a cycle: mark it `answered` \(`address\.mjs apply --only <IDs>`\), re-review at HEAD/);
+    assert.match(decisions, /each ID once/);
     assert.match(decisions, /new example alone widens nothing/);
   });
 
@@ -305,7 +427,7 @@ describe('the flow wires the boundary, decisions and pause', () => {
     assert.match(reassess, /distinct new defects skip redesign/);
     assert.match(reassess, /proven conflict.*scope-conflict.*uncertainty pauses instead/);
     const decisions = flat(sectionOf(rounds, 'Boundary and decisions', 2));
-    assert.match(decisions, /Before `begin` for cycle `<n>`, after its \[reassessment\]\(#reassessment-and-stop\) for cycle 2 or 3 \(even to pause\)/);
+    assert.match(decisions, /Before `begin` for cycle `<n>`, after any cycle 2–3 \[reassessment\]\(#reassessment-and-stop\) \(even to pause\)/);
   });
 
   test('a decision precedes begin; continue asks nobody, pause names its question and stops', () => {

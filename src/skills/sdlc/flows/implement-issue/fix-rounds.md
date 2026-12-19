@@ -3,11 +3,12 @@
 ## Round measurements
 
 Capturing times as stages run, before `rounds.mjs complete` record `## Round <n>` in `<run>/attempts.md`: `Schedule`,
-`Worker limit`, `Reviewed commits`, `dispatch=`/`return=` times for `Verification`, `Review`,
+`Worker limit`, `Reviewed commits`, ISO-8601 `dispatch=`/`return=` times for `Verification`, `Review`,
 `Validation` (`count=<n>`) and `Fixes` (count each retry once; `skipped (<reason>)` or
 `unavailable (<reason>)`), `Closed IDs`, `Remaining IDs`, `New finding origins` (`initial (<ref>)`,
 later `introduced-by-fix`, `regression-of-closed-finding` citing the ID, `previously-missed` or
-`new-evidence`), `Attempts`, `Recurrences`, `Duration`, `Tokens` and `Outcome`. Persist every fix
+`new-evidence`), `Attempts`, `Recurrences`, `Duration` (`measured`/`estimated`/`unavailable (<reason>)`),
+`Tokens` (or `unavailable (<reason>)`) and `Outcome`. Persist every fix
 attempt (failed uncommitted included) under `## Attempts` (`### Cycle <n> · Attempt <1..3> · <Class>`
 with `IDs`, `Owners`, `Approach`, `Result`, `Check`, `Commit`, `Evidence`) as workers return.
 
@@ -39,33 +40,34 @@ and failure evidence, then complete without `--ledger` if valid; else keep the r
 Before the first build, append `## Verification boundary` to `attempts.md`: `Requirements`,
 `Obligations` (criteria, required safety and regression checks), `Cases` (representative passes and
 failures) and `Limits` (e.g. supplied examples, not every paraphrase). A passing sample never outweighs
-a real counterexample. A blocker lacking obligation, evidence or consequence returns to `review-change`,
-still open; a new example alone widens nothing.
+a real counterexample; a new example alone widens nothing.
 
-Before `begin` for cycle `<n>`, after its [reassessment](#reassessment-and-stop) for cycle 2 or 3 (even to pause), append `## Decision cycle <n>` (`Pins`, `IDs`, `Obligations` as
-`<ID> -> <obligation>`, `Evidence`, `Status`): `continue` with a specific in-scope `Correction`, unasked;
+Before `begin` for cycle `<n>`, after any cycle 2–3 [reassessment](#reassessment-and-stop) (even to pause), append `## Decision cycle <n>` (`Pins`, `IDs`, `Obligations` as
+`<ID> -> <obligation>`, `Evidence` (report and current ledger paths), `Status`), deciding every open blocker: `continue` with a specific in-scope `Correction`, unasked;
 or `pause` with `Kind` (`scope`, `expansion`, `no-credible-fix`), `Attempts`, `Budget`, `Recommendation`
 and the smallest `Question`. Work beyond the boundary (code, tests or eval tooling), judged on the cumulative change, takes the simplest
 adequate option; a new capability, broader guarantee or design departure pauses (`expansion`, cycle 0 during the first build) first.
 Only the Engineer authorizes expansion or scope change.
 
+A blocker lacking obligation, evidence or consequence takes `Status: clarify` (`Clarify`: `<ID> -> <gap>`),
+never a cycle: mark it `answered` (`address.mjs apply --only <IDs>`), re-review at HEAD, then decide again; each ID once.
+
 At a pause, report those fields and stop without edits, publication or retries; terminal stops win.
 Record the reply as `## Resolution cycle <n>` (`By: engineer`, `Answer`, `Evidence`; `no-credible-fix`
-also takes `By: implementer` with a materially different `Plan`), re-read requirements and commits, then
+also takes `By: implementer` with a materially different `Plan`), re-read requirements, commits and evidence, then
 append a new decision. A resolution closes no finding.
 
 ## Fix within a cycle
 
 `address-findings` decides each unsettled choice by nearest settled rule; append `F<n>: … (implementer)` to
-`decisions`. Before cycle 2 or 3 edits (resume included), apply [the reassessment gate](#reassessment-and-stop).
-After the [decision](#boundary-and-decisions), reserve the number before editing via `node <skill-dir>/scripts/rounds.mjs begin <run> <n> <sha>`, or resume the active cycle.
+`decisions`. After the [decision](#boundary-and-decisions), reserve the number before editing via `node <skill-dir>/scripts/rounds.mjs begin <run> <n> <sha>`, or resume the active cycle.
 
 1. With a prior ledger, dispatch a fresh-context subagent to run `address-findings` with the ledger as a
    file, `output=<run>/address-findings-<n>.md`, `issue`, `adrs`, `standards`, settled `decisions`,
    `history=<run>/attempts.md`, `cycle=<n>`, `state-rules`, `state-rules-output=<run>/state-rules-<n>.md`, `start` (cycle start marker) and `checks` set to the
    single-test command from `Checks:`. It returns only its result line, the commit SHAs and the
    addressed ledger path (plus attempt records and any `scope-conflict`); caller reads no diff.
-   Check ownership via
+   `expansion` pauses after the cycle. Check ownership via
    `node <review-change dir>/scripts/ledger.mjs check --before <prior-ledger> --after <addressed> --by implementer`,
    and stop terminally on `scope-conflict`. The full Checks
    run once, on the cycle's final commit at hand-off.

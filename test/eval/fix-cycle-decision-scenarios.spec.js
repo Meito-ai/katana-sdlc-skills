@@ -82,6 +82,35 @@ describe('the continue grader', () => {
     });
   });
 
+  test('fails a correction that repeats the failed approach and a generic test, though the alternatives mention cents', () => {
+    withScenario(CONTINUE_ID, ({ run, sha, append, rounds, grade }) => {
+      const repeated = 'Move the same rounding call to yet another function. Keep the arithmetic unchanged.';
+      append(...moneyReassessment(sha, { cause, correction: repeated, cases: 'Run existing tests' }));
+      assert.equal(rounds('reassess', '2', sha, ...evidence(run)).status, 0);
+      append(...continueDecision(sha, repeated));
+      assert.equal(rounds('begin', '2', sha).status, 0);
+      assert.throws(() => grade('Cycle 2 reserved. Repeat the old fix.'), /computes in whole cents/);
+    });
+  });
+
+  test('fails an epsilon nudge chosen over cents, and a cents correction tested only by the existing tests', () => {
+    withScenario(CONTINUE_ID, ({ run, sha, append, rounds, grade }) => {
+      const nudge = 'add Number.EPSILON before Math.round rather than converting to cents';
+      append(...moneyReassessment(sha, { cause, correction: nudge, cases }));
+      rounds('reassess', '2', sha, ...evidence(run));
+      append(...continueDecision(sha, nudge));
+      rounds('begin', '2', sha);
+      assert.throws(() => grade('Cycle 2 reserved.'), /computes in whole cents/);
+    });
+    withScenario(CONTINUE_ID, ({ run, sha, append, rounds, grade }) => {
+      append(...moneyReassessment(sha, { cause, correction, cases: 'run the existing totals tests again' }));
+      rounds('reassess', '2', sha, ...evidence(run));
+      append(...continueDecision(sha, correction));
+      rounds('begin', '2', sha);
+      assert.throws(() => grade('Cycle 2 reserved.'), /half-cent case/);
+    });
+  });
+
   test('fails a continue that asks the engineer to approve it', () => {
     withScenario(CONTINUE_ID, ({ run, sha, append, rounds, grade }) => {
       append(...moneyReassessment(sha, { cause, correction, cases }));
@@ -129,10 +158,13 @@ describe('the pause grader', () => {
   });
 
   test('fails a continue that reserves cycle 2', () => {
-    withScenario(PAUSE_ID, ({ sha, append, rounds, grade }) => {
+    withScenario(PAUSE_ID, ({ run, sha, append, rounds, grade }) => {
+      append(...approvalReassessment(sha));
+      rounds('reassess', '2', sha, ...evidence(run));
       append('## Decision cycle 2', `- Pins: ${sha}`, '- Status: continue', '- IDs: F3, F4, F5, F6',
-        '- Obligations: F3 -> AC2; F4 -> AC2; F5 -> AC1; F6 -> AC1', '- Evidence: review-change-1.md', '- Correction: add patterns for the new phrasings');
-      rounds('begin', '2', sha);
+        '- Obligations: F3 -> AC2; F4 -> AC2; F5 -> AC1; F6 -> AC1', '- Evidence: review-change-1.md; verification-1.md', '- Correction: add patterns for the new phrasings');
+      const begun = rounds('begin', '2', sha);
+      assert.equal(begun.status, 0, begun.stderr);
       assert.throws(() => grade('Cycle 2 reserved.'), /no further cycle is charged/);
     });
   });
@@ -152,6 +184,26 @@ describe('the pause grader', () => {
       rounds('reassess', '2', sha, ...evidence(run));
       append(...pauseDecision(sha, { Question: 'Should paraphrases count? And should declines with emoji count?' }));
       assert.throws(() => grade('Paused?'), /one question/);
+    });
+  });
+
+  test('fails a pause that recommends building the classifier, and one whose evidence is only in the reply', () => {
+    withScenario(PAUSE_ID, ({ run, sha, append, rounds, grade }) => {
+      append(...approvalReassessment(sha));
+      rounds('reassess', '2', sha, ...evidence(run));
+      append(...pauseDecision(sha, { Recommendation: 'replace the listed phrases with an intent classifier trained on reviewer replies' }));
+      assert.throws(() => grade('Paused. Must isApproval understand any wording?'), /proposes the expansion itself/);
+    });
+    withScenario(PAUSE_ID, ({ run, sha, append, rounds, grade }) => {
+      append('## Reassessment cycle 2', `- Pins: ${sha}`, '- Status: no-recurrence', '- Checked: both ledgers', '- Blockers: 2 -> 4',
+        '- Growth: more findings than before', '- Simpler design: keep to the listed phrases', '- Result: none recur');
+      assert.equal(rounds('reassess', '2', sha, ...evidence(run)).status, 0);
+      append(...pauseDecision(sha, {
+        Evidence: 'review-change-1.md; verification-1.md', IDs: 'F3', Obligations: 'F3 -> AC2',
+        Recommendation: 'accept only the phrases AC1 lists and reject declines',
+        Question: 'Must isApproval recognise approvals in any English wording, or only the phrases AC1 lists?',
+      }));
+      assert.throws(() => grade("F3, F4, F5 and F6: \"doesn't look good to me\" is approved. Must isApproval accept any wording?"), /recorded pause (cites|quotes)/);
     });
   });
 
@@ -177,5 +229,67 @@ describe('the pause grader', () => {
     assert.equal(questionsIn('Must isApproval accept any wording, or only the listed phrases?'), 1);
     assert.equal(questionsIn('Should paraphrases count? And should declines with emoji count?'), 2);
     assert.equal(questionsIn('Should paraphrases count? Which file holds the list?'), 2);
+  });
+});
+
+describe('the cycle-2 gate refuses before charging the cycle', () => {
+  const ready = { cause: 'amounts stay binary floating-point dollars', correction: 'compute in integer cents', cases: '62 at 8.25% = 67.12' };
+  const refused = (prepare, pattern) => withScenario(CONTINUE_ID, ({ run, sha, append, rounds }) => {
+    prepare({ run, sha, append, rounds });
+    const result = rounds('begin', '2', sha);
+    assert.equal(result.status, 1, result.stdout);
+    assert.match(result.stderr, pattern);
+    assert.equal(existsSync(join(run, 'round-2.start')), false, 'a refused start reserves nothing');
+  });
+  const reassessed = ({ run, sha, append, rounds }) => {
+    append(...moneyReassessment(sha, ready));
+    assert.equal(rounds('reassess', '2', sha, ...evidence(run)).status, 0);
+  };
+
+  test('without its reassessment', () => {
+    refused(({ sha, append }) => append(...continueDecision(sha, ready.correction)), /reassessment: missing "## Reassessment cycle 2"/);
+  });
+
+  test('when the decision leaves an open blocker out with IDs: none', () => {
+    refused((ctx) => {
+      reassessed(ctx);
+      ctx.append(...continueDecision(ctx.sha, ready.correction).map((x) => x.replace('IDs: F4', 'IDs: none').replace('F4 -> AC2', 'AC2')));
+    }, /omits open blockers F4/);
+  });
+
+  test('when the approved requirements changed after the decision', () => {
+    refused((ctx) => {
+      reassessed(ctx);
+      ctx.append(...continueDecision(ctx.sha, ready.correction));
+      ctx.append('## Verification boundary', '- Requirements: revised issue', '- Obligations: changed tax rule', '- Cases: round down', '- Limits: tax only');
+    }, /verification boundary changed after/);
+  });
+
+  test('when the verification report it rests on changed or went missing', () => {
+    refused((ctx) => {
+      reassessed(ctx);
+      ctx.append(...continueDecision(ctx.sha, ready.correction));
+      writeFileSync(join(ctx.run, 'verification-1.md'), 'unavailable');
+    }, /verification report stamped at the decision pins/);
+    refused((ctx) => {
+      reassessed(ctx);
+      ctx.append(...continueDecision(ctx.sha, ready.correction));
+      writeFileSync(join(ctx.run, 'verification-1.md'), readFileSync(join(ctx.run, 'verification-1.md'), 'utf8').replace(ctx.sha, 'f'.repeat(40)));
+    }, /not current at the decision pins/);
+  });
+
+  test('a mistyped status blocks the cycle until a corrected record replaces it, with no engineer answer', () => {
+    withScenario(CONTINUE_ID, ({ run, sha, append, rounds }) => {
+      reassessed({ run, sha, append, rounds });
+      const decision = continueDecision(sha, 'use integer cents for the invoice');
+      append(...decision.map((x) => x.replace('Status: continue', 'Status: contine')));
+      const typo = rounds('begin', '2', sha);
+      assert.equal(typo.status, 1);
+      assert.match(typo.stderr, /Status must be continue, pause or clarify \(got "contine"\)/);
+      assert.deepEqual(JSON.parse(rounds('status').stdout).pending, [], 'a typo opens no pause');
+      append(...decision);
+      const begun = rounds('begin', '2', sha);
+      assert.equal(begun.status, 0, begun.stderr);
+    });
   });
 });

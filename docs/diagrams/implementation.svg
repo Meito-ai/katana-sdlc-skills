@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="660" height="804" viewBox="0 0 660 804" role="img" aria-labelledby="title summary">
 <title id="title">From a ready issue to a reviewed PR</title>
-<desc id="summary">A Product Designer (PD) supplies missing UX design. An Engineer approves any significant technical design; the agent decides routine choices. The implementer hands a checked commit to a fresh verifier. The flow stops after three fix cycles if a blocker remains. repair-pr then watches the published PR for up to 30 minutes, repairs what the change caused in up to three cycles, and hands off each outcome. An Engineer, Product Owner (PO) or PD checks the PR before merge.</desc>
+<desc id="summary">A Product Designer (PD) supplies missing UX design. An Engineer approves any significant technical design; the agent decides routine choices. The implementer hands a checked commit to a fresh verifier. Before each fix cycle the agent decides to continue, or pauses for an Engineer when the fix needs new scope or no credible fix remains. The flow stops after three fix cycles if a blocker remains. repair-pr then watches the published PR for up to 30 minutes, repairs what the change caused in up to three cycles, and hands off each outcome. An Engineer, Product Owner (PO) or PD checks the PR before merge.</desc>
 <style>
   text { font-family: Arial, Helvetica, sans-serif; fill: #202833; }
   .canvas { fill: #fff; }
@@ -79,18 +79,18 @@
 </g>
 <g transform="translate(0 520)">
 <rect class="flow" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="16" y="34" font-size="23" font-weight="bold">04   Up to three fix cycles, then stop on blockers</text>
-<rect class="atomic" x="16" y="47" width="184" height="74" rx="10" stroke-width="2"/>
-<text x="28" y="77" font-size="23" font-weight="bold">Fix</text>
-<text x="28" y="104" font-size="21">Commit changes</text>
+<text x="16" y="34" font-size="23" font-weight="bold">04   Up to three fix cycles, each decided first</text>
+<rect class="check" x="16" y="47" width="184" height="74" rx="16" stroke-width="2"/>
+<text x="28" y="77" font-size="23" font-weight="bold">Decide</text>
+<text x="28" y="104" font-size="21">Continue or pause</text>
 <path class="line" d="M206 84 h25" marker-end="url(#arrow)"/>
-<rect class="atomic" x="238" y="47" width="184" height="74" rx="10" stroke-width="2"/>
-<text x="250" y="77" font-size="23" font-weight="bold">Run checks</text>
-<text x="250" y="104" font-size="21">Check new SHA</text>
+<rect class="human" x="238" y="47" width="184" height="74" rx="6" stroke-width="2"/>
+<text x="250" y="77" font-size="23" font-weight="bold">Engineer</text>
+<text x="250" y="104" font-size="21">Answer a pause</text>
 <path class="line" d="M428 84 h25" marker-end="url(#arrow)"/>
 <rect class="atomic" x="460" y="47" width="184" height="74" rx="10" stroke-width="2"/>
-<text x="472" y="77" font-size="23" font-weight="bold">Recheck</text>
-<text x="472" y="104" font-size="21">Review + E2E</text>
+<text x="472" y="77" font-size="23" font-weight="bold">Fix + recheck</text>
+<text x="472" y="104" font-size="21">Checks, review, E2E</text>
 </g>
 <g transform="translate(0 668)">
 <rect class="flow" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>

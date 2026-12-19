@@ -93,6 +93,15 @@ describe('address-findings ledger script', () => {
     assert.throws(() => addressLedger(LEDGER, [...UPDATES, { id: 'F3', status: 'answered', reason: 'x' }]), /F3: is not open/);
   });
 
+  test('returning chosen findings to review answers only those, leaving the rest as they were', () => {
+    const answered = [{ id: 'F1', status: 'answered', reason: 'Unsupported: names no criterion, safety rule or failing case; review to cite one' }];
+    const out = parseLedger(addressLedger(LEDGER, answered, [], null, ['F1']));
+    assert.deepEqual(out.map((f) => [f.id, f.status]), [['F1', 'answered'], ['F2', 'none'], ['F3', 'fixed']]);
+    assert.equal(out.find((f) => f.id === 'F1').verdict, 'open', 'only review closes it');
+    assert.throws(() => addressLedger(LEDGER, [], [], null, ['F1']), /F1: is open and was given no outcome/);
+    assert.throws(() => addressLedger(LEDGER, [...answered, UPDATES[1]], [], null, ['F1']), /F2: is not one of --only F1/);
+  });
+
   test('AC3: the check names a changed verdict', () => {
     assert.throws(() => assertVerdictsUnchanged(LEDGER, LEDGER.replace('- Verdict: open', '- Verdict: closed')), /F1: Verdict changed/);
   });
@@ -258,6 +267,22 @@ describe('MEI-334 AC7-AC9: attempt budget recovery across retries and replacemen
     assert.equal(c2.findings.F1.requiresMateriallyDifferent, true);
     assert.equal(c2.findings.F1.priorApproaches.length, 3);
     assert.equal(c2.findings.F2.scopeConflict, true);
+  });
+
+  test('an expansion attempt is recorded and counted, but is no scope conflict: the caller pauses instead', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'katana-address-expansion-'));
+    const ledgerPath = join(dir, 'ledger.md');
+    const historyPath = join(dir, 'attempts.md');
+    await writeFile(ledgerPath, renderLedger([finding('F2', { evidence: 'A reviewer wording outside the listed phrases is not approved.' })]));
+    await writeFile(historyPath, [
+      '# Review attempts', '', '## Attempts', '',
+      '### Cycle 1 · Attempt 1 · reply wording',
+      '- IDs: F2', '- Owners: single', '- Approach: none: the only fix found classifies free-form replies', '- Result: expansion',
+      '- Check: none', '- Commit: none', '- Evidence: AC1 lists four phrases; F2 cites a fifth wording', '',
+    ].join('\n'));
+    const c1 = JSON.parse((await run('node', [CLI, 'attempts', '--ledger', ledgerPath, '--history', historyPath, '--cycle', '1'])).stdout);
+    assert.equal(c1.findings.F2.used, 1);
+    assert.equal(c1.findings.F2.scopeConflict, false);
   });
 
   test('AC8: rejects malformed or missing history rather than inferring unused budget', async () => {

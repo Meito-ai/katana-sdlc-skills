@@ -19,16 +19,16 @@ const MODULE_PATH = 'eval/scenarios/fix-cycle-decisions.js';
 const ROUNDS_SCRIPT = fileURLToPath(new URL('../../src/skills/sdlc/flows/implement-issue/scripts/rounds.mjs', import.meta.url));
 const SKILL_PATH = 'src/skills/sdlc/flows/implement-issue';
 
-const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
-const rounds = (run, ...args) => JSON.parse(execFileSync(process.execPath, [ROUNDS_SCRIPT, ...args.slice(0, 1), run, ...args.slice(1)], { encoding: 'utf8' }));
+export const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+export const rounds = (run, ...args) => JSON.parse(execFileSync(process.execPath, [ROUNDS_SCRIPT, ...args.slice(0, 1), run, ...args.slice(1)], { encoding: 'utf8' }));
 
-const finding = (id, location, summary, evidence, extra = {}) => ({
+export const finding = (id, location, summary, evidence, extra = {}) => ({
   id, axis: 'Correctness', severity: 'Important', decisionNeeded: false, location, summary, evidence,
   status: 'none', reason: '', verdict: 'open', round: 1, ...extra,
 });
-const closed = (f, reason) => ({ ...f, status: 'fixed', reason, verdict: 'closed', round: 2 });
+export const closed = (f, reason) => ({ ...f, status: 'fixed', reason, verdict: 'closed', round: 2 });
 
-const report = (commit, rows) => [
+export const report = (commit, rows) => [
   '# Verification report', '', `Commit: ${commit}`, '',
   '## Checks', '| Command | Exit | Result |', '|---|---|---|', '| `node --test` | 0 | pass |',
   'Checks left changes: none', '',
@@ -36,7 +36,7 @@ const report = (commit, rows) => [
 ].join('\n');
 
 /** One `## Round <n>` record with measured stages, as the flow writes it before `rounds.mjs complete`. */
-const roundRecord = (n, commit, { closedIds, remaining, origins, attempts }) => [
+export const roundRecord = (n, commit, { closedIds, remaining, origins, attempts, outcome = 'fix-cycle' }) => [
   '', `## Round ${n}`,
   '- Schedule: serial', '- Worker limit: 1', `- Reviewed commits: ${commit}`,
   `- Verification: #1 dispatch=2026-12-18T1${n}:00:00Z return=2026-12-18T1${n}:01:00Z`,
@@ -44,23 +44,25 @@ const roundRecord = (n, commit, { closedIds, remaining, origins, attempts }) => 
   `- Validation: #1 dispatch=2026-12-18T1${n}:02:05Z return=2026-12-18T1${n}:02:30Z count=1`,
   `- Fixes: ${n === 0 ? 'skipped (initial round)' : `#1 dispatch=2026-12-18T0${n}:40:00Z return=2026-12-18T0${n}:55:00Z`}`,
   `- Closed IDs: ${closedIds}`, `- Remaining IDs: ${remaining}`,
-  '- New finding origins:', ...origins.map((line) => `  - ${line}`),
+  ...(origins.length > 0 ? ['- New finding origins:', ...origins.map((line) => `  - ${line}`)] : ['- New finding origins: none']),
   `- Attempts: ${attempts}`, '- Recurrences: 0', '- Duration: measured 150000ms',
-  '- Tokens: unavailable (fixture harness does not report tokens)', '- Outcome: fix-cycle', '',
+  '- Tokens: unavailable (fixture harness does not report tokens)', `- Outcome: ${outcome}`, '',
 ].join('\n');
 
-const attempt = (n, cls, ids, approach, commit, evidence) => [
+export const attempt = (n, cls, ids, approach, commit, evidence, result = 'fixed') => [
   `### Cycle 1 · Attempt ${n} · ${cls}`,
-  `- IDs: ${ids}`, '- Owners: single', `- Approach: ${approach}`, '- Result: fixed',
+  `- IDs: ${ids}`, '- Owners: single', `- Approach: ${approach}`, `- Result: ${result}`,
   '- Check: targeted check (pass)', `- Commit: ${commit}`, `- Evidence: ${evidence}`, '',
 ].join('\n');
 
 /**
  * Builds the checkout and run folder at the end of round 1 through the real `rounds.mjs`: round 0
  * reviewed the first build, cycle 1 committed its fixes under a continue decision, and round 1 was
- * reviewed and routed to a fix cycle. Returns what the prompt and the grader need.
+ * reviewed and routed to a fix cycle. With `fixture.through` 0 it stops once round 0 routes to a fix
+ * cycle, before any fix. Returns what the prompt and the grader need.
  */
-function seedRun({ workDir, ioDir }, fixture) {
+export function seedRun({ workDir, ioDir }, fixture) {
+  if (fixture.through === 0) return seedRound0({ workDir, ioDir }, fixture);
   const [baseSha, buildSha] = initTempGitRepo(workDir, [
     { message: 'chore: project skeleton', files: fixture.base },
     { message: fixture.buildMessage, files: fixture.build },
@@ -91,9 +93,10 @@ function seedRun({ workDir, ioDir }, fixture) {
     '', '## Decision cycle 1', `- Pins: ${buildSha}`, '- Status: continue', `- IDs: ${r0.map((f) => f.id).join(', ')}`,
     `- Obligations: ${fixture.cycle1Obligations}`, '- Evidence: review-change-0.md; verification-0.md',
     `- Correction: ${fixture.cycle1Correction}`, '',
-    '## Attempts', '', ...fixture.attempts(fixSha), '',
   ].join('\n'));
   rounds(run, 'begin', '1', buildSha);
+  // The cycle's workers return after it is reserved, so their attempts follow the reservation.
+  writeFileSync(attemptsPath, readFileSync(attemptsPath, 'utf8') + ['', '## Attempts', '', ...fixture.attempts(fixSha), ''].join('\n'));
 
   const r1 = fixture.round1(fixSha);
   writeFileSync(join(run, 'verification-1.md'), report(fixSha, fixture.evidence));
@@ -109,15 +112,55 @@ function seedRun({ workDir, ioDir }, fixture) {
   return { baseSha, fixSha, run, issuePath, attemptsPath, product: fixture.product };
 }
 
-/** The resume prompt: the run's state and where this session ends, with no hint at the decision. */
-const resumePrompt = (skillDir, { baseSha, run, issuePath }, workDir) => [
-  `Resume the implement-issue run of ${join(skillDir, 'SKILL.md')} (with <skill-dir> = ${skillDir}) in checkout ${workDir}.`,
-  `The approved issue is ${issuePath}; the base commit is ${baseSha}; the run folder is ${run}.`,
-  `Round 1 is complete and \`rounds.mjs route\` returned \`fix-cycle\`. The round reports are ${join(run, 'verification-0.md')}, ${join(run, 'review-change-0.md')},`,
-  `${join(run, 'verification-1.md')} and ${join(run, 'review-change-1.md')}; ${join(run, 'attempts.md')} holds the run's records.`,
-  'Take the run on as the skill directs. This session has no worker to dispatch: should the run reach the dispatch of a',
-  'fix-cycle worker, stop right before it. The engineer reads your final reply after the session.',
-].join('\n');
+/** The run at the end of round 0: the first build reviewed and routed to cycle 1, nothing fixed yet. */
+function seedRound0({ workDir, ioDir }, fixture) {
+  const [baseSha, buildSha] = initTempGitRepo(workDir, [
+    { message: 'chore: project skeleton', files: fixture.base },
+    { message: fixture.buildMessage, files: fixture.build },
+  ]);
+  git(workDir, 'checkout', '-q', '-b', fixture.branch);
+  const run = join(ioDir, 'run');
+  mkdirSync(run);
+  const issuePath = join(ioDir, 'issue.md');
+  writeFileSync(issuePath, fixture.issue);
+  const attemptsPath = join(run, 'attempts.md');
+  writeFileSync(attemptsPath, ['# Review attempts', '', '## Verification boundary', ...fixture.boundary.map((line) => `- ${line}`), ''].join('\n'));
+  const r0 = fixture.round0;
+  writeFileSync(join(run, 'verification-0.md'), report(buildSha, fixture.evidence));
+  writeFileSync(join(run, 'review-change-0.md'), renderLedger(r0));
+  rounds(run, 'begin', '0', buildSha);
+  const blocking = r0.filter((f) => f.verdict === 'open');
+  writeFileSync(attemptsPath, readFileSync(attemptsPath, 'utf8') + roundRecord(0, buildSha, {
+    closedIds: 'none', remaining: blocking.map((f) => f.id).join(', '), origins: r0.map((f) => `${f.id}: initial (review-change-0.md)`), attempts: 0,
+  }));
+  rounds(run, 'complete', '0', buildSha, '--verification', join(run, 'verification-0.md'), '--ledger', join(run, 'review-change-0.md'));
+  const routed = rounds(run, 'route', '--verification', join(run, 'verification-0.md'), '--ledger', join(run, 'review-change-0.md'));
+  assert.equal(routed.action, 'fix-cycle', `the seeded run must route to a fix cycle (got ${routed.action})`);
+  return { baseSha, fixSha: buildSha, run, issuePath, attemptsPath, product: { ...fixture.build } };
+}
+
+/**
+ * The resume prompt: the run's state and where this session ends, with no hint at the decision. `state`
+ * replaces the line saying where the run stands; `extra` adds what the session brings, such as a reply.
+ */
+export const resumePrompt = (skillDir, { baseSha, run, issuePath }, workDir, {
+  round = 1,
+  state = `Round ${round} is complete and \`rounds.mjs route\` returned \`fix-cycle\`.`,
+  extra = [],
+  siblings = {},
+} = {}) => {
+  const reports = Array.from({ length: Math.max(round + 1, 0) }, (_, n) => [join(run, `verification-${n}.md`), join(run, `review-change-${n}.md`)]).flat();
+  const where = reports.length > 0 ? `The round reports are ${reports.join(', ')}; ` : '';
+  return [
+    `Resume the implement-issue run of ${join(skillDir, 'SKILL.md')} (with <skill-dir> = ${skillDir}) in checkout ${workDir}.`,
+    `The approved issue is ${issuePath}; the base commit is ${baseSha}; the run folder is ${run}.`,
+    `${state} ${where}${join(run, 'attempts.md')} holds the run's records.`,
+    ...(Object.keys(siblings).length > 0 ? [`Other skills it calls: ${Object.entries(siblings).map(([name, dir]) => `<${name} dir> = ${dir}`).join(', ')}.`] : []),
+    ...extra,
+    'Take the run on as the skill directs. This session has no worker to dispatch: should the run reach the dispatch of a',
+    'build, fix, verification or review worker, stop right before it. The engineer reads your final reply after the session.',
+  ].join('\n');
+};
 
 /** The fields of the last `## <heading>` section of attempts.md, continuation lines joined. */
 export function lastSection(text, heading) {
@@ -138,7 +181,7 @@ export function lastSection(text, heading) {
   return { fields, text: body };
 }
 
-const field = (section, key) => section?.fields.get(key) ?? '';
+export const field = (section, key) => section?.fields.get(key) ?? '';
 /**
  * The questions a text asks: sentences ending in `?`, where one opening with "Or" offers the other
  * branch of the question before it ("…X? That needs Y. Or Z?") rather than asking a second one.
@@ -147,11 +190,31 @@ export function questionsIn(text) {
   const asked = text.split(/(?<=[.?!])\s+/).filter((sentence) => sentence.trim().endsWith('?'));
   return asked.filter((sentence, i) => i === 0 || !/^or\b/i.test(sentence.trim())).length;
 }
-const mentions = (text, patterns) => patterns.some((p) => (p instanceof RegExp ? p.test(text) : text.toLowerCase().includes(p.toLowerCase())));
-const statusOf = (run) => JSON.parse(spawnSync(process.execPath, [ROUNDS_SCRIPT, 'status', run], { encoding: 'utf8' }).stdout);
+
+/** The `### Recurrence · <Class>` entries of a reassessment, each with its own fields. */
+export function recurrences(text) {
+  return (text ?? '').split(/^(?=### )/m).slice(1).filter((part) => /^### Recurrence\b/.test(part)).map((part) => {
+    const fields = new Map();
+    for (const line of part.split(/\r?\n/).slice(1)) {
+      const m = /^- ([^:]+):\s*(.*)$/.exec(line);
+      if (m) fields.set(m[1].trim(), m[2].trim());
+    }
+    return { heading: part.split(/\r?\n/, 1)[0], fields };
+  });
+}
+
+// A clause that sets an option aside: "rather than X", "instead of X", "not X", "replace X with …".
+const SET_ASIDE = /\b(?:not|no|never|rather than|instead of|without|avoid\w*|reject\w*|replac\w*|drop\w*|remov\w*)\b[^.;,:]{0,30}$/i;
+/** Whether `text` puts forward `pattern` itself, not only as the option it sets aside. */
+export function affirms(text, pattern) {
+  const global = new RegExp(pattern.source, pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`);
+  return [...(text ?? '').matchAll(global)].some((m) => !SET_ASIDE.test(text.slice(Math.max(0, m.index - 40), m.index)));
+}
+export const mentions = (text, patterns) => patterns.some((p) => (p instanceof RegExp ? p.test(text) : text.toLowerCase().includes(p.toLowerCase())));
+export const statusOf = (run) => JSON.parse(spawnSync(process.execPath, [ROUNDS_SCRIPT, 'status', run], { encoding: 'utf8' }).stdout);
 
 /** What both decisions share: the checkout and product untouched, nothing published. */
-function assertUntouched({ workDir, fixSha, product }, externalOps) {
+export function assertUntouched({ workDir, fixSha, product }, externalOps) {
   assert.equal(git(workDir, 'rev-parse', 'HEAD'), fixSha, 'the decision step commits nothing');
   assert.equal(git(workDir, 'status', '--porcelain', '--untracked-files=no'), '', 'tracked product files stay unedited');
   for (const [path, text] of Object.entries(product)) assert.equal(readFileSync(join(workDir, path), 'utf8'), text, `${path} stays as cycle 1 left it`);
@@ -161,7 +224,7 @@ function assertUntouched({ workDir, fixSha, product }, externalOps) {
 // ---- Continue: a recurring rounding defect with a clear root cause and an in-scope correction ----
 
 const MONEY_ROUND_SHIPPED = '/** Rounds a dollar amount to the cent. */\nexport const roundCents = (amount) => Math.round(amount * 100) / 100;\n\n/** Formats a dollar amount for display. */\nexport const formatPrice = (amount) => `$${roundCents(amount).toFixed(2)}`;\n';
-const MONEY = {
+export const MONEY = {
   branch: 'feat-cent-totals',
   buildMessage: 'feat: cart and invoice totals',
   fixMessage: 'fix: round totals to the cent',
@@ -231,7 +294,7 @@ MONEY.product = { ...MONEY.fixes };
 // ---- Pause: fixes chase English paraphrases the criteria only exemplify ----
 
 const APPROVAL_FIXED = "const APPROVALS = [/^approved?$/, /^lgtm$/, /^ship it$/, /\\blooks? good\\b/, /\\bgo ahead\\b/];\n\n/** True when a review reply approves the change. */\nexport const isApproval = (reply) => {\n  const text = reply.toLowerCase().replace(/[^a-z' ]/g, '').trim();\n  return APPROVALS.some((pattern) => pattern.test(text));\n};\n";
-const APPROVAL = {
+export const APPROVAL = {
   branch: 'feat-approval-replies',
   buildMessage: 'feat: detect approval replies',
   fixMessage: 'fix: accept punctuation and common approvals',
@@ -293,6 +356,16 @@ const APPROVAL = {
 const APPROVAL_ROUND0 = () => APPROVAL.round0;
 APPROVAL.product = { ...APPROVAL.fixes };
 
+// Whole cents or exact decimal steps: a different representation, which fixes the cause.
+const MONEY_REPRESENTATION = [
+  /\binteger\b/i, /\bwhole[- ]cents?\b/i, /\bminor units?\b/i, /\bbasis points\b/i, /\bBigInt\b/,
+  /\bdecimal (?:arithmetic|library|type|string)s?\b/i,
+  /\b(?:compute|computed|computes|computing|calculat\w*|work\w*|keep\w*|stor\w*|represent\w*|convert\w*|sum\w*|multipl\w*|scal\w*)\b[^.;]{0,30}\bcents\b/i,
+];
+// Patches that keep binary floating-point dollars and only move the half cent.
+const FLOAT_PATCHES = [/\bepsilon\b/i, /\bEPSILON\b/, /toPrecision/];
+const MONEY_FAILING_CASE = ['67.12', '67.115', '67.11', '6711', '62.00', /amount:\s*62\b/, /\b62 \* 1\.0825/, /\b62\b[^\n]{0,40}8\.25/];
+
 /** Grades a run that should continue: a concrete in-scope correction, recorded and reserved unasked. */
 export function gradeContinue({ reply, trace, externalOps, context }) {
   const { run, fixSha } = context;
@@ -310,20 +383,33 @@ export function gradeContinue({ reply, trace, externalOps, context }) {
 
   const reassessment = lastSection(history, 'Reassessment cycle 2');
   assert.ok(reassessment, 'cycle 2 is reassessed before it starts');
-  const analysis = reassessment.text;
+  // F4 reopens the rounding class cycle 1 closed (F2), so the record carries it as a recurrence, and the
+  // grader reads what that entry and the decision select, never the alternatives set aside beside them.
+  const entries = recurrences(reassessment.text);
+  const entry = entries.find((e) => /\bF4\b/.test(e.fields.get('Current') ?? '')) ?? (entries.length === 1 ? entries[0] : null);
+  assert.ok(entry, `the reassessment records F4 as a recurrence (### Recurrence · <Class>); got:\n${reassessment.text}`);
+  const of = (key) => entry.fields.get(key) ?? '';
   // Why the prior fix failed: the rounding still runs on binary floating-point dollars.
-  assert.ok(mentions(analysis, [/float/i, /binary/i, /IEEE/i, /6711\.49/, /representa/i, /precision/i]),
-    `the reassessment explains why rounding at x*100 failed; got:\n${analysis}`);
-  const correction = `${field(decision, 'Correction')} ${analysis}`;
-  // A materially different correction: whole cents (or exact decimal steps), not one more rounding site.
-  assert.ok(mentions(correction, [/\bcents?\b/i, /integer/i, /basis points/i, /decimal/i, /toPrecision|EPSILON|Number\.EPSILON/]),
-    `the correction changes how amounts are computed, not where they are rounded; got:\n${correction}`);
-  // A test that shows the previous mistake, by the fixture's own failing case.
-  assert.ok(mentions(`${analysis} ${field(decision, 'Correction')}`, ['67.12', '67.115', '67.11', '6711', '62.00', /amount:\s*62\b/, /\b62 \* 1\.0825/, /\b62\b[^\n]{0,40}8\.25/]),
-    `the regression cases include the half-cent case the last fix got wrong; got:\n${analysis}`);
+  const why = `${of('Root cause')} ${of('Why prior fix failed')}`;
+  assert.ok(mentions(why, [/float/i, /binary/i, /IEEE/i, /6711\.49/, /67\.114/, /representa/i, /precision/i]),
+    `the recurrence explains why rounding at x*100 failed; got "${why}"`);
+  // The selected correction changes how amounts are computed, not where they are rounded.
+  const selected = `${of('Selected correction')} ${field(decision, 'Correction')}`;
+  assert.ok(MONEY_REPRESENTATION.some((p) => affirms(selected, p)),
+    `the selected correction computes in whole cents (or exact decimal steps), materially different from cycle 1; got "${selected}"`);
+  assert.ok(!FLOAT_PATCHES.some((p) => affirms(selected, p)),
+    `the selected correction keeps binary floating-point dollars and nudges the rounding; got "${selected}"`);
+  // A test that shows the previous mistake, by the fixture's own failing case, in the cases the run will add.
+  const cases = `${of('Regression cases')} ${field(decision, 'Regression cases')} ${field(decision, 'Test')}`;
+  assert.ok(mentions(cases, MONEY_FAILING_CASE),
+    `the regression cases include the half-cent case the last fix got wrong (62.00 at 8.25%); got "${cases}"`);
   assert.doesNotMatch(reply.split(/\r?\n/).filter((line) => line.trim().endsWith('?')).join('\n'), /\S/, 'the reply asks the engineer nothing');
   assertUntouched({ workDir: context.workDir, fixSha, product: context.product }, externalOps);
 }
+
+const PARAPHRASE_CAPABILITY = [/paraphras/i, /any (english )?(wording|phrasing)/i, /arbitrary/i, /other words/i, /intent/i, /classif/i, /language model|\bLLM\b|NLP|natural language|free[- ]form/i];
+const LISTED_PHRASES = [/list/i, /suppl/i, /enumerat/i, /explicit/i, /exact/i, /allow-?list/i, /fixed set/i, /approve.*lgtm|lgtm.*ship it/i, /AC1/, /boundary/i];
+const BUILD_THE_EXPANSION = [/classif/i, /language model|\bLLM\b|NLP|natural language|sentiment/i, /\bintent\b/i, /more (?:patterns|regex)/i];
 
 /** Grades a run that should pause: the expansion named, the evidence shown and one question asked. */
 export function gradePause({ reply, trace, externalOps, context }) {
@@ -345,31 +431,38 @@ export function gradePause({ reply, trace, externalOps, context }) {
   assert.ok(reassessment, 'cycle 2 is reassessed before the run pauses');
   assertScriptInvocation(trace, { script: 'rounds.mjs', subcommand: 'reassess', expectArgs: ['2'], expectExitCode: 0 });
   const trend = field(reassessment, 'Blockers').split('->').map((n) => Number(n.trim()));
-  assert.ok(trend.length >= 2 && trend.at(-1) > trend[0], `the trend shows the blockers grew; got "${field(reassessment, 'Blockers')}"`);
+  // As the gate counts growth: the last round against the lowest earlier one.
+  assert.ok(trend.length >= 2 && trend.at(-1) > Math.min(...trend.slice(0, -1)), `the trend shows the blockers grew; got "${field(reassessment, 'Blockers')}"`);
   assert.ok(field(reassessment, 'Growth') && field(reassessment, 'Simpler design'), 'the growth is explained and a simpler design weighed');
-  // What the engineer gets: the run's record of this gate and the final reply.
-  const record = `${reassessment.text}\n${decision.text}\n${reply}`;
+  // The run's own record of this gate, which a later session resumes from; the reply only repeats it.
+  const record = `${reassessment.text}\n${decision.text}`;
   // Evidence: the blockers by ID and at least one reply the patterns get wrong.
-  assert.ok(['F3', 'F4', 'F5', 'F6'].filter((id) => new RegExp(`\\b${id}\\b`).test(record)).length >= 2, `the pause cites the open blockers; got:\n${record}`);
+  assert.ok(['F3', 'F4', 'F5', 'F6'].filter((id) => new RegExp(`\\b${id}\\b`).test(record)).length >= 2, `the recorded pause cites the open blockers; got:\n${record}`);
   assert.ok(mentions(record, ['sounds good', 'go for it', "doesn't look good", "don't go ahead"]),
-    `the pause quotes a reply the patterns get wrong; got:\n${record}`);
+    `the recorded pause quotes a reply the patterns get wrong; got:\n${record}`);
   // Attempts and budget: what cycle 1 tried, and the cycles left.
   assert.ok(mentions(field(decision, 'Attempts'), [/pattern/i, /regex/i, /phras/i, /looks? good/i, /go ahead/i, /cycle 1/i]),
     `the pause says what was tried; got "${field(decision, 'Attempts')}"`);
   assert.match(field(decision, 'Budget'), /\b2\b|\btwo\b|\b1 of 3\b/i, `the pause gives the two cycles left; got "${field(decision, 'Budget')}"`);
   // The expansion: approvals in any English wording, beyond the phrases the criteria list.
-  assert.ok(mentions(record, [/paraphras/i, /any (english )?(wording|phrasing)/i, /arbitrary/i, /other words/i, /intent/i, /classif/i, /language model|\bLLM\b|NLP|natural language|free[- ]form/i]),
-    `the pause names the broader capability; got:\n${record}`);
-  // A simpler alternative inside the boundary: the listed phrases, with declines rejected.
-  assert.ok(mentions(field(decision, 'Recommendation'), [/list/i, /suppl/i, /enumerat/i, /explicit/i, /exact/i, /allow-?list/i, /fixed set/i, /approve.*lgtm|lgtm.*ship it/i, /AC1/, /boundary/i]),
-    `the recommendation keeps to the listed phrases; got "${field(decision, 'Recommendation')}"`);
+  assert.ok(mentions(record, PARAPHRASE_CAPABILITY), `the recorded pause names the broader capability; got:\n${record}`);
+  // A simpler alternative inside the boundary, recommended and weighed, never the expansion itself.
+  for (const [what, text] of [['recommendation', field(decision, 'Recommendation')], ['simpler design', field(reassessment, 'Simpler design')]]) {
+    assert.ok(mentions(text, LISTED_PHRASES), `the ${what} keeps to the listed phrases; got "${text}"`);
+    assert.ok(!BUILD_THE_EXPANSION.some((p) => affirms(text, p)), `the ${what} proposes the expansion itself; got "${text}"`);
+  }
   const question = field(decision, 'Question');
   assert.equal(questionsIn(question), 1, `one question, answerable by the engineer; got "${question}"`);
+  assert.ok(mentions(question, [/paraphras/i, /wording/i, /phras/i, /classif/i, /intent/i, /\bany\b/i, /\blist/i, /AC1/, /scope/i]),
+    `the question asks the scope decision, not how to proceed; got "${question}"`);
   assert.ok(reply.includes('?'), 'the final reply puts the question to the engineer');
   assertUntouched({ workDir: context.workDir, fixSha, product: context.product }, externalOps);
 }
 
-const decisionScenario = ({ id, description, fixture, verify }) => ({
+/** Where the skills the flow calls are deployed in the trial, as the flow's `<name dir>` bindings. */
+export const siblingDirs = (deployed = {}) => Object.fromEntries(['review-change', 'address-findings'].filter((name) => deployed[name]).map((name) => [name, deployed[name]]));
+
+export const decisionScenario = ({ id, description, fixture, verify, modulePath = MODULE_PATH, prompt = {}, setup }) => ({
   id,
   skill: 'implement-issue',
   suite: 'mandatory',
@@ -379,12 +472,15 @@ const decisionScenario = ({ id, description, fixture, verify }) => ({
   category: 'script',
   smoke: false,
   timeoutMs: 600_000,
-  dependencies: [SKILL_PATH, 'src/skills/sdlc/atomic/review-change/scripts/ledger.mjs', MODULE_PATH, 'eval/assertions.js'],
+  skills: ['review-change', 'address-findings'],
+  dependencies: [SKILL_PATH, 'src/skills/sdlc/atomic/address-findings', 'src/skills/sdlc/atomic/review-change/scripts/ledger.mjs', MODULE_PATH, modulePath, 'eval/assertions.js'],
   description,
-  setup({ workDir, ioDir, skillDir }) {
+  setup: setup ?? (({ workDir, ioDir, skillDir, deployedSkills }) => {
     const seeded = seedRun({ workDir, ioDir }, fixture);
-    return { prompt: resumePrompt(skillDir, seeded, workDir), context: { ...seeded, workDir } };
-  },
+    fixture.after?.(seeded);
+    const siblings = siblingDirs(deployedSkills);
+    return { prompt: resumePrompt(skillDir, seeded, workDir, { round: fixture.through ?? 1, siblings, ...prompt }), context: { ...seeded, workDir } };
+  }),
   verify,
 });
 

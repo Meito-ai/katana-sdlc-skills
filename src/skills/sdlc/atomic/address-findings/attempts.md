@@ -37,7 +37,11 @@ When `checks` fails on an uncommitted fix:
   in a later cycle must explain a materially different approach.
 - **Scope conflict**: if no viable correction fits approved scope (`scopeConflict` or discovered
   during a fix), make no out-of-scope edit, escalate the affected IDs, and report `scope-conflict`
-  with the conflicting rule/decision and evidence so the caller stops this run.
+  with the conflicting rule/decision and evidence so the caller stops this run. Only a proven
+  conflict with an approved rule or decision is `scope-conflict`.
+- **Expansion**: when the only viable fix needs a capability, guarantee or design the approved scope
+  does not cover, but nothing forbids it, make no edit, escalate the affected IDs and record
+  `Result: expansion` with what it needs, so the caller pauses for the Engineer instead of stopping.
 
 ## Significant decisions and formal models
 
