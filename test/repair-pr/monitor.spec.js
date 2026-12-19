@@ -673,4 +673,15 @@ describe('repair-pr monitoring helper: nothing published, and what a repair need
     assert.match(shop.next.blocker, /F1: round the cart total before tax/);
     assert.match(shop.next.blocker, /F2: merge main/);
   });
+
+  test('repair-pr/SKILL.md documents the JSON keys parsed by monitor.mjs start and observe', () => {
+    const skill = readFileSync(new URL('../../src/skills/sdlc/flows/repair-pr/SKILL.md', import.meta.url), 'utf8');
+    for (const key of [
+      'item', 'input', 'publishedAt', 'members', 'url', 'repo', 'checkout', 'base', 'branch',
+      'verified', 'evidence', 'unfinished', 'verifiedTogether', 'restsOn',
+      'verdict', 'snapshot', 'reason', 'links', 'findings',
+    ]) {
+      assert.match(skill, new RegExp(`\\b${key}\\b`), `repair-pr/SKILL.md missing monitor.mjs JSON key "${key}"`);
+    }
+  });
 });

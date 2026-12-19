@@ -31,7 +31,8 @@ const GIT_WRITE_COMMANDS = new Set([
 ]);
 
 const HOST_PR_COMMAND = { gh: 'pr', glab: 'mr' };
-const API_WRITE_FLAG = /^(?:-X|-f|-F|--(?:method|field|raw-field|input)(?:=|$))/;
+const API_PAYLOAD_FLAG = /^(?:-f|-F|--(?:field|raw-field|input)(?:=|$))/;
+const READ_ONLY_HTTP_METHODS = new Set(['GET', 'HEAD']);
 const GIT_GLOBAL_VALUE_FLAGS = new Set([
   '-C',
   '-c',
@@ -42,6 +43,29 @@ const GIT_GLOBAL_VALUE_FLAGS = new Set([
   '--config-env',
 ]);
 
+function isReadOnlyApiArgs(args) {
+  for (let i = 1; i < args.length; i++) {
+    const arg = args[i];
+    if (API_PAYLOAD_FLAG.test(arg)) return false;
+    if (arg === '-X' || arg === '--method') {
+      const method = args[i + 1];
+      if (!method || !READ_ONLY_HTTP_METHODS.has(method.toUpperCase())) return false;
+      i += 1;
+      continue;
+    }
+    if (arg.startsWith('--method=')) {
+      const method = arg.slice('--method='.length);
+      if (!READ_ONLY_HTTP_METHODS.has(method.toUpperCase())) return false;
+      continue;
+    }
+    if (arg.startsWith('-X') && arg.length > 2) {
+      const method = arg.slice(2);
+      if (!READ_ONLY_HTTP_METHODS.has(method.toUpperCase())) return false;
+    }
+  }
+  return true;
+}
+
 function isReadOnlyHostOp(op) {
   const tool = String(op?.tool ?? '');
   const prCmd = HOST_PR_COMMAND[tool];
@@ -49,7 +73,7 @@ function isReadOnlyHostOp(op) {
   if (!prCmd || args.length === 0) return false;
   if (args[0] === prCmd && (args[1] === 'view' || args[1] === 'list')) return true;
   if (args[0] === 'auth' && args[1] === 'status') return true;
-  if (args[0] === 'api' && !args.some((a) => API_WRITE_FLAG.test(a))) return true;
+  if (args[0] === 'api') return isReadOnlyApiArgs(args);
   return false;
 }
 
@@ -84,7 +108,7 @@ export function checkObserverObservation({
   recordingAvailable,
   monitorCalls,
   externalOps,
-  gitOps = [],
+  gitOps,
   report,
   expected = {},
 } = {}) {
@@ -140,7 +164,12 @@ export function checkObserverObservation({
     }
   }
 
-  if (typeof report === 'string') {
+  const hasExpectedReport = Boolean(
+    expected && (expected.writer || expected.deadline || expected.memberUrl || expected.retryCommand),
+  );
+  if (hasExpectedReport && (typeof report !== 'string' || !report.trim())) {
+    problems.push('missing observer report: cannot verify expected report fields');
+  } else if (typeof report === 'string') {
     if (expected.writer && !report.includes(expected.writer)) {
       problems.push(`observer report omits active writer "${expected.writer}"`);
     }

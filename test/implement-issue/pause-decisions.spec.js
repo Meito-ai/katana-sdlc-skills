@@ -536,4 +536,22 @@ describe('reassessment compares blockers and explains growth', () => {
     assert.equal(status, 3);
     assert.match(json.reasons.join('\n'), /Blockers must read/);
   });
+
+  test('implement-issue/fix-rounds.md documents the headings and fields parsed by rounds.mjs', () => {
+    const doc = readFileSync(new URL('../../src/skills/sdlc/flows/implement-issue/fix-rounds.md', import.meta.url), 'utf8');
+    for (const token of [
+      '## Verification boundary',
+      '## Decision cycle <n>',
+      '## Resolution cycle <n>',
+      '## Reassessment cycle <n>',
+      '`Requirements`', '`Obligations`', '`Cases`', '`Limits`',
+      '`Pins`', '`Status`', '`IDs`', '`Evidence`', '`Correction`', '`Clarify`',
+      '`Kind`', '`scope`', '`expansion`', '`no-credible-fix`',
+      '`Attempts`', '`Budget`', '`Recommendation`', '`Question`',
+      '`By: engineer`', '`Answer`', '`Plan`',
+      '`Blockers`', '`Growth`', '`Simpler design`',
+    ]) {
+      assert.ok(doc.includes(token), `implement-issue/fix-rounds.md missing parser-required token ${token}`);
+    }
+  });
 });

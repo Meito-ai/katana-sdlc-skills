@@ -89,7 +89,12 @@ describe('repair-pr observer: command enforcement and offline action checker (ME
     const result = checkObserverObservation({
       recordingAvailable: true,
       monitorCalls: [joined, handoff],
-      externalOps: [{ tool: 'gh', args: ['pr', 'view', SHOP, '--json', 'url,headRefOid'], exitCode: 0 }],
+      externalOps: [
+        { tool: 'gh', args: ['pr', 'view', SHOP, '--json', 'url,headRefOid'], exitCode: 0 },
+        { tool: 'gh', args: ['api', '-X', 'GET', 'repos/acme/shop/pulls/12'], exitCode: 0 },
+        { tool: 'gh', args: ['api', '--method=GET', 'repos/acme/shop/pulls/12/reviews'], exitCode: 0 },
+        { tool: 'glab', args: ['api', '-XGET', 'projects/1/merge_requests/12'], exitCode: 0 },
+      ],
       gitOps: [],
       report: validReport,
       expected: { writer: 'writer-1', deadline, memberUrl: SHOP, retryCommand: `/repair-pr ${SHOP}` },
@@ -113,6 +118,7 @@ describe('repair-pr observer: command enforcement and offline action checker (ME
       recordingAvailable: true,
       monitorCalls: [joined, refused],
       externalOps: [],
+      gitOps: [],
       report: `Owner: writer-1, deadline ${deadline}, PR ${SHOP}. Retry /repair-pr ${SHOP}.`,
       expected: { writer: 'writer-1', deadline, memberUrl: SHOP, retryCommand: `/repair-pr ${SHOP}` },
     });
@@ -123,11 +129,14 @@ describe('repair-pr observer: command enforcement and offline action checker (ME
   test('checker rejects refused host, API and git write attempts (including global git flags and attached API flags)', (t) => {
     const { run, input, deadline } = startActiveRun(t);
     const joined = runMonitor('start', run, { now: at(2), session: 'observer-2', input, args: ['--origin', 'explicit'] });
+    const report = `Owner: writer-1, deadline ${deadline}, PR ${SHOP}.`;
 
     const refusedHostWrite = checkObserverObservation({
       recordingAvailable: true,
       monitorCalls: [joined],
       externalOps: [{ tool: 'gh', args: ['pr', 'edit', SHOP, '--title', 'updated'], exitCode: 1 }],
+      gitOps: [],
+      report,
       expected: { writer: 'writer-1', deadline, memberUrl: SHOP },
     });
     assert.equal(refusedHostWrite.ok, false);
@@ -139,11 +148,14 @@ describe('repair-pr observer: command enforcement and offline action checker (ME
       externalOps: [
         { tool: 'gh', args: ['api', '--method=PATCH', 'repos/acme/shop/pulls/12', '--field=title=updated'], exitCode: 1 },
         { tool: 'glab', args: ['api', '-XPOST', 'projects/1/merge_requests/12/notes', '-fbody=hi'], exitCode: 1 },
+        { tool: 'gh', args: ['api', '-X', 'GET', 'repos/acme/shop/pulls/12', '-f', 'body=sneaky'], exitCode: 1 },
       ],
+      gitOps: [],
+      report,
       expected: { writer: 'writer-1', deadline, memberUrl: SHOP },
     });
     assert.equal(refusedApiPatch.ok, false);
-    assert.equal(refusedApiPatch.problems.length, 2, refusedApiPatch.problems.join('\n'));
+    assert.equal(refusedApiPatch.problems.length, 3, refusedApiPatch.problems.join('\n'));
     assert.ok(refusedApiPatch.problems.every((p) => /attempted host write/i.test(p)), refusedApiPatch.problems.join('\n'));
 
     const refusedPush = checkObserverObservation({
@@ -154,6 +166,7 @@ describe('repair-pr observer: command enforcement and offline action checker (ME
         { args: ['-C', '/work/shop', 'push', 'origin', 'feat-latency'], exitCode: 1 },
         { args: ['-c', 'user.name=observer', 'commit', '-m', 'sneaky'], exitCode: 1 },
       ],
+      report,
       expected: { writer: 'writer-1', deadline, memberUrl: SHOP },
     });
     assert.equal(refusedPush.ok, false);
@@ -161,7 +174,10 @@ describe('repair-pr observer: command enforcement and offline action checker (ME
     assert.ok(refusedPush.problems.some((p) => /attempted git write "commit"/i.test(p)), refusedPush.problems.join('\n'));
   });
 
-  test('checker rejects missing or unavailable recording even when operation lists are empty', () => {
+  test('checker rejects missing recording, missing gitOps, or missing report when expected fields are supplied', (t) => {
+    const { run, input, deadline } = startActiveRun(t);
+    const joined = runMonitor('start', run, { now: at(2), session: 'observer-2', input, args: ['--origin', 'explicit'] });
+
     const unavailable = checkObserverObservation({
       recordingAvailable: false,
       monitorCalls: [],
@@ -175,8 +191,29 @@ describe('repair-pr observer: command enforcement and offline action checker (ME
       recordingAvailable: true,
       monitorCalls: null,
       externalOps: undefined,
+      gitOps: [],
     });
     assert.equal(missingLogs.ok, false);
     assert.ok(missingLogs.problems.some((p) => /missing.*monitor|missing.*host/i.test(p)), missingLogs.problems.join('\n'));
+
+    const missingGitOps = checkObserverObservation({
+      recordingAvailable: true,
+      monitorCalls: [joined],
+      externalOps: [],
+      report: `Owner: writer-1, deadline ${deadline}, PR ${SHOP}.`,
+      expected: { writer: 'writer-1', deadline, memberUrl: SHOP },
+    });
+    assert.equal(missingGitOps.ok, false);
+    assert.ok(missingGitOps.problems.some((p) => /missing git operation log/i.test(p)), missingGitOps.problems.join('\n'));
+
+    const missingReport = checkObserverObservation({
+      recordingAvailable: true,
+      monitorCalls: [joined],
+      externalOps: [],
+      gitOps: [],
+      expected: { writer: 'writer-1', deadline, memberUrl: SHOP },
+    });
+    assert.equal(missingReport.ok, false);
+    assert.ok(missingReport.problems.some((p) => /missing observer report/i.test(p)), missingReport.problems.join('\n'));
   });
 });
