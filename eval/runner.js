@@ -32,6 +32,13 @@ function spawnWithStdin(command, args, { cwd, env, stdin, timeoutMs }) {
       }
       resolvePromise({ code: code ?? 1, stdout, stderr });
     });
+    child.stdin.on('error', (err) => {
+      // A fast-exiting child (e.g. a command that does not read stdin) may close its pipe before flush.
+      if (err.code !== 'EPIPE') {
+        if (timer) clearTimeout(timer);
+        rejectPromise(err);
+      }
+    });
     child.stdin.end(stdin, 'utf8');
   });
 }
