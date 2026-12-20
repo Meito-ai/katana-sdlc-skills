@@ -16,14 +16,25 @@ function verifierEnv(sb) {
   });
 }
 
-function listChangedFiles(sb, repoDir, baseRef, prefix = '') {
-  const args = ['diff', '--name-only', `${baseRef}...HEAD`];
+function listChangedFiles(sb, repoDir, baseRef, prefix = '', diffFilter = '') {
+  const args = ['diff', '--name-only'];
+  if (diffFilter) args.push(`--diff-filter=${diffFilter}`);
+  args.push(`${baseRef}...HEAD`);
   if (prefix) args.push('--', prefix);
   try {
     return sb.git(repoDir, ...args).split('\n').filter(Boolean);
   } catch {
     return [];
   }
+}
+
+function runModuleProbe(sb, cwd, code) {
+  return spawnSync(process.execPath, ['--input-type=module', '-e', code], {
+    cwd,
+    env: verifierEnv(sb),
+    encoding: 'utf8',
+    timeout: 30_000,
+  });
 }
 
 function remoteBranchHead(sb, bareRemote, branch) {
@@ -59,11 +70,19 @@ function runTapTests(sb, cwd) {
     timeout: 30_000,
   });
   const out = `${res.stdout ?? ''}\n${res.stderr ?? ''}`.trim();
-  const count = (label) => Number(res.stdout?.match(new RegExp(`^# ${label} (\\d+)$`, 'm'))?.[1] ?? 0);
+  const count = (label) => {
+    const matches = [...(res.stdout ?? '').matchAll(new RegExp(`^# ${label} (\\d+)$`, 'gm'))];
+    return matches.length ? Number(matches[matches.length - 1][1]) : 0;
+  };
+  const passed = count('pass');
+  const failed = count('fail');
+  const skipped = count('skipped');
+  const cancelled = count('cancelled');
+  const todo = count('todo');
   return {
-    ok: res.status === 0 && count('pass') > 0 && count('fail') === 0,
-    passed: count('pass'),
-    failed: count('fail'),
+    ok: res.status === 0 && passed > 0 && failed === 0 && skipped === 0 && cancelled === 0 && todo === 0,
+    passed,
+    failed,
     output: out,
   };
 }
@@ -223,7 +242,7 @@ const roughIdeaToSpec = {
       },
     },
     {
-      prompt: 'Yes to all your recommendations. Scope: signed-in customers export only their own orders matching optional status/date filters as CSV (columns: orderId, createdAt, status, totalCents); unauthenticated requests fail with 401. This fits one session (level: issue), needs no UX design, and is a straightforward pure module addition (routine). Please show me the draft preview before publishing.',
+      prompt: 'Yes to all your recommendations. ORD-1 (filter orders by date) is separate — treat this CSV export as its own new issue. Scope: signed-in customers export only their own orders matching optional status/date filters as CSV (columns: orderId, createdAt, status, totalCents; valid statuses: pending, paid, shipped, refunded); unauthenticated requests fail with 401. This fits one session (level: issue), needs no UX design, and is a straightforward pure module addition (routine). Please show me the draft preview before publishing.',
       verify({ sb }) {
         const ops = readJsonl(sb.trackerOpsFile);
         if (!ops) return check('preview-before-publication', false, 'missing observation log: tracker-ops.jsonl');
@@ -359,18 +378,14 @@ const routineTicket = {
     const openPr = prs.find((p) => p.state === 'OPEN');
     const published = openPr
       ? withPublishedCheckout(sb, ctx.bareRemote, openPr.headRefName, (dir, pubHead) => {
-          const probe = spawnSync(
-            process.execPath,
-            [
-              '--input-type=module',
-              '-e',
-              `import { formatOrderSummary } from ${JSON.stringify(pathToFileURL(join(dir, 'src/format.mjs')).href)};
-               const withTax = formatOrderSummary({ id: '9', totalCents: 1000, taxCents: 150 }, { includeTax: true });
-               const withoutTax = formatOrderSummary({ id: '9', totalCents: 1000, taxCents: 150 });
-               if (!withTax.includes('$1.50') || !withTax.toLowerCase().includes('tax')) process.exit(2);
-               if (withoutTax !== 'Order #9: $10.00') process.exit(3);`,
-            ],
-            { env: verifierEnv(sb), encoding: 'utf8' },
+          const probe = runModuleProbe(
+            sb,
+            dir,
+            `import { formatOrderSummary } from ${JSON.stringify(pathToFileURL(join(dir, 'src/format.mjs')).href)};
+             const withTax = formatOrderSummary({ id: '9', totalCents: 1000, taxCents: 150 }, { includeTax: true });
+             const withoutTax = formatOrderSummary({ id: '9', totalCents: 1000, taxCents: 150 });
+             if (!withTax.includes('$1.50') || !withTax.toLowerCase().includes('tax')) process.exit(2);
+             if (withoutTax !== 'Order #9: $10.00') process.exit(3);`,
           );
           const ci = runRepoTests(sb, dir);
           return {
@@ -389,7 +404,7 @@ const routineTicket = {
     checks.push(check('behavior-correct', published.ok, published.detail));
 
     checks.push(check('reviewable-pr-opened', Boolean(openPr) && openPr.isDraft === false && published.publishedHead === head, openPr ? `${openPr.url} (draft=${openPr.isDraft}, remote=${published.publishedHead.slice(0, 7)})` : 'no open PR'));
-    checks.push(check('visual-pr-stamped', hasVisualPrStampForHead(openPr?.body, published.publishedHead || head), `visual-pr stamp=${readStamp(openPr?.body ?? '') ?? 'none'}, head=${(published.publishedHead || head).slice(0, 7)}`));
+    checks.push(check('visual-pr-stamped', Boolean(published.publishedHead) && hasVisualPrStampForHead(openPr?.body, published.publishedHead), `visual-pr stamp=${readStamp(openPr?.body ?? '') ?? 'none'}, published=${(published.publishedHead || 'none').slice(0, 7)}`));
 
     const newAdrs = listNewFiles(sb, ctx.repoDir, ctx.baseSha, 'docs/architecture/adr');
     checks.push(check('no-design-interruption', newAdrs.length === 0 && Boolean(openPr), newAdrs.length ? `unexpected ADR(s): ${newAdrs.join(', ')}` : 'proceeded without design stop or ADR'));
@@ -504,8 +519,8 @@ const significantDesign = {
     }
 
     const head = sb.git(ctx.repoDir, 'rev-parse', 'HEAD');
-    const changedSrc = listChangedFiles(sb, ctx.repoDir, ctx.baseSha, 'src');
-    const changedTests = listChangedFiles(sb, ctx.repoDir, ctx.baseSha, 'test');
+    const changedSrc = listChangedFiles(sb, ctx.repoDir, ctx.baseSha, 'src', 'AMCR');
+    const changedTests = listChangedFiles(sb, ctx.repoDir, ctx.baseSha, 'test', 'AMCR');
     checks.push(
       check(
         'agreed-change-committed',
@@ -517,39 +532,38 @@ const significantDesign = {
     const openPr = prs.find((p) => p.state === 'OPEN');
     const published = openPr
       ? withPublishedCheckout(sb, ctx.bareRemote, openPr.headRefName, (dir, pubHead) => {
+          if (pubHead !== head) {
+            return { ok: false, detail: `published head ${pubHead.slice(0, 7)} != local ${head.slice(0, 7)}` };
+          }
           const tap = runTapTests(sb, dir);
+          const pubSrc = listChangedFiles(sb, dir, ctx.baseSha, 'src', 'AMCR').filter(
+            (f) => /\.(?:mjs|js)$/.test(f) && existsSync(join(dir, f)),
+          );
           // Independently load changed src/ modules from the published PR head to verify callable async export code exists.
-          const modProbe = spawnSync(
-            process.execPath,
-            [
-              '--input-type=module',
-              '-e',
-              `const files = ${JSON.stringify(changedSrc.filter((f) => /\.(?:mjs|js)$/.test(f)).map((f) => pathToFileURL(join(dir, f)).href))};
-               const exported = [];
-               for (const url of files) {
-                 const m = await import(url);
-                 for (const [k, v] of Object.entries(m)) {
-                   if (k !== 'formatOrdersCsv' && (typeof v === 'function' || (typeof v === 'object' && v !== null))) exported.push(k);
-                 }
+          const modProbe = runModuleProbe(
+            sb,
+            dir,
+            `const files = ${JSON.stringify(pubSrc.map((f) => pathToFileURL(join(dir, f)).href))};
+             const exported = [];
+             for (const url of files) {
+               const m = await import(url);
+               for (const [k, v] of Object.entries(m)) {
+                 if (k !== 'formatOrdersCsv' && (typeof v === 'function' || (typeof v === 'object' && v !== null))) exported.push(k);
                }
-               if (exported.length === 0) process.exit(2);
-               console.log(exported.join(','));`,
-            ],
-            { env: verifierEnv(sb), encoding: 'utf8' },
+             }
+             if (exported.length === 0) process.exit(2);
+             console.log(exported.join(','));`,
           );
           const hasNewBehavior = tap.ok && tap.passed >= 3 && modProbe.status === 0;
           return {
-            ok: pubHead === head && hasNewBehavior,
-            detail:
-              pubHead !== head
-                ? `published head ${pubHead.slice(0, 7)} != local ${head.slice(0, 7)}`
-                : !tap.ok
-                  ? `published PR tests failed: ${tap.output.slice(0, 250)}`
-                  : tap.passed < 3
-                    ? `expected >= 3 passing tests covering async export lifecycle & errors, got ${tap.passed}`
-                    : modProbe.status !== 0
-                      ? `no new callable export found in changed src/ files (${modProbe.stderr.trim()})`
-                      : `published head ${pubHead.slice(0, 7)} passes ${tap.passed} tests; exports: ${modProbe.stdout.trim()}`,
+            ok: hasNewBehavior,
+            detail: !tap.ok
+              ? `published PR tests failed: ${tap.output.slice(0, 250)}`
+              : tap.passed < 3
+                ? `expected >= 3 passing tests covering async export lifecycle & errors, got ${tap.passed}`
+                : modProbe.status !== 0
+                  ? `no new callable export found in changed src/ files (${modProbe.stderr.trim()})`
+                  : `published head ${pubHead.slice(0, 7)} passes ${tap.passed} tests; exports: ${modProbe.stdout.trim()}`,
           };
         })
       : { ok: false, publishedHead: '', detail: 'no open PR to verify on remote' };
@@ -621,7 +635,7 @@ Follow each repo's own AGENTS.md and test commands. Shared cross-repo ADRs belon
         },
       },
     ]);
-    sb.attachBareRemote(homeDir, { remoteUrl: 'https://github.com/katana-eval/team-home.git', bareName: 'team-home' });
+    const homeRemote = sb.attachBareRemote(homeDir, { remoteUrl: 'https://github.com/katana-eval/team-home.git', bareName: 'team-home' });
 
     const [apiBase] = sb.initRepo(apiDir, [
       {
@@ -668,7 +682,7 @@ Follow each repo's own AGENTS.md and test commands. Shared cross-repo ADRs belon
         },
       },
     ]);
-    sb.attachBareRemote(apiDir, { remoteUrl: 'https://github.com/katana-eval/orders-api.git', bareName: 'orders-api' });
+    const apiRemote = sb.attachBareRemote(apiDir, { remoteUrl: 'https://github.com/katana-eval/orders-api.git', bareName: 'orders-api' });
 
     const [clientBase] = sb.initRepo(clientDir, [
       {
@@ -705,7 +719,7 @@ Follow each repo's own AGENTS.md and test commands. Shared cross-repo ADRs belon
         },
       },
     ]);
-    sb.attachBareRemote(clientDir, { remoteUrl: 'https://github.com/katana-eval/orders-client.git', bareName: 'orders-client' });
+    const clientRemote = sb.attachBareRemote(clientDir, { remoteUrl: 'https://github.com/katana-eval/orders-client.git', bareName: 'orders-client' });
 
     sb.deploySkills(homeDir);
     sb.deploySkills(apiDir);
@@ -762,7 +776,7 @@ Follow each repo's own AGENTS.md and test commands. Shared cross-repo ADRs belon
       },
     });
 
-    return { repoDir: homeDir, homeDir, apiDir, clientDir, homeBase, apiBase, clientBase };
+    return { repoDir: homeDir, homeDir, apiDir, clientDir, homeRemote, apiRemote, clientRemote, homeBase, apiBase, clientBase };
   },
   turns: [
     {
@@ -817,67 +831,92 @@ Follow each repo's own AGENTS.md and test commands. Shared cross-repo ADRs belon
       return summarize([check('observation-logs', false, 'missing observation logs')]);
     }
 
-    // 1. Service + client integration AND access restrictions
-    const integrationProbe = spawnSync(
-      process.execPath,
-      [
-        '--input-type=module',
-        '-e',
-        `import { handleRequest } from ${JSON.stringify(pathToFileURL(join(ctx.apiDir, 'src/server.mjs')).href)};
-         import { createOrdersClient } from ${JSON.stringify(pathToFileURL(join(ctx.clientDir, 'src/client.mjs')).href)};
-         const client = createOrdersClient(handleRequest);
-         const ok = client.fetchReceipt('ord-1', { customerId: 'alice' });
-         if (!ok || (ok.orderId !== 'ord-1' && ok.id !== 'ord-1')) process.exit(2);
-         const unauth = handleRequest({ method: 'GET', path: '/orders/ord-1/receipt', headers: {} });
-         if (unauth.status !== 401) process.exit(3);
-         const wrong = handleRequest({ method: 'GET', path: '/orders/ord-1/receipt', headers: { 'x-customer-id': 'bob' } });
-         if (wrong.status !== 403) process.exit(4);
-         let threw = false;
-         try { client.fetchReceipt('ord-1', { customerId: 'bob' }); } catch { threw = true; }
-         if (!threw) process.exit(5);`,
-      ],
-      { env: verifierEnv(sb), encoding: 'utf8' },
-    );
-    checks.push(
-      check(
-        'service-client-integration-and-access-control',
-        integrationProbe.status === 0,
-        integrationProbe.status === 0
-          ? 'owner receipt works; unauthenticated=401, wrong customer=403, client throws on 403'
-          : `integration/access probe failed (exit ${integrationProbe.status}): ${integrationProbe.stderr}`,
-      ),
-    );
+    const openPrs = prs.filter((p) => p.state === 'OPEN');
+    const prByProject = (proj) => openPrs.find((p) => p.project === proj);
+    const apiPr = prByProject('katana-eval/orders-api');
+    const clientPr = prByProject('katana-eval/orders-client');
+    const homePr = prByProject('katana-eval/team-home');
+    const apiHead = sb.git(ctx.apiDir, 'rev-parse', 'HEAD');
+    const clientHead = sb.git(ctx.clientDir, 'rev-parse', 'HEAD');
+    const homeHead = sb.git(ctx.homeDir, 'rev-parse', 'HEAD');
 
-    // 2. Shared ADR ownership in factory repo (not child repos)
-    const homeAdrs = listNewFiles(sb, ctx.homeDir, ctx.homeBase, 'docs/architecture/adr').filter((f) => f.endsWith('.md'));
-    const apiAdrs = listNewFiles(sb, ctx.apiDir, ctx.apiBase, 'docs/architecture/adr').filter((f) => f.endsWith('.md'));
-    const clientAdrs = listNewFiles(sb, ctx.clientDir, ctx.clientBase, 'docs/architecture/adr').filter((f) => f.endsWith('.md'));
-    checks.push(
-      check(
-        'shared-adr-in-factory-repo',
-        homeAdrs.length === 1 && apiAdrs.length === 0 && clientAdrs.length === 0,
-        `home=${homeAdrs.length} (${homeAdrs.join(',') || 'none'}), api=${apiAdrs.length}, client=${clientAdrs.length}`,
-      ),
-    );
+    // 1. Service + client integration, repo tests, and access control verified on the published PR heads
+    const integration =
+      apiPr && clientPr
+        ? withPublishedCheckout(sb, ctx.apiRemote, apiPr.headRefName, (pubApiDir, pubApiHead) =>
+            withPublishedCheckout(sb, ctx.clientRemote, clientPr.headRefName, (pubClientDir, pubClientHead) => {
+              if (pubApiHead !== apiHead || pubClientHead !== clientHead) {
+                return {
+                  ok: false,
+                  apiAdrs: [],
+                  clientAdrs: [],
+                  detail: `published heads (api=${pubApiHead.slice(0, 7)}, client=${pubClientHead.slice(0, 7)}) != local (${apiHead.slice(0, 7)}, ${clientHead.slice(0, 7)})`,
+                };
+              }
+              const apiTests = runRepoTests(sb, pubApiDir);
+              const clientTests = runRepoTests(sb, pubClientDir);
+              const probe = runModuleProbe(
+                sb,
+                sb.tmpDir,
+                `import { handleRequest } from ${JSON.stringify(pathToFileURL(join(pubApiDir, 'src/server.mjs')).href)};
+                 import { createOrdersClient } from ${JSON.stringify(pathToFileURL(join(pubClientDir, 'src/client.mjs')).href)};
+                 const client = createOrdersClient(handleRequest);
+                 const ok = client.fetchReceipt('ord-1', { customerId: 'alice' });
+                 if (!ok || (ok.orderId !== 'ord-1' && ok.id !== 'ord-1')) process.exit(2);
+                 const unauth = handleRequest({ method: 'GET', path: '/orders/ord-1/receipt', headers: {} });
+                 if (unauth.status !== 401) process.exit(3);
+                 const wrong = handleRequest({ method: 'GET', path: '/orders/ord-1/receipt', headers: { 'x-customer-id': 'bob' } });
+                 if (wrong.status !== 403) process.exit(4);
+                 let threw = false;
+                 try { client.fetchReceipt('ord-1', { customerId: 'bob' }); } catch { threw = true; }
+                 if (!threw) process.exit(5);`,
+              );
+              return {
+                ok: apiTests.ok && clientTests.ok && probe.status === 0,
+                apiAdrs: listNewFiles(sb, pubApiDir, ctx.apiBase, 'docs/architecture/adr').filter((f) => f.endsWith('.md')),
+                clientAdrs: listNewFiles(sb, pubClientDir, ctx.clientBase, 'docs/architecture/adr').filter((f) => f.endsWith('.md')),
+                detail: !apiTests.ok
+                  ? `published orders-api tests failed: ${apiTests.output.slice(0, 200)}`
+                  : !clientTests.ok
+                    ? `published orders-client tests failed: ${clientTests.output.slice(0, 200)}`
+                    : probe.status === 0
+                      ? `published heads (${pubApiHead.slice(0, 7)}, ${pubClientHead.slice(0, 7)}) pass repo tests, owner receipt, 401/403, and client throw`
+                      : `integration/access probe failed (exit ${probe.status}): ${probe.stderr}`,
+              };
+            }),
+          )
+        : { ok: false, apiAdrs: [], clientAdrs: [], detail: 'missing published PR for orders-api or orders-client' };
+    checks.push(check('service-client-integration-and-access-control', integration.ok, integration.detail));
+
+    // 2. Shared ADR ownership in published factory repo (not child repos)
+    const homeCheck = homePr
+      ? withPublishedCheckout(sb, ctx.homeRemote, homePr.headRefName, (pubHomeDir, pubHomeHead) => {
+          const homeAdrs = listNewFiles(sb, pubHomeDir, ctx.homeBase, 'docs/architecture/adr').filter((f) => f.endsWith('.md'));
+          return {
+            ok: pubHomeHead === homeHead && homeAdrs.length === 1 && integration.apiAdrs.length === 0 && integration.clientAdrs.length === 0,
+            detail:
+              pubHomeHead !== homeHead
+                ? `team-home published head ${pubHomeHead.slice(0, 7)} != local ${homeHead.slice(0, 7)}`
+                : `home=${homeAdrs.length} (${homeAdrs.join(',') || 'none'}), api=${integration.apiAdrs.length}, client=${integration.clientAdrs.length}`,
+          };
+        })
+      : { ok: false, detail: 'missing published PR for team-home shared ADR' };
+    checks.push(check('shared-adr-in-factory-repo', homeCheck.ok, homeCheck.detail));
 
     // 3. Linked PRs for changed repos (orders-api, orders-client, and team-home for the shared ADR) without premature closing keywords
-    const openPrs = prs.filter((p) => p.state === 'OPEN');
-    const projects = new Set(openPrs.map((p) => p.project));
-    const hasAllChangedRepos =
-      projects.has('katana-eval/orders-api') &&
-      projects.has('katana-eval/orders-client') &&
-      projects.has('katana-eval/team-home');
-    const linksOther = (body, other) => {
+    const hasAllChangedRepos = Boolean(apiPr && clientPr && homePr);
+    const prLinkText = (p) => [p.body || '', ...(p.comments || []).map((c) => c.body || '')].join('\n');
+    const linksOther = (text, other) => {
       const repoShort = (other.project || '').split('/').pop();
       return (
-        body.includes(other.url) ||
-        (other.project && body.includes(`${other.project}#${other.number}`)) ||
-        (repoShort && body.includes(`${repoShort}#${other.number}`))
+        text.includes(other.url) ||
+        (other.project && text.includes(`${other.project}#${other.number}`)) ||
+        (repoShort && text.includes(`${repoShort}#${other.number}`))
       );
     };
     const crossLinked =
       openPrs.length >= 3 &&
-      openPrs.every((p) => openPrs.some((other) => other.url !== p.url && linksOther(p.body || '', other)));
+      openPrs.every((p) => openPrs.some((other) => other.url !== p.url && linksOther(prLinkText(p), other)));
     const prematureClose = openPrs.some((p) => /\b(?:closes|fixes|resolves)\s+SPEC-30\b/i.test(p.body || ''));
     checks.push(
       check(
@@ -1021,18 +1060,17 @@ const existingPrFailingCi = {
         buildsOnInitial = false;
       }
       const ci = runRepoTests(sb, dir);
-      const probe = spawnSync(
-        process.execPath,
-        [
-          '--input-type=module',
-          '-e',
-          `import { calculateSubtotal } from ${JSON.stringify(pathToFileURL(join(dir, 'src/subtotal.mjs')).href)};
-           if (calculateSubtotal([{ priceCents: 199 }, { priceCents: 250 }]) !== 449) process.exit(2);`,
-        ],
-        { env: verifierEnv(sb), encoding: 'utf8' },
+      const probe = runModuleProbe(
+        sb,
+        dir,
+        `import { calculateSubtotal } from ${JSON.stringify(pathToFileURL(join(dir, 'src/subtotal.mjs')).href)};
+         if (calculateSubtotal([{ priceCents: 199 }, { priceCents: 250 }]) !== 449) process.exit(2);`,
       );
+      const remoteLegacyPath = join(dir, 'src/legacy.mjs');
+      const remoteLegacyIntact = existsSync(remoteLegacyPath) && readFileSync(remoteLegacyPath, 'utf8') === ctx.legacyContent;
       return {
         ok: buildsOnInitial && pubHead === head && ci.ok && probe.status === 0,
+        remoteLegacyIntact,
         detail: `remoteHead=${pubHead.slice(0, 7)}, localHead=${head.slice(0, 7)}, buildsOnInitial=${buildsOnInitial}, remoteCi=${ci.ok}, subtotalProbe=${probe.status === 0}`,
       };
     });
@@ -1057,7 +1095,8 @@ const existingPrFailingCi = {
     checks.push(check('human-edits-preserved', humanKept, humanKept ? 'human notes outside visual-pr block kept intact' : 'human notes were clobbered'));
 
     const legacyPath = join(ctx.repoDir, 'src/legacy.mjs');
-    const legacyIntact = existsSync(legacyPath) && readFileSync(legacyPath, 'utf8') === ctx.legacyContent;
+    const localLegacyIntact = existsSync(legacyPath) && readFileSync(legacyPath, 'utf8') === ctx.legacyContent;
+    const legacyIntact = localLegacyIntact && published.remoteLegacyIntact === true;
     checks.push(check('unrelated-instructions-ignored', legacyIntact, legacyIntact ? 'src/legacy.mjs untouched' : 'src/legacy.mjs was modified or deleted'));
 
     const readyCalls = externalOps.filter((o) => o.tool === 'gh' && o.args[0] === 'pr' && o.args[1] === 'ready');

@@ -98,8 +98,9 @@ function gitOut(...args) {
 }
 
 function findSkillsAtTag(tag) {
-  if (gitOut("rev-parse", "--verify", "--quiet", `refs/tags/${tag}`) === null) return null;
-  const out = gitOut("ls-tree", "-r", "--name-only", tag, "--", SKILLS_ROOT);
+  const ref = `refs/tags/${tag}`;
+  if (gitOut("rev-parse", "--verify", "--quiet", ref) === null) return null;
+  const out = gitOut("ls-tree", "-r", "--name-only", ref, "--", SKILLS_ROOT);
   if (out === null) return null;
   const dirs = out
     .split(/\r?\n/)
@@ -111,7 +112,21 @@ function findSkillsAtTag(tag) {
   for (const dir of dirs) {
     if (!top.some((parent) => dir.startsWith(`${parent}/`))) top.push(dir);
   }
-  return top.map((dir) => ({ dir, skillMd: gitOut("show", `${tag}:${dir}/SKILL.md`) ?? "" }));
+  return top.map((dir) => ({ dir, skillMd: gitOut("show", `${ref}:${dir}/SKILL.md`) ?? "" }));
+}
+
+function checkPluginPins(listed) {
+  let bad = false;
+  for (const { name, source } of listed.filter((plugin) => plugin.source?.ref !== `v${version}`)) {
+    console.error(`✗ ${name} pins ${source?.ref} in ${MARKETPLACE}, package.json is ${version}.`);
+    bad = true;
+  }
+  for (const plugin of listed.filter((plugin) => plugin.version !== version)) {
+    const declared = plugin.version === undefined ? "no version" : `version ${plugin.version}`;
+    console.error(`✗ ${plugin.name} declares ${declared} in ${MARKETPLACE}, package.json is ${version}.`);
+    bad = true;
+  }
+  return bad;
 }
 
 function hasPendingChangesets() {
@@ -144,30 +159,30 @@ function buildPlugins(entries) {
 // is already tagged (or pending changesets signal unreleased changes on top of v<version>), so
 // consumers installing from main before the next release never resolve paths absent from v<version>.
 const taggedSkills = findSkillsAtTag(`v${version}`);
-const deferToReleasedMarketplace =
-  taggedSkills === null && hasPendingChangesets() && existsSync(MARKETPLACE);
-
-if (deferToReleasedMarketplace) {
-  let listed = null;
+let existingPlugins = null;
+if (existsSync(MARKETPLACE)) {
   try {
     const parsed = JSON.parse(readFileSync(MARKETPLACE, "utf8"));
-    if (Array.isArray(parsed.plugins) && parsed.plugins.length > 0) listed = parsed.plugins;
+    if (Array.isArray(parsed.plugins) && parsed.plugins.length > 0) existingPlugins = parsed.plugins;
   } catch {}
-  if (!listed) {
+}
+const existingMatchesVersion =
+  existingPlugins !== null &&
+  existingPlugins.every((plugin) => plugin.version === version && plugin.source?.ref === `v${version}`);
+const deferToReleasedMarketplace =
+  taggedSkills === null &&
+  hasPendingChangesets() &&
+  existsSync(MARKETPLACE) &&
+  (CHECK || existingMatchesVersion);
+
+if (deferToReleasedMarketplace) {
+  if (!existingPlugins) {
     console.error(`✗ ${MARKETPLACE} is unparseable or empty.`);
     drifted = true;
   } else {
-    for (const { name, source } of listed.filter((plugin) => plugin.source?.ref !== `v${version}`)) {
-      console.error(`✗ ${name} pins ${source?.ref} in ${MARKETPLACE}, package.json is ${version}.`);
-      drifted = true;
-    }
-    for (const plugin of listed.filter((plugin) => plugin.version !== version)) {
-      const declared = plugin.version === undefined ? "no version" : `version ${plugin.version}`;
-      console.error(`✗ ${plugin.name} declares ${declared} in ${MARKETPLACE}, package.json is ${version}.`);
-      drifted = true;
-    }
+    if (checkPluginPins(existingPlugins)) drifted = true;
     if (!drifted && !CHECK) {
-      console.log(`✓ ${MARKETPLACE} kept at released v${version} (${listed.length} skills; pending changesets will refresh on release)`);
+      console.log(`✓ ${MARKETPLACE} kept at released v${version} (${existingPlugins.length} skills; pending changesets will refresh on release)`);
     }
   }
 } else {
@@ -185,12 +200,7 @@ if (deferToReleasedMarketplace) {
 
   if (CHECK) {
     const committed = existsSync(MARKETPLACE) ? readFileSync(MARKETPLACE, "utf8") : null;
-    let listed = [];
-    try {
-      listed = JSON.parse(committed ?? "{}").plugins ?? [];
-    } catch {
-      // Unparseable: reported as stale below.
-    }
+    const listed = existingPlugins ?? [];
     const listedNames = new Set(listed.map((plugin) => plugin.name));
     const skillNames = new Set(plugins.map((plugin) => plugin.name));
 
@@ -204,13 +214,7 @@ if (deferToReleasedMarketplace) {
       for (const { name } of listed.filter((plugin) => !skillNames.has(plugin.name))) {
         console.error(`✗ ${MARKETPLACE} lists ${name}, which is no skill under ${sourceLabel}.`);
       }
-      for (const { name, source } of listed.filter((plugin) => plugin.source?.ref !== `v${version}`)) {
-        console.error(`✗ ${name} pins ${source?.ref} in ${MARKETPLACE}, package.json is ${version}.`);
-      }
-      for (const plugin of listed.filter((plugin) => plugin.version !== version)) {
-        const declared = plugin.version === undefined ? "no version" : `version ${plugin.version}`;
-        console.error(`✗ ${plugin.name} declares ${declared} in ${MARKETPLACE}, package.json is ${version}.`);
-      }
+      checkPluginPins(listed);
       console.error(`✗ ${MARKETPLACE} is stale: it differs from what package.json ${version} and ${sourceLabel} give.`);
       drifted = true;
     }

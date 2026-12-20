@@ -177,6 +177,23 @@ describe('open-pr stateless guard', () => {
     assert.equal(res4.status, 1);
     assert.match(res4.err, /^refresh withheld: push destination ext::sh -c echo is not a repository of /);
     assert.deepEqual(res4.calls, []);
+
+    // SCP-shaped remote helper smuggling must be rejected before ls-remote or host calls.
+    const extScp = checkout();
+    git(extScp.work, 'remote', 'set-url', '--push', '--add', 'origin', 'ext::sh -c echo @github.com:acme/shop.git');
+    const res5 = guard(extScp, { args: ['--pr', GH_URL, '--expected-head', extScp.head] });
+    assert.equal(res5.status, 1);
+    assert.match(res5.err, /^refresh withheld: push destination ext::sh -c echo @github\.com:acme\/shop\.git is not a repository of /);
+    assert.deepEqual(res5.calls, []);
+
+    // Relative local push URL resolves against --checkout, and fork tracking upstream with pushRemote=origin passes.
+    const relAndFork = checkout();
+    git(relAndFork.work, 'remote', 'set-url', '--push', 'origin', '../remote.git');
+    git(relAndFork.work, 'remote', 'add', 'upstream', 'https://github.com/upstream/shop.git');
+    git(relAndFork.work, 'config', 'branch.feat-x.remote', 'upstream');
+    git(relAndFork.work, 'config', 'branch.feat-x.pushRemote', 'origin');
+    const res6 = guard(relAndFork, { args: ['--pr', GH_URL, '--expected-head', relAndFork.head] });
+    assert.equal(res6.status, 0, res6.err);
   });
 
   test('withholds immediately when origin or PR head moved unexpectedly, but handles brief post-push PR API lag', () => {

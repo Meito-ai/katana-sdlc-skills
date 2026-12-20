@@ -244,7 +244,8 @@ describe('sync-apm-version marketplace', () => {
   test('keeps marketplace aligned to an already-tagged release until package.json bumps to the next version', () => {
     const repo = createRepo('0.4.7');
     assert.equal(run(repo).status, 0);
-    const git = (...args) => spawnSync('git', args, { cwd: repo, encoding: 'utf8' });
+    const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+    const git = (...args) => spawnSync('git', args, { cwd: repo, encoding: 'utf8', env: gitEnv });
     assert.equal(git('init', '-q', '-b', 'main').status, 0);
     assert.equal(git('config', 'user.email', 't@example.com').status, 0);
     assert.equal(git('config', 'user.name', 'Test').status, 0);
@@ -291,9 +292,15 @@ describe('sync-apm-version marketplace', () => {
     assert.equal(read(repo, MARKETPLACE), released);
     assert.equal(run(repo, '--check').status, 0);
 
-    // Bumping version still forces a marketplace refresh.
+    // Bumping version fails --check and refreshes in write mode even if a changeset file remains.
     bump(repo, '0.5.0');
     assert.equal(run(repo, '--check').status, 1);
+    assert.equal(run(repo).status, 0);
+    assert.equal(run(repo, '--check').status, 0);
+    assert.deepEqual(
+      marketplace(repo).plugins.map((p) => p.source.ref),
+      ['v0.5.0', 'v0.5.0', 'v0.5.0'],
+    );
   });
 });
 

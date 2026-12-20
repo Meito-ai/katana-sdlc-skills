@@ -20,16 +20,17 @@ When an external orchestrator invokes Katana skills inside a worker:
     remains unresolved, stops and reports the options and recommendation in prose instead of
     guessing or blocking on an interactive prompt.
   - Uses `tdd` and `diagnosing-bugs`, includes ADRs for approved significant decisions, runs
-    applicable checks and `code-review` / `security-review`, and commits tested work locally.
+    applicable checks, commits tested work locally before `code-review` / `security-review`, and
+    commits any review fixes before rechecking.
   - Does **not** prompt or wait for interactive human replies, does **not** push branches or open
     PRs, and does **not** write to the issue tracker unless explicitly instructed.
   - Returns a concise prose summary: commits, files changed, checks run, review findings, and any
     open blockers or design questions.
 - **`open-pr` (description-only mode)** writes a complete PR description (summary, checks,
   decisions/ADRs, and linked items) to a requested file path without pushing, calling `gh` or
-  `glab`, or touching the code host. When `visual-pr` is installed, it adds its visual block in
-  file mode (`cli.mjs write --output <file>`) so the orchestrator can submit the body via its own PR
-  integration.
+  `glab`, touching the code host, or modifying the tracker. When `visual-pr` is installed, it adds
+  its visual block in file mode (`cli.mjs write --output <file>`) so the orchestrator can submit
+  the body via its own PR integration.
 
 ## Multi-repo workspaces
 

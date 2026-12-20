@@ -12,6 +12,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { statSync } from 'node:fs';
+import { resolve } from 'node:path';
 import process from 'node:process';
 import { parseArgs } from 'node:util';
 
@@ -43,7 +44,8 @@ function run(command, args, cwd) {
 const clean = (path) => path.replace(/^\/+|\/+$/g, '').replace(/\.git$/, '').toLowerCase();
 
 function project(url) {
-  const scp = /^[^@/]+@([^:/]+):(.+)$/.exec(url);
+  if (/\s/.test(url) || url.includes('::')) return null;
+  const scp = /^[^@:/\s-][^@:/\s]*@([^:/\s-][^:/\s]*):(.+)$/.exec(url);
   if (scp && !url.includes('://')) return { host: scp[1], hostname: scp[1], path: clean(scp[2]), web: false };
   try {
     const parsed = new URL(url);
@@ -75,14 +77,19 @@ function sameProject(origin, at) {
 }
 
 function pushDestinations(branchName, cwd) {
+  // Check origin (explicit `git push origin`) plus the winning default push remote in Git's
+  // precedence order (`branch.<branch>.pushRemote` -> `remote.pushDefault` -> `branch.<branch>.remote`).
   const remotes = ['origin'];
   for (const key of [`branch.${branchName}.pushRemote`, 'remote.pushDefault', `branch.${branchName}.remote`]) {
     const cfg = run('git', ['config', '--get', key], cwd);
-    if (cfg.ok && cfg.out && !remotes.includes(cfg.out)) remotes.push(cfg.out);
+    if (cfg.ok && cfg.out) {
+      if (!remotes.includes(cfg.out)) remotes.push(cfg.out);
+      break;
+    }
   }
   const urls = [];
   for (const remote of remotes) {
-    const push = run('git', ['remote', 'get-url', '--push', '--all', remote], cwd);
+    const push = run('git', ['remote', 'get-url', '--push', '--all', '--', remote], cwd);
     if (!push.ok) withhold(`cannot read push destination for ${remote}: ${push.why}`);
     const lines = push.out.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
     if (lines.length === 0) withhold(`no push URL configured for ${remote}`);
@@ -93,7 +100,7 @@ function pushDestinations(branchName, cwd) {
   return urls;
 }
 
-const isLocalDir = (dest) => !dest.includes(':') && Boolean(statSync(dest, { throwIfNoEntry: false })?.isDirectory());
+const isLocalDir = (dest, cwd) => !dest.includes(':') && Boolean(statSync(resolve(cwd, dest), { throwIfNoEntry: false })?.isDirectory());
 
 function readPr(pr, url, cwd) {
   const res = pr.host === 'github'
@@ -118,6 +125,9 @@ function readPr(pr, url, cwd) {
   if (!fields.state || !fields.branch || !fields.head || typeof fields.draft !== 'boolean') {
     withhold(`cannot read ${url}: state, branch, head or review status missing`);
   }
+  if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(fields.head)) {
+    withhold(`cannot read ${url}: invalid head SHA ${fields.head}`);
+  }
   return { ...fields, state: fields.state.toLowerCase(), head: fields.head.toLowerCase() };
 }
 
@@ -138,7 +148,7 @@ function check({ pr: url, 'expected-head': expected, checkout: cwd = process.cwd
     const parsed = project(dest);
     if (parsed) {
       if (!sameProject(parsed, pr.at)) withhold(`push destination ${dest} is not a repository of ${url}`);
-    } else if (!isLocalDir(dest)) {
+    } else if (!isLocalDir(dest, cwd)) {
       withhold(`push destination ${dest} is not a repository of ${url}`);
     }
   }

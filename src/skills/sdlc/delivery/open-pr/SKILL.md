@@ -17,7 +17,7 @@ Publish reviewed branches as pull requests (GitHub) or merge requests (GitLab), 
 
 ## Description-only mode
 
-When asked only to compose a PR description (for example, in a headless worker where the caller handles publishing), write the description (summary of change, test/check evidence, any verification gaps, ADRs, linked items, and merge risks) to the requested file or reply without pushing or calling `gh`/`glab`. If `visual-pr` is installed, run it in file mode (`cli.mjs write --output <file>`) to add the visual block. Stop there.
+When asked only to compose a PR description (for example, in a headless worker where the caller handles publishing), write the description (summary of change, test/check evidence, any verification gaps, ADRs, linked items, and merge risks) to the requested file or reply without pushing, calling `gh`/`glab`, or modifying the tracker. If `visual-pr` is installed, run it in file mode (`cli.mjs write --output <file>`) to add the visual block. Stop there.
 
 ## 1. Check readiness before pushing
 
@@ -37,8 +37,8 @@ Work from live Git state, the tracker, and existing PRs (no saved session files)
    If it exits non-zero (merged, closed, wrong branch, unexpected outside push, or rewritten history), stop all writes to that PR and report why.
 3. **Push and open/update.** Push with `git push -u origin HEAD` (never force-push or rebase). Open new PRs with `gh pr create` / `glab mr create` (`--draft` only on incomplete verification), or update existing ones with `gh pr edit` / `glab mr update` without changing review status (never flip draft/ready on refresh).
 4. **Refresh GitHub descriptions.** After each push on GitHub, run `visual-pr` so the visual block stays stamped at `HEAD` while preserving human edits outside the block.
-5. **Cross-repo PR sets.** Publish and cross-link one PR per changed repo before watching them together. Use native closing references (`Closes <id>`) only when a single PR finishes the item; across multiple PRs, use non-closing links (`Part of <id>`) so merging one PR cannot close unfinished sibling work. On partial failure, report every known URL and retry only missing repos.
-6. **Move tracker item.** Once all expected PRs are open and ready (non-draft), move the tracked item to **In Review** where supported; report failures and continue when safe.
+5. **Cross-repo PR sets.** Publish and cross-link sibling PR URLs in each PR description before watching them together. Use native closing references (`Closes <id>`) only when a single PR finishes the item; across multiple PRs, use non-closing links (`Part of <id>`) so merging one PR cannot close unfinished sibling work. On partial failure, report every known URL and retry only missing repos.
+6. **Move tracker item.** Once all expected PRs are open and ready (non-draft), move the tracked item to **In Review** where supported (skip in bounded headless tasks unless explicitly assigned); report failures and continue when safe.
 
 ## 3. Watch CI and automated feedback
 

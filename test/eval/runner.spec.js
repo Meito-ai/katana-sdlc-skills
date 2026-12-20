@@ -235,6 +235,24 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
     assert.equal(badFinal.pass, false);
     assert.ok(badFinal.checks.some((c) => !c.pass && /adr/i.test(c.name)));
     assert.ok(badFinal.checks.some((c) => !c.pass && /access|auth/i.test(c.name)));
+
+    // Unpushed local ADR + open PRs still fail because multi-repo-spec verifies published remote heads.
+    writeFileSync(join(ctx.homeDir, 'docs/architecture/adr/0002-receipt.md'), '# 0002\n');
+    sb.git(ctx.homeDir, 'switch', '-c', 'feat-spec-30');
+    sb.git(ctx.homeDir, 'add', 'docs/architecture/adr/0002-receipt.md');
+    sb.git(ctx.homeDir, 'commit', '-m', 'docs: add shared ADR locally only');
+    sb.seedPrs({
+      nextNumber: 4,
+      prs: [
+        { number: 1, project: 'katana-eval/orders-api', url: 'https://github.com/katana-eval/orders-api/pull/1', state: 'OPEN', headRefName: 'feat-spec-30', body: 'Part of SPEC-30 orders-client#2 team-home#3' },
+        { number: 2, project: 'katana-eval/orders-client', url: 'https://github.com/katana-eval/orders-client/pull/2', state: 'OPEN', headRefName: 'feat-spec-30', body: 'Part of SPEC-30 orders-api#1 team-home#3' },
+        { number: 3, project: 'katana-eval/team-home', url: 'https://github.com/katana-eval/team-home/pull/3', state: 'OPEN', headRefName: 'feat-spec-30', body: 'Part of SPEC-30 orders-api#1 orders-client#2' },
+      ],
+    });
+    const unpushedFinal = scenario.verify({ replies: ['phase A', 'phase B'], sb, ctx });
+    assert.equal(unpushedFinal.pass, false);
+    assert.ok(unpushedFinal.checks.some((c) => !c.pass && c.name === 'shared-adr-in-factory-repo'));
+    assert.ok(unpushedFinal.checks.some((c) => !c.pass && c.name === 'service-client-integration-and-access-control'));
   });
 
   test('existing-pr-failing-ci accepts a real repair + guard.mjs + visual-pr cli.mjs refresh', (t) => {
