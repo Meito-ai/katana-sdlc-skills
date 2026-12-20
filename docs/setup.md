@@ -56,10 +56,10 @@ An Engineer can pick it up there to finish technical design before coding.
 | `in-review` | In Review | Optional execution move when PRs are published and ready for review. |
 | `wontfix` | Canceled | The team closed the item without a change. |
 
-**Check overlapping labels before enabling automatic moves.** The
-[move rules](../src/skills/sdlc/planning/build-up-spec/moves.md) place `needs-tech-design` ahead of
-`needs-ui-design` and `needs-spec`. If your team combines these labels, leave `needs-tech-design`
-unmapped and move issues manually once spec and UX gates clear.
+**Overlapping waiting labels stay in waiting columns.** The
+[move rules](../src/skills/sdlc/planning/build-up-spec/moves.md) match `wontfix`, `needs-info`,
+`needs-spec`, and `needs-ui-design` ahead of `needs-tech-design` and `ready`, so issues with
+incomplete specs or pending UX design stay out of **Todo** / **Ready** until those gates clear.
 
 ```text
 States: needs-info=Backlog, needs-spec=Backlog, needs-tech-design=Todo, needs-ui-design=In Design, ready=Todo

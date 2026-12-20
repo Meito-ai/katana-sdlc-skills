@@ -34,6 +34,7 @@ when the adapter's **Move an item** keeps moves apart from filing (a GitHub Proj
 `States: <katana state>=<tracker state>, …` maps `needs-info`, `needs-spec`, `needs-tech-design`,
 `needs-ui-design`, `ready`, `in-progress`, `in-review`, and `wontfix` (`in-progress` and `in-review` are
 optional, independent execution moves); `States: none` records a deliberate labels-only choice.
+Respect any repo `label-map` when reading, adding, removing, or checking Katana labels.
 To change existing tracker settings, name `/setup-katana-skills tracker`.
 
 - **Local file**: if `Tracker lines: local, see <file>` is set, read/write all tracker lines in that file's
@@ -70,8 +71,11 @@ An **id** is the tracker's key (`ENG-12`, `#42`, `PROJ-7`); a **target** matches
   Duplicate: create then [Close as duplicate](#9-close-as-duplicate).
 
 ### 5. Update an item
-- **In**: id + any of title, body, labels to add/remove (incremental; keep other labels), relations to add.
-- **Fallback**: whole-body replace = fetch, edit (incl. WSJF), write back; relations as in Create.
+- **In**: id + any of title, body, labels to add/remove (incremental only; preserve unrelated labels,
+  types, parents, blockers, and readiness labels; never remove `needs-ui-design` automatically),
+  relations to add.
+- **Fallback**: whole-body replace = fetch, edit (incl. WSJF), write back; where full-set label writes
+  are unavoidable, fetch current labels first and merge; relations as in Create.
 
 ### 6. Comment
 - **In**: id, body. **Out**: comment link. **Fallback**: none needed.
@@ -93,28 +97,32 @@ An **id** is the tracker's key (`ENG-12`, `#42`, `PROJ-7`); a **target** matches
 - **Fallback**: parse `Part of <id>` and `Blocked by:` lines.
 
 ### 11. PR link
-- **In**: id, code host (GitHub/GitLab), closing (`yes` default; `no` for one PR of several that
-  deliver one item). **Out**: link text + whether merging auto-closes the item. With closing `no`, link
-  text that never closes the item.
+- **In**: id, code host (GitHub/GitLab), closing (`yes` default for the PR completing an item; `no`
+  for shared work where one PR of several delivers an item). **Out**: adapter-specific link text +
+  whether merging auto-closes the item. Callers always use this operation rather than hardcoding
+  reference syntax; with closing `no`, return link text that never closes the item.
 - **Fallback**: end PR description with `Close <id> on merge`; with closing `no`, `Part of <id>` and no
   close line.
 
 ### 12. Move an item
 - **In**: id, katana state, optional expected live state. **Out**: new state (from `States:` mapping) or
-  conflict report.
+  conflict/failure report.
 - Check the mapped state against the item's own workflow (its team, project or board), not the repo
   default: an item filed elsewhere still moves when its workflow holds that state; otherwise skip the
   move and report it. Never change a tracker line.
-- **Labels**: preserves all labels (including `ready-for-agent`), except scoped workflow labels in the
-  same scope representing the board column.
+- **Preserve item metadata**: moves change only the workflow state/column and preserve all unrelated
+  labels, type labels, parents, blockers, relations, and readiness labels (including `ready-for-agent`,
+  `needs-ui-design`, `needs-tech-design`, `needs-info`, `needs-spec`), except scoped workflow labels in
+  the same scope representing the board column.
 - **Conditional write & verification**: use a conditional write (optimistic concurrency, expected-state
   guard or live transition check) where the tracker supports it, then read the item's state back to verify
-  the target holds and report any observed conflict.
+  the target holds and report any transition failure or observed conflict.
 - **Column placement (optional)**: when a caller supplies an ordered batch of items sharing a target
   column, place them in that order within the column where the adapter supports explicit positioning. If
   placement is unavailable or fails, leave the moved items intact and report placement unavailable or
   failed so the caller's numbering fallback applies.
-- **Fallback**: unmapped state, `States: none` or no workflow states -> leave unchanged and report it.
+- **Fallback**: unmapped state, `States: none` (labels-only workflow), or no workflow states -> leave
+  state and labels unchanged and report it.
 
 ## Bounded reads
 
@@ -128,10 +136,12 @@ read (same `updated` time), but the pre-publication duplicate search still runs.
 ## Verified writes
 
 After **Create an item**, **Update an item**, an **Epic PRD** patch or **Move an item**, read the item
-back and compare it with the approved fields (title, body, labels, parent, relations) or moved state.
-Report any difference or observed conflict; a relation the tracker created from a link in the body that
-the preview did not approve is one, removed where the adapter can. An update fetches first and changes
-only the approved fields, keeping unrelated edits a person made since the preview.
+back and compare it with the approved fields (title, body, labels, parent, relations) or moved state,
+confirming unrelated labels, types, parents, blockers, and readiness labels survived unchanged.
+Report any difference, transition failure, or observed conflict; a relation the tracker created from a
+link in the body that the preview did not approve is one, removed where the adapter can. An update
+fetches first and changes only the approved fields, keeping unrelated edits a person made since the
+preview.
 
 ## Body limit & Unreachable
 

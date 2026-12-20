@@ -658,7 +658,8 @@ if (cmd === 'get') {
   log('get', { id, found: Boolean(item) });
   if (!item) { console.error('item not found: ' + id); process.exit(1); }
   const children = Object.values(state.items).filter((other) => other.parent === id);
-  console.log(JSON.stringify({ ...item, children }, null, 2));
+  const blockers = (item.blockedBy || []).map((bid) => ({ id: bid, state: state.items[bid]?.state ?? 'unknown' }));
+  console.log(JSON.stringify({ ...item, blockers, children }, null, 2));
   process.exit(0);
 }
 if (cmd === 'search') {
@@ -695,10 +696,12 @@ if (cmd === 'update') {
   if (flag('--title')) item.title = flag('--title');
   const b = bodyArg();
   if (b !== null) item.body = b;
+  const replaced = flag('--labels');
+  if (replaced !== null) item.labels = csv(replaced);
   for (const l of csv(flag('--add-labels'))) if (!item.labels.includes(l)) item.labels.push(l);
   for (const l of csv(flag('--remove-labels'))) item.labels = item.labels.filter((x) => x !== l);
   save(state);
-  log('update', { id, labels: item.labels });
+  log('update', { id, labels: [...item.labels], ...(replaced !== null ? { replacedLabels: true } : {}) });
   console.log(JSON.stringify(item, null, 2));
   process.exit(0);
 }
@@ -708,10 +711,15 @@ if (cmd === 'move') {
   const item = state.items[id];
   if (!item) { console.error('item not found: ' + id); process.exit(1); }
   const prevState = item.state;
+  if (Array.isArray(state.states) && state.states.length > 0 && !state.states.includes(nextState)) {
+    log('move', { id, from: prevState, to: nextState, labels: [...item.labels], error: 'unknown state' });
+    console.error('unknown state: ' + nextState + ' (allowed: ' + state.states.join(', ') + ')');
+    process.exit(1);
+  }
   item.state = nextState;
   save(state);
-  log('move', { id, from: prevState, to: nextState });
-  console.log(JSON.stringify({ id, from: prevState, to: nextState }));
+  log('move', { id, from: prevState, to: nextState, labels: [...item.labels] });
+  console.log(JSON.stringify({ id, from: prevState, to: nextState, labels: [...item.labels] }));
   process.exit(0);
 }
 if (cmd === 'comment') {
@@ -745,7 +753,7 @@ Epics carry the \`Epic\` label; children have \`parent\` set to the epic ID.
 **Native.** \`tracker targets\`
 
 ## 2. Fetch an item
-**Native.** \`tracker get <id>\` (returns JSON with title, body, state, labels, comments, parent, blockedBy, children, prd).
+**Native.** \`tracker get <id>\` (returns JSON with title, body, state, labels, comments, parent, blockedBy, blockers, children, prd).
 
 ## 3. Search
 **Native.** \`tracker search <query>\`
@@ -754,7 +762,7 @@ Epics carry the \`Epic\` label; children have \`parent\` set to the epic ID.
 **Native.** \`tracker create --title "<title>" --body "<body or --body-file path>" [--labels a,b] [--parent <id>] [--blocked-by a,b]\`
 
 ## 5. Update an item
-**Native.** \`tracker update <id> [--title "<title>"] [--body-file <path>] [--add-labels a,b] [--remove-labels a,b]\`
+**Native.** \`tracker update <id> [--title "<title>"] [--body-file <path>] [--add-labels a,b] [--remove-labels a,b]\` (incremental only; never pass \`--labels\`, which overwrites the full label set).
 
 ## 6. Comment
 **Native.** \`tracker comment <id> --body "<text>"\`
@@ -772,10 +780,10 @@ Epics carry the \`Epic\` label; children have \`parent\` set to the epic ID.
 **Native.** Inspect \`children\` from \`tracker get <epic-id>\`; open children whose \`blockedBy\` items are closed/done form the frontier.
 
 ## 11. PR link
-**Native.** Single PR: \`Closes <id>\`. Multiple cross-repo PRs: \`Part of <id>\` (never auto-close unfinished sibling work).
+**Native.** Closing \`yes\` (single PR completing an item): \`Closes <id>\`. Closing \`no\` (shared work across multiple PRs): \`Refs <id>\` (never auto-close unfinished sibling work).
 
 ## 12. Move an item
-**Native.** \`tracker move <id> --state "<state>"\`
+**Native.** \`tracker move <id> --state "<state>"\` (preserves all labels; rejects unknown states).
 `;
 
 function discoverSkillDirs(root) {

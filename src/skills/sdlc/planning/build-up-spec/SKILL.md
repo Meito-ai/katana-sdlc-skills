@@ -91,13 +91,14 @@ unscored).
 1. **Duplicate re-check**: run **Search** again and handle any match per
    [duplicates.md](duplicates.md).
 2. **Preview** per [preview.md](preview.md) and ask `Approve publication?` (_edit_ routes per
-   [edits.md](edits.md)). Never publish without explicit product approval.
-3. **Write** only after approval (and design approval when settling significant design now):
-   **Create an item** or **Update an item** ([refining.md](refining.md); epic PRD per
-   [epic.md](epic.md); amend parent PRD via **Epic PRD**; plus any separate item explicitly approved
-   in grilling and listed in the preview), move per [moves.md](moves.md), embed the WSJF block, and
-   write cold-start anchor blocks via `wsjf` `upsert` + **Update an item**. If the tracker is
-   unreachable, return pasteable text.
+   [edits.md](edits.md)). Defer all tracker writes (creating or updating items, creating missing
+   labels, comments, and state moves) until explicit product approval.
+3. **Write** only after product approval (and design approval when settling significant design now):
+   create approved missing labels (**Labels**), **Create an item** or **Update an item**
+   incrementally ([refining.md](refining.md); epic PRD per [epic.md](epic.md); amend parent PRD via
+   **Epic PRD**; plus any separate item explicitly approved in grilling and listed in the preview),
+   move per [moves.md](moves.md), embed the WSJF block, and write cold-start anchor blocks via `wsjf`
+   `upsert` + **Update an item**. If the tracker is unreachable, return pasteable text.
 4. **Hand off**: report the link or unsaved text. For a deferred item, suggest `/tech-design <id>`
    (or settling during `/implement-issue <id>` for an issue) and stop. For a ready epic, ask once
    whether to slice it now per [epic.md](epic.md).

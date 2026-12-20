@@ -43,8 +43,9 @@ For work spanning several repositories in a factory repo:
 - Run independent target repositories in parallel bounded workers, each returning tested commits on
   its branch.
 - Run integrated review and verification across the combined change, ensure each ADR lives in the
-  repo that owns the decision, and publish linked PRs (`Part of <id>` when multiple PRs deliver one
-  item, `Closes <id>` for a single PR).
+  repo that owns the decision, and publish linked PRs through `issue-tracker`'s **PR link**
+  operation (non-closing links for shared work across multiple PRs, closing links only for the PR
+  completing an item).
 
 ## Loading Katana skills in a Warp factory
 
@@ -57,6 +58,7 @@ repository tag with `source:` and selects skills with `include:` / `exclude:`:
 source: github.com:Meito-ai/katana-sdlc-skills@v0.21.4
 include:
   - src/skills/sdlc/delivery/implement-issue
+  - src/skills/sdlc/planning/check-ready
   - src/skills/sdlc/design/tech-design
   - src/skills/sdlc/delivery/security-review
   - src/skills/sdlc/delivery/open-pr

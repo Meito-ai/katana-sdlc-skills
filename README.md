@@ -168,8 +168,10 @@ evidence materially changes them.
 
 ![Check readiness and UX, run tech-design only for significant open choices, implement with tdd and diagnosing-bugs, run code-review and targeted security-review, then publish and monitor the PR with open-pr for human review and merge.](./docs/diagrams/implementation.svg)
 
-1. **Read the work.** Fetch any referenced ticket or spec via `issue-tracker`, state the scope, and
-   move tracked work to **In Progress** where supported.
+1. **Read and check readiness.** Fetch any referenced ticket or spec via `issue-tracker`, check
+   readiness with `check-ready` before moving or coding (reporting missing info, incomplete specs,
+   pending UX design, or open blockers while preserving direct free-text work), and move eligible
+   work to mapped **In Progress** where supported.
 2. **Check patterns and design.** Follow routine codebase patterns directly without a design
    interruption. For significant open choices, run `tech-design` and wait for approval before coding.
 3. **Implement, verify, and commit.** Work on a dedicated branch. Use upstream `tdd` where
@@ -198,8 +200,9 @@ removing the branch and worktree.
 In a factory repo linking several code repositories, `implement-issue` resolves targets and
 dependencies via `resolve-workspace`, implements each target in its own worktree (or via parallel
 bounded workers), checks integration and access boundaries across repos, places ADRs in the owning
-repo, and opens linked PRs (`Part of <id>` when multiple PRs deliver one item, `Closes <id>` for a
-single PR).
+repo, and opens linked PRs through `issue-tracker`'s **PR link** operation (non-closing links such
+as `Refs <id>` on Linear or GitHub when multiple PRs deliver shared work, and closing links only
+for the PR completing an item).
 
 ![From a factory repo, resolve-workspace maps targets and dependencies. Each target builds and runs its own checks in its own worktree, integration and security review check the combined change and ADR ownership, and open-pr opens linked PRs for human review and merge.](./docs/diagrams/work-item.svg)
 
@@ -237,7 +240,7 @@ Katana publishes **22 skills** organized by purpose. Each link opens the shipped
 
 ### Delivery
 
-- **[`implement-issue`](./src/skills/sdlc/delivery/implement-issue)** <!-- stamp: 91f103d95ad1 --> Implements a direct request, single ticket, or whole spec interactively or in a bounded headless worker, tests and reviews the change, records ADRs for new significant decisions, and hands off to `open-pr`. Uses `tech-design`, `security-review`, `open-pr`, `issue-tracker`, `visual-pr` on GitHub, `resolve-workspace` in a factory repo, and optionally `bare-clone-workflow`. Installs `tdd`, `diagnosing-bugs`, and `code-review` from `mattpocock/skills` at `^1.3.2`. Adapted from `mattpocock/skills` (MIT).
+- **[`implement-issue`](./src/skills/sdlc/delivery/implement-issue)** <!-- stamp: 91f103d95ad1 --> Implements a direct request, single ticket, or whole spec interactively or in a bounded headless worker, tests and reviews the change, records ADRs for new significant decisions, and hands off to `open-pr`. Uses `check-ready`, `tech-design`, `security-review`, `open-pr`, `issue-tracker`, `visual-pr` on GitHub, `resolve-workspace` in a factory repo, and optionally `bare-clone-workflow`. Installs `tdd`, `diagnosing-bugs`, and `code-review` from `mattpocock/skills` at `^1.3.2`. Adapted from `mattpocock/skills` (MIT).
 - **[`security-review`](./src/skills/sdlc/delivery/security-review)** <!-- stamp: 117fec83da4f --> Targeted, diff-grounded security review for changes affecting authn/authz, secrets, cryptography, untrusted input, queries, shell execution, endpoints, trust boundaries, CI/infra privileges, or security-sensitive dependencies. Adapted from `anthropics/claude-code-security-review` (MIT).
 - **[`open-pr`](./src/skills/sdlc/delivery/open-pr)** <!-- stamp: 0921341db9bb --> Pushes, opens or reuses a GitHub PR or GitLab MR (or writes a description-only file without host CLIs), refreshes summaries while preserving human edits, and monitors/repairs in-scope CI and review findings without force-pushing or merging. Uses `visual-pr` on GitHub, `security-review`, and `issue-tracker`.
 - **[`visual-pr`](./src/skills/sdlc/delivery/visual-pr)** <!-- stamp: 62af2a4cb5e3 --> Adds or refreshes a commit-stamped visual PR summary block on a GitHub PR or local description file while preserving human edits outside its markers. Adapted from `mattpocock/skills` (MIT).

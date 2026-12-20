@@ -15,4 +15,5 @@ Applies when the input tracker item already has `## Triage notes` comments:
    `## Current behaviour`) as the reproduction record, run step 3, and go straight to step 5
    (skipping reproduction; update via **Update an item**). Otherwise rerun from step 3 through step
    4: post any remaining gaps as new notes (**Comment**); if reproduced, rewrite via step 5
-   (`needs-info` -> `ready-for-agent` via **Update an item**).
+   (incrementally removing `needs-info` and adding `ready-for-agent` via **Update an item** only when
+   eligible with no remaining waiting gates such as `needs-ui-design`, preserving unrelated labels).

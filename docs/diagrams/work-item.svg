@@ -76,10 +76,10 @@
 
 <rect class="outcome" x="15" y="47" width="185" height="74" rx="24" stroke-width="2"/>
 <text x="27" y="77" font-size="19" font-weight="bold">Frontend PR</text>
-<text x="27" y="101" font-size="16">Part of item</text>
+<text x="27" y="101" font-size="16">Non-closing link</text>
 <rect class="outcome" x="216" y="47" width="185" height="74" rx="24" stroke-width="2"/>
 <text x="228" y="77" font-size="19" font-weight="bold">Backend PR</text>
-<text x="228" y="101" font-size="16">Part of item</text>
+<text x="228" y="101" font-size="16">Non-closing link</text>
 <rect class="human" x="438" y="47" width="205" height="74" rx="6" stroke-width="2"/>
 <text x="450" y="77" font-size="19" font-weight="bold">Human</text>
 <text x="450" y="101" font-size="16">Review and merge</text>

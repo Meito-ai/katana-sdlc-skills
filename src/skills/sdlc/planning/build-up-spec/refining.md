@@ -4,12 +4,14 @@ Applies when the input is a tracker item or an overlap question chooses to refin
 
 - **Read (step 1)**: **Fetch an item** (title, description, comments, labels, parent, children, PRD).
   Pass the existing card/issue and PRD into step 5.
-- **Preserved**: comments, assignee, state, cycle, existing relations, and other labels (only
-  `needs-tech-design` and `ready-for-agent` swap in step 8). Re-score existing `## WSJF` in step 7.
+- **Preserved**: comments, assignee, state, cycle, parent, existing relations, `needs-ui-design`
+  (only designers clear `needs-ui-design`), and unrelated labels (update labels incrementally per
+  `draft-spec`'s label plan). Re-score existing `## WSJF` in step 7.
 - **`needs-tech-design` refinement**: when the user chooses to settle design **now**, run
   `tech-design` per [deferred.md](deferred.md), replacing design placeholders while keeping accepted
-  requirements. Step 8 then removes `needs-tech-design` and adds `ready-for-agent` (or `needs-info`
-  if criteria have placeholders) on issues.
+  requirements. Step 8 then removes `needs-tech-design` and adds `ready-for-agent` only on eligible
+  issues (no `needs-ui-design`, `needs-info`, `needs-spec`, or `wontfix`; never on epics; keeping
+  `needs-info` if criteria have placeholders).
 - **Level change**:
   - *Issue -> epic*: mark epic per adapter `## Epics`, attach PRD, rewrite description as card (keep
     children for `slice-spec` coverage).

@@ -179,8 +179,8 @@
         "heading": "04   Open linked PRs   /   human review and merge",
         "bounds": [1, 669, 658, 134],
         "steps": [
-          [15, 47, 185, "outcome", "Frontend PR", "Part of item"],
-          [216, 47, 185, "outcome", "Backend PR", "Part of item"],
+          [15, 47, 185, "outcome", "Frontend PR", "Non-closing link"],
+          [216, 47, 185, "outcome", "Backend PR", "Non-closing link"],
           [438, 47, 205, "human", "Human", "Review and merge"]
         ],
         "arrows": ["M407 84 H432"],
