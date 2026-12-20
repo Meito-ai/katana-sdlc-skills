@@ -240,6 +240,68 @@ describe('sync-apm-version marketplace', () => {
       assert.equal(plugin.source.ref, `v${plugin.version}`);
     }
   });
+
+  test('keeps marketplace aligned to an already-tagged release until package.json bumps to the next version', () => {
+    const repo = createRepo('0.4.7');
+    assert.equal(run(repo).status, 0);
+    const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+    const git = (...args) => spawnSync('git', args, { cwd: repo, encoding: 'utf8', env: gitEnv });
+    assert.equal(git('init', '-q', '-b', 'main').status, 0);
+    assert.equal(git('config', 'user.email', 't@example.com').status, 0);
+    assert.equal(git('config', 'user.name', 'Test').status, 0);
+    assert.equal(git('add', '.').status, 0);
+    assert.equal(git('commit', '-q', '-m', 'release v0.4.7').status, 0);
+    assert.equal(git('tag', 'v0.4.7').status, 0);
+
+    // Move/add/remove skills on a branch while package.json is still at already-released 0.4.7.
+    rmSync(join(repo, 'src/skills/sdlc/utilities/bare-clone-workflow'), { recursive: true });
+    addSkill(repo, 'sdlc/workspace/bare-clone-workflow');
+    addSkill(repo, 'sdlc/delivery/security-review');
+
+    // Write and --check must keep v0.4.7's real installable paths rather than pointing v0.4.7 at moved/new paths.
+    assert.equal(run(repo).status, 0);
+    assert.equal(run(repo, '--check').status, 0);
+    assert.deepEqual(
+      marketplace(repo).plugins.map((p) => p.source.path),
+      ['src/skills/sdlc/utilities/bare-clone-workflow', 'src/skills/branch-shutdown'],
+    );
+
+    // Once the release PR bumps package.json to untagged 0.5.0, marketplace switches to the new paths at v0.5.0.
+    bump(repo, '0.5.0');
+    assert.equal(run(repo).status, 0);
+    assert.equal(run(repo, '--check').status, 0);
+    assert.deepEqual(
+      marketplace(repo).plugins.map((p) => ({ path: p.source.path, ref: p.source.ref })),
+      [
+        { path: 'src/skills/sdlc/workspace/bare-clone-workflow', ref: 'v0.5.0' },
+        { path: 'src/skills/branch-shutdown', ref: 'v0.5.0' },
+        { path: 'src/skills/sdlc/delivery/security-review', ref: 'v0.5.0' },
+      ],
+    );
+  });
+
+  test('with pending changesets and no git tag available, keeps released marketplace intact until release', () => {
+    const repo = createRepo('0.4.7');
+    assert.equal(run(repo).status, 0);
+    const released = read(repo, MARKETPLACE);
+    mkdirSync(join(repo, '.changeset'), { recursive: true });
+    writeFileSync(join(repo, '.changeset/move.md'), '---\n"katana-sdlc-skills": minor\n---\n\nMove skills.\n');
+    addSkill(repo, 'sdlc/delivery/security-review');
+
+    assert.equal(run(repo).status, 0);
+    assert.equal(read(repo, MARKETPLACE), released);
+    assert.equal(run(repo, '--check').status, 0);
+
+    // Bumping version fails --check and refreshes in write mode even if a changeset file remains.
+    bump(repo, '0.5.0');
+    assert.equal(run(repo, '--check').status, 1);
+    assert.equal(run(repo).status, 0);
+    assert.equal(run(repo, '--check').status, 0);
+    assert.deepEqual(
+      marketplace(repo).plugins.map((p) => p.source.ref),
+      ['v0.5.0', 'v0.5.0', 'v0.5.0'],
+    );
+  });
 });
 
 const ONE_LINE_EXAMPLE = `Without a marketplace:
@@ -253,13 +315,18 @@ Tag #v0.4.6 was the last before the marketplace.
 `;
 
 describe('sync-apm-version one-line install examples', () => {
-  test('a release moves this repo\'s #v pin, and never another repo\'s or prose', () => {
+  test('a release moves this repo\'s #v and @v pins, and never another repo\'s or prose', () => {
     const repo = createRepo('0.4.7');
-    writeFileSync(join(repo, 'AGENTS.md'), ONE_LINE_EXAMPLE);
+    writeFileSync(
+      join(repo, 'AGENTS.md'),
+      ONE_LINE_EXAMPLE + '\nsource: github.com:Meito-ai/katana-sdlc-skills@v0.4.6\nsource: github.com:mattpocock/skills@v1.3.2\n',
+    );
     assert.equal(run(repo).status, 0);
 
     const agents = read(repo, 'AGENTS.md');
     assert.match(agents, /apm install "Meito-ai\/katana-sdlc-skills\/src\/skills\/setup-katana-skills#v0\.4\.7"/);
+    assert.match(agents, /source: github\.com:Meito-ai\/katana-sdlc-skills@v0\.4\.7/);
+    assert.match(agents, /source: github\.com:mattpocock\/skills@v1\.3\.2/);
     assert.match(agents, /apm install "mattpocock\/skills\/skills\/engineering\/grilling#v1\.3\.2"/);
     assert.match(agents, /Tag #v0\.4\.6 was the last/);
   });

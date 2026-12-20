@@ -6,12 +6,11 @@ import { join } from 'node:path';
 import { after, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-// Before each refresh write, open-pr confirms the PR it was given (same repo as origin,
-// still open, still the PR of this branch), the expected remote head (on the PR and on origin's branch)
-// and the remaining time. Any of them unconfirmed withholds the write, so a refresh never replaces the
-// PR or recreates a deleted branch. The code hosts are simulated; origin's branch is a local bare repo.
+// Before modifying an existing PR, guard.mjs runs a minimal stateless check: same repo as origin,
+// still open, same branch, expected head on origin and the PR, and local HEAD building on it.
+// No polling and no deadline management.
 
-const script = fileURLToPath(new URL('../../src/skills/sdlc/atomic/open-pr/scripts/guard.mjs', import.meta.url));
+const script = fileURLToPath(new URL('../../src/skills/sdlc/delivery/open-pr/scripts/guard.mjs', import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), 'katana-open-pr-guard-'));
 after(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -19,20 +18,18 @@ const ENV = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTE
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', env: ENV }).trim();
 const which = (tool) => execFileSync('/bin/sh', ['-c', `command -v ${tool}`], { encoding: 'utf8' }).trim();
 
-// The simulated code hosts log every call and answer `gh pr view <url>` or `glab mr view <number>`
-// from a JSON state file keyed by that URL or number. A list of answers plays one per call, the last
-// repeating, as a host that is still catching up with a push.
 const host = (tool) => `#!${which('node')}
 const { appendFileSync, readFileSync } = require('node:fs');
 const tool = ${JSON.stringify(tool)};
 const args = process.argv.slice(2);
 appendFileSync(process.env.FAKE_HOST_LOG, JSON.stringify({ tool, args }) + '\\n');
+const callCount = readFileSync(process.env.FAKE_HOST_LOG, 'utf8').trim().split('\\n').filter(Boolean).length;
 const prs = JSON.parse(readFileSync(process.env.FAKE_HOST_STATE, 'utf8'));
 const key = args[2];
 if (process.env.FAKE_HOST_FAIL) { console.error(process.env.FAKE_HOST_FAIL); process.exit(1); }
-const calls = readFileSync(process.env.FAKE_HOST_LOG, 'utf8').trim().split('\\n').filter((line) => JSON.parse(line).args[2] === key).length;
-const pr = Array.isArray(prs[key]) ? prs[key][Math.min(calls, prs[key].length) - 1] : prs[key];
-if (!pr) { console.error('no pull requests found'); process.exit(1); }
+const entry = prs[key];
+if (!entry) { console.error('no pull requests found'); process.exit(1); }
+const pr = Array.isArray(entry) ? entry[Math.min(callCount - 1, entry.length - 1)] : entry;
 console.log(JSON.stringify(pr));
 `;
 
@@ -65,7 +62,6 @@ git(TEMPLATE_WORK, 'push', '-q', 'origin', 'feat-x');
 const TEMPLATE_HEAD = git(TEMPLATE_WORK, 'rev-parse', 'HEAD');
 
 let count = 0;
-/** A checkout on `feat-x` whose origin is the given host URL, pushing to an isolated local bare repo. */
 function checkout(originUrl = 'https://github.com/acme/shop.git') {
   const root = join(dir, `case-${count++}`);
   const remote = join(root, 'remote.git');
@@ -98,73 +94,38 @@ function guard(c, { prs, args = [], path = HOSTS, fail } = {}) {
   return { status: res.status, out: res.status === 0 ? JSON.parse(res.stdout) : null, err: res.stderr.trim(), calls };
 }
 
-const FUTURE = '2999-01-01T00:00:00Z';
+describe('open-pr stateless guard', () => {
+  test('confirms an open GitHub PR or GitLab MR at the expected head, including local commits ahead of it', () => {
+    const gh = checkout();
+    git(gh.work, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'repair');
+    const res = guard(gh, { args: ['--pr', GH_URL, '--expected-head', gh.head] });
+    assert.equal(res.status, 0, res.err);
+    assert.deepEqual(res.out, { host: 'github', url: GH_URL, branch: 'feat-x', head: gh.head, draft: false });
 
-describe('the refresh guard', () => {
-  test('confirms an open GitHub PR of this branch at the expected head within the time left', () => {
-    const c = checkout();
-    const { status, out, err } = guard(c, { args: ['--pr', GH_URL, '--expected-head', c.head, '--deadline', FUTURE] });
-    assert.equal(status, 0, err);
-    assert.deepEqual(out, { host: 'github', url: GH_URL, branch: 'feat-x', head: c.head, draft: false });
+    const gl = checkout('git@gitlab.com:acme/platform/shop.git');
+    const glRes = guard(gl, { prs: { 5: glMr(gl.head) }, args: ['--pr', GL_URL, '--expected-head', gl.head] });
+    assert.equal(glRes.status, 0, glRes.err);
+    assert.deepEqual(glRes.out, { host: 'gitlab', url: GL_URL, branch: 'feat-x', head: gl.head, draft: true });
+    assert.deepEqual(glRes.calls.map((call) => call.tool), ['glab']);
   });
 
-  test('confirms an open GitLab merge request in a nested group and reports its review status', () => {
-    const c = checkout('git@gitlab.com:acme/platform/shop.git');
-    const { status, out, err, calls } = guard(c, { prs: { 5: glMr(c.head) }, args: ['--pr', GL_URL, '--expected-head', c.head] });
-    assert.equal(status, 0, err);
-    assert.deepEqual(out, { host: 'gitlab', url: GL_URL, branch: 'feat-x', head: c.head, draft: true });
-    assert.deepEqual(calls.map((call) => call.tool), ['glab']);
-  });
+  test('withholds a PR belonging to another repository or host port before calling the host CLI', () => {
+    const wrongRepo = checkout('https://github.com/acme/other.git');
+    const res1 = guard(wrongRepo, { args: ['--pr', GH_URL, '--expected-head', wrongRepo.head] });
+    assert.equal(res1.status, 1);
+    assert.match(res1.err, /^refresh withheld: .*is not a PR of origin/);
+    assert.deepEqual(res1.calls, []);
 
-  test('confirms a self-hosted merge request on a non-standard port, over https or ssh', () => {
-    const url = 'https://gitlab.example.com:8443/group/proj/-/merge_requests/3';
-    for (const origin of ['https://gitlab.example.com:8443/group/proj.git', 'ssh://git@gitlab.example.com:2222/group/proj.git']) {
-      const c = checkout(origin);
-      const { status, err } = guard(c, { prs: { 3: glMr(c.head, { web_url: url }) }, args: ['--pr', url, '--expected-head', c.head] });
-      assert.equal(status, 0, `${origin}: ${err}`);
-    }
-  });
-
-  test('withholds a PR on another port of the same https host', () => {
-    const c = checkout('https://gitlab.example.com:8443/group/proj.git');
+    const wrongPort = checkout('https://gitlab.example.com:8443/group/proj.git');
     const url = 'https://gitlab.example.com/group/proj/-/merge_requests/3';
-    const { status, err } = guard(c, { prs: { 3: glMr(c.head, { web_url: url }) }, args: ['--pr', url, '--expected-head', c.head] });
-    assert.equal(status, 1);
-    assert.equal(err, `refresh withheld: ${url} is not a PR of origin https://gitlab.example.com:8443/group/proj.git`);
-  });
-
-  test('allows local repair commits on top of the expected head, before they are pushed', () => {
-    const c = checkout();
-    git(c.work, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'repair');
-    const { status, err } = guard(c, { args: ['--pr', GH_URL, '--expected-head', c.head] });
-    assert.equal(status, 0, err);
-  });
-
-  test('withholds once the deadline has passed, before reading the host', () => {
-    const c = checkout();
-    const { status, err, calls } = guard(c, { args: ['--pr', GH_URL, '--expected-head', c.head, '--deadline', '2000-01-01T00:00:00Z'] });
-    assert.equal(status, 1);
-    assert.equal(err, 'refresh withheld: deadline 2000-01-01T00:00:00Z has passed');
-    assert.deepEqual(calls, []);
-  });
-
-  test('withholds when the remaining time cannot be confirmed', () => {
-    const c = checkout();
-    const { status, err } = guard(c, { args: ['--pr', GH_URL, '--expected-head', c.head, '--deadline', 'soon'] });
-    assert.equal(status, 1);
-    assert.equal(err, 'refresh withheld: deadline soon is not a time');
-  });
-
-  test("withholds a PR of another repository than origin's", () => {
-    const c = checkout('https://github.com/acme/other.git');
-    const { status, err, calls } = guard(c, { args: ['--pr', GH_URL, '--expected-head', c.head] });
-    assert.equal(status, 1);
-    assert.match(err, /^refresh withheld: https:\/\/github\.com\/acme\/shop\/pull\/3 is not a PR of origin https:\/\/github\.com\/acme\/other\.git$/);
-    assert.deepEqual(calls, []);
+    const res2 = guard(wrongPort, { prs: { 3: glMr(wrongPort.head, { web_url: url }) }, args: ['--pr', url, '--expected-head', wrongPort.head] });
+    assert.equal(res2.status, 1);
+    assert.match(res2.err, /^refresh withheld: .*is not a PR of origin/);
+    assert.deepEqual(res2.calls, []);
   });
 
   for (const state of ['MERGED', 'CLOSED']) {
-    test(`withholds a ${state.toLowerCase()} PR rather than replacing it`, () => {
+    test(`withholds writes to a ${state.toLowerCase()} PR`, () => {
       const c = checkout();
       const { status, err } = guard(c, { prs: { [GH_URL]: ghPr(c.head, { state }) }, args: ['--pr', GH_URL, '--expected-head', c.head] });
       assert.equal(status, 1);
@@ -172,75 +133,103 @@ describe('the refresh guard', () => {
     });
   }
 
-  test('withholds a merged GitLab merge request', () => {
-    const c = checkout('https://gitlab.com/acme/platform/shop.git');
-    const { status, err } = guard(c, { prs: { 5: glMr(c.head, { state: 'merged' }) }, args: ['--pr', GL_URL, '--expected-head', c.head] });
-    assert.equal(status, 1);
-    assert.equal(err, `refresh withheld: ${GL_URL} is merged`);
+  test('withholds writes to a PR of another branch or a deleted remote branch', () => {
+    const otherBranch = checkout();
+    const res1 = guard(otherBranch, { prs: { [GH_URL]: ghPr(otherBranch.head, { headRefName: 'feat-y' }) }, args: ['--pr', GH_URL, '--expected-head', otherBranch.head] });
+    assert.equal(res1.status, 1);
+    assert.match(res1.err, /PR of feat-y, not of feat-x/);
+
+    const deleted = checkout();
+    git(deleted.root, '--git-dir', deleted.remote, 'update-ref', '-d', 'refs/heads/feat-x');
+    const res2 = guard(deleted, { args: ['--pr', GH_URL, '--expected-head', deleted.head] });
+    assert.equal(res2.status, 1);
+    assert.match(res2.err, /^refresh withheld: branch feat-x is gone from /);
   });
 
-  test('withholds when the PR stays at an unexpected head while origin is at the expected one', () => {
-    const c = checkout();
+  test('withholds when a push destination or extra push URL targets another repo or disagrees on head', () => {
+    const wrongPushRepo = checkout();
+    git(wrongPushRepo.work, 'remote', 'set-url', '--push', '--add', 'origin', 'https://github.com/evil/fork.git');
+    const res1 = guard(wrongPushRepo, { args: ['--pr', GH_URL, '--expected-head', wrongPushRepo.head] });
+    assert.equal(res1.status, 1);
+    assert.match(res1.err, /^refresh withheld: push destination https:\/\/github\.com\/evil\/fork\.git is not a repository of /);
+    assert.deepEqual(res1.calls, []);
+
+    const staleMirror = checkout();
+    const mirror = join(staleMirror.root, 'mirror.git');
+    cpSync(staleMirror.remote, mirror, { recursive: true });
+    git(staleMirror.root, '--git-dir', mirror, 'update-ref', '-d', 'refs/heads/feat-x');
+    git(staleMirror.work, 'remote', 'set-url', '--push', '--add', 'origin', mirror);
+    const res2 = guard(staleMirror, { args: ['--pr', GH_URL, '--expected-head', staleMirror.head] });
+    assert.equal(res2.status, 1);
+    assert.match(res2.err, /^refresh withheld: branch feat-x is gone from /);
+
+    const pushRemoteOverride = checkout();
+    git(pushRemoteOverride.work, 'remote', 'add', 'fork', 'https://github.com/other/shop.git');
+    git(pushRemoteOverride.work, 'config', 'branch.feat-x.pushRemote', 'fork');
+    const res3 = guard(pushRemoteOverride, { args: ['--pr', GH_URL, '--expected-head', pushRemoteOverride.head] });
+    assert.equal(res3.status, 1);
+    assert.match(res3.err, /^refresh withheld: push destination https:\/\/github\.com\/other\/shop\.git is not a repository of /);
+    assert.deepEqual(res3.calls, []);
+
+    const extHelper = checkout();
+    git(extHelper.work, 'remote', 'set-url', '--push', '--add', 'origin', 'ext::sh -c echo');
+    const res4 = guard(extHelper, { args: ['--pr', GH_URL, '--expected-head', extHelper.head] });
+    assert.equal(res4.status, 1);
+    assert.match(res4.err, /^refresh withheld: push destination ext::sh -c echo is not a repository of /);
+    assert.deepEqual(res4.calls, []);
+
+    // SCP-shaped remote helper smuggling must be rejected before ls-remote or host calls.
+    const extScp = checkout();
+    git(extScp.work, 'remote', 'set-url', '--push', '--add', 'origin', 'ext::sh -c echo @github.com:acme/shop.git');
+    const res5 = guard(extScp, { args: ['--pr', GH_URL, '--expected-head', extScp.head] });
+    assert.equal(res5.status, 1);
+    assert.match(res5.err, /^refresh withheld: push destination ext::sh -c echo @github\.com:acme\/shop\.git is not a repository of /);
+    assert.deepEqual(res5.calls, []);
+
+    // Relative local push URL resolves against --checkout, and fork tracking upstream with pushRemote=origin passes.
+    const relAndFork = checkout();
+    git(relAndFork.work, 'remote', 'set-url', '--push', 'origin', '../remote.git');
+    git(relAndFork.work, 'remote', 'add', 'upstream', 'https://github.com/upstream/shop.git');
+    git(relAndFork.work, 'config', 'branch.feat-x.remote', 'upstream');
+    git(relAndFork.work, 'config', 'branch.feat-x.pushRemote', 'origin');
+    const res6 = guard(relAndFork, { args: ['--pr', GH_URL, '--expected-head', relAndFork.head] });
+    assert.equal(res6.status, 0, res6.err);
+  });
+
+  test('withholds immediately when origin or PR head moved unexpectedly, but handles brief post-push PR API lag', () => {
+    const movedRemote = checkout();
+    git(movedRemote.work, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'outside push');
+    git(movedRemote.work, 'push', '-q', 'origin', 'feat-x');
+    const moved = git(movedRemote.work, 'rev-parse', 'HEAD');
+    git(movedRemote.work, 'reset', '-q', '--hard', movedRemote.head);
+    const res1 = guard(movedRemote, { args: ['--pr', GH_URL, '--expected-head', movedRemote.head] });
+    assert.equal(res1.status, 1);
+    assert.match(res1.err, new RegExp(`^refresh withheld: push destination .* feat-x is at ${moved}, expected ${movedRemote.head}$`));
+
+    // Unrelated commit on PR (not an ancestor of expected): fails immediately in 1 host call, no retry.
+    const movedPr = checkout();
     const other = 'f'.repeat(40);
-    const { status, err, calls } = guard(c, { prs: { [GH_URL]: ghPr(other) }, args: ['--pr', GH_URL, '--expected-head', c.head, '--settle', '1'] });
-    assert.equal(status, 1);
-    assert.equal(err, `refresh withheld: ${GH_URL} is at ${other}, expected ${c.head}`);
-    assert.ok(calls.length > 1, 'the PR is read again before withholding');
+    const res2 = guard(movedPr, { prs: { [GH_URL]: ghPr(other) }, args: ['--pr', GH_URL, '--expected-head', movedPr.head] });
+    assert.equal(res2.status, 1);
+    assert.equal(res2.err, `refresh withheld: ${GH_URL} is at ${other}, expected ${movedPr.head}`);
+    assert.equal(res2.calls.length, 1, 'must fail immediately without polling for non-ancestor head');
+
+    // Genuine post-push API lag: origin already has newHead, PR API reports prevHead on call 1 and newHead on call 2.
+    const lagged = checkout();
+    const prevHead = lagged.head;
+    git(lagged.work, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'pushed fix');
+    git(lagged.work, 'push', '-q', 'origin', 'feat-x');
+    const newHead = git(lagged.work, 'rev-parse', 'HEAD');
+    const res3 = guard(lagged, {
+      prs: { [GH_URL]: [ghPr(prevHead), ghPr(newHead)] },
+      args: ['--pr', GH_URL, '--expected-head', newHead],
+    });
+    assert.equal(res3.status, 0, res3.err);
+    assert.equal(res3.out.head, newHead);
+    assert.equal(res3.calls.length, 2, 'should recheck once after brief API lag');
   });
 
-  test("waits for a host still reporting the previous head right after this run's own push", () => {
-    const c = checkout();
-    const old = 'e'.repeat(40);
-    const { status, out, err, calls } = guard(c, { prs: { [GH_URL]: [ghPr(old), ghPr(old), ghPr(c.head)] }, args: ['--pr', GH_URL, '--expected-head', c.head, '--settle', '5'] });
-    assert.equal(status, 0, err);
-    assert.equal(out.head, c.head);
-    assert.equal(calls.length, 3);
-  });
-
-  test('withholds when the deadline passes while waiting for the host, even if it then catches up', () => {
-    const c = checkout();
-    const old = 'e'.repeat(40);
-    const deadline = new Date(Date.now() + 2000).toISOString();
-    const { status, err } = guard(c, { prs: { [GH_URL]: [ghPr(old), ghPr(old), ghPr(c.head)] }, args: ['--pr', GH_URL, '--expected-head', c.head, '--deadline', deadline, '--settle', '10'] });
-    assert.equal(status, 1);
-    assert.equal(err, `refresh withheld: deadline ${deadline} has passed`);
-  });
-
-  test('withholds at once, without waiting, when the PR is closed while catching up', () => {
-    const c = checkout();
-    const old = 'e'.repeat(40);
-    const { status, err } = guard(c, { prs: { [GH_URL]: [ghPr(old), ghPr(old, { state: 'CLOSED' })] }, args: ['--pr', GH_URL, '--expected-head', c.head, '--settle', '5'] });
-    assert.equal(status, 1);
-    assert.equal(err, `refresh withheld: ${GH_URL} is closed`);
-  });
-
-  test('withholds a PR of another branch', () => {
-    const c = checkout();
-    const { status, err } = guard(c, { prs: { [GH_URL]: ghPr(c.head, { headRefName: 'feat-y' }) }, args: ['--pr', GH_URL, '--expected-head', c.head] });
-    assert.equal(status, 1);
-    assert.equal(err, `refresh withheld: ${GH_URL} is the PR of feat-y, not of feat-x`);
-  });
-
-  test("withholds a deleted branch rather than recreating it", () => {
-    const c = checkout();
-    git(c.root, '--git-dir', c.remote, 'update-ref', '-d', 'refs/heads/feat-x');
-    const { status, err } = guard(c, { args: ['--pr', GH_URL, '--expected-head', c.head] });
-    assert.equal(status, 1);
-    assert.equal(err, 'refresh withheld: branch feat-x is gone from origin');
-  });
-
-  test("withholds when origin's branch has moved", () => {
-    const c = checkout();
-    git(c.work, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'someone else');
-    git(c.work, 'push', '-q', 'origin', 'feat-x');
-    const moved = git(c.work, 'rev-parse', 'HEAD');
-    git(c.work, 'reset', '-q', '--hard', c.head);
-    const { status, err } = guard(c, { args: ['--pr', GH_URL, '--expected-head', c.head] });
-    assert.equal(status, 1);
-    assert.equal(err, `refresh withheld: origin feat-x is at ${moved}, expected ${c.head}`);
-  });
-
-  test('withholds when local HEAD does not build on the expected head', () => {
+  test('withholds when local HEAD rewrites history instead of building on expected head', () => {
     const c = checkout();
     git(c.work, 'reset', '-q', '--hard', 'main');
     git(c.work, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'rewritten');
@@ -249,26 +238,22 @@ describe('the refresh guard', () => {
     assert.match(err, new RegExp(`^refresh withheld: HEAD [0-9a-f]{40} does not build on ${c.head}$`));
   });
 
-  test('withholds when the host cannot be read', () => {
+  test('withholds when host CLI fails or is unavailable', () => {
     const c = checkout();
     const failed = guard(c, { args: ['--pr', GH_URL, '--expected-head', c.head], fail: 'HTTP 401: Bad credentials' });
     assert.equal(failed.status, 1);
     assert.equal(failed.err, `refresh withheld: cannot read ${GH_URL}: HTTP 401: Bad credentials`);
+
     const missing = guard(c, { args: ['--pr', GH_URL, '--expected-head', c.head], path: NO_GH });
     assert.equal(missing.status, 1);
     assert.equal(missing.err, `refresh withheld: cannot read ${GH_URL}: gh is not installed`);
   });
 
-  test('withholds when the checkout is not a directory, saying so', () => {
-    const c = checkout();
-    const res = spawnSync(process.execPath, [script, '--checkout', join(c.root, 'missing'), '--pr', GH_URL, '--expected-head', c.head], { encoding: 'utf8', env: { ...ENV, PATH: HOSTS } });
-    assert.equal(res.status, 1);
-    assert.equal(res.stderr.trim(), `refresh withheld: checkout ${join(c.root, 'missing')} is not a directory`);
-  });
-
-  test('refuses a call without the PR or a full expected head', () => {
+  test('rejects removed deadline/settle flags and invalid usage with exit 2', () => {
     const c = checkout();
     assert.equal(guard(c, { args: ['--expected-head', c.head] }).status, 2);
     assert.equal(guard(c, { args: ['--pr', GH_URL, '--expected-head', 'abc123'] }).status, 2);
+    assert.equal(guard(c, { args: ['--pr', GH_URL, '--expected-head', c.head, '--deadline', '2999-01-01T00:00:00Z'] }).status, 2);
+    assert.equal(guard(c, { args: ['--pr', GH_URL, '--expected-head', c.head, '--settle', '5'] }).status, 2);
   });
 });

@@ -15,7 +15,7 @@ Read this when `visual-pr` is picked or installed. It is unavailable off GitHub 
 - When `visual-pr` is picked but `node` or `gh` failed its check, say which and ask whether to install
   it anyway.
 - **PR workflow line** (a PR workflow doc found). Recommend adding one line to it: open the PR, then
-  write its description with `visual-pr` (it needs an existing PR and a run directory),
+  write its description with `visual-pr` (on an existing PR or via `--output <file>`),
   and refresh it after each push.
 - **Refresh hook** (the team uses Claude Code). Recommend yes: agents rarely refresh a description after
   a later push; the hook reminds them when its stamp falls behind `HEAD`.

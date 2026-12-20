@@ -1,0 +1,103 @@
+---
+name: build-up-spec
+description: "Shape an idea, a backlog item or nothing into an epic with a PRD or an agent-sized issue: survey, grill, draft EARS requirements, frame the outcome, score WSJF, publish. The design can be deferred."
+disable-model-invocation: true
+metadata:
+  requires: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/productivity/grilling"
+  adapted-from: "https://github.com/mattpocock/skills/tree/f3fc5632/skills/engineering/triage; https://github.com/mattpocock/skills/tree/v1.3.2/skills/productivity/grilling"
+  adapted-license: "MIT, Matt Pocock, see LICENSE-mattpocock-skills; MIT, Matt Pocock, see LICENSE-mattpocock-skills"
+---
+
+# Build up spec
+
+One session publishes one item — either an **epic** (card + PRD per
+[templates](../draft-spec/templates.md), ready for `slice-spec`) or an agent-sized **issue**
+([issue-template](../draft-spec/issue-template.md)) — for one **feature** (product, tech, or
+compliance); any additional item requires its own explicit grilling approval per
+[branches.md](branches.md). Bugs belong to `/bug-intake <report>`. Ground every statement in a
+source; mark gaps as placeholders.
+
+Ask the user only in grilling (step 4), at the preview before publication (step 8), and once after
+publishing a ready epic whether to slice it now.
+
+## Requirements
+
+- Upstream from `mattpocock/skills` >= v1.3.2 (declared in `apm.yml`): **`grilling`**.
+- Katana skills: **`survey-area`, `draft-spec`, `tech-design`, `outcome-framing`, `wsjf`,
+  `slice-spec`**, and **`issue-tracker`** ([contract](../issue-tracker/SKILL.md), operations in
+  bold).
+- **In a factory repo** (`<!-- factory-repo:start -->` in `AGENTS.md`): **`resolve-workspace`**.
+- **When installed:** `bug-intake` (if [restate.md](restate.md) detects a bug report).
+
+## 1. Read input
+
+Resolve the tracker adapter per `issue-tracker`.
+
+- **Free text**: idea to shape.
+- **Nothing**: skip `survey-area` and step 3; open grilling on the problem.
+- **Tracker item** (id/URL): refine in place per [refining.md](refining.md).
+- **URL or file**: fetch a URL page or read the local file as a cited `## Sources` reference.
+
+A user-named level (`issue` or `epic`) is step 4's starting assumption.
+
+## 2. Survey area
+
+Locate the knowledge base (`Knowledge base:` -> `AGENTS.md`/`CLAUDE.md` -> `docs/` -> none, noting
+absence in preview). In a factory repo, run `resolve-workspace` unless already supplied (queueing
+any open target role question for grilling round 1). Skip `survey-area` if already supplied by
+`intake`; otherwise run `survey-area` with the input and workspace. Queue any `open:` repository
+scope notes and provisional assumptions from `intake` for round 1. **Search** open items for
+duplicates and candidate parent epics per [duplicates.md](duplicates.md). If `Backlog:` is absent,
+queue target selection (**List targets**) for round 1.
+
+## 3. Restate
+
+Restate as an idea per [restate.md](restate.md) (routes bugs per its rules) and present it at the
+start of grilling round 1.
+
+## 4. Grill
+
+Run `grilling` starting with step 3's restatement plus queued questions, formatted per
+[interview.md](interview.md) (one `Q` sequence from round 1 through design).
+
+Settle scope, requirements, expected behaviour, and the recovery walk in [branches.md](branches.md)
+first. Then use `tech-design` per [deferred.md](deferred.md) to check whether any open technical
+decision is significant before asking about design timing or technical choices. Cover the remaining
+[branches](branches.md), settling **level** last (an issue failing `wsjf`'s value test is a **task**
+and needs a parent epic). If the user decides not to do the work, follow [wontfix.md](wontfix.md).
+Done when grilling's frontier is empty, the user has confirmed the level, and any immediate
+significant design has explicit approval per [deferred.md](deferred.md).
+
+## 5. Draft item
+
+Fetch target **Labels** and run `draft-spec` at the settled level ([epic.md](epic.md) for epics; for
+issues pass parent `links` and **Epic PRD** if chosen), passing settled decisions, restatement, area
+notes, sources, ADRs, and design state (routine agent-drafted seams, approved `tech-design` output,
+or deferred placeholders).
+
+## 6. Frame outcome
+
+- **Epic**: run `outcome-framing` per [epic.md](epic.md).
+- **Issue**: confirm parent epic (chosen in grilling, or none; required for tasks).
+
+## 7. Score WSJF
+
+Tasks skip scoring (`Inherits <epic>'s priority.`). Otherwise **Search** open items at the draft's
+level in `WSJF scope:` (else target) and run `wsjf` (if no reference items exist, report and leave
+unscored).
+
+## 8. Preview and publish
+
+1. **Duplicate re-check**: run **Search** again and handle any match per
+   [duplicates.md](duplicates.md).
+2. **Preview** per [preview.md](preview.md) and ask `Approve publication?` (_edit_ routes per
+   [edits.md](edits.md)). Never publish without explicit product approval.
+3. **Write** only after approval (and design approval when settling significant design now):
+   **Create an item** or **Update an item** ([refining.md](refining.md); epic PRD per
+   [epic.md](epic.md); amend parent PRD via **Epic PRD**; plus any separate item explicitly approved
+   in grilling and listed in the preview), move per [moves.md](moves.md), embed the WSJF block, and
+   write cold-start anchor blocks via `wsjf` `upsert` + **Update an item**. If the tracker is
+   unreachable, return pasteable text.
+4. **Hand off**: report the link or unsaved text. For a deferred item, suggest `/tech-design <id>`
+   (or settling during `/implement-issue <id>` for an issue) and stop. For a ready epic, ask once
+   whether to slice it now per [epic.md](epic.md).

@@ -19,4 +19,4 @@ if (problems.length) {
   console.error(problems.join("\n"));
   process.exitCode = 1;
 }
-if (!process.exitCode) console.log("Catalog, contracts, release pins, artwork, workflow diagrams and local links are current.");
+if (!process.exitCode) console.log("Catalog, release pins, artwork, workflow diagrams and local links are current.");

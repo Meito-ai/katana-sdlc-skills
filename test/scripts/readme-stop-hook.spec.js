@@ -22,7 +22,7 @@ function createRepo(t) {
   git('init', '-q', '-b', 'main');
   git('config', 'user.email', 'test@example.com');
   git('config', 'user.name', 'Test');
-  for (const file of ['README.md', 'docs', 'src', '.claude-plugin', 'package.json', 'apm.yml', 'AGENTS.md', 'LICENSE', 'CHANGELOG.md', '.github', 'eval']) {
+  for (const file of ['README.md', 'docs', 'src', '.claude-plugin', '.changeset', 'package.json', 'apm.yml', 'AGENTS.md', 'LICENSE', 'CHANGELOG.md', '.github', 'eval']) {
     cpSync(file, join(repo, file), { recursive: true });
   }
   git('add', '.');
@@ -43,15 +43,14 @@ describe('readme stop hook', () => {
     assert.match(result.reason, /docs\/setup.md.*missing.md/);
   });
 
-  test('reports missing catalog and contract entries and SDLC map omissions together', (t) => {
+  test('reports missing catalog entries and SDLC map omissions together', (t) => {
     const { repo } = createRepo(t);
-    const skill = join(repo, 'src/skills/sdlc/atomic/demo');
+    const skill = join(repo, 'src/skills/sdlc/planning/demo');
     mkdirSync(skill);
     writeFileSync(join(skill, 'SKILL.md'), '---\nname: demo\ndescription: Demo.\n---\n');
     const result = runHook(repo);
     assert.equal(result.decision, 'block');
     assert.match(result.reason, /README.md.*demo/);
-    assert.match(result.reason, /atomic-skills.md.*demo/);
     assert.match(result.reason, /map.*demo|demo.*map/i);
     assert.match(result.reason, /readme:stamp/);
   });

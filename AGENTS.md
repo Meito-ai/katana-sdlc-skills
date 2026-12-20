@@ -84,9 +84,7 @@ skill once. Do not hand-roll the sequence.
 ## Pull request descriptions
 
 Write every PR description with the **`visual-pr`** skill, and refresh it after each push to a branch
-with an open PR: its block carries the head sha it was derived from, so a stale one is visible. When a PR
-modifies an evaluated atomic skill, include its `npm run eval` result in `## Evidence` (see the
-[pre-PR verification gate](docs/contributing/evals.md#pre-pr-verification-gate-and-pr-evidence)).
+with an open PR: its block carries the head sha it was derived from, so a stale one is visible.
 
 The one exception is the release bot's **Version Packages** PR (see
 [releasing](docs/contributing/releasing.md#releasing)): the action generates its description and
@@ -99,11 +97,11 @@ This repo is both an APM **producer** (the skills under `src/skills/`, installed
 upstream skills agents use *while working here*).
 
 - `src/skills/<category>/<name>/SKILL.md`: the published skills. SDLC skills sit under
-  `src/skills/sdlc/{atomic,flows,adapters,utilities}/`; the folder states the kind.
+  `src/skills/sdlc/{planning,design,delivery,workspace,tracker}/`; the folder states the purpose.
 - `test/`: the offline suite (`npm test`), one folder per skill or tool; specs never live in a skill.
-- `eval/`: the opt-in behavioural eval harness (`npm run eval`) and its scenarios.
+- `eval/`: the five optional end-to-end evaluation scenarios (`npm run eval`), run on demand only.
 - `scripts/`: repo tooling (validators, doc and version sync).
-- `docs/`: the user guides and the knowledge base; `docs/contributing/` holds the references below.
+- `docs/`: the user guides and contributor references (`docs/contributing/`).
 
 ### Generated vs authored — do not confuse them
 
@@ -126,7 +124,6 @@ upstream skills agents use *while working here*).
 `agent-skills` **alone** creates no `.claude/` directory at all, so dropping `claude` would leave
 agents here with none of the installed skills.
 
-
 ## Essential commands
 
 ```bash
@@ -136,10 +133,10 @@ apm install --frozen                           # the lockfile check CI runs; run
 npm run validate-skills                        # skill layout, frontmatter and word budgets
 npm test                                       # offline suite; one file: node --test test/<path>.spec.js
 npm run docs:check                             # read-only doc checks, full offline suite and README inventory
-npm run docs:refresh                           # rebuild generated art, diagrams and README skill/eval inventory
+npm run docs:refresh                           # rebuild generated art, diagrams and README inventory
 npm run readme:stamp                           # restamp catalog entries, after reviewing them
-npm run eval -- --changed-since origin/main --plan   # build tier; then without --plan, before a PR
-npm run eval -- --changed-since <base> --regressions  # adds the regression tier: epic end or on request
+npm run eval -- --list                         # list the 5 optional scenarios (no model calls)
+npm run eval -- <scenario> --runner claude     # run one optional scenario on demand
 npm run changeset                              # or npx changeset --empty
 ```
 
@@ -151,18 +148,15 @@ Before opening a PR:
    `apm.lock.yaml`, then run `apm install --frozen` as CI does; after a rebase that adds skill files,
    re-record it per [apm.md](docs/contributing/apm.md#re-recording-the-lockfile-after-a-rebase). A new
    skill needs its self-reference in the root `apm.yml` `devDependencies`.
-2. **Validators.** `npm run validate-skills` and `npm run docs:check` pass. Atomic skills keep the
-   headless contract and flows their declared wiring; `npm test` enforces both.
+2. **Validators.** `npm run validate-skills` and `npm run docs:check` pass.
 3. **Changeset.** A PR that touches `src/skills/` carries a changeset; CI fails without one.
-4. **Docs.** A changed skill description, Inputs, Outputs or Results gets its README and
-   `docs/atomic-skills.md` entries reviewed, then `npm run readme:stamp`.
-5. **Tests & review criteria.** Every added or retained test needs an observable defect and must sit
-   at the cheapest reliable layer (installation/structural checks, direct script tests, offline grader
-   checks, live evals, or editorial judgment). Do not add prose-repeating regexes where no parser
-   requires literal text; preview eval cost before editing `eval/` (see [testing.md](docs/contributing/testing.md#review-criteria-for-tests)).
-6. **Evals.** Preview and run the build-tier evals (`--changed-since`) and record the result in the
-   PR's `## Evidence`. The regression tier (`--regressions`) runs at epic end or on request.
-7. **Never** declare another katana skill in a skill's `apm.yml`, and never tag or move a `v*` tag by hand.
+4. **Docs.** A changed skill description or dependency gets its `README.md` catalog entry reviewed,
+   then `npm run readme:stamp`.
+5. **Tests & script justification.** Every added or retained test needs an observable defect and
+   must sit at the cheapest reliable layer (see [testing.md](docs/contributing/testing.md#review-criteria-for-tests)).
+   Every shipped script must prevent a concrete harmful side effect or perform a mechanical operation
+   an agent cannot reliably reproduce (see [skill-authoring.md](docs/contributing/skill-authoring.md#scripts-shipped-inside-a-skill)).
+6. **Never** declare another katana skill in a skill's `apm.yml`, and never tag or move a `v*` tag by hand.
 
 ## References
 
@@ -170,11 +164,11 @@ Read the reference before the task it covers. Each keeps the full rules and thei
 
 | Read | Before |
 |---|---|
-| [skill-authoring.md](docs/contributing/skill-authoring.md) | adding, moving or editing a skill: layout, self-references, scripts, shared copies, the taxonomy, the headless contract and flow wiring |
+| [skill-authoring.md](docs/contributing/skill-authoring.md) | adding, moving or editing a skill: layout, self-references, scripts, shared copies, purpose folders and invocation policy |
 | [apm.md](docs/contributing/apm.md) | changing `apm.yml`, the lockfile, a skill's own `apm.yml`, an upstream pin, or how consumers install katana |
-| [testing.md](docs/contributing/testing.md) | adding, editing, retiring or reviewing any test or check: choosing the verification layer, review criteria and a reproducible example |
-| [evals.md](docs/contributing/evals.md) | running `npm run eval`, changing `eval/`, or writing a PR's eval evidence |
-| [docs-generation.md](docs/contributing/docs-generation.md) | changing `README.md`, a guide, the diagrams, or a skill's stamped sections |
+| [testing.md](docs/contributing/testing.md) | adding, editing, retiring or reviewing any test or check: choosing the verification layer and review criteria |
+| [evals.md](docs/contributing/evals.md) | running `npm run eval` or changing the optional scenarios under `eval/` |
+| [docs-generation.md](docs/contributing/docs-generation.md) | changing `README.md`, a guide, the diagrams, or a skill's stamped catalog entry |
 | [releasing.md](docs/contributing/releasing.md) | writing a changeset, or cutting or repairing a release |
 
 ## Re-creating this layout from scratch

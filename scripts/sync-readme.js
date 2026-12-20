@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// The README indexes every skill. The guide adds a contract for each atomic skill.
-// Only --stamp writes, after the author has reviewed both against the shipped sources.
+// The README indexes every published skill with its credits and dependencies.
+// Only --stamp writes, after the author has reviewed the catalog against the shipped sources.
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -9,7 +9,6 @@ import { outsideFences } from "./guides.js";
 
 export const SKILLS_ROOT = "src/skills";
 export const SDLC_ROOT = "src/skills/sdlc";
-export const ATOMIC_ROOT = "src/skills/sdlc/atomic";
 
 /** Every directory at any depth under root that contains a SKILL.md, as repo-relative posix paths. */
 export function findSkills(root = SKILLS_ROOT) {
@@ -48,32 +47,11 @@ export function sectionOf(markdown, title, level = 2) {
   return start === -1 ? undefined : lines.slice(start).join("\n");
 }
 
-/** Normalized `## Inputs`, `## Outputs`, and `## Results` sections for hashing, or `""` if none exist. */
-export function contractOf(skillMd) {
-  const body = skillMd.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "");
-  return ["Inputs", "Outputs", "Results"]
-    .map((title) => {
-      const text = sectionOf(body, title);
-      if (text === undefined) return "";
-      const normalized = text
-        .split("\n")
-        .map((line) => line.trimEnd())
-        .join("\n")
-        .trim();
-      return `## ${title}\n${normalized}`;
-    })
-    .filter(Boolean)
-    .join("\n\n");
-}
-
-/** The hash an entry is stamped with, from a skill's SKILL.md text and its apm.yml text (or null). */
+/** The hash an entry is stamped with, from a skill's SKILL.md description and its apm.yml dependencies. */
 export function skillHash(skillMd, apmYml) {
   const frontmatter = frontmatterOf(skillMd);
   const description = frontmatter.match(/^description:[ \t]*(.*)$/m)?.[1].trim() ?? "";
-  const contract = contractOf(skillMd);
-  const payload = contract
-    ? `${description}\n${dependenciesOf(apmYml ?? "")}\n${contract}`
-    : `${description}\n${dependenciesOf(apmYml ?? "")}`;
+  const payload = `${description}\n${dependenciesOf(apmYml ?? "")}`;
   return createHash("sha256")
     .update(payload)
     .digest("hex")
@@ -99,12 +77,6 @@ const catalog = {
   stampSeparator: " ",
   entry: /^(- \*\*\[`([^`]+)`\]\(\.\/(src\/skills\/[^)\s]+)\)\*\*)(?:[ \t]*<!-- stamp: ([^\s>]+) -->)?/gm,
 };
-const contracts = {
-  file: "docs/atomic-skills.md",
-  marker: "atomic-contracts",
-  stampSeparator: "\n",
-  entry: /^(## \[`([^`]+)`\]\(\.\.\/(src\/skills\/[^)\s]+)\))(?:\r?\n<!-- stamp: ([^\s>]+) -->)?$/gm,
-};
 
 function readSkill(path) {
   const markdown = readFileSync(join(path, "SKILL.md"), "utf8");
@@ -113,8 +85,6 @@ function readSkill(path) {
   return { path, name: path.split("/").at(-1), hash: skillHash(markdown, apm), markdown, apm };
 }
 
-// Credits and dependency declarations belong with the detailed entry. Atomic skills
-// keep those details in the guide, other skills in the catalog.
 function requiredCredits(markdown) {
   const metadata = frontmatterOf(markdown);
   const source = metadata.match(/^\s*adapted-from:\s*(.*)$/m)?.[1] ?? "";
@@ -131,7 +101,7 @@ function requiredDependencies({ markdown, apm }, skills) {
     if (skills.some((skill) => skill.name === name)) details.add(token);
   }
 
-  // The skill manifests pin an upstream repo and select skills by folder path.
+  // Skill manifests pin an upstream repo and select skills by folder path.
   const dependencies = dependenciesOf(apm);
   for (const [, value] of dependencies.matchAll(/^\s*(?:- git:|ref:)\s*["']?([^\s"']+)/gm)) details.add("`" + value + "`");
   for (const [, path] of dependencies.matchAll(/^\s*-\s+["']?([^\s"':]+)["']?\s*$/gm)) {
@@ -166,15 +136,13 @@ function checkDocument(doc, skills, stamp) {
     if (seen.has(path)) problems.push(`${doc.file}: ${path} has a duplicate entry.`);
     seen.add(path);
     if (!stamp && hash !== skill.hash) problems.push(`${doc.file}: ${path} has ${hash ? "a stale stamp" : "no stamp"}.`);
-    if (doc === contracts || !path.startsWith(`${ATOMIC_ROOT}/`)) {
-      const content = body.slice(match.index + line.length, entries[i + 1]?.index);
-      const prose = content.replaceAll("`", "").replace(/\s+/g, " ");
-      for (const credit of requiredCredits(skill.markdown)) {
-        if (!prose.includes(credit)) problems.push(`${doc.file}: ${name} is missing a credit. Include ${credit}.`);
-      }
-      for (const token of requiredDependencies(skill, skills)) {
-        if (!content.includes(token)) problems.push(`${doc.file}: ${name} is missing a dependency. Include ${token}.`);
-      }
+    const content = body.slice(match.index + line.length, entries[i + 1]?.index);
+    const prose = content.replaceAll("`", "").replace(/\s+/g, " ");
+    for (const credit of requiredCredits(skill.markdown)) {
+      if (!prose.includes(credit)) problems.push(`${doc.file}: ${name} is missing a credit. Include ${credit}.`);
+    }
+    for (const token of requiredDependencies(skill, skills)) {
+      if (!content.includes(token)) problems.push(`${doc.file}: ${name} is missing a dependency. Include ${token}.`);
     }
     updated += body.slice(cursor, match.index) + head + doc.stampSeparator + `<!-- stamp: ${skill.hash} -->`;
     cursor = match.index + line.length;
@@ -189,16 +157,15 @@ function checkDocument(doc, skills, stamp) {
 
 function main() {
   const skills = findSkills().map(readSkill);
-  const atomic = skills.filter(({ path }) => path.startsWith(`${ATOMIC_ROOT}/`));
   const stamp = process.argv.includes("--stamp");
-  const problems = [...checkDocument(catalog, skills, stamp), ...checkDocument(contracts, atomic, stamp)];
+  const problems = checkDocument(catalog, skills, stamp);
   if (problems.length) {
     console.error(problems.join("\n"));
-    console.error("Review the catalog and atomic guide against SKILL.md and apm.yml before running npm run readme:stamp.");
+    console.error("Review the catalog against SKILL.md and apm.yml before running npm run readme:stamp.");
     process.exitCode = 1;
     return;
   }
-  console.log(`ok README.md covers ${skills.length} skills and ${contracts.file} covers ${atomic.length} contracts`);
+  console.log(`ok README.md covers ${skills.length} skills`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) main();

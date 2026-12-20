@@ -1,7 +1,7 @@
 # Setting up a factory repo
 
 Read when `AGENTS.md` has a `<!-- factory-repo:start -->` block: this is the team's factory repo, where
-the flows start, and its `## Other Repos` pointers name the code repos. Only the marker decides.
+Katana runs, and its `## Other Repos` pointers name the code repos. Only the marker decides.
 
 ## Step 1: explore
 
@@ -23,8 +23,8 @@ repository, `foundAt` or `foundRemote`.
 ## Step 2: present and choose
 
 Show the linked repos beside the skills: on disk (with layout and checkout), missing, holding another
-repository, or found elsewhere. Picking any flow brings `resolve-workspace`, which reads this registry
-on each run.
+repository, or found elsewhere. Picking any planning, design, or implementation skill brings
+`resolve-workspace`, which reads this registry on each run.
 
 ## Step 7: report
 

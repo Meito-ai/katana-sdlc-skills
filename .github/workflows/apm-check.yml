@@ -79,12 +79,15 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Fetch tags so check-version can verify marketplace.json against the released tag tree.
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       # The scripts are dependency-free, so there is deliberately no npm install.
       - run: node scripts/validate-skills.js
-      # Includes version sync, catalog, contracts, links, artwork and diagrams.
+      # Includes version sync, catalog, links, artwork and diagrams.
       # Runs the full offline suite (reporting its result and rejecting empty/skipped/failed runs)
       # and verifies the published skill and evaluation inventory in README.md.
       - run: npm run docs:check

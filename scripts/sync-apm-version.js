@@ -17,6 +17,7 @@
  *
  * Run with --check to verify instead of write (used in CI).
  */
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { guides } from "./guides.js";
@@ -91,74 +92,145 @@ const [owner] = repo.split("/");
 const field = (frontmatter, key) =>
   frontmatter.match(new RegExp(`^${key}:[ \\t]*(["']?)(.*?)\\1[ \\t]*$`, "m"))?.[2];
 
-const plugins = findSkills(SKILLS_ROOT)
-  .map((dir) => {
-    const frontmatter = frontmatterOf(readFileSync(join(dir, "SKILL.md"), "utf8"));
-    const name = field(frontmatter, "name");
-    if (!name) {
-      console.error(`${dir}/SKILL.md has no frontmatter "name:" to list it in the marketplace by.`);
-      process.exit(1);
-    }
-    // What `apm marketplace browse` shows beside the name.
-    const description = field(frontmatter, "description");
-    return {
-      name,
-      ...(description && { description }),
-      version,
-      source: { source: "git-subdir", url: repo, path: dir, ref: `v${version}` },
-    };
-  })
-  .sort((a, b) => a.name.localeCompare(b.name));
+function gitOut(...args) {
+  const res = spawnSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  return res.status === 0 ? res.stdout : null;
+}
 
-const marketplace = `${JSON.stringify(
-  { name: "katana", owner: { name: owner, url: `https://github.com/${owner}` }, plugins },
-  null,
-  2
-)}\n`;
-
-if (CHECK) {
-  const committed = existsSync(MARKETPLACE) ? readFileSync(MARKETPLACE, "utf8") : null;
-  let listed = [];
-  try {
-    listed = JSON.parse(committed ?? "{}").plugins ?? [];
-  } catch {
-    // Unparseable: reported as stale below.
+function findSkillsAtTag(tag) {
+  const ref = `refs/tags/${tag}`;
+  if (gitOut("rev-parse", "--verify", "--quiet", ref) === null) return null;
+  const out = gitOut("ls-tree", "-r", "--name-only", ref, "--", SKILLS_ROOT);
+  if (out === null) return null;
+  const dirs = out
+    .split(/\r?\n/)
+    .filter((f) => f.endsWith("/SKILL.md"))
+    .map((f) => f.slice(0, -"/SKILL.md".length))
+    .filter((dir) => !dir.slice(SKILLS_ROOT.length + 1).split("/").some((seg) => seg.startsWith(".")))
+    .sort();
+  const top = [];
+  for (const dir of dirs) {
+    if (!top.some((parent) => dir.startsWith(`${parent}/`))) top.push(dir);
   }
-  const listedNames = new Set(listed.map((plugin) => plugin.name));
-  const skillNames = new Set(plugins.map((plugin) => plugin.name));
+  return top.map((dir) => ({ dir, skillMd: gitOut("show", `${ref}:${dir}/SKILL.md`) ?? "" }));
+}
 
-  if (committed === null) {
-    console.error(`✗ ${MARKETPLACE} is missing.`);
+function checkPluginPins(listed) {
+  let bad = false;
+  for (const { name, source } of listed.filter((plugin) => plugin.source?.ref !== `v${version}`)) {
+    console.error(`✗ ${name} pins ${source?.ref} in ${MARKETPLACE}, package.json is ${version}.`);
+    bad = true;
+  }
+  for (const plugin of listed.filter((plugin) => plugin.version !== version)) {
+    const declared = plugin.version === undefined ? "no version" : `version ${plugin.version}`;
+    console.error(`✗ ${plugin.name} declares ${declared} in ${MARKETPLACE}, package.json is ${version}.`);
+    bad = true;
+  }
+  return bad;
+}
+
+function hasPendingChangesets() {
+  if (!existsSync(".changeset")) return false;
+  return readdirSync(".changeset").some((f) => f.endsWith(".md") && f !== "README.md");
+}
+
+function buildPlugins(entries) {
+  return entries
+    .map(({ dir, skillMd }) => {
+      const frontmatter = frontmatterOf(skillMd);
+      const name = field(frontmatter, "name");
+      if (!name) {
+        console.error(`${dir}/SKILL.md has no frontmatter "name:" to list it in the marketplace by.`);
+        process.exit(1);
+      }
+      // What `apm marketplace browse` shows beside the name.
+      const description = field(frontmatter, "description");
+      return {
+        name,
+        ...(description && { description }),
+        version,
+        source: { source: "git-subdir", url: repo, path: dir, ref: `v${version}` },
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// Keep .claude-plugin/marketplace.json aligned with the tagged release tree whenever v<version>
+// is already tagged (or pending changesets signal unreleased changes on top of v<version>), so
+// consumers installing from main before the next release never resolve paths absent from v<version>.
+const taggedSkills = findSkillsAtTag(`v${version}`);
+let existingPlugins = null;
+if (existsSync(MARKETPLACE)) {
+  try {
+    const parsed = JSON.parse(readFileSync(MARKETPLACE, "utf8"));
+    if (Array.isArray(parsed.plugins) && parsed.plugins.length > 0) existingPlugins = parsed.plugins;
+  } catch {}
+}
+const existingMatchesVersion =
+  existingPlugins !== null &&
+  existingPlugins.every((plugin) => plugin.version === version && plugin.source?.ref === `v${version}`);
+const deferToReleasedMarketplace =
+  taggedSkills === null &&
+  hasPendingChangesets() &&
+  existsSync(MARKETPLACE) &&
+  (CHECK || existingMatchesVersion);
+
+if (deferToReleasedMarketplace) {
+  if (!existingPlugins) {
+    console.error(`✗ ${MARKETPLACE} is unparseable or empty.`);
     drifted = true;
-  } else if (committed !== marketplace) {
-    for (const { name } of plugins.filter((plugin) => !listedNames.has(plugin.name))) {
-      console.error(`✗ ${name} has no entry in ${MARKETPLACE}.`);
+  } else {
+    if (checkPluginPins(existingPlugins)) drifted = true;
+    if (!drifted && !CHECK) {
+      console.log(`✓ ${MARKETPLACE} kept at released v${version} (${existingPlugins.length} skills; pending changesets will refresh on release)`);
     }
-    for (const { name } of listed.filter((plugin) => !skillNames.has(plugin.name))) {
-      console.error(`✗ ${MARKETPLACE} lists ${name}, which is no skill under ${SKILLS_ROOT}/.`);
-    }
-    for (const { name, source } of listed.filter((plugin) => plugin.source?.ref !== `v${version}`)) {
-      console.error(`✗ ${name} pins ${source?.ref} in ${MARKETPLACE}, package.json is ${version}.`);
-    }
-    for (const plugin of listed.filter((plugin) => plugin.version !== version)) {
-      const declared = plugin.version === undefined ? "no version" : `version ${plugin.version}`;
-      console.error(`✗ ${plugin.name} declares ${declared} in ${MARKETPLACE}, package.json is ${version}.`);
-    }
-    console.error(`✗ ${MARKETPLACE} is stale: it differs from what package.json ${version} and ${SKILLS_ROOT}/ give.`);
-    drifted = true;
   }
 } else {
-  mkdirSync(dirname(MARKETPLACE), { recursive: true });
-  writeFileSync(MARKETPLACE, marketplace);
-  console.log(`✓ ${MARKETPLACE} lists ${plugins.length} skills at v${version}`);
+  const skillEntries =
+    taggedSkills ??
+    findSkills(SKILLS_ROOT).map((dir) => ({ dir, skillMd: readFileSync(join(dir, "SKILL.md"), "utf8") }));
+  const sourceLabel = taggedSkills ? `tag v${version}` : `${SKILLS_ROOT}/`;
+  const plugins = buildPlugins(skillEntries);
+
+  const marketplace = `${JSON.stringify(
+    { name: "katana", owner: { name: owner, url: `https://github.com/${owner}` }, plugins },
+    null,
+    2
+  )}\n`;
+
+  if (CHECK) {
+    const committed = existsSync(MARKETPLACE) ? readFileSync(MARKETPLACE, "utf8") : null;
+    const listed = existingPlugins ?? [];
+    const listedNames = new Set(listed.map((plugin) => plugin.name));
+    const skillNames = new Set(plugins.map((plugin) => plugin.name));
+
+    if (committed === null) {
+      console.error(`✗ ${MARKETPLACE} is missing.`);
+      drifted = true;
+    } else if (committed !== marketplace) {
+      for (const { name } of plugins.filter((plugin) => !listedNames.has(plugin.name))) {
+        console.error(`✗ ${name} has no entry in ${MARKETPLACE}.`);
+      }
+      for (const { name } of listed.filter((plugin) => !skillNames.has(plugin.name))) {
+        console.error(`✗ ${MARKETPLACE} lists ${name}, which is no skill under ${sourceLabel}.`);
+      }
+      checkPluginPins(listed);
+      console.error(`✗ ${MARKETPLACE} is stale: it differs from what package.json ${version} and ${sourceLabel} give.`);
+      drifted = true;
+    }
+  } else {
+    mkdirSync(dirname(MARKETPLACE), { recursive: true });
+    writeFileSync(MARKETPLACE, marketplace);
+    console.log(`✓ ${MARKETPLACE} lists ${plugins.length} skills at v${version} (from ${sourceLabel})`);
+  }
 }
 
 const [major, minor] = version.split(".");
 const escapedRepo = repo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const ownEntry = new RegExp(`^\\s*(?:-\\s+)?git:\\s*["']?(?:https://github\\.com/)?${escapedRepo}(?:[/"'\\s]|$)`);
-// The one-line form, `apm install "<repo>/<subpath>#vX.Y.Z"`: only this repo's
-// pin moves, wherever on the line it sits.
-const ownOneLine = new RegExp(`(?<![\\w./-])(${escapedRepo}(?:/[^\\s"'#]*)?)#v\\d+\\.\\d+\\.\\d+\\b`, "g");
+// The one-line form (`apm install "<repo>/<subpath>#vX.Y.Z"`) and Warp skill references
+// (`github.com:<repo>@vX.Y.Z`): only this repo's pin moves, wherever on the line it sits.
+const ownOneLine = new RegExp(`(?<![\\w./-])(${escapedRepo}(?:/[^\\s"'#@]*)?)([#@])v\\d+\\.\\d+\\.\\d+\\b`, "g");
 
 /** Every .md file under dir, at any depth. */
 function findMarkdown(dir) {
@@ -176,7 +248,7 @@ for (const doc of [...guides, "AGENTS.md", ...contributing, ...findMarkdown(SKIL
   let changed = false;
 
   lines.forEach((line, i) => {
-    let pinned = line.replace(ownOneLine, `$1#v${version}`);
+    let pinned = line.replace(ownOneLine, `$1$2v${version}`);
     if (/^\s*ref:/.test(line) && ownDependency) {
       pinned = pinned
         .replace(/\bv\d+\.\d+\.\d+\b/g, `v${version}`)

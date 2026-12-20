@@ -100,11 +100,9 @@ Sort each item into exactly one bucket:
   user level and in a repo;
 - **duplicate** -- several near-duplicate copies of a shared item; diff them and mark the newest
   (by its own last-modified commit) as the one that moves;
-- **repo-specific** -- a hook, script or CI step in that repo reads it by path; it never moves, even
-  if a near-identical copy exists elsewhere;
-- **verification pack** -- the directory a repo's `Verification:` line names, with its feature files
-  and helpers: repo-specific, whatever it looks like. It and the `Verification:` line stay in that repo,
-  never moved; the factory repo's own product map comes only from `/create-verification-map`;
+- **repo-specific** -- a hook, script or CI step in that repo reads it by path, or a consumer-authored
+  runbook, test suite, ADR or verification map that belongs to that repo: it stays where it is,
+  never moved or deleted;
 - **installed** -- it came from a package manager or marketplace, not authored in the repo; it stays
   where it is and is declared in the factory repo's manifest instead (see
   [apm-manifest.md](apm-manifest.md)).
@@ -116,8 +114,8 @@ Done when every found item has exactly one bucket, and every duplicate has its n
 Show, and let the user edit before anything is written:
 
 - one table, every item with its current location and its destination (shared and duplicate items:
-  the factory repo, one copy; repo-specific items and verification packs: stay; installed: stays
-  installed, declared in the manifest);
+  the factory repo, one copy; repo-specific items: stay; installed: stays installed, declared in the
+  manifest);
 - the lines each child repo loses: the moved item itself, and any line in that repo's own
   `AGENTS.md` / `CLAUDE.md` that pointed at it;
 - the user-level items to remove once the factory repo holds them;
@@ -156,6 +154,3 @@ own branch, and no remote was touched.
 - Nothing is pushed: the user reviews and pushes every branch.
 - Rerunning this skill later, from inside the factory repo, refreshes the pointers and moves in
   anything newly shared.
-- A product with something to run and no product map: from the factory repo, run
-  `/create-verification-map` when installed. It records one map for every child repo the product runs
-  from in the factory repo itself, and changes no child.

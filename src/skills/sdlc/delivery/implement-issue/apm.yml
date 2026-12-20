@@ -1,0 +1,19 @@
+# Per-skill manifest: consumers install this skill by its subpath, and a
+# subpath install reads THIS file, not the repo root's.
+#
+# `version:` is kept equal to package.json by scripts/sync-apm-version.js.
+name: implement-issue
+version: 0.21.4
+description: Implement a request, ticket or spec, test and review the integrated change, and hand off to open-pr
+license: MIT
+
+# Upstream skills invoked during implementation and review. SKILL.md states the
+# same requirement in prose because a consumer's own pin wins silently.
+dependencies:
+  apm:
+    - git: mattpocock/skills
+      ref: "^1.3.2"
+      skills:
+        - engineering/tdd
+        - engineering/diagnosing-bugs
+        - engineering/code-review

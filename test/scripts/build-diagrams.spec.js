@@ -49,7 +49,7 @@ test('--check names stale and missing SVGs without writing, and a repeat build i
 
 test('requires every SDLC skill as a visible map step or lane, even if its name occurs in prose', (t) => {
   const repo = fixture(t);
-  const skill = join(repo, 'src/skills/sdlc/atomic/extra-step');
+  const skill = join(repo, 'src/skills/sdlc/planning/extra-step');
   mkdirSync(skill);
   writeFileSync(join(skill, 'SKILL.md'), '---\nname: extra-step\n---\n');
   const path = join(repo, 'docs/diagrams/workflows.json');

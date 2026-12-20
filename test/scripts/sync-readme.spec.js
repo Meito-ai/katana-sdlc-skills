@@ -7,45 +7,12 @@ import { describe, test } from 'node:test';
 
 import { skillHash } from '../../scripts/sync-readme.js';
 
-const SKILL_MD = (description) => `---\nname: wsjf\ndescription: "${description}"\n---\n\n# WSJF\n\nBody.\n`;
-const ATOMIC_SKILL_MD = ({
-  description = 'Scores work.',
-  inputs = '- **`targets`** (required): targets file.',
-  outputs = '- **`output`** (required): scores file.',
-  results = '- `done`: `done: <output>`.\n- `decision needed`: none.\n- `blocked`: `blocked: missing <input>`.',
-  steps = 'Run the script.',
-} = {}) =>
-  [
-    '---',
-    'name: wsjf',
-    `description: "${description}"`,
-    '---',
-    '',
-    '# WSJF',
-    '',
-    'Intro prose.',
-    '',
-    '## Inputs',
-    '',
-    inputs,
-    '',
-    '## Outputs',
-    '',
-    outputs,
-    '',
-    '## Results',
-    '',
-    results,
-    '',
-    '## Steps',
-    '',
-    steps,
-    '',
-  ].join('\n');
+const SKILL_MD = (description = 'Scores work.') =>
+  `---\nname: wsjf\ndescription: "${description}"\n---\n\n# WSJF\n\nBody.\n`;
 const APM_YML = (version, ref) =>
   `# A comment\nname: thing\nversion: ${version}\ndependencies:\n  apm:\n    - git: owner/repo\n      ref: "${ref}"  # why\n`;
 
-const WSJF = 'src/skills/sdlc/atomic/wsjf';
+const WSJF = 'src/skills/sdlc/planning/wsjf';
 
 describe('skillHash', () => {
   test('changes with the description and with the dependencies', () => {
@@ -60,42 +27,12 @@ describe('skillHash', () => {
     assert.equal(skillHash(SKILL_MD('Scores work.').replace('Body.', 'Other body.'), APM_YML('0.2.3', '^1.3.2')), base);
     assert.equal(
       skillHash(SKILL_MD('Scores work.'), APM_YML('0.2.3', '^1.3.2').replace('  # why', '  # because')),
-      base
+      base,
     );
   });
 
   test('a skill without an apm.yml hashes its description alone', () => {
     assert.match(skillHash(SKILL_MD('Scores work.'), null), /^[0-9a-f]{12}$/);
-  });
-
-  test('changes when declared Inputs, Outputs, or Results change without a description edit', () => {
-    const base = skillHash(ATOMIC_SKILL_MD(), null);
-    assert.notEqual(
-      skillHash(ATOMIC_SKILL_MD({ inputs: '- **`targets`** (required): targets file.\n- `extra` (optional): extra.' }), null),
-      base,
-    );
-    assert.notEqual(
-      skillHash(ATOMIC_SKILL_MD({ outputs: '- **`output`** (required): scores file.\n- `report` (optional): report.' }), null),
-      base,
-    );
-    assert.notEqual(
-      skillHash(ATOMIC_SKILL_MD({ results: '- `done`: `done: <output>`.\n- `decision needed`: none.\n- `blocked`: `blocked: bad input`.' }), null),
-      base,
-    );
-  });
-
-  test('ignores prose edits outside Inputs, Outputs, and Results, and headings inside fenced code blocks', () => {
-    const base = skillHash(ATOMIC_SKILL_MD(), null);
-    assert.equal(skillHash(ATOMIC_SKILL_MD({ steps: 'Run the script carefully.' }), null), base);
-    const example = '~~~markdown\n## Inputs\nExample only\n~~~';
-    assert.equal(skillHash(ATOMIC_SKILL_MD().replace('Intro prose.', example), null), base);
-    assert.equal(
-      skillHash(
-        ATOMIC_SKILL_MD({ steps: '```markdown\n## Inputs\n- `fake` (optional): example\n```' }),
-        null,
-      ),
-      base,
-    );
   });
 });
 
@@ -108,75 +45,60 @@ function fixture(t) {
   const read = (path) => readFileSync(join(cwd, path), 'utf8');
   const run = (...args) => spawnSync(process.execPath, [SYNC, ...args], { cwd, encoding: 'utf8' });
   mkdirSync(join(cwd, WSJF), { recursive: true });
-  mkdirSync(join(cwd, 'docs'));
-  write(WSJF + '/SKILL.md', ATOMIC_SKILL_MD());
+  write(WSJF + '/SKILL.md', SKILL_MD());
   write('README.md', [
     '# Example',
     '<!-- catalog:start -->',
-    '- **[`wsjf`](./src/skills/sdlc/atomic/wsjf)** Atomic · Ranks work.',
+    '- **[`wsjf`](./src/skills/sdlc/planning/wsjf)** — Ranks work.',
     '<!-- catalog:end -->',
-  ].join('\n'));
-  write('docs/atomic-skills.md', [
-    '<!-- atomic-contracts:start -->',
-    '## [`wsjf`](../src/skills/sdlc/atomic/wsjf)',
-    'Read `targets` and return `done: <output>` with `output`.',
-    '<!-- atomic-contracts:end -->',
   ].join('\n'));
   return { cwd, read, write, run };
 }
 
-describe('catalog and contract guide', () => {
-  test('stamps both entries explicitly and detects a changed contract in each file', (t) => {
+describe('catalog stamping', () => {
+  test('stamps entries explicitly and detects a changed description', (t) => {
     const { read, write, run } = fixture(t);
     assert.match(run().stderr, /no stamp/);
     assert.equal(run('--stamp').status, 0);
     assert.equal(run().status, 0);
     const readme = read('README.md');
-    const guide = read('docs/atomic-skills.md');
-    assert.match(guide, /^## \[`wsjf`\]\([^)]+\)\n<!-- stamp: [0-9a-f]+ -->$/m);
     assert.equal(run('--stamp').status, 0);
-    assert.equal(read('docs/atomic-skills.md'), guide);
     assert.equal(read('README.md'), readme);
-    write(WSJF + '/SKILL.md', ATOMIC_SKILL_MD({ inputs: '- **`targets`** (required): ranked JSON.' }));
+    write(WSJF + '/SKILL.md', SKILL_MD('Scores and ranks backlog work.'));
     const result = run();
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /README.md.*wsjf.*stale/);
-    assert.match(result.stderr, /docs\/atomic-skills.md.*wsjf.*stale/);
-    assert.equal(read('docs/atomic-skills.md'), guide);
+    assert.match(result.stderr, /README\.md.*wsjf.*stale/);
     assert.equal(read('README.md'), readme);
   });
 });
 
-test('flags missing, duplicate and mismatched entries in the right document', (t) => {
+test('flags missing, duplicate and mismatched entries', (t) => {
   const { read, write, run } = fixture(t);
   const item = read('README.md').split('\n')[2];
   write('README.md', read('README.md').replace(item, [item, item, item.replace('`wsjf`', '`wrong`')].join('\n')));
-  write('docs/atomic-skills.md', read('docs/atomic-skills.md').replaceAll('wsjf', 'gone'));
   const result = run('--stamp');
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /README.md.*wsjf.*duplicate/);
-  assert.match(result.stderr, /README.md.*wrong/);
-  assert.match(result.stderr, /docs\/atomic-skills.md.*wsjf.*missing/);
-  assert.match(result.stderr, /docs\/atomic-skills.md.*gone/);
+  assert.match(result.stderr, /README\.md.*wsjf.*duplicate/);
+  assert.match(result.stderr, /README\.md.*wrong/);
 });
 
 test('reviewing a stamp cannot hide missing credits or outdated upstream requirements', (t) => {
   const { write, read, run } = fixture(t);
-  write(WSJF + '/SKILL.md', ATOMIC_SKILL_MD().replace('name: wsjf', [
+  write(WSJF + '/SKILL.md', SKILL_MD().replace('name: wsjf', [
     'name: wsjf',
     'metadata:',
     '  adapted-from: "https://github.com/example/tools/tree/main/scorer"',
     '  adapted-license: "MIT, Example"',
   ].join('\n')));
   write(WSJF + '/apm.yml', APM_YML('0.2.3', '^1.3.2') + '      skills:\n        - data/scorer\n');
-  const guide = read('docs/atomic-skills.md');
-  write('docs/atomic-skills.md', guide.replace('Read', 'Uses `owner/repo` `^1.2.0`. Read'));
+  const readme = read('README.md');
+  write('README.md', readme.replace('Ranks work.', 'Uses `owner/repo` `^1.2.0`. Ranks work.'));
   const result = run('--stamp');
   assert.equal(result.status, 1);
   for (const token of ['example/tools', 'MIT', '^1.3.2', 'scorer']) {
     assert.ok(result.stderr.includes(token), result.stderr);
   }
-  write('docs/atomic-skills.md', guide.replace('Read', 'Adapted from example/tools (MIT). Uses `owner/repo` `^1.3.2` `scorer`. Read'));
+  write('README.md', readme.replace('Ranks work.', 'Adapted from example/tools (MIT). Uses `owner/repo` `^1.3.2` `scorer`. Ranks work.'));
   assert.equal(run('--stamp').status, 0);
   assert.equal(run().status, 0);
 });
@@ -187,21 +109,21 @@ test('rejects a second catalog even if the first one is still in sync', (t) => {
   write('README.md', read('README.md').repeat(2));
   const result = run();
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /README.md.*catalog:start/);
+  assert.match(result.stderr, /README\.md.*catalog:start/);
 });
 
 test('each catalog entry names its own sibling requirements', (t) => {
   const { cwd, write, read, run } = fixture(t);
-  const flow = 'src/skills/sdlc/flows/intake';
-  const adapter = 'src/skills/sdlc/adapters/issue-tracker';
-  mkdirSync(join(cwd, flow), { recursive: true });
-  mkdirSync(join(cwd, adapter), { recursive: true });
-  write(flow + '/SKILL.md', '# Intake\n\n## Requirements\n\n- **`issue-tracker`**\n');
-  write(adapter + '/SKILL.md', '# Issue tracker\n');
+  const intake = 'src/skills/sdlc/planning/intake';
+  const tracker = 'src/skills/sdlc/tracker/issue-tracker';
+  mkdirSync(join(cwd, intake), { recursive: true });
+  mkdirSync(join(cwd, tracker), { recursive: true });
+  write(intake + '/SKILL.md', '# Intake\n\n## Requirements\n\n- **`issue-tracker`**\n');
+  write(tracker + '/SKILL.md', '# Issue tracker\n');
   const catalog = read('README.md').replace('<!-- catalog:start -->', [
     '<!-- catalog:start -->',
-    '- **[`intake`](./src/skills/sdlc/flows/intake)** Flow · Routes requests.',
-    '- **[`issue-tracker`](./src/skills/sdlc/adapters/issue-tracker)** Adapter · Reads tracker items.',
+    '- **[`intake`](./src/skills/sdlc/planning/intake)** — Routes requests.',
+    '- **[`issue-tracker`](./src/skills/sdlc/tracker/issue-tracker)** — Reads tracker items.',
   ].join('\n'));
   write('README.md', catalog);
   const result = run('--stamp');
@@ -214,18 +136,18 @@ test('each catalog entry names its own sibling requirements', (t) => {
 
 test('requires a license per adapted project even when several share a license', (t) => {
   const { write, read, run } = fixture(t);
-  write(WSJF + '/SKILL.md', ATOMIC_SKILL_MD().replace('name: wsjf', [
+  write(WSJF + '/SKILL.md', SKILL_MD().replace('name: wsjf', [
     'name: wsjf',
     'metadata:',
     '  adapted-from: "https://github.com/mattpocock/skills; https://github.com/anthropics/claude-code-security-review"',
     '  adapted-license: "MIT, Matt Pocock; MIT, Anthropic"',
   ].join('\n')));
-  const guide = read('docs/atomic-skills.md').replace('Read',
-    'Adapted from `mattpocock/skills` (MIT) and `anthropics/claude-code-security-review`. Read');
-  write('docs/atomic-skills.md', guide);
+  const readme = read('README.md').replace('Ranks work.',
+    'Adapted from `mattpocock/skills` (MIT) and `anthropics/claude-code-security-review`. Ranks work.');
+  write('README.md', readme);
   const result = run('--stamp');
   assert.equal(result.status, 1);
   assert.match(result.stderr, /wsjf.*anthropics\/claude-code-security-review.*MIT/);
-  write('docs/atomic-skills.md', guide.replace('review`.', 'review` (MIT).'));
+  write('README.md', readme.replace('review`.', 'review` (MIT).'));
   assert.equal(run('--stamp').status, 0);
 });

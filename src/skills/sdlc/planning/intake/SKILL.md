@@ -1,0 +1,80 @@
+---
+name: intake
+description: "Route any incoming request, free text, error report or tracker item: answer a question, record a duplicate, or hand off to bug-intake, build-up-spec, slice-spec or implement-issue."
+disable-model-invocation: true
+metadata:
+  adapted-from: "https://github.com/warpdotdev/warp-factory-examples/tree/dd169643/examples/warp-default-blueprint; https://github.com/mattpocock/skills/tree/f3fc5632/skills/engineering/triage"
+  adapted-license: "MIT, Denver Technologies, Inc. (Warp), see LICENSE-warp-factory-examples; MIT, Matt Pocock, see LICENSE-mattpocock-skills"
+---
+
+# Intake
+
+Classify any incoming request — free text, an error/bug report, or a tracker item — and route it to
+the right next step so nobody has to choose one up front.
+
+Ask nothing during triage itself: when goal or kind is ambiguous, choose the best-supported default
+(marking it provisional so the downstream skill confirms it with a person). Never close an item as
+`wontfix` here — only a person decides that in `build-up-spec` or `bug-intake`.
+
+## Requirements
+
+- **`survey-area`**, **`check-ready`**, and **`issue-tracker`** (operations named in bold below).
+- **In a factory repo** (`<!-- factory-repo:start -->` in `AGENTS.md`): **`resolve-workspace`**.
+- **Downstream skills by route**: `bug-intake`, `build-up-spec`, `slice-spec`, and `implement-issue`
+  (checked when that route is chosen).
+
+## 1. Gather context
+
+Resolve the tracker adapter per [issue-tracker](../issue-tracker/SKILL.md). Read the request and its
+origin:
+
+- **Tracker item** (id or URL): **Fetch an item** (title, body, state, labels, children, blockers,
+  comments, and **Epic PRD** if applicable). Stop if the item is already closed.
+- **Error/bug report**: stack trace, alert, or automated failure report.
+- **Free text, URL, or file**: fetch a URL's page or read the local file as a cited source.
+
+Locate the knowledge base (`Knowledge base:` in the katana block, else where `AGENTS.md`/`CLAUDE.md`
+points, else `docs/`). In a factory repo, run `resolve-workspace` to map affected repos and
+checkouts (taking its recommended role provisionally if a target is open).
+
+Run `survey-area` to inspect relevant code, tests, glossary terms, and prior decisions. **Search**
+the tracker (in `Backlog:` or across targets) for open or closed items tracking the same work,
+excluding the item itself. If the tracker is unreachable, note that search could not run and continue.
+
+Run `check-ready` on the item (with PRD, blockers, and area notes) to see whether it is already
+buildable, blocked, or needs specification/slicing.
+
+## 2. Choose one route
+
+Apply the first rule that matches, citing evidence from the request, code, candidates, and readiness:
+
+1. **Closed tracker item**: stop and report it is closed.
+2. **Question, diagnosis, opinion, or estimate** (not reporting broken behaviour): route to
+   **answer** ([answer.md](answer.md)).
+3. **Candidate tracks the same work** (same domain concept, unless explicitly excluded): route to
+   **duplicate** (candidate item).
+4. **Epic with children**: if open children exist, route to **ready** (`implement-issue` can deliver
+   the spec graph or an unblocked child); if none are open, stop and report no open children.
+5. **New capability already implemented** in code/tests: route to **duplicate** (code location).
+6. **Open blocker or `needs-ui-design`**: stop and report the blocker or missing UX design.
+7. **Ready** (`check-ready` reports ready issue, small epic, or trivial change): route to **ready**.
+8. **Needs slicing** (`check-ready` reports too large for one session and design is settled): route
+   to **slice**.
+9. **Broken behaviour** (something worked or should work and fails): route to **bug**.
+10. **New feature or change**: route to **feature**.
+
+## 3. Hand off
+
+Carry the request, sources, area notes, workspace bindings, and any provisional assumptions directly
+into the next step so nothing is re-surveyed:
+
+- **`answer`**: follow [answer.md](answer.md). If investigation reveals a real change is needed, add
+  the findings to the request and re-route once as a change (never loop twice). Otherwise return the
+  cited answer and leave any tracker item untouched.
+- **`duplicate`**: for a tracker candidate, **Comment** the request on the original item, **Close as
+  duplicate** if the input is a tracker item, and report both links. For a code-only match, report
+  the code location and stop without touching the tracker.
+- **`bug`**: hand off to `bug-intake`.
+- **`feature`**: hand off to `build-up-spec`.
+- **`slice`**: hand off to `slice-spec`.
+- **`ready`**: hand off to `implement-issue`.

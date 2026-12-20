@@ -19,8 +19,8 @@
  *     repo's .claude/skills/ -- so you cannot use or test your own skill while
  *     writing it, and nothing tells you why.
  *  4. An SDLC skill (anything under src/skills/sdlc/) sits in the folder named
- *     for its kind: sdlc/flows/<name>, sdlc/atomic/<name>,
- *     sdlc/adapters/<name>, or sdlc/utilities/<name>.
+ *     for its purpose: sdlc/planning/<name>, sdlc/design/<name>,
+ *     sdlc/delivery/<name>, sdlc/workspace/<name>, or sdlc/tracker/<name>.
  *  5. A skill's own apm.yml must not declare a dependency on this repo. The
  *     transitive git copy replaces the local self-reference on `apm install`
  *     ("last installed wins", in either entry order), so the published
@@ -28,8 +28,7 @@
  *  6. The word budget and sibling disclosure: a `description:` over 35 words,
  *     a SKILL.md body over 1,500 words, an active-path total (SKILL.md body +
  *     top-level sibling .md files + largest .md file per subdirectory) over
- *     4,500 words for SDLC skills (7,000 for non-SDLC skills; ACTIVE_PATH_OVERRIDES
- *     names the exceptions), or a sibling
+ *     4,500 words for SDLC skills (7,000 for non-SDLC skills), or a sibling
  *     .md file / .md-holding subdirectory not disclosed from SKILL.md is an
  *     error.
  */
@@ -42,9 +41,6 @@ const DESCRIPTION_WORDS = 35;
 const BODY_WORDS = 1500;
 const SDLC_ACTIVE_PATH_WORDS = 4500;
 const OTHER_ACTIVE_PATH_WORDS = 7000;
-// Approved per-skill exceptions, keyed by skill path. implement-issue carries the
-// fix-cycle pause rules on top of an already trimmed active path.
-const ACTIVE_PATH_OVERRIDES = { "src/skills/sdlc/flows/implement-issue": 4600 };
 const errors = [];
 
 const wordCount = (text) => text.split(/\s+/).filter(Boolean).length;
@@ -92,7 +88,7 @@ function checkWordBudgetsAndDisclosure(dir, skillMd, refPath, isSdlc, bodyText) 
     }
   }
 
-  const activeBudget = ACTIVE_PATH_OVERRIDES[refPath] ?? (isSdlc ? SDLC_ACTIVE_PATH_WORDS : OTHER_ACTIVE_PATH_WORDS);
+  const activeBudget = isSdlc ? SDLC_ACTIVE_PATH_WORDS : OTHER_ACTIVE_PATH_WORDS;
   if (activePathWords > activeBudget) {
     errors.push(
       `${refPath} active-path total is ${activePathWords} words (budget: ${activeBudget}); trim prompt bloat instead of overflowing into sibling files`
@@ -120,7 +116,7 @@ function findSkills(dir) {
 
 const skillDirs = findSkills(ROOT);
 
-// Self-reference entries in apm.yml, e.g. "- ./src/skills/sdlc/utilities/branch-shutdown".
+// Self-reference entries in apm.yml, e.g. "- ./src/skills/sdlc/workspace/branch-shutdown".
 const apmYml = readFileSync(APM_YML, "utf8");
 const selfRefs = new Set(
   [...apmYml.matchAll(/^\s*-\s+\.\/(src\/skills\/[^\s#]+?)\/?\s*$/gm)].map((m) => m[1])
@@ -180,10 +176,10 @@ for (const dir of skillDirs) {
     }
   }
 
-  if (isSdlc && !/^sdlc\/(flows|atomic|adapters|utilities)\/[^/]+$/.test(rel)) {
+  if (isSdlc && !/^sdlc\/(planning|design|delivery|workspace|tracker)\/[^/]+$/.test(rel)) {
     errors.push(
-      `${dir} is an SDLC skill outside the flows, atomic, adapters and utilities folders.\n` +
-        `    Move it to ${ROOT}/sdlc/{flows,atomic,adapters,utilities}/${name}.`
+      `${dir} is an SDLC skill outside the planning, design, delivery, workspace and tracker folders.\n` +
+        `    Move it to ${ROOT}/sdlc/{planning,design,delivery,workspace,tracker}/${name}.`
     );
   }
 

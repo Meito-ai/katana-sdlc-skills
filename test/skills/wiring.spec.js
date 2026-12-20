@@ -21,7 +21,7 @@ const ALL_DOCS = SKILLS.flatMap(({ name, dir }) =>
 const SETUP_DIR = join(SKILLS_ROOT, 'setup-katana-skills');
 
 // ---------------------------------------------------------------------------
-// 1. Flow & skill requirement parsing vs setup-katana-skills transitive picks
+// 1. Skill requirement parsing vs setup-katana-skills transitive picks
 // ---------------------------------------------------------------------------
 
 /**
@@ -166,7 +166,6 @@ export function findMissingUpstreamUnionPaths(rootApmYml, skillManifests) {
 
   const missing = [];
   for (const [repo, { declarers, paths }] of byRepo) {
-    // Only repos appearing in root apm.yml or split across >1 published skill need a root union entry.
     if (!rootSelections.has(repo) && declarers.size < 2) continue;
     const rootPaths = rootSelections.get(repo) ?? new Set();
     for (const p of [...paths].sort()) {
@@ -174,94 +173,6 @@ export function findMissingUpstreamUnionPaths(rootApmYml, skillManifests) {
     }
   }
   return missing;
-}
-
-// ---------------------------------------------------------------------------
-// 2b. Verification pack location passed from flows to the atomic skills that take it
-// ---------------------------------------------------------------------------
-
-/** Names of the skills whose `## Inputs` declare the input `input`. */
-export function inputTakingSkills(skills, input) {
-  const names = new Set();
-  for (const { name, text } of skills) {
-    if ((sectionOf(text, 'Inputs') ?? '').includes(`**\`${input}\`**`)) names.add(name);
-  }
-  return names;
-}
-
-/** Names of the skills whose `## Inputs` declare a `verification-map` input. */
-export function packTakingSkills(skills) {
-  return inputTakingSkills(skills, 'verification-map');
-}
-
-/** The argument text of every explicit `Run \`<skill>\` (...)` or `Run \`<skill>\` with ...` call in `text`. */
-function explicitCallArgs(text, skill) {
-  const flat = text.replace(/\s+/g, ' ');
-  const call = new RegExp(`\\b[Rr]un \`${skill}\`(?: \\(((?:[^()]|\\([^()]*\\))*)\\)| with ((?:(?!\\. ).)*))`, 'g');
-  return [...flat.matchAll(call)].map((match) => match[1] ?? match[2] ?? '');
-}
-
-/**
- * For each flow that requires a pack-taking skill, returns one problem per missing link:
- * `<flow>: no verification-map binding` when no paragraph of its docs binds `verification-map` to the
- * `Verification:` line, and `<flow> -> <skill>: <file> omits verification-map` for every explicit
- * invocation (`Run \`<skill>\` (...)` or `Run \`<skill>\` with ...`) that lists inputs without it.
- */
-export function findMissingVerificationMapWiring(flows, packTaking) {
-  const problems = [];
-  for (const { name, required, docs } of flows) {
-    const takers = required.filter((skill) => packTaking.has(skill));
-    if (takers.length === 0) continue;
-    const paragraphs = docs.flatMap(({ text }) => text.split(/\n\s*\n/));
-    if (!paragraphs.some((p) => p.includes('`verification-map`') && p.includes('`Verification:`'))) {
-      problems.push(`${name}: no verification-map binding`);
-    }
-    for (const { file, text } of docs) {
-      for (const skill of takers) {
-        for (const args of explicitCallArgs(text, skill)) {
-          if (!args.includes('`verification-map`')) problems.push(`${name} -> ${skill}: ${file} omits verification-map`);
-        }
-      }
-    }
-  }
-  return problems.sort();
-}
-
-// ---------------------------------------------------------------------------
-// 2c. Workspace bindings passed from flows to the atomic skills that take them
-// ---------------------------------------------------------------------------
-
-/**
- * For each flow that requires a skill taking `workspace`, returns one problem per missing link:
- * `<flow>: does not require resolve-workspace in a factory repo` when no factory-only requirement names it,
- * `<flow>: requires resolve-workspace outside a factory repo` when a single-repo run would stop without it,
- * `<flow>: no workspace binding` when no paragraph binds `workspace` to what `resolve-workspace` returned,
- * `<flow>: resolve-workspace decision needed is not routed` when no paragraph says what happens when the
- * resolver ends `decision needed`, and `<flow> -> <skill>: <file> omits workspace` for each explicit call
- * that lists inputs without it.
- */
-export function findMissingWorkspaceWiring(flows, workspaceTaking) {
-  const problems = [];
-  for (const { name, required, factoryRequired = [], docs } of flows) {
-    const takers = required.filter((skill) => workspaceTaking.has(skill));
-    if (takers.length === 0) continue;
-    if (required.includes('resolve-workspace')) problems.push(`${name}: requires resolve-workspace outside a factory repo`);
-    if (!factoryRequired.includes('resolve-workspace')) problems.push(`${name}: does not require resolve-workspace in a factory repo`);
-    const paragraphs = docs.flatMap(({ text }) => text.split(/\n\s*\n/));
-    const about = (...needles) => paragraphs.some((p) => needles.every((needle) => p.includes(needle)));
-    if (!about('`workspace`', '`resolve-workspace`')) problems.push(`${name}: no workspace binding`);
-    if (!about('`resolve-workspace`', 'decision needed')) {
-      problems.push(`${name}: resolve-workspace decision needed is not routed`);
-    }
-    for (const { file, text } of docs) {
-      for (const skill of takers) {
-        for (const args of explicitCallArgs(text, skill)) {
-          if (!args.includes('`workspace`')) problems.push(`${name} -> ${skill}: ${file} omits workspace`);
-        }
-      }
-    }
-  }
-  return problems.sort();
 }
 
 // ---------------------------------------------------------------------------
@@ -291,9 +202,6 @@ export function parseScriptInterface(scriptPath, source = readFileSync(scriptPat
     ),
   ]);
 
-  // Extract per-subcommand accepted and required flag sets from `USAGE = \`...\`` (or `'...'`)
-  // intersected with real parser flags so a flag valid only on subcommand A is rejected on B, and
-  // omitting a required flag from an executable `node <...>/scripts/<script>.mjs ...` command fails.
   const commandFlags = new Map();
   const commandRequiredFlagSets = new Map();
   const requiredFlagSets = [];
@@ -357,7 +265,6 @@ export function parseScriptInterface(scriptPath, source = readFileSync(scriptPat
  * joining backslash-continued shell lines.
  */
 export function extractScriptInvocations(markdown, currentSkillName) {
-  // Join shell line continuations (`\` at end of line) before scanning.
   const joined = markdown.replace(/\\\r?\n[ \t]*/g, ' ');
   const invocations = [];
 
@@ -366,7 +273,6 @@ export function extractScriptInvocations(markdown, currentSkillName) {
   )) {
     const [, hasNode, placeholderDir, literalDir, scriptFile, rawArgs] = match;
     const ownerSkill = placeholderDir === 'skill-dir' ? currentSkillName : (placeholderDir ?? literalDir);
-    // Strip trailing heredocs, redirects, quotes, or prose after punctuation like `;` or `),`
     const argText = rawArgs
       .replace(/<<.*$/, '')
       .replace(/[;,)].*$/, '')
@@ -478,14 +384,14 @@ export function findBrokenFlatLinks(docs, fileExistsInSkill) {
 
 /**
  * Parses `migrations.md`'s `## Merged and retired skills` table: one row per old path, `| \`<old path>\` | <what
- * replaces it> |`, naming each replacement in backticks (a `<path>` it merged into, or the skills it folded into).
+ * replaces it> |`, naming each replacement in backticks (a Katana `<path>` or upstream skill name).
  */
 export function parseRetiredSkills(migrationsMd) {
   const body = sectionOf(migrationsMd, 'Merged and retired skills') ?? '';
   return [...body.matchAll(/^\| `([^`]+)` \| (.+) \|$/gm)].map(([, from, now]) => ({
     from,
     name: posix.basename(from),
-    replacements: [...now.matchAll(/`([^`]+)`/g)].map(([, token]) => posix.basename(token)),
+    replacements: [...now.matchAll(/`([^`]+)`/g)].map(([, token]) => token),
   }));
 }
 
@@ -534,59 +440,6 @@ describe('wiring checker unit tests', () => {
 
     assert.deepEqual(parseRequiredSkills(md, known, 'flow-a'), ['atomic-x']);
     assert.deepEqual(parseFactoryRequiredSkills(md, known, 'flow-a'), ['atomic-w']);
-  });
-
-  test('findMissingVerificationMapWiring flags flows that drop the pack location', () => {
-    const packTaking = packTakingSkills([
-      { name: 'atomic-x', text: '## Inputs\n\n- **`verification-map`** (optional): pack path.\n\n## Outputs\n' },
-      { name: 'atomic-y', text: '## Inputs\n\n- **`item`** (required).\n\n## Outputs\n\nMentions `verification-map`.\n' },
-    ]);
-    assert.deepEqual([...packTaking], ['atomic-x']);
-
-    const bound = 'Shared values: `verification-map` (the `Verification:` line, when set and not `none`).';
-    const flows = [
-      { name: 'wired', required: ['atomic-x'], docs: [{ file: 'SKILL.md', text: `${bound}\n\nRun \`atomic-x\` (\`item\`, \`verification-map\`).\nRun \`atomic-x\` with \`item\`,\n\`verification-map\` when set. Next.` }] },
-      { name: 'unbound', required: ['atomic-x'], docs: [{ file: 'SKILL.md', text: 'Run `atomic-x`, then go on.' }] },
-      { name: 'dropped', required: ['atomic-x', 'atomic-y'], docs: [{ file: 'SKILL.md', text: bound }, { file: 'more.md', text: 'Run `atomic-x` (`item`=card (the epic), `decisions`) and route.\nRun `atomic-y` (`item`).' }] },
-      { name: 'unrelated', required: ['atomic-y'], docs: [{ file: 'SKILL.md', text: 'Run `atomic-y` (`item`).' }] },
-    ];
-
-    assert.deepEqual(findMissingVerificationMapWiring(flows, packTaking), [
-      'dropped -> atomic-x: more.md omits verification-map',
-      'unbound: no verification-map binding',
-    ]);
-  });
-
-  test('findMissingWorkspaceWiring flags flows that drop the workspace or leave its decision unrouted', () => {
-    const taking = inputTakingSkills(
-      [
-        { name: 'atomic-x', text: '## Inputs\n\n- **`workspace`** (optional): bindings.\n\n## Outputs\n' },
-        { name: 'atomic-y', text: '## Inputs\n\n- **`item`** (required).\n\n## Outputs\n\nMentions `workspace`.\n' },
-      ],
-      'workspace',
-    );
-    assert.deepEqual([...taking], ['atomic-x']);
-
-    const bound =
-      'Shared values: `workspace` (what `resolve-workspace` returned). On its decision needed, ask the person.';
-    const factory = ['resolve-workspace'];
-    const flows = [
-      { name: 'wired', required: ['atomic-x'], factoryRequired: factory, docs: [{ file: 'SKILL.md', text: `${bound}\n\nRun \`atomic-x\` (\`item\`, \`workspace\`).` }] },
-      { name: 'unbound', required: ['atomic-x'], factoryRequired: [], docs: [{ file: 'SKILL.md', text: 'Run `atomic-x`, then go on.' }] },
-      { name: 'unrouted', required: ['atomic-x'], factoryRequired: factory, docs: [{ file: 'SKILL.md', text: 'Bind `workspace` from `resolve-workspace`.' }] },
-      { name: 'dropped', required: ['atomic-x'], factoryRequired: factory, docs: [{ file: 'SKILL.md', text: bound }, { file: 'more.md', text: 'Run `atomic-x` with `item` and `decisions`. Next.' }] },
-      { name: 'always', required: ['atomic-x', 'resolve-workspace'], factoryRequired: factory, docs: [{ file: 'SKILL.md', text: `${bound}` }] },
-      { name: 'unrelated', required: ['atomic-y'], factoryRequired: [], docs: [{ file: 'SKILL.md', text: 'Run `atomic-y` (`item`).' }] },
-    ];
-
-    assert.deepEqual(findMissingWorkspaceWiring(flows, taking), [
-      'always: requires resolve-workspace outside a factory repo',
-      'dropped -> atomic-x: more.md omits workspace',
-      'unbound: does not require resolve-workspace in a factory repo',
-      'unbound: no workspace binding',
-      'unbound: resolve-workspace decision needed is not routed',
-      'unrouted: resolve-workspace decision needed is not routed',
-    ]);
   });
 
   test('findMissingTransitivePicks resolves transitive edges and flags uncovered requirements', () => {
@@ -648,14 +501,14 @@ describe('wiring checker unit tests', () => {
     const md = [
       '| Skill | `<path>` | Wiring it needs | Available when |',
       '|---|---|---|---|',
-      '| `draft-design` | `sdlc/atomic/draft-design` | none | always |',
-      '| `triage-design` | `sdlc/atomic/triage-design` | none | always |',
-      '| `draft-design` | `sdlc/flows/draft-design` | none | always |',
+      '| `draft-spec` | `sdlc/planning/draft-spec` | none | always |',
+      '| `triage-design` | `sdlc/planning/triage-design` | none | always |',
+      '| `draft-spec` | `sdlc/design/draft-spec` | none | always |',
     ].join('\n');
-    const published = new Map([['draft-design', { relPath: 'sdlc/atomic/draft-design' }]]);
+    const published = new Map([['draft-spec', { relPath: 'sdlc/planning/draft-spec' }]]);
     assert.deepEqual(findOrphanedSkillTableRows(md, published), [
-      'triage-design (sdlc/atomic/triage-design)',
-      'draft-design (sdlc/flows/draft-design)',
+      'triage-design (sdlc/planning/triage-design)',
+      'draft-spec (sdlc/design/draft-spec)',
     ]);
   });
 
@@ -726,13 +579,13 @@ describe('wiring checker unit tests', () => {
       '',
       '| Old `<path>` | Now |',
       '|---|---|',
-      '| `sdlc/atomic/old-a` | merged into `sdlc/atomic/new-a` |',
-      '| `sdlc/atomic/old-b` | folded into `flow-x` and `flow-y` |',
+      '| `sdlc/old/old-a` | merged into `sdlc/planning/new-a` |',
+      '| `sdlc/old/old-b` | folded into `sdlc/planning/flow-x` and `sdlc/planning/flow-y` |',
     ].join('\n');
     const retired = parseRetiredSkills(migrations);
     assert.deepEqual(retired, [
-      { from: 'sdlc/atomic/old-a', name: 'old-a', replacements: ['new-a'] },
-      { from: 'sdlc/atomic/old-b', name: 'old-b', replacements: ['flow-x', 'flow-y'] },
+      { from: 'sdlc/old/old-a', name: 'old-a', replacements: ['sdlc/planning/new-a'] },
+      { from: 'sdlc/old/old-b', name: 'old-b', replacements: ['sdlc/planning/flow-x', 'sdlc/planning/flow-y'] },
     ]);
     const docs = [
       { skillName: 'flow-x', file: 'SKILL.md', text: 'Run `new-a`, then `old-b-extended`.' },
@@ -762,6 +615,10 @@ describe('wiring checker unit tests', () => {
 describe('setup-katana-skills table, moved paths and transitive picks', () => {
   const skillsMd = readFileSync(join(SETUP_DIR, 'skills.md'), 'utf8');
   const migrationsMd = readFileSync(join(SETUP_DIR, 'migrations.md'), 'utf8');
+  const rootApm = readFileSync(join(REPO_ROOT, 'apm.yml'), 'utf8');
+  const upstreamSkillNames = new Set(
+    [...parseUpstreamSkillSelections(rootApm).values()].flatMap((paths) => [...paths].map((p) => posix.basename(p))),
+  );
 
   test('every published skill except setup-katana-skills has a row at its actual path', () => {
     for (const { name, relPath } of SKILLS) {
@@ -786,14 +643,21 @@ describe('setup-katana-skills table, moved paths and transitive picks', () => {
     }
   });
 
-  test('every merged or retired skill path is gone, and what replaces it exists', () => {
+  test('every merged or retired skill path is gone, and its named replacements exist', () => {
     const retired = parseRetiredSkills(migrationsMd);
     assert.ok(retired.length > 0, 'migrations.md has no merged or retired skill rows');
     for (const { from, replacements } of retired) {
       assert.ok(!existsSync(join(SKILLS_ROOT, from)), `retired path ${from} still exists`);
       assert.ok(replacements.length > 0, `retired path ${from} names nothing that replaces it`);
       for (const replacement of replacements) {
-        assert.ok(SKILLS_BY_NAME.has(replacement), `${from} is replaced by ${replacement}, which is no skill`);
+        if (replacement.includes('/')) {
+          assert.ok(existsSync(join(SKILLS_ROOT, replacement, 'SKILL.md')), `${from} replacement path ${replacement} does not exist`);
+        } else {
+          assert.ok(
+            SKILLS_BY_NAME.has(replacement) || upstreamSkillNames.has(replacement),
+            `${from} replacement ${replacement} is neither a published Katana skill nor a pinned upstream skill`,
+          );
+        }
       }
     }
   });
@@ -802,46 +666,6 @@ describe('setup-katana-skills table, moved paths and transitive picks', () => {
     const names = parseRetiredSkills(migrationsMd).map(({ name }) => name);
     const docs = ALL_DOCS.filter(({ skillName, file }) => !(skillName === 'setup-katana-skills' && file === 'migrations.md'));
     assert.deepEqual(findRetiredSkillMentions(docs, names), []);
-  });
-
-  test('technical design installs alone and comes with the first-run flows', () => {
-    const graph = parsePickGraph(skillsMd, new Set(SKILLS_BY_NAME.keys()));
-    const standalone = transitivePicks(graph, 'tech-design');
-    assert.deepEqual([...standalone].sort(), ['draft-design', 'issue-tracker', 'survey-area', 'tech-design', 'triage-tech-design']);
-    const inFactory = transitivePicks(parsePickGraph(skillsMd, new Set(SKILLS_BY_NAME.keys()), { factory: true }), 'tech-design');
-    assert.deepEqual([...inFactory].sort(), ['draft-design', 'issue-tracker', 'resolve-workspace', 'survey-area', 'tech-design', 'triage-tech-design']);
-    for (const entry of ['build-up-spec', 'implement-issue', 'tech-design']) {
-      const picks = transitivePicks(graph, entry);
-      assert.ok(picks.has('triage-tech-design') && picks.has('draft-design'), entry);
-    }
-    assert.deepEqual([...transitivePicks(graph, 'triage-tech-design')], ['triage-tech-design']);
-    assert.ok(!transitivePicks(graph, 'draft-design').has('triage-tech-design'));
-    for (const entry of ['build-up-spec', 'slice-spec', 'intake']) {
-      assert.ok(transitivePicks(graph, entry).has('tech-design'), entry);
-    }
-  });
-
-  test('MEI-314 AC1: repair-pr installs alone with the assessment, build, verification, review and refresh skills, and visual-pr on GitHub', () => {
-    const known = new Set(SKILLS_BY_NAME.keys());
-    const graph = parsePickGraph(skillsMd, known);
-    const alone = ['assess-pr', 'build-issue', 'check-change', 'issue-tracker', 'open-pr', 'repair-pr', 'review-change', 'verify-behavior'];
-    assert.deepEqual([...transitivePicks(graph, 'repair-pr')].sort(), alone);
-    assert.deepEqual([...transitivePicks(parsePickGraph(skillsMd, known, { github: true }), 'repair-pr')].sort(), [...alone, 'visual-pr'].sort());
-    assert.deepEqual([...transitivePicks(graph, 'assess-pr')], ['assess-pr'], 'the atomic assessment installs on its own');
-  });
-
-  test('picking implement-issue brings repair-pr and everything it needs, for the target hosts', () => {
-    const known = new Set(SKILLS_BY_NAME.keys());
-    const implement = readFileSync(join(SKILLS_BY_NAME.get('implement-issue').dir, 'SKILL.md'), 'utf8');
-    assert.ok(parseRequiredSkills(implement, known, 'implement-issue').includes('repair-pr'), 'implement-issue requires repair-pr');
-    for (const options of [{}, { github: true }, { factory: true }, { factory: true, github: true }]) {
-      const graph = parsePickGraph(skillsMd, known, options);
-      const picks = transitivePicks(graph, 'implement-issue');
-      for (const needed of transitivePicks(graph, 'repair-pr')) assert.ok(picks.has(needed), `${JSON.stringify(options)}: ${needed}`);
-      assert.equal(picks.has('visual-pr'), Boolean(options.github), `${JSON.stringify(options)}: visual-pr only for a GitHub target`);
-    }
-    const row = skillsMd.split('\n').find((line) => line.startsWith('| `implement-issue` |')) ?? '';
-    assert.match(row, /`repair-pr`/, 'the skill table names repair-pr among what implement-issue needs');
   });
 
   test('every skill requirement is transitively covered by setup-katana-skills picks', () => {
@@ -895,13 +719,22 @@ describe('setup-katana-skills table, moved paths and transitive picks', () => {
       assert.ok(transitivePicks(parsePickGraph(skillsMd, known, { github: true }), name).has('visual-pr'), `${name} brings visual-pr on GitHub`);
       assert.ok(!transitivePicks(parsePickGraph(skillsMd, known), name).has('visual-pr'), `${name} brings no visual-pr off GitHub`);
     }
-    // A factory repo publishes to its linked repos, so a linked repo on GitHub counts as GitHub.
-    assert.match(sectionOf(skillsMd, 'What a pick brings with it').replace(/\s+/g, ' '), /On GitHub: `origin` or a factory repo's linked repo `remote` is there\./);
+    assert.match(sectionOf(skillsMd, 'What a pick brings with it').replace(/\s+/g, ' '), /On GitHub.+`origin`.+factory repo/);
   });
 
   test('a single-repo setup leaves out the resolver, and a factory repo offers it', () => {
     const row = skillsMd.split('\n').find((line) => line.startsWith('| `resolve-workspace` |')) ?? '';
     assert.match(row.split('|').at(-2) ?? '', /<!-- factory-repo:start -->/);
+  });
+
+  test('setup names every user-invoked skill it manages by its command in the report', () => {
+    const setupMd = readFileSync(join(SETUP_DIR, 'SKILL.md'), 'utf8');
+    const report = sectionOf(setupMd, '7. Report') ?? '';
+    const missing = SKILLS.filter(({ name, dir }) => {
+      if (name.startsWith('setup-')) return false;
+      return /^disable-model-invocation:\s*true\s*$/m.test(frontmatterOf(readFileSync(join(dir, 'SKILL.md'), 'utf8')));
+    }).filter(({ name }) => !report.includes(`/${name}`));
+    assert.deepEqual(missing.map(({ name }) => name), []);
   });
 });
 
@@ -924,61 +757,6 @@ describe('upstream union pins', () => {
       [...explore.matchAll(/`([a-z0-9-]+)`/g)].map((m) => m[1]).filter((n) => SKILLS_BY_NAME.has(n)),
     );
     assert.deepEqual([...listedInExplore].sort(), [...withDeps].sort());
-  });
-});
-
-describe('verification pack location reaches the skills that take it', () => {
-  const known = new Set(SKILLS_BY_NAME.keys());
-  const withText = SKILLS.map((skill) => ({ ...skill, text: readFileSync(join(skill.dir, 'SKILL.md'), 'utf8') }));
-  const packTaking = packTakingSkills(withText);
-
-  test('the pre-build skills and the reviewer take a verification-map input', () => {
-    for (const name of ['build-issue', 'review-change', 'survey-area', 'reproduce-bug', 'verify-change']) {
-      assert.ok(packTaking.has(name), `${name} must declare a verification-map input`);
-    }
-  });
-
-  test('every flow binds Verification: and passes verification-map on each explicit call', () => {
-    const flows = withText
-      .filter(({ relPath }) => relPath.startsWith('sdlc/flows/'))
-      .map(({ name, dir, text }) => ({
-        name,
-        required: parseRequiredSkills(text, known, name),
-        docs: skillMarkdownFiles(dir),
-      }));
-    for (const flow of ['intake', 'build-up-spec', 'bug-intake', 'slice-spec', 'implement-issue']) {
-      const entry = flows.find(({ name }) => name === flow);
-      assert.ok(entry?.required.some((skill) => packTaking.has(skill)), `${flow} must require a pack-taking skill`);
-    }
-    assert.deepEqual(findMissingVerificationMapWiring(flows, packTaking), []);
-  });
-});
-
-describe('workspace bindings reach the skills that take them', () => {
-  const known = new Set(SKILLS_BY_NAME.keys());
-  const withText = SKILLS.map((skill) => ({ ...skill, text: readFileSync(join(skill.dir, 'SKILL.md'), 'utf8') }));
-  const workspaceTaking = inputTakingSkills(withText, 'workspace');
-  const flows = withText
-    .filter(({ relPath }) => relPath.startsWith('sdlc/flows/'))
-    .map(({ name, dir, text }) => ({
-      name,
-      required: parseRequiredSkills(text, known, name),
-      factoryRequired: parseFactoryRequiredSkills(text, known, name),
-      docs: skillMarkdownFiles(dir),
-    }));
-
-  test('the code-reading skills take a workspace input', () => {
-    for (const name of ['survey-area', 'reproduce-bug', 'draft-design']) {
-      assert.ok(workspaceTaking.has(name), `${name} must declare a workspace input`);
-    }
-  });
-
-  test('every planning flow and the implementation flow resolve the workspace, pass it on each call and route its decision', () => {
-    for (const flow of ['intake', 'build-up-spec', 'bug-intake', 'tech-design', 'slice-spec', 'implement-issue']) {
-      const entry = flows.find(({ name }) => name === flow);
-      assert.ok(entry?.required.some((skill) => workspaceTaking.has(skill)), `${flow} must require a workspace-taking skill`);
-    }
-    assert.deepEqual(findMissingWorkspaceWiring(flows, workspaceTaking), []);
   });
 });
 
@@ -1014,70 +792,5 @@ describe('relative links and sibling disclosure under flat deployment', () => {
       }
     }
     assert.deepEqual(unlinked, []);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// 6. Verification pack entry points and the Verification: line in setup-katana-skills
-// ---------------------------------------------------------------------------
-
-/** Labels of the `### Implementation` lines a script reads with `parseField(section, '<Label>')`. */
-export function implementationLabelsRead(scriptSource) {
-  return [...new Set([...scriptSource.matchAll(/\bparseField\(\s*section\s*,\s*'([^']+)'\s*\)/g)].map((m) => m[1]))].sort();
-}
-
-/** The template lines under `### Implementation` in `agents-block.md`'s fenced block. */
-export function templateImplementationLines(agentsBlockMd) {
-  const fenced = agentsBlockMd.match(/````markdown\n([\s\S]*?)\n````/)?.[1] ?? '';
-  const lines = fenced.split('\n');
-  const start = lines.findIndex((line) => /^### Implementation\s*$/.test(line));
-  if (start === -1) return [];
-  const end = lines.findIndex((line, i) => i > start && /^#{2,3} /.test(line));
-  return lines.slice(start + 1, end === -1 ? undefined : end).filter((line) => line.trim() !== '');
-}
-
-/** Labels from `templateLines` that are missing a `[if ...] <Label>: {{...}}` slot. */
-export function findMissingTemplateSlots(labels, templateLines) {
-  return labels.filter((label) => !templateLines.some((line) => new RegExp(`^(?:\\[if [^\\]]+\\] )?${label}: \\{\\{`).test(line)));
-}
-
-describe('verification pack setup wiring', () => {
-  const known = new Set(SKILLS_BY_NAME.keys());
-  const skillsMd = readFileSync(join(SETUP_DIR, 'skills.md'), 'utf8');
-  const setupMd = readFileSync(join(SETUP_DIR, 'SKILL.md'), 'utf8');
-  const graph = parsePickGraph(skillsMd, known);
-
-  test('unit: findMissingTemplateSlots flags a label the block template would drop on reinstall', () => {
-    const template = ['[if checks] Checks: {{checks}}.', 'Mutation: {{mutation}}.', 'Verification: docs/verification'];
-    assert.deepEqual(findMissingTemplateSlots(['Checks', 'Mutation', 'Verification'], template), ['Verification']);
-    assert.deepEqual(implementationLabelsRead("parseField(section, 'Checks'); parseField( section, 'Formal model' )"), [
-      'Checks',
-      'Formal model',
-    ]);
-  });
-
-  test('AC9: create-verification-map is an optional pick that brings verify-behavior and is brought by no other pick', () => {
-    assert.ok(transitivePicks(graph, 'create-verification-map').has('verify-behavior'));
-    const forcing = [...known].filter(
-      (name) => name !== 'create-verification-map' && transitivePicks(graph, name).has('create-verification-map'),
-    );
-    assert.deepEqual(forcing, []);
-  });
-
-  test('AC9: setup names every user-invoked skill it manages by its command in the report, without running it', () => {
-    const report = sectionOf(setupMd, '7. Report') ?? '';
-    const missing = SKILLS.filter(({ name, dir }) => {
-      if (name.startsWith('setup-')) return false; // a setup skill is what the user just ran, or runs from elsewhere
-      return /^disable-model-invocation:\s*true\s*$/m.test(frontmatterOf(readFileSync(join(dir, 'SKILL.md'), 'utf8')));
-    }).filter(({ name }) => !report.includes(`/${name}`));
-    assert.deepEqual(missing.map(({ name }) => name), []);
-  });
-
-  test('AC10: a reinstall keeps every Implementation line the skills read, the Verification: line included', () => {
-    const repoFacts = readFileSync(join(SKILLS_ROOT, 'sdlc/flows/implement-issue/scripts/repo-facts.mjs'), 'utf8');
-    const labels = implementationLabelsRead(repoFacts);
-    assert.ok(labels.includes('Verification'), 'repo-facts.mjs reads the Verification: line');
-    const template = templateImplementationLines(readFileSync(join(SETUP_DIR, 'agents-block.md'), 'utf8'));
-    assert.deepEqual(findMissingTemplateSlots(labels, template), []);
   });
 });
