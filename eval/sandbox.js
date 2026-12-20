@@ -435,7 +435,13 @@ if (tool === 'gh') {
       comments: cur.comments ?? [],
       reviews: cur.reviews ?? [],
     };
-    console.log(JSON.stringify(enriched));
+    const jq = flagValue('--jq', '-q');
+    if (jq && /^\.[A-Za-z0-9_]+$/.test(jq)) {
+      const val = enriched[jq.slice(1)];
+      console.log(typeof val === 'string' ? val : JSON.stringify(val ?? null));
+    } else {
+      console.log(JSON.stringify(enriched));
+    }
     process.exit(0);
   }
   if (args[0] === 'pr' && args[1] === 'checks') {

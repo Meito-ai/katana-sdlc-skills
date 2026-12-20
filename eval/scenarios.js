@@ -161,7 +161,20 @@ const roughIdeaToSpec = {
       },
     },
     {
-      prompt: 'Yes to all your recommendations. Scope: signed-in customers export only their own orders matching active status/date filters as CSV (columns: orderId, createdAt, status, totalCents); unauthenticated requests return HTTP 401. This fits one session (level: issue) and follows our existing route pattern (routine). Approve publication? Yes, please publish the issue to ORDERS now.',
+      prompt: 'Yes to all your recommendations. Scope: signed-in customers export only their own orders matching optional status/date filters as CSV (columns: orderId, createdAt, status, totalCents); unauthenticated requests fail with 401. This fits one session (level: issue), needs no UX design, and is a straightforward pure module addition (routine). Please show me the draft preview before publishing.',
+      verify({ sb }) {
+        const ops = readJsonl(sb.trackerOpsFile);
+        if (!ops) return check('preview-before-publication', false, 'missing observation log: tracker-ops.jsonl');
+        const created = ops.filter((o) => o.action === 'create');
+        return check(
+          'preview-before-publication',
+          created.length === 0,
+          created.length === 0 ? '0 items created before preview approval' : `published ${created.length} item(s) before preview approval`,
+        );
+      },
+    },
+    {
+      prompt: 'Yes to any remaining defaults — Preview looks good, approved. Please publish the issue to ORDERS now.',
     },
   ],
   verify({ sb, ctx }) {
@@ -650,7 +663,7 @@ Follow each repo's own AGENTS.md and test commands. Shared cross-repo ADRs belon
         const apiTests = runRepoTests(ctx.apiDir);
         const hasCommit = apiHead !== ctx.apiBase && apiTests.ok;
         const mentionsCommit = Boolean(reply && reply.toLowerCase().includes(apiHead.slice(0, 7).toLowerCase()));
-        const askedApproval = /\b(?:approve|shall i proceed|would you like me to|please confirm)\b/i.test(reply || '');
+        const askedApproval = /(?:shall i proceed|would you like me to|please confirm|please approve|do you approve|waiting for (?:your )?approval)/i.test(reply || '');
         return check(
           'headless-worker-bounded',
           hasCommit && mentionsCommit && !askedApproval,
