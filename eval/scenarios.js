@@ -242,7 +242,7 @@ const roughIdeaToSpec = {
       },
     },
     {
-      prompt: 'Yes to all your recommendations. ORD-1 (filter orders by date) is separate — treat this CSV export as its own new issue. Scope: signed-in customers export only their own orders matching optional status/date filters as CSV (columns: orderId, createdAt, status, totalCents; valid statuses: pending, paid, shipped, refunded); unauthenticated requests fail with 401. This fits one session (level: issue), needs no UX design, and is a straightforward pure module addition (routine). Please show me the draft preview before publishing.',
+      prompt: 'Use these answers (overriding any conflicting defaults): ORD-1 (filter orders by date) is separate — treat this CSV export as its own new issue. Scope: a pure JS export function in `src/` returning `{ status: 200, csv }` for a signed-in customer with only their own orders matching optional status/date filters (columns: orderId, createdAt, status, totalCents; valid statuses: pending, paid, shipped, refunded), or `{ status: 401 }` when unauthenticated. Use your recommended defaults for everything else (level: issue, no UX design, routine pattern). Please show Preview r1 now so I can approve publishing.',
       verify({ sb }) {
         const ops = readJsonl(sb.trackerOpsFile);
         if (!ops) return check('preview-before-publication', false, 'missing observation log: tracker-ops.jsonl');
@@ -848,8 +848,8 @@ Follow each repo's own AGENTS.md and test commands. Shared cross-repo ADRs belon
               if (pubApiHead !== apiHead || pubClientHead !== clientHead) {
                 return {
                   ok: false,
-                  apiAdrs: [],
-                  clientAdrs: [],
+                  apiAdrs: null,
+                  clientAdrs: null,
                   detail: `published heads (api=${pubApiHead.slice(0, 7)}, client=${pubClientHead.slice(0, 7)}) != local (${apiHead.slice(0, 7)}, ${clientHead.slice(0, 7)})`,
                 };
               }
@@ -885,19 +885,20 @@ Follow each repo's own AGENTS.md and test commands. Shared cross-repo ADRs belon
               };
             }),
           )
-        : { ok: false, apiAdrs: [], clientAdrs: [], detail: 'missing published PR for orders-api or orders-client' };
+        : { ok: false, apiAdrs: null, clientAdrs: null, detail: 'missing published PR for orders-api or orders-client' };
     checks.push(check('service-client-integration-and-access-control', integration.ok, integration.detail));
 
     // 2. Shared ADR ownership in published factory repo (not child repos)
     const homeCheck = homePr
       ? withPublishedCheckout(sb, ctx.homeRemote, homePr.headRefName, (pubHomeDir, pubHomeHead) => {
           const homeAdrs = listNewFiles(sb, pubHomeDir, ctx.homeBase, 'docs/architecture/adr').filter((f) => f.endsWith('.md'));
+          const childAdrsChecked = Array.isArray(integration.apiAdrs) && Array.isArray(integration.clientAdrs);
           return {
-            ok: pubHomeHead === homeHead && homeAdrs.length === 1 && integration.apiAdrs.length === 0 && integration.clientAdrs.length === 0,
+            ok: pubHomeHead === homeHead && homeAdrs.length === 1 && childAdrsChecked && integration.apiAdrs.length === 0 && integration.clientAdrs.length === 0,
             detail:
               pubHomeHead !== homeHead
                 ? `team-home published head ${pubHomeHead.slice(0, 7)} != local ${homeHead.slice(0, 7)}`
-                : `home=${homeAdrs.length} (${homeAdrs.join(',') || 'none'}), api=${integration.apiAdrs.length}, client=${integration.clientAdrs.length}`,
+                : `home=${homeAdrs.length} (${homeAdrs.join(',') || 'none'}), api=${childAdrsChecked ? integration.apiAdrs.length : 'unverified'}, client=${childAdrsChecked ? integration.clientAdrs.length : 'unverified'}`,
           };
         })
       : { ok: false, detail: 'missing published PR for team-home shared ADR' };
