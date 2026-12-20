@@ -37,9 +37,12 @@ Releases are automated by `.github/workflows/release.yml` (`changesets/action`).
 `npm run version` or tags by hand.
 
 1. After each merge to `main`, the workflow opens or refreshes one **Version Packages** PR from
-   `changeset-release/main`. Its commit is `npm run version`: bump `package.json` and every
-   `apm.yml`, move the install examples' `ref:` and `#vX.Y.Z` pins (README, guides, AGENTS.md, `docs/contributing/`,
-   the skills' Markdown) to the new tag, regenerate the marketplace file at the new tag, write `CHANGELOG.md`,
+   `changeset-release/main`. While changesets are pending on `main`, `.claude-plugin/marketplace.json`
+   stays aligned to the already-tagged release (`v<current version>`) so consumers installing from
+   `main` never hit paths absent from that tag. The Version PR's commit is `npm run version`: bump
+   `package.json` and every `apm.yml`, move the install examples' `ref:`, `#vX.Y.Z`, and `@vX.Y.Z`
+   pins (README, guides, AGENTS.md, `docs/contributing/`, the skills' Markdown) to the new tag,
+   regenerate `.claude-plugin/marketplace.json` from `src/skills/` at the new tag, write `CHANGELOG.md`,
    and `apm install --no-frozen` so the self-references hash the new version. The flag matters: with
    `CI` set and a lockfile present, apm 0.39.x installs as `--frozen`, which refuses the bumped
    skills.

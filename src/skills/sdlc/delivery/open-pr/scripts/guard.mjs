@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 
 // Minimal stateless guard run before modifying an existing PR or GitLab merge request.
-// Confirms the PR belongs to origin's repo, is still open on the checked-out branch,
-// matches the expected remote head on origin and the PR, and local HEAD builds on it.
-// Performs no polling, manages no deadlines, and writes nothing.
+// Confirms origin and every actual push destination belong to the PR's repository,
+// the PR is still open on the checked-out branch, every push destination and the PR
+// match the expected head (with a brief read-only recheck if the PR API briefly lags
+// behind an already-pushed ancestor head), and local HEAD builds on it.
+// Manages no deadlines, persists no state, and writes nothing.
 //
 // Exit 0 prints {host, url, branch, head, draft}; exit 1 prints `refresh withheld: <reason>`;
 // exit 2 is a usage error.
@@ -15,11 +17,18 @@ import { parseArgs } from 'node:util';
 
 const USAGE = 'usage: guard.mjs --pr <url> --expected-head <full sha> [--checkout <dir>]';
 const OPTIONS = ['pr', 'expected-head', 'checkout'];
+// Brief read-only backoff solely when every push destination is already at expected-head
+// while the host PR API still reports a strict ancestor of expected-head (post-push API lag).
+const API_LAG_RECHECK_DELAYS_MS = [1000, 2000];
 
 class Withheld extends Error {}
 const withhold = (reason) => {
   throw new Withheld(reason);
 };
+
+function sleepMs(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
 
 function run(command, args, cwd) {
   try {
@@ -38,6 +47,7 @@ function project(url) {
   if (scp && !url.includes('://')) return { host: scp[1], hostname: scp[1], path: clean(scp[2]), web: false };
   try {
     const parsed = new URL(url);
+    if (!/^(?:https?|ssh|git):$/.test(parsed.protocol)) return null;
     return { host: parsed.host, hostname: parsed.hostname, path: clean(parsed.pathname), web: /^https?:$/.test(parsed.protocol) };
   } catch {
     return null;
@@ -63,6 +73,27 @@ function sameProject(origin, at) {
   if (!origin || origin.path !== at.path) return false;
   return origin.web ? origin.host.toLowerCase() === at.host.toLowerCase() : origin.hostname.toLowerCase() === at.hostname.toLowerCase();
 }
+
+function pushDestinations(branchName, cwd) {
+  const remotes = ['origin'];
+  for (const key of [`branch.${branchName}.pushRemote`, 'remote.pushDefault', `branch.${branchName}.remote`]) {
+    const cfg = run('git', ['config', '--get', key], cwd);
+    if (cfg.ok && cfg.out && !remotes.includes(cfg.out)) remotes.push(cfg.out);
+  }
+  const urls = [];
+  for (const remote of remotes) {
+    const push = run('git', ['remote', 'get-url', '--push', '--all', remote], cwd);
+    if (!push.ok) withhold(`cannot read push destination for ${remote}: ${push.why}`);
+    const lines = push.out.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    if (lines.length === 0) withhold(`no push URL configured for ${remote}`);
+    for (const u of lines) {
+      if (!urls.includes(u)) urls.push(u);
+    }
+  }
+  return urls;
+}
+
+const isLocalDir = (dest) => !dest.includes(':') && Boolean(statSync(dest, { throwIfNoEntry: false })?.isDirectory());
 
 function readPr(pr, url, cwd) {
   const res = pr.host === 'github'
@@ -101,24 +132,45 @@ function check({ pr: url, 'expected-head': expected, checkout: cwd = process.cwd
   const branch = run('git', ['symbolic-ref', '--short', 'HEAD'], cwd);
   if (!branch.ok) withhold(`cannot read the checked-out branch: ${branch.why}`);
 
-  const live = readPr(pr, url, cwd);
-  if (live.state !== 'open') withhold(`${url} is ${live.state}`);
-  if (live.branch !== branch.out) withhold(`${url} is the PR of ${live.branch}, not of ${branch.out}`);
+  // Validate every actual push destination before contacting the host CLI.
+  const destinations = pushDestinations(branch.out, cwd);
+  for (const dest of destinations) {
+    const parsed = project(dest);
+    if (parsed) {
+      if (!sameProject(parsed, pr.at)) withhold(`push destination ${dest} is not a repository of ${url}`);
+    } else if (!isLocalDir(dest)) {
+      withhold(`push destination ${dest} is not a repository of ${url}`);
+    }
+  }
 
-  const push = run('git', ['remote', 'get-url', '--push', 'origin'], cwd);
-  if (!push.ok) withhold(`cannot read origin: ${push.why}`);
-  const tip = run('git', ['ls-remote', '--', push.out, `refs/heads/${live.branch}`], cwd);
-  if (!tip.ok) withhold(`cannot read origin ${live.branch}: ${tip.why}`);
-  const remote = tip.out.split(/\s+/)[0]?.toLowerCase();
-  if (!remote) withhold(`branch ${live.branch} is gone from origin`);
-  if (remote !== expected) withhold(`origin ${live.branch} is at ${remote}, expected ${expected}`);
-  if (live.head !== expected) withhold(`${url} is at ${live.head}, expected ${expected}`);
-
+  // Verify local HEAD builds on expected head and every push destination holds expected head.
   const head = run('git', ['rev-parse', 'HEAD'], cwd);
   if (!head.ok) withhold(`cannot read HEAD: ${head.why}`);
   if (!run('git', ['merge-base', '--is-ancestor', expected, 'HEAD'], cwd).ok) {
     withhold(`HEAD ${head.out} does not build on ${expected}`);
   }
+
+  for (const dest of destinations) {
+    const tip = run('git', ['ls-remote', '--', dest, `refs/heads/${branch.out}`], cwd);
+    if (!tip.ok) withhold(`cannot read push destination ${dest} ${branch.out}: ${tip.why}`);
+    const remote = tip.out.split(/\s+/)[0]?.toLowerCase();
+    if (!remote) withhold(`branch ${branch.out} is gone from ${dest}`);
+    if (remote !== expected) withhold(`push destination ${dest} ${branch.out} is at ${remote}, expected ${expected}`);
+  }
+
+  let live = readPr(pr, url, cwd);
+  for (const delayMs of API_LAG_RECHECK_DELAYS_MS) {
+    if (live.state !== 'open' || live.branch !== branch.out || live.head === expected) break;
+    // Only recheck when the PR API reports a strict ancestor of the already-pushed expected head.
+    if (!run('git', ['merge-base', '--is-ancestor', live.head, expected], cwd).ok) break;
+    sleepMs(delayMs);
+    live = readPr(pr, url, cwd);
+  }
+
+  if (live.state !== 'open') withhold(`${url} is ${live.state}`);
+  if (live.branch !== branch.out) withhold(`${url} is the PR of ${live.branch}, not of ${branch.out}`);
+  if (live.head !== expected) withhold(`${url} is at ${live.head}, expected ${expected}`);
+
   return { host: pr.host, url, branch: live.branch, head: live.head, draft: live.draft };
 }
 

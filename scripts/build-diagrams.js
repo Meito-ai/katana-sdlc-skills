@@ -51,8 +51,8 @@ function step({ x, y, width, role, action, caption }, compact = false) {
   const radius = { stage: 0, utility: 0, skill: 10, outcome: 24, external: 10, human: 6, check: 16 }[role] ?? 8;
   return [
     box(role, x, y, width, compact ? 74 : 64, radius),
-    label(x + 12, y + (compact ? 30 : 26), action, compact ? 23 : 20, true),
-    label(x + 12, y + (compact ? 57 : 51), caption, compact ? 21 : 18),
+    label(x + 12, y + (compact ? 30 : 26), action, compact ? 19 : 20, true),
+    label(x + 12, y + (compact ? 54 : 51), caption, compact ? 16 : 18),
   ].join("\n");
 }
 
@@ -64,22 +64,23 @@ function connectors({ arrows, notes = [] }) {
 }
 
 function lane([heading, ...steps], y) {
-  const content = [box("stage", 1, 1, 658, 134), label(16, 34, heading, 23, true)];
-  const gap = 38;
+  const content = [box("stage", 1, 1, 658, 134), label(16, 34, heading, 21, true)];
+  const gap = 26;
   const width = (660 - 2 * 16 - gap * (steps.length - 1)) / steps.length;
   steps.forEach(([role, action, caption], i) => {
     const x = 16 + (width + gap) * i;
-    if (i) content.push(connectors({ arrows: [`M${x - gap + 6} 84 h${gap - 13}`] }));
+    if (i) content.push(connectors({ arrows: [`M${x - gap + 5} 84 h${gap - 10}`] }));
     content.push(step({ x, y: 47, width, role, action, caption }, true));
   });
   return `<g transform="translate(0 ${y})">\n${content.join("\n")}\n</g>`;
 }
 
 function panel({ heading, hint, bounds: [x, y, width, height], steps, arrows, notes }, compact) {
+  const hintX = Math.max(310, 18 + heading.length * 14 + 28);
   const content = [
     box("stage", 0, 0, width, height),
-    label(18, 34, heading, compact ? 23 : 26, true),
-    hint ? label(310, 33, hint, 20) : "",
+    label(18, 34, heading, compact ? 21 : 26, true),
+    hint ? label(hintX, 33, hint, 20) : "",
     ...steps.map((node) => step(node, compact)),
     connectors({ arrows, notes }),
   ];

@@ -21,7 +21,9 @@ Honour an explicit timing choice in the request. Otherwise ask once before engin
 
 - **Now**: after confirming the level, run `tech-design` to compare alternatives, recommend one
   option, and obtain explicit approval for the latest revision (`Approve design revision r<n>?`)
-  before step 5. Carry the approved design and proposed ADR rationale into `draft-spec`.
+  before step 5. Do not write to the tracker, change labels, or move states during `tech-design`
+  here — carry the approved design and proposed ADR rationale into `draft-spec` and publish only
+  after product approval at step 8.
 - **Later**: skip technical questions, keep product rollout questions, and tell `draft-spec` that
   design is deferred (`[add key interfaces]` / `[add implementation decisions]`,
   `[add testing seams]`, and `needs-tech-design` instead of `ready-for-agent`).

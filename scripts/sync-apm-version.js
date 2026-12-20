@@ -17,6 +17,7 @@
  *
  * Run with --check to verify instead of write (used in CI).
  */
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { guides } from "./guides.js";
@@ -91,66 +92,133 @@ const [owner] = repo.split("/");
 const field = (frontmatter, key) =>
   frontmatter.match(new RegExp(`^${key}:[ \\t]*(["']?)(.*?)\\1[ \\t]*$`, "m"))?.[2];
 
-const plugins = findSkills(SKILLS_ROOT)
-  .map((dir) => {
-    const frontmatter = frontmatterOf(readFileSync(join(dir, "SKILL.md"), "utf8"));
-    const name = field(frontmatter, "name");
-    if (!name) {
-      console.error(`${dir}/SKILL.md has no frontmatter "name:" to list it in the marketplace by.`);
-      process.exit(1);
-    }
-    // What `apm marketplace browse` shows beside the name.
-    const description = field(frontmatter, "description");
-    return {
-      name,
-      ...(description && { description }),
-      version,
-      source: { source: "git-subdir", url: repo, path: dir, ref: `v${version}` },
-    };
-  })
-  .sort((a, b) => a.name.localeCompare(b.name));
+function gitOut(...args) {
+  const res = spawnSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  return res.status === 0 ? res.stdout : null;
+}
 
-const marketplace = `${JSON.stringify(
-  { name: "katana", owner: { name: owner, url: `https://github.com/${owner}` }, plugins },
-  null,
-  2
-)}\n`;
-
-if (CHECK) {
-  const committed = existsSync(MARKETPLACE) ? readFileSync(MARKETPLACE, "utf8") : null;
-  let listed = [];
-  try {
-    listed = JSON.parse(committed ?? "{}").plugins ?? [];
-  } catch {
-    // Unparseable: reported as stale below.
+function findSkillsAtTag(tag) {
+  if (gitOut("rev-parse", "--verify", "--quiet", `refs/tags/${tag}`) === null) return null;
+  const out = gitOut("ls-tree", "-r", "--name-only", tag, "--", SKILLS_ROOT);
+  if (out === null) return null;
+  const dirs = out
+    .split(/\r?\n/)
+    .filter((f) => f.endsWith("/SKILL.md"))
+    .map((f) => f.slice(0, -"/SKILL.md".length))
+    .filter((dir) => !dir.slice(SKILLS_ROOT.length + 1).split("/").some((seg) => seg.startsWith(".")))
+    .sort();
+  const top = [];
+  for (const dir of dirs) {
+    if (!top.some((parent) => dir.startsWith(`${parent}/`))) top.push(dir);
   }
-  const listedNames = new Set(listed.map((plugin) => plugin.name));
-  const skillNames = new Set(plugins.map((plugin) => plugin.name));
+  return top.map((dir) => ({ dir, skillMd: gitOut("show", `${tag}:${dir}/SKILL.md`) ?? "" }));
+}
 
-  if (committed === null) {
-    console.error(`✗ ${MARKETPLACE} is missing.`);
+function hasPendingChangesets() {
+  if (!existsSync(".changeset")) return false;
+  return readdirSync(".changeset").some((f) => f.endsWith(".md") && f !== "README.md");
+}
+
+function buildPlugins(entries) {
+  return entries
+    .map(({ dir, skillMd }) => {
+      const frontmatter = frontmatterOf(skillMd);
+      const name = field(frontmatter, "name");
+      if (!name) {
+        console.error(`${dir}/SKILL.md has no frontmatter "name:" to list it in the marketplace by.`);
+        process.exit(1);
+      }
+      // What `apm marketplace browse` shows beside the name.
+      const description = field(frontmatter, "description");
+      return {
+        name,
+        ...(description && { description }),
+        version,
+        source: { source: "git-subdir", url: repo, path: dir, ref: `v${version}` },
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// Keep .claude-plugin/marketplace.json aligned with the tagged release tree whenever v<version>
+// is already tagged (or pending changesets signal unreleased changes on top of v<version>), so
+// consumers installing from main before the next release never resolve paths absent from v<version>.
+const taggedSkills = findSkillsAtTag(`v${version}`);
+const deferToReleasedMarketplace =
+  taggedSkills === null && hasPendingChangesets() && existsSync(MARKETPLACE);
+
+if (deferToReleasedMarketplace) {
+  let listed = null;
+  try {
+    const parsed = JSON.parse(readFileSync(MARKETPLACE, "utf8"));
+    if (Array.isArray(parsed.plugins) && parsed.plugins.length > 0) listed = parsed.plugins;
+  } catch {}
+  if (!listed) {
+    console.error(`✗ ${MARKETPLACE} is unparseable or empty.`);
     drifted = true;
-  } else if (committed !== marketplace) {
-    for (const { name } of plugins.filter((plugin) => !listedNames.has(plugin.name))) {
-      console.error(`✗ ${name} has no entry in ${MARKETPLACE}.`);
-    }
-    for (const { name } of listed.filter((plugin) => !skillNames.has(plugin.name))) {
-      console.error(`✗ ${MARKETPLACE} lists ${name}, which is no skill under ${SKILLS_ROOT}/.`);
-    }
+  } else {
     for (const { name, source } of listed.filter((plugin) => plugin.source?.ref !== `v${version}`)) {
       console.error(`✗ ${name} pins ${source?.ref} in ${MARKETPLACE}, package.json is ${version}.`);
+      drifted = true;
     }
     for (const plugin of listed.filter((plugin) => plugin.version !== version)) {
       const declared = plugin.version === undefined ? "no version" : `version ${plugin.version}`;
       console.error(`✗ ${plugin.name} declares ${declared} in ${MARKETPLACE}, package.json is ${version}.`);
+      drifted = true;
     }
-    console.error(`✗ ${MARKETPLACE} is stale: it differs from what package.json ${version} and ${SKILLS_ROOT}/ give.`);
-    drifted = true;
+    if (!drifted && !CHECK) {
+      console.log(`✓ ${MARKETPLACE} kept at released v${version} (${listed.length} skills; pending changesets will refresh on release)`);
+    }
   }
 } else {
-  mkdirSync(dirname(MARKETPLACE), { recursive: true });
-  writeFileSync(MARKETPLACE, marketplace);
-  console.log(`✓ ${MARKETPLACE} lists ${plugins.length} skills at v${version}`);
+  const skillEntries =
+    taggedSkills ??
+    findSkills(SKILLS_ROOT).map((dir) => ({ dir, skillMd: readFileSync(join(dir, "SKILL.md"), "utf8") }));
+  const sourceLabel = taggedSkills ? `tag v${version}` : `${SKILLS_ROOT}/`;
+  const plugins = buildPlugins(skillEntries);
+
+  const marketplace = `${JSON.stringify(
+    { name: "katana", owner: { name: owner, url: `https://github.com/${owner}` }, plugins },
+    null,
+    2
+  )}\n`;
+
+  if (CHECK) {
+    const committed = existsSync(MARKETPLACE) ? readFileSync(MARKETPLACE, "utf8") : null;
+    let listed = [];
+    try {
+      listed = JSON.parse(committed ?? "{}").plugins ?? [];
+    } catch {
+      // Unparseable: reported as stale below.
+    }
+    const listedNames = new Set(listed.map((plugin) => plugin.name));
+    const skillNames = new Set(plugins.map((plugin) => plugin.name));
+
+    if (committed === null) {
+      console.error(`✗ ${MARKETPLACE} is missing.`);
+      drifted = true;
+    } else if (committed !== marketplace) {
+      for (const { name } of plugins.filter((plugin) => !listedNames.has(plugin.name))) {
+        console.error(`✗ ${name} has no entry in ${MARKETPLACE}.`);
+      }
+      for (const { name } of listed.filter((plugin) => !skillNames.has(plugin.name))) {
+        console.error(`✗ ${MARKETPLACE} lists ${name}, which is no skill under ${sourceLabel}.`);
+      }
+      for (const { name, source } of listed.filter((plugin) => plugin.source?.ref !== `v${version}`)) {
+        console.error(`✗ ${name} pins ${source?.ref} in ${MARKETPLACE}, package.json is ${version}.`);
+      }
+      for (const plugin of listed.filter((plugin) => plugin.version !== version)) {
+        const declared = plugin.version === undefined ? "no version" : `version ${plugin.version}`;
+        console.error(`✗ ${plugin.name} declares ${declared} in ${MARKETPLACE}, package.json is ${version}.`);
+      }
+      console.error(`✗ ${MARKETPLACE} is stale: it differs from what package.json ${version} and ${sourceLabel} give.`);
+      drifted = true;
+    }
+  } else {
+    mkdirSync(dirname(MARKETPLACE), { recursive: true });
+    writeFileSync(MARKETPLACE, marketplace);
+    console.log(`✓ ${MARKETPLACE} lists ${plugins.length} skills at v${version} (from ${sourceLabel})`);
+  }
 }
 
 const [major, minor] = version.split(".");

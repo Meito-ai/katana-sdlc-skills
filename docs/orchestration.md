@@ -55,56 +55,58 @@ repository tag with `source:` and selects skills with `include:` / `exclude:`:
 # skills/katana.yaml
 source: github.com:Meito-ai/katana-sdlc-skills@v0.21.4
 include:
-  - implement-issue
-  - tech-design
-  - security-review
-  - open-pr
-  - visual-pr
-  - resolve-workspace
+  - src/skills/sdlc/delivery/implement-issue
+  - src/skills/sdlc/design/tech-design
+  - src/skills/sdlc/delivery/security-review
+  - src/skills/sdlc/delivery/open-pr
+  - src/skills/sdlc/delivery/visual-pr
+  - src/skills/sdlc/workspace/resolve-workspace
 ```
 
-Add the companion upstream skills from `mattpocock/skills` in a second reference file:
+Add the companion upstream skills from `mattpocock/skills` in a second reference file (using
+repository-relative paths per Warp's skill reference format):
 
 ```yaml
 # skills/mattpocock.yaml
 source: github.com:mattpocock/skills@v1.3.2
 include:
-  - engineering/tdd
-  - engineering/diagnosing-bugs
-  - engineering/codebase-design
-  - engineering/code-review
+  - skills/engineering/tdd
+  - skills/engineering/diagnosing-bugs
+  - skills/engineering/codebase-design
+  - skills/engineering/code-review
 ```
 
-Include planning skills (`intake`, `bug-intake`, `build-up-spec`, `draft-spec`, `outcome-framing`,
-`wsjf`, `slice-spec`, `survey-area`, `check-ready`, `issue-tracker`) in `skills/katana.yaml` (and
-`productivity/grilling` in `skills/mattpocock.yaml`) only if your factory runs planning stages too.
+Include planning skills (`src/skills/sdlc/planning/*`, `src/skills/sdlc/tracker/issue-tracker`) in
+`skills/katana.yaml` (and `skills/productivity/grilling` in `skills/mattpocock.yaml`) only if your
+factory runs planning stages too.
 
 ### Selecting one `code-review` implementation alongside `warp/core`
 
 The `warp/core` blueprint requires a factory-wide `code-review` skill (`skills/code-review/SKILL.md`)
 that defines the review stage's severity levels and posted review format. `mattpocock/skills` also
-ships a skill named `code-review` (`engineering/code-review`). Loading both at factory scope creates
-a name collision.
+ships a skill named `code-review` (`skills/engineering/code-review`). Loading both at factory scope
+creates a name collision.
 
 Pick **one** `code-review` implementation per scope:
 
 1. **Keep `warp/core`'s `code-review` factory-wide (recommended when extending `warp/core`).**
-   Omit `engineering/code-review` from the factory-wide `skills/mattpocock.yaml` (or exclude it) so
-   every agent — including `implement-issue` — uses the factory's `skills/code-review/SKILL.md`:
+   Omit `skills/engineering/code-review` from the factory-wide `skills/mattpocock.yaml` (or exclude
+   it) so every agent — including `implement-issue` — uses the factory's
+   `skills/code-review/SKILL.md`:
 
    ```yaml
    # skills/mattpocock.yaml
    source: github.com:mattpocock/skills@v1.3.2
    include:
-     - engineering/tdd
-     - engineering/diagnosing-bugs
-     - engineering/codebase-design
+     - skills/engineering/tdd
+     - skills/engineering/diagnosing-bugs
+     - skills/engineering/codebase-design
    ```
 
 2. **Scope `mattpocock/skills`'s `code-review` to the implementer agent only.**
    Keep `warp/core`'s `skills/code-review/SKILL.md` for the factory's review stage, and attach
-   `engineering/code-review` only under `agents/implementer/skills/mattpocock-review.yaml` if you
-   want the implementer's self-review to use Matt Pocock's `code-review` prompt independently.
+   `skills/engineering/code-review` only under `agents/implementer/skills/mattpocock-review.yaml` if
+   you want the implementer's self-review to use Matt Pocock's `code-review` prompt independently.
 
 Add `security-review` from Katana to both implementer and review agents (or factory-wide) — its name
 does not collide with `warp/core`.

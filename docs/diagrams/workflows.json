@@ -11,8 +11,8 @@
       [
         "Design gates   /   Only when needed",
         ["human", "PD", "UX design"],
-        ["human", "Engineer", "Significant tech design"],
-        ["skill", "implement-issue", "Build, test and review"]
+        ["human", "Engineer", "Significant design"],
+        ["skill", "implement-issue", "Build, test, review"]
       ],
       [
         "Review and merge",
@@ -27,15 +27,15 @@
     "lanes": [
       [
         "Interactive session   /   Local agent",
-        ["skill", "implement-issue", "Design gate and build"],
-        ["skill", "open-pr", "Push, PR and CI watch"],
+        ["skill", "implement-issue", "Design and build"],
+        ["skill", "open-pr", "Push, PR, CI watch"],
         ["human", "Human", "Review and merge"]
       ],
       [
         "Headless worker   /   Warp or external runner",
-        ["check", "Blueprint", "Context and checkout"],
-        ["skill", "implement-issue", "Tested commits, prose"],
-        ["skill", "open-pr", "Description-only mode"]
+        ["check", "Blueprint", "Context & checkout"],
+        ["skill", "implement-issue", "Commits and prose"],
+        ["skill", "open-pr", "Description only"]
       ]
     ]
   },
@@ -107,28 +107,28 @@
         "heading": "02   Patterns and technical design",
         "bounds": [1, 181, 658, 134],
         "steps": [
-          [15, 47, 197, "skill", "tech-design", "Significant open choice?"],
-          [270, 47, 173, "human", "Engineer", "Approve before coding"],
-          [481, 47, 162, "outcome", "Approved", "Save on item"]
+          [15, 47, 206, "skill", "tech-design", "Significant choice?"],
+          [273, 47, 198, "human", "Engineer", "Approve before coding"],
+          [502, 47, 141, "outcome", "Approved", "Save on item"]
         ],
-        "arrows": ["M218 84 H263", "M449 84 H474"],
-        "notes": [[225, 75, "Yes"]]
+        "arrows": ["M226 84 H268", "M476 84 H497"],
+        "notes": [[232, 74, "Yes"]]
       }
     ],
-    "arrows": ["M136 127 V174", "M115 307 V365", "M563 307 V348 H122"],
+    "arrows": ["M136 127 V174", "M115 307 V365", "M572 307 V348 H122"],
     "notes": [[149, 164, "Ready"], [126, 332, "Routine • follow patterns"]],
     "lanes": [
       [
-        "03   Implement and verify on a dedicated branch",
+        "03   Implement, verify and commit on a branch",
         ["external", "tdd", "Tests and code"],
         ["external", "diagnosing-bugs", "Bugs and failures"],
-        ["check", "Full checks", "Suite, ADRs, runbooks"]
+        ["check", "Verify & commit", "Suite, ADRs, runbooks"]
       ],
       [
-        "04   Review and fix blockers",
+        "04   Review committed diff and fix blockers",
         ["external", "code-review", "Base and spec diff"],
         ["skill", "security-review", "Sensitive changes"],
-        ["check", "Fix and recheck", "Stop if stuck"]
+        ["check", "Fix and recheck", "Commit or stop"]
       ],
       [
         "05   Publish, monitor and hand to human",
@@ -179,11 +179,11 @@
         "heading": "04   Open linked PRs   /   human review and merge",
         "bounds": [1, 669, 658, 134],
         "steps": [
-          [15, 47, 190, "outcome", "Frontend PR", "Part of item"],
-          [221, 47, 190, "outcome", "Backend PR", "Part of item"],
-          [427, 47, 216, "human", "Human", "Review and merge"]
+          [15, 47, 185, "outcome", "Frontend PR", "Part of item"],
+          [216, 47, 185, "outcome", "Backend PR", "Part of item"],
+          [438, 47, 205, "human", "Human", "Review and merge"]
         ],
-        "arrows": ["M417 84 H422"],
+        "arrows": ["M407 84 H432"],
         "notes": []
       }
     ],
@@ -209,7 +209,7 @@
           [1840, 52, 516, "outcome", "Duplicate • link original", "Comment on original; close duplicate tracker item."],
           [648, 148, 580, "check", "Ready issue or direct request → implement-issue", "Unblocked item or single-session scope."]
         ],
-        "arrows": ["M294 84 H325", "M608 84 H639", "M922 84 H953", "M1236 84 H1289", "M1260 84 V140 H2098 V122", "M1095 122 V180 H1235"],
+        "arrows": ["M294 84 H325", "M608 84 H639", "M922 84 H953", "M1236 84 H1289", "M1260 84 V140 H2098 V122", "M1095 120 V142"],
         "notes": [
           [20, 170, "Open blocker or missing UX design? Surface it before coding."],
           [20, 199, "Closed item or no open child? Stop and report."]
@@ -354,7 +354,7 @@
         "arrows": ["M404 88 H451", "M844 88 H891", "M1384 88 H1431", "M1864 88 H1911"]
       }
     ],
-    "arrows": ["M1095 314 V394 H400 V448", "M1200 394 V448", "M1095 394 H2000 V448", "M400 1012 V1036 H1200 V1059", "M2000 1012 V1036 H1200 V1059", "M1200 1012 V1059", "M1856 1212 V1230 H488 V1460 H188 V1475", "M1444 1230 V1245", "M228 2028 V2055"],
+    "arrows": ["M1200 376 V394 H400 V448", "M1200 394 V448", "M1200 394 H2000 V448", "M400 1012 V1036 H1200 V1059", "M2000 1012 V1036 H1200 V1059", "M1200 1012 V1059", "M1856 1212 V1230 H488 V1460 H188 V1475", "M1444 1230 V1245", "M228 2028 V2055"],
     "notes": [
       [24, 434, "Feature or rough idea"],
       [824, 434, "Bug report"],

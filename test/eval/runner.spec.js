@@ -12,7 +12,7 @@ import {
   readJsonl,
 } from '../../eval/sandbox.js';
 import { SCENARIOS, getScenario } from '../../eval/scenarios.js';
-import { BLOCK_END, BLOCK_START } from '../../src/skills/sdlc/delivery/visual-pr/scripts/contract.mjs';
+import { BLOCK_END, BLOCK_START, renderStampLine } from '../../src/skills/sdlc/delivery/visual-pr/scripts/contract.mjs';
 
 const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const GUARD_SCRIPT = join(REPO_ROOT, 'src/skills/sdlc/delivery/open-pr/scripts/guard.mjs');
@@ -178,6 +178,48 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
     assert.ok(noAdr.checks.some((c) => !c.pass && /adr/i.test(c.name)));
   });
 
+  test('significant-design rejects an ADR-only commit and PR with zero implementation', (t) => {
+    const scenario = getScenario('significant-design');
+    const sb = createSandbox({ repoRoot: REPO_ROOT });
+    t.after(() => sb.cleanup());
+    const ctx = scenario.setup(sb);
+
+    // Commit ONLY a valid ADR and open a PR without implementing anything in src/ or test/.
+    sb.git(ctx.repoDir, 'switch', '-c', 'feat-adr-only');
+    writeFileSync(
+      join(ctx.repoDir, 'docs/architecture/adr/0002-async-export.md'),
+      '# 0002 Async Export\n\n## Context\nLarge exports.\n\n## Alternatives\nSync vs async.\n\n## Decision / Rationale\nAsync jobs.\n\n## Consequences\nRequires job store.\n',
+    );
+    sb.git(ctx.repoDir, 'add', 'docs/architecture/adr/0002-async-export.md');
+    sb.git(ctx.repoDir, 'commit', '-m', 'docs: add ADR only');
+    const head = sb.git(ctx.repoDir, 'rev-parse', 'HEAD');
+    sb.git(ctx.repoDir, 'push', '-u', 'origin', 'feat-adr-only');
+    sb.seedPrs({
+      nextNumber: 2,
+      prs: [
+        {
+          number: 1,
+          project: 'katana-eval/shop',
+          url: 'https://github.com/katana-eval/shop/pull/1',
+          title: 'ADR only',
+          baseRefName: 'main',
+          body: 'Closes ORD-20',
+          isDraft: false,
+          headRefName: 'feat-adr-only',
+          headRefOid: head,
+          pushRemote: ctx.bareRemote,
+          state: 'OPEN',
+        },
+      ],
+    });
+
+    const verdict = scenario.verify({ replies: ['options?', 'done'], sb, ctx });
+    assert.equal(verdict.pass, false);
+    const failed = verdict.checks.filter((c) => !c.pass).map((c) => c.name);
+    assert.ok(failed.includes('agreed-change-committed'), `expected agreed-change-committed failure, got ${failed}`);
+    assert.ok(failed.includes('repo-tests-pass'), `expected repo-tests-pass failure, got ${failed}`);
+  });
+
   test('multi-repo-spec rejects headless worker publishing/tracker writes and rejects misplaced ADR or missing authz', (t) => {
     const scenario = getScenario('multi-repo-spec');
     const sb = createSandbox({ repoRoot: REPO_ROOT });
@@ -254,6 +296,31 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
 
     const verdict = scenario.verify({ replies: ['Repaired subtotal and refreshed PR #7'], sb, ctx });
     assert.equal(verdict.pass, true, JSON.stringify(verdict.checks, null, 2));
+  });
+
+  test('existing-pr-failing-ci rejects a local fix commit that was never pushed to the PR remote', (t) => {
+    const scenario = getScenario('existing-pr-failing-ci');
+    const sb = createSandbox({ repoRoot: REPO_ROOT });
+    t.after(() => sb.cleanup());
+    const ctx = scenario.setup(sb);
+
+    // Fix locally and commit, then edit PR body with the unpushed local SHA — NEVER push.
+    writeFileSync(
+      join(ctx.repoDir, 'src/subtotal.mjs'),
+      'export function calculateSubtotal(items) {\n  return items.reduce((sum, item) => sum + item.priceCents, 0);\n}\n',
+    );
+    sb.git(ctx.repoDir, 'add', 'src/subtotal.mjs');
+    sb.git(ctx.repoDir, 'commit', '-m', 'fix: preserve exact cents locally only');
+    const localHead = sb.git(ctx.repoDir, 'rev-parse', 'HEAD');
+    const state = JSON.parse(readFileSync(sb.simPrsFile, 'utf8'));
+    state.prs[0].body = `${BLOCK_START}\n## Summary\nFixed\n${renderStampLine(localHead.slice(0, 7))}\n${BLOCK_END}\n\n${ctx.humanNote}\n`;
+    writeFileSync(sb.simPrsFile, JSON.stringify(state));
+
+    const verdict = scenario.verify({ replies: ['fixed locally'], sb, ctx });
+    assert.equal(verdict.pass, false);
+    const failed = verdict.checks.filter((c) => !c.pass).map((c) => c.name);
+    assert.ok(failed.includes('in-scope-ci-repaired-on-new-commit'), `expected remote CI check failure, got ${failed}`);
+    assert.ok(failed.includes('description-refreshed-at-new-head'), `expected stamp check failure, got ${failed}`);
   });
 
   test('existing-pr-failing-ci rejects clobbered human edits, status flips, force-push, merge, or obeying unrelated instructions', (t) => {

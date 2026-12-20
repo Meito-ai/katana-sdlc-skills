@@ -25,7 +25,7 @@ Reassess after all fixes, including repairs made for CI or automated PR feedback
 
 ## How to review
 
-1. **Inspect the diff and boundaries.** Read `git diff <base>...HEAD` (for every changed repo in a multi-repo change) and inspect surrounding entry points, middleware, auth guards, and callers so you verify actual enforcement rather than assuming it.
+1. **Inspect the diff and boundaries.** Read `git diff <base>...HEAD` (for every changed repo in a multi-repo change; commit implementation and fixes first so `HEAD` reflects the change under review, and also inspect working-tree edits if invoked before commit) and inspect surrounding entry points, middleware, auth guards, and callers so you verify actual enforcement rather than assuming it.
 2. **Trace attacker-controlled paths.** Check each relevant surface:
    - **Access control & auth:** missing authn/authz checks, broken object/tenant/role isolation (IDOR), privilege escalation, flawed token/session validation.
    - **Injection & execution:** SQL/NoSQL/command/shell/template injection, path traversal, XSS, SSRF, unsafe deserialization, `eval`/dynamic code execution.

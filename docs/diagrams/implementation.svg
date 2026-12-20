@@ -29,82 +29,82 @@
 <rect class="canvas" width="100%" height="100%"/>
 <g transform="translate(1 1)">
 <rect class="stage" x="0" y="0" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="18" y="34" font-size="23" font-weight="bold">01   Scope and readiness</text>
+<text x="18" y="34" font-size="21" font-weight="bold">01   Scope and readiness</text>
 
 <rect class="check" x="15" y="47" width="240" height="74" rx="16" stroke-width="2"/>
-<text x="27" y="77" font-size="23" font-weight="bold">Readiness</text>
-<text x="27" y="104" font-size="21">Blockers, scope, UX</text>
+<text x="27" y="77" font-size="19" font-weight="bold">Readiness</text>
+<text x="27" y="101" font-size="16">Blockers, scope, UX</text>
 <rect class="human" x="388" y="47" width="255" height="74" rx="6" stroke-width="2"/>
-<text x="400" y="77" font-size="23" font-weight="bold">PD / PO</text>
-<text x="400" y="104" font-size="21">Resolve UX or spec gaps</text>
+<text x="400" y="77" font-size="19" font-weight="bold">PD / PO</text>
+<text x="400" y="101" font-size="16">Resolve UX or spec gaps</text>
 <path class="line" d="M261 84 H381" marker-end="url(#arrow)"/>
 <text x="266" y="73" font-size="18">Gap or UX</text>
 </g>
 <g transform="translate(1 181)">
 <rect class="stage" x="0" y="0" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="18" y="34" font-size="23" font-weight="bold">02   Patterns and technical design</text>
+<text x="18" y="34" font-size="21" font-weight="bold">02   Patterns and technical design</text>
 
-<rect class="skill" x="15" y="47" width="197" height="74" rx="10" stroke-width="2"/>
-<text x="27" y="77" font-size="23" font-weight="bold">tech-design</text>
-<text x="27" y="104" font-size="21">Significant open choice?</text>
-<rect class="human" x="270" y="47" width="173" height="74" rx="6" stroke-width="2"/>
-<text x="282" y="77" font-size="23" font-weight="bold">Engineer</text>
-<text x="282" y="104" font-size="21">Approve before coding</text>
-<rect class="outcome" x="481" y="47" width="162" height="74" rx="24" stroke-width="2"/>
-<text x="493" y="77" font-size="23" font-weight="bold">Approved</text>
-<text x="493" y="104" font-size="21">Save on item</text>
-<path class="line" d="M218 84 H263" marker-end="url(#arrow)"/>
-<path class="line" d="M449 84 H474" marker-end="url(#arrow)"/>
-<text x="225" y="75" font-size="18">Yes</text>
+<rect class="skill" x="15" y="47" width="206" height="74" rx="10" stroke-width="2"/>
+<text x="27" y="77" font-size="19" font-weight="bold">tech-design</text>
+<text x="27" y="101" font-size="16">Significant choice?</text>
+<rect class="human" x="273" y="47" width="198" height="74" rx="6" stroke-width="2"/>
+<text x="285" y="77" font-size="19" font-weight="bold">Engineer</text>
+<text x="285" y="101" font-size="16">Approve before coding</text>
+<rect class="outcome" x="502" y="47" width="141" height="74" rx="24" stroke-width="2"/>
+<text x="514" y="77" font-size="19" font-weight="bold">Approved</text>
+<text x="514" y="101" font-size="16">Save on item</text>
+<path class="line" d="M226 84 H268" marker-end="url(#arrow)"/>
+<path class="line" d="M476 84 H497" marker-end="url(#arrow)"/>
+<text x="232" y="74" font-size="18">Yes</text>
 </g>
 <path class="line" d="M136 127 V174" marker-end="url(#arrow)"/>
 <path class="line" d="M115 307 V365" marker-end="url(#arrow)"/>
-<path class="line" d="M563 307 V348 H122" marker-end="url(#arrow)"/>
+<path class="line" d="M572 307 V348 H122" marker-end="url(#arrow)"/>
 <text x="149" y="164" font-size="18">Ready</text>
 <text x="126" y="332" font-size="18">Routine • follow patterns</text>
 <g transform="translate(0 372)">
 <rect class="stage" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="16" y="34" font-size="23" font-weight="bold">03   Implement and verify on a dedicated branch</text>
-<rect class="external" x="16" y="47" width="184" height="74" rx="10" stroke-width="2"/>
-<text x="28" y="77" font-size="23" font-weight="bold">tdd</text>
-<text x="28" y="104" font-size="21">Tests and code</text>
-<path class="line" d="M206 84 h25" marker-end="url(#arrow)"/>
-<rect class="external" x="238" y="47" width="184" height="74" rx="10" stroke-width="2"/>
-<text x="250" y="77" font-size="23" font-weight="bold">diagnosing-bugs</text>
-<text x="250" y="104" font-size="21">Bugs and failures</text>
-<path class="line" d="M428 84 h25" marker-end="url(#arrow)"/>
-<rect class="check" x="460" y="47" width="184" height="74" rx="16" stroke-width="2"/>
-<text x="472" y="77" font-size="23" font-weight="bold">Full checks</text>
-<text x="472" y="104" font-size="21">Suite, ADRs, runbooks</text>
+<text x="16" y="34" font-size="21" font-weight="bold">03   Implement, verify and commit on a branch</text>
+<rect class="external" x="16" y="47" width="192" height="74" rx="10" stroke-width="2"/>
+<text x="28" y="77" font-size="19" font-weight="bold">tdd</text>
+<text x="28" y="101" font-size="16">Tests and code</text>
+<path class="line" d="M213 84 h16" marker-end="url(#arrow)"/>
+<rect class="external" x="234" y="47" width="192" height="74" rx="10" stroke-width="2"/>
+<text x="246" y="77" font-size="19" font-weight="bold">diagnosing-bugs</text>
+<text x="246" y="101" font-size="16">Bugs and failures</text>
+<path class="line" d="M431 84 h16" marker-end="url(#arrow)"/>
+<rect class="check" x="452" y="47" width="192" height="74" rx="16" stroke-width="2"/>
+<text x="464" y="77" font-size="19" font-weight="bold">Verify &amp; commit</text>
+<text x="464" y="101" font-size="16">Suite, ADRs, runbooks</text>
 </g>
 <g transform="translate(0 520)">
 <rect class="stage" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="16" y="34" font-size="23" font-weight="bold">04   Review and fix blockers</text>
-<rect class="external" x="16" y="47" width="184" height="74" rx="10" stroke-width="2"/>
-<text x="28" y="77" font-size="23" font-weight="bold">code-review</text>
-<text x="28" y="104" font-size="21">Base and spec diff</text>
-<path class="line" d="M206 84 h25" marker-end="url(#arrow)"/>
-<rect class="skill" x="238" y="47" width="184" height="74" rx="10" stroke-width="2"/>
-<text x="250" y="77" font-size="23" font-weight="bold">security-review</text>
-<text x="250" y="104" font-size="21">Sensitive changes</text>
-<path class="line" d="M428 84 h25" marker-end="url(#arrow)"/>
-<rect class="check" x="460" y="47" width="184" height="74" rx="16" stroke-width="2"/>
-<text x="472" y="77" font-size="23" font-weight="bold">Fix and recheck</text>
-<text x="472" y="104" font-size="21">Stop if stuck</text>
+<text x="16" y="34" font-size="21" font-weight="bold">04   Review committed diff and fix blockers</text>
+<rect class="external" x="16" y="47" width="192" height="74" rx="10" stroke-width="2"/>
+<text x="28" y="77" font-size="19" font-weight="bold">code-review</text>
+<text x="28" y="101" font-size="16">Base and spec diff</text>
+<path class="line" d="M213 84 h16" marker-end="url(#arrow)"/>
+<rect class="skill" x="234" y="47" width="192" height="74" rx="10" stroke-width="2"/>
+<text x="246" y="77" font-size="19" font-weight="bold">security-review</text>
+<text x="246" y="101" font-size="16">Sensitive changes</text>
+<path class="line" d="M431 84 h16" marker-end="url(#arrow)"/>
+<rect class="check" x="452" y="47" width="192" height="74" rx="16" stroke-width="2"/>
+<text x="464" y="77" font-size="19" font-weight="bold">Fix and recheck</text>
+<text x="464" y="101" font-size="16">Commit or stop</text>
 </g>
 <g transform="translate(0 668)">
 <rect class="stage" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="16" y="34" font-size="23" font-weight="bold">05   Publish, monitor and hand to human</text>
-<rect class="skill" x="16" y="47" width="184" height="74" rx="10" stroke-width="2"/>
-<text x="28" y="77" font-size="23" font-weight="bold">open-pr</text>
-<text x="28" y="104" font-size="21">PR and CI watch</text>
-<path class="line" d="M206 84 h25" marker-end="url(#arrow)"/>
-<rect class="skill" x="238" y="47" width="184" height="74" rx="10" stroke-width="2"/>
-<text x="250" y="77" font-size="23" font-weight="bold">visual-pr</text>
-<text x="250" y="104" font-size="21">GitHub summary</text>
-<path class="line" d="M428 84 h25" marker-end="url(#arrow)"/>
-<rect class="human" x="460" y="47" width="184" height="74" rx="6" stroke-width="2"/>
-<text x="472" y="77" font-size="23" font-weight="bold">Human</text>
-<text x="472" y="104" font-size="21">Review and merge</text>
+<text x="16" y="34" font-size="21" font-weight="bold">05   Publish, monitor and hand to human</text>
+<rect class="skill" x="16" y="47" width="192" height="74" rx="10" stroke-width="2"/>
+<text x="28" y="77" font-size="19" font-weight="bold">open-pr</text>
+<text x="28" y="101" font-size="16">PR and CI watch</text>
+<path class="line" d="M213 84 h16" marker-end="url(#arrow)"/>
+<rect class="skill" x="234" y="47" width="192" height="74" rx="10" stroke-width="2"/>
+<text x="246" y="77" font-size="19" font-weight="bold">visual-pr</text>
+<text x="246" y="101" font-size="16">GitHub summary</text>
+<path class="line" d="M431 84 h16" marker-end="url(#arrow)"/>
+<rect class="human" x="452" y="47" width="192" height="74" rx="6" stroke-width="2"/>
+<text x="464" y="77" font-size="19" font-weight="bold">Human</text>
+<text x="464" y="101" font-size="16">Review and merge</text>
 </g>
 </svg>

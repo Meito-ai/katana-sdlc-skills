@@ -79,6 +79,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Fetch tags so check-version can verify marketplace.json against the released tag tree.
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22

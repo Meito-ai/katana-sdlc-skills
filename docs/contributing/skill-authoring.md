@@ -118,12 +118,11 @@ $EDITOR src/skills/<category>/<name>/SKILL.md   # frontmatter `name:` MUST equal
 $EDITOR apm.yml                                 # add: - ./src/skills/<category>/<name>
 npm run validate-skills
 apm install                                     # deploys it locally so you can use it
-node scripts/sync-apm-version.js                # adds it to .claude-plugin/marketplace.json
 $EDITOR README.md                               # catalog and any affected examples
 $EDITOR docs/diagrams/workflows.json             # SDLC map and affected views
 npm run readme:stamp                            # only after reviewing each affected entry
 npm run docs:refresh
-npm run changeset                               # describe the change for the changelog
+npm run changeset                               # describe the change for the changelog (marketplace updates on release)
 ```
 
 If the new skill delegates to an upstream skill, declare it under `dependencies:` in an `apm.yml`
