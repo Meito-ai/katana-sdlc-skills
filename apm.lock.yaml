@@ -284,18 +284,18 @@ dependencies:
   - .claude/skills/implement-issue/multi-repo.md
   deployed_file_hashes:
     .agents/skills/implement-issue/LICENSE-mattpocock-skills: sha256:615465703776018fe26b7936b91d197fea2366a158dbd1c73e2c72bc1c4c6177
-    .agents/skills/implement-issue/SKILL.md: sha256:47d2b7ff6f752b32dbea9bc32c69626d6e7a44abe5472498a54539dce8a84bb4
+    .agents/skills/implement-issue/SKILL.md: sha256:f8950bc8ef039de6ea09dabaa95cfd27ae2e961885f369f56b310b7521c60761
     .agents/skills/implement-issue/apm.yml: sha256:6b15f9476f2a38861aa8079f8daa7b43b1a4acc63eb5c2b1983d5eed48573748
     .agents/skills/implement-issue/headless.md: sha256:85baad40c251e1c9f0db095d53d3e093af9ca7fa2d23e89b897d0e346c5bed99
     .agents/skills/implement-issue/multi-repo.md: sha256:bf6311dc12a74d11a91d19d8f86fd60dfe21b0fff17670b6b112a293c216484c
     .claude/skills/implement-issue/LICENSE-mattpocock-skills: sha256:615465703776018fe26b7936b91d197fea2366a158dbd1c73e2c72bc1c4c6177
-    .claude/skills/implement-issue/SKILL.md: sha256:47d2b7ff6f752b32dbea9bc32c69626d6e7a44abe5472498a54539dce8a84bb4
+    .claude/skills/implement-issue/SKILL.md: sha256:f8950bc8ef039de6ea09dabaa95cfd27ae2e961885f369f56b310b7521c60761
     .claude/skills/implement-issue/apm.yml: sha256:6b15f9476f2a38861aa8079f8daa7b43b1a4acc63eb5c2b1983d5eed48573748
     .claude/skills/implement-issue/headless.md: sha256:85baad40c251e1c9f0db095d53d3e093af9ca7fa2d23e89b897d0e346c5bed99
     .claude/skills/implement-issue/multi-repo.md: sha256:bf6311dc12a74d11a91d19d8f86fd60dfe21b0fff17670b6b112a293c216484c
   source: local
   local_path: ./src/skills/sdlc/delivery/implement-issue
-  content_hash: sha256:71511e68d3a80785eef27c14a36cc9de310d1088ba92ba800d8d18dead6029da
+  content_hash: sha256:e1f2ed59289a57c4ee68833fea7195448cbbc68a1df9c27777f17e882d3ded18
   is_dev: true
   declared_license: MIT
 - repo_url: _local/intake
@@ -2048,7 +2048,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/implement-issue
   active_owner: ./src/skills/sdlc/delivery/implement-issue
-  content_hash: sha256:47d2b7ff6f752b32dbea9bc32c69626d6e7a44abe5472498a54539dce8a84bb4
+  content_hash: sha256:f8950bc8ef039de6ea09dabaa95cfd27ae2e961885f369f56b310b7521c60761
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/implement-issue/apm.yml
@@ -3929,7 +3929,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/implement-issue
   active_owner: ./src/skills/sdlc/delivery/implement-issue
-  content_hash: sha256:47d2b7ff6f752b32dbea9bc32c69626d6e7a44abe5472498a54539dce8a84bb4
+  content_hash: sha256:f8950bc8ef039de6ea09dabaa95cfd27ae2e961885f369f56b310b7521c60761
 - kind: project-relative
   target: claude
   value: .claude/skills/implement-issue/apm.yml

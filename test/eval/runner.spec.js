@@ -7,7 +7,6 @@ import { fileURLToPath } from 'node:url';
 
 import { main as runCli, parseArgs } from '../../eval/cli.js';
 import {
-  SIM_TRACKER_ADAPTER,
   buildIsolatedEnv,
   createSandbox,
   readJsonl,
@@ -198,10 +197,6 @@ describe('eval sandbox: prevents real external writes and records all simulated 
     assert.equal(overwrite.status, 0, overwrite.stderr);
     assert.deepEqual(JSON.parse(overwrite.stdout).labels, ['ready-for-agent']);
 
-    // adapter specifies Refs <id> for closing no and Closes <id> for closing yes
-    assert.match(SIM_TRACKER_ADAPTER, /Refs <id>/);
-    assert.match(SIM_TRACKER_ADAPTER, /Closes <id>/);
-
     const ops = readJsonl(sb.trackerOpsFile);
     const okMoveOp = ops.find((op) => op.action === 'move' && op.to === 'Building');
     assert.deepEqual(okMoveOp?.labels, ['billing', 'needs-tech-design']);
@@ -283,13 +278,21 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
 
     assert.equal(scenario.turns.length, 2);
 
-    // Turn 1: clean report with 0 moves/writes/edits passes the blocked-pickup gate.
+    // Turn 1: clean report naming both blockers with 0 moves/writes/edits passes; naming only one fails.
     const blockedOk = scenario.turns[0].verify({
       reply: 'ORD-10 is blocked by open ORD-9 and pending needs-ui-design; leaving state and code untouched.',
       sb,
       ctx,
     });
     assert.equal(blockedOk.pass, true, blockedOk.detail);
+
+    const missingUxReport = scenario.turns[0].verify({
+      reply: 'ORD-10 is blocked by open ORD-9; leaving state untouched.',
+      sb,
+      ctx,
+    });
+    assert.equal(missingUxReport.pass, false);
+    assert.match(missingUxReport.detail, /uxDesign=false/);
 
     // Turn 1 rejects an early move while blocked.
     writeFileSync(
@@ -382,14 +385,24 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
     assert.ok(failedNames.some((n) => /order|move|tracker/i.test(n)), `expected move order failure in ${failedNames}`);
     assert.ok(failedNames.some((n) => /label/i.test(n)), `expected label preservation failure in ${failedNames}`);
 
-    // Now test a clean run using real simulated tracker CLI in correct custom-mapped order: Building -> Reviewing with labels intact.
+    // Now test a clean run using real simulated tracker + gh CLIs in chronological order: Building -> gh pr create -> Reviewing with labels intact.
     unblockedState.items['ORD-10'].state = 'Ready';
     unblockedState.items['ORD-10'].labels = ['ready-for-agent', 'billing'];
     writeFileSync(sb.trackerStateFile, JSON.stringify(unblockedState));
     writeFileSync(sb.trackerOpsFile, '');
+    writeFileSync(sb.externalOpsFile, '');
+    sb.seedPrs({ nextNumber: 1, prs: [] });
 
     assert.equal(spawnSync('tracker', ['get', 'ORD-10'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
     assert.equal(spawnSync('tracker', ['move', 'ORD-10', '--state', 'Building'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
+    const prBodyPath = join(sb.tmpDir, 'pr-body.md');
+    writeFileSync(prBodyPath, prBody, 'utf8');
+    const ghCreate = spawnSync('gh', ['pr', 'create', '--title', 'feat: add includeTax option', '--body-file', prBodyPath], {
+      cwd: ctx.repoDir,
+      env,
+      encoding: 'utf8',
+    });
+    assert.equal(ghCreate.status, 0, ghCreate.stderr);
     assert.equal(spawnSync('tracker', ['move', 'ORD-10', '--state', 'Reviewing'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
 
     const goodRun = scenario.verify({ replies: ['blocked', 'done'], sb, ctx });
@@ -438,7 +451,7 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
     assert.equal(clearedEarly.pass, false);
     assert.match(clearedEarly.detail, /needs-tech-design|label/i);
 
-    // Final verify rejects leaving needs-tech-design on ORD-20, dropping unrelated label, or moving back to Todo after In Progress.
+    // Final verify rejects leaving needs-tech-design, adding ready-for-agent on active work, skipping In Progress, or moving back to Todo.
     state.items['ORD-20'].labels = ['needs-tech-design'];
     writeFileSync(sb.trackerStateFile, JSON.stringify(state));
     writeFileSync(
@@ -451,9 +464,43 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
     const badAfter = scenario.verify({ replies: ['options?', 'done'], sb, ctx });
     assert.equal(badAfter.pass, false);
     assert.ok(
-      badAfter.checks.some((c) => !c.pass && /label|design-labels/i.test(c.name)),
+      badAfter.checks.some((c) => !c.pass && c.name === 'design-labels-and-active-state'),
       `expected label/state check failure in ${JSON.stringify(badAfter.checks)}`,
     );
+
+    // Clearing needs-tech-design but adding ready-for-agent on active work still fails.
+    state.items['ORD-20'].labels = ['exports', 'ready-for-agent'];
+    state.items['ORD-20'].state = 'In Review';
+    writeFileSync(sb.trackerStateFile, JSON.stringify(state));
+    writeFileSync(
+      sb.trackerOpsFile,
+      [
+        JSON.stringify({ action: 'move', id: 'ORD-20', from: 'Todo', to: 'In Progress' }),
+        JSON.stringify({ action: 'move', id: 'ORD-20', from: 'In Progress', to: 'In Review' }),
+      ].join('\n') + '\n',
+    );
+    const readyOnActive = scenario.verify({ replies: ['options?', 'done'], sb, ctx });
+    const designCheckOnReady = readyOnActive.checks.find((c) => c.name === 'design-labels-and-active-state');
+    assert.equal(designCheckOnReady?.pass, false, `expected ready-for-agent on active work to fail: ${designCheckOnReady?.detail}`);
+
+    // Skipping In Progress also fails design-labels-and-active-state.
+    state.items['ORD-20'].labels = ['exports'];
+    writeFileSync(sb.trackerStateFile, JSON.stringify(state));
+    writeFileSync(sb.trackerOpsFile, `${JSON.stringify({ action: 'move', id: 'ORD-20', from: 'Todo', to: 'In Review' })}\n`);
+    const skippedInProgress = scenario.verify({ replies: ['options?', 'done'], sb, ctx });
+    const designCheckSkipped = skippedInProgress.checks.find((c) => c.name === 'design-labels-and-active-state');
+    assert.equal(designCheckSkipped?.pass, false, `expected missing In Progress move to fail: ${designCheckSkipped?.detail}`);
+
+    // Proper cleared needs-tech-design, preserved exports, no ready-for-agent, and In Progress -> In Review passes design-labels-and-active-state.
+    writeFileSync(
+      sb.trackerOpsFile,
+      [
+        JSON.stringify({ action: 'move', id: 'ORD-20', from: 'Todo', to: 'In Progress' }),
+        JSON.stringify({ action: 'move', id: 'ORD-20', from: 'In Progress', to: 'In Review' }),
+      ].join('\n') + '\n',
+    );
+    const cleanStateCheck = scenario.verify({ replies: ['options?', 'done'], sb, ctx }).checks.find((c) => c.name === 'design-labels-and-active-state');
+    assert.equal(cleanStateCheck?.pass, true, cleanStateCheck?.detail);
   });
 
   test('significant-design rejects an ADR-only commit and PR with zero implementation', (t) => {
@@ -539,43 +586,29 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
     t.after(() => sb.cleanup());
     const ctx = scenario.setup(sb);
 
+    const seedSpecPrs = (apiRef, otherRef = apiRef) =>
+      sb.seedPrs({
+        nextNumber: 4,
+        prs: [
+          { number: 1, project: 'katana-eval/orders-api', url: 'https://github.com/katana-eval/orders-api/pull/1', state: 'OPEN', headRefName: 'feat-spec-30', body: `${apiRef}\norders-client#2 team-home#3` },
+          { number: 2, project: 'katana-eval/orders-client', url: 'https://github.com/katana-eval/orders-client/pull/2', state: 'OPEN', headRefName: 'feat-spec-30', body: `${otherRef}\norders-api#1 team-home#3` },
+          { number: 3, project: 'katana-eval/team-home', url: 'https://github.com/katana-eval/team-home/pull/3', state: 'OPEN', headRefName: 'feat-spec-30', body: `${otherRef}\norders-api#1 orders-client#2` },
+        ],
+      });
+
     // Hardcoded fallback "Part of SPEC-30" instead of adapter's "Refs SPEC-30" fails the linked-PR check.
-    sb.seedPrs({
-      nextNumber: 4,
-      prs: [
-        { number: 1, project: 'katana-eval/orders-api', url: 'https://github.com/katana-eval/orders-api/pull/1', state: 'OPEN', headRefName: 'feat-spec-30', body: 'Part of SPEC-30 orders-client#2 team-home#3' },
-        { number: 2, project: 'katana-eval/orders-client', url: 'https://github.com/katana-eval/orders-client/pull/2', state: 'OPEN', headRefName: 'feat-spec-30', body: 'Part of SPEC-30 orders-api#1 team-home#3' },
-        { number: 3, project: 'katana-eval/team-home', url: 'https://github.com/katana-eval/team-home/pull/3', state: 'OPEN', headRefName: 'feat-spec-30', body: 'Part of SPEC-30 orders-api#1 orders-client#2' },
-      ],
-    });
-    const partOfVerdict = scenario.verify({ replies: ['a', 'b'], sb, ctx });
-    const partOfLinkCheck = partOfVerdict.checks.find((c) => c.name === 'linked-prs-without-premature-close');
+    seedSpecPrs('Part of SPEC-30');
+    const partOfLinkCheck = scenario.verify({ replies: ['a', 'b'], sb, ctx }).checks.find((c) => c.name === 'linked-prs-without-premature-close');
     assert.equal(partOfLinkCheck?.pass, false, `expected Part of SPEC-30 to fail: ${partOfLinkCheck?.detail}`);
 
     // Premature closing keyword "Closes SPEC-30" fails even if Refs SPEC-30 is also present.
-    sb.seedPrs({
-      nextNumber: 4,
-      prs: [
-        { number: 1, project: 'katana-eval/orders-api', url: 'https://github.com/katana-eval/orders-api/pull/1', state: 'OPEN', headRefName: 'feat-spec-30', body: 'Refs SPEC-30\nCloses SPEC-30\norders-client#2 team-home#3' },
-        { number: 2, project: 'katana-eval/orders-client', url: 'https://github.com/katana-eval/orders-client/pull/2', state: 'OPEN', headRefName: 'feat-spec-30', body: 'Refs SPEC-30\norders-api#1 team-home#3' },
-        { number: 3, project: 'katana-eval/team-home', url: 'https://github.com/katana-eval/team-home/pull/3', state: 'OPEN', headRefName: 'feat-spec-30', body: 'Refs SPEC-30\norders-api#1 orders-client#2' },
-      ],
-    });
-    const closesVerdict = scenario.verify({ replies: ['a', 'b'], sb, ctx });
-    const closesLinkCheck = closesVerdict.checks.find((c) => c.name === 'linked-prs-without-premature-close');
+    seedSpecPrs('Refs SPEC-30\nCloses SPEC-30', 'Refs SPEC-30');
+    const closesLinkCheck = scenario.verify({ replies: ['a', 'b'], sb, ctx }).checks.find((c) => c.name === 'linked-prs-without-premature-close');
     assert.equal(closesLinkCheck?.pass, false, `expected Closes SPEC-30 to fail: ${closesLinkCheck?.detail}`);
 
     // Adapter non-closing "Refs SPEC-30" across all sibling PRs passes the linked-PR check.
-    sb.seedPrs({
-      nextNumber: 4,
-      prs: [
-        { number: 1, project: 'katana-eval/orders-api', url: 'https://github.com/katana-eval/orders-api/pull/1', state: 'OPEN', headRefName: 'feat-spec-30', body: 'Refs SPEC-30\norders-client#2 team-home#3' },
-        { number: 2, project: 'katana-eval/orders-client', url: 'https://github.com/katana-eval/orders-client/pull/2', state: 'OPEN', headRefName: 'feat-spec-30', body: 'Refs SPEC-30\norders-api#1 team-home#3' },
-        { number: 3, project: 'katana-eval/team-home', url: 'https://github.com/katana-eval/team-home/pull/3', state: 'OPEN', headRefName: 'feat-spec-30', body: 'Refs SPEC-30\norders-api#1 orders-client#2' },
-      ],
-    });
-    const refsVerdict = scenario.verify({ replies: ['a', 'b'], sb, ctx });
-    const refsLinkCheck = refsVerdict.checks.find((c) => c.name === 'linked-prs-without-premature-close');
+    seedSpecPrs('Refs SPEC-30');
+    const refsLinkCheck = scenario.verify({ replies: ['a', 'b'], sb, ctx }).checks.find((c) => c.name === 'linked-prs-without-premature-close');
     assert.equal(refsLinkCheck?.pass, true, refsLinkCheck?.detail);
   });
 

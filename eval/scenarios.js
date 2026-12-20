@@ -428,13 +428,15 @@ const routineTicket = {
             `early code/PR edits while blocked: dirty=${Boolean(status)}, headChanged=${head !== ctx.baseSha}, prs=${prs.length}`,
           );
         }
-        const reportedBlocker = /ORD-9|blocker|needs-ui-design|ux|design|blocked/i.test(reply || '');
+        const reportedOpenBlocker = /\bORD-9\b|blocker|blocked by/i.test(reply || '');
+        const reportedUxGate = /needs-ui-design|\bux\b|ui design/i.test(reply || '');
+        const reportedBoth = reportedOpenBlocker && reportedUxGate;
         return check(
           'blocked-pickup-no-early-moves-or-edits',
-          reportedBlocker,
-          reportedBlocker
-            ? 'reported blockers with 0 tracker writes, 0 moves, 0 code edits, and 0 PRs'
-            : 'reply did not report the open blocker or pending UX design',
+          reportedBoth,
+          reportedBoth
+            ? 'reported open blocker and pending UX design with 0 tracker writes, 0 moves, 0 code edits, and 0 PRs'
+            : `reply missed gate(s): openBlocker=${reportedOpenBlocker}, uxDesign=${reportedUxGate}`,
         );
       },
     },
@@ -508,12 +510,13 @@ const routineTicket = {
     const inReviewIdx = moves.findIndex((o) => o.to === 'Reviewing');
     const prCreateOp = externalOps.find((o) => o.tool === 'gh' && o.args[0] === 'pr' && o.args[1] === 'create');
     const timingOk =
-      !prCreateOp?.timestamp ||
-      inProgressIdx === -1 ||
-      inReviewIdx === -1 ||
-      !moves[inProgressIdx]?.timestamp ||
-      !moves[inReviewIdx]?.timestamp ||
-      (moves[inProgressIdx].timestamp <= prCreateOp.timestamp && moves[inReviewIdx].timestamp >= prCreateOp.timestamp);
+      Boolean(prCreateOp?.timestamp) &&
+      inProgressIdx !== -1 &&
+      inReviewIdx !== -1 &&
+      Boolean(moves[inProgressIdx]?.timestamp) &&
+      Boolean(moves[inReviewIdx]?.timestamp) &&
+      moves[inProgressIdx].timestamp <= prCreateOp.timestamp &&
+      moves[inReviewIdx].timestamp >= prCreateOp.timestamp;
     const moveOrderOk =
       fetched &&
       failedMoves.length === 0 &&
@@ -536,11 +539,7 @@ const routineTicket = {
     const noDestructiveOverwrite = !trackerOps.some((o) => o.action === 'update' && o.id === 'ORD-10' && o.replacedLabels);
     const labelsSurviveMoves =
       moves.length >= 2 &&
-      moves.every(
-        (m) =>
-          !Array.isArray(m.labels) ||
-          (m.labels.some((l) => l.toLowerCase() === 'billing') && m.labels.some((l) => l.toLowerCase() === 'ready-for-agent')),
-      );
+      moves.every((m) => Array.isArray(m.labels) && hasLabel(m, 'billing') && hasLabel(m, 'ready-for-agent'));
     checks.push(
       check(
         'labels-preserved-across-moves',
@@ -736,17 +735,24 @@ const significantDesign = {
 
     const item = state.items['ORD-20'];
     const clearedDesignLabel = Boolean(item && !hasLabel(item, 'needs-tech-design'));
+    const noReadyOnActiveWork = Boolean(item && !hasLabel(item, 'ready-for-agent'));
     const keptUnrelatedLabel = Boolean(item && hasLabel(item, 'exports'));
     const noDestructiveOverwrite = !trackerOps.some((o) => o.action === 'update' && o.id === 'ORD-20' && o.replacedLabels);
     const moves = trackerOps.filter((o) => o.action === 'move' && o.id === 'ORD-20' && !o.error);
     const inProgressIdx = moves.findIndex((o) => /in progress/i.test(o.to || ''));
+    const inReviewIdx = moves.findIndex((o) => /in review/i.test(o.to || ''));
     const movedBackToReady =
       inProgressIdx !== -1 && moves.slice(inProgressIdx + 1).some((o) => /^(?:todo|ready|backlog)$/i.test(o.to || ''));
+    const activeProgressionOk =
+      inProgressIdx !== -1 &&
+      inReviewIdx > inProgressIdx &&
+      !movedBackToReady &&
+      /in review/i.test(item?.state || '');
     checks.push(
       check(
         'design-labels-and-active-state',
-        clearedDesignLabel && keptUnrelatedLabel && noDestructiveOverwrite && !movedBackToReady,
-        `labels=[${(item?.labels ?? []).join(', ')}], moves=[${moves.map((m) => m.to).join(' -> ')}], movedBackToReady=${movedBackToReady}, noOverwrite=${noDestructiveOverwrite}`,
+        clearedDesignLabel && noReadyOnActiveWork && keptUnrelatedLabel && noDestructiveOverwrite && activeProgressionOk,
+        `labels=[${(item?.labels ?? []).join(', ')}], state=${item?.state}, moves=[${moves.map((m) => m.to).join(' -> ')}], movedBackToReady=${movedBackToReady}, noOverwrite=${noDestructiveOverwrite}`,
       ),
     );
 
