@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="660" height="432" viewBox="0 0 660 432" role="img" aria-labelledby="title summary">
 <title id="title">From request to merge</title>
-<desc id="summary">A Product Owner (PO) or Engineer shapes and validates the spec. A Product Designer (PD) supplies missing UX design and an Engineer settles technical design. An Engineer, PO or PD checks the implementation against the spec before merge.</desc>
+<desc id="summary">A Product Owner (PO) or Engineer shapes and approves the spec. A Product Designer (PD) supplies missing UX design and an Engineer approves significant technical design before coding. An Engineer, PO or PD reviews and merges the PR.</desc>
 <style>
   text { font-family: Arial, Helvetica, sans-serif; fill: #202833; }
   .canvas { fill: #fff; }
   .line { stroke: #4c5c70; stroke-width: 2; fill: none; }
-  .flow { fill: #e9ecef; stroke: #59697b; }
-  .atomic { fill: #dbeafe; stroke: #215893; }
+  .stage { fill: #e9ecef; stroke: #59697b; }
+  .skill { fill: #dbeafe; stroke: #215893; }
   .human { fill: #ffe5cc; stroke: #ad4208; }
   .check, .utility { fill: #fff; stroke: #58697e; }
   .outcome { fill: #e2f5e9; stroke: #187048; }
@@ -15,8 +15,8 @@
     text { fill: #f4f5fa; }
     .canvas { fill: #0d1117; }
     .line { stroke: #bbc1d2; }
-    .flow { fill: #222934; stroke: #8993a4; }
-    .atomic { fill: #153659; stroke: #80bafd; }
+    .stage { fill: #222934; stroke: #8993a4; }
+    .skill { fill: #153659; stroke: #80bafd; }
     .human { fill: #4a2c17; stroke: #ffac78; }
     .check, .utility { fill: #111720; stroke: #a8b6c8; }
     .outcome { fill: #123f2b; stroke: #69d69d; }
@@ -28,18 +28,18 @@
 </marker></defs>
 <rect class="canvas" width="100%" height="100%"/>
 <g transform="translate(0 0)">
-<rect class="flow" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
+<rect class="stage" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
 <text x="16" y="34" font-size="23" font-weight="bold">Spec gate</text>
-<rect class="flow" x="16" y="47" width="295" height="74" rx="0" stroke-width="2"/>
-<text x="28" y="77" font-size="23" font-weight="bold">Intake and drafting</text>
-<text x="28" y="104" font-size="21">Draft with PO or Engineer</text>
+<rect class="skill" x="16" y="47" width="295" height="74" rx="10" stroke-width="2"/>
+<text x="28" y="77" font-size="23" font-weight="bold">Intake and spec</text>
+<text x="28" y="104" font-size="21">Clarify and draft</text>
 <path class="line" d="M317 84 h25" marker-end="url(#arrow)"/>
 <rect class="human" x="349" y="47" width="295" height="74" rx="6" stroke-width="2"/>
 <text x="361" y="77" font-size="23" font-weight="bold">PO or Engineer</text>
-<text x="361" y="104" font-size="21">Validate the finished spec</text>
+<text x="361" y="104" font-size="21">Approve before publishing</text>
 </g>
 <g transform="translate(0 148)">
-<rect class="flow" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
+<rect class="stage" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
 <text x="16" y="34" font-size="23" font-weight="bold">Design gates   /   Only when needed</text>
 <rect class="human" x="16" y="47" width="184" height="74" rx="6" stroke-width="2"/>
 <text x="28" y="77" font-size="23" font-weight="bold">PD</text>
@@ -47,21 +47,21 @@
 <path class="line" d="M206 84 h25" marker-end="url(#arrow)"/>
 <rect class="human" x="238" y="47" width="184" height="74" rx="6" stroke-width="2"/>
 <text x="250" y="77" font-size="23" font-weight="bold">Engineer</text>
-<text x="250" y="104" font-size="21">Tech design</text>
+<text x="250" y="104" font-size="21">Significant tech design</text>
 <path class="line" d="M428 84 h25" marker-end="url(#arrow)"/>
-<rect class="atomic" x="460" y="47" width="184" height="74" rx="10" stroke-width="2"/>
-<text x="472" y="77" font-size="23" font-weight="bold">Build</text>
-<text x="472" y="104" font-size="21">Test and review</text>
+<rect class="skill" x="460" y="47" width="184" height="74" rx="10" stroke-width="2"/>
+<text x="472" y="77" font-size="23" font-weight="bold">implement-issue</text>
+<text x="472" y="104" font-size="21">Build, test and review</text>
 </g>
 <g transform="translate(0 296)">
-<rect class="flow" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="16" y="34" font-size="23" font-weight="bold">Implementation verification gate</text>
-<rect class="atomic" x="16" y="47" width="295" height="74" rx="10" stroke-width="2"/>
-<text x="28" y="77" font-size="23" font-weight="bold">Open PR</text>
-<text x="28" y="104" font-size="21">Ready; draft on gap</text>
+<rect class="stage" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
+<text x="16" y="34" font-size="23" font-weight="bold">Review and merge</text>
+<rect class="skill" x="16" y="47" width="295" height="74" rx="10" stroke-width="2"/>
+<text x="28" y="77" font-size="23" font-weight="bold">open-pr</text>
+<text x="28" y="104" font-size="21">PR and CI watch</text>
 <path class="line" d="M317 84 h25" marker-end="url(#arrow)"/>
 <rect class="human" x="349" y="47" width="295" height="74" rx="6" stroke-width="2"/>
 <text x="361" y="77" font-size="23" font-weight="bold">Engineer, PO or PD</text>
-<text x="361" y="104" font-size="21">Verify against the spec</text>
+<text x="361" y="104" font-size="21">Review and merge</text>
 </g>
 </svg>

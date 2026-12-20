@@ -1,12 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="660" height="984" viewBox="0 0 660 984" role="img" aria-labelledby="title summary">
-<title id="title">One work item across repos</title>
-<desc id="summary">From the home repo, the agent determines which code repos the item changes. Each target is built and checked in its own worktree with its own commands. A fresh verifier runs the combined product at the tested revisions and reviews each repo and the change as a whole. Any blocker routes a fix to its owning repo, for up to three cycles. Then one linked PR opens per changed repo, plus a home repo PR only when the product map changed: all ready for review, or all drafts when required evidence has gaps.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="804" viewBox="0 0 660 804" role="img" aria-labelledby="title summary">
+<title id="title">One spec or issue across repos</title>
+<desc id="summary">From a factory repo, resolve-workspace identifies target and dependency repos. Implementers build and check each target in its own worktree or headless worker, verify integration and security together, place ADRs in the owning repo, and open linked PRs.</desc>
 <style>
   text { font-family: Arial, Helvetica, sans-serif; fill: #202833; }
   .canvas { fill: #fff; }
   .line { stroke: #4c5c70; stroke-width: 2; fill: none; }
-  .flow { fill: #e9ecef; stroke: #59697b; }
-  .atomic { fill: #dbeafe; stroke: #215893; }
+  .stage { fill: #e9ecef; stroke: #59697b; }
+  .skill { fill: #dbeafe; stroke: #215893; }
   .human { fill: #ffe5cc; stroke: #ad4208; }
   .check, .utility { fill: #fff; stroke: #58697e; }
   .outcome { fill: #e2f5e9; stroke: #187048; }
@@ -15,8 +15,8 @@
     text { fill: #f4f5fa; }
     .canvas { fill: #0d1117; }
     .line { stroke: #bbc1d2; }
-    .flow { fill: #222934; stroke: #8993a4; }
-    .atomic { fill: #153659; stroke: #80bafd; }
+    .stage { fill: #222934; stroke: #8993a4; }
+    .skill { fill: #153659; stroke: #80bafd; }
     .human { fill: #4a2c17; stroke: #ffac78; }
     .check, .utility { fill: #111720; stroke: #a8b6c8; }
     .outcome { fill: #123f2b; stroke: #69d69d; }
@@ -28,80 +28,66 @@
 </marker></defs>
 <rect class="canvas" width="100%" height="100%"/>
 <g transform="translate(1 1)">
-<rect class="flow" x="0" y="0" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="18" y="34" font-size="23" font-weight="bold">01   implement-issue   /   Determine scope</text>
+<rect class="stage" x="0" y="0" width="658" height="134" rx="0" stroke-width="2"/>
+<text x="18" y="34" font-size="23" font-weight="bold">01   Resolve repository scope</text>
 
 <rect class="check" x="15" y="47" width="250" height="74" rx="16" stroke-width="2"/>
-<text x="27" y="77" font-size="23" font-weight="bold">Work item</text>
-<text x="27" y="104" font-size="21">Revalidate scope</text>
-<rect class="atomic" x="330" y="47" width="313" height="74" rx="10" stroke-width="2"/>
+<text x="27" y="77" font-size="23" font-weight="bold">Spec or issue</text>
+<text x="27" y="104" font-size="21">Confirm target repos</text>
+<rect class="skill" x="330" y="47" width="313" height="74" rx="10" stroke-width="2"/>
 <text x="342" y="77" font-size="23" font-weight="bold">resolve-workspace</text>
-<text x="342" y="104" font-size="21">Targets and dependencies</text>
+<text x="342" y="104" font-size="21">Checkouts and commands</text>
 <path class="line" d="M271 84 H323" marker-end="url(#arrow)"/>
 </g>
 <g transform="translate(1 181)">
-<rect class="flow" x="0" y="0" width="658" height="262" rx="0" stroke-width="2"/>
-<text x="18" y="34" font-size="23" font-weight="bold">02   Each target, in its own worktree</text>
+<rect class="stage" x="0" y="0" width="658" height="262" rx="0" stroke-width="2"/>
+<text x="18" y="34" font-size="23" font-weight="bold">02   Implement each target in its own worktree</text>
 
-<rect class="atomic" x="15" y="47" width="300" height="74" rx="10" stroke-width="2"/>
-<text x="27" y="77" font-size="23" font-weight="bold">Frontend</text>
-<text x="27" y="104" font-size="21">Build test-first</text>
-<rect class="atomic" x="343" y="47" width="300" height="74" rx="10" stroke-width="2"/>
-<text x="355" y="77" font-size="23" font-weight="bold">Backend</text>
-<text x="355" y="104" font-size="21">Build test-first</text>
-<rect class="atomic" x="15" y="160" width="300" height="74" rx="10" stroke-width="2"/>
-<text x="27" y="190" font-size="23" font-weight="bold">Frontend</text>
-<text x="27" y="217" font-size="21">Run its own checks</text>
-<rect class="atomic" x="343" y="160" width="300" height="74" rx="10" stroke-width="2"/>
-<text x="355" y="190" font-size="23" font-weight="bold">Backend</text>
-<text x="355" y="217" font-size="21">Run its own checks</text>
+<rect class="skill" x="15" y="47" width="300" height="74" rx="10" stroke-width="2"/>
+<text x="27" y="77" font-size="23" font-weight="bold">Frontend worktree</text>
+<text x="27" y="104" font-size="21">Build and run its checks</text>
+<rect class="skill" x="343" y="47" width="300" height="74" rx="10" stroke-width="2"/>
+<text x="355" y="77" font-size="23" font-weight="bold">Backend worktree</text>
+<text x="355" y="104" font-size="21">Build and run its checks</text>
+<rect class="check" x="15" y="160" width="300" height="74" rx="16" stroke-width="2"/>
+<text x="27" y="190" font-size="23" font-weight="bold">Frontend commits</text>
+<text x="27" y="217" font-size="21">Tested on branch</text>
+<rect class="check" x="343" y="160" width="300" height="74" rx="16" stroke-width="2"/>
+<text x="355" y="190" font-size="23" font-weight="bold">Backend commits</text>
+<text x="355" y="217" font-size="21">Tested on branch</text>
 <path class="line" d="M165 123 V153" marker-end="url(#arrow)"/>
 <path class="line" d="M493 123 V153" marker-end="url(#arrow)"/>
 </g>
 <g transform="translate(1 489)">
-<rect class="flow" x="0" y="0" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="18" y="34" font-size="23" font-weight="bold">03   Fresh verifier   /   whole item</text>
+<rect class="stage" x="0" y="0" width="658" height="134" rx="0" stroke-width="2"/>
+<text x="18" y="34" font-size="23" font-weight="bold">03   Integrate, review and check ADRs</text>
 
-<rect class="atomic" x="15" y="47" width="300" height="74" rx="10" stroke-width="2"/>
-<text x="27" y="77" font-size="23" font-weight="bold">Integrated E2E</text>
-<text x="27" y="104" font-size="21">Pinned revisions</text>
-<rect class="atomic" x="343" y="47" width="300" height="74" rx="10" stroke-width="2"/>
-<text x="355" y="77" font-size="23" font-weight="bold">Review</text>
-<text x="355" y="104" font-size="21">Per repo + combined</text>
+<rect class="external" x="15" y="47" width="300" height="74" rx="10" stroke-width="2"/>
+<text x="27" y="77" font-size="23" font-weight="bold">code-review</text>
+<text x="27" y="104" font-size="21">Per repo + integration</text>
+<rect class="skill" x="343" y="47" width="300" height="74" rx="10" stroke-width="2"/>
+<text x="355" y="77" font-size="23" font-weight="bold">security-review</text>
+<text x="355" y="104" font-size="21">Authz, boundaries, ADRs</text>
 <path class="line" d="M321 84 H336" marker-end="url(#arrow)"/>
 </g>
 <g transform="translate(1 669)">
-<rect class="flow" x="0" y="0" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="18" y="34" font-size="23" font-weight="bold">04   Combined outcome   /   up to 3 fix cycles</text>
-
-<rect class="check" x="15" y="47" width="280" height="74" rx="16" stroke-width="2"/>
-<text x="27" y="77" font-size="23" font-weight="bold">Blocker?</text>
-<text x="27" y="104" font-size="21">Checks, journeys, findings</text>
-<rect class="atomic" x="373" y="47" width="270" height="74" rx="10" stroke-width="2"/>
-<text x="385" y="77" font-size="23" font-weight="bold">Fix</text>
-<text x="385" y="104" font-size="21">Back to 02, owning repo</text>
-<path class="line" d="M301 84 H366" marker-end="url(#arrow)"/>
-<text x="314" y="74" font-size="18">Yes</text>
-</g>
-<g transform="translate(1 849)">
-<rect class="flow" x="0" y="0" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="18" y="34" font-size="23" font-weight="bold">05   Linked PRs   /   ready, or all drafts on a gap</text>
+<rect class="stage" x="0" y="0" width="658" height="134" rx="0" stroke-width="2"/>
+<text x="18" y="34" font-size="23" font-weight="bold">04   Open linked PRs   /   human review and merge</text>
 
 <rect class="outcome" x="15" y="47" width="190" height="74" rx="24" stroke-width="2"/>
 <text x="27" y="77" font-size="23" font-weight="bold">Frontend PR</text>
-<text x="27" y="104" font-size="21">Sibling links</text>
+<text x="27" y="104" font-size="21">Part of item</text>
 <rect class="outcome" x="221" y="47" width="190" height="74" rx="24" stroke-width="2"/>
 <text x="233" y="77" font-size="23" font-weight="bold">Backend PR</text>
-<text x="233" y="104" font-size="21">Sibling links</text>
-<rect class="outcome" x="427" y="47" width="216" height="74" rx="24" stroke-width="2"/>
-<text x="439" y="77" font-size="23" font-weight="bold">Home PR</text>
-<text x="439" y="104" font-size="21">If the map changed</text>
-
+<text x="233" y="104" font-size="21">Part of item</text>
+<rect class="human" x="427" y="47" width="216" height="74" rx="6" stroke-width="2"/>
+<text x="439" y="77" font-size="23" font-weight="bold">Human</text>
+<text x="439" y="104" font-size="21">Review and merge</text>
+<path class="line" d="M417 84 H422" marker-end="url(#arrow)"/>
 </g>
 <path class="line" d="M330 135 V174" marker-end="url(#arrow)"/>
 <path class="line" d="M166 443 V482" marker-end="url(#arrow)"/>
 <path class="line" d="M494 443 V482" marker-end="url(#arrow)"/>
 <path class="line" d="M330 623 V662" marker-end="url(#arrow)"/>
-<path class="line" d="M166 803 V842" marker-end="url(#arrow)"/>
-<text x="180" y="830" font-size="18">No blocker</text>
+<text x="344" y="650" font-size="18">Checks and reviews clean</text>
 </svg>

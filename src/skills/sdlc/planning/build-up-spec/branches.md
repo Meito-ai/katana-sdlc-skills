@@ -1,0 +1,22 @@
+# Grilling branches
+
+Clarify the product questions even when no technical design is needed. Follow
+[deferred.md](deferred.md) before any design timing or technical question; `tech-design` owns
+significant technical design questions. Settle **Level** last.
+
+- **Beneficiary & measure**: who gains; which KPI, DORA metric, fitness function, or obligation
+  moves, and baseline.
+- **Scope boundary**: rejected ideas go to `Out of scope` only — never file a separate tracker item
+  from a "yes" to a scoping question. Offer a separate tracker item for a rejected idea only as its
+  own explicit question in [interview.md](interview.md) format, and write it only on a yes.
+- **Recovery walk** (before design): for each wait, timeout, retry limit, failure, interruption, or
+  handoff the requirements raise, settle who can continue, what they do, where they re-enter, and
+  what carries over, or that the outcome is terminal. Each path becomes a requirement or an
+  `Out of scope` line; ask each unsettled one with a recommendation.
+- **Rollout**: user migrations/installs/reruns and interim breakage, checked against knowledge-base
+  release/compatibility rules.
+- **UI design**: settle whether a UI design is needed (`settled (<link>)`, `needed`, or `none`).
+  `needed` adds `needs-ui-design` in step 5, blocking build (not slicing) until a designer removes
+  it.
+- **Level** (last): can one fresh agent session finish and verify end to end? Multiple demoable
+  slices, multi-seam decisions, or >1 session -> **epic**.

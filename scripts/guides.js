@@ -2,7 +2,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 
 // Public guides tracked alongside the README. Historical research keeps its original pins.
-export const guides = ["README.md", "docs/setup.md", "docs/atomic-skills.md", "docs/orchestration.md"];
+export const guides = ["README.md", "docs/setup.md", "docs/orchestration.md"];
 
 // Keep line numbers for diagnostics, ignoring examples inside fenced code blocks.
 export function outsideFences(lines) {

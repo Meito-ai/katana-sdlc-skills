@@ -8,7 +8,7 @@ import { describe, test } from 'node:test';
 import { REPO_ROOT } from '../helpers/skills.js';
 
 // The resolver's own copy of the inventory, run as SKILL.md step 1 runs it, on a factory workspace.
-const SKILL_DIR = join(REPO_ROOT, 'src/skills/sdlc/atomic/resolve-workspace');
+const SKILL_DIR = join(REPO_ROOT, 'src/skills/sdlc/workspace/resolve-workspace');
 const SCRIPT = join(SKILL_DIR, 'scripts/inventory.mjs');
 
 const GLOBAL_CONFIG = join(mkdtempSync(join(tmpdir(), 'resolve-workspace-gitconfig-')), 'gitconfig');

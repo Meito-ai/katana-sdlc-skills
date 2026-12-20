@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
-import { basename } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SCENARIOS } from "../eval/scenarios.js";
 import { findSkills } from "./sync-readme.js";
@@ -38,72 +37,17 @@ function runOfflineSuite() {
   return passed;
 }
 
-/**
- * Splits the scenarios into the published inventory: mandatory atomic-skill coverage, adapter
- * coverage, workflow journeys and diagnostics. A workflow journey runs a flow or hands off between
- * skills; a multi-step scenario naming one atomic skill or adapter alone covers that skill, though
- * the runner needs `kind: journey` to run its steps. A single-step scenario of a flow skill (in
- * `flowSkills`) is a workflow scenario.
- */
-export function inventory(scenarios, atomicSkills, flowSkills = new Set(), adapterSkills = new Set()) {
-  const mandatory = scenarios.filter((scenario) => (scenario.suite ?? "mandatory") === "mandatory");
-  const named = (scenario) => [...new Set([scenario.skill, ...(scenario.skills ?? [])].filter(Boolean))];
-  const coversOneAtomic = (scenario) => named(scenario).length === 1 && atomicSkills.has(named(scenario)[0]);
-  const coversOneAdapter = (scenario) => named(scenario).length === 1 && adapterSkills.has(named(scenario)[0]);
-  const runsFlow = (scenario) => named(scenario).some((skill) => flowSkills.has(skill));
-  const journeys = mandatory.filter(
-    (scenario) => (scenario.kind === "journey" && !coversOneAtomic(scenario) && !coversOneAdapter(scenario)) || runsFlow(scenario),
-  );
-  const adapters = mandatory.filter((scenario) => !journeys.includes(scenario) && coversOneAdapter(scenario));
-  const atomic = mandatory.filter((scenario) => !journeys.includes(scenario) && !adapters.includes(scenario));
-  return {
-    mandatory,
-    atomic,
-    adapters,
-    journeys,
-    diagnostics: scenarios.filter((scenario) => scenario.suite === "diagnostic"),
-    evaluated: new Set(atomic.map((scenario) => scenario.skill)),
-    evaluatedAdapters: new Set(adapters.map((scenario) => scenario.skill)),
-  };
-}
-
 function main() {
   const readme = readFileSync("README.md", "utf8");
   const block = /^<!-- stats:start -->$[\s\S]*?^<!-- stats:end -->$/gm;
   if (readme.match(block)?.length !== 1) throw new Error("README.md needs one stats:start / stats:end block.");
   runOfflineSuite();
   const skills = findSkills();
-  const atomic = skills.filter((path) => path.startsWith("src/skills/sdlc/atomic/"));
-  const flows = skills.filter((path) => path.startsWith("src/skills/sdlc/flows/"));
-  const adapters = skills.filter((path) => path.startsWith("src/skills/sdlc/adapters/"));
-  const {
-    mandatory,
-    atomic: atomicScenarios,
-    adapters: adapterScenarios,
-    journeys: journeyScenarios,
-    diagnostics: diagnosticScenarios,
-    evaluated,
-    evaluatedAdapters,
-  } = inventory(
-    SCENARIOS,
-    new Set(atomic.map((path) => basename(path))),
-    new Set(flows.map((path) => basename(path))),
-    new Set(adapters.map((path) => basename(path))),
-  );
   const plural = (n, one, many) => (n === 1 ? one : many);
-  const parts = [
-    `**${atomicScenarios.length}** across **${evaluated.size}** atomic ${plural(evaluated.size, "skill", "skills")}`,
-    ...(adapterScenarios.length > 0
-      ? [`**${adapterScenarios.length}** across **${evaluatedAdapters.size}** ${plural(evaluatedAdapters.size, "adapter", "adapters")}`]
-      : []),
-    `**${journeyScenarios.length}** workflow ${plural(journeyScenarios.length, "journey", "journeys")}`,
-  ];
   const stats = [
     "<!-- stats:start -->",
     "",
-    `**${skills.length}** published skills, including **${atomic.length}** atomic ${plural(atomic.length, "skill", "skills")}, **${flows.length}** ${plural(flows.length, "flow", "flows")} and **${adapters.length}** ${plural(adapters.length, "adapter", "adapters")}.`,
-    "",
-    `**Evaluation inventory** · **${mandatory.length}** mandatory scenarios (${parts.join(" + ")}; **${diagnosticScenarios.length}** separate diagnostic). Listing or planning scenarios runs no model.`,
+    `**${skills.length}** published ${plural(skills.length, "skill", "skills")} · **${SCENARIOS.length}** optional end-to-end evaluation ${plural(SCENARIOS.length, "scenario", "scenarios")} (\`npm run eval\`; listing runs no model).`,
     "",
     "<!-- stats:end -->",
   ].join("\n");

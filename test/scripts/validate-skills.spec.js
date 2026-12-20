@@ -132,16 +132,18 @@ describe('rule 3: root manifest self-references', () => {
 });
 
 describe('rule 4: the SDLC layout rule', () => {
-  test('accepts SDLC skills under sdlc/flows, sdlc/atomic, sdlc/adapters, and sdlc/utilities', () => {
-    const result = validate(createRepo(['sdlc/flows/a', 'sdlc/atomic/b', 'sdlc/adapters/c', 'sdlc/utilities/d']));
+  test('accepts SDLC skills under sdlc/planning, sdlc/design, sdlc/delivery, sdlc/workspace, and sdlc/tracker', () => {
+    const result = validate(
+      createRepo(['sdlc/planning/a', 'sdlc/design/b', 'sdlc/delivery/c', 'sdlc/workspace/d', 'sdlc/tracker/e']),
+    );
     assert.equal(result.status, 0, result.stderr);
   });
 
-  test('fails and names an SDLC skill in an area folder', () => {
-    const result = validate(createRepo(['sdlc/feature-management/old-skill', 'sdlc/flows/a']));
+  test('fails and names an SDLC skill outside the purpose folders', () => {
+    const result = validate(createRepo(['sdlc/atomic/old-skill', 'sdlc/planning/a']));
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /sdlc\/feature-management\/old-skill/);
-    assert.doesNotMatch(result.stderr, /sdlc\/flows\/a/);
+    assert.match(result.stderr, /sdlc\/atomic\/old-skill/);
+    assert.doesNotMatch(result.stderr, /sdlc\/planning\/a/);
   });
 
   test('fails an SDLC skill directly under sdlc/', () => {
@@ -206,7 +208,7 @@ describe('rule 6: the word budget and sibling disclosure', () => {
 
   test('enforces active-path total word budget on SDLC skills (4,500 words)', () => {
     const ok = validate(
-      createRepo(['sdlc/atomic/a'], {
+      createRepo(['sdlc/planning/a'], {
         body: `See [ref](reference.md).\n${words(998)}\n`,
         siblings: { 'reference.md': words(3500) },
       }),
@@ -214,39 +216,18 @@ describe('rule 6: the word budget and sibling disclosure', () => {
     assert.equal(ok.status, 0, ok.stderr);
 
     const over = validate(
-      createRepo(['sdlc/atomic/a'], {
+      createRepo(['sdlc/planning/a'], {
         body: `See [ref](reference.md).\n${words(998)}\n`,
         siblings: { 'reference.md': words(3501) },
       }),
     );
     assert.equal(over.status, 1);
-    assert.match(over.stderr, /src\/skills\/sdlc\/atomic\/a active-path total is 4501 words \(budget: 4500\)/);
-  });
-
-  test('implement-issue alone may reach 4,600 active-path words', () => {
-    const flow = (extra) => validate(
-      createRepo(['sdlc/flows/implement-issue'], {
-        body: `See [ref](reference.md).\n${words(998)}\n`,
-        siblings: { 'reference.md': words(3550 + extra) },
-      }),
-    );
-    assert.equal(flow(50).status, 0, flow(50).stderr);
-    const over = flow(51);
-    assert.equal(over.status, 1);
-    assert.match(over.stderr, /implement-issue active-path total is 4601 words \(budget: 4600\)/);
-
-    const sibling = validate(
-      createRepo(['sdlc/flows/other-flow'], {
-        body: `See [ref](reference.md).\n${words(998)}\n`,
-        siblings: { 'reference.md': words(3550) },
-      }),
-    );
-    assert.match(sibling.stderr, /other-flow active-path total is 4550 words \(budget: 4500\)/);
+    assert.match(over.stderr, /src\/skills\/sdlc\/planning\/a active-path total is 4501 words \(budget: 4500\)/);
   });
 
   test('counts only the largest markdown file per subdirectory in active-path total', () => {
     const result = validate(
-      createRepo(['sdlc/adapters/a'], {
+      createRepo(['sdlc/tracker/a'], {
         body: `Adapters live in \`trackers/\`.\n${words(996)}\n`,
         siblings: {
           'trackers/one.md': words(1000),
@@ -280,23 +261,23 @@ describe('rule 6: the word budget and sibling disclosure', () => {
 
   test('fails when a top-level sibling markdown file is not linked from SKILL.md', () => {
     const result = validate(
-      createRepo(['sdlc/atomic/a'], {
+      createRepo(['sdlc/planning/a'], {
         body: 'No link here.\n',
         siblings: { 'orphan.md': 'Unused content.\n' },
       }),
     );
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /src\/skills\/sdlc\/atomic\/a\/orphan\.md is not linked from SKILL\.md/);
+    assert.match(result.stderr, /src\/skills\/sdlc\/planning\/a\/orphan\.md is not linked from SKILL\.md/);
   });
 
   test('fails when a subdirectory with markdown files is not referenced from SKILL.md', () => {
     const result = validate(
-      createRepo(['sdlc/adapters/a'], {
+      createRepo(['sdlc/tracker/a'], {
         body: 'No mention of adapters folder.\n',
         siblings: { 'trackers/linear.md': 'Adapter.\n' },
       }),
     );
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /src\/skills\/sdlc\/adapters\/a\/trackers\/ is not referenced from SKILL\.md/);
+    assert.match(result.stderr, /src\/skills\/sdlc\/tracker\/a\/trackers\/ is not referenced from SKILL\.md/);
   });
 });

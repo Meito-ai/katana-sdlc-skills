@@ -21,8 +21,8 @@ const style = `
   text { font-family: Arial, Helvetica, sans-serif; fill: #202833; }
   .canvas { fill: #fff; }
   .line { stroke: #4c5c70; stroke-width: 2; fill: none; }
-  .flow { fill: #e9ecef; stroke: #59697b; }
-  .atomic { fill: #dbeafe; stroke: #215893; }
+  .stage { fill: #e9ecef; stroke: #59697b; }
+  .skill { fill: #dbeafe; stroke: #215893; }
   .human { fill: #ffe5cc; stroke: #ad4208; }
   .check, .utility { fill: #fff; stroke: #58697e; }
   .outcome { fill: #e2f5e9; stroke: #187048; }
@@ -31,8 +31,8 @@ const style = `
     text { fill: #f4f5fa; }
     .canvas { fill: #0d1117; }
     .line { stroke: #bbc1d2; }
-    .flow { fill: #222934; stroke: #8993a4; }
-    .atomic { fill: #153659; stroke: #80bafd; }
+    .stage { fill: #222934; stroke: #8993a4; }
+    .skill { fill: #153659; stroke: #80bafd; }
     .human { fill: #4a2c17; stroke: #ffac78; }
     .check, .utility { fill: #111720; stroke: #a8b6c8; }
     .outcome { fill: #123f2b; stroke: #69d69d; }
@@ -48,7 +48,7 @@ function box(role, x, y, width, height, radius = 0) {
 }
 
 function step({ x, y, width, role, action, caption }, compact = false) {
-  const radius = { flow: 0, utility: 0, atomic: 10, outcome: 24, external: 10, human: 6, check: 16 }[role];
+  const radius = { stage: 0, utility: 0, skill: 10, outcome: 24, external: 10, human: 6, check: 16 }[role] ?? 8;
   return [
     box(role, x, y, width, compact ? 74 : 64, radius),
     label(x + 12, y + (compact ? 30 : 26), action, compact ? 23 : 20, true),
@@ -64,7 +64,7 @@ function connectors({ arrows, notes = [] }) {
 }
 
 function lane([heading, ...steps], y) {
-  const content = [box("flow", 1, 1, 658, 134), label(16, 34, heading, 23, true)];
+  const content = [box("stage", 1, 1, 658, 134), label(16, 34, heading, 23, true)];
   const gap = 38;
   const width = (660 - 2 * 16 - gap * (steps.length - 1)) / steps.length;
   steps.forEach(([role, action, caption], i) => {
@@ -77,7 +77,7 @@ function lane([heading, ...steps], y) {
 
 function panel({ heading, hint, bounds: [x, y, width, height], steps, arrows, notes }, compact) {
   const content = [
-    box("flow", 0, 0, width, height),
+    box("stage", 0, 0, width, height),
     label(18, 34, heading, compact ? 23 : 26, true),
     hint ? label(310, 33, hint, 20) : "",
     ...steps.map((node) => step(node, compact)),
@@ -87,11 +87,11 @@ function panel({ heading, hint, bounds: [x, y, width, height], steps, arrows, no
 }
 
 function mapLegend(map) {
-  const legend = { flow: "Flow", atomic: "Atomic skill", human: "Human decision", outcome: "Outcome", check: "Check or action", external: "External skill" };
+  const legend = { stage: "Stage", skill: "Katana skill", human: "Human decision", outcome: "Outcome", check: "Check or action", external: "Upstream skill" };
   const content = [label(12, 40, map.title, 36, true), label(12, 74, map.summary, 22)];
   Object.entries(legend).forEach(([role, title], index) => {
     const x = 12 + 300 * index;
-    content.push(box(role, x, 92, 24, 21, role === "flow" ? 0 : 5), label(x + 36, 110, title, 20));
+    content.push(box(role, x, 92, 24, 21, role === "stage" ? 0 : 5), label(x + 36, 110, title, 20));
   });
   return content.join("\n");
 }

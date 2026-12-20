@@ -253,13 +253,18 @@ Tag #v0.4.6 was the last before the marketplace.
 `;
 
 describe('sync-apm-version one-line install examples', () => {
-  test('a release moves this repo\'s #v pin, and never another repo\'s or prose', () => {
+  test('a release moves this repo\'s #v and @v pins, and never another repo\'s or prose', () => {
     const repo = createRepo('0.4.7');
-    writeFileSync(join(repo, 'AGENTS.md'), ONE_LINE_EXAMPLE);
+    writeFileSync(
+      join(repo, 'AGENTS.md'),
+      ONE_LINE_EXAMPLE + '\nsource: github.com:Meito-ai/katana-sdlc-skills@v0.4.6\nsource: github.com:mattpocock/skills@v1.3.2\n',
+    );
     assert.equal(run(repo).status, 0);
 
     const agents = read(repo, 'AGENTS.md');
     assert.match(agents, /apm install "Meito-ai\/katana-sdlc-skills\/src\/skills\/setup-katana-skills#v0\.4\.7"/);
+    assert.match(agents, /source: github\.com:Meito-ai\/katana-sdlc-skills@v0\.4\.7/);
+    assert.match(agents, /source: github\.com:mattpocock\/skills@v1\.3\.2/);
     assert.match(agents, /apm install "mattpocock\/skills\/skills\/engineering\/grilling#v1\.3\.2"/);
     assert.match(agents, /Tag #v0\.4\.6 was the last/);
   });

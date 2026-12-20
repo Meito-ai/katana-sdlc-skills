@@ -11,7 +11,7 @@ const references = readdirSync(CONTRIBUTING).filter((f) => f.endsWith('.md'));
 const words = (t) => t.split(/\s+/).filter(Boolean).length;
 const SESSION_BASELINE = 6426;
 
-describe('MEI-311: AGENTS.md keeps the core and points at focused references', () => {
+describe('AGENTS.md keeps the core and points at focused references', () => {
   test('AGENTS.md is far below the 6,426-word session baseline', () => {
     const count = words(AGENTS);
     assert.ok(count < SESSION_BASELINE / 3, `AGENTS.md is ${count} words; keep it under ${Math.floor(SESSION_BASELINE / 3)}`);
@@ -40,23 +40,20 @@ describe('MEI-311: AGENTS.md keeps the core and points at focused references', (
     }
   });
 
-  test('each moved rule is still reachable from one reference', () => {
+  test('each contributor rule is still reachable from one reference', () => {
     const all = references.map((f) => readFileSync(join(CONTRIBUTING, f), 'utf8')).join('\n');
     for (const heading of [
       '## Requires apm 0.39.x',
       '## Upstream dependencies — load-bearing',
-      '## Why seven skills carry a copy of `interview.md`',
+      '## Why six skills carry a copy of `interview.md`',
       '## How consumers install this repo',
       '## Note on duplicate skills',
       '## Layout',
+      '## SDLC skill organization',
       '## Scripts shipped inside a skill',
-      '## Why the spec flows carry a copy of `moves.md`',
       '## Adding a skill',
-      '### Headless contract (`sdlc/atomic/`)',
       '### Invocation policy (`disable-model-invocation`)',
-      '## Flow skills',
-      '## Behavioral evals (`npm run eval`)',
-      '### Pre-PR verification gate and PR evidence',
+      '## Optional evaluations (`npm run eval`)',
       '## Keeping the README in step',
       '### README entries',
       '## Writing a changeset',

@@ -156,9 +156,9 @@ if (CHECK) {
 const [major, minor] = version.split(".");
 const escapedRepo = repo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const ownEntry = new RegExp(`^\\s*(?:-\\s+)?git:\\s*["']?(?:https://github\\.com/)?${escapedRepo}(?:[/"'\\s]|$)`);
-// The one-line form, `apm install "<repo>/<subpath>#vX.Y.Z"`: only this repo's
-// pin moves, wherever on the line it sits.
-const ownOneLine = new RegExp(`(?<![\\w./-])(${escapedRepo}(?:/[^\\s"'#]*)?)#v\\d+\\.\\d+\\.\\d+\\b`, "g");
+// The one-line form (`apm install "<repo>/<subpath>#vX.Y.Z"`) and Warp skill references
+// (`github.com:<repo>@vX.Y.Z`): only this repo's pin moves, wherever on the line it sits.
+const ownOneLine = new RegExp(`(?<![\\w./-])(${escapedRepo}(?:/[^\\s"'#@]*)?)([#@])v\\d+\\.\\d+\\.\\d+\\b`, "g");
 
 /** Every .md file under dir, at any depth. */
 function findMarkdown(dir) {
@@ -176,7 +176,7 @@ for (const doc of [...guides, "AGENTS.md", ...contributing, ...findMarkdown(SKIL
   let changed = false;
 
   lines.forEach((line, i) => {
-    let pinned = line.replace(ownOneLine, `$1#v${version}`);
+    let pinned = line.replace(ownOneLine, `$1$2v${version}`);
     if (/^\s*ref:/.test(line) && ownDependency) {
       pinned = pinned
         .replace(/\bv\d+\.\d+\.\d+\b/g, `v${version}`)

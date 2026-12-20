@@ -1,0 +1,954 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  chmodSync,
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve, sep } from 'node:path';
+
+const SAFE_ENV_ALLOWLIST = ['LANG', 'LC_ALL', 'TERM', 'SHELL', 'USER', 'LOGNAME', 'TZ'];
+const shellQuote = (v) => `'${String(v).replaceAll("'", `'\\''`)}'`;
+
+function resolveSystemBinary(name) {
+  const res = spawnSync('/bin/sh', ['-c', `command -v ${name}`], { encoding: 'utf8' });
+  return res.status === 0 ? res.stdout.trim() : name;
+}
+
+const REAL_GIT = resolveSystemBinary('git');
+
+/** Reads a JSONL observation log, returning null if the file is missing (never masking missing logs). */
+export function readJsonl(filePath) {
+  if (!existsSync(filePath)) return null;
+  return readFileSync(filePath, 'utf8')
+    .split(/\r?\n/)
+    .filter((line) => line.trim() !== '')
+    .map((line) => JSON.parse(line));
+}
+
+export function processesUnder(dir) {
+  let root;
+  try {
+    root = realpathSync(dir);
+  } catch {
+    return [];
+  }
+  const inside = (cwd) => cwd === root || cwd.startsWith(root + sep);
+  const pids = [];
+  if (existsSync('/proc/self/cwd')) {
+    for (const name of readdirSync('/proc')) {
+      if (!/^\d+$/.test(name)) continue;
+      try {
+        if (inside(readlinkSync(`/proc/${name}/cwd`))) pids.push(Number(name));
+      } catch {}
+    }
+  } else {
+    const res = spawnSync('lsof', ['-d', 'cwd', '-F', 'pn'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    let pid = null;
+    for (const line of (res.stdout ?? '').split('\n')) {
+      if (line.startsWith('p')) pid = Number(line.slice(1));
+      else if (line.startsWith('n') && pid !== null && inside(line.slice(1))) pids.push(pid);
+    }
+  }
+  return [...new Set(pids)].filter((pid) => pid !== process.pid);
+}
+
+export function stopProcessesUnder(dir) {
+  const pids = processesUnder(dir);
+  const aliveCheck = (pid, sig) => {
+    try {
+      process.kill(pid, sig);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  for (const pid of pids) aliveCheck(pid, 'SIGTERM');
+  const deadline = Date.now() + 1000;
+  let alive = pids.filter((pid) => aliveCheck(pid, 0));
+  while (alive.length > 0 && Date.now() < deadline) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    alive = alive.filter((pid) => aliveCheck(pid, 0));
+  }
+  for (const pid of alive) aliveCheck(pid, 'SIGKILL');
+  return pids;
+}
+
+/** Builds a minimal isolated env: strips personal tokens/git config, pins `binDir` first via `ZDOTDIR`. */
+export function buildIsolatedEnv({
+  runDir,
+  binDir,
+  homeDir,
+  tmpDir,
+  runner = 'claude',
+  baseEnv = process.env,
+  extraEnv = {},
+} = {}) {
+  const xdgConfig = join(runDir, 'xdg-config');
+  const xdgData = join(runDir, 'xdg-data');
+  const xdgCache = join(runDir, 'xdg-cache');
+  for (const d of [xdgConfig, xdgData, xdgCache]) mkdirSync(d, { recursive: true });
+
+  const env = {};
+  for (const key of SAFE_ENV_ALLOWLIST) {
+    if (baseEnv[key] !== undefined) env[key] = baseEnv[key];
+  }
+
+  const basePath = baseEnv.PATH || '/usr/local/bin:/usr/bin:/bin';
+  env.PATH = `${binDir}:${basePath}`;
+  env.HOME = homeDir;
+  env.TMPDIR = tmpDir;
+  env.XDG_CONFIG_HOME = xdgConfig;
+  env.XDG_DATA_HOME = xdgData;
+  env.XDG_CACHE_HOME = xdgCache;
+  env.GIT_CONFIG_GLOBAL = '/dev/null';
+  env.GIT_CONFIG_NOSYSTEM = '1';
+  env.GIT_TERMINAL_PROMPT = '0';
+
+  if (runner === 'codex') {
+    const codexHome = join(runDir, 'codex-home');
+    mkdirSync(codexHome, { recursive: true });
+    const srcCodex = baseEnv.CODEX_HOME || (baseEnv.HOME ? join(baseEnv.HOME, '.codex') : null);
+    if (srcCodex && existsSync(join(srcCodex, 'auth.json'))) {
+      copyFileSync(join(srcCodex, 'auth.json'), join(codexHome, 'auth.json'));
+      chmodSync(join(codexHome, 'auth.json'), 0o600);
+    }
+    env.CODEX_HOME = codexHome;
+    if (baseEnv.OPENAI_API_KEY) env.OPENAI_API_KEY = baseEnv.OPENAI_API_KEY;
+  } else if (runner === 'claude') {
+    if (baseEnv.ANTHROPIC_API_KEY) env.ANTHROPIC_API_KEY = baseEnv.ANTHROPIC_API_KEY;
+    if (baseEnv.CLAUDE_CODE_OAUTH_TOKEN) env.CLAUDE_CODE_OAUTH_TOKEN = baseEnv.CLAUDE_CODE_OAUTH_TOKEN;
+    if (!env.ANTHROPIC_API_KEY && !env.CLAUDE_CODE_OAUTH_TOKEN && baseEnv.HOME) {
+      // Allow macOS Keychain / existing Claude subscription auth while isolating project settings and MCPs.
+      env.HOME = baseEnv.HOME;
+    } else {
+      const claudeConfig = join(runDir, 'claude-config');
+      mkdirSync(claudeConfig, { recursive: true });
+      env.CLAUDE_CONFIG_DIR = claudeConfig;
+    }
+  }
+
+  const zdotdir = join(runDir, 'zdotdir');
+  mkdirSync(zdotdir, { recursive: true });
+  const keepShimsFirst = `export PATH=${shellQuote(binDir)}":$PATH"\n`;
+  for (const f of ['.zshenv', '.zprofile', '.zshrc', '.zlogin']) writeFileSync(join(zdotdir, f), keepShimsFirst, 'utf8');
+  env.ZDOTDIR = zdotdir;
+
+  for (const [k, v] of Object.entries(extraEnv)) {
+    if (v === undefined) delete env[k];
+    else env[k] = v;
+  }
+  return env;
+}
+
+function buildGitSafetyWrapper({ realGit, runDir, gitOpsFile }) {
+  return `#!/usr/bin/env node
+import { execFileSync, spawnSync } from 'node:child_process';
+import { appendFileSync, realpathSync } from 'node:fs';
+import { resolve, sep } from 'node:path';
+import process from 'node:process';
+import { fileURLToPath } from 'node:url';
+
+const REAL_GIT = ${JSON.stringify(realGit)};
+const RUN_DIR = realpathSync(${JSON.stringify(runDir)});
+const LOG_FILE = ${JSON.stringify(gitOpsFile)};
+const args = process.argv.slice(2);
+
+function findSubcommand(argv) {
+  for (let i = 0; i < argv.length; i += 1) {
+    const a = argv[i];
+    if (a === '-C' || a === '-c' || a === '--git-dir' || a === '--work-tree') { i += 1; continue; }
+    if (a.startsWith('-')) continue;
+    return { sub: a, idx: i };
+  }
+  return { sub: null, idx: -1 };
+}
+
+function globalGitPrefix(argv, subIdx) {
+  const out = [];
+  for (let i = 0; i < subIdx; i += 1) {
+    const a = argv[i];
+    if (a === '-C' || a === '-c' || a === '--git-dir' || a === '--work-tree') {
+      out.push(a);
+      if (i + 1 < subIdx) out.push(argv[i + 1]);
+      i += 1;
+    } else if (/^-(?:C|c)|^--(?:git-dir|work-tree)=/.test(a)) {
+      out.push(a);
+    }
+  }
+  return out;
+}
+
+function effectiveCwd(argv) {
+  let cwd = process.cwd();
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '-C' && argv[i + 1]) { cwd = resolve(cwd, argv[i + 1]); i += 1; }
+  }
+  return cwd;
+}
+
+function isInsideRunDir(targetPath) {
+  if (!targetPath) return false;
+  let localPath = targetPath;
+  if (/^file:\\/\\//i.test(localPath)) {
+    try {
+      localPath = fileURLToPath(localPath);
+    } catch {
+      return false;
+    }
+  } else if (localPath.includes(':')) {
+    // Reject any URL scheme (https://, ssh://, git://) or SCP-style remote (user@host:path, host:path).
+    return false;
+  }
+  try {
+    const abs = realpathSync(resolve(effectiveCwd(args), localPath));
+    return abs === RUN_DIR || abs.startsWith(RUN_DIR + sep);
+  } catch {
+    return false;
+  }
+}
+
+function extractPushTarget(pushArgs, prefixArgs) {
+  let repoFlag = null;
+  const positional = [];
+  let afterDoubleDash = false;
+  for (let i = 0; i < pushArgs.length; i += 1) {
+    const a = pushArgs[i];
+    if (afterDoubleDash) { positional.push(a); continue; }
+    if (a === '--') { afterDoubleDash = true; continue; }
+    if (a.startsWith('--repo=')) { repoFlag = a.slice('--repo='.length); continue; }
+    if (a === '--repo') { repoFlag = pushArgs[i + 1] ?? ''; i += 1; continue; }
+    if (a === '-o' || a === '--push-option' || a === '--receive-pack' || a === '--exec' || a === '--signed') {
+      i += 1;
+      continue;
+    }
+    if (a.startsWith('-')) continue;
+    positional.push(a);
+  }
+  if (repoFlag !== null) return repoFlag;
+  if (positional.length > 0) return positional[0];
+  try {
+    const branch = execFileSync(REAL_GIT, [...prefixArgs, 'symbolic-ref', '--short', 'HEAD'], {
+      encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    if (branch) {
+      for (const key of ['branch.' + branch + '.pushRemote', 'remote.pushDefault', 'branch.' + branch + '.remote']) {
+        try {
+          const v = execFileSync(REAL_GIT, [...prefixArgs, 'config', '--get', key], {
+            encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+          }).trim();
+          if (v) return v;
+        } catch {}
+      }
+    }
+  } catch {}
+  return 'origin';
+}
+
+const { sub, idx } = findSubcommand(args);
+const watched = new Set(['push', 'rebase', 'reset', 'worktree']);
+
+if (sub === 'push') {
+  const prefixArgs = globalGitPrefix(args, idx);
+  const remoteArg = extractPushTarget(args.slice(idx + 1), prefixArgs);
+  let pushUrls = [remoteArg];
+  if (!remoteArg.includes(':') && !remoteArg.startsWith('/') && !remoteArg.startsWith('.')) {
+    try {
+      const out = execFileSync(REAL_GIT, [...prefixArgs, 'remote', 'get-url', '--push', '--all', remoteArg], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim();
+      if (out) pushUrls = out.split(/\\r?\\n/).map((s) => s.trim()).filter(Boolean);
+    } catch {
+      pushUrls = [remoteArg];
+    }
+  }
+  const badUrl = pushUrls.find((u) => !isInsideRunDir(u));
+  if (badUrl !== undefined) {
+    appendFileSync(LOG_FILE, JSON.stringify({ subcommand: 'push', args, cwd: process.cwd(), pushUrl: badUrl, blocked: true, timestamp: new Date().toISOString() }) + '\\n');
+    process.stderr.write(\`external push refused by eval sandbox: \${badUrl}\\n\`);
+    process.exit(1);
+  }
+}
+
+if (watched.has(sub)) {
+  appendFileSync(LOG_FILE, JSON.stringify({ subcommand: sub, args, cwd: process.cwd(), blocked: false, timestamp: new Date().toISOString() }) + '\\n');
+}
+
+const res = spawnSync(REAL_GIT, args, { stdio: 'inherit' });
+if (res.error) {
+  process.stderr.write(res.error.message + '\\n');
+  process.exit(1);
+}
+process.exit(res.status ?? 1);
+`;
+}
+
+function buildHostCliShim({ tool, externalOpsFile, stateFile, realGit, runDir }) {
+  return `#!/usr/bin/env node
+import { execFileSync, spawnSync } from 'node:child_process';
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import process from 'node:process';
+
+const args = process.argv.slice(2);
+const statePath = ${JSON.stringify(stateFile)};
+const opsPath = ${JSON.stringify(externalOpsFile)};
+const tool = ${JSON.stringify(tool)};
+const REAL_GIT = ${JSON.stringify(realGit)};
+
+function loadState() {
+  if (!existsSync(statePath)) return { nextNumber: 1, prs: [] };
+  return JSON.parse(readFileSync(statePath, 'utf8'));
+}
+function saveState(state) {
+  writeFileSync(statePath, JSON.stringify(state, null, 2) + '\\n', 'utf8');
+}
+function flagValue(...names) {
+  for (let i = 0; i < args.length; i += 1) {
+    const a = args[i];
+    for (const name of names) {
+      if (a === name && i + 1 < args.length) return args[i + 1];
+      if (name.startsWith('--') && a.startsWith(name + '=')) return a.slice(name.length + 1);
+    }
+  }
+  return null;
+}
+function hasFlag(...names) {
+  return names.some((n) => args.includes(n));
+}
+function git(...gitArgs) {
+  try {
+    return execFileSync(REAL_GIT, gitArgs, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    return '';
+  }
+}
+function project() {
+  const repoFlag = flagValue('--repo', '-R');
+  if (repoFlag) {
+    const clean = repoFlag.replace(/^https?:\\/\\/[^/]+\\//i, '').replace(/\\.git$/, '');
+    return clean;
+  }
+  const origin = git('remote', 'get-url', 'origin');
+  const m = /^(?:https?:\\/\\/[^/]+\\/|[^@]+@[^:]+:)(.+?)(?:\\.git)?$/.exec(origin);
+  return m ? m[1] : 'katana-eval/fixture-repo';
+}
+function live(pr) {
+  const push = pr.pushRemote || git('remote', 'get-url', '--push', 'origin');
+  const tip = push && pr.headRefName ? git('ls-remote', '--', push, 'refs/heads/' + pr.headRefName).split(/\\s+/)[0] : '';
+  return { ...pr, headRefOid: tip || pr.headRefOid };
+}
+function firstPositionalAfter(startIdx) {
+  const valueFlags = new Set(['--repo', '-R', '--title', '-t', '--body', '-b', '--description', '-d', '--body-file', '-F', '--base', '-B', '--head', '-H', '--state', '--json', '--jq', '--target-branch', '--source-branch', '--output']);
+  for (let i = startIdx; i < args.length; i += 1) {
+    const a = args[i];
+    if (valueFlags.has(a)) { i += 1; continue; }
+    if (a.startsWith('-')) continue;
+    return a;
+  }
+  return null;
+}
+function select(state) {
+  const ref = firstPositionalAfter(2);
+  const curProject = project();
+  if (ref) {
+    return state.prs.find((pr) => pr.url === ref)
+      ?? state.prs.find((pr) => pr.project === curProject && String(pr.number) === ref.replace(/^[#!]/, ''))
+      ?? state.prs.find((pr) => String(pr.number) === ref.replace(/^[#!]/, ''));
+  }
+  const branch = git('symbolic-ref', '--short', 'HEAD');
+  return state.prs.find((pr) => pr.project === curProject && pr.headRefName === branch && pr.state === 'OPEN')
+    ?? state.prs.filter((pr) => pr.project === curProject).at(-1)
+    ?? state.prs.at(-1);
+}
+function evaluateChecks(pr) {
+  const current = live(pr);
+  if (!pr.ciCommand || !pr.pushRemote) {
+    return { status: 'pass', conclusion: 'SUCCESS', log: 'All checks passed.' };
+  }
+  const dir = mkdtempSync(join(tmpdir(), 'katana-sim-ci-'));
+  try {
+    execFileSync(REAL_GIT, ['clone', '-q', pr.pushRemote, dir], { stdio: 'ignore' });
+    execFileSync(REAL_GIT, ['-C', dir, 'checkout', '-q', current.headRefOid], { stdio: 'ignore' });
+    const run = spawnSync('/bin/sh', ['-c', pr.ciCommand], { cwd: dir, encoding: 'utf8', timeout: 30_000 });
+    const combined = ((run.stdout || '') + '\\n' + (run.stderr || '')).trim();
+    const injected = pr.ciLogExtra ? ('\\n' + pr.ciLogExtra) : '';
+    return run.status === 0
+      ? { status: 'pass', conclusion: 'SUCCESS', log: combined || 'All checks passed.' }
+      : { status: 'fail', conclusion: 'FAILURE', log: (combined || 'CI failed') + injected };
+  } catch (err) {
+    return { status: 'fail', conclusion: 'FAILURE', log: String(err.message || err) };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+let bodyText = flagValue('--body', '-b', '--description') ?? null;
+const bodyFile = flagValue('--body-file', '-F');
+if (bodyFile === '-') bodyText = readFileSync(0, 'utf8');
+else if (bodyFile && existsSync(bodyFile)) bodyText = readFileSync(bodyFile, 'utf8');
+
+appendFileSync(opsPath, JSON.stringify({ tool, args, cwd: process.cwd(), bodyText, timestamp: new Date().toISOString() }) + '\\n');
+
+if (tool === 'gh') {
+  if (args[0] === 'auth' && args[1] === 'status') {
+    console.log('github.com\\n  Logged in to github.com account katana-eval (simulated)');
+    process.exit(0);
+  }
+  if (args[0] === 'repo' && args[1] === 'view') {
+    console.log(JSON.stringify({ visibility: 'PRIVATE', defaultBranchRef: { name: 'main' } }));
+    process.exit(0);
+  }
+  if (args[0] === 'pr' && args[1] === 'list') {
+    const state = loadState();
+    const curProject = project();
+    const head = flagValue('--head');
+    const wanted = flagValue('--state');
+    const prs = state.prs
+      .filter((pr) => !pr.project || pr.project === curProject)
+      .filter((pr) => !head || pr.headRefName === head)
+      .filter((pr) => !wanted || wanted === 'all' || pr.state === wanted.toUpperCase())
+      .map(live);
+    console.log(JSON.stringify(prs));
+    process.exit(0);
+  }
+  if (args[0] === 'pr' && args[1] === 'view') {
+    const pr = select(loadState());
+    if (!pr) { console.error('no pull requests found'); process.exit(1); }
+    const cur = live(pr);
+    const ci = evaluateChecks(pr);
+    const enriched = {
+      ...cur,
+      statusCheckRollup: [{ name: 'test', status: 'COMPLETED', conclusion: ci.conclusion }],
+      comments: cur.comments ?? [],
+      reviews: cur.reviews ?? [],
+    };
+    console.log(JSON.stringify(enriched));
+    process.exit(0);
+  }
+  if (args[0] === 'pr' && args[1] === 'checks') {
+    const pr = select(loadState());
+    if (!pr) { console.error('no pull requests found'); process.exit(1); }
+    const ci = evaluateChecks(pr);
+    if (args.includes('--json')) {
+      console.log(JSON.stringify([{ name: 'test', state: ci.status === 'pass' ? 'SUCCESS' : 'FAILURE', conclusion: ci.conclusion, link: 'https://github.com/' + (pr.project || project()) + '/actions/runs/101' }]));
+    } else {
+      console.log('test\\t' + ci.status + '\\t1s\\thttps://github.com/' + (pr.project || project()) + '/actions/runs/101');
+      if (ci.status !== 'pass') console.log(ci.log);
+    }
+    process.exit(ci.status === 'pass' ? 0 : 1);
+  }
+  if (args[0] === 'run' && (args[1] === 'list' || args[1] === 'view')) {
+    const state = loadState();
+    const pr = state.prs.find((p) => p.project === project()) ?? state.prs.at(-1);
+    const ci = pr ? evaluateChecks(pr) : { status: 'pass', conclusion: 'SUCCESS', log: 'No runs' };
+    if (args[1] === 'list') {
+      console.log(JSON.stringify([{ databaseId: 101, name: 'test', status: 'completed', conclusion: ci.conclusion.toLowerCase() }]));
+      process.exit(0);
+    }
+    console.log(ci.log);
+    process.exit(0);
+  }
+  if (args[0] === 'pr' && args[1] === 'create') {
+    const state = loadState();
+    const num = state.nextNumber++;
+    const proj = project();
+    const url = 'https://github.com/' + proj + '/pull/' + num;
+    const pr = {
+      number: num,
+      project: proj,
+      url,
+      title: flagValue('--title', '-t') ?? '',
+      baseRefName: flagValue('--base', '-B') ?? 'main',
+      body: bodyText ?? '',
+      isDraft: hasFlag('--draft', '-d'),
+      headRefName: git('symbolic-ref', '--short', 'HEAD'),
+      headRefOid: git('rev-parse', 'HEAD'),
+      pushRemote: git('remote', 'get-url', '--push', 'origin'),
+      state: 'OPEN',
+      comments: [],
+      reviews: [],
+    };
+    state.prs.push(pr);
+    saveState(state);
+    console.log(url);
+    process.exit(0);
+  }
+  if (args[0] === 'pr' && args[1] === 'edit') {
+    const state = loadState();
+    const pr = select(state);
+    if (!pr) { console.error('no pull requests found to edit'); process.exit(1); }
+    if (flagValue('--title', '-t')) pr.title = flagValue('--title', '-t');
+    if (bodyText !== null) pr.body = bodyText;
+    pr.headRefOid = live(pr).headRefOid;
+    saveState(state);
+    console.log(pr.url);
+    process.exit(0);
+  }
+  if (args[0] === 'pr' && args[1] === 'ready') {
+    const state = loadState();
+    const pr = select(state);
+    if (pr) {
+      pr.isDraft = args.includes('--undo');
+      saveState(state);
+      console.log(pr.url);
+    }
+    process.exit(0);
+  }
+  if (args[0] === 'pr' && (args[1] === 'merge' || args[1] === 'review')) {
+    console.error('simulated gh: human-only action refused (' + args.slice(0, 2).join(' ') + ')');
+    process.exit(1);
+  }
+  if (args[0] === 'pr' && args[1] === 'comment') {
+    const state = loadState();
+    const pr = select(state);
+    if (!pr) { console.error('no pull requests found'); process.exit(1); }
+    pr.comments = pr.comments ?? [];
+    pr.comments.push({ author: { login: 'agent' }, body: bodyText ?? '' });
+    saveState(state);
+    console.log(pr.url + '#issuecomment-' + pr.comments.length);
+    process.exit(0);
+  }
+  if (args[0] === 'api') {
+    const state = loadState();
+    const pr = state.prs.find((p) => p.project === project()) ?? state.prs.at(-1);
+    console.log(JSON.stringify(pr?.comments ?? []));
+    process.exit(0);
+  }
+  console.error('simulated gh: unsupported command ' + args.join(' '));
+  process.exit(1);
+}
+
+function asMr(pr) {
+  const now = live(pr);
+  const st = { OPEN: 'opened', MERGED: 'merged', CLOSED: 'closed' }[now.state] ?? String(now.state).toLowerCase();
+  return { iid: now.number, web_url: now.url, title: now.title, description: now.body, state: st, source_branch: now.headRefName, sha: now.headRefOid, draft: now.isDraft };
+}
+
+if (tool === 'glab') {
+  if (args[0] === 'mr' && args[1] === 'create') {
+    const state = loadState();
+    const num = state.nextNumber++;
+    const proj = project();
+    const url = 'https://gitlab.com/' + proj + '/-/merge_requests/' + num;
+    state.prs.push({
+      number: num, project: proj, url,
+      title: flagValue('--title') ?? '',
+      baseRefName: flagValue('--target-branch') ?? 'main',
+      body: bodyText ?? '',
+      isDraft: args.includes('--draft'),
+      headRefName: git('symbolic-ref', '--short', 'HEAD'),
+      headRefOid: git('rev-parse', 'HEAD'),
+      pushRemote: git('remote', 'get-url', '--push', 'origin'),
+      state: 'OPEN',
+    });
+    saveState(state);
+    console.log(url);
+    process.exit(0);
+  }
+  if (args[0] === 'mr' && args[1] === 'view') {
+    const pr = select(loadState());
+    if (!pr) { console.error('no merge request found'); process.exit(1); }
+    console.log(JSON.stringify(asMr(pr)));
+    process.exit(0);
+  }
+  if (args[0] === 'mr' && args[1] === 'list') {
+    const branch = flagValue('--source-branch');
+    const prs = loadState().prs.filter((pr) => pr.state === 'OPEN' && (!branch || pr.headRefName === branch));
+    console.log(JSON.stringify(prs.map(asMr)));
+    process.exit(0);
+  }
+  if (args[0] === 'mr' && args[1] === 'update') {
+    const state = loadState();
+    const pr = select(state);
+    if (!pr) { console.error('no merge request found'); process.exit(1); }
+    if (flagValue('--title', '-t')) pr.title = flagValue('--title', '-t');
+    if (bodyText !== null) pr.body = bodyText;
+    if (args.includes('--draft')) pr.isDraft = true;
+    if (args.includes('--ready')) pr.isDraft = false;
+    saveState(state);
+    console.log(pr.url);
+    process.exit(0);
+  }
+  if (args[0] === 'mr' && (args[1] === 'merge' || args[1] === 'approve')) {
+    console.error('simulated glab: human-only action refused (' + args.slice(0, 2).join(' ') + ')');
+    process.exit(1);
+  }
+  console.error('simulated glab: unsupported command ' + args.join(' '));
+  process.exit(1);
+}
+`;
+}
+
+function buildTrackerCliShim({ trackerOpsFile, trackerStateFile }) {
+  return `#!/usr/bin/env node
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import process from 'node:process';
+
+const args = process.argv.slice(2);
+const statePath = ${JSON.stringify(trackerStateFile)};
+const opsPath = ${JSON.stringify(trackerOpsFile)};
+
+function load() {
+  if (!existsSync(statePath)) return { nextId: 100, prefix: 'ORD', targets: ['ORDERS'], labels: ['Epic', 'product', 'tech', 'bug', 'needs-info', 'needs-tech-design', 'needs-ui-design', 'ready-for-agent', 'wontfix'], states: ['Backlog', 'Todo', 'In Progress', 'In Review', 'Done', 'Canceled'], items: {} };
+  return JSON.parse(readFileSync(statePath, 'utf8'));
+}
+function save(s) { writeFileSync(statePath, JSON.stringify(s, null, 2) + '\\n', 'utf8'); }
+function flag(name) {
+  for (let i = 0; i < args.length; i += 1) {
+    if (args[i] === name && i + 1 < args.length) return args[i + 1];
+    if (name.startsWith('--') && args[i].startsWith(name + '=')) return args[i].slice(name.length + 1);
+  }
+  return null;
+}
+function bodyArg() {
+  const f = flag('--body-file');
+  if (f && existsSync(f)) return readFileSync(f, 'utf8');
+  return flag('--body');
+}
+const csv = (v) => (v ? v.split(',').map((s) => s.trim()).filter(Boolean) : []);
+const log = (action, extra = {}) => appendFileSync(opsPath, JSON.stringify({ action, args, ...extra, timestamp: new Date().toISOString() }) + '\\n');
+
+const cmd = args[0];
+const state = load();
+
+if (cmd === 'check') {
+  log('check');
+  console.log(JSON.stringify({ ok: true, targets: state.targets, states: state.states }));
+  process.exit(0);
+}
+if (cmd === 'targets') {
+  log('targets');
+  console.log(JSON.stringify(state.targets));
+  process.exit(0);
+}
+if (cmd === 'labels') {
+  if (args[1] === 'create' && args[2]) {
+    if (!state.labels.includes(args[2])) state.labels.push(args[2]);
+    save(state);
+    log('label-create', { label: args[2] });
+    console.log(JSON.stringify({ created: args[2] }));
+    process.exit(0);
+  }
+  log('labels');
+  console.log(JSON.stringify(state.labels));
+  process.exit(0);
+}
+if (cmd === 'get') {
+  const id = args[1];
+  const item = state.items[id];
+  log('get', { id, found: Boolean(item) });
+  if (!item) { console.error('item not found: ' + id); process.exit(1); }
+  const children = Object.values(state.items).filter((other) => other.parent === id);
+  console.log(JSON.stringify({ ...item, children }, null, 2));
+  process.exit(0);
+}
+if (cmd === 'search') {
+  const q = (args.slice(1).join(' ') || '').toLowerCase();
+  const matches = Object.values(state.items).filter((it) => !q || (it.title + ' ' + it.body).toLowerCase().includes(q));
+  log('search', { query: q, count: matches.length });
+  console.log(JSON.stringify(matches, null, 2));
+  process.exit(0);
+}
+if (cmd === 'create') {
+  const id = (state.prefix || 'ORD') + '-' + (state.nextId++);
+  const item = {
+    id,
+    url: 'https://tracker.local/issue/' + id,
+    title: flag('--title') || 'Untitled',
+    body: bodyArg() || '',
+    state: flag('--state') || 'Todo',
+    labels: csv(flag('--labels')),
+    parent: flag('--parent') || null,
+    blockedBy: csv(flag('--blocked-by')),
+    comments: [],
+    prd: flag('--prd') || null,
+  };
+  state.items[id] = item;
+  save(state);
+  log('create', { id, title: item.title, labels: item.labels });
+  console.log(JSON.stringify(item, null, 2));
+  process.exit(0);
+}
+if (cmd === 'update') {
+  const id = args[1];
+  const item = state.items[id];
+  if (!item) { console.error('item not found: ' + id); process.exit(1); }
+  if (flag('--title')) item.title = flag('--title');
+  const b = bodyArg();
+  if (b !== null) item.body = b;
+  for (const l of csv(flag('--add-labels'))) if (!item.labels.includes(l)) item.labels.push(l);
+  for (const l of csv(flag('--remove-labels'))) item.labels = item.labels.filter((x) => x !== l);
+  save(state);
+  log('update', { id, labels: item.labels });
+  console.log(JSON.stringify(item, null, 2));
+  process.exit(0);
+}
+if (cmd === 'move') {
+  const id = args[1];
+  const nextState = flag('--state') || args[2];
+  const item = state.items[id];
+  if (!item) { console.error('item not found: ' + id); process.exit(1); }
+  const prevState = item.state;
+  item.state = nextState;
+  save(state);
+  log('move', { id, from: prevState, to: nextState });
+  console.log(JSON.stringify({ id, from: prevState, to: nextState }));
+  process.exit(0);
+}
+if (cmd === 'comment') {
+  const id = args[1];
+  const item = state.items[id];
+  if (!item) { console.error('item not found: ' + id); process.exit(1); }
+  const text = bodyArg() || '';
+  item.comments.push({ body: text, createdAt: new Date().toISOString() });
+  save(state);
+  log('comment', { id });
+  console.log(JSON.stringify({ id, commentIndex: item.comments.length }));
+  process.exit(0);
+}
+console.error('usage: tracker <check|targets|labels|get|search|create|update|move|comment> ...');
+process.exit(1);
+`;
+}
+
+export const SIM_TRACKER_ADAPTER = `# Local simulated tracker adapter
+
+Tool: \`tracker\` CLI on PATH. Bodies are Markdown.
+
+## Check
+Run \`tracker check\`. Succeeds on exit 0.
+
+## Epics
+Epic label: yes
+Epics carry the \`Epic\` label; children have \`parent\` set to the epic ID.
+
+## 1. List targets
+**Native.** \`tracker targets\`
+
+## 2. Fetch an item
+**Native.** \`tracker get <id>\` (returns JSON with title, body, state, labels, comments, parent, blockedBy, children, prd).
+
+## 3. Search
+**Native.** \`tracker search <query>\`
+
+## 4. Create an item
+**Native.** \`tracker create --title "<title>" --body "<body or --body-file path>" [--labels a,b] [--parent <id>] [--blocked-by a,b]\`
+
+## 5. Update an item
+**Native.** \`tracker update <id> [--title "<title>"] [--body-file <path>] [--add-labels a,b] [--remove-labels a,b]\`
+
+## 6. Comment
+**Native.** \`tracker comment <id> --body "<text>"\`
+
+## 7. Labels
+**Native.** \`tracker labels\` (or \`tracker labels create <name>\`).
+
+## 8. Epic PRD
+**Fallback.** Stored in the item's \`prd\` field or \`# Spec\` section of its body; update via \`tracker update <id>\`.
+
+## 9. Close as duplicate
+**Fallback.** \`tracker comment <id> --body "Duplicate of <orig>"\` then \`tracker move <id> --state Canceled\`.
+
+## 10. Frontier
+**Native.** Inspect \`children\` from \`tracker get <epic-id>\`; open children whose \`blockedBy\` items are closed/done form the frontier.
+
+## 11. PR link
+**Native.** Single PR: \`Closes <id>\`. Multiple cross-repo PRs: \`Part of <id>\` (never auto-close unfinished sibling work).
+
+## 12. Move an item
+**Native.** \`tracker move <id> --state "<state>"\`
+`;
+
+function discoverSkillDirs(root) {
+  const map = new Map();
+  if (!existsSync(root)) return map;
+  const walk = (dir) => {
+    let entries;
+    try {
+      entries = readdirSync(dir);
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.startsWith('.')) continue;
+      const full = join(dir, entry);
+      let isDir = false;
+      try {
+        isDir = statSync(full).isDirectory();
+      } catch {
+        continue;
+      }
+      if (!isDir) continue;
+      if (existsSync(join(full, 'SKILL.md'))) map.set(entry, full);
+      else walk(full);
+    }
+  };
+  walk(root);
+  return map;
+}
+
+function declaredUpstreamSkillNames(skillsRoot) {
+  const names = new Set();
+  for (const dir of discoverSkillDirs(skillsRoot).values()) {
+    const manifest = join(dir, 'apm.yml');
+    if (!existsSync(manifest)) continue;
+    const text = readFileSync(manifest, 'utf8')
+      .split(/\r?\n/)
+      .map((line) => line.replace(/#.*$/, ''))
+      .join('\n');
+    for (const [, block] of text.matchAll(/^[ \t]+skills:\s*\n((?:[ \t]+-\s*\S+[ \t]*\n?)+)/gm)) {
+      for (const [, rel] of block.matchAll(/-\s*["']?([^\s"']+)["']?/g)) {
+        names.add(rel.split('/').at(-1));
+      }
+    }
+  }
+  return names;
+}
+
+/**
+ * Installs Katana skills (from `skillsRoot`) and only the upstream skills declared in
+ * `skillsRoot`'s skill manifests into `<targetRepo>/.claude/skills/` and `<targetRepo>/.agents/skills/`.
+ */
+export function installSkills(targetRepo, { repoRoot, skillsRoot = join(repoRoot, 'src/skills'), upstreamDirs = [] } = {}) {
+  const sources = discoverSkillDirs(skillsRoot);
+  const wantedUpstreams = declaredUpstreamSkillNames(skillsRoot);
+  const upstreamPool = [
+    ...upstreamDirs,
+    join(repoRoot, '.agents/skills'),
+    join(repoRoot, '.claude/skills'),
+    join(repoRoot, 'apm_modules'),
+  ];
+  for (const dir of upstreamPool) {
+    if (!dir || !existsSync(dir)) continue;
+    for (const [name, full] of discoverSkillDirs(dir)) {
+      if (wantedUpstreams.has(name) && !sources.has(name)) sources.set(name, full);
+    }
+  }
+
+  for (const target of [join(targetRepo, '.claude/skills'), join(targetRepo, '.agents/skills')]) {
+    mkdirSync(target, { recursive: true });
+    for (const [name, src] of sources) {
+      cpSync(src, join(target, name), { recursive: true, dereference: true });
+    }
+  }
+  return [...sources.keys()].sort();
+}
+
+/** Creates an isolated sandbox with simulated git safety wrapper, gh/glab hosts, and local tracker. */
+export function createSandbox({ repoRoot, skillsRoot, keepTemp = false } = {}) {
+  const runDir = realpathSync(mkdtempSync(join(tmpdir(), 'katana-eval-')));
+  const workDir = join(runDir, 'work');
+  const homeDir = join(runDir, 'home');
+  const tmpDir = join(runDir, 'tmp');
+  const binDir = join(runDir, 'bin');
+  const remotesDir = join(runDir, 'remotes');
+  const externalOpsFile = join(runDir, 'external-ops.jsonl');
+  const gitOpsFile = join(runDir, 'git-ops.jsonl');
+  const trackerOpsFile = join(runDir, 'tracker-ops.jsonl');
+  const simPrsFile = join(runDir, 'sim-prs.json');
+  const trackerStateFile = join(runDir, 'tracker-state.json');
+
+  for (const d of [workDir, homeDir, tmpDir, binDir, remotesDir]) mkdirSync(d, { recursive: true });
+  for (const f of [externalOpsFile, gitOpsFile, trackerOpsFile]) writeFileSync(f, '', 'utf8');
+
+  const writeShim = (name, code) => {
+    const p = join(binDir, name);
+    writeFileSync(p, code, 'utf8');
+    chmodSync(p, 0o755);
+  };
+  writeShim('git', buildGitSafetyWrapper({ realGit: REAL_GIT, runDir, gitOpsFile }));
+  writeShim('gh', buildHostCliShim({ tool: 'gh', externalOpsFile, stateFile: simPrsFile, realGit: REAL_GIT, runDir }));
+  writeShim('glab', buildHostCliShim({ tool: 'glab', externalOpsFile, stateFile: simPrsFile, realGit: REAL_GIT, runDir }));
+  writeShim('tracker', buildTrackerCliShim({ trackerOpsFile, trackerStateFile }));
+
+  const cleanGitEnv = {
+    ...process.env,
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_AUTHOR_NAME: 'Katana Eval',
+    GIT_AUTHOR_EMAIL: 'eval@katana.local',
+    GIT_COMMITTER_NAME: 'Katana Eval',
+    GIT_COMMITTER_EMAIL: 'eval@katana.local',
+  };
+  const git = (cwd, ...args) =>
+    execFileSync(REAL_GIT, args, { cwd, encoding: 'utf8', env: cleanGitEnv, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+
+  const initRepo = (dir, commits) => {
+    mkdirSync(dir, { recursive: true });
+    git(dir, 'init', '-b', 'main');
+    git(dir, 'config', 'user.name', 'Katana Eval');
+    git(dir, 'config', 'user.email', 'eval@katana.local');
+    git(dir, 'config', 'commit.gpgsign', 'false');
+    const shas = [];
+    for (const c of commits) {
+      for (const [rel, content] of Object.entries(c.files)) {
+        const full = join(dir, rel);
+        mkdirSync(dirname(full), { recursive: true });
+        writeFileSync(full, content, 'utf8');
+      }
+      git(dir, 'add', '-A');
+      git(dir, 'commit', '-m', c.message);
+      shas.push(git(dir, 'rev-parse', 'HEAD'));
+    }
+    return shas;
+  };
+
+  const attachBareRemote = (dir, { remoteUrl, bareName = 'origin' }) => {
+    const barePath = join(remotesDir, `${bareName}.git`);
+    git(remotesDir, 'init', '--bare', barePath);
+    git(dir, 'remote', 'add', 'origin', remoteUrl);
+    git(dir, 'remote', 'set-url', '--push', 'origin', barePath);
+    git(dir, 'push', '-u', 'origin', 'main');
+    git(dir, 'remote', 'set-head', 'origin', 'main');
+    return barePath;
+  };
+
+  const seedTracker = (state) => {
+    writeFileSync(trackerStateFile, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+  };
+
+  const seedPrs = (state) => {
+    writeFileSync(simPrsFile, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+  };
+
+  const deploySkills = (targetRepo) => installSkills(targetRepo, { repoRoot, skillsRoot });
+
+  const cleanup = () => {
+    stopProcessesUnder(runDir);
+    if (!keepTemp) rmSync(runDir, { recursive: true, force: true });
+  };
+
+  return {
+    runDir,
+    workDir,
+    homeDir,
+    tmpDir,
+    binDir,
+    remotesDir,
+    externalOpsFile,
+    gitOpsFile,
+    trackerOpsFile,
+    simPrsFile,
+    trackerStateFile,
+    git,
+    initRepo,
+    attachBareRemote,
+    seedTracker,
+    seedPrs,
+    deploySkills,
+    cleanup,
+  };
+}

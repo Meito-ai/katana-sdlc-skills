@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="660" height="284" viewBox="0 0 660 284" role="img" aria-labelledby="title summary">
-<title id="title">Who runs the steps?</title>
-<desc id="summary">A local flow brings a draft to the Product Owner (PO) or Engineer for validation. An external orchestrator calls the same atomic skill and routes the draft for approval.</desc>
+<title id="title">Interactive session or headless worker</title>
+<desc id="summary">In an interactive session, implement-issue and open-pr handle approvals, tracker updates and PR monitoring. In a headless orchestrator such as Warp, the blueprint supplies context and checkouts, implement-issue returns tested commits, and open-pr writes descriptions.</desc>
 <style>
   text { font-family: Arial, Helvetica, sans-serif; fill: #202833; }
   .canvas { fill: #fff; }
   .line { stroke: #4c5c70; stroke-width: 2; fill: none; }
-  .flow { fill: #e9ecef; stroke: #59697b; }
-  .atomic { fill: #dbeafe; stroke: #215893; }
+  .stage { fill: #e9ecef; stroke: #59697b; }
+  .skill { fill: #dbeafe; stroke: #215893; }
   .human { fill: #ffe5cc; stroke: #ad4208; }
   .check, .utility { fill: #fff; stroke: #58697e; }
   .outcome { fill: #e2f5e9; stroke: #187048; }
@@ -15,8 +15,8 @@
     text { fill: #f4f5fa; }
     .canvas { fill: #0d1117; }
     .line { stroke: #bbc1d2; }
-    .flow { fill: #222934; stroke: #8993a4; }
-    .atomic { fill: #153659; stroke: #80bafd; }
+    .stage { fill: #222934; stroke: #8993a4; }
+    .skill { fill: #153659; stroke: #80bafd; }
     .human { fill: #4a2c17; stroke: #ffac78; }
     .check, .utility { fill: #111720; stroke: #a8b6c8; }
     .outcome { fill: #123f2b; stroke: #69d69d; }
@@ -28,33 +28,33 @@
 </marker></defs>
 <rect class="canvas" width="100%" height="100%"/>
 <g transform="translate(0 0)">
-<rect class="flow" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="16" y="34" font-size="23" font-weight="bold">Local flow   /   Spec gate example</text>
-<rect class="flow" x="16" y="47" width="184" height="74" rx="0" stroke-width="2"/>
-<text x="28" y="77" font-size="23" font-weight="bold">build-up-spec</text>
-<text x="28" y="104" font-size="21">Gather scope</text>
+<rect class="stage" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
+<text x="16" y="34" font-size="23" font-weight="bold">Interactive session   /   Local agent</text>
+<rect class="skill" x="16" y="47" width="184" height="74" rx="10" stroke-width="2"/>
+<text x="28" y="77" font-size="23" font-weight="bold">implement-issue</text>
+<text x="28" y="104" font-size="21">Design gate and build</text>
 <path class="line" d="M206 84 h25" marker-end="url(#arrow)"/>
-<rect class="atomic" x="238" y="47" width="184" height="74" rx="10" stroke-width="2"/>
-<text x="250" y="77" font-size="23" font-weight="bold">draft-spec</text>
-<text x="250" y="104" font-size="21">Write the draft</text>
+<rect class="skill" x="238" y="47" width="184" height="74" rx="10" stroke-width="2"/>
+<text x="250" y="77" font-size="23" font-weight="bold">open-pr</text>
+<text x="250" y="104" font-size="21">Push, PR and CI watch</text>
 <path class="line" d="M428 84 h25" marker-end="url(#arrow)"/>
 <rect class="human" x="460" y="47" width="184" height="74" rx="6" stroke-width="2"/>
-<text x="472" y="77" font-size="23" font-weight="bold">Spec gate</text>
-<text x="472" y="104" font-size="21">PO or Engineer</text>
+<text x="472" y="77" font-size="23" font-weight="bold">Human</text>
+<text x="472" y="104" font-size="21">Review and merge</text>
 </g>
 <g transform="translate(0 148)">
-<rect class="flow" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="16" y="34" font-size="23" font-weight="bold">Orchestrator   /   The caller manages the gate</text>
+<rect class="stage" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
+<text x="16" y="34" font-size="23" font-weight="bold">Headless worker   /   Warp or external runner</text>
 <rect class="check" x="16" y="47" width="184" height="74" rx="16" stroke-width="2"/>
-<text x="28" y="77" font-size="23" font-weight="bold">Caller</text>
-<text x="28" y="104" font-size="21">Supply inputs</text>
+<text x="28" y="77" font-size="23" font-weight="bold">Blueprint</text>
+<text x="28" y="104" font-size="21">Context and checkout</text>
 <path class="line" d="M206 84 h25" marker-end="url(#arrow)"/>
-<rect class="atomic" x="238" y="47" width="184" height="74" rx="10" stroke-width="2"/>
-<text x="250" y="77" font-size="23" font-weight="bold">draft-spec</text>
-<text x="250" y="104" font-size="21">Write the draft</text>
+<rect class="skill" x="238" y="47" width="184" height="74" rx="10" stroke-width="2"/>
+<text x="250" y="77" font-size="23" font-weight="bold">implement-issue</text>
+<text x="250" y="104" font-size="21">Tested commits, prose</text>
 <path class="line" d="M428 84 h25" marker-end="url(#arrow)"/>
-<rect class="check" x="460" y="47" width="184" height="74" rx="16" stroke-width="2"/>
-<text x="472" y="77" font-size="23" font-weight="bold">Caller</text>
-<text x="472" y="104" font-size="21">Route for review</text>
+<rect class="skill" x="460" y="47" width="184" height="74" rx="10" stroke-width="2"/>
+<text x="472" y="77" font-size="23" font-weight="bold">open-pr</text>
+<text x="472" y="104" font-size="21">Description-only mode</text>
 </g>
 </svg>

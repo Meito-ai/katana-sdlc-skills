@@ -14,9 +14,9 @@ import {
   renderWsjfBlock,
   upsertWsjfSection,
   WSJF_MARKER,
-} from '../../src/skills/sdlc/atomic/wsjf/scripts/wsjf.mjs';
+} from '../../src/skills/sdlc/planning/wsjf/scripts/wsjf.mjs';
 
-const CLI_PATH = new URL('../../src/skills/sdlc/atomic/wsjf/scripts/wsjf.mjs', import.meta.url).pathname;
+const CLI_PATH = new URL('../../src/skills/sdlc/planning/wsjf/scripts/wsjf.mjs', import.meta.url).pathname;
 const run = promisify(execFile);
 
 // Runs the CLI with `input` on stdin; resolves with stdout, rejects with the exit code and stderr.

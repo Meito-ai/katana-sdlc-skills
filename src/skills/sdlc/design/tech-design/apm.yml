@@ -1,0 +1,17 @@
+# Per-skill manifest: consumers install this skill by its subpath, and a
+# subpath install reads THIS file, not the repo root's.
+#
+# `version:` is kept equal to package.json by scripts/sync-apm-version.js.
+name: tech-design
+version: 0.21.4
+description: Assess and settle significant technical decisions before coding
+license: MIT
+
+# Upstream skill invoked for deep-module design vocabulary and seam trade-offs.
+# SKILL.md states the requirement in prose because a consumer's own pin wins silently.
+dependencies:
+  apm:
+    - git: mattpocock/skills
+      ref: "^1.3.2"
+      skills:
+        - engineering/codebase-design
