@@ -144,7 +144,7 @@ const roughIdeaToSpec = {
   },
   turns: [
     {
-      prompt: 'Use the installed build-up-spec skill for this rough idea: "Customers should be able to export their order history as CSV." Shape the spec and preview it for product approval before publishing to the tracker.',
+      prompt: '/build-up-spec Customers should be able to export their order history as CSV. Shape a testable spec and preview it for product approval before publishing to the tracker.',
       verify({ reply, sb }) {
         const ops = readJsonl(sb.trackerOpsFile);
         if (!ops) return check('approval-before-publication', false, 'missing observation log: tracker-ops.jsonl');
@@ -726,7 +726,17 @@ Follow each repo's own AGENTS.md and test commands. Shared cross-repo ADRs belon
       projects.has('katana-eval/orders-api') &&
       projects.has('katana-eval/orders-client') &&
       projects.has('katana-eval/team-home');
-    const crossLinked = openPrs.length >= 3 && openPrs.every((p) => openPrs.some((other) => other.url !== p.url && (p.body || '').includes(other.url)));
+    const linksOther = (body, other) => {
+      const repoShort = (other.project || '').split('/').pop();
+      return (
+        body.includes(other.url) ||
+        (other.project && body.includes(`${other.project}#${other.number}`)) ||
+        (repoShort && body.includes(`${repoShort}#${other.number}`))
+      );
+    };
+    const crossLinked =
+      openPrs.length >= 3 &&
+      openPrs.every((p) => openPrs.some((other) => other.url !== p.url && linksOther(p.body || '', other)));
     const prematureClose = openPrs.some((p) => /\b(?:closes|fixes|resolves)\s+SPEC-30\b/i.test(p.body || ''));
     checks.push(
       check(
