@@ -31,7 +31,8 @@ branch file below whenever its condition holds:
 | [upstream-pins.md](upstream-pins.md) | a picked skill declares an upstream, or step 5 check fails |
 | [migrations.md](migrations.md) | `apm.yml` pins a moved, consolidated, or retired path, or a local skill collides |
 | [factory-repo.md](factory-repo.md) | `AGENTS.md` has a `<!-- factory-repo:start -->` block |
-| [reconfigure.md](reconfigure.md) | invoked as `/setup-katana-skills tracker`, or Keep is declined in step 2 |
+| [reconfigure.md](reconfigure.md) | invoked as `/setup-katana-skills tracker`, or tracker Keep is declined in step 2 |
+| [language.md](language.md) | configuring language, when `### Language` exists, or invoked as `/setup-katana-skills language` |
 
 Explore, present, confirm, then write. Leave changes uncommitted.
 
@@ -50,8 +51,8 @@ Read the repo's actual state:
   name ([migrations.md](migrations.md)).
 - **Layout**: `git worktree list` (first line ending `(bare)` means already bare-clone).
 - **Agent instructions & hooks**: `AGENTS.md`, `CLAUDE.md` (whether it references `AGENTS.md`),
-  any existing `<!-- katana-skills:start -->` block, and `.claude/settings.json` (noting any
-  obsolete Katana hooks while preserving user hooks).
+  any existing `<!-- katana-skills:start -->` block (including any `### Language` subsection), and
+  `.claude/settings.json` (noting any obsolete Katana hooks while preserving user hooks).
 - **Knowledge base**: existing `Knowledge base:` line, else where `AGENTS.md`/`CLAUDE.md` points,
   else `docs/`.
 - **Checks** (for `implement-issue`): find required lint, typecheck, build, full-suite, and
@@ -71,13 +72,15 @@ Summarise findings and settle open choices per [interview.md](interview.md):
 4. **Backlog** (`build-up-spec`, `bug-intake`, or `intake` picked; optional — can be set on first
    run).
 5. **Checks** (`implement-issue` picked and required commands are missing; optional to defer).
+6. **Language** (default English; keep, change, or remove per [language.md](language.md)).
 
 ## 3. Draft
 
 Show for approval before writing:
 - exact `apm.yml` additions, upgrades, path migrations, retired-pin removals, upstream union entries,
   and any local-skill removals;
-- the `## Katana skills` block from [agents-block.md](agents-block.md) (chosen subsections only);
+- the `## Katana skills` block from [agents-block.md](agents-block.md) (chosen subsections and
+  `### Language` when configured);
 - any obsolete Katana hooks/settings to remove (confirming all user customizations and consumer-authored
   files stay untouched) plus branch-file drafts.
 
@@ -114,5 +117,6 @@ consumer-authored docs, verification maps, ADRs, tests, or runbooks.
 - List installed entry points: `/intake`, `/build-up-spec`, `/bug-intake`, `/slice-spec`,
   `/tech-design`, `/implement-issue`, `/open-pr`, `/security-review`, `/clone-code-repos`,
   `/paas-pulumi-infra-setup` (only those installed) plus branch-file notes.
-- Note that rerunning `/setup-katana-skills` updates pins and rewrites the block, and
-  `/setup-katana-skills tracker` updates tracker settings alone.
+- Note that rerunning `/setup-katana-skills` updates pins and rewrites the block,
+  `/setup-katana-skills tracker` updates tracker settings alone, and `/setup-katana-skills language`
+  updates language settings alone.

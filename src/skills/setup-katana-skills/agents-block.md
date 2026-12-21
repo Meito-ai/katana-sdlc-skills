@@ -1,11 +1,12 @@
 # Template: the `## Katana skills` block
 
-Written by step 6 of [SKILL.md](SKILL.md). Keep the markers, the heading, the intro line, and only
-the subsections of chosen skills. Keep a chosen skill's subsection even when empty if skills record
-lines there.
+Written by step 6 of [SKILL.md](SKILL.md). Keep the markers, the heading, the intro line,
+`### Language` when configured, and only the subsections of chosen skills. Keep a chosen skill's
+subsection even when empty if skills record lines there.
 
-| Subsection | Kept when one of these is chosen |
+| Subsection | Kept when |
 |---|---|
+| `### Language` | a non-English language is configured ([language.md](language.md)) |
 | `### Worktrees` | `bare-clone-workflow` |
 | `### Branch shutdown` | `branch-shutdown` |
 | `### Issue tracker` | `issue-tracker` |
@@ -27,6 +28,25 @@ verification maps, ADRs, tests, or runbooks.
 
 Installed with apm from `Meito-ai/katana-sdlc-skills`; `/setup-katana-skills` adds or removes them
 and rewrites this block.
+
+### Language
+
+Use {{language}} for conversations, interviews, recommendations, and approval questions; accept
+answers and explicit approvals to numbered gates in {{language}} while keeping all approval
+restrictions (no ambiguous replies, blanket consent, or approval of superseded revisions). A
+personal conversational language override affects conversation only and does not change the
+repository's specification language.
+
+Write new ticket and epic titles, business descriptions, requirements, child tickets, and
+acceptance criteria in {{language}} (single language, no bilingual copies). Preserve the language of
+existing specifications when refining them, and reuse approved {{language}} titles and wording when
+resuming publication (material changes require renewed approval).
+
+Keep source code, technical identifiers, technical design, PR descriptions, skill names, commands,
+structural headings, requirement and AC IDs (`R1`, `AC1`), gate and revision IDs (`Q1`, `r1`),
+placeholders (`[add ...]`), workflow labels, and machine-readable markers unchanged. Use the repository glossary for business terminology
+while keeping technical identifiers in their original spelling. If this language setting is invalid
+or unavailable, fall back to English and report the invalid configuration.
 
 ### Worktrees
 

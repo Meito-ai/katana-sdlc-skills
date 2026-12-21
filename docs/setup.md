@@ -3,9 +3,9 @@
 For one existing repo, follow the [quick start](../README.md#quick-start).
 Use this guide for [tracker access](#tracker-access), [custom trackers](#custom-trackers),
 [board moves](#board-moves), [technical design timing](#when-to-settle-technical-design),
-[setup changes](#what-setup-can-change), [manual installation](#manual-installation),
-[factory repos](#factory-repos), [onboarding](#onboarding), [upgrades](#upgrades), and
-[troubleshooting](#troubleshooting).
+[language](#language), [setup changes](#what-setup-can-change),
+[manual installation](#manual-installation), [factory repos](#factory-repos),
+[onboarding](#onboarding), [upgrades](#upgrades), and [troubleshooting](#troubleshooting).
 
 ## Tracker access
 
@@ -88,9 +88,64 @@ coding with `tech-design`:
 An **epic** settles significant technical design before `/slice-spec <id>` creates child tickets.
 Missing UX design allows slicing, tagging only affected child tickets with `needs-ui-design`.
 
+## Language
+
+Unconfigured repositories default to **English** and need no migration. Teams that want to discuss
+requirements and publish business-facing specs in another language can configure any language the
+executing agent understands during `/setup-katana-skills`, or update it independently with
+`/setup-katana-skills language` (keep, change, or remove without touching installed skills,
+`apm.yml`, or tracker settings; cancelling writes nothing).
+
+You can also add `### Language` manually inside the managed `<!-- katana-skills:start -->` block in
+`AGENTS.md`. Example for Russian:
+
+```markdown
+### Language
+
+Use Russian for conversations, interviews, recommendations, and approval questions; accept
+answers and explicit approvals to numbered gates in Russian while keeping all approval
+restrictions (no ambiguous replies, blanket consent, or approval of superseded revisions). A
+personal conversational language override affects conversation only and does not change the
+repository's specification language.
+
+Write new ticket and epic titles, business descriptions, requirements, child tickets, and
+acceptance criteria in Russian (single language, no bilingual copies). Preserve the language of
+existing specifications when refining them, and reuse approved Russian titles and wording when
+resuming publication (material changes require renewed approval).
+
+Keep source code, technical identifiers, technical design, PR descriptions, skill names, commands,
+structural headings, requirement and AC IDs (`R1`, `AC1`), gate and revision IDs (`Q1`, `r1`),
+placeholders (`[add ...]`), workflow labels, and machine-readable markers unchanged. Use the repository glossary for business terminology
+while keeping technical identifiers in their original spelling. If this language setting is invalid
+or unavailable, fall back to English and report the invalid configuration.
+```
+
+Localized specs keep structural headings, markers, and code identifiers intact while writing
+business descriptions and criteria in the configured language:
+
+```markdown
+## What to build
+
+Покупатель должен получить электронный чек после оплаты заказа.
+
+## Acceptance criteria
+
+- [ ] AC1. После успешной оплаты `OrderService` должен вызвать `sendConfirmation()` в течение 30 секунд.
+```
+
+- **Personal override:** personal agent instructions can override conversational language without
+  changing the repository's specification language.
+- **Existing specs:** refining an existing ticket preserves its language, and changing or removing
+  the repository preference leaves existing backlog items untouched.
+- **Fallback:** if a language setting is invalid or unavailable to the executing agent, Katana
+  falls back to English and reports the invalid configuration.
+- **Scope:** source code, technical design, PR descriptions, and machine-readable workflow
+  conventions stay unchanged.
+
 ## What setup can change
 
-Run `/setup-katana-skills tracker` to adjust only tracker settings without reinstalling skills.
+Run `/setup-katana-skills tracker` to adjust only tracker settings or
+`/setup-katana-skills language` to adjust only the language preference without reinstalling skills.
 A full `/setup-katana-skills` run previews every change before writing:
 
 - **Skill selection and migrations.** Existing picks start selected. Setup adds required sibling
@@ -104,6 +159,9 @@ A full `/setup-katana-skills` run previews every change before writing:
   tests, runbooks, or custom hooks.
 - **Local tracker settings.** For public repos or unknown visibility, setup suggests placing tracker
   settings in a gitignored `CLAUDE.local.md` (or bare-clone container `CLAUDE.md`).
+- **Language preference.** Defaults to English (no subsection written). Selecting another language
+  writes `### Language` inside the managed block; `/setup-katana-skills language` keeps, changes, or
+  removes it without touching skills or other settings.
 - **PR summary hook.** On GitHub, picking `implement-issue` or `open-pr` brings `visual-pr` and
   offers an optional post-push refresh reminder hook in `.claude/settings.json`.
 - **Worktrees.** Selecting `bare-clone-workflow` in a plain clone offers an explicit opt-in
