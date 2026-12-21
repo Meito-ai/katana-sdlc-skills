@@ -167,7 +167,7 @@ export function renderRanking({ ranked, unscored, errors }) {
     out.push('', `Unscored (${unscored.length}): ${unscored.map((item) => item.id ?? item.title).join(', ')}`);
   }
   if (errors.length) {
-    out.push('', `Malformed blocks (${errors.length}):`);
+    out.push('', `Errors (${errors.length}):`);
     for (const error of errors) out.push(`- ${error.id ?? error.title}: ${error.message}`);
   }
   return out.join('\n');
