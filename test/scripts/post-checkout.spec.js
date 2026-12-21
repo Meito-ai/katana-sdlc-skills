@@ -29,6 +29,19 @@ for dir in .agents .claude; do
 done
 `, { mode: 0o755 });
 
+  const add = (...args) => spawnSync(process.execPath,
+    [resolve('scripts/add-worktree.js'), ...args], options);
+  // A plain clone shares no workspace file with its siblings.
+  git('clone', '-q', '.', 'plain');
+  const unrelated = join(root, 'other.code-workspace');
+  writeFileSync(unrelated, '{"folders":[]}');
+  options.cwd = join(root, 'plain');
+  const plain = add('fix-plain');
+  assert.equal(plain.status, 0, plain.stderr);
+  assert.equal(readFileSync(join(root, 'fix-plain/calls'), 'utf8'), 'install --frozen\n');
+  assert.equal(readFileSync(unrelated, 'utf8'), '{"folders":[]}');
+
+  options.cwd = root;
   const container = join(root, 'container');
   git('clone', '-q', '--bare', '.', join(container, '.bare'));
   writeFileSync(join(container, '.git'), 'gitdir: ./.bare\n');
@@ -38,8 +51,6 @@ done
   git('worktree', 'add', '-q', 'main', 'main');
   options.cwd = join(container, 'main');
   git('update-ref', 'refs/remotes/origin/main', 'main');
-  const add = (...args) => spawnSync(process.execPath,
-    [resolve('scripts/add-worktree.js'), ...args], options);
   const direct = add('fix-direct', '../../external tree', 'main');
   assert.equal(direct.status, 0, direct.stderr);
   assert.equal(readFileSync(join(root, 'external tree/calls'), 'utf8'), 'install --frozen\n');

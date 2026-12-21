@@ -49,6 +49,10 @@ For work spanning several repositories in a factory repo:
 
 ## Loading Katana skills in a Warp factory
 
+Use the checkouts and skills the factory provides. Workers can run in regular clones without
+creating worktrees, registering an editor workspace or enabling a Git hook. When the factory
+supplies Katana and its dependencies, skip local APM installation in the target repositories.
+
 In a Warp factory repository, load external skills with YAML skill reference files under `skills/`
 (factory-wide) or `agents/<agent-name>/skills/` (scoped to one agent). Each reference file pins a
 repository tag with `source:` and selects skills with `include:` / `exclude:`:

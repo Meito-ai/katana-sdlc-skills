@@ -2,6 +2,14 @@
 
 Operating contract for agents working in `katana-sdlc-skills`.
 
+## Choose the workflow
+
+- **Provisioned workers** (including Warp) use the assigned checkout, branch and supplied skills.
+  Skip local setup, workspace registration, hooks and branch creation. Follow the
+  [worker contract](docs/orchestration.md#bounded-worker-contract).
+- **Local contributors** follow the steps below. Check `git rev-parse --git-common-dir` to
+  distinguish a bare-clone container (`.bare`) from a regular clone (`.git`).
+
 ## Agent scope: stay in your worktree
 
 **An agent never switches the branch of the worktree it was started in.** One worktree = one branch, for
@@ -16,14 +24,13 @@ In particular, an agent working in `main`:
   directory over — it does not start working in it.
 - **Does not** check out, create, or switch to any other branch in the `main` directory.
 
-Asked to "create branch X": create, register, and bootstrap the worktree per
+Asked to "create branch X": create and bootstrap the local worktree per
 [New Branch Workflow](#new-branch-workflow), then report the path. Stay on `main`.
 
 ## Repository layout (bare-clone worktrees)
 
-This repo uses a bare-clone worktree layout. The parent directory holds the git metadata; every branch
-lives as a sibling worktree directory beside it. No worktree is "special" — `main` is simply the
-long-lived one.
+The container holds Git metadata in `.bare` and one sibling worktree per branch.
+`main` is the long-lived worktree.
 
 ```
 katana-sdlc-skills/                  ← parent directory (git root, .git → ./.bare)
@@ -50,45 +57,46 @@ the name creates nested directories instead of flat siblings.
 
 ## Existing Worktree Session Setup
 
-When starting work in an existing worktree, verify it is fully registered before making changes:
+When starting local work, check the current branch and installed skills. Only bare-clone
+containers use the shared VS Code workspace.
 
 1. **Check the branch/worktree name:**
    ```bash
    git branch --show-current
    ```
 
-2. **Verify VS Code workspace registration** — `../katana-sdlc-skills.code-workspace` must contain the
+2. **Bare clones only** — when present, `katana-sdlc-skills.code-workspace` in the container must contain the
    current branch:
    ```jsonc
    { "name": "branch-name", "path": "branch-name" }
    ```
 
-If workspace registration is missing, fix it before continuing. For worktrees outside the container,
-use the path relative to the workspace file. If either installed copy of `implement-issue` is
-missing, run `apm install --frozen` here before using skills.
+   Add missing entries using the path relative to the workspace file.
+
+3. **Both local layouts** — if either installed copy of `implement-issue` is missing, run
+   `apm install --frozen` here before using skills.
 
 ## New Branch Workflow
 
 A new branch is created **only** by adding a worktree — never with `git checkout -b` / `git switch -c`
-in the current directory. The procedure, including the mandatory workspace registration, is the
-**`bare-clone-workflow`** skill (`.claude/skills/bare-clone-workflow/`) — this repo installs its own
-copy, so follow it here rather than improvising.
+in the current directory. In bare clones, follow `bare-clone-workflow` for the container and
+workspace conventions. Regular clones need no conversion or workspace registration.
 
 ### Create and install
 
-For a new branch from trusted main, run this repo's `bare-clone-workflow` shortcut from a
-worktree root. Replace `fix-example` with the branch name.
+From a trusted local Katana checkout, replace `fix-example` with the new branch name.
 
 ```bash
 git fetch origin && node scripts/add-worktree.js fix-example
 ```
 
-The command adds a sibling worktree from `origin/main`, registers it in the workspace and runs
-`apm install --frozen` unless the optional hook already installed both targets. Pass a directory
+The command creates a worktree from `origin/main` beside the main checkout. In a bare clone
+it also registers the worktree in the container's workspace when present. In either layout it
+runs `apm install --frozen` unless the optional hook already installed both targets. Pass a directory
 as the second argument for a different location and an optional start point as the third.
 For an untrusted revision, use `git worktree add --no-checkout` and review it before installing.
 
-If another tool created the worktree, check workspace registration and run `apm install --frozen`
+If another tool created a local worktree, check registration where applicable and run `apm install --frozen`
 there if either copy below is missing. If setup failed after Git created the directory, finish
 setup there without recreating the branch.
 
