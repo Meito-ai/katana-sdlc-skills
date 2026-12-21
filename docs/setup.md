@@ -96,10 +96,11 @@ executing agent understands during `/setup-katana-skills`, or update it independ
 `/setup-katana-skills language` (keep, change, or remove without touching installed skills,
 `apm.yml`, or tracker settings; cancelling writes nothing).
 
-The managed `## Katana skills` intro keeps the English default, malformed/unavailable fallback, and
-interrupted-publication wording preservation active even when `### Language` is absent or removed.
-You can also add `### Language` manually inside the managed `<!-- katana-skills:start -->` block in
-`AGENTS.md` (see the language-agnostic template in
+The managed `## Katana skills` intro keeps the English default, empty/malformed/unavailable
+warning and fallback, existing-spec language preservation, and interrupted-publication wording
+preservation active even when `### Language` is absent or removed. You can also add `### Language`
+manually inside the managed `<!-- katana-skills:start -->` block in `AGENTS.md` (see the
+language-agnostic template in
 [`agents-block.md`](../src/skills/setup-katana-skills/agents-block.md)). Example for Russian:
 
 ```markdown
@@ -112,8 +113,7 @@ revisions). A personal conversational override applies to conversation only, kee
 repository's specification language unchanged.
 
 Write new ticket and epic titles, business descriptions, requirements, child tickets, and
-acceptance criteria in Russian alone. Preserve existing specifications' language on
-refinement.
+acceptance criteria (including EARS phrasing) in Russian alone.
 
 Keep source code, technical identifiers, technical design, PR descriptions, skill names, commands,
 structural headings, IDs (`R1`, `AC1`, `Q1`, `r1`), placeholders (`[add ...]`), workflow labels,

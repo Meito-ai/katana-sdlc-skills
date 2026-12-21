@@ -28,11 +28,12 @@ verification maps, ADRs, tests, or runbooks.
 
 Installed with apm from `Meito-ai/katana-sdlc-skills`; `/setup-katana-skills` adds or removes them
 and rewrites this block. Default language is English when `### Language` is absent; if
-`### Language` is present but malformed or unavailable, report the invalid configuration and fall
-back to English. When resuming interrupted publication, reuse the originally approved titles and
-wording to reconcile existing tickets without duplication even if the language preference changed or
-was removed (pause for confirmation if they cannot be recovered; material edits require renewed
-approval).
+`### Language` is present but empty, malformed, or unavailable, explicitly warn the user about the
+invalid language configuration before falling back to English. Preserve existing specifications'
+language on refinement. When resuming interrupted publication, reuse the originally approved titles
+and wording to reconcile existing tickets without duplication even if the language preference
+changed or was removed (pause for confirmation if they cannot be recovered; material edits require
+renewed approval).
 
 ### Language
 
@@ -43,8 +44,7 @@ revisions). A personal conversational override applies to conversation only, kee
 repository's specification language unchanged.
 
 Write new ticket and epic titles, business descriptions, requirements, child tickets, and
-acceptance criteria in {{language}} alone. Preserve existing specifications' language on
-refinement.
+acceptance criteria (including EARS phrasing) in {{language}} alone.
 
 Keep source code, technical identifiers, technical design, PR descriptions, skill names, commands,
 structural headings, IDs (`R1`, `AC1`, `Q1`, `r1`), placeholders (`[add ...]`), workflow labels,

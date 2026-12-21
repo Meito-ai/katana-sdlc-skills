@@ -38,8 +38,9 @@ tracker settings, hooks, and every other subsection of `## Katana skills`.
    - **Remove** (when a `### Language` subsection exists): remove `### Language` so the repository
      defaults to English.
 3. **Preview and apply**: show the affected file(s) and the exact current vs new `### Language`
-   subsection (from [agents-block.md](agents-block.md)), and ask explicit approval before writing.
-   On approval, update only `### Language` inside the managed markers — leaving `apm.yml`,
-   `apm.lock.yaml`, installed skills, unrelated subsections, and all prose outside the markers
-   untouched — and leave changes uncommitted. On cancellation, write nothing and preserve the
-   previous configuration.
+   subsection (from [agents-block.md](agents-block.md)), plus the managed block intro if missing or
+   outdated (or the minimal managed block when creating one), and ask explicit approval before
+   writing. On approval, write or refresh only the managed intro (when missing or outdated) and
+   `### Language` inside the managed markers — leaving `apm.yml`, `apm.lock.yaml`, installed skills,
+   unrelated subsections, and all prose outside the markers untouched — and leave changes
+   uncommitted. On cancellation, write nothing and preserve the previous configuration.
