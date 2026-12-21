@@ -16,7 +16,8 @@ In particular, an agent working in `main`:
   directory over — it does not start working in it.
 - **Does not** check out, create, or switch to any other branch in the `main` directory.
 
-Asked to "create branch X": create the worktree + workspace entry, then report the path. Stay on `main`.
+Asked to "create branch X": create, register, and bootstrap the worktree per
+[New Branch Workflow](#new-branch-workflow), then report the path. Stay on `main`.
 
 ## Repository layout (bare-clone worktrees)
 
@@ -70,6 +71,21 @@ A new branch is created **only** by adding a worktree — never with `git checko
 in the current directory. The procedure, including the mandatory workspace registration, is the
 **`bare-clone-workflow`** skill (`.claude/skills/bare-clone-workflow/`) — this repo installs its own
 copy, so follow it here rather than improvising.
+
+After workspace registration, run these commands from the **new worktree root** before handoff.
+Git ignores the installed skills, so each worktree needs its own copies for Codex, Antigravity
+(`agy`), and Claude Code.
+
+```bash
+npm ci &&
+  apm install --frozen &&
+  test -f .agents/skills/implement-issue/SKILL.md &&
+  test -f .claude/skills/implement-issue/SKILL.md &&
+  npm test
+```
+
+Report the worktree as ready only when all steps pass. If setup fails, report the path and the
+failed step. Setup ends at handoff. Leave implementation to the session in the new worktree.
 
 ## Branch Shutdown
 
