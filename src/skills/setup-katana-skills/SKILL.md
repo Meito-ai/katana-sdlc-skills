@@ -32,7 +32,7 @@ branch file below whenever its condition holds:
 | [migrations.md](migrations.md) | `apm.yml` pins a moved, consolidated, or retired path, or a local skill collides |
 | [factory-repo.md](factory-repo.md) | `AGENTS.md` has a `<!-- factory-repo:start -->` block |
 | [reconfigure.md](reconfigure.md) | invoked as `/setup-katana-skills tracker`, or tracker Keep is declined in step 2 |
-| [language.md](language.md) | configuring language, when `### Language` exists, or invoked as `/setup-katana-skills language` |
+| [language.md](language.md) | invoked as `/setup-katana-skills language`, or settling language in step 2 |
 
 Explore, present, confirm, then write. Leave changes uncommitted.
 

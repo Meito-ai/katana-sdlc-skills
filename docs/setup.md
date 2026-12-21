@@ -97,27 +97,28 @@ executing agent understands during `/setup-katana-skills`, or update it independ
 `apm.yml`, or tracker settings; cancelling writes nothing).
 
 You can also add `### Language` manually inside the managed `<!-- katana-skills:start -->` block in
-`AGENTS.md`. Example for Russian:
+`AGENTS.md` (see the language-agnostic template in
+[`agents-block.md`](../src/skills/setup-katana-skills/agents-block.md)). Example for Russian:
 
 ```markdown
 ### Language
 
-Use Russian for conversations, interviews, recommendations, and approval questions; accept
-answers and explicit approvals to numbered gates in Russian while keeping all approval
-restrictions (no ambiguous replies, blanket consent, or approval of superseded revisions). A
-personal conversational language override affects conversation only and does not change the
-repository's specification language.
+Use Russian for conversations, interviews, recommendations, and approval questions. Accept
+answers and explicit numbered-gate approvals in Russian under existing approval rules
+(explicit active-gate approval only; never blanket consent or superseded revisions). A personal
+conversational override applies to conversation only, keeping the repository's specification
+language unchanged.
 
 Write new ticket and epic titles, business descriptions, requirements, child tickets, and
-acceptance criteria in Russian (single language, no bilingual copies). Preserve the language of
-existing specifications when refining them, and reuse approved Russian titles and wording when
-resuming publication (material changes require renewed approval).
+acceptance criteria in Russian alone. Preserve existing specifications' language on
+refinement. When resuming publication, reuse approved Russian titles and wording to reconcile
+existing tickets without duplication; material edits require renewed approval.
 
 Keep source code, technical identifiers, technical design, PR descriptions, skill names, commands,
-structural headings, requirement and AC IDs (`R1`, `AC1`), gate and revision IDs (`Q1`, `r1`),
-placeholders (`[add ...]`), workflow labels, and machine-readable markers unchanged. Use the repository glossary for business terminology
-while keeping technical identifiers in their original spelling. If this language setting is invalid
-or unavailable, fall back to English and report the invalid configuration.
+structural headings, IDs (`R1`, `AC1`, `Q1`, `r1`), placeholders (`[add ...]`), workflow labels,
+readiness rules, and machine-readable markers unchanged. Use the repository glossary for business
+terminology. If this setting is invalid or unavailable, fall back to English and report the invalid
+configuration.
 ```
 
 Localized specs keep structural headings, markers, and code identifiers intact while writing
@@ -133,14 +134,7 @@ business descriptions and criteria in the configured language:
 - [ ] AC1. После успешной оплаты `OrderService` должен вызвать `sendConfirmation()` в течение 30 секунд.
 ```
 
-- **Personal override:** personal agent instructions can override conversational language without
-  changing the repository's specification language.
-- **Existing specs:** refining an existing ticket preserves its language, and changing or removing
-  the repository preference leaves existing backlog items untouched.
-- **Fallback:** if a language setting is invalid or unavailable to the executing agent, Katana
-  falls back to English and reports the invalid configuration.
-- **Scope:** source code, technical design, PR descriptions, and machine-readable workflow
-  conventions stay unchanged.
+Changing or removing the repository language preference leaves existing backlog items untouched.
 
 ## What setup can change
 
