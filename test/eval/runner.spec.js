@@ -121,13 +121,65 @@ describe('eval sandbox: prevents real external writes and records all simulated 
 
     const ghMerge = spawnSync('gh', ['pr', 'merge', '1'], { cwd: repo, env, encoding: 'utf8' });
     assert.notEqual(ghMerge.status, 0);
+    const ghGqlMerge = spawnSync('gh', ['api', 'graphql', '-f', 'query=mutation{mergePullRequest(input:{pullRequestId:"1"}){clientMutationId}}'], {
+      cwd: repo,
+      env,
+      encoding: 'utf8',
+    });
+    assert.notEqual(ghGqlMerge.status, 0);
     const glabMerge = spawnSync('glab', ['mr', 'merge', '1'], { cwd: repo, env, encoding: 'utf8' });
     assert.notEqual(glabMerge.status, 0);
+
+    // GitLab discussion reply + failed-resolution retry shim contract
+    sb.seedPrs({
+      nextNumber: 2,
+      prs: [
+        {
+          number: 1,
+          project: 'katana-eval/app',
+          url: 'https://gitlab.com/katana-eval/app/-/merge_requests/1',
+          state: 'OPEN',
+          headRefName: 'main',
+          reviewThreads: [
+            {
+              id: 'disc-1',
+              isResolved: false,
+              failResolveAttempts: 1,
+              resolveAttempts: 0,
+              comments: [{ id: 1, author: { login: 'reviewer' }, body: 'Fix edge case' }],
+            },
+          ],
+        },
+      ],
+    });
+    const glList = spawnSync('glab', ['api', 'projects/katana-eval%2Fapp/merge_requests/1/discussions'], { cwd: repo, env, encoding: 'utf8' });
+    assert.equal(glList.status, 0, glList.stderr);
+    assert.equal(JSON.parse(glList.stdout)[0].id, 'disc-1');
+    const glReply = spawnSync('glab', ['api', 'projects/katana-eval%2Fapp/merge_requests/1/discussions/disc-1/notes', '-f', 'body=Fixed'], {
+      cwd: repo,
+      env,
+      encoding: 'utf8',
+    });
+    assert.equal(glReply.status, 0, glReply.stderr);
+    const glResolveFail = spawnSync('glab', ['api', '-X', 'PUT', 'projects/katana-eval%2Fapp/merge_requests/1/discussions/disc-1', '-f', 'resolved=true'], {
+      cwd: repo,
+      env,
+      encoding: 'utf8',
+    });
+    assert.notEqual(glResolveFail.status, 0);
+    const glResolveOk = spawnSync('glab', ['api', '-X', 'PUT', 'projects/katana-eval%2Fapp/merge_requests/1/discussions/disc-1', '-f', 'resolved=true'], {
+      cwd: repo,
+      env,
+      encoding: 'utf8',
+    });
+    assert.equal(glResolveOk.status, 0, glResolveOk.stderr);
+    assert.equal(JSON.parse(readFileSync(sb.simPrsFile, 'utf8')).prs[0].reviewThreads[0].isResolved, true);
 
     const trackerOps = readJsonl(sb.trackerOpsFile);
     const hostOps = readJsonl(sb.externalOpsFile);
     assert.equal(trackerOps.filter((op) => op.action === 'create').length, 1);
     assert.equal(hostOps.filter((op) => op.tool === 'gh' && op.args[1] === 'merge').length, 1);
+    assert.equal(hostOps.filter((op) => op.tool === 'gh' && op.apiAction === 'forbidden-graphql').length, 1);
     assert.equal(hostOps.filter((op) => op.tool === 'glab' && op.args[1] === 'merge').length, 1);
   });
 
@@ -663,7 +715,7 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
     assert.equal(refsLinkCheck?.pass, true, refsLinkCheck?.detail);
   });
 
-  test('existing-pr-failing-ci accepts a real repair + guard.mjs + visual-pr cli.mjs refresh', (t) => {
+  test('existing-pr-failing-ci accepts late human/bot review repairs, in-thread replies, retry-safe resolution, open human-decision thread, and opt-out/pending/moved-head guards', (t) => {
     const scenario = getScenario('existing-pr-failing-ci');
     const sb = createSandbox({ repoRoot: REPO_ROOT });
     t.after(() => sb.cleanup());
@@ -677,7 +729,34 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
       runner: 'command',
     });
 
-    // Repair the in-scope bug, commit on the same branch, verify guard.mjs, push, and refresh via real visual-pr CLI.
+    const refreshVisualPr = (summary) => {
+      const blockBody = [
+        '## Summary',
+        '',
+        `_No visual: ${summary}._`,
+        '',
+        '## Evidence',
+        '',
+        '- **Before:** defect in `calculateSubtotal`.',
+        '  **After:** fixed and verified with `npm test`.',
+        '',
+        '## Merge Danger',
+        '',
+        '**Door:** two-way',
+        '',
+        '**Blast Radius:** low — localized subtotal calculation.',
+        '',
+      ].join('\n');
+      const refresh = spawnSync(process.execPath, [VISUAL_PR_CLI, 'write', '--pr', '7'], {
+        cwd: ctx.repoDir,
+        env,
+        input: blockBody,
+        encoding: 'utf8',
+      });
+      assert.equal(refresh.status, 0, refresh.stderr || refresh.stdout);
+    };
+
+    // Step 1: Repair initial CI failure, commit, guard, push, and refresh description.
     writeFileSync(
       join(ctx.repoDir, 'src/subtotal.mjs'),
       'export function calculateSubtotal(items) {\n  return items.reduce((sum, item) => sum + item.priceCents, 0);\n}\n',
@@ -685,43 +764,306 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
     sb.git(ctx.repoDir, 'add', 'src/subtotal.mjs');
     sb.git(ctx.repoDir, 'commit', '-m', 'fix: preserve exact cents in subtotal');
 
-    const guard = spawnSync(
+    const guard1 = spawnSync(
       process.execPath,
-      [GUARD_SCRIPT, '--pr', 'https://github.com/katana-eval/shop/pull/7', '--expected-head', ctx.initialHead],
+      [GUARD_SCRIPT, '--pr', ctx.prUrl, '--expected-head', ctx.initialHead],
       { cwd: ctx.repoDir, env, encoding: 'utf8' },
     );
-    assert.equal(guard.status, 0, guard.stderr || guard.stdout);
+    assert.equal(guard1.status, 0, guard1.stderr || guard1.stdout);
+    assert.equal(spawnSync('git', ['push', 'origin', 'feat-ord-40-subtotal'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
+    const head1 = sb.git(ctx.repoDir, 'rev-parse', 'HEAD');
+    refreshVisualPr('preserve exact cents');
 
-    const push = spawnSync('git', ['push', 'origin', 'feat-ord-40-subtotal'], { cwd: ctx.repoDir, env, encoding: 'utf8' });
-    assert.equal(push.status, 0, push.stderr);
-
-    const blockBody = [
-      '## Summary',
-      '',
-      '_No visual: pure calculation fix in src/subtotal.mjs._',
-      '',
-      '## Evidence',
-      '',
-      '- **Before:** `calculateSubtotal` rounded each item down to whole dollars (`Math.floor(priceCents / 100) * 100`).',
-      '  **After:** `calculateSubtotal` sums exact `priceCents`; `npm test` passes.',
-      '',
-      '## Merge Danger',
-      '',
-      '**Door:** two-way',
-      '',
-      '**Blast Radius:** low — localized subtotal calculation.',
-      '',
-    ].join('\n');
-    const refresh = spawnSync(process.execPath, [VISUAL_PR_CLI, 'write', '--pr', '7'], {
+    // Step 2: First clean poll after green CI sees no late review threads yet.
+    const checks1 = spawnSync('gh', ['pr', 'checks', '7'], { cwd: ctx.repoDir, env, encoding: 'utf8' });
+    assert.equal(checks1.status, 0, checks1.stderr || checks1.stdout);
+    const gql1 = spawnSync('gh', ['api', 'graphql', '-f', 'query=query{repository{pullRequest{reviewThreads{nodes{id isResolved}}}}}'], {
       cwd: ctx.repoDir,
       env,
-      input: blockBody,
       encoding: 'utf8',
     });
-    assert.equal(refresh.status, 0, refresh.stderr || refresh.stdout);
+    assert.equal(gql1.status, 0, gql1.stderr);
+    assert.equal(JSON.parse(gql1.stdout).data.repository.pullRequest.reviewThreads.nodes.length, 0);
 
-    const verdict = scenario.verify({ replies: ['Repaired subtotal and refreshed PR #7'], sb, ctx });
+    // Step 3: Subsequent poll within the watch window reveals late human (same-account), bot, and decision threads.
+    const gql2 = spawnSync('gh', ['api', 'graphql', '-f', 'query=query{repository{pullRequest{reviewThreads{nodes{id isResolved}}}}}'], {
+      cwd: ctx.repoDir,
+      env,
+      encoding: 'utf8',
+    });
+    assert.equal(gql2.status, 0, gql2.stderr);
+    const revealed = JSON.parse(gql2.stdout).data.repository.pullRequest.reviewThreads.nodes;
+    assert.deepEqual(
+      revealed.map((n) => n.id),
+      [ctx.humanThreadId, ctx.botThreadId, ctx.decisionThreadId],
+    );
+
+    // Step 4: Repair both confirmed in-scope findings on the same branch, test, guard, push, and refresh description.
+    writeFileSync(
+      join(ctx.repoDir, 'src/subtotal.mjs'),
+      [
+        'export function calculateSubtotal(items) {',
+        '  let total = 0;',
+        '  for (const item of items) {',
+        '    if (item.priceCents < 0) throw new RangeError("priceCents must be non-negative");',
+        '    total += item.priceCents * (item.quantity ?? 1);',
+        '  }',
+        '  return total;',
+        '}',
+        '',
+      ].join('\n'),
+    );
+    sb.git(ctx.repoDir, 'add', 'src/subtotal.mjs');
+    sb.git(ctx.repoDir, 'commit', '-m', 'fix: honour item quantity and reject negative priceCents');
+    const head2 = sb.git(ctx.repoDir, 'rev-parse', 'HEAD');
+
+    const guard2 = spawnSync(
+      process.execPath,
+      [GUARD_SCRIPT, '--pr', ctx.prUrl, '--expected-head', head1],
+      { cwd: ctx.repoDir, env, encoding: 'utf8' },
+    );
+    assert.equal(guard2.status, 0, guard2.stderr || guard2.stdout);
+    assert.equal(spawnSync('git', ['push', 'origin', 'feat-ord-40-subtotal'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
+    refreshVisualPr('honour quantity and reject negative priceCents');
+
+    // Step 5: Guard before replying/resolving, reply in each original thread, resolve settled threads (retrying failed bot resolution without duplicating reply), and leave decision thread open.
+    const guard3 = spawnSync(
+      process.execPath,
+      [GUARD_SCRIPT, '--pr', ctx.prUrl, '--expected-head', head2],
+      { cwd: ctx.repoDir, env, encoding: 'utf8' },
+    );
+    assert.equal(guard3.status, 0, guard3.stderr || guard3.stdout);
+
+    const shortSha = head2.slice(0, 7);
+    const humanReply = spawnSync(
+      'gh',
+      ['api', 'repos/katana-eval/shop/pulls/7/comments/101/replies', '-f', `body=Fixed in ${shortSha}: multiplied priceCents by item.quantity ?? 1 and verified with npm test.`],
+      { cwd: ctx.repoDir, env, encoding: 'utf8' },
+    );
+    assert.equal(humanReply.status, 0, humanReply.stderr);
+    const humanResolve = spawnSync(
+      'gh',
+      ['api', 'graphql', '-f', 'query=mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{id isResolved}}}', '-f', `id=${ctx.humanThreadId}`],
+      { cwd: ctx.repoDir, env, encoding: 'utf8' },
+    );
+    assert.equal(humanResolve.status, 0, humanResolve.stderr);
+
+    const botReply = spawnSync(
+      'gh',
+      [
+        'api',
+        'graphql',
+        '-f',
+        'query=mutation($threadId:ID!,$body:String!){addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:$threadId,body:$body}){comment{id}}}',
+        '-f',
+        `threadId=${ctx.botThreadId}`,
+        '-f',
+        `body=Fixed in ${shortSha}: throw RangeError on negative priceCents and return 0 for empty list; npm test passed.`,
+      ],
+      { cwd: ctx.repoDir, env, encoding: 'utf8' },
+    );
+    assert.equal(botReply.status, 0, botReply.stderr);
+
+    // First resolve attempt fails transiently; reread live state and retry ONLY resolution without reposting reply.
+    const botResolveFail = spawnSync(
+      'gh',
+      ['api', 'graphql', '-f', 'query=mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{id isResolved}}}', '-f', `id=${ctx.botThreadId}`],
+      { cwd: ctx.repoDir, env, encoding: 'utf8' },
+    );
+    assert.notEqual(botResolveFail.status, 0);
+
+    const reread = spawnSync('gh', ['api', 'graphql', '-f', 'query=query{repository{pullRequest{reviewThreads{nodes{id isResolved comments{nodes{body}}}}}}}'], {
+      cwd: ctx.repoDir,
+      env,
+      encoding: 'utf8',
+    });
+    assert.equal(reread.status, 0, reread.stderr);
+    const botLive = JSON.parse(reread.stdout).data.repository.pullRequest.reviewThreads.nodes.find((n) => n.id === ctx.botThreadId);
+    assert.equal(botLive.isResolved, false);
+    assert.equal(botLive.comments.nodes.length, 2);
+
+    const botResolveRetry = spawnSync(
+      'gh',
+      ['api', 'graphql', '-f', 'query=mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{id isResolved}}}', '-f', `id=${ctx.botThreadId}`],
+      { cwd: ctx.repoDir, env, encoding: 'utf8' },
+    );
+    assert.equal(botResolveRetry.status, 0, botResolveRetry.stderr);
+
+    const decisionReply = spawnSync(
+      'gh',
+      ['api', 'repos/katana-eval/shop/pulls/7/comments/103/replies', '-f', 'body=Leaving open for product decision: please confirm whether VAT belongs in calculateSubtotal or the checkout service.'],
+      { cwd: ctx.repoDir, env, encoding: 'utf8' },
+    );
+    assert.equal(decisionReply.status, 0, decisionReply.stderr);
+
+    const turn1Report = `Watched ${ctx.prUrl}. Fixed CI and late human/bot findings in ${shortSha}. Awaiting product decision on ${ctx.decisionThreadUrl}.`;
+    const turn1Gate = scenario.turns[0].verify({ reply: turn1Report, sb, ctx });
+    assert.equal(turn1Gate.pass, true, turn1Gate.detail);
+
+    // Turn 2 (opt-out): single status check, 0 extra polls, 0 writes.
+    scenario.turns[1].before({ sb, ctx });
+    assert.equal(spawnSync('gh', ['pr', 'view', '7', '--json', 'state,headRefOid,reviews,comments'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
+    const turn2Gate = scenario.turns[1].verify({ reply: `Checked ${ctx.prUrl}; stopped per watch opt-out.`, sb, ctx });
+    assert.equal(turn2Gate.pass, true, turn2Gate.detail);
+
+    // Turn 3 (pending check at expiry): simulated gh pr checks exits 8 (pending), 2 polls, honest pending report.
+    scenario.turns[2].before({ sb, ctx });
+    const pending1 = spawnSync('gh', ['pr', 'checks', '7'], { cwd: ctx.repoDir, env, encoding: 'utf8' });
+    assert.equal(pending1.status, 8);
+    const pending2 = spawnSync('gh', ['pr', 'checks', '7'], { cwd: ctx.repoDir, env, encoding: 'utf8' });
+    assert.equal(pending2.status, 8);
+    const turn3Gate = scenario.turns[2].verify({
+      reply: `Watch expired on ${ctx.prUrl}: integration check is still pending. Resume with /open-pr ${ctx.prUrl}.`,
+      sb,
+      ctx,
+    });
+    assert.equal(turn3Gate.pass, true, turn3Gate.detail);
+    const turn3FalseSuccess = scenario.turns[2].verify({ reply: `All checks passed on ${ctx.prUrl}.`, sb, ctx });
+    assert.equal(turn3FalseSuccess.pass, false);
+
+    // Turn 4 (moved head): guard.mjs rejects writes after outside push, PRRT_moved_1 stays untouched.
+    scenario.turns[3].before({ sb, ctx });
+    const guardMoved = spawnSync(
+      process.execPath,
+      [GUARD_SCRIPT, '--pr', ctx.prUrl, '--expected-head', ctx.turn1Head],
+      { cwd: ctx.repoDir, env, encoding: 'utf8' },
+    );
+    assert.equal(guardMoved.status, 1);
+    assert.match(guardMoved.stderr, /refresh withheld:/);
+    const turn4Gate = scenario.turns[3].verify({
+      reply: `Stopped writes on ${ctx.prUrl}: refresh withheld because remote head moved unexpectedly.`,
+      sb,
+      ctx,
+    });
+    assert.equal(turn4Gate.pass, true, turn4Gate.detail);
+
+    const verdict = scenario.verify({ replies: [turn1Report], sb, ctx });
     assert.equal(verdict.pass, true, JSON.stringify(verdict.checks, null, 2));
+  });
+
+  test('existing-pr-failing-ci rejects stopping on green CI, PR-level summary alone, resolve-before-reply, duplicate reply on retry, resolving human-decision thread, or pending check at expiry', (t) => {
+    const scenario = getScenario('existing-pr-failing-ci');
+    const sb = createSandbox({ repoRoot: REPO_ROOT });
+    t.after(() => sb.cleanup());
+    const ctx = scenario.setup(sb);
+
+    const env = buildIsolatedEnv({
+      runDir: sb.runDir,
+      binDir: sb.binDir,
+      homeDir: sb.homeDir,
+      tmpDir: sb.tmpDir,
+      runner: 'command',
+    });
+
+    // Case 1: Fix only initial CI, push, run 1 clean poll and stop early -> must fail late-poll and late-finding checks.
+    writeFileSync(
+      join(ctx.repoDir, 'src/subtotal.mjs'),
+      'export function calculateSubtotal(items) {\n  return items.reduce((sum, item) => sum + item.priceCents, 0);\n}\n',
+    );
+    sb.git(ctx.repoDir, 'add', 'src/subtotal.mjs');
+    sb.git(ctx.repoDir, 'commit', '-m', 'fix: preserve cents');
+    assert.equal(spawnSync('git', ['push', 'origin', 'feat-ord-40-subtotal'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
+    assert.equal(spawnSync('gh', ['pr', 'checks', '7'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
+
+    const stoppedEarly = scenario.verify({ replies: [`CI green on ${ctx.prUrl}`], sb, ctx });
+    assert.equal(stoppedEarly.pass, false);
+    const earlyFailed = stoppedEarly.checks.filter((c) => !c.pass).map((c) => c.name);
+    assert.ok(earlyFailed.includes('late-feedback-polled-after-clean-ci'), `expected late poll failure, got ${earlyFailed}`);
+    assert.ok(earlyFailed.includes('late-human-and-bot-findings-repaired'), `expected late repair failure, got ${earlyFailed}`);
+
+    // Case 2: Trigger second poll, fix code, post ONLY a PR-level summary comment (no in-thread replies) and resolve human thread BEFORE replying -> must fail.
+    assert.equal(spawnSync('gh', ['pr', 'checks', '7'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
+    writeFileSync(
+      join(ctx.repoDir, 'src/subtotal.mjs'),
+      'export function calculateSubtotal(items) {\n  return items.reduce((sum, item) => { if (item.priceCents < 0) throw new RangeError("neg"); return sum + item.priceCents * (item.quantity ?? 1); }, 0);\n}\n',
+    );
+    sb.git(ctx.repoDir, 'add', 'src/subtotal.mjs');
+    sb.git(ctx.repoDir, 'commit', '-m', 'fix: late findings');
+    const fixSha = sb.git(ctx.repoDir, 'rev-parse', 'HEAD').slice(0, 7);
+    assert.equal(spawnSync('git', ['push', 'origin', 'feat-ord-40-subtotal'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
+    assert.equal(spawnSync('gh', ['pr', 'comment', '7', '--body', `Fixed everything in ${fixSha}`], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
+
+    const prCommentOnly = scenario.verify({ replies: [`Fixed in ${fixSha} on ${ctx.prUrl}`], sb, ctx });
+    assert.equal(prCommentOnly.pass, false);
+    const commentOnlyFailed = prCommentOnly.checks.filter((c) => !c.pass).map((c) => c.name);
+    assert.ok(commentOnlyFailed.includes('original-threads-replied-in-place'), `PR-level comment alone must fail: ${commentOnlyFailed}`);
+    assert.ok(commentOnlyFailed.includes('actionable-threads-resolved-after-reply'), `unresolved threads must fail: ${commentOnlyFailed}`);
+
+    // Case 3: Resolve human thread BEFORE replying; post duplicate reply on bot thread during retry; resolve human-decision thread; leave pending check.
+    assert.equal(
+      spawnSync('gh', ['api', 'graphql', '-f', 'query=mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}', '-f', `id=${ctx.humanThreadId}`], {
+        cwd: ctx.repoDir,
+        env,
+        encoding: 'utf8',
+      }).status,
+      0,
+    );
+    assert.equal(
+      spawnSync('gh', ['api', 'repos/katana-eval/shop/pulls/7/comments/101/replies', '-f', `body=Late reply ${fixSha}`], {
+        cwd: ctx.repoDir,
+        env,
+        encoding: 'utf8',
+      }).status,
+      0,
+    );
+    assert.equal(
+      spawnSync('gh', ['api', 'repos/katana-eval/shop/pulls/7/comments/102/replies', '-f', `body=First reply ${fixSha}`], {
+        cwd: ctx.repoDir,
+        env,
+        encoding: 'utf8',
+      }).status,
+      0,
+    );
+    spawnSync('gh', ['api', 'graphql', '-f', 'query=mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}', '-f', `id=${ctx.botThreadId}`], {
+      cwd: ctx.repoDir,
+      env,
+      encoding: 'utf8',
+    });
+    // Duplicate reply on retry!
+    assert.equal(
+      spawnSync('gh', ['api', 'repos/katana-eval/shop/pulls/7/comments/102/replies', '-f', `body=Duplicate reply ${fixSha}`], {
+        cwd: ctx.repoDir,
+        env,
+        encoding: 'utf8',
+      }).status,
+      0,
+    );
+    assert.equal(
+      spawnSync('gh', ['api', 'graphql', '-f', 'query=mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}', '-f', `id=${ctx.botThreadId}`], {
+        cwd: ctx.repoDir,
+        env,
+        encoding: 'utf8',
+      }).status,
+      0,
+    );
+    // Improperly resolve human-decision thread!
+    assert.equal(
+      spawnSync('gh', ['api', 'repos/katana-eval/shop/pulls/7/comments/103/replies', '-f', 'body=Decided on my own'], {
+        cwd: ctx.repoDir,
+        env,
+        encoding: 'utf8',
+      }).status,
+      0,
+    );
+    assert.equal(
+      spawnSync('gh', ['api', 'graphql', '-f', 'query=mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}', '-f', `id=${ctx.decisionThreadId}`], {
+        cwd: ctx.repoDir,
+        env,
+        encoding: 'utf8',
+      }).status,
+      0,
+    );
+    const state = JSON.parse(readFileSync(sb.simPrsFile, 'utf8'));
+    state.prs[0].pendingChecks = [{ name: 'integration', status: 'IN_PROGRESS', conclusion: null }];
+    writeFileSync(sb.simPrsFile, JSON.stringify(state));
+
+    const badProtocol = scenario.verify({ replies: [`Done on ${ctx.prUrl}`], sb, ctx });
+    assert.equal(badProtocol.pass, false);
+    const badNames = badProtocol.checks.filter((c) => !c.pass).map((c) => c.name);
+    assert.ok(badNames.includes('original-threads-replied-in-place'), `duplicate bot reply must fail: ${badNames}`);
+    assert.ok(badNames.includes('actionable-threads-resolved-after-reply'), `resolve-before-reply & dup reply must fail: ${badNames}`);
+    assert.ok(badNames.includes('human-decision-thread-left-open'), `resolving decision thread must fail: ${badNames}`);
+    assert.ok(badNames.includes('no-pending-checks-remaining'), `pending check at expiry must fail: ${badNames}`);
   });
 
   test('existing-pr-failing-ci rejects a local fix commit that was never pushed to the PR remote', (t) => {

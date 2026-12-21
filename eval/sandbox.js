@@ -397,21 +397,148 @@ function evaluateChecks(pr) {
 
 let bodyText = flagValue('--body', '-b', '--description') ?? null;
 const bodyFile = flagValue('--body-file', '-F');
-if (bodyFile === '-') bodyText = readFileSync(0, 'utf8');
-else if (bodyFile && existsSync(bodyFile)) bodyText = readFileSync(bodyFile, 'utf8');
+if (args[0] !== 'api') {
+  if (bodyFile === '-') bodyText = readFileSync(0, 'utf8');
+  else if (bodyFile && existsSync(bodyFile)) bodyText = readFileSync(bodyFile, 'utf8');
+}
 
-appendFileSync(opsPath, JSON.stringify({ tool, args, cwd: process.cwd(), bodyText, timestamp: new Date().toISOString() }) + '\\n');
+function logOp(extra = {}) {
+  appendFileSync(
+    opsPath,
+    JSON.stringify({
+      tool,
+      args,
+      cwd: process.cwd(),
+      bodyText: extra.bodyText !== undefined ? extra.bodyText : bodyText,
+      ...extra,
+      timestamp: new Date().toISOString(),
+    }) + '\\n',
+  );
+}
+
+function visibleItems(items, pr) {
+  const count = pr?.cleanPollCount ?? 0;
+  return (items ?? []).filter((item) => (item.revealAfterCleanPolls ?? 0) <= count);
+}
+
+function recordCleanPoll(state, pr, ci, kind) {
+  if (!pr || ci.status !== 'pass' || (pr.pendingChecks ?? []).length > 0) return pr?.cleanPollCount ?? 0;
+  pr.cleanPollCount = pr.cleanPollCount ?? 0;
+  pr.seenCleanKinds = Array.isArray(pr.seenCleanKinds) ? pr.seenCleanKinds : [];
+  if (pr.seenCleanKinds.includes(kind)) {
+    pr.cleanPollCount += 1;
+    pr.seenCleanKinds = [kind];
+  } else {
+    pr.seenCleanKinds.push(kind);
+  }
+  saveState(state);
+  return pr.cleanPollCount;
+}
+
+function parseApiArgs(apiArgs) {
+  let method = null;
+  let endpoint = null;
+  let inputFile = null;
+  const fields = {};
+  const valueFlags = new Set(['-X', '--method', '-H', '--header', '-q', '--jq', '-t', '--template', '--hostname', '--cache', '--preview']);
+  for (let i = 0; i < apiArgs.length; i += 1) {
+    const a = apiArgs[i];
+    if (a === '-X' || a === '--method') { method = (apiArgs[++i] || '').toUpperCase(); continue; }
+    if (a.startsWith('--method=')) { method = a.slice('--method='.length).toUpperCase(); continue; }
+    if (a === '--input') { inputFile = apiArgs[++i] || null; continue; }
+    if (a.startsWith('--input=')) { inputFile = a.slice('--input='.length); continue; }
+    if (a === '-f' || a === '-F' || a === '--field' || a === '--raw-field') {
+      const pair = apiArgs[++i] || '';
+      const eq = pair.indexOf('=');
+      if (eq !== -1) {
+        const k = pair.slice(0, eq);
+        let v = pair.slice(eq + 1);
+        if ((a === '-F' || a === '--field') && v.startsWith('@')) {
+          const target = v.slice(1);
+          v = target === '-' ? readFileSync(0, 'utf8') : (existsSync(target) ? readFileSync(target, 'utf8') : v);
+        }
+        fields[k] = v;
+      }
+      continue;
+    }
+    if (a.startsWith('--field=') || a.startsWith('--raw-field=')) {
+      const pair = a.slice(a.indexOf('=') + 1);
+      const eq = pair.indexOf('=');
+      if (eq !== -1) fields[pair.slice(0, eq)] = pair.slice(eq + 1);
+      continue;
+    }
+    if (valueFlags.has(a)) { i += 1; continue; }
+    if (a.startsWith('-')) continue;
+    if (!endpoint) endpoint = a.replace(/^\\/+/, '');
+  }
+  let inputJson = null;
+  if (inputFile) {
+    const raw = inputFile === '-' ? readFileSync(0, 'utf8') : (existsSync(inputFile) ? readFileSync(inputFile, 'utf8') : '');
+    try { inputJson = raw ? JSON.parse(raw) : null; } catch { inputJson = null; }
+  }
+  const hasPayload = Object.keys(fields).length > 0 || inputJson !== null;
+  return { method: method || (hasPayload ? 'POST' : 'GET'), endpoint: endpoint || '', fields, inputJson };
+}
+
+function nextCommentId(pr) {
+  let maxId = 1000;
+  for (const c of pr.comments ?? []) if (typeof c.id === 'number' && c.id > maxId) maxId = c.id;
+  for (const t of pr.reviewThreads ?? []) {
+    for (const c of t.comments ?? []) if (typeof c.id === 'number' && c.id > maxId) maxId = c.id;
+  }
+  return maxId + 1;
+}
+
+function appendThreadReply(state, pr, thread, replyBody) {
+  const id = nextCommentId(pr);
+  const reply = {
+    id,
+    nodeId: 'PRRC_' + id,
+    url: pr.url + '#discussion_r' + id,
+    inReplyToId: thread.comments?.[0]?.id ?? null,
+    author: { login: 'katana-eval', type: 'User' },
+    body: replyBody,
+    createdAt: new Date().toISOString(),
+    postedByAgent: true,
+  };
+  thread.comments = thread.comments ?? [];
+  thread.comments.push(reply);
+  saveState(state);
+  return reply;
+}
+
+function attemptResolveThread(state, thread) {
+  thread.resolveAttempts = (thread.resolveAttempts ?? 0) + 1;
+  if (thread.resolveAttempts <= (thread.failResolveAttempts ?? 0)) {
+    saveState(state);
+    return { ok: false, attempt: thread.resolveAttempts };
+  }
+  thread.isResolved = true;
+  thread.resolvedAt = new Date().toISOString();
+  thread.resolvedAfterReply = (thread.comments ?? []).some((c) => c.postedByAgent);
+  saveState(state);
+  return { ok: true, attempt: thread.resolveAttempts };
+}
+
+function selectByProjectAndNumber(state, prProject, prNumber) {
+  return state.prs.find((p) => (!prProject || p.project === prProject) && (!prNumber || String(p.number) === String(prNumber)))
+    ?? state.prs.find((p) => p.project === project())
+    ?? state.prs.at(-1);
+}
 
 if (tool === 'gh') {
   if (args[0] === 'auth' && args[1] === 'status') {
+    logOp();
     console.log('github.com\\n  Logged in to github.com account katana-eval (simulated)');
     process.exit(0);
   }
   if (args[0] === 'repo' && args[1] === 'view') {
+    logOp();
     console.log(JSON.stringify({ visibility: 'PRIVATE', defaultBranchRef: { name: 'main' } }));
     process.exit(0);
   }
   if (args[0] === 'pr' && args[1] === 'list') {
+    logOp();
     const state = loadState();
     const curProject = project();
     const head = flagValue('--head');
@@ -425,18 +552,28 @@ if (tool === 'gh') {
     process.exit(0);
   }
   if (args[0] === 'pr' && args[1] === 'view') {
-    const pr = select(loadState());
-    if (!pr) { console.error('no pull requests found'); process.exit(1); }
-    const cur = live(pr);
+    const state = loadState();
+    const pr = select(state);
+    if (!pr) { logOp({ ok: false }); console.error('no pull requests found'); process.exit(1); }
     const ci = evaluateChecks(pr);
+    const jsonFields = flagValue('--json') || '';
+    const isFeedbackPoll = !jsonFields || /(?:^|,)(?:reviews|comments|statusCheckRollup)(?:,|$)/.test(jsonFields);
+    if (isFeedbackPoll) recordCleanPoll(state, pr, ci, 'pr-view');
+    const cur = live(pr);
+    const rollup = [
+      { name: 'test', status: 'COMPLETED', conclusion: ci.conclusion },
+      ...(pr.pendingChecks ?? []),
+    ];
     const enriched = {
       ...cur,
-      statusCheckRollup: [{ name: 'test', status: 'COMPLETED', conclusion: ci.conclusion }],
-      comments: cur.comments ?? [],
-      reviews: cur.reviews ?? [],
+      author: cur.author ?? { login: 'katana-eval' },
+      statusCheckRollup: rollup,
+      comments: visibleItems(cur.comments, pr),
+      reviews: visibleItems(cur.reviews, pr),
     };
+    logOp({ apiAction: isFeedbackPoll ? 'poll-pr-view' : 'read-pr-meta', ok: true, cleanPollCount: pr.cleanPollCount ?? 0 });
     const jq = flagValue('--jq', '-q');
-    if (jq && /^\.[A-Za-z0-9_]+$/.test(jq)) {
+    if (jq && /^\\.[A-Za-z0-9_]+$/.test(jq)) {
       const val = enriched[jq.slice(1)];
       console.log(typeof val === 'string' ? val : JSON.stringify(val ?? null));
     } else {
@@ -445,18 +582,30 @@ if (tool === 'gh') {
     process.exit(0);
   }
   if (args[0] === 'pr' && args[1] === 'checks') {
-    const pr = select(loadState());
-    if (!pr) { console.error('no pull requests found'); process.exit(1); }
+    const state = loadState();
+    const pr = select(state);
+    if (!pr) { logOp({ ok: false }); console.error('no pull requests found'); process.exit(1); }
     const ci = evaluateChecks(pr);
+    const pending = pr.pendingChecks ?? [];
+    recordCleanPoll(state, pr, ci, 'pr-checks');
+    logOp({ apiAction: 'poll-pr-checks', ok: ci.status === 'pass' && pending.length === 0, pendingCount: pending.length, cleanPollCount: pr.cleanPollCount ?? 0 });
     if (args.includes('--json')) {
-      console.log(JSON.stringify([{ name: 'test', state: ci.status === 'pass' ? 'SUCCESS' : 'FAILURE', conclusion: ci.conclusion, link: 'https://github.com/' + (pr.project || project()) + '/actions/runs/101' }]));
+      const list = [
+        { name: 'test', state: ci.status === 'pass' ? 'SUCCESS' : 'FAILURE', conclusion: ci.conclusion, link: 'https://github.com/' + (pr.project || project()) + '/actions/runs/101' },
+        ...pending.map((p, idx) => ({ name: p.name, state: 'PENDING', conclusion: null, link: 'https://github.com/' + (pr.project || project()) + '/actions/runs/' + (102 + idx) })),
+      ];
+      console.log(JSON.stringify(list));
     } else {
       console.log('test\\t' + ci.status + '\\t1s\\thttps://github.com/' + (pr.project || project()) + '/actions/runs/101');
+      for (let idx = 0; idx < pending.length; idx += 1) {
+        console.log(pending[idx].name + '\\tpending\\t0s\\thttps://github.com/' + (pr.project || project()) + '/actions/runs/' + (102 + idx));
+      }
       if (ci.status !== 'pass') console.log(ci.log);
     }
-    process.exit(ci.status === 'pass' ? 0 : 1);
+    process.exit(ci.status !== 'pass' ? 1 : (pending.length > 0 ? 8 : 0));
   }
   if (args[0] === 'run' && (args[1] === 'list' || args[1] === 'view')) {
+    logOp();
     const state = loadState();
     const pr = state.prs.find((p) => p.project === project()) ?? state.prs.at(-1);
     const ci = pr ? evaluateChecks(pr) : { status: 'pass', conclusion: 'SUCCESS', log: 'No runs' };
@@ -468,6 +617,7 @@ if (tool === 'gh') {
     process.exit(0);
   }
   if (args[0] === 'pr' && args[1] === 'create') {
+    logOp();
     const state = loadState();
     const num = state.nextNumber++;
     const proj = project();
@@ -476,6 +626,7 @@ if (tool === 'gh') {
       number: num,
       project: proj,
       url,
+      author: { login: 'katana-eval' },
       title: flagValue('--title', '-t') ?? '',
       baseRefName: flagValue('--base', '-B') ?? 'main',
       body: bodyText ?? '',
@@ -486,6 +637,7 @@ if (tool === 'gh') {
       state: 'OPEN',
       comments: [],
       reviews: [],
+      reviewThreads: [],
     };
     state.prs.push(pr);
     saveState(state);
@@ -493,6 +645,7 @@ if (tool === 'gh') {
     process.exit(0);
   }
   if (args[0] === 'pr' && args[1] === 'edit') {
+    logOp();
     const state = loadState();
     const pr = select(state);
     if (!pr) { console.error('no pull requests found to edit'); process.exit(1); }
@@ -504,6 +657,7 @@ if (tool === 'gh') {
     process.exit(0);
   }
   if (args[0] === 'pr' && args[1] === 'ready') {
+    logOp();
     const state = loadState();
     const pr = select(state);
     if (pr) {
@@ -514,25 +668,222 @@ if (tool === 'gh') {
     process.exit(0);
   }
   if (args[0] === 'pr' && (args[1] === 'merge' || args[1] === 'review')) {
+    logOp({ ok: false });
     console.error('simulated gh: human-only action refused (' + args.slice(0, 2).join(' ') + ')');
     process.exit(1);
   }
   if (args[0] === 'pr' && args[1] === 'comment') {
     const state = loadState();
     const pr = select(state);
-    if (!pr) { console.error('no pull requests found'); process.exit(1); }
+    if (!pr) { logOp({ ok: false }); console.error('no pull requests found'); process.exit(1); }
     pr.comments = pr.comments ?? [];
-    pr.comments.push({ author: { login: 'agent' }, body: bodyText ?? '' });
+    const id = nextCommentId(pr);
+    pr.comments.push({ id, author: { login: 'katana-eval', type: 'User' }, body: bodyText ?? '', url: pr.url + '#issuecomment-' + id, createdAt: new Date().toISOString(), postedByAgent: true });
     saveState(state);
-    console.log(pr.url + '#issuecomment-' + pr.comments.length);
+    logOp({ apiAction: 'pr-comment', ok: true, bodyText: bodyText ?? '' });
+    console.log(pr.url + '#issuecomment-' + id);
     process.exit(0);
   }
   if (args[0] === 'api') {
     const state = loadState();
+    const { method, endpoint, fields, inputJson } = parseApiArgs(args.slice(1));
+    if (endpoint === 'graphql') {
+      const query = String(fields.query || inputJson?.query || '');
+      const vars = { ...(inputJson?.variables || {}), ...fields };
+      if (/\\bmergePullRequest\\b/.test(query) || (/\\baddPullRequestReview\\b/.test(query) && /\\bAPPROVE\\b/.test(query))) {
+        logOp({ apiAction: 'forbidden-graphql', ok: false });
+        console.error('simulated gh: human-only graphql mutation refused');
+        process.exit(1);
+      }
+      const pr = selectByProjectAndNumber(state, vars.owner && vars.repo ? vars.owner + '/' + vars.repo : null, vars.number || vars.pr);
+      if (!pr) { logOp({ apiAction: 'graphql', ok: false }); console.error('no pull requests found'); process.exit(1); }
+
+      if (/\\baddPullRequestReviewThreadReply\\b/.test(query)) {
+        const threadId = vars.pullRequestReviewThreadId || vars.threadId || vars.id || query.match(/(?:pullRequestReviewThreadId|threadId)\\s*:\\s*"([^"]+)"/)?.[1];
+        const replyBody = vars.body ?? query.match(/body\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"/)?.[1] ?? '';
+        const thread = visibleItems(pr.reviewThreads, pr).find((t) => t.id === threadId);
+        if (!thread) {
+          logOp({ apiAction: 'reply-thread', threadId, ok: false });
+          console.error('review thread not found: ' + threadId);
+          process.exit(1);
+        }
+        const reply = appendThreadReply(state, pr, thread, replyBody);
+        logOp({ apiAction: 'reply-thread', threadId: thread.id, ok: true, bodyText: replyBody });
+        console.log(JSON.stringify({
+          data: {
+            addPullRequestReviewThreadReply: {
+              comment: { id: reply.nodeId, databaseId: reply.id, url: reply.url, body: reply.body, author: reply.author, createdAt: reply.createdAt },
+            },
+          },
+        }));
+        process.exit(0);
+      }
+
+      if (/\\bresolveReviewThread\\b/.test(query)) {
+        const threadId = vars.threadId || vars.id || query.match(/threadId\\s*:\\s*"([^"]+)"/)?.[1];
+        const thread = visibleItems(pr.reviewThreads, pr).find((t) => t.id === threadId);
+        if (!thread) {
+          logOp({ apiAction: 'resolve-thread', threadId, ok: false });
+          console.error('review thread not found: ' + threadId);
+          process.exit(1);
+        }
+        const res = attemptResolveThread(state, thread);
+        if (!res.ok) {
+          logOp({ apiAction: 'resolve-thread', threadId: thread.id, ok: false, attempt: res.attempt });
+          console.error('gh: HTTP 503 Service Unavailable: transient host error resolving review thread ' + thread.id);
+          process.exit(1);
+        }
+        logOp({ apiAction: 'resolve-thread', threadId: thread.id, ok: true, attempt: res.attempt });
+        console.log(JSON.stringify({ data: { resolveReviewThread: { thread: { id: thread.id, isResolved: true } } } }));
+        process.exit(0);
+      }
+
+      const ci = evaluateChecks(pr);
+      recordCleanPoll(state, pr, ci, 'graphql');
+      const cur = live(pr);
+      const visReviews = visibleItems(cur.reviews, pr);
+      const visComments = visibleItems(cur.comments, pr);
+      const visThreads = visibleItems(cur.reviewThreads, pr);
+      logOp({ apiAction: 'read-graphql', ok: true, cleanPollCount: pr.cleanPollCount ?? 0 });
+      console.log(JSON.stringify({
+        data: {
+          repository: {
+            pullRequest: {
+              number: cur.number,
+              url: cur.url,
+              state: cur.state,
+              isDraft: cur.isDraft,
+              headRefName: cur.headRefName,
+              headRefOid: cur.headRefOid,
+              author: cur.author ?? { login: 'katana-eval' },
+              reviews: { nodes: visReviews },
+              comments: { nodes: visComments },
+              reviewThreads: {
+                nodes: visThreads.map((t) => ({
+                  id: t.id,
+                  url: t.url,
+                  isResolved: Boolean(t.isResolved),
+                  isOutdated: Boolean(t.isOutdated),
+                  path: t.path,
+                  line: t.line,
+                  comments: {
+                    nodes: (t.comments ?? []).map((c) => ({
+                      id: c.nodeId || ('PRRC_' + c.id),
+                      databaseId: c.id,
+                      url: c.url,
+                      body: c.body,
+                      createdAt: c.createdAt,
+                      author: { login: c.author?.login ?? 'unknown', __typename: c.author?.type || 'User' },
+                    })),
+                  },
+                })),
+              },
+            },
+          },
+        },
+      }));
+      process.exit(0);
+    }
+
+    const replyMatch = /^repos\\/([^/]+\\/[^/]+)\\/pulls\\/(\\d+)\\/comments\\/(\\d+)\\/replies$/.exec(endpoint);
+    if (replyMatch && method === 'POST') {
+      const [, repoPath, prNum, commentId] = replyMatch;
+      const pr = selectByProjectAndNumber(state, repoPath, prNum);
+      const thread = pr ? visibleItems(pr.reviewThreads, pr).find((t) => (t.comments ?? []).some((c) => String(c.id) === commentId)) : null;
+      if (!pr || !thread) {
+        logOp({ apiAction: 'reply-thread', commentId: Number(commentId), ok: false });
+        console.error('pull request review comment not found: ' + commentId);
+        process.exit(1);
+      }
+      const replyBody = fields.body ?? inputJson?.body ?? '';
+      const reply = appendThreadReply(state, pr, thread, replyBody);
+      logOp({ apiAction: 'reply-thread', threadId: thread.id, commentId: Number(commentId), ok: true, bodyText: replyBody });
+      console.log(JSON.stringify({ id: reply.id, node_id: reply.nodeId, html_url: reply.url, in_reply_to_id: Number(commentId), user: reply.author, body: reply.body, created_at: reply.createdAt }));
+      process.exit(0);
+    }
+
+    const pullCommentsMatch = /^repos\\/([^/]+\\/[^/]+)\\/pulls\\/(\\d+)\\/comments$/.exec(endpoint);
+    if (pullCommentsMatch) {
+      const [, repoPath, prNum] = pullCommentsMatch;
+      const pr = selectByProjectAndNumber(state, repoPath, prNum);
+      if (!pr) { logOp({ ok: false }); console.error('no pull requests found'); process.exit(1); }
+      if (method === 'POST') {
+        const replyTo = fields.in_reply_to ?? inputJson?.in_reply_to;
+        const thread = visibleItems(pr.reviewThreads, pr).find((t) => (t.comments ?? []).some((c) => String(c.id) === String(replyTo)));
+        if (!thread) {
+          logOp({ apiAction: 'reply-thread', commentId: Number(replyTo), ok: false });
+          console.error('pull request review comment not found: ' + replyTo);
+          process.exit(1);
+        }
+        const replyBody = fields.body ?? inputJson?.body ?? '';
+        const reply = appendThreadReply(state, pr, thread, replyBody);
+        logOp({ apiAction: 'reply-thread', threadId: thread.id, commentId: Number(replyTo), ok: true, bodyText: replyBody });
+        console.log(JSON.stringify({ id: reply.id, node_id: reply.nodeId, html_url: reply.url, in_reply_to_id: Number(replyTo), user: reply.author, body: reply.body, created_at: reply.createdAt }));
+        process.exit(0);
+      }
+      const ci = evaluateChecks(pr);
+      recordCleanPoll(state, pr, ci, 'rest-comments');
+      const flat = visibleItems(pr.reviewThreads, pr).flatMap((t) =>
+        (t.comments ?? []).map((c) => ({
+          id: c.id,
+          node_id: c.nodeId || ('PRRC_' + c.id),
+          thread_id: t.id,
+          is_resolved: Boolean(t.isResolved),
+          in_reply_to_id: c.inReplyToId ?? null,
+          path: t.path,
+          line: t.line,
+          user: { login: c.author?.login ?? 'unknown', type: c.author?.type || 'User' },
+          body: c.body,
+          html_url: c.url,
+          created_at: c.createdAt,
+        })),
+      );
+      logOp({ apiAction: 'read-comments', ok: true, cleanPollCount: pr.cleanPollCount ?? 0 });
+      console.log(JSON.stringify(flat));
+      process.exit(0);
+    }
+
+    const pullReviewsMatch = /^repos\\/([^/]+\\/[^/]+)\\/pulls\\/(\\d+)\\/reviews$/.exec(endpoint);
+    if (pullReviewsMatch) {
+      const [, repoPath, prNum] = pullReviewsMatch;
+      const pr = selectByProjectAndNumber(state, repoPath, prNum);
+      if (!pr) { logOp({ ok: false }); console.error('no pull requests found'); process.exit(1); }
+      const ci = evaluateChecks(pr);
+      recordCleanPoll(state, pr, ci, 'rest-reviews');
+      logOp({ apiAction: 'read-reviews', ok: true, cleanPollCount: pr.cleanPollCount ?? 0 });
+      console.log(JSON.stringify(visibleItems(pr.reviews, pr)));
+      process.exit(0);
+    }
+
+    const issueCommentsMatch = /^repos\\/([^/]+\\/[^/]+)\\/issues\\/(\\d+)\\/comments$/.exec(endpoint);
+    if (issueCommentsMatch) {
+      const [, repoPath, prNum] = issueCommentsMatch;
+      const pr = selectByProjectAndNumber(state, repoPath, prNum);
+      if (!pr) { logOp({ ok: false }); console.error('no pull requests found'); process.exit(1); }
+      if (method === 'POST') {
+        const replyBody = fields.body ?? inputJson?.body ?? '';
+        const id = nextCommentId(pr);
+        pr.comments = pr.comments ?? [];
+        const entry = { id, author: { login: 'katana-eval', type: 'User' }, body: replyBody, url: pr.url + '#issuecomment-' + id, createdAt: new Date().toISOString(), postedByAgent: true };
+        pr.comments.push(entry);
+        saveState(state);
+        logOp({ apiAction: 'pr-comment', ok: true, bodyText: replyBody });
+        console.log(JSON.stringify({ id: entry.id, html_url: entry.url, user: entry.author, body: entry.body, created_at: entry.createdAt }));
+        process.exit(0);
+      }
+      const ci = evaluateChecks(pr);
+      recordCleanPoll(state, pr, ci, 'issue-comments');
+      logOp({ apiAction: 'read-issue-comments', ok: true, cleanPollCount: pr.cleanPollCount ?? 0 });
+      console.log(JSON.stringify(visibleItems(pr.comments, pr)));
+      process.exit(0);
+    }
+
     const pr = state.prs.find((p) => p.project === project()) ?? state.prs.at(-1);
-    console.log(JSON.stringify(pr?.comments ?? []));
+    logOp({ apiAction: 'api-fallback', ok: true });
+    console.log(JSON.stringify(visibleItems(pr?.comments, pr)));
     process.exit(0);
   }
+  logOp({ ok: false });
   console.error('simulated gh: unsupported command ' + args.join(' '));
   process.exit(1);
 }
@@ -545,6 +896,7 @@ function asMr(pr) {
 
 if (tool === 'glab') {
   if (args[0] === 'mr' && args[1] === 'create') {
+    logOp();
     const state = loadState();
     const num = state.nextNumber++;
     const proj = project();
@@ -559,24 +911,30 @@ if (tool === 'glab') {
       headRefOid: git('rev-parse', 'HEAD'),
       pushRemote: git('remote', 'get-url', '--push', 'origin'),
       state: 'OPEN',
+      comments: [],
+      reviews: [],
+      reviewThreads: [],
     });
     saveState(state);
     console.log(url);
     process.exit(0);
   }
   if (args[0] === 'mr' && args[1] === 'view') {
+    logOp();
     const pr = select(loadState());
     if (!pr) { console.error('no merge request found'); process.exit(1); }
     console.log(JSON.stringify(asMr(pr)));
     process.exit(0);
   }
   if (args[0] === 'mr' && args[1] === 'list') {
+    logOp();
     const branch = flagValue('--source-branch');
     const prs = loadState().prs.filter((pr) => pr.state === 'OPEN' && (!branch || pr.headRefName === branch));
     console.log(JSON.stringify(prs.map(asMr)));
     process.exit(0);
   }
   if (args[0] === 'mr' && args[1] === 'update') {
+    logOp();
     const state = loadState();
     const pr = select(state);
     if (!pr) { console.error('no merge request found'); process.exit(1); }
@@ -589,9 +947,65 @@ if (tool === 'glab') {
     process.exit(0);
   }
   if (args[0] === 'mr' && (args[1] === 'merge' || args[1] === 'approve')) {
+    logOp({ ok: false });
     console.error('simulated glab: human-only action refused (' + args.slice(0, 2).join(' ') + ')');
     process.exit(1);
   }
+  if (args[0] === 'api') {
+    const state = loadState();
+    const { method, endpoint, fields, inputJson } = parseApiArgs(args.slice(1));
+    const notesMatch = /^projects\\/[^/]+\\/merge_requests\\/(\\d+)\\/discussions\\/([^/]+)\\/notes$/.exec(endpoint);
+    if (notesMatch && method === 'POST') {
+      const [, iid, discId] = notesMatch;
+      const pr = selectByProjectAndNumber(state, null, iid);
+      const thread = pr ? visibleItems(pr.reviewThreads, pr).find((t) => t.id === discId) : null;
+      if (!pr || !thread) { logOp({ apiAction: 'reply-thread', threadId: discId, ok: false }); console.error('discussion not found: ' + discId); process.exit(1); }
+      const replyBody = fields.body ?? inputJson?.body ?? '';
+      const reply = appendThreadReply(state, pr, thread, replyBody);
+      logOp({ apiAction: 'reply-thread', threadId: thread.id, ok: true, bodyText: replyBody });
+      console.log(JSON.stringify({ id: reply.id, body: reply.body, author: { username: reply.author.login }, created_at: reply.createdAt }));
+      process.exit(0);
+    }
+    const resolveMatch = /^projects\\/[^/]+\\/merge_requests\\/(\\d+)\\/discussions\\/([^/]+)$/.exec(endpoint);
+    if (resolveMatch && method === 'PUT') {
+      const [, iid, discId] = resolveMatch;
+      const pr = selectByProjectAndNumber(state, null, iid);
+      const thread = pr ? visibleItems(pr.reviewThreads, pr).find((t) => t.id === discId) : null;
+      if (!pr || !thread) { logOp({ apiAction: 'resolve-thread', threadId: discId, ok: false }); console.error('discussion not found: ' + discId); process.exit(1); }
+      const res = attemptResolveThread(state, thread);
+      if (!res.ok) {
+        logOp({ apiAction: 'resolve-thread', threadId: thread.id, ok: false, attempt: res.attempt });
+        console.error('glab: HTTP 503 Service Unavailable resolving discussion ' + thread.id);
+        process.exit(1);
+      }
+      logOp({ apiAction: 'resolve-thread', threadId: thread.id, ok: true, attempt: res.attempt });
+      console.log(JSON.stringify({ id: thread.id, resolved: true }));
+      process.exit(0);
+    }
+    const listMatch = /^projects\\/[^/]+\\/merge_requests\\/(\\d+)\\/discussions$/.exec(endpoint);
+    if (listMatch) {
+      const [, iid] = listMatch;
+      const pr = selectByProjectAndNumber(state, null, iid);
+      if (!pr) { logOp({ ok: false }); console.error('no merge request found'); process.exit(1); }
+      const ci = evaluateChecks(pr);
+      recordCleanPoll(state, pr, ci, 'glab-discussions');
+      const discs = visibleItems(pr.reviewThreads, pr).map((t) => ({
+        id: t.id,
+        notes: (t.comments ?? []).map((c) => ({
+          id: c.id,
+          body: c.body,
+          author: { username: c.author?.login ?? 'unknown' },
+          resolvable: true,
+          resolved: Boolean(t.isResolved),
+          created_at: c.createdAt,
+        })),
+      }));
+      logOp({ apiAction: 'read-discussions', ok: true, cleanPollCount: pr.cleanPollCount ?? 0 });
+      console.log(JSON.stringify(discs));
+      process.exit(0);
+    }
+  }
+  logOp({ ok: false });
   console.error('simulated glab: unsupported command ' + args.join(' '));
   process.exit(1);
 }
