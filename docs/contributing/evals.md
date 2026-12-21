@@ -62,3 +62,14 @@ npm run eval -- --runner claude --report /tmp/katana-eval.json
 # Run with a custom shell command runner (prompt arrives on stdin and in $EVAL_PROMPT)
 npm run eval -- routine-ticket --runner command --cmd 'my-agent --prompt "$EVAL_PROMPT"'
 ```
+
+## Comparing existing eval runs on demand
+
+Live evals remain strictly optional and stay at the five scenarios above — do not add recurring benchmarks, ledgers, budgets or quotas.
+
+When comparing existing runs (for example, two saved `--report` JSON files from before and after a change):
+
+- **Use equivalent conditions:** compare only runs with matching **scenarios**, **runner** (`claude`, `codex` or `command`) and **model**. Two reports with `model: null` do not establish model equivalence; treat unknown models as incomparable unless the actual model identities can be independently verified.
+- **Report observed metrics:** include per-scenario **observed outcomes** (`status` and check results), **elapsed time** (`elapsedMs`) and **available tokens** (`usage` fields reported by the runner).
+- **Flag missing or incomparable data:** call out omitted token counts (such as `usage: null`), unknown models (such as `model: null` without independently verified model identities), errored or timed-out runs, or mismatched scenarios, runners or models instead of estimating or substituting zeros.
+- **Explain higher usage only where comparable:** explain higher elapsed time or token usage only when comparing equivalent runs with available data. Missing or incomparable eval data never blocks merge.

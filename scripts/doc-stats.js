@@ -7,9 +7,11 @@ import { findSkills } from "./sync-readme.js";
 
 // The same suite as npm test. TAP keeps the summary stable across Node versions and terminals.
 function runOfflineSuite() {
+  const started = process.hrtime.bigint();
   const run = spawnSync(process.execPath, ["--test", "--test-reporter=tap", "test/**/*.spec.js"], {
     encoding: "utf8", maxBuffer: 16 * 1024 * 1024,
   });
+  const elapsedSeconds = (Number(process.hrtime.bigint() - started) / 1e9).toFixed(2);
   if (run.error) throw run.error;
   const count = (label) => Number(run.stdout.match(new RegExp(`^# ${label} (\\d+)$`, "m"))?.[1] ?? NaN);
   const tests = count("tests");
@@ -33,7 +35,7 @@ function runOfflineSuite() {
     console.error(run.stdout, run.stderr);
     throw new Error("The full offline suite must pass with non-empty specs and zero failed, skipped, todo or cancelled tests.");
   }
-  console.log(`All ${passed} offline tests passed (${tests} total, 0 skipped, 0 failed).`);
+  console.log(`All ${passed} offline tests passed in ${elapsedSeconds}s (${tests} total, 0 skipped, 0 failed).`);
   return passed;
 }
 

@@ -27,36 +27,52 @@ function fixture(t) {
   };
 }
 
-test('adding or removing an offline test needs no README edit, while empty, skipped or failing suites still fail', (t) => {
+function assertSummary(stdout, count) {
+  const matches = stdout.match(/offline tests passed/g) ?? [];
+  assert.equal(matches.length, 1, `expected one success summary, got ${matches.length}`);
+  assert.match(
+    stdout,
+    new RegExp(`^All ${count} offline tests passed in \\d+\\.\\d{2}s \\(${count} total, 0 skipped, 0 failed\\)\\.$`, 'm'),
+  );
+}
+
+test('adding or removing an offline test needs no README edit, reports suite duration once, and empty, skipped or failing suites still fail', (t) => {
   const { cwd, read, run, suite } = fixture(t);
-  const one = "require('node:test')('first', () => {});";
+  const runsLog = join(cwd, 'runs.log');
+  const recordRun = `require('node:fs').appendFileSync(${JSON.stringify(runsLog)}, 'run\\n');`;
+  const one = `${recordRun}require('node:test')('first', () => {});`;
+  const runCount = () => (readFileSync(runsLog, 'utf8').match(/^run$/gm) ?? []).length;
+
   suite(one);
   const write = run('--write');
   assert.equal(write.status, 0, write.stderr);
-  assert.match(write.stdout, /All 1 offline tests passed/);
+  assertSummary(write.stdout, 1);
+  assert.equal(runCount(), 1, 'offline suite runs once per doc-stats invocation');
   const fresh = read();
   assert.match(fresh, /^# Guide\n<!-- stats:start -->/);
   assert.match(fresh, /\*\*3\*\* published skills/);
   assert.match(fresh, /\*\*5\*\* optional end-to-end evaluation scenarios/);
-  assert.doesNotMatch(fresh, /offline tests passed/, 'README inventory omits the offline test count');
-  assert.equal(run().status, 0);
+  assert.doesNotMatch(fresh, /\d+\.\d+s|offline tests passed/, 'README inventory omits offline test counts and timings');
 
-  // Adding a passing test reports the new total in output without requiring a README edit.
+  // Adding a passing test reports the new total and duration in output without requiring a README edit.
   suite(one + "require('node:test')('second', () => {});");
   const added = run();
   assert.equal(added.status, 0, added.stderr);
-  assert.match(added.stdout, /All 2 offline tests passed/);
+  assertSummary(added.stdout, 2);
+  assert.equal(runCount(), 2, 'check mode runs the offline suite once');
   assert.equal(read(), fresh);
 
   // Removing a test back to 1 still passes with no README edit.
   suite(one);
   const removed = run();
   assert.equal(removed.status, 0, removed.stderr);
-  assert.match(removed.stdout, /All 1 offline tests passed/);
+  assertSummary(removed.stdout, 1);
 
   // Empty spec file, missing suite, skipped and failing suites all fail without touching README.
   suite('');
-  assert.equal(run().status, 1, 'an empty spec file must fail');
+  const emptySpec = run();
+  assert.equal(emptySpec.status, 1, 'an empty spec file must fail');
+  assert.doesNotMatch(emptySpec.stdout, /offline tests passed/);
   assert.equal(read(), fresh);
 
   rmSync(join(cwd, 'test/demo/run.spec.js'));
@@ -71,5 +87,6 @@ test('adding or removing an offline test needs no README edit, while empty, skip
   const failure = run('--write');
   assert.equal(failure.status, 1);
   assert.match(failure.stderr, /broken/);
+  assert.doesNotMatch(failure.stdout, /offline tests passed/);
   assert.equal(read(), fresh);
 });
