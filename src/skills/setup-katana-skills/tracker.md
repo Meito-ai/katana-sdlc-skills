@@ -1,6 +1,8 @@
 # The tracker
 
-Read this when `issue-tracker` or `wsjf` is picked or installed.
+Read this when `issue-tracker` or `wsjf` is picked or installed, or when a setup-managed
+`WSJF scope:` line exists. When `wsjf` is picked standalone without `issue-tracker` (and no tracker
+lines exist), skip tracker adapter discovery, `Board:`, `States:`, and `Verify`.
 
 The adapters `issue-tracker` ships, in its directory:
 
@@ -26,10 +28,11 @@ The adapters `issue-tracker` ships, in its directory:
 ## Step 2: questions
 
 - **Keep** (any tracker line exists). Show the current settings, flag each `States:` destination the
-  workflow lacks, and recommend keeping them when none is flagged: keeping them writes every line back
-  unchanged, `States: none` included. Declining takes the [reconfigure.md](reconfigure.md) actions
-  instead. Either way, skip the questions below except those of a skill newly picked in this run and
-  `Board:` when `States:` maps a destination without one.
+  workflow lacks, and recommend keeping them when none is flagged: keeping them preserves the
+  existing lines, `States: none` included (any full-run `wsjf` removal is drafted in step 3).
+  Declining takes the [reconfigure.md](reconfigure.md) actions instead. Either way, skip the
+  questions below except those of a skill newly picked in this run and `Board:` when `States:` maps
+  a destination without one.
 - **Tracker** (no `Tracker:` line exists or is inferred). List every tracker in the tracker table, and
   "other", leading with and recommending one a signal points to; with no signal, recommend none.
   - **GitLab**: ask the tier, and record `gitlab (premium)` (Premium or Ultimate) or `gitlab (free)`.
@@ -62,20 +65,27 @@ The adapters `issue-tracker` ships, in its directory:
   bare-clone layout the container's
   `CLAUDE.md`, outside every worktree. The committed block then names only where they live:
   `Tracker lines: local, see <file>`. The user may keep them in the block instead.
-- **WSJF scope** (`wsjf` picked). Propose the default comparison scope from the tracker signals: a
-  target in the tracker (the adapter's **List targets**). The user may leave it unset; the skill then
-  falls back to the target of the item it scores, and the scope line is dropped.
+- **WSJF scope** (`wsjf` picked, or installed in focused tracker mode). When `issue-tracker` is
+  picked or installed, propose the default comparison scope from the tracker signals: a target in
+  the tracker (the adapter's **List targets**). The user may leave it unset; the skill then falls
+  back to the target of the item it scores, and the scope line is dropped. Setup adds no calibration
+  step.
 
 ## Step 3: draft
 
-Show the local file and the tracker lines it holds, when the tracker lines are local, and the host
-repo's tracker adapter, when the tracker is "other".
+Show the local file and the tracker lines it holds when the tracker lines are local, and the host
+repo's tracker adapter when the tracker is "other". In a full run whose final skill selection
+removes or omits `wsjf`, drop `### WSJF` and any setup-managed `WSJF scope:` from the drafted
+committed block or local tracker file (leaving existing ticket scores untouched) and show that
+removal in the preview.
 
 ## Step 6: wire
 
-**Write the tracker lines' local file** when the user chose one: its own `## Katana skills` block,
-between the same markers, holding only the tracker lines, under the subsections they sit in. Then check it with `git check-ignore <file>`; when git does not ignore it, add
-it to `.gitignore` (a bare-clone container's `CLAUDE.md` is outside every worktree and needs nothing).
+**Write the tracker lines' local file** as approved in step 3 (or Apply in focused mode): its own
+`## Katana skills` block, between the same markers, holding only the approved tracker lines under
+the subsections they sit in. Then check it with `git check-ignore <file>`; when git does not ignore
+it, add it to `.gitignore` (a bare-clone container's `CLAUDE.md` is outside every worktree and needs
+nothing).
 
 **Write the host repo's adapter** when the tracker is "other", at the confirmed path, drafts
 too.

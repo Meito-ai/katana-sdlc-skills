@@ -144,7 +144,10 @@ A full `/setup-katana-skills` run previews every change before writing:
 
 - **Skill selection and migrations.** Existing picks start selected. Setup adds required sibling
   skills and upstream dependencies, aligns Katana entries to setup's tag, migrates moved paths, and
-  removes unselected or retired skills.
+  removes unselected or retired skills. `wsjf` is optional for planning flows: it starts selected on
+  first setup, starts selected on later runs and upgrades only if already installed, can be added or
+  removed independently, and removing it clears setup-managed `WSJF scope:` while preserving scores
+  on existing tickets.
 - **Agent instructions.** Setup creates or updates the marker-delimited `## Katana skills` block in
   `AGENTS.md` (and cleans up duplicate managed blocks in `CLAUDE.md` when it references `@AGENTS.md`).
   Instructions outside the markers stay untouched.

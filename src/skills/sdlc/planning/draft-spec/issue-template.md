@@ -39,7 +39,7 @@ Home: <factory repo>
 - <doc, URL, ADR, item, or decision per fact>
 
 ## WSJF
-<wsjf block, or: Inherits <epic>'s priority.>
+<wsjf block when scored or preserved on update; omit heading on new items when `wsjf` is absent; for a task with a parent epic, write `Inherits <epic>'s priority.` once without adding a new heading>
 ```
 
 ## Self-contained clarity
@@ -70,8 +70,13 @@ requirements.
 - **Acceptance criteria**: [EARS](ears.md); include `Repo DoD` link only if the repo's knowledge
   base defines one.
 - **Out of scope**: always present. **Sources**: standalone issues only.
-- **WSJF**: block if value-test passes, inherits line for a task, or heading alone for caller
-  scoring (never a placeholder).
+- **Priority / WSJF**: classify tasks independently of `wsjf` via the value test (_"if shipped
+  alone, would someone gain measurable value?"_). A task with a parent epic carries
+  `Inherits <epic>'s priority.` once (under `## WSJF` when `wsjf` is installed, or as a standalone
+  line at the end with no new heading when absent — never duplicate an existing inheritance line).
+  For eligible items, include the `## WSJF` block when `wsjf` scores it (or the heading alone for
+  caller scoring; never a placeholder); when `wsjf` is absent, omit `## WSJF` on new items and
+  preserve any existing `## WSJF` block unchanged on updates.
 
 Relations are set by the publisher; for pasteable text, add `Blocked by: <titles>` or
 `Blocked by: none (can start immediately)` under line 1.

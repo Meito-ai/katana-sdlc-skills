@@ -11,4 +11,4 @@ Applies in step 7, item 3:
 ## The report
 
 Include links plus: omitted labels, failed moves (item + state per [moves.md](moves.md)), `draft-spec`
-grounding corrections, and WSJF score (`wsjf` `callers.md` format + problems).
+grounding corrections, and — when `wsjf` ran — the WSJF score (`wsjf` `callers.md` format + problems).

@@ -6,7 +6,8 @@ Applies when the input is a tracker item or an overlap question chooses to refin
   Pass the existing card/issue and PRD into step 5.
 - **Preserved**: comments, assignee, state, cycle, parent, existing relations, `needs-ui-design`
   (only designers clear `needs-ui-design`), and unrelated labels (update labels incrementally per
-  `draft-spec`'s label plan). Re-score existing `## WSJF` in step 7.
+  `draft-spec`'s label plan). Re-score existing `## WSJF` in step 7 when `wsjf` is installed;
+  otherwise keep it unchanged.
 - **`needs-tech-design` refinement**: when the user chooses to settle design **now**, run
   `tech-design` per [deferred.md](deferred.md), replacing design placeholders while keeping accepted
   requirements. Step 8 then removes `needs-tech-design` and adds `ready-for-agent` only on eligible

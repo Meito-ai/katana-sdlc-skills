@@ -1,6 +1,6 @@
 ---
 name: build-up-spec
-description: "Shape an idea, a backlog item or nothing into an epic with a PRD or an agent-sized issue: survey, grill, draft EARS requirements, frame the outcome, score WSJF, publish. The design can be deferred."
+description: "Shape an idea, a backlog item or nothing into an epic with a PRD or an agent-sized issue: survey, grill, draft EARS requirements, frame the outcome, optionally score WSJF, publish. Design can be deferred."
 disable-model-invocation: true
 metadata:
   requires: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/productivity/grilling"
@@ -23,11 +23,12 @@ publishing a ready epic whether to slice it now.
 ## Requirements
 
 - Upstream from `mattpocock/skills` >= v1.3.2 (declared in `apm.yml`): **`grilling`**.
-- Katana skills: **`survey-area`, `draft-spec`, `tech-design`, `outcome-framing`, `wsjf`,
+- Katana skills: **`survey-area`, `draft-spec`, `tech-design`, `outcome-framing`,
   `slice-spec`**, and **`issue-tracker`** ([contract](../issue-tracker/SKILL.md), operations in
   bold).
 - **In a factory repo** (`<!-- factory-repo:start -->` in `AGENTS.md`): **`resolve-workspace`**.
-- **When installed:** `bug-intake` (if [restate.md](restate.md) detects a bug report).
+- **When installed:** `wsjf` (optional priority scoring), `bug-intake` (if
+  [restate.md](restate.md) detects a bug report).
 
 ## 1. Read input
 
@@ -63,8 +64,9 @@ Run `grilling` starting with step 3's restatement plus queued questions, formatt
 Settle scope, requirements, expected behaviour, and the recovery walk in [branches.md](branches.md)
 first. Then use `tech-design` per [deferred.md](deferred.md) to check whether any open technical
 decision is significant before asking about design timing or technical choices. Cover the remaining
-[branches](branches.md), settling **level** last (an issue failing `wsjf`'s value test is a **task**
-and needs a parent epic). If the user decides not to do the work, follow [wontfix.md](wontfix.md).
+[branches](branches.md), settling **level** last (an issue failing the value test in
+[issue-template.md](../draft-spec/issue-template.md) is a **task** and needs a parent epic). If the
+user decides not to do the work, follow [wontfix.md](wontfix.md).
 Done when grilling's frontier is empty, the user has confirmed the level, and any immediate
 significant design has explicit approval per [deferred.md](deferred.md).
 
@@ -80,11 +82,14 @@ or deferred placeholders).
 - **Epic**: run `outcome-framing` per [epic.md](epic.md).
 - **Issue**: confirm parent epic (chosen in grilling, or none; required for tasks).
 
-## 7. Score WSJF
+## 7. Priority and WSJF
 
-Tasks skip scoring (`Inherits <epic>'s priority.`). Otherwise **Search** open items at the draft's
-level in `WSJF scope:` (else target) and run `wsjf` (if no reference items exist, report and leave
-unscored).
+Tasks skip scoring and record `Inherits <epic>'s priority.` per
+[issue-template.md](../draft-spec/issue-template.md). For an eligible (non-task) item, when `wsjf`
+is installed: **Search** open items at the draft's level in `WSJF scope:` (else target) and run
+`wsjf` (if no reference items exist, report and leave unscored). When `wsjf` is absent, skip
+reference search, scoring, and new score writes, preserving any existing `## WSJF` block on
+updates.
 
 ## 8. Preview and publish
 
@@ -97,8 +102,9 @@ unscored).
    create approved missing labels (**Labels**), **Create an item** or **Update an item**
    incrementally ([refining.md](refining.md); epic PRD per [epic.md](epic.md); amend parent PRD via
    **Epic PRD**; plus any separate item explicitly approved in grilling and listed in the preview),
-   move per [moves.md](moves.md), embed the WSJF block, and write cold-start anchor blocks via `wsjf`
-   `upsert` + **Update an item**. If the tracker is unreachable, return pasteable text.
+   move per [moves.md](moves.md), and when `wsjf` ran, embed the WSJF block and write any cold-start
+   anchor blocks via `wsjf` `upsert` + **Update an item**. If the tracker is unreachable, return
+   pasteable text.
 4. **Hand off**: report the link or unsaved text. For a deferred item, suggest `/tech-design <id>`
    (or settling during `/implement-issue <id>` for an issue) and stop. For a ready epic, ask once
    whether to slice it now per [epic.md](epic.md).

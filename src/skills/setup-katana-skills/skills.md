@@ -29,14 +29,15 @@ Read this in step 1. Every skill comes from `Meito-ai/katana-sdlc-skills` at `sr
 ## What a pick brings with it
 
 Picking `tech-design` also picks `issue-tracker`.
-Picking `build-up-spec` also picks `tech-design`, `survey-area`, `draft-spec`, `outcome-framing`, `wsjf`, `slice-spec` and `issue-tracker`.
-Picking `slice-spec` also picks `tech-design`, `survey-area`, `draft-spec`, `wsjf` and `issue-tracker`.
-Picking `bug-intake` also picks `survey-area`, `draft-spec`, `wsjf`, `check-ready` and `issue-tracker`.
+Picking `build-up-spec` also picks `tech-design`, `survey-area`, `draft-spec`, `outcome-framing`, `slice-spec` and `issue-tracker`.
+Picking `slice-spec` also picks `tech-design`, `survey-area`, `draft-spec` and `issue-tracker`.
+Picking `bug-intake` also picks `survey-area`, `draft-spec`, `check-ready` and `issue-tracker`.
 Picking `intake` also picks `survey-area`, `check-ready`, `bug-intake`, `build-up-spec`, `slice-spec`, `implement-issue` and `issue-tracker`, and so what those pick.
 Picking `implement-issue` also picks `check-ready`, `tech-design`, `security-review`, `open-pr` and `issue-tracker`.
 Picking `open-pr` also picks `security-review` and `issue-tracker`.
 On GitHub, picking `open-pr` or `implement-issue` also picks `visual-pr`. On GitHub means `origin` or a factory repo's linked repo `remote` is on GitHub.
 In a factory repo, picking any of `intake`, `build-up-spec`, `bug-intake`, `tech-design`, `slice-spec` and `implement-issue` also picks `resolve-workspace`.
+`wsjf` is optional for `build-up-spec`, `bug-intake`, `slice-spec`, and `intake`: on first setup (no other Katana skills or `<!-- katana-skills:start -->` block yet), it starts selected and can be unchecked even when those skills are picked; on later runs and upgrades, it starts selected only if already installed (including moved paths), and can be added or removed independently without forcing or blocking those skills.
 A skill that a picked skill needs stays picked: if the user unselects one, name the skill that needs it.
 
 ## Entry forms

@@ -99,7 +99,7 @@
 <text x="558" y="209" font-size="18">Issue criteria</text>
 <rect class="skill" x="282" y="262" width="210" height="64" rx="10" stroke-width="2"/>
 <text x="294" y="288" font-size="20" font-weight="bold">wsjf</text>
-<text x="294" y="313" font-size="18">Score if eligible</text>
+<text x="294" y="313" font-size="18">Score if installed</text>
 <rect class="human" x="546" y="262" width="210" height="64" rx="6" stroke-width="2"/>
 <text x="558" y="288" font-size="20" font-weight="bold">PO or Engineer</text>
 <text x="558" y="313" font-size="18">Edit or publish</text>
@@ -140,7 +140,7 @@
 <text x="30" y="209" font-size="18">Check spec gaps</text>
 <rect class="skill" x="282" y="158" width="210" height="64" rx="10" stroke-width="2"/>
 <text x="294" y="184" font-size="20" font-weight="bold">wsjf</text>
-<text x="294" y="209" font-size="18">Score the bug</text>
+<text x="294" y="209" font-size="18">Score if installed</text>
 <rect class="skill" x="546" y="158" width="210" height="64" rx="10" stroke-width="2"/>
 <text x="558" y="184" font-size="20" font-weight="bold">draft-spec</text>
 <text x="558" y="209" font-size="18">Confirmed / go-ahead</text>
@@ -186,7 +186,7 @@
 <text x="558" y="209" font-size="18">Each child ticket</text>
 <rect class="skill" x="282" y="158" width="210" height="64" rx="10" stroke-width="2"/>
 <text x="294" y="184" font-size="20" font-weight="bold">wsjf</text>
-<text x="294" y="209" font-size="18">Value items only</text>
+<text x="294" y="209" font-size="18">Optional if installed</text>
 <rect class="outcome" x="18" y="158" width="210" height="64" rx="24" stroke-width="2"/>
 <text x="30" y="184" font-size="20" font-weight="bold">Tickets</text>
 <text x="30" y="209" font-size="18">Blockers first</text>
@@ -197,7 +197,7 @@
 <path class="line" d="M276 190 H235" marker-end="url(#arrow)"/>
 <text x="18" y="272" font-size="18">needs-tech-design → stop and run tech-design first.</text>
 <text x="18" y="300" font-size="18">Choose granularity (fine, balanced, coarse) and optional max new tickets.</text>
-<text x="18" y="328" font-size="18">Order by dependencies then WSJF, prefix n/N ·, reconcile reruns, update Execution plan.</text>
+<text x="18" y="328" font-size="18">Order by dependencies (and WSJF if installed), prefix n/N ·, reconcile reruns, update Execution plan.</text>
 </g>
 <g transform="translate(12 1066)">
 <rect class="stage" x="0" y="0" width="2376" height="140" rx="0" stroke-width="2"/>

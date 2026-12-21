@@ -27,7 +27,7 @@ branch file below whenever its condition holds:
 |---|---|
 | [bare-clone.md](bare-clone.md) | `bare-clone-workflow` is picked |
 | [visual-pr.md](visual-pr.md) | `visual-pr` is picked or installed |
-| [tracker.md](tracker.md) | `issue-tracker` or `wsjf` is picked or installed |
+| [tracker.md](tracker.md) | `issue-tracker` or `wsjf` is picked or installed, or a setup-managed `WSJF scope:` line exists |
 | [upstream-pins.md](upstream-pins.md) | a picked skill declares an upstream, or step 5 check fails |
 | [migrations.md](migrations.md) | `apm.yml` pins a moved, consolidated, or retired path, or a local skill collides |
 | [factory-repo.md](factory-repo.md) | `AGENTS.md` has a `<!-- factory-repo:start -->` block |
@@ -68,7 +68,8 @@ Summarise findings and settle open choices per [interview.md](interview.md):
 
 1. **Skills & migrations**: show installed, moved, consolidated, and retired pins first
    ([migrations.md](migrations.md)), then available skills. Installed and migrated skills start
-   selected; picking a skill brings its required siblings ([skills.md](skills.md)).
+   selected; picking a skill brings its required siblings, and `wsjf` follows the optional defaults
+   in [skills.md](skills.md).
 2. **Branch file questions** for the chosen skills (ask `tracker.md`'s Verify after question 4).
 3. **Knowledge base** (when a planning/delivery skill is picked and no line exists yet).
 4. **Backlog** (`build-up-spec`, `bug-intake`, or `intake` picked; optional — can be set on first
@@ -107,21 +108,21 @@ Only if the user approved bare-clone conversion: follow [bare-clone.md](bare-clo
 
 ## 6. Wire
 
-Write the `## Katana skills` block between `<!-- katana-skills:start -->` and
+Write the approved `## Katana skills` block between `<!-- katana-skills:start -->` and
 `<!-- katana-skills:end -->` in `AGENTS.md` (creating it if missing) and in `CLAUDE.md` only when
 `CLAUDE.md` already exists without referencing `AGENTS.md` (if it references `AGENTS.md`, remove
 any stale duplicate block there). Leave every line outside the markers untouched.
 
-Apply branch-file wiring (local tracker file, custom adapter, PR workflow line, optional `visual-pr`
-hook) and remove any approved obsolete Katana hooks in `.claude/settings.json`. Never delete
-consumer-authored docs, verification maps, ADRs, tests, or runbooks.
+Apply the approved branch-file drafts (local tracker file, custom adapter, PR workflow line,
+optional `visual-pr` hook) and remove any approved obsolete Katana hooks in `.claude/settings.json`.
+Never delete consumer-authored docs, verification maps, ADRs, tests, or runbooks.
 
 ## 7. Report
 
 - Skills installed, migrated, removed, and wired; configured language (or default English); changed
   files (`git status --short`); `apm install --frozen` result.
 - Remind the user nothing is committed yet.
-- List installed entry points: `/intake`, `/build-up-spec`, `/bug-intake`, `/slice-spec`,
+- List installed entry points: `/intake`, `/build-up-spec`, `/bug-intake`, `/slice-spec`, `/wsjf`,
   `/tech-design`, `/implement-issue`, `/open-pr`, `/security-review`, `/clone-code-repos`,
   `/paas-pulumi-infra-setup` (only those installed) plus branch-file notes.
 - Note that rerunning `/setup-katana-skills` updates pins and rewrites the block,
