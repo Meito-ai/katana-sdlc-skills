@@ -1,0 +1,32 @@
+#!/bin/sh
+set -eu
+
+# Install a reviewed copy once per clone. Never run hook code from the incoming branch.
+if [ "${1:-}" = --install ]; then
+  if git config --get core.hooksPath >/dev/null; then
+    echo 'Custom core.hooksPath configured. Keep it and integrate the hook manually.' >&2
+    exit 1
+  fi
+  hooks=$(git rev-parse --path-format=absolute --git-common-dir)/hooks
+  hook=$hooks/post-checkout
+  mkdir -p "$hooks"
+  if [ -e "$hook" ] || [ -L "$hook" ]; then
+    if [ -f "$hook" ] && [ -x "$hook" ] && cmp -s "$0" "$hook"; then exit 0; fi
+    echo "Refusing to replace existing hook: $hook" >&2
+    exit 1
+  fi
+  set -C
+  cat "$0" > "$hook"
+  chmod +x "$hook"
+  exit 0
+fi
+
+# Git passes an all-zero previous HEAD on initial checkout (SHA-1 or SHA-256).
+[ "$3" = 1 ] || exit 0
+case "$1" in ''|*[!0]*) exit 0 ;; esac
+[ -f .git ] && [ -f apm.yml ] || exit 0
+
+if ! apm install --frozen; then
+  echo "Skills not installed. Fix the error and retry 'apm install --frozen' in $PWD." >&2
+  exit 1
+fi
