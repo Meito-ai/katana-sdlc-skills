@@ -320,15 +320,15 @@ dependencies:
   deployed_file_hashes:
     .agents/skills/intake/LICENSE-mattpocock-skills: sha256:d43c9290f231ed81d8ea34a18822dc480f70dc276e32a1ea6bd4a1868cca262e
     .agents/skills/intake/LICENSE-warp-factory-examples: sha256:f60affcd96e7e4ca2a23bb8574bfd1cf65081ba279caddd33856ab24b2f24c0c
-    .agents/skills/intake/SKILL.md: sha256:5fbb84a61c9f396dd92fb5da3d074519fc1721a9218aa141d5c76b01cf1e4093
+    .agents/skills/intake/SKILL.md: sha256:9ce453c46b15e4922312c78a85fa840a07db2a3904be76905a2fc396919394cf
     .agents/skills/intake/answer.md: sha256:5ab5d079189c8906140ad56f397cebd517121011bd4a82db0602aa8e0383b60e
     .claude/skills/intake/LICENSE-mattpocock-skills: sha256:d43c9290f231ed81d8ea34a18822dc480f70dc276e32a1ea6bd4a1868cca262e
     .claude/skills/intake/LICENSE-warp-factory-examples: sha256:f60affcd96e7e4ca2a23bb8574bfd1cf65081ba279caddd33856ab24b2f24c0c
-    .claude/skills/intake/SKILL.md: sha256:5fbb84a61c9f396dd92fb5da3d074519fc1721a9218aa141d5c76b01cf1e4093
+    .claude/skills/intake/SKILL.md: sha256:9ce453c46b15e4922312c78a85fa840a07db2a3904be76905a2fc396919394cf
     .claude/skills/intake/answer.md: sha256:5ab5d079189c8906140ad56f397cebd517121011bd4a82db0602aa8e0383b60e
   source: local
   local_path: ./src/skills/sdlc/planning/intake
-  content_hash: sha256:6aa72ad3bdce33beac8906cf444a5a02a5613959c83a29d5653f40dee8d9f612
+  content_hash: sha256:2fe1468653fe6471829c39247619ddec132c79024b1605764b9c2ce5f0e26f88
   is_dev: true
 - repo_url: _local/issue-tracker
   name: issue-tracker
@@ -2132,7 +2132,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/intake
   active_owner: ./src/skills/sdlc/planning/intake
-  content_hash: sha256:5fbb84a61c9f396dd92fb5da3d074519fc1721a9218aa141d5c76b01cf1e4093
+  content_hash: sha256:9ce453c46b15e4922312c78a85fa840a07db2a3904be76905a2fc396919394cf
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/intake/answer.md
@@ -4040,7 +4040,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/intake
   active_owner: ./src/skills/sdlc/planning/intake
-  content_hash: sha256:5fbb84a61c9f396dd92fb5da3d074519fc1721a9218aa141d5c76b01cf1e4093
+  content_hash: sha256:9ce453c46b15e4922312c78a85fa840a07db2a3904be76905a2fc396919394cf
 - kind: project-relative
   target: claude
   value: .claude/skills/intake/answer.md

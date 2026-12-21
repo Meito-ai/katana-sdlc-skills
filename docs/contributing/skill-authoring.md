@@ -63,9 +63,8 @@ specific external orchestrator (such as Warp); orchestration belongs in the call
   model-invoked so higher-level skills can invoke it via the `Skill` tool.
 - **User-invoked entry points** that should never auto-trigger on casual conversation (`intake`,
   `build-up-spec`, `bug-intake`, `setup-katana-skills`, `setup-factory-repo`, `clone-code-repos`,
-  `paas-pulumi-infra-setup`) set `disable-model-invocation: true`. (`intake` can still hand off to
-  `build-up-spec` or `bug-intake` in the same session, or point the user to `/build-up-spec` /
-  `/bug-intake`.)
+  `paas-pulumi-infra-setup`) set `disable-model-invocation: true`. (`intake` can run
+  `build-up-spec` or `bug-intake` in the same session when the user explicitly asks to continue.)
 
 ## Scripts shipped inside a skill
 

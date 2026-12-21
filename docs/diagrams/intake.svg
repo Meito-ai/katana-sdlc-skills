@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="660" height="676" viewBox="0 0 660 676" role="img" aria-labelledby="title summary">
 <title id="title">How intake routes work that needs planning or delivery</title>
-<desc id="summary">Intake gathers code context, checks readiness, and routes directly to build-up-spec, bug-intake, slice-spec, or implement-issue. Routine design follows existing patterns; only significant decisions require Engineer approval.</desc>
+<desc id="summary">Intake gathers code context, checks readiness, and recommends build-up-spec, bug-intake, slice-spec, or implement-issue. The downstream workflow starts on request.</desc>
 <style>
   text { font-family: Arial, Helvetica, sans-serif; fill: #202833; }
   .canvas { fill: #fff; }
@@ -39,7 +39,7 @@
 <text x="249" y="101" font-size="16">Ready to build?</text>
 <rect class="check" x="459" y="47" width="184" height="74" rx="16" stroke-width="2"/>
 <text x="471" y="77" font-size="19" font-weight="bold">Route</text>
-<text x="471" y="101" font-size="16">Pick one path</text>
+<text x="471" y="101" font-size="16">Report next skill</text>
 <path class="line" d="M205 84 H230" marker-end="url(#arrow)"/>
 <path class="line" d="M427 84 H452" marker-end="url(#arrow)"/>
 </g>

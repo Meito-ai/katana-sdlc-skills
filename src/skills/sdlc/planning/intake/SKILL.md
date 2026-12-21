@@ -1,6 +1,6 @@
 ---
 name: intake
-description: "Route any incoming request, free text, error report or tracker item: answer a question, record a duplicate, or hand off to bug-intake, build-up-spec, slice-spec or implement-issue."
+description: "Classify a request, error report, or tracker item, then answer a question, record a duplicate, or recommend the next planning or delivery skill."
 disable-model-invocation: true
 metadata:
   adapted-from: "https://github.com/warpdotdev/warp-factory-examples/tree/dd169643/examples/warp-default-blueprint; https://github.com/mattpocock/skills/tree/f3fc5632/skills/engineering/triage"
@@ -9,8 +9,8 @@ metadata:
 
 # Intake
 
-Classify any incoming request — free text, an error/bug report, or a tracker item — and route it to
-the right next step so nobody has to choose one up front.
+Classify free text, error reports, and tracker items. Identify the next step so the user can decide
+whether to proceed.
 
 Ask nothing during triage itself: when goal or kind is ambiguous, choose the best-supported default
 (marking it provisional so the downstream skill confirms it with a person). Never close an item as
@@ -20,8 +20,8 @@ Ask nothing during triage itself: when goal or kind is ambiguous, choose the bes
 
 - **`survey-area`**, **`check-ready`**, and **`issue-tracker`** (operations named in bold below).
 - **In a factory repo** (`<!-- factory-repo:start -->` in `AGENTS.md`): **`resolve-workspace`**.
-- **Downstream skills by route**: `bug-intake`, `build-up-spec`, `slice-spec`, and `implement-issue`
-  (checked when that route is chosen).
+- **When continuing at the user’s request**: `bug-intake`, `build-up-spec`, `slice-spec`, or
+  `implement-issue`, depending on the route.
 
 ## 1. Gather context
 
@@ -63,10 +63,15 @@ Apply the first rule that matches, citing evidence from the request, code, candi
 9. **Broken behaviour** (something worked or should work and fails): route to **bug**.
 10. **New feature or change**: route to **feature**.
 
-## 3. Hand off
+## 3. Report the route
 
-Carry the request, sources, area notes, workspace bindings, and any provisional assumptions directly
-into the next step so nothing is re-surveyed:
+For planning and delivery routes, return the recommended skill with the request, sources, area notes,
+workspace bindings, and provisional assumptions. Stop after reporting the route unless the user
+explicitly asks to continue into that work. A ready verdict or `ready-for-agent` label establishes
+readiness only. Worktree creation, workspace registration, dependency installation, and implementation
+checks belong to the authorized downstream workflow.
+
+For answer and duplicate routes, complete the applicable action below.
 
 - **`answer`**: follow [answer.md](answer.md). If investigation reveals a real change is needed, add
   the findings to the request and re-route once as a change (never loop twice). Otherwise return the
@@ -74,7 +79,7 @@ into the next step so nothing is re-surveyed:
 - **`duplicate`**: for a tracker candidate, **Comment** the request on the original item, **Close as
   duplicate** if the input is a tracker item, and report both links. For a code-only match, report
   the code location and stop without touching the tracker.
-- **`bug`**: hand off to `bug-intake`.
-- **`feature`**: hand off to `build-up-spec`.
-- **`slice`**: hand off to `slice-spec`.
-- **`ready`**: hand off to `implement-issue`.
+- **`bug`**: recommend `bug-intake`.
+- **`feature`**: recommend `build-up-spec`.
+- **`slice`**: recommend `slice-spec`.
+- **`ready`**: recommend `implement-issue`.
