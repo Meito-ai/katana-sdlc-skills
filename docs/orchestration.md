@@ -55,7 +55,7 @@ repository tag with `source:` and selects skills with `include:` / `exclude:`:
 
 ```yaml
 # skills/katana.yaml
-source: github.com:Meito-ai/katana-sdlc-skills@v0.21.4
+source: github.com:Meito-ai/katana-sdlc-skills@v0.22.0
 include:
   - src/skills/sdlc/delivery/implement-issue
   - src/skills/sdlc/planning/check-ready

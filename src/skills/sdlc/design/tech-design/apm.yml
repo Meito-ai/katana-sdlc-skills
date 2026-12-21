@@ -3,7 +3,7 @@
 #
 # `version:` is kept equal to package.json by scripts/sync-apm-version.js.
 name: tech-design
-version: 0.21.4
+version: 0.22.0
 description: Assess and settle significant technical decisions before coding
 license: MIT
 

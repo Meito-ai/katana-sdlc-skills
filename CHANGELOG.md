@@ -1,5 +1,29 @@
 # katana-sdlc-skills
 
+## 0.22.0
+
+### Minor Changes
+
+- [#160](https://github.com/Meito-ai/katana-sdlc-skills/pull/160) - Breaking release simplifying Katana from 36 to 22 purpose-organized skills:
+  
+  - **Reorganized SDLC skill paths by purpose:** moved surviving SDLC skills from `src/skills/sdlc/{flows,atomic,adapters,utilities}/` to `src/skills/sdlc/{planning,design,delivery,workspace,tracker}/`, removing the `atomic`/`flow` split, mandatory `Inputs`/`Outputs`/`Results` schemas, last-line result tokens, run folders, ledgers, attempt counters, and persisted timers.
+  - **Rewrote delivery and design skills and added `security-review`:**
+    - `implement-issue` now handles a direct request, single ticket, or whole spec (interactively or as a bounded headless worker in orchestrators such as Warp), reusing upstream `tdd`, `diagnosing-bugs`, and `code-review` from `mattpocock/skills` (`>= v1.3.2`) and recording one ADR per new significant approved decision.
+    - `security-review` adds targeted, diff-grounded security review for changes affecting authn/authz, secrets, cryptography, untrusted input, queries, shell execution, endpoints, trust boundaries, CI/infra privileges, or security-sensitive dependencies.
+    - `tech-design` folds in `triage-tech-design` and `draft-design`, skipping interruptions for routine patterns and requiring human approval before coding on significant open choices.
+    - `open-pr` folds in PR monitoring and in-scope CI/feedback repair from `repair-pr` and `assess-pr`, preserves human edits via `visual-pr`, supports GitHub and GitLab plus description-only mode without host CLIs, and uses a minimal stateless guard before modifying an existing PR.
+  - **Consolidated planning skills:** folded `triage-request` into `intake`, `reproduce-bug` into `bug-intake`, and `draft-slices` into `slice-spec`, while preserving discovery, specification, prioritization, and slicing workflows across `intake`, `bug-intake`, `build-up-spec`, `draft-spec`, `outcome-framing`, `wsjf`, `slice-spec`, `survey-area`, and `check-ready`.
+  - **Retired 15 skills:** removed `build-issue`, `check-change`, `review-change`, `address-findings`, `verify-change`, `verify-behavior`, `create-verification-map`, `maintain-verification-map`, `repair-pr`, `assess-pr`, `triage-tech-design`, `draft-design`, `triage-request`, `draft-slices`, and `reproduce-bug`.
+  - **Upgrade action:** update `setup-katana-skills` and run `/setup-katana-skills` to migrate pinned paths, remove retired pins and obsolete Katana hooks, and add `engineering/code-review` to your `mattpocock/skills` union pin. Consumer-authored verification maps, ADRs, tests, and runbooks are preserved untouched.
+
+### Patch Changes
+
+- [#162](https://github.com/Meito-ai/katana-sdlc-skills/pull/162) - `tech-design`, `implement-issue`, and `open-pr` now prioritize the simplest complete solution across code, tests, and evals: preferring safe reuse of existing code, platform features, or installed dependencies, going direct when reuse is unsafe or harder to maintain, and fixing shared causes once across affected callers while preserving safeguards and scope. Existing approval, ADR, review, and merge workflows stay unchanged, and no setup changes are required.
+
+- [#161](https://github.com/Meito-ai/katana-sdlc-skills/pull/161) - - `implement-issue` now checks readiness on each tracked issue before moving or coding, reporting missing information, incomplete specs, pending UX design, oversized items, or open blockers while continuing independent ready tickets in a whole spec and preserving direct free-text work. Re-running `/setup-katana-skills` optionally installs `check-ready` alongside `implement-issue`; standalone `implement-issue` installs continue working with its built-in readiness rules.
+  - `build-up-spec`, `draft-spec`, `slice-spec`, `bug-intake`, and `tech-design` now defer all tracker writes until approval, apply `ready-for-agent` only to eligible issues (never epics or UX-pending work), leave clearing `needs-ui-design` to designers, keep active work in progress after design approval, and prioritize waiting labels (`needs-info`, `needs-spec`, `needs-ui-design`) ahead of `needs-tech-design` during moves.
+  - `issue-tracker` and `open-pr` now enforce incremental label updates (`addLabels`/`removeLabels` in Linear), preserve unrelated labels, types, parents, blockers, and readiness labels across moves, respect labels-only (`States: none`) workflows, move items to mapped `in-review` only when every expected PR is open and non-draft, and generate PR links through the tracker adapter's **PR link** operation (`Refs` for shared work and `Closes` for the PR completing an item in Linear).
+
 ## 0.21.4
 
 ### Patch Changes
