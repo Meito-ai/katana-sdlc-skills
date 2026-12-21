@@ -197,8 +197,10 @@ container holding `.bare/`). Linked code repos need no `apm.yml`, no Katana skil
 block: `resolve-workspace` reads each repo's own `AGENTS.md` / `CLAUDE.md`, CI workflows, ADRs, and
 manifests.
 
-See [Headless use and Warp](./orchestration.md#multi-repo-workspaces) for running multi-repo
-delivery from an external orchestrator.
+For headless delivery, the factory orchestrator should follow the
+[Open Factory Spec](https://www.warp.dev/open-source/open-factory-spec). See
+[multi-repo workspaces](./orchestration.md#multi-repo-workspaces) for how workers use the
+checkouts it supplies. Local factory repos can use the registry above without a `factory.yaml`.
 
 ## Onboarding
 

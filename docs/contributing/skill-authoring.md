@@ -51,8 +51,10 @@ Skills under `src/skills/sdlc/` are organized by purpose:
 - **`src/skills/sdlc/tracker/<name>`** — shared issue-tracker adapter library (`issue-tracker`).
 
 Skills stay short, prose-driven, and composable without mandatory `## Inputs`/`## Outputs`/`## Results`
-schemas, last-line result tokens, run folders, ledgers, or scripted routing. Skills never name a
-specific external orchestrator (such as Warp); orchestration belongs in the caller or factory repo.
+schemas, last-line result tokens, run folders, ledgers, or scripted routing. Keep reusable skills
+independent of the orchestrator. Use the [Open Factory Spec](https://www.warp.dev/open-source/open-factory-spec)
+for factory definitions. Keep implementation-specific examples in the
+[orchestration guide](../orchestration.md).
 
 ### Invocation policy (`disable-model-invocation`)
 

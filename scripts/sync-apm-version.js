@@ -228,7 +228,7 @@ if (deferToReleasedMarketplace) {
 const [major, minor] = version.split(".");
 const escapedRepo = repo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const ownEntry = new RegExp(`^\\s*(?:-\\s+)?git:\\s*["']?(?:https://github\\.com/)?${escapedRepo}(?:[/"'\\s]|$)`);
-// The one-line form (`apm install "<repo>/<subpath>#vX.Y.Z"`) and Warp skill references
+// The one-line form (`apm install "<repo>/<subpath>#vX.Y.Z"`) and Open Factory Spec imports
 // (`github.com:<repo>@vX.Y.Z`): only this repo's pin moves, wherever on the line it sits.
 const ownOneLine = new RegExp(`(?<![\\w./-])(${escapedRepo}(?:/[^\\s"'#@]*)?)([#@])v\\d+\\.\\d+\\.\\d+\\b`, "g");
 

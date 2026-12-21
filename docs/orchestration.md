@@ -1,12 +1,19 @@
-# Headless use and Warp
+# Factory orchestration and headless workers
 
-Katana's skills work in interactive local sessions and inside headless orchestrators such as Warp.
-Orchestration details (stages, blueprints, retries, artifact storage, and human gate routing) stay
-in the orchestrator or factory repo — never inside Katana's reusable skills.
+The factory orchestrator should follow the [Open Factory Spec (OFS)](https://www.warp.dev/open-source/open-factory-spec).
+Define the factory in `factory.yaml` and supporting files. Use the
+[specification for the declared schema version](https://github.com/warpdotdev/open-factory-spec/blob/main/SPEC.md)
+to configure workers, skills, runners and optional blueprint stages. Keep retries, artifact
+storage and approval routing in the factory configuration or orchestrator.
+
+OFS defines the factory configuration. The following contract describes how Katana divides
+work between the orchestrator and its workers.
 
 ## Bounded worker contract
 
-When an external orchestrator invokes Katana skills inside a worker:
+Use the assigned checkout, branch and skills. A worker can run in a regular clone without
+creating worktrees, registering an editor workspace or enabling a Git hook. When the factory
+supplies Katana and its dependencies, skip local APM installation in the target repositories.
 
 - **The orchestrator owns** workspace provisioning, branch/PR lifecycle, tracker state transitions,
   retries, and human approval gates (spec approval, significant technical design approval, and PR
@@ -47,97 +54,79 @@ For work spanning several repositories in a factory repo:
   operation (non-closing links for shared work across multiple PRs, closing links only for the PR
   completing an item).
 
-## Loading Katana skills in a Warp factory
+## Loading Katana skills
 
-Use the checkouts and skills the factory provides. Workers can run in regular clones without
-creating worktrees, registering an editor workspace or enabling a Git hook. When the factory
-supplies Katana and its dependencies, skip local APM installation in the target repositories.
+OFS makes `skills/<skill-name>/SKILL.md` available to all workers. To give a worker its own
+version, place the complete skill directory under `workers/<worker-name>/skills/`. The
+[worker-specific skill takes precedence](https://github.com/warpdotdev/open-factory-spec/blob/main/SPEC.md#skills-precedence)
+for that worker.
 
-In a Warp factory repository, load external skills with YAML skill reference files under `skills/`
-(factory-wide) or `agents/<agent-name>/skills/` (scoped to one agent). Each reference file pins a
-repository tag with `source:` and selects skills with `include:` / `exclude:`:
+For shared skills from Git, use [OFS import files](https://github.com/warpdotdev/open-factory-spec/blob/main/schemas/import.schema.json).
+These examples use OFS 0.2.0. Put each file under `imports/` beside the factory's `factory.yaml`.
+Each source pins a release, and `skills.include` selects paths relative to that repository.
 
 ```yaml
-# skills/katana.yaml
+# imports/katana.yaml
 source: github.com:Meito-ai/katana-sdlc-skills@v0.22.0
-include:
-  - src/skills/sdlc/delivery/implement-issue
-  - src/skills/sdlc/planning/check-ready
-  - src/skills/sdlc/design/tech-design
-  - src/skills/sdlc/delivery/security-review
-  - src/skills/sdlc/delivery/open-pr
-  - src/skills/sdlc/delivery/visual-pr
-  - src/skills/sdlc/workspace/resolve-workspace
+skills:
+  include:
+    - src/skills/sdlc/delivery/implement-issue
+    - src/skills/sdlc/planning/check-ready
+    - src/skills/sdlc/design/tech-design
+    - src/skills/sdlc/delivery/security-review
+    - src/skills/sdlc/delivery/open-pr
+    - src/skills/sdlc/delivery/visual-pr
+    - src/skills/sdlc/workspace/resolve-workspace
+    - src/skills/sdlc/tracker/issue-tracker
 ```
 
-Add the companion upstream skills from `mattpocock/skills` in a second reference file (using
-repository-relative paths per Warp's skill reference format):
+Add the upstream skills used by the implementation and design workers.
 
 ```yaml
-# skills/mattpocock.yaml
+# imports/mattpocock.yaml
 source: github.com:mattpocock/skills@v1.3.2
-include:
-  - skills/engineering/tdd
-  - skills/engineering/diagnosing-bugs
-  - skills/engineering/codebase-design
-  - skills/engineering/code-review
+skills:
+  include:
+    - skills/engineering/tdd
+    - skills/engineering/diagnosing-bugs
+    - skills/engineering/codebase-design
+    - skills/engineering/code-review
 ```
 
-Include planning skills (`src/skills/sdlc/planning/*`, `src/skills/sdlc/tracker/issue-tracker`) in
-`skills/katana.yaml` (and `skills/productivity/grilling` in `skills/mattpocock.yaml`) only if your
-factory runs planning stages too.
+For planning stages, add the relevant Katana planning skills and their dependencies, such as
+`skills/productivity/grilling` from `mattpocock/skills`.
 
-### Selecting one `code-review` implementation alongside `warp/core`
+### Choosing a code review skill
 
-The `warp/core` blueprint requires a factory-wide `code-review` skill (`skills/code-review/SKILL.md`)
-that defines the review stage's severity levels and posted review format. `mattpocock/skills` also
-ships a skill named `code-review` (`skills/engineering/code-review`). Loading both at factory scope
-creates a name collision.
+Choose one shared `code-review` skill. If the factory already provides it, omit
+`skills/engineering/code-review` from the upstream import. To give only the implementer a
+different self-review procedure, install that skill at
+`workers/implementer/skills/code-review/SKILL.md`. The review worker still uses the shared
+version. Katana's `security-review` is a separate skill.
 
-Pick **one** `code-review` implementation per scope:
+**Example with Warp Factories.** A factory extending `warp/core` can keep the blueprint's
+shared `code-review` so the review stage retains its severity levels and reporting format.
+If using [Warp skill reference files](https://docs.warp.dev/factories/factory-skills/) instead
+of OFS imports, place the references in `skills/` or `workers/<worker-name>/skills/` and use
+top-level `source` and `include` fields. Choose one loading method per skill.
 
-1. **Keep `warp/core`'s `code-review` factory-wide (recommended when extending `warp/core`).**
-   Omit `skills/engineering/code-review` from the factory-wide `skills/mattpocock.yaml` (or exclude
-   it) so every agent — including `implement-issue` — uses the factory's
-   `skills/code-review/SKILL.md`:
+## Example blueprint
 
-   ```yaml
-   # skills/mattpocock.yaml
-   source: github.com:mattpocock/skills@v1.3.2
-   include:
-     - skills/engineering/tdd
-     - skills/engineering/diagnosing-bugs
-     - skills/engineering/codebase-design
-   ```
+The orchestrator manages transitions, retries and PR submission.
 
-2. **Scope `mattpocock/skills`'s `code-review` to the implementer agent only.**
-   Keep `warp/core`'s `skills/code-review/SKILL.md` for the factory's review stage, and attach
-   `skills/engineering/code-review` only under `agents/implementer/skills/mattpocock-review.yaml` if
-   you want the implementer's self-review to use Matt Pocock's `code-review` prompt independently.
-
-Add `security-review` from Katana to both implementer and review agents (or factory-wide) — its name
-does not collide with `warp/core`.
-
-## Example Warp stage split
-
-Keep the blueprint minimal and let Warp own state transitions, retries, and PR submission:
-
-1. **Design stage (when significant choices are open):** run `tech-design` with the issue/spec and
-   route its proposal to a human approval gate before implementation starts.
-2. **Implementer worker(s):** run `implement-issue` in bounded headless mode on provisioned target
-   checkout(s). The worker returns tested commits, ADRs, check output, and prose findings without
-   pushing or prompting.
-3. **Review stage:** run the factory's chosen `code-review` skill plus Katana's `security-review`
-   when the diff touches security-sensitive surfaces. Route blocking findings back to the
-   implementer; otherwise advance.
-4. **PR stage:** run `open-pr` in description-only mode (with `visual-pr` in file mode on GitHub)
-   to produce the PR body, then push and open or update the PR through Warp's code-host integration.
+1. **Design.** When significant choices remain open, run `tech-design` with the issue or spec.
+   Route its proposal to a human for approval before implementation starts.
+2. **Implementation.** Run `implement-issue` in bounded headless mode in the assigned checkouts.
+   Each worker returns tested commits, ADRs, check output and findings without pushing or prompting.
+3. **Review.** Run the chosen `code-review` skill. Add Katana's `security-review` for changes
+   to security-sensitive code. Send blocking findings back to the implementer.
+4. **Publication.** Run `open-pr` in description-only mode with `visual-pr` in file mode on GitHub.
+   The orchestrator pushes the commits and opens or updates the PR through its code host integration.
    Humans review and merge the PR.
 
 ## What this repo verifies
 
 Katana's offline test suite (`npm test`) and optional `multi-repo-spec` evaluation scenario exercise
 the bounded headless worker contract, description-only `open-pr` / `visual-pr` output, and
-multi-repo integration using isolated local Git repositories and simulated host/tracker CLIs. Live
-Warp factory execution depends on your factory's own `factory.yaml`, credentials, and blueprint
-configuration.
+multi-repo integration using isolated local Git repositories and simulated host/tracker CLIs. To
+verify a live deployment, run the workflow with your factory definition, runner and credentials.

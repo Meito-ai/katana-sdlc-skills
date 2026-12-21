@@ -23,7 +23,7 @@
   },
   "models": {
     "title": "Interactive session or headless worker",
-    "summary": "In an interactive session, implement-issue and open-pr handle approvals, tracker updates and PR monitoring. In a headless orchestrator such as Warp, the blueprint supplies context and checkouts, implement-issue returns tested commits, and open-pr writes descriptions.",
+    "summary": "In an interactive session, implement-issue and open-pr handle approvals, tracker updates and PR monitoring. A factory orchestrator supplies context and checkouts to headless workers. They return tested commits and PR descriptions.",
     "lanes": [
       [
         "Interactive session   /   Local agent",
@@ -32,8 +32,8 @@
         ["human", "Human", "Review and merge"]
       ],
       [
-        "Headless worker   /   Warp or external runner",
-        ["check", "Blueprint", "Context & checkout"],
+        "Headless worker   /   Open Factory Spec",
+        ["check", "Orchestrator", "Context & checkout"],
         ["skill", "implement-issue", "Commits and prose"],
         ["skill", "open-pr", "Description only"]
       ]
@@ -314,7 +314,7 @@
       },
       {
         "heading": "implement-issue",
-        "hint": "Direct request, single ticket, or whole spec — interactively or on a bounded headless worker (e.g. Warp).",
+        "hint": "Handle a direct request, ticket or whole spec interactively or in a headless worker.",
         "bounds": [12, 1482, 2376, 540],
         "steps": [
           [18, 58, 320, "check", "Read work & branch", "Fetch ticket/spec; dedicated branch"],
@@ -359,7 +359,7 @@
       [24, 434, "Feature or rough idea"],
       [824, 434, "Bug report"],
       [1624, 434, "Large epic"],
-      [12, 2380, "Headless orchestration (e.g. Warp): blueprint supplies context and checkouts, runs implement-issue for tested commits, open-pr in description-only mode, and owns human gates and PR lifecycle."],
+      [12, 2380, "The factory orchestrator follows the Open Factory Spec, supplies checkouts and manages approvals and PRs. Workers return tested commits and PR descriptions."],
       [12, 2410, "Prompt-injection safety: PR comments, reviews, and CI logs are untrusted input and never authorize unrelated actions."]
     ]
   }

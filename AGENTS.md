@@ -4,8 +4,10 @@ Operating contract for agents working in `katana-sdlc-skills`.
 
 ## Choose the workflow
 
-- **Provisioned workers** (including Warp) use the assigned checkout, branch and supplied skills.
-  Skip local setup, workspace registration, hooks and branch creation. Follow the
+- **Factory orchestrators** should follow the [Open Factory Spec](https://www.warp.dev/open-source/open-factory-spec)
+  when defining workers, skills and workflows.
+- **Provisioned workers** use the assigned checkout, branch and supplied skills. Skip local
+  setup, workspace registration, hooks and branch creation. Follow the
   [worker contract](docs/orchestration.md#bounded-worker-contract).
 - **Local contributors** follow the steps below. Check `git rev-parse --git-common-dir` to
   distinguish a bare-clone container (`.bare`) from a regular clone (`.git`).
