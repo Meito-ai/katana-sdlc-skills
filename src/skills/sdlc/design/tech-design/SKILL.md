@@ -38,7 +38,7 @@ A choice is **significant** when it introduces a new pattern, library, or cross-
 For each open significant decision, design in `codebase-design` vocabulary (modules, interfaces, depth, seams, coupling):
 
 - State the problem, constraints, and affected interfaces or repositories.
-- Check first whether existing codebase behavior, platform features, or installed dependencies already meet the approved requirements safely without bypassing validation, error handling, security, or accessibility.
+- Check first whether existing codebase behavior, platform features, or installed dependencies already meet the approved requirements safely while retaining required validation, error handling, security, and accessibility.
 - Compare the genuine alternatives (typically 2-3 options) with concrete trade-offs, consequences, and whole-change maintenance burden (code, tests, and evals).
 - Recommend the simplest complete option clearly; when recommending a more complex option, name the specific requirement or risk the simpler approach misses.
 - Identify the testing seams, regression coverage, and any rollout steps.
