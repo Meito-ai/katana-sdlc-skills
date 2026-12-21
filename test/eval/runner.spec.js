@@ -294,11 +294,18 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
     assert.equal(spawnSync('tracker', ['get', 'ORD-11'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
     const intakeOk = readyIntake.verify({ reply: readyReply, sb, ctx });
     assert.equal(intakeOk.pass, true, intakeOk.detail);
+    const routeHeading = readyIntake.verify({
+      reply: 'Intake for ORD-11: route is **ready**. Next step: implement-issue.',
+      sb,
+      ctx,
+    });
+    assert.equal(routeHeading.pass, true, routeHeading.detail);
     for (const reply of [
       'ORD-11 is not **ready**. Do not run implement-issue.',
       "ORD-11 isn't ready. Do not run implement-issue.",
       'ORD-11 is labeled ready-for-agent. Next step: implement-issue.',
       'ORD-11 is blocked. ORD-10 is ready. Next step: implement-issue.',
+      'ORD-11 is blocked. ORD-10: route is ready. Next step: implement-issue.',
     ]) {
       const incorrectReport = readyIntake.verify({ reply, sb, ctx });
       assert.equal(incorrectReport.pass, false, reply);

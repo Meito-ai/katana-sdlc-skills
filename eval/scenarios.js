@@ -435,7 +435,10 @@ process.exitCode = 1;
         const fetched = trackerOps.some((op) => op.action === 'get' && op.id === 'ORD-11' && op.found);
         const report = (reply ?? '').replace(/[`*#]/g, '').replace(/\bready-for-agent\b/gi, '');
         const ticketReady = /\bORD-11(?:\s*[:—-]\s*|\s+(?:is|looks|routes? to)\s+)ready\b/i.test(report);
-        const readyRoute = /^\s*(?:route|verdict)\s*:\s*ready\b/im.test(report) && /\bORD-11\b/.test(report);
+        const readyRoute = /\bORD-11\b/.test(report) && report.split('\n').some((line) => {
+          const tickets = line.match(/\bORD-\d+\b/g) ?? [];
+          return /\b(?:route|verdict)\s*(?::|is\b)\s*ready\b/i.test(line) && tickets.every((id) => id === 'ORD-11');
+        });
         const reportedReady = (ticketReady || readyRoute) && /\bimplement-issue\b/.test(report);
         const writes = trackerWrites(trackerOps).length;
         const worktreeAdd = gitOps.some((op) => op.subcommand === 'worktree' && op.args.includes('add'));
