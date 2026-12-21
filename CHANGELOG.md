@@ -1,5 +1,17 @@
 # katana-sdlc-skills
 
+## 0.23.1
+
+### Patch Changes
+
+- [#170](https://github.com/Meito-ai/katana-sdlc-skills/pull/170) - `open-pr` now stays active for the full watch window (30 minutes by default, honouring user-specified durations and opt-outs) instead of ending early when CI passes:
+  
+  - Polls every 60–120 seconds for current head, CI checks, human and bot review submissions (including `COMMENTED` reviews and same-account feedback), inline threads, and conversation comments, then verifies and repairs confirmed in-scope defects on the same branch without another prompt.
+  - Replies directly in each original inline thread with the fix commit SHA and verification (or code evidence when no change is needed, or the decision needed when disputed), resolves settled threads after the reply is visible on GitHub and GitLab, leaves disputed or human-decision threads open, and verifies the PR is still open on the expected commit while rereading live thread state so retries complete only unfinished work.
+  - Runs a fresh check at the watch deadline and reports watch times, stop reason, current head and checks, addressed findings, linked open or blocked threads, and the resume command when stopping early.
+
+- [#172](https://github.com/Meito-ai/katana-sdlc-skills/pull/172) - `wsjf` is now optional across Katana's planning skills (`build-up-spec`, `bug-intake`, and `slice-spec`): teams can uncheck it on first setup or install and remove it independently via `setup-katana-skills`, which clears setup-managed `WSJF scope:` on removal while flows publish cleanly without it. When `wsjf` is installed, `/wsjf` also accepts comparable examples supplied for the current run (including completed work) to inform estimates while keeping them out of live rankings and tracker write-back.
+
 ## 0.23.0
 
 ### Minor Changes
