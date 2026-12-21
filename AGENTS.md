@@ -72,16 +72,34 @@ in the current directory. The procedure, including the mandatory workspace regis
 **`bare-clone-workflow`** skill (`.claude/skills/bare-clone-workflow/`) — this repo installs its own
 copy, so follow it here rather than improvising.
 
-After workspace registration, run these commands from the **new worktree root** before handoff.
-Git ignores the installed skills, so each worktree needs its own copies for Codex, Antigravity
-(`agy`), and Claude Code.
+### Automatic skill installation
+
+Once per trusted clone, run `sh scripts/post-checkout --install` from a worktree root to enable
+automatic skill installation. Git stores a copy in the shared hooks directory. The installer
+leaves existing hooks and custom `core.hooksPath` settings alone. To disable or update the hook,
+move the installed copy aside after checking it matches `scripts/post-checkout`.
+
+On initial checkout, `git worktree add` runs `apm install --frozen` in the new worktree using
+its own manifest and lockfile. Ordinary checkouts skip installation. For an untrusted revision,
+use `git worktree add --no-checkout` and review it before installing dependencies.
+If installation fails, Git can leave the worktree in place. Fix the error and retry
+`apm install --frozen` there before handoff.
+
+### Verify the new worktree
+
+After workspace registration, run these commands from the **new worktree root**. Git ignores
+installed skills, so check both the Codex/Antigravity and Claude Code copies. The fallback
+covers clones without the hook and avoids a second install when the hook succeeded.
 
 ```bash
-npm ci &&
-  apm install --frozen &&
-  test -f .agents/skills/implement-issue/SKILL.md &&
-  test -f .claude/skills/implement-issue/SKILL.md &&
-  npm test
+set -e
+npm ci
+if [ ! -f .agents/skills/implement-issue/SKILL.md ] || [ ! -f .claude/skills/implement-issue/SKILL.md ]; then
+  apm install --frozen
+fi
+test -f .agents/skills/implement-issue/SKILL.md
+test -f .claude/skills/implement-issue/SKILL.md
+npm test
 ```
 
 Report the worktree as ready only when all steps pass. If setup fails, report the path and the
