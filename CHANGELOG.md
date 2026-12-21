@@ -1,5 +1,15 @@
 # katana-sdlc-skills
 
+## 0.23.0
+
+### Minor Changes
+
+- [#167](https://github.com/Meito-ai/katana-sdlc-skills/pull/167) - `intake` reports when work is ready for `implement-issue` and starts implementation only when you ask. Ask to proceed in the same request or after seeing the readiness report.
+
+### Patch Changes
+
+- [#166](https://github.com/Meito-ai/katana-sdlc-skills/pull/166) - `setup-katana-skills` now lets teams configure a preferred language (such as Russian) for Katana conversations, interviews, approval gates, and new business-facing specifications via `### Language` in the managed `AGENTS.md` block, and supports `/setup-katana-skills language` to keep, change, or remove the preference independently. Unconfigured repositories continue to default to English with no migration required.
+
 ## 0.22.0
 
 ### Minor Changes

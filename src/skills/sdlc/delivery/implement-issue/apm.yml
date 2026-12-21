@@ -3,7 +3,7 @@
 #
 # `version:` is kept equal to package.json by scripts/sync-apm-version.js.
 name: implement-issue
-version: 0.22.0
+version: 0.23.0
 description: Implement a request, ticket or spec, test and review the integrated change, and hand off to open-pr
 license: MIT
 
