@@ -6,7 +6,8 @@ Applies when drafting an epic (adapts steps 2–4 of `SKILL.md`). Follow [templa
 
 - **Card**: title on line 1, then `## Goal`, `## Scope`, `## Out of scope`, and
   `## Success measures / DoD` (omitting `Spec:` and `## WSJF` so `outcome-framing` can frame it).
-  Preserve any existing `## WSJF` block unchanged at the end for re-scoring.
+  Preserve any existing `## WSJF` block unchanged at the end (for re-scoring when `wsjf` is
+  installed, or untouched when `wsjf` is absent).
 - **PRD**: `## Problem` (user view + current behaviour), `## Requirements` (`R1`, `R2`, … false
   today, traced to decisions/sources; preserve existing numbering when refining),
   `## Implementation decisions`, `## Testing seams`, `## Further notes`, and `## Sources`.

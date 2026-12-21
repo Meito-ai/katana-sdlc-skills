@@ -14,10 +14,11 @@ without editing the epic's card, WSJF, or PRD.
 
 ## Requirements
 
-- **`survey-area`, `draft-spec`, `wsjf`**, and **`issue-tracker`**
+- **`survey-area`, `draft-spec`**, and **`issue-tracker`**
   ([contract](../issue-tracker/SKILL.md), operations in bold).
 - **In a factory repo** (`<!-- factory-repo:start -->` in `AGENTS.md`): **`resolve-workspace`**.
-- **When installed:** `tech-design` (for an epic with deferred design).
+- **When installed:** `wsjf` (optional priority scoring and tie-break ordering), `tech-design` (for
+  an epic with deferred design).
 
 ## 1. Gather epic and survey
 
@@ -54,7 +55,8 @@ Draft the vertical breakdown following these rules:
   feasible count and explain why.
 - **Coverage, seams, value, repos, UI, and AC estimate**: for each slice list **Title**, **Blocked
   by**, **Covers** (`R` IDs or `none (prefactoring)`), **Seams** (new seams marked `(new)` with
-  reason), **What it delivers**, **Value test** (`passes` vs `task` per `wsjf`), **Repos** (in a
+  reason), **What it delivers**, **Value test** (`passes` if shipped alone delivers measurable
+  value, else `task`), **Repos** (in a
   factory repo), **UI** (`yes`/`no`), and **Estimated ACs** (for 11+ ACs, add an advisory note
   listing behaviours, one-session verifiability, and a justified `keep together` or split proposal;
   count alone never forces a split). Include a coverage table showing every requirement and scope
@@ -78,9 +80,11 @@ If the epic carries `needs-ui-design`, follow [ui-design.md](ui-design.md). For 
 draft its ticket with `draft-spec` (citing covered `R` numbers like `AC2 (R5)`, excluding sibling
 slices in `## Out of scope`, and covering each AC under an approved seam).
 
-Apply `wsjf`'s value test: tasks keep `Inherits <epic>'s priority.`. For passing tickets, **Search**
-open issues in `WSJF scope:` (default epic's target) and run `wsjf` once at issue level (if no
-reference items exist, publish unscored and note it).
+Classify each ticket by the value test (_"if shipped alone, would someone gain measurable
+value?"_): tasks record `Inherits <epic>'s priority.`. If `wsjf` is not installed, skip scoring
+without searching for score references, invoking `wsjf`, or writing scores. When `wsjf` is
+installed, for passing tickets **Search** open issues in `WSJF scope:` (default epic's target) and
+run `wsjf` once at issue level (if no reference items exist, publish unscored and note it).
 
 ## 5. Order and publish
 
@@ -88,9 +92,10 @@ On cycles, unresolved blockers, partial failures, or reruns with partial childre
 [recovery.md](recovery.md).
 
 1. **Order batch**: verify the dependency graph has no cycles and every blocker resolves cleanly.
-   Order blockers before dependents; among currently unblocked tickets, sort scored tickets by
-   descending WSJF while keeping unscored positions and ties in approved order. Prefix new batch
-   titles `n/N · <title>` (`N` = this batch only).
+   Order blockers before dependents; when `wsjf` scored tickets, sort scored unblocked tickets by
+   descending WSJF while keeping unscored positions and ties in approved order (when `wsjf` is
+   absent, follow dependencies and the approved order). Prefix new batch titles `n/N · <title>`
+   (`N` = this batch only).
 2. **Reconcile and create**: re-fetch live children (**Fetch an item**). Leave pre-existing children
    untouched; match any already-created tickets from an interrupted batch by title so reruns never
    duplicate them. Handle missing labels per [labels.md](labels.md). For each pending ticket in
@@ -98,7 +103,7 @@ On cycles, unresolved blockers, partial failures, or reruns with partial childre
    `draft-spec`'s label plan: `needs-info` if placeholders or open choices remain, `needs-ui-design`
    on `UI: yes` slices of a `needs-ui-design` epic, and `ready-for-agent` only on eligible issues
    carrying none of `needs-info`, `needs-spec`, `needs-ui-design`, or `needs-tech-design`; WSJF
-   block) and move per [moves.md](moves.md).
+   block when scored) and move per [moves.md](moves.md).
 3. **Place in column**: group published batch tickets by column and place them in publication order
    via **Move an item** where supported; otherwise keep them and report the `n/N ·` fallback.
 4. **Refresh `## Execution plan`**: re-fetch the epic and all live published children. Render one
@@ -106,10 +111,10 @@ On cycles, unresolved blockers, partial failures, or reruns with partial childre
    direct child-to-child blocker edges (keeping independent children parallel), replacing an
    existing `## Execution plan` in place or inserting before `## WSJF` / `# Spec` (else appending),
    without altering the card, `## WSJF`, or `# Spec`. Write via **Update an item**, write any
-   cold-start anchor WSJF blocks, and move the epic to `ready` per [moves.md](moves.md). If the
-   tracker is unreachable, return pasteable tickets in execution order with `n/N ·` titles and
-   `Blocked by:` lines.
+   cold-start anchor WSJF blocks when `wsjf` ran, and move the epic to `ready` per
+   [moves.md](moves.md). If the tracker is unreachable, return pasteable tickets in execution order
+   with `n/N ·` titles and `Blocked by:` lines.
 
 Report: ticket links in execution order, column placement (or numbering fallback), `## Execution
 plan` status, **Frontier** (immediately unblocked tickets), any `needs-info` tickets, failed moves,
-WSJF rankings, and any uncovered requirements with reasons.
+WSJF rankings (when `wsjf` ran), and any uncovered requirements with reasons.

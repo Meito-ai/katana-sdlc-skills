@@ -1,6 +1,6 @@
 ---
 name: wsjf
-description: "Score and rank work by WSJF (Weighted Shortest Job First): cost of delay over job size. Use when scoring or ranking an epic or an issue against reference items."
+description: "Score and rank work by WSJF (Weighted Shortest Job First): cost of delay over job size. Use when scoring or ranking an epic or an issue against backlog references or supplied examples."
 ---
 
 # WSJF
@@ -55,32 +55,43 @@ node <skill-dir>/scripts/wsjf.mjs rank --today <YYYY-MM-DD> --format json <<'JSO
 JSON
 ```
 
-If no open reference items exist, report that and leave targets unscored. Note any `malformed`,
-`stale` (>90 days old), or `past-dated` blocks in `problems` while preserving existing reference
-scores.
+For ad hoc calibration, a team may supply comparable examples directly to `/wsjf` for the current
+run, including examples from completed work (descriptions, scores, or both). Use supplied examples
+for this run only — never search completed history automatically, save examples for later runs,
+include them in the live ranking, or write blocks back to them. If passed into `wsjf.mjs rank`,
+mark each supplied example `"calibration": true` so it stays out of `ranked`, `unscored`, and the
+ranking table.
+
+If neither open reference items nor supplied examples exist, report that and leave targets
+unscored. Note any `malformed`, `stale` (>90 days old), or `past-dated` blocks in `problems` while
+preserving existing reference scores.
 
 ### 2. Cold start
 
-Fewer than 3 scored references -> propose anchors per [cold-start.md](cold-start.md) before scoring
-targets.
+Fewer than 3 scored open references -> use any supplied calibration examples for this run, or
+propose anchors from live unscored open references per [cold-start.md](cold-start.md) before scoring
+targets. Never propose supplied examples as writable anchors.
 
 ### 3. Score
 
-For each input (BV, RR/OE, TC, Size), pick a Fibonacci value **anchored on a reference** and checked
-against [rubric.md](rubric.md), with a one-line rationale naming its reference:
+For each input (BV, RR/OE, TC, Size), pick a Fibonacci value **anchored on a reference or supplied
+example** and checked against [rubric.md](rubric.md), with a one-line rationale naming its
+reference or example:
 
 - Apply [type-hints.md](type-hints.md) (product, tech, compliance from stated type/KPI/obligation,
   or Bug).
-- **Size**: relative effort; use description estimates (points/days) only to place among references.
+- **Size**: relative effort; use description estimates (points/days) only to place among references
+  or examples.
 - **Floor = 1**: shared allowed. If clearly smaller than current 1, score 1, note it in rationale,
   and flag a `floor` problem suggesting a backlog re-score.
 - Honour any caller-supplied overrides verbatim (`set by the caller`).
 
 ### 4. Rank and build blocks
 
-Combine references + targets (`"target": true`) and pipe to `rank` (tie-break: smaller Size, then
-higher TC), then build each target's and anchor's block (and use `upsert` when updating an existing
-description):
+Combine live open references + targets (`"target": true`) — leaving supplied calibration examples
+out of the ranked set (or marked `"calibration": true`) — and pipe to `rank` (tie-break: smaller
+Size, then higher TC), then build each target's and live anchor's block (and use `upsert` when
+updating an existing description; never write blocks back to supplied calibration examples):
 
 ```bash
 node <skill-dir>/scripts/wsjf.mjs rank --today <YYYY-MM-DD> --format json <<'JSON'
@@ -89,5 +100,6 @@ JSON
 node <skill-dir>/scripts/wsjf.mjs block --bv N --rroe N --tc N --size N --scored <YYYY-MM-DD>
 ```
 
-Return the ranked results, rationales, problems, anchors (if cold start), and Markdown blocks (flag
-ranks as provisional when weak anchors or zero scored references put them in doubt).
+Return the ranked results (live references and targets only), rationales, problems, live anchors
+(if cold start), and Markdown blocks (flag ranks as provisional when weak anchors, zero scored open
+references, or supplied-only calibration put them in doubt).

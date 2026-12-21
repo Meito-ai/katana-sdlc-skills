@@ -10,5 +10,5 @@ Rates what breaks when the bug fires (from reproduction), independent of reach:
 | **Low** | Correct result; presentation/wording wrong |
 
 Format: `Severity: <level>. Reach: <who hits it>. <one-line rationale>.` (e.g., `Severity: High. Reach:
-every user who exports a report. Export fails with no workaround.`). Reach is scored separately as value in
-`wsjf`.
+every user who exports a report. Export fails with no workaround.`). Reach is scored separately as value
+when `wsjf` is installed.

@@ -27,7 +27,9 @@ Step 8's single check before publishing:
 3. **Exact write**: title, card + PRD or issue body, labels, parent/related/duplicate links (with
    adapter text fallbacks), target, PRD amendments, diff of changes vs preserved fields when
    refining, any separate item explicitly approved in grilling, and any adapter body-limit warning.
-4. **WSJF**: ranked score and rationale (`wsjf` `callers.md` format) plus any problems.
+4. **WSJF** (when `wsjf` is installed and ran): ranked score and rationale (`wsjf` `callers.md`
+   format) plus any problems. Omit when `wsjf` is absent (note any preserved existing `## WSJF`
+   block when refining).
 
 Ask `Approve publication?` as its own yes/no question in [interview.md](interview.md) format, with
 the current draft shown; an edit is the custom answer ([edits.md](edits.md)). It approves this

@@ -119,7 +119,8 @@ the next skill.
 ![Intake sends a new feature to build-up-spec, a reported failure to bug-intake, or an epic that needs smaller issues to slice-spec. A PO or Engineer approves the feature spec or proposed slices.](./docs/diagrams/intake.svg)
 
 - **Feature → `build-up-spec`.** Clarifies scope, drafts testable EARS criteria, settles or defers
-  significant technical design, scores priority, and publishes only after approval.
+  significant technical design, optionally scores priority when `wsjf` is installed, and publishes
+  only after approval.
 - **Bug → `bug-intake`.** Reproduces the failure before drafting a fix ticket, or collects missing
   facts in one inquiry (or publishes an unconfirmed ticket only on an explicit named human go-ahead).
 - **Large epic → `slice-spec`.** Breaks an agreed epic into ordered, dependency-linked one-session
@@ -156,8 +157,8 @@ unconfirmed when a named human gives an explicit go-ahead and expected behavior 
 
 Run `/slice-spec <id>` on an epic whose technical design is settled. Choose granularity (`fine`,
 `balanced`, or `coarse`) and an optional cap on new tickets. After approval, `slice-spec` creates
-or reconciles child tickets in dependency and WSJF order and refreshes one `## Execution plan`
-Mermaid diagram in the epic body.
+or reconciles child tickets in dependency and approved (or WSJF, when installed) order and refreshes
+one `## Execution plan` Mermaid diagram in the epic body.
 
 ### Settle a significant technical design
 
@@ -229,12 +230,12 @@ Katana publishes **22 skills** organized by purpose. Each link opens the shipped
 ### Planning
 
 - **[`intake`](./src/skills/sdlc/planning/intake)** <!-- stamp: d3745f6cc050 --> Surveys the codebase, checks readiness, answers questions or links duplicates, routes planning work to `build-up-spec`, `bug-intake`, or `slice-spec`, and reports when work is ready for `implement-issue`. Uses `survey-area`, `check-ready`, `issue-tracker`, and `resolve-workspace` in a factory repo. Adapted from `warpdotdev/warp-factory-examples` (MIT) and `mattpocock/skills` (MIT).
-- **[`bug-intake`](./src/skills/sdlc/planning/bug-intake)** <!-- stamp: f984c3183bb8 --> Reproduces a reported bug, collects missing evidence in one inquiry when needed, and publishes a bug ticket after confirmation or explicit human go-ahead. Uses `survey-area`, `draft-spec`, `wsjf`, `check-ready`, `issue-tracker`, `resolve-workspace` in a factory repo, and can hand ideas to `build-up-spec`. Adapted from `mattpocock/skills` (MIT).
-- **[`build-up-spec`](./src/skills/sdlc/planning/build-up-spec)** <!-- stamp: ee6b95d2ebef --> Turns a rough idea into an approved, testable issue or epic PRD without publishing before product approval. Uses `survey-area`, `draft-spec`, `tech-design`, `outcome-framing`, `wsjf`, `slice-spec`, `issue-tracker`, `resolve-workspace` in a factory repo, and can hand bugs to `bug-intake`. Installs `grilling` from `mattpocock/skills` at `^1.3.2`. Adapted from `mattpocock/skills` (MIT).
+- **[`bug-intake`](./src/skills/sdlc/planning/bug-intake)** <!-- stamp: f984c3183bb8 --> Reproduces a reported bug, collects missing evidence in one inquiry when needed, and publishes a bug ticket after confirmation or explicit human go-ahead. Uses `survey-area`, `draft-spec`, `check-ready`, `issue-tracker`, `resolve-workspace` in a factory repo, and optionally `wsjf` or `build-up-spec`. Adapted from `mattpocock/skills` (MIT).
+- **[`build-up-spec`](./src/skills/sdlc/planning/build-up-spec)** <!-- stamp: 373791514291 --> Turns a rough idea into an approved, testable issue or epic PRD without publishing before product approval. Uses `survey-area`, `draft-spec`, `tech-design`, `outcome-framing`, `slice-spec`, `issue-tracker`, `resolve-workspace` in a factory repo, and optionally `wsjf` or `bug-intake`. Installs `grilling` from `mattpocock/skills` at `^1.3.2`. Adapted from `mattpocock/skills` (MIT).
 - **[`draft-spec`](./src/skills/sdlc/planning/draft-spec)** <!-- stamp: aa9f3ee39c1e --> Writes grounded EARS issues and epic PRDs from settled decisions, preserving repository scope and proposing labels.
 - **[`outcome-framing`](./src/skills/sdlc/planning/outcome-framing)** <!-- stamp: 750f55cb680d --> Reframes an epic around a named beneficiary and measurable outcome.
-- **[`wsjf`](./src/skills/sdlc/planning/wsjf)** <!-- stamp: fc5941e470c0 --> Scores and ranks comparable issues or epics by cost of delay divided by size.
-- **[`slice-spec`](./src/skills/sdlc/planning/slice-spec)** <!-- stamp: 003325b7a527 --> Breaks an agreed epic into ordered, dependency-linked one-session child issues, reconciles reruns, and refreshes its Mermaid execution plan. Uses `survey-area`, `draft-spec`, `wsjf`, `issue-tracker`, `tech-design`, and `resolve-workspace` in a factory repo. Adapted from `mattpocock/skills` (MIT).
+- **[`wsjf`](./src/skills/sdlc/planning/wsjf)** <!-- stamp: cdce3403f972 --> Scores and ranks comparable issues or epics by cost of delay divided by size, with optional ad hoc calibration examples for the current run.
+- **[`slice-spec`](./src/skills/sdlc/planning/slice-spec)** <!-- stamp: 003325b7a527 --> Breaks an agreed epic into ordered, dependency-linked one-session child issues, reconciles reruns, and refreshes its Mermaid execution plan. Uses `survey-area`, `draft-spec`, `issue-tracker`, `resolve-workspace` in a factory repo, and optionally `wsjf` or `tech-design`. Adapted from `mattpocock/skills` (MIT).
 - **[`survey-area`](./src/skills/sdlc/planning/survey-area)** <!-- stamp: 13a53b5c5b79 --> Surveys relevant code, tests, docs, and ADRs (across linked repos when given workspace bindings) and returns reusable notes. Adapted from `mattpocock/skills` (MIT).
 - **[`check-ready`](./src/skills/sdlc/planning/check-ready)** <!-- stamp: 67fa606623e2 --> Checks whether an item is ready to build or names open blockers, missing UX design, spec gaps, or slicing needs.
 

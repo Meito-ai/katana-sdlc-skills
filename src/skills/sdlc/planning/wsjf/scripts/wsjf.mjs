@@ -94,15 +94,21 @@ export function ageInDays(scored, today) {
 
 /**
  * Scores and orders a set. Each item is `{ id, title, description? , bv?, rroe?,
- * tc?, size?, scored?, target? }`: explicit scores win, otherwise the block in
- * `description` is parsed. Ties go to the smaller Size, then the higher TC.
+ * tc?, size?, scored?, target?, calibration? }`: explicit scores win, otherwise
+ * the block in `description` is parsed. Ties go to the smaller Size, then the
+ * higher TC. Items marked `calibration: true` stay out of `ranked` and `unscored`.
  */
 export function rankItems(items, { today = new Date().toISOString().slice(0, 10) } = {}) {
   const ranked = [];
   const unscored = [];
+  const calibration = [];
   const errors = [];
 
   for (const item of items) {
+    if (item.calibration && item.target) {
+      errors.push({ id: item.id, title: item.title, message: 'Calibration example cannot also be a target' });
+      continue;
+    }
     let scores;
     try {
       scores = INPUTS.every((key) => item[key] !== undefined)
@@ -111,6 +117,14 @@ export function rankItems(items, { today = new Date().toISOString().slice(0, 10)
       if (scores) assertScores(scores);
     } catch (error) {
       errors.push({ id: item.id, title: item.title, message: error.message });
+      continue;
+    }
+    if (item.calibration) {
+      calibration.push(
+        scores
+          ? { id: item.id, title: item.title, ...scores, ...computeWsjf(scores) }
+          : { id: item.id, title: item.title },
+      );
       continue;
     }
     if (!scores) {
@@ -133,7 +147,7 @@ export function rankItems(items, { today = new Date().toISOString().slice(0, 10)
   ranked.forEach((item, index) => {
     item.rank = index + 1;
   });
-  return { ranked, unscored, errors };
+  return { ranked, unscored, calibration, errors };
 }
 
 /** The ranked set as the markdown the skill shows the user. */

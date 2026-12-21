@@ -21,13 +21,16 @@ Offer the actions that apply, leading with **Keep**; the user may take several b
 
 - **Keep**: change nothing.
 - **Change tracker**: pick one as [tracker.md](tracker.md) does, ask afresh for `Backlog:`, `Board:`,
-  `States:` and `WSJF scope:`, then verify it; an inactive draft changes no line.
+  `States:`, and (when `wsjf` is installed or picked) `WSJF scope:`, then verify it; an inactive draft
+  changes no line.
 - **Change team or project**: pick the filing target, rediscover its targets, labels and workflow
-  states, revalidate `States:`, and revisit `WSJF scope:` if it named the old target.
+  states, revalidate `States:`, and revisit `WSJF scope:` if `wsjf` is installed and it named the old
+  target.
 - **Change board**: only when the adapter's Move an item reads `Board:`. Pick it and revalidate
   `States:`; `Backlog:` stays unchanged.
 - **Edit mappings**: the States question of [tracker.md](tracker.md).
-- **Edit WSJF scope**: set, change or clear it.
+- **Edit WSJF scope**: when `wsjf` is installed (or to clear a stale `WSJF scope:`): set, change or
+  clear it.
 - **Change storage**: move the lines between the committed block and a local file; delete them from
   the old place and update the `Tracker lines:` pointer, so one authoritative copy remains.
 - **Refresh adapter**: only when `Tracker:` names a path. Rediscover it as `custom.md` in

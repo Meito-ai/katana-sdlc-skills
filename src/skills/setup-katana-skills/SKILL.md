@@ -68,7 +68,11 @@ Summarise findings and settle open choices per [interview.md](interview.md):
 
 1. **Skills & migrations**: show installed, moved, consolidated, and retired pins first
    ([migrations.md](migrations.md)), then available skills. Installed and migrated skills start
-   selected; picking a skill brings its required siblings ([skills.md](skills.md)).
+   selected; picking a skill brings its required siblings ([skills.md](skills.md)). On first setup
+   (no other Katana skills or `<!-- katana-skills:start -->` block yet), `wsjf` starts selected and
+   can be unchecked even when `build-up-spec`, `bug-intake`, `slice-spec`, or `intake` is picked. On
+   later runs and upgrades, `wsjf` starts selected only if already installed (including moved
+   paths), and can be added or removed independently.
 2. **Branch file questions** for the chosen skills (ask `tracker.md`'s Verify after question 4).
 3. **Knowledge base** (when a planning/delivery skill is picked and no line exists yet).
 4. **Backlog** (`build-up-spec`, `bug-intake`, or `intake` picked; optional — can be set on first
@@ -121,7 +125,7 @@ consumer-authored docs, verification maps, ADRs, tests, or runbooks.
 - Skills installed, migrated, removed, and wired; configured language (or default English); changed
   files (`git status --short`); `apm install --frozen` result.
 - Remind the user nothing is committed yet.
-- List installed entry points: `/intake`, `/build-up-spec`, `/bug-intake`, `/slice-spec`,
+- List installed entry points: `/intake`, `/build-up-spec`, `/bug-intake`, `/slice-spec`, `/wsjf`,
   `/tech-design`, `/implement-issue`, `/open-pr`, `/security-review`, `/clone-code-repos`,
   `/paas-pulumi-infra-setup` (only those installed) plus branch-file notes.
 - Note that rerunning `/setup-katana-skills` updates pins and rewrites the block,

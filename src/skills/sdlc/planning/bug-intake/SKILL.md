@@ -21,10 +21,11 @@ mark gaps with placeholders (`[add version]`, …). Ask for missing facts in one
 
 ## Requirements
 
-- **`survey-area`, `draft-spec`, `wsjf`, `check-ready`**, and **`issue-tracker`**
+- **`survey-area`, `draft-spec`, `check-ready`**, and **`issue-tracker`**
   ([contract](../issue-tracker/SKILL.md), operations in bold).
 - **In a factory repo** (`<!-- factory-repo:start -->` in `AGENTS.md`): **`resolve-workspace`**.
-- **When installed:** `build-up-spec` (if [restate.md](restate.md) detects a feature request).
+- **When installed:** `wsjf` (optional priority scoring), `build-up-spec` (if
+  [restate.md](restate.md) detects a feature request).
 
 ## Go-ahead rule
 
@@ -68,9 +69,13 @@ the project's tests, CLI, API, or runbooks) while leaving the repository clean o
 Fetch target **Labels** and draft the bug issue with `draft-spec` (rating
 [severity](../draft-spec/severity.md), writing EARS criteria and testing seams, and planning labels).
 
-- **WSJF**: **Search** open issues in `WSJF scope:` (else `Backlog:` target) and run `wsjf` at
-  issue level (if no reference items exist, note and leave unscored). Highlight a **Critical** bug
-  first with `"fix now"`.
+- **Priority & WSJF**: highlight a **Critical** bug first with `"fix now"`. Tasks (failing the value
+  test — _"if shipped alone, would someone gain measurable value?"_) skip scoring and record
+  `Inherits <epic>'s priority.`. If `wsjf` is not installed, skip scoring without searching for
+  score references, invoking `wsjf`, or writing scores (preserve any existing `## WSJF` block when
+  updating in place). When `wsjf` is installed, **Search** open issues in `WSJF scope:` (else
+  `Backlog:` target) and run `wsjf` at issue level (if no reference items exist, note and leave
+  unscored).
 - **Check readiness**: run `check-ready` on the drafted issue with the reproduction evidence and
   area notes:
   - Ready with no spec-review blockers -> step 7.
@@ -93,7 +98,9 @@ go-ahead, record it per the [Go-ahead rule](#go-ahead-rule) and go to step 5.
    `needs-ui-design`, `needs-spec`, or `needs-tech-design`, removing `needs-info`; `needs-info` after
    step 6 or whenever gaps remain; plus the target's `bug` label; preserving unrelated labels and
    `needs-ui-design`; omit and report missing labels until a person approves creating via **Labels**).
-   Embed the WSJF block and write any cold-start anchor blocks via `wsjf` `upsert` + **Update an item**.
+   When `wsjf` scored the bug, embed the WSJF block and write any cold-start anchor blocks via
+   `wsjf` `upsert` + **Update an item** (when `wsjf` is absent, omit new scores and preserve any
+   existing `## WSJF` block on updates).
 3. **Write & move**: follow [publish.md](publish.md) and [moves.md](moves.md).
 
 Return the [report](publish.md#the-report), ending with `/bug-intake <issue id>` when published as

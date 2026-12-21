@@ -7,7 +7,7 @@ Applies when the user chooses _edit_ in step 8. Record the edit and rerun the ow
 - **Technical choice** -> reopen the affected choice under a new `Q` number marked
   `(supersedes Q<n>)`, redraft in `tech-design` as the next revision, and ask design approval again
   before step 5.
-- **WSJF input** -> step 7 with the user's overrides.
+- **WSJF input** (when `wsjf` is installed) -> step 7 with the user's overrides.
 - **Target** -> fetch new target **Labels** and rerun step 5.
 
 Show changes and ask `Approve publication?` again: a material edit voids the earlier yes.

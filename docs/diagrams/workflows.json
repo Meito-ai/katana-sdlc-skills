@@ -225,7 +225,7 @@
           [18, 158, 210, "skill", "draft-spec", "Epic card and PRD"],
           [282, 158, 210, "skill", "outcome-framing", "Epic measures"],
           [546, 158, 210, "skill", "draft-spec", "Issue criteria"],
-          [282, 262, 210, "skill", "wsjf", "Score if eligible"],
+          [282, 262, 210, "skill", "wsjf", "Score if installed"],
           [546, 262, 210, "human", "PO or Engineer", "Edit or publish"],
           [18, 454, 328, "human", "PO or Engineer", "Reject idea during grilling"],
           [404, 454, 352, "outcome", "Record reason and stop", "Close tracker item as wontfix"]
@@ -245,7 +245,7 @@
           [282, 54, 210, "check", "Reproduce", "Run steps in repo"],
           [546, 54, 210, "check", "Confirmed?", "Route by evidence"],
           [18, 158, 210, "skill", "check-ready", "Check spec gaps"],
-          [282, 158, 210, "skill", "wsjf", "Score the bug"],
+          [282, 158, 210, "skill", "wsjf", "Score if installed"],
           [546, 158, 210, "skill", "draft-spec", "Confirmed / go-ahead"],
           [18, 262, 210, "outcome", "Clear", "Publish directly"],
           [282, 262, 210, "human", "PO or Engineer", "Clarify or go ahead"],
@@ -268,14 +268,14 @@
           [282, 54, 210, "check", "Draft slices", "One-session issues"],
           [546, 54, 210, "human", "PO or Engineer", "Approve slices"],
           [546, 158, 210, "skill", "draft-spec", "Each child ticket"],
-          [282, 158, 210, "skill", "wsjf", "Value items only"],
+          [282, 158, 210, "skill", "wsjf", "Optional if installed"],
           [18, 158, 210, "outcome", "Tickets", "Blockers first"]
         ],
         "arrows": ["M234 86 H275", "M498 86 H539", "M651 124 V151", "M540 190 H499", "M276 190 H235"],
         "notes": [
           [18, 272, "needs-tech-design → stop and run tech-design first."],
           [18, 300, "Choose granularity (fine, balanced, coarse) and optional max new tickets."],
-          [18, 328, "Order by dependencies then WSJF, prefix n/N ·, reconcile reruns, update Execution plan."]
+          [18, 328, "Order by dependencies (and WSJF if installed), prefix n/N ·, reconcile reruns, update Execution plan."]
         ]
       },
       {
