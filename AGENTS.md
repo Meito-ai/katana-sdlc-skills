@@ -2,6 +2,16 @@
 
 Operating contract for agents working in `katana-sdlc-skills`.
 
+## Choose the workflow
+
+- **Factory orchestrators** should follow the [Open Factory Spec](https://www.warp.dev/open-source/open-factory-spec)
+  when defining workers, skills and workflows.
+- **Provisioned workers** use the assigned checkout, branch and supplied skills. Skip local
+  setup, workspace registration, hooks and branch creation. Follow the
+  [worker contract](docs/orchestration.md#bounded-worker-contract).
+- **Local contributors** follow the steps below. Check `git rev-parse --git-common-dir` to
+  distinguish a bare-clone container (`.bare`) from a regular clone (`.git`).
+
 ## Agent scope: stay in your worktree
 
 **An agent never switches the branch of the worktree it was started in.** One worktree = one branch, for
@@ -16,14 +26,13 @@ In particular, an agent working in `main`:
   directory over — it does not start working in it.
 - **Does not** check out, create, or switch to any other branch in the `main` directory.
 
-Asked to "create branch X": create, register, and bootstrap the worktree per
+Asked to "create branch X": create and bootstrap the local worktree per
 [New Branch Workflow](#new-branch-workflow), then report the path. Stay on `main`.
 
 ## Repository layout (bare-clone worktrees)
 
-This repo uses a bare-clone worktree layout. The parent directory holds the git metadata; every branch
-lives as a sibling worktree directory beside it. No worktree is "special" — `main` is simply the
-long-lived one.
+The container holds Git metadata in `.bare` and one sibling worktree per branch.
+`main` is the long-lived worktree.
 
 ```
 katana-sdlc-skills/                  ← parent directory (git root, .git → ./.bare)
@@ -50,60 +59,75 @@ the name creates nested directories instead of flat siblings.
 
 ## Existing Worktree Session Setup
 
-When starting work in an existing worktree, verify it is fully registered before making changes:
+When starting local work, check the current branch and installed skills. Only bare-clone
+containers use the shared VS Code workspace.
 
 1. **Check the branch/worktree name:**
    ```bash
    git branch --show-current
    ```
 
-2. **Verify VS Code workspace registration** — `../katana-sdlc-skills.code-workspace` must contain the
+2. **Bare clones only** — when present, `katana-sdlc-skills.code-workspace` in the container must contain the
    current branch:
    ```jsonc
    { "name": "branch-name", "path": "branch-name" }
    ```
 
-If workspace registration is missing, fix it before continuing.
+   Add missing entries using the path relative to the workspace file.
+
+3. **Both local layouts** — if either installed copy of `implement-issue` is missing, run
+   `apm install --frozen` here before using skills.
 
 ## New Branch Workflow
 
 A new branch is created **only** by adding a worktree — never with `git checkout -b` / `git switch -c`
-in the current directory. The procedure, including the mandatory workspace registration, is the
-**`bare-clone-workflow`** skill (`.claude/skills/bare-clone-workflow/`) — this repo installs its own
-copy, so follow it here rather than improvising.
+in the current directory. In bare clones, follow `bare-clone-workflow` for the container and
+workspace conventions. Regular clones need no conversion or workspace registration.
 
-### Automatic skill installation
+### Create and install
 
-Once per trusted clone, run `sh scripts/post-checkout --install` from a worktree root to enable
-automatic skill installation. Git stores a copy in the shared hooks directory. The installer
-leaves existing hooks and custom `core.hooksPath` settings alone. To disable or update the hook,
-move the installed copy aside after checking it matches `scripts/post-checkout`.
+From a trusted local Katana checkout, replace `fix-example` with the new branch name.
 
-On initial checkout, `git worktree add` runs `apm install --frozen` in the new worktree using
-its own manifest and lockfile. Ordinary checkouts skip installation. For an untrusted revision,
-use `git worktree add --no-checkout` and review it before installing dependencies.
-If installation fails, Git can leave the worktree in place. Fix the error and retry
-`apm install --frozen` there before handoff.
+```bash
+git fetch origin && node scripts/add-worktree.js fix-example
+```
+
+The command creates a worktree from `origin/main` beside the main checkout. In a bare clone
+it also registers the worktree in the container's workspace when present. In either layout it
+runs `apm install --frozen` unless the optional hook already installed both targets. Pass a directory
+as the second argument for a different location and an optional start point as the third.
+For an untrusted revision, use `git worktree add --no-checkout` and review it before installing.
+
+If another tool created a local worktree, check registration where applicable and run `apm install --frozen`
+there if either copy below is missing. If setup failed after Git created the directory, finish
+setup there without recreating the branch.
+
+Antigravity can discover the source skills in a fresh checkout through `.agents/skills.json`.
+Seeing `/implement-issue` in `agy` does not prove APM installed the dependencies. Use the
+installed copies for cross-skill references. Run `/skills reload` in an existing session.
 
 ### Verify the new worktree
 
-After workspace registration, run these commands from the **new worktree root**. Git ignores
-installed skills, so check both the Codex/Antigravity and Claude Code copies. The fallback
-covers clones without the hook and avoids a second install when the hook succeeded.
+From the **new worktree root**, verify both installed copies and run the offline suite.
 
 ```bash
 set -e
-npm ci
-if [ ! -f .agents/skills/implement-issue/SKILL.md ] || [ ! -f .claude/skills/implement-issue/SKILL.md ]; then
-  apm install --frozen
-fi
 test -f .agents/skills/implement-issue/SKILL.md
 test -f .claude/skills/implement-issue/SKILL.md
+npm ci
 npm test
 ```
 
 Report the worktree as ready only when all steps pass. If setup fails, report the path and the
 failed step. Setup ends at handoff. Leave implementation to the session in the new worktree.
+
+### Optional hook for direct Git use
+
+A merge cannot enable a local Git hook. To install skills on initial checkout with plain
+`git worktree add`, run `sh scripts/post-checkout --install` once per trusted clone. The installer
+copies the hook to the shared hooks directory and leaves existing hooks and custom
+`core.hooksPath` settings alone. Ordinary checkouts skip installation. To disable or update
+the hook, move the installed copy aside after checking it matches `scripts/post-checkout`.
 
 ## Branch Shutdown
 
@@ -143,7 +167,8 @@ upstream skills agents use *while working here*).
 |---|---|---|
 | `src/skills/` | **tracked** | authored source of what we publish |
 | `apm.yml`, `apm.lock.yaml` | **tracked** | the manifest and its resolved pins |
-| `.agents/`, `.claude/skills/` | **gitignored** | apm-generated; reproducible via `apm install --frozen` |
+| `.agents/skills.json` | **tracked** | Antigravity discovery roots for authored skills |
+| `.agents/skills/`, `.claude/skills/` | **gitignored** | apm-generated; reproducible via `apm install --frozen` |
 | `apm_modules/`, `node_modules/` | **gitignored** | caches |
 | `docs/diagrams/*.svg` | **tracked, generated** | Edit `docs/diagrams/workflows.json`, then run `npm run docs:refresh`. |
 | `docs/assets/src/` | **tracked** | authored pixel-art sources: a palette header, then one character per cell |

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="660" height="284" viewBox="0 0 660 284" role="img" aria-labelledby="title summary">
 <title id="title">Interactive session or headless worker</title>
-<desc id="summary">In an interactive session, implement-issue and open-pr handle approvals, tracker updates and PR monitoring. In a headless orchestrator such as Warp, the blueprint supplies context and checkouts, implement-issue returns tested commits, and open-pr writes descriptions.</desc>
+<desc id="summary">In an interactive session, implement-issue and open-pr handle approvals, tracker updates and PR monitoring. A factory orchestrator supplies context and checkouts to headless workers. They return tested commits and PR descriptions.</desc>
 <style>
   text { font-family: Arial, Helvetica, sans-serif; fill: #202833; }
   .canvas { fill: #fff; }
@@ -44,9 +44,9 @@
 </g>
 <g transform="translate(0 148)">
 <rect class="stage" x="1" y="1" width="658" height="134" rx="0" stroke-width="2"/>
-<text x="16" y="34" font-size="21" font-weight="bold">Headless worker   /   Warp or external runner</text>
+<text x="16" y="34" font-size="21" font-weight="bold">Headless worker   /   Open Factory Spec</text>
 <rect class="check" x="16" y="47" width="192" height="74" rx="16" stroke-width="2"/>
-<text x="28" y="77" font-size="19" font-weight="bold">Blueprint</text>
+<text x="28" y="77" font-size="19" font-weight="bold">Orchestrator</text>
 <text x="28" y="101" font-size="16">Context &amp; checkout</text>
 <path class="line" d="M213 84 h16" marker-end="url(#arrow)"/>
 <rect class="skill" x="234" y="47" width="192" height="74" rx="10" stroke-width="2"/>

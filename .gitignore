@@ -10,6 +10,9 @@ apm_modules/
 # Do NOT add .apm/ here -- that is the AUTHORED source of the skills this repo
 # publishes, and it must stay tracked. Only the *generated* trees are ignored.
 .agents/
+!/.agents/
+/.agents/*
+!/.agents/skills.json
 .claude/skills/
 
 # npm is used only for changesets (version bookkeeping); nothing is published.

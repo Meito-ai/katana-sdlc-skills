@@ -97,17 +97,17 @@ direct request) to build, test, review, and open a PR.
 
 ## Interactive sessions and headless workers
 
-![In an interactive session, implement-issue and open-pr handle approvals, tracker updates, and PR monitoring. In a headless orchestrator such as Warp, the blueprint supplies context and checkouts, implement-issue returns tested commits, and open-pr writes descriptions.](./docs/diagrams/models.svg)
+![In an interactive session, implement-issue and open-pr handle approvals, tracker updates and PR monitoring. A factory orchestrator supplies context and checkouts to headless workers. They return tested commits and PR descriptions.](./docs/diagrams/models.svg)
 
 - **Interactive sessions** run locally in your agent harness. Planning skills guide interviews and
   approvals, `tech-design` settles significant technical choices before coding, `implement-issue`
   builds, tests, and reviews the change, and `open-pr` pushes, publishes or refreshes the PR, and
   watches CI and review feedback.
-- **Headless workers (for example Warp)** invoke the same skills with bounded instructions. The
-  orchestrator or blueprint supplies issue/spec context and checkouts and owns human gates, retries,
-  and PR lifecycle. `implement-issue` returns tested commits and prose results without prompting or
-  publishing, and `open-pr` writes PR descriptions without requiring `gh` or `glab`. See
-  [Headless use and Warp](./docs/orchestration.md).
+- **Headless workers** use the same skills in assigned checkouts. The factory orchestrator
+  should follow the [Open Factory Spec](https://www.warp.dev/open-source/open-factory-spec). It supplies task context
+  and manages approvals, retries and PRs. Workers use `implement-issue` to return tested
+  commits and `open-pr` to write a description without publishing. See
+  [Factory orchestration](./docs/orchestration.md).
 
 ## Workflow walkthrough
 
@@ -311,7 +311,7 @@ automates Version PRs, annotated tags, and GitHub Releases.
 
 - [Install selected skills manually](./docs/setup.md#manual-installation), [configure factory repos](./docs/setup.md#factory-repos),
   or [upgrade from an earlier Katana release](./docs/setup.md#upgrades).
-- [Run Katana headlessly in Warp or another orchestrator](./docs/orchestration.md).
+- [Run Katana with a factory orchestrator](./docs/orchestration.md).
 
 ## Contributing
 

@@ -20,6 +20,16 @@ const ALL_DOCS = SKILLS.flatMap(({ name, dir }) =>
 );
 const SETUP_DIR = join(SKILLS_ROOT, 'setup-katana-skills');
 
+test('Antigravity discovers every source skill before APM installation', () => {
+  const { entries } = JSON.parse(readFileSync(join(REPO_ROOT, '.agents/skills.json'), 'utf8'));
+  const discovered = entries.flatMap(({ path }) => {
+    const root = join(REPO_ROOT, path);
+    return readdirSync(root).filter(name => existsSync(join(root, name, 'SKILL.md')))
+      .map(name => join(root, name));
+  });
+  assert.deepEqual(discovered.sort(), SKILLS.map(skill => skill.dir).sort());
+});
+
 // ---------------------------------------------------------------------------
 // 1. Skill requirement parsing vs setup-katana-skills transitive picks
 // ---------------------------------------------------------------------------
