@@ -236,13 +236,13 @@ Katana publishes **22 skills** organized by purpose. Each link opens the shipped
 
 ### Design
 
-- **[`tech-design`](./src/skills/sdlc/design/tech-design)** <!-- stamp: 06797bb1e672 --> Checks whether open choices are routine or significant, compares options and risks for significant choices, and records an approved technical design before coding. Uses `issue-tracker` and `resolve-workspace` in a factory repo. Installs `codebase-design` from `mattpocock/skills` at `^1.3.2`. Adapted from `mattpocock/skills` (MIT).
+- **[`tech-design`](./src/skills/sdlc/design/tech-design)** <!-- stamp: 06797bb1e672 --> Checks whether open choices are routine or significant, evaluates whether existing behavior suffices, compares options and risks for significant choices, and records an approved technical design before coding. Uses `issue-tracker` and `resolve-workspace` in a factory repo. Installs `codebase-design` from `mattpocock/skills` at `^1.3.2`. Adapted from `mattpocock/skills` (MIT) and `DietrichGebert/ponytail` (MIT).
 
 ### Delivery
 
-- **[`implement-issue`](./src/skills/sdlc/delivery/implement-issue)** <!-- stamp: 91f103d95ad1 --> Implements a direct request, single ticket, or whole spec interactively or in a bounded headless worker, tests and reviews the change, records ADRs for new significant decisions, and hands off to `open-pr`. Uses `check-ready`, `tech-design`, `security-review`, `open-pr`, `issue-tracker`, `visual-pr` on GitHub, `resolve-workspace` in a factory repo, and optionally `bare-clone-workflow`. Installs `tdd`, `diagnosing-bugs`, and `code-review` from `mattpocock/skills` at `^1.3.2`. Adapted from `mattpocock/skills` (MIT).
+- **[`implement-issue`](./src/skills/sdlc/delivery/implement-issue)** <!-- stamp: 91f103d95ad1 --> Implements a direct request, single ticket, or whole spec interactively or in a bounded headless worker using the simplest complete solution, tests and reviews the change, records ADRs for new significant decisions, and hands off to `open-pr`. Uses `check-ready`, `tech-design`, `security-review`, `open-pr`, `issue-tracker`, `visual-pr` on GitHub, `resolve-workspace` in a factory repo, and optionally `bare-clone-workflow`. Installs `tdd`, `diagnosing-bugs`, and `code-review` from `mattpocock/skills` at `^1.3.2`. Adapted from `mattpocock/skills` (MIT) and `DietrichGebert/ponytail` (MIT).
 - **[`security-review`](./src/skills/sdlc/delivery/security-review)** <!-- stamp: 117fec83da4f --> Targeted, diff-grounded security review for changes affecting authn/authz, secrets, cryptography, untrusted input, queries, shell execution, endpoints, trust boundaries, CI/infra privileges, or security-sensitive dependencies. Adapted from `anthropics/claude-code-security-review` (MIT).
-- **[`open-pr`](./src/skills/sdlc/delivery/open-pr)** <!-- stamp: 0921341db9bb --> Pushes, opens or reuses a GitHub PR or GitLab MR (or writes a description-only file without host CLIs), refreshes summaries while preserving human edits, and monitors/repairs in-scope CI and review findings without force-pushing or merging. Uses `visual-pr` on GitHub, `security-review`, and `issue-tracker`.
+- **[`open-pr`](./src/skills/sdlc/delivery/open-pr)** <!-- stamp: 0921341db9bb --> Pushes, opens or reuses a GitHub PR or GitLab MR (or writes a description-only file without host CLIs), refreshes summaries while preserving human edits, and monitors/repairs in-scope CI and review findings without force-pushing or merging. Uses `visual-pr` on GitHub, `security-review`, and `issue-tracker`. Adapted from `DietrichGebert/ponytail` (MIT).
 - **[`visual-pr`](./src/skills/sdlc/delivery/visual-pr)** <!-- stamp: 62af2a4cb5e3 --> Adds or refreshes a commit-stamped visual PR summary block on a GitHub PR or local description file while preserving human edits outside its markers. Adapted from `mattpocock/skills` (MIT).
 
 ### Infrastructure
@@ -327,5 +327,6 @@ npm run docs:check
 
 Katana is [MIT licensed](./LICENSE). Skills include adaptations of work by
 [Matt Pocock](https://github.com/mattpocock/skills), [Warp](https://github.com/warpdotdev/warp-factory-examples),
-and [Anthropic](https://github.com/anthropics/claude-code-security-review). Each adapted skill links
+[Anthropic](https://github.com/anthropics/claude-code-security-review), and
+[DietrichGebert](https://github.com/DietrichGebert/ponytail). Each adapted skill links
 its source in `SKILL.md` and ships the applicable license alongside it.
