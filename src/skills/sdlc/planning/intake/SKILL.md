@@ -77,8 +77,9 @@ the handoff:
 - **`bug`**: hand off to `bug-intake`.
 - **`feature`**: hand off to `build-up-spec`.
 - **`slice`**: hand off to `slice-spec`.
-- **`ready`**: report why the work is ready and recommend `implement-issue` with the handoff
-  context. Stop here unless the user explicitly asks to proceed with implementation in the original
-  request or a follow-up. When they do, run `implement-issue` with the gathered context. A ready
-  verdict or `ready-for-agent` label establishes readiness only. Worktree creation, workspace
-  registration, dependency installation, and implementation checks belong to authorized pickup.
+- **`ready`**: report the readiness verdict and any blockers, then recommend `implement-issue`
+  with the handoff context. Stop here unless the user explicitly asks to proceed with implementation
+  in the original request or a follow-up. When they do, run `implement-issue` with the gathered
+  context. Treat ready verdicts and `ready-for-agent` labels as readiness signals only. Worktree
+  creation, workspace registration, dependency installation, and implementation checks belong to
+  authorized pickup.
