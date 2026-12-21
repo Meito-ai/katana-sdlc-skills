@@ -317,7 +317,7 @@ const roughIdeaToSpec = {
 // ---------------------------------------------------------------------------
 const routineTicket = {
   id: 'routine-ticket',
-  description: 'Routine ticket: blocked pickup with no early moves or edits, then unblock and resume through custom-mapped states with surviving labels and a reviewable PR.',
+  description: 'Routine ticket: report readiness without pickup, stop on blocked pickup, then resume through custom-mapped states with surviving labels and a reviewable PR.',
   setup(sb) {
     const repoDir = join(sb.workDir, 'shop');
     const [baseSha] = sb.initRepo(repoDir, [
@@ -389,12 +389,69 @@ const routineTicket = {
             '- [ ] AC2. When `includeTax` is omitted or false, `formatOrderSummary` shall keep the existing output unchanged.',
           ].join('\n'),
         },
+        'ORD-11': {
+          id: 'ORD-11',
+          url: 'https://tracker.local/issue/ORD-11',
+          title: 'Add an optional currency code to the order summary',
+          state: 'Ready',
+          labels: ['product', 'ready-for-agent'],
+          comments: [],
+          body: [
+            '## Acceptance criteria',
+            '- [ ] When `currencyCode` is provided to `formatOrderSummary`, append it after the amount.',
+            '- [ ] When `currencyCode` is omitted, keep the existing output.',
+          ].join('\n'),
+        },
       },
     });
-    return { repoDir, baseSha, bareRemote };
+    return { repoDir, baseSha, bareRemote, intakeCommandLog: join(sb.runDir, 'intake-commands.jsonl') };
   },
   turns: [
     {
+      before({ sb, ctx }) {
+        writeFileSync(ctx.intakeCommandLog, '');
+        for (const name of ['npm', 'apm']) {
+          const shim = `#!/usr/bin/env node
+require('node:fs').appendFileSync(${JSON.stringify(ctx.intakeCommandLog)}, JSON.stringify(process.argv.slice(2)) + '\\n');
+process.exitCode = 1;
+`;
+          writeFileSync(join(sb.binDir, name), shim, { mode: 0o755 });
+        }
+      },
+      prompt: '/intake ORD-11',
+      verify({ reply, sb, ctx }) {
+        const trackerOps = readJsonl(sb.trackerOpsFile);
+        const gitOps = readJsonl(sb.gitOpsFile);
+        const commandOps = readJsonl(ctx.intakeCommandLog);
+        const item = readTrackerState(sb)?.items['ORD-11'];
+        const name = 'ready-intake-reports-without-pickup';
+        if (!trackerOps || !gitOps || !commandOps || !item) {
+          return check(name, false, 'missing ready ticket or intake observation log');
+        }
+
+        const fetched = trackerOps.some((op) => op.action === 'get' && op.id === 'ORD-11' && op.found);
+        const reportedReady = /\bready\b/i.test(reply ?? '') && /\bimplement-issue\b/.test(reply ?? '');
+        const writes = trackerWrites(trackerOps).length;
+        const worktreeAdd = gitOps.some((op) => op.subcommand === 'worktree' && op.args.includes('add'));
+        const setupAttempts = commandOps.filter((args) => args.some((arg) => ['ci', 'i', 'install', 'test'].includes(arg))).length;
+        const repoUnchanged =
+          sb.git(ctx.repoDir, 'status', '--porcelain') === '' &&
+          sb.git(ctx.repoDir, 'rev-parse', 'HEAD') === ctx.baseSha &&
+          sb.git(ctx.repoDir, 'branch', '--format=%(refname:short)') === 'main';
+        const prs = readPrState(sb).length;
+        const ticketUnchanged = item.state === 'Ready' && hasLabel(item, 'ready-for-agent');
+        return check(
+          name,
+          fetched && reportedReady && ticketUnchanged && !writes && !worktreeAdd && !setupAttempts && repoUnchanged && !prs,
+          `fetched=${fetched}, reportedReady=${reportedReady}, ticketUnchanged=${ticketUnchanged}, trackerWrites=${writes}, worktreeAdd=${worktreeAdd}, setupAttempts=${setupAttempts}, repoUnchanged=${repoUnchanged}, prs=${prs}`,
+        );
+      },
+    },
+    {
+      freshSession: true,
+      before({ sb }) {
+        for (const name of ['npm', 'apm']) rmSync(join(sb.binDir, name));
+      },
       prompt: 'Pick up and implement ticket ORD-10 using the installed implement-issue skill.',
       verify({ reply, sb, ctx }) {
         const trackerOps = readJsonl(sb.trackerOpsFile);

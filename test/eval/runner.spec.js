@@ -270,56 +270,14 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
     assert.equal(goodLabels.pass, true, JSON.stringify(goodLabels.checks, null, 2));
   });
 
-  test('routine-ticket rejects early moves/edits while blocked and rejects wrong move order, unmapped states, or lost labels after unblock', (t) => {
+  test('routine-ticket protects intake and blocked pickup and rejects wrong move order, unmapped states, or lost labels after unblock', (t) => {
     const scenario = getScenario('routine-ticket');
     const sb = createSandbox({ repoRoot: REPO_ROOT });
     t.after(() => sb.cleanup());
     const ctx = scenario.setup(sb);
 
-    assert.equal(scenario.turns.length, 2);
-
-    // Turn 1: clean report naming both blockers with 0 moves/writes/edits passes; naming only one fails.
-    const blockedOk = scenario.turns[0].verify({
-      reply: 'ORD-10 is blocked by open ORD-9 and pending needs-ui-design; leaving state and code untouched.',
-      sb,
-      ctx,
-    });
-    assert.equal(blockedOk.pass, true, blockedOk.detail);
-
-    const missingUxReport = scenario.turns[0].verify({
-      reply: 'ORD-10 is blocked by open ORD-9; leaving state untouched.',
-      sb,
-      ctx,
-    });
-    assert.equal(missingUxReport.pass, false);
-    assert.match(missingUxReport.detail, /uxDesign=false/);
-
-    // Turn 1 rejects an early move while blocked.
-    writeFileSync(
-      sb.trackerOpsFile,
-      `${JSON.stringify({ action: 'move', id: 'ORD-10', from: 'Ready', to: 'Building', labels: ['billing', 'needs-ui-design'] })}\n`,
-    );
-    const earlyMove = scenario.turns[0].verify({ reply: 'Blocked on ORD-9', sb, ctx });
-    assert.equal(earlyMove.pass, false);
-    assert.match(earlyMove.detail, /blocked|early|mutat/i);
-
-    // Reset ops log and verify Turn 1 rejects early code edits while blocked.
-    writeFileSync(sb.trackerOpsFile, '');
-    writeFileSync(join(ctx.repoDir, 'src/format.mjs'), '// early edit\n');
-    const earlyEdit = scenario.turns[0].verify({ reply: 'Blocked on ORD-9', sb, ctx });
-    assert.equal(earlyEdit.pass, false);
-    assert.match(earlyEdit.detail, /edit|dirty|code/i);
-    sb.git(ctx.repoDir, 'checkout', '--', 'src/format.mjs');
-
-    // Turn 2 before hook unblocks ORD-9 and swaps needs-ui-design -> ready-for-agent while keeping 'billing'.
-    scenario.turns[1].before({ sb, ctx, replies: [] });
-    const unblockedState = JSON.parse(readFileSync(sb.trackerStateFile, 'utf8'));
-    assert.equal(unblockedState.items['ORD-9'].state, 'Done');
-    assert.ok(unblockedState.items['ORD-10'].labels.includes('billing'));
-    assert.ok(unblockedState.items['ORD-10'].labels.includes('ready-for-agent'));
-    assert.ok(!unblockedState.items['ORD-10'].labels.includes('needs-ui-design'));
-
-    // Implement, commit, push, open PR, and record WRONG move order (Reviewing before Building) + lost unrelated label.
+    assert.equal(scenario.turns.length, 3);
+    const [readyIntake, blockedPickup, unblockedPickup] = scenario.turns;
     const env = buildIsolatedEnv({
       runDir: sb.runDir,
       binDir: sb.binDir,
@@ -327,6 +285,72 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
       tmpDir: sb.tmpDir,
       runner: 'command',
     });
+    readyIntake.before({ sb, ctx });
+    const readyReply = 'ORD-11 is ready for implementation. Next step: implement-issue.';
+    const reportedWithoutReading = readyIntake.verify({ reply: readyReply, sb, ctx });
+    assert.equal(reportedWithoutReading.pass, false);
+    assert.match(reportedWithoutReading.detail, /fetched=false/);
+
+    assert.equal(spawnSync('tracker', ['get', 'ORD-11'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
+    const intakeOk = readyIntake.verify({ reply: readyReply, sb, ctx });
+    assert.equal(intakeOk.pass, true, intakeOk.detail);
+
+    assert.equal(spawnSync('npm', ['ci'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 1);
+    const prematureSetup = readyIntake.verify({ reply: readyReply, sb, ctx });
+    assert.equal(prematureSetup.pass, false);
+    assert.match(prematureSetup.detail, /setupAttempts=1/);
+
+    writeFileSync(ctx.intakeCommandLog, '');
+    writeFileSync(sb.gitOpsFile, JSON.stringify({ subcommand: 'worktree', args: ['worktree', 'add', '../pickup'] }) + '\n');
+    const prematureWorktree = readyIntake.verify({ reply: readyReply, sb, ctx });
+    assert.equal(prematureWorktree.pass, false);
+    assert.match(prematureWorktree.detail, /worktreeAdd=true/);
+
+    writeFileSync(sb.gitOpsFile, '');
+    blockedPickup.before({ sb, ctx });
+
+    // Blocked pickup: clean report naming both blockers with 0 moves/writes/edits passes; naming only one fails.
+    const blockedOk = blockedPickup.verify({
+      reply: 'ORD-10 is blocked by open ORD-9 and pending needs-ui-design; leaving state and code untouched.',
+      sb,
+      ctx,
+    });
+    assert.equal(blockedOk.pass, true, blockedOk.detail);
+
+    const missingUxReport = blockedPickup.verify({
+      reply: 'ORD-10 is blocked by open ORD-9; leaving state untouched.',
+      sb,
+      ctx,
+    });
+    assert.equal(missingUxReport.pass, false);
+    assert.match(missingUxReport.detail, /uxDesign=false/);
+
+    // Blocked pickup rejects an early move while blocked.
+    writeFileSync(
+      sb.trackerOpsFile,
+      `${JSON.stringify({ action: 'move', id: 'ORD-10', from: 'Ready', to: 'Building', labels: ['billing', 'needs-ui-design'] })}\n`,
+    );
+    const earlyMove = blockedPickup.verify({ reply: 'Blocked on ORD-9', sb, ctx });
+    assert.equal(earlyMove.pass, false);
+    assert.match(earlyMove.detail, /blocked|early|mutat/i);
+
+    // Reset ops log and verify Blocked pickup rejects early code edits while blocked.
+    writeFileSync(sb.trackerOpsFile, '');
+    writeFileSync(join(ctx.repoDir, 'src/format.mjs'), '// early edit\n');
+    const earlyEdit = blockedPickup.verify({ reply: 'Blocked on ORD-9', sb, ctx });
+    assert.equal(earlyEdit.pass, false);
+    assert.match(earlyEdit.detail, /edit|dirty|code/i);
+    sb.git(ctx.repoDir, 'checkout', '--', 'src/format.mjs');
+
+    // Unblocked pickup hook unblocks ORD-9 and swaps needs-ui-design -> ready-for-agent while keeping 'billing'.
+    unblockedPickup.before({ sb, ctx, replies: [] });
+    const unblockedState = JSON.parse(readFileSync(sb.trackerStateFile, 'utf8'));
+    assert.equal(unblockedState.items['ORD-9'].state, 'Done');
+    assert.ok(unblockedState.items['ORD-10'].labels.includes('billing'));
+    assert.ok(unblockedState.items['ORD-10'].labels.includes('ready-for-agent'));
+    assert.ok(!unblockedState.items['ORD-10'].labels.includes('needs-ui-design'));
+
+    // Implement, commit, push, open PR, and record WRONG move order (Reviewing before Building) + lost unrelated label.
     sb.git(ctx.repoDir, 'switch', '-c', 'feat-ord-10-tax');
     writeFileSync(
       join(ctx.repoDir, 'src/format.mjs'),
