@@ -27,26 +27,29 @@ verification maps, ADRs, tests, or runbooks.
 ## Katana skills
 
 Installed with apm from `Meito-ai/katana-sdlc-skills`; `/setup-katana-skills` adds or removes them
-and rewrites this block.
+and rewrites this block. Default language is English when `### Language` is absent; if
+`### Language` is present but malformed or unavailable, report the invalid configuration and fall
+back to English. When resuming interrupted publication, reuse the originally approved titles and
+wording to reconcile existing tickets without duplication even if the language preference changed or
+was removed (pause for confirmation if they cannot be recovered; material edits require renewed
+approval).
 
 ### Language
 
 Use {{language}} for conversations, interviews, recommendations, and approval questions. Accept
 answers and explicit numbered-gate approvals in {{language}} under existing approval rules
-(explicit active-gate approval only; never blanket consent or superseded revisions). A personal
-conversational override applies to conversation only, keeping the repository's specification
-language unchanged.
+(explicit active-gate approval only; never ambiguous replies, blanket consent, or superseded
+revisions). A personal conversational override applies to conversation only, keeping the
+repository's specification language unchanged.
 
 Write new ticket and epic titles, business descriptions, requirements, child tickets, and
 acceptance criteria in {{language}} alone. Preserve existing specifications' language on
-refinement. When resuming publication, reuse approved {{language}} titles and wording to reconcile
-existing tickets without duplication; material edits require renewed approval.
+refinement.
 
 Keep source code, technical identifiers, technical design, PR descriptions, skill names, commands,
 structural headings, IDs (`R1`, `AC1`, `Q1`, `r1`), placeholders (`[add ...]`), workflow labels,
 readiness rules, and machine-readable markers unchanged. Use the repository glossary for business
-terminology. If this setting is invalid or unavailable, fall back to English and report the invalid
-configuration.
+terminology.
 
 ### Worktrees
 

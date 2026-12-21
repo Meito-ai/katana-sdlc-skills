@@ -32,7 +32,7 @@ branch file below whenever its condition holds:
 | [migrations.md](migrations.md) | `apm.yml` pins a moved, consolidated, or retired path, or a local skill collides |
 | [factory-repo.md](factory-repo.md) | `AGENTS.md` has a `<!-- factory-repo:start -->` block |
 | [reconfigure.md](reconfigure.md) | invoked as `/setup-katana-skills tracker`, or tracker Keep is declined in step 2 |
-| [language.md](language.md) | invoked as `/setup-katana-skills language`, or settling language in step 2 |
+| [language.md](language.md) | invoked as `/setup-katana-skills language`, or when `### Language` is invalid or unavailable |
 
 Explore, present, confirm, then write. Leave changes uncommitted.
 
@@ -51,7 +51,9 @@ Read the repo's actual state:
   name ([migrations.md](migrations.md)).
 - **Layout**: `git worktree list` (first line ending `(bare)` means already bare-clone).
 - **Agent instructions & hooks**: `AGENTS.md`, `CLAUDE.md` (whether it references `AGENTS.md`),
-  any existing `<!-- katana-skills:start -->` block (including any `### Language` subsection), and
+  any existing `<!-- katana-skills:start -->` block (including any `### Language` subsection —
+  default English when absent; if malformed or unavailable, report the invalid configuration, fall
+  back to English for this session, and read [language.md](language.md)), and
   `.claude/settings.json` (noting any obsolete Katana hooks while preserving user hooks).
 - **Knowledge base**: existing `Knowledge base:` line, else where `AGENTS.md`/`CLAUDE.md` points,
   else `docs/`.
@@ -72,7 +74,12 @@ Summarise findings and settle open choices per [interview.md](interview.md):
 4. **Backlog** (`build-up-spec`, `bug-intake`, or `intake` picked; optional — can be set on first
    run).
 5. **Checks** (`implement-issue` picked and required commands are missing; optional to defer).
-6. **Language** (default English; keep, change, or remove per [language.md](language.md)).
+6. **Language** (default English; omits `### Language`): if a valid `### Language` exists, recommend
+   **Keep** and offer **Keep**, **Change**, or **Remove**; if invalid, offer **Replace** or
+   **Remove**; if absent, recommend **English** (default) or any language the executing agent
+   understands. Validate non-English input before step 3 (on invalid or unavailable input, read
+   [language.md](language.md)). Changes apply to new conversations and new specs only — never
+   translate or modify existing backlog items.
 
 ## 3. Draft
 
@@ -111,8 +118,8 @@ consumer-authored docs, verification maps, ADRs, tests, or runbooks.
 
 ## 7. Report
 
-- Skills installed, migrated, removed, and wired; changed files (`git status --short`);
-  `apm install --frozen` result.
+- Skills installed, migrated, removed, and wired; configured language (or default English); changed
+  files (`git status --short`); `apm install --frozen` result.
 - Remind the user nothing is committed yet.
 - List installed entry points: `/intake`, `/build-up-spec`, `/bug-intake`, `/slice-spec`,
   `/tech-design`, `/implement-issue`, `/open-pr`, `/security-review`, `/clone-code-repos`,

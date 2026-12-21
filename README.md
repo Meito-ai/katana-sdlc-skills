@@ -73,9 +73,10 @@ Continue in the same setup conversation. Setup skips questions the repo already 
 - **Where are the project docs?** Confirm the knowledge base directory, such as `docs/`.
 - **Where should new issues go?** Choose the team, project, or repository that owns the backlog.
 - **How should Katana verify changes?** Confirm the commands for typechecking, focused tests, and the
-  full suite. Review the proposed file changes before approving.
+  full suite.
 - **What language should Katana use?** Keep the English default, or choose another language (for
   example Russian) for conversations and business-facing specs via [language setup](./docs/setup.md#language).
+  Review the proposed file changes before approving.
 
 Setup updates `apm.yml`, `apm.lock.yaml`, and the managed block in `AGENTS.md`.
 [Other changes](./docs/setup.md#what-setup-can-change) depend on your harness and selections.

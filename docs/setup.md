@@ -96,6 +96,8 @@ executing agent understands during `/setup-katana-skills`, or update it independ
 `/setup-katana-skills language` (keep, change, or remove without touching installed skills,
 `apm.yml`, or tracker settings; cancelling writes nothing).
 
+The managed `## Katana skills` intro keeps the English default, malformed/unavailable fallback, and
+interrupted-publication wording preservation active even when `### Language` is absent or removed.
 You can also add `### Language` manually inside the managed `<!-- katana-skills:start -->` block in
 `AGENTS.md` (see the language-agnostic template in
 [`agents-block.md`](../src/skills/setup-katana-skills/agents-block.md)). Example for Russian:
@@ -105,20 +107,18 @@ You can also add `### Language` manually inside the managed `<!-- katana-skills:
 
 Use Russian for conversations, interviews, recommendations, and approval questions. Accept
 answers and explicit numbered-gate approvals in Russian under existing approval rules
-(explicit active-gate approval only; never blanket consent or superseded revisions). A personal
-conversational override applies to conversation only, keeping the repository's specification
-language unchanged.
+(explicit active-gate approval only; never ambiguous replies, blanket consent, or superseded
+revisions). A personal conversational override applies to conversation only, keeping the
+repository's specification language unchanged.
 
 Write new ticket and epic titles, business descriptions, requirements, child tickets, and
 acceptance criteria in Russian alone. Preserve existing specifications' language on
-refinement. When resuming publication, reuse approved Russian titles and wording to reconcile
-existing tickets without duplication; material edits require renewed approval.
+refinement.
 
 Keep source code, technical identifiers, technical design, PR descriptions, skill names, commands,
 structural headings, IDs (`R1`, `AC1`, `Q1`, `r1`), placeholders (`[add ...]`), workflow labels,
 readiness rules, and machine-readable markers unchanged. Use the repository glossary for business
-terminology. If this setting is invalid or unavailable, fall back to English and report the invalid
-configuration.
+terminology.
 ```
 
 Localized specs keep structural headings, markers, and code identifiers intact while writing

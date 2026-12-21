@@ -1,7 +1,7 @@
-# Language preference
+# Focused language mode and validation
 
-Read this when settling language in step 2 of `/setup-katana-skills`, or when invoked as
-`/setup-katana-skills language` (or asked to change language settings).
+Read this when invoked as `/setup-katana-skills language` (or asked to change language settings), or
+when an existing `### Language` subsection or user language input is invalid or unavailable.
 
 An unconfigured repository defaults to English and omits `### Language` from the managed block. Any
 language the executing agent understands is supported (for example, Russian). Changes apply to new
@@ -18,34 +18,6 @@ language — or if the user supplies an empty, ambiguous, non-language, or unava
 - Never write an invalid `### Language` subsection; preserve any prior valid configuration on disk
   until the user approves a valid replacement or removal, and re-ask or let the user cancel.
 
-## Actions
-
-Settle the language choice per [interview.md](interview.md) using the applicable actions:
-
-- **Keep** (when a valid preference exists; recommended): keep the current language unchanged.
-- **Keep English** (when unconfigured; recommended): keep the English default and omit
-  `### Language`.
-- **Set / Change** (or **Replace** when the existing subsection is invalid): name a language the
-  executing agent understands (choosing English removes `### Language`). Validate per
-  [Validation and fallback](#validation-and-fallback) before previewing.
-- **Remove** (when a `### Language` subsection exists): remove `### Language` so the repository
-  defaults to English.
-
-## Full setup run
-
-Fold language into [SKILL.md](SKILL.md)'s steps:
-
-- **Step 1 (Explore)**: read any existing `### Language` subsection inside
-  `<!-- katana-skills:start --> ... <!-- katana-skills:end -->` and validate it per
-  [Validation and fallback](#validation-and-fallback).
-- **Step 2 (Present and choose)**: settle language via [Actions](#actions) before moving to step 3.
-- **Step 3 (Draft)**: include the rendered `### Language` subsection from
-  [agents-block.md](agents-block.md) (or show its removal) in the `## Katana skills` preview.
-- **Step 6 (Wire)**: write `### Language` inside the managed block when a non-English language is
-  configured, or omit it when English is chosen or the preference is removed.
-- **Step 7 (Report)**: state the configured language (or default English) and note
-  `/setup-katana-skills language` for independent reconfiguration.
-
 ## Focused language mode (`/setup-katana-skills language`)
 
 When invoked as `/setup-katana-skills language` or asked to change language settings, replace steps
@@ -55,8 +27,16 @@ tracker settings, hooks, and every other subsection of `## Katana skills`.
 1. **Explore**: read `AGENTS.md` (and `CLAUDE.md` only if it already exists without referencing
    `AGENTS.md`) for `<!-- katana-skills:start -->` and any `### Language` subsection, validating it
    per [Validation and fallback](#validation-and-fallback). If no managed block exists yet, offer to
-   add a minimal managed block holding only `### Language` or stop and run `/setup-katana-skills`.
-2. **Choose**: settle the preference via [Actions](#actions).
+   add a minimal managed block (the intro from [agents-block.md](agents-block.md) plus
+   `### Language` when non-English) or stop and run `/setup-katana-skills`.
+2. **Choose**: settle the preference per [interview.md](interview.md):
+   - **Keep** (when a valid preference exists; recommended): stop with no writes.
+   - **Keep English** (when unconfigured; recommended): stop with no writes.
+   - **Set / Change** (or **Replace** when the existing subsection is invalid): name a language the
+     executing agent understands (choosing English removes `### Language`). Validate per
+     [Validation and fallback](#validation-and-fallback) before previewing.
+   - **Remove** (when a `### Language` subsection exists): remove `### Language` so the repository
+     defaults to English.
 3. **Preview and apply**: show the affected file(s) and the exact current vs new `### Language`
    subsection (from [agents-block.md](agents-block.md)), and ask explicit approval before writing.
    On approval, update only `### Language` inside the managed markers — leaving `apm.yml`,
