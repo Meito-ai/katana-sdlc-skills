@@ -7,14 +7,16 @@ description: "Check whether a backlog item is ready to build, needs slicing, nee
 
 Judge whether a work item can be built now — as a ready **issue**, a **small epic** one session can
 finish, a **whole spec** whose child tickets are ready to deliver, or a **trivial** free-text
-change — or name what is blocking it.
+change — or name what is blocking it. Resolve Katana label names through any repo `label-map`
+(case-insensitively).
 
 ## Checks
 
-### 1. Kind and trivial text
+### 1. Kind, status, and trivial text
 
 Sort the input into an **issue**, an **epic** (with or without children), or **free text**.
 
+- A closed item or one carrying `wontfix` is **not ready: closed / wontfix**.
 - Free text describing a typo, formatting, comment, dependency bump, or docs-only edit touching no
   behaviour, contract, state, or architecture is **ready: trivial**.
 - Free text describing a small, clear change can go straight to `implement-issue`; free text that is
@@ -26,8 +28,10 @@ Sort the input into an **issue**, an **epic** (with or without children), or **f
 - For an epic without children or an issue, judge whether one fresh session can build and verify it
   end to end. If it spans multiple independent areas or demoable slices, report **slice first**
   naming the areas or groups so `/slice-spec` can break it down.
-- An epic with open children is ready for `implement-issue` (which delivers its dependency graph);
-  an epic with no open children has nothing left to build.
+- An epic with open children is checked per child ticket: independent open children that pass checks
+  3 and 4 are ready for `implement-issue` (which reports blocked or not-ready children without moving
+  or coding them and continues independent ready tickets); an epic with no open children has nothing
+  left to build.
 
 ### 3. Blockers and UX design
 
@@ -40,13 +44,13 @@ Sort the input into an **issue**, an **epic** (with or without children), or **f
 ### 4. Criteria and bug readiness
 
 - Criteria are incomplete if any placeholder (`[add ...]`, escaped or unescaped) remains under
-  `## Acceptance criteria` (or an epic's `## Requirements`), if the item carries `needs-info`, or if
-  a bug's `## Current behaviour` is headed plain `Unconfirmed:`.
+  `## Acceptance criteria` (or an epic's `## Requirements`), if the item carries `needs-info` or
+  `needs-spec`, or if a bug's `## Current behaviour` is headed plain `Unconfirmed:`.
 - `Unconfirmed (go-ahead: <who>, <date>):` from a named person (never an agent or provisional
   default) is buildable as long as expected behaviour is settled with no placeholders.
 - Design placeholders (`[add key interfaces]`, `[add testing seams]`) and `needs-tech-design` on an
-  issue do **not** block pickup: `implement-issue` resolves significant open design via `tech-design`
-  before coding.
+  issue do **not** block pickup when no other gate above fails: `implement-issue` resolves
+  significant open design via `tech-design` before coding.
 
 ### 5. Bug spec review (bugs only)
 

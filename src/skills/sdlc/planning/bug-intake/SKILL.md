@@ -30,7 +30,8 @@ mark gaps with placeholders (`[add version]`, …). Ask for missing facts in one
 
 Only a named person — never an agent or provisional default — can authorize proceeding without a
 confirmed reproduction. With a named person's go-ahead, step 5 drafts `## Current behaviour` headed
-`Unconfirmed (go-ahead: <who>, <date>):` and can publish `ready-for-agent` (still keeping
+`Unconfirmed (go-ahead: <who>, <date>):` and can publish `ready-for-agent` only when eligible (no
+remaining `needs-info`, `needs-spec`, `needs-ui-design`, or `needs-tech-design` gate; still keeping
 `needs-info` whenever expected behaviour is a placeholder or another spec-review gate stays open).
 Without a valid go-ahead, unconfirmed issues stay plain `Unconfirmed:` with `needs-info`.
 
@@ -87,11 +88,12 @@ go-ahead, record it per the [Go-ahead rule](#go-ahead-rule) and go to step 5.
 
 1. **Target**: read `Backlog:`. If absent, ask via **List targets** when interactive (and record the
    default), or stop and report no `Backlog:` line when unattended.
-2. **Labels & WSJF**: apply the planned labels (`ready-for-agent` after step 5 when ready with no
-   placeholders, removing `needs-info`; `needs-info` after step 6 or whenever gaps remain; plus the
-   target's `bug` label; omit and report missing labels until a person approves creating via
-   **Labels**). Embed the WSJF block and write any cold-start anchor blocks via `wsjf` `upsert` +
-   **Update an item**.
+2. **Labels & WSJF**: apply the planned labels incrementally per `draft-spec`'s label plan
+   (`ready-for-agent` after step 5 only when eligible with no placeholders or waiting gates such as
+   `needs-ui-design`, `needs-spec`, or `needs-tech-design`, removing `needs-info`; `needs-info` after
+   step 6 or whenever gaps remain; plus the target's `bug` label; preserving unrelated labels and
+   `needs-ui-design`; omit and report missing labels until a person approves creating via **Labels**).
+   Embed the WSJF block and write any cold-start anchor blocks via `wsjf` `upsert` + **Update an item**.
 3. **Write & move**: follow [publish.md](publish.md) and [moves.md](moves.md).
 
 Return the [report](publish.md#the-report), ending with `/bug-intake <issue id>` when published as

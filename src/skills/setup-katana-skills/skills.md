@@ -33,7 +33,7 @@ Picking `build-up-spec` also picks `tech-design`, `survey-area`, `draft-spec`, `
 Picking `slice-spec` also picks `tech-design`, `survey-area`, `draft-spec`, `wsjf` and `issue-tracker`.
 Picking `bug-intake` also picks `survey-area`, `draft-spec`, `wsjf`, `check-ready` and `issue-tracker`.
 Picking `intake` also picks `survey-area`, `check-ready`, `bug-intake`, `build-up-spec`, `slice-spec`, `implement-issue` and `issue-tracker`, and so what those pick.
-Picking `implement-issue` also picks `tech-design`, `security-review`, `open-pr` and `issue-tracker`.
+Picking `implement-issue` also picks `check-ready`, `tech-design`, `security-review`, `open-pr` and `issue-tracker`.
 Picking `open-pr` also picks `security-review` and `issue-tracker`.
 On GitHub, picking `open-pr` or `implement-issue` also picks `visual-pr`. On GitHub means `origin` or a factory repo's linked repo `remote` is on GitHub.
 In a factory repo, picking any of `intake`, `build-up-spec`, `bug-intake`, `tech-design`, `slice-spec` and `implement-issue` also picks `resolve-workspace`.

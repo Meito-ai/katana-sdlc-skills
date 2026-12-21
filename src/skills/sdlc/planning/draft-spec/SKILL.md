@@ -51,19 +51,24 @@ Apply the design state supplied by the caller:
 ### 4. Plan labels
 
 Determine the incremental label change (`add`, `remove`, `missing` from target labels, respecting
-any custom `label-map` and preserving existing label spelling case-insensitively):
+any custom `label-map`, preserving existing label spelling case-insensitively, and keeping all
+unrelated labels and type labels intact):
 
 - **Epics**: add `Epic` (unless the tracker uses native epic types), `needs-tech-design` if deferred,
   `needs-ui-design` if UX design is needed, and the type label (`product`, `tech`, `compliance`).
-  Never add `ready-for-agent` to an epic.
+  Never add `ready-for-agent` to an epic (remove it if already present).
 - **Issues**: add `needs-tech-design` if deferred, `needs-ui-design` if UX design is needed,
   `needs-info` if any `[add ...]` placeholder (escaped or unescaped) appears under
   `## Acceptance criteria` or a bug's reproduction is unconfirmed without a named-person go-ahead,
-  `ready-for-agent` when neither deferred nor `needs-info`, and the type label (`bug` for bugs;
-  optional on standalone issues; omitted on epic slices).
-- **Remove contradictions**: `ready-for-agent` never sits beside `needs-tech-design` or
-  `needs-info` — remove the contradicted label when updating. Only a designer removes
-  `needs-ui-design`.
+  `needs-spec` if scope or criteria remain incomplete, and the type label (`bug` for bugs; optional
+  on standalone issues; omitted on epic slices). Apply `ready-for-agent` **only** to an eligible
+  issue carrying none of `needs-tech-design`, `needs-ui-design`, `needs-info`, `needs-spec`, or
+  `wontfix` (neither already present nor being added).
+- **Remove contradictions**: `ready-for-agent` never sits beside `needs-tech-design`,
+  `needs-ui-design`, `needs-info`, `needs-spec`, or `wontfix` — remove `ready-for-agent` when any
+  of those labels applies, and remove `needs-tech-design`, `needs-info`, or `needs-spec` only when
+  that gate is resolved. **Only a designer removes `needs-ui-design`** — never remove it
+  automatically.
 - **Missing labels**: list any wanted label absent from the target's available labels so the caller
   can ask before creating them.
 

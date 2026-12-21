@@ -36,7 +36,9 @@ completed/canceled/duplicate.
 ## 5. Update an item
 
 **Native.** `save_issue` (`id`): `title`, `description` or `patch` (unique anchors), `addLabels` /
-`removeLabels` (never `labels`), `relatedTo`, `blockedBy`, `parentId`.
+`removeLabels` (incremental only — **never** pass `labels`, which overwrites the full label set and
+drops unrelated, type, and readiness labels), `relatedTo`, `blockedBy`, `parentId`. Omit unchanged
+fields so existing labels, types, parents, and relations stay intact.
 
 ## 6. Comment
 
@@ -64,14 +66,18 @@ patch via `save_issue` `patch` anchored inside `# Spec`.
 
 ## 11. PR link
 
-**Native.** With GitHub/GitLab integration: `Closes <ID>` auto-closes on merge (GitHub, or GitLab >= 15.6
-reachable from Linear); `Refs <ID>` links without closing, the text for closing `no`.
+**Native.** With GitHub/GitLab integration: `Closes <ID>` for the PR completing an item (closing `yes`;
+auto-closes on merge on GitHub, or GitLab >= 15.6 reachable from Linear); `Refs <ID>` for shared work
+across multiple PRs (closing `no`; links without auto-closing).
 
 ## 12. Move an item
 
-**Native, with fallback:** no `Board:` line; the board is the team workflow. Verify the mapped `States:`
-value against `list_issue_statuses` for the item's own team (from `get_issue`), then call `save_issue`
-(`id`, `state` only — preserving all labels). Linear MCP exposes no conditional state guard; read the item
-back via `get_issue` to verify `status` matches the target and report any observed conflict. Linear MCP
-exposes no explicit column-position field; report column placement unavailable so the numbering fallback
-applies. Unmapped, or a state the item's own team lacks, leaves state unchanged and reports it.
+**Native, with fallback:** no `Board:` line; the board is the team workflow. On `States: none` or an
+unmapped state, leave the item untouched and report it. Otherwise verify the mapped `States:` value
+against `list_issue_statuses` for the item's own team (from `get_issue`), then call `save_issue` with
+`id` and `state` only (never `labels`, `parentId`, or relations — preserving unrelated labels, types,
+parents, blockers, and readiness labels). Linear MCP exposes no conditional state guard; read the item
+back via `get_issue` to verify `status` matches the target and labels/relations survived, and report
+any transition failure or observed conflict. Linear MCP exposes no explicit column-position field;
+report column placement unavailable so the numbering fallback applies. A state the item's own team
+lacks leaves state unchanged and reports it.

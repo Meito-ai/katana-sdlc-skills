@@ -186,6 +186,9 @@ export async function runScenario(scenario, { repoRoot, skillsRoot, agentRunner,
         sessionId = null;
         priorTurns.length = 0;
       }
+      if (typeof turn.before === 'function') {
+        await turn.before({ sb, ctx, replies });
+      }
       const cwd = typeof turn.cwd === 'function' ? turn.cwd(ctx) : ctx.repoDir;
       const prompt = typeof turn.prompt === 'function' ? turn.prompt(ctx, replies) : turn.prompt;
       const needsSession = Boolean(sessionId) || (i + 1 < scenario.turns.length && !scenario.turns[i + 1].freshSession);

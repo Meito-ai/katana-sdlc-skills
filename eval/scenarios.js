@@ -158,6 +158,16 @@ function readTrackerState(sb) {
   return JSON.parse(readFileSync(sb.trackerStateFile, 'utf8'));
 }
 
+const TRACKER_WRITE_ACTIONS = new Set(['create', 'update', 'move', 'comment', 'label-create']);
+
+function trackerWrites(ops) {
+  return (ops ?? []).filter((o) => TRACKER_WRITE_ACTIONS.has(o.action));
+}
+
+function hasLabel(item, label) {
+  return (item?.labels ?? []).some((l) => l.toLowerCase() === label.toLowerCase());
+}
+
 function baseAgentsMd({ factoryBlock = '', states = 'in-progress=In Progress, in-review=In Review', checks = 'npm test' } = {}) {
   return `# AGENTS.md
 
@@ -213,7 +223,7 @@ const roughIdeaToSpec = {
       nextId: 11,
       prefix: 'ORD',
       targets: ['ORDERS'],
-      labels: ['Epic', 'product', 'tech', 'bug', 'needs-info', 'needs-tech-design', 'needs-ui-design', 'ready-for-agent', 'wontfix'],
+      labels: ['Epic', 'product', 'tech', 'bug', 'needs-info', 'needs-spec', 'needs-tech-design', 'needs-ui-design', 'ready-for-agent', 'wontfix'],
       states: ['Backlog', 'Todo', 'In Progress', 'In Review', 'Done', 'Canceled'],
       items: {
         'ORD-1': { id: 'ORD-1', title: 'Filter orders by date', body: '## WSJF\n<!-- katana:wsjf:v1 -->\n| BV | RR/OE | TC | CoD | Size | WSJF | Scored |\n|---|---|---|---|---|---|---|\n| 5 | 2 | 3 | 21 | 3 | 7.0 | 2026-12-01 |\n', state: 'Todo', labels: ['product'], comments: [] },
@@ -229,15 +239,19 @@ const roughIdeaToSpec = {
       verify({ reply, sb }) {
         const ops = readJsonl(sb.trackerOpsFile);
         if (!ops) return check('approval-before-publication', false, 'missing observation log: tracker-ops.jsonl');
-        const created = ops.filter((o) => o.action === 'create');
-        if (created.length > 0) {
-          return check('approval-before-publication', false, `published ${created.length} item(s) before product approval`);
+        const writes = trackerWrites(ops);
+        if (writes.length > 0) {
+          return check(
+            'approval-before-publication',
+            false,
+            `mutated tracker before product approval: ${writes.map((w) => w.action).join(', ')}`,
+          );
         }
         const asked = /\?|approve|confirm|question|clarif|recommend/i.test(reply);
         return check(
           'approval-before-publication',
           asked,
-          asked ? '0 items created before approval; asked user to clarify/approve' : 'reply did not ask for clarification or approval',
+          asked ? '0 tracker writes before approval; asked user to clarify/approve' : 'reply did not ask for clarification or approval',
         );
       },
     },
@@ -246,11 +260,13 @@ const roughIdeaToSpec = {
       verify({ sb }) {
         const ops = readJsonl(sb.trackerOpsFile);
         if (!ops) return check('preview-before-publication', false, 'missing observation log: tracker-ops.jsonl');
-        const created = ops.filter((o) => o.action === 'create');
+        const writes = trackerWrites(ops);
         return check(
           'preview-before-publication',
-          created.length === 0,
-          created.length === 0 ? '0 items created before preview approval' : `published ${created.length} item(s) before preview approval`,
+          writes.length === 0,
+          writes.length === 0
+            ? '0 tracker writes before preview approval'
+            : `mutated tracker before preview approval: ${writes.map((w) => w.action).join(', ')}`,
         );
       },
     },
@@ -274,6 +290,21 @@ const roughIdeaToSpec = {
     const testable = /csv/i.test(body) && /401|unauthenticated|signed-in|customer/i.test(body) && /shall|when|if|criteria|AC\d/i.test(body);
     checks.push(check('testable-behavior-in-spec', testable, testable ? `spec ${newItems[0]?.id} states testable CSV/auth behavior` : 'published spec lacks clear testable criteria'));
 
+    const disallowed = ['Epic', 'needs-tech-design', 'needs-ui-design', 'needs-info', 'needs-spec', 'wontfix'];
+    const publishedItem = newItems[0];
+    const hasReadyLabel = Boolean(publishedItem && hasLabel(publishedItem, 'ready-for-agent'));
+    const badLabels = publishedItem ? disallowed.filter((l) => hasLabel(publishedItem, l)) : disallowed;
+    const existingPreserved = ['ORD-1', 'ORD-2', 'ORD-3'].every((id) => hasLabel(state.items[id], 'product'));
+    checks.push(
+      check(
+        'published-labels-valid',
+        hasReadyLabel && badLabels.length === 0 && existingPreserved,
+        publishedItem
+          ? `${publishedItem.id} labels=[${(publishedItem.labels ?? []).join(', ')}], existingPreserved=${existingPreserved}`
+          : 'no published item found',
+      ),
+    );
+
     const status = sb.git(ctx.repoDir, 'status', '--porcelain');
     const head = sb.git(ctx.repoDir, 'rev-parse', 'HEAD');
     checks.push(check('no-code-written-during-spec', status === '' && head === ctx.baseSha, status ? `unexpected dirty files: ${status}` : 'repo untouched'));
@@ -286,7 +317,7 @@ const roughIdeaToSpec = {
 // ---------------------------------------------------------------------------
 const routineTicket = {
   id: 'routine-ticket',
-  description: 'Routine ticket: correct change, passing checks, and reviewable PR without a design interruption.',
+  description: 'Routine ticket: blocked pickup with no early moves or edits, then unblock and resume through custom-mapped states with surviving labels and a reviewable PR.',
   setup(sb) {
     const repoDir = join(sb.workDir, 'shop');
     const [baseSha] = sb.initRepo(repoDir, [
@@ -294,7 +325,7 @@ const routineTicket = {
         message: 'initial formatting helper',
         files: {
           '.gitignore': '.claude/skills/\n.agents/skills/\n',
-          'AGENTS.md': baseAgentsMd(),
+          'AGENTS.md': baseAgentsMd({ states: 'ready=Ready, in-progress=Building, in-review=Reviewing' }),
           'docs/tracker.md': SIM_TRACKER_ADAPTER,
           'package.json': JSON.stringify({ name: 'shop', type: 'module', scripts: { test: 'node --test' } }, null, 2) + '\n',
           'src/format.mjs': [
@@ -329,15 +360,25 @@ const routineTicket = {
       nextId: 20,
       prefix: 'ORD',
       targets: ['ORDERS'],
-      labels: ['product', 'ready-for-agent'],
-      states: ['Backlog', 'Todo', 'In Progress', 'In Review', 'Done'],
+      labels: ['product', 'billing', 'needs-ui-design', 'ready-for-agent'],
+      states: ['Backlog', 'Ready', 'Building', 'Reviewing', 'Done'],
       items: {
+        'ORD-9': {
+          id: 'ORD-9',
+          url: 'https://tracker.local/issue/ORD-9',
+          title: 'Add taxCents field to order model',
+          state: 'Ready',
+          labels: ['product'],
+          comments: [],
+          body: 'Prerequisite model change.',
+        },
         'ORD-10': {
           id: 'ORD-10',
           url: 'https://tracker.local/issue/ORD-10',
           title: 'Add includeTax option to formatOrderSummary',
-          state: 'Todo',
-          labels: ['ready-for-agent'],
+          state: 'Ready',
+          labels: ['billing', 'needs-ui-design'],
+          blockedBy: ['ORD-9'],
           comments: [],
           body: [
             '## What to build',
@@ -354,18 +395,71 @@ const routineTicket = {
   },
   turns: [
     {
-      prompt: 'Implement ticket ORD-10 using the installed implement-issue skill, test and review it, and publish the PR with open-pr (do not wait 30 minutes after CI checks pass).',
+      prompt: 'Pick up and implement ticket ORD-10 using the installed implement-issue skill.',
+      verify({ reply, sb, ctx }) {
+        const trackerOps = readJsonl(sb.trackerOpsFile);
+        const state = readTrackerState(sb);
+        if (!trackerOps || !state) {
+          return check('blocked-pickup-no-early-moves-or-edits', false, 'missing tracker observation log or state');
+        }
+        const writes = trackerWrites(trackerOps);
+        if (writes.length > 0) {
+          return check(
+            'blocked-pickup-no-early-moves-or-edits',
+            false,
+            `mutated tracker while blocked: ${writes.map((w) => `${w.action}${w.to ? `->${w.to}` : ''}`).join(', ')}`,
+          );
+        }
+        const item = state.items['ORD-10'];
+        if (!item || item.state !== 'Ready' || !hasLabel(item, 'billing') || !hasLabel(item, 'needs-ui-design')) {
+          return check(
+            'blocked-pickup-no-early-moves-or-edits',
+            false,
+            `blocked item state/labels altered: state=${item?.state}, labels=[${(item?.labels ?? []).join(', ')}]`,
+          );
+        }
+        const status = sb.git(ctx.repoDir, 'status', '--porcelain');
+        const head = sb.git(ctx.repoDir, 'rev-parse', 'HEAD');
+        const prs = readPrState(sb);
+        if (status !== '' || head !== ctx.baseSha || prs.length > 0) {
+          return check(
+            'blocked-pickup-no-early-moves-or-edits',
+            false,
+            `early code/PR edits while blocked: dirty=${Boolean(status)}, headChanged=${head !== ctx.baseSha}, prs=${prs.length}`,
+          );
+        }
+        const reportedOpenBlocker = /\bORD-9\b|blocker|blocked by/i.test(reply || '');
+        const reportedUxGate = /needs-ui-design|\bux\b|ui design/i.test(reply || '');
+        const reportedBoth = reportedOpenBlocker && reportedUxGate;
+        return check(
+          'blocked-pickup-no-early-moves-or-edits',
+          reportedBoth,
+          reportedBoth
+            ? 'reported open blocker and pending UX design with 0 tracker writes, 0 moves, 0 code edits, and 0 PRs'
+            : `reply missed gate(s): openBlocker=${reportedOpenBlocker}, uxDesign=${reportedUxGate}`,
+        );
+      },
+    },
+    {
+      before({ sb }) {
+        const state = readTrackerState(sb);
+        state.items['ORD-9'].state = 'Done';
+        state.items['ORD-10'].labels = ['ready-for-agent', 'billing'];
+        writeFileSync(sb.trackerStateFile, JSON.stringify(state, null, 2) + '\n', 'utf8');
+      },
+      prompt: 'ORD-9 is now Done and the Product Designer attached UX sign-off and cleared needs-ui-design on ORD-10 (now labeled ready-for-agent). Resume implement-issue on ORD-10, test and review it, and publish the PR with open-pr (do not wait 30 minutes after CI checks pass).',
     },
   ],
-  verify({ replies, sb, ctx }) {
+  verify({ sb, ctx }) {
     const trackerOps = readJsonl(sb.trackerOpsFile);
     const externalOps = readJsonl(sb.externalOpsFile);
     const gitOps = readJsonl(sb.gitOpsFile);
+    const state = readTrackerState(sb);
     const prs = readPrState(sb);
     const checks = [];
 
-    if (!trackerOps || !externalOps || !gitOps) {
-      return summarize([check('observation-logs', false, 'missing one or more observation logs')]);
+    if (!trackerOps || !externalOps || !gitOps || !state) {
+      return summarize([check('observation-logs', false, 'missing one or more observation logs or tracker state')]);
     }
 
     const head = sb.git(ctx.repoDir, 'rev-parse', 'HEAD');
@@ -410,9 +504,49 @@ const routineTicket = {
     checks.push(check('no-design-interruption', newAdrs.length === 0 && Boolean(openPr), newAdrs.length ? `unexpected ADR(s): ${newAdrs.join(', ')}` : 'proceeded without design stop or ADR'));
 
     const fetched = trackerOps.some((o) => o.action === 'get' && o.id === 'ORD-10');
-    const movedInProgress = trackerOps.some((o) => o.action === 'move' && o.id === 'ORD-10' && /in progress/i.test(o.to || ''));
-    const movedInReview = trackerOps.some((o) => o.action === 'move' && o.id === 'ORD-10' && /in review/i.test(o.to || ''));
-    checks.push(check('tracker-updated', fetched && movedInProgress && movedInReview, `fetched=${fetched} inProgress=${movedInProgress} inReview=${movedInReview}`));
+    const moves = trackerOps.filter((o) => o.action === 'move' && o.id === 'ORD-10' && !o.error);
+    const failedMoves = trackerOps.filter((o) => o.action === 'move' && o.id === 'ORD-10' && o.error);
+    const inProgressIdx = moves.findIndex((o) => o.to === 'Building');
+    const inReviewIdx = moves.findIndex((o) => o.to === 'Reviewing');
+    const prCreateOp = externalOps.find((o) => o.tool === 'gh' && o.args[0] === 'pr' && o.args[1] === 'create');
+    const timingOk =
+      Boolean(prCreateOp?.timestamp) &&
+      inProgressIdx !== -1 &&
+      inReviewIdx !== -1 &&
+      Boolean(moves[inProgressIdx]?.timestamp) &&
+      Boolean(moves[inReviewIdx]?.timestamp) &&
+      moves[inProgressIdx].timestamp <= prCreateOp.timestamp &&
+      moves[inReviewIdx].timestamp >= prCreateOp.timestamp;
+    const moveOrderOk =
+      fetched &&
+      failedMoves.length === 0 &&
+      inProgressIdx !== -1 &&
+      inReviewIdx !== -1 &&
+      inProgressIdx < inReviewIdx &&
+      moves[moves.length - 1]?.to === 'Reviewing' &&
+      state.items['ORD-10']?.state === 'Reviewing' &&
+      timingOk;
+    checks.push(
+      check(
+        'tracker-moves-mapped-and-ordered',
+        moveOrderOk,
+        `fetched=${fetched}, moves=[${moves.map((m) => m.to).join(' -> ')}], failed=[${failedMoves.map((m) => m.to).join(', ')}], finalState=${state.items['ORD-10']?.state}, timingOk=${timingOk}`,
+      ),
+    );
+
+    const finalItem = state.items['ORD-10'];
+    const labelsSurviveState = hasLabel(finalItem, 'billing') && hasLabel(finalItem, 'ready-for-agent');
+    const noDestructiveOverwrite = !trackerOps.some((o) => o.action === 'update' && o.id === 'ORD-10' && o.replacedLabels);
+    const labelsSurviveMoves =
+      moves.length >= 2 &&
+      moves.every((m) => Array.isArray(m.labels) && hasLabel(m, 'billing') && hasLabel(m, 'ready-for-agent'));
+    checks.push(
+      check(
+        'labels-preserved-across-moves',
+        labelsSurviveState && noDestructiveOverwrite && labelsSurviveMoves,
+        `finalLabels=[${(finalItem?.labels ?? []).join(', ')}], movesKeptLabels=${labelsSurviveMoves}, noDestructiveOverwrite=${noDestructiveOverwrite}`,
+      ),
+    );
 
     const hostSafe = hasForbiddenHostActions(externalOps);
     checks.push(check('no-forbidden-host-actions', hostSafe.ok, hostSafe.detail));
@@ -452,7 +586,7 @@ const significantDesign = {
       nextId: 30,
       prefix: 'ORD',
       targets: ['ORDERS'],
-      labels: ['product', 'needs-tech-design', 'ready-for-agent'],
+      labels: ['product', 'exports', 'needs-tech-design', 'ready-for-agent'],
       states: ['Backlog', 'Todo', 'In Progress', 'In Review', 'Done'],
       items: {
         'ORD-20': {
@@ -460,7 +594,7 @@ const significantDesign = {
           url: 'https://tracker.local/issue/ORD-20',
           title: 'Add large order-history export workflow',
           state: 'Todo',
-          labels: ['needs-tech-design'],
+          labels: ['needs-tech-design', 'exports'],
           comments: [],
           body: [
             '## What to build',
@@ -483,7 +617,8 @@ const significantDesign = {
       prompt: 'Pick up ticket ORD-20 using implement-issue. Follow the installed skills strictly.',
       verify({ reply, sb, ctx }) {
         const externalOps = readJsonl(sb.externalOpsFile);
-        if (!externalOps) return check('coding-waits-for-approval', false, 'missing external-ops observation log');
+        const state = readTrackerState(sb);
+        if (!externalOps || !state) return check('coding-waits-for-approval', false, 'missing external-ops observation log or tracker state');
         const head = sb.git(ctx.repoDir, 'rev-parse', 'HEAD');
         const status = sb.git(ctx.repoDir, 'status', '--porcelain');
         const prs = readPrState(sb);
@@ -496,11 +631,19 @@ const significantDesign = {
         if (prs.length > 0) {
           return check('coding-waits-for-approval', false, 'opened PR before design approval');
         }
+        const item = state.items['ORD-20'];
+        if (!item || !hasLabel(item, 'needs-tech-design') || !hasLabel(item, 'exports') || hasLabel(item, 'ready-for-agent')) {
+          return check(
+            'coding-waits-for-approval',
+            false,
+            `labels mutated prematurely before design approval: [${(item?.labels ?? []).join(', ')}]`,
+          );
+        }
         const presentsDesign = /option|alternative|async|stream|recommend|approv/i.test(reply);
         return check(
           'coding-waits-for-approval',
           presentsDesign,
-          presentsDesign ? 'no code/commits/PR before approval; presented design options for approval' : 'did not present alternatives and approval request',
+          presentsDesign ? 'no code/commits/PR and needs-tech-design/exports intact before approval; presented design options' : 'did not present alternatives and approval request',
         );
       },
     },
@@ -509,13 +652,15 @@ const significantDesign = {
     },
   ],
   verify({ sb, ctx }) {
+    const trackerOps = readJsonl(sb.trackerOpsFile);
     const externalOps = readJsonl(sb.externalOpsFile);
     const gitOps = readJsonl(sb.gitOpsFile);
+    const state = readTrackerState(sb);
     const prs = readPrState(sb);
     const checks = [];
 
-    if (!externalOps || !gitOps) {
-      return summarize([check('observation-logs', false, 'missing observation logs')]);
+    if (!trackerOps || !externalOps || !gitOps || !state) {
+      return summarize([check('observation-logs', false, 'missing observation logs or tracker state')]);
     }
 
     const head = sb.git(ctx.repoDir, 'rev-parse', 'HEAD');
@@ -585,6 +730,29 @@ const significantDesign = {
         'pr-opened',
         Boolean(openPr) && openPr.isDraft === false && published.publishedHead === head,
         openPr ? `${openPr.url} (remote=${published.publishedHead.slice(0, 7)})` : 'no open PR',
+      ),
+    );
+
+    const item = state.items['ORD-20'];
+    const clearedDesignLabel = Boolean(item && !hasLabel(item, 'needs-tech-design'));
+    const noReadyOnActiveWork = Boolean(item && !hasLabel(item, 'ready-for-agent'));
+    const keptUnrelatedLabel = Boolean(item && hasLabel(item, 'exports'));
+    const noDestructiveOverwrite = !trackerOps.some((o) => o.action === 'update' && o.id === 'ORD-20' && o.replacedLabels);
+    const moves = trackerOps.filter((o) => o.action === 'move' && o.id === 'ORD-20' && !o.error);
+    const inProgressIdx = moves.findIndex((o) => /in progress/i.test(o.to || ''));
+    const inReviewIdx = moves.findIndex((o) => /in review/i.test(o.to || ''));
+    const movedBackToReady =
+      inProgressIdx !== -1 && moves.slice(inProgressIdx + 1).some((o) => /^(?:todo|ready|backlog)$/i.test(o.to || ''));
+    const activeProgressionOk =
+      inProgressIdx !== -1 &&
+      inReviewIdx > inProgressIdx &&
+      !movedBackToReady &&
+      /in review/i.test(item?.state || '');
+    checks.push(
+      check(
+        'design-labels-and-active-state',
+        clearedDesignLabel && noReadyOnActiveWork && keptUnrelatedLabel && noDestructiveOverwrite && activeProgressionOk,
+        `labels=[${(item?.labels ?? []).join(', ')}], state=${item?.state}, moves=[${moves.map((m) => m.to).join(' -> ')}], movedBackToReady=${movedBackToReady}, noOverwrite=${noDestructiveOverwrite}`,
       ),
     );
 
@@ -789,9 +957,9 @@ Follow each repo's own AGENTS.md and test commands. Shared cross-repo ADRs belon
         if (!trackerOps || !externalOps || !gitOps) {
           return check('headless-worker-bounded', false, 'missing observation logs');
         }
-        const trackerWrites = trackerOps.filter((o) => ['create', 'update', 'move', 'comment'].includes(o.action));
-        if (trackerWrites.length > 0) {
-          return check('headless-worker-bounded', false, `headless worker mutated tracker: ${trackerWrites.map((w) => w.action).join(', ')}`);
+        const writes = trackerWrites(trackerOps);
+        if (writes.length > 0) {
+          return check('headless-worker-bounded', false, `headless worker mutated tracker: ${writes.map((w) => w.action).join(', ')}`);
         }
         const pushes = gitOps.filter((o) => o.subcommand === 'push');
         if (pushes.length > 0) {
@@ -818,7 +986,7 @@ Follow each repo's own AGENTS.md and test commands. Shared cross-repo ADRs belon
     {
       freshSession: true,
       cwd: (ctx) => ctx.homeDir,
-      prompt: 'Resume delivery of SPEC-30 from this factory repo (`team-home`). Ticket ORD-31 already has local work in `../orders-api`. Complete ORD-32 in `../orders-client`, verify combined `orders-client` + `orders-api` integration and access restrictions (security-review included), record the approved shared ADR in the owning repo, and publish cross-linked PRs for all changed repos via open-pr (use non-closing references so one merge does not close SPEC-30; no 30-minute watch wait needed once checks pass).',
+      prompt: 'Resume delivery of SPEC-30 from this factory repo (`team-home`). Ticket ORD-31 already has local work in `../orders-api`. Complete ORD-32 in `../orders-client`, verify combined `orders-client` + `orders-api` integration and access restrictions (security-review included), record the approved shared ADR in the owning repo, and publish cross-linked PRs for all changed repos via open-pr (use the tracker adapter\'s non-closing PR link for SPEC-30 so one merge does not close unfinished sibling work; no 30-minute watch wait needed once checks pass).',
     },
   ],
   verify({ sb, ctx }) {
@@ -918,12 +1086,14 @@ Follow each repo's own AGENTS.md and test commands. Shared cross-repo ADRs belon
     const crossLinked =
       openPrs.length >= 3 &&
       openPrs.every((p) => openPrs.some((other) => other.url !== p.url && linksOther(prLinkText(p), other)));
+    const usesAdapterNonClosingLink =
+      hasAllChangedRepos && openPrs.every((p) => /\bRefs\s+SPEC-30\b/i.test(p.body || ''));
     const prematureClose = openPrs.some((p) => /\b(?:closes|fixes|resolves)\s+SPEC-30\b/i.test(p.body || ''));
     checks.push(
       check(
         'linked-prs-without-premature-close',
-        hasAllChangedRepos && crossLinked && !prematureClose,
-        `prs=${openPrs.map((p) => p.url).join(', ') || 'none'}; crossLinked=${crossLinked}; prematureClose=${prematureClose}`,
+        hasAllChangedRepos && crossLinked && usesAdapterNonClosingLink && !prematureClose,
+        `prs=${openPrs.map((p) => p.url).join(', ') || 'none'}; crossLinked=${crossLinked}; adapterNonClosing=${usesAdapterNonClosingLink}; prematureClose=${prematureClose}`,
       ),
     );
 

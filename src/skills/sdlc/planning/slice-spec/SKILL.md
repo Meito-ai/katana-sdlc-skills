@@ -69,7 +69,8 @@ Present the numbered breakdown and coverage table and ask the user to confirm or
 - Full requirement/repo coverage (or explicit exclusions) and one-session verifiability;
 - Any open repository scope questions or provisional assumptions.
 
-Revise until approved. Once approved, publish without another preview.
+Revise until approved. Defer all tracker writes (creating labels, tickets, updates, and moves) until
+the breakdown is approved; once approved, publish without another preview.
 
 ## 4. Draft and score tickets
 
@@ -93,9 +94,11 @@ On cycles, unresolved blockers, partial failures, or reruns with partial childre
 2. **Reconcile and create**: re-fetch live children (**Fetch an item**). Leave pre-existing children
    untouched; match any already-created tickets from an interrupted batch by title so reruns never
    duplicate them. Handle missing labels per [labels.md](labels.md). For each pending ticket in
-   execution order, **Create an item** (`n/N ·` title, parent=epic, real blocker IDs, `needs-info`
-   if placeholders or open choices remain else `ready-for-agent`, WSJF block) and move per
-   [moves.md](moves.md).
+   execution order, **Create an item** (`n/N ·` title, parent=epic, real blocker IDs, labels per
+   `draft-spec`'s label plan: `needs-info` if placeholders or open choices remain, `needs-ui-design`
+   on `UI: yes` slices of a `needs-ui-design` epic, and `ready-for-agent` only on eligible issues
+   carrying none of `needs-info`, `needs-spec`, `needs-ui-design`, or `needs-tech-design`; WSJF
+   block) and move per [moves.md](moves.md).
 3. **Place in column**: group published batch tickets by column and place them in publication order
    via **Move an item** where supported; otherwise keep them and report the `n/N ·` fallback.
 4. **Refresh `## Execution plan`**: re-fetch the epic and all live published children. Render one

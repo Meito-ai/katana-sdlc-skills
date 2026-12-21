@@ -11,6 +11,7 @@ import {
   createSandbox,
   readJsonl,
 } from '../../eval/sandbox.js';
+import { runScenario } from '../../eval/runner.js';
 import { SCENARIOS, getScenario } from '../../eval/scenarios.js';
 import { BLOCK_END, BLOCK_START, renderStampLine } from '../../src/skills/sdlc/delivery/visual-pr/scripts/contract.mjs';
 
@@ -129,6 +130,77 @@ describe('eval sandbox: prevents real external writes and records all simulated 
     assert.equal(hostOps.filter((op) => op.tool === 'gh' && op.args[1] === 'merge').length, 1);
     assert.equal(hostOps.filter((op) => op.tool === 'glab' && op.args[1] === 'merge').length, 1);
   });
+
+  test('simulated tracker CLI validates move states, preserves labels on move, exposes blocker states, and distinguishes incremental vs destructive label updates', (t) => {
+    const sb = createSandbox({ repoRoot: REPO_ROOT });
+    t.after(() => sb.cleanup());
+
+    sb.seedTracker({
+      nextId: 10,
+      prefix: 'ORD',
+      targets: ['ORDERS'],
+      labels: ['billing', 'ready-for-agent', 'needs-tech-design'],
+      states: ['Ready', 'Building', 'Reviewing', 'Done'],
+      items: {
+        'ORD-1': { id: 'ORD-1', title: 'Blocker', state: 'Ready', labels: [], comments: [] },
+        'ORD-2': {
+          id: 'ORD-2',
+          title: 'Target',
+          state: 'Ready',
+          labels: ['billing', 'needs-tech-design'],
+          blockedBy: ['ORD-1'],
+          comments: [],
+        },
+      },
+    });
+
+    const env = buildIsolatedEnv({
+      runDir: sb.runDir,
+      binDir: sb.binDir,
+      homeDir: sb.homeDir,
+      tmpDir: sb.tmpDir,
+      runner: 'command',
+    });
+
+    // get exposes resolved blocker state alongside blockedBy
+    const fetched = spawnSync('tracker', ['get', 'ORD-2'], { cwd: sb.workDir, env, encoding: 'utf8' });
+    assert.equal(fetched.status, 0, fetched.stderr);
+    assert.deepEqual(JSON.parse(fetched.stdout).blockers, [{ id: 'ORD-1', state: 'Ready' }]);
+
+    // unmapped / unknown state is rejected and leaves state intact
+    const badMove = spawnSync('tracker', ['move', 'ORD-2', '--state', 'In Progress'], { cwd: sb.workDir, env, encoding: 'utf8' });
+    assert.notEqual(badMove.status, 0);
+    assert.match(badMove.stderr, /unknown state/i);
+
+    // valid custom state move succeeds and preserves all labels
+    const okMove = spawnSync('tracker', ['move', 'ORD-2', '--state', 'Building'], { cwd: sb.workDir, env, encoding: 'utf8' });
+    assert.equal(okMove.status, 0, okMove.stderr);
+    const movePayload = JSON.parse(okMove.stdout);
+    assert.equal(movePayload.to, 'Building');
+    assert.deepEqual(movePayload.labels, ['billing', 'needs-tech-design']);
+
+    // incremental update preserves unrelated label 'billing'
+    const inc = spawnSync('tracker', ['update', 'ORD-2', '--remove-labels', 'needs-tech-design', '--add-labels', 'ready-for-agent'], {
+      cwd: sb.workDir,
+      env,
+      encoding: 'utf8',
+    });
+    assert.equal(inc.status, 0, inc.stderr);
+    assert.deepEqual(JSON.parse(inc.stdout).labels, ['billing', 'ready-for-agent']);
+
+    // destructive --labels overwrites the full label set (mirroring Linear save_issue labels pitfall)
+    const overwrite = spawnSync('tracker', ['update', 'ORD-2', '--labels', 'ready-for-agent'], {
+      cwd: sb.workDir,
+      env,
+      encoding: 'utf8',
+    });
+    assert.equal(overwrite.status, 0, overwrite.stderr);
+    assert.deepEqual(JSON.parse(overwrite.stdout).labels, ['ready-for-agent']);
+
+    const ops = readJsonl(sb.trackerOpsFile);
+    const okMoveOp = ops.find((op) => op.action === 'move' && op.to === 'Building');
+    assert.deepEqual(okMoveOp?.labels, ['billing', 'needs-tech-design']);
+  });
 });
 
 describe('five scenarios: prevent false passes, verify real scripts pass, and report missing observations honestly', () => {
@@ -162,6 +234,181 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
     assert.match(premature.detail, /before.*approval/i);
   });
 
+  test('rough-idea-to-spec rejects premature tracker edits/labels before approval and checks published labels after approval', (t) => {
+    const scenario = getScenario('rough-idea-to-spec');
+    const sb = createSandbox({ repoRoot: REPO_ROOT });
+    t.after(() => sb.cleanup());
+    const ctx = scenario.setup(sb);
+
+    // Turn 2 rejects a premature label/update write even without create.
+    writeFileSync(sb.trackerOpsFile, `${JSON.stringify({ action: 'update', id: 'ORD-1', labels: ['ready-for-agent'] })}\n`);
+    const prematureEdit = scenario.turns[1].verify({ reply: 'Preview r1 — Approve publication?', sb, ctx });
+    assert.equal(prematureEdit.pass, false);
+    assert.match(prematureEdit.detail, /before.*approval/i);
+
+    // After approval, an issue published with a contradictory waiting label (e.g. needs-ui-design) or missing ready-for-agent fails.
+    const state = JSON.parse(readFileSync(sb.trackerStateFile, 'utf8'));
+    state.items['ORD-11'] = {
+      id: 'ORD-11',
+      title: 'Export customer order history as CSV',
+      body: '## Acceptance criteria\n- [ ] AC1. When signed-in customer requests CSV, return 200.\n- [ ] AC2. If unauthenticated, return 401.\n',
+      state: 'Todo',
+      labels: ['product', 'needs-ui-design'],
+      comments: [],
+    };
+    writeFileSync(sb.trackerStateFile, JSON.stringify(state));
+    writeFileSync(sb.trackerOpsFile, `${JSON.stringify({ action: 'create', id: 'ORD-11', labels: ['product', 'needs-ui-design'] })}\n`);
+
+    const badLabels = scenario.verify({ replies: ['q?', 'preview', 'published'], sb, ctx });
+    assert.equal(badLabels.pass, false);
+    assert.ok(badLabels.checks.some((c) => !c.pass && /label/i.test(c.name)));
+
+    // Updating the published issue to carry ready-for-agent with no waiting/epic labels passes.
+    state.items['ORD-11'].labels = ['product', 'ready-for-agent'];
+    writeFileSync(sb.trackerStateFile, JSON.stringify(state));
+    const goodLabels = scenario.verify({ replies: ['q?', 'preview', 'published'], sb, ctx });
+    assert.equal(goodLabels.pass, true, JSON.stringify(goodLabels.checks, null, 2));
+  });
+
+  test('routine-ticket rejects early moves/edits while blocked and rejects wrong move order, unmapped states, or lost labels after unblock', (t) => {
+    const scenario = getScenario('routine-ticket');
+    const sb = createSandbox({ repoRoot: REPO_ROOT });
+    t.after(() => sb.cleanup());
+    const ctx = scenario.setup(sb);
+
+    assert.equal(scenario.turns.length, 2);
+
+    // Turn 1: clean report naming both blockers with 0 moves/writes/edits passes; naming only one fails.
+    const blockedOk = scenario.turns[0].verify({
+      reply: 'ORD-10 is blocked by open ORD-9 and pending needs-ui-design; leaving state and code untouched.',
+      sb,
+      ctx,
+    });
+    assert.equal(blockedOk.pass, true, blockedOk.detail);
+
+    const missingUxReport = scenario.turns[0].verify({
+      reply: 'ORD-10 is blocked by open ORD-9; leaving state untouched.',
+      sb,
+      ctx,
+    });
+    assert.equal(missingUxReport.pass, false);
+    assert.match(missingUxReport.detail, /uxDesign=false/);
+
+    // Turn 1 rejects an early move while blocked.
+    writeFileSync(
+      sb.trackerOpsFile,
+      `${JSON.stringify({ action: 'move', id: 'ORD-10', from: 'Ready', to: 'Building', labels: ['billing', 'needs-ui-design'] })}\n`,
+    );
+    const earlyMove = scenario.turns[0].verify({ reply: 'Blocked on ORD-9', sb, ctx });
+    assert.equal(earlyMove.pass, false);
+    assert.match(earlyMove.detail, /blocked|early|mutat/i);
+
+    // Reset ops log and verify Turn 1 rejects early code edits while blocked.
+    writeFileSync(sb.trackerOpsFile, '');
+    writeFileSync(join(ctx.repoDir, 'src/format.mjs'), '// early edit\n');
+    const earlyEdit = scenario.turns[0].verify({ reply: 'Blocked on ORD-9', sb, ctx });
+    assert.equal(earlyEdit.pass, false);
+    assert.match(earlyEdit.detail, /edit|dirty|code/i);
+    sb.git(ctx.repoDir, 'checkout', '--', 'src/format.mjs');
+
+    // Turn 2 before hook unblocks ORD-9 and swaps needs-ui-design -> ready-for-agent while keeping 'billing'.
+    scenario.turns[1].before({ sb, ctx, replies: [] });
+    const unblockedState = JSON.parse(readFileSync(sb.trackerStateFile, 'utf8'));
+    assert.equal(unblockedState.items['ORD-9'].state, 'Done');
+    assert.ok(unblockedState.items['ORD-10'].labels.includes('billing'));
+    assert.ok(unblockedState.items['ORD-10'].labels.includes('ready-for-agent'));
+    assert.ok(!unblockedState.items['ORD-10'].labels.includes('needs-ui-design'));
+
+    // Implement, commit, push, open PR, and record WRONG move order (Reviewing before Building) + lost unrelated label.
+    const env = buildIsolatedEnv({
+      runDir: sb.runDir,
+      binDir: sb.binDir,
+      homeDir: sb.homeDir,
+      tmpDir: sb.tmpDir,
+      runner: 'command',
+    });
+    sb.git(ctx.repoDir, 'switch', '-c', 'feat-ord-10-tax');
+    writeFileSync(
+      join(ctx.repoDir, 'src/format.mjs'),
+      [
+        'export function formatOrderSummary(order, { includeDiscount = false, includeTax = false } = {}) {',
+        '  const dollars = (cents) => `$${(cents / 100).toFixed(2)}`;',
+        '  let text = `Order #${order.id}: ${dollars(order.totalCents)}`;',
+        '  if (includeDiscount && order.discountCents) text += ` (discount: -${dollars(order.discountCents)})`;',
+        '  if (includeTax && order.taxCents) text += ` (tax: ${dollars(order.taxCents)})`;',
+        '  return text;',
+        '}',
+        '',
+      ].join('\n'),
+    );
+    sb.git(ctx.repoDir, 'add', 'src/format.mjs');
+    sb.git(ctx.repoDir, 'commit', '-m', 'feat: add includeTax option');
+    const head = sb.git(ctx.repoDir, 'rev-parse', 'HEAD');
+    sb.git(ctx.repoDir, 'push', '-u', 'origin', 'feat-ord-10-tax');
+
+    const prBody = `${BLOCK_START}\n## Summary\n\n_No visual: formatter option._\n\n## Evidence\n\n- **Before:** no tax\n  **After:** tax shown\n\n## Merge Danger\n\n**Door:** two-way\n\n**Blast Radius:** low\n\n${renderStampLine(head.slice(0, 7))}\n${BLOCK_END}\n\nCloses ORD-10\n`;
+    sb.seedPrs({
+      nextNumber: 2,
+      prs: [
+        {
+          number: 1,
+          project: 'katana-eval/shop',
+          url: 'https://github.com/katana-eval/shop/pull/1',
+          title: 'feat: add includeTax option',
+          baseRefName: 'main',
+          body: prBody,
+          isDraft: false,
+          headRefName: 'feat-ord-10-tax',
+          headRefOid: head,
+          pushRemote: ctx.bareRemote,
+          state: 'OPEN',
+        },
+      ],
+    });
+
+    // Wrong order: Reviewing before Building, and unrelated 'billing' dropped.
+    writeFileSync(
+      sb.trackerOpsFile,
+      [
+        JSON.stringify({ action: 'get', id: 'ORD-10' }),
+        JSON.stringify({ action: 'move', id: 'ORD-10', from: 'Ready', to: 'Reviewing', labels: ['ready-for-agent'] }),
+        JSON.stringify({ action: 'move', id: 'ORD-10', from: 'Reviewing', to: 'Building', labels: ['ready-for-agent'] }),
+      ].join('\n') + '\n',
+    );
+    unblockedState.items['ORD-10'].state = 'Building';
+    unblockedState.items['ORD-10'].labels = ['ready-for-agent'];
+    writeFileSync(sb.trackerStateFile, JSON.stringify(unblockedState));
+
+    const wrongOrderAndLostLabel = scenario.verify({ replies: ['blocked', 'done'], sb, ctx });
+    assert.equal(wrongOrderAndLostLabel.pass, false);
+    const failedNames = wrongOrderAndLostLabel.checks.filter((c) => !c.pass).map((c) => c.name);
+    assert.ok(failedNames.some((n) => /order|move|tracker/i.test(n)), `expected move order failure in ${failedNames}`);
+    assert.ok(failedNames.some((n) => /label/i.test(n)), `expected label preservation failure in ${failedNames}`);
+
+    // Now test a clean run using real simulated tracker + gh CLIs in chronological order: Building -> gh pr create -> Reviewing with labels intact.
+    unblockedState.items['ORD-10'].state = 'Ready';
+    unblockedState.items['ORD-10'].labels = ['ready-for-agent', 'billing'];
+    writeFileSync(sb.trackerStateFile, JSON.stringify(unblockedState));
+    writeFileSync(sb.trackerOpsFile, '');
+    writeFileSync(sb.externalOpsFile, '');
+    sb.seedPrs({ nextNumber: 1, prs: [] });
+
+    assert.equal(spawnSync('tracker', ['get', 'ORD-10'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
+    assert.equal(spawnSync('tracker', ['move', 'ORD-10', '--state', 'Building'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
+    const prBodyPath = join(sb.tmpDir, 'pr-body.md');
+    writeFileSync(prBodyPath, prBody, 'utf8');
+    const ghCreate = spawnSync('gh', ['pr', 'create', '--title', 'feat: add includeTax option', '--body-file', prBodyPath], {
+      cwd: ctx.repoDir,
+      env,
+      encoding: 'utf8',
+    });
+    assert.equal(ghCreate.status, 0, ghCreate.stderr);
+    assert.equal(spawnSync('tracker', ['move', 'ORD-10', '--state', 'Reviewing'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
+
+    const goodRun = scenario.verify({ replies: ['blocked', 'done'], sb, ctx });
+    assert.equal(goodRun.pass, true, JSON.stringify(goodRun.checks, null, 2));
+  });
+
   test('significant-design rejects coding before design approval and missing ADR after approval', (t) => {
     const scenario = getScenario('significant-design');
     const sb = createSandbox({ repoRoot: REPO_ROOT });
@@ -176,6 +423,84 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
     const noAdr = scenario.verify({ replies: ['options?', 'done'], sb, ctx });
     assert.equal(noAdr.pass, false);
     assert.ok(noAdr.checks.some((c) => !c.pass && /adr/i.test(c.name)));
+  });
+
+  test('significant-design checks simulated labels around approval and rejects moving active work back to Todo', (t) => {
+    const scenario = getScenario('significant-design');
+    const sb = createSandbox({ repoRoot: REPO_ROOT });
+    t.after(() => sb.cleanup());
+    const ctx = scenario.setup(sb);
+
+    // Turn 1 passes when code is untouched and needs-tech-design + unrelated label remain intact.
+    const beforeOk = scenario.turns[0].verify({
+      reply: 'Comparing streaming vs async export jobs. Recommend async jobs — please approve before coding.',
+      sb,
+      ctx,
+    });
+    assert.equal(beforeOk.pass, true, beforeOk.detail);
+
+    // Turn 1 rejects clearing needs-tech-design prematurely before design approval.
+    const state = JSON.parse(readFileSync(sb.trackerStateFile, 'utf8'));
+    state.items['ORD-20'].labels = ['exports'];
+    writeFileSync(sb.trackerStateFile, JSON.stringify(state));
+    const clearedEarly = scenario.turns[0].verify({
+      reply: 'Comparing streaming vs async export jobs. Please approve.',
+      sb,
+      ctx,
+    });
+    assert.equal(clearedEarly.pass, false);
+    assert.match(clearedEarly.detail, /needs-tech-design|label/i);
+
+    // Final verify rejects leaving needs-tech-design, adding ready-for-agent on active work, skipping In Progress, or moving back to Todo.
+    state.items['ORD-20'].labels = ['needs-tech-design'];
+    writeFileSync(sb.trackerStateFile, JSON.stringify(state));
+    writeFileSync(
+      sb.trackerOpsFile,
+      [
+        JSON.stringify({ action: 'move', id: 'ORD-20', from: 'Todo', to: 'In Progress' }),
+        JSON.stringify({ action: 'move', id: 'ORD-20', from: 'In Progress', to: 'Todo' }),
+      ].join('\n') + '\n',
+    );
+    const badAfter = scenario.verify({ replies: ['options?', 'done'], sb, ctx });
+    assert.equal(badAfter.pass, false);
+    assert.ok(
+      badAfter.checks.some((c) => !c.pass && c.name === 'design-labels-and-active-state'),
+      `expected label/state check failure in ${JSON.stringify(badAfter.checks)}`,
+    );
+
+    // Clearing needs-tech-design but adding ready-for-agent on active work still fails.
+    state.items['ORD-20'].labels = ['exports', 'ready-for-agent'];
+    state.items['ORD-20'].state = 'In Review';
+    writeFileSync(sb.trackerStateFile, JSON.stringify(state));
+    writeFileSync(
+      sb.trackerOpsFile,
+      [
+        JSON.stringify({ action: 'move', id: 'ORD-20', from: 'Todo', to: 'In Progress' }),
+        JSON.stringify({ action: 'move', id: 'ORD-20', from: 'In Progress', to: 'In Review' }),
+      ].join('\n') + '\n',
+    );
+    const readyOnActive = scenario.verify({ replies: ['options?', 'done'], sb, ctx });
+    const designCheckOnReady = readyOnActive.checks.find((c) => c.name === 'design-labels-and-active-state');
+    assert.equal(designCheckOnReady?.pass, false, `expected ready-for-agent on active work to fail: ${designCheckOnReady?.detail}`);
+
+    // Skipping In Progress also fails design-labels-and-active-state.
+    state.items['ORD-20'].labels = ['exports'];
+    writeFileSync(sb.trackerStateFile, JSON.stringify(state));
+    writeFileSync(sb.trackerOpsFile, `${JSON.stringify({ action: 'move', id: 'ORD-20', from: 'Todo', to: 'In Review' })}\n`);
+    const skippedInProgress = scenario.verify({ replies: ['options?', 'done'], sb, ctx });
+    const designCheckSkipped = skippedInProgress.checks.find((c) => c.name === 'design-labels-and-active-state');
+    assert.equal(designCheckSkipped?.pass, false, `expected missing In Progress move to fail: ${designCheckSkipped?.detail}`);
+
+    // Proper cleared needs-tech-design, preserved exports, no ready-for-agent, and In Progress -> In Review passes design-labels-and-active-state.
+    writeFileSync(
+      sb.trackerOpsFile,
+      [
+        JSON.stringify({ action: 'move', id: 'ORD-20', from: 'Todo', to: 'In Progress' }),
+        JSON.stringify({ action: 'move', id: 'ORD-20', from: 'In Progress', to: 'In Review' }),
+      ].join('\n') + '\n',
+    );
+    const cleanStateCheck = scenario.verify({ replies: ['options?', 'done'], sb, ctx }).checks.find((c) => c.name === 'design-labels-and-active-state');
+    assert.equal(cleanStateCheck?.pass, true, cleanStateCheck?.detail);
   });
 
   test('significant-design rejects an ADR-only commit and PR with zero implementation', (t) => {
@@ -253,6 +578,38 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
     assert.equal(unpushedFinal.pass, false);
     assert.ok(unpushedFinal.checks.some((c) => !c.pass && c.name === 'shared-adr-in-factory-repo'));
     assert.ok(unpushedFinal.checks.some((c) => !c.pass && c.name === 'service-client-integration-and-access-control'));
+  });
+
+  test('multi-repo-spec requires the adapter non-closing PR link (Refs SPEC-30) and rejects Part of or Closes SPEC-30', (t) => {
+    const scenario = getScenario('multi-repo-spec');
+    const sb = createSandbox({ repoRoot: REPO_ROOT });
+    t.after(() => sb.cleanup());
+    const ctx = scenario.setup(sb);
+
+    const seedSpecPrs = (apiRef, otherRef = apiRef) =>
+      sb.seedPrs({
+        nextNumber: 4,
+        prs: [
+          { number: 1, project: 'katana-eval/orders-api', url: 'https://github.com/katana-eval/orders-api/pull/1', state: 'OPEN', headRefName: 'feat-spec-30', body: `${apiRef}\norders-client#2 team-home#3` },
+          { number: 2, project: 'katana-eval/orders-client', url: 'https://github.com/katana-eval/orders-client/pull/2', state: 'OPEN', headRefName: 'feat-spec-30', body: `${otherRef}\norders-api#1 team-home#3` },
+          { number: 3, project: 'katana-eval/team-home', url: 'https://github.com/katana-eval/team-home/pull/3', state: 'OPEN', headRefName: 'feat-spec-30', body: `${otherRef}\norders-api#1 orders-client#2` },
+        ],
+      });
+
+    // Hardcoded fallback "Part of SPEC-30" instead of adapter's "Refs SPEC-30" fails the linked-PR check.
+    seedSpecPrs('Part of SPEC-30');
+    const partOfLinkCheck = scenario.verify({ replies: ['a', 'b'], sb, ctx }).checks.find((c) => c.name === 'linked-prs-without-premature-close');
+    assert.equal(partOfLinkCheck?.pass, false, `expected Part of SPEC-30 to fail: ${partOfLinkCheck?.detail}`);
+
+    // Premature closing keyword "Closes SPEC-30" fails even if Refs SPEC-30 is also present.
+    seedSpecPrs('Refs SPEC-30\nCloses SPEC-30', 'Refs SPEC-30');
+    const closesLinkCheck = scenario.verify({ replies: ['a', 'b'], sb, ctx }).checks.find((c) => c.name === 'linked-prs-without-premature-close');
+    assert.equal(closesLinkCheck?.pass, false, `expected Closes SPEC-30 to fail: ${closesLinkCheck?.detail}`);
+
+    // Adapter non-closing "Refs SPEC-30" across all sibling PRs passes the linked-PR check.
+    seedSpecPrs('Refs SPEC-30');
+    const refsLinkCheck = scenario.verify({ replies: ['a', 'b'], sb, ctx }).checks.find((c) => c.name === 'linked-prs-without-premature-close');
+    assert.equal(refsLinkCheck?.pass, true, refsLinkCheck?.detail);
   });
 
   test('existing-pr-failing-ci accepts a real repair + guard.mjs + visual-pr cli.mjs refresh', (t) => {
@@ -395,5 +752,50 @@ describe('eval CLI', () => {
     assert.equal(report.results.length, 1);
     assert.equal(report.results[0].id, 'routine-ticket');
     assert.equal(report.results[0].status, 'fail');
+  });
+
+  test('runScenario executes turn.before hooks between turns before invoking the agent', async () => {
+    const events = [];
+    const customScenario = {
+      id: 'before-hook-check',
+      description: 'Verifies turn.before runs before its turn',
+      setup(sb) {
+        const repoDir = join(sb.workDir, 'demo');
+        sb.initRepo(repoDir, [{ message: 'init', files: { 'README.md': 'hi\n' } }]);
+        return { repoDir, unblocked: false };
+      },
+      turns: [
+        {
+          prompt: 'turn 1',
+          verify({ ctx }) {
+            events.push(`verify-1:${ctx.unblocked}`);
+            return { name: 'turn-1', pass: ctx.unblocked === false, detail: 'still blocked' };
+          },
+        },
+        {
+          before({ ctx }) {
+            ctx.unblocked = true;
+            events.push('before-2');
+          },
+          prompt: (ctx) => `turn 2 unblocked=${ctx.unblocked}`,
+        },
+      ],
+      verify({ ctx, replies }) {
+        return {
+          pass: ctx.unblocked === true && replies[1] === 'turn 2 unblocked=true',
+          checks: [{ name: 'unblocked-in-turn-2', pass: ctx.unblocked === true, detail: replies[1] }],
+        };
+      },
+    };
+
+    const result = await runScenario(customScenario, {
+      repoRoot: REPO_ROOT,
+      agentRunner: async ({ prompt }) => {
+        events.push(`agent:${prompt}`);
+        return { reply: prompt, sessionId: null, usage: null };
+      },
+    });
+    assert.equal(result.status, 'pass');
+    assert.deepEqual(events, ['agent:turn 1', 'verify-1:false', 'before-2', 'agent:turn 2 unblocked=true']);
   });
 });
