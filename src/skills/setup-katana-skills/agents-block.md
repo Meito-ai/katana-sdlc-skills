@@ -1,11 +1,12 @@
 # Template: the `## Katana skills` block
 
-Written by step 6 of [SKILL.md](SKILL.md). Keep the markers, the heading, the intro line, and only
-the subsections of chosen skills. Keep a chosen skill's subsection even when empty if skills record
-lines there.
+Written by step 6 of [SKILL.md](SKILL.md). Keep the markers, the heading, the intro line,
+`### Language` when configured, and only the subsections of chosen skills. Keep a chosen skill's
+subsection even when empty if skills record lines there.
 
-| Subsection | Kept when one of these is chosen |
+| Subsection | Kept when |
 |---|---|
+| `### Language` | a non-English language is configured ([language.md](language.md)) |
 | `### Worktrees` | `bare-clone-workflow` |
 | `### Branch shutdown` | `branch-shutdown` |
 | `### Issue tracker` | `issue-tracker` |
@@ -27,6 +28,31 @@ verification maps, ADRs, tests, or runbooks.
 
 Installed with apm from `Meito-ai/katana-sdlc-skills`; `/setup-katana-skills` adds or removes them
 and rewrites this block.
+
+- **Language default and fallback:** Default is English when `### Language` is absent. Whenever a
+  `### Language` heading exists below, verify it names one valid, available language; if it is
+  empty, malformed, or unavailable, open your reply with an explicit warning about the invalid
+  language configuration before continuing in English.
+- **Preservation:** Preserve existing specifications' language on refinement. When resuming
+  interrupted publication, reuse the originally approved titles and wording to reconcile existing
+  tickets without duplication even if the language preference changed or was removed (pause for
+  confirmation if they cannot be recovered; material edits require renewed approval).
+
+### Language
+
+Use {{language}} for conversations, interviews, recommendations, and approval questions. Accept
+answers and explicit numbered-gate approvals in {{language}} under existing approval rules
+(explicit active-gate approval only; never ambiguous replies, blanket consent, or superseded
+revisions). A personal conversational override applies to conversation only, keeping the
+repository's specification language unchanged.
+
+Write new ticket and epic titles, business descriptions, requirements, child tickets, and
+acceptance criteria (including EARS phrasing) in {{language}} alone.
+
+Keep source code, technical identifiers, technical design, PR descriptions, skill names, commands,
+structural headings, IDs (`R1`, `AC1`, `Q1`, `r1`), placeholders (`[add ...]`), workflow labels,
+readiness rules, and machine-readable markers unchanged. Use the repository glossary for business
+terminology.
 
 ### Worktrees
 
