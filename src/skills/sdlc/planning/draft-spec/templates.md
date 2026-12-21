@@ -22,13 +22,13 @@ Spec: [<epic title>](<PRD link>). Read it before slicing or implementing.
 - <measure with baseline and target, or placeholders>
 
 ## WSJF
-<wsjf block when scored or preserved; omit when `wsjf` is absent>
+<wsjf block when scored or preserved unchanged on updates; omit on new epics when `wsjf` is absent>
 ```
 
 `draft-spec` omits `Spec:` and `## WSJF` for `outcome-framing`; the publisher reassembles `Spec:` +
-framed card (+ `## WSJF` when `wsjf` scores it or an existing block is preserved on update; omit
-`## WSJF` on new epics when `wsjf` is absent). When embedded in one body under `# Spec`, drop
-`Spec:` and `Card:` (`# Spec` bounds `wsjf` upserts).
+framed card (+ `## WSJF` when `wsjf` scores it, or preserving an existing `## WSJF` block unchanged
+when updating with `wsjf` absent; omit `## WSJF` on new epics when `wsjf` is absent). When embedded
+in one body under `# Spec`, drop `Spec:` and `Card:` (`# Spec` bounds `wsjf` upserts).
 
 ## PRD
 

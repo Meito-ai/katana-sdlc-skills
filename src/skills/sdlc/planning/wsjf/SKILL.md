@@ -46,8 +46,15 @@ blocks form the reference set for future runs:
 
 ### 1. Gather references
 
-Collect open items at the same level (`epic` or `issue`, excluding done items) and pass them to
-`wsjf.mjs` via stdin or a file (with today's date `YYYY-MM-DD`):
+Collect open items at the same level (`epic` or `issue`, excluding done items). The user may also
+supply comparable examples directly to `/wsjf` for this run, including completed work (descriptions,
+scores, or both). Keep supplied examples for this run only — never search completed history
+automatically or save examples for later runs — and exclude any supplied example IDs from the live
+open reference set and writable anchors, even when the same open issue also appears in the backlog
+search.
+
+Pass live open references (excluding supplied example IDs) to `wsjf.mjs` via stdin or a file (with
+today's date `YYYY-MM-DD`):
 
 ```bash
 node <skill-dir>/scripts/wsjf.mjs rank --today <YYYY-MM-DD> --format json <<'JSON'
@@ -55,27 +62,20 @@ node <skill-dir>/scripts/wsjf.mjs rank --today <YYYY-MM-DD> --format json <<'JSO
 JSON
 ```
 
-For ad hoc calibration, a team may supply comparable examples directly to `/wsjf` for the current
-run, including examples from completed work (descriptions, scores, or both). Use supplied examples
-for this run only — never search completed history automatically, save examples for later runs,
-include them in the live ranking, or write blocks back to them. If passed into `wsjf.mjs rank`,
-mark each supplied example `"calibration": true` so it stays out of `ranked`, `unscored`, and the
-ranking table (reported separately in `calibration`).
-
-If neither open reference items nor supplied examples exist, report that and leave targets
-unscored. Note any `malformed`, `stale` (>90 days old), or `past-dated` blocks in `problems` while
-preserving existing reference scores.
+If neither live open references nor supplied examples exist, report that and leave targets unscored.
+Note any `malformed`, `stale` (>90 days old), or `past-dated` blocks in `problems` while preserving
+existing reference scores.
 
 ### 2. Cold start
 
-Fewer than 3 scored open references -> use any supplied calibration examples for this run, or
-propose anchors from live unscored open references per [cold-start.md](cold-start.md) before scoring
-targets. Never propose supplied examples as writable anchors.
+Fewer than 3 scored live references -> use any supplied examples for this run, or propose anchors
+from live unscored open references (excluding supplied example IDs) per [cold-start.md](cold-start.md)
+before scoring targets.
 
 ### 3. Score
 
-For each input (BV, RR/OE, TC, Size), pick a Fibonacci value **anchored on a reference or supplied
-example** and checked against [rubric.md](rubric.md), with a one-line rationale naming its
+For each input (BV, RR/OE, TC, Size), pick a Fibonacci value **anchored on a live reference or
+supplied example** and checked against [rubric.md](rubric.md), with a one-line rationale naming its
 reference or example:
 
 - Apply [type-hints.md](type-hints.md) (product, tech, compliance from stated type/KPI/obligation,
@@ -88,10 +88,10 @@ reference or example:
 
 ### 4. Rank and build blocks
 
-Combine live open references + targets (`"target": true`) — leaving supplied calibration examples
-out of the ranked set (or marked `"calibration": true`) — and pipe to `rank` (tie-break: smaller
-Size, then higher TC), then build each target's and live anchor's block (and use `upsert` when
-updating an existing description; never write blocks back to supplied calibration examples):
+Combine live open references (excluding supplied example IDs) + targets (`"target": true`) and pipe
+to `rank` (tie-break: smaller Size, then higher TC), then build each target's and live anchor's
+block (use `upsert` when updating an existing description; never write blocks back to supplied
+examples):
 
 ```bash
 node <skill-dir>/scripts/wsjf.mjs rank --today <YYYY-MM-DD> --format json <<'JSON'
@@ -101,5 +101,5 @@ node <skill-dir>/scripts/wsjf.mjs block --bv N --rroe N --tc N --size N --scored
 ```
 
 Return the ranked results (live references and targets only), rationales, problems, live anchors
-(if cold start), and Markdown blocks (flag ranks as provisional when weak anchors, zero scored open
+(if cold start), and Markdown blocks (flag ranks as provisional when weak anchors, zero scored live
 references, or supplied-only calibration put them in doubt).

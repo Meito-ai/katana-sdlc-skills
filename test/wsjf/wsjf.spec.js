@@ -169,63 +169,6 @@ describe('rankItems', () => {
     assert.match(markdown, /Unscored \(1\): none/);
     assert.match(markdown, /- broken: BV must be one of/);
   });
-
-  test('keeps calibration examples out of ranked, unscored, and rendered ranking output', () => {
-    const result = rankItems(
-      [
-        { id: 'DONE-1', title: 'Completed export', calibration: true, bv: 13, rroe: 8, tc: 5, size: 3 },
-        { id: 'DONE-2', title: 'Completed note-only', calibration: true, description: 'Small 1-day tweak' },
-        { id: 'OPEN-1', title: 'Live ref', description: block({ bv: 5, rroe: 3, tc: 2, size: 3 }) },
-        { id: 'NEW-1', title: 'Target item', target: true, bv: 8, rroe: 3, tc: 3, size: 5 },
-      ],
-      { today: '2026-10-24' },
-    );
-
-    assert.deepEqual(result.ranked.map(({ id, rank }) => [id, rank]), [['NEW-1', 1], ['OPEN-1', 2]]);
-    assert.deepEqual(result.unscored, []);
-    assert.deepEqual(result.errors, []);
-    assert.equal(result.calibration.length, 2);
-    assert.equal(result.calibration[0].id, 'DONE-1');
-    assert.equal(result.calibration[0].wsjf, 35);
-    assert.equal(result.calibration[0].rank, undefined);
-    assert.deepEqual(result.calibration[1], { id: 'DONE-2', title: 'Completed note-only' });
-
-    const markdown = renderRanking(result);
-    assert.doesNotMatch(markdown, /DONE-1|DONE-2/);
-    assert.match(markdown, /\| 1 \| \*\*NEW-1 Target item\*\* \|/);
-    assert.match(markdown, /\| 2 \| OPEN-1 Live ref \|/);
-  });
-
-  test('ranks targets alone when only calibration examples supply reference context', () => {
-    const result = rankItems(
-      [
-        { id: 'DONE-1', title: 'Completed anchor', calibration: true, description: block({ bv: 8, rroe: 5, tc: 5, size: 5 }) },
-        { id: 'NEW-1', title: 'Target item', target: true, bv: 5, rroe: 2, tc: 3, size: 3 },
-      ],
-      { today: '2026-10-24' },
-    );
-
-    assert.deepEqual(result.ranked.map(({ id, rank }) => [id, rank]), [['NEW-1', 1]]);
-    assert.equal(result.calibration.length, 1);
-    assert.equal(result.calibration[0].wsjf, 13);
-  });
-
-  test('reports errors for conflicting calibration+target flags or malformed calibration blocks', () => {
-    const result = rankItems(
-      [
-        { id: 'BOTH', title: 'Bad flag', calibration: true, target: true, bv: 3, rroe: 2, tc: 2, size: 2 },
-        { id: 'BAD-CAL', title: 'Bad block', calibration: true, description: `${WSJF_MARKER}\n| 4 | 2 | 2 | 12 | 2 | 6.0 | 2026-10-01 |` },
-      ],
-      { today: '2026-10-24' },
-    );
-
-    assert.deepEqual(result.ranked, []);
-    assert.deepEqual(result.unscored, []);
-    assert.deepEqual(result.calibration, []);
-    assert.equal(result.errors.length, 2);
-    assert.match(result.errors[0].message, /calibration.*target/i);
-    assert.match(result.errors[1].message, /BV must be one of/);
-  });
 });
 
 describe('cli', () => {

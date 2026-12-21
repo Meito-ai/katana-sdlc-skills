@@ -2,8 +2,4 @@
 "katana-sdlc-skills": patch
 ---
 
-`wsjf` is now optional across Katana's planning flows:
-
-- `setup-katana-skills` no longer pulls `wsjf` in as a required dependency of `build-up-spec`, `bug-intake`, `slice-spec`, or `intake`. On first setup, `wsjf` starts selected and can be unchecked; on later runs and upgrades, it starts selected only if already installed. Teams can install or remove `wsjf` independently, and removing it clears the setup-managed `WSJF scope:` setting while preserving scores on existing tickets.
-- `build-up-spec`, `bug-intake`, `slice-spec`, and `draft-spec` publish cleanly without `wsjf` (skipping score-reference searches, scoring, and score writes, while continuing to classify tasks, inherit epic priority, order slices by dependencies and approved order, and preserve existing `## WSJF` blocks on updates).
-- `wsjf` now accepts ad hoc comparable examples supplied directly for the current run — including completed work — to inform estimates while keeping those examples out of live rankings and tracker write-back.
+`wsjf` is now optional across Katana's planning skills (`build-up-spec`, `bug-intake`, and `slice-spec`): teams can uncheck it on first setup or install and remove it independently via `setup-katana-skills`, which clears setup-managed `WSJF scope:` on removal while flows publish cleanly without it. When `wsjf` is installed, `/wsjf` also accepts comparable examples supplied for the current run (including completed work) to inform estimates while keeping them out of live rankings and tracker write-back.

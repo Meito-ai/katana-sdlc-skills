@@ -55,8 +55,8 @@ Draft the vertical breakdown following these rules:
   feasible count and explain why.
 - **Coverage, seams, value, repos, UI, and AC estimate**: for each slice list **Title**, **Blocked
   by**, **Covers** (`R` IDs or `none (prefactoring)`), **Seams** (new seams marked `(new)` with
-  reason), **What it delivers**, **Value test** (`passes` if shipped alone delivers measurable
-  value, else `task`), **Repos** (in a
+  reason), **What it delivers**, **Value test** (`passes` vs `task` per
+  [issue-template.md](../draft-spec/issue-template.md)), **Repos** (in a
   factory repo), **UI** (`yes`/`no`), and **Estimated ACs** (for 11+ ACs, add an advisory note
   listing behaviours, one-session verifiability, and a justified `keep together` or split proposal;
   count alone never forces a split). Include a coverage table showing every requirement and scope
@@ -80,11 +80,11 @@ If the epic carries `needs-ui-design`, follow [ui-design.md](ui-design.md). For 
 draft its ticket with `draft-spec` (citing covered `R` numbers like `AC2 (R5)`, excluding sibling
 slices in `## Out of scope`, and covering each AC under an approved seam).
 
-Classify each ticket by the value test (_"if shipped alone, would someone gain measurable
-value?"_): tasks record `Inherits <epic>'s priority.`. If `wsjf` is not installed, skip scoring
-without searching for score references, invoking `wsjf`, or writing scores. When `wsjf` is
-installed, for passing tickets **Search** open issues in `WSJF scope:` (default epic's target) and
-run `wsjf` once at issue level (if no reference items exist, publish unscored and note it).
+Tasks record `Inherits <epic>'s priority.` per
+[issue-template.md](../draft-spec/issue-template.md). For passing tickets, when `wsjf` is installed,
+**Search** open issues in `WSJF scope:` (default epic's target) and run `wsjf` once at issue level
+(if no reference items exist, publish unscored and note it). When `wsjf` is absent, skip reference
+search, scoring, and new score writes.
 
 ## 5. Order and publish
 

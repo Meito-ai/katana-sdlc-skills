@@ -15,9 +15,8 @@ WSJF 8.1 (1st of 4) · BV 13 · RR/OE 8 · TC 5 · Size 13
 Anchors (new, written back on publish): ENG-7 3.2 · ENG-9 2.0 · ENG-4 2.0
 ```
 
-Include `Anchors` once when `anchors` is non-empty (id + WSJF; live open cold-start anchors only,
-never supplied calibration examples). Append `, provisional` to the rank when `provisional` is true,
-then list `problems` with item ids.
+Include `Anchors` once when `anchors` is non-empty (id + WSJF). Append `, provisional` to the rank when
+`provisional` is true, then list `problems` with item ids.
 
 ## Writing a block
 

@@ -2,8 +2,7 @@
 
 Read this when `issue-tracker` or `wsjf` is picked or installed, or when a setup-managed
 `WSJF scope:` line exists. When `wsjf` is picked standalone without `issue-tracker` (and no tracker
-lines exist), skip tracker adapter discovery, `Board:`, `States:`, and `Verify` (leaving `WSJF
-scope:` unset unless the user supplies a scope name).
+lines exist), skip tracker adapter discovery, `Board:`, `States:`, and `Verify`.
 
 The adapters `issue-tracker` ships, in its directory:
 
@@ -29,12 +28,11 @@ The adapters `issue-tracker` ships, in its directory:
 ## Step 2: questions
 
 - **Keep** (any tracker line exists). Show the current settings, flag each `States:` destination the
-  workflow lacks, and recommend keeping them when none is flagged: keeping them writes the remaining
-  lines back unchanged, `States: none` included — except when `wsjf` is removed in this run, which
-  clears the setup-managed `### WSJF` subsection and `WSJF scope:` line wherever tracker lines live
-  (committed block or local file) while leaving existing ticket scores untouched. Declining takes the
-  [reconfigure.md](reconfigure.md) actions instead. Either way, skip the questions below except those
-  of a skill newly picked in this run and `Board:` when `States:` maps a destination without one.
+  workflow lacks, and recommend keeping them when none is flagged: keeping them preserves the
+  existing lines, `States: none` included (any full-run `wsjf` removal is drafted in step 3).
+  Declining takes the [reconfigure.md](reconfigure.md) actions instead. Either way, skip the
+  questions below except those of a skill newly picked in this run and `Board:` when `States:` maps
+  a destination without one.
 - **Tracker** (no `Tracker:` line exists or is inferred). List every tracker in the tracker table, and
   "other", leading with and recommending one a signal points to; with no signal, recommend none.
   - **GitLab**: ask the tier, and record `gitlab (premium)` (Premium or Ultimate) or `gitlab (free)`.
@@ -75,18 +73,19 @@ The adapters `issue-tracker` ships, in its directory:
 
 ## Step 3: draft
 
-Show the local file and the tracker lines it holds (including `### WSJF` / `WSJF scope:` removal
-when `wsjf` is removed), when the tracker lines are local, and the host repo's tracker adapter,
-when the tracker is "other".
+Show the local file and the tracker lines it holds when the tracker lines are local, and the host
+repo's tracker adapter when the tracker is "other". In a full run whose final skill selection
+removes or omits `wsjf`, drop `### WSJF` and any setup-managed `WSJF scope:` from the drafted
+committed block or local tracker file (leaving existing ticket scores untouched) and show that
+removal in the preview.
 
 ## Step 6: wire
 
-**Write the tracker lines' local file** when the user chose one (or when removing `wsjf` clears
-`### WSJF` / `WSJF scope:` there): its own `## Katana skills` block, between the same markers,
-holding only the active tracker lines under the subsections they sit in (dropping `### WSJF` and
-`WSJF scope:` when `wsjf` is not picked). Then check it with `git check-ignore <file>`; when git
-does not ignore it, add it to `.gitignore` (a bare-clone container's `CLAUDE.md` is outside every
-worktree and needs nothing).
+**Write the tracker lines' local file** as approved in step 3 (or Apply in focused mode): its own
+`## Katana skills` block, between the same markers, holding only the approved tracker lines under
+the subsections they sit in. Then check it with `git check-ignore <file>`; when git does not ignore
+it, add it to `.gitignore` (a bare-clone container's `CLAUDE.md` is outside every worktree and needs
+nothing).
 
 **Write the host repo's adapter** when the tracker is "other", at the confirmed path, drafts
 too.

@@ -68,8 +68,8 @@ Summarise findings and settle open choices per [interview.md](interview.md):
 
 1. **Skills & migrations**: show installed, moved, consolidated, and retired pins first
    ([migrations.md](migrations.md)), then available skills. Installed and migrated skills start
-   selected; picking a skill brings its required siblings, while `wsjf` is optional and starts
-   selected only on first setup or when already installed ([skills.md](skills.md)).
+   selected; picking a skill brings its required siblings, and `wsjf` follows the optional defaults
+   in [skills.md](skills.md).
 2. **Branch file questions** for the chosen skills (ask `tracker.md`'s Verify after question 4).
 3. **Knowledge base** (when a planning/delivery skill is picked and no line exists yet).
 4. **Backlog** (`build-up-spec`, `bug-intake`, or `intake` picked; optional — can be set on first
@@ -108,14 +108,14 @@ Only if the user approved bare-clone conversion: follow [bare-clone.md](bare-clo
 
 ## 6. Wire
 
-Write the `## Katana skills` block between `<!-- katana-skills:start -->` and
+Write the approved `## Katana skills` block between `<!-- katana-skills:start -->` and
 `<!-- katana-skills:end -->` in `AGENTS.md` (creating it if missing) and in `CLAUDE.md` only when
 `CLAUDE.md` already exists without referencing `AGENTS.md` (if it references `AGENTS.md`, remove
 any stale duplicate block there). Leave every line outside the markers untouched.
 
-Apply branch-file wiring (local tracker file, custom adapter, PR workflow line, optional `visual-pr`
-hook) and remove any approved obsolete Katana hooks in `.claude/settings.json`. Never delete
-consumer-authored docs, verification maps, ADRs, tests, or runbooks.
+Apply the approved branch-file drafts (local tracker file, custom adapter, PR workflow line,
+optional `visual-pr` hook) and remove any approved obsolete Katana hooks in `.claude/settings.json`.
+Never delete consumer-authored docs, verification maps, ADRs, tests, or runbooks.
 
 ## 7. Report
 
