@@ -1,0 +1,11 @@
+{
+  "entries": [
+    { "path": "src/skills" },
+    { "path": "src/skills/paas" },
+    { "path": "src/skills/sdlc/delivery" },
+    { "path": "src/skills/sdlc/design" },
+    { "path": "src/skills/sdlc/planning" },
+    { "path": "src/skills/sdlc/tracker" },
+    { "path": "src/skills/sdlc/workspace" }
+  ]
+}

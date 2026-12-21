@@ -20,22 +20,54 @@ test('new worktrees install locked skills once and surface install failures', (t
   for (const file of ['apm.yml', 'apm.lock.yaml']) writeFileSync(join(root, file), '');
   git('add', 'apm.yml', 'apm.lock.yaml');
   git('-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'seed');
-  writeFileSync(join(root, 'apm'), '#!/bin/sh\necho "$*" >> calls\nexit "${APM_EXIT:-0}"\n', { mode: 0o755 });
+  writeFileSync(join(root, 'apm'), `#!/bin/sh
+echo "$*" >> calls
+if [ "$APM_EXIT" ]; then exit "$APM_EXIT"; fi
+for dir in .agents .claude; do
+  mkdir -p "$dir/skills/implement-issue"
+  touch "$dir/skills/implement-issue/SKILL.md"
+done
+`, { mode: 0o755 });
+
+  const container = join(root, 'container');
+  git('clone', '-q', '--bare', '.', join(container, '.bare'));
+  writeFileSync(join(container, '.git'), 'gitdir: ./.bare\n');
+  const workspace = join(container, 'container.code-workspace');
+  writeFileSync(workspace, '{"folders":[{"name":"main","path":"main"}]}');
+  options.cwd = container;
+  git('worktree', 'add', '-q', 'main', 'main');
+  options.cwd = join(container, 'main');
+  git('update-ref', 'refs/remotes/origin/main', 'main');
+  const add = (...args) => spawnSync(process.execPath,
+    [resolve('scripts/add-worktree.js'), ...args], options);
+  const direct = add('fix-direct', '../../external tree', 'main');
+  assert.equal(direct.status, 0, direct.stderr);
+  assert.equal(readFileSync(join(root, 'external tree/calls'), 'utf8'), 'install --frozen\n');
+  assert.deepEqual(JSON.parse(readFileSync(workspace)).folders, [
+    { name: 'main', path: 'main' }, { name: 'fix-direct', path: '../external tree' },
+  ]);
+
+  env.APM_EXIT = '0'; // APM exits successfully but writes no skills.
+  const incomplete = add('fix-incomplete');
+  assert.equal(incomplete.status, 1);
+  assert.match(incomplete.stderr, /Missing implement-issue/);
+  delete env.APM_EXIT;
 
   git('config', 'core.hooksPath', 'custom-hooks');
   assert.equal(install().status, 1);
   git('config', '--unset', 'core.hooksPath');
   const result = install();
   assert.equal(result.status, 0, result.stderr);
-  git('worktree', 'add', '-q', '--detach', 'new tree');
-  git('-C', 'new tree', 'checkout', '-q', '--', 'apm.yml');
-  git('-C', 'new tree', 'checkout', '-q', '--detach', 'HEAD');
-  assert.equal(readFileSync(join(root, 'new tree/calls'), 'utf8'), 'install --frozen\n');
+  const hooked = add('fix-hooked');
+  assert.equal(hooked.status, 0, hooked.stderr);
+  git('-C', '../fix-hooked', 'checkout', '-q', '--', 'apm.yml');
+  git('-C', '../fix-hooked', 'checkout', '-q', '--detach', 'HEAD');
+  assert.equal(readFileSync(join(container, 'fix-hooked/calls'), 'utf8'), 'install --frozen\n');
 
   env.APM_EXIT = '1';
   assert.throws(() => git('worktree', 'add', '-q', '--detach', 'broken'), /apm install --frozen/);
 
-  const hook = join(root, '.git/hooks/post-checkout');
+  const hook = join(container, '.bare/hooks/post-checkout');
   writeFileSync(hook, '# existing hook\n');
   assert.equal(install().status, 1);
   assert.equal(readFileSync(hook, 'utf8'), '# existing hook\n');

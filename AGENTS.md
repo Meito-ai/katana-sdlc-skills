@@ -63,7 +63,9 @@ When starting work in an existing worktree, verify it is fully registered before
    { "name": "branch-name", "path": "branch-name" }
    ```
 
-If workspace registration is missing, fix it before continuing.
+If workspace registration is missing, fix it before continuing. For worktrees outside the container,
+use the path relative to the workspace file. If either installed copy of `implement-issue` is
+missing, run `apm install --frozen` here before using skills.
 
 ## New Branch Workflow
 
@@ -72,38 +74,50 @@ in the current directory. The procedure, including the mandatory workspace regis
 **`bare-clone-workflow`** skill (`.claude/skills/bare-clone-workflow/`) — this repo installs its own
 copy, so follow it here rather than improvising.
 
-### Automatic skill installation
+### Create and install
 
-Once per trusted clone, run `sh scripts/post-checkout --install` from a worktree root to enable
-automatic skill installation. Git stores a copy in the shared hooks directory. The installer
-leaves existing hooks and custom `core.hooksPath` settings alone. To disable or update the hook,
-move the installed copy aside after checking it matches `scripts/post-checkout`.
+For a new branch from trusted main, run this repo's `bare-clone-workflow` shortcut from a
+worktree root. Replace `fix-example` with the branch name.
 
-On initial checkout, `git worktree add` runs `apm install --frozen` in the new worktree using
-its own manifest and lockfile. Ordinary checkouts skip installation. For an untrusted revision,
-use `git worktree add --no-checkout` and review it before installing dependencies.
-If installation fails, Git can leave the worktree in place. Fix the error and retry
-`apm install --frozen` there before handoff.
+```bash
+git fetch origin && node scripts/add-worktree.js fix-example
+```
+
+The command adds a sibling worktree from `origin/main`, registers it in the workspace and runs
+`apm install --frozen` unless the optional hook already installed both targets. Pass a directory
+as the second argument for a different location and an optional start point as the third.
+For an untrusted revision, use `git worktree add --no-checkout` and review it before installing.
+
+If another tool created the worktree, check workspace registration and run `apm install --frozen`
+there if either copy below is missing. If setup failed after Git created the directory, finish
+setup there without recreating the branch.
+
+Antigravity can discover the source skills in a fresh checkout through `.agents/skills.json`.
+Seeing `/implement-issue` in `agy` does not prove APM installed the dependencies. Use the
+installed copies for cross-skill references. Run `/skills reload` in an existing session.
 
 ### Verify the new worktree
 
-After workspace registration, run these commands from the **new worktree root**. Git ignores
-installed skills, so check both the Codex/Antigravity and Claude Code copies. The fallback
-covers clones without the hook and avoids a second install when the hook succeeded.
+From the **new worktree root**, verify both installed copies and run the offline suite.
 
 ```bash
 set -e
-npm ci
-if [ ! -f .agents/skills/implement-issue/SKILL.md ] || [ ! -f .claude/skills/implement-issue/SKILL.md ]; then
-  apm install --frozen
-fi
 test -f .agents/skills/implement-issue/SKILL.md
 test -f .claude/skills/implement-issue/SKILL.md
+npm ci
 npm test
 ```
 
 Report the worktree as ready only when all steps pass. If setup fails, report the path and the
 failed step. Setup ends at handoff. Leave implementation to the session in the new worktree.
+
+### Optional hook for direct Git use
+
+A merge cannot enable a local Git hook. To install skills on initial checkout with plain
+`git worktree add`, run `sh scripts/post-checkout --install` once per trusted clone. The installer
+copies the hook to the shared hooks directory and leaves existing hooks and custom
+`core.hooksPath` settings alone. Ordinary checkouts skip installation. To disable or update
+the hook, move the installed copy aside after checking it matches `scripts/post-checkout`.
 
 ## Branch Shutdown
 
@@ -143,7 +157,8 @@ upstream skills agents use *while working here*).
 |---|---|---|
 | `src/skills/` | **tracked** | authored source of what we publish |
 | `apm.yml`, `apm.lock.yaml` | **tracked** | the manifest and its resolved pins |
-| `.agents/`, `.claude/skills/` | **gitignored** | apm-generated; reproducible via `apm install --frozen` |
+| `.agents/skills.json` | **tracked** | Antigravity discovery roots for authored skills |
+| `.agents/skills/`, `.claude/skills/` | **gitignored** | apm-generated; reproducible via `apm install --frozen` |
 | `apm_modules/`, `node_modules/` | **gitignored** | caches |
 | `docs/diagrams/*.svg` | **tracked, generated** | Edit `docs/diagrams/workflows.json`, then run `npm run docs:refresh`. |
 | `docs/assets/src/` | **tracked** | authored pixel-art sources: a palette header, then one character per cell |
