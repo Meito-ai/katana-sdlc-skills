@@ -385,14 +385,14 @@ dependencies:
   - .claude/skills/open-pr/scripts/guard.mjs
   deployed_file_hashes:
     .agents/skills/open-pr/LICENSE-ponytail: sha256:744621e666cb8527946180a486ae3f19a519394e68f6bd0555f55f2d6619423c
-    .agents/skills/open-pr/SKILL.md: sha256:5bf3a694c2af8bb3de6d22140142a6901a459508fbc47e77b7076c49bb1d345e
+    .agents/skills/open-pr/SKILL.md: sha256:68f07e19c969bc6be666a2bd4f8805463de31ec6c6a9b3f5a6a32462076a6a62
     .agents/skills/open-pr/scripts/guard.mjs: sha256:53f37a6f8b446a12bd122fc76b198bd4f5f38235b5fa212b2c8ec86686a51387
     .claude/skills/open-pr/LICENSE-ponytail: sha256:744621e666cb8527946180a486ae3f19a519394e68f6bd0555f55f2d6619423c
-    .claude/skills/open-pr/SKILL.md: sha256:5bf3a694c2af8bb3de6d22140142a6901a459508fbc47e77b7076c49bb1d345e
+    .claude/skills/open-pr/SKILL.md: sha256:68f07e19c969bc6be666a2bd4f8805463de31ec6c6a9b3f5a6a32462076a6a62
     .claude/skills/open-pr/scripts/guard.mjs: sha256:53f37a6f8b446a12bd122fc76b198bd4f5f38235b5fa212b2c8ec86686a51387
   source: local
   local_path: ./src/skills/sdlc/delivery/open-pr
-  content_hash: sha256:45a5716cf0a7e12b7cd8a42bebbd5c5d50006598b309254cdddddbb783476909
+  content_hash: sha256:1d4ed2a55f971207580314027e85da3fedd623de5000552d44b3581dead6190b
   is_dev: true
 - repo_url: _local/outcome-framing
   name: outcome-framing
@@ -2244,7 +2244,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/open-pr
   active_owner: ./src/skills/sdlc/delivery/open-pr
-  content_hash: sha256:5bf3a694c2af8bb3de6d22140142a6901a459508fbc47e77b7076c49bb1d345e
+  content_hash: sha256:68f07e19c969bc6be666a2bd4f8805463de31ec6c6a9b3f5a6a32462076a6a62
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/open-pr/scripts/guard.mjs
@@ -4161,7 +4161,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/open-pr
   active_owner: ./src/skills/sdlc/delivery/open-pr
-  content_hash: sha256:5bf3a694c2af8bb3de6d22140142a6901a459508fbc47e77b7076c49bb1d345e
+  content_hash: sha256:68f07e19c969bc6be666a2bd4f8805463de31ec6c6a9b3f5a6a32462076a6a62
 - kind: project-relative
   target: claude
   value: .claude/skills/open-pr/scripts/guard.mjs

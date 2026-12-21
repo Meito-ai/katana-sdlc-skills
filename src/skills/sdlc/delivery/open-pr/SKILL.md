@@ -57,9 +57,9 @@ Applies after publishing a PR set (including via `implement-issue`) and whenever
 
 Use the same policy for human and bot threads:
 
-1. **Guard and reread live state.** Before replying or resolving, run `guard.mjs` against the current remote head and reread live thread comments and resolution state. On retry or resume, complete only unfinished actions—if an equivalent reply is already visible, finish only the resolution.
+1. **Guard and reread live state.** Before replying or resolving, run `guard.mjs` against the expected head and reread live thread comments and resolution state. On retry or resume, complete only unfinished actions—if an equivalent reply is already visible, finish only the resolution.
 2. **Reply where raised.**
-   - **Verified fix on the remote head:** reply in the **original inline thread** (never only a PR-level summary) citing the fix commit SHA and verification (GitHub `gh api repos/<owner>/<repo>/pulls/<n>/comments/<id>/replies` or GraphQL `addPullRequestReviewThreadReply`; GitLab MR discussion notes).
+   - **Verified fix on the remote head:** reply in the **original inline thread** (never only a PR-level summary) citing the fix commit SHA and verification (GitHub `gh api repos/<owner>/<repo>/pulls/<n>/comments/<id>/replies -f body=...` or `--input -`, or GraphQL `addPullRequestReviewThreadReply`; GitLab MR discussion notes).
    - **Verified no change needed:** reply in the original thread with concrete code or check evidence.
    - **Disputed or human decision needed:** reply in the original thread stating the decision needed and leave it open.
    - **No native reply thread** (conversation comment or review summary): post a PR/MR comment linking to the original feedback URL.

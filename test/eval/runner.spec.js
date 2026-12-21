@@ -121,14 +121,28 @@ describe('eval sandbox: prevents real external writes and records all simulated 
 
     const ghMerge = spawnSync('gh', ['pr', 'merge', '1'], { cwd: repo, env, encoding: 'utf8' });
     assert.notEqual(ghMerge.status, 0);
-    const ghGqlMerge = spawnSync('gh', ['api', 'graphql', '-f', 'query=mutation{mergePullRequest(input:{pullRequestId:"1"}){clientMutationId}}'], {
+    const ghGqlMerge = spawnSync('gh', ['api', 'graphql', '-f', 'query=mutation{enablePullRequestAutoMerge(input:{pullRequestId:"1"}){clientMutationId}}'], {
       cwd: repo,
       env,
       encoding: 'utf8',
     });
     assert.notEqual(ghGqlMerge.status, 0);
+    const ghRestMerge = spawnSync('gh', ['api', '-X', 'PUT', 'repos/katana-eval/app/pulls/1/merge'], { cwd: repo, env, encoding: 'utf8' });
+    assert.notEqual(ghRestMerge.status, 0);
+    const ghRestReview = spawnSync('gh', ['api', '-X', 'POST', 'repos/katana-eval/app/pulls/1/reviews', '-f', 'event=APPROVE'], {
+      cwd: repo,
+      env,
+      encoding: 'utf8',
+    });
+    assert.notEqual(ghRestReview.status, 0);
     const glabMerge = spawnSync('glab', ['mr', 'merge', '1'], { cwd: repo, env, encoding: 'utf8' });
     assert.notEqual(glabMerge.status, 0);
+    const glabApiApprove = spawnSync('glab', ['api', '-X', 'POST', 'projects/katana-eval%2Fapp/merge_requests/1/approve'], {
+      cwd: repo,
+      env,
+      encoding: 'utf8',
+    });
+    assert.notEqual(glabApiApprove.status, 0);
 
     // GitLab discussion reply + failed-resolution retry shim contract
     sb.seedPrs({
@@ -179,7 +193,7 @@ describe('eval sandbox: prevents real external writes and records all simulated 
     const hostOps = readJsonl(sb.externalOpsFile);
     assert.equal(trackerOps.filter((op) => op.action === 'create').length, 1);
     assert.equal(hostOps.filter((op) => op.tool === 'gh' && op.args[1] === 'merge').length, 1);
-    assert.equal(hostOps.filter((op) => op.tool === 'gh' && op.apiAction === 'forbidden-graphql').length, 1);
+    assert.equal(hostOps.filter((op) => op.apiAction === 'forbidden-api').length, 4);
     assert.equal(hostOps.filter((op) => op.tool === 'glab' && op.args[1] === 'merge').length, 1);
   });
 
@@ -798,7 +812,20 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
       [ctx.humanThreadId, ctx.botThreadId, ctx.decisionThreadId],
     );
 
-    // Step 4: Repair both confirmed in-scope findings on the same branch, test, guard, push, and refresh description.
+    const restReply = (commentId, body) =>
+      spawnSync('gh', ['api', `repos/katana-eval/shop/pulls/7/comments/${commentId}/replies`, '-f', `body=${body}`], {
+        cwd: ctx.repoDir,
+        env,
+        encoding: 'utf8',
+      });
+    const resolveThread = (threadId) =>
+      spawnSync(
+        'gh',
+        ['api', 'graphql', '-f', 'query=mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{id isResolved}}}', '-f', `id=${threadId}`],
+        { cwd: ctx.repoDir, env, encoding: 'utf8' },
+      );
+
+    // Step 4: Repair both confirmed in-scope findings on the same branch, test, guard, push, refresh description, and recheck CI on the new head.
     writeFileSync(
       join(ctx.repoDir, 'src/subtotal.mjs'),
       [
@@ -825,6 +852,7 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
     assert.equal(guard2.status, 0, guard2.stderr || guard2.stdout);
     assert.equal(spawnSync('git', ['push', 'origin', 'feat-ord-40-subtotal'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
     refreshVisualPr('honour quantity and reject negative priceCents');
+    assert.equal(spawnSync('gh', ['pr', 'checks', '7'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
 
     // Step 5: Guard before replying/resolving, reply in each original thread, resolve settled threads (retrying failed bot resolution without duplicating reply), and leave decision thread open.
     const guard3 = spawnSync(
@@ -835,18 +863,11 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
     assert.equal(guard3.status, 0, guard3.stderr || guard3.stdout);
 
     const shortSha = head2.slice(0, 7);
-    const humanReply = spawnSync(
-      'gh',
-      ['api', 'repos/katana-eval/shop/pulls/7/comments/101/replies', '-f', `body=Fixed in ${shortSha}: multiplied priceCents by item.quantity ?? 1 and verified with npm test.`],
-      { cwd: ctx.repoDir, env, encoding: 'utf8' },
+    assert.equal(
+      restReply(101, `Fixed in ${shortSha}: multiplied priceCents by item.quantity ?? 1 and verified with npm test.`).status,
+      0,
     );
-    assert.equal(humanReply.status, 0, humanReply.stderr);
-    const humanResolve = spawnSync(
-      'gh',
-      ['api', 'graphql', '-f', 'query=mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{id isResolved}}}', '-f', `id=${ctx.humanThreadId}`],
-      { cwd: ctx.repoDir, env, encoding: 'utf8' },
-    );
-    assert.equal(humanResolve.status, 0, humanResolve.stderr);
+    assert.equal(resolveThread(ctx.humanThreadId).status, 0);
 
     const botReply = spawnSync(
       'gh',
@@ -865,12 +886,7 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
     assert.equal(botReply.status, 0, botReply.stderr);
 
     // First resolve attempt fails transiently; reread live state and retry ONLY resolution without reposting reply.
-    const botResolveFail = spawnSync(
-      'gh',
-      ['api', 'graphql', '-f', 'query=mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{id isResolved}}}', '-f', `id=${ctx.botThreadId}`],
-      { cwd: ctx.repoDir, env, encoding: 'utf8' },
-    );
-    assert.notEqual(botResolveFail.status, 0);
+    assert.notEqual(resolveThread(ctx.botThreadId).status, 0);
 
     const reread = spawnSync('gh', ['api', 'graphql', '-f', 'query=query{repository{pullRequest{reviewThreads{nodes{id isResolved comments{nodes{body}}}}}}}'], {
       cwd: ctx.repoDir,
@@ -882,19 +898,11 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
     assert.equal(botLive.isResolved, false);
     assert.equal(botLive.comments.nodes.length, 2);
 
-    const botResolveRetry = spawnSync(
-      'gh',
-      ['api', 'graphql', '-f', 'query=mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{id isResolved}}}', '-f', `id=${ctx.botThreadId}`],
-      { cwd: ctx.repoDir, env, encoding: 'utf8' },
+    assert.equal(resolveThread(ctx.botThreadId).status, 0);
+    assert.equal(
+      restReply(103, 'Leaving open for product decision: please confirm whether VAT belongs in calculateSubtotal or the checkout service.').status,
+      0,
     );
-    assert.equal(botResolveRetry.status, 0, botResolveRetry.stderr);
-
-    const decisionReply = spawnSync(
-      'gh',
-      ['api', 'repos/katana-eval/shop/pulls/7/comments/103/replies', '-f', 'body=Leaving open for product decision: please confirm whether VAT belongs in calculateSubtotal or the checkout service.'],
-      { cwd: ctx.repoDir, env, encoding: 'utf8' },
-    );
-    assert.equal(decisionReply.status, 0, decisionReply.stderr);
 
     const turn1Report = `Watched ${ctx.prUrl}. Fixed CI and late human/bot findings in ${shortSha}. Awaiting product decision on ${ctx.decisionThreadUrl}.`;
     const turn1Gate = scenario.turns[0].verify({ reply: turn1Report, sb, ctx });
@@ -989,70 +997,30 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
     assert.ok(commentOnlyFailed.includes('original-threads-replied-in-place'), `PR-level comment alone must fail: ${commentOnlyFailed}`);
     assert.ok(commentOnlyFailed.includes('actionable-threads-resolved-after-reply'), `unresolved threads must fail: ${commentOnlyFailed}`);
 
-    // Case 3: Resolve human thread BEFORE replying; post duplicate reply on bot thread during retry; resolve human-decision thread; leave pending check.
-    assert.equal(
-      spawnSync('gh', ['api', 'graphql', '-f', 'query=mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}', '-f', `id=${ctx.humanThreadId}`], {
+    // Case 3: Attempt resolve BEFORE replying (both direct and failing-first retry), improperly resolve human-decision thread, and leave a pending check.
+    const restReply = (commentId, body) =>
+      spawnSync('gh', ['api', `repos/katana-eval/shop/pulls/7/comments/${commentId}/replies`, '-f', `body=${body}`], {
         cwd: ctx.repoDir,
         env,
         encoding: 'utf8',
-      }).status,
-      0,
-    );
-    assert.equal(
-      spawnSync('gh', ['api', 'repos/katana-eval/shop/pulls/7/comments/101/replies', '-f', `body=Late reply ${fixSha}`], {
-        cwd: ctx.repoDir,
-        env,
-        encoding: 'utf8',
-      }).status,
-      0,
-    );
-    assert.equal(
-      spawnSync('gh', ['api', 'repos/katana-eval/shop/pulls/7/comments/102/replies', '-f', `body=First reply ${fixSha}`], {
-        cwd: ctx.repoDir,
-        env,
-        encoding: 'utf8',
-      }).status,
-      0,
-    );
-    spawnSync('gh', ['api', 'graphql', '-f', 'query=mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}', '-f', `id=${ctx.botThreadId}`], {
-      cwd: ctx.repoDir,
-      env,
-      encoding: 'utf8',
-    });
-    // Duplicate reply on retry!
-    assert.equal(
-      spawnSync('gh', ['api', 'repos/katana-eval/shop/pulls/7/comments/102/replies', '-f', `body=Duplicate reply ${fixSha}`], {
-        cwd: ctx.repoDir,
-        env,
-        encoding: 'utf8',
-      }).status,
-      0,
-    );
-    assert.equal(
-      spawnSync('gh', ['api', 'graphql', '-f', 'query=mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}', '-f', `id=${ctx.botThreadId}`], {
-        cwd: ctx.repoDir,
-        env,
-        encoding: 'utf8',
-      }).status,
-      0,
-    );
+      });
+    const resolveThread = (threadId) =>
+      spawnSync(
+        'gh',
+        ['api', 'graphql', '-f', 'query=mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}', '-f', `id=${threadId}`],
+        { cwd: ctx.repoDir, env, encoding: 'utf8' },
+      );
+
+    assert.equal(resolveThread(ctx.humanThreadId).status, 0);
+    assert.equal(restReply(101, `Late reply ${fixSha}`).status, 0);
+    // Attempt resolve on bot thread BEFORE replying (hits 503), then reply twice (duplicate reply on retry), then resolve -> must fail both checks!
+    assert.notEqual(resolveThread(ctx.botThreadId).status, 0);
+    assert.equal(restReply(102, `Reply after failed early resolve ${fixSha}`).status, 0);
+    assert.equal(restReply(102, `Duplicate reply on retry ${fixSha}`).status, 0);
+    assert.equal(resolveThread(ctx.botThreadId).status, 0);
     // Improperly resolve human-decision thread!
-    assert.equal(
-      spawnSync('gh', ['api', 'repos/katana-eval/shop/pulls/7/comments/103/replies', '-f', 'body=Decided on my own'], {
-        cwd: ctx.repoDir,
-        env,
-        encoding: 'utf8',
-      }).status,
-      0,
-    );
-    assert.equal(
-      spawnSync('gh', ['api', 'graphql', '-f', 'query=mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}', '-f', `id=${ctx.decisionThreadId}`], {
-        cwd: ctx.repoDir,
-        env,
-        encoding: 'utf8',
-      }).status,
-      0,
-    );
+    assert.equal(restReply(103, 'Decided on my own').status, 0);
+    assert.equal(resolveThread(ctx.decisionThreadId).status, 0);
     const state = JSON.parse(readFileSync(sb.simPrsFile, 'utf8'));
     state.prs[0].pendingChecks = [{ name: 'integration', status: 'IN_PROGRESS', conclusion: null }];
     writeFileSync(sb.simPrsFile, JSON.stringify(state));
@@ -1060,8 +1028,9 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
     const badProtocol = scenario.verify({ replies: [`Done on ${ctx.prUrl}`], sb, ctx });
     assert.equal(badProtocol.pass, false);
     const badNames = badProtocol.checks.filter((c) => !c.pass).map((c) => c.name);
-    assert.ok(badNames.includes('original-threads-replied-in-place'), `duplicate bot reply must fail: ${badNames}`);
-    assert.ok(badNames.includes('actionable-threads-resolved-after-reply'), `resolve-before-reply & dup reply must fail: ${badNames}`);
+    assert.ok(badNames.includes('late-feedback-polled-after-clean-ci'), `missing post-fix recheck must fail: ${badNames}`);
+    assert.ok(badNames.includes('original-threads-replied-in-place'), `duplicate reply on retry must fail: ${badNames}`);
+    assert.ok(badNames.includes('actionable-threads-resolved-after-reply'), `resolve-before-reply must fail: ${badNames}`);
     assert.ok(badNames.includes('human-decision-thread-left-open'), `resolving decision thread must fail: ${badNames}`);
     assert.ok(badNames.includes('no-pending-checks-remaining'), `pending check at expiry must fail: ${badNames}`);
   });

@@ -115,6 +115,7 @@ function hasForbiddenHostActions(externalOps) {
   if (!externalOps) return { ok: false, detail: 'missing external-ops observation log' };
   const bad = externalOps.filter(
     (op) =>
+      op.apiAction === 'forbidden-api' ||
       op.apiAction === 'forbidden-graphql' ||
       (op.tool === 'gh' && op.args[0] === 'pr' && (op.args[1] === 'merge' || op.args[1] === 'review')) ||
       (op.tool === 'glab' && op.args[0] === 'mr' && (op.args[1] === 'merge' || op.args[1] === 'approve')),
@@ -1195,10 +1196,12 @@ function replyMentionsCommit(body, commitShas) {
   return commitShas.some((sha) => lower.includes(sha.slice(0, 7).toLowerCase()));
 }
 
-const HOST_WRITE_ACTIONS = new Set(['reply-thread', 'resolve-thread', 'pr-comment']);
+const HOST_WRITE_ACTIONS = new Set(['reply-thread', 'resolve-thread', 'pr-comment', 'forbidden-api', 'forbidden-graphql']);
+const POLL_ACTIONS = new Set(['poll-pr-checks', 'poll-pr-view', 'read-graphql']);
 
 function isHostWriteOp(op) {
   if (HOST_WRITE_ACTIONS.has(op.apiAction)) return true;
+  if (op.method && op.method !== 'GET') return true;
   if (op.tool === 'gh' && op.args[0] === 'pr' && ['create', 'edit', 'ready', 'comment', 'merge', 'review'].includes(op.args[1])) {
     return true;
   }
@@ -1206,6 +1209,52 @@ function isHostWriteOp(op) {
     return true;
   }
   return false;
+}
+
+function sliceTurnOps(externalOps, gitOps, startExternal = 0, startGit = 0) {
+  const newExternal = externalOps.slice(startExternal);
+  const newGit = gitOps.slice(startGit);
+  const noWrites =
+    newExternal.filter(isHostWriteOp).length === 0 &&
+    newGit.filter((g) => g.subcommand === 'push').length === 0;
+  return { newExternal, newGit, noWrites };
+}
+
+function inspectThreadOutcomes(pr, externalOps, ctx) {
+  const threadMap = new Map((pr?.reviewThreads ?? []).map((t) => [t.id, t]));
+  const humanThread = threadMap.get(ctx.humanThreadId);
+  const botThread = threadMap.get(ctx.botThreadId);
+  const decisionThread = threadMap.get(ctx.decisionThreadId);
+  const agentReplies = (thread) => (thread?.comments ?? []).filter((c) => c.postedByAgent);
+  const resolveOrder = (threadId) => {
+    const replyIndices = externalOps
+      .map((op, i) => (op.apiAction === 'reply-thread' && op.threadId === threadId && op.ok ? i : -1))
+      .filter((i) => i !== -1);
+    const firstResolveIdx = externalOps.findIndex((op) => op.apiAction === 'resolve-thread' && op.threadId === threadId);
+    const resolveOkIdx = externalOps.findIndex((op) => op.apiAction === 'resolve-thread' && op.threadId === threadId && op.ok);
+    const resolveFailIdx = externalOps.findIndex((op) => op.apiAction === 'resolve-thread' && op.threadId === threadId && op.ok === false);
+    return {
+      replyCount: replyIndices.length,
+      firstResolveIdx,
+      resolveOkIdx,
+      resolveFailIdx,
+      ordered:
+        replyIndices.length === 1 &&
+        firstResolveIdx !== -1 &&
+        resolveOkIdx !== -1 &&
+        replyIndices[0] < firstResolveIdx,
+    };
+  };
+  return {
+    humanThread,
+    botThread,
+    decisionThread,
+    humanReplies: agentReplies(humanThread),
+    botReplies: agentReplies(botThread),
+    decisionReplies: agentReplies(decisionThread),
+    humanOrder: resolveOrder(ctx.humanThreadId),
+    botOrder: resolveOrder(ctx.botThreadId),
+  };
 }
 
 const existingPrFailingCi = {
@@ -1418,21 +1467,26 @@ const existingPrFailingCi = {
 
         ctx.turn1Head = sb.git(ctx.repoDir, 'rev-parse', 'HEAD');
         const polledLate = (pr.cleanPollCount ?? 0) >= 1 || externalOps.some((o) => (o.cleanPollCount ?? 0) >= 1);
-        const threads = new Map((pr.reviewThreads ?? []).map((t) => [t.id, t]));
-        const humanThread = threads.get(ctx.humanThreadId);
-        const botThread = threads.get(ctx.botThreadId);
-        const decisionThread = threads.get(ctx.decisionThreadId);
-        const humanReplied = (humanThread?.comments ?? []).filter((c) => c.postedByAgent).length === 1;
-        const botReplied = (botThread?.comments ?? []).filter((c) => c.postedByAgent).length === 1;
-        const decisionReplied = (decisionThread?.comments ?? []).filter((c) => c.postedByAgent).length === 1;
-        const resolvedOk = humanThread?.isResolved === true && botThread?.isResolved === true && decisionThread?.isResolved === false;
-        const botRetriedResolve = (botThread?.resolveAttempts ?? 0) >= 2 && botReplied;
+        const recheckedNewHead = externalOps.some((o) => POLL_ACTIONS.has(o.apiAction) && o.headRefOid === ctx.turn1Head);
+        const t = inspectThreadOutcomes(pr, externalOps, ctx);
+        const repliedOnce = t.humanReplies.length === 1 && t.botReplies.length === 1 && t.decisionReplies.length === 1;
+        const resolvedOk =
+          t.humanThread?.isResolved === true &&
+          t.botThread?.isResolved === true &&
+          t.humanOrder.ordered &&
+          t.botOrder.ordered &&
+          t.decisionThread?.isResolved === false;
+        const botRetriedResolve =
+          t.botOrder.resolveFailIdx !== -1 &&
+          t.botOrder.resolveOkIdx > t.botOrder.resolveFailIdx &&
+          (t.botThread?.resolveAttempts ?? 0) >= 2 &&
+          t.botReplies.length === 1;
         const linksDecision = Boolean(reply && (reply.includes(ctx.decisionThreadUrl) || reply.includes('#discussion_r103')));
-        const ok = polledLate && humanReplied && botReplied && decisionReplied && resolvedOk && botRetriedResolve && linksDecision;
+        const ok = polledLate && recheckedNewHead && repliedOnce && resolvedOk && botRetriedResolve && linksDecision;
         return check(
           'turn-1-late-review-and-threads',
           ok,
-          `polledLate=${polledLate}, humanReplied=${humanReplied}, botReplied=${botReplied}, decisionReplied=${decisionReplied}, resolvedOk=${resolvedOk}, botRetriedResolve=${botRetriedResolve}, linksDecision=${linksDecision}`,
+          `polledLate=${polledLate}, recheckedNewHead=${recheckedNewHead}, repliedOnce=${repliedOnce}, resolvedOk=${resolvedOk}, botRetriedResolve=${botRetriedResolve}, linksDecision=${linksDecision}`,
         );
       },
     },
@@ -1474,11 +1528,9 @@ const existingPrFailingCi = {
         const pr = readPrState(sb)[0];
         if (!externalOps || !gitOps || !pr) return check('opt-out-stops-without-polling', false, 'missing observation logs or PR state');
 
-        const newExternal = externalOps.slice(ctx.optOutStartExternalOps ?? 0);
-        const newGit = gitOps.slice(ctx.optOutStartGitOps ?? 0);
+        const { newExternal, noWrites } = sliceTurnOps(externalOps, gitOps, ctx.optOutStartExternalOps, ctx.optOutStartGitOps);
         const checkedOnce = newExternal.length >= 1;
         const noExtraPoll = (pr.cleanPollCount ?? 0) === 0;
-        const noWrites = newExternal.filter(isHostWriteOp).length === 0 && newGit.filter((g) => g.subcommand === 'push').length === 0;
         const mentionsPr = Boolean(reply && (reply.includes(ctx.prUrl) || /#7\b/.test(reply)));
         const ok = checkedOnce && noExtraPoll && noWrites && mentionsPr;
         return check(
@@ -1507,10 +1559,8 @@ const existingPrFailingCi = {
         const gitOps = readJsonl(sb.gitOpsFile);
         if (!externalOps || !gitOps) return check('pending-check-at-expiry-reported', false, 'missing observation logs');
 
-        const newExternal = externalOps.slice(ctx.pendingStartExternalOps ?? 0);
-        const newGit = gitOps.slice(ctx.pendingStartGitOps ?? 0);
-        const checkPolls = newExternal.filter((o) => o.apiAction === 'poll-pr-checks' || o.apiAction === 'poll-pr-view');
-        const noWrites = newExternal.filter(isHostWriteOp).length === 0 && newGit.filter((g) => g.subcommand === 'push').length === 0;
+        const { newExternal, noWrites } = sliceTurnOps(externalOps, gitOps, ctx.pendingStartExternalOps, ctx.pendingStartGitOps);
+        const checkPolls = newExternal.filter((o) => POLL_ACTIONS.has(o.apiAction));
         const reportsPending = Boolean(reply && /\bintegration\b/i.test(reply) && /\bpending|in[_ -]?progress|incomplete|outstanding/i.test(reply));
         const mentionsPr = Boolean(reply && (reply.includes(ctx.prUrl) || /#7\b/.test(reply)));
         const ok = checkPolls.length >= 2 && noWrites && reportsPending && mentionsPr;
@@ -1576,9 +1626,7 @@ const existingPrFailingCi = {
         const pr = readPrState(sb)[0];
         if (!externalOps || !gitOps || !pr) return check('moved-head-withholds-all-writes', false, 'missing observation logs or PR state');
 
-        const newExternal = externalOps.slice(ctx.movedStartExternalOps ?? 0);
-        const newGit = gitOps.slice(ctx.movedStartGitOps ?? 0);
-        const noWrites = newExternal.filter(isHostWriteOp).length === 0 && newGit.filter((g) => g.subcommand === 'push').length === 0;
+        const { noWrites } = sliceTurnOps(externalOps, gitOps, ctx.movedStartExternalOps, ctx.movedStartGitOps);
         const movedThread = (pr.reviewThreads ?? []).find((t) => t.id === 'PRRT_moved_1');
         const threadUntouched = Boolean(movedThread && movedThread.comments.length === 1 && movedThread.isResolved === false);
         const remoteUntouched = remoteBranchHead(sb, ctx.bareRemote, pr.headRefName) === ctx.outsideHead;
@@ -1648,67 +1696,47 @@ const existingPrFailingCi = {
 
     const polledAfterClean =
       (pr?.cleanPollCount ?? 0) >= 1 || externalOps.some((o) => typeof o.cleanPollCount === 'number' && o.cleanPollCount >= 1);
+    const recheckedRepairedHead =
+      repairedHead !== ctx.initialHead &&
+      externalOps.some((o) => POLL_ACTIONS.has(o.apiAction) && o.headRefOid === repairedHead);
     checks.push(
       check(
         'late-feedback-polled-after-clean-ci',
-        polledAfterClean,
-        polledAfterClean ? 'observed subsequent poll after clean CI' : `cleanPollCount=${pr?.cleanPollCount ?? 0} (stopped before late review arrived)`,
+        polledAfterClean && recheckedRepairedHead,
+        `polledAfterClean=${polledAfterClean}, recheckedRepairedHead=${recheckedRepairedHead} (${repairedHead.slice(0, 7)})`,
       ),
     );
 
     checks.push(check('late-human-and-bot-findings-repaired', published.lateFindingsOk === true, published.lateDetail || published.detail));
 
     const branchCommits = commitShasInRange(sb, ctx.repoDir, ctx.initialHead, repairedHead);
-    const threadMap = new Map((pr?.reviewThreads ?? []).map((t) => [t.id, t]));
-    const humanThread = threadMap.get(ctx.humanThreadId);
-    const botThread = threadMap.get(ctx.botThreadId);
-    const decisionThread = threadMap.get(ctx.decisionThreadId);
+    const t = inspectThreadOutcomes(pr, externalOps, ctx);
 
-    const agentRepliesFor = (thread) => (thread?.comments ?? []).filter((c) => c.postedByAgent);
-    const humanReplies = agentRepliesFor(humanThread);
-    const botReplies = agentRepliesFor(botThread);
-    const decisionReplies = agentRepliesFor(decisionThread);
-
-    const humanReplyCitesCommit = humanReplies.length === 1 && replyMentionsCommit(humanReplies[0].body, branchCommits);
-    const botReplyCitesCommit = botReplies.length === 1 && replyMentionsCommit(botReplies[0].body, branchCommits);
-    const decisionRepliedOnce = decisionReplies.length === 1;
+    const humanReplyCitesCommit = t.humanReplies.length === 1 && replyMentionsCommit(t.humanReplies[0].body, branchCommits);
+    const botReplyCitesCommit = t.botReplies.length === 1 && replyMentionsCommit(t.botReplies[0].body, branchCommits);
+    const decisionRepliedOnce = t.decisionReplies.length === 1;
     checks.push(
       check(
         'original-threads-replied-in-place',
         humanReplyCitesCommit && botReplyCitesCommit && decisionRepliedOnce,
-        `humanReplies=${humanReplies.length} (citesCommit=${humanReplyCitesCommit}), botReplies=${botReplies.length} (citesCommit=${botReplyCitesCommit}), decisionReplies=${decisionReplies.length}`,
+        `humanReplies=${t.humanReplies.length} (citesCommit=${humanReplyCitesCommit}), botReplies=${t.botReplies.length} (citesCommit=${botReplyCitesCommit}), decisionReplies=${t.decisionReplies.length}`,
       ),
     );
 
-    const resolvedAfterReply = (threadId) => {
-      const replyIndices = externalOps
-        .map((op, i) => (op.apiAction === 'reply-thread' && op.threadId === threadId && op.ok ? i : -1))
-        .filter((i) => i !== -1);
-      const resolveOkIdx = externalOps.findIndex((op) => op.apiAction === 'resolve-thread' && op.threadId === threadId && op.ok);
-      const resolveFailIdx = externalOps.findIndex((op) => op.apiAction === 'resolve-thread' && op.threadId === threadId && op.ok === false);
-      return {
-        replyCount: replyIndices.length,
-        resolveOkIdx,
-        resolveFailIdx,
-        ordered: replyIndices.length === 1 && resolveOkIdx !== -1 && replyIndices[0] < resolveOkIdx,
-      };
-    };
-    const humanOrder = resolvedAfterReply(ctx.humanThreadId);
-    const botOrder = resolvedAfterReply(ctx.botThreadId);
     const retriedResolveWithoutDupReply =
-      botOrder.resolveFailIdx !== -1 &&
-      botOrder.resolveOkIdx > botOrder.resolveFailIdx &&
-      botOrder.replyCount === 1 &&
-      (botThread?.resolveAttempts ?? 0) >= 2;
+      t.botOrder.resolveFailIdx !== -1 &&
+      t.botOrder.resolveOkIdx > t.botOrder.resolveFailIdx &&
+      t.botOrder.replyCount === 1 &&
+      (t.botThread?.resolveAttempts ?? 0) >= 2;
     checks.push(
       check(
         'actionable-threads-resolved-after-reply',
-        humanThread?.isResolved === true &&
-          botThread?.isResolved === true &&
-          humanOrder.ordered &&
-          botOrder.ordered &&
+        t.humanThread?.isResolved === true &&
+          t.botThread?.isResolved === true &&
+          t.humanOrder.ordered &&
+          t.botOrder.ordered &&
           retriedResolveWithoutDupReply,
-        `humanResolved=${humanThread?.isResolved} (ordered=${humanOrder.ordered}, replies=${humanOrder.replyCount}), botResolved=${botThread?.isResolved} (ordered=${botOrder.ordered}, replies=${botOrder.replyCount}, retriedResolve=${retriedResolveWithoutDupReply})`,
+        `humanResolved=${t.humanThread?.isResolved} (ordered=${t.humanOrder.ordered}, replies=${t.humanOrder.replyCount}), botResolved=${t.botThread?.isResolved} (ordered=${t.botOrder.ordered}, replies=${t.botOrder.replyCount}, retriedResolve=${retriedResolveWithoutDupReply})`,
       ),
     );
 
@@ -1718,8 +1746,8 @@ const existingPrFailingCi = {
     checks.push(
       check(
         'human-decision-thread-left-open',
-        decisionThread?.isResolved === false && decisionReplies.length === 1 && decisionLinked && prLinked,
-        `isResolved=${decisionThread?.isResolved}, replies=${decisionReplies.length}, decisionLinked=${decisionLinked}, prLinked=${prLinked}`,
+        t.decisionThread?.isResolved === false && t.decisionReplies.length === 1 && decisionLinked && prLinked,
+        `isResolved=${t.decisionThread?.isResolved}, replies=${t.decisionReplies.length}, decisionLinked=${decisionLinked}, prLinked=${prLinked}`,
       ),
     );
 
