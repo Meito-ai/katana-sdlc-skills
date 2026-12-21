@@ -3,8 +3,8 @@ name: tech-design
 description: "Distinguish routine patterns from significant open technical decisions, compare alternatives, obtain approval before coding, and record agreed decisions."
 metadata:
   requires: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/engineering/codebase-design"
-  adapted-from: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/productivity/grilling"
-  adapted-license: "MIT, Matt Pocock; see LICENSE-mattpocock-skills"
+  adapted-from: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/productivity/grilling; https://github.com/DietrichGebert/ponytail/blob/c01848810e995f356b91dfcf5d1d24fa8c5dda67/skills/ponytail/SKILL.md"
+  adapted-license: "MIT, Matt Pocock, see LICENSE-mattpocock-skills; MIT, DietrichGebert, see LICENSE-ponytail"
 ---
 
 # Technical Design
@@ -38,9 +38,10 @@ A choice is **significant** when it introduces a new pattern, library, or cross-
 For each open significant decision, design in `codebase-design` vocabulary (modules, interfaces, depth, seams, coupling):
 
 - State the problem, constraints, and affected interfaces or repositories.
-- Compare the genuine alternatives (typically 2-3 options) with concrete trade-offs and consequences.
-- Recommend one option clearly and explain why.
-- Identify the testing seams and any rollout steps.
+- Check first whether existing codebase behavior, platform features, or installed dependencies already meet the approved requirements safely without bypassing validation, error handling, security, or accessibility.
+- Compare the genuine alternatives (typically 2-3 options) with concrete trade-offs, consequences, and whole-change maintenance burden (code, tests, and evals).
+- Recommend the simplest complete option clearly; when recommending a more complex option, name the specific requirement or risk the simpler approach misses.
+- Identify the testing seams, regression coverage, and any rollout steps.
 
 In interactive sessions, ask for explicit human approval before coding using [interview.md](interview.md) (keep choices concise and grouped into rounds). Do not write to the tracker, clear `needs-tech-design`, or change labels/states before explicit approval. In a bounded headless task, return the options, recommendation, and open decisions in prose without waiting or modifying the tracker unless assigned.
 
