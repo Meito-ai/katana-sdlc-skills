@@ -86,7 +86,8 @@
         "notes": [[16, 150, "From the epic level choice or check-ready’s slice-first gate"]]
       }
     ],
-    "arrows": ["M552 126 V149 H19 V250 H41", "M19 250 V437 H41", "M19 437 V594 H41"]
+    "arrows": ["M552 126 V149 H19 V250 H41", "M19 250 V437 H41", "M19 437 V594 H41"],
+    "notes": [[560, 155, "On request"]]
   },
   "implementation": {
     "title": "From issue or request to reviewed PR",

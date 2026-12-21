@@ -65,11 +65,14 @@ Apply the first rule that matches, citing evidence from the request, code, candi
 
 ## 3. Report the route
 
-For planning and delivery routes, return the recommended skill with the request, sources, area notes,
-workspace bindings, and provisional assumptions. Stop after reporting the route unless the user
-explicitly asks to continue into that work. A ready verdict or `ready-for-agent` label establishes
-readiness only. Worktree creation, workspace registration, dependency installation, and implementation
-checks belong to the authorized downstream workflow.
+For planning and delivery routes, report the recommended skill with the request, sources, area notes,
+workspace bindings, and provisional assumptions. Stop after reporting the route when the user only
+asks for intake. A ready verdict or `ready-for-agent` label establishes readiness only.
+
+When the user explicitly asks to continue in the original request or a follow-up, run the selected
+skill with the gathered context. If the skill is unavailable, tell the user it is missing and stop.
+Worktree creation, workspace registration, dependency installation, and implementation checks belong
+to the authorized downstream workflow.
 
 For answer and duplicate routes, complete the applicable action below.
 
