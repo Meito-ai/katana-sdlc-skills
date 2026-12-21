@@ -8,243 +8,243 @@
     {
       "name": "bare-clone-workflow",
       "description": "Git bare-clone worktree layout: a container holding .bare, one sibling worktree per branch. Use when cloning into it, converting a clone to it, or adding a worktree for a new branch.",
-      "version": "0.23.0",
+      "version": "0.23.1",
       "source": {
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/workspace/bare-clone-workflow",
-        "ref": "v0.23.0"
+        "ref": "v0.23.1"
       }
     },
     {
       "name": "branch-shutdown",
       "description": "Retire a merged or abandoned git branch, worktree and remote included, once its work is proven to survive on the default branch. Use when a branch is merged or should be deleted.",
-      "version": "0.23.0",
+      "version": "0.23.1",
       "source": {
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/workspace/branch-shutdown",
-        "ref": "v0.23.0"
+        "ref": "v0.23.1"
       }
     },
     {
       "name": "bug-intake",
       "description": "Turn a bug report into an agent-sized issue: find duplicates, reproduce it, rate its severity, publish EARS criteria with their test seam. Asks for missing facts in one inquiry, or posts it as needs-info.",
-      "version": "0.23.0",
+      "version": "0.23.1",
       "source": {
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/planning/bug-intake",
-        "ref": "v0.23.0"
+        "ref": "v0.23.1"
       }
     },
     {
       "name": "build-up-spec",
-      "description": "Shape an idea, a backlog item or nothing into an epic with a PRD or an agent-sized issue: survey, grill, draft EARS requirements, frame the outcome, score WSJF, publish. The design can be deferred.",
-      "version": "0.23.0",
+      "description": "Shape an idea, a backlog item or nothing into an epic with a PRD or an agent-sized issue: survey, grill, draft EARS requirements, frame the outcome, optionally score WSJF, publish. Design can be deferred.",
+      "version": "0.23.1",
       "source": {
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/planning/build-up-spec",
-        "ref": "v0.23.0"
+        "ref": "v0.23.1"
       }
     },
     {
       "name": "check-ready",
       "description": "Check whether a backlog item is ready to build, needs slicing, needs specification or reproduction, or has an open blocker or missing UX design.",
-      "version": "0.23.0",
+      "version": "0.23.1",
       "source": {
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/planning/check-ready",
-        "ref": "v0.23.0"
+        "ref": "v0.23.1"
       }
     },
     {
       "name": "clone-code-repos",
       "description": "Run from a freshly cloned factory repo: read its repo pointers and place every repo beside it, cloning missing ones and offering to move or re-clone any found elsewhere. Never pulls, pushes or deletes.",
-      "version": "0.23.0",
+      "version": "0.23.1",
       "source": {
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/clone-code-repos",
-        "ref": "v0.23.0"
+        "ref": "v0.23.1"
       }
     },
     {
       "name": "draft-spec",
       "description": "Draft an epic's card and PRD, or one agent-sized issue, with EARS criteria, design sections and a label plan, every statement grounded against its source. Use when an item needs its spec written.",
-      "version": "0.23.0",
+      "version": "0.23.1",
       "source": {
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/planning/draft-spec",
-        "ref": "v0.23.0"
+        "ref": "v0.23.1"
       }
     },
     {
       "name": "implement-issue",
       "description": "Implement a direct request, a ticket, or a whole spec, test and review the integrated change, and hand off to open-pr. Works interactively or on a bounded headless task.",
-      "version": "0.23.0",
+      "version": "0.23.1",
       "source": {
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/delivery/implement-issue",
-        "ref": "v0.23.0"
+        "ref": "v0.23.1"
       }
     },
     {
       "name": "intake",
       "description": "Classify a request, error report, or tracker item. Answer questions, record duplicates, continue into planning, or report when implementation can start.",
-      "version": "0.23.0",
+      "version": "0.23.1",
       "source": {
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/planning/intake",
-        "ref": "v0.23.0"
+        "ref": "v0.23.1"
       }
     },
     {
       "name": "issue-tracker",
       "description": "The tracker contract katana skills read and write through. Use when a skill reads or writes a tracker item or a Tracker, Backlog or WSJF scope line, or asked which tracker a repo uses.",
-      "version": "0.23.0",
+      "version": "0.23.1",
       "source": {
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/tracker/issue-tracker",
-        "ref": "v0.23.0"
+        "ref": "v0.23.1"
       }
     },
     {
       "name": "open-pr",
-      "description": "Publish or reuse PRs or GitLab merge requests across one or more repos, refresh descriptions, and watch CI and automated feedback. Supports description-only mode.",
-      "version": "0.23.0",
+      "description": "Publish or reuse PRs or GitLab merge requests across one or more repos, refresh descriptions, and watch CI and review feedback. Supports description-only mode.",
+      "version": "0.23.1",
       "source": {
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/delivery/open-pr",
-        "ref": "v0.23.0"
+        "ref": "v0.23.1"
       }
     },
     {
       "name": "outcome-framing",
       "description": "Refine an epic into outcome framing: classify it on the Input-to-Impact ladder and rewrite it around a measurable result. Use when writing or reviewing an epic, or asked how success is measured.",
-      "version": "0.23.0",
+      "version": "0.23.1",
       "source": {
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/planning/outcome-framing",
-        "ref": "v0.23.0"
+        "ref": "v0.23.1"
       }
     },
     {
       "name": "paas-pulumi-infra-setup",
       "description": "Interview the user, then scaffold a home-grown PaaS's infrastructure layer with Pulumi in TypeScript: server groups, private network, firewalls and static IPs on one of ten clouds, with stacks, tests and a runbook. Never deploys.",
-      "version": "0.23.0",
+      "version": "0.23.1",
       "source": {
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/paas/paas-pulumi-infra-setup",
-        "ref": "v0.23.0"
+        "ref": "v0.23.1"
       }
     },
     {
       "name": "resolve-workspace",
       "description": "Resolve the repositories a work item spans from the current repo or its factory repo: identities, roles, local checkouts, instructions, commands, standards and ADRs. Use before surveying, designing or implementing.",
-      "version": "0.23.0",
+      "version": "0.23.1",
       "source": {
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/workspace/resolve-workspace",
-        "ref": "v0.23.0"
+        "ref": "v0.23.1"
       }
     },
     {
       "name": "security-review",
       "description": "Targeted security review of code, config, CI, and dependency changes affecting trust boundaries, access control, secrets, untrusted input, or execution surfaces.",
-      "version": "0.23.0",
+      "version": "0.23.1",
       "source": {
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/delivery/security-review",
-        "ref": "v0.23.0"
+        "ref": "v0.23.1"
       }
     },
     {
       "name": "setup-factory-repo",
       "description": "Build or refresh a factory repo: inventory a team's repos, settle decisions, show one plan for approval, then move shared skills and docs in, remove the copies from each child repo, and commit locally.",
-      "version": "0.23.0",
+      "version": "0.23.1",
       "source": {
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/setup-factory-repo",
-        "ref": "v0.23.0"
+        "ref": "v0.23.1"
       }
     },
     {
       "name": "setup-katana-skills",
       "description": "Pick the katana skills this repo uses, install them with apm, migrate moved or retired pins, and wire each into the repo's agent instructions. Converts to bare-clone layout when picked.",
-      "version": "0.23.0",
+      "version": "0.23.1",
       "source": {
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/setup-katana-skills",
-        "ref": "v0.23.0"
+        "ref": "v0.23.1"
       }
     },
     {
       "name": "slice-spec",
       "description": "Slice an epic into tracer-bullet vertical issues sized for one agent session, review the dependency breakdown, and publish them as sub-issues with an execution plan diagram.",
-      "version": "0.23.0",
+      "version": "0.23.1",
       "source": {
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/planning/slice-spec",
-        "ref": "v0.23.0"
+        "ref": "v0.23.1"
       }
     },
     {
       "name": "survey-area",
       "description": "Survey the code, knowledge base, tests and past decisions a backlog item touches, and return reusable area notes including helpful prefactoring. Use before drafting, slicing or reproducing.",
-      "version": "0.23.0",
+      "version": "0.23.1",
       "source": {
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/planning/survey-area",
-        "ref": "v0.23.0"
+        "ref": "v0.23.1"
       }
     },
     {
       "name": "tech-design",
       "description": "Distinguish routine patterns from significant open technical decisions, compare alternatives, obtain approval before coding, and record agreed decisions.",
-      "version": "0.23.0",
+      "version": "0.23.1",
       "source": {
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/design/tech-design",
-        "ref": "v0.23.0"
+        "ref": "v0.23.1"
       }
     },
     {
       "name": "visual-pr",
       "description": "Write a GitHub PR description that is fast to review: a visual of the change, evidence and merge danger. Use when writing an open PR's description, or after pushing to its branch.",
-      "version": "0.23.0",
+      "version": "0.23.1",
       "source": {
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/delivery/visual-pr",
-        "ref": "v0.23.0"
+        "ref": "v0.23.1"
       }
     },
     {
       "name": "wsjf",
-      "description": "Score and rank work by WSJF (Weighted Shortest Job First): cost of delay over job size. Use when scoring or ranking an epic or an issue against reference items.",
-      "version": "0.23.0",
+      "description": "Score and rank work by WSJF (Weighted Shortest Job First): cost of delay over job size. Use when scoring or ranking an epic or an issue against backlog references or supplied examples.",
+      "version": "0.23.1",
       "source": {
         "source": "git-subdir",
         "url": "Meito-ai/katana-sdlc-skills",
         "path": "src/skills/sdlc/planning/wsjf",
-        "ref": "v0.23.0"
+        "ref": "v0.23.1"
       }
     }
   ]

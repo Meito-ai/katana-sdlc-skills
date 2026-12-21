@@ -186,7 +186,7 @@ apm install branch-shutdown@katana --target claude
 **Without the marketplace**, install by subpath at an exact release tag:
 
 ```bash
-apm install "Meito-ai/katana-sdlc-skills/src/skills/setup-katana-skills#v0.23.0" --target claude
+apm install "Meito-ai/katana-sdlc-skills/src/skills/setup-katana-skills#v0.23.1" --target claude
 ```
 
 Or declare skills directly in `apm.yml` and run `apm install`:
@@ -196,7 +196,7 @@ targets: [agent-skills, claude]
 dependencies:
   apm:
     - git: Meito-ai/katana-sdlc-skills/src/skills/setup-katana-skills
-      ref: v0.23.0
+      ref: v0.23.1
 ```
 
 **Include Katana siblings and the upstream union.** Each Katana sibling needs its own entry in
