@@ -27,7 +27,7 @@ branch file below whenever its condition holds:
 |---|---|
 | [bare-clone.md](bare-clone.md) | `bare-clone-workflow` is picked |
 | [visual-pr.md](visual-pr.md) | `visual-pr` is picked or installed |
-| [tracker.md](tracker.md) | `issue-tracker` or `wsjf` is picked or installed |
+| [tracker.md](tracker.md) | `issue-tracker` or `wsjf` is picked or installed, or a setup-managed `WSJF scope:` line exists |
 | [upstream-pins.md](upstream-pins.md) | a picked skill declares an upstream, or step 5 check fails |
 | [migrations.md](migrations.md) | `apm.yml` pins a moved, consolidated, or retired path, or a local skill collides |
 | [factory-repo.md](factory-repo.md) | `AGENTS.md` has a `<!-- factory-repo:start -->` block |
@@ -68,11 +68,8 @@ Summarise findings and settle open choices per [interview.md](interview.md):
 
 1. **Skills & migrations**: show installed, moved, consolidated, and retired pins first
    ([migrations.md](migrations.md)), then available skills. Installed and migrated skills start
-   selected; picking a skill brings its required siblings ([skills.md](skills.md)). On first setup
-   (no other Katana skills or `<!-- katana-skills:start -->` block yet), `wsjf` starts selected and
-   can be unchecked even when `build-up-spec`, `bug-intake`, `slice-spec`, or `intake` is picked. On
-   later runs and upgrades, `wsjf` starts selected only if already installed (including moved
-   paths), and can be added or removed independently.
+   selected; picking a skill brings its required siblings, while `wsjf` is optional and starts
+   selected only on first setup or when already installed ([skills.md](skills.md)).
 2. **Branch file questions** for the chosen skills (ask `tracker.md`'s Verify after question 4).
 3. **Knowledge base** (when a planning/delivery skill is picked and no line exists yet).
 4. **Backlog** (`build-up-spec`, `bug-intake`, or `intake` picked; optional — can be set on first

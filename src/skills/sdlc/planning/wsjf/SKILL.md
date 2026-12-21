@@ -60,7 +60,7 @@ run, including examples from completed work (descriptions, scores, or both). Use
 for this run only — never search completed history automatically, save examples for later runs,
 include them in the live ranking, or write blocks back to them. If passed into `wsjf.mjs rank`,
 mark each supplied example `"calibration": true` so it stays out of `ranked`, `unscored`, and the
-ranking table.
+ranking table (reported separately in `calibration`).
 
 If neither open reference items nor supplied examples exist, report that and leave targets
 unscored. Note any `malformed`, `stale` (>90 days old), or `past-dated` blocks in `problems` while

@@ -37,7 +37,7 @@ Picking `implement-issue` also picks `check-ready`, `tech-design`, `security-rev
 Picking `open-pr` also picks `security-review` and `issue-tracker`.
 On GitHub, picking `open-pr` or `implement-issue` also picks `visual-pr`. On GitHub means `origin` or a factory repo's linked repo `remote` is on GitHub.
 In a factory repo, picking any of `intake`, `build-up-spec`, `bug-intake`, `tech-design`, `slice-spec` and `implement-issue` also picks `resolve-workspace`.
-`wsjf` is optional for `build-up-spec`, `bug-intake`, `slice-spec`, and `intake`: it starts selected on first setup, starts selected on later runs and upgrades only if already installed, and can be added, unchecked, or removed independently without forcing or blocking those skills.
+`wsjf` is optional for `build-up-spec`, `bug-intake`, `slice-spec`, and `intake`: on first setup (no other Katana skills or `<!-- katana-skills:start -->` block yet), it starts selected and can be unchecked even when those skills are picked; on later runs and upgrades, it starts selected only if already installed (including moved paths), and can be added or removed independently without forcing or blocking those skills.
 A skill that a picked skill needs stays picked: if the user unselects one, name the skill that needs it.
 
 ## Entry forms

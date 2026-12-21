@@ -1,7 +1,9 @@
 # The tracker
 
 Read this when `issue-tracker` or `wsjf` is picked or installed, or when a setup-managed
-`WSJF scope:` line exists.
+`WSJF scope:` line exists. When `wsjf` is picked standalone without `issue-tracker` (and no tracker
+lines exist), skip tracker adapter discovery, `Board:`, `States:`, and `Verify` (leaving `WSJF
+scope:` unset unless the user supplies a scope name).
 
 The adapters `issue-tracker` ships, in its directory:
 
@@ -65,10 +67,11 @@ The adapters `issue-tracker` ships, in its directory:
   bare-clone layout the container's
   `CLAUDE.md`, outside every worktree. The committed block then names only where they live:
   `Tracker lines: local, see <file>`. The user may keep them in the block instead.
-- **WSJF scope** (`wsjf` picked). Propose the default comparison scope from the tracker signals: a
-  target in the tracker (the adapter's **List targets**). The user may leave it unset; the skill then
-  falls back to the target of the item it scores, and the scope line is dropped. Setup adds no
-  calibration step.
+- **WSJF scope** (`wsjf` picked, or installed in focused tracker mode). When `issue-tracker` is
+  picked or installed, propose the default comparison scope from the tracker signals: a target in
+  the tracker (the adapter's **List targets**). The user may leave it unset; the skill then falls
+  back to the target of the item it scores, and the scope line is dropped. Setup adds no calibration
+  step.
 
 ## Step 3: draft
 
