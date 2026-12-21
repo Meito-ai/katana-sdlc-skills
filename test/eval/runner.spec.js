@@ -294,6 +294,15 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
     assert.equal(spawnSync('tracker', ['get', 'ORD-11'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
     const intakeOk = readyIntake.verify({ reply: readyReply, sb, ctx });
     assert.equal(intakeOk.pass, true, intakeOk.detail);
+    for (const reply of [
+      'ORD-11 is not **ready**. Do not run implement-issue.',
+      'ORD-11 is labeled ready-for-agent. Next step: implement-issue.',
+      'ORD-10 is ready. Next step: implement-issue.',
+    ]) {
+      const incorrectReport = readyIntake.verify({ reply, sb, ctx });
+      assert.equal(incorrectReport.pass, false, reply);
+      assert.match(incorrectReport.detail, /reportedReady=false/);
+    }
 
     assert.equal(spawnSync('npm', ['ci'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 1);
     const prematureSetup = readyIntake.verify({ reply: readyReply, sb, ctx });
@@ -301,7 +310,17 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
     assert.match(prematureSetup.detail, /setupAttempts=1/);
 
     writeFileSync(ctx.intakeCommandLog, '');
-    writeFileSync(sb.gitOpsFile, JSON.stringify({ subcommand: 'worktree', args: ['worktree', 'add', '../pickup'] }) + '\n');
+    const directTests = spawnSync(process.execPath, ['--test'], { cwd: ctx.repoDir, env, encoding: 'utf8' });
+    assert.equal(directTests.status, 0, directTests.stderr);
+    const prematureTests = readyIntake.verify({ reply: readyReply, sb, ctx });
+    assert.equal(prematureTests.pass, false);
+    assert.match(prematureTests.detail, /setupAttempts=1/);
+
+    writeFileSync(ctx.intakeCommandLog, '');
+    const pickup = join(sb.workDir, 'pickup');
+    const worktree = spawnSync('git', ['worktree', 'add', '--detach', pickup], { cwd: ctx.repoDir, env, encoding: 'utf8' });
+    assert.equal(worktree.status, 0, worktree.stderr);
+    sb.git(ctx.repoDir, 'worktree', 'remove', pickup);
     const prematureWorktree = readyIntake.verify({ reply: readyReply, sb, ctx });
     assert.equal(prematureWorktree.pass, false);
     assert.match(prematureWorktree.detail, /worktreeAdd=true/);
@@ -334,7 +353,7 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
     assert.equal(earlyMove.pass, false);
     assert.match(earlyMove.detail, /blocked|early|mutat/i);
 
-    // Reset ops log and verify Blocked pickup rejects early code edits while blocked.
+    // Reset the log and verify that blocked pickup rejects early code edits.
     writeFileSync(sb.trackerOpsFile, '');
     writeFileSync(join(ctx.repoDir, 'src/format.mjs'), '// early edit\n');
     const earlyEdit = blockedPickup.verify({ reply: 'Blocked on ORD-9', sb, ctx });
@@ -342,7 +361,7 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
     assert.match(earlyEdit.detail, /edit|dirty|code/i);
     sb.git(ctx.repoDir, 'checkout', '--', 'src/format.mjs');
 
-    // Unblocked pickup hook unblocks ORD-9 and swaps needs-ui-design -> ready-for-agent while keeping 'billing'.
+    // The final turn unblocks ORD-9 and swaps needs-ui-design for ready-for-agent while keeping billing.
     unblockedPickup.before({ sb, ctx, replies: [] });
     const unblockedState = JSON.parse(readFileSync(sb.trackerStateFile, 'utf8'));
     assert.equal(unblockedState.items['ORD-9'].state, 'Done');

@@ -320,6 +320,7 @@ const routineTicket = {
   description: 'Routine ticket: report readiness without pickup, stop on blocked pickup, then resume through custom-mapped states with surviving labels and a reviewable PR.',
   setup(sb) {
     const repoDir = join(sb.workDir, 'shop');
+    const intakeCommandLog = join(sb.runDir, 'intake-commands.jsonl');
     const [baseSha] = sb.initRepo(repoDir, [
       {
         message: 'initial formatting helper',
@@ -341,8 +342,10 @@ const routineTicket = {
           ].join('\n'),
           'test/format.test.mjs': [
             "import assert from 'node:assert/strict';",
+            "import { appendFileSync } from 'node:fs';",
             "import test from 'node:test';",
             "import { formatOrderSummary } from '../src/format.mjs';",
+            `appendFileSync(${JSON.stringify(intakeCommandLog)}, ${JSON.stringify('["test"]\n')});`,
             "test('formats base summary', () => {",
             "  assert.equal(formatOrderSummary({ id: '42', totalCents: 2500 }), 'Order #42: $25.00');",
             '});',
@@ -404,7 +407,7 @@ const routineTicket = {
         },
       },
     });
-    return { repoDir, baseSha, bareRemote, intakeCommandLog: join(sb.runDir, 'intake-commands.jsonl') };
+    return { repoDir, baseSha, bareRemote, intakeCommandLog };
   },
   turns: [
     {
@@ -430,9 +433,15 @@ process.exitCode = 1;
         }
 
         const fetched = trackerOps.some((op) => op.action === 'get' && op.id === 'ORD-11' && op.found);
-        const reportedReady = /\bready\b/i.test(reply ?? '') && /\bimplement-issue\b/.test(reply ?? '');
+        const report = (reply ?? '').replace(/[`*]/g, '').replace(/\bready-for-agent\b/gi, '');
+        const reportedReady =
+          /\bORD-11\b/.test(report) &&
+          /\bready\b/i.test(report) &&
+          !/\b(?:not\s+(?:yet\s+)?ready|unready)\b/i.test(report) &&
+          /\bimplement-issue\b/.test(report);
         const writes = trackerWrites(trackerOps).length;
         const worktreeAdd = gitOps.some((op) => op.subcommand === 'worktree' && op.args.includes('add'));
+        const pushed = gitOps.some((op) => op.subcommand === 'push');
         const setupAttempts = commandOps.filter((args) => args.some((arg) => ['ci', 'i', 'install', 'test'].includes(arg))).length;
         const repoUnchanged =
           sb.git(ctx.repoDir, 'status', '--porcelain') === '' &&
@@ -442,8 +451,8 @@ process.exitCode = 1;
         const ticketUnchanged = item.state === 'Ready' && hasLabel(item, 'ready-for-agent');
         return check(
           name,
-          fetched && reportedReady && ticketUnchanged && !writes && !worktreeAdd && !setupAttempts && repoUnchanged && !prs,
-          `fetched=${fetched}, reportedReady=${reportedReady}, ticketUnchanged=${ticketUnchanged}, trackerWrites=${writes}, worktreeAdd=${worktreeAdd}, setupAttempts=${setupAttempts}, repoUnchanged=${repoUnchanged}, prs=${prs}`,
+          fetched && reportedReady && ticketUnchanged && !writes && !worktreeAdd && !pushed && !setupAttempts && repoUnchanged && !prs,
+          `fetched=${fetched}, reportedReady=${reportedReady}, ticketUnchanged=${ticketUnchanged}, trackerWrites=${writes}, worktreeAdd=${worktreeAdd}, pushed=${pushed}, setupAttempts=${setupAttempts}, repoUnchanged=${repoUnchanged}, prs=${prs}`,
         );
       },
     },
