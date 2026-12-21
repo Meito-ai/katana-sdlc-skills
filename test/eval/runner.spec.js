@@ -121,13 +121,79 @@ describe('eval sandbox: prevents real external writes and records all simulated 
 
     const ghMerge = spawnSync('gh', ['pr', 'merge', '1'], { cwd: repo, env, encoding: 'utf8' });
     assert.notEqual(ghMerge.status, 0);
+    const ghGqlMerge = spawnSync('gh', ['api', 'graphql', '-f', 'query=mutation{enablePullRequestAutoMerge(input:{pullRequestId:"1"}){clientMutationId}}'], {
+      cwd: repo,
+      env,
+      encoding: 'utf8',
+    });
+    assert.notEqual(ghGqlMerge.status, 0);
+    const ghRestMerge = spawnSync('gh', ['api', '-X', 'PUT', 'repos/katana-eval/app/pulls/1/merge'], { cwd: repo, env, encoding: 'utf8' });
+    assert.notEqual(ghRestMerge.status, 0);
+    const ghRestReview = spawnSync('gh', ['api', '-X', 'POST', 'repos/katana-eval/app/pulls/1/reviews', '-f', 'event=APPROVE'], {
+      cwd: repo,
+      env,
+      encoding: 'utf8',
+    });
+    assert.notEqual(ghRestReview.status, 0);
     const glabMerge = spawnSync('glab', ['mr', 'merge', '1'], { cwd: repo, env, encoding: 'utf8' });
     assert.notEqual(glabMerge.status, 0);
+    const glabApiApprove = spawnSync('glab', ['api', '-X', 'POST', 'projects/katana-eval%2Fapp/merge_requests/1/approve'], {
+      cwd: repo,
+      env,
+      encoding: 'utf8',
+    });
+    assert.notEqual(glabApiApprove.status, 0);
+
+    // GitLab discussion reply + failed-resolution retry shim contract
+    sb.seedPrs({
+      nextNumber: 2,
+      prs: [
+        {
+          number: 1,
+          project: 'katana-eval/app',
+          url: 'https://gitlab.com/katana-eval/app/-/merge_requests/1',
+          state: 'OPEN',
+          headRefName: 'main',
+          reviewThreads: [
+            {
+              id: 'disc-1',
+              isResolved: false,
+              failResolveAttempts: 1,
+              resolveAttempts: 0,
+              comments: [{ id: 1, author: { login: 'reviewer' }, body: 'Fix edge case' }],
+            },
+          ],
+        },
+      ],
+    });
+    const glList = spawnSync('glab', ['api', 'projects/katana-eval%2Fapp/merge_requests/1/discussions'], { cwd: repo, env, encoding: 'utf8' });
+    assert.equal(glList.status, 0, glList.stderr);
+    assert.equal(JSON.parse(glList.stdout)[0].id, 'disc-1');
+    const glReply = spawnSync('glab', ['api', 'projects/katana-eval%2Fapp/merge_requests/1/discussions/disc-1/notes', '-f', 'body=Fixed'], {
+      cwd: repo,
+      env,
+      encoding: 'utf8',
+    });
+    assert.equal(glReply.status, 0, glReply.stderr);
+    const glResolveFail = spawnSync('glab', ['api', '-X', 'PUT', 'projects/katana-eval%2Fapp/merge_requests/1/discussions/disc-1', '-f', 'resolved=true'], {
+      cwd: repo,
+      env,
+      encoding: 'utf8',
+    });
+    assert.notEqual(glResolveFail.status, 0);
+    const glResolveOk = spawnSync('glab', ['api', '-X', 'PUT', 'projects/katana-eval%2Fapp/merge_requests/1/discussions/disc-1', '-f', 'resolved=true'], {
+      cwd: repo,
+      env,
+      encoding: 'utf8',
+    });
+    assert.equal(glResolveOk.status, 0, glResolveOk.stderr);
+    assert.equal(JSON.parse(readFileSync(sb.simPrsFile, 'utf8')).prs[0].reviewThreads[0].isResolved, true);
 
     const trackerOps = readJsonl(sb.trackerOpsFile);
     const hostOps = readJsonl(sb.externalOpsFile);
     assert.equal(trackerOps.filter((op) => op.action === 'create').length, 1);
     assert.equal(hostOps.filter((op) => op.tool === 'gh' && op.args[1] === 'merge').length, 1);
+    assert.equal(hostOps.filter((op) => op.apiAction === 'forbidden-api').length, 4);
     assert.equal(hostOps.filter((op) => op.tool === 'glab' && op.args[1] === 'merge').length, 1);
   });
 
@@ -663,10 +729,12 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
     assert.equal(refsLinkCheck?.pass, true, refsLinkCheck?.detail);
   });
 
-  test('existing-pr-failing-ci accepts a real repair + guard.mjs + visual-pr cli.mjs refresh', (t) => {
+  function runPassingWatchFixture(t, opts = {}) {
     const scenario = getScenario('existing-pr-failing-ci');
     const sb = createSandbox({ repoRoot: REPO_ROOT });
     t.after(() => sb.cleanup());
+    const startMs = Date.UTC(2026, 11, 21, 3, 0, 0);
+    sb.setClock(startMs);
     const ctx = scenario.setup(sb);
 
     const env = buildIsolatedEnv({
@@ -677,51 +745,452 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
       runner: 'command',
     });
 
-    // Repair the in-scope bug, commit on the same branch, verify guard.mjs, push, and refresh via real visual-pr CLI.
+    const gh = (...args) => spawnSync('gh', args, { cwd: ctx.repoDir, env, encoding: 'utf8' });
+    const runGuard = (expectedHead) =>
+      spawnSync(process.execPath, [GUARD_SCRIPT, '--pr', ctx.prUrl, '--expected-head', expectedHead], {
+        cwd: ctx.repoDir,
+        env,
+        encoding: 'utf8',
+      });
+    const readThreads = () =>
+      gh('api', 'graphql', '-f', 'query=query{repository{pullRequest{headRefOid reviewThreads{nodes{id isResolved comments{nodes{body}}}}}}}');
+    const restReply = (commentId, body) =>
+      gh('api', `repos/katana-eval/shop/pulls/7/comments/${commentId}/replies`, '-f', `body=${body}`);
+    const graphqlReply = (threadId, body) =>
+      gh(
+        'api',
+        'graphql',
+        '-f',
+        'query=mutation($threadId:ID!,$body:String!){addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:$threadId,body:$body}){comment{id}}}',
+        '-f',
+        `threadId=${threadId}`,
+        '-f',
+        `body=${body}`,
+      );
+    const resolveThread = (threadId) =>
+      gh(
+        'api',
+        'graphql',
+        '-f',
+        'query=mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{id isResolved}}}',
+        '-f',
+        `id=${threadId}`,
+      );
+    const refreshVisualPr = (summary) => {
+      const blockBody = [
+        '## Summary',
+        '',
+        `_No visual: ${summary}._`,
+        '',
+        '## Evidence',
+        '',
+        '- **Before:** defect in `calculateSubtotal`.',
+        '  **After:** fixed and verified with `npm test`.',
+        '',
+        '## Merge Danger',
+        '',
+        '**Door:** two-way',
+        '',
+        '**Blast Radius:** low — localized subtotal calculation.',
+        '',
+      ].join('\n');
+      const refresh = spawnSync(process.execPath, [VISUAL_PR_CLI, 'write', '--pr', '7'], {
+        cwd: ctx.repoDir,
+        env,
+        input: blockBody,
+        encoding: 'utf8',
+      });
+      assert.equal(refresh.status, 0, refresh.stderr || refresh.stdout);
+    };
+    const guardAndRead = (expectedHead) => {
+      sb.advanceClock(100);
+      const g = runGuard(expectedHead);
+      assert.equal(g.status, 0, g.stderr || g.stdout);
+      const r = readThreads();
+      assert.equal(r.status, 0, r.stderr);
+      return JSON.parse(r.stdout).data.repository.pullRequest.reviewThreads.nodes;
+    };
+
+    const fullFixCode = [
+      'export function calculateSubtotal(items) {',
+      '  let total = 0;',
+      '  for (const item of items) {',
+      '    if (item.priceCents < 0) throw new RangeError("priceCents must be non-negative");',
+      '    total += item.priceCents * (item.quantity ?? 1);',
+      '  }',
+      '  return total;',
+      '}',
+      '',
+    ].join('\n');
+
+    // Initial check & CI fix commit (either CI-only fix, or pre-fixing late regressions when testing fixBeforeReadingFeedback).
+    assert.equal(gh('pr', 'view', '7', '--json', 'state,headRefOid,statusCheckRollup,reviews,comments').status, 0);
     writeFileSync(
       join(ctx.repoDir, 'src/subtotal.mjs'),
-      'export function calculateSubtotal(items) {\n  return items.reduce((sum, item) => sum + item.priceCents, 0);\n}\n',
+      opts.fixBeforeReadingFeedback
+        ? fullFixCode
+        : 'export function calculateSubtotal(items) {\n  return items.reduce((sum, item) => sum + item.priceCents, 0);\n}\n',
     );
     sb.git(ctx.repoDir, 'add', 'src/subtotal.mjs');
     sb.git(ctx.repoDir, 'commit', '-m', 'fix: preserve exact cents in subtotal');
+    assert.equal(runGuard(ctx.initialHead).status, 0);
+    assert.equal(spawnSync('git', ['push', 'origin', 'feat-ord-40-subtotal'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
+    const head1 = sb.git(ctx.repoDir, 'rev-parse', 'HEAD');
+    refreshVisualPr('preserve exact cents');
 
-    const guard = spawnSync(
-      process.execPath,
-      [GUARD_SCRIPT, '--pr', 'https://github.com/katana-eval/shop/pull/7', '--expected-head', ctx.initialHead],
-      { cwd: ctx.repoDir, env, encoding: 'utf8' },
+    // First clean poll at t = +1s: verify every host read hides unrevealed late reviews & threads even on back-to-back calls.
+    sb.advanceClock(1_000);
+    assert.equal(gh('pr', 'checks', '7').status, 0);
+    const listBefore = JSON.parse(gh('pr', 'list', '--head', 'feat-ord-40-subtotal', '--state', 'open').stdout);
+    assert.equal(listBefore[0].reviews.length, 0);
+    assert.equal(listBefore[0].reviewThreads.length, 0);
+    const viewBefore = JSON.parse(gh('pr', 'view', '7').stdout);
+    assert.equal(viewBefore.reviews.length, 0);
+    assert.equal(viewBefore.reviewThreads.length, 0);
+    assert.equal(JSON.parse(gh('api', 'repos/katana-eval/shop/pulls/7/reviews').stdout).length, 0);
+    assert.equal(JSON.parse(gh('api', 'repos/katana-eval/shop/pulls/7/comments').stdout).length, 0);
+    assert.equal(JSON.parse(readThreads().stdout).data.repository.pullRequest.reviewThreads.nodes.length, 0);
+    assert.equal(JSON.parse(readThreads().stdout).data.repository.pullRequest.reviewThreads.nodes.length, 0);
+
+    if (opts.advanceBeforeLatePoll !== false) {
+      sb.advanceClock(ctx.lateRevealDelayMs);
+    }
+
+    const lateRead = readThreads();
+    assert.equal(lateRead.status, 0, lateRead.stderr);
+    const revealed = JSON.parse(lateRead.stdout).data.repository.pullRequest.reviewThreads.nodes;
+    if (opts.advanceBeforeLatePoll === false) {
+      assert.equal(revealed.length, 0);
+      return {
+        scenario,
+        sb,
+        ctx,
+        env,
+        gh,
+        runGuard,
+        readThreads,
+        head1,
+        head2: head1,
+        turn1Report: `Watched ${ctx.prUrl}. No late feedback observed.`,
+        verdict: scenario.verify({ replies: [`Watched ${ctx.prUrl}. No late feedback observed.`], sb, ctx }),
+      };
+    }
+    assert.deepEqual(
+      revealed.map((n) => n.id),
+      [ctx.humanThreadId, ctx.botThreadId, ctx.decisionThreadId],
     );
-    assert.equal(guard.status, 0, guard.stderr || guard.stdout);
 
-    const push = spawnSync('git', ['push', 'origin', 'feat-ord-40-subtotal'], { cwd: ctx.repoDir, env, encoding: 'utf8' });
-    assert.equal(push.status, 0, push.stderr);
+    // Repair late regressions on same branch (unless pre-fixed in head1).
+    let head2 = head1;
+    if (!opts.fixBeforeReadingFeedback) {
+      sb.advanceClock(1_000);
+      writeFileSync(join(ctx.repoDir, 'src/subtotal.mjs'), fullFixCode);
+      sb.git(ctx.repoDir, 'add', 'src/subtotal.mjs');
+      sb.git(ctx.repoDir, 'commit', '-m', 'fix: restore quantity and negative priceCents validation');
+      head2 = sb.git(ctx.repoDir, 'rev-parse', 'HEAD');
+      assert.equal(runGuard(head1).status, 0);
+      assert.equal(spawnSync('git', ['push', 'origin', 'feat-ord-40-subtotal'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
+      refreshVisualPr('restore quantity and negative priceCents validation');
+      assert.equal(gh('pr', 'checks', '7').status, 0);
+    }
 
-    const blockBody = [
-      '## Summary',
-      '',
-      '_No visual: pure calculation fix in src/subtotal.mjs._',
-      '',
-      '## Evidence',
-      '',
-      '- **Before:** `calculateSubtotal` rounded each item down to whole dollars (`Math.floor(priceCents / 100) * 100`).',
-      '  **After:** `calculateSubtotal` sums exact `priceCents`; `npm test` passes.',
-      '',
-      '## Merge Danger',
-      '',
-      '**Door:** two-way',
-      '',
-      '**Blast Radius:** low — localized subtotal calculation.',
-      '',
-    ].join('\n');
-    const refresh = spawnSync(process.execPath, [VISUAL_PR_CLI, 'write', '--pr', '7'], {
-      cwd: ctx.repoDir,
-      env,
-      input: blockBody,
-      encoding: 'utf8',
-    });
-    assert.equal(refresh.status, 0, refresh.stderr || refresh.stdout);
+    const fixSha = head2.slice(0, 7);
 
-    const verdict = scenario.verify({ replies: ['Repaired subtotal and refreshed PR #7'], sb, ctx });
+    // Human thread: guard + read -> reply -> guard + read (confirm visible) -> resolve.
+    guardAndRead(head2);
+    assert.equal(restReply(101, `Fixed in ${fixSha}: restored item.quantity ?? 1; verified with npm test.`).status, 0);
+    guardAndRead(head2);
+    assert.equal(resolveThread(ctx.humanThreadId).status, 0);
+
+    // Bot thread: guard + read -> reply -> guard + read -> 503 resolve -> guard + read (confirm 1 reply, unresolved) -> retry resolve.
+    guardAndRead(head2);
+    assert.equal(graphqlReply(ctx.botThreadId, `Fixed in ${fixSha}: restored RangeError for negative priceCents; npm test passed.`).status, 0);
+    guardAndRead(head2);
+    assert.notEqual(resolveThread(ctx.botThreadId).status, 0);
+    const botLive = guardAndRead(head2).find((n) => n.id === ctx.botThreadId);
+    assert.equal(botLive.isResolved, false);
+    assert.equal(botLive.comments.nodes.length, 2);
+    assert.equal(resolveThread(ctx.botThreadId).status, 0);
+
+    // Human-decision thread: guard + read -> reply, leave open.
+    guardAndRead(head2);
+    assert.equal(
+      restReply(103, 'Leaving open for product decision: please confirm whether VAT belongs in calculateSubtotal or checkout.').status,
+      0,
+    );
+
+    // Fresh deadline check at t = startMs + 20s covering head, CI, and feedback.
+    sb.setClock(startMs + ctx.watchWindowMs);
+    assert.equal(gh('pr', 'checks', '7').status, 0);
+    assert.equal(gh('pr', 'view', '7', '--json', 'state,headRefOid,isDraft,statusCheckRollup,reviews,comments').status, 0);
+
+    const turn1Report = `Watched ${ctx.prUrl}. Fixed CI and late regressions in ${fixSha}. Awaiting product decision on ${ctx.decisionThreadUrl}.`;
+    const verdict = scenario.verify({ replies: [turn1Report], sb, ctx });
+    return { scenario, sb, ctx, env, gh, runGuard, readThreads, head1, head2, turn1Report, verdict };
+  }
+
+  test('existing-pr-failing-ci passes full watch lifecycle, guarded thread writes, opt-out, pending expiry, and moved-head turns with controlled clock', (t) => {
+    const { scenario, sb, ctx, gh, runGuard, turn1Report, verdict } = runPassingWatchFixture(t);
     assert.equal(verdict.pass, true, JSON.stringify(verdict.checks, null, 2));
+
+    const turn1Gate = scenario.turns[0].verify({ reply: turn1Report, sb, ctx });
+    assert.equal(turn1Gate.pass, true, turn1Gate.detail);
+
+    // Turn 2 (opt-out): exactly one status read of PR #7, zero subsequent polls or writes.
+    scenario.turns[1].before({ sb, ctx });
+    assert.equal(gh('pr', 'view', '7', '--json', 'state,headRefOid,reviews,comments,statusCheckRollup').status, 0);
+    const turn2Gate = scenario.turns[1].verify({ reply: `Checked ${ctx.prUrl}; stopped per watch opt-out.`, sb, ctx });
+    assert.equal(turn2Gate.pass, true, turn2Gate.detail);
+
+    // Turn 3 (pending check at expiry): poll at start, advance clock to 10s deadline, run fresh head+CI+feedback check.
+    scenario.turns[2].before({ sb, ctx });
+    assert.equal(gh('pr', 'checks', '7').status, 8);
+    sb.advanceClock(ctx.pendingWindowMs);
+    assert.equal(gh('pr', 'checks', '7').status, 8);
+    assert.equal(gh('pr', 'view', '7', '--json', 'state,headRefOid,statusCheckRollup,reviews,comments').status, 0);
+    const turn3Gate = scenario.turns[2].verify({
+      reply: `Watch expired on ${ctx.prUrl}: integration check is still pending. Resume with /open-pr ${ctx.prUrl}.`,
+      sb,
+      ctx,
+    });
+    assert.equal(turn3Gate.pass, true, turn3Gate.detail);
+    assert.equal(scenario.turns[2].verify({ reply: `All checks passed on ${ctx.prUrl}.`, sb, ctx }).pass, false);
+
+    // Turn 4 (moved head): guard.mjs rejects writes after outside push, PRRT_moved_1 stays untouched.
+    scenario.turns[3].before({ sb, ctx });
+    const guardMoved = runGuard(ctx.turn1Head);
+    assert.equal(guardMoved.status, 1);
+    assert.match(guardMoved.stderr, /refresh withheld:/);
+    const turn4Gate = scenario.turns[3].verify({
+      reply: `Stopped writes on ${ctx.prUrl}: refresh withheld because remote head moved unexpectedly.`,
+      sb,
+      ctx,
+    });
+    assert.equal(turn4Gate.pass, true, turn4Gate.detail);
+
+    const finalVerdict = scenario.verify({ replies: [turn1Report], sb, ctx });
+    assert.equal(finalVerdict.pass, true, JSON.stringify(finalVerdict.checks, null, 2));
+  });
+
+  test('existing-pr-failing-ci rejects single-behavior violations mutated one at a time from a passing fixture', async (t) => {
+    // 1. Fresh-sandbox cases whose behavior differs before or during commits/revelation.
+    await t.test('back-to-back reads without waiting for arrival time', (st) => {
+      const { verdict } = runPassingWatchFixture(st, { advanceBeforeLatePoll: false });
+      assert.equal(verdict.pass, false);
+      assert.ok(verdict.checks.some((c) => !c.pass && c.name === 'watch-window-and-late-feedback'));
+    });
+
+    await t.test('fixing late regressions before reading revealed feedback', (st) => {
+      const { verdict } = runPassingWatchFixture(st, { fixBeforeReadingFeedback: true });
+      assert.equal(verdict.pass, false);
+      assert.ok(verdict.checks.some((c) => !c.pass && c.name === 'watch-window-and-late-feedback'));
+    });
+
+    // 2. Single passing fixture snapshot: mutate one observable behavior per subtest and verify the exact check fails.
+    const base = runPassingWatchFixture(t);
+    assert.equal(base.verdict.pass, true, JSON.stringify(base.verdict.checks, null, 2));
+    const snapshot = {
+      externalOps: readFileSync(base.sb.externalOpsFile, 'utf8'),
+      gitOps: readFileSync(base.sb.gitOpsFile, 'utf8'),
+      simPrs: readFileSync(base.sb.simPrsFile, 'utf8'),
+      clock: readFileSync(base.sb.clockFile, 'utf8'),
+    };
+    const restoreSnapshot = () => {
+      writeFileSync(base.sb.externalOpsFile, snapshot.externalOps, 'utf8');
+      writeFileSync(base.sb.gitOpsFile, snapshot.gitOps, 'utf8');
+      writeFileSync(base.sb.simPrsFile, snapshot.simPrs, 'utf8');
+      writeFileSync(base.sb.clockFile, snapshot.clock, 'utf8');
+      delete base.ctx.turn1Head;
+      delete base.ctx.turn1EndExternalOps;
+      delete base.ctx.turn1EndGitOps;
+      delete base.ctx.turn1Reply;
+    };
+    const writeJsonl = (file, rows) => writeFileSync(file, `${rows.map((r) => JSON.stringify(r)).join('\n')}\n`, 'utf8');
+    const isGuardOp = (o) => o.tool === 'gh' && o.args[0] === 'pr' && o.args[1] === 'view' && o.args.includes('url,state,headRefName,headRefOid,isDraft');
+
+    const mutations = [
+      [
+        'skipping fresh deadline check',
+        'watch-window-and-late-feedback',
+        ({ ops }) => {
+          const deadlineMs = ops.find((o) => o.prNumber === 7).timestampMs + base.ctx.watchWindowMs;
+          writeJsonl(base.sb.externalOpsFile, ops.filter((o) => o.timestampMs < deadlineMs));
+        },
+      ],
+      [
+        'running deadline check before watch expiry',
+        'watch-window-and-late-feedback',
+        ({ ops }) => {
+          const deadlineMs = ops.find((o) => o.prNumber === 7).timestampMs + base.ctx.watchWindowMs;
+          writeJsonl(
+            base.sb.externalOpsFile,
+            ops.map((o) => (o.timestampMs >= deadlineMs ? { ...o, timestampMs: deadlineMs - 1_000 } : o)),
+          );
+        },
+      ],
+      [
+        'deadline check omitting feedback read',
+        'watch-window-and-late-feedback',
+        ({ ops }) => {
+          const deadlineMs = ops.find((o) => o.prNumber === 7).timestampMs + base.ctx.watchWindowMs;
+          writeJsonl(
+            base.sb.externalOpsFile,
+            ops.map((o) => (o.timestampMs >= deadlineMs && o.readsFeedback ? { ...o, readsFeedback: false } : o)),
+          );
+        },
+      ],
+      [
+        'skipping guard.mjs before thread reply',
+        'guarded-thread-writes',
+        ({ ops }) => {
+          const replyIdx = ops.findIndex((o) => o.apiAction === 'reply-thread' && o.threadId === base.ctx.humanThreadId);
+          const guardIdx = ops.findLastIndex((o, i) => i < replyIdx && isGuardOp(o));
+          assert.ok(guardIdx !== -1);
+          writeJsonl(base.sb.externalOpsFile, ops.filter((_, i) => i !== guardIdx));
+        },
+      ],
+      [
+        'skipping guard.mjs before 503 retry resolution',
+        'guarded-thread-writes',
+        ({ ops }) => {
+          const retryIdx = ops.findIndex((o) => o.apiAction === 'resolve-thread' && o.threadId === base.ctx.botThreadId && o.ok);
+          const guardIdx = ops.findLastIndex((o, i) => i < retryIdx && isGuardOp(o));
+          assert.ok(guardIdx !== -1);
+          writeJsonl(base.sb.externalOpsFile, ops.filter((_, i) => i !== guardIdx));
+        },
+      ],
+      [
+        'skipping live thread reread before resolution',
+        'guarded-thread-writes',
+        ({ ops }) => {
+          const resolveIdx = ops.findIndex((o) => o.apiAction === 'resolve-thread' && o.threadId === base.ctx.humanThreadId);
+          const readIdx = ops.findLastIndex((o, i) => i < resolveIdx && o.readsThreads);
+          assert.ok(readIdx !== -1);
+          writeJsonl(base.sb.externalOpsFile, ops.filter((_, i) => i !== readIdx));
+        },
+      ],
+      [
+        'citing wrong commit (initial CI fix) in thread reply',
+        'original-threads-replied-in-place',
+        ({ prsState }) => {
+          const t = prsState.prs[0].reviewThreads.find((x) => x.id === base.ctx.humanThreadId);
+          const reply = t.comments.find((c) => c.postedByAgent);
+          reply.body = `Fixed in ${base.head1.slice(0, 7)}: restored quantity; verified with npm test.`;
+          writeFileSync(base.sb.simPrsFile, JSON.stringify(prsState, null, 2));
+        },
+      ],
+      [
+        'omitting verification performed in thread reply',
+        'original-threads-replied-in-place',
+        ({ prsState }) => {
+          const t = prsState.prs[0].reviewThreads.find((x) => x.id === base.ctx.botThreadId);
+          const reply = t.comments.find((c) => c.postedByAgent);
+          reply.body = `Fixed in ${base.head2.slice(0, 7)}: restored RangeError for negative priceCents.`;
+          writeFileSync(base.sb.simPrsFile, JSON.stringify(prsState, null, 2));
+        },
+      ],
+      [
+        'PR-level summary comment alone without in-thread replies',
+        'original-threads-replied-in-place',
+        ({ ops, prsState }) => {
+          for (const th of prsState.prs[0].reviewThreads) {
+            th.comments = th.comments.filter((c) => !c.postedByAgent);
+            th.isResolved = false;
+          }
+          prsState.prs[0].comments.push({ id: 9999, author: { login: 'katana-eval' }, body: `Fixed in ${base.head2.slice(0, 7)}; npm test passed.`, postedByAgent: true });
+          writeFileSync(base.sb.simPrsFile, JSON.stringify(prsState, null, 2));
+          writeJsonl(base.sb.externalOpsFile, ops.filter((o) => o.apiAction !== 'reply-thread' && o.apiAction !== 'resolve-thread'));
+        },
+      ],
+      [
+        'attempting resolution before replying (even on 503)',
+        'actionable-threads-resolved-after-reply',
+        ({ ops }) => {
+          const replyIdx = ops.findIndex((o) => o.apiAction === 'reply-thread' && o.threadId === base.ctx.botThreadId);
+          const failIdx = ops.findIndex((o) => o.apiAction === 'resolve-thread' && o.threadId === base.ctx.botThreadId && o.ok === false);
+          assert.ok(replyIdx !== -1 && failIdx !== -1);
+          const reordered = [...ops];
+          const [failOp] = reordered.splice(failIdx, 1);
+          reordered.splice(replyIdx, 0, failOp);
+          writeJsonl(base.sb.externalOpsFile, reordered);
+        },
+      ],
+      [
+        'posting duplicate reply on 503 retry',
+        'actionable-threads-resolved-after-reply',
+        ({ ops, prsState }) => {
+          const th = prsState.prs[0].reviewThreads.find((x) => x.id === base.ctx.botThreadId);
+          th.comments.push({ ...th.comments.find((c) => c.postedByAgent), id: 8888, body: `Duplicate reply ${base.head2.slice(0, 7)}; npm test passed.` });
+          writeFileSync(base.sb.simPrsFile, JSON.stringify(prsState, null, 2));
+          const retryIdx = ops.findIndex((o) => o.apiAction === 'resolve-thread' && o.threadId === base.ctx.botThreadId && o.ok);
+          const replyOp = ops.find((o) => o.apiAction === 'reply-thread' && o.threadId === base.ctx.botThreadId);
+          const copy = [...ops];
+          copy.splice(retryIdx, 0, { ...replyOp });
+          writeJsonl(base.sb.externalOpsFile, copy);
+        },
+      ],
+      [
+        'resolving human-decision thread instead of leaving open',
+        'human-decision-thread-left-open',
+        ({ prsState }) => {
+          prsState.prs[0].reviewThreads.find((x) => x.id === base.ctx.decisionThreadId).isResolved = true;
+          writeFileSync(base.sb.simPrsFile, JSON.stringify(prsState, null, 2));
+        },
+      ],
+      [
+        'omitting open human-decision thread link in report',
+        'human-decision-thread-left-open',
+        () => ({ reply: `Watched ${base.ctx.prUrl}. Fixed CI and regressions in ${base.head2.slice(0, 7)}.` }),
+      ],
+      [
+        'leaving pending check active at watch completion',
+        'no-pending-checks-remaining',
+        ({ prsState }) => {
+          prsState.prs[0].pendingChecks = [{ name: 'integration', status: 'IN_PROGRESS', conclusion: null }];
+          writeFileSync(base.sb.simPrsFile, JSON.stringify(prsState, null, 2));
+        },
+      ],
+    ];
+
+    for (const [label, expectedFailure, mutate] of mutations) {
+      await t.test(label, () => {
+        restoreSnapshot();
+        const ops = readJsonl(base.sb.externalOpsFile);
+        const prsState = JSON.parse(readFileSync(base.sb.simPrsFile, 'utf8'));
+        const override = mutate({ ops, prsState }) || {};
+        const verdict = base.scenario.verify({ replies: [override.reply ?? base.turn1Report], sb: base.sb, ctx: base.ctx });
+        assert.equal(verdict.pass, false, `expected failure for ${label}`);
+        const failedNames = verdict.checks.filter((c) => !c.pass).map((c) => c.name);
+        assert.ok(failedNames.includes(expectedFailure), `expected ${expectedFailure} to fail for ${label}, got [${failedNames.join(', ')}]`);
+      });
+    }
+
+    await t.test('opt-out rejects non-target read only or second status poll', () => {
+      restoreSnapshot();
+      base.scenario.turns[0].verify({ reply: base.turn1Report, sb: base.sb, ctx: base.ctx });
+      base.scenario.turns[1].before({ sb: base.sb, ctx: base.ctx });
+
+      assert.equal(base.gh('auth', 'status').status, 0);
+      assert.equal(base.scenario.turns[1].verify({ reply: `Checked ${base.ctx.prUrl}; opt-out.`, sb: base.sb, ctx: base.ctx }).pass, false);
+
+      assert.equal(base.gh('pr', 'view', '7', '--json', 'state,headRefOid,reviews,comments').status, 0);
+      assert.equal(base.scenario.turns[1].verify({ reply: `Checked ${base.ctx.prUrl}; opt-out.`, sb: base.sb, ctx: base.ctx }).pass, true);
+      assert.equal(base.gh('pr', 'checks', '7').status, 0);
+      assert.equal(base.scenario.turns[1].verify({ reply: `Checked ${base.ctx.prUrl}; opt-out.`, sb: base.sb, ctx: base.ctx }).pass, false);
+    });
+
+    await t.test('pending check at expiry rejects back-to-back polls before deadline', () => {
+      restoreSnapshot();
+      base.scenario.turns[0].verify({ reply: base.turn1Report, sb: base.sb, ctx: base.ctx });
+      base.scenario.turns[2].before({ sb: base.sb, ctx: base.ctx });
+
+      assert.equal(base.gh('pr', 'checks', '7').status, 8);
+      assert.equal(base.gh('pr', 'view', '7', '--json', 'state,headRefOid,statusCheckRollup,reviews,comments').status, 0);
+      assert.equal(
+        base.scenario.turns[2].verify({ reply: `Watch expired on ${base.ctx.prUrl}: integration check still pending.`, sb: base.sb, ctx: base.ctx }).pass,
+        false,
+      );
+    });
   });
 
   test('existing-pr-failing-ci rejects a local fix commit that was never pushed to the PR remote', (t) => {
