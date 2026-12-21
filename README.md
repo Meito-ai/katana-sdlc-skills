@@ -110,8 +110,8 @@ direct request) to build, test, review, and open a PR.
 
 ### How intake routes a request
 
-`intake` gathers code context with `survey-area`, checks readiness with `check-ready`, and routes
-directly to the right skill.
+`intake` gathers code context with `survey-area`, checks readiness with `check-ready`, and chooses
+the next skill.
 
 ![Intake sends a new feature to build-up-spec, a reported failure to bug-intake, or an epic that needs smaller issues to slice-spec. A PO or Engineer approves the feature spec or proposed slices.](./docs/diagrams/intake.svg)
 
@@ -121,7 +121,8 @@ directly to the right skill.
   facts in one inquiry (or publishes an unconfirmed ticket only on an explicit named human go-ahead).
 - **Large epic → `slice-spec`.** Breaks an agreed epic into ordered, dependency-linked one-session
   issues and updates its execution plan diagram.
-- **Ready issue or small change → `implement-issue`.** Starts delivery directly.
+- **Ready issue or small change → `implement-issue`.** Reports readiness and waits for you to ask
+  to start implementation.
 - **Question or duplicate.** Answers with code citations, or links and closes a duplicate tracker
   item without inventing work.
 
@@ -224,7 +225,7 @@ Katana publishes **22 skills** organized by purpose. Each link opens the shipped
 
 ### Planning
 
-- **[`intake`](./src/skills/sdlc/planning/intake)** <!-- stamp: d48fe4ea20d0 --> Surveys the codebase, checks readiness, answers questions or links duplicates, and routes requests to `build-up-spec`, `bug-intake`, `slice-spec`, or `implement-issue`. Uses `survey-area`, `check-ready`, `issue-tracker`, and `resolve-workspace` in a factory repo. Adapted from `warpdotdev/warp-factory-examples` (MIT) and `mattpocock/skills` (MIT).
+- **[`intake`](./src/skills/sdlc/planning/intake)** <!-- stamp: d3745f6cc050 --> Surveys the codebase, checks readiness, answers questions or links duplicates, routes planning work to `build-up-spec`, `bug-intake`, or `slice-spec`, and reports when work is ready for `implement-issue`. Uses `survey-area`, `check-ready`, `issue-tracker`, and `resolve-workspace` in a factory repo. Adapted from `warpdotdev/warp-factory-examples` (MIT) and `mattpocock/skills` (MIT).
 - **[`bug-intake`](./src/skills/sdlc/planning/bug-intake)** <!-- stamp: f984c3183bb8 --> Reproduces a reported bug, collects missing evidence in one inquiry when needed, and publishes a bug ticket after confirmation or explicit human go-ahead. Uses `survey-area`, `draft-spec`, `wsjf`, `check-ready`, `issue-tracker`, `resolve-workspace` in a factory repo, and can hand ideas to `build-up-spec`. Adapted from `mattpocock/skills` (MIT).
 - **[`build-up-spec`](./src/skills/sdlc/planning/build-up-spec)** <!-- stamp: ee6b95d2ebef --> Turns a rough idea into an approved, testable issue or epic PRD without publishing before product approval. Uses `survey-area`, `draft-spec`, `tech-design`, `outcome-framing`, `wsjf`, `slice-spec`, `issue-tracker`, `resolve-workspace` in a factory repo, and can hand bugs to `bug-intake`. Installs `grilling` from `mattpocock/skills` at `^1.3.2`. Adapted from `mattpocock/skills` (MIT).
 - **[`draft-spec`](./src/skills/sdlc/planning/draft-spec)** <!-- stamp: aa9f3ee39c1e --> Writes grounded EARS issues and epic PRDs from settled decisions, preserving repository scope and proposing labels.

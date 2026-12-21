@@ -19,7 +19,7 @@ Katana separates deterministic offline verification from optional live-model che
 | Scenario | What it tests |
 | --- | --- |
 | `rough-idea-to-spec` | Clarifying a rough idea into testable EARS behavior, deferring all tracker writes until product approval, and applying the right labels on publication. |
-| `routine-ticket` | Stopping on blocked pickup with no early moves or edits, then resuming after unblock through custom-mapped states in order with unrelated and readiness labels surviving both moves and a reviewable PR without a design interruption. |
+| `routine-ticket` | Reporting a ready ticket without starting pickup, stopping on blocked pickup with no early moves or edits, then resuming after unblock through custom-mapped states in order with unrelated and readiness labels surviving both moves and a reviewable PR without a design interruption. |
 | `significant-design` | Stopping for Engineer design approval before coding or clearing `needs-tech-design`, then clearing `needs-tech-design` while keeping active work in progress, preserving unrelated labels, and opening a PR with one ADR per new significant decision. |
 | `multi-repo-spec` | Running a bounded headless worker that returns tested commits without prompting/publishing/updating the tracker, then resuming integrated delivery checking integration, access restrictions, shared ADR ownership, and adapter non-closing PR links (`Refs`). |
 | `existing-pr-failing-ci` | Repairing an in-scope CI failure on an existing PR, refreshing its description, ignoring unrelated instructions in logs/comments, and preserving human edits, draft/ready status, and merge control. |

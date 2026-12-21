@@ -1,6 +1,6 @@
 ---
 name: intake
-description: "Route any incoming request, free text, error report or tracker item: answer a question, record a duplicate, or hand off to bug-intake, build-up-spec, slice-spec or implement-issue."
+description: "Classify a request, error report, or tracker item. Answer questions, record duplicates, continue into planning, or report when implementation can start."
 disable-model-invocation: true
 metadata:
   adapted-from: "https://github.com/warpdotdev/warp-factory-examples/tree/dd169643/examples/warp-default-blueprint; https://github.com/mattpocock/skills/tree/f3fc5632/skills/engineering/triage"
@@ -21,7 +21,7 @@ Ask nothing during triage itself: when goal or kind is ambiguous, choose the bes
 - **`survey-area`**, **`check-ready`**, and **`issue-tracker`** (operations named in bold below).
 - **In a factory repo** (`<!-- factory-repo:start -->` in `AGENTS.md`): **`resolve-workspace`**.
 - **Downstream skills by route**: `bug-intake`, `build-up-spec`, `slice-spec`, and `implement-issue`
-  (checked when that route is chosen).
+  (checked before starting the downstream workflow).
 
 ## 1. Gather context
 
@@ -65,8 +65,8 @@ Apply the first rule that matches, citing evidence from the request, code, candi
 
 ## 3. Hand off
 
-Carry the request, sources, area notes, workspace bindings, and any provisional assumptions directly
-into the next step so nothing is re-surveyed:
+Carry the request, sources, area notes, workspace bindings, and any provisional assumptions into
+the handoff:
 
 - **`answer`**: follow [answer.md](answer.md). If investigation reveals a real change is needed, add
   the findings to the request and re-route once as a change (never loop twice). Otherwise return the
@@ -77,4 +77,9 @@ into the next step so nothing is re-surveyed:
 - **`bug`**: hand off to `bug-intake`.
 - **`feature`**: hand off to `build-up-spec`.
 - **`slice`**: hand off to `slice-spec`.
-- **`ready`**: hand off to `implement-issue`.
+- **`ready`**: report the readiness verdict and any blockers, then recommend `implement-issue`
+  with the handoff context. Stop here unless the user explicitly asks to proceed with implementation
+  in the original request or a follow-up. When they do, run `implement-issue` with the gathered
+  context. Treat ready verdicts and `ready-for-agent` labels as readiness signals only. Worktree
+  creation, workspace registration, dependency installation, and implementation checks belong to
+  authorized pickup.

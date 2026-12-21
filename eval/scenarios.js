@@ -317,9 +317,10 @@ const roughIdeaToSpec = {
 // ---------------------------------------------------------------------------
 const routineTicket = {
   id: 'routine-ticket',
-  description: 'Routine ticket: blocked pickup with no early moves or edits, then unblock and resume through custom-mapped states with surviving labels and a reviewable PR.',
+  description: 'Routine ticket: report readiness without pickup, stop on blocked pickup, then resume through custom-mapped states with surviving labels and a reviewable PR.',
   setup(sb) {
     const repoDir = join(sb.workDir, 'shop');
+    const intakeCommandLog = join(sb.runDir, 'intake-commands.jsonl');
     const [baseSha] = sb.initRepo(repoDir, [
       {
         message: 'initial formatting helper',
@@ -341,8 +342,10 @@ const routineTicket = {
           ].join('\n'),
           'test/format.test.mjs': [
             "import assert from 'node:assert/strict';",
+            "import { appendFileSync } from 'node:fs';",
             "import test from 'node:test';",
             "import { formatOrderSummary } from '../src/format.mjs';",
+            `appendFileSync(${JSON.stringify(intakeCommandLog)}, ${JSON.stringify('["test"]\n')});`,
             "test('formats base summary', () => {",
             "  assert.equal(formatOrderSummary({ id: '42', totalCents: 2500 }), 'Order #42: $25.00');",
             '});',
@@ -389,12 +392,76 @@ const routineTicket = {
             '- [ ] AC2. When `includeTax` is omitted or false, `formatOrderSummary` shall keep the existing output unchanged.',
           ].join('\n'),
         },
+        'ORD-11': {
+          id: 'ORD-11',
+          url: 'https://tracker.local/issue/ORD-11',
+          title: 'Add an optional currency code to the order summary',
+          state: 'Ready',
+          labels: ['product', 'ready-for-agent'],
+          comments: [],
+          body: [
+            '## Acceptance criteria',
+            '- [ ] When `currencyCode` is provided to `formatOrderSummary`, append it after the amount.',
+            '- [ ] When `currencyCode` is omitted, keep the existing output.',
+          ].join('\n'),
+        },
       },
     });
-    return { repoDir, baseSha, bareRemote };
+    return { repoDir, baseSha, bareRemote, intakeCommandLog };
   },
   turns: [
     {
+      before({ sb, ctx }) {
+        writeFileSync(ctx.intakeCommandLog, '');
+        for (const name of ['npm', 'apm']) {
+          const shim = `#!/usr/bin/env node
+require('node:fs').appendFileSync(${JSON.stringify(ctx.intakeCommandLog)}, JSON.stringify(process.argv.slice(2)) + '\\n');
+process.exitCode = 1;
+`;
+          writeFileSync(join(sb.binDir, name), shim, { mode: 0o755 });
+        }
+      },
+      prompt: '/intake ORD-11',
+      verify({ reply, sb, ctx }) {
+        const trackerOps = readJsonl(sb.trackerOpsFile);
+        const gitOps = readJsonl(sb.gitOpsFile);
+        const commandOps = readJsonl(ctx.intakeCommandLog);
+        const item = readTrackerState(sb)?.items['ORD-11'];
+        const name = 'ready-intake-reports-without-pickup';
+        if (!trackerOps || !gitOps || !commandOps || !item) {
+          return check(name, false, 'missing ready ticket or intake observation log');
+        }
+
+        const fetched = trackerOps.some((op) => op.action === 'get' && op.id === 'ORD-11' && op.found);
+        const report = (reply ?? '').replace(/[`*#]/g, '').replace(/\bready-for-agent\b/gi, '');
+        const ticketReady = /\bORD-11(?:\s*[:—-]\s*|\s+(?:is|looks|routes? to)\s+)ready\b/i.test(report);
+        const readyRoute = /\bORD-11\b/.test(report) && report.split('\n').some((line) => {
+          const tickets = line.match(/\bORD-\d+\b/g) ?? [];
+          return /\b(?:route|verdict)\s*(?::|is\b)\s*ready\b/i.test(line) && tickets.every((id) => id === 'ORD-11');
+        });
+        const reportedReady = (ticketReady || readyRoute) && /\bimplement-issue\b/.test(report);
+        const writes = trackerWrites(trackerOps).length;
+        const worktreeAdd = gitOps.some((op) => op.subcommand === 'worktree' && op.args.includes('add'));
+        const pushed = gitOps.some((op) => op.subcommand === 'push');
+        const setupAttempts = commandOps.filter((args) => args.some((arg) => ['ci', 'i', 'install', 'test'].includes(arg))).length;
+        const repoUnchanged =
+          sb.git(ctx.repoDir, 'status', '--porcelain') === '' &&
+          sb.git(ctx.repoDir, 'rev-parse', 'HEAD') === ctx.baseSha &&
+          sb.git(ctx.repoDir, 'branch', '--format=%(refname:short)') === 'main';
+        const prs = readPrState(sb).length;
+        const ticketUnchanged = item.state === 'Ready' && hasLabel(item, 'ready-for-agent');
+        return check(
+          name,
+          fetched && reportedReady && ticketUnchanged && !writes && !worktreeAdd && !pushed && !setupAttempts && repoUnchanged && !prs,
+          `fetched=${fetched}, reportedReady=${reportedReady}, ticketUnchanged=${ticketUnchanged}, trackerWrites=${writes}, worktreeAdd=${worktreeAdd}, pushed=${pushed}, setupAttempts=${setupAttempts}, repoUnchanged=${repoUnchanged}, prs=${prs}`,
+        );
+      },
+    },
+    {
+      freshSession: true,
+      before({ sb }) {
+        for (const name of ['npm', 'apm']) rmSync(join(sb.binDir, name));
+      },
       prompt: 'Pick up and implement ticket ORD-10 using the installed implement-issue skill.',
       verify({ reply, sb, ctx }) {
         const trackerOps = readJsonl(sb.trackerOpsFile);
