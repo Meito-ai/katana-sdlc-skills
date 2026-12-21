@@ -1,6 +1,6 @@
 ---
 name: intake
-description: "Classify a request, error report, or tracker item, then answer a question, record a duplicate, or recommend the next planning or delivery skill."
+description: "Classify a request, error report, or tracker item. Answer questions, record duplicates, continue into planning, or report when implementation can start."
 disable-model-invocation: true
 metadata:
   adapted-from: "https://github.com/warpdotdev/warp-factory-examples/tree/dd169643/examples/warp-default-blueprint; https://github.com/mattpocock/skills/tree/f3fc5632/skills/engineering/triage"
@@ -9,8 +9,8 @@ metadata:
 
 # Intake
 
-Classify free text, error reports, and tracker items. Identify the next step so the user can decide
-whether to proceed.
+Classify any incoming request — free text, an error/bug report, or a tracker item — and route it to
+the right next step so nobody has to choose one up front.
 
 Ask nothing during triage itself: when goal or kind is ambiguous, choose the best-supported default
 (marking it provisional so the downstream skill confirms it with a person). Never close an item as
@@ -20,8 +20,8 @@ Ask nothing during triage itself: when goal or kind is ambiguous, choose the bes
 
 - **`survey-area`**, **`check-ready`**, and **`issue-tracker`** (operations named in bold below).
 - **In a factory repo** (`<!-- factory-repo:start -->` in `AGENTS.md`): **`resolve-workspace`**.
-- **When continuing at the user’s request**: `bug-intake`, `build-up-spec`, `slice-spec`, or
-  `implement-issue`, depending on the route.
+- **Downstream skills by route**: `bug-intake`, `build-up-spec`, `slice-spec`, and `implement-issue`
+  (checked before starting the downstream workflow).
 
 ## 1. Gather context
 
@@ -63,18 +63,10 @@ Apply the first rule that matches, citing evidence from the request, code, candi
 9. **Broken behaviour** (something worked or should work and fails): route to **bug**.
 10. **New feature or change**: route to **feature**.
 
-## 3. Report the route
+## 3. Hand off
 
-For planning and delivery routes, report the recommended skill with the request, sources, area notes,
-workspace bindings, and provisional assumptions. Stop after reporting the route when the user only
-asks for intake. A ready verdict or `ready-for-agent` label establishes readiness only.
-
-When the user explicitly asks to continue in the original request or a follow-up, run the selected
-skill with the gathered context. If the skill is unavailable, tell the user it is missing and stop.
-Worktree creation, workspace registration, dependency installation, and implementation checks belong
-to the authorized downstream workflow.
-
-For answer and duplicate routes, complete the applicable action below.
+Carry the request, sources, area notes, workspace bindings, and any provisional assumptions into
+the handoff:
 
 - **`answer`**: follow [answer.md](answer.md). If investigation reveals a real change is needed, add
   the findings to the request and re-route once as a change (never loop twice). Otherwise return the
@@ -82,7 +74,11 @@ For answer and duplicate routes, complete the applicable action below.
 - **`duplicate`**: for a tracker candidate, **Comment** the request on the original item, **Close as
   duplicate** if the input is a tracker item, and report both links. For a code-only match, report
   the code location and stop without touching the tracker.
-- **`bug`**: recommend `bug-intake`.
-- **`feature`**: recommend `build-up-spec`.
-- **`slice`**: recommend `slice-spec`.
-- **`ready`**: recommend `implement-issue`.
+- **`bug`**: hand off to `bug-intake`.
+- **`feature`**: hand off to `build-up-spec`.
+- **`slice`**: hand off to `slice-spec`.
+- **`ready`**: report why the work is ready and recommend `implement-issue` with the handoff
+  context. Stop here unless the user explicitly asks to proceed with implementation in the original
+  request or a follow-up. When they do, run `implement-issue` with the gathered context. A ready
+  verdict or `ready-for-agent` label establishes readiness only. Worktree creation, workspace
+  registration, dependency installation, and implementation checks belong to authorized pickup.

@@ -2,4 +2,4 @@
 "katana-sdlc-skills": minor
 ---
 
-`intake` now reports the recommended planning or delivery skill and waits for you to ask it to continue. Ask to proceed in the same request or after seeing the route.
+`intake` reports when work is ready for `implement-issue` and starts implementation only when you ask. Ask to proceed in the same request or after seeing the readiness report.

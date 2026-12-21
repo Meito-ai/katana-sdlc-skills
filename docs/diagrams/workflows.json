@@ -41,7 +41,7 @@
   },
   "intake": {
     "title": "How intake routes work that needs planning or delivery",
-    "summary": "Intake gathers code context, checks readiness, and recommends build-up-spec, bug-intake, slice-spec, or implement-issue. The downstream workflow starts on request.",
+    "summary": "Intake gathers code context, checks readiness, and routes directly to build-up-spec, bug-intake, slice-spec, or implement-issue. Routine design follows existing patterns; only significant decisions require Engineer approval.",
     "height": 676,
     "panels": [
       {
@@ -50,7 +50,7 @@
         "steps": [
           [15, 47, 184, "skill", "survey-area", "Gather context"],
           [237, 47, 184, "skill", "check-ready", "Ready to build?"],
-          [459, 47, 184, "check", "Route", "Report next skill"]
+          [459, 47, 184, "check", "Route", "Pick one path"]
         ],
         "arrows": ["M205 84 H230", "M427 84 H452"]
       },
@@ -86,8 +86,7 @@
         "notes": [[16, 150, "From the epic level choice or check-ready’s slice-first gate"]]
       }
     ],
-    "arrows": ["M552 126 V149 H19 V250 H41", "M19 250 V437 H41", "M19 437 V594 H41"],
-    "notes": [[560, 155, "On request"]]
+    "arrows": ["M552 126 V149 H19 V250 H41", "M19 250 V437 H41", "M19 437 V594 H41"]
   },
   "implementation": {
     "title": "From issue or request to reviewed PR",
