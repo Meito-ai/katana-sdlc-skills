@@ -27,13 +27,16 @@ verification maps, ADRs, tests, or runbooks.
 ## Katana skills
 
 Installed with apm from `Meito-ai/katana-sdlc-skills`; `/setup-katana-skills` adds or removes them
-and rewrites this block. Default language is English when `### Language` is absent; if
-`### Language` is present but empty, malformed, or unavailable, explicitly warn the user about the
-invalid language configuration before falling back to English. Preserve existing specifications'
-language on refinement. When resuming interrupted publication, reuse the originally approved titles
-and wording to reconcile existing tickets without duplication even if the language preference
-changed or was removed (pause for confirmation if they cannot be recovered; material edits require
-renewed approval).
+and rewrites this block.
+
+- **Language default and fallback:** Default is English when `### Language` is absent. Whenever a
+  `### Language` heading exists below, verify it names one valid, available language; if it is
+  empty, malformed, or unavailable, open your reply with an explicit warning about the invalid
+  language configuration before continuing in English.
+- **Preservation:** Preserve existing specifications' language on refinement. When resuming
+  interrupted publication, reuse the originally approved titles and wording to reconcile existing
+  tickets without duplication even if the language preference changed or was removed (pause for
+  confirmation if they cannot be recovered; material edits require renewed approval).
 
 ### Language
 
