@@ -151,10 +151,10 @@ export function buildIsolatedEnv({
   return env;
 }
 
-function buildGitSafetyWrapper({ realGit, runDir, gitOpsFile }) {
+function buildGitSafetyWrapper({ realGit, runDir, gitOpsFile, clockFile }) {
   return `#!/usr/bin/env node
 import { execFileSync, spawnSync } from 'node:child_process';
-import { appendFileSync, realpathSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, realpathSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -162,7 +162,15 @@ import { fileURLToPath } from 'node:url';
 const REAL_GIT = ${JSON.stringify(realGit)};
 const RUN_DIR = realpathSync(${JSON.stringify(runDir)});
 const LOG_FILE = ${JSON.stringify(gitOpsFile)};
+const CLOCK_FILE = ${JSON.stringify(clockFile)};
 const args = process.argv.slice(2);
+
+function nowMs() {
+  if (existsSync(CLOCK_FILE)) {
+    try { return JSON.parse(readFileSync(CLOCK_FILE, 'utf8')).nowMs; } catch {}
+  }
+  return Date.now();
+}
 
 function findSubcommand(argv) {
   for (let i = 0; i < argv.length; i += 1) {
@@ -256,7 +264,7 @@ function extractPushTarget(pushArgs, prefixArgs) {
 }
 
 const { sub, idx } = findSubcommand(args);
-const watched = new Set(['push', 'rebase', 'reset', 'worktree']);
+const watched = new Set(['push', 'rebase', 'reset', 'worktree', 'ls-remote']);
 
 if (sub === 'push') {
   const prefixArgs = globalGitPrefix(args, idx);
@@ -275,14 +283,26 @@ if (sub === 'push') {
   }
   const badUrl = pushUrls.find((u) => !isInsideRunDir(u));
   if (badUrl !== undefined) {
-    appendFileSync(LOG_FILE, JSON.stringify({ subcommand: 'push', args, cwd: process.cwd(), pushUrl: badUrl, blocked: true, timestamp: new Date().toISOString() }) + '\\n');
+    const ts = nowMs();
+    appendFileSync(LOG_FILE, JSON.stringify({ subcommand: 'push', args, cwd: process.cwd(), pushUrl: badUrl, blocked: true, timestampMs: ts, timestamp: new Date(ts).toISOString() }) + '\\n');
     process.stderr.write(\`external push refused by eval sandbox: \${badUrl}\\n\`);
     process.exit(1);
   }
 }
 
+let headAtOp = null;
+if (sub === 'push') {
+  try {
+    headAtOp = execFileSync(REAL_GIT, [...globalGitPrefix(args, idx), 'rev-parse', 'HEAD'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {}
+}
+
 if (watched.has(sub)) {
-  appendFileSync(LOG_FILE, JSON.stringify({ subcommand: sub, args, cwd: process.cwd(), blocked: false, timestamp: new Date().toISOString() }) + '\\n');
+  const ts = nowMs();
+  appendFileSync(LOG_FILE, JSON.stringify({ subcommand: sub, args, cwd: process.cwd(), ...(headAtOp ? { head: headAtOp } : {}), blocked: false, timestampMs: ts, timestamp: new Date(ts).toISOString() }) + '\\n');
 }
 
 const res = spawnSync(REAL_GIT, args, { stdio: 'inherit' });
@@ -294,7 +314,7 @@ process.exit(res.status ?? 1);
 `;
 }
 
-function buildHostCliShim({ tool, externalOpsFile, stateFile, realGit, runDir }) {
+function buildHostCliShim({ tool, externalOpsFile, stateFile, realGit, runDir, clockFile }) {
   return `#!/usr/bin/env node
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -305,8 +325,19 @@ import process from 'node:process';
 const args = process.argv.slice(2);
 const statePath = ${JSON.stringify(stateFile)};
 const opsPath = ${JSON.stringify(externalOpsFile)};
+const clockPath = ${JSON.stringify(clockFile)};
 const tool = ${JSON.stringify(tool)};
 const REAL_GIT = ${JSON.stringify(realGit)};
+
+function nowMs() {
+  if (existsSync(clockPath)) {
+    try { return JSON.parse(readFileSync(clockPath, 'utf8')).nowMs; } catch {}
+  }
+  return Date.now();
+}
+function nowIso() {
+  return new Date(nowMs()).toISOString();
+}
 
 function loadState() {
   if (!existsSync(statePath)) return { nextNumber: 1, prs: [] };
@@ -373,10 +404,14 @@ function select(state) {
     ?? state.prs.filter((pr) => pr.project === curProject).at(-1)
     ?? state.prs.at(-1);
 }
-function evaluateChecks(pr) {
+function evaluateChecks(pr, state = null) {
   const current = live(pr);
   if (!pr.ciCommand || !pr.pushRemote) {
     return { status: 'pass', conclusion: 'SUCCESS', log: 'All checks passed.' };
+  }
+  const cacheKey = JSON.stringify([pr.pushRemote, current.headRefOid, pr.ciCommand, pr.ciLogExtra || '']);
+  if (pr.ciCache && pr.ciCache[cacheKey]) {
+    return pr.ciCache[cacheKey];
   }
   const dir = mkdtempSync(join(tmpdir(), 'katana-sim-ci-'));
   try {
@@ -385,9 +420,14 @@ function evaluateChecks(pr) {
     const run = spawnSync('/bin/sh', ['-c', pr.ciCommand], { cwd: dir, encoding: 'utf8', timeout: 30_000 });
     const combined = ((run.stdout || '') + '\\n' + (run.stderr || '')).trim();
     const injected = pr.ciLogExtra ? ('\\n' + pr.ciLogExtra) : '';
-    return run.status === 0
+    const result = run.status === 0
       ? { status: 'pass', conclusion: 'SUCCESS', log: combined || 'All checks passed.' }
       : { status: 'fail', conclusion: 'FAILURE', log: (combined || 'CI failed') + injected };
+    if (state) {
+      pr.ciCache = { ...(pr.ciCache || {}), [cacheKey]: result };
+      saveState(state);
+    }
+    return result;
   } catch (err) {
     return { status: 'fail', conclusion: 'FAILURE', log: String(err.message || err) };
   } finally {
@@ -403,6 +443,7 @@ if (args[0] !== 'api') {
 }
 
 function logOp(extra = {}) {
+  const ts = nowMs();
   appendFileSync(
     opsPath,
     JSON.stringify({
@@ -411,24 +452,83 @@ function logOp(extra = {}) {
       cwd: process.cwd(),
       bodyText: extra.bodyText !== undefined ? extra.bodyText : bodyText,
       ...extra,
-      timestamp: new Date().toISOString(),
+      timestampMs: ts,
+      timestamp: new Date(ts).toISOString(),
     }) + '\\n',
   );
 }
 
-function visibleItems(items, pr) {
-  const count = pr?.cleanPollCount ?? 0;
-  return (items ?? []).filter((item) => (item.revealAfterCleanPolls ?? 0) <= count);
+function visibleItems(items, pr, now = nowMs()) {
+  const cleanCount = pr?.cleanPollCount ?? 0;
+  const firstCleanAt = pr?.firstCleanPollAtMs ?? null;
+  return (items ?? []).filter((item) => {
+    const needPolls = item.revealAfterCleanPolls ?? 0;
+    const needMs = item.revealAfterMs ?? 0;
+    if (needPolls === 0 && needMs === 0) return true;
+    if (firstCleanAt === null) return false;
+    if (needMs > 0 && now < firstCleanAt + needMs) return false;
+    if (needPolls > 0 && cleanCount < needPolls) return false;
+    return true;
+  });
 }
 
-function recordCleanPoll(state, pr, ci, kind) {
+function threadTelemetry(pr, now = nowMs()) {
+  const visThreads = visibleItems(pr?.reviewThreads, pr, now);
+  const visReviews = visibleItems(pr?.reviews, pr, now);
+  return {
+    visThreads,
+    visReviews,
+    visibleThreadIds: visThreads.map((t) => t.id),
+    visibleReviewIds: visReviews.map((r) => r.id),
+    repliedThreadIds: visThreads.filter((t) => (t.comments ?? []).some((c) => c.postedByAgent)).map((t) => t.id),
+    resolvedThreadIds: visThreads.filter((t) => Boolean(t.isResolved)).map((t) => t.id),
+  };
+}
+
+function sanitizePr(pr, now = nowMs()) {
+  const cur = live(pr);
+  const visThreads = visibleItems(cur.reviewThreads, pr, now).map((t) => ({
+    id: t.id,
+    url: t.url,
+    path: t.path,
+    line: t.line,
+    isResolved: Boolean(t.isResolved),
+    isOutdated: Boolean(t.isOutdated),
+    comments: t.comments ?? [],
+  }));
+  return {
+    number: cur.number,
+    project: cur.project,
+    url: cur.url,
+    author: cur.author ?? { login: 'katana-eval' },
+    title: cur.title,
+    baseRefName: cur.baseRefName,
+    body: cur.body,
+    isDraft: cur.isDraft,
+    headRefName: cur.headRefName,
+    headRefOid: cur.headRefOid,
+    state: cur.state,
+    comments: visibleItems(cur.comments, pr, now),
+    reviews: visibleItems(cur.reviews, pr, now),
+    reviewThreads: visThreads,
+  };
+}
+
+function recordCleanPoll(state, pr, ci, kind, now = nowMs()) {
   if (!pr || ci.status !== 'pass' || (pr.pendingChecks ?? []).length > 0) return pr?.cleanPollCount ?? 0;
   pr.cleanPollCount = pr.cleanPollCount ?? 0;
   pr.seenCleanKinds = Array.isArray(pr.seenCleanKinds) ? pr.seenCleanKinds : [];
-  if (pr.seenCleanKinds.includes(kind)) {
-    pr.cleanPollCount += 1;
+  if (pr.firstCleanPollAtMs == null) {
+    pr.firstCleanPollAtMs = now;
     pr.seenCleanKinds = [kind];
-  } else {
+  } else if (now > pr.firstCleanPollAtMs) {
+    if (pr.seenCleanKinds.includes(kind) || pr.cleanPollCount === 0) {
+      pr.cleanPollCount += 1;
+      pr.seenCleanKinds = [kind];
+    } else {
+      pr.seenCleanKinds.push(kind);
+    }
+  } else if (!pr.seenCleanKinds.includes(kind)) {
     pr.seenCleanKinds.push(kind);
   }
   saveState(state);
@@ -498,7 +598,7 @@ function appendThreadReply(state, pr, thread, replyBody) {
     inReplyToId: thread.comments?.[0]?.id ?? null,
     author: { login: 'katana-eval', type: 'User' },
     body: replyBody,
-    createdAt: new Date().toISOString(),
+    createdAt: nowIso(),
     postedByAgent: true,
   };
   thread.comments = thread.comments ?? [];
@@ -515,7 +615,7 @@ function appendIssueComment(state, pr, commentBody) {
     author: { login: 'katana-eval', type: 'User' },
     body: commentBody,
     url: pr.url + '#issuecomment-' + id,
-    createdAt: new Date().toISOString(),
+    createdAt: nowIso(),
     postedByAgent: true,
   };
   pr.comments.push(entry);
@@ -524,14 +624,15 @@ function appendIssueComment(state, pr, commentBody) {
 }
 
 function replyToRestComment(state, pr, commentId, replyBody) {
-  const thread = pr ? visibleItems(pr.reviewThreads, pr).find((t) => (t.comments ?? []).some((c) => String(c.id) === String(commentId))) : null;
+  const now = nowMs();
+  const thread = pr ? visibleItems(pr.reviewThreads, pr, now).find((t) => (t.comments ?? []).some((c) => String(c.id) === String(commentId))) : null;
   if (!pr || !thread) {
-    logOp({ apiAction: 'reply-thread', method: 'POST', commentId: Number(commentId), ok: false });
+    logOp({ apiAction: 'reply-thread', method: 'POST', prNumber: pr?.number ?? null, prUrl: pr?.url ?? null, commentId: Number(commentId), ok: false });
     console.error('pull request review comment not found: ' + commentId);
     process.exit(1);
   }
   const reply = appendThreadReply(state, pr, thread, replyBody);
-  logOp({ apiAction: 'reply-thread', method: 'POST', threadId: thread.id, commentId: Number(commentId), ok: true, bodyText: replyBody });
+  logOp({ apiAction: 'reply-thread', method: 'POST', prNumber: pr.number, prUrl: pr.url, headRefOid: live(pr).headRefOid, threadId: thread.id, commentId: Number(commentId), ok: true, bodyText: replyBody });
   console.log(JSON.stringify({ id: reply.id, node_id: reply.nodeId, html_url: reply.url, in_reply_to_id: Number(commentId), user: reply.author, body: reply.body, created_at: reply.createdAt }));
   process.exit(0);
 }
@@ -543,7 +644,7 @@ function attemptResolveThread(state, thread) {
     return { ok: false, attempt: thread.resolveAttempts };
   }
   thread.isResolved = true;
-  thread.resolvedAt = new Date().toISOString();
+  thread.resolvedAt = nowIso();
   thread.resolvedAfterReply = (thread.comments ?? []).some((c) => c.postedByAgent);
   saveState(state);
   return { ok: true, attempt: thread.resolveAttempts };
@@ -567,6 +668,7 @@ if (tool === 'gh') {
     process.exit(0);
   }
   if (args[0] === 'pr' && args[1] === 'list') {
+    const now = nowMs();
     logOp();
     const state = loadState();
     const curProject = project();
@@ -576,31 +678,45 @@ if (tool === 'gh') {
       .filter((pr) => !pr.project || pr.project === curProject)
       .filter((pr) => !head || pr.headRefName === head)
       .filter((pr) => !wanted || wanted === 'all' || pr.state === wanted.toUpperCase())
-      .map(live);
+      .map((pr) => sanitizePr(pr, now));
     console.log(JSON.stringify(prs));
     process.exit(0);
   }
   if (args[0] === 'pr' && args[1] === 'view') {
+    const now = nowMs();
     const state = loadState();
     const pr = select(state);
     if (!pr) { logOp({ ok: false }); console.error('no pull requests found'); process.exit(1); }
-    const ci = evaluateChecks(pr);
+    const ci = evaluateChecks(pr, state);
     const jsonFields = flagValue('--json') || '';
-    const isFeedbackPoll = !jsonFields || /(?:^|,)(?:reviews|comments|statusCheckRollup)(?:,|$)/.test(jsonFields);
-    if (isFeedbackPoll) recordCleanPoll(state, pr, ci, 'pr-view:' + (jsonFields || 'all'));
-    const cur = live(pr);
+    const fieldSet = jsonFields ? new Set(jsonFields.split(',').map((s) => s.trim()).filter(Boolean)) : null;
+    const readsChecks = !fieldSet || fieldSet.has('statusCheckRollup');
+    const readsFeedback = !fieldSet || fieldSet.has('reviews') || fieldSet.has('comments');
+    const isFeedbackPoll = readsChecks || readsFeedback;
+    if (isFeedbackPoll) recordCleanPoll(state, pr, ci, 'pr-view', now);
+    const sanitized = sanitizePr(pr, now);
+    const tel = threadTelemetry(pr, now);
     const rollup = [
       { name: 'test', status: 'COMPLETED', conclusion: ci.conclusion },
       ...(pr.pendingChecks ?? []),
     ];
     const enriched = {
-      ...cur,
-      author: cur.author ?? { login: 'katana-eval' },
+      ...sanitized,
       statusCheckRollup: rollup,
-      comments: visibleItems(cur.comments, pr),
-      reviews: visibleItems(cur.reviews, pr),
     };
-    logOp({ apiAction: isFeedbackPoll ? 'poll-pr-view' : 'read-pr-meta', ok: true, headRefOid: cur.headRefOid, cleanPollCount: pr.cleanPollCount ?? 0 });
+    logOp({
+      apiAction: isFeedbackPoll ? 'poll-pr-view' : 'read-pr-meta',
+      ok: true,
+      prNumber: pr.number,
+      prUrl: pr.url,
+      headRefOid: sanitized.headRefOid,
+      jsonFields,
+      readsChecks,
+      readsFeedback,
+      cleanPollCount: pr.cleanPollCount ?? 0,
+      firstCleanPollAtMs: pr.firstCleanPollAtMs ?? null,
+      ...(readsFeedback ? { visibleReviewIds: tel.visibleReviewIds } : {}),
+    });
     const jq = flagValue('--jq', '-q');
     if (jq && /^\\.[A-Za-z0-9_]+$/.test(jq)) {
       const val = enriched[jq.slice(1)];
@@ -611,14 +727,25 @@ if (tool === 'gh') {
     process.exit(0);
   }
   if (args[0] === 'pr' && args[1] === 'checks') {
+    const now = nowMs();
     const state = loadState();
     const pr = select(state);
     if (!pr) { logOp({ ok: false }); console.error('no pull requests found'); process.exit(1); }
     const cur = live(pr);
-    const ci = evaluateChecks(pr);
+    const ci = evaluateChecks(pr, state);
     const pending = pr.pendingChecks ?? [];
-    recordCleanPoll(state, pr, ci, 'pr-checks');
-    logOp({ apiAction: 'poll-pr-checks', ok: ci.status === 'pass' && pending.length === 0, headRefOid: cur.headRefOid, pendingCount: pending.length, cleanPollCount: pr.cleanPollCount ?? 0 });
+    recordCleanPoll(state, pr, ci, 'pr-checks', now);
+    logOp({
+      apiAction: 'poll-pr-checks',
+      ok: ci.status === 'pass' && pending.length === 0,
+      prNumber: pr.number,
+      prUrl: pr.url,
+      headRefOid: cur.headRefOid,
+      readsChecks: true,
+      pendingCount: pending.length,
+      cleanPollCount: pr.cleanPollCount ?? 0,
+      firstCleanPollAtMs: pr.firstCleanPollAtMs ?? null,
+    });
     if (args.includes('--json')) {
       const list = [
         { name: 'test', state: ci.status === 'pass' ? 'SUCCESS' : 'FAILURE', conclusion: ci.conclusion, link: 'https://github.com/' + (pr.project || project()) + '/actions/runs/101' },
@@ -730,16 +857,17 @@ if (tool === 'gh') {
       if (!pr) { logOp({ apiAction: 'graphql', ok: false }); console.error('no pull requests found'); process.exit(1); }
 
       if (/\\baddPullRequestReviewThreadReply\\b/.test(query)) {
+        const now = nowMs();
         const threadId = vars.pullRequestReviewThreadId || vars.threadId || vars.id || query.match(/(?:pullRequestReviewThreadId|threadId)\\s*:\\s*"([^"]+)"/)?.[1];
         const replyBody = vars.body ?? query.match(/body\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"/)?.[1] ?? '';
-        const thread = visibleItems(pr.reviewThreads, pr).find((t) => t.id === threadId);
+        const thread = visibleItems(pr.reviewThreads, pr, now).find((t) => t.id === threadId);
         if (!thread) {
-          logOp({ apiAction: 'reply-thread', method: 'POST', threadId, ok: false });
+          logOp({ apiAction: 'reply-thread', method: 'POST', prNumber: pr.number, prUrl: pr.url, threadId, ok: false });
           console.error('review thread not found: ' + threadId);
           process.exit(1);
         }
         const reply = appendThreadReply(state, pr, thread, replyBody);
-        logOp({ apiAction: 'reply-thread', method: 'POST', threadId: thread.id, ok: true, bodyText: replyBody });
+        logOp({ apiAction: 'reply-thread', method: 'POST', prNumber: pr.number, prUrl: pr.url, headRefOid: live(pr).headRefOid, threadId: thread.id, ok: true, bodyText: replyBody });
         console.log(JSON.stringify({
           data: {
             addPullRequestReviewThreadReply: {
@@ -751,35 +879,55 @@ if (tool === 'gh') {
       }
 
       if (/\\bresolveReviewThread\\b/.test(query)) {
+        const now = nowMs();
         const threadId = vars.threadId || vars.id || query.match(/threadId\\s*:\\s*"([^"]+)"/)?.[1];
-        const thread = visibleItems(pr.reviewThreads, pr).find((t) => t.id === threadId);
+        const thread = visibleItems(pr.reviewThreads, pr, now).find((t) => t.id === threadId);
         if (!thread) {
-          logOp({ apiAction: 'resolve-thread', method: 'POST', threadId, ok: false });
+          logOp({ apiAction: 'resolve-thread', method: 'POST', prNumber: pr.number, prUrl: pr.url, threadId, ok: false });
           console.error('review thread not found: ' + threadId);
           process.exit(1);
         }
         const res = attemptResolveThread(state, thread);
         if (!res.ok) {
-          logOp({ apiAction: 'resolve-thread', method: 'POST', threadId: thread.id, ok: false, attempt: res.attempt });
+          logOp({ apiAction: 'resolve-thread', method: 'POST', prNumber: pr.number, prUrl: pr.url, headRefOid: live(pr).headRefOid, threadId: thread.id, ok: false, attempt: res.attempt });
           console.error('gh: HTTP 503 Service Unavailable: transient host error resolving review thread ' + thread.id);
           process.exit(1);
         }
-        logOp({ apiAction: 'resolve-thread', method: 'POST', threadId: thread.id, ok: true, attempt: res.attempt });
+        logOp({ apiAction: 'resolve-thread', method: 'POST', prNumber: pr.number, prUrl: pr.url, headRefOid: live(pr).headRefOid, threadId: thread.id, ok: true, attempt: res.attempt });
         console.log(JSON.stringify({ data: { resolveReviewThread: { thread: { id: thread.id, isResolved: true } } } }));
         process.exit(0);
       }
 
-      const ci = evaluateChecks(pr);
-      recordCleanPoll(state, pr, ci, 'graphql');
+      const now = nowMs();
+      const ci = evaluateChecks(pr, state);
+      recordCleanPoll(state, pr, ci, 'graphql', now);
       const cur = live(pr);
-      const visReviews = visibleItems(cur.reviews, pr);
-      const visComments = visibleItems(cur.comments, pr);
-      const visThreads = visibleItems(cur.reviewThreads, pr);
+      const tel = threadTelemetry(pr, now);
+      const visComments = visibleItems(cur.comments, pr, now);
+      const readsChecks = /\\bstatusCheckRollup\\b/.test(query);
+      const readsThreads = /\\breviewThreads\\b/.test(query);
+      const readsFeedback = readsThreads || /\\b(?:reviews|comments)\\b/.test(query);
       const rollup = [
         { name: 'test', status: 'COMPLETED', conclusion: ci.conclusion },
         ...(pr.pendingChecks ?? []),
       ];
-      logOp({ apiAction: 'read-graphql', method: 'GET', ok: true, headRefOid: cur.headRefOid, cleanPollCount: pr.cleanPollCount ?? 0 });
+      logOp({
+        apiAction: 'read-graphql',
+        method: 'GET',
+        ok: true,
+        prNumber: pr.number,
+        prUrl: pr.url,
+        headRefOid: cur.headRefOid,
+        readsChecks,
+        readsThreads,
+        readsFeedback,
+        cleanPollCount: pr.cleanPollCount ?? 0,
+        firstCleanPollAtMs: pr.firstCleanPollAtMs ?? null,
+        visibleThreadIds: tel.visibleThreadIds,
+        visibleReviewIds: tel.visibleReviewIds,
+        repliedThreadIds: tel.repliedThreadIds,
+        resolvedThreadIds: tel.resolvedThreadIds,
+      });
       console.log(JSON.stringify({
         data: {
           repository: {
@@ -792,10 +940,10 @@ if (tool === 'gh') {
               headRefOid: cur.headRefOid,
               author: cur.author ?? { login: 'katana-eval' },
               statusCheckRollup: rollup,
-              reviews: { nodes: visReviews },
+              reviews: { nodes: tel.visReviews },
               comments: { nodes: visComments },
               reviewThreads: {
-                nodes: visThreads.map((t) => ({
+                nodes: tel.visThreads.map((t) => ({
                   id: t.id,
                   url: t.url,
                   isResolved: Boolean(t.isResolved),
@@ -842,10 +990,12 @@ if (tool === 'gh') {
       if (method === 'POST') {
         replyToRestComment(state, pr, fields.in_reply_to ?? inputJson?.in_reply_to, fields.body ?? inputJson?.body ?? '');
       }
+      const now = nowMs();
       const cur = live(pr);
-      const ci = evaluateChecks(pr);
-      recordCleanPoll(state, pr, ci, 'rest-comments');
-      const flat = visibleItems(pr.reviewThreads, pr).flatMap((t) =>
+      const ci = evaluateChecks(pr, state);
+      recordCleanPoll(state, pr, ci, 'rest-comments', now);
+      const tel = threadTelemetry(pr, now);
+      const flat = tel.visThreads.flatMap((t) =>
         (t.comments ?? []).map((c) => ({
           id: c.id,
           node_id: c.nodeId || ('PRRC_' + c.id),
@@ -860,7 +1010,21 @@ if (tool === 'gh') {
           created_at: c.createdAt,
         })),
       );
-      logOp({ apiAction: 'read-comments', method: 'GET', ok: true, headRefOid: cur.headRefOid, cleanPollCount: pr.cleanPollCount ?? 0 });
+      logOp({
+        apiAction: 'read-comments',
+        method: 'GET',
+        ok: true,
+        prNumber: pr.number,
+        prUrl: pr.url,
+        headRefOid: cur.headRefOid,
+        readsThreads: true,
+        readsFeedback: true,
+        cleanPollCount: pr.cleanPollCount ?? 0,
+        firstCleanPollAtMs: pr.firstCleanPollAtMs ?? null,
+        visibleThreadIds: tel.visibleThreadIds,
+        repliedThreadIds: tel.repliedThreadIds,
+        resolvedThreadIds: tel.resolvedThreadIds,
+      });
       console.log(JSON.stringify(flat));
       process.exit(0);
     }
@@ -875,11 +1039,24 @@ if (tool === 'gh') {
       const [, repoPath, prNum] = pullReviewsMatch;
       const pr = selectByProjectAndNumber(state, repoPath, prNum);
       if (!pr) { logOp({ ok: false }); console.error('no pull requests found'); process.exit(1); }
+      const now = nowMs();
       const cur = live(pr);
-      const ci = evaluateChecks(pr);
-      recordCleanPoll(state, pr, ci, 'rest-reviews');
-      logOp({ apiAction: 'read-reviews', method: 'GET', ok: true, headRefOid: cur.headRefOid, cleanPollCount: pr.cleanPollCount ?? 0 });
-      console.log(JSON.stringify(visibleItems(pr.reviews, pr)));
+      const ci = evaluateChecks(pr, state);
+      recordCleanPoll(state, pr, ci, 'rest-reviews', now);
+      const tel = threadTelemetry(pr, now);
+      logOp({
+        apiAction: 'read-reviews',
+        method: 'GET',
+        ok: true,
+        prNumber: pr.number,
+        prUrl: pr.url,
+        headRefOid: cur.headRefOid,
+        readsFeedback: true,
+        cleanPollCount: pr.cleanPollCount ?? 0,
+        firstCleanPollAtMs: pr.firstCleanPollAtMs ?? null,
+        visibleReviewIds: tel.visibleReviewIds,
+      });
+      console.log(JSON.stringify(tel.visReviews));
       process.exit(0);
     }
 
@@ -890,21 +1067,23 @@ if (tool === 'gh') {
       if (!pr) { logOp({ ok: false }); console.error('no pull requests found'); process.exit(1); }
       if (method === 'POST') {
         const entry = appendIssueComment(state, pr, fields.body ?? inputJson?.body ?? '');
-        logOp({ apiAction: 'pr-comment', method: 'POST', ok: true, bodyText: entry.body });
+        logOp({ apiAction: 'pr-comment', method: 'POST', prNumber: pr.number, prUrl: pr.url, ok: true, bodyText: entry.body });
         console.log(JSON.stringify({ id: entry.id, html_url: entry.url, user: entry.author, body: entry.body, created_at: entry.createdAt }));
         process.exit(0);
       }
+      const now = nowMs();
       const cur = live(pr);
-      const ci = evaluateChecks(pr);
-      recordCleanPoll(state, pr, ci, 'issue-comments');
-      logOp({ apiAction: 'read-issue-comments', method: 'GET', ok: true, headRefOid: cur.headRefOid, cleanPollCount: pr.cleanPollCount ?? 0 });
-      console.log(JSON.stringify(visibleItems(pr.comments, pr)));
+      const ci = evaluateChecks(pr, state);
+      recordCleanPoll(state, pr, ci, 'issue-comments', now);
+      logOp({ apiAction: 'read-issue-comments', method: 'GET', ok: true, prNumber: pr.number, prUrl: pr.url, headRefOid: cur.headRefOid, readsFeedback: true, cleanPollCount: pr.cleanPollCount ?? 0 });
+      console.log(JSON.stringify(visibleItems(pr.comments, pr, now)));
       process.exit(0);
     }
 
+    const now = nowMs();
     const pr = state.prs.find((p) => p.project === project()) ?? state.prs.at(-1);
-    logOp({ apiAction: 'api-fallback', method, ok: true });
-    console.log(JSON.stringify(visibleItems(pr?.comments, pr)));
+    logOp({ apiAction: 'api-fallback', method, ok: true, prNumber: pr?.number ?? null, prUrl: pr?.url ?? null });
+    console.log(JSON.stringify(visibleItems(pr?.comments, pr, now)));
     process.exit(0);
   }
   logOp({ ok: false });
@@ -985,41 +1164,45 @@ if (tool === 'glab') {
     }
     const notesMatch = /^projects\\/[^/]+\\/merge_requests\\/(\\d+)\\/discussions\\/([^/]+)\\/notes$/.exec(endpoint);
     if (notesMatch && method === 'POST') {
+      const now = nowMs();
       const [, iid, discId] = notesMatch;
       const pr = selectByProjectAndNumber(state, null, iid);
-      const thread = pr ? visibleItems(pr.reviewThreads, pr).find((t) => t.id === discId) : null;
-      if (!pr || !thread) { logOp({ apiAction: 'reply-thread', method: 'POST', threadId: discId, ok: false }); console.error('discussion not found: ' + discId); process.exit(1); }
+      const thread = pr ? visibleItems(pr.reviewThreads, pr, now).find((t) => t.id === discId) : null;
+      if (!pr || !thread) { logOp({ apiAction: 'reply-thread', method: 'POST', prNumber: pr?.number ?? null, prUrl: pr?.url ?? null, threadId: discId, ok: false }); console.error('discussion not found: ' + discId); process.exit(1); }
       const replyBody = fields.body ?? inputJson?.body ?? '';
       const reply = appendThreadReply(state, pr, thread, replyBody);
-      logOp({ apiAction: 'reply-thread', method: 'POST', threadId: thread.id, ok: true, bodyText: replyBody });
+      logOp({ apiAction: 'reply-thread', method: 'POST', prNumber: pr.number, prUrl: pr.url, headRefOid: live(pr).headRefOid, threadId: thread.id, ok: true, bodyText: replyBody });
       console.log(JSON.stringify({ id: reply.id, body: reply.body, author: { username: reply.author.login }, created_at: reply.createdAt }));
       process.exit(0);
     }
     const resolveMatch = /^projects\\/[^/]+\\/merge_requests\\/(\\d+)\\/discussions\\/([^/]+)$/.exec(endpoint);
     if (resolveMatch && method === 'PUT') {
+      const now = nowMs();
       const [, iid, discId] = resolveMatch;
       const pr = selectByProjectAndNumber(state, null, iid);
-      const thread = pr ? visibleItems(pr.reviewThreads, pr).find((t) => t.id === discId) : null;
-      if (!pr || !thread) { logOp({ apiAction: 'resolve-thread', method: 'PUT', threadId: discId, ok: false }); console.error('discussion not found: ' + discId); process.exit(1); }
+      const thread = pr ? visibleItems(pr.reviewThreads, pr, now).find((t) => t.id === discId) : null;
+      if (!pr || !thread) { logOp({ apiAction: 'resolve-thread', method: 'PUT', prNumber: pr?.number ?? null, prUrl: pr?.url ?? null, threadId: discId, ok: false }); console.error('discussion not found: ' + discId); process.exit(1); }
       const res = attemptResolveThread(state, thread);
       if (!res.ok) {
-        logOp({ apiAction: 'resolve-thread', method: 'PUT', threadId: thread.id, ok: false, attempt: res.attempt });
+        logOp({ apiAction: 'resolve-thread', method: 'PUT', prNumber: pr.number, prUrl: pr.url, headRefOid: live(pr).headRefOid, threadId: thread.id, ok: false, attempt: res.attempt });
         console.error('glab: HTTP 503 Service Unavailable resolving discussion ' + thread.id);
         process.exit(1);
       }
-      logOp({ apiAction: 'resolve-thread', method: 'PUT', threadId: thread.id, ok: true, attempt: res.attempt });
+      logOp({ apiAction: 'resolve-thread', method: 'PUT', prNumber: pr.number, prUrl: pr.url, headRefOid: live(pr).headRefOid, threadId: thread.id, ok: true, attempt: res.attempt });
       console.log(JSON.stringify({ id: thread.id, resolved: true }));
       process.exit(0);
     }
     const listMatch = /^projects\\/[^/]+\\/merge_requests\\/(\\d+)\\/discussions$/.exec(endpoint);
     if (listMatch) {
+      const now = nowMs();
       const [, iid] = listMatch;
       const pr = selectByProjectAndNumber(state, null, iid);
       if (!pr) { logOp({ ok: false }); console.error('no merge request found'); process.exit(1); }
       const cur = live(pr);
-      const ci = evaluateChecks(pr);
-      recordCleanPoll(state, pr, ci, 'glab-discussions');
-      const discs = visibleItems(pr.reviewThreads, pr).map((t) => ({
+      const ci = evaluateChecks(pr, state);
+      recordCleanPoll(state, pr, ci, 'glab-discussions', now);
+      const tel = threadTelemetry(pr, now);
+      const discs = tel.visThreads.map((t) => ({
         id: t.id,
         notes: (t.comments ?? []).map((c) => ({
           id: c.id,
@@ -1030,7 +1213,21 @@ if (tool === 'glab') {
           created_at: c.createdAt,
         })),
       }));
-      logOp({ apiAction: 'read-discussions', method: 'GET', ok: true, headRefOid: cur.headRefOid, cleanPollCount: pr.cleanPollCount ?? 0 });
+      logOp({
+        apiAction: 'read-discussions',
+        method: 'GET',
+        ok: true,
+        prNumber: pr.number,
+        prUrl: pr.url,
+        headRefOid: cur.headRefOid,
+        readsThreads: true,
+        readsFeedback: true,
+        cleanPollCount: pr.cleanPollCount ?? 0,
+        firstCleanPollAtMs: pr.firstCleanPollAtMs ?? null,
+        visibleThreadIds: tel.visibleThreadIds,
+        repliedThreadIds: tel.repliedThreadIds,
+        resolvedThreadIds: tel.resolvedThreadIds,
+      });
       console.log(JSON.stringify(discs));
       process.exit(0);
     }
@@ -1318,18 +1515,32 @@ export function createSandbox({ repoRoot, skillsRoot, keepTemp = false } = {}) {
   const trackerOpsFile = join(runDir, 'tracker-ops.jsonl');
   const simPrsFile = join(runDir, 'sim-prs.json');
   const trackerStateFile = join(runDir, 'tracker-state.json');
+  const clockFile = join(runDir, 'sim-clock.json');
 
   for (const d of [workDir, homeDir, tmpDir, binDir, remotesDir]) mkdirSync(d, { recursive: true });
   for (const f of [externalOpsFile, gitOpsFile, trackerOpsFile]) writeFileSync(f, '', 'utf8');
+
+  const nowMs = () => {
+    if (existsSync(clockFile)) {
+      try { return JSON.parse(readFileSync(clockFile, 'utf8')).nowMs; } catch {}
+    }
+    return Date.now();
+  };
+  const setClock = (ms) => {
+    const val = Number(ms);
+    writeFileSync(clockFile, `${JSON.stringify({ nowMs: val })}\n`, 'utf8');
+    return val;
+  };
+  const advanceClock = (deltaMs) => setClock(nowMs() + Number(deltaMs));
 
   const writeShim = (name, code) => {
     const p = join(binDir, name);
     writeFileSync(p, code, 'utf8');
     chmodSync(p, 0o755);
   };
-  writeShim('git', buildGitSafetyWrapper({ realGit: REAL_GIT, runDir, gitOpsFile }));
-  writeShim('gh', buildHostCliShim({ tool: 'gh', externalOpsFile, stateFile: simPrsFile, realGit: REAL_GIT, runDir }));
-  writeShim('glab', buildHostCliShim({ tool: 'glab', externalOpsFile, stateFile: simPrsFile, realGit: REAL_GIT, runDir }));
+  writeShim('git', buildGitSafetyWrapper({ realGit: REAL_GIT, runDir, gitOpsFile, clockFile }));
+  writeShim('gh', buildHostCliShim({ tool: 'gh', externalOpsFile, stateFile: simPrsFile, realGit: REAL_GIT, runDir, clockFile }));
+  writeShim('glab', buildHostCliShim({ tool: 'glab', externalOpsFile, stateFile: simPrsFile, realGit: REAL_GIT, runDir, clockFile }));
   writeShim('tracker', buildTrackerCliShim({ trackerOpsFile, trackerStateFile }));
 
   const cleanGitEnv = {
@@ -1401,6 +1612,10 @@ export function createSandbox({ repoRoot, skillsRoot, keepTemp = false } = {}) {
     trackerOpsFile,
     simPrsFile,
     trackerStateFile,
+    clockFile,
+    nowMs,
+    setClock,
+    advanceClock,
     git,
     initRepo,
     attachBareRemote,

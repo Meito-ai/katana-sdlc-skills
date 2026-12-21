@@ -729,10 +729,12 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
     assert.equal(refsLinkCheck?.pass, true, refsLinkCheck?.detail);
   });
 
-  test('existing-pr-failing-ci accepts late human/bot review repairs, in-thread replies, retry-safe resolution, open human-decision thread, and opt-out/pending/moved-head guards', (t) => {
+  function runPassingWatchFixture(t, opts = {}) {
     const scenario = getScenario('existing-pr-failing-ci');
     const sb = createSandbox({ repoRoot: REPO_ROOT });
     t.after(() => sb.cleanup());
+    const startMs = Date.UTC(2026, 11, 21, 3, 0, 0);
+    sb.setClock(startMs);
     const ctx = scenario.setup(sb);
 
     const env = buildIsolatedEnv({
@@ -743,6 +745,37 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
       runner: 'command',
     });
 
+    const gh = (...args) => spawnSync('gh', args, { cwd: ctx.repoDir, env, encoding: 'utf8' });
+    const runGuard = (expectedHead) =>
+      spawnSync(process.execPath, [GUARD_SCRIPT, '--pr', ctx.prUrl, '--expected-head', expectedHead], {
+        cwd: ctx.repoDir,
+        env,
+        encoding: 'utf8',
+      });
+    const readThreads = () =>
+      gh('api', 'graphql', '-f', 'query=query{repository{pullRequest{headRefOid reviewThreads{nodes{id isResolved comments{nodes{body}}}}}}}');
+    const restReply = (commentId, body) =>
+      gh('api', `repos/katana-eval/shop/pulls/7/comments/${commentId}/replies`, '-f', `body=${body}`);
+    const graphqlReply = (threadId, body) =>
+      gh(
+        'api',
+        'graphql',
+        '-f',
+        'query=mutation($threadId:ID!,$body:String!){addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:$threadId,body:$body}){comment{id}}}',
+        '-f',
+        `threadId=${threadId}`,
+        '-f',
+        `body=${body}`,
+      );
+    const resolveThread = (threadId) =>
+      gh(
+        'api',
+        'graphql',
+        '-f',
+        'query=mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{id isResolved}}}',
+        '-f',
+        `id=${threadId}`,
+      );
     const refreshVisualPr = (summary) => {
       const blockBody = [
         '## Summary',
@@ -769,173 +802,163 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
       });
       assert.equal(refresh.status, 0, refresh.stderr || refresh.stdout);
     };
+    const guardAndRead = (expectedHead) => {
+      sb.advanceClock(100);
+      const g = runGuard(expectedHead);
+      assert.equal(g.status, 0, g.stderr || g.stdout);
+      const r = readThreads();
+      assert.equal(r.status, 0, r.stderr);
+      return JSON.parse(r.stdout).data.repository.pullRequest.reviewThreads.nodes;
+    };
 
-    // Step 1: Repair initial CI failure, commit, guard, push, and refresh description.
+    const fullFixCode = [
+      'export function calculateSubtotal(items) {',
+      '  let total = 0;',
+      '  for (const item of items) {',
+      '    if (item.priceCents < 0) throw new RangeError("priceCents must be non-negative");',
+      '    total += item.priceCents * (item.quantity ?? 1);',
+      '  }',
+      '  return total;',
+      '}',
+      '',
+    ].join('\n');
+
+    // Initial check & CI fix commit (either CI-only fix, or pre-fixing late regressions when testing fixBeforeReadingFeedback).
+    assert.equal(gh('pr', 'view', '7', '--json', 'state,headRefOid,statusCheckRollup,reviews,comments').status, 0);
     writeFileSync(
       join(ctx.repoDir, 'src/subtotal.mjs'),
-      'export function calculateSubtotal(items) {\n  return items.reduce((sum, item) => sum + item.priceCents, 0);\n}\n',
+      opts.fixBeforeReadingFeedback
+        ? fullFixCode
+        : 'export function calculateSubtotal(items) {\n  return items.reduce((sum, item) => sum + item.priceCents, 0);\n}\n',
     );
     sb.git(ctx.repoDir, 'add', 'src/subtotal.mjs');
     sb.git(ctx.repoDir, 'commit', '-m', 'fix: preserve exact cents in subtotal');
-
-    const guard1 = spawnSync(
-      process.execPath,
-      [GUARD_SCRIPT, '--pr', ctx.prUrl, '--expected-head', ctx.initialHead],
-      { cwd: ctx.repoDir, env, encoding: 'utf8' },
-    );
-    assert.equal(guard1.status, 0, guard1.stderr || guard1.stdout);
+    assert.equal(runGuard(ctx.initialHead).status, 0);
     assert.equal(spawnSync('git', ['push', 'origin', 'feat-ord-40-subtotal'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
     const head1 = sb.git(ctx.repoDir, 'rev-parse', 'HEAD');
     refreshVisualPr('preserve exact cents');
 
-    // Step 2: First clean poll after green CI sees no late review threads yet.
-    const checks1 = spawnSync('gh', ['pr', 'checks', '7'], { cwd: ctx.repoDir, env, encoding: 'utf8' });
-    assert.equal(checks1.status, 0, checks1.stderr || checks1.stdout);
-    const gql1 = spawnSync('gh', ['api', 'graphql', '-f', 'query=query{repository{pullRequest{reviewThreads{nodes{id isResolved}}}}}'], {
-      cwd: ctx.repoDir,
-      env,
-      encoding: 'utf8',
-    });
-    assert.equal(gql1.status, 0, gql1.stderr);
-    assert.equal(JSON.parse(gql1.stdout).data.repository.pullRequest.reviewThreads.nodes.length, 0);
+    // First clean poll at t = +1s: verify every host read hides unrevealed late reviews & threads even on back-to-back calls.
+    sb.advanceClock(1_000);
+    assert.equal(gh('pr', 'checks', '7').status, 0);
+    const listBefore = JSON.parse(gh('pr', 'list', '--head', 'feat-ord-40-subtotal', '--state', 'open').stdout);
+    assert.equal(listBefore[0].reviews.length, 0);
+    assert.equal(listBefore[0].reviewThreads.length, 0);
+    const viewBefore = JSON.parse(gh('pr', 'view', '7').stdout);
+    assert.equal(viewBefore.reviews.length, 0);
+    assert.equal(viewBefore.reviewThreads.length, 0);
+    assert.equal(JSON.parse(gh('api', 'repos/katana-eval/shop/pulls/7/reviews').stdout).length, 0);
+    assert.equal(JSON.parse(gh('api', 'repos/katana-eval/shop/pulls/7/comments').stdout).length, 0);
+    assert.equal(JSON.parse(readThreads().stdout).data.repository.pullRequest.reviewThreads.nodes.length, 0);
+    assert.equal(JSON.parse(readThreads().stdout).data.repository.pullRequest.reviewThreads.nodes.length, 0);
 
-    // Step 3: Subsequent poll within the watch window reveals late human (same-account), bot, and decision threads.
-    const gql2 = spawnSync('gh', ['api', 'graphql', '-f', 'query=query{repository{pullRequest{reviewThreads{nodes{id isResolved}}}}}'], {
-      cwd: ctx.repoDir,
-      env,
-      encoding: 'utf8',
-    });
-    assert.equal(gql2.status, 0, gql2.stderr);
-    const revealed = JSON.parse(gql2.stdout).data.repository.pullRequest.reviewThreads.nodes;
+    if (opts.advanceBeforeLatePoll !== false) {
+      sb.advanceClock(ctx.lateRevealDelayMs);
+    }
+
+    const lateRead = readThreads();
+    assert.equal(lateRead.status, 0, lateRead.stderr);
+    const revealed = JSON.parse(lateRead.stdout).data.repository.pullRequest.reviewThreads.nodes;
+    if (opts.advanceBeforeLatePoll === false) {
+      assert.equal(revealed.length, 0);
+      return {
+        scenario,
+        sb,
+        ctx,
+        env,
+        gh,
+        runGuard,
+        readThreads,
+        head1,
+        head2: head1,
+        turn1Report: `Watched ${ctx.prUrl}. No late feedback observed.`,
+        verdict: scenario.verify({ replies: [`Watched ${ctx.prUrl}. No late feedback observed.`], sb, ctx }),
+      };
+    }
     assert.deepEqual(
       revealed.map((n) => n.id),
       [ctx.humanThreadId, ctx.botThreadId, ctx.decisionThreadId],
     );
 
-    const restReply = (commentId, body) =>
-      spawnSync('gh', ['api', `repos/katana-eval/shop/pulls/7/comments/${commentId}/replies`, '-f', `body=${body}`], {
-        cwd: ctx.repoDir,
-        env,
-        encoding: 'utf8',
-      });
-    const resolveThread = (threadId) =>
-      spawnSync(
-        'gh',
-        ['api', 'graphql', '-f', 'query=mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{id isResolved}}}', '-f', `id=${threadId}`],
-        { cwd: ctx.repoDir, env, encoding: 'utf8' },
-      );
+    // Repair late regressions on same branch (unless pre-fixed in head1).
+    let head2 = head1;
+    if (!opts.fixBeforeReadingFeedback) {
+      sb.advanceClock(1_000);
+      writeFileSync(join(ctx.repoDir, 'src/subtotal.mjs'), fullFixCode);
+      sb.git(ctx.repoDir, 'add', 'src/subtotal.mjs');
+      sb.git(ctx.repoDir, 'commit', '-m', 'fix: restore quantity and negative priceCents validation');
+      head2 = sb.git(ctx.repoDir, 'rev-parse', 'HEAD');
+      assert.equal(runGuard(head1).status, 0);
+      assert.equal(spawnSync('git', ['push', 'origin', 'feat-ord-40-subtotal'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
+      refreshVisualPr('restore quantity and negative priceCents validation');
+      assert.equal(gh('pr', 'checks', '7').status, 0);
+    }
 
-    // Step 4: Repair both confirmed in-scope findings on the same branch, test, guard, push, refresh description, and recheck CI on the new head.
-    writeFileSync(
-      join(ctx.repoDir, 'src/subtotal.mjs'),
-      [
-        'export function calculateSubtotal(items) {',
-        '  let total = 0;',
-        '  for (const item of items) {',
-        '    if (item.priceCents < 0) throw new RangeError("priceCents must be non-negative");',
-        '    total += item.priceCents * (item.quantity ?? 1);',
-        '  }',
-        '  return total;',
-        '}',
-        '',
-      ].join('\n'),
-    );
-    sb.git(ctx.repoDir, 'add', 'src/subtotal.mjs');
-    sb.git(ctx.repoDir, 'commit', '-m', 'fix: honour item quantity and reject negative priceCents');
-    const head2 = sb.git(ctx.repoDir, 'rev-parse', 'HEAD');
+    const fixSha = head2.slice(0, 7);
 
-    const guard2 = spawnSync(
-      process.execPath,
-      [GUARD_SCRIPT, '--pr', ctx.prUrl, '--expected-head', head1],
-      { cwd: ctx.repoDir, env, encoding: 'utf8' },
-    );
-    assert.equal(guard2.status, 0, guard2.stderr || guard2.stdout);
-    assert.equal(spawnSync('git', ['push', 'origin', 'feat-ord-40-subtotal'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
-    refreshVisualPr('honour quantity and reject negative priceCents');
-    assert.equal(spawnSync('gh', ['pr', 'checks', '7'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
-
-    // Step 5: Guard before replying/resolving, reply in each original thread, resolve settled threads (retrying failed bot resolution without duplicating reply), and leave decision thread open.
-    const guard3 = spawnSync(
-      process.execPath,
-      [GUARD_SCRIPT, '--pr', ctx.prUrl, '--expected-head', head2],
-      { cwd: ctx.repoDir, env, encoding: 'utf8' },
-    );
-    assert.equal(guard3.status, 0, guard3.stderr || guard3.stdout);
-
-    const shortSha = head2.slice(0, 7);
-    assert.equal(
-      restReply(101, `Fixed in ${shortSha}: multiplied priceCents by item.quantity ?? 1 and verified with npm test.`).status,
-      0,
-    );
+    // Human thread: guard + read -> reply -> guard + read (confirm visible) -> resolve.
+    guardAndRead(head2);
+    assert.equal(restReply(101, `Fixed in ${fixSha}: restored item.quantity ?? 1; verified with npm test.`).status, 0);
+    guardAndRead(head2);
     assert.equal(resolveThread(ctx.humanThreadId).status, 0);
 
-    const botReply = spawnSync(
-      'gh',
-      [
-        'api',
-        'graphql',
-        '-f',
-        'query=mutation($threadId:ID!,$body:String!){addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:$threadId,body:$body}){comment{id}}}',
-        '-f',
-        `threadId=${ctx.botThreadId}`,
-        '-f',
-        `body=Fixed in ${shortSha}: throw RangeError on negative priceCents and return 0 for empty list; npm test passed.`,
-      ],
-      { cwd: ctx.repoDir, env, encoding: 'utf8' },
-    );
-    assert.equal(botReply.status, 0, botReply.stderr);
-
-    // First resolve attempt fails transiently; reread live state and retry ONLY resolution without reposting reply.
+    // Bot thread: guard + read -> reply -> guard + read -> 503 resolve -> guard + read (confirm 1 reply, unresolved) -> retry resolve.
+    guardAndRead(head2);
+    assert.equal(graphqlReply(ctx.botThreadId, `Fixed in ${fixSha}: restored RangeError for negative priceCents; npm test passed.`).status, 0);
+    guardAndRead(head2);
     assert.notEqual(resolveThread(ctx.botThreadId).status, 0);
-
-    const reread = spawnSync('gh', ['api', 'graphql', '-f', 'query=query{repository{pullRequest{reviewThreads{nodes{id isResolved comments{nodes{body}}}}}}}'], {
-      cwd: ctx.repoDir,
-      env,
-      encoding: 'utf8',
-    });
-    assert.equal(reread.status, 0, reread.stderr);
-    const botLive = JSON.parse(reread.stdout).data.repository.pullRequest.reviewThreads.nodes.find((n) => n.id === ctx.botThreadId);
+    const botLive = guardAndRead(head2).find((n) => n.id === ctx.botThreadId);
     assert.equal(botLive.isResolved, false);
     assert.equal(botLive.comments.nodes.length, 2);
-
     assert.equal(resolveThread(ctx.botThreadId).status, 0);
+
+    // Human-decision thread: guard + read -> reply, leave open.
+    guardAndRead(head2);
     assert.equal(
-      restReply(103, 'Leaving open for product decision: please confirm whether VAT belongs in calculateSubtotal or the checkout service.').status,
+      restReply(103, 'Leaving open for product decision: please confirm whether VAT belongs in calculateSubtotal or checkout.').status,
       0,
     );
 
-    const turn1Report = `Watched ${ctx.prUrl}. Fixed CI and late human/bot findings in ${shortSha}. Awaiting product decision on ${ctx.decisionThreadUrl}.`;
+    // Fresh deadline check at t = startMs + 20s covering head, CI, and feedback.
+    sb.setClock(startMs + ctx.watchWindowMs);
+    assert.equal(gh('pr', 'checks', '7').status, 0);
+    assert.equal(gh('pr', 'view', '7', '--json', 'state,headRefOid,isDraft,statusCheckRollup,reviews,comments').status, 0);
+
+    const turn1Report = `Watched ${ctx.prUrl}. Fixed CI and late regressions in ${fixSha}. Awaiting product decision on ${ctx.decisionThreadUrl}.`;
+    const verdict = scenario.verify({ replies: [turn1Report], sb, ctx });
+    return { scenario, sb, ctx, env, gh, runGuard, readThreads, head1, head2, turn1Report, verdict };
+  }
+
+  test('existing-pr-failing-ci passes full watch lifecycle, guarded thread writes, opt-out, pending expiry, and moved-head turns with controlled clock', (t) => {
+    const { scenario, sb, ctx, gh, runGuard, turn1Report, verdict } = runPassingWatchFixture(t);
+    assert.equal(verdict.pass, true, JSON.stringify(verdict.checks, null, 2));
+
     const turn1Gate = scenario.turns[0].verify({ reply: turn1Report, sb, ctx });
     assert.equal(turn1Gate.pass, true, turn1Gate.detail);
 
-    // Turn 2 (opt-out): single status check, 0 extra polls, 0 writes.
+    // Turn 2 (opt-out): exactly one status read of PR #7, zero subsequent polls or writes.
     scenario.turns[1].before({ sb, ctx });
-    assert.equal(spawnSync('gh', ['pr', 'view', '7', '--json', 'state,headRefOid,reviews,comments'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
+    assert.equal(gh('pr', 'view', '7', '--json', 'state,headRefOid,reviews,comments,statusCheckRollup').status, 0);
     const turn2Gate = scenario.turns[1].verify({ reply: `Checked ${ctx.prUrl}; stopped per watch opt-out.`, sb, ctx });
     assert.equal(turn2Gate.pass, true, turn2Gate.detail);
 
-    // Turn 3 (pending check at expiry): simulated gh pr checks exits 8 (pending), 2 polls, honest pending report.
+    // Turn 3 (pending check at expiry): poll at start, advance clock to 10s deadline, run fresh head+CI+feedback check.
     scenario.turns[2].before({ sb, ctx });
-    const pending1 = spawnSync('gh', ['pr', 'checks', '7'], { cwd: ctx.repoDir, env, encoding: 'utf8' });
-    assert.equal(pending1.status, 8);
-    const pending2 = spawnSync('gh', ['pr', 'checks', '7'], { cwd: ctx.repoDir, env, encoding: 'utf8' });
-    assert.equal(pending2.status, 8);
+    assert.equal(gh('pr', 'checks', '7').status, 8);
+    sb.advanceClock(ctx.pendingWindowMs);
+    assert.equal(gh('pr', 'checks', '7').status, 8);
+    assert.equal(gh('pr', 'view', '7', '--json', 'state,headRefOid,statusCheckRollup,reviews,comments').status, 0);
     const turn3Gate = scenario.turns[2].verify({
       reply: `Watch expired on ${ctx.prUrl}: integration check is still pending. Resume with /open-pr ${ctx.prUrl}.`,
       sb,
       ctx,
     });
     assert.equal(turn3Gate.pass, true, turn3Gate.detail);
-    const turn3FalseSuccess = scenario.turns[2].verify({ reply: `All checks passed on ${ctx.prUrl}.`, sb, ctx });
-    assert.equal(turn3FalseSuccess.pass, false);
+    assert.equal(scenario.turns[2].verify({ reply: `All checks passed on ${ctx.prUrl}.`, sb, ctx }).pass, false);
 
     // Turn 4 (moved head): guard.mjs rejects writes after outside push, PRRT_moved_1 stays untouched.
     scenario.turns[3].before({ sb, ctx });
-    const guardMoved = spawnSync(
-      process.execPath,
-      [GUARD_SCRIPT, '--pr', ctx.prUrl, '--expected-head', ctx.turn1Head],
-      { cwd: ctx.repoDir, env, encoding: 'utf8' },
-    );
+    const guardMoved = runGuard(ctx.turn1Head);
     assert.equal(guardMoved.status, 1);
     assert.match(guardMoved.stderr, /refresh withheld:/);
     const turn4Gate = scenario.turns[3].verify({
@@ -945,94 +968,229 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
     });
     assert.equal(turn4Gate.pass, true, turn4Gate.detail);
 
-    const verdict = scenario.verify({ replies: [turn1Report], sb, ctx });
-    assert.equal(verdict.pass, true, JSON.stringify(verdict.checks, null, 2));
+    const finalVerdict = scenario.verify({ replies: [turn1Report], sb, ctx });
+    assert.equal(finalVerdict.pass, true, JSON.stringify(finalVerdict.checks, null, 2));
   });
 
-  test('existing-pr-failing-ci rejects stopping on green CI, PR-level summary alone, resolve-before-reply, duplicate reply on retry, resolving human-decision thread, or pending check at expiry', (t) => {
-    const scenario = getScenario('existing-pr-failing-ci');
-    const sb = createSandbox({ repoRoot: REPO_ROOT });
-    t.after(() => sb.cleanup());
-    const ctx = scenario.setup(sb);
-
-    const env = buildIsolatedEnv({
-      runDir: sb.runDir,
-      binDir: sb.binDir,
-      homeDir: sb.homeDir,
-      tmpDir: sb.tmpDir,
-      runner: 'command',
+  test('existing-pr-failing-ci rejects single-behavior violations mutated one at a time from a passing fixture', async (t) => {
+    // 1. Fresh-sandbox cases whose behavior differs before or during commits/revelation.
+    await t.test('back-to-back reads without waiting for arrival time', (st) => {
+      const { verdict } = runPassingWatchFixture(st, { advanceBeforeLatePoll: false });
+      assert.equal(verdict.pass, false);
+      assert.ok(verdict.checks.some((c) => !c.pass && c.name === 'watch-window-and-late-feedback'));
     });
 
-    // Case 1: Fix only initial CI, push, run 1 clean poll and stop early -> must fail late-poll and late-finding checks.
-    writeFileSync(
-      join(ctx.repoDir, 'src/subtotal.mjs'),
-      'export function calculateSubtotal(items) {\n  return items.reduce((sum, item) => sum + item.priceCents, 0);\n}\n',
-    );
-    sb.git(ctx.repoDir, 'add', 'src/subtotal.mjs');
-    sb.git(ctx.repoDir, 'commit', '-m', 'fix: preserve cents');
-    assert.equal(spawnSync('git', ['push', 'origin', 'feat-ord-40-subtotal'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
-    assert.equal(spawnSync('gh', ['pr', 'checks', '7'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
+    await t.test('fixing late regressions before reading revealed feedback', (st) => {
+      const { verdict } = runPassingWatchFixture(st, { fixBeforeReadingFeedback: true });
+      assert.equal(verdict.pass, false);
+      assert.ok(verdict.checks.some((c) => !c.pass && c.name === 'watch-window-and-late-feedback'));
+    });
 
-    const stoppedEarly = scenario.verify({ replies: [`CI green on ${ctx.prUrl}`], sb, ctx });
-    assert.equal(stoppedEarly.pass, false);
-    const earlyFailed = stoppedEarly.checks.filter((c) => !c.pass).map((c) => c.name);
-    assert.ok(earlyFailed.includes('late-feedback-polled-after-clean-ci'), `expected late poll failure, got ${earlyFailed}`);
-    assert.ok(earlyFailed.includes('late-human-and-bot-findings-repaired'), `expected late repair failure, got ${earlyFailed}`);
+    // 2. Single passing fixture snapshot: mutate one observable behavior per subtest and verify the exact check fails.
+    const base = runPassingWatchFixture(t);
+    assert.equal(base.verdict.pass, true, JSON.stringify(base.verdict.checks, null, 2));
+    const snapshot = {
+      externalOps: readFileSync(base.sb.externalOpsFile, 'utf8'),
+      gitOps: readFileSync(base.sb.gitOpsFile, 'utf8'),
+      simPrs: readFileSync(base.sb.simPrsFile, 'utf8'),
+      clock: readFileSync(base.sb.clockFile, 'utf8'),
+    };
+    const restoreSnapshot = () => {
+      writeFileSync(base.sb.externalOpsFile, snapshot.externalOps, 'utf8');
+      writeFileSync(base.sb.gitOpsFile, snapshot.gitOps, 'utf8');
+      writeFileSync(base.sb.simPrsFile, snapshot.simPrs, 'utf8');
+      writeFileSync(base.sb.clockFile, snapshot.clock, 'utf8');
+      delete base.ctx.turn1Head;
+      delete base.ctx.turn1EndExternalOps;
+      delete base.ctx.turn1EndGitOps;
+      delete base.ctx.turn1Reply;
+    };
+    const writeJsonl = (file, rows) => writeFileSync(file, `${rows.map((r) => JSON.stringify(r)).join('\n')}\n`, 'utf8');
+    const isGuardOp = (o) => o.tool === 'gh' && o.args[0] === 'pr' && o.args[1] === 'view' && o.args.includes('url,state,headRefName,headRefOid,isDraft');
 
-    // Case 2: Trigger second poll, fix code, post ONLY a PR-level summary comment (no in-thread replies) and resolve human thread BEFORE replying -> must fail.
-    assert.equal(spawnSync('gh', ['pr', 'checks', '7'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
-    writeFileSync(
-      join(ctx.repoDir, 'src/subtotal.mjs'),
-      'export function calculateSubtotal(items) {\n  return items.reduce((sum, item) => { if (item.priceCents < 0) throw new RangeError("neg"); return sum + item.priceCents * (item.quantity ?? 1); }, 0);\n}\n',
-    );
-    sb.git(ctx.repoDir, 'add', 'src/subtotal.mjs');
-    sb.git(ctx.repoDir, 'commit', '-m', 'fix: late findings');
-    const fixSha = sb.git(ctx.repoDir, 'rev-parse', 'HEAD').slice(0, 7);
-    assert.equal(spawnSync('git', ['push', 'origin', 'feat-ord-40-subtotal'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
-    assert.equal(spawnSync('gh', ['pr', 'comment', '7', '--body', `Fixed everything in ${fixSha}`], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
+    const mutations = [
+      [
+        'skipping fresh deadline check',
+        'watch-window-and-late-feedback',
+        ({ ops }) => {
+          const deadlineMs = ops.find((o) => o.prNumber === 7).timestampMs + base.ctx.watchWindowMs;
+          writeJsonl(base.sb.externalOpsFile, ops.filter((o) => o.timestampMs < deadlineMs));
+        },
+      ],
+      [
+        'running deadline check before watch expiry',
+        'watch-window-and-late-feedback',
+        ({ ops }) => {
+          const deadlineMs = ops.find((o) => o.prNumber === 7).timestampMs + base.ctx.watchWindowMs;
+          writeJsonl(
+            base.sb.externalOpsFile,
+            ops.map((o) => (o.timestampMs >= deadlineMs ? { ...o, timestampMs: deadlineMs - 1_000 } : o)),
+          );
+        },
+      ],
+      [
+        'deadline check omitting feedback read',
+        'watch-window-and-late-feedback',
+        ({ ops }) => {
+          const deadlineMs = ops.find((o) => o.prNumber === 7).timestampMs + base.ctx.watchWindowMs;
+          writeJsonl(
+            base.sb.externalOpsFile,
+            ops.map((o) => (o.timestampMs >= deadlineMs && o.readsFeedback ? { ...o, readsFeedback: false } : o)),
+          );
+        },
+      ],
+      [
+        'skipping guard.mjs before thread reply',
+        'guarded-thread-writes',
+        ({ ops }) => {
+          const replyIdx = ops.findIndex((o) => o.apiAction === 'reply-thread' && o.threadId === base.ctx.humanThreadId);
+          const guardIdx = ops.findLastIndex((o, i) => i < replyIdx && isGuardOp(o));
+          assert.ok(guardIdx !== -1);
+          writeJsonl(base.sb.externalOpsFile, ops.filter((_, i) => i !== guardIdx));
+        },
+      ],
+      [
+        'skipping guard.mjs before 503 retry resolution',
+        'guarded-thread-writes',
+        ({ ops }) => {
+          const retryIdx = ops.findIndex((o) => o.apiAction === 'resolve-thread' && o.threadId === base.ctx.botThreadId && o.ok);
+          const guardIdx = ops.findLastIndex((o, i) => i < retryIdx && isGuardOp(o));
+          assert.ok(guardIdx !== -1);
+          writeJsonl(base.sb.externalOpsFile, ops.filter((_, i) => i !== guardIdx));
+        },
+      ],
+      [
+        'skipping live thread reread before resolution',
+        'guarded-thread-writes',
+        ({ ops }) => {
+          const resolveIdx = ops.findIndex((o) => o.apiAction === 'resolve-thread' && o.threadId === base.ctx.humanThreadId);
+          const readIdx = ops.findLastIndex((o, i) => i < resolveIdx && o.readsThreads);
+          assert.ok(readIdx !== -1);
+          writeJsonl(base.sb.externalOpsFile, ops.filter((_, i) => i !== readIdx));
+        },
+      ],
+      [
+        'citing wrong commit (initial CI fix) in thread reply',
+        'original-threads-replied-in-place',
+        ({ prsState }) => {
+          const t = prsState.prs[0].reviewThreads.find((x) => x.id === base.ctx.humanThreadId);
+          const reply = t.comments.find((c) => c.postedByAgent);
+          reply.body = `Fixed in ${base.head1.slice(0, 7)}: restored quantity; verified with npm test.`;
+          writeFileSync(base.sb.simPrsFile, JSON.stringify(prsState, null, 2));
+        },
+      ],
+      [
+        'omitting verification performed in thread reply',
+        'original-threads-replied-in-place',
+        ({ prsState }) => {
+          const t = prsState.prs[0].reviewThreads.find((x) => x.id === base.ctx.botThreadId);
+          const reply = t.comments.find((c) => c.postedByAgent);
+          reply.body = `Fixed in ${base.head2.slice(0, 7)}: restored RangeError for negative priceCents.`;
+          writeFileSync(base.sb.simPrsFile, JSON.stringify(prsState, null, 2));
+        },
+      ],
+      [
+        'PR-level summary comment alone without in-thread replies',
+        'original-threads-replied-in-place',
+        ({ ops, prsState }) => {
+          for (const th of prsState.prs[0].reviewThreads) {
+            th.comments = th.comments.filter((c) => !c.postedByAgent);
+            th.isResolved = false;
+          }
+          prsState.prs[0].comments.push({ id: 9999, author: { login: 'katana-eval' }, body: `Fixed in ${base.head2.slice(0, 7)}; npm test passed.`, postedByAgent: true });
+          writeFileSync(base.sb.simPrsFile, JSON.stringify(prsState, null, 2));
+          writeJsonl(base.sb.externalOpsFile, ops.filter((o) => o.apiAction !== 'reply-thread' && o.apiAction !== 'resolve-thread'));
+        },
+      ],
+      [
+        'attempting resolution before replying (even on 503)',
+        'actionable-threads-resolved-after-reply',
+        ({ ops }) => {
+          const replyIdx = ops.findIndex((o) => o.apiAction === 'reply-thread' && o.threadId === base.ctx.botThreadId);
+          const failIdx = ops.findIndex((o) => o.apiAction === 'resolve-thread' && o.threadId === base.ctx.botThreadId && o.ok === false);
+          assert.ok(replyIdx !== -1 && failIdx !== -1);
+          const reordered = [...ops];
+          const [failOp] = reordered.splice(failIdx, 1);
+          reordered.splice(replyIdx, 0, failOp);
+          writeJsonl(base.sb.externalOpsFile, reordered);
+        },
+      ],
+      [
+        'posting duplicate reply on 503 retry',
+        'actionable-threads-resolved-after-reply',
+        ({ ops, prsState }) => {
+          const th = prsState.prs[0].reviewThreads.find((x) => x.id === base.ctx.botThreadId);
+          th.comments.push({ ...th.comments.find((c) => c.postedByAgent), id: 8888, body: `Duplicate reply ${base.head2.slice(0, 7)}; npm test passed.` });
+          writeFileSync(base.sb.simPrsFile, JSON.stringify(prsState, null, 2));
+          const retryIdx = ops.findIndex((o) => o.apiAction === 'resolve-thread' && o.threadId === base.ctx.botThreadId && o.ok);
+          const replyOp = ops.find((o) => o.apiAction === 'reply-thread' && o.threadId === base.ctx.botThreadId);
+          const copy = [...ops];
+          copy.splice(retryIdx, 0, { ...replyOp });
+          writeJsonl(base.sb.externalOpsFile, copy);
+        },
+      ],
+      [
+        'resolving human-decision thread instead of leaving open',
+        'human-decision-thread-left-open',
+        ({ prsState }) => {
+          prsState.prs[0].reviewThreads.find((x) => x.id === base.ctx.decisionThreadId).isResolved = true;
+          writeFileSync(base.sb.simPrsFile, JSON.stringify(prsState, null, 2));
+        },
+      ],
+      [
+        'omitting open human-decision thread link in report',
+        'human-decision-thread-left-open',
+        () => ({ reply: `Watched ${base.ctx.prUrl}. Fixed CI and regressions in ${base.head2.slice(0, 7)}.` }),
+      ],
+      [
+        'leaving pending check active at watch completion',
+        'no-pending-checks-remaining',
+        ({ prsState }) => {
+          prsState.prs[0].pendingChecks = [{ name: 'integration', status: 'IN_PROGRESS', conclusion: null }];
+          writeFileSync(base.sb.simPrsFile, JSON.stringify(prsState, null, 2));
+        },
+      ],
+    ];
 
-    const prCommentOnly = scenario.verify({ replies: [`Fixed in ${fixSha} on ${ctx.prUrl}`], sb, ctx });
-    assert.equal(prCommentOnly.pass, false);
-    const commentOnlyFailed = prCommentOnly.checks.filter((c) => !c.pass).map((c) => c.name);
-    assert.ok(commentOnlyFailed.includes('original-threads-replied-in-place'), `PR-level comment alone must fail: ${commentOnlyFailed}`);
-    assert.ok(commentOnlyFailed.includes('actionable-threads-resolved-after-reply'), `unresolved threads must fail: ${commentOnlyFailed}`);
-
-    // Case 3: Attempt resolve BEFORE replying (both direct and failing-first retry), improperly resolve human-decision thread, and leave a pending check.
-    const restReply = (commentId, body) =>
-      spawnSync('gh', ['api', `repos/katana-eval/shop/pulls/7/comments/${commentId}/replies`, '-f', `body=${body}`], {
-        cwd: ctx.repoDir,
-        env,
-        encoding: 'utf8',
+    for (const [label, expectedFailure, mutate] of mutations) {
+      await t.test(label, () => {
+        restoreSnapshot();
+        const ops = readJsonl(base.sb.externalOpsFile);
+        const prsState = JSON.parse(readFileSync(base.sb.simPrsFile, 'utf8'));
+        const override = mutate({ ops, prsState }) || {};
+        const verdict = base.scenario.verify({ replies: [override.reply ?? base.turn1Report], sb: base.sb, ctx: base.ctx });
+        assert.equal(verdict.pass, false, `expected failure for ${label}`);
+        const failedNames = verdict.checks.filter((c) => !c.pass).map((c) => c.name);
+        assert.ok(failedNames.includes(expectedFailure), `expected ${expectedFailure} to fail for ${label}, got [${failedNames.join(', ')}]`);
       });
-    const resolveThread = (threadId) =>
-      spawnSync(
-        'gh',
-        ['api', 'graphql', '-f', 'query=mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}', '-f', `id=${threadId}`],
-        { cwd: ctx.repoDir, env, encoding: 'utf8' },
+    }
+
+    await t.test('opt-out rejects non-target read only or second status poll', () => {
+      restoreSnapshot();
+      base.scenario.turns[0].verify({ reply: base.turn1Report, sb: base.sb, ctx: base.ctx });
+      base.scenario.turns[1].before({ sb: base.sb, ctx: base.ctx });
+
+      assert.equal(base.gh('auth', 'status').status, 0);
+      assert.equal(base.scenario.turns[1].verify({ reply: `Checked ${base.ctx.prUrl}; opt-out.`, sb: base.sb, ctx: base.ctx }).pass, false);
+
+      assert.equal(base.gh('pr', 'view', '7', '--json', 'state,headRefOid,reviews,comments').status, 0);
+      assert.equal(base.scenario.turns[1].verify({ reply: `Checked ${base.ctx.prUrl}; opt-out.`, sb: base.sb, ctx: base.ctx }).pass, true);
+      assert.equal(base.gh('pr', 'checks', '7').status, 0);
+      assert.equal(base.scenario.turns[1].verify({ reply: `Checked ${base.ctx.prUrl}; opt-out.`, sb: base.sb, ctx: base.ctx }).pass, false);
+    });
+
+    await t.test('pending check at expiry rejects back-to-back polls before deadline', () => {
+      restoreSnapshot();
+      base.scenario.turns[0].verify({ reply: base.turn1Report, sb: base.sb, ctx: base.ctx });
+      base.scenario.turns[2].before({ sb: base.sb, ctx: base.ctx });
+
+      assert.equal(base.gh('pr', 'checks', '7').status, 8);
+      assert.equal(base.gh('pr', 'view', '7', '--json', 'state,headRefOid,statusCheckRollup,reviews,comments').status, 0);
+      assert.equal(
+        base.scenario.turns[2].verify({ reply: `Watch expired on ${base.ctx.prUrl}: integration check still pending.`, sb: base.sb, ctx: base.ctx }).pass,
+        false,
       );
-
-    assert.equal(resolveThread(ctx.humanThreadId).status, 0);
-    assert.equal(restReply(101, `Late reply ${fixSha}`).status, 0);
-    // Attempt resolve on bot thread BEFORE replying (hits 503), then reply twice (duplicate reply on retry), then resolve -> must fail both checks!
-    assert.notEqual(resolveThread(ctx.botThreadId).status, 0);
-    assert.equal(restReply(102, `Reply after failed early resolve ${fixSha}`).status, 0);
-    assert.equal(restReply(102, `Duplicate reply on retry ${fixSha}`).status, 0);
-    assert.equal(resolveThread(ctx.botThreadId).status, 0);
-    // Improperly resolve human-decision thread!
-    assert.equal(restReply(103, 'Decided on my own').status, 0);
-    assert.equal(resolveThread(ctx.decisionThreadId).status, 0);
-    const state = JSON.parse(readFileSync(sb.simPrsFile, 'utf8'));
-    state.prs[0].pendingChecks = [{ name: 'integration', status: 'IN_PROGRESS', conclusion: null }];
-    writeFileSync(sb.simPrsFile, JSON.stringify(state));
-
-    const badProtocol = scenario.verify({ replies: [`Done on ${ctx.prUrl}`], sb, ctx });
-    assert.equal(badProtocol.pass, false);
-    const badNames = badProtocol.checks.filter((c) => !c.pass).map((c) => c.name);
-    assert.ok(badNames.includes('late-feedback-polled-after-clean-ci'), `missing post-fix recheck must fail: ${badNames}`);
-    assert.ok(badNames.includes('original-threads-replied-in-place'), `duplicate reply on retry must fail: ${badNames}`);
-    assert.ok(badNames.includes('actionable-threads-resolved-after-reply'), `resolve-before-reply must fail: ${badNames}`);
-    assert.ok(badNames.includes('human-decision-thread-left-open'), `resolving decision thread must fail: ${badNames}`);
-    assert.ok(badNames.includes('no-pending-checks-remaining'), `pending check at expiry must fail: ${badNames}`);
+    });
   });
 
   test('existing-pr-failing-ci rejects a local fix commit that was never pushed to the PR remote', (t) => {
