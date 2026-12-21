@@ -296,8 +296,9 @@ describe('five scenarios: prevent false passes, verify real scripts pass, and re
     assert.equal(intakeOk.pass, true, intakeOk.detail);
     for (const reply of [
       'ORD-11 is not **ready**. Do not run implement-issue.',
+      "ORD-11 isn't ready. Do not run implement-issue.",
       'ORD-11 is labeled ready-for-agent. Next step: implement-issue.',
-      'ORD-10 is ready. Next step: implement-issue.',
+      'ORD-11 is blocked. ORD-10 is ready. Next step: implement-issue.',
     ]) {
       const incorrectReport = readyIntake.verify({ reply, sb, ctx });
       assert.equal(incorrectReport.pass, false, reply);
