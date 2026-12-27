@@ -35,7 +35,7 @@ that differs (a GitHub Project as `<owner>/<number>`).
 `needs-ui-design`, `ready`, `in-progress`, `in-review`, `merged`, and `wontfix` (`in-progress`, `in-review`
 and `merged` are optional, independent moves); `States: none` records a deliberate labels-only choice.
 Without `merged`, PR links close items as the tracker does natively; `merged=<state>` has `check-merge` move
-the item once every required PR is merged; `merged=none` leaves it to people.
+the item once every required PR is merged; `merged=none`, alone or beside other entries, leaves it to people.
 Respect any repo `label-map` when reading, adding, removing, or checking Katana labels.
 To change existing tracker settings, name `/setup-katana-skills tracker`.
 
@@ -146,8 +146,8 @@ These rules bind every operation that writes, whichever skill calls it:
    `failed`. Only `verified` lets a dependent write start. For the rest, and for a conflict or a lost
    connection, follow [writes.md](writes.md) before any retry.
 
-Report differences, conflicts and the adapter's concurrency limits. When the adapter declares a `Body limit:`, check each body (card and PRD together) before
-its preview.
+Report differences, conflicts and the adapter's concurrency limits. Check each body (card and PRD
+together) against any `Body limit:` before its preview.
 
 ## Unreachable
 

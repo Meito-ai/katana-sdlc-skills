@@ -1,13 +1,12 @@
 # Custom adapters
 
 Read this to connect a tracker no shipped adapter covers, or to refresh a host adapter: one Markdown file
-in the [Adapter file](SKILL.md#adapter-file) shape that agents follow as instructions, with no SDK, script
-or plugin.
+in the [Adapter file](SKILL.md#adapter-file) shape, with no SDK, script or plugin.
 
 ## Connections
 
-A tracker connects through an authenticated MCP server, an HTTP API (documentation and base URL), or both;
-either alone is enough. Ask which to use. With both, an operation uses MCP when a tool covers it and HTTP
+A tracker connects through an authenticated MCP server, an HTTP API (documentation and base URL), or both.
+Ask which to use. With both, an operation uses MCP when a tool covers it and HTTP
 for the gaps, and the adapter names the connection of every operation. Only connections on the adapter's
 `Connections:` line are allowed: `MCP only` means no HTTP call, script or other client may stand in for a
 missing tool.
@@ -30,7 +29,7 @@ limits) before asking. Find in them, where they exist:
 - how PR links reach an item;
 - each of the [capabilities](#capabilities).
 
-Then ask only what the sources leave open or what is a team convention, one question at a time.
+Then ask only what the sources leave open, one question at a time.
 
 ## Compatibility report
 
@@ -40,8 +39,7 @@ Map the selected connections to all 12 operations, one row each:
 |---|---|---|---|
 
 Support is `native`, `fallback` (the operation's text fallback), `missing`, or `documented, untested`
-(in the documentation or tool list, never called). End with what is still untested: verification
-([verify.md](verify.md)) calls the tracker.
+(in the documentation or tool list, never called). End with what is still untested.
 
 **Mandatory**: Fetch an item, Search, Create an item, Update an item (closing an item included),
 Comment (read and write), and Labels (read and manage labels or equivalent metadata). Judge them
@@ -53,7 +51,7 @@ body; Close as duplicate -> a `Duplicate of <id>` comment, then close; PR link -
 Move an item -> labels only (`States: none`).
 
 **Gap**: a mandatory operation that is `missing` blocks activation. Explain the gap and its remedies
-(another tool or endpoint, a token scope, a tracker plan or plugin), and offer only an inactive draft: the
+(another tool, a token scope, a tracker plan), and offer only an inactive draft: the
 file is written but no `Tracker:` line names it. `documented, untested` qualifies for an unverified setup.
 
 ## Capabilities

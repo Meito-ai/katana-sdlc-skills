@@ -11,7 +11,9 @@ required, including PRs that were never opened.
 ## Decision
 
 `open-pr` appends the required set to the issue as comments: repo, PR and intended base. Records are never
-edited, additions always count, and a PR leaves the set only when a person confirms it. A separate
+edited, and the newest one written by the connection's own account counts. Dropping a PR or changing its
+base needs a line naming the person who confirmed it. Other people's comments can add work but never remove
+or replace it, so a stranger cannot complete the set by posting an unrelated merged PR. A separate
 `check-merge` skill reads the set, checks live host state through a read-only script, rechecks the issue and
 moves it once. It runs by hand or from `open-pr`; nothing runs in the background.
 

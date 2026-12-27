@@ -5,7 +5,7 @@ tracker line, and records credential names, never values.
 
 ## Levels
 
-Offer three, leading with **Read-only**:
+Offer, leading with **Read-only**:
 
 - **Skip**: no call. Save it unverified when every mandatory operation
   ([custom.md](custom.md#compatibility-report)) is documented. Flows still run `## Check` first.
@@ -20,7 +20,7 @@ Explain, then ask:
 
 - **The writes**: the test items, the test label and each change below.
 - **Side effects**: notifications, webhooks, automation and integrations the destination may fire, and what
-  cleanup cannot undo (activity history, sent notifications, anything the adapter cannot delete).
+  cleanup cannot undo (activity history, sent notifications).
 - **The destination**: a target from **List targets**. Recommend a sandbox, test team, project or
   repository when one is listed; otherwise say none was found.
 - **Cleanup**: **close only** (default), **safe deletion** where `Delete:` is supported, or **manual** (leave
@@ -35,7 +35,9 @@ Keep a temporary file at `<git-common-dir>/katana/verify/<run id>.json` (`git re
 --git-common-dir`; run id `<YYYYMMDD-HHMM>-<4 random hex>`), outside the working tree. Record the
 adapter, destination, account, cleanup choice and, for each item, comment, label and link: the intent
 before the write, then its id, creation time, parent and links, and last verified state and version.
-Delete the file once cleanup is verified; until then it is how another session resumes. At the start,
+A write that touches another
+listed item (a child, a duplicate link) refreshes that entry too. Delete the file once cleanup is verified;
+until then it is how another session resumes. At the start,
 offer to finish any ledger already there. A ledger entry with no id is an `unknown` write: reconcile it by
 [writes.md](writes.md).
 
@@ -48,14 +50,14 @@ in order:
 1. **Create an item**, then **Fetch** it back.
 2. **Update an item**: edit its body. With a conditional update, also send a stale version and expect a
    refusal.
-3. **Labels**: when `Delete:` covers labels or the user approved one that stays, create
+3. **Labels**: when the adapter can delete a label or the user approved one that stays, create
    `katana-verification-<run id>` in the destination only, add it, then remove it. Otherwise use an existing
    label and create none.
 4. **Comment**: write one, then read it back.
 5. **Epic PRD** and **Frontier**, only when epics live in the destination and it has the Epic label or type:
    create a test epic and a child, attach the PRD, and expect **Frontier** to return the child.
-6. **Close as duplicate**: close a second test item as a duplicate of the first. Then **Fetch** its closed
-   state, and check a closed child still appears under its epic.
+6. **Close as duplicate**: close the test child, else a second plain item, as a duplicate of the first. Then
+   **Fetch** the epic and check whether the closed child is still listed (`Closed children`).
 7. **Move an item**: move the first item to a state `States:` maps. No mapping, no such transition or no
    board entry leaves it untested, with the reason; an access error is `failed`.
 
@@ -75,7 +77,9 @@ of these hold:
 Otherwise skip that item and every ancestor, and report the tree with links and the reason. Deletion also
 needs `Delete:` to be a known value; `unknown` means close instead. A lost response is reconciled, never
 resent. Delete only this run's label, and only when no other item carries it. Record each result, verify
-it, and keep the ledger while anything is left. **Manual** changes nothing and lists every link.
+it, and keep the ledger while anything is left. Report
+any `Board:` card left. **Manual** changes nothing, lists every link, and deletes the ledger once the user
+takes the list over.
 
 ## Report
 

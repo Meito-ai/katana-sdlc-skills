@@ -17,7 +17,7 @@ Native `Epic` issue type (no `Epic` label); slices via `parent`; blockers via `B
 
 ## Capabilities
 
-- Conditional update: moves only (the live transition check)
+- Conditional update: moves only (the live transition check); compare `updated` for the rest
 - Proposals: unknown
 - Idempotent create: unknown
 - Labels: full set; applying a new label creates it
@@ -34,8 +34,8 @@ Native `Epic` issue type (no `Epic` label); slices via `parent`; blockers via `B
 
 ## 2. Fetch an item
 
-**Native, with fallback:** PRD from `# Spec`. `getJiraIssue` (summary, description, status, labels, `parent`,
-`issuelinks` with linked statuses); comments via `listJiraIssueComments`; children via
+**Native, with fallback:** PRD from `# Spec`. `getJiraIssue` (summary, description, status, labels, `updated`,
+`parent`, `issuelinks` with linked statuses); comments via `listJiraIssueComments`; children via
 `searchJiraIssuesUsingJql` (`parent = <KEY>`).
 
 ## 3. Search

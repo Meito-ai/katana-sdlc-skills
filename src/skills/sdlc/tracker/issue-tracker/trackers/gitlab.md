@@ -22,7 +22,7 @@ Both store the PRD as a `# Spec` section in the epic description.
 
 ## Capabilities
 
-- Conditional update: no
+- Conditional update: no (compare `updated_at`)
 - Proposals: no
 - Idempotent create: unknown
 - Labels: incremental; scoped labels replace each other
@@ -41,7 +41,7 @@ Both store the PRD as a `# Spec` section in the epic description.
 ## 2. Fetch an item
 
 **Native, with fallback:** Free reads `Part of`/`Blocked by:` lines; both read `# Spec`.
-`glab issue view <iid> --comments --output json`; links via `glab api projects/:id/issues/<iid>/links`
+`glab issue view <iid> --comments --output json` (`--per-page 100 --page <n>`); links via `glab api projects/:id/issues/<iid>/links`
 (`relates_to`, `blocks`, `is_blocked_by`). Premium hierarchy via GraphQL `WorkItemWidgetHierarchy { parent children }`.
 
 ## 3. Search

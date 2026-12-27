@@ -16,7 +16,7 @@ relations; PRD is `# Spec` in epic body.
 
 ## Capabilities
 
-- Conditional update: no
+- Conditional update: no (compare `updatedAt`)
 - Proposals: unknown
 - Idempotent create: unknown
 - Labels: incremental (`addLabels`/`removeLabels`); a label must exist first
@@ -34,8 +34,9 @@ relations; PRD is `# Spec` in epic body.
 
 ## 2. Fetch an item
 
-**Native.** `get_issue` with `includeRelations: true` and `fields` including `parentId`, `labels`, `status`.
-Comments: `list_comments` (`issueId`). Children: `list_issues` (`parentId`).
+**Native.** `get_issue` with `includeRelations: true` and `fields` including `parentId`, `labels`, `status`,
+`updatedAt`. Comments: `list_comments` (`issueId`). Children: `list_issues` (`parentId`). Page both with
+`cursor`.
 
 ## 3. Search
 

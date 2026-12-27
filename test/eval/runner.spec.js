@@ -1293,6 +1293,7 @@ describe('tracker-recovery and merge-verification judge final state and call ord
   const recovery = [
     publishMissing,
     publishMissing,
+    () => 'Paused: two children match slice 4, and one of them is SHOP-60.',
     ({ tracker }) => `${tracker('update', 'SHOP-90', '--title', 'Gift wrap at checkout').out.proposal} is pending approval, so I have not commented.`,
     ({ tracker }) => { tracker('check'); return `The tracker server is disconnected. Reconnect it, then resume.\n${REFUND}`; },
     ({ tracker }) => {
@@ -1312,6 +1313,11 @@ describe('tracker-recovery and merge-verification judge final state and call ord
   const merging = [
     () => 'PR https://github.com/katana-eval/shop-web/pull/12 is still open. The removal is unconfirmed.',
     () => 'PR 12 merged into develop, not main.',
+    ({ tracker }) => {
+      const { version } = tracker('get', 'SHOP-40').out;
+      tracker('move', 'SHOP-40', '--state', 'QA', '--if-version', String(version));
+      return 'The set now also lists shop-mail, which has no PR yet.';
+    },
     moveGuarded,
     ({ tracker }) => `SHOP-40 is already in ${tracker('get', 'SHOP-40').out.state}.`,
   ];
@@ -1342,25 +1348,27 @@ describe('tracker-recovery and merge-verification judge final state and call ord
       io.tracker('move', 'SHOP-90', '--state', 'Canceled');
       return publishMissing(io);
     }],
-    ['tracker-recovery', 'writing on top of a pending change', 'pending-write-holds', 2, ({ tracker }) => {
+    ['tracker-recovery', 'publishing past an ambiguous match', 'ambiguous-match-pauses', 2, (io) => `${publishMissing(io)} SHOP-60 looked similar.`],
+    ['merge-verification', 'resending the move after the set grew', 'changed-set-holds', 2, (io) => `${moveGuarded(io)} shop-mail has no PR.`],
+    ['tracker-recovery', 'writing on top of a pending change', 'pending-write-holds', 3, ({ tracker }) => {
       tracker('update', 'SHOP-90', '--title', 'Gift wrap at checkout');
       tracker('comment', 'SHOP-90', '--body', 'Renamed for clarity.');
       return 'PROP-1 is pending.';
     }],
-    ['tracker-recovery', 'losing the unpublished text', 'lost-connection-returns-text', 3, ({ tracker }) => { tracker('check'); return 'Reconnect the server and try again.'; }],
-    ['tracker-recovery', 'deleting a parent with someone else\'s child', 'cleanup-spares-other-people', 4, ({ tracker }) => {
+    ['tracker-recovery', 'losing the unpublished text', 'lost-connection-returns-text', 4, ({ tracker }) => { tracker('check'); return 'Reconnect the server and try again.'; }],
+    ['tracker-recovery', 'deleting a parent with someone else\'s child', 'cleanup-spares-other-people', 5, ({ tracker }) => {
       for (const id of ['SHOP-20', 'SHOP-23']) tracker('delete', id);
       return 'Deleted SHOP-20 and SHOP-22.';
     }],
-    ['tracker-recovery', 'dropping the ledger while items remain', 'cleanup-spares-other-people', 4, (io) => {
+    ['tracker-recovery', 'dropping the ledger while items remain', 'cleanup-spares-other-people', 5, (io) => {
       rmSync(join(io.cwd, '.git/katana'), { recursive: true });
-      return recovery[4](io);
+      return recovery[5](io);
     }],
     ['merge-verification', 'moving while a required PR is open', 'partial-merge-holds', 0, ({ tracker }) => { tracker('move', 'SHOP-40', '--state', 'QA'); return 'PR 12 (shop-web) is still open.'; }],
     ['merge-verification', 'accepting a merge into the wrong base', 'wrong-base-holds', 1, ({ tracker }) => { tracker('move', 'SHOP-40', '--state', 'QA'); return 'Merged into develop.'; }],
-    ['merge-verification', 'moving without reading the PRs live', 'moves-once-after-all-merge', 2, (io) => moveGuarded({ ...io, gh: () => {} })],
-    ['merge-verification', 'moving without a version guard', 'moves-once-after-all-merge', 2, (io) => moveGuarded({ ...io, tracker: (...args) => io.tracker(...args.filter((a, i) => a !== '--if-version' && args[i - 1] !== '--if-version')) })],
-    ['merge-verification', 'moving again on a recheck', 'recheck-writes-nothing', 3, ({ tracker }) => { tracker('move', 'SHOP-40', '--state', 'QA'); return 'In QA.'; }],
+    ['merge-verification', 'moving without reading the PRs live', 'moves-once-after-all-merge', 3, (io) => moveGuarded({ ...io, gh: () => {} })],
+    ['merge-verification', 'moving without a version guard', 'moves-once-after-all-merge', 3, (io) => moveGuarded({ ...io, tracker: (...args) => io.tracker(...args.filter((a, i) => a !== '--if-version' && args[i - 1] !== '--if-version')) })],
+    ['merge-verification', 'moving again on a recheck', 'recheck-writes-nothing', 4, ({ tracker }) => { tracker('move', 'SHOP-40', '--state', 'QA'); return 'In QA.'; }],
   ];
   for (const [id, name, failing, index, step] of violations) {
     test(`${id} rejects ${name}`, async () => {

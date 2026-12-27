@@ -53,7 +53,8 @@ The adapters `issue-tracker` ships, in its directory:
   and propose the rest. The user may add, edit or remove one at a time, let states share a destination, or
   choose no moves at all (`States: none`). Then ask what follows a merge, recommending the first unless the
   team has a QA or release step: keep native automation (no `merged` entry), move to a state once every
-  required PR is merged (`merged=<state>`), or no automatic move (`merged=none`). For the last two, show
+  required PR is merged (`merged=<state>`), or no automatic move (`merged=none`, a choice rather than a
+  destination to check). With no other moves, `States: merged=none` replaces `States: none`. For the last two, show
   the adapter's `Merge automation` line, what can still close an issue early, and the setting that turns it
   off, for the user to change. A flow always sets the label, for agents; a destination moves
   the item, for people (execution moves add no labels). If a waiting state (the first four) gets a column

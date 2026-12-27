@@ -216,7 +216,7 @@ for the PR completing an item).
 
 ## Skills catalog
 
-Katana publishes **22 skills** organized by purpose. Each link opens the shipped source.
+Katana publishes **23 skills** organized by purpose. Each link opens the shipped source.
 
 <!-- catalog:start -->
 

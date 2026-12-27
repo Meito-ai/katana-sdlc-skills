@@ -17,7 +17,7 @@ PRD is a `# Spec` section in the epic body.
 
 ## Capabilities
 
-- Conditional update: no
+- Conditional update: no (compare `updatedAt`)
 - Proposals: no
 - Idempotent create: no
 - Labels: incremental; a label must exist first
@@ -36,7 +36,7 @@ PRD is a `# Spec` section in the epic body.
 ## 2. Fetch an item
 
 **Native, with fallback:** `Related:` line for related links; `# Spec` for PRD.
-`gh issue view <n> --json title,body,state,stateReason,labels,comments,parent,subIssues,blockedBy,blocking`.
+`gh issue view <n> --json title,body,state,stateReason,labels,comments,parent,subIssues,blockedBy,blocking,updatedAt`.
 
 ## 3. Search
 

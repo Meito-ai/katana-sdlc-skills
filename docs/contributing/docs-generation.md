@@ -5,7 +5,7 @@ dependencies (they are stamped), or `docs/diagrams/`.
 
 ## Keeping the README in step
 
-Keep installation through first intake, the workflow walkthrough, the 22-skill catalog, and the
+Keep installation through first intake, the workflow walkthrough, the 23-skill catalog, and the
 validation summary in `README.md`. Link to [setup](../setup.md) for installation variants,
 factory repos, and upgrades, and to [orchestration](../orchestration.md) for headless workers and the Open Factory Spec.
 Keep contributor operating rules in [AGENTS.md](../../AGENTS.md).

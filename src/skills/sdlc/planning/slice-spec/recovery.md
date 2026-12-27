@@ -13,7 +13,8 @@ If the approved slices contain a dependency cycle or an unresolved/ambiguous blo
 
 ## 2. Partial stop during publication
 
-If any label creation, ticket creation, blocker write, move, or epic update fails partway:
+If any label creation, ticket creation, blocker write, move, or epic update is still not `verified` after
+[writes.md](../issue-tracker/writes.md):
 
 - Halt further writes immediately and leave the epic in its current state (do not move to `ready`).
 - Report:
