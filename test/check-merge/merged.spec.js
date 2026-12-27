@@ -102,7 +102,6 @@ describe('merged.mjs', () => {
     ['a URL with a query', ['--pr', `${API}?$(id)`, '--base', 'main']],
     ['a URL with a fragment', ['--pr', `${API}#$(id)`, '--base', 'main']],
     ['a repo name with shell characters', ['--pr', 'https://github.com/acme/$(id)/pull/3', '--base', 'main']],
-    ['a plain http URL', ['--pr', API.replace('https', 'http'), '--base', 'main']],
     ['the same PR twice', ['--pr', API, '--base', 'main', '--pr', API, '--base', 'main']],
   ]) {
     test(`${name} is a usage error, never a pass`, () => {

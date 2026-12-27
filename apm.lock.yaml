@@ -189,13 +189,13 @@ dependencies:
   - .claude/skills/check-merge/SKILL.md
   - .claude/skills/check-merge/scripts/merged.mjs
   deployed_file_hashes:
-    .agents/skills/check-merge/SKILL.md: sha256:5330014bc9f5cc3b0cf11976581669610d03aaf59d9040f7b6905ef0a10307eb
-    .agents/skills/check-merge/scripts/merged.mjs: sha256:2f8af5a68b7b400897662fda2a1cd76c16ec210104230cb3980fdeaaa8c297ca
-    .claude/skills/check-merge/SKILL.md: sha256:5330014bc9f5cc3b0cf11976581669610d03aaf59d9040f7b6905ef0a10307eb
-    .claude/skills/check-merge/scripts/merged.mjs: sha256:2f8af5a68b7b400897662fda2a1cd76c16ec210104230cb3980fdeaaa8c297ca
+    .agents/skills/check-merge/SKILL.md: sha256:7fd663c9ff9fdfb4eb318d3966d6e5cc00dda387245c47d0aeb061afbeb84e5e
+    .agents/skills/check-merge/scripts/merged.mjs: sha256:0d7661fcf5600ceaca8c3e34836a15a409e660fb3c0e195755d725032e0b3d10
+    .claude/skills/check-merge/SKILL.md: sha256:7fd663c9ff9fdfb4eb318d3966d6e5cc00dda387245c47d0aeb061afbeb84e5e
+    .claude/skills/check-merge/scripts/merged.mjs: sha256:0d7661fcf5600ceaca8c3e34836a15a409e660fb3c0e195755d725032e0b3d10
   source: local
   local_path: ./src/skills/sdlc/delivery/check-merge
-  content_hash: sha256:ae627a40964837192edb1c4cabe006cc08c330bbdf933bdb6e59c1b4d90b2837
+  content_hash: sha256:4a0f5aa926ecf8462825d317dc113ae30b224fcafaae6b3fda32b4e71ddd619a
   is_dev: true
 - repo_url: _local/check-ready
   name: check-ready
@@ -378,7 +378,7 @@ dependencies:
     .agents/skills/issue-tracker/custom.md: sha256:c9bf53271eba4af8724056182f63b217d0717218b202ed09f52113e447b237f8
     .agents/skills/issue-tracker/trackers/github.md: sha256:853218edc78aa2e8fff40162a4afa49f8940568b9196a50859c09c1b36e98d9b
     .agents/skills/issue-tracker/trackers/gitlab.md: sha256:88bae9af05f63947c0b8a3ddd33a8e7f071feafae88b4a40dae90147f53a5c9e
-    .agents/skills/issue-tracker/trackers/jira.md: sha256:a60586db08eff4faa5cbb2e689ee5913d03288fe51d55651f5c74dda3bf66b61
+    .agents/skills/issue-tracker/trackers/jira.md: sha256:dec9e25a71fdb8cebfa81ac649ff08204030118505593fe57ab2eaa662847b84
     .agents/skills/issue-tracker/trackers/linear.md: sha256:55acdb8c60bba78b252079023db3dc61146a911375d198f0087e43d84276bc7d
     .agents/skills/issue-tracker/verify.md: sha256:d540986159bcf1c65dd7f2dd0cb0389dbb93e89108de49dd216283b32858da76
     .agents/skills/issue-tracker/writes.md: sha256:0ec72e31fb5302db96ae42f67bf4572c70a6c4bbb90c9ba93cca832d1bf8934f
@@ -386,13 +386,13 @@ dependencies:
     .claude/skills/issue-tracker/custom.md: sha256:c9bf53271eba4af8724056182f63b217d0717218b202ed09f52113e447b237f8
     .claude/skills/issue-tracker/trackers/github.md: sha256:853218edc78aa2e8fff40162a4afa49f8940568b9196a50859c09c1b36e98d9b
     .claude/skills/issue-tracker/trackers/gitlab.md: sha256:88bae9af05f63947c0b8a3ddd33a8e7f071feafae88b4a40dae90147f53a5c9e
-    .claude/skills/issue-tracker/trackers/jira.md: sha256:a60586db08eff4faa5cbb2e689ee5913d03288fe51d55651f5c74dda3bf66b61
+    .claude/skills/issue-tracker/trackers/jira.md: sha256:dec9e25a71fdb8cebfa81ac649ff08204030118505593fe57ab2eaa662847b84
     .claude/skills/issue-tracker/trackers/linear.md: sha256:55acdb8c60bba78b252079023db3dc61146a911375d198f0087e43d84276bc7d
     .claude/skills/issue-tracker/verify.md: sha256:d540986159bcf1c65dd7f2dd0cb0389dbb93e89108de49dd216283b32858da76
     .claude/skills/issue-tracker/writes.md: sha256:0ec72e31fb5302db96ae42f67bf4572c70a6c4bbb90c9ba93cca832d1bf8934f
   source: local
   local_path: ./src/skills/sdlc/tracker/issue-tracker
-  content_hash: sha256:aa2e32df63e25faf881cc85806b40eed6172fc01c4314cb75a5ad59dc31a76f7
+  content_hash: sha256:4218b38ff544d4919e89a9501d4c9a7202394ea782b73bda18d921b0518d2fbb
   is_dev: true
 - repo_url: _local/open-pr
   name: open-pr
@@ -1728,7 +1728,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/check-merge
   active_owner: ./src/skills/sdlc/delivery/check-merge
-  content_hash: sha256:5330014bc9f5cc3b0cf11976581669610d03aaf59d9040f7b6905ef0a10307eb
+  content_hash: sha256:7fd663c9ff9fdfb4eb318d3966d6e5cc00dda387245c47d0aeb061afbeb84e5e
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/check-merge/scripts/merged.mjs
@@ -1737,7 +1737,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/check-merge
   active_owner: ./src/skills/sdlc/delivery/check-merge
-  content_hash: sha256:2f8af5a68b7b400897662fda2a1cd76c16ec210104230cb3980fdeaaa8c297ca
+  content_hash: sha256:0d7661fcf5600ceaca8c3e34836a15a409e660fb3c0e195755d725032e0b3d10
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/check-ready
@@ -2250,7 +2250,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/tracker/issue-tracker
   active_owner: ./src/skills/sdlc/tracker/issue-tracker
-  content_hash: sha256:a60586db08eff4faa5cbb2e689ee5913d03288fe51d55651f5c74dda3bf66b61
+  content_hash: sha256:dec9e25a71fdb8cebfa81ac649ff08204030118505593fe57ab2eaa662847b84
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/issue-tracker/trackers/linear.md
@@ -3681,7 +3681,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/check-merge
   active_owner: ./src/skills/sdlc/delivery/check-merge
-  content_hash: sha256:5330014bc9f5cc3b0cf11976581669610d03aaf59d9040f7b6905ef0a10307eb
+  content_hash: sha256:7fd663c9ff9fdfb4eb318d3966d6e5cc00dda387245c47d0aeb061afbeb84e5e
 - kind: project-relative
   target: claude
   value: .claude/skills/check-merge/scripts/merged.mjs
@@ -3690,7 +3690,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/check-merge
   active_owner: ./src/skills/sdlc/delivery/check-merge
-  content_hash: sha256:2f8af5a68b7b400897662fda2a1cd76c16ec210104230cb3980fdeaaa8c297ca
+  content_hash: sha256:0d7661fcf5600ceaca8c3e34836a15a409e660fb3c0e195755d725032e0b3d10
 - kind: project-relative
   target: claude
   value: .claude/skills/check-ready
@@ -4203,7 +4203,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/tracker/issue-tracker
   active_owner: ./src/skills/sdlc/tracker/issue-tracker
-  content_hash: sha256:a60586db08eff4faa5cbb2e689ee5913d03288fe51d55651f5c74dda3bf66b61
+  content_hash: sha256:dec9e25a71fdb8cebfa81ac649ff08204030118505593fe57ab2eaa662847b84
 - kind: project-relative
   target: claude
   value: .claude/skills/issue-tracker/trackers/linear.md

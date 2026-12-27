@@ -37,7 +37,7 @@ Native `Epic` issue type (no `Epic` label); slices via `parent`; blockers via `B
 **Native, with fallback:** PRD from `# Spec`. `getJiraIssue` (summary, description, status, labels, `updated`,
 `parent`, `issuelinks` with linked statuses); comments via `listJiraIssueComments`; children via
 `searchJiraIssuesUsingJql` (`parent = <KEY>`). JQL can lag behind writes and there is no direct child list,
-so an empty result after a lost create is an incomplete read: the create stays `unknown`.
+so a result without the item after a lost create is an incomplete read: the create stays `unknown`.
 
 ## 3. Search
 

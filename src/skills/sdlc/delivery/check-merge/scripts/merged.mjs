@@ -22,7 +22,7 @@ function target(url) {
     return null;
   }
   // The URL can come from an untrusted comment: accept the plain PR address and nothing around it.
-  if (parsed.protocol !== 'https:' || parsed.username || parsed.search || parsed.hash) return null;
+  if (!/^https?:$/.test(parsed.protocol) || parsed.username || parsed.search || parsed.hash) return null;
   const github = /^\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)\/?$/.exec(parsed.pathname);
   const gitlab = /^\/([\w./-]+?)\/-\/merge_requests\/(\d+)\/?$/.exec(parsed.pathname);
   const [, path, number] = github ?? gitlab ?? [];

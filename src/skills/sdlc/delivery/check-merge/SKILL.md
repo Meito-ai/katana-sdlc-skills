@@ -23,7 +23,7 @@ Read `merged` from `States:` ([Tracker lines](../issue-tracker/SKILL.md#tracker-
 ## The required PR set
 
 `open-pr` records the set as issue comments when `merged=<state>` is configured. Each record repeats the
-whole set, and a `Changed:` line explains anything that differs from the record before it:
+whole set, and a `Changed:` line explains anything dropped or loosened since the record before it:
 
 ```markdown
 <!-- katana:pr-set:v1 -->
@@ -40,17 +40,19 @@ Changed: acme/docs, no PR needed, confirmed by Dana
 
 - **Append, never edit.** The newest trusted record is the set. A record is trusted when this connection's
   own account (the adapter's `Actor`) wrote it, or the user confirms it in this session.
-- **Opening a PR** turns a `not opened` row into that repo's PR, on the same base, with no confirmation.
+- **Adding needs no confirmation**: a new row, such as a rework PR beside the merged one, or a `not opened`
+  row turned into that repo's PR on the same base.
 - **Anything looser needs a person**: dropping a PR, marking a repo `not needed` or changing an intended
   base takes a `Changed:` line naming who confirmed it. Someone retargeting the PR on the host does not
-  change the intended base. A record that differs from the previous one without that line is **disputed**.
+  change the intended base. A record that loosens the previous one without that line is **disputed**.
 - **Other people's comments** can only add work: a PR they name is required until the user rules it out, and
   never fills a `not opened` row. Their removals, replacements or claims that a PR is done are disputed too.
 - **Cross-check** for PRs the record misses: those linked to the issue, the sibling links in PR
   descriptions, and a search for the issue id in each listed repo (`gh pr list --state all --search <id>`,
   `glab mr list --all --search <id>`). One that delivers the issue joins the set; when unsure, ask. It
   fills a `not opened` row only when this account opened it or the user confirms it.
-- **Intended base** of a PR added either way comes from its repo's row. With no such row, ask: the PR's live
+- **Intended base** of a PR added either way comes from its repo's row. With no such row, or rows for several
+  bases, ask: the PR's live
   base proves nothing.
 - **No record**: propose a set from that search and ask the user to confirm it, then record it.
 
@@ -63,8 +65,9 @@ row names, on a host this project already uses; ask before contacting any other.
 1. **Fetch the issue** the user named, or the one an `open-pr` run is delivering (**Fetch an item**, every
    page of comments), and note its state and version. Already in the mapped state: report it and stop without
    writing. Ask before moving when the issue is closed or in a waiting state (`needs-*`, `wontfix`), or when
-   the newest record says `Moved:`: that set was already handed over, so someone sent the issue back. Any
-   other open state is fine, whoever or whatever put it there.
+   it was handed over before and sent back: the newest record says `Moved:`, or the issue's history, where the
+   tracker shows it, has it in the mapped state since that record. Any other open state is fine, whoever or
+   whatever put it there. With nobody to ask, report it and stop.
 2. **Build the set** as above. A `not opened` row or a dispute stops here.
 3. **Check the hosts**, passing every required PR:
    ```bash
@@ -78,7 +81,8 @@ row names, on a host this project already uses; ask before contacting any other.
    earlier result, a PR description or a tracker badge.
 4. **Recheck, then move once.** Fetch the issue and its comments again. If its state or the set changed, go
    back to step 1. Otherwise **Move an item** to `merged`, giving the state just read as the expected one,
-   and verify it. Then append the same record with the line `Moved: <state>`. On a conflict, start again from step 1; on an unknown outcome, reconcile it
+   and verify it. Then append the same record with the line `Moved: <state>`; if that comment
+   fails, say so, because a later check could then repeat the move. On a conflict, start again from step 1; on an unknown outcome, reconcile it
    ([writes.md](../issue-tracker/writes.md)) and never resend blindly.
 5. **Report** each PR with its base and state, the move or why there was none, and what could not be ruled
    out: a tracker without a conditional move can miss an edit made between the recheck and the move, and a
