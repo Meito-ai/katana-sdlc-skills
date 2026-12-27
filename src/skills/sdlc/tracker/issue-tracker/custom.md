@@ -6,8 +6,8 @@ in the [Adapter file](SKILL.md#adapter-file) shape, with no SDK, script or plugi
 ## Connections
 
 A tracker connects through an authenticated MCP server, an HTTP API (documentation and base URL), or both.
-Ask which to use. With both, an operation uses MCP when a tool covers it and HTTP
-for the gaps, and the adapter names the connection of every operation. Only connections on the adapter's
+Ask which to use. With both, use MCP where a tool covers the operation and HTTP
+for the gaps; the adapter names the connection of every operation. Only connections on the adapter's
 `Connections:` line are allowed: `MCP only` means no HTTP call, script or other client may stand in for a
 missing tool.
 
@@ -18,7 +18,7 @@ reports. When access is missing, name the server, variable or scope needed and w
 ## Discover
 
 Read the MCP server's tool definitions and the API documentation (authentication, pagination, rate and body
-limits) before asking. Find in them, where they exist:
+limits) before asking. Find in them:
 
 - filing targets, and how an item's workflow is selected (by team, project, board or type);
 - workflow states and transitions;

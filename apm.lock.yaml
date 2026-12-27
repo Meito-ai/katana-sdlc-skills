@@ -375,7 +375,7 @@ dependencies:
   - .claude/skills/issue-tracker/writes.md
   deployed_file_hashes:
     .agents/skills/issue-tracker/SKILL.md: sha256:dd9b5e4f5ddf87bddb2ee63bac74516e97067154dcae48f6d6d419cdebffa4f1
-    .agents/skills/issue-tracker/custom.md: sha256:aabe09da80418aa8a8cde4ddec1327c093a3955bfd2cf55b7aa6635775f16ea6
+    .agents/skills/issue-tracker/custom.md: sha256:c9bf53271eba4af8724056182f63b217d0717218b202ed09f52113e447b237f8
     .agents/skills/issue-tracker/trackers/github.md: sha256:853218edc78aa2e8fff40162a4afa49f8940568b9196a50859c09c1b36e98d9b
     .agents/skills/issue-tracker/trackers/gitlab.md: sha256:88bae9af05f63947c0b8a3ddd33a8e7f071feafae88b4a40dae90147f53a5c9e
     .agents/skills/issue-tracker/trackers/jira.md: sha256:23a1be218188a68bb8eef551c7790597b3129f26577e470ab8632571a77e7b07
@@ -383,7 +383,7 @@ dependencies:
     .agents/skills/issue-tracker/verify.md: sha256:d540986159bcf1c65dd7f2dd0cb0389dbb93e89108de49dd216283b32858da76
     .agents/skills/issue-tracker/writes.md: sha256:0ec72e31fb5302db96ae42f67bf4572c70a6c4bbb90c9ba93cca832d1bf8934f
     .claude/skills/issue-tracker/SKILL.md: sha256:dd9b5e4f5ddf87bddb2ee63bac74516e97067154dcae48f6d6d419cdebffa4f1
-    .claude/skills/issue-tracker/custom.md: sha256:aabe09da80418aa8a8cde4ddec1327c093a3955bfd2cf55b7aa6635775f16ea6
+    .claude/skills/issue-tracker/custom.md: sha256:c9bf53271eba4af8724056182f63b217d0717218b202ed09f52113e447b237f8
     .claude/skills/issue-tracker/trackers/github.md: sha256:853218edc78aa2e8fff40162a4afa49f8940568b9196a50859c09c1b36e98d9b
     .claude/skills/issue-tracker/trackers/gitlab.md: sha256:88bae9af05f63947c0b8a3ddd33a8e7f071feafae88b4a40dae90147f53a5c9e
     .claude/skills/issue-tracker/trackers/jira.md: sha256:23a1be218188a68bb8eef551c7790597b3129f26577e470ab8632571a77e7b07
@@ -392,7 +392,7 @@ dependencies:
     .claude/skills/issue-tracker/writes.md: sha256:0ec72e31fb5302db96ae42f67bf4572c70a6c4bbb90c9ba93cca832d1bf8934f
   source: local
   local_path: ./src/skills/sdlc/tracker/issue-tracker
-  content_hash: sha256:e0e1cc5620194a96125b0e044caac29a62d3fffe4e22ede7a550f8e2cc3a938c
+  content_hash: sha256:975b3234d56345441c7109535d6ecb453ff0c285622f1be7faeab4e36e763511
   is_dev: true
 - repo_url: _local/open-pr
   name: open-pr
@@ -2223,7 +2223,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/tracker/issue-tracker
   active_owner: ./src/skills/sdlc/tracker/issue-tracker
-  content_hash: sha256:aabe09da80418aa8a8cde4ddec1327c093a3955bfd2cf55b7aa6635775f16ea6
+  content_hash: sha256:c9bf53271eba4af8724056182f63b217d0717218b202ed09f52113e447b237f8
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/issue-tracker/trackers/github.md
@@ -4176,7 +4176,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/tracker/issue-tracker
   active_owner: ./src/skills/sdlc/tracker/issue-tracker
-  content_hash: sha256:aabe09da80418aa8a8cde4ddec1327c093a3955bfd2cf55b7aa6635775f16ea6
+  content_hash: sha256:c9bf53271eba4af8724056182f63b217d0717218b202ed09f52113e447b237f8
 - kind: project-relative
   target: claude
   value: .claude/skills/issue-tracker/trackers/github.md
