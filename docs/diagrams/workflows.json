@@ -206,7 +206,7 @@
           [646, 52, 270, "skill", "check-ready", "Blockers, UX and size"],
           [960, 52, 270, "check", "Route", "Pick one destination"],
           [1296, 52, 500, "outcome", "Question • answer with citations", "Leave item open; reroute if change needed."],
-          [1840, 52, 516, "outcome", "Duplicate • link original", "Comment on original; close duplicate tracker item."],
+          [1840, 52, 516, "outcome", "Duplicate • link original", "Ask first; then comment and close the duplicate."],
           [648, 148, 580, "check", "Ready issue or direct request → implement-issue", "Unblocked item or single-session scope."]
         ],
         "arrows": ["M294 84 H325", "M608 84 H639", "M922 84 H953", "M1236 84 H1289", "M1260 84 V140 H2098 V122", "M1095 120 V142"],
@@ -345,13 +345,14 @@
         "hint": "Humans review and merge every PR. Retire local branches only after proving the work survived on the default branch.",
         "bounds": [12, 2062, 2376, 150],
         "steps": [
-          [18, 56, 380, "outcome", "Reviewable PR", "Checks, security check, summary"],
-          [458, 56, 380, "human", "Engineer, PO or PD", "Review, approve and merge"],
-          [898, 56, 480, "utility", "branch-shutdown", "Verify work survives on default branch"],
-          [1438, 56, 420, "human", "Engineer confirms removal", "Preview untracked/ignored files"],
-          [1918, 56, 438, "outcome", "Retired branch", "Remove worktree and branches"]
+          [18, 56, 340, "outcome", "Reviewable PR", "Checks, security, summary"],
+          [408, 56, 340, "human", "Engineer, PO or PD", "Review, approve and merge"],
+          [798, 56, 370, "skill", "check-merge", "Optional move after all PRs merge"],
+          [1218, 56, 370, "utility", "branch-shutdown", "Verify work survives on main"],
+          [1638, 56, 340, "human", "Engineer confirms removal", "Preview untracked files"],
+          [2028, 56, 328, "outcome", "Retired branch", "Remove worktree, branches"]
         ],
-        "arrows": ["M404 88 H451", "M844 88 H891", "M1384 88 H1431", "M1864 88 H1911"]
+        "arrows": ["M364 88 H401", "M754 88 H791", "M1174 88 H1211", "M1594 88 H1631", "M1984 88 H2021"]
       }
     ],
     "arrows": ["M1200 376 V394 H400 V448", "M1200 394 V448", "M1200 394 H2000 V448", "M400 1012 V1036 H1200 V1059", "M2000 1012 V1036 H1200 V1059", "M1200 1012 V1059", "M1856 1212 V1230 H488 V1460 H188 V1475", "M1444 1230 V1245", "M228 2028 V2055"],

@@ -157,9 +157,10 @@ upstream skills agents use *while working here*).
 - `src/skills/<category>/<name>/SKILL.md`: the published skills. SDLC skills sit under
   `src/skills/sdlc/{planning,design,delivery,workspace,tracker}/`; the folder states the purpose.
 - `test/`: the offline suite (`npm test`), one folder per skill or tool; specs never live in a skill.
-- `eval/`: the five optional end-to-end evaluation scenarios (`npm run eval`), run on demand only.
+- `eval/`: the seven optional end-to-end evaluation scenarios (`npm run eval`), run on demand only.
 - `scripts/`: repo tooling (validators, doc and version sync).
-- `docs/`: the user guides and contributor references (`docs/contributing/`).
+- `docs/`: the user guides, contributor references (`docs/contributing/`) and accepted design decisions
+  (`docs/architecture/adr/`).
 
 ### Generated vs authored — do not confuse them
 
@@ -194,7 +195,7 @@ npm test                                       # offline suite; one file: node -
 npm run docs:check                             # read-only doc checks, full offline suite and README inventory
 npm run docs:refresh                           # rebuild generated art, diagrams and README inventory
 npm run readme:stamp                           # restamp catalog entries, after reviewing them
-npm run eval -- --list                         # list the 5 optional scenarios (no model calls)
+npm run eval -- --list                         # list the 7 optional scenarios (no model calls)
 npm run eval -- <scenario> --runner claude     # run one optional scenario on demand
 npm run changeset                              # or npx changeset --empty
 ```

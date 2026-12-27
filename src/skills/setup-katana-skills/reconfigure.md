@@ -29,7 +29,7 @@ run or installed in focused tracker mode.
   target.
 - **Change board**: only when the adapter's Move an item reads `Board:`. Pick it and revalidate
   `States:`; `Backlog:` stays unchanged.
-- **Edit mappings**: the States question of [tracker.md](tracker.md), preserving all other lines
+- **Edit mappings**: the States question of [tracker.md](tracker.md), `merged` included, preserving all other lines
   (including `WSJF scope:` when `wsjf` is active).
 - **Edit WSJF scope**: when `wsjf` is active (or to clear a stale `WSJF scope:`): set, change or
   clear it.
@@ -37,7 +37,7 @@ run or installed in focused tracker mode.
   `wsjf` is active) between the committed block and a local file; delete them from the old place and
   update the `Tracker lines:` pointer, so one authoritative copy remains.
 - **Refresh adapter**: only when `Tracker:` names a path. Rediscover it as `custom.md` in
-  `issue-tracker`'s directory says; show the diff, each conflict for the user to decide. Cancel
+  `issue-tracker`'s directory says; show the diff and capability changes, each conflict for the user to decide. Cancel
   keeps the file.
 - **Verify access**: verify the active adapter by `verify.md` in `issue-tracker`'s directory, without
   repeating setup.

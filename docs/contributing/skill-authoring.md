@@ -44,14 +44,15 @@ Skills under `src/skills/sdlc/` are organized by purpose:
   framing, WSJF scoring, epic slicing, codebase survey, and readiness checks.
 - **`src/skills/sdlc/design/<name>`** — technical design (`tech-design`).
 - **`src/skills/sdlc/delivery/<name>`** — implementation (`implement-issue`), targeted security
-  review (`security-review`), PR publishing and monitoring (`open-pr`), and GitHub PR visual
-  summaries (`visual-pr`).
+  review (`security-review`), PR publishing and monitoring (`open-pr`), post-merge checks
+  (`check-merge`), and GitHub PR visual summaries (`visual-pr`).
 - **`src/skills/sdlc/workspace/<name>`** — multi-repo workspace resolution (`resolve-workspace`) and
   local Git worktree utilities (`bare-clone-workflow`, `branch-shutdown`).
 - **`src/skills/sdlc/tracker/<name>`** — shared issue-tracker adapter library (`issue-tracker`).
 
 Skills stay short, prose-driven, and composable without mandatory `## Inputs`/`## Outputs`/`## Results`
-schemas, last-line result tokens, run folders, ledgers, or scripted routing. Keep reusable skills
+schemas, last-line result tokens, run folders, ledgers, or scripted routing (one exception: the temporary
+[verification ledger](../architecture/adr/0002-temporary-verification-ledger.md)). Keep reusable skills
 independent of the orchestrator. Use the [Open Factory Spec](https://www.warp.dev/open-source/open-factory-spec)
 for factory definitions. Keep implementation-specific examples in the
 [orchestration guide](../orchestration.md).
@@ -59,7 +60,7 @@ for factory definitions. Keep implementation-specific examples in the
 ### Invocation policy (`disable-model-invocation`)
 
 - **Model-invoked skills omit `disable-model-invocation`.** Any skill another skill can call —
-  including `tech-design`, `implement-issue`, `security-review`, `open-pr`, `visual-pr`,
+  including `tech-design`, `implement-issue`, `security-review`, `open-pr`, `check-merge`, `visual-pr`,
   `draft-spec`, `outcome-framing`, `wsjf`, `slice-spec`, `survey-area`, `check-ready`,
   `resolve-workspace`, `bare-clone-workflow`, `branch-shutdown`, and `issue-tracker` — stays
   model-invoked so higher-level skills can invoke it via the `Skill` tool.
@@ -88,6 +89,7 @@ repos with no `package.json`). Rules:
 | Script | Concrete error it prevents |
 | --- | --- |
 | `open-pr/scripts/guard.mjs` | Stateless host check before modifying an existing PR; stops accidental pushes/edits to the wrong repo, a merged/closed PR, another branch, or a PR whose head moved since last checked. |
+| `check-merge/scripts/merged.mjs` | Read-only check that every required PR is merged into its intended base; prevents moving an issue on a partial, retargeted, reopened or unreadable PR set. |
 | `visual-pr/scripts/{cli,contract,description,hook}.mjs` | Deterministic marker replacement and SHA stamping; prevents clobbering human-authored PR descriptions outside the managed block and detects stale summaries after a push. |
 | `wsjf/scripts/wsjf.mjs` | Deterministic WSJF arithmetic, tie-breaking, and ranking; prevents arithmetic mistakes when ordering comparable backlog items. |
 | `bare-clone-workflow/scripts/bare-clone-init.sh` | Atomic bare-clone setup, refspec configuration, default worktree creation, and workspace registration; prevents malformed `.bare`/`.git` layouts. |

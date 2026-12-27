@@ -96,9 +96,9 @@ On cycles, unresolved blockers, partial failures, or reruns with partial childre
    descending WSJF while keeping unscored positions and ties in approved order (when `wsjf` is
    absent, follow dependencies and the approved order). Prefix new batch titles `n/N · <title>`
    (`N` = this batch only).
-2. **Reconcile and create**: re-fetch live children (**Fetch an item**). Leave pre-existing children
-   untouched; match any already-created tickets from an interrupted batch by title so reruns never
-   duplicate them. Handle missing labels per [labels.md](labels.md). For each pending ticket in
+2. **Reconcile and create**: re-fetch all live children, open and closed (**Fetch an item**). Leave
+   pre-existing children untouched; on a rerun match already-created tickets per [recovery.md](recovery.md)
+   so none is duplicated. Handle missing labels per [labels.md](labels.md). For each pending ticket in
    execution order, **Create an item** (`n/N ·` title, parent=epic, real blocker IDs, labels per
    `draft-spec`'s label plan: `needs-info` if placeholders or open choices remain, `needs-ui-design`
    on `UI: yes` slices of a `needs-ui-design` epic, and `ready-for-agent` only on eligible issues
@@ -110,8 +110,8 @@ On cycles, unresolved blockers, partial failures, or reruns with partial childre
    `## Execution plan` Mermaid `flowchart LR` showing every live child (real ID + short title) and
    direct child-to-child blocker edges (keeping independent children parallel), replacing an
    existing `## Execution plan` in place or inserting before `## WSJF` / `# Spec` (else appending),
-   without altering the card, `## WSJF`, or `# Spec`. Write via **Update an item**, write any
-   cold-start anchor WSJF blocks when `wsjf` ran, and move the epic to `ready` per
+   without altering the card, `## WSJF`, or `# Spec`. Write via **Update an item**, write
+   cold-start anchor WSJF blocks only once approved (`wsjf` `callers.md`), and move the epic to `ready` per
    [moves.md](moves.md). If the tracker is unreachable, return pasteable tickets in execution order
    with `n/N ·` titles and `Blocked by:` lines.
 

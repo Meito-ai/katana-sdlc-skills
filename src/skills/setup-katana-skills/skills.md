@@ -17,6 +17,7 @@ Read this in step 1. Every skill comes from `Meito-ai/katana-sdlc-skills` at `sr
 | `implement-issue` | `sdlc/delivery/implement-issue` | knowledge base, `Checks:` and optional `E2E:` lines; declares `tdd`, `diagnosing-bugs` and `code-review` from `mattpocock/skills` | always |
 | `security-review` | `sdlc/delivery/security-review` | none: targeted security review for sensitive diffs and PR repairs | always |
 | `open-pr` | `sdlc/delivery/open-pr` | none: publishes/reuses GitHub PRs or GitLab MRs and watches CI/feedback | always |
+| `check-merge` | `sdlc/delivery/check-merge` | the optional `merged` entry in `States:` | always |
 | `visual-pr` | `sdlc/delivery/visual-pr` | PR description rule and optional refresh hook | on GitHub |
 | `resolve-workspace` | `sdlc/workspace/resolve-workspace` | none: reads factory repo pointers and linked repos at run time | `AGENTS.md` has a `<!-- factory-repo:start -->` block |
 | `bare-clone-workflow` | `sdlc/workspace/bare-clone-workflow` | worktree rules, bootstrap commands, and optional bare-clone conversion | always |
@@ -34,7 +35,8 @@ Picking `slice-spec` also picks `tech-design`, `survey-area`, `draft-spec` and `
 Picking `bug-intake` also picks `survey-area`, `draft-spec`, `check-ready` and `issue-tracker`.
 Picking `intake` also picks `survey-area`, `check-ready`, `bug-intake`, `build-up-spec`, `slice-spec`, `implement-issue` and `issue-tracker`, and so what those pick.
 Picking `implement-issue` also picks `check-ready`, `tech-design`, `security-review`, `open-pr` and `issue-tracker`.
-Picking `open-pr` also picks `security-review` and `issue-tracker`.
+Picking `open-pr` also picks `security-review`, `check-merge` and `issue-tracker`.
+Picking `check-merge` also picks `issue-tracker`.
 On GitHub, picking `open-pr` or `implement-issue` also picks `visual-pr`. On GitHub means `origin` or a factory repo's linked repo `remote` is on GitHub.
 In a factory repo, picking any of `intake`, `build-up-spec`, `bug-intake`, `tech-design`, `slice-spec` and `implement-issue` also picks `resolve-workspace`.
 `wsjf` is optional for `build-up-spec`, `bug-intake`, `slice-spec`, and `intake`: on first setup (no other Katana skills or `<!-- katana-skills:start -->` block yet), it starts selected and can be unchecked even when those skills are picked; on later runs and upgrades, it starts selected only if already installed (including moved paths), and can be added or removed independently without forcing or blocking those skills.

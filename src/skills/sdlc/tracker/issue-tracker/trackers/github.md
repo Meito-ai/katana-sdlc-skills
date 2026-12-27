@@ -15,6 +15,20 @@ Epic label: yes
 Epics are issues labelled `Epic`; slices are sub-issues (`--parent`); blockers are native blocked-by links;
 PRD is a `# Spec` section in the epic body.
 
+## Capabilities
+
+- Conditional update: no
+- Proposals: no
+- Idempotent create: no
+- Labels: incremental; a label must exist first
+- Links: parent, blocker and duplicate are native; related is body text
+- Closed children: listed (`subIssues` carries `state`)
+- Delete: `gh issue delete <n> --yes` (permanent, needs admin; effect on sub-issues unknown)
+- Actor: `gh api user --jq .login`
+- Merge automation: a closing keyword in the PR description or a commit, or a PR linked under Development,
+  closes the issue on merge to the default branch. A repo turns it off by clearing "Auto-close issues with
+  merged linked pull requests" in its settings.
+
 ## 1. List targets
 
 **Native.** `gh repo list <owner> --no-archived --json nameWithOwner,hasIssuesEnabled` (target: `owner/name`).

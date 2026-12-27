@@ -15,6 +15,19 @@ Epic label: no
 Native `Epic` issue type (no `Epic` label); slices via `parent`; blockers via `Blocks` links; PRD is
 `# Spec` in description. Target: project key.
 
+## Capabilities
+
+- Conditional update: moves only (the live transition check)
+- Proposals: unknown
+- Idempotent create: unknown
+- Labels: full set; applying a new label creates it
+- Links: parent, `Blocks`, `Relates` and `Duplicate` are native
+- Closed children: listed (JQL without a status filter)
+- Delete: no (`delete_jira` tools are off by default; effect on children unknown)
+- Actor: `atlassianUserInfo`
+- Merge automation: unknown per site; workflow triggers, automation rules and smart commits can move an
+  issue, so ask a project admin which are on.
+
 ## 1. List targets
 
 **Native.** `listJiraProjects`.

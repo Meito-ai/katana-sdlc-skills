@@ -102,8 +102,8 @@ updates.
    create approved missing labels (**Labels**), **Create an item** or **Update an item**
    incrementally ([refining.md](refining.md); epic PRD per [epic.md](epic.md); amend parent PRD via
    **Epic PRD**; plus any separate item explicitly approved in grilling and listed in the preview),
-   move per [moves.md](moves.md), and when `wsjf` ran, embed the WSJF block and write any cold-start
-   anchor blocks via `wsjf` `upsert` + **Update an item**. If the tracker is unreachable, return
+   move per [moves.md](moves.md), and when `wsjf` ran, embed the WSJF block and write any approved
+   cold-start anchor blocks via `wsjf` `upsert` + **Update an item**. If the tracker is unreachable, return
    pasteable text.
 4. **Hand off**: report the link or unsaved text. For a deferred item, suggest `/tech-design <id>`
    (or settling during `/implement-issue <id>` for an issue) and stop. For a ready epic, ask once

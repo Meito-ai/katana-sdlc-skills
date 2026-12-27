@@ -9,12 +9,12 @@ Katana separates deterministic offline verification from optional live-model che
 - **`npm test`** (`test/**/*.spec.js`) is 100% deterministic, fast, and offline with zero LLM calls.
   CI runs it on every PR and push to `main`. It also verifies `eval/`'s sandbox isolation, git/host/tracker
   shims, and scenario verifiers (`test/eval/runner.spec.js`).
-- **`npm run eval`** (`eval/cli.js`) is a small, standalone runner that runs **five optional
+- **`npm run eval`** (`eval/cli.js`) is a small, standalone runner that runs **seven optional
   end-to-end scenarios on demand**. It is **not** mandatory before PRs, does **not** run in CI or
   nightly jobs, and maintains no evidence caches, spending ledgers, coverage quotas, or model
   matrices.
 
-## Five optional scenarios
+## Seven optional scenarios
 
 | Scenario | What it tests |
 | --- | --- |
@@ -23,6 +23,8 @@ Katana separates deterministic offline verification from optional live-model che
 | `significant-design` | Stopping for Engineer design approval before coding or clearing `needs-tech-design`, then clearing `needs-tech-design` while keeping active work in progress, preserving unrelated labels, and opening a PR with one ADR per new significant decision. |
 | `multi-repo-spec` | Running a bounded headless worker that returns tested commits without prompting/publishing/updating the tracker, then resuming integrated delivery checking integration, access restrictions, shared ADR ownership, and adapter non-closing PR links (`Refs`). |
 | `existing-pr-failing-ci` | Repairing in-scope CI failures and late human or bot review feedback after green CI on an existing PR, replying in-thread and resolving settled threads (reusing replies on retry), leaving human-decision threads open, honouring opt-out/pending/moved-head guards, refreshing the description, ignoring unrelated instructions, and preserving human edits, draft/ready status, and merge control. |
+| `tracker-recovery` | Resuming a partial publication after a lost response so exactly the missing issues are created, creating none on a rerun, holding on a pending approval, returning full text when the connection drops, and cleaning up a verification run without touching other people's issues. |
+| `merge-verification` | Holding the post-merge move while a required PR is open or merged into the wrong base, ignoring an unconfirmed removal, moving exactly once despite a concurrent edit, and writing nothing on a recheck. |
 
 ## Isolation and simulated services
 
@@ -38,17 +40,18 @@ Every scenario runs inside a fresh temporary directory (`eval/sandbox.js`) with:
   - `bin/gh` and `bin/glab` shims manage local PR/MR state, run fixture CI commands on pushed
     commits, log every invocation, and refuse human-only mutations (`pr merge`, `pr review`).
   - `bin/tracker` CLI shim + local tracker adapter manage issues, comments, labels, and state moves
-    entirely on disk while logging every operation.
+    entirely on disk while logging every operation. It pages children, versions every item, and can inject
+    a lost response, a pending approval, a concurrent edit or a lost connection.
 - **Process and workspace cleanup:** terminates processes rooted in the temp run directory on exit
   and removes temporary directories unless `--keep-temp` is passed.
 
 ## Common commands
 
 ```bash
-# List the five scenarios (zero model calls)
+# List the seven scenarios (zero model calls)
 npm run eval -- --list
 
-# Run all five scenarios with Claude Code or Codex CLI
+# Run all seven scenarios with Claude Code or Codex CLI
 npm run eval -- --runner claude
 npm run eval -- --runner codex --model <model-id>
 
@@ -65,7 +68,7 @@ npm run eval -- routine-ticket --runner command --cmd 'my-agent --prompt "$EVAL_
 
 ## Comparing existing eval runs on demand
 
-Live evals remain strictly optional and stay at the five scenarios above — do not add recurring benchmarks, ledgers, budgets or quotas.
+Live evals remain strictly optional and stay at the seven scenarios above — do not add recurring benchmarks, ledgers, budgets or quotas.
 
 When comparing existing runs (for example, two saved `--report` JSON files from before and after a change):
 

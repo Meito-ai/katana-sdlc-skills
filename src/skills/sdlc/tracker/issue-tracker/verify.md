@@ -1,107 +1,108 @@
 # Verify a connection
 
-Read this to verify a shipped or host adapter: when it is chosen, or later on the active one. Discovery
-reads documentation and tool lists, never the tracker; verification calls the tracker, so an operation
-discovery found stays `documented, untested` until a verification run calls it. Verification writes no
-tracker line. Keep credentials as discovery does: names, never values.
+Read this to verify a shipped or host adapter: when it is chosen, or later on the active one. It writes no
+tracker line, and records credential names, never values.
 
 ## Levels
 
 Offer three, leading with **Read-only**:
 
-- **Skip**: no verification call and no test write. Save it unverified when every mandatory operation
-  ([custom.md](custom.md#compatibility-report)) is documented: `native`, `fallback` or
-  `documented, untested`. Flows still run the adapter's `## Check` before their first operation.
+- **Skip**: no call. Save it unverified when every mandatory operation
+  ([custom.md](custom.md#compatibility-report)) is documented. Flows still run `## Check` first.
 - **Read-only**: run `## Check`, then **List targets**; in one target the user picks, **Search** for open
-  items, **Fetch** one with its comments, read its **Labels**, and list the workflow states (the
-  adapter's `## Workflow`, or what **Move an item** reads), each where the adapter supports it. It
-  creates, changes and deletes nothing.
+  items, **Fetch** one with its comments, read its **Labels**, and list the workflow states, each where the
+  adapter supports it. It changes nothing.
 - **End-to-end**: Read-only first, then the [test writes](#test-writes), only after the approval below.
 
 ## Before any test write
 
 Explain, then ask:
 
-- **The writes**: the test items and the test label to create, and each change the
-  [test writes](#test-writes) make to them.
-- **Side effects**: notifications to assignees, watchers or subscribers; webhooks, automation rules and
-  integrations the destination may fire; and what cleanup cannot undo: an item the adapter cannot
-  delete stays closed, a test label the adapter cannot delete stays, unless it exists only while an
-  item carries it, and activity history and sent notifications remain.
-- **The destination**: ask the user to choose the testing destination (a target from **List
-  targets**). Recommend a sandbox, a test team, project or repository, when one is listed; otherwise
-  say none was found.
+- **The writes**: the test items, the test label and each change below.
+- **Side effects**: notifications, webhooks, automation and integrations the destination may fire, and what
+  cleanup cannot undo (activity history, sent notifications, anything the adapter cannot delete).
+- **The destination**: a target from **List targets**. Recommend a sandbox, test team, project or
+  repository when one is listed; otherwise say none was found.
+- **Cleanup**: **close only** (default), **safe deletion** where `Delete:` is supported, or **manual** (leave
+  everything and list it).
 
-Make no test write before the user's explicit yes to those writes in that destination. Anything else
-keeps the Read-only results and ends the run there.
+Make no test write before an explicit yes to those writes in that destination; anything else ends the run
+with the Read-only results.
+
+## The run ledger
+
+Keep a temporary file at `<git-common-dir>/katana/verify/<run id>.json` (`git rev-parse
+--git-common-dir`; run id `<YYYYMMDD-HHMM>-<4 random hex>`), outside the working tree. Record the
+adapter, destination, account, cleanup choice and, for each item, comment, label and link: the intent
+before the write, then its id, creation time, parent and links, and last verified state and version.
+Delete the file once cleanup is verified; until then it is how another session resumes. At the start,
+offer to finish any ledger already there. A ledger entry with no id is an `unknown` write: reconcile it by
+[writes.md](writes.md).
 
 ## Test writes
 
-Work only in the approved destination, and only on items this run created. Title each
-`[katana verification] <date and time>`, with a body saying it is a temporary test item, safe to
-delete. Never edit, label, move or comment on an existing item. Exercise what the adapter supports, in order, keeping each item's link:
+Work only in the approved destination and only on items this run created. Title each `[katana verification
+<run id>] <purpose>`, with a body saying it is a temporary test item. Exercise what the adapter supports,
+in order:
 
-1. **Create an item**: the first test item, a plain one; then **Fetch** it back.
-2. **Update an item**: edit its body.
-3. **Labels**: create this run's test label `katana-verification-<YYYYMMDD-HHMM>` in the approved
-   destination (its team, project or repository, not the whole workspace), add it to the first test
-   item, then remove it. The name holds no space, since some trackers' labels reject one.
+1. **Create an item**, then **Fetch** it back.
+2. **Update an item**: edit its body. With a conditional update, also send a stale version and expect a
+   refusal.
+3. **Labels**: when `Delete:` covers labels or the user approved one that stays, create
+   `katana-verification-<run id>` in the destination only, add it, then remove it. Otherwise use an existing
+   label and create none.
 4. **Comment**: write one, then read it back.
-5. **Epic PRD** and **Frontier**, only when the adapter's epics are items of the approved destination:
-   create a test epic as its `## Epics` says, with an existing Epic label or epic type, and a test child
-   under it; attach the epic's PRD, then run **Frontier**, `verified` only when it returns the child. An
-   epic outside the destination (such as a group-level one), or no Epic label or type in it, leaves both
-   `documented, untested`, with the reason.
-6. **Close as duplicate**: create a second plain test item and close it as a duplicate of the first.
-7. **Move an item**: move the first test item to a katana state `States:` maps. `States: none`, a workflow
-   without the mapped state, a transition the workflow does not offer from the item's state, or a test
-   item not on the `Board:` Project leaves it `documented, untested`, with the reason. An access error
-   (a missing scope or permission, including an empty transition list for a user who lacks the
-   permission to move items) makes it `failed`.
+5. **Epic PRD** and **Frontier**, only when epics live in the destination and it has the Epic label or type:
+   create a test epic and a child, attach the PRD, and expect **Frontier** to return the child.
+6. **Close as duplicate**: close a second test item as a duplicate of the first. Then **Fetch** its closed
+   state, and check a closed child still appears under its epic.
+7. **Move an item**: move the first item to a state `States:` maps. No mapping, no such transition or no
+   board entry leaves it untested, with the reason; an access error is `failed`.
 
-**PR link** writes only PR text, so it stays `documented, untested`.
+**PR link** writes only PR text, so it stays untested.
 
 ## Cleanup
 
-Clean up after the last test write, and right after a failure. For each test item, delete it where the
-adapter can, else close it, and try every item even after one fails. Report each item left behind with
-its link: closed (it could only be closed) or still open (cleanup failed, with the reason). Take each
-test item off a `Board:` Project it was added to, or report its card. Delete this run's test label where the adapter can, never a label it did not create; else report it
-with its link. A label that exists only while an item carries it is gone once removed, not a leftover.
+Run it after the last test write, after a failure, or when resuming a ledger. Work children first, and
+fetch each item and its complete child list right before touching it. Close or delete an item only when all
+of these hold:
+
+- the ledger holds its id, and its title and creator match this run;
+- its version matches the last verified one, with no edit, comment or link by anyone else;
+- every page of children was read, and each child is in the ledger and already cleaned up. This covers
+  closing too: some trackers close or delete children with their parent.
+
+Otherwise skip that item and every ancestor, and report the tree with links and the reason. Deletion also
+needs `Delete:` to be a known value; `unknown` means close instead. A lost response is reconciled, never
+resent. Delete only this run's label, and only when no other item carries it. Record each result, verify
+it, and keep the ledger while anything is left. **Manual** changes nothing and lists every link.
 
 ## Report
 
-Open with the `## Check` call and its result; when it fails, show the failing call and its output, and
-mark the operations `documented, untested`. Then one row for each of the 12 operations: its status,
-and the evidence or failure reason.
+Open with the `## Check` call and result; if it fails, show the call and output. Then one row for each of
+the 12 operations:
 
-| Operation | Status | Evidence |
-|---|---|---|
+| Operation | Status | Evidence | Client | Detail or limitation |
+|---|---|---|---|---|
 
-- `verified`: called in this run and succeeded; evidence is the call and a non-secret result (an id, a
-  count, a link).
-- `documented, untested`: the adapter supports it, but this run did not call it.
-- `failed`: called and failed; give the error and what access it names.
-- `unsupported`: the adapter has neither a native call nor a fallback.
+- **Status**: `verified`, `failed` (the error and the access it names), `unsupported` (no native call or
+  fallback) or `documented, untested`.
+- **Evidence**: `documented` (docs or tool list only), `simulated` (a fake tracker), `script-verified` (a
+  script made the live call) or `agent-verified` (this agent made it). Only the last two support `verified`,
+  and only for the client that ran: another client or MCP server stays `documented`.
+- A read never verifies a write.
 
-A read never verifies a write: an operation that writes, Labels and Comment included, is `verified` only
-by its own successful write, so a Read-only run leaves it `documented, untested`, noting the read that
-passed. Keep
-tokens, headers and other credential values out of the evidence. End with the level, the destination
-and the [cleanup](#cleanup) list.
+Update a host adapter's `## Capabilities` from what was seen, in the previewed draft. End with the level,
+the destination, the cleanup list and any ledger left.
 
 ## On failure
 
 Show the report, then offer:
 
-- **Retry**: run the same level again.
-- **Fix and continue**: name what is missing (the server to connect, the variable to set, the scope to
-  grant); once the user fixes it, run the level again from the failed operation, with new test items
-  where cleanup removed the old ones.
-- **Save unverified**: only when every mandatory operation is supported by the adapter, natively or by a
-  fallback, even one that `failed` in this run. A mandatory operation `unsupported` blocks activation.
-- **Cancel**: drop the configuration change. Report any test artifacts cleanup could not remove
-  apart from it: those writes were approved and stay.
+- **Retry** the same level.
+- **Fix and continue**: name the server, variable or scope that is missing, then resume from the failed
+  operation.
+- **Save unverified**: only when no mandatory operation is `unsupported`.
+- **Cancel**: drop the configuration change and report test items still left.
 
-A failed check alone never replaces the active configuration. The previous configuration stays until
-the user confirms a replacement at the preview.
+The active configuration stays until the user confirms a replacement at the preview.

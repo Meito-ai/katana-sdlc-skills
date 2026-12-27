@@ -15,7 +15,7 @@ Publish reviewed branches as pull requests (GitHub) or merge requests (GitLab), 
 - **Publishing & watching**: `gh` (GitHub) or `glab` (GitLab), authenticated to the host.
 - **On GitHub**: `visual-pr` (writes and refreshes the visual summary block).
 - **When repairing security-sensitive paths**: `security-review`.
-- **When moving tracked work**: `issue-tracker`.
+- **When moving tracked work**: `issue-tracker`, and `check-merge` for the move after merge.
 - **Description-only mode**: requires no host CLI (`gh`/`glab`), no push, and no `guard.mjs`; uses `visual-pr` in file mode (`cli.mjs write --output <file>`) when installed.
 
 ## Description-only mode
@@ -43,10 +43,13 @@ Work from live Git state, the tracker, and existing PRs (no saved session files)
 5. **Cross-repo PR sets.** Publish and cross-link sibling PR URLs in each PR description before watching them together. Use `issue-tracker`'s **PR link** operation with `closing: no` for every PR delivering shared work (so merging one PR cannot auto-close unfinished sibling work), and `closing: yes` only when a single PR completes a tracked item. On partial failure, report every known URL and retry only missing repos.
 6. **Move tracker item.** Once **every** expected PR for a tracked item is open and ready (non-draft) — never while any expected PR is missing or still a draft — move that item to the mapped `in-review` state via `issue-tracker` (**Move an item**, respecting `States:` and `States: none` labels-only workflows, and preserving unrelated labels, types, parents, blockers, and readiness labels). Skip in bounded headless tasks unless explicitly assigned; report transition failures or read-back conflicts and continue when safe.
 
+7. **Record the required PR set.** Only when `States:` maps `merged` to a state: once the first PR is open, **Comment** the set on the item in `check-merge`'s format, listing every expected repo, PR and intended base, with `not opened` for the missing ones. Append a new record when a PR opens or its base changes; never edit or shorten an earlier one.
+
 ## 3. Watch CI and review feedback
 
 Applies after publishing a PR set (including via `implement-issue`) and whenever invoked on an existing PR or MR. Keep watching in the active session from live host data (no background process, monitoring script, or saved ledger):
 
+- **Merged during the watch.** When a required PR merges and `merged` is mapped to a state, run `check-merge` for its item.
 - **Window and opt-out.** Record the watch start and deadline: **30 minutes by default**, or a user-specified duration. Skip watching only on explicit user opt-out. **Green or absent CI alone never ends the watch early**—stay active until the deadline so late human and bot reviews are handled without another prompt.
 - **Poll checklist.** Poll active PRs/MRs every **60–120 seconds** (or shorter for a shorter user-specified window) until the deadline. Each poll checks:
   - current state, head SHA, and draft/ready status;
@@ -71,4 +74,4 @@ Use the same policy for human and bot threads:
 ## 5. Stop and report
 
 - **Fresh check at deadline.** At or after the deadline, run one fresh poll of every active PR/MR using the §3 poll checklist. Report **success** only when applicable checks passed (or none exist), expected reviews arrived, and all actionable findings, replies, and resolutions owed by the watch are complete on the live host. Otherwise report every pending, blocked, or unverifiable item instead of success.
-- **Handoff report.** On completion or early stop, report: PR/MR links, watch start/end times, last poll, stop reason, current head and checks, findings addressed, remaining work, and links to any threads awaiting a decision, reply, or resolution stating what is needed. If the session cannot keep watching or stopped early, include the command to resume on the existing PR (e.g., `/open-pr <pr-url>`).
+- **Handoff report.** On completion or early stop, report: PR/MR links, watch start/end times, last poll, stop reason, current head and checks, findings addressed, remaining work, and links to any threads awaiting a decision, reply, or resolution stating what is needed. If the session cannot keep watching or stopped early, include the command to resume on the existing PR (e.g., `/open-pr <pr-url>`). When `merged` is mapped to a state, also give `/check-merge <id>` to run after the merge.

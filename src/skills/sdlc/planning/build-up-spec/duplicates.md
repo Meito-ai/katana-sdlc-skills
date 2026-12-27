@@ -3,9 +3,11 @@
 Applies to step 2's initial **Search** and step 8's pre-preview **Search** (`Backlog:` target or all
 targets; read **every page** via the adapter's pagination). Skip the item itself when refining in place.
 
-- **Duplicate** (open item tracking the same work by domain concept; stop without asking):
-  1. **Comment** on original with input text (or settled summary in step 8).
-  2. For a tracker item, **Close as duplicate** against original (free text has nothing to close).
+- **Duplicate** (open item tracking the same work by domain concept): the original was only discovered, so
+  it stays read-only until the user agrees.
+  1. Show both links and ask once to **Comment** the input text (or settled summary in step 8) on the
+     original and, for a tracker item, **Close as duplicate** against it (free text has nothing to close).
+  2. On yes, write exactly that. Otherwise, or with nobody to ask, write nothing.
   3. Stop and report links (to refine the original, run this flow on its id).
 - **Overlap (not duplicate)**:
   - *Step 2*: queue as a round-1 grilling question recommending one of **Refine it instead**

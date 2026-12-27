@@ -71,9 +71,9 @@ the handoff:
 - **`answer`**: follow [answer.md](answer.md). If investigation reveals a real change is needed, add
   the findings to the request and re-route once as a change (never loop twice). Otherwise return the
   cited answer and leave any tracker item untouched.
-- **`duplicate`**: for a tracker candidate, **Comment** the request on the original item, **Close as
-  duplicate** if the input is a tracker item, and report both links. For a code-only match, report
-  the code location and stop without touching the tracker.
+- **`duplicate`**: report both links. The original was only discovered, so ask once before a **Comment**
+  with the request on it and, if the input is a tracker item, **Close as duplicate**; with no yes, or
+  nobody to ask, write nothing. For a code-only match, report the code location and stop.
 - **`bug`**: hand off to `bug-intake`.
 - **`feature`**: hand off to `build-up-spec`.
 - **`slice`**: hand off to `slice-spec`.

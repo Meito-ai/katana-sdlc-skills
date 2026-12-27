@@ -51,12 +51,18 @@ The adapters `issue-tracker` ships, in its directory:
   offered independently so either can be left unmapped to native automation without requiring `ready`) with
   current and proposed destinations: keep each valid one, flag one the workflow lacks and suggest a match,
   and propose the rest. The user may add, edit or remove one at a time, let states share a destination, or
-  choose no moves at all (`States: none`). A flow always sets the label, for agents; a destination moves
+  choose no moves at all (`States: none`). Then ask what follows a merge, recommending the first unless the
+  team has a QA or release step: keep native automation (no `merged` entry), move to a state once every
+  required PR is merged (`merged=<state>`), or no automatic move (`merged=none`). For the last two, show
+  the adapter's `Merge automation` line, what can still close an issue early, and the setting that turns it
+  off, for the user to change. A flow always sets the label, for agents; a destination moves
   the item, for people (execution moves add no labels). If a waiting state (the first four) gets a column
   and `ready` does not, ask for a `ready` column: only a move to `ready` takes an item out of a waiting
   column. Record `States: <katana state>=<tracker state>, …` only once `ready` has a column or no waiting
   state has one; a tracker with no workflow states records `States: none` (labels only). On GitHub, a
   destination is `<field>/<option>` of the `Board:` Project.
+- **Capabilities** (a tracker chosen). Show the adapter's `## Capabilities`, with connection limits, and
+  name every `unknown` or missing one and what a flow does without it.
 - **Verify** (a tracker chosen, not an inactive draft). Once `Board:` and `States:` are answered, and
   `Backlog:` when step 2 asks it, verify it by `verify.md` in `issue-tracker`'s directory.
 - **Tracker lines** (the repo is public, or its visibility is unknown, and the lines are not local

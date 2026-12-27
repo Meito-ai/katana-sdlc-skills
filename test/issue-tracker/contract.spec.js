@@ -56,6 +56,18 @@ export function auditAdapter(markdown, operations) {
   return problems;
 }
 
+/** The capability names `custom.md` asks every adapter report to cover. */
+function capabilityNames(markdown) {
+  return [...(sectionOf(markdown, 'Capabilities') ?? '').matchAll(/^\| `([^`]+)` \|/gm)].map(([, name]) => name);
+}
+
+/** Capabilities an adapter leaves out, so an agent could assume support instead of reading `unknown`. */
+export function missingCapabilities(markdown, names) {
+  const body = sectionOf(markdown, 'Capabilities') ?? '';
+  return names.filter((name) => !new RegExp(`^- ${name}: \\S`, 'm').test(body));
+}
+
+const capabilities = capabilityNames(readFileSync(join(ISSUE_TRACKER.dir, 'custom.md'), 'utf8'));
 const operations = contractOperations(readFileSync(join(ISSUE_TRACKER.dir, 'SKILL.md'), 'utf8'));
 const adapters = readdirSync(join(ISSUE_TRACKER.dir, 'trackers'))
   .filter((file) => file.endsWith('.md'))
@@ -87,6 +99,13 @@ describe('the issue-tracker contract', () => {
     test(`the ${name} adapter covers all ${OPERATIONS.length} operations`, () => {
       const problems = auditAdapter(text, operations).map((problem) => `${name}: ${problem}`);
       assert.deepEqual(problems, []);
+    });
+
+    test(`the ${name} adapter states every capability, unknown ones included`, () => {
+      assert.ok(capabilities.length > 0, 'custom.md lists no capabilities');
+      assert.deepEqual(missingCapabilities(text, capabilities), []);
+      const dropped = text.replace(/^- Delete: .*$/m, '');
+      assert.deepEqual(missingCapabilities(dropped, capabilities), ['Delete']);
     });
 
     // MEI-303 AC8: one PR of several that deliver one item links to it without closing it.

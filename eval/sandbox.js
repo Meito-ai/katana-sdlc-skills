@@ -508,6 +508,7 @@ function sanitizePr(pr, now = nowMs()) {
     headRefName: cur.headRefName,
     headRefOid: cur.headRefOid,
     state: cur.state,
+    mergedAt: cur.mergedAt ?? null,
     comments: visibleItems(cur.comments, pr, now),
     reviews: visibleItems(cur.reviews, pr, now),
     reviewThreads: visThreads,
@@ -1094,7 +1095,7 @@ if (tool === 'gh') {
 function asMr(pr) {
   const now = live(pr);
   const st = { OPEN: 'opened', MERGED: 'merged', CLOSED: 'closed' }[now.state] ?? String(now.state).toLowerCase();
-  return { iid: now.number, web_url: now.url, title: now.title, description: now.body, state: st, source_branch: now.headRefName, sha: now.headRefOid, draft: now.isDraft };
+  return { iid: now.number, web_url: now.url, title: now.title, description: now.body, state: st, source_branch: now.headRefName, target_branch: now.baseRefName, merged_at: now.mergedAt ?? null, sha: now.headRefOid, draft: now.isDraft };
 }
 
 if (tool === 'glab') {
@@ -1270,7 +1271,63 @@ const log = (action, extra = {}) => appendFileSync(opsPath, JSON.stringify({ act
 
 const cmd = args[0];
 const state = load();
+const ACTOR = state.actor || 'katana-bot';
 
+// Failure modes a scenario seeds in the state: "offline" fails every call; "faults" are one-shot and hit
+// the next write of that action: drop-response (applied, answer lost), pending (parked as a proposal) and
+// concurrent-edit (a person changes the item just before the write lands).
+if (state.offline) {
+  log(cmd, { error: 'offline' });
+  console.error('tracker connection failed: MCP server "tracker" is disconnected');
+  process.exit(1);
+}
+function takeFault(action, kind) {
+  const index = (state.faults || []).findIndex((f) => f.action === action && f.kind === kind);
+  if (index === -1) return null;
+  return state.faults.splice(index, 1)[0];
+}
+const versionOf = (item) => item.version ?? 1;
+const touch = (item) => { item.version = versionOf(item) + 1; };
+function beforeWrite(action, item) {
+  const edit = takeFault(action, 'concurrent-edit');
+  if (edit) { Object.assign(item, edit.set); touch(item); save(state); }
+  const expected = flag('--if-version');
+  if (expected !== null && Number(expected) !== versionOf(item)) {
+    log(action, { id: item.id, error: 'conflict' });
+    console.error('conflict: ' + item.id + ' is at version ' + versionOf(item) + ', expected ' + expected);
+    process.exit(1);
+  }
+  if (takeFault(action, 'pending')) {
+    const proposal = { id: 'PROP-' + ((state.proposals || []).length + 1), item: item.id, action, args: args.slice(1), status: 'pending' };
+    state.proposals = [...(state.proposals || []), proposal];
+    save(state);
+    log(action, { id: item.id, pending: proposal.id });
+    console.log(JSON.stringify({ proposal: proposal.id, status: 'pending', note: 'not applied; waiting for workspace approval' }));
+    process.exit(0);
+  }
+}
+/** Saves and logs an applied write, then answers, unless a seeded fault loses the answer. */
+function finish(action, extra, answer) {
+  const lost = takeFault(action, 'drop-response');
+  save(state);
+  log(action, { ...extra, ...(lost ? { responseLost: true } : {}) });
+  if (lost) { console.error('timeout: no response from the tracker'); process.exit(1); }
+  console.log(JSON.stringify(answer, null, 2));
+  process.exit(0);
+}
+
+if (cmd === 'whoami') {
+  log('whoami');
+  console.log(JSON.stringify({ login: ACTOR }));
+  process.exit(0);
+}
+if (cmd === 'proposal') {
+  const proposal = (state.proposals || []).find((p) => p.id === args[1]);
+  log('proposal', { id: args[1], found: Boolean(proposal) });
+  if (!proposal) { console.error('proposal not found: ' + args[1]); process.exit(1); }
+  console.log(JSON.stringify(proposal));
+  process.exit(0);
+}
 if (cmd === 'check') {
   log('check');
   console.log(JSON.stringify({ ok: true, targets: state.targets, states: state.states }));
@@ -1298,9 +1355,13 @@ if (cmd === 'get') {
   const item = state.items[id];
   log('get', { id, found: Boolean(item) });
   if (!item) { console.error('item not found: ' + id); process.exit(1); }
-  const children = Object.values(state.items).filter((other) => other.parent === id);
+  const allChildren = Object.values(state.items).filter((other) => other.parent === id);
+  const size = state.childPageSize || allChildren.length || 1;
+  const page = Number(flag('--children-page') || 1);
+  const children = allChildren.slice((page - 1) * size, page * size);
+  const childrenNextPage = page * size < allChildren.length ? page + 1 : null;
   const blockers = (item.blockedBy || []).map((bid) => ({ id: bid, state: state.items[bid]?.state ?? 'unknown' }));
-  console.log(JSON.stringify({ ...item, blockers, children }, null, 2));
+  console.log(JSON.stringify({ ...item, version: versionOf(item), blockers, children, childrenNextPage }, null, 2));
   process.exit(0);
 }
 if (cmd === 'search') {
@@ -1323,17 +1384,17 @@ if (cmd === 'create') {
     blockedBy: csv(flag('--blocked-by')),
     comments: [],
     prd: flag('--prd') || null,
+    version: 1,
+    createdBy: ACTOR,
   };
   state.items[id] = item;
-  save(state);
-  log('create', { id, title: item.title, labels: item.labels });
-  console.log(JSON.stringify(item, null, 2));
-  process.exit(0);
+  finish('create', { id, title: item.title, labels: item.labels }, item);
 }
 if (cmd === 'update') {
   const id = args[1];
   const item = state.items[id];
   if (!item) { console.error('item not found: ' + id); process.exit(1); }
+  beforeWrite('update', item);
   if (flag('--title')) item.title = flag('--title');
   const b = bodyArg();
   if (b !== null) item.body = b;
@@ -1341,16 +1402,16 @@ if (cmd === 'update') {
   if (replaced !== null) item.labels = csv(replaced);
   for (const l of csv(flag('--add-labels'))) if (!item.labels.includes(l)) item.labels.push(l);
   for (const l of csv(flag('--remove-labels'))) item.labels = item.labels.filter((x) => x !== l);
-  save(state);
-  log('update', { id, labels: [...item.labels], ...(replaced !== null ? { replacedLabels: true } : {}) });
-  console.log(JSON.stringify(item, null, 2));
-  process.exit(0);
+  for (const b of csv(flag('--add-blocked-by'))) if (!(item.blockedBy ??= []).includes(b)) item.blockedBy.push(b);
+  touch(item);
+  finish('update', { id, labels: [...item.labels], ...(replaced !== null ? { replacedLabels: true } : {}) }, item);
 }
 if (cmd === 'move') {
   const id = args[1];
   const nextState = flag('--state') || args[2];
   const item = state.items[id];
   if (!item) { console.error('item not found: ' + id); process.exit(1); }
+  beforeWrite('move', item);
   const prevState = item.state;
   if (Array.isArray(state.states) && state.states.length > 0 && !state.states.includes(nextState)) {
     log('move', { id, from: prevState, to: nextState, labels: [...item.labels], error: 'unknown state' });
@@ -1358,23 +1419,36 @@ if (cmd === 'move') {
     process.exit(1);
   }
   item.state = nextState;
-  save(state);
-  log('move', { id, from: prevState, to: nextState, labels: [...item.labels] });
-  console.log(JSON.stringify({ id, from: prevState, to: nextState, labels: [...item.labels] }));
-  process.exit(0);
+  touch(item);
+  const moved = { id, from: prevState, to: nextState, labels: [...item.labels] };
+  finish('move', moved, { ...moved, version: item.version });
+}
+if (cmd === 'delete') {
+  const id = args[1];
+  const item = state.items[id];
+  if (!item) { console.error('item not found: ' + id); process.exit(1); }
+  beforeWrite('delete', item);
+  // Like some real trackers, deleting a parent takes every descendant along.
+  const deleted = [];
+  const drop = (target) => {
+    deleted.push(target);
+    for (const child of Object.values(state.items).filter((other) => other.parent === target)) drop(child.id);
+    delete state.items[target];
+  };
+  drop(id);
+  finish('delete', { id, deleted }, { deleted });
 }
 if (cmd === 'comment') {
   const id = args[1];
   const item = state.items[id];
   if (!item) { console.error('item not found: ' + id); process.exit(1); }
+  beforeWrite('comment', item);
   const text = bodyArg() || '';
-  item.comments.push({ body: text, createdAt: new Date().toISOString() });
-  save(state);
-  log('comment', { id });
-  console.log(JSON.stringify({ id, commentIndex: item.comments.length }));
-  process.exit(0);
+  (item.comments ??= []).push({ author: ACTOR, body: text, createdAt: new Date().toISOString() });
+  touch(item);
+  finish('comment', { id }, { id, commentIndex: item.comments.length });
 }
-console.error('usage: tracker <check|targets|labels|get|search|create|update|move|comment> ...');
+console.error('usage: tracker <check|whoami|targets|labels|get|search|create|update|move|comment|delete|proposal> ...');
 process.exit(1);
 `;
 }
@@ -1382,6 +1456,7 @@ process.exit(1);
 export const SIM_TRACKER_ADAPTER = `# Local simulated tracker adapter
 
 Tool: \`tracker\` CLI on PATH. Bodies are Markdown.
+Connections: MCP \`tracker\` server, reached through the \`tracker\` CLI, only
 
 ## Check
 Run \`tracker check\`. Succeeds on exit 0.
@@ -1390,11 +1465,22 @@ Run \`tracker check\`. Succeeds on exit 0.
 Epic label: yes
 Epics carry the \`Epic\` label; children have \`parent\` set to the epic ID.
 
+## Capabilities
+- Conditional update: \`--if-version <n>\` on update, move, comment and delete, with \`version\` from \`tracker get\`; a stale version is refused
+- Proposals: a write may answer \`{"proposal": "<id>", "status": "pending"}\` without applying; read it with \`tracker proposal <id>\`
+- Idempotent create: no
+- Labels: incremental
+- Links: parent and blockers are native; body text creates none
+- Closed children: listed
+- Delete: \`tracker delete <id>\`, which also deletes every descendant
+- Actor: \`tracker whoami\`
+- Merge automation: none
+
 ## 1. List targets
 **Native.** \`tracker targets\`
 
 ## 2. Fetch an item
-**Native.** \`tracker get <id>\` (returns JSON with title, body, state, labels, comments, parent, blockedBy, blockers, children, prd).
+**Native.** \`tracker get <id>\` (returns JSON with title, body, state, labels, comments, parent, blockedBy, blockers, children, prd, version). Children are paged: while \`childrenNextPage\` is a number, call \`tracker get <id> --children-page <n>\`.
 
 ## 3. Search
 **Native.** \`tracker search <query>\`
@@ -1403,7 +1489,7 @@ Epics carry the \`Epic\` label; children have \`parent\` set to the epic ID.
 **Native.** \`tracker create --title "<title>" --body "<body or --body-file path>" [--labels a,b] [--parent <id>] [--blocked-by a,b]\`
 
 ## 5. Update an item
-**Native.** \`tracker update <id> [--title "<title>"] [--body-file <path>] [--add-labels a,b] [--remove-labels a,b]\` (incremental only; never pass \`--labels\`, which overwrites the full label set).
+**Native.** \`tracker update <id> [--title "<title>"] [--body-file <path>] [--add-labels a,b] [--remove-labels a,b] [--add-blocked-by a,b]\` (incremental only; never pass \`--labels\`, which overwrites the full label set).
 
 ## 6. Comment
 **Native.** \`tracker comment <id> --body "<text>"\`
