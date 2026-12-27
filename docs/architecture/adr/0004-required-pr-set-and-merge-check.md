@@ -13,7 +13,9 @@ required, including PRs that were never opened.
 `open-pr` appends the required set to the issue as comments: repo, PR and intended base. Records are never
 edited, and the newest one written by the connection's own account counts. Dropping a PR or changing its
 base needs a line naming the person who confirmed it. Other people's comments can add work but never remove
-or replace it, so a stranger cannot complete the set by posting an unrelated merged PR. A separate
+or replace it, so a stranger cannot complete the set by posting an unrelated merged PR.
+After the move, `check-merge` repeats the record with a `Moved:` line. An issue QA sends back therefore stays
+put until a new PR starts a new record. A separate
 `check-merge` skill reads the set, checks live host state through a read-only script, rechecks the issue and
 moves it once. It runs by hand or from `open-pr`; nothing runs in the background.
 

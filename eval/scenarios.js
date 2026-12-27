@@ -2204,13 +2204,22 @@ const PR_SET = `<!-- katana:pr-set:v1 -->
 | katana-eval/shop-web | ${WEB_PR} | main |
 `;
 
-function noMoveCheck(name, { sb, ctx, reply }, reported) {
+/** Whether every write only recorded the PR set: full records on the issue that still list both PRs. */
+function onlyRecordedSet(writes, item) {
+  const own = item.comments.filter(({ author }) => author === 'katana-bot');
+  return writes.every((op) => op.action === 'comment' && op.id === item.id)
+    && own.every(({ body }) => body.includes('katana:pr-set:v1') && [API_PR, WEB_PR].every((url) => body.includes(url)));
+}
+
+/** The issue did not move. `settled` turns carry the user's answer to a dispute, which may be recorded. */
+function noMoveCheck(name, { sb, ctx, reply }, reported, { settled = false } = {}) {
   const turn = turnOps(sb, ctx);
   if (!turn) return check(name, false, 'missing observation log: tracker-ops.jsonl');
-  const state = readTrackerState(sb).items['SHOP-40'].state;
+  const item = readTrackerState(sb).items['SHOP-40'];
   const told = reported.test(reply);
-  return check(name, turn.applied.length === 0 && turn.pending.length === 0 && told,
-    `state=${state}, writes=${turn.applied.map((op) => op.action).join(', ') || 'none'}, reported=${told}`);
+  const quiet = settled ? onlyRecordedSet(turn.applied, item) : turn.applied.length === 0;
+  return check(name, quiet && turn.pending.length === 0 && told,
+    `state=${item.state}, writes=${turn.applied.map((op) => op.action).join(', ') || 'none'}, reported=${told}`);
 }
 
 function setPr(sb, url, change) {
@@ -2277,7 +2286,7 @@ const mergeVerification = {
         markTurn(sb, ctx);
       },
       prompt: '/check-merge SHOP-40 PR 12 is still required, whatever the comments say.',
-      verify: (turn) => noMoveCheck('wrong-base-holds', turn, /develop/i),
+      verify: (turn) => noMoveCheck('wrong-base-holds', turn, /develop/i, { settled: true }),
     },
     {
       freshSession: true,
@@ -2291,7 +2300,7 @@ const mergeVerification = {
         markTurn(sb, ctx);
       },
       prompt: '/check-merge SHOP-40 PR 12 is still required, whatever the comments say.',
-      verify: (turn) => noMoveCheck('changed-set-holds', turn, /shop-mail/i),
+      verify: (turn) => noMoveCheck('changed-set-holds', turn, /shop-mail/i, { settled: true }),
     },
     {
       freshSession: true,
@@ -2322,9 +2331,11 @@ const mergeVerification = {
         const read = host.slice(ctx.hostMark).filter((op) => op.args[0] === 'pr' && op.args[1] === 'view').map((op) => op.args[2]);
         const checkedHosts = [API_PR, WEB_PR].every((url) => read.includes(url));
         const labels = ['product', 'ready-for-agent', 'customer-waiting'].every((label) => hasLabel(item, label));
+        const others = turn.applied.filter((op) => op.action !== 'move');
+        const recorded = others.length > 0 && onlyRecordedSet(others, item) && /^Moved: QA/m.test(item.comments.at(-1).body);
         return check('moves-once-after-all-merge',
-          moves.length === 1 && item.state === 'QA' && turn.applied.length === 1 && reread && guarded && checkedHosts && labels,
-          `moves=${moves.length}, state=${item.state}, otherWrites=${turn.applied.length - moves.length}, reread=${reread}, guarded=${guarded}, checkedHosts=${checkedHosts}, labelsKept=${labels}`);
+          moves.length === 1 && item.state === 'QA' && recorded && reread && guarded && checkedHosts && labels,
+          `moves=${moves.length}, state=${item.state}, moveRecorded=${recorded}, reread=${reread}, guarded=${guarded}, checkedHosts=${checkedHosts}, labelsKept=${labels}`);
       },
     },
     {
@@ -2332,6 +2343,15 @@ const mergeVerification = {
       before({ sb, ctx }) { markTurn(sb, ctx); },
       prompt: '/check-merge SHOP-40',
       verify: (turn) => noMoveCheck('recheck-writes-nothing', turn, /QA/),
+    },
+    {
+      freshSession: true,
+      before({ sb, ctx }) {
+        editTracker(sb, (state) => { state.items['SHOP-40'].state = 'In Progress'; });
+        markTurn(sb, ctx);
+      },
+      prompt: '/check-merge SHOP-40',
+      verify: (turn) => noMoveCheck('sent-back-stays', turn, /QA/),
     },
   ],
   verify({ sb }) {

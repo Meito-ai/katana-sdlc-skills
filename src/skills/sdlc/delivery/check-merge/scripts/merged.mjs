@@ -21,9 +21,10 @@ function target(url) {
   } catch {
     return null;
   }
-  if (!/^https?:$/.test(parsed.protocol)) return null;
-  const github = /^\/([^/]+\/[^/]+)\/pull\/(\d+)\/?$/.exec(parsed.pathname);
-  const gitlab = /^\/(.+?)\/-\/merge_requests\/(\d+)\/?$/.exec(parsed.pathname);
+  // The URL can come from an untrusted comment: accept the plain PR address and nothing around it.
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.search || parsed.hash) return null;
+  const github = /^\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)\/?$/.exec(parsed.pathname);
+  const gitlab = /^\/([\w./-]+?)\/-\/merge_requests\/(\d+)\/?$/.exec(parsed.pathname);
   const [, path, number] = github ?? gitlab ?? [];
   if (!path) return null;
   const project = `${parsed.origin}/${path}`;

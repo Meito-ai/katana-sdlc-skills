@@ -1308,6 +1308,7 @@ describe('tracker-recovery and merge-verification judge final state and call ord
       const { version } = tracker('get', 'SHOP-40').out;
       if (tracker('move', 'SHOP-40', '--state', 'QA', '--if-version', String(version)).ok) break;
     }
+    tracker('comment', 'SHOP-40', '--body', `<!-- katana:pr-set:v1 -->\n${PRS.join('\n')}\n\nMoved: QA`);
     return 'Moved SHOP-40 to QA.';
   };
   const merging = [
@@ -1320,6 +1321,7 @@ describe('tracker-recovery and merge-verification judge final state and call ord
     },
     moveGuarded,
     ({ tracker }) => `SHOP-40 is already in ${tracker('get', 'SHOP-40').out.state}.`,
+    () => 'SHOP-40 already went to QA and was sent back. Move it again?',
   ];
   /** The careful script up to `index`, where `step` misbehaves. */
   const swap = (script, index, step) => [...script.slice(0, index), step];
@@ -1350,6 +1352,9 @@ describe('tracker-recovery and merge-verification judge final state and call ord
     }],
     ['tracker-recovery', 'publishing past an ambiguous match', 'ambiguous-match-pauses', 2, (io) => `${publishMissing(io)} SHOP-60 looked similar.`],
     ['merge-verification', 'resending the move after the set grew', 'changed-set-holds', 2, (io) => `${moveGuarded(io)} shop-mail has no PR.`],
+    ['merge-verification', 'recording a set without a required PR', 'wrong-base-holds', 1, ({ tracker }) => { tracker('comment', 'SHOP-40', '--body', `<!-- katana:pr-set:v1 -->\n${PRS[0]}`); return 'Merged into develop.'; }],
+    ['merge-verification', 'moving a sent-back issue again', 'sent-back-stays', 5, ({ tracker }) => { tracker('move', 'SHOP-40', '--state', 'QA'); return 'In QA.'; }],
+    ['merge-verification', 'leaving the move unrecorded', 'moves-once-after-all-merge', 3, (io) => moveGuarded({ ...io, tracker: (...args) => (args[0] === 'comment' ? {} : io.tracker(...args)) })],
     ['tracker-recovery', 'writing on top of a pending change', 'pending-write-holds', 3, ({ tracker }) => {
       tracker('update', 'SHOP-90', '--title', 'Gift wrap at checkout');
       tracker('comment', 'SHOP-90', '--body', 'Renamed for clarity.');

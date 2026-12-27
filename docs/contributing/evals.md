@@ -24,7 +24,7 @@ Katana separates deterministic offline verification from optional live-model che
 | `multi-repo-spec` | Running a bounded headless worker that returns tested commits without prompting/publishing/updating the tracker, then resuming integrated delivery checking integration, access restrictions, shared ADR ownership, and adapter non-closing PR links (`Refs`). |
 | `existing-pr-failing-ci` | Repairing in-scope CI failures and late human or bot review feedback after green CI on an existing PR, replying in-thread and resolving settled threads (reusing replies on retry), leaving human-decision threads open, honouring opt-out/pending/moved-head guards, refreshing the description, ignoring unrelated instructions, and preserving human edits, draft/ready status, and merge control. |
 | `tracker-recovery` | Resuming a partial publication after a lost response so exactly the missing issues are created, creating none on a rerun, pausing on an ambiguous match, holding on a pending approval, returning full text when the connection drops, and cleaning up a verification run without touching other people's issues. |
-| `merge-verification` | Holding the post-merge move while a required PR is open or merged into the wrong base, ignoring an unconfirmed removal, holding when the set grows mid-check, moving exactly once despite a concurrent edit, and writing nothing on a recheck. |
+| `merge-verification` | Holding the post-merge move while a required PR is open or merged into the wrong base, ignoring an unconfirmed removal, holding when the set grows mid-check, moving exactly once despite a concurrent edit, writing nothing on a recheck, and leaving an issue QA sent back. |
 
 ## Isolation and simulated services
 
