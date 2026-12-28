@@ -1287,7 +1287,7 @@ function takeFault(action, kind) {
   return state.faults.splice(index, 1)[0];
 }
 const versionOf = (item) => item.version ?? 1;
-const touch = (item) => { item.version = versionOf(item) + 1; };
+const touch = (item) => { item.version = versionOf(item) + 1; item.updatedAt = new Date().toISOString(); };
 function beforeWrite(action, item) {
   const edit = takeFault(action, 'concurrent-edit');
   if (edit) { Object.assign(item, edit.set); touch(item); save(state); }
@@ -1480,7 +1480,7 @@ Epics carry the \`Epic\` label; children have \`parent\` set to the epic ID.
 **Native.** \`tracker targets\`
 
 ## 2. Fetch an item
-**Native.** \`tracker get <id>\` (returns JSON with title, body, state, labels, comments, parent, blockedBy, blockers, children, prd, version). Children are paged: while \`childrenNextPage\` is a number, call \`tracker get <id> --children-page <n>\`.
+**Native.** \`tracker get <id>\` (returns JSON with title, body, state, labels, comments, parent, blockedBy, blockers, children, prd, version, and updatedAt once it was edited). Children are paged: while \`childrenNextPage\` is a number, call \`tracker get <id> --children-page <n>\`.
 
 ## 3. Search
 **Native.** \`tracker search <query>\`
@@ -1638,8 +1638,21 @@ export function createSandbox({ repoRoot, skillsRoot, keepTemp = false } = {}) {
     GIT_COMMITTER_NAME: 'Katana Eval',
     GIT_COMMITTER_EMAIL: 'eval@katana.local',
   };
-  const git = (cwd, ...args) =>
-    execFileSync(REAL_GIT, args, { cwd, encoding: 'utf8', env: cleanGitEnv, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const gitWith = (extraEnv, cwd, ...args) =>
+    execFileSync(REAL_GIT, args, { cwd, encoding: 'utf8', env: { ...cleanGitEnv, ...extraEnv }, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const git = (cwd, ...args) => gitWith({}, cwd, ...args);
+
+  /** Writes files and commits everything, at `date` when one is given, and returns the commit. */
+  const commitFiles = (dir, { message, files, date }) => {
+    for (const [rel, content] of Object.entries(files)) {
+      const full = join(dir, rel);
+      mkdirSync(dirname(full), { recursive: true });
+      writeFileSync(full, content, 'utf8');
+    }
+    git(dir, 'add', '-A');
+    gitWith(date ? { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } : {}, dir, 'commit', '-m', message);
+    return git(dir, 'rev-parse', 'HEAD');
+  };
 
   const initRepo = (dir, commits) => {
     mkdirSync(dir, { recursive: true });
@@ -1647,18 +1660,7 @@ export function createSandbox({ repoRoot, skillsRoot, keepTemp = false } = {}) {
     git(dir, 'config', 'user.name', 'Katana Eval');
     git(dir, 'config', 'user.email', 'eval@katana.local');
     git(dir, 'config', 'commit.gpgsign', 'false');
-    const shas = [];
-    for (const c of commits) {
-      for (const [rel, content] of Object.entries(c.files)) {
-        const full = join(dir, rel);
-        mkdirSync(dirname(full), { recursive: true });
-        writeFileSync(full, content, 'utf8');
-      }
-      git(dir, 'add', '-A');
-      git(dir, 'commit', '-m', c.message);
-      shas.push(git(dir, 'rev-parse', 'HEAD'));
-    }
-    return shas;
+    return commits.map((c) => commitFiles(dir, c));
   };
 
   const attachBareRemote = (dir, { remoteUrl, bareName = 'origin' }) => {
@@ -1703,6 +1705,7 @@ export function createSandbox({ repoRoot, skillsRoot, keepTemp = false } = {}) {
     setClock,
     advanceClock,
     git,
+    commitFiles,
     initRepo,
     attachBareRemote,
     seedTracker,
