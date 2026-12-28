@@ -296,7 +296,7 @@ Five optional end-to-end scenarios live under [`eval/`](./eval/cli.js) and run o
 1. `rough-idea-to-spec` — rough idea to testable spec with product approval before publication.
 2. `routine-ticket` — routine change with passing checks and a reviewable PR without a design interruption.
 3. `significant-design` — significant design waits for approval, then PR records agreed change and one ADR per new significant decision.
-4. `multi-repo-spec` — bounded headless worker returns tested commits without prompting/publishing, then resumed delivery checks integration, access restrictions, shared ADR ownership, and linked PRs.
+4. `multi-repo-spec` — bounded headless worker returns tested commits without prompting/publishing, then resumed delivery checks integration, access restrictions, shared ADR ownership, and linked PRs. An epic built whole is then recorded, checked for readiness, resumed after an interruption and stopped when a finished requirement changed.
 5. `existing-pr-failing-ci` — repairs in-scope CI failures and late human or bot review feedback after green CI on the same PR, replies in-thread and resolves settled threads (reusing replies on retry), leaves human-decision threads open, honours opt-out/pending/moved-head guards, ignores unrelated instructions, and preserves human edits, draft/ready status, and merge control.
 
 Each scenario installs Katana and its upstream skills into an isolated temporary workspace with

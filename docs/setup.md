@@ -122,7 +122,8 @@ an epic that is built whole.
 | Decide later | Nothing | A small epic can be built as it is. A larger one needs `/slice-spec <id>` or a `Slicing: none` line first. |
 
 `ready-for-agent` waits until no `needs-*` label is left, and an open blocker stops pickup as it does for
-a ticket. If your automation picks up everything labelled `ready-for-agent`, it now also picks up these epics.
+a ticket. Whoever adds the `Slicing: none` line by hand, or removes `needs-ui-design` as the last gate, adds
+the label too. If your automation picks up everything labelled `ready-for-agent`, it now also picks up these epics.
 
 ### Continue an interrupted build
 

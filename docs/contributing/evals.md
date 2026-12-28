@@ -8,7 +8,7 @@ Katana separates deterministic offline verification from optional live-model che
 
 - **`npm test`** (`test/**/*.spec.js`) is 100% deterministic, fast, and offline with zero LLM calls.
   CI runs it on every PR and push to `main`. It also verifies `eval/`'s sandbox isolation, git/host/tracker
-  shims, and scenario verifiers (`test/eval/runner.spec.js`).
+  shims, and scenario verifiers (`test/eval/`).
 - **`npm run eval`** (`eval/cli.js`) is a small, standalone runner that runs **seven optional
   end-to-end scenarios on demand**. It is **not** mandatory before PRs, does **not** run in CI or
   nightly jobs, and maintains no evidence caches, spending ledgers, coverage quotas, or model
