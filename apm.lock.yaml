@@ -189,13 +189,13 @@ dependencies:
   - .claude/skills/check-merge/SKILL.md
   - .claude/skills/check-merge/scripts/merged.mjs
   deployed_file_hashes:
-    .agents/skills/check-merge/SKILL.md: sha256:7fd663c9ff9fdfb4eb318d3966d6e5cc00dda387245c47d0aeb061afbeb84e5e
+    .agents/skills/check-merge/SKILL.md: sha256:e1646911952e8896d1cd018e9b492760864cdeddc245dfdee4aa9e39508e6de7
     .agents/skills/check-merge/scripts/merged.mjs: sha256:0d7661fcf5600ceaca8c3e34836a15a409e660fb3c0e195755d725032e0b3d10
-    .claude/skills/check-merge/SKILL.md: sha256:7fd663c9ff9fdfb4eb318d3966d6e5cc00dda387245c47d0aeb061afbeb84e5e
+    .claude/skills/check-merge/SKILL.md: sha256:e1646911952e8896d1cd018e9b492760864cdeddc245dfdee4aa9e39508e6de7
     .claude/skills/check-merge/scripts/merged.mjs: sha256:0d7661fcf5600ceaca8c3e34836a15a409e660fb3c0e195755d725032e0b3d10
   source: local
   local_path: ./src/skills/sdlc/delivery/check-merge
-  content_hash: sha256:4a0f5aa926ecf8462825d317dc113ae30b224fcafaae6b3fda32b4e71ddd619a
+  content_hash: sha256:0e3ffa5691cbc8bb004bbe7496eb36830dfc716be8bfc25c090f03a957f07441
   is_dev: true
 - repo_url: _local/check-ready
   name: check-ready
@@ -1728,7 +1728,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/check-merge
   active_owner: ./src/skills/sdlc/delivery/check-merge
-  content_hash: sha256:7fd663c9ff9fdfb4eb318d3966d6e5cc00dda387245c47d0aeb061afbeb84e5e
+  content_hash: sha256:e1646911952e8896d1cd018e9b492760864cdeddc245dfdee4aa9e39508e6de7
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/check-merge/scripts/merged.mjs
@@ -3681,7 +3681,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/check-merge
   active_owner: ./src/skills/sdlc/delivery/check-merge
-  content_hash: sha256:7fd663c9ff9fdfb4eb318d3966d6e5cc00dda387245c47d0aeb061afbeb84e5e
+  content_hash: sha256:e1646911952e8896d1cd018e9b492760864cdeddc245dfdee4aa9e39508e6de7
 - kind: project-relative
   target: claude
   value: .claude/skills/check-merge/scripts/merged.mjs
