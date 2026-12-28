@@ -26,7 +26,7 @@ When asked only to compose a PR description (for example, in a headless worker w
 
 - Confirm the integrated change is committed and reviewed on the branch.
 - **Required check failures block publication**: fix or report them before opening a PR.
-- If checks pass but some verification is unavailable or incomplete, open the PR as a **draft** that names the exact gap. Otherwise open **ready for human review**.
+- If checks pass but some verification is unavailable or incomplete, or a requirement is missing, open the PR as a **draft** that names the exact gap. Otherwise open **ready for human review**.
 
 ## 2. Publish or reuse PRs
 
@@ -38,7 +38,7 @@ Work from live Git state, the tracker, and existing PRs (no saved session files)
    node <skill-dir>/scripts/guard.mjs --pr <url> --expected-head <sha> [--checkout <dir>]
    ```
    If it exits non-zero (merged, closed, wrong branch, unexpected outside push, or rewritten history), immediately stop all writes to that PR and report why. Preserve human edits and review status (never flip draft/ready). Never force-push, rebase, approve, or merge.
-3. **Push and open/update.** Push with `git push -u origin HEAD`. For tracked items, resolve `issue-tracker` and generate item references through its **PR link** operation (`closing: yes` only for the PR completing an item; `closing: no` for shared/multi-PR work; never hardcode tracker-specific reference syntax). Open new PRs with `gh pr create` / `glab mr create` (`--draft` only on incomplete verification), or update existing ones with `gh pr edit` / `glab mr update`.
+3. **Push and open/update.** Push with `git push -u origin HEAD`. For tracked items, resolve `issue-tracker` and generate item references through its **PR link** operation (`closing: yes` only for the PR completing an item; `closing: no` for shared/multi-PR work; never hardcode tracker-specific reference syntax). Open new PRs with `gh pr create` / `glab mr create` (`--draft` only on incomplete verification or a missing requirement), or update existing ones with `gh pr edit` / `glab mr update`.
 4. **Refresh GitHub descriptions.** After each push on GitHub, run `visual-pr` so the visual block stays stamped at `HEAD` while preserving human edits outside the block.
 5. **Cross-repo PR sets.** Publish and cross-link sibling PR URLs in each PR description before watching them together. Use `issue-tracker`'s **PR link** operation with `closing: no` for every PR delivering shared work (so merging one PR cannot auto-close unfinished sibling work), and `closing: yes` only when a single PR completes a tracked item. On partial failure, report every known URL and retry only missing repos.
 6. **Move tracker item.** Once **every** expected PR for a tracked item is open and ready (non-draft) — never while any expected PR is missing or still a draft — move that item to the mapped `in-review` state via `issue-tracker` (**Move an item**, respecting `States:` and `States: none` labels-only workflows, and preserving unrelated labels, types, parents, blockers, and readiness labels). Skip in bounded headless tasks unless explicitly assigned; report transition failures or read-back conflicts and continue when safe.

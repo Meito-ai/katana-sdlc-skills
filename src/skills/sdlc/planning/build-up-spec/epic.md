@@ -15,8 +15,9 @@ Applies when grilling chooses **epic**:
   - **Slice now**: hand off to `slice-spec` in this conversation passing area notes and settled decisions.
   - **Build it whole**: the answer approves this one write. **Update an item**: add the line
     `Slicing: none` to the card ([templates](../draft-spec/templates.md)) and leave the rest of the
-    body as it is. When no `needs-*` label remains, also add `ready-for-agent` and move the epic per
+    body as it is. When no `needs-*` label and no
+    `[add ...]` placeholder under `## Requirements` remains, also add `ready-for-agent` and move the epic per
     [moves.md](moves.md). Then name `/implement-issue <id>`, or the gate that is still open (a designer
     who removes `needs-ui-design` as the last one also adds `ready-for-agent`).
   - **Decide later**: stop and name both ways on: `/slice-spec <id>`, or adding `Slicing: none` to the
-    card to have it built whole.
+    card (and `ready-for-agent` when nothing is waiting) to have it built whole.

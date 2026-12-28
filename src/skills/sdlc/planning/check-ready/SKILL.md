@@ -32,7 +32,8 @@ An issue is never sent to slicing for its size: `implement-issue` decides how to
 - For an epic without children or that line, judge whether one fresh session can build and verify it
   end to end. If it spans multiple independent areas or demoable slices, report **slice first**
   naming the areas or groups so `/slice-spec` can break it down, or the user can record
-  `Slicing: none` to have it built whole.
+  `Slicing: none` to have it built whole. Otherwise it is built whole too: **ready: epic-as-issue**
+  once checks 3 and 4 pass.
 - An epic with children is delivered through them, even when its card records `Slicing: none`, and is
   checked per child ticket: independent open children that pass checks 3 and 4 are ready for
   `implement-issue` (which reports blocked or not-ready children without moving or coding them and
