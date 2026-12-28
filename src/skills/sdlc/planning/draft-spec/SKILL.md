@@ -56,7 +56,8 @@ unrelated labels and type labels intact):
 
 - **Epics**: add `Epic` (unless the tracker uses native epic types), `needs-tech-design` if deferred,
   `needs-ui-design` if UX design is needed, and the type label (`product`, `tech`, `compliance`).
-  Never add `ready-for-agent` to an epic (remove it if already present).
+  Add `ready-for-agent` only to a childless epic whose card records `Slicing: none` and that carries
+  none of the waiting labels listed for issues; otherwise remove it if present.
 - **Issues**: add `needs-tech-design` if deferred, `needs-ui-design` if UX design is needed,
   `needs-info` if any `[add ...]` placeholder (escaped or unescaped) appears under
   `## Acceptance criteria` or a bug's reproduction is unconfirmed without a named-person go-ahead,

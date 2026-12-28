@@ -13,6 +13,7 @@ the label on the item after moving (agents/triggers read labels; people read boa
 3. **Report failures**: if a mapped move fails, conflicts on read-back, or leaves the item in place
    (missing state or unreachable transition), name the item and katana state in the report.
 
-**Epics** never carry `ready-for-agent`: `build-up-spec` moves epics only by `wontfix`,
-`needs-tech-design`, or `needs-ui-design`; `slice-spec` moves the epic to `ready` once all tickets are
-published (if `ready` is mapped).
+**Epics** carry `ready-for-agent` only when the card records `Slicing: none`, the epic has no children and
+no waiting label applies; they then move to `ready` like an issue. `build-up-spec` moves any other epic only
+by `wontfix`, `needs-tech-design`, or `needs-ui-design`; `slice-spec` moves it to `ready` once all tickets
+are published (if `ready` is mapped).

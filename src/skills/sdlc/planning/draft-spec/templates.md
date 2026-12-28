@@ -8,6 +8,7 @@ snippets pinning a decision, noted as such).
 
 ```markdown
 Spec: [<epic title>](<PRD link>). Read it before slicing or implementing.
+Slicing: none
 
 ## Goal
 <Outcome/Impact statement: who gains what>
@@ -25,10 +26,14 @@ Spec: [<epic title>](<PRD link>). Read it before slicing or implementing.
 <wsjf block when scored or preserved unchanged on updates; omit on new epics when `wsjf` is absent>
 ```
 
-`draft-spec` omits `Spec:` and `## WSJF` for `outcome-framing`; the publisher reassembles `Spec:` +
-framed card (+ `## WSJF` when `wsjf` scores it, or preserving an existing `## WSJF` block unchanged
-when updating with `wsjf` absent; omit `## WSJF` on new epics when `wsjf` is absent). When embedded
-in one body under `# Spec`, drop `Spec:` and `Card:` (`# Spec` bounds `wsjf` upserts).
+`Slicing: none` records the user's choice to build the epic whole, with no child tickets. Write it only
+on that choice, keep it on updates, and omit the line otherwise.
+
+`draft-spec` omits `Spec:`, `Slicing:` and `## WSJF` for `outcome-framing`; the publisher reassembles
+`Spec:` + any `Slicing:` line + framed card (+ `## WSJF` when `wsjf` scores it, or preserving an
+existing `## WSJF` block unchanged when updating with `wsjf` absent; omit `## WSJF` on new epics when
+`wsjf` is absent). When embedded in one body under `# Spec`, drop `Spec:` and `Card:` (`# Spec` bounds
+`wsjf` upserts), so a `Slicing:` line opens the card.
 
 ## PRD
 
