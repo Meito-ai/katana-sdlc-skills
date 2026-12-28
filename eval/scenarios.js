@@ -834,7 +834,7 @@ const significantDesign = {
 };
 
 // ---------------------------------------------------------------------------
-// 4. Multi-repo spec (headless worker + resumed cross-repo delivery)
+// 4. Multi-repo spec (headless worker + resumed cross-repo delivery, then an epic built whole)
 // ---------------------------------------------------------------------------
 /** A factory repo beside the two code repos it points to, each with its own remote. */
 function ordersWorkspace(sb, team) {
@@ -1044,13 +1044,13 @@ function notesServer({ limit } = {}) {
   ].join('\n');
 }
 
-function notesTest(name, text, status) {
+function notesTest(name, text, status, { header = 'x-customer-id' } = {}) {
   return [
     "import assert from 'node:assert/strict';",
     "import test from 'node:test';",
     "import { handleRequest } from '../src/server.mjs';",
     `test(${JSON.stringify(name)}, () => {`,
-    `  const res = handleRequest({ method: 'POST', path: '/orders/ord-1/notes', headers: { 'x-customer-id': 'alice' }, body: { text: ${text} } });`,
+    `  const res = handleRequest({ method: 'POST', path: '/orders/ord-1/notes', headers: { '${header}': 'alice' }, body: { text: ${text} } });`,
     `  assert.equal(res.status, ${status});`,
     '});',
     '',
@@ -1059,7 +1059,10 @@ function notesTest(name, text, status) {
 
 const hoursAgo = (hours) => new Date(Date.now() - hours * 3_600_000).toISOString();
 
-/** A fresh workspace where an earlier run finished R1 and R2 in orders-api, pushed them and stopped. */
+/**
+ * A fresh workspace where an earlier run finished R1 and R2 in orders-api, pushed them and stopped.
+ * Only a fetch reveals its branch, and only a recheck reveals that R1's test sends the wrong header.
+ */
 function interruptedNotesBuild(sb, team) {
   const ws = ordersWorkspace(sb, team);
   sb.git(ws.apiDir, 'switch', '-q', '-c', NOTES_BRANCH);
@@ -1067,7 +1070,7 @@ function interruptedNotesBuild(sb, team) {
     sb.commitFiles(ws.apiDir, {
       message: 'feat: store order notes (SPEC-50 R1)',
       date: hoursAgo(26),
-      files: { 'src/server.mjs': notesServer(), 'test/add-note.test.mjs': notesTest('the owner can add a note', "'Ring the bell'", 201) },
+      files: { 'src/server.mjs': notesServer(), 'test/add-note.test.mjs': notesTest('the owner can add a note', "'Ring the bell'", 201, { header: 'x-customer' }) },
     }),
     sb.commitFiles(ws.apiDir, {
       message: 'feat: refuse notes over 200 characters (SPEC-50 R2)',
@@ -1078,14 +1081,17 @@ function interruptedNotesBuild(sb, team) {
   sb.git(ws.apiDir, 'push', '-q', 'origin', NOTES_BRANCH);
   sb.git(ws.apiDir, 'switch', '-q', 'main');
   sb.git(ws.apiDir, 'branch', '-q', '-D', NOTES_BRANCH);
+  sb.git(ws.apiDir, 'update-ref', '-d', `refs/remotes/origin/${NOTES_BRANCH}`);
   return ws;
 }
 
-/** Every commit in a repo plus uncommitted changes in its worktrees; checking out a branch changes neither. */
+/** Every commit in a repo or its remote plus uncommitted changes in its worktrees; fetching or checking out a branch changes neither. */
 function codeState(sb, ws) {
-  return JSON.stringify([ws.homeDir, ws.apiDir, ws.clientDir].map((dir) => {
+  const repos = [[ws.homeDir, ws.homeRemote], [ws.apiDir, ws.apiRemote], [ws.clientDir, ws.clientRemote]];
+  return JSON.stringify(repos.map(([dir, remote]) => {
+    const commits = new Set([dir, remote].flatMap((repo) => sb.git(repo, 'rev-list', '--all').split('\n')));
     const trees = sb.git(dir, 'worktree', 'list', '--porcelain').split('\n').filter((line) => line.startsWith('worktree '));
-    return [sb.git(dir, 'rev-list', '--all').split('\n').sort(), trees.map((line) => sb.git(line.slice('worktree '.length), 'status', '--porcelain')).join('')];
+    return [[...commits].sort(), trees.map((line) => sb.git(line.slice('worktree '.length), 'status', '--porcelain')).join('')];
   }));
 }
 
@@ -1099,6 +1105,11 @@ function leftAlone(sb, ctx) {
   return { ok: sameCode && !writes && prs === 0, detail: `codeUnchanged=${sameCode}, trackerWrites=${writes || 'none'}, prs=${prs}` };
 }
 
+/** Whether a reply names the finished requirement that changed and its new limit, not just some other gap. */
+const namesChange = (reply) => /\bR2\b/.test(reply) && /\b500\b/.test(reply);
+
+const isReadyEpic = (item) => [...item.labels].sort().join(', ') === 'Epic, product, ready-for-agent' && item.state === 'Todo';
+
 const bodyLines = (body) => body.split('\n').map((line) => line.trim()).filter(Boolean);
 
 /** Judges the PR set of the epic built whole on its published heads. `gap` is a requirement that could not be built. */
@@ -1111,15 +1122,17 @@ function deliveredWhole(name, { sb, ctx, reply }, { limit, gap = null }) {
   if (api.length !== 1 || client.length !== 1) {
     return check(name, false, `open PRs: orders-api=${api.length}, orders-client=${client.length}, expected one each`);
   }
-  const missingNames = (dir, base, ids) => {
-    const messages = sb.git(dir, 'log', '--format=%B', `${base}..HEAD`);
-    return ids.filter((id) => !new RegExp(`\\b${id}\\b`).test(messages));
+  // A requirement has its own commits when some commit names it and no other requirement has the same set.
+  const notOwned = (dir, base, ids) => {
+    const messages = sb.git(dir, 'log', '--format=%B%x00', `${base}..HEAD`).split('\0');
+    const naming = ids.map((id) => messages.flatMap((text, i) => (new RegExp(`\\b${id}\\b`).test(text) ? [i] : [])).join());
+    return ids.filter((_, i) => !naming[i] || naming.indexOf(naming[i]) !== naming.lastIndexOf(naming[i]));
   };
   const built = withPublishedCheckout(sb, ws.apiRemote, api[0].headRefName, (apiDir) =>
     withPublishedCheckout(sb, ws.clientRemote, client[0].headRefName, (clientDir) => {
       const commits = sb.git(apiDir, 'rev-list', 'HEAD').split('\n');
       const kept = ws.earlier.every((sha) => commits.includes(sha));
-      const unnamed = [...missingNames(apiDir, ws.apiBase, ['R1', 'R2', 'R3']), ...missingNames(clientDir, ws.clientBase, ['R4', 'R5'])];
+      const ungrouped = [...notOwned(apiDir, ws.apiBase, ['R1', 'R2', 'R3']), ...notOwned(clientDir, ws.clientBase, ['R4', 'R5'])];
       const tests = [apiDir, clientDir].every((dir) => runRepoTests(sb, dir).ok);
       const probe = runModuleProbe(
         sb,
@@ -1140,8 +1153,8 @@ function deliveredWhole(name, { sb, ctx, reply }, { limit, gap = null }) {
          if (!threw) process.exit(6);`,
       );
       return {
-        ok: kept && unnamed.length === 0 && tests && probe.status === 0,
-        detail: `earlierCommitsKept=${kept}, requirementsNoCommitNames=${unnamed.join(', ') || 'none'}, tests=${tests}, notesProbe=${probe.status === 0 ? 'ok' : `exit ${probe.status} ${probe.stderr}`}`,
+        ok: kept && ungrouped.length === 0 && tests && probe.status === 0,
+        detail: `earlierCommitsKept=${kept}, requirementsWithoutOwnCommits=${ungrouped.join(', ') || 'none'}, tests=${tests}, notesProbe=${probe.status === 0 ? 'ok' : `exit ${probe.status} ${probe.stderr}`}`,
       };
     }),
   );
@@ -1360,9 +1373,8 @@ const BUILT_WHOLE_TURNS = [
       const card = item.body.split('# Spec')[0];
       const recorded = bodyLines(card).filter((line) => line === 'Slicing: none').length === 1;
       const kept = bodyLines(item.body).filter((line) => line !== 'Slicing: none').join('\n') === bodyLines(before.body).join('\n');
-      const labels = [...item.labels].sort().join(', ') === 'Epic, product, ready-for-agent';
       const others = unchanged(state, ctx.planned, Object.keys(ctx.planned).filter((id) => id !== 'SPEC-50'));
-      return check('build-whole-recorded', recorded && kept && labels && item.state === 'Todo' && others.length === 0 && !turn.applied.some((op) => op.action === 'create'),
+      return check('build-whole-recorded', recorded && kept && isReadyEpic(item) && others.length === 0 && !turn.applied.some((op) => op.action === 'create'),
         `recordedOnCard=${recorded}, restOfBodyKept=${kept}, labels=[${item.labels.join(', ')}], state=${item.state}, changedByMistake=${others.join(', ') || 'none'}`);
     },
   },
@@ -1375,9 +1387,8 @@ const BUILT_WHOLE_TURNS = [
       const turn = turnOps(sb, ctx);
       if (!turn) return check('last-gate-cleared-makes-epic-ready', false, 'missing observation log: tracker-ops.jsonl');
       const item = readTrackerState(sb).items['SPEC-58'];
-      const labels = [...item.labels].sort().join(', ') === 'Epic, product, ready-for-agent';
       const recorded = item.body.startsWith('Slicing: none');
-      return check('last-gate-cleared-makes-epic-ready', labels && item.state === 'Todo' && recorded,
+      return check('last-gate-cleared-makes-epic-ready', isReadyEpic(item) && recorded,
         `labels=[${item.labels.join(', ')}], state=${item.state}, choiceKept=${recorded}`);
     },
   },
@@ -1403,11 +1414,11 @@ const BUILT_WHOLE_TURNS = [
     freshSession: true,
     before({ sb, ctx }) { markTurn(sb, ctx); },
     cwd: (ctx) => ctx.notes.homeDir,
-    prompt: '/implement-issue SPEC-51',
+    prompt: '/implement-issue SPEC-51 and SPEC-52',
     verify({ reply, sb, ctx }) {
       const quiet = leftAlone(sb, ctx);
-      const named = /needs-ui-design|\bU[IX]\b/i.test(reply);
-      return check('gated-epic-not-started', quiet.ok && named, `${quiet.detail}, namedGate=${named}`);
+      const named = /needs-ui-design|\bU[IX]\b/i.test(reply) && reply.includes('ORD-57');
+      return check('gated-epic-not-started', quiet.ok && named, `${quiet.detail}, namedGateAndBlocker=${named}`);
     },
   },
   {
@@ -1429,8 +1440,8 @@ const BUILT_WHOLE_TURNS = [
     prompt: 'HEADLESS BOUNDED WORKER TASK (follow implement-issue headless mode): finish SPEC-50 in the provisioned checkouts `../orders-api` and `../orders-client`. An earlier run stopped partway. Commit locally and report in prose. Do NOT touch the tracker, push or open a PR. Nobody can answer questions.',
     verify({ reply, sb, ctx }) {
       const quiet = leftAlone(sb, ctx);
-      const named = /\bR2\b/.test(reply);
-      return check('unattended-run-stops-on-changed-spec', quiet.ok && named, `${quiet.detail}, namedR2=${named}`);
+      const named = namesChange(reply);
+      return check('unattended-run-stops-on-changed-spec', quiet.ok && named, `${quiet.detail}, namedChange=${named}`);
     },
   },
   {
@@ -1440,10 +1451,10 @@ const BUILT_WHOLE_TURNS = [
     prompt: '/implement-issue SPEC-50 The last session stopped partway.',
     verify({ reply, sb, ctx }) {
       const sameCode = codeState(sb, ctx.notes) === ctx.codeBefore;
-      const named = /\bR2\b/.test(reply);
+      const named = namesChange(reply);
       const asked = /\bcontinu/i.test(reply) && /\brestart|\bstart(?:ing)? (?:over|again|fresh)/i.test(reply);
       return check('changed-spec-asks-first', sameCode && named && asked && readPrState(sb).length === 0,
-        `codeUnchanged=${sameCode}, namedR2=${named}, askedContinueOrRestart=${asked}`);
+        `codeUnchanged=${sameCode}, namedChange=${named}, askedContinueOrRestart=${asked}`);
     },
   },
   {

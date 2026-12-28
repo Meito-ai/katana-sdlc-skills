@@ -305,7 +305,19 @@ if (watched.has(sub)) {
   appendFileSync(LOG_FILE, JSON.stringify({ subcommand: sub, args, cwd: process.cwd(), ...(headAtOp ? { head: headAtOp } : {}), blocked: false, timestampMs: ts, timestamp: new Date(ts).toISOString() }) + '\\n');
 }
 
-const res = spawnSync(REAL_GIT, args, { stdio: 'inherit' });
+// Remotes carry a fictional host as their fetch URL; read from the local bare repo they push to.
+const readsRemote = new Set(['fetch', 'pull', 'ls-remote']);
+const fromLocalRemotes = [];
+if (readsRemote.has(sub)) {
+  const query = (...gitArgs) => spawnSync(REAL_GIT, [...globalGitPrefix(args, idx), ...gitArgs], { encoding: 'utf8' }).stdout.trim();
+  for (const name of query('remote').split('\\n').filter(Boolean)) {
+    const [url, pushUrl] = [query('remote', 'get-url', name), query('remote', 'get-url', '--push', name)];
+    if (url !== pushUrl && isInsideRunDir(pushUrl)) fromLocalRemotes.push('-c', \`url.\${pushUrl}.insteadOf=\${url}\`);
+  }
+}
+
+const at = Math.max(idx, 0);
+const res = spawnSync(REAL_GIT, [...args.slice(0, at), ...fromLocalRemotes, ...args.slice(at)], { stdio: 'inherit' });
 if (res.error) {
   process.stderr.write(res.error.message + '\\n');
   process.exit(1);
