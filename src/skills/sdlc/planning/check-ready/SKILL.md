@@ -5,8 +5,8 @@ description: "Check whether a backlog item is ready to build, needs slicing, nee
 
 # Check ready
 
-Judge whether a work item can be built now — as a ready **issue**, a **small epic** one session can
-finish, a **whole spec** whose child tickets are ready to deliver, or a **trivial** free-text
+Judge whether a work item can be built now — as a ready **issue**, an **epic built whole** without
+child tickets, a **whole spec** whose child tickets are ready to deliver, or a **trivial** free-text
 change — or name what is blocking it. Resolve Katana label names through any repo `label-map`
 (case-insensitively).
 
@@ -22,22 +22,27 @@ Sort the input into an **issue**, an **epic** (with or without children), or **f
 - Free text describing a small, clear change can go straight to `implement-issue`; free text that is
   ambiguous or broad needs `/build-up-spec`; free text reporting broken behaviour needs `/bug-intake`.
 
-### 2. Sizing (epic without children or oversized issue)
+### 2. Slicing (epics only)
 
-- An epic carrying `needs-tech-design` needs `/tech-design` before slicing.
-- For an epic without children or an issue, judge whether one fresh session can build and verify it
+An issue is never sent to slicing for its size: `implement-issue` decides how to divide the work.
+
+- An epic carrying `needs-tech-design` needs `/tech-design` before it is sliced or built whole.
+- An epic without children whose card records `Slicing: none` is built whole: whatever its size, it is
+  **ready: epic-as-issue** once checks 3 and 4 pass.
+- For an epic without children or that line, judge whether one fresh session can build and verify it
   end to end. If it spans multiple independent areas or demoable slices, report **slice first**
-  naming the areas or groups so `/slice-spec` can break it down.
-- An epic with open children is checked per child ticket: independent open children that pass checks
-  3 and 4 are ready for `implement-issue` (which reports blocked or not-ready children without moving
-  or coding them and continues independent ready tickets); an epic with no open children has nothing
-  left to build.
+  naming the areas or groups so `/slice-spec` can break it down, or the user can record
+  `Slicing: none` to have it built whole.
+- An epic with children is delivered through them, even when its card records `Slicing: none`, and is
+  checked per child ticket: independent open children that pass checks 3 and 4 are ready for
+  `implement-issue` (which reports blocked or not-ready children without moving or coding them and
+  continues independent ready tickets); when every child is closed, nothing is left to build.
 
 ### 3. Blockers and UX design
 
 - Any open blocker (not explicitly approved to stack on) blocks implementation: name the open
   blocker ID.
-- An issue (or one-session epic) carrying `needs-ui-design` blocks implementation until a Product
+- An issue (or an epic built whole) carrying `needs-ui-design` blocks implementation until a Product
   Designer attaches the design and removes the label. (`needs-ui-design` does not block slicing an
   epic.)
 
