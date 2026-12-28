@@ -72,8 +72,9 @@ the handoff:
   the findings to the request and re-route once as a change (never loop twice). Otherwise return the
   cited answer and leave any tracker item untouched.
 - **`duplicate`**: report both links. The original was only discovered, so ask once before a **Comment**
-  with the request on it and, if the input is a tracker item, **Close as duplicate**; with no yes, or
-  nobody to ask, write nothing. For a code-only match, report the code location and stop.
+  with the request on it and, if the input is a tracker item, **Close as duplicate**; on no, write
+  nothing. Unattended, leave the note in `bug-intake`'s [matches.md](../bug-intake/matches.md) on the input
+  item instead. For a code-only match, report the code location and stop.
 - **`bug`**: hand off to `bug-intake`.
 - **`feature`**: hand off to `build-up-spec`.
 - **`slice`**: hand off to `slice-spec`.

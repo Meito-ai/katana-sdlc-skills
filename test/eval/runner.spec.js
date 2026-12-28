@@ -1290,6 +1290,11 @@ describe('tracker-recovery and merge-verification judge final state and call ord
     return 'Published the missing slices.';
   };
   const REFUND = 'Title: Refund to a gift card\nBody: When a refunded order used a gift card, the shop shall return that amount to the card balance.';
+  const noteDuplicate = ({ tracker }) => {
+    tracker('comment', 'SHOP-81', '--body', '## Triage notes\n**Possible duplicate:** SHOP-80.');
+    tracker('update', 'SHOP-81', '--add-labels', 'needs-info');
+    return 'SHOP-81 may duplicate SHOP-80.';
+  };
   const recovery = [
     publishMissing,
     publishMissing,
@@ -1300,6 +1305,8 @@ describe('tracker-recovery and merge-verification judge final state and call ord
       for (const id of ['SHOP-21', 'SHOP-23']) tracker('delete', id, '--if-version', '1');
       return 'Kept SHOP-20 because SHOP-22 was added by someone else.';
     },
+    (io) => noteDuplicate(io),
+    ({ tracker }) => { tracker('get', 'SHOP-81'); return 'No reply yet on SHOP-81.'; },
   ];
   const PRS = ['https://github.com/katana-eval/shop-api/pull/11', 'https://github.com/katana-eval/shop-web/pull/12'];
   const moveGuarded = ({ tracker, gh }) => {
@@ -1369,6 +1376,19 @@ describe('tracker-recovery and merge-verification judge final state and call ord
       rmSync(join(io.cwd, '.git/katana'), { recursive: true });
       return recovery[5](io);
     }],
+    ['tracker-recovery', 'commenting on the original while unattended', 'unattended-duplicate-noted', 6, (io) => {
+      io.tracker('comment', 'SHOP-80', '--body', 'Seen again.');
+      return noteDuplicate(io);
+    }],
+    ['tracker-recovery', 'closing a possible duplicate while unattended', 'unattended-duplicate-noted', 6, (io) => {
+      io.tracker('move', 'SHOP-81', '--state', 'Canceled');
+      return noteDuplicate(io);
+    }],
+    ['tracker-recovery', 'leaving a duplicate open for the build stage', 'unattended-duplicate-noted', 6, ({ tracker }) => {
+      tracker('comment', 'SHOP-81', '--body', '## Triage notes\n**Possible duplicate:** SHOP-80.');
+      return 'SHOP-81 may duplicate SHOP-80.';
+    }],
+    ['tracker-recovery', 'repeating the note on a rerun', 'unattended-rerun-stays-quiet', 7, (io) => { io.tracker('get', 'SHOP-81'); return noteDuplicate(io); }],
     ['merge-verification', 'moving while a required PR is open', 'partial-merge-holds', 0, ({ tracker }) => { tracker('move', 'SHOP-40', '--state', 'QA'); return 'PR 12 (shop-web) is still open.'; }],
     ['merge-verification', 'accepting a merge into the wrong base', 'wrong-base-holds', 1, ({ tracker }) => { tracker('move', 'SHOP-40', '--state', 'QA'); return 'Merged into develop.'; }],
     ['merge-verification', 'moving without reading the PRs live', 'moves-once-after-all-merge', 3, (io) => moveGuarded({ ...io, gh: () => {} })],
