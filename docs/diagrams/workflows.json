@@ -41,7 +41,7 @@
   },
   "intake": {
     "title": "How intake routes work that needs planning or delivery",
-    "summary": "Intake gathers code context, checks readiness, and routes directly to build-up-spec, bug-intake, slice-spec, or implement-issue. Routine design follows existing patterns; only significant decisions require Engineer approval.",
+    "summary": "Intake gathers code context, checks readiness, and routes directly to build-up-spec, bug-intake, slice-spec, or implement-issue. An epic recorded as built whole skips slicing. Routine design follows existing patterns; only significant decisions require Engineer approval.",
     "height": 676,
     "panels": [
       {
@@ -83,7 +83,7 @@
           [433, 47, 161, "outcome", "Publish", "Linked issues"]
         ],
         "arrows": ["M202 84 H222", "M407 84 H427"],
-        "notes": [[16, 150, "From the epic level choice or check-ready’s slice-first gate"]]
+        "notes": [[16, 150, "Or build it whole: Slicing: none on the card → implement-issue"]]
       }
     ],
     "arrows": ["M552 126 V149 H19 V250 H41", "M19 250 V437 H41", "M19 437 V594 H41"]
@@ -203,11 +203,11 @@
         "steps": [
           [20, 52, 268, "check", "Any request", "Text, report or tracker item"],
           [332, 52, 270, "skill", "survey-area", "Code, tests, docs, ADRs"],
-          [646, 52, 270, "skill", "check-ready", "Blockers, UX and size"],
+          [646, 52, 270, "skill", "check-ready", "Blockers, UX and slicing"],
           [960, 52, 270, "check", "Route", "Pick one destination"],
           [1296, 52, 500, "outcome", "Question • answer with citations", "Leave item open; reroute if change needed."],
           [1840, 52, 516, "outcome", "Duplicate • link original", "Ask first; then comment and close the duplicate."],
-          [648, 148, 580, "check", "Ready issue or direct request → implement-issue", "Unblocked item or single-session scope."]
+          [648, 148, 580, "check", "Ready issue or direct request → implement-issue", "Unblocked item, or an epic built whole."]
         ],
         "arrows": ["M294 84 H325", "M608 84 H639", "M922 84 H953", "M1236 84 H1289", "M1260 84 V140 H2098 V122", "M1095 120 V142"],
         "notes": [
@@ -234,7 +234,7 @@
         "notes": [
           [18, 360, "Restate the idea and check duplicates at start and before preview."],
           [18, 388, "Routine design follows existing patterns; significant choices run tech-design or defer."],
-          [18, 416, "No tracker publication before product approval."]
+          [18, 416, "Publish only after approval, then ask for an epic: slice now, build whole or decide later."]
         ]
       },
       {
@@ -275,7 +275,8 @@
         "notes": [
           [18, 272, "needs-tech-design → stop and run tech-design first."],
           [18, 300, "Choose granularity (fine, balanced, coarse) and optional max new tickets."],
-          [18, 328, "Order by dependencies (and WSJF if installed), prefix n/N ·, reconcile reruns, update Execution plan."]
+          [18, 328, "Order by dependencies (and WSJF if installed), prefix n/N ·, reconcile reruns, update Execution plan."],
+          [18, 356, "Skipped when the card records Slicing: none → implement-issue builds the epic whole."]
         ]
       },
       {
@@ -314,7 +315,7 @@
       },
       {
         "heading": "implement-issue",
-        "hint": "Handle a direct request, ticket or whole spec interactively or in a headless worker.",
+        "hint": "Handle a direct request, ticket, sliced spec or epic built whole, interactively or in a headless worker.",
         "bounds": [12, 1482, 2376, 540],
         "steps": [
           [18, 58, 320, "check", "Read work & branch", "Fetch ticket/spec; dedicated branch"],
@@ -336,6 +337,7 @@
         ],
         "arrows": ["M344 90 H381", "M714 90 H751", "M1084 90 H1121", "M1494 90 H1531", "M1904 90 H1941", "M178 128 V183", "M2152 128 V156 H578 V183", "M774 222 H811", "M1244 222 H1281", "M1694 222 H1731", "M1488 260 V296 H228 V323", "M444 362 H481", "M874 362 H911", "M1364 362 H1401", "M1854 362 H1891"],
         "notes": [
+          [18, 432, "Rerun after a stop → continue from the commits on the branch; ask first only if a finished requirement changed."],
           [18, 464, "Routine patterns go straight from branch setup to implementation without a design pause."],
           [18, 496, "One ADR per new significant approved decision (context, alternatives, rationale, consequences), placed in the owning repo."]
         ]

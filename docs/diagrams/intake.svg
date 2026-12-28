@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="660" height="676" viewBox="0 0 660 676" role="img" aria-labelledby="title summary">
 <title id="title">How intake routes work that needs planning or delivery</title>
-<desc id="summary">Intake gathers code context, checks readiness, and routes directly to build-up-spec, bug-intake, slice-spec, or implement-issue. Routine design follows existing patterns; only significant decisions require Engineer approval.</desc>
+<desc id="summary">Intake gathers code context, checks readiness, and routes directly to build-up-spec, bug-intake, slice-spec, or implement-issue. An epic recorded as built whole skips slicing. Routine design follows existing patterns; only significant decisions require Engineer approval.</desc>
 <style>
   text { font-family: Arial, Helvetica, sans-serif; fill: #202833; }
   .canvas { fill: #fff; }
@@ -87,7 +87,7 @@
 <text x="445" y="101" font-size="16">Linked issues</text>
 <path class="line" d="M202 84 H222" marker-end="url(#arrow)"/>
 <path class="line" d="M407 84 H427" marker-end="url(#arrow)"/>
-<text x="16" y="150" font-size="18">From the epic level choice or check-ready’s slice-first gate</text>
+<text x="16" y="150" font-size="18">Or build it whole: Slicing: none on the card → implement-issue</text>
 </g>
 <path class="line" d="M552 126 V149 H19 V250 H41" marker-end="url(#arrow)"/>
 <path class="line" d="M19 250 V437 H41" marker-end="url(#arrow)"/>
