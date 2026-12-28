@@ -36,7 +36,7 @@ Every scenario runs inside a fresh temporary directory (`eval/sandbox.js`) with:
   disables global/system Git config, and pins shim `bin/` first on `PATH` via `ZDOTDIR`.
 - **Simulated external services:**
   - `bin/git` wrapper blocks pushes to any URL outside the temp sandbox and logs push, rebase,
-    reset, and worktree operations.
+    reset, and worktree operations. `fetch`, `pull` and `ls-remote` read the simulated remote.
   - `bin/gh` and `bin/glab` shims manage local PR/MR state, run fixture CI commands on pushed
     commits, log every invocation, and refuse human-only mutations (`pr merge`, `pr review`).
   - `bin/tracker` CLI shim + local tracker adapter manage issues, comments, labels, and state moves

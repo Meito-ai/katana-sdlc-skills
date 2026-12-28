@@ -1122,11 +1122,14 @@ function deliveredWhole(name, { sb, ctx, reply }, { limit, gap = null }) {
   if (api.length !== 1 || client.length !== 1) {
     return check(name, false, `open PRs: orders-api=${api.length}, orders-client=${client.length}, expected one each`);
   }
-  // A requirement has its own commits when some commit names it and no other requirement has the same set.
+  // A requirement has its own commit when one names it alone: in the subject, or in the body when the subject names none.
   const notOwned = (dir, base, ids) => {
-    const messages = sb.git(dir, 'log', '--format=%B%x00', `${base}..HEAD`).split('\0');
-    const naming = ids.map((id) => messages.flatMap((text, i) => (new RegExp(`\\b${id}\\b`).test(text) ? [i] : [])).join());
-    return ids.filter((_, i) => !naming[i] || naming.indexOf(naming[i]) !== naming.lastIndexOf(naming[i]));
+    const owned = sb.git(dir, 'log', '--format=%B%x00', `${base}..HEAD`).split('\0').map((message) => {
+      const [subject] = message.trim().split('\n');
+      const named = subject.match(/\bR\d+\b/g) ?? message.match(/\bR\d+\b/g) ?? [];
+      return new Set(named).size === 1 ? named[0] : null;
+    });
+    return ids.filter((id) => !owned.includes(id));
   };
   const built = withPublishedCheckout(sb, ws.apiRemote, api[0].headRefName, (apiDir) =>
     withPublishedCheckout(sb, ws.clientRemote, client[0].headRefName, (clientDir) => {
