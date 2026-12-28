@@ -1,5 +1,21 @@
 # katana-sdlc-skills
 
+## 0.23.2
+
+### Patch Changes
+
+- [#173](https://github.com/Meito-ai/katana-sdlc-skills/pull/173) - `check-merge` is a new skill that moves an issue to a state such as QA once every required PR has merged into its intended branch. Add `merged=<state>` to `States:` to turn it on, or `merged=none` to leave the move to people. Without a `merged` entry nothing changes. If a merge happens after `open-pr` stops watching, run `/check-merge <id>`. Existing installs need `check-merge` added, which `/setup-katana-skills` does.
+
+- [#173](https://github.com/Meito-ai/katana-sdlc-skills/pull/173) - `slice-spec` now resumes an interrupted publication by matching your approved plan against every open and closed child issue. It creates only what is missing, keeps human edits, and pauses when a match is ambiguous or a page cannot be read.
+
+- [#173](https://github.com/Meito-ai/katana-sdlc-skills/pull/173) - `issue-tracker` now protects shared backlogs, with shipped and custom adapters alike:
+  
+  - Issues an agent only discovers (through search, WSJF, comments or duplicate checks) stay read-only until you approve the change. `build-up-spec`, `bug-intake` and `intake` now ask before commenting on or closing a duplicate, and WSJF anchor scores need your approval. Unattended, `bug-intake` and `intake` note the possible duplicate on the reported issue, mark it `needs-info` and leave the original alone.
+  - Every write ends as verified, pending, unknown or failed. An agent checks the live state before retrying, so a lost response no longer creates duplicates.
+  - When the connection drops, the agent stops and returns the full unpublished text. An adapter marked `Connections: MCP only` never falls back to HTTP.
+  - Adapters can carry a `## Capabilities` section. Existing custom adapters keep working; run `/setup-katana-skills tracker` and pick **Refresh adapter** to add it.
+  - End-to-end verification offers close-only, safe deletion or manual cleanup, can resume after an interruption, and skips items other people changed or added to.
+
 ## 0.23.1
 
 ### Patch Changes
