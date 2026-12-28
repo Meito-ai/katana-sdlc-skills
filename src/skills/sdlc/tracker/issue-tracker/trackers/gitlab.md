@@ -20,6 +20,20 @@ Epic label: yes (free), no (premium)
 
 Both store the PRD as a `# Spec` section in the epic description.
 
+## Capabilities
+
+- Conditional update: no (compare `updated_at`)
+- Proposals: no
+- Idempotent create: unknown
+- Labels: incremental; scoped labels replace each other
+- Links: `relates_to` is native; parent and blockers are native on Premium, body text on Free
+- Closed children: needs `--all` on `glab issue list`
+- Delete: `glab issue delete <iid>` (permanent; effect on children unknown)
+- Actor: `glab api user`
+- Merge automation: a closing pattern in the MR description or a commit closes the issue on merge to the
+  default branch, unless Settings > Repository > Branch defaults clears "Auto-close referenced issues on
+  default branch".
+
 ## 1. List targets
 
 **Native.** `glab repo list -g <group> -G --output json` or `glab repo list --member --output json`.
@@ -27,7 +41,7 @@ Both store the PRD as a `# Spec` section in the epic description.
 ## 2. Fetch an item
 
 **Native, with fallback:** Free reads `Part of`/`Blocked by:` lines; both read `# Spec`.
-`glab issue view <iid> --comments --output json`; links via `glab api projects/:id/issues/<iid>/links`
+`glab issue view <iid> --comments --output json` (`--per-page 100 --page <n>`); links via `glab api projects/:id/issues/<iid>/links`
 (`relates_to`, `blocks`, `is_blocked_by`). Premium hierarchy via GraphQL `WorkItemWidgetHierarchy { parent children }`.
 
 ## 3. Search

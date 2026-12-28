@@ -15,15 +15,29 @@ Epic label: no
 Native `Epic` issue type (no `Epic` label); slices via `parent`; blockers via `Blocks` links; PRD is
 `# Spec` in description. Target: project key.
 
+## Capabilities
+
+- Conditional update: moves only (the live transition check); compare `updated` for the rest
+- Proposals: unknown
+- Idempotent create: unknown
+- Labels: full set; applying a new label creates it
+- Links: parent, `Blocks`, `Relates` and `Duplicate` are native
+- Closed children: listed (JQL without a status filter)
+- Delete: no (`delete_jira` tools are off by default; effect on children unknown)
+- Actor: `atlassianUserInfo`
+- Merge automation: unknown per site; workflow triggers, automation rules and smart commits can move an
+  issue, so ask a project admin which are on.
+
 ## 1. List targets
 
 **Native.** `listJiraProjects`.
 
 ## 2. Fetch an item
 
-**Native, with fallback:** PRD from `# Spec`. `getJiraIssue` (summary, description, status, labels, `parent`,
-`issuelinks` with linked statuses); comments via `listJiraIssueComments`; children via
-`searchJiraIssuesUsingJql` (`parent = <KEY>`).
+**Native, with fallback:** PRD from `# Spec`. `getJiraIssue` (summary, description, status, labels, `updated`,
+`parent`, `issuelinks` with linked statuses); comments via `listJiraIssueComments`; children via
+`searchJiraIssuesUsingJql` (`parent = <KEY>`). JQL can lag behind writes and there is no direct child list,
+so a result without the item after a lost create is an incomplete read: the create stays `unknown`.
 
 ## 3. Search
 

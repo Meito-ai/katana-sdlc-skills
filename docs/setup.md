@@ -16,8 +16,10 @@ backlog, board, and state mappings, setup offers to verify the connection (built
   required operations. Skills still check access before using the tracker.
 - **Read-only** (recommended) checks access, lists targets, and reads issues, labels, and workflow
   states without creating, changing, or deleting anything.
-- **End-to-end** also tests writes on temporary `[katana verification]` items after previewing what
-  will run and cleaning up afterwards.
+- **End-to-end** also tests writes on temporary `[katana verification <run id>]` items after previewing
+  what will run. You choose close-only, safe deletion, or manual cleanup. A temporary file in the shared
+  Git directory lists what the run created, so an interrupted cleanup can resume; it is deleted once
+  cleanup is verified. Items someone else edited or added children to are skipped and reported.
 
 | Tracker | Access and backlog target |
 | --- | --- |
@@ -40,6 +42,10 @@ Setup reads tool definitions and API docs, previews a Markdown
 `docs/agents/trackers/orbit.md`), writes it only after approval, and points `Tracker:` to it. Run
 `/setup-katana-skills tracker` later to refresh the adapter while keeping manual edits.
 
+An adapter's `## Capabilities` section records what the connection supports, such as conditional updates
+and deletion. Anything unlisted counts as unknown, so existing adapters keep working. When the adapter says
+`Connections: MCP only`, agents never fall back to HTTP if the MCP server is unavailable.
+
 ## Board moves
 
 Move an issue to **Todo** or **Ready** only when its spec and any required UX design are settled.
@@ -54,6 +60,7 @@ An Engineer can pick it up there to finish technical design before coding.
 | `ready` | Todo / Ready | An issue is ready for implementation or an epic has been sliced. |
 | `in-progress` | In Progress | Optional execution move when `implement-issue` starts work. |
 | `in-review` | In Review | Optional execution move when PRs are published and ready for review. |
+| `merged` | QA / Release | Optional move after every required PR has merged. See [after a merge](#after-a-merge). |
 | `wontfix` | Canceled | The team closed the item without a change. |
 
 **Overlapping waiting labels stay in waiting columns.** The
@@ -67,6 +74,21 @@ States: needs-info=Backlog, needs-spec=Backlog, needs-tech-design=Todo, needs-ui
 
 Leave a state unmapped to rely on labels alone, or record `States: none` to keep no automated moves.
 For GitHub Projects, setup records `Board: <owner>/<number>`.
+
+### After a merge
+
+| `States:` entry | PR links | What happens after the merge |
+| --- | --- | --- |
+| No `merged` entry | Close the issue | The tracker's own automation runs, as before. |
+| `merged=QA` | Do not close it | `check-merge` moves the issue once every required PR has merged into its intended branch. |
+| `merged=none` | Do not close it | People move the issue. |
+
+With `merged=<state>`, `open-pr` lists the required PRs in issue comments. Nothing runs in the background:
+if a merge happens after `open-pr` stops watching, run `/check-merge <id>`. It moves nothing while a PR
+is unopened, open, closed without merging, on the wrong branch, or unreadable.
+
+Some trackers can still close an issue early, for example from a commit message. Setup shows which
+tracker setting turns that off.
 
 ### When to settle technical design
 

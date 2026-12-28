@@ -15,7 +15,9 @@ WSJF 8.1 (1st of 4) · BV 13 · RR/OE 8 · TC 5 · Size 13
 Anchors (new, written back on publish): ENG-7 3.2 · ENG-9 2.0 · ENG-4 2.0
 ```
 
-Include `Anchors` once when `anchors` is non-empty (id + WSJF). Append `, provisional` to the rank when
+Include `Anchors` once when `anchors` is non-empty (id + WSJF). Anchors are issues the search found, so
+write a block to one only after the user has seen this list and approved it, on its own or as part of the
+publication preview; otherwise leave them unwritten and say so. Append `, provisional` to the rank when
 `provisional` is true, then list `problems` with item ids.
 
 ## Writing a block

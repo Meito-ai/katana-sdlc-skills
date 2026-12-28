@@ -28,7 +28,7 @@ Step 8's single check before publishing:
    adapter text fallbacks), target, PRD amendments, diff of changes vs preserved fields when
    refining, any separate item explicitly approved in grilling, and any adapter body-limit warning.
 4. **WSJF** (when `wsjf` ran): ranked score and rationale (`wsjf` `callers.md` format) plus any
-   problems.
+   problems and each anchor issue that would get a score.
 
 Ask `Approve publication?` as its own yes/no question in [interview.md](interview.md) format, with
 the current draft shown; an edit is the custom answer ([edits.md](edits.md)). It approves this

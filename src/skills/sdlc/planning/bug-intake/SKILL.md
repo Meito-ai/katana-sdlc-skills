@@ -98,8 +98,8 @@ go-ahead, record it per the [Go-ahead rule](#go-ahead-rule) and go to step 5.
    `needs-ui-design`, `needs-spec`, or `needs-tech-design`, removing `needs-info`; `needs-info` after
    step 6 or whenever gaps remain; plus the target's `bug` label; preserving unrelated labels and
    `needs-ui-design`; omit and report missing labels until a person approves creating via **Labels**).
-   When `wsjf` ran, embed the WSJF block and write any cold-start anchor blocks via `wsjf` `upsert`
-   + **Update an item**.
+   When `wsjf` ran, embed the WSJF block and write cold-start anchor blocks only once approved
+   (`wsjf` `callers.md`) via `upsert` + **Update an item**.
 3. **Write & move**: follow [publish.md](publish.md) and [moves.md](moves.md).
 
 Return the [report](publish.md#the-report), ending with `/bug-intake <issue id>` when published as

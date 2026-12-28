@@ -1,6 +1,7 @@
 # Linear adapter
 
-Tool: Linear MCP (`https://mcp.linear.app/mcp`). Bodies: Markdown.
+Tool: Linear MCP (`https://mcp.linear.app/mcp`). Bodies: Markdown. Some clients expose the same operations
+under other tool names; match them by purpose and parameters.
 
 ## Check
 
@@ -13,14 +14,29 @@ Epic label: yes
 Epics are issues labelled `Epic`; slices are sub-issues (`parentId`); blockers are native blocking
 relations; PRD is `# Spec` in epic body.
 
+## Capabilities
+
+- Conditional update: no (compare `updatedAt`)
+- Proposals: unknown
+- Idempotent create: unknown
+- Labels: incremental (`addLabels`/`removeLabels`); a label must exist first
+- Links: parent, blocker, related and duplicate are native; read back for relations added from body links
+- Closed children: listed
+- Delete: unknown (tools vary by client, and so does what happens to sub-issues)
+- Actor: `whoami`
+- Merge automation: by default the last linked PR to merge moves the issue to Done. `Refs` skips that; an ID
+  in the branch name also links, and whether it overrides `Refs` is unknown. A team turns the move off with
+  "no action" under Team settings > Issues > Rules.
+
 ## 1. List targets
 
 **Native.** `list_teams`, then `list_projects` (`team`), paging with `cursor` while `hasNextPage`.
 
 ## 2. Fetch an item
 
-**Native.** `get_issue` with `includeRelations: true` and `fields` including `parentId`, `labels`, `status`.
-Comments: `list_comments` (`issueId`). Children: `list_issues` (`parentId`).
+**Native.** `get_issue` with `includeRelations: true` and `fields` including `parentId`, `labels`, `status`,
+`updatedAt`. Comments: `list_comments` (`issueId`). Children: `list_issues` (`parentId`). Page both with
+`cursor`.
 
 ## 3. Search
 

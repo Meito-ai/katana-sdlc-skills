@@ -123,7 +123,7 @@ Never delete consumer-authored docs, verification maps, ADRs, tests, or runbooks
   files (`git status --short`); `apm install --frozen` result.
 - Remind the user nothing is committed yet.
 - List installed entry points: `/intake`, `/build-up-spec`, `/bug-intake`, `/slice-spec`, `/wsjf`,
-  `/tech-design`, `/implement-issue`, `/open-pr`, `/security-review`, `/clone-code-repos`,
+  `/tech-design`, `/implement-issue`, `/open-pr`, `/check-merge`, `/security-review`, `/clone-code-repos`,
   `/paas-pulumi-infra-setup` (only those installed) plus branch-file notes.
 - Note that rerunning `/setup-katana-skills` updates pins and rewrites the block,
   `/setup-katana-skills tracker` updates tracker settings alone, and `/setup-katana-skills language`

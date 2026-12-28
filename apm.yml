@@ -39,6 +39,7 @@ devDependencies:
     - ./src/skills/sdlc/delivery/implement-issue
     - ./src/skills/sdlc/delivery/security-review
     - ./src/skills/sdlc/delivery/open-pr
+    - ./src/skills/sdlc/delivery/check-merge
     - ./src/skills/sdlc/delivery/visual-pr
     # Workspace
     - ./src/skills/sdlc/workspace/resolve-workspace
