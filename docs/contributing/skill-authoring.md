@@ -86,6 +86,9 @@ repos with no `package.json`). Rules:
 - **One portable script, never a shell pair.** Scripts run on Windows, macOS and Linux: parse git's
   machine-readable output, and pass arguments without a shell
   ([ADR 0005](../architecture/adr/0005-portable-skill-scripts.md)).
+- **One command for every shell.** A command in a skill runs as written in Bash, Zsh and PowerShell 7:
+  single-quoted arguments, text passed in a file, no heredoc, `$(...)`, `NAME=value` prefix, `/tmp` or
+  `mktemp`. Record how you checked a new skill in [platforms.md](../platforms.md#what-was-checked).
 - **Specs live in `test/<skill>/`, never in the skill directory**, or they ship to every consumer.
   `npm test` runs them and CI runs `npm test`.
 
@@ -102,9 +105,10 @@ repos with no `package.json`). Rules:
 | `branch-shutdown/scripts/gate.mjs` | Evidence that a branch's work survives; prevents a failed or empty check from counting as proof that deletion is safe. |
 | `bare-clone-workflow`, `branch-shutdown` (`scripts/worktree.mjs`) | Worktree removal bound to the list of files the user agreed to lose, and workspace registration; prevents unlisted losses, half-deleted folders and duplicate entries. |
 | `resolve-workspace`, `setup-factory-repo`, `clone-code-repos`, `setup-katana-skills` (`scripts/inventory.mjs`) | Mechanical Git worktree/remote/alias inspection across a team folder; prevents missed worktrees, broken `insteadOf` remote resolution, and wrong-repo targeting. |
+| `visual-pr`, `open-pr`, `check-merge`, `paas-pulumi-infra-setup` (`scripts/program.mjs`) | Finds `git`, `gh` and `glab` on `PATH` alone; prevents Windows from starting a `git.exe` that a repository ships. |
 | `paas-pulumi-infra-setup/scripts/detect.mjs` | Deterministic Node.js/workspace package inspection for Pulumi scaffolding; prevents misreading monorepo workspaces or package managers. |
 
-## Why planning skills carry shared copies (`moves.md`, `restate.md`, `inventory.mjs`, `worktree.mjs`)
+## Why skills carry shared copies (`moves.md`, `restate.md`, `inventory.mjs`, `worktree.mjs`, `program.mjs`)
 
 Because APM installs each skill independently and a skill's `apm.yml` may never depend on another
 Katana skill, a few small shared files are intentionally copied across the skills that need them and
@@ -118,6 +122,8 @@ kept byte-identical by `test/skills/copies-and-licenses.spec.js`:
   `resolve-workspace`): shared team-folder and `## Other Repos` scanner.
 - **`scripts/worktree.mjs`** (`bare-clone-workflow`, `branch-shutdown`): shared worktree removal and
   registration, with the git helpers the scripts beside it import.
+- **`scripts/program.mjs`** (`visual-pr`, `open-pr`, `check-merge`, `paas-pulumi-infra-setup`): shared
+  lookup of the programs a script starts.
 - **`interview.md`** (`setup-factory-repo`, `clone-code-repos`, `setup-katana-skills`,
   `build-up-spec`, `bug-intake`, `tech-design`): shared structured interview guide adapted from
   `grilling` (see [apm.md](apm.md#why-six-skills-carry-a-copy-of-interviewmd)).
