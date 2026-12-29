@@ -6,9 +6,11 @@ with all its continuation and nested lines, only when the condition holds; other
 item or paragraph. Strip the marker from what stays. Conditions: cloud (Pulumi Cloud backend), bucket
 (self-managed backend), local (local backend), ci (the workflow was written), bridged (Hostinger),
 hyperscaler (AWS, Azure, GCP). Add the card's "For the runbook" items where marked.
-%%catalog-source%% is where the user lists current server types later: the card's "Live catalog"
-command or URL that answered in the interview. Every command must run as written: real paths, real
-stack names.
+%%credentials-list%% names each variable and where its value comes from, without a shell's syntax for
+setting it. %%ssh-user%% is the card's SSH user. %%catalog-source%% is where the user lists current
+server types later: the card's "Live catalog" command or URL that answered in the interview. Every
+command must run as written, in Bash, Zsh and PowerShell 7: real paths, real stack names, one command
+per line, no heredoc or `$(...)`.
 -->
 
 # Infrastructure runbook
@@ -33,19 +35,25 @@ and DNS records. They belong to the platform layer on top of these servers.
 
 ## Prerequisites (one time)
 
+Every command in this runbook runs on your own machine, in Bash, Zsh or PowerShell 7. The servers run
+Linux: what you type after `ssh` connects runs there, as does the first-boot script. Set each
+environment variable below in the shell you deploy from: `export NAME='value'` in Bash and Zsh,
+`$env:NAME = 'value'` in PowerShell.
+
 1. [if cloud] **Pulumi Cloud** account. Create an access token (Settings -> Access Tokens) and
-   export it: `export PULUMI_ACCESS_TOKEN=...`. The organization `%%org%%` prefixes every stack.
+   set it as `PULUMI_ACCESS_TOKEN`. The organization `%%org%%` prefixes every stack.
 1. [if bucket] **State bucket** `%%backend-url%%`, reachable with the credentials below; log in
    with `pulumi login %%backend-url%%`.
 1. [if local] **Local state** in `~/.pulumi`, for trying things out only: it lives on one machine and
    CI cannot reach it. `pulumi login --local`.
-1. **%%provider%% credentials**, exported in the shell:
+1. **%%provider%% credentials**, as environment variables:
    %%credentials-list%%
-1. **SSH key** the servers accept. The public half is `SSH_PUBLIC_KEY`:
+1. **SSH key** the servers accept. Create it, then set `SSH_PUBLIC_KEY` to its public half:
    ```bash
-   ssh-keygen -t ed25519 -C "%%project%%-infra" -f ~/.ssh/%%project%%-infra
-   export SSH_PUBLIC_KEY="$(cat ~/.ssh/%%project%%-infra.pub)"
+   ssh-keygen -t ed25519 -C '%%project%%-infra' -f ~/.ssh/%%project%%-infra
    ```
+   - Bash and Zsh: `export SSH_PUBLIC_KEY="$(cat ~/.ssh/%%project%%-infra.pub)"`
+   - PowerShell: `$env:SSH_PUBLIC_KEY = Get-Content ~/.ssh/%%project%%-infra.pub`
 1. [if bridged] **The generated provider SDK**: run `pulumi install` in `%%infra-dir%%` before the
    repo's own install on every fresh clone.
 1. [if ci] **GitHub** (Settings -> Secrets and variables -> Actions):
@@ -61,7 +69,7 @@ Building and the unit tests need **no credentials**; only `preview`, `up` and th
 
 ## Create the stacks (once per stack)
 
-From `%%infra-dir%%`, with the credentials and `SSH_PUBLIC_KEY` exported:
+From `%%infra-dir%%`, with the credentials and `SSH_PUBLIC_KEY` set:
 
 ```bash
 %%stack-init-commands%%
@@ -85,6 +93,9 @@ Actions -> Infra (Pulumi) -> Run workflow.
 
 After the first `up`, point the DNS A records of the platform's domains at the ingress servers'
 `staticIp` values from `pulumi stack output servers`.
+
+To work on a server, connect with `ssh -i ~/.ssh/%%project%%-infra %%ssh-user%%@<publicIp>`. From there on, the
+commands are Linux commands, whatever your own machine runs.
 
 %%card-post-deploy%%
 
@@ -117,7 +128,7 @@ All inputs are read in one place: `%%infra-dir%%/src/config.ts` (`loadConfig`).
   running server over SSH.
 - **Upgrading the provider package**: the `provider-upgrade` skill from `pulumi/agent-skills`
   reconciles the diff a new provider version brings.
-- [if cloud] **Secrets**: [Pulumi ESC](https://www.pulumi.com/docs/esc/) can replace the exported
+- [if cloud] **Secrets**: [Pulumi ESC](https://www.pulumi.com/docs/esc/) can replace these
   variables once there are more than a few.
 - [if hyperscaler] **CI credentials**: replace the static credential secrets with OIDC federation,
   so CI holds no long-lived cloud key.
@@ -130,5 +141,5 @@ and run `pulumi up` again; a replaced server comes back empty, so restore its da
 ## Testing
 
 - Unit tests (no credentials, no network): `%%unit-test-command%%`.
-- [if ci] Preview test (credentials and `PULUMI_PREVIEW_STACK=%%org%%/%%project%%/<throwaway>`):
+- [if ci] Preview test (credentials, and `PULUMI_PREVIEW_STACK` set to `%%org%%/%%project%%/<throwaway>`):
   `%%preview-test-command%%`. It previews a throwaway copy of the first stack and removes it.

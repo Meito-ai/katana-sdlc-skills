@@ -9,15 +9,16 @@
 # concurrent worktree -- re-opened https://mcp.ai.pulumi.com/oauth/authorize
 # and re-prompted for a token.
 #
-# Wrapped in `sh -c` so $PULUMI_ACCESS_TOKEN is expanded by the shell at
-# launch. Unbraced on purpose: APM resolves ${VAR} at install time, which
-# would bake the secret into generated, possibly tracked, client config.
+# Wrapped in `node -e`, which starts the same way on Windows, macOS and
+# Linux, so the token is read at launch. Never write it as ${VAR}: APM
+# resolves that at install time, which would bake the secret into generated,
+# possibly tracked, client config.
 #
 # The token goes to mcp-remote via --header-file, never --header: argv is
 # world-readable on Linux (/proc/<pid>/cmdline), so a bearer token passed
-# inline would be visible to every local user. mcp-remote reads the file
-# once at startup; the `trap` removes it on exit. No `exec` here precisely
-# so the shell survives to run that trap. mktemp creates it 0600.
+# inline would be visible to every local user. The file sits in a new
+# private folder, removed on exit. npm is a .cmd file on Windows, which only
+# starts through a shell; its arguments are fixed and need no quoting.
 #
 # Falls back to the Pulumi CLI's own credentials file when the env var is
 # absent, because GUI-launched agents do not inherit shell profile exports
@@ -26,13 +27,21 @@
 - name: pulumi
   registry: false
   transport: stdio
-  command: sh
+  command: node
   args:
-    - "-c"
+    - "-e"
     - >-
-      [ -n "$PULUMI_ACCESS_TOKEN" ] ||
-      PULUMI_ACCESS_TOKEN=$(node -p "require(process.env.HOME+'/.pulumi/credentials.json').accessTokens['https://api.pulumi.com']||''" 2>/dev/null);
-      umask 077; h=$(mktemp);
-      trap 'rm -f "$h"' EXIT HUP INT TERM;
-      printf 'Authorization: Bearer %s\n' "$PULUMI_ACCESS_TOKEN" > "$h";
-      npx -y mcp-remote https://mcp.ai.pulumi.com/mcp --header-file "$h"
+      const fs = require('fs'), os = require('os'), path = require('path');
+      let token = process.env.PULUMI_ACCESS_TOKEN;
+      try { token ||= require(path.join(os.homedir(), '.pulumi', 'credentials.json')).accessTokens['https://api.pulumi.com']; } catch {}
+      const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'pulumi-mcp-'));
+      process.on('exit', () => fs.rmSync(cwd, { recursive: true, force: true, maxRetries: 5 }));
+      fs.writeFileSync(path.join(cwd, 'header'), 'Authorization: Bearer ' + (token || '') + os.EOL, { mode: 0o600 });
+      const args = ['exec', '-y', '--', 'mcp-remote', 'https://mcp.ai.pulumi.com/mcp', '--header-file', 'header'];
+      const options = { cwd, stdio: 'inherit' };
+      const child = process.platform === 'win32'
+      ? require('child_process').spawn(['npm', ...args].join(' '), { ...options, shell: true })
+      : require('child_process').spawn('npm', args, options);
+      for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => child.kill(signal));
+      child.on('error', (error) => { console.error(error.message); process.exit(1); });
+      child.on('exit', (code) => process.exit(code ?? 1));

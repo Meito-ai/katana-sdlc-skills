@@ -38,7 +38,7 @@ or `refresh`, and commits nothing: the user reviews and commits the result.
 ## 1. Detect
 
 ```bash
-node <skill-dir>/scripts/detect.mjs
+node '<skill-dir>/scripts/detect.mjs'
 ```
 
 Stop, and say why, when:
@@ -151,7 +151,7 @@ Check every resource's arguments and outputs against the installed type definiti
 tools, never from memory: the card names the vendor's products, not the resources or their fields.
 Where a product maps to several resources, or one resource has a
 deprecated successor, follow the package documentation's current recommendation. Where the card
-says **verify**, check before relying on it, and tell the user what you found.
+says **verify**, check before relying on it, and report what you found.
 
 Then run the typecheck and the unit tests, and fix the code until both are **green**. A test that
 encodes a wrong assumption about the provider is fixed, and the change named in the report; a test
@@ -171,7 +171,7 @@ Offer it only when the backend and the provider are reachable, as [stacks.md](st
 
 1. **Runbook.** Fill [templates/runbook.md](templates/runbook.md) into `docs/runbooks/infra.md` when
    the repo has `docs/runbooks/`, else `<infra-dir>/README.md`. Every command in it must run as
-   written. Done when no `%%` placeholder and no `[if` marker is left.
+   written, in Bash, Zsh and PowerShell 7. Done when no `%%` placeholder and no `[if` marker is left.
 2. **Agent files.** Pick them as `setup-katana-skills` does: `AGENTS.md`, plus `CLAUDE.md` when it
    exists and never references `AGENTS.md` (`agentFiles.claudeReferencesAgents` is false). Add one
    line to each, **outside** any
@@ -185,7 +185,7 @@ Offer it only when the backend and the provider are reachable, as [stacks.md](st
 ## 9. Report
 
 - The files created and changed (`git status --short`); nothing is committed.
-- The next commands, from the runbook: credentials to export, stacks to create (unless step 7 did),
+- The next commands, from the runbook: credentials to set, stacks to create (unless step 7 did),
   `pulumi preview`, then `pulumi up` **by the user**.
 - With CI: the secrets, the `PULUMI_STACK_BASE` variable and the GitHub Environments to create.
 - Every **verify** item from the card and what was found, and any test changed in step 5.
