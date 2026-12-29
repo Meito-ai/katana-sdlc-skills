@@ -54,6 +54,7 @@ Use what `intake` or `build-up-spec` handed over:
 
 - **A finished search from this conversation**, with the request and target unchanged: run no tracker **Search**
   in this step, not even with better terms or to double-check. Step 7 searches again.
+- **An unfinished search, or one from an earlier session**: **Search** again.
 - **Area notes**: run no `survey-area`.
 
 When the request, the target or a source changes, now or later, refresh the findings that relied on it. Gather
