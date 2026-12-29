@@ -41,7 +41,7 @@
   },
   "intake": {
     "title": "How intake routes work that needs planning or delivery",
-    "summary": "Intake gathers code context, checks readiness, and routes directly to build-up-spec, bug-intake, slice-spec, or implement-issue. An epic recorded as built whole skips slicing. Routine design follows existing patterns; only significant decisions require Engineer approval.",
+    "summary": "Intake gathers code context, checks readiness, and routes directly to build-up-spec, bug-intake, slice-spec, or implement-issue. An epic recorded as built whole goes straight to implement-issue. Routine design follows existing patterns; only significant decisions require Engineer approval.",
     "height": 676,
     "panels": [
       {
@@ -75,7 +75,7 @@
         "arrows": ["M270 84 H327"]
       },
       {
-        "heading": "Large epic",
+        "heading": "Epic to slice",
         "bounds": [48, 510, 611, 165],
         "steps": [
           [16, 47, 181, "skill", "slice-spec", "Propose slices"],
@@ -83,7 +83,7 @@
           [433, 47, 161, "outcome", "Publish", "Linked issues"]
         ],
         "arrows": ["M202 84 H222", "M407 84 H427"],
-        "notes": [[16, 150, "Or build it whole: Slicing: none on the card → implement-issue"]]
+        "notes": [[16, 150, "Slicing: none on the card → implement-issue builds the epic whole"]]
       }
     ],
     "arrows": ["M552 126 V149 H19 V250 H41", "M19 250 V437 H41", "M19 437 V594 H41"]
@@ -234,7 +234,7 @@
         "notes": [
           [18, 360, "Restate the idea and check duplicates at start and before preview."],
           [18, 388, "Routine design follows existing patterns; significant choices run tech-design or defer."],
-          [18, 416, "Publish only after approval, then ask for an epic: slice now, build whole or decide later."]
+          [18, 416, "Epic: choose vertical, horizontal, no slicing or later. Publish only after approval."]
         ]
       },
       {
@@ -265,7 +265,7 @@
         "bounds": [1612, 456, 776, 550],
         "steps": [
           [18, 54, 210, "check", "Epic design?", "Must be settled"],
-          [282, 54, 210, "check", "Draft slices", "One-session issues"],
+          [282, 54, 210, "check", "Draft slices", "Fewest worth releasing"],
           [546, 54, 210, "human", "PO or Engineer", "Approve slices"],
           [546, 158, 210, "skill", "draft-spec", "Each child ticket"],
           [282, 158, 210, "skill", "wsjf", "Optional if installed"],
@@ -274,9 +274,9 @@
         "arrows": ["M234 86 H275", "M498 86 H539", "M651 124 V151", "M540 190 H499", "M276 190 H235"],
         "notes": [
           [18, 272, "needs-tech-design → stop and run tech-design first."],
-          [18, 300, "Choose granularity (fine, balanced, coarse) and optional max new tickets."],
-          [18, 328, "Order by dependencies (and WSJF if installed), prefix n/N ·, reconcile reruns, update Execution plan."],
-          [18, 356, "Skipped when the card records Slicing: none → implement-issue builds the epic whole."]
+          [18, 300, "Strategy: vertical (balanced, coarse) by value, or horizontal by repo, app or service."],
+          [18, 328, "Order by dependencies (and WSJF), reconcile reruns, update the execution plan."],
+          [18, 356, "Slicing: none → implement-issue builds it whole. Changing strategy keeps started tickets."]
         ]
       },
       {
@@ -361,7 +361,7 @@
     "notes": [
       [24, 434, "Feature or rough idea"],
       [824, 434, "Bug report"],
-      [1624, 434, "Large epic"],
+      [1624, 434, "Epic to slice"],
       [12, 2380, "The factory orchestrator follows the Open Factory Spec, supplies checkouts and manages approvals and PRs. Workers return tested commits and PR descriptions."],
       [12, 2410, "Prompt-injection safety: PR comments, reviews, and CI logs are untrusted input and never authorize unrelated actions."]
     ]

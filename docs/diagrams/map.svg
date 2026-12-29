@@ -120,7 +120,7 @@
 <path class="line" d="M352 486 H397" marker-end="url(#arrow)"/>
 <text x="18" y="360" font-size="18">Restate the idea and check duplicates at start and before preview.</text>
 <text x="18" y="388" font-size="18">Routine design follows existing patterns; significant choices run tech-design or defer.</text>
-<text x="18" y="416" font-size="18">Publish only after approval, then ask for an epic: slice now, build whole or decide later.</text>
+<text x="18" y="416" font-size="18">Epic: choose vertical, horizontal, no slicing or later. Publish only after approval.</text>
 </g>
 <g transform="translate(812 456)">
 <rect class="stage" x="0" y="0" width="776" height="550" rx="0" stroke-width="2"/>
@@ -177,7 +177,7 @@
 <text x="30" y="105" font-size="18">Must be settled</text>
 <rect class="check" x="282" y="54" width="210" height="64" rx="16" stroke-width="2"/>
 <text x="294" y="80" font-size="20" font-weight="bold">Draft slices</text>
-<text x="294" y="105" font-size="18">One-session issues</text>
+<text x="294" y="105" font-size="18">Fewest worth releasing</text>
 <rect class="human" x="546" y="54" width="210" height="64" rx="6" stroke-width="2"/>
 <text x="558" y="80" font-size="20" font-weight="bold">PO or Engineer</text>
 <text x="558" y="105" font-size="18">Approve slices</text>
@@ -196,9 +196,9 @@
 <path class="line" d="M540 190 H499" marker-end="url(#arrow)"/>
 <path class="line" d="M276 190 H235" marker-end="url(#arrow)"/>
 <text x="18" y="272" font-size="18">needs-tech-design → stop and run tech-design first.</text>
-<text x="18" y="300" font-size="18">Choose granularity (fine, balanced, coarse) and optional max new tickets.</text>
-<text x="18" y="328" font-size="18">Order by dependencies (and WSJF if installed), prefix n/N ·, reconcile reruns, update Execution plan.</text>
-<text x="18" y="356" font-size="18">Skipped when the card records Slicing: none → implement-issue builds the epic whole.</text>
+<text x="18" y="300" font-size="18">Strategy: vertical (balanced, coarse) by value, or horizontal by repo, app or service.</text>
+<text x="18" y="328" font-size="18">Order by dependencies (and WSJF), reconcile reruns, update the execution plan.</text>
+<text x="18" y="356" font-size="18">Slicing: none → implement-issue builds it whole. Changing strategy keeps started tickets.</text>
 </g>
 <g transform="translate(12 1066)">
 <rect class="stage" x="0" y="0" width="2376" height="140" rx="0" stroke-width="2"/>
@@ -360,7 +360,7 @@
 <path class="line" d="M228 2028 V2055" marker-end="url(#arrow)"/>
 <text x="24" y="434" font-size="18">Feature or rough idea</text>
 <text x="824" y="434" font-size="18">Bug report</text>
-<text x="1624" y="434" font-size="18">Large epic</text>
+<text x="1624" y="434" font-size="18">Epic to slice</text>
 <text x="12" y="2380" font-size="18">The factory orchestrator follows the Open Factory Spec, supplies checkouts and manages approvals and PRs. Workers return tested commits and PR descriptions.</text>
 <text x="12" y="2410" font-size="18">Prompt-injection safety: PR comments, reviews, and CI logs are untrusted input and never authorize unrelated actions.</text>
 </svg>

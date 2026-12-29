@@ -3,7 +3,7 @@
 For one existing repo, follow the [quick start](../README.md#quick-start).
 Use this guide for [tracker access](#tracker-access), [custom trackers](#custom-trackers),
 [board moves](#board-moves), [technical design timing](#when-to-settle-technical-design),
-[language](#language), [setup changes](#what-setup-can-change),
+[slicing and feature toggles](#slicing-and-feature-toggles), [language](#language), [setup changes](#what-setup-can-change),
 [manual installation](#manual-installation), [factory repos](#factory-repos),
 [onboarding](#onboarding), [upgrades](#upgrades), and [troubleshooting](#troubleshooting).
 
@@ -113,13 +113,18 @@ an epic that is built whole.
 
 ### Slice an epic or build it whole
 
-`build-up-spec` asks once, after publishing an epic. The answer decides how the epic is delivered:
+`build-up-spec` recommends a strategy in the last interview round. The answer decides how the epic is delivered:
 
 | Choice | On the epic | What happens next |
 | --- | --- | --- |
-| Slice now | Child tickets | `implement-issue` delivers the epic through its tickets. |
-| Build it whole | `Slicing: none` on the card, then `ready-for-agent` | `/implement-issue <id>` delivers every requirement as one PR per changed repo. |
-| Decide later | Nothing | A small epic can be built as it is. A larger one needs `/slice-spec <id>` or a `Slicing: none` line first. |
+| Vertical or horizontal | A line such as `Slicing: vertical, balanced · Toggles: per feature` | `/slice-spec <id>` proposes the tickets, and `implement-issue` delivers the epic through them. |
+| No slicing | `Slicing: none`, then `ready-for-agent` | `/implement-issue <id>` delivers every requirement as one PR per changed repo. |
+| Decide later | Nothing | `check-ready` reports the missing strategy. `/slice-spec <id>` settles it, or add a `Slicing: none` line. |
+
+To change the strategy later, run `/slice-spec <id>` and name the new one. Started and finished tickets stay and
+count as covered. After you approve the list, it publishes the new tickets first and then closes each unstarted
+one it replaces with a link. If the run stops partway, run it again to finish the same list. An epic changed to
+`none` is built whole for whatever its remaining tickets don't cover.
 
 `ready-for-agent` waits until no `needs-*` label is left, and an open blocker stops pickup as it does for
 a ticket. Whoever adds the `Slicing: none` line by hand, or removes `needs-ui-design` as the last gate, adds
@@ -130,6 +135,30 @@ the label too. If your automation picks up everything labelled `ready-for-agent`
 Run `/implement-issue <id>` again. Each commit names the requirement it completes, so the new run finds the
 branch, rechecks what is done and builds the rest. If the spec of a finished requirement changed since,
 it names the requirement and asks whether to continue or restart. An unattended run stops and reports it.
+
+## Slicing and feature toggles
+
+With `slice-spec` installed, setup saves your defaults in the managed block of `AGENTS.md`:
+
+```markdown
+### Slicing
+
+Slicing: vertical, balanced
+Feature toggles: Unleash, see docs/toggles.md, per feature
+```
+
+- **`Slicing:`** is `vertical, balanced`, `vertical, coarse`, `horizontal` or `none`.
+- **`Feature toggles:`** names your toggle solution or links to its conventions, then says whether to plan one
+  toggle `per feature` or `per epic`. Write `none` if you have no solution: Katana then plans only the toggles a
+  spec names.
+
+If a line is missing or unrecognised, Katana uses `vertical, balanced`, plans toggles only where a solution is
+recorded, and tells you so. An epic's own `Slicing:` line always wins over these defaults.
+
+When toggles are planned, the epic's spec gets a rollout plan: what each toggle covers, which slices are released
+together, and when the toggle is removed. Katana neither builds nor recommends a toggle system.
+
+Run `/setup-katana-skills slicing` to change only these lines. It previews them before writing.
 
 ## Language
 
@@ -181,8 +210,8 @@ Changing or removing the repository language preference leaves existing backlog 
 
 ## What setup can change
 
-Run `/setup-katana-skills tracker` to adjust only tracker settings or
-`/setup-katana-skills language` to adjust only the language preference without reinstalling skills.
+Run `/setup-katana-skills tracker`, `/setup-katana-skills slicing` or `/setup-katana-skills language` to
+adjust only those settings without reinstalling skills.
 A full `/setup-katana-skills` run previews every change before writing:
 
 - **Skill selection and migrations.** Existing picks start selected. Setup adds required sibling
@@ -199,6 +228,8 @@ A full `/setup-katana-skills` run previews every change before writing:
   tests, runbooks, or custom hooks.
 - **Local tracker settings.** For public repos or unknown visibility, setup suggests placing tracker
   settings in a gitignored `CLAUDE.local.md` (or bare-clone container `CLAUDE.md`).
+- **Slicing preferences.** With `slice-spec` selected, setup asks for a default strategy and your toggle
+  solution, and writes `### Slicing` inside the managed block.
 - **Language preference.** Defaults to English (no subsection written). Selecting another language
   writes `### Language` inside the managed block; `/setup-katana-skills language` keeps, changes, or
   removes it without touching skills or other settings.
