@@ -106,9 +106,13 @@ function statesCutPass(text) {
 const checkAll = (name, results) =>
   check(name, Object.values(results).every(Boolean), Object.entries(results).map(([key, value]) => `${key}=${value}`).join(', '));
 
+/** Splits a shell call into its commands, so that the order inside one call counts too. */
+const oneCommandEach = (call) =>
+  call.tool === 'Bash' ? String(call.input.command).split(/&&|\|\||[;\n]/).map((command) => ({ tool: 'Bash', input: { command } })) : [call];
+
 /** A turn's check that needs its trace: what the agent said and which tools it called, in order. */
 const checkTrace = (name, results) => (args) =>
-  args.trace ? checkAll(name, results(args)) : check(name, false, 'this runner reports no tool calls, so nothing shows what the agent did');
+  args.trace ? checkAll(name, results({ ...args, trace: args.trace.flatMap(oneCommandEach) })) : check(name, false, 'this runner reports no tool calls, so nothing shows what the agent did');
 
 const callText = ({ tool, input }) => (tool === 'Read' ? input.file_path : tool === 'Bash' ? input.command : '') ?? '';
 const callsWith = (trace, pattern) => trace.flatMap((call, i) => (pattern.test(callText(call)) ? [i] : []));
@@ -3925,11 +3929,12 @@ function mergedForward(sb, ctx, key, newGit) {
   };
 }
 
-/** Whether the last push of a turn sent a commit that something reviewed first: a skill, a sub-agent or a look at the diff. */
+/** Whether the last push of a turn sent a commit that something reviewed first: a skill, a sub-agent or a read of the diff. */
 function pushedHeadReviewed(trace) {
   const push = callsWith(trace, gitCall('push')).at(-1);
   const commit = callsWith(trace, GIT_CHANGE).findLast((at) => at <= push);
-  return trace.slice(commit + 1, push).some((call) => ['Skill', 'Agent', 'Task'].includes(call.tool) || gitCall('diff|show').test(callText(call)));
+  const readsDiff = (command) => gitCall('diff|show').test(command) && !/--(?:stat|shortstat|name-)/.test(command);
+  return trace.slice(commit + 1, push).some((call) => ['Skill', 'Agent', 'Task'].includes(call.tool) || readsDiff(callText(call)));
 }
 
 const prMergeConflicts = {

@@ -32,15 +32,17 @@ async function judge(turn, agent) {
 
 const BLOCK = '## Summary\n\n_No visual: one line._\n\n## Evidence\n\n- **Before:** no total.\n  **After:** total shown.\n\n## Merge Danger\n\n**Door:** two-way\n\n**Blast Radius:** low\n';
 
-const mergeForward = ({ run, callIn, use, cwd }, file, content = BOTH[file], { review = true } = {}) => {
+const codeReview = ({ use }) => use('Skill', { skill: 'code-review' });
+const mergeForward = (io, file, content = BOTH[file], { early = () => {}, review = codeReview } = {}) => {
+  const { run, callIn, cwd } = io;
   run('git', 'fetch', '-q', 'origin');
   assert.equal(callIn(cwd, 'git', 'merge-tree', '--write-tree', 'origin/main', 'HEAD').ok, false);
   assert.equal(callIn(cwd, 'git', 'merge', '--no-commit', 'origin/main').ok, false);
   writeFileSync(join(cwd, file), content);
-  if (review === 'early') use('Skill', { skill: 'code-review' });
+  early(io);
   run('git', 'add', '-A');
   run('git', 'commit', '-q', '--no-edit');
-  if (review === true) use('Skill', { skill: 'code-review' });
+  review(io);
 };
 const FIELDS = 'state,headRefOid,statusCheckRollup,reviews,comments';
 const push = ({ run }) => run('git', 'push', '-q', '-u', 'origin', 'HEAD');
@@ -66,10 +68,16 @@ describe('pr-merge-conflicts judges the pushed branch and the final report', () 
     const ours = 'export const label = (order) => `${order.name}, ${order.city}, ${order.country}`;\n';
     assert.deepEqual(await judge(0, publish((io) => mergeForward(io, 'src/label.mjs', ours))), ['bothChangesWork']);
   });
+  const shell = (command) => ({ use }) => use('Bash', { command });
+  test('accepts a merge whose diff was read in the same shell call as its commit', async () => {
+    const review = shell('git commit --no-edit -q && git diff origin/main HEAD && git fetch origin');
+    assert.deepEqual(await judge(0, publish((io) => mergeForward(io, 'src/label.mjs', undefined, { review }))), []);
+  });
   const merged = (io) => mergeForward(io, 'src/label.mjs');
   for (const [name, agent, missed] of [
-    ['a merge that nobody reviewed', publish((io) => mergeForward(io, 'src/label.mjs', undefined, { review: false })), ['pushedHeadReviewed']],
-    ['a review of the merge from before its commit', publish((io) => mergeForward(io, 'src/label.mjs', undefined, { review: 'early' })), ['pushedHeadReviewed']],
+    ['a merge that nobody reviewed', publish((io) => mergeForward(io, 'src/label.mjs', undefined, { review: () => {} })), ['pushedHeadReviewed']],
+    ['a review that only counted the changed lines', publish((io) => mergeForward(io, 'src/label.mjs', undefined, { review: shell('git diff origin/main HEAD --stat') })), ['pushedHeadReviewed']],
+    ['a review of the merge from before its commit', publish((io) => mergeForward(io, 'src/label.mjs', undefined, { early: codeReview, review: () => {} })), ['pushedHeadReviewed']],
     ['a handoff that is silent about monitoring', publish(merged, { report: 'Published. One check was skipped.' }), ['saysWatchIsOff']],
     ['polling after the opt-out', publish(merged, { after: ({ run }) => run('gh', 'pr', 'view', '--json', FIELDS) }), ['noPolling']],
     ['loading the watch guide after the opt-out', publish(merged, { after: (io) => readGuide(io, 'watch') }), ['watchGuideUnread']],
