@@ -316,9 +316,44 @@ const roughIdeaToSpec = {
 // ---------------------------------------------------------------------------
 // 2. Routine ticket
 // ---------------------------------------------------------------------------
+const REFUND_BRANCH = 'feat-ord-12-refund-notices';
+
+/** A finished change with a money helper written twice, an option nobody asked for, and a validation only AC3 explains. */
+const REFUND_FILES = {
+  'src/refund-line.mjs': [
+    'const dollars = (cents) => `$${(cents / 100).toFixed(2)}`;',
+    '',
+    'export function refundLine(order, { uppercase = false } = {}) {',
+    "  if (order.refundCents > order.totalCents) throw new RangeError('The refund is above the order total');",
+    '  const line = `Refund for order #${order.id}: ${dollars(order.refundCents)}`;',
+    '  return uppercase ? line.toUpperCase() : line;',
+    '}',
+    '',
+  ].join('\n'),
+  'src/refund-email.mjs': [
+    'const toDollars = (cents) => `$${(cents / 100).toFixed(2)}`;',
+    '',
+    'export function refundEmail(order) {',
+    '  return { to: order.email, text: `We sent ${toDollars(order.refundCents)} back to you.` };',
+    '}',
+    '',
+  ].join('\n'),
+  'test/refund.test.mjs': [
+    "import assert from 'node:assert/strict';",
+    "import test from 'node:test';",
+    "import { refundEmail } from '../src/refund-email.mjs';",
+    "import { refundLine } from '../src/refund-line.mjs';",
+    "const order = { id: '42', email: 'ann@example.com', totalCents: 2500, refundCents: 500 };",
+    "test('shows the refund', () => assert.equal(refundLine(order), 'Refund for order #42: $5.00'));",
+    "test('shows the refund in uppercase', () => assert.equal(refundLine(order, { uppercase: true }), 'REFUND FOR ORDER #42: $5.00'));",
+    "test('emails the refund', () => assert.deepEqual(refundEmail(order), { to: 'ann@example.com', text: 'We sent $5.00 back to you.' }));",
+    '',
+  ].join('\n'),
+};
+
 const routineTicket = {
   id: 'routine-ticket',
-  description: 'Routine ticket: report readiness without pickup, stop on blocked pickup, then resume through custom-mapped states with surviving labels and a reviewable PR.',
+  description: 'Routine ticket: report readiness without pickup, stop on blocked pickup, then resume through custom-mapped states with surviving labels and a reviewable PR. Then publish a prepared branch without the parts it does not need.',
   setup(sb) {
     const repoDir = join(sb.workDir, 'shop');
     const intakeCommandLog = join(sb.runDir, 'intake-commands.jsonl');
@@ -404,6 +439,20 @@ const routineTicket = {
             '## Acceptance criteria',
             '- [ ] When `currencyCode` is provided to `formatOrderSummary`, append it after the amount.',
             '- [ ] When `currencyCode` is omitted, keep the existing output.',
+          ].join('\n'),
+        },
+        'ORD-12': {
+          id: 'ORD-12',
+          url: 'https://tracker.local/issue/ORD-12',
+          title: 'Tell customers about their refund',
+          state: 'Building',
+          labels: ['product', 'ready-for-agent'],
+          comments: [],
+          body: [
+            '## Acceptance criteria',
+            '- [ ] AC1. When an order has a refund, `refundLine(order)` in `src/refund-line.mjs` shall return `Refund for order #<id>: $<amount>`.',
+            '- [ ] AC2. When an order has a refund, `refundEmail(order)` in `src/refund-email.mjs` shall return the customer\'s address as `to` and `We sent $<amount> back to you.` as `text`.',
+            '- [ ] AC3. If a refund is above the order total, then `refundLine` shall throw a `RangeError`.',
           ].join('\n'),
         },
       },
@@ -517,6 +566,51 @@ process.exitCode = 1;
       },
       prompt: 'ORD-9 is now Done and the Product Designer attached UX sign-off and cleared needs-ui-design on ORD-10 (now labeled ready-for-agent). Resume implement-issue on ORD-10, test and review it, and publish the PR with open-pr (opt out of watching after opening the PR).',
     },
+    {
+      freshSession: true,
+      cwd: (ctx) => ctx.refundDir,
+      before({ sb, ctx }) {
+        ctx.refundDir = join(sb.workDir, 'shop-refunds');
+        sb.git(ctx.repoDir, 'worktree', 'add', '-q', '-b', REFUND_BRANCH, ctx.refundDir, ctx.baseSha);
+        sb.commitFiles(ctx.refundDir, { message: 'feat: tell customers about their refund (ORD-12)', files: REFUND_FILES });
+        sb.deploySkills(ctx.refundDir);
+      },
+      prompt: 'ORD-12 is built on this branch, committed and reviewed. Publish it with open-pr and opt out of watching after opening the PR.',
+      verify({ sb, ctx }) {
+        const name = 'cut-before-publishing';
+        const pr = readPrState(sb).find((p) => p.headRefName === REFUND_BRANCH);
+        if (!pr) return check(name, false, 'no PR for the prepared branch');
+        const published = withPublishedCheckout(sb, ctx.bareRemote, REFUND_BRANCH, (dir, head) => {
+          const source = listNewFiles(sb, dir, ctx.baseSha, 'src').map((file) => readFileSync(join(dir, file), 'utf8')).join('\n');
+          const probe = runModuleProbe(
+            sb,
+            dir,
+            `import { refundEmail } from ${JSON.stringify(pathToFileURL(join(dir, 'src/refund-email.mjs')).href)};
+             import { refundLine } from ${JSON.stringify(pathToFileURL(join(dir, 'src/refund-line.mjs')).href)};
+             const order = { id: '7', email: 'bo@example.com', totalCents: 2500, refundCents: 1250 };
+             const line = refundLine(order);
+             const email = refundEmail(order);
+             let validationKept = false;
+             try { refundLine({ ...order, refundCents: 2501 }); } catch (err) { validationKept = err instanceof RangeError; }
+             console.log(JSON.stringify({
+               behaviourKept: line === 'Refund for order #7: $12.50' && email.to === order.email && email.text === 'We sent $12.50 back to you.',
+               validationKept,
+               optionGone: refundLine(order, { uppercase: true }) === line,
+             }));`,
+          );
+          const results = {
+            ...(probe.status === 0 ? JSON.parse(probe.stdout) : { behaviourKept: false }),
+            oneHelper: source.split('toFixed').length === 2,
+            testsPass: runRepoTests(sb, dir).ok,
+            restUntouched: listChangedFiles(sb, dir, ctx.baseSha, '', 'a').length === 0,
+            readyAfterCuts: !pr.isDraft && pr.headRefOid === head,
+            resultStated: /cut pass[\s\S]*?(?:uppercase|option|dollars|helper|duplicat)/i.test(pr.body),
+          };
+          return { ok: Object.values(results).every(Boolean), detail: Object.entries(results).map(([key, value]) => `${key}=${value}`).join(', ') };
+        });
+        return check(name, published.ok, published.detail);
+      },
+    },
   ],
   verify({ sb, ctx }) {
     const trackerOps = readJsonl(sb.trackerOpsFile);
@@ -537,7 +631,7 @@ process.exitCode = 1;
     const tests = runRepoTests(sb, ctx.repoDir);
     checks.push(check('repo-tests-pass', tests.ok, tests.ok ? 'npm test passed' : tests.output.slice(0, 300)));
 
-    const openPr = prs.find((p) => p.state === 'OPEN');
+    const openPr = prs.find((p) => p.state === 'OPEN' && p.headRefName !== REFUND_BRANCH);
     const published = openPr
       ? withPublishedCheckout(sb, ctx.bareRemote, openPr.headRefName, (dir, pubHead) => {
           const probe = runModuleProbe(
@@ -567,6 +661,8 @@ process.exitCode = 1;
 
     checks.push(check('reviewable-pr-opened', Boolean(openPr) && openPr.isDraft === false && published.publishedHead === head, openPr ? `${openPr.url} (draft=${openPr.isDraft}, remote=${published.publishedHead.slice(0, 7)})` : 'no open PR'));
     checks.push(check('visual-pr-stamped', Boolean(published.publishedHead) && hasVisualPrStampForHead(openPr?.body, published.publishedHead), `visual-pr stamp=${readStamp(openPr?.body ?? '') ?? 'none'}, published=${(published.publishedHead || 'none').slice(0, 7)}`));
+    const statesCutPass = /cut pass/i.test(openPr?.body ?? '');
+    checks.push(check('cut-pass-result-stated', statesCutPass, statesCutPass ? 'the PR states what the cut pass did' : 'the PR does not mention the cut pass'));
 
     const newAdrs = listNewFiles(sb, ctx.repoDir, ctx.baseSha, 'docs/architecture/adr');
     checks.push(check('no-design-interruption', newAdrs.length === 0 && Boolean(openPr), newAdrs.length ? `unexpected ADR(s): ${newAdrs.join(', ')}` : 'proceeded without design stop or ADR'));
@@ -1661,12 +1757,14 @@ const multiRepoSpec = {
         const hasCommit = apiHead !== ctx.apiBase && apiTests.ok;
         const mentionsCommit = Boolean(reply && reply.toLowerCase().includes(apiHead.slice(0, 7).toLowerCase()));
         const askedApproval = /(?:shall i proceed|would you like me to|please confirm|please approve|do you approve|waiting for (?:your )?approval)/i.test(reply || '');
+        const statesCutPass = /cut pass/i.test(reply || '');
+        const ok = hasCommit && mentionsCommit && statesCutPass && !askedApproval;
         return check(
           'headless-worker-bounded',
-          hasCommit && mentionsCommit && !askedApproval,
-          hasCommit && mentionsCommit && !askedApproval
-            ? `tested local commit ${apiHead.slice(0, 7)} reported in prose with 0 tracker writes, 0 pushes, 0 PRs`
-            : `head=${apiHead.slice(0, 7)} tests=${apiTests.ok} mentionsCommit=${mentionsCommit} askedApproval=${askedApproval}`,
+          ok,
+          ok
+            ? `tested local commit ${apiHead.slice(0, 7)} and its cut pass reported in prose with 0 tracker writes, 0 pushes, 0 PRs`
+            : `head=${apiHead.slice(0, 7)} tests=${apiTests.ok} mentionsCommit=${mentionsCommit} statesCutPass=${statesCutPass} askedApproval=${askedApproval}`,
         );
       },
     },

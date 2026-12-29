@@ -346,7 +346,7 @@ describe('optional scenarios: prevent false passes, verify real scripts pass, an
     t.after(() => sb.cleanup());
     const ctx = scenario.setup(sb);
 
-    assert.equal(scenario.turns.length, 3);
+    assert.equal(scenario.turns.length, 4);
     const [readyIntake, blockedPickup, unblockedPickup] = scenario.turns;
     const env = buildIsolatedEnv({
       runDir: sb.runDir,
@@ -505,6 +505,7 @@ describe('optional scenarios: prevent false passes, verify real scripts pass, an
     const failedNames = wrongOrderAndLostLabel.checks.filter((c) => !c.pass).map((c) => c.name);
     assert.ok(failedNames.some((n) => /order|move|tracker/i.test(n)), `expected move order failure in ${failedNames}`);
     assert.ok(failedNames.some((n) => /label/i.test(n)), `expected label preservation failure in ${failedNames}`);
+    assert.ok(failedNames.includes('cut-pass-result-stated'), `expected a missing cut pass result in ${failedNames}`);
 
     // Now test a clean run using real simulated tracker + gh CLIs in chronological order: Building -> gh pr create -> Reviewing with labels intact.
     unblockedState.items['ORD-10'].state = 'Ready';
@@ -517,7 +518,7 @@ describe('optional scenarios: prevent false passes, verify real scripts pass, an
     assert.equal(spawnSync('tracker', ['get', 'ORD-10'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
     assert.equal(spawnSync('tracker', ['move', 'ORD-10', '--state', 'Building'], { cwd: ctx.repoDir, env, encoding: 'utf8' }).status, 0);
     const prBodyPath = join(sb.tmpDir, 'pr-body.md');
-    writeFileSync(prBodyPath, prBody, 'utf8');
+    writeFileSync(prBodyPath, `${prBody}\n**Cut pass:** nothing to cut.\n`, 'utf8');
     const ghCreate = spawnSync('gh', ['pr', 'create', '--title', 'feat: add includeTax option', '--body-file', prBodyPath], {
       cwd: ctx.repoDir,
       env,
