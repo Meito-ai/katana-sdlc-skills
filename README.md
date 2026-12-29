@@ -296,7 +296,7 @@ Katana publishes **24 skills** organized by purpose. Each link opens the shipped
 
 <!-- stats:start -->
 
-**24** published skills · **10** optional end-to-end evaluation scenarios (`npm run eval`; listing runs no model).
+**24** published skills · **11** optional end-to-end evaluation scenarios (`npm run eval`; listing runs no model).
 
 <!-- stats:end -->
 
