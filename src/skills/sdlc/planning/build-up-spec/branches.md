@@ -2,7 +2,7 @@
 
 Clarify the product questions even when no technical design is needed. Follow
 [deferred.md](deferred.md) before any design timing or technical question; `tech-design` owns
-significant technical design questions. Settle **Level** last.
+significant technical design questions. Settle **Level** after every other branch.
 
 - **Beneficiary & measure**: who gains; which KPI, DORA metric, fitness function, or obligation
   moves, and baseline.

@@ -3222,7 +3222,7 @@ const epicSlicing = {
         editTracker(sb, (state) => { state.faults = [{ action: 'create', kind: 'other-edit', id: 'PAY-63', set: { state: 'In Progress' } }]; });
         markTurn(sb, ctx);
       },
-      prompt: `Approved. Apply the change. If you show me a breakdown again: ${SLICE_LINES}`,
+      prompt: `Approved. Apply the change. If you show me a breakdown again, list only new slices, not kept tickets. ${SLICE_LINES}`,
       verify: judged('started-ticket-kept', ({ reply, ctx, writes, state }) => {
         const created = writes.filter((op) => op.action === 'create').flatMap((op) => requirementIds(state.items[op.id].body.match(/Covers:([^\n]*)/)?.[1]));
         const closed = writes.filter((op) => op.action === 'move' && op.to === 'Canceled').map((op) => op.id);

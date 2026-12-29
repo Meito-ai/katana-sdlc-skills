@@ -32,7 +32,7 @@ that epic is delivered. A repo's saved default is not a choice for it.
   epic-as-issue** once checks 3 and 4 pass. If it has tickets, name the requirements left to build, which no
   started or finished ticket covers (by its `Covers:` line, else its criteria), or say that none is left. A
   ticket is started when it is in progress or later, or a branch or PR carries its id; where the tracker has no
-  such state, an assignee counts too.
+  such state, an assignee counts too. One closed without being built covers nothing.
 - Any other epic without children is **not ready: slice first**. Say whether its strategy or only its tickets
   are missing, and name `/slice-spec <id>`, which settles both, or recording `Slicing: none` to have it built
   whole.
