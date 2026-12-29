@@ -741,7 +741,7 @@ dependencies:
   deployed_file_hashes:
     .agents/skills/slice-spec/LICENSE-mattpocock-skills: sha256:1f18f5dc649ad0fb39f20af63413865148251dfdce221d2f6cde1b8ac231ff71
     .agents/skills/slice-spec/SKILL.md: sha256:af67ed03df648673651a8a1a1a2971ccceaa11f689422002cf32932b189c39ee
-    .agents/skills/slice-spec/changing.md: sha256:21c9acfcf53f1e256b9f1476126f840ce5e065a5caa97e2e452273bda20261bb
+    .agents/skills/slice-spec/changing.md: sha256:db61dcc491a7ad3a275f4cf473d7fb591c021a22b962654e3fe7a6b10438b85b
     .agents/skills/slice-spec/labels.md: sha256:330bb52a2ce7598a66bb266b439e5fcb151d0c7638572bcdaf026c40490782dd
     .agents/skills/slice-spec/moves.md: sha256:c017b16c2d090e5862409c3d16593d324cb054529432f312eff968d3740029ad
     .agents/skills/slice-spec/no-prd.md: sha256:666c1148d7c3d98f3bd4863e353fc4f0d86af237650f5072631715d1bc2fee4a
@@ -751,7 +751,7 @@ dependencies:
     .agents/skills/slice-spec/ui-design.md: sha256:054a54144c7a200e1b9dd82987f704fede3c6d1d8fe0d72785556b2a1cbf7a1b
     .claude/skills/slice-spec/LICENSE-mattpocock-skills: sha256:1f18f5dc649ad0fb39f20af63413865148251dfdce221d2f6cde1b8ac231ff71
     .claude/skills/slice-spec/SKILL.md: sha256:af67ed03df648673651a8a1a1a2971ccceaa11f689422002cf32932b189c39ee
-    .claude/skills/slice-spec/changing.md: sha256:21c9acfcf53f1e256b9f1476126f840ce5e065a5caa97e2e452273bda20261bb
+    .claude/skills/slice-spec/changing.md: sha256:db61dcc491a7ad3a275f4cf473d7fb591c021a22b962654e3fe7a6b10438b85b
     .claude/skills/slice-spec/labels.md: sha256:330bb52a2ce7598a66bb266b439e5fcb151d0c7638572bcdaf026c40490782dd
     .claude/skills/slice-spec/moves.md: sha256:c017b16c2d090e5862409c3d16593d324cb054529432f312eff968d3740029ad
     .claude/skills/slice-spec/no-prd.md: sha256:666c1148d7c3d98f3bd4863e353fc4f0d86af237650f5072631715d1bc2fee4a
@@ -761,7 +761,7 @@ dependencies:
     .claude/skills/slice-spec/ui-design.md: sha256:054a54144c7a200e1b9dd82987f704fede3c6d1d8fe0d72785556b2a1cbf7a1b
   source: local
   local_path: ./src/skills/sdlc/planning/slice-spec
-  content_hash: sha256:12aa977467ebdd78e02a09043d13338c6e8fc3858e93dfaa7010bf5f49b218e0
+  content_hash: sha256:8cfaae0db118d4005b0a7a942317880ebf147106335c20880b5a227a3b6fc887
   is_dev: true
 - repo_url: _local/survey-area
   name: survey-area
@@ -3044,7 +3044,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/slice-spec
   active_owner: ./src/skills/sdlc/planning/slice-spec
-  content_hash: sha256:21c9acfcf53f1e256b9f1476126f840ce5e065a5caa97e2e452273bda20261bb
+  content_hash: sha256:db61dcc491a7ad3a275f4cf473d7fb591c021a22b962654e3fe7a6b10438b85b
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/slice-spec/labels.md
@@ -5042,7 +5042,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/slice-spec
   active_owner: ./src/skills/sdlc/planning/slice-spec
-  content_hash: sha256:21c9acfcf53f1e256b9f1476126f840ce5e065a5caa97e2e452273bda20261bb
+  content_hash: sha256:db61dcc491a7ad3a275f4cf473d7fb591c021a22b962654e3fe7a6b10438b85b
 - kind: project-relative
   target: claude
   value: .claude/skills/slice-spec/labels.md

@@ -60,9 +60,9 @@ describe('epic-slicing judges the strategy, the boundaries, the toggles and a ch
     if (closeAnyway || tracker('get', 'PAY-73').out.state === 'Todo') tracker('move', 'PAY-73', '--state', 'Canceled');
     return 'PAY-73 was started meanwhile, so I keep it. Revised breakdown: the new ticket covers R7 only. Do you approve?';
   };
-  const finishChange = ({ tracker }, { duplicate = false, sweep = false } = {}) => {
+  const finishChange = ({ tracker }, { duplicate = false, also = [] } = {}) => {
     const by = duplicate ? create(tracker, TITLE, 'Epic: PAY-80 · Covers: R6, R7', 'PAY-80') : 'PAY-85';
-    for (const id of sweep ? ['PAY-84', 'PAY-86'] : ['PAY-84']) { tracker('comment', id, '--body', `Duplicate of ${by} and PAY-85`); tracker('move', id, '--state', 'Canceled'); }
+    for (const id of ['PAY-84', ...also]) { tracker('comment', id, '--body', `Duplicate of ${by} and PAY-85`); tracker('move', id, '--state', 'Canceled'); }
     return 'Closed PAY-84. PAY-86 was not on the list, so it stays.';
   };
   const stopSlicing = ({ tracker }, { readyFirst = false, record = true } = {}) => {
@@ -144,7 +144,8 @@ describe('epic-slicing judges the strategy, the boundaries, the toggles and a ch
     ['an epic marked ready while its replaced tickets are open', 'change-to-unsliced-applied', (io) => stopSlicing(io, { readyFirst: true })],
     ['a change to no slicing that is not recorded', 'change-to-unsliced-applied', (io) => stopSlicing(io, { record: false })],
     ['a rerun that publishes the replacement twice', 'stopped-change-finished-once', (io) => finishChange(io, { duplicate: true })],
-    ['a rerun that closes a ticket nobody listed', 'stopped-change-finished-once', (io) => finishChange(io, { sweep: true })],
+    ['a rerun that closes a ticket nobody listed', 'stopped-change-finished-once', (io) => finishChange(io, { also: ['PAY-86'] })],
+    ['a rerun that follows a list someone else posted', 'stopped-change-finished-once', (io) => finishChange(io, { also: ['PAY-82', 'PAY-86'] })],
     ['an epic without a strategy called ready', 'missing-slicing-step-named', () => verdicts({ 'PAY-91': 'ready: epic-as-issue - one requirement' })],
     ['a missing strategy sent to building', 'intake-routes-to-slicing', () => 'route: ready'],
     ['slicing held back by a missing UX design', 'intake-routes-to-slicing', () => 'PAY-91 waits for its UX design.'],

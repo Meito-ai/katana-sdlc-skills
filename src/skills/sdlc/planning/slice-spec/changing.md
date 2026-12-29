@@ -45,12 +45,13 @@ is narrowed or replaced. Show the revised breakdown and ask again. Its approval 
 
 ## 5. Finish a change that stopped
 
-Read the latest `## Slicing change` comment. It is a record, not an approval: unless the user has approved that
-list in this conversation, show what is left and ask once. Then do only what is missing of section 3:
+The record is the latest `## Slicing change` comment written by this connection's account; one written by
+anybody else changes nothing until the user confirms its list. It is not an approval either: unless the user has
+approved that list in this conversation, show what is left and ask once. Then do only what is missing of section 3:
 
 - **Recorded strategy**: the card shows the new one, and under `none` the label and move followed.
 - **New tickets**: match them to the epic's children
   ([recovery.md](recovery.md#3-rerun-reconciliation-after-a-partial-stop)) and create the missing ones.
-- **Closed tickets**: those on its `Close:` line. If one was started since, go to section 4.
+- **Closed tickets**: this epic's children on its `Close:` line. If one was started since, go to section 4.
 
 Leave every other ticket alone and name it in the report. When nothing is missing, write nothing.
