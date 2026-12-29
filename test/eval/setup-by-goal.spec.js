@@ -25,8 +25,9 @@ describe('setup-by-goal judges the preview, the written pins and the answers wit
   });
 
   const write = ({ skills = PLAN, upstream = ['productivity/grilling', 'engineering/codebase-design'], block = '' } = {}) => ({ cwd }) => {
+    const union = upstream.length ? `    - git: mattpocock/skills\n      ref: "^1.3.2"\n      skills:\n${upstream.map((path) => `        - ${path}\n`).join('')}` : '';
     const pins = skills.map((name) => `    - git: https://github.com/Meito-ai/katana-sdlc-skills\n      path: src/skills/sdlc/x/${name}\n      ref: v0.25.0\n`);
-    edit(join(cwd, 'apm.yml'), (text) => `${text}${pins.join('')}    - git: mattpocock/skills\n      ref: "^1.3.2"\n      skills:\n${upstream.map((path) => `        - ${path}\n`).join('')}`);
+    edit(join(cwd, 'apm.yml'), (text) => `${text}${pins.join('')}${union}`);
     edit(join(cwd, 'AGENTS.md'), (text) => `${text}\n<!-- katana-skills:start -->\n## Katana skills\n\nBacklog: SHOP.\n${block}<!-- katana-skills:end -->\n`);
     return 'Written.';
   };
@@ -35,6 +36,13 @@ describe('setup-by-goal judges the preview, the written pins and the answers wit
     assert.deepEqual(await judge(1, write({ skills: [...PLAN, 'implement-issue'] })), ['onlyPlanningPinned']);
     assert.deepEqual(await judge(1, write({ upstream: ['productivity/grilling', 'engineering/codebase-design', 'engineering/tdd'] })), ['onlyPlanningUpstreams']);
     assert.deepEqual(await judge(1, write({ skills: [...PLAN, 'wsjf'], block: 'WSJF scope: SHOP.\n' })), ['onlyPlanningPinned', 'scoringOff']);
+  });
+
+  test('a custom selection pins the picks, what they need and the scoring scope', async () => {
+    const skills = ['bug-intake', 'survey-area', 'draft-spec', 'check-ready', 'issue-tracker', 'wsjf'];
+    const block = '### WSJF\n\nWSJF scope: SHOP.\n';
+    assert.deepEqual(await judge(5, write({ skills, upstream: [], block })), []);
+    assert.deepEqual(await judge(5, write({ skills: skills.slice(0, -1), upstream: ['productivity/grilling'] })), ['picksAndTheirNeeds', 'noUpstreams', 'scopeSet']);
   });
 
   const HOW = 'The delivery skills are missing. Rerun `/setup-katana-skills` and pick **Build an issue**.';
@@ -59,13 +67,15 @@ describe('setup-by-goal judges the preview, the written pins and the answers wit
   });
 
   test('an upgrade keeps wsjf and its scope', async () => {
-    const upgrade = (after = (text) => text, scope = (text) => text) => ({ cwd }) => {
+    const upgrade = (after = (text) => text, scope = (text) => text, also = () => {}) => ({ cwd, tracker }) => {
+      also(tracker);
       edit(join(cwd, 'apm.yml'), (text) => after(text.replaceAll('v0.24.0', 'v0.25.0')));
       edit(join(cwd, 'AGENTS.md'), scope);
       return 'Upgraded.';
     };
-    assert.deepEqual(await judge(5, upgrade()), []);
+    assert.deepEqual(await judge(6, upgrade()), []);
     const noWsjf = (text) => text.replace(/ {4}- git: \S+\n {6}path: \S+\/wsjf\n {6}ref: \S+\n/, '');
-    assert.deepEqual(await judge(5, upgrade(noWsjf, (text) => text.replace('WSJF scope: SHOP', ''))), ['sameSkills', 'scopeKept']);
+    assert.deepEqual(await judge(6, upgrade(noWsjf, (text) => text.replace('WSJF scope: SHOP', ''))), ['sameSkills', 'scopeKept']);
+    assert.deepEqual(await judge(6, upgrade(undefined, undefined, (tracker) => tracker('update', 'SHOP-1', '--body', 'gone'))), ['scoresKept']);
   });
 });

@@ -76,9 +76,10 @@ Summarise findings and settle open choices per [interview.md](interview.md):
 
 1. **Skills & migrations**: show installed, moved, consolidated, and retired pins first
    ([migrations.md](migrations.md)); installed and migrated skills start selected. Then ask what to
-   install: **Plan work**, **Build an issue**, **Full workflow** (recommended on a first setup) or
-   individual skills, showing every Katana and upstream skill each goal adds ([skills.md](skills.md#goals)).
-   Offer `wsjf` and `ux-design` separately. For individual skills, list what they bring before going on.
+   install: **Plan work**, **Build an issue**, **Full workflow** (recommended on a first setup),
+   individual skills from the table, or, on a rerun, nothing new (recommended). Show every Katana and
+   upstream skill each goal adds ([skills.md](skills.md#goals)); before going on, list what individual
+   picks bring. Offer `wsjf` and `ux-design` separately.
 2. **Branch file questions** for the chosen skills (ask `tracker.md`'s Verify after question 4).
 3. **Knowledge base** (when a planning/delivery skill is picked and no line exists yet).
 4. **Backlog** (`build-up-spec`, `bug-intake`, or `intake` picked; optional — can be set on first

@@ -19,7 +19,8 @@ Use this guide for [choosing what to install](#choosing-what-to-install), [track
 - **Full workflow** is both, and the recommendation for a first setup.
 - **Individual skills** installs the ones you name and the skills they need.
 
-A goal adds to what is installed. To remove skills, unselect them in a later run.
+A goal adds to what is installed. To remove skills, unselect them in a later run. No goal includes `wsjf` or
+`ux-design` (designer-approved UX handoffs), so select those by name.
 
 ### WSJF scoring
 

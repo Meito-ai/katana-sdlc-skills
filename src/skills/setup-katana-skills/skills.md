@@ -14,10 +14,10 @@ Read this in step 1. Every skill comes from `Meito-ai/katana-sdlc-skills` at `sr
 | `survey-area` | `sdlc/planning/survey-area` | none: reads code, tests, knowledge base, and ADRs |
 | `check-ready` | `sdlc/planning/check-ready` | none: checks readiness, blockers, and UX/spec gates |
 | `tech-design` | `sdlc/design/tech-design` | knowledge base line; declares upstreams |
-| `ux-design` | `sdlc/design/ux-design` | knowledge base line; declares upstreams (`apm >= 0.39.4`) |
+| `ux-design` | `sdlc/design/ux-design` | knowledge base line; declares `impeccable`, `design-critique`, `design-handoff` (`apm >= 0.39.4`) |
 | `implement-issue` | `sdlc/delivery/implement-issue` | knowledge base, `Checks:` and optional `E2E:` lines; declares upstreams |
 | `security-review` | `sdlc/delivery/security-review` | none: targeted security review for sensitive diffs and PR repairs |
-| `open-pr` | `sdlc/delivery/open-pr` | none: publishes/reuses GitHub PRs or GitLab MRs and watches CI/feedback |
+| `open-pr` | `sdlc/delivery/open-pr` | none: publishes PRs or MRs and watches CI/feedback |
 | `check-merge` | `sdlc/delivery/check-merge` | the optional `merged` entry in `States:` |
 | `visual-pr` | `sdlc/delivery/visual-pr` | PR description rule and optional refresh hook; on GitHub only |
 | `resolve-workspace` | `sdlc/workspace/resolve-workspace` | none; in a factory repo only (`AGENTS.md` has a `<!-- factory-repo:start -->` block) |
@@ -36,8 +36,7 @@ Read this in step 1. Every skill comes from `Meito-ai/katana-sdlc-skills` at `sr
 | **Build an issue** | `implement-issue` | `implement-issue`, `check-ready`, `tech-design`, `security-review`, `open-pr`, `check-merge`, `issue-tracker` | `tdd`, `diagnosing-bugs`, `code-review`, `codebase-design` |
 | **Full workflow** | `intake`, `implement-issue` | both lists | both lists |
 
-On GitHub, the last two also install `visual-pr`. In a factory repo, each also installs `resolve-workspace`.
-A goal adds to what is installed and removes nothing.
+On GitHub, the last two add `visual-pr`. In a factory repo, each adds `resolve-workspace`. A goal removes nothing.
 
 ## What a pick brings with it
 
@@ -51,7 +50,7 @@ Picking `open-pr` also picks `security-review`, `check-merge` and `issue-tracker
 Picking `check-merge` also picks `issue-tracker`.
 On GitHub, picking `open-pr` or `implement-issue` also picks `visual-pr`. On GitHub means `origin` or a factory repo's linked repo `remote` is on GitHub.
 In a factory repo, picking any of `intake`, `build-up-spec`, `bug-intake`, `tech-design`, `ux-design`, `slice-spec` and `implement-issue` also picks `resolve-workspace`.
-`wsjf` and `ux-design` are in no goal: offer each by name, unselected unless installed already, and add or remove either independently.
+`wsjf` and `ux-design` are in no goal: offer each by name, recommend leaving it off unless it is installed, and add or remove either independently.
 A skill that a picked skill needs stays picked: if the user unselects one, name the skill that needs it.
 
 ## Entry forms

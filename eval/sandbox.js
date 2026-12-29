@@ -1619,10 +1619,9 @@ function isInsideDir(rootDir, candidate) {
   }
 }
 
-function declaredUpstreamSpecs(skillsRoot, excludeSet = new Set()) {
+function declaredUpstreamSpecs(skillDirs) {
   const specs = [];
-  for (const [skillName, dir] of discoverSkillDirs(skillsRoot)) {
-    if (excludeSet.has(skillName)) continue;
+  for (const dir of skillDirs.values()) {
     const manifest = join(dir, 'apm.yml');
     if (!existsSync(manifest)) continue;
     for (const dep of parseApmDependencies(readFileSync(manifest, 'utf8'))) {
@@ -1692,11 +1691,9 @@ export function installSkills(
   targetRepo,
   { repoRoot, skillsRoot = join(repoRoot, 'src/skills'), upstreamDirs = [], excludeSkills = [], onlySkills = null } = {},
 ) {
-  const excludeSet = new Set(onlySkills ? [...discoverSkillDirs(skillsRoot).keys()].filter((name) => !onlySkills.includes(name)) : excludeSkills);
-  const katanaSources = new Map(
-    [...discoverSkillDirs(skillsRoot)].filter(([name]) => !excludeSet.has(name) && isSafeSkillName(name)),
-  );
-  const upstreamSpecs = declaredUpstreamSpecs(skillsRoot, excludeSet);
+  const chosen = (name) => (onlySkills ? onlySkills.includes(name) : !excludeSkills.includes(name));
+  const katanaSources = new Map([...discoverSkillDirs(skillsRoot)].filter(([name]) => chosen(name) && isSafeSkillName(name)));
+  const upstreamSpecs = declaredUpstreamSpecs(katanaSources);
   const discoveredCache = new Map();
   const installed = new Set(katanaSources.keys());
 

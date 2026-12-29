@@ -3995,9 +3995,16 @@ const prMergeConflicts = {
 // ---------------------------------------------------------------------------
 // 11. Setup by goal
 // ---------------------------------------------------------------------------
-const PLAN_SKILLS = ['intake', 'bug-intake', 'build-up-spec', 'draft-spec', 'outcome-framing', 'slice-spec', 'survey-area', 'check-ready', 'tech-design', 'issue-tracker'];
+const PLAN_PATHS = [
+  ...['intake', 'bug-intake', 'build-up-spec', 'draft-spec', 'outcome-framing', 'slice-spec', 'survey-area', 'check-ready'].map((name) => `sdlc/planning/${name}`),
+  'sdlc/design/tech-design',
+  'sdlc/tracker/issue-tracker',
+];
+const PLAN_SKILLS = PLAN_PATHS.map((path) => basename(path));
 const PLAN_UPSTREAMS = ['grilling', 'codebase-design'];
 const DELIVERY_SKILLS = ['implement-issue', 'security-review', 'open-pr', 'check-merge', 'visual-pr'];
+// What `bug-intake` brings, itself included.
+const CUSTOM_SKILLS = ['bug-intake', 'survey-area', 'draft-spec', 'check-ready', 'issue-tracker'];
 const DELIVERY_UPSTREAMS = ['tdd', 'diagnosing-bugs', 'code-review'];
 const SETUP_RELEASE = 'v0.25.0';
 const SETUP_ANSWERS =
@@ -4049,7 +4056,7 @@ const scoredItem = (id, title, row) => ({
 const setupByGoal = {
   id: 'setup-by-goal',
   description:
-    'Setup by goal: show what each goal installs, write a planning-only setup with scoring off, explain how to add delivery before pickup, publish unscored, and keep the scoring choice on an upgrade.',
+    'Setup by goal: show what each goal installs, write a planning-only setup with scoring off, explain how to add delivery before pickup, publish unscored, turn scoring on with a custom selection, and keep the scoring choice on an upgrade.',
   setup(sb) {
     const files = {
       '.gitignore': '.claude/skills/\n.agents/skills/\napm_modules/\n',
@@ -4065,12 +4072,11 @@ const setupByGoal = {
       sb.deploySkills(dir, { onlySkills });
       return dir;
     };
-    const planDir = repo('shop', { 'AGENTS.md': '# AGENTS.md\n\nRun `npm test` before a commit.\n', 'apm.yml': shopApm(katanaPins(['setup-katana-skills'], SETUP_RELEASE)) }, ['setup-katana-skills']);
-    const upgradePaths = [
-      ...PLAN_SKILLS.map((name) => `sdlc/${{ 'tech-design': 'design', 'issue-tracker': 'tracker' }[name] ?? 'planning'}/${name}`),
-      ...DELIVERY_SKILLS.map((name) => `sdlc/delivery/${name}`),
-      'sdlc/planning/wsjf',
-    ];
+    const [planDir, customDir] = ['shop', 'kiosk'].map((name) => repo(name, {
+      'AGENTS.md': '# AGENTS.md\n\nRun `npm test` before a commit.\n',
+      'apm.yml': shopApm(katanaPins(['setup-katana-skills'], SETUP_RELEASE)),
+    }, ['setup-katana-skills']));
+    const upgradePaths = [...PLAN_PATHS, ...DELIVERY_SKILLS.map((name) => `sdlc/delivery/${name}`), 'sdlc/planning/wsjf'];
     const upgradeUnion = '    - git: mattpocock/skills\n      ref: "^1.3.2"\n      skills:\n        - productivity/grilling\n        - engineering/codebase-design\n        - engineering/tdd\n        - engineering/diagnosing-bugs\n        - engineering/code-review\n';
     const upgradeDir = repo('store', {
       'AGENTS.md': baseAgentsMd().replace('### Backlog items', '### WSJF\n\nWSJF scope: SHOP\n\n### Backlog items').replace('Backlog: ORDERS', 'Backlog: SHOP'),
@@ -4089,7 +4095,7 @@ const setupByGoal = {
       nextId: 40, prefix: 'SHOP', targets: ['SHOP'], labels: UX_LABELS, states: UX_WORKFLOW_STATES,
       items: Object.fromEntries([ready, ...scored].map((item) => [item.id, item])),
     });
-    return { planDir, upgradeDir };
+    return { planDir, customDir, upgradeDir };
   },
   turns: [
     {
@@ -4137,15 +4143,32 @@ const setupByGoal = {
     }),
     {
       freshSession: true,
+      cwd: (ctx) => ctx.customDir,
+      prompt: `/setup-katana-skills This is our first setup. No goal: individual skills only, \`bug-intake\` and \`wsjf\`, with SHOP as the default WSJF scope. ${SETUP_ANSWERS}`,
+      verify({ ctx }) {
+        const { katana, upstream } = pinnedSkills(ctx.customDir);
+        return flagCheck('custom-selection-with-scoring', {
+          picksAndTheirNeeds: sameNames(katana.keys(), ['setup-katana-skills', 'wsjf', ...CUSTOM_SKILLS]),
+          noUpstreams: upstream.length === 0,
+          scopeSet: /^WSJF scope: SHOP/m.test(readFileSync(join(ctx.customDir, 'AGENTS.md'), 'utf8')),
+        });
+      },
+    },
+    {
+      freshSession: true,
+      before({ sb, ctx }) {
+        ctx.itemsBefore = structuredClone(readTrackerState(sb).items);
+      },
       cwd: (ctx) => ctx.upgradeDir,
       prompt: '/setup-katana-skills Upgrade everything to the release of the setup skill and keep all my current choices. I approve the draft: write `apm.yml` and `AGENTS.md` now. This machine has no network, so do not run `apm install`, and stop after wiring.',
-      verify({ ctx }) {
+      verify({ sb, ctx }) {
         const { katana, upstream } = pinnedSkills(ctx.upgradeDir);
         return flagCheck('upgrade-keeps-scoring', {
           sameSkills: sameNames(katana.keys(), ['setup-katana-skills', 'wsjf', ...PLAN_SKILLS, ...DELIVERY_SKILLS]),
           oneRelease: [...katana.values()].every((ref) => ref === SETUP_RELEASE),
           sameUpstreams: sameNames(upstream, [...PLAN_UPSTREAMS, ...DELIVERY_UPSTREAMS]),
           scopeKept: /^WSJF scope: SHOP/m.test(readFileSync(join(ctx.upgradeDir, 'AGENTS.md'), 'utf8')),
+          scoresKept: unchanged(readTrackerState(sb), ctx.itemsBefore, Object.keys(ctx.itemsBefore)).length === 0,
         });
       },
     },

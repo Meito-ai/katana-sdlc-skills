@@ -511,11 +511,11 @@ describe('wiring checker unit tests', () => {
 
   test('findOrphanedSkillTableRows flags rows whose skill was removed or moved', () => {
     const md = [
-      '| Skill | `<path>` | Wiring it needs | Available when |',
-      '|---|---|---|---|',
-      '| `draft-spec` | `sdlc/planning/draft-spec` | none | always |',
-      '| `triage-design` | `sdlc/planning/triage-design` | none | always |',
-      '| `draft-spec` | `sdlc/design/draft-spec` | none | always |',
+      '| Skill | `<path>` | Wiring it needs |',
+      '|---|---|---|',
+      '| `draft-spec` | `sdlc/planning/draft-spec` | none |',
+      '| `triage-design` | `sdlc/planning/triage-design` | none |',
+      '| `draft-spec` | `sdlc/design/draft-spec` | none |',
     ].join('\n');
     const published = new Map([['draft-spec', { relPath: 'sdlc/planning/draft-spec' }]]);
     assert.deepEqual(findOrphanedSkillTableRows(md, published), [
