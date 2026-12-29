@@ -20,11 +20,12 @@ Publish reviewed branches as pull requests (GitHub) or merge requests (GitLab), 
 
 ## Description-only mode
 
-When asked only to compose a PR description (for example, in a headless worker where the caller handles publishing), write the description (summary of change, test/check evidence, any verification gaps, ADRs, linked items via `issue-tracker`'s **PR link** operation when tracked, and merge risks) to the requested file or reply without pushing, calling `gh`/`glab`, or modifying the tracker. If `visual-pr` is installed, run it in file mode (`cli.mjs write --output <file>`) to add the visual block. Stop there.
+When asked only to compose a PR description (for example, in a headless worker where the caller handles publishing), write the description (summary of change, test/check evidence, the cut pass result you were given, any verification gaps, ADRs, linked items via `issue-tracker`'s **PR link** operation when tracked, and merge risks) to the requested file or reply without pushing, calling `gh`/`glab`, or modifying the tracker. If `visual-pr` is installed, run it in file mode (`cli.mjs write --output <file>`) to add the visual block. Stop there.
 
 ## 1. Check readiness before pushing
 
 - Confirm the integrated change is committed and reviewed on the branch.
+- Before opening a PR, find the [cut pass](cut-pass.md) result in this session or the summary you were given. Without one, run the pass. State the result in the description.
 - **Required check failures block publication**: fix or report them before opening a PR.
 - If checks pass but some verification is unavailable or incomplete, or a ticket or epic built whole misses a requirement, open the PR as a **draft** that names the exact gap. Otherwise open **ready for human review**.
 
