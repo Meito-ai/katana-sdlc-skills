@@ -18,7 +18,8 @@
 # world-readable on Linux (/proc/<pid>/cmdline). mcp-remote itself replaces
 # the placeholder in --header. npm runs in the home folder because it loads
 # settings and programs from the folders above it, and other users can write
-# to a temporary folder. It is a .cmd file on Windows, which only starts
+# to a temporary folder. On a shared Windows computer, make sure that they
+# cannot create folders in C:\ either. It is a .cmd file on Windows, which only starts
 # through a shell; its arguments are fixed and need no quoting.
 #
 # Falls back to the Pulumi CLI's own credentials file when the env var is

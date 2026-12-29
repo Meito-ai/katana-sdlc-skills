@@ -108,6 +108,11 @@ describe('hook', () => {
       'Git Push',
       '& "C:\\Program Files\\Git\\cmd\\git.exe" -C \'..\\my repo\' push',
       'if ($?) { gh -R acme/shop pr create --fill }',
+      '$url = gh pr create --fill',
+      '$out=git push 2>&1',
+      'Set-Location "C:\\my repo\\"; git push origin "a"',
+      "$body = @'\nIt's done\n'@\ngit push",
+      'git `\r\n  push',
     ]) {
       const result = runHook({ tool_name: 'PowerShell', tool_input: { command } }, fixture);
       assert.match(additionalContext(result), /^PR #6's description is stamped/, command);
@@ -122,6 +127,11 @@ describe('hook', () => {
       'GIT_TRACE=1 /usr/bin/git push',
       'npm test && \\\n  git push',
       '(cd web && git push)',
+      'url="$(gh pr create --title "a b" --fill)"',
+      'if ! git push; then echo failed; fi',
+      'timeout 60 git push',
+      'git -C ${dir} push',
+      "git commit -F - <<'EOF' && git push\nIt's done\nEOF",
       `git commit -m "$(cat <<'EOF'\nfix: don't say "done"\nEOF\n)" && git push`,
     ]) {
       assert.match(additionalContext(runHook({ tool_input: { command } }, fixture)), /^PR #6/, command);
@@ -140,6 +150,8 @@ describe('hook', () => {
       "rg 'gh pr create' docs; echo git push",
       'git push-notes',
       'git stash push',
+      'git log # ; git push',
+      'gh pr edit 6 --body "run (git push)"',
       "git commit -F - <<'EOF'\nIt's how to\ngit push\nEOF",
     ]) {
       assert.equal(runHook({ tool_input: { command } }, fixture).stdout, '', command);

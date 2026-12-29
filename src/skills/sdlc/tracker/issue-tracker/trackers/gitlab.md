@@ -2,7 +2,7 @@
 
 Tool: `glab` >= 1.128 (+ `glab api` REST/GraphQL). Bodies: GitLab Flavored Markdown. Tier from `Tracker:`:
 `gitlab (free)` or `gitlab (premium)` (Premium/Ultimate). Target: `group/project` (pass `-R <group/project>`
-on project calls; Premium epics live in `<group>`). Escape `'` as `'\''` (PowerShell: `''`).
+on project calls; Premium epics live in `<group>`). Escape `'` as `'\''`; in PowerShell double `'`, `‘` and `’`.
 Body limit: 1000000 characters
 
 ## Check
@@ -54,7 +54,7 @@ Both store the PRD as a `# Spec` section in the epic description.
 
 **Native, with fallback:** Free adds `relates_to` + `Part of #<epic>` and `Blocked by:` lines after `Epic:`;
 duplicate via Create then [Close as duplicate](#9-close-as-duplicate).
-`glab issue create -t '<title>' --description-file <file> -l <label,…> -y` (Premium adds `--epic <id>`),
+`glab issue create -t '<title>' --description-file '<file>' -l <label,…> -y` (Premium adds `--epic <id>`),
 with `--linked-issues <iid,…> --link-type <relates_to|is_blocked_by>` for one link type (`is_blocked_by` is
 Premium; more via Update).
 Premium epic: `glab work-items create --type epic -g <group>`.
@@ -62,9 +62,9 @@ Premium epic: `glab work-items create --type epic -g <group>`.
 ## 5. Update an item
 
 **Native, with fallback:** whole-body replace: fetch to file (`> '<file>'`), edit; Free adds blockers to `Blocked by:`.
-`glab issue update <iid> -t '<title>' --description-file <file> -l <add,…> -u <remove,…>`. Links via quick
+`glab issue update <iid> -t '<title>' --description-file '<file>' -l <add,…> -u <remove,…>`. Links via quick
 actions: `glab issue note <iid> -m '/relate #<n>'` (Premium: `/blocked_by #<n>`). Premium epic:
-`glab work-items update <iid> -g <group> --description-file <file>`.
+`glab work-items update <iid> -g <group> --description-file '<file>'`.
 
 ## 6. Comment
 

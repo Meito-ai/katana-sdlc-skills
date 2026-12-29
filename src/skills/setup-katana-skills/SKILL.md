@@ -39,7 +39,7 @@ Explore, present, confirm, then write. Leave changes uncommitted.
 
 ## 1. Explore
 
-Check the first three points first, in focused modes too. Where one fails, stop: name what is missing or
+Check the first four points first, in focused modes too. Where one fails, stop: name what is missing or
 outdated, how to get it, and this command as the step to rerun.
 
 - **Environment**: the operating system, and the shell your command tool uses: a POSIX shell or PowerShell
@@ -47,7 +47,8 @@ outdated, how to get it, and this command as the step to rerun.
 - **Programs**: `git --version` (>= 2.31), `node --version` (>= 20, <https://nodejs.org>) and `apm --version`
   (>= 0.32.0, <https://github.com/microsoft/apm#get-started>).
 - **Interrupted conversion**: settle a `.bare-conversion` folder in the repository root or the container by
-  [bare-clone.md](bare-clone.md#step-4-convert). Then require `apm.yml` in the root (apm-managed repos only).
+  [bare-clone.md](bare-clone.md#step-4-convert).
+- **`apm.yml`** in the root: setup supports apm-managed repos only.
 - **Remote and default branch**: `git remote -v`, `git symbolic-ref --short refs/remotes/origin/HEAD`
   (unset: ask).
 - **Setup's own pin**: its `apm.yml` entry and ref ([skills.md](skills.md)). Every written katana

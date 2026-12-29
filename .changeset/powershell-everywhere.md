@@ -1,5 +1,5 @@
 ---
-"katana-sdlc-skills": minor
+"katana-sdlc-skills": patch
 ---
 
 `setup-katana-skills` and every other skill now run on native Windows in PowerShell 7 as they do in Bash and Zsh. [Platform support](https://github.com/Meito-ai/katana-sdlc-skills/blob/main/docs/platforms.md) lists the requirements, what was checked for each skill, and the limits.

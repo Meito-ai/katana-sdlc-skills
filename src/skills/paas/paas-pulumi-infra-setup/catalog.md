@@ -20,7 +20,7 @@ replace: find its successor on the vendor's site.
 **The live catalog.** Use the first source that answers:
 
 1. **Authenticated**, when the provider's credentials are set in this session's environment (test
-   with `node -p "Boolean(process.env.NAME)"`) or its CLI is logged in. It shows what this account can actually buy in each
+   with `node -p 'Boolean(process.env.NAME)'`) or its CLI is logged in. It shows what this account can actually buy in each
    region. Read-only calls only, and pass credentials by variable name, never by value.
 2. **Public**: the card's public API or pages. A page too long for the fetch tool can be fetched
    with `curl` and parsed; a page that renders with JavaScript holds no data. A third-party catalog

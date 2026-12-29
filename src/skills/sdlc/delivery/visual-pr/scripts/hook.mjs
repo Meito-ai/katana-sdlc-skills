@@ -12,21 +12,45 @@ import { readStamp, toShortSha } from './contract.mjs';
 import { program } from './program.mjs';
 
 const SHELL_TOOLS = ['Bash', 'PowerShell'];
-// A program where a command can start, then its options, then the subcommand.
-const START = String.raw`(?:^|[;&|\n({])\s*(?:(?:then|do|else|time|\w+=\S*)\s+)*(?:[^\s;&|(){}]*[\\/])?`;
-const OPTIONS = String.raw`(?:\s+(?:-c|-R|--repo)\s+\S+|\s+-(?!c\s|R\s|-repo\s)\S+)*`;
-const PUSH_OR_CREATE = new RegExp(
-  String.raw`${START}(?:git(?:\.exe)?${OPTIONS}\s+push|gh(?:\.exe)?${OPTIONS}\s+pr${OPTIONS}\s+create)(?![\w-])`,
-  'i', // Windows runs Git.exe as readily as git
-);
+// What can stand before a program: a keyword, a wrapper with its options, or a variable's value.
+const LEAD = /^(?:then|do|else|elif|if|while|until|!|time|env|command|exec|nohup|sudo|timeout|-.*|\d+[smhd]?|\w+=.*)$/;
+const OPTION_WITH_VALUE = /^(?:-C|-c|--git-dir|--work-tree|-R|--repo)$/;
 
-/** Whether a Bash or PowerShell command pushes or opens a PR, ignoring text that only mentions it. */
-function pushesOrOpensPr(command) {
+/**
+ * Whether a Bash or PowerShell command pushes or opens a PR. Text that only mentions it does not count: quoted
+ * text, here-documents and comments are left out, then each command is read word by word.
+ */
+function pushesOrOpensPr(command, tool) {
+  const nested = [];
+  const withoutNested = (text) => text.replace(/\$\(([^()]*)\)?/g, (_, inner) => (nested.push(inner), 'text'));
+  const escaped = tool === 'PowerShell' ? '`' : String.raw`\\`;
+  const quoted = new RegExp(String.raw`${escaped}(?:\r\n|[\s\S])|"(?:${escaped}[\s\S]|[^"${escaped}])*"|'[^']*'`, 'g');
   const code = command
-    .replace(/<<-?\s*(['"]?)(\w+)\1[\s\S]*?\n\s*\2\b/g, ' ') // here-documents
-    .replace(/[\\`]\r?\n/g, ' ') // continued lines
-    .replace(/"(?:\\[\s\S]|[^"\\])*"|'[^']*'/g, (text) => text.match(/\b(?:git|gh)(?:\.exe)?(?=.$)/i)?.[0] ?? 'text');
-  return PUSH_OR_CREATE.test(code);
+    .replace(/<<-?[ \t]*(['"]?)([\w-]+)\1(.*)\n[\s\S]*?\n[ \t]*\2(?=\s|$)/g, '$3') // here-documents
+    .replace(/@(['"])\r?\n[\s\S]*?\n\1@/g, 'text') // PowerShell here-strings
+    .replace(quoted, (text) => {
+      if (!/^["']/.test(text)) return text.endsWith('\n') ? ' ' : 'x'; // a continued line, or an escaped character
+      if (text[0] === '"') withoutNested(text);
+      return programIn(text.slice(1, -1)) ?? 'text';
+    })
+    .replace(/(^|\s)#.*/g, '$1')
+    .replace(/\$\{[^{}]*\}/g, 'text');
+  const commands = [withoutNested(code), ...nested].flatMap((text) => text.split(/[;&|\n(){}]/));
+  return commands.some((text) => {
+    const words = text.replace(/^\s*\$[\w:]+\s*=/, '').split(/\s+/).filter(Boolean);
+    const start = words.findIndex((word) => !LEAD.test(word));
+    const name = programIn(words[start] ?? '');
+    const [first, second] = words
+      .slice(start + 1)
+      .filter((word, index, rest) => !word.startsWith('-') && !OPTION_WITH_VALUE.test(rest[index - 1]))
+      .map((word) => word.toLowerCase());
+    return (name === 'git' && first === 'push') || (name === 'gh' && first === 'pr' && second === 'create');
+  });
+}
+
+/** `git` or `gh` when `path` names that program, in any folder and, as on Windows, in any case. */
+function programIn(path) {
+  return path.match(/(?:^|[\\/])(git|gh)(?:\.exe)?$/i)?.[1].toLowerCase();
 }
 
 function run(command, args, cwd) {
@@ -77,7 +101,7 @@ async function reminderFor(cwd) {
 async function main() {
   const payload = JSON.parse(await readStdin());
   const command = payload.tool_input?.command ?? '';
-  if (!SHELL_TOOLS.includes(payload.tool_name) || !pushesOrOpensPr(command)) {
+  if (!SHELL_TOOLS.includes(payload.tool_name) || !pushesOrOpensPr(command, payload.tool_name)) {
     return;
   }
 

@@ -111,6 +111,9 @@ function runInstalledCommands(project) {
     [`${script("check-merge", "merged.mjs")} --pr 'https://github.com/acme/shop/pull/3'`]: ({ status }) => assert.equal(status, 2),
   };
   const shells = { "PowerShell": ["pwsh", "-NoProfile", "-Command"], ...(process.platform === "win32" ? {} : { sh: ["sh", "-c"] }) };
+  // visual-pr stamps the current commit.
+  run("git", ["add", "-A"], project);
+  run("git", ["-c", "user.name=demo", "-c", "user.email=demo@example.com", "commit", "-qm", "demo"], project);
   for (const [name, [shell, ...args]] of Object.entries(shells)) {
     for (const [command, check] of Object.entries(commands)) {
       const result = spawnSync(shell, [...args, name === "PowerShell" ? `${command}; exit $LASTEXITCODE` : command], { cwd: project, encoding: "utf8" });

@@ -4,10 +4,9 @@ import { symlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-
-import { tempRoot } from '../helpers/git-fixture.js';
 import { promisify } from 'node:util';
 
+import { tempRoot } from '../helpers/git-fixture.js';
 import {
   computeWsjf,
   parseWsjfBlock,
