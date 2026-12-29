@@ -1,0 +1,279 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, test } from 'node:test';
+
+import { gitFixture } from '../helpers/git-fixture.js';
+import { REPO_ROOT } from '../helpers/skills.js';
+
+const SCRIPT = join(REPO_ROOT, 'src/skills/sdlc/workspace/bare-clone-workflow/scripts/convert.mjs');
+const POSIX = process.platform !== 'win32';
+
+const read = (...path) => readFileSync(join(...path), 'utf8');
+
+/** A plain clone with ignored, untracked and nested local files, on `main` with an origin/HEAD. */
+function clone(t) {
+  const fixture = gitFixture(t);
+  const remote = fixture.remote({ 'README.md': 'hello\n', 'src/index.js': 'one\n', 'apm.yml': 'v1\n', '.gitignore': '.env\ncache/\n' });
+  const root = join(fixture.root, 'widget');
+  fixture.git(fixture.root, 'clone', '-q', remote, root);
+  fixture.write(root, { '.env': 'SECRET=1\n', 'cache/a/b.bin': 'cached', 'src/notes été.txt': 'draft\n' });
+  const convert = (args, { script = SCRIPT, ...options } = {}) => fixture.node(script, args, { cwd: root, ...options });
+  return {
+    ...fixture,
+    root,
+    main: join(root, 'main'),
+    files: join(root, '.bare-conversion', 'files'),
+    convert,
+    /** The copy a new session finds beside the backup, the skill folder having moved with the files. */
+    resumed: (args) => convert(args, { script: join(root, '.bare-conversion', 'convert.mjs') }),
+    status: () => JSON.parse(convert(['status']).stdout),
+  };
+}
+
+/** Makes the checkout of the new worktree fail once every original file is in the backup. */
+function interruptAtCheckout({ root, git, commit }) {
+  commit(root, { '.gitattributes': 'src/index.js filter=broken\n' });
+  git(root, 'config', 'filter.broken.required', 'true');
+  git(root, 'config', 'filter.broken.smudge', 'exit 1');
+  git(root, 'config', 'filter.broken.clean', 'cat');
+  return () => git(root, 'config', 'filter.broken.smudge', 'cat');
+}
+
+function assertLocalFiles(dir) {
+  assert.equal(read(dir, '.env'), 'SECRET=1\n');
+  assert.equal(read(dir, 'cache/a/b.bin'), 'cached');
+  assert.equal(read(dir, 'src/notes été.txt'), 'draft\n');
+}
+
+describe('convert.mjs run', () => {
+  test('converts in place, keeps local and carried files, and holds the backup until finish', (t) => {
+    const { root, main, files, git, write, convert, resumed, status } = clone(t);
+    write(root, { 'apm.yml': 'v1\nsetup: true\n' });
+    assert.deepEqual(status().changed, ['apm.yml']);
+
+    const done = convert(['run', '--carry', 'apm.yml']);
+    assert.equal(done.status, 0, done.stderr);
+
+    assert.deepEqual(readdirSync(root).sort(), ['.bare', '.bare-conversion', '.git', 'main', 'widget.code-workspace']);
+    assert.equal(git(root, 'rev-parse', '--is-bare-repository'), 'true');
+    assertLocalFiles(main);
+    assert.equal(git(main, 'status', '--porcelain'), 'M apm.yml\n?? "src/notes \\303\\251t\\303\\251.txt"');
+    assert.equal(git(main, 'rev-parse', '--abbrev-ref', '@{upstream}'), 'origin/main');
+    assert.deepEqual(JSON.parse(read(root, 'widget.code-workspace')).folders, [{ name: 'main', path: 'main' }]);
+    assertLocalFiles(files);
+
+    // Bootstrap output and edits survive a repeated run, and are named before the backup goes.
+    write(main, { '.env': 'SECRET=2\n', 'cache/installed': 'x' });
+    assert.equal(convert(['run']).status, 0);
+    assert.equal(read(main, '.env'), 'SECRET=2\n');
+    assert.deepEqual(status().changedSinceRestore.sort(), ['.env', 'cache/installed']);
+
+    assert.equal(resumed(['finish']).status, 0);
+    assert.deepEqual(readdirSync(root).sort(), ['.bare', '.git', 'main', 'widget.code-workspace']);
+    assert.equal(read(main, '.env'), 'SECRET=2\n');
+    for (const command of ['run', 'finish']) assert.equal(convert([command]).status, 0, command);
+    assert.match(convert(['rollback']).stderr, /its backup was deleted when it finished/);
+  });
+
+  test('refuses before anything moves, naming every reason', (t) => {
+    const { root, git, write, convert } = clone(t);
+    write(root, { 'README.md': 'edited\n', 'src/index.js': 'staged\n' });
+    git(root, 'add', 'src/index.js');
+    write(root, { 'src/index.js': 'and edited\n' });
+    git(root, 'update-index', '--assume-unchanged', 'apm.yml');
+    git(root, 'worktree', 'add', '-q', '-b', 'other', join(root, '..', 'linked'));
+    git(root, 'switch', '-q', '-c', 'topic');
+    const before = readdirSync(root);
+
+    const refused = convert(['run', '--carry', 'src/index.js']);
+
+    assert.equal(refused.status, 1);
+    for (const reason of [/checkout is on topic/, /Linked worktrees[^]*linked/, /hides changes[^]*apm\.yml/, /uncommitted changes[^]*README\.md/, /cannot be carried[^]*src\/index\.js/]) {
+      assert.match(refused.stderr, reason);
+    }
+    assert.deepEqual(readdirSync(root), before);
+  });
+
+  test('a new session resumes after the files moved, and keeps an edit made in between', (t) => {
+    const fixture = clone(t);
+    const { root, main, files, write, convert, resumed, status } = fixture;
+    const repair = interruptAtCheckout(fixture);
+
+    const stopped = convert(['run']);
+    assert.equal(stopped.status, 1);
+    assert.match(stopped.stderr, /Backup: .*files/);
+    assert.equal(existsSync(main), false);
+    assert.equal(status().state, 'converting');
+    assertLocalFiles(files);
+
+    repair();
+    // Somebody recreates the worktree's folder before the retry: it is theirs, so the retry stops.
+    write(root, { 'main/.env': 'theirs\n' });
+    assert.match(resumed(['run']).stderr, /appeared after the conversion started/);
+    assert.equal(read(main, '.env'), 'theirs\n');
+    rmSync(main, { recursive: true });
+
+    const done = resumed(['run']);
+    assert.equal(done.status, 0, done.stderr);
+    assertLocalFiles(main);
+    assertLocalFiles(files);
+  });
+
+  test('a file changed in the new worktree before its original was copied stops the retry; both versions stay', (t) => {
+    const fixture = clone(t);
+    const { root, main, files, git, write, convert, resumed } = fixture;
+    const repair = interruptAtCheckout(fixture);
+    convert(['run']);
+    repair();
+    git(root, 'worktree', 'add', '-q', main, 'main');
+    write(main, { '.env': 'theirs\n' });
+
+    const stopped = resumed(['run']);
+
+    assert.equal(stopped.status, 1);
+    assert.match(stopped.stderr, /neither was changed:\n {2}\.env/);
+    assert.equal(read(main, '.env'), 'theirs\n');
+    assert.equal(read(files, '.env'), 'SECRET=1\n');
+    rmSync(join(main, '.env'));
+    assert.equal(resumed(['run']).status, 0);
+    assertLocalFiles(main);
+  });
+
+  test('a folder that cannot be moved stops with the rest intact; a tracked edit made meanwhile is not dropped', async (t) => {
+    const { root, main, write, convert, resumed, status } = clone(t);
+    // The real refusal of each system: Windows locks a folder a program stands in, others need write permission.
+    let release;
+    if (POSIX) {
+      chmodSync(join(root, 'src'), 0o555);
+      release = () => chmodSync(join(root, existsSync(join(root, 'src')) ? 'src' : '.bare-conversion/files/src'), 0o755);
+    } else {
+      const holder = spawn(process.execPath, ['-e', 'console.log(1); setInterval(() => {}, 1000)'], { cwd: join(root, 'src'), stdio: ['ignore', 'pipe', 'ignore'] });
+      await once(holder.stdout, 'data');
+      release = async () => {
+        holder.kill();
+        await once(holder, 'exit');
+      };
+    }
+
+    const stopped = convert(['run']);
+    await release();
+
+    assert.equal(stopped.status, 1);
+    assert.match(stopped.stderr, /in use or not writable[^]*original entries in the backup, git folder \.git, no worktree yet/);
+    assert.equal(status().gitFolder, '.git');
+
+    write(root, { 'src/index.js': 'edited in between\n' });
+    const changed = resumed(['run']);
+    assert.match(changed.stderr, /Tracked files changed after the conversion started:\n {2}src\/index\.js/);
+    const done = resumed(['run', '--carry', 'src/index.js']);
+    assert.equal(done.status, 0, done.stderr);
+    assert.equal(read(main, 'src/index.js'), 'edited in between\n');
+    assertLocalFiles(main);
+  });
+
+  if (POSIX) {
+    test('local links still reach their targets, and private folders stay private', (t) => {
+      const { root, main, write, convert } = clone(t);
+      write(join(root, '..'), { 'shared/secrets.txt': 'shared' });
+      symlinkSync('../shared/secrets.txt', join(root, 'outside'));
+      symlinkSync(join(root, 'cache'), join(root, 'absolute'));
+      symlinkSync('src', join(root, 'inside'));
+      symlinkSync('nowhere', join(root, 'dangling'));
+      mkdirSync(join(root, 'cache', 'private'), { mode: 0o700 });
+      mkdirSync(join(root, 'cache', 'sealed'));
+      writeFileSync(join(root, 'cache', 'sealed', 'f'), 'sealed');
+      chmodSync(join(root, 'cache', 'sealed'), 0o555);
+
+      const done = convert(['run']);
+      assert.equal(done.status, 0, done.stderr);
+
+      assert.equal(read(main, 'outside'), 'shared');
+      assert.equal(read(main, 'absolute/a/b.bin'), 'cached');
+      assert.ok(readlinkSync(join(main, 'absolute')).startsWith(main));
+      assert.equal(readlinkSync(join(main, 'inside')), 'src');
+      assert.equal(readlinkSync(join(main, 'dangling')), 'nowhere');
+      assert.equal(statSync(join(main, 'cache/private')).mode & 0o777, 0o700);
+      assert.equal(read(main, 'cache/sealed/f'), 'sealed');
+
+      const finished = convert(['finish']);
+      assert.equal(finished.status, 0, finished.stderr);
+      chmodSync(join(main, 'cache/sealed'), 0o755);
+    });
+  } else {
+    test('a path past the Windows limit is refused before anything moves', (t) => {
+      const { root, git, commit, convert } = clone(t);
+      const length = 256 - root.length;
+      git(root, 'config', 'core.longpaths', 'true');
+      commit(root, { [`${'d'.repeat(Math.floor(length / 2))}/${'f'.repeat(length - Math.floor(length / 2) - 1)}`]: 'x' });
+      git(root, 'config', '--unset', 'core.longpaths');
+      const refused = convert(['run']);
+      assert.match(refused.stderr, /Windows limit of 260 characters/);
+      assert.ok(existsSync(join(root, 'README.md')));
+    });
+  }
+});
+
+describe('convert.mjs rollback', () => {
+  test('puts the plain clone back as it was, local and carried files included, and can be repeated', (t) => {
+    const { root, git, write, convert, resumed } = clone(t);
+    write(root, { 'apm.yml': 'v1\nsetup: true\n' });
+    const before = [readdirSync(root).sort(), git(root, 'status', '--porcelain', '--ignored')];
+    assert.equal(convert(['run', '--carry', 'apm.yml']).status, 0);
+
+    const undone = resumed(['rollback']);
+    assert.equal(undone.status, 0, undone.stderr);
+
+    assert.deepEqual([readdirSync(root).sort(), git(root, 'status', '--porcelain', '--ignored')], before);
+    assert.equal(git(root, 'worktree', 'list').split('\n').length, 1);
+    assert.equal(git(root, 'config', 'core.bare'), 'false');
+    assertLocalFiles(root);
+    assert.equal(convert(['rollback']).status, 0);
+    assert.equal(convert(['run', '--carry', 'apm.yml']).status, 0, 'a rolled-back clone can be converted again');
+  });
+
+  test('undoes an interrupted conversion from a new session, leaving files written meanwhile', (t) => {
+    const fixture = clone(t);
+    const { root, write, convert, resumed } = fixture;
+    interruptAtCheckout(fixture);
+    convert(['run']);
+    write(root, { '.env': 'written meanwhile\n', 'unrelated.txt': 'x' });
+
+    const refused = resumed(['rollback']);
+    assert.match(refused.stderr, /also in the backup[^]*\.env/);
+    assert.equal(read(root, '.env'), 'written meanwhile\n');
+    assert.ok(existsSync(join(root, '.bare')));
+
+    rmSync(join(root, '.env'));
+    const undone = resumed(['rollback']);
+    assert.equal(undone.status, 0, undone.stderr);
+    assertLocalFiles(root);
+    assert.equal(read(root, 'unrelated.txt'), 'x');
+  });
+
+  test('stops at later edits, keeps them with --set-aside, and never rewinds a branch that moved', (t) => {
+    const { root, main, git, write, commit, convert } = clone(t);
+    convert(['run']);
+    write(main, { '.env': 'SECRET=2\n', 'src/index.js': 'two\n', 'new.txt': 'new' });
+
+    const refused = convert(['rollback']);
+    assert.equal(refused.status, 1);
+    for (const path of ['.env', 'src/index.js', 'new.txt']) assert.ok(refused.stderr.includes(`  ${path}\n`), path);
+    assert.equal(read(main, '.env'), 'SECRET=2\n');
+
+    const head = git(main, 'rev-parse', 'HEAD');
+    commit(main, {}, 'work after the conversion');
+    assert.match(convert(['rollback', '--set-aside']).stderr, /main has moved from/);
+    git(main, 'reset', '-q', '--soft', head);
+
+    const undone = convert(['rollback', '--set-aside']);
+    assert.equal(undone.status, 0, undone.stderr);
+    assertLocalFiles(root);
+    assert.equal(read(root, 'src/index.js'), 'one\n');
+    const [aside] = readdirSync(join(root, '.git')).filter((name) => name.startsWith('conversion-set-aside-'));
+    assert.equal(read(root, '.git', aside, '.env'), 'SECRET=2\n');
+    assert.equal(read(root, '.git', aside, 'new.txt'), 'new');
+  });
+});

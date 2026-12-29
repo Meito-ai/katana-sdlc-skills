@@ -32,19 +32,18 @@ Read every file in this skill folder before step 4: conversion moves this folder
 
 ## Step 4: convert
 
-Follow the in-place procedure in `bare-clone-workflow`'s `reference.md`. When that skill is not
-deployed yet, fetch the procedure without touching the repo: in a scratch directory outside it, write an
-`apm.yml` whose one dependency is `Meito-ai/katana-sdlc-skills/src/skills/sdlc/workspace/bare-clone-workflow` at
-setup's ref (targets: `agent-skills`), run `apm install`, and read
-`.agents/skills/bare-clone-workflow/reference.md` there.
+Follow `bare-clone-workflow`'s `reference.md`. When that skill is not deployed yet, fetch it without
+touching the repo: in a scratch directory outside it, write an `apm.yml` whose one dependency is
+`Meito-ai/katana-sdlc-skills/src/skills/sdlc/workspace/bare-clone-workflow` at setup's ref (targets:
+`agent-skills`), run `apm install`, and use `.agents/skills/bare-clone-workflow/` there.
 
-Setup relaxes its clean-tree precondition to "no tracked change except install residue" and carries
-the residue across: right after the reference's step 5 checks out the default branch, copy each residue
-file from the backup directory into the new worktree, left uncommitted for the user to review.
+Pass each install-residue file as `--carry <path>`, so it arrives in the new worktree uncommitted for the
+user to review, and `--no-workspace` when the user did not want the workspace file. Settle every blocker
+the check names before running it. Bootstrap and verify with the commands confirmed in step 2, and run
+`finish` only once they passed and the user agrees to delete the backup.
 
-Run it to the end, including its bootstrap-and-verify step with the commands confirmed in step 2, the
-`git remote set-head origin --auto` check, and the workspace file when the user wanted one. Keep the
-backup directory until verification passes.
+If a `.bare-conversion` folder is already there, an earlier run was interrupted: continue it or roll it
+back as `reference.md` describes, before anything else in setup.
 
 From here on, address every file by absolute path inside `<container>/<default-branch>/`.
 
@@ -54,4 +53,4 @@ same residue changes as before the conversion, and the verify command passed the
 ## Step 7: report
 
 The new worktree path, and that the session must be restarted there, since the old directory is now the
-container. Undoing it is the Rollback section of `bare-clone-workflow`'s `reference.md`.
+container. If the backup is still there, where it is and the `finish` and `rollback` commands.
