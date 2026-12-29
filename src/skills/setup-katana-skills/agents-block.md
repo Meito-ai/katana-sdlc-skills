@@ -12,15 +12,12 @@ subsection even when empty if skills record lines there.
 | `### Issue tracker` | `issue-tracker` |
 | `### WSJF` | `wsjf` |
 | `### Backlog items` | `build-up-spec`, `tech-design`, `slice-spec`, `bug-intake`, `intake` |
+| `### Slicing` | `slice-spec` |
 | `### Implementation` | `implement-issue` |
 | `### PR descriptions` | `visual-pr` |
 
-A line that only names a model-invoked skill does not belong here: its description already triggers
-it. `/build-up-spec`, `/bug-intake`, and `/intake` stay because they are user-invoked entry points.
-
 Fill every `{{...}}` (keep `<...>` literal). Drop lines marked `[if ...]` when false, and strip the
-marker when true. Never touch user prose outside the markers or delete consumer-authored docs,
-verification maps, ADRs, tests, or runbooks.
+marker when true.
 
 ````markdown
 <!-- katana-skills:start -->
@@ -83,11 +80,16 @@ Retire a branch only with `branch-shutdown`, run from the `{{default-branch}}` w
 ### Backlog items
 
 [if build-up-spec] Shape new epics and issues with `/build-up-spec`.
-[if bug-intake] Turn a bug report into an agent-sized issue with `/bug-intake`.
+[if bug-intake] Turn a bug report into an issue with `/bug-intake`.
 [if intake] Route any incoming request with `/intake`.
 [if build-up-spec or tech-design or slice-spec] A feature that needs a UI design carries `needs-ui-design`: it stops implementation, not slicing. A designer attaches the design under `## Sources` and removes the label.
 [if knowledge base] Knowledge base: {{knowledge-base}}.
 [if backlog, and tracker lines in the block] Backlog: {{backlog}}.
+
+### Slicing
+
+Slicing: {{slicing}}
+Feature toggles: {{toggle-solution-and-setting}}
 
 ### Implementation
 
