@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmod, mkdtemp, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { cp, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { describe, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
+import { fakeClis, withPath } from '../helpers/fake-cli.js';
+import { tempRoot } from '../helpers/git-fixture.js';
 import { BLOCK_END, BLOCK_START, readStamp, renderStampLine } from '../../src/skills/sdlc/delivery/visual-pr/scripts/contract.mjs';
 
-const HOOK_PATH = new URL('../../src/skills/sdlc/delivery/visual-pr/scripts/hook.mjs', import.meta.url).pathname;
+const HOOK_PATH = fileURLToPath(new URL('../../src/skills/sdlc/delivery/visual-pr/scripts/hook.mjs', import.meta.url));
 const HEAD_SHA = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
 const OLD_SHA = 'f'.repeat(40);
 
@@ -17,37 +20,24 @@ function stampedBody(sha) {
 
 // A fake `gh` and `git` on PATH: `gh pr view` prints the PR from a file, or
 // fails like gh does on a branch without a PR when the file is absent.
-const FAKE_GH = `#!/bin/sh
-if [ "$1" = "pr" ] && [ "$2" = "view" ] && [ -f "$FAKE_IO/pr.json" ]; then
-  cat "$FAKE_IO/pr.json"
-  exit 0
-fi
-echo "no pull requests found" >&2
-exit 1
-`;
-
-const FAKE_GIT = `#!/bin/sh
-if [ "$1" = "rev-parse" ]; then
-  printf '%s\\n' "$FAKE_LOCAL_HEAD"
-  exit 0
-fi
-exit 1
-`;
+const BIN = join(tempRoot(), 'bin');
+const FAKES = fakeClis(BIN, {
+  gh: `
+    const answer = process.env.FAKE_IO + '/pr.json';
+    if (args[0] === 'pr' && args[1] === 'view' && fs.existsSync(answer)) return process.stdout.write(fs.readFileSync(answer));
+    console.error('no pull requests found');
+    process.exitCode = 1;`,
+  git: `
+    if (args[0] === 'rev-parse') return console.log(process.env.FAKE_LOCAL_HEAD);
+    process.exitCode = 1;`,
+});
 
 async function createFixture({ pullRequest } = {}) {
-  const directory = await mkdtemp(join(tmpdir(), 'visual-pr-hook-'));
-  await writeFile(join(directory, 'gh'), FAKE_GH);
-  await writeFile(join(directory, 'git'), FAKE_GIT);
-  await chmod(join(directory, 'gh'), 0o755);
-  await chmod(join(directory, 'git'), 0o755);
+  const directory = tempRoot();
   if (pullRequest) {
     await writeFile(join(directory, 'pr.json'), JSON.stringify({ number: 6, state: 'OPEN', ...pullRequest }));
   }
-
-  return {
-    directory,
-    env: { ...process.env, FAKE_IO: directory, FAKE_LOCAL_HEAD: HEAD_SHA, PATH: `${directory}:${process.env.PATH}` },
-  };
+  return { directory, env: { ...withPath([BIN]), ...FAKES, FAKE_IO: directory, FAKE_LOCAL_HEAD: HEAD_SHA } };
 }
 
 function runHook(payload, fixture) {
@@ -108,12 +98,68 @@ describe('hook', () => {
     assert.equal(result.stdout, '');
   });
 
+  test('reminds after a push or a new PR from the PowerShell tool too', async () => {
+    const fixture = await createFixture({ pullRequest: { body: stampedBody(OLD_SHA) } });
+
+    for (const command of [
+      'git push',
+      "Set-Location 'C:\\My Repo'; git.exe push -u origin HEAD",
+      'gh.exe pr create --body-file $body',
+      'Git Push',
+      '& "C:\\Program Files\\Git\\cmd\\git.exe" -C \'..\\my repo\' push',
+      'if ($?) { gh -R acme/shop pr create --fill }',
+      '$url = gh pr create --fill',
+      '$out=git push 2>&1',
+      'Set-Location "C:\\my repo\\"; git push origin "a"',
+      "$body = @'\nIt's done\n'@\ngit push",
+      'git `\r\n  push',
+      "<# Don't wait #> git push origin 'x'",
+    ]) {
+      const result = runHook({ tool_name: 'PowerShell', tool_input: { command } }, fixture);
+      assert.match(additionalContext(result), /^PR #6's description is stamped/, command);
+    }
+  });
+
+  test('finds a push after options, assignments, line breaks and a quoted commit message', async () => {
+    const fixture = await createFixture({ pullRequest: { body: stampedBody(OLD_SHA) } });
+
+    for (const command of [
+      'git -C "../x y" -c a.b=c --no-pager push',
+      'GIT_TRACE=1 /usr/bin/git push',
+      'npm test && \\\n  git push',
+      '(cd web && git push)',
+      'url="$(gh pr create --title "a b" --fill)"',
+      'if ! git push; then echo failed; fi',
+      'timeout 60 git push',
+      'env -u GITHUB_TOKEN gh pr create --fill',
+      "# Let's push\ngit push 2>&1 | grep -v '^remote'",
+      'git -C ${dir} push',
+      "git commit -F - <<'EOF' && git push\nIt's done\nEOF",
+      `git commit -m "$(cat <<'EOF'\nfix: don't say "done"\nEOF\n)" && git push`,
+    ]) {
+      assert.match(additionalContext(runHook({ tool_input: { command } }, fixture)), /^PR #6/, command);
+    }
+  });
+
   test('ignores commands that neither push nor open a PR', async () => {
     const fixture = await createFixture({ pullRequest: { body: stampedBody(OLD_SHA) } });
 
-    for (const command of ['git status', 'gh pr view 6', 'git pushd', 'echo "git-push"']) {
+    for (const command of [
+      'git status',
+      'gh pr view 6',
+      'git pushd',
+      'echo "git-push"',
+      'git commit -m "explain git push"',
+      "rg 'gh pr create' docs; echo git push",
+      'git push-notes',
+      'git stash push',
+      'git log # ; git push',
+      'gh pr edit 6 --body "run (git push)"',
+      "git commit -F - <<'EOF'\nIt's how to\ngit push\nEOF",
+    ]) {
       assert.equal(runHook({ tool_input: { command } }, fixture).stdout, '', command);
     }
+    assert.equal(runHook({ tool_name: 'Write', tool_input: { command: 'git push' } }, fixture).stdout, '');
   });
 
   test('stays silent on input it cannot parse', async () => {
@@ -123,6 +169,28 @@ describe('hook', () => {
 
     assert.equal(result.status, 0);
     assert.equal(result.stdout, '');
+  });
+
+  test('the entry setup writes runs the installed hook, and stays silent where there is none', async () => {
+    const guide = readFileSync(new URL('../../src/skills/setup-katana-skills/visual-pr.md', import.meta.url), 'utf8');
+    const entry = JSON.parse(guide.split('```json')[1].split('```')[0]);
+    const { command, args } = entry.hooks[0];
+    const { env } = await createFixture({ pullRequest: { body: stampedBody(OLD_SHA) } });
+    const project = join(tempRoot(), "it's a Żółw $HOME");
+    // As the harness does: no shell, and the project's path filled into each argument.
+    const start = () =>
+      spawnSync(command, args.map((arg) => arg.replace('${CLAUDE_PROJECT_DIR}', () => project)), {
+        encoding: 'utf8',
+        env,
+        input: JSON.stringify({ tool_name: 'PowerShell', tool_input: { command: 'git push' } }),
+      });
+
+    const absent = start();
+    assert.deepEqual([absent.status, absent.stdout, absent.stderr], [0, '', '']);
+
+    await cp(dirname(HOOK_PATH), join(project, '.claude/skills/visual-pr/scripts'), { recursive: true });
+    assert.match(additionalContext(start()), /^PR #6's description is stamped/);
+    assert.deepEqual(entry.matcher.split('|'), ['Bash', 'PowerShell']);
   });
 });
 

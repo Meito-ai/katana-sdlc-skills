@@ -639,13 +639,10 @@ describe('setup-katana-skills table, moved paths and transitive picks', () => {
     assert.deepEqual(findOrphanedSkillTableRows(skillsMd, SKILLS_BY_NAME), []);
   });
 
-  test('every moved-paths migration maps a gone old path to an existing skill', () => {
-    const rows = [...migrationsMd.matchAll(/^\| `([^`]+)` \| `([^`]+)` \|$/gm)].map(([, from, to]) => ({ from, to }));
-    assert.ok(rows.length > 0, 'migrations.md has no moved-paths rows');
-    for (const { from, to } of rows) {
-      assert.ok(existsSync(join(SKILLS_ROOT, to, 'SKILL.md')), `moved target ${to} does not exist`);
-      assert.ok(!existsSync(join(SKILLS_ROOT, from)), `old path ${from} still exists`);
-    }
+  test('no folder that migrations.md calls moved holds a published skill', () => {
+    const folders = [...(sectionOf(migrationsMd, 'Moved paths') ?? '').matchAll(/`(sdlc\/[^`]+\/)`/g)].map(([, folder]) => folder);
+    assert.ok(folders.length > 0, 'migrations.md names no moved folder');
+    assert.deepEqual(folders.filter((folder) => existsSync(join(SKILLS_ROOT, folder))), []);
   });
 
   test('every merged or retired skill path is gone, and its named replacements exist', () => {

@@ -9,7 +9,7 @@ subsection even when empty if skills record lines there.
 | `### Language` | a non-English language is configured ([language.md](language.md)) |
 | `### Worktrees` | `bare-clone-workflow` |
 | `### Branch shutdown` | `branch-shutdown` |
-| `### Issue tracker` | `issue-tracker` |
+| `### Issue tracker` | `issue-tracker`, or tracker lines are kept |
 | `### WSJF` | `wsjf` |
 | `### Backlog items` | `build-up-spec`, `tech-design`, `ux-design`, `slice-spec`, `bug-intake`, `intake` |
 | `### Slicing` | `slice-spec` |

@@ -34,7 +34,7 @@ done stay done, so a new session can start over from Step 1.
 Judge every named branch before deleting anything:
 
 ```bash
-node "<skill-dir>/scripts/gate.mjs" check '<branch>'... [--default '<branch>']
+node '<skill-dir>/scripts/gate.mjs' check '<branch>'... [--default '<branch>']
 ```
 
 Keep branch names and paths in single quotes, here and below: a shell runs a `$(…)` inside a name somebody
@@ -63,7 +63,7 @@ Per passing branch, in order (plain clones skip 3a and 3b per [plain-clones.md](
 
 - **3a. Preview losses & confirm**: from the default-branch worktree, with the `worktree` path from the gate:
   ```bash
-  node "<skill-dir>/scripts/worktree.mjs" remove '<worktree>'
+  node '<skill-dir>/scripts/worktree.mjs' remove '<worktree>'
   ```
   When files would be lost it removes nothing and lists them with a code. Show the user the list, remind
   them to copy anything needed, and ask.

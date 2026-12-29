@@ -16,7 +16,7 @@ they were converting this clone.
 ## 1. Check
 
 ```bash
-node "<skill-dir>/scripts/convert.mjs" status '<repo-root>'
+node '<skill-dir>/scripts/convert.mjs' status '<repo-root>'
 ```
 
 This changes nothing. Show the user `blockers` and `local`, the files git does not have, and settle every
@@ -28,7 +28,7 @@ in use. For a tracked change the user wants to keep uncommitted, pass `--carry '
 After an explicit yes, from `<repo-root>`:
 
 ```bash
-node "<skill-dir>/scripts/convert.mjs" run '<repo-root>' [--carry '<path>'] [--no-workspace]
+node '<skill-dir>/scripts/convert.mjs' run '<repo-root>' [--carry '<path>'] [--no-workspace]
 ```
 
 The working tree becomes `<repo-root>/<default-branch>`, with every untracked, ignored and carried file

@@ -15,6 +15,7 @@ import { statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import process from 'node:process';
 import { parseArgs } from 'node:util';
+import { program } from './program.mjs';
 
 const USAGE = 'usage: guard.mjs --pr <url> --expected-head <full sha> [--checkout <dir>]';
 const OPTIONS = ['pr', 'expected-head', 'checkout'];
@@ -33,7 +34,7 @@ function sleepMs(ms) {
 
 function run(command, args, cwd) {
   try {
-    return { ok: true, out: execFileSync(command, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim() };
+    return { ok: true, out: execFileSync(program(command), args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim() };
   } catch (error) {
     if (error.code === 'ENOENT') return { ok: false, why: `${command} is not installed` };
     const why = `${error.stderr ?? ''}`.trim().split('\n')[0] || `${command} exited ${error.status}`;
@@ -100,7 +101,9 @@ function pushDestinations(branchName, cwd) {
   return urls;
 }
 
-const isLocalDir = (dest, cwd) => !dest.includes(':') && Boolean(statSync(resolve(cwd, dest), { throwIfNoEntry: false })?.isDirectory());
+// `C:\repos` is a folder on Windows; elsewhere git reads any `name:path` as a remote host.
+const drive = process.platform === 'win32' ? /^[A-Za-z]:(?=[\\/])/ : '';
+const isLocalDir = (dest, cwd) => !dest.replace(drive, '').includes(':') && Boolean(statSync(resolve(cwd, dest), { throwIfNoEntry: false })?.isDirectory());
 
 function readPr(pr, url, cwd) {
   const res = pr.host === 'github'

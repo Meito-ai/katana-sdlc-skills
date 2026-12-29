@@ -36,7 +36,8 @@ The adapters `issue-tracker` ships, in its directory:
 - **Tracker** (no `Tracker:` line exists or is inferred). List every tracker in the tracker table, and
   "other", leading with and recommending one a signal points to; with no signal, recommend none.
   - **GitLab**: ask the tier, and record `gitlab (premium)` (Premium or Ultimate) or `gitlab (free)`.
-  - **A shipped tracker**: read its adapter.
+  - **A shipped tracker**: read its adapter. While `issue-tracker` is not deployed, fetch it as
+    [bare-clone.md](bare-clone.md#step-4-convert) fetches its skill.
   - **Other**: connect it by `custom.md` in `issue-tracker`'s directory, showing its compatibility
     report. Preview the adapter and its path for the user to confirm in the step 3 draft (focused mode:
     at Apply); suggest `docs/agents/trackers/<name>.md`, or any shared or gitignored path. A
@@ -67,10 +68,8 @@ The adapters `issue-tracker` ships, in its directory:
 - **Verify** (a tracker chosen, not an inactive draft). Once `Board:` and `States:` are answered, and
   `Backlog:` when step 2 asks it, verify it by `verify.md` in `issue-tracker`'s directory.
 - **Tracker lines** (the repo is public, or its visibility is unknown, and the lines are not local
-  yet). Recommend keeping the tracker lines
-  out of committed files, in a local file that agents load and git ignores: `CLAUDE.local.md`, or in a
-  bare-clone layout the container's
-  `CLAUDE.md`, outside every worktree. The committed block then names only where they live:
+  yet). Recommend keeping them in a local file that agents load and git ignores: `CLAUDE.local.md`, or in a
+  bare-clone layout the container's `CLAUDE.md`, outside every worktree. The committed block then names only where they live:
   `Tracker lines: local, see <file>`. The user may keep them in the block instead.
 - **WSJF scope** (`wsjf` picked, or installed in focused tracker mode). When `issue-tracker` is
   picked or installed, propose the default comparison scope from the tracker signals: a target in
@@ -92,13 +91,10 @@ removal in the preview.
 `## Katana skills` block, between the same markers, holding only the approved tracker lines under
 the subsections they sit in. Then check it with `git check-ignore <file>`; when git does not ignore
 it, add it to `.gitignore` (a bare-clone container's `CLAUDE.md` is outside every worktree and needs
-nothing).
+nothing). Done when no committed file holds a line the user keeps local.
 
 **Write the host repo's adapter** when the tracker is "other", at the confirmed path, drafts
 too.
-
-Step 6 is done for the tracker when no committed file holds a tracker line the user chose to keep local,
-and git ignores the local file.
 
 ## Step 7: report
 

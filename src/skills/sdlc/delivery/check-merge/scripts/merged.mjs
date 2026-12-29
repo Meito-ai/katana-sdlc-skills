@@ -10,6 +10,7 @@
 import { execFileSync } from 'node:child_process';
 import process from 'node:process';
 import { parseArgs } from 'node:util';
+import { program } from './program.mjs';
 
 const USAGE = 'usage: merged.mjs --pr <url> --base <branch> [--pr <url> --base <branch> ...]';
 const OPTIONS = ['pr', 'base'];
@@ -37,7 +38,7 @@ function read(pr, url) {
     : ['glab', ['mr', 'view', pr.number, '-R', pr.project, '--output', 'json']];
   let out;
   try {
-    out = execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    out = execFileSync(program(command), args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   } catch (error) {
     if (error.code === 'ENOENT') throw new Error(`${command} is not installed`);
     throw new Error(`${error.stderr ?? ''}`.trim().split('\n')[0] || `${command} exited ${error.status}`);

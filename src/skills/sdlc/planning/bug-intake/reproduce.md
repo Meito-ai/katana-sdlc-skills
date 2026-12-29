@@ -10,13 +10,14 @@ and git history clean when finished.
   unavailable on disk, record `not run` naming it. If an unchanged dependency is stopped or missing,
   note it as an evidence gap.
 - Use the cheapest reliable way that exercises the real reported path: an existing test, a project
-  runbook, a CLI command, a direct interface call from a scratch script in `$TMPDIR`, or a query.
-  Keep scratch files and temporary data outside the repository (`mktemp -d`).
+  runbook, a CLI command, a direct interface call from a scratch script, or a query. Keep scratch files and
+  temporary data outside the repository, in a new folder of the system's temporary directory
+  (`node -p 'os.tmpdir()'` prints it).
 - Record the exact command or steps run, the environment, and the observed output vs expected output.
 
 ## 2. Clean up
 
-Stop any processes you started and remove your temporary directory. Confirm `git status --porcelain`
+Stop any processes you started and remove your temporary folder. Confirm `git status --porcelain`
 matches the starting state.
 
 ## 3. Classify the outcome

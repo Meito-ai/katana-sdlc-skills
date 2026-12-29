@@ -53,7 +53,7 @@
 - The `Name` tag is the rule-5 name: it is what the console shows. Labels are tags, a record.
 - **Ignore changes to the AMI** as well (rule 3): the lookup returns a newer AMI every time Canonical
   publishes one, which would replace every instance on the next `up`. Image upgrades are deliberate:
-  `pulumi up --replace <urn>`.
+  `pulumi up --replace '<urn>'`.
 
 `ServerInfo`: `publicIp` is the Elastic IP on ingress servers and the instance's public IP otherwise;
 `privateIp` from the instance; `staticIp` from the Elastic IP. Mocks: a fixture for the AMI lookup.

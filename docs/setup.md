@@ -1,6 +1,7 @@
 # Setting up Katana
 
-For one existing repo, follow the [quick start](../README.md#quick-start).
+For one existing repo, follow the [quick start](../README.md#quick-start). [Platform support](./platforms.md)
+lists what each operating system needs.
 Use this guide for [tracker access](#tracker-access), [custom trackers](#custom-trackers),
 [board moves](#board-moves), [technical design timing](#when-to-settle-technical-design),
 [slicing and feature toggles](#slicing-and-feature-toggles), [language](#language), [setup changes](#what-setup-can-change),
@@ -250,12 +251,13 @@ A full `/setup-katana-skills` run previews every change before writing:
   writes `### Language` inside the managed block; `/setup-katana-skills language` keeps, changes, or
   removes it without touching skills or other settings.
 - **PR summary hook.** On GitHub, picking `implement-issue` or `open-pr` brings `visual-pr` and
-  offers an optional post-push refresh reminder hook in `.claude/settings.json`.
+  offers an optional refresh reminder hook in `.claude/settings.json`. It follows pushes and new PRs from both
+  Bash and PowerShell, and a rerun updates it in place beside your own hooks.
 - **Worktrees.** Selecting `bare-clone-workflow` in a plain clone offers an explicit opt-in
   conversion to a bare-clone layout. The original files stay in `.bare-conversion/` until the new
   worktree is verified, so an interrupted conversion can be continued or rolled back from any session.
 
-Setup verifies `apm install --frozen` and leaves committing to you.
+Setup verifies `apm install --frozen` and leaves committing to you. A rerun with the same choices changes no file.
 
 ## Manual installation
 
@@ -380,6 +382,8 @@ Then run `/setup-katana-skills` to migrate pins and refresh `AGENTS.md`:
   while leaving consumer-authored verification maps, ADRs, tests, and runbooks in place.
 
 Run `apm install --frozen` and commit `apm.yml`, `apm.lock.yaml`, and updated docs together.
+
+If an upgrade stops partway, see [recovery](./platforms.md#when-a-run-stops-partway).
 
 ## Troubleshooting
 

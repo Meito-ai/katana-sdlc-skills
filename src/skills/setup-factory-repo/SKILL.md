@@ -54,7 +54,7 @@ carries `Likely stale.`, in either order.
 ## 1. Inventory the repos
 
 ```bash
-node "<skill-dir>/scripts/inventory.mjs" .
+node '<skill-dir>/scripts/inventory.mjs' .
 ```
 
 Run it from the folder holding the team's repos on a first run, and from the root of any clone or

@@ -5,10 +5,11 @@
 // and writes the block into a description. The scores themselves are judged by
 // the agent running the skill; nothing here estimates anything.
 
+import { existsSync, realpathSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { text } from 'node:stream/consumers';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
+import { pathToFileURL } from 'node:url';
 
 export const FIBONACCI = [1, 2, 3, 5, 8, 13, 20];
 export const WSJF_MARKER = '<!-- katana:wsjf:v1 -->';
@@ -70,21 +71,23 @@ export function renderWsjfBlock(scores) {
 }
 
 /**
- * Replaces the `## WSJF` section in place, or appends it at the end. Every
- * line outside that section is returned untouched.
+ * Replaces the `## WSJF` section in place, or appends it at the end, with the
+ * line endings the description uses. Every line outside that section is
+ * returned untouched.
  */
 export function upsertWsjfSection(description, scores) {
-  const block = renderWsjfBlock(scores);
-  const lines = description.replace(/\s+$/, '').split('\n');
+  const eol = description.includes('\r\n') ? '\r\n' : '\n';
+  const block = renderWsjfBlock(scores).replaceAll('\n', eol);
+  const lines = description.replace(/\s+$/, '').split(/(?<=\n)/);
   const start = lines.findIndex((line) => line.trim() === WSJF_HEADING);
 
   if (start === -1) {
-    return `${lines.join('\n')}${description.trim() ? '\n\n' : ''}${block}\n`;
+    return `${lines.join('')}${description.trim() ? eol + eol : ''}${block}${eol}`;
   }
 
   const next = lines.findIndex((line, index) => index > start && /^#{1,2}\s/.test(line));
-  const tail = next === -1 ? [] : ['', ...lines.slice(next)];
-  return `${[...lines.slice(0, start), block, ...tail].join('\n')}\n`;
+  const tail = next === -1 ? '' : `${eol}${lines.slice(next).join('')}${eol}`;
+  return `${lines.slice(0, start).join('')}${block}${eol}${tail}`;
 }
 
 /** Whole days between an ISO `scored` date and `today`. */
@@ -196,7 +199,7 @@ export async function main(argv) {
     // A terminal on stdin means nothing was piped in: reading it would wait for typing.
     const input = options.input ? await readFile(options.input, 'utf8') : process.stdin.isTTY ? '' : await text(process.stdin);
     if (input.trim() === '') throw new Error('rank needs --input <items.json> or the items as JSON on stdin');
-    const items = JSON.parse(input);
+    const items = JSON.parse(input.replace(/^\uFEFF/, '')); // some Windows editors start a file with a byte order mark
     const result = rankItems(items, options.today ? { today: options.today } : {});
     return options.format === 'json' ? JSON.stringify(result, null, 2) : renderRanking(result);
   }
@@ -208,7 +211,7 @@ export async function main(argv) {
   throw new Error(USAGE);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && existsSync(process.argv[1]) && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   main(process.argv.slice(2)).then(
     (output) => console.log(output),
     (error) => {

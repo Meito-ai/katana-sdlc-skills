@@ -2,7 +2,7 @@
 
 Tool: `glab` >= 1.128 (+ `glab api` REST/GraphQL). Bodies: GitLab Flavored Markdown. Tier from `Tracker:`:
 `gitlab (free)` or `gitlab (premium)` (Premium/Ultimate). Target: `group/project` (pass `-R <group/project>`
-on project calls; Premium epics live in `<group>`).
+on project calls; Premium epics live in `<group>`). Escape `'` as `'\''`; in PowerShell double `'`, `‘` and `’`.
 Body limit: 1000000 characters
 
 ## Check
@@ -47,34 +47,34 @@ Both store the PRD as a `# Spec` section in the epic description.
 ## 3. Search
 
 **Native, with fallback:** Free epics use `Epic` label. Terms:
-`glab issue list --search "<terms>" --in title,description --output json`. Epics: `-l Epic` (Free) or
+`glab issue list --search '<terms>' --in title,description --output json`. Epics: `-l Epic` (Free) or
 `glab work-items list --type epic -g <group>` (Premium). Open issues: `--per-page 100 --output json`, paged.
 
 ## 4. Create an item
 
 **Native, with fallback:** Free adds `relates_to` + `Part of #<epic>` and `Blocked by:` lines after `Epic:`;
 duplicate via Create then [Close as duplicate](#9-close-as-duplicate).
-`glab issue create -t <title> --description-file <file> -l <label,…> -y` (Premium adds `--epic <id>`),
+`glab issue create -t '<title>' --description-file '<file>' -l <label,…> -y` (Premium adds `--epic <id>`),
 with `--linked-issues <iid,…> --link-type <relates_to|is_blocked_by>` for one link type (`is_blocked_by` is
 Premium; more via Update).
 Premium epic: `glab work-items create --type epic -g <group>`.
 
 ## 5. Update an item
 
-**Native, with fallback:** whole-body replace via fetch + edit; Free adds blockers to `Blocked by:`.
-`glab issue update <iid> -t <title> --description-file <file> -l <add,…> -u <remove,…>`. Links via quick
-actions: `glab issue note <iid> -m "/relate #<n>"` (Premium: `/blocked_by #<n>`). Premium epic:
-`glab work-items update <iid> -g <group> --description-file <file>`.
+**Native, with fallback:** whole-body replace: fetch to file (`> '<file>'`), edit; Free adds blockers to `Blocked by:`.
+`glab issue update <iid> -t '<title>' --description-file '<file>' -l <add,…> -u <remove,…>`. Links via quick
+actions: `glab issue note <iid> -m '/relate #<n>'` (Premium: `/blocked_by #<n>`). Premium epic:
+`glab work-items update <iid> -g <group> --description-file '<file>'`.
 
 ## 6. Comment
 
-**Native.** `glab issue note <iid> -m <text>` (keep comment text off column 1 if it starts with `/`, which
-GitLab executes as a quick action).
+**Native.** `glab api projects/<group%2Fproject>/issues/<iid>/notes -F 'body=@<file>'`, which posts the file's
+text (off column 1 if it starts with `/`, which GitLab executes as a quick action).
 
 ## 7. Labels
 
 **Native.** List: `glab label list --output json`. Create:
-`glab label create --name <name> --color "#<hex>" --description <description>`.
+`glab label create --name <name> --color '#<hex>' --description '<description>'`.
 
 ## 8. Epic PRD
 
@@ -83,12 +83,12 @@ Update.
 
 ## 9. Close as duplicate
 
-**Native.** `glab issue note <iid> -m "/duplicate #<original>"` (closes and links).
+**Native.** `glab issue note <iid> -m '/duplicate #<original>'` (closes and links).
 
 ## 10. Frontier
 
 **Native, with fallback:**
-- **Free**: `glab issue list --search "Part of #<epic>" --in description --output json`; keep items whose
+- **Free**: `glab issue list --search 'Part of #<epic>' --in description --output json`; keep items whose
   `Blocked by:` entries are all closed.
 - **Premium**: open children via hierarchy widget + `glab api projects/:id/issues/<iid>/links`; keep items
   with no open `is_blocked_by` link.

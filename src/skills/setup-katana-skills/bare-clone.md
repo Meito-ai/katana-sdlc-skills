@@ -14,8 +14,8 @@ when the repo is not a bare clone yet (`git worktree list` does not start with a
   `poetry.lock`, `go.mod`, `Cargo.toml`, `Gemfile.lock`, `Makefile`), setup sections of `README.md` /
   `CONTRIBUTING.md`, ignored files a fresh worktree would lack
   (`git ls-files --others --ignored --exclude-standard --directory`: `.env`, local config), and
-  symlinks, tracked or ignored (`find . -type l -not -path './.git/*' -not -path './node_modules/*'`):
-  each is a symlink candidate.
+  symlinks: the tracked ones (mode `120000` in `git ls-files -s`) and any among those ignored files. Each is
+  a symlink candidate.
 - **Editor**: `.vscode/`, `.cursor/`, or an existing `*.code-workspace`.
 
 ## Step 2: questions
@@ -38,11 +38,13 @@ touching the repo: in a scratch directory outside it, write an `apm.yml` whose o
 `agent-skills`), run `apm install`, and use `.agents/skills/bare-clone-workflow/` there.
 
 Pass each install-residue file as `--carry <path>`, so it arrives in the new worktree uncommitted for the
-user to review, and `--no-workspace` when the user did not want the workspace file. Bootstrap and verify
-with the commands confirmed in step 2.
+user to review, and `--no-workspace` when the user did not want the workspace file. The conversion moves
+this skill too, so first give the user the command that finds the way back from any session:
+`node '<repo-root>/.bare-conversion/convert.mjs' status '<repo-root>'`. Bootstrap and verify with the commands
+confirmed in step 2, then offer `finish` before step 5, whose edits it would report as changed files.
 
 If a `.bare-conversion` folder is already there, an earlier run was interrupted: continue it or roll it
-back as `reference.md` describes, before anything else in setup.
+back as `reference.md` describes, and only then go on with setup.
 
 From here on, address every file by absolute path inside `<container>/<default-branch>/`.
 

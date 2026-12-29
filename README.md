@@ -41,7 +41,8 @@ Use an existing Git repository. **Setting up several repos?** A
 ### 1. Install the setup skill
 
 Use an agent harness that loads skills, [APM](https://github.com/microsoft/apm#get-started)
-(0.39.x recommended, 0.32.0 minimum for setup), and Node.js 20+ for skill scripts.
+(0.39.x recommended, 0.32.0 minimum for setup), Git 2.31+, and Node.js 20+ for skill scripts. Windows, macOS and
+Linux all work; on Windows, use PowerShell 7 ([platform support](./docs/platforms.md)).
 From the repository root, run:
 
 ```bash
@@ -290,7 +291,7 @@ Katana publishes **24 skills** organized by purpose. Each link opens the shipped
 
 ### What runs on every PR and push to main
 
-The [APM Check workflow](./.github/workflows/apm-check.yml) runs offline with APM 0.39.4 and Node.js 22:
+The [APM Check workflow](./.github/workflows/apm-check.yml) runs with APM 0.39.4 and Node.js 22:
 
 - **Installation and audit.** `apm install --frozen` verifies `apm.lock.yaml` matches `apm.yml`;
   `apm audit` scans deployed content for hidden Unicode or unexpected drift.
@@ -300,6 +301,9 @@ The [APM Check workflow](./.github/workflows/apm-check.yml) runs offline with AP
   upstream dependencies, local links, artwork, workflow diagram coverage, release pins, and
   `.claude-plugin/marketplace.json`, and runs the full deterministic offline test suite (`npm test`).
   No model or live tracker participates.
+- **Consumer installation on Linux and Windows.** `scripts/check-consumer.js` installs
+  every skill into a new project and runs the shipped scripts there, in the latest stable PowerShell 7 and, on
+  Linux, in `sh`. A pull request can merge only when every one of these jobs has succeeded.
 
 ### Optional evaluations
 
