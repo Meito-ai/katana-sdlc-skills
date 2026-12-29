@@ -279,7 +279,7 @@ export function extractScriptInvocations(markdown, currentSkillName) {
   const invocations = [];
 
   for (const match of joined.matchAll(
-    /(node\s+)?(?:<([a-z0-9-]+)(?:\s+dir)?>|([a-z0-9-]+))\/scripts\/([a-z0-9._-]+\.(?:mjs|sh))([^\n`]*)/g,
+    /(node\s+)?"?(?:<([a-z0-9-]+)(?:\s+dir)?>|([a-z0-9-]+))\/scripts\/([a-z0-9._-]+\.(?:mjs|sh))"?([^\n`]*)/g,
   )) {
     const [, hasNode, placeholderDir, literalDir, scriptFile, rawArgs] = match;
     const ownerSkill = placeholderDir === 'skill-dir' ? currentSkillName : (placeholderDir ?? literalDir);

@@ -10,6 +10,7 @@ import { discoverSkills, frontmatterOf } from '../helpers/skills.js';
 const COPIED_FILES = [
   'interview.md',
   'scripts/inventory.mjs',
+  'scripts/worktree.mjs',
   'moves.md',
   'restate.md',
 ];
