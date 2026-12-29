@@ -10,7 +10,8 @@ hyperscaler (AWS, Azure, GCP). Add the card's "For the runbook" items where mark
 setting it. %%ssh-user%% is the card's SSH user. %%catalog-source%% is where the user lists current
 server types later: the card's "Live catalog" command or URL that answered in the interview. Every
 command must run as written, in Bash, Zsh and PowerShell 7: real paths, real stack names, one command
-per line, no heredoc or `$(...)`.
+per line, no heredoc or `$(...)` except where the
+text below names a shell.
 -->
 
 # Infrastructure runbook

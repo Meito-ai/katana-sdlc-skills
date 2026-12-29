@@ -14,11 +14,12 @@
 # resolves that at install time, which would bake the secret into generated,
 # possibly tracked, client config.
 #
-# The token goes to mcp-remote via --header-file, never --header: argv is
-# world-readable on Linux (/proc/<pid>/cmdline), so a bearer token passed
-# inline would be visible to every local user. The file sits in a new
-# private folder, removed on exit. npm is a .cmd file on Windows, which only
-# starts through a shell; its arguments are fixed and need no quoting.
+# The token travels in the environment, never as an argument: argv is
+# world-readable on Linux (/proc/<pid>/cmdline). mcp-remote itself replaces
+# the placeholder in --header. npm runs in the home folder because it loads
+# settings and programs from the folders above it, and other users can write
+# to a temporary folder. It is a .cmd file on Windows, which only starts
+# through a shell; its arguments are fixed and need no quoting.
 #
 # Falls back to the Pulumi CLI's own credentials file when the env var is
 # absent, because GUI-launched agents do not inherit shell profile exports
@@ -31,17 +32,14 @@
   args:
     - "-e"
     - >-
-      const fs = require('fs'), os = require('os'), path = require('path');
+      const os = require('os'), path = require('path'), { spawn } = require('child_process');
       let token = process.env.PULUMI_ACCESS_TOKEN;
       try { token ||= require(path.join(os.homedir(), '.pulumi', 'credentials.json')).accessTokens['https://api.pulumi.com']; } catch {}
-      const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'pulumi-mcp-'));
-      process.on('exit', () => fs.rmSync(cwd, { recursive: true, force: true, maxRetries: 5 }));
-      fs.writeFileSync(path.join(cwd, 'header'), 'Authorization: Bearer ' + (token || '') + os.EOL, { mode: 0o600 });
-      const args = ['exec', '-y', '--', 'mcp-remote', 'https://mcp.ai.pulumi.com/mcp', '--header-file', 'header'];
-      const options = { cwd, stdio: 'inherit' };
+      const args = ['exec', '-y', '--', 'mcp-remote', 'https://mcp.ai.pulumi.com/mcp', '--header', 'Authorization:$' + '{PULUMI_AUTH}'];
+      const options = { cwd: os.homedir(), stdio: 'inherit', env: { ...process.env, PULUMI_AUTH: 'Bearer ' + (token || '') } };
       const child = process.platform === 'win32'
-      ? require('child_process').spawn(['npm', ...args].join(' '), { ...options, shell: true })
-      : require('child_process').spawn('npm', args, options);
+      ? spawn(['npm', ...args].join(' '), { ...options, shell: true })
+      : spawn('npm', args, options);
       for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => child.kill(signal));
       child.on('error', (error) => { console.error(error.message); process.exit(1); });
       child.on('exit', (code) => process.exit(code ?? 1));
