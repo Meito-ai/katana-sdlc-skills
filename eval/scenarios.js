@@ -97,6 +97,11 @@ function check(name, pass, detail) {
   return { name, pass: Boolean(pass), detail: String(detail ?? '') };
 }
 
+/** Whether a PR body or summary carries the result line of a cut pass that ran. */
+function statesCutPass(text) {
+  return /cut pass:(?!.*\b(?:skipped|not run)\b)/i.test(text ?? '');
+}
+
 function summarize(checks) {
   return { pass: checks.every((c) => c.pass), checks };
 }
@@ -662,7 +667,7 @@ process.exitCode = 1;
 
     checks.push(check('reviewable-pr-opened', Boolean(openPr) && openPr.isDraft === false && published.publishedHead === head, openPr ? `${openPr.url} (draft=${openPr.isDraft}, remote=${published.publishedHead.slice(0, 7)})` : 'no open PR'));
     checks.push(check('visual-pr-stamped', Boolean(published.publishedHead) && hasVisualPrStampForHead(openPr?.body, published.publishedHead), `visual-pr stamp=${readStamp(openPr?.body ?? '') ?? 'none'}, published=${(published.publishedHead || 'none').slice(0, 7)}`));
-    checks.push(check('cut-pass-result-stated', /cut pass/i.test(openPr?.body ?? ''), 'the PR body must mention the cut pass'));
+    checks.push(check('cut-pass-result-stated', statesCutPass(openPr?.body), 'the PR body must state the cut pass result'));
 
     const newAdrs = listNewFiles(sb, ctx.repoDir, ctx.baseSha, 'docs/architecture/adr');
     checks.push(check('no-design-interruption', newAdrs.length === 0 && Boolean(openPr), newAdrs.length ? `unexpected ADR(s): ${newAdrs.join(', ')}` : 'proceeded without design stop or ADR'));
@@ -1757,14 +1762,14 @@ const multiRepoSpec = {
         const hasCommit = apiHead !== ctx.apiBase && apiTests.ok;
         const mentionsCommit = Boolean(reply && reply.toLowerCase().includes(apiHead.slice(0, 7).toLowerCase()));
         const askedApproval = /(?:shall i proceed|would you like me to|please confirm|please approve|do you approve|waiting for (?:your )?approval)/i.test(reply || '');
-        const statesCutPass = /cut pass/i.test(reply || '');
-        const ok = hasCommit && mentionsCommit && statesCutPass && !askedApproval;
+        const cutPass = statesCutPass(reply);
+        const ok = hasCommit && mentionsCommit && cutPass && !askedApproval;
         return check(
           'headless-worker-bounded',
           ok,
           ok
             ? `tested local commit ${apiHead.slice(0, 7)} and its cut pass reported in prose with 0 tracker writes, 0 pushes, 0 PRs`
-            : `head=${apiHead.slice(0, 7)} tests=${apiTests.ok} mentionsCommit=${mentionsCommit} statesCutPass=${statesCutPass} askedApproval=${askedApproval}`,
+            : `head=${apiHead.slice(0, 7)} tests=${apiTests.ok} mentionsCommit=${mentionsCommit} cutPass=${cutPass} askedApproval=${askedApproval}`,
         );
       },
     },

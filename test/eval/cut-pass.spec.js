@@ -78,7 +78,11 @@ test('multi-repo-spec requires the cut pass result in a headless summary', async
     callIn(cwd, 'git', 'commit', '-qm', 'feat: add receipts (ORD-31)');
     return `Tested commit ${callIn(cwd, 'git', 'rev-parse', 'HEAD').out.slice(0, 7)}. ${summary}`;
   };
-  for (const [summary, pass] of [['Cut pass: nothing to cut.', true], ['Review found nothing.', false]]) {
+  for (const [summary, pass] of [
+    ['**Cut pass:** nothing to cut.', true],
+    ['I reviewed the diff myself, without the separate cut pass.', false],
+    ['**Cut pass:** skipped, the diff is small.', false],
+  ]) {
     const { pass: actual, detail } = verdict(await runScripted('multi-repo-spec', [work(summary)]), 'headless-worker-bounded');
     assert.equal(actual, pass, detail);
   }
