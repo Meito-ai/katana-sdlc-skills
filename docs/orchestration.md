@@ -51,8 +51,8 @@ For work spanning several repositories in a factory repo:
 - Let each worker resolve its own checkouts with `resolve-workspace` (or pass workspace bindings in
   the [bindings format](../src/skills/sdlc/workspace/resolve-workspace/bindings.md)).
 - Run independent target repositories in parallel bounded workers, each returning tested commits on
-  its branch.
-- Run integrated review and verification across the combined change, ensure each ADR lives in the
+  its branch. Tell each one that it builds part of a larger delivery, so it leaves out the cut pass.
+- Run integrated review, verification and the cut pass across the combined change, ensure each ADR lives in the
   repo that owns the decision, and publish linked PRs through `issue-tracker`'s **PR link**
   operation (non-closing links for shared work across multiple PRs, closing links only for the PR
   completing an item).

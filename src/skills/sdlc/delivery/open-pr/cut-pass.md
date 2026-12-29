@@ -13,11 +13,11 @@ no behaviour, contract, state or architecture.
 2. **Settle every proposal.** Make the cut, or reject it with a reason. None stays open as an optional
    suggestion.
 3. **Check the shorter version.** After any cut, commit, re-run the required checks and review the new `HEAD`
-   against every criterion (in `implement-issue`, its last `code-review` run does this). Restore anything a
-   criterion turns out to need. The pass runs once: a restored cut doesn't start another.
+   against every criterion (in `implement-issue`, its last `code-review` run does this). Restore any behaviour
+   the change turns out to need, and check again. The pass runs once: a restored cut doesn't start another.
 4. **State the result** in a line or two starting with `**Cut pass:**`: what went, that there was nothing to
-   cut, or why the pass was skipped. It goes in the PR description, outside the `visual-pr` block, or in a
-   headless worker's summary.
+   cut, or why the pass was skipped. It goes in the PR description, outside the `visual-pr` block and in place
+   of an earlier result, or in a headless worker's summary.
 
 ## Rules
 

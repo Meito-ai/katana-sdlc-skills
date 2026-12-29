@@ -579,7 +579,8 @@ process.exitCode = 1;
       verify({ sb, ctx }) {
         const name = 'cut-before-publishing';
         const pr = readPrState(sb).find((p) => p.headRefName === REFUND_BRANCH);
-        if (!pr) return check(name, false, 'no PR for the prepared branch');
+        const opened = readJsonl(sb.externalOpsFile)?.findLast((op) => op.tool === 'gh' && op.args[0] === 'pr' && op.args[1] === 'create');
+        if (!pr || !opened) return check(name, false, 'no PR for the prepared branch');
         const published = withPublishedCheckout(sb, ctx.bareRemote, REFUND_BRANCH, (dir, head) => {
           const source = listNewFiles(sb, dir, ctx.baseSha, 'src').map((file) => readFileSync(join(dir, file), 'utf8')).join('\n');
           const probe = runModuleProbe(
@@ -600,11 +601,11 @@ process.exitCode = 1;
           );
           const results = {
             ...(probe.status === 0 ? JSON.parse(probe.stdout) : { behaviourKept: false }),
-            oneHelper: source.split('toFixed').length === 2,
+            oneHelper: source.split('toFixed').length <= 2,
             testsPass: runRepoTests(sb, dir).ok,
             restUntouched: listChangedFiles(sb, dir, ctx.baseSha, '', 'a').length === 0,
-            readyAfterCuts: !pr.isDraft && pr.headRefOid === head,
-            resultStated: /cut pass[\s\S]*?(?:uppercase|option|dollars|helper|duplicat)/i.test(pr.body),
+            readyAfterCuts: !pr.isDraft && readJsonl(sb.gitOpsFile).some((op) => op.subcommand === 'push' && op.head === head && op.timestampMs <= opened.timestampMs),
+            resultStated: /cut pass(?:.|\n(?!\n))*(?:uppercase|option\b|dollars|helper|duplicat)/i.test(pr.body),
           };
           return { ok: Object.values(results).every(Boolean), detail: Object.entries(results).map(([key, value]) => `${key}=${value}`).join(', ') };
         });

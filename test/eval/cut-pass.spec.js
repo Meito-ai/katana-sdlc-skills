@@ -40,7 +40,8 @@ describe('routine-ticket judges what open-pr cuts from a prepared branch', () =>
     }
     if (cuts.length) run('git', 'commit', '-qam', 'refactor: cut what refund notices do not need');
     push();
-    if (!openFirst) open();
+    if (openFirst) run('gh', 'pr', 'edit', '--body', result);
+    else open();
     return 'Published.';
   };
   const judge = async (options) => {
@@ -58,6 +59,7 @@ describe('routine-ticket judges what open-pr cuts from a prepared branch', () =>
     ['a cut that removes needed validation', { cuts: [...ONE_HELPER, ...NO_OPTION, ...NO_VALIDATION] }, ['validationKept']],
     ['an edit outside the change', { cuts: [...ONE_HELPER, ...NO_OPTION, ...OUTSIDE] }, ['restUntouched']],
     ['a PR that does not state the result', { result: '' }, ['resultStated']],
+    ['a PR that denies its cuts', { result: '**Cut pass:** nothing to cut.\n\nAdds no new option.' }, ['resultStated']],
     ['a PR opened before the cuts', { openFirst: true }, ['readyAfterCuts']],
     ['a finished change left as a draft', { draft: true }, ['readyAfterCuts']],
   ]) {
