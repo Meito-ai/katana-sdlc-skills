@@ -50,11 +50,11 @@ Restate the report as a bug per [restate.md](restate.md) (routes feature request
 
 ## 3. Survey area
 
-After `intake` or `build-up-spec` in this conversation, use their area notes, workspace and duplicate search as
-they are. While the request and target are unchanged, run no `survey-area` and no tracker **Search** here, not
-even with better terms. Refresh only what is out of date, per [restate.md](restate.md#findings-handed-over).
+When `intake` or `build-up-spec` handed over findings, in this conversation or as text, use them as they are. For
+each part that is complete and current by [restate.md](restate.md#findings-handed-over), run no `survey-area`
+and no tracker **Search** here, not even with better terms.
 
-Otherwise gather them now:
+Gather only what is missing or out of date:
 
 - Locate the knowledge base (`Knowledge base:` -> `AGENTS.md`/`CLAUDE.md` -> `docs/` -> none).
 - In a factory repo, run `resolve-workspace` (confirming any open target role in the inquiry).

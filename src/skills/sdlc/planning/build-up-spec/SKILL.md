@@ -44,21 +44,20 @@ A user-named level (`issue` or `epic`) is step 4's starting assumption.
 
 ## 2. Survey area
 
-After `intake` or `bug-intake` in this conversation, use their area notes, workspace and duplicate search as
-they are. While the request and target are unchanged, run no `survey-area` and no tracker **Search** here, not
-even with better terms. Refresh only what is out of date, per [restate.md](restate.md#findings-handed-over).
+When `intake` or `bug-intake` handed over findings, in this conversation or as text, use them as they are. For
+each part that is complete and current by [restate.md](restate.md#findings-handed-over), run no `survey-area`
+and no tracker **Search** here, not even with better terms.
 
-Otherwise gather them now:
+Gather only what is missing or out of date:
 
-- Locate the knowledge base (`Knowledge base:` -> `AGENTS.md`/`CLAUDE.md` -> `docs/` -> none, noting absence in
-  preview).
+- Locate the knowledge base (`Knowledge base:` -> `AGENTS.md`/`CLAUDE.md` -> `docs/` -> none).
 - In a factory repo, run `resolve-workspace` (queueing any open target role question for grilling round 1).
 - Run `survey-area` with the input and workspace.
 - **Search** open items for duplicates and candidate parent epics.
 
-Either way, handle matches per [duplicates.md](duplicates.md), and queue any `open:` repository scope notes and
-provisional assumptions for round 1. If `Backlog:` is absent, queue target selection (**List targets**) for
-round 1.
+Either way, handle matches per [duplicates.md](duplicates.md), note a missing knowledge base in the preview, and
+queue any `open:` repository scope notes and provisional assumptions for round 1. If `Backlog:` is absent, queue
+target selection (**List targets**) for round 1.
 
 ## 3. Restate
 
