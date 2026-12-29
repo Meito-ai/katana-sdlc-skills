@@ -70,6 +70,7 @@ describe('eval sandbox folder dependencies and target-specific upstream variants
     mkdirSync(join(apmModules, 'pbakaus/impeccable/.claude/skills/impeccable/reference'), { recursive: true });
     writeFileSync(join(apmModules, 'pbakaus/impeccable/.claude/skills/impeccable/reference/shape.md'), '# Shape\n');
     writeSkill('anthropics/knowledge-work-plugins/design/skills/design-critique', 'CRITIQUE-SKILL');
+    symlinkSync(join(secretDir, 'SKILL.md'), join(apmModules, 'anthropics/knowledge-work-plugins/design/skills/design-critique/leaked.md'));
     writeSkill('anthropics/knowledge-work-plugins/design/skills/design-handoff', 'HANDOFF-SKILL');
     writeSkill('anthropics/knowledge-work-plugins/design/skills/ux-copy', 'UNDECLARED-SKILL');
     mkdirSync(join(apmModules, 'evil/symlink'), { recursive: true });
@@ -87,6 +88,8 @@ describe('eval sandbox folder dependencies and target-specific upstream variants
     assert.ok(existsSync(join(withUx, '.claude/skills/design-critique/SKILL.md')));
     assert.ok(existsSync(join(withUx, '.agents/skills/design-handoff/SKILL.md')));
     assert.ok(existsSync(join(withUx, '.claude/skills/design-handoff/SKILL.md')));
+    assert.ok(!existsSync(join(withUx, '.agents/skills/design-critique/leaked.md')));
+    assert.ok(!existsSync(join(withUx, '.claude/skills/design-critique/leaked.md')));
     assert.ok(!existsSync(join(withUx, '.agents/skills/ux-copy')));
     assert.ok(!existsSync(join(withUx, '.agents/skills/outside-secret')));
     assert.ok(!existsSync(join(withUx, '.agents/skills/linked-secret')));

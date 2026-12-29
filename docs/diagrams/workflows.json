@@ -63,7 +63,7 @@
           [433, 47, 161, "outcome", "Publish", "Issue or epic"]
         ],
         "arrows": ["M202 84 H222", "M407 84 H427"],
-        "notes": [[16, 150, "UX: ux-design (optional) • Tech: routine → patterns • significant → tech-design"]]
+        "notes": [[16, 150, "Design: optional ux-design • significant tech → tech-design"]]
       },
       {
         "heading": "Bug report",

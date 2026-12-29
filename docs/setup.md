@@ -115,10 +115,11 @@ an epic that is built whole.
 
 Selecting `ux-design` during `/setup-katana-skills` requires APM 0.39.4+ (for per-dependency
 `targets:`). It installs target-scoped `impeccable` (using `reference/shape.md` without implicit
-engine downloads; APM also exposes standalone `impeccable` in the workspace) and the individual
-`design-critique` and `design-handoff` folders from `anthropics/knowledge-work-plugins` (without
-plugin connector actions). Setup flags incompatible upstream pins and explains recovery options
-without silently replacing user choices.
+engine downloads; APM also exposes standalone `impeccable` in the workspace, which uses its
+binary-downloading launcher if invoked outside `/ux-design`) and the individual `design-critique`
+and `design-handoff` folders from `anthropics/knowledge-work-plugins` (without plugin connector
+actions). Setup flags incompatible upstream pins and explains recovery options without silently
+replacing user choices.
 
 With `ux-design` installed, `/build-up-spec` offers four UX paths independently of technical design
 (no UX needed, already approved, design now, or defer to a PD); teams without it keep the manual

@@ -101,7 +101,7 @@ Only if the user approved bare-clone conversion: follow [bare-clone.md](bare-clo
 
 1. Update `dependencies.apm` per [skills.md](skills.md), [migrations.md](migrations.md), and
    [upstream-pins.md](upstream-pins.md): migrate moved/consolidated entries, uninstall retired or
-   unselected skills, align all katana pins to setup's ref, and maintain upstream pins.
+   unselected skills, align all katana pins to setup's ref, and maintain upstream union pins.
 2. Run `apm install`.
 3. **Verify**: `apm install --frozen` exits 0, `apm.lock.yaml` holds expected upstream pins with
    each selected target receiving its declared capabilities, and no removed or retired skill

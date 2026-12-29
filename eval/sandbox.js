@@ -1736,7 +1736,7 @@ export function installSkills(
     for (const [name, src] of perTarget) {
       const outDir = resolve(resolvedDest, name);
       if (!outDir.startsWith(resolvedDest + sep)) continue;
-      cpSync(src, outDir, { recursive: true, dereference: true });
+      cpSync(src, outDir, { recursive: true, dereference: true, filter: (entry) => isInsideDir(src, entry) });
     }
   }
   return [...installed].sort();

@@ -26,7 +26,9 @@ Inspect `apm.yml` and `apm --version` for:
 
 Before `apm install`:
 
-1. Convert accepted per-path pins into one grouped `git: mattpocock/skills` entry (`ref: "^1.3.2"` if new) holding every required path plus any extra consumer paths.
+1. When any chosen skill declares a `skills:` selection on `mattpocock/skills`, ensure one direct
+   `git: mattpocock/skills` entry (`ref: "^1.3.2"` if new, consolidating any accepted per-path
+   pins) holds every required path plus any extra consumer paths.
 2. For `ux-design`, rely on its `apm.yml` (applying only approved resolutions). On opt-out, run `apm prune` if orphaned transitive upstreams remain, keeping direct user pins.
 
 On a content-hash mismatch for an upstream this run changed, delete only its entries from `apm.lock.yaml` and rerun.
