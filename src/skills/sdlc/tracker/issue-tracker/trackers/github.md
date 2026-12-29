@@ -1,7 +1,7 @@
 # GitHub adapter
 
 Tool: `gh` >= 2.94 (sub-issues, blocking links; `--duplicate-of` needs >= 2.88). Bodies: GFM. Pass
-`-R <owner/name>` on every call. Inside `'…'`, `'` is `'\''`, in PowerShell `''`.
+`-R <owner/name>` on every call. Escape `'` as `'\''` (PowerShell: `''`).
 Body limit: 65536 characters
 
 ## Check
@@ -52,8 +52,8 @@ Epics: `--state open --label Epic`. Level list: `--state open --limit 1000 --jso
 
 ## 5. Update an item
 
-**Native, with fallback:** whole-body replace via fetch + `gh issue edit <n> -F <body file>`; related as in
-Create. `gh issue edit <n> -t '<title>' --add-label <l> --remove-label <l> --parent <n> --add-blocked-by <n>`.
+**Native, with fallback:** whole-body replace: `gh issue view <n> --json body --jq .body > '<body file>'`,
+`gh issue edit <n> -F <body file>`; related as in Create. `gh issue edit <n> -t '<title>' --add-label <l> --remove-label <l> --parent <n> --add-blocked-by <n>`.
 
 ## 6. Comment
 

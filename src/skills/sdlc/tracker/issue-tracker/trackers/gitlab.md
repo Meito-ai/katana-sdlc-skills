@@ -2,7 +2,7 @@
 
 Tool: `glab` >= 1.128 (+ `glab api` REST/GraphQL). Bodies: GitLab Flavored Markdown. Tier from `Tracker:`:
 `gitlab (free)` or `gitlab (premium)` (Premium/Ultimate). Target: `group/project` (pass `-R <group/project>`
-on project calls; Premium epics live in `<group>`). Inside `'…'`, `'` is `'\''`, in PowerShell `''`.
+on project calls; Premium epics live in `<group>`). Escape `'` as `'\''` (PowerShell: `''`).
 Body limit: 1000000 characters
 
 ## Check
@@ -61,7 +61,7 @@ Premium epic: `glab work-items create --type epic -g <group>`.
 
 ## 5. Update an item
 
-**Native, with fallback:** whole-body replace via fetch + edit; Free adds blockers to `Blocked by:`.
+**Native, with fallback:** whole-body replace: fetch to file (`> '<file>'`), edit; Free adds blockers to `Blocked by:`.
 `glab issue update <iid> -t '<title>' --description-file <file> -l <add,…> -u <remove,…>`. Links via quick
 actions: `glab issue note <iid> -m '/relate #<n>'` (Premium: `/blocked_by #<n>`). Premium epic:
 `glab work-items update <iid> -g <group> --description-file <file>`.

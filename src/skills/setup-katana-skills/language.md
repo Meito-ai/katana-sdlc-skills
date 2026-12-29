@@ -18,8 +18,8 @@ language — or if the user supplies an empty, ambiguous, non-language, or unava
 
 ## Focused language mode (`/setup-katana-skills language`)
 
-This replaces steps 1–7 of [SKILL.md](SKILL.md): touch no skill, `apm.yml`, tracker setting, hook or other
-subsection of `## Katana skills`.
+This replaces [SKILL.md](SKILL.md) after the first checks of its step 1: touch no skill, `apm.yml`,
+tracker setting, hook or other subsection of `## Katana skills`.
 
 1. **Explore**: read `AGENTS.md` (and `CLAUDE.md` only if it already exists without referencing
    `AGENTS.md`) for the managed block and any `### Language` subsection, validating it

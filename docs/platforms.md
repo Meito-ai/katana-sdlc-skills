@@ -26,7 +26,8 @@ Follow [Upgrades](./setup.md#upgrades); the commands are the same in every shell
 and commit `apm.yml` and `apm.lock.yaml` as usual: the lock installs on every system.
 
 An upgrade updates the PR reminder in `.claude/settings.json` in place, so that it also follows commands from the
-PowerShell tool. Your own hooks, options and text outside the Katana markers stay.
+PowerShell tool. Your own hooks, options and text outside the Katana markers stay. The reminder needs Claude Code
+2.1.139 or later.
 
 ## When a run stops partway
 

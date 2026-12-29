@@ -91,7 +91,7 @@ removal in the preview.
 `## Katana skills` block, between the same markers, holding only the approved tracker lines under
 the subsections they sit in. Then check it with `git check-ignore <file>`; when git does not ignore
 it, add it to `.gitignore` (a bare-clone container's `CLAUDE.md` is outside every worktree and needs
-nothing).
+nothing). Done when no committed file holds a line the user keeps local.
 
 **Write the host repo's adapter** when the tracker is "other", at the confirmed path, drafts
 too.

@@ -1,8 +1,8 @@
 # Focused tracker mode
 
 Read this when invoked as `/setup-katana-skills tracker` or asked to change tracker settings: it
-replaces steps 1-7 of [SKILL.md](SKILL.md), so skip skill selection, upgrades, installation and the
-rest of the block. When a full run's Keep is declined, take the [Actions](#actions) in its step 2: they
+replaces [SKILL.md](SKILL.md) after the first checks of its step 1, and leaves the rest of the block alone.
+When a full run's Keep is declined, take the [Actions](#actions) in its step 2: they
 join the step 3 draft, and the run goes on. Changes apply to later flow runs only: never migrate items
 or move existing tickets.
 
@@ -16,8 +16,7 @@ and take step 5 of [SKILL.md](SKILL.md) for it alone; on no, stop. Read the sett
 ## Actions
 
 Offer the actions that apply, leading with **Keep**; the user may take several before one
-[Apply](#apply). The lines stay where they live unless the user moves them. Ask for
-`Backlog:` as step 2 of [SKILL.md](SKILL.md) does. Below, "`wsjf` is active" means picked in a full
+[Apply](#apply). Ask for `Backlog:` as step 2 of [SKILL.md](SKILL.md) does. Below, "`wsjf` is active" means picked in a full
 run or installed in focused tracker mode.
 
 - **Keep**: change nothing.

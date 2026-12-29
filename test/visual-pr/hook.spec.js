@@ -101,16 +101,47 @@ describe('hook', () => {
   test('reminds after a push or a new PR from the PowerShell tool too', async () => {
     const fixture = await createFixture({ pullRequest: { body: stampedBody(OLD_SHA) } });
 
-    for (const command of ['git push', "Set-Location 'C:\\My Repo'; git.exe push -u origin HEAD", 'gh.exe pr create --body-file $body', 'Git Push']) {
+    for (const command of [
+      'git push',
+      "Set-Location 'C:\\My Repo'; git.exe push -u origin HEAD",
+      'gh.exe pr create --body-file $body',
+      'Git Push',
+      '& "C:\\Program Files\\Git\\cmd\\git.exe" -C \'..\\my repo\' push',
+      'if ($?) { gh -R acme/shop pr create --fill }',
+    ]) {
       const result = runHook({ tool_name: 'PowerShell', tool_input: { command } }, fixture);
       assert.match(additionalContext(result), /^PR #6's description is stamped/, command);
+    }
+  });
+
+  test('finds a push after options, assignments, line breaks and a quoted commit message', async () => {
+    const fixture = await createFixture({ pullRequest: { body: stampedBody(OLD_SHA) } });
+
+    for (const command of [
+      'git -C "../x y" -c a.b=c --no-pager push',
+      'GIT_TRACE=1 /usr/bin/git push',
+      'npm test && \\\n  git push',
+      '(cd web && git push)',
+      `git commit -m "$(cat <<'EOF'\nfix: don't say "done"\nEOF\n)" && git push`,
+    ]) {
+      assert.match(additionalContext(runHook({ tool_input: { command } }, fixture)), /^PR #6/, command);
     }
   });
 
   test('ignores commands that neither push nor open a PR', async () => {
     const fixture = await createFixture({ pullRequest: { body: stampedBody(OLD_SHA) } });
 
-    for (const command of ['git status', 'gh pr view 6', 'git pushd', 'echo "git-push"']) {
+    for (const command of [
+      'git status',
+      'gh pr view 6',
+      'git pushd',
+      'echo "git-push"',
+      'git commit -m "explain git push"',
+      "rg 'gh pr create' docs; echo git push",
+      'git push-notes',
+      'git stash push',
+      "git commit -F - <<'EOF'\nIt's how to\ngit push\nEOF",
+    ]) {
       for (const tool_name of ['Bash', 'PowerShell']) {
         assert.equal(runHook({ tool_name, tool_input: { command } }, fixture).stdout, '', `${tool_name}: ${command}`);
       }

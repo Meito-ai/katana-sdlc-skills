@@ -5,13 +5,13 @@ Fill every %%...%% placeholder. A list item or paragraph that starts with [if <c
 with all its continuation and nested lines, only when the condition holds; otherwise remove the whole
 item or paragraph. Strip the marker from what stays. Conditions: cloud (Pulumi Cloud backend), bucket
 (self-managed backend), local (local backend), ci (the workflow was written), bridged (Hostinger),
-hyperscaler (AWS, Azure, GCP). Add the card's "For the runbook" items where marked.
+hyperscaler (AWS, Azure, GCP). Add the card's "For the runbook" items where marked, and mark each
+command that runs on a server **on the server**.
 %%credentials-list%% names each variable and where its value comes from, without a shell's syntax for
 setting it. %%ssh-user%% is the card's SSH user. %%catalog-source%% is where the user lists current
 server types later: the card's "Live catalog" command or URL that answered in the interview. Every
 command must run as written, in Bash, Zsh and PowerShell 7: real paths, real stack names, one command
-per line, no heredoc or `$(...)` except where the
-text below names a shell.
+per line, no heredoc or `$(...)` except where the text below names a shell.
 -->
 
 # Infrastructure runbook
@@ -36,8 +36,8 @@ and DNS records. They belong to the platform layer on top of these servers.
 
 ## Prerequisites (one time)
 
-Every command in this runbook runs on your own machine, in Bash, Zsh or PowerShell 7. The servers run
-Linux: what you type after `ssh` connects runs there, as does the first-boot script. Set each
+Every command in this runbook runs on your own machine, in Bash, Zsh or PowerShell 7, unless it is marked
+**on the server**: the servers run Linux, and those commands are typed after `ssh` connects. Set each
 environment variable below in the shell you deploy from: `export NAME='value'` in Bash and Zsh,
 `$env:NAME = 'value'` in PowerShell.
 

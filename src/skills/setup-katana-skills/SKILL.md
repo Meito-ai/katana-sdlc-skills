@@ -39,16 +39,16 @@ Explore, present, confirm, then write. Leave changes uncommitted.
 
 ## 1. Explore
 
-Check the first three points before anything else. Where one fails, stop: name what is missing or too old,
-how to get it, and this command as the step to rerun.
+Check the first three points first, in focused modes too. Where one fails, stop: name what is missing or
+outdated, how to get it, and this command as the step to rerun.
 
-- **Interrupted conversion**: a `.bare-conversion` folder in the repository root or the container means an
-  earlier run stopped midway. Settle it by [bare-clone.md](bare-clone.md#step-4-convert) first.
 - **Environment**: the operating system, and the shell your command tool uses: a POSIX shell or PowerShell
   (`$PSVersionTable.PSVersion` >= 7.4).
 - **Programs**: `git --version` (>= 2.31), `node --version` (>= 20, <https://nodejs.org>) and `apm --version`
-  (>= 0.32.0, <https://github.com/microsoft/apm#get-started>), and `apm.yml` in the root: setup supports
-  apm-managed repos only.
+  (>= 0.32.0, <https://github.com/microsoft/apm#get-started>).
+- **Interrupted conversion**: a `.bare-conversion` folder in the repository root or the container means an
+  earlier run stopped midway. Settle it by [bare-clone.md](bare-clone.md#step-4-convert). Then require
+  `apm.yml` in the root (apm-managed repos only).
 - **Remote and default branch**: `git remote -v`, `git symbolic-ref --short refs/remotes/origin/HEAD`
   (unset: ask).
 - **Setup's own pin**: its `apm.yml` entry and ref ([skills.md](skills.md)). Every written katana
@@ -115,8 +115,7 @@ Only if the user approved bare-clone conversion: follow [bare-clone.md](bare-clo
    unselected skills, align all katana pins to setup's ref, and maintain upstream union pins.
 2. Run `apm install`.
 3. **Verify**: `apm install --frozen` exits 0, `apm.lock.yaml` holds one package per upstream, and
-   no removed or retired skill remains in `apm.yml`, `apm.lock.yaml`, or deployed skill folders. If
-   verification fails, follow [upstream-pins.md](upstream-pins.md).
+   no removed or retired skill remains in `apm.yml`, `apm.lock.yaml`, or deployed skill folders.
 
 ## 6. Wire
 

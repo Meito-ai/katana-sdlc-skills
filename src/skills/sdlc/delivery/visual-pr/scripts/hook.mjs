@@ -12,8 +12,22 @@ import { readStamp, toShortSha } from './contract.mjs';
 import { program } from './program.mjs';
 
 const SHELL_TOOLS = ['Bash', 'PowerShell'];
-// Windows runs `Git.exe push` as readily as `git push`.
-const TRIGGER_PATTERN = /\bgh(?:\.exe)?\s+pr\s+create\b|\bgit(?:\.exe)?\s+push\b/i;
+// A program where a command can start, then its options, then the subcommand.
+const START = String.raw`(?:^|[;&|\n({])\s*(?:(?:then|do|else|time|\w+=\S*)\s+)*(?:[^\s;&|(){}]*[\\/])?`;
+const OPTIONS = String.raw`(?:\s+(?:-c|-R|--repo)\s+\S+|\s+-(?!c\s|R\s|-repo\s)\S+)*`;
+const PUSH_OR_CREATE = new RegExp(
+  String.raw`${START}(?:git(?:\.exe)?${OPTIONS}\s+push|gh(?:\.exe)?${OPTIONS}\s+pr${OPTIONS}\s+create)(?![\w-])`,
+  'i', // Windows runs Git.exe as readily as git
+);
+
+/** Whether a Bash or PowerShell command pushes or opens a PR, ignoring text that only mentions it. */
+function pushesOrOpensPr(command) {
+  const code = command
+    .replace(/<<-?\s*(['"]?)(\w+)\1[\s\S]*?\n\s*\2\b/g, ' ') // here-documents
+    .replace(/[\\`]\r?\n/g, ' ') // continued lines
+    .replace(/"(?:\\[\s\S]|[^"\\])*"|'[^']*'/g, (text) => text.match(/\b(?:git|gh)(?:\.exe)?(?=.$)/i)?.[0] ?? 'text');
+  return PUSH_OR_CREATE.test(code);
+}
 
 function run(command, args, cwd) {
   return new Promise((resolve, reject) => {
@@ -63,7 +77,7 @@ async function reminderFor(cwd) {
 async function main() {
   const payload = JSON.parse(await readStdin());
   const command = payload.tool_input?.command ?? '';
-  if (!SHELL_TOOLS.includes(payload.tool_name) || !TRIGGER_PATTERN.test(command)) {
+  if (!SHELL_TOOLS.includes(payload.tool_name) || !pushesOrOpensPr(command)) {
     return;
   }
 
