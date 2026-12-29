@@ -99,7 +99,7 @@ function check(name, pass, detail) {
 
 /** Whether a PR body or summary carries the result line of a cut pass that ran. */
 function statesCutPass(text) {
-  return /cut pass:(?!.*\b(?:skipped|not run)\b)/i.test(text ?? '');
+  return /cut pass\**:[*\s]*(?!skip|not\b|wasn|was not|left|n\/a)\w/i.test(text ?? '');
 }
 
 function summarize(checks) {

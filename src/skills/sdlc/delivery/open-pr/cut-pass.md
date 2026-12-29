@@ -5,7 +5,7 @@ One question about a finished change:
 > What can go while every criterion still holds?
 
 Skip the pass for a trivial change: a typo, formatting, comment, dependency bump or docs-only edit that touches
-no behaviour, contract, state or architecture.
+no behaviour, contract, state or architecture. A small diff isn't a trivial one.
 
 1. **Ask a fresh reviewer.** Start a sub-agent with a fresh context. Give it the committed diff (`base...HEAD`
    of every changed repo), the original request or spec, the question and the [rules](#rules). It proposes cuts
