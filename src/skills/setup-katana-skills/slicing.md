@@ -28,8 +28,8 @@ Write both lines, defaults included.
 
 ## Focused mode (`/setup-katana-skills slicing`)
 
-This replaces steps 1-7 of [SKILL.md](SKILL.md). Read `### Slicing` in `AGENTS.md`, or in `CLAUDE.md` when the
-block is there, and look for a toggle solution. Then offer, per [interview.md](interview.md):
+This replaces steps 1-7 of [SKILL.md](SKILL.md). Read `### Slicing` in every managed block
+(`AGENTS.md`, `CLAUDE.md`), and look for a toggle solution. Then offer, per [interview.md](interview.md):
 
 - **Change** (recommended when a part is missing, unrecognised or contradicted by the repo): show the lines you
   recommend, and ask only about the parts to change.

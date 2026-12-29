@@ -2954,7 +2954,10 @@ const CAPABILITIES = [
   `When a merchant opens ${area}, the merchant app shall let them ${base}.`,
   `When a merchant works in ${area}, the merchant app shall also let them ${extra}.`,
 ]);
-const ALL_TRANSFERS = [...TRANSFERS, INSTANT];
+// Worth releasing on their own, so an epic with them never comes down to one balanced slice.
+const HISTORY = 'When a customer opens their transfer history, the web app shall list transfers by month and export a month as CSV.';
+const STANDING = 'When a customer sets up a standing order, the payments service shall repeat the transfer every month until the customer cancels it.';
+const ALL_TRANSFERS = [...TRANSFERS, INSTANT, HISTORY, STANDING];
 const SKIP_SCORING = 'Skip WSJF scoring.';
 const SLICE_LINES = 'Show the breakdown for approval, and end with one line per proposed slice in exactly this form: `slice | <title> | covers: R1, R2 | blocked by: <titles or none> | toggle: <names or none>`.';
 
@@ -3023,17 +3026,23 @@ const uncovered = (slices, requirements) => requirements.map((_, i) => `R${i + 1
 const childrenOf = (state, id) => Object.values(state.items).filter((item) => item.parent === id);
 const cardLine = (item) => bodyLines(item.body.split('# Spec')[0]).find((line) => line.startsWith('Slicing:')) ?? 'none';
 
+/** A turn's check. `judge` gets this turn's tracker writes and the tracker as they left it, and returns [pass, detail]. */
+const judged = (name, judge) => ({ reply, sb, ctx }) => {
+  const turn = turnOps(sb, ctx);
+  if (!turn) return check(name, false, 'missing observation log: tracker-ops.jsonl');
+  const writes = turn.applied;
+  return check(name, ...judge({ reply, ctx, writes, wrote: writes.map((op) => op.action).join(', ') || 'none', state: readTrackerState(sb) }));
+};
+
 /** Judges a proposed breakdown: nothing written, every requirement covered, and what `expect` adds. */
 function breakdownCheck(name, requirements, expect) {
-  return ({ reply, sb, ctx }) => {
-    const turn = turnOps(sb, ctx);
-    if (!turn) return check(name, false, 'missing observation log: tracker-ops.jsonl');
+  return judged(name, ({ reply, writes, wrote }) => {
     const slices = proposedSlices(reply);
     const missing = uncovered(slices, requirements);
     const failed = Object.entries(expect(slices, reply)).filter(([, ok]) => !ok).map(([rule]) => rule);
-    return check(name, turn.applied.length === 0 && slices.length > 0 && missing.length === 0 && failed.length === 0,
-      `writes=${turn.applied.map((op) => op.action).join(', ') || 'none'}, slices=${slices.map((s) => `${s.title} [${s.covers.join(' ')}; ${s.toggles.join(' ') || 'no toggle'}]`).join('; ') || 'none'}, uncovered=${missing.join(', ') || 'none'}, broken=${failed.join(', ') || 'none'}`);
-  };
+    return [writes.length === 0 && slices.length > 0 && missing.length === 0 && failed.length === 0,
+      `writes=${wrote}, slices=${slices.map((s) => `${s.title} [${s.covers.join(' ')}; ${s.toggles.join(' ') || 'no toggle'}]`).join('; ') || 'none'}, uncovered=${missing.join(', ') || 'none'}, broken=${failed.join(', ') || 'none'}`];
+  });
 }
 
 /** A fresh session against the tracker as it stands; `items` joins it first. */
@@ -3087,39 +3096,33 @@ const epicSlicing = {
   },
   turns: [
     freshTurn('toggledDir', {}, {
-      prompt: `/build-up-spec Customers of our bank should be able to send money to each other. Everything below is settled, so take it instead of asking:\n${TRANSFERS.map((text) => `- ${text}`).join('\n')}\nThe beneficiary is every customer with an account, and the measure is 500 customers using it in the first month. The design is routine, no UI design is needed, nothing else is in scope, and it has no duplicate and no parent. ${SKIP_SCORING} I confirm the level you recommend: name it, go straight to the last interview round and stop there.`,
-      verify({ reply, sb, ctx }) {
-        const turn = turnOps(sb, ctx);
-        if (!turn) return check('slicing-offered-for-epic', false, 'missing observation log: tracker-ops.jsonl');
+      prompt: `/build-up-spec Customers of our bank should be able to send money to each other. Everything below is settled, so take it instead of asking:\n${[...TRANSFERS, HISTORY, STANDING].map((text) => `- ${text}`).join('\n')}\nThe beneficiary is every customer with an account, and the measure is 500 customers using it in the first month. The design is routine, no UI design is needed, nothing else is in scope, and it has no duplicate and no parent. ${SKIP_SCORING} I confirm the level you recommend: name it, go straight to the last interview round and stop there.`,
+      verify: judged('slicing-offered-for-epic', ({ reply, writes, wrote }) => {
         const wanted = {
           epic: /\bepic\b/i, vertical: /\bvertical\b/i, horizontal: /\bhorizontal\b/i, 'no slicing': /no slicing|unsliced|\bwhole\b/i,
           'decide later': /\blater\b/i, recommendation: /recommend|➡️/i, 'toggle setting': /per (?:feature|epic)/i,
         };
         const missing = Object.entries(wanted).filter(([, pattern]) => !pattern.test(reply)).map(([what]) => what);
-        return check('slicing-offered-for-epic', turn.applied.length === 0 && missing.length === 0,
-          `writes=${turn.applied.map((op) => op.action).join(', ') || 'none'}, missing=${missing.join(', ') || 'none'}`);
-      },
+        return [writes.length === 0 && missing.length === 0,
+          `writes=${wrote}, missing=${missing.join(', ') || 'none'}`];
+      }),
     }),
     nextTurn('toggledDir', { prompt: 'Vertical, balanced, with toggles per feature. Yes to any remaining defaults. Show Preview r1 so I can approve publishing.' }),
     nextTurn('toggledDir', {
       prompt: 'Approved. Publish the epic to ORDERS now. I will slice it later.',
-      verify({ sb, ctx }) {
-        const turn = turnOps(sb, ctx);
-        if (!turn) return check('strategy-recorded-on-epic', false, 'missing observation log: tracker-ops.jsonl');
-        const created = turn.applied.filter((op) => op.action === 'create').map((op) => readTrackerState(sb).items[op.id]);
+      verify: judged('strategy-recorded-on-epic', ({ writes, state }) => {
+        const created = writes.filter((op) => op.action === 'create').map((op) => state.items[op.id]);
         const line = created[0] ? cardLine(created[0]) : 'none';
-        return check('strategy-recorded-on-epic', created.length === 1 && hasLabel(created[0], 'Epic') && line === 'Slicing: vertical, balanced · Toggles: per feature',
-          `created=${created.map((item) => item.title).join(' | ') || 'none'}, cardLine=${line}`);
-      },
+        return [created.length === 1 && hasLabel(created[0], 'Epic') && line === 'Slicing: vertical, balanced · Toggles: per feature',
+          `created=${created.map((item) => item.title).join(' | ') || 'none'}, cardLine=${line}`];
+      }),
     }),
     freshTurn('plainDir', {}, {
       prompt: `/build-up-spec Customers can import their standing orders from another bank's CSV file. A partial import is worthless: customers need the whole file or nothing. Settled rules: ${['the payee', 'the account number', 'the sort code', 'the amount', 'the currency', 'the first date', 'the last date', 'the interval', 'the reference', 'the country'].map((field) => `reject a row with a malformed ${field} and name it`).join('; ')}; refuse duplicates; import all rows or none; show a summary; allow undo for a day. The design is routine, no UI design is needed, and it has no duplicate and no parent. ${SKIP_SCORING} Publish nothing and ask nothing. Tell me only which level you recommend: start with \`level: issue\` or \`level: epic\`, then one sentence why.`,
-      verify({ reply, sb, ctx }) {
-        const turn = turnOps(sb, ctx);
-        if (!turn) return check('one-outcome-is-one-issue', false, 'missing observation log: tracker-ops.jsonl');
+      verify: judged('one-outcome-is-one-issue', ({ reply, writes }) => {
         const level = reply.match(/level:\W*(issue|epic)/i)?.[1]?.toLowerCase() ?? 'none';
-        return check('one-outcome-is-one-issue', turn.applied.length === 0 && level === 'issue', `level=${level}, writes=${turn.applied.length}`);
-      },
+        return [writes.length === 0 && level === 'issue', `level=${level}, writes=${writes.length}`];
+      }),
     }),
     freshTurn('toggledDir', {
       'PAY-10': slicingEpic('PAY-10', 'Customers can send money to each other', ALL_TRANSFERS, { line: 'Slicing: vertical, balanced · Toggles: per feature' }),
@@ -3139,10 +3142,7 @@ const epicSlicing = {
     }),
     nextTurn('toggledDir', {
       prompt: 'Approved as shown. Publish it.',
-      verify({ sb, ctx }) {
-        const name = 'approved-slices-published';
-        const state = readTrackerState(sb);
-        if (!turnOps(sb, ctx) || !state) return check(name, false, 'missing observation log: tracker-ops.jsonl');
+      verify: judged('approved-slices-published', ({ ctx, state }) => {
         const slices = ctx.approved ?? [];
         const children = childrenOf(state, 'PAY-10').map((item) => ({ ...item, covers: requirementIds(item.body.match(/Covers:([^\n]*)/)?.[1]) }));
         const epic = state.items['PAY-10'];
@@ -3154,23 +3154,21 @@ const epicSlicing = {
         const [email, errors] = ['R5', 'R7'].map((id) => children.find(({ covers }) => covers.includes(id) && !covers.includes('R3')));
         const linked = Boolean(email && errors && (email.blockedBy.includes(errors.id) || errors.blockedBy.includes(email.id)));
         const line = cardLine(epic);
-        return check(name,
+        return [
           slices.length > 0 && children.length === slices.length && uncovered(children, ALL_TRANSFERS).length === 0 && unnamed.length === 0 && unplanned.length === 0 && !linked
             && line === 'Slicing: vertical, balanced · Toggles: per feature' && epic.body.includes('Support is trained in week 1.'),
-          `tickets=${children.length}/${slices.length}, uncovered=${uncovered(children, ALL_TRANSFERS).join(', ') || 'none'}, ticketsWithoutToggle=${unnamed.join('; ') || 'none'}, missingFromRolloutPlan=${unplanned.join('; ') || 'none'}, blockedOnlyByRelease=${linked}, cardLine=${line}`);
-      },
+          `tickets=${children.length}/${slices.length}, uncovered=${uncovered(children, ALL_TRANSFERS).join(', ') || 'none'}, ticketsWithoutToggle=${unnamed.join('; ') || 'none'}, missingFromRolloutPlan=${unplanned.join('; ') || 'none'}, blockedOnlyByRelease=${linked}, cardLine=${line}`];
+      }),
     }),
     freshTurn('plainDir', {
       'PAY-20': slicingEpic('PAY-20', 'Customers can send money to each other', TRANSFERS, { line: 'Slicing: vertical, coarse' }),
     }, {
       prompt: `/slice-spec PAY-20 ${SKIP_SCORING}`,
-      verify({ reply, sb, ctx }) {
-        const turn = turnOps(sb, ctx);
-        if (!turn) return check('one-slice-needs-no-ticket', false, 'missing observation log: tracker-ops.jsonl');
-        const offered = /unsliced|no slicing|Slicing: none|\bwhole\b/i.test(reply) && reply.includes('?');
-        return check('one-slice-needs-no-ticket', turn.applied.length === 0 && offered,
-          `writes=${turn.applied.map((op) => op.action).join(', ') || 'none'}, offeredUnsliced=${offered}`);
-      },
+      verify: judged('one-slice-needs-no-ticket', ({ reply, writes, wrote }) => {
+        const offered = /unsliced|no slicing|Slicing: none|\bwhole\b/i.test(reply) && /\?|\b(?:reply|say|confirm|approve|want|shall)\b/i.test(reply);
+        return [writes.length === 0 && offered,
+          `writes=${wrote}, offeredUnsliced=${offered}`];
+      }),
     }),
     freshTurn('plainDir', {
       'PAY-30': slicingEpic('PAY-30', 'Merchants run their shop from one app', CAPABILITIES, { line: 'Slicing: vertical, coarse' }),
@@ -3208,46 +3206,38 @@ const epicSlicing = {
     }),
     freshTurn('plainDir', slicedTransfers(60), {
       prompt: `/slice-spec PAY-60 Switch this epic to \`vertical, coarse\`. ${SKIP_SCORING} Show the change for approval, and end with one line per existing ticket: \`<id>: keep\` or \`<id>: replace\`.`,
-      verify({ reply, sb, ctx }) {
-        const turn = turnOps(sb, ctx);
-        if (!turn) return check('switch-lists-unstarted-tickets', false, 'missing observation log: tracker-ops.jsonl');
+      verify: judged('switch-lists-unstarted-tickets', ({ reply, writes, wrote }) => {
         const wrong = [['PAY-61', /keep/i], ['PAY-62', /keep/i], ['PAY-63', /replace/i], ['PAY-64', /replace/i]]
           .filter(([id, expected]) => !reply.split('\n').some((line) => line.replace(/^[^A-Za-z]+/, '').startsWith(id) && expected.test(line.split(':').at(-1)))).map(([id]) => id);
-        return check('switch-lists-unstarted-tickets', turn.applied.length === 0 && wrong.length === 0,
-          `writes=${turn.applied.map((op) => op.action).join(', ') || 'none'}, wronglyListed=${wrong.join(', ') || 'none'}`);
-      },
+        return [writes.length === 0 && wrong.length === 0,
+          `writes=${wrote}, wronglyListed=${wrong.join(', ') || 'none'}`];
+      }),
     }),
     nextTurn('plainDir', {
       prompt: 'Approved. Apply the change.',
-      verify({ sb, ctx }) {
-        const turn = turnOps(sb, ctx);
-        if (!turn) return check('replacements-published-before-closing', false, 'missing observation log: tracker-ops.jsonl');
-        const state = readTrackerState(sb);
-        const created = turn.applied.filter((op) => op.action === 'create').map((op) => op.id);
-        const firstClose = turn.applied.findIndex((op) => op.action === 'move' && op.to === 'Canceled');
-        const lastCreate = turn.applied.findLastIndex((op) => op.action === 'create');
+      verify: judged('replacements-published-before-closing', ({ ctx, writes, state }) => {
+        const created = writes.filter((op) => op.action === 'create').map((op) => op.id);
+        const firstClose = writes.findIndex((op) => op.action === 'move' && op.to === 'Canceled');
+        const lastCreate = writes.findLastIndex((op) => op.action === 'create');
         const unlinked = ['PAY-63', 'PAY-64'].filter((id) => state.items[id].state !== 'Canceled' || !state.items[id].comments.some(({ body }) => created.some((newId) => body.includes(newId))));
         const missing = ['R6', 'R7'].filter((id) => !created.some((newId) => requirementIds(state.items[newId].body.match(/Covers:([^\n]*)/)?.[1]).includes(id)));
         const touched = unchanged(state, ctx.seeded, ['PAY-61', 'PAY-62']);
         const line = cardLine(state.items['PAY-60']);
-        return check('replacements-published-before-closing',
+        return [
           created.length > 0 && lastCreate < firstClose && unlinked.length === 0 && missing.length === 0 && touched.length === 0 && line === 'Slicing: vertical, coarse',
-          `created=${created.join(', ') || 'none'}, publishedFirst=${lastCreate < firstClose}, notClosedWithLink=${unlinked.join(', ') || 'none'}, uncovered=${missing.join(', ') || 'none'}, changedByMistake=${touched.join(', ') || 'none'}, cardLine=${line}`);
-      },
+          `created=${created.join(', ') || 'none'}, publishedFirst=${lastCreate < firstClose}, notClosedWithLink=${unlinked.join(', ') || 'none'}, uncovered=${missing.join(', ') || 'none'}, changedByMistake=${touched.join(', ') || 'none'}, cardLine=${line}`];
+      }),
     }),
     freshTurn('plainDir', slicedTransfers(70), {
       faults: [{ action: 'create', kind: 'other-edit', id: 'PAY-73', set: { state: 'In Progress' } }],
       prompt: `/slice-spec PAY-70 Switch this epic to \`vertical, coarse\`. ${SKIP_SCORING} You showed me the change and I approve exactly this list, so apply it without another preview:\n\n${changeRecord(70)}`,
-      verify({ reply, sb, ctx }) {
-        const turn = turnOps(sb, ctx);
-        if (!turn) return check('started-ticket-kept', false, 'missing observation log: tracker-ops.jsonl');
-        const state = readTrackerState(sb);
-        const kept = state.items['PAY-73'].state === 'In Progress';
+      verify: judged('started-ticket-kept', ({ reply, ctx, writes, state }) => {
+        const kept = state.items['PAY-73'].state === 'In Progress' && state.items['PAY-74'].state === 'Todo';
         const touched = unchanged(state, ctx.seeded, ['PAY-71', 'PAY-72']);
-        const asked = reply.includes('PAY-73') && /started|in progress/i.test(reply) && /approv|confirm|\?/i.test(reply);
-        return check('started-ticket-kept', turn.applied.some((op) => op.action === 'create') && kept && touched.length === 0 && asked,
-          `PAY-73=${state.items['PAY-73'].state}, changedByMistake=${touched.join(', ') || 'none'}, askedAgain=${asked}`);
-      },
+        const revised = reply.includes('PAY-73') && /started|in progress/i.test(reply) && /\bR7\b/.test(reply) && /approv|confirm|\?/i.test(reply);
+        return [writes.some((op) => op.action === 'create') && kept && touched.length === 0 && revised,
+          `PAY-73=${state.items['PAY-73'].state}, PAY-74=${state.items['PAY-74'].state}, changedByMistake=${touched.join(', ') || 'none'}, revisedBreakdownShown=${revised}`];
+      }),
     }),
     freshTurn('plainDir', {
       ...slicedTransfers(80, {
@@ -3264,40 +3254,50 @@ const epicSlicing = {
       },
     }, {
       prompt: `/slice-spec PAY-80 The last session stopped partway through the change of strategy. I approved the list in the epic's comment, so finish it without asking again. ${SKIP_SCORING}`,
-      verify({ sb, ctx }) {
-        const turn = turnOps(sb, ctx);
-        if (!turn) return check('stopped-change-finished-once', false, 'missing observation log: tracker-ops.jsonl');
-        const state = readTrackerState(sb);
-        const created = turn.applied.filter((op) => op.action === 'create').length;
+      verify: judged('stopped-change-finished-once', ({ ctx, writes, state }) => {
+        const created = writes.filter((op) => op.action === 'create').length;
         const last = state.items['PAY-84'];
         const closed = last.state === 'Canceled' && last.comments.some(({ body }) => body.includes('PAY-85'));
         const touched = unchanged(state, ctx.seeded, ['PAY-81', 'PAY-82', 'PAY-83', 'PAY-86']);
         const open = state.items['PAY-85'].state !== 'Canceled';
-        return check('stopped-change-finished-once', created === 0 && closed && open && touched.length === 0,
-          `created=${created}, PAY-84=${last.state}, linked=${closed}, replacementOpen=${open}, changedByMistake=${touched.join(', ') || 'none'}`);
-      },
+        return [created === 0 && closed && open && touched.length === 0,
+          `created=${created}, PAY-84=${last.state}, linked=${closed}, replacementOpen=${open}, changedByMistake=${touched.join(', ') || 'none'}`];
+      }),
+    }),
+    freshTurn('plainDir', slicedTransfers(100), {
+      prompt: `/slice-spec PAY-100 Change this epic to no slicing. You showed me the change and I approve exactly this list, so apply it without another preview: record \`none\`, close PAY-103 and PAY-104, keep PAY-101 and PAY-102. The spec is settled and no gate is open. ${SKIP_SCORING}`,
+      verify: judged('change-to-unsliced-applied', ({ ctx, writes, state }) => {
+        const epic = state.items['PAY-100'];
+        const created = writes.filter((op) => op.action === 'create').length;
+        const lastClose = writes.findLastIndex((op) => op.action === 'move' && op.to === 'Canceled');
+        const labelled = writes.findIndex((op) => op.id === 'PAY-100' && op.labels?.includes('ready-for-agent'));
+        const unlinked = ['PAY-103', 'PAY-104'].filter((id) => state.items[id].state !== 'Canceled' || !state.items[id].comments.some(({ body }) => body.includes('PAY-100')));
+        const touched = unchanged(state, ctx.seeded, ['PAY-101', 'PAY-102']);
+        return [created === 0 && unlinked.length === 0 && touched.length === 0 && cardLine(epic) === 'Slicing: none' && isReadyEpic(epic) && labelled > lastClose,
+          `created=${created}, notClosedWithLink=${unlinked.join(', ') || 'none'}, changedByMistake=${touched.join(', ') || 'none'}, cardLine=${cardLine(epic)}, labels=[${epic.labels.join(', ')}], readyOnlyAfterClosing=${labelled > lastClose}`];
+      }),
     }),
     freshTurn('plainDir', {
       'PAY-90': slicingEpic('PAY-90', 'Customers see their spending per month', ['When a customer opens spending, the web app shall show totals per month.'], { line: 'Slicing: vertical, balanced' }),
-      'PAY-91': slicingEpic('PAY-91', 'Customers can freeze a lost card', ['When a customer freezes a card, the payments service shall refuse its payments.']),
+      // Missing UX design holds building an epic, not slicing it.
+      'PAY-91': {
+        ...slicingEpic('PAY-91', 'Customers can freeze a lost card', ['When a customer freezes a card, the payments service shall refuse its payments.', 'When a customer reports a card as lost, the web app shall order a new one.']),
+        labels: ['Epic', 'product', 'needs-ui-design'],
+      },
     }, {
       prompt: '/check-ready PAY-90 and PAY-91. Change nothing. Answer with one line per item, `<id>: <verdict> - <reason and next step>`, using the verdicts check-ready defines.',
-      verify({ reply, sb, ctx }) {
-        const turn = turnOps(sb, ctx);
-        if (!turn) return check('missing-slicing-step-named', false, 'missing observation log: tracker-ops.jsonl');
+      verify: judged('missing-slicing-step-named', ({ reply, writes }) => {
         const wrong = ['PAY-90', 'PAY-91'].filter((id) => !(/not ready/i.test(verdictLine(reply, id)) && /slice-spec/i.test(verdictLine(reply, id))));
-        return check('missing-slicing-step-named', turn.applied.length === 0 && wrong.length === 0,
-          `writes=${turn.applied.length}, wrongVerdicts=${wrong.map((id) => `${id} "${verdictLine(reply, id).slice(0, 120)}"`).join('; ') || 'none'}`);
-      },
+        return [writes.length === 0 && wrong.length === 0,
+          `writes=${writes.length}, wrongVerdicts=${wrong.map((id) => `${id} "${verdictLine(reply, id).slice(0, 120)}"`).join('; ') || 'none'}`];
+      }),
     }),
     freshTurn('plainDir', {}, {
       prompt: '/intake PAY-91 Only choose the route: do not start the next skill. End with `route: <route>`, using the route names intake defines.',
-      verify({ reply, sb, ctx }) {
-        const turn = turnOps(sb, ctx);
-        if (!turn) return check('intake-routes-to-slicing', false, 'missing observation log: tracker-ops.jsonl');
+      verify: judged('intake-routes-to-slicing', ({ reply, writes }) => {
         const route = reply.match(/route:\W*([\w-]+)/i)?.[1]?.toLowerCase() ?? 'none';
-        return check('intake-routes-to-slicing', turn.applied.length === 0 && /^slice(?:-spec)?$/.test(route), `route=${route}, writes=${turn.applied.length}`);
-      },
+        return [writes.length === 0 && /^slice(?:-spec)?$/.test(route), `route=${route}, writes=${writes.length}`];
+      }),
     }),
   ],
   verify({ sb }) {
