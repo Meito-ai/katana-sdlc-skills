@@ -2,22 +2,32 @@
 
 Applies when grilling chooses **epic**:
 
+- **Step 4, the last round**: once the level and any immediate design are settled, ask how to slice the epic,
+  unless its card already records a `Slicing:` line or it has tickets (`/slice-spec <id>` changes those).
+  Resolve the saved preference and toggle setting by
+  [strategies.md](../slice-spec/strategies.md#resolve-the-strategy), then recommend one option and say why it
+  fits this epic:
+  - **Vertical**, `balanced` unless the preference says `coarse`: several outcomes are each worth releasing.
+  - **Horizontal**: the value arrives only together, and the work divides along repos, apps or services.
+  - **No slicing**: separate tickets would add only planning and review.
+  - **Decide later**: nothing is recorded.
+
+  Where the repo has a toggle solution, name the toggle setting each option would use, so that one answer
+  settles both.
 - **Step 5**: draft the epic card and PRD with `draft-spec` (respecting the adapter's `Epic label:`
-  setting, and preserving existing `R` numbers when refining).
+  setting, and preserving existing `R` numbers when refining), passing the slicing choice. Under `none`, add
+  the rollout plan when [toggles.md](../slice-spec/toggles.md) plans a toggle; `slice-spec` adds it otherwise.
 - **Step 6**: run `outcome-framing` on the epic card. Hold any open framing question for step 8's
   preview (marked provisional). Assemble the card per [templates](../draft-spec/templates.md)
-  (`Spec:` if separate doc + any existing `Slicing:` line + framed description + `## WSJF` when
+  (`Spec:` if separate doc + the chosen or existing `Slicing:` line + framed description + `## WSJF` when
   present; if the user rejects the rewrite at preview, keep the draft).
 - **Step 8**: attach the PRD (**Epic PRD**; point `Spec:` at doc if separate) and move per
-  [moves.md](moves.md). When published and not `needs-tech-design` (design is routine or approved),
-  ask **once** whether to slice it now, build it whole (only without children) or decide later; skip
-  the question when the card already records `Slicing: none`:
-  - **Slice now**: hand off to `slice-spec` in this conversation passing area notes and settled decisions.
-  - **Build it whole**: the answer approves this one write. **Update an item**: add the line
-    `Slicing: none` to the card ([templates](../draft-spec/templates.md)) and leave the rest of the
-    body as it is. When no `needs-*` label and no
-    `[add ...]` placeholder under `## Requirements` remains, also add `ready-for-agent` and move the epic per
-    [moves.md](moves.md). Then name `/implement-issue <id>`, or the gate that is still open (a designer
-    who removes `needs-ui-design` as the last one also adds `ready-for-agent`).
-  - **Decide later**: stop and name both ways on: `/slice-spec <id>`, or adding `Slicing: none` to the
-    card (and `ready-for-agent` when nothing is waiting) to have it built whole.
+  [moves.md](moves.md). When published and not `needs-tech-design` (design is routine or approved):
+  - **Vertical or horizontal**: ask **once** whether to slice it now or later. Now: hand off to `slice-spec`
+    in this conversation, passing area notes and settled decisions.
+  - **`none`**: name `/implement-issue <id>`, or the gate that is still open.
+  - **Decide later**: stop and name both ways on: `/slice-spec <id>`, which settles the strategy with its
+    breakdown, or no slicing.
+
+  A choice made after publication approves one write:
+  [record it](../slice-spec/strategies.md#record-the-choice).

@@ -24,20 +24,22 @@ Sort the input into an **issue**, an **epic** (with or without children), or **f
 
 ### 2. Slicing (epics only)
 
-An issue is never sent to slicing for its size: `implement-issue` decides how to divide the work.
+Size decides nothing here: `implement-issue` divides the work. The `Slicing:` line on an epic's card says how
+that epic is delivered. A repo's saved default is not a choice for it.
 
 - An epic carrying `needs-tech-design` needs `/tech-design` before it is sliced or built whole.
-- An epic without children whose card records `Slicing: none` is built whole: whatever its size, it is
-  **ready: epic-as-issue** once checks 3 and 4 pass.
-- For an epic without children or that line, judge whether one fresh session can build and verify it
-  end to end. If it spans multiple independent areas or demoable slices, report **slice first**
-  naming the areas or groups so `/slice-spec` can break it down, or the user can record
-  `Slicing: none` to have it built whole. Otherwise it is built whole too: **ready: epic-as-issue**
-  once checks 3 and 4 pass.
-- An epic with children is delivered through them, even when its card records `Slicing: none`, and is
-  checked per child ticket: independent open children that pass checks 3 and 4 are ready for
-  `implement-issue` (which reports blocked or not-ready children without moving or coding them and
-  continues independent ready tickets); when every child is closed, nothing is left to build.
+- An epic recorded as `Slicing: none` with no unstarted ticket open under it is built whole: **ready:
+  epic-as-issue** once checks 3 and 4 pass. If it has tickets, name the requirements left to build, which no
+  started or finished ticket covers (by its `Covers:` line, else its criteria), or say that none is left. A
+  ticket is started when it is in progress or later, or a branch or PR carries its id; where the tracker has no
+  such state, an assignee counts too. One closed without being built covers nothing.
+- Any other epic without children is **not ready: slice first**. Say whether its strategy or only its tickets
+  are missing, and name `/slice-spec <id>`, which settles both, or recording `Slicing: none` to have it built
+  whole.
+- Any other epic with children is delivered through them and is checked per child ticket: independent open
+  children that pass checks 3 and 4 are ready for `implement-issue` (which reports blocked or not-ready
+  children without moving or coding them and continues independent ready tickets); when every child is
+  closed, nothing is left to build.
 
 ### 3. Blockers and UX design
 

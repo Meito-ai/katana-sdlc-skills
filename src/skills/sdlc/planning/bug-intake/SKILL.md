@@ -1,6 +1,6 @@
 ---
 name: bug-intake
-description: "Turn a bug report into an agent-sized issue: find duplicates, reproduce it, rate its severity, publish EARS criteria with their test seam. Asks for missing facts in one inquiry, or posts it as needs-info."
+description: "Turn a bug report into one issue: find duplicates, reproduce it, rate its severity, publish EARS criteria with their test seam. Asks for missing facts in one inquiry, or posts it as needs-info."
 disable-model-invocation: true
 metadata:
   adapted-from: "https://github.com/mattpocock/skills/tree/f3fc5632/skills/engineering/triage; https://github.com/mattpocock/skills/tree/v1.3.2/skills/productivity/grilling"
@@ -9,7 +9,7 @@ metadata:
 
 # Bug intake
 
-Turn a **bug report** (broken behaviour) into an agent-sized issue in `draft-spec`'s
+Turn a **bug report** (broken behaviour) into an issue in `draft-spec`'s
 [issue template](../draft-spec/issue-template.md) with [EARS](../draft-spec/ears.md) criteria. Intake
 stops at **reproduction** (root cause analysis and fixing belong to `implement-issue`). Feature
 requests belong to `build-up-spec`.

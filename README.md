@@ -116,15 +116,15 @@ direct request) to build, test, review, and open a PR.
 `intake` gathers code context with `survey-area`, checks readiness with `check-ready`, and chooses
 the next skill.
 
-![Intake sends a new feature to build-up-spec, a reported failure to bug-intake, or an epic that needs smaller issues to slice-spec. A PO or Engineer approves the feature spec or proposed slices. An epic recorded as built whole goes to implement-issue.](./docs/diagrams/intake.svg)
+![Intake sends a new feature to build-up-spec, a reported failure to bug-intake, or an epic that needs tickets to slice-spec. A PO or Engineer approves the feature spec or proposed slices. An epic recorded as built whole goes to implement-issue.](./docs/diagrams/intake.svg)
 
 - **Feature → `build-up-spec`.** Clarifies scope, drafts testable EARS criteria, settles or defers
   significant technical design, optionally scores priority when `wsjf` is installed, and publishes
   only after approval.
 - **Bug → `bug-intake`.** Reproduces the failure before drafting a fix ticket, or collects missing
   facts in one inquiry (or publishes an unconfirmed ticket only on an explicit named human go-ahead).
-- **Large epic → `slice-spec`.** Breaks an agreed epic into ordered, dependency-linked one-session
-  issues and updates its execution plan diagram.
+- **Epic to slice → `slice-spec`.** Breaks an agreed epic into the fewest issues worth releasing, or one
+  per repo, app or service, and updates its execution plan diagram.
 - **Ready issue, epic built whole or small change → `implement-issue`.** Reports readiness, whatever
   the ticket's size, and waits for you to ask to start implementation.
 - **Question or duplicate.** Answers with code citations, or, once you agree, links and closes a duplicate tracker
@@ -153,18 +153,23 @@ behavior publishes a ready ticket. When an environment is unreachable or reprodu
 offers retry later or a single numbered inquiry — and only marks a ticket `ready-for-agent` as
 unconfirmed when a named human gives an explicit go-ahead and expected behavior is settled.
 
-### Large epic · Slice it or build it whole
+### Epic · Slice it or build it whole
 
-After publishing an epic, `build-up-spec` asks whether to slice it now, build it whole or decide later.
+An idea with one valuable outcome becomes one ticket, whatever its size. With more than one, it becomes an epic,
+and `build-up-spec` ends the interview by recommending how to deliver it. You choose, or decide later:
 
-**Build it whole** when splitting would add only planning and review. The choice is recorded on the epic
-as `Slicing: none`, and the epic gets `ready-for-agent` once nothing is waiting. `/implement-issue <id>`
-then delivers every requirement as one PR per changed repo, without child tickets.
+| Choice | What you get |
+| --- | --- |
+| `vertical, balanced` (default) | The fewest slices that would each be worth releasing alone |
+| `vertical, coarse` | One slice per business capability |
+| `horizontal` | One ticket per repo, or per app, service or infrastructure area in a monorepo |
+| `none` | No tickets: `/implement-issue <id>` builds the whole epic as one PR per changed repo |
 
-**Slice it** with `/slice-spec <id>` once its technical design is settled. Choose granularity (`fine`,
-`balanced`, or `coarse`) and an optional cap on new tickets. After approval, `slice-spec` creates
-or reconciles child tickets in dependency and approved (or WSJF, when installed) order and refreshes
-one `## Execution plan` Mermaid diagram in the epic body.
+The choice is saved on the epic as `Slicing: …`. `/slice-spec <id>` then shows the breakdown, which slice covers
+each requirement, and any feature toggles. After approval it creates the tickets in dependency and approved
+(or WSJF, when installed) order and refreshes the epic's `## Execution plan` Mermaid diagram. Run it again to
+[change the strategy](./docs/setup.md#slice-an-epic-or-build-it-whole), and
+[save your defaults](./docs/setup.md#slicing-and-feature-toggles) during setup.
 
 ### Settle a significant technical design
 
@@ -229,7 +234,7 @@ Katana publishes **23 skills** organized by purpose. Each link opens the shipped
 
 ### Set up and workspace
 
-- **[`setup-katana-skills`](./src/skills/setup-katana-skills)** <!-- stamp: 02bfbff07621 --> Installs selected Katana skills and upstream dependencies, migrates moved or retired paths without deleting consumer docs, and configures the `AGENTS.md` block, tracker, and language settings. Adapted from `mattpocock/skills` (MIT).
+- **[`setup-katana-skills`](./src/skills/setup-katana-skills)** <!-- stamp: 02bfbff07621 --> Installs selected Katana skills and upstream dependencies, migrates moved or retired paths without deleting consumer docs, and configures the `AGENTS.md` block, tracker, slicing, and language settings. Adapted from `mattpocock/skills` (MIT).
 - **[`setup-factory-repo`](./src/skills/setup-factory-repo)** <!-- stamp: c2f61493ae1a --> Creates or refreshes a team factory repo holding shared instructions, skills, and pointers to sibling code repos. Adapted from `mattpocock/skills` (MIT).
 - **[`clone-code-repos`](./src/skills/clone-code-repos)** <!-- stamp: d71464e947ec --> Reads a factory repo's pointers and clones missing sibling code repos beside it. Adapted from `mattpocock/skills` (MIT).
 - **[`resolve-workspace`](./src/skills/sdlc/workspace/resolve-workspace)** <!-- stamp: 471b4d8ecd75 --> Maps the repos a work item spans from a factory repo or single repo: roles, checkouts, availability, standards, ADRs, and commands.
@@ -240,14 +245,14 @@ Katana publishes **23 skills** organized by purpose. Each link opens the shipped
 ### Planning
 
 - **[`intake`](./src/skills/sdlc/planning/intake)** <!-- stamp: d3745f6cc050 --> Surveys the codebase, checks readiness, answers questions or links duplicates, routes planning work to `build-up-spec`, `bug-intake`, or `slice-spec`, and reports when work is ready for `implement-issue`. Uses `survey-area`, `check-ready`, `issue-tracker`, and `resolve-workspace` in a factory repo. Adapted from `warpdotdev/warp-factory-examples` (MIT) and `mattpocock/skills` (MIT).
-- **[`bug-intake`](./src/skills/sdlc/planning/bug-intake)** <!-- stamp: f984c3183bb8 --> Reproduces a reported bug, collects missing evidence in one inquiry when needed, and publishes a bug ticket after confirmation or explicit human go-ahead. Uses `survey-area`, `draft-spec`, `check-ready`, `issue-tracker`, `resolve-workspace` in a factory repo, and optionally `wsjf` or `build-up-spec`. Adapted from `mattpocock/skills` (MIT).
-- **[`build-up-spec`](./src/skills/sdlc/planning/build-up-spec)** <!-- stamp: 373791514291 --> Turns a rough idea into an approved, testable issue or epic PRD without publishing before product approval. Uses `survey-area`, `draft-spec`, `tech-design`, `outcome-framing`, `slice-spec`, `issue-tracker`, `resolve-workspace` in a factory repo, and optionally `wsjf` or `bug-intake`. Installs `grilling` from `mattpocock/skills` at `^1.3.2`. Adapted from `mattpocock/skills` (MIT).
-- **[`draft-spec`](./src/skills/sdlc/planning/draft-spec)** <!-- stamp: aa9f3ee39c1e --> Writes grounded EARS issues and epic PRDs from settled decisions, preserving repository scope and proposing labels.
+- **[`bug-intake`](./src/skills/sdlc/planning/bug-intake)** <!-- stamp: 92b559c08cd9 --> Reproduces a reported bug, collects missing evidence in one inquiry when needed, and publishes a bug ticket after confirmation or explicit human go-ahead. Uses `survey-area`, `draft-spec`, `check-ready`, `issue-tracker`, `resolve-workspace` in a factory repo, and optionally `wsjf` or `build-up-spec`. Adapted from `mattpocock/skills` (MIT).
+- **[`build-up-spec`](./src/skills/sdlc/planning/build-up-spec)** <!-- stamp: acc90bb3683b --> Turns a rough idea into an approved, testable issue or epic PRD without publishing before product approval, and recommends how to slice an epic. Uses `survey-area`, `draft-spec`, `tech-design`, `outcome-framing`, `slice-spec`, `issue-tracker`, `resolve-workspace` in a factory repo, and optionally `wsjf` or `bug-intake`. Installs `grilling` from `mattpocock/skills` at `^1.3.2`. Adapted from `mattpocock/skills` (MIT).
+- **[`draft-spec`](./src/skills/sdlc/planning/draft-spec)** <!-- stamp: 1e1d433a27c2 --> Writes grounded EARS issues and epic PRDs from settled decisions, preserving repository scope and proposing labels.
 - **[`outcome-framing`](./src/skills/sdlc/planning/outcome-framing)** <!-- stamp: 750f55cb680d --> Reframes an epic around a named beneficiary and measurable outcome.
 - **[`wsjf`](./src/skills/sdlc/planning/wsjf)** <!-- stamp: cdce3403f972 --> Scores and ranks comparable issues or epics by cost of delay divided by size, with optional ad hoc calibration examples for the current run.
-- **[`slice-spec`](./src/skills/sdlc/planning/slice-spec)** <!-- stamp: 003325b7a527 --> Breaks an agreed epic into ordered, dependency-linked one-session child issues, reconciles reruns, and refreshes its Mermaid execution plan. Uses `survey-area`, `draft-spec`, `issue-tracker`, `resolve-workspace` in a factory repo, and optionally `wsjf` or `tech-design`. Adapted from `mattpocock/skills` (MIT).
+- **[`slice-spec`](./src/skills/sdlc/planning/slice-spec)** <!-- stamp: f5f9d93bf9c5 --> Breaks an agreed epic into the fewest issues worth releasing, or one per architectural boundary, plans feature toggles, changes the strategy of a sliced epic, reconciles reruns, and refreshes its Mermaid execution plan. Uses `survey-area`, `draft-spec`, `issue-tracker`, `resolve-workspace` in a factory repo, and optionally `wsjf` or `tech-design`. Adapted from `mattpocock/skills` (MIT).
 - **[`survey-area`](./src/skills/sdlc/planning/survey-area)** <!-- stamp: 13a53b5c5b79 --> Surveys relevant code, tests, docs, and ADRs (across linked repos when given workspace bindings) and returns reusable notes. Adapted from `mattpocock/skills` (MIT).
-- **[`check-ready`](./src/skills/sdlc/planning/check-ready)** <!-- stamp: 67fa606623e2 --> Checks whether an item is ready to build or names open blockers, missing UX design, spec gaps, or slicing needs.
+- **[`check-ready`](./src/skills/sdlc/planning/check-ready)** <!-- stamp: 67fa606623e2 --> Checks whether an item is ready to build or names open blockers, missing UX design, spec gaps, or an epic's missing slicing strategy or tickets.
 
 ### Design
 
@@ -271,7 +276,7 @@ Katana publishes **23 skills** organized by purpose. Each link opens the shipped
 
 <!-- stats:start -->
 
-**23** published skills · **7** optional end-to-end evaluation scenarios (`npm run eval`; listing runs no model).
+**23** published skills · **8** optional end-to-end evaluation scenarios (`npm run eval`; listing runs no model).
 
 <!-- stats:end -->
 
@@ -290,23 +295,18 @@ The [APM Check workflow](./.github/workflows/apm-check.yml) runs offline with AP
 
 ### Optional evaluations
 
-Five optional end-to-end scenarios live under [`eval/`](./eval/cli.js) and run only on demand
-(never in `npm test` or CI):
-
-1. `rough-idea-to-spec` — rough idea to testable spec with product approval before publication.
-2. `routine-ticket` — routine change with passing checks and a reviewable PR without a design interruption.
-3. `significant-design` — significant design waits for approval, then PR records agreed change and one ADR per new significant decision.
-4. `multi-repo-spec` — bounded headless worker returns tested commits without prompting/publishing, then resumed delivery checks integration, access restrictions, shared ADR ownership, and linked PRs. An epic built whole is then recorded, checked for readiness, resumed after an interruption and stopped when a finished requirement changed.
-5. `existing-pr-failing-ci` — repairs in-scope CI failures and late human or bot review feedback after green CI on the same PR, replies in-thread and resolves settled threads (reusing replies on retry), leaves human-decision threads open, honours opt-out/pending/moved-head guards, ignores unrelated instructions, and preserves human edits, draft/ready status, and merge control.
+The optional end-to-end scenarios live under [`eval/`](./eval/cli.js) and run only on demand
+(never in `npm test` or CI). The [scenario table](./docs/contributing/evals.md#optional-scenarios) says
+what each one tests.
 
 Each scenario installs Katana and its upstream skills into an isolated temporary workspace with
 simulated Git remotes, `gh`/`glab`, and tracker CLIs so no real external writes occur.
 
 ```bash
-# List the seven scenarios (no model calls)
+# List the scenarios (no model calls)
 npm run eval -- --list
 
-# Run all seven scenarios or a single named scenario on demand
+# Run all scenarios or a single named scenario on demand
 npm run eval -- --runner claude
 npm run eval -- routine-ticket --runner claude
 npm run eval -- existing-pr-failing-ci --runner codex

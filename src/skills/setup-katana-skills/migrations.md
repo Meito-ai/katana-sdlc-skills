@@ -86,8 +86,6 @@ No skill is published at these paths in the new release:
   rewriting the block.
 - In `.claude/settings.json`, remove any hook invoking a retired Katana skill script while keeping
   every user-authored hook and keeping the `visual-pr` refresh hook when `visual-pr` is selected.
-- **Preserve consumer-authored files**: never delete consumer-authored verification maps, ADRs,
-  tests, runbooks, or instructions outside the managed block.
 
 ## Local skills
 

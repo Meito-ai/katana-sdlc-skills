@@ -1,6 +1,6 @@
 ---
 name: build-up-spec
-description: "Shape an idea, a backlog item or nothing into an epic with a PRD or an agent-sized issue: survey, grill, draft EARS requirements, frame the outcome, optionally score WSJF, publish. Design can be deferred."
+description: "Shape an idea, a backlog item or nothing into an epic with a PRD or a single issue: survey, grill, draft EARS requirements, frame the outcome, optionally score WSJF, publish. Design can be deferred."
 disable-model-invocation: true
 metadata:
   requires: "https://github.com/mattpocock/skills/tree/v1.3.2/skills/productivity/grilling"
@@ -11,14 +11,14 @@ metadata:
 # Build up spec
 
 One session publishes one item — either an **epic** (card + PRD per
-[templates](../draft-spec/templates.md), ready to slice or build whole) or an agent-sized **issue**
+[templates](../draft-spec/templates.md), ready to slice or build whole) or an **issue**
 ([issue-template](../draft-spec/issue-template.md)) — for one **feature** (product, tech, or
 compliance); any additional item requires its own explicit grilling approval per
 [branches.md](branches.md). Bugs belong to `/bug-intake <report>`. Ground every statement in a
 source; mark gaps as placeholders.
 
 Ask the user only in grilling (step 4), at the preview before publication (step 8), and once after
-publishing a ready epic: slice it now, build it whole, or decide later.
+publishing a ready epic that is to be sliced: now or later.
 
 ## Requirements
 
@@ -64,11 +64,13 @@ Run `grilling` starting with step 3's restatement plus queued questions, formatt
 Settle scope, requirements, expected behaviour, and the recovery walk in [branches.md](branches.md)
 first. Then use `tech-design` per [deferred.md](deferred.md) to check whether any open technical
 decision is significant before asking about design timing or technical choices. Cover the remaining
-[branches](branches.md), settling **level** last (an issue failing the value test in
-[issue-template.md](../draft-spec/issue-template.md) is a **task** and needs a parent epic). If the
-user decides not to do the work, follow [wontfix.md](wontfix.md).
-Done when grilling's frontier is empty, the user has confirmed the level, and any immediate
-significant design has explicit approval per [deferred.md](deferred.md).
+[branches](branches.md), then settle the **level** (an issue failing the value test in
+[issue-template.md](../draft-spec/issue-template.md) is a **task** and needs a parent epic) and, for an
+epic, its **slicing** in a last round of its own ([epic.md](epic.md)). If the user decides not to do the
+work, follow [wontfix.md](wontfix.md).
+Done when grilling's frontier is empty, the user has confirmed the level, any immediate significant design
+has explicit approval per [deferred.md](deferred.md), and for an epic the user has chosen how to slice it or
+to decide later.
 
 ## 5. Draft item
 
@@ -106,5 +108,5 @@ updates.
    cold-start anchor blocks via `wsjf` `upsert` + **Update an item**. If the tracker is unreachable, return
    pasteable text.
 4. **Hand off**: report the link or unsaved text. For a deferred item, suggest `/tech-design <id>`
-   (or settling during `/implement-issue <id>` for an issue) and stop. For a ready epic, ask once
-   whether to slice it now, build it whole or decide later per [epic.md](epic.md).
+   (or settling during `/implement-issue <id>` for an issue) and stop. Hand a ready epic on per
+   [epic.md](epic.md).

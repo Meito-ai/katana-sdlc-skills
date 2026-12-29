@@ -10,7 +10,7 @@ Read this in step 1. Every skill comes from `Meito-ai/katana-sdlc-skills` at `sr
 | `draft-spec` | `sdlc/planning/draft-spec` | none: writes grounded EARS specs and label plans | always |
 | `outcome-framing` | `sdlc/planning/outcome-framing` | none: invoked on demand or by `build-up-spec` | always |
 | `wsjf` | `sdlc/planning/wsjf` | optional default `WSJF scope:` comparison group | always |
-| `slice-spec` | `sdlc/planning/slice-spec` | knowledge base line | always |
+| `slice-spec` | `sdlc/planning/slice-spec` | knowledge base line and `### Slicing` preferences | always |
 | `survey-area` | `sdlc/planning/survey-area` | none: reads code, tests, knowledge base, and ADRs | always |
 | `check-ready` | `sdlc/planning/check-ready` | none: checks readiness, blockers, and UX/spec gates | always |
 | `tech-design` | `sdlc/design/tech-design` | knowledge base line; declares `codebase-design` from `mattpocock/skills` | always |

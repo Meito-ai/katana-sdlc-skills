@@ -1,15 +1,15 @@
 ---
 name: draft-spec
-description: "Draft an epic's card and PRD, or one agent-sized issue, with EARS criteria, design sections and a label plan, every statement grounded against its source. Use when an item needs its spec written."
+description: "Draft an epic's card and PRD, or one issue, with EARS criteria, design sections and a label plan, every statement grounded against its source. Use when an item needs its spec written."
 ---
 
 # Draft spec
 
 Write one backlog item at the requested level:
 
-- **`issue`**: one agent-session slice ([issue-template.md](issue-template.md)), drafted from settled
-  decisions, a bug reproduction, or an approved slice of an epic.
-- **`epic`**: multi-session work as card + PRD ([templates.md](templates.md)); read
+- **`issue`**: one independently valuable outcome of any size, a task, or an approved slice of an epic
+  ([issue-template.md](issue-template.md)), drafted from settled decisions or a bug reproduction.
+- **`epic`**: more than one such outcome, as card + PRD ([templates.md](templates.md)); read
   [epic.md](epic.md).
 
 Write criteria and requirements in [EARS](ears.md) (including its recovery walk). Ground every
@@ -32,8 +32,8 @@ If updating an existing item, preserve existing `R` numbers and untouched sectio
     build` so the issue stands on its own without opening a parent spec.
   - For slices, append `· Covers: <Rs>` to the top link line, cite every covered `R` (`AC2 (R5)`),
     assign the next free `R` for newly uncovered behaviour (noting the PRD amendment), list excluded
-    sibling slices under `## Out of scope`, and give prefactoring slices `(guard)` criteria plus the
-    observable unblocking change.
+    sibling slices under `## Out of scope`, and give the steps of a staged codebase-wide change `(guard)`
+    criteria plus the observable unblocking change.
   - Carry `## Repository scope` per [scope.md](scope.md) whenever the inputs include one.
 
 ### 3. Record design sections
@@ -56,8 +56,8 @@ unrelated labels and type labels intact):
 
 - **Epics**: add `Epic` (unless the tracker uses native epic types), `needs-tech-design` if deferred,
   `needs-ui-design` if UX design is needed, and the type label (`product`, `tech`, `compliance`).
-  Add `ready-for-agent` only to a childless epic whose card records `Slicing: none` and that carries
-  none of the waiting labels listed for issues and no `[add ...]` placeholder under
+  Add `ready-for-agent` only to an epic whose card records `Slicing: none`, with no unstarted ticket open
+  under it, none of the waiting labels listed for issues and no `[add ...]` placeholder under
   `## Requirements`; otherwise remove it if present.
 - **Issues**: add `needs-tech-design` if deferred, `needs-ui-design` if UX design is needed,
   `needs-info` if any `[add ...]` placeholder (escaped or unescaped) appears under

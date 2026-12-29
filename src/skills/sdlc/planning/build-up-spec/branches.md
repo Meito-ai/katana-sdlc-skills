@@ -2,7 +2,7 @@
 
 Clarify the product questions even when no technical design is needed. Follow
 [deferred.md](deferred.md) before any design timing or technical question; `tech-design` owns
-significant technical design questions. Settle **Level** last.
+significant technical design questions. Settle **Level** after every other branch.
 
 - **Beneficiary & measure**: who gains; which KPI, DORA metric, fitness function, or obligation
   moves, and baseline.
@@ -18,5 +18,5 @@ significant technical design questions. Settle **Level** last.
 - **UI design**: settle whether a UI design is needed (`settled (<link>)`, `needed`, or `none`).
   `needed` adds `needs-ui-design` in step 5, blocking build (not slicing) until a designer removes
   it.
-- **Level** (last): can one fresh agent session finish and verify end to end? Multiple demoable
-  slices, multi-seam decisions, or >1 session -> **epic**.
+- **Level**: one independently valuable outcome is an **issue**, whatever its size; more than one is an
+  **epic**. `implement-issue` divides large work itself.

@@ -8,7 +8,7 @@ snippets pinning a decision, noted as such).
 
 ```markdown
 Spec: [<epic title>](<PRD link>). Read it before slicing or implementing.
-Slicing: none
+Slicing: <strategy> · Toggles: <per feature | per epic>
 
 ## Goal
 <Outcome/Impact statement: who gains what>
@@ -26,8 +26,9 @@ Slicing: none
 <wsjf block when scored or preserved unchanged on updates; omit on new epics when `wsjf` is absent>
 ```
 
-`Slicing: none` records the user's choice to build the epic whole, with no child tickets. Write it only
-on that choice, keep it on updates, and omit the line otherwise.
+The `Slicing:` line records the user's choice for this epic: `vertical, balanced`, `vertical, coarse`,
+`horizontal`, or `none` to build it whole without child tickets. Write it only on that choice, keep it on
+updates, and omit it otherwise. Omit `· Toggles: …` when the repo records no toggle solution.
 
 `draft-spec` omits `Spec:`, `Slicing:` and `## WSJF` for `outcome-framing`; the publisher reassembles
 `Spec:` + any `Slicing:` line + framed card (+ `## WSJF` when `wsjf` scores it, or preserving an
@@ -61,7 +62,7 @@ Home: <factory repo>
 - <seam>: <what is tested>; prior art: <similar tests>
 
 ## Further notes
-<builder notes and rollout steps; omit if empty>
+<builder notes, rollout steps, and a `### Rollout plan` when toggles are planned; omit if empty>
 
 ## Sources
 - <doc, URL, ADR, item, or decision per fact>

@@ -33,6 +33,7 @@ branch file below whenever its condition holds:
 | [factory-repo.md](factory-repo.md) | `AGENTS.md` has a `<!-- factory-repo:start -->` block |
 | [reconfigure.md](reconfigure.md) | invoked as `/setup-katana-skills tracker`, or tracker Keep is declined in step 2 |
 | [language.md](language.md) | invoked as `/setup-katana-skills language`, or when `### Language` is invalid or unavailable |
+| [slicing.md](slicing.md) | `slice-spec` is picked or installed, or invoked as `/setup-katana-skills slicing` |
 
 Explore, present, confirm, then write. Leave changes uncommitted.
 
@@ -51,10 +52,10 @@ Read the repo's actual state:
   name ([migrations.md](migrations.md)).
 - **Layout**: `git worktree list` (first line ending `(bare)` means already bare-clone).
 - **Agent instructions & hooks**: `AGENTS.md`, `CLAUDE.md` (whether it references `AGENTS.md`),
-  any existing `<!-- katana-skills:start -->` block (including any `### Language` subsection —
-  default English when absent; if malformed or unavailable, report the invalid configuration, fall
-  back to English for this session, and read [language.md](language.md)), and
-  `.claude/settings.json` (noting any obsolete Katana hooks while preserving user hooks).
+  any existing `<!-- katana-skills:start -->` block (checking `### Language`, English when absent, by
+  [language.md](language.md#validation-and-fallback), and `### Slicing` by
+  [slicing.md](slicing.md#values)), and `.claude/settings.json` (noting any obsolete Katana hooks
+  while preserving user hooks).
 - **Knowledge base**: existing `Knowledge base:` line, else where `AGENTS.md`/`CLAUDE.md` points,
   else `docs/`.
 - **Checks** (for `implement-issue`): find required lint, typecheck, build, full-suite, and
@@ -75,12 +76,12 @@ Summarise findings and settle open choices per [interview.md](interview.md):
 4. **Backlog** (`build-up-spec`, `bug-intake`, or `intake` picked; optional — can be set on first
    run).
 5. **Checks** (`implement-issue` picked and required commands are missing; optional to defer).
-6. **Language** (default English; omits `### Language`): if a valid `### Language` exists, recommend
+6. **Slicing** (`slice-spec` picked): the questions of [slicing.md](slicing.md).
+7. **Language** (default English; omits `### Language`): if a valid `### Language` exists, recommend
    **Keep** and offer **Keep**, **Change**, or **Remove**; if invalid, offer **Replace** or
    **Remove**; if absent, recommend **English** (default) or any language the executing agent
    understands. Validate non-English input before step 3 (on invalid or unavailable input, read
-   [language.md](language.md)). Changes apply to new conversations and new specs only — never
-   translate or modify existing backlog items.
+   [language.md](language.md)). Existing backlog items are never translated.
 
 ## 3. Draft
 
@@ -125,6 +126,5 @@ Never delete consumer-authored docs, verification maps, ADRs, tests, or runbooks
 - List installed entry points: `/intake`, `/build-up-spec`, `/bug-intake`, `/slice-spec`, `/wsjf`,
   `/tech-design`, `/implement-issue`, `/open-pr`, `/check-merge`, `/security-review`, `/clone-code-repos`,
   `/paas-pulumi-infra-setup` (only those installed) plus branch-file notes.
-- Note that rerunning `/setup-katana-skills` updates pins and rewrites the block,
-  `/setup-katana-skills tracker` updates tracker settings alone, and `/setup-katana-skills language`
-  updates language settings alone.
+- Note that rerunning `/setup-katana-skills` updates pins and rewrites the block, while
+  `/setup-katana-skills tracker`, `slicing` or `language` updates those settings alone.

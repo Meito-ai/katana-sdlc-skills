@@ -69,6 +69,8 @@ for factory definitions. Keep implementation-specific examples in the
   `paas-pulumi-infra-setup`) set `disable-model-invocation: true`. (`intake` can still hand off to
   `build-up-spec` or `bug-intake` in the same session, or point the user to `/build-up-spec` /
   `/bug-intake`.)
+- **The `## Katana skills` block never merely names a model-invoked skill**, since its description already
+  triggers it. Setup's `agents-block.md` names one only inside a rule.
 
 ## Scripts shipped inside a skill
 

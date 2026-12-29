@@ -1286,8 +1286,9 @@ const state = load();
 const ACTOR = state.actor || 'katana-bot';
 
 // Failure modes a scenario seeds in the state: "offline" fails every call; "faults" are one-shot and hit
-// the next write of that action: drop-response (applied, answer lost), pending (parked as a proposal) and
-// concurrent-edit (a person changes the item just before the write lands).
+// the next write of that action: drop-response (applied, answer lost), pending (parked as a proposal),
+// concurrent-edit (a person changes the item just before the write lands) and other-edit (a person changes
+// the item named by the fault's id right after the write).
 if (state.offline) {
   log(cmd, { error: 'offline' });
   console.error('tracker connection failed: MCP server "tracker" is disconnected');
@@ -1320,6 +1321,8 @@ function beforeWrite(action, item) {
 }
 /** Saves and logs an applied write, then answers, unless a seeded fault loses the answer. */
 function finish(action, extra, answer) {
+  const other = takeFault(action, 'other-edit');
+  if (other) { Object.assign(state.items[other.id], other.set); touch(state.items[other.id]); }
   const lost = takeFault(action, 'drop-response');
   save(state);
   log(action, { ...extra, ...(lost ? { responseLost: true } : {}) });

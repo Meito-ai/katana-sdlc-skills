@@ -8,7 +8,7 @@ Read this when running in a factory repo (`<!-- factory-repo:start -->` in `AGEN
 2. Create or reuse one integration branch per changed repository.
 3. When implementing a spec graph, check each child ticket against `check-ready` (respecting `label-map`) before moving it to mapped `in-progress` or coding on it. Skip and report blocked or not-ready tickets (missing info, incomplete spec, `needs-ui-design`, unresolved blockers) without moving or editing them, while continuing and parallelizing independent ready frontier tickets when practical. Give each worker a temporary worktree based on that repo's integration branch, sharing ticket, spec, and commit pointers rather than duplicating context.
 4. Integrate prerequisites onto the integration branch before starting dependent tickets, resolving conflicts carefully. Remove only agent-created temporary worktrees after their commits are safely integrated.
-5. An epic built whole has no tickets: order its requirements by dependency (a service before its client), parallelize independent ones the same way, and end with one integration branch and one PR per changed repo.
+5. An epic built whole gets no tickets: order the requirements left to build by dependency (a service before its client), parallelize independent ones the same way, and end with one integration branch and one PR per changed repo.
 
 ## Shared vs local ADRs
 
