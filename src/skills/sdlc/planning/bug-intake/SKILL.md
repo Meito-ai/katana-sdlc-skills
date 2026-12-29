@@ -49,11 +49,12 @@ Restate the report as a bug per [restate.md](restate.md) (routes feature request
 
 ## 3. Survey area
 
-Locate the knowledge base (`Knowledge base:` -> `AGENTS.md`/`CLAUDE.md` -> `docs/` -> none). In a
-factory repo, run `resolve-workspace` unless already supplied (confirming any open target role in
-the inquiry). Skip `survey-area` if already supplied by `intake`; otherwise run `survey-area` with
-the restatement and expected behaviour. **Search** open issues (`Backlog:` target or all targets,
-excluding current item) for duplicates and handle matches per [matches.md](matches.md).
+Locate the knowledge base (`Knowledge base:` -> `AGENTS.md`/`CLAUDE.md` -> `docs/` -> none). Reuse
+what `intake` or `build-up-spec` handed over per [restate.md](restate.md#findings-handed-over), and gather
+only what is missing or out of date: in a factory repo, `resolve-workspace` (confirming any open target role
+in the inquiry); `survey-area` with the restatement and expected behaviour; and a **Search** of open issues
+(`Backlog:` target or all targets, excluding current item) for duplicates. Handle matches per
+[matches.md](matches.md).
 
 ## 4. Reproduce
 
@@ -100,7 +101,9 @@ go-ahead, record it per the [Go-ahead rule](#go-ahead-rule) and go to step 5.
    `needs-ui-design`; omit and report missing labels until a person approves creating via **Labels**).
    When `wsjf` ran, embed the WSJF block and write cold-start anchor blocks only once approved
    (`wsjf` `callers.md`) via `upsert` + **Update an item**.
-3. **Write & move**: follow [publish.md](publish.md) and [moves.md](moves.md).
+3. **Duplicate check**: right before the first write, run a fresh **Search** as in step 3, whatever was
+   reused. Handle a match the user has not settled per [matches.md](matches.md) before writing anything else.
+4. **Write & move**: follow [publish.md](publish.md) and [moves.md](moves.md).
 
 Return the [report](publish.md#the-report), ending with `/bug-intake <issue id>` when published as
 `needs-info`, or `/implement-issue <id>` for a `ready-for-agent` bug.

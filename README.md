@@ -115,8 +115,14 @@ direct request) to build, test, review, and open a PR.
 
 ### How intake routes a request
 
-`intake` gathers code context with `survey-area`, checks readiness with `check-ready`, and chooses
-the next skill.
+A clear question about the code gets its answer first. Anything else goes on: `intake` gathers code context
+with `survey-area`, checks readiness with `check-ready`, and chooses the next skill.
+
+| You ask | What happens |
+| --- | --- |
+| “Where is the CSV parser?” or “What does the export do with an empty order?” | Answered from the repository with file and line references. It needs no tracker setup and calls no tracker. |
+| “Is anyone working on the PDF receipt?” | Answered from the tracker. |
+| “Why does the export drop orders?” | Treated as a bug report, because something is broken. |
 
 ![Intake sends a new feature to build-up-spec, a reported failure to bug-intake, or an epic that needs tickets to slice-spec. A PO or Engineer approves the feature spec or proposed slices. An epic recorded as built whole goes to implement-issue.](./docs/diagrams/intake.svg)
 
@@ -129,8 +135,12 @@ the next skill.
   per repo, app or service, and updates its execution plan diagram.
 - **Ready issue, epic built whole or small change → `implement-issue`.** Reports readiness, whatever
   the ticket's size, and waits for you to ask to start implementation.
-- **Question or duplicate.** Answers with code citations, or, once you agree, links and closes a duplicate tracker
+- **Question or duplicate.** Answers with citations, or, once you agree, links and closes a duplicate tracker
   item without inventing work.
+
+`build-up-spec` and `bug-intake` start from what `intake` found, including its duplicate search, and refresh only
+what your answers or later changes put out of date. Both search again right before publishing and show you a new
+match before creating anything.
 
 ### Feature · Define a testable spec
 
@@ -285,7 +295,7 @@ Katana publishes **24 skills** organized by purpose. Each link opens the shipped
 
 <!-- stats:start -->
 
-**24** published skills · **10** optional end-to-end evaluation scenarios (`npm run eval`; listing runs no model).
+**24** published skills · **11** optional end-to-end evaluation scenarios (`npm run eval`; listing runs no model).
 
 <!-- stats:end -->
 

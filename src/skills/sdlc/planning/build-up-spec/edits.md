@@ -13,6 +13,7 @@ Applies when the user chooses _edit_ in step 8. Record the edit and rerun the ow
   `(supersedes Q<n>)`, redraft in `tech-design` as the next revision, and ask design approval again
   before step 5.
 - **WSJF input** (when `wsjf` is installed) -> step 7 with the user's overrides.
-- **Target** -> fetch new target **Labels** and rerun step 5.
+- **Target** -> **Search** the new target per [duplicates.md](duplicates.md), fetch its **Labels** and rerun
+  step 5.
 
 Show changes and ask `Approve publication?` again: a material edit voids the earlier yes.

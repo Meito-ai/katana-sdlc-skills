@@ -1,6 +1,6 @@
 # Writing the issue
 
-Applies in step 7, item 3:
+Applies in step 7, item 4:
 
 - Updating in place: first **Comment** `Original before bug-intake, <date>` with original title/description.
 - **Create an item** or **Update an item** (title, body, target, labels, relations), then move per

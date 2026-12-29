@@ -44,7 +44,7 @@
 <g transform="translate(12 134)">
 <rect class="stage" x="0" y="0" width="2376" height="242" rx="0" stroke-width="2"/>
 <text x="18" y="34" font-size="26" font-weight="bold">intake</text>
-<text x="310" y="33" font-size="20">Gathers code context once and routes directly to planning, bug triage, slicing, or implementation.</text>
+<text x="310" y="33" font-size="20">Answers a local code question at once. Otherwise gathers context once and routes to planning, bug triage, slicing, or implementation.</text>
 <rect class="check" x="20" y="52" width="268" height="64" rx="16" stroke-width="2"/>
 <text x="32" y="78" font-size="20" font-weight="bold">Any request</text>
 <text x="32" y="103" font-size="18">Text, report or tracker item</text>
@@ -118,7 +118,7 @@
 <path class="line" d="M651 228 V242 H432 V255" marker-end="url(#arrow)"/>
 <path class="line" d="M498 294 H539" marker-end="url(#arrow)"/>
 <path class="line" d="M352 486 H397" marker-end="url(#arrow)"/>
-<text x="18" y="360" font-size="18">Restate the idea and check duplicates at start and before preview.</text>
+<text x="18" y="360" font-size="18">Restate the idea. Check duplicates at start, before preview and before publishing.</text>
 <text x="18" y="388" font-size="18">Routine design follows existing patterns; significant choices run tech-design or defer.</text>
 <text x="18" y="416" font-size="18">Epic: choose vertical, horizontal, no slicing or later. Publish only after approval.</text>
 </g>
@@ -164,7 +164,7 @@
 <path class="line" d="M540 294 H499" marker-end="url(#arrow)"/>
 <text x="660" y="144" font-size="18">Yes</text>
 <text x="526" y="250" font-size="18">Not run, failed, unclear</text>
-<text x="18" y="360" font-size="18">Link duplicates and stop. Unreachable environment → offer retry or named go-ahead.</text>
+<text x="18" y="360" font-size="18">Check duplicates at start and before publishing. No environment → retry or go-ahead.</text>
 <text x="18" y="388" font-size="18">Named person go-ahead + settled criteria → ready-for-agent (unconfirmed).</text>
 <text x="18" y="416" font-size="18">Intended behavior confirmed by PO or Engineer → close as wontfix.</text>
 </g>

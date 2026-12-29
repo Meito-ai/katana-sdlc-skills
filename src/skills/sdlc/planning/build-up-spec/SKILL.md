@@ -44,12 +44,12 @@ A user-named level (`issue` or `epic`) is step 4's starting assumption.
 ## 2. Survey area
 
 Locate the knowledge base (`Knowledge base:` -> `AGENTS.md`/`CLAUDE.md` -> `docs/` -> none, noting
-absence in preview). In a factory repo, run `resolve-workspace` unless already supplied (queueing
-any open target role question for grilling round 1). Skip `survey-area` if already supplied by
-`intake`; otherwise run `survey-area` with the input and workspace. Queue any `open:` repository
-scope notes and provisional assumptions from `intake` for round 1. **Search** open items for
-duplicates and candidate parent epics per [duplicates.md](duplicates.md). If `Backlog:` is absent,
-queue target selection (**List targets**) for round 1.
+absence in preview). Reuse what `intake` or `bug-intake` handed over per
+[restate.md](restate.md#findings-handed-over), and gather only what is missing or out of date: in a factory
+repo, `resolve-workspace` (queueing any open target role question for grilling round 1); `survey-area` with
+the input and workspace; and a **Search** of open items for duplicates and candidate parent epics. Handle
+matches per [duplicates.md](duplicates.md). Queue any `open:` repository scope notes and provisional
+assumptions for round 1. If `Backlog:` is absent, queue target selection (**List targets**) for round 1.
 
 ## 3. Restate
 
@@ -97,19 +97,21 @@ updates.
 
 ## 8. Preview and publish
 
-1. **Duplicate re-check**: run **Search** again and handle any match per
+1. **Duplicate re-check**: run a fresh **Search** for the settled item and handle any match per
    [duplicates.md](duplicates.md).
 2. **Preview** per [preview.md](preview.md) and ask `Approve publication?` (_edit_ routes per
    [edits.md](edits.md)). Defer all tracker writes (creating or updating items, creating missing
    labels, comments, and state moves) until explicit product approval.
-3. **Write** only after product approval (and design approval when settling significant design now):
+3. **Last duplicate check**: once approved, right before the first write, run another fresh **Search**. Handle
+   a match the user has not settled per [duplicates.md](duplicates.md) before writing anything else.
+4. **Write** only after product approval (and design approval when settling significant design now):
    create approved missing labels (**Labels**), **Create an item** or **Update an item**
    incrementally ([refining.md](refining.md); epic PRD per [epic.md](epic.md); amend parent PRD via
    **Epic PRD**; plus any separate item explicitly approved in grilling and listed in the preview),
    move per [moves.md](moves.md), and when `wsjf` ran, embed the WSJF block and write any approved
    cold-start anchor blocks via `wsjf` `upsert` + **Update an item**. If the tracker is unreachable, return
    pasteable text.
-4. **Hand off**: report the link or unsaved text. If UX is deferred or awaiting PD approval, name
+5. **Hand off**: report the link or unsaved text. If UX is deferred or awaiting PD approval, name
    the ticket and, when `ux-design` is installed, suggest `/ux-design <id>` without launching it
    automatically. If technical design is deferred, suggest `/tech-design <id>` (or settling during
    `/implement-issue <id>` for an issue); when both are deferred, name both (resolving either

@@ -1,10 +1,10 @@
 # The answer step
 
-Read this when `intake` routes a request as a question, diagnosis, opinion, or estimate (`answer`).
+Read this when `intake` answers a local question (its step 1) or routes a request as a question, diagnosis,
+opinion, or estimate (`answer`).
 
-Answer one bounded question about this repo, in your reply, with cited findings. Use the area notes
-from `survey-area` and any findings already attached to the request. This step gives an answer, not
-a code change.
+Answer one bounded question about this repo, in your reply, with cited findings. Use any area notes
+and findings already attached to the request. This step gives an answer, not a code change.
 
 1. **Read the question as asked.** Do not widen it into a task, and do not repeat what the input
    already says.
@@ -14,8 +14,9 @@ a code change.
 3. **Cite.** Give each finding its file and line, commit, or URL, and state what you could not
    confirm and why. Keep the answer concise.
 4. **Judge whether a change is needed.** If answering shows a real bug, required change, or work
-   beyond a bounded read-only lookup, say so plainly, share what you found, and re-route once as a
-   change in `intake` instead of implementing it here.
+   beyond a bounded read-only lookup, say so plainly and share what you found instead of implementing it
+   here. After a local question, offer to take it through `intake` as a change and stop. Otherwise
+   re-route once as a change in `intake`.
 
 ## Boundaries
 

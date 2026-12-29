@@ -23,7 +23,21 @@ Ask nothing during triage itself: when goal or kind is ambiguous, choose the bes
 - **Downstream skills by route**: `bug-intake`, `build-up-spec`, `slice-spec`, and `implement-issue`
   (checked before starting the downstream workflow).
 
-## 1. Gather context
+## 1. Answer a local question
+
+When the input is a clear, read-only question the repository can answer ("Where is the CSV parser?", "What
+does the export do with an empty order?"), follow [answer.md](answer.md) now and stop. Take none of the
+steps below: no tracker call, configuration question, duplicate search, readiness check or write. In a
+factory repo, `resolve-workspace` finds the checkout that holds the code.
+
+Continue with step 2 instead when the input:
+
+- is a tracker item, or asks something only the tracker knows (status, owner, priority, whether an item
+  exists);
+- reports broken behaviour, even as a question ("Why does the export drop orders?");
+- asks for a change, a diagnosis or an estimate, or could mean one of these.
+
+## 2. Gather context
 
 Resolve the tracker adapter per [issue-tracker](../issue-tracker/SKILL.md). Read the request and its
 origin:
@@ -38,13 +52,14 @@ points, else `docs/`). In a factory repo, run `resolve-workspace` to map affecte
 checkouts (taking its recommended role provisionally if a target is open).
 
 Run `survey-area` to inspect relevant code, tests, glossary terms, and prior decisions. **Search**
-the tracker (in `Backlog:` or across targets) for open or closed items tracking the same work,
-excluding the item itself. If the tracker is unreachable, note that search could not run and continue.
+the tracker (in `Backlog:` or across targets) for open or closed items tracking the same work or
+overlapping it, and, unless the input reports broken behaviour, open epics it could belong to. Leave out the
+item itself. If the tracker is unreachable, note that search could not run and continue.
 
 Run `check-ready` on the item (with PRD, blockers, and area notes) to see whether it is already
 buildable, blocked, or needs specification/slicing.
 
-## 2. Choose one route
+## 3. Choose one route
 
 Apply the first rule that matches, citing evidence from the request, code, candidates, and readiness:
 
@@ -66,10 +81,11 @@ Apply the first rule that matches, citing evidence from the request, code, candi
 9. **Broken behaviour** (something worked or should work and fails): route to **bug**.
 10. **New feature or change**: route to **feature**.
 
-## 3. Hand off
+## 4. Hand off
 
-Carry the request, sources, area notes, workspace bindings, and any provisional assumptions into
-the handoff:
+Carry the request, sources, area notes, workspace bindings, any provisional assumptions, and the duplicate
+search (target, terms, every match, and whether it finished) into the handoff. Where only the user can start
+the next skill, state these findings and give its command, to run in this conversation:
 
 - **`answer`**: follow [answer.md](answer.md). If investigation reveals a real change is needed, add
   the findings to the request and re-route once as a change (never loop twice). Otherwise return the
