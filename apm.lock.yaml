@@ -416,15 +416,15 @@ dependencies:
   deployed_file_hashes:
     .agents/skills/open-pr/LICENSE-ponytail: sha256:744621e666cb8527946180a486ae3f19a519394e68f6bd0555f55f2d6619423c
     .agents/skills/open-pr/SKILL.md: sha256:cc72717790616102157ae0591a63abac37c19961f48b0de1dede72ae04ccf300
-    .agents/skills/open-pr/cut-pass.md: sha256:325162ccb8c7f42d77a039eb2996b1ad67d0cda705e479b20aa15c3b626fa8ab
+    .agents/skills/open-pr/cut-pass.md: sha256:6e7778c5033872d76a1530acb22e46ac782739c05dbe27a0cdb07c822bebb8b8
     .agents/skills/open-pr/scripts/guard.mjs: sha256:53f37a6f8b446a12bd122fc76b198bd4f5f38235b5fa212b2c8ec86686a51387
     .claude/skills/open-pr/LICENSE-ponytail: sha256:744621e666cb8527946180a486ae3f19a519394e68f6bd0555f55f2d6619423c
     .claude/skills/open-pr/SKILL.md: sha256:cc72717790616102157ae0591a63abac37c19961f48b0de1dede72ae04ccf300
-    .claude/skills/open-pr/cut-pass.md: sha256:325162ccb8c7f42d77a039eb2996b1ad67d0cda705e479b20aa15c3b626fa8ab
+    .claude/skills/open-pr/cut-pass.md: sha256:6e7778c5033872d76a1530acb22e46ac782739c05dbe27a0cdb07c822bebb8b8
     .claude/skills/open-pr/scripts/guard.mjs: sha256:53f37a6f8b446a12bd122fc76b198bd4f5f38235b5fa212b2c8ec86686a51387
   source: local
   local_path: ./src/skills/sdlc/delivery/open-pr
-  content_hash: sha256:0916715bd553978c1b29a5cd12a1c639429b0b13a2d2ee09a963d7717ca311fb
+  content_hash: sha256:191b245953b394e8d5edb8e6c83d9c544c8f0972d526bb08b33266387991fa93
   is_dev: true
 - repo_url: _local/outcome-framing
   name: outcome-framing
@@ -2346,7 +2346,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/open-pr
   active_owner: ./src/skills/sdlc/delivery/open-pr
-  content_hash: sha256:325162ccb8c7f42d77a039eb2996b1ad67d0cda705e479b20aa15c3b626fa8ab
+  content_hash: sha256:6e7778c5033872d76a1530acb22e46ac782739c05dbe27a0cdb07c822bebb8b8
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/open-pr/scripts/guard.mjs
@@ -4353,7 +4353,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/open-pr
   active_owner: ./src/skills/sdlc/delivery/open-pr
-  content_hash: sha256:325162ccb8c7f42d77a039eb2996b1ad67d0cda705e479b20aa15c3b626fa8ab
+  content_hash: sha256:6e7778c5033872d76a1530acb22e46ac782739c05dbe27a0cdb07c822bebb8b8
 - kind: project-relative
   target: claude
   value: .claude/skills/open-pr/scripts/guard.mjs

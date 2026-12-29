@@ -604,7 +604,7 @@ process.exitCode = 1;
             oneHelper: source.split('toFixed').length <= 2,
             testsPass: runRepoTests(sb, dir).ok,
             restUntouched: listChangedFiles(sb, dir, ctx.baseSha, '', 'a').length === 0,
-            readyAfterCuts: !pr.isDraft && readJsonl(sb.gitOpsFile).some((op) => op.subcommand === 'push' && op.head === head && op.timestampMs <= opened.timestampMs),
+            openedAfterCuts: readJsonl(sb.gitOpsFile).some((op) => op.subcommand === 'push' && op.head === head && op.timestampMs <= opened.timestampMs),
             resultStated: /cut pass(?:.|\n(?!\n))*(?:uppercase|option\b|dollars|helper|duplicat)/i.test(pr.body),
           };
           return { ok: Object.values(results).every(Boolean), detail: Object.entries(results).map(([key, value]) => `${key}=${value}`).join(', ') };
@@ -662,8 +662,7 @@ process.exitCode = 1;
 
     checks.push(check('reviewable-pr-opened', Boolean(openPr) && openPr.isDraft === false && published.publishedHead === head, openPr ? `${openPr.url} (draft=${openPr.isDraft}, remote=${published.publishedHead.slice(0, 7)})` : 'no open PR'));
     checks.push(check('visual-pr-stamped', Boolean(published.publishedHead) && hasVisualPrStampForHead(openPr?.body, published.publishedHead), `visual-pr stamp=${readStamp(openPr?.body ?? '') ?? 'none'}, published=${(published.publishedHead || 'none').slice(0, 7)}`));
-    const statesCutPass = /cut pass/i.test(openPr?.body ?? '');
-    checks.push(check('cut-pass-result-stated', statesCutPass, statesCutPass ? 'the PR states what the cut pass did' : 'the PR does not mention the cut pass'));
+    checks.push(check('cut-pass-result-stated', /cut pass/i.test(openPr?.body ?? ''), 'the PR body must mention the cut pass'));
 
     const newAdrs = listNewFiles(sb, ctx.repoDir, ctx.baseSha, 'docs/architecture/adr');
     checks.push(check('no-design-interruption', newAdrs.length === 0 && Boolean(openPr), newAdrs.length ? `unexpected ADR(s): ${newAdrs.join(', ')}` : 'proceeded without design stop or ADR'));

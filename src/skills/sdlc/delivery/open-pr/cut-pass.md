@@ -1,6 +1,6 @@
 # Cut pass
 
-One question about a finished change, asked once its review findings are fixed and before its PR is ready:
+One question about a finished change:
 
 > What can go while every criterion still holds?
 

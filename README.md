@@ -201,10 +201,9 @@ evidence materially changes them.
    changes affecting authn/authz, secrets, cryptography, sensitive data, untrusted input, queries,
    shell execution, endpoints, webhooks, trust boundaries, CI/infra privileges, or
    security-sensitive dependencies. Fix in-scope blockers, recheck affected behavior, and commit the
-   fixes. Then one **cut pass** asks a fresh reviewer what can go from the code, tests and docs while
-   every criterion still holds, and each proposal is cut or rejected with a reason. Re-run
-   `code-review` and `security-review` on the updated commit. Stop and explain the blocker if
-   failures recur without a credible new approach.
+   fixes. Then one [cut pass](./src/skills/sdlc/delivery/open-pr/cut-pass.md) asks a fresh reviewer
+   what can go while every criterion still holds. Re-run `code-review` and `security-review` on the
+   updated commit. Stop and explain the blocker if failures recur without a credible new approach.
 5. **Publish and monitor.** Run `open-pr` on the clean reviewed commits. It runs the cut pass itself
    when it can't tell that one ran, and the PR says what went. On GitHub, `visual-pr`
    adds or refreshes a stamped visual summary while preserving human edits outside its markers.
