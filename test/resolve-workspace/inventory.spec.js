@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
-import { after, describe, test } from 'node:test';
+import { describe, test } from 'node:test';
 
+import { tempRoot } from '../helpers/git-fixture.js';
 import { REPO_ROOT } from '../helpers/skills.js';
 
 // The resolver's own copy of the inventory, run as SKILL.md step 1 runs it, on a factory workspace.
@@ -68,17 +69,6 @@ const AREA = `## Other Repos
 payments (service): ../payments. Clone from git@github.com:acme/payments.git if missing.
 legacy-admin (admin UI): ../legacy-admin. Clone from git@github.com:acme/legacy-admin.git if missing. Likely stale.
 `;
-
-const TEMP = [];
-after(() => TEMP.forEach((dir) => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })));
-
-/** A temporary folder with a space and a non-ASCII letter in its name, as a user directory may have. */
-function tempRoot() {
-  const root = join(realpathSync.native(mkdtempSync(join(tmpdir(), 'resolve-workspace-'))), 'Sam Lée');
-  mkdirSync(root);
-  TEMP.push(dirname(root));
-  return root;
-}
 
 /** A team folder: a bare factory home `ops`, a bare `shop-web` with two worktrees, two missing repos. */
 function factoryWorkspace() {

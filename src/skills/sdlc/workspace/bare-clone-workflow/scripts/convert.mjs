@@ -84,9 +84,10 @@ function saveState(root, state, change) {
 
 const isPlain = (root) => lstatSync(join(root, '.git'), { throwIfNoEntry: false })?.isDirectory() ?? false;
 
-/** Every file, link and folder below `dir`, as { rel, stat }, parents first. Links are never followed. */
+/** Every file, link and folder below `dir` but its own .git, as { rel, stat }, parents first. Links are never followed. */
 function* walk(dir, base = dir) {
   for (const name of readdirSync(dir)) {
+    if (dir === base && name === '.git') continue;
     const path = join(dir, name);
     const stat = lstatSync(path);
     yield { rel: posixIn(base, path), stat };
@@ -158,16 +159,11 @@ function inspect(root, { carry = [], default: chosen }) {
   let bytes = 0;
   let links = git(root, ['config', '--type=bool', 'core.symlinks'], { allow: [1] }).out.trim() !== 'false' && index.some((entry) => entry.startsWith('120000 '));
   const special = [];
-  for (const name of readdirSync(root).filter((entry) => entry !== '.git' && entry !== HOLD)) {
-    const path = join(root, name);
-    const stat = lstatSync(path);
-    const entries = [{ rel: name, stat }, ...(stat.isDirectory() ? walk(path, root) : [])];
-    for (const { rel, stat: found } of entries) {
-      if (found.isFile()) bytes += found.size; // tracked files too: the new worktree is a second checkout
-      if (tracked.has(rel) || found.isDirectory()) continue;
-      if (found.isSymbolicLink()) links ||= !(process.platform === 'win32' && isJunction(join(root, rel)));
-      else if (!found.isFile()) special.push(rel);
-    }
+  for (const { rel, stat } of walk(root)) {
+    if (stat.isFile()) bytes += stat.size; // tracked files too: the new worktree is a second checkout
+    if (tracked.has(rel) || stat.isDirectory()) continue;
+    if (stat.isSymbolicLink()) links ||= !(process.platform === 'win32' && isJunction(join(root, rel)));
+    else if (!stat.isFile()) special.push(rel);
   }
   if (special.length > 0) block('Sockets and pipes cannot be copied. Stop what created them:', special);
   if (links && !linksWork(root)) block('This repository uses symbolic links and this account cannot create them. Turn on Windows Developer Mode, or replace the links.');
@@ -294,7 +290,7 @@ function laterEdits(root, state) {
   if (!worktrees(root).some((entry) => samePath(entry.path, worktree))) return [`${state.branch}/ (not a worktree git knows)`];
   const tracked = trackedAt(root, state.head);
   const modified = nulls(git(worktree, ['diff', '--name-only', '-z', '--no-renames', '--diff-filter=d', state.head]).out);
-  const added = [...walk(worktree)].filter(({ rel, stat }) => rel !== '.git' && !stat.isDirectory() && !tracked.has(rel)).map(({ rel }) => rel);
+  const added = [...walk(worktree)].filter(({ rel, stat }) => !stat.isDirectory() && !tracked.has(rel)).map(({ rel }) => rel);
   return [...new Set([...modified, ...added])].filter((rel) => !matchesBackup(root, files, worktree, rel));
 }
 
@@ -389,8 +385,7 @@ function convert(root, state, options) {
   }
   restoreLocalFiles(root, state);
 
-  const origin = git(root, ['remote'], { allow: [1] }).out.split(/\r?\n/).includes('origin');
-  if (origin && git(root, ['symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD'], { allow: [1] }).status !== 0) {
+  if (git(root, ['symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD'], { allow: [1] }).status !== 0) {
     git(root, ['remote', 'set-head', 'origin', '--auto'], { allow: [1, 128] });
   }
   // The text is recorded first: rollback deletes the file only while it still reads the same.
@@ -403,12 +398,13 @@ function run(root, options) {
   if (!state && !isPlain(root)) return `${root} is already a bare-clone container. Nothing to do.`;
   if (state?.phase === 'rolling-back') throw new Stop('A rollback was started here. Finish it with rollback.');
   if (state?.phase === 'finishing') throw new Stop('The conversion is done and its backup is being deleted. Finish it with finish.');
+  let strays = [];
   if (state?.phase !== 'restored') {
     state ??= start(root, options);
     convert(root, state, options);
+    strays = readdirSync(root).filter((name) => !['.git', '.bare', HOLD, state.branch.split('/')[0], ...workspaceFiles(root)].includes(name));
   }
   const { worktree, files } = paths(root, state);
-  const strays = readdirSync(root).filter((name) => !['.git', '.bare', HOLD, state.branch.split('/')[0], ...workspaceFiles(root)].includes(name));
   return `Converted. The working tree is now ${worktree}
 Backup: ${files}${strays.length > 0 ? `\nThese appeared in ${root} during the conversion and are no part of the worktree:\n${list(strays)}` : ''}
 Next: bootstrap and verify that worktree. When it works, run finish to delete the backup; rollback undoes everything until then.
@@ -505,7 +501,6 @@ function progress(root, state) {
   const { files, worktree } = paths(root, state);
   const moved = state.entries.filter((name) => existsSync(files) && present(join(files, name))).length;
   const added = !isPlain(root) && existsSync(join(root, '.git')) && existsSync(worktree) && worktrees(root).some((entry) => samePath(entry.path, worktree));
-  const inspectable = state.phase === 'restored' && added;
   return {
     state: state.phase,
     branch: state.branch,
@@ -514,8 +509,7 @@ function progress(root, state) {
     gitFolder: isPlain(root) ? '.git' : '.bare',
     worktree: added ? worktree : null,
     backup: files,
-    changedSinceRestore: inspectable ? laterEdits(root, state) : [],
-    onlyInBackup: inspectable ? onlyInBackup(root, state) : [],
+    changedSinceRestore: state.phase === 'restored' && added ? laterEdits(root, state) : [],
     next: { converting: ['run', 'rollback'], restored: ['finish', 'rollback'], 'rolling-back': ['rollback'], finishing: ['finish'] }[state.phase].map((name) => nextCommand(root, name)),
   };
 }

@@ -13,12 +13,9 @@
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
-import { basename, dirname, join, resolve, sep } from 'node:path';
+import { basename, delimiter, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
-
-// Windows looks in the current folder before PATH, where a repository could ship a git.exe of its own.
-if (process.platform === 'win32') process.env.NoDefaultCurrentDirectoryInExePath = '1';
 
 // Directories never worth descending into: dependencies, build output, VCS and agent tooling.
 const SKIP_DIRS = new Set([
@@ -43,8 +40,16 @@ const SKIP_DIRS = new Set([
 ]);
 const MAX_DEPTH = 6;
 
+/** What to start for `name`. Windows tries the current folder before PATH, where a repository could ship a git.exe of its own. */
+function program(name) {
+  if (process.platform !== 'win32') return name;
+  const folders = (process.env.PATH ?? '').split(delimiter).map((folder) => folder.replaceAll('"', '')).filter(isAbsolute);
+  const found = folders.map((folder) => join(folder, `${name}.exe`)).find((path) => existsSync(path));
+  return found ?? join(process.execPath, name); // nothing is below a file, so starting it fails as not found
+}
+
 function defaultRun(command, args, cwd) {
-  const result = spawnSync(command, args, { cwd, encoding: 'utf8', timeout: 15000 });
+  const result = spawnSync(program(command), args, { cwd, encoding: 'utf8', timeout: 15000 });
   if (result.error || result.status !== 0) return null;
   return result.stdout.trim();
 }

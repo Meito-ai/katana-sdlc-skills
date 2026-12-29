@@ -49,8 +49,8 @@ Add the other worktrees with the [Adding a worktree](SKILL.md#adding-a-worktree)
 ## Continuing an interrupted conversion
 
 Run `status`. It reads the disk and reports the phase, how much is in the backup, files changed since, and
-the commands that can come next. Then either `run` continues, or
-`rollback` goes back. Both check again before they touch anything.
+the commands that can come next. Then either `run` continues, or `rollback` goes back. Both check again
+before they touch anything.
 
 When one stops at files that differ, two versions exist and neither was changed. Ask the user which to
 keep, move the other one out of the way, and run it again. Never delete `.bare-conversion/` by hand while
@@ -67,5 +67,4 @@ node "<repo-root>/.bare-conversion/convert.mjs" rollback "<repo-root>"
 It restores the plain clone with its original files. It refuses while the new worktree holds anything the
 conversion did not put there, install output included, and lists it. Copy out what the user needs, then
 add `--set-aside`: the changed worktree is kept inside `.git/` instead of deleted, and the output says
-where. It also refuses, whatever the flags, while commits or staged content made since would be lost, or
-other worktrees exist.
+where.

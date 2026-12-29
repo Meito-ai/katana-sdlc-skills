@@ -9,7 +9,7 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -22,18 +22,23 @@ const USAGE = `Usage:
   remove     Remove a worktree and its workspace entry; the branch stays. Files that exist nowhere
              else are listed first, and nothing is removed until their <code> is passed back`;
 
-// Windows looks in the current folder before PATH, where a repository could ship a git.exe of its own.
-if (process.platform === 'win32') process.env.NoDefaultCurrentDirectoryInExePath = '1';
-
 /** A refusal or failure the operator must act on: its message is the whole report. */
 export class Stop extends Error {}
+
+/** What to start for `name`. Windows tries the current folder before PATH, where a repository could ship a git.exe of its own. */
+export function program(name) {
+  if (process.platform !== 'win32') return name;
+  const folders = (process.env.PATH ?? '').split(delimiter).map((folder) => folder.replaceAll('"', '')).filter(isAbsolute);
+  const found = folders.map((folder) => join(folder, `${name}.exe`)).find((path) => existsSync(path));
+  return found ?? join(process.execPath, name); // nothing is below a file, so starting it fails as not found
+}
 
 /** Runs git in `cwd` and returns { status, out }. Any exit status not in `allow` stops the operation. */
 export function git(cwd, args, { allow = [], show = false } = {}) {
   const env = { ...process.env };
   // Set by git around hooks; they would point every call at another repository.
   for (const name of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_PREFIX']) delete env[name];
-  const result = spawnSync('git', ['-c', 'core.quotePath=false', ...args], {
+  const result = spawnSync(program('git'), ['-c', 'core.quotePath=false', ...args], {
     cwd,
     env,
     encoding: 'utf8',

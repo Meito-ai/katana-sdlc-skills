@@ -50,10 +50,8 @@ apply to it. `git worktree list --porcelain` lists the worktrees, the bare entry
 node "<skill-dir>/scripts/bare-clone-init.mjs" [--no-workspace] <repo-url> <container-dir> [initial-branch]
 ```
 
-The script clones into `<container>/.bare`, writes the `.git` pointer, sets the fetch refspec, records
-`refs/remotes/origin/HEAD`, creates the first worktree on the requested or the remote's default branch,
-tracking its remote branch, and creates `<container-basename>.code-workspace` unless one exists. Pass
-`--no-workspace` when the user does not want that file.
+The first worktree is on the requested branch, or else the remote's default. Pass `--no-workspace` when the
+user does not want the `.code-workspace` file.
 
 Then bootstrap the worktree: see [Per-worktree bootstrap](#per-worktree-bootstrap).
 
@@ -81,9 +79,7 @@ node "<skill-dir>/scripts/worktree.mjs" register "<dir>"
 ```
 
 It adds `{ "name": "<dir>", "path": "<dir>" }` to the container's one `*.code-workspace` file, and does
-nothing when the entry is there or the repo has no such file. With several files it stops: ask which one
-to edit and pass `--workspace <file>`. A file with comments is left for you to edit by hand, since a
-rewrite would lose them.
+nothing when the entry is there or the repo has no such file.
 
 ### Per-worktree bootstrap
 
@@ -142,8 +138,5 @@ For a layout somebody built by hand. The scripts already do the first three.
    `git remote set-head origin --auto`.
 3. **`core.bare` is false after a conversion by hand.** Git then refuses a worktree for the branch it
    believes is checked out: `git config --bool core.bare true`.
-4. **Commands run from the container root.** It has no project files. Go into a worktree first.
-5. **A new worktree is used before bootstrap.** It has no `.env` and no generated code, and fails in ways
-   that look like code bugs.
-6. **"Filename too long" on Windows.** Use a shorter container path, or
+4. **"Filename too long" on Windows.** Use a shorter container path, or
    `git config core.longpaths true`, then add the worktree again.

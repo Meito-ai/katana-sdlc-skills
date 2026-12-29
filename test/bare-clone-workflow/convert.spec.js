@@ -143,9 +143,12 @@ describe('convert.mjs run', () => {
     assert.match(resumed(['run']).stderr, /appeared after the conversion started/);
     assert.equal(read(main, '.env'), 'theirs\n');
     rmSync(main, { recursive: true });
+    write(root, { 'stray.txt': 'written to the old place\n' });
 
     const done = resumed(['run']);
     assert.equal(done.status, 0, done.stderr);
+    assert.match(done.stdout, /no part of the worktree:\n {2}stray\.txt\n/);
+    assert.equal(read(root, 'stray.txt'), 'written to the old place\n');
     assertLocalFiles(main);
     assertLocalFiles(files);
   });

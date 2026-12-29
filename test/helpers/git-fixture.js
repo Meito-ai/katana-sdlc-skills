@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
+import { after } from 'node:test';
 
 /** Keeps a program running in `dir`, which locks the folder on Windows; returns how to end it. */
 export async function holdOpen(dir) {
@@ -14,17 +15,19 @@ export async function holdOpen(dir) {
   };
 }
 
-/**
- * A temporary folder whose name has a space and non-ASCII letters, with an isolated git identity and
- * config. Returns helpers that run git and a skill script there exactly as a user's shell would.
- */
-export function gitFixture(t) {
+/** A temporary folder with a space and a non-ASCII letter in its name, as a user directory may have; deleted after `scope`. */
+export function tempRoot(scope = { after }) {
   const base = realpathSync.native(mkdtempSync(join(tmpdir(), 'katana-git-')));
+  scope.after(() => rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   const root = join(base, 'Sam Lée');
   mkdirSync(root);
-  t.after(() => rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
+  return root;
+}
 
-  const gitconfig = join(base, 'gitconfig');
+/** A `tempRoot` with an isolated git identity and config, and helpers that run git and a skill script there as a user's shell would. */
+export function gitFixture(t) {
+  const root = tempRoot(t);
+  const gitconfig = join(root, '..', 'gitconfig');
   writeFileSync(gitconfig, '[user]\n\tname = Test\n\temail = test@example.com\n[core]\n\tautocrlf = false\n[protocol "file"]\n\tallow = always\n');
   const env = { ...process.env, GIT_CONFIG_GLOBAL: gitconfig, GIT_CONFIG_NOSYSTEM: '1' };
 

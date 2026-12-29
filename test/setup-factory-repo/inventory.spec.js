@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
-import { after, afterEach, describe, test } from 'node:test';
+import { afterEach, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { tempRoot } from '../helpers/git-fixture.js';
 import { homeRegistry, parseRemote, scanRepos, teamFolder } from '../../src/skills/setup-factory-repo/scripts/inventory.mjs';
 
 // Every git call the script makes reads this file as its global config, never the host's own, whose
@@ -77,17 +78,6 @@ function initBareContainer(root, name) {
   git(container, 'config', 'user.name', 'Test');
   git(container, 'worktree', 'add', '-q', './main', 'main');
   return container;
-}
-
-const TEMP = [];
-after(() => TEMP.forEach((dir) => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })));
-
-/** A temporary folder with a space and a non-ASCII letter in its name, as a user directory may have. */
-function tempRoot() {
-  const root = join(mkdtempSync(join(tmpdir(), 'factory-repo-inventory-')), 'Sam Lée');
-  mkdirSync(root);
-  TEMP.push(dirname(root));
-  return root;
 }
 
 /** A path as the inventory prints it: resolved by the filesystem, with forward slashes. */
@@ -599,6 +589,13 @@ describe('the inventory CLI', () => {
       { name: 'ops', factoryRepo: true },
       { name: 'shop-web', factoryRepo: false },
     ]);
+  });
+
+  if (process.platform === 'win32') test('a git.exe the scanned repo ships is not run in place of git', () => {
+    const repo = join(tempRoot(), 'shop-web');
+    initRepo(repo, { remote: 'git@github.com:acme/shop-web.git' });
+    copyFileSync(join(process.env.SystemRoot, 'System32', 'whoami.exe'), join(repo, 'git.exe'));
+    assert.equal(inventory(repo).repos[0].remote, 'git@github.com:acme/shop-web.git');
   });
 
   test('run from the team folder, the one repo carrying the marker is the home, whatever its name', () => {

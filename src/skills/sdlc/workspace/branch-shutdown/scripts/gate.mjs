@@ -9,7 +9,7 @@ import { existsSync, readdirSync, rmSync, rmdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { Stop, git, layout, lines, main, nulls, worktrees } from './worktree.mjs';
+import { Stop, git, layout, lines, main, nulls, program, worktrees } from './worktree.mjs';
 
 const USAGE = `Usage:
   gate.mjs check <branch>... [--default <branch>]
@@ -31,7 +31,7 @@ const oneline = (range) => lines(git('.', ['log', '--oneline', '--no-decorate', 
 /** The branch's pull requests, or why they could not be read. */
 function pullRequests(branch) {
   const fields = 'number,state,url,baseRefName,headRefOid,mergeCommit';
-  const result = spawnSync('gh', ['pr', 'list', '--head', branch, '--state', 'all', '--limit', '100', '--json', fields], { encoding: 'utf8', timeout: 60000 });
+  const result = spawnSync(program('gh'), ['pr', 'list', '--head', branch, '--state', 'all', '--limit', '100', '--json', fields], { encoding: 'utf8', timeout: 60000 });
   if (result.error || result.status !== 0) return { prs: [], prState: `unavailable: ${result.error?.message ?? result.stderr.trim()}` };
   try {
     return { prs: JSON.parse(result.stdout), prState: 'read' };
