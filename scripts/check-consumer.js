@@ -4,7 +4,7 @@
 // network, so npm test leaves it out. Usage: node scripts/check-consumer.js [<pushed commit>]
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,9 +12,6 @@ import { runSpecs } from "./offline-suite.js";
 import { findSkills } from "./sync-readme.js";
 
 const REPO = "https://github.com/Meito-ai/katana-sdlc-skills";
-const UPSTREAM = [
-  "productivity/grilling", "engineering/codebase-design", "engineering/tdd", "engineering/diagnosing-bugs", "engineering/code-review",
-];
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 process.chdir(root);
 
@@ -38,6 +35,8 @@ const filesIn = (folder) =>
 const differences = (before, after) => [...new Set([...before.keys(), ...after.keys()])].filter((path) => before.get(path) !== after.get(path));
 
 const skills = findSkills();
+// The skills' upstream dependency, as this repository's own manifest declares it.
+const upstream = readFileSync("apm.yml", "utf8").match(/^ {4}- git: mattpocock\/skills\n(?: {6}.*\n?)+/m)[0];
 const ref = process.argv[2] ?? run("git", ["rev-parse", "HEAD"]).trim();
 
 console.log("Specs of the shipped scripts:");
@@ -48,6 +47,13 @@ const temp = mkdtempSync(join(tmpdir(), "katana-consumer-"));
 try {
   const project = join(temp, "Żółw shop");
   mkdirSync(project);
+  installConsumer(project);
+  runInstalledCommands(project);
+} finally {
+  rmSync(temp, { recursive: true, force: true, maxRetries: 5 });
+}
+
+function installConsumer(project) {
   run("git", ["init", "-q"], project);
   writeFileSync(join(project, "package.json"), '{ "name": "shop" }\n');
   writeFileSync(
@@ -55,7 +61,7 @@ try {
     [
       "name: shop", "version: 1.0.0", "targets: [agent-skills, claude]", "dependencies:", "  apm:",
       ...skills.flatMap((path) => [`    - git: ${REPO}`, `      path: ${path}`, `      ref: ${ref}`]),
-      "    - git: mattpocock/skills", '      ref: "^1.3.2"', "      skills:", ...UPSTREAM.map((path) => `        - ${path}`), "",
+      upstream,
     ].join("\n"),
   );
 
@@ -66,14 +72,16 @@ try {
       deployed.delete("LICENSE"); // apm adds the repository's own
       assert.deepEqual(differences(filesIn(path), deployed), [], `${path} in ${folder}`);
     }
-    for (const path of UPSTREAM) assert.ok(filesIn(join(project, folder, basename(path))).has("SKILL.md"), `${path} is not in ${folder}`);
+    for (const [, name] of upstream.matchAll(/^ {8}- .*\/(.+)$/gm)) assert.ok(existsSync(join(project, folder, name, "SKILL.md")), `${name} is not in ${folder}`);
   }
   const installed = filesIn(project);
   run("apm", ["install", "--frozen"], project);
   run("apm", ["install"], project);
   assert.deepEqual(differences(installed, filesIn(project)), [], "a repeated install changed files");
   console.log(`Installed ${skills.length} skills at ${ref}; repeating the install changed nothing.`);
+}
 
+function runInstalledCommands(project) {
   const title = `Zażółć "gęślą" $HOME \`jaźń\` it's`;
   const crlf = (text) => text.replaceAll("\n", "\r\n");
   writeFileSync(join(temp, "my items.json"), `\uFEFF${crlf(JSON.stringify([{ id: "A-1", title, bv: 1, rroe: 1, tc: 1, size: 1 }], null, 2))}`);
@@ -116,6 +124,4 @@ try {
     }
     console.log(`Ran ${Object.keys(commands).length} installed commands in ${name}.`);
   }
-} finally {
-  rmSync(temp, { recursive: true, force: true, maxRetries: 5 });
 }

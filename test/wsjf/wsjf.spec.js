@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
-import { mkdtemp, symlink, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { symlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+
+import { tempRoot } from '../helpers/git-fixture.js';
 import { promisify } from 'node:util';
 
 import {
@@ -181,7 +182,7 @@ describe('rankItems', () => {
 
 describe('cli', () => {
   test('rank prints the table with the target in bold', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'wsjf-'));
+    const dir = tempRoot();
     const input = join(dir, 'items.json');
     await writeFile(
       input,
@@ -196,7 +197,7 @@ describe('cli', () => {
   });
 
   test('runs through a linked folder, on items saved with CRLF and a byte order mark', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'wsjf Lée-'));
+    const dir = tempRoot();
     const input = join(dir, 'my items.json');
     const items = [{ id: 'ENG-1', title: 'Zażółć "gęślą" `jaźń`', bv: 1, rroe: 1, tc: 1, size: 1 }];
     await writeFile(input, `\uFEFF${JSON.stringify(items, null, 2).replaceAll('\n', '\r\n')}`);
@@ -228,7 +229,7 @@ describe('cli', () => {
   });
 
   test('upsert writes the block into a description file', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'wsjf-'));
+    const dir = tempRoot();
     const file = join(dir, 'description.md');
     await writeFile(file, '## Goal\nShip it.\n');
     const { stdout } = await run('node', [

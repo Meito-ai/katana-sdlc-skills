@@ -1,7 +1,7 @@
 # GitHub adapter
 
 Tool: `gh` >= 2.94 (sub-issues, blocking links; `--duplicate-of` needs >= 2.88). Bodies: GFM. Pass
-`-R <owner/name>` on every call.
+`-R <owner/name>` on every call. Inside `'…'`, `'` is `'\''`, in PowerShell `''`.
 Body limit: 65536 characters
 
 ## Check

@@ -33,7 +33,7 @@ PowerShell tool. Your own hooks, options and text outside the Katana markers sta
 | What stopped | What to do |
 | --- | --- |
 | Setup, or `apm install` | Run `/setup-katana-skills` again. It reads what is already done and changes only what is missing. |
-| Converting a clone to worktrees | Run `node '<repo>/.bare-conversion/convert.mjs' status '<repo>'`, with the repository's path. It shows what is done and the commands that continue the conversion or roll it back; a new `/setup-katana-skills` run starts there too. The conversion can have moved the skill itself, so the command works without it. Do not delete the folder: it holds your original files. |
+| Converting a clone to worktrees | Run `node '<repo>/.bare-conversion/convert.mjs' status '<repo>'`, with the repository's path. It shows what is done and the commands that continue the conversion or roll it back; a new `/setup-katana-skills` run starts there too. The conversion can have moved the skill itself, so the command works without it. Do not delete the folder: it holds your original files. Run its script only if you started a conversion of this clone, because a repository can ship a folder of that name. |
 | Creating a bare clone | Run the same command again. It finishes the clone. |
 | Building a ticket | Run `/implement-issue <id>` again ([details](./setup.md#continue-an-interrupted-build)). |
 | Publishing tickets | Run the same skill again. It finds what was published and continues. |

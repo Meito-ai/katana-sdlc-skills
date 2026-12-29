@@ -5,7 +5,7 @@ import { delimiter, dirname, isAbsolute, join } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { fakeClis, withPath } from '../helpers/fake-cli.js';
+import { fakeClis, PATH_NAME, withPath } from '../helpers/fake-cli.js';
 import { tempRoot } from '../helpers/git-fixture.js';
 
 // Before modifying an existing PR, guard.mjs runs a minimal stateless check: same repo as origin,
@@ -27,8 +27,7 @@ const host = (tool) => `
   console.log(JSON.stringify(Array.isArray(entry) ? entry[Math.min(callCount - 1, entry.length - 1)] : entry));`;
 
 // A folder holding git and nothing else, so that a missing `gh` stays missing wherever git is installed.
-const GIT_EXE = process.env[Object.keys(process.env).find((name) => name.toUpperCase() === 'PATH')]
-  .split(delimiter)
+const GIT_EXE = process.env[PATH_NAME].split(delimiter)
   .filter(isAbsolute)
   .map((folder) => join(folder, process.platform === 'win32' ? 'git.exe' : 'git'))
   .find((path) => existsSync(path));

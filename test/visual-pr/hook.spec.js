@@ -126,17 +126,6 @@ describe('hook', () => {
     assert.equal(result.status, 0);
     assert.equal(result.stdout, '');
   });
-});
-
-describe('readStamp', () => {
-  test('reads the short sha from a stamped description', () => {
-    assert.equal(readStamp(stampedBody(HEAD_SHA)), 'a1b2c3d');
-  });
-
-  test('returns null for a description without a block', () => {
-    assert.equal(readStamp('Closes #12.'), null);
-    assert.equal(readStamp(null), null);
-  });
 
   test('the entry setup writes runs the installed hook, and stays silent where there is none', async () => {
     const guide = readFileSync(new URL('../../src/skills/setup-katana-skills/visual-pr.md', import.meta.url), 'utf8');
@@ -158,5 +147,16 @@ describe('readStamp', () => {
     await cp(dirname(HOOK_PATH), join(project, '.claude/skills/visual-pr/scripts'), { recursive: true });
     assert.match(additionalContext(start()), /^PR #6's description is stamped/);
     assert.deepEqual(entry.matcher.split('|'), ['Bash', 'PowerShell']);
+  });
+});
+
+describe('readStamp', () => {
+  test('reads the short sha from a stamped description', () => {
+    assert.equal(readStamp(stampedBody(HEAD_SHA)), 'a1b2c3d');
+  });
+
+  test('returns null for a description without a block', () => {
+    assert.equal(readStamp('Closes #12.'), null);
+    assert.equal(readStamp(null), null);
   });
 });

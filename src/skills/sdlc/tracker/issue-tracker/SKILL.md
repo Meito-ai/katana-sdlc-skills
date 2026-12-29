@@ -123,8 +123,7 @@ An **id** is the tracker's key (`ENG-12`, `#42`, `PROJ-7`); a **target** matches
 
 ## Bounded reads
 
-Check a response's type before walking it, take only the sections a step needs, and summarise candidates
-as `<id> · <title> · <state>`. A **Search** follows every page, then deduplicates by id. Reuse evidence
+Take only the sections a step needs, and summarise candidates as `<id> · <title> · <state>`. A **Search** follows every page, then deduplicates by id. Reuse evidence
 within a run while its version is unchanged, but always run the pre-publication duplicate search.
 
 ## Safe writes
