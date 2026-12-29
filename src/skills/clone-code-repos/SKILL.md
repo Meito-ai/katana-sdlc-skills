@@ -53,7 +53,7 @@ pointer lines the same way. For each pointer line, note the name, `<dir>`, the r
 sentence.
 
 ```bash
-node <skill-dir>/scripts/inventory.mjs .
+node "<skill-dir>/scripts/inventory.mjs" .
 ```
 
 run from the root of the factory repo's clone or worktree, prints the team folder, the folder that holds the factory repo (its container in the bare-clone
@@ -65,8 +65,8 @@ already cloned under a different directory name, or through an SSH alias, is sti
 For each pointer, settle which of these holds:
 
 - **the pointer's path exists, remote matches** -- OK, nothing to do;
-- **the pointer's path exists, remote differs** -- report it and skip; never overwrite a path that
-  holds someone else's repo;
+- **the pointer's path exists, remote differs, or the pointer or its scan entry has an `error`** -- report it
+  and skip; never overwrite a path that holds someone else's repo, or one git cannot read;
 - **missing everywhere in the scan** -- to be cloned;
 - **found elsewhere in the scan** (same remote, different path) -- a move, fresh clone or skip
   decision, below.
@@ -88,12 +88,14 @@ before this.
 
 ## 3. Apply it
 
-- **Clone**: `git clone <remote> <path>`; when the pointer carries `Bare-clone layout.`, instead
-  create `<path>` holding a `.bare/` bare clone, a `.git` file pointing `gitdir: ./.bare`, and one
-  worktree for the remote's default branch.
+- **Clone**: `git clone <remote> "<path>"`; when the pointer carries `Bare-clone layout.`, instead run
+  `bare-clone-workflow`'s fresh clone with `--no-workspace` when that skill is installed, else create
+  `<path>` holding a `.bare/` bare clone, a `.git` file reading `gitdir: ./.bare`, the fetch refspec
+  `+refs/heads/*:refs/remotes/origin/*`, and one worktree for the remote's default branch.
 - **Move**: move the directory to the pointer's path in the team folder; a bare-clone container gets
   `git worktree repair` run inside it afterwards, so its worktrees' links to the moved `.bare` still
-  resolve.
+  resolve. A move the system refuses changes nothing: name the program or permission to settle, and
+  offer to try again.
 - **Fresh clone**: clone as above; the old path is left exactly as it was, for the user to deal with.
 - **Skip**, and a remote mismatch: touch nothing.
 - **Never**: `git pull`, `git push`, or delete anything, anywhere, at any step.

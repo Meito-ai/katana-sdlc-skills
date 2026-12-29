@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import { describe, test } from 'node:test';
 
 import { REPO_ROOT } from '../helpers/skills.js';
@@ -69,9 +69,16 @@ payments (service): ../payments. Clone from git@github.com:acme/payments.git if 
 legacy-admin (admin UI): ../legacy-admin. Clone from git@github.com:acme/legacy-admin.git if missing. Likely stale.
 `;
 
+/** A temporary folder with a space and a non-ASCII letter in its name, as a user directory may have. */
+function tempRoot() {
+  const root = join(realpathSync.native(mkdtempSync(join(tmpdir(), 'resolve-workspace-'))), 'Sam Lée');
+  mkdirSync(root);
+  return root;
+}
+
 /** A team folder: a bare factory home `ops`, a bare `shop-web` with two worktrees, two missing repos. */
 function factoryWorkspace() {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'resolve-workspace-')));
+  const root = tempRoot();
   const home = bareContainer(root, 'ops', { 'AGENTS.md': HOME_AGENTS, 'docs/repos/backend.md': AREA });
   const shop = bareContainer(root, 'shop-web', { 'AGENTS.md': '# shop-web\n', 'package.json': '{"scripts":{"test":"vitest"}}\n' });
   git(shop, 'worktree', 'add', '-q', '-b', 'feat-x', './feat-x', 'main');
@@ -84,13 +91,16 @@ function inventory(dir) {
   return JSON.parse(result.stdout);
 }
 
+/** A path as the inventory prints it. */
+const posix = (path) => path.split(sep).join('/');
+
 describe('resolve-workspace inventory (step 1)', () => {
   test('from a worktree of a bare factory home, it lists direct and area pointers with their checkouts and availability', () => {
     const { root, home, shop } = factoryWorkspace();
 
-    const { teamFolder, home: registry } = inventory(join(home, 'main'));
+    const { teamFolder, home: registry, repos } = inventory(join(home, 'main'));
 
-    assert.equal(teamFolder, root);
+    assert.equal(teamFolder, posix(root));
     assert.equal(registry.workspace, 'factory');
     assert.equal(registry.layout, 'bare-clone');
     const byName = Object.fromEntries(registry.pointers.map((pointer) => [pointer.name, pointer]));
@@ -99,8 +109,12 @@ describe('resolve-workspace inventory (step 1)', () => {
     assert.equal(byName['shop-web'].exists, true);
     assert.equal(byName['shop-web'].remoteMatches, true);
     assert.equal(byName['shop-web'].defaultBranch, 'origin/main');
-    assert.deepEqual(byName['shop-web'].checkout, { path: join(shop, 'main'), branch: 'main' });
+    assert.deepEqual(byName['shop-web'].checkout, { path: posix(join(shop, 'main')), branch: 'main' });
     assert.deepEqual(byName['shop-web'].worktrees.map(({ branch }) => branch), ['feat-x', 'main']);
+
+    // Discovery (repos) and resolution (home.pointers) name the same repository and worktrees.
+    const scanned = repos.find(({ path }) => path === byName['shop-web'].path);
+    assert.deepEqual(scanned.worktrees, ['feat-x', 'main']);
 
     for (const missing of ['payments', 'legacy-admin']) {
       assert.equal(byName[missing].exists, false, missing);
@@ -122,7 +136,7 @@ describe('resolve-workspace inventory (step 1)', () => {
   });
 
   test('a repo without the marker is a single workspace, whatever its directory is called', () => {
-    const root = realpathSync(mkdtempSync(join(tmpdir(), 'resolve-workspace-')));
+    const root = tempRoot();
     const repo = bareContainer(root, 'acme-factory', { 'AGENTS.md': '# AGENTS.md\n\n## Other Repos\n\nshop (app): ../shop.\n' });
 
     const { home: registry } = inventory(join(repo, 'main'));

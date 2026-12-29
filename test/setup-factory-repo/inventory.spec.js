@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import { afterEach, describe, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import { homeRegistry, parseRemote, scanRepos, teamFolder } from '../../src/skills/setup-factory-repo/scripts/inventory.mjs';
 
@@ -78,9 +79,15 @@ function initBareContainer(root, name) {
   return container;
 }
 
+/** A temporary folder with a space and a non-ASCII letter in its name, as a user directory may have. */
 function tempRoot() {
-  return mkdtempSync(join(tmpdir(), 'factory-repo-inventory-'));
+  const root = join(mkdtempSync(join(tmpdir(), 'factory-repo-inventory-')), 'Sam Lée');
+  mkdirSync(root);
+  return root;
 }
+
+/** A path as the inventory prints it: resolved by the filesystem, with forward slashes. */
+const onDisk = (path) => realpathSync.native(path).split(sep).join('/');
 
 describe('parseRemote', () => {
   test('parses an SSH URL', () => {
@@ -89,6 +96,12 @@ describe('parseRemote', () => {
 
   test('parses an HTTPS URL without a trailing .git', () => {
     assert.deepEqual(parseRemote('https://github.com/acme/widget'), { owner: 'acme', name: 'widget' });
+  });
+
+  test('reads a Windows path the same in either spelling, drive letter or UNC', () => {
+    for (const url of ['C:\\repos\\acme\\my widget.git', 'C:/repos/acme/my widget.git', '\\\\server\\acme\\my widget.git', '//server/acme/my widget']) {
+      assert.deepEqual(parseRemote(url), { owner: 'acme', name: 'my widget' }, url);
+    }
   });
 
   test('returns null for no URL', () => {
@@ -122,6 +135,32 @@ describe('scanRepos', () => {
     assert.deepEqual(entries[0].worktrees, ['feat-x', 'main']);
     assert.equal(entries[0].owner, 'acme');
     assert.equal(entries[0].name, 'team-factory');
+  });
+
+  test('tells worktrees apart whose paths share a prefix or a name, and leaves out a deleted one', () => {
+    const root = tempRoot();
+    const container = initBareContainer(root, 'team-factory');
+    for (const dir of ['feat one', 'feat two', 'été', 'a/fix', 'b/fix', 'gone']) {
+      git(container, 'worktree', 'add', '-q', '--detach', join(container, dir), 'main');
+    }
+    rmSync(join(container, 'gone'), { recursive: true });
+
+    const [{ worktrees }] = scanRepos(root, { run });
+
+    const whole = ['a/fix', 'b/fix'].map((dir) => onDisk(join(container, dir)));
+    assert.deepEqual(worktrees, [...whole, 'feat one', 'feat two', 'main', 'été'].sort());
+  });
+
+  test('a repository git refuses to read says so instead of looking empty', () => {
+    const root = tempRoot();
+    mkdirSync(join(root, 'broken'));
+    writeFileSync(join(root, 'broken', '.git'), 'gitdir: /nowhere/.bare\n');
+    initRepo(join(root, 'fine'));
+
+    const [broken, fine] = scanRepos(root, { run });
+
+    assert.match(broken.error, /git cannot read this repository/);
+    assert.equal('error' in fine, false);
   });
 
   test('skips a repo sitting inside a dependency folder', () => {
@@ -208,6 +247,18 @@ describe('remotes carry the real host', () => {
     assert.equal(entry.unresolvedAlias, false);
   });
 
+  test('a drive-letter or UNC remote is a local path, never looked up as an SSH alias', () => {
+    const root = tempRoot();
+    SSH_HOSTS.C = 'elsewhere.example.com';
+    for (const [index, remote] of ['C:/repos/acme/widget.git', 'C:\\repos\\acme\\widget.git', '\\\\server\\acme\\widget.git'].entries()) {
+      const dir = join(root, `widget-${index}`);
+      initRepo(dir, { remote });
+      const [entry] = scanRepos(root, { run }).filter(({ path }) => path.endsWith(`widget-${index}`));
+      assert.equal(entry.unresolvedAlias, false, remote);
+      assert.deepEqual([entry.owner, entry.name], ['acme', 'widget'], remote);
+    }
+  });
+
   test('a self-hosted SSH host that resolves as written is not flagged', () => {
     const root = tempRoot();
     initRepo(join(root, 'widget'), { remote: 'git@git.example.internal:team/widget.git' });
@@ -223,7 +274,7 @@ describe('teamFolder', () => {
     const root = tempRoot();
     initRepo(join(root, 'widget'));
     const container = initBareContainer(root, 'team-factory');
-    const expected = realpathSync(root);
+    const expected = realpathSync.native(root);
 
     assert.equal(teamFolder(join(root, 'widget'), { run }), expected);
     assert.equal(teamFolder(container, { run }), expected);
@@ -234,7 +285,7 @@ describe('teamFolder', () => {
     const root = tempRoot();
     initRepo(join(root, 'widget'));
 
-    assert.equal(teamFolder(root, { run }), realpathSync(root));
+    assert.equal(teamFolder(root, { run }), realpathSync.native(root));
   });
 });
 
@@ -286,7 +337,7 @@ describe('homeRegistry', () => {
     const registry = homeRegistry(home, { run });
 
     assert.equal(registry.workspace, 'factory');
-    assert.equal(registry.path, realpathSync(home));
+    assert.equal(registry.path, onDisk(home));
     assert.equal(registry.layout, 'plain');
     assert.equal(registry.name, 'platform-docs');
     assert.deepEqual(
@@ -346,11 +397,11 @@ describe('homeRegistry', () => {
       const registry = homeRegistry(start, { run });
       assert.equal(registry.workspace, 'factory', start);
       assert.equal(registry.layout, 'bare-clone', start);
-      assert.equal(registry.path, realpathSync(container), start);
+      assert.equal(registry.path, onDisk(container), start);
       assert.deepEqual(registry.pointers.map(({ name }) => name), ['shop-web'], start);
     }
     assert.equal(homeRegistry(container, { run }).worktree, null);
-    assert.equal(homeRegistry(join(container, 'feat-x'), { run }).worktree, realpathSync(join(container, 'feat-x')));
+    assert.equal(homeRegistry(join(container, 'feat-x'), { run }).worktree, onDisk(join(container, 'feat-x')));
   });
 
   test('a folder that is no git repository has no home', () => {
@@ -378,14 +429,14 @@ describe('homeRegistry', () => {
 
       const pointer = pointerOf(homeRegistry(home, { run }), 'shop-web');
 
-      assert.equal(pointer.path, realpathSync(child));
+      assert.equal(pointer.path, onDisk(child));
       assert.equal(pointer.exists, true);
       assert.equal(pointer.layout, 'bare-clone');
       assert.equal(pointer.defaultBranch, 'origin/main');
-      assert.deepEqual(pointer.checkout, { path: realpathSync(join(child, 'main')), branch: 'main' });
+      assert.deepEqual(pointer.checkout, { path: onDisk(join(child, 'main')), branch: 'main' });
       assert.deepEqual(pointer.worktrees, [
-        { path: realpathSync(join(child, 'feat-x')), branch: 'feat-x' },
-        { path: realpathSync(join(child, 'main')), branch: 'main' },
+        { path: onDisk(join(child, 'feat-x')), branch: 'feat-x' },
+        { path: onDisk(join(child, 'main')), branch: 'main' },
       ]);
       assert.equal(pointer.remoteMatches, true);
     });
@@ -401,7 +452,7 @@ describe('homeRegistry', () => {
 
       assert.equal(pointer.defaultBranch, 'main', 'with no origin/HEAD, the container\'s own HEAD names the default');
       assert.equal(pointer.checkout, null);
-      assert.deepEqual(pointer.worktrees, [{ path: realpathSync(join(child, 'feat-x')), branch: 'feat-x' }]);
+      assert.deepEqual(pointer.worktrees, [{ path: onDisk(join(child, 'feat-x')), branch: 'feat-x' }]);
       assert.equal(pointer.remoteMatches, null, 'a pointer with no remote cannot be matched');
     });
 
@@ -415,7 +466,7 @@ describe('homeRegistry', () => {
       const pointer = pointerOf(homeRegistry(home, { run }), 'payments');
 
       assert.equal(pointer.layout, 'plain');
-      assert.deepEqual(pointer.checkout, { path: realpathSync(child), branch: 'wip' });
+      assert.deepEqual(pointer.checkout, { path: onDisk(child), branch: 'wip' });
       assert.equal(pointer.worktrees, null);
     });
 
@@ -431,7 +482,7 @@ describe('homeRegistry', () => {
       const pointer = pointerOf(homeRegistry(home, { run }), 'payments');
 
       assert.equal(pointer.defaultBranch, 'origin/main');
-      assert.deepEqual(pointer.checkout, { path: realpathSync(child), branch: 'main' });
+      assert.deepEqual(pointer.checkout, { path: onDisk(child), branch: 'main' });
       assert.equal(pointer.branch, 'main');
     });
 
@@ -466,7 +517,7 @@ describe('homeRegistry', () => {
       assert.equal(pointerOf(registry, 'legacy').exists, false);
       assert.equal(pointerOf(registry, 'legacy').foundAt, null);
       assert.equal(pointerOf(registry, 'payments').exists, false);
-      assert.equal(pointerOf(registry, 'payments').foundAt, realpathSync(join(root, 'elsewhere', 'payments-old')));
+      assert.equal(pointerOf(registry, 'payments').foundAt, onDisk(join(root, 'elsewhere', 'payments-old')));
     });
 
     test('a child on disk whose remote is another repo is reported with the remote found', () => {
@@ -481,6 +532,32 @@ describe('homeRegistry', () => {
       assert.equal(pointer.foundRemote, 'git@github.com:acme/billing.git');
     });
 
+    test('a pointer to a directory with spaces or dots, and to a Windows path, resolves to that repository', () => {
+      const root = tempRoot();
+      initRepo(join(root, 'My Shop'), { remote: 'C:\\repos\\my shop.git' });
+      initRepo(join(root, 'site.js'), { remote: 'git@github.com:acme/site.js.git' });
+      const home = plainHome(root, [
+        'my shop (orders API): ../My Shop. Clone from C:/repos/my shop.git if missing. Likely stale.',
+        'site.js (web): ../site.js. Clone from git@github.com:acme/site.js.git if missing.',
+      ]);
+
+      const { pointers } = homeRegistry(home, { run });
+
+      assert.deepEqual(pointers.map(({ name, dir, remoteMatches }) => ({ name, dir, remoteMatches })), [
+        { name: 'my shop', dir: 'My Shop', remoteMatches: true },
+        { name: 'site.js', dir: 'site.js', remoteMatches: true },
+      ]);
+    });
+
+    test('a path taken by something git cannot read is not simply missing', () => {
+      const root = tempRoot();
+      mkdirSync(join(root, 'payments'));
+      writeFileSync(join(root, 'payments', '.git'), 'gitdir: /nowhere\n');
+      const home = plainHome(root, ['payments (service): ../payments. Clone from git@github.com:acme/payments.git if missing.']);
+
+      assert.match(pointerOf(homeRegistry(home, { run }), 'payments').error, /git cannot read/);
+    });
+
     test('local-path remotes match by repository name', () => {
       const root = tempRoot();
       initRepo(join(root, 'shop'), { remote: join(root, 'shop-origin.git') });
@@ -492,7 +569,7 @@ describe('homeRegistry', () => {
 });
 
 describe('the inventory CLI', () => {
-  const SCRIPT = new URL('../../src/skills/setup-factory-repo/scripts/inventory.mjs', import.meta.url).pathname;
+  const SCRIPT = fileURLToPath(new URL('../../src/skills/setup-factory-repo/scripts/inventory.mjs', import.meta.url));
 
   function inventory(dir) {
     const result = spawnSync(process.execPath, [SCRIPT, dir], { encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: GLOBAL_CONFIG } });
@@ -510,9 +587,9 @@ describe('the inventory CLI', () => {
 
     const output = inventory(join(container, 'main'));
 
-    assert.equal(output.teamFolder, realpathSync(root));
+    assert.equal(output.teamFolder, onDisk(root));
     assert.equal(output.home.workspace, 'factory');
-    assert.equal(output.home.path, realpathSync(container));
+    assert.equal(output.home.path, onDisk(container));
     assert.deepEqual(output.home.pointers.map(({ name, exists }) => ({ name, exists })), [{ name: 'shop-web', exists: true }]);
     assert.deepEqual(output.repos.map(({ name, factoryRepo }) => ({ name, factoryRepo })), [
       { name: 'ops', factoryRepo: true },
@@ -529,7 +606,7 @@ describe('the inventory CLI', () => {
 
     const output = inventory(root);
 
-    assert.equal(output.home.path, realpathSync(home));
+    assert.equal(output.home.path, onDisk(home));
     assert.deepEqual(output.home.pointers.map(({ name }) => name), ['web']);
   });
 
