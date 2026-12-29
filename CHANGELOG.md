@@ -1,5 +1,19 @@
 # katana-sdlc-skills
 
+## 0.23.3
+
+### Patch Changes
+
+- [#175](https://github.com/Meito-ai/katana-sdlc-skills/pull/175) - `build-up-spec` now asks, after publishing an epic, whether to slice it now, build it whole or decide later.
+  
+  - Building it whole records `Slicing: none` on the card and adds `ready-for-agent` once nothing is waiting. If your automation picks up everything labelled `ready-for-agent`, it now also picks up these epics.
+  - `check-ready` and `intake` report such an epic ready whatever its size. An epic without the line is routed as before.
+  - `implement-issue` delivers it without child tickets, as one PR per changed repo with commits named by requirement.
+
+- [#175](https://github.com/Meito-ai/katana-sdlc-skills/pull/175) - `check-ready` and `intake` no longer send a ticket to slicing because of its size, and `implement-issue` builds it as it stands. If one requirement is blocked, `implement-issue` finishes the others, reports the gap and has `open-pr` open drafts that name it.
+
+- [#175](https://github.com/Meito-ai/katana-sdlc-skills/pull/175) - `implement-issue` now continues an interrupted build when you run it again. It finds the item's branch, rechecks the requirements its commits name and builds the rest. If a finished requirement changed in the spec since, it names the requirement and asks whether to continue or restart. An unattended run stops and reports it instead.
+
 ## 0.23.2
 
 ### Patch Changes
