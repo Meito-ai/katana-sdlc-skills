@@ -101,9 +101,13 @@ Only if the user approved bare-clone conversion: follow [bare-clone.md](bare-clo
 
 1. Update `dependencies.apm` per [skills.md](skills.md), [migrations.md](migrations.md), and
    [upstream-pins.md](upstream-pins.md): migrate moved/consolidated entries, uninstall retired or
-   unselected skills, align all katana pins to setup's ref, and maintain upstream union pins.
+   unselected skills (running `apm prune` when removing a skill with transitive upstreams such as
+   `ux-design`), align all katana pins to setup's ref, and maintain upstream union pins without
+   silently replacing conflicting user pins.
 2. Run `apm install`.
-3. **Verify**: `apm install --frozen` exits 0, `apm.lock.yaml` holds one package per upstream, and
+3. **Verify**: `apm install --frozen` exits 0, `apm.lock.yaml` holds expected upstream pins with
+   each selected target receiving its required capabilities (including `impeccable` with
+   `reference/shape.md`, `design-critique`, and `design-handoff` when `ux-design` is selected), and
    no removed or retired skill remains in `apm.yml`, `apm.lock.yaml`, or deployed skill folders. If
    verification fails, follow [upstream-pins.md](upstream-pins.md).
 
@@ -124,7 +128,7 @@ Never delete consumer-authored docs, verification maps, ADRs, tests, or runbooks
   files (`git status --short`); `apm install --frozen` result.
 - Remind the user nothing is committed yet.
 - List installed entry points: `/intake`, `/build-up-spec`, `/bug-intake`, `/slice-spec`, `/wsjf`,
-  `/tech-design`, `/implement-issue`, `/open-pr`, `/check-merge`, `/security-review`, `/clone-code-repos`,
-  `/paas-pulumi-infra-setup` (only those installed) plus branch-file notes.
+  `/tech-design`, `/ux-design`, `/implement-issue`, `/open-pr`, `/check-merge`, `/security-review`,
+  `/clone-code-repos`, `/paas-pulumi-infra-setup` (only those installed) plus branch-file notes.
 - Note that rerunning `/setup-katana-skills` updates pins and rewrites the block, while
   `/setup-katana-skills tracker`, `slicing` or `language` updates those settings alone.

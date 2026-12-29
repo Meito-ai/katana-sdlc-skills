@@ -1,0 +1,42 @@
+# Per-skill manifest: consumers install this skill by its subpath, and a
+# subpath install reads THIS file, not the repo root's.
+#
+# `version:` is kept equal to package.json by scripts/sync-apm-version.js.
+# Requires apm >= 0.39.4 for per-dependency `targets:` scoping.
+name: ux-design
+version: 0.24.0
+description: Draft, critique, and publish designer-approved UX handoffs before implementation
+license: MIT
+
+# Target-scoped Impeccable builds (shape ships inside impeccable/reference/shape.md)
+# and individual Anthropic design skill folders (avoiding plugin connectors/MCP).
+# SKILL.md states the same requirements in prose because a consumer's own pin
+# can conflict or win.
+dependencies:
+  apm:
+    - git: pbakaus/impeccable
+      path: .agents/skills/impeccable
+      ref: skill-v4.13.22
+      targets:
+        - agent-skills
+        - antigravity
+        - codex
+        - copilot
+        - cursor
+        - gemini
+        - grok-build
+        - hermes
+        - kiro
+        - opencode
+        - windsurf
+    - git: pbakaus/impeccable
+      path: .claude/skills/impeccable
+      ref: skill-v4.13.22
+      targets:
+        - claude
+    - git: anthropics/knowledge-work-plugins
+      path: design/skills/design-critique
+      ref: cda82fc853026cda5cfac488ea6d931cf5c89859
+    - git: anthropics/knowledge-work-plugins
+      path: design/skills/design-handoff
+      ref: cda82fc853026cda5cfac488ea6d931cf5c89859
