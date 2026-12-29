@@ -71,7 +71,8 @@ requirements.
   or mark `(new)` with why; `[add testing seams]` when deferred.
 - **Acceptance criteria**: [EARS](ears.md); include `Repo DoD` link only if the repo's knowledge
   base defines one.
-- **Out of scope**: always present. **Sources**: standalone issues only.
+- **Out of scope**: always present. **Sources**: standalone issues always; epic slices only when
+  linking to a verified epic UX handoff revision (one pointer line, never duplicating the handoff).
 - **Priority / WSJF**: classify tasks independently of `wsjf` via the value test (_"if shipped
   alone, would someone gain measurable value?"_). A task with a parent epic carries
   `Inherits <epic>'s priority.` once (under `## WSJF` when `wsjf` is installed, or as a standalone

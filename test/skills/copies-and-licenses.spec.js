@@ -58,6 +58,7 @@ describe('byte-equality of intentionally copied files', () => {
       'build-up-spec',
       'bug-intake',
       'tech-design',
+      'ux-design',
       'setup-katana-skills',
       'setup-factory-repo',
       'clone-code-repos',

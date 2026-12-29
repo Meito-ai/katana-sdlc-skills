@@ -9,4 +9,4 @@ Read this when invoked as an unattended worker on a bounded task (for example, i
 - **Never modify trackers or PRs unless explicitly assigned:** skip `implement-issue` Step 1's tracker move, do not comment on, label, or update tracker items, and skip Step 5's push and `open-pr` handoff. When tracker updates are explicitly assigned, use `issue-tracker` with mapped states/labels and incremental label updates.
 - Commit verified implementation and any fixes locally before running `code-review` and `security-review` so `base...HEAD` covers the actual commits.
 - Run the [cut pass](../open-pr/cut-pass.md). Leave it to the integrated change only when the caller says the task is part of a larger delivery.
-- Return results in plain prose: what changed, tested commit SHAs and branches per repo, checks run and their outcomes, review findings, the `**Cut pass:**` line, any verification gaps, and any open decisions or blockers.
+- Return results in plain prose: what changed, tested commit SHAs and branches per repo, checks run and their outcomes, review findings, the `**Cut pass:**` line, any verification or UX handoff gaps, and any open decisions or blockers.

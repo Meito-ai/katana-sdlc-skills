@@ -12,10 +12,11 @@ export const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export const NO_SKILLS = join(REPO_ROOT, 'eval');
 
 /** Runs a scenario with a scripted agent: one function per turn, given CLI helpers bound to its sandbox. */
-export async function runScripted(id, script) {
+export async function runScripted(id, script, { turns } = {}) {
   let turn = 0;
   const scenario = getScenario(id);
-  return runScenario({ ...scenario, turns: scenario.turns.slice(0, script.length) }, {
+  const selected = turns ? turns.map((i) => scenario.turns[i]) : scenario.turns.slice(0, script.length);
+  return runScenario({ ...scenario, turns: selected }, {
     repoRoot: REPO_ROOT,
     skillsRoot: NO_SKILLS,
     agentRunner: async ({ cwd, sb }) => {

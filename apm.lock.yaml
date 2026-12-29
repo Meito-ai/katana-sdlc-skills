@@ -143,6 +143,7 @@ dependencies:
   - .agents/skills/build-up-spec/preview.md
   - .agents/skills/build-up-spec/refining.md
   - .agents/skills/build-up-spec/restate.md
+  - .agents/skills/build-up-spec/ux-design.md
   - .agents/skills/build-up-spec/wontfix.md
   - .claude/skills/build-up-spec
   - .claude/skills/build-up-spec/LICENSE-mattpocock-skills
@@ -158,39 +159,42 @@ dependencies:
   - .claude/skills/build-up-spec/preview.md
   - .claude/skills/build-up-spec/refining.md
   - .claude/skills/build-up-spec/restate.md
+  - .claude/skills/build-up-spec/ux-design.md
   - .claude/skills/build-up-spec/wontfix.md
   deployed_file_hashes:
     .agents/skills/build-up-spec/LICENSE-mattpocock-skills: sha256:0755870a7c77908fb9b894e8ab5b245917f25ea8e1eeba549b7250fd7283b8cd
-    .agents/skills/build-up-spec/SKILL.md: sha256:cd857095ddf52d9a3e44b50ad1d7dace73ca142524937e4c0ee967875e57cb4e
+    .agents/skills/build-up-spec/SKILL.md: sha256:997b8c12f5b431c8695f4604e32b8de3a1439cf7635fce2477330ef0042bf5e3
     .agents/skills/build-up-spec/apm.yml: sha256:453207c19f68a6d6d8965bbc13b49c99a0a2b6eae3d0c15ef2aff1c05b71a869
-    .agents/skills/build-up-spec/branches.md: sha256:dbd3e230c5e73793683aec4e4dc0f16c08ce519311902ea34b468d49e723b625
-    .agents/skills/build-up-spec/deferred.md: sha256:7f8bedcf704114e8fd9defcf637910d38d9c9957e80465645f2c54a4b4db1779
+    .agents/skills/build-up-spec/branches.md: sha256:58eaea365721ed616e314d75aa5bbe73410a4741d84151182070260983b2ce8b
+    .agents/skills/build-up-spec/deferred.md: sha256:3367dba9003715302c061213d69777b6319c5a28a4bd1b55dc31de29521b9331
     .agents/skills/build-up-spec/duplicates.md: sha256:1242cb495df7e773d128040393a45683d751e48f2d945900b3994f8af44916b9
-    .agents/skills/build-up-spec/edits.md: sha256:e7b7b3d739e02a5d47bb8ebb77c3ba3c903c617d83cf78470935ad585debbe7d
+    .agents/skills/build-up-spec/edits.md: sha256:308bcded1f8a660b15d81d575a5d64aa3be90d17072bdacae9b34476cf0585a7
     .agents/skills/build-up-spec/epic.md: sha256:a27ff8e6780f5945dabdbffc79ab9de02bcf84a6966838f872a0eff04d93c2ef
     .agents/skills/build-up-spec/interview.md: sha256:dfa767c943900430c4da7d810023cc43b1a2ad75ef898a77a9528335a19a9482
     .agents/skills/build-up-spec/moves.md: sha256:c017b16c2d090e5862409c3d16593d324cb054529432f312eff968d3740029ad
-    .agents/skills/build-up-spec/preview.md: sha256:574194ff6ac650358658db92c7be729cdba64ef12eb5c62cf153e95637f0c992
+    .agents/skills/build-up-spec/preview.md: sha256:bd8a2b2256f24d4fe37c8e399fb3bcb821a7cc04b23217e8b8b3dc3895b6bb4a
     .agents/skills/build-up-spec/refining.md: sha256:ccc8f265bd5de00d2019828865f09be100c988a9d32a534d78467577ef71ba13
     .agents/skills/build-up-spec/restate.md: sha256:c98d22d8009b5923cf18892af8683b77c3ec284f13a7af5bf3eab3a4082fece7
+    .agents/skills/build-up-spec/ux-design.md: sha256:8fa09d708285920913fd982fa12d73611ca32d88a3a6cdb4d9c28ad76611d8c1
     .agents/skills/build-up-spec/wontfix.md: sha256:2f53496790db5a8e6b6aebb164adad3e586d2bee301ff96644707c180d84d36c
     .claude/skills/build-up-spec/LICENSE-mattpocock-skills: sha256:0755870a7c77908fb9b894e8ab5b245917f25ea8e1eeba549b7250fd7283b8cd
-    .claude/skills/build-up-spec/SKILL.md: sha256:cd857095ddf52d9a3e44b50ad1d7dace73ca142524937e4c0ee967875e57cb4e
+    .claude/skills/build-up-spec/SKILL.md: sha256:997b8c12f5b431c8695f4604e32b8de3a1439cf7635fce2477330ef0042bf5e3
     .claude/skills/build-up-spec/apm.yml: sha256:453207c19f68a6d6d8965bbc13b49c99a0a2b6eae3d0c15ef2aff1c05b71a869
-    .claude/skills/build-up-spec/branches.md: sha256:dbd3e230c5e73793683aec4e4dc0f16c08ce519311902ea34b468d49e723b625
-    .claude/skills/build-up-spec/deferred.md: sha256:7f8bedcf704114e8fd9defcf637910d38d9c9957e80465645f2c54a4b4db1779
+    .claude/skills/build-up-spec/branches.md: sha256:58eaea365721ed616e314d75aa5bbe73410a4741d84151182070260983b2ce8b
+    .claude/skills/build-up-spec/deferred.md: sha256:3367dba9003715302c061213d69777b6319c5a28a4bd1b55dc31de29521b9331
     .claude/skills/build-up-spec/duplicates.md: sha256:1242cb495df7e773d128040393a45683d751e48f2d945900b3994f8af44916b9
-    .claude/skills/build-up-spec/edits.md: sha256:e7b7b3d739e02a5d47bb8ebb77c3ba3c903c617d83cf78470935ad585debbe7d
+    .claude/skills/build-up-spec/edits.md: sha256:308bcded1f8a660b15d81d575a5d64aa3be90d17072bdacae9b34476cf0585a7
     .claude/skills/build-up-spec/epic.md: sha256:a27ff8e6780f5945dabdbffc79ab9de02bcf84a6966838f872a0eff04d93c2ef
     .claude/skills/build-up-spec/interview.md: sha256:dfa767c943900430c4da7d810023cc43b1a2ad75ef898a77a9528335a19a9482
     .claude/skills/build-up-spec/moves.md: sha256:c017b16c2d090e5862409c3d16593d324cb054529432f312eff968d3740029ad
-    .claude/skills/build-up-spec/preview.md: sha256:574194ff6ac650358658db92c7be729cdba64ef12eb5c62cf153e95637f0c992
+    .claude/skills/build-up-spec/preview.md: sha256:bd8a2b2256f24d4fe37c8e399fb3bcb821a7cc04b23217e8b8b3dc3895b6bb4a
     .claude/skills/build-up-spec/refining.md: sha256:ccc8f265bd5de00d2019828865f09be100c988a9d32a534d78467577ef71ba13
     .claude/skills/build-up-spec/restate.md: sha256:c98d22d8009b5923cf18892af8683b77c3ec284f13a7af5bf3eab3a4082fece7
+    .claude/skills/build-up-spec/ux-design.md: sha256:8fa09d708285920913fd982fa12d73611ca32d88a3a6cdb4d9c28ad76611d8c1
     .claude/skills/build-up-spec/wontfix.md: sha256:2f53496790db5a8e6b6aebb164adad3e586d2bee301ff96644707c180d84d36c
   source: local
   local_path: ./src/skills/sdlc/planning/build-up-spec
-  content_hash: sha256:05097cfcda6d5147a9b9000e3fc940fb4c9c31b73fbe4609d73baa8eb9a7640f
+  content_hash: sha256:7eebf82a7a69eeabae8bf466d6cfc4b3ab512845cdcd5e9bf77180153c60a6b1
   is_dev: true
   declared_license: MIT
 - repo_url: _local/check-merge
@@ -227,11 +231,11 @@ dependencies:
   - .claude/skills/check-ready
   - .claude/skills/check-ready/SKILL.md
   deployed_file_hashes:
-    .agents/skills/check-ready/SKILL.md: sha256:27945fe9fe2273067aae9cfda2c6cd103781b215bed8f3ac009b3c4179c15473
-    .claude/skills/check-ready/SKILL.md: sha256:27945fe9fe2273067aae9cfda2c6cd103781b215bed8f3ac009b3c4179c15473
+    .agents/skills/check-ready/SKILL.md: sha256:f8e70d5ad5276ff0f162944011027049badb09046f32cc0fd0929441e2ec3db9
+    .claude/skills/check-ready/SKILL.md: sha256:f8e70d5ad5276ff0f162944011027049badb09046f32cc0fd0929441e2ec3db9
   source: local
   local_path: ./src/skills/sdlc/planning/check-ready
-  content_hash: sha256:e0e7c2442402078fc01023fc8b5978215843d559bb99f7d57962b9bd6c2a24e7
+  content_hash: sha256:2c0b606f5949045a67a7ff29c3952ba62ff4ebfbef508f8f486b13681e090fcd
   is_dev: true
 - repo_url: _local/clone-code-repos
   name: clone-code-repos
@@ -285,25 +289,25 @@ dependencies:
   - .claude/skills/draft-spec/severity.md
   - .claude/skills/draft-spec/templates.md
   deployed_file_hashes:
-    .agents/skills/draft-spec/SKILL.md: sha256:08cd12ca317e05f8535e85597a9784b625be78ae9d02bfd8f30d646d0e178fca
+    .agents/skills/draft-spec/SKILL.md: sha256:f8e8a70a022ad2f82c085eb6be56d78398eea366a7d34fed45f8505569e3c532
     .agents/skills/draft-spec/bug.md: sha256:6fb2ca68fcf9b66ffc9793b6e3191874428825918dfaf929aa87310eafab51a4
     .agents/skills/draft-spec/ears.md: sha256:d9dd9deda171908ee9cec01ede17dc22b3434369d7a23aacb70546d8794d80b1
     .agents/skills/draft-spec/epic.md: sha256:8d95556f4f36a4f3399aa0812d0efa3d2177a140e7e424d5fafa3da6e896f2ce
-    .agents/skills/draft-spec/issue-template.md: sha256:3d18b42db5f5e5fe0e5c491e0ed358f80f40dbc733a9d279d1180fa37a38dbd6
+    .agents/skills/draft-spec/issue-template.md: sha256:a0ab25adbf5ea63cd77794c36941d6a9f4bbf3a8a552d824cd69ea2f4b07e425
     .agents/skills/draft-spec/scope.md: sha256:7ca91d461c96066642662444e69ad906a24c3d89c48c72aa30c33e09c077d0b9
     .agents/skills/draft-spec/severity.md: sha256:bbfd8afd0a03afd8772b9ebb79f9521f82e2aa0831259ec6b4a6e44bf94581b5
     .agents/skills/draft-spec/templates.md: sha256:c1c33a01649f380fbcb91a50746215410e9225a15387985b8550269e11366be6
-    .claude/skills/draft-spec/SKILL.md: sha256:08cd12ca317e05f8535e85597a9784b625be78ae9d02bfd8f30d646d0e178fca
+    .claude/skills/draft-spec/SKILL.md: sha256:f8e8a70a022ad2f82c085eb6be56d78398eea366a7d34fed45f8505569e3c532
     .claude/skills/draft-spec/bug.md: sha256:6fb2ca68fcf9b66ffc9793b6e3191874428825918dfaf929aa87310eafab51a4
     .claude/skills/draft-spec/ears.md: sha256:d9dd9deda171908ee9cec01ede17dc22b3434369d7a23aacb70546d8794d80b1
     .claude/skills/draft-spec/epic.md: sha256:8d95556f4f36a4f3399aa0812d0efa3d2177a140e7e424d5fafa3da6e896f2ce
-    .claude/skills/draft-spec/issue-template.md: sha256:3d18b42db5f5e5fe0e5c491e0ed358f80f40dbc733a9d279d1180fa37a38dbd6
+    .claude/skills/draft-spec/issue-template.md: sha256:a0ab25adbf5ea63cd77794c36941d6a9f4bbf3a8a552d824cd69ea2f4b07e425
     .claude/skills/draft-spec/scope.md: sha256:7ca91d461c96066642662444e69ad906a24c3d89c48c72aa30c33e09c077d0b9
     .claude/skills/draft-spec/severity.md: sha256:bbfd8afd0a03afd8772b9ebb79f9521f82e2aa0831259ec6b4a6e44bf94581b5
     .claude/skills/draft-spec/templates.md: sha256:c1c33a01649f380fbcb91a50746215410e9225a15387985b8550269e11366be6
   source: local
   local_path: ./src/skills/sdlc/planning/draft-spec
-  content_hash: sha256:20af46e28182153f7057a99e9f2e55d2f2d22dee6b300ee7118e03669a1f6d94
+  content_hash: sha256:85368cfca5e70f451701e97478b6cd30e5668295b7e890387f543715c6529277
   is_dev: true
 - repo_url: _local/implement-issue
   name: implement-issue
@@ -329,21 +333,21 @@ dependencies:
   deployed_file_hashes:
     .agents/skills/implement-issue/LICENSE-mattpocock-skills: sha256:615465703776018fe26b7936b91d197fea2366a158dbd1c73e2c72bc1c4c6177
     .agents/skills/implement-issue/LICENSE-ponytail: sha256:cd66be26b2d9ed2972dbd77a736c629453850ec94a9fbfcbadfcc3db138a941d
-    .agents/skills/implement-issue/SKILL.md: sha256:a671b0e5c36a22d42b06f772d1df34913d21dd288f3233a2f6ae0775c2e9ac1b
+    .agents/skills/implement-issue/SKILL.md: sha256:eecd7df4d7b7d1de3dde0c1389cfb6105fbfefacfa5d46c35700b6d595bd98f4
     .agents/skills/implement-issue/apm.yml: sha256:8d5da0fefd2b09f32f2aa84a797a59f7180a51f056466bda1f803468c7988d84
-    .agents/skills/implement-issue/headless.md: sha256:791a285fe17d8ae60f589788dde2adcd3f6f83a49283cd931763765d1778fd6b
+    .agents/skills/implement-issue/headless.md: sha256:ca34076eace47bc3c07c410b2ab72843470786978dcbb5ea56131d866646ca59
     .agents/skills/implement-issue/multi-repo.md: sha256:c1fd1942e698ae0b3136f25cac8d1bf925aa9e4f678489c3c42fa7020256d8bc
     .agents/skills/implement-issue/resuming.md: sha256:b0991616e09d4cbcc4a1361d489f8fcda2e73158b3e5a71d16c56286d82b2534
     .claude/skills/implement-issue/LICENSE-mattpocock-skills: sha256:615465703776018fe26b7936b91d197fea2366a158dbd1c73e2c72bc1c4c6177
     .claude/skills/implement-issue/LICENSE-ponytail: sha256:cd66be26b2d9ed2972dbd77a736c629453850ec94a9fbfcbadfcc3db138a941d
-    .claude/skills/implement-issue/SKILL.md: sha256:a671b0e5c36a22d42b06f772d1df34913d21dd288f3233a2f6ae0775c2e9ac1b
+    .claude/skills/implement-issue/SKILL.md: sha256:eecd7df4d7b7d1de3dde0c1389cfb6105fbfefacfa5d46c35700b6d595bd98f4
     .claude/skills/implement-issue/apm.yml: sha256:8d5da0fefd2b09f32f2aa84a797a59f7180a51f056466bda1f803468c7988d84
-    .claude/skills/implement-issue/headless.md: sha256:791a285fe17d8ae60f589788dde2adcd3f6f83a49283cd931763765d1778fd6b
+    .claude/skills/implement-issue/headless.md: sha256:ca34076eace47bc3c07c410b2ab72843470786978dcbb5ea56131d866646ca59
     .claude/skills/implement-issue/multi-repo.md: sha256:c1fd1942e698ae0b3136f25cac8d1bf925aa9e4f678489c3c42fa7020256d8bc
     .claude/skills/implement-issue/resuming.md: sha256:b0991616e09d4cbcc4a1361d489f8fcda2e73158b3e5a71d16c56286d82b2534
   source: local
   local_path: ./src/skills/sdlc/delivery/implement-issue
-  content_hash: sha256:d52cfeca16fbed50a777cda5ad92fcbc4209e2202b83fe5a4d74b357d69896e7
+  content_hash: sha256:50f8b8a60edc069e74a888525c167e8d47037d00ea5b5864e363041a1d3a0c10
   is_dev: true
   declared_license: MIT
 - repo_url: _local/intake
@@ -364,15 +368,15 @@ dependencies:
   deployed_file_hashes:
     .agents/skills/intake/LICENSE-mattpocock-skills: sha256:d43c9290f231ed81d8ea34a18822dc480f70dc276e32a1ea6bd4a1868cca262e
     .agents/skills/intake/LICENSE-warp-factory-examples: sha256:f60affcd96e7e4ca2a23bb8574bfd1cf65081ba279caddd33856ab24b2f24c0c
-    .agents/skills/intake/SKILL.md: sha256:1c2653a16aac44f08b033ca424f3582eff66a48263e74bb65bf9a697128a1fa2
+    .agents/skills/intake/SKILL.md: sha256:d6b3a4aaa360085770b0776d9d55de56ddaf18513ea432e8a6d30dc243ec37b8
     .agents/skills/intake/answer.md: sha256:5ab5d079189c8906140ad56f397cebd517121011bd4a82db0602aa8e0383b60e
     .claude/skills/intake/LICENSE-mattpocock-skills: sha256:d43c9290f231ed81d8ea34a18822dc480f70dc276e32a1ea6bd4a1868cca262e
     .claude/skills/intake/LICENSE-warp-factory-examples: sha256:f60affcd96e7e4ca2a23bb8574bfd1cf65081ba279caddd33856ab24b2f24c0c
-    .claude/skills/intake/SKILL.md: sha256:1c2653a16aac44f08b033ca424f3582eff66a48263e74bb65bf9a697128a1fa2
+    .claude/skills/intake/SKILL.md: sha256:d6b3a4aaa360085770b0776d9d55de56ddaf18513ea432e8a6d30dc243ec37b8
     .claude/skills/intake/answer.md: sha256:5ab5d079189c8906140ad56f397cebd517121011bd4a82db0602aa8e0383b60e
   source: local
   local_path: ./src/skills/sdlc/planning/intake
-  content_hash: sha256:fcfe5db631364802839f72b6df098c3fe2f2ba8bfc179010505d84318bd511f8
+  content_hash: sha256:72a3430cb1793fa590506c78197a6793ef9e6355e863a37301a64303149be6fb
   is_dev: true
 - repo_url: _local/issue-tracker
   name: issue-tracker
@@ -710,8 +714,8 @@ dependencies:
   - .claude/skills/setup-katana-skills/visual-pr.md
   deployed_file_hashes:
     .agents/skills/setup-katana-skills/LICENSE-mattpocock-skills: sha256:f9776409d2cfebb8358932b8eb1f10f13318ae9f2ac32711ff98a9ef8313420d
-    .agents/skills/setup-katana-skills/SKILL.md: sha256:bf65c105533e96d4e11cb3253d92a590aab302cac76f5a9e5fe846c1dfa4334a
-    .agents/skills/setup-katana-skills/agents-block.md: sha256:0d08419c1f7c9a897ddff5ac3f96a101d9a5986115ae96d9117b3210f20d1172
+    .agents/skills/setup-katana-skills/SKILL.md: sha256:4591ab9d7a752df0aeae7f00dcb6063dfeb619a2fc3d115899f1815be74f2535
+    .agents/skills/setup-katana-skills/agents-block.md: sha256:21a1e32f8b344a05701600a2c0316a79769ec20905fcf4f728fa453161e63a26
     .agents/skills/setup-katana-skills/bare-clone.md: sha256:6cbdbc67231891358c578cd09b199136c59c0f2f0774beffe3d1817594abc43e
     .agents/skills/setup-katana-skills/factory-repo.md: sha256:bf5d02cb8ffa8ef0bdc16a0a66f44b21d1fad67d3ec7f7db73db16e9f6672d6b
     .agents/skills/setup-katana-skills/interview.md: sha256:dfa767c943900430c4da7d810023cc43b1a2ad75ef898a77a9528335a19a9482
@@ -719,14 +723,14 @@ dependencies:
     .agents/skills/setup-katana-skills/migrations.md: sha256:adb7c45351aa85594bafae620e91fa30ff7f4b99b381bd54a23b01e33c85aa23
     .agents/skills/setup-katana-skills/reconfigure.md: sha256:37b69c0a2e592895fb0779e6a6f033abd3c035784b6b67f2b28584bd28d47334
     .agents/skills/setup-katana-skills/scripts/inventory.mjs: sha256:98c83baca08a3a4038af0954e20f9c3572c9d2a541d7d5aaf0d3750deb50f61e
-    .agents/skills/setup-katana-skills/skills.md: sha256:88026c5abea6a51c5eb85643c0103ee9fd44233299104409f819c8f9cf96a1b9
+    .agents/skills/setup-katana-skills/skills.md: sha256:d6aeae1e65992cc5107bddaea21ddbc1e15c9a6eace21d121c65358797936b59
     .agents/skills/setup-katana-skills/slicing.md: sha256:0ade1253b9be2fd37ca119b8332e5826d919780561e2e39747f95cdf37b922a7
     .agents/skills/setup-katana-skills/tracker.md: sha256:5721eecd81095d47e1bf5b5c25ab45c760190e09d221498ccfef37fe6030482b
-    .agents/skills/setup-katana-skills/upstream-pins.md: sha256:1dbeae64b561917877294b3f1a51689a4a0899134ed8ef6ecab465a9d30bfa2a
+    .agents/skills/setup-katana-skills/upstream-pins.md: sha256:4ba37de93992a8e1d2511465e8472675c6323fbf44c3101e418ac379e898bdaf
     .agents/skills/setup-katana-skills/visual-pr.md: sha256:4bd6b6290c662d319010e624cd49eb54bf887836a1684248c75682ba7df82f2a
     .claude/skills/setup-katana-skills/LICENSE-mattpocock-skills: sha256:f9776409d2cfebb8358932b8eb1f10f13318ae9f2ac32711ff98a9ef8313420d
-    .claude/skills/setup-katana-skills/SKILL.md: sha256:bf65c105533e96d4e11cb3253d92a590aab302cac76f5a9e5fe846c1dfa4334a
-    .claude/skills/setup-katana-skills/agents-block.md: sha256:0d08419c1f7c9a897ddff5ac3f96a101d9a5986115ae96d9117b3210f20d1172
+    .claude/skills/setup-katana-skills/SKILL.md: sha256:4591ab9d7a752df0aeae7f00dcb6063dfeb619a2fc3d115899f1815be74f2535
+    .claude/skills/setup-katana-skills/agents-block.md: sha256:21a1e32f8b344a05701600a2c0316a79769ec20905fcf4f728fa453161e63a26
     .claude/skills/setup-katana-skills/bare-clone.md: sha256:6cbdbc67231891358c578cd09b199136c59c0f2f0774beffe3d1817594abc43e
     .claude/skills/setup-katana-skills/factory-repo.md: sha256:bf5d02cb8ffa8ef0bdc16a0a66f44b21d1fad67d3ec7f7db73db16e9f6672d6b
     .claude/skills/setup-katana-skills/interview.md: sha256:dfa767c943900430c4da7d810023cc43b1a2ad75ef898a77a9528335a19a9482
@@ -734,14 +738,14 @@ dependencies:
     .claude/skills/setup-katana-skills/migrations.md: sha256:adb7c45351aa85594bafae620e91fa30ff7f4b99b381bd54a23b01e33c85aa23
     .claude/skills/setup-katana-skills/reconfigure.md: sha256:37b69c0a2e592895fb0779e6a6f033abd3c035784b6b67f2b28584bd28d47334
     .claude/skills/setup-katana-skills/scripts/inventory.mjs: sha256:98c83baca08a3a4038af0954e20f9c3572c9d2a541d7d5aaf0d3750deb50f61e
-    .claude/skills/setup-katana-skills/skills.md: sha256:88026c5abea6a51c5eb85643c0103ee9fd44233299104409f819c8f9cf96a1b9
+    .claude/skills/setup-katana-skills/skills.md: sha256:d6aeae1e65992cc5107bddaea21ddbc1e15c9a6eace21d121c65358797936b59
     .claude/skills/setup-katana-skills/slicing.md: sha256:0ade1253b9be2fd37ca119b8332e5826d919780561e2e39747f95cdf37b922a7
     .claude/skills/setup-katana-skills/tracker.md: sha256:5721eecd81095d47e1bf5b5c25ab45c760190e09d221498ccfef37fe6030482b
-    .claude/skills/setup-katana-skills/upstream-pins.md: sha256:1dbeae64b561917877294b3f1a51689a4a0899134ed8ef6ecab465a9d30bfa2a
+    .claude/skills/setup-katana-skills/upstream-pins.md: sha256:4ba37de93992a8e1d2511465e8472675c6323fbf44c3101e418ac379e898bdaf
     .claude/skills/setup-katana-skills/visual-pr.md: sha256:4bd6b6290c662d319010e624cd49eb54bf887836a1684248c75682ba7df82f2a
   source: local
   local_path: ./src/skills/setup-katana-skills
-  content_hash: sha256:e9fad3ade95d387cd09bf4b998bd163e256a259562b2ee64c342823e9f34ef86
+  content_hash: sha256:b4210d70095cd48685d9191977841091ba18cdb917d34ceb977743a98e2b7e0b
   is_dev: true
 - repo_url: _local/slice-spec
   name: slice-spec
@@ -772,7 +776,7 @@ dependencies:
   - .claude/skills/slice-spec/ui-design.md
   deployed_file_hashes:
     .agents/skills/slice-spec/LICENSE-mattpocock-skills: sha256:1f18f5dc649ad0fb39f20af63413865148251dfdce221d2f6cde1b8ac231ff71
-    .agents/skills/slice-spec/SKILL.md: sha256:33105c6ac5b022c304e1929ec7704e68ef97c91e8db20baebda5ba182db19cf9
+    .agents/skills/slice-spec/SKILL.md: sha256:c3b25d2530c420a78625f338430940e5178808bb4a95ce2276de852b90050e7f
     .agents/skills/slice-spec/changing.md: sha256:3df0bd239fd6c165abde7a2664db6c25b1d84a3d44bcd6b64092e32296ca185f
     .agents/skills/slice-spec/labels.md: sha256:330bb52a2ce7598a66bb266b439e5fcb151d0c7638572bcdaf026c40490782dd
     .agents/skills/slice-spec/moves.md: sha256:c017b16c2d090e5862409c3d16593d324cb054529432f312eff968d3740029ad
@@ -780,9 +784,9 @@ dependencies:
     .agents/skills/slice-spec/recovery.md: sha256:5cf563bee1784d5859653758b1a277969f74812fec58f30935806a731fe27e68
     .agents/skills/slice-spec/strategies.md: sha256:ac57067be7544b29be0a15c544f163945f0d66e402286b2d5a90314a56c44426
     .agents/skills/slice-spec/toggles.md: sha256:09e6bca10256e0f8de37624cedc6de8489bfd888e743336a71391ad84df92ce6
-    .agents/skills/slice-spec/ui-design.md: sha256:054a54144c7a200e1b9dd82987f704fede3c6d1d8fe0d72785556b2a1cbf7a1b
+    .agents/skills/slice-spec/ui-design.md: sha256:f4e6e28f5cba9b0e95c149d2dc5b8c611234d67fcf36678dbb3ebe1fbd8bf7e6
     .claude/skills/slice-spec/LICENSE-mattpocock-skills: sha256:1f18f5dc649ad0fb39f20af63413865148251dfdce221d2f6cde1b8ac231ff71
-    .claude/skills/slice-spec/SKILL.md: sha256:33105c6ac5b022c304e1929ec7704e68ef97c91e8db20baebda5ba182db19cf9
+    .claude/skills/slice-spec/SKILL.md: sha256:c3b25d2530c420a78625f338430940e5178808bb4a95ce2276de852b90050e7f
     .claude/skills/slice-spec/changing.md: sha256:3df0bd239fd6c165abde7a2664db6c25b1d84a3d44bcd6b64092e32296ca185f
     .claude/skills/slice-spec/labels.md: sha256:330bb52a2ce7598a66bb266b439e5fcb151d0c7638572bcdaf026c40490782dd
     .claude/skills/slice-spec/moves.md: sha256:c017b16c2d090e5862409c3d16593d324cb054529432f312eff968d3740029ad
@@ -790,10 +794,10 @@ dependencies:
     .claude/skills/slice-spec/recovery.md: sha256:5cf563bee1784d5859653758b1a277969f74812fec58f30935806a731fe27e68
     .claude/skills/slice-spec/strategies.md: sha256:ac57067be7544b29be0a15c544f163945f0d66e402286b2d5a90314a56c44426
     .claude/skills/slice-spec/toggles.md: sha256:09e6bca10256e0f8de37624cedc6de8489bfd888e743336a71391ad84df92ce6
-    .claude/skills/slice-spec/ui-design.md: sha256:054a54144c7a200e1b9dd82987f704fede3c6d1d8fe0d72785556b2a1cbf7a1b
+    .claude/skills/slice-spec/ui-design.md: sha256:f4e6e28f5cba9b0e95c149d2dc5b8c611234d67fcf36678dbb3ebe1fbd8bf7e6
   source: local
   local_path: ./src/skills/sdlc/planning/slice-spec
-  content_hash: sha256:975eb078d9fc0cfbbce010f69493b0b43bb1b08a2b5eb68829e973d4b5f7bab4
+  content_hash: sha256:93dd6b0c86d05719dbfaba511f419e8aa26cd613d26d2dcb3ef7a5cd06889f8b
   is_dev: true
 - repo_url: _local/survey-area
   name: survey-area
@@ -846,6 +850,47 @@ dependencies:
   source: local
   local_path: ./src/skills/sdlc/design/tech-design
   content_hash: sha256:9cf4757379185773cb29fcbc8a91709bc81dc225aeccfca4c74574c4b653b7f9
+  is_dev: true
+  declared_license: MIT
+- repo_url: _local/ux-design
+  name: ux-design
+  version: 0.24.0
+  package_type: hybrid
+  deployed_files:
+  - .agents/skills/ux-design
+  - .agents/skills/ux-design/LICENSE-mattpocock-skills
+  - .agents/skills/ux-design/SKILL.md
+  - .agents/skills/ux-design/apm.yml
+  - .agents/skills/ux-design/critique.md
+  - .agents/skills/ux-design/handoff.md
+  - .agents/skills/ux-design/interview.md
+  - .agents/skills/ux-design/recovery.md
+  - .claude/skills/ux-design
+  - .claude/skills/ux-design/LICENSE-mattpocock-skills
+  - .claude/skills/ux-design/SKILL.md
+  - .claude/skills/ux-design/apm.yml
+  - .claude/skills/ux-design/critique.md
+  - .claude/skills/ux-design/handoff.md
+  - .claude/skills/ux-design/interview.md
+  - .claude/skills/ux-design/recovery.md
+  deployed_file_hashes:
+    .agents/skills/ux-design/LICENSE-mattpocock-skills: sha256:f9776409d2cfebb8358932b8eb1f10f13318ae9f2ac32711ff98a9ef8313420d
+    .agents/skills/ux-design/SKILL.md: sha256:c5fa145cf5e056cd8d2a8c40b4e68b9b4fe78203ad8a14895d641d77a46cf164
+    .agents/skills/ux-design/apm.yml: sha256:87846a60f1ce5b45261d1bb2111189e8997d90bd1b997edef048054c72870979
+    .agents/skills/ux-design/critique.md: sha256:2eeee90ce7484c006cbf3b02b87e3e475864e9cf49468da9e1de021d03794931
+    .agents/skills/ux-design/handoff.md: sha256:87655b8296df6320262c022ec53d8238730afb5474c1a058a56c369d7d08caee
+    .agents/skills/ux-design/interview.md: sha256:dfa767c943900430c4da7d810023cc43b1a2ad75ef898a77a9528335a19a9482
+    .agents/skills/ux-design/recovery.md: sha256:fa4628402ff2417a8baf423bdaae138eb657de4253ca0bcbdc7cb6a32fe1e21e
+    .claude/skills/ux-design/LICENSE-mattpocock-skills: sha256:f9776409d2cfebb8358932b8eb1f10f13318ae9f2ac32711ff98a9ef8313420d
+    .claude/skills/ux-design/SKILL.md: sha256:c5fa145cf5e056cd8d2a8c40b4e68b9b4fe78203ad8a14895d641d77a46cf164
+    .claude/skills/ux-design/apm.yml: sha256:87846a60f1ce5b45261d1bb2111189e8997d90bd1b997edef048054c72870979
+    .claude/skills/ux-design/critique.md: sha256:2eeee90ce7484c006cbf3b02b87e3e475864e9cf49468da9e1de021d03794931
+    .claude/skills/ux-design/handoff.md: sha256:87655b8296df6320262c022ec53d8238730afb5474c1a058a56c369d7d08caee
+    .claude/skills/ux-design/interview.md: sha256:dfa767c943900430c4da7d810023cc43b1a2ad75ef898a77a9528335a19a9482
+    .claude/skills/ux-design/recovery.md: sha256:fa4628402ff2417a8baf423bdaae138eb657de4253ca0bcbdc7cb6a32fe1e21e
+  source: local
+  local_path: ./src/skills/sdlc/design/ux-design
+  content_hash: sha256:e267ed59be3ad63c5753535053ba31d2261babfd5abccd65ae3443f755c78b90
   is_dev: true
   declared_license: MIT
 - repo_url: _local/visual-pr
@@ -1265,6 +1310,382 @@ dependencies:
   - path: skills/productivity/writing-for-agents/LICENSE
     source: LICENSE
     hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- repo_url: anthropics/knowledge-work-plugins
+  name: design-critique
+  host: github.com
+  resolved_commit: cda82fc853026cda5cfac488ea6d931cf5c89859
+  resolved_ref: cda82fc853026cda5cfac488ea6d931cf5c89859
+  version: unknown
+  virtual_path: design/skills/design-critique
+  is_virtual: true
+  depth: 2
+  resolved_by: _local/ux-design
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/design-critique
+  - .agents/skills/design-critique/LICENSE
+  - .agents/skills/design-critique/SKILL.md
+  - .claude/skills/design-critique
+  - .claude/skills/design-critique/LICENSE
+  - .claude/skills/design-critique/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/design-critique/LICENSE: sha256:a6946284993aeec75c7d75906064b66210c46051e562077efb30eb6dcfe72e26
+    .agents/skills/design-critique/SKILL.md: sha256:3a4f260eb9f60b431782bf6d90f22afb480c0c67860267a032df58a3e1bd19cd
+    .claude/skills/design-critique/LICENSE: sha256:a6946284993aeec75c7d75906064b66210c46051e562077efb30eb6dcfe72e26
+    .claude/skills/design-critique/SKILL.md: sha256:3a4f260eb9f60b431782bf6d90f22afb480c0c67860267a032df58a3e1bd19cd
+  content_hash: sha256:fc09dd674aae3dc072518d17b3d61b3cfc4e531d85f9f4dea2a49147aa751ef3
+  is_dev: true
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:a6946284993aeec75c7d75906064b66210c46051e562077efb30eb6dcfe72e26
+- repo_url: anthropics/knowledge-work-plugins
+  name: design-handoff
+  host: github.com
+  resolved_commit: cda82fc853026cda5cfac488ea6d931cf5c89859
+  resolved_ref: cda82fc853026cda5cfac488ea6d931cf5c89859
+  version: unknown
+  virtual_path: design/skills/design-handoff
+  is_virtual: true
+  depth: 2
+  resolved_by: _local/ux-design
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/design-handoff
+  - .agents/skills/design-handoff/LICENSE
+  - .agents/skills/design-handoff/SKILL.md
+  - .claude/skills/design-handoff
+  - .claude/skills/design-handoff/LICENSE
+  - .claude/skills/design-handoff/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/design-handoff/LICENSE: sha256:a6946284993aeec75c7d75906064b66210c46051e562077efb30eb6dcfe72e26
+    .agents/skills/design-handoff/SKILL.md: sha256:38f1efc807928030654218443ad07f6a37ac82de6b4d627a03113a3568d787b7
+    .claude/skills/design-handoff/LICENSE: sha256:a6946284993aeec75c7d75906064b66210c46051e562077efb30eb6dcfe72e26
+    .claude/skills/design-handoff/SKILL.md: sha256:38f1efc807928030654218443ad07f6a37ac82de6b4d627a03113a3568d787b7
+  content_hash: sha256:0f4c45eec7b3fc5f472831aefec0c5e8855e2d61ae680cae94f05de2729eb9f8
+  is_dev: true
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:a6946284993aeec75c7d75906064b66210c46051e562077efb30eb6dcfe72e26
+- repo_url: pbakaus/impeccable
+  name: impeccable
+  host: github.com
+  resolved_commit: 0e1a11e3f501388468b5d9949534f95a45dbb554
+  resolved_ref: 0e1a11e3f501388468b5d9949534f95a45dbb554
+  version: unknown
+  virtual_path: .agents/skills/impeccable
+  is_virtual: true
+  depth: 2
+  resolved_by: _local/ux-design
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/impeccable
+  - .agents/skills/impeccable/LICENSE
+  - .agents/skills/impeccable/SKILL.md
+  - .agents/skills/impeccable/agents/impeccable_asset_producer.toml
+  - .agents/skills/impeccable/agents/impeccable_documenter.toml
+  - .agents/skills/impeccable/agents/impeccable_finish_reviewer.toml
+  - .agents/skills/impeccable/agents/impeccable_manual_edit_applier.toml
+  - .agents/skills/impeccable/agents/impeccable_motion_reviewer.toml
+  - .agents/skills/impeccable/agents/openai.yaml
+  - .agents/skills/impeccable/reference/adapt.md
+  - .agents/skills/impeccable/reference/adapt.native.md
+  - .agents/skills/impeccable/reference/android.md
+  - .agents/skills/impeccable/reference/animate.md
+  - .agents/skills/impeccable/reference/audit.md
+  - .agents/skills/impeccable/reference/audit.native.md
+  - .agents/skills/impeccable/reference/bolder.md
+  - .agents/skills/impeccable/reference/clarify.md
+  - .agents/skills/impeccable/reference/colorize.md
+  - .agents/skills/impeccable/reference/component-review.md
+  - .agents/skills/impeccable/reference/craft-floor.md
+  - .agents/skills/impeccable/reference/craft.md
+  - .agents/skills/impeccable/reference/critique-rubric.md
+  - .agents/skills/impeccable/reference/critique.md
+  - .agents/skills/impeccable/reference/degraded/asset-producer.md
+  - .agents/skills/impeccable/reference/degraded/documenter.md
+  - .agents/skills/impeccable/reference/degraded/finish-reviewer.md
+  - .agents/skills/impeccable/reference/degraded/manual-edit-applier.md
+  - .agents/skills/impeccable/reference/degraded/motion-reviewer.md
+  - .agents/skills/impeccable/reference/delight.md
+  - .agents/skills/impeccable/reference/distill.md
+  - .agents/skills/impeccable/reference/doctor.md
+  - .agents/skills/impeccable/reference/document.md
+  - .agents/skills/impeccable/reference/extract.md
+  - .agents/skills/impeccable/reference/generate.md
+  - .agents/skills/impeccable/reference/harden.md
+  - .agents/skills/impeccable/reference/hooks.md
+  - .agents/skills/impeccable/reference/init.md
+  - .agents/skills/impeccable/reference/ios.md
+  - .agents/skills/impeccable/reference/layout.md
+  - .agents/skills/impeccable/reference/live-setup.md
+  - .agents/skills/impeccable/reference/live.md
+  - .agents/skills/impeccable/reference/mode-operate.md
+  - .agents/skills/impeccable/reference/mode-persuade.md
+  - .agents/skills/impeccable/reference/mode-read.md
+  - .agents/skills/impeccable/reference/new-work-comp.md
+  - .agents/skills/impeccable/reference/new-work-world.md
+  - .agents/skills/impeccable/reference/new-work.md
+  - .agents/skills/impeccable/reference/onboard.md
+  - .agents/skills/impeccable/reference/operate.md
+  - .agents/skills/impeccable/reference/optimize.md
+  - .agents/skills/impeccable/reference/overdrive.md
+  - .agents/skills/impeccable/reference/polish.md
+  - .agents/skills/impeccable/reference/quieter.md
+  - .agents/skills/impeccable/reference/region-map.md
+  - .agents/skills/impeccable/reference/routing.md
+  - .agents/skills/impeccable/reference/shape.md
+  - .agents/skills/impeccable/reference/typeset.md
+  - .agents/skills/impeccable/reference/visualize.md
+  - .agents/skills/impeccable/scripts/VERSION
+  - .agents/skills/impeccable/scripts/command-metadata.json
+  - .agents/skills/impeccable/scripts/data/font-index-failures.json
+  - .agents/skills/impeccable/scripts/data/font-index.json
+  - .agents/skills/impeccable/scripts/engine-checksums.txt
+  - .agents/skills/impeccable/scripts/impeccable
+  - .agents/skills/impeccable/scripts/impeccable.cmd
+  - .agents/skills/impeccable/scripts/live-browser-dom.js
+  - .agents/skills/impeccable/scripts/live-browser-ignores.js
+  - .agents/skills/impeccable/scripts/live-browser-session.js
+  - .agents/skills/impeccable/scripts/live-browser.js
+  - .agents/skills/impeccable/scripts/modern-screenshot.umd.js
+  deployed_file_hashes:
+    .agents/skills/impeccable/LICENSE: sha256:02bb8c3b4e70190e3986c0404ad2fd8d639b4f534252d82379cc1b502b6d1812
+    .agents/skills/impeccable/SKILL.md: sha256:732709dd6245a9d5d7dbfde137d33d1b70c7cb88074eb135aa603cb629248e4f
+    .agents/skills/impeccable/agents/impeccable_asset_producer.toml: sha256:4dbdb0cfdc2466961da6b22d200f3ec7bf8bb47c27448a2e6e3c03cdbf589831
+    .agents/skills/impeccable/agents/impeccable_documenter.toml: sha256:4df1e09feae14414edb13c7c49b19b11861dbacba16426e93a828f700dfbada5
+    .agents/skills/impeccable/agents/impeccable_finish_reviewer.toml: sha256:0688c1c01766347d67037553d613076648dadca36e7b523f52e45fb260ace8a8
+    .agents/skills/impeccable/agents/impeccable_manual_edit_applier.toml: sha256:8e8b8ce35edcba399330cf3e902b2d7bf6b5023a1ef6c5d762c8dea2eae1fe4b
+    .agents/skills/impeccable/agents/impeccable_motion_reviewer.toml: sha256:0067e7d3c4f52e8ff51ec94b960e2bed3917facdefee1ff91a4f1471fbd158b8
+    .agents/skills/impeccable/agents/openai.yaml: sha256:ce9967ad70f99cf04456f3347c266723c2fbbb600267d10a822b7cd20562c321
+    .agents/skills/impeccable/reference/adapt.md: sha256:fa68e46b9d163923717da6b3826782ded4a4d32434553994b5dd10bdf08d7399
+    .agents/skills/impeccable/reference/adapt.native.md: sha256:2455a2613e1fa29b986521c73cbad9424ccda70ef6cbe505779dbca5e16272a2
+    .agents/skills/impeccable/reference/android.md: sha256:43780abcf10ac12a569d98001ae38af2b337727a0f7ce66268246ac1d54b5d34
+    .agents/skills/impeccable/reference/animate.md: sha256:737325d1985d876ecd366ae7d25120c434711a7e9288dc24a6baa84d8b58e94c
+    .agents/skills/impeccable/reference/audit.md: sha256:360cb94a8f26a739f281144f024d21adc9f30e3d50d98e2e63cd24c9fd2bc2ce
+    .agents/skills/impeccable/reference/audit.native.md: sha256:bac8d9ab8f08ecb5620b029a8ab4364be2ae59ff37aaa291308a1e501ade71fa
+    .agents/skills/impeccable/reference/bolder.md: sha256:e8b19038cf77f744939b7052aa861f703e55207f507e9f180f0a6e5bc31e28f7
+    .agents/skills/impeccable/reference/clarify.md: sha256:173dd66abe65633910dcb04a51f40d6ff2a793f87088f022a02fc4cad24dd133
+    .agents/skills/impeccable/reference/colorize.md: sha256:bc5f71f1129d0f2c310d913d07c8dc609a1d25644121bd78c308f42d52a0b9e9
+    .agents/skills/impeccable/reference/component-review.md: sha256:10489e5265e49a4ef2737cd0e674c149ed41e1f703efe922e53ea3c91e833427
+    .agents/skills/impeccable/reference/craft-floor.md: sha256:af89bf8e7209a4b35dec426ccab416cab543bd84740b729c42c10e309a6999bc
+    .agents/skills/impeccable/reference/craft.md: sha256:9205e222bc6565b37fb504ceec93233c2d2a456802b69d16e6b1c44723907c4c
+    .agents/skills/impeccable/reference/critique-rubric.md: sha256:ba070404e3f61c62b40c25a5d096b803825408de12a0fbb559b1587c89692866
+    .agents/skills/impeccable/reference/critique.md: sha256:6ed6d73ea2157762195ca928dc695a97784df37559423a473741893447188f03
+    .agents/skills/impeccable/reference/degraded/asset-producer.md: sha256:cf726ce0c7dd1005078fbf560745d4114afe363319648cc9de42d1536370d117
+    .agents/skills/impeccable/reference/degraded/documenter.md: sha256:5a175082e1357b20cbf25c965e18b520700aa441d9fdb76757cc43fc590b9305
+    .agents/skills/impeccable/reference/degraded/finish-reviewer.md: sha256:905e318d3664baae7ac01afa8d52446e8e9aff92ed549a582cd71f6569411ae9
+    .agents/skills/impeccable/reference/degraded/manual-edit-applier.md: sha256:4e377450509b555420c94d7c63e4273c4cf304c8aa8825766d1c945e24f09a3a
+    .agents/skills/impeccable/reference/degraded/motion-reviewer.md: sha256:363003cd992724abdec08c30d54e79e33829d1938b5f875a7770be98d15e043f
+    .agents/skills/impeccable/reference/delight.md: sha256:098a891028ce59c212b747d3c70468dd750aff7053a703d1336045ed31e0da7c
+    .agents/skills/impeccable/reference/distill.md: sha256:dcf3b5ccf15d5d048114291129685faf9639d15f4def15ab0a68e4acdc1ef94a
+    .agents/skills/impeccable/reference/doctor.md: sha256:2d9d59bddb5cc675339f7558232414d2dcb89770c046b2e1f2a24c90d2e1204a
+    .agents/skills/impeccable/reference/document.md: sha256:9c4d4832367d8ae4f3d1618af057cb686f67a6f1dba0421916be8cca9d0b835b
+    .agents/skills/impeccable/reference/extract.md: sha256:5477ae97189e5c1236cee71a25a5ae50014429a5a2e6da28355c8021a6cdeddd
+    .agents/skills/impeccable/reference/generate.md: sha256:846a959a1fa43c2f458c1206bf970ea54a1325dd1452399d045f089cfa8b856f
+    .agents/skills/impeccable/reference/harden.md: sha256:741e1b8bb91b6fc8a9f6340c15c17275cae078c0e78518339a4ba83c3c6758bf
+    .agents/skills/impeccable/reference/hooks.md: sha256:60450a2e1cd212b0d37f2a567a8d88deec0256940a0248a242da61e902416159
+    .agents/skills/impeccable/reference/init.md: sha256:e4cd83bbd95fe3326e2796e5a1ed69ef5ded138647af0b053e6b0b8141b23b0f
+    .agents/skills/impeccable/reference/ios.md: sha256:40c87038b5f75147a5952a96237acf312a327bf70c1bcd8e0a5f064625ae9668
+    .agents/skills/impeccable/reference/layout.md: sha256:9d5546711d51122cb47ec855a7e7f223bfb9ceed22f04fbd7add431c7dd26b02
+    .agents/skills/impeccable/reference/live-setup.md: sha256:13096bc58e6ed3e074ffd55cb6113f4eb7c0c12c50903aa4e71a7b5e225a354d
+    .agents/skills/impeccable/reference/live.md: sha256:6809976fec758736fa66dbed6b09894ecfe1771ee1926c27c027e61afdea23be
+    .agents/skills/impeccable/reference/mode-operate.md: sha256:7a52dd7a94ee75f6ae89542c86a1b6e1d306812b16e0d9dbf12d4acad44d148b
+    .agents/skills/impeccable/reference/mode-persuade.md: sha256:21e78c8a77badb3f83290cd4577ed3b24bd4dd3b57136d7da75733d4f3ee9ac0
+    .agents/skills/impeccable/reference/mode-read.md: sha256:a569989e6a3d6453b4c45e9474e162a15cc54e11732ac6baa7990a6e7cccc0b5
+    .agents/skills/impeccable/reference/new-work-comp.md: sha256:af8b2b5776a5f673f6fb3ce8a7a2fe790b8df12a5723cb65f02fffbed8c38c5d
+    .agents/skills/impeccable/reference/new-work-world.md: sha256:eec16dec37dcbb915b04a33101e2566dcdbee987f0047fba9050ca385c944b93
+    .agents/skills/impeccable/reference/new-work.md: sha256:85686ca416f24746ebbed160813575f2d9fadc95d7276668b9cae535ab2992b1
+    .agents/skills/impeccable/reference/onboard.md: sha256:fde093391d5b8ce6a68c99c60be993f14486ec6be0bc12415fdc93b39c56c192
+    .agents/skills/impeccable/reference/operate.md: sha256:66db3c97508195074f8dbaee1bf964dc69424c99d3d0ac2b65bc8ceac966e37f
+    .agents/skills/impeccable/reference/optimize.md: sha256:092c85e5a644e6e528aaff0f341ee1ed57e012c195162fef0a5fc97605f9bb73
+    .agents/skills/impeccable/reference/overdrive.md: sha256:ad0465df104431974d2cca39a910c84c72afad3addb1ddd4c8bf418dffdb653c
+    .agents/skills/impeccable/reference/polish.md: sha256:5be27e675cf12b52b46ffaa3e67578f713dcfa4e0da0b5dd09bcab2e879b80c7
+    .agents/skills/impeccable/reference/quieter.md: sha256:e3bfcb08302cf14347f2a09de6460b1ec8df12dbf2c7d8474bede9a159298c3a
+    .agents/skills/impeccable/reference/region-map.md: sha256:778cedc9199b407d3e23fa1041e38d548b00b1101a33517aa2a2eb299f9d0edc
+    .agents/skills/impeccable/reference/routing.md: sha256:8c9aac06b4e6f61a7d9765fe2209791982400c8276dd3ae256c2381b5277a536
+    .agents/skills/impeccable/reference/shape.md: sha256:e037e5165c316255fde107dadfbdd34aaf9064941c751a066bf57014d48e2317
+    .agents/skills/impeccable/reference/typeset.md: sha256:e92e6b687dea48ee4b9e7456cd96d10828a79bae98ed0c31a2483cb3b7ce5ae1
+    .agents/skills/impeccable/reference/visualize.md: sha256:953a7c69e893d161b88789480bd21d33b583a3adfd71c7f6bdc387e78baad3ff
+    .agents/skills/impeccable/scripts/VERSION: sha256:ccb09fa5c8658c6e6fdfef90e7baea1ca7a38c53d0e83c1da4666c4ad51a06ea
+    .agents/skills/impeccable/scripts/command-metadata.json: sha256:c6dcbeed7f13152205ca022c8f24d08683770835083f0a7325261c1c2d5f215c
+    .agents/skills/impeccable/scripts/data/font-index-failures.json: sha256:835f19a0a3812f3652dd6979a2ce5597f654fd01f26e1b420b92d5f42b997ce4
+    .agents/skills/impeccable/scripts/data/font-index.json: sha256:47edbdfaf27073c47033d1ac7dfee881be49e2dcbda7671d1157300481dde6da
+    .agents/skills/impeccable/scripts/engine-checksums.txt: sha256:556cef9269e1a2d312bc0479e95e423cc069735a252903dca315746ed6057869
+    .agents/skills/impeccable/scripts/impeccable: sha256:302b7d6ffccfc3255d55edf2de7244d396432b7fec4f372fd30eb1fa22c7b613
+    .agents/skills/impeccable/scripts/impeccable.cmd: sha256:2aec73107203ca9952e1bbda826967e43abce30733a380b1f427da6e162dae35
+    .agents/skills/impeccable/scripts/live-browser-dom.js: sha256:4b379aff87ce0f485008a2b6a0dc711d00a869f5cf0ec2459279d6364fbf0c9e
+    .agents/skills/impeccable/scripts/live-browser-ignores.js: sha256:ba8905ab865fde5162e34fc17eb80eba26cc990b319b14a6eed6ca89fd491897
+    .agents/skills/impeccable/scripts/live-browser-session.js: sha256:e042339a54d4521fc47555b602013ed5b51410ec9d7d8878d99a526f5f237f68
+    .agents/skills/impeccable/scripts/live-browser.js: sha256:80edce2a2d4789c9f24e4bdd13c68b939ce436c997259f87a1abc61ffaa82013
+    .agents/skills/impeccable/scripts/modern-screenshot.umd.js: sha256:bb36665889124a0b6e15f16045265737449c3bdcf2712cdb08af3cfa01563e2b
+  content_hash: sha256:29bccc6812f4abf11376bb73d6fa1ef2195718282369928ea788872e6f6854b9
+  is_dev: true
+  target_subset:
+  - agent-skills
+  - antigravity
+  - codex
+  - copilot
+  - cursor
+  - gemini
+  - grok-build
+  - hermes
+  - kiro
+  - opencode
+  - windsurf
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:02bb8c3b4e70190e3986c0404ad2fd8d639b4f534252d82379cc1b502b6d1812
+- repo_url: pbakaus/impeccable
+  name: impeccable
+  host: github.com
+  resolved_commit: 0e1a11e3f501388468b5d9949534f95a45dbb554
+  resolved_ref: 0e1a11e3f501388468b5d9949534f95a45dbb554
+  version: unknown
+  virtual_path: .claude/skills/impeccable
+  is_virtual: true
+  depth: 2
+  resolved_by: _local/ux-design
+  package_type: claude_skill
+  deployed_files:
+  - .claude/skills/impeccable
+  - .claude/skills/impeccable/LICENSE
+  - .claude/skills/impeccable/SKILL.md
+  - .claude/skills/impeccable/reference/adapt.md
+  - .claude/skills/impeccable/reference/adapt.native.md
+  - .claude/skills/impeccable/reference/android.md
+  - .claude/skills/impeccable/reference/animate.md
+  - .claude/skills/impeccable/reference/audit.md
+  - .claude/skills/impeccable/reference/audit.native.md
+  - .claude/skills/impeccable/reference/bolder.md
+  - .claude/skills/impeccable/reference/clarify.md
+  - .claude/skills/impeccable/reference/colorize.md
+  - .claude/skills/impeccable/reference/component-review.md
+  - .claude/skills/impeccable/reference/craft-floor.md
+  - .claude/skills/impeccable/reference/craft.md
+  - .claude/skills/impeccable/reference/critique-rubric.md
+  - .claude/skills/impeccable/reference/critique.md
+  - .claude/skills/impeccable/reference/degraded/asset-producer.md
+  - .claude/skills/impeccable/reference/degraded/documenter.md
+  - .claude/skills/impeccable/reference/degraded/finish-reviewer.md
+  - .claude/skills/impeccable/reference/degraded/manual-edit-applier.md
+  - .claude/skills/impeccable/reference/degraded/motion-reviewer.md
+  - .claude/skills/impeccable/reference/delight.md
+  - .claude/skills/impeccable/reference/distill.md
+  - .claude/skills/impeccable/reference/doctor.md
+  - .claude/skills/impeccable/reference/document.md
+  - .claude/skills/impeccable/reference/extract.md
+  - .claude/skills/impeccable/reference/generate.md
+  - .claude/skills/impeccable/reference/harden.md
+  - .claude/skills/impeccable/reference/hooks.md
+  - .claude/skills/impeccable/reference/init.md
+  - .claude/skills/impeccable/reference/ios.md
+  - .claude/skills/impeccable/reference/layout.md
+  - .claude/skills/impeccable/reference/live-setup.md
+  - .claude/skills/impeccable/reference/live.md
+  - .claude/skills/impeccable/reference/mode-operate.md
+  - .claude/skills/impeccable/reference/mode-persuade.md
+  - .claude/skills/impeccable/reference/mode-read.md
+  - .claude/skills/impeccable/reference/new-work-comp.md
+  - .claude/skills/impeccable/reference/new-work-world.md
+  - .claude/skills/impeccable/reference/new-work.md
+  - .claude/skills/impeccable/reference/onboard.md
+  - .claude/skills/impeccable/reference/operate.md
+  - .claude/skills/impeccable/reference/optimize.md
+  - .claude/skills/impeccable/reference/overdrive.md
+  - .claude/skills/impeccable/reference/polish.md
+  - .claude/skills/impeccable/reference/quieter.md
+  - .claude/skills/impeccable/reference/region-map.md
+  - .claude/skills/impeccable/reference/routing.md
+  - .claude/skills/impeccable/reference/shape.md
+  - .claude/skills/impeccable/reference/typeset.md
+  - .claude/skills/impeccable/reference/visualize.md
+  - .claude/skills/impeccable/scripts/VERSION
+  - .claude/skills/impeccable/scripts/command-metadata.json
+  - .claude/skills/impeccable/scripts/data/font-index-failures.json
+  - .claude/skills/impeccable/scripts/data/font-index.json
+  - .claude/skills/impeccable/scripts/engine-checksums.txt
+  - .claude/skills/impeccable/scripts/impeccable
+  - .claude/skills/impeccable/scripts/impeccable.cmd
+  - .claude/skills/impeccable/scripts/live-browser-dom.js
+  - .claude/skills/impeccable/scripts/live-browser-ignores.js
+  - .claude/skills/impeccable/scripts/live-browser-session.js
+  - .claude/skills/impeccable/scripts/live-browser.js
+  - .claude/skills/impeccable/scripts/modern-screenshot.umd.js
+  deployed_file_hashes:
+    .claude/skills/impeccable/LICENSE: sha256:02bb8c3b4e70190e3986c0404ad2fd8d639b4f534252d82379cc1b502b6d1812
+    .claude/skills/impeccable/SKILL.md: sha256:60c6951607fd8baf393d49ddf512eb43ef0445f1a172b519af9cc3f62621a710
+    .claude/skills/impeccable/reference/adapt.md: sha256:ea9dfb9576f5f6566d488e3f2b9b3770e974e2b4b05d6e69724898f1e16845dd
+    .claude/skills/impeccable/reference/adapt.native.md: sha256:acbeecbcbf6558d438ed4aec6b85027d72587bf181b8ae12d4dfbe8dce62e9a5
+    .claude/skills/impeccable/reference/android.md: sha256:43780abcf10ac12a569d98001ae38af2b337727a0f7ce66268246ac1d54b5d34
+    .claude/skills/impeccable/reference/animate.md: sha256:564070a983ccca80e172178003b4cd6341e919d99ab7f9c46432ac962209b83f
+    .claude/skills/impeccable/reference/audit.md: sha256:686904efec732259bbb782eb25f97cb9f123c7e6950119ffa58b5d9e2ed09df6
+    .claude/skills/impeccable/reference/audit.native.md: sha256:4085e20bb01ace9032dbce1f35d32c117e9f6cf4489e0b248cd72b0858cf7db5
+    .claude/skills/impeccable/reference/bolder.md: sha256:7c8a1bc801a49c2c2e51765bb663d5b8bc5b3cd0021876844a5ded9e07c780cc
+    .claude/skills/impeccable/reference/clarify.md: sha256:6c382f8283756e8a693d832b750f7e4cbff1ca5bdcc3825b2b4ef4da9f21876a
+    .claude/skills/impeccable/reference/colorize.md: sha256:d1fbd55074abb2251bdaa03749d34acc42c38e46e47549f18f5848df57d43c42
+    .claude/skills/impeccable/reference/component-review.md: sha256:6996198844d6459392b816e7bfb7d256f07b6884614e88069ffab5544b4886df
+    .claude/skills/impeccable/reference/craft-floor.md: sha256:a4d75df8d960659913eb7ff665c319bfdc3afa19623e5403454560002fed90ab
+    .claude/skills/impeccable/reference/craft.md: sha256:9205e222bc6565b37fb504ceec93233c2d2a456802b69d16e6b1c44723907c4c
+    .claude/skills/impeccable/reference/critique-rubric.md: sha256:ba070404e3f61c62b40c25a5d096b803825408de12a0fbb559b1587c89692866
+    .claude/skills/impeccable/reference/critique.md: sha256:d4e8516e85bb8e7e603de93eea3c6269880c3770a7e90755ebc02c29c2d9aac1
+    .claude/skills/impeccable/reference/degraded/asset-producer.md: sha256:153936d4487fd9bf495f50b96c0c4fee258144583192d7f040310fc08384a02d
+    .claude/skills/impeccable/reference/degraded/documenter.md: sha256:5a175082e1357b20cbf25c965e18b520700aa441d9fdb76757cc43fc590b9305
+    .claude/skills/impeccable/reference/degraded/finish-reviewer.md: sha256:905e318d3664baae7ac01afa8d52446e8e9aff92ed549a582cd71f6569411ae9
+    .claude/skills/impeccable/reference/degraded/manual-edit-applier.md: sha256:4e377450509b555420c94d7c63e4273c4cf304c8aa8825766d1c945e24f09a3a
+    .claude/skills/impeccable/reference/degraded/motion-reviewer.md: sha256:363003cd992724abdec08c30d54e79e33829d1938b5f875a7770be98d15e043f
+    .claude/skills/impeccable/reference/delight.md: sha256:56500b1f9d2fcec8324d7f448d813048b5831a46d3feeb1055bd3eb17ec3660f
+    .claude/skills/impeccable/reference/distill.md: sha256:a5702d46b5a17a38c555044439c2e76585848ee8c5a74b8470fa5de06aaa03f8
+    .claude/skills/impeccable/reference/doctor.md: sha256:90d7ece9c5b92251aa743b4870cd63cff8f7d53b7afdebd2c3041b250b9f0fd1
+    .claude/skills/impeccable/reference/document.md: sha256:de6586aba5089b57551da38f799fefef3d8c54d16f0c131bf22a8492413e97d9
+    .claude/skills/impeccable/reference/extract.md: sha256:29044a3df6598786b2f9023af89aa6683b9745b7cd9a0c89386da2d0e50e0166
+    .claude/skills/impeccable/reference/generate.md: sha256:40694df2d6826bfed818ca4cd9dc3e277fc4f388da4ca9e3d248694a07498427
+    .claude/skills/impeccable/reference/harden.md: sha256:865b1ddd58f96c2d1b90dcbb1109cd0e66183bfc3feccc9638ba5ba082e5dcab
+    .claude/skills/impeccable/reference/hooks.md: sha256:ebd4bb0e81c27875adf008fcc6804d18bf0624f5e91012d220ea3bfaa9fadb63
+    .claude/skills/impeccable/reference/init.md: sha256:c21fbad192978ab7901187fbaa84deddbf6da06df04b8abb318a47fe398b2e91
+    .claude/skills/impeccable/reference/ios.md: sha256:40c87038b5f75147a5952a96237acf312a327bf70c1bcd8e0a5f064625ae9668
+    .claude/skills/impeccable/reference/layout.md: sha256:ee406671565e206eb2ed69dc921bb3e3dbd30863c0607f462ed65b390d198055
+    .claude/skills/impeccable/reference/live-setup.md: sha256:55b437e94bc847adee50315ce1ffe78267e11092cddc2a4dbba7ef15780cc423
+    .claude/skills/impeccable/reference/live.md: sha256:1b183147f1b06cc61c667dfab84fdf59d88a17dfa9df04b485177d1b3572e183
+    .claude/skills/impeccable/reference/mode-operate.md: sha256:7a52dd7a94ee75f6ae89542c86a1b6e1d306812b16e0d9dbf12d4acad44d148b
+    .claude/skills/impeccable/reference/mode-persuade.md: sha256:21e78c8a77badb3f83290cd4577ed3b24bd4dd3b57136d7da75733d4f3ee9ac0
+    .claude/skills/impeccable/reference/mode-read.md: sha256:a569989e6a3d6453b4c45e9474e162a15cc54e11732ac6baa7990a6e7cccc0b5
+    .claude/skills/impeccable/reference/new-work-comp.md: sha256:54370543dab4e003a4637cecd63490dc5ec8d268e2d18aa57314a6fdd4d89010
+    .claude/skills/impeccable/reference/new-work-world.md: sha256:3c6432cc408211b8ae57325df80feb788b55f3db9a19126a733bbc7a43b7e9e0
+    .claude/skills/impeccable/reference/new-work.md: sha256:3e4a4925754b06a57f92d04a35ac016229d01715cb4487530ac5fb46a5da7c5a
+    .claude/skills/impeccable/reference/onboard.md: sha256:9fa9e5cd55b00cc17ddf0d8053b8f238ad833d0d4527933257d9f1622833c8de
+    .claude/skills/impeccable/reference/operate.md: sha256:66db3c97508195074f8dbaee1bf964dc69424c99d3d0ac2b65bc8ceac966e37f
+    .claude/skills/impeccable/reference/optimize.md: sha256:7ecc07226fa99b198eba37ea57f3c3e2465a80cc65093f0098dc888f7ee27273
+    .claude/skills/impeccable/reference/overdrive.md: sha256:3dcde0d10ba7098b8fc10557663ec10af3505d72cb78282e9a9168ade0ef1009
+    .claude/skills/impeccable/reference/polish.md: sha256:db2196c470fd1c9ec8fc463220be9ecc58ac7b4588d6f4f52711f9e359956b31
+    .claude/skills/impeccable/reference/quieter.md: sha256:51592b206ae91048701d221391a1ecd9011c6a103ecf8f2c29d7c0896198ecf5
+    .claude/skills/impeccable/reference/region-map.md: sha256:4ea8e05d0f88d24f182ad554da84317f90b9730e29fad262143ddf423a1f8645
+    .claude/skills/impeccable/reference/routing.md: sha256:6f2c2af465340992b8866e6f037712cf109b9fc3c54111afb997947ee405e05a
+    .claude/skills/impeccable/reference/shape.md: sha256:e037e5165c316255fde107dadfbdd34aaf9064941c751a066bf57014d48e2317
+    .claude/skills/impeccable/reference/typeset.md: sha256:62a04df778967da932a786763b998f128b673ec50255641c9c6516baab208040
+    .claude/skills/impeccable/reference/visualize.md: sha256:7a7f5c1d27b06a8526506311c9c65ce2767315d54004e9bb699fdf5ab9921721
+    .claude/skills/impeccable/scripts/VERSION: sha256:ccb09fa5c8658c6e6fdfef90e7baea1ca7a38c53d0e83c1da4666c4ad51a06ea
+    .claude/skills/impeccable/scripts/command-metadata.json: sha256:c6dcbeed7f13152205ca022c8f24d08683770835083f0a7325261c1c2d5f215c
+    .claude/skills/impeccable/scripts/data/font-index-failures.json: sha256:835f19a0a3812f3652dd6979a2ce5597f654fd01f26e1b420b92d5f42b997ce4
+    .claude/skills/impeccable/scripts/data/font-index.json: sha256:47edbdfaf27073c47033d1ac7dfee881be49e2dcbda7671d1157300481dde6da
+    .claude/skills/impeccable/scripts/engine-checksums.txt: sha256:556cef9269e1a2d312bc0479e95e423cc069735a252903dca315746ed6057869
+    .claude/skills/impeccable/scripts/impeccable: sha256:302b7d6ffccfc3255d55edf2de7244d396432b7fec4f372fd30eb1fa22c7b613
+    .claude/skills/impeccable/scripts/impeccable.cmd: sha256:2aec73107203ca9952e1bbda826967e43abce30733a380b1f427da6e162dae35
+    .claude/skills/impeccable/scripts/live-browser-dom.js: sha256:4b379aff87ce0f485008a2b6a0dc711d00a869f5cf0ec2459279d6364fbf0c9e
+    .claude/skills/impeccable/scripts/live-browser-ignores.js: sha256:ba8905ab865fde5162e34fc17eb80eba26cc990b319b14a6eed6ca89fd491897
+    .claude/skills/impeccable/scripts/live-browser-session.js: sha256:e042339a54d4521fc47555b602013ed5b51410ec9d7d8878d99a526f5f237f68
+    .claude/skills/impeccable/scripts/live-browser.js: sha256:80edce2a2d4789c9f24e4bdd13c68b939ce436c997259f87a1abc61ffaa82013
+    .claude/skills/impeccable/scripts/modern-screenshot.umd.js: sha256:bb36665889124a0b6e15f16045265737449c3bdcf2712cdb08af3cfa01563e2b
+  content_hash: sha256:d01da12734d5e09b0181ef2bde24c10ea88471e731cea3d596b7e9aee8b5b789
+  is_dev: true
+  target_subset:
+  - claude
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:02bb8c3b4e70190e3986c0404ad2fd8d639b4f534252d82379cc1b502b6d1812
 - repo_url: pulumi/agent-skills
   name: pulumi
   host: github.com
@@ -1694,7 +2115,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/build-up-spec
   active_owner: ./src/skills/sdlc/planning/build-up-spec
-  content_hash: sha256:cd857095ddf52d9a3e44b50ad1d7dace73ca142524937e4c0ee967875e57cb4e
+  content_hash: sha256:997b8c12f5b431c8695f4604e32b8de3a1439cf7635fce2477330ef0042bf5e3
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/build-up-spec/apm.yml
@@ -1712,7 +2133,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/build-up-spec
   active_owner: ./src/skills/sdlc/planning/build-up-spec
-  content_hash: sha256:dbd3e230c5e73793683aec4e4dc0f16c08ce519311902ea34b468d49e723b625
+  content_hash: sha256:58eaea365721ed616e314d75aa5bbe73410a4741d84151182070260983b2ce8b
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/build-up-spec/deferred.md
@@ -1721,7 +2142,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/build-up-spec
   active_owner: ./src/skills/sdlc/planning/build-up-spec
-  content_hash: sha256:7f8bedcf704114e8fd9defcf637910d38d9c9957e80465645f2c54a4b4db1779
+  content_hash: sha256:3367dba9003715302c061213d69777b6319c5a28a4bd1b55dc31de29521b9331
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/build-up-spec/duplicates.md
@@ -1739,7 +2160,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/build-up-spec
   active_owner: ./src/skills/sdlc/planning/build-up-spec
-  content_hash: sha256:e7b7b3d739e02a5d47bb8ebb77c3ba3c903c617d83cf78470935ad585debbe7d
+  content_hash: sha256:308bcded1f8a660b15d81d575a5d64aa3be90d17072bdacae9b34476cf0585a7
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/build-up-spec/epic.md
@@ -1775,7 +2196,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/build-up-spec
   active_owner: ./src/skills/sdlc/planning/build-up-spec
-  content_hash: sha256:574194ff6ac650358658db92c7be729cdba64ef12eb5c62cf153e95637f0c992
+  content_hash: sha256:bd8a2b2256f24d4fe37c8e399fb3bcb821a7cc04b23217e8b8b3dc3895b6bb4a
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/build-up-spec/refining.md
@@ -1794,6 +2215,15 @@ deployments:
   - ./src/skills/sdlc/planning/build-up-spec
   active_owner: ./src/skills/sdlc/planning/build-up-spec
   content_hash: sha256:c98d22d8009b5923cf18892af8683b77c3ec284f13a7af5bf3eab3a4082fece7
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/build-up-spec/ux-design.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/planning/build-up-spec
+  active_owner: ./src/skills/sdlc/planning/build-up-spec
+  content_hash: sha256:8fa09d708285920913fd982fa12d73611ca32d88a3a6cdb4d9c28ad76611d8c1
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/build-up-spec/wontfix.md
@@ -1856,7 +2286,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/check-ready
   active_owner: ./src/skills/sdlc/planning/check-ready
-  content_hash: sha256:27945fe9fe2273067aae9cfda2c6cd103781b215bed8f3ac009b3c4179c15473
+  content_hash: sha256:f8e70d5ad5276ff0f162944011027049badb09046f32cc0fd0929441e2ec3db9
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/clone-code-repos
@@ -1994,6 +2424,60 @@ deployments:
   content_hash: sha256:edebc9e4fcfe102114012575eaa9600b9b5fd08c311664f389c36e7bc717740f
 - kind: project-relative
   target: agent-skills
+  value: .agents/skills/design-critique
+  runtime: null
+  scope: project
+  owners:
+  - anthropics/knowledge-work-plugins/design/skills/design-critique
+  active_owner: anthropics/knowledge-work-plugins/design/skills/design-critique
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/design-critique/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - anthropics/knowledge-work-plugins/design/skills/design-critique
+  active_owner: anthropics/knowledge-work-plugins/design/skills/design-critique
+  content_hash: sha256:a6946284993aeec75c7d75906064b66210c46051e562077efb30eb6dcfe72e26
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/design-critique/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - anthropics/knowledge-work-plugins/design/skills/design-critique
+  active_owner: anthropics/knowledge-work-plugins/design/skills/design-critique
+  content_hash: sha256:3a4f260eb9f60b431782bf6d90f22afb480c0c67860267a032df58a3e1bd19cd
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/design-handoff
+  runtime: null
+  scope: project
+  owners:
+  - anthropics/knowledge-work-plugins/design/skills/design-handoff
+  active_owner: anthropics/knowledge-work-plugins/design/skills/design-handoff
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/design-handoff/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - anthropics/knowledge-work-plugins/design/skills/design-handoff
+  active_owner: anthropics/knowledge-work-plugins/design/skills/design-handoff
+  content_hash: sha256:a6946284993aeec75c7d75906064b66210c46051e562077efb30eb6dcfe72e26
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/design-handoff/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - anthropics/knowledge-work-plugins/design/skills/design-handoff
+  active_owner: anthropics/knowledge-work-plugins/design/skills/design-handoff
+  content_hash: sha256:38f1efc807928030654218443ad07f6a37ac82de6b4d627a03113a3568d787b7
+- kind: project-relative
+  target: agent-skills
   value: .agents/skills/diagnosing-bugs
   runtime: null
   scope: project
@@ -2054,7 +2538,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/draft-spec
   active_owner: ./src/skills/sdlc/planning/draft-spec
-  content_hash: sha256:08cd12ca317e05f8535e85597a9784b625be78ae9d02bfd8f30d646d0e178fca
+  content_hash: sha256:f8e8a70a022ad2f82c085eb6be56d78398eea366a7d34fed45f8505569e3c532
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/draft-spec/bug.md
@@ -2090,7 +2574,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/draft-spec
   active_owner: ./src/skills/sdlc/planning/draft-spec
-  content_hash: sha256:3d18b42db5f5e5fe0e5c491e0ed358f80f40dbc733a9d279d1180fa37a38dbd6
+  content_hash: sha256:a0ab25adbf5ea63cd77794c36941d6a9f4bbf3a8a552d824cd69ea2f4b07e425
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/draft-spec/scope.md
@@ -2192,6 +2676,636 @@ deployments:
   content_hash: sha256:1411d7df7d99b7e621a1ff8283c8133cc2464be63d064e52d8ce169c6800ee9b
 - kind: project-relative
   target: agent-skills
+  value: .agents/skills/impeccable
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:02bb8c3b4e70190e3986c0404ad2fd8d639b4f534252d82379cc1b502b6d1812
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:732709dd6245a9d5d7dbfde137d33d1b70c7cb88074eb135aa603cb629248e4f
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/agents/impeccable_asset_producer.toml
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:4dbdb0cfdc2466961da6b22d200f3ec7bf8bb47c27448a2e6e3c03cdbf589831
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/agents/impeccable_documenter.toml
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:4df1e09feae14414edb13c7c49b19b11861dbacba16426e93a828f700dfbada5
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/agents/impeccable_finish_reviewer.toml
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:0688c1c01766347d67037553d613076648dadca36e7b523f52e45fb260ace8a8
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/agents/impeccable_manual_edit_applier.toml
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:8e8b8ce35edcba399330cf3e902b2d7bf6b5023a1ef6c5d762c8dea2eae1fe4b
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/agents/impeccable_motion_reviewer.toml
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:0067e7d3c4f52e8ff51ec94b960e2bed3917facdefee1ff91a4f1471fbd158b8
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/agents/openai.yaml
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:ce9967ad70f99cf04456f3347c266723c2fbbb600267d10a822b7cd20562c321
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/adapt.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:fa68e46b9d163923717da6b3826782ded4a4d32434553994b5dd10bdf08d7399
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/adapt.native.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:2455a2613e1fa29b986521c73cbad9424ccda70ef6cbe505779dbca5e16272a2
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/android.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:43780abcf10ac12a569d98001ae38af2b337727a0f7ce66268246ac1d54b5d34
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/animate.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:737325d1985d876ecd366ae7d25120c434711a7e9288dc24a6baa84d8b58e94c
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/audit.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:360cb94a8f26a739f281144f024d21adc9f30e3d50d98e2e63cd24c9fd2bc2ce
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/audit.native.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:bac8d9ab8f08ecb5620b029a8ab4364be2ae59ff37aaa291308a1e501ade71fa
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/bolder.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:e8b19038cf77f744939b7052aa861f703e55207f507e9f180f0a6e5bc31e28f7
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/clarify.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:173dd66abe65633910dcb04a51f40d6ff2a793f87088f022a02fc4cad24dd133
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/colorize.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:bc5f71f1129d0f2c310d913d07c8dc609a1d25644121bd78c308f42d52a0b9e9
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/component-review.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:10489e5265e49a4ef2737cd0e674c149ed41e1f703efe922e53ea3c91e833427
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/craft-floor.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:af89bf8e7209a4b35dec426ccab416cab543bd84740b729c42c10e309a6999bc
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/craft.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:9205e222bc6565b37fb504ceec93233c2d2a456802b69d16e6b1c44723907c4c
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/critique-rubric.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:ba070404e3f61c62b40c25a5d096b803825408de12a0fbb559b1587c89692866
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/critique.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:6ed6d73ea2157762195ca928dc695a97784df37559423a473741893447188f03
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/degraded/asset-producer.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:cf726ce0c7dd1005078fbf560745d4114afe363319648cc9de42d1536370d117
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/degraded/documenter.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:5a175082e1357b20cbf25c965e18b520700aa441d9fdb76757cc43fc590b9305
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/degraded/finish-reviewer.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:905e318d3664baae7ac01afa8d52446e8e9aff92ed549a582cd71f6569411ae9
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/degraded/manual-edit-applier.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:4e377450509b555420c94d7c63e4273c4cf304c8aa8825766d1c945e24f09a3a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/degraded/motion-reviewer.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:363003cd992724abdec08c30d54e79e33829d1938b5f875a7770be98d15e043f
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/delight.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:098a891028ce59c212b747d3c70468dd750aff7053a703d1336045ed31e0da7c
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/distill.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:dcf3b5ccf15d5d048114291129685faf9639d15f4def15ab0a68e4acdc1ef94a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/doctor.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:2d9d59bddb5cc675339f7558232414d2dcb89770c046b2e1f2a24c90d2e1204a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/document.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:9c4d4832367d8ae4f3d1618af057cb686f67a6f1dba0421916be8cca9d0b835b
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/extract.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:5477ae97189e5c1236cee71a25a5ae50014429a5a2e6da28355c8021a6cdeddd
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/generate.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:846a959a1fa43c2f458c1206bf970ea54a1325dd1452399d045f089cfa8b856f
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/harden.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:741e1b8bb91b6fc8a9f6340c15c17275cae078c0e78518339a4ba83c3c6758bf
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/hooks.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:60450a2e1cd212b0d37f2a567a8d88deec0256940a0248a242da61e902416159
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/init.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:e4cd83bbd95fe3326e2796e5a1ed69ef5ded138647af0b053e6b0b8141b23b0f
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/ios.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:40c87038b5f75147a5952a96237acf312a327bf70c1bcd8e0a5f064625ae9668
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/layout.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:9d5546711d51122cb47ec855a7e7f223bfb9ceed22f04fbd7add431c7dd26b02
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/live-setup.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:13096bc58e6ed3e074ffd55cb6113f4eb7c0c12c50903aa4e71a7b5e225a354d
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/live.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:6809976fec758736fa66dbed6b09894ecfe1771ee1926c27c027e61afdea23be
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/mode-operate.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:7a52dd7a94ee75f6ae89542c86a1b6e1d306812b16e0d9dbf12d4acad44d148b
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/mode-persuade.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:21e78c8a77badb3f83290cd4577ed3b24bd4dd3b57136d7da75733d4f3ee9ac0
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/mode-read.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:a569989e6a3d6453b4c45e9474e162a15cc54e11732ac6baa7990a6e7cccc0b5
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/new-work-comp.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:af8b2b5776a5f673f6fb3ce8a7a2fe790b8df12a5723cb65f02fffbed8c38c5d
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/new-work-world.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:eec16dec37dcbb915b04a33101e2566dcdbee987f0047fba9050ca385c944b93
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/new-work.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:85686ca416f24746ebbed160813575f2d9fadc95d7276668b9cae535ab2992b1
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/onboard.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:fde093391d5b8ce6a68c99c60be993f14486ec6be0bc12415fdc93b39c56c192
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/operate.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:66db3c97508195074f8dbaee1bf964dc69424c99d3d0ac2b65bc8ceac966e37f
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/optimize.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:092c85e5a644e6e528aaff0f341ee1ed57e012c195162fef0a5fc97605f9bb73
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/overdrive.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:ad0465df104431974d2cca39a910c84c72afad3addb1ddd4c8bf418dffdb653c
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/polish.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:5be27e675cf12b52b46ffaa3e67578f713dcfa4e0da0b5dd09bcab2e879b80c7
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/quieter.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:e3bfcb08302cf14347f2a09de6460b1ec8df12dbf2c7d8474bede9a159298c3a
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/region-map.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:778cedc9199b407d3e23fa1041e38d548b00b1101a33517aa2a2eb299f9d0edc
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/routing.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:8c9aac06b4e6f61a7d9765fe2209791982400c8276dd3ae256c2381b5277a536
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/shape.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:e037e5165c316255fde107dadfbdd34aaf9064941c751a066bf57014d48e2317
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/typeset.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:e92e6b687dea48ee4b9e7456cd96d10828a79bae98ed0c31a2483cb3b7ce5ae1
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/reference/visualize.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:953a7c69e893d161b88789480bd21d33b583a3adfd71c7f6bdc387e78baad3ff
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/scripts/VERSION
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:ccb09fa5c8658c6e6fdfef90e7baea1ca7a38c53d0e83c1da4666c4ad51a06ea
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/scripts/command-metadata.json
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:c6dcbeed7f13152205ca022c8f24d08683770835083f0a7325261c1c2d5f215c
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/scripts/data/font-index-failures.json
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:835f19a0a3812f3652dd6979a2ce5597f654fd01f26e1b420b92d5f42b997ce4
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/scripts/data/font-index.json
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:47edbdfaf27073c47033d1ac7dfee881be49e2dcbda7671d1157300481dde6da
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/scripts/engine-checksums.txt
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:556cef9269e1a2d312bc0479e95e423cc069735a252903dca315746ed6057869
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/scripts/impeccable
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:302b7d6ffccfc3255d55edf2de7244d396432b7fec4f372fd30eb1fa22c7b613
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/scripts/impeccable.cmd
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:2aec73107203ca9952e1bbda826967e43abce30733a380b1f427da6e162dae35
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/scripts/live-browser-dom.js
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:4b379aff87ce0f485008a2b6a0dc711d00a869f5cf0ec2459279d6364fbf0c9e
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/scripts/live-browser-ignores.js
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:ba8905ab865fde5162e34fc17eb80eba26cc990b319b14a6eed6ca89fd491897
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/scripts/live-browser-session.js
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:e042339a54d4521fc47555b602013ed5b51410ec9d7d8878d99a526f5f237f68
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/scripts/live-browser.js
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:80edce2a2d4789c9f24e4bdd13c68b939ce436c997259f87a1abc61ffaa82013
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/impeccable/scripts/modern-screenshot.umd.js
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:bb36665889124a0b6e15f16045265737449c3bdcf2712cdb08af3cfa01563e2b
+- kind: project-relative
+  target: agent-skills
   value: .agents/skills/implement-issue
   runtime: null
   scope: project
@@ -2225,7 +3339,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/implement-issue
   active_owner: ./src/skills/sdlc/delivery/implement-issue
-  content_hash: sha256:a671b0e5c36a22d42b06f772d1df34913d21dd288f3233a2f6ae0775c2e9ac1b
+  content_hash: sha256:eecd7df4d7b7d1de3dde0c1389cfb6105fbfefacfa5d46c35700b6d595bd98f4
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/implement-issue/apm.yml
@@ -2243,7 +3357,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/implement-issue
   active_owner: ./src/skills/sdlc/delivery/implement-issue
-  content_hash: sha256:791a285fe17d8ae60f589788dde2adcd3f6f83a49283cd931763765d1778fd6b
+  content_hash: sha256:ca34076eace47bc3c07c410b2ab72843470786978dcbb5ea56131d866646ca59
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/implement-issue/multi-repo.md
@@ -2297,7 +3411,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/intake
   active_owner: ./src/skills/sdlc/planning/intake
-  content_hash: sha256:1c2653a16aac44f08b033ca424f3582eff66a48263e74bb65bf9a697128a1fa2
+  content_hash: sha256:d6b3a4aaa360085770b0776d9d55de56ddaf18513ea432e8a6d30dc243ec37b8
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/intake/answer.md
@@ -2999,7 +4113,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:bf65c105533e96d4e11cb3253d92a590aab302cac76f5a9e5fe846c1dfa4334a
+  content_hash: sha256:4591ab9d7a752df0aeae7f00dcb6063dfeb619a2fc3d115899f1815be74f2535
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/setup-katana-skills/agents-block.md
@@ -3008,7 +4122,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:0d08419c1f7c9a897ddff5ac3f96a101d9a5986115ae96d9117b3210f20d1172
+  content_hash: sha256:21a1e32f8b344a05701600a2c0316a79769ec20905fcf4f728fa453161e63a26
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/setup-katana-skills/bare-clone.md
@@ -3080,7 +4194,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:88026c5abea6a51c5eb85643c0103ee9fd44233299104409f819c8f9cf96a1b9
+  content_hash: sha256:d6aeae1e65992cc5107bddaea21ddbc1e15c9a6eace21d121c65358797936b59
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/setup-katana-skills/slicing.md
@@ -3107,7 +4221,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:1dbeae64b561917877294b3f1a51689a4a0899134ed8ef6ecab465a9d30bfa2a
+  content_hash: sha256:4ba37de93992a8e1d2511465e8472675c6323fbf44c3101e418ac379e898bdaf
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/setup-katana-skills/visual-pr.md
@@ -3143,7 +4257,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/slice-spec
   active_owner: ./src/skills/sdlc/planning/slice-spec
-  content_hash: sha256:33105c6ac5b022c304e1929ec7704e68ef97c91e8db20baebda5ba182db19cf9
+  content_hash: sha256:c3b25d2530c420a78625f338430940e5178808bb4a95ce2276de852b90050e7f
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/slice-spec/changing.md
@@ -3215,7 +4329,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/slice-spec
   active_owner: ./src/skills/sdlc/planning/slice-spec
-  content_hash: sha256:054a54144c7a200e1b9dd82987f704fede3c6d1d8fe0d72785556b2a1cbf7a1b
+  content_hash: sha256:f4e6e28f5cba9b0e95c149d2dc5b8c611234d67fcf36678dbb3ebe1fbd8bf7e6
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/survey-area
@@ -3351,6 +4465,78 @@ deployments:
   - ./src/skills/sdlc/design/tech-design
   active_owner: ./src/skills/sdlc/design/tech-design
   content_hash: sha256:dfa767c943900430c4da7d810023cc43b1a2ad75ef898a77a9528335a19a9482
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/ux-design
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/design/ux-design
+  active_owner: ./src/skills/sdlc/design/ux-design
+  content_hash: null
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/ux-design/LICENSE-mattpocock-skills
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/design/ux-design
+  active_owner: ./src/skills/sdlc/design/ux-design
+  content_hash: sha256:f9776409d2cfebb8358932b8eb1f10f13318ae9f2ac32711ff98a9ef8313420d
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/ux-design/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/design/ux-design
+  active_owner: ./src/skills/sdlc/design/ux-design
+  content_hash: sha256:c5fa145cf5e056cd8d2a8c40b4e68b9b4fe78203ad8a14895d641d77a46cf164
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/ux-design/apm.yml
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/design/ux-design
+  active_owner: ./src/skills/sdlc/design/ux-design
+  content_hash: sha256:87846a60f1ce5b45261d1bb2111189e8997d90bd1b997edef048054c72870979
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/ux-design/critique.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/design/ux-design
+  active_owner: ./src/skills/sdlc/design/ux-design
+  content_hash: sha256:2eeee90ce7484c006cbf3b02b87e3e475864e9cf49468da9e1de021d03794931
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/ux-design/handoff.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/design/ux-design
+  active_owner: ./src/skills/sdlc/design/ux-design
+  content_hash: sha256:87655b8296df6320262c022ec53d8238730afb5474c1a058a56c369d7d08caee
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/ux-design/interview.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/design/ux-design
+  active_owner: ./src/skills/sdlc/design/ux-design
+  content_hash: sha256:dfa767c943900430c4da7d810023cc43b1a2ad75ef898a77a9528335a19a9482
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/ux-design/recovery.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/design/ux-design
+  active_owner: ./src/skills/sdlc/design/ux-design
+  content_hash: sha256:fa4628402ff2417a8baf423bdaae138eb657de4253ca0bcbdc7cb6a32fe1e21e
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/visual-pr
@@ -3773,7 +4959,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/build-up-spec
   active_owner: ./src/skills/sdlc/planning/build-up-spec
-  content_hash: sha256:cd857095ddf52d9a3e44b50ad1d7dace73ca142524937e4c0ee967875e57cb4e
+  content_hash: sha256:997b8c12f5b431c8695f4604e32b8de3a1439cf7635fce2477330ef0042bf5e3
 - kind: project-relative
   target: claude
   value: .claude/skills/build-up-spec/apm.yml
@@ -3791,7 +4977,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/build-up-spec
   active_owner: ./src/skills/sdlc/planning/build-up-spec
-  content_hash: sha256:dbd3e230c5e73793683aec4e4dc0f16c08ce519311902ea34b468d49e723b625
+  content_hash: sha256:58eaea365721ed616e314d75aa5bbe73410a4741d84151182070260983b2ce8b
 - kind: project-relative
   target: claude
   value: .claude/skills/build-up-spec/deferred.md
@@ -3800,7 +4986,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/build-up-spec
   active_owner: ./src/skills/sdlc/planning/build-up-spec
-  content_hash: sha256:7f8bedcf704114e8fd9defcf637910d38d9c9957e80465645f2c54a4b4db1779
+  content_hash: sha256:3367dba9003715302c061213d69777b6319c5a28a4bd1b55dc31de29521b9331
 - kind: project-relative
   target: claude
   value: .claude/skills/build-up-spec/duplicates.md
@@ -3818,7 +5004,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/build-up-spec
   active_owner: ./src/skills/sdlc/planning/build-up-spec
-  content_hash: sha256:e7b7b3d739e02a5d47bb8ebb77c3ba3c903c617d83cf78470935ad585debbe7d
+  content_hash: sha256:308bcded1f8a660b15d81d575a5d64aa3be90d17072bdacae9b34476cf0585a7
 - kind: project-relative
   target: claude
   value: .claude/skills/build-up-spec/epic.md
@@ -3854,7 +5040,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/build-up-spec
   active_owner: ./src/skills/sdlc/planning/build-up-spec
-  content_hash: sha256:574194ff6ac650358658db92c7be729cdba64ef12eb5c62cf153e95637f0c992
+  content_hash: sha256:bd8a2b2256f24d4fe37c8e399fb3bcb821a7cc04b23217e8b8b3dc3895b6bb4a
 - kind: project-relative
   target: claude
   value: .claude/skills/build-up-spec/refining.md
@@ -3873,6 +5059,15 @@ deployments:
   - ./src/skills/sdlc/planning/build-up-spec
   active_owner: ./src/skills/sdlc/planning/build-up-spec
   content_hash: sha256:c98d22d8009b5923cf18892af8683b77c3ec284f13a7af5bf3eab3a4082fece7
+- kind: project-relative
+  target: claude
+  value: .claude/skills/build-up-spec/ux-design.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/planning/build-up-spec
+  active_owner: ./src/skills/sdlc/planning/build-up-spec
+  content_hash: sha256:8fa09d708285920913fd982fa12d73611ca32d88a3a6cdb4d9c28ad76611d8c1
 - kind: project-relative
   target: claude
   value: .claude/skills/build-up-spec/wontfix.md
@@ -3935,7 +5130,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/check-ready
   active_owner: ./src/skills/sdlc/planning/check-ready
-  content_hash: sha256:27945fe9fe2273067aae9cfda2c6cd103781b215bed8f3ac009b3c4179c15473
+  content_hash: sha256:f8e70d5ad5276ff0f162944011027049badb09046f32cc0fd0929441e2ec3db9
 - kind: project-relative
   target: claude
   value: .claude/skills/clone-code-repos
@@ -4073,6 +5268,60 @@ deployments:
   content_hash: sha256:edebc9e4fcfe102114012575eaa9600b9b5fd08c311664f389c36e7bc717740f
 - kind: project-relative
   target: claude
+  value: .claude/skills/design-critique
+  runtime: null
+  scope: project
+  owners:
+  - anthropics/knowledge-work-plugins/design/skills/design-critique
+  active_owner: anthropics/knowledge-work-plugins/design/skills/design-critique
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/design-critique/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - anthropics/knowledge-work-plugins/design/skills/design-critique
+  active_owner: anthropics/knowledge-work-plugins/design/skills/design-critique
+  content_hash: sha256:a6946284993aeec75c7d75906064b66210c46051e562077efb30eb6dcfe72e26
+- kind: project-relative
+  target: claude
+  value: .claude/skills/design-critique/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - anthropics/knowledge-work-plugins/design/skills/design-critique
+  active_owner: anthropics/knowledge-work-plugins/design/skills/design-critique
+  content_hash: sha256:3a4f260eb9f60b431782bf6d90f22afb480c0c67860267a032df58a3e1bd19cd
+- kind: project-relative
+  target: claude
+  value: .claude/skills/design-handoff
+  runtime: null
+  scope: project
+  owners:
+  - anthropics/knowledge-work-plugins/design/skills/design-handoff
+  active_owner: anthropics/knowledge-work-plugins/design/skills/design-handoff
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/design-handoff/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - anthropics/knowledge-work-plugins/design/skills/design-handoff
+  active_owner: anthropics/knowledge-work-plugins/design/skills/design-handoff
+  content_hash: sha256:a6946284993aeec75c7d75906064b66210c46051e562077efb30eb6dcfe72e26
+- kind: project-relative
+  target: claude
+  value: .claude/skills/design-handoff/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - anthropics/knowledge-work-plugins/design/skills/design-handoff
+  active_owner: anthropics/knowledge-work-plugins/design/skills/design-handoff
+  content_hash: sha256:38f1efc807928030654218443ad07f6a37ac82de6b4d627a03113a3568d787b7
+- kind: project-relative
+  target: claude
   value: .claude/skills/diagnosing-bugs
   runtime: null
   scope: project
@@ -4133,7 +5382,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/draft-spec
   active_owner: ./src/skills/sdlc/planning/draft-spec
-  content_hash: sha256:08cd12ca317e05f8535e85597a9784b625be78ae9d02bfd8f30d646d0e178fca
+  content_hash: sha256:f8e8a70a022ad2f82c085eb6be56d78398eea366a7d34fed45f8505569e3c532
 - kind: project-relative
   target: claude
   value: .claude/skills/draft-spec/bug.md
@@ -4169,7 +5418,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/draft-spec
   active_owner: ./src/skills/sdlc/planning/draft-spec
-  content_hash: sha256:3d18b42db5f5e5fe0e5c491e0ed358f80f40dbc733a9d279d1180fa37a38dbd6
+  content_hash: sha256:a0ab25adbf5ea63cd77794c36941d6a9f4bbf3a8a552d824cd69ea2f4b07e425
 - kind: project-relative
   target: claude
   value: .claude/skills/draft-spec/scope.md
@@ -4271,6 +5520,582 @@ deployments:
   content_hash: sha256:1411d7df7d99b7e621a1ff8283c8133cc2464be63d064e52d8ce169c6800ee9b
 - kind: project-relative
   target: claude
+  value: .claude/skills/impeccable
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:02bb8c3b4e70190e3986c0404ad2fd8d639b4f534252d82379cc1b502b6d1812
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:60c6951607fd8baf393d49ddf512eb43ef0445f1a172b519af9cc3f62621a710
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/adapt.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:ea9dfb9576f5f6566d488e3f2b9b3770e974e2b4b05d6e69724898f1e16845dd
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/adapt.native.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:acbeecbcbf6558d438ed4aec6b85027d72587bf181b8ae12d4dfbe8dce62e9a5
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/android.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:43780abcf10ac12a569d98001ae38af2b337727a0f7ce66268246ac1d54b5d34
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/animate.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:564070a983ccca80e172178003b4cd6341e919d99ab7f9c46432ac962209b83f
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/audit.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:686904efec732259bbb782eb25f97cb9f123c7e6950119ffa58b5d9e2ed09df6
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/audit.native.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:4085e20bb01ace9032dbce1f35d32c117e9f6cf4489e0b248cd72b0858cf7db5
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/bolder.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:7c8a1bc801a49c2c2e51765bb663d5b8bc5b3cd0021876844a5ded9e07c780cc
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/clarify.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:6c382f8283756e8a693d832b750f7e4cbff1ca5bdcc3825b2b4ef4da9f21876a
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/colorize.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:d1fbd55074abb2251bdaa03749d34acc42c38e46e47549f18f5848df57d43c42
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/component-review.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:6996198844d6459392b816e7bfb7d256f07b6884614e88069ffab5544b4886df
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/craft-floor.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:a4d75df8d960659913eb7ff665c319bfdc3afa19623e5403454560002fed90ab
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/craft.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:9205e222bc6565b37fb504ceec93233c2d2a456802b69d16e6b1c44723907c4c
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/critique-rubric.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:ba070404e3f61c62b40c25a5d096b803825408de12a0fbb559b1587c89692866
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/critique.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:d4e8516e85bb8e7e603de93eea3c6269880c3770a7e90755ebc02c29c2d9aac1
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/degraded/asset-producer.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:153936d4487fd9bf495f50b96c0c4fee258144583192d7f040310fc08384a02d
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/degraded/documenter.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:5a175082e1357b20cbf25c965e18b520700aa441d9fdb76757cc43fc590b9305
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/degraded/finish-reviewer.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:905e318d3664baae7ac01afa8d52446e8e9aff92ed549a582cd71f6569411ae9
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/degraded/manual-edit-applier.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:4e377450509b555420c94d7c63e4273c4cf304c8aa8825766d1c945e24f09a3a
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/degraded/motion-reviewer.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:363003cd992724abdec08c30d54e79e33829d1938b5f875a7770be98d15e043f
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/delight.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:56500b1f9d2fcec8324d7f448d813048b5831a46d3feeb1055bd3eb17ec3660f
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/distill.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:a5702d46b5a17a38c555044439c2e76585848ee8c5a74b8470fa5de06aaa03f8
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/doctor.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:90d7ece9c5b92251aa743b4870cd63cff8f7d53b7afdebd2c3041b250b9f0fd1
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/document.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:de6586aba5089b57551da38f799fefef3d8c54d16f0c131bf22a8492413e97d9
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/extract.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:29044a3df6598786b2f9023af89aa6683b9745b7cd9a0c89386da2d0e50e0166
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/generate.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:40694df2d6826bfed818ca4cd9dc3e277fc4f388da4ca9e3d248694a07498427
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/harden.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:865b1ddd58f96c2d1b90dcbb1109cd0e66183bfc3feccc9638ba5ba082e5dcab
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/hooks.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:ebd4bb0e81c27875adf008fcc6804d18bf0624f5e91012d220ea3bfaa9fadb63
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/init.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:c21fbad192978ab7901187fbaa84deddbf6da06df04b8abb318a47fe398b2e91
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/ios.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:40c87038b5f75147a5952a96237acf312a327bf70c1bcd8e0a5f064625ae9668
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/layout.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:ee406671565e206eb2ed69dc921bb3e3dbd30863c0607f462ed65b390d198055
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/live-setup.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:55b437e94bc847adee50315ce1ffe78267e11092cddc2a4dbba7ef15780cc423
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/live.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:1b183147f1b06cc61c667dfab84fdf59d88a17dfa9df04b485177d1b3572e183
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/mode-operate.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:7a52dd7a94ee75f6ae89542c86a1b6e1d306812b16e0d9dbf12d4acad44d148b
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/mode-persuade.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:21e78c8a77badb3f83290cd4577ed3b24bd4dd3b57136d7da75733d4f3ee9ac0
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/mode-read.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:a569989e6a3d6453b4c45e9474e162a15cc54e11732ac6baa7990a6e7cccc0b5
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/new-work-comp.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:54370543dab4e003a4637cecd63490dc5ec8d268e2d18aa57314a6fdd4d89010
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/new-work-world.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:3c6432cc408211b8ae57325df80feb788b55f3db9a19126a733bbc7a43b7e9e0
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/new-work.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:3e4a4925754b06a57f92d04a35ac016229d01715cb4487530ac5fb46a5da7c5a
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/onboard.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:9fa9e5cd55b00cc17ddf0d8053b8f238ad833d0d4527933257d9f1622833c8de
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/operate.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:66db3c97508195074f8dbaee1bf964dc69424c99d3d0ac2b65bc8ceac966e37f
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/optimize.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:7ecc07226fa99b198eba37ea57f3c3e2465a80cc65093f0098dc888f7ee27273
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/overdrive.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:3dcde0d10ba7098b8fc10557663ec10af3505d72cb78282e9a9168ade0ef1009
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/polish.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:db2196c470fd1c9ec8fc463220be9ecc58ac7b4588d6f4f52711f9e359956b31
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/quieter.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:51592b206ae91048701d221391a1ecd9011c6a103ecf8f2c29d7c0896198ecf5
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/region-map.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:4ea8e05d0f88d24f182ad554da84317f90b9730e29fad262143ddf423a1f8645
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/routing.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:6f2c2af465340992b8866e6f037712cf109b9fc3c54111afb997947ee405e05a
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/shape.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:e037e5165c316255fde107dadfbdd34aaf9064941c751a066bf57014d48e2317
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/typeset.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:62a04df778967da932a786763b998f128b673ec50255641c9c6516baab208040
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/reference/visualize.md
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:7a7f5c1d27b06a8526506311c9c65ce2767315d54004e9bb699fdf5ab9921721
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/scripts/VERSION
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:ccb09fa5c8658c6e6fdfef90e7baea1ca7a38c53d0e83c1da4666c4ad51a06ea
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/scripts/command-metadata.json
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:c6dcbeed7f13152205ca022c8f24d08683770835083f0a7325261c1c2d5f215c
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/scripts/data/font-index-failures.json
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:835f19a0a3812f3652dd6979a2ce5597f654fd01f26e1b420b92d5f42b997ce4
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/scripts/data/font-index.json
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:47edbdfaf27073c47033d1ac7dfee881be49e2dcbda7671d1157300481dde6da
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/scripts/engine-checksums.txt
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:556cef9269e1a2d312bc0479e95e423cc069735a252903dca315746ed6057869
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/scripts/impeccable
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:302b7d6ffccfc3255d55edf2de7244d396432b7fec4f372fd30eb1fa22c7b613
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/scripts/impeccable.cmd
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:2aec73107203ca9952e1bbda826967e43abce30733a380b1f427da6e162dae35
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/scripts/live-browser-dom.js
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:4b379aff87ce0f485008a2b6a0dc711d00a869f5cf0ec2459279d6364fbf0c9e
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/scripts/live-browser-ignores.js
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:ba8905ab865fde5162e34fc17eb80eba26cc990b319b14a6eed6ca89fd491897
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/scripts/live-browser-session.js
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:e042339a54d4521fc47555b602013ed5b51410ec9d7d8878d99a526f5f237f68
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/scripts/live-browser.js
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:80edce2a2d4789c9f24e4bdd13c68b939ce436c997259f87a1abc61ffaa82013
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/scripts/modern-screenshot.umd.js
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.claude/skills/impeccable
+  active_owner: pbakaus/impeccable/.claude/skills/impeccable
+  content_hash: sha256:bb36665889124a0b6e15f16045265737449c3bdcf2712cdb08af3cfa01563e2b
+- kind: project-relative
+  target: claude
   value: .claude/skills/implement-issue
   runtime: null
   scope: project
@@ -4304,7 +6129,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/implement-issue
   active_owner: ./src/skills/sdlc/delivery/implement-issue
-  content_hash: sha256:a671b0e5c36a22d42b06f772d1df34913d21dd288f3233a2f6ae0775c2e9ac1b
+  content_hash: sha256:eecd7df4d7b7d1de3dde0c1389cfb6105fbfefacfa5d46c35700b6d595bd98f4
 - kind: project-relative
   target: claude
   value: .claude/skills/implement-issue/apm.yml
@@ -4322,7 +6147,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/implement-issue
   active_owner: ./src/skills/sdlc/delivery/implement-issue
-  content_hash: sha256:791a285fe17d8ae60f589788dde2adcd3f6f83a49283cd931763765d1778fd6b
+  content_hash: sha256:ca34076eace47bc3c07c410b2ab72843470786978dcbb5ea56131d866646ca59
 - kind: project-relative
   target: claude
   value: .claude/skills/implement-issue/multi-repo.md
@@ -4376,7 +6201,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/intake
   active_owner: ./src/skills/sdlc/planning/intake
-  content_hash: sha256:1c2653a16aac44f08b033ca424f3582eff66a48263e74bb65bf9a697128a1fa2
+  content_hash: sha256:d6b3a4aaa360085770b0776d9d55de56ddaf18513ea432e8a6d30dc243ec37b8
 - kind: project-relative
   target: claude
   value: .claude/skills/intake/answer.md
@@ -5078,7 +6903,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:bf65c105533e96d4e11cb3253d92a590aab302cac76f5a9e5fe846c1dfa4334a
+  content_hash: sha256:4591ab9d7a752df0aeae7f00dcb6063dfeb619a2fc3d115899f1815be74f2535
 - kind: project-relative
   target: claude
   value: .claude/skills/setup-katana-skills/agents-block.md
@@ -5087,7 +6912,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:0d08419c1f7c9a897ddff5ac3f96a101d9a5986115ae96d9117b3210f20d1172
+  content_hash: sha256:21a1e32f8b344a05701600a2c0316a79769ec20905fcf4f728fa453161e63a26
 - kind: project-relative
   target: claude
   value: .claude/skills/setup-katana-skills/bare-clone.md
@@ -5159,7 +6984,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:88026c5abea6a51c5eb85643c0103ee9fd44233299104409f819c8f9cf96a1b9
+  content_hash: sha256:d6aeae1e65992cc5107bddaea21ddbc1e15c9a6eace21d121c65358797936b59
 - kind: project-relative
   target: claude
   value: .claude/skills/setup-katana-skills/slicing.md
@@ -5186,7 +7011,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:1dbeae64b561917877294b3f1a51689a4a0899134ed8ef6ecab465a9d30bfa2a
+  content_hash: sha256:4ba37de93992a8e1d2511465e8472675c6323fbf44c3101e418ac379e898bdaf
 - kind: project-relative
   target: claude
   value: .claude/skills/setup-katana-skills/visual-pr.md
@@ -5222,7 +7047,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/slice-spec
   active_owner: ./src/skills/sdlc/planning/slice-spec
-  content_hash: sha256:33105c6ac5b022c304e1929ec7704e68ef97c91e8db20baebda5ba182db19cf9
+  content_hash: sha256:c3b25d2530c420a78625f338430940e5178808bb4a95ce2276de852b90050e7f
 - kind: project-relative
   target: claude
   value: .claude/skills/slice-spec/changing.md
@@ -5294,7 +7119,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/slice-spec
   active_owner: ./src/skills/sdlc/planning/slice-spec
-  content_hash: sha256:054a54144c7a200e1b9dd82987f704fede3c6d1d8fe0d72785556b2a1cbf7a1b
+  content_hash: sha256:f4e6e28f5cba9b0e95c149d2dc5b8c611234d67fcf36678dbb3ebe1fbd8bf7e6
 - kind: project-relative
   target: claude
   value: .claude/skills/survey-area
@@ -5430,6 +7255,78 @@ deployments:
   - ./src/skills/sdlc/design/tech-design
   active_owner: ./src/skills/sdlc/design/tech-design
   content_hash: sha256:dfa767c943900430c4da7d810023cc43b1a2ad75ef898a77a9528335a19a9482
+- kind: project-relative
+  target: claude
+  value: .claude/skills/ux-design
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/design/ux-design
+  active_owner: ./src/skills/sdlc/design/ux-design
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/ux-design/LICENSE-mattpocock-skills
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/design/ux-design
+  active_owner: ./src/skills/sdlc/design/ux-design
+  content_hash: sha256:f9776409d2cfebb8358932b8eb1f10f13318ae9f2ac32711ff98a9ef8313420d
+- kind: project-relative
+  target: claude
+  value: .claude/skills/ux-design/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/design/ux-design
+  active_owner: ./src/skills/sdlc/design/ux-design
+  content_hash: sha256:c5fa145cf5e056cd8d2a8c40b4e68b9b4fe78203ad8a14895d641d77a46cf164
+- kind: project-relative
+  target: claude
+  value: .claude/skills/ux-design/apm.yml
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/design/ux-design
+  active_owner: ./src/skills/sdlc/design/ux-design
+  content_hash: sha256:87846a60f1ce5b45261d1bb2111189e8997d90bd1b997edef048054c72870979
+- kind: project-relative
+  target: claude
+  value: .claude/skills/ux-design/critique.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/design/ux-design
+  active_owner: ./src/skills/sdlc/design/ux-design
+  content_hash: sha256:2eeee90ce7484c006cbf3b02b87e3e475864e9cf49468da9e1de021d03794931
+- kind: project-relative
+  target: claude
+  value: .claude/skills/ux-design/handoff.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/design/ux-design
+  active_owner: ./src/skills/sdlc/design/ux-design
+  content_hash: sha256:87655b8296df6320262c022ec53d8238730afb5474c1a058a56c369d7d08caee
+- kind: project-relative
+  target: claude
+  value: .claude/skills/ux-design/interview.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/design/ux-design
+  active_owner: ./src/skills/sdlc/design/ux-design
+  content_hash: sha256:dfa767c943900430c4da7d810023cc43b1a2ad75ef898a77a9528335a19a9482
+- kind: project-relative
+  target: claude
+  value: .claude/skills/ux-design/recovery.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/design/ux-design
+  active_owner: ./src/skills/sdlc/design/ux-design
+  content_hash: sha256:fa4628402ff2417a8baf423bdaae138eb657de4253ca0bcbdc7cb6a32fe1e21e
 - kind: project-relative
   target: claude
   value: .claude/skills/visual-pr

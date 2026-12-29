@@ -2,7 +2,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, posix, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export { frontmatterOf, sectionOf } from '../../scripts/sync-readme.js';
+import { frontmatterOf, parseApmDependencies, sectionOf } from '../../scripts/sync-readme.js';
+export { frontmatterOf, sectionOf };
 
 export const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export const SKILLS_ROOT = join(REPO_ROOT, 'src/skills');
@@ -44,25 +45,13 @@ export function stripFrontmatter(markdown) {
   return markdown.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '');
 }
 
-/**
- * Extracts `Map<repo, Set<skillPath>>` for every `git: <repo>` entry with a `skills:` list in an
- * `apm.yml`, stripping `#` comments first so comments inside a `skills:` block never truncate matches.
- */
+/** Extracts `Map<repo, Set<skillPath>>` for every `git: <repo>` entry with a `skills:` list in an `apm.yml`. */
 export function parseUpstreamSkillSelections(apmYml) {
-  const withoutComments = apmYml
-    .split(/\r?\n/)
-    .map((line) => line.replace(/#.*$/, ''))
-    .filter((line) => line.trim() !== '')
-    .join('\n');
-
   const selections = new Map();
-  for (const [, repo, skillsBlock] of withoutComments.matchAll(
-    /^\s*-\s*git:\s*["']?([^\s"']+)["']?\s*\n(?:[ \t]+(?!skills:).+\n)*?[ \t]+skills:\s*\n((?:[ \t]+-\s*\S+[ \t]*\n?)+)/gm,
-  )) {
-    if (!selections.has(repo)) selections.set(repo, new Set());
-    for (const [, path] of skillsBlock.matchAll(/-\s*["']?([^\s"']+)["']?/g)) {
-      selections.get(repo).add(path);
-    }
+  for (const dep of parseApmDependencies(apmYml, { sections: ['dependencies', 'devDependencies'] })) {
+    if (!dep.skills.length) continue;
+    if (!selections.has(dep.git)) selections.set(dep.git, new Set());
+    for (const rel of dep.skills) selections.get(dep.git).add(rel);
   }
   return selections;
 }

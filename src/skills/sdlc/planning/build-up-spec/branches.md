@@ -15,8 +15,6 @@ significant technical design questions. Settle **Level** after every other branc
   `Out of scope` line; ask each unsettled one with a recommendation.
 - **Rollout**: user migrations/installs/reruns and interim breakage, checked against knowledge-base
   release/compatibility rules.
-- **UI design**: settle whether a UI design is needed (`settled (<link>)`, `needed`, or `none`).
-  `needed` adds `needs-ui-design` in step 5, blocking build (not slicing) until a designer removes
-  it.
+- **UI design**: settle UX timing independently of technical design per [ux-design.md](ux-design.md).
 - **Level**: one independently valuable outcome is an **issue**, whatever its size; more than one is an
   **epic**. `implement-issue` divides large work itself.

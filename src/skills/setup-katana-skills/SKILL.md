@@ -76,8 +76,8 @@ Summarise findings and settle open choices per [interview.md](interview.md):
 
 1. **Skills & migrations**: show installed, moved, consolidated, and retired pins first
    ([migrations.md](migrations.md)), then available skills. Installed and migrated skills start
-   selected; picking a skill brings its required siblings, and `wsjf` follows the optional defaults
-   in [skills.md](skills.md).
+   selected; picking a skill brings its required siblings, and optional skills (`wsjf`, `ux-design`)
+   follow their defaults in [skills.md](skills.md).
 2. **Branch file questions** for the chosen skills (ask `tracker.md`'s Verify after question 4).
 3. **Knowledge base** (when a planning/delivery skill is picked and no line exists yet).
 4. **Backlog** (`build-up-spec`, `bug-intake`, or `intake` picked; optional — can be set on first
@@ -114,8 +114,9 @@ Only if the user approved bare-clone conversion: follow [bare-clone.md](bare-clo
    [upstream-pins.md](upstream-pins.md): migrate moved/consolidated entries, uninstall retired or
    unselected skills, align all katana pins to setup's ref, and maintain upstream union pins.
 2. Run `apm install`.
-3. **Verify**: `apm install --frozen` exits 0, `apm.lock.yaml` holds one package per upstream, and
-   no removed or retired skill remains in `apm.yml`, `apm.lock.yaml`, or deployed skill folders.
+3. **Verify**: `apm install --frozen` exits 0, `apm.lock.yaml` holds expected upstream pins with
+   each selected target receiving its declared capabilities, and no removed or retired skill
+   remains in `apm.yml`, `apm.lock.yaml`, or deployed skill folders.
 
 ## 6. Wire
 
@@ -134,7 +135,7 @@ Change every entry, line and block in place: a rerun with the same choices chang
 - Skills installed, migrated, removed, and wired; configured language (or default English); changed
   files (`git status --short`), none committed yet; `apm install --frozen` result.
 - Installed entry points: `/intake`, `/build-up-spec`, `/bug-intake`, `/slice-spec`, `/wsjf`,
-  `/tech-design`, `/implement-issue`, `/open-pr`, `/check-merge`, `/security-review`, `/clone-code-repos`,
-  `/paas-pulumi-infra-setup` (only those installed) plus branch-file notes.
+  `/tech-design`, `/ux-design`, `/implement-issue`, `/open-pr`, `/check-merge`, `/security-review`,
+  `/clone-code-repos`, `/paas-pulumi-infra-setup` (only those installed) plus branch-file notes.
 - Rerunning `/setup-katana-skills` updates pins and the block; `/setup-katana-skills tracker`, `slicing` or
   `language` updates those settings alone.

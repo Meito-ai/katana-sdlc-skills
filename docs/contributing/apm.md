@@ -18,8 +18,9 @@ apm self-update        # or: brew upgrade apm
 ```
 
 > **Note on consumers:** consumers pin an exact tag, never a range: a marketplace install rejects
-> one. The marketplace install is verified with apm 0.32.0 and again with 0.39.4, and the published
-> skills still ask for apm >= 0.32.0.
+> one. The marketplace install is verified with apm 0.32.0 and again with 0.39.4; existing published
+> skills still ask for apm >= 0.32.0, while optional `ux-design` requires apm >= 0.39.4 for
+> per-dependency `targets:` scoping.
 
 ## Re-recording the lockfile after a rebase
 
@@ -69,17 +70,17 @@ which CI checks.
   version over the one you are editing. A skill that calls a sibling says so in its `SKILL.md`,
   `setup-katana-skills` installs both, and `scripts/validate-skills.js` rejects the declaration.
 
-## Why six skills carry a copy of `interview.md`
+## Why seven skills carry a copy of `interview.md`
 
-`setup-factory-repo`, `clone-code-repos`, `setup-katana-skills`, `build-up-spec`, `bug-intake`, and
-`tech-design` each ship the same `interview.md`: the rounds protocol of `grilling`
+`setup-factory-repo`, `clone-code-repos`, `setup-katana-skills`, `build-up-spec`, `bug-intake`,
+`tech-design`, and `ux-design` each ship the same `interview.md`: the rounds protocol of `grilling`
 (`mattpocock/skills` v1.3.2, MIT), adapted with katana's question format, numbering, compact replies
 and approvals, and credited in each skill's frontmatter and `LICENSE-mattpocock-skills`.
 
 The factory skills started it because a user-wide install conflicts when another skill manager
 already linked `~/.claude/skills/grilling`. The other interviewing skills carry the same copy so
 every Katana interview asks, numbers, and approves consistently; `build-up-spec` still declares
-upstream `grilling` as well. `test/skills/copies-and-licenses.spec.js` keeps all six copies
+upstream `grilling` as well. `test/skills/copies-and-licenses.spec.js` keeps all seven copies
 byte-identical.
 
 ## How consumers install this repo

@@ -38,15 +38,25 @@ If updating an existing item, preserve existing `R` numbers and untouched sectio
 
 ### 3. Record design sections
 
-Apply the design state supplied by the caller:
+Apply the technical and UX design states supplied by the caller:
 
-- **Deferred**: write placeholders (`[add key interfaces]` or `[add implementation decisions]`, and
-  `[add testing seams]`).
-- **Approved design** (from `tech-design`): include the approved interfaces/implementation decisions,
-  testing seams, rollout notes, and proposed ADRs verbatim alongside the criteria.
-- **Routine** (no significant open decision): draft the routine interfaces and testing seams from
-  existing prior art in the codebase, marking each added interface and seam
+- **Technical — deferred**: write placeholders (`[add key interfaces]` or `[add implementation
+  decisions]`, and `[add testing seams]`).
+- **Technical — approved design** (from `tech-design`): include the approved
+  interfaces/implementation decisions, testing seams, rollout notes, and proposed ADRs verbatim
+  alongside the criteria.
+- **Technical — routine** (no significant open decision): draft the routine interfaces and testing
+  seams from existing prior art in the codebase, marking each added interface and seam
   `(agent-chosen; prior art: <what it follows>)`. Cover every issue AC except `Repo DoD` with a seam.
+- **UX — approved handoff** (from `ux-design`): place the approved `### UX handoff` subsection in
+  place under `## Sources` on a standalone issue or shared epic PRD (or cite the verified epic UX
+  handoff link and revision under `## Sources` on an affected `UI: yes` slice without duplicating
+  the handoff body).
+- **UX — already approved external design**: cite the approved design link and exact revision under
+  `## Sources`.
+- **UX — deferred or awaiting PD approval**: record open UX design questions and any draft
+  reference under `## Sources` (standalone issue) or `## Further notes` (epic PRD), and apply
+  `needs-ui-design` in step 4.
 
 ### 4. Plan labels
 
@@ -69,8 +79,8 @@ unrelated labels and type labels intact):
 - **Remove contradictions**: `ready-for-agent` never sits beside `needs-tech-design`,
   `needs-ui-design`, `needs-info`, `needs-spec`, or `wontfix` — remove `ready-for-agent` when any
   of those labels applies, and remove `needs-tech-design`, `needs-info`, or `needs-spec` only when
-  that gate is resolved. **Only a designer removes `needs-ui-design`** — never remove it
-  automatically.
+  that gate is resolved (resolving one gate preserves any other open gate). **Only a designer
+  removes `needs-ui-design`** — never remove it automatically.
 - **Missing labels**: list any wanted label absent from the target's available labels so the caller
   can ask before creating them.
 

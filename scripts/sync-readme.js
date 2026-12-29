@@ -58,6 +58,71 @@ export function skillHash(skillMd, apmYml) {
     .slice(0, 12);
 }
 
+/**
+ * Parses `git:` entries under `apm:` within the requested top-level manifest sections
+ * (`dependencies` and/or `devDependencies`), stripping `#` comments first.
+ */
+export function parseApmDependencies(apmYml, { sections = ["dependencies"] } = {}) {
+  const sectionSet = new Set(sections);
+  const entries = [];
+  let inSection = false;
+  let inApm = false;
+  let current = null;
+  let gitIndent = -1;
+  let listKey = null;
+  let listIndent = -1;
+
+  for (const raw of (apmYml ?? "").split(/\r?\n/)) {
+    const line = raw.replace(/(?:^|\s+)#.*$/, "");
+    if (!line.trim()) continue;
+    const indent = line.match(/^[ \t]*/)[0].length;
+    if (indent === 0) {
+      inSection = sectionSet.has(line.trim().replace(/:$/, ""));
+      inApm = false;
+      current = null;
+      listKey = null;
+      continue;
+    }
+    if (!inSection) continue;
+    if (/^[ \t]{1,4}apm:\s*$/.test(line)) {
+      inApm = true;
+      current = null;
+      listKey = null;
+      continue;
+    }
+    if (!inApm) continue;
+    const gitMatch = line.match(/^[ \t]+-[ \t]*git:[ \t]*["']?([^\s"']+)["']?[ \t]*$/);
+    if (gitMatch) {
+      current = { git: gitMatch[1], ref: null, path: null, skills: [], targets: null };
+      entries.push(current);
+      gitIndent = indent;
+      listKey = null;
+      continue;
+    }
+    if (!current) continue;
+    if (indent <= gitIndent && /^[ \t]+-/.test(line)) {
+      current = null;
+      listKey = null;
+      continue;
+    }
+    const kvMatch = line.match(/^[ \t]+(ref|path):[ \t]*["']?([^\s"']+)["']?[ \t]*$/);
+    if (kvMatch) {
+      current[kvMatch[1]] = kvMatch[2];
+      listKey = null;
+      continue;
+    }
+    if (/^[ \t]+skills:[ \t]*$/.test(line)) { listKey = "skills"; listIndent = indent; continue; }
+    if (/^[ \t]+targets:[ \t]*$/.test(line)) { listKey = "targets"; listIndent = indent; current.targets ??= []; continue; }
+    if (/^[ \t]+[a-zA-Z0-9_-]+:/.test(line)) { listKey = null; continue; }
+    const itemMatch = listKey && indent > gitIndent && indent >= listIndent
+      ? line.match(/^[ \t]+-[ \t]*["']?([^\s"']+)["']?[ \t]*$/)
+      : null;
+    if (itemMatch && listKey === "skills") current.skills.push(itemMatch[1]);
+    else if (itemMatch && listKey === "targets") current.targets.push(itemMatch[1].toLowerCase());
+  }
+  return entries;
+}
+
 /** The top-level `dependencies:` key and everything nested under it, without comments or blank lines. */
 function dependenciesOf(apmYml) {
   const out = [];
@@ -101,11 +166,12 @@ function requiredDependencies({ markdown, apm }, skills) {
     if (skills.some((skill) => skill.name === name)) details.add(token);
   }
 
-  // Skill manifests pin an upstream repo and select skills by folder path.
-  const dependencies = dependenciesOf(apm);
-  for (const [, value] of dependencies.matchAll(/^\s*(?:- git:|ref:)\s*["']?([^\s"']+)/gm)) details.add("`" + value + "`");
-  for (const [, path] of dependencies.matchAll(/^\s*-\s+["']?([^\s"':]+)["']?\s*$/gm)) {
-    details.add("`" + path.split("/").at(-1) + "`");
+  // Skill manifests pin an upstream repo and select skills via `skills:` lists or `path:` folders.
+  for (const dep of parseApmDependencies(apm)) {
+    if (dep.git) details.add("`" + dep.git + "`");
+    if (dep.ref) details.add("`" + dep.ref + "`");
+    if (dep.path) details.add("`" + dep.path.replace(/\/+$/, "").split("/").at(-1) + "`");
+    for (const rel of dep.skills) details.add("`" + rel.split("/").at(-1) + "`");
   }
   return details;
 }

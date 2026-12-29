@@ -46,8 +46,10 @@ that epic is delivered. A repo's saved default is not a choice for it.
 - Any open blocker (not explicitly approved to stack on) blocks implementation: name the open
   blocker ID.
 - An issue (or an epic built whole) carrying `needs-ui-design` blocks implementation until a Product
-  Designer attaches the design and removes the label. (`needs-ui-design` does not block slicing an
-  epic.)
+  Designer attaches the approved design (or publishes the handoff with `/ux-design`) and removes
+  the label. (`needs-ui-design` does not block slicing an epic, where only `UI: yes` slices inherit
+  the gate.) After `needs-ui-design` is removed, recheck every remaining gate (open blockers,
+  `needs-tech-design`, `needs-info`, `needs-spec`, and slicing) before reporting ready.
 
 ### 4. Criteria and bug readiness
 

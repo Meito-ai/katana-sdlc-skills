@@ -16,6 +16,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
+import { parseApmDependencies } from '../scripts/sync-readme.js';
 
 const SAFE_ENV_ALLOWLIST = ['LANG', 'LC_ALL', 'TERM', 'SHELL', 'USER', 'LOGNAME', 'TZ'];
 const shellQuote = (v) => `'${String(v).replaceAll("'", `'\\''`)}'`;
@@ -1556,51 +1557,139 @@ function discoverSkillDirs(root) {
   return map;
 }
 
-function declaredUpstreamSkillNames(skillsRoot) {
-  const names = new Set();
-  for (const dir of discoverSkillDirs(skillsRoot).values()) {
+const AGENT_SKILLS_TARGETS = new Set([
+  'agent-skills', 'antigravity', 'codex', 'copilot', 'cursor',
+  'gemini', 'grok-build', 'hermes', 'kiro', 'opencode', 'windsurf',
+]);
+
+const SANDBOX_TARGETS = [
+  { relDir: '.claude/skills', fallbackDir: '.agents/skills', matches: (t) => t === 'claude' },
+  { relDir: '.agents/skills', fallbackDir: '.claude/skills', matches: (t) => AGENT_SKILLS_TARGETS.has(t) },
+];
+
+const SAFE_NAME_RE = /^[A-Za-z0-9._-]+$/;
+
+function isSafeSkillName(name) {
+  return Boolean(name) && name !== '.' && name !== '..' && SAFE_NAME_RE.test(name);
+}
+
+function isSafeRelPath(rel) {
+  if (!rel || rel.includes('\0') || rel.includes('\\') || rel.startsWith('/')) return false;
+  const segments = rel.split('/');
+  return segments.every((seg) => seg && seg !== '.' && seg !== '..');
+}
+
+function isInsideDir(rootDir, candidate) {
+  try {
+    const realRoot = realpathSync(rootDir);
+    const realCandidate = realpathSync(candidate);
+    return realCandidate === realRoot || realCandidate.startsWith(realRoot + sep);
+  } catch {
+    return false;
+  }
+}
+
+function declaredUpstreamSpecs(skillsRoot, excludeSet = new Set()) {
+  const specs = [];
+  for (const [skillName, dir] of discoverSkillDirs(skillsRoot)) {
+    if (excludeSet.has(skillName)) continue;
     const manifest = join(dir, 'apm.yml');
     if (!existsSync(manifest)) continue;
-    const text = readFileSync(manifest, 'utf8')
-      .split(/\r?\n/)
-      .map((line) => line.replace(/#.*$/, ''))
-      .join('\n');
-    for (const [, block] of text.matchAll(/^[ \t]+skills:\s*\n((?:[ \t]+-\s*\S+[ \t]*\n?)+)/gm)) {
-      for (const [, rel] of block.matchAll(/-\s*["']?([^\s"']+)["']?/g)) {
-        names.add(rel.split('/').at(-1));
+    for (const dep of parseApmDependencies(readFileSync(manifest, 'utf8'))) {
+      const repo = dep.git.replace(/^https?:\/\/[^/]+\//i, '').replace(/\.git$/i, '');
+      if (dep.path) {
+        const cleanPath = dep.path.replace(/^\/+|\/+$/g, '');
+        const leaf = cleanPath.split('/').at(-1);
+        if (isSafeRelPath(repo) && isSafeRelPath(cleanPath) && isSafeSkillName(leaf)) {
+          specs.push({ repo, name: leaf, path: cleanPath, targets: dep.targets });
+        }
+      }
+      for (const rel of dep.skills) {
+        const leaf = rel.split('/').at(-1);
+        if (isSafeRelPath(rel) && isSafeSkillName(leaf)) {
+          specs.push({ repo, name: leaf, path: null, targets: dep.targets });
+        }
       }
     }
   }
-  return names;
+  return specs;
+}
+
+function specAppliesToTarget(spec, target) {
+  if (!spec.targets || spec.targets.length === 0) return true;
+  return spec.targets.some((t) => target.matches(t));
+}
+
+function resolveUpstreamForTarget(spec, target, { repoRoot, upstreamDirs, discoveredCache }) {
+  const safeSkillUnder = (rootDir, candidate) =>
+    Boolean(rootDir && candidate && existsSync(join(candidate, 'SKILL.md')) && isInsideDir(rootDir, candidate));
+  const targetDeployed = join(repoRoot, target.relDir);
+  const otherDeployed = join(repoRoot, target.fallbackDir);
+  const apmModules = join(repoRoot, 'apm_modules');
+
+  if (spec.path) {
+    for (const base of [...upstreamDirs, apmModules]) {
+      if (!base || !existsSync(base)) continue;
+      for (const candidate of [join(base, spec.repo, spec.path), join(base, spec.path)]) {
+        if (safeSkillUnder(base, candidate)) return candidate;
+      }
+    }
+    if (safeSkillUnder(targetDeployed, join(targetDeployed, spec.name))) return join(targetDeployed, spec.name);
+    if (!spec.targets) {
+      if (safeSkillUnder(otherDeployed, join(otherDeployed, spec.name))) return join(otherDeployed, spec.name);
+      for (const base of upstreamDirs) {
+        if (base && safeSkillUnder(base, join(base, spec.name))) return join(base, spec.name);
+      }
+    }
+    return null;
+  }
+
+  for (const dir of [...upstreamDirs, targetDeployed, otherDeployed, apmModules]) {
+    if (!dir || !existsSync(dir)) continue;
+    if (!discoveredCache.has(dir)) discoveredCache.set(dir, discoverSkillDirs(dir));
+    const found = discoveredCache.get(dir).get(spec.name);
+    if (found && safeSkillUnder(dir, found)) return found;
+  }
+  return null;
 }
 
 /**
- * Installs Katana skills (from `skillsRoot`) and only the upstream skills declared in
- * `skillsRoot`'s skill manifests into `<targetRepo>/.claude/skills/` and `<targetRepo>/.agents/skills/`.
+ * Installs Katana skills (from `skillsRoot`, minus any `excludeSkills`) and only the upstream
+ * skills declared in their manifests into `<targetRepo>/.claude/skills/` and
+ * `<targetRepo>/.agents/skills/`, honoring per-dependency `path:` and `targets:` variants.
  */
-export function installSkills(targetRepo, { repoRoot, skillsRoot = join(repoRoot, 'src/skills'), upstreamDirs = [] } = {}) {
-  const sources = discoverSkillDirs(skillsRoot);
-  const wantedUpstreams = declaredUpstreamSkillNames(skillsRoot);
-  const upstreamPool = [
-    ...upstreamDirs,
-    join(repoRoot, '.agents/skills'),
-    join(repoRoot, '.claude/skills'),
-    join(repoRoot, 'apm_modules'),
-  ];
-  for (const dir of upstreamPool) {
-    if (!dir || !existsSync(dir)) continue;
-    for (const [name, full] of discoverSkillDirs(dir)) {
-      if (wantedUpstreams.has(name) && !sources.has(name)) sources.set(name, full);
-    }
-  }
+export function installSkills(
+  targetRepo,
+  { repoRoot, skillsRoot = join(repoRoot, 'src/skills'), upstreamDirs = [], excludeSkills = [] } = {},
+) {
+  const excludeSet = new Set(excludeSkills);
+  const katanaSources = new Map(
+    [...discoverSkillDirs(skillsRoot)].filter(([name]) => !excludeSet.has(name) && isSafeSkillName(name)),
+  );
+  const upstreamSpecs = declaredUpstreamSpecs(skillsRoot, excludeSet);
+  const discoveredCache = new Map();
+  const installed = new Set(katanaSources.keys());
 
-  for (const target of [join(targetRepo, '.claude/skills'), join(targetRepo, '.agents/skills')]) {
-    mkdirSync(target, { recursive: true });
-    for (const [name, src] of sources) {
-      cpSync(src, join(target, name), { recursive: true, dereference: true });
+  for (const target of SANDBOX_TARGETS) {
+    const dest = join(targetRepo, target.relDir);
+    mkdirSync(dest, { recursive: true });
+    const resolvedDest = resolve(dest);
+    const perTarget = new Map(katanaSources);
+    for (const spec of upstreamSpecs) {
+      if (perTarget.has(spec.name) || !specAppliesToTarget(spec, target)) continue;
+      const src = resolveUpstreamForTarget(spec, target, { repoRoot, upstreamDirs, discoveredCache });
+      if (src) {
+        perTarget.set(spec.name, src);
+        installed.add(spec.name);
+      }
+    }
+    for (const [name, src] of perTarget) {
+      const outDir = resolve(resolvedDest, name);
+      if (!outDir.startsWith(resolvedDest + sep)) continue;
+      cpSync(src, outDir, { recursive: true, dereference: true, filter: (entry) => isInsideDir(src, entry) });
     }
   }
-  return [...sources.keys()].sort();
+  return [...installed].sort();
 }
 
 /** Creates an isolated sandbox with simulated git safety wrapper, gh/glab hosts, and local tracker. */
@@ -1696,7 +1785,7 @@ export function createSandbox({ repoRoot, skillsRoot, keepTemp = false } = {}) {
     writeFileSync(simPrsFile, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
   };
 
-  const deploySkills = (targetRepo) => installSkills(targetRepo, { repoRoot, skillsRoot });
+  const deploySkills = (targetRepo, opts = {}) => installSkills(targetRepo, { repoRoot, skillsRoot, ...opts });
 
   const cleanup = () => {
     stopProcessesUnder(runDir);

@@ -8,40 +8,31 @@ fails.
 Upstreams declared by katana skills:
 - `build-up-spec` -> `mattpocock/skills` (`productivity/grilling`)
 - `tech-design` -> `mattpocock/skills` (`engineering/codebase-design`)
+- `ux-design` -> `pbakaus/impeccable` (`0e1a11e3f501388468b5d9949534f95a45dbb554` / `skill-v4.13.22`: `.agents/skills/impeccable` for non-Claude targets, `.claude/skills/impeccable` for `claude`), `anthropics/knowledge-work-plugins` (`cda82fc853026cda5cfac488ea6d931cf5c89859`: `design/skills/design-critique`, `design/skills/design-handoff`)
 - `implement-issue` -> `mattpocock/skills` (`engineering/tdd`, `engineering/diagnosing-bugs`, `engineering/code-review`)
 - `paas-pulumi-infra-setup` -> `pulumi/agent-skills` (`pulumi/pulumi-overview`, `pulumi/pulumi-best-practices`, `pulumi/pulumi-component`)
 
-For each declared upstream, inspect existing `apm.yml` entries:
-- one `git: <upstream>` entry with `ref:` and `skills:` (its subset silently wins over transitive
-  ones, so it must hold the union of every path chosen skills declare);
-- **per-path** entries (`mattpocock/skills/skills/<category>/<name>#<ref>`), which cause duplicate
-  installs beside a subset entry.
+Inspect `apm.yml` and `apm --version` for:
+- a `git: <upstream>` entry with `skills:` (must hold the union of every chosen skill's paths);
+- per-path entries (`mattpocock/skills/skills/<category>/<name>#<ref>`), which duplicate installs;
+- `ux-design` incompatibilities: `apm < 0.39.4` (needed for `targets:`), a conflicting `pbakaus/impeccable` ref or untargeted root pin, or a conflicting `anthropics/knowledge-work-plugins` ref or whole `design` plugin pin (pulls connectors/MCP).
 
 ## Step 2: question
 
-If per-path entries exist for an upstream a picked skill declares, recommend consolidating them into
-one `git: <upstream>` entry holding every needed path at a ref satisfying the declared range.
+- Recommend consolidating per-path `skills:`-upstream entries into one grouped `git: <upstream>` entry.
+- For any `ux-design` conflict or older APM, **never silently replace user choices**. Name the conflicting entry, ref, path, or version, explain why it fails, and offer: align the pin (or `apm self-update`), drop the conflicting direct pin so transitive pins apply, or deselect `ux-design`.
 
 ## Step 5: install
 
-Before running `apm install`:
+Before `apm install`:
 
-1. Convert accepted per-path pins into one grouped entry:
-   ```yaml
-   - git: mattpocock/skills
-     ref: <agreed ref>
-     skills:
-       - <category>/<name>
-   ```
-2. When any chosen skill declares a `skills:` selection on `mattpocock/skills`, ensure one direct
-   `git: mattpocock/skills` entry holds every required path (`ref: "^1.3.2"` if creating new),
-   preserving any extra paths the consumer already uses.
+1. When any chosen skill declares a `skills:` selection on `mattpocock/skills`, ensure one direct
+   `git: mattpocock/skills` entry (`ref: "^1.3.2"` if new, consolidating any accepted per-path
+   pins) holds every required path plus any extra consumer paths.
+2. For `ux-design`, rely on its `apm.yml` (applying only approved resolutions). On opt-out, run `apm prune` if orphaned transitive upstreams remain, keeping direct user pins.
 
-When `apm install` stops on a content-hash mismatch for an upstream this run changed, delete that
-upstream's entries from `apm.lock.yaml` and rerun, leaving the rest locked.
+On a content-hash mismatch for an upstream this run changed, delete only its entries from `apm.lock.yaml` and rerun.
 
 ## When a step 5 check fails
 
-Regenerate the lock: confirm `.claude/skills/` and `.agents/skills/` are gitignored and hold only
-apm-deployed files (stop and ask if anything else is there), delete them and `apm.lock.yaml`, run
-`apm install`, and verify `apm install --frozen` again. Warn that the lockfile diff will be large.
+Confirm `.claude/skills/` and `.agents/skills/` are gitignored and apm-only (else stop and ask), delete them and `apm.lock.yaml`, run `apm install`, and rerun `apm install --frozen`. Warn that the lockfile diff will be large.

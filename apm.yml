@@ -35,6 +35,7 @@ devDependencies:
     - ./src/skills/sdlc/planning/check-ready
     # Design
     - ./src/skills/sdlc/design/tech-design
+    - ./src/skills/sdlc/design/ux-design
     # Delivery
     - ./src/skills/sdlc/delivery/implement-issue
     - ./src/skills/sdlc/delivery/security-review
