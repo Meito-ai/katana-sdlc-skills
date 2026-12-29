@@ -143,6 +143,13 @@ export function findMissingTransitivePicks(requirementsBySkill, pickGraph) {
   return missing;
 }
 
+/** Parses `skills.md`'s `## Goals` table: the skills a goal picks, and the Katana and upstream skills it says it installs. */
+export function parseGoals(skillsMd) {
+  const names = (cell) => [...cell.matchAll(/`([a-z0-9-]+)`/g)].map(([, name]) => name).sort();
+  return [...(sectionOf(skillsMd, 'Goals') ?? '').matchAll(/^\| \*\*([^*|]+)\*\* \| ([^|]+) \| ([^|]+) \| ([^|]+) \|$/gm)]
+    .map(([, goal, picks, katana, upstream]) => ({ goal, picks: names(picks), katana: names(katana), upstream: names(upstream) }));
+}
+
 /** Returns `<name> (<path>)` entries in `setup-katana-skills/skills.md` that do not match an existing published skill. */
 export function findOrphanedSkillTableRows(skillsMd, publishedByName) {
   const orphans = [];
@@ -504,11 +511,11 @@ describe('wiring checker unit tests', () => {
 
   test('findOrphanedSkillTableRows flags rows whose skill was removed or moved', () => {
     const md = [
-      '| Skill | `<path>` | Wiring it needs | Available when |',
-      '|---|---|---|---|',
-      '| `draft-spec` | `sdlc/planning/draft-spec` | none | always |',
-      '| `triage-design` | `sdlc/planning/triage-design` | none | always |',
-      '| `draft-spec` | `sdlc/design/draft-spec` | none | always |',
+      '| Skill | `<path>` | Wiring it needs |',
+      '|---|---|---|',
+      '| `draft-spec` | `sdlc/planning/draft-spec` | none |',
+      '| `triage-design` | `sdlc/planning/triage-design` | none |',
+      '| `draft-spec` | `sdlc/design/draft-spec` | none |',
     ].join('\n');
     const published = new Map([['draft-spec', { relPath: 'sdlc/planning/draft-spec' }]]);
     assert.deepEqual(findOrphanedSkillTableRows(md, published), [
@@ -744,6 +751,33 @@ describe('setup-katana-skills table, moved paths and transitive picks', () => {
       }
     });
   }
+
+  test('every setup goal previews exactly the skills its picks install, and planning brings no delivery skill', () => {
+    const known = new Set(SKILLS_BY_NAME.keys());
+    const installed = (picks, options) => {
+      const graph = parsePickGraph(skillsMd, known, options);
+      return [...new Set(picks.flatMap((pick) => [...transitivePicks(graph, pick)]))].sort();
+    };
+    const upstreamOf = (names) => names.flatMap((name) => {
+      const manifest = join(SKILLS_BY_NAME.get(name).dir, 'apm.yml');
+      if (!existsSync(manifest)) return [];
+      return [...parseUpstreamSkillSelections(readFileSync(manifest, 'utf8')).values()].flatMap((paths) => [...paths].map((p) => posix.basename(p)));
+    }).sort();
+
+    const [plan, build, full, ...rest] = parseGoals(skillsMd);
+    assert.deepEqual([plan, build, full].map((row) => row?.goal), ['Plan work', 'Build an issue', 'Full workflow']);
+    assert.deepEqual(rest, []);
+    // Its row says "both lists".
+    for (const list of ['katana', 'upstream']) full[list] = [...new Set([...plan[list], ...build[list]])].sort();
+    for (const { goal, picks, katana, upstream } of [plan, build, full]) {
+      assert.deepEqual(katana, installed(picks), `${goal}: Katana skills`);
+      assert.deepEqual(upstream, upstreamOf(katana), `${goal}: upstream skills`);
+      const delivers = goal !== 'Plan work';
+      assert.deepEqual(installed(picks, { github: true }), [...katana, ...(delivers ? ['visual-pr'] : [])].sort(), `${goal} on GitHub`);
+      assert.deepEqual(installed(picks, { factory: true }), [...katana, 'resolve-workspace'].sort(), `${goal} in a factory repo`);
+      assert.equal(katana.some((name) => SKILLS_BY_NAME.get(name).relPath.startsWith('sdlc/delivery/')), delivers, `${goal}: delivery skills`);
+    }
+  });
 
   test('a single-repo setup leaves out the resolver, and a factory repo offers it', () => {
     const row = skillsMd.split('\n').find((line) => line.startsWith('| `resolve-workspace` |')) ?? '';

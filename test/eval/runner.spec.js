@@ -271,7 +271,7 @@ describe('eval sandbox: prevents real external writes and records all simulated 
 });
 
 describe('optional scenarios: prevent false passes, verify real scripts pass, and report missing observations honestly', () => {
-  test('registry contains exactly the 11 required optional scenarios', () => {
+  test('registry contains exactly the 12 required optional scenarios', () => {
     assert.deepEqual(
       SCENARIOS.map((s) => s.id),
       [
@@ -285,6 +285,7 @@ describe('optional scenarios: prevent false passes, verify real scripts pass, an
         'epic-slicing',
         'ux-design',
         'pr-merge-conflicts',
+        'setup-by-goal',
         'intake-handoffs',
       ],
     );
@@ -334,10 +335,11 @@ describe('optional scenarios: prevent false passes, verify real scripts pass, an
 
     const badLabels = scenario.verify({ replies: ['q?', 'preview', 'published'], sb, ctx });
     assert.equal(badLabels.pass, false);
-    assert.ok(badLabels.checks.some((c) => !c.pass && /label/i.test(c.name)));
+    assert.deepEqual(badLabels.checks.filter((c) => !c.pass).map((c) => c.name), ['scored-with-wsjf-installed', 'published-labels-valid']);
 
-    // Updating the published issue to carry ready-for-agent with no waiting/epic labels passes.
+    // Updating the published issue to carry ready-for-agent with no waiting/epic labels, and a WSJF score, passes.
     state.items['ORD-11'].labels = ['product', 'ready-for-agent'];
+    state.items['ORD-11'].body += '\n## WSJF\n<!-- katana:wsjf:v1 -->\n| BV | RR/OE | TC | CoD | Size | WSJF | Scored |\n|---|---|---|---|---|---|---|\n| 8 | 2 | 3 | 30 | 3 | 10.0 | 2026-12-29 |\n';
     writeFileSync(sb.trackerStateFile, JSON.stringify(state));
     const goodLabels = scenario.verify({ replies: ['q?', 'preview', 'published'], sb, ctx });
     assert.equal(goodLabels.pass, true, JSON.stringify(goodLabels.checks, null, 2));
