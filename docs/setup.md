@@ -114,10 +114,12 @@ an epic that is built whole.
 ### Optional UX critique and handoff (`/ux-design`)
 
 Selecting `ux-design` during `/setup-katana-skills` (requires APM 0.39.4+) installs target-scoped
-`impeccable` (`pbakaus/impeccable` `skill-v4.13.22`, using `reference/shape.md` without implicit
-engine downloads) and the individual `design-critique` and `design-handoff` folders from
-`anthropics/knowledge-work-plugins` (without plugin connector actions). Setup flags incompatible
-upstream pins and explains how to recover without silently replacing user choices.
+`impeccable` (`pbakaus/impeccable` `skill-v4.13.22` pinned at commit
+`0e1a11e3f501388468b5d9949534f95a45dbb554`, using `reference/shape.md` without implicit engine
+downloads; note that APM also exposes the standalone `impeccable` skill in the workspace) and the
+individual `design-critique` and `design-handoff` folders from `anthropics/knowledge-work-plugins`
+(without plugin connector actions). Setup flags incompatible upstream pins and explains how to
+recover without silently replacing user choices.
 
 - **During `/build-up-spec`**, Katana asks how to handle UX independently of technical design
   (even when engineering work is routine): no UX needed, already approved, design now, or defer to

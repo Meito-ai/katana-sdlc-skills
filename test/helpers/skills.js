@@ -51,7 +51,7 @@ export function stripFrontmatter(markdown) {
 export function parseUpstreamSkillSelections(apmYml) {
   const lines = apmYml
     .split(/\r?\n/)
-    .map((line) => line.replace(/#.*$/, ''))
+    .map((line) => line.replace(/(?:^|\s+)#.*$/, ''))
     .filter((line) => line.trim() !== '');
 
   const selections = new Map();

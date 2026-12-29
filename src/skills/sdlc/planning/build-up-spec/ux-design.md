@@ -23,10 +23,11 @@ how to handle UX:
    any supplied design link (continuing the session's `Q` sequence). A PO, Engineer, or PD can
    draft the flow, review findings, and revise it. `ux-design` makes **zero tracker writes** here
    and returns its result to `build-up-spec`:
-   - **PD-approved revision**: a PD — or a PO or Engineer explicitly acting as PD — explicitly
-     approved the exact revision (`Approve UX design revision r<n>?`). Carry the approved handoff
-     into `draft-spec` and step 8 preview, and publish it only after `Approve publication?`. Spec
-     approval alone never approves UX, and only a designer clears an existing `needs-ui-design`
+   - **PD-approved revision**: confirm the target destination(s) (issue or epic spec) before a PD —
+     or a PO or Engineer explicitly acting as PD — explicitly approves the exact revision and
+     destinations (`Approve UX design revision r<n> for <destinations>?`). Carry the approved
+     handoff into `draft-spec` and step 8 preview, and publish it only after `Approve publication?`.
+     Spec approval alone never approves UX, and only a designer clears an existing `needs-ui-design`
      label.
    - **Still awaiting PD approval**: preserve the draft reference, open UX questions, and critique
      status, and follow path 4 below.

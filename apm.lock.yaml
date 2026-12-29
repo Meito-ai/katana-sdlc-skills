@@ -175,7 +175,7 @@ dependencies:
     .agents/skills/build-up-spec/preview.md: sha256:bd8a2b2256f24d4fe37c8e399fb3bcb821a7cc04b23217e8b8b3dc3895b6bb4a
     .agents/skills/build-up-spec/refining.md: sha256:ccc8f265bd5de00d2019828865f09be100c988a9d32a534d78467577ef71ba13
     .agents/skills/build-up-spec/restate.md: sha256:c98d22d8009b5923cf18892af8683b77c3ec284f13a7af5bf3eab3a4082fece7
-    .agents/skills/build-up-spec/ux-design.md: sha256:55a54ed78344d26511fd2ec914d82cd2ce228859108e7a181ca4c110938ef9ef
+    .agents/skills/build-up-spec/ux-design.md: sha256:92fac1a3516bdb93d9d1d8349100c4e40555220520ec2b35024f9986ee0a92d7
     .agents/skills/build-up-spec/wontfix.md: sha256:2f53496790db5a8e6b6aebb164adad3e586d2bee301ff96644707c180d84d36c
     .claude/skills/build-up-spec/LICENSE-mattpocock-skills: sha256:0755870a7c77908fb9b894e8ab5b245917f25ea8e1eeba549b7250fd7283b8cd
     .claude/skills/build-up-spec/SKILL.md: sha256:994fc3dc8cb3a753252ac2a95bd9ef6ea1b50d94f1dfe2a31017a0ba4ef04477
@@ -190,11 +190,11 @@ dependencies:
     .claude/skills/build-up-spec/preview.md: sha256:bd8a2b2256f24d4fe37c8e399fb3bcb821a7cc04b23217e8b8b3dc3895b6bb4a
     .claude/skills/build-up-spec/refining.md: sha256:ccc8f265bd5de00d2019828865f09be100c988a9d32a534d78467577ef71ba13
     .claude/skills/build-up-spec/restate.md: sha256:c98d22d8009b5923cf18892af8683b77c3ec284f13a7af5bf3eab3a4082fece7
-    .claude/skills/build-up-spec/ux-design.md: sha256:55a54ed78344d26511fd2ec914d82cd2ce228859108e7a181ca4c110938ef9ef
+    .claude/skills/build-up-spec/ux-design.md: sha256:92fac1a3516bdb93d9d1d8349100c4e40555220520ec2b35024f9986ee0a92d7
     .claude/skills/build-up-spec/wontfix.md: sha256:2f53496790db5a8e6b6aebb164adad3e586d2bee301ff96644707c180d84d36c
   source: local
   local_path: ./src/skills/sdlc/planning/build-up-spec
-  content_hash: sha256:4b4044e0594004e88b815a5680532e56af1ae80b79bebe4f22101d0f473b702e
+  content_hash: sha256:f32046fc884291bc1a7788c353ca096c18f6f22d95fa3e27f1336877ba3b9cb7
   is_dev: true
   declared_license: MIT
 - repo_url: _local/check-merge
@@ -702,8 +702,8 @@ dependencies:
   - .claude/skills/setup-katana-skills/visual-pr.md
   deployed_file_hashes:
     .agents/skills/setup-katana-skills/LICENSE-mattpocock-skills: sha256:f9776409d2cfebb8358932b8eb1f10f13318ae9f2ac32711ff98a9ef8313420d
-    .agents/skills/setup-katana-skills/SKILL.md: sha256:fcf4bb5fc8ac7505a83c0abe1e5f83b66fd6f5aa3894d03923768cb2102e781e
-    .agents/skills/setup-katana-skills/agents-block.md: sha256:33348bb4d9cb9d450fee95f63193d75aee7456cac54fe2128091d1e2178a6543
+    .agents/skills/setup-katana-skills/SKILL.md: sha256:84682063e0b9881fce643efa79314966d198a2735333a7e449aa679e8a9105fd
+    .agents/skills/setup-katana-skills/agents-block.md: sha256:94c2fe27c993bcabe890a8d9aef4cebeb85f5592c73d1b087db2db1d6435adb4
     .agents/skills/setup-katana-skills/bare-clone.md: sha256:0b97a10fec8f094caf7d148ed934464cacd7f9cb076cf06619b226a292aa0926
     .agents/skills/setup-katana-skills/factory-repo.md: sha256:57795e16c64d9caeb4af421c1be9eb40f353c7293c9d62f1e2479300ecdb0f81
     .agents/skills/setup-katana-skills/interview.md: sha256:dfa767c943900430c4da7d810023cc43b1a2ad75ef898a77a9528335a19a9482
@@ -714,11 +714,11 @@ dependencies:
     .agents/skills/setup-katana-skills/skills.md: sha256:1a7bf059c59aa1320ae0e985f98ea62afabe8835be789010c643277e46631e81
     .agents/skills/setup-katana-skills/slicing.md: sha256:b54f2e71b1c93f0b256f44e34a50769c5cf64e8e28f95e53982662bd92427f7a
     .agents/skills/setup-katana-skills/tracker.md: sha256:7e49080daed4c087a94b877578ab53e0ab16671f975c576c8610183e8bd2a812
-    .agents/skills/setup-katana-skills/upstream-pins.md: sha256:6bbada5ebb634c752b409733047a886fbb048bebb008cf5b39197560cd72c5e2
+    .agents/skills/setup-katana-skills/upstream-pins.md: sha256:aff5264a593c96d565a458b78b9cd5d95c48fd7bce2a4b9bafc269ef05b914d6
     .agents/skills/setup-katana-skills/visual-pr.md: sha256:3b7d0b2c3d40ae933af3427aac4a97f99556363c76752375be2ddf80ffc147bd
     .claude/skills/setup-katana-skills/LICENSE-mattpocock-skills: sha256:f9776409d2cfebb8358932b8eb1f10f13318ae9f2ac32711ff98a9ef8313420d
-    .claude/skills/setup-katana-skills/SKILL.md: sha256:fcf4bb5fc8ac7505a83c0abe1e5f83b66fd6f5aa3894d03923768cb2102e781e
-    .claude/skills/setup-katana-skills/agents-block.md: sha256:33348bb4d9cb9d450fee95f63193d75aee7456cac54fe2128091d1e2178a6543
+    .claude/skills/setup-katana-skills/SKILL.md: sha256:84682063e0b9881fce643efa79314966d198a2735333a7e449aa679e8a9105fd
+    .claude/skills/setup-katana-skills/agents-block.md: sha256:94c2fe27c993bcabe890a8d9aef4cebeb85f5592c73d1b087db2db1d6435adb4
     .claude/skills/setup-katana-skills/bare-clone.md: sha256:0b97a10fec8f094caf7d148ed934464cacd7f9cb076cf06619b226a292aa0926
     .claude/skills/setup-katana-skills/factory-repo.md: sha256:57795e16c64d9caeb4af421c1be9eb40f353c7293c9d62f1e2479300ecdb0f81
     .claude/skills/setup-katana-skills/interview.md: sha256:dfa767c943900430c4da7d810023cc43b1a2ad75ef898a77a9528335a19a9482
@@ -729,11 +729,11 @@ dependencies:
     .claude/skills/setup-katana-skills/skills.md: sha256:1a7bf059c59aa1320ae0e985f98ea62afabe8835be789010c643277e46631e81
     .claude/skills/setup-katana-skills/slicing.md: sha256:b54f2e71b1c93f0b256f44e34a50769c5cf64e8e28f95e53982662bd92427f7a
     .claude/skills/setup-katana-skills/tracker.md: sha256:7e49080daed4c087a94b877578ab53e0ab16671f975c576c8610183e8bd2a812
-    .claude/skills/setup-katana-skills/upstream-pins.md: sha256:6bbada5ebb634c752b409733047a886fbb048bebb008cf5b39197560cd72c5e2
+    .claude/skills/setup-katana-skills/upstream-pins.md: sha256:aff5264a593c96d565a458b78b9cd5d95c48fd7bce2a4b9bafc269ef05b914d6
     .claude/skills/setup-katana-skills/visual-pr.md: sha256:3b7d0b2c3d40ae933af3427aac4a97f99556363c76752375be2ddf80ffc147bd
   source: local
   local_path: ./src/skills/setup-katana-skills
-  content_hash: sha256:f33626872304db995354e66cd4fdcd9acb7c6713c204187626d492e332acb82e
+  content_hash: sha256:7d99bfd8e3a1a090ab89f0d31a3c7fb71fd2787f922bdd14d7eb48605517fcf3
   is_dev: true
 - repo_url: _local/slice-spec
   name: slice-spec
@@ -865,16 +865,16 @@ dependencies:
   - .claude/skills/ux-design/recovery.md
   deployed_file_hashes:
     .agents/skills/ux-design/LICENSE-mattpocock-skills: sha256:f9776409d2cfebb8358932b8eb1f10f13318ae9f2ac32711ff98a9ef8313420d
-    .agents/skills/ux-design/SKILL.md: sha256:66c832f5ef4ee0906c794ff4c7b11feb1b41dae7c6a2a5aed1ec66158899e159
-    .agents/skills/ux-design/apm.yml: sha256:42cf2fd1ba8fcdc32d54c973cce12f8b5ddc8bb924da2e88ff5b10221bcd7c91
+    .agents/skills/ux-design/SKILL.md: sha256:a03b63f693b7f33d949d4e7d0f541fd0bffcbdf478195f9568d5ded2c495a783
+    .agents/skills/ux-design/apm.yml: sha256:87846a60f1ce5b45261d1bb2111189e8997d90bd1b997edef048054c72870979
     .agents/skills/ux-design/critique.md: sha256:f15208e4344ab510aa6c99ccc67994be3b1120b3038323f33bb57f9a5410ef47
     .agents/skills/ux-design/handoff.md: sha256:6499914250c6a014c3fc4a3eff855e2ee8686b99660ec0d125049163759080cc
     .agents/skills/ux-design/interview.md: sha256:dfa767c943900430c4da7d810023cc43b1a2ad75ef898a77a9528335a19a9482
     .agents/skills/ux-design/publication.md: sha256:1aea7a8d65002882e8990854e0b9461276fce8e39c20dccace90229bec13870b
     .agents/skills/ux-design/recovery.md: sha256:e833e4cfcb6bb4d850aa7a7fd92b7ad3520c3faddfc33d3e76413d37e912330a
     .claude/skills/ux-design/LICENSE-mattpocock-skills: sha256:f9776409d2cfebb8358932b8eb1f10f13318ae9f2ac32711ff98a9ef8313420d
-    .claude/skills/ux-design/SKILL.md: sha256:66c832f5ef4ee0906c794ff4c7b11feb1b41dae7c6a2a5aed1ec66158899e159
-    .claude/skills/ux-design/apm.yml: sha256:42cf2fd1ba8fcdc32d54c973cce12f8b5ddc8bb924da2e88ff5b10221bcd7c91
+    .claude/skills/ux-design/SKILL.md: sha256:a03b63f693b7f33d949d4e7d0f541fd0bffcbdf478195f9568d5ded2c495a783
+    .claude/skills/ux-design/apm.yml: sha256:87846a60f1ce5b45261d1bb2111189e8997d90bd1b997edef048054c72870979
     .claude/skills/ux-design/critique.md: sha256:f15208e4344ab510aa6c99ccc67994be3b1120b3038323f33bb57f9a5410ef47
     .claude/skills/ux-design/handoff.md: sha256:6499914250c6a014c3fc4a3eff855e2ee8686b99660ec0d125049163759080cc
     .claude/skills/ux-design/interview.md: sha256:dfa767c943900430c4da7d810023cc43b1a2ad75ef898a77a9528335a19a9482
@@ -882,7 +882,7 @@ dependencies:
     .claude/skills/ux-design/recovery.md: sha256:e833e4cfcb6bb4d850aa7a7fd92b7ad3520c3faddfc33d3e76413d37e912330a
   source: local
   local_path: ./src/skills/sdlc/design/ux-design
-  content_hash: sha256:1496c4ba6b07b44e024ee307cd2a69faac936d9da9b15d2da33e8a12908e36ce
+  content_hash: sha256:541902cdaccc1a6f95700bf940a840fe7ab6cbf84c3a00c9a660132b4f14391d
   is_dev: true
   declared_license: MIT
 - repo_url: _local/visual-pr
@@ -1360,7 +1360,7 @@ dependencies:
   name: impeccable
   host: github.com
   resolved_commit: 0e1a11e3f501388468b5d9949534f95a45dbb554
-  resolved_ref: skill-v4.13.22
+  resolved_ref: 0e1a11e3f501388468b5d9949534f95a45dbb554
   version: unknown
   virtual_path: .agents/skills/impeccable
   is_virtual: true
@@ -1530,7 +1530,7 @@ dependencies:
   name: impeccable
   host: github.com
   resolved_commit: 0e1a11e3f501388468b5d9949534f95a45dbb554
-  resolved_ref: skill-v4.13.22
+  resolved_ref: 0e1a11e3f501388468b5d9949534f95a45dbb554
   version: unknown
   virtual_path: .claude/skills/impeccable
   is_virtual: true
@@ -2211,7 +2211,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/build-up-spec
   active_owner: ./src/skills/sdlc/planning/build-up-spec
-  content_hash: sha256:55a54ed78344d26511fd2ec914d82cd2ce228859108e7a181ca4c110938ef9ef
+  content_hash: sha256:92fac1a3516bdb93d9d1d8349100c4e40555220520ec2b35024f9986ee0a92d7
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/build-up-spec/wontfix.md
@@ -4074,7 +4074,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:fcf4bb5fc8ac7505a83c0abe1e5f83b66fd6f5aa3894d03923768cb2102e781e
+  content_hash: sha256:84682063e0b9881fce643efa79314966d198a2735333a7e449aa679e8a9105fd
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/setup-katana-skills/agents-block.md
@@ -4083,7 +4083,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:33348bb4d9cb9d450fee95f63193d75aee7456cac54fe2128091d1e2178a6543
+  content_hash: sha256:94c2fe27c993bcabe890a8d9aef4cebeb85f5592c73d1b087db2db1d6435adb4
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/setup-katana-skills/bare-clone.md
@@ -4182,7 +4182,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:6bbada5ebb634c752b409733047a886fbb048bebb008cf5b39197560cd72c5e2
+  content_hash: sha256:aff5264a593c96d565a458b78b9cd5d95c48fd7bce2a4b9bafc269ef05b914d6
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/setup-katana-skills/visual-pr.md
@@ -4452,7 +4452,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/design/ux-design
   active_owner: ./src/skills/sdlc/design/ux-design
-  content_hash: sha256:66c832f5ef4ee0906c794ff4c7b11feb1b41dae7c6a2a5aed1ec66158899e159
+  content_hash: sha256:a03b63f693b7f33d949d4e7d0f541fd0bffcbdf478195f9568d5ded2c495a783
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/ux-design/apm.yml
@@ -4461,7 +4461,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/design/ux-design
   active_owner: ./src/skills/sdlc/design/ux-design
-  content_hash: sha256:42cf2fd1ba8fcdc32d54c973cce12f8b5ddc8bb924da2e88ff5b10221bcd7c91
+  content_hash: sha256:87846a60f1ce5b45261d1bb2111189e8997d90bd1b997edef048054c72870979
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/ux-design/critique.md
@@ -5028,7 +5028,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/build-up-spec
   active_owner: ./src/skills/sdlc/planning/build-up-spec
-  content_hash: sha256:55a54ed78344d26511fd2ec914d82cd2ce228859108e7a181ca4c110938ef9ef
+  content_hash: sha256:92fac1a3516bdb93d9d1d8349100c4e40555220520ec2b35024f9986ee0a92d7
 - kind: project-relative
   target: claude
   value: .claude/skills/build-up-spec/wontfix.md
@@ -6837,7 +6837,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:fcf4bb5fc8ac7505a83c0abe1e5f83b66fd6f5aa3894d03923768cb2102e781e
+  content_hash: sha256:84682063e0b9881fce643efa79314966d198a2735333a7e449aa679e8a9105fd
 - kind: project-relative
   target: claude
   value: .claude/skills/setup-katana-skills/agents-block.md
@@ -6846,7 +6846,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:33348bb4d9cb9d450fee95f63193d75aee7456cac54fe2128091d1e2178a6543
+  content_hash: sha256:94c2fe27c993bcabe890a8d9aef4cebeb85f5592c73d1b087db2db1d6435adb4
 - kind: project-relative
   target: claude
   value: .claude/skills/setup-katana-skills/bare-clone.md
@@ -6945,7 +6945,7 @@ deployments:
   owners:
   - ./src/skills/setup-katana-skills
   active_owner: ./src/skills/setup-katana-skills
-  content_hash: sha256:6bbada5ebb634c752b409733047a886fbb048bebb008cf5b39197560cd72c5e2
+  content_hash: sha256:aff5264a593c96d565a458b78b9cd5d95c48fd7bce2a4b9bafc269ef05b914d6
 - kind: project-relative
   target: claude
   value: .claude/skills/setup-katana-skills/visual-pr.md
@@ -7215,7 +7215,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/design/ux-design
   active_owner: ./src/skills/sdlc/design/ux-design
-  content_hash: sha256:66c832f5ef4ee0906c794ff4c7b11feb1b41dae7c6a2a5aed1ec66158899e159
+  content_hash: sha256:a03b63f693b7f33d949d4e7d0f541fd0bffcbdf478195f9568d5ded2c495a783
 - kind: project-relative
   target: claude
   value: .claude/skills/ux-design/apm.yml
@@ -7224,7 +7224,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/design/ux-design
   active_owner: ./src/skills/sdlc/design/ux-design
-  content_hash: sha256:42cf2fd1ba8fcdc32d54c973cce12f8b5ddc8bb924da2e88ff5b10221bcd7c91
+  content_hash: sha256:87846a60f1ce5b45261d1bb2111189e8997d90bd1b997edef048054c72870979
 - kind: project-relative
   target: claude
   value: .claude/skills/ux-design/critique.md

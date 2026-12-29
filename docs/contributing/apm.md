@@ -18,8 +18,9 @@ apm self-update        # or: brew upgrade apm
 ```
 
 > **Note on consumers:** consumers pin an exact tag, never a range: a marketplace install rejects
-> one. The marketplace install is verified with apm 0.32.0 and again with 0.39.4, and the published
-> skills still ask for apm >= 0.32.0.
+> one. The marketplace install is verified with apm 0.32.0 and again with 0.39.4; existing published
+> skills still ask for apm >= 0.32.0, while optional `ux-design` requires apm >= 0.39.4 for
+> per-dependency `targets:` scoping.
 
 ## Re-recording the lockfile after a rebase
 

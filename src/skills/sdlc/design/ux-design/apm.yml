@@ -16,7 +16,7 @@ dependencies:
   apm:
     - git: pbakaus/impeccable
       path: .agents/skills/impeccable
-      ref: skill-v4.13.22
+      ref: 0e1a11e3f501388468b5d9949534f95a45dbb554  # skill-v4.13.22
       targets:
         - agent-skills
         - antigravity
@@ -31,7 +31,7 @@ dependencies:
         - windsurf
     - git: pbakaus/impeccable
       path: .claude/skills/impeccable
-      ref: skill-v4.13.22
+      ref: 0e1a11e3f501388468b5d9949534f95a45dbb554  # skill-v4.13.22
       targets:
         - claude
     - git: anthropics/knowledge-work-plugins

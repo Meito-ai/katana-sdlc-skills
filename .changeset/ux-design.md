@@ -2,9 +2,8 @@
 "katana-sdlc-skills": patch
 ---
 
-Add the optional `ux-design` skill and wire UX critique and handoffs across planning, setup, and delivery:
+`ux-design` is now available as an optional design skill to shape UX flows, critique proposals in a separate pass (including zero-write `/ux-design review`), obtain explicit Product Designer approval for an exact revision and destinations, and publish engineering handoffs under `## Sources` (linking only affected UI slices while leaving `needs-ui-design` removal to the designer).
 
-- `ux-design`: shapes new UX flows (via target-scoped `impeccable` `reference/shape.md` without implicit engine downloads), critiques each revision in a separate pass (`design-critique`), supports review-only mode (`/ux-design review ...`) with zero tracker writes, requires explicit Product Designer approval for the exact revision and destinations, publishes the handoff (`design-handoff`) once under `## Sources` (linking only affected UI slices, reconciling uncertain writes and conflicts, and leaving `needs-ui-design` removal to the designer).
-- `build-up-spec`, `draft-spec`, `slice-spec`, `check-ready`, and `intake`: when `ux-design` is installed, offer four UX paths (no UX needed, already approved, design now, or defer to a PD) independently of technical design even when engineering work is routine; preserve `needs-tech-design` and `needs-ui-design` independently; keep the manual UX workflow when `ux-design` is not installed.
-- `implement-issue`: recheck remaining gates after `needs-ui-design` is cleared, verify affected UI behavior against the approved UX handoff revision, and report verification gaps.
-- `setup-katana-skills`: offer `ux-design` as an optional pick (requiring APM >= 0.39.4), deploy target-scoped `pbakaus/impeccable` and individual `anthropics/knowledge-work-plugins` skill folders, and flag incompatible pins with recovery options without silently replacing user choices.
+- Requires APM `>= 0.39.4` to opt in; run `/setup-katana-skills` and select `ux-design` (teams that do not select it keep the existing manual UX workflow with no action required).
+- `build-up-spec` now offers four UX paths (no UX needed, already approved, design now, or defer to a PD) independently of technical design whenever `ux-design` is installed, keeping `needs-ui-design` and `needs-tech-design` independent.
+- `implement-issue` now rechecks remaining gates after a designer clears `needs-ui-design`, verifies affected UI behavior against the approved UX handoff revision, and reports verification gaps.

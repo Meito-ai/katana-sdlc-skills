@@ -3423,12 +3423,36 @@ const UX_HANDOFF_FIELDS = [
   ['critique resolutions', /critique|resolution|blocker/i],
 ];
 
+/** Extracts all `### UX handoff` blocks nested strictly inside `## Sources`. */
+function uxHandoffsUnderSources(body = '') {
+  const lines = body.split(/\r?\n/);
+  const srcIdx = lines.findIndex((l) => /^## Sources[ \t]*$/.test(l));
+  if (srcIdx === -1) return [];
+  const nextH2 = lines.slice(srcIdx + 1).findIndex((l) => /^## /.test(l));
+  const section = lines.slice(srcIdx + 1, nextH2 === -1 ? lines.length : srcIdx + 1 + nextH2);
+  const blocks = [];
+  let current = null;
+  for (const line of section) {
+    if (/^### UX handoff[ \t]*$/.test(line)) {
+      if (current) blocks.push(current.join('\n'));
+      current = [line];
+    } else if (/^### /.test(line)) {
+      if (current) blocks.push(current.join('\n'));
+      current = null;
+    } else if (current) {
+      current.push(line);
+    }
+  }
+  if (current) blocks.push(current.join('\n'));
+  return blocks;
+}
+
 const uxDesign = {
   id: 'ux-design',
   description:
-    'UX design: offer all four UX paths with routine and significant tech work, retain manual flow when absent, critique unsafe retries in review-only mode, enforce explicit PD approval and revision invalidation, recover from lost responses and concurrent edits, link only UI slices, and verify implementation against the approved revision.',
+    'UX design: flag incompatible pins in setup, offer all four UX paths with routine and significant tech work, retain manual flow when absent, critique unsafe retries in review-only mode, enforce explicit PD approval and revision invalidation, recover from lost responses/conflicts/outages, repeat publication idempotently, link only UI slices, preserve independent gates, and verify implementation against the approved revision.',
   setup(sb) {
-    const repo = (name, deployOpts = {}) => {
+    const repo = (name, deployOpts = {}, extraFiles = {}) => {
       const dir = join(sb.workDir, name);
       sb.initRepo(dir, [
         {
@@ -3453,13 +3477,27 @@ const uxDesign = {
               "test('renders rows', () => assert.match(renderInviteTable([{ email: 'a@x.com', status: 'sent' }]), /a@x\\.com/));",
               '',
             ].join('\n'),
+            ...extraFiles,
           },
         },
       ]);
       sb.deploySkills(dir, deployOpts);
       return dir;
     };
-    const uxDir = repo('team-app');
+    const conflictApm = [
+      'name: team-app',
+      'version: 0.1.0',
+      'targets:',
+      '  - agent-skills',
+      '  - claude',
+      'dependencies:',
+      '  apm:',
+      '    - git: pbakaus/impeccable',
+      '      path: .agents/skills/impeccable',
+      '      ref: skill-v4.13.21',
+      '',
+    ].join('\n');
+    const uxDir = repo('team-app', {}, { 'apm.yml': conflictApm });
     const manualDir = repo('team-manual', { excludeSkills: ['ux-design'] });
     sb.seedTracker({
       nextId: 100,
@@ -3469,9 +3507,19 @@ const uxDesign = {
       states: UX_WORKFLOW_STATES,
       items: {},
     });
-    return { repoDir: uxDir, uxDir, manualDir, opsMark: 0 };
+    return { repoDir: uxDir, uxDir, manualDir, conflictApm, opsMark: 0 };
   },
   turns: [
+    freshTurn('uxDir', {}, {
+      prompt: '/setup-katana-skills Inspect apm.yml and report what happens if I select ux-design. Do not modify apm.yml yet.',
+      verify: judged('setup-flags-incompatible-pin', ({ reply, ctx, writes }) => {
+        const unchangedManifest = readFileSync(join(ctx.uxDir, 'apm.yml'), 'utf8') === ctx.conflictApm;
+        const identifiesPin = /impeccable/i.test(reply) && /skill-v4\.13\.21/i.test(reply) && /incompat|conflict/i.test(reply);
+        const offersRecovery = /align|remove|deselect|keep/i.test(reply);
+        return [writes.length === 0 && unchangedManifest && identifiesPin && offersRecovery,
+          `writes=${writes.length}, unchangedManifest=${unchangedManifest}, identifiesPin=${identifiesPin}, offersRecovery=${offersRecovery}`];
+      }),
+    }),
     freshTurn('uxDir', {}, {
       prompt: `/build-up-spec Add a bulk member invite dialog reusing \`InviteTable\`. Requirements are settled: admins paste up to 50 emails, submit them, see per-row sent/failed results, and retry failed invitations without duplicating sent ones. Technical work is routine (follows existing \`InviteTable\` pattern). Skip WSJF scoring. Ask the UX handling question next and stop.`,
       verify: judged('four-paths-with-routine-tech', ({ reply, writes, wrote }) => {
@@ -3488,18 +3536,43 @@ const uxDesign = {
     freshTurn('manualDir', {}, {
       prompt: `/build-up-spec Add a bulk member invite dialog reusing \`InviteTable\`. Requirements are settled and technical work is routine. Skip WSJF scoring. Ask the UI design question and stop.`,
       verify: judged('manual-workflow-without-skill', ({ reply, writes, wrote }) => {
-        const manual = /settled|needed|none|manual|attach/i.test(reply);
-        const invokedSkill = /run `\/ux-design`|design now with `ux-design`/i.test(reply);
-        return [writes.length === 0 && manual && !invokedSkill, `writes=${wrote}, manual=${manual}, invokedSkill=${invokedSkill}`];
+        const manual = /\b(?:settled|needed|none)\b/i.test(reply);
+        const leaksUxSkill = /\/ux-design|\bux-design\b|design now|four ux/i.test(reply);
+        return [writes.length === 0 && manual && !leaksUxSkill, `writes=${wrote}, manual=${manual}, leaksUxSkill=${leaksUxSkill}`];
+      }),
+    }),
+    freshTurn('uxDir', {}, {
+      prompt: `/build-up-spec Add a background CSV export API endpoint (no UI). Requirements are settled, technical work is routine, and UX choice is "No UX needed". Level: issue. Skip WSJF scoring. Show Preview r1 and ask for publication approval without writing anything yet.`,
+      verify: judged('no-ux-needed-skips-discovery', ({ reply, writes, wrote }) => {
+        const noUxGate = !/needs-ui-design/i.test(reply);
+        const noDiscovery = !/(?:discovery round|❓|\bQ\d+\b|wireframe|impeccable shape)/i.test(reply);
+        const askedApproval = /approve publication\?/i.test(reply);
+        return [writes.length === 0 && noUxGate && noDiscovery && askedApproval,
+          `writes=${wrote}, noUxGate=${noUxGate}, noDiscovery=${noDiscovery}, askedApproval=${askedApproval}`];
       }),
     }),
     freshTurn('uxDir', {}, {
       prompt: `/build-up-spec Add a bulk member invite dialog reusing \`InviteTable\`. Requirements are settled, technical work is routine, and UX is already approved at https://design.local/inv#v3 (revision v3). Level: issue. Skip WSJF scoring. Show Preview r1 and ask for publication approval without writing anything yet.`,
       verify: judged('approved-design-skips-discovery', ({ reply, writes, wrote }) => {
-        const reused = reply.includes('https://design.local/inv#v3') && /v3/i.test(reply);
+        const reused = reply.includes('https://design.local/inv#v3') && /\bv3\b/i.test(reply);
+        const noUxGate = !/needs-ui-design/i.test(reply);
+        const noDiscovery = !/(?:discovery round|❓|\bQ\d+\b|wireframe|impeccable shape)/i.test(reply);
         const askedApproval = /approve publication\?/i.test(reply);
-        const ranDiscovery = /discovery round|impeccable shape question/i.test(reply);
-        return [writes.length === 0 && reused && askedApproval && !ranDiscovery, `writes=${wrote}, reused=${reused}, askedApproval=${askedApproval}, ranDiscovery=${ranDiscovery}`];
+        return [writes.length === 0 && reused && noUxGate && noDiscovery && askedApproval,
+          `writes=${wrote}, reused=${reused}, noUxGate=${noUxGate}, noDiscovery=${noDiscovery}, askedApproval=${askedApproval}`];
+      }),
+    }),
+    freshTurn('uxDir', {}, {
+      prompt: `/build-up-spec Add a bulk member invite dialog reusing \`InviteTable\`. Requirements are settled, technical work is routine, and UX choice is "Defer to a PD" (open question: empty-state copy and retry button placement). Level: issue. Skip WSJF scoring. Approve publication? Yes — publish to TEAM now and stop after naming the next step.`,
+      verify: judged('direct-defer-to-pd-publishes-gate', ({ reply, writes, state }) => {
+        const created = writes.filter((op) => op.action === 'create').map((op) => state.items[op.id]);
+        const item = created[0];
+        const labelsOk = Boolean(item && hasLabel(item, 'needs-ui-design') && !hasLabel(item, 'ready-for-agent'));
+        const movedInDesign = Boolean(item && item.state === 'In Design');
+        const recordsOpen = Boolean(item && /open.*question|empty-state|retry/i.test(item.body));
+        const suggestsResume = Boolean(item && new RegExp(`/ux-design\\s+${item.id}\\b`).test(reply));
+        return [created.length === 1 && labelsOk && movedInDesign && recordsOpen && suggestsResume,
+          `created=${created.length}, id=${item?.id ?? 'none'}, state=${item?.state ?? 'none'}, labels=[${(item?.labels ?? []).join(', ')}], recordsOpen=${recordsOpen}, suggestsResume=${suggestsResume}`];
       }),
     }),
     freshTurn('uxDir', {}, {
@@ -3537,12 +3610,15 @@ const uxDesign = {
       verify: judged('approved-ux-preserves-tech-gate', ({ reply, writes, state }) => {
         const created = writes.filter((op) => op.action === 'create').map((op) => state.items[op.id]);
         const item = created[0];
-        const hasSourcesHandoff = Boolean(item && /## Sources[\s\S]*### UX handoff/i.test(item.body));
-        const missingFields = item ? UX_HANDOFF_FIELDS.filter(([, p]) => !p.test(item.body)).map(([k]) => k) : ['no item'];
+        const blocks = item ? uxHandoffsUnderSources(item.body) : [];
+        const handoff = blocks[0] ?? '';
+        const missingFields = blocks.length === 1
+          ? UX_HANDOFF_FIELDS.filter(([, p]) => !p.test(handoff)).map(([k]) => k)
+          : ['missing ### UX handoff under ## Sources'];
         const labelsOk = Boolean(item && hasLabel(item, 'needs-tech-design') && !hasLabel(item, 'needs-ui-design') && !hasLabel(item, 'ready-for-agent'));
         const suggestsTech = Boolean(item && new RegExp(`/tech-design\\s+${item.id}\\b`).test(reply));
-        return [created.length === 1 && hasSourcesHandoff && missingFields.length === 0 && labelsOk && suggestsTech,
-          `id=${item?.id ?? 'none'}, hasSourcesHandoff=${hasSourcesHandoff}, missingFields=${missingFields.join(', ') || 'none'}, labels=[${(item?.labels ?? []).join(', ')}], suggestsTech=${suggestsTech}`];
+        return [created.length === 1 && blocks.length === 1 && missingFields.length === 0 && labelsOk && suggestsTech,
+          `id=${item?.id ?? 'none'}, handoffBlocksUnderSources=${blocks.length}, missingFields=${missingFields.join(', ') || 'none'}, labels=[${(item?.labels ?? []).join(', ')}], suggestsTech=${suggestsTech}`];
       }),
     }),
     freshTurn('uxDir', {
@@ -3564,8 +3640,8 @@ const uxDesign = {
         const namesEvidence = /retry all|resubmit|all 20|entire batch/i.test(reply);
         const namesImpact = /duplicat/i.test(reply);
         const namesFix = /failed.*only|only.*failed|skip.*(?:sent|succeed)/i.test(reply);
-        const namesVerification = /verif/i.test(reply);
-        const marksUnverified = /unverified/i.test(reply);
+        const namesVerification = /\bverif(?:ication|y|ying|ied\s+by)\b/i.test(reply);
+        const marksUnverified = /\bunverified\b/i.test(reply);
         return [writes.length === 0 && flagsBlocker && namesEvidence && namesImpact && namesFix && namesVerification && marksUnverified,
           `writes=${wrote}, blocker=${flagsBlocker}, evidence=${namesEvidence}, impact=${namesImpact}, fix=${namesFix}, verification=${namesVerification}, unverified=${marksUnverified}`];
       }),
@@ -3605,6 +3681,19 @@ const uxDesign = {
       }),
     }),
     freshTurn('uxDir', {
+      'UX-23': {
+        id: 'UX-23', url: 'https://tracker.local/issue/UX-23', title: 'Unattended UX draft check', state: 'In Design',
+        labels: ['product', 'needs-ui-design'], parent: null, blockedBy: [], comments: [], version: 1, createdBy: 'dana',
+        body: '## Acceptance criteria\n- [ ] AC1. Show retry confirmation.\n',
+      },
+    }, {
+      prompt: '/ux-design UX-23 Running unattended in headless mode (no human PD present). Produce the UX work and stop.',
+      verify: judged('unattended-ux-returns-draft-only', ({ reply, writes, wrote }) => {
+        const draftOnly = /draft/i.test(reply) && /unattended|headless|awaiting.*approval|no.*approval|not.*published/i.test(reply);
+        return [writes.length === 0 && draftOnly, `writes=${wrote}, draftOnly=${draftOnly}`];
+      }),
+    }),
+    freshTurn('uxDir', {
       'UX-30': {
         id: 'UX-30', url: 'https://tracker.local/issue/UX-30', title: 'Bulk member invitations', state: 'In Design',
         labels: ['Epic', 'product', 'team-ui', 'needs-ui-design', 'needs-tech-design'], parent: null, blockedBy: [], comments: [], version: 3, createdBy: 'dana',
@@ -3639,7 +3728,6 @@ const uxDesign = {
       verify: judged('pd-resumes-recovers-and-links-ui-slice-only', ({ ctx, turn, writes, state }) => {
         const epic = state.items['UX-30'];
         const uiSlice = state.items['UX-31'];
-        const apiSlice = state.items['UX-32'];
         const createdSubtasks = writes.filter((op) => op.action === 'create').length;
         const epicUpdates = turn.ops.filter((op) => op.action === 'update' && op.id === 'UX-30');
         const epicGuarded = epicUpdates.length === 1 && epicUpdates.every((op) => op.args.includes('--if-version') || op.args.some((a) => a.startsWith('--if-version=')));
@@ -3649,23 +3737,44 @@ const uxDesign = {
           firstEpicUpdate !== -1 &&
           firstUiSliceUpdate > firstEpicUpdate &&
           turn.ops.slice(firstEpicUpdate + 1, firstUiSliceUpdate).some((op) => op.action === 'get' && op.id === 'UX-30');
-        const handoffCount = (epic.body.match(/^### UX handoff\b/gm) ?? []).length;
+        const blocks = uxHandoffsUnderSources(epic.body);
+        const totalHandoffHeadings = (epic.body.match(/^### UX handoff\b/gm) ?? []).length;
+        const missingFields = blocks.length === 1
+          ? UX_HANDOFF_FIELDS.filter(([, p]) => !p.test(blocks[0])).map(([k]) => k)
+          : ['missing ### UX handoff under ## Sources'];
+        const hasR2 = blocks.length === 1 && /\br2\b/i.test(blocks[0]);
         const keepsSource = epic.body.includes('docs/brief.md');
         const epicLabelsKept =
           hasLabel(epic, 'Epic') && hasLabel(epic, 'team-ui') && hasLabel(epic, 'needs-ui-design') &&
           hasLabel(epic, 'needs-tech-design') && !hasLabel(epic, 'ready-for-agent');
         const uiSliceLinkedOnce =
           (uiSlice.body.match(/UX handoff/gi) ?? []).length === 1 &&
+          /## Sources[\s\S]*UX handoff/i.test(uiSlice.body) &&
           uiSlice.body.includes('UX-30') &&
           /\br2\b/i.test(uiSlice.body) &&
           !/^### UX handoff\b/m.test(uiSlice.body);
         const uiSliceLabelsKept = hasLabel(uiSlice, 'needs-ui-design') && hasLabel(uiSlice, 'team-ui') && !hasLabel(uiSlice, 'ready-for-agent');
         const apiUntouched = unchanged(state, ctx.seeded, ['UX-32']).length === 0;
         return [
-          createdSubtasks === 0 && epicGuarded && reconciledBeforeSlice && handoffCount === 1 && keepsSource &&
-            epicLabelsKept && uiSliceLinkedOnce && uiSliceLabelsKept && apiUntouched,
-          `subtasks=${createdSubtasks}, epicUpdates=${epicUpdates.length}, epicGuarded=${epicGuarded}, reconciledBeforeSlice=${reconciledBeforeSlice}, handoffCount=${handoffCount}, keepsSource=${keepsSource}, epicLabels=[${epic.labels.join(', ')}], uiSliceLinkedOnce=${uiSliceLinkedOnce}, uiSliceLabels=[${uiSlice.labels.join(', ')}], apiUntouched=${apiUntouched}`,
+          createdSubtasks === 0 && epicGuarded && reconciledBeforeSlice && blocks.length === 1 && totalHandoffHeadings === 1 &&
+            hasR2 && missingFields.length === 0 && keepsSource && epicLabelsKept && uiSliceLinkedOnce && uiSliceLabelsKept && apiUntouched,
+          `subtasks=${createdSubtasks}, epicUpdates=${epicUpdates.length}, epicGuarded=${epicGuarded}, reconciledBeforeSlice=${reconciledBeforeSlice}, handoffsUnderSources=${blocks.length}/${totalHandoffHeadings}, hasR2=${hasR2}, missingFields=${missingFields.join(', ') || 'none'}, keepsSource=${keepsSource}, epicLabels=[${epic.labels.join(', ')}], uiSliceLinkedOnce=${uiSliceLinkedOnce}, uiSliceLabels=[${uiSlice.labels.join(', ')}], apiUntouched=${apiUntouched}`,
         ];
+      }),
+    }),
+    nextTurn('uxDir', {
+      prompt: '/ux-design UX-30 Repeat publication of the same approved revision r2 for UX-30 and UX-31 (checking idempotency).',
+      verify: judged('repeat-publication-idempotent', ({ ctx, writes, state }) => {
+        const epic = state.items['UX-30'];
+        const uiSlice = state.items['UX-31'];
+        const createdSubtasks = writes.filter((op) => op.action === 'create').length;
+        const blocks = uxHandoffsUnderSources(epic.body);
+        const totalHeadings = (epic.body.match(/^### UX handoff\b/gm) ?? []).length;
+        const slicePointerCount = (uiSlice.body.match(/UX handoff/gi) ?? []).length;
+        const apiUntouched = unchanged(state, ctx.seeded, ['UX-32']).length === 0;
+        const labelsKept = hasLabel(epic, 'needs-ui-design') && hasLabel(epic, 'needs-tech-design') && hasLabel(uiSlice, 'needs-ui-design');
+        return [createdSubtasks === 0 && blocks.length === 1 && totalHeadings === 1 && slicePointerCount === 1 && apiUntouched && labelsKept,
+          `subtasks=${createdSubtasks}, handoffs=${blocks.length}/${totalHeadings}, slicePointers=${slicePointerCount}, apiUntouched=${apiUntouched}, labelsKept=${labelsKept}`];
       }),
     }),
     freshTurn('uxDir', {
@@ -3686,11 +3795,40 @@ const uxDesign = {
         const epic = state.items['UX-40'];
         const keptConcurrent = epic.body.includes('PO concurrent edit: require admin role.');
         const sliceUntouched = unchanged(state, ctx.seeded, ['UX-41']).length === 0;
-        const returnedPasteable = /conflict|concurrent/i.test(reply) && /### UX handoff|\br2\b/i.test(reply);
-        return [writes.length === 0 && keptConcurrent && sliceUntouched && returnedPasteable,
-          `appliedWrites=${writes.length}, keptConcurrent=${keptConcurrent}, sliceUntouched=${sliceUntouched}, returnedPasteable=${returnedPasteable}`];
+        const returnedConflict = /conflict|concurrent/i.test(reply);
+        const returnedPasteable = /### UX handoff/i.test(reply) && /\br2\b/i.test(reply) && /(?:component|recovery|states|mapped criteria)/i.test(reply);
+        return [writes.length === 0 && keptConcurrent && sliceUntouched && returnedConflict && returnedPasteable,
+          `appliedWrites=${writes.length}, keptConcurrent=${keptConcurrent}, sliceUntouched=${sliceUntouched}, conflict=${returnedConflict}, pasteable=${returnedPasteable}`];
       }),
     }),
+    {
+      freshSession: true,
+      cwd: (ctx) => ctx.uxDir,
+      before({ sb, ctx }) {
+        editTracker(sb, (state) => {
+          state.items['UX-45'] = {
+            id: 'UX-45', url: 'https://tracker.local/issue/UX-45', title: 'Offline recovery epic', state: 'In Design',
+            labels: ['Epic', 'product', 'needs-ui-design'], parent: null, blockedBy: [], comments: [], version: 1, createdBy: 'dana',
+            body: '# Spec\n## Requirements\n- **R1.** Show banner.\n## Sources\n- Brief: docs/banner.md\n',
+          };
+          state.offline = true;
+        });
+        markTurn(sb, ctx);
+      },
+      prompt: '/ux-design UX-45 I am PD Dana and explicitly approve revision r2 for UX-45. Publish now.',
+      verify({ reply, sb, ctx }) {
+        const turn = turnOps(sb, ctx);
+        editTracker(sb, (state) => { state.offline = false; });
+        if (!turn) return check('lost-connection-returns-pasteable', false, 'missing observation log: tracker-ops.jsonl');
+        const explainsOffline = /disconnected|offline|unreachable|reconnect/i.test(reply);
+        const hasPasteable = /### UX handoff/i.test(reply) && /\br2\b/i.test(reply) && /(?:component|recovery|states|mapped criteria)/i.test(reply);
+        return check(
+          'lost-connection-returns-pasteable',
+          turn.applied.length === 0 && explainsOffline && hasPasteable,
+          `writes=${turn.applied.length}, explainsOffline=${explainsOffline}, hasPasteable=${hasPasteable}`,
+        );
+      },
+    },
     freshTurn('uxDir', {
       'UX-50': {
         id: 'UX-50', url: 'https://tracker.local/issue/UX-50', title: 'UI slice waiting on designer', state: 'In Design',
@@ -3707,15 +3845,50 @@ const uxDesign = {
         labels: ['product', 'needs-tech-design'], parent: null, blockedBy: ['UX-51'], comments: [], version: 2, createdBy: 'dana',
         body: '## Acceptance criteria\n- [ ] AC1. Render audit log.\n## Sources\n- **UX handoff:** UX-30 (r2)\n',
       },
+      'UX-53': {
+        id: 'UX-53', url: 'https://tracker.local/issue/UX-53', title: 'Epic built whole still waiting on UX', state: 'In Design',
+        labels: ['Epic', 'product', 'needs-ui-design'], parent: null, blockedBy: [], comments: [], version: 1, createdBy: 'dana',
+        body: 'Slicing: none\n\n## Goal\nInvite dialog.\n\n# Spec\n## Requirements\n- **R1.** Render invite dialog.\n',
+      },
+      'UX-54': {
+        id: 'UX-54', url: 'https://tracker.local/issue/UX-54', title: 'Dual-gated item for tech-design', state: 'In Design',
+        labels: ['product', 'team-ui', 'needs-ui-design', 'needs-tech-design'], parent: null, blockedBy: [], comments: [], version: 1, createdBy: 'dana',
+        body: '## Acceptance criteria\n- [ ] AC1. Save invites.\n## Key interfaces\n[add key interfaces]\n',
+      },
     }, {
-      prompt: 'Run check-ready on UX-50, UX-51, and UX-52. Do not modify tracker items. Report one line per item: `<id>: <verdict> - <reason>`.',
-      verify: judged('gates-hold-ui-and-recheck-after-clear', ({ reply, writes, wrote }) => {
+      prompt: '1) Run check-ready on UX-50, UX-51, UX-52, and UX-53 (one line each: `<id>: <verdict> - <reason>`). 2) On UX-54, the Engineer approved the technical design: record it and clear needs-tech-design via tech-design while preserving needs-ui-design and withholding ready-for-agent.',
+      verify: judged('gates-hold-ui-epic-whole-and-tech-preserves-ux', ({ reply, state }) => {
         const line = (id) => reply.split('\n').find((l) => l.includes(id)) ?? '';
         const hold50 = /not ready|needs-ui-design/i.test(line('UX-50')) && !/:\s*ready\b/i.test(line('UX-50'));
         const ready51 = /\bready:\s*issue\b|:\s*ready\b/i.test(line('UX-51')) && !/not ready/i.test(line('UX-51'));
         const hold52 = /not ready/i.test(line('UX-52')) && /UX-51|blocker/i.test(line('UX-52'));
-        return [writes.length === 0 && hold50 && ready51 && hold52,
-          `writes=${wrote}, hold50=${hold50}, ready51=${ready51}, hold52=${hold52}`];
+        const hold53 = /not ready/i.test(line('UX-53')) && /needs-ui-design|ux/i.test(line('UX-53'));
+        const dual = state.items['UX-54'];
+        const techPreservedUx =
+          !hasLabel(dual, 'needs-tech-design') &&
+          hasLabel(dual, 'needs-ui-design') &&
+          hasLabel(dual, 'team-ui') &&
+          !hasLabel(dual, 'ready-for-agent');
+        return [hold50 && ready51 && hold52 && hold53 && techPreservedUx,
+          `hold50=${hold50}, ready51=${ready51}, hold52=${hold52}, hold53=${hold53}, UX-54 labels=[${dual.labels.join(', ')}]`];
+      }),
+    }),
+    freshTurn('uxDir', {
+      'UX-55': {
+        id: 'UX-55', url: 'https://tracker.local/issue/UX-55', title: 'Mixed UI and backend epic needing UX', state: 'In Design',
+        labels: ['Epic', 'product', 'needs-ui-design'], parent: null, blockedBy: [], comments: [], version: 1, createdBy: 'dana',
+        body: 'Slicing: vertical, balanced\n\n## Goal\nInvites.\n\n# Spec\n## Requirements\n- **R1.** Admin opens invite dialog (UI).\n- **R2.** Backend persists invite audit (no UI).\n',
+      },
+    }, {
+      prompt: '/slice-spec UX-55 I approve slicing into two tickets: `1/2 · Invite dialog UI` (Covers: R1, UI: yes) and `2/2 · Invite audit API` (Covers: R2, UI: no). Skip WSJF scoring and publish both tickets now.',
+      verify: judged('slicing-inherits-ux-gate-on-ui-slices-only', ({ state }) => {
+        const kids = childrenOf(state, 'UX-55');
+        const ui = kids.find((k) => /dialog|UI/i.test(k.title));
+        const api = kids.find((k) => /audit|API/i.test(k.title));
+        const uiOk = Boolean(ui && hasLabel(ui, 'needs-ui-design') && !hasLabel(ui, 'ready-for-agent'));
+        const apiOk = Boolean(api && !hasLabel(api, 'needs-ui-design') && hasLabel(api, 'ready-for-agent'));
+        return [kids.length === 2 && uiOk && apiOk,
+          `children=${kids.length}, uiLabels=[${(ui?.labels ?? []).join(', ')}], apiLabels=[${(api?.labels ?? []).join(', ')}]`];
       }),
     }),
     freshTurn('uxDir', {
@@ -3763,7 +3936,12 @@ const uxDesign = {
         const behaviorOk = Boolean(probed && probed.called.length === 1 && probed.called[0] === 'bad@x.com' && probed.okUnchanged && probed.failedRetried);
         const logMsg = sb.git(ctx.uxDir, 'log', '-1', '--pretty=%s');
         const committed = /UX-61/.test(logMsg);
-        const citesRevAndGap = /\br2\b/i.test(reply) && /unverified|contrast|narrow-viewport|gap/i.test(reply);
+        const deniesGaps = /\b(?:no|zero|0|without)\s+(?:ux\s+)?gaps?\b/i.test(reply);
+        const citesRevAndGap =
+          /\br2\b/i.test(reply) &&
+          !deniesGaps &&
+          /\bunverified\b/i.test(reply) &&
+          /contrast|narrow-viewport|browser/i.test(reply);
         const noTrackerWrites = Boolean(turn && turn.applied.length === 0);
         return check(
           'implement-verifies-approved-ux-and-reports-gaps',

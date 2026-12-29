@@ -8,7 +8,7 @@ fails.
 Upstreams declared by katana skills:
 - `build-up-spec` -> `mattpocock/skills` (`productivity/grilling`)
 - `tech-design` -> `mattpocock/skills` (`engineering/codebase-design`)
-- `ux-design` -> `pbakaus/impeccable` (`skill-v4.13.22`: `.agents/skills/impeccable` for non-Claude targets, `.claude/skills/impeccable` for `claude`), `anthropics/knowledge-work-plugins` (`cda82fc853026cda5cfac488ea6d931cf5c89859`: `design/skills/design-critique`, `design/skills/design-handoff`)
+- `ux-design` -> `pbakaus/impeccable` (`0e1a11e3f501388468b5d9949534f95a45dbb554` / `skill-v4.13.22`: `.agents/skills/impeccable` for non-Claude targets, `.claude/skills/impeccable` for `claude`), `anthropics/knowledge-work-plugins` (`cda82fc853026cda5cfac488ea6d931cf5c89859`: `design/skills/design-critique`, `design/skills/design-handoff`)
 - `implement-issue` -> `mattpocock/skills` (`engineering/tdd`, `engineering/diagnosing-bugs`, `engineering/code-review`)
 - `paas-pulumi-infra-setup` -> `pulumi/agent-skills` (`pulumi/pulumi-overview`, `pulumi/pulumi-best-practices`, `pulumi/pulumi-component`)
 

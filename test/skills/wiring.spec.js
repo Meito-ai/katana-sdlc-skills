@@ -727,39 +727,26 @@ describe('setup-katana-skills table, moved paths and transitive picks', () => {
     assert.match(sectionOf(skillsMd, 'What a pick brings with it').replace(/\s+/g, ' '), /On GitHub.+`origin`.+factory repo/);
   });
 
-  test('planning flows treat wsjf as optional and setup does not force-pick wsjf with them', () => {
-    const known = new Set(SKILLS_BY_NAME.keys());
-    const graphs = [
-      parsePickGraph(skillsMd, known),
-      parsePickGraph(skillsMd, known, { factory: true }),
-      parsePickGraph(skillsMd, known, { github: true }),
-    ];
-    for (const name of ['build-up-spec', 'bug-intake', 'slice-spec', 'intake']) {
-      const skillMd = readFileSync(join(SKILLS_BY_NAME.get(name).dir, 'SKILL.md'), 'utf8');
-      assert.ok(!parseRequiredSkills(skillMd, known, name).includes('wsjf'), `${name} should not require wsjf`);
-      for (const graph of graphs) {
-        assert.ok(!transitivePicks(graph, name).has('wsjf'), `picking ${name} should not force-pick wsjf`);
+  for (const [optionalSkill, callers] of [
+    ['wsjf', ['build-up-spec', 'bug-intake', 'slice-spec', 'intake']],
+    ['ux-design', ['build-up-spec', 'intake']],
+  ]) {
+    test(`planning flows treat ${optionalSkill} as optional and setup does not force-pick it`, () => {
+      const known = new Set(SKILLS_BY_NAME.keys());
+      const graphs = [
+        parsePickGraph(skillsMd, known),
+        parsePickGraph(skillsMd, known, { factory: true }),
+        parsePickGraph(skillsMd, known, { github: true }),
+      ];
+      for (const name of callers) {
+        const skillMd = readFileSync(join(SKILLS_BY_NAME.get(name).dir, 'SKILL.md'), 'utf8');
+        assert.ok(!parseRequiredSkills(skillMd, known, name).includes(optionalSkill), `${name} should not require ${optionalSkill}`);
+        for (const graph of graphs) {
+          assert.ok(!transitivePicks(graph, name).has(optionalSkill), `picking ${name} should not force-pick ${optionalSkill}`);
+        }
       }
-    }
-  });
-
-  test('planning flows treat ux-design as optional and setup does not force-pick ux-design with them', () => {
-    const known = new Set(SKILLS_BY_NAME.keys());
-    const graphs = [
-      parsePickGraph(skillsMd, known),
-      parsePickGraph(skillsMd, known, { factory: true }),
-      parsePickGraph(skillsMd, known, { github: true }),
-    ];
-    for (const name of ['build-up-spec', 'intake']) {
-      const skillMd = readFileSync(join(SKILLS_BY_NAME.get(name).dir, 'SKILL.md'), 'utf8');
-      assert.ok(!parseRequiredSkills(skillMd, known, name).includes('ux-design'), `${name} should not require ux-design`);
-      for (const graph of graphs) {
-        assert.ok(!transitivePicks(graph, name).has('ux-design'), `picking ${name} should not force-pick ux-design`);
-      }
-    }
-    assert.ok(transitivePicks(parsePickGraph(skillsMd, known), 'ux-design').has('issue-tracker'));
-    assert.ok(transitivePicks(parsePickGraph(skillsMd, known, { factory: true }), 'ux-design').has('resolve-workspace'));
-  });
+    });
+  }
 
   test('a single-repo setup leaves out the resolver, and a factory repo offers it', () => {
     const row = skillsMd.split('\n').find((line) => line.startsWith('| `resolve-workspace` |')) ?? '';

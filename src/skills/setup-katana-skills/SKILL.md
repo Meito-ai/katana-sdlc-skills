@@ -69,8 +69,8 @@ Summarise findings and settle open choices per [interview.md](interview.md):
 
 1. **Skills & migrations**: show installed, moved, consolidated, and retired pins first
    ([migrations.md](migrations.md)), then available skills. Installed and migrated skills start
-   selected; picking a skill brings its required siblings, and `wsjf` follows the optional defaults
-   in [skills.md](skills.md).
+   selected; picking a skill brings its required siblings, and optional skills (`wsjf`, `ux-design`)
+   follow their defaults in [skills.md](skills.md).
 2. **Branch file questions** for the chosen skills (ask `tracker.md`'s Verify after question 4).
 3. **Knowledge base** (when a planning/delivery skill is picked and no line exists yet).
 4. **Backlog** (`build-up-spec`, `bug-intake`, or `intake` picked; optional — can be set on first
