@@ -26,7 +26,7 @@ export async function runScripted(id, script, { turns } = {}) {
         return { ok: res.status === 0, out: res.stdout.trim().startsWith('{') ? JSON.parse(res.stdout) : res.stdout, err: res.stderr };
       };
       const call = (tool, ...args) => callIn(cwd, tool, ...args);
-      const reply = script[turn++]({ tracker: (...args) => call('tracker', ...args), gh: (...args) => call('gh', ...args), callIn, cwd });
+      const reply = script[turn++]({ tracker: (...args) => call('tracker', ...args), gh: (...args) => call('gh', ...args), callIn, cwd, sb });
       return { reply, sessionId: null, usage: null };
     },
   });

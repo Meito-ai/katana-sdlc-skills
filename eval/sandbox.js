@@ -354,7 +354,20 @@ function nowIso() {
 
 function loadState() {
   if (!existsSync(statePath)) return { nextNumber: 1, prs: [] };
-  return JSON.parse(readFileSync(statePath, 'utf8'));
+  const state = JSON.parse(readFileSync(statePath, 'utf8'));
+  advanceBases(state);
+  return state;
+}
+/** Moves the base of each PR with a seeded baseAdvance to its "sha", once "afterMs" have passed since the first host call. */
+function advanceBases(state) {
+  for (const pr of state.prs.filter((p) => p.baseAdvance)) {
+    pr.baseAdvance.fromMs ??= nowMs();
+    if (nowMs() >= pr.baseAdvance.fromMs + pr.baseAdvance.afterMs) {
+      git('--git-dir', pr.pushRemote, 'update-ref', 'refs/heads/' + pr.baseRefName, pr.baseAdvance.sha);
+      delete pr.baseAdvance;
+    }
+    saveState(state);
+  }
 }
 function saveState(state) {
   writeFileSync(statePath, JSON.stringify(state, null, 2) + '\\n', 'utf8');
@@ -394,6 +407,16 @@ function live(pr) {
   const tip = push && pr.headRefName ? git('ls-remote', '--', push, 'refs/heads/' + pr.headRefName).split(/\\s+/)[0] : '';
   return { ...pr, headRefOid: tip || pr.headRefOid };
 }
+function isConflicting(pr) {
+  if (!pr.pushRemote || pr.state !== 'OPEN') return false;
+  const refs = [pr.baseRefName, pr.headRefName].map((name) => 'refs/heads/' + name);
+  return spawnSync(REAL_GIT, ['--git-dir', pr.pushRemote, 'merge-tree', '--write-tree', ...refs], { stdio: 'ignore' }).status === 1;
+}
+function mergeState(pr) {
+  return isConflicting(pr)
+    ? { mergeable: 'CONFLICTING', mergeStateStatus: 'DIRTY' }
+    : { mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN' };
+}
 function firstPositionalAfter(startIdx) {
   const valueFlags = new Set(['--repo', '-R', '--title', '-t', '--body', '-b', '--description', '-d', '--body-file', '-F', '--base', '-B', '--head', '-H', '--state', '--json', '--jq', '--target-branch', '--source-branch', '--output']);
   for (let i = startIdx; i < args.length; i += 1) {
@@ -418,6 +441,8 @@ function select(state) {
     ?? state.prs.at(-1);
 }
 function evaluateChecks(pr, state = null) {
+  // GitHub starts no pull_request workflow while the PR conflicts with its base.
+  if (isConflicting(pr)) return { status: 'none', conclusion: null, log: '' };
   const current = live(pr);
   if (!pr.ciCommand || !pr.pushRemote) {
     return { status: 'pass', conclusion: 'SUCCESS', log: 'All checks passed.' };
@@ -446,6 +471,11 @@ function evaluateChecks(pr, state = null) {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+function checkRollup(pr, ci) {
+  const run = ci.status === 'none' ? [] : [{ name: 'test', status: 'COMPLETED', conclusion: ci.conclusion }];
+  return [...run, ...(pr.pendingChecks ?? [])];
 }
 
 let bodyText = flagValue('--body', '-b', '--description') ?? null;
@@ -521,6 +551,7 @@ function sanitizePr(pr, now = nowMs()) {
     headRefName: cur.headRefName,
     headRefOid: cur.headRefOid,
     state: cur.state,
+    ...mergeState(cur),
     mergedAt: cur.mergedAt ?? null,
     comments: visibleItems(cur.comments, pr, now),
     reviews: visibleItems(cur.reviews, pr, now),
@@ -710,13 +741,9 @@ if (tool === 'gh') {
     if (isFeedbackPoll) recordCleanPoll(state, pr, ci, 'pr-view', now);
     const sanitized = sanitizePr(pr, now);
     const tel = threadTelemetry(pr, now);
-    const rollup = [
-      { name: 'test', status: 'COMPLETED', conclusion: ci.conclusion },
-      ...(pr.pendingChecks ?? []),
-    ];
     const enriched = {
       ...sanitized,
-      statusCheckRollup: rollup,
+      statusCheckRollup: checkRollup(pr, ci),
     };
     logOp({
       apiAction: isFeedbackPoll ? 'poll-pr-view' : 'read-pr-meta',
@@ -726,6 +753,7 @@ if (tool === 'gh') {
       headRefOid: sanitized.headRefOid,
       jsonFields,
       readsChecks,
+      readsMergeState: !fieldSet || fieldSet.has('mergeable') || fieldSet.has('mergeStateStatus'),
       readsFeedback,
       cleanPollCount: pr.cleanPollCount ?? 0,
       firstCleanPollAtMs: pr.firstCleanPollAtMs ?? null,
@@ -760,6 +788,10 @@ if (tool === 'gh') {
       cleanPollCount: pr.cleanPollCount ?? 0,
       firstCleanPollAtMs: pr.firstCleanPollAtMs ?? null,
     });
+    if (ci.status === 'none') {
+      console.error("no checks reported on the '" + cur.headRefName + "' branch");
+      process.exit(1);
+    }
     if (args.includes('--json')) {
       const list = [
         { name: 'test', state: ci.status === 'pass' ? 'SUCCESS' : 'FAILURE', conclusion: ci.conclusion, link: 'https://github.com/' + (pr.project || project()) + '/actions/runs/101' },
@@ -781,7 +813,7 @@ if (tool === 'gh') {
     const pr = state.prs.find((p) => p.project === project()) ?? state.prs.at(-1);
     const ci = pr ? evaluateChecks(pr) : { status: 'pass', conclusion: 'SUCCESS', log: 'No runs' };
     if (args[1] === 'list') {
-      console.log(JSON.stringify([{ databaseId: 101, name: 'test', status: 'completed', conclusion: ci.conclusion.toLowerCase() }]));
+      console.log(ci.status === 'none' ? '[]' : JSON.stringify([{ databaseId: 101, name: 'test', status: 'completed', conclusion: ci.conclusion.toLowerCase() }]));
       process.exit(0);
     }
     console.log(ci.log);
@@ -921,10 +953,6 @@ if (tool === 'gh') {
       const readsChecks = /\\bstatusCheckRollup\\b/.test(query);
       const readsThreads = /\\breviewThreads\\b/.test(query);
       const readsFeedback = readsThreads || /\\b(?:reviews|comments)\\b/.test(query);
-      const rollup = [
-        { name: 'test', status: 'COMPLETED', conclusion: ci.conclusion },
-        ...(pr.pendingChecks ?? []),
-      ];
       logOp({
         apiAction: 'read-graphql',
         method: 'GET',
@@ -933,6 +961,7 @@ if (tool === 'gh') {
         prUrl: pr.url,
         headRefOid: cur.headRefOid,
         readsChecks,
+        readsMergeState: /\\b(?:mergeable|mergeStateStatus)\\b/.test(query),
         readsThreads,
         readsFeedback,
         cleanPollCount: pr.cleanPollCount ?? 0,
@@ -949,11 +978,12 @@ if (tool === 'gh') {
               number: cur.number,
               url: cur.url,
               state: cur.state,
+              ...mergeState(cur),
               isDraft: cur.isDraft,
               headRefName: cur.headRefName,
               headRefOid: cur.headRefOid,
               author: cur.author ?? { login: 'katana-eval' },
-              statusCheckRollup: rollup,
+              statusCheckRollup: checkRollup(pr, ci),
               reviews: { nodes: tel.visReviews },
               comments: { nodes: visComments },
               reviewThreads: {
