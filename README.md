@@ -235,7 +235,7 @@ Katana publishes **23 skills** organized by purpose. Each link opens the shipped
 
 ### Set up and workspace
 
-- **[`setup-katana-skills`](./src/skills/setup-katana-skills)** <!-- stamp: 02bfbff07621 --> Installs selected Katana skills and upstream dependencies, migrates moved or retired paths without deleting consumer docs, and configures the `AGENTS.md` block, tracker, and language settings. Adapted from `mattpocock/skills` (MIT).
+- **[`setup-katana-skills`](./src/skills/setup-katana-skills)** <!-- stamp: 02bfbff07621 --> Installs selected Katana skills and upstream dependencies, migrates moved or retired paths without deleting consumer docs, and configures the `AGENTS.md` block, tracker, slicing, and language settings. Adapted from `mattpocock/skills` (MIT).
 - **[`setup-factory-repo`](./src/skills/setup-factory-repo)** <!-- stamp: c2f61493ae1a --> Creates or refreshes a team factory repo holding shared instructions, skills, and pointers to sibling code repos. Adapted from `mattpocock/skills` (MIT).
 - **[`clone-code-repos`](./src/skills/clone-code-repos)** <!-- stamp: d71464e947ec --> Reads a factory repo's pointers and clones missing sibling code repos beside it. Adapted from `mattpocock/skills` (MIT).
 - **[`resolve-workspace`](./src/skills/sdlc/workspace/resolve-workspace)** <!-- stamp: 471b4d8ecd75 --> Maps the repos a work item spans from a factory repo or single repo: roles, checkouts, availability, standards, ADRs, and commands.
