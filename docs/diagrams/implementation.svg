@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="660" height="804" viewBox="0 0 660 804" role="img" aria-labelledby="title summary">
 <title id="title">From issue or request to reviewed PR</title>
-<desc id="summary">Check scope and patterns, run tech-design only for significant open choices, implement with tests and ADRs, run code-review and targeted security-review, then publish and monitor the PR with open-pr until ready for human review and merge.</desc>
+<desc id="summary">Check scope and patterns, run tech-design only for significant open choices, implement with tests and ADRs, run code-review and targeted security-review, cut what the change does not need, then publish and monitor the PR with open-pr until ready for human review and merge.</desc>
 <style>
   text { font-family: Arial, Helvetica, sans-serif; fill: #202833; }
   .canvas { fill: #fff; }
@@ -89,7 +89,7 @@
 <text x="246" y="101" font-size="16">Sensitive changes</text>
 <path class="line" d="M431 84 h16" marker-end="url(#arrow)"/>
 <rect class="check" x="452" y="47" width="192" height="74" rx="16" stroke-width="2"/>
-<text x="464" y="77" font-size="19" font-weight="bold">Fix and recheck</text>
+<text x="464" y="77" font-size="19" font-weight="bold">Fix, cut, recheck</text>
 <text x="464" y="101" font-size="16">Commit or stop</text>
 </g>
 <g transform="translate(0 668)">

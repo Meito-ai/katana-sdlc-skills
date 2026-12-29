@@ -309,21 +309,21 @@ dependencies:
   deployed_file_hashes:
     .agents/skills/implement-issue/LICENSE-mattpocock-skills: sha256:615465703776018fe26b7936b91d197fea2366a158dbd1c73e2c72bc1c4c6177
     .agents/skills/implement-issue/LICENSE-ponytail: sha256:cd66be26b2d9ed2972dbd77a736c629453850ec94a9fbfcbadfcc3db138a941d
-    .agents/skills/implement-issue/SKILL.md: sha256:8849902ace56a15b9921887ba45c62dc52e51a6d41245e00fe0a6d8fc44db9c7
+    .agents/skills/implement-issue/SKILL.md: sha256:a671b0e5c36a22d42b06f772d1df34913d21dd288f3233a2f6ae0775c2e9ac1b
     .agents/skills/implement-issue/apm.yml: sha256:a9c70817cb12aafb5bd6ecf2adc5ebee569abdef45a6d82249f97edeb1575848
-    .agents/skills/implement-issue/headless.md: sha256:b6fff3a46397b7ef8aee7fe0a31d2ebb70bdce9e9a91bc1000398b9e7f640132
-    .agents/skills/implement-issue/multi-repo.md: sha256:397328dc181b7ee85fba63f04df4f7e200a671f7b60325c540778e4a169edda5
+    .agents/skills/implement-issue/headless.md: sha256:791a285fe17d8ae60f589788dde2adcd3f6f83a49283cd931763765d1778fd6b
+    .agents/skills/implement-issue/multi-repo.md: sha256:c1fd1942e698ae0b3136f25cac8d1bf925aa9e4f678489c3c42fa7020256d8bc
     .agents/skills/implement-issue/resuming.md: sha256:b0991616e09d4cbcc4a1361d489f8fcda2e73158b3e5a71d16c56286d82b2534
     .claude/skills/implement-issue/LICENSE-mattpocock-skills: sha256:615465703776018fe26b7936b91d197fea2366a158dbd1c73e2c72bc1c4c6177
     .claude/skills/implement-issue/LICENSE-ponytail: sha256:cd66be26b2d9ed2972dbd77a736c629453850ec94a9fbfcbadfcc3db138a941d
-    .claude/skills/implement-issue/SKILL.md: sha256:8849902ace56a15b9921887ba45c62dc52e51a6d41245e00fe0a6d8fc44db9c7
+    .claude/skills/implement-issue/SKILL.md: sha256:a671b0e5c36a22d42b06f772d1df34913d21dd288f3233a2f6ae0775c2e9ac1b
     .claude/skills/implement-issue/apm.yml: sha256:a9c70817cb12aafb5bd6ecf2adc5ebee569abdef45a6d82249f97edeb1575848
-    .claude/skills/implement-issue/headless.md: sha256:b6fff3a46397b7ef8aee7fe0a31d2ebb70bdce9e9a91bc1000398b9e7f640132
-    .claude/skills/implement-issue/multi-repo.md: sha256:397328dc181b7ee85fba63f04df4f7e200a671f7b60325c540778e4a169edda5
+    .claude/skills/implement-issue/headless.md: sha256:791a285fe17d8ae60f589788dde2adcd3f6f83a49283cd931763765d1778fd6b
+    .claude/skills/implement-issue/multi-repo.md: sha256:c1fd1942e698ae0b3136f25cac8d1bf925aa9e4f678489c3c42fa7020256d8bc
     .claude/skills/implement-issue/resuming.md: sha256:b0991616e09d4cbcc4a1361d489f8fcda2e73158b3e5a71d16c56286d82b2534
   source: local
   local_path: ./src/skills/sdlc/delivery/implement-issue
-  content_hash: sha256:5642347a910af58d8155775d56c593dd1f83763411c9f7e2c6f68589b0661bbf
+  content_hash: sha256:bd3b655c6979745ddad2fc41d4fc7832f1f77c21364ca0bde388e06a745eaae4
   is_dev: true
   declared_license: MIT
 - repo_url: _local/intake
@@ -406,21 +406,25 @@ dependencies:
   - .agents/skills/open-pr
   - .agents/skills/open-pr/LICENSE-ponytail
   - .agents/skills/open-pr/SKILL.md
+  - .agents/skills/open-pr/cut-pass.md
   - .agents/skills/open-pr/scripts/guard.mjs
   - .claude/skills/open-pr
   - .claude/skills/open-pr/LICENSE-ponytail
   - .claude/skills/open-pr/SKILL.md
+  - .claude/skills/open-pr/cut-pass.md
   - .claude/skills/open-pr/scripts/guard.mjs
   deployed_file_hashes:
     .agents/skills/open-pr/LICENSE-ponytail: sha256:744621e666cb8527946180a486ae3f19a519394e68f6bd0555f55f2d6619423c
-    .agents/skills/open-pr/SKILL.md: sha256:ca9c4070c073c35fa17e63359945227e1c15458bcd352c7a447ec423c555ecfb
+    .agents/skills/open-pr/SKILL.md: sha256:cc72717790616102157ae0591a63abac37c19961f48b0de1dede72ae04ccf300
+    .agents/skills/open-pr/cut-pass.md: sha256:5eca0fa7c0328bcf34eee8152b03538bc7e891b5839aea48d492cd68a680b87e
     .agents/skills/open-pr/scripts/guard.mjs: sha256:53f37a6f8b446a12bd122fc76b198bd4f5f38235b5fa212b2c8ec86686a51387
     .claude/skills/open-pr/LICENSE-ponytail: sha256:744621e666cb8527946180a486ae3f19a519394e68f6bd0555f55f2d6619423c
-    .claude/skills/open-pr/SKILL.md: sha256:ca9c4070c073c35fa17e63359945227e1c15458bcd352c7a447ec423c555ecfb
+    .claude/skills/open-pr/SKILL.md: sha256:cc72717790616102157ae0591a63abac37c19961f48b0de1dede72ae04ccf300
+    .claude/skills/open-pr/cut-pass.md: sha256:5eca0fa7c0328bcf34eee8152b03538bc7e891b5839aea48d492cd68a680b87e
     .claude/skills/open-pr/scripts/guard.mjs: sha256:53f37a6f8b446a12bd122fc76b198bd4f5f38235b5fa212b2c8ec86686a51387
   source: local
   local_path: ./src/skills/sdlc/delivery/open-pr
-  content_hash: sha256:e3263ad3894519f995c71d2150cafad77fd73c635f2c7b1650810aa556fd8545
+  content_hash: sha256:d5f064511321d5b07565ce32589a1344bc453dd7eaf8f0636dec099c1848c694
   is_dev: true
 - repo_url: _local/outcome-framing
   name: outcome-framing
@@ -2144,7 +2148,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/implement-issue
   active_owner: ./src/skills/sdlc/delivery/implement-issue
-  content_hash: sha256:8849902ace56a15b9921887ba45c62dc52e51a6d41245e00fe0a6d8fc44db9c7
+  content_hash: sha256:a671b0e5c36a22d42b06f772d1df34913d21dd288f3233a2f6ae0775c2e9ac1b
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/implement-issue/apm.yml
@@ -2162,7 +2166,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/implement-issue
   active_owner: ./src/skills/sdlc/delivery/implement-issue
-  content_hash: sha256:b6fff3a46397b7ef8aee7fe0a31d2ebb70bdce9e9a91bc1000398b9e7f640132
+  content_hash: sha256:791a285fe17d8ae60f589788dde2adcd3f6f83a49283cd931763765d1778fd6b
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/implement-issue/multi-repo.md
@@ -2171,7 +2175,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/implement-issue
   active_owner: ./src/skills/sdlc/delivery/implement-issue
-  content_hash: sha256:397328dc181b7ee85fba63f04df4f7e200a671f7b60325c540778e4a169edda5
+  content_hash: sha256:c1fd1942e698ae0b3136f25cac8d1bf925aa9e4f678489c3c42fa7020256d8bc
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/implement-issue/resuming.md
@@ -2333,7 +2337,16 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/open-pr
   active_owner: ./src/skills/sdlc/delivery/open-pr
-  content_hash: sha256:ca9c4070c073c35fa17e63359945227e1c15458bcd352c7a447ec423c555ecfb
+  content_hash: sha256:cc72717790616102157ae0591a63abac37c19961f48b0de1dede72ae04ccf300
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/open-pr/cut-pass.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/delivery/open-pr
+  active_owner: ./src/skills/sdlc/delivery/open-pr
+  content_hash: sha256:5eca0fa7c0328bcf34eee8152b03538bc7e891b5839aea48d492cd68a680b87e
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/open-pr/scripts/guard.mjs
@@ -4142,7 +4155,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/implement-issue
   active_owner: ./src/skills/sdlc/delivery/implement-issue
-  content_hash: sha256:8849902ace56a15b9921887ba45c62dc52e51a6d41245e00fe0a6d8fc44db9c7
+  content_hash: sha256:a671b0e5c36a22d42b06f772d1df34913d21dd288f3233a2f6ae0775c2e9ac1b
 - kind: project-relative
   target: claude
   value: .claude/skills/implement-issue/apm.yml
@@ -4160,7 +4173,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/implement-issue
   active_owner: ./src/skills/sdlc/delivery/implement-issue
-  content_hash: sha256:b6fff3a46397b7ef8aee7fe0a31d2ebb70bdce9e9a91bc1000398b9e7f640132
+  content_hash: sha256:791a285fe17d8ae60f589788dde2adcd3f6f83a49283cd931763765d1778fd6b
 - kind: project-relative
   target: claude
   value: .claude/skills/implement-issue/multi-repo.md
@@ -4169,7 +4182,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/implement-issue
   active_owner: ./src/skills/sdlc/delivery/implement-issue
-  content_hash: sha256:397328dc181b7ee85fba63f04df4f7e200a671f7b60325c540778e4a169edda5
+  content_hash: sha256:c1fd1942e698ae0b3136f25cac8d1bf925aa9e4f678489c3c42fa7020256d8bc
 - kind: project-relative
   target: claude
   value: .claude/skills/implement-issue/resuming.md
@@ -4331,7 +4344,16 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/open-pr
   active_owner: ./src/skills/sdlc/delivery/open-pr
-  content_hash: sha256:ca9c4070c073c35fa17e63359945227e1c15458bcd352c7a447ec423c555ecfb
+  content_hash: sha256:cc72717790616102157ae0591a63abac37c19961f48b0de1dede72ae04ccf300
+- kind: project-relative
+  target: claude
+  value: .claude/skills/open-pr/cut-pass.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/delivery/open-pr
+  active_owner: ./src/skills/sdlc/delivery/open-pr
+  content_hash: sha256:5eca0fa7c0328bcf34eee8152b03538bc7e891b5839aea48d492cd68a680b87e
 - kind: project-relative
   target: claude
   value: .claude/skills/open-pr/scripts/guard.mjs

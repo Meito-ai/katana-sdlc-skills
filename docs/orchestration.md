@@ -30,13 +30,14 @@ supplies Katana and its dependencies, skip local APM installation in the target 
     the spec since, stops and names it without changing code.
   - Uses `tdd` and `diagnosing-bugs`, includes ADRs for approved significant decisions, runs
     applicable checks, commits tested work locally before `code-review` / `security-review`, and
-    commits any review fixes before rechecking.
+    commits any review fixes and the cuts of its [cut pass](../src/skills/sdlc/delivery/open-pr/cut-pass.md)
+    before rechecking.
   - Does **not** prompt or wait for interactive human replies, does **not** push branches or open
     PRs, and does **not** write to the issue tracker unless explicitly instructed.
-  - Returns a concise prose summary: commits, files changed, checks run, review findings, and any
-    open blockers or design questions.
+  - Returns a concise prose summary: commits, files changed, checks run, review findings, the cut pass
+    result, and any open blockers or design questions. Pass that result on to `open-pr`.
 - **`open-pr` (description-only mode)** writes a complete PR description (summary, checks,
-  decisions/ADRs, and linked items) to a requested file path without pushing, calling `gh` or
+  cut pass result, decisions/ADRs, and linked items) to a requested file path without pushing, calling `gh` or
   `glab`, touching the code host, or modifying the tracker. When `visual-pr` is installed, it adds
   its visual block in file mode (`cli.mjs write --output <file>`) so the orchestrator can submit
   the body via its own PR integration.
@@ -50,8 +51,8 @@ For work spanning several repositories in a factory repo:
 - Let each worker resolve its own checkouts with `resolve-workspace` (or pass workspace bindings in
   the [bindings format](../src/skills/sdlc/workspace/resolve-workspace/bindings.md)).
 - Run independent target repositories in parallel bounded workers, each returning tested commits on
-  its branch.
-- Run integrated review and verification across the combined change, ensure each ADR lives in the
+  its branch. Tell each one that it builds part of a larger delivery, so it leaves out the cut pass.
+- Run integrated review, verification and the cut pass across the combined change, ensure each ADR lives in the
   repo that owns the decision, and publish linked PRs through `issue-tracker`'s **PR link**
   operation (non-closing links for shared work across multiple PRs, closing links only for the PR
   completing an item).

@@ -90,7 +90,7 @@
   },
   "implementation": {
     "title": "From issue or request to reviewed PR",
-    "summary": "Check scope and patterns, run tech-design only for significant open choices, implement with tests and ADRs, run code-review and targeted security-review, then publish and monitor the PR with open-pr until ready for human review and merge.",
+    "summary": "Check scope and patterns, run tech-design only for significant open choices, implement with tests and ADRs, run code-review and targeted security-review, cut what the change does not need, then publish and monitor the PR with open-pr until ready for human review and merge.",
     "height": 804,
     "panels": [
       {
@@ -128,7 +128,7 @@
         "04   Review committed diff and fix blockers",
         ["external", "code-review", "Base and spec diff"],
         ["skill", "security-review", "Sensitive changes"],
-        ["check", "Fix and recheck", "Commit or stop"]
+        ["check", "Fix, cut, recheck", "Commit or stop"]
       ],
       [
         "05   Publish, monitor and hand to human",
@@ -327,7 +327,7 @@
           [18, 190, 320, "utility", "bare-clone-workflow", "Optional worktree layout"],
           [388, 190, 380, "external", "code-review", "Review diff vs base & spec"],
           [818, 190, 420, "skill", "security-review", "Authn/authz, secrets, boundaries"],
-          [1288, 190, 400, "check", "Fix blockers & recheck", "Stop if stuck without new approach"],
+          [1288, 190, 400, "check", "Fix blockers, cut & recheck", "Stop if stuck without new approach"],
           [1738, 190, 618, "outcome", "Headless worker: tested commits", "Return prose summary; orchestrator opens PR"],
           [18, 330, 420, "skill", "open-pr", "Push, open/reuse PR, watch CI & feedback"],
           [488, 330, 380, "skill", "visual-pr", "GitHub visual summary (keeps human edits)"],

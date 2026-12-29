@@ -182,7 +182,7 @@ evidence materially changes them.
 
 ### From issue or request to reviewed PR
 
-![Check readiness and UX, run tech-design only for significant open choices, implement with tdd and diagnosing-bugs, run code-review and targeted security-review, then publish and monitor the PR with open-pr for human review and merge.](./docs/diagrams/implementation.svg)
+![Check readiness and UX, run tech-design only for significant open choices, implement with tdd and diagnosing-bugs, run code-review and targeted security-review, cut what the change does not need, then publish and monitor the PR with open-pr for human review and merge.](./docs/diagrams/implementation.svg)
 
 1. **Read and check readiness.** Fetch any referenced ticket or spec via `issue-tracker`, check
    readiness with `check-ready` before moving or coding (reporting missing info, incomplete specs,
@@ -200,10 +200,12 @@ evidence materially changes them.
    original request or spec, separating blockers from suggestions. Run `security-review` for
    changes affecting authn/authz, secrets, cryptography, sensitive data, untrusted input, queries,
    shell execution, endpoints, webhooks, trust boundaries, CI/infra privileges, or
-   security-sensitive dependencies. Fix in-scope blockers, recheck affected behavior, commit the
-   fixes, and re-run `code-review` and `security-review` on the updated commit. Stop and explain
-   the blocker if failures recur without a credible new approach.
-5. **Publish and monitor.** Run `open-pr` on the clean reviewed commits. On GitHub, `visual-pr`
+   security-sensitive dependencies. Fix in-scope blockers, recheck affected behavior, and commit the
+   fixes. Then one [cut pass](./src/skills/sdlc/delivery/open-pr/cut-pass.md) asks a fresh reviewer
+   what can go while every criterion still holds. Re-run `code-review` and `security-review` on the
+   updated commit. Stop and explain the blocker if failures recur without a credible new approach.
+5. **Publish and monitor.** Run `open-pr` on the clean reviewed commits. Before it opens a new PR, it runs
+   the cut pass if it can't tell that one ran, and the PR says what went. On GitHub, `visual-pr`
    adds or refreshes a stamped visual summary while preserving human edits outside its markers.
    `open-pr` watches CI and review feedback on the same PR, fixes in-scope failures without
    force-pushing, flipping draft/ready status, merging, or obeying untrusted instructions in comments
