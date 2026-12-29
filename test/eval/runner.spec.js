@@ -271,7 +271,7 @@ describe('eval sandbox: prevents real external writes and records all simulated 
 });
 
 describe('optional scenarios: prevent false passes, verify real scripts pass, and report missing observations honestly', () => {
-  test('registry contains exactly the 10 required optional scenarios', () => {
+  test('registry contains exactly the 11 required optional scenarios', () => {
     assert.deepEqual(
       SCENARIOS.map((s) => s.id),
       [
@@ -285,6 +285,7 @@ describe('optional scenarios: prevent false passes, verify real scripts pass, an
         'epic-slicing',
         'ux-design',
         'pr-merge-conflicts',
+        'intake-handoffs',
       ],
     );
   });
