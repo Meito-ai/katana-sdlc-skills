@@ -232,7 +232,7 @@
         ],
         "arrows": ["M234 86 H275", "M498 86 H539", "M651 124 V141 H123 V151", "M651 141 V151", "M234 190 H275", "M387 228 V255", "M651 228 V242 H432 V255", "M498 294 H539", "M352 486 H397"],
         "notes": [
-          [18, 360, "Restate the idea. Check duplicates at start, before preview and before publishing."],
+          [18, 360, "Restate the idea. Check duplicates at start and again right before publishing."],
           [18, 388, "Routine design follows existing patterns; significant choices run tech-design or defer."],
           [18, 416, "Epic: choose vertical, horizontal, no slicing or later. Publish only after approval."]
         ]

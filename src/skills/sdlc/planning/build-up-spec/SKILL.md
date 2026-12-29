@@ -44,14 +44,14 @@ A user-named level (`issue` or `epic`) is step 4's starting assumption.
 
 ## 2. Survey area
 
-When `intake` or `bug-intake` handed over findings, use them:
+Use what `intake` or `bug-intake` handed over:
 
 - **A finished search from this conversation**, with the request and target unchanged: run no tracker **Search**
   in this step, not even with better terms or to double-check. Step 8 searches again.
 - **Area notes**: run no `survey-area`.
 
-Then refresh only what [restate.md](restate.md#findings-handed-over) lists as out of date. Gather whatever was
-not handed over:
+When the request, the target or a source changes, now or later, refresh the findings that relied on it. Gather
+whatever is missing:
 
 - Locate the knowledge base (`Knowledge base:` -> `AGENTS.md`/`CLAUDE.md` -> `docs/` -> none).
 - In a factory repo, run `resolve-workspace` (queueing any open target role question for grilling round 1).
@@ -108,22 +108,20 @@ updates.
 
 ## 8. Preview and publish
 
-1. **Duplicate re-check**: run a fresh **Search** for every item to be written and handle any match per
-   [duplicates.md](duplicates.md).
-2. **Preview** per [preview.md](preview.md) and ask `Approve publication?` (_edit_ routes per
+1. **Preview** per [preview.md](preview.md) and ask `Approve publication?` (_edit_ routes per
    [edits.md](edits.md)). Defer all tracker writes (creating or updating items, creating missing
    labels, comments, and state moves) until explicit product approval.
-3. **Last duplicate check**: once approved, right before the first write, run another fresh **Search**. Handle
-   any match per [duplicates.md](duplicates.md) before writing anything else. If the search fails, treat the
-   tracker as unreachable.
-4. **Write** only after product approval (and design approval when settling significant design now):
+2. **Duplicate check**: once approved, right before the first write, run a fresh **Search** for every item to be
+   written and handle any match per [duplicates.md](duplicates.md). If the search fails, treat the tracker as
+   unreachable.
+3. **Write** only after product approval (and design approval when settling significant design now):
    create approved missing labels (**Labels**), **Create an item** or **Update an item**
    incrementally ([refining.md](refining.md); epic PRD per [epic.md](epic.md); amend parent PRD via
    **Epic PRD**; plus any separate item explicitly approved in grilling and listed in the preview),
    move per [moves.md](moves.md), and when `wsjf` ran, embed the WSJF block and write any approved
    cold-start anchor blocks via `wsjf` `upsert` + **Update an item**. If the tracker is unreachable, return
    pasteable text.
-5. **Hand off**: report the link or unsaved text. If UX is deferred or awaiting PD approval, name
+4. **Hand off**: report the link or unsaved text. If UX is deferred or awaiting PD approval, name
    the ticket and, when `ux-design` is installed, suggest `/ux-design <id>` without launching it
    automatically. If technical design is deferred, suggest `/tech-design <id>` (or settling during
    `/implement-issue <id>` for an issue); when both are deferred, name both (resolving either

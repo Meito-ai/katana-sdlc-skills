@@ -50,14 +50,14 @@ Restate the report as a bug per [restate.md](restate.md) (routes feature request
 
 ## 3. Survey area
 
-When `intake` or `build-up-spec` handed over findings, use them:
+Use what `intake` or `build-up-spec` handed over:
 
 - **A finished search from this conversation**, with the request and target unchanged: run no tracker **Search**
   in this step, not even with better terms or to double-check. Step 7 searches again.
 - **Area notes**: run no `survey-area`.
 
-Then refresh only what [restate.md](restate.md#findings-handed-over) lists as out of date. Gather whatever was
-not handed over:
+When the request, the target or a source changes, now or later, refresh the findings that relied on it. Gather
+whatever is missing:
 
 - Locate the knowledge base (`Knowledge base:` -> `AGENTS.md`/`CLAUDE.md` -> `docs/` -> none).
 - In a factory repo, run `resolve-workspace` (confirming any open target role in the inquiry).
@@ -104,9 +104,9 @@ go-ahead, record it per the [Go-ahead rule](#go-ahead-rule) and go to step 5.
 
 1. **Target**: read `Backlog:`. If absent, ask via **List targets** when interactive (and record the
    default), or stop and report no `Backlog:` line when unattended.
-2. **Duplicate check**: once the issue is ready to write, not while it is being drafted or shown, run a fresh
-   **Search** as in step 3, whatever was reused. Handle a match the user has not settled per [matches.md](matches.md) before writing anything else.
-   If the search fails, treat the tracker as unreachable.
+2. **Duplicate check**: right before the first write, not while drafting, run a fresh **Search** as in step 3 and
+   handle a match the user has not settled per [matches.md](matches.md). If the search fails, treat the tracker
+   as unreachable.
 3. **Labels & WSJF**: apply the planned labels incrementally per `draft-spec`'s label plan
    (`ready-for-agent` after step 5 only when eligible with no placeholders or waiting gates such as
    `needs-ui-design`, `needs-spec`, or `needs-tech-design`, removing `needs-info`; `needs-info` after

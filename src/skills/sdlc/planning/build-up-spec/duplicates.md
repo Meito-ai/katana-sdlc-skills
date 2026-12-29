@@ -1,6 +1,6 @@
 # Duplicate matches
 
-Applies to step 2's initial **Search**, handed over or run here, and to step 8's fresh ones (the chosen
+Applies to step 2's initial **Search**, handed over or run here, and to step 8's fresh one (the chosen
 target, else `Backlog:`, else all targets; read **every page** via the adapter's pagination). Skip the item
 itself when refining in place, and a match the user already settled unless it has changed.
 
@@ -14,8 +14,6 @@ itself when refining in place, and a match the user already settled unless it ha
 - **Overlap (not duplicate)**:
   - *Step 2*: queue as a round-1 grilling question recommending one of **Refine it instead**
     ([refining.md](refining.md)), **Link as related** (written in step 8), or **Carry on**.
-  - *Step 8*: ask at once in [interview.md](interview.md) format with the same three options:
-    **Refine it instead** ([refining.md](refining.md)), **Link as related** (included in the
-    preview and written once `Approve publication?` is answered yes), or **Carry on**. After approval,
+  - *Step 8*: ask at once in [interview.md](interview.md) format with the same three options.
     **Carry on** keeps the approval; the other two return to the preview.
 - **Candidate parent epic** (step 2): queue as a round-1 grilling question (file under it, or none).

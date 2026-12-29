@@ -25,17 +25,12 @@ Ask nothing during triage itself: when goal or kind is ambiguous, choose the bes
 
 ## 1. Answer a local question
 
-When the input is a clear, read-only question the repository can answer ("Where is the CSV parser?", "What
-does the export do with an empty order?"), follow [answer.md](answer.md) now and stop, with no tracker call,
-configuration question, duplicate search, readiness check or write. In a factory repo, `resolve-workspace`
-finds the checkout that holds the code.
+When the input is a clear, read-only question the repository can answer ("Where is the CSV parser?"), follow
+[answer.md](answer.md) now and stop, with no tracker call, configuration question, readiness check or write. In
+a factory repo, `resolve-workspace` finds the checkout.
 
-Continue with step 2 instead when the input:
-
-- is a tracker item, or asks something only the tracker knows (status, owner, priority, whether an item
-  exists);
-- reports broken behaviour, even as a question ("Why does the export drop orders?");
-- asks for a change, a diagnosis or an estimate, or could mean one of these.
+Go on to step 2 for a tracker item or a question about one, for broken behaviour even when asked as a question
+("Why does the export drop orders?"), and for anything that could mean a change, diagnosis or estimate.
 
 ## 2. Gather context
 
@@ -52,9 +47,9 @@ points, else `docs/`). In a factory repo, run `resolve-workspace` to map affecte
 checkouts (taking its recommended role provisionally if a target is open).
 
 Run `survey-area` to inspect relevant code, tests, glossary terms, and prior decisions. **Search**
-the tracker (in `Backlog:` or across targets) for open or closed items tracking the same work or
-overlapping it, and, unless the input reports broken behaviour, open epics it could belong to. Leave out the
-item itself. If the tracker is unreachable, note that search could not run and continue.
+the tracker (in `Backlog:` or across targets) with at most three sets of terms for open or closed
+items tracking or overlapping the same work and, unless it is a bug, open epics it could belong to, excluding
+the item itself. If the tracker is unreachable, note that search could not run and continue.
 
 Run `check-ready` on the item (with PRD, blockers, and area notes) to see whether it is already
 buildable, blocked, or needs specification/slicing.
@@ -83,10 +78,9 @@ Apply the first rule that matches, citing evidence from the request, code, candi
 
 ## 4. Hand off
 
-Carry the request, sources, area notes, workspace bindings, any provisional assumptions, and the duplicate
-search (target, terms, every match, and whether it finished) into the handoff, with the commit and any item
-version they were read at. Where only the user can start the next skill, state these findings and give its
-command, to run in this conversation:
+Carry the request, sources and versions read, area notes, workspace bindings, any provisional assumptions, and
+the duplicate search (target, terms, matches, whether it finished) into the handoff. Where only the user can
+start the next skill, show these and give its command, to run in this conversation:
 
 - **`answer`**: follow [answer.md](answer.md). If investigation reveals a real change is needed, add
   the findings to the request and re-route once as a change (never loop twice). Otherwise return the

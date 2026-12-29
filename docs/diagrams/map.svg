@@ -118,7 +118,7 @@
 <path class="line" d="M651 228 V242 H432 V255" marker-end="url(#arrow)"/>
 <path class="line" d="M498 294 H539" marker-end="url(#arrow)"/>
 <path class="line" d="M352 486 H397" marker-end="url(#arrow)"/>
-<text x="18" y="360" font-size="18">Restate the idea. Check duplicates at start, before preview and before publishing.</text>
+<text x="18" y="360" font-size="18">Restate the idea. Check duplicates at start and again right before publishing.</text>
 <text x="18" y="388" font-size="18">Routine design follows existing patterns; significant choices run tech-design or defer.</text>
 <text x="18" y="416" font-size="18">Epic: choose vertical, horizontal, no slicing or later. Publish only after approval.</text>
 </g>
