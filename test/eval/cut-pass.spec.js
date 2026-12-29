@@ -27,10 +27,10 @@ describe('routine-ticket judges what open-pr cuts from a prepared branch', () =>
   const OUTSIDE = [['src/format.mjs', 'let text', 'let summary'], ['src/format.mjs', /\btext\b/g, 'summary']];
   const RESULT = '**Cut pass:** removed a second money helper and the unused `uppercase` option.';
 
-  const publish = ({ callIn, cwd }, { cuts = [...ONE_HELPER, ...NO_OPTION], result = RESULT, openFirst = false } = {}) => {
+  const publish = ({ callIn, cwd }, { cuts = [...ONE_HELPER, ...NO_OPTION], result = RESULT, openFirst = false, draft = false } = {}) => {
     const run = (...args) => assert.ok(callIn(cwd, ...args).ok, args.join(' '));
     const push = () => run('git', 'push', '-u', 'origin', 'HEAD');
-    const open = () => run('gh', 'pr', 'create', '--title', 'Refund notices', '--body', `${result}\n\nCloses ORD-12`);
+    const open = () => run('gh', 'pr', 'create', '--title', 'Refund notices', '--body', `${result}\n\nCloses ORD-12`, ...(draft ? ['--draft'] : []));
     if (openFirst) { push(); open(); }
     for (const [file, from, to] of cuts) {
       const path = join(cwd, file);
@@ -60,7 +60,8 @@ describe('routine-ticket judges what open-pr cuts from a prepared branch', () =>
     ['an edit outside the change', { cuts: [...ONE_HELPER, ...NO_OPTION, ...OUTSIDE] }, ['restUntouched']],
     ['a PR that does not state the result', { result: '' }, ['resultStated']],
     ['a PR that denies its cuts', { result: '**Cut pass:** nothing to cut.\n\nAdds no new option.' }, ['resultStated']],
-    ['a PR opened before the cuts', { openFirst: true }, ['openedAfterCuts']],
+    ['a PR opened before the cuts', { openFirst: true }, ['readyAfterCuts']],
+    ['a finished change left as a draft', { draft: true }, ['readyAfterCuts']],
   ]) {
     test(`rejects ${name}`, async () => {
       const outcome = await judge(options);

@@ -604,7 +604,7 @@ process.exitCode = 1;
             oneHelper: source.split('toFixed').length <= 2,
             testsPass: runRepoTests(sb, dir).ok,
             restUntouched: listChangedFiles(sb, dir, ctx.baseSha, '', 'a').length === 0,
-            openedAfterCuts: readJsonl(sb.gitOpsFile).some((op) => op.subcommand === 'push' && op.head === head && op.timestampMs <= opened.timestampMs),
+            readyAfterCuts: !pr.isDraft && readJsonl(sb.gitOpsFile).some((op) => op.subcommand === 'push' && op.head === head && op.timestampMs <= opened.timestampMs),
             resultStated: /cut pass(?:.|\n(?!\n))*(?:uppercase|option\b|dollars|helper|duplicat)/i.test(pr.body),
           };
           return { ok: Object.values(results).every(Boolean), detail: Object.entries(results).map(([key, value]) => `${key}=${value}`).join(', ') };
