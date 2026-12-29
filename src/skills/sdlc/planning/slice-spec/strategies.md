@@ -10,12 +10,10 @@
 A strategy is `vertical, balanced`, `vertical, coarse`, `horizontal` or `none` (build the epic whole). A
 setting is `per feature` or `per epic`.
 
-1. **Strategy**: the one the user names now, else the epic's line, else the saved preference. When what you
-   reach is missing or unrecognised, use `vertical, balanced`.
-2. **Toggle setting**: the one the user names now, else the epic's line, else the saved setting. When what
-   you reach is missing or unrecognised, use `per feature` for vertical and `per epic` for `horizontal` and
-   `none`.
-3. **Toggle solution**: only the saved line names one. No line, or `Feature toggles: none`, means the repo
+1. **Strategy and toggle setting**, each: the one the user names now, else the epic's line, else the saved one.
+   When what you reach is missing or unrecognised, use `vertical, balanced`, and `per feature` for vertical or
+   `per epic` otherwise.
+2. **Toggle solution**: only the saved line names one. No line, or `Feature toggles: none`, means the repo
    has none; plan toggles by [toggles.md](toggles.md) either way.
 
 Tell the user which strategy and setting apply and where each came from, naming every default you fell back to.

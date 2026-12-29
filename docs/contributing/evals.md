@@ -9,12 +9,12 @@ Katana separates deterministic offline verification from optional live-model che
 - **`npm test`** (`test/**/*.spec.js`) is 100% deterministic, fast, and offline with zero LLM calls.
   CI runs it on every PR and push to `main`. It also verifies `eval/`'s sandbox isolation, git/host/tracker
   shims, and scenario verifiers (`test/eval/`).
-- **`npm run eval`** (`eval/cli.js`) is a small, standalone runner that runs **eight optional
+- **`npm run eval`** (`eval/cli.js`) is a small, standalone runner that runs the **optional
   end-to-end scenarios on demand**. It is **not** mandatory before PRs, does **not** run in CI or
   nightly jobs, and maintains no evidence caches, spending ledgers, coverage quotas, or model
   matrices.
 
-## Eight optional scenarios
+## Optional scenarios
 
 | Scenario | What it tests |
 | --- | --- |
@@ -25,7 +25,7 @@ Katana separates deterministic offline verification from optional live-model che
 | `existing-pr-failing-ci` | Repairing in-scope CI failures and late human or bot review feedback after green CI on an existing PR, replying in-thread and resolving settled threads (reusing replies on retry), leaving human-decision threads open, honouring opt-out/pending/moved-head guards, refreshing the description, ignoring unrelated instructions, and preserving human edits, draft/ready status, and merge control. |
 | `tracker-recovery` | Resuming a partial publication after a lost response so exactly the missing issues are created, creating none on a rerun, pausing on an ambiguous match, holding on a pending approval, returning full text when the connection drops, cleaning up a verification run without touching other people's issues, and noting a duplicate once in an unattended run without closing it or touching the original. |
 | `merge-verification` | Holding the post-merge move while a required PR is open or merged into the wrong base, ignoring an unconfirmed removal, holding when the set grows mid-check, moving exactly once despite a concurrent edit, writing nothing on a recheck, and leaving an issue QA sent back. |
-| `epic-slicing` | Recommending a slicing strategy before publication and recording the user's choice over the saved one, making one large outcome one issue, proposing the fewest slices worth releasing (`balanced`), one per capability (`coarse`) or one per service (`horizontal`) with every requirement covered and nothing written before approval, planning toggles only where a solution is recorded or the spec names one, creating no single child ticket, naming a fallback default, then changing the strategy: replacing only unstarted tickets, new ones first, keeping one started meanwhile, finishing a stopped change without duplicates, and changing to no slicing. Also reporting a missing strategy and routing it to slicing. |
+| `epic-slicing` | Recommending a strategy and recording the user's choice over the saved one; making one large outcome one issue; proposing `balanced`, `coarse` and `horizontal` breakdowns that cover every requirement and write nothing before approval; planning only the toggles a solution or the spec calls for; naming a fallback default. Then changing the strategy: listing only unstarted tickets, keeping one started meanwhile, finishing a stopped change without duplicates, and changing to no slicing. Also routing an epic without a strategy to slicing. |
 
 ## Isolation and simulated services
 
@@ -49,10 +49,10 @@ Every scenario runs inside a fresh temporary directory (`eval/sandbox.js`) with:
 ## Common commands
 
 ```bash
-# List the eight scenarios (zero model calls)
+# List the scenarios (zero model calls)
 npm run eval -- --list
 
-# Run all eight scenarios with Claude Code or Codex CLI
+# Run all scenarios with Claude Code or Codex CLI
 npm run eval -- --runner claude
 npm run eval -- --runner codex --model <model-id>
 
@@ -69,7 +69,7 @@ npm run eval -- routine-ticket --runner command --cmd 'my-agent --prompt "$EVAL_
 
 ## Comparing existing eval runs on demand
 
-Live evals remain strictly optional and stay at the eight scenarios above — do not add recurring benchmarks, ledgers, budgets or quotas.
+Live evals remain strictly optional and stay at the scenarios above — do not add recurring benchmarks, ledgers, budgets or quotas.
 
 When comparing existing runs (for example, two saved `--report` JSON files from before and after a change):
 

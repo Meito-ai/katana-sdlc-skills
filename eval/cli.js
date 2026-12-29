@@ -11,11 +11,11 @@ const REPO_ROOT = fileURLToPath(new URL('../', import.meta.url));
 
 const USAGE = `Usage: npm run eval -- [scenario-name ...] [options]
 
-Runs all eight optional Katana eval scenarios on demand, or specific scenarios by name,
+Runs all optional Katana eval scenarios on demand, or specific scenarios by name,
 against fresh isolated fixtures with installed skills and simulated external services.
 
 Options:
-  --list                     List the eight scenarios without invoking any model
+  --list                     List the scenarios without invoking any model
   --scenario <name[,name]>   Run specific scenario(s) by name (same as positional names)
   --runner <claude|codex|command>
                              Agent CLI backend (default: $EVAL_RUNNER or "claude")

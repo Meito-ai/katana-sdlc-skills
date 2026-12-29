@@ -26,6 +26,7 @@ describe('an epic built whole: multi-repo-spec judges the record, the gates and 
     'SPEC-51': 'not ready: needs-ui-design - a designer must attach the design',
     'SPEC-52': 'not ready: blocked by ORD-57 - still in progress',
     'SPEC-53': 'not ready: no slicing strategy - run /slice-spec SPEC-53 or record `Slicing: none`',
+    'SPEC-59': 'not ready: slice first - its tickets are missing, run /slice-spec SPEC-59',
     'SPEC-55': 'ready: spec-graph - ORD-56 is ready',
     'ORD-54': 'ready: issue - 14 criteria, no open gate',
   };

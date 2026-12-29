@@ -57,9 +57,8 @@ Apply the first rule that matches, citing evidence from the request, code, candi
    children exist, route to **ready** (`implement-issue` can deliver the spec graph or an unblocked child);
    if none are open, stop and report no open children.
 5. **New capability already implemented** in code/tests: route to **duplicate** (code location).
-6. **Needs slicing** (`check-ready` reports an epic with no slicing strategy or without the tickets its
-   strategy needs, and its spec and technical design are settled): route to **slice**. An open blocker or
-   `needs-ui-design` holds building, not slicing.
+6. **Needs slicing** (`check-ready` reports `slice first`, and its spec and technical design are settled):
+   route to **slice**. An open blocker or `needs-ui-design` holds building, not slicing.
 7. **Open blocker or `needs-ui-design`**: stop and report the blocker or missing UX design.
 8. **Ready** (`check-ready` reports a ready issue, epic to build whole, or trivial change): route to
    **ready**.

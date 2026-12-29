@@ -228,8 +228,8 @@ A full `/setup-katana-skills` run previews every change before writing:
   tests, runbooks, or custom hooks.
 - **Local tracker settings.** For public repos or unknown visibility, setup suggests placing tracker
   settings in a gitignored `CLAUDE.local.md` (or bare-clone container `CLAUDE.md`).
-- **Slicing preferences.** With `slice-spec` selected, setup asks for a default strategy and your toggle
-  solution, and writes `### Slicing` inside the managed block.
+- **Slicing preferences.** With `slice-spec` selected, setup writes the two
+  [slicing lines](#slicing-and-feature-toggles) inside the managed block.
 - **Language preference.** Defaults to English (no subsection written). Selecting another language
   writes `### Language` inside the managed block; `/setup-katana-skills language` keeps, changes, or
   removes it without touching skills or other settings.

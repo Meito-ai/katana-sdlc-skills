@@ -28,17 +28,14 @@ Size decides nothing here: `implement-issue` divides the work. The `Slicing:` li
 that epic is delivered. A repo's saved default is not a choice for it.
 
 - An epic carrying `needs-tech-design` needs `/tech-design` before it is sliced or built whole.
-- An epic without children is judged by that line:
-  - `none`: it is built whole, so it is **ready: epic-as-issue** once checks 3 and 4 pass.
-  - A vertical or horizontal strategy: **not ready: slice first**. Its tickets are missing, so name
-    `/slice-spec <id>`.
-  - No line, or an unrecognised one: **not ready: no slicing strategy**. Name `/slice-spec <id>`, which settles
-    the strategy and drafts the tickets, or recording `Slicing: none` to have it built whole.
-- An epic recorded as `Slicing: none` whose tickets are all started (in progress or later, or a branch or PR
-  carries the ticket's id; where the tracker has no such state, an assignee counts too), finished or closed
-  without being built is built whole for the rest: **ready: epic-as-issue** once checks 3 and 4 pass, naming the
-  requirements that no started or finished ticket covers. If they cover everything, nothing is left to build on
-  the epic itself.
+- An epic recorded as `Slicing: none` with no unstarted ticket open under it is built whole: **ready:
+  epic-as-issue** once checks 3 and 4 pass. If it has tickets, name the requirements left to build, which no
+  started or finished ticket covers (by its `Covers:` line, else its criteria), or say that none is left. A
+  ticket is started when it is in progress or later, or a branch or PR carries its id; where the tracker has no
+  such state, an assignee counts too.
+- Any other epic without children is **not ready: slice first**. Say whether its strategy or only its tickets
+  are missing, and name `/slice-spec <id>`, which settles both, or recording `Slicing: none` to have it built
+  whole.
 - Any other epic with children is delivered through them and is checked per child ticket: independent open
   children that pass checks 3 and 4 are ready for `implement-issue` (which reports blocked or not-ready
   children without moving or coding them and continues independent ready tickets); when every child is

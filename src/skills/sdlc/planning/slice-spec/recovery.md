@@ -1,8 +1,7 @@
 # Dependency errors, partial stops and rerun recovery
 
 Branch-only rules reached at step 5 of `slice-spec` when ordering fails, publication stops partway,
-a rerun finds partially created children, or an existing `## Execution plan` has drifted. A change of strategy
-that stopped partway starts from [changing.md](changing.md#5-finish-a-change-that-stopped).
+a rerun finds partially created children, or an existing `## Execution plan` has drifted.
 
 ## 1. Dependency cycle or unresolvable blocker
 

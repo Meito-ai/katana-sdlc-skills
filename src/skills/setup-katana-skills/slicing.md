@@ -11,9 +11,6 @@ are defaults; an epic's own `Slicing:` line overrides them.
   comma, `per feature` (one toggle per user-facing feature, across its slices) or `per epic`:
   `Feature toggles: Unleash, see docs/toggles.md, per feature`. A repo without a solution holds `none`.
 
-For a missing or unrecognised part, the skills say so and use `vertical, balanced`, no toggle solution, and
-`per feature` for vertical or `per epic` otherwise. A named solution counts even when its setting is wrong.
-
 ## Questions
 
 Recommend the saved value while it is valid and fits the repo. Otherwise say what is missing, unrecognised or

@@ -2,7 +2,7 @@
 
 Clarify the product questions even when no technical design is needed. Follow
 [deferred.md](deferred.md) before any design timing or technical question; `tech-design` owns
-significant technical design questions. Settle **Level** after every other branch, then **Slicing** for an epic.
+significant technical design questions. Settle **Level** last.
 
 - **Beneficiary & measure**: who gains; which KPI, DORA metric, fitness function, or obligation
   moves, and baseline.
@@ -20,4 +20,3 @@ significant technical design questions. Settle **Level** after every other branc
   it.
 - **Level**: one independently valuable outcome is an **issue**, whatever its size; more than one is an
   **epic**. `implement-issue` divides large work itself.
-- **Slicing** (epics only, the last round): how the epic is delivered, per [epic.md](epic.md).

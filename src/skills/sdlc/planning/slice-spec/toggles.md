@@ -28,8 +28,3 @@ Show it for approval, then write it under the PRD's `## Further notes` (**Epic P
 
 Take the removal condition from the spec or the solution's conventions. Where neither gives one, propose one and
 mark it as yours, for example "two weeks after every customer has it". Create no ticket for the removal.
-
-## Tickets behind a toggle
-
-Each ticket names its toggle under `## Key interfaces` and points to the rollout plan. The first ticket that
-needs the toggle builds it.

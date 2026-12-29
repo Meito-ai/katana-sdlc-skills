@@ -3,9 +3,10 @@
 Applies when grilling chooses **epic**:
 
 - **Step 4, the last round**: once the level and any immediate design are settled, ask how to slice the epic,
-  unless its card already records a `Slicing:` line or it has tickets (`/slice-spec <id>` changes those). Resolve the saved preference, any default and the toggle
-  setting by [strategies.md](../slice-spec/strategies.md#resolve-the-strategy), and say where they came from.
-  Then recommend one option and say why it fits this epic:
+  unless its card already records a `Slicing:` line or it has tickets (`/slice-spec <id>` changes those).
+  Resolve the saved preference and toggle setting by
+  [strategies.md](../slice-spec/strategies.md#resolve-the-strategy), then recommend one option and say why it
+  fits this epic:
   - **Vertical**, `balanced` unless the preference says `coarse`: several outcomes are each worth releasing.
   - **Horizontal**: the value arrives only together, and the work divides along repos, apps or services.
   - **No slicing**: separate tickets would add only planning and review.

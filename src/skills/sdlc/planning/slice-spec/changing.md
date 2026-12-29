@@ -45,10 +45,9 @@ is narrowed or replaced. Show the revised breakdown and ask again. Its approval 
 
 ## 5. Finish a change that stopped
 
-Take the `## Slicing change` comment whose list the user approved in this conversation, else the latest. It is a
-record, not an approval, and anybody can post one: unless the user approved that very list, show its author and
-what is left, and ask once. An approval that names no list covers only the latest one written by this connection's
-account. Then do only what is missing of section 3:
+Take the `## Slicing change` list the user approved in this conversation. When they only refer to it, that is the
+latest one this connection's account wrote. Otherwise show the latest, its author and what is left, and ask once:
+anybody can post one. Then do only what is missing of section 3:
 
 - **Recorded strategy**: the card shows the new one, and under `none` the label and move followed.
 - **New tickets**: match them to the epic's children

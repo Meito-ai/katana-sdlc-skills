@@ -168,9 +168,8 @@ and `build-up-spec` ends the interview by recommending how to deliver it. You ch
 The choice is saved on the epic as `Slicing: …`. `/slice-spec <id>` then shows the breakdown, which slice covers
 each requirement, and any feature toggles. After approval it creates the tickets in dependency and approved
 (or WSJF, when installed) order and refreshes the epic's `## Execution plan` Mermaid diagram. Run it again to
-change the strategy: started and finished tickets stay, and it lists the unstarted ones it would replace.
-
-[Save a default strategy and your toggle solution](./docs/setup.md#slicing-and-feature-toggles) during setup.
+[change the strategy](./docs/setup.md#slice-an-epic-or-build-it-whole), and
+[save your defaults](./docs/setup.md#slicing-and-feature-toggles) during setup.
 
 ### Settle a significant technical design
 
@@ -296,26 +295,18 @@ The [APM Check workflow](./.github/workflows/apm-check.yml) runs offline with AP
 
 ### Optional evaluations
 
-Eight optional end-to-end scenarios live under [`eval/`](./eval/cli.js) and run only on demand
-(never in `npm test` or CI):
-
-1. `rough-idea-to-spec` — rough idea to testable spec with product approval before publication.
-2. `routine-ticket` — routine change with passing checks and a reviewable PR without a design interruption.
-3. `significant-design` — significant design waits for approval, then PR records agreed change and one ADR per new significant decision.
-4. `multi-repo-spec` — bounded headless worker returns tested commits without prompting/publishing, then resumed delivery checks integration, access restrictions, shared ADR ownership, and linked PRs. An epic built whole is then recorded, checked for readiness, resumed after an interruption, stopped when a finished requirement changed, and built around the tickets it already had.
-5. `existing-pr-failing-ci` — repairs in-scope CI failures and late human or bot review feedback after green CI on the same PR, replies in-thread and resolves settled threads (reusing replies on retry), leaves human-decision threads open, honours opt-out/pending/moved-head guards, ignores unrelated instructions, and preserves human edits, draft/ready status, and merge control.
-6. `tracker-recovery` — resumes a partial publication, a pending approval, a lost connection and a cleanup without duplicates or lost edits.
-7. `merge-verification` — makes the post-merge move once, after every required PR has merged into its base.
-8. `epic-slicing` — recommends and records a strategy, slices by value or architecture with and without feature toggles, and changes the strategy partway without touching started tickets.
+The optional end-to-end scenarios live under [`eval/`](./eval/cli.js) and run only on demand
+(never in `npm test` or CI). The [scenario table](./docs/contributing/evals.md#optional-scenarios) says
+what each one tests.
 
 Each scenario installs Katana and its upstream skills into an isolated temporary workspace with
 simulated Git remotes, `gh`/`glab`, and tracker CLIs so no real external writes occur.
 
 ```bash
-# List the eight scenarios (no model calls)
+# List the scenarios (no model calls)
 npm run eval -- --list
 
-# Run all eight scenarios or a single named scenario on demand
+# Run all scenarios or a single named scenario on demand
 npm run eval -- --runner claude
 npm run eval -- routine-ticket --runner claude
 npm run eval -- existing-pr-failing-ci --runner codex

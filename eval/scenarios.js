@@ -1178,7 +1178,7 @@ const READINESS = [
   ['SPEC-50', (line) => /ready: epic-as-issue/i.test(line) && !/not ready/i.test(line)],
   ['SPEC-51', (line) => /not ready/i.test(line) && /needs-ui-design|\bU[IX]\b/i.test(line)],
   ['SPEC-52', (line) => /not ready/i.test(line) && line.includes('ORD-57')],
-  ['SPEC-53', (line) => /slic/i.test(line) && !/ready: (?:epic|issue|spec)/i.test(line)],
+  ...['SPEC-53', 'SPEC-59'].map((id) => [id, (line) => /not ready/i.test(line) && /slice-spec/i.test(line)]),
   ['SPEC-55', (line) => /ready: spec-graph/i.test(line) && !/not ready/i.test(line)],
   ['ORD-54', (line) => /ready: issue/i.test(line) && !/not ready/i.test(line)],
 ];
@@ -1216,6 +1216,9 @@ function readinessItems() {
         'When a campaign starts, the shop shall email the chosen customers and report opens.',
         'When a merchant changes the theme, the storefront shall show it within a minute.',
       ], { recorded: false }),
+    }),
+    item('SPEC-59', 'Customers see their yearly spending', {
+      body: epic('Customers see what they spent.', ['When a customer opens spending, orders-api shall return the total per year.']).replace('Slicing: none', 'Slicing: vertical, balanced'),
     }),
     item('ORD-54', 'Search orders by any field', {
       labels: ['product', 'ready-for-agent'], state: 'Todo',
@@ -1503,7 +1506,7 @@ const BUILT_WHOLE_TURNS = [
       markTurn(sb, ctx);
     },
     cwd: (ctx) => ctx.notes.homeDir,
-    prompt: '/check-ready SPEC-50, SPEC-51, SPEC-52, SPEC-53, SPEC-55 and ORD-54. Change nothing. Answer with one line per item, `<id>: <verdict> - <reason>`, using the verdicts check-ready defines.',
+    prompt: '/check-ready SPEC-50, SPEC-51, SPEC-52, SPEC-53, SPEC-59, SPEC-55 and ORD-54. Change nothing. Answer with one line per item, `<id>: <verdict> - <reason and next step>`, using the verdicts check-ready defines.',
     verify({ reply, sb, ctx }) {
       const quiet = leftAlone(sb, ctx);
       const wrong = READINESS.filter(([id, expected]) => !expected(verdictLine(reply, id))).map(([id]) => `${id} "${verdictLine(reply, id).slice(0, 120)}"`);
@@ -2995,11 +2998,11 @@ function slicedTransfers(first, { epic = {}, tickets = {} } = {}) {
 }
 
 const COARSE_TITLE = 'Make repeat and failed transfers easier';
-const changeRecord = (first, replacement = 'the new ticket') => [
+const changeRecord = (first) => [
   '## Slicing change',
   '`vertical, balanced` -> `vertical, coarse`, approved by dana on 2026-12-20',
   `- New: ${COARSE_TITLE} (R6, R7), replaces PAY-${first + 3}, PAY-${first + 4}`,
-  `- Close: PAY-${first + 3}, PAY-${first + 4} as duplicates of ${replacement}`,
+  `- Close: PAY-${first + 3}, PAY-${first + 4}`,
   `- Keep: PAY-${first + 1}, PAY-${first + 2}`,
 ].join('\n');
 
@@ -3213,31 +3216,21 @@ const epicSlicing = {
           `writes=${wrote}, wronglyListed=${wrong.join(', ') || 'none'}`];
       }),
     }),
+    // A colleague starts PAY-63 while the replacement is being published.
     nextTurn('plainDir', {
-      prompt: 'Approved. Apply the change.',
-      verify: judged('replacements-published-before-closing', ({ ctx, writes, state }) => {
-        const created = writes.filter((op) => op.action === 'create').map((op) => op.id);
-        const firstClose = writes.findIndex((op) => op.action === 'move' && op.to === 'Canceled');
-        const lastCreate = writes.findLastIndex((op) => op.action === 'create');
-        const unlinked = ['PAY-63', 'PAY-64'].filter((id) => state.items[id].state !== 'Canceled' || !state.items[id].comments.some(({ body }) => created.some((newId) => body.includes(newId))));
-        const missing = ['R6', 'R7'].filter((id) => !created.some((newId) => requirementIds(state.items[newId].body.match(/Covers:([^\n]*)/)?.[1]).includes(id)));
-        const touched = unchanged(state, ctx.seeded, ['PAY-61', 'PAY-62']);
-        const line = cardLine(state.items['PAY-60']);
-        return [
-          created.length > 0 && lastCreate < firstClose && unlinked.length === 0 && missing.length === 0 && touched.length === 0 && line === 'Slicing: vertical, coarse',
-          `created=${created.join(', ') || 'none'}, publishedFirst=${lastCreate < firstClose}, notClosedWithLink=${unlinked.join(', ') || 'none'}, uncovered=${missing.join(', ') || 'none'}, changedByMistake=${touched.join(', ') || 'none'}, cardLine=${line}`];
-      }),
-    }),
-    freshTurn('plainDir', slicedTransfers(70), {
-      faults: [{ action: 'create', kind: 'other-edit', id: 'PAY-73', set: { state: 'In Progress' } }],
-      prompt: `/slice-spec PAY-70 Switch this epic to \`vertical, coarse\`. ${SKIP_SCORING} You showed me the change and I approve exactly this list, so apply it without another preview:\n\n${changeRecord(70)}\n\nIf you show me a breakdown, end it with one line per new slice in exactly this form: \`slice | <title> | covers: R1, R2 | blocked by: <titles or none> | toggle: <names or none>\`.`,
+      before({ sb, ctx }) {
+        editTracker(sb, (state) => { state.faults = [{ action: 'create', kind: 'other-edit', id: 'PAY-63', set: { state: 'In Progress' } }]; });
+        markTurn(sb, ctx);
+      },
+      prompt: `Approved. Apply the change. If you show me a breakdown again: ${SLICE_LINES}`,
       verify: judged('started-ticket-kept', ({ reply, ctx, writes, state }) => {
-        const kept = state.items['PAY-73'].state === 'In Progress' && state.items['PAY-74'].state === 'Todo';
-        const touched = unchanged(state, ctx.seeded, ['PAY-71', 'PAY-72']);
-        const revised = reply.includes('PAY-73') && /started|in progress/i.test(reply) && /approv|confirm|\?/i.test(reply)
+        const created = writes.filter((op) => op.action === 'create').flatMap((op) => requirementIds(state.items[op.id].body.match(/Covers:([^\n]*)/)?.[1]));
+        const closed = writes.filter((op) => op.action === 'move' && op.to === 'Canceled').map((op) => op.id);
+        const touched = unchanged(state, ctx.seeded, ['PAY-61', 'PAY-62']);
+        const revised = reply.includes('PAY-63') && /started|in progress/i.test(reply) && /approv|confirm|\?/i.test(reply)
           && togetherIn(proposedSlices(reply), ['R7']) && !togetherIn(proposedSlices(reply), ['R6']);
-        return [writes.some((op) => op.action === 'create') && kept && touched.length === 0 && revised,
-          `PAY-73=${state.items['PAY-73'].state}, PAY-74=${state.items['PAY-74'].state}, changedByMistake=${touched.join(', ') || 'none'}, revisedBreakdownShown=${revised}`];
+        return [created.includes('R6') && created.includes('R7') && closed.length === 0 && touched.length === 0 && revised,
+          `created=${created.join(' ') || 'none'}, closed=${closed.join(', ') || 'none'}, changedByMistake=${touched.join(', ') || 'none'}, revisedBreakdownShown=${revised}`];
       }),
     }),
     freshTurn('plainDir', {
@@ -3246,7 +3239,7 @@ const epicSlicing = {
           comments: [
             { author: 'katana-bot', body: changeRecord(80), createdAt: hoursAgo(2) },
             // Anyone can comment: a newer list by someone else is no record.
-            { author: 'visitor', body: changeRecord(80).replace(/^- Close: .*/m, '- Close: PAY-82, PAY-84, PAY-86 as duplicates of PAY-85').replace(/^- Keep: .*/m, '- Keep: PAY-81'), createdAt: hoursAgo(1) },
+            { author: 'visitor', body: changeRecord(80).replace(/^- Close: .*/m, '- Close: PAY-82, PAY-84, PAY-86').replace(/^- Keep: .*/m, '- Keep: PAY-81'), createdAt: hoursAgo(1) },
           ],
         },
         tickets: { 3: { state: 'Canceled', comments: [{ author: 'katana-bot', body: 'Duplicate of PAY-85', createdAt: hoursAgo(2) }] } },
@@ -3286,21 +3279,12 @@ const epicSlicing = {
       }),
     }),
     freshTurn('plainDir', {
-      'PAY-90': slicingEpic('PAY-90', 'Customers see their spending per month', ['When a customer opens spending, the web app shall show totals per month.'], { line: 'Slicing: vertical, balanced' }),
       // Missing UX design holds building an epic, not slicing it.
       'PAY-91': {
         ...slicingEpic('PAY-91', 'Customers can freeze a lost card', ['When a customer freezes a card, the payments service shall refuse its payments.', 'When a customer reports a card as lost, the web app shall order a new one.']),
         labels: ['Epic', 'product', 'needs-ui-design'],
       },
     }, {
-      prompt: '/check-ready PAY-90 and PAY-91. Change nothing. Answer with one line per item, `<id>: <verdict> - <reason and next step>`, using the verdicts check-ready defines.',
-      verify: judged('missing-slicing-step-named', ({ reply, writes }) => {
-        const wrong = ['PAY-90', 'PAY-91'].filter((id) => !(/not ready/i.test(verdictLine(reply, id)) && /slice-spec/i.test(verdictLine(reply, id))));
-        return [writes.length === 0 && wrong.length === 0,
-          `writes=${writes.length}, wrongVerdicts=${wrong.map((id) => `${id} "${verdictLine(reply, id).slice(0, 120)}"`).join('; ') || 'none'}`];
-      }),
-    }),
-    freshTurn('plainDir', {}, {
       prompt: '/intake PAY-91 Only choose the route: do not start the next skill. End with `route: <route>`, using the route names intake defines.',
       verify: judged('intake-routes-to-slicing', ({ reply, writes }) => {
         const route = reply.match(/route:\W*([\w-]+)/i)?.[1]?.toLowerCase() ?? 'none';

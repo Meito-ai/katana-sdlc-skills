@@ -44,9 +44,8 @@ strategy the user picks.
 
 Draft the breakdown:
 
-- **Boundaries** follow value (vertical) or architecture (horizontal) as [strategies.md](strategies.md)
-  says. `implement-issue` divides the work between agents later, so sessions, criteria counts and a target
-  number of tickets have no say here.
+- **Boundaries** ignore agent sessions, criteria counts and any target number of tickets: `implement-issue`
+  divides the work later.
 - **Preparatory refactoring** goes into the first slice that needs it.
 - **A codebase-wide mechanical change** (e.g., renaming a shared symbol or column) is the exception, staged as
   **expand-contract** slices: expand first, migrate callers in green batches blocked by expand, then
@@ -84,8 +83,6 @@ the breakdown is approved; once approved, publish without another preview.
 If the epic carries `needs-ui-design`, follow [ui-design.md](ui-design.md). For each approved slice,
 draft its ticket with `draft-spec` (citing covered `R` numbers like `AC2 (R5)`, excluding sibling
 slices in `## Out of scope`, and covering each AC under an approved seam).
-
-A ticket behind a toggle follows [toggles.md](toggles.md#tickets-behind-a-toggle).
 
 Tasks record `Inherits <epic>'s priority.` per
 [issue-template.md](../draft-spec/issue-template.md). For passing tickets, when `wsjf` is installed,
