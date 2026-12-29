@@ -430,29 +430,33 @@ dependencies:
   - .agents/skills/open-pr
   - .agents/skills/open-pr/LICENSE-ponytail
   - .agents/skills/open-pr/SKILL.md
+  - .agents/skills/open-pr/conflicts.md
   - .agents/skills/open-pr/cut-pass.md
   - .agents/skills/open-pr/scripts/guard.mjs
   - .agents/skills/open-pr/scripts/program.mjs
   - .claude/skills/open-pr
   - .claude/skills/open-pr/LICENSE-ponytail
   - .claude/skills/open-pr/SKILL.md
+  - .claude/skills/open-pr/conflicts.md
   - .claude/skills/open-pr/cut-pass.md
   - .claude/skills/open-pr/scripts/guard.mjs
   - .claude/skills/open-pr/scripts/program.mjs
   deployed_file_hashes:
     .agents/skills/open-pr/LICENSE-ponytail: sha256:744621e666cb8527946180a486ae3f19a519394e68f6bd0555f55f2d6619423c
-    .agents/skills/open-pr/SKILL.md: sha256:af164540d5ae8d00f43c7cc2e921761c1727213f30d626da51d1431b270d91ef
+    .agents/skills/open-pr/SKILL.md: sha256:eea820e2a08f36e34e178340581a6bd51004a0b286e5969d0c52fd75327dcb73
+    .agents/skills/open-pr/conflicts.md: sha256:461e9b3926cf5acd1ab868e10eb4cb24fd9b15a01edce35d68b5776c2636c2e4
     .agents/skills/open-pr/cut-pass.md: sha256:5eca0fa7c0328bcf34eee8152b03538bc7e891b5839aea48d492cd68a680b87e
-    .agents/skills/open-pr/scripts/guard.mjs: sha256:4aad080777b988654479c755c97ccd469c16de7c68cddaf3b185a9cf29762da6
+    .agents/skills/open-pr/scripts/guard.mjs: sha256:2278c37d86bdd1ff32c550ed71119c5d591687367c1020e69e45e925a96701f6
     .agents/skills/open-pr/scripts/program.mjs: sha256:1f67143c0dd06528f40cf34a959b9fe84604a652f14e69030c38267dd0971ec5
     .claude/skills/open-pr/LICENSE-ponytail: sha256:744621e666cb8527946180a486ae3f19a519394e68f6bd0555f55f2d6619423c
-    .claude/skills/open-pr/SKILL.md: sha256:af164540d5ae8d00f43c7cc2e921761c1727213f30d626da51d1431b270d91ef
+    .claude/skills/open-pr/SKILL.md: sha256:eea820e2a08f36e34e178340581a6bd51004a0b286e5969d0c52fd75327dcb73
+    .claude/skills/open-pr/conflicts.md: sha256:461e9b3926cf5acd1ab868e10eb4cb24fd9b15a01edce35d68b5776c2636c2e4
     .claude/skills/open-pr/cut-pass.md: sha256:5eca0fa7c0328bcf34eee8152b03538bc7e891b5839aea48d492cd68a680b87e
-    .claude/skills/open-pr/scripts/guard.mjs: sha256:4aad080777b988654479c755c97ccd469c16de7c68cddaf3b185a9cf29762da6
+    .claude/skills/open-pr/scripts/guard.mjs: sha256:2278c37d86bdd1ff32c550ed71119c5d591687367c1020e69e45e925a96701f6
     .claude/skills/open-pr/scripts/program.mjs: sha256:1f67143c0dd06528f40cf34a959b9fe84604a652f14e69030c38267dd0971ec5
   source: local
   local_path: ./src/skills/sdlc/delivery/open-pr
-  content_hash: sha256:0f5ddf65412ed9ac981b21f9ae529915e62aac54cddef24f263e114523d0da9d
+  content_hash: sha256:50a51155789950da8cd87e2f0187a825058a9ddb32fcf0b2379c497e24a10baf
   is_dev: true
 - repo_url: _local/outcome-framing
   name: outcome-framing
@@ -3528,7 +3532,16 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/open-pr
   active_owner: ./src/skills/sdlc/delivery/open-pr
-  content_hash: sha256:af164540d5ae8d00f43c7cc2e921761c1727213f30d626da51d1431b270d91ef
+  content_hash: sha256:eea820e2a08f36e34e178340581a6bd51004a0b286e5969d0c52fd75327dcb73
+- kind: project-relative
+  target: agent-skills
+  value: .agents/skills/open-pr/conflicts.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/delivery/open-pr
+  active_owner: ./src/skills/sdlc/delivery/open-pr
+  content_hash: sha256:461e9b3926cf5acd1ab868e10eb4cb24fd9b15a01edce35d68b5776c2636c2e4
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/open-pr/cut-pass.md
@@ -3546,7 +3559,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/open-pr
   active_owner: ./src/skills/sdlc/delivery/open-pr
-  content_hash: sha256:4aad080777b988654479c755c97ccd469c16de7c68cddaf3b185a9cf29762da6
+  content_hash: sha256:2278c37d86bdd1ff32c550ed71119c5d591687367c1020e69e45e925a96701f6
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/open-pr/scripts/program.mjs
@@ -6318,7 +6331,16 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/open-pr
   active_owner: ./src/skills/sdlc/delivery/open-pr
-  content_hash: sha256:af164540d5ae8d00f43c7cc2e921761c1727213f30d626da51d1431b270d91ef
+  content_hash: sha256:eea820e2a08f36e34e178340581a6bd51004a0b286e5969d0c52fd75327dcb73
+- kind: project-relative
+  target: claude
+  value: .claude/skills/open-pr/conflicts.md
+  runtime: null
+  scope: project
+  owners:
+  - ./src/skills/sdlc/delivery/open-pr
+  active_owner: ./src/skills/sdlc/delivery/open-pr
+  content_hash: sha256:461e9b3926cf5acd1ab868e10eb4cb24fd9b15a01edce35d68b5776c2636c2e4
 - kind: project-relative
   target: claude
   value: .claude/skills/open-pr/cut-pass.md
@@ -6336,7 +6358,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/open-pr
   active_owner: ./src/skills/sdlc/delivery/open-pr
-  content_hash: sha256:4aad080777b988654479c755c97ccd469c16de7c68cddaf3b185a9cf29762da6
+  content_hash: sha256:2278c37d86bdd1ff32c550ed71119c5d591687367c1020e69e45e925a96701f6
 - kind: project-relative
   target: claude
   value: .claude/skills/open-pr/scripts/program.mjs

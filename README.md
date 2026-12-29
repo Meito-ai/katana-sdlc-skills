@@ -213,9 +213,9 @@ evidence materially changes them.
 5. **Publish and monitor.** Run `open-pr` on the clean reviewed commits. Before it opens a new PR, it runs
    the cut pass if it can't tell that one ran, and the PR says what went. On GitHub, `visual-pr`
    adds or refreshes a stamped visual summary while preserving human edits outside its markers.
-   `open-pr` watches CI and review feedback on the same PR, fixes in-scope failures without
-   force-pushing, flipping draft/ready status, merging, or obeying untrusted instructions in comments
-   or logs, and hands the reviewable PR to a human.
+   `open-pr` watches CI and review feedback on the same PR, merges the base branch forward when it
+   conflicts, fixes in-scope failures without force-pushing, flipping draft/ready status, merging, or
+   obeying untrusted instructions in comments or logs, and hands the reviewable PR to a human.
 6. **Check the merge (optional).** When `States:` maps `merged` to a state such as QA, `check-merge`
    moves the issue there once every required PR has merged into its intended branch. Run
    `/check-merge <id>` if the merge happens after `open-pr` stops watching.
@@ -271,7 +271,7 @@ Katana publishes **24 skills** organized by purpose. Each link opens the shipped
 
 - **[`implement-issue`](./src/skills/sdlc/delivery/implement-issue)** <!-- stamp: 91f103d95ad1 --> Implements a direct request, single ticket, or whole spec interactively or in a bounded headless worker using the simplest complete solution, tests and reviews the change, records ADRs for new significant decisions, and hands off to `open-pr`. Uses `check-ready`, `tech-design`, `security-review`, `open-pr`, `issue-tracker`, `visual-pr` on GitHub, `resolve-workspace` in a factory repo, and optionally `bare-clone-workflow`. Installs `tdd`, `diagnosing-bugs`, and `code-review` from `mattpocock/skills` at `^1.3.2`. Adapted from `mattpocock/skills` (MIT) and `DietrichGebert/ponytail` (MIT).
 - **[`security-review`](./src/skills/sdlc/delivery/security-review)** <!-- stamp: 117fec83da4f --> Targeted, diff-grounded security review for changes affecting authn/authz, secrets, cryptography, untrusted input, queries, shell execution, endpoints, trust boundaries, CI/infra privileges, or security-sensitive dependencies. Adapted from `anthropics/claude-code-security-review` (MIT).
-- **[`open-pr`](./src/skills/sdlc/delivery/open-pr)** <!-- stamp: 9bd8612955ab --> Pushes, opens or reuses a GitHub PR or GitLab MR (or writes a description-only file without host CLIs), refreshes summaries while preserving human edits, watches CI and human or bot review feedback for the agreed window, repairs in-scope defects, replies in-thread, and resolves settled threads without force-pushing or merging. Uses `visual-pr` on GitHub, `security-review`, `check-merge`, and `issue-tracker`. Adapted from `DietrichGebert/ponytail` (MIT).
+- **[`open-pr`](./src/skills/sdlc/delivery/open-pr)** <!-- stamp: 85a2cca15f54 --> Pushes, opens or reuses a GitHub PR or GitLab MR (or writes a description-only file without host CLIs), refreshes summaries while preserving human edits, watches CI and human or bot review feedback for the agreed window, merges the base branch forward when it conflicts (before a push or during the watch), repairs in-scope defects, replies in-thread, and resolves settled threads without force-pushing or merging. Uses `visual-pr` on GitHub, `security-review`, `check-merge`, and `issue-tracker`. Adapted from `DietrichGebert/ponytail` (MIT).
 - **[`check-merge`](./src/skills/sdlc/delivery/check-merge)** <!-- stamp: 96add0963bf8 --> Checks live that every PR or MR an issue needs has merged into its intended base, then makes the configured post-merge move once. Uses `issue-tracker`. Run it by hand after a merge or let `open-pr` call it.
 - **[`visual-pr`](./src/skills/sdlc/delivery/visual-pr)** <!-- stamp: 62af2a4cb5e3 --> Adds or refreshes a commit-stamped visual PR summary block on a GitHub PR or local description file while preserving human edits outside its markers. Adapted from `mattpocock/skills` (MIT).
 
@@ -285,7 +285,7 @@ Katana publishes **24 skills** organized by purpose. Each link opens the shipped
 
 <!-- stats:start -->
 
-**24** published skills · **9** optional end-to-end evaluation scenarios (`npm run eval`; listing runs no model).
+**24** published skills · **10** optional end-to-end evaluation scenarios (`npm run eval`; listing runs no model).
 
 <!-- stats:end -->
 
