@@ -126,7 +126,7 @@ jobs:
           echo "${DIGEST#sha256:}  $FILE" | sha256sum -c -
           mkdir bin
           case "$FILE" in
-            *.zip) unzip -q "$FILE" -d bin; cygpath -w "$PWD/bin" >> "$GITHUB_PATH" ;;
+            *.zip) "$SYSTEMROOT/System32/tar.exe" -xf "$FILE" -C bin; cygpath -w "$PWD/bin" >> "$GITHUB_PATH" ;;
             *) tar -xzf "$FILE" -C bin; chmod +x bin/pwsh; echo "$PWD/bin" >> "$GITHUB_PATH" ;;
           esac
           echo "PWSH_VERSION=${TAG#v}" >> "$GITHUB_ENV"

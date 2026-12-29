@@ -80,7 +80,7 @@ try {
   writeFileSync(join(temp, "my card.md"), crlf(`## Goal\n${title}\n`));
   writeFileSync(
     join(temp, "my content.md"),
-    crlf(`## Summary\n\n${title}\n\n- **Before:** a\n- **After:** b\n\n## Evidence\n\n- **Tests:** none — demo\n\n## Merge Danger\n\n**Door:** two-way\n\n- none\n`),
+    crlf(`## Summary\n\n${title}\n\n_No visual: demo._\n\n## Evidence\n\n- **Before:** a\n  **After:** b\n\n## Merge Danger\n\n**Door:** two-way\n\n**Blast Radius:** none\n`),
   );
 
   // Each command as a skill writes it, in the project's root.

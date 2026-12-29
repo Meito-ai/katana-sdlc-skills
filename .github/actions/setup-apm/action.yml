@@ -32,7 +32,7 @@ runs:
         sha256sum -c "${TAR}.sha256"
         mkdir -p apm-bin
         case "$TAR" in
-          *.zip) unzip -q "$TAR" -d apm-bin ;;
+          *.zip) "$SYSTEMROOT/System32/tar.exe" -xf "$TAR" -C apm-bin ;; # Git Bash has no unzip
           *) tar -xzf "$TAR" -C apm-bin ;;
         esac
         BIN="$(find apm-bin \( -name apm -perm -u+x -o -name apm.exe \) -type f | head -1)"
