@@ -80,9 +80,10 @@ the breakdown is approved; once approved, publish without another preview.
 
 ## 4. Draft and score tickets
 
-If the epic carries `needs-ui-design`, follow [ui-design.md](ui-design.md). For each approved slice,
-draft its ticket with `draft-spec` (citing covered `R` numbers like `AC2 (R5)`, excluding sibling
-slices in `## Out of scope`, and covering each AC under an approved seam).
+If the epic carries `needs-ui-design` or an approved `### UX handoff`, follow
+[ui-design.md](ui-design.md). For each approved slice, draft its ticket with `draft-spec` (citing
+covered `R` numbers like `AC2 (R5)`, excluding sibling slices in `## Out of scope`, and covering
+each AC under an approved seam).
 
 Tasks record `Inherits <epic>'s priority.` per
 [issue-template.md](../draft-spec/issue-template.md). For passing tickets, when `wsjf` is installed,

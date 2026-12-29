@@ -59,7 +59,8 @@ Apply the first rule that matches, citing evidence from the request, code, candi
 5. **New capability already implemented** in code/tests: route to **duplicate** (code location).
 6. **Needs slicing** (`check-ready` reports `slice first`, and its spec and technical design are settled):
    route to **slice**. An open blocker or `needs-ui-design` holds building, not slicing.
-7. **Open blocker or `needs-ui-design`**: stop and report the blocker or missing UX design.
+7. **Open blocker or `needs-ui-design`**: stop and report the blocker or missing UX design (suggest
+   `/ux-design <id>` when installed and `needs-ui-design` is open).
 8. **Ready** (`check-ready` reports a ready issue, epic to build whole, or trivial change): route to
    **ready**.
 9. **Broken behaviour** (something worked or should work and fails): route to **bug**.

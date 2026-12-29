@@ -27,8 +27,8 @@ publishing a ready epic that is to be sliced: now or later.
   `slice-spec`**, and **`issue-tracker`** ([contract](../issue-tracker/SKILL.md), operations in
   bold).
 - **In a factory repo** (`<!-- factory-repo:start -->` in `AGENTS.md`): **`resolve-workspace`**.
-- **When installed:** `wsjf` (optional priority scoring), `bug-intake` (if
-  [restate.md](restate.md) detects a bug report).
+- **When installed:** `ux-design` (in-session UX critique and handoff), `wsjf` (optional priority
+  scoring), `bug-intake` (if [restate.md](restate.md) detects a bug report).
 
 ## 1. Read input
 
@@ -62,22 +62,24 @@ Run `grilling` starting with step 3's restatement plus queued questions, formatt
 [interview.md](interview.md) (one `Q` sequence from round 1 through design).
 
 Settle scope, requirements, expected behaviour, and the recovery walk in [branches.md](branches.md)
-first. Then use `tech-design` per [deferred.md](deferred.md) to check whether any open technical
-decision is significant before asking about design timing or technical choices. Cover the remaining
-[branches](branches.md), then settle the **level** (an issue failing the value test in
-[issue-template.md](../draft-spec/issue-template.md) is a **task** and needs a parent epic) and, for an
-epic, its **slicing** in a last round of its own ([epic.md](epic.md)). If the user decides not to do the
-work, follow [wontfix.md](wontfix.md).
-Done when grilling's frontier is empty, the user has confirmed the level, any immediate significant design
-has explicit approval per [deferred.md](deferred.md), and for an epic the user has chosen how to slice it or
-to decide later.
+first. Resolve UX timing independently per [ux-design.md](ux-design.md) — even when engineering
+work is routine — and use `tech-design` per [deferred.md](deferred.md) to check whether any open
+technical decision is significant before asking about technical design timing or choices. Cover the
+remaining [branches](branches.md), then settle the **level** (an issue failing the value test in
+[issue-template.md](../draft-spec/issue-template.md) is a **task** and needs a parent epic) and,
+for an epic, its **slicing** in a last round of its own ([epic.md](epic.md)). If the user decides
+not to do the work, follow [wontfix.md](wontfix.md).
+Done when grilling's frontier is empty, the user has confirmed the level, UX timing is settled per
+[ux-design.md](ux-design.md), any immediate significant technical design has explicit approval per
+[deferred.md](deferred.md), and for an epic the user has chosen how to slice it or to decide later.
 
 ## 5. Draft item
 
 Fetch target **Labels** and run `draft-spec` at the settled level ([epic.md](epic.md) for epics; for
 issues pass parent `links` and **Epic PRD** if chosen), passing settled decisions, restatement, area
-notes, sources, ADRs, and design state (routine agent-drafted seams, approved `tech-design` output,
-or deferred placeholders).
+notes, sources, ADRs, UX state (none, already approved link and revision, PD-approved handoff, or
+deferred open UX questions, draft reference, and `needs-ui-design`), and technical design state
+(routine agent-drafted seams, approved `tech-design` output, or deferred placeholders).
 
 ## 6. Frame outcome
 
@@ -107,6 +109,8 @@ updates.
    move per [moves.md](moves.md), and when `wsjf` ran, embed the WSJF block and write any approved
    cold-start anchor blocks via `wsjf` `upsert` + **Update an item**. If the tracker is unreachable, return
    pasteable text.
-4. **Hand off**: report the link or unsaved text. For a deferred item, suggest `/tech-design <id>`
-   (or settling during `/implement-issue <id>` for an issue) and stop. Hand a ready epic on per
+4. **Hand off**: report the link or unsaved text. If UX is deferred or awaiting PD approval, name
+   the ticket and suggest `/ux-design <id>` without launching it automatically (per
+   [ux-design.md](ux-design.md)). If technical design is deferred, suggest `/tech-design <id>` (or
+   settling during `/implement-issue <id>` for an issue) and stop. Hand a ready epic on per
    [epic.md](epic.md).
