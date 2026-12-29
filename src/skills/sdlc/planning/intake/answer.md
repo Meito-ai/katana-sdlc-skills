@@ -8,10 +8,10 @@ and findings already attached to the request. This step gives an answer, not a c
 
 1. **Read the question as asked.** Do not widen it into a task, and do not repeat what the input
    already says.
-2. **Look it up.** Search and read the repo's code, docs, configuration, and history,
-   and for a question routed here the tracker (**Search**, **Fetch an item**), using the cheapest lookup
-   that settles each fact (a search, file read, `git log`, or schema). Follow call
-   sites only as far as the question requires.
+2. **Look it up.** Search and read the repo's code, docs, configuration, and history, and
+   for a question routed here the tracker (**Search**, **Fetch an item**), using the cheapest lookup that
+   settles each fact (a search, file read, `git log`, or schema). Follow call sites only as far as the
+   question requires.
 3. **Cite.** Give each finding its file and line, commit, or URL, and state what you could not
    confirm and why. Keep the answer concise. When a local question turns out to need the tracker, continue
    with `intake` step 2.

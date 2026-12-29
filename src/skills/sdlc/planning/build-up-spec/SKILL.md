@@ -17,8 +17,8 @@ compliance); any additional item requires its own explicit grilling approval per
 [branches.md](branches.md). Bugs belong to `/bug-intake <report>`. Ground every statement in a
 source; mark gaps as placeholders.
 
-Ask the user only in grilling (step 4), at the preview before publication and about a duplicate found
-around it (step 8), and once after publishing a ready epic that is to be sliced: now or later.
+Ask the user only in grilling (step 4), at the preview before publication and about a duplicate
+(steps 2 and 8), and once after publishing a ready epic that is to be sliced: now or later.
 
 ## Requirements
 
@@ -35,7 +35,8 @@ around it (step 8), and once after publishing a ready epic that is to be sliced:
 Resolve the tracker adapter per `issue-tracker`.
 
 - **Free text**: idea to shape.
-- **Nothing**: after `intake` in this conversation, take the request it routed; otherwise skip `survey-area` and step 3; open grilling on the problem.
+- **Nothing**: after `intake` in this conversation, take the request or tracker item it routed; otherwise skip
+  `survey-area` and step 3; open grilling on the problem.
 - **Tracker item** (id/URL): refine in place per [refining.md](refining.md).
 - **URL or file**: fetch a URL page or read the local file as a cited `## Sources` reference.
 
@@ -97,7 +98,7 @@ updates.
 
 ## 8. Preview and publish
 
-1. **Duplicate re-check**: run a fresh **Search** for the settled item and handle any match per
+1. **Duplicate re-check**: run a fresh **Search** for every item to be written and handle any match per
    [duplicates.md](duplicates.md).
 2. **Preview** per [preview.md](preview.md) and ask `Approve publication?` (_edit_ routes per
    [edits.md](edits.md)). Defer all tracker writes (creating or updating items, creating missing

@@ -9,7 +9,7 @@ itself when refining in place, and a match the user already settled unless it ha
   1. Show both links and ask once to **Comment** the input text (or settled summary in step 8) on the
      original and, for a tracker item, **Close as duplicate** against it (free text has nothing to close).
   2. On yes, write exactly that. Otherwise, or with nobody to ask, write nothing. If the user says it is
-     different work, record that and continue without step 3.
+     different work, record that and carry on with the flow instead of stopping.
   3. Stop and report links (to refine the original, run this flow on its id).
 - **Overlap (not duplicate)**:
   - *Step 2*: queue as a round-1 grilling question recommending one of **Refine it instead**

@@ -39,7 +39,7 @@ Without a valid go-ahead, unconfirmed issues stay plain `Unconfirmed:` with `nee
 ## 1. Read input
 
 - **Free text**: the bug report.
-- **Nothing**, after `intake` in this conversation: the report it routed.
+- **Nothing**, after `intake` in this conversation: the report or tracker item it routed.
 - **Tracker item** (id/URL): **Fetch an item** (title, description, comments, labels, attachments).
   If it already has `## Triage notes` comments, follow [resuming.md](resuming.md).
 - **URL or file**: fetch a URL page or read the local file as a cited source under `## Sources`.
