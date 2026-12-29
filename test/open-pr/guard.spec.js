@@ -41,6 +41,8 @@ if (process.platform !== 'win32') {
 const HOSTS = join(dir, 'hosts');
 const FAKES = fakeClis(HOSTS, { gh: host('gh'), glab: host('glab') });
 
+// Without a filter, Node.js 22 crashes on Windows when it copies a path with a non-ASCII letter.
+const copy = (from, to) => cpSync(from, to, { recursive: true, filter: () => true });
 // As git writes a path into its config on every system.
 const toPosix = (path) => path.replaceAll('\\', '/');
 
@@ -65,8 +67,8 @@ function checkout(originUrl = 'https://github.com/acme/shop.git') {
   const remote = toPosix(join(root, 'remote.git'));
   const work = join(root, 'work');
   mkdirSync(root, { recursive: true });
-  cpSync(TEMPLATE_REMOTE, remote, { recursive: true });
-  cpSync(TEMPLATE_WORK, work, { recursive: true });
+  copy(TEMPLATE_REMOTE, remote);
+  copy(TEMPLATE_WORK, work);
   const cfgPath = join(work, '.git', 'config');
   const cfg = readFileSync(cfgPath, 'utf8')
     .replaceAll(TEMPLATE_ORIGIN, originUrl)
@@ -154,7 +156,7 @@ describe('open-pr stateless guard', () => {
 
     const staleMirror = checkout();
     const mirror = join(staleMirror.root, 'mirror.git');
-    cpSync(staleMirror.remote, mirror, { recursive: true });
+    copy(staleMirror.remote, mirror);
     git(staleMirror.root, '--git-dir', mirror, 'update-ref', '-d', 'refs/heads/feat-x');
     git(staleMirror.work, 'remote', 'set-url', '--push', '--add', 'origin', mirror);
     const res2 = guard(staleMirror, { args: ['--pr', GH_URL, '--expected-head', staleMirror.head] });
