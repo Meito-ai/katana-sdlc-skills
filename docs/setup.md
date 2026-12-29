@@ -14,7 +14,7 @@ Use this guide for [choosing what to install](#choosing-what-to-install), [track
 [Katana and upstream skills](../src/skills/setup-katana-skills/skills.md#goals) behind each one before it installs them.
 
 - **Plan work** installs no delivery skills and asks for no build or test commands. If you later ask to implement
-  an issue, Katana tells you to rerun setup and add **Build an issue**. The issue and your code stay as they are.
+  an issue, Katana tells you to rerun setup and add **Build an issue**.
 - **Build an issue** covers `/implement-issue` through to the reviewed PR, without the planning skills.
 - **Full workflow** is both, and the recommendation for a first setup.
 - **Individual skills** installs the ones you name and the skills they need.

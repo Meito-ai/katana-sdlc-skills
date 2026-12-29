@@ -131,7 +131,7 @@ the next skill.
 ![Intake sends a new feature to build-up-spec, a reported failure to bug-intake, or an epic that needs tickets to slice-spec. A PO or Engineer approves the feature spec or proposed slices. An epic recorded as built whole goes to implement-issue.](./docs/diagrams/intake.svg)
 
 - **Feature → `build-up-spec`.** Clarifies scope, drafts testable EARS criteria, settles or defers
-  significant technical design, scores priority if you turned on `wsjf` (off by default), and publishes
+  significant technical design, scores priority if you turned on `wsjf`, and publishes
   only after approval.
 - **Bug → `bug-intake`.** Reproduces the failure before drafting a fix ticket, or collects missing
   facts in one inquiry (or publishes an unconfirmed ticket only on an explicit named human go-ahead).

@@ -36,7 +36,7 @@ Read this in step 1. Every skill comes from `Meito-ai/katana-sdlc-skills` at `sr
 | **Build an issue** | `implement-issue` | `implement-issue`, `check-ready`, `tech-design`, `security-review`, `open-pr`, `check-merge`, `issue-tracker` | `tdd`, `diagnosing-bugs`, `code-review`, `codebase-design` |
 | **Full workflow** | `intake`, `implement-issue` | both lists | both lists |
 
-On GitHub, the last two add `visual-pr`. In a factory repo, each adds `resolve-workspace`. A goal removes nothing.
+The GitHub and factory repo rules below add to these lists. A goal removes nothing.
 
 ## What a pick brings with it
 

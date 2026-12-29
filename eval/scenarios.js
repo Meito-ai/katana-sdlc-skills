@@ -4119,7 +4119,6 @@ const setupByGoal = {
         const block = readFileSync(join(ctx.planDir, 'AGENTS.md'), 'utf8');
         return flagCheck('planning-only-setup-written', {
           onlyPlanningPinned: sameNames(katana.keys(), ['setup-katana-skills', ...PLAN_SKILLS]),
-          oneRelease: [...katana.values()].every((ref) => ref === SETUP_RELEASE),
           onlyPlanningUpstreams: sameNames(upstream, PLAN_UPSTREAMS),
           blockWired: block.includes('<!-- katana-skills:start -->') && /^Backlog: SHOP/m.test(block),
           scoringOff: !/WSJF/.test(block),

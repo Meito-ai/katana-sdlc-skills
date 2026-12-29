@@ -51,8 +51,7 @@ outdated, how to get it, and this command as the step to rerun.
 - **`apm.yml`** in the root: setup supports apm-managed repos only.
 - **Remote and default branch**: `git remote -v`, `git symbolic-ref --short refs/remotes/origin/HEAD`
   (unset: ask).
-- **Setup's own pin**: its `apm.yml` entry and ref, which every katana entry gets
-  ([skills.md](skills.md); ask if missing).
+- **Setup's own pin**: its `apm.yml` entry and ref ([skills.md](skills.md); ask if missing).
 - **Installed, moved, consolidated, and retired katana skills**: `apm.yml` entries and deployed
   copies under `.claude/skills/` or `.agents/skills/` (check [migrations.md](migrations.md)).
 - **Local skills**: `./<path>` entries or `.apm/skills/` directories colliding with a katana skill
@@ -79,7 +78,7 @@ Summarise findings and settle open choices per [interview.md](interview.md):
    install: **Plan work**, **Build an issue**, **Full workflow** (recommended on a first setup),
    individual skills from the table, or, on a rerun, nothing new (recommended). Show every Katana and
    upstream skill each goal adds ([skills.md](skills.md#goals)); before going on, list what individual
-   picks bring. Offer `wsjf` and `ux-design` separately.
+   picks bring.
 2. **Branch file questions** for the chosen skills (ask `tracker.md`'s Verify after question 4).
 3. **Knowledge base** (when a planning/delivery skill is picked and no line exists yet).
 4. **Backlog** (`build-up-spec`, `bug-intake`, or `intake` picked; optional — can be set on first
