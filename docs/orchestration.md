@@ -70,7 +70,7 @@ Each source pins a release, and `skills.include` selects paths relative to that 
 
 ```yaml
 # imports/katana.yaml
-source: github.com:Meito-ai/katana-sdlc-skills@v0.23.3
+source: github.com:Meito-ai/katana-sdlc-skills@v0.24.0
 skills:
   include:
     - src/skills/sdlc/delivery/implement-issue
