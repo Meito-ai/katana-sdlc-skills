@@ -50,7 +50,7 @@ Whenever a step says to ask and nobody can answer, report the question and stop 
    says `not opened`.
 3. **Check the hosts**:
    ```bash
-   node <skill-dir>/scripts/merged.mjs --pr '<url>' --base '<intended base>' [--pr '<url>' --base '<base>' ...]
+   node '<skill-dir>/scripts/merged.mjs' --pr '<url>' --base '<intended base>' [--pr '<url>' --base '<base>' ...]
    ```
    Never paste tracker text into a shell: write each URL from its host, repo and number, in single quotes.
    Ask first about a host the project does not use, or a repo or base with characters outside letters, digits

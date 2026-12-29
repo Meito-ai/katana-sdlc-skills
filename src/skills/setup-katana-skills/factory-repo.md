@@ -8,7 +8,7 @@ Katana runs, and its `## Other Repos` pointers name the code repos. Only the mar
 Read the registry with the inventory, from the root of this clone or worktree:
 
 ```bash
-node "<skill-dir>/scripts/inventory.mjs" .
+node '<skill-dir>/scripts/inventory.mjs' .
 ```
 
 `home.pointers` lists every linked repo, from the block's own pointer lines and from the area files it

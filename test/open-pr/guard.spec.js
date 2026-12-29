@@ -1,54 +1,53 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { after, describe, test } from 'node:test';
+import { cpSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { delimiter, dirname, isAbsolute, join } from 'node:path';
+import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+
+import { fakeClis, PATH_NAME, withPath } from '../helpers/fake-cli.js';
+import { tempRoot } from '../helpers/git-fixture.js';
 
 // Before modifying an existing PR, guard.mjs runs a minimal stateless check: same repo as origin,
 // still open, same branch, expected head on origin and the PR, and local HEAD building on it.
 // No polling and no deadline management.
 
 const script = fileURLToPath(new URL('../../src/skills/sdlc/delivery/open-pr/scripts/guard.mjs', import.meta.url));
-const dir = mkdtempSync(join(tmpdir(), 'katana-open-pr-guard-'));
-after(() => rmSync(dir, { recursive: true, force: true }));
+const dir = tempRoot();
 
-const ENV = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+const ENV = { ...process.env, GIT_CONFIG_GLOBAL: join(dir, 'no-config'), GIT_CONFIG_NOSYSTEM: '1' };
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', env: ENV }).trim();
-const which = (tool) => execFileSync('/bin/sh', ['-c', `command -v ${tool}`], { encoding: 'utf8' }).trim();
 
-const host = (tool) => `#!${which('node')}
-const { appendFileSync, readFileSync } = require('node:fs');
-const tool = ${JSON.stringify(tool)};
-const args = process.argv.slice(2);
-appendFileSync(process.env.FAKE_HOST_LOG, JSON.stringify({ tool, args }) + '\\n');
-const callCount = readFileSync(process.env.FAKE_HOST_LOG, 'utf8').trim().split('\\n').filter(Boolean).length;
-const prs = JSON.parse(readFileSync(process.env.FAKE_HOST_STATE, 'utf8'));
-const key = args[2];
-if (process.env.FAKE_HOST_FAIL) { console.error(process.env.FAKE_HOST_FAIL); process.exit(1); }
-const entry = prs[key];
-if (!entry) { console.error('no pull requests found'); process.exit(1); }
-const pr = Array.isArray(entry) ? entry[Math.min(callCount - 1, entry.length - 1)] : entry;
-console.log(JSON.stringify(pr));
-`;
+const host = (tool) => `
+  fs.appendFileSync(process.env.FAKE_HOST_LOG, JSON.stringify({ tool: '${tool}', args }) + '\\n');
+  const callCount = fs.readFileSync(process.env.FAKE_HOST_LOG, 'utf8').trim().split('\\n').length;
+  if (process.env.FAKE_HOST_FAIL) { console.error(process.env.FAKE_HOST_FAIL); process.exit(1); }
+  const entry = JSON.parse(fs.readFileSync(process.env.FAKE_HOST_STATE, 'utf8'))[args[2]];
+  if (!entry) { console.error('no pull requests found'); process.exit(1); }
+  console.log(JSON.stringify(Array.isArray(entry) ? entry[Math.min(callCount - 1, entry.length - 1)] : entry));`;
 
-function bin(name, tools) {
-  const path = join(dir, name);
-  mkdirSync(path);
-  for (const tool of ['git', 'node']) symlinkSync(which(tool), join(path, tool));
-  for (const tool of tools) {
-    writeFileSync(join(path, tool), host(tool));
-    chmodSync(join(path, tool), 0o755);
-  }
-  return path;
+// A folder holding git and nothing else, so that a missing `gh` stays missing wherever git is installed.
+const GIT_EXE = process.env[PATH_NAME].split(delimiter)
+  .filter(isAbsolute)
+  .map((folder) => join(folder, process.platform === 'win32' ? 'git.exe' : 'git'))
+  .find((path) => existsSync(path));
+let GIT_FOLDER = dirname(GIT_EXE);
+if (process.platform !== 'win32') {
+  GIT_FOLDER = join(dir, 'git-only');
+  mkdirSync(GIT_FOLDER);
+  symlinkSync(GIT_EXE, join(GIT_FOLDER, 'git'));
 }
-const HOSTS = bin('bin', ['gh', 'glab']);
-const NO_GH = bin('bin-no-gh', ['glab']);
+const HOSTS = join(dir, 'hosts');
+const FAKES = fakeClis(HOSTS, { gh: host('gh'), glab: host('glab') });
+
+// Without a filter, Node.js 22 crashes on Windows when it copies a path with a non-ASCII letter.
+const copy = (from, to) => cpSync(from, to, { recursive: true, filter: () => true });
+// As git writes a path into its config on every system.
+const toPosix = (path) => path.replaceAll('\\', '/');
 
 const TEMPLATE_ORIGIN = 'https://github.com/acme/template-origin.git';
 const TEMPLATE_ROOT = join(dir, 'template');
-const TEMPLATE_REMOTE = join(TEMPLATE_ROOT, 'remote.git');
+const TEMPLATE_REMOTE = toPosix(join(TEMPLATE_ROOT, 'remote.git'));
 const TEMPLATE_WORK = join(TEMPLATE_ROOT, 'work');
 mkdirSync(TEMPLATE_WORK, { recursive: true });
 git(TEMPLATE_ROOT, 'init', '-q', '--bare', TEMPLATE_REMOTE);
@@ -64,11 +63,11 @@ const TEMPLATE_HEAD = git(TEMPLATE_WORK, 'rev-parse', 'HEAD');
 let count = 0;
 function checkout(originUrl = 'https://github.com/acme/shop.git') {
   const root = join(dir, `case-${count++}`);
-  const remote = join(root, 'remote.git');
+  const remote = toPosix(join(root, 'remote.git'));
   const work = join(root, 'work');
   mkdirSync(root, { recursive: true });
-  cpSync(TEMPLATE_REMOTE, remote, { recursive: true });
-  cpSync(TEMPLATE_WORK, work, { recursive: true });
+  copy(TEMPLATE_REMOTE, remote);
+  copy(TEMPLATE_WORK, work);
   const cfgPath = join(work, '.git', 'config');
   const cfg = readFileSync(cfgPath, 'utf8')
     .replaceAll(TEMPLATE_ORIGIN, originUrl)
@@ -82,13 +81,13 @@ const GL_URL = 'https://gitlab.com/acme/platform/shop/-/merge_requests/5';
 const ghPr = (head, over = {}) => ({ url: GH_URL, state: 'OPEN', headRefName: 'feat-x', headRefOid: head, isDraft: false, ...over });
 const glMr = (head, over = {}) => ({ web_url: GL_URL, state: 'opened', source_branch: 'feat-x', sha: head, draft: true, ...over });
 
-function guard(c, { prs, args = [], path = HOSTS, fail } = {}) {
+function guard(c, { prs, args = [], hosts = [HOSTS], fail } = {}) {
   const state = join(c.root, 'host.json');
   const log = join(c.root, 'host.log');
   writeFileSync(state, JSON.stringify(prs ?? { [GH_URL]: ghPr(c.head) }));
   const res = spawnSync(process.execPath, [script, '--checkout', c.work, ...args], {
     encoding: 'utf8',
-    env: { ...ENV, PATH: path, FAKE_HOST_STATE: state, FAKE_HOST_LOG: log, ...(fail ? { FAKE_HOST_FAIL: fail } : {}) },
+    env: { ...withPath([...hosts, GIT_FOLDER], { env: ENV, only: true }), ...FAKES, FAKE_HOST_STATE: state, FAKE_HOST_LOG: log, ...(fail ? { FAKE_HOST_FAIL: fail } : {}) },
   });
   const calls = existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((line) => JSON.parse(line)) : [];
   return { status: res.status, out: res.status === 0 ? JSON.parse(res.stdout) : null, err: res.stderr.trim(), calls };
@@ -156,7 +155,7 @@ describe('open-pr stateless guard', () => {
 
     const staleMirror = checkout();
     const mirror = join(staleMirror.root, 'mirror.git');
-    cpSync(staleMirror.remote, mirror, { recursive: true });
+    copy(staleMirror.remote, mirror);
     git(staleMirror.root, '--git-dir', mirror, 'update-ref', '-d', 'refs/heads/feat-x');
     git(staleMirror.work, 'remote', 'set-url', '--push', '--add', 'origin', mirror);
     const res2 = guard(staleMirror, { args: ['--pr', GH_URL, '--expected-head', staleMirror.head] });
@@ -244,7 +243,7 @@ describe('open-pr stateless guard', () => {
     assert.equal(failed.status, 1);
     assert.equal(failed.err, `refresh withheld: cannot read ${GH_URL}: HTTP 401: Bad credentials`);
 
-    const missing = guard(c, { args: ['--pr', GH_URL, '--expected-head', c.head], path: NO_GH });
+    const missing = guard(c, { args: ['--pr', GH_URL, '--expected-head', c.head], hosts: [] });
     assert.equal(missing.status, 1);
     assert.equal(missing.err, `refresh withheld: cannot read ${GH_URL}: gh is not installed`);
   });

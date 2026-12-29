@@ -53,13 +53,12 @@ automatically or save examples for later runs — and exclude any supplied examp
 open reference set and writable anchors, even when the same open issue also appears in the backlog
 search.
 
-Pass live open references (excluding supplied example IDs) to `wsjf.mjs` via stdin or a file (with
-today's date `YYYY-MM-DD`):
+Write the live open references (excluding supplied example IDs) as JSON,
+`[ { "id": "...", "title": "...", "description": "..." } ]`, to a file in the system's temporary directory,
+and pass it with today's date:
 
 ```bash
-node <skill-dir>/scripts/wsjf.mjs rank --today <YYYY-MM-DD> --format json <<'JSON'
-[ { "id": "...", "title": "...", "description": "..." } ]
-JSON
+node '<skill-dir>/scripts/wsjf.mjs' rank --input '<items.json>' --today <YYYY-MM-DD> --format json
 ```
 
 If neither live open references nor supplied examples exist, report that and leave targets unscored.
@@ -88,16 +87,14 @@ reference or example:
 
 ### 4. Rank and build blocks
 
-Combine live open references (excluding supplied example IDs) + targets (`"target": true`) and pipe
-to `rank` (tie-break: smaller Size, then higher TC), then build each target's and live anchor's
+Write live open references (excluding supplied example IDs) + scored targets (`"target": true`) to the
+file and `rank` it (tie-break: smaller Size, then higher TC), then build each target's and live anchor's
 block (use `upsert` when updating an existing description; never write blocks back to supplied
 examples):
 
 ```bash
-node <skill-dir>/scripts/wsjf.mjs rank --today <YYYY-MM-DD> --format json <<'JSON'
-[ ...references and scored targets... ]
-JSON
-node <skill-dir>/scripts/wsjf.mjs block --bv N --rroe N --tc N --size N --scored <YYYY-MM-DD>
+node '<skill-dir>/scripts/wsjf.mjs' rank --input '<items.json>' --today <YYYY-MM-DD> --format json
+node '<skill-dir>/scripts/wsjf.mjs' block --bv N --rroe N --tc N --size N --scored <YYYY-MM-DD>
 ```
 
 Return the ranked results (live references and targets only), rationales, problems, live anchors

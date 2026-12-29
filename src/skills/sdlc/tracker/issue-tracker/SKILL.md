@@ -123,13 +123,12 @@ An **id** is the tracker's key (`ENG-12`, `#42`, `PROJ-7`); a **target** matches
 
 ## Bounded reads
 
-Check a response's type before walking it, take only the sections a step needs, and summarise candidates
-as `<id> · <title> · <state>`. A **Search** follows every page, then deduplicates by id. Reuse evidence
+Take only the sections a step needs, and summarise candidates as `<id> · <title> · <state>`. A **Search** follows every page, then deduplicates by id. Reuse evidence
 within a run while its version is unchanged, but always run the pre-publication duplicate search.
 
 ## Safe writes
 
-These rules bind every operation that writes, whichever skill calls it:
+These rules bind every write, whichever skill calls it:
 
 1. **Authorized items only.** Write to an item only when the user named it or approved a plan or preview
    that includes it, and only within that scope. Items met through **Search**, `wsjf`,
@@ -182,7 +181,7 @@ Epic label: <yes|no>
 **Native, with fallback:** <calls; fallback behaviour>
 ```
 
-Each of the 12 numbered headings opens with `**Native.**`, `**Fallback.**`, or `**Native, with fallback:**`.
+Each numbered heading opens with `**Native.**`, `**Fallback.**`, or `**Native, with fallback:**`.
 `Epic label: no` tells `build-up-spec` to omit the `Epic` label.
 
 Read a capability's line before relying on it; treat `unknown` or no line as unsupported.

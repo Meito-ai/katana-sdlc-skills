@@ -1,7 +1,7 @@
 # GitHub adapter
 
 Tool: `gh` >= 2.94 (sub-issues, blocking links; `--duplicate-of` needs >= 2.88). Bodies: GFM. Pass
-`-R <owner/name>` on every call.
+`-R <owner/name>` on every call. Escape `'` as `'\''`; in PowerShell double `'`, `‘` and `’`.
 Body limit: 65536 characters
 
 ## Check
@@ -40,7 +40,7 @@ PRD is a `# Spec` section in the epic body.
 
 ## 3. Search
 
-**Native.** Terms: `gh issue list --state open --search "<terms> in:title,body" --json number,title,labels,body`.
+**Native.** Terms: `gh issue list --state open --search '<terms> in:title,body' --json number,title,labels,body`.
 Epics: `--state open --label Epic`. Level list: `--state open --limit 1000 --json number,title,labels,body`
 (filter `Epic` label).
 
@@ -48,16 +48,16 @@ Epics: `--state open --label Epic`. Level list: `--state open --limit 1000 --jso
 
 **Native, with fallback:** `Related: #<n>, …` at top of body (after `Epic:`); duplicate via Create then
 [Close as duplicate](#9-close-as-duplicate).
-`gh issue create -t <title> -F <body file> -l <label,…> --parent <n> --blocked-by <n,…>`.
+`gh issue create -t '<title>' -F '<body file>' -l <label,…> --parent <n> --blocked-by <n,…>`.
 
 ## 5. Update an item
 
-**Native, with fallback:** whole-body replace via fetch + `gh issue edit <n> -F <body file>`; related as in
-Create. `gh issue edit <n> -t <title> --add-label <l> --remove-label <l> --parent <n> --add-blocked-by <n>`.
+**Native, with fallback:** whole-body replace: `gh issue view <n> --json body --jq .body > '<body file>'`,
+`gh issue edit <n> -F '<body file>'`; related as in Create. `gh issue edit <n> -t '<title>' --add-label <l> --remove-label <l> --parent <n> --add-blocked-by <n>`.
 
 ## 6. Comment
 
-**Native.** `gh issue comment <n> -F <body file>`.
+**Native.** `gh issue comment <n> -F '<body file>'`.
 
 ## 7. Labels
 

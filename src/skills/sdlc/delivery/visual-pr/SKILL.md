@@ -28,18 +28,16 @@ place, preserves every human-authored line outside the block, and validates `scr
 
 1. **Read the change:** inspect the diff against the merge-base and commits. On a refresh, read the current description (`gh pr view --json body`) or target file.
 2. **Compose the content** following the structure below.
-3. **Write the block** via stdin:
+3. **Write the block**: save the content to a file in the system's temporary directory, and pass it:
    ```bash
-   node <skill-dir>/scripts/cli.mjs write [--pr <number> | --output <path>] [--checkout <path>] <<'MARKDOWN'
-   ...the content...
-   MARKDOWN
+   node '<skill-dir>/scripts/cli.mjs' write --input '<content.md>' [--pr <number> | --output '<path>'] [--checkout '<path>']
    ```
    Fix any contract error reported by the CLI and rerun.
 4. **Refresh** after every push: derive Summary and Evidence afresh from the full diff; carry Merge Danger over unless new commits change the door or blast radius.
 
 This skill only updates the managed block (in the PR description or `--output` file). It never commits, pushes, changes review status, or edits lines outside the block.
 
-In Claude Code, `scripts/hook.mjs` is an optional `PostToolUse` hook on `Bash` that reminds you when a `gh pr create` or `git push` leaves the PR's stamp behind `HEAD`. `setup-katana-skills` can install it.
+In Claude Code, `scripts/hook.mjs` is an optional `PostToolUse` hook on `Bash` and `PowerShell` that reminds you when a `gh pr create` or `git push` leaves the PR's stamp behind `HEAD`. `setup-katana-skills` can install it.
 
 ## Content
 

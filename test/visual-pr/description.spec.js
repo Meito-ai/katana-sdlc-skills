@@ -55,10 +55,10 @@ describe('upsertBlock', () => {
     assert.deepEqual(upsertBlock(null, NEW_BLOCK), { action: 'created', body: NEW_BLOCK });
   });
 
-  test('normalizes the CRLF line endings GitHub returns for browser edits', () => {
-    const result = upsertBlock(`Intro\r\n${OLD_BLOCK.replaceAll('\n', '\r\n')}`, NEW_BLOCK);
+  test('keeps the CRLF line endings GitHub returns for browser edits', () => {
+    const result = upsertBlock(`Intro\r\n${OLD_BLOCK.replaceAll('\n', '\r\n')}\r\nOutro`, NEW_BLOCK);
 
-    assert.equal(result.body, `Intro\n${NEW_BLOCK}`);
+    assert.equal(result.body, `Intro\r\n${NEW_BLOCK.replaceAll('\n', '\r\n')}\r\nOutro`);
   });
 });
 

@@ -16,6 +16,7 @@ test('checks local links, image paths and section fragments across the README an
   ].join('\n'));
   writeFileSync(join(root, 'docs/setup.md'), '## Pick `skills`\n[back](../README.md#katana)\n![lost](gone.svg)');
   writeFileSync(join(root, 'docs/orchestration.md'), '[setup](setup.md#pick-skills)');
+  writeFileSync(join(root, 'docs/platforms.md'), '# Platforms');
   const errors = checkLinks(root);
   assert.equal(errors.length, 4, errors.join('\n'));
   for (const link of ['docs/missing.md', 'bad.svg', '#absent', 'gone.svg']) {

@@ -4,7 +4,7 @@ Read this when `visual-pr` is picked or installed. It is unavailable off GitHub 
 
 ## Step 1: explore
 
-- **Tooling**: `node --version` (>= 20) and `gh auth status`.
+- **Tooling**: `gh auth status`.
 - **Claude Code settings**: `.claude/settings.json`, and whether its `PostToolUse` hooks already run
   `visual-pr/scripts/hook.mjs`.
 - **PR workflow doc**: a doc describing how PRs are opened here, e.g. `CONTRIBUTING.md` or
@@ -12,8 +12,7 @@ Read this when `visual-pr` is picked or installed. It is unavailable off GitHub 
 
 ## Step 2: questions
 
-- When `visual-pr` is picked but `node` or `gh` failed its check, say which and ask whether to install
-  it anyway.
+- When `visual-pr` is picked but `gh` failed its check, say so and ask whether to install it anyway.
 - **PR workflow line** (a PR workflow doc found). Recommend adding one line to it: open the PR, then
   write its description with `visual-pr` (on an existing PR or via `--output <file>`),
   and refresh it after each push.
@@ -24,21 +23,29 @@ Read this when `visual-pr` is picked or installed. It is unavailable off GitHub 
 
 **Write the PR workflow line** if the user wanted it; remove it when `visual-pr` was unselected.
 
-**Write the refresh hook** if wanted: add this entry to `hooks.PostToolUse` in `.claude/settings.json`,
-creating what is missing and keeping every other setting; remove it when unselected or declined.
+**Write the refresh hook** if wanted: one entry in `hooks.PostToolUse` of `.claude/settings.json`, creating
+what is missing and keeping every other setting. A hook that already runs `visual-pr/scripts/hook.mjs` is
+this one, perhaps from an older release: update its matcher, `command` and `args` in place and keep its
+other options. When other hooks share its entry, move it to its own, so that their matcher stays. Remove it
+when unselected or declined.
 
 ```json
 {
-  "matcher": "Bash",
+  "matcher": "Bash|PowerShell",
   "hooks": [
     {
       "type": "command",
-      "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/skills/visual-pr/scripts/hook.mjs\"; [ -f \"$f\" ] && node \"$f\" || true",
+      "command": "node",
+      "args": [
+        "-e",
+        "import(require('url').pathToFileURL(process.argv[1])).catch(() => {})",
+        "${CLAUDE_PROJECT_DIR}/.claude/skills/visual-pr/scripts/hook.mjs"
+      ],
       "timeout": 15
     }
   ]
 }
 ```
 
-Done when `.claude/settings.json` runs the refresh hook exactly when the user wanted it
-(`jq empty .claude/settings.json` passes).
+Done when `.claude/settings.json` is valid JSON and runs the refresh hook once when the user wanted it, else
+never.

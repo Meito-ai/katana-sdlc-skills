@@ -4,10 +4,12 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
+import { withPath } from '../helpers/fake-cli.js';
 import { detect, parsePnpmWorkspace } from '../../src/skills/paas/paas-pulumi-infra-setup/scripts/detect.mjs';
 
-const DETECT_PATH = new URL('../../src/skills/paas/paas-pulumi-infra-setup/scripts/detect.mjs', import.meta.url).pathname;
+const DETECT_PATH = fileURLToPath(new URL('../../src/skills/paas/paas-pulumi-infra-setup/scripts/detect.mjs', import.meta.url));
 
 // Builds a throwaway repo from a { 'relative/path': contents } map. Objects are
 // written as JSON, strings verbatim.
@@ -159,7 +161,6 @@ describe('detect', () => {
       run: fakeRun({
         'git remote get-url origin': 'git@github.com:acme/storefront.git',
         'git symbolic-ref --short refs/remotes/origin/HEAD': 'origin/trunk',
-        'apm --version': 'Agent Package Manager (APM) CLI version 0.32.0 (f0509d7)',
         'pulumi version': 'v3.268.0',
         'pulumi whoami': 'acme-org',
       }),
@@ -172,7 +173,7 @@ describe('detect', () => {
       defaultBranch: 'trunk',
     });
     assert.equal(report.repoName, 'storefront');
-    assert.deepEqual(report.apm, { manifest: true, cli: '0.32.0', pulumiMcp: true, pulumiSkills: ['pulumi-best-practices'] });
+    assert.deepEqual(report.apm, { manifest: true, pulumiMcp: true, pulumiSkills: ['pulumi-best-practices'] });
     assert.deepEqual(report.pulumi.cli, { version: 'v3.268.0', user: 'acme-org' });
     assert.deepEqual(report.agentFiles, { agents: true, claude: true, claudeReferencesAgents: true });
   });
@@ -199,7 +200,6 @@ describe('detect', () => {
 
     assert.deepEqual(report.git, { origin: null, github: false, repoName: null, defaultBranch: null });
     assert.deepEqual(report.pulumi.cli, { version: null, user: null });
-    assert.equal(report.apm.cli, null);
     assert.equal(report.repoName, 'shop');
   });
 
@@ -210,6 +210,7 @@ describe('detect', () => {
 
     assert.equal(report.git.github, false);
     assert.equal(report.git.repoName, 'shop');
+    assert.equal(detect(root, { run: fakeRun({ 'git remote get-url origin': 'C:\\repos\\store.git' }) }).git.repoName, 'store');
   });
 
   test('the CLI prints the report as JSON for the given directory', () => {
@@ -217,7 +218,7 @@ describe('detect', () => {
 
     const result = spawnSync(process.execPath, [DETECT_PATH, root], {
       encoding: 'utf8',
-      env: { ...process.env, PATH: dirname(process.execPath) },
+      env: withPath([dirname(process.execPath)], { only: true }),
     });
 
     assert.equal(result.status, 0, result.stderr);

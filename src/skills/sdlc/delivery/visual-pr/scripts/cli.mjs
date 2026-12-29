@@ -4,7 +4,7 @@
 // once the PR exists and HEAD is pushed. The content is composed by the
 // visual-pr skill; this only guards the contract and owns the block mechanics.
 //
-// Reads the content on stdin. `write` edits the PR description and nothing else; `write --output <path>`
+// Reads the content from `--input <file>`, or on stdin. `write` edits the PR description and nothing else; `write --output <path>`
 // puts the block into that file instead, stamped with local HEAD, and touches no PR (no `gh` runs).
 // Ends with one result: `done: <PR url>` (or `done: <path>`) on stdout, or `blocked: <reason>` on stderr
 // when a precondition the caller owns does not hold. Any other error is a defect in
@@ -15,7 +15,8 @@ import { statSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import process from 'node:process';
 import { buildBlock } from './contract.mjs';
-import { assertHeadMatchesPullRequest, upsertBlock } from './description.mjs';
+import { assertHeadMatchesPullRequest, eolOf, upsertBlock } from './description.mjs';
+import { program } from './program.mjs';
 
 // A stop the caller can resolve: a missing input, an unpushed head, a broken marker.
 class Blocked extends Error {}
@@ -27,7 +28,7 @@ let checkout;
 // that already exited raises EPIPE, which crashes the process when unhandled.
 function run(command, args, input) {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { cwd: checkout, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'] });
+    const child = spawn(program(command), args, { cwd: checkout, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
 
@@ -57,8 +58,8 @@ function run(command, args, input) {
   });
 }
 
-const USAGE = 'Usage: cli.mjs write [--pr <number> | --output <path>] [--checkout <path>] < content.md';
-const OPTIONS = ['pr', 'output', 'checkout'];
+const USAGE = 'Usage: cli.mjs write [--input <file>] [--pr <number> | --output <path>] [--checkout <path>]';
+const OPTIONS = ['input', 'pr', 'output', 'checkout'];
 
 function parseArguments(values) {
   const [command, ...rest] = values;
@@ -97,16 +98,20 @@ async function readPullRequest(prNumber) {
 }
 
 // A terminal on stdin means nothing was piped in: reading it would wait for typing.
-async function readContent() {
+async function readContent(input) {
   let content = '';
-  if (!process.stdin.isTTY) {
+  if (input !== undefined) {
+    content = await readFile(input, 'utf8').catch((error) => {
+      throw new Blocked(`cannot read ${input}: ${error.message}`);
+    });
+  } else if (!process.stdin.isTTY) {
     process.stdin.setEncoding('utf8');
     for await (const chunk of process.stdin) content += chunk;
   }
   if (content.trim() === '') {
-    throw new Blocked('missing content (pipe it on stdin)');
+    throw new Blocked('missing content (pass --input <file> or pipe it on stdin)');
   }
-  return content;
+  return content.replace(/^\uFEFF/, ''); // some Windows editors start a file with a byte order mark
 }
 
 function guarded(check) {
@@ -133,7 +138,7 @@ async function runWriteFile(options, content) {
   });
   const block = buildBlock({ content, sha: await readLocalHeadSha() });
   const { action, body } = guarded(() => upsertBlock(description, block));
-  await writeFile(options.output, `${body.trimEnd()}\n`).catch((error) => {
+  await writeFile(options.output, `${body.trimEnd()}${eolOf(body)}`).catch((error) => {
     throw new Blocked(`cannot write ${options.output}: ${error.message}`);
   });
 
@@ -144,7 +149,7 @@ async function runWrite(options) {
   if (options.output !== undefined && options.pr !== undefined) {
     throw new Error(`--output and --pr cannot be combined. ${USAGE}`);
   }
-  const content = await readContent();
+  const content = await readContent(options.input);
   if (options.output !== undefined) return runWriteFile(options, content);
 
   const pullRequest = await readPullRequest(options.pr);

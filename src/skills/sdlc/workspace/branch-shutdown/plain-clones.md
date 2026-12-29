@@ -18,7 +18,7 @@ in place.
 Run Step 3c, then clear the branch's katana run state, which bare clones drop with the worktree:
 
 ```bash
-node "<skill-dir>/scripts/gate.mjs" clear-state '<branch>'
+node '<skill-dir>/scripts/gate.mjs' clear-state '<branch>'
 ```
 
 Then run 3d, 3e and Step 4.

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
-import { mkdtemp, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { symlink, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { describe, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
+import { tempRoot } from '../helpers/git-fixture.js';
 import {
   computeWsjf,
   parseWsjfBlock,
@@ -16,7 +17,7 @@ import {
   WSJF_MARKER,
 } from '../../src/skills/sdlc/planning/wsjf/scripts/wsjf.mjs';
 
-const CLI_PATH = new URL('../../src/skills/sdlc/planning/wsjf/scripts/wsjf.mjs', import.meta.url).pathname;
+const CLI_PATH = fileURLToPath(new URL('../../src/skills/sdlc/planning/wsjf/scripts/wsjf.mjs', import.meta.url));
 const run = promisify(execFile);
 
 // Runs the CLI with `input` on stdin; resolves with stdout, rejects with the exit code and stderr.
@@ -88,6 +89,13 @@ describe('upsertWsjfSection', () => {
     assert.match(result, /\| 8 \| 3 \| 5 \| 55 \|/);
     assert.match(result, /^## Goal\nShip it\.\n\n## WSJF/);
     assert.match(result, /\n\n## Notes\nKeep me\.\n$/);
+  });
+
+  test('keeps CRLF line endings, in the section too', () => {
+    const before = `## Goal\n„Ünï“ $HOME\n\n${renderWsjfBlock({ ...SCORES, bv: 2 })}\n\n## Notes\nKeep me.\n`;
+    const crlf = (text) => text.replaceAll('\n', '\r\n');
+    assert.equal(upsertWsjfSection(crlf(before), SCORES), crlf(upsertWsjfSection(before, SCORES)));
+    assert.equal(upsertWsjfSection('Goal\r\n', SCORES), crlf(upsertWsjfSection('Goal\n', SCORES)));
   });
 
   test('writes into an empty description', () => {
@@ -173,7 +181,7 @@ describe('rankItems', () => {
 
 describe('cli', () => {
   test('rank prints the table with the target in bold', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'wsjf-'));
+    const dir = tempRoot();
     const input = join(dir, 'items.json');
     await writeFile(
       input,
@@ -185,6 +193,16 @@ describe('cli', () => {
     const { stdout } = await run('node', [CLI_PATH, 'rank', '--input', input, '--today', '2026-10-24']);
     assert.match(stdout, /\| 1 \| \*\*ENG-2 New epic\*\* \| 13 \| 5 \| 8 \| 144 \| 8 \| 18\.0 \| 2026-10-24 \| target \|/);
     assert.match(stdout, /\| 2 \| ENG-1 Reference \|/);
+  });
+
+  test('runs through a linked folder, on items saved with CRLF and a byte order mark', async () => {
+    const dir = tempRoot();
+    const input = join(dir, 'my items.json');
+    const items = [{ id: 'ENG-1', title: 'Zażółć "gęślą" `jaźń`', bv: 1, rroe: 1, tc: 1, size: 1 }];
+    await writeFile(input, `\uFEFF${JSON.stringify(items, null, 2).replaceAll('\n', '\r\n')}`);
+    await symlink(dirname(CLI_PATH), join(dir, 'linked'), 'junction');
+    const { stdout } = await run('node', [join(dir, 'linked', 'wsjf.mjs'), 'rank', '--input', input, '--format', 'json']);
+    assert.equal(JSON.parse(stdout).ranked[0].title, items[0].title);
   });
 
   test('MEI-225 AC6: rank reads the items on stdin when no --input is passed', async () => {
@@ -210,7 +228,7 @@ describe('cli', () => {
   });
 
   test('upsert writes the block into a description file', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'wsjf-'));
+    const dir = tempRoot();
     const file = join(dir, 'description.md');
     await writeFile(file, '## Goal\nShip it.\n');
     const { stdout } = await run('node', [

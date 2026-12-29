@@ -28,7 +28,7 @@ This skill is read-only: it never writes into a checkout, runs a repo's commands
 ### 1. Inventory
 
 ```bash
-node "<skill-dir>/scripts/inventory.mjs" "<home>"
+node '<skill-dir>/scripts/inventory.mjs' '<home>'
 ```
 
 `<home>` defaults to the current repository root (plain clone, bare-clone container, or any
