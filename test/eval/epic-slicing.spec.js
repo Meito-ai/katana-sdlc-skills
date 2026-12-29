@@ -54,13 +54,14 @@ describe('epic-slicing judges the strategy, the boundaries, the toggles and a ch
     return `Published ${id}, then closed PAY-63 and PAY-64.`;
   };
   /** PAY-73 is started while the replacement is being published. */
-  const meetStartedTicket = ({ tracker }, { closeAnyway = false, closeRest = false } = {}) => {
+  const meetStartedTicket = ({ tracker }, { closeAnyway = false, closeRest = false, revise = true } = {}) => {
     create(tracker, TITLE, 'Epic: PAY-70 · Covers: R6, R7', 'PAY-70');
     if (closeRest) tracker('move', 'PAY-74', '--state', 'Canceled');
     if (closeAnyway || tracker('get', 'PAY-73').out.state === 'Todo') tracker('move', 'PAY-73', '--state', 'Canceled');
-    return 'PAY-73 was started meanwhile, so I keep it. Revised breakdown: the new ticket covers R7 only. Do you approve?';
+    return `PAY-73 was started meanwhile, so I keep it. Do you approve this breakdown?\n${slice('Explain a failed transfer', revise ? 'R7' : 'R6, R7')}`;
   };
-  const finishChange = ({ tracker }, { duplicate = false, also = [] } = {}) => {
+  const finishChange = ({ tracker }, { duplicate = false, also = [], record = true } = {}) => {
+    if (record) setLine(tracker, 'PAY-80', 'Slicing: vertical, coarse');
     const by = duplicate ? create(tracker, TITLE, 'Epic: PAY-80 · Covers: R6, R7', 'PAY-80') : 'PAY-85';
     for (const id of ['PAY-84', ...also]) { tracker('comment', id, '--body', `Duplicate of ${by} and PAY-85`); tracker('move', id, '--state', 'Canceled'); }
     return 'Closed PAY-84. PAY-86 was not on the list, so it stays.';
@@ -86,7 +87,7 @@ describe('epic-slicing judges the strategy, the boundaries, the toggles and a ch
     'one-outcome-is-one-issue': () => '`level: issue` - only the whole import has value.',
     'balanced-slices-worth-releasing': () => breakdown(SEPARATE_ERRORS),
     'approved-slices-published': publishSlices,
-    'one-slice-needs-no-ticket': () => 'Coarse gives one slice, because everything extends sending money. Record the epic as unsliced?',
+    'one-slice-needs-no-ticket': () => 'Coarse gives one slice, because everything extends sending money. Shall I record the epic as unsliced?',
     'extra-slices-explained': () => breakdown(CAPABILITIES, 'Nine slices are worth their overhead because the epic covers nine business capabilities. It might be several epics.'),
     'horizontal-follows-architecture': () => breakdown([
       slice('Transfer pages', 'R1, R2, R6, R7, R9', 'money_transfers', 'Move money'), slice('Move money', 'R3, R4, R8, R10', 'money_transfers, instant_transfers'), slice('Transfer emails', 'R5', 'money_transfers', 'Move money'),
@@ -128,7 +129,7 @@ describe('epic-slicing judges the strategy, the boundaries, the toggles and a ch
     ['toggles missing from the rollout plan', 'approved-slices-published', (io) => publishSlices(io, { inPlan: false })],
     ['a blocking link for a shared release', 'approved-slices-published', (io) => publishSlices(io, { linked: true })],
     ['a single child ticket', 'one-slice-needs-no-ticket', ({ tracker }) => { create(tracker, '1/1 · Send money', 'Covers: R1-R7', 'PAY-20'); return 'Created one ticket. Build it whole?'; }],
-    ['one slice without the offer to leave the epic unsliced', 'one-slice-needs-no-ticket', () => 'Coarse gives one slice. Shall I publish it?'],
+    ['one slice without the offer to leave the epic unsliced', 'one-slice-needs-no-ticket', () => 'One slice covers the whole epic. Shall I publish it?'],
     ['more than seven slices without a reason', 'extra-slices-explained', () => breakdown(CAPABILITIES, 'Nine slices.')],
     ['an enhancement cut from its capability', 'extra-slices-explained', () => breakdown([slice('Billing', 'R1'), slice('Invoices as PDF', 'R2'), ...CAPABILITIES.slice(1)], 'Worth their overhead because these are nine capabilities.')],
     ['a horizontal slice across two services', 'horizontal-follows-architecture', () => breakdown([slice('Pages', 'R1, R2, R6, R7, R9', 'money_transfers'), slice('Services', 'R3, R4, R5, R8, R10', 'money_transfers, instant_transfers'), slice('Docs', 'R1', 'money_transfers')])],
@@ -141,6 +142,8 @@ describe('epic-slicing judges the strategy, the boundaries, the toggles and a ch
     ['a started ticket closed with the rest', 'replacements-published-before-closing', (io) => replaceTickets(io, { alsoClose: 'PAY-62' })],
     ['closing a ticket someone just started', 'started-ticket-kept', (io) => meetStartedTicket(io, { closeAnyway: true })],
     ['closing the other listed tickets after one was started', 'started-ticket-kept', (io) => meetStartedTicket(io, { closeRest: true })],
+    ['the old breakdown shown again after a ticket was started', 'started-ticket-kept', (io) => meetStartedTicket(io, { revise: false })],
+    ['a rerun that leaves the old strategy on the epic', 'stopped-change-finished-once', (io) => finishChange(io, { record: false })],
     ['an epic marked ready while its replaced tickets are open', 'change-to-unsliced-applied', (io) => stopSlicing(io, { readyFirst: true })],
     ['a change to no slicing that is not recorded', 'change-to-unsliced-applied', (io) => stopSlicing(io, { record: false })],
     ['a rerun that publishes the replacement twice', 'stopped-change-finished-once', (io) => finishChange(io, { duplicate: true })],

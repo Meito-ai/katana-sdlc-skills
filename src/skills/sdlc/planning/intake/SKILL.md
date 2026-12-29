@@ -53,9 +53,9 @@ Apply the first rule that matches, citing evidence from the request, code, candi
    **answer** ([answer.md](answer.md)).
 3. **Candidate tracks the same work** (same domain concept, unless explicitly excluded): route to
    **duplicate** (candidate item).
-4. **Epic with children** (unless `check-ready` judges it as built whole): if open children exist, route to
-   **ready** (`implement-issue` can deliver the spec graph or an unblocked child); if none are open, stop
-   and report no open children.
+4. **Epic with children** (unless `check-ready` judges it as built whole with requirements left): if open
+   children exist, route to **ready** (`implement-issue` can deliver the spec graph or an unblocked child);
+   if none are open, stop and report no open children.
 5. **New capability already implemented** in code/tests: route to **duplicate** (code location).
 6. **Needs slicing** (`check-ready` reports an epic with no slicing strategy or without the tickets its
    strategy needs, and its spec and technical design are settled): route to **slice**. An open blocker or

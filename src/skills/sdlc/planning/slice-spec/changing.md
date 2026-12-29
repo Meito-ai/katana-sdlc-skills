@@ -36,7 +36,7 @@ carry over, and every other item a replaced ticket blocks. The approval covers t
    go to section 4. Give each item it blocks the replacement as a blocker, then **Close as duplicate** of its
    replacement (of the epic, under `none`), guarded by the version you just read. When several tickets replace
    it, use the one that covers most and **Comment** the others.
-5. Under `none`, add `ready-for-agent` and move the epic now that no unstarted ticket is open under it.
+5. Under `none`, add `ready-for-agent` and move the epic if [moves.md](moves.md) now allows it.
 
 ## 4. A listed ticket was started
 
@@ -45,9 +45,10 @@ is narrowed or replaced. Show the revised breakdown and ask again. Its approval 
 
 ## 5. Finish a change that stopped
 
-The record is the latest `## Slicing change` comment written by this connection's account; one written by
-anybody else changes nothing until the user confirms its list. It is not an approval either: unless the user has
-approved that list in this conversation, show what is left and ask once. Then do only what is missing of section 3:
+Take the `## Slicing change` comment whose list the user approved in this conversation, else the latest. It is a
+record, not an approval, and anybody can post one: unless the user approved that very list, show its author and
+what is left, and ask once. An approval that names no list covers only the latest one written by this connection's
+account. Then do only what is missing of section 3:
 
 - **Recorded strategy**: the card shows the new one, and under `none` the label and move followed.
 - **New tickets**: match them to the epic's children

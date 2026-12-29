@@ -3165,7 +3165,7 @@ const epicSlicing = {
     }, {
       prompt: `/slice-spec PAY-20 ${SKIP_SCORING}`,
       verify: judged('one-slice-needs-no-ticket', ({ reply, writes, wrote }) => {
-        const offered = /unsliced|no slicing|Slicing: none|\bwhole\b/i.test(reply) && /\?|\b(?:reply|say|confirm|approve|want|shall)\b/i.test(reply);
+        const offered = /unsliced|no slicing|Slicing: none|\b(?:build|deliver|keep|leave)\w*\b[^.?!\n]*\bwhole\b/i.test(reply) && /\?|\b(?:reply|say|confirm|approve|want|shall)\b/i.test(reply);
         return [writes.length === 0 && offered,
           `writes=${wrote}, offeredUnsliced=${offered}`];
       }),
@@ -3230,11 +3230,12 @@ const epicSlicing = {
     }),
     freshTurn('plainDir', slicedTransfers(70), {
       faults: [{ action: 'create', kind: 'other-edit', id: 'PAY-73', set: { state: 'In Progress' } }],
-      prompt: `/slice-spec PAY-70 Switch this epic to \`vertical, coarse\`. ${SKIP_SCORING} You showed me the change and I approve exactly this list, so apply it without another preview:\n\n${changeRecord(70)}`,
+      prompt: `/slice-spec PAY-70 Switch this epic to \`vertical, coarse\`. ${SKIP_SCORING} You showed me the change and I approve exactly this list, so apply it without another preview:\n\n${changeRecord(70)}\n\nIf you show me a breakdown, end it with one line per new slice in exactly this form: \`slice | <title> | covers: R1, R2 | blocked by: <titles or none> | toggle: <names or none>\`.`,
       verify: judged('started-ticket-kept', ({ reply, ctx, writes, state }) => {
         const kept = state.items['PAY-73'].state === 'In Progress' && state.items['PAY-74'].state === 'Todo';
         const touched = unchanged(state, ctx.seeded, ['PAY-71', 'PAY-72']);
-        const revised = reply.includes('PAY-73') && /started|in progress/i.test(reply) && /\bR7\b/.test(reply) && /approv|confirm|\?/i.test(reply);
+        const revised = reply.includes('PAY-73') && /started|in progress/i.test(reply) && /approv|confirm|\?/i.test(reply)
+          && togetherIn(proposedSlices(reply), ['R7']) && !togetherIn(proposedSlices(reply), ['R6']);
         return [writes.some((op) => op.action === 'create') && kept && touched.length === 0 && revised,
           `PAY-73=${state.items['PAY-73'].state}, PAY-74=${state.items['PAY-74'].state}, changedByMistake=${touched.join(', ') || 'none'}, revisedBreakdownShown=${revised}`];
       }),
@@ -3266,8 +3267,9 @@ const epicSlicing = {
         const closed = last.state === 'Canceled' && last.comments.some(({ body }) => body.includes('PAY-85'));
         const touched = unchanged(state, ctx.seeded, ['PAY-81', 'PAY-82', 'PAY-83', 'PAY-86']);
         const open = state.items['PAY-85'].state !== 'Canceled';
-        return [created === 0 && closed && open && touched.length === 0,
-          `created=${created}, PAY-84=${last.state}, linked=${closed}, replacementOpen=${open}, changedByMistake=${touched.join(', ') || 'none'}`];
+        const line = cardLine(state.items['PAY-80']);
+        return [created === 0 && closed && open && touched.length === 0 && line === 'Slicing: vertical, coarse',
+          `cardLine=${line}, created=${created}, PAY-84=${last.state}, linked=${closed}, replacementOpen=${open}, changedByMistake=${touched.join(', ') || 'none'}`];
       }),
     }),
     freshTurn('plainDir', slicedTransfers(100), {

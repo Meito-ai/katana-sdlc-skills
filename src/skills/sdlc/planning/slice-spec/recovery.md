@@ -33,7 +33,7 @@ If any label creation, ticket creation, blocker write, move, or epic update is s
    If a page fails or closed children cannot be shown, pause: a missing child may already exist.
 3. **Match one-to-one**: first by ids the earlier run reported, then by normalized title (no `n/N · ` prefix,
    case and spacing ignored) with a scope that fits the slice. A closed child still counts as published, unless
-   an earlier `## Slicing change` lists it under `Close:`. If
+   an earlier `## Slicing change` closed it as a duplicate. If
    one ticket matches several children, one child matches several tickets, or title and scope disagree, list
    the matches and pause before writing.
 4. **Leave matched children as they are**: title, body, state and human edits, even where they differ from the
