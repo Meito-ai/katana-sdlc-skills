@@ -4,7 +4,7 @@
 
 Once requirements are settled, assess technical choices with `tech-design` against the codebase,
 conventions, and accepted ADRs. Recheck after a material scope or criteria change. Ask about UX
-independently and decide issue versus epic last.
+independently, then decide issue versus epic, and last how to slice an epic.
 
 - **Routine** (follows existing patterns, settled by an accepted ADR, or local and reversible):
   skip the timing question, technical questions, and design approval. In step 5 let `draft-spec`

@@ -4,7 +4,8 @@ Applies when the input is a tracker item or an overlap question chooses to refin
 
 - **Read (step 1)**: **Fetch an item** (title, description, comments, labels, parent, children, PRD).
   Pass the existing card/issue and PRD into step 5.
-- **Preserved**: the card's `Slicing:` line, comments, assignee, state, cycle, parent, existing relations, `needs-ui-design`
+- **Preserved**: the card's `Slicing:` line (on an epic with tickets, only `slice-spec` changes the
+  strategy), comments, assignee, state, cycle, parent, existing relations, `needs-ui-design`
   (only designers clear `needs-ui-design`), and unrelated labels (update labels incrementally per
   `draft-spec`'s label plan). Re-score existing `## WSJF` in step 7 when `wsjf` is installed;
   otherwise keep it unchanged.
