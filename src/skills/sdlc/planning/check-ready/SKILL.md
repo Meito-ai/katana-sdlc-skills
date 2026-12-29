@@ -34,9 +34,10 @@ that epic is delivered. A repo's saved default is not a choice for it.
     `/slice-spec <id>`.
   - No line, or an unrecognised one: **not ready: no slicing strategy**. Name `/slice-spec <id>`, which settles
     the strategy and drafts the tickets, or recording `Slicing: none` to have it built whole.
-- An epic recorded as `Slicing: none` whose tickets are all started, finished or closed without being built is
-  built whole for the rest: **ready: epic-as-issue** once checks 3 and 4 pass, naming the requirements that no
-  started or finished ticket covers. If they cover everything, nothing is left to build on the epic itself.
+- An epic recorded as `Slicing: none` whose tickets are all started (in progress or later, or a branch or PR
+  carries the ticket's id), finished or closed without being built is built whole for the rest: **ready:
+  epic-as-issue** once checks 3 and 4 pass, naming the requirements that no started or finished ticket covers.
+  If they cover everything, nothing is left to build on the epic itself.
 - Any other epic with children is delivered through them and is checked per child ticket: independent open
   children that pass checks 3 and 4 are ready for `implement-issue` (which reports blocked or not-ready
   children without moving or coding them and continues independent ready tickets); when every child is
