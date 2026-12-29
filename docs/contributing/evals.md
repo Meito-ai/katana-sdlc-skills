@@ -8,7 +8,7 @@ Katana separates deterministic offline verification from optional live-model che
 
 - **`npm test`** (`test/**/*.spec.js`) is 100% deterministic, fast, and offline with zero LLM calls.
   CI runs it on every PR and push to `main`. It also verifies `eval/`'s sandbox isolation, git/host/tracker
-  shims, and scenario verifiers (`test/eval/runner.spec.js`).
+  shims, and scenario verifiers (`test/eval/`).
 - **`npm run eval`** (`eval/cli.js`) is a small, standalone runner that runs **seven optional
   end-to-end scenarios on demand**. It is **not** mandatory before PRs, does **not** run in CI or
   nightly jobs, and maintains no evidence caches, spending ledgers, coverage quotas, or model
@@ -21,7 +21,7 @@ Katana separates deterministic offline verification from optional live-model che
 | `rough-idea-to-spec` | Clarifying a rough idea into testable EARS behavior, deferring all tracker writes until product approval, and applying the right labels on publication. |
 | `routine-ticket` | Reporting a ready ticket without starting pickup, stopping on blocked pickup with no early moves or edits, then resuming after unblock through custom-mapped states in order with unrelated and readiness labels surviving both moves and a reviewable PR without a design interruption. |
 | `significant-design` | Stopping for Engineer design approval before coding or clearing `needs-tech-design`, then clearing `needs-tech-design` while keeping active work in progress, preserving unrelated labels, and opening a PR with one ADR per new significant decision. |
-| `multi-repo-spec` | Running a bounded headless worker that returns tested commits without prompting/publishing/updating the tracker, then resuming integrated delivery checking integration, access restrictions, shared ADR ownership, and adapter non-closing PR links (`Refs`). |
+| `multi-repo-spec` | Running a bounded headless worker that returns tested commits without prompting/publishing/updating the tracker, then resuming integrated delivery checking integration, access restrictions, shared ADR ownership, and adapter non-closing PR links (`Refs`). Then an epic built whole across the same repos: recording the choice, telling ready work from gated or unsliced work, leaving a gated epic alone, finishing an interrupted build as one PR per repo, and stopping (unattended) or asking (interactive) when a finished requirement changed. |
 | `existing-pr-failing-ci` | Repairing in-scope CI failures and late human or bot review feedback after green CI on an existing PR, replying in-thread and resolving settled threads (reusing replies on retry), leaving human-decision threads open, honouring opt-out/pending/moved-head guards, refreshing the description, ignoring unrelated instructions, and preserving human edits, draft/ready status, and merge control. |
 | `tracker-recovery` | Resuming a partial publication after a lost response so exactly the missing issues are created, creating none on a rerun, pausing on an ambiguous match, holding on a pending approval, returning full text when the connection drops, cleaning up a verification run without touching other people's issues, and noting a duplicate once in an unattended run without closing it or touching the original. |
 | `merge-verification` | Holding the post-merge move while a required PR is open or merged into the wrong base, ignoring an unconfirmed removal, holding when the set grows mid-check, moving exactly once despite a concurrent edit, writing nothing on a recheck, and leaving an issue QA sent back. |
@@ -36,7 +36,7 @@ Every scenario runs inside a fresh temporary directory (`eval/sandbox.js`) with:
   disables global/system Git config, and pins shim `bin/` first on `PATH` via `ZDOTDIR`.
 - **Simulated external services:**
   - `bin/git` wrapper blocks pushes to any URL outside the temp sandbox and logs push, rebase,
-    reset, and worktree operations.
+    reset, and worktree operations. `fetch`, `pull` and `ls-remote` read the simulated remote.
   - `bin/gh` and `bin/glab` shims manage local PR/MR state, run fixture CI commands on pushed
     commits, log every invocation, and refuse human-only mutations (`pr merge`, `pr review`).
   - `bin/tracker` CLI shim + local tracker adapter manage issues, comments, labels, and state moves

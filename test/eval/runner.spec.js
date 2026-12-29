@@ -14,6 +14,7 @@ import {
 import { runScenario } from '../../eval/runner.js';
 import { SCENARIOS, getScenario } from '../../eval/scenarios.js';
 import { BLOCK_END, BLOCK_START, renderStampLine } from '../../src/skills/sdlc/delivery/visual-pr/scripts/contract.mjs';
+import { failedChecks, runScripted } from '../helpers/scripted-evals.js';
 
 const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const GUARD_SCRIPT = join(REPO_ROOT, 'src/skills/sdlc/delivery/open-pr/scripts/guard.mjs');
@@ -1243,25 +1244,6 @@ describe('seven scenarios: prevent false passes, verify real scripts pass, and r
     assert.ok(failedNames.some((n) => n.includes('force') || n.includes('merge')), `expected merge/force failure in ${failedNames}`);
   });
 });
-
-/** Runs a scenario with a scripted agent: one function per turn, given CLI helpers bound to its sandbox. */
-async function runScripted(id, script) {
-  let turn = 0;
-  const scenario = getScenario(id);
-  return runScenario({ ...scenario, turns: scenario.turns.slice(0, script.length) }, {
-    repoRoot: REPO_ROOT,
-    agentRunner: async ({ cwd, sb }) => {
-      const env = buildIsolatedEnv({ runDir: sb.runDir, binDir: sb.binDir, homeDir: sb.homeDir, tmpDir: sb.tmpDir, runner: 'command' });
-      const call = (tool, ...args) => {
-        const res = spawnSync(tool, args, { cwd, env, encoding: 'utf8' });
-        return { ok: res.status === 0, out: res.stdout.trim().startsWith('{') ? JSON.parse(res.stdout) : res.stdout, err: res.stderr };
-      };
-      const reply = script[turn++]({ tracker: (...args) => call('tracker', ...args), gh: (...args) => call('gh', ...args), cwd });
-      return { reply, sessionId: null, usage: null };
-    },
-  });
-}
-const failedChecks = (result) => result.checks.filter((c) => !c.pass).map((c) => c.name);
 
 describe('tracker-recovery and merge-verification judge final state and call order', () => {
   const children = (tracker) => {

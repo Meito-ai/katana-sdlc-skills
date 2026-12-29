@@ -26,6 +26,8 @@ supplies Katana and its dependencies, skip local APM installation in the target 
   - Follows routine patterns directly; if a significant open technical decision or unclear blocker
     remains unresolved, stops and reports the options and recommendation in prose instead of
     guessing or blocking on an interactive prompt.
+  - On a rerun, continues from the commits already on the branch. If a finished requirement changed in
+    the spec since, stops and names it without changing code.
   - Uses `tdd` and `diagnosing-bugs`, includes ADRs for approved significant decisions, runs
     applicable checks, commits tested work locally before `code-review` / `security-review`, and
     commits any review fixes before rechecking.

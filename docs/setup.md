@@ -57,7 +57,7 @@ An Engineer can pick it up there to finish technical design before coding.
 | `needs-spec` | Backlog | Scope or acceptance criteria need work. |
 | `needs-tech-design` | Todo / Ready | Only technical design remains open on the issue. |
 | `needs-ui-design` | Backlog / In Design | A Product Designer still needs to supply UX design. |
-| `ready` | Todo / Ready | An issue is ready for implementation or an epic has been sliced. |
+| `ready` | Todo / Ready | An issue or an epic built whole is ready for implementation, or an epic has been sliced. |
 | `in-progress` | In Progress | Optional execution move when `implement-issue` starts work. |
 | `in-review` | In Review | Optional execution move when PRs are published and ready for review. |
 | `merged` | QA / Release | Optional move after every required PR has merged. See [after a merge](#after-a-merge). |
@@ -107,8 +107,29 @@ coding with `tech-design`:
   alternatives, rationale, consequences) in the owning repo (following repo convention or
   `docs/architecture/adr/`).
 
-An **epic** settles significant technical design before `/slice-spec <id>` creates child tickets.
-Missing UX design allows slicing, tagging only affected child tickets with `needs-ui-design`.
+An **epic** settles significant technical design before it is sliced or built whole.
+Missing UX design allows slicing, tagging only affected child tickets with `needs-ui-design`. It holds
+an epic that is built whole.
+
+### Slice an epic or build it whole
+
+`build-up-spec` asks once, after publishing an epic. The answer decides how the epic is delivered:
+
+| Choice | On the epic | What happens next |
+| --- | --- | --- |
+| Slice now | Child tickets | `implement-issue` delivers the epic through its tickets. |
+| Build it whole | `Slicing: none` on the card, then `ready-for-agent` | `/implement-issue <id>` delivers every requirement as one PR per changed repo. |
+| Decide later | Nothing | A small epic can be built as it is. A larger one needs `/slice-spec <id>` or a `Slicing: none` line first. |
+
+`ready-for-agent` waits until no `needs-*` label is left, and an open blocker stops pickup as it does for
+a ticket. Whoever adds the `Slicing: none` line by hand, or removes `needs-ui-design` as the last gate, adds
+the label too. If your automation picks up everything labelled `ready-for-agent`, it now also picks up these epics.
+
+### Continue an interrupted build
+
+Run `/implement-issue <id>` again. Each commit names the requirement it completes, so the new run finds the
+branch, rechecks what is done and builds the rest. If the spec of a finished requirement changed since,
+it names the requirement and asks whether to continue or restart. An unattended run stops and reports it.
 
 ## Language
 

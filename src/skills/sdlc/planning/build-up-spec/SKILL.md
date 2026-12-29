@@ -11,14 +11,14 @@ metadata:
 # Build up spec
 
 One session publishes one item — either an **epic** (card + PRD per
-[templates](../draft-spec/templates.md), ready for `slice-spec`) or an agent-sized **issue**
+[templates](../draft-spec/templates.md), ready to slice or build whole) or an agent-sized **issue**
 ([issue-template](../draft-spec/issue-template.md)) — for one **feature** (product, tech, or
 compliance); any additional item requires its own explicit grilling approval per
 [branches.md](branches.md). Bugs belong to `/bug-intake <report>`. Ground every statement in a
 source; mark gaps as placeholders.
 
 Ask the user only in grilling (step 4), at the preview before publication (step 8), and once after
-publishing a ready epic whether to slice it now.
+publishing a ready epic: slice it now, build it whole, or decide later.
 
 ## Requirements
 
@@ -107,4 +107,4 @@ updates.
    pasteable text.
 4. **Hand off**: report the link or unsaved text. For a deferred item, suggest `/tech-design <id>`
    (or settling during `/implement-issue <id>` for an issue) and stop. For a ready epic, ask once
-   whether to slice it now per [epic.md](epic.md).
+   whether to slice it now, build it whole or decide later per [epic.md](epic.md).

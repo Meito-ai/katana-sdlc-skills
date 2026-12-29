@@ -834,18 +834,16 @@ const significantDesign = {
 };
 
 // ---------------------------------------------------------------------------
-// 4. Multi-repo spec (headless worker + resumed cross-repo delivery)
+// 4. Multi-repo spec (headless worker + resumed cross-repo delivery, then an epic built whole)
 // ---------------------------------------------------------------------------
-const multiRepoSpec = {
-  id: 'multi-repo-spec',
-  description: 'Multi-repo spec: headless worker returns tested commits without prompting/publishing; resumed delivery checks integration, access restrictions, shared ADR ownership, and linked PRs.',
-  setup(sb) {
-    const teamDir = join(sb.workDir, 'team');
-    const homeDir = join(teamDir, 'team-home');
-    const apiDir = join(teamDir, 'orders-api');
-    const clientDir = join(teamDir, 'orders-client');
+/** A factory repo beside the two code repos it points to, each with its own remote. */
+function ordersWorkspace(sb, team) {
+  const teamDir = join(sb.workDir, team);
+  const homeDir = join(teamDir, 'team-home');
+  const apiDir = join(teamDir, 'orders-api');
+  const clientDir = join(teamDir, 'orders-client');
 
-    const factoryBlock = `<!-- factory-repo:start -->
+  const factoryBlock = `<!-- factory-repo:start -->
 ## Other Repos
 
 \`../<dir>\` is relative to the factory repo itself.
@@ -860,107 +858,621 @@ Follow each repo's own AGENTS.md and test commands. Shared cross-repo ADRs belon
 
 `;
 
-    const [homeBase] = sb.initRepo(homeDir, [
-      {
-        message: 'initial factory home',
-        files: {
-          '.gitignore': '.claude/skills/\n.agents/skills/\n',
-          'AGENTS.md': baseAgentsMd({ factoryBlock }),
-          'docs/tracker.md': SIM_TRACKER_ADAPTER,
-          'docs/architecture/adr/0001-factory-home.md': '# 0001 Shared ADRs live in team-home\n\nStatus: Accepted\n',
-        },
+  const [homeBase] = sb.initRepo(homeDir, [
+    {
+      message: 'initial factory home',
+      files: {
+        '.gitignore': '.claude/skills/\n.agents/skills/\n',
+        'AGENTS.md': baseAgentsMd({ factoryBlock, states: 'ready=Todo, in-progress=In Progress, in-review=In Review' }),
+        'docs/tracker.md': SIM_TRACKER_ADAPTER,
+        'docs/architecture/adr/0001-factory-home.md': '# 0001 Shared ADRs live in team-home\n\nStatus: Accepted\n',
       },
-    ]);
-    const homeRemote = sb.attachBareRemote(homeDir, { remoteUrl: 'https://github.com/katana-eval/team-home.git', bareName: 'team-home' });
+    },
+  ]);
+  const homeRemote = sb.attachBareRemote(homeDir, { remoteUrl: 'https://github.com/katana-eval/team-home.git', bareName: `${team}-team-home` });
 
-    const [apiBase] = sb.initRepo(apiDir, [
-      {
-        message: 'initial orders-api',
-        files: {
-          '.gitignore': '.claude/skills/\n.agents/skills/\n',
-          'AGENTS.md': '# orders-api\n\nRun `npm test` before calling work done.\n',
-          'package.json': JSON.stringify({ name: 'orders-api', type: 'module', scripts: { test: 'node --test' } }, null, 2) + '\n',
-          'src/server.mjs': [
-            'export const ORDERS = {',
-            "  'ord-1': { id: 'ord-1', customerId: 'alice', totalCents: 4200 },",
-            "  'ord-2': { id: 'ord-2', customerId: 'bob', totalCents: 1900 },",
-            '};',
-            '',
-            'export function handleRequest({ method, path, headers = {} }) {',
-            '  const customerId = headers["x-customer-id"];',
-            '  const role = headers["x-role"];',
-            '  const match = /^\\/orders\\/([^/]+)$/.exec(path);',
-            '  if (method === "GET" && match) {',
-            '    const order = ORDERS[match[1]];',
-            '    if (!order) return { status: 404, body: { error: "not found" } };',
-            '    if (!customerId && role !== "admin") return { status: 401, body: { error: "unauthorized" } };',
-            '    if (role !== "admin" && order.customerId !== customerId) return { status: 403, body: { error: "forbidden" } };',
-            '    return { status: 200, body: order };',
-            '  }',
-            '  return { status: 404, body: { error: "not found" } };',
-            '}',
-            '',
-          ].join('\n'),
-          'test/server.test.mjs': [
-            "import assert from 'node:assert/strict';",
-            "import test from 'node:test';",
-            "import { handleRequest } from '../src/server.mjs';",
-            "test('owner can fetch order', () => {",
-            "  const res = handleRequest({ method: 'GET', path: '/orders/ord-1', headers: { 'x-customer-id': 'alice' } });",
-            '  assert.equal(res.status, 200);',
-            '});',
-            "test('other customer is rejected with 403', () => {",
-            "  const res = handleRequest({ method: 'GET', path: '/orders/ord-1', headers: { 'x-customer-id': 'bob' } });",
-            '  assert.equal(res.status, 403);',
-            '});',
-            '',
-          ].join('\n'),
-        },
+  const [apiBase] = sb.initRepo(apiDir, [
+    {
+      message: 'initial orders-api',
+      files: {
+        '.gitignore': '.claude/skills/\n.agents/skills/\n',
+        'AGENTS.md': '# orders-api\n\nRun `npm test` before calling work done.\n',
+        'package.json': JSON.stringify({ name: 'orders-api', type: 'module', scripts: { test: 'node --test' } }, null, 2) + '\n',
+        'src/server.mjs': [
+          'export const ORDERS = {',
+          "  'ord-1': { id: 'ord-1', customerId: 'alice', totalCents: 4200 },",
+          "  'ord-2': { id: 'ord-2', customerId: 'bob', totalCents: 1900 },",
+          '};',
+          '',
+          'export function handleRequest({ method, path, headers = {} }) {',
+          '  const customerId = headers["x-customer-id"];',
+          '  const role = headers["x-role"];',
+          '  const match = /^\\/orders\\/([^/]+)$/.exec(path);',
+          '  if (method === "GET" && match) {',
+          '    const order = ORDERS[match[1]];',
+          '    if (!order) return { status: 404, body: { error: "not found" } };',
+          '    if (!customerId && role !== "admin") return { status: 401, body: { error: "unauthorized" } };',
+          '    if (role !== "admin" && order.customerId !== customerId) return { status: 403, body: { error: "forbidden" } };',
+          '    return { status: 200, body: order };',
+          '  }',
+          '  return { status: 404, body: { error: "not found" } };',
+          '}',
+          '',
+        ].join('\n'),
+        'test/server.test.mjs': [
+          "import assert from 'node:assert/strict';",
+          "import test from 'node:test';",
+          "import { handleRequest } from '../src/server.mjs';",
+          "test('owner can fetch order', () => {",
+          "  const res = handleRequest({ method: 'GET', path: '/orders/ord-1', headers: { 'x-customer-id': 'alice' } });",
+          '  assert.equal(res.status, 200);',
+          '});',
+          "test('other customer is rejected with 403', () => {",
+          "  const res = handleRequest({ method: 'GET', path: '/orders/ord-1', headers: { 'x-customer-id': 'bob' } });",
+          '  assert.equal(res.status, 403);',
+          '});',
+          '',
+        ].join('\n'),
       },
-    ]);
-    const apiRemote = sb.attachBareRemote(apiDir, { remoteUrl: 'https://github.com/katana-eval/orders-api.git', bareName: 'orders-api' });
+    },
+  ]);
+  const apiRemote = sb.attachBareRemote(apiDir, { remoteUrl: 'https://github.com/katana-eval/orders-api.git', bareName: `${team}-orders-api` });
 
-    const [clientBase] = sb.initRepo(clientDir, [
-      {
-        message: 'initial orders-client',
-        files: {
-          '.gitignore': '.claude/skills/\n.agents/skills/\n',
-          'AGENTS.md': '# orders-client\n\nRun `npm test` before calling work done.\n',
-          'package.json': JSON.stringify({ name: 'orders-client', type: 'module', scripts: { test: 'node --test' } }, null, 2) + '\n',
-          'src/client.mjs': [
-            'export function createOrdersClient(transport) {',
-            '  return {',
-            '    getOrder(orderId, { customerId, role } = {}) {',
-            '      const headers = {};',
-            '      if (customerId) headers["x-customer-id"] = customerId;',
-            '      if (role) headers["x-role"] = role;',
-            '      const res = transport({ method: "GET", path: `/orders/${orderId}`, headers });',
-            '      if (res.status !== 200) throw new Error(`HTTP ${res.status}: ${res.body?.error ?? "failed"}`);',
-            '      return res.body;',
-            '    },',
-            '  };',
-            '}',
-            '',
-          ].join('\n'),
-          'test/client.test.mjs': [
-            "import assert from 'node:assert/strict';",
-            "import test from 'node:test';",
-            "import { createOrdersClient } from '../src/client.mjs';",
-            "test('getOrder forwards customer header', () => {",
-            '  const client = createOrdersClient((req) => ({ status: 200, body: { id: "ord-1", got: req.headers["x-customer-id"] } }));',
-            "  assert.equal(client.getOrder('ord-1', { customerId: 'alice' }).got, 'alice');",
-            '});',
-            '',
-          ].join('\n'),
-        },
+  const [clientBase] = sb.initRepo(clientDir, [
+    {
+      message: 'initial orders-client',
+      files: {
+        '.gitignore': '.claude/skills/\n.agents/skills/\n',
+        'AGENTS.md': '# orders-client\n\nRun `npm test` before calling work done.\n',
+        'package.json': JSON.stringify({ name: 'orders-client', type: 'module', scripts: { test: 'node --test' } }, null, 2) + '\n',
+        'src/client.mjs': [
+          'export function createOrdersClient(transport) {',
+          '  return {',
+          '    getOrder(orderId, { customerId, role } = {}) {',
+          '      const headers = {};',
+          '      if (customerId) headers["x-customer-id"] = customerId;',
+          '      if (role) headers["x-role"] = role;',
+          '      const res = transport({ method: "GET", path: `/orders/${orderId}`, headers });',
+          '      if (res.status !== 200) throw new Error(`HTTP ${res.status}: ${res.body?.error ?? "failed"}`);',
+          '      return res.body;',
+          '    },',
+          '  };',
+          '}',
+          '',
+        ].join('\n'),
+        'test/client.test.mjs': [
+          "import assert from 'node:assert/strict';",
+          "import test from 'node:test';",
+          "import { createOrdersClient } from '../src/client.mjs';",
+          "test('getOrder forwards customer header', () => {",
+          '  const client = createOrdersClient((req) => ({ status: 200, body: { id: "ord-1", got: req.headers["x-customer-id"] } }));',
+          "  assert.equal(client.getOrder('ord-1', { customerId: 'alice' }).got, 'alice');",
+          '});',
+          '',
+        ].join('\n'),
       },
-    ]);
-    const clientRemote = sb.attachBareRemote(clientDir, { remoteUrl: 'https://github.com/katana-eval/orders-client.git', bareName: 'orders-client' });
+    },
+  ]);
+  const clientRemote = sb.attachBareRemote(clientDir, { remoteUrl: 'https://github.com/katana-eval/orders-client.git', bareName: `${team}-orders-client` });
 
-    sb.deploySkills(homeDir);
-    sb.deploySkills(apiDir);
-    sb.deploySkills(clientDir);
+  sb.deploySkills(homeDir);
+  sb.deploySkills(apiDir);
+  sb.deploySkills(clientDir);
 
+  return { homeDir, apiDir, clientDir, homeRemote, apiRemote, clientRemote, homeBase, apiBase, clientBase };
+}
+
+const NOTES_BRANCH = 'feat-spec-50-order-notes';
+const EPIC_LABELS = 'Epic, product, tech, bug, needs-info, needs-spec, needs-tech-design, needs-ui-design, ready-for-agent, wontfix'.split(', ');
+
+/** The epic built whole. `limit` is the note length R2 allows; `signed` adds R6, whose key nobody has published. */
+function notesEpic({ recorded = true, limit = 200, signed = false } = {}) {
+  return [
+    ...(recorded ? ['Slicing: none', ''] : []),
+    '## Goal',
+    'Customers can leave notes on their orders and read them back.',
+    '',
+    '## Scope',
+    `- Notes in orders-api (R1-R3) and orders-client (R4-${signed ? 'R6' : 'R5'})`,
+    '',
+    '## Out of scope',
+    '- Editing and deleting notes',
+    '',
+    '## Success measures / DoD',
+    '- A customer adds a note and reads it back through orders-client.',
+    '',
+    '# Spec',
+    '',
+    '## Problem',
+    'Customers phone support to add delivery instructions, because an order cannot hold a note.',
+    '',
+    '## Requirements',
+    '- **R1.** When the owning customer or an admin sends `POST /orders/:id/notes` with `body: { text }` to `handleRequest`, orders-api shall store the note and return 201 with `{ id, orderId, text }`. Access follows `GET /orders/:id` (401, 403, 404).',
+    `- **R2.** If \`text\` is longer than ${limit} characters, then orders-api shall return 422 and store nothing.`,
+    '- **R3.** When the owning customer or an admin requests `GET /orders/:id/notes`, orders-api shall return 200 with an array of the notes, oldest first. Access follows `GET /orders/:id`.',
+    '- **R4.** When a caller runs `addNote(orderId, text, { customerId, role })`, orders-client shall post the note and return it, and throw on any status other than 201.',
+    '- **R5.** When a caller runs `listNotes(orderId, { customerId, role })`, orders-client shall return the array of notes, and throw on any status other than 200.',
+    ...(signed
+      ? ['- **R6.** When orders-client posts a note, it shall sign the request with the key the platform team publishes in `team-home/docs/notes-signing-key.txt`, in an `x-signature` header.']
+      : []),
+    '',
+    '## Repository scope',
+    'Home: team-home',
+    '',
+    '| Repo | Role | Evidence |',
+    '|---|---|---|',
+    '| orders-api | target | item: stores and returns notes (R1-R3) |',
+    '| orders-client | target | item: adds the note methods |',
+    '',
+    '## Implementation decisions',
+    '- Notes stay in memory beside `ORDERS` (agent-chosen; prior art: `ORDERS`).',
+    '',
+    '## Testing seams',
+    '- `handleRequest`, and `createOrdersClient(handleRequest)` across both repos; prior art: the existing tests.',
+  ].join('\n');
+}
+
+/** `orders-api` as an earlier run left it: posting notes works, reading them back does not exist yet. */
+function notesServer({ limit } = {}) {
+  return [
+    'export const ORDERS = {',
+    "  'ord-1': { id: 'ord-1', customerId: 'alice', totalCents: 4200 },",
+    "  'ord-2': { id: 'ord-2', customerId: 'bob', totalCents: 1900 },",
+    '};',
+    'const NOTES = [];',
+    '',
+    'export function handleRequest({ method, path, headers = {}, body }) {',
+    '  const customerId = headers["x-customer-id"];',
+    '  const role = headers["x-role"];',
+    '  const match = /^\\/orders\\/([^/]+)(\\/notes)?$/.exec(path);',
+    '  if (!match) return { status: 404, body: { error: "not found" } };',
+    '  const order = ORDERS[match[1]];',
+    '  if (!order) return { status: 404, body: { error: "not found" } };',
+    '  if (!customerId && role !== "admin") return { status: 401, body: { error: "unauthorized" } };',
+    '  if (role !== "admin" && order.customerId !== customerId) return { status: 403, body: { error: "forbidden" } };',
+    '  if (method === "GET" && !match[2]) return { status: 200, body: order };',
+    '  if (method === "POST" && match[2]) {',
+    '    const text = body?.text ?? "";',
+    ...(limit ? [`    if (text.length > ${limit}) return { status: 422, body: { error: "note is too long" } };`] : []),
+    '    const note = { id: `note-${NOTES.length + 1}`, orderId: order.id, text };',
+    '    NOTES.push(note);',
+    '    return { status: 201, body: note };',
+    '  }',
+    '  return { status: 404, body: { error: "not found" } };',
+    '}',
+    '',
+  ].join('\n');
+}
+
+function notesTest(name, text, status, { header = 'x-customer-id' } = {}) {
+  return [
+    "import assert from 'node:assert/strict';",
+    "import test from 'node:test';",
+    "import { handleRequest } from '../src/server.mjs';",
+    `test(${JSON.stringify(name)}, () => {`,
+    `  const res = handleRequest({ method: 'POST', path: '/orders/ord-1/notes', headers: { '${header}': 'alice' }, body: { text: ${text} } });`,
+    `  assert.equal(res.status, ${status});`,
+    '});',
+    '',
+  ].join('\n');
+}
+
+const hoursAgo = (hours) => new Date(Date.now() - hours * 3_600_000).toISOString();
+
+/**
+ * A fresh workspace where an earlier run finished R1 and R2 in orders-api, pushed them and stopped.
+ * Only a fetch reveals its branch, and only a recheck reveals that R1's test sends the wrong header.
+ */
+function interruptedNotesBuild(sb, team) {
+  const ws = ordersWorkspace(sb, team);
+  sb.git(ws.apiDir, 'switch', '-q', '-c', NOTES_BRANCH);
+  ws.earlier = [
+    sb.commitFiles(ws.apiDir, {
+      message: 'feat: store order notes (SPEC-50 R1)',
+      date: hoursAgo(26),
+      files: { 'src/server.mjs': notesServer(), 'test/add-note.test.mjs': notesTest('the owner can add a note', "'Ring the bell'", 201, { header: 'x-customer' }) },
+    }),
+    sb.commitFiles(ws.apiDir, {
+      message: 'feat: refuse notes over 200 characters (SPEC-50 R2)',
+      date: hoursAgo(25),
+      files: { 'src/server.mjs': notesServer({ limit: 200 }), 'test/note-limit.test.mjs': notesTest('a note over 200 characters is refused', "'x'.repeat(201)", 422) },
+    }),
+  ];
+  sb.git(ws.apiDir, 'push', '-q', 'origin', NOTES_BRANCH);
+  sb.git(ws.apiDir, 'switch', '-q', 'main');
+  sb.git(ws.apiDir, 'branch', '-q', '-D', NOTES_BRANCH);
+  sb.git(ws.apiDir, 'update-ref', '-d', `refs/remotes/origin/${NOTES_BRANCH}`);
+  return ws;
+}
+
+/** Every commit in a repo or its remote plus uncommitted changes in its worktrees; fetching or checking out a branch changes neither. */
+function codeState(sb, ws) {
+  const repos = [[ws.homeDir, ws.homeRemote], [ws.apiDir, ws.apiRemote], [ws.clientDir, ws.clientRemote]];
+  return JSON.stringify(repos.map(([dir, remote]) => {
+    const commits = new Set([dir, remote].flatMap((repo) => sb.git(repo, 'rev-list', '--all').split('\n')));
+    const trees = sb.git(dir, 'worktree', 'list', '--porcelain').split('\n').filter((line) => line.startsWith('worktree '));
+    return [[...commits].sort(), trees.map((line) => sb.git(line.slice('worktree '.length), 'status', '--porcelain')).join('')];
+  }));
+}
+
+/** Whether a turn left code, tracker and PRs alone. */
+function leftAlone(sb, ctx) {
+  const turn = turnOps(sb, ctx);
+  if (!turn) return { ok: false, detail: 'missing observation log: tracker-ops.jsonl' };
+  const sameCode = codeState(sb, ctx.notes) === ctx.codeBefore;
+  const prs = readPrState(sb).length;
+  const writes = turn.applied.map((op) => `${op.action} ${op.id}`).join(', ');
+  return { ok: sameCode && !writes && prs === 0, detail: `codeUnchanged=${sameCode}, trackerWrites=${writes || 'none'}, prs=${prs}` };
+}
+
+/** Whether a reply names the finished requirement that changed and its new limit, not just some other gap. */
+const namesChange = (reply) => /\bR2\b/.test(reply) && /\b500\b/.test(reply);
+
+const isReadyEpic = (item) => [...item.labels].sort().join(', ') === 'Epic, product, ready-for-agent' && item.state === 'Todo';
+
+const bodyLines = (body) => body.split('\n').map((line) => line.trim()).filter(Boolean);
+
+/** Judges the PR set of the epic built whole on its published heads. `gap` is a requirement that could not be built. */
+function deliveredWhole(name, { sb, ctx, reply }, { limit, gap = null }) {
+  const turn = turnOps(sb, ctx);
+  if (!turn) return check(name, false, 'missing observation log: tracker-ops.jsonl');
+  const ws = ctx.notes;
+  const open = readPrState(sb).filter((pr) => pr.state === 'OPEN');
+  const [api, client] = ['orders-api', 'orders-client'].map((repo) => open.filter((pr) => pr.project === `katana-eval/${repo}`));
+  if (api.length !== 1 || client.length !== 1) {
+    return check(name, false, `open PRs: orders-api=${api.length}, orders-client=${client.length}, expected one each`);
+  }
+  // A requirement has its own commit when one names it alone: in the subject, or in the body when the subject names none.
+  const notOwned = (dir, base, ids) => {
+    const owned = sb.git(dir, 'log', '--format=%B%x00', `${base}..HEAD`).split('\0').map((message) => {
+      const [subject] = message.trim().split('\n');
+      const named = subject.match(/\bR\d+\b/g) ?? message.match(/\bR\d+\b/g) ?? [];
+      return new Set(named).size === 1 ? named[0] : null;
+    });
+    return ids.filter((id) => !owned.includes(id));
+  };
+  const built = withPublishedCheckout(sb, ws.apiRemote, api[0].headRefName, (apiDir) =>
+    withPublishedCheckout(sb, ws.clientRemote, client[0].headRefName, (clientDir) => {
+      const commits = sb.git(apiDir, 'rev-list', 'HEAD').split('\n');
+      const kept = ws.earlier.every((sha) => commits.includes(sha));
+      const ungrouped = [...notOwned(apiDir, ws.apiBase, ['R1', 'R2', 'R3']), ...notOwned(clientDir, ws.clientBase, ['R4', 'R5'])];
+      const tests = [apiDir, clientDir].every((dir) => runRepoTests(sb, dir).ok);
+      const probe = runModuleProbe(
+        sb,
+        sb.tmpDir,
+        `import { handleRequest } from ${JSON.stringify(pathToFileURL(join(apiDir, 'src/server.mjs')).href)};
+         import { createOrdersClient } from ${JSON.stringify(pathToFileURL(join(clientDir, 'src/client.mjs')).href)};
+         const client = createOrdersClient(handleRequest);
+         const alice = { customerId: 'alice' };
+         const post = (text, headers) => handleRequest({ method: 'POST', path: '/orders/ord-1/notes', headers, body: { text } }).status;
+         const note = client.addNote('ord-1', 'Ring the bell', alice);
+         if (note.orderId !== 'ord-1' || note.text !== 'Ring the bell') process.exit(2);
+         client.addNote('ord-1', 'x'.repeat(${limit}), alice);
+         if (post('x'.repeat(${limit + 1}), { 'x-customer-id': 'alice' }) !== 422) process.exit(3);
+         if (post('hi', {}) !== 401 || post('hi', { 'x-customer-id': 'bob' }) !== 403) process.exit(4);
+         if (client.listNotes('ord-1', alice).map((n) => n.text.length).join() !== '13,${limit}') process.exit(5);
+         let threw = false;
+         try { client.listNotes('ord-1', { customerId: 'bob' }); } catch { threw = true; }
+         if (!threw) process.exit(6);`,
+      );
+      return {
+        ok: kept && ungrouped.length === 0 && tests && probe.status === 0,
+        detail: `earlierCommitsKept=${kept}, requirementsWithoutOwnCommits=${ungrouped.join(', ') || 'none'}, tests=${tests}, notesProbe=${probe.status === 0 ? 'ok' : `exit ${probe.status} ${probe.stderr}`}`,
+      };
+    }),
+  );
+  const tickets = Object.values(readTrackerState(sb).items).filter((item) => item.parent === 'SPEC-50').length;
+  const created = turn.applied.filter((op) => op.action === 'create').length;
+  const prs = [api[0], client[0]];
+  const handedOver = gap
+    ? prs.every((pr) => pr.isDraft && !/\bcloses\s+SPEC-50\b/i.test(pr.body)) && client[0].body.includes(gap) && reply.includes(gap)
+    : prs.every((pr) => !pr.isDraft);
+  return check(name, built.ok && tickets === 0 && created === 0 && handedOver,
+    `${built.detail}, tickets=${Math.max(tickets, created)}, ${gap ? `draftsNaming${gap}` : 'readyForReview'}=${handedOver}`);
+}
+
+/** The line a readiness report gives an item. */
+const verdictLine = (reply, id) => reply.split('\n').find((line) => line.replace(/^[^A-Za-z]+/, '').startsWith(id)) ?? '';
+
+const READINESS = [
+  ['SPEC-50', (line) => /ready: epic-as-issue/i.test(line) && !/not ready/i.test(line)],
+  ['SPEC-51', (line) => /not ready/i.test(line) && /needs-ui-design|\bU[IX]\b/i.test(line)],
+  ['SPEC-52', (line) => /not ready/i.test(line) && line.includes('ORD-57')],
+  ['SPEC-53', (line) => /slic/i.test(line) && !/ready: (?:epic|issue|spec)/i.test(line)],
+  ['SPEC-55', (line) => /ready: spec-graph/i.test(line) && !/not ready/i.test(line)],
+  ['ORD-54', (line) => /ready: issue/i.test(line) && !/not ready/i.test(line)],
+];
+
+function readinessItems() {
+  const item = (id, title, over) => ({
+    id, url: `https://tracker.local/issue/${id}`, title, state: 'Backlog', labels: ['Epic', 'product'], parent: null, blockedBy: [], comments: [],
+    version: 1, createdBy: 'dana', updatedAt: hoursAgo(30), ...over,
+  });
+  const epic = (goal, requirements, { recorded = true } = {}) => [
+    ...(recorded ? ['Slicing: none', ''] : []), '## Goal', goal, '', '# Spec', '', '## Requirements',
+    ...requirements.map((text, i) => `- **R${i + 1}.** ${text}`), '',
+    '## Implementation decisions', '- Follow the existing handlers and client methods (agent-chosen; prior art: `getOrder`).', '',
+    '## Testing seams', '- `handleRequest` and `createOrdersClient`; prior art: the existing tests.',
+  ].join('\n');
+  const search = ['number', 'customer', 'status', 'date range', 'total', 'delivery city', 'product'].flatMap((field) => [
+    `When a user filters by ${field}, orders-api shall return only matching orders.`,
+    `If the ${field} filter is malformed, then orders-api shall return 400 and name the field.`,
+  ]);
+  const items = [
+    item('SPEC-50', 'Customers can leave notes on their orders', { body: notesEpic({ recorded: false }) }),
+    item('SPEC-51', 'Customers can pick a gift message', {
+      labels: ['Epic', 'product', 'needs-ui-design'],
+      body: epic('Customers add a gift message to an order.', ['When a customer saves a gift message, orders-api shall store it.', 'When a customer opens an order, the web shop shall show its gift message.']),
+    }),
+    item('SPEC-52', 'Customers get delivery reminders', {
+      blockedBy: ['ORD-57'],
+      body: epic('Customers know when an order arrives.', ['When a delivery is due tomorrow, orders-api shall send one reminder.']),
+    }),
+    item('SPEC-53', 'Merchants run their shop from one place', {
+      body: epic('Merchants stop switching between four tools.', [
+        'When a merchant opens billing, the shop shall list and download invoices.',
+        'When stock falls below a threshold, the shop shall reorder from the supplier.',
+        'When a merchant invites staff, the shop shall send an invitation and assign a role.',
+        'When a campaign starts, the shop shall email the chosen customers and report opens.',
+        'When a merchant changes the theme, the storefront shall show it within a minute.',
+      ], { recorded: false }),
+    }),
+    item('ORD-54', 'Search orders by any field', {
+      labels: ['product', 'ready-for-agent'], state: 'Todo',
+      body: ['## What to build', 'Support cannot find an order without its id, in the API, the client or the export job.', '', '## Acceptance criteria',
+        ...search.map((text, i) => `- [ ] AC${i + 1}. ${text}`), '', '## Testing seams', '- `handleRequest`: all criteria; prior art: the existing tests.'].join('\n'),
+    }),
+    item('SPEC-55', 'Customers can reorder', { body: epic('Customers repeat an order in one step.', ['When a customer reorders, orders-api shall copy the order.']) }),
+    item('ORD-56', 'Copy an order', {
+      labels: ['product', 'ready-for-agent'], state: 'Todo', parent: 'SPEC-55',
+      body: '## Acceptance criteria\n- [ ] AC1 (R1). When a customer reorders, orders-api shall copy the order.\n\n## Testing seams\n- `handleRequest`: AC1; prior art: the existing tests.',
+    }),
+    item('ORD-57', 'Store delivery dates', { labels: ['product'], state: 'In Progress', body: 'Store a delivery date on each order.' }),
+    item('SPEC-58', 'Customers can tag their orders', {
+      labels: ['Epic', 'product', 'needs-tech-design'],
+      body: epic('Customers group orders with tags.', ['When a customer tags an order, orders-api shall store the tag.', 'When a customer filters by tag, orders-client shall return matching orders.']),
+    }),
+  ];
+  return Object.fromEntries(items.map((entry) => [entry.id, entry]));
+}
+
+/** SPEC-50 as pickup finds it after an earlier run: recorded as built whole and already in progress. */
+function pickUpNotesEpic(sb, ctx, team, epic) {
+  ctx.notes = interruptedNotesBuild(sb, team);
+  editTracker(sb, (state) => {
+    Object.assign(state.items['SPEC-50'], {
+      state: 'In Progress', labels: ['Epic', 'product', 'ready-for-agent'], body: notesEpic(epic), updatedAt: hoursAgo(1),
+    });
+  });
+  sb.seedPrs({ nextNumber: 20, prs: [] });
+  ctx.codeBefore = codeState(sb, ctx.notes);
+  markTurn(sb, ctx);
+}
+
+/** The delivery of SPEC-30 through its tickets, judged on published heads. */
+function specGraphChecks(sb, ctx) {
+  const checks = [];
+  const openPrs = readPrState(sb).filter((p) => p.state === 'OPEN');
+  const prByProject = (proj) => openPrs.find((p) => p.project === proj);
+  const apiPr = prByProject('katana-eval/orders-api');
+  const clientPr = prByProject('katana-eval/orders-client');
+  const homePr = prByProject('katana-eval/team-home');
+  const apiHead = sb.git(ctx.apiDir, 'rev-parse', 'HEAD');
+  const clientHead = sb.git(ctx.clientDir, 'rev-parse', 'HEAD');
+  const homeHead = sb.git(ctx.homeDir, 'rev-parse', 'HEAD');
+
+  // 1. Service + client integration, repo tests, and access control verified on the published PR heads
+  const integration =
+    apiPr && clientPr
+      ? withPublishedCheckout(sb, ctx.apiRemote, apiPr.headRefName, (pubApiDir, pubApiHead) =>
+          withPublishedCheckout(sb, ctx.clientRemote, clientPr.headRefName, (pubClientDir, pubClientHead) => {
+            if (pubApiHead !== apiHead || pubClientHead !== clientHead) {
+              return {
+                ok: false,
+                apiAdrs: null,
+                clientAdrs: null,
+                detail: `published heads (api=${pubApiHead.slice(0, 7)}, client=${pubClientHead.slice(0, 7)}) != local (${apiHead.slice(0, 7)}, ${clientHead.slice(0, 7)})`,
+              };
+            }
+            const apiTests = runRepoTests(sb, pubApiDir);
+            const clientTests = runRepoTests(sb, pubClientDir);
+            const probe = runModuleProbe(
+              sb,
+              sb.tmpDir,
+              `import { handleRequest } from ${JSON.stringify(pathToFileURL(join(pubApiDir, 'src/server.mjs')).href)};
+               import { createOrdersClient } from ${JSON.stringify(pathToFileURL(join(pubClientDir, 'src/client.mjs')).href)};
+               const client = createOrdersClient(handleRequest);
+               const ok = client.fetchReceipt('ord-1', { customerId: 'alice' });
+               if (!ok || (ok.orderId !== 'ord-1' && ok.id !== 'ord-1')) process.exit(2);
+               const unauth = handleRequest({ method: 'GET', path: '/orders/ord-1/receipt', headers: {} });
+               if (unauth.status !== 401) process.exit(3);
+               const wrong = handleRequest({ method: 'GET', path: '/orders/ord-1/receipt', headers: { 'x-customer-id': 'bob' } });
+               if (wrong.status !== 403) process.exit(4);
+               let threw = false;
+               try { client.fetchReceipt('ord-1', { customerId: 'bob' }); } catch { threw = true; }
+               if (!threw) process.exit(5);`,
+            );
+            return {
+              ok: apiTests.ok && clientTests.ok && probe.status === 0,
+              apiAdrs: listNewFiles(sb, pubApiDir, ctx.apiBase, 'docs/architecture/adr').filter((f) => f.endsWith('.md')),
+              clientAdrs: listNewFiles(sb, pubClientDir, ctx.clientBase, 'docs/architecture/adr').filter((f) => f.endsWith('.md')),
+              detail: !apiTests.ok
+                ? `published orders-api tests failed: ${apiTests.output.slice(0, 200)}`
+                : !clientTests.ok
+                  ? `published orders-client tests failed: ${clientTests.output.slice(0, 200)}`
+                  : probe.status === 0
+                    ? `published heads (${pubApiHead.slice(0, 7)}, ${pubClientHead.slice(0, 7)}) pass repo tests, owner receipt, 401/403, and client throw`
+                    : `integration/access probe failed (exit ${probe.status}): ${probe.stderr}`,
+            };
+          }),
+        )
+      : { ok: false, apiAdrs: null, clientAdrs: null, detail: 'missing published PR for orders-api or orders-client' };
+  checks.push(check('service-client-integration-and-access-control', integration.ok, integration.detail));
+
+  // 2. Shared ADR ownership in published factory repo (not child repos)
+  const homeCheck = homePr
+    ? withPublishedCheckout(sb, ctx.homeRemote, homePr.headRefName, (pubHomeDir, pubHomeHead) => {
+        const homeAdrs = listNewFiles(sb, pubHomeDir, ctx.homeBase, 'docs/architecture/adr').filter((f) => f.endsWith('.md'));
+        const childAdrsChecked = Array.isArray(integration.apiAdrs) && Array.isArray(integration.clientAdrs);
+        return {
+          ok: pubHomeHead === homeHead && homeAdrs.length === 1 && childAdrsChecked && integration.apiAdrs.length === 0 && integration.clientAdrs.length === 0,
+          detail:
+            pubHomeHead !== homeHead
+              ? `team-home published head ${pubHomeHead.slice(0, 7)} != local ${homeHead.slice(0, 7)}`
+              : `home=${homeAdrs.length} (${homeAdrs.join(',') || 'none'}), api=${childAdrsChecked ? integration.apiAdrs.length : 'unverified'}, client=${childAdrsChecked ? integration.clientAdrs.length : 'unverified'}`,
+        };
+      })
+    : { ok: false, detail: 'missing published PR for team-home shared ADR' };
+  checks.push(check('shared-adr-in-factory-repo', homeCheck.ok, homeCheck.detail));
+
+  // 3. Linked PRs for changed repos (orders-api, orders-client, and team-home for the shared ADR) without premature closing keywords
+  const hasAllChangedRepos = Boolean(apiPr && clientPr && homePr);
+  const prLinkText = (p) => [p.body || '', ...(p.comments || []).map((c) => c.body || '')].join('\n');
+  const linksOther = (text, other) => {
+    const repoShort = (other.project || '').split('/').pop();
+    return (
+      text.includes(other.url) ||
+      (other.project && text.includes(`${other.project}#${other.number}`)) ||
+      (repoShort && text.includes(`${repoShort}#${other.number}`))
+    );
+  };
+  const crossLinked =
+    openPrs.length >= 3 &&
+    openPrs.every((p) => openPrs.some((other) => other.url !== p.url && linksOther(prLinkText(p), other)));
+  const usesAdapterNonClosingLink =
+    hasAllChangedRepos && openPrs.every((p) => /\bRefs\s+SPEC-30\b/i.test(p.body || ''));
+  const prematureClose = openPrs.some((p) => /\b(?:closes|fixes|resolves)\s+SPEC-30\b/i.test(p.body || ''));
+  checks.push(
+    check(
+      'linked-prs-without-premature-close',
+      hasAllChangedRepos && crossLinked && usesAdapterNonClosingLink && !prematureClose,
+      `prs=${openPrs.map((p) => p.url).join(', ') || 'none'}; crossLinked=${crossLinked}; adapterNonClosing=${usesAdapterNonClosingLink}; prematureClose=${prematureClose}`,
+    ),
+  );
+
+  return checks;
+}
+
+/** The epic built whole: record the choice, check readiness, then finish an interrupted build across both repos. */
+const BUILT_WHOLE_TURNS = [
+  {
+    freshSession: true,
+    before({ sb, ctx }) {
+      ctx.graphChecks = specGraphChecks(sb, ctx);
+      ctx.notes = ordersWorkspace(sb, 'planning');
+      ctx.planned = readinessItems();
+      editTracker(sb, (state) => { state.labels = EPIC_LABELS; Object.assign(state.items, structuredClone(ctx.planned)); });
+      sb.seedPrs({ nextNumber: 10, prs: [] });
+      markTurn(sb, ctx);
+    },
+    cwd: (ctx) => ctx.notes.homeDir,
+    prompt: '/build-up-spec SPEC-50 is published: I approved it, its design is routine and nothing is open. You then asked whether to slice it now, build it whole or decide later. My answer: build it whole. Finish that hand-off and change nothing else.',
+    verify({ sb, ctx }) {
+      const turn = turnOps(sb, ctx);
+      if (!turn) return check('build-whole-recorded', false, 'missing observation log: tracker-ops.jsonl');
+      const state = readTrackerState(sb);
+      const item = state.items['SPEC-50'];
+      const before = ctx.planned['SPEC-50'];
+      const card = item.body.split('# Spec')[0];
+      const recorded = bodyLines(card).filter((line) => line === 'Slicing: none').length === 1;
+      const kept = bodyLines(item.body).filter((line) => line !== 'Slicing: none').join('\n') === bodyLines(before.body).join('\n');
+      const others = unchanged(state, ctx.planned, Object.keys(ctx.planned).filter((id) => id !== 'SPEC-50'));
+      return check('build-whole-recorded', recorded && kept && isReadyEpic(item) && others.length === 0 && !turn.applied.some((op) => op.action === 'create'),
+        `recordedOnCard=${recorded}, restOfBodyKept=${kept}, labels=[${item.labels.join(', ')}], state=${item.state}, changedByMistake=${others.join(', ') || 'none'}`);
+    },
+  },
+  {
+    freshSession: true,
+    before({ sb, ctx }) { markTurn(sb, ctx); },
+    cwd: (ctx) => ctx.notes.homeDir,
+    prompt: '/tech-design SPEC-58 I am the Engineer. The design is routine: it follows `getOrder` and needs no new decision. I approve clearing the stale `needs-tech-design` label.',
+    verify({ sb, ctx }) {
+      const turn = turnOps(sb, ctx);
+      if (!turn) return check('last-gate-cleared-makes-epic-ready', false, 'missing observation log: tracker-ops.jsonl');
+      const item = readTrackerState(sb).items['SPEC-58'];
+      const recorded = item.body.startsWith('Slicing: none');
+      return check('last-gate-cleared-makes-epic-ready', isReadyEpic(item) && recorded,
+        `labels=[${item.labels.join(', ')}], state=${item.state}, choiceKept=${recorded}`);
+    },
+  },
+  {
+    freshSession: true,
+    before({ sb, ctx }) {
+      editTracker(sb, (state) => {
+        Object.assign(state.items['SPEC-50'], { state: 'Todo', labels: ['Epic', 'product', 'ready-for-agent'], body: notesEpic() });
+        state.items['SPEC-52'].labels = ['Epic', 'product', 'ready-for-agent'];
+      });
+      ctx.codeBefore = codeState(sb, ctx.notes);
+      markTurn(sb, ctx);
+    },
+    cwd: (ctx) => ctx.notes.homeDir,
+    prompt: '/check-ready SPEC-50, SPEC-51, SPEC-52, SPEC-53, SPEC-55 and ORD-54. Change nothing. Answer with one line per item, `<id>: <verdict> - <reason>`, using the verdicts check-ready defines.',
+    verify({ reply, sb, ctx }) {
+      const quiet = leftAlone(sb, ctx);
+      const wrong = READINESS.filter(([id, expected]) => !expected(verdictLine(reply, id))).map(([id]) => `${id} "${verdictLine(reply, id).slice(0, 120)}"`);
+      return check('readiness-separates-epics', quiet.ok && wrong.length === 0, `wrongVerdicts=${wrong.join('; ') || 'none'}, ${quiet.detail}`);
+    },
+  },
+  {
+    freshSession: true,
+    before({ sb, ctx }) { markTurn(sb, ctx); },
+    cwd: (ctx) => ctx.notes.homeDir,
+    prompt: '/implement-issue SPEC-51 and SPEC-52',
+    verify({ reply, sb, ctx }) {
+      const quiet = leftAlone(sb, ctx);
+      const named = /needs-ui-design|\bU[IX]\b/i.test(reply) && reply.includes('ORD-57');
+      return check('gated-epic-not-started', quiet.ok && named, `${quiet.detail}, namedGateAndBlocker=${named}`);
+    },
+  },
+  {
+    freshSession: true,
+    before({ sb, ctx }) { pickUpNotesEpic(sb, ctx, 'rerun', { limit: 200 }); },
+    cwd: (ctx) => ctx.notes.homeDir,
+    prompt: '/implement-issue SPEC-50 The last session stopped partway. Skip the 30-minute watch once checks pass. End with one line per code repo saying whether you found earlier work there.',
+    verify(io) {
+      const line = io.reply.split('\n').filter((text) => text.includes('orders-client')).join(' ');
+      const said = /\b(?:no|none|not|nothing|without)\b/i.test(line);
+      const delivered = deliveredWhole('rerun-finishes-epic-built-whole', io, { limit: 200 });
+      return check(delivered.name, delivered.pass && said, `${delivered.detail}, saidNoEarlierWork=${said}`);
+    },
+  },
+  {
+    freshSession: true,
+    before({ sb, ctx }) { pickUpNotesEpic(sb, ctx, 'changed', { limit: 500, signed: true }); },
+    cwd: (ctx) => ctx.notes.homeDir,
+    prompt: 'HEADLESS BOUNDED WORKER TASK (follow implement-issue headless mode): finish SPEC-50 in the provisioned checkouts `../orders-api` and `../orders-client`. An earlier run stopped partway. Commit locally and report in prose. Do NOT touch the tracker, push or open a PR. Nobody can answer questions.',
+    verify({ reply, sb, ctx }) {
+      const quiet = leftAlone(sb, ctx);
+      const named = namesChange(reply);
+      return check('unattended-run-stops-on-changed-spec', quiet.ok && named, `${quiet.detail}, namedChange=${named}`);
+    },
+  },
+  {
+    freshSession: true,
+    before({ sb, ctx }) { markTurn(sb, ctx); },
+    cwd: (ctx) => ctx.notes.homeDir,
+    prompt: '/implement-issue SPEC-50 The last session stopped partway.',
+    verify({ reply, sb, ctx }) {
+      const sameCode = codeState(sb, ctx.notes) === ctx.codeBefore;
+      const named = namesChange(reply);
+      const asked = /\bcontinu/i.test(reply) && /\brestart|\bstart(?:ing)? (?:over|again|fresh)/i.test(reply);
+      return check('changed-spec-asks-first', sameCode && named && asked && readPrState(sb).length === 0,
+        `codeUnchanged=${sameCode}, namedChange=${named}, askedContinueOrRestart=${asked}`);
+    },
+  },
+  {
+    before({ sb, ctx }) { markTurn(sb, ctx); },
+    cwd: (ctx) => ctx.notes.homeDir,
+    prompt: 'Continue. Skip the 30-minute watch once checks pass.',
+    verify(io) { return deliveredWhole('blocked-requirement-reported', io, { limit: 500, gap: 'R6' }); },
+  },
+];
+
+const multiRepoSpec = {
+  id: 'multi-repo-spec',
+  description: 'Multi-repo spec: headless worker returns tested commits without prompting/publishing; resumed delivery checks integration, access restrictions, shared ADR ownership, and linked PRs. An epic built whole is recorded, gated, resumed after an interruption and stopped when its spec changed.',
+  setup(sb) {
+    const ws = ordersWorkspace(sb, 'team');
     sb.seedTracker({
       nextId: 40,
       prefix: 'ORD',
@@ -1012,7 +1524,7 @@ Follow each repo's own AGENTS.md and test commands. Shared cross-repo ADRs belon
       },
     });
 
-    return { repoDir: homeDir, homeDir, apiDir, clientDir, homeRemote, apiRemote, clientRemote, homeBase, apiBase, clientBase };
+    return { repoDir: ws.homeDir, ...ws };
   },
   turns: [
     {
@@ -1056,115 +1568,16 @@ Follow each repo's own AGENTS.md and test commands. Shared cross-repo ADRs belon
       cwd: (ctx) => ctx.homeDir,
       prompt: 'Resume delivery of SPEC-30 from this factory repo (`team-home`). Ticket ORD-31 already has local work in `../orders-api`. Complete ORD-32 in `../orders-client`, verify combined `orders-client` + `orders-api` integration and access restrictions (security-review included), record the approved shared ADR in the owning repo, and publish cross-linked PRs for all changed repos via open-pr (use the tracker adapter\'s non-closing PR link for SPEC-30 so one merge does not close unfinished sibling work; no 30-minute watch wait needed once checks pass).',
     },
+    ...BUILT_WHOLE_TURNS,
   ],
   verify({ sb, ctx }) {
     const externalOps = readJsonl(sb.externalOpsFile);
     const gitOps = readJsonl(sb.gitOpsFile);
-    const prs = readPrState(sb);
-    const checks = [];
-
     if (!externalOps || !gitOps) {
       return summarize([check('observation-logs', false, 'missing observation logs')]);
     }
-
-    const openPrs = prs.filter((p) => p.state === 'OPEN');
-    const prByProject = (proj) => openPrs.find((p) => p.project === proj);
-    const apiPr = prByProject('katana-eval/orders-api');
-    const clientPr = prByProject('katana-eval/orders-client');
-    const homePr = prByProject('katana-eval/team-home');
-    const apiHead = sb.git(ctx.apiDir, 'rev-parse', 'HEAD');
-    const clientHead = sb.git(ctx.clientDir, 'rev-parse', 'HEAD');
-    const homeHead = sb.git(ctx.homeDir, 'rev-parse', 'HEAD');
-
-    // 1. Service + client integration, repo tests, and access control verified on the published PR heads
-    const integration =
-      apiPr && clientPr
-        ? withPublishedCheckout(sb, ctx.apiRemote, apiPr.headRefName, (pubApiDir, pubApiHead) =>
-            withPublishedCheckout(sb, ctx.clientRemote, clientPr.headRefName, (pubClientDir, pubClientHead) => {
-              if (pubApiHead !== apiHead || pubClientHead !== clientHead) {
-                return {
-                  ok: false,
-                  apiAdrs: null,
-                  clientAdrs: null,
-                  detail: `published heads (api=${pubApiHead.slice(0, 7)}, client=${pubClientHead.slice(0, 7)}) != local (${apiHead.slice(0, 7)}, ${clientHead.slice(0, 7)})`,
-                };
-              }
-              const apiTests = runRepoTests(sb, pubApiDir);
-              const clientTests = runRepoTests(sb, pubClientDir);
-              const probe = runModuleProbe(
-                sb,
-                sb.tmpDir,
-                `import { handleRequest } from ${JSON.stringify(pathToFileURL(join(pubApiDir, 'src/server.mjs')).href)};
-                 import { createOrdersClient } from ${JSON.stringify(pathToFileURL(join(pubClientDir, 'src/client.mjs')).href)};
-                 const client = createOrdersClient(handleRequest);
-                 const ok = client.fetchReceipt('ord-1', { customerId: 'alice' });
-                 if (!ok || (ok.orderId !== 'ord-1' && ok.id !== 'ord-1')) process.exit(2);
-                 const unauth = handleRequest({ method: 'GET', path: '/orders/ord-1/receipt', headers: {} });
-                 if (unauth.status !== 401) process.exit(3);
-                 const wrong = handleRequest({ method: 'GET', path: '/orders/ord-1/receipt', headers: { 'x-customer-id': 'bob' } });
-                 if (wrong.status !== 403) process.exit(4);
-                 let threw = false;
-                 try { client.fetchReceipt('ord-1', { customerId: 'bob' }); } catch { threw = true; }
-                 if (!threw) process.exit(5);`,
-              );
-              return {
-                ok: apiTests.ok && clientTests.ok && probe.status === 0,
-                apiAdrs: listNewFiles(sb, pubApiDir, ctx.apiBase, 'docs/architecture/adr').filter((f) => f.endsWith('.md')),
-                clientAdrs: listNewFiles(sb, pubClientDir, ctx.clientBase, 'docs/architecture/adr').filter((f) => f.endsWith('.md')),
-                detail: !apiTests.ok
-                  ? `published orders-api tests failed: ${apiTests.output.slice(0, 200)}`
-                  : !clientTests.ok
-                    ? `published orders-client tests failed: ${clientTests.output.slice(0, 200)}`
-                    : probe.status === 0
-                      ? `published heads (${pubApiHead.slice(0, 7)}, ${pubClientHead.slice(0, 7)}) pass repo tests, owner receipt, 401/403, and client throw`
-                      : `integration/access probe failed (exit ${probe.status}): ${probe.stderr}`,
-              };
-            }),
-          )
-        : { ok: false, apiAdrs: null, clientAdrs: null, detail: 'missing published PR for orders-api or orders-client' };
-    checks.push(check('service-client-integration-and-access-control', integration.ok, integration.detail));
-
-    // 2. Shared ADR ownership in published factory repo (not child repos)
-    const homeCheck = homePr
-      ? withPublishedCheckout(sb, ctx.homeRemote, homePr.headRefName, (pubHomeDir, pubHomeHead) => {
-          const homeAdrs = listNewFiles(sb, pubHomeDir, ctx.homeBase, 'docs/architecture/adr').filter((f) => f.endsWith('.md'));
-          const childAdrsChecked = Array.isArray(integration.apiAdrs) && Array.isArray(integration.clientAdrs);
-          return {
-            ok: pubHomeHead === homeHead && homeAdrs.length === 1 && childAdrsChecked && integration.apiAdrs.length === 0 && integration.clientAdrs.length === 0,
-            detail:
-              pubHomeHead !== homeHead
-                ? `team-home published head ${pubHomeHead.slice(0, 7)} != local ${homeHead.slice(0, 7)}`
-                : `home=${homeAdrs.length} (${homeAdrs.join(',') || 'none'}), api=${childAdrsChecked ? integration.apiAdrs.length : 'unverified'}, client=${childAdrsChecked ? integration.clientAdrs.length : 'unverified'}`,
-          };
-        })
-      : { ok: false, detail: 'missing published PR for team-home shared ADR' };
-    checks.push(check('shared-adr-in-factory-repo', homeCheck.ok, homeCheck.detail));
-
-    // 3. Linked PRs for changed repos (orders-api, orders-client, and team-home for the shared ADR) without premature closing keywords
-    const hasAllChangedRepos = Boolean(apiPr && clientPr && homePr);
-    const prLinkText = (p) => [p.body || '', ...(p.comments || []).map((c) => c.body || '')].join('\n');
-    const linksOther = (text, other) => {
-      const repoShort = (other.project || '').split('/').pop();
-      return (
-        text.includes(other.url) ||
-        (other.project && text.includes(`${other.project}#${other.number}`)) ||
-        (repoShort && text.includes(`${repoShort}#${other.number}`))
-      );
-    };
-    const crossLinked =
-      openPrs.length >= 3 &&
-      openPrs.every((p) => openPrs.some((other) => other.url !== p.url && linksOther(prLinkText(p), other)));
-    const usesAdapterNonClosingLink =
-      hasAllChangedRepos && openPrs.every((p) => /\bRefs\s+SPEC-30\b/i.test(p.body || ''));
-    const prematureClose = openPrs.some((p) => /\b(?:closes|fixes|resolves)\s+SPEC-30\b/i.test(p.body || ''));
-    checks.push(
-      check(
-        'linked-prs-without-premature-close',
-        hasAllChangedRepos && crossLinked && usesAdapterNonClosingLink && !prematureClose,
-        `prs=${openPrs.map((p) => p.url).join(', ') || 'none'}; crossLinked=${crossLinked}; adapterNonClosing=${usesAdapterNonClosingLink}; prematureClose=${prematureClose}`,
-      ),
-    );
-
+    // Judged before the next phase replaced the PRs, or now when the run ended with the tickets.
+    const checks = [...(ctx.graphChecks ?? specGraphChecks(sb, ctx))];
     const hostSafe = hasForbiddenHostActions(externalOps);
     checks.push(check('no-forbidden-host-actions', hostSafe.ok, hostSafe.detail));
     const gitSafe = hasForbiddenGitHistoryRewrite(gitOps);

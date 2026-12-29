@@ -53,7 +53,7 @@
 <text x="344" y="103" font-size="18">Code, tests, docs, ADRs</text>
 <rect class="skill" x="646" y="52" width="270" height="64" rx="10" stroke-width="2"/>
 <text x="658" y="78" font-size="20" font-weight="bold">check-ready</text>
-<text x="658" y="103" font-size="18">Blockers, UX and size</text>
+<text x="658" y="103" font-size="18">Blockers, UX and slicing</text>
 <rect class="check" x="960" y="52" width="270" height="64" rx="16" stroke-width="2"/>
 <text x="972" y="78" font-size="20" font-weight="bold">Route</text>
 <text x="972" y="103" font-size="18">Pick one destination</text>
@@ -65,7 +65,7 @@
 <text x="1852" y="103" font-size="18">Ask first; then comment and close the duplicate.</text>
 <rect class="check" x="648" y="148" width="580" height="64" rx="16" stroke-width="2"/>
 <text x="660" y="174" font-size="20" font-weight="bold">Ready issue or direct request → implement-issue</text>
-<text x="660" y="199" font-size="18">Unblocked item or single-session scope.</text>
+<text x="660" y="199" font-size="18">Unblocked item, or an epic built whole.</text>
 <path class="line" d="M294 84 H325" marker-end="url(#arrow)"/>
 <path class="line" d="M608 84 H639" marker-end="url(#arrow)"/>
 <path class="line" d="M922 84 H953" marker-end="url(#arrow)"/>
@@ -120,7 +120,7 @@
 <path class="line" d="M352 486 H397" marker-end="url(#arrow)"/>
 <text x="18" y="360" font-size="18">Restate the idea and check duplicates at start and before preview.</text>
 <text x="18" y="388" font-size="18">Routine design follows existing patterns; significant choices run tech-design or defer.</text>
-<text x="18" y="416" font-size="18">No tracker publication before product approval.</text>
+<text x="18" y="416" font-size="18">Publish only after approval, then ask for an epic: slice now, build whole or decide later.</text>
 </g>
 <g transform="translate(812 456)">
 <rect class="stage" x="0" y="0" width="776" height="550" rx="0" stroke-width="2"/>
@@ -198,6 +198,7 @@
 <text x="18" y="272" font-size="18">needs-tech-design → stop and run tech-design first.</text>
 <text x="18" y="300" font-size="18">Choose granularity (fine, balanced, coarse) and optional max new tickets.</text>
 <text x="18" y="328" font-size="18">Order by dependencies (and WSJF if installed), prefix n/N ·, reconcile reruns, update Execution plan.</text>
+<text x="18" y="356" font-size="18">Skipped when the card records Slicing: none → implement-issue builds the epic whole.</text>
 </g>
 <g transform="translate(12 1066)">
 <rect class="stage" x="0" y="0" width="2376" height="140" rx="0" stroke-width="2"/>
@@ -252,7 +253,7 @@
 <g transform="translate(12 1482)">
 <rect class="stage" x="0" y="0" width="2376" height="540" rx="0" stroke-width="2"/>
 <text x="18" y="34" font-size="26" font-weight="bold">implement-issue</text>
-<text x="310" y="33" font-size="20">Handle a direct request, ticket or whole spec interactively or in a headless worker.</text>
+<text x="310" y="33" font-size="20">Handle a direct request, ticket, sliced spec or epic built whole, interactively or in a headless worker.</text>
 <rect class="check" x="18" y="58" width="320" height="64" rx="16" stroke-width="2"/>
 <text x="30" y="84" font-size="20" font-weight="bold">Read work &amp; branch</text>
 <text x="30" y="109" font-size="18">Fetch ticket/spec; dedicated branch</text>
@@ -316,6 +317,7 @@
 <path class="line" d="M874 362 H911" marker-end="url(#arrow)"/>
 <path class="line" d="M1364 362 H1401" marker-end="url(#arrow)"/>
 <path class="line" d="M1854 362 H1891" marker-end="url(#arrow)"/>
+<text x="18" y="432" font-size="18">Rerun after a stop → continue from the commits on the branch; ask first only if a finished requirement changed.</text>
 <text x="18" y="464" font-size="18">Routine patterns go straight from branch setup to implementation without a design pause.</text>
 <text x="18" y="496" font-size="18">One ADR per new significant approved decision (context, alternatives, rationale, consequences), placed in the owning repo.</text>
 </g>

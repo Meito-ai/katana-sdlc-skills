@@ -1,0 +1,33 @@
+import { spawnSync } from 'node:child_process';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { runScenario } from '../../eval/runner.js';
+import { buildIsolatedEnv } from '../../eval/sandbox.js';
+import { getScenario } from '../../eval/scenarios.js';
+
+export const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
+
+// Scripted agents read no skills, so their sandboxes install none.
+export const NO_SKILLS = join(REPO_ROOT, 'eval');
+
+/** Runs a scenario with a scripted agent: one function per turn, given CLI helpers bound to its sandbox. */
+export async function runScripted(id, script) {
+  let turn = 0;
+  const scenario = getScenario(id);
+  return runScenario({ ...scenario, turns: scenario.turns.slice(0, script.length) }, {
+    repoRoot: REPO_ROOT,
+    skillsRoot: NO_SKILLS,
+    agentRunner: async ({ cwd, sb }) => {
+      const env = buildIsolatedEnv({ runDir: sb.runDir, binDir: sb.binDir, homeDir: sb.homeDir, tmpDir: sb.tmpDir, runner: 'command' });
+      const callIn = (dir, tool, ...args) => {
+        const res = spawnSync(tool, args, { cwd: dir, env, encoding: 'utf8' });
+        return { ok: res.status === 0, out: res.stdout.trim().startsWith('{') ? JSON.parse(res.stdout) : res.stdout, err: res.stderr };
+      };
+      const call = (tool, ...args) => callIn(cwd, tool, ...args);
+      const reply = script[turn++]({ tracker: (...args) => call('tracker', ...args), gh: (...args) => call('gh', ...args), callIn, cwd });
+      return { reply, sessionId: null, usage: null };
+    },
+  });
+}
+export const failedChecks = (result) => result.checks.filter((c) => !c.pass).map((c) => c.name);

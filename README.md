@@ -116,7 +116,7 @@ direct request) to build, test, review, and open a PR.
 `intake` gathers code context with `survey-area`, checks readiness with `check-ready`, and chooses
 the next skill.
 
-![Intake sends a new feature to build-up-spec, a reported failure to bug-intake, or an epic that needs smaller issues to slice-spec. A PO or Engineer approves the feature spec or proposed slices.](./docs/diagrams/intake.svg)
+![Intake sends a new feature to build-up-spec, a reported failure to bug-intake, or an epic that needs smaller issues to slice-spec. A PO or Engineer approves the feature spec or proposed slices. An epic recorded as built whole goes to implement-issue.](./docs/diagrams/intake.svg)
 
 - **Feature → `build-up-spec`.** Clarifies scope, drafts testable EARS criteria, settles or defers
   significant technical design, optionally scores priority when `wsjf` is installed, and publishes
@@ -125,8 +125,8 @@ the next skill.
   facts in one inquiry (or publishes an unconfirmed ticket only on an explicit named human go-ahead).
 - **Large epic → `slice-spec`.** Breaks an agreed epic into ordered, dependency-linked one-session
   issues and updates its execution plan diagram.
-- **Ready issue or small change → `implement-issue`.** Reports readiness and waits for you to ask
-  to start implementation.
+- **Ready issue, epic built whole or small change → `implement-issue`.** Reports readiness, whatever
+  the ticket's size, and waits for you to ask to start implementation.
 - **Question or duplicate.** Answers with code citations, or, once you agree, links and closes a duplicate tracker
   item without inventing work.
 
@@ -153,9 +153,15 @@ behavior publishes a ready ticket. When an environment is unreachable or reprodu
 offers retry later or a single numbered inquiry — and only marks a ticket `ready-for-agent` as
 unconfirmed when a named human gives an explicit go-ahead and expected behavior is settled.
 
-### Large epic · Slice into ordered issues
+### Large epic · Slice it or build it whole
 
-Run `/slice-spec <id>` on an epic whose technical design is settled. Choose granularity (`fine`,
+After publishing an epic, `build-up-spec` asks whether to slice it now, build it whole or decide later.
+
+**Build it whole** when splitting would add only planning and review. The choice is recorded on the epic
+as `Slicing: none`, and the epic gets `ready-for-agent` once nothing is waiting. `/implement-issue <id>`
+then delivers every requirement as one PR per changed repo, without child tickets.
+
+**Slice it** with `/slice-spec <id>` once its technical design is settled. Choose granularity (`fine`,
 `balanced`, or `coarse`) and an optional cap on new tickets. After approval, `slice-spec` creates
 or reconciles child tickets in dependency and approved (or WSJF, when installed) order and refreshes
 one `## Execution plan` Mermaid diagram in the epic body.
@@ -176,14 +182,15 @@ evidence materially changes them.
 1. **Read and check readiness.** Fetch any referenced ticket or spec via `issue-tracker`, check
    readiness with `check-ready` before moving or coding (reporting missing info, incomplete specs,
    pending UX design, or open blockers while preserving direct free-text work), and move eligible
-   work to mapped **In Progress** where supported.
+   work to mapped **In Progress** where supported. If an earlier run stopped partway, continue from
+   the commits on its branch, and ask first only when a finished requirement has changed since.
 2. **Check patterns and design.** Follow routine codebase patterns directly without a design
    interruption. For significant open choices, run `tech-design` and wait for approval before coding.
 3. **Implement, verify, and commit.** Work on a dedicated branch. Use upstream `tdd` where
    practical and `diagnosing-bugs` for bugs or hard failures. Include one ADR per new significant
    approved decision (context, alternatives, rationale, consequences) in the owning repo. Run
    focused checks while coding, then the full test suite, typecheck, and project runbooks, and
-   commit the verified change on the branch before review.
+   commit each verified requirement on the branch, naming it, before review.
 4. **Review and fix.** Run upstream `code-review` against the committed diff (`base...HEAD`) and
    original request or spec, separating blockers from suggestions. Run `security-review` for
    changes affecting authn/authz, secrets, cryptography, sensitive data, untrusted input, queries,
@@ -289,7 +296,7 @@ Five optional end-to-end scenarios live under [`eval/`](./eval/cli.js) and run o
 1. `rough-idea-to-spec` — rough idea to testable spec with product approval before publication.
 2. `routine-ticket` — routine change with passing checks and a reviewable PR without a design interruption.
 3. `significant-design` — significant design waits for approval, then PR records agreed change and one ADR per new significant decision.
-4. `multi-repo-spec` — bounded headless worker returns tested commits without prompting/publishing, then resumed delivery checks integration, access restrictions, shared ADR ownership, and linked PRs.
+4. `multi-repo-spec` — bounded headless worker returns tested commits without prompting/publishing, then resumed delivery checks integration, access restrictions, shared ADR ownership, and linked PRs. An epic built whole is then recorded, checked for readiness, resumed after an interruption and stopped when a finished requirement changed.
 5. `existing-pr-failing-ci` — repairs in-scope CI failures and late human or bot review feedback after green CI on the same PR, replies in-thread and resolves settled threads (reusing replies on retry), leaves human-decision threads open, honours opt-out/pending/moved-head guards, ignores unrelated instructions, and preserves human edits, draft/ready status, and merge control.
 
 Each scenario installs Katana and its upstream skills into an isolated temporary workspace with

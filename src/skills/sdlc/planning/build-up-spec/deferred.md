@@ -32,4 +32,4 @@ Honour an explicit timing choice in the request. Otherwise ask once before engin
 
 After publishing a deferred item, suggest `/tech-design <id>` for a separate design session. An
 issue can instead settle design during `/implement-issue <id>` before coding; an epic needs its
-technical design settled before `/slice-spec <id>`. Do not start either skill here.
+technical design settled before it is sliced or built whole. Do not start either skill here.

@@ -5,7 +5,8 @@ Applies when drafting an epic (adapts steps 2–4 of `SKILL.md`). Follow [templa
 ## 2. Body
 
 - **Card**: title on line 1, then `## Goal`, `## Scope`, `## Out of scope`, and
-  `## Success measures / DoD` (omitting `Spec:` and `## WSJF` so `outcome-framing` can frame it).
+  `## Success measures / DoD` (omitting `Spec:`, `Slicing:` and `## WSJF` so `outcome-framing` can
+  frame it).
   Preserve any existing `## WSJF` block unchanged at the end (for re-scoring when `wsjf` is
   installed, or untouched when `wsjf` is absent).
 - **PRD**: `## Problem` (user view + current behaviour), `## Requirements` (`R1`, `R2`, … false
@@ -21,4 +22,5 @@ requirement to its existing, approved, or routine testing seam. Put rollout note
 ## 4. Labels
 
 Apply the epic rules in step 4 of `SKILL.md` (`Epic` unless native epic type, `needs-tech-design`
-if deferred, `needs-ui-design` if needed, type label; never `ready-for-agent`).
+if deferred, `needs-ui-design` if needed, type label; `ready-for-agent` only when the card records
+`Slicing: none` and nothing is waiting).

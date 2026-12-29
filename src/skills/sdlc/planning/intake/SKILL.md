@@ -57,9 +57,10 @@ Apply the first rule that matches, citing evidence from the request, code, candi
    the spec graph or an unblocked child); if none are open, stop and report no open children.
 5. **New capability already implemented** in code/tests: route to **duplicate** (code location).
 6. **Open blocker or `needs-ui-design`**: stop and report the blocker or missing UX design.
-7. **Ready** (`check-ready` reports ready issue, small epic, or trivial change): route to **ready**.
-8. **Needs slicing** (`check-ready` reports too large for one session and design is settled): route
-   to **slice**.
+7. **Ready** (`check-ready` reports a ready issue, epic to build whole, or trivial change): route to
+   **ready**.
+8. **Needs slicing** (`check-ready` reports an epic to slice first and design is settled): route to
+   **slice**.
 9. **Broken behaviour** (something worked or should work and fails): route to **bug**.
 10. **New feature or change**: route to **feature**.
 

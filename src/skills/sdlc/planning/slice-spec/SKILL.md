@@ -10,7 +10,7 @@ metadata:
 
 Break an epic into tracer-bullet vertical **tickets** (each declaring blocking edges and covered
 requirements), ordered for execution and summarized in the epic's `## Execution plan` diagram
-without editing the epic's card, WSJF, or PRD.
+without editing the epic's card (except a `Slicing:` line it replaces), WSJF, or PRD.
 
 ## Requirements
 
@@ -69,7 +69,8 @@ Present the numbered breakdown and coverage table and ask the user to confirm or
 - Minimal, accurate blocking edges and any merges or splits;
 - Necessity of every `(new)` seam;
 - Full requirement/repo coverage (or explicit exclusions) and one-session verifiability;
-- Any open repository scope questions or provisional assumptions.
+- Any open repository scope questions or provisional assumptions;
+- On an epic recorded as `Slicing: none`, that these tickets replace building it whole.
 
 Revise until approved. Defer all tracker writes (creating labels, tickets, updates, and moves) until
 the breakdown is approved; once approved, publish without another preview.
@@ -98,7 +99,9 @@ On cycles, unresolved blockers, partial failures, or reruns with partial childre
    (`N` = this batch only).
 2. **Reconcile and create**: re-fetch all live children, open and closed (**Fetch an item**). Leave
    pre-existing children untouched; on a rerun match already-created tickets per [recovery.md](recovery.md)
-   so none is duplicated. Handle missing labels per [labels.md](labels.md). For each pending ticket in
+   so none is duplicated. If the card records `Slicing: none`, first remove that line and the epic's
+   `ready-for-agent`, so nobody builds it whole beside its tickets. Handle missing labels per
+   [labels.md](labels.md). For each pending ticket in
    execution order, **Create an item** (`n/N ·` title, parent=epic, real blocker IDs, labels per
    `draft-spec`'s label plan: `needs-info` if placeholders or open choices remain, `needs-ui-design`
    on `UI: yes` slices of a `needs-ui-design` epic, and `ready-for-agent` only on eligible issues
