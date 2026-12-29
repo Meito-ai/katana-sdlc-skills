@@ -99,7 +99,7 @@ dependencies:
   - .claude/skills/bug-intake/unconfirmed.md
   deployed_file_hashes:
     .agents/skills/bug-intake/LICENSE-mattpocock-skills: sha256:3c9db1e117800ef7ceb02831370cb6b5e381d59ecfcc73e82cf13c25d9b0e580
-    .agents/skills/bug-intake/SKILL.md: sha256:2d8e5092781a49cc1a086c82fc8fa9f009528838680a928c22e92a7837d7f203
+    .agents/skills/bug-intake/SKILL.md: sha256:9aaf87eeb3fb4420176bb7d28703ea0a2fc10e168a3224d7dae778b0a39d9ce5
     .agents/skills/bug-intake/inquiry.md: sha256:f1567eb5a7c18858343879f67b316dd88995fbe9b9abbb1d8e7b05a016a400c7
     .agents/skills/bug-intake/interview.md: sha256:dfa767c943900430c4da7d810023cc43b1a2ad75ef898a77a9528335a19a9482
     .agents/skills/bug-intake/matches.md: sha256:c31db4dd8f6cf00186b64c2a9dafa0f3eb821b0e7e86979bc4bb498a7c65eff6
@@ -110,7 +110,7 @@ dependencies:
     .agents/skills/bug-intake/resuming.md: sha256:211a92e14affa8637de548ce31c80f57ea7b645d0ffc99bf0c2126f794e748fb
     .agents/skills/bug-intake/unconfirmed.md: sha256:2fcdff3e77d5f6cdd64e5246ce0ffcfa3a7e07cee030cfb1793ff2ddba3bcd62
     .claude/skills/bug-intake/LICENSE-mattpocock-skills: sha256:3c9db1e117800ef7ceb02831370cb6b5e381d59ecfcc73e82cf13c25d9b0e580
-    .claude/skills/bug-intake/SKILL.md: sha256:2d8e5092781a49cc1a086c82fc8fa9f009528838680a928c22e92a7837d7f203
+    .claude/skills/bug-intake/SKILL.md: sha256:9aaf87eeb3fb4420176bb7d28703ea0a2fc10e168a3224d7dae778b0a39d9ce5
     .claude/skills/bug-intake/inquiry.md: sha256:f1567eb5a7c18858343879f67b316dd88995fbe9b9abbb1d8e7b05a016a400c7
     .claude/skills/bug-intake/interview.md: sha256:dfa767c943900430c4da7d810023cc43b1a2ad75ef898a77a9528335a19a9482
     .claude/skills/bug-intake/matches.md: sha256:c31db4dd8f6cf00186b64c2a9dafa0f3eb821b0e7e86979bc4bb498a7c65eff6
@@ -122,7 +122,7 @@ dependencies:
     .claude/skills/bug-intake/unconfirmed.md: sha256:2fcdff3e77d5f6cdd64e5246ce0ffcfa3a7e07cee030cfb1793ff2ddba3bcd62
   source: local
   local_path: ./src/skills/sdlc/planning/bug-intake
-  content_hash: sha256:ffc4d3874fe8807fc0952b957e24c67a53f2a7953b71602b7ba48d5baac34556
+  content_hash: sha256:3afe176de3cc82c44cb6454d4c011ccefc7e60c4b1595fb7cef4f2e7403a0467
   is_dev: true
 - repo_url: _local/build-up-spec
   name: build-up-spec
@@ -163,7 +163,7 @@ dependencies:
   - .claude/skills/build-up-spec/wontfix.md
   deployed_file_hashes:
     .agents/skills/build-up-spec/LICENSE-mattpocock-skills: sha256:0755870a7c77908fb9b894e8ab5b245917f25ea8e1eeba549b7250fd7283b8cd
-    .agents/skills/build-up-spec/SKILL.md: sha256:ef814d1b4d1acd7809c5dc6bb7ab61e829678ab65df31fb68cc2f31cf7b2678a
+    .agents/skills/build-up-spec/SKILL.md: sha256:0a1589d4de30ae9a5eaebff16913af73de6edd379834a7c65b0095d02080428e
     .agents/skills/build-up-spec/apm.yml: sha256:ed3621890a50153be08ee414a0b10925bc1f808e889d6d48032fc7302a7c49f8
     .agents/skills/build-up-spec/branches.md: sha256:58eaea365721ed616e314d75aa5bbe73410a4741d84151182070260983b2ce8b
     .agents/skills/build-up-spec/deferred.md: sha256:3367dba9003715302c061213d69777b6319c5a28a4bd1b55dc31de29521b9331
@@ -178,7 +178,7 @@ dependencies:
     .agents/skills/build-up-spec/ux-design.md: sha256:8fa09d708285920913fd982fa12d73611ca32d88a3a6cdb4d9c28ad76611d8c1
     .agents/skills/build-up-spec/wontfix.md: sha256:2f53496790db5a8e6b6aebb164adad3e586d2bee301ff96644707c180d84d36c
     .claude/skills/build-up-spec/LICENSE-mattpocock-skills: sha256:0755870a7c77908fb9b894e8ab5b245917f25ea8e1eeba549b7250fd7283b8cd
-    .claude/skills/build-up-spec/SKILL.md: sha256:ef814d1b4d1acd7809c5dc6bb7ab61e829678ab65df31fb68cc2f31cf7b2678a
+    .claude/skills/build-up-spec/SKILL.md: sha256:0a1589d4de30ae9a5eaebff16913af73de6edd379834a7c65b0095d02080428e
     .claude/skills/build-up-spec/apm.yml: sha256:ed3621890a50153be08ee414a0b10925bc1f808e889d6d48032fc7302a7c49f8
     .claude/skills/build-up-spec/branches.md: sha256:58eaea365721ed616e314d75aa5bbe73410a4741d84151182070260983b2ce8b
     .claude/skills/build-up-spec/deferred.md: sha256:3367dba9003715302c061213d69777b6319c5a28a4bd1b55dc31de29521b9331
@@ -194,7 +194,7 @@ dependencies:
     .claude/skills/build-up-spec/wontfix.md: sha256:2f53496790db5a8e6b6aebb164adad3e586d2bee301ff96644707c180d84d36c
   source: local
   local_path: ./src/skills/sdlc/planning/build-up-spec
-  content_hash: sha256:b05c5f439ca1e8b9c17355822c6036b96cfe536fc89469dbc289f8311388bf36
+  content_hash: sha256:dd739fbcc88f187ed2f353430b36ef844df22b13e5f95365ab207667c85e6000
   is_dev: true
   declared_license: MIT
 - repo_url: _local/check-merge
@@ -2011,7 +2011,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/bug-intake
   active_owner: ./src/skills/sdlc/planning/bug-intake
-  content_hash: sha256:2d8e5092781a49cc1a086c82fc8fa9f009528838680a928c22e92a7837d7f203
+  content_hash: sha256:9aaf87eeb3fb4420176bb7d28703ea0a2fc10e168a3224d7dae778b0a39d9ce5
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/bug-intake/inquiry.md
@@ -2119,7 +2119,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/build-up-spec
   active_owner: ./src/skills/sdlc/planning/build-up-spec
-  content_hash: sha256:ef814d1b4d1acd7809c5dc6bb7ab61e829678ab65df31fb68cc2f31cf7b2678a
+  content_hash: sha256:0a1589d4de30ae9a5eaebff16913af73de6edd379834a7c65b0095d02080428e
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/build-up-spec/apm.yml
@@ -4864,7 +4864,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/bug-intake
   active_owner: ./src/skills/sdlc/planning/bug-intake
-  content_hash: sha256:2d8e5092781a49cc1a086c82fc8fa9f009528838680a928c22e92a7837d7f203
+  content_hash: sha256:9aaf87eeb3fb4420176bb7d28703ea0a2fc10e168a3224d7dae778b0a39d9ce5
 - kind: project-relative
   target: claude
   value: .claude/skills/bug-intake/inquiry.md
@@ -4972,7 +4972,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/planning/build-up-spec
   active_owner: ./src/skills/sdlc/planning/build-up-spec
-  content_hash: sha256:ef814d1b4d1acd7809c5dc6bb7ab61e829678ab65df31fb68cc2f31cf7b2678a
+  content_hash: sha256:0a1589d4de30ae9a5eaebff16913af73de6edd379834a7c65b0095d02080428e
 - kind: project-relative
   target: claude
   value: .claude/skills/build-up-spec/apm.yml

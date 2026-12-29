@@ -50,11 +50,14 @@ Restate the report as a bug per [restate.md](restate.md) (routes feature request
 
 ## 3. Survey area
 
-When `intake` or `build-up-spec` handed over findings, in this conversation or as text, use them as they are. For
-each part that is complete and current by [restate.md](restate.md#findings-handed-over), run no `survey-area`
-and no tracker **Search** here, not even with better terms.
+When `intake` or `build-up-spec` handed over findings, use them:
 
-Gather only what is missing or out of date:
+- **A finished search from this conversation**, with the request and target unchanged: run no tracker **Search**
+  in this step, not even with better terms or to double-check. Step 7 searches again.
+- **Area notes**: run no `survey-area`.
+
+Then refresh only what [restate.md](restate.md#findings-handed-over) lists as out of date. Gather whatever was
+not handed over:
 
 - Locate the knowledge base (`Knowledge base:` -> `AGENTS.md`/`CLAUDE.md` -> `docs/` -> none).
 - In a factory repo, run `resolve-workspace` (confirming any open target role in the inquiry).

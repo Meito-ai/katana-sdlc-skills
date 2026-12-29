@@ -44,11 +44,14 @@ A user-named level (`issue` or `epic`) is step 4's starting assumption.
 
 ## 2. Survey area
 
-When `intake` or `bug-intake` handed over findings, in this conversation or as text, use them as they are. For
-each part that is complete and current by [restate.md](restate.md#findings-handed-over), run no `survey-area`
-and no tracker **Search** here, not even with better terms.
+When `intake` or `bug-intake` handed over findings, use them:
 
-Gather only what is missing or out of date:
+- **A finished search from this conversation**, with the request and target unchanged: run no tracker **Search**
+  in this step, not even with better terms or to double-check. Step 8 searches again.
+- **Area notes**: run no `survey-area`.
+
+Then refresh only what [restate.md](restate.md#findings-handed-over) lists as out of date. Gather whatever was
+not handed over:
 
 - Locate the knowledge base (`Knowledge base:` -> `AGENTS.md`/`CLAUDE.md` -> `docs/` -> none).
 - In a factory repo, run `resolve-workspace` (queueing any open target role question for grilling round 1).
