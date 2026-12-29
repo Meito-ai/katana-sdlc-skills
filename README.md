@@ -120,7 +120,7 @@ with `survey-area`, checks readiness with `check-ready`, and chooses the next sk
 
 | You ask | What happens |
 | --- | --- |
-| “Where is the CSV parser?” or “What does the export do with an empty order?” | Answered from the repository with file and line references. It needs no tracker setup and calls no tracker. |
+| “Where is the CSV parser?” or “What does the export do with an empty order?” | Answered from the repository with file and line references. No tracker needed. |
 | “Is anyone working on the PDF receipt?” | Answered from the tracker. |
 | “Why does the export drop orders?” | Treated as a bug report, because something is broken. |
 
@@ -138,9 +138,8 @@ with `survey-area`, checks readiness with `check-ready`, and chooses the next sk
 - **Question or duplicate.** Answers with citations, or, once you agree, links and closes a duplicate tracker
   item without inventing work.
 
-`build-up-spec` and `bug-intake` start from what `intake` found, including its duplicate search, and refresh only
-what your answers or later changes put out of date. Both search again right before publishing and show you a new
-match before creating anything.
+`build-up-spec` and `bug-intake` start from what `intake` found and refresh only what changed. Both search for
+duplicates again right before publishing and show you a new match first.
 
 ### Feature · Define a testable spec
 

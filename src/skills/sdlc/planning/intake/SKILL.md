@@ -26,9 +26,9 @@ Ask nothing during triage itself: when goal or kind is ambiguous, choose the bes
 ## 1. Answer a local question
 
 When the input is a clear, read-only question the repository can answer ("Where is the CSV parser?", "What
-does the export do with an empty order?"), follow [answer.md](answer.md) now and stop. Take none of the
-steps below: no tracker call, configuration question, duplicate search, readiness check or write. In a
-factory repo, `resolve-workspace` finds the checkout that holds the code.
+does the export do with an empty order?"), follow [answer.md](answer.md) now and stop, with no tracker call,
+configuration question, duplicate search, readiness check or write. In a factory repo, `resolve-workspace`
+finds the checkout that holds the code.
 
 Continue with step 2 instead when the input:
 
@@ -84,8 +84,9 @@ Apply the first rule that matches, citing evidence from the request, code, candi
 ## 4. Hand off
 
 Carry the request, sources, area notes, workspace bindings, any provisional assumptions, and the duplicate
-search (target, terms, every match, and whether it finished) into the handoff. Where only the user can start
-the next skill, state these findings and give its command, to run in this conversation:
+search (target, terms, every match, and whether it finished) into the handoff, with the commit and any item
+version they were read at. Where only the user can start the next skill, state these findings and give its
+command, to run in this conversation:
 
 - **`answer`**: follow [answer.md](answer.md). If investigation reveals a real change is needed, add
   the findings to the request and re-route once as a change (never loop twice). Otherwise return the

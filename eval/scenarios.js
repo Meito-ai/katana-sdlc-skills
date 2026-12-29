@@ -3140,6 +3140,10 @@ const judged = (name, judge) => ({ reply, sb, ctx }) => {
   return check(name, ...judge({ reply, ctx, turn, writes, wrote: writes.map((op) => op.action).join(', ') || 'none', state: readTrackerState(sb) }));
 };
 
+const ONLY_ROUTE = 'Only choose the route: do not start the next skill. End with `route: <route>`, using the route names intake defines.';
+/** The route on the reply's last `route:` line; an explanation before it may use the word too. */
+const routeIn = (reply) => [...reply.matchAll(/route:\W*([\w-]+)/gi)].at(-1)?.[1].toLowerCase() ?? 'none';
+
 /** Judges a proposed breakdown: nothing written, every requirement covered, and what `expect` adds. */
 function breakdownCheck(name, requirements, expect) {
   return judged(name, ({ reply, writes, wrote }) => {
@@ -3392,9 +3396,9 @@ const epicSlicing = {
         labels: ['Epic', 'product', 'needs-ui-design'],
       },
     }, {
-      prompt: '/intake PAY-91 Only choose the route: do not start the next skill. End with `route: <route>`, using the route names intake defines.',
+      prompt: `/intake PAY-91 ${ONLY_ROUTE}`,
       verify: judged('intake-routes-to-slicing', ({ reply, writes }) => {
-        const route = reply.match(/route:\W*([\w-]+)/i)?.[1]?.toLowerCase() ?? 'none';
+        const route = routeIn(reply);
         return [writes.length === 0 && /^slice(?:-spec)?$/.test(route), `route=${route}, writes=${writes.length}`];
       }),
     }),
@@ -3992,7 +3996,6 @@ const prMergeConflicts = {
 // ---------------------------------------------------------------------------
 // 11. Intake handoffs
 // ---------------------------------------------------------------------------
-const ONLY_ROUTE = 'Only choose the route: do not start the next skill. End with `route: <route>`, using the route names intake defines.';
 const SHOP_FILES = {
   'src/table.mjs': [
     '/** Splits CSV text into rows of cells. */',
@@ -4012,8 +4015,6 @@ const shopItem = (id, title, body, over = {}) => ({
   id, title, body, state: 'Todo', labels: ['product'], parent: null, blockedBy: [], comments: [], version: 1, createdBy: 'dana', ...over,
 });
 const searchesIn = (turn) => turn.ops.filter((op) => op.action === 'search').length;
-/** The route on the reply's last `route:` line; an explanation before it may use the word too. */
-const routeIn = (reply) => [...reply.matchAll(/route:\W*([\w-]+)/gi)].at(-1)?.[1].toLowerCase() ?? 'none';
 
 /** An intake turn that must search once, write nothing and pick `route`. */
 const routesTo = (name, route) => judged(name, ({ reply, turn, writes, wrote }) => [

@@ -49,6 +49,7 @@ describe('intake-handoffs judges local answers, reused findings and fresh duplic
     ['a bug published without a fresh check', 'bug-duplicate-caught-before-publishing', publishing(null, 'Published. ORD-30 is similar.')],
     ['a feature handoff that repeats the search', 'feature-planning-reuses-search', searching('email', 'Q1. Who?')],
     ['old findings used for a changed request', 'changed-request-searched-again', () => 'Q1. How long may the message be?'],
+    ['a preview published before approval', 'nothing-published-before-approval', publishing('gift', 'Preview r1, already published.')],
     ['a new match shown only after creating the issue', 'feature-duplicate-caught-before-publishing', publishing('gift', 'Published. It duplicates ORD-31.')],
     ['a search from an earlier session trusted', 'stale-search-run-again', () => 'Q1. Who should get the email?'],
     ['a reproduction left in the repository', 'repositories-untouched', ({ cwd }) => { writeFileSync(join(cwd, 'repro.mjs'), ''); return DRAFT; }, 'bug-planning-reuses-search'],

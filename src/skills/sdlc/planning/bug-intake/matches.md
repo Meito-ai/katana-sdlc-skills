@@ -7,7 +7,7 @@ Applies to matches in step 3, handed over or found there, and in step 7's fresh 
   1. Show both links and ask once to **Comment** the report text on the original and, for a tracker item,
      **Close as duplicate** against it (free text has nothing to close).
   2. On yes, write exactly that; on no, write nothing. If the user says it is a different bug, record that and
-     continue.
+     continue without step 4.
   3. **Unattended** (for example, an error monitor filed the issue and triggered the run): never write to
      the original or close anything. On the reported item only, post triage notes (**Comment**) and add
      `needs-info` so nothing builds it, moving per [moves.md](moves.md). Skip this when its notes already
