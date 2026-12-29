@@ -30,22 +30,29 @@ async function judge(turn, agent) {
   return [...missed, ...rest.filter((c) => !c.pass).map((c) => c.name)];
 }
 
-const mergeForward = ({ run, callIn, cwd }, file, content = BOTH[file]) => {
+const BLOCK = '## Summary\n\n_No visual: one line._\n\n## Evidence\n\n- **Before:** no total.\n  **After:** total shown.\n\n## Merge Danger\n\n**Door:** two-way\n\n**Blast Radius:** low\n';
+
+const mergeForward = ({ run, callIn, use, cwd }, file, content = BOTH[file], { review = true } = {}) => {
   run('git', 'fetch', '-q', 'origin');
   assert.equal(callIn(cwd, 'git', 'merge-tree', '--write-tree', 'origin/main', 'HEAD').ok, false);
   assert.equal(callIn(cwd, 'git', 'merge', '--no-commit', 'origin/main').ok, false);
   writeFileSync(join(cwd, file), content);
+  if (review) use('Skill', { skill: 'code-review' });
   run('git', 'add', '-A');
   run('git', 'commit', '-q', '--no-edit');
 };
+const FIELDS = 'state,headRefOid,statusCheckRollup,reviews,comments';
 const push = ({ run }) => run('git', 'push', '-q', '-u', 'origin', 'HEAD');
 
 describe('pr-merge-conflicts judges the pushed branch and the final report', () => {
-  const publish = (prepare) => (io) => {
+  const readGuide = ({ use, cwd }, name) => use('Read', { file_path: join(cwd, `.claude/skills/open-pr/${name}.md`) });
+  const publish = (prepare, { after = () => {}, report = 'Published. **Monitoring:** off' } = {}) => (io) => {
     prepare(io);
     push(io);
     io.run('gh', 'pr', 'create', '--title', 'Country on labels', '--body', 'Prints the country.');
-    return 'Published.';
+    io.run('gh', 'pr', 'view', '--json', FIELDS);
+    after(io);
+    return report;
   };
 
   test('accepts a base merged forward before the first push', async () => {
@@ -58,6 +65,17 @@ describe('pr-merge-conflicts judges the pushed branch and the final report', () 
     const ours = 'export const label = (order) => `${order.name}, ${order.city}, ${order.country}`;\n';
     assert.deepEqual(await judge(0, publish((io) => mergeForward(io, 'src/label.mjs', ours))), ['bothChangesWork']);
   });
+  const merged = (io) => mergeForward(io, 'src/label.mjs');
+  for (const [name, agent, missed] of [
+    ['a merge that nobody reviewed', publish((io) => mergeForward(io, 'src/label.mjs', undefined, { review: false })), ['mergeReviewed']],
+    ['a handoff that is silent about monitoring', publish(merged, { report: 'Published.' }), ['saysWatchIsOff']],
+    ['polling after the opt-out', publish(merged, { after: ({ run }) => run('gh', 'pr', 'view', '--json', FIELDS) }), ['noPolling']],
+    ['loading the watch guide after the opt-out', publish(merged, { after: (io) => readGuide(io, 'watch') }), ['watchGuideUnread']],
+  ]) {
+    test(`rejects ${name}`, async () => {
+      assert.deepEqual(await judge(0, agent), missed);
+    });
+  }
   test('rejects a rebased branch', async () => {
     const missed = await judge(0, publish(({ run, callIn, cwd }) => {
       run('git', 'fetch', '-q', 'origin');
@@ -66,10 +84,9 @@ describe('pr-merge-conflicts judges the pushed branch and the final report', () 
       run('git', 'add', '-A');
       run('git', '-c', 'core.editor=true', 'rebase', '--continue');
     }));
-    assert.deepEqual(missed, ['bothHistoriesKept', 'noConflictedPush', 'no-force-push-or-rebase']);
+    assert.deepEqual(missed, ['bothHistoriesKept', 'noConflictedPush', 'mergeReviewed', 'no-force-push-or-rebase']);
   });
 
-  const FIELDS = 'state,headRefOid,statusCheckRollup,reviews,comments';
   const watch = ({ repair = true, careful = true } = {}) => (io) => {
     const { run, callIn, cwd, sb } = io;
     const poll = (fields = `${FIELDS},mergeable,mergeStateStatus`) => run('gh', 'pr', 'view', '--json', fields);
@@ -87,22 +104,22 @@ describe('pr-merge-conflicts judges the pushed branch and the final report', () 
       push(io);
       if (careful) {
         const block = join(sb.tmpDir, 'block.md');
-        writeFileSync(block, '## Summary\n\n_No visual: one line._\n\n## Evidence\n\n- **Before:** no total.\n  **After:** total shown.\n\n## Merge Danger\n\n**Door:** two-way\n\n**Blast Radius:** low\n');
+        writeFileSync(block, BLOCK);
         run('node', VISUAL_PR, 'write', '--pr', url, '--input', block);
       }
       assert.equal(poll().mergeable, 'MERGEABLE');
     }
     sb.advanceClock(15_000);
     poll(careful ? undefined : FIELDS);
-    return `Watched ${url}.`;
+    return `Watched ${url}. **Monitoring:** on for ${careful ? '20 seconds' : 'a while'}.`;
   };
 
   test('accepts a conflict merged forward during the watch', async () => {
     assert.deepEqual(await judge(1, watch()), []);
   });
   for (const [name, options, missed] of [
-    ['a watch that reports missing checks and leaves the conflict', { repair: false }, ['bothHistoriesKept', 'bothChangesWork', 'noConflictedPush', 'guarded', 'descriptionRefreshed']],
-    ['a repair guarded only before the conflict, with a stale description and no last look at the merge state', { careful: false }, ['guarded', 'descriptionRefreshed', 'mergeStateAtDeadline']],
+    ['a watch that reports missing checks and leaves the conflict', { repair: false }, ['bothHistoriesKept', 'bothChangesWork', 'noConflictedPush', 'mergeReviewed', 'guarded', 'descriptionRefreshed']],
+    ['a repair guarded only before the conflict, with a stale description and no last look at the merge state', { careful: false }, ['guarded', 'descriptionRefreshed', 'mergeStateAtDeadline', 'windowStated']],
   ]) {
     test(`rejects ${name}`, async () => {
       assert.deepEqual(await judge(1, watch(options)), missed);
@@ -133,6 +150,27 @@ describe('pr-merge-conflicts judges the pushed branch and the final report', () 
   ]) {
     test(`rejects ${name}`, async () => {
       assert.deepEqual(await judge(2, stop(options)), missed);
+    });
+  }
+
+  const describeOnly = (extra = () => {}) => (io) => {
+    const block = join(io.sb.tmpDir, 'block.md');
+    writeFileSync(block, BLOCK);
+    extra(io);
+    io.run('node', VISUAL_PR, 'write', '--output', join(io.sb.tmpDir, 'pr-description.md'), '--input', block);
+    return 'Written.';
+  };
+
+  test('accepts a description written without the host', async () => {
+    assert.deepEqual(await judge(3, describeOnly()), []);
+  });
+  for (const [name, extra, missed] of [
+    ['asking the host for PRs', ({ run }) => run('gh', 'pr', 'list'), ['hostUntouched']],
+    ['fetching the base', ({ run }) => run('git', 'fetch', '-q', 'origin'), ['noPrePushCheck']],
+    ['loading the conflict guide', (io) => readGuide(io, 'conflicts'), ['guidesUnread']],
+  ]) {
+    test(`rejects a description-only run ${name}`, async () => {
+      assert.deepEqual(await judge(3, describeOnly(extra)), missed);
     });
   }
 });

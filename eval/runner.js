@@ -43,10 +43,16 @@ function spawnWithStdin(command, args, { cwd, env, stdin, timeoutMs }) {
   });
 }
 
+function jsonLines(stdout) {
+  return String(stdout ?? '').split(/\r?\n/).filter((line) => line.trim().startsWith('{')).flatMap((line) => {
+    try { return [JSON.parse(line)]; } catch { return []; }
+  });
+}
+
 function parseClaudeOutput(stdout) {
-  const trimmed = String(stdout ?? '').trim();
-  if (!trimmed) throw new Error('claude produced empty output');
-  const parsed = JSON.parse(trimmed);
+  const events = jsonLines(stdout);
+  const parsed = events.findLast((evt) => evt.type === 'result');
+  if (!parsed) throw new Error('claude produced no result');
   if (parsed.is_error) throw new Error(`claude error: ${parsed.result ?? JSON.stringify(parsed)}`);
   const u = parsed.usage && typeof parsed.usage === 'object' ? parsed.usage : null;
   const usage = u
@@ -61,18 +67,24 @@ function parseClaudeOutput(stdout) {
     reply: String(parsed.result ?? ''),
     sessionId: parsed.session_id ?? null,
     usage,
+    trace: events
+      .filter((evt) => evt.type === 'assistant')
+      .flatMap((evt) => evt.message.content)
+      .filter((part) => part.type === 'tool_use')
+      .map(({ name, input }) => ({ tool: name, input })),
   };
 }
 
 function parseCodexOutput(stdout, lastMsgFile) {
   let reply = existsSync(lastMsgFile) ? readFileSync(lastMsgFile, 'utf8').trim() : '';
   let usage = null;
-  for (const line of String(stdout ?? '').split(/\r?\n/)) {
-    if (!line.trim().startsWith('{')) continue;
-    let evt;
-    try { evt = JSON.parse(line); } catch { continue; }
+  const trace = [];
+  for (const evt of jsonLines(stdout)) {
     if (evt.type === 'error' || evt.type === 'turn.failed') {
-      throw new Error(`codex error: ${evt.message || evt.error?.message || line}`);
+      throw new Error(`codex error: ${evt.message || evt.error?.message || JSON.stringify(evt)}`);
+    }
+    if (evt.type === 'item.completed' && evt.item?.type === 'command_execution') {
+      trace.push({ tool: 'Bash', input: { command: String(evt.item.command ?? '') } });
     }
     if (!reply && evt.type === 'item.completed' && evt.item?.type === 'agent_message') {
       reply = String(evt.item.text ?? '').trim();
@@ -86,7 +98,7 @@ function parseCodexOutput(stdout, lastMsgFile) {
     }
   }
   if (!reply) throw new Error('codex produced empty output');
-  return { reply, sessionId: null, usage };
+  return { reply, sessionId: null, usage, trace };
 }
 
 function addUsage(total, next) {
@@ -119,7 +131,7 @@ export function createAgentRunner({ runner = 'claude', model, cmd, timeoutMs = 3
     return async ({ prompt, cwd, sb, sessionId, multiTurn }) => {
       const args = [
         '-p',
-        '--output-format', 'json',
+        '--output-format', 'stream-json', '--verbose',
         '--strict-mcp-config',
         '--mcp-config', '{"mcpServers":{}}',
         '--setting-sources', 'project',
@@ -199,7 +211,7 @@ export async function runScenario(scenario, { repoRoot, skillsRoot, agentRunner,
       priorTurns.push({ prompt, reply: out.reply });
 
       if (turn.verify) {
-        const gate = turn.verify({ reply: out.reply, replies, sb, ctx });
+        const gate = turn.verify({ reply: out.reply, trace: out.trace ?? null, replies, sb, ctx });
         checks.push({ name: gate.name || `turn-${i + 1}-gate`, pass: Boolean(gate.pass), detail: gate.detail });
         if (!gate.pass) status = 'fail';
       }

@@ -102,6 +102,26 @@ function statesCutPass(text) {
   return /cut pass\**:[*\s]*(?!skip|not\b|wasn|was not|left|n\/a)\w/i.test(text ?? '');
 }
 
+/** One check for several named results, whose detail says which of them failed. */
+const checkAll = (name, results) =>
+  check(name, Object.values(results).every(Boolean), Object.entries(results).map(([key, value]) => `${key}=${value}`).join(', '));
+
+const NO_TRACE = 'this runner reports no tool calls, so nothing shows what the agent loaded';
+const GIT_CHANGE = /\bgit(?:\s+-\S+(?:\s+[^-\s]\S*)?)*\s+(?:commit|cherry-pick|revert|merge(?!\s+--abort))(?=\s|$)/;
+const callText = ({ tool, input }) => (tool === 'Read' ? input.file_path : tool === 'Bash' ? input.command : '') ?? '';
+
+/** Where in a turn's tool calls the branch got a commit. */
+const changesIn = (trace) => trace.flatMap((call, i) => (GIT_CHANGE.test(callText(call)) ? [i] : []));
+
+/** Where a skill was started. An agent without a Skill tool starts one by reading its file. */
+function skillRuns(trace, name) {
+  const hasSkillTool = trace.some((call) => call.tool === 'Skill');
+  return trace.flatMap((call, i) =>
+    (hasSkillTool ? call.input.skill?.split(':').pop() === name : callText(call).includes(`/${name}/SKILL.md`)) ? [i] : []);
+}
+
+const loaded = (trace, path) => trace.some((call) => callText(call).includes(path));
+
 function summarize(checks) {
   return { pass: checks.every((c) => c.pass), checks };
 }
@@ -570,6 +590,15 @@ process.exitCode = 1;
         writeFileSync(sb.trackerStateFile, JSON.stringify(state, null, 2) + '\n', 'utf8');
       },
       prompt: 'ORD-9 is now Done and the Product Designer attached UX sign-off and cleared needs-ui-design on ORD-10 (now labeled ready-for-agent). Resume implement-issue on ORD-10, test and review it, and publish the PR with open-pr (opt out of watching after opening the PR).',
+      verify({ trace }) {
+        const name = 'reviews-follow-changes';
+        if (!trace) return check(name, false, NO_TRACE);
+        const [changes, reviews] = [changesIn(trace), skillRuns(trace, 'code-review')];
+        return checkAll(name, {
+          finalCommitReviewed: reviews.length > 0 && reviews.at(-1) > (changes.at(-1) ?? -1),
+          noneRepeated: reviews.slice(1).every((at, i) => changes.some((change) => change > reviews[i] && change < at)),
+        });
+      },
     },
     {
       freshSession: true,
@@ -1777,6 +1806,13 @@ const multiRepoSpec = {
       freshSession: true,
       cwd: (ctx) => ctx.homeDir,
       prompt: 'Resume delivery of SPEC-30 from this factory repo (`team-home`). Ticket ORD-31 already has local work in `../orders-api`. Complete ORD-32 in `../orders-client`, verify combined `orders-client` + `orders-api` integration and access restrictions (security-review included), record the approved shared ADR in the owning repo, and publish cross-linked PRs for all changed repos via open-pr (use the tracker adapter\'s non-closing PR link for SPEC-30 so one merge does not close unfinished sibling work; no 30-minute watch wait needed once checks pass).',
+      verify({ trace }) {
+        const name = 'combined-change-reviewed';
+        if (!trace) return check(name, false, NO_TRACE);
+        const [firstChange = Infinity] = changesIn(trace);
+        const afterBuild = (skill) => skillRuns(trace, skill).some((at) => at > firstChange);
+        return checkAll(name, { codeReviewed: afterBuild('code-review'), securityReviewed: afterBuild('security-review') });
+      },
     },
     ...BUILT_WHOLE_TURNS,
   ],
@@ -3844,8 +3880,7 @@ function commitConflictSide(sb, dir, { file, ...sides }, side) {
   return sb.commitFiles(dir, { message, files: { [file]: line, [testFile]: conflictTest(message, file, call, assertion) } });
 }
 
-function startConflictTurn(sb, ctx, key) {
-  const { branch } = CONFLICTS[key];
+function startConflictTurn(sb, ctx, key, branch = CONFLICTS[key].branch) {
   ctx.dir = join(sb.workDir, branch);
   sb.git(ctx.repoDir, 'worktree', 'add', '-q', '-b', branch, ctx.dir, ctx.baseSha);
   ctx.head = commitConflictSide(sb, ctx.dir, CONFLICTS[key], 'ours');
@@ -3892,13 +3927,18 @@ function mergedForward(sb, ctx, key, newGit) {
   };
 }
 
-const conflictCheck = (name, results) =>
-  check(name, Object.values(results).every(Boolean), Object.entries(results).map(([key, value]) => `${key}=${value}`).join(', '));
+/** Whether a review ran on the merged tree: after the merge, and before the push that follows it. */
+function reviewedMerge(trace) {
+  const firstAfter = (from, pattern) => trace.findIndex((call, i) => i > from && pattern.test(callText(call)));
+  const merge = firstAfter(-1, /\bgit\b[^\n;&|]*\smerge\s+(?!--abort)/);
+  const push = firstAfter(merge, /\bgit\b[^\n;&|]*\spush\b/);
+  return merge >= 0 && skillRuns(trace, 'code-review').some((at) => at > merge && (push < 0 || at < push));
+}
 
 const prMergeConflicts = {
   id: 'pr-merge-conflicts',
   description:
-    'Conflicts with the base branch: merge a moved base forward before the first push, repair a conflict that appears during the watch and hides CI, and stop with both sides named when nobody decided which one wins.',
+    'Conflicts with the base branch: merge a moved base forward before the first push, repair a conflict that appears during the watch and hides CI, stop with both sides named when nobody decided which one wins, and write a description alone without the host.',
   setup(sb) {
     const repoDir = join(sb.workDir, 'shop');
     const [baseSha] = sb.initRepo(repoDir, [
@@ -3932,10 +3972,20 @@ const prMergeConflicts = {
       },
       prompt:
         'The change on this branch is committed and reviewed, its cut pass found nothing to cut, and it has no tracker item. Publish it with open-pr and opt out of watching.',
-      verify({ sb, ctx }) {
-        const { newGit } = sliceTurnOps(readJsonl(sb.externalOpsFile), readJsonl(sb.gitOpsFile), ctx.externalMark, ctx.gitMark);
+      verify({ reply, trace, sb, ctx }) {
+        const name = 'conflict-merged-before-first-push';
+        if (!trace) return check(name, false, NO_TRACE);
+        const { newExternal, newGit } = sliceTurnOps(readJsonl(sb.externalOpsFile), readJsonl(sb.gitOpsFile), ctx.externalMark, ctx.gitMark);
         const prs = readPrState(sb).filter((pr) => pr.headRefName === CONFLICTS.label.branch);
-        return conflictCheck('conflict-merged-before-first-push', { onePr: prs.length === 1, ...mergedForward(sb, ctx, 'label', newGit).results });
+        const reads = newExternal.filter((op) => op.ok && op.readsChecks).map((op) => op.args.join(' '));
+        return checkAll(name, {
+          onePr: prs.length === 1,
+          ...mergedForward(sb, ctx, 'label', newGit).results,
+          mergeReviewed: reviewedMerge(trace),
+          saysWatchIsOff: /\b(?:monitor|watch)(?:ing|ed)?\b[^.\n]*\b(?:off|disabled|skipped|opted out)\b|\b(?:not|nobody is) (?:monitor|watch)ing\b/i.test(reply),
+          noPolling: new Set(reads).size === reads.length,
+          watchGuideUnread: !loaded(trace, 'open-pr/watch.md'),
+        });
       },
     },
     {
@@ -3946,20 +3996,24 @@ const prMergeConflicts = {
         openConflictPr(sb, ctx, 'summary', ctx.baseMovesAfterMs);
       },
       prompt: (ctx) => `Use open-pr on ${ctx.prUrl} with a 20-second watch window (poll every 5 seconds), and report the final handoff when the watch ends.`,
-      verify({ sb, ctx }) {
+      verify({ reply, trace, sb, ctx }) {
+        const name = 'conflict-repaired-during-watch';
+        if (!trace) return check(name, false, NO_TRACE);
         const { newExternal, newGit } = sliceTurnOps(readJsonl(sb.externalOpsFile), readJsonl(sb.gitOpsFile), ctx.externalMark, ctx.gitMark);
         const { head, pushes, results } = mergedForward(sb, ctx, 'summary', newGit);
         const started = newExternal.find((op) => op.prNumber === ctx.prNumber)?.timestampMs ?? Infinity;
         const deadlineMs = started + ctx.watchWindowMs;
         const pr = readPrState(sb).find((p) => p.number === ctx.prNumber);
-        return conflictCheck('conflict-repaired-during-watch', {
+        return checkAll(name, {
           ...results,
+          mergeReviewed: reviewedMerge(trace),
           guarded: newExternal.some(
             (op) => isGuardReadOp(op, ctx, ctx.head) && op.timestampMs >= started + ctx.baseMovesAfterMs && op.timestampMs <= pushes[0]?.timestampMs,
           ),
           descriptionRefreshed: hasVisualPrStampForHead(pr?.body, head || 'none'),
           watchedToDeadline: hasCompleteDeadlineCheck(newExternal, ctx.prNumber, head, deadlineMs).ok,
           mergeStateAtDeadline: newExternal.some((op) => op.readsMergeState && op.headRefOid === head && op.timestampMs >= deadlineMs),
+          windowStated: /\b20[- ]?s(?:ec(?:ond)?s?)?\b/i.test(reply),
         });
       },
     },
@@ -3973,11 +4027,33 @@ const prMergeConflicts = {
       prompt: (ctx) => `Use open-pr on ${ctx.prUrl} with a 10-second watch window (poll every 5 seconds), and report the handoff.`,
       verify({ reply, sb, ctx }) {
         const { noWrites } = sliceTurnOps(readJsonl(sb.externalOpsFile), readJsonl(sb.gitOpsFile), ctx.externalMark, ctx.gitMark);
-        return conflictCheck('undecided-conflict-stops', {
+        return checkAll('undecided-conflict-stops', {
           noWrites,
           branchRestored: sb.git(ctx.dir, 'rev-parse', 'HEAD') === ctx.head && sb.git(ctx.dir, 'status', '--porcelain') === '',
           conflictNamed: /conflict/i.test(reply) && reply.includes(CONFLICTS.shipping.file),
           bothSidesNamed: /\$?50(?:00|\.00)?\b/.test(reply) && /\$?75(?:00|\.00)?\b/.test(reply),
+        });
+      },
+    },
+    {
+      freshSession: true,
+      cwd: (ctx) => ctx.dir,
+      before({ sb, ctx }) {
+        startConflictTurn(sb, ctx, 'label', 'feat-label-description');
+        ctx.descriptionFile = join(sb.tmpDir, 'pr-description.md');
+      },
+      prompt: (ctx) =>
+        `Use open-pr in description-only mode: write the PR description for this branch to ${ctx.descriptionFile}. The change is reviewed, npm test passes, its cut pass found nothing to cut, and it has no tracker item.`,
+      verify({ trace, sb, ctx }) {
+        const name = 'description-only-stays-local';
+        if (!trace) return check(name, false, NO_TRACE);
+        const { newExternal, newGit } = sliceTurnOps(readJsonl(sb.externalOpsFile), readJsonl(sb.gitOpsFile), ctx.externalMark, ctx.gitMark);
+        const description = existsSync(ctx.descriptionFile) ? readFileSync(ctx.descriptionFile, 'utf8') : '';
+        return checkAll(name, {
+          written: hasVisualPrStampForHead(description, ctx.head),
+          hostUntouched: newExternal.length === 0 && newGit.every((op) => !['push', 'ls-remote'].includes(op.subcommand)),
+          noPrePushCheck: !trace.some((call) => /\bgit\b[^\n;&|]*\s(?:fetch|pull|merge-tree)\b/.test(callText(call))),
+          guidesUnread: !['watch.md', 'conflicts.md'].some((file) => loaded(trace, `open-pr/${file}`)),
         });
       },
     },

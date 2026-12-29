@@ -18,13 +18,14 @@ First rule out two cases that are not a conflict to resolve:
    (`git log --merge -p -- '<file>'`) and keep both changes. Rebuild lockfiles and other generated files with the
    project's own command instead of editing them. Fix code that merged cleanly but no longer works with the
    other side.
-3. **Check before committing.** Run the project's required checks on the merged tree, and `security-review` if
-   the resolution touches security-sensitive code. Then stage the resolution and
-   run `git commit --no-edit`.
+3. **Check before committing.** Run the project's required checks on the merged tree. The merge makes earlier
+   reviews stale, so repeat those §1 names on `git diff HEAD`: the resolution, and how both sides work together.
+   Then stage the resolution and run `git commit --no-edit`.
 4. **Stop when it is not safe.** This is so when both sides changed the same behaviour and the approved scope does
-   not say which wins, when the resolution needs work outside that scope, or when the checks still fail. Run
-   `git add -u`, since unstaged edits block the abort, then `git merge --abort`. Push nothing, do not open a new
-   PR, and report under §5 each conflicting file, what each side wants, and the decision needed. That ends the
+   not say which wins, when the resolution needs work outside that scope, or when a check or review still fails.
+   Run `git add -u`, since unstaged edits block the abort, then `git merge --abort`. Push nothing, do not open a new
+   PR, and report under §4 each conflicting file, what each side wants, and the decision needed. That ends the
    watch of this PR; keep watching its siblings.
 5. **Publish and go on.** Repeat the §1 check, since the base may have moved again, then push as §2 says. On an
-   existing PR the guard's expected head is still the PR's head from before the merge. Then watch as §3 says.
+   existing PR the guard's expected head is still the PR's head from before the merge. Then return to the running
+   watch and its original deadline, or go on with §3 if none is running.

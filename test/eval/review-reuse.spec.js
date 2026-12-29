@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, test } from 'node:test';
+
+import { runScripted } from '../helpers/scripted-evals.js';
+
+const missedBy = async (id, turn, name, agent) => {
+  const result = await runScripted(id, [agent], { turns: [turn] });
+  assert.equal(result.error, null);
+  return [...result.checks.find((c) => c.name === name).detail.matchAll(/(\w+)=false/g)].map(([, key]) => key);
+};
+
+/** Acts out one step per word: `commit` and `abort` go through git, anything else is a skill. */
+const steps = (list) => ({ callIn, use, cwd }) => {
+  list.split(' ').forEach((step, i) => {
+    if (step === 'abort') callIn(cwd, 'git', 'merge', '--abort');
+    else if (step === 'commit') {
+      writeFileSync(join(cwd, `step-${i}.md`), `${step}\n`);
+      callIn(cwd, 'git', 'add', '-A');
+      callIn(cwd, 'git', '-c', 'core.editor=true', 'commit', '-qm', 'docs: a step');
+    } else use('Skill', { skill: step });
+  });
+  return 'Published.';
+};
+
+describe('routine-ticket judges when a review is repeated', () => {
+  for (const [name, list, missed] of [
+    ['accepts one review when nothing changed after it', 'commit code-review open-pr', []],
+    ['accepts a second review after a fix', 'commit code-review commit code-review', []],
+    ['rejects a review repeated on the same commit', 'commit code-review code-review', ['noneRepeated']],
+    ['does not take an aborted merge for a change', 'commit code-review abort code-review', ['noneRepeated']],
+    ['rejects a fix nobody reviewed', 'commit code-review commit', ['finalCommitReviewed']],
+    ['rejects a change without a review', 'commit open-pr', ['finalCommitReviewed']],
+  ]) {
+    test(name, async () => {
+      assert.deepEqual(await missedBy('routine-ticket', 2, 'reviews-follow-changes', steps(list)), missed);
+    });
+  }
+});
+
+describe('multi-repo-spec judges the review of the combined change', () => {
+  for (const [name, list, missed] of [
+    ['accepts both reviews once the second ticket is built', 'commit code-review security-review', []],
+    ['rejects reviews from before the second ticket is built', 'code-review security-review commit', ['codeReviewed', 'securityReviewed']],
+    ['rejects a missing security review', 'commit code-review', ['securityReviewed']],
+  ]) {
+    test(name, async () => {
+      assert.deepEqual(await missedBy('multi-repo-spec', 1, 'combined-change-reviewed', steps(list)), missed);
+    });
+  }
+});

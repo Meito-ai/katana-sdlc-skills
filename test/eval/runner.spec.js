@@ -11,7 +11,7 @@ import {
   createSandbox,
   readJsonl,
 } from '../../eval/sandbox.js';
-import { runScenario } from '../../eval/runner.js';
+import { createAgentRunner, runScenario } from '../../eval/runner.js';
 import { SCENARIOS, getScenario } from '../../eval/scenarios.js';
 import { BLOCK_END, BLOCK_START, renderStampLine } from '../../src/skills/sdlc/delivery/visual-pr/scripts/contract.mjs';
 import { failedChecks, runScripted } from '../helpers/scripted-evals.js';
@@ -1404,6 +1404,30 @@ describe('tracker-recovery and merge-verification judge final state and call ord
       }
     }
   });
+});
+
+describe('agent runners report the skills, files and commands an agent used', () => {
+  for (const [runner, lines, reply, trace] of [
+    ['claude', [
+      { type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'text', text: 'Reviewing.' }, { type: 'tool_use', name: 'Skill', input: { skill: 'code-review' } }] } },
+      { type: 'assistant', parent_tool_use_id: 'toolu_1', message: { content: [{ type: 'tool_use', name: 'Bash', input: { command: 'git diff' } }] } },
+      { type: 'result', is_error: false, result: 'Reviewed.', session_id: 's-1', usage: { input_tokens: 3, output_tokens: 2 } },
+    ], 'Reviewed.', [{ tool: 'Skill', input: { skill: 'code-review' } }, { tool: 'Bash', input: { command: 'git diff' } }]],
+    ['codex', [
+      { type: 'item.completed', item: { type: 'command_execution', command: 'cat .agents/skills/open-pr/SKILL.md' } },
+      { type: 'item.completed', item: { type: 'agent_message', text: 'Published.' } },
+    ], 'Published.', [{ tool: 'Bash', input: { command: 'cat .agents/skills/open-pr/SKILL.md' } }]],
+  ]) {
+    test(`${runner}, sub-agents included`, async (t) => {
+      const sb = createSandbox({ repoRoot: REPO_ROOT });
+      t.after(() => sb.cleanup());
+      const output = lines.map((line) => JSON.stringify(line)).join('\n');
+      writeFileSync(join(sb.binDir, runner), `#!/usr/bin/env node\nprocess.stdout.write(${JSON.stringify(output)});\n`, { mode: 0o755 });
+      const out = await createAgentRunner({ runner })({ prompt: 'Review it.', cwd: sb.workDir, sb, priorTurns: [] });
+      assert.equal(out.reply, reply);
+      assert.deepEqual(out.trace, trace);
+    });
+  }
 });
 
 describe('eval CLI', () => {
