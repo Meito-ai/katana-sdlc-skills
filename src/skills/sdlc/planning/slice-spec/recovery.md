@@ -1,7 +1,8 @@
 # Dependency errors, partial stops and rerun recovery
 
 Branch-only rules reached at step 5 of `slice-spec` when ordering fails, publication stops partway,
-a rerun finds partially created children, or an existing `## Execution plan` has drifted.
+a rerun finds partially created children, or an existing `## Execution plan` has drifted. A change of strategy
+that stopped partway starts from [changing.md](changing.md#5-finish-a-change-that-stopped).
 
 ## 1. Dependency cycle or unresolvable blocker
 
@@ -20,8 +21,8 @@ If any label creation, ticket creation, blocker write, move, or epic update is s
 - Report:
   - **Completed**: real IDs, links, titles, labels, and moves that succeeded.
   - **Pending**: remaining tickets in execution order (with `n/N ·` titles and blockers), unfinished
-    moves or column placements, pending WSJF anchor writes, `## Execution plan` refresh, and epic
-    move to `ready`.
+    moves or column placements, replaced tickets still open, pending WSJF anchor writes, `## Execution
+    plan` and rollout plan, and epic move to `ready`.
   - **Failure**: the exact error and step that stopped.
 
 ## 3. Rerun reconciliation after a partial stop
@@ -40,7 +41,7 @@ If any label creation, ticket creation, blocker write, move, or epic update is s
 5. **Create only the missing tickets** in execution order, with their approved wording, each verified before
    the next. Reconcile an `unknown` create before retrying ([writes.md](../issue-tracker/writes.md)).
 6. **Verify the final set**: read every page again and confirm one child per approved ticket. Then refresh
-   `## Execution plan` and move the epic to `ready`. When nothing is missing, make no ticket writes.
+   `## Execution plan` and the rollout plan, and move the epic to `ready`. When nothing is missing, make no ticket writes.
 
 ## 4. Plan drift on rerun
 

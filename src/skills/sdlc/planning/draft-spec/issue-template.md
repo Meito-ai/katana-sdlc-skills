@@ -24,6 +24,7 @@ Home: <factory repo>
 ## Key interfaces
 - `<TypeName>`: <change and why>
 - `<functionName()>`: <before -> after>
+- Toggle `<name>`: <built here | built by <ticket>>; see the rollout plan in the epic's spec
 
 ## Testing seams
 - <seam>: AC1, AC2; prior art: <similar test>
@@ -64,7 +65,8 @@ requirements.
 
 - **First line**: epic issues only; without a PRD, keep only `Epic:` (omit `Spec:` and `Covers:`).
 - **Repository scope**: include only when the inputs carry one; see [scope.md](scope.md).
-- **Key interfaces**: omit if none; `[add key interfaces]` when deferred.
+- **Key interfaces**: omit if none; `[add key interfaces]` when deferred. Keep the toggle line only on a
+  slice behind one.
 - **Testing seams**: always present; every AC except `Repo DoD` sits under a seam. Reuse PRD seams
   or mark `(new)` with why; `[add testing seams]` when deferred.
 - **Acceptance criteria**: [EARS](ears.md); include `Repo DoD` link only if the repo's knowledge
