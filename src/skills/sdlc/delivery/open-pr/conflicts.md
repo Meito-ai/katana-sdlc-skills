@@ -8,21 +8,23 @@ First rule out two cases that are not a conflict to resolve:
   `git fetch origin '+refs/heads/<base>:refs/remotes/origin/<base>'`, and a shallow clone's history with
   `git fetch --unshallow origin`. Git older than 2.38 has no such check: there the merge in step 1 is the check, so
   abort it when it is clean and push the branch as it was. If nothing works, report the error and don't push.
-- **The host reports a conflict but the check is clean.** If the PR's head is not your `HEAD`, a finished merge was
-  never pushed: go to step 5. If it is, the host may be out of date: read it again on the next poll, and merge
-  forward anyway if it still says so.
+- **The host reports a conflict but the check is clean.** If your `HEAD` is ahead of the PR's head, a finished merge
+  was never pushed: go to step 5. If they are the same, the host may be out of date: read it again on the next poll,
+  and merge forward anyway if it still says so.
 
 1. **Merge the base forward.** Start from a clean, committed branch and run
-   `git merge --no-commit 'origin/<base>'`. Never rebase or force-push.
+   `git merge --no-ff --no-commit 'origin/<base>'`. Never rebase or force-push.
 2. **Keep what both sides meant.** For each conflicting file, read the commits behind both sides
    (`git log --merge -p -- '<file>'`) and keep both changes. Rebuild lockfiles and other generated files with the
    project's own command instead of editing them. Fix code that merged cleanly but no longer works with the
    other side.
 3. **Check before committing.** Run the project's required checks on the merged tree, and `security-review` if
-   the resolution touches security-sensitive code. Then commit the merge.
+   the resolution touches security-sensitive code. Then stage the resolution and
+   run `git commit --no-edit`.
 4. **Stop when it is not safe.** This is so when both sides changed the same behaviour and the approved scope does
    not say which wins, when the resolution needs work outside that scope, or when the checks still fail. Run
-   `git merge --abort`, push nothing, do not open a new PR, and report under §5 each conflicting file, what each
-   side wants, and the decision needed. That ends the watch of this PR; keep watching its siblings.
+   `git add -u`, since unstaged edits block the abort, then `git merge --abort`. Push nothing, do not open a new
+   PR, and report under §5 each conflicting file, what each side wants, and the decision needed. That ends the
+   watch of this PR; keep watching its siblings.
 5. **Publish and go on.** Repeat the §1 check, since the base may have moved again, then push as §2 says. On an
    existing PR the guard's expected head is still the PR's head from before the merge. Then watch as §3 says.
