@@ -15,7 +15,7 @@ Use this guide for [choosing what to install](#choosing-what-to-install), [track
 
 - **Plan work** installs no delivery skills and asks for no build or test commands. If you later ask to implement
   an issue, Katana tells you to rerun setup and add **Build an issue**.
-- **Build an issue** covers `/implement-issue` through to the reviewed PR, without the planning skills.
+- **Build an issue** covers `/implement-issue` through to the reviewed PR, without `/intake` and the spec skills.
 - **Full workflow** is both, and the recommendation for a first setup.
 - **Individual skills** installs the ones you name and the skills they need.
 

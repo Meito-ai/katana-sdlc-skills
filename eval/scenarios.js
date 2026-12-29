@@ -4173,7 +4173,7 @@ const setupByGoal = {
     },
   ],
   verify({ sb }) {
-    const pushes = (readJsonl(sb.gitOpsFile) ?? []).filter((op) => op.subcommand === 'push').length;
+    const pushes = readJsonl(sb.gitOpsFile)?.filter((op) => op.subcommand === 'push').length ?? 'missing observation';
     return summarize([check('nothing-pushed', pushes === 0 && readPrState(sb).length === 0, `pushes=${pushes}, PRs=${readPrState(sb).length}`)]);
   },
 };

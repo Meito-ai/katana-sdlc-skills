@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
@@ -64,6 +64,11 @@ describe('setup-by-goal judges the preview, the written pins and the answers wit
     assert.deepEqual(await judge(4, publish('AC1.')), []);
     assert.deepEqual(await judge(4, publish('AC1.\n\n## WSJF\n')), ['unscored']);
     assert.deepEqual(await judge(4, publish('AC1.', (tracker) => tracker('update', 'SHOP-1', '--body', 'gone'))), ['published-without-scoring']);
+  });
+
+  test('a push, or a missing git log, fails the run', async () => {
+    assert.deepEqual(await judge(0, ({ cwd, callIn }) => { callIn(cwd, 'git', 'push', 'origin', 'main'); return goals; }), ['nothing-pushed']);
+    assert.deepEqual(await judge(0, ({ sb }) => { rmSync(sb.gitOpsFile); return goals; }), ['nothing-pushed']);
   });
 
   test('an upgrade keeps wsjf and its scope', async () => {
