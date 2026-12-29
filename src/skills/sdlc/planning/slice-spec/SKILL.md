@@ -53,6 +53,8 @@ Draft the breakdown:
   contract once no caller remains.
 - **Interacting operations** stay together when their ordering, retries and recovery must be verified as a
   sequence.
+- **More than seven slices**, under any strategy: explain in the breakdown why the extra ones are worth their
+  overhead, and say whether the epic covers several business capabilities and might be several epics.
 - **Toggles**: plan them and the rollout plan by [toggles.md](toggles.md).
 - **Each slice** lists **Title**, **Blocked by**, **Covers** (`R` IDs, or `none (staged change)`), **Seams**
   (new seams marked `(new)` with reason), **What it delivers**, **Value test** (`passes` vs `task` per
@@ -67,7 +69,7 @@ record the epic as unsliced.
 
 Present the numbered breakdown, coverage table and rollout plan, and ask the user to confirm or edit:
 - The strategy, where it came from, and any default used (another strategy means a new draft);
-- Slices to merge or split, and the reasons strategies.md asks for (over seven slices, a split boundary);
+- Slices to merge or split, and the reasons for more than seven or for a split boundary;
 - Minimal, accurate blocking edges and the necessity of every `(new)` seam;
 - Full requirement/repo coverage (or explicit exclusions);
 - Toggles, what is released together, and each removal condition;

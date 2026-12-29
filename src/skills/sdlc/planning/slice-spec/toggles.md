@@ -32,4 +32,4 @@ mark it as yours, for example "two weeks after every customer has it". Create no
 ## Tickets behind a toggle
 
 Each ticket names its toggle under `## Key interfaces` and points to the rollout plan. The first ticket that
-needs the toggle builds it. Give that ticket a `(guard)` criterion for what users see while the toggle is off.
+needs the toggle builds it.

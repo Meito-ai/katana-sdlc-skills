@@ -37,9 +37,7 @@ message is part of a slice.
   its own planning, review and release.
 - **`coarse`**: one slice per business capability. An enhancement folds into the capability it extends.
 
-A small epic usually gives 1-4 slices and a complex one 5-7. This is guidance, never a target. For more than
-seven, explain in the breakdown why the extra slices are worth their overhead, and say whether the epic covers
-several business capabilities and might be several epics.
+A small epic usually gives 1-4 slices and a complex one 5-7. This is guidance, never a target.
 
 **Example.** An epic lets customers send money: a simple flow, an enhanced flow, account and amount selection,
 an email notification and detailed error handling. `balanced` gives the core transfer, notifications, and

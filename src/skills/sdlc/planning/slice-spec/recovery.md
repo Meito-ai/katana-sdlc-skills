@@ -32,7 +32,8 @@ If any label creation, ticket creation, blocker write, move, or epic update is s
 2. **Read every child**: all pages, open and closed (the adapter's `Closed children` line says how).
    If a page fails or closed children cannot be shown, pause: a missing child may already exist.
 3. **Match one-to-one**: first by ids the earlier run reported, then by normalized title (no `n/N · ` prefix,
-   case and spacing ignored) with a scope that fits the slice. A closed child still counts as published. If
+   case and spacing ignored) with a scope that fits the slice. A closed child still counts as published, unless
+   an earlier `## Slicing change` lists it under `Close:`. If
    one ticket matches several children, one child matches several tickets, or title and scope disagree, list
    the matches and pause before writing.
 4. **Leave matched children as they are**: title, body, state and human edits, even where they differ from the
@@ -41,7 +42,8 @@ If any label creation, ticket creation, blocker write, move, or epic update is s
 5. **Create only the missing tickets** in execution order, with their approved wording, each verified before
    the next. Reconcile an `unknown` create before retrying ([writes.md](../issue-tracker/writes.md)).
 6. **Verify the final set**: read every page again and confirm one child per approved ticket. Then refresh
-   `## Execution plan` and the rollout plan, and move the epic to `ready`. When nothing is missing, make no ticket writes.
+   `## Execution plan` and the rollout plan, and move the epic to `ready`. When nothing is missing, make no
+   ticket writes.
 
 ## 4. Plan drift on rerun
 

@@ -31,12 +31,12 @@ carry over, and every other item a replaced ticket blocks. The approval covers t
    - Close: ENG-13, ENG-14
    - Keep: ENG-11, ENG-12
    ```
-3. [Record the strategy](strategies.md#record-the-choice) and publish every new ticket. Under `none`, record it
-   after step 4 instead, so nobody builds the epic whole beside its open tickets.
+3. [Record the strategy](strategies.md#record-the-choice) and publish every new ticket.
 4. Once every new ticket is `verified`, take the `Close:` tickets one at a time. Fetch it, and if it was started
    go to section 4. Give each item it blocks the replacement as a blocker, then **Close as duplicate** of its
    replacement (of the epic, under `none`), guarded by the version you just read. When several tickets replace
    it, use the one that covers most and **Comment** the others.
+5. Under `none`, add `ready-for-agent` and move the epic now that no unstarted ticket is open under it.
 
 ## 4. A listed ticket was started
 
@@ -46,7 +46,11 @@ is narrowed or replaced. Show the revised breakdown and ask again. Its approval 
 ## 5. Finish a change that stopped
 
 Read the latest `## Slicing change` comment. It is a record, not an approval: unless the user has approved that
-list in this conversation, show what is left and ask once. Then match its new tickets to the epic's children
-([recovery.md](recovery.md#3-rerun-reconciliation-after-a-partial-stop)), create only the missing ones, and close
-only the tickets on its `Close:` line that are still open and unstarted. Leave every other ticket alone and name
-it in the report. When nothing is left, write nothing.
+list in this conversation, show what is left and ask once. Then do only what is missing of section 3:
+
+- **Recorded strategy**: the card shows the new one, and under `none` the label and move followed.
+- **New tickets**: match them to the epic's children
+  ([recovery.md](recovery.md#3-rerun-reconciliation-after-a-partial-stop)) and create the missing ones.
+- **Closed tickets**: those on its `Close:` line. If one was started since, go to section 4.
+
+Leave every other ticket alone and name it in the report. When nothing is missing, write nothing.
