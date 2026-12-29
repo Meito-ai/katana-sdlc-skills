@@ -1,5 +1,42 @@
 # katana-sdlc-skills
 
+## 0.25.0
+
+### Minor Changes
+
+- [#180](https://github.com/Meito-ai/katana-sdlc-skills/pull/180) - `branch-shutdown` deletes a branch only on evidence that its work is on the default branch, and runs in PowerShell 7 as well as Bash. A check that fails gives no verdict, and an open PR always stops the deletion. A merged PR counts only if it merged the branch's current tip into the default branch, and the remote branch is deleted only while it is still at the commit that was checked.
+
+- [#180](https://github.com/Meito-ai/katana-sdlc-skills/pull/180) - `bare-clone-workflow` no longer needs Bash: its commands are plain `git` (2.31 or later) and Node.js 20, the same in PowerShell 7, Bash and Zsh.
+  
+  - Start a clone with `node <skill-dir>/scripts/bare-clone-init.mjs`. It replaces `bare-clone-init.sh`, so update any command of yours that calls the old name; the arguments are the same. Running it again finishes an interrupted clone, and the first worktree now tracks its remote branch.
+  - Converting a clone in place keeps the original files in `.bare-conversion/` until you confirm the new worktree works. A new session can continue or roll back an interrupted conversion, and it stops at files somebody changed in the meantime. A clone with submodules or linked worktrees is refused: make a fresh bare clone instead.
+  - Removing a worktree first lists everything it would delete, and needs your yes for exactly that.
+
+- [#183](https://github.com/Meito-ai/katana-sdlc-skills/pull/183) - `visual-pr`'s reminder hook now also follows pushes and new PRs from the PowerShell tool, and starts without a shell. Rerun `/setup-katana-skills` to update the entry in `.claude/settings.json`; your other hooks and options stay.
+  
+  - A command that only mentions a push, such as a commit message, no longer gets a reminder.
+  - The script accepts its content as a file (`--input <file>`).
+  - It keeps the CRLF line endings of the description it edits, as `wsjf` does for a ticket.
+
+### Patch Changes
+
+- [#180](https://github.com/Meito-ai/katana-sdlc-skills/pull/180) - `setup-katana-skills`, `setup-factory-repo`, `clone-code-repos` and `resolve-workspace` now read worktree paths with spaces correctly and treat `C:\` and `\\server` remotes as local paths. A repository git cannot read is reported as such instead of as missing.
+
+- [#183](https://github.com/Meito-ai/katana-sdlc-skills/pull/183) - `clone-code-repos` repairs the worktrees of a bare-clone container that it moved. Before, `git worktree repair` reported success and left every worktree broken.
+
+- [#183](https://github.com/Meito-ai/katana-sdlc-skills/pull/183) - `setup-katana-skills` and every other skill now run on native Windows in PowerShell 7 as they do in Bash and Zsh. [Platform support](https://github.com/Meito-ai/katana-sdlc-skills/blob/main/docs/platforms.md) lists the requirements, what was checked for each skill, and the limits.
+  
+  - Setup first checks the shell and the programs it needs, names what is missing, and settles an interrupted worktree conversion before anything else.
+  - What it writes to the repo works on every teammate's system. A rerun with the same choices changes no file.
+
+- [#183](https://github.com/Meito-ai/katana-sdlc-skills/pull/183) - `paas-pulumi-infra-setup` writes a runbook whose local commands work in Bash, Zsh and PowerShell 7, and says which ones run on the servers. The Pulumi MCP entry starts through Node.js instead of `sh`, and no longer writes your token to a file. To use an existing entry on Windows, replace it with the new template.
+
+- [#182](https://github.com/Meito-ai/katana-sdlc-skills/pull/182) - `ux-design` is now available as an optional design skill to shape UX flows, critique proposals in a separate pass (including zero-write `/ux-design review`), obtain explicit Product Designer approval for an exact revision and destinations, and publish engineering handoffs under `## Sources` (linking only affected UI slices while leaving `needs-ui-design` removal to the designer).
+  
+  - Requires APM `>= 0.39.4` to opt in; run `/setup-katana-skills` and select `ux-design` (teams that do not select it keep the existing manual UX workflow with no action required).
+  - `build-up-spec` now offers four UX paths (no UX needed, already approved, design now, or defer to a PD) independently of technical design whenever `ux-design` is installed, keeping `needs-ui-design` and `needs-tech-design` independent.
+  - `implement-issue` now rechecks remaining gates after a designer clears `needs-ui-design`, verifies affected UI behavior against the approved UX handoff revision, and reports verification gaps.
+
 ## 0.24.0
 
 ### Minor Changes
