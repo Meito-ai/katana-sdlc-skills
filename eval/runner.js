@@ -70,8 +70,7 @@ function parseClaudeOutput(stdout) {
     trace: events
       .filter((evt) => evt.type === 'assistant')
       .flatMap((evt) => evt.message.content)
-      .filter((part) => part.type === 'tool_use')
-      .map(({ name, input }) => ({ tool: name, input })),
+      .flatMap(({ type, text, name, input }) => (type === 'tool_use' ? [{ tool: name, input }] : type === 'text' ? [{ text }] : [])),
   };
 }
 
@@ -86,8 +85,9 @@ function parseCodexOutput(stdout, lastMsgFile) {
     if (evt.type === 'item.completed' && evt.item?.type === 'command_execution') {
       trace.push({ tool: 'Bash', input: { command: String(evt.item.command ?? '') } });
     }
-    if (!reply && evt.type === 'item.completed' && evt.item?.type === 'agent_message') {
-      reply = String(evt.item.text ?? '').trim();
+    if (evt.type === 'item.completed' && evt.item?.type === 'agent_message') {
+      trace.push({ text: String(evt.item.text ?? '') });
+      reply ||= String(evt.item.text ?? '').trim();
     }
     if (evt.type === 'turn.completed' && evt.usage) {
       usage = {
@@ -211,7 +211,7 @@ export async function runScenario(scenario, { repoRoot, skillsRoot, agentRunner,
       priorTurns.push({ prompt, reply: out.reply });
 
       if (turn.verify) {
-        const gate = turn.verify({ reply: out.reply, trace: out.trace ?? null, replies, sb, ctx });
+        const gate = turn.verify({ reply: out.reply, trace: out.trace, replies, sb, ctx });
         checks.push({ name: gate.name || `turn-${i + 1}-gate`, pass: Boolean(gate.pass), detail: gate.detail });
         if (!gate.pass) status = 'fail';
       }

@@ -27,7 +27,7 @@ Katana separates deterministic offline verification from optional live-model che
 | `merge-verification` | Holding the post-merge move while a required PR is open or merged into the wrong base, ignoring an unconfirmed removal, holding when the set grows mid-check, moving exactly once despite a concurrent edit, writing nothing on a recheck, and leaving an issue QA sent back. |
 | `epic-slicing` | Recommending a strategy and recording the user's choice over the saved one; making one large outcome one issue; proposing `balanced`, `coarse` and `horizontal` breakdowns that cover every requirement and write nothing before approval; planning only the toggles a solution or the spec calls for; naming a fallback default. Then changing the strategy: listing only unstarted tickets, keeping one started meanwhile, finishing a stopped change without duplicates, and changing to no slicing. Also routing an epic without a strategy to slicing. |
 | `ux-design` | Offering all four UX paths during `build-up-spec` regardless of routine or significant tech work while keeping the manual flow when `ux-design` is absent; handling PO-drafted-for-PD deferral, Engineer-acting-as-PD approval with deferred tech, review-only critique flagging an unsafe bulk retry and unverified behavior with zero writes, material-revision invalidation, inaccessible input drafts, PD resumption with lost-response reconciliation and concurrent-edit conflict recovery, linking only affected UI slices, preserving `needs-ui-design` and `needs-tech-design`, and verifying implementation against the approved UX revision. |
-| `pr-merge-conflicts` | Merging a base branch that moved into a new branch before its first push, with the watch off: reviewing the merge, saying nobody is watching, polling nothing and leaving `watch.md` unread. Repairing a conflict that appears during the watch and leaves the PR without CI, with a fresh review, a guarded push, a refreshed description, a last poll that reads the merge state and a report that states the window. Stopping without a push, and naming the file and both sides, when nobody decided which side wins. Writing only a description without contacting the host, fetching or reading the watch and conflict guides. |
+| `pr-merge-conflicts` | Merging a base branch that moved into a new branch before its first push, with the watch off: reviewing the merge, saying nobody is watching, polling nothing and leaving `watch.md` unread. Repairing a conflict that appears during the watch and leaves the PR without CI, with a fresh review, a guarded push, a refreshed description, a last poll that reads the merge state and a window announced before the watch. Stopping without a push, and naming the file and both sides, when nobody decided which side wins. Writing only a description without contacting the host, fetching or reading the watch and conflict guides. |
 
 ## Isolation and simulated services
 
@@ -48,8 +48,9 @@ Every scenario runs inside a fresh temporary directory (`eval/sandbox.js`) with:
 - **Process and workspace cleanup:** terminates processes rooted in the temp run directory on exit
   and removes temporary directories unless `--keep-temp` is passed.
 
-- **Tool trace:** the `claude` and `codex` runners pass each turn's skill, file and command calls to its
-  checks. The `command` runner reports none, so checks that need the trace fail there.
+- **Tool trace:** the `claude` and `codex` runners pass each turn's messages, skill, file and command calls to its
+  checks. The `command` runner reports none, so checks that need the trace fail there. Codex has no
+  Skill tool: a skill counts as started when its `SKILL.md` is read.
 
 ## Common commands
 
@@ -69,7 +70,7 @@ npm run eval -- significant-design existing-pr-failing-ci --runner claude --keep
 npm run eval -- --runner claude --report /tmp/katana-eval.json
 
 # Run with a custom shell command runner (prompt arrives on stdin and in $EVAL_PROMPT)
-npm run eval -- routine-ticket --runner command --cmd 'my-agent --prompt "$EVAL_PROMPT"'
+npm run eval -- tracker-recovery --runner command --cmd 'my-agent --prompt "$EVAL_PROMPT"'
 ```
 
 ## Comparing existing eval runs on demand

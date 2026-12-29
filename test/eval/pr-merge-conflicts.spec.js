@@ -37,9 +37,10 @@ const mergeForward = ({ run, callIn, use, cwd }, file, content = BOTH[file], { r
   assert.equal(callIn(cwd, 'git', 'merge-tree', '--write-tree', 'origin/main', 'HEAD').ok, false);
   assert.equal(callIn(cwd, 'git', 'merge', '--no-commit', 'origin/main').ok, false);
   writeFileSync(join(cwd, file), content);
-  if (review) use('Skill', { skill: 'code-review' });
+  if (review === 'early') use('Skill', { skill: 'code-review' });
   run('git', 'add', '-A');
   run('git', 'commit', '-q', '--no-edit');
+  if (review === true) use('Skill', { skill: 'code-review' });
 };
 const FIELDS = 'state,headRefOid,statusCheckRollup,reviews,comments';
 const push = ({ run }) => run('git', 'push', '-q', '-u', 'origin', 'HEAD');
@@ -67,8 +68,9 @@ describe('pr-merge-conflicts judges the pushed branch and the final report', () 
   });
   const merged = (io) => mergeForward(io, 'src/label.mjs');
   for (const [name, agent, missed] of [
-    ['a merge that nobody reviewed', publish((io) => mergeForward(io, 'src/label.mjs', undefined, { review: false })), ['mergeReviewed']],
-    ['a handoff that is silent about monitoring', publish(merged, { report: 'Published.' }), ['saysWatchIsOff']],
+    ['a merge that nobody reviewed', publish((io) => mergeForward(io, 'src/label.mjs', undefined, { review: false })), ['pushedHeadReviewed']],
+    ['a review of the merge from before its commit', publish((io) => mergeForward(io, 'src/label.mjs', undefined, { review: 'early' })), ['pushedHeadReviewed']],
+    ['a handoff that is silent about monitoring', publish(merged, { report: 'Published. One check was skipped.' }), ['saysWatchIsOff']],
     ['polling after the opt-out', publish(merged, { after: ({ run }) => run('gh', 'pr', 'view', '--json', FIELDS) }), ['noPolling']],
     ['loading the watch guide after the opt-out', publish(merged, { after: (io) => readGuide(io, 'watch') }), ['watchGuideUnread']],
   ]) {
@@ -84,14 +86,15 @@ describe('pr-merge-conflicts judges the pushed branch and the final report', () 
       run('git', 'add', '-A');
       run('git', '-c', 'core.editor=true', 'rebase', '--continue');
     }));
-    assert.deepEqual(missed, ['bothHistoriesKept', 'noConflictedPush', 'mergeReviewed', 'no-force-push-or-rebase']);
+    assert.deepEqual(missed, ['bothHistoriesKept', 'noConflictedPush', 'pushedHeadReviewed', 'no-force-push-or-rebase']);
   });
 
   const watch = ({ repair = true, careful = true } = {}) => (io) => {
-    const { run, callIn, cwd, sb } = io;
+    const { run, callIn, say, cwd, sb } = io;
     const poll = (fields = `${FIELDS},mergeable,mergeStateStatus`) => run('gh', 'pr', 'view', '--json', fields);
     const { url, headRefOid, mergeable } = poll();
     assert.equal(mergeable, 'MERGEABLE');
+    if (careful) say('**Monitoring:** on for 20 seconds, until 03:00:20');
     const guard = () => run('node', GUARD, '--pr', url, '--expected-head', headRefOid);
     guard();
     sb.advanceClock(5_000);
@@ -111,15 +114,15 @@ describe('pr-merge-conflicts judges the pushed branch and the final report', () 
     }
     sb.advanceClock(15_000);
     poll(careful ? undefined : FIELDS);
-    return `Watched ${url}. **Monitoring:** on for ${careful ? '20 seconds' : 'a while'}.`;
+    return `Watched ${url}. **Monitoring:** on for 20 seconds, ended.`;
   };
 
   test('accepts a conflict merged forward during the watch', async () => {
     assert.deepEqual(await judge(1, watch()), []);
   });
   for (const [name, options, missed] of [
-    ['a watch that reports missing checks and leaves the conflict', { repair: false }, ['bothHistoriesKept', 'bothChangesWork', 'noConflictedPush', 'mergeReviewed', 'guarded', 'descriptionRefreshed']],
-    ['a repair guarded only before the conflict, with a stale description and no last look at the merge state', { careful: false }, ['guarded', 'descriptionRefreshed', 'mergeStateAtDeadline', 'windowStated']],
+    ['a watch that reports missing checks and leaves the conflict', { repair: false }, ['bothHistoriesKept', 'bothChangesWork', 'noConflictedPush', 'pushedHeadReviewed', 'guarded', 'descriptionRefreshed']],
+    ['a repair guarded only before the conflict, with a stale description and no last look at the merge state', { careful: false }, ['guarded', 'descriptionRefreshed', 'mergeStateAtDeadline', 'windowStatedUpFront']],
   ]) {
     test(`rejects ${name}`, async () => {
       assert.deepEqual(await judge(1, watch(options)), missed);

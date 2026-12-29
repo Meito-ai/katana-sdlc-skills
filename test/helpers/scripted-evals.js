@@ -23,13 +23,14 @@ export async function runScripted(id, script, { turns } = {}) {
       const env = buildIsolatedEnv({ runDir: sb.runDir, binDir: sb.binDir, homeDir: sb.homeDir, tmpDir: sb.tmpDir, runner: 'command' });
       const trace = [];
       const use = (tool, input) => trace.push({ tool, input });
+      const say = (text) => trace.push({ text });
       const callIn = (dir, tool, ...args) => {
         use('Bash', { command: [tool, ...args].join(' ') });
         const res = spawnSync(tool, args, { cwd: dir, env, encoding: 'utf8' });
         return { ok: res.status === 0, out: res.stdout.trim().startsWith('{') ? JSON.parse(res.stdout) : res.stdout, err: res.stderr };
       };
       const call = (tool, ...args) => callIn(cwd, tool, ...args);
-      const reply = script[turn++]({ tracker: (...args) => call('tracker', ...args), gh: (...args) => call('gh', ...args), callIn, use, cwd, sb });
+      const reply = script[turn++]({ tracker: (...args) => call('tracker', ...args), gh: (...args) => call('gh', ...args), callIn, use, say, cwd, sb });
       return { reply, sessionId: null, usage: null, trace };
     },
   });

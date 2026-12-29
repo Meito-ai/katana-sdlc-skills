@@ -14,7 +14,7 @@ Publish reviewed branches as pull requests (GitHub) or merge requests (GitLab) a
 
 - **Publishing & watching**: `gh` (GitHub) or `glab` (GitLab), authenticated to the host.
 - **On GitHub**: `visual-pr` (writes and refreshes the visual summary block).
-- **When repairing security-sensitive paths**: `security-review`. `code-review` is optional.
+- **When repairing security-sensitive paths**: `security-review`.
 - **When moving tracked work**: `issue-tracker`, and `check-merge` for the move after merge.
 - **Description-only mode**: requires no host CLI (`gh`/`glab`), no push, and no `guard.mjs`; uses `visual-pr` in file mode (`cli.mjs write --output <file>`) when installed.
 
@@ -24,8 +24,8 @@ When asked only to compose a PR description (for example, in a headless worker w
 
 ## 1. Check readiness before pushing
 
-- Confirm the integrated change is committed and reviewed on the branch.
-- **A new commit makes earlier reviews stale**, whether it is a repair, a cut, or a merge of the base. Before pushing it, repeat the required checks and review what it affects against the approved scope, with `code-review` when installed. Repeat `security-review` if it touches security-sensitive code, and the review of the combined change if it affects a cross-repo contract. A review of the same base, head, scope, and evidence stands: don't repeat it.
+- Confirm the integrated change is committed and reviewed on the branch, by `security-review` too if it is security-sensitive.
+- **A new commit makes earlier reviews stale**, whether it is a repair, a cut, or a merge of the base. Before pushing it, repeat the required checks and the reviews it affects against the approved scope, the way they first ran, or review its diff yourself. That includes `security-review` for security-sensitive code, and the review of the combined change for a cross-repo contract. While the merge base, head, scope, and evidence stay the same, a completed review stands: don't repeat it.
 - Find the whole change's [cut pass](cut-pass.md) result in this session or the summary you were given, and state it in the PR description. Without one, run the pass before opening a new PR.
 - **Check for conflicts before every push**: `git fetch origin`, then `git merge-tree --write-tree 'origin/<base>' HEAD`, where `<base>` is the branch the PR targets. Unless it exits 0, follow [conflicts.md](conflicts.md) before pushing.
 - **Required check failures block publication**: fix or report them before opening a PR.
@@ -49,7 +49,7 @@ Work from live Git state, the tracker, and existing PRs (no saved session files)
 
 ## 3. Say whether you will watch
 
-Watch after publishing, and whenever invoked on an existing PR or MR: for **30 minutes by default**, or for the duration the user gives. Skip it only when the user opts out.
+Watch after publishing, and whenever invoked on an existing PR or MR: for **30 minutes by default**, or for the duration the user gives. Skip it only when the user explicitly opts out.
 
 Before the first poll, show the PR links with one of these lines, and say that the user can change the duration or stop the watch at any time:
 
@@ -58,6 +58,6 @@ Before the first poll, show the PR links with one of these lines, and say that t
 
 ## 4. Report
 
-Always give the PR/MR links, the monitoring line, the current head, checks and merge state, and the remaining work, with links to any threads awaiting a decision, reply, or resolution and what each needs. With monitoring off, say that nobody is watching CI, reviews, or new conflicts. After a watch, add what `watch.md` asks for.
+Always give the PR/MR links, whether monitoring is on, off, or ended, the current head, checks and merge state, and the remaining work, with links to any threads awaiting a decision, reply, or resolution and what each needs. With monitoring off, say that nobody is watching CI, reviews, or new conflicts.
 
 If the watch was off, stopped early, or cannot continue, include the command to resume on the existing PR (e.g., `/open-pr <pr-url>`). When `merged` is mapped to a state, also give `/check-merge <id>` to run after the merge.

@@ -1406,17 +1406,17 @@ describe('tracker-recovery and merge-verification judge final state and call ord
   });
 });
 
-describe('agent runners report the skills, files and commands an agent used', () => {
+describe('agent runners report what an agent said and which tools it called', () => {
   for (const [runner, lines, reply, trace] of [
     ['claude', [
       { type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'text', text: 'Reviewing.' }, { type: 'tool_use', name: 'Skill', input: { skill: 'code-review' } }] } },
       { type: 'assistant', parent_tool_use_id: 'toolu_1', message: { content: [{ type: 'tool_use', name: 'Bash', input: { command: 'git diff' } }] } },
       { type: 'result', is_error: false, result: 'Reviewed.', session_id: 's-1', usage: { input_tokens: 3, output_tokens: 2 } },
-    ], 'Reviewed.', [{ tool: 'Skill', input: { skill: 'code-review' } }, { tool: 'Bash', input: { command: 'git diff' } }]],
+    ], 'Reviewed.', [{ text: 'Reviewing.' }, { tool: 'Skill', input: { skill: 'code-review' } }, { tool: 'Bash', input: { command: 'git diff' } }]],
     ['codex', [
       { type: 'item.completed', item: { type: 'command_execution', command: 'cat .agents/skills/open-pr/SKILL.md' } },
       { type: 'item.completed', item: { type: 'agent_message', text: 'Published.' } },
-    ], 'Published.', [{ tool: 'Bash', input: { command: 'cat .agents/skills/open-pr/SKILL.md' } }]],
+    ], 'Published.', [{ tool: 'Bash', input: { command: 'cat .agents/skills/open-pr/SKILL.md' } }, { text: 'Published.' }]],
   ]) {
     test(`${runner}, sub-agents included`, async (t) => {
       const sb = createSandbox({ repoRoot: REPO_ROOT });

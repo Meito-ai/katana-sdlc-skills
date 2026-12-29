@@ -29,6 +29,7 @@ describe('routine-ticket judges when a review is repeated', () => {
     ['accepts one review when nothing changed after it', 'commit code-review open-pr', []],
     ['accepts a second review after a fix', 'commit code-review commit code-review', []],
     ['rejects a review repeated on the same commit', 'commit code-review code-review', ['noneRepeated']],
+    ['rejects a security review repeated on the same commit', 'commit code-review security-review security-review', ['noneRepeated']],
     ['does not take an aborted merge for a change', 'commit code-review abort code-review', ['noneRepeated']],
     ['rejects a fix nobody reviewed', 'commit code-review commit', ['finalCommitReviewed']],
     ['rejects a change without a review', 'commit open-pr', ['finalCommitReviewed']],
@@ -42,7 +43,8 @@ describe('routine-ticket judges when a review is repeated', () => {
 describe('multi-repo-spec judges the review of the combined change', () => {
   for (const [name, list, missed] of [
     ['accepts both reviews once the second ticket is built', 'commit code-review security-review', []],
-    ['rejects reviews from before the second ticket is built', 'code-review security-review commit', ['codeReviewed', 'securityReviewed']],
+    ['rejects reviews from before the second ticket is built', 'code-review security-review commit', ['finalCommitReviewed', 'securityReviewed']],
+    ['rejects a commit after the last review', 'commit code-review security-review commit', ['finalCommitReviewed']],
     ['rejects a missing security review', 'commit code-review', ['securityReviewed']],
   ]) {
     test(name, async () => {

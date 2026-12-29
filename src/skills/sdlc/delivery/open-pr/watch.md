@@ -1,6 +1,6 @@
 # Watching a PR
 
-Read this only when §3 says monitoring is on. Watch live host data in the active session (no background process, monitoring script, or saved ledger).
+Watch live host data in the active session (no background process, monitoring script, or saved ledger).
 
 ## Poll until the deadline
 

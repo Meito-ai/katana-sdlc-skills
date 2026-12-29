@@ -15,7 +15,6 @@ no behaviour, contract, state or architecture. A small diff isn't a trivial one.
 3. **Check the shorter version.** After any cut, commit, re-run the required checks and review the new `HEAD`
    against every criterion (in `implement-issue`, its last `code-review` run does this). Restore any behaviour
    the change turns out to need, and check again. The pass runs once: a restored cut doesn't start another.
-   When nothing was cut, the completed checks and reviews stand: don't repeat them.
 4. **State the result** in a line or two starting with `**Cut pass:**`: what went, that there was nothing to
    cut, or why the pass was skipped. It goes in the PR description, outside the `visual-pr` block and in place
    of an earlier result, or in a headless worker's summary.

@@ -19,6 +19,6 @@ Read this when running in a factory repo (`<!-- factory-repo:start -->` in `AGEN
 ## Integrated verification and review
 
 - After integrating all tickets or requirements, run each changed repo's full check suite and exercise the **combined behavior across repositories** (e.g., service + client integration tests or runbooks) so producer/consumer mismatches surface before review.
-- Pass the integrated diff and cross-repo contracts to `code-review` (and `security-review` when applicable). A worker's review of its own part doesn't cover the combined change, and a new commit in one repo makes the combined review stale for every contract it affects.
+- Pass the integrated diff and cross-repo contracts to `code-review` (and `security-review` when applicable). A worker's review of its own part doesn't cover the combined change.
 - Run the cut pass once, on the integrated change. Tell each worker beforehand that it builds a part.
 - Hand all changed repositories together to `open-pr` so it opens and cross-links one PR per changed repo using `issue-tracker`'s **PR link** operation (`closing: no` for shared work so merging one PR cannot close unfinished sibling work) and moves tracked items to mapped `in-review` only once every expected PR is open and non-draft.
