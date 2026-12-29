@@ -875,18 +875,18 @@ dependencies:
     .agents/skills/visual-pr/scripts/cli.mjs: sha256:edda7c67762f0bcd38c9c0e6cbe53a3ce0267aead1bb377a4c1ddbff83e68341
     .agents/skills/visual-pr/scripts/contract.mjs: sha256:e8655948b097e92cbcf68f728dd866906abe89d60a7ed2444041a6b9e329021b
     .agents/skills/visual-pr/scripts/description.mjs: sha256:c08d662f586734a06597df8e86bb5297d9b9eb662e4a310728e3126861ea45fb
-    .agents/skills/visual-pr/scripts/hook.mjs: sha256:fc6c6a2f25b6f0486b9fc8492a40c992423147b7d81938ed6aee593251c86fcd
+    .agents/skills/visual-pr/scripts/hook.mjs: sha256:1c029f1b6f857bbf47d800cbca3a8da87c9abfa513b0e666a0097e8cb453b55a
     .agents/skills/visual-pr/scripts/program.mjs: sha256:1f67143c0dd06528f40cf34a959b9fe84604a652f14e69030c38267dd0971ec5
     .claude/skills/visual-pr/LICENSE-mattpocock-skills: sha256:99bcfdfc48355a918bd3137f3300c220705f1c947d755143feb2855d99152ade
     .claude/skills/visual-pr/SKILL.md: sha256:016adcda1c2febf178966a3fa87c23d44841092ef63ced8ddecaf6e5194df5c4
     .claude/skills/visual-pr/scripts/cli.mjs: sha256:edda7c67762f0bcd38c9c0e6cbe53a3ce0267aead1bb377a4c1ddbff83e68341
     .claude/skills/visual-pr/scripts/contract.mjs: sha256:e8655948b097e92cbcf68f728dd866906abe89d60a7ed2444041a6b9e329021b
     .claude/skills/visual-pr/scripts/description.mjs: sha256:c08d662f586734a06597df8e86bb5297d9b9eb662e4a310728e3126861ea45fb
-    .claude/skills/visual-pr/scripts/hook.mjs: sha256:fc6c6a2f25b6f0486b9fc8492a40c992423147b7d81938ed6aee593251c86fcd
+    .claude/skills/visual-pr/scripts/hook.mjs: sha256:1c029f1b6f857bbf47d800cbca3a8da87c9abfa513b0e666a0097e8cb453b55a
     .claude/skills/visual-pr/scripts/program.mjs: sha256:1f67143c0dd06528f40cf34a959b9fe84604a652f14e69030c38267dd0971ec5
   source: local
   local_path: ./src/skills/sdlc/delivery/visual-pr
-  content_hash: sha256:a677bb7f292c383def30440a94d2056d65f9eafd290b2824be1dea6c3856a4f2
+  content_hash: sha256:acbc8a194dffcd14ec7af4a66c9da787bd57ab6df48aae93249c79a7085cc269
   is_dev: true
 - repo_url: _local/wsjf
   name: wsjf
@@ -3413,7 +3413,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/visual-pr
   active_owner: ./src/skills/sdlc/delivery/visual-pr
-  content_hash: sha256:fc6c6a2f25b6f0486b9fc8492a40c992423147b7d81938ed6aee593251c86fcd
+  content_hash: sha256:1c029f1b6f857bbf47d800cbca3a8da87c9abfa513b0e666a0097e8cb453b55a
 - kind: project-relative
   target: agent-skills
   value: .agents/skills/visual-pr/scripts/program.mjs
@@ -5492,7 +5492,7 @@ deployments:
   owners:
   - ./src/skills/sdlc/delivery/visual-pr
   active_owner: ./src/skills/sdlc/delivery/visual-pr
-  content_hash: sha256:fc6c6a2f25b6f0486b9fc8492a40c992423147b7d81938ed6aee593251c86fcd
+  content_hash: sha256:1c029f1b6f857bbf47d800cbca3a8da87c9abfa513b0e666a0097e8cb453b55a
 - kind: project-relative
   target: claude
   value: .claude/skills/visual-pr/scripts/program.mjs

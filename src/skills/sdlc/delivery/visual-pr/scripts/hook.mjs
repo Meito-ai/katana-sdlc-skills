@@ -12,8 +12,9 @@ import { readStamp, toShortSha } from './contract.mjs';
 import { program } from './program.mjs';
 
 const SHELL_TOOLS = ['Bash', 'PowerShell'];
-// What can stand before a program: a keyword, a wrapper with its options, or a variable's value.
-const LEAD = /^(?:then|do|else|elif|if|while|until|!|time|env|command|exec|nohup|sudo|timeout|-.*|\d+[smhd]?|\w+=.*)$/;
+// What can stand before a program: a keyword or a variable's value, and a program that runs another one.
+const LEAD = /^(?:then|do|else|elif|if|while|until|!|time|return|\w+=.*)$/;
+const WRAPPER = /^(?:env|command|exec|nohup|sudo|timeout)$/;
 const OPTION_WITH_VALUE = /^(?:-C|-c|--git-dir|--work-tree|-R|--repo)$/;
 
 /**
@@ -24,21 +25,22 @@ function pushesOrOpensPr(command, tool) {
   const nested = [];
   const withoutNested = (text) => text.replace(/\$\(([^()]*)\)?/g, (_, inner) => (nested.push(inner), 'text'));
   const escaped = tool === 'PowerShell' ? '`' : String.raw`\\`;
-  const quoted = new RegExp(String.raw`${escaped}(?:\r\n|[\s\S])|"(?:${escaped}[\s\S]|[^"${escaped}])*"|'[^']*'`, 'g');
+  const quoted = new RegExp(String.raw`${escaped}(?:\r\n|[\s\S])|"(?:${escaped}[\s\S]|[^"${escaped}])*"|'[^']*'|<#[\s\S]*?#>|(?<!\S)#.*`, 'g');
   const code = command
-    .replace(/<<-?[ \t]*(['"]?)([\w-]+)\1(.*)\n[\s\S]*?\n[ \t]*\2(?=\s|$)/g, '$3') // here-documents
+    .replace(/<<-?[ \t]*(['"]?)([\w-]{1,40})\1(.*)\n[\s\S]*?\n[ \t]*\2(?=\s|$)/g, '$3') // here-documents
     .replace(/@(['"])\r?\n[\s\S]*?\n\1@/g, 'text') // PowerShell here-strings
     .replace(quoted, (text) => {
+      if (/^<?#/.test(text)) return ' ';
       if (!/^["']/.test(text)) return text.endsWith('\n') ? ' ' : 'x'; // a continued line, or an escaped character
       if (text[0] === '"') withoutNested(text);
       return programIn(text.slice(1, -1)) ?? 'text';
     })
-    .replace(/(^|\s)#.*/g, '$1')
     .replace(/\$\{[^{}]*\}/g, 'text');
-  const commands = [withoutNested(code), ...nested].flatMap((text) => text.split(/[;&|\n(){}]/));
+  const commands = [withoutNested(code), ...nested].flatMap((text) => text.split(/[;&|<>`\n(){}]/));
   return commands.some((text) => {
     const words = text.replace(/^\s*\$[\w:]+\s*=/, '').split(/\s+/).filter(Boolean);
-    const start = words.findIndex((word) => !LEAD.test(word));
+    let start = words.findIndex((word) => !LEAD.test(word));
+    if (WRAPPER.test(words[start])) start = words.findIndex(programIn);
     const name = programIn(words[start] ?? '');
     const [first, second] = words
       .slice(start + 1)

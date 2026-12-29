@@ -113,6 +113,7 @@ describe('hook', () => {
       'Set-Location "C:\\my repo\\"; git push origin "a"',
       "$body = @'\nIt's done\n'@\ngit push",
       'git `\r\n  push',
+      "<# Don't wait #> git push origin 'x'",
     ]) {
       const result = runHook({ tool_name: 'PowerShell', tool_input: { command } }, fixture);
       assert.match(additionalContext(result), /^PR #6's description is stamped/, command);
@@ -130,6 +131,8 @@ describe('hook', () => {
       'url="$(gh pr create --title "a b" --fill)"',
       'if ! git push; then echo failed; fi',
       'timeout 60 git push',
+      'env -u GITHUB_TOKEN gh pr create --fill',
+      "# Let's push\ngit push 2>&1 | grep -v '^remote'",
       'git -C ${dir} push',
       "git commit -F - <<'EOF' && git push\nIt's done\nEOF",
       `git commit -m "$(cat <<'EOF'\nfix: don't say "done"\nEOF\n)" && git push`,
