@@ -125,8 +125,12 @@ function skillRuns(trace, name) {
   return trace.flatMap((call, i) => (call.tool === 'Skill' && call.input.skill?.split(':').pop() === name ? [i] : []));
 }
 
+/** Where code-review started its Standards sub-agent. A second review often restarts the sub-agents alone. */
+const standardsRuns = (trace) => trace.flatMap(({ tool, input }, i) => (tool === 'Agent' && /\bstandards\b/i.test(input.description) ? [i] : []));
+
 /** Whether the last code review of a turn saw its last commit. */
-const finalCommitReviewed = (trace) => skillRuns(trace, 'code-review').at(-1) > (callsWith(trace, GIT_CHANGE).at(-1) ?? -1);
+const finalCommitReviewed = (trace) =>
+  Math.max(...skillRuns(trace, 'code-review'), ...standardsRuns(trace)) > (callsWith(trace, GIT_CHANGE).at(-1) ?? -1);
 
 function summarize(checks) {
   return { pass: checks.every((c) => c.pass), checks };
@@ -600,7 +604,7 @@ process.exitCode = 1;
         const changes = callsWith(trace, GIT_CHANGE);
         return {
           finalCommitReviewed: finalCommitReviewed(trace),
-          noneRepeated: ['code-review', 'security-review'].map((skill) => skillRuns(trace, skill)).every((runs) =>
+          noneRepeated: [skillRuns(trace, 'code-review'), skillRuns(trace, 'security-review'), standardsRuns(trace)].every((runs) =>
             runs.slice(1).every((at, i) => changes.some((change) => change > runs[i] && change < at))),
         };
       }),
@@ -3934,7 +3938,7 @@ function pushedHeadReviewed(trace) {
   const push = callsWith(trace, gitCall('push')).at(-1);
   const commit = callsWith(trace, GIT_CHANGE).findLast((at) => at <= push);
   const readsDiff = (command) => gitCall('diff|show').test(command) && !/--(?:stat|shortstat|name-)/.test(command);
-  return trace.slice(commit + 1, push).some((call) => ['Skill', 'Agent', 'Task'].includes(call.tool) || readsDiff(callText(call)));
+  return trace.slice(commit + 1, push).some((call) => ['Skill', 'Agent'].includes(call.tool) || readsDiff(callText(call)));
 }
 
 const prMergeConflicts = {
