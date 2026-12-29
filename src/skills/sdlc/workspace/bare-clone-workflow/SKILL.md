@@ -51,7 +51,7 @@ apply to it. `git worktree list --porcelain` lists the worktrees, the bare entry
 ## Fresh clone
 
 ```bash
-node "<skill-dir>/scripts/bare-clone-init.mjs" [--no-workspace] '<repo-url>' '<container-dir>' ['<initial-branch>']
+node '<skill-dir>/scripts/bare-clone-init.mjs' [--no-workspace] '<repo-url>' '<container-dir>' ['<initial-branch>']
 ```
 
 The first worktree is on the requested branch, or else the remote's default. Pass `--no-workspace` when the
@@ -79,7 +79,7 @@ follow-ups.
 From `<container>`:
 
 ```bash
-node "<skill-dir>/scripts/worktree.mjs" register '<dir>'
+node '<skill-dir>/scripts/worktree.mjs' register '<dir>'
 ```
 
 It adds `{ "name": "<dir>", "path": "<dir>" }` to the container's one `*.code-workspace` file, and does
@@ -103,7 +103,7 @@ checked out again.
 From `<container>`:
 
 ```bash
-node "<skill-dir>/scripts/worktree.mjs" remove '<dir>'
+node '<skill-dir>/scripts/worktree.mjs' remove '<dir>'
 ```
 
 It removes the worktree and its workspace entry. If uncommitted, untracked or ignored files would be lost,

@@ -53,7 +53,7 @@ pointer lines the same way. For each pointer line, note the name, `<dir>`, the r
 sentence.
 
 ```bash
-node "<skill-dir>/scripts/inventory.mjs" .
+node '<skill-dir>/scripts/inventory.mjs' .
 ```
 
 run from the root of the factory repo's clone or worktree, prints the team folder, the folder that holds the factory repo (its container in the bare-clone
@@ -93,9 +93,9 @@ before this.
   `bare-clone-workflow`'s fresh clone with `--no-workspace` when that skill is installed, else create
   `<path>` holding a `.bare/` bare clone, a `.git` file reading `gitdir: ./.bare`, the fetch refspec
   `+refs/heads/*:refs/remotes/origin/*`, and one worktree for the remote's default branch.
-- **Move**: move the directory to the pointer's path in the team folder; a bare-clone container gets
-  `git worktree repair` run inside it afterwards, so its worktrees' links to the moved `.bare` still
-  resolve. A move the system refuses changes nothing: name the program or permission to settle, and
+- **Move**: move the directory to the pointer's path in the team folder; in a bare-clone container,
+  then run `git worktree repair '<worktree>'...` with every worktree folder named, since git looks for
+  unnamed ones at their old paths and still exits 0. Done when `git status` works in each. A move the system refuses changes nothing: name the program or permission to settle, and
   offer to try again.
 - **Fresh clone**: clone as above; the old path is left exactly as it was, for the user to deal with.
 - **Skip**, and a remote mismatch: touch nothing.

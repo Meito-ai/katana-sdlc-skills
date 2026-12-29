@@ -36,7 +36,8 @@ The adapters `issue-tracker` ships, in its directory:
 - **Tracker** (no `Tracker:` line exists or is inferred). List every tracker in the tracker table, and
   "other", leading with and recommending one a signal points to; with no signal, recommend none.
   - **GitLab**: ask the tier, and record `gitlab (premium)` (Premium or Ultimate) or `gitlab (free)`.
-  - **A shipped tracker**: read its adapter.
+  - **A shipped tracker**: read its adapter. While `issue-tracker` is not deployed, fetch it as
+    [bare-clone.md](bare-clone.md#step-4-convert) fetches its skill.
   - **Other**: connect it by `custom.md` in `issue-tracker`'s directory, showing its compatibility
     report. Preview the adapter and its path for the user to confirm in the step 3 draft (focused mode:
     at Apply); suggest `docs/agents/trackers/<name>.md`, or any shared or gitignored path. A

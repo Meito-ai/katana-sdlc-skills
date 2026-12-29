@@ -1,10 +1,8 @@
 # Focused language mode and validation
 
-Read this when invoked as `/setup-katana-skills language` (or asked to change language settings), or
-when an existing `### Language` subsection or user language input is invalid or unavailable.
+Read this when invoked as `/setup-katana-skills language`, or when an existing `### Language` subsection or user language input is invalid or unavailable.
 
-An unconfigured repository defaults to English and omits `### Language` from the managed block. Any
-language the executing agent understands is supported (for example, Russian). Changes apply to new
+An unconfigured repository defaults to English and omits `### Language` from the managed block. Changes apply to new
 conversations and new specifications only: never translate or modify existing backlog items.
 
 ## Validation and fallback
@@ -20,9 +18,8 @@ language — or if the user supplies an empty, ambiguous, non-language, or unava
 
 ## Focused language mode (`/setup-katana-skills language`)
 
-When invoked as `/setup-katana-skills language` or asked to change language settings, replace steps
-1–7 of [SKILL.md](SKILL.md): skip skill selection, migrations, upgrades, `apm.yml`, `apm install`,
-tracker settings, hooks, and every other subsection of `## Katana skills`.
+This replaces steps 1–7 of [SKILL.md](SKILL.md): touch no skill, `apm.yml`, tracker setting, hook or other
+subsection of `## Katana skills`.
 
 1. **Explore**: read `AGENTS.md` (and `CLAUDE.md` only if it already exists without referencing
    `AGENTS.md`) for the managed block and any `### Language` subsection, validating it
@@ -38,6 +35,5 @@ tracker settings, hooks, and every other subsection of `## Katana skills`.
      defaults to English.
 3. **Preview and apply**: show the affected file(s), the exact current vs new `### Language`
    subsection (from [agents-block.md](agents-block.md)), and the managed block intro when it is missing
-   or outdated, then ask explicit approval. On approval, write only those inside the managed markers,
-   leave every other subsection, file and installed skill untouched, and leave changes uncommitted. On
-   cancellation, write nothing.
+   or outdated, then ask explicit approval. On approval, write only those inside the managed markers and
+   leave changes uncommitted. On cancellation, write nothing.

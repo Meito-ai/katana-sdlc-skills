@@ -38,8 +38,10 @@ touching the repo: in a scratch directory outside it, write an `apm.yml` whose o
 `agent-skills`), run `apm install`, and use `.agents/skills/bare-clone-workflow/` there.
 
 Pass each install-residue file as `--carry <path>`, so it arrives in the new worktree uncommitted for the
-user to review, and `--no-workspace` when the user did not want the workspace file. Bootstrap and verify
-with the commands confirmed in step 2.
+user to review, and `--no-workspace` when the user did not want the workspace file. The conversion moves
+this skill too, so first give the user the command that finds the way back from any session:
+`node '<repo-root>/.bare-conversion/convert.mjs' status '<repo-root>'`. Bootstrap and verify with the commands
+confirmed in step 2, then offer `finish` before step 5, whose edits it would report as changed files.
 
 If a `.bare-conversion` folder is already there, an earlier run was interrupted: continue it or roll it
 back as `reference.md` describes, and only then go on with setup.

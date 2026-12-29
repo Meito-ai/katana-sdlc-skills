@@ -43,14 +43,14 @@ environment variable below in the shell you deploy from: `export NAME='value'` i
 1. [if cloud] **Pulumi Cloud** account. Create an access token (Settings -> Access Tokens) and
    set it as `PULUMI_ACCESS_TOKEN`. The organization `%%org%%` prefixes every stack.
 1. [if bucket] **State bucket** `%%backend-url%%`, reachable with the credentials below; log in
-   with `pulumi login %%backend-url%%`.
+   with `pulumi login '%%backend-url%%'`.
 1. [if local] **Local state** in `~/.pulumi`, for trying things out only: it lives on one machine and
    CI cannot reach it. `pulumi login --local`.
 1. **%%provider%% credentials**, as environment variables:
    %%credentials-list%%
 1. **SSH key** the servers accept. Create it, then set `SSH_PUBLIC_KEY` to its public half:
    ```bash
-   ssh-keygen -t ed25519 -C '%%project%%-infra' -f ~/.ssh/%%project%%-infra
+   ssh-keygen -t ed25519 -C '%%project%%-infra' -f "$HOME/.ssh/%%project%%-infra"
    ```
    - Bash and Zsh: `export SSH_PUBLIC_KEY="$(cat ~/.ssh/%%project%%-infra.pub)"`
    - PowerShell: `$env:SSH_PUBLIC_KEY = Get-Content ~/.ssh/%%project%%-infra.pub`
@@ -94,8 +94,8 @@ Actions -> Infra (Pulumi) -> Run workflow.
 After the first `up`, point the DNS A records of the platform's domains at the ingress servers'
 `staticIp` values from `pulumi stack output servers`.
 
-To work on a server, connect with `ssh -i ~/.ssh/%%project%%-infra %%ssh-user%%@<publicIp>`. From there on, the
-commands are Linux commands, whatever your own machine runs.
+To work on a server, connect with `ssh -i "$HOME/.ssh/%%project%%-infra" %%ssh-user%%@<publicIp>`.
+From there on, the commands are Linux commands, whatever your own machine runs.
 
 %%card-post-deploy%%
 

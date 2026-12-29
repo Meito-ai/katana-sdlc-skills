@@ -9,8 +9,8 @@ metadata:
 
 # Setup katana skills
 
-Install the katana skills the user picks, migrate moved/consolidated pins, remove retired pins and
-obsolete Katana hooks/settings, and **wire** each skill into this repo: the always-on rules an
+Install the katana skills the user picks, migrate or remove old pins and hooks, and **wire** each skill into
+this repo: the always-on rules an
 agent needs every session plus repo-specific facts (tracker, knowledge base, checks).
 
 Keep the footprint minimal and **preserve user customizations**: write `apm.yml` and one
@@ -44,11 +44,13 @@ how to get it, and this command as the step to rerun.
 
 - **Interrupted conversion**: a `.bare-conversion` folder in the repository root or the container means an
   earlier run stopped midway. Settle it by [bare-clone.md](bare-clone.md#step-4-convert) first.
-- **Environment**: the operating system and the shell your command tool uses: a POSIX shell, or on Windows
-  PowerShell 7 (`$PSVersionTable.PSVersion`; 5.1 is not supported) or Git Bash.
-- **Programs**: `git --version` (>= 2.31), `node --version` (>= 20) and `apm --version` (>= 0.32.0,
-  `apm self-update`), and `apm.yml` in the root: setup supports apm-managed repos only.
-- **Remote and default branch**: `git remote -v`, `git symbolic-ref --short refs/remotes/origin/HEAD`.
+- **Environment**: the operating system, and the shell your command tool uses: a POSIX shell or PowerShell
+  (`$PSVersionTable.PSVersion` >= 7.4).
+- **Programs**: `git --version` (>= 2.31), `node --version` (>= 20, <https://nodejs.org>) and `apm --version`
+  (>= 0.32.0, <https://github.com/microsoft/apm#get-started>), and `apm.yml` in the root: setup supports
+  apm-managed repos only.
+- **Remote and default branch**: `git remote -v`, `git symbolic-ref --short refs/remotes/origin/HEAD`
+  (unset: ask).
 - **Setup's own pin**: its `apm.yml` entry and ref ([skills.md](skills.md)). Every written katana
   entry uses that ref (ask if missing).
 - **Installed, moved, consolidated, and retired katana skills**: `apm.yml` entries and deployed
