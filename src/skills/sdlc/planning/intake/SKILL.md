@@ -20,8 +20,8 @@ Ask nothing during triage itself: when goal or kind is ambiguous, choose the bes
 
 - **`survey-area`**, **`check-ready`**, and **`issue-tracker`** (operations named in bold below).
 - **In a factory repo** (`<!-- factory-repo:start -->` in `AGENTS.md`): **`resolve-workspace`**.
-- **Downstream skills by route**: `bug-intake`, `build-up-spec`, `slice-spec`, and `implement-issue`
-  (checked before starting the downstream workflow).
+- **Downstream skills by route**: `bug-intake`, `build-up-spec`, and `slice-spec`.
+- **When installed:** `implement-issue` (delivery is a separate setup choice).
 
 ## 1. Gather context
 
@@ -84,6 +84,7 @@ the handoff:
 - **`ready`**: report the readiness verdict and any blockers, then recommend `implement-issue`
   with the handoff context. Stop here unless the user explicitly asks to proceed with implementation
   in the original request or a follow-up. When they do, run `implement-issue` with the gathered
-  context. Treat ready verdicts and `ready-for-agent` labels as readiness signals only. Worktree
-  creation, workspace registration, dependency installation, and implementation checks belong to
-  authorized pickup.
+  context. If it is not installed, move and change nothing: say that `/setup-katana-skills` adds it with
+  **Build an issue**, and that `/implement-issue <id>` picks the work up afterwards. Treat ready
+  verdicts and `ready-for-agent` labels as readiness signals only. Worktree creation, workspace
+  registration, dependency installation, and implementation checks belong to authorized pickup.

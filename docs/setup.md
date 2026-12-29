@@ -2,11 +2,35 @@
 
 For one existing repo, follow the [quick start](../README.md#quick-start). [Platform support](./platforms.md)
 lists what each operating system needs.
-Use this guide for [tracker access](#tracker-access), [custom trackers](#custom-trackers),
+Use this guide for [choosing what to install](#choosing-what-to-install), [tracker access](#tracker-access), [custom trackers](#custom-trackers),
 [board moves](#board-moves), [technical design timing](#when-to-settle-technical-design),
 [slicing and feature toggles](#slicing-and-feature-toggles), [language](#language), [setup changes](#what-setup-can-change),
 [manual installation](#manual-installation), [factory repos](#factory-repos),
 [onboarding](#onboarding), [upgrades](#upgrades), and [troubleshooting](#troubleshooting).
+
+## Choosing what to install
+
+`/setup-katana-skills` offers three goals, or individual skills, and lists the
+[Katana and upstream skills](../src/skills/setup-katana-skills/skills.md#goals) behind each one before it installs them.
+
+- **Plan work** installs no delivery skills and asks for no build or test commands. If you later ask to implement
+  an issue, Katana tells you to rerun setup and add **Build an issue**. The issue and your code stay as they are.
+- **Build an issue** covers `/implement-issue` through to the reviewed PR, without the planning skills.
+- **Full workflow** is both, and the recommendation for a first setup.
+- **Individual skills** installs the ones you name and the skills they need.
+
+A goal adds to what is installed. To remove skills, unselect them in a later run.
+
+### WSJF scoring
+
+`wsjf` ranks work by cost of delay over job size. It is off on a new installation, and while it is off the planning
+skills don't look for comparable items, rank anything, or write scores.
+
+To turn it on, select `wsjf` during any `/setup-katana-skills` run and choose the default comparison group.
+Planning skills then score new specs and tickets. To turn it off, unselect it: setup clears its `WSJF scope:` line,
+and scores already on your tickets stay.
+
+An upgrade keeps what you had: `wsjf` stays on if it was installed, and off if it wasn't.
 
 ## Tracker access
 
@@ -233,10 +257,7 @@ A full `/setup-katana-skills` run previews every change before writing:
 
 - **Skill selection and migrations.** Existing picks start selected. Setup adds required sibling
   skills and upstream dependencies, aligns Katana entries to setup's tag, migrates moved paths, and
-  removes unselected or retired skills. `wsjf` is optional for planning flows: it starts selected on
-  first setup, starts selected on later runs and upgrades only if already installed, can be added or
-  removed independently, and removing it clears setup-managed `WSJF scope:` while preserving scores
-  on existing tickets.
+  removes unselected or retired skills. See [choosing what to install](#choosing-what-to-install).
 - **Agent instructions.** Setup creates or updates the marker-delimited `## Katana skills` block in
   `AGENTS.md` (and cleans up duplicate managed blocks in `CLAUDE.md` when it references `@AGENTS.md`).
   Instructions outside the markers stay untouched.

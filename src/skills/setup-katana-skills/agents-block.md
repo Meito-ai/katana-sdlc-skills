@@ -82,6 +82,7 @@ Retire a branch only with `branch-shutdown`, run from the `{{default-branch}}` w
 [if build-up-spec] Shape new epics and issues with `/build-up-spec`.
 [if bug-intake] Turn a bug report into an issue with `/bug-intake`.
 [if intake] Route any incoming request with `/intake`.
+[if not implement-issue] No delivery skills are installed. Before picking up an issue or naming `/implement-issue`, say that `/setup-katana-skills` adds them with **Build an issue**, and wait for the user.
 [if build-up-spec or tech-design or ux-design or slice-spec] A feature that needs a UI design carries `needs-ui-design`: it stops implementation, not slicing. A designer attaches the approved design under `## Sources` and removes the label.
 [if knowledge base] Knowledge base: {{knowledge-base}}.
 [if backlog, and tracker lines in the block] Backlog: {{backlog}}.

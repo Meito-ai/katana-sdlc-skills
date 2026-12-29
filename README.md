@@ -58,10 +58,20 @@ to the install command, for example `--target codex` or `--target claude`.
 
 Open the repo in your agent harness and invoke `setup-katana-skills` (for example `/setup-katana-skills`).
 
-When the agent lists available skills, reply **“Install `intake` and its dependencies.”**
-Setup installs planning, design, delivery, and tracker skills along with the upstream skills they
-use from `mattpocock/skills` (`grilling`, `codebase-design`, `tdd`, `diagnosing-bugs`, `code-review`).
-If setup offers to convert your clone to worktrees, you can decline for this walkthrough.
+Setup asks what you want to do, and shows
+[what each choice installs](./src/skills/setup-katana-skills/skills.md#goals) before it installs anything:
+
+| Goal | What you get | Start with |
+| --- | --- | --- |
+| **Plan work** | Turn requests, ideas, and bug reports into specs and tickets | `/intake` |
+| **Build an issue** | Implement, test, and review a ticket or direct request, and open its PR | `/implement-issue` |
+| **Full workflow** (recommended) | Both | `/intake` |
+| Individual skills | The skills you name, plus the ones they need | |
+
+Pick **Full workflow** for this walkthrough. You can start smaller and rerun setup later to add the rest.
+WSJF backlog scoring (`wsjf`) and UX handoffs (`ux-design`) are off until you
+[select them](./docs/setup.md#choosing-what-to-install). If setup offers to convert your clone to worktrees, you
+can decline for this walkthrough.
 
 ### 3. Configure the tracker and review the plan
 
@@ -128,7 +138,8 @@ the next skill.
 - **Epic to slice → `slice-spec`.** Breaks an agreed epic into the fewest issues worth releasing, or one
   per repo, app or service, and updates its execution plan diagram.
 - **Ready issue, epic built whole or small change → `implement-issue`.** Reports readiness, whatever
-  the ticket's size, and waits for you to ask to start implementation.
+  the ticket's size, and waits for you to ask to start implementation. On a **Plan work** setup, it tells you how to
+  add the delivery skills first.
 - **Question or duplicate.** Answers with code citations, or, once you agree, links and closes a duplicate tracker
   item without inventing work.
 
@@ -242,7 +253,7 @@ Katana publishes **24 skills** organized by purpose. Each link opens the shipped
 
 ### Set up and workspace
 
-- **[`setup-katana-skills`](./src/skills/setup-katana-skills)** <!-- stamp: 02bfbff07621 --> Installs selected Katana skills and upstream dependencies, migrates moved or retired paths without deleting consumer docs, and configures the `AGENTS.md` block, tracker, slicing, and language settings. Adapted from `mattpocock/skills` (MIT).
+- **[`setup-katana-skills`](./src/skills/setup-katana-skills)** <!-- stamp: 02bfbff07621 --> Installs Katana skills by goal or one by one with their upstream dependencies, migrates moved or retired paths without deleting consumer docs, and configures the `AGENTS.md` block, tracker, slicing, and language settings. Adapted from `mattpocock/skills` (MIT).
 - **[`setup-factory-repo`](./src/skills/setup-factory-repo)** <!-- stamp: c2f61493ae1a --> Creates or refreshes a team factory repo holding shared instructions, skills, and pointers to sibling code repos. Adapted from `mattpocock/skills` (MIT).
 - **[`clone-code-repos`](./src/skills/clone-code-repos)** <!-- stamp: d71464e947ec --> Reads a factory repo's pointers and clones missing sibling code repos beside it. Adapted from `mattpocock/skills` (MIT).
 - **[`resolve-workspace`](./src/skills/sdlc/workspace/resolve-workspace)** <!-- stamp: 471b4d8ecd75 --> Maps the repos a work item spans from a factory repo or single repo: roles, checkouts, availability, standards, ADRs, and commands.

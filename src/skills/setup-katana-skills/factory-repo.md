@@ -23,8 +23,7 @@ repository, `foundAt` or `foundRemote`. A pointer with an `error` is on disk but
 ## Step 2: present and choose
 
 Show the linked repos beside the skills: on disk (with layout and checkout), missing, holding another
-repository, or found elsewhere. Picking any planning, design, or implementation skill brings
-`resolve-workspace`, which reads this registry on each run.
+repository, or found elsewhere.
 
 ## Step 7: report
 

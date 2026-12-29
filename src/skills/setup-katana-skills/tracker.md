@@ -74,8 +74,7 @@ The adapters `issue-tracker` ships, in its directory:
 - **WSJF scope** (`wsjf` picked, or installed in focused tracker mode). When `issue-tracker` is
   picked or installed, propose the default comparison scope from the tracker signals: a target in
   the tracker (the adapter's **List targets**). The user may leave it unset; the skill then falls
-  back to the target of the item it scores, and the scope line is dropped. Setup adds no calibration
-  step.
+  back to the target of the item it scores, and the scope line is dropped.
 
 ## Step 3: draft
 

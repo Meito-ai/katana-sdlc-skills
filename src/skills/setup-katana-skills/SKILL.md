@@ -51,8 +51,8 @@ outdated, how to get it, and this command as the step to rerun.
 - **`apm.yml`** in the root: setup supports apm-managed repos only.
 - **Remote and default branch**: `git remote -v`, `git symbolic-ref --short refs/remotes/origin/HEAD`
   (unset: ask).
-- **Setup's own pin**: its `apm.yml` entry and ref ([skills.md](skills.md)). Every written katana
-  entry uses that ref (ask if missing).
+- **Setup's own pin**: its `apm.yml` entry and ref, which every katana entry gets
+  ([skills.md](skills.md); ask if missing).
 - **Installed, moved, consolidated, and retired katana skills**: `apm.yml` entries and deployed
   copies under `.claude/skills/` or `.agents/skills/` (check [migrations.md](migrations.md)).
 - **Local skills**: `./<path>` entries or `.apm/skills/` directories colliding with a katana skill
@@ -75,9 +75,10 @@ outdated, how to get it, and this command as the step to rerun.
 Summarise findings and settle open choices per [interview.md](interview.md):
 
 1. **Skills & migrations**: show installed, moved, consolidated, and retired pins first
-   ([migrations.md](migrations.md)), then available skills. Installed and migrated skills start
-   selected; picking a skill brings its required siblings, and optional skills (`wsjf`, `ux-design`)
-   follow their defaults in [skills.md](skills.md).
+   ([migrations.md](migrations.md)); installed and migrated skills start selected. Then ask what to
+   install: **Plan work**, **Build an issue**, **Full workflow** (recommended on a first setup) or
+   individual skills, showing every Katana and upstream skill each goal adds ([skills.md](skills.md#goals)).
+   Offer `wsjf` and `ux-design` separately. For individual skills, list what they bring before going on.
 2. **Branch file questions** for the chosen skills (ask `tracker.md`'s Verify after question 4).
 3. **Knowledge base** (when a planning/delivery skill is picked and no line exists yet).
 4. **Backlog** (`build-up-spec`, `bug-intake`, or `intake` picked; optional — can be set on first
@@ -137,5 +138,5 @@ Change every entry, line and block in place: a rerun with the same choices chang
 - Installed entry points: `/intake`, `/build-up-spec`, `/bug-intake`, `/slice-spec`, `/wsjf`,
   `/tech-design`, `/ux-design`, `/implement-issue`, `/open-pr`, `/check-merge`, `/security-review`,
   `/clone-code-repos`, `/paas-pulumi-infra-setup` (only those installed) plus branch-file notes.
-- Rerunning `/setup-katana-skills` updates pins and the block; `/setup-katana-skills tracker`, `slicing` or
-  `language` updates those settings alone.
+- Rerunning `/setup-katana-skills` adds a goal or skill and updates pins and the block;
+  `/setup-katana-skills tracker`, `slicing` or `language` updates those settings alone.
