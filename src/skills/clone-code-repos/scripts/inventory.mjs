@@ -13,7 +13,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
-import { basename, dirname, join, resolve, sep } from 'node:path';
+import { basename, delimiter, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 
@@ -40,8 +40,16 @@ const SKIP_DIRS = new Set([
 ]);
 const MAX_DEPTH = 6;
 
+/** What to start for `name`. Windows tries the current folder before PATH, where a repository could ship a git.exe of its own. */
+function program(name) {
+  if (process.platform !== 'win32') return name;
+  const folders = (process.env.PATH ?? '').split(delimiter).map((folder) => folder.replaceAll('"', '')).filter(isAbsolute);
+  const found = folders.map((folder) => join(folder, `${name}.exe`)).find((path) => existsSync(path));
+  return found ?? join(process.execPath, name); // nothing is below a file, so starting it fails as not found
+}
+
 function defaultRun(command, args, cwd) {
-  const result = spawnSync(command, args, { cwd, encoding: 'utf8', timeout: 15000 });
+  const result = spawnSync(program(command), args, { cwd, encoding: 'utf8', timeout: 15000 });
   if (result.error || result.status !== 0) return null;
   return result.stdout.trim();
 }
@@ -53,6 +61,9 @@ function readText(path) {
     return null;
   }
 }
+
+// The native call also settles letter case and Windows short names, which git and the shell may spell differently.
+const realPath = realpathSync.native;
 
 function toPosix(path) {
   return path.split(sep).join('/');
@@ -81,19 +92,27 @@ function isBareContainer(dir) {
   return target !== undefined && basename(target) === '.bare';
 }
 
+/** Each worktree's directory name, or its whole path where two share a name. */
 function worktreeNames(dir, run) {
-  const list = run('git', ['worktree', 'list'], dir) ?? '';
-  return list
-    .split('\n')
-    .filter((line) => line && !/\(bare\)\s*$/.test(line))
-    .map((line) => basename(line.split(/\s+/)[0]))
-    .sort();
+  const paths = worktreeEntries(dir, run).map(({ path }) => path);
+  const names = paths.map((path) => basename(path));
+  return names.map((name, index) => (names.indexOf(name) === names.lastIndexOf(name) ? name : paths[index])).sort();
+}
+
+/** A local path (`/srv/x.git`, `../x.git`, `C:\x.git`, `\\server\share\x.git`, `file://...`), never an SSH host. */
+function isLocalRemote(url) {
+  return /^(?:[/\\.~]|file:)/.test(url) || /^[A-Za-z]:[\\/]/.test(url);
+}
+
+/** A Windows path (drive letter or UNC) with forward slashes, so both spellings compare equal; anything else unchanged. */
+function withSlashes(url) {
+  return /^(?:[A-Za-z]:|\\\\)/.test(url) ? url.replaceAll('\\', '/') : url;
 }
 
 /** Parses an `owner/name` pair out of a git remote URL, `.git` suffix and all. Null when it can't. */
 export function parseRemote(url) {
   if (!url) return null;
-  const stripped = url.trim().replace(/\.git$/, '');
+  const stripped = withSlashes(url.trim()).replace(/\.git$/, '');
   const match = stripped.match(/[:/]([^/:]+)\/([^/]+)$/);
   if (!match) return null;
   return { owner: match[1], name: match[2] };
@@ -138,6 +157,7 @@ const PUBLIC_GIT_HOSTS = new Set(['github.com', 'gitlab.com', 'bitbucket.org', '
 
 /** The host of an SSH remote (`[user@]host:path` or `ssh://[user@]host[:port]/path`); null for any other. */
 function sshHost(url) {
+  if (isLocalRemote(url)) return null;
   const ssh = url.match(/^ssh:\/\/(?:[^@/]+@)?([^:/]+)/);
   if (ssh) return ssh[1];
   if (url.includes('://')) return null;
@@ -155,8 +175,12 @@ function isUnresolvedAlias(url, run) {
   return resolved?.toLowerCase() !== host.toLowerCase();
 }
 
+/** Why a folder with a `.git` has no facts: git refuses it (ownership, permissions, a broken link). Absent otherwise. */
+const unreadable = (dir) => `git cannot read this repository; \`git -C "${toPosix(dir)}" status\` says why`;
+
 function describeRepo(dir, run) {
   const bare = isBareContainer(dir);
+  const readable = run('git', ['rev-parse', '--git-dir'], dir) !== null;
   const rawRemote = run('git', ['remote', 'get-url', 'origin'], dir);
   const remote = canonicalRemote(rawRemote, insteadOfRules(dir, run));
   const parsed = parseRemote(remote);
@@ -172,6 +196,7 @@ function describeRepo(dir, run) {
     layout: bare ? 'bare-clone' : 'plain',
     worktrees: bare ? worktreeNames(dir, run) : null,
     factoryRepo: managedBlock(repoReader(dir, run).read('AGENTS.md')) !== null,
+    ...(readable ? {} : { error: unreadable(dir) }),
   };
 }
 
@@ -182,13 +207,13 @@ function describeRepo(dir, run) {
  * subdirectory is never walked up from, since a team folder may sit inside an unrelated repo.
  */
 export function teamFolder(startDir, { run = defaultRun } = {}) {
-  const start = realpathSync(resolve(startDir));
+  const start = realPath(resolve(startDir));
   if (!existsSync(join(start, '.git'))) return start;
   const commonDir = run('git', ['rev-parse', '--git-common-dir'], start);
   if (!commonDir) return start;
   // `<container>/.bare` in the bare-clone layout, `<repo>/.git` in a plain clone: either way the repo
   // is the common dir's parent, and the team folder is the repo's parent.
-  return dirname(dirname(realpathSync(resolve(start, commonDir))));
+  return dirname(dirname(realPath(resolve(start, commonDir))));
 }
 
 export function scanRepos(rootDir, { run = defaultRun } = {}) {
@@ -209,8 +234,9 @@ export function scanRepos(rootDir, { run = defaultRun } = {}) {
 const MARKER_START = '<!-- factory-repo:start -->';
 const MARKER_END = '<!-- factory-repo:end -->';
 
-// `<name> (<what>): ../<dir>. Clone from <remote> if missing.`, as setup-factory-repo writes it.
-const POINTER = /^\s*(?:[-*]\s+)?`?([^\s(`]+)`?\s*\(([^)]*)\):\s*`?\.\.\/([^\s`]+?)`?\.(?:\s+Clone from\s+(\S+?)\s+if missing\.)?/;
+// `<name> (<what>): ../<dir>. Clone from <remote> if missing.`, as setup-factory-repo writes it. A name,
+// directory or local remote may have spaces and dots; the directory ends at the first dot before a space or the end.
+const POINTER = /^\s*(?:[-*]\s+)?`?([^\s(`](?:[^(`]*[^\s(`])?)`?\s*\(([^)]*)\):\s*`?\.\.\/([^`]+?)`?\.(?=\s|$)(?:\s+Clone from\s+(.+?)\s+if missing\.)?/;
 
 /** Lines of `markdown` outside fenced code blocks. */
 function linesOutsideFences(markdown) {
@@ -248,7 +274,7 @@ function managedBlock(agents) {
  */
 function repoReader(dir, run) {
   const top = run('git', ['rev-parse', '--show-toplevel'], dir);
-  if (top) return { worktree: toPosix(realpathSync(top)), read: (file) => readText(join(top, file)) };
+  if (top) return { worktree: toPosix(realPath(top)), read: (file) => readText(join(top, file)) };
   return { worktree: null, read: (file) => run('git', ['show', `HEAD:${file}`], dir) };
 }
 
@@ -275,16 +301,12 @@ function recordedPointers(block, read) {
     }));
 }
 
-/** A local-path remote (`/srv/x.git`, `../x.git`, `file://...`) names no owner, only a repository. */
-function isLocalRemote(url) {
-  return /^(?:[/.~]|file:)/.test(url) || /^[A-Za-z]:[\\/]/.test(url);
-}
-
 /** True when two remotes name the same repository; null when either is unknown. */
 function sameRepository(a, b) {
   if (!a || !b) return null;
   if (isLocalRemote(a) || isLocalRemote(b)) {
-    const repoName = (url) => basename(url.trim().replace(/\/+$/, '')).replace(/\.git$/, '').toLowerCase();
+    // A local path names no owner, only a repository.
+    const repoName = (url) => basename(withSlashes(url.trim()).replace(/\/+$/, '')).replace(/\.git$/, '').toLowerCase();
     return repoName(a) === repoName(b);
   }
   const [left, right] = [parseRemote(a), parseRemote(b)];
@@ -292,18 +314,19 @@ function sameRepository(a, b) {
   return left.owner.toLowerCase() === right.owner.toLowerCase() && left.name.toLowerCase() === right.name.toLowerCase();
 }
 
-/** Every worktree of the repo at `dir` with its branch (null when detached), the bare entry left out. */
+/** Every worktree on disk of the repo at `dir` with its branch (null when detached), the bare entry left out. */
 function worktreeEntries(dir, run) {
   const porcelain = run('git', ['worktree', 'list', '--porcelain'], dir) ?? '';
   return porcelain
-    .split(/\n\s*\n/)
+    .split(/\r?\n\r?\n/)
     .map((entry) => ({
-      path: entry.match(/^worktree (.+)$/m)?.[1],
-      branch: entry.match(/^branch refs\/heads\/(.+)$/m)?.[1] ?? null,
-      bare: /^bare$/m.test(entry),
+      path: entry.match(/^worktree (.+?)\r?$/m)?.[1],
+      branch: entry.match(/^branch refs\/heads\/(.+?)\r?$/m)?.[1] ?? null,
+      bare: /^bare\r?$/m.test(entry),
     }))
-    .filter(({ path, bare }) => path && !bare)
-    .map(({ path, branch }) => ({ path: toPosix(realpathSync(path)), branch }))
+    // git lists a worktree whose folder was deleted until it is pruned.
+    .filter(({ path, bare }) => path && !bare && existsSync(path))
+    .map(({ path, branch }) => ({ path: toPosix(realPath(path)), branch }))
     .sort((a, b) => a.path.localeCompare(b.path));
 }
 
@@ -318,7 +341,8 @@ function pointerOnDisk(pointer, team, repos, run) {
   const base = { path: toPosix(path), exists: false, layout: null, worktrees: null, defaultBranch: null, checkout: null, branch: null, foundRemote: null, remoteMatches: null, foundAt: null };
   if (!existsSync(join(path, '.git')) || !run('git', ['rev-parse', '--git-common-dir'], path)) {
     const found = repos.find((repo) => sameRepository(repo.remote, pointer.remote) && resolve(repo.path) !== path);
-    return { ...base, foundAt: found ? toPosix(realpathSync(found.path)) : null };
+    const taken = existsSync(join(path, '.git')) ? { error: unreadable(path) } : {};
+    return { ...base, foundAt: found ? toPosix(realPath(found.path)) : null, ...taken };
   }
   const bare = isBareContainer(path);
   const defaultBranch =
@@ -330,12 +354,12 @@ function pointerOnDisk(pointer, team, repos, run) {
   const checkout = bare
     ? (worktrees.find((worktree) => worktree.branch === defaultName) ?? null)
     : !defaultName || branch === defaultName
-      ? { path: toPosix(realpathSync(path)), branch }
+      ? { path: toPosix(realPath(path)), branch }
       : null;
   const foundRemote = canonicalRemote(run('git', ['remote', 'get-url', 'origin'], path), insteadOfRules(path, run)) ?? null;
   return {
     ...base,
-    path: toPosix(realpathSync(path)),
+    path: toPosix(realPath(path)),
     exists: true,
     layout: bare ? 'bare-clone' : 'plain',
     worktrees,
@@ -359,7 +383,7 @@ export function homeRegistry(dir, { run = defaultRun, repos = [] } = {}) {
   if (!existsSync(join(start, '.git'))) return null;
   const commonDir = run('git', ['rev-parse', '--git-common-dir'], start);
   if (!commonDir) return null;
-  const path = dirname(realpathSync(resolve(start, commonDir)));
+  const path = dirname(realPath(resolve(start, commonDir)));
   const { worktree, read } = repoReader(start, run);
   const block = managedBlock(read('AGENTS.md'));
   const remote = canonicalRemote(run('git', ['remote', 'get-url', 'origin'], path), insteadOfRules(path, run));
@@ -374,8 +398,16 @@ export function homeRegistry(dir, { run = defaultRun, repos = [] } = {}) {
   };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (process.argv[1] && existsSync(process.argv[1]) && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+  if (defaultRun('git', ['--version'], process.cwd()) === null) {
+    process.stderr.write('git is not on PATH. Install it, or open a new terminal, then run this again.\n');
+    process.exit(1);
+  }
   const start = process.argv[2] ?? process.cwd();
+  if (existsSync(join(resolve(start), '.git')) && defaultRun('git', ['rev-parse', '--git-dir'], resolve(start)) === null) {
+    process.stderr.write(`${resolve(start)}: ${unreadable(resolve(start))}.\n`);
+    process.exit(1);
+  }
   const folder = teamFolder(start);
   const repos = scanRepos(folder);
   // Started from the team folder itself, the home is the one repo carrying the marker, if exactly one does.

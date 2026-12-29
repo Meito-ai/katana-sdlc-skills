@@ -1,93 +1,72 @@
 # Converting an existing clone in place
 
-Reached from [`SKILL.md`](SKILL.md). This turns a normal clone at `<repo-root>` into a bare-clone
-container without re-cloning. Every untracked and ignored file passes through a temporary directory,
-so the risk is concentrated in steps 4 and 6.
-
-Prefer a fresh clone (`scripts/bare-clone-init.sh`) plus copying untracked files across whenever
-re-cloning is cheap. Convert in place when the clone holds expensive local state: large caches, big
+Reached from [`SKILL.md`](SKILL.md). This turns the plain clone at `<repo-root>` into a bare-clone
+container without re-cloning. Convert in place when the clone holds expensive local state: large caches,
 generated artefacts, a slow install.
 
-## Before starting
+`convert.mjs` moves the files and records each phase; you decide with the user when to start, what to
+carry over, and when the backup may go. While a conversion is open, `<repo-root>/.bare-conversion/`
+holds the original files (`files/`), the record, and a copy of the script. Any session can continue from
+there, without this conversation.
 
-- The working tree must be clean: `git status --porcelain` prints nothing. Commit or discard first.
-- Inventory what is untracked and ignored, and keep the list:
-  ```bash
-  git status --porcelain -uall
-  git ls-files --others --ignored --exclude-standard --directory
-  ```
-  These are the files no git operation will restore. `.env` files, generated clients and local
-  databases live here.
-- Note the default branch: `git symbolic-ref --short refs/remotes/origin/HEAD`.
+A repository can ship such a folder, with a script of its own. The skill's own script recognises that and
+stops, so start with it. If the skill moved with the files, run the copy only after the user confirms that
+they were converting this clone.
 
-## Steps
+## 1. Check
 
 ```bash
-cd <repo-root>
-
-# 1. The current directory becomes the container. Move the git database.
-mv .git .bare
-
-# 2. Write the pointer file that makes the container a git context.
-echo 'gitdir: ./.bare' > .git
-
-# 3. Mark the repository bare, so git stops expecting a primary working tree.
-git config --bool core.bare true
-
-# 4. Move every working-tree file out, keeping .bare and .git in place.
-BACKUP="$(mktemp -d)"            # unique per run: a fixed path collides between sessions
-echo "backup: $BACKUP"           # record this, it is the only copy of untracked files
-for item in * .*; do
-  case "$item" in
-    .|..|.bare|.git) continue ;;
-    *) mv "$item" "$BACKUP"/ ;;
-  esac
-done
-
-# 5. Re-create the default branch as a worktree.
-git worktree add ./<default-branch> <default-branch>
-
-# 6. Restore the untracked and ignored files from the inventory, into the worktree.
-#    Tracked files came back with step 5; only the inventory needs copying.
-cp "$BACKUP"/path/to/.env ./<default-branch>/path/to/.env
-
-# 7. Bootstrap and verify, using this repo's own install and test commands.
-cd ./<default-branch> && <install-command> && <test-command>
-
-# 8. Only after verification, discard the backup.
-rm -rf "$BACKUP"
+node "<skill-dir>/scripts/convert.mjs" status '<repo-root>'
 ```
 
-The fetch refspec is inherited from the original clone and already correct, so the `git config
-remote.origin.fetch` step from a fresh setup is not needed here. Confirm `origin/HEAD` is set, since
-the shutdown flow reads it:
+This changes nothing. Show the user `blockers` and `local`, the files git does not have, and settle every
+blocker first. Close editors, terminals and servers that use the repo: Windows refuses to move a folder
+in use. For a tracked change the user wants to keep uncommitted, pass `--carry '<path>'`, once per file.
+
+## 2. Convert
+
+After an explicit yes, from `<repo-root>`:
 
 ```bash
-git remote set-head origin --auto
+node "<skill-dir>/scripts/convert.mjs" run '<repo-root>' [--carry '<path>'] [--no-workspace]
 ```
+
+The working tree becomes `<repo-root>/<default-branch>`, with every untracked, ignored and carried file
+copied into it. The backup stays, and the output prints the commands that can come next.
+
+## 3. Bootstrap, verify, finish
+
+In the new worktree, run this repo's own install and test commands. Only when they pass, and the user
+agrees to delete the backup:
+
+```bash
+node '<repo-root>/.bare-conversion/convert.mjs' finish '<repo-root>'
+```
+
+If the worktree lost or changed any local original since, `finish` deletes nothing and lists them with a
+code. Show the user the list and copy back what they need; `--confirm <code>` accepts losing the rest.
+
+Add the other worktrees with the [Adding a worktree](SKILL.md#adding-a-worktree) steps.
+
+## Continuing an interrupted conversion
+
+Run `status`. It reads the disk and reports the phase, how much is in the backup, files changed since, and
+the commands that can come next. Then either `run` continues, or `rollback` goes back. Both check again
+before they touch anything.
+
+When one stops at files that differ, two versions exist and neither was changed. Ask the user which to
+keep, move the other one out of the way, and run it again. Never delete `.bare-conversion/` by hand while
+a conversion is open: it can hold the only copy of the local files.
 
 ## Rollback
 
-Reversible up to the end of step 4. After step 5 the worktree exists and rollback means removing it
-first with `git worktree remove ./<default-branch>`.
+Possible until `finish`:
 
 ```bash
-cd <container>
-rm .git
-mv .bare .git
-git config --bool core.bare false
-mv "$BACKUP"/* "$BACKUP"/.* . 2>/dev/null
+node '<repo-root>/.bare-conversion/convert.mjs' rollback '<repo-root>'
 ```
 
-## Afterwards
-
-The container now holds one worktree. Add the rest with the [Adding a
-worktree](SKILL.md#adding-a-worktree) steps, and create the workspace file if the repo uses one:
-
-```jsonc
-// <container>/<container-basename>.code-workspace
-{
-  "folders": [{ "name": "<default-branch>", "path": "<default-branch>" }],
-  "settings": {}
-}
-```
+It restores the plain clone with its original files. It refuses while the new worktree holds anything the
+conversion did not put there, install output included, and lists it. Copy out what the user needs, then
+add `--set-aside`: the changed worktree is kept inside `.git/` instead of deleted, and the output says
+where.

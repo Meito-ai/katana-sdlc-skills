@@ -54,7 +54,7 @@ carries `Likely stale.`, in either order.
 ## 1. Inventory the repos
 
 ```bash
-node <skill-dir>/scripts/inventory.mjs .
+node "<skill-dir>/scripts/inventory.mjs" .
 ```
 
 Run it from the folder holding the team's repos on a first run, and from the root of any clone or
@@ -72,7 +72,8 @@ run is a rerun: it changes what "new" means below.
 Settle, in rounds as [interview.md](interview.md) describes, in this order, leading with the recommendation:
 
 1. **Repos in or out.** List every entry the script found, with its remote, visibility, last commit
-   date and layout. Recommend all in.
+   date and layout. Recommend all in. An entry with an `error` is one git cannot read: settle that
+   before it can be in.
 2. **A remote for every unresolved alias.** A chosen entry with `unresolvedAlias: true` has an SSH
    host only this machine's `~/.ssh/config` resolves, and no `insteadOf` rule maps it back, so its
    `remote` would fail for a teammate. Ask for the remote to write; recommend the same `owner/name`

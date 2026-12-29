@@ -21,44 +21,41 @@ inside a **container** directory.
 **The container root is not a working tree.** It holds no project files. Build tools, tests, editors
 and agent sessions target a worktree directory, never the container.
 
+## Running the commands
+
+The commands here are plain `git` and `node`, the same in PowerShell 7, Bash and Zsh. The scripts need
+Node.js 20 or later and Git 2.31 or later, and never administrator rights. `<skill-dir>` is where this
+skill is deployed: `.claude/skills/bare-clone-workflow` for Claude Code, or
+`.agents/skills/bare-clone-workflow`, as an absolute path.
+
+**Put every path, branch name and URL in single quotes**, as shown: a shell runs a `$(…)` inside a name
+that somebody else chose. Inside them, write a `'` as `'\''` in Bash and Zsh. In PowerShell double it, and
+also `‘` and `’`. Commands the scripts print are quoted already.
+
+**When a command stops**, its message says what is done, what is left and what to do next. Relay it, and
+settle what it asks before running the command again. Every script checks what is already there, so
+running it again finishes the work and never repeats it. Never force past a refusal.
+
 ## Locating the container
 
-Every command below needs the container path. From inside any worktree:
+`<container>` below is the folder that holds `.bare`. From inside any worktree this prints
+`<container>/.bare`:
 
 ```bash
-CONTAINER="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
+git rev-parse --path-format=absolute --git-common-dir
 ```
 
-`git worktree list` confirms the layout: its first line ends in `(bare)`. A plain clone has no such
-line, and its common dir is `<repo>/.git` rather than `<container>/.bare` — a plain clone is not this
-layout, and the worktree steps below do not apply to it.
+A path ending in `/.git` means a plain clone: not this layout, and the worktree steps below do not
+apply to it. `git worktree list --porcelain` lists the worktrees, the bare entry first.
 
 ## Fresh clone
 
 ```bash
-<skill-dir>/scripts/bare-clone-init.sh [--no-workspace] <repo-url> <container-dir> [initial-branch]
+node "<skill-dir>/scripts/bare-clone-init.mjs" [--no-workspace] '<repo-url>' '<container-dir>' ['<initial-branch>']
 ```
 
-`<skill-dir>` is where this skill is deployed: `.claude/skills/bare-clone-workflow/` for Claude Code,
-or `.agents/skills/bare-clone-workflow/`. The deployed path is the skill name alone — any source
-nesting under `src/skills/` is stripped on install.
-
-The script clones into `<container>/.bare`, writes the `.git` pointer, widens the fetch refspec,
-fetches, records `refs/remotes/origin/HEAD`, creates the first worktree, and creates
-`<container-basename>.code-workspace` unless one already exists. With no `initial-branch` it uses the
-remote's default branch.
-
-Run the equivalent by hand when the script is not on disk:
-
-```bash
-mkdir -p <container> && cd <container>
-git clone --bare <repo-url> .bare
-echo 'gitdir: ./.bare' > .git
-git config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
-git fetch origin
-git remote set-head origin --auto
-git worktree add ./<branch> <branch>
-```
+The first worktree is on the requested branch, or else the remote's default. Pass `--no-workspace` when the
+user does not want the `.code-workspace` file.
 
 Then bootstrap the worktree: see [Per-worktree bootstrap](#per-worktree-bootstrap).
 
@@ -68,26 +65,25 @@ Pass the directory and the branch as separate arguments, so the branch name neve
 directory name.
 
 ```bash
-cd "$CONTAINER"
-
-git worktree add ./<dir> -b <branch> <start-point>   # new branch
-git worktree add ./<dir> <branch>                    # existing local branch
-git fetch origin && git worktree add ./<dir> origin/<branch>   # existing remote branch
+git -C '<container>' fetch origin
+git -C '<container>' worktree add '<dir>' -b '<branch>' '<start-point>'   # new branch
+git -C '<container>' worktree add '<dir>' '<branch>'                      # existing local or remote branch
 ```
 
-Then register it in the workspace file and bootstrap it. Both steps below are part of adding a
-worktree, not optional follow-ups.
+If the directory exists already, `git worktree list` says whether it is that worktree. Then register it in
+the workspace file and bootstrap it. Both steps below are part of adding a worktree, not optional
+follow-ups.
 
 ### Workspace registration
 
-Glob `"$CONTAINER"/*.code-workspace`:
+From `<container>`:
 
-- **One match** — add the folder entry, keeping the existing formatting:
-  ```jsonc
-  { "name": "<dir>", "path": "<dir>" }
-  ```
-- **No match** — this repo does not use the convention. Say so in one line and move on.
-- **Several matches** — ask which file to edit.
+```bash
+node "<skill-dir>/scripts/worktree.mjs" register '<dir>'
+```
+
+It adds `{ "name": "<dir>", "path": "<dir>" }` to the container's one `*.code-workspace` file, and does
+nothing when the entry is there or the repo has no such file.
 
 ### Per-worktree bootstrap
 
@@ -104,20 +100,15 @@ good before work starts.
 This is the mechanic, not a branch retirement: the branch survives in the git database and can be
 checked out again.
 
-```bash
-cd "$CONTAINER"
-git worktree remove ./<dir>            # refuses if the worktree is dirty
-git worktree remove --force ./<dir>    # discards uncommitted changes
-git worktree prune                     # clears metadata for directories deleted by hand
-```
-
-`git worktree remove` deletes the directory, **including every untracked and ignored file in it**.
-List them first and show the user:
+From `<container>`:
 
 ```bash
-git -C ./<dir> status --porcelain -uall
-git -C ./<dir> ls-files --others --ignored --exclude-standard --directory
+node "<skill-dir>/scripts/worktree.mjs" remove '<dir>'
 ```
+
+It removes the worktree and its workspace entry. If uncommitted, untracked or ignored files would be lost,
+it removes nothing and lists them with a code. Show the user the whole list, and only after they agree
+run it again with `--confirm <code>`; a list that changed in the meantime needs a new yes.
 
 **Retiring a branch for good is a different job.** Use the `branch-shutdown` skill from this package,
 which gates on whether the work survived somewhere else before anything is deleted. Without that
@@ -136,42 +127,20 @@ dependencies:
 
 ## Converting an existing clone
 
-Moving a normal clone to this layout in place is a once-per-repo operation that shuffles every
-untracked file through a temporary directory. The procedure, with its rollback, is in
-[`reference.md`](reference.md). Read it before starting; a fresh clone plus copying untracked files
-across is the safer route when the repo is easy to re-clone.
-
-## Quick reference
-
-| Task                       | Command                                              |
-| -------------------------- | ---------------------------------------------------- |
-| Find the container         | `dirname "$(git rev-parse --path-format=absolute --git-common-dir)"` |
-| Confirm the layout         | `git worktree list` (first line ends in `(bare)`)    |
-| List worktrees             | `git worktree list`                                  |
-| Add worktree, new branch   | `git worktree add ./<dir> -b <branch> <start>`       |
-| Add worktree, existing     | `git worktree add ./<dir> <branch>`                  |
-| Remove worktree            | `git worktree remove ./<dir>`                        |
-| Prune stale entries        | `git worktree prune`                                 |
-| Find the default branch    | `git symbolic-ref --short refs/remotes/origin/HEAD`  |
-| Verify the `.git` pointer  | `cat "$CONTAINER"/.git`                              |
+Converting a plain clone in place is opt-in and moves every file. [`reference.md`](reference.md) has the
+procedure, the rollback, and how to pick up a conversion another session left unfinished (a
+`.bare-conversion` folder in the container). Read it before starting; a fresh clone plus copying the
+untracked files across is simpler when the repo is easy to re-clone.
 
 ## Where this goes wrong
 
-1. **The `.git` pointer file is missing.** Without `echo 'gitdir: ./.bare' > .git`, the container root
-   is not a git context and worktree commands fail with "not a git repository".
+For a layout somebody built by hand. The scripts already do the first three.
 
-2. **`core.bare` is false after an in-place conversion.** Git then believes a primary working tree
-   exists and refuses to create a worktree for the branch that was checked out. Set it:
-   `git config --bool core.bare true`.
-
-3. **The fetch refspec is narrow.** `git clone --bare` sets a refspec that does not update
-   remote-tracking branches, so `git fetch` appears to do nothing. Widen it:
-   `git config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'`.
-
-4. **`refs/remotes/origin/HEAD` is unset.** `git clone --bare` may not set it, and it is how the
-   default branch is discovered later. Set it with `git remote set-head origin --auto`.
-
-5. **Commands run from the container root.** It has no project files. `cd` into a worktree first.
-
-6. **A new worktree is used before bootstrap.** Untracked files are per-worktree, so a fresh one has
-   no `.env` and no generated code, and fails in ways that look like code bugs.
+1. **The fetch refspec is missing.** `git clone --bare` sets none, so `git fetch` appears to do nothing:
+   `git config --add remote.origin.fetch "+refs/heads/*:refs/remotes/origin/*"`.
+2. **`refs/remotes/origin/HEAD` is unset**, so the default branch cannot be found:
+   `git remote set-head origin --auto`.
+3. **`core.bare` is false after a conversion by hand.** Git then refuses a worktree for the branch it
+   believes is checked out: `git config --bool core.bare true`.
+4. **"Filename too long" on Windows.** Use a shorter container path, or
+   `git config core.longpaths true`, then add the worktree again.

@@ -28,12 +28,13 @@ This skill is read-only: it never writes into a checkout, runs a repo's commands
 ### 1. Inventory
 
 ```bash
-node <skill-dir>/scripts/inventory.mjs <home>
+node "<skill-dir>/scripts/inventory.mjs" "<home>"
 ```
 
 `<home>` defaults to the current repository root (plain clone, bare-clone container, or any
 worktree). The script prints JSON: `teamFolder`, `home`, and scanned `repos`. If `home` is null,
-stop and report that no git repository or factory repo was found at `<home>`.
+stop and report that no git repository or factory repo was found at `<home>`. A repo or pointer with an
+`error` is one git cannot read: report it as unavailable for that reason, never as missing.
 
 `home.workspace` is `factory` when the home's `AGENTS.md` holds the `<!-- factory-repo:start -->`
 block, else `single`; the directory name never decides it. In a `factory` workspace, each entry of

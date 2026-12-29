@@ -14,99 +14,74 @@ until reflog expiry.
 User names one or more branches explicitly. **No discovery**: never scan for merged branches or infer the
 branch from cwd; ask if missing.
 
+The commands are plain `git`, `gh` and `node`, the same in PowerShell 7, Bash and Zsh. The scripts need
+Node.js 20 or later and Git 2.31 or later. `<skill-dir>` is where this skill is deployed, as an absolute path. **A command that
+fails or stops proves nothing**: relay its message, settle what it asks, and run it again. Steps already
+done stay done, so a new session can start over from Step 1.
+
 ## Step 1: Preconditions
 
-- **Layout**: if `git worktree list` line 1 ends with `(bare)`, it is a bare-clone container:
-  ```bash
-  CONTAINER="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
-  git worktree list
-  ```
-  A single-line list with `<repo>/.git` is a plain clone: run the same Gate, then teardown per
+- **Layout**: `git rev-parse --path-format=absolute --git-common-dir` prints `<container>/.bare` in a
+  bare-clone container. `<repo>/.git` is a plain clone: run the same Gate, then tear down per
   [plain-clones.md](plain-clones.md).
-- **Default branch** (first that answers, else ask):
-  ```bash
-  git symbolic-ref --short refs/remotes/origin/HEAD
-  gh repo view --json defaultBranchRef --jq .defaultBranchRef.name
-  ```
 - **Location**: teardown must run from the default-branch worktree (never switch branches or remove cwd).
-  If standing in any other worktree, run all of Step 2 (read-only), report verdicts, and hand off:
+  If standing in any other worktree, run all of Step 2, report verdicts, and hand off:
   > Verdict for `<branch>`: SQUASHED (PR #12, merged). End this session and from
   > `<container>/<default-branch>` run: shut down branch `<branch>`.
 
 ## Step 2: Gate
 
-Run for every named branch before deleting anything.
-
-### 2a. Fetch & tip agreement
+Judge every named branch before deleting anything:
 
 ```bash
-git fetch origin --prune
-git rev-parse <branch> origin/<branch>
-git log --oneline <branch>..origin/<branch>   # remote only
-git log --oneline origin/<branch>..<branch>   # local only
+node "<skill-dir>/scripts/gate.mjs" check '<branch>'... [--default '<branch>']
 ```
 
-- **Same commit**: continue.
-- **Local behind**: fast-forward (`git -C "$CONTAINER"/<dir> pull --ff-only`, or
-  `git fetch origin <branch>:<branch>` if no worktree), then continue.
-- **Local ahead or diverged**: verdict **DIVERGED**; show both logs and stop.
+Keep branch names and paths in single quotes, here and below: a shell runs a `$(…)` inside a name somebody
+else chose. Inside them, write a `'` as `'\''` in Bash and Zsh. In PowerShell double it, and also `‘` and `’`.
 
-### 2b. Absent remote
+The script fetches, then prints JSON with one verdict per branch: its `evidence`, the `tip` it judged, the
+`local` and `remote` commits, `worktree` and pull requests. When it stops with an error there is no
+verdict, and nothing may be deleted. Pass `--default` only when it says the default branch is unknown; take
+the name from `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name` or the user.
 
-When `origin/<branch>` is missing, check PR history:
+| Verdict | Meaning | Next |
+| --- | --- | --- |
+| **MERGED** | The tip is in the default branch's history, or a PR merged exactly this tip into it | tear down |
+| **SQUASHED** | Every file the branch changed is identical on the default branch | tear down |
+| **DIVERGED** | The local branch has commits its remote lacks | show both logs and stop |
+| **OPEN** | An open PR exists | stop and offer `gh pr close <number>`, then gate again |
+| **ORPHANS** | Nothing shows that the work survives | stop until resolved per [orphans.md](orphans.md) |
+| **GONE** | No local or remote branch has this name | check the spelling; if it was deleted earlier, only finish 3b |
 
-```bash
-gh pr list --head <branch> --state all --json number,state,mergedAt,mergeCommit,url
-```
-
-- **Merged PR**: remote was reaped; skip remote deletion in 3f.
-- **No PR**: branch was never pushed; Step 2c reachability is the sole safeguard.
-
-### 2c. Verdict (first match)
-
-1. **`gh` reports PR merged** -> **MERGED**.
-2. **Ancestor of default branch** (`git merge-base --is-ancestor <branch> origin/<default-branch>`) -> **MERGED**.
-3. **Content identical on default branch** (catches squash/rebase merges where `merge-base` and `git cherry`
-   miss) -> **SQUASHED**:
-   ```bash
-   git diff --name-only origin/<default-branch>...<branch> | while read -r f; do
-     git diff --quiet origin/<default-branch> <branch> -- "$f" || echo "STILL DIFFERS: $f"
-   done
-   ```
-   Empty output = **SQUASHED**; any `STILL DIFFERS` line -> case 5.
-4. **Open PR exists** -> **OPEN**; stop and offer `gh pr close <number>` (re-run hits case 5).
-5. **Otherwise** -> **ORPHANS**; stop until resolved per [orphans.md](orphans.md).
-
-Without `gh`: skip 2b and case 1; rely on `merge-base` + per-file diff, treat an absent remote as
-never-pushed, and note in the report that PR state could not be checked.
-
-### 2d. Report
-
-One line per branch (name, verdict, PR/merge commit). **MERGED** / **SQUASHED** proceed; **DIVERGED**,
-**OPEN**, and **ORPHANS** stop.
+When `prState` says `unavailable`, note in the report that PR state could not be checked. Report one line
+per branch: name, verdict, evidence.
 
 ## Step 3: Teardown
 
-Per passing branch, in order (plain clones skip 3a–3d per [plain-clones.md](plain-clones.md)):
+Per passing branch, in order (plain clones skip 3a and 3b per [plain-clones.md](plain-clones.md)):
 
-- **3a. Preview losses & confirm**: list untracked and ignored files (`git worktree remove` destroys them),
-  remind user to copy anything needed, and confirm:
+- **3a. Preview losses & confirm**: from the default-branch worktree, with the `worktree` path from the gate:
   ```bash
-  git -C "$CONTAINER"/<dir> status --porcelain -uall
-  git -C "$CONTAINER"/<dir> ls-files --others --ignored --exclude-standard --directory
+  node "<skill-dir>/scripts/worktree.mjs" remove '<worktree>'
   ```
-- **3b. Remove worktree**: `git -C "$CONTAINER" worktree remove ./<dir>` (confirm before `--force`).
-- **3c. Workspace entry**: glob `"$CONTAINER"/*.code-workspace` — 1 match: remove
-  `{ "name": "<dir>", "path": "<dir>" }` keeping valid JSON; 0 matches: note and continue; multiple: ask.
-- **3d. Lingering directory** (if it survived): `rm -rf "$CONTAINER"/<dir> && git -C "$CONTAINER" worktree prune`.
-- **3e. Local branch**: `git -C "$CONTAINER" branch -d <branch>`. If `-d` refuses, re-check 2c rather than
-  reaching for `-D`. Only resolution 3 of [orphans.md](orphans.md) authorizes `-D` (record
-  `git rev-parse <branch>` first).
-- **3f. Remote & tracking ref**: `git push origin --delete <branch>` (skip if already reaped; ignore
-  `remote ref does not exist`) then `git branch -dr origin/<branch>`.
-- **3g. Update default branch** (once at end): `git pull --ff-only`.
+  When files would be lost it removes nothing and lists them with a code. Show the user the list, remind
+  them to copy anything needed, and ask.
+- **3b. Remove worktree**: once they agree, run it again with `--confirm <code>`. It also removes the
+  workspace entry; with several workspace files, ask which and pass `--workspace <file>`.
+- **3c. Local branch**: `git branch -d '<branch>'`. A squash merge whose remote is gone makes `-d` refuse.
+  Then run the gate again, and use `-D` only when it still passes for the same `tip` and the user
+  confirms, or under resolution 3 of [orphans.md](orphans.md). Record the tip first.
+- **3d. Remote branch** (skip when the gate shows `remote: null`):
+  ```bash
+  git push '--force-with-lease=refs/heads/<branch>:<remote>' origin ':refs/heads/<branch>'
+  ```
+  `<remote>` is the commit the gate judged, so the push is refused if somebody added work since: gate
+  again. `remote ref does not exist` means it is already gone.
+- **3e. Update default branch** (once at end): `git fetch origin --prune`, then
+  `git merge --ff-only 'origin/<default-branch>'`.
 
 ## Step 4: Verify
 
-Run `git worktree list` and `git branch -a`, verify workspace file, report deleted items, and restate any
-stopped verdicts (`DIVERGED`/`OPEN`/`ORPHANS`). Pairs with `bare-clone-workflow` (either works standalone).
+Run `git worktree list` and `git branch -a`, verify the workspace file, report deleted items, and restate
+any stopped verdicts. Pairs with `bare-clone-workflow` (either works standalone).

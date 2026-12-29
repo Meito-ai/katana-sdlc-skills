@@ -1,23 +1,24 @@
 # Plain clones
 
-Applies when Step 1 finds a plain clone (single-line `git worktree list`, `<repo>/.git` common dir). Gate
-is unchanged; this replaces Steps 3a–3d and the default-branch-worktree precondition.
+Applies when Step 1 finds a plain clone (`<repo>/.git` common dir). The Gate is unchanged; this replaces
+the default-branch-worktree precondition and Steps 3a and 3b. If the gate reports a `worktree` other than
+this clone, the branch is checked out in a linked worktree: run 3a and 3b for it as they are, and skip the
+switch below.
 
-Require a clean tree, then switch to `<default-branch>` (safe here — no sibling worktrees):
-
-```bash
-git status --porcelain   # must be empty
-git switch <default-branch>
-```
-
-Run Step 3e, remove the branch's katana run state below, then run 3f, 3g, and Step 4.
-
-**Run state** (plain clones share `.git`; bare clones drop it with `worktree remove`):
+Require a clean tree, then switch to `<default-branch>`:
 
 ```bash
-GIT_DIR_ABS="$(git rev-parse --path-format=absolute --git-dir)"
-RUN="$GIT_DIR_ABS/katana/<branch>"
-rm -rf "$RUN"
-D="$(dirname "$RUN")"
-while [ "$D" != "$GIT_DIR_ABS" ] && rmdir "$D" 2>/dev/null; do D="$(dirname "$D")"; done
+git status --porcelain --untracked-files=all
+git switch '<default-branch>'
 ```
+
+The first command must print nothing. Otherwise show the user what it lists and stop. Ignored files stay
+in place.
+
+Run Step 3c, then clear the branch's katana run state, which bare clones drop with the worktree:
+
+```bash
+node "<skill-dir>/scripts/gate.mjs" clear-state '<branch>'
+```
+
+Then run 3d, 3e and Step 4.
