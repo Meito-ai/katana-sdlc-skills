@@ -101,11 +101,18 @@ function requiredDependencies({ markdown, apm }, skills) {
     if (skills.some((skill) => skill.name === name)) details.add(token);
   }
 
-  // Skill manifests pin an upstream repo and select skills by folder path.
+  // Skill manifests pin an upstream repo and select skills via `skills:` lists or `path:` folders.
   const dependencies = dependenciesOf(apm);
-  for (const [, value] of dependencies.matchAll(/^\s*(?:- git:|ref:)\s*["']?([^\s"']+)/gm)) details.add("`" + value + "`");
-  for (const [, path] of dependencies.matchAll(/^\s*-\s+["']?([^\s"':]+)["']?\s*$/gm)) {
-    details.add("`" + path.split("/").at(-1) + "`");
+  for (const [, value] of dependencies.matchAll(/^\s*(?:-\s*)?(?:git|ref):\s*["']?([^\s"']+)/gm)) {
+    details.add("`" + value + "`");
+  }
+  for (const [, path] of dependencies.matchAll(/^\s*path:\s*["']?([^\s"']+)/gm)) {
+    details.add("`" + path.replace(/\/+$/, "").split("/").at(-1) + "`");
+  }
+  for (const [, block] of dependencies.matchAll(/^[ \t]+skills:[ \t]*\r?\n((?:[ \t]+-[ \t]*[^\s:#]+[ \t]*(?:\r?\n|$))+)/gm)) {
+    for (const [, rel] of block.matchAll(/^[ \t]*-[ \t]*["']?([^\s"':#]+)["']?[ \t]*$/gm)) {
+      details.add("`" + rel.split("/").at(-1) + "`");
+    }
   }
   return details;
 }

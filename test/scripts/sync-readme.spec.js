@@ -151,3 +151,39 @@ test('requires a license per adapted project even when several share a license',
   write('README.md', readme.replace('review`.', 'review` (MIT).'));
   assert.equal(run('--stamp').status, 0);
 });
+
+test('folder dependencies require path leaf names and ignore per-dependency targets lists', (t) => {
+  const { write, read, run } = fixture(t);
+  write(
+    WSJF + '/apm.yml',
+    [
+      'name: wsjf',
+      'version: 0.24.0',
+      'dependencies:',
+      '  apm:',
+      '    - git: pbakaus/impeccable',
+      '      path: .agents/skills/impeccable',
+      '      ref: skill-v4.13.22',
+      '      targets:',
+      '        - agent-skills',
+      '        - codex',
+      '    - git: anthropics/knowledge-work-plugins',
+      '      path: design/skills/design-critique',
+      '      ref: cda82fc853026cda5cfac488ea6d931cf5c89859',
+    ].join('\n') + '\n',
+  );
+  const missing = run('--stamp');
+  assert.equal(missing.status, 1);
+  for (const token of ['pbakaus/impeccable', 'skill-v4.13.22', 'impeccable', 'anthropics/knowledge-work-plugins', 'design-critique']) {
+    assert.ok(missing.stderr.includes(token), missing.stderr);
+  }
+  assert.doesNotMatch(missing.stderr, /agent-skills|codex/);
+  write(
+    'README.md',
+    read('README.md').replace(
+      'Ranks work.',
+      'Uses `impeccable` (`pbakaus/impeccable` `skill-v4.13.22`) and `design-critique` (`anthropics/knowledge-work-plugins` `cda82fc853026cda5cfac488ea6d931cf5c89859`).',
+    ),
+  );
+  assert.equal(run('--stamp').status, 0);
+});

@@ -45,7 +45,7 @@ describe('AGENTS.md keeps the core and points at focused references', () => {
     for (const heading of [
       '## Requires apm 0.39.x',
       '## Upstream dependencies — load-bearing',
-      '## Why six skills carry a copy of `interview.md`',
+      '## Why seven skills carry a copy of `interview.md`',
       '## How consumers install this repo',
       '## Note on duplicate skills',
       '## Layout',

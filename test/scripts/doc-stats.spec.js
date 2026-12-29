@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { SCENARIOS } from '../../eval/scenarios.js';
+
 const script = fileURLToPath(new URL('../../scripts/doc-stats.js', import.meta.url));
 
 function fixture(t) {
@@ -51,7 +53,7 @@ test('adding or removing an offline test needs no README edit, reports suite dur
   const fresh = read();
   assert.match(fresh, /^# Guide\n<!-- stats:start -->/);
   assert.match(fresh, /\*\*3\*\* published skills/);
-  assert.match(fresh, /\*\*8\*\* optional end-to-end evaluation scenarios/);
+  assert.match(fresh, new RegExp(`\\*\\*${SCENARIOS.length}\\*\\* optional end-to-end evaluation scenarios`));
   assert.doesNotMatch(fresh, /\d+\.\d+s|offline tests passed/, 'README inventory omits offline test counts and timings');
 
   // Adding a passing test reports the new total and duration in output without requiring a README edit.

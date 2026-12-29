@@ -1556,51 +1556,162 @@ function discoverSkillDirs(root) {
   return map;
 }
 
-function declaredUpstreamSkillNames(skillsRoot) {
-  const names = new Set();
-  for (const dir of discoverSkillDirs(skillsRoot).values()) {
+function declaredUpstreamSpecs(skillsRoot, excludeSet = new Set()) {
+  const specs = [];
+  for (const [skillName, dir] of discoverSkillDirs(skillsRoot)) {
+    if (excludeSet.has(skillName)) continue;
     const manifest = join(dir, 'apm.yml');
     if (!existsSync(manifest)) continue;
-    const text = readFileSync(manifest, 'utf8')
+    const lines = readFileSync(manifest, 'utf8')
       .split(/\r?\n/)
-      .map((line) => line.replace(/#.*$/, ''))
-      .join('\n');
-    for (const [, block] of text.matchAll(/^[ \t]+skills:\s*\n((?:[ \t]+-\s*\S+[ \t]*\n?)+)/gm)) {
-      for (const [, rel] of block.matchAll(/-\s*["']?([^\s"']+)["']?/g)) {
-        names.add(rel.split('/').at(-1));
+      .map((line) => line.replace(/#.*$/, ''));
+    let inDeps = false;
+    let inApm = false;
+    let current = null;
+    let listKey = null;
+    const flush = () => {
+      if (!current) return;
+      if (current.path) {
+        const cleanPath = current.path.replace(/^\/+|\/+$/g, '');
+        specs.push({
+          repo: current.git,
+          name: cleanPath.split('/').at(-1),
+          path: cleanPath,
+          targets: current.targets,
+        });
+      }
+      for (const rel of current.skills) {
+        specs.push({
+          repo: current.git,
+          name: rel.split('/').at(-1),
+          path: null,
+          targets: current.targets,
+        });
+      }
+      current = null;
+      listKey = null;
+    };
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      if (/^\S/.test(line)) {
+        flush();
+        inDeps = /^dependencies:\s*$/.test(line.trim());
+        inApm = false;
+        continue;
+      }
+      if (!inDeps) continue;
+      if (/^[ \t]{1,4}apm:\s*$/.test(line)) {
+        flush();
+        inApm = true;
+        continue;
+      }
+      if (!inApm) continue;
+      const gitMatch = line.match(/^[ \t]+-\s*git:\s*["']?([^\s"']+)["']?\s*$/);
+      if (gitMatch) {
+        flush();
+        current = {
+          git: gitMatch[1].replace(/^https?:\/\/[^/]+\//i, '').replace(/\.git$/i, ''),
+          path: null,
+          skills: [],
+          targets: null,
+        };
+        listKey = null;
+        continue;
+      }
+      if (!current) continue;
+      const pathMatch = line.match(/^[ \t]+path:\s*["']?([^\s"']+)["']?\s*$/);
+      if (pathMatch) {
+        current.path = pathMatch[1];
+        listKey = null;
+        continue;
+      }
+      if (/^[ \t]+skills:\s*$/.test(line)) { listKey = 'skills'; continue; }
+      if (/^[ \t]+targets:\s*$/.test(line)) { listKey = 'targets'; current.targets ??= []; continue; }
+      if (/^[ \t]+[a-zA-Z0-9_-]+:/.test(line)) { listKey = null; continue; }
+      const itemMatch = line.match(/^[ \t]+-\s*["']?([^\s"']+)["']?\s*$/);
+      if (itemMatch && listKey === 'skills') current.skills.push(itemMatch[1]);
+      else if (itemMatch && listKey === 'targets') current.targets.push(itemMatch[1].toLowerCase());
+    }
+    flush();
+  }
+  return specs;
+}
+
+function specAppliesToTarget(spec, targetKey) {
+  if (!spec.targets || spec.targets.length === 0) return true;
+  if (targetKey === 'claude') return spec.targets.includes('claude');
+  return spec.targets.some((t) => t !== 'claude');
+}
+
+function resolveUpstreamForTarget(spec, targetKey, { repoRoot, upstreamDirs, discoveredCache }) {
+  const isSkillDir = (dir) => Boolean(dir && existsSync(join(dir, 'SKILL.md')));
+  const targetDeployed = join(repoRoot, targetKey === 'claude' ? '.claude/skills' : '.agents/skills');
+  const otherDeployed = join(repoRoot, targetKey === 'claude' ? '.agents/skills' : '.claude/skills');
+  const apmModules = join(repoRoot, 'apm_modules');
+
+  if (spec.path) {
+    for (const base of [...upstreamDirs, apmModules]) {
+      if (!base || !existsSync(base)) continue;
+      for (const candidate of [join(base, spec.repo, spec.path), join(base, spec.path)]) {
+        if (isSkillDir(candidate)) return candidate;
       }
     }
+    if (isSkillDir(join(targetDeployed, spec.name))) return join(targetDeployed, spec.name);
+    if (!spec.targets) {
+      if (isSkillDir(join(otherDeployed, spec.name))) return join(otherDeployed, spec.name);
+      for (const base of upstreamDirs) {
+        if (base && isSkillDir(join(base, spec.name))) return join(base, spec.name);
+      }
+    }
+    return null;
   }
-  return names;
+
+  for (const dir of [...upstreamDirs, targetDeployed, otherDeployed, apmModules]) {
+    if (!dir || !existsSync(dir)) continue;
+    if (!discoveredCache.has(dir)) discoveredCache.set(dir, discoverSkillDirs(dir));
+    const found = discoveredCache.get(dir).get(spec.name);
+    if (found) return found;
+  }
+  return null;
 }
 
 /**
- * Installs Katana skills (from `skillsRoot`) and only the upstream skills declared in
- * `skillsRoot`'s skill manifests into `<targetRepo>/.claude/skills/` and `<targetRepo>/.agents/skills/`.
+ * Installs Katana skills (from `skillsRoot`, minus any `excludeSkills`) and only the upstream
+ * skills declared in their manifests into `<targetRepo>/.claude/skills/` and
+ * `<targetRepo>/.agents/skills/`, honoring per-dependency `path:` and `targets:` variants.
  */
-export function installSkills(targetRepo, { repoRoot, skillsRoot = join(repoRoot, 'src/skills'), upstreamDirs = [] } = {}) {
-  const sources = discoverSkillDirs(skillsRoot);
-  const wantedUpstreams = declaredUpstreamSkillNames(skillsRoot);
-  const upstreamPool = [
-    ...upstreamDirs,
-    join(repoRoot, '.agents/skills'),
-    join(repoRoot, '.claude/skills'),
-    join(repoRoot, 'apm_modules'),
-  ];
-  for (const dir of upstreamPool) {
-    if (!dir || !existsSync(dir)) continue;
-    for (const [name, full] of discoverSkillDirs(dir)) {
-      if (wantedUpstreams.has(name) && !sources.has(name)) sources.set(name, full);
-    }
-  }
+export function installSkills(
+  targetRepo,
+  { repoRoot, skillsRoot = join(repoRoot, 'src/skills'), upstreamDirs = [], excludeSkills = [] } = {},
+) {
+  const excludeSet = new Set(excludeSkills);
+  const katanaSources = new Map(
+    [...discoverSkillDirs(skillsRoot)].filter(([name]) => !excludeSet.has(name)),
+  );
+  const upstreamSpecs = declaredUpstreamSpecs(skillsRoot, excludeSet);
+  const discoveredCache = new Map();
+  const installed = new Set(katanaSources.keys());
 
-  for (const target of [join(targetRepo, '.claude/skills'), join(targetRepo, '.agents/skills')]) {
-    mkdirSync(target, { recursive: true });
-    for (const [name, src] of sources) {
-      cpSync(src, join(target, name), { recursive: true, dereference: true });
+  for (const [targetKey, relDir] of [
+    ['claude', '.claude/skills'],
+    ['agent-skills', '.agents/skills'],
+  ]) {
+    const dest = join(targetRepo, relDir);
+    mkdirSync(dest, { recursive: true });
+    const perTarget = new Map(katanaSources);
+    for (const spec of upstreamSpecs) {
+      if (perTarget.has(spec.name) || !specAppliesToTarget(spec, targetKey)) continue;
+      const src = resolveUpstreamForTarget(spec, targetKey, { repoRoot, upstreamDirs, discoveredCache });
+      if (src) {
+        perTarget.set(spec.name, src);
+        installed.add(spec.name);
+      }
+    }
+    for (const [name, src] of perTarget) {
+      cpSync(src, join(dest, name), { recursive: true, dereference: true });
     }
   }
-  return [...sources.keys()].sort();
+  return [...installed].sort();
 }
 
 /** Creates an isolated sandbox with simulated git safety wrapper, gh/glab hosts, and local tracker. */
@@ -1696,7 +1807,7 @@ export function createSandbox({ repoRoot, skillsRoot, keepTemp = false } = {}) {
     writeFileSync(simPrsFile, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
   };
 
-  const deploySkills = (targetRepo) => installSkills(targetRepo, { repoRoot, skillsRoot });
+  const deploySkills = (targetRepo, opts = {}) => installSkills(targetRepo, { repoRoot, skillsRoot, ...opts });
 
   const cleanup = () => {
     stopProcessesUnder(runDir);

@@ -49,19 +49,43 @@ export function stripFrontmatter(markdown) {
  * `apm.yml`, stripping `#` comments first so comments inside a `skills:` block never truncate matches.
  */
 export function parseUpstreamSkillSelections(apmYml) {
-  const withoutComments = apmYml
+  const lines = apmYml
     .split(/\r?\n/)
     .map((line) => line.replace(/#.*$/, ''))
-    .filter((line) => line.trim() !== '')
-    .join('\n');
+    .filter((line) => line.trim() !== '');
 
   const selections = new Map();
-  for (const [, repo, skillsBlock] of withoutComments.matchAll(
-    /^\s*-\s*git:\s*["']?([^\s"']+)["']?\s*\n(?:[ \t]+(?!skills:).+\n)*?[ \t]+skills:\s*\n((?:[ \t]+-\s*\S+[ \t]*\n?)+)/gm,
-  )) {
-    if (!selections.has(repo)) selections.set(repo, new Set());
-    for (const [, path] of skillsBlock.matchAll(/-\s*["']?([^\s"']+)["']?/g)) {
-      selections.get(repo).add(path);
+  let repo = null;
+  let inSkills = false;
+  for (const line of lines) {
+    if (/^\S/.test(line)) {
+      repo = null;
+      inSkills = false;
+      continue;
+    }
+    const gitMatch = line.match(/^[ \t]+-[ \t]*git:[ \t]*["']?([^\s"']+)["']?[ \t]*$/);
+    if (gitMatch) {
+      repo = gitMatch[1];
+      inSkills = false;
+      continue;
+    }
+    if (!repo) continue;
+    if (/^[ \t]+skills:[ \t]*$/.test(line)) {
+      inSkills = true;
+      continue;
+    }
+    if (/^[ \t]+[a-zA-Z0-9_-]+:/.test(line)) {
+      inSkills = false;
+      continue;
+    }
+    if (inSkills) {
+      const itemMatch = line.match(/^[ \t]+-[ \t]*["']?([^\s"']+)["']?[ \t]*$/);
+      if (itemMatch) {
+        if (!selections.has(repo)) selections.set(repo, new Set());
+        selections.get(repo).add(itemMatch[1]);
+      } else {
+        inSkills = false;
+      }
     }
   }
   return selections;

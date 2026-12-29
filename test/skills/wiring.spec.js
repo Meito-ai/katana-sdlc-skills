@@ -743,6 +743,24 @@ describe('setup-katana-skills table, moved paths and transitive picks', () => {
     }
   });
 
+  test('planning flows treat ux-design as optional and setup does not force-pick ux-design with them', () => {
+    const known = new Set(SKILLS_BY_NAME.keys());
+    const graphs = [
+      parsePickGraph(skillsMd, known),
+      parsePickGraph(skillsMd, known, { factory: true }),
+      parsePickGraph(skillsMd, known, { github: true }),
+    ];
+    for (const name of ['build-up-spec', 'intake']) {
+      const skillMd = readFileSync(join(SKILLS_BY_NAME.get(name).dir, 'SKILL.md'), 'utf8');
+      assert.ok(!parseRequiredSkills(skillMd, known, name).includes('ux-design'), `${name} should not require ux-design`);
+      for (const graph of graphs) {
+        assert.ok(!transitivePicks(graph, name).has('ux-design'), `picking ${name} should not force-pick ux-design`);
+      }
+    }
+    assert.ok(transitivePicks(parsePickGraph(skillsMd, known), 'ux-design').has('issue-tracker'));
+    assert.ok(transitivePicks(parsePickGraph(skillsMd, known, { factory: true }), 'ux-design').has('resolve-workspace'));
+  });
+
   test('a single-repo setup leaves out the resolver, and a factory repo offers it', () => {
     const row = skillsMd.split('\n').find((line) => line.startsWith('| `resolve-workspace` |')) ?? '';
     assert.match(row.split('|').at(-2) ?? '', /<!-- factory-repo:start -->/);
