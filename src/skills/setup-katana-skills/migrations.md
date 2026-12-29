@@ -5,40 +5,9 @@ still pinned, an obsolete Katana hook/setting exists, or a local skill collides 
 
 ## Moved paths
 
-Skills reorganized by purpose under `src/skills/sdlc/{planning,design,delivery,workspace,tracker}`:
-
-| Old `<path>` | New `<path>` |
-|---|---|
-| `sdlc/flows/intake` | `sdlc/planning/intake` |
-| `sdlc/flows/bug-intake` | `sdlc/planning/bug-intake` |
-| `sdlc/flows/build-up-spec` | `sdlc/planning/build-up-spec` |
-| `sdlc/atomic/draft-spec` | `sdlc/planning/draft-spec` |
-| `sdlc/atomic/outcome-framing` | `sdlc/planning/outcome-framing` |
-| `sdlc/atomic/wsjf` | `sdlc/planning/wsjf` |
-| `sdlc/flows/slice-spec` | `sdlc/planning/slice-spec` |
-| `sdlc/atomic/survey-area` | `sdlc/planning/survey-area` |
-| `sdlc/atomic/check-ready` | `sdlc/planning/check-ready` |
-| `sdlc/flows/tech-design` | `sdlc/design/tech-design` |
-| `sdlc/flows/implement-issue` | `sdlc/delivery/implement-issue` |
-| `sdlc/atomic/open-pr` | `sdlc/delivery/open-pr` |
-| `sdlc/atomic/visual-pr` | `sdlc/delivery/visual-pr` |
-| `sdlc/atomic/resolve-workspace` | `sdlc/workspace/resolve-workspace` |
-| `sdlc/utilities/bare-clone-workflow` | `sdlc/workspace/bare-clone-workflow` |
-| `sdlc/utilities/branch-shutdown` | `sdlc/workspace/branch-shutdown` |
-| `sdlc/adapters/issue-tracker` | `sdlc/tracker/issue-tracker` |
-| `sdlc/branch-management/bare-clone-workflow` | `sdlc/workspace/bare-clone-workflow` |
-| `sdlc/branch-management/branch-shutdown` | `sdlc/workspace/branch-shutdown` |
-| `sdlc/code-review/visual-pr` | `sdlc/delivery/visual-pr` |
-| `sdlc/feature-management/outcome-framing` | `sdlc/planning/outcome-framing` |
-| `sdlc/feature-management/issue-tracker` | `sdlc/tracker/issue-tracker` |
-| `sdlc/feature-management/wsjf` | `sdlc/planning/wsjf` |
-| `sdlc/feature-management/build-up-spec` | `sdlc/planning/build-up-spec` |
-| `sdlc/feature-management/slice-spec` | `sdlc/planning/slice-spec` |
-| `sdlc/feature-management/bug-intake` | `sdlc/planning/bug-intake` |
-| `sdlc/implementation/implement-issue` | `sdlc/delivery/implement-issue` |
-| `sdlc/flows/bare-clone-workflow` | `sdlc/workspace/bare-clone-workflow` |
-| `sdlc/flows/branch-shutdown` | `sdlc/workspace/branch-shutdown` |
-| `sdlc/flows/issue-tracker` | `sdlc/tracker/issue-tracker` |
+A pin moved when its path starts with `sdlc/flows/`, `sdlc/atomic/`, `sdlc/adapters/`, `sdlc/utilities/`,
+`sdlc/branch-management/`, `sdlc/code-review/`, `sdlc/feature-management/` or `sdlc/implementation/` and its
+last folder names a skill in [skills.md](skills.md), which gives the new `<path>`.
 
 - **Step 2**: list every moved pin (`<old path>` -> `<new path>`).
 - **Step 5**: rewrite each old path to its new path in its existing form and move its ref to
@@ -61,8 +30,8 @@ No skill is published at these paths in the new release:
 | `sdlc/atomic/check-change` | retired; replaced by `sdlc/delivery/implement-issue` |
 | `sdlc/atomic/review-change` | retired; replaced by upstream `code-review` and `sdlc/delivery/security-review` |
 | `sdlc/atomic/address-findings` | retired; replaced by `sdlc/delivery/implement-issue` |
-| `sdlc/atomic/verify-change` | retired; replaced by `sdlc/delivery/implement-issue` (use project tests and runbooks) |
-| `sdlc/atomic/verify-behavior` | retired; replaced by `sdlc/delivery/implement-issue` (use project tests and runbooks) |
+| `sdlc/atomic/verify-change` | retired; replaced by `sdlc/delivery/implement-issue` |
+| `sdlc/atomic/verify-behavior` | retired; replaced by `sdlc/delivery/implement-issue` |
 | `sdlc/flows/create-verification-map` | retired; use project tests and runbooks (`sdlc/delivery/implement-issue`) |
 | `sdlc/atomic/maintain-verification-map` | retired; use project tests and runbooks (`sdlc/delivery/implement-issue`) |
 | `sdlc/atomic/draft-prd` | merged into `sdlc/planning/draft-spec` |
@@ -73,8 +42,7 @@ No skill is published at these paths in the new release:
 | `sdlc/atomic/record-adrs` | superseded by `sdlc/delivery/implement-issue` |
 | `sdlc/atomic/update-docs` | superseded by `sdlc/delivery/implement-issue` |
 
-- **Step 2**: list every consolidated or retired pin with its replacement (pre-selecting surviving
-  replacements that are still active).
+- **Step 2**: list every such pin with its replacement, pre-selected where a surviving skill replaces it.
 - **Step 5**: remove each old pin via `apm uninstall` (clearing its deployed files too) and add the
   chosen surviving replacement at setup's ref (plus its upstream dependencies per
   [upstream-pins.md](upstream-pins.md)) if not already present.

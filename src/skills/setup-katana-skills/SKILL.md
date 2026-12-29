@@ -39,11 +39,16 @@ Explore, present, confirm, then write. Leave changes uncommitted.
 
 ## 1. Explore
 
-Read the repo's actual state:
+Check the first three points before anything else. Where one fails, stop: name what is missing or too old,
+how to get it, and this command as the step to rerun.
 
+- **Interrupted conversion**: a `.bare-conversion` folder in the repository root or the container means an
+  earlier run stopped midway. Settle it by [bare-clone.md](bare-clone.md#step-4-convert) first.
+- **Environment**: the operating system and the shell your command tool uses: a POSIX shell, or on Windows
+  PowerShell 7 (`$PSVersionTable.PSVersion`; 5.1 is not supported) or Git Bash.
+- **Programs**: `git --version` (>= 2.31), `node --version` (>= 20) and `apm --version` (>= 0.32.0,
+  `apm self-update`), and `apm.yml` in the root: setup supports apm-managed repos only.
 - **Remote and default branch**: `git remote -v`, `git symbolic-ref --short refs/remotes/origin/HEAD`.
-- **apm**: `apm.yml` must exist (otherwise stop: setup supports apm-managed repos only) and
-  `apm --version` must be >= 0.32.0 (else ask to run `apm self-update`).
 - **Setup's own pin**: its `apm.yml` entry and ref ([skills.md](skills.md)). Every written katana
   entry uses that ref (ask if missing).
 - **Installed, moved, consolidated, and retired katana skills**: `apm.yml` entries and deployed
@@ -55,7 +60,7 @@ Read the repo's actual state:
   any existing `<!-- katana-skills:start -->` block (checking `### Language`, English when absent, by
   [language.md](language.md#validation-and-fallback), and `### Slicing` by
   [slicing.md](slicing.md#values)), and `.claude/settings.json` (noting any obsolete Katana hooks
-  while preserving user hooks).
+  while preserving user hooks). Two blocks, or a marker without its pair: ask which text is setup's.
 - **Knowledge base**: existing `Knowledge base:` line, else where `AGENTS.md`/`CLAUDE.md` points,
   else `docs/`.
 - **Checks** (for `implement-issue`): find required lint, typecheck, build, full-suite, and
@@ -90,8 +95,12 @@ Show for approval before writing:
   and any local-skill removals;
 - the `## Katana skills` block from [agents-block.md](agents-block.md) (chosen subsections and
   `### Language` when configured);
-- any obsolete Katana hooks/settings to remove (confirming all user customizations and consumer-authored
-  files stay untouched) plus branch-file drafts.
+- any obsolete Katana hooks/settings to remove, plus branch-file drafts.
+
+Teammates on Windows, macOS and Linux share what you write. Write each command so that Bash, Zsh and
+PowerShell 7 all run it: programs with single-quoted arguments, joined by `&&`; no heredoc, `$(...)`,
+`NAME=value` prefix or `cp`. Keep a project command that cannot be written so, and say in the draft where it
+does not run.
 
 ## 4. Convert
 
@@ -116,15 +125,15 @@ any stale duplicate block there). Leave every line outside the markers untouched
 
 Apply the approved branch-file drafts (local tracker file, custom adapter, PR workflow line,
 optional `visual-pr` hook) and remove any approved obsolete Katana hooks in `.claude/settings.json`.
-Never delete consumer-authored docs, verification maps, ADRs, tests, or runbooks.
+
+Change every entry, line and block in place: a rerun with the same choices changes no file.
 
 ## 7. Report
 
 - Skills installed, migrated, removed, and wired; configured language (or default English); changed
-  files (`git status --short`); `apm install --frozen` result.
-- Remind the user nothing is committed yet.
-- List installed entry points: `/intake`, `/build-up-spec`, `/bug-intake`, `/slice-spec`, `/wsjf`,
+  files (`git status --short`), none committed yet; `apm install --frozen` result.
+- Installed entry points: `/intake`, `/build-up-spec`, `/bug-intake`, `/slice-spec`, `/wsjf`,
   `/tech-design`, `/implement-issue`, `/open-pr`, `/check-merge`, `/security-review`, `/clone-code-repos`,
   `/paas-pulumi-infra-setup` (only those installed) plus branch-file notes.
-- Note that rerunning `/setup-katana-skills` updates pins and rewrites the block, while
-  `/setup-katana-skills tracker`, `slicing` or `language` updates those settings alone.
+- Rerunning `/setup-katana-skills` updates pins and the block; `/setup-katana-skills tracker`, `slicing` or
+  `language` updates those settings alone.

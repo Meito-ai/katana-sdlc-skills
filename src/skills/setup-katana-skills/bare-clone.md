@@ -14,8 +14,8 @@ when the repo is not a bare clone yet (`git worktree list` does not start with a
   `poetry.lock`, `go.mod`, `Cargo.toml`, `Gemfile.lock`, `Makefile`), setup sections of `README.md` /
   `CONTRIBUTING.md`, ignored files a fresh worktree would lack
   (`git ls-files --others --ignored --exclude-standard --directory`: `.env`, local config), and
-  symlinks, tracked or ignored (`find . -type l -not -path './.git/*' -not -path './node_modules/*'`):
-  each is a symlink candidate.
+  symlinks: the tracked ones (mode `120000` in `git ls-files -s`) and any among those ignored files. Each is
+  a symlink candidate.
 - **Editor**: `.vscode/`, `.cursor/`, or an existing `*.code-workspace`.
 
 ## Step 2: questions
@@ -42,7 +42,7 @@ user to review, and `--no-workspace` when the user did not want the workspace fi
 with the commands confirmed in step 2.
 
 If a `.bare-conversion` folder is already there, an earlier run was interrupted: continue it or roll it
-back as `reference.md` describes, before anything else in setup.
+back as `reference.md` describes, and only then go on with setup.
 
 From here on, address every file by absolute path inside `<container>/<default-branch>/`.
 
