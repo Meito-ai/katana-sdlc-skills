@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Installs every published skill into a new project, as a consumer does, and runs the shipped scripts there
 // in every shell this system has. CI runs it on Linux and on native Windows; it needs apm, pwsh and the
-// network, so npm test leaves it out. Usage: node scripts/check-consumer.js [<pushed commit>]
+// network, so npm test leaves it out. HEAD must be on a branch of the repository it installs from.
+// Usage: node scripts/check-consumer.js [<repository URL, a fork's for example>]
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -11,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { runSpecs } from "./offline-suite.js";
 import { findSkills } from "./sync-readme.js";
 
-const REPO = "https://github.com/Meito-ai/katana-sdlc-skills";
+const repo = process.argv[2] ?? "https://github.com/Meito-ai/katana-sdlc-skills";
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 process.chdir(root);
 
@@ -37,7 +38,7 @@ const differences = (before, after) => [...new Set([...before.keys(), ...after.k
 const skills = findSkills();
 // The skills' upstream dependency, as this repository's own manifest declares it.
 const upstream = readFileSync("apm.yml", "utf8").match(/^ {4}- git: mattpocock\/skills\n(?: {6}.*\n?)+/m)[0];
-const ref = process.argv[2] ?? run("git", ["rev-parse", "HEAD"]).trim();
+const ref = run("git", ["rev-parse", "HEAD"]).trim();
 
 console.log("Specs of the shipped scripts:");
 const names = skills.map((path) => basename(path));
@@ -60,7 +61,7 @@ function installConsumer(project) {
     join(project, "apm.yml"),
     [
       "name: shop", "version: 1.0.0", "targets: [agent-skills, claude]", "dependencies:", "  apm:",
-      ...skills.flatMap((path) => [`    - git: ${REPO}`, `      path: ${path}`, `      ref: ${ref}`]),
+      ...skills.flatMap((path) => [`    - git: ${repo}`, `      path: ${path}`, `      ref: ${ref}`]),
       upstream,
     ].join("\n"),
   );

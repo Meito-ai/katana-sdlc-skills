@@ -105,8 +105,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
-      # The commit under test must be on GitHub: the consumer project installs from there.
+      # The consumer project installs this commit from GitHub, so it has to be the pull request's own: the merge
+      # commit that Actions checks out by default is on no branch, and APM refuses it.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -141,8 +144,10 @@ jobs:
       # The lock is written on one system and must install on the others.
       - run: apm install --frozen
         shell: pwsh
-      - run: node scripts/check-consumer.js
+      - run: node scripts/check-consumer.js $env:SOURCE
         shell: pwsh
+        env:
+          SOURCE: ${{ github.event.pull_request.head.repo.clone_url || format('https://github.com/{0}.git', github.repository) }}
 
   # The branch ruleset requires a check of this name, so it belongs to the job that needs all the others: it
   # passes only when each of them succeeded, never when one failed, was skipped or was cancelled.
