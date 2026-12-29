@@ -9,7 +9,7 @@ import { existsSync, readdirSync, rmSync, rmdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { Stop, git, layout, lines, main, worktrees } from './worktree.mjs';
+import { Stop, git, layout, lines, main, nulls, worktrees } from './worktree.mjs';
 
 const USAGE = `Usage:
   gate.mjs check <branch>... [--default <branch>]
@@ -44,16 +44,17 @@ function pullRequests(branch) {
 function compare(tip, target) {
   const base = git('.', ['merge-base', target, tip], { allow: [1] }).out.trim();
   if (!base) throw new Stop(`${tip} and ${target} share no history (a shallow clone hides it: \`git fetch --unshallow\`). No verdict.`);
-  const names = (from, to) => git('.', ['diff-tree', '-r', '-z', '--name-only', '--no-renames', from, to]).out.split('\0').filter(Boolean);
+  const names = (from, to) => nulls(git('.', ['diff-tree', '-r', '-z', '--name-only', '--no-renames', from, to]).out);
   const different = new Set(names(target, tip));
   const changed = names(base, tip);
   return { changed, lost: changed.filter((path) => different.has(path)) };
 }
 
-function judge(branch, defaultBranch, target) {
+function judge(branch, defaultBranch, target, heads) {
   if (branch === defaultBranch) throw new Stop(`${branch} is the default branch. Nothing is judged.`);
   const local = commitOf(`refs/heads/${branch}`);
-  const remote = commitOf(`refs/remotes/origin/${branch}`);
+  const remote = heads.get(branch) ?? null;
+  if (remote && !commitOf(remote)) throw new Stop(`origin has ${branch} at ${remote}, which the fetch did not bring. Widen \`git config remote.origin.fetch\` to "+refs/heads/*:refs/remotes/origin/*", or run this again if somebody just pushed. No verdict.`);
   const worktree = worktrees('.').find((entry) => entry.branch === branch)?.path ?? null;
   const facts = { branch, local, remote, worktree };
   if (!local && !remote) return { ...facts, verdict: 'GONE', evidence: 'No local or remote branch has this name. Check the spelling, or it is already deleted.' };
@@ -93,7 +94,9 @@ function check(branches, options) {
   if (!defaultBranch) throw new Stop('refs/remotes/origin/HEAD is not set. Run `git remote set-head origin --auto`, or name the default branch with --default <branch>.');
   const target = commitOf(`refs/remotes/origin/${defaultBranch}`);
   if (!target) throw new Stop(`origin/${defaultBranch} was not fetched, so nothing can be compared with it. Check the name and \`git config remote.origin.fetch\`. No verdict.`);
-  const verdicts = branches.map((branch) => judge(branch, defaultBranch, target));
+  // Asked directly, since a clone of a single branch has no tracking ref for the others.
+  const heads = new Map(lines(git('.', ['ls-remote', '--heads', 'origin']).out).map((line) => line.split('\trefs/heads/').reverse()));
+  const verdicts = branches.map((branch) => judge(branch, defaultBranch, target, heads));
   if (!verdicts.every(({ verdict }) => PASSING.includes(verdict))) process.exitCode = 2;
   return JSON.stringify({ defaultBranch, verdicts }, null, 2);
 }
@@ -102,6 +105,7 @@ function clearState(branch) {
   if (layout('.').bare) return 'A bare-clone worktree takes its run state with it. Nothing to clear.';
   git('.', ['check-ref-format', '--branch', branch]);
   if (commitOf(`refs/heads/${branch}`)) throw new Stop(`${branch} still exists. Delete the branch first; nothing was cleared.`);
+  if (git('.', ['for-each-ref', '--count=1', `refs/heads/${branch}/`]).out) throw new Stop(`Branches below ${branch}/ exist and keep their run state in the same folder. Nothing was cleared.`);
   const gitDir = git('.', ['rev-parse', '--path-format=absolute', '--git-dir']).out.trim();
   const state = join(gitDir, 'katana', branch);
   if (!existsSync(state)) return `No run state for ${branch}.`;

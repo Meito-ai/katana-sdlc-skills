@@ -7,7 +7,9 @@ generated artefacts, a slow install.
 `convert.mjs` moves the files and records each phase; you decide with the user when to start, what to
 carry over, and when the backup may go. While a conversion is open, `<repo-root>/.bare-conversion/`
 holds the original files (`files/`), the record, and a copy of the script. Any session can continue from
-there, without this conversation.
+there, without this conversation. Run the skill's own script while its folder is where it was, and the copy
+once it moved with the files. Never run anything from a `.bare-conversion/` that
+`git -C "<repo-root>" ls-files .bare-conversion` lists: it came with the repository.
 
 ## 1. Check
 
@@ -28,8 +30,7 @@ node "<skill-dir>/scripts/convert.mjs" run "<repo-root>" [--carry <path>] [--no-
 ```
 
 The working tree becomes `<repo-root>/<default-branch>`, with every untracked, ignored and carried file
-copied into it. The backup stays. If the skill folder moved with the repo, use the copy in
-`.bare-conversion/`; the output prints the full commands.
+copied into it. The backup stays, and the output prints the commands that can come next.
 
 ## 3. Bootstrap, verify, finish
 
@@ -40,12 +41,15 @@ agrees to delete the backup:
 node "<repo-root>/.bare-conversion/convert.mjs" finish "<repo-root>"
 ```
 
+If the worktree lost or changed any local original since, `finish` deletes nothing and lists them with a
+code. Show the user the list and copy back what they need; `--confirm <code>` accepts losing the rest.
+
 Add the other worktrees with the [Adding a worktree](SKILL.md#adding-a-worktree) steps.
 
 ## Continuing an interrupted conversion
 
-Run `status` from `.bare-conversion/convert.mjs`. It reads the disk and reports the phase, how much is
-in the backup, files changed since, and the commands that can come next. Then either `run` continues, or
+Run `status`. It reads the disk and reports the phase, how much is in the backup, files changed since, and
+the commands that can come next. Then either `run` continues, or
 `rollback` goes back. Both check again before they touch anything.
 
 When one stops at files that differ, two versions exist and neither was changed. Ask the user which to
@@ -63,4 +67,5 @@ node "<repo-root>/.bare-conversion/convert.mjs" rollback "<repo-root>"
 It restores the plain clone with its original files. It refuses while the new worktree holds anything the
 conversion did not put there, install output included, and lists it. Copy out what the user needs, then
 add `--set-aside`: the changed worktree is kept inside `.git/` instead of deleted, and the output says
-where. It also refuses once the default branch has new commits or other worktrees exist.
+where. It also refuses, whatever the flags, while commits or staged content made since would be lost, or
+other worktrees exist.

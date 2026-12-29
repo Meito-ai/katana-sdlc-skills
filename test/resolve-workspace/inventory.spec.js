@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
-import { describe, test } from 'node:test';
+import { after, describe, test } from 'node:test';
 
 import { REPO_ROOT } from '../helpers/skills.js';
 
@@ -69,10 +69,14 @@ payments (service): ../payments. Clone from git@github.com:acme/payments.git if 
 legacy-admin (admin UI): ../legacy-admin. Clone from git@github.com:acme/legacy-admin.git if missing. Likely stale.
 `;
 
+const TEMP = [];
+after(() => TEMP.forEach((dir) => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })));
+
 /** A temporary folder with a space and a non-ASCII letter in its name, as a user directory may have. */
 function tempRoot() {
   const root = join(realpathSync.native(mkdtempSync(join(tmpdir(), 'resolve-workspace-'))), 'Sam Lée');
   mkdirSync(root);
+  TEMP.push(dirname(root));
   return root;
 }
 

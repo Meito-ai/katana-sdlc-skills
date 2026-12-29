@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
-import { gitFixture } from '../helpers/git-fixture.js';
+import { gitFixture, holdOpen } from '../helpers/git-fixture.js';
 import { REPO_ROOT } from '../helpers/skills.js';
 
 const SCRIPTS = join(REPO_ROOT, 'src/skills/sdlc/workspace/bare-clone-workflow/scripts');
@@ -91,12 +89,40 @@ describe('worktree.mjs remove', () => {
 
     write(topic, { 'later.txt': 'written after the user agreed\n' });
     const changed = worktree(['remove', 'topic', '--confirm', code]);
-    assert.match(changed.stderr, /The list changed since it was confirmed/);
+    assert.match(changed.stderr, /Something in the list changed since it was confirmed/);
     assert.equal(readFileSync(join(topic, '.env'), 'utf8'), 'SECRET=1\n');
 
     const confirmed = worktree(['remove', 'topic', '--confirm', changed.stderr.match(/--confirm (\w+)/)[1]]);
     assert.equal(confirmed.status, 0, confirmed.stderr);
     assert.equal(existsSync(topic), false);
+  });
+
+  test('names work git status is silent about, and wants a new yes when a listed file changes', (t) => {
+    const { worktree, home, topic, root, commit, git, write } = container(t);
+    // A checkout inside an ignored folder, and a submodule with a commit nobody pushed.
+    git(home, 'worktree', 'add', '-q', '-b', 'nested', join(topic, 'build', 'nested'), 'main');
+    git(topic, 'submodule', '--quiet', 'add', join(root, 'remote.git'), 'libs/sub');
+    commit(join(topic, 'libs/sub'), { 'only-here.txt': 'x' });
+    commit(topic, {}, 'point at a commit nobody has');
+    write(topic, { 'draft.txt': 'one\n' });
+
+    const refused = worktree(['remove', 'topic']);
+    assert.match(refused.stderr, /a git checkout of its own: build\/nested\//);
+    assert.match(refused.stderr, /submodule repository: libs\/sub, with 1 commits on no remote/);
+
+    write(topic, { 'draft.txt': 'one, and more after the user agreed\n' });
+    const late = worktree(['remove', 'topic', '--confirm', refused.stderr.match(/--confirm (\w+)/)[1]]);
+    assert.match(late.stderr, /changed since it was confirmed/);
+    assert.ok(existsSync(join(topic, 'draft.txt')));
+  });
+
+  test('keeps the record of a worktree whose folder was moved by hand', (t) => {
+    const { worktree, home, topic, git } = container(t);
+    renameSync(topic, join(home, 'moved'));
+
+    assert.match(worktree(['remove', 'topic']).stderr, /git worktree repair/);
+    git(home, 'worktree', 'repair', join(home, 'moved'));
+    assert.equal(git(join(home, 'moved'), 'branch', '--show-current'), 'topic');
   });
 
   test('refuses commits only a detached HEAD holds, a folder git does not know, and the one it runs in', (t) => {
@@ -117,17 +143,22 @@ describe('worktree.mjs remove', () => {
   if (process.platform === 'win32') test('a worktree another program is using stays whole', async (t) => {
     const { worktree, topic, write } = container(t);
     write(topic, { 'src/index.js': 'x' });
-    const holder = spawn(process.execPath, ['-e', 'console.log(1); setInterval(() => {}, 1000)'], { cwd: join(topic, 'src'), stdio: ['ignore', 'pipe', 'ignore'] });
-    await once(holder.stdout, 'data');
+    const release = await holdOpen(join(topic, 'src'));
     const code = worktree(['remove', 'topic']).stderr.match(/--confirm (\w+)/)[1];
 
     const refused = worktree(['remove', 'topic', '--confirm', code]);
-    holder.kill();
-    await once(holder, 'exit');
+    await release();
 
     assert.equal(refused.status, 1);
     assert.match(refused.stderr, /in use or not writable/);
     assert.ok(existsSync(join(topic, 'README.md')) && existsSync(join(topic, 'src', 'index.js')));
     assert.equal(worktree(['remove', 'topic', '--confirm', code]).status, 0);
+  });
+
+  if (process.platform === 'win32') test('a git.exe the repository ships is not run in place of git', (t) => {
+    const { worktree, home } = container(t);
+    copyFileSync(join(process.env.SystemRoot, 'System32', 'whoami.exe'), join(home, 'git.exe'));
+    const removed = worktree(['remove', 'topic']);
+    assert.equal(removed.status, 0, removed.stderr);
   });
 });

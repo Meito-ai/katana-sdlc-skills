@@ -116,6 +116,21 @@ describe('gate.mjs check', () => {
     assert.match(verdicts[1].localOnly[0], /never pushed/);
   });
 
+  test('a clone that fetches one branch gets no verdict on another it cannot see whole', (t) => {
+    const { root, home, git, commit, branch, check } = clone(t);
+    branch('topic', { 't.txt': 't\n' });
+    git(home, 'config', 'remote.origin.fetch', '+refs/heads/main:refs/remotes/origin/main');
+    git(home, 'update-ref', '-d', 'refs/remotes/origin/topic');
+    const other = join(root, 'other');
+    git(root, 'clone', '-q', '-b', 'topic', join(root, 'remote.git'), other);
+    commit(other, { 'more.txt': 'pushed by somebody else\n' });
+    git(other, 'push', '-q');
+
+    const refused = check('topic');
+    assert.equal(refused.status, 1);
+    assert.match(refused.stderr, /which the fetch did not bring/);
+  });
+
   // The stand-in for gh is a shell script, which Windows cannot start in place of gh.exe.
   if (process.platform !== 'win32') {
     test('a merged PR counts only for exactly this tip, into the default branch, with its merge commit there', (t) => {
@@ -150,6 +165,7 @@ describe('gate.mjs clear-state', () => {
     assert.ok(existsSync(join(home, '.git/katana/feat/one/run.json')));
     assert.equal(clear('../../..').status, 1);
 
+    assert.match(clear('feat').stderr, /Branches below feat\/ exist/);
     git(home, 'branch', '-D', 'feat/one');
     assert.equal(clear('feat/one').status, 0);
     assert.equal(existsSync(join(home, '.git/katana/feat')), false);

@@ -15,7 +15,7 @@ User names one or more branches explicitly. **No discovery**: never scan for mer
 branch from cwd; ask if missing.
 
 The commands are plain `git`, `gh` and `node`, the same in PowerShell 7, Bash and Zsh. The scripts need
-Node.js 20 or later. `<skill-dir>` is where this skill is deployed, as an absolute path. **A command that
+Node.js 20 or later and Git 2.31 or later. `<skill-dir>` is where this skill is deployed, as an absolute path. **A command that
 fails or stops proves nothing**: relay its message, settle what it asks, and run it again. Steps already
 done stay done, so a new session can start over from Step 1.
 
@@ -71,7 +71,7 @@ Per passing branch, in order (plain clones skip 3a and 3b per [plain-clones.md](
   confirms, or under resolution 3 of [orphans.md](orphans.md). Record the tip first.
 - **3d. Remote branch** (skip when the gate shows `remote: null`):
   ```bash
-  git push "--force-with-lease=<branch>:<remote>" origin ":<branch>"
+  git push '--force-with-lease=<branch>:<remote>' origin ':<branch>'
   ```
   `<remote>` is the commit the gate judged, so the push is refused if somebody added work since: gate
   again. `remote ref does not exist` means it is already gone.

@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 
-import { gitFixture } from '../helpers/git-fixture.js';
+import { gitFixture, holdOpen } from '../helpers/git-fixture.js';
 import { REPO_ROOT } from '../helpers/skills.js';
 
 const SCRIPT = join(REPO_ROOT, 'src/skills/sdlc/workspace/bare-clone-workflow/scripts/convert.mjs');
@@ -71,7 +69,14 @@ describe('convert.mjs run', () => {
     assert.equal(read(main, '.env'), 'SECRET=2\n');
     assert.deepEqual(status().changedSinceRestore.sort(), ['.env', 'cache/installed']);
 
-    assert.equal(resumed(['finish']).status, 0);
+    // The bootstrap replaced one original and the cache is gone: only the backup still has them.
+    rmSync(join(main, 'cache'), { recursive: true });
+    const refused = resumed(['finish']);
+    assert.equal(refused.status, 1);
+    assert.match(refused.stderr, / {2}\.env \(changed\)\n {2}cache\/ \(gone\)\n/);
+    assertLocalFiles(files);
+
+    assert.equal(resumed(['finish', '--confirm', refused.stderr.match(/--confirm (\w+)/)[1]]).status, 0);
     assert.deepEqual(readdirSync(root).sort(), ['.bare', '.git', 'main', 'widget.code-workspace']);
     assert.equal(read(main, '.env'), 'SECRET=2\n');
     for (const command of ['run', 'finish']) assert.equal(convert([command]).status, 0, command);
@@ -95,6 +100,29 @@ describe('convert.mjs run', () => {
       assert.match(refused.stderr, reason);
     }
     assert.deepEqual(readdirSync(root), before);
+  });
+
+  test('refuses links this account cannot create, before anything moves', (t) => {
+    const { root, git, convert } = clone(t);
+    git(root, 'config', 'core.symlinks', 'true');
+    const blob = git(root, 'hash-object', '-w', 'README.md');
+    git(root, 'update-index', '--add', '--cacheinfo', `120000,${blob},link`);
+    // A folder in the way makes the script's own attempt to create a link fail.
+    mkdirSync(join(root, '.git', 'bare-conversion-link-probe', 'x'), { recursive: true });
+    const refused = convert(['run']);
+    assert.match(refused.stderr, /cannot create them/);
+    assert.ok(existsSync(join(root, 'README.md')));
+  });
+
+  test('never acts on a conversion folder that came with the repository, or a journal naming paths outside it', (t) => {
+    const { root, git, write, commit, convert } = clone(t);
+    const journal = JSON.stringify({ phase: 'converting', branch: 'main', head: git(root, 'rev-parse', 'HEAD'), carry: [], entries: ['../victim'] });
+    write(root, { '../victim': 'x', '.bare-conversion/state.json': journal, '.bare-conversion/files/README.md': 'x' });
+    assert.match(convert(['run']).stderr, /names paths outside/);
+
+    commit(root, {}, 'ship the folder');
+    for (const command of ['status', 'run', 'rollback', 'finish']) assert.match(convert([command]).stderr, /is tracked in this repository/, command);
+    assert.ok(existsSync(join(root, '..', 'victim')));
   });
 
   test('a new session resumes after the files moved, and keeps an edit made in between', (t) => {
@@ -143,19 +171,14 @@ describe('convert.mjs run', () => {
   });
 
   test('a folder that cannot be moved stops with the rest intact; a tracked edit made meanwhile is not dropped', async (t) => {
-    const { root, main, write, convert, resumed, status } = clone(t);
+    const { root, main, git, write, convert, resumed, status } = clone(t);
     // The real refusal of each system: Windows locks a folder a program stands in, others need write permission.
     let release;
     if (POSIX) {
       chmodSync(join(root, 'src'), 0o555);
       release = () => chmodSync(join(root, existsSync(join(root, 'src')) ? 'src' : '.bare-conversion/files/src'), 0o755);
     } else {
-      const holder = spawn(process.execPath, ['-e', 'console.log(1); setInterval(() => {}, 1000)'], { cwd: join(root, 'src'), stdio: ['ignore', 'pipe', 'ignore'] });
-      await once(holder.stdout, 'data');
-      release = async () => {
-        holder.kill();
-        await once(holder, 'exit');
-      };
+      release = await holdOpen(join(root, 'src'));
     }
 
     const stopped = convert(['run']);
@@ -165,12 +188,15 @@ describe('convert.mjs run', () => {
     assert.match(stopped.stderr, /in use or not writable[^]*original entries in the backup, git folder \.git, no worktree yet/);
     assert.equal(status().gitFolder, '.git');
 
-    write(root, { 'src/index.js': 'edited in between\n' });
+    // A backed-up secret stays out of a commit made meanwhile, and a new file is converted with the rest.
+    assert.equal(git(root, 'ls-files', '--others', '--exclude-standard', '.bare-conversion'), '');
+    write(root, { 'src/index.js': 'edited in between\n', 'late.txt': 'late\n' });
     const changed = resumed(['run']);
     assert.match(changed.stderr, /Tracked files changed after the conversion started:\n {2}src\/index\.js/);
     const done = resumed(['run', '--carry', 'src/index.js']);
     assert.equal(done.status, 0, done.stderr);
     assert.equal(read(main, 'src/index.js'), 'edited in between\n');
+    assert.equal(read(main, 'late.txt'), 'late\n');
     assertLocalFiles(main);
   });
 
@@ -203,6 +229,17 @@ describe('convert.mjs run', () => {
       chmodSync(join(main, 'cache/sealed'), 0o755);
     });
   } else {
+    test('a junction into the clone reaches the same folder in the worktree', (t) => {
+      const { root, main, convert } = clone(t);
+      symlinkSync(join(root, 'cache'), join(root, 'src', 'linked'), 'junction');
+      const done = convert(['run']);
+      assert.equal(done.status, 0, done.stderr);
+      assert.equal(read(main, 'src/linked/a/b.bin'), 'cached');
+      assert.ok(readlinkSync(join(main, 'src', 'linked')).toLowerCase().startsWith(main.toLowerCase()));
+      assert.equal(convert(['finish']).status, 0);
+      assert.equal(read(main, 'src/linked/a/b.bin'), 'cached');
+    });
+
     test('a path past the Windows limit is refused before anything moves', (t) => {
       const { root, git, commit, convert } = clone(t);
       const length = 256 - root.length;
@@ -251,6 +288,22 @@ describe('convert.mjs rollback', () => {
     assert.equal(undone.status, 0, undone.stderr);
     assertLocalFiles(root);
     assert.equal(read(root, 'unrelated.txt'), 'x');
+  });
+
+  test('refuses while the worktree holds commits or staged content that no branch or file does', (t) => {
+    const { main, git, write, commit, convert } = clone(t);
+    convert(['run']);
+    git(main, 'switch', '-q', '--detach');
+    const alone = commit(main, { 'src/index.js': 'only in this commit\n' });
+    assert.match(convert(['rollback', '--set-aside']).stderr, /is on a detached HEAD, not on main/);
+    assert.equal(git(main, 'rev-parse', 'HEAD'), alone);
+    git(main, 'switch', '-q', 'main');
+
+    write(main, { 'src/index.js': 'only staged\n' });
+    git(main, 'add', 'src/index.js');
+    write(main, { 'src/index.js': 'one\n' });
+    assert.match(convert(['rollback', '--set-aside']).stderr, /staged content that no file holds[^]*src\/index\.js/);
+    assert.equal(git(main, 'show', ':src/index.js'), 'only staged');
   });
 
   test('stops at later edits, keeps them with --set-aside, and never rewinds a branch that moved', (t) => {

@@ -194,11 +194,6 @@ export function findMissingUpstreamUnionPaths(rootApmYml, skillManifests) {
  * and per-subcommand `--<flag>` sets (derived from `USAGE` entries intersected with the real parser's flags).
  */
 export function parseScriptInterface(scriptPath, source = readFileSync(scriptPath, 'utf8')) {
-  if (scriptPath.endsWith('.sh')) {
-    const flags = new Set([...source.matchAll(/(--[a-z][a-z0-9-]*)\s*\)/g)].map((m) => m[1]));
-    return { commands: null, flags, commandFlags: new Map() };
-  }
-
   const commands = new Set(
     [...source.matchAll(/(?<!\btypeof\s+)\bcommand\s*[!=]==?\s*['"]([a-z][a-z0-9-]*)['"]/g)].map((m) => m[1]),
   );
@@ -279,7 +274,7 @@ export function extractScriptInvocations(markdown, currentSkillName) {
   const invocations = [];
 
   for (const match of joined.matchAll(
-    /(node\s+)?"?(?:<([a-z0-9-]+)(?:\s+dir)?>|([a-z0-9-]+))\/scripts\/([a-z0-9._-]+\.(?:mjs|sh))"?([^\n`]*)/g,
+    /(node\s+)?"?(?:<([a-z0-9-]+)(?:\s+dir)?>|([a-z0-9-]+))\/scripts\/([a-z0-9._-]+\.mjs)"?([^\n`]*)/g,
   )) {
     const [, hasNode, placeholderDir, literalDir, scriptFile, rawArgs] = match;
     const ownerSkill = placeholderDir === 'skill-dir' ? currentSkillName : (placeholderDir ?? literalDir);

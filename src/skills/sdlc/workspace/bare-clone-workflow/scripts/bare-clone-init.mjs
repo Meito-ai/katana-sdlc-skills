@@ -12,7 +12,9 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'n
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { Stop, createWorkspace, git, main, move, real, samePath, workspaceFiles, worktrees } from './worktree.mjs';
+import {
+  Stop, createWorkspace, git, list, main, move, nulls, real, requireWhole, samePath, windowsLimits, workspaceFiles, worktrees,
+} from './worktree.mjs';
 
 const USAGE = `Usage: bare-clone-init.mjs [--no-workspace] <repo-url> <container-dir> [initial-branch]
 
@@ -77,8 +79,13 @@ main(import.meta.url, (args) => {
 
   const worktree = join(container, branch);
   const existing = worktrees(container).find((entry) => entry.branch === branch);
-  if (existing) say(`Keeping the existing worktree for '${branch}': ${existing.path}`);
-  else {
+  if (existing) {
+    requireWhole(existing, container);
+    say(`Keeping the existing worktree for '${branch}': ${existing.path}`);
+  } else {
+    const tracked = nulls(git(container, ['ls-tree', '-r', '-z', '--name-only', `refs/heads/${branch}`], { allow: [128] }).out);
+    const [limit] = windowsLimits(container, worktree, tracked);
+    if (limit) throw new Stop(`The clone is complete, but its worktree cannot be created. ${limit.reason}\n${list(limit.items)}\nThen run this again.`);
     say(`Creating the worktree for '${branch}'`);
     git(container, ['worktree', 'add', worktree, branch], { show: true });
   }

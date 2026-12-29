@@ -17,6 +17,9 @@ import { basename, dirname, join, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 
+// Windows looks in the current folder before PATH, where a repository could ship a git.exe of its own.
+if (process.platform === 'win32') process.env.NoDefaultCurrentDirectoryInExePath = '1';
+
 // Directories never worth descending into: dependencies, build output, VCS and agent tooling.
 const SKIP_DIRS = new Set([
   '.agents',

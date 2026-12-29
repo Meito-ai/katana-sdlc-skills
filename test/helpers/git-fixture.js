@@ -1,7 +1,18 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
+
+/** Keeps a program running in `dir`, which locks the folder on Windows; returns how to end it. */
+export async function holdOpen(dir) {
+  const holder = spawn(process.execPath, ['-e', 'console.log(1); setInterval(() => {}, 1000)'], { cwd: dir, stdio: ['ignore', 'pipe', 'ignore'] });
+  await once(holder.stdout, 'data');
+  return async () => {
+    holder.kill();
+    await once(holder, 'exit');
+  };
+}
 
 /**
  * A temporary folder whose name has a space and non-ASCII letters, with an isolated git identity and
@@ -14,7 +25,7 @@ export function gitFixture(t) {
   t.after(() => rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
 
   const gitconfig = join(base, 'gitconfig');
-  writeFileSync(gitconfig, '[user]\n\tname = Test\n\temail = test@example.com\n[core]\n\tautocrlf = false\n');
+  writeFileSync(gitconfig, '[user]\n\tname = Test\n\temail = test@example.com\n[core]\n\tautocrlf = false\n[protocol "file"]\n\tallow = always\n');
   const env = { ...process.env, GIT_CONFIG_GLOBAL: gitconfig, GIT_CONFIG_NOSYSTEM: '1' };
 
   const git = (cwd, ...args) => {

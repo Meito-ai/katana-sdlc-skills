@@ -22,6 +22,9 @@ const USAGE = `Usage:
   remove     Remove a worktree and its workspace entry; the branch stays. Files that exist nowhere
              else are listed first, and nothing is removed until their <code> is passed back`;
 
+// Windows looks in the current folder before PATH, where a repository could ship a git.exe of its own.
+if (process.platform === 'win32') process.env.NoDefaultCurrentDirectoryInExePath = '1';
+
 /** A refusal or failure the operator must act on: its message is the whole report. */
 export class Stop extends Error {}
 
@@ -109,15 +112,54 @@ export function layout(dir) {
 /** Lines of a text, without the empty ones. */
 export const lines = (text) => text.split(/\r?\n/).filter(Boolean);
 
+/** Entries of git's NUL-separated output, whose names are never quoted. */
+export const nulls = (text) => text.split('\0').filter(Boolean);
+
+/** Tracked files flagged assume-unchanged (lower case) or skip-worktree (S): git status is silent about them. */
+export const hiddenFiles = (dir) => nulls(git(dir, ['ls-files', '-v', '-z']).out).filter((entry) => /^[a-zS] /.test(entry)).map((entry) => entry.slice(2));
+
+/** Stops when git's record of a worktree and the disk disagree, so nobody builds on it or deletes it. */
+export function requireWhole({ path, locked }, container) {
+  if (locked === 'initializing') {
+    throw new Stop(`git was interrupted while it created ${path}, so files are missing there. Check that nobody worked in it, run \`git worktree remove --force --force "${path}"\` from ${container}, then run this again.`);
+  }
+  if (!existsSync(path)) {
+    throw new Stop(`git lists a worktree at ${path}, but nothing is there. If the folder was moved, run \`git worktree repair "<its new path>"\` from ${container}. If it was deleted on purpose, run \`git worktree prune\` there. Then run this again.`);
+  }
+}
+
+/** Names Windows cannot store, as a path segment. */
+const RESERVED = /[<>:"|?*\\]|[. ]$|^(?:con|prn|aux|nul|com\d|lpt\d)(?:\..*)?$/i;
+
+/** Why Windows could not check out `tracked` paths in the folder `worktree`; empty elsewhere. */
+export function windowsLimits(dir, worktree, tracked) {
+  if (process.platform !== 'win32') return [];
+  const problems = [];
+  const names = [...tracked].filter((path) => path.split('/').some((part) => RESERVED.test(part)));
+  if (relative(dir, worktree).split(sep).some((part) => RESERVED.test(part))) names.unshift(relative(dir, worktree));
+  if (names.length > 0) problems.push({ reason: 'Windows cannot store these names. Rename them on another system first:', items: names });
+  const long = [...tracked].filter((path) => worktree.length + 1 + path.length > 259);
+  if (long.length > 0 && git(dir, ['config', '--type=bool', 'core.longpaths'], { allow: [1] }).out.trim() !== 'true') {
+    problems.push({ reason: 'These paths would pass the Windows limit of 260 characters. Use a shorter folder, or set `git config core.longpaths true`:', items: long });
+  }
+  return problems;
+}
+
+/** The first items of a long list, one per line. */
+export const list = (items, most = 20) => `${items.slice(0, most).map((item) => `  ${item}`).join('\n')}${items.length > most ? `\n  … and ${items.length - most} more` : ''}`;
+
 // --- workspace file ---
 
+/** The workspace files in `container`. */
+export const workspaceFiles = (container) => readdirSync(container).filter((name) => name.endsWith('.code-workspace'));
+
 /** The one `.code-workspace` file of `container`, `chosen` if given, or null when there is none. */
-function workspaceFile(container, chosen) {
+function pickWorkspaceFile(container, chosen) {
   if (chosen) {
     if (!existsSync(chosen)) throw new Stop(`${chosen} does not exist.`);
     return resolve(chosen);
   }
-  const files = readdirSync(container).filter((name) => name.endsWith('.code-workspace'));
+  const files = workspaceFiles(container);
   if (files.length > 1) throw new Stop(`Several workspace files in ${container}: ${files.join(', ')}.\nAsk which one to edit and pass it as --workspace <file>.`);
   return files.length === 1 ? join(container, files[0]) : null;
 }
@@ -154,9 +196,6 @@ export function createWorkspace(container, name) {
   return { file, text };
 }
 
-/** The workspace files already in `container`. */
-export const workspaceFiles = (container) => readdirSync(container).filter((name) => name.endsWith('.code-workspace'));
-
 function register(dir, options) {
   const path = real(dir);
   const { container, bare } = layout(existsSync(dir) ? dir : '.');
@@ -164,7 +203,7 @@ function register(dir, options) {
   if (!worktrees(container).some((worktree) => !worktree.bare && samePath(worktree.path, path))) {
     throw new Stop(`${path} is not a worktree of ${container}. Create it with \`git worktree add\` first.`);
   }
-  const file = workspaceFile(container, options.workspace);
+  const file = pickWorkspaceFile(container, options.workspace);
   if (!file) return `No .code-workspace file in ${container}: nothing to register.`;
   const workspace = readWorkspace(file);
   const folders = workspace.data.folders ?? [];
@@ -178,7 +217,7 @@ function register(dir, options) {
 }
 
 function unregister(container, path, chosen) {
-  const file = workspaceFile(container, chosen);
+  const file = pickWorkspaceFile(container, chosen);
   if (!file) return `No .code-workspace file in ${container}: no entry to remove.`;
   const workspace = readWorkspace(file);
   const folders = workspace.data.folders ?? [];
@@ -190,24 +229,79 @@ function unregister(container, path, chosen) {
 
 // --- removal ---
 
-/** What removing the worktree at `path` destroys, one line each. */
-function losses(path) {
-  const hidden = lines(git(path, ['ls-files', '-v']).out)
-    // Lower case is assume-unchanged, S is skip-worktree: git status says nothing about either.
-    .filter((line) => /^[a-zS] /.test(line) && existsSync(join(path, line.slice(2))))
-    .map((line) => `hidden from git status: ${line.slice(2)}`);
-  return [
-    ...lines(git(path, ['status', '--porcelain', '--untracked-files=all']).out).map((line) => `uncommitted: ${line}`),
-    ...hidden,
-    ...lines(git(path, ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory']).out).map((line) => `ignored: ${line}`),
+/** Each initialized submodule, nested ones too: its repository goes with the worktree, and git status is silent about it. */
+function submodules(path, prefix = '') {
+  return nulls(git(path, ['ls-files', '-s', '-z']).out)
+    .filter((entry) => entry.startsWith('160000 '))
+    .map((entry) => entry.slice(entry.indexOf('\t') + 1))
+    .filter((name) => existsSync(join(path, name, '.git')))
+    .flatMap((name) => {
+      const inside = join(path, name);
+      const alone = lines(git(inside, ['log', '--oneline', 'HEAD', '--branches', '--not', '--remotes'], { allow: [128] }).out).length;
+      const stashed = lines(git(inside, ['stash', 'list']).out).length;
+      const text = `submodule repository: ${prefix}${name}${alone ? `, with ${alone} commits on no remote` : ''}${stashed ? `, with ${stashed} stashes` : ''}`;
+      return [{ text, path: name }, ...submodules(inside, `${prefix}${name}/`)];
+    });
+}
+
+/** Path, size and time of everything at `path`, and the checkouts found inside it. */
+function survey(path, marks, checkouts) {
+  const stat = lstatSync(path, { throwIfNoEntry: false });
+  if (!stat) return;
+  marks.push(`${path} ${stat.size} ${stat.mtimeMs}`);
+  if (!stat.isDirectory()) return;
+  if (present(join(path, '.git'))) checkouts.push(path);
+  for (const name of readdirSync(path)) survey(join(path, name), marks, checkouts);
+}
+
+/** What removing the worktree at `path` destroys, one line each, and a code that changes when any of it does. */
+function losses(path, head) {
+  const changed = [];
+  const status = nulls(git(path, ['status', '--porcelain', '-z', '--untracked-files=all']).out);
+  while (status.length > 0) {
+    const entry = status.shift();
+    changed.push({ text: `uncommitted: ${entry}`, path: entry.slice(3) });
+    if (/^(?:[RC]|.[RC])/.test(entry)) status.shift(); // the old name follows
+  }
+  const lost = [
+    ...changed,
+    ...hiddenFiles(path).filter((name) => existsSync(join(path, name))).map((name) => ({ text: `hidden from git status: ${name}`, path: name })),
+    ...nulls(git(path, ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z']).out).map((name) => ({ text: `ignored: ${name}`, path: name })),
+    ...submodules(path),
   ];
+  const marks = [path, head];
+  const checkouts = [];
+  for (const { text, path: name } of lost) {
+    marks.push(text);
+    survey(join(path, name), marks, checkouts);
+  }
+  const listed = lost.map(({ text }) => text);
+  for (const checkout of checkouts) {
+    const name = toPosix(relative(path, checkout));
+    if (!lost.some((entry) => entry.text.startsWith('submodule') && samePath(join(path, entry.path), checkout))) listed.push(`a git checkout of its own: ${name}/`);
+  }
+  return { listed, code: confirmation(marks) };
+}
+
+/** A short code for exactly these facts, passed back to confirm them. */
+export const confirmation = (facts) => createHash('sha256').update(facts.join('\n')).digest('hex').slice(0, 8);
+
+/** Windows refuses to rename a folder with an open file or shell in it: find out before deleting any of it. */
+function tryRename(path) {
+  const aside = `${path}.removing`;
+  move(path, aside);
+  try {
+    move(aside, path);
+  } catch (error) {
+    throw new Stop(`${error.message}\nThe worktree is whole, but is now at ${aside}. Rename it back to ${path}, then run this again.`);
+  }
 }
 
 function remove(dir, options) {
   const path = real(dir);
   const { container, bare } = layout('.');
   if (isInside(path, real('.'))) throw new Stop(`This session stands in ${path}. Run this from another worktree; nothing was removed.`);
-  if (bare) workspaceFile(container, options.workspace); // an ambiguous choice stops here, before anything goes
+  if (bare) pickWorkspaceFile(container, options.workspace); // an ambiguous choice stops here, before anything goes
   const worktree = worktrees(container).find((entry) => !entry.bare && samePath(entry.path, path));
   if (!worktree && existsSync(path)) {
     throw new Stop(`${path} exists but is not a worktree of ${container}. Nothing was removed.\nIf an earlier removal was cut short, show the user what is left in it and delete it once they agree.`);
@@ -215,25 +309,17 @@ function remove(dir, options) {
   const done = [];
   if (!worktree) done.push(`${path} is already gone.`);
   else {
-    let force = [];
-    if (existsSync(path)) {
-      const head = git(path, ['rev-parse', '--verify', 'HEAD'], { allow: [128] });
-      if (!worktree.branch && head.status === 0 && !git(path, ['for-each-ref', '--count=1', '--contains', 'HEAD']).out.trim()) {
-        throw new Stop(`${path} has a detached HEAD at ${head.out.trim()} that no branch contains. Create a branch there first; nothing was removed.`);
-      }
-      const lost = losses(path);
-      const code = createHash('sha256').update([path, head.out, ...lost].join('\n')).digest('hex').slice(0, 8);
-      if (lost.length > 0 && options.confirm !== code) {
-        throw new Stop(`${options.confirm ? 'The list changed since it was confirmed. ' : ''}Removing ${path} deletes these files for good:\n${lost.map((line) => `  ${line}`).join('\n')}\nNothing was removed. Show the user this list; once they agree, run this again with --confirm ${code}`);
-      }
-      if (lost.length > 0) force = ['--force'];
-      if (process.platform === 'win32') {
-        // Windows refuses to rename a folder with an open file or shell in it: find out before deleting any of it.
-        move(path, `${path}.removing`);
-        move(`${path}.removing`, path);
-      }
+    requireWhole(worktree, container);
+    const head = git(path, ['rev-parse', '--verify', 'HEAD'], { allow: [128] });
+    if (!worktree.branch && head.status === 0 && !git(path, ['for-each-ref', '--count=1', '--contains', 'HEAD']).out.trim()) {
+      throw new Stop(`${path} has a detached HEAD at ${head.out.trim()} that no branch contains. Create a branch there first; nothing was removed.`);
     }
-    git(container, ['worktree', 'remove', ...force, path]);
+    const { listed, code } = losses(path, head.out);
+    if (listed.length > 0 && options.confirm !== code) {
+      throw new Stop(`${options.confirm ? 'Something in the list changed since it was confirmed. ' : ''}Removing ${path} deletes these for good:\n${list(listed, Infinity)}\nNothing was removed. Show the user this list; once they agree, run this again with --confirm ${code}`);
+    }
+    if (process.platform === 'win32') tryRename(path);
+    git(container, ['worktree', 'remove', ...(listed.length > 0 ? ['--force'] : []), path]);
     done.push(`Removed ${path}. ${worktree.branch ? `Branch ${worktree.branch} is kept.` : ''}`.trim());
   }
   if (bare) {

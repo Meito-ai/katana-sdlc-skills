@@ -171,6 +171,18 @@ describe('bare-clone-init.mjs', () => {
     assert.deepEqual(readdirSync(container).sort(), ['.bare', '.git', 'main', 'widget.code-workspace']);
   });
 
+  test('does not call a half-made or missing worktree done', (t) => {
+    const { container, env, remote } = setupFixture(t);
+    assert.equal(runInit([remote, container], env).status, 0);
+    // What git leaves when it is killed during the checkout.
+    git(container, env, 'worktree', 'lock', '--reason', 'initializing', 'main');
+    assert.match(runInit([remote, container], env).stderr, /git was interrupted while it created/);
+
+    git(container, env, 'worktree', 'unlock', 'main');
+    rmSync(join(container, 'main'), { recursive: true });
+    assert.match(runInit([remote, container], env).stderr, /nothing is there[^]*git worktree prune/);
+  });
+
   test('refuses a folder that already holds a plain clone or a clone of something else', (t) => {
     const { container, env, remote } = setupFixture(t);
     git(join(remote, '..'), env, 'clone', '-q', remote, container);

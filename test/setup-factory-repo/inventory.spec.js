@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
-import { afterEach, describe, test } from 'node:test';
+import { after, afterEach, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { homeRegistry, parseRemote, scanRepos, teamFolder } from '../../src/skills/setup-factory-repo/scripts/inventory.mjs';
@@ -79,10 +79,14 @@ function initBareContainer(root, name) {
   return container;
 }
 
+const TEMP = [];
+after(() => TEMP.forEach((dir) => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })));
+
 /** A temporary folder with a space and a non-ASCII letter in its name, as a user directory may have. */
 function tempRoot() {
   const root = join(mkdtempSync(join(tmpdir(), 'factory-repo-inventory-')), 'Sam Lée');
   mkdirSync(root);
+  TEMP.push(dirname(root));
   return root;
 }
 
