@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import {
-  Stop, createWorkspace, git, list, main, move, nulls, real, requireWhole, samePath, windowsLimits, workspaceFiles, worktrees,
+  Stop, createWorkspace, git, list, main, move, nulls, real, register, requireWhole, samePath, windowsLimits, workspaceFiles, worktrees,
 } from './worktree.mjs';
 
 const USAGE = `Usage: bare-clone-init.mjs [--no-workspace] <repo-url> <container-dir> [initial-branch]
@@ -45,7 +45,7 @@ function ensureClone(url, container) {
     if (existsSync(partial)) throw new Stop(`Error: ${partial} is left from a clone that did not finish. If no clone is running, delete it and run this again.`);
     say(`Cloning bare repository into ${bare}`);
     mkdirSync(container, { recursive: true });
-    git('.', ['clone', '--bare', url, partial], { show: true });
+    git('.', ['clone', '--bare', '--', url, partial], { show: true });
     move(partial, bare);
   }
   if (!existsSync(pointer)) writeFileSync(pointer, 'gitdir: ./.bare\n');
@@ -77,6 +77,9 @@ main(import.meta.url, (args) => {
   const branch = requested ?? head.replace(/^origin\//, '');
   if (!branch) throw new Stop('Error: could not determine the remote default branch. Pass it as the third argument.');
 
+  const isRef = (ref) => git(container, ['show-ref', '--verify', '--quiet', ref], { allow: [1] }).status === 0;
+  if (!isRef(`refs/heads/${branch}`) && !isRef(`refs/remotes/origin/${branch}`)) throw new Stop(`Error: the remote has no branch named ${branch}. The clone is complete; run this again with one it has.`);
+
   const worktree = join(container, branch);
   const existing = worktrees(container).find((entry) => entry.branch === branch);
   if (existing) {
@@ -90,7 +93,7 @@ main(import.meta.url, (args) => {
     git(container, ['worktree', 'add', worktree, branch], { show: true });
   }
   if (
-    git(container, ['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`], { allow: [1] }).status === 0 &&
+    isRef(`refs/remotes/origin/${branch}`) &&
     git(container, ['config', `branch.${branch}.merge`], { allow: [1] }).status !== 0
   ) {
     git(container, ['branch', '--quiet', `--set-upstream-to=origin/${branch}`, branch]);
@@ -98,7 +101,8 @@ main(import.meta.url, (args) => {
 
   if (!options['no-workspace']) {
     const [kept] = workspaceFiles(container);
-    say(kept ? `Keeping the existing workspace file: ${join(container, kept)}` : `Created ${createWorkspace(container, branch).file}`);
+    if (kept) say(existing ? `Keeping the existing workspace file: ${join(container, kept)}` : register(worktree, {}));
+    else say(`Created ${createWorkspace(container, branch).file}`);
   }
 
   return `

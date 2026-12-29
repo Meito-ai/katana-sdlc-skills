@@ -34,10 +34,12 @@ done stay done, so a new session can start over from Step 1.
 Judge every named branch before deleting anything:
 
 ```bash
-node "<skill-dir>/scripts/gate.mjs" check <branch>... [--default <branch>]
+node "<skill-dir>/scripts/gate.mjs" check '<branch>'... [--default '<branch>']
 ```
 
-It fetches, then prints JSON with one verdict per branch: its `evidence`, the `tip` it judged, the
+Keep branch names in single quotes, here and below: a shell runs a `$(…)` inside one.
+
+The script fetches, then prints JSON with one verdict per branch: its `evidence`, the `tip` it judged, the
 `local` and `remote` commits, `worktree` and pull requests. When it stops with an error there is no
 verdict, and nothing may be deleted. Pass `--default` only when it says the default branch is unknown; take
 the name from `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name` or the user.
@@ -66,12 +68,12 @@ Per passing branch, in order (plain clones skip 3a and 3b per [plain-clones.md](
   them to copy anything needed, and ask.
 - **3b. Remove worktree**: once they agree, run it again with `--confirm <code>`. It also removes the
   workspace entry; with several workspace files, ask which and pass `--workspace <file>`.
-- **3c. Local branch**: `git branch -d <branch>`. A squash merge whose remote is gone makes `-d` refuse.
+- **3c. Local branch**: `git branch -d '<branch>'`. A squash merge whose remote is gone makes `-d` refuse.
   Then run the gate again, and use `-D` only when it still passes for the same `tip` and the user
   confirms, or under resolution 3 of [orphans.md](orphans.md). Record the tip first.
 - **3d. Remote branch** (skip when the gate shows `remote: null`):
   ```bash
-  git push '--force-with-lease=<branch>:<remote>' origin ':<branch>'
+  git push '--force-with-lease=refs/heads/<branch>:<remote>' origin ':refs/heads/<branch>'
   ```
   `<remote>` is the commit the gate judged, so the push is refused if somebody added work since: gate
   again. `remote ref does not exist` means it is already gone.

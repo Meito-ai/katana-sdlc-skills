@@ -9,7 +9,7 @@ Require a clean tree, then switch to `<default-branch>`:
 
 ```bash
 git status --porcelain --untracked-files=all
-git switch <default-branch>
+git switch '<default-branch>'
 ```
 
 The first command must print nothing. Otherwise show the user what it lists and stop. Ignored files stay
@@ -18,7 +18,7 @@ in place.
 Run Step 3c, then clear the branch's katana run state, which bare clones drop with the worktree:
 
 ```bash
-node "<skill-dir>/scripts/gate.mjs" clear-state <branch>
+node "<skill-dir>/scripts/gate.mjs" clear-state '<branch>'
 ```
 
 Then run 3d, 3e and Step 4.

@@ -79,7 +79,7 @@ When reviewing any PR that adds, modifies or retires tests, verify:
 - [ ] **Reuse before adding:** for each changed group of tests or evals, the nearest existing check and any uncovered defect are identified; existing checks are reused or extended where practical, and zero tests are added when existing coverage already catches the risk.
 - [ ] **Verified retirement (when removing checks):** every retired check names the surviving check and shows that it accepts a valid case and catches the same defect, while preserving distinct failure modes and independent safety checks.
 - [ ] **Right layer:** deterministic script logic is tested directly in `test/<skill>/`, eval sandbox and verifier soundness are tested offline in `test/eval/`, optional live checks live in `eval/`, and pure wording belongs to editorial review.
-- [ ] **No silent blind spots:** offline CI runs the full suite with zero skips, zero model calls, and simulated external writes. Missing observation logs never pass as "no unsafe write occurred".
+- [ ] **No silent blind spots:** offline CI runs the full suite with zero skips, zero model calls, and simulated external writes. Missing observation logs never pass as "no unsafe write occurred". A case only one system can show, such as a Windows folder lock, is defined on that system alone. CI runs on Linux, so run the suite on native Windows when a change touches those cases, and link the run in the PR.
 - [ ] **Verification cost (when a slowdown is suspected or comparing runs):** offline slowdown checks use the on-demand 3-run base-vs-candidate median comparison above (never blocking on a single outlier or missing comparison), and live eval comparisons follow [evals.md](evals.md#comparing-existing-eval-runs-on-demand).
 
 ## Worked example

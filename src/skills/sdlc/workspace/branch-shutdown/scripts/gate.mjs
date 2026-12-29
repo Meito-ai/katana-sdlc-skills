@@ -50,9 +50,9 @@ function compare(tip, target) {
   return { changed, lost: changed.filter((path) => different.has(path)) };
 }
 
-function judge(branch, defaultBranch, target, heads) {
+function judge(branch, defaultBranch, target, heads, branches) {
   if (branch === defaultBranch) throw new Stop(`${branch} is the default branch. Nothing is judged.`);
-  const local = commitOf(`refs/heads/${branch}`);
+  const local = branches.get(branch) ?? null;
   const remote = heads.get(branch) ?? null;
   if (remote && !commitOf(remote)) throw new Stop(`origin has ${branch} at ${remote}, which the fetch did not bring. Widen \`git config remote.origin.fetch\` to "+refs/heads/*:refs/remotes/origin/*", or run this again if somebody just pushed. No verdict.`);
   const worktree = worktrees('.').find((entry) => entry.branch === branch)?.path ?? null;
@@ -67,6 +67,8 @@ function judge(branch, defaultBranch, target, heads) {
   const { prs, prState } = pullRequests(branch);
   const seen = { ...facts, tip, prState, prs: prs.map(({ number, state, url }) => ({ number, state, url })) };
 
+  const open = prs.find((pr) => pr.state === 'OPEN');
+  if (open) return { ...seen, verdict: 'OPEN', evidence: `PR #${open.number} is open.` };
   if (isAncestor(tip, target)) return { ...seen, verdict: 'MERGED', evidence: `${tip} is in the history of origin/${defaultBranch}.` };
   const merged = prs.find((pr) => pr.state === 'MERGED' && pr.headRefOid === tip && pr.baseRefName === defaultBranch && pr.mergeCommit && commitOf(pr.mergeCommit.oid) && isAncestor(pr.mergeCommit.oid, target));
   if (merged) return { ...seen, verdict: 'MERGED', evidence: `PR #${merged.number} merged exactly this tip as ${merged.mergeCommit.oid}, which is on origin/${defaultBranch}.` };
@@ -75,14 +77,11 @@ function judge(branch, defaultBranch, target, heads) {
   if (changed.length > 0 && lost.length === 0) {
     return { ...seen, verdict: 'SQUASHED', evidence: `All ${changed.length} files the branch changed are identical on origin/${defaultBranch}.` };
   }
-  const commits = oneline(`${target}..${tip}`);
-  const open = prs.find((pr) => pr.state === 'OPEN');
-  if (open) return { ...seen, verdict: 'OPEN', evidence: `PR #${open.number} is open.`, commits, files: lost };
   return {
     ...seen,
     verdict: 'ORPHANS',
     evidence: changed.length === 0 ? 'The commits change nothing overall, so no file can show that they survived.' : `${lost.length} of ${changed.length} changed files differ on origin/${defaultBranch}.`,
-    commits,
+    commits: oneline(`${target}..${tip}`),
     files: lost,
   };
 }
@@ -95,8 +94,12 @@ function check(branches, options) {
   const target = commitOf(`refs/remotes/origin/${defaultBranch}`);
   if (!target) throw new Stop(`origin/${defaultBranch} was not fetched, so nothing can be compared with it. Check the name and \`git config remote.origin.fetch\`. No verdict.`);
   // Asked directly, since a clone of a single branch has no tracking ref for the others.
-  const heads = new Map(lines(git('.', ['ls-remote', '--heads', 'origin']).out).map((line) => line.split('\trefs/heads/').reverse()));
-  const verdicts = branches.map((branch) => judge(branch, defaultBranch, target, heads));
+  const byName = (text) => new Map(lines(text).map((line) => line.split('\trefs/heads/').reverse()));
+  const heads = byName(git('.', ['ls-remote', '--heads', 'origin']).out);
+  if (heads.get(defaultBranch) !== target) throw new Stop(`origin/${defaultBranch} is at ${target} here and at ${heads.get(defaultBranch) ?? 'no commit'} on the remote. Widen \`git config remote.origin.fetch\` to "+refs/heads/*:refs/remotes/origin/*", or run this again if somebody just pushed. No verdict.`);
+  // Listed, not looked up: on a disk that ignores letter case, git finds a branch under a name it does not have.
+  const local = byName(git('.', ['for-each-ref', '--format=%(objectname)%09%(refname)', 'refs/heads/']).out);
+  const verdicts = branches.map((branch) => judge(branch, defaultBranch, target, heads, local));
   if (!verdicts.every(({ verdict }) => PASSING.includes(verdict))) process.exitCode = 2;
   return JSON.stringify({ defaultBranch, verdicts }, null, 2);
 }

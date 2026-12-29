@@ -89,7 +89,7 @@ describe('bare-clone-init.mjs', () => {
     const result = init([remote, container]);
 
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(readFileSync(existing, 'utf8'), '{"folders":[]}\n');
+    assert.deepEqual(JSON.parse(readFileSync(existing, 'utf8')), { folders: [{ name: 'main', path: 'main' }] });
     assert.equal(existsSync(join(container, 'widget.code-workspace')), false);
   });
 
@@ -129,6 +129,16 @@ describe('bare-clone-init.mjs', () => {
     assert.equal(readFileSync(join(container, 'main', 'README.md'), 'utf8'), 'edited\n');
     assert.equal(readFileSync(join(container, '.bare', 'config'), 'utf8'), config);
     assert.deepEqual(readdirSync(container).sort(), ['.bare', '.git', 'main', 'widget.code-workspace']);
+  });
+
+  test('a second branch gets a registered worktree, and a tag is refused', (t) => {
+    const { container, git, init, remote } = setupFixture(t, { branches: ['develop'] });
+    git(remote, 'tag', 'v1', 'main');
+    assert.match(init([remote, container, 'v1']).stderr, /no branch named v1/);
+    assert.equal(init([remote, container]).status, 0);
+    assert.equal(init([remote, container, 'develop']).status, 0);
+    const { folders } = JSON.parse(readFileSync(join(container, 'widget.code-workspace'), 'utf8'));
+    assert.deepEqual(folders.map(({ path }) => path), ['main', 'develop']);
   });
 
   test('does not call a half-made or missing worktree done', (t) => {

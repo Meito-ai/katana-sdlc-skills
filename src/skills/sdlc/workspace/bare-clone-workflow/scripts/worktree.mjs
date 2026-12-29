@@ -53,6 +53,9 @@ export function git(cwd, args, { allow = [], show = false } = {}) {
   return { status: result.status, out: result.stdout };
 }
 
+/** `text` as one literal shell argument, since a repository chooses its branch names. Doubled quotes are right in PowerShell and harmless in Bash. */
+export const quoted = (text) => `'${process.platform === 'win32' ? text.replace(/['\u2018-\u201b]/g, '$&$&') : text.replaceAll("'", "'\\''")}'`;
+
 /** The path as the filesystem spells it: links, letter case and Windows short names resolved. */
 export function real(path) {
   const full = resolve(path);
@@ -126,7 +129,7 @@ export const hiddenFiles = (dir) => nulls(git(dir, ['ls-files', '-v', '-z']).out
 /** Stops when git's record of a worktree and the disk disagree, so nobody builds on it or deletes it. */
 export function requireWhole({ path, locked }, container) {
   if (locked === 'initializing') {
-    throw new Stop(`git was interrupted while it created ${path}, so files are missing there. Check that nobody worked in it, run \`git worktree remove --force --force "${path}"\` from ${container}, then run this again.`);
+    throw new Stop(`git was interrupted while it created ${path}, so files are missing there. Check that nobody worked in it, run \`git worktree remove --force --force ${quoted(path)}\` from ${container}, then run this again.`);
   }
   if (!existsSync(path)) {
     throw new Stop(`git lists a worktree at ${path}, but nothing is there. If the folder was moved, run \`git worktree repair "<its new path>"\` from ${container}. If it was deleted on purpose, run \`git worktree prune\` there. Then run this again.`);
@@ -201,7 +204,8 @@ export function createWorkspace(container, name) {
   return { file, text };
 }
 
-function register(dir, options) {
+/** Adds the worktree at `dir` to the workspace file, if there is one and it is not listed. */
+export function register(dir, options) {
   const path = real(dir);
   const { container, bare } = layout(existsSync(dir) ? dir : '.');
   if (!bare) throw new Stop(`${container} is not a bare-clone container, so it has no workspace file to keep.`);
@@ -234,7 +238,23 @@ function unregister(container, path, chosen) {
 
 // --- removal ---
 
-/** Each initialized submodule, nested ones too: its repository goes with the worktree, and git status is silent about it. */
+/** What a submodule's repository holds and no remote does, in words. */
+function unpublished(dir) {
+  const count = (...args) => lines(git(dir, args, { allow: [128] }).out).length;
+  const [alone, stashed] = [count('log', '--oneline', 'HEAD', '--branches', '--not', '--remotes'), count('stash', 'list')];
+  return `${alone ? `, with ${alone} commits on no remote` : ''}${stashed ? `, with ${stashed} stashes` : ''}`;
+}
+
+/** The submodule repositories git keeps for the worktree at `path`, also of submodules that are no longer checked out. */
+export function storedRepositories(path) {
+  const find = (dir) => (existsSync(dir) ? readdirSync(dir) : [])
+    .map((name) => join(dir, name))
+    .filter((entry) => lstatSync(entry).isDirectory())
+    .flatMap((entry) => (existsSync(join(entry, 'HEAD')) ? [entry, ...find(join(entry, 'modules'))] : find(entry)));
+  return find(join(git(path, ['rev-parse', '--absolute-git-dir']).out.trim(), 'modules'));
+}
+
+/** Each checked-out submodule, nested ones too: its repository goes with the worktree, and git status is silent about it. */
 function submodules(path, prefix = '') {
   return nulls(git(path, ['ls-files', '-s', '-z']).out)
     .filter((entry) => entry.startsWith('160000 '))
@@ -242,10 +262,8 @@ function submodules(path, prefix = '') {
     .filter((name) => existsSync(join(path, name, '.git')))
     .flatMap((name) => {
       const inside = join(path, name);
-      const alone = lines(git(inside, ['log', '--oneline', 'HEAD', '--branches', '--not', '--remotes'], { allow: [128] }).out).length;
-      const stashed = lines(git(inside, ['stash', 'list']).out).length;
-      const text = `submodule repository: ${prefix}${name}${alone ? `, with ${alone} commits on no remote` : ''}${stashed ? `, with ${stashed} stashes` : ''}`;
-      return [{ text, path: name }, ...submodules(inside, `${prefix}${name}/`)];
+      const store = git(inside, ['rev-parse', '--absolute-git-dir']).out.trim();
+      return [{ text: `submodule repository: ${prefix}${name}${unpublished(inside)}`, path: prefix + name, store }, ...submodules(inside, `${prefix}${name}/`)];
     });
 }
 
@@ -268,11 +286,15 @@ function losses(path, head) {
     changed.push({ text: `uncommitted: ${entry}`, path: entry.slice(3) });
     if (/^(?:[RC]|.[RC])/.test(entry)) status.shift(); // the old name follows
   }
+  const checkedOut = submodules(path);
   const lost = [
     ...changed,
     ...hiddenFiles(path).filter((name) => existsSync(join(path, name))).map((name) => ({ text: `hidden from git status: ${name}`, path: name })),
     ...nulls(git(path, ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z']).out).map((name) => ({ text: `ignored: ${name}`, path: name })),
-    ...submodules(path),
+    ...checkedOut,
+    ...storedRepositories(path)
+      .filter((dir) => !checkedOut.some(({ store }) => samePath(store, dir)))
+      .map((dir) => ({ text: `submodule repository, not checked out: ${basename(dir)}${unpublished(dir)}`, path: relative(path, dir) })),
   ];
   const marks = [path, head];
   const checkouts = [];
@@ -312,7 +334,10 @@ function remove(dir, options) {
     throw new Stop(`${path} exists but is not a worktree of ${container}. Nothing was removed.\nIf an earlier removal was cut short, show the user what is left in it and delete it once they agree.`);
   }
   const done = [];
-  if (!worktree) done.push(`${path} is already gone.`);
+  if (!worktree) {
+    const others = worktrees(container).filter((entry) => !entry.bare).map((entry) => entry.path);
+    done.push(`No worktree is at ${path}. Either it was removed before, or the path is wrong; the worktrees are:\n${list(others)}`);
+  }
   else {
     requireWhole(worktree, container);
     const head = git(path, ['rev-parse', '--verify', 'HEAD'], { allow: [128] });

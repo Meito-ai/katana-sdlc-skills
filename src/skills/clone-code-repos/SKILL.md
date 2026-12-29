@@ -88,7 +88,7 @@ before this.
 
 ## 3. Apply it
 
-- **Clone**: `git clone <remote> "<path>"`; when the pointer carries `Bare-clone layout.`, instead run
+- **Clone**: `git clone -- '<remote>' "<path>"`; when the pointer carries `Bare-clone layout.`, instead run
   `bare-clone-workflow`'s fresh clone with `--no-workspace` when that skill is installed, else create
   `<path>` holding a `.bare/` bare clone, a `.git` file reading `gitdir: ./.bare`, the fetch refspec
   `+refs/heads/*:refs/remotes/origin/*`, and one worktree for the remote's default branch.

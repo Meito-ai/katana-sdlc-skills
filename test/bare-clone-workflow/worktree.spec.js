@@ -71,7 +71,9 @@ describe('worktree.mjs remove', () => {
     assert.deepEqual(folders(), [{ name: 'main', path: 'main' }]);
     assert.ok(git(home, 'rev-parse', 'refs/heads/topic'));
 
-    assert.equal(worktree(['remove', 'topic']).status, 0);
+    const again = worktree(['remove', 'topic']);
+    assert.equal(again.status, 0);
+    assert.match(again.stdout, /removed before, or the path is wrong; the worktrees are:\n .*main\n/);
     assert.deepEqual(folders(), [{ name: 'main', path: 'main' }]);
   });
 
@@ -114,6 +116,10 @@ describe('worktree.mjs remove', () => {
     const late = worktree(['remove', 'topic', '--confirm', refused.stderr.match(/--confirm (\w+)/)[1]]);
     assert.match(late.stderr, /changed since it was confirmed/);
     assert.ok(existsSync(join(topic, 'draft.txt')));
+
+    // Its repository stays in git's folder for this worktree, where only the removal would delete it.
+    git(topic, 'submodule', '--quiet', 'deinit', '--force', 'libs/sub');
+    assert.match(worktree(['remove', 'topic']).stderr, /submodule repository, not checked out: sub, with 1 commits on no remote/);
   });
 
   test('keeps the record of a worktree whose folder was moved by hand', (t) => {

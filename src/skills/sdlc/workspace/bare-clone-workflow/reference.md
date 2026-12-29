@@ -8,8 +8,9 @@ generated artefacts, a slow install.
 carry over, and when the backup may go. While a conversion is open, `<repo-root>/.bare-conversion/`
 holds the original files (`files/`), the record, and a copy of the script. Any session can continue from
 there, without this conversation. Run the skill's own script while its folder is where it was, and the copy
-once it moved with the files. Never run anything from a `.bare-conversion/` that
-`git -C "<repo-root>" ls-files .bare-conversion` lists: it came with the repository.
+once it moved with the files. Before running the copy in a clone this session did not convert, check that
+`git -C "<repo-root>" ls-files ":(icase).bare-conver*"` prints nothing (a container answers that it has no
+work tree). Any path it prints came with the repository: run nothing in there.
 
 ## 1. Check
 

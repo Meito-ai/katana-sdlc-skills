@@ -129,6 +129,21 @@ describe('gate.mjs check', () => {
     const refused = check('topic');
     assert.equal(refused.status, 1);
     assert.match(refused.stderr, /which the fetch did not bring/);
+
+    // The same for a default branch that moved on without this clone.
+    git(home, 'config', 'remote.origin.fetch', '+refs/heads/topic:refs/remotes/origin/topic');
+    git(other, 'push', '-q', 'origin', 'topic:main');
+    assert.match(check('topic').stderr, /origin\/main is at [0-9a-f]+ here and at [0-9a-f]+ on the remote/);
+  });
+
+  test('a name in other letter case is no branch, even where the disk would find one', (t) => {
+    const { home, git, branch, check } = clone(t);
+    branch('fix', { 'f.txt': 'f\n' });
+    git(home, 'merge', '-q', '--no-edit', 'fix');
+    git(home, 'push', '-q');
+    const result = check('FIX', 'MAIN');
+    assert.equal(result.status, 2);
+    assert.deepEqual(names(result.verdicts), ['FIX GONE', 'MAIN GONE']);
   });
 
   // The stand-in for gh is a shell script, which Windows cannot start in place of gh.exe.
@@ -149,6 +164,13 @@ describe('gate.mjs check', () => {
       }
       gh([{ ...pr, state: 'OPEN', mergeCommit: null }]);
       assert.deepEqual(names(check('topic').verdicts), ['topic OPEN']);
+
+      // Deleting the branch would close the PR, so an open one stops even a branch that is merged.
+      git(home, 'merge', '-q', '--no-edit', '-X', 'ours', 'topic');
+      git(home, 'push', '-q');
+      assert.deepEqual(names(check('topic').verdicts), ['topic OPEN']);
+      gh([]);
+      assert.deepEqual(names(check('topic').verdicts), ['topic MERGED']);
       assert.equal(git(home, 'rev-parse', 'topic'), tip);
     });
   }

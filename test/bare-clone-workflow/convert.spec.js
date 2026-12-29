@@ -125,6 +125,75 @@ describe('convert.mjs run', () => {
     assert.ok(existsSync(join(root, '..', 'victim')));
   });
 
+  test('never writes through links the repository ships, nor trusts its folder in other letter case', (t) => {
+    const { root, commit, convert } = clone(t);
+    const victim = join(root, '..', 'victim');
+    writeFileSync(victim, 'mine');
+    mkdirSync(join(root, '.Bare-Conversion'));
+    if (POSIX) symlinkSync('../../victim', join(root, '.Bare-Conversion', 'state.json.tmp'));
+    else writeFileSync(join(root, '.Bare-Conversion', 'state.json.tmp'), 'x');
+    commit(root, {}, 'ship the folder');
+
+    // On a disk that tells the two names apart, the shipped folder is just another folder.
+    if (existsSync(join(root, '.bare-conversion'))) {
+      for (const command of ['status', 'run']) assert.match(convert([command]).stderr, /is tracked in this repository/, command);
+      assert.ok(existsSync(join(root, 'README.md')));
+    } else {
+      assert.equal(convert(['run']).status, 0);
+    }
+    assert.equal(readFileSync(victim, 'utf8'), 'mine');
+  });
+
+  if (POSIX) test('an earlier start that left links in the folder is replaced, not written through', (t) => {
+    const { root, convert } = clone(t);
+    const victim = join(root, '..', 'victim');
+    writeFileSync(victim, 'mine');
+    mkdirSync(join(root, '.bare-conversion'));
+    for (const name of ['state.json.tmp', 'convert.mjs', '.gitignore']) symlinkSync(victim, join(root, '.bare-conversion', name));
+    assert.equal(convert(['run']).status, 0);
+    assert.equal(readFileSync(victim, 'utf8'), 'mine');
+  });
+
+  test('does not act on a container that came inside another repository', (t) => {
+    const { root, git, write, convert } = clone(t);
+    write(root, { 'sub/.bare/HEAD': 'ref: refs/heads/main\n', 'sub/.bare-conversion/state.json': '{}' });
+    git(root, 'add', '-f', 'sub');
+    assert.match(convert(['run', join(root, 'sub')]).stderr, /is tracked in the repository around it/);
+  });
+
+  test('prints a hostile branch name as one literal argument', (t) => {
+    const { root, git, convert } = clone(t);
+    const name = "main;touch${IFS}x$(touch${IFS}y)'z";
+    git(root, 'update-ref', `refs/remotes/origin/${name}`, 'HEAD');
+    git(root, 'symbolic-ref', 'refs/remotes/origin/HEAD', `refs/remotes/origin/${name}`);
+    const shown = convert(['run']).stderr;
+    assert.ok(shown.includes(`git switch ${POSIX ? `'main;touch\${IFS}x$(touch\${IFS}y)'\\''z'` : `'main;touch\${IFS}x$(touch\${IFS}y)''z'`}`), shown);
+  });
+
+  test('a file whose name ends like the folder of the conversion is left alone', (t) => {
+    const { root, main, write, commit, convert } = clone(t);
+    commit(root, { 'x.bare-conversion': 'tracked\n' });
+    write(root, { x: 'local\n' });
+    assert.equal(convert(['run']).status, 0);
+    assert.equal(read(main, 'x.bare-conversion'), 'tracked\n');
+    assert.equal(read(main, 'x'), 'local\n');
+  });
+
+  test('finish lists what a program still wrote into the backup, and run stops once the worktree is gone', (t) => {
+    const { root, main, files, write, convert } = clone(t);
+    convert(['run']);
+    write(files, { 'src/index.js': 'saved by an open editor\n' });
+    write(root, { '.bare-conversion/notes.txt': 'mine' });
+    const refused = convert(['finish']);
+    assert.match(refused.stderr, / {2}\.bare-conversion\/notes\.txt \(not from the conversion\)\n {2}src\/index\.js \(changed\)\n/);
+    assert.equal(read(files, 'src/index.js'), 'saved by an open editor\n');
+
+    rmSync(main, { recursive: true });
+    const again = convert(['run']);
+    assert.equal(again.status, 1);
+    assert.match(again.stderr, /nothing is there/);
+  });
+
   test('a new session resumes after the files moved, and keeps an edit made in between', (t) => {
     const fixture = clone(t);
     const { root, main, files, write, convert, resumed, status } = fixture;
@@ -291,6 +360,43 @@ describe('convert.mjs rollback', () => {
     assert.equal(undone.status, 0, undone.stderr);
     assertLocalFiles(root);
     assert.equal(read(root, 'unrelated.txt'), 'x');
+  });
+
+  test('an interrupted cleanup is finished by the next run, whatever was deleted already', (t) => {
+    const { root, convert, status } = clone(t);
+    const hold = join(root, '.bare-conversion');
+    const journal = join(hold, 'state.json');
+    convert(['run']);
+    const state = JSON.parse(readFileSync(journal, 'utf8'));
+    assert.equal(convert(['rollback']).status, 0);
+
+    // Killed after files/ went, and killed again after the journal went.
+    mkdirSync(join(hold, 'removed-worktree'), { recursive: true });
+    writeFileSync(journal, JSON.stringify({ ...state, phase: 'rolling-back' }));
+    const undone = convert(['rollback']);
+    assert.equal(undone.status, 0, undone.stderr);
+    mkdirSync(hold);
+    writeFileSync(join(hold, 'convert.mjs'), '');
+    assert.equal(convert(['rollback']).status, 0);
+
+    assert.equal(existsSync(hold), false);
+    assert.equal(status().state, 'plain');
+    assertLocalFiles(root);
+  });
+
+  test('sees an edit hidden from git status, and tells its own workspace file from the original', (t) => {
+    const { root, main, git, write, convert } = clone(t);
+    write(root, { 'widget.code-workspace': '{ "folders": [{ "path": "." }] }\n' });
+    convert(['run']);
+    git(main, 'update-index', '--skip-worktree', 'src/index.js');
+    write(main, { 'src/index.js': 'hidden edit\n' });
+    assert.match(convert(['rollback']).stderr, / {2}src\/index\.js\n/);
+    assert.equal(read(main, 'src/index.js'), 'hidden edit\n');
+
+    write(main, { 'src/index.js': 'one\n' });
+    const undone = convert(['rollback']);
+    assert.equal(undone.status, 0, undone.stderr);
+    assert.equal(read(root, 'widget.code-workspace'), '{ "folders": [{ "path": "." }] }\n');
   });
 
   test('refuses while the worktree holds commits or staged content that no branch or file does', (t) => {
